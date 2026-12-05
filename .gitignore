@@ -10,3 +10,5 @@ orchestrator_data/
 *.db
 *.sqlite*
 *.log
+CLAUDE.md
+cladue.md
