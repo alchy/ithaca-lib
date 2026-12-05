@@ -1,0 +1,6 @@
+run_orchestrator.sh
+.venv/
+orchestrator_data/
+*.db
+*.sqlite*
+*.log
