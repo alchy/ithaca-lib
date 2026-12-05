@@ -12,3 +12,4 @@ orchestrator_data/
 *.log
 CLAUDE.md
 cladue.md
+logs/
