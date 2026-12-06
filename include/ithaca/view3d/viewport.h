@@ -1,6 +1,6 @@
 // @component view3d
 // @purpose   3D pohled pro stranky: vrstvy siti s materialy, body s omezenim tahu, krivky, orbit/posun/zoom mysi, jedno oko nebo split-screen stereo, render do obrazku bez okna.
-// @depends   core, io, view, view3d_core
+// @depends   core, io, view, render_api, view3d_core
 // @thread    gui
 //
 // Viewport kresli scenu rendererem okna (render::IRenderer) do cile mimo obrazovku a ten ukaze
@@ -27,6 +27,7 @@
 
 #include <ithaca/core/result.h>
 #include <ithaca/io/image.h>
+#include <ithaca/render/renderer.h>
 #include <ithaca/view/canvas.h>
 #include <ithaca/view/geometry.h>
 #include <ithaca/view/style.h>
@@ -56,6 +57,7 @@ struct MeshView {
     const uint32_t* triangles = nullptr;      // 3 indexy na trojuhelnik
     size_t          triangle_count = 0;
     const float*    uv_per_corner = nullptr;  // volitelne 2 na roh trojuhelniku (svy textury)
+    render::UvOrigin uv_origin = render::UvOrigin::TopLeft;   // v = 0 nahore (TopLeft) nebo dole (BottomLeft)
 };
 
 // Jak se povrch site kresli.

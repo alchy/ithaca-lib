@@ -106,7 +106,7 @@ paralaxu nevytvoří, proto se tam vždy použije natočení.
 
 | Metoda | Co dělá |
 |---|---|
-| `addMesh(MeshView, MeshStyle)` | vrstva sítě (data se zkopírují, renderer je nahraje jednou); UV **po rozích** trojúhelníků |
+| `addMesh(MeshView, MeshStyle)` | vrstva sítě (data se zkopírují, renderer je nahraje jednou); UV **po rozích** trojúhelníků; `MeshView::uv_origin` = `render::UvOrigin::TopLeft` (výchozí, `v = 0` horní řádek obrázku) nebo `BottomLeft` (`v` roste nahoru – knihovna převrátí sama; konvence viz [render.md](render.md)) |
 | `updatePositions(layer, positions, n)` | nové polohy bez nové topologie (deformace každý snímek) |
 | `setStyle`, `setVisible`, `removeMesh` | vzhled (`Shading::Lit/Unlit/Textured`, barva, textura `view::ImageId`, drátěný překryv), viditelnost |
 | `setPoints(PointMarker*, n, Occluded)` | značky na tento snímek: barva, velikost v bodech, zámek, výběr, `DragRule`, popisek; za sítí `Hide` / `Dim` / `Show` |

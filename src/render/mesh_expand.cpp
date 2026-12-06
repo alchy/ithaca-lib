@@ -49,7 +49,10 @@ void buildCorners(const MeshDesc& mesh, const float* normals, std::vector<float>
         float* out = &corners[corner * kCornerFloats];
         if (mesh.uv_per_corner) {
             out[kCornerUvOffset] = mesh.uv_per_corner[corner * 2];
-            out[kCornerUvOffset + 1] = mesh.uv_per_corner[corner * 2 + 1];
+            // Renderer bere v = 0 jako HORNI radek obrazku (UvOrigin::TopLeft); UV s pocatkem
+            // vlevo dole se tady jednou prevrati (aplikace UV neprevraci sama).
+            const float v = mesh.uv_per_corner[corner * 2 + 1];
+            out[kCornerUvOffset + 1] = mesh.uv_origin == UvOrigin::BottomLeft ? 1.f - v : v;
         }
         out[kCornerBaryOffset + static_cast<int>(corner % 3)] = 1.f;      // (1,0,0), (0,1,0), (0,0,1)
     }

@@ -298,6 +298,7 @@ Result<LayerId> Viewport::addMesh(const MeshView& mesh, const MeshStyle& style) 
     desc.triangles = mesh.triangles;
     desc.triangle_count = mesh.triangle_count;
     desc.uv_per_corner = mesh.uv_per_corner;
+    desc.uv_origin = mesh.uv_origin;
     Result<render::MeshId> created = impl_->renderer.createMesh(desc);
     if (!created.ok()) return created.error();
     Layer layer;
