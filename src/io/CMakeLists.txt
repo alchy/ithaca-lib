@@ -1,8 +1,9 @@
-# Cil ithaca::io (STATIC): port souboroveho systemu, soubory, JSON (text i binarni), ciselna
-# pole, obrazky (docs/architecture.md, kap. 2.2; stranka docs/api/io.md).
+# Cil ithaca::io (STATIC): port souboroveho systemu, soubory, JSON (text, binarni, plochy),
+# ciselna pole, obrazky (docs/architecture.md, kap. 2.2; stranka docs/api/io.md).
 add_library(ithaca_io STATIC
     file_handle.cpp
     file_writer.cpp
+    flat_json.cpp
     image_stb.cpp
     json_file.cpp
     native_vfs.cpp

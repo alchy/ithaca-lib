@@ -10,7 +10,7 @@ disk, paměť pro testy), poziční čtení velkých souborů, zápis s atomicko
 v binárním kódování, číselná pole a obrázky PNG/JPG.
 
 Vychází z `ithaca-legacy` (`sdk/ports/io/vfs.*`, `sdk/io/file_handle.*`, `sdk/io/file_writer.*`,
-`lib/adapters/io_native/`, `sdk/testkit/mem_vfs.h`). **Nepřenáší se** šifrování (`DecryptingFileHandle`)
+`lib/adapters/io_native/`, `sdk/testkit/mem_vfs.h`, `lib/app/flat_json.*`). **Nepřenáší se** šifrování (`DecryptingFileHandle`)
 a čtení a zápis WAV a převzorkování – ty podle návrhu (kap. 2.2) zůstávají v `ithaca-legacy-wlib`.
 
 ## Závislosti
@@ -46,6 +46,7 @@ se nevolají ani z GUI vlákna (pravidlo „GUI nikdy nečeká“); volá je pra
 | `ithaca/io/file_handle.h` | `IFileHandle` (poziční čtení), `openFileHandle`, `SequentialReader`, `replaceFile` |
 | `ithaca/io/file_writer.h` | `IFileWriter` (dočasný soubor + přejmenování), `openFileWriter` |
 | `ithaca/io/json_file.h` | `Json`, `parseJson`, `dumpJson`, `readJson`, `writeJson`; binární JSON: `BinaryJsonCodec`, `kDefaultBinaryJsonCodec`, `encodeBinaryJson`, `decodeBinaryJson`, `readBinaryJson`, `writeBinaryJson` |
+| `ithaca/io/flat_json.h` | `FlatJson`, `FlatJsonWriter`, `jsonQuote` – plochý JSON nastavení s tolerantním čtením |
 | `ithaca/io/ndarray.h` | `NdArray`, `DType`, `makeArray`, `arrayValues`, `arrayToJson`, `arrayFromJson` |
 | `ithaca/io/image.h` | `Image`, `PixelFormat`, `loadImage`, `decodeImage`, `savePng`, `encodePng`, `makeImage` |
 
@@ -72,6 +73,11 @@ jen jeden zapisovatel. Zápis se nevynucuje na disk (`fsync`) – chrání před
 výpadkem proudu.
 
 **`io::Json`** = `nlohmann::json`. Text je pro malé čitelné soubory (nastavení, hlavičky artefaktů).
+
+**`io::FlatJson`, `io::FlatJsonWriter`** – plochý JSON (klíč → skalár, hierarchie tečkou v klíči) pro
+soubory, které uživatel upravuje ručně (`state.json` přehrávače, nastavení editoru). Čtení je záměrně
+tolerantní: jedna poškozená hodnota nezahodí zbytek souboru a čtecí metody vracejí výchozí hodnotu
+místo chyby. Zápis drží pořadí přidání a jde atomicky přes `Vfs`.
 
 **Binární JSON (rozhodnutí D8).** Velká data se ukládají binárně kódovaným JSON, kde hodnota typu
 „binary“ je blok bajtů bez převodu na text. Kodek je schovaný za úzkým rozhraním a **výchozí kodek
