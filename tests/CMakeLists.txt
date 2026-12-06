@@ -7,6 +7,7 @@ ithaca_add_tests(core "${CMAKE_CURRENT_SOURCE_DIR}/core" ithaca::core)
 target_compile_definitions(test_core_version PRIVATE ITHACA_TEST_CMAKE_PROJECT_VERSION="${PROJECT_VERSION}")
 
 # --- zvuk a MIDI: porty, falesne adaptery, adaptery, priklady z dokumentace ------------------
+add_subdirectory(audio)
 add_subdirectory(midi)
 
 # --- smoke testy cizich knihoven -------------------------------------------------------------
