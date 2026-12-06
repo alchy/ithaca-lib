@@ -1,0 +1,295 @@
+// WebGUI orchestratoru: cisty JavaScript bez build kroku.
+// Stranka jen cte a zapisuje pres REST API; agenty nespousti.
+// Veskery text z databaze se vklada pres textContent (zadne innerHTML), aby nesel podstrcit HTML.
+
+"use strict";
+
+// Zalozky: klic -> popis. "resource" odpovida ceste /api/<resource>.
+const TABS = {
+  overview: { label: "Přehled" },
+  journal: { label: "Deník", resource: "journal", title: "task", extraFilter: "agent", add: ["agent", "section", "task", "status", "text"] },
+  posts: { label: "Posty", resource: "posts", title: null, extraFilter: "kind", add: ["kind", "section", "text"] },
+  backlog: { label: "Backlog", resource: "backlog", title: "title", extraFilter: "status", add: ["kind", "section", "title", "text", "priority", "blocking"] },
+  "api-items": { label: "API a rizika", resource: "api-items", title: "title", extraFilter: "kind", add: ["section", "kind", "title", "text"] },
+  decisions: { label: "Rozhodnutí", resource: "decisions", title: "title", extraFilter: "kind", add: ["kind", "section", "title", "text"] },
+  docs: { label: "Dokumentace API" },
+};
+
+const LABELS = {
+  agent: "Agent", section: "Úsek", task: "Úkol", status: "Stav", text: "Text", kind: "Druh",
+  title: "Název", priority: "Priorita (1 = nejvyšší)", blocking: "Blokující (0/1)",
+};
+
+const state = { tab: "overview", meta: null, counts: {}, section: "", extra: "" };
+
+const $ = (id) => document.getElementById(id);
+
+// Vytvori prvek s textem a tridou.
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+// Volani API; zapisy z GUI se oznacuji jako "user", aby je poznal klient "wait".
+async function api(method, path, body) {
+  const response = await fetch("/api/" + path, {
+    method,
+    headers: { "Content-Type": "application/json", "X-Actor": "user" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+
+function renderTabs() {
+  const nav = $("tabs");
+  nav.replaceChildren();
+  for (const [key, tab] of Object.entries(TABS)) {
+    const button = el("button", key === state.tab ? "active" : "", tab.label);
+    button.type = "button";
+    if (tab.resource && state.counts[tab.resource] !== undefined) {
+      button.append(el("span", "count", state.counts[tab.resource]));
+    }
+    button.onclick = () => { state.tab = key; state.extra = ""; $("add-form").hidden = true; refresh(); };
+    nav.append(button);
+  }
+}
+
+function fillSelect(select, values, current, allLabel) {
+  select.replaceChildren();
+  if (allLabel) {
+    const all = el("option", "", allLabel);
+    all.value = "";
+    select.append(all);
+  }
+  for (const value of values) {
+    const option = el("option", "", value);
+    option.value = value;
+    select.append(option);
+  }
+  select.value = current;
+}
+
+function renderToolbar() {
+  const tab = TABS[state.tab];
+  $("toolbar").hidden = !tab.resource;
+  if (!tab.resource) return;
+  fillSelect($("filter-section"), state.meta.sections, state.section, "všechny");
+  const enums = state.meta.resources[tab.resource].enums;
+  const values = enums[tab.extraFilter];
+  $("filter-extra-label").hidden = !values;
+  if (values) {
+    $("filter-extra-name").textContent = LABELS[tab.extraFilter] || tab.extraFilter;
+    fillSelect($("filter-extra"), values, state.extra, "vše");
+  }
+}
+
+// Formular pro novy zaznam se sklada z popisu poli (meta), aby drzel krok se serverem.
+function renderAddForm() {
+  const tab = TABS[state.tab];
+  const form = $("add-form");
+  form.replaceChildren();
+  const enums = state.meta.resources[tab.resource].enums;
+  const row = el("div", "row");
+  let textArea = null;
+  for (const field of tab.add) {
+    const label = el("label", field === "text" || field === "title" ? "wide" : "", LABELS[field] || field);
+    let input;
+    if (enums[field]) {
+      input = document.createElement("select");
+      fillSelect(input, enums[field], enums[field][0]);
+      if (field === "section" && state.section) input.value = state.section;
+    } else if (field === "text") {
+      input = document.createElement("textarea");
+      textArea = input;
+    } else {
+      input = document.createElement("input");
+      if (field === "priority") input.value = "2";
+      if (field === "blocking") input.value = "0";
+      if (field === "agent") input.value = "user";
+    }
+    input.name = field;
+    label.append(input);
+    row.append(label);
+  }
+  form.append(row);
+  const buttons = el("div", "row");
+  const save = el("button", "primary", "Uložit");
+  save.type = "submit";
+  const cancel = el("button", "", "Zrušit");
+  cancel.type = "button";
+  cancel.onclick = () => { form.hidden = true; };
+  buttons.append(save, cancel);
+  form.append(buttons);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const body = {};
+    for (const field of tab.add) {
+      const value = form.elements[field].value;
+      body[field] = field === "priority" || field === "blocking" ? Number(value) : value;
+    }
+    if (tab.resource === "backlog" || tab.resource === "api-items" || tab.resource === "decisions") body.author = "user";
+    try {
+      await api("POST", tab.resource, body);
+      form.hidden = true;
+      refresh();
+    } catch (error) {
+      alertInline(form, error.message);
+    }
+  };
+  if (textArea) textArea.focus();
+}
+
+function alertInline(parent, message) {
+  const old = parent.querySelector(".tag.s-error");
+  if (old) old.remove();
+  parent.append(el("span", "tag s-error", message));
+}
+
+// Jedna karta zaznamu; akce se lisi podle zdroje.
+function renderCard(resource, row) {
+  const tab = TABS[resource];
+  const card = el("article", "card" + (row.blocking ? " blocking" : ""));
+  const head = el("div", "head");
+  head.append(el("span", "tag section", row.section));
+  if (row.kind) head.append(el("span", "tag k-" + row.kind, row.kind));
+  if (row.status) head.append(el("span", "tag s-" + row.status, row.status));
+  if (row.blocking) head.append(el("span", "tag blocking", "blokuje"));
+  if (row.agent) head.append(el("span", "tag", row.agent));
+  if (tab.title && row[tab.title]) head.append(el("span", "title", row[tab.title]));
+  const who = row.author ? row.author + " · " : "";
+  head.append(el("span", "meta", "#" + row.id + " · " + who + row.created_at));
+  card.append(head);
+  if (row.text) card.append(el("div", "text", row.text));
+  if (row.answer) card.append(el("div", "answer", "Odpověď: " + row.answer));
+
+  const actions = el("div", "actions");
+  const patch = async (body) => {
+    try { await api("PATCH", resource + "/" + row.id, body); refresh(); }
+    catch (error) { alertInline(actions, error.message); }
+  };
+  const action = (label, body, primary) => {
+    const button = el("button", primary ? "primary" : "", label);
+    button.type = "button";
+    button.onclick = () => patch(body);
+    actions.append(button);
+  };
+
+  if (resource === "backlog") {
+    if (row.kind === "question" && row.status !== "done" && row.status !== "rejected") {
+      const input = document.createElement("input");
+      input.placeholder = "Odpověď uživatele…";
+      input.value = row.answer || "";
+      const send = el("button", "primary", "Odpovědět");
+      send.type = "button";
+      send.onclick = () => { if (input.value.trim()) patch({ answer: input.value.trim() }); };
+      actions.append(input, send);
+    }
+    if (row.status === "open") action("V práci", { status: "in_progress" });
+    if (row.status !== "done") action("Hotovo", { status: "done" });
+    if (row.status !== "rejected" && row.status !== "done") action("Zamítnout", { status: "rejected" });
+    if (row.status === "done" || row.status === "rejected") action("Znovu otevřít", { status: "open" });
+  } else if (resource === "posts") {
+    if (row.status === "new") action("Přečteno", { status: "seen" });
+    if (row.status !== "done") action("Vyřízeno", { status: "done" });
+    const toBacklog = el("button", "", "→ do backlogu");
+    toBacklog.type = "button";
+    toBacklog.onclick = async () => {
+      try {
+        await api("POST", "backlog", {
+          kind: "task", section: row.section, title: row.text.split("\n")[0].slice(0, 100),
+          text: row.text, author: "user", source_post_id: row.id,
+        });
+        await patch({ status: "seen" });
+      } catch (error) { alertInline(actions, error.message); }
+    };
+    actions.append(toBacklog);
+  } else if (resource === "api-items") {
+    if (row.status === "open") action("Odsouhlasit", { status: "agreed" }, true);
+    if (row.status !== "done") action("Hotovo", { status: "done" });
+    if (row.status !== "rejected") action("Zamítnout", { status: "rejected" });
+  }
+  if (actions.childNodes.length) card.append(actions);
+  return card;
+}
+
+async function renderList() {
+  const tab = TABS[state.tab];
+  const params = new URLSearchParams();
+  if (state.section) params.set("section", state.section);
+  if (state.extra) params.set(tab.extraFilter, state.extra);
+  const rows = await api("GET", tab.resource + "?" + params.toString());
+  const content = $("content");
+  content.replaceChildren();
+  if (!rows.length) content.append(el("div", "empty", "Zatím tu nic není."));
+  for (const row of rows) content.append(renderCard(tab.resource, row));
+}
+
+async function renderOverview(summary) {
+  const content = $("content");
+  content.replaceChildren();
+  const grid = el("div", "grid");
+  for (const [key, tab] of Object.entries(TABS)) {
+    if (!tab.resource) continue;
+    const stat = el("div", "stat");
+    stat.append(el("b", "", summary.counts[key] ?? 0), el("span", "", tab.label));
+    grid.append(stat);
+  }
+  content.append(grid);
+
+  content.append(el("h2", "", "Otázky na uživatele"));
+  if (!summary.open_questions.length) content.append(el("div", "empty", "Žádná otevřená otázka."));
+  for (const row of summary.open_questions) content.append(renderCard("backlog", row));
+
+  content.append(el("h2", "", "Poslední záznamy deníku"));
+  const journal = await api("GET", "journal?limit=8");
+  if (!journal.length) content.append(el("div", "empty", "Deník je prázdný."));
+  for (const row of journal) content.append(renderCard("journal", row));
+}
+
+async function renderDocs() {
+  const data = await api("GET", "docs");
+  const content = $("content");
+  content.replaceChildren();
+  content.append(el("pre", "docs", data.markdown || "Dokumentace chybí (docs/orchestrator-api.md)."));
+}
+
+// Prekresli aktualni zalozku. Rozepsany formular ani odpoved neprepisuje (viz timer nize).
+async function refresh() {
+  const status = $("status");
+  try {
+    if (!state.meta) state.meta = await api("GET", "meta");
+    const summary = await api("GET", "summary");
+    state.counts = summary.counts;
+    status.className = "";
+    status.textContent = "port " + summary.state.port + " · běží od " + summary.state.started_at;
+    renderTabs();
+    renderToolbar();
+    if (state.tab === "overview") await renderOverview(summary);
+    else if (state.tab === "docs") await renderDocs();
+    else await renderList();
+  } catch (error) {
+    status.className = "down";
+    status.textContent = "server neodpovídá: " + error.message;
+  }
+}
+
+$("filter-section").onchange = (event) => { state.section = event.target.value; refresh(); };
+$("filter-extra").onchange = (event) => { state.extra = event.target.value; refresh(); };
+$("add-button").onclick = () => {
+  const form = $("add-form");
+  form.hidden = !form.hidden;
+  if (!form.hidden) renderAddForm();
+};
+
+// Automaticke obnoveni po 5 s, ale ne kdyz uzivatel prave pise.
+setInterval(() => {
+  const active = document.activeElement;
+  const typing = active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName);
+  if (!typing && $("add-form").hidden && state.tab !== "docs") refresh();
+}, 5000);
+
+refresh();

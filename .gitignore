@@ -1,15 +1,34 @@
-run_orchestrator.sh
-.venv/
-orchestrator_data/
-*.db
-*.sqlite*
-*.log
-run_orchestrator.sh
-.venv/
-orchestrator_data/
-*.db
-*.sqlite*
-*.log
+# Lokalni soubory uzivatele (zadani a spoustec koordinatora)
 CLAUDE.md
-cladue.md
+run_orchestrator.sh
+
+# Stary zdrojovy kod k migraci (jen ke cteni, nikdy do Gitu)
+2refactor/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Build a aktualizacni cache
+build/
+build-*/
+out/
+.cache/
+*.o
+CMakeUserPresets.json
+
+# Logy
 logs/
+*.log
+
+# Runtime data orchestratoru (posty, pripominky, backlog, deniky jsou v databazi)
+orchestrator_data/
+*.db
+*.sqlite*
+
+# Systemove a editorove soubory
+.DS_Store
+imgui.ini
+.vscode/
+.idea/

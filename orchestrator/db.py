@@ -1,0 +1,283 @@
+"""Datova vrstva orchestratoru: schema SQLite a obecne operace nad zdroji (resources).
+
+Kazdy zdroj (denik, posty, backlog, polozky API, rozhodnuti) je popsan v RESOURCES
+jednim slovnikem: tabulka, pole, povinna pole, vyctove hodnoty a pole, ktera lze menit.
+Server (server.py) nad tim jen preklada HTTP na volani techto funkci.
+"""
+
+import sqlite3
+import time
+from pathlib import Path
+
+# Useky projektu: kazdy agent pracuje jen ve svem.
+SECTIONS = ["general", "lib", "legacy", "avatar"]
+
+# Popis zdroju. "fields": jmeno -> (typ, vychozi hodnota); None = povinne pole.
+# "enums": povolene hodnoty; "patch": pole, ktera smi zmenit PATCH.
+RESOURCES = {
+    "journal": {
+        "table": "journal",
+        "fields": {
+            "agent": ("text", None),
+            "section": ("text", "general"),
+            "task": ("text", ""),
+            "status": ("text", "info"),
+            "text": ("text", None),
+        },
+        "enums": {
+            "section": SECTIONS,
+            "status": ["info", "started", "progress", "done", "blocked", "error"],
+        },
+        "patch": [],
+    },
+    "posts": {
+        "table": "posts",
+        "fields": {
+            "kind": ("text", "post"),
+            "author": ("text", "user"),
+            "section": ("text", "general"),
+            "text": ("text", None),
+            "status": ("text", "new"),
+        },
+        "enums": {
+            "kind": ["post", "note", "reminder"],
+            "section": SECTIONS,
+            "status": ["new", "seen", "done"],
+        },
+        "patch": ["status", "text", "section", "kind"],
+    },
+    "backlog": {
+        "table": "backlog",
+        "fields": {
+            "kind": ("text", "task"),
+            "section": ("text", "general"),
+            "title": ("text", None),
+            "text": ("text", ""),
+            "status": ("text", "open"),
+            "blocking": ("int", 0),
+            "priority": ("int", 2),
+            "answer": ("text", ""),
+            "author": ("text", "agent"),
+            "source_post_id": ("int", 0),
+        },
+        "enums": {
+            "kind": ["task", "question", "idea", "bug"],
+            "section": SECTIONS,
+            "status": ["open", "in_progress", "answered", "done", "rejected"],
+        },
+        "patch": ["kind", "section", "title", "text", "status", "blocking", "priority", "answer"],
+    },
+    "api-items": {
+        "table": "api_items",
+        "fields": {
+            "section": ("text", "general"),
+            "kind": ("text", "requirement"),
+            "title": ("text", None),
+            "text": ("text", ""),
+            "status": ("text", "open"),
+            "author": ("text", "agent"),
+        },
+        "enums": {
+            "section": SECTIONS,
+            "kind": ["requirement", "risk", "doc", "summary"],
+            "status": ["open", "agreed", "done", "rejected"],
+        },
+        "patch": ["section", "kind", "title", "text", "status"],
+    },
+    "decisions": {
+        "table": "decisions",
+        "fields": {
+            "kind": ("text", "decision"),
+            "section": ("text", "general"),
+            "title": ("text", None),
+            "text": ("text", ""),
+            "author": ("text", "agent"),
+        },
+        "enums": {
+            "kind": ["decision", "conversation"],
+            "section": SECTIONS,
+        },
+        "patch": [],
+    },
+}
+
+
+class ValidationError(Exception):
+    """Chybny vstup od klienta (server ji prevede na HTTP 400)."""
+
+
+def now_iso():
+    """Cas zapisu v mistnim case, citelny v GUI i v logu."""
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def connect(db_path):
+    """Otevre spojeni pro jeden pozadavek. WAL + busy_timeout: zapisuje vic agentu naraz."""
+    conn = sqlite3.connect(str(db_path), timeout=10.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=10000")
+    return conn
+
+
+def init_db(db_path):
+    """Vytvori chybejici tabulky. Bezpecne volat pri kazdem startu."""
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    conn = connect(db_path)
+    try:
+        for spec in RESOURCES.values():
+            columns = ["id INTEGER PRIMARY KEY AUTOINCREMENT", "created_at TEXT NOT NULL", "updated_at TEXT NOT NULL"]
+            for name, (kind, _default) in spec["fields"].items():
+                sql_type = "INTEGER" if kind == "int" else "TEXT"
+                columns.append(f"{name} {sql_type} NOT NULL")
+            conn.execute(f"CREATE TABLE IF NOT EXISTS {spec['table']} ({', '.join(columns)})")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS events ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, "
+            "resource TEXT NOT NULL, row_id INTEGER NOT NULL, action TEXT NOT NULL, actor TEXT NOT NULL)"
+        )
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _coerce(spec, name, value):
+    """Prevede a zkontroluje jednu hodnotu podle popisu pole."""
+    kind = spec["fields"][name][0]
+    if kind == "int":
+        if isinstance(value, bool):
+            value = int(value)
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            raise ValidationError(f"pole '{name}' musi byt cele cislo")
+    else:
+        if not isinstance(value, str):
+            raise ValidationError(f"pole '{name}' musi byt text")
+    allowed = spec["enums"].get(name)
+    if allowed is not None and value not in allowed:
+        raise ValidationError(f"pole '{name}' musi byt jedno z: {', '.join(allowed)}")
+    return value
+
+
+def _add_event(conn, resource, row_id, action, actor):
+    conn.execute(
+        "INSERT INTO events (created_at, resource, row_id, action, actor) VALUES (?, ?, ?, ?, ?)",
+        (now_iso(), resource, row_id, action, actor),
+    )
+
+
+def get_row(conn, resource, row_id):
+    spec = RESOURCES[resource]
+    row = conn.execute(f"SELECT * FROM {spec['table']} WHERE id = ?", (row_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def create_row(conn, resource, data, actor):
+    """Vlozi novy zaznam. Neznama pole odmitne, chybejici doplni vychozi hodnotou."""
+    spec = RESOURCES[resource]
+    if not isinstance(data, dict):
+        raise ValidationError("telo pozadavku musi byt JSON objekt")
+    unknown = [k for k in data if k not in spec["fields"]]
+    if unknown:
+        raise ValidationError(f"neznama pole: {', '.join(unknown)}")
+    values = {}
+    for name, (_kind, default) in spec["fields"].items():
+        if name in data:
+            values[name] = _coerce(spec, name, data[name])
+        elif default is None:
+            raise ValidationError(f"chybi povinne pole '{name}'")
+        else:
+            values[name] = default
+        if default is None and values[name] == "":
+            raise ValidationError(f"povinne pole '{name}' nesmi byt prazdne")
+    stamp = now_iso()
+    names = ["created_at", "updated_at"] + list(values)
+    params = [stamp, stamp] + list(values.values())
+    marks = ", ".join("?" for _ in names)
+    cur = conn.execute(f"INSERT INTO {spec['table']} ({', '.join(names)}) VALUES ({marks})", params)
+    _add_event(conn, resource, cur.lastrowid, "create", actor)
+    conn.commit()
+    return get_row(conn, resource, cur.lastrowid)
+
+
+def update_row(conn, resource, row_id, data, actor):
+    """Zmeni povolena pole zaznamu. Vraci None, kdyz zaznam neexistuje."""
+    spec = RESOURCES[resource]
+    if not isinstance(data, dict) or not data:
+        raise ValidationError("telo pozadavku musi byt neprazdny JSON objekt")
+    not_allowed = [k for k in data if k not in spec["patch"]]
+    if not_allowed:
+        raise ValidationError(f"tato pole nelze menit: {', '.join(not_allowed)}")
+    if get_row(conn, resource, row_id) is None:
+        return None
+    values = {name: _coerce(spec, name, value) for name, value in data.items()}
+    # Odpoved na otazku bez vyslovneho stavu znamena "zodpovezeno".
+    if resource == "backlog" and values.get("answer") and "status" not in values:
+        values["status"] = "answered"
+    assignments = ", ".join(f"{name} = ?" for name in values)
+    conn.execute(
+        f"UPDATE {spec['table']} SET {assignments}, updated_at = ? WHERE id = ?",
+        list(values.values()) + [now_iso(), row_id],
+    )
+    _add_event(conn, resource, row_id, "update", actor)
+    conn.commit()
+    return get_row(conn, resource, row_id)
+
+
+def list_rows(conn, resource, filters, since_id=0, limit=200, order="desc"):
+    """Vypis zaznamu. filters: pole -> hodnota (presna shoda)."""
+    spec = RESOURCES[resource]
+    where, params = ["id > ?"], [since_id]
+    for name, value in filters.items():
+        if name not in spec["fields"]:
+            raise ValidationError(f"nezname pole filtru: {name}")
+        where.append(f"{name} = ?")
+        params.append(value)
+    direction = "ASC" if order == "asc" else "DESC"
+    limit = max(1, min(int(limit), 1000))
+    sql = f"SELECT * FROM {spec['table']} WHERE {' AND '.join(where)} ORDER BY id {direction} LIMIT ?"
+    return [dict(r) for r in conn.execute(sql, params + [limit]).fetchall()]
+
+
+def list_events(conn, since_id=0, actor=None, limit=200):
+    """Udalosti (kdo co zmenil) od daneho id; slouzi klientovi 'wait'."""
+    where, params = ["id > ?"], [since_id]
+    if actor:
+        where.append("actor = ?")
+        params.append(actor)
+    limit = max(1, min(int(limit), 1000))
+    sql = f"SELECT * FROM events WHERE {' AND '.join(where)} ORDER BY id ASC LIMIT ?"
+    return [dict(r) for r in conn.execute(sql, params + [limit]).fetchall()]
+
+
+def get_state(conn):
+    return {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM state").fetchall()}
+
+
+def set_state(conn, key, value):
+    conn.execute(
+        "INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        (str(key), str(value), now_iso()),
+    )
+    conn.commit()
+
+
+def summary(conn):
+    """Prehled pro uvodni stranku GUI: stav, pocty a otevrene otazky na uzivatele."""
+    counts = {}
+    for resource, spec in RESOURCES.items():
+        counts[resource] = conn.execute(f"SELECT COUNT(*) FROM {spec['table']}").fetchone()[0]
+    questions = [
+        dict(r)
+        for r in conn.execute(
+            "SELECT * FROM backlog WHERE kind = 'question' AND status IN ('open', 'in_progress') "
+            "ORDER BY blocking DESC, id ASC"
+        ).fetchall()
+    ]
+    last_event = conn.execute("SELECT COALESCE(MAX(id), 0) FROM events").fetchone()[0]
+    return {"state": get_state(conn), "counts": counts, "open_questions": questions, "last_event_id": last_event}

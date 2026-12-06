@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ithaca – orchestrátor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>Ithaca <span>orchestrátor</span></h1>
+    <nav id="tabs"></nav>
+    <div id="status" title="Stav serveru"></div>
+  </header>
+
+  <main>
+    <section id="toolbar">
+      <label>Úsek
+        <select id="filter-section"></select>
+      </label>
+      <label id="filter-extra-label" hidden>
+        <span id="filter-extra-name"></span>
+        <select id="filter-extra"></select>
+      </label>
+      <button id="add-button" type="button">+ Přidat</button>
+    </section>
+
+    <form id="add-form" hidden></form>
+
+    <section id="content"></section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
