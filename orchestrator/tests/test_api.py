@@ -108,6 +108,34 @@ class ApiTest(unittest.TestCase):
             self.assertTrue(response.read().startswith(b"\x89PNG"))
         self.assertEqual(self.call("GET", "/api/previews/999/image")[0], 404)
 
+    def test_streams_link_journal_and_backlog(self):
+        _status, stream = self.call("POST", "/api/streams", {"section": "lib", "title": "M0", "status": "active"})
+        self.call("POST", "/api/journal", {"agent": "lib", "text": "start", "stream": stream["id"]})
+        self.call("POST", "/api/journal", {"agent": "lib", "text": "jinde"})
+        _status, rows = self.call("GET", f"/api/journal?stream={stream['id']}")
+        self.assertEqual([r["text"] for r in rows], ["start"])
+        _status, item = self.call("POST", "/api/backlog", {"title": "ukol"})
+        self.assertEqual(item["stream"], 0)
+        status, item = self.call("PATCH", f"/api/backlog/{item['id']}", {"stream": stream["id"]})
+        self.assertEqual((status, item["stream"]), (200, stream["id"]))
+        self.assertEqual(self.call("PATCH", f"/api/streams/{stream['id']}", {"status": "bogus"})[0], 400)
+
+    def test_migration_adds_new_columns(self):
+        import sqlite3
+        self.stop_server()
+        conn = sqlite3.connect(str(Path(self.tmp.name) / "orchestrator.db"))
+        conn.execute("DROP TABLE journal")
+        conn.execute("CREATE TABLE journal (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, "
+                     "updated_at TEXT NOT NULL, agent TEXT NOT NULL, section TEXT NOT NULL, task TEXT NOT NULL, "
+                     "status TEXT NOT NULL, text TEXT NOT NULL)")
+        conn.execute("INSERT INTO journal (created_at, updated_at, agent, section, task, status, text) "
+                     "VALUES ('t', 't', 'a', 'lib', '', 'info', 'stary zaznam')")
+        conn.commit()
+        conn.close()
+        self.start_server()
+        _status, rows = self.call("GET", "/api/journal")
+        self.assertEqual((rows[0]["text"], rows[0]["stream"]), ("stary zaznam", 0))
+
     def test_since_id_and_order(self):
         ids = [self.call("POST", "/api/posts", {"text": f"post {i}"})[1]["id"] for i in range(3)]
         _status, rows = self.call("GET", f"/api/posts?since_id={ids[0]}&order=asc")

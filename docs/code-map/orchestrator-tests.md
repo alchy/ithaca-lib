@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
-        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>setUp()<br/>tearDown()<br/>start_server()<br/>stop_server()<br/>call()<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>… +8"]:::c2
+        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>setUp()<br/>tearDown()<br/>start_server()<br/>stop_server()<br/>call()<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>… +10"]:::c2
     end
     subgraph n_sg_orchestrator["orchestrator"]
         n_orchestrator_server_py["server.py"]:::c0
@@ -23,4 +23,4 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `orchestrator/tests/test_api.py` | Testy REST API nad docasnou databazi. | orchestrator | – | `ApiTest`, `setUp()`, `tearDown()`, `start_server()`, `stop_server()`, `call()`, `test_journal_create_and_filter()`, `test_validation_errors()`, `test_question_answer_sets_status_and_user_event()`, `test_links()`, `test_previews_copy_and_serve_image()`, `test_since_id_and_order()`, `test_state_and_persistence_across_restart()`, `test_foreign_host_and_origin_are_rejected()`, `test_static_page_and_traversal()`, `test_concurrent_writes()` |
+| `orchestrator/tests/test_api.py` | Testy REST API nad docasnou databazi. | orchestrator | – | `ApiTest`, `setUp()`, `tearDown()`, `start_server()`, `stop_server()`, `call()`, `test_journal_create_and_filter()`, `test_validation_errors()`, `test_question_answer_sets_status_and_user_event()`, `test_links()`, `test_previews_copy_and_serve_image()`, `test_streams_link_journal_and_backlog()`, `test_migration_adds_new_columns()`, `test_since_id_and_order()`, `test_state_and_persistence_across_restart()`, `test_foreign_host_and_origin_are_rejected()`, `test_static_page_and_traversal()`, `test_concurrent_writes()` |

@@ -112,6 +112,28 @@ Rozcestník: repozitáře, dokumentace, běžící služby, lokální cesty.
 
 Měnit lze `section`, `title`, `url`, `text`.
 
+### `streams` – pracovní proudy
+
+Stream je jedna souvislá linka práce (např. „Knihovna: M0 kostra“, „Legacy: migrace enginů“).
+Záznamy `journal`, `backlog` a `previews` se k němu hlásí polem `stream` (id streamu, `0` = žádný).
+Záložka Streamy ukazuje proudy ve sloupcích podle úseku, u každého poslední záznamy deníku
+a otevřené úkoly a otázky.
+
+| Pole | Hodnoty | Poznámka |
+|---|---|---|
+| `section` | úsek | |
+| `title` | text | povinné |
+| `text` | text | cíl streamu, kdy je hotovo |
+| `status` | `planned`, `active`, `waiting`, `done` | výchozí `planned`; `waiting` = čeká na uživatele nebo jiný stream |
+| `agent` | text | kdo na něm pracuje |
+| `position` | číslo | pořadí ve sloupci |
+
+Měnit lze všechna pole.
+
+```
+python3 orchestrator/client.py post journal agent=lib section=lib stream=3 status=progress text="…"
+```
+
 ### `previews` – náhledy a rendery
 
 Galerie obrázků z práce agentů (rendery, náhledy fitu, textury). Při zápisu si server

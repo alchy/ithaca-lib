@@ -11,6 +11,7 @@
 // Zalozky: klic -> popis. "resource" odpovida ceste /api/<resource>.
 const TABS = {
   overview: { label: "Přehled" },
+  streams: { label: "Streamy", resource: "streams", title: "title", extraFilter: "status", add: ["section", "title", "text", "status", "agent"] },
   journal: { label: "Deník", resource: "journal", title: "task", extraFilter: "agent", add: ["agent", "section", "task", "status", "text"] },
   posts: { label: "Posty", resource: "posts", title: null, extraFilter: "kind", add: ["kind", "section", "text"] },
   backlog: { label: "Backlog", resource: "backlog", title: "title", extraFilter: "status", add: ["kind", "section", "title", "text", "priority", "blocking"] },
@@ -298,6 +299,65 @@ async function renderDocs() {
   content.append(el("pre", "docs", data.markdown || "Dokumentace chybí (docs/orchestrator-api.md)."));
 }
 
+// --- Streamy: pracovni proudy ve sloupcich podle useku --------------------
+
+const STREAM_STATUS = { planned: "plánováno", active: "běží", waiting: "čeká", done: "hotovo" };
+
+async function renderStreams() {
+  const params = new URLSearchParams({ order: "asc", limit: "500" });
+  if (state.section) params.set("section", state.section);
+  if (state.extra) params.set("status", state.extra);
+  const [streams, journal, backlog] = await Promise.all([
+    api("GET", "streams?" + params.toString()),
+    api("GET", "journal?limit=1000"),
+    api("GET", "backlog?limit=1000"),
+  ]);
+  const content = $("content");
+  content.replaceChildren();
+  if (!streams.length) { content.append(el("div", "empty", "Zatím žádný stream.")); return; }
+  const board = el("div", "board");
+  for (const section of state.meta.sections) {
+    const mine = streams.filter((s) => s.section === section);
+    if (!mine.length) continue;
+    const column = el("div", "column");
+    column.append(el("h2", "", section));
+    mine.sort((a, b) => a.position - b.position || a.id - b.id);
+    for (const stream of mine) {
+      const card = el("article", "card stream st-" + stream.status);
+      const head = el("div", "head");
+      head.append(el("span", "tag s-" + (stream.status === "active" ? "in_progress" : stream.status === "waiting" ? "open" : stream.status), STREAM_STATUS[stream.status]));
+      if (stream.agent) head.append(el("span", "tag", stream.agent));
+      head.append(el("span", "meta", "#" + stream.id));
+      card.append(head, el("div", "title", stream.title));
+      if (stream.text) card.append(el("div", "text", stream.text));
+      const entries = journal.filter((j) => j.stream === stream.id).slice(0, 3);
+      for (const entry of entries) {
+        const line = el("div", "stream-line");
+        line.append(el("span", "tag s-" + entry.status, entry.status), el("span", "", entry.created_at.slice(5, 16) + " " + entry.text));
+        card.append(line);
+      }
+      const open = backlog.filter((b) => b.stream === stream.id && ["open", "in_progress"].includes(b.status));
+      for (const item of open) {
+        const line = el("div", "stream-line");
+        line.append(el("span", "tag " + (item.blocking ? "blocking" : "k-" + item.kind), item.kind === "question" ? "otázka" : "úkol"), el("span", "", item.title));
+        card.append(line);
+      }
+      const actions = el("div", "actions");
+      for (const [value, label] of Object.entries(STREAM_STATUS)) {
+        if (value === stream.status) continue;
+        const button = el("button", "", label);
+        button.type = "button";
+        button.onclick = async () => { await api("PATCH", "streams/" + stream.id, { status: value }); refresh(); };
+        actions.append(button);
+      }
+      card.append(actions);
+      column.append(card);
+    }
+    board.append(column);
+  }
+  content.append(board);
+}
+
 // --- Mapa kodu: diagram Mermaid na velkem posuvnem platne ------------------
 
 const codemap = { list: null, repo: "", name: "", zoom: 1, baseWidth: 0, counter: 0 };
@@ -423,6 +483,7 @@ async function refresh() {
     if (state.tab === "overview") await renderOverview(summary);
     else if (state.tab === "docs") await renderDocs();
     else if (state.tab === "codemap") await renderCodemap();
+    else if (state.tab === "streams") await renderStreams();
     else await renderList();
   } catch (error) {
     status.className = "down";

@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator_gui["orchestrator/gui"]
-        n_orchestrator_static_app_js["<b>app.js</b><br/>el()<br/>api()<br/>renderTabs()<br/>fillSelect()<br/>renderToolbar()<br/>renderAddForm()<br/>alertInline()<br/>renderCard()<br/>… +8"]:::c1
+        n_orchestrator_static_app_js["<b>app.js</b><br/>el()<br/>api()<br/>renderTabs()<br/>fillSelect()<br/>renderToolbar()<br/>renderAddForm()<br/>alertInline()<br/>renderCard()<br/>… +9"]:::c1
     end
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -19,4 +19,4 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `orchestrator/static/app.js` | WebGUI tabule: zalozky, formulare, galerie, mapa kodu. | – | – | `el()`, `api()`, `renderTabs()`, `fillSelect()`, `renderToolbar()`, `renderAddForm()`, `alertInline()`, `renderCard()`, `renderList()`, `renderOverview()`, `renderDocs()`, `loadMermaid()`, `applyZoom()`, `drawCodemap()`, `renderCodemap()`, `refresh()` |
+| `orchestrator/static/app.js` | WebGUI tabule: zalozky, formulare, galerie, mapa kodu. | – | – | `el()`, `api()`, `renderTabs()`, `fillSelect()`, `renderToolbar()`, `renderAddForm()`, `alertInline()`, `renderCard()`, `renderList()`, `renderOverview()`, `renderDocs()`, `renderStreams()`, `loadMermaid()`, `applyZoom()`, `drawCodemap()`, `renderCodemap()`, `refresh()` |

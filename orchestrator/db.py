@@ -27,6 +27,7 @@ RESOURCES = {
             "task": ("text", ""),
             "status": ("text", "info"),
             "text": ("text", None),
+            "stream": ("int", 0),
         },
         "enums": {
             "section": SECTIONS,
@@ -63,13 +64,14 @@ RESOURCES = {
             "answer": ("text", ""),
             "author": ("text", "agent"),
             "source_post_id": ("int", 0),
+            "stream": ("int", 0),
         },
         "enums": {
             "kind": ["task", "question", "idea", "bug"],
             "section": SECTIONS,
             "status": ["open", "in_progress", "answered", "done", "rejected"],
         },
-        "patch": ["kind", "section", "title", "text", "status", "blocking", "priority", "answer"],
+        "patch": ["kind", "section", "title", "text", "status", "blocking", "priority", "answer", "stream"],
     },
     "api-items": {
         "table": "api_items",
@@ -130,11 +132,30 @@ RESOURCES = {
             "text": ("text", ""),
             "metrics": ("text", ""),
             "author": ("text", "agent"),
+            "stream": ("int", 0),
         },
         "enums": {
             "section": SECTIONS,
         },
-        "patch": ["section", "step", "title", "text", "metrics"],
+        "patch": ["section", "step", "title", "text", "metrics", "stream"],
+    },
+    # Streamy: pracovni proudy. Kazdy ma cil, stav a agenta; denik, backlog a nahledy
+    # se k nemu hlasi polem "stream" (id streamu, 0 = zadny).
+    "streams": {
+        "table": "streams",
+        "fields": {
+            "section": ("text", "general"),
+            "title": ("text", None),
+            "text": ("text", ""),
+            "status": ("text", "planned"),
+            "agent": ("text", ""),
+            "position": ("int", 0),
+        },
+        "enums": {
+            "section": SECTIONS,
+            "status": ["planned", "active", "waiting", "done"],
+        },
+        "patch": ["section", "title", "text", "status", "agent", "position"],
     },
 }
 
@@ -168,6 +189,14 @@ def init_db(db_path):
                 sql_type = "INTEGER" if kind == "int" else "TEXT"
                 columns.append(f"{name} {sql_type} NOT NULL")
             conn.execute(f"CREATE TABLE IF NOT EXISTS {spec['table']} ({', '.join(columns)})")
+            # Jednoducha migrace: pole pridane v novejsi verzi se doplni do existujici tabulky.
+            existing = {row[1] for row in conn.execute(f"PRAGMA table_info({spec['table']})").fetchall()}
+            for name, (kind, default) in spec["fields"].items():
+                if name not in existing:
+                    sql_type = "INTEGER" if kind == "int" else "TEXT"
+                    value = default if default is not None else ("0" if kind == "int" else "")
+                    literal = str(int(value)) if kind == "int" else "'" + str(value).replace("'", "''") + "'"
+                    conn.execute(f"ALTER TABLE {spec['table']} ADD COLUMN {name} {sql_type} NOT NULL DEFAULT {literal}")
         conn.execute(
             "CREATE TABLE IF NOT EXISTS events ("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, "

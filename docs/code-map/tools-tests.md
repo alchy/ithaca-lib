@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tools_tests["tools/tests"]
-        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>test_lint_layer_rules()<br/>… +1"]:::c4
+        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>test_lint_layer_rules()<br/>… +2"]:::c4
     end
     subgraph n_sg_tools["tools"]
         n_tools_codemap_py["codemap.py"]:::c3
@@ -23,4 +23,4 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tools/tests/test_codemap.py` | Testy generatoru mapy kodu a lintu hlavicek a zavislosti. | tools | – | `write()`, `CodemapTest`, `setUp()`, `tearDown()`, `test_header_component_and_edge_in_diagram()`, `test_lint_clean()`, `test_lint_reports_missing_header_and_undeclared_dependency()`, `test_lint_layer_rules()`, `test_indented_example_is_not_a_header()` |
+| `tools/tests/test_codemap.py` | Testy generatoru mapy kodu a lintu hlavicek a zavislosti. | tools | – | `write()`, `CodemapTest`, `setUp()`, `tearDown()`, `test_header_component_and_edge_in_diagram()`, `test_lint_clean()`, `test_lint_reports_missing_header_and_undeclared_dependency()`, `test_lint_layer_rules()`, `test_angle_include_creates_edge_and_missing_layer_is_error()`, `test_indented_example_is_not_a_header()` |

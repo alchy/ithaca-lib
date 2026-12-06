@@ -27,7 +27,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INT_FIELDS = {"blocking", "priority", "source_post_id"}
+INT_FIELDS = {"blocking", "priority", "source_post_id", "stream", "position"}
 
 
 def http(method, url, payload=None, actor="agent"):
