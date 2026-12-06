@@ -1,6 +1,6 @@
 // @component gui
 // @purpose   Zabudovana pisma (Inter, JetBrains Mono, Barlow Condensed) a tabulka roli pisem.
-// @depends   view
+// @depends   -
 // @thread    gui
 //
 // Generovane soubory .inl deklaruji pole jako `static`, proto se smeji vlozit jen do tohoto

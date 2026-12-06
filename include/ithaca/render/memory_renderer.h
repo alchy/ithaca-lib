@@ -1,6 +1,6 @@
 // @component render_api
 // @purpose   Renderer bez grafiky (MemoryRenderer): textury a cile drzi v pameti, hlida argumenty a pocita zdroje.
-// @depends   core, io
+// @depends   -
 // @thread    gui
 //
 // K cemu je: beh aplikace bez okna (gui::runHeadless) a zaklad testkit::FakeRenderer. Chova se jako

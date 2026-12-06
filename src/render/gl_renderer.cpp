@@ -1,6 +1,6 @@
 // @component render
 // @purpose   Implementace IRenderer nad OpenGL 3.3 core: textury, cile mimo obrazovku, zakladni stavy.
-// @depends   core, log, io, render_api
+// @depends   log
 // @thread    gui
 #include "gl_headers.h"
 #include "native_handle.h"
@@ -63,7 +63,7 @@ public:
                      static_cast<int>(targets_.size()));
         }
         while (!targets_.empty()) destroyTarget(TargetId{targets_.begin()->first});
-        while (!textures_.empty()) destroyTexture(TextureId{textures_.begin()->first});
+        while (!textures_.empty()) eraseTexture(TextureId{textures_.begin()->first});
     }
 
     // ---- textury ---------------------------------------------------------------------------------
@@ -109,13 +109,9 @@ public:
 
     void destroyTexture(TextureId id) override {
         const auto it = textures_.find(id.value);
-        if (it == textures_.end()) return;
-        if (!it->second.owned_by_target) {
-            --live_textures_;
-            texture_bytes_ -= imageBytes(it->second.width, it->second.height, it->second.format);
-        }
-        glDeleteTextures(1, &it->second.name);
-        textures_.erase(it);
+        // Texturu cile nejde zrusit zvlast - zanikne s cilem (destroyTarget).
+        if (it == textures_.end() || it->second.owned_by_target) return;
+        eraseTexture(id);
     }
 
     PixelSize textureSize(TextureId id) const override {
@@ -140,7 +136,7 @@ public:
         if (!built.ok()) {
             glDeleteFramebuffers(1, &target.framebuffer);
             if (target.depth) glDeleteRenderbuffers(1, &target.depth);
-            destroyTexture(target.color);
+            eraseTexture(target.color);
             return built;
         }
         const TargetId id{next_id_++};
@@ -164,7 +160,7 @@ public:
         if (it->second.depth) glDeleteRenderbuffers(1, &it->second.depth);
         const TextureId color = it->second.color;
         targets_.erase(it);
-        destroyTexture(color);
+        eraseTexture(color);
     }
 
     Status beginTarget(TargetId id, const float clear_rgba[4]) override {
@@ -264,6 +260,18 @@ public:
     }
 
 private:
+    // Zrusi texturu vcetne textury cile (tu smi rusit jen destroyTarget).
+    void eraseTexture(TextureId id) {
+        const auto it = textures_.find(id.value);
+        if (it == textures_.end()) return;
+        if (!it->second.owned_by_target) {
+            --live_textures_;
+            texture_bytes_ -= imageBytes(it->second.width, it->second.height, it->second.format);
+        }
+        glDeleteTextures(1, &it->second.name);
+        textures_.erase(it);
+    }
+
     // Zalozi (nebo znovu zalozi) uloziste textury a volitelne nahraje data.
     void allocate(Texture& texture, int width, int height, io::PixelFormat format, const io::Image* image) {
         texture.width = width;

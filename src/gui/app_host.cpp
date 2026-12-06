@@ -1,6 +1,6 @@
 // @component gui
 // @purpose   Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna, snimek okna.
-// @depends   core, log, util, io, view, render_api, render
+// @depends   log, util, io, render_api, render
 // @thread    gui
 //
 // Jedine misto vrstvy gui, ktere mluvi se SDL. Kresleni widgetu jde pres backend ImGui pro

@@ -1,6 +1,6 @@
 // @component gui
 // @purpose   ImageStore: obrazky nad rendererem a fronta aktualizaci z jinych vlaken s rozpoctem na snimek.
-// @depends   core, log, io, view, render_api
+// @depends   log, io
 // @thread    gui
 //
 // Fronta je jedina cast sdilena mezi vlakny (kratky zamek jen na vlozeni a vybrani polozek).

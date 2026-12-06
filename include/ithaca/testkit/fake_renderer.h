@@ -1,6 +1,6 @@
 // @component testkit
 // @purpose   Falesny renderer pro testy bez okna: zaznamenava volani a drzi pixely textur v pameti.
-// @depends   core, io, render_api
+// @depends   render_api
 // @thread    gui
 //
 // FakeRenderer = render::MemoryRenderer + zaznam volani. Test tak overi logiku nad rendererem

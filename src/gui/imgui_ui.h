@@ -1,6 +1,6 @@
 // @component gui
 // @purpose   Vnitrni deklarace implementace view::Ui nad ImGui (ImGuiUi).
-// @depends   hooks, view
+// @depends   util, view
 // @thread    gui
 //
 // Vnitrni hlavicka vrstvy gui. Rozsah milniku M6: funkce, ktere pouziva ukazkova stranka a zkusebni

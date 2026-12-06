@@ -1,6 +1,6 @@
 // @component gui
 // @purpose   Implementace view::Canvas nad kreslicim seznamem ImGui a spolecna oblast ukazatele.
-// @depends   log, util, view, render_api, render
+// @depends   log, util, render
 // @thread    gui
 #include "imgui_canvas.h"
 

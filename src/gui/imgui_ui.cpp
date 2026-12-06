@@ -1,6 +1,6 @@
 // @component gui
 // @purpose   Implementace view::Ui nad Dear ImGui: prostredi, rozvrzeni, kontejnery, text, tlacitka, hodnoty, tabulky, platno, obrazky.
-// @depends   util, hooks, view
+// @depends   view
 // @thread    gui
 //
 // Jak je to postavene:
