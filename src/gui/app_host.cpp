@@ -1,0 +1,639 @@
+// @component gui
+// @purpose   Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna, snimek okna.
+// @depends   core, log, util, io, view, render_api, render
+// @thread    gui
+//
+// Jedine misto vrstvy gui, ktere mluvi se SDL. Kresleni widgetu jde pres backend ImGui pro
+// OpenGL 3; textury obrazku a cile mimo obrazovku pres render::IRenderer.
+//
+// Beh bez okna (AppSpec::headless): kontext ImGui s postavenym atlasem pisem a rucne nastavenou
+// velikosti plochy, zadne SDL ani OpenGL; renderer je render::MemoryRenderer.
+#include "dialog_results.h"
+#include "fonts.h"
+#include "imgui_ui.h"
+#include "input_map.h"
+#include "theme_internal.h"
+
+#include <ithaca/gui/app.h>
+#include <ithaca/io/flat_json.h>
+#include <ithaca/io/native_vfs.h>
+#include <ithaca/log/app_log.h>
+#include <ithaca/log/log.h>
+#include <ithaca/render/memory_renderer.h>
+#include <ithaca/render/opengl.h>
+#include <ithaca/util/config_dir.h>
+
+#include <SDL3/SDL.h>
+#include <imgui.h>
+#include <imgui_impl_opengl3.h>
+#include <imgui_impl_sdl3.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
+namespace ithaca::gui {
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+float millisecondsSince(Clock::time_point start) { return std::chrono::duration<float, std::milli>(Clock::now() - start).count(); }
+
+// Data jednoho otevreneho systemoveho dialogu. Zije od otevreni do zpetneho volani SDL, i kdyby
+// okno mezitim zaniklo (vysledky drzi sdileny ukazatel).
+struct DialogCall {
+    std::shared_ptr<DialogResults> results;
+    view::DialogId id = 0;
+    std::vector<view::FileFilter> filters;           // retezce, na ktere ukazuji sdl_filters
+    std::vector<SDL_DialogFileFilter> sdl_filters;
+    std::string start;
+};
+
+// Zpetne volani SDL: muze prijit z libovolneho vlakna. Jen ulozi vysledek.
+void SDLCALL onDialogDone(void* userdata, const char* const* files, int) {
+    DialogCall* call = static_cast<DialogCall*>(userdata);
+    std::vector<std::string> paths;
+    if (files != nullptr) {
+        for (int i = 0; files[i] != nullptr; ++i) paths.emplace_back(files[i]);
+    }
+    call->results->complete(call->id, std::move(paths));
+    delete call;
+}
+
+// Systemove dialogy pres SDL. Bez okna (window == nullptr) dialog otevrit nejde a vraci se 0.
+class SdlDialogs final : public view::Dialogs {
+public:
+    void setWindow(SDL_Window* window) { window_ = window; }
+
+    view::DialogId openFile(const std::vector<view::FileFilter>& filters, const std::string& start_dir, bool many) override {
+        DialogCall* call = makeCall(filters, start_dir);
+        if (call == nullptr) return 0;
+        const view::DialogId id = call->id;
+        SDL_ShowOpenFileDialog(onDialogDone, call, window_, call->sdl_filters.data(), static_cast<int>(call->sdl_filters.size()),
+                               call->start.empty() ? nullptr : call->start.c_str(), many);
+        return id;
+    }
+    view::DialogId openFolder(const std::string& start_dir) override {
+        DialogCall* call = makeCall({}, start_dir);
+        if (call == nullptr) return 0;
+        const view::DialogId id = call->id;
+        SDL_ShowOpenFolderDialog(onDialogDone, call, window_, call->start.empty() ? nullptr : call->start.c_str(), false);
+        return id;
+    }
+    view::DialogId saveFile(const std::vector<view::FileFilter>& filters, const std::string& start_path) override {
+        DialogCall* call = makeCall(filters, start_path);
+        if (call == nullptr) return 0;
+        const view::DialogId id = call->id;
+        SDL_ShowSaveFileDialog(onDialogDone, call, window_, call->sdl_filters.data(), static_cast<int>(call->sdl_filters.size()),
+                               call->start.empty() ? nullptr : call->start.c_str());
+        return id;
+    }
+    bool take(view::DialogId id, std::vector<std::string>& paths) override { return results_->take(id, paths); }
+
+private:
+    DialogCall* makeCall(const std::vector<view::FileFilter>& filters, const std::string& start) {
+        if (window_ == nullptr) {
+            LOG_WARN("gui", "system dialog requested without a window (headless run)");
+            return nullptr;
+        }
+        DialogCall* call = new DialogCall();
+        call->results = results_;
+        call->id = results_->begin();
+        call->filters = filters;
+        call->start = start;
+        for (const view::FileFilter& filter : call->filters) {
+            call->sdl_filters.push_back(SDL_DialogFileFilter{filter.name.c_str(), filter.pattern.c_str()});
+        }
+        return call;
+    }
+
+    SDL_Window* window_ = nullptr;
+    std::shared_ptr<DialogResults> results_ = std::make_shared<DialogResults>();
+};
+
+// Poloha a velikost okna ulozena v <slozka konfigurace>/<app>.window.json.
+struct WindowState {
+    bool has_position = false;
+    int  x = 0;
+    int  y = 0;
+    int  width = 0;
+    int  height = 0;
+};
+
+// Kdyz byl pri ulozeni pripojeny dalsi monitor a ted neni, muze byt poloha mimo viditelnou
+// plochu. Okno musi s nekterym displejem sdilet aspon 100 x 100 bodu, jinak se poloha zahodi.
+bool positionVisible(const WindowState& state) {
+    int count = 0;
+    SDL_DisplayID* displays = SDL_GetDisplays(&count);
+    bool visible = false;
+    for (int i = 0; displays != nullptr && i < count && !visible; ++i) {
+        SDL_Rect bounds;
+        if (!SDL_GetDisplayBounds(displays[i], &bounds)) continue;
+        const int overlap_w = std::min(state.x + state.width, bounds.x + bounds.w) - std::max(state.x, bounds.x);
+        const int overlap_h = std::min(state.y + state.height, bounds.y + bounds.h) - std::max(state.y, bounds.y);
+        visible = overlap_w >= 100 && overlap_h >= 100;
+    }
+    SDL_free(displays);
+    return visible;
+}
+
+}  // namespace
+
+struct AppHost::Impl final : AppServices {
+    AppSpec spec;
+    bool    windowed = false;                    // true = SDL okno a OpenGL; false = beh bez okna
+    bool    sdl_ready = false;
+    bool    imgui_ready = false;
+    bool    backends_ready = false;
+    bool    closed = false;
+    SDL_Window*   window = nullptr;
+    SDL_GLContext gl_context = nullptr;
+    float   pixel_scale = 1.f;
+
+    std::unique_ptr<render::IRenderer> renderer_owned;
+    std::unique_ptr<ImageStore>        image_store;
+    UiShared                           shared;
+    std::unique_ptr<ImGuiUi>           ui;
+    std::unique_ptr<view::IApp>        app;
+    SdlDialogs                         system_dialogs;
+
+    std::vector<std::function<void()>> deferred;
+    std::vector<std::string>           drop_paths;       // prave sbirana sada pretazenych souboru
+    std::vector<std::vector<std::string>> drops_ready;   // hotove sady pro IApp::onDrop
+    std::string                        screenshot_path;
+    std::string                        window_state_path; // prazdne = poloha okna se neuklada
+    render::TargetId                   capture_target;
+    view::FrameInfo                    frame_info;
+    render::RendererStats              final_stats;
+    bool    quit = false;
+    bool    close_requested = false;
+    bool    has_draw_data = false;
+
+    // ---- AppServices ------------------------------------------------------------------------------
+    void setTitle(const std::string& title) override {
+        if (window) SDL_SetWindowTitle(window, title.c_str());
+    }
+    void requestQuit() override { quit = true; }
+    Status openUrl(const std::string& url) override {
+        if (!windowed) return makeError(ErrorCode::Unsupported, "openUrl: no window (headless run)");
+        if (!SDL_OpenURL(url.c_str())) return makeError(ErrorCode::Device, std::string("openUrl: ") + SDL_GetError());
+        return okStatus();
+    }
+    void setClipboardText(const std::string& text) override {
+        if (windowed) SDL_SetClipboardText(text.c_str());
+    }
+    view::Dialogs& dialogs() override { return system_dialogs; }
+    Images& images() override { return *image_store; }
+    void defer(std::function<void()> fn) override {
+        if (fn) deferred.push_back(std::move(fn));
+    }
+    void requestScreenshot(const std::string& path) override { screenshot_path = path; }
+    view::Vec windowSize() const override {
+        const ImVec2 size = ImGui::GetIO().DisplaySize;
+        return {size.x, size.y};
+    }
+    float pixelScale() const override { return pixel_scale; }
+
+    // ---- stavba a uklid ------------------------------------------------------------------------------
+    Status openWindow();
+    Status openHeadless();
+    void   loadWindowState(WindowState& state);
+    void   saveWindowState();
+    void   pollEvents();
+    Result<io::Image> capture();
+    render::RendererStats close();
+};
+
+// Najde soubor s polohou okna a nacte ho. Chyby se jen zapisi do logu - okno se otevre ve vychozi
+// poloze.
+void AppHost::Impl::loadWindowState(WindowState& state) {
+    if (!spec.remember_window || spec.hidden) return;
+    Result<util::AppDirs> dirs = util::appDirs(spec.app_id, spec.config_dir);
+    if (!dirs.ok()) {
+        LOG_WARN("gui", "window position is not remembered: %s", errorText(dirs.error()).c_str());
+        return;
+    }
+    Result<std::string> path = util::configFile(dirs.value(), ".window.json");
+    if (!path.ok()) return;
+    window_state_path = path.value();
+    Result<io::FlatJson> file = io::FlatJson::load(io::nativeVfs(), window_state_path);
+    if (!file.ok()) return;                              // prvni spusteni: soubor jeste neni
+    const io::FlatJson& json = file.value();
+    state.width = json.i("width", 0);
+    state.height = json.i("height", 0);
+    state.has_position = json.has("x") && json.has("y");
+    state.x = json.i("x", 0);
+    state.y = json.i("y", 0);
+}
+
+void AppHost::Impl::saveWindowState() {
+    if (window_state_path.empty() || window == nullptr) return;
+    int x = 0, y = 0, width = 0, height = 0;
+    SDL_GetWindowPosition(window, &x, &y);
+    SDL_GetWindowSize(window, &width, &height);
+    if (width <= 0 || height <= 0) return;
+    io::FlatJsonWriter writer;
+    writer.i("x", x);
+    writer.i("y", y);
+    writer.i("width", width);
+    writer.i("height", height);
+    const Status status = writer.save(io::nativeVfs(), window_state_path);
+    if (!status.ok()) LOG_WARN("gui", "cannot save window position: %s", errorText(status).c_str());
+}
+
+Status AppHost::Impl::openWindow() {
+    // Skryte okno (testy, snimky bez obsluhy) nema brat ikonu v Docku ani fokus.
+    if (spec.hidden) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
+    if (!SDL_Init(SDL_INIT_VIDEO)) return makeError(ErrorCode::Unsupported, std::string("SDL_Init: ") + SDL_GetError());
+    sdl_ready = true;
+
+    // OpenGL 3.3 core; "forward compatible" je nutne na macOS a jinde nevadi.
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+
+    WindowState state;
+    loadWindowState(state);
+    const int width = state.width >= spec.min_width ? state.width : spec.width;
+    const int height = state.height >= spec.min_height ? state.height : spec.height;
+
+    // Okno vznika skryte a ukaze se az na spravnem miste (jinak by probliklo jinde).
+    SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    if (spec.resizable) flags |= SDL_WINDOW_RESIZABLE;
+    window = SDL_CreateWindow(spec.title.c_str(), width, height, flags);
+    if (window == nullptr) return makeError(ErrorCode::Unsupported, std::string("SDL_CreateWindow: ") + SDL_GetError());
+    if (spec.min_width > 0 && spec.min_height > 0) SDL_SetWindowMinimumSize(window, spec.min_width, spec.min_height);
+    if (state.has_position) {
+        state.width = width;
+        state.height = height;
+        if (positionVisible(state)) SDL_SetWindowPosition(window, state.x, state.y);
+    }
+
+    gl_context = SDL_GL_CreateContext(window);
+    if (gl_context == nullptr) return makeError(ErrorCode::Device, std::string("SDL_GL_CreateContext: ") + SDL_GetError());
+    SDL_GL_MakeCurrent(window, gl_context);
+    // Skryte okno neceka na obnovu obrazovky (testy maji byt rychle).
+    SDL_GL_SetSwapInterval(spec.hidden ? 0 : spec.swap_interval);
+
+    Result<std::unique_ptr<render::IRenderer>> gl = render::createOpenGlRenderer(reinterpret_cast<render::GlLoader>(SDL_GL_GetProcAddress));
+    if (!gl.ok()) return gl.error();
+    renderer_owned = gl.take();
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    imgui_ready = true;
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;                        // rozvrzeni ImGui se neuklada (jedno korenove okno)
+    io.LogFilename = nullptr;
+    pixel_scale = SDL_GetWindowPixelDensity(window);
+    if (pixel_scale <= 0.f) pixel_scale = 1.f;
+    loadFonts(pixel_scale);
+    if (!ImGui_ImplSDL3_InitForOpenGL(window, gl_context)) return makeError(ErrorCode::Device, "ImGui SDL3 backend failed to start");
+    if (!ImGui_ImplOpenGL3_Init("#version 330 core")) {
+        ImGui_ImplSDL3_Shutdown();
+        return makeError(ErrorCode::Device, "ImGui OpenGL3 backend failed to start");
+    }
+    backends_ready = true;
+    system_dialogs.setWindow(window);
+    if (!spec.hidden) SDL_ShowWindow(window);
+    LOG_INFO("gui", "window %dx%d points, pixel scale %.2f, video driver %s%s", width, height, static_cast<double>(pixel_scale),
+             SDL_GetCurrentVideoDriver(), spec.hidden ? ", hidden" : "");
+    return okStatus();
+}
+
+Status AppHost::Impl::openHeadless() {
+    renderer_owned = std::make_unique<render::MemoryRenderer>();
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    imgui_ready = true;
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.LogFilename = nullptr;
+    io.DisplaySize = ImVec2(static_cast<float>(spec.width), static_cast<float>(spec.height));
+    io.DeltaTime = 1.f / 60.f;
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
+    loadFonts(1.f);
+    // Atlas pisem se musi postavit, i kdyz ho nikdo nenahraje do textury.
+    unsigned char* pixels = nullptr;
+    int atlas_width = 0;
+    int atlas_height = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &atlas_width, &atlas_height);
+    io.Fonts->SetTexID(static_cast<ImTextureID>(1));
+    if (pixels == nullptr || atlas_width <= 0) return makeError(ErrorCode::Internal, "font atlas cannot be built");
+    return okStatus();
+}
+
+void AppHost::Impl::pollEvents() {
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        ImGui_ImplSDL3_ProcessEvent(&event);
+        switch (event.type) {
+            case SDL_EVENT_QUIT:
+                close_requested = true;
+                break;
+            case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+                if (event.window.windowID == SDL_GetWindowID(window)) close_requested = true;
+                break;
+            case SDL_EVENT_DROP_BEGIN:
+                drop_paths.clear();
+                break;
+            case SDL_EVENT_DROP_FILE:
+                if (event.drop.data != nullptr) drop_paths.emplace_back(event.drop.data);
+                break;
+            case SDL_EVENT_DROP_COMPLETE:
+                if (!drop_paths.empty()) drops_ready.push_back(std::move(drop_paths));
+                drop_paths.clear();
+                break;
+            default:
+                break;
+        }
+    }
+}
+
+Result<io::Image> AppHost::Impl::capture() {
+    if (!windowed) return makeError(ErrorCode::Unsupported, "captureFrame: no window (headless run)");
+    if (!has_draw_data) return makeError(ErrorCode::InvalidArgument, "captureFrame: no frame has been drawn yet");
+    int width = 0;
+    int height = 0;
+    SDL_GetWindowSizeInPixels(window, &width, &height);
+    if (width <= 0 || height <= 0) return makeError(ErrorCode::Device, "captureFrame: window has no size");
+    render::IRenderer& renderer = *renderer_owned;
+    if (!capture_target.valid()) {
+        Result<render::TargetId> target = renderer.createTarget(width, height, false);
+        if (!target.ok()) return target.error();
+        capture_target = target.value();
+    } else {
+        const Status resized = renderer.resizeTarget(capture_target, width, height);
+        if (!resized.ok()) return resized;
+    }
+    // Stejna kreslici data jako na obrazovce, jen do cile mimo obrazovku: funguje i u skryteho okna.
+    const Palette& p = palette();
+    const ImVec4 clear = ImGui::ColorConvertU32ToFloat4(colorOf(p.canvas_warm));
+    const float clear_rgba[4] = {clear.x, clear.y, clear.z, 1.f};
+    const Status began = renderer.beginTarget(capture_target, clear_rgba);
+    if (!began.ok()) return began;
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    renderer.endTarget();
+    return renderer.readTarget(capture_target);
+}
+
+render::RendererStats AppHost::Impl::close() {
+    if (closed) return final_stats;
+    closed = true;
+    if (app) app->onShutdown();
+    if (windowed && !spec.hidden) saveWindowState();
+    app.reset();
+    ui.reset();
+    image_store.reset();                             // uvolni textury obrazku
+    if (renderer_owned) {
+        if (capture_target.valid()) renderer_owned->destroyTarget(capture_target);
+        final_stats = renderer_owned->stats();
+        if (final_stats.textures != 0 || final_stats.targets != 0) {
+            LOG_WARN("gui", "resource leak at window close: %d textures, %d targets", final_stats.textures, final_stats.targets);
+        }
+    }
+    if (backends_ready) {
+        ImGui_ImplOpenGL3_Shutdown();
+        ImGui_ImplSDL3_Shutdown();
+        backends_ready = false;
+    }
+    if (imgui_ready) {
+        ImGui::DestroyContext();
+        imgui_ready = false;
+    }
+    renderer_owned.reset();                          // pred zanikem kontextu grafiky
+    if (gl_context) SDL_GL_DestroyContext(gl_context);
+    gl_context = nullptr;
+    if (window) SDL_DestroyWindow(window);
+    window = nullptr;
+    if (sdl_ready) SDL_Quit();
+    sdl_ready = false;
+    return final_stats;
+}
+
+// ====== AppHost =======================================================================================
+
+AppHost::AppHost() : impl_(std::make_unique<Impl>()) {}
+
+AppHost::~AppHost() { impl_->close(); }
+
+Result<std::unique_ptr<AppHost>> AppHost::open(const AppSpec& spec, const AppFactory& make) {
+    if (!util::isValidAppId(spec.app_id)) return makeError(ErrorCode::InvalidArgument, "AppSpec::app_id is not a valid application id");
+    if (spec.width <= 0 || spec.height <= 0) return makeError(ErrorCode::InvalidArgument, "AppSpec: window size must be positive");
+    if (!make) return makeError(ErrorCode::InvalidArgument, "AppHost::open: application factory is empty");
+
+    std::unique_ptr<AppHost> host(new AppHost());
+    Impl& impl = *host->impl_;
+    impl.spec = spec;
+    impl.windowed = !spec.headless;
+    const Status opened = impl.windowed ? impl.openWindow() : impl.openHeadless();
+    if (!opened.ok()) return opened;                 // destruktor hostitele uklidi, co uz vzniklo
+
+    setTheme(spec.theme);
+    impl.image_store = std::make_unique<ImageStore>(*impl.renderer_owned);
+    impl.shared.images = impl.image_store.get();
+    impl.shared.renderer = impl.renderer_owned.get();
+    impl.ui = std::make_unique<ImGuiUi>(impl.shared);
+    impl.app = make(impl);
+    if (!impl.app) return makeError(ErrorCode::Internal, "application factory returned nullptr");
+    return host;
+}
+
+bool AppHost::frame() {
+    Impl& impl = *impl_;
+    if (impl.closed || impl.quit) return false;
+    const Clock::time_point frame_start = Clock::now();
+
+    // 1. Udalosti okna a zadost o zavreni.
+    if (impl.windowed) impl.pollEvents();
+    if (impl.close_requested) {
+        impl.close_requested = false;
+        if (impl.app->allowClose()) impl.quit = true;
+    }
+    for (std::vector<std::string>& paths : impl.drops_ready) impl.app->onDrop(paths);
+    impl.drops_ready.clear();
+
+    // 2. Odlozene funkce z minuleho snimku (zmeny struktury mimo kresleni).
+    std::vector<std::function<void()>> deferred;
+    deferred.swap(impl.deferred);
+    for (std::function<void()>& fn : deferred) fn();
+
+    // 3. Cekajici aktualizace obrazku z jinych vlaken, v ramci rozpoctu snimku.
+    impl.image_store->pumpUploads();
+
+    // 4. Novy snimek ImGui.
+    ImGuiIO& io = ImGui::GetIO();
+    if (impl.windowed) {
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplSDL3_NewFrame();
+    } else {
+        io.DisplaySize = ImVec2(static_cast<float>(impl.spec.width), static_cast<float>(impl.spec.height));
+        io.DeltaTime = 1.f / 60.f;
+    }
+    ImGui::NewFrame();
+
+    // 5. Aplikace: hooky a kresleni.
+    ++impl.frame_info.index;
+    impl.frame_info.time = ImGui::GetTime();
+    impl.frame_info.delta = io.DeltaTime;
+    impl.app->onFrameBegin(impl.frame_info);
+    impl.ui->beginFrame(impl.frame_info);
+    impl.app->draw(*impl.ui);
+    impl.ui->endFrame();
+    ImGui::Render();
+    impl.has_draw_data = true;
+
+    // 6. Vykresleni, snimek okna na zadost a prezentace.
+    if (impl.windowed) {
+        int width = 0;
+        int height = 0;
+        SDL_GetWindowSizeInPixels(impl.window, &width, &height);
+        const ImVec4 clear = ImGui::ColorConvertU32ToFloat4(colorOf(palette().canvas_warm));
+        const float clear_rgba[4] = {clear.x, clear.y, clear.z, 1.f};
+        impl.renderer_owned->beginFrame(width, height, clear_rgba);
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    } else {
+        const float clear_rgba[4] = {0.f, 0.f, 0.f, 1.f};
+        impl.renderer_owned->beginFrame(impl.spec.width, impl.spec.height, clear_rgba);
+    }
+    if (!impl.screenshot_path.empty()) {
+        Result<io::Image> image = impl.capture();
+        const Status saved = image.ok() ? io::savePng(io::nativeVfs(), impl.screenshot_path, image.value()) : image.error();
+        if (saved.ok()) LOG_INFO("gui", "screenshot saved: %s", impl.screenshot_path.c_str());
+        else LOG_ERROR("gui", "screenshot failed (%s): %s", impl.screenshot_path.c_str(), errorText(saved).c_str());
+        impl.screenshot_path.clear();
+    }
+    impl.frame_info.cpu_ms = millisecondsSince(frame_start);
+    if (impl.windowed) {
+        const Clock::time_point present_start = Clock::now();
+        SDL_GL_SwapWindow(impl.window);
+        impl.frame_info.present_ms = millisecondsSince(present_start);
+    }
+
+    if (impl.app->quitRequested()) impl.quit = true;
+    return !impl.quit;
+}
+
+AppServices& AppHost::services() { return *impl_; }
+render::IRenderer& AppHost::renderer() { return *impl_->renderer_owned; }
+const view::FrameInfo& AppHost::lastFrame() const { return impl_->frame_info; }
+
+render::PixelSize AppHost::framePixelSize() const {
+    render::PixelSize size;
+    if (impl_->windowed) SDL_GetWindowSizeInPixels(impl_->window, &size.width, &size.height);
+    else size = {impl_->spec.width, impl_->spec.height};
+    return size;
+}
+
+Result<io::Image> AppHost::captureFrame() { return impl_->capture(); }
+render::RendererStats AppHost::close() { return impl_->close(); }
+
+void AppHost::injectMouseMove(view::Vec pos) { ImGui::GetIO().AddMousePosEvent(pos.x, pos.y); }
+void AppHost::injectMouseButton(int button, bool down) {
+    if (button >= 0 && button < 3) ImGui::GetIO().AddMouseButtonEvent(button, down);
+}
+void AppHost::injectMouseWheel(float delta) { ImGui::GetIO().AddMouseWheelEvent(0.f, delta); }
+void AppHost::injectKey(view::Key key, bool down) {
+    const ImGuiKey imgui_key = toImGuiKey(key);
+    if (imgui_key != ImGuiKey_None) ImGui::GetIO().AddKeyEvent(imgui_key, down);
+}
+void AppHost::injectText(const std::string& utf8) { ImGui::GetIO().AddInputCharactersUTF8(utf8.c_str()); }
+void AppHost::injectCloseRequest() { impl_->close_requested = true; }
+void AppHost::injectDrop(const std::vector<std::string>& paths) {
+    if (!paths.empty()) impl_->drops_ready.push_back(paths);
+}
+
+// ====== runApp, runHeadless =============================================================================
+
+namespace {
+
+// Cele kladne cislo z textu; nula pri chybe.
+int positiveInt(const char* text) {
+    if (text == nullptr) return 0;
+    const int value = std::atoi(text);
+    return value > 0 ? value : 0;
+}
+
+}  // namespace
+
+int runApp(const AppSpec& spec, const AppFactory& make, int argc, char** argv) {
+    AppSpec run_spec = spec;
+    int frames = 0;                                  // 0 = bezet do zavreni okna
+    int screenshot_frame = 0;
+    std::string screenshot;
+
+    // Promenne prostredi (beh bez obsluhy bez zasahu do parametru).
+    if (const char* path = std::getenv("ITHACA_SCREENSHOT")) screenshot = path;
+    screenshot_frame = positiveInt(std::getenv("ITHACA_SCREENSHOT_FRAME"));
+    frames = positiveInt(std::getenv("ITHACA_QUIT_FRAME"));
+    bool frames_from_args = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--hidden") {
+            run_spec.hidden = true;
+        } else if (arg == "--frames" && i + 1 < argc) {
+            frames = positiveInt(argv[++i]);
+            frames_from_args = true;
+        } else if (arg == "--screenshot" && i + 1 < argc) {
+            screenshot = argv[++i];
+            screenshot_frame = 0;
+        }
+    }
+    const bool unattended = frames > 0 || !screenshot.empty();
+    if (!screenshot.empty()) {
+        // Snimek se bere na poslednim snimku behu; bez --frames po 30. snimku (resp. podle promenne).
+        if (screenshot_frame <= 0) screenshot_frame = frames > 0 ? frames : 30;
+        if (frames <= 0 || (!frames_from_args && frames < screenshot_frame)) frames = screenshot_frame;
+        if (screenshot_frame > frames) screenshot_frame = frames;
+    }
+    if (unattended) run_spec.remember_window = false;   // beh bez obsluhy nic neuklada do konfigurace
+
+    // Log do souboru jen pri beznem behu; beh bez obsluhy pise jen na konzoli.
+    if (!unattended) {
+        log::AppLogOptions log_options;
+        log_options.app = run_spec.app_id;
+        log_options.config_dir = run_spec.config_dir;
+        const Result<std::string> log_path = log::openAppLog(log_options);
+        if (!log_path.ok()) std::fprintf(stderr, "%s: log file is not available: %s\n", run_spec.app_id.c_str(), errorText(log_path.error()).c_str());
+    }
+
+    Result<std::unique_ptr<AppHost>> opened = AppHost::open(run_spec, make);
+    if (!opened.ok()) {
+        LOG_ERROR("gui", "cannot start: %s", errorText(opened.error()).c_str());
+        std::fprintf(stderr, "%s: cannot start: %s\n", run_spec.app_id.c_str(), errorText(opened.error()).c_str());
+        return opened.error().code == ErrorCode::Unsupported ? 2 : 1;
+    }
+    std::unique_ptr<AppHost> host = opened.take();
+    int frame_number = 0;
+    for (;;) {
+        ++frame_number;
+        if (!screenshot.empty() && frame_number == screenshot_frame) host->services().requestScreenshot(screenshot);
+        if (!host->frame()) break;
+        if (frames > 0 && frame_number >= frames) break;
+    }
+    host->close();
+    return 0;
+}
+
+Status runHeadless(const AppSpec& spec, const AppFactory& make, int frames) {
+    if (frames < 0) return makeError(ErrorCode::InvalidArgument, "runHeadless: frames must not be negative");
+    AppSpec run_spec = spec;
+    run_spec.headless = true;
+    run_spec.remember_window = false;
+    Result<std::unique_ptr<AppHost>> opened = AppHost::open(run_spec, make);
+    if (!opened.ok()) return opened.error();
+    std::unique_ptr<AppHost> host = opened.take();
+    for (int i = 0; i < frames; ++i) {
+        if (!host->frame()) break;
+    }
+    host->close();
+    return okStatus();
+}
+
+}  // namespace ithaca::gui
