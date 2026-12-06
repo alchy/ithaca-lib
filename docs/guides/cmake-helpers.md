@@ -40,6 +40,15 @@ Na Windows přidá ke zdrojům `cmake/win/utf8.manifest`: kódová stránka proc
 texty s diakritikou v `argv`, `fopen`, `std::filesystem`) a program smí používat dlouhé cesty.
 Podsystém okna se nenastavuje – program má obyčejný `main()`.
 
+**Zdvojené knihovny.** Knihovna aplikace, která sama linkuje `ithaca::gui` (např. stránky editoru), spolu
+s volbou `GUI` dávala `libithaca_gui.a` a `libithaca_core.a` na řádek linkeru dvakrát a nový linker
+Apple (Xcode 15+) hlásil `ld: warning: ignoring duplicate libraries`. `ithaca_add_executable` i
+`ithaca_add_test` proto program zakládají s politikou CMake `CMP0156 NEW` (CMake 3.29+: řádek linkeru
+se prořeže podle schopností linkeru) – jen pro svůj program, politiky aplikace se nemění. Se starším
+CMake se na macOS potlačí jen hláška (`-no_warn_duplicate_libraries`, když ji linker zná). Ověřuje
+`test_cmake_gui_app` (knihovna nad `ithaca::gui` + `GUI`) a `examples/hello-gui`; varování by se
+objevilo v logu překladu.
+
 **Neověřeno na Windows:** manifest jako zdrojový soubor slučuje jen MSVC; MinGW by potřeboval soubor
 `.rc`. Manifest platí od Windows 10 verze 1903.
 

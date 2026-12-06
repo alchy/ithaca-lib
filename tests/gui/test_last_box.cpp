@@ -1,6 +1,6 @@
 // @component gui-tests
 // @purpose   Test AppHost::lastBox: obdelnik prvku podle uplneho id (pushId, panel, tabulka, zalozky po jednotlivych castech, platno, ukazatel), konec cesty, nejednoznacnost; klik na zalozku a klavesu klaviatury vstriknutym vstupem.
-// @depends   gui, view
+// @depends   gui, view, testkit
 // @thread    gui
 #include <doctest.h>
 

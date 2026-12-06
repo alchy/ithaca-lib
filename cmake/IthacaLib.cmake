@@ -30,10 +30,34 @@ function(ithaca_target_defaults target)
     endif()
 endfunction()
 
+# Vnitrni: add_executable bez varovani linkeru o zdvojenych knihovnach. Knihovna aplikace, ktera
+# sama linkuje ithaca::gui, a volba GUI (nebo DEPS ithaca::core vedle knihovny nad ithaca::core)
+# daji statickou knihovnu na radek linkeru dvakrat a novy linker Apple (Xcode 15+) varuje
+# "ignoring duplicate libraries". CMake 3.29+ umi radek podle schopnosti linkeru prorezat
+# (politika CMP0156); zapne se jen pro tento program, politiky aplikace se nemeni. Starsi CMake
+# politiku nezna - pak se na macOS potlaci jen hlaska (linker duplicitu stejne ignoruje).
+function(ithaca_internal_add_executable name)
+    if(POLICY CMP0156)
+        cmake_policy(PUSH)
+        cmake_policy(SET CMP0156 NEW)
+        add_executable(${name} ${ARGN})
+        cmake_policy(POP)
+    else()
+        add_executable(${name} ${ARGN})
+        if(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            include(CheckLinkerFlag)
+            check_linker_flag(CXX "LINKER:-no_warn_duplicate_libraries" ITHACA_LINKER_NO_WARN_DUPLICATES)
+            if(ITHACA_LINKER_NO_WARN_DUPLICATES)
+                target_link_options(${name} PRIVATE "LINKER:-no_warn_duplicate_libraries")
+            endif()
+        endif()
+    endif()
+endfunction()
+
 # Prida jeden testovaci program. main() dodava spolecny cil ithaca::test_main (doctest),
 # zdrojovy soubor obsahuje jen TEST_CASE.
 function(ithaca_add_test name source)
-    add_executable(${name} "${source}")
+    ithaca_internal_add_executable(${name} "${source}")
     ithaca_target_defaults(${name})
     target_link_libraries(${name} PRIVATE ithaca::test_main ${ARGN})
     add_test(NAME ${name} COMMAND ${name})
@@ -70,7 +94,7 @@ function(ithaca_add_executable name)
     if(NOT ARG_SOURCES)
         message(FATAL_ERROR "ithaca_add_executable(${name}): chybi SOURCES")
     endif()
-    add_executable(${name} ${ARG_SOURCES})
+    ithaca_internal_add_executable(${name} ${ARG_SOURCES})
     if(NOT ARG_NO_DEFAULTS)
         ithaca_target_defaults(${name})
     endif()

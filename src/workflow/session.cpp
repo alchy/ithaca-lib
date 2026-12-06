@@ -121,7 +121,8 @@ const StepPaths* Session::paths(const std::string& id) const {
 
 void Session::applyChange(const artifact::Change& change) {
     switch (change.kind) {
-        case artifact::ChangeKind::Updated: {
+        case artifact::ChangeKind::Updated:
+        case artifact::ChangeKind::Added: {   // novy soubor ve sledovane slozce = jako zmena
             CachedHeader cached;
             cached.valid = true;
             cached.header = change.header;
