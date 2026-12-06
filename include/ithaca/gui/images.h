@@ -67,6 +67,15 @@ public:
     // Rozpocet nahravani cekajicich aktualizaci na jeden snimek. Vlakno: GUI. Chybu nehlasi
     // (hodnoty <= 0 znamenaji "bez omezeni").
     virtual void setUploadBudget(int max_megabytes_per_frame, float max_ms_per_frame) = 0;
+
+    // ---- pro vrstvy nad rendererem (view3d); aplikace je bezne nepotrebuji -----------------------
+    // Zpristupni cizi texturu rendereru (napr. texturu cile kresleni) jako obrazek. Obrazek texturu
+    // NEVLASTNI: release ji nezrusi a update / postUpdate ji nemeni (NotFound, zahozeni). Rozmer
+    // cte size() vzdy znovu z rendereru. Vlakno: GUI. Chyba: InvalidArgument (nezname cislo).
+    virtual Result<view::ImageId> wrapTexture(render::TextureId texture) = 0;
+    // Textura rendereru za obrazkem (napr. textura site ve 3D). Vlakno: GUI. Chybu nehlasi
+    // (nezname cislo = neplatne TextureId).
+    virtual render::TextureId textureOf(view::ImageId id) const = 0;
 };
 
 // Co se pri jednom volani pumpUploads() stalo.
@@ -105,12 +114,14 @@ public:
     uint64_t version(view::ImageId id) const override;
     // Popis u Images::setUploadBudget. Vlakno: GUI. Chybu nehlasi.
     void setUploadBudget(int max_megabytes_per_frame, float max_ms_per_frame) override;
+    // Popis u Images::wrapTexture. Vlakno: GUI. Chyba: InvalidArgument.
+    Result<view::ImageId> wrapTexture(render::TextureId texture) override;
+    // Popis u Images::textureOf. Vlakno: GUI. Chybu nehlasi (nezname = neplatne).
+    render::TextureId textureOf(view::ImageId id) const override;
 
     // Nahraje cekajici aktualizace v ramci rozpoctu. Vola okno jednou na zacatku snimku.
     // Vlakno: GUI. Chybu nehlasi (vadna aktualizace se zahodi a zapise do logu).
     UploadReport pumpUploads();
-    // Textura rendereru za obrazkem (pro kresleni). Vlakno: GUI. Chybu nehlasi (nezname = neplatne).
-    render::TextureId textureOf(view::ImageId id) const;
     // Pocet zivych obrazku. Vlakno: GUI. Chybu nehlasi.
     int count() const;
 

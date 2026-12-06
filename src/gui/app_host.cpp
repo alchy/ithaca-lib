@@ -238,6 +238,7 @@ struct AppHost::Impl final : AppServices {
         return {size.x, size.y};
     }
     float pixelScale() const override { return pixel_scale; }
+    render::IRenderer& renderer() override { return *renderer_owned; }
 
     // ---- stavba a uklid ------------------------------------------------------------------------------
     Status openWindow();

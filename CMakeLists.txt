@@ -51,11 +51,13 @@ add_subdirectory(src/process)
 add_subdirectory(src/workflow)
 add_subdirectory(src/render)
 add_subdirectory(src/gui)
+add_subdirectory(src/view3d)
 
 # --- Nastroje prikazove radky a ukazky --------------------------------------------------------
 add_subdirectory(examples/ithaca-artifact)
 add_subdirectory(examples/hello-steps)
 add_subdirectory(examples/hello-gui)
+add_subdirectory(examples/hello-3d)
 
 # --- Testy -----------------------------------------------------------------------------------
 # Spolecny main() pro doctest je k dispozici vzdy (stavi se jen na vyzadani), aby funkci
