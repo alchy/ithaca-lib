@@ -396,3 +396,25 @@ voiki s více samohláskami; ruční označení 57 kontrolních snímků rtů (n
 
 Naplánované vyhodnocení v 19:30 (jen v běžící relaci koordinátora) zpracuje větve z tabulky v 9.2. Zprávy agentů:
 `orchestrator_data/handover/*.md` (mimo Git, na disku tohoto stroje).
+
+### 9.4 Stav v 16:30 (2026-12-06)
+
+Dále ověřeno koordinátorem a pushnuto do `main`: editor `f57ec8c` (kostra okna editoru: `ithaca-editor-run.sh`, záložky
+kroků, Projekt, prohlížeč hlavy; ctest 3/3) a legacy `0b8a8d6` (hlavní okno přehrávače; čistý build 81/81). Obě okna
+běžela jen skrytě – první spuštění na obrazovce (a u přehrávače se skutečným zvukem) je na uživateli.
+
+Rozhodnutí uživatele: přepínač 2D/3D vpravo nahoře pro celé okno; v režimu 3D se celé okno vykreslí dvakrát vedle
+sebe (rozhraní stejné v obou polovinách, 3D model posunutý podle oka).
+
+Běží na Opusu, NEZAČLENĚNO:
+
+| Úkol | Repozitář / větev / worktree | Obsah |
+|---|---|---|
+| `deform-precision` | editor / `deform-precision` | zpřesnění řešiče + připomínky uživatele ke kódu |
+| `mouth-calib` | editor / `mouth-calib` | horní vnější okraj, vnitřní dolní okraj; případně fit celého klipu |
+| `lib-gaps` | ithaca-lib / worktree agenta pod `.claude/worktrees/` | 14 mezer knihovny z obou oken (Cmd na macOS, UV, tabulky, sledování složky, popisky, kamera, `statusBar`, widgety `keyboard` a `levelMeter`, …) |
+| `stereo-ui` | ithaca-lib / worktree agenta + editor / `editor-stereo` | režim prezentace okna side-by-side, obraz závislý na oku, přepínač 2D/3D v záhlaví editoru |
+
+Pozor při slučování: `lib-gaps` a `stereo-ui` mění stejné části knihovny (`app_host.cpp`, renderer, `view3d`) – slučovat
+postupně, po každém čistý build; po sloučení knihovny přeložit a otestovat editor i legacy a odstranit obejití
+označená `OBEJITI-ITHACA-LIB`.
