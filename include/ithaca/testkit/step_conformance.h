@@ -1,6 +1,6 @@
 // @component testkit
 // @purpose   Test shody modulu kroku workflow: stav, beh bez okna, vystupy s puvodem, zastarani, stranka bez padu.
-// @depends   core, io, artifact, tasks, workflow, view
+// @depends   core, io, artifact, tasks, workflow
 // @thread    worker
 //
 // Obdoba testu shody modulu z ithaca-legacy pro kroky workflow. Nad ulozenou sadou vstupu overi,

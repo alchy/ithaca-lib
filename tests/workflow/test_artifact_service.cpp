@@ -1,6 +1,6 @@
 // @component workflow-tests
 // @purpose   Test sluzby zapisujici artefakt: casovac misto rucniho tick(), omezena cetnost zapisu, final na konci, ctenar za behu.
-// @depends   workflow, artifact, io, tasks, core
+// @depends   workflow, artifact, io, tasks
 #include <doctest.h>
 
 #include "workflow_test_steps.h"

@@ -1,6 +1,6 @@
 // @component workflow
 // @purpose   Implementace prikazove radky kroku: rozbor argumentu, vypis kroku a stavu, beh kroku bez okna.
-// @depends   core, io, artifact, tasks
+// @depends   io, artifact
 // @thread    worker
 #include <ithaca/workflow/cli.h>
 

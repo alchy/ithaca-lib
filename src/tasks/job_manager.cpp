@@ -1,6 +1,6 @@
 // @component tasks
 // @purpose   Implementace spravce uloh: fronta, rozpocet vlaken, zamky dat, vlakna uloh, doruceni vysledku.
-// @depends   core, hooks, log
+// @depends   log
 // @thread    any
 //
 // Stavba:

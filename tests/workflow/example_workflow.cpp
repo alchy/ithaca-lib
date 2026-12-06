@@ -1,6 +1,6 @@
 // @component workflow-tests
 // @purpose   Prekladany priklad ze stranky docs/api/workflow.md: modul kroku, registr, propojeni, relace a prikazova radka.
-// @depends   workflow, artifact, io, tasks, core
+// @depends   workflow, artifact, io, tasks
 #include <doctest.h>
 
 // [example]

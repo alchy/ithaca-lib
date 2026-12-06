@@ -1,6 +1,6 @@
 // @component workflow-tests
 // @purpose   Test prikazove radky kroku: vypis kroku, stav z hlavicek, beh kroku nad ulozenymi vstupy, chyby pouziti.
-// @depends   workflow, artifact, io, core
+// @depends   workflow, artifact, io, tasks
 #include <doctest.h>
 
 #include "workflow_test_steps.h"

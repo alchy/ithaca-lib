@@ -1,6 +1,6 @@
 // @component workflow-tests
 // @purpose   Test vypoctu stavu kroku z hlavicek artefaktu: Blocked, Ready, Draft, Done, Stale, vice zdroju na roli.
-// @depends   workflow, artifact, io, core
+// @depends   workflow, artifact, io, tasks
 #include <doctest.h>
 
 #include "workflow_test_steps.h"

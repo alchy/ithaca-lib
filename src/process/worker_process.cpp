@@ -1,6 +1,6 @@
 // @component process
 // @purpose   Implementace trvaleho pracovniho procesu: fronta udalosti, potvrzovani prikazu, ping, detekce zaseknuti.
-// @depends   core, log
+// @depends   log
 // @thread    worker
 #include <ithaca/process/worker_process.h>
 

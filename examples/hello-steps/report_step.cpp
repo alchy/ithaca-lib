@@ -1,6 +1,6 @@
 // @component examples
 // @purpose   Ukazka hello-steps, modul "report": sleduje zmeny vstupniho artefaktu a po kazde zmene prepocita svuj vystup.
-// @depends   workflow, artifact, io, core
+// @depends   workflow, artifact
 // @thread    any
 //
 // Co ukazka predvadi:

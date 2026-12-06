@@ -1,6 +1,6 @@
 // @component process
 // @purpose   Podproces na POSIX (macOS, Linux): posix_spawn s vlastni skupinou procesu, roury, poll, SIGTERM a SIGKILL.
-// @depends   core, log
+// @depends   log
 // @thread    worker
 //
 // Na co si implementace dava pozor:

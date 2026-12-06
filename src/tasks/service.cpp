@@ -1,6 +1,6 @@
 // @component tasks
 // @purpose   Smycka a zivotni cyklus sluzby: start, pauza, pokracovani, stop, tik, stav.
-// @depends   core, hooks
+// @depends   -
 // @thread    any
 #include <ithaca/tasks/service.h>
 

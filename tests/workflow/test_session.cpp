@@ -1,6 +1,6 @@
 // @component workflow-tests
 // @purpose   Test relace workflow: dva kroky spojene artefaktem - zmena vstupu, zastaraly naslednik, prepocet, cerstvy.
-// @depends   workflow, artifact, io, tasks, core
+// @depends   workflow, artifact, io, tasks
 #include <doctest.h>
 
 #include "workflow_test_steps.h"

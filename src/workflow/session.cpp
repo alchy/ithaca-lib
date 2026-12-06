@@ -1,6 +1,6 @@
 // @component workflow
 // @purpose   Implementace relace workflow: soubory kroku podle propojeni, pamet hlavicek, stavy, otevirani kroku.
-// @depends   core, io, artifact, tasks
+// @depends   -
 // @thread    gui
 #include <ithaca/workflow/session.h>
 

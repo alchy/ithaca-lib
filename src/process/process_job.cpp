@@ -1,6 +1,6 @@
 // @component process
 // @purpose   Implementace jednorazove ulohy nad podprocesem: preklad udalosti, hlidani hello a ticha, zruseni.
-// @depends   core, log, tasks
+// @depends   log
 // @thread    worker
 #include <ithaca/process/process_job.h>
 

@@ -1,6 +1,6 @@
 // @component process-tests
 // @purpose   Prekladany priklad ze stranky docs/api/process.md: jednorazova uloha v Pythonu a sluzba nad trvalym procesem.
-// @depends   process, tasks, core, hooks
+// @depends   process, tasks, hooks
 #include <doctest.h>
 
 #include "process_test_util.h"

@@ -1,6 +1,6 @@
 // @component examples
 // @purpose   Ukazka hello-steps: dva kroky workflow spojene jen souborem - sluzba prubezne zapisuje artefakt, druhy krok na zmenu reaguje.
-// @depends   workflow, tasks, artifact, io, core
+// @depends   workflow, tasks, io, hooks
 // @thread    any
 //
 // Pouziti:

@@ -1,6 +1,6 @@
 // @component workflow
 // @purpose   Implementace vypoctu stavu kroku z hlavicek artefaktu a cteni hlavicek z disku.
-// @depends   core, io, artifact
+// @depends   -
 // @thread    any
 #include <ithaca/workflow/state.h>
 

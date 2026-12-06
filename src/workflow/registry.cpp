@@ -1,6 +1,6 @@
 // @component workflow
 // @purpose   Implementace registru kroku: prihlaseni, strom podzalozek, kontrola propojeni vystup -> vstup.
-// @depends   core
+// @depends   -
 // @thread    any
 #include <ithaca/workflow/registry.h>
 

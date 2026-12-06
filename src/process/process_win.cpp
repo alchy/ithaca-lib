@@ -1,6 +1,6 @@
 // @component process
 // @purpose   Podproces na Windows: CreateProcessW, anonymni roury, Job Object pro ukonceni celeho stromu.
-// @depends   core, log
+// @depends   log
 // @thread    worker
 //
 // NEOVERENO: tento soubor byl napsan na macOS a zatim nebyl na Windows prelozen ani spusten.

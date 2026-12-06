@@ -1,6 +1,6 @@
 // @component examples
 // @purpose   Ukazka hello-steps, modul "count": sluzba pocita na pozadi, prubezne zapisuje artefakt a po preruseni navaze.
-// @depends   workflow, tasks, artifact, io, core
+// @depends   workflow, tasks, artifact
 // @thread    any
 //
 // Co ukazka predvadi:

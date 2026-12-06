@@ -1,6 +1,6 @@
 // @component tasks-tests
 // @purpose   Prekladany priklad ze stranky docs/api/tasks.md: uloha se zamkem dat a sluzba s prikazem za behu.
-// @depends   tasks, core, hooks
+// @depends   tasks, hooks
 #include <doctest.h>
 
 // [example]

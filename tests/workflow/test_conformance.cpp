@@ -1,6 +1,6 @@
 // @component workflow-tests
 // @purpose   Test testu shody kroku: vyhovujici kroky projdou, krok porusujici kontrakt modulu je odhalen.
-// @depends   workflow, testkit, artifact, io, core
+// @depends   workflow, testkit, artifact, io
 #include <doctest.h>
 
 #include "workflow_test_steps.h"

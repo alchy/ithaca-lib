@@ -1,6 +1,6 @@
 // @component process
 // @purpose   Cast podprocesu spolecna pro vsechny platformy: wait(), cesta k Pythonu, seznam cest, strop vlaken, log.
-// @depends   core, tasks, util
+// @depends   tasks, util
 // @thread    worker
 #include <ithaca/process/process.h>
 
