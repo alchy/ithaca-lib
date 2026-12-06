@@ -72,6 +72,7 @@ flowchart LR
     end
     subgraph n_sg_render["render"]
         n_include_ithaca_render_opengl_h["opengl.h"]:::c29
+        n_src_render_gl_scene_h["gl_scene.h"]:::c29
     end
     subgraph n_sg_render_api["render_api"]
         n_include_ithaca_render_renderer_h["renderer.h"]:::c31
@@ -96,16 +97,19 @@ flowchart LR
     subgraph n_sg_util_tests["util-tests"]
         n_tests_util_example_util_cpp["example_util.cpp"]:::c40
     end
+    subgraph n_sg_view3d["view3d"]
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c43
+    end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c43
-        n_include_ithaca_workflow_registry_h["registry.h"]:::c43
-        n_include_ithaca_workflow_session_h["session.h"]:::c43
-        n_include_ithaca_workflow_state_h["state.h"]:::c43
-        n_include_ithaca_workflow_step_h["step.h"]:::c43
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c47
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c47
+        n_include_ithaca_workflow_session_h["session.h"]:::c47
+        n_include_ithaca_workflow_state_h["state.h"]:::c47
+        n_include_ithaca_workflow_step_h["step.h"]:::c47
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c44
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c44
+        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c48
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c48
     end
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_core_result_h
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_core_result_h
@@ -133,6 +137,7 @@ flowchart LR
     n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_config_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_crash_handler_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_view3d_viewport_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_artifact_service_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_registry_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_session_h --> n_include_ithaca_core_result_h
@@ -140,6 +145,7 @@ flowchart LR
     n_include_ithaca_workflow_step_h --> n_include_ithaca_core_result_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
+    n_src_render_gl_scene_h --> n_include_ithaca_core_result_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_fixture_set_h --> n_include_ithaca_core_result_h
     n_tests_cmake_consumer_main_cpp --> n_include_ithaca_core_version_h
@@ -208,6 +214,10 @@ flowchart LR
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

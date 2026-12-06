@@ -100,7 +100,9 @@ nad 1 se písmo zvětšuje z rastru (mírně měkčí hrany); nový rastr písem
 **Další služby okna** (`AppServices`): `setWindowSize(w, h)` (neklesne pod minimum z `AppSpec`),
 `setFramePacing({swap_interval, max_fps})` (čekání na obnovu obrazovky a strop snímků za sekundu –
 úspora při nečinnosti; smyčka přitom na výpočet nečeká nikdy) a `revealInFileManager(path)` (otevře
-složku, ve které položka leží; položku v ní neoznačuje).
+složku, ve které položka leží; položku v ní neoznačuje). `renderer()` (od M8) vrací renderer okna
+(`render::IRenderer`, při běhu bez okna `MemoryRenderer`) – potřebuje ho `view3d::Viewport`; stránky
+aplikací ho nepoužívají.
 
 ### `AppHost` – krokování a testy
 
@@ -153,6 +155,11 @@ v rámci rozpočtu (`setUploadBudget`, výchozí 8 MB a 4 ms na snímek):
 - každý snímek se nahraje aspoň jeden pruh; do nahrání se kreslí předchozí obsah.
 
 Logiku fronty testuje `test_gui_images` bez okna proti `testkit::FakeRenderer`.
+
+**Pro vrstvy nad rendererem** (od M8, používá `view3d`): `wrapTexture(texture)` zpřístupní cizí texturu
+rendereru (např. texturu cíle kreslení) jako `view::ImageId` – obrázek ji nevlastní (`release` ji
+nezruší, `update` / `postUpdate` ji nemění a hlásí `NotFound`), `size` čte rozměr vždy znovu z rendereru;
+`textureOf(id)` vrátí `render::TextureId` za obrázkem (textura sítě ve 3D).
 
 ### Dialogy
 

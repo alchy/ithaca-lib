@@ -38,7 +38,7 @@ bezpečné. Falešné zdroje nespouštějí vlákna – „služba“ změní st
 | `ithaca/testkit/recording_ui.h` | `RecordingUi` – zapisující `view::Ui` se skriptovaným vstupem |
 | `ithaca/testkit/probe_canvas.h` | `ProbeCanvas` – plátno pro testy: počítadla `calls`, `bad`, `outside`, přepis `ops`, skriptovaný ukazatel |
 | `ithaca/testkit/fake_hooks.h` | `FakeParamSet`, `FakeSnapshotSource<State>`, `FakeStateStream<State>`, `FakeCommandQueue<Command>`, `FakeServiceControl`, `FakeDialogs`, `makeJob` |
-| `ithaca/testkit/fake_renderer.h` | `FakeRenderer` – `render::MemoryRenderer` se záznamem volání (`calls`, `count("updateTextureRegion")`), pixely textur přes `pixelsOf`; testy fronty obrázků a úniku zdrojů bez okna |
+| `ithaca/testkit/fake_renderer.h` | `FakeRenderer` – `render::MemoryRenderer` se záznamem volání (`calls`, `count("updateTextureRegion")`), pixely textur přes `pixelsOf`, polohy sítí přes `meshPositions`; od M8 zaznamenává i `createMesh`, `updateMeshPositions`, `destroyMesh`, `drawMesh`, `drawPoints`, `drawLines` a `setViewport` (např. dvě oka split-screen = dvě volání `setViewport`); testy fronty obrázků a úniku zdrojů bez okna |
 | `ithaca/testkit/golden.h` | `compareGolden`, `GoldenResult`, `goldenUpdateRequested`, `splitLines` |
 | `ithaca/testkit/step_conformance.h` | `checkStepConformance`, `StepFixture` – test shody modulu kroku workflow (kdo hlavičku vkládá, připojí si `ithaca::workflow`) |
 | `ithaca/testkit/transcript.h` | jednotný zápis čísel, obdélníků, barev a písem do přepisu; pevné metriky písma (`fakeTextWidth`, `fakeLineHeight`) |

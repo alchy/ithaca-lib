@@ -182,7 +182,7 @@ cílech CMake pro čtení; strojová podoba po komponentách je `docs/layers.jso
 | `render` | x | | | | x | | | | | | | OpenGL (+ loader na Windows) |
 | `view3d_core` | | | x | | | | | | | | | – |
 | `gui` | x | x | x | | x | | | | x | | | `imgui`, `SDL3` |
-| `view3d` | x | | x | | | | | | x | x | x | – |
+| `view3d` | x | | x | | x | | | | x | x | x | – |
 | `testkit` | x | x | x | | x | | | | x | | | `doctest` |
 
 Dva řádky mimo tabulku (přibyly s rozhodnutím D4): `artifact` smí `core`, `io`, `json`; `workflow` smí `core`,
@@ -262,7 +262,7 @@ sama na sebe se neuvádí). Tento blok se při M0 uloží beze změny jako soubo
   "render":      ["core", "log", "util", "io", "render_api"],
   "view3d_core": ["view"],
   "gui":         ["core", "log", "util", "io", "hooks", "view", "render_api", "render"],
-  "view3d":      ["core", "log", "util", "view", "render_api", "gui", "view3d_core"],
+  "view3d":      ["core", "log", "util", "io", "view", "render_api", "gui", "view3d_core"],
   "testkit":     ["core", "log", "util", "io", "hooks", "view", "render_api", "tasks", "artifact", "workflow"],
   "examples":    ["core", "log", "util", "io", "hooks", "view", "tasks", "process", "artifact", "workflow", "audio_port", "audio",
                   "midi_port", "midi", "video", "gui", "view3d_core", "view3d"]
@@ -1611,6 +1611,29 @@ Rozhodnutí je OpenGL 3. Rozhraní je přesto bez typů OpenGL (neprůhledná id
 shaderů, explicitní `beginTarget/endTarget`, žádný globální stav), takže jiná implementace zůstává možná –
 to je jen poznámka k budoucnu, žádný výčet backendů ani druhý backend se nestaví. Na Windows používá
 implementace loader `glad` z `3rd-party`.
+
+### 6.5 Stav po M8 a odchylky od návrhu
+
+Hotovo podle kap. 6.1–6.4 s těmito změnami (referenční pravda jsou hlavičky a [`api/view3d.md`](api/view3d.md)):
+
+| Co se mění | Proč |
+|---|---|
+| `view3d` a `view3d-tests` smějí `io` (`layers.json`, tab. 1.3) | `renderToImage` vrací `io::Image` a testy čtou pixely |
+| jedna stránka `api/view3d.md` pro oba cíle (místo `view3d_core.md` + `view3d.md`); ukázka `examples/hello-3d` (místo `hello-viewport`) | stejně jako `render.md` pro `render_api` + `render`; jméno ukázky dle zadání M8 |
+| `Vec3`, `Mat4`, `Ray` v samostatné `view3d/math.h` | kamera, stereo i výběr je sdílejí; `camera.h` zůstává o kameře |
+| `OrbitCamera::distance` v **metrech** (ne v násobcích poloměru), výchozí `yaw = pitch = 0` (kamera na +Z), navíc `projection` (perspektiva / ortografie), `near_plane`, `far_plane`; `unproject` se jmenuje `rayAt`, `project` vrací hloubku v metrech | jednotky celé vrstvy jsou metry; osy podle zadání (+X vlevo z pohledu osoby, +Y nahoru, +Z dopředu) |
+| `StereoParams`: `convergence_distance`, volba `Convergence::Parallel` (off-axis) **nebo** `ToeIn`, `HalfAspect` (poměr stran poloviny); zorné pole a roviny se berou z kamery; `stereoEyes(center, params, out)` vrací počet očí; u ortografie vždy natočení | zadání M8 chce obě konvergence a parametr poměru poloviny; off-axis zůstává výchozí (bez svislé paralaxy) |
+| omezení tahu `DragKind { ScreenPlane, Axis, Plane, Custom }` + hotové `slideOnMesh` (místo `Constraint::Surface`) | zadání: tah po zadané křivce či ploše přes zpětné volání; povrch sítě je jen jeden případ |
+| `Viewport::draw(ui, id, box, camera)` jedním voláním místo `begin` / `end`; `overlay()` je plátno z posledního `draw` (myš nemá přednost před body) | jednodušší pro stránky; priorita vstupu pro `overlay` zatím nebyla potřeba |
+| výběr ve split-screen v oku, **nad jehož polovinou je myš** (ne vždy v levém) | jinak by tah v pravé polovině skákal |
+| `IRenderer`: materiály `Lit`, `Unlit`, `Textured`; drátěný překryv je příznak `DrawMesh::wireframe` (ne materiál) kreslený z barycentrických souřadnic **bez posunu hloubky**; body a úsečky přes struktury `DrawPoints`, `DrawLines`; `RendererStats::meshes`, `draw_calls` | OpenGL core na macOS neumí čáry > 1 px; hrana v témže povrchu se s ním nepere o hloubku |
+| `gui::AppServices::renderer()`, `gui::Images::wrapTexture` a `Images::textureOf` | viewport kreslí rendererem okna a ukazuje cíl jako `view::ImageId` |
+
+**Zatím neuděláno** (nebylo v zadání M8, doplní se, až to editor bude potřebovat): pozadí z fotky
+(`setBackground(ImageId, src_uv)`), zvýraznění skalárem na vrchol (`setVertexScalar`, `updateMeshScalars`),
+barva po částech (`triangle_group`, `group_colors`), `uv_per_vertex`, `updateMeshUv`, `drawImage`,
+viewport s kamerou zvenku (`begin(..., CameraMatrices)`), hotový `stereoPanel` (panel parametrů je v
+`hello-3d`), BVH pro paprsek (průchod všemi trojúhelníky stačí), uložení stereo parametrů do předvoleb.
 
 ---
 
