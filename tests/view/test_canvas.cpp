@@ -17,7 +17,8 @@ namespace {
 
 // Pohled modulu napsany PUVODNIM zapisem z ithaca-legacy (sdk/view/canvas.h): Paint(Ink, alpha),
 // Font jako role, plotFrame, textFit, tapped, dragged. Musi se prelozit proti novemu kontraktu
-// jen se zmenou cesty vkladani - moduly vpiano, vepiano a voiki se neprepisuji.
+// beze zmeny - moduly vpiano, vepiano a voiki zmeni jen cestu vkladani a odstrani vetve compact()
+// (profil maleho okna se neprenasi).
 int legacyModuleView(view::Canvas& c) {
     const view::Box area = c.area();
     const view::Box plot = c.plotFrame(area.inset(8.f, 8.f), 4, 3);

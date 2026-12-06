@@ -111,9 +111,10 @@ a `box` (kde widget leží). `if (ui.button(…))` je totéž co `.clicked || .c
 | Vstup | `pointer` (plný stav: levé / pravé / prostřední tlačítko, tah s prahem, kolečko, modifikátory), `tapped`, `dragged` |
 
 Moduly `ithaca-legacy` (`vpiano_views`, `vepiano_views`, `voiki_views`) se proti novému plátnu přeloží
-jen se změnou cesty vkládání: všechny původní metody zůstaly, `Paint(Ink, alpha)` i `Font` jako
-argument fungují dál (hlídá `test_view_canvas`). Z kontraktu zmizelo jen `compact()` – profil malého
-okna 800×480 se nepřenáší.
+se dvěma úpravami: změnou cesty vkládání a **odstraněním 8 větví `compact()`** (`vpiano_views.cpp` 4×,
+`vepiano_views.cpp` 1×, `voiki_views.cpp` 3×) – profil malého okna 800×480 se nepřenáší, takže zůstane
+vždy „velká“ větev. Všechny ostatní původní metody zůstaly a `Paint(Ink, alpha)` i `Font` jako
+argument fungují dál; hlídá to `test_view_canvas` pohledem napsaným původním zápisem.
 
 ### Ostatní
 
@@ -216,7 +217,7 @@ nahradí – podle ní se pozná, zda jde šest oken legacy a editor přepsat.
 | Sloupec | Složky | Volání `ImGui::` (různých) | Volání draw listu (různých) |
 |---|---|---:|---:|
 | přehrávač | `ithaca-legacy/app/gui` | 143 (41) | 88 (10) |
-| nástroje | `ithaca-legacy/plugins/*/{extractor,studio}/app` (4 okna nástrojů + 2 studia) | 1 416 (118) | 189 (15) |
+| nástroje | `ithaca-legacy/plugins/*/{extractor,studio}/app` (3 extraktory + 2 studia) | 1 416 (118) | 189 (15) |
 | fitlab | `ithaca-avatar3/nastroje/fitlab/app` | 585 (69) | 83 (8) |
 | **kód aplikací celkem** | | **2 144 (136)** | **360 (19)** |
 | stará knihovna | `ithaca-legacy/lib/ui`, `lib/tooling` – přepíše ji vrstva `gui`, ne aplikace | 170 (52) | 130 (24) |

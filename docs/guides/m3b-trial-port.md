@@ -88,8 +88,9 @@ Brána je splněna, když platí vše:
       důvodem zapsaným v orchestrátoru);
 - [ ] stránka není delší než dnes o víc než třetinu (PLAY má 389 řádků) – výrazně delší přepis
       znamená, že v kontraktu chybí hotový celek;
-- [ ] pohledy modulů (`vpiano_views.cpp`) se proti novému `canvas.h` přeloží jen se změnou cesty
-      vkládání a projdou testem shody s `ProbeCanvas` bez `compact`.
+- [ ] pohledy modulů (`vpiano_views.cpp`, `vepiano_views.cpp`, `voiki_views.cpp`) se proti novému
+      `canvas.h` přeloží po změně cesty vkládání a odstranění 8 větví `compact()` a projdou testem
+      shody s `ProbeCanvas`.
 
 Po splnění: zmrazení `view::Ui` a `view::Canvas` (od té chvíle se funkce jen přidávají), zápis do
 orchestrátoru a start M7.

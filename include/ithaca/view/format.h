@@ -45,18 +45,18 @@ inline std::string fitText(const char* text, float max_width, Measure measure) {
 // Definice funkce format (popis u deklarace vyse). Vlakno: libovolne mimo RT.
 inline std::string format(const char* fmt, ...) {
     if (!fmt) return {};
-    char small[256];
+    char local[256];   // (ne "small": na Windows je to makro z rpcndr.h)
     va_list args;
     va_start(args, fmt);
     va_list copy;
     va_copy(copy, args);
-    const int length = std::vsnprintf(small, sizeof small, fmt, args);
+    const int length = std::vsnprintf(local, sizeof local, fmt, args);
     va_end(args);
     std::string out;
     if (length < 0) {
         // chyba formatovani: prazdny text
-    } else if (static_cast<size_t>(length) < sizeof small) {
-        out.assign(small, static_cast<size_t>(length));
+    } else if (static_cast<size_t>(length) < sizeof local) {
+        out.assign(local, static_cast<size_t>(length));
     } else {
         out.resize(static_cast<size_t>(length));
         std::vsnprintf(out.data(), static_cast<size_t>(length) + 1, fmt, copy);

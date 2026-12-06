@@ -39,10 +39,11 @@ struct Box {
     constexpr float cx() const { return x + w * 0.5f; }
     // Stred ve smeru y. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
     constexpr float cy() const { return y + h * 0.5f; }
-    // Levy horni roh. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
-    constexpr Vec min() const { return {x, y}; }
+    // Levy horni roh. (Zamerne ne min(): makra min/max z <windows.h> by jmeno rozbila.)
+    // Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
+    constexpr Vec topLeft() const { return {x, y}; }
     // Pravy dolni roh. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
-    constexpr Vec max() const { return {x + w, y + h}; }
+    constexpr Vec bottomRight() const { return {x + w, y + h}; }
     // Stred. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
     constexpr Vec center() const { return {cx(), cy()}; }
     // true = obdelnik nema plochu. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
