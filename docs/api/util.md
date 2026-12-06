@@ -1,0 +1,148 @@
+# `ithaca::core` – nástroje (komponenta `util`)
+
+Součást cíle CMake `ithaca::core`. Ostatní komponenty téhož cíle: [`core`](core.md), [`log`](log.md).
+
+## Účel
+
+Malé nástroje bez třetích stran, které potřebují obě aplikace: společná složka konfigurace se jmény
+souborů podle aplikace, obsluha pádu se zprávou, real-time priorita a nastavení audio vlákna, dotazy na
+paměť, CRC-32, převod cest UTF-8, fork-join, čas ISO 8601 a mechanismus překladu textů rozhraní.
+Vychází z `sdk/util` a `lib/util` v `ithaca-legacy`; kód pro Raspberry Pi a šifrování se nepřenáší.
+
+## Závislosti
+
+- Jen `core` (`Result`, `Status`). Komponenta `util` **nesmí** záviset na loggeru – proto
+  `setupAudioThreadOnce` jen vrací stav a obsluha pádu čte černou skříňku přes ukazatel na funkci.
+- Systém: macOS Mach (`thread_policy_set`, `host_statistics64`), Windows `avrt` (MMCSS) a `dbghelp`
+  (zásobník, minidump).
+
+## Vlákna a real-time
+
+| Hlavička | Vlákno |
+|---|---|
+| `denormals.h`, `rt_priority.h`, `audio_thread.h` | audio vlákno; `RT-SAFE` (bez alokace a zámku) |
+| `crc32.h` | libovolné, `RT-SAFE`; tabulky se spočítají při prvním volání v procesu (udělej ho mimo audio vlákno) |
+| `iso_time.h` – `nowMicros()` | libovolné, `RT-SAFE` |
+| `config_dir.h`, `crash_handler.h` (`install`), `sysinfo.h`, `utf8_path.h`, `iso_time.h` (texty) | libovolné mimo RT (I/O, alokace) |
+| `parallel.h` | libovolné kromě GUI a audio (blokuje do dokončení) |
+| `i18n.h` | registrace při startu z jednoho vlákna; `tr()` potom z libovolného |
+| zápis zprávy o pádu | obsluha signálu / SEH; bez alokace a zámků |
+
+## Hlavičky
+
+| Hlavička | K čemu je |
+|---|---|
+| `ithaca/util/config_dir.h` | společná složka `.ithaca-config`, `appDirs`, `configFile`, `configSubdir`, `isValidAppId` |
+| `ithaca/util/crash_handler.h` | `crash::install`, `markCleanExit`, zpráva o pádu se zásobníkem a černou skříňkou |
+| `ithaca/util/rt_priority.h` | `enableRealtimeAudio`, `disableRealtimeAudio` (macOS, Windows) |
+| `ithaca/util/audio_thread.h` | `setupAudioThreadOnce` – denormály a RT priorita jednou na vlákno |
+| `ithaca/util/denormals.h` | `enableFlushDenormals` (x86, ARM64) |
+| `ithaca/util/sysinfo.h` | `systemTotalRamBytes`, `systemAvailableRamBytes` |
+| `ithaca/util/crc32.h` | `crc32`, `crc32Update` (IEEE, jako zlib) |
+| `ithaca/util/utf8_path.h` | `u8path`, `u8str`, `processIsUtf8` |
+| `ithaca/util/parallel.h` | `parallelFor`, `loaderWorkers` |
+| `ithaca/util/iso_time.h` | `nowMicros`, `microsToIso`, `nowIso` |
+| `ithaca/util/i18n.h` | `i18n::tr`, `add`, `addScoped`, `Scope`, `setLang` – mechanismus překladu bez tabulky |
+
+## Klíčové typy
+
+**Složka konfigurace (rozhodnutí D6).** Všechny aplikace smějí zapisovat do jedné společné složky
+`.ithaca-config` (macOS `~/Library/Application Support/.ithaca-config`, Windows `%APPDATA%\.ithaca-config`,
+záložní `~/.ithaca-config`). Jméno **každého** souboru začíná povinným identifikátorem aplikace:
+
+| Volání | Soubor |
+|---|---|
+| `configFile(dirs, ".json")` | `ithaca-editor.json` |
+| `configFile(dirs, ".layout.json")` | `ithaca-editor.layout.json` |
+| `configSubdir(dirs, ".presets")` | složka `ithaca-editor.presets/` |
+| `log::openAppLog` | `logs/ithaca-editor.log` |
+| `crash::install` | `ithaca-editor.running`, `ithaca-editor.crash-<datum-čas>.txt` |
+
+- **`util::AppDirs`** – výsledek `appDirs(app, override_dir)`: identifikátor a připravená složka.
+  Složku lze přesměrovat parametrem `override_dir`, potom proměnnou prostředí `ITHACA_CONFIG_DIR`;
+  jinak platí výchozí umístění. Testy vždy předávají dočasnou složku.
+- **`util::ConfigDir`**, `resolveConfigDir(primary, fallback)` – vytvoření složky a zkouška zápisu;
+  `defaultConfigDirCandidates()` jen spočítá výchozí cesty a nic nevytváří.
+- **`crash::Options`** – `app` (povinný), `version`, `dir`, `black_box` (ukazatel na funkci, která vypíše
+  poslední záznamy logu). **`crash::PreviousRun`** – zda minulý běh téže aplikace skončil pádem a kde je zpráva.
+- **`util::RtAudioStatus`** (`Full`, `Partial`, `Failed`), **`util::AudioThreadSetup`** – co se při
+  nastavení audio vlákna stalo; logování přidává `log::setupAudioThreadOnceLogged`.
+- **`util::i18n::Lang`**, **`i18n::Scope`** – jazyk a oblast překladu platná pro vlákno. Tabulku překladů
+  registruje aplikace (`add`, `addScoped`); knihovna žádné texty nenese.
+
+Funkce z `ithaca-legacy` jsou nově ve jmenném prostoru `ithaca::util` (`u8path`, `crc32`, `parallelFor`,
+`enableFlushDenormals`, `enableRealtimeAudio`, `setupAudioThreadOnce`, `systemTotalRamBytes`), překlad v
+`ithaca::util::i18n`, obsluha pádu zůstává v `ithaca::crash`.
+
+## Chyby
+
+- **Bez platného identifikátoru aplikace knihovna cestu nevydá**: `appDirs`, `configFile`, `configSubdir`,
+  `crash::install` i `log::openAppLog` vracejí `InvalidArgument`. Platný identifikátor má 1–48 znaků
+  `a-z A-Z 0-9 - _`. Tečka v něm být nesmí: odděluje identifikátor od zbytku jména, takže část jména
+  před první tečkou je vždy přesně identifikátor a dvě aplikace (ani `ithaca-legacy` a `ithaca-legacy-gui`)
+  se na stejném souboru nepotkají.
+- `appDirs` vrací `Io`, když žádné umístění nejde vytvořit nebo do něj zapsat. U výslovně přesměrované
+  složky se záložní umístění nezkouší (kdo si složku určil, chce vědět, že nejde použít). Když se použije
+  záložní složka v domově, `AppDirs::fallback` je `true` a `note` nese text pro log.
+- `configFile` a `configSubdir` vyžadují příponu začínající tečkou, bez lomítek a bez `..`.
+- `enableRealtimeAudio` vrací stav a kód systému; selhání není fatální (zvuk běží s běžnou prioritou).
+- `systemTotalRamBytes` a `systemAvailableRamBytes` vracejí `0` = neznámé.
+- `i18n::tr` vrací při chybějícím překladu anglický klíč.
+- Zpráva o pádu se píše „nejlepší snahou“: při chybě zápisu se pád jen neohlásí, proces skončí stejně.
+
+## Příklad
+
+Stejný kód se překládá a spouští jako test `test_util_example` (`tests/util/example_util.cpp`).
+
+```cpp
+#include <ithaca/core/result.h>
+#include <ithaca/util/config_dir.h>
+#include <ithaca/util/crash_handler.h>
+#include <ithaca/util/crc32.h>
+#include <ithaca/util/utf8_path.h>
+
+#include <cstdint>
+#include <fstream>
+#include <string>
+
+// Start aplikace: slozka konfigurace, obsluha padu a ulozeni nastaveni.
+// `config_override` je prazdny v beznem behu; testy a prenosna instalace sem daji vlastni slozku.
+ithaca::Status startApplication(const std::string& config_override) {
+    // 1. Spolecna slozka konfigurace. Identifikator aplikace je povinny.
+    ithaca::Result<ithaca::util::AppDirs> dirs = ithaca::util::appDirs("ithaca-editor", config_override);
+    if (!dirs.ok()) return dirs.error();
+
+    // 2. Obsluha padu: zpravy <app>.crash-*.txt pujdou do teze slozky.
+    ithaca::crash::Options crash_options;
+    crash_options.app = dirs.value().app;
+    crash_options.version = "1.0.0";
+    crash_options.dir = dirs.value().config_dir;
+    ithaca::Result<ithaca::crash::PreviousRun> previous = ithaca::crash::install(crash_options);
+    if (!previous.ok()) return previous.error();
+    // previous.value().unclean == true znamena, ze minuly beh spadl (report = cesta ke zprave).
+
+    // 3. Soubor nastaveni se jmenuje podle aplikace: .../ithaca-editor.json
+    ithaca::Result<std::string> settings_path = ithaca::util::configFile(dirs.value(), ".json");
+    if (!settings_path.ok()) return settings_path.error();
+
+    const std::string settings = "{\"theme\": \"dark\"}";
+    std::ofstream file(ithaca::util::u8path(settings_path.value()), std::ios::binary | std::ios::trunc);
+    file << settings;
+    if (!file) return ithaca::makeError(ithaca::ErrorCode::Io, "cannot write " + settings_path.value());
+
+    // 4. Kontrolni soucet obsahu (napr. pro overeni pri pristim nacteni).
+    const uint32_t checksum = ithaca::util::crc32(settings.data(), settings.size());
+    (void)checksum;
+
+    ithaca::crash::markCleanExit();   // radny konec behu
+    return ithaca::okStatus();
+}
+```
+
+## Hooky
+
+- **Černá skříňka** (`crash::Options::black_box`): funkce `void(BlackBoxSink sink, void* user)`, kterou
+  obsluha pádu zavolá uprostřed pádu; nesmí alokovat ani zamykat. Pro logger procesu je připravena
+  `ithaca::log::dumpProcessBlackBox`.
+- **Překlady** (`i18n::add`, `i18n::addScoped`): aplikace a moduly registrují své texty při startu;
+  stránky modulu si zapnou oblast objektem `i18n::Scope`.
