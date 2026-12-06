@@ -6,23 +6,23 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_file_handle_h["<b>file_handle.h</b><br/>IFileHandle<br/>readAt()<br/>size()<br/>openFileHandle()<br/>replaceFile()<br/>SequentialReader<br/>read()"]:::c9
-        n_include_ithaca_io_file_writer_h["<b>file_writer.h</b><br/>IFileWriter<br/>write()<br/>writeAt()<br/>size()<br/>readBack()<br/>commit()<br/>abandon()<br/>openFileWriter()"]:::c9
-        n_include_ithaca_io_flat_json_h["<b>flat_json.h</b><br/>FlatJson<br/>parse()<br/>load()<br/>i()<br/>f()<br/>b()<br/>FlatJsonWriter<br/>str()<br/>… +4"]:::c9
-        n_include_ithaca_io_image_h["<b>image.h</b><br/>bytesPerPixel()<br/>Image<br/>valid()<br/>makeImage()<br/>decodeImage()<br/>loadImage()<br/>encodePng()<br/>savePng()"]:::c9
-        n_include_ithaca_io_json_file_h["<b>json_file.h</b><br/>parseJson()<br/>dumpJson()<br/>readJson()<br/>writeJson()<br/>binaryJsonCodecName()<br/>binaryJsonExtension()<br/>binaryJsonCodecFromPath()<br/>encodeBinaryJson()<br/>… +1"]:::c9
-        n_include_ithaca_io_mem_vfs_h["<b>mem_vfs.h</b><br/>MemVfs<br/>addDir()<br/>addFile()<br/>file()<br/>text()<br/>setCommitHook()<br/>commitLog()<br/>stat()<br/>… +16"]:::c9
-        n_include_ithaca_io_native_vfs_h["<b>native_vfs.h</b><br/>nativeVfs()"]:::c9
-        n_include_ithaca_io_ndarray_h["<b>ndarray.h</b><br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>dtypeOf()<br/>NdArray<br/>elementCount()<br/>consistent()<br/>makeArray()<br/>… +5"]:::c9
-        n_include_ithaca_io_vfs_h["<b>vfs.h</b><br/>Stat<br/>DirEntry<br/>Vfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>… +13"]:::c9
-        n_src_io_file_handle_cpp["<b>file_handle.cpp</b><br/>lastErrorText()<br/>text()<br/>Win32FileHandle<br/>readAt()<br/>PosixFileHandle<br/>setError()<br/>openFileHandle()<br/>replaceFile()"]:::c9
-        n_src_io_file_writer_cpp["<b>file_writer.cpp</b><br/>NativeWriter<br/>open()<br/>write()<br/>writeAt()<br/>readBack()<br/>commit()<br/>abandon()<br/>closeOutput()<br/>… +1"]:::c9
-        n_src_io_flat_json_cpp["<b>flat_json.cpp</b><br/>appendUtf8()<br/>readHex4()<br/>decodeEscape()<br/>FlatJson::parse()<br/>FlatJson::load()<br/>parse()<br/>FlatJson::str()<br/>FlatJson::i()<br/>… +7"]:::c9
-        n_src_io_image_stb_cpp["<b>image_stb.cpp</b><br/>appendToVector()<br/>makeImage()<br/>decodeImage()<br/>loadImage()<br/>encodePng()<br/>savePng()<br/>writeAll()"]:::c9
-        n_src_io_json_file_cpp["<b>json_file.cpp</b><br/>WriterOutput<br/>write_character()<br/>write_characters()<br/>flush()<br/>VectorOutput<br/>okStatus()<br/>parseJson()<br/>dumpJson()<br/>… +10"]:::c9
-        n_src_io_native_vfs_cpp["<b>native_vfs.cpp</b><br/>modificationTime()<br/>NativeVfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>remove()<br/>… +7"]:::c9
-        n_src_io_ndarray_cpp["<b>ndarray.cpp</b><br/>DTypeInfo<br/>elementCountChecked()<br/>readArrayHeader()<br/>okStatus()<br/>checkDataSize()<br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>… +5"]:::c9
-        n_src_io_vfs_cpp["<b>vfs.cpp</b><br/>stem()<br/>lowerExt()<br/>readAll()<br/>bytes()<br/>readText()<br/>std::string()<br/>writeAll()<br/>okStatus()<br/>… +1"]:::c9
+        n_include_ithaca_io_file_handle_h["<b>file_handle.h</b><br/>IFileHandle<br/>readAt()<br/>size()<br/>openFileHandle()<br/>replaceFile()<br/>SequentialReader<br/>read()"]:::c11
+        n_include_ithaca_io_file_writer_h["<b>file_writer.h</b><br/>IFileWriter<br/>write()<br/>writeAt()<br/>size()<br/>readBack()<br/>commit()<br/>abandon()<br/>openFileWriter()"]:::c11
+        n_include_ithaca_io_flat_json_h["<b>flat_json.h</b><br/>FlatJson<br/>parse()<br/>load()<br/>i()<br/>f()<br/>b()<br/>FlatJsonWriter<br/>str()<br/>… +4"]:::c11
+        n_include_ithaca_io_image_h["<b>image.h</b><br/>bytesPerPixel()<br/>Image<br/>valid()<br/>makeImage()<br/>decodeImage()<br/>loadImage()<br/>encodePng()<br/>savePng()"]:::c11
+        n_include_ithaca_io_json_file_h["<b>json_file.h</b><br/>parseJson()<br/>dumpJson()<br/>readJson()<br/>writeJson()<br/>binaryJsonCodecName()<br/>binaryJsonExtension()<br/>binaryJsonCodecFromPath()<br/>encodeBinaryJson()<br/>… +1"]:::c11
+        n_include_ithaca_io_mem_vfs_h["<b>mem_vfs.h</b><br/>MemVfs<br/>addDir()<br/>addFile()<br/>file()<br/>text()<br/>setCommitHook()<br/>commitLog()<br/>stat()<br/>… +16"]:::c11
+        n_include_ithaca_io_native_vfs_h["<b>native_vfs.h</b><br/>nativeVfs()"]:::c11
+        n_include_ithaca_io_ndarray_h["<b>ndarray.h</b><br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>dtypeOf()<br/>NdArray<br/>elementCount()<br/>consistent()<br/>makeArray()<br/>… +5"]:::c11
+        n_include_ithaca_io_vfs_h["<b>vfs.h</b><br/>Stat<br/>DirEntry<br/>Vfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>… +13"]:::c11
+        n_src_io_file_handle_cpp["<b>file_handle.cpp</b><br/>lastErrorText()<br/>text()<br/>Win32FileHandle<br/>readAt()<br/>PosixFileHandle<br/>setError()<br/>openFileHandle()<br/>replaceFile()"]:::c11
+        n_src_io_file_writer_cpp["<b>file_writer.cpp</b><br/>NativeWriter<br/>open()<br/>write()<br/>writeAt()<br/>readBack()<br/>commit()<br/>abandon()<br/>closeOutput()<br/>… +1"]:::c11
+        n_src_io_flat_json_cpp["<b>flat_json.cpp</b><br/>appendUtf8()<br/>readHex4()<br/>decodeEscape()<br/>FlatJson::parse()<br/>FlatJson::load()<br/>parse()<br/>FlatJson::str()<br/>FlatJson::i()<br/>… +7"]:::c11
+        n_src_io_image_stb_cpp["<b>image_stb.cpp</b><br/>appendToVector()<br/>makeImage()<br/>decodeImage()<br/>loadImage()<br/>encodePng()<br/>savePng()<br/>writeAll()"]:::c11
+        n_src_io_json_file_cpp["<b>json_file.cpp</b><br/>WriterOutput<br/>write_character()<br/>write_characters()<br/>flush()<br/>VectorOutput<br/>okStatus()<br/>parseJson()<br/>dumpJson()<br/>… +10"]:::c11
+        n_src_io_native_vfs_cpp["<b>native_vfs.cpp</b><br/>modificationTime()<br/>NativeVfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>remove()<br/>… +7"]:::c11
+        n_src_io_ndarray_cpp["<b>ndarray.cpp</b><br/>DTypeInfo<br/>elementCountChecked()<br/>readArrayHeader()<br/>okStatus()<br/>checkDataSize()<br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>… +5"]:::c11
+        n_src_io_vfs_cpp["<b>vfs.cpp</b><br/>stem()<br/>lowerExt()<br/>readAll()<br/>bytes()<br/>readText()<br/>std::string()<br/>writeAll()<br/>okStatus()<br/>… +1"]:::c11
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
@@ -47,15 +47,15 @@ flowchart LR
         n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c8
     end
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_io_cpp["example_io.cpp"]:::c10
-        n_tests_io_test_file_handle_cpp["test_file_handle.cpp"]:::c10
-        n_tests_io_test_flat_json_cpp["test_flat_json.cpp"]:::c10
-        n_tests_io_test_image_cpp["test_image.cpp"]:::c10
-        n_tests_io_test_json_cpp["test_json.cpp"]:::c10
-        n_tests_io_test_vfs_cpp["test_vfs.cpp"]:::c10
+        n_tests_io_example_io_cpp["example_io.cpp"]:::c12
+        n_tests_io_test_file_handle_cpp["test_file_handle.cpp"]:::c12
+        n_tests_io_test_flat_json_cpp["test_flat_json.cpp"]:::c12
+        n_tests_io_test_image_cpp["test_image.cpp"]:::c12
+        n_tests_io_test_json_cpp["test_json.cpp"]:::c12
+        n_tests_io_test_vfs_cpp["test_vfs.cpp"]:::c12
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c24
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c27
     end
     n_examples_ithaca_artifact_main_cpp --> n_include_ithaca_io_native_vfs_h
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_io_json_file_h
@@ -151,6 +151,11 @@ flowchart LR
     classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

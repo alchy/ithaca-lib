@@ -6,20 +6,20 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_midi_tests["midi-tests"]
-        n_tests_midi_test_adapter_cpp["<b>test_adapter.cpp</b><br/>NullSink<br/>Reports<br/>collectReport()<br/>names()"]:::c14
-        n_tests_midi_test_device_cpp["<b>test_device.cpp</b><br/>kDeadline()<br/>uniquePortName()<br/>std::string()<br/>QueueSink<br/>onMidi()<br/>waitForEvent()<br/>waitForOutputPort()<br/>waitForInputPort()<br/>… +2"]:::c14
-        n_tests_midi_test_hw_midi_c_c["<b>test_hw_midi_c.c</b><br/>ignore_message()<br/>main()"]:::c14
+        n_tests_midi_test_adapter_cpp["<b>test_adapter.cpp</b><br/>NullSink<br/>Reports<br/>collectReport()<br/>names()"]:::c16
+        n_tests_midi_test_device_cpp["<b>test_device.cpp</b><br/>kDeadline()<br/>uniquePortName()<br/>std::string()<br/>QueueSink<br/>onMidi()<br/>waitForEvent()<br/>waitForOutputPort()<br/>waitForInputPort()<br/>… +2"]:::c16
+        n_tests_midi_test_hw_midi_c_c["<b>test_hw_midi_c.c</b><br/>ignore_message()<br/>main()"]:::c16
     end
     subgraph n_sg_midi["midi"]
-        n_include_ithaca_midi_hw_midi_h["hw_midi.h"]:::c13
-        n_include_ithaca_midi_midi_factory_h["midi_factory.h"]:::c13
+        n_include_ithaca_midi_hw_midi_h["hw_midi.h"]:::c15
+        n_include_ithaca_midi_midi_factory_h["midi_factory.h"]:::c15
     end
     subgraph n_sg_midi_port["midi_port"]
-        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c15
-        n_include_ithaca_midi_midi_event_h["midi_event.h"]:::c15
-        n_include_ithaca_midi_midi_parse_h["midi_parse.h"]:::c15
-        n_include_ithaca_midi_midi_queue_h["midi_queue.h"]:::c15
-        n_include_ithaca_midi_port_names_h["port_names.h"]:::c15
+        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c17
+        n_include_ithaca_midi_midi_event_h["midi_event.h"]:::c17
+        n_include_ithaca_midi_midi_parse_h["midi_parse.h"]:::c17
+        n_include_ithaca_midi_midi_queue_h["midi_queue.h"]:::c17
+        n_include_ithaca_midi_port_names_h["port_names.h"]:::c17
     end
     n_tests_midi_test_adapter_cpp --> n_include_ithaca_midi_hw_midi_h
     n_tests_midi_test_adapter_cpp --> n_include_ithaca_midi_midi_backend_h
@@ -58,6 +58,11 @@ flowchart LR
     classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

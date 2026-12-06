@@ -1,0 +1,42 @@
+card sample/params-card [0,0 418.67x680] "PARAMETERS"
+scroll sample/params/list [16,42 338.67x626]
+  toggle sample/params/list/enable [16,42 79x24] "ENABLED" on [locked by "Export"]
+  eyebrow [16,72 21x13] "AMP"
+  paramSlider sample/params/list/amp.gain [16,91 240x24] "GAIN" value=0 range=-24..12 def=0 [locked by "Export"]
+  paramSlider sample/params/list/amp.drive [16,121 240x24] "DRIVE" value=0.25 range=0..1 def=0.25 log [locked by "Export"]
+  eyebrow [16,151 28x13] "TONE"
+  combo sample/params/list/tone.shape [16,170 240x24] "SHAPE" index=0 "sine" of 3 [locked by "Export"]
+  toggle sample/params/list/tone.bright [16,200 72x24] "BRIGHT" off [locked by "Export"]
+  sliderInt sample/params/list/tone.voices [16,230 240x24] "VOICES" value=8 range=1..16 [locked by "Export"]
+canvas sample/marks [354.67,42 48x626]
+card sample/level-card [430.67,0 526.33x680] "LEVEL"
+canvas sample/level [446.67,42 494.33x626]
+  plotFrame [446.67,42 494.33x626] grid=4x4
+  plotCurve [456.67,49 474.33x612] n=32 Aqua fill=Lavender
+  disc 931,49 r=4 #ff0033ff
+  label 456.67,49 "LEVEL"
+  text 931,49 "5 voices" Text Body right
+  text 931,648 "-6.5 dB" Label Small right
+card sample/jobs-card [969,0 311x680] "JOBS"
+button sample/export [985,42 279x28] "Export" primary
+scroll sample/jobs/list [985,78 279x590]
+  text [985,78 42x18] "Export" Text
+  text [1035,78 49x13] "Running" Aqua Small
+  progressBar [985,102 240x14] 0.25 "render"
+  hint [985,122 105x13] "frame 30 of 120"
+  smallButton sample/jobs/list/7/cancel [985,141 50x18] "Cancel"
+  hairline [985,165 279x1]
+  text [985,172 49x18] "Analyze" Text
+  text [1042,172 42x13] "Queued" Label Small
+  hint [985,196 203x13] "sample.params locked by job 7"
+  smallButton sample/jobs/list/8/cancel [985,215 50x18] "Cancel"
+  hairline [985,239 279x1]
+  text [985,246 42x18] "Import" Text
+  text [1035,246 42x13] "Failed" Error Small
+  text [985,270 168x18] "Format: unsupported file" Error
+  smallButton sample/jobs/list/5/dismiss [985,294 57x18] "Dismiss"
+  smallButton sample/jobs/list/5/log [1050,294 29x18] "Log"
+  hairline [985,318 279x1]
+panel sample/status [0,692 1280x28]
+  smallButton sample/status/badge [12,702 141x18] "1 running, 1 queued"
+  statusBar busy "Working"

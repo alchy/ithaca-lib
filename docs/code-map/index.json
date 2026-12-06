@@ -52,6 +52,16 @@
       "file": "examples.md"
     },
     {
+      "name": "hooks",
+      "title": "hooks",
+      "file": "hooks.md"
+    },
+    {
+      "name": "hooks-tests",
+      "title": "hooks-tests",
+      "file": "hooks-tests.md"
+    },
+    {
       "name": "io",
       "title": "io",
       "file": "io.md"
@@ -112,6 +122,11 @@
       "file": "testkit.md"
     },
     {
+      "name": "testkit-tests",
+      "title": "testkit-tests",
+      "file": "testkit-tests.md"
+    },
+    {
       "name": "third_party-tests",
       "title": "third_party-tests",
       "file": "third_party-tests.md"
@@ -135,6 +150,16 @@
       "name": "util-tests",
       "title": "util-tests",
       "file": "util-tests.md"
+    },
+    {
+      "name": "view",
+      "title": "view",
+      "file": "view.md"
+    },
+    {
+      "name": "view-tests",
+      "title": "view-tests",
+      "file": "view-tests.md"
     },
     {
       "name": "wrappers",

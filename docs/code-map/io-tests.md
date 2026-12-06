@@ -6,26 +6,26 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_io_cpp["<b>example_io.cpp</b><br/>io::savePng()<br/>loadPoints()<br/>temp()"]:::c10
-        n_tests_io_io_test_dir_h["<b>io_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()"]:::c10
-        n_tests_io_test_file_handle_cpp["<b>test_file_handle.cpp</b><br/>makePatternFile()<br/>out()<br/>dir()<br/>reader()"]:::c10
-        n_tests_io_test_flat_json_cpp["<b>test_flat_json.cpp</b>"]:::c10
-        n_tests_io_test_image_cpp["<b>test_image.cpp</b><br/>gradient()<br/>appendToVector()<br/>dir()"]:::c10
-        n_tests_io_test_json_cpp["<b>test_json.cpp</b><br/>sampleDocument()<br/>values()"]:::c10
-        n_tests_io_test_vfs_cpp["<b>test_vfs.cpp</b><br/>checkVfsContract()<br/>dir()"]:::c10
+        n_tests_io_example_io_cpp["<b>example_io.cpp</b><br/>io::savePng()<br/>loadPoints()<br/>temp()"]:::c12
+        n_tests_io_io_test_dir_h["<b>io_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()"]:::c12
+        n_tests_io_test_file_handle_cpp["<b>test_file_handle.cpp</b><br/>makePatternFile()<br/>out()<br/>dir()<br/>reader()"]:::c12
+        n_tests_io_test_flat_json_cpp["<b>test_flat_json.cpp</b>"]:::c12
+        n_tests_io_test_image_cpp["<b>test_image.cpp</b><br/>gradient()<br/>appendToVector()<br/>dir()"]:::c12
+        n_tests_io_test_json_cpp["<b>test_json.cpp</b><br/>sampleDocument()<br/>values()"]:::c12
+        n_tests_io_test_vfs_cpp["<b>test_vfs.cpp</b><br/>checkVfsContract()<br/>dir()"]:::c12
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c6
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_file_handle_h["file_handle.h"]:::c9
-        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c9
-        n_include_ithaca_io_image_h["image.h"]:::c9
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c9
-        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c9
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c9
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c9
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c9
+        n_include_ithaca_io_file_handle_h["file_handle.h"]:::c11
+        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c11
+        n_include_ithaca_io_image_h["image.h"]:::c11
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c11
+        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c11
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c11
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c11
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c11
     end
     n_tests_io_example_io_cpp --> n_include_ithaca_core_result_h
     n_tests_io_example_io_cpp --> n_include_ithaca_io_image_h
@@ -78,6 +78,11 @@ flowchart LR
     classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

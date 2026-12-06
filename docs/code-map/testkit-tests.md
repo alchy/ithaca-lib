@@ -1,0 +1,73 @@
+# Mapa kódu – ithaca-lib: `testkit-tests`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_testkit_tests["testkit-tests"]
+        n_tests_testkit_example_testkit_cpp["<b>example_testkit.cpp</b><br/>RenameProject<br/>drawRenamePage()<br/>runRenameTest()"]:::c23
+        n_tests_testkit_test_golden_cpp["<b>test_golden.cpp</b><br/>tempDir()<br/>readFile()<br/>in()"]:::c23
+        n_tests_testkit_test_recording_ui_cpp["<b>test_recording_ui.cpp</b><br/>hasLine()"]:::c23
+    end
+    subgraph n_sg_hooks["hooks"]
+        n_include_ithaca_hooks_command_h["command.h"]:::c9
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c9
+    end
+    subgraph n_sg_testkit["testkit"]
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c22
+        n_include_ithaca_testkit_golden_h["golden.h"]:::c22
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c22
+    end
+    subgraph n_sg_view["view"]
+        n_include_ithaca_view_ui_h["ui.h"]:::c29
+    end
+    n_tests_testkit_example_testkit_cpp --> n_include_ithaca_hooks_command_h
+    n_tests_testkit_example_testkit_cpp --> n_include_ithaca_testkit_fake_hooks_h
+    n_tests_testkit_example_testkit_cpp --> n_include_ithaca_testkit_recording_ui_h
+    n_tests_testkit_example_testkit_cpp --> n_include_ithaca_view_ui_h
+    n_tests_testkit_test_golden_cpp --> n_include_ithaca_testkit_golden_h
+    n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_hooks_jobs_h
+    n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_testkit_fake_hooks_h
+    n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_testkit_recording_ui_h
+    n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_view_ui_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `tests/testkit/example_testkit.cpp` | Prekladany priklad ze stranky docs/api/testkit.md (kod mezi znackami je v dokumentaci). | testkit, view, hooks | – | `RenameProject`, `drawRenamePage()`, `runRenameTest()` |
+| `tests/testkit/test_golden.cpp` | Test golden pomocniku: shoda, prvni rozdilny radek, chybejici soubor a pregenerovani. | testkit | – | `tempDir()`, `readFile()`, `in()` |
+| `tests/testkit/test_recording_ui.cpp` | Test zapisujiciho Ui: rozvrzeni, uplna id, prepis, skriptovany vstup, zakazane a zamcene widgety, kontejnery. | testkit, view, hooks | – | `hasLine()` |

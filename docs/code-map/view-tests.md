@@ -1,0 +1,112 @@
+# Mapa kódu – ithaca-lib: `view-tests`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_view_tests["view-tests"]
+        n_tests_view_example_view_cpp["<b>example_view.cpp</b><br/>drawMasterPage()"]:::c30
+        n_tests_view_sample_page_h["<b>sample_page.h</b><br/>SampleState<br/>SampleHooks<br/>state()<br/>params()<br/>listJobs()<br/>cancelJob()<br/>dismissJob()<br/>SamplePage<br/>… +5"]:::c30
+        n_tests_view_test_canvas_cpp["<b>test_canvas.cpp</b><br/>legacyModuleView()<br/>background()<br/>points()"]:::c30
+        n_tests_view_test_grid_cpp["<b>test_grid.cpp</b><br/>a()<br/>b()"]:::c30
+        n_tests_view_test_input_style_cpp["<b>test_input_style.cpp</b><br/>press()<br/>role()<br/>big()<br/>long_text()"]:::c30
+        n_tests_view_test_public_headers_cpp["<b>test_public_headers.cpp</b><br/>includeLines()<br/>in()<br/>lower()"]:::c30
+        n_tests_view_test_sample_page_cpp["<b>test_sample_page.cpp</b><br/>FakeSampleHooks<br/>drawFrame()<br/>transcriptHas()<br/>sampleJobs()<br/>page()"]:::c30
+    end
+    subgraph n_sg_hooks["hooks"]
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c9
+        n_include_ithaca_hooks_params_h["params.h"]:::c9
+        n_include_ithaca_hooks_state_h["state.h"]:::c9
+    end
+    subgraph n_sg_testkit["testkit"]
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c22
+        n_include_ithaca_testkit_golden_h["golden.h"]:::c22
+        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c22
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c22
+    end
+    subgraph n_sg_view["view"]
+        n_include_ithaca_view_app_h["app.h"]:::c29
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c29
+        n_include_ithaca_view_format_h["format.h"]:::c29
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c29
+        n_include_ithaca_view_grid_h["grid.h"]:::c29
+        n_include_ithaca_view_input_h["input.h"]:::c29
+        n_include_ithaca_view_spacing_h["spacing.h"]:::c29
+        n_include_ithaca_view_style_h["style.h"]:::c29
+        n_include_ithaca_view_ui_h["ui.h"]:::c29
+    end
+    n_tests_view_example_view_cpp --> n_include_ithaca_hooks_params_h
+    n_tests_view_example_view_cpp --> n_include_ithaca_testkit_fake_hooks_h
+    n_tests_view_example_view_cpp --> n_include_ithaca_testkit_recording_ui_h
+    n_tests_view_example_view_cpp --> n_include_ithaca_view_canvas_h
+    n_tests_view_example_view_cpp --> n_include_ithaca_view_format_h
+    n_tests_view_example_view_cpp --> n_include_ithaca_view_grid_h
+    n_tests_view_example_view_cpp --> n_include_ithaca_view_ui_h
+    n_tests_view_sample_page_h --> n_include_ithaca_hooks_jobs_h
+    n_tests_view_sample_page_h --> n_include_ithaca_hooks_params_h
+    n_tests_view_sample_page_h --> n_include_ithaca_hooks_state_h
+    n_tests_view_sample_page_h --> n_include_ithaca_view_app_h
+    n_tests_view_sample_page_h --> n_include_ithaca_view_canvas_h
+    n_tests_view_sample_page_h --> n_include_ithaca_view_format_h
+    n_tests_view_sample_page_h --> n_include_ithaca_view_grid_h
+    n_tests_view_sample_page_h --> n_include_ithaca_view_ui_h
+    n_tests_view_test_canvas_cpp --> n_include_ithaca_testkit_probe_canvas_h
+    n_tests_view_test_canvas_cpp --> n_include_ithaca_view_canvas_h
+    n_tests_view_test_grid_cpp --> n_include_ithaca_view_geometry_h
+    n_tests_view_test_grid_cpp --> n_include_ithaca_view_grid_h
+    n_tests_view_test_input_style_cpp --> n_include_ithaca_view_format_h
+    n_tests_view_test_input_style_cpp --> n_include_ithaca_view_input_h
+    n_tests_view_test_input_style_cpp --> n_include_ithaca_view_spacing_h
+    n_tests_view_test_input_style_cpp --> n_include_ithaca_view_style_h
+    n_tests_view_test_sample_page_cpp --> n_include_ithaca_hooks_jobs_h
+    n_tests_view_test_sample_page_cpp --> n_include_ithaca_hooks_params_h
+    n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_fake_hooks_h
+    n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_golden_h
+    n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_recording_ui_h
+    n_tests_view_test_sample_page_cpp --> n_include_ithaca_view_geometry_h
+    n_tests_view_test_sample_page_cpp --> n_tests_view_sample_page_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `tests/view/example_view.cpp` | Prekladany priklad ze stranky docs/api/view.md (kod mezi znackami je v dokumentaci). | view, hooks, testkit | – | `drawMasterPage()` |
+| `tests/view/sample_page.h` | Ukazkova stranka napsana jen proti view::Ui a hooks: panel parametru, platno s grafem, seznam uloh. | view, hooks | gui | `SampleState`, `SampleHooks`, `state()`, `params()`, `listJobs()`, `cancelJob()`, `dismissJob()`, `SamplePage`, `draw()`, `drawParams()`, `drawGraph()`, `drawJobs()`, `drawStatus()` |
+| `tests/view/test_canvas.cpp` | Test kontraktu platna: pohled modulu v puvodnim zapisu legacy, nove tvary, davkove kresleni, barvy z dat, ukazatel. | view, testkit | – | `legacyModuleView()`, `background()`, `points()` |
+| `tests/view/test_grid.cpp` | Test mrizky GUI (view/grid.h): stopy, bunky, ukrajovani pasu, zalamovani a pojmenovane oblasti. | view | – | `a()`, `b()` |
+| `tests/view/test_input_style.cpp` | Test vstupu (klavesy, zkratky, KeypadEnter), stylu (Paint, FontSpec), typograficke rezervy a formatovani. | view | – | `press()`, `role()`, `big()`, `long_text()` |
+| `tests/view/test_public_headers.cpp` | Test verejnych hlavicek view, hooks a testkit: zadne vlozeni ImGui, SDL, OpenGL ani jineho ciziho kodu. | – | – | `includeLines()`, `in()`, `lower()` |
+| `tests/view/test_sample_page.cpp` | Headless test ukazkove stranky: golden prepis, klik posle prikaz, zamek zamkne jen panel parametru. | view, hooks, testkit | – | `FakeSampleHooks`, `drawFrame()`, `transcriptHas()`, `sampleJobs()`, `page()` |

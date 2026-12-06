@@ -23,33 +23,43 @@ flowchart LR
         n_tests_core_test_result_cpp["test_result.cpp"]:::c7
         n_tests_core_test_version_cpp["test_version.cpp"]:::c7
     end
+    subgraph n_sg_hooks["hooks"]
+        n_include_ithaca_hooks_service_h["service.h"]:::c9
+    end
+    subgraph n_sg_hooks_tests["hooks-tests"]
+        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c10
+    end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c9
-        n_include_ithaca_io_image_h["image.h"]:::c9
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c9
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c9
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c9
+        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c11
+        n_include_ithaca_io_image_h["image.h"]:::c11
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c11
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c11
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c11
     end
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_io_cpp["example_io.cpp"]:::c10
+        n_tests_io_example_io_cpp["example_io.cpp"]:::c12
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c11
-        n_include_ithaca_log_log_h["log.h"]:::c11
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c13
+        n_include_ithaca_log_log_h["log.h"]:::c13
     end
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c12
-        n_tests_log_example_log_cpp["example_log.cpp"]:::c12
+        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c14
+        n_tests_log_example_log_cpp["example_log.cpp"]:::c14
+    end
+    subgraph n_sg_testkit["testkit"]
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c22
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c24
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c24
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c27
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c27
     end
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["example_util.cpp"]:::c25
+        n_tests_util_example_util_cpp["example_util.cpp"]:::c28
     end
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_core_result_h
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_hooks_service_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_flat_json_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_image_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_json_file_h --> n_include_ithaca_core_result_h
@@ -57,6 +67,7 @@ flowchart LR
     n_include_ithaca_io_vfs_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_app_log_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_log_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_config_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_crash_handler_h --> n_include_ithaca_core_result_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
@@ -66,6 +77,7 @@ flowchart LR
     n_tests_core_example_core_cpp --> n_include_ithaca_core_version_h
     n_tests_core_test_result_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_version_cpp --> n_include_ithaca_core_version_h
+    n_tests_hooks_test_service_state_cpp --> n_include_ithaca_core_result_h
     n_tests_io_example_io_cpp --> n_include_ithaca_core_result_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_core_result_h
     n_tests_log_example_log_cpp --> n_include_ithaca_core_result_h
@@ -97,6 +109,11 @@ flowchart LR
     classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

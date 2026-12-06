@@ -34,16 +34,16 @@ flowchart LR
         n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c8
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c9
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c9
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c9
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c11
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c11
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c11
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c11
+        n_include_ithaca_log_log_h["log.h"]:::c13
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c24
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c24
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c27
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c27
     end
     n_examples_ithaca_artifact_main_cpp --> n_include_ithaca_artifact_inspect_h
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_core_result_h
@@ -105,6 +105,11 @@ flowchart LR
     classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -1,0 +1,82 @@
+# Mapa kódu – ithaca-lib: `hooks-tests`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_hooks_tests["hooks-tests"]
+        n_tests_hooks_example_hooks_cpp["<b>example_hooks.cpp</b><br/>PlayerState<br/>PlayerHooks<br/>masterParams()<br/>FrameResult<br/>oneFrame()<br/>FakePlayerHooks"]:::c10
+        n_tests_hooks_test_jobs_cpp["<b>test_jobs.cpp</b><br/>long_text()"]:::c10
+        n_tests_hooks_test_params_cpp["<b>test_params.cpp</b><br/>makeParams()"]:::c10
+        n_tests_hooks_test_service_state_cpp["<b>test_service_state.cpp</b><br/>PlayerState<br/>MoveAnchor"]:::c10
+    end
+    subgraph n_sg_core["core"]
+        n_include_ithaca_core_result_h["result.h"]:::c6
+    end
+    subgraph n_sg_hooks["hooks"]
+        n_include_ithaca_hooks_command_h["command.h"]:::c9
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c9
+        n_include_ithaca_hooks_params_h["params.h"]:::c9
+        n_include_ithaca_hooks_progress_h["progress.h"]:::c9
+        n_include_ithaca_hooks_service_h["service.h"]:::c9
+        n_include_ithaca_hooks_state_h["state.h"]:::c9
+    end
+    subgraph n_sg_testkit["testkit"]
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c22
+    end
+    n_tests_hooks_example_hooks_cpp --> n_include_ithaca_hooks_jobs_h
+    n_tests_hooks_example_hooks_cpp --> n_include_ithaca_hooks_params_h
+    n_tests_hooks_example_hooks_cpp --> n_include_ithaca_hooks_state_h
+    n_tests_hooks_example_hooks_cpp --> n_include_ithaca_testkit_fake_hooks_h
+    n_tests_hooks_test_jobs_cpp --> n_include_ithaca_hooks_jobs_h
+    n_tests_hooks_test_jobs_cpp --> n_include_ithaca_hooks_progress_h
+    n_tests_hooks_test_jobs_cpp --> n_include_ithaca_testkit_fake_hooks_h
+    n_tests_hooks_test_params_cpp --> n_include_ithaca_hooks_params_h
+    n_tests_hooks_test_params_cpp --> n_include_ithaca_testkit_fake_hooks_h
+    n_tests_hooks_test_service_state_cpp --> n_include_ithaca_core_result_h
+    n_tests_hooks_test_service_state_cpp --> n_include_ithaca_hooks_command_h
+    n_tests_hooks_test_service_state_cpp --> n_include_ithaca_hooks_service_h
+    n_tests_hooks_test_service_state_cpp --> n_include_ithaca_hooks_state_h
+    n_tests_hooks_test_service_state_cpp --> n_include_ithaca_testkit_fake_hooks_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `tests/hooks/example_hooks.cpp` | Prekladany priklad ze stranky docs/api/hooks.md (kod mezi znackami je v dokumentaci). | hooks, testkit | – | `PlayerState`, `PlayerHooks`, `masterParams()`, `FrameResult`, `oneFrame()`, `FakePlayerHooks` |
+| `tests/hooks/test_jobs.cpp` | Test dat o ulohach: Progress s pevnymi buffery, JobInfo, LockInfo a hledani zamku v seznamu uloh. | hooks, testkit | – | `long_text()` |
+| `tests/hooks/test_params.cpp` | Test kontraktu IParamSet pres FakeParamSet: stale id, okamzity zapis, vychozi hodnota, jmena hodnot, vypinac. | hooks, testkit | – | `makeParams()` |
+| `tests/hooks/test_service_state.cpp` | Test kontraktu sluzby, snimku stavu, proudu stavu a fronty prikazu pres falesne zdroje. | hooks, core, testkit | – | `PlayerState`, `MoveAnchor` |

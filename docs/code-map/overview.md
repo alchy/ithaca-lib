@@ -13,24 +13,29 @@ flowchart LR
     n_core["<b>core</b><br/>3 souboru"]:::c6
     n_core_tests["<b>core-tests</b><br/>3 souboru"]:::c7
     n_examples["<b>examples</b><br/>1 souboru"]:::c8
-    n_io["<b>io</b><br/>17 souboru"]:::c9
-    n_io_tests["<b>io-tests</b><br/>7 souboru"]:::c10
-    n_log["<b>log</b><br/>8 souboru"]:::c11
-    n_log_tests["<b>log-tests</b><br/>11 souboru"]:::c12
-    n_midi["<b>midi</b><br/>5 souboru"]:::c13
-    n_midi_tests["<b>midi-tests</b><br/>3 souboru"]:::c14
-    n_midi_port["<b>midi_port</b><br/>6 souboru"]:::c15
-    n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c16
-    n_orchestrator["<b>orchestrator</b><br/>3 souboru"]:::c17
-    n_orchestrator_gui["<b>orchestrator/gui</b><br/>1 souboru"]:::c18
-    n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c19
-    n_testkit["<b>testkit</b><br/>1 souboru"]:::c20
-    n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c21
-    n_tools["<b>tools</b><br/>1 souboru"]:::c22
-    n_tools_tests["<b>tools/tests</b><br/>1 souboru"]:::c23
-    n_util["<b>util</b><br/>20 souboru"]:::c24
-    n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c25
-    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c26
+    n_hooks["<b>hooks</b><br/>6 souboru"]:::c9
+    n_hooks_tests["<b>hooks-tests</b><br/>4 souboru"]:::c10
+    n_io["<b>io</b><br/>17 souboru"]:::c11
+    n_io_tests["<b>io-tests</b><br/>7 souboru"]:::c12
+    n_log["<b>log</b><br/>8 souboru"]:::c13
+    n_log_tests["<b>log-tests</b><br/>11 souboru"]:::c14
+    n_midi["<b>midi</b><br/>5 souboru"]:::c15
+    n_midi_tests["<b>midi-tests</b><br/>3 souboru"]:::c16
+    n_midi_port["<b>midi_port</b><br/>6 souboru"]:::c17
+    n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c18
+    n_orchestrator["<b>orchestrator</b><br/>3 souboru"]:::c19
+    n_orchestrator_gui["<b>orchestrator/gui</b><br/>1 souboru"]:::c20
+    n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c21
+    n_testkit["<b>testkit</b><br/>6 souboru"]:::c22
+    n_testkit_tests["<b>testkit-tests</b><br/>3 souboru"]:::c23
+    n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c24
+    n_tools["<b>tools</b><br/>1 souboru"]:::c25
+    n_tools_tests["<b>tools/tests</b><br/>1 souboru"]:::c26
+    n_util["<b>util</b><br/>20 souboru"]:::c27
+    n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c28
+    n_view["<b>view</b><br/>10 souboru"]:::c29
+    n_view_tests["<b>view-tests</b><br/>7 souboru"]:::c30
+    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c31
     n_artifact -->|3| n_core
     n_artifact -->|5| n_io
     n_artifact -->|1| n_log
@@ -45,6 +50,10 @@ flowchart LR
     n_core_tests -->|4| n_core
     n_examples -->|1| n_artifact
     n_examples -->|1| n_io
+    n_hooks -->|1| n_core
+    n_hooks_tests -->|1| n_core
+    n_hooks_tests -->|9| n_hooks
+    n_hooks_tests -->|4| n_testkit
     n_io -->|5| n_core
     n_io -->|3| n_util
     n_io_tests -->|1| n_core
@@ -59,10 +68,20 @@ flowchart LR
     n_midi_tests -->|6| n_midi_port
     n_midi_port_tests -->|10| n_midi_port
     n_orchestrator_tests -->|1| n_orchestrator
+    n_testkit -->|1| n_core
+    n_testkit -->|6| n_hooks
+    n_testkit -->|5| n_view
+    n_testkit_tests -->|2| n_hooks
+    n_testkit_tests -->|5| n_testkit
+    n_testkit_tests -->|2| n_view
     n_tools_tests -->|1| n_tools
     n_util -->|2| n_core
     n_util_tests -->|1| n_core
     n_util_tests -->|15| n_util
+    n_view -->|3| n_hooks
+    n_view_tests -->|6| n_hooks
+    n_view_tests -->|6| n_testkit
+    n_view_tests -->|17| n_view
     n_wrappers -->|1| n_orchestrator
     n_wrappers -->|1| n_tools
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -92,6 +111,11 @@ flowchart LR
     classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -106,6 +130,8 @@ flowchart LR
 | `core` | 3 | [core.md](core.md) |
 | `core-tests` | 3 | [core-tests.md](core-tests.md) |
 | `examples` | 1 | [examples.md](examples.md) |
+| `hooks` | 6 | [hooks.md](hooks.md) |
+| `hooks-tests` | 4 | [hooks-tests.md](hooks-tests.md) |
 | `io` | 17 | [io.md](io.md) |
 | `io-tests` | 7 | [io-tests.md](io-tests.md) |
 | `log` | 8 | [log.md](log.md) |
@@ -117,10 +143,13 @@ flowchart LR
 | `orchestrator` | 3 | [orchestrator.md](orchestrator.md) |
 | `orchestrator/gui` | 1 | [orchestrator-gui.md](orchestrator-gui.md) |
 | `orchestrator/tests` | 1 | [orchestrator-tests.md](orchestrator-tests.md) |
-| `testkit` | 1 | [testkit.md](testkit.md) |
+| `testkit` | 6 | [testkit.md](testkit.md) |
+| `testkit-tests` | 3 | [testkit-tests.md](testkit-tests.md) |
 | `third_party-tests` | 7 | [third_party-tests.md](third_party-tests.md) |
 | `tools` | 1 | [tools.md](tools.md) |
 | `tools/tests` | 1 | [tools-tests.md](tools-tests.md) |
 | `util` | 20 | [util.md](util.md) |
 | `util-tests` | 8 | [util-tests.md](util-tests.md) |
+| `view` | 10 | [view.md](view.md) |
+| `view-tests` | 7 | [view-tests.md](view-tests.md) |
 | `wrappers` | 2 | [wrappers.md](wrappers.md) |

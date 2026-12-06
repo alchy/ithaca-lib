@@ -1,0 +1,26 @@
+card sample/params-card [0,0 418.67x680] "PARAMETERS"
+scroll sample/params/list [16,42 338.67x626]
+  toggle sample/params/list/enable [16,42 79x24] "ENABLED" on
+  eyebrow [16,72 21x13] "AMP"
+  paramSlider sample/params/list/amp.gain [16,91 240x24] "GAIN" value=0 range=-24..12 def=0
+  paramSlider sample/params/list/amp.drive [16,121 240x24] "DRIVE" value=0.25 range=0..1 def=0.25 log
+  eyebrow [16,151 28x13] "TONE"
+  combo sample/params/list/tone.shape [16,170 240x24] "SHAPE" index=0 "sine" of 3
+  toggle sample/params/list/tone.bright [16,200 72x24] "BRIGHT" off
+  sliderInt sample/params/list/tone.voices [16,230 240x24] "VOICES" value=8 range=1..16
+canvas sample/marks [354.67,42 48x626]
+card sample/level-card [430.67,0 526.33x680] "LEVEL"
+canvas sample/level [446.67,42 494.33x626]
+  plotFrame [446.67,42 494.33x626] grid=4x4
+  plotCurve [456.67,49 474.33x612] n=32 Aqua fill=Lavender
+  disc 931,49 r=4 #ff0033ff
+  label 456.67,49 "LEVEL"
+  text 931,49 "5 voices" Text Body right
+  text 931,648 "-6.5 dB" Label Small right
+card sample/jobs-card [969,0 311x680] "JOBS"
+button sample/export [985,42 279x28] "Export" primary
+scroll sample/jobs/list [985,78 279x590]
+  hint [985,78 49x13] "No jobs"
+panel sample/status [0,692 1280x28]
+  smallButton sample/status/badge [12,702 71x18] "0 running"
+  statusBar ok "Ready"

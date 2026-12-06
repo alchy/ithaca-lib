@@ -1,0 +1,129 @@
+# Mapa kódu – ithaca-lib: `view`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_view["view"]
+        n_include_ithaca_view_app_h["<b>app.h</b><br/>IPage<br/>id()<br/>title()<br/>draw()<br/>IApp"]:::c29
+        n_include_ithaca_view_canvas_h["<b>canvas.h</b><br/>Canvas<br/>area()<br/>time()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>frame()<br/>… +28"]:::c29
+        n_include_ithaca_view_dialogs_h["<b>dialogs.h</b><br/>FileFilter<br/>Dialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>take()"]:::c29
+        n_include_ithaca_view_format_h["<b>format.h</b><br/>format()<br/>utf8DropLast()<br/>fitText()"]:::c29
+        n_include_ithaca_view_geometry_h["<b>geometry.h</b><br/>Vec<br/>Box<br/>inset()<br/>ImageId"]:::c29
+        n_include_ithaca_view_grid_h["<b>grid.h</b><br/>Track<br/>Span<br/>out()<br/>size()<br/>pinned()<br/>Layout<br/>cell()<br/>span()<br/>… +16"]:::c29
+        n_include_ithaca_view_input_h["<b>input.h</b><br/>Key<br/>Shortcut<br/>Input<br/>keyPressed()<br/>keyDown()<br/>keyReleased()<br/>shortcut()<br/>Pointer<br/>… +1"]:::c29
+        n_include_ithaca_view_spacing_h["<b>spacing.h</b><br/>Inset<br/>padFor()"]:::c29
+        n_include_ithaca_view_style_h["<b>style.h</b><br/>Ink<br/>Rgba<br/>rgba8()<br/>Paint<br/>data()<br/>Font<br/>FontSpec<br/>FontSpec()<br/>… +1"]:::c29
+        n_include_ithaca_view_ui_h["<b>ui.h</b><br/>Response<br/>Metrics<br/>TextStyle<br/>ButtonStyle<br/>PanelStyle<br/>CardStyle<br/>ScrollOptions<br/>ModalOptions<br/>… +119"]:::c29
+    end
+    subgraph n_sg_hooks["hooks"]
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c9
+        n_include_ithaca_hooks_params_h["params.h"]:::c9
+        n_include_ithaca_hooks_service_h["service.h"]:::c9
+    end
+    subgraph n_sg_testkit["testkit"]
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c22
+        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c22
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c22
+        n_include_ithaca_testkit_transcript_h["transcript.h"]:::c22
+    end
+    subgraph n_sg_testkit_tests["testkit-tests"]
+        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c23
+        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c23
+    end
+    subgraph n_sg_view_tests["view-tests"]
+        n_tests_view_example_view_cpp["example_view.cpp"]:::c30
+        n_tests_view_sample_page_h["sample_page.h"]:::c30
+        n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c30
+        n_tests_view_test_grid_cpp["test_grid.cpp"]:::c30
+        n_tests_view_test_input_style_cpp["test_input_style.cpp"]:::c30
+        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c30
+    end
+    n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_view_dialogs_h
+    n_include_ithaca_testkit_probe_canvas_h --> n_include_ithaca_view_canvas_h
+    n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_view_ui_h
+    n_include_ithaca_testkit_transcript_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_testkit_transcript_h --> n_include_ithaca_view_style_h
+    n_include_ithaca_view_app_h --> n_include_ithaca_view_input_h
+    n_include_ithaca_view_app_h --> n_include_ithaca_view_ui_h
+    n_include_ithaca_view_canvas_h --> n_include_ithaca_view_format_h
+    n_include_ithaca_view_canvas_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_view_canvas_h --> n_include_ithaca_view_input_h
+    n_include_ithaca_view_canvas_h --> n_include_ithaca_view_spacing_h
+    n_include_ithaca_view_canvas_h --> n_include_ithaca_view_style_h
+    n_include_ithaca_view_grid_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_view_input_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_jobs_h
+    n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_params_h
+    n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_service_h
+    n_include_ithaca_view_ui_h --> n_include_ithaca_view_canvas_h
+    n_include_ithaca_view_ui_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_view_ui_h --> n_include_ithaca_view_input_h
+    n_include_ithaca_view_ui_h --> n_include_ithaca_view_style_h
+    n_tests_testkit_example_testkit_cpp --> n_include_ithaca_view_ui_h
+    n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_view_ui_h
+    n_tests_view_example_view_cpp --> n_include_ithaca_view_canvas_h
+    n_tests_view_example_view_cpp --> n_include_ithaca_view_format_h
+    n_tests_view_example_view_cpp --> n_include_ithaca_view_grid_h
+    n_tests_view_example_view_cpp --> n_include_ithaca_view_ui_h
+    n_tests_view_sample_page_h --> n_include_ithaca_view_app_h
+    n_tests_view_sample_page_h --> n_include_ithaca_view_canvas_h
+    n_tests_view_sample_page_h --> n_include_ithaca_view_format_h
+    n_tests_view_sample_page_h --> n_include_ithaca_view_grid_h
+    n_tests_view_sample_page_h --> n_include_ithaca_view_ui_h
+    n_tests_view_test_canvas_cpp --> n_include_ithaca_view_canvas_h
+    n_tests_view_test_grid_cpp --> n_include_ithaca_view_geometry_h
+    n_tests_view_test_grid_cpp --> n_include_ithaca_view_grid_h
+    n_tests_view_test_input_style_cpp --> n_include_ithaca_view_format_h
+    n_tests_view_test_input_style_cpp --> n_include_ithaca_view_input_h
+    n_tests_view_test_input_style_cpp --> n_include_ithaca_view_spacing_h
+    n_tests_view_test_input_style_cpp --> n_include_ithaca_view_style_h
+    n_tests_view_test_sample_page_cpp --> n_include_ithaca_view_geometry_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `include/ithaca/view/app.h` | Stranka (IPage) a hooky aplikace (IApp) v rozsahu, ktery nepotrebuje okno. | – | gui | `IPage`, `id()`, `title()`, `draw()`, `IApp` |
+| `include/ithaca/view/canvas.h` | Kreslici platno (Canvas): tvary, davkove kresleni, text, obrazky, efekty motivu a vstup v oblasti. | – | gui | `Canvas`, `area()`, `time()`, `line()`, `polyline()`, `fill()`, `rect()`, `frame()`, `disc()`, `circle()`, `triangle()`, `bezier()`, `bezierCubic()`, `arc()`, `gradient()`, `lines()`, `imageTiled()`, `pushClip()`, `popClip()`, `setLayer()`, `glow()`, `shadow()`, `grain()`, `paper()`, `text()`, `textWidth()`, `lineHeight()`, `textFit()`, `label()`, `plotFrame()`, `plotCurve()`, `inner()`, `panel()`, `pointer()`, `tapped()`, `dragged()` |
+| `include/ithaca/view/dialogs.h` | Rozhrani asynchronnich systemovych dialogu (otevrit soubor, slozku, ulozit) bez SDL. | – | gui | `FileFilter`, `Dialogs`, `openFile()`, `openFolder()`, `saveFile()`, `take()` |
+| `include/ithaca/view/format.h` | Formatovani textu pro widgety (format ve stylu printf do std::string). | – | any | `format()`, `utf8DropLast()`, `fitText()` |
+| `include/ithaca/view/geometry.h` | Geometrie GUI: bod (Vec), obdelnik (Box) a neprusvitne cislo obrazku (ImageId). | – | any | `Vec`, `Box`, `inset()`, `ImageId` |
+| `include/ithaca/view/grid.h` | Mrizka GUI jako cista geometrie: stopy px/fr, Layout, ukrajovani pasu, Flow, pojmenovane oblasti. | – | any | `Track`, `Span`, `out()`, `size()`, `pinned()`, `Layout`, `cell()`, `span()`, `takeTop()`, `takeBottom()`, `takeLeft()`, `takeRight()`, `Flow`, `perRow()`, `item()`, `height()`, `NamedArea`, `NamedLayout`, `area()`, `has()`, `dragColumn()`, `dragRow()`, `dragTrack()`, `setTrackSize()` |
+| `include/ithaca/view/input.h` | Vstup: klavesy, modifikatory, zkratky, stav mysi (Input), ukazatel v oblasti (Pointer), casy snimku. | – | gui | `Key`, `Shortcut`, `Input`, `keyPressed()`, `keyDown()`, `keyReleased()`, `shortcut()`, `Pointer`, `FrameInfo` |
+| `include/ithaca/view/spacing.h` | Typograficka rezerva: vnitrni okraj textu v ramecku podle zaobleni rohu (padFor). | – | any | `Inset`, `padFor()` |
+| `include/ithaca/view/style.h` | Role barev a pisem (Ink, Font), barva z dat (Rgba, Paint), zarovnani, rohy, kurzor, ikony. | – | any | `Ink`, `Rgba`, `rgba8()`, `Paint`, `data()`, `Font`, `FontSpec`, `FontSpec()`, `Corners` |
+| `include/ithaca/view/ui.h` | Kontrakt ovladacich prvku (Ui): okamzity rezim, retezcova id, rozvrzeni, widgety, tabulky, platno, hotove celky. | hooks | gui | `Response`, `Metrics`, `TextStyle`, `ButtonStyle`, `PanelStyle`, `CardStyle`, `ScrollOptions`, `ModalOptions`, `SliderSpec`, `ParamSliderStyle`, `InputTextOptions`, `TableOptions`, `TableColumn`, `SelectableOptions`, `ItemRow`, `ListRange`, `LogLine`, `StepTab`, `PrefsChoice`, `FolderItemInfo`, `FolderBrowserState`, `FolderBrowserEvent`, `ParamPanelOptions`, `ParamPanelEvent`, `JobListAction`, `Ui`, `area()`, `scale()`, `frame()`, `input()`, `metrics()`, `setMouseCursor()`, `place()`, `cursorPos()`, `setCursorPos()`, `sameLine()`, `sameLineAt()`, `newLine()`, `spacing()`, `indent()`, `unindent()`, `setNextWidth()`, `available()`, `textWidth()`, `lineHeight()`, `alignTextToFrame()`, `beginGroup()`, `endGroup()`, `pushId()`, `popId()`, `pushTextScope()`, `popTextScope()`, `focusNext()`, `beginDisabled()`, `endDisabled()`, `beginLocked()`, `endLocked()`, `lastBox()`, `lastHovered()`, `endPanel()`, `endScroll()`, `scrollY()`, `setScrollY()`, `scrollMaxY()`, `setContentHeight()`, `openPopup()`, `beginPopup()`, `endPopup()`, `closePopup()`, `endModal()`, `menuItem()`, `splitter()`, `text()`, `textStyled()`, `textWrapped()`, `eyebrow()`, `hint()`, `bullet()`, `separator()`, `separatorText()`, `hairline()`, `tooltip()`, `brand()`, `textInk()`, `textFont()`, `smallButton()`, `arrowButton()`, `toggle()`, `checkbox()`, `radio()`, `chipRow()`, `chipRowMask()`, `tabBar()`, `segmented()`, `stepTabs()`, `pager()`, `sliderFloat()`, `sliderInt()`, `inputInt()`, `inputFloat()`, `combo()`, `progressBar()`, `lamp()`, `meter()`, `valueField()`, `tableHeader()`, `tableNextRow()`, `tableNextColumn()`, `endTable()`, `itemRow()`, `listClip()`, `logView()`, `canvas()`, `backgroundCanvas()`, `pointer()`, `image()`, `imageButton()`, `prefsSwitch()`, `statusBar()`, `jobList()`, `jobBadge()`, `serviceControls()`, `Ui::paramPanel()`, `Ui::jobList()`, `Ui::jobBadge()`, `std::snprintf()`, `Ui::serviceControls()` |

@@ -15,6 +15,10 @@ add_subdirectory(util)
 # --- io a artifact (cile ithaca::io, ithaca::artifact) ---------------------------------------
 add_subdirectory(io)
 add_subdirectory(artifact)
+# --- kontrakty GUI (hlavickove cile, bez okna): hooks, view, testkit ---------------------------
+add_subdirectory(hooks)
+add_subdirectory(view)
+add_subdirectory(testkit)
 
 # --- zvuk a MIDI: porty, falesne adaptery, adaptery, priklady z dokumentace ------------------
 add_subdirectory(audio)
