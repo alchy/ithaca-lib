@@ -1,5 +1,5 @@
 // @component view-tests
-// @purpose   Test verejnych hlavicek view, hooks a testkit: zadne vlozeni ImGui, SDL, OpenGL ani jineho ciziho kodu.
+// @purpose   Test verejnych hlavicek view, hooks, testkit, render a gui: zadne vlozeni ImGui, SDL, OpenGL ani jineho ciziho kodu.
 // @depends   -
 #include <doctest.h>
 
@@ -34,12 +34,12 @@ std::string lower(std::string text) {
 
 }  // namespace
 
-TEST_CASE("verejne hlavicky view, hooks a testkit nevkladaji cizi knihovny") {
+TEST_CASE("verejne hlavicky view, hooks, testkit, render a gui nevkladaji cizi knihovny") {
     // Aplikace nesmi videt ImGui, SDL ani OpenGL - a kontrakty se musi prelozit i s vypnutym GUI.
     const std::vector<std::string> forbidden = {"imgui", "sdl", "opengl", "gl/", "glad", "gl3", "miniaudio", "rtmidi", "stb_", "nlohmann"};
     const std::filesystem::path root = ITHACA_TEST_INCLUDE_DIR;
     int checked = 0;
-    for (const char* layer : {"view", "hooks", "testkit"}) {
+    for (const char* layer : {"view", "hooks", "testkit", "render", "gui"}) {
         const std::filesystem::path dir = root / layer;
         REQUIRE_MESSAGE(std::filesystem::is_directory(dir), dir.string());
         for (const auto& entry : std::filesystem::directory_iterator(dir)) {

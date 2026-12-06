@@ -62,6 +62,16 @@
       "file": "examples.md"
     },
     {
+      "name": "gui",
+      "title": "gui",
+      "file": "gui.md"
+    },
+    {
+      "name": "gui-tests",
+      "title": "gui-tests",
+      "file": "gui-tests.md"
+    },
+    {
       "name": "hooks",
       "title": "hooks",
       "file": "hooks.md"
@@ -135,6 +145,21 @@
       "name": "process-tests",
       "title": "process-tests",
       "file": "process-tests.md"
+    },
+    {
+      "name": "render",
+      "title": "render",
+      "file": "render.md"
+    },
+    {
+      "name": "render-tests",
+      "title": "render-tests",
+      "file": "render-tests.md"
+    },
+    {
+      "name": "render_api",
+      "title": "render_api",
+      "file": "render_api.md"
     },
     {
       "name": "tasks",

@@ -39,36 +39,36 @@ flowchart LR
         n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c10
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_hash_h["hash.h"]:::c13
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c13
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c13
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c13
+        n_include_ithaca_io_hash_h["hash.h"]:::c15
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c15
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c15
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c15
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c15
+        n_include_ithaca_log_log_h["log.h"]:::c17
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c28
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c33
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c33
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c33
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c38
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c38
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c37
-        n_include_ithaca_workflow_session_h["session.h"]:::c37
-        n_include_ithaca_workflow_state_h["state.h"]:::c37
-        n_include_ithaca_workflow_step_h["step.h"]:::c37
-        n_src_workflow_cli_cpp["cli.cpp"]:::c37
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c42
+        n_include_ithaca_workflow_session_h["session.h"]:::c42
+        n_include_ithaca_workflow_state_h["state.h"]:::c42
+        n_include_ithaca_workflow_step_h["step.h"]:::c42
+        n_src_workflow_cli_cpp["cli.cpp"]:::c42
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c38
-        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c38
-        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c38
-        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c38
-        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c38
-        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c38
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c38
+        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c43
+        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c43
+        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c43
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c43
+        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c43
+        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c43
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c43
     end
     n_examples_hello_steps_count_step_cpp --> n_include_ithaca_artifact_artifact_h
     n_examples_hello_steps_report_step_cpp --> n_include_ithaca_artifact_artifact_h
@@ -169,6 +169,11 @@ flowchart LR
     classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c40 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c41 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -6,43 +6,71 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["<b>app.h</b><br/>IPage<br/>id()<br/>title()<br/>draw()<br/>IApp"]:::c35
-        n_include_ithaca_view_canvas_h["<b>canvas.h</b><br/>Canvas<br/>area()<br/>time()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>frame()<br/>… +28"]:::c35
-        n_include_ithaca_view_dialogs_h["<b>dialogs.h</b><br/>FileFilter<br/>Dialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>take()"]:::c35
-        n_include_ithaca_view_format_h["<b>format.h</b><br/>format()<br/>utf8DropLast()<br/>fitText()"]:::c35
-        n_include_ithaca_view_geometry_h["<b>geometry.h</b><br/>Vec<br/>Box<br/>inset()<br/>ImageId"]:::c35
-        n_include_ithaca_view_grid_h["<b>grid.h</b><br/>Track<br/>Span<br/>out()<br/>size()<br/>pinned()<br/>Layout<br/>cell()<br/>span()<br/>… +16"]:::c35
-        n_include_ithaca_view_input_h["<b>input.h</b><br/>Key<br/>Shortcut<br/>Input<br/>keyPressed()<br/>keyDown()<br/>keyReleased()<br/>shortcut()<br/>Pointer<br/>… +1"]:::c35
-        n_include_ithaca_view_spacing_h["<b>spacing.h</b><br/>Inset<br/>padFor()"]:::c35
-        n_include_ithaca_view_style_h["<b>style.h</b><br/>Ink<br/>Rgba<br/>rgba8()<br/>Paint<br/>data()<br/>Font<br/>FontSpec<br/>FontSpec()<br/>… +1"]:::c35
-        n_include_ithaca_view_ui_h["<b>ui.h</b><br/>Response<br/>Metrics<br/>TextStyle<br/>ButtonStyle<br/>PanelStyle<br/>CardStyle<br/>ScrollOptions<br/>ModalOptions<br/>… +119"]:::c35
+        n_include_ithaca_view_app_h["<b>app.h</b><br/>IPage<br/>id()<br/>title()<br/>draw()<br/>IApp"]:::c40
+        n_include_ithaca_view_canvas_h["<b>canvas.h</b><br/>Canvas<br/>area()<br/>time()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>frame()<br/>… +28"]:::c40
+        n_include_ithaca_view_dialogs_h["<b>dialogs.h</b><br/>FileFilter<br/>Dialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>take()"]:::c40
+        n_include_ithaca_view_format_h["<b>format.h</b><br/>format()<br/>utf8DropLast()<br/>fitText()"]:::c40
+        n_include_ithaca_view_geometry_h["<b>geometry.h</b><br/>Vec<br/>Box<br/>inset()<br/>ImageId"]:::c40
+        n_include_ithaca_view_grid_h["<b>grid.h</b><br/>Track<br/>Span<br/>out()<br/>size()<br/>pinned()<br/>Layout<br/>cell()<br/>span()<br/>… +16"]:::c40
+        n_include_ithaca_view_input_h["<b>input.h</b><br/>Key<br/>Shortcut<br/>Input<br/>keyPressed()<br/>keyDown()<br/>keyReleased()<br/>shortcut()<br/>Pointer<br/>… +1"]:::c40
+        n_include_ithaca_view_spacing_h["<b>spacing.h</b><br/>Inset<br/>padFor()"]:::c40
+        n_include_ithaca_view_style_h["<b>style.h</b><br/>Ink<br/>Rgba<br/>rgba8()<br/>Paint<br/>data()<br/>Font<br/>FontSpec<br/>FontSpec()<br/>… +1"]:::c40
+        n_include_ithaca_view_ui_h["<b>ui.h</b><br/>Response<br/>Metrics<br/>TextStyle<br/>ButtonStyle<br/>PanelStyle<br/>CardStyle<br/>ScrollOptions<br/>ModalOptions<br/>… +119"]:::c40
+    end
+    subgraph n_sg_examples["examples"]
+        n_examples_hello_gui_main_cpp["main.cpp"]:::c10
+    end
+    subgraph n_sg_gui["gui"]
+        n_include_ithaca_gui_app_h["app.h"]:::c11
+        n_include_ithaca_gui_images_h["images.h"]:::c11
+        n_src_gui_dialog_results_h["dialog_results.h"]:::c11
+        n_src_gui_fonts_h["fonts.h"]:::c11
+        n_src_gui_imgui_canvas_h["imgui_canvas.h"]:::c11
+        n_src_gui_imgui_ui_cpp["imgui_ui.cpp"]:::c11
+        n_src_gui_imgui_ui_h["imgui_ui.h"]:::c11
+        n_src_gui_input_map_h["input_map.h"]:::c11
+        n_src_gui_theme_cpp["theme.cpp"]:::c11
+        n_src_gui_theme_internal_h["theme_internal.h"]:::c11
+    end
+    subgraph n_sg_gui_tests["gui-tests"]
+        n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c12
+        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c12
+        n_tests_gui_test_headless_cpp["test_headless.cpp"]:::c12
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c11
-        n_include_ithaca_hooks_params_h["params.h"]:::c11
-        n_include_ithaca_hooks_service_h["service.h"]:::c11
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c13
+        n_include_ithaca_hooks_params_h["params.h"]:::c13
+        n_include_ithaca_hooks_service_h["service.h"]:::c13
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c28
-        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c28
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c28
-        n_include_ithaca_testkit_transcript_h["transcript.h"]:::c28
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c33
+        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c33
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c33
+        n_include_ithaca_testkit_transcript_h["transcript.h"]:::c33
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c29
-        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c29
+        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c34
+        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c34
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_example_view_cpp["example_view.cpp"]:::c36
-        n_tests_view_sample_page_h["sample_page.h"]:::c36
-        n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c36
-        n_tests_view_test_grid_cpp["test_grid.cpp"]:::c36
-        n_tests_view_test_input_style_cpp["test_input_style.cpp"]:::c36
-        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c36
+        n_tests_view_example_view_cpp["example_view.cpp"]:::c41
+        n_tests_view_sample_page_h["sample_page.h"]:::c41
+        n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c41
+        n_tests_view_test_grid_cpp["test_grid.cpp"]:::c41
+        n_tests_view_test_input_style_cpp["test_input_style.cpp"]:::c41
+        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c41
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_step_h["step.h"]:::c37
+        n_include_ithaca_workflow_step_h["step.h"]:::c42
     end
+    n_examples_hello_gui_main_cpp --> n_include_ithaca_view_format_h
+    n_examples_hello_gui_main_cpp --> n_include_ithaca_view_grid_h
+    n_examples_hello_gui_main_cpp --> n_include_ithaca_view_ui_h
+    n_include_ithaca_gui_app_h --> n_include_ithaca_view_app_h
+    n_include_ithaca_gui_app_h --> n_include_ithaca_view_dialogs_h
+    n_include_ithaca_gui_app_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_gui_app_h --> n_include_ithaca_view_input_h
+    n_include_ithaca_gui_images_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_view_dialogs_h
     n_include_ithaca_testkit_probe_canvas_h --> n_include_ithaca_view_canvas_h
     n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_view_ui_h
@@ -66,6 +94,23 @@ flowchart LR
     n_include_ithaca_view_ui_h --> n_include_ithaca_view_style_h
     n_include_ithaca_workflow_step_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_workflow_step_h --> n_include_ithaca_view_ui_h
+    n_src_gui_dialog_results_h --> n_include_ithaca_view_dialogs_h
+    n_src_gui_fonts_h --> n_include_ithaca_view_style_h
+    n_src_gui_imgui_canvas_h --> n_include_ithaca_view_canvas_h
+    n_src_gui_imgui_canvas_h --> n_include_ithaca_view_input_h
+    n_src_gui_imgui_ui_cpp --> n_include_ithaca_view_format_h
+    n_src_gui_imgui_ui_cpp --> n_include_ithaca_view_spacing_h
+    n_src_gui_imgui_ui_h --> n_include_ithaca_view_ui_h
+    n_src_gui_input_map_h --> n_include_ithaca_view_input_h
+    n_src_gui_theme_cpp --> n_include_ithaca_view_spacing_h
+    n_src_gui_theme_internal_h --> n_include_ithaca_view_style_h
+    n_tests_gui_example_gui_cpp --> n_include_ithaca_view_app_h
+    n_tests_gui_example_gui_cpp --> n_include_ithaca_view_ui_h
+    n_tests_gui_gui_test_app_h --> n_include_ithaca_view_app_h
+    n_tests_gui_gui_test_app_h --> n_include_ithaca_view_ui_h
+    n_tests_gui_test_headless_cpp --> n_include_ithaca_view_canvas_h
+    n_tests_gui_test_headless_cpp --> n_include_ithaca_view_grid_h
+    n_tests_gui_test_headless_cpp --> n_include_ithaca_view_ui_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_view_ui_h
     n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_view_ui_h
     n_tests_view_example_view_cpp --> n_include_ithaca_view_canvas_h
@@ -125,6 +170,11 @@ flowchart LR
     classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c40 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c41 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

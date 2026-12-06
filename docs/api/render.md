@@ -1,0 +1,162 @@
+# `ithaca::render_api` a `ithaca::render` – rozhraní rendereru a OpenGL 3.3
+
+Dva cíle CMake:
+
+- **`ithaca::render_api`** (INTERFACE, staví se vždy) – rozhraní `IRenderer` bez typů grafického API
+  a renderer v paměti `MemoryRenderer`. Používá ho `gui`, `testkit` a později `view3d`.
+- **`ithaca::render`** (STATIC, jen s `ITHACA_LIB_WITH_GUI`) – implementace nad OpenGL 3.3 core.
+
+Stav: **milník M6**. Sítě a 3D kreslení (`createMesh`, `drawMesh` …) přibudou s viewportem v M8.
+Návrh: [`architecture.md`](../architecture.md), kap. 6.4.
+
+## Účel
+
+Aplikace **nevolají OpenGL**. Vše, co potřebuje grafickou kartu, jde přes `render::IRenderer`:
+
+- **textury** – vytvoření z `io::Image` (`Gray8`, `Rgb8`, `Rgba8`), nahrazení celé, **nahrání části**
+  (průběžně se měnící plátno), zrušení;
+- **cíle kreslení mimo obrazovku** – kreslení do textury (pozdější 3D viewport) a **přečtení
+  výsledku jako obrázku** (snímek okna, náhledy, testy);
+- **základní stavy** – výřez kreslení, míchání barev, test hloubky;
+- **počítadla** – živé textury a cíle, nahrané bajty (testy úniku zdrojů, rozpočet nahrávání).
+
+Rozhraní je záměrně bez typů OpenGL: zdroje jsou neprůhledná čísla (`TextureId`, `TargetId`),
+kreslení do cíle je ohraničené `beginTarget` / `endTarget`, chyby se vracejí přes `Result` / `Status`.
+Druhá implementace (například nad SDL3 GPU) se tak dá doplnit beze změny volajících. Stránky
+aplikací renderer nepotřebují vůbec – obrázky dostávají přes [`gui::Images`](gui.md) jako
+`view::ImageId`.
+
+## Závislosti
+
+- `render_api`: `core` (`Result`), `io` (`io::Image`). Žádná cizí knihovna, žádná grafika.
+- `render`: navíc `log` a OpenGL – na macOS systémové hlavičky a framework `OpenGL`, jinde zavaděč
+  `glad` z `3rd-party` (soukromě; hlavičky OpenGL vkládá jediný soubor `src/render/gl_headers.h`).
+- Kontext OpenGL renderer **nevytváří** – dostane ho od okna (vrstva `gui` přes SDL).
+- Připojení: `ithaca::gui` linkuje `ithaca::render` sám; kód psaný jen proti rozhraní linkuje
+  `ithaca::render_api`.
+
+## Vlákna a real-time
+
+Všechna volání `IRenderer` patří **vláknu, které vlastní grafický kontext** (vlákno GUI). Nic není
+`RT-SAFE`. Pracovní vlákna renderer nikdy nevolají: data pro textury odevzdávají přes
+`gui::Images::postUpdate` / `postRegion` a nahraje je vlákno GUI v rámci rozpočtu snímku
+([gui.md](gui.md)). `readTarget` blokuje do dokončení kreslení – je určen pro snímky, náhledy a
+testy, ne pro každý snímek.
+
+## Hlavičky
+
+| Hlavička | Komponenta | K čemu je |
+|---|---|---|
+| `ithaca/render/renderer.h` | `render_api` | `IRenderer`, `TextureId`, `TargetId`, `TextureOptions`, `BlendMode`, `PixelSize`, `RendererStats` |
+| `ithaca/render/memory_renderer.h` | `render_api` | `MemoryRenderer` – renderer bez grafiky: drží pixely textur v paměti, hlídá argumenty, počítá zdroje (běh bez okna, základ `testkit::FakeRenderer`) |
+| `ithaca/render/opengl.h` | `render` | `createOpenGlRenderer(loader)`, `nativeTextureHandle` (číslo textury pro kreslicí backend rozhraní – používá jen `gui`) |
+
+Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
+
+## Klíčové typy
+
+### Textury
+
+- `createTexture(image, options)` – `TextureOptions` volí filtr (`Linear` / `Nearest`) a chování
+  mimo rozsah (`Clamp` / `Repeat`). Šedá textura (`Gray8`) se kreslí jako `(r, r, r, 1)`.
+- `updateTexture(id, image)` – nahradí celý obsah; **jiný rozměr nebo formát založí texturu znovu
+  pod stejným číslem** (kdo číslo drží, nic nepozná).
+- `updateTextureRegion(id, x, y, part)` – nahraje výřez; formát musí souhlasit a výřez nesmí
+  přesahovat. Řádky obrázku smějí mít mezery (`stride`).
+- Obrázky mají řádky **shora dolů**; renderer si orientaci hlídá sám (i u `readTarget`).
+
+### Cíle kreslení
+
+`createTarget(width, height, depth)` → `beginTarget(id, clear)` → kreslení → `endTarget()` →
+`targetTexture(id)` (ukázat jako obrázek) nebo `readTarget(id)` (dostat `io::Image`). Cíle se
+nevnořují (`Busy`). `resizeTarget` zahodí obsah. Textura cíle patří cíli: nejde zrušit zvlášť a
+nepočítá se do `RendererStats::textures`. `setViewport` omezí kreslení na část cíle (polovina = jedno
+oko stereo náhledu).
+
+Takto vzniká **snímek okna**: `gui` vykreslí stejná data jako na obrazovku do cíle a přečte ho –
+funguje to i u skrytého okna.
+
+### Bez grafiky
+
+`MemoryRenderer` se chová jako skutečný renderer ve všem, co jde ověřit bez grafické karty, a navíc
+vydá pixely textury (`pixelsOf`). `testkit::FakeRenderer` k němu přidává záznam volání
+([testkit.md](testkit.md)). Kód psaný proti `IRenderer&` se tak testuje bez okna.
+
+### Windows a další platformy – NEOVĚŘENO
+
+Na tomto stroji je ověřen jen macOS (OpenGL 4.1 core přes systémové hlavičky). Pro Windows je
+připraveno, ale **nepřeloženo a nespuštěno**:
+
+- `src/render/gl_headers.h` vkládá mimo macOS `<glad/gl.h>` a `src/render/CMakeLists.txt` linkuje
+  `ithaca::3p_glad`;
+- `createOpenGlRenderer(loader)` zavolá `gladLoadGL(loader)`; `gui` předává `SDL_GL_GetProcAddress`
+  (kontext WGL vytváří SDL podle atributů „3.3 core“);
+- co ověřit: typ ukazatele zavaděče (`GLADloadfunc` proti `SDL_FunctionPointer`), kontext 3.3 core na
+  ovladačích Intel/AMD/NVIDIA, `glTexParameteriv(GL_TEXTURE_SWIZZLE_RGBA)` a test
+  `test_render_gl_renderer`.
+
+## Chyby
+
+| Situace | Kód |
+|---|---|
+| neplatný obrázek, nekladný rozměr, jiný formát výřezu, výřez přesahuje texturu | `InvalidArgument` |
+| neznámé číslo textury nebo cíle (i textura patřící cíli u `updateTexture`) | `NotFound` |
+| `beginTarget`, když je otevřený jiný cíl | `Busy` |
+| grafické API zdroj nevytvořilo, kontext starší než 3.3, `glReadPixels` selhal | `Device` |
+
+`destroyTexture`, `destroyTarget` a `textureSize` s neznámým číslem chybu nehlásí (nic neudělají,
+rozměr `0 × 0`). Zdroje, které volající nezrušil, uvolní destruktor rendereru a zapíše varování do logu.
+
+## Příklad
+
+Stejný kód se překládá a spouští jako test `test_render_example` (`tests/render/example_render.cpp`).
+
+```cpp
+#include <ithaca/io/image.h>
+#include <ithaca/render/memory_renderer.h>
+#include <ithaca/render/renderer.h>
+
+using namespace ithaca;
+
+// Kod pise proti rozhrani IRenderer: stejne funguje nad OpenGL (render::createOpenGlRenderer)
+// i bez grafiky (render::MemoryRenderer) - proto jde otestovat bez okna.
+static Status drawPreview(render::IRenderer& renderer, render::TextureId& texture_out) {
+    // 1. Textura z obrazku v pameti.
+    const io::Image canvas = io::makeImage(256, 256, io::PixelFormat::Rgba8);
+    Result<render::TextureId> texture = renderer.createTexture(canvas);
+    if (!texture.ok()) return texture.error();
+    texture_out = texture.value();
+
+    // 2. Prubezna zmena: jen pruh 256 x 16 pixelu od radku 32 (zbytek textury zustava).
+    io::Image strip = io::makeImage(256, 16, io::PixelFormat::Rgba8);
+    for (uint8_t& byte : strip.pixels) byte = 255;
+    const Status updated = renderer.updateTextureRegion(texture_out, 0, 32, strip);
+    if (!updated.ok()) return updated;
+
+    // 3. Kresleni mimo obrazovku a precteni vysledku jako obrazku (nahled, test).
+    Result<render::TargetId> target = renderer.createTarget(128, 128, false);
+    if (!target.ok()) return target.error();
+    const float clear[4] = {0.f, 0.f, 0.f, 1.f};
+    const Status began = renderer.beginTarget(target.value(), clear);
+    if (!began.ok()) return began;
+    // ... sem patri kresleni (view3d::Viewport, backend rozhrani) ...
+    renderer.endTarget();
+    const Result<io::Image> image = renderer.readTarget(target.value());
+    renderer.destroyTarget(target.value());
+    return image.ok() ? okStatus() : image.error();
+}
+```
+
+## Hooky
+
+Vrstva `render` žádné hooky aplikace nemá a aplikaci nikdy nevolá. Místa, kde se dosazuje jiné
+chování:
+
+| Místo | Kdo dosazuje | K čemu |
+|---|---|---|
+| `IRenderer` | `render` (OpenGL), `MemoryRenderer`, `testkit::FakeRenderer`, později další backend | výměna grafického API beze změny `gui` a `view3d` |
+| `GlLoader` v `createOpenGlRenderer` | okno (`gui` předá `SDL_GL_GetProcAddress`) | načtení funkcí OpenGL mimo macOS |
+| `nativeTextureHandle` | čte jen `gui` | předání textury kreslicímu backendu ImGui |
+
+Testy: `test_render_example` (bez okna), `test_testkit_fake_renderer` (bez okna),
+`test_render_gl_renderer` (skryté okno; bez displeje se přeskočí kódem 77).

@@ -6,26 +6,37 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_example_testkit_cpp["<b>example_testkit.cpp</b><br/>RenameProject<br/>drawRenamePage()<br/>runRenameTest()"]:::c29
-        n_tests_testkit_test_golden_cpp["<b>test_golden.cpp</b><br/>tempDir()<br/>readFile()<br/>in()"]:::c29
-        n_tests_testkit_test_recording_ui_cpp["<b>test_recording_ui.cpp</b><br/>hasLine()"]:::c29
+        n_tests_testkit_example_testkit_cpp["<b>example_testkit.cpp</b><br/>RenameProject<br/>drawRenamePage()<br/>runRenameTest()"]:::c34
+        n_tests_testkit_test_fake_renderer_cpp["<b>test_fake_renderer.cpp</b><br/>solid()"]:::c34
+        n_tests_testkit_test_golden_cpp["<b>test_golden.cpp</b><br/>tempDir()<br/>readFile()<br/>in()"]:::c34
+        n_tests_testkit_test_recording_ui_cpp["<b>test_recording_ui.cpp</b><br/>hasLine()"]:::c34
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_command_h["command.h"]:::c11
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c11
+        n_include_ithaca_hooks_command_h["command.h"]:::c13
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c13
+    end
+    subgraph n_sg_io["io"]
+        n_include_ithaca_io_image_h["image.h"]:::c15
+    end
+    subgraph n_sg_render_api["render_api"]
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c30
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c28
-        n_include_ithaca_testkit_golden_h["golden.h"]:::c28
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c28
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c33
+        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c33
+        n_include_ithaca_testkit_golden_h["golden.h"]:::c33
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c33
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_ui_h["ui.h"]:::c35
+        n_include_ithaca_view_ui_h["ui.h"]:::c40
     end
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_hooks_command_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_testkit_recording_ui_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_view_ui_h
+    n_tests_testkit_test_fake_renderer_cpp --> n_include_ithaca_io_image_h
+    n_tests_testkit_test_fake_renderer_cpp --> n_include_ithaca_render_renderer_h
+    n_tests_testkit_test_fake_renderer_cpp --> n_include_ithaca_testkit_fake_renderer_h
     n_tests_testkit_test_golden_cpp --> n_include_ithaca_testkit_golden_h
     n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_testkit_fake_hooks_h
@@ -71,11 +82,17 @@ flowchart LR
     classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c40 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c41 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/testkit/example_testkit.cpp` | Prekladany priklad ze stranky docs/api/testkit.md (kod mezi znackami je v dokumentaci). | testkit, view, hooks | – | `RenameProject`, `drawRenamePage()`, `runRenameTest()` |
+| `tests/testkit/test_fake_renderer.cpp` | Test falesneho rendereru: textury, oblasti, cile, chyby, pocitadla zdroju a zaznam volani. | testkit, render_api, io | gui | `solid()` |
 | `tests/testkit/test_golden.cpp` | Test golden pomocniku: shoda, prvni rozdilny radek, chybejici soubor a pregenerovani. | testkit | – | `tempDir()`, `readFile()`, `in()` |
 | `tests/testkit/test_recording_ui.cpp` | Test zapisujiciho Ui: rozvrzeni, uplna id, prepis, skriptovany vstup, zakazane a zamcene widgety, kontejnery. | testkit, view, hooks | – | `hasLine()` |

@@ -199,6 +199,59 @@ CHECK(hooks.param_set.set_calls.empty());
 CHECK(hooks.cancelled.size() == 1);
 ```
 
+## Krok 4 – stránka ve skutečném okně
+
+Tatáž stránka běží beze změny v okně: vrstva [`gui`](../api/gui.md) dodá skutečnou implementaci
+`view::Ui` nad ImGui. Stránku hostí aplikace podle `view::IApp`; `main.cpp` je jediné místo, které
+vkládá `<ithaca/gui/app.h>`.
+
+```cpp
+class MyApp final : public ithaca::view::IApp {
+public:
+    explicit MyApp(ithaca::gui::AppServices& services) : services_(services), jobs_(2), hooks_(jobs_), page_(hooks_) {}
+
+    void onFrameBegin(const ithaca::view::FrameInfo&) override { jobs_.pump(); }   // výsledky úloh; nikdy nečeká
+    void draw(ithaca::view::Ui& ui) override { page_.draw(ui, ui.area().inset(12.f)); }
+    void onShutdown() override { jobs_.requestShutdown(); jobs_.waitShutdown(3000); }
+
+private:
+    ithaca::gui::AppServices& services_;
+    ithaca::tasks::JobManager jobs_;       // skutečný správce úloh za fasádou
+    MySampleHooks             hooks_;      // skutečná fasáda (místo falešné z testu)
+    sample::SamplePage        page_;
+};
+
+int main(int argc, char** argv) {
+    ithaca::gui::AppSpec spec;
+    spec.app_id = "my-app";                // jméno souboru konfigurace okna a logu
+    spec.title = "My App";
+    return ithaca::gui::runApp(spec, [](ithaca::gui::AppServices& services) { return std::make_unique<MyApp>(services); }, argc, argv);
+}
+```
+
+V `CMakeLists.txt`: `target_link_libraries(my-app PRIVATE ithaca::gui ithaca::tasks)`. Úplný vzor je
+`examples/hello-gui` – ukázková stránka z tohoto průvodce v okně, úloha na pozadí a obrázek měněný
+z pracovního vlákna.
+
+Náhled a kontrola bez obsluhy (okno není vidět, nic se neukládá do konfigurace):
+
+```
+build/examples/hello-gui/hello-gui --hidden --frames 30 --autostart 2 --screenshot logs/hello-gui.png
+```
+
+Parametry `--frames`, `--screenshot` a `--hidden` zpracuje `runApp` pro každou aplikaci. Test nad
+skutečnými widgety bez okna i se skrytým oknem (krokování snímků, vstřiknutý klik, snímek okna)
+popisuje [api/gui.md](../api/gui.md), část `AppHost`.
+
+Na co si dát pozor při přechodu z `RecordingUi` do okna:
+
+- funkce, které M6 ještě neimplementuje, nakreslí zástupný text `[Ui::jméno: M7]` a zapíšou
+  varování do logu (seznam v [api/gui.md](../api/gui.md));
+- `Canvas::pointer` hlásí `hovered` až od druhého snímku po příjezdu myši (oblast smí být překryta
+  pozdějšími widgety);
+- obrázky stránka nedostává jako soubory, ale jako `view::ImageId` z fasády (aplikace je vytvoří
+  přes `AppServices::images()`).
+
 ## Kontrolní seznam před odevzdáním stránky
 
 - [ ] žádné `#include` ImGui, SDL, OpenGL ani enginu;

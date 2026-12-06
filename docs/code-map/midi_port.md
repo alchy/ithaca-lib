@@ -6,25 +6,25 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_midi_port["midi_port"]
-        n_include_ithaca_midi_fake_midi_h["<b>fake_midi.h</b><br/>FakeMidiBackend<br/>send()<br/>sendMessage()<br/>ports()<br/>open()<br/>openVirtual()<br/>close()"]:::c19
-        n_include_ithaca_midi_midi_backend_h["<b>midi_backend.h</b><br/>IMidiSink<br/>onMidi()<br/>IMidiBackend<br/>ports()<br/>open()<br/>openVirtual()<br/>close()<br/>isOpen()<br/>… +1"]:::c19
-        n_include_ithaca_midi_midi_event_h["<b>midi_event.h</b><br/>Event<br/>Type"]:::c19
-        n_include_ithaca_midi_midi_parse_h["<b>midi_parse.h</b><br/>parse()<br/>maskAccepts()<br/>channelMask()<br/>pitchBendValue()"]:::c19
-        n_include_ithaca_midi_midi_queue_h["<b>midi_queue.h</b><br/>Queue<br/>push()<br/>pop()<br/>Cell"]:::c19
-        n_include_ithaca_midi_port_names_h["<b>port_names.h</b><br/>uniqueNames()<br/>findPort()"]:::c19
+        n_include_ithaca_midi_fake_midi_h["<b>fake_midi.h</b><br/>FakeMidiBackend<br/>send()<br/>sendMessage()<br/>ports()<br/>open()<br/>openVirtual()<br/>close()"]:::c21
+        n_include_ithaca_midi_midi_backend_h["<b>midi_backend.h</b><br/>IMidiSink<br/>onMidi()<br/>IMidiBackend<br/>ports()<br/>open()<br/>openVirtual()<br/>close()<br/>isOpen()<br/>… +1"]:::c21
+        n_include_ithaca_midi_midi_event_h["<b>midi_event.h</b><br/>Event<br/>Type"]:::c21
+        n_include_ithaca_midi_midi_parse_h["<b>midi_parse.h</b><br/>parse()<br/>maskAccepts()<br/>channelMask()<br/>pitchBendValue()"]:::c21
+        n_include_ithaca_midi_midi_queue_h["<b>midi_queue.h</b><br/>Queue<br/>push()<br/>pop()<br/>Cell"]:::c21
+        n_include_ithaca_midi_port_names_h["<b>port_names.h</b><br/>uniqueNames()<br/>findPort()"]:::c21
     end
     subgraph n_sg_midi["midi"]
-        n_include_ithaca_midi_midi_factory_h["midi_factory.h"]:::c17
-        n_src_midi_hw_midi_input_cpp["hw_midi_input.cpp"]:::c17
+        n_include_ithaca_midi_midi_factory_h["midi_factory.h"]:::c19
+        n_src_midi_hw_midi_input_cpp["hw_midi_input.cpp"]:::c19
     end
     subgraph n_sg_midi_tests["midi-tests"]
-        n_tests_midi_test_adapter_cpp["test_adapter.cpp"]:::c18
-        n_tests_midi_test_device_cpp["test_device.cpp"]:::c18
+        n_tests_midi_test_adapter_cpp["test_adapter.cpp"]:::c20
+        n_tests_midi_test_device_cpp["test_device.cpp"]:::c20
     end
     subgraph n_sg_midi_port_tests["midi_port-tests"]
-        n_tests_midi_test_channel_cpp["test_channel.cpp"]:::c20
-        n_tests_midi_test_fake_cpp["test_fake.cpp"]:::c20
-        n_tests_midi_test_queue_cpp["test_queue.cpp"]:::c20
+        n_tests_midi_test_channel_cpp["test_channel.cpp"]:::c22
+        n_tests_midi_test_fake_cpp["test_fake.cpp"]:::c22
+        n_tests_midi_test_queue_cpp["test_queue.cpp"]:::c22
     end
     n_include_ithaca_midi_fake_midi_h --> n_include_ithaca_midi_midi_backend_h
     n_include_ithaca_midi_fake_midi_h --> n_include_ithaca_midi_port_names_h
@@ -89,6 +89,11 @@ flowchart LR
     classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c40 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c41 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

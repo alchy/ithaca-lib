@@ -1,0 +1,308 @@
+# `ithaca::gui` – okno, smyčka aplikace a widgety nad Dear ImGui
+
+Cíl CMake `ithaca::gui` (STATIC, jen s `ITHACA_LIB_WITH_GUI`). Stav: **milník M6** – okno, smyčka,
+motivy, písma, obrázky, dialogy, vstup, běh bez okna a **první skutečná implementace `view::Ui` a
+`view::Canvas`** v rozsahu ukázkové stránky a zkušebního přepisu M3b. Zbytek sady widgetů doplní M7.
+Návrh: [`architecture.md`](../architecture.md), kap. 5.
+
+## Účel
+
+Aplikace **nevolají ImGui, SDL ani OpenGL**. Napíšou třídu podle `view::IApp` ([view.md](view.md)),
+stránky proti `view::Ui`, a knihovně předají továrnu:
+
+- **`runApp`** – okno, kontext grafiky, motiv a písma, smyčka snímků, vstup, uložení polohy okna,
+  čistý konec;
+- **`AppServices`** – co aplikace smí chtít po okně místo volání SDL (titulek, schránka, dialogy,
+  obrázky, odložená funkce, snímek okna);
+- **`Images`** – obrázky pro `Ui::image` a `Canvas::image`, měnitelné za běhu i z jiného vlákna;
+- **`runHeadless`** a **`AppHost`** – tatáž aplikace bez okna nebo se skrytým oknem, krokovaná po
+  snímcích, se vstřikováním vstupu (testy).
+
+Základní pravidlo: **běžící úloha nezamkne okno.** Smyčka nikdy nečeká na výpočet; výsledky úloh
+doručí `JobManager::pump()` v `IApp::onFrameBegin` a zamykají se jen ovladače podle `hooks::LockInfo`
+(`Ui::beginLocked`).
+
+## Závislosti
+
+- Veřejně `view`, `hooks`, `core`, `io`, `render_api`, `render`. Soukromě Dear ImGui (backendy SDL3 a
+  OpenGL3) a SDL3 – aplikace je na vkládací cestě nemají. Veřejné hlavičky `gui` nevkládají
+  `imgui.h`, `<SDL3/…>` ani OpenGL (hlídá `test_view_public_headers`).
+- `gui` **nezná** `tasks`, `process`, `audio` ani `midi`: seznam úloh kreslí z dat `hooks::JobInfo`,
+  `pump()` volá aplikace.
+- Připojení: `target_link_libraries(moje-aplikace PRIVATE ithaca::gui)`; stránky samy stačí linkovat
+  proti `ithaca::view`.
+
+## Vlákna a real-time
+
+Vše patří **vláknu GUI** (vlákno, které zavolalo `runApp` / `AppHost::open`). Výjimky:
+
+| Volání | Vlákno |
+|---|---|
+| `Images::postUpdate`, `Images::postRegion` | libovolné, neblokuje (krátký zámek fronty) |
+| výsledek systémového dialogu | SDL ho uloží z libovolného vlákna; stránka ho vyzvedne `take()` na vlákně GUI |
+
+Pořadí v jednom snímku: události okna → odložené funkce (`defer`) → nahrání čekajících obrázků v
+rámci rozpočtu → `IApp::onFrameBegin` → `IApp::draw(ui)` → vykreslení → (snímek okna na žádost) →
+prezentace. Nic z toho nečeká na jiné vlákno. Nic není `RT-SAFE`.
+
+Naměřeno na vývojovém stroji (Apple M4 Pro, skryté okno 1280 × 760 bodů, bez čekání na obnovu
+obrazovky, `examples/hello-gui`): čas snímku v klidu průměr 0,12 ms (nejdelší 0,9 ms), při běžící
+úloze průměr 0,15 ms (nejdelší 0,6 ms).
+
+## Hlavičky
+
+| Hlavička | K čemu je |
+|---|---|
+| `ithaca/gui/app.h` | `AppSpec`, `AppServices`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu, `captureFrame`, `close`) |
+| `ithaca/gui/images.h` | `Images` (rozhraní), `ImageStore` (implementace nad rendererem), `PixelRect`, `UploadReport` |
+| `ithaca/gui/theme.h` | `ThemeId`, `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey` |
+
+Rozhraní dialogů je ve `view` (`ithaca/view/dialogs.h`), hooky aplikace také (`ithaca/view/app.h`).
+Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
+
+## Klíčové typy
+
+### Aplikace a okno
+
+`AppSpec` popisuje aplikaci: `app_id` (povinný identifikátor podle `util::isValidAppId` – jméno
+souboru konfigurace okna a logu), titulek, velikost, `hidden` (okno existuje, ale není vidět),
+`headless` (žádné okno ani grafika), `remember_window`, `config_dir` (přesměrování složky
+konfigurace – testy), `theme`.
+
+Aplikace je `view::IApp`; `AppServices&` dostane **továrna** (`AppFactory`) a aplikace si odkaz
+uloží. Druhé rozhraní `gui::IApp` se nezavádí.
+
+`runApp` navíc rozumí parametrům pro běh bez obsluhy – platí pro každou aplikaci nad knihovnou:
+
+| Parametr / proměnná | Co dělá |
+|---|---|
+| `--frames N`, `ITHACA_QUIT_FRAME` | vykreslí N snímků a skončí |
+| `--screenshot cesta.png`, `ITHACA_SCREENSHOT` (+ `ITHACA_SCREENSHOT_FRAME`) | uloží snímek okna jako PNG a skončí |
+| `--hidden` | okno není vidět (na macOS bez ikony v Docku) |
+
+V těchto režimech se neukládá poloha okna a neotvírá soubor logu.
+
+**Poloha a velikost okna** se ukládá při zavření do společné složky konfigurace jako
+`<app_id>.window.json` (`util::configFile`); při startu se použije, jen pokud okno aspoň 100 × 100
+bodů leží na některém připojeném displeji. Rozvržení ImGui (`imgui.ini`) se neukládá.
+
+**Zavírání:** křížek okna se zeptá `IApp::allowClose()`; `false` nechá okno otevřené.
+`AppServices::requestQuit()` a `IApp::quitRequested()` končí bez dotazu. **Přetažení souborů** na
+okno doručí `IApp::onDrop(paths)` na začátku dalšího snímku.
+
+**DPI:** rozměry jsou v logických bodech; `AppServices::pixelScale()` je poměr pixelů k bodům
+(Retina 2). Písma se rasterizují ve fyzickém rozlišení. `Ui::scale()` vrací 1 – uživatelské měřítko
+rozhraní přijde v M7.
+
+### `AppHost` – krokování a testy
+
+`runApp` i `runHeadless` jsou jen smyčka nad `AppHost`: `open(spec, make)` → `frame()` → `close()`.
+Test si snímky krokuje sám a vstup vstřikuje (`injectMouseMove`, `injectMouseButton`, `injectKey`,
+`injectText`, `injectMouseWheel`, `injectCloseRequest`, `injectDrop`). ImGui zpracuje nejvýš jednu
+událost tlačítka za snímek, proto má klik čtyři kroky: pohyb, stisk, puštění, snímek navíc.
+`captureFrame()` vrací obrázek naposledy vykresleného snímku kreslený mimo obrazovku (funguje u
+skrytého okna); `close()` vrací počítadla rendereru po úklidu – test úniku čeká `textures == 0`.
+
+Tři úrovně testů stránky, od nejlevnější: `testkit::RecordingUi` (přepis volání, [testkit.md](testkit.md)),
+**běh bez okna** nad skutečnými widgety (`AppSpec::headless`, bez SDL a OpenGL, i na stroji bez
+displeje) a **skryté okno** se snímkem (`test_gui_window`).
+
+### Motivy a písma
+
+Šest motivů převzatých z `ithaca-legacy` beze změny barev: `N1` Nocturno (tmavý, výchozí), `M1`
+Lekníny, `S1` Port-Marly, `M2` Východ slunce, `M3` Vlčí máky, `M4` Stoh obilí. Stránka motiv nezná –
+jmenuje role (`view::Ink`, `view::Font`). Písma Inter, JetBrains Mono a Barlow Condensed jsou
+zabudovaná v binárce (při překladu je převádí nástroj ImGui `binary_to_compressed_c`); za běhu není
+potřeba žádný soubor.
+
+| Role `view::Font` | Písmo | Velikost [body] |
+|---|---|---|
+| `Label` | Inter Medium, prostrkané | 11 |
+| `Small` | Inter Medium | 12 |
+| `Body` | Inter Regular (řez `Medium` / `Bold` = Inter Medium) | 15 |
+| `Mono` | JetBrains Mono | 13 |
+| `Title` | Inter Medium | 16 |
+| `Number` / `Big` | Inter Light | 28 / 34 |
+| `Brand` | Barlow Condensed Bold, prostrkané | 40 |
+
+`FontSpec::scale` a `size_px` mění velikost libovolně (text se kreslí přímo, ne přes styl ImGui).
+
+### Obrázky – `Images`
+
+`load(path)` (PNG, JPG přes `io`), `create(image)`, `update(id, image)`, `release(id)`, `size(id)`,
+`version(id)`. Aplikace drží jen `view::ImageId`; totéž číslo půjde do 2D (`Ui::image`,
+`Canvas::image`) i do 3D viewportu, takže jedna aktualizace se projeví všude.
+
+**Aktualizace z jiného vlákna:** `postUpdate(id, shared_ptr<const io::Image>)` a
+`postRegion(id, rect, part)` data jen odevzdají (bez kopie). Vlákno GUI je nahraje na začátku snímku
+v rámci rozpočtu (`setUploadBudget`, výchozí 8 MB a 4 ms na snímek):
+
+- novější celá aktualizace ruší všechny starší čekající pro tentýž obrázek;
+- oblasti se nahrávají v pořadí, bez slučování;
+- velká celá aktualizace stejného rozměru jde **po vodorovných pruzích přes více snímků** (4096 ×
+  4096 RGBA = 64 MB se při 8 MB na snímek rozloží do osmi snímků) a `version` vzroste až po posledním;
+- změna rozměru nebo formátu se nahraje najednou;
+- každý snímek se nahraje aspoň jeden pruh; do nahrání se kreslí předchozí obsah.
+
+Logiku fronty testuje `test_gui_images` bez okna proti `testkit::FakeRenderer`.
+
+### Dialogy
+
+`AppServices::dialogs()` vrací `view::Dialogs`: `openFile`, `openFolder`, `saveFile` vrátí číslo a
+neblokují; `take(id, paths)` vrátí `true` právě jednou, až uživatel dialog zavře.
+
+**Zvolená cesta: systémové dialogy přes SDL3** (`SDL_ShowOpenFileDialog` …), ne vlastní prohlížeč nad
+`view::Ui`. Důvody: uživatel dostane dialog, který zná (oblíbené složky, hledání, síťové disky),
+knihovna nenese vlastní procházení disku ani oprávnění, a SDL už dialogy obsahuje (`SDL_DIALOG=ON`).
+Vlastní prohlížeč složek uvnitř okna (`Ui::folderBrowser`, pro projekty s odznaky a náhledy) je jiný
+widget a přijde v M7. Bez okna (`headless`) dialog otevřít nejde a vrací se `0`.
+
+### Vstup
+
+`view::Input` (stav celého okna) se plní jednou za snímek: myš, kolečko, modifikátory (`ModPrimary`
+= Cmd na macOS, Ctrl jinde), klávesy (`keyPressed`, `keyDown`, `keyReleased`, `shortcut`),
+`text_input_active`. `view::Pointer` (`Ui::pointer`, `Canvas::pointer`) dává stav vůči jedné
+oblasti: levé, pravé i prostřední tlačítko, tah s prahem, `clicked` jen bez tahu, kolečko. Oblast
+ukazatele smí být překryta později kreslenými widgety; „myš je nad oblastí“ proto platí od druhého
+snímku po příjezdu myši.
+
+### Rozsah `view::Ui` a `view::Canvas` v M6
+
+`Ui`: **93 ze 114 funkcí** kontraktu. Neimplementovaných 21 je přepsaných tak, že jednou zapíšou
+varování do logu a v každém snímku nakreslí zástupný text `[Ui::jméno: M7]`; `begin*` vracejí `false`.
+
+| Skupina | Implementováno | Neimplementováno (M7) |
+|---|---|---|
+| Prostředí (7) | vše | – |
+| Rozvržení (28) | vše | – |
+| Kontejnery (17) | `beginPanel`, `endPanel`, `card`, `beginScroll`, `endScroll`, `scrollY`, `setScrollY`, `scrollMaxY`, `setContentHeight` | `openPopup`, `beginPopup`, `endPopup`, `closePopup`, `beginModal`, `endModal`, `menuItem`, `splitter` |
+| Text (14) | vše | – |
+| Tlačítka a volby (13) | `button`, `smallButton`, `arrowButton`, `toggle`, `checkbox`, `radio`, `segmented`, `pager` | `iconButton`, `chipRow`, `chipRowMask`, `tabBar`, `stepTabs` |
+| Hodnoty (12) | `sliderFloat`, `sliderInt`, `paramSlider`, `inputText`, `inputInt`, `inputFloat`, `combo`, `progressBar`, `meter`, `valueField` | `inputTextMultiline`, `lamp` |
+| Seznamy a tabulky (10) | `beginTable`, `tableColumn`, `tableHeader`, `tableNextRow`, `tableNextColumn`, `endTable`, `selectable` | `itemRow`, `listClip`, `logView` |
+| Plátno a ukazatel (4) | vše | – |
+| Obrázky (2) | `image` | `imageButton` |
+| Hotové celky (7) | `statusBar`, `paramPanel`, `jobList`, `jobBadge`, `serviceControls` (výchozí těla z `ui.h`) | `prefsSwitch`, `folderBrowser` |
+
+Dílčí mezery u hotových funkcí: `paramSlider` nemá jemný krok se Shift; `ButtonStyle::icon` se
+nekreslí (varování v logu).
+
+`Canvas`: **37 ze 40 funkcí**. Chybí `imageTiled`, `grain` a `paper` (textury štětce) – ohlásí se
+stejně. `mesh` zapisuje vrcholy po dávkách, takže zvládne i síť se statisíci trojúhelníků.
+
+### Windows – NEOVĚŘENO
+
+Kód je psán přenositelně, ale na Windows **nebyl přeložen ani spuštěn**. Co je potřeba ověřit:
+
+- kontext OpenGL 3.3 core přes SDL (WGL) a načtení funkcí zavaděčem `glad` ([render.md](render.md));
+- měřítko: na Windows jsou souřadnice okna v pixelech, takže `pixelScale()` bude 1 a rozhraní na
+  displeji se 150 % bude malé – bude potřeba násobit velikosti podle `SDL_GetWindowDisplayScale`
+  (souvisí s uživatelským měřítkem v M7);
+- vstupní bod (`WinMain` / `SDL_main`) a manifest UTF-8 pro spustitelné programy;
+- přesměrování výstupu nástroje `ithaca_font_embed` v `add_custom_command` (znak `>`);
+- systémové dialogy a přetažení souborů s cestami mimo ASCII;
+- wrapper `.ps1` se zatím nepíše.
+
+## Chyby
+
+| Situace | Kód / chování |
+|---|---|
+| neplatné `app_id`, nekladná velikost okna, prázdná továrna | `InvalidArgument` z `AppHost::open` |
+| okno nejde otevřít (stroj bez displeje) | `Unsupported`; `runApp` vrátí kód 2 |
+| kontext grafiky nebo backend se nespustil | `Device`; `runApp` vrátí kód 1 |
+| továrna vrátila `nullptr` | `Internal` |
+| `captureFrame` / `openUrl` bez okna | `Unsupported` |
+| `captureFrame` před prvním snímkem | `InvalidArgument` |
+| `Images::update` s neznámým číslem | `NotFound` |
+| vadná aktualizace ve frontě (neznámý obrázek, neplatná data, oblast mimo obrázek) | zahodí se, varování v logu |
+| snímek okna nejde uložit | chyba v logu (`requestScreenshot` je žádost, výsledek nevrací) |
+| poloha okna nejde načíst nebo uložit | varování v logu, okno se otevře ve výchozí poloze |
+| neimplementovaná funkce `Ui` / `Canvas` | varování v logu jednou za běh, zástupný text v okně |
+
+## Příklad
+
+Stejný kód se překládá a spouští jako test `test_gui_example` (`tests/gui/example_gui.cpp`).
+
+```cpp
+#include <ithaca/gui/app.h>
+#include <ithaca/io/image.h>
+#include <ithaca/view/app.h>
+#include <ithaca/view/ui.h>
+
+#include <memory>
+#include <string>
+
+using namespace ithaca;
+
+// Aplikace = hooky view::IApp. Nevola ImGui, SDL ani OpenGL; okno a smycku dodava knihovna.
+class CounterApp final : public view::IApp {
+public:
+    explicit CounterApp(gui::AppServices& services) : services_(services) {
+        // Obrazek pro Ui::image; za behu ho smi menit i jine vlakno (Images::postUpdate).
+        const Result<view::ImageId> created = services_.images().create(io::makeImage(64, 64, io::PixelFormat::Rgba8));
+        if (created.ok()) preview_ = created.value();
+    }
+
+    // Jednou za snimek pred kreslenim: sem patri JobManager::pump() a prevzeti stavu sluzeb.
+    void onFrameBegin(const view::FrameInfo& frame) override { frames_ = frame.index; }
+
+    void draw(view::Ui& ui) override {
+        using namespace ithaca::view;
+        const Box card = ui.card("counter", ui.area().inset(16.f), "COUNTER");
+        ui.place({card.x, card.y, 160.f, 32.f});
+        if (ui.button("add", "Add").clicked) ++count_;                 // reakce hned, v tomto snimku
+        ui.place({card.x, card.y + 44.f, 160.f, 32.f});
+        if (ui.button("quit", "Quit").clicked) services_.requestQuit();
+        ui.place({card.x + 180.f, card.y + 6.f, 200.f, 20.f});
+        ui.text(format("%d clicks, frame %llu", count_, static_cast<unsigned long long>(frames_)).c_str());
+        ui.image(preview_, {card.x, card.y + 96.f, 64.f, 64.f});
+    }
+
+    bool allowClose() override { return count_ == 0; }                // neulozena prace = okno se nezavre
+    int count() const { return count_; }
+
+private:
+    gui::AppServices& services_;
+    view::ImageId     preview_;
+    int               count_ = 0;
+    uint64_t          frames_ = 0;
+};
+
+// Skutecny program:
+//   int main(int argc, char** argv) {
+//       gui::AppSpec spec;
+//       spec.app_id = "counter";                 // jmeno souboru konfigurace okna a logu
+//       spec.title = "Counter";
+//       return gui::runApp(spec, [](gui::AppServices& services) { return std::make_unique<CounterApp>(services); }, argc, argv);
+//   }
+//
+// Tataz aplikace bez okna (test): 3 snimky nad skutecnymi widgety, bez SDL a OpenGL.
+static Status runCounterHeadless(const gui::AppSpec& spec) {
+    return gui::runHeadless(spec, [](gui::AppServices& services) { return std::make_unique<CounterApp>(services); }, 3);
+}
+```
+
+Úplná ukázka s úlohou na pozadí a obrázkem měněným z pracovního vlákna: `examples/hello-gui`
+(`hello-gui --hidden --frames 30 --autostart 2 --screenshot logs/hello-gui.png`).
+
+## Hooky
+
+Jediné místo, kde knihovna volá aplikaci, je `view::IApp`:
+
+| Hook | Kdy | Co sem patří |
+|---|---|---|
+| továrna `AppFactory(AppServices&)` | jednou, když je okno připravené | vytvoření aplikace, načtení obrázků, uložení odkazu na služby |
+| `onFrameBegin(frame)` | každý snímek před kreslením | `JobManager::pump()`, převzetí nových verzí stavu služeb |
+| `draw(ui)` | každý snímek | celý snímek přes `view::Ui`; nesmí blokovat |
+| `onDrop(paths)` | po přetažení souborů na okno | převzetí cest (UTF-8) |
+| `allowClose()` | uživatel zavírá okno | `false` = neuložená práce, okno zůstane |
+| `quitRequested()` | každý snímek | `true` = aplikace chce skončit |
+| `onShutdown()` | jednou před úklidem | zastavení úloh a služeb (zde smí aplikace čekat) |
+
+Opačným směrem: `AppServices` (titulek, konec, URL, schránka, dialogy, obrázky, `defer`, snímek
+okna, velikost okna a měřítko). Stránky mluví s aplikací přes hook vrstvu ([hooks.md](hooks.md)),
+ne přes `gui`.
+
+Testy: `test_gui_images`, `test_gui_dialogs_theme`, `test_gui_headless`, `test_gui_example` (bez
+okna), `test_gui_window` (skryté okno; bez displeje se přeskočí kódem 77), `test_gui_hello_app`
+(ukázka se skrytým oknem a úlohou na pozadí).

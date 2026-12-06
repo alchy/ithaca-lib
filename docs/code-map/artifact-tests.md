@@ -31,12 +31,12 @@ flowchart LR
         n_include_ithaca_core_result_h["result.h"]:::c8
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_hash_h["hash.h"]:::c13
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c13
-        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c13
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c13
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c13
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c13
+        n_include_ithaca_io_hash_h["hash.h"]:::c15
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c15
+        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c15
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c15
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c15
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c15
     end
     n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_artifact_artifact_h
     n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_json_file_h
@@ -132,6 +132,11 @@ flowchart LR
     classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c40 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c41 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

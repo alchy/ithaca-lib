@@ -6,16 +6,16 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["<b>artifact_service.h</b><br/>ArtifactService<br/>artifactError()<br/>makeArtifact()<br/>offerArtifact()<br/>finishArtifact()<br/>withTick()<br/>makeFn()<br/>outputIsFinal()<br/>… +1"]:::c37
-        n_include_ithaca_workflow_cli_h["<b>cli.h</b><br/>runStepCli()<br/>pumpUntil()"]:::c37
-        n_include_ithaca_workflow_registry_h["<b>registry.h</b><br/>Registrar<br/>addStep()<br/>Link<br/>StepNode<br/>StepRegistry<br/>install()<br/>check()<br/>steps()<br/>… +8"]:::c37
-        n_include_ithaca_workflow_session_h["<b>session.h</b><br/>SessionSpec<br/>Session<br/>configure()<br/>paths()<br/>pump()<br/>status()<br/>setRunning()<br/>setFailed()<br/>… +9"]:::c37
-        n_include_ithaca_workflow_state_h["<b>state.h</b><br/>CachedHeader<br/>StepStatus<br/>inputKey()<br/>StepFlags<br/>readHeaders()"]:::c37
-        n_include_ithaca_workflow_step_h["<b>step.h</b><br/>StepInfo<br/>Slot<br/>StepState<br/>stepStateName()<br/>StepPaths<br/>StepContext<br/>IWorkflowStep<br/>info()<br/>… +7"]:::c37
-        n_src_workflow_cli_cpp["<b>cli.cpp</b><br/>printUsage()<br/>slotText()<br/>listSteps()<br/>Parsed<br/>splitAssignment()<br/>pumpUntil()<br/>watcher()<br/>context()<br/>… +1"]:::c37
-        n_src_workflow_registry_cpp["<b>registry.cpp</b><br/>siblingLess()<br/>findSlot()<br/>linkText()<br/>typeText()<br/>StepRegistry::install()<br/>StepRegistry::addStep()<br/>StepRegistry::find()<br/>StepRegistry::check()<br/>… +8"]:::c37
-        n_src_workflow_session_cpp["<b>session.cpp</b><br/>findSlot()<br/>Session::find()<br/>Session::configure()<br/>okStatus()<br/>Session::paths()<br/>Session::applyChange()<br/>Session::recompute()<br/>Session::pump()<br/>… +10"]:::c37
-        n_src_workflow_state_cpp["<b>state.cpp</b><br/>inputKey()<br/>artifact::makeInputRef()<br/>readHeaders()<br/>defaultState()"]:::c37
+        n_include_ithaca_workflow_artifact_service_h["<b>artifact_service.h</b><br/>ArtifactService<br/>artifactError()<br/>makeArtifact()<br/>offerArtifact()<br/>finishArtifact()<br/>withTick()<br/>makeFn()<br/>outputIsFinal()<br/>… +1"]:::c42
+        n_include_ithaca_workflow_cli_h["<b>cli.h</b><br/>runStepCli()<br/>pumpUntil()"]:::c42
+        n_include_ithaca_workflow_registry_h["<b>registry.h</b><br/>Registrar<br/>addStep()<br/>Link<br/>StepNode<br/>StepRegistry<br/>install()<br/>check()<br/>steps()<br/>… +8"]:::c42
+        n_include_ithaca_workflow_session_h["<b>session.h</b><br/>SessionSpec<br/>Session<br/>configure()<br/>paths()<br/>pump()<br/>status()<br/>setRunning()<br/>setFailed()<br/>… +9"]:::c42
+        n_include_ithaca_workflow_state_h["<b>state.h</b><br/>CachedHeader<br/>StepStatus<br/>inputKey()<br/>StepFlags<br/>readHeaders()"]:::c42
+        n_include_ithaca_workflow_step_h["<b>step.h</b><br/>StepInfo<br/>Slot<br/>StepState<br/>stepStateName()<br/>StepPaths<br/>StepContext<br/>IWorkflowStep<br/>info()<br/>… +7"]:::c42
+        n_src_workflow_cli_cpp["<b>cli.cpp</b><br/>printUsage()<br/>slotText()<br/>listSteps()<br/>Parsed<br/>splitAssignment()<br/>pumpUntil()<br/>watcher()<br/>context()<br/>… +1"]:::c42
+        n_src_workflow_registry_cpp["<b>registry.cpp</b><br/>siblingLess()<br/>findSlot()<br/>linkText()<br/>typeText()<br/>StepRegistry::install()<br/>StepRegistry::addStep()<br/>StepRegistry::find()<br/>StepRegistry::check()<br/>… +8"]:::c42
+        n_src_workflow_session_cpp["<b>session.cpp</b><br/>findSlot()<br/>Session::find()<br/>Session::configure()<br/>okStatus()<br/>Session::paths()<br/>Session::applyChange()<br/>Session::recompute()<br/>Session::pump()<br/>… +10"]:::c42
+        n_src_workflow_state_cpp["<b>state.cpp</b><br/>inputKey()<br/>artifact::makeInputRef()<br/>readHeaders()<br/>defaultState()"]:::c42
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
@@ -32,29 +32,29 @@ flowchart LR
         n_examples_hello_steps_steps_h["steps.h"]:::c10
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c13
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c13
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c15
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c15
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c26
-        n_include_ithaca_tasks_service_h["service.h"]:::c26
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c31
+        n_include_ithaca_tasks_service_h["service.h"]:::c31
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c28
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c33
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c35
-        n_include_ithaca_view_ui_h["ui.h"]:::c35
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c40
+        n_include_ithaca_view_ui_h["ui.h"]:::c40
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c38
-        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c38
-        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c38
-        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c38
-        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c38
-        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c38
-        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c38
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c38
+        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c43
+        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c43
+        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c43
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c43
+        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c43
+        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c43
+        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c43
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c43
     end
     n_examples_hello_steps_count_step_cpp --> n_include_ithaca_workflow_artifact_service_h
     n_examples_hello_steps_count_step_cpp --> n_include_ithaca_workflow_step_h
@@ -160,6 +160,11 @@ flowchart LR
     classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c40 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c41 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

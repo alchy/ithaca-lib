@@ -32,6 +32,10 @@ add_subdirectory(tasks)
 add_subdirectory(process)
 add_subdirectory(workflow)
 
+# --- render a gui: rozhrani rendereru, OpenGL, okno, widgety nad ImGui (cile ithaca::render, gui) ---
+add_subdirectory(render)
+add_subdirectory(gui)
+
 # --- test_layers: hlavicky souboru a pravidla vrstev (tools/codemap.py) ------------------------
 # Python z lokalniho .venv, kdyz existuje; jinak systemovy python3.
 if(WIN32)
