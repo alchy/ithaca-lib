@@ -10,6 +10,7 @@
 #include <ithaca/render/renderer.h>
 #include <ithaca/view/canvas.h>
 #include <ithaca/view/input.h>
+#include <ithaca/view/ui.h>
 
 #include <imgui.h>
 
@@ -27,6 +28,21 @@ struct PointerState {
     bool      dragging = false;
 };
 
+// Jedna polozka vypisu slozky v prohlizeci slozek.
+struct FolderEntry {
+    std::string          name;                     // jmeno bez cesty (UTF-8)
+    std::string          path;                     // cela cesta (UTF-8)
+    bool                 is_directory = false;
+    view::FolderItemInfo info;                     // co dodalo zpetne volani describe
+};
+
+// Vypis jedne slozky drzeny mezi snimky (disk se necte kazdy snimek).
+struct FolderCache {
+    std::string              directory;
+    double                   listed_at = -1.0;     // cas GUI posledniho cteni; < 0 = jeste necteno
+    std::vector<FolderEntry> entries;
+};
+
 // Stav sdileny implementaci Ui a vsemi platny jednoho okna.
 struct UiShared {
     ImageStore*         images = nullptr;          // smi byt nullptr (pak se obrazky nekresli)
@@ -35,6 +51,20 @@ struct UiShared {
     view::Input         input;
     std::unordered_map<ImGuiID, PointerState> pointers;
     std::set<std::string> reported;                // jmena neimplementovanych funkci, ktera uz jsou v logu
+    std::unordered_map<ImGuiID, float> slider_start;      // hodnota posuvniku pri zacatku tahu (Response::edited)
+    std::unordered_map<ImGuiID, float> slider_fraction;   // nasbirany jemny krok celociselneho posuvniku
+    std::unordered_map<ImGuiID, FolderCache> folders;     // vypisy slozek prohlizecu slozek
+    render::TextureId   grain_texture;             // textury stetce (zrno, skvrny); vznikaji pri prvnim pouziti
+    render::TextureId   blot_texture;
+
+    // Textura zrna papiru (128 x 128, dlazdi se) pro Canvas::grain; vytvori se pri prvnim volani.
+    // Vlakno: GUI. Chybu nehlasi (bez rendereru vraci 0).
+    ImTextureID grainTexture();
+    // Textura mekkych skvrn (256 x 256) pro Canvas::paper; vytvori se pri prvnim volani.
+    // Vlakno: GUI. Chybu nehlasi (bez rendereru vraci 0).
+    ImTextureID blotTexture();
+    // Zrusi textury stetce (pred zanikem rendereru). Vlakno: GUI. Chybu nehlasi.
+    void releaseBrushTextures();
 
     // Ohlasi neimplementovanou funkci: JEDNOU za beh radek do logu a v kazdem snimku zastupny
     // text v miste `where` (prazdny obdelnik = v miste toku). Vlakno: GUI. Chybu nehlasi.
@@ -54,14 +84,16 @@ view::Pointer pointerArea(UiShared& shared, const char* id, view::Box box, float
 class ImGuiCanvas final : public view::Canvas {
 public:
     // Pripravi platno pro tento snimek. Vlakno: GUI. Chybu nehlasi.
-    void begin(UiShared* shared, ImDrawList* draw_list, view::Box area, const char* id);
+    void begin(UiShared* shared, ImDrawList* draw_list, view::Box area, const char* id, bool clip_to_area = true);
+    // Aktualni orez: plocha platna prunikem se vsemi pushClip. Vlakno: GUI. Chybu nehlasi.
+    view::Box clipBox() const;
     // Uzavre rozdelene vrstvy (Back / Front) do kresliciho seznamu. Vola Ui pred dalsim platnem,
     // pri konci kontejneru a na konci snimku. Vlakno: GUI. Chybu nehlasi.
     void finish();
 
     view::Box area() const override { return area_; }
     double time() const override { return shared_->frame.time; }
-    float scale() const override { return 1.f; }
+    float scale() const override;
 
     void line(view::Vec a, view::Vec b, view::Paint p, float width) override;
     void polyline(const view::Vec* pts, int n, view::Paint p, float width, bool closed) override;
@@ -105,7 +137,8 @@ private:
     std::string        id_;
     ImDrawListSplitter splitter_;
     bool               split_ = false;
-    int                clip_depth_ = 0;
+    bool               clip_to_area_ = true;      // false = platno pres cele okno (pozadi)
+    std::vector<view::Box> clips_;                // orezy z pushClip (prunik s area_)
     std::vector<ImVec2> scratch_;
 };
 

@@ -41,6 +41,7 @@ add_library(ithaca_gui STATIC
     images.cpp
     imgui_canvas.cpp
     imgui_ui.cpp
+    imgui_ui_more.cpp
     theme.cpp
     ${_font_files})
 add_library(ithaca::gui ALIAS ithaca_gui)

@@ -34,7 +34,7 @@ public:
 
     // ---- prostredi ----
     view::Box area() const override;
-    float scale() const override { return 1.f; }
+    float scale() const override;
     const view::FrameInfo& frame() const override { return shared_.frame; }
     const view::Input& input() const override { return shared_.input; }
     view::Metrics metrics() const override;
@@ -154,6 +154,7 @@ public:
 
     // ---- obrazky ----
     void image(view::ImageId image, view::Box box, view::ImageFit fit) override;
+    void imageStyled(view::ImageId image, view::Box box, const view::ImageStyle& style) override;
     view::Response imageButton(const char* id, view::ImageId image, view::Box box, bool selected) override;
 
     // ---- hotove celky ----
@@ -163,6 +164,30 @@ public:
     void statusBar(const char* text, view::StatusKind kind) override;
 
 private:
+    // Spolecne jadro posuvniku (sliderFloat, sliderInt, paramSlider).
+    struct SliderCore {
+        float       min = 0.f;
+        float       max = 1.f;
+        const char* format = nullptr;             // nullptr = "%.2f" (cele cislo "%d")
+        bool        logarithmic = false;
+        bool        integer = false;              // hodnota se zaokrouhluje na cela cisla
+        bool        has_default = false;          // dvojklik vraci `def`
+        float       def = 0.f;
+        view::Paint accent = view::Ink::Aqua;
+        bool        changed_mark = false;
+        float       track_height = 0.f;           // 0 = vyska ramecku
+    };
+    view::Response sliderCore(const char* id, const char* label, float& value, const SliderCore& core);
+    // Rada chipu (chipRow i chipRowMask): prave jeden z `selected` / `mask` neni nullptr.
+    view::Response chips(const char* id, view::Box box, const char* const* items, int count, int* selected, uint32_t* mask);
+    // Nakresli obrazek do obdelniku podle stylu (bez zmeny "posledniho widgetu").
+    void drawImage(view::ImageId image, view::Box box, const view::ImageStyle& style);
+    // Vyska radku, na kterem tok pokracuje (po sameLine vyska predchoziho prvku), jinak vyska ramecku.
+    float lineRowHeight() const;
+
+    // Postavi widget na dalsi radek dlouheho seznamu (po listClip); vraci vysku radku, 0 mimo seznam.
+    float nextListRow();
+
     // Pripravi polohu a sirku dalsiho widgetu (place / setNextWidth). Vraci velikost pro tlacitka.
     ImVec2 prepareItem();
     // Slozi Response z posledniho prvku ImGui a zapamatuje si jeho obdelnik.
@@ -189,6 +214,19 @@ private:
     std::vector<std::unique_ptr<util::i18n::Scope>> scopes_;
     std::vector<hooks::LockInfo> locks_;
     int                      table_frozen_rows_ = 0;
+    std::vector<view::ModalOptions> modals_;      // volby prave otevrenych modalu (pro endModal)
+    // Dlouhy seznam po listClip: kde zacina, vyska radku a kolikaty viditelny radek prijde.
+    struct ListState {
+        bool    active = false;
+        ImGuiID window = 0;
+        float   x = 0.f;
+        float   y = 0.f;
+        float   row_height = 0.f;
+        int     next = 0;
+    };
+    ListState                list_;
+    int                      ended_modal_level_ = -1;     // uroven modalu ukonceneho v tomto snimku (closePopup po endModal)
+    bool                     multiline_active_ = false;   // v tomto snimku se pise do viceradkoveho pole
 };
 
 }  // namespace ithaca::gui
