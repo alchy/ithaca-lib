@@ -1,5 +1,5 @@
 // @component midi_port-tests
-// @purpose   Testy fronty midi::Queue: poradi, preteceni, obeh pole, vice zapisovatelu a jeden ctenar.
+// @purpose   Testy fronty midi::Queue: poradi, preteceni, obeh pole, dva zapisovatele a jeden ctenar.
 // @depends   midi_port
 #include <doctest.h>
 
@@ -87,9 +87,9 @@ TEST_CASE("Queue: obeh pole - mnohonasobek kapacity po malych davkach") {
     CHECK(next_out == 3500u); // vic nez trojnasobek kapacity
 }
 
-TEST_CASE("Queue: ctyri zapisovatele a jeden ctenar - nic se neztrati ani neposkodi") {
+TEST_CASE("Queue: dva zapisovatele a jeden ctenar - nic se neztrati ani neposkodi") {
     Queue queue;
-    constexpr int kWriters = 4;
+    constexpr int kWriters = 2; // + ctenar = 3 vlakna (strop CPU projektu)
     constexpr uint32_t kPerWriter = 20000;
 
     std::vector<std::thread> writers;
@@ -108,7 +108,7 @@ TEST_CASE("Queue: ctyri zapisovatele a jeden ctenar - nic se neztrati ani neposk
     }
 
     // Jediny ctenar (v aplikaci zvukove vlakno).
-    uint32_t expected[kWriters] = {0, 0, 0, 0};
+    uint32_t expected[kWriters] = {0, 0};
     uint32_t total = 0;
     bool order_ok = true;
     bool payload_ok = true;
@@ -140,7 +140,7 @@ TEST_CASE("Queue: ctyri zapisovatele a jeden ctenar - nic se neztrati ani neposk
 
 TEST_CASE("Queue: preteceni pri soubehu - co push prijal, to pop vyda (a nic navic)") {
     Queue queue;
-    constexpr int kWriters = 3;
+    constexpr int kWriters = 2; // + ctenar = 3 vlakna (strop CPU projektu)
     constexpr uint32_t kAttempts = 30000;
     std::atomic<uint32_t> accepted{0};
     std::atomic<int> writers_done{0};
@@ -160,8 +160,8 @@ TEST_CASE("Queue: preteceni pri soubehu - co push prijal, to pop vyda (a nic nav
     }
 
     uint32_t popped = 0;
-    uint32_t last_frame[kWriters] = {0, 0, 0};
-    bool seen[kWriters] = {false, false, false};
+    uint32_t last_frame[kWriters] = {0, 0};
+    bool seen[kWriters] = {false, false};
     bool order_ok = true;
     for (;;) {
         Event event;

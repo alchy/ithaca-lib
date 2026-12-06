@@ -32,5 +32,7 @@ if(ITHACA_LIB_WITH_MIDI)
     target_link_libraries(test_midi_device PRIVATE
         ithaca::midi ithaca::3p_doctest ithaca::3p_rtmidi Threads::Threads)
     add_test(NAME test_midi_device COMMAND test_midi_device)
-    set_tests_properties(test_midi_device PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
+    # Test vytvari a rusi porty viditelne v celem systemu: nepoustet soubezne s testy, ktere
+    # porty vycitaji (jinak by se jim seznam menil pod rukama).
+    set_tests_properties(test_midi_device PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
 endif()
