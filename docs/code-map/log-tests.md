@@ -6,30 +6,30 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["<b>crash_child.cpp</b><br/>main()"]:::c7
-        n_tests_log_example_log_cpp["<b>example_log.cpp</b><br/>startLogging()<br/>ithaca::okStatus()<br/>loadBank()<br/>renderBlock()<br/>stopLogging()<br/>temp()<br/>ring()"]:::c7
-        n_tests_log_log_test_dir_h["<b>log_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c7
-        n_tests_log_test_crash_report_cpp["<b>test_crash_report.cpp</b><br/>runChild()<br/>std::system()<br/>readReport()<br/>sameAppOptions()<br/>dir()"]:::c7
-        n_tests_log_test_log_cpp["<b>test_log.cpp</b><br/>waitUntil()<br/>long_text()<br/>long_channel()"]:::c7
-        n_tests_log_test_log_black_box_cpp["<b>test_log_black_box.cpp</b><br/>dump()<br/>countOccurrences()"]:::c7
-        n_tests_log_test_log_file_cpp["<b>test_log_file.cpp</b><br/>readLines()<br/>file()<br/>CleanEnv<br/>quietOptions()<br/>temp()<br/>by_option()<br/>by_env()<br/>config()<br/>… +1"]:::c7
-        n_tests_log_test_log_ring_cpp["<b>test_log_ring.cpp</b><br/>ring()<br/>out()<br/>tiny()"]:::c7
-        n_tests_log_test_log_rt_noalloc_cpp["<b>test_log_rt_noalloc.cpp</b><br/>countedAlloc()<br/>AllocationCounter<br/>long_text()"]:::c7
-        n_tests_log_test_log_rt_threads_cpp["<b>test_log_rt_threads.cpp</b><br/>writeRecord()<br/>Collector<br/>onEntry()<br/>waitUntil()<br/>checkFlood()"]:::c7
-        n_tests_log_test_log_subscribers_cpp["<b>test_log_subscribers.cpp</b><br/>waitUntil()"]:::c7
+        n_tests_log_crash_child_cpp["<b>crash_child.cpp</b><br/>main()"]:::c12
+        n_tests_log_example_log_cpp["<b>example_log.cpp</b><br/>startLogging()<br/>ithaca::okStatus()<br/>loadBank()<br/>renderBlock()<br/>stopLogging()<br/>temp()<br/>ring()"]:::c12
+        n_tests_log_log_test_dir_h["<b>log_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c12
+        n_tests_log_test_crash_report_cpp["<b>test_crash_report.cpp</b><br/>runChild()<br/>std::system()<br/>readReport()<br/>sameAppOptions()<br/>dir()"]:::c12
+        n_tests_log_test_log_cpp["<b>test_log.cpp</b><br/>waitUntil()<br/>long_text()<br/>long_channel()"]:::c12
+        n_tests_log_test_log_black_box_cpp["<b>test_log_black_box.cpp</b><br/>dump()<br/>countOccurrences()"]:::c12
+        n_tests_log_test_log_file_cpp["<b>test_log_file.cpp</b><br/>readLines()<br/>file()<br/>CleanEnv<br/>quietOptions()<br/>temp()<br/>by_option()<br/>by_env()<br/>config()<br/>… +1"]:::c12
+        n_tests_log_test_log_ring_cpp["<b>test_log_ring.cpp</b><br/>ring()<br/>out()<br/>tiny()"]:::c12
+        n_tests_log_test_log_rt_noalloc_cpp["<b>test_log_rt_noalloc.cpp</b><br/>countedAlloc()<br/>AllocationCounter<br/>long_text()"]:::c12
+        n_tests_log_test_log_rt_threads_cpp["<b>test_log_rt_threads.cpp</b><br/>writeRecord()<br/>Collector<br/>onEntry()<br/>waitUntil()<br/>checkFlood()"]:::c12
+        n_tests_log_test_log_subscribers_cpp["<b>test_log_subscribers.cpp</b><br/>waitUntil()"]:::c12
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c4
+        n_include_ithaca_core_result_h["result.h"]:::c6
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c6
-        n_include_ithaca_log_audio_thread_log_h["audio_thread_log.h"]:::c6
-        n_include_ithaca_log_log_h["log.h"]:::c6
-        n_include_ithaca_log_log_ring_h["log_ring.h"]:::c6
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c11
+        n_include_ithaca_log_audio_thread_log_h["audio_thread_log.h"]:::c11
+        n_include_ithaca_log_log_h["log.h"]:::c11
+        n_include_ithaca_log_log_ring_h["log_ring.h"]:::c11
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c19
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c19
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c24
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c24
     end
     n_tests_log_crash_child_cpp --> n_include_ithaca_core_result_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_log_log_h
@@ -75,6 +75,11 @@ flowchart LR
     classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

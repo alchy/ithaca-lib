@@ -6,14 +6,14 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_wrappers["wrappers"]
-        n_ithaca_lib_run_sh["<b>ithaca-lib-run.sh</b><br/>fail()<br/>stamp()<br/>check_tools()<br/>configure_if_needed()<br/>cmd_build()<br/>cmd_test()<br/>cmd_clean()"]:::c21
-        n_orchestrator_run_sh["<b>orchestrator-run.sh</b><br/>fail()<br/>stamp()<br/>running_pid()<br/>port_owner()<br/>running_port()<br/>prepare_env()<br/>choose_port()<br/>cmd_start()<br/>… +5"]:::c21
+        n_ithaca_lib_run_sh["<b>ithaca-lib-run.sh</b><br/>fail()<br/>stamp()<br/>check_tools()<br/>configure_if_needed()<br/>cmd_build()<br/>cmd_test()<br/>cmd_clean()"]:::c26
+        n_orchestrator_run_sh["<b>orchestrator-run.sh</b><br/>fail()<br/>stamp()<br/>running_pid()<br/>port_owner()<br/>running_port()<br/>prepare_env()<br/>choose_port()<br/>cmd_start()<br/>… +5"]:::c26
     end
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_server_py["server.py"]:::c12
+        n_orchestrator_server_py["server.py"]:::c17
     end
     subgraph n_sg_tools["tools"]
-        n_tools_codemap_py["codemap.py"]:::c17
+        n_tools_codemap_py["codemap.py"]:::c22
     end
     n_orchestrator_run_sh --> n_orchestrator_server_py
     n_orchestrator_run_sh --> n_tools_codemap_py
@@ -39,6 +39,11 @@ flowchart LR
     classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

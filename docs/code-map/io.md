@@ -1,0 +1,175 @@
+# Mapa kódu – ithaca-lib: `io`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_io["io"]
+        n_include_ithaca_io_file_handle_h["<b>file_handle.h</b><br/>IFileHandle<br/>readAt()<br/>size()<br/>openFileHandle()<br/>replaceFile()<br/>SequentialReader<br/>read()"]:::c9
+        n_include_ithaca_io_file_writer_h["<b>file_writer.h</b><br/>IFileWriter<br/>write()<br/>writeAt()<br/>size()<br/>readBack()<br/>commit()<br/>abandon()<br/>openFileWriter()"]:::c9
+        n_include_ithaca_io_flat_json_h["<b>flat_json.h</b><br/>FlatJson<br/>parse()<br/>load()<br/>i()<br/>f()<br/>b()<br/>FlatJsonWriter<br/>str()<br/>… +4"]:::c9
+        n_include_ithaca_io_image_h["<b>image.h</b><br/>bytesPerPixel()<br/>Image<br/>valid()<br/>makeImage()<br/>decodeImage()<br/>loadImage()<br/>encodePng()<br/>savePng()"]:::c9
+        n_include_ithaca_io_json_file_h["<b>json_file.h</b><br/>parseJson()<br/>dumpJson()<br/>readJson()<br/>writeJson()<br/>binaryJsonCodecName()<br/>binaryJsonExtension()<br/>binaryJsonCodecFromPath()<br/>encodeBinaryJson()<br/>… +1"]:::c9
+        n_include_ithaca_io_mem_vfs_h["<b>mem_vfs.h</b><br/>MemVfs<br/>addDir()<br/>addFile()<br/>file()<br/>text()<br/>setCommitHook()<br/>commitLog()<br/>stat()<br/>… +16"]:::c9
+        n_include_ithaca_io_native_vfs_h["<b>native_vfs.h</b><br/>nativeVfs()"]:::c9
+        n_include_ithaca_io_ndarray_h["<b>ndarray.h</b><br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>dtypeOf()<br/>NdArray<br/>elementCount()<br/>consistent()<br/>makeArray()<br/>… +5"]:::c9
+        n_include_ithaca_io_vfs_h["<b>vfs.h</b><br/>Stat<br/>DirEntry<br/>Vfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>… +13"]:::c9
+        n_src_io_file_handle_cpp["<b>file_handle.cpp</b><br/>lastErrorText()<br/>text()<br/>Win32FileHandle<br/>readAt()<br/>PosixFileHandle<br/>setError()<br/>openFileHandle()<br/>replaceFile()"]:::c9
+        n_src_io_file_writer_cpp["<b>file_writer.cpp</b><br/>NativeWriter<br/>open()<br/>write()<br/>writeAt()<br/>readBack()<br/>commit()<br/>abandon()<br/>closeOutput()<br/>… +1"]:::c9
+        n_src_io_flat_json_cpp["<b>flat_json.cpp</b><br/>appendUtf8()<br/>readHex4()<br/>decodeEscape()<br/>FlatJson::parse()<br/>FlatJson::load()<br/>parse()<br/>FlatJson::str()<br/>FlatJson::i()<br/>… +7"]:::c9
+        n_src_io_image_stb_cpp["<b>image_stb.cpp</b><br/>appendToVector()<br/>makeImage()<br/>decodeImage()<br/>loadImage()<br/>encodePng()<br/>savePng()<br/>writeAll()"]:::c9
+        n_src_io_json_file_cpp["<b>json_file.cpp</b><br/>WriterOutput<br/>write_character()<br/>write_characters()<br/>flush()<br/>VectorOutput<br/>okStatus()<br/>parseJson()<br/>dumpJson()<br/>… +10"]:::c9
+        n_src_io_native_vfs_cpp["<b>native_vfs.cpp</b><br/>modificationTime()<br/>NativeVfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>remove()<br/>… +7"]:::c9
+        n_src_io_ndarray_cpp["<b>ndarray.cpp</b><br/>DTypeInfo<br/>elementCountChecked()<br/>readArrayHeader()<br/>okStatus()<br/>checkDataSize()<br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>… +5"]:::c9
+        n_src_io_vfs_cpp["<b>vfs.cpp</b><br/>stem()<br/>lowerExt()<br/>readAll()<br/>bytes()<br/>readText()<br/>std::string()<br/>writeAll()<br/>okStatus()<br/>… +1"]:::c9
+    end
+    subgraph n_sg_artifact["artifact"]
+        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
+        n_include_ithaca_artifact_inspect_h["inspect.h"]:::c0
+        n_src_artifact_inspect_cpp["inspect.cpp"]:::c0
+    end
+    subgraph n_sg_artifact_tests["artifact-tests"]
+        n_tests_artifact_bench_codecs_cpp["bench_codecs.cpp"]:::c1
+        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c1
+        n_tests_artifact_test_concurrency_cpp["test_concurrency.cpp"]:::c1
+        n_tests_artifact_test_header_cpp["test_header.cpp"]:::c1
+        n_tests_artifact_test_inspect_cpp["test_inspect.cpp"]:::c1
+        n_tests_artifact_test_large_cpp["test_large.cpp"]:::c1
+        n_tests_artifact_test_throttled_writer_cpp["test_throttled_writer.cpp"]:::c1
+        n_tests_artifact_test_watcher_cpp["test_watcher.cpp"]:::c1
+        n_tests_artifact_test_write_cpp["test_write.cpp"]:::c1
+    end
+    subgraph n_sg_core["core"]
+        n_include_ithaca_core_result_h["result.h"]:::c6
+    end
+    subgraph n_sg_examples["examples"]
+        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c8
+    end
+    subgraph n_sg_io_tests["io-tests"]
+        n_tests_io_example_io_cpp["example_io.cpp"]:::c10
+        n_tests_io_test_file_handle_cpp["test_file_handle.cpp"]:::c10
+        n_tests_io_test_flat_json_cpp["test_flat_json.cpp"]:::c10
+        n_tests_io_test_image_cpp["test_image.cpp"]:::c10
+        n_tests_io_test_json_cpp["test_json.cpp"]:::c10
+        n_tests_io_test_vfs_cpp["test_vfs.cpp"]:::c10
+    end
+    subgraph n_sg_util["util"]
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c24
+    end
+    n_examples_ithaca_artifact_main_cpp --> n_include_ithaca_io_native_vfs_h
+    n_include_ithaca_artifact_artifact_h --> n_include_ithaca_io_json_file_h
+    n_include_ithaca_artifact_artifact_h --> n_include_ithaca_io_vfs_h
+    n_include_ithaca_artifact_inspect_h --> n_include_ithaca_io_json_file_h
+    n_include_ithaca_artifact_inspect_h --> n_include_ithaca_io_vfs_h
+    n_include_ithaca_io_file_writer_h --> n_include_ithaca_io_file_handle_h
+    n_include_ithaca_io_flat_json_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_io_flat_json_h --> n_include_ithaca_io_vfs_h
+    n_include_ithaca_io_image_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_io_image_h --> n_include_ithaca_io_vfs_h
+    n_include_ithaca_io_json_file_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_io_json_file_h --> n_include_ithaca_io_vfs_h
+    n_include_ithaca_io_mem_vfs_h --> n_include_ithaca_io_vfs_h
+    n_include_ithaca_io_native_vfs_h --> n_include_ithaca_io_vfs_h
+    n_include_ithaca_io_ndarray_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_io_ndarray_h --> n_include_ithaca_io_json_file_h
+    n_include_ithaca_io_vfs_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_io_vfs_h --> n_include_ithaca_io_file_handle_h
+    n_include_ithaca_io_vfs_h --> n_include_ithaca_io_file_writer_h
+    n_src_artifact_inspect_cpp --> n_include_ithaca_io_ndarray_h
+    n_src_io_file_handle_cpp --> n_include_ithaca_io_file_handle_h
+    n_src_io_file_handle_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_io_file_writer_cpp --> n_include_ithaca_io_file_writer_h
+    n_src_io_file_writer_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_io_flat_json_cpp --> n_include_ithaca_io_flat_json_h
+    n_src_io_image_stb_cpp --> n_include_ithaca_io_image_h
+    n_src_io_json_file_cpp --> n_include_ithaca_io_json_file_h
+    n_src_io_native_vfs_cpp --> n_include_ithaca_io_native_vfs_h
+    n_src_io_native_vfs_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_io_ndarray_cpp --> n_include_ithaca_io_ndarray_h
+    n_src_io_vfs_cpp --> n_include_ithaca_io_vfs_h
+    n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_json_file_h
+    n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_artifact_example_artifact_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_example_artifact_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_artifact_test_concurrency_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_artifact_test_concurrency_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_artifact_test_header_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_test_inspect_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_test_inspect_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_artifact_test_large_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_artifact_test_large_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_artifact_test_throttled_writer_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_test_watcher_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_test_watcher_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_artifact_test_write_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_test_write_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_io_example_io_cpp --> n_include_ithaca_io_image_h
+    n_tests_io_example_io_cpp --> n_include_ithaca_io_json_file_h
+    n_tests_io_example_io_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_io_example_io_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_io_example_io_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_io_example_io_cpp --> n_include_ithaca_io_vfs_h
+    n_tests_io_test_file_handle_cpp --> n_include_ithaca_io_file_handle_h
+    n_tests_io_test_flat_json_cpp --> n_include_ithaca_io_flat_json_h
+    n_tests_io_test_flat_json_cpp --> n_include_ithaca_io_json_file_h
+    n_tests_io_test_flat_json_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_io_test_image_cpp --> n_include_ithaca_io_image_h
+    n_tests_io_test_image_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_io_test_image_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_io_test_json_cpp --> n_include_ithaca_io_json_file_h
+    n_tests_io_test_json_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_io_test_json_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_io_test_vfs_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_io_test_vfs_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_io_test_vfs_cpp --> n_include_ithaca_io_vfs_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `include/ithaca/io/file_handle.h` | Pozicovane cteni souboru sdilene vlakny (IFileHandle), postupne cteni a atomicka zamena souboru. | – | worker | `IFileHandle`, `readAt()`, `size()`, `openFileHandle()`, `replaceFile()`, `SequentialReader`, `read()` |
+| `include/ithaca/io/file_writer.h` | Zapis souboru s atomickou zamenou: pise se do docasneho souboru, commit ho prejmenuje na cil. | – | worker | `IFileWriter`, `write()`, `writeAt()`, `size()`, `readBack()`, `commit()`, `abandon()`, `openFileWriter()` |
+| `include/ithaca/io/flat_json.h` | Plochy JSON (objekt klic -> skalar) s tolerantnim ctenim pro soubory nastaveni aplikaci. | core | worker | `FlatJson`, `parse()`, `load()`, `i()`, `f()`, `b()`, `FlatJsonWriter`, `str()`, `num()`, `text()`, `save()`, `jsonQuote()` |
+| `include/ithaca/io/image.h` | Obrazek v pameti (Image) a jeho nacteni z PNG / JPG a ulozeni do PNG (8 bitu na kanal). | core | worker | `bytesPerPixel()`, `Image`, `valid()`, `makeImage()`, `decodeImage()`, `loadImage()`, `encodePng()`, `savePng()` |
+| `include/ithaca/io/json_file.h` | Cteni a zapis JSON: citelny text a binarne kodovany JSON (MessagePack, CBOR, BJData). | core | worker | `parseJson()`, `dumpJson()`, `readJson()`, `writeJson()`, `binaryJsonCodecName()`, `binaryJsonExtension()`, `binaryJsonCodecFromPath()`, `encodeBinaryJson()`, `decodeBinaryJson()` |
+| `include/ithaca/io/mem_vfs.h` | Souborovy system v pameti (adapter Vfs) pro testy: loadery a artefakty bez disku. | – | any | `MemVfs`, `addDir()`, `addFile()`, `file()`, `text()`, `setCommitHook()`, `commitLog()`, `stat()`, `list()`, `openRead()`, `openWrite()`, `makeDirs()`, `remove()`, `parent()`, `filename()`, `join()`, `normalize()`, `isUnder()`, `Entry`, `MemFile`, `MemWriter`, `commitFile()`, `putFileLocked()`, `addDirsLocked()` |
+| `include/ithaca/io/native_vfs.h` | Nativni adapter portu Vfs nad std::filesystem (skutecny disk). | – | any | `nativeVfs()` |
+| `include/ithaca/io/ndarray.h` | Ciselne pole (dtype, shape, data) a jeho prevod do JSON s binarnim blokem (rozhodnuti D8). | core | any | `dtypeSize()`, `dtypeName()`, `dtypeFromName()`, `dtypeOf()`, `NdArray`, `elementCount()`, `consistent()`, `makeArray()`, `arrayValues()`, `values()`, `arrayToJson()`, `isArrayJson()`, `arrayFromJson()` |
+| `include/ithaca/io/vfs.h` | Port souboroveho systemu (Vfs) a pomocne funkce pro cteni a zapis celych souboru. | core | worker | `Stat`, `DirEntry`, `Vfs`, `stat()`, `list()`, `openRead()`, `openWrite()`, `makeDirs()`, `remove()`, `parent()`, `filename()`, `join()`, `normalize()`, `isUnder()`, `cwd()`, `stem()`, `lowerExt()`, `readAll()`, `readText()`, `writeAll()`, `writeText()` |
+| `src/io/file_handle.cpp` | Nativni IFileHandle (POSIX pread, Windows ReadFile s pozici) a atomicka zamena souboru. | util | worker | `lastErrorText()`, `text()`, `Win32FileHandle`, `readAt()`, `PosixFileHandle`, `setError()`, `openFileHandle()`, `replaceFile()` |
+| `src/io/file_writer.cpp` | Nativni IFileWriter: zapis do "<cil>.tmp" a atomicka zamena pri commit. | util | worker | `NativeWriter`, `open()`, `write()`, `writeAt()`, `readBack()`, `commit()`, `abandon()`, `closeOutput()`, `openFileWriter()` |
+| `src/io/flat_json.cpp` | Tolerantni rozbor plocheho JSON a jeho zapis v poradi pridani. | – | worker | `appendUtf8()`, `readHex4()`, `decodeEscape()`, `FlatJson::parse()`, `FlatJson::load()`, `parse()`, `FlatJson::str()`, `FlatJson::i()`, `FlatJson::f()`, `FlatJson::b()`, `jsonQuote()`, `FlatJsonWriter::num()`, `FlatJsonWriter::text()`, `FlatJsonWriter::save()`, `writeText()` |
+| `src/io/image_stb.cpp` | Adapter stb: dekodovani PNG / JPG a kodovani PNG. JEDINY soubor knihovny s implementaci stb. | – | worker | `appendToVector()`, `makeImage()`, `decodeImage()`, `loadImage()`, `encodePng()`, `savePng()`, `writeAll()` |
+| `src/io/json_file.cpp` | Adapter nlohmann/json: text JSON a binarni kodeky za jednim uzkym rozhranim. | – | worker | `WriterOutput`, `write_character()`, `write_characters()`, `flush()`, `VectorOutput`, `okStatus()`, `parseJson()`, `dumpJson()`, `readJson()`, `writeJson()`, `writeText()`, `binaryJsonCodecName()`, `binaryJsonExtension()`, `binaryJsonCodecFromPath()`, `encodeBinaryJson()`, `decodeBinaryJson()`, `readBinaryJson()`, `writeBinaryJson()` |
+| `src/io/native_vfs.cpp` | Nativni adapter Vfs: std::filesystem pro dotazy a cesty, IFileHandle / IFileWriter pro data. | util | any | `modificationTime()`, `NativeVfs`, `stat()`, `list()`, `openRead()`, `openWrite()`, `makeDirs()`, `remove()`, `parent()`, `filename()`, `join()`, `normalize()`, `isUnder()`, `cwd()`, `nativeVfs()` |
+| `src/io/ndarray.cpp` | Prevod ciselneho pole NdArray na objekt JSON {dtype, shape, data} a zpet. | – | any | `DTypeInfo`, `elementCountChecked()`, `readArrayHeader()`, `okStatus()`, `checkDataSize()`, `dtypeSize()`, `dtypeName()`, `dtypeFromName()`, `NdArray::elementCount()`, `NdArray::consistent()`, `arrayToJson()`, `isArrayJson()`, `arrayFromJson()` |
+| `src/io/vfs.cpp` | Pomocne funkce nad portem Vfs: pripony, cteni a zapis celeho souboru. | – | worker | `stem()`, `lowerExt()`, `readAll()`, `bytes()`, `readText()`, `std::string()`, `writeAll()`, `okStatus()`, `writeText()` |

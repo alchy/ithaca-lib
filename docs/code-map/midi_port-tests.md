@@ -6,17 +6,17 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_midi_port_tests["midi_port-tests"]
-        n_tests_midi_test_channel_cpp["<b>test_channel.cpp</b>"]:::c11
-        n_tests_midi_test_fake_cpp["<b>test_fake.cpp</b><br/>QueueSink<br/>onMidi()"]:::c11
-        n_tests_midi_test_queue_cpp["<b>test_queue.cpp</b>"]:::c11
+        n_tests_midi_test_channel_cpp["<b>test_channel.cpp</b>"]:::c16
+        n_tests_midi_test_fake_cpp["<b>test_fake.cpp</b><br/>QueueSink<br/>onMidi()"]:::c16
+        n_tests_midi_test_queue_cpp["<b>test_queue.cpp</b>"]:::c16
     end
     subgraph n_sg_midi_port["midi_port"]
-        n_include_ithaca_midi_fake_midi_h["fake_midi.h"]:::c10
-        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c10
-        n_include_ithaca_midi_midi_event_h["midi_event.h"]:::c10
-        n_include_ithaca_midi_midi_parse_h["midi_parse.h"]:::c10
-        n_include_ithaca_midi_midi_queue_h["midi_queue.h"]:::c10
-        n_include_ithaca_midi_port_names_h["port_names.h"]:::c10
+        n_include_ithaca_midi_fake_midi_h["fake_midi.h"]:::c15
+        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c15
+        n_include_ithaca_midi_midi_event_h["midi_event.h"]:::c15
+        n_include_ithaca_midi_midi_parse_h["midi_parse.h"]:::c15
+        n_include_ithaca_midi_midi_queue_h["midi_queue.h"]:::c15
+        n_include_ithaca_midi_port_names_h["port_names.h"]:::c15
     end
     n_tests_midi_test_channel_cpp --> n_include_ithaca_midi_midi_event_h
     n_tests_midi_test_channel_cpp --> n_include_ithaca_midi_midi_parse_h
@@ -50,6 +50,11 @@ flowchart LR
     classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

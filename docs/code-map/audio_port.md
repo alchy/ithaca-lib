@@ -6,21 +6,21 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_audio_port["audio_port"]
-        n_include_ithaca_audio_audio_backend_h["<b>audio_backend.h</b><br/>AudioSpec<br/>DeviceInfo<br/>bufferMs()<br/>IAudioCallback<br/>render()<br/>IAudioBackend<br/>listDevices()<br/>start()<br/>… +4"]:::c2
-        n_include_ithaca_audio_audio_capture_h["<b>audio_capture.h</b><br/>CaptureDevice<br/>CaptureSpec<br/>ICaptureSink<br/>captured()<br/>IAudioCapture<br/>listDevices()<br/>start()<br/>stop()<br/>… +1"]:::c2
-        n_include_ithaca_audio_fake_audio_h["<b>fake_audio.h</b><br/>FakeAudioBackend<br/>pump()<br/>listDevices()<br/>start()<br/>stop()<br/>findDevice()<br/>FakeAudioCapture<br/>feed()<br/>… +1"]:::c2
+        n_include_ithaca_audio_audio_backend_h["<b>audio_backend.h</b><br/>AudioSpec<br/>DeviceInfo<br/>bufferMs()<br/>IAudioCallback<br/>render()<br/>IAudioBackend<br/>listDevices()<br/>start()<br/>… +4"]:::c4
+        n_include_ithaca_audio_audio_capture_h["<b>audio_capture.h</b><br/>CaptureDevice<br/>CaptureSpec<br/>ICaptureSink<br/>captured()<br/>IAudioCapture<br/>listDevices()<br/>start()<br/>stop()<br/>… +1"]:::c4
+        n_include_ithaca_audio_fake_audio_h["<b>fake_audio.h</b><br/>FakeAudioBackend<br/>pump()<br/>listDevices()<br/>start()<br/>stop()<br/>findDevice()<br/>FakeAudioCapture<br/>feed()<br/>… +1"]:::c4
     end
     subgraph n_sg_audio["audio"]
-        n_include_ithaca_audio_audio_factory_h["audio_factory.h"]:::c0
-        n_src_audio_hw_audio_capture_cpp["hw_audio_capture.cpp"]:::c0
-        n_src_audio_hw_audio_output_cpp["hw_audio_output.cpp"]:::c0
+        n_include_ithaca_audio_audio_factory_h["audio_factory.h"]:::c2
+        n_src_audio_hw_audio_capture_cpp["hw_audio_capture.cpp"]:::c2
+        n_src_audio_hw_audio_output_cpp["hw_audio_output.cpp"]:::c2
     end
     subgraph n_sg_audio_tests["audio-tests"]
-        n_tests_audio_test_adapter_cpp["test_adapter.cpp"]:::c1
-        n_tests_audio_test_device_cpp["test_device.cpp"]:::c1
+        n_tests_audio_test_adapter_cpp["test_adapter.cpp"]:::c3
+        n_tests_audio_test_device_cpp["test_device.cpp"]:::c3
     end
     subgraph n_sg_audio_port_tests["audio_port-tests"]
-        n_tests_audio_test_port_cpp["test_port.cpp"]:::c3
+        n_tests_audio_test_port_cpp["test_port.cpp"]:::c5
     end
     n_include_ithaca_audio_audio_factory_h --> n_include_ithaca_audio_audio_backend_h
     n_include_ithaca_audio_audio_factory_h --> n_include_ithaca_audio_audio_capture_h
@@ -56,6 +56,11 @@ flowchart LR
     classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

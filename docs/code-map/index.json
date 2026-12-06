@@ -7,6 +7,16 @@
       "file": "overview.md"
     },
     {
+      "name": "artifact",
+      "title": "artifact",
+      "file": "artifact.md"
+    },
+    {
+      "name": "artifact-tests",
+      "title": "artifact-tests",
+      "file": "artifact-tests.md"
+    },
+    {
       "name": "audio",
       "title": "audio",
       "file": "audio.md"
@@ -35,6 +45,21 @@
       "name": "core-tests",
       "title": "core-tests",
       "file": "core-tests.md"
+    },
+    {
+      "name": "examples",
+      "title": "examples",
+      "file": "examples.md"
+    },
+    {
+      "name": "io",
+      "title": "io",
+      "file": "io.md"
+    },
+    {
+      "name": "io-tests",
+      "title": "io-tests",
+      "file": "io-tests.md"
     },
     {
       "name": "log",

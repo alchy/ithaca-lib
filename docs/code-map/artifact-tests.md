@@ -1,0 +1,112 @@
+# Mapa kódu – ithaca-lib: `artifact-tests`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_artifact_tests["artifact-tests"]
+        n_tests_artifact_artifact_test_dir_h["<b>artifact_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()"]:::c1
+        n_tests_artifact_bench_codecs_cpp["<b>bench_codecs.cpp</b><br/>millisecondsOf()<br/>medianOfThree()<br/>randomArray()<br/>values()<br/>io::arrayToJson()<br/>makeMesh()<br/>makeLandmarks()<br/>makeCanvas()<br/>… +3"]:::c1
+        n_tests_artifact_example_artifact_cpp["<b>example_artifact.cpp</b><br/>TrackingState<br/>makeTrackingArtifact()<br/>trackingIteration()<br/>fitFromTracking()<br/>fitPump()<br/>fitFreshness()"]:::c1
+        n_tests_artifact_test_concurrency_cpp["<b>test_concurrency.cpp</b><br/>roundHeader()<br/>meshAttachment()<br/>values()<br/>artifact::jsonAttachment()<br/>canvasAttachment()<br/>artifact::bytesAttachment()<br/>Errors<br/>add()<br/>… +3"]:::c1
+        n_tests_artifact_test_header_cpp["<b>test_header.cpp</b><br/>headerWith()<br/>io::dumpJson()<br/>headerFor()"]:::c1
+        n_tests_artifact_test_inspect_cpp["<b>test_inspect.cpp</b><br/>writeSample()<br/>vertices()<br/>triangles()"]:::c1
+        n_tests_artifact_test_large_cpp["<b>test_large.cpp</b><br/>peakMemoryBytes()<br/>dir()"]:::c1
+        n_tests_artifact_test_throttled_writer_cpp["<b>test_throttled_writer.cpp</b><br/>Service<br/>make()"]:::c1
+        n_tests_artifact_test_watcher_cpp["<b>test_watcher.cpp</b><br/>stepHeader()<br/>drain()<br/>waitForChange()<br/>watcher()<br/>dir()"]:::c1
+        n_tests_artifact_test_write_cpp["<b>test_write.cpp</b><br/>eyeHeader()<br/>values()<br/>artifact::jsonAttachment()<br/>noteAttachment()<br/>artifact::bytesAttachment()<br/>filesIn()<br/>firstValue()<br/>InterleavingVfs<br/>… +2"]:::c1
+    end
+    subgraph n_sg_artifact["artifact"]
+        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
+        n_include_ithaca_artifact_inspect_h["inspect.h"]:::c0
+        n_include_ithaca_artifact_throttled_writer_h["throttled_writer.h"]:::c0
+        n_include_ithaca_artifact_watcher_h["watcher.h"]:::c0
+    end
+    subgraph n_sg_core["core"]
+        n_include_ithaca_core_result_h["result.h"]:::c6
+    end
+    subgraph n_sg_io["io"]
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c9
+        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c9
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c9
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c9
+    end
+    n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_json_file_h
+    n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_artifact_bench_codecs_cpp --> n_tests_artifact_artifact_test_dir_h
+    n_tests_artifact_example_artifact_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_artifact_example_artifact_cpp --> n_include_ithaca_artifact_throttled_writer_h
+    n_tests_artifact_example_artifact_cpp --> n_include_ithaca_artifact_watcher_h
+    n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
+    n_tests_artifact_example_artifact_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_example_artifact_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_artifact_test_concurrency_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_artifact_test_concurrency_cpp --> n_include_ithaca_artifact_watcher_h
+    n_tests_artifact_test_concurrency_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_artifact_test_concurrency_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_artifact_test_concurrency_cpp --> n_tests_artifact_artifact_test_dir_h
+    n_tests_artifact_test_header_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_artifact_test_header_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_test_inspect_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_artifact_test_inspect_cpp --> n_include_ithaca_artifact_inspect_h
+    n_tests_artifact_test_inspect_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_test_inspect_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_artifact_test_large_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_artifact_test_large_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_artifact_test_large_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_artifact_test_large_cpp --> n_tests_artifact_artifact_test_dir_h
+    n_tests_artifact_test_throttled_writer_cpp --> n_include_ithaca_artifact_throttled_writer_h
+    n_tests_artifact_test_throttled_writer_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_test_watcher_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_artifact_test_watcher_cpp --> n_include_ithaca_artifact_watcher_h
+    n_tests_artifact_test_watcher_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_test_watcher_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_artifact_test_watcher_cpp --> n_tests_artifact_artifact_test_dir_h
+    n_tests_artifact_test_write_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_artifact_test_write_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_artifact_test_write_cpp --> n_include_ithaca_io_ndarray_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `tests/artifact/artifact_test_dir.h` | Docasna slozka pro testy artifact: jedinecna pro proces i volani, po testu se smaze. | – | – | `processId()`, `_getpid()`, `TempDir`, `TempDir()` |
+| `tests/artifact/bench_codecs.cpp` | Mereni kodeku binarniho JSON (MessagePack, CBOR, BJData) na syntetickych datech: cas zapisu, cteni, velikost. | artifact, io | – | `millisecondsOf()`, `medianOfThree()`, `randomArray()`, `values()`, `io::arrayToJson()`, `makeMesh()`, `makeLandmarks()`, `makeCanvas()`, `Dataset`, `main()`, `dir()` |
+| `tests/artifact/example_artifact.cpp` | Prekladany priklad ze stranky docs/api/artifact.md (kod mezi znackami je v dokumentaci). | artifact, io, core | – | `TrackingState`, `makeTrackingArtifact()`, `trackingIteration()`, `fitFromTracking()`, `fitPump()`, `fitFreshness()` |
+| `tests/artifact/test_concurrency.cpp` | Test soubehu zapisovatele a ctenaru pres skutecne soubory: ctenar nikdy neprecte nekonzistentni stav. | artifact, io | – | `roundHeader()`, `meshAttachment()`, `values()`, `artifact::jsonAttachment()`, `canvasAttachment()`, `artifact::bytesAttachment()`, `Errors`, `add()`, `checkSnapshot()`, `dir()`, `watcher()` |
+| `tests/artifact/test_header.cpp` | Test hlavicky artefaktu: rozbor, povinna pole, poskozene a zkracene soubory, verze formatu, aktualnost. | artifact, io | – | `headerWith()`, `io::dumpJson()`, `headerFor()` |
+| `tests/artifact/test_inspect.cpp` | Test vypisu artefaktu a logiky nastroje ithaca-artifact (dump, header, verify, chyby pouziti). | artifact, io | – | `writeSample()`, `vertices()`, `triangles()` |
+| `tests/artifact/test_large.cpp` | Test velke prilohy: platno RGBA 4096 x 4096 (64 MiB) tam a zpet pres skutecny soubor s rozumnou pameti. | artifact, io | – | `peakMemoryBytes()`, `dir()` |
+| `tests/artifact/test_throttled_writer.cpp` | Test ThrottledWriter s falesnymi hodinami: odstup zapisu, odlozeny posledni stav, final, chyby. | artifact, io | – | `Service`, `make()` |
+| `tests/artifact/test_watcher.cpp` | Test Watcheru: zmena revize, smazani, poskozeny soubor, slouceni zmen, pracovni vlakno nad skutecnymi soubory. | artifact, io | – | `stepHeader()`, `drain()`, `waitForChange()`, `watcher()`, `dir()` |
+| `tests/artifact/test_write.cpp` | Test zapisu artefaktu: revize, poradi zapisu, selhani uprostred, uklid priloh, opakovane pouziti, kontrola otisku. | artifact, io | – | `eyeHeader()`, `values()`, `artifact::jsonAttachment()`, `noteAttachment()`, `artifact::bytesAttachment()`, `filesIn()`, `firstValue()`, `InterleavingVfs`, `openRead()`, `vfs()` |
