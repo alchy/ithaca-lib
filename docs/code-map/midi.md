@@ -1,0 +1,63 @@
+# Mapa kódu – ithaca-lib: `midi`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_midi["midi"]
+        n_include_ithaca_midi_hw_midi_h["<b>hw_midi.h</b><br/>void()<br/>ithaca_midi_set_log_hook()<br/>ithaca_midi_in_list()<br/>ithaca_midi_in_open()<br/>ithaca_midi_in_open_virtual()<br/>ithaca_midi_in_close()<br/>ithaca_midi_error_text()"]:::c6
+        n_include_ithaca_midi_midi_factory_h["<b>midi_factory.h</b><br/>makeInput()"]:::c6
+        n_src_midi_hw_midi_input_cpp["<b>hw_midi_input.cpp</b><br/>listRawNames()<br/>HwMidiInput<br/>ports()<br/>open()<br/>openVirtual()<br/>close()<br/>sinkTrampoline()<br/>makeInput()"]:::c6
+        n_src_midi_hw_midi_report_h["<b>hw_midi_report.h</b><br/>ithaca_midi_report()"]:::c6
+        n_src_midi_hw_midi_rtmidi_cpp["<b>hw_midi_rtmidi.cpp</b><br/>ithaca_midi_in<br/>onRtMidiMessage()<br/>destroyDriver()<br/>createInput()<br/>openPortAt()"]:::c6
+    end
+    subgraph n_sg_midi_tests["midi-tests"]
+        n_tests_midi_test_adapter_cpp["test_adapter.cpp"]:::c7
+        n_tests_midi_test_device_cpp["test_device.cpp"]:::c7
+        n_tests_midi_test_hw_midi_c_c["test_hw_midi_c.c"]:::c7
+    end
+    subgraph n_sg_midi_port["midi_port"]
+        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c8
+        n_include_ithaca_midi_port_names_h["port_names.h"]:::c8
+    end
+    n_include_ithaca_midi_midi_factory_h --> n_include_ithaca_midi_midi_backend_h
+    n_src_midi_hw_midi_input_cpp --> n_include_ithaca_midi_hw_midi_h
+    n_src_midi_hw_midi_input_cpp --> n_include_ithaca_midi_midi_backend_h
+    n_src_midi_hw_midi_input_cpp --> n_include_ithaca_midi_midi_factory_h
+    n_src_midi_hw_midi_input_cpp --> n_include_ithaca_midi_port_names_h
+    n_src_midi_hw_midi_input_cpp --> n_src_midi_hw_midi_report_h
+    n_src_midi_hw_midi_rtmidi_cpp --> n_include_ithaca_midi_hw_midi_h
+    n_src_midi_hw_midi_rtmidi_cpp --> n_src_midi_hw_midi_report_h
+    n_tests_midi_test_adapter_cpp --> n_include_ithaca_midi_hw_midi_h
+    n_tests_midi_test_adapter_cpp --> n_include_ithaca_midi_midi_factory_h
+    n_tests_midi_test_device_cpp --> n_include_ithaca_midi_midi_factory_h
+    n_tests_midi_test_hw_midi_c_c --> n_include_ithaca_midi_hw_midi_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `include/ithaca/midi/hw_midi.h` | Ploche C rozhrani MIDI vstupu (vycet portu, otevreni, virtualni port) nad RtMidi. | – | any | `void()`, `ithaca_midi_set_log_hook()`, `ithaca_midi_in_list()`, `ithaca_midi_in_open()`, `ithaca_midi_in_open_virtual()`, `ithaca_midi_in_close()`, `ithaca_midi_error_text()` |
+| `include/ithaca/midi/midi_factory.h` | Tovarna skutecneho adapteru MIDI vstupu (RtMidi) za portem IMidiBackend. | midi_port | any | `makeInput()` |
+| `src/midi/hw_midi_input.cpp` | C++ obal MIDI vstupu: port IMidiBackend nad C vrstvou hw_midi.h, tovarna makeInput(). | midi_port | any | `listRawNames()`, `HwMidiInput`, `ports()`, `open()`, `openVirtual()`, `close()`, `sinkTrampoline()`, `makeInput()` |
+| `src/midi/hw_midi_report.h` | Vnitrni hlaseni MIDI adapteru: jedine misto, kudy jdou zpravy ven (budouci logger). | – | any | `ithaca_midi_report()` |
+| `src/midi/hw_midi_rtmidi.cpp` | Implementace C rozhrani hw_midi.h nad RtMidi (jediny soubor, ktery RtMidi vklada). | – | any | `ithaca_midi_in`, `onRtMidiMessage()`, `destroyDriver()`, `createInput()`, `openPortAt()` |

@@ -32,3 +32,6 @@ orchestrator_data/
 imgui.ini
 .vscode/
 .idea/
+
+# Pracovni stromy agentu
+.claude/

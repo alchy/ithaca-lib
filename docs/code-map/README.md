@@ -4,11 +4,19 @@ Generováno nástrojem `tools/codemap.py` z `ithaca-lib`; ručně neupravovat.
 
 Diagramy jsou v Mermaidu. Velké plátno s posunem a přiblížením nabízí orchestrátor (záložka Mapa kódu).
 
-Souborů: 20, komponent: 10, vazeb: 7.
+Souborů: 50, komponent: 18, vazeb: 63.
 
 - [Přehled komponent](overview.md)
+- [audio](audio.md)
+- [audio-tests](audio-tests.md)
+- [audio_port](audio_port.md)
+- [audio_port-tests](audio_port-tests.md)
 - [core](core.md)
 - [core-tests](core-tests.md)
+- [midi](midi.md)
+- [midi-tests](midi-tests.md)
+- [midi_port](midi_port.md)
+- [midi_port-tests](midi_port-tests.md)
 - [orchestrator](orchestrator.md)
 - [orchestrator/gui](orchestrator-gui.md)
 - [orchestrator/tests](orchestrator-tests.md)

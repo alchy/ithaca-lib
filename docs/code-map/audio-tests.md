@@ -1,0 +1,54 @@
+# Mapa kódu – ithaca-lib: `audio-tests`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_audio_tests["audio-tests"]
+        n_tests_audio_test_adapter_cpp["<b>test_adapter.cpp</b><br/>SilentSource<br/>render()<br/>NullSink<br/>silentRender()<br/>Reports<br/>collectReport()<br/>validSpec()"]:::c1
+        n_tests_audio_test_device_cpp["<b>test_device.cpp</b><br/>kDeadline()<br/>SilenceProbe<br/>render()<br/>reset()<br/>waitForBlocks()<br/>probeRender()<br/>main()<br/>context()"]:::c1
+        n_tests_audio_test_hw_audio_c_c["<b>test_hw_audio_c.c</b><br/>silent_render()<br/>main()"]:::c1
+    end
+    subgraph n_sg_audio["audio"]
+        n_include_ithaca_audio_audio_factory_h["audio_factory.h"]:::c0
+        n_include_ithaca_audio_hw_audio_h["hw_audio.h"]:::c0
+    end
+    subgraph n_sg_audio_port["audio_port"]
+        n_include_ithaca_audio_audio_backend_h["audio_backend.h"]:::c2
+        n_include_ithaca_audio_audio_capture_h["audio_capture.h"]:::c2
+    end
+    n_tests_audio_test_adapter_cpp --> n_include_ithaca_audio_audio_backend_h
+    n_tests_audio_test_adapter_cpp --> n_include_ithaca_audio_audio_capture_h
+    n_tests_audio_test_adapter_cpp --> n_include_ithaca_audio_audio_factory_h
+    n_tests_audio_test_adapter_cpp --> n_include_ithaca_audio_hw_audio_h
+    n_tests_audio_test_device_cpp --> n_include_ithaca_audio_audio_backend_h
+    n_tests_audio_test_device_cpp --> n_include_ithaca_audio_audio_factory_h
+    n_tests_audio_test_device_cpp --> n_include_ithaca_audio_hw_audio_h
+    n_tests_audio_test_hw_audio_c_c --> n_include_ithaca_audio_hw_audio_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `tests/audio/test_adapter.cpp` | Testy zvukoveho adapteru bez zarizeni: vycet nespadne, neexistujici zarizeni vrati chybu, stop je bezpecny. | audio, audio_port | – | `SilentSource`, `render()`, `NullSink`, `silentRender()`, `Reports`, `collectReport()`, `validSpec()` |
+| `tests/audio/test_device.cpp` | Test zvukoveho adapteru se skutecnym vystupem: bloky ticha, pevna velikost bloku, zaruka stop(). | audio, audio_port | – | `kDeadline()`, `SilenceProbe`, `render()`, `reset()`, `waitForBlocks()`, `probeRender()`, `main()`, `context()` |
+| `tests/audio/test_hw_audio_c.c` | Dukaz, ze hw_audio.h je cisty C11: prelozi se prekladacem C a zakladni volani funguji. | audio | – | `silent_render()`, `main()` |

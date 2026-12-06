@@ -7,6 +7,26 @@
       "file": "overview.md"
     },
     {
+      "name": "audio",
+      "title": "audio",
+      "file": "audio.md"
+    },
+    {
+      "name": "audio-tests",
+      "title": "audio-tests",
+      "file": "audio-tests.md"
+    },
+    {
+      "name": "audio_port",
+      "title": "audio_port",
+      "file": "audio_port.md"
+    },
+    {
+      "name": "audio_port-tests",
+      "title": "audio_port-tests",
+      "file": "audio_port-tests.md"
+    },
+    {
       "name": "core",
       "title": "core",
       "file": "core.md"
@@ -15,6 +35,26 @@
       "name": "core-tests",
       "title": "core-tests",
       "file": "core-tests.md"
+    },
+    {
+      "name": "midi",
+      "title": "midi",
+      "file": "midi.md"
+    },
+    {
+      "name": "midi-tests",
+      "title": "midi-tests",
+      "file": "midi-tests.md"
+    },
+    {
+      "name": "midi_port",
+      "title": "midi_port",
+      "file": "midi_port.md"
+    },
+    {
+      "name": "midi_port-tests",
+      "title": "midi_port-tests",
+      "file": "midi_port-tests.md"
     },
     {
       "name": "orchestrator",
