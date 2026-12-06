@@ -275,6 +275,27 @@ TEST_CASE("write: stejny klic obsahu = funkce prilohy se vubec nezavola") {
     CHECK(fifth.value().files[0].path == "eye.r5.canvas.bin");
 }
 
+TEST_CASE("write: priloha, ktera prepisuje uz zapsane bajty (writeAt), ma otisk skutecneho obsahu") {
+    io::MemVfs vfs;
+    // Typicky tvar: hlavicka s delkou se doplni az po zapsani tela. Prubezne pocitany otisk
+    // tim prestane platit a write() ho musi spocitat znovu z hotoveho souboru.
+    artifact::Attachment patched;
+    patched.name = "patched";
+    patched.extension = ".bin";
+    patched.write = [](io::IFileWriter& writer) -> Status {
+        if (!writer.write("0000telo", 8)) return makeError(ErrorCode::Io, "write failed");
+        if (!writer.writeAt(0, "LEN8", 4)) return makeError(ErrorCode::Io, "writeAt failed");
+        return okStatus();
+    };
+    const Result<artifact::Header> written = artifact::write(vfs, kPath, eyeHeader(1), {patched, noteAttachment("LEN8telo")});
+    REQUIRE(written.ok());
+    CHECK(vfs.text("/project/eye/eye.r1.patched.bin") == "LEN8telo");
+    // Stejny obsah zapsany najednou ma stejny otisk.
+    CHECK(written.value().files[0].fingerprint == written.value().files[1].fingerprint);
+    CHECK(written.value().files[0].bytes == 8u);
+    CHECK(artifact::validate(vfs, kPath).ok());
+}
+
 TEST_CASE("write: otisk hlavicky se meni s obsahem i s revizi") {
     io::MemVfs vfs;
     const artifact::Header first = artifact::write(vfs, kPath, eyeHeader(1), {noteAttachment("a")}).take();

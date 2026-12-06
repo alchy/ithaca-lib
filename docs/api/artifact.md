@@ -120,7 +120,8 @@ Navazující modul nesmí nikdy vidět novou hlavičku se starou přílohou. Po�
 Důsledky:
 
 - Selže-li krok 1 nebo 2 (plný disk, pád), platí dál celá předchozí revize. Osiřelé přílohy uklidí
-  příští zápis; číslo nepovedené revize se znovu nepoužije.
+  příští zápis. Číslo nové revize je vždy vyšší než číslo předchozí hlavičky i všech příloh ve
+  složce, takže nový soubor nikdy nepřepíše osiřelou přílohu stejného jména.
 - Čtenář, který přečetl hlavičku revize N, své přílohy najde i po zápisu revize N+1. Když je
   zapisovatel rychlejší (N+2), přílohy revize N už neexistují – proto čtenář nepoužívá
   `readHeader` + vlastní otevírání, ale **`artifact::open`**: přečte hlavičku, otevře všechny přílohy
@@ -129,6 +130,10 @@ Důsledky:
 - **Příloha, která se nezměnila, se nepřepisuje.** Buď má stejný *klíč obsahu* (`Attachment::key`,
   například číslo verze dat v modulu) – pak se zápisová funkce vůbec nezavolá –, nebo vyjde stejný
   otisk a velikost – pak se nový dočasný soubor zahodí. Hlavička v obou případech odkáže na starý soubor.
+  Otisk je CRC-32: u přílohy stálé velikosti je pravděpodobnost, že se změněný obsah mylně vyhodnotí
+  jako nezměněný, 2⁻³² na zápis. Modul, kterému to vadí, dává příloze klíč obsahu, který se s každou
+  změnou liší.
+- **Mezipaměť není artefakt.** Náhledy snímků, výřezy a podobné tisíce souborů se do příloh nedávají.
 
 Testy: pořadí zápisů (`MemVfs::commitLog`), selhání každého jednotlivého přejmenování
 (`MemVfs::setCommitHook`), čtení uprostřed zápisu, přesně načasovaný zapisovatel mezi čtením hlavičky
@@ -162,8 +167,10 @@ byly `final` všechny vstupy, ze kterých počítal.
 
 Služba modulu volá `offer(make)` po každé iteraci a `tick()` ve své smyčce. První nabídka a nabídka
 po uplynutí odstupu (výchozí **2 s**) se zapíše hned; jinak se `make` odloží (novější nahradí starší)
-a zapíše ji `tick()`, jakmile odstup uplyne. **Poslední stav se zapíše vždy**: `flush()` zapíše
-odložený stav hned, `flushFinal(make)` zapíše konečný stav se statusem `final`. Funkce `make` se volá
+a zapíše ji `tick()`, jakmile odstup uplyne. **Poslední stav se zapíše vždy, pokud služba volá
+`tick()` a na konci `flush()` nebo `flushFinal()`**: `flush()` zapíše odložený stav hned,
+`flushFinal(make)` konečný stav se statusem `final`. Objekt nemá vlastní vlákno ani časovač a jeho
+destruktor nezapisuje (odložená `make` už může ukazovat na zaniklé objekty) – jen zapíše varování do logu. Funkce `make` se volá
 jen při skutečném zápisu, takže se data zbytečně nepřipravují. Hodiny jde dosadit (testy používají
 falešné). Při chybě zápisu zůstává stav odložený a příští `tick()` to zkusí znovu.
 
@@ -214,15 +221,16 @@ Data nejsou komprimovaná, takže velikost je u všech kodeků stejná (režie d
 | | BJData | 5,19 | 4,4 | 160,8 | **ne – pole čísel** |
 | plátno RGBA 4096 × 4096 uint8 | MessagePack | 64,00 | 54,1 | 141,0 | ano |
 | | CBOR | 64,00 | 65,4 | 140,1 | ano |
-| | BJData | 64,00 | 54,1 | neměřeno | **ne – pole čísel** |
+| | BJData | 64,00 | 54,1 | 1 689,9 | **ne – pole čísel** |
 
 Závěr:
 
 - **MessagePack a CBOR jsou rovnocenné** (rozdíly jsou v šumu měření). Výchozí zůstává **MessagePack**;
   CBOR je plnohodnotná náhrada změnou jedné konstanty.
 - **BJData je s nlohmann/json 3.11.3 nevhodný**: binární blok zapíše jako typované pole a při čtení
-  z něj udělá pole čísel – čtení je 12–15× pomalejší, v paměti 16 B na prvek (plátno 64 MiB by zabralo
-  přes 1 GiB, proto se neměřilo) a `arrayFromJson` takový objekt odmítne.
+  z něj udělá pole čísel – čtení je 12–15× pomalejší, v paměti 16 B na prvek (plátno 64 MiB zabere
+  přes 1 GiB; jeho čtení se proto měří jen s přepínačem `--bjdata-canvas`) a `arrayFromJson` takový
+  objekt odmítne.
 - Čtení je 2,5× pomalejší než zápis, protože dekodér nlohmann kopíruje blok bajt po bajtu. Kdyby to
   vadilo, řešením je vlastní čtení bloku, ne jiný kodek.
 

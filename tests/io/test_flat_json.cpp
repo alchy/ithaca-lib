@@ -64,7 +64,7 @@ TEST_CASE("flat_json: escapovani tam a zpet vcetne ridicich znaku a Unicode") {
     CHECK(io::FlatJson::parse(text).str("text") == tricky);
     CHECK(io::parseJson(text).ok());   // vystup je platny JSON i pro prisny parser
 
-    const io::FlatJson unicode = io::FlatJson::parse(R"({"a": "žluť", "b": "😀", "c": "\/x"})");
+    const io::FlatJson unicode = io::FlatJson::parse(R"({"a": "\u017elu\u0165", "b": "\ud83d\ude00", "c": "\/x"})");
     CHECK(unicode.str("a") == "žluť");
     CHECK(unicode.str("b") == "\xF0\x9F\x98\x80");   // nahradni par -> jeden znak U+1F600
     CHECK(unicode.str("c") == "/x");
