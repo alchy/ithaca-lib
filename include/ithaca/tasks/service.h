@@ -114,8 +114,12 @@ protected:
     void setError(std::string message);
     // Probudi spici smycku (vola post() sablony). Vlakno: libovolne, neblokuje. Chybu nehlasi.
     void wake();
-    // Poradove cislo posledniho prikazu, ktery smycka predala do onCommand(). Vlakno: sluzby.
+    // Poradove cislo posledniho prikazu predaneho do onCommand(); UVNITR onCommand() je to cislo
+    // prave zpracovavaneho prikazu. Vlakno: sluzby. Chybu nehlasi.
     uint64_t takenCommand() const { return taken_command_; }
+    // Zapamatuje cislo prikazu, ktery se prave predava do onCommand() (vola sablona Service).
+    // Vlakno: sluzby. Chybu nehlasi.
+    void noteCommand(uint64_t number) { taken_command_ = number; }
     // Zapise do stavu verzi noveho snimku a cislo prikazu, ktery snimek odrazi. Vlakno: sluzby.
     void notePublished(uint64_t version, uint64_t applied_command);
 
@@ -179,7 +183,12 @@ private:
         std::vector<Command> commands;
         uint64_t last_number = 0;
         if (!mailbox_.take(commands, last_number)) return 0;
-        for (const Command& command : commands) onCommand(command);
+        // Cisla prikazu jdou po sobe; posledni vybrany ma cislo last_number.
+        uint64_t number = last_number - commands.size() + 1;
+        for (const Command& command : commands) {
+            noteCommand(number++);
+            onCommand(command);
+        }
         return last_number;
     }
 
