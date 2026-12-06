@@ -61,6 +61,46 @@ public:
         MemoryRenderer::destroyTexture(id);
     }
     // Zaznamena volani a preda ho MemoryRenderer. Vlakno: jedno (vlastnik). Chyby jako IRenderer.
+    Result<render::MeshId> createMesh(const render::MeshDesc& mesh) override {
+        Result<render::MeshId> result = MemoryRenderer::createMesh(mesh);
+        note("createMesh %u v=%zu t=%zu uv=%d", result.ok() ? result.value().value : 0u, mesh.vertex_count, mesh.triangle_count,
+             mesh.uv_per_corner ? 1 : 0);
+        return result;
+    }
+    // Zaznamena volani a preda ho MemoryRenderer. Vlakno: jedno (vlastnik). Chyby jako IRenderer.
+    Status updateMeshPositions(render::MeshId id, const float* positions, size_t vertex_count) override {
+        note("updateMeshPositions %u v=%zu", id.value, vertex_count);
+        return MemoryRenderer::updateMeshPositions(id, positions, vertex_count);
+    }
+    // Zaznamena volani a preda ho MemoryRenderer. Vlakno: jedno (vlastnik). Chybu nehlasi.
+    void destroyMesh(render::MeshId id) override {
+        note("destroyMesh %u", id.value);
+        MemoryRenderer::destroyMesh(id);
+    }
+    // Zaznamena volani ("drawMesh <id> <material> wire=<0|1>") a preda ho MemoryRenderer.
+    // Vlakno: jedno (vlastnik). Chybu nehlasi.
+    void drawMesh(const render::DrawMesh& draw) override {
+        static const char* const kMaterials[] = {"lit", "unlit", "textured"};
+        note("drawMesh %u %s wire=%d", draw.mesh.value, kMaterials[static_cast<int>(draw.material) % 3], draw.wireframe ? 1 : 0);
+        MemoryRenderer::drawMesh(draw);
+    }
+    // Zaznamena volani a preda ho MemoryRenderer. Vlakno: jedno (vlastnik). Chybu nehlasi.
+    void drawPoints(const render::DrawPoints& draw) override {
+        note("drawPoints n=%zu depth=%d", draw.count, draw.depth_test ? 1 : 0);
+        MemoryRenderer::drawPoints(draw);
+    }
+    // Zaznamena volani a preda ho MemoryRenderer. Vlakno: jedno (vlastnik). Chybu nehlasi.
+    void drawLines(const render::DrawLines& draw) override {
+        note("drawLines n=%zu", draw.segment_count);
+        MemoryRenderer::drawLines(draw);
+    }
+    // Zaznamena volani ("setViewport x,y wxh") a preda ho MemoryRenderer. Vlakno: jedno (vlastnik).
+    // Chybu nehlasi.
+    void setViewport(int x, int y, int width, int height) override {
+        note("setViewport %d,%d %dx%d", x, y, width, height);
+        MemoryRenderer::setViewport(x, y, width, height);
+    }
+    // Zaznamena volani a preda ho MemoryRenderer. Vlakno: jedno (vlastnik). Chyby jako IRenderer.
     Result<render::TargetId> createTarget(int width, int height, bool depth) override {
         Result<render::TargetId> result = MemoryRenderer::createTarget(width, height, depth);
         note("createTarget %u %dx%d depth=%d", result.ok() ? result.value().value : 0u, width, height, depth ? 1 : 0);
@@ -102,7 +142,7 @@ private:
     __attribute__((format(printf, 2, 3)))
 #endif
     void note(const char* format, ...) {
-        char line[160];
+        char line[200];
         va_list args;
         va_start(args, format);
         std::vsnprintf(line, sizeof line, format, args);

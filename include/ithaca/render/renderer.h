@@ -1,10 +1,10 @@
 // @component render_api
-// @purpose   Rozhrani rendereru (IRenderer) bez typu grafickeho API: textury, cile kresleni mimo obrazovku, zakladni stavy.
+// @purpose   Rozhrani rendereru (IRenderer) bez typu grafickeho API: textury, site, body a usecky ve 3D, cile kresleni mimo obrazovku, zakladni stavy.
 // @depends   core, io
 // @thread    gui
 //
-// Aplikace toto rozhrani bezne nepotrebuji - pouziva ho vrstva gui (obrazky, snimek okna) a pozdeji
-// view3d (viewport do textury). Rozhrani je zamerne bez typu OpenGL: zdroje jsou nepruhledna cisla
+// Aplikace toto rozhrani bezne nepotrebuji - pouziva ho vrstva gui (obrazky, snimek okna) a
+// view3d (3D pohled kresleny do textury). Rozhrani je zamerne bez typu OpenGL: zdroje jsou nepruhledna cisla
 // (TextureId, TargetId), kresleni do cile je ohranicene beginTarget / endTarget a zadny stav se
 // neprenasi "bokem". Dnes existuje implementace nad OpenGL 3.3 core (render/opengl.h); druha
 // implementace (napr. SDL3 GPU) se da doplnit bez zmeny volajicich.
@@ -12,12 +12,14 @@
 // VSECHNA volani patri vlaknu, ktere vlastni graficky kontext (vlakno GUI). Data z jinych vlaken
 // se nahravaji pres gui::Images::postUpdate / postRegion, nikdy primo.
 //
-// Site (createMesh, drawMesh ...) pribudou s 3D viewportem v milniku M8.
+// Matice (view, proj, model) jsou 4 x 4 cisel float ve sloupcovem poradi (jako OpenGL a
+// view3d::Mat4): prvek radku r a sloupce c lezi na indexu c * 4 + r.
 #pragma once
 
 #include <ithaca/core/result.h>
 #include <ithaca/io/image.h>
 
+#include <cstddef>
 #include <cstdint>
 
 namespace ithaca::render {
@@ -34,6 +36,74 @@ struct TargetId {
     uint32_t value = 0;
     // true = cislo ukazuje na cil. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
     constexpr bool valid() const { return value != 0; }
+};
+
+// Cislo site vydane rendererem. 0 = zadna.
+struct MeshId {
+    uint32_t value = 0;
+    // true = cislo ukazuje na sit. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
+    constexpr bool valid() const { return value != 0; }
+};
+
+// Popis trojuhelnikove site pro createMesh. Renderer si data zkopiruje; volajici je smi hned zahodit.
+struct MeshDesc {
+    const float*    positions = nullptr;      // 3 cisla (x, y, z) na vrchol, metry
+    size_t          vertex_count = 0;
+    const uint32_t* triangles = nullptr;      // 3 indexy vrcholu na trojuhelnik
+    size_t          triangle_count = 0;
+    const float*    normals = nullptr;        // volitelne 3 na vrchol; nullptr = renderer je spocita
+                                              // z ploch trojuhelniku (hladke stinovani)
+    const float*    uv_per_corner = nullptr;  // volitelne 2 na ROH trojuhelniku (triangle_count * 3 * 2):
+                                              // tyz vrchol smi mit v ruznych trojuhelnicich jine UV (svy)
+};
+
+// Pevna sada materialu (zadny zdroj shaderu v rozhrani).
+enum class Material : uint8_t {
+    Lit,        // plna barva se stinovanim (svetlo od kamery, obe strany povrchu)
+    Unlit,      // plna barva bez stinovani
+    Textured,   // textura podle UV po rozich krat barva, bez stinovani (kontrola mapovani)
+};
+
+// Jedno kresleni site.
+struct DrawMesh {
+    MeshId    mesh;
+    Material  material = Material::Lit;
+    float     model[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};   // poloha site ve scene
+    float     view[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    float     proj[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    float     color[4] = {0.8f, 0.8f, 0.8f, 1.f};      // barva (u Textured nasobi texturu); alfa = pruhlednost
+    TextureId texture;                                  // jen Textured; neplatna = jen barva
+    bool      surface = true;                           // false = kresli se jen dratovy prekryv
+    bool      wireframe = false;                        // hrany trojuhelniku pres povrch
+    float     wire_color[4] = {0.f, 0.f, 0.f, 0.85f};
+    float     wire_width_px = 1.f;                      // sirka hrany v pixelech cile
+};
+
+// Body (vrcholy, kotvy) jako ctverecky nebo kolecka s velikosti v pixelech cile.
+struct DrawPoints {
+    const float* positions = nullptr;         // 3 cisla na bod
+    size_t       count = 0;
+    const float* colors = nullptr;            // volitelne 4 cisla (rgba 0..1) na bod; nullptr = `color`
+    const float* sizes_px = nullptr;          // volitelne 1 cislo na bod; nullptr = `size_px`
+    float        color[4] = {1.f, 1.f, 1.f, 1.f};
+    float        size_px = 8.f;               // prumer bodu v pixelech cile
+    float        view[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    float        proj[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    bool         round = true;                // true = kolecko s tmavym okrajem, false = ctverec
+    bool         depth_test = true;           // false = bod je videt i za siti
+    float        depth_bias = 0.002f;         // posun hloubky ke kamere (bod lezici na povrchu nezmizi)
+};
+
+// Usecky ve 3D (krivky, osy, obrysy) se sirkou v pixelech cile.
+struct DrawLines {
+    const float* positions = nullptr;         // 6 cisel na usecku: zacatek (x, y, z) a konec (x, y, z)
+    size_t       segment_count = 0;
+    float        color[4] = {1.f, 1.f, 1.f, 1.f};
+    float        width_px = 1.5f;
+    float        view[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    float        proj[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    bool         depth_test = true;
+    float        depth_bias = 0.001f;         // posun hloubky ke kamere (krivka na povrchu nezmizi)
 };
 
 // Filtrovani textury pri zvetseni a zmenseni.
@@ -61,9 +131,11 @@ enum class BlendMode : uint8_t { None, Alpha, Additive };
 struct RendererStats {
     int      textures = 0;            // prave existujici textury (bez textur cilu)
     int      targets = 0;             // prave existujici cile
+    int      meshes = 0;              // prave existujici site
     uint64_t texture_bytes = 0;       // pamet zivych textur (odhad: sirka * vyska * bajty na pixel)
     uint64_t uploads = 0;             // kolikrat se nahravala data (create, update, region)
     uint64_t uploaded_bytes = 0;      // kolik bajtu se celkem nahralo
+    uint64_t draw_calls = 0;          // kolikrat se kreslila sit, body nebo usecky
 };
 
 class IRenderer {
@@ -86,6 +158,26 @@ public:
     // Rozmer textury v pixelech. Vlakno: GUI. Chybu nehlasi (nezname cislo = 0 x 0).
     virtual PixelSize textureSize(TextureId id) const = 0;
 
+    // ====== site ======================================================================================
+    // Nahraje trojuhelnikovou sit (polohy, volitelne normaly a UV po rozich, indexy). Vlakno: GUI.
+    // Chyba: InvalidArgument (chybi polohy nebo trojuhelniky, index mimo rozsah), Device.
+    virtual Result<MeshId> createMesh(const MeshDesc& mesh) = 0;
+    // Nahradi polohy vrcholu BEZ noveho nahrani topologie a UV (deformace kazdy snimek); normaly
+    // se prepocitaji z ploch. `vertex_count` musi byt stejny jako pri createMesh. Vlakno: GUI.
+    // Chyba: NotFound (nezname cislo), InvalidArgument (jiny pocet vrcholu, nullptr).
+    virtual Status updateMeshPositions(MeshId id, const float* positions, size_t vertex_count) = 0;
+    // Zrusi sit. Vlakno: GUI. Chybu nehlasi (nezname cislo se ignoruje).
+    virtual void destroyMesh(MeshId id) = 0;
+    // Nakresli sit do prave otevreneho cile (nebo obrazovky) s testem hloubky podle setDepthTest
+    // a michanim podle setBlend. Vlakno: GUI. Chybu nehlasi (nezname cislo nekresli nic).
+    virtual void drawMesh(const DrawMesh& draw) = 0;
+    // Nakresli body. Velikost je v pixelech prave nastavene vykreslovaci oblasti. Vlakno: GUI.
+    // Chybu nehlasi (prazdna data nekresli nic).
+    virtual void drawPoints(const DrawPoints& draw) = 0;
+    // Nakresli usecky. Sirka je v pixelech prave nastavene vykreslovaci oblasti. Vlakno: GUI.
+    // Chybu nehlasi (prazdna data nekresli nic).
+    virtual void drawLines(const DrawLines& draw) = 0;
+
     // ====== cil kresleni mimo obrazovku =============================================================
     // Vytvori cil s barevnou texturou RGBA (a volitelne hloubkou). Vlakno: GUI.
     // Chyba: InvalidArgument (nekladny rozmer), Device.
@@ -100,7 +192,9 @@ public:
     virtual Status beginTarget(TargetId id, const float clear_rgba[4]) = 0;
     // Ukonci kresleni do cile a vrati kresleni na obrazovku. Vlakno: GUI. Chybu nehlasi.
     virtual void endTarget() = 0;
-    // Textura, do ktere cil kresli (lze ji ukazat jako obrazek). Vlakno: GUI.
+    // Textura, do ktere cil kresli (lze ji ukazat jako obrazek). POZOR: radky textury cile jsou
+    // ulozene ZDOLA NAHORU (jako v OpenGL) - pri zobrazeni se svisla souradnice textury prevraci
+    // (vyrez {0, 1, 1, -1}). readTarget orientaci opravuje sam. Vlakno: GUI.
     // Chybu nehlasi (nezname cislo = neplatne TextureId).
     virtual TextureId targetTexture(TargetId id) const = 0;
     // Precte obsah cile jako obrazek RGBA, radky shora dolu. Vlakno: GUI (blokuje do dokonceni
