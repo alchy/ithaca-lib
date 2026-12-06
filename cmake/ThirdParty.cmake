@@ -1,0 +1,173 @@
+# Cile CMake pro cizi knihovny ze slozky 3rd-party/.
+#
+# Do 3rd-party/ se nic nezapisuje - cile jsou definovane tady a jen ukazuji na tamni zdroje.
+# Nic se nestahuje; kdyz zdroj chybi, konfigurace skonci chybou s vysvetlenim.
+#
+# Skutecna jmena cilu maji predponu ithaca_3p_, aby se nesrazila se jmeny v aplikaci
+# (stare projekty maji vlastni cile "imgui", "rtmidi", "doctest", ...). Pouzivaji se aliasy:
+#
+#   ithaca::json          INTERFACE  nlohmann/json            (verejny, kap. 1.2)
+#   ithaca::pocketfft     INTERFACE  pocketfft (jednovlaknove) (verejny, kap. 1.2)
+#   ithaca::eigen         INTERFACE  Eigen, jen MPL2           (verejny, kap. 1.2)
+#   ithaca::3p_doctest    INTERFACE  doctest                   (testy)
+#   ithaca::3p_stb        INTERFACE  stb_image, stb_image_write (implementaci vklada jeden .cpp)
+#   ithaca::3p_miniaudio  INTERFACE  miniaudio (implementaci vklada jeden .cpp)   [WITH_AUDIO]
+#   ithaca::3p_rtmidi     STATIC     RtMidi: CoreMIDI (macOS), WinMM (Windows)    [WITH_MIDI]
+#   ithaca::3p_glad       STATIC     zavadec OpenGL 3.3 core                      [WITH_GUI]
+#   SDL3::SDL3-static     STATIC     SDL3 (vlastni CMakeLists v 3rd-party/sdl3)   [WITH_GUI]
+#   ithaca::3p_imgui      STATIC     Dear ImGui + backendy sdl3 a opengl3         [WITH_GUI]
+#
+# Varovani z ciziho kodu: hlavicky se pridavaji jako SYSTEM (prekladac v nich nevaruje ani
+# pri prekladu naseho kodu) a prekladane cizi cile maji varovani vypnuta (-w, MSVC /w).
+
+set(ITHACA_LIB_3RD_PARTY_DIR "${ITHACA_LIB_SOURCE_DIR}/3rd-party")
+
+# Overi, ze soubor ciziho kodu existuje; jinak srozumitelna chyba.
+function(ithaca_3p_require relative_path)
+    if(NOT EXISTS "${ITHACA_LIB_3RD_PARTY_DIR}/${relative_path}")
+        message(FATAL_ERROR
+            "ithaca-lib: chybi 3rd-party/${relative_path}.\n"
+            "Cizi kod je soucasti repozitare (viz 3rd-party/VERSIONS.md); obnov ho: git checkout -- 3rd-party")
+    endif()
+endfunction()
+
+# Hlavickova knihovna: cil INTERFACE se SYSTEM vkladaci cestou a aliasem.
+function(ithaca_3p_header_only target alias include_subdir)
+    add_library(${target} INTERFACE)
+    target_include_directories(${target} SYSTEM INTERFACE "${ITHACA_LIB_3RD_PARTY_DIR}/${include_subdir}")
+    add_library(${alias} ALIAS ${target})
+endfunction()
+
+# Vypne varovani prekladaneho ciziho cile.
+function(ithaca_3p_silence target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /w)
+        target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
+    else()
+        target_compile_options(${target} PRIVATE -w)
+    endif()
+endfunction()
+
+# --- Hlavickove knihovny (vzdy) --------------------------------------------------------------
+
+ithaca_3p_require(doctest/doctest.h)
+ithaca_3p_header_only(ithaca_3p_doctest ithaca::3p_doctest doctest)
+
+ithaca_3p_require(nlohmann_json/nlohmann/json.hpp)
+ithaca_3p_header_only(ithaca_3p_json ithaca::json nlohmann_json)
+
+# pocketfft bez vlaken: FFT se vola jednovlaknove (nthreads = 1) a odpada linkovani pthread.
+ithaca_3p_require(pocketfft/pocketfft_hdronly.h)
+ithaca_3p_header_only(ithaca_3p_pocketfft ithaca::pocketfft pocketfft)
+target_compile_definitions(ithaca_3p_pocketfft INTERFACE POCKETFFT_NO_MULTITHREADING)
+
+# Eigen jen s castmi pod licenci MPL2 (viz 3rd-party/VERSIONS.md).
+ithaca_3p_require(eigen/Eigen/Dense)
+ithaca_3p_header_only(ithaca_3p_eigen ithaca::eigen eigen)
+target_compile_definitions(ithaca_3p_eigen INTERFACE EIGEN_MPL2_ONLY)
+# Eigen 3.3.7 pouziva std::result_of, ktere C++20 odstranilo (novy libc++ ho uz nema).
+# Makro prepne Eigen na jeho vlastni nahradu; zdroje v 3rd-party/ se tim nemeni.
+target_compile_definitions(ithaca_3p_eigen INTERFACE EIGEN_HAS_STD_RESULT_OF=0)
+
+# stb: implementaci (STB_IMAGE_IMPLEMENTATION, STB_IMAGE_WRITE_IMPLEMENTATION) vklada prave
+# jeden .cpp - v knihovne to bude adapter obrazku ve vrstve io, zatim jen test.
+ithaca_3p_require(stb/stb_image.h)
+ithaca_3p_require(stb/stb_image_write.h)
+ithaca_3p_header_only(ithaca_3p_stb ithaca::3p_stb stb)
+
+# --- miniaudio (zvuk) ------------------------------------------------------------------------
+# Hlavickova knihovna; implementaci (MINIAUDIO_IMPLEMENTATION) vklada prave jeden .cpp -
+# v knihovne to bude adapter zvuku (vrstva audio), zatim jen test.
+if(ITHACA_LIB_WITH_AUDIO)
+    ithaca_3p_require(miniaudio/miniaudio.h)
+    ithaca_3p_header_only(ithaca_3p_miniaudio ithaca::3p_miniaudio miniaudio)
+    if(APPLE)
+        target_link_libraries(ithaca_3p_miniaudio INTERFACE
+            "-framework CoreAudio" "-framework AudioToolbox" "-framework CoreFoundation")
+    elseif(UNIX)
+        target_link_libraries(ithaca_3p_miniaudio INTERFACE ${CMAKE_DL_LIBS} pthread m)
+    endif()
+    # Windows: miniaudio si WASAPI nacita za behu, zadna knihovna navic neni potreba.
+endif()
+
+# --- RtMidi (MIDI) ---------------------------------------------------------------------------
+if(ITHACA_LIB_WITH_MIDI)
+    ithaca_3p_require(rtmidi/RtMidi.cpp)
+    add_library(ithaca_3p_rtmidi STATIC "${ITHACA_LIB_3RD_PARTY_DIR}/rtmidi/RtMidi.cpp")
+    add_library(ithaca::3p_rtmidi ALIAS ithaca_3p_rtmidi)
+    target_include_directories(ithaca_3p_rtmidi SYSTEM PUBLIC "${ITHACA_LIB_3RD_PARTY_DIR}/rtmidi")
+    target_compile_features(ithaca_3p_rtmidi PRIVATE cxx_std_11)
+    ithaca_3p_silence(ithaca_3p_rtmidi)
+    # Jmena portu presne tak, jak je hlasi system. RtMidi jinak pripojuje poradove cislo
+    # (WinMM), takze se "loopMIDI Port" na indexu 1 jmenoval "loopMIDI Port 1" = jmeno jineho
+    # portu (zkusenost z ithaca-legacy). Jedinecnost jmen resi az vrstva midi.
+    target_compile_definitions(ithaca_3p_rtmidi PRIVATE RTMIDI_DO_NOT_ENSURE_UNIQUE_PORTNAMES)
+    if(APPLE)
+        target_compile_definitions(ithaca_3p_rtmidi PRIVATE __MACOSX_CORE__)
+        target_link_libraries(ithaca_3p_rtmidi PRIVATE
+            "-framework CoreMIDI" "-framework CoreFoundation" "-framework CoreAudio")
+    elseif(WIN32)
+        target_compile_definitions(ithaca_3p_rtmidi PRIVATE __WINDOWS_MM__)
+        target_link_libraries(ithaca_3p_rtmidi PRIVATE winmm)
+    else()
+        # Jine systemy nejsou cilem projektu: prelozi se s prazdnym backendem (zadne porty).
+        message(STATUS "ithaca-lib: RtMidi na tomto systemu bez backendu (__RTMIDI_DUMMY__).")
+        target_compile_definitions(ithaca_3p_rtmidi PRIVATE __RTMIDI_DUMMY__)
+    endif()
+endif()
+
+# --- GUI: glad, SDL3, Dear ImGui -------------------------------------------------------------
+if(ITHACA_LIB_WITH_GUI)
+    # glad: zavadec funkci OpenGL 3.3 core (na Windows nutny, na macOS pouzity pro jednotnost).
+    ithaca_3p_require(glad/src/gl.c)
+    add_library(ithaca_3p_glad STATIC "${ITHACA_LIB_3RD_PARTY_DIR}/glad/src/gl.c")
+    add_library(ithaca::3p_glad ALIAS ithaca_3p_glad)
+    target_include_directories(ithaca_3p_glad SYSTEM PUBLIC "${ITHACA_LIB_3RD_PARTY_DIR}/glad/include")
+    ithaca_3p_silence(ithaca_3p_glad)
+
+    # SDL3 ma vlastni CMakeLists.txt; pripoji se staticky, bez testu, prikladu a instalace.
+    # Kdyz uz cil existuje (aplikace si pripojila vlastni SDL3), pouzije se ten.
+    if(NOT TARGET SDL3::SDL3-static)
+        ithaca_3p_require(sdl3/CMakeLists.txt)
+        set(SDL_SHARED       OFF CACHE BOOL "" FORCE)
+        set(SDL_STATIC       ON  CACHE BOOL "" FORCE)
+        set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+        set(SDL_TESTS        OFF CACHE BOOL "" FORCE)
+        set(SDL_EXAMPLES     OFF CACHE BOOL "" FORCE)
+        set(SDL_INSTALL      OFF CACHE BOOL "" FORCE)
+        # Podsystemy, ktere knihovna nepouziva (kratsi preklad, mensi binarka).
+        # Joystick/gamepad se NEVYPINA: backend imgui_impl_sdl3 vola SDL_GetGamepads().
+        set(SDL_CAMERA       OFF CACHE BOOL "" FORCE)
+        set(SDL_SENSOR       OFF CACHE BOOL "" FORCE)
+        set(SDL_HAPTIC       OFF CACHE BOOL "" FORCE)
+        # Zvuk a MIDI jdou pres miniaudio a RtMidi; SDL audio by otevrelo druhou cestu k zarizeni.
+        set(SDL_AUDIO        OFF CACHE BOOL "" FORCE)
+        # Systemove dialogy (vyber souboru a slozky) knihovna pouziva.
+        set(SDL_DIALOG       ON  CACHE BOOL "" FORCE)
+        add_subdirectory("${ITHACA_LIB_3RD_PARTY_DIR}/sdl3" "${CMAKE_CURRENT_BINARY_DIR}/3rd-party/sdl3" EXCLUDE_FROM_ALL)
+        if(NOT MSVC)
+            ithaca_3p_silence(SDL3-static)
+        endif()
+    endif()
+
+    # Dear ImGui: jadro + backendy SDL3 a OpenGL3. Cil je definovany tady, ne v 3rd-party/.
+    ithaca_3p_require(imgui/imgui.cpp)
+    set(_imgui_dir "${ITHACA_LIB_3RD_PARTY_DIR}/imgui")
+    add_library(ithaca_3p_imgui STATIC
+        "${_imgui_dir}/imgui.cpp"
+        "${_imgui_dir}/imgui_draw.cpp"
+        "${_imgui_dir}/imgui_tables.cpp"
+        "${_imgui_dir}/imgui_widgets.cpp"
+        "${_imgui_dir}/imgui_demo.cpp"
+        "${_imgui_dir}/backends/imgui_impl_sdl3.cpp"
+        "${_imgui_dir}/backends/imgui_impl_opengl3.cpp")
+    add_library(ithaca::3p_imgui ALIAS ithaca_3p_imgui)
+    target_include_directories(ithaca_3p_imgui SYSTEM PUBLIC "${_imgui_dir}" "${_imgui_dir}/backends")
+    target_link_libraries(ithaca_3p_imgui PUBLIC SDL3::SDL3-static)
+    target_compile_features(ithaca_3p_imgui PRIVATE cxx_std_17)
+    ithaca_3p_silence(ithaca_3p_imgui)
+    if(APPLE)
+        # OpenGL je na macOS oznacene jako zastarale; backend opengl3 ho pouziva.
+        target_compile_definitions(ithaca_3p_imgui PRIVATE GL_SILENCE_DEPRECATION)
+    endif()
+endif()

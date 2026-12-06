@@ -6,15 +6,15 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_client_py["<b>client.py</b><br/>http()<br/>base_url()<br/>parse_pairs()<br/>finish()<br/>command_wait()<br/>main()"]:::c0
-        n_orchestrator_db_py["<b>db.py</b><br/>ValidationError<br/>now_iso()<br/>connect()<br/>init_db()<br/>_coerce()<br/>_add_event()<br/>get_row()<br/>create_row()<br/>… +6"]:::c0
-        n_orchestrator_server_py["<b>server.py</b><br/>OrchestratorHandler<br/>log_message()<br/>send_json()<br/>send_error_json()<br/>read_json_body()<br/>is_local_request()<br/>actor()<br/>do_GET()<br/>… +14"]:::c0
+        n_orchestrator_client_py["<b>client.py</b><br/>http()<br/>base_url()<br/>parse_pairs()<br/>finish()<br/>command_wait()<br/>main()"]:::c2
+        n_orchestrator_db_py["<b>db.py</b><br/>ValidationError<br/>now_iso()<br/>connect()<br/>init_db()<br/>_coerce()<br/>_add_event()<br/>get_row()<br/>create_row()<br/>… +6"]:::c2
+        n_orchestrator_server_py["<b>server.py</b><br/>OrchestratorHandler<br/>log_message()<br/>send_json()<br/>send_error_json()<br/>read_json_body()<br/>is_local_request()<br/>actor()<br/>do_GET()<br/>… +14"]:::c2
     end
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
-        n_orchestrator_tests_test_api_py["test_api.py"]:::c2
+        n_orchestrator_tests_test_api_py["test_api.py"]:::c4
     end
     subgraph n_sg_wrappers["wrappers"]
-        n_orchestrator_run_sh["orchestrator-run.sh"]:::c5
+        n_orchestrator_run_sh["orchestrator-run.sh"]:::c9
     end
     n_orchestrator_server_py --> n_orchestrator_db_py
     n_orchestrator_tests_test_api_py --> n_orchestrator_server_py
@@ -25,6 +25,10 @@ flowchart LR
     classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

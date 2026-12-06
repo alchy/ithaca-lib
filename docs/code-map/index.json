@@ -7,6 +7,16 @@
       "file": "overview.md"
     },
     {
+      "name": "core",
+      "title": "core",
+      "file": "core.md"
+    },
+    {
+      "name": "core-tests",
+      "title": "core-tests",
+      "file": "core-tests.md"
+    },
+    {
       "name": "orchestrator",
       "title": "orchestrator",
       "file": "orchestrator.md"
@@ -20,6 +30,16 @@
       "name": "orchestrator-tests",
       "title": "orchestrator/tests",
       "file": "orchestrator-tests.md"
+    },
+    {
+      "name": "testkit",
+      "title": "testkit",
+      "file": "testkit.md"
+    },
+    {
+      "name": "third_party-tests",
+      "title": "third_party-tests",
+      "file": "third_party-tests.md"
     },
     {
       "name": "tools",

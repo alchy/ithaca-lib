@@ -1,0 +1,38 @@
+# Mapa kódu – ithaca-lib: `third_party-tests`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_third_party_tests["third_party-tests"]
+        n_tests_third_party_test_eigen_cpp["<b>test_eigen.cpp</b><br/>b()"]:::c6
+        n_tests_third_party_test_gui_window_cpp["<b>test_gui_window.cpp</b><br/>requestOpenGl33Core()<br/>createHiddenWindow()<br/>canOpenWindow()<br/>main()<br/>context()"]:::c6
+        n_tests_third_party_test_json_cpp["<b>test_json.cpp</b>"]:::c6
+        n_tests_third_party_test_miniaudio_cpp["<b>test_miniaudio.cpp</b>"]:::c6
+        n_tests_third_party_test_pocketfft_cpp["<b>test_pocketfft.cpp</b><br/>signal()<br/>spectrum()"]:::c6
+        n_tests_third_party_test_rtmidi_cpp["<b>test_rtmidi.cpp</b>"]:::c6
+        n_tests_third_party_test_stb_cpp["<b>test_stb.cpp</b><br/>appendToVector()<br/>pixels()<br/>round_trip()"]:::c6
+    end
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `tests/third_party/test_eigen.cpp` | Smoke test Eigen: reseni male soustavy linearnich rovnic. | – | – | `b()` |
+| `tests/third_party/test_gui_window.cpp` | Smoke test SDL3 + OpenGL 3.3 core (glad) + Dear ImGui: skryte okno, pismo Inter, tri snimky. | – | gui | `requestOpenGl33Core()`, `createHiddenWindow()`, `canOpenWindow()`, `main()`, `context()` |
+| `tests/third_party/test_json.cpp` | Smoke test nlohmann/json: rozbor textu, cteni hodnot, zapis zpet, chybny vstup. | – | – | – |
+| `tests/third_party/test_miniaudio.cpp` | Smoke test miniaudio: inicializace kontextu a vycet zarizeni (bez prehravani). | – | – | – |
+| `tests/third_party/test_pocketfft.cpp` | Smoke test pocketfft: FFT kratkeho sinu najde spicku ve spravnem binu. | – | – | `signal()`, `spectrum()` |
+| `tests/third_party/test_rtmidi.cpp` | Smoke test RtMidi: vytvoreni vstupu a vystupu a vycet portu (bez otevirani). | – | – | – |
+| `tests/third_party/test_stb.cpp` | Smoke test stb: PNG zapsane do pameti (stb_image_write) se nacte zpet (stb_image). | – | – | `appendToVector()`, `pixels()`, `round_trip()` |

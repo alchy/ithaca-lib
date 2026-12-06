@@ -1,0 +1,78 @@
+# Dokumentace `ithaca-lib`
+
+`ithaca-lib` je sdílená vrstvená knihovna projektu Ithaca (C++20, nejnižší vrstvy C11) pro macOS
+a Windows. Tato stránka je rozcestník: co kde najdete a jak knihovnu přeložit.
+
+## Co kde je
+
+| Dokument | Obsah |
+|---|---|
+| [architecture.md](architecture.md) | závazný návrh: vrstvy, směr závislostí, vlákna, pravidla, pořadí stavby (milníky M0–M9) |
+| [layers.json](layers.json) | strojová podoba povolených závislostí mezi komponentami; hlídá ji test `test_layers` |
+| [api/third_party.md](api/third_party.md) | cizí knihovny: cíle CMake, kde se smí vkládat, známé obezličky |
+| [guides/file-header.md](guides/file-header.md) | povinná hlavička zdrojového souboru (`@component`, `@purpose`, `@depends`) a lint |
+| [code-map/](code-map/README.md) | mapa kódu generovaná nástrojem `tools/codemap.py` |
+| [orchestrator-api.md](orchestrator-api.md) | REST API orchestrátoru (není součástí knihovny) |
+| [`../3rd-party/VERSIONS.md`](../3rd-party/VERSIONS.md) | verze, původ a licence zkopírovaných cizích knihoven |
+
+Stránky jednotlivých vrstev (`api/<vrstva>.md`) vznikají vždy ve stejném milníku jako vrstva.
+Referenční pravdou API jsou veřejné hlavičky v `include/ithaca/`.
+
+## Stav
+
+Hotový je milník **M0 – kostra**: kořenový CMake s volbami, cíle cizích knihoven, první kus
+`ithaca::core` (verze knihovny, `#include <ithaca/core/version.h>`), testy v CTestu a wrapper.
+
+## Jak přeložit a otestovat
+
+Potřebujete `cmake` (3.22+), překladač C++20 a `ninja` (nebo `make`). Překlad nic nestahuje.
+
+```
+./ithaca-lib-run.sh          # zkontroluje nástroje, přeloží, co je potřeba, a pustí testy
+./ithaca-lib-run.sh build    # jen překlad
+./ithaca-lib-run.sh test     # překlad a testy
+./ithaca-lib-run.sh clean    # smaže build/ a vše přeloží a otestuje znovu
+./ithaca-lib-run.sh help
+```
+
+Sestavení leží v `build/`, logy v `logs/ithaca-lib-build.log` a `logs/ithaca-lib-test.log`.
+Počet vláken překladu určuje `ITHACA_LIB_JOBS` (výchozí 8).
+
+Ručně bez wrapperu:
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j 8
+ctest --test-dir build --output-on-failure
+```
+
+Volby CMake (výchozí `ON`): `ITHACA_LIB_WITH_GUI`, `ITHACA_LIB_WITH_AUDIO`, `ITHACA_LIB_WITH_MIDI`,
+`ITHACA_LIB_WITH_VIEW3D` a `ITHACA_LIB_BUILD_TESTS` (zapnuté jen když je knihovna kořenový projekt).
+Rychlé sestavení bez okna, zvuku a MIDI (nepřekládá SDL3, ImGui, miniaudio ani RtMidi):
+
+```
+cmake -S . -B build-min -G Ninja -DITHACA_LIB_WITH_GUI=OFF -DITHACA_LIB_WITH_AUDIO=OFF -DITHACA_LIB_WITH_MIDI=OFF
+cmake --build build-min -j 8 && ctest --test-dir build-min
+```
+
+### Testy
+
+| Test | Co ověřuje |
+|---|---|
+| `test_core_version` | verze knihovny (`ithaca::core::versionString`) |
+| `test_third_party_json`, `_pocketfft`, `_eigen`, `_stb` | hlavičkové cizí knihovny se přeloží a počítají správně |
+| `test_third_party_miniaudio` | kontext zvuku a výčet zařízení (bez přehrávání; bez zařízení projde s poznámkou) |
+| `test_third_party_rtmidi` | výčet MIDI portů (CoreMIDI / WinMM) |
+| `test_third_party_gui_window` | SDL3 + OpenGL 3.3 core (glad) + ImGui: skryté okno, písmo Inter, tři snímky; bez displeje se **přeskočí** (návratový kód 77) |
+| `test_layers` | hlavičky souborů a pravidla vrstev (`tools/codemap.py --lint --layers docs/layers.json`) |
+
+## Jak knihovnu připojit z aplikace
+
+```cmake
+set(ITHACA_LIB_WITH_AUDIO OFF)   # volby se nastaví před připojením
+add_subdirectory(${ITHACA_LIB_DIR} ${CMAKE_BINARY_DIR}/ithaca-lib EXCLUDE_FROM_ALL)
+target_link_libraries(my-app PRIVATE ithaca::core)
+```
+
+Podrobnosti (hledání složky knihovny, pre-build synchronizace ve wrapperu) jsou v
+[architecture.md](architecture.md), kap. 1.5.

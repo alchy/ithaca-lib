@@ -1,0 +1,32 @@
+# Testy knihovny (doctest + CTest). Jeden soubor test_*.cpp = jeden program = jeden test.
+# Spusteni: ctest --test-dir build --output-on-failure   (nebo ./ithaca-lib-run.sh test)
+
+# --- core ------------------------------------------------------------------------------------
+ithaca_add_tests(core "${CMAKE_CURRENT_SOURCE_DIR}/core" ithaca::core)
+# Test overi i to, ze CMake precetl verzi z hlavicky spravne.
+target_compile_definitions(test_core_version PRIVATE ITHACA_TEST_CMAKE_PROJECT_VERSION="${PROJECT_VERSION}")
+
+# --- smoke testy cizich knihoven -------------------------------------------------------------
+add_subdirectory(third_party)
+
+# --- test_layers: hlavicky souboru a pravidla vrstev (tools/codemap.py) ------------------------
+# Python z lokalniho .venv, kdyz existuje; jinak systemovy python3.
+if(WIN32)
+    set(_venv_python "${ITHACA_LIB_SOURCE_DIR}/.venv/Scripts/python.exe")
+else()
+    set(_venv_python "${ITHACA_LIB_SOURCE_DIR}/.venv/bin/python")
+endif()
+if(EXISTS "${_venv_python}")
+    set(_lint_python "${_venv_python}")
+else()
+    find_program(ITHACA_LIB_PYTHON NAMES python3 python)
+    set(_lint_python "${ITHACA_LIB_PYTHON}")
+endif()
+if(_lint_python)
+    add_test(NAME test_layers
+        COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/tools/codemap.py"
+                --root "${ITHACA_LIB_SOURCE_DIR}" --lint --layers "${ITHACA_LIB_SOURCE_DIR}/docs/layers.json")
+    set_tests_properties(test_layers PROPERTIES TIMEOUT 120)
+else()
+    message(WARNING "ithaca-lib: python3 nenalezen, test_layers (lint hlavicek a vrstev) se nespusti.")
+endif()

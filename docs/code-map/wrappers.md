@@ -6,13 +6,14 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_wrappers["wrappers"]
-        n_orchestrator_run_sh["<b>orchestrator-run.sh</b><br/>fail()<br/>stamp()<br/>running_pid()<br/>port_owner()<br/>running_port()<br/>prepare_env()<br/>choose_port()<br/>cmd_start()<br/>… +5"]:::c5
+        n_ithaca_lib_run_sh["<b>ithaca-lib-run.sh</b><br/>fail()<br/>stamp()<br/>check_tools()<br/>configure_if_needed()<br/>cmd_build()<br/>cmd_test()<br/>cmd_clean()"]:::c9
+        n_orchestrator_run_sh["<b>orchestrator-run.sh</b><br/>fail()<br/>stamp()<br/>running_pid()<br/>port_owner()<br/>running_port()<br/>prepare_env()<br/>choose_port()<br/>cmd_start()<br/>… +5"]:::c9
     end
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_server_py["server.py"]:::c0
+        n_orchestrator_server_py["server.py"]:::c2
     end
     subgraph n_sg_tools["tools"]
-        n_tools_codemap_py["codemap.py"]:::c3
+        n_tools_codemap_py["codemap.py"]:::c7
     end
     n_orchestrator_run_sh --> n_orchestrator_server_py
     n_orchestrator_run_sh --> n_tools_codemap_py
@@ -22,9 +23,14 @@ flowchart LR
     classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `ithaca-lib-run.sh` | Spoustec knihovny ithaca-lib: kontrola nastroju, konfigurace, preklad, testy, logy. | – | – | `fail()`, `stamp()`, `check_tools()`, `configure_if_needed()`, `cmd_build()`, `cmd_test()`, `cmd_clean()` |
 | `orchestrator-run.sh` | Spoustec orchestratoru: .venv, port, start/stop/test/clean, logy. | orchestrator, tools | – | `fail()`, `stamp()`, `running_pid()`, `port_owner()`, `running_port()`, `prepare_env()`, `choose_port()`, `cmd_start()`, `cmd_run()`, `cmd_stop()`, `cmd_status()`, `cmd_test()`, `cmd_clean()` |
