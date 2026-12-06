@@ -52,6 +52,7 @@ add_subdirectory(src/workflow)
 
 # --- Nastroje prikazove radky a ukazky --------------------------------------------------------
 add_subdirectory(examples/ithaca-artifact)
+add_subdirectory(examples/hello-steps)
 
 # --- Testy -----------------------------------------------------------------------------------
 # Spolecny main() pro doctest je k dispozici vzdy (stavi se jen na vyzadani), aby funkci
