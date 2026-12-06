@@ -146,17 +146,22 @@ int main(int argc, char** argv) {
     artifact::Header header;
     header.format = "ithaca-uv-canvas";
     header.version = 1;
-    const io::Json canvas = makeCanvas();
-    int version = 0;
+    // Tri verze platna pripravene predem, aby se do casu zapisu nepocitala jejich priprava.
+    // Kazda ma jiny klic obsahu = obsah se povazuje za zmeneny a zapise se cely.
+    std::vector<artifact::Attachment> changed;
+    for (int version = 1; version <= 3; ++version) {
+        io::Json canvas = makeCanvas();
+        canvas["version"] = version;
+        changed.push_back(artifact::jsonAttachment("canvas", std::move(canvas), "v" + std::to_string(version)));
+    }
+    size_t next = 0;
     const double write_new = medianOfThree([&] {
-        // Kazdy beh jiny klic = obsah se povazuje za zmeneny a zapise se cely.
-        io::Json copy = canvas;
-        copy["version"] = ++version;
-        (void)artifact::write(vfs, artifact_path, header, {artifact::jsonAttachment("canvas", std::move(copy), "v" + std::to_string(version))});
+        (void)artifact::write(vfs, artifact_path, header, {changed[next]});
+        ++next;
     });
     std::printf("| artifact::write, platno se zmenilo (kodovani + otisk + zapis + prejmenovani) | %.1f |\n", write_new);
     const double write_same = medianOfThree([&] {
-        (void)artifact::write(vfs, artifact_path, header, {artifact::jsonAttachment("canvas", io::Json(), "v" + std::to_string(version))});
+        (void)artifact::write(vfs, artifact_path, header, {artifact::jsonAttachment("canvas", io::Json(), "v3")});
     });
     std::printf("| artifact::write, platno se nezmenilo (stejny klic obsahu, priloha se nepise) | %.2f |\n", write_same);
     const double header_only = medianOfThree([&] { (void)artifact::readHeader(vfs, artifact_path); });
