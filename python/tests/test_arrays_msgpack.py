@@ -129,6 +129,17 @@ class MsgpackTest(unittest.TestCase):
                 ia.unpackb(bad)
             self.assertEqual(caught.exception.code, ia.FORMAT)
 
+    def test_nesting_limit_matches_the_cpp_reader(self):
+        def nested(levels):
+            value = None
+            for _ in range(levels):
+                value = [value]
+            return value
+        self.assertEqual(len(ia.packb(nested(200))), 201)   # 200 vnorenych poli C++ jeste precte
+        with self.assertRaises(ia.ArtifactError) as caught:
+            ia.packb(nested(201))
+        self.assertEqual(caught.exception.code, ia.INVALID_ARGUMENT)
+
     def test_large_block_is_written_without_a_copy(self):
         pieces = []
         block = np.zeros(1 << 20, dtype="uint8")

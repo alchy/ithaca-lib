@@ -190,7 +190,8 @@ falešné). Při chybě zápisu zůstává stav odložený a příští `tick()`
 
 ### `artifact::Watcher`
 
-Vlastní pracovní vlákno jednou za **500 ms** přečte hlavičky sledovaných artefaktů; žádné systémové
+Vlastní pracovní vlákno se jednou za **500 ms** zeptá na sledované artefakty (jedno `stat` na soubor;
+hlavičku čte jen při změně – viz níže); žádné systémové
 notifikace, stejné chování na macOS i Windows. `poll(change)` jen vyzvedne změnu z fronty – smí se
 volat z GUI vlákna a nikdy nečeká na disk.
 
@@ -231,7 +232,8 @@ přečíst nebo neprošel kontrolou, 2 špatné použití.
 Program `build/tests/artifact/ithaca_bench_codecs` (není v `ctest`). Mac s Apple M4 Pro, sestavení
 Release, soubory v dočasné složce přes `nativeVfs()`, medián ze tří běhů, čtení z diskové mezipaměti.
 Data nejsou komprimovaná, takže velikost je u všech kodeků stejná (režie desítek bajtů). Sloupec
-„Čtení“ u MessagePacku je vlastní čtečka `io::readMsgpack` (M2b); v závorce původní dekodér nlohmann.
+„Čtení“ u MessagePacku je vlastní čtečka `io::readMsgpack` (M2b; **jeden běh**, ne medián); v závorce
+původní dekodér nlohmann. Totéž platí pro řádek `open` + `readJsonAttachment` v druhé tabulce.
 
 | Data | Kodek | Velikost [MiB] | Zápis [ms] | Čtení [ms] | Binární blok po čtení |
 |---|---|---|---|---|---|
@@ -264,7 +266,7 @@ Závěr:
 |---|---|
 | `artifact::write`, plátno se změnilo (kódování + otisk + zápis + přejmenování) | 80,5 |
 | `artifact::write`, plátno se nezměnilo (stejný klíč obsahu, příloha se nepíše) | 0,22 |
-| `artifact::readHeader` (to, co dělá `Watcher` dvakrát za sekundu) | 0,014 |
+| `artifact::readHeader` (to, co dělá `Watcher` po změně souboru; beze změny jen `stat`) | 0,014 |
 | `artifact::open` + `readJsonAttachment` (navazující modul načte plátno) | 7,0 (před M2b 144,3) |
 | `artifact::validate` (přepočet otisku 64 MiB) | 32,7 |
 

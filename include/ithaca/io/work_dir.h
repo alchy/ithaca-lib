@@ -44,7 +44,8 @@ Result<std::string> prepareWorkDir(Vfs& vfs, const std::string& root, const std:
 bool isWorkDir(Vfs& vfs, const std::string& dir);
 
 // Smaze obsah pracovni slozky (soubory i podslozky); slozka sama a znacka zustanou. Vraci pocet
-// smazanych souboru. Vlakno: libovolne mimo audio a GUI.
+// smazanych souboru. Symbolicky odkaz ve slozce se smaze jako odkaz - jeho cil zustane.
+// Vlakno: libovolne mimo audio a GUI.
 // Chyby: InvalidArgument (ve slozce neni znacka - neni to pracovni slozka, nic se nesmaze),
 // Io (neco smazat neslo; co slo, je smazano).
 Result<size_t> clearWorkDir(Vfs& vfs, const std::string& dir);

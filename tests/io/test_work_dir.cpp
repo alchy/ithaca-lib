@@ -9,7 +9,9 @@
 #include <ithaca/io/native_vfs.h>
 #include <ithaca/io/work_dir.h>
 
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
 using namespace ithaca;
@@ -86,4 +88,34 @@ TEST_CASE("work_dir: funguje i nad souborovym systemem v pameti") {
     CHECK(vfs.stat("/project/tool-work/sub/b.bin").kind == io::FileKind::None);
     CHECK(vfs.text("/project/other/keep.txt") == "keep");
     CHECK(io::isWorkDir(vfs, work.value()));
+}
+
+TEST_CASE("work_dir: symbolicky odkaz v mezipameti se smaze jako odkaz, jeho cil zustane") {
+    test_support::TempDir dir("io-work-dir");
+    io::Vfs& vfs = io::nativeVfs();
+    const std::string precious = dir.file("documents");
+    REQUIRE(io::writeText(vfs, vfs.join(precious, "thesis.txt"), "important").ok());
+    REQUIRE(io::writeText(vfs, vfs.join(vfs.join(precious, "sub"), "notes.txt"), "keep").ok());
+
+    const Result<std::string> work = io::prepareWorkDir(vfs, dir.str(), "tool");
+    REQUIRE(work.ok());
+    REQUIRE(io::writeText(vfs, vfs.join(work.value(), "cache.bin"), "x").ok());
+
+    // Odkaz na slozku a odkaz na soubor mimo mezipamet.
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(precious, std::filesystem::path(work.value()) / "link_to_documents", ec);
+    if (ec) {
+        MESSAGE("symbolicke odkazy tu nejdou vytvorit (" << ec.message() << "), test se preskakuje");
+        return;
+    }
+    std::filesystem::create_symlink(std::filesystem::path(precious) / "thesis.txt",
+                                    std::filesystem::path(work.value()) / "link_to_thesis.txt", ec);
+    REQUIRE_FALSE(ec);
+
+    const Result<size_t> removed = io::clearWorkDir(vfs, work.value());
+    REQUIRE(removed.ok());
+    CHECK(vfs.list(work.value()).size() == 1u);   // zustala jen znacka
+    // Cil odkazu je nedotceny.
+    CHECK(io::readText(vfs, vfs.join(precious, "thesis.txt")).valueOr("") == "important");
+    CHECK(io::readText(vfs, vfs.join(vfs.join(precious, "sub"), "notes.txt")).valueOr("") == "keep");
 }

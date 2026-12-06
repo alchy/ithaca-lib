@@ -17,6 +17,10 @@ bool clearFolder(Vfs& vfs, const std::string& dir, bool keep_marker, int depth, 
     bool all_removed = true;
     for (const DirEntry& entry : vfs.list(dir)) {
         if (entry.kind == FileKind::Dir) {
+            // NEJDRIV zkusit polozku smazat bez vstupu dovnitr: symbolicky odkaz na slozku se tim
+            // smaze jako odkaz a jeho cil (cizi slozka mimo mezipamet) zustane nedotceny. Smazat
+            // jde i prazdna slozka; neprazdna skutecna slozka smazat nejde a teprve do te se vstoupi.
+            if (vfs.remove(entry.path)) continue;
             if (depth >= kMaxClearDepth || !clearFolder(vfs, entry.path, false, depth + 1, removed_files)) {
                 all_removed = false;
                 continue;

@@ -62,7 +62,8 @@ def _bin_header(size: int) -> bytes:
 
 
 def _pack(value, write, packer, depth: int) -> None:
-    if depth > _MAX_DEPTH:
+    # Hloubka se hlida u poli a map stejne jako ve ctecce C++ (ta precte nejvys 200 vnorenych urovni).
+    if depth >= _MAX_DEPTH and isinstance(value, (dict, list, tuple, np.ndarray)):
         raise ArtifactError(INVALID_ARGUMENT, "value is nested deeper than %d levels" % _MAX_DEPTH)
     if value is None or isinstance(value, (bool, str)):
         try:

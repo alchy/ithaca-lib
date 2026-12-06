@@ -159,6 +159,36 @@ class FixturesTest(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         self.assertEqual((ia.run_cli([], out, err), err.getvalue().encode("utf-8")), (cpp.returncode, cpp.stderr))
 
+    @unittest.skipUnless(CPP_TOOL, "ITHACA_ARTIFACT_TOOL is not set (the C++ tool is built by CMake)")
+    def test_cpp_agrees_on_the_fingerprint_of_thousands_of_random_numbers(self):
+        # Kanonicky zapis cisla musi vyjit v C++ i v Pythonu stejne pro KAZDOU hodnotu, jinak by
+        # nesedel otisk hlavicky. Nahodne bity, male (subnormalni) hodnoty, mocniny dvou a jejich
+        # sousede (tam se nejkratsi zapis hleda nejhur) a hranice rozlozeni cislic.
+        rng = np.random.default_rng(20261206)
+        bits = rng.integers(0, 2 ** 64, size=4000, dtype=np.uint64)
+        values = [float(x) for x in bits.view(np.float64) if np.isfinite(x)]
+        values += [float(x) for x in rng.integers(1, 2 ** 52, size=300, dtype=np.uint64).view(np.float64)]   # subnormalni
+        for exponent in range(-1074, 1024, 7):
+            power = 2.0 ** exponent
+            values += [power, float(np.nextafter(power, 0.0)), float(np.nextafter(power, np.inf))]
+        for exponent in range(-30, 31):
+            values += [10.0 ** exponent, float(np.nextafter(10.0 ** exponent, 0.0)), float(np.nextafter(10.0 ** exponent, np.inf)),
+                       -(10.0 ** exponent), 9.999999999999999 * 10.0 ** exponent]
+        values += [float(x) for x in rng.random(500)] + [float(x) for x in rng.normal(0.0, 1e6, 500)]
+        self.assertGreater(len(values), 6000)
+
+        with tempfile.TemporaryDirectory(prefix="ithaca-fixtures-") as scratch:
+            path = os.path.join(scratch, "numbers.artifact.json")
+            header = ia.Header(format="ithaca-fixture-numbers", version=1, data={"values": values})
+            written = ia.write(path, header)
+            cpp = subprocess.run([CPP_TOOL, "verify", path], capture_output=True, text=True)
+            self.assertEqual(cpp.returncode, 0, cpp.stderr)   # C++ prepocital stejny otisk
+            # A vypis hlavicky (kanonicky text vsech cisel) je bajtove stejny.
+            cpp = subprocess.run([CPP_TOOL, "header", path], capture_output=True)
+            code, out, err = run_python_cli("header", path)
+            self.assertEqual((code, out.encode("utf-8")), (0, cpp.stdout))
+            self.assertEqual(ia.read_header(path).data["values"], written.data["values"])
+
     def test_command_line_runs_as_a_module(self):
         import sys
         path = os.path.join(PYTHON_SET, "multi.artifact.json")

@@ -1,0 +1,4 @@
+# Spolecne testovaci soubory se porovnavaji bajt po bajtu a maji otisky CRC-32:
+# Git v nich nesmi menit konce radku (Windows, core.autocrlf).
+cpp/* -text
+python/* -text
