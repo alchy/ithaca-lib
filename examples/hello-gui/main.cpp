@@ -206,6 +206,7 @@ public:
         if (preview.ok()) preview_ = preview.value();
         hooks_ = std::make_unique<HelloHooks>(jobs_, services_.images(), preview_);
         page_ = std::make_unique<sample::SamplePage>(*hooks_);
+        page_->setShowStatus(false);
     }
 
     // Jednou za snimek pred kreslenim: doruceni vysledku uloh a stav "enginu". Nic tu neceka.
@@ -255,7 +256,7 @@ public:
 
     void draw(view::Ui& ui) override {
         using namespace ithaca::view;
-        const grid::Layout layout(ui.area().inset(12.f), grid::Layout::equal(12), {grid::px(84.f), grid::px(34.f), grid::fr(1.f)}, 12.f);
+        const grid::Layout layout(ui.area().inset(12.f), grid::Layout::equal(12), {grid::px(84.f), grid::px(34.f), grid::fr(1.f), grid::px(28.f)}, 12.f);
 
         // Hlavicka: jmeno, nahled menici se z pracovniho vlakna, cas snimku a tlacitko nabidky.
         const Box header = ui.card("header", layout.row(0));
@@ -282,6 +283,9 @@ public:
         const grid::Layout side(layout.cell(9, 2, 3), grid::Layout::equal(1), {grid::fr(1.f), grid::fr(1.f)}, 12.f);
         drawLog(ui, side.cell(0, 0));
         drawList(ui, side.cell(0, 1));
+
+        // Stavovy radek pres celou sirku okna (stranka vlastni nekresli: setShowStatus(false)).
+        page_->drawStatusBar(ui, layout.row(3));
     }
 
 private:

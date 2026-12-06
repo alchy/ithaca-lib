@@ -59,6 +59,10 @@ public:
     explicit SamplePage(SampleHooks& hooks) : hooks_(hooks) {}
 
     const char* id() const override { return "sample"; }
+
+    // false = stranka nekresli vlastni stavovy radek (hostitel ho kresli pres celou sirku okna
+    // funkci drawStatusBar). Vychozi true.
+    void setShowStatus(bool show) { show_status_ = show; }
     const char* title() const override { return "SAMPLE"; }
 
     void draw(ithaca::view::Ui& ui, ithaca::view::Box box) override {
@@ -70,17 +74,26 @@ public:
         const int job_count = static_cast<int>(jobs_.size());
 
         // 2. Rozvrzeni: 12 sloupcu, radky = obsah + stavovy radek.
-        const grid::Layout page(box, grid::Layout::equal(12), {grid::fr(1.f), grid::px(28.f)}, 12.f);
+        const grid::Layout page(box, grid::Layout::equal(12),
+                                show_status_ ? std::vector<grid::Track>{grid::fr(1.f), grid::px(28.f)} : std::vector<grid::Track>{grid::fr(1.f)},
+                                12.f);
         const Box params_box = page.cell(0, 0, 4);
         const Box graph_box = page.cell(4, 0, 5);
         const Box jobs_box = page.cell(9, 0, 3);
-        const Box status_box = page.row(1);
 
         ui.pushId(id());
         drawParams(ui, params_box, job_count);
         drawGraph(ui, graph_box);
         drawJobs(ui, jobs_box, job_count);
-        drawStatus(ui, status_box, job_count);
+        if (show_status_) drawStatus(ui, page.row(1), job_count);
+        ui.popId();
+    }
+
+    // Stavovy radek stranky (pocet uloh a stav) do `box`; plati seznam uloh z posledniho draw().
+    // Pro hostitele, ktery kresli stavovy radek pres celou sirku okna (setShowStatus(false)).
+    void drawStatusBar(ithaca::view::Ui& ui, ithaca::view::Box box) {
+        ui.pushId(id());
+        drawStatus(ui, box, static_cast<int>(jobs_.size()));
         ui.popId();
     }
 
@@ -161,6 +174,7 @@ private:
     }
 
     SampleHooks& hooks_;
+    bool show_status_ = true;
     SampleState state_;
     std::vector<ithaca::hooks::JobInfo> jobs_;
     int learning_index_ = -1;

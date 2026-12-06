@@ -563,14 +563,18 @@ view::Response ImGuiUi::sliderCore(const char* id, const char* label, float& val
     if (core.integer) std::snprintf(text, sizeof text, core.format ? core.format : "%d", static_cast<int>(std::lround(value)));
     else std::snprintf(text, sizeof text, core.format ? core.format : "%.2f", static_cast<double>(value));
     const ImVec2 text_size = ImGui::CalcTextSize(text);
-    const float text_x = lo.x + (width - text_size.x) * 0.5f;
-    // Jezdec: tenka svisla carka na konci vyplne. Kdyby prochazel cislem hodnoty, nekresli se -
-    // polohu ukazuje konec vyplne a cislo zustane citelne.
+    // Jezdec: tenka svisla carka na konci vyplne; kresli se VZDY (stejny vzhled u vsech posuvniku).
+    // Cislo hodnoty stoji uprostred; kdyby jim jezdec prochazel, cislo se posune tesne vedle
+    // jezdce - prednostne vlevo do vyplne (jako kdyz je hodnota vpravo od stredu), jinak vpravo.
     const float grab_x = std::clamp(fill_x, lo.x + S(1.5f), hi.x - S(1.5f));
-    const bool crosses_text = grab_x > text_x - S(4.f) && grab_x < text_x + text_size.x + S(4.f);
-    if (!crosses_text) {
-        draw_list->AddRectFilled(ImVec2(grab_x - S(1.5f), lo.y + S(3.f)), ImVec2(grab_x + S(1.5f), hi.y - S(3.f)), styled(core.accent), S(1.5f));
+    const float gap = S(6.f);
+    float text_x = lo.x + (width - text_size.x) * 0.5f;
+    const bool crosses_text = grab_x > text_x - gap && grab_x < text_x + text_size.x + gap;
+    if (crosses_text) {
+        const float left_x = grab_x - gap - text_size.x;
+        text_x = left_x >= lo.x + S(4.f) ? left_x : grab_x + gap;
     }
+    draw_list->AddRectFilled(ImVec2(grab_x - S(1.5f), lo.y + S(3.f)), ImVec2(grab_x + S(1.5f), hi.y - S(3.f)), styled(core.accent), S(1.5f));
     draw_list->AddText(ImVec2(text_x, lo.y + (height - text_size.y) * 0.5f), ImGui::GetColorU32(ImGuiCol_Text), text);
 
     // Popisek vpravo od posuvniku (jako u ostatnich poli).
