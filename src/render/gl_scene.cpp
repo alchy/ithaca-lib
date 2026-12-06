@@ -1,6 +1,6 @@
 // @component render
 // @purpose   Shadery a buffery 3D sceny nad OpenGL 3.3 core: site po rozich se stinovanim, texturou a dratovym prekryvem, body a usecky.
-// @depends   core, log, render_api
+// @depends   log
 // @thread    gui
 #include "gl_scene.h"
 

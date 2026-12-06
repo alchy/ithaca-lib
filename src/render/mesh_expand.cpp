@@ -1,6 +1,6 @@
 // @component render
 // @purpose   Normaly z ploch a rozbaleni site na rohy trojuhelniku pro kresleni.
-// @depends   render_api
+// @depends   -
 // @thread    gui
 #include "mesh_expand.h"
 
