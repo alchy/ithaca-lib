@@ -30,6 +30,7 @@ flowchart LR
     end
     n_tests_view3d_test_input_cpp --> n_include_ithaca_gui_app_h
     n_tests_view3d_test_input_cpp --> n_include_ithaca_view3d_picking_h
+    n_tests_view3d_test_input_cpp --> n_include_ithaca_view3d_stereo_h
     n_tests_view3d_test_input_cpp --> n_tests_view3d_view3d_test_app_h
     n_tests_view3d_test_render_cpp --> n_include_ithaca_gui_app_h
     n_tests_view3d_test_render_cpp --> n_include_ithaca_io_image_h

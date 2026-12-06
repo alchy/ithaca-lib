@@ -164,7 +164,7 @@ flowchart LR
     n_view3d_tests -->|1| n_io
     n_view3d_tests -->|2| n_view
     n_view3d_tests -->|1| n_view3d
-    n_view3d_tests -->|3| n_view3d_core
+    n_view3d_tests -->|4| n_view3d_core
     n_view3d_core -->|1| n_view
     n_view3d_core_tests -->|9| n_view3d_core
     n_workflow -->|7| n_artifact

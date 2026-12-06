@@ -45,6 +45,7 @@ flowchart LR
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_picking_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_stereo_h
     n_tests_view3d_test_input_cpp --> n_include_ithaca_view3d_picking_h
+    n_tests_view3d_test_input_cpp --> n_include_ithaca_view3d_stereo_h
     n_tests_view3d_test_render_cpp --> n_include_ithaca_view3d_stereo_h
     n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view3d_camera_h
     n_tests_view3d_core_example_view3d_cpp --> n_include_ithaca_view3d_camera_h

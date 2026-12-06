@@ -76,6 +76,9 @@ struct Log {
     std::vector<ithaca::view3d::ViewportEvents> events;
     ithaca::view3d::OrbitCamera camera;
     ithaca::view3d::Viewport* viewport = nullptr;
+    ithaca::gui::AppServices* services = nullptr;
+    bool apply_drag = false;                       // true = aplikace zapise polohu z tahu do svych bodu
+    std::vector<ithaca::view3d::PointMarker>* points = nullptr;   // body aplikace (pro kontrolu)
 };
 
 // Aplikace: jeden viewport v kViewBox, ve kterem je cervena sit `quad` a body `points`.
@@ -94,11 +97,24 @@ public:
         (void)viewport_.addMesh(mesh, style);
         viewport_.setBackground({0.f, 0.f, 0.f, 1.f});
         log_.viewport = &viewport_;
+        log_.services = &services;
+        log_.points = &points_;
     }
-    ~App() override { log_.viewport = nullptr; }
+    ~App() override {
+        log_.viewport = nullptr;
+        log_.services = nullptr;
+        log_.points = nullptr;
+    }
     void draw(ithaca::view::Ui& ui) override {
         viewport_.setPoints(points_.data(), points_.size());
-        log_.events.push_back(viewport_.draw(ui, "view", kViewBox, log_.camera));
+        const ithaca::view3d::ViewportEvents events = viewport_.draw(ui, "view", kViewBox, log_.camera);
+        // Jako editor: viewport data nemeni, novou polohu zapise aplikace.
+        if (log_.apply_drag && events.dragging) {
+            for (ithaca::view3d::PointMarker& point : points_) {
+                if (point.id == events.drag_point) point.position = events.drag_position;
+            }
+        }
+        log_.events.push_back(events);
     }
 
 private:

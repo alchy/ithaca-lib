@@ -14,6 +14,7 @@
 #include <ithaca/io/image.h>
 #include <ithaca/view3d/stereo.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <memory>
 
@@ -139,6 +140,98 @@ TEST_CASE("viewport: render do obrazku - jedno oko a split-screen se dvema polov
     CHECK(log.viewport->renderToImage(0, 10, log.camera).error().code == ErrorCode::InvalidArgument);
 
     // Unik zdroju: po zavreni nic nezustalo (sit, cil viewportu, obrazek cile).
+    const render::RendererStats stats = host->close();
+    CHECK(stats.meshes == 0);
+    CHECK(stats.targets == 0);
+    CHECK(stats.textures == 0);
+}
+
+TEST_CASE("viewport ve skrytem okne: tah bodu zmeni jeho polohu, deformace site a textura se projevi v pixelech") {
+    view3d_test::TempDir dir;
+    view3d_test::Log log;
+    log.apply_drag = true;
+    view3d_test::Quad quad(0.03f, 0.f, 0.f);
+    view3d::PointMarker anchor;
+    anchor.id = 9;
+    anchor.position = {0.f, 0.f, 0.05f};
+    Result<std::unique_ptr<gui::AppHost>> opened = gui::AppHost::open(view3d_test::testSpec(dir, false), [&](gui::AppServices& services) {
+        return std::make_unique<view3d_test::App>(services, log, quad, std::vector<view3d::PointMarker>{anchor});
+    });
+    REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+    std::unique_ptr<gui::AppHost> host = opened.take();
+
+    // 1. Tah bodu mysi (okno se skutecnym meritkem pixelu): aplikace zapise novou polohu.
+    const view::Vec center{200.f, 150.f};
+    host->injectMouseMove(center);
+    host->frame();
+    host->frame();
+    CHECK(log.events.back().hovered_point == 9);
+    host->injectMouseButton(view::MouseLeft, true);
+    host->frame();
+    for (int step = 1; step <= 4; ++step) {
+        host->injectMouseMove({center.x + 10.f * static_cast<float>(step), center.y - 5.f * static_cast<float>(step)});
+        host->frame();
+    }
+    host->injectMouseButton(view::MouseLeft, false);
+    host->frame();
+    REQUIRE(log.points != nullptr);
+    const view3d::Vec3 moved = (*log.points)[0].position;
+    CHECK(moved.x > 0.03f);                            // vpravo (+X)
+    CHECK(moved.y > 0.01f);                            // nahoru (+Y)
+    // Bod jde na nove poloze znovu najit mysi.
+    host->injectMouseMove({center.x + 40.f, center.y - 20.f});
+    host->frame();
+    host->frame();
+    CHECK(log.events.back().hovered_point == 9);
+
+    // 2. Deformace: nove polohy site (bez nove topologie) posunou cerveny ctverec doprava.
+    const Result<io::Image> before = log.viewport->renderToImage(200, 150, log.camera);
+    REQUIRE(before.ok());
+    const Centroid c0 = redCentroid(before.value(), 0, 0, 200, 150);
+    float shifted[12];
+    for (int i = 0; i < 12; ++i) shifted[i] = quad.positions[i] + (i % 3 == 0 ? 0.05f : 0.f);
+    CHECK(log.viewport->updatePositions(1, shifted, 4).ok());
+    CHECK(log.viewport->updatePositions(1, shifted, 3).code == ErrorCode::InvalidArgument);
+    CHECK(log.viewport->updatePositions(77, shifted, 4).code == ErrorCode::NotFound);
+    const Result<io::Image> after = log.viewport->renderToImage(200, 150, log.camera);
+    REQUIRE(after.ok());
+    const Centroid c1 = redCentroid(after.value(), 0, 0, 200, 150);
+    REQUIRE(c0.count > 20);
+    REQUIRE(c1.count > 20);
+    CHECK(c1.x - c0.x > 10.f);
+
+    // 3. Textura pres view::ImageId: leva pulka zelena, prava modra (UV po rozich na ctverci).
+    io::Image two = io::makeImage(2, 1, io::PixelFormat::Rgba8);
+    const uint8_t texels[8] = {0, 255, 0, 255, 0, 0, 255, 255};
+    std::copy(texels, texels + 8, two.pixels.begin());
+    REQUIRE(log.services != nullptr);
+    const Result<view::ImageId> image = log.services->images().create(two);
+    REQUIRE(image.ok());
+    view3d::MeshStyle textured;
+    textured.shading = view3d::Shading::Textured;
+    textured.color = {1.f, 1.f, 1.f, 1.f};
+    textured.texture = image.value();
+    // Nova vrstva s UV: u roste zleva doprava pres ctverec.
+    const float uv[12] = {0.f, 0.5f, 1.f, 0.5f, 1.f, 0.5f, 0.f, 0.5f, 1.f, 0.5f, 0.f, 0.5f};
+    view3d::MeshView mesh;
+    mesh.positions = quad.positions;
+    mesh.vertex_count = 4;
+    mesh.triangles = quad.triangles;
+    mesh.triangle_count = 2;
+    mesh.uv_per_corner = uv;
+    log.viewport->setVisible(1, false);
+    const Result<view3d::LayerId> layer = log.viewport->addMesh(mesh, textured);
+    REQUIRE(layer.ok());
+    const Result<io::Image> tex = log.viewport->renderToImage(200, 150, log.camera);
+    REQUIRE(tex.ok());
+    auto pixel = [&](int x, int y) { return &tex.value().pixels[static_cast<size_t>(y) * static_cast<size_t>(tex.value().stride) + static_cast<size_t>(x) * 4u]; };
+    // Ctverec 0.06 m ve vzdalenosti 0.6 m zabira asi 31 pixelu kolem stredu (100, 75).
+    CHECK(pixel(90, 75)[1] > 100);                     // leva cast: zelena prevazuje
+    CHECK(pixel(90, 75)[1] > pixel(90, 75)[2]);
+    CHECK(pixel(110, 75)[2] > 100);                    // prava cast: modra prevazuje
+    CHECK(pixel(110, 75)[2] > pixel(110, 75)[1]);
+    log.viewport->removeMesh(layer.value());
+
     const render::RendererStats stats = host->close();
     CHECK(stats.meshes == 0);
     CHECK(stats.targets == 0);

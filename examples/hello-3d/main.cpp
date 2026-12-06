@@ -7,8 +7,8 @@
 //   * sit elipsoidu s UV PO ROZICH: sev textury (u = 0 / 1) lezi na sdilenych vrcholech, ktere maji
 //     v sousednich trojuhelnicich jine UV - data site se kvuli svu nezdvojuji;
 //   * dratovy prekryv zap / vyp, stinovani / textura, perspektiva / ortografie;
-//   * kotvy jako body s RUZNYM omezenim tahu: po povrchu site, po svisle ose, v rovine Y/Z, v rovine
-//     obrazu. Viewport vraci novou polohu, ukazka ji zapise do svych dat (viewport data nemeni);
+//   * kotvy jako body s RUZNYM omezenim tahu: tri po povrchu site (brada, nos, tvar), po svisle ose,
+//     v rovine Y/Z, v rovine obrazu. Viewport vraci novou polohu, ukazka ji zapise do svych dat (viewport data nemeni);
 //   * krivka (rez hlavou ve vysce brady) a volitelna deformace site kazdy snimek;
 //   * split-screen stereo (leve | prave oko) s posuvniky roztece, konvergence, prohozeni oci a
 //     pomeru stran poloviny.
@@ -173,8 +173,10 @@ public:
         side_plane.kind = view3d::DragKind::Plane;
         side_plane.axis = {1.f, 0.f, 0.f};                   // rovina Y/Z
         anchors_.push_back({3, "ear (plane Y/Z)", on_surface(0.f, 1.5708f), side_plane, {0.5f, 0.7f, 1.f, 1.f}});
-        anchors_.push_back({4, "nose (screen)", on_surface(0.05f, 0.f) + view3d::Vec3{0.f, 0.f, 0.02f}, view3d::DragRule{},
-                            {1.f, 0.45f, 0.6f, 1.f}});
+        anchors_.push_back({4, "nose", on_surface(0.05f, 0.f), view3d::slideOnMesh(head_.ref()), {1.f, 0.45f, 0.6f, 1.f}});
+        anchors_.push_back({5, "cheek", on_surface(-0.35f, 0.75f), view3d::slideOnMesh(head_.ref()), {0.95f, 0.6f, 0.3f, 1.f}});
+        anchors_.push_back({6, "temple (screen)", on_surface(0.45f, 1.1f) + view3d::Vec3{0.02f, 0.f, 0.f}, view3d::DragRule{},
+                            {0.8f, 0.55f, 1.f, 1.f}});
 
         camera_.yaw = 0.55f;
         camera_.pitch = 0.18f;
@@ -316,7 +318,7 @@ private:
     view3d::StereoParams stereo_;
     int                 mode_ = 0;
     bool                wireframe_ = true;
-    bool                textured_ = false;
+    bool                textured_ = true;
     bool                animate_ = false;
     uint32_t            selected_ = 0;
     uint64_t            frame_ = 0;

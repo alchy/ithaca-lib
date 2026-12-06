@@ -7,6 +7,7 @@
 
 #include <ithaca/gui/app.h>
 #include <ithaca/view3d/picking.h>
+#include <ithaca/view3d/stereo.h>
 
 #include <cmath>
 #include <memory>
@@ -180,4 +181,38 @@ TEST_CASE("viewport: tah mimo body otoci kamerou, kolecko priblizi, klik na povr
     host->frame();
     CHECK(log.camera.distance < before);
     CHECK(log.events.back().camera_changed);
+}
+
+TEST_CASE("viewport: ve split-screen se vybira v oku, nad jehoz polovinou je mys") {
+    view3d_test::TempDir dir;
+    view3d_test::Log log;
+    view3d_test::Quad quad(0.1f, 0.f, -0.05f);
+    const view3d::Vec3 target{0.03f, 0.02f, 0.1f};       // pred rovinou konvergence: v ocich jinde
+    auto host = open(dir, log, quad, {marker(5, target)});
+    view3d::StereoParams params;
+    params.mode = view3d::StereoMode::SideBySide;
+    log.viewport->setStereo(params);
+
+    // Obraz bodu v pravem oku (prava polovina boxu 400 x 300 bodu).
+    const view3d::CameraMatrices center = view3d::matrices(log.camera, view3d::eyeAspect(400.f / 300.f, params));
+    view3d::EyeView eyes[2];
+    REQUIRE(view3d::stereoEyes(center, params, eyes) == 2);
+    float x01 = 0.f;
+    float y01 = 0.f;
+    float depth = 0.f;
+    REQUIRE(view3d::project(eyes[1].camera, target, x01, y01, depth));
+    const view::Vec right_eye{200.f + x01 * 200.f, y01 * 300.f};
+    host->injectMouseMove(right_eye);
+    host->frame();
+    host->frame();
+    CHECK(log.events.back().eye_under_mouse == 1);
+    CHECK(log.events.back().hovered_point == 5);
+
+    // Tentyz bod v levem oku lezi jinde (paralaxa) a take jde vybrat.
+    REQUIRE(view3d::project(eyes[0].camera, target, x01, y01, depth));
+    host->injectMouseMove({x01 * 200.f, y01 * 300.f});
+    host->frame();
+    host->frame();
+    CHECK(log.events.back().eye_under_mouse == -1);
+    CHECK(log.events.back().hovered_point == 5);
 }
