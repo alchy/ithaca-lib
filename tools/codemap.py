@@ -53,7 +53,8 @@ PALETTE = [
 MAX_FUNCTIONS_IN_NODE = 8
 C_KEYWORDS = {"if", "for", "while", "switch", "return", "sizeof", "else", "catch", "do", "case", "defined", "alignof"}
 
-RE_C_INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
+# Uvozovky i lomene zavorky: hlavicky knihovny se vkladaji jako <ithaca/log/log.h>.
+RE_C_INCLUDE = re.compile(r'^\s*#\s*include\s+["<]([^">]+)[">]')
 RE_C_FUNCTION = re.compile(
     r"^\s{0,4}(?!#)(?:[\w:<>,\*&~\[\]]+\s+)+\*?&?((?:\w+::)*~?\w+)\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?(?:override\s*)?(?:=\s*0\s*)?[;{]?\s*$"
 )
@@ -334,6 +335,8 @@ def lint(root, depth, exclude, layers):
             if name in known:
                 warnings.append(f"{f.as_posix()}: @depends uvadi '{name}', ale soubor ji nepouziva")
         allowed = layers.get(component[f]) if layers else None
+        if layers and allowed is None:
+            errors.append(f"{f.as_posix()}: komponenta '{component[f]}' neni v pravidlech vrstev (--layers)")
         if allowed is not None:
             for name in sorted((declared | used[f]) - set(allowed) - {component[f]}):
                 errors.append(f"{f.as_posix()}: komponenta '{component[f]}' nesmi zaviset na '{name}' (pravidla vrstev)")

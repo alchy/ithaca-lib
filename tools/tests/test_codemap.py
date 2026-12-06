@@ -57,6 +57,14 @@ class CodemapTest(unittest.TestCase):
         errors, _ = codemap.lint(self.root, 2, EXCLUDE, {"gui": [], "core": []})
         self.assertTrue(any("pravidla vrstev" in e for e in errors))
 
+    def test_angle_include_creates_edge_and_missing_layer_is_error(self):
+        write(self.root, "src/gui/page.cpp",
+              "// @component gui\n// @purpose Stranka.\n// @depends -\n#include <core/log.h>\n#include <vector>\n")
+        errors, _ = codemap.lint(self.root, 2, EXCLUDE, {})
+        self.assertTrue(any("page.cpp" in e and "'core'" in e for e in errors))
+        errors, _ = codemap.lint(self.root, 2, EXCLUDE, {"core": []})
+        self.assertTrue(any("neni v pravidlech vrstev" in e for e in errors))
+
     def test_indented_example_is_not_a_header(self):
         self.assertEqual(codemap.parse_header(["    @component gui", "text"]), {})
 
