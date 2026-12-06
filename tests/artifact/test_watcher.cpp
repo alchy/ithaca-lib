@@ -10,7 +10,10 @@
 #include <ithaca/io/mem_vfs.h>
 #include <ithaca/io/native_vfs.h>
 
+#include <atomic>
 #include <chrono>
+#include <cstdint>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -249,4 +252,138 @@ TEST_CASE("watcher: poll neblokuje a zanik s bezicim vlaknem je cisty") {
         const auto elapsed = std::chrono::steady_clock::now() - start;
         CHECK(elapsed < std::chrono::milliseconds(200));
     }   // destruktor zastavi vlakno; 50x za sebou odhali zaseknuti
+}
+
+// ---- cteni hlavicky jen pri zmene souboru -----------------------------------------------------
+
+namespace {
+
+// Obal nad MemVfs, ktery pocita otevreni souboru pro cteni (= cteni hlavicky).
+class CountingVfs final : public io::Vfs {
+public:
+    explicit CountingVfs(io::MemVfs& inner) : inner_(inner) {}
+
+    int reads() const { return reads_.load(); }
+
+    io::Stat stat(const std::string& path) override { return inner_.stat(path); }
+    std::vector<io::DirEntry> list(const std::string& dir) override { return inner_.list(dir); }
+    std::shared_ptr<io::IFileHandle> openRead(const std::string& path, std::string* err) override {
+        ++reads_;
+        return inner_.openRead(path, err);
+    }
+    std::unique_ptr<io::IFileWriter> openWrite(const std::string& path, std::string* err) override { return inner_.openWrite(path, err); }
+    bool makeDirs(const std::string& dir) override { return inner_.makeDirs(dir); }
+    bool remove(const std::string& path) override { return inner_.remove(path); }
+    std::string parent(const std::string& path) override { return inner_.parent(path); }
+    std::string filename(const std::string& path) override { return inner_.filename(path); }
+    std::string join(const std::string& dir, const std::string& name) override { return inner_.join(dir, name); }
+    std::string normalize(const std::string& path) override { return inner_.normalize(path); }
+    bool isUnder(const std::string& root, const std::string& path) override { return inner_.isUnder(root, path); }
+    std::string cwd() override { return inner_.cwd(); }
+
+private:
+    io::MemVfs&      inner_;
+    std::atomic<int> reads_{0};
+};
+
+}  // namespace
+
+TEST_CASE("watcher: hlavicka se cte jen kdyz se zmenila velikost nebo cas souboru (a po dobu ustaleni)") {
+    io::MemVfs disk;
+    CountingVfs vfs(disk);
+    const std::string path = "/p/a.artifact.json";
+    REQUIRE(artifact::write(disk, path, stepHeader(1)).ok());
+
+    std::atomic<uint64_t> now_ms{1000};
+    artifact::Watcher watcher(vfs, kNeverMs, [&now_ms] { return now_ms.load(); });
+    // Pozn.: po watch() udela jeden pruchod i pracovni vlakno (nevime presne kdy), proto test
+    // pocita cteni jen v mistech, kde na tom nezalezi.
+    watcher.watch(path);
+    watcher.scanNow();
+    REQUIRE(drain(watcher).size() == 1u);
+
+    // Doba ustaleni: po zmene se hlavicka cte pri kazdem dotazu (pojistka proti hrubemu casu souboru).
+    const int before = vfs.reads();
+    watcher.scanNow();
+    CHECK(vfs.reads() > before);
+    now_ms += artifact::Watcher::kSettleMs - 1;
+    const int still_settling = vfs.reads();
+    watcher.scanNow();
+    CHECK(vfs.reads() > still_settling);
+
+    // Po ustaleni se nezmeneny soubor necte vubec - at se pta kdokoli a kolikrat chce.
+    now_ms += 1;
+    watcher.scanNow();   // pripadny rozbehnuty pruchod pracovniho vlakna tim dobehl
+    const int settled = vfs.reads();
+    for (int i = 0; i < 100; ++i) watcher.scanNow();
+    CHECK(vfs.reads() == settled);
+    CHECK(drain(watcher).empty());
+
+    // Zmena souboru: cte se znovu a zmena se ohlasi.
+    REQUIRE(artifact::write(disk, path, stepHeader(2)).ok());
+    watcher.scanNow();
+    CHECK(vfs.reads() > settled);
+    const std::vector<artifact::Change> changes = drain(watcher);
+    REQUIRE(changes.size() == 1u);
+    CHECK(changes[0].header.revision == 2u);
+
+    // Poskozeny soubor se po ustaleni take necte znovu a hlasi se jednou.
+    disk.addText(path, "{ broken");
+    watcher.scanNow();
+    REQUIRE(drain(watcher).size() == 1u);
+    now_ms += artifact::Watcher::kSettleMs;
+    watcher.scanNow();
+    const int broken_settled = vfs.reads();
+    for (int i = 0; i < 20; ++i) watcher.scanNow();
+    CHECK(vfs.reads() == broken_settled);
+    CHECK(drain(watcher).empty());
+}
+
+TEST_CASE("watcher: zmena ve stejnem tiku casu souboru a se stejnou velikosti se v dobe ustaleni neprehledne") {
+    // Soubor, jehoz stat se pri prepisu nezmeni (hruby cas souboru, stejna velikost): obal
+    // vraci porad stejny cas zmeny.
+    class CoarseTimeVfs final : public io::Vfs {
+    public:
+        explicit CoarseTimeVfs(io::MemVfs& inner) : inner_(inner) {}
+        io::Stat stat(const std::string& path) override {
+            io::Stat result = inner_.stat(path);
+            if (result.kind == io::FileKind::File) result.mtime_ns = 42;
+            return result;
+        }
+        std::vector<io::DirEntry> list(const std::string& dir) override { return inner_.list(dir); }
+        std::shared_ptr<io::IFileHandle> openRead(const std::string& path, std::string* err) override { return inner_.openRead(path, err); }
+        std::unique_ptr<io::IFileWriter> openWrite(const std::string& path, std::string* err) override { return inner_.openWrite(path, err); }
+        bool makeDirs(const std::string& dir) override { return inner_.makeDirs(dir); }
+        bool remove(const std::string& path) override { return inner_.remove(path); }
+        std::string parent(const std::string& path) override { return inner_.parent(path); }
+        std::string filename(const std::string& path) override { return inner_.filename(path); }
+        std::string join(const std::string& dir, const std::string& name) override { return inner_.join(dir, name); }
+        std::string normalize(const std::string& path) override { return inner_.normalize(path); }
+        bool isUnder(const std::string& root, const std::string& path) override { return inner_.isUnder(root, path); }
+        std::string cwd() override { return inner_.cwd(); }
+
+    private:
+        io::MemVfs& inner_;
+    };
+
+    io::MemVfs disk;
+    CoarseTimeVfs vfs(disk);
+    const std::string path = "/p/a.artifact.json";
+    REQUIRE(artifact::write(disk, path, stepHeader(1)).ok());
+    const uint64_t size_before = disk.stat(path).size;
+
+    std::atomic<uint64_t> now_ms{1000};
+    artifact::Watcher watcher(vfs, kNeverMs, [&now_ms] { return now_ms.load(); });
+    watcher.watch(path);
+    watcher.scanNow();
+    REQUIRE(drain(watcher).size() == 1u);
+
+    // Druha revize hned po prvni: stejna velikost hlavicky, stejny (hruby) cas.
+    REQUIRE(artifact::write(disk, path, stepHeader(2)).ok());
+    REQUIRE(disk.stat(path).size == size_before);
+    now_ms += 500;
+    watcher.scanNow();
+    const std::vector<artifact::Change> changes = drain(watcher);
+    REQUIRE(changes.size() == 1u);
+    CHECK(changes[0].header.revision == 2u);
 }

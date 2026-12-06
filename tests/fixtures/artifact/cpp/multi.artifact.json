@@ -1,0 +1,46 @@
+{
+  "artifact": 1,
+  "format": "ithaca-fixture-multi",
+  "version": 1,
+  "revision": 3,
+  "status": "final",
+  "updated": "2026-12-06T12:00:00Z",
+  "fingerprint": "r3-d4eb64fc",
+  "producer": {
+    "app": "ithaca-fixtures",
+    "lib": "fixture",
+    "module": "fixture",
+    "module_version": "1.0.0"
+  },
+  "inputs": [],
+  "files": [
+    {
+      "bytes": 117,
+      "fingerprint": "41253daa",
+      "key": "mesh-v1",
+      "name": "mesh",
+      "path": "multi.r1.mesh.msgpack"
+    },
+    {
+      "bytes": 93,
+      "fingerprint": "e35b727b",
+      "name": "weights",
+      "path": "multi.r3.weights.msgpack"
+    },
+    {
+      "bytes": 12,
+      "fingerprint": "b9f03d2b",
+      "name": "preview",
+      "path": "multi.r1.preview.png"
+    },
+    {
+      "bytes": 15,
+      "fingerprint": "2c0bda2b",
+      "name": "notes",
+      "path": "multi.r2.notes.txt"
+    }
+  ],
+  "data": {
+    "step": 3
+  }
+}
