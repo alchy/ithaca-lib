@@ -12,12 +12,12 @@ flowchart LR
     n_audio_tests["<b>audio-tests</b><br/>3 souboru"]:::c5
     n_audio_port["<b>audio_port</b><br/>3 souboru"]:::c6
     n_audio_port_tests["<b>audio_port-tests</b><br/>1 souboru"]:::c7
-    n_cmake_tests["<b>cmake-tests</b><br/>8 souboru"]:::c8
+    n_cmake_tests["<b>cmake-tests</b><br/>11 souboru"]:::c8
     n_core["<b>core</b><br/>3 souboru"]:::c9
     n_core_tests["<b>core-tests</b><br/>3 souboru"]:::c10
     n_examples["<b>examples</b><br/>7 souboru"]:::c11
-    n_gui["<b>gui</b><br/>17 souboru"]:::c12
-    n_gui_tests["<b>gui-tests</b><br/>7 souboru"]:::c13
+    n_gui["<b>gui</b><br/>19 souboru"]:::c12
+    n_gui_tests["<b>gui-tests</b><br/>11 souboru"]:::c13
     n_hooks["<b>hooks</b><br/>6 souboru"]:::c14
     n_hooks_tests["<b>hooks-tests</b><br/>4 souboru"]:::c15
     n_io["<b>io</b><br/>26 souboru"]:::c16
@@ -45,12 +45,12 @@ flowchart LR
     n_tools_tests["<b>tools/tests</b><br/>1 souboru"]:::c38
     n_util["<b>util</b><br/>20 souboru"]:::c39
     n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c40
-    n_view["<b>view</b><br/>10 souboru"]:::c41
-    n_view_tests["<b>view-tests</b><br/>7 souboru"]:::c42
+    n_view["<b>view</b><br/>12 souboru"]:::c41
+    n_view_tests["<b>view-tests</b><br/>8 souboru"]:::c42
     n_view3d["<b>view3d</b><br/>2 souboru"]:::c43
     n_view3d_tests["<b>view3d-tests</b><br/>3 souboru"]:::c44
-    n_view3d_core["<b>view3d_core</b><br/>4 souboru"]:::c45
-    n_view3d_core_tests["<b>view3d_core-tests</b><br/>4 souboru"]:::c46
+    n_view3d_core["<b>view3d_core</b><br/>5 souboru"]:::c45
+    n_view3d_core_tests["<b>view3d_core-tests</b><br/>5 souboru"]:::c46
     n_workflow["<b>workflow</b><br/>10 souboru"]:::c47
     n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c48
     n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c49
@@ -66,7 +66,7 @@ flowchart LR
     n_audio_tests -->|5| n_audio
     n_audio_tests -->|3| n_audio_port
     n_audio_port_tests -->|3| n_audio_port
-    n_cmake_tests -->|2| n_core
+    n_cmake_tests -->|3| n_core
     n_core_tests -->|4| n_core
     n_examples -->|4| n_artifact
     n_examples -->|3| n_gui
@@ -83,13 +83,14 @@ flowchart LR
     n_gui -->|4| n_log
     n_gui -->|2| n_render
     n_gui -->|4| n_render_api
-    n_gui -->|6| n_util
+    n_gui -->|7| n_util
     n_gui -->|19| n_view
-    n_gui_tests -->|10| n_gui
-    n_gui_tests -->|1| n_hooks
+    n_gui_tests -->|16| n_gui
+    n_gui_tests -->|2| n_hooks
     n_gui_tests -->|4| n_io
-    n_gui_tests -->|2| n_testkit
-    n_gui_tests -->|8| n_view
+    n_gui_tests -->|4| n_testkit
+    n_gui_tests -->|1| n_util
+    n_gui_tests -->|18| n_view
     n_gui_tests -->|1| n_view_tests
     n_hooks -->|1| n_core
     n_hooks_tests -->|1| n_core
@@ -138,6 +139,7 @@ flowchart LR
     n_testkit -->|1| n_io
     n_testkit -->|1| n_render_api
     n_testkit -->|1| n_tasks
+    n_testkit -->|1| n_util
     n_testkit -->|5| n_view
     n_testkit -->|3| n_workflow
     n_testkit_tests -->|2| n_hooks
@@ -151,22 +153,22 @@ flowchart LR
     n_util_tests -->|15| n_util
     n_view -->|3| n_hooks
     n_view_tests -->|6| n_hooks
-    n_view_tests -->|6| n_testkit
-    n_view_tests -->|17| n_view
+    n_view_tests -->|8| n_testkit
+    n_view_tests -->|20| n_view
     n_view3d -->|1| n_core
     n_view3d -->|2| n_gui
     n_view3d -->|1| n_io
     n_view3d -->|1| n_log
-    n_view3d -->|1| n_render_api
+    n_view3d -->|2| n_render_api
     n_view3d -->|4| n_view
-    n_view3d -->|4| n_view3d_core
+    n_view3d -->|5| n_view3d_core
     n_view3d_tests -->|3| n_gui
     n_view3d_tests -->|1| n_io
     n_view3d_tests -->|2| n_view
     n_view3d_tests -->|1| n_view3d
     n_view3d_tests -->|4| n_view3d_core
-    n_view3d_core -->|1| n_view
-    n_view3d_core_tests -->|9| n_view3d_core
+    n_view3d_core -->|2| n_view
+    n_view3d_core_tests -->|10| n_view3d_core
     n_workflow -->|7| n_artifact
     n_workflow -->|5| n_core
     n_workflow -->|6| n_io
@@ -243,12 +245,12 @@ flowchart LR
 | `audio-tests` | 3 | [audio-tests.md](audio-tests.md) |
 | `audio_port` | 3 | [audio_port.md](audio_port.md) |
 | `audio_port-tests` | 1 | [audio_port-tests.md](audio_port-tests.md) |
-| `cmake-tests` | 8 | [cmake-tests.md](cmake-tests.md) |
+| `cmake-tests` | 11 | [cmake-tests.md](cmake-tests.md) |
 | `core` | 3 | [core.md](core.md) |
 | `core-tests` | 3 | [core-tests.md](core-tests.md) |
 | `examples` | 7 | [examples.md](examples.md) |
-| `gui` | 17 | [gui.md](gui.md) |
-| `gui-tests` | 7 | [gui-tests.md](gui-tests.md) |
+| `gui` | 19 | [gui.md](gui.md) |
+| `gui-tests` | 11 | [gui-tests.md](gui-tests.md) |
 | `hooks` | 6 | [hooks.md](hooks.md) |
 | `hooks-tests` | 4 | [hooks-tests.md](hooks-tests.md) |
 | `io` | 26 | [io.md](io.md) |
@@ -276,12 +278,12 @@ flowchart LR
 | `tools/tests` | 1 | [tools-tests.md](tools-tests.md) |
 | `util` | 20 | [util.md](util.md) |
 | `util-tests` | 8 | [util-tests.md](util-tests.md) |
-| `view` | 10 | [view.md](view.md) |
-| `view-tests` | 7 | [view-tests.md](view-tests.md) |
+| `view` | 12 | [view.md](view.md) |
+| `view-tests` | 8 | [view-tests.md](view-tests.md) |
 | `view3d` | 2 | [view3d.md](view3d.md) |
 | `view3d-tests` | 3 | [view3d-tests.md](view3d-tests.md) |
-| `view3d_core` | 4 | [view3d_core.md](view3d_core.md) |
-| `view3d_core-tests` | 4 | [view3d_core-tests.md](view3d_core-tests.md) |
+| `view3d_core` | 5 | [view3d_core.md](view3d_core.md) |
+| `view3d_core-tests` | 5 | [view3d_core-tests.md](view3d_core-tests.md) |
 | `workflow` | 10 | [workflow.md](workflow.md) |
 | `workflow-tests` | 8 | [workflow-tests.md](workflow-tests.md) |
 | `wrappers` | 2 | [wrappers.md](wrappers.md) |

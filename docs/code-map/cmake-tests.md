@@ -10,9 +10,12 @@ flowchart LR
         n_tests_cmake_consumer_effects_cpp["<b>effects.cpp</b>"]:::c8
         n_tests_cmake_consumer_main_cpp["<b>main.cpp</b><br/>main()"]:::c8
         n_tests_cmake_consumer_plugin_piano_cpp["<b>plugin_piano.cpp</b>"]:::c8
+        n_tests_cmake_gui_app_lib_cpp["<b>gui_app_lib.cpp</b>"]:::c8
+        n_tests_cmake_gui_app_lib_h["<b>gui_app_lib.h</b><br/>guiAppLibValue()"]:::c8
         n_tests_cmake_item_alpha_cpp["<b>item_alpha.cpp</b>"]:::c8
         n_tests_cmake_item_beta_two_cpp["<b>item_beta_two.cpp</b>"]:::c8
         n_tests_cmake_registry_demo_h["<b>registry_demo.h</b><br/>Entry<br/>installAll()<br/>entries()<br/>installNone()"]:::c8
+        n_tests_cmake_test_cmake_gui_app_cpp["<b>test_cmake_gui_app.cpp</b>"]:::c8
         n_tests_cmake_test_cmake_helpers_cpp["<b>test_cmake_helpers.cpp</b><br/>check()<br/>main()"]:::c8
     end
     subgraph n_sg_core["core"]
@@ -22,8 +25,11 @@ flowchart LR
     n_tests_cmake_consumer_main_cpp --> n_include_ithaca_core_version_h
     n_tests_cmake_consumer_main_cpp --> n_tests_cmake_consumer_consumer_h
     n_tests_cmake_consumer_plugin_piano_cpp --> n_tests_cmake_consumer_consumer_h
+    n_tests_cmake_gui_app_lib_cpp --> n_tests_cmake_gui_app_lib_h
     n_tests_cmake_item_alpha_cpp --> n_tests_cmake_registry_demo_h
     n_tests_cmake_item_beta_two_cpp --> n_tests_cmake_registry_demo_h
+    n_tests_cmake_test_cmake_gui_app_cpp --> n_include_ithaca_core_version_h
+    n_tests_cmake_test_cmake_gui_app_cpp --> n_tests_cmake_gui_app_lib_h
     n_tests_cmake_test_cmake_helpers_cpp --> n_include_ithaca_core_version_h
     n_tests_cmake_test_cmake_helpers_cpp --> n_tests_cmake_registry_demo_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -85,7 +91,10 @@ flowchart LR
 | `tests/cmake/consumer/effects.cpp` | Efekty ciziho projektu: vsechny prihlasovaci funkce v jedne knihovne. | – | any | – |
 | `tests/cmake/consumer/main.cpp` | Program ciziho projektu: zavola oba generovane registry a vypise poradi. | core | any | `main()` |
 | `tests/cmake/consumer/plugin_piano.cpp` | Modul "piano" ciziho projektu: prihlasovaci funkce ve vlastni knihovne. | – | any | – |
+| `tests/cmake/gui_app_lib.cpp` | Mala knihovna aplikace nad ithaca::gui pro zkousku ithaca_add_executable(GUI) bez varovani linkeru. | – | – | – |
+| `tests/cmake/gui_app_lib.h` | Rozhrani male knihovny aplikace pro zkousku ithaca_add_executable(GUI). | – | – | `guiAppLibValue()` |
 | `tests/cmake/item_alpha.cpp` | Polozka "alpha" prikladu registru: prihlasovaci funkce ve vlastni knihovne. | – | any | – |
 | `tests/cmake/item_beta_two.cpp` | Polozka "beta-two" prikladu registru: jmeno s pomlckou se v C++ pise s podtrzitkem. | – | any | – |
 | `tests/cmake/registry_demo.h` | Typy a deklarace maleho prikladu pro test funkce CMake ithaca_generate_registry. | – | any | `Entry`, `installAll()`, `entries()`, `installNone()` |
+| `tests/cmake/test_cmake_gui_app.cpp` | Program sestaveny pres ithaca_add_executable(GUI DEPS <knihovna nad ithaca::gui>): linkuje se bez zdvojenych knihoven. | core | – | – |
 | `tests/cmake/test_cmake_helpers.cpp` | Test pomocnych funkci CMake: program postaveny pres ithaca_add_executable overi generovany registr (poradi, tabulka, prazdny registr). | core | any | `check()`, `main()` |

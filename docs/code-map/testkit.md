@@ -25,6 +25,8 @@ flowchart LR
     subgraph n_sg_gui_tests["gui-tests"]
         n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c13
         n_tests_gui_test_images_cpp["test_images.cpp"]:::c13
+        n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c13
+        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c13
     end
     subgraph n_sg_hooks["hooks"]
         n_include_ithaca_hooks_command_h["command.h"]:::c14
@@ -54,6 +56,9 @@ flowchart LR
         n_tests_testkit_test_golden_cpp["test_golden.cpp"]:::c35
         n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c35
     end
+    subgraph n_sg_util["util"]
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c39
+    end
     subgraph n_sg_view["view"]
         n_include_ithaca_view_canvas_h["canvas.h"]:::c41
         n_include_ithaca_view_dialogs_h["dialogs.h"]:::c41
@@ -64,6 +69,7 @@ flowchart LR
     subgraph n_sg_view_tests["view-tests"]
         n_tests_view_example_view_cpp["example_view.cpp"]:::c42
         n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c42
+        n_tests_view_test_music_widgets_cpp["test_music_widgets.cpp"]:::c42
         n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c42
     end
     subgraph n_sg_workflow["workflow"]
@@ -87,6 +93,7 @@ flowchart LR
     n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_hooks_jobs_h
     n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_testkit_probe_canvas_h
     n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_testkit_transcript_h
+    n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_util_i18n_h
     n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_view_ui_h
     n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_artifact_artifact_h
     n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_artifact_watcher_h
@@ -101,6 +108,8 @@ flowchart LR
     n_include_ithaca_testkit_transcript_h --> n_include_ithaca_view_style_h
     n_tests_gui_gui_test_app_h --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_gui_test_images_cpp --> n_include_ithaca_testkit_fake_renderer_h
+    n_tests_gui_test_last_box_cpp --> n_include_ithaca_testkit_fake_hooks_h
+    n_tests_gui_test_status_texts_cpp --> n_include_ithaca_testkit_recording_ui_h
     n_tests_hooks_example_hooks_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_hooks_test_jobs_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_hooks_test_params_cpp --> n_include_ithaca_testkit_fake_hooks_h
@@ -114,6 +123,8 @@ flowchart LR
     n_tests_view_example_view_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_view_example_view_cpp --> n_include_ithaca_testkit_recording_ui_h
     n_tests_view_test_canvas_cpp --> n_include_ithaca_testkit_probe_canvas_h
+    n_tests_view_test_music_widgets_cpp --> n_include_ithaca_testkit_probe_canvas_h
+    n_tests_view_test_music_widgets_cpp --> n_include_ithaca_testkit_recording_ui_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_golden_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_recording_ui_h
@@ -177,7 +188,7 @@ flowchart LR
 | `include/ithaca/testkit/fake_renderer.h` | Falesny renderer pro testy bez okna: zaznamenava volani a drzi pixely textur v pameti. | render_api | gui | `FakeRenderer`, `count()`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `createMesh()`, `updateMeshPositions()`, `destroyMesh()`, `drawMesh()`, `drawPoints()`, `drawLines()`, `setViewport()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `endTarget()`, `readTarget()`, `beginFrame()`, `note()` |
 | `include/ithaca/testkit/golden.h` | Golden testy: porovnani textoveho prepisu s ulozenym souborem a jeho pregenerovani. | – | any | `GoldenResult`, `goldenUpdateRequested()`, `splitLines()`, `compareGolden()`, `in()` |
 | `include/ithaca/testkit/probe_canvas.h` | Platno pro testy (ProbeCanvas): nic nekresli, pocita volani, hlida konecna cisla a plochu, pise prepis. | view | gui | `ProbeCanvas`, `setSink()`, `reset()`, `tap()`, `line()`, `polyline()`, `fill()`, `rect()`, `frame()`, `disc()`, `circle()`, `triangle()`, `bezier()`, `bezierCubic()`, `arc()`, `gradient()`, `lines()`, `imageTiled()`, `pushClip()`, `popClip()`, `glow()`, `shadow()`, `grain()`, `paper()`, `label()`, `plotFrame()`, `pointer()`, `tapped()`, `dragged()`, `op()`, `note()`, `finite()`, `point()`, `box()`, `roundText()`, `alignText()` |
-| `include/ithaca/testkit/recording_ui.h` | Zapisujici Ui (RecordingUi): prepis volani do textu a skriptovany vstup ("klik na widget s id X"). | view, hooks | gui | `RecordingUi`, `beginFrame()`, `endFrame()`, `transcript()`, `boxOf()`, `canvasOf()`, `tap()`, `pressKey()`, `setFrameTimes()`, `popupOpen()`, `place()`, `cursorPos()`, `setCursorPos()`, `sameLine()`, `sameLineAt()`, `spacing()`, `indent()`, `unindent()`, `available()`, `beginGroup()`, `endGroup()`, `popId()`, `endDisabled()`, `endLocked()`, `endPanel()`, `scrollY()`, `setScrollY()`, `scrollMaxY()`, `setContentHeight()`, `beginPopup()`, `endPopup()`, `closePopup()`, `endModal()`, `menuItem()`, `splitter()`, `textWrapped()`, `eyebrow()`, `hint()`, `tooltip()`, `brand()`, `smallButton()`, `arrowButton()`, `radio()`, `chipRow()`, `chipRowMask()`, `tabBar()`, `segmented()`, `stepTabs()`, `pager()`, `sliderFloat()`, `sliderInt()`, `inputInt()`, `combo()`, `progressBar()`, `lamp()`, `meter()`, `valueField()`, `tableHeader()`, `tableNextRow()`, `tableNextColumn()`, `endTable()`, `itemRow()`, `listClip()`, `logView()`, `canvas()`, `backgroundCanvas()`, `pointer()`, `image()`, `imageButton()`, `prefsSwitch()`, `statusBar()`, `Action`, `Group`, `Container`, `actionName()`, `directionName()`, `stepStateName()`, `itemsText()`, `matches()`, `queue()`, `take()`, `fullId()`, `blocked()`, `stateSuffix()`, `line()`, `findBox()`, `grow()`, `spanWidth()`, `takeBox()`, `widget()`, `takeValue()`, `boolWidget()`, `indexWidget()`, `textLine()`, `rule()`, `pushContainer()`, `popContainer()`, `scrollContainer()`, `resolveColumns()`, `commitCell()`, `prepareCanvas()` |
+| `include/ithaca/testkit/recording_ui.h` | Zapisujici Ui (RecordingUi): prepis volani do textu a skriptovany vstup ("klik na widget s id X"). | view, hooks, util | gui | `RecordingUi`, `beginFrame()`, `endFrame()`, `transcript()`, `boxOf()`, `canvasOf()`, `tap()`, `pressKey()`, `setFrameTimes()`, `popupOpen()`, `place()`, `cursorPos()`, `setCursorPos()`, `sameLine()`, `sameLineAt()`, `spacing()`, `indent()`, `unindent()`, `available()`, `beginGroup()`, `endGroup()`, `popId()`, `endDisabled()`, `endLocked()`, `endPanel()`, `scrollY()`, `setScrollY()`, `scrollMaxY()`, `setContentHeight()`, `beginPopup()`, `endPopup()`, `closePopup()`, `endModal()`, `menuItem()`, `splitter()`, `textWrapped()`, `eyebrow()`, `hint()`, `tooltip()`, `brand()`, `smallButton()`, `arrowButton()`, `radio()`, `chipRow()`, `chipRowMask()`, `tabBar()`, `segmented()`, `stepTabs()`, `pager()`, `sliderFloat()`, `sliderInt()`, `inputInt()`, `combo()`, `progressBar()`, `lamp()`, `meter()`, `valueField()`, `tableHeader()`, `tableNextRow()`, `tableNextColumn()`, `endTable()`, `itemRow()`, `listClip()`, `logView()`, `canvas()`, `backgroundCanvas()`, `pointer()`, `image()`, `imageButton()`, `prefsSwitch()`, `statusBar()`, `Action`, `Group`, `Container`, `actionName()`, `directionName()`, `stepStateName()`, `itemsText()`, `matches()`, `queue()`, `take()`, `fullId()`, `blocked()`, `stateSuffix()`, `line()`, `findBox()`, `grow()`, `spanWidth()`, `takeBox()`, `widget()`, `takeValue()`, `boolWidget()`, `indexWidget()`, `textLine()`, `rule()`, `pushContainer()`, `popContainer()`, `scrollContainer()`, `resolveColumns()`, `commitCell()`, `prepareCanvas()` |
 | `include/ithaca/testkit/step_conformance.h` | Test shody modulu kroku workflow: stav, beh bez okna, vystupy s puvodem, zastarani, stranka bez padu. | core, io, artifact, tasks, workflow | worker | `StepFixture`, `jobs()`, `watcher()`, `context()` |
 | `include/ithaca/testkit/transcript.h` | Pomocnici textoveho prepisu: pevne metriky pisma a jednotny zapis cisel, obdelniku, barev a textu. | view | any | `inkName()`, `fontName()`, `num()`, `quote()`, `paintText()`, `fontText()`, `utf8Length()`, `fakeLineHeight()`, `fakeTextWidth()` |
 | `tests/support/doctest_main.cpp` | Spolecny main() testu: implementace doctestu prelozena jednou pro vsechny testy. | – | – | – |

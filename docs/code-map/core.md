@@ -21,6 +21,7 @@ flowchart LR
     end
     subgraph n_sg_cmake_tests["cmake-tests"]
         n_tests_cmake_consumer_main_cpp["main.cpp"]:::c8
+        n_tests_cmake_test_cmake_gui_app_cpp["test_cmake_gui_app.cpp"]:::c8
         n_tests_cmake_test_cmake_helpers_cpp["test_cmake_helpers.cpp"]:::c8
     end
     subgraph n_sg_core_tests["core-tests"]
@@ -149,6 +150,7 @@ flowchart LR
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_fixture_set_h --> n_include_ithaca_core_result_h
     n_tests_cmake_consumer_main_cpp --> n_include_ithaca_core_version_h
+    n_tests_cmake_test_cmake_gui_app_cpp --> n_include_ithaca_core_version_h
     n_tests_cmake_test_cmake_helpers_cpp --> n_include_ithaca_core_version_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_result_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_version_h
