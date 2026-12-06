@@ -588,6 +588,10 @@ render::PixelSize AppHost::framePixelSize() const {
 }
 
 Result<io::Image> AppHost::captureFrame() { return impl_->capture(); }
+std::optional<view::Box> AppHost::lastBox(const std::string& id) const {
+    if (!impl_->ui) return std::nullopt;
+    return impl_->ui->findBox(id);
+}
 render::RendererStats AppHost::close() { return impl_->close(); }
 
 void AppHost::injectMouseMove(view::Vec pos) { ImGui::GetIO().AddMousePosEvent(pos.x, pos.y); }

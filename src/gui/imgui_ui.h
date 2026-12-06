@@ -17,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace ithaca::gui {
@@ -31,6 +32,9 @@ public:
     void beginFrame(const view::FrameInfo& frame);
     // Konec snimku: uzavre platna a korenove okno (pred ImGui::Render). Vlakno: GUI. Chybu nehlasi.
     void endFrame();
+    // Obdelnik prvku z NAPOSLEDY dokonceneho snimku podle uplneho id ("panel/table/3/go") nebo
+    // jeho konce ("go", kdyz je jednoznacny). Vlakno: GUI. Chybu nehlasi (nenalezeno = nullopt).
+    std::optional<view::Box> findBox(const std::string& id) const;
 
     // ---- prostredi ----
     view::Box area() const override;
@@ -202,6 +206,23 @@ private:
     // Novy objekt platna pro tento snimek (odkazy na predchozi platna zustavaji platne).
     ImGuiCanvas& nextCanvas();
 
+    // ---- uplna id prvku pro AppHost::lastBox (stejna cesta jako testkit::RecordingUi) ----
+    // Nastavi id prave kresleneho widgetu a vlozi ho do zasobniku id ImGui (misto ImGui::PushID).
+    void pushItemId(const char* id);
+    // Uplne id: cesta z pushId a kontejneru + `id`.
+    std::string pathOf(const char* id) const;
+    // Zapamatuje obdelnik prvku s relativnim id v tomto snimku.
+    void recordBox(const char* id, view::Box box);
+    // Obdelnik posledniho prvku ImGui jako cast widgetu `id` ("<id>/<index>": zalozka, chip).
+    void recordPart(const char* id, int index);
+    // Kontejner (panel, rolovani, tabulka, popup, modal) prida / odebere uroven cesty.
+    void pushPath(const char* id) { path_.emplace_back(id ? id : ""); }
+    void popPath() { if (!path_.empty()) path_.pop_back(); }
+
+    std::vector<std::string> path_;                 // cesta id (pushId a kontejnery)
+    std::string              item_id_;              // id widgetu, jehoz obdelnik prijde v finishItem
+    std::unordered_map<std::string, view::Box> boxes_;        // tento snimek
+    std::unordered_map<std::string, view::Box> boxes_done_;   // naposledy dokonceny snimek
     UiShared&                shared_;
     std::optional<view::Box> placed_;
     float                    next_width_ = -1.f;

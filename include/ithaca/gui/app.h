@@ -35,6 +35,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -161,6 +162,15 @@ public:
     // Vraci pocitadla rendereru PO uklidu (test uniku: textures == 0 a targets == 0). Dalsi volani
     // frame() vraci false. Vlakno: GUI. Chybu nehlasi (opakovane volani vraci stejna pocitadla).
     render::RendererStats close();
+
+    // Obdelnik prvku z naposledy dokonceneho snimku podle uplneho id - cesta z Ui::pushId,
+    // kontejneru (panel, rolovani, tabulka, popup, modal) a id widgetu, stejne jako v
+    // testkit::RecordingUi: "project/table/3/open". Staci i konec cesty ("open"), kdyz je
+    // jednoznacny. Casti widgetu maji index: zalozka "tabs/2" (tabBar, stepTabs), chip "chips/0".
+    // Platno a oblast ukazatele (Ui::canvas, Ui::pointer) maji sve id. Pro vstrikovani kliku v
+    // testech: stranky si obdelniky nemusi drzet samy. Vlakno: GUI.
+    // Chybu nehlasi (nenalezeno nebo nejednoznacny konec cesty = nullopt).
+    std::optional<view::Box> lastBox(const std::string& id) const;
 
     // ---- vstrikovani vstupu (testy) - projevi se od dalsiho snimku -------------------------------
     // Posune mys na bod v logickych bodech okna. Vlakno: GUI. Chybu nehlasi.

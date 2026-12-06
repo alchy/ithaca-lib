@@ -53,7 +53,7 @@ obrazovky, `examples/hello-gui`): čas snímku v klidu průměr 0,12 ms (nejdel�
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/gui/app.h` | `AppSpec`, `AppServices`, `FramePacing`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu, `captureFrame`, `close`) |
+| `ithaca/gui/app.h` | `AppSpec`, `AppServices`, `FramePacing`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu, `lastBox`, `captureFrame`, `close`) |
 | `ithaca/gui/images.h` | `Images` (rozhraní), `ImageStore` (implementace nad rendererem), `PixelRect`, `UploadReport` |
 | `ithaca/gui/theme.h` | `ThemeId`, `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey`, `setUiScale`, `uiScale` |
 
@@ -112,6 +112,14 @@ Test si snímky krokuje sám a vstup vstřikuje (`injectMouseMove`, `injectMouse
 událost tlačítka za snímek, proto má klik čtyři kroky: pohyb, stisk, puštění, snímek navíc.
 `captureFrame()` vrací obrázek naposledy vykresleného snímku kreslený mimo obrazovku (funguje u
 skrytého okna); `close()` vrací počítadla rendereru po úklidu – test úniku čeká `textures == 0`.
+
+**Kam kliknout:** `lastBox(id)` vrací obdélník prvku z naposledy dokončeného snímku podle **úplného
+id** – stejná cesta jako v `testkit::RecordingUi`: `pushId`, kontejnery (panel, rolování, tabulka,
+popup, modal) a id widgetu, např. `"project/table/3/open"`. Stačí i konec cesty (`"open"`), když je
+jednoznačný; jinak `nullopt`. Části widgetů mají index: záložky `tabBar` a `stepTabs` `"tabs/2"`,
+chipy `"chips/0"`. `Ui::canvas` a `Ui::pointer` se zapisují pod svým id (klávesa klaviatury =
+`view::keyBox(*lastBox("keyboard"), 60)`). Stránky si tak obdélníky pro testy nemusí držet samy.
+Test `test_gui_last_box`.
 
 Tři úrovně testů stránky, od nejlevnější: `testkit::RecordingUi` (přepis volání, [testkit.md](testkit.md)),
 **běh bez okna** nad skutečnými widgety (`AppSpec::headless`, bez SDL a OpenGL, i na stroji bez
