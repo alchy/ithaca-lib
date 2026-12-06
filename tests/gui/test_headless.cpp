@@ -46,10 +46,9 @@ void click(gui::AppHost& host, view::Vec pos) {
     host.frame();
 }
 
-// Aplikace, ktera kazdy snimek zavola vsechny dosud neimplementovane funkce a cele platno.
+// Aplikace, ktera kazdy snimek zavola widgety vsech skupin a cele platno.
 class EverythingApp final : public view::IApp {
 public:
-    int  begin_true = 0;                 // kolikrat neimplementovany begin* vratil true (ma byt 0)
     view::Pointer drag;                  // stav oblasti ukazatele
     bool drag_started_seen = false;
     bool drag_ended_seen = false;
@@ -58,35 +57,11 @@ public:
 
     void draw(view::Ui& ui) override {
         using namespace ithaca::view;
-        // --- neimplementovane v M6: nesmi spadnout, begin* vraci false ---
-        ui.openPopup("menu");
-        if (ui.beginPopup("menu")) ++begin_true;
-        if (ui.beginModal("ask", "Question")) ++begin_true;
-        ui.closePopup();
-        ui.menuItem("item", "Item");
-        ui.splitter("split", {500.f, 10.f, 6.f, 100.f}, Direction::Left);
-        ui.iconButton("icon", Icon::Play);
+        // (Popupy, modal a ostatni widgety doplnene v M7 testuje test_widgets.cpp.)
         const char* const items[] = {"one", "two"};
         int selected = 0;
-        uint32_t mask = 0;
-        ui.chipRow("chips", {10.f, 300.f, 200.f, 24.f}, items, 2, selected);
-        ui.chipRowMask("mask", {10.f, 330.f, 200.f, 24.f}, items, 2, mask);
-        ui.tabBar("tabs", items, 2, selected);
-        const StepTab steps[] = {{"A", StepState::Done, nullptr}, {"B", StepState::Idle, nullptr}};
-        ui.stepTabs("steps", steps, 2, selected);
-        std::string text;
-        ui.inputTextMultiline("multi", text, {10.f, 360.f, 200.f, 60.f});
-        ui.lamp("LAMP", 0.5f);
-        ui.itemRow("row", ItemRow{});
-        ui.listClip(100, 20.f);
-        ui.logView("log", nullptr, 0, {10.f, 430.f, 200.f, 60.f});
-        ui.imageButton("image", ImageId{}, {220.f, 430.f, 40.f, 40.f});
-        PrefsChoice prefs;
-        ui.prefsSwitch("prefs", prefs);
-        FolderBrowserState folder;
-        ui.folderBrowser("folder", folder, {270.f, 430.f, 200.f, 60.f});
 
-        // --- implementovane: jedno volani kazde skupiny ---
+        // --- jedno volani kazde skupiny widgetu ---
         ui.setCursorPos({520.f, 20.f});
         ui.beginGroup();
         ui.text("Body text");
@@ -332,7 +307,7 @@ TEST_CASE("headless: ukazkova stranka se vykresli ve vsech motivech a tlacitko E
     gui::setTheme(gui::ThemeId::N1);
 }
 
-TEST_CASE("headless: neimplementovane funkce nespadnou, cele platno a tah ukazatelem") {
+TEST_CASE("headless: vsechny skupiny widgetu, cele platno a tah ukazatelem") {
     gui_test::TempDir dir;
     EverythingApp* app = nullptr;
     Result<std::unique_ptr<gui::AppHost>> opened = gui::AppHost::open(gui_test::testSpec(dir, true), [&app](gui::AppServices&) {
@@ -344,14 +319,10 @@ TEST_CASE("headless: neimplementovane funkce nespadnou, cele platno a tah ukazat
     std::unique_ptr<gui::AppHost> host = opened.take();
     frames(*host, 3);
     REQUIRE(app != nullptr);
-    CHECK(app->begin_true == 0);
     CHECK(app->scroll_max > 100.f);                    // setContentHeight urcil rozsah rolovani
 
     // Tah: stisk v oblasti, pohyb za prah, pusteni.
-    // (Oblast ukazatele smi byt prekryta pozdejsimi widgety, proto ji ImGui oznaci jako "pod mysi"
-    // az ve druhem snimku po prijezdu mysi.)
     host->injectMouseMove({320.f, 140.f});
-    host->frame();
     host->frame();
     CHECK(app->drag.hovered);
     host->injectMouseButton(view::MouseLeft, true);

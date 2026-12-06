@@ -6,41 +6,41 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_example_view_cpp["<b>example_view.cpp</b><br/>drawMasterPage()"]:::c41
-        n_tests_view_sample_page_h["<b>sample_page.h</b><br/>SampleState<br/>SampleHooks<br/>state()<br/>params()<br/>listJobs()<br/>cancelJob()<br/>dismissJob()<br/>SamplePage<br/>… +5"]:::c41
-        n_tests_view_test_canvas_cpp["<b>test_canvas.cpp</b><br/>legacyModuleView()<br/>background()<br/>points()"]:::c41
-        n_tests_view_test_grid_cpp["<b>test_grid.cpp</b><br/>a()<br/>b()"]:::c41
-        n_tests_view_test_input_style_cpp["<b>test_input_style.cpp</b><br/>press()<br/>role()<br/>big()<br/>long_text()"]:::c41
-        n_tests_view_test_public_headers_cpp["<b>test_public_headers.cpp</b><br/>includeLines()<br/>in()<br/>lower()"]:::c41
-        n_tests_view_test_sample_page_cpp["<b>test_sample_page.cpp</b><br/>FakeSampleHooks<br/>drawFrame()<br/>transcriptHas()<br/>sampleJobs()<br/>page()"]:::c41
+        n_tests_view_example_view_cpp["<b>example_view.cpp</b><br/>drawMasterPage()"]:::c42
+        n_tests_view_sample_page_h["<b>sample_page.h</b><br/>SampleState<br/>SampleHooks<br/>state()<br/>params()<br/>listJobs()<br/>cancelJob()<br/>dismissJob()<br/>SamplePage<br/>… +5"]:::c42
+        n_tests_view_test_canvas_cpp["<b>test_canvas.cpp</b><br/>legacyModuleView()<br/>background()<br/>points()"]:::c42
+        n_tests_view_test_grid_cpp["<b>test_grid.cpp</b><br/>a()<br/>b()"]:::c42
+        n_tests_view_test_input_style_cpp["<b>test_input_style.cpp</b><br/>press()<br/>role()<br/>big()<br/>long_text()"]:::c42
+        n_tests_view_test_public_headers_cpp["<b>test_public_headers.cpp</b><br/>includeLines()<br/>in()<br/>lower()"]:::c42
+        n_tests_view_test_sample_page_cpp["<b>test_sample_page.cpp</b><br/>FakeSampleHooks<br/>drawFrame()<br/>transcriptHas()<br/>sampleJobs()<br/>page()"]:::c42
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_gui_main_cpp["main.cpp"]:::c10
+        n_examples_hello_gui_main_cpp["main.cpp"]:::c11
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c12
+        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c13
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c13
-        n_include_ithaca_hooks_params_h["params.h"]:::c13
-        n_include_ithaca_hooks_state_h["state.h"]:::c13
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c14
+        n_include_ithaca_hooks_params_h["params.h"]:::c14
+        n_include_ithaca_hooks_state_h["state.h"]:::c14
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c33
-        n_include_ithaca_testkit_golden_h["golden.h"]:::c33
-        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c33
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c33
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c34
+        n_include_ithaca_testkit_golden_h["golden.h"]:::c34
+        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c34
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c34
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c40
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c40
-        n_include_ithaca_view_format_h["format.h"]:::c40
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c40
-        n_include_ithaca_view_grid_h["grid.h"]:::c40
-        n_include_ithaca_view_input_h["input.h"]:::c40
-        n_include_ithaca_view_spacing_h["spacing.h"]:::c40
-        n_include_ithaca_view_style_h["style.h"]:::c40
-        n_include_ithaca_view_ui_h["ui.h"]:::c40
+        n_include_ithaca_view_app_h["app.h"]:::c41
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c41
+        n_include_ithaca_view_format_h["format.h"]:::c41
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c41
+        n_include_ithaca_view_grid_h["grid.h"]:::c41
+        n_include_ithaca_view_input_h["input.h"]:::c41
+        n_include_ithaca_view_spacing_h["spacing.h"]:::c41
+        n_include_ithaca_view_style_h["style.h"]:::c41
+        n_include_ithaca_view_ui_h["ui.h"]:::c41
     end
     n_examples_hello_gui_main_cpp --> n_tests_view_sample_page_h
     n_tests_gui_gui_test_app_h --> n_tests_view_sample_page_h
@@ -119,6 +119,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

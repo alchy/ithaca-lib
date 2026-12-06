@@ -7,6 +7,8 @@
 // odpovida tamnimu vzhledu "Soft" (zaoblene ramecky, pastelove aktivni prvky).
 #include "theme_internal.h"
 
+#include "fonts.h"
+
 #include <ithaca/gui/theme.h>
 #include <ithaca/view/spacing.h>
 
@@ -51,6 +53,7 @@ const ThemeDef kThemes[kThemeCount] = {
 };
 
 ThemeId g_theme = ThemeId::N1;
+float   g_ui_scale = 1.f;
 
 const ThemeDef& themeDef(ThemeId id) {
     const int index = static_cast<int>(id);
@@ -65,6 +68,13 @@ void setTheme(ThemeId id) {
     g_theme = id;
     applyImGuiStyle();
 }
+
+void setUiScale(float scale) {
+    g_ui_scale = std::clamp(scale, 0.5f, 3.f);
+    applyImGuiStyle();
+}
+float uiScale() { return g_ui_scale; }
+float S(float points) { return points * g_ui_scale; }
 
 ThemeId currentTheme() { return g_theme; }
 bool isDarkTheme() { return palette().dark; }
@@ -142,6 +152,7 @@ ImU32 colorOf(const view::Paint& paint) {
 void applyImGuiStyle() {
     if (ImGui::GetCurrentContext() == nullptr) return;
     ImGuiStyle& s = ImGui::GetStyle();
+    s = ImGuiStyle();                                        // od vychozich hodnot (meritko se nesmi scitat)
     const Palette& p = palette();
     const bool day = !p.dark;
 
@@ -169,6 +180,8 @@ void applyImGuiStyle() {
     s.SeparatorTextBorderSize = 1.f;
     s.SeparatorTextPadding = ImVec2(14.f, 4.f);
     s.DisabledAlpha = 0.45f;
+    s.ScaleAllSizes(g_ui_scale);
+    applyFontScale();
 
     auto mix = [&](unsigned pastel, float k) { return mixRgb(p.panel, pastel, k); };
     ImVec4* c = s.Colors;

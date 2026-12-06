@@ -6,13 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tools["tools"]
-        n_tools_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>resolve_references()<br/>… +10"]:::c36
+        n_tools_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>resolve_references()<br/>… +10"]:::c37
     end
     subgraph n_sg_tools_tests["tools/tests"]
-        n_tools_tests_test_codemap_py["test_codemap.py"]:::c37
+        n_tools_tests_test_codemap_py["test_codemap.py"]:::c38
     end
     subgraph n_sg_wrappers["wrappers"]
-        n_orchestrator_run_sh["orchestrator-run.sh"]:::c44
+        n_orchestrator_run_sh["orchestrator-run.sh"]:::c45
     end
     n_orchestrator_run_sh --> n_tools_codemap_py
     n_tools_tests_test_codemap_py --> n_tools_codemap_py
@@ -61,6 +61,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

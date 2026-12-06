@@ -26,6 +26,10 @@ struct ResolvedFont {
 // pismo neslo nacist, pouzije se vestavene pismo ImGui).
 void loadFonts(float pixel_scale);
 
+// Nastavi velikost pisem ImGui podle meritka rozhrani (gui::uiScale) a pomeru pixelu. Vola se po
+// loadFonts a pri zmene meritka. Vlakno: GUI. Chybu nehlasi (bez kontextu ImGui nic neudela).
+void applyFontScale();
+
 // Pismo a velikost pro roli z motivu (vcetne nasobitele, presne velikosti a rezu).
 // Vlakno: GUI. Chybu nehlasi.
 ResolvedFont resolveFont(const view::FontSpec& spec);

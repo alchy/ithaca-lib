@@ -6,25 +6,25 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tasks_tests["tasks-tests"]
-        n_tests_tasks_example_tasks_cpp["<b>example_tasks.cpp</b><br/>BlurService<br/>step()<br/>waitFor()<br/>exampleTasks()<br/>blur()"]:::c32
-        n_tests_tasks_tasks_test_util_h["<b>tasks_test_util.h</b><br/>Gate<br/>open()<br/>pass()<br/>waitArrived()<br/>arrived()<br/>waitUntil()<br/>pumpUntil()<br/>stateOf()"]:::c32
-        n_tests_tasks_test_job_manager_cpp["<b>test_job_manager.cpp</b><br/>specOf()<br/>gated()<br/>explicit_cap()<br/>jobs()"]:::c32
-        n_tests_tasks_test_locks_cpp["<b>test_locks.cpp</b><br/>lockedSpec()<br/>gated()<br/>jobs()"]:::c32
-        n_tests_tasks_test_service_cpp["<b>test_service.cpp</b><br/>CounterState<br/>CounterCommand<br/>CounterService<br/>onStart()<br/>onCommand()<br/>step()<br/>options()<br/>jobs()<br/>… +1"]:::c32
+        n_tests_tasks_example_tasks_cpp["<b>example_tasks.cpp</b><br/>BlurService<br/>step()<br/>waitFor()<br/>exampleTasks()<br/>blur()"]:::c33
+        n_tests_tasks_tasks_test_util_h["<b>tasks_test_util.h</b><br/>Gate<br/>open()<br/>pass()<br/>waitArrived()<br/>arrived()<br/>waitUntil()<br/>pumpUntil()<br/>stateOf()"]:::c33
+        n_tests_tasks_test_job_manager_cpp["<b>test_job_manager.cpp</b><br/>specOf()<br/>gated()<br/>explicit_cap()<br/>jobs()"]:::c33
+        n_tests_tasks_test_locks_cpp["<b>test_locks.cpp</b><br/>lockedSpec()<br/>gated()<br/>jobs()"]:::c33
+        n_tests_tasks_test_service_cpp["<b>test_service.cpp</b><br/>CounterState<br/>CounterCommand<br/>CounterService<br/>onStart()<br/>onCommand()<br/>step()<br/>options()<br/>jobs()<br/>… +1"]:::c33
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c8
+        n_include_ithaca_core_result_h["result.h"]:::c9
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c13
-        n_include_ithaca_hooks_service_h["service.h"]:::c13
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c14
+        n_include_ithaca_hooks_service_h["service.h"]:::c14
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c31
-        n_include_ithaca_tasks_mailbox_h["mailbox.h"]:::c31
-        n_include_ithaca_tasks_published_h["published.h"]:::c31
-        n_include_ithaca_tasks_service_h["service.h"]:::c31
-        n_include_ithaca_tasks_thread_rules_h["thread_rules.h"]:::c31
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c32
+        n_include_ithaca_tasks_mailbox_h["mailbox.h"]:::c32
+        n_include_ithaca_tasks_published_h["published.h"]:::c32
+        n_include_ithaca_tasks_service_h["service.h"]:::c32
+        n_include_ithaca_tasks_thread_rules_h["thread_rules.h"]:::c32
     end
     n_tests_tasks_example_tasks_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_tasks_example_tasks_cpp --> n_include_ithaca_tasks_job_manager_h
@@ -91,6 +91,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

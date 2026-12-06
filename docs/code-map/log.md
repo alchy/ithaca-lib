@@ -6,54 +6,54 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["<b>app_log.h</b><br/>AppLogOptions<br/>resolveLogDir()<br/>openAppLog()"]:::c17
-        n_include_ithaca_log_audio_thread_log_h["<b>audio_thread_log.h</b>"]:::c17
-        n_include_ithaca_log_log_h["<b>log.h</b><br/>Severity<br/>LogEntry<br/>severity_to_string()<br/>severity_from_string()<br/>Logger<br/>instance()<br/>setMinSeverity()<br/>getMinSeverity()<br/>… +39"]:::c17
-        n_include_ithaca_log_log_ring_h["<b>log_ring.h</b><br/>LogRing<br/>LogRing()<br/>attach()<br/>detach()<br/>push()<br/>snapshot()<br/>size()<br/>capacity()<br/>… +1"]:::c17
-        n_src_log_app_log_cpp["<b>app_log.cpp</b><br/>resolveLogDir()<br/>openAppLog()"]:::c17
-        n_src_log_audio_thread_log_cpp["<b>audio_thread_log.cpp</b><br/>setupAudioThreadOnceLogged()"]:::c17
-        n_src_log_log_cpp["<b>log.cpp</b><br/>SubscriberScope<br/>copyText()<br/>toLower()<br/>severity_to_string()<br/>severity_from_string()<br/>Logger::instance()<br/>dumpProcessBlackBox()<br/>Logger::openFile()<br/>… +33"]:::c17
-        n_src_log_log_ring_cpp["<b>log_ring.cpp</b><br/>LogRing::attach()<br/>LogRing::detach()<br/>LogRing::push()<br/>lock()<br/>LogRing::snapshot()<br/>LogRing::size()<br/>LogRing::clear()"]:::c17
+        n_include_ithaca_log_app_log_h["<b>app_log.h</b><br/>AppLogOptions<br/>resolveLogDir()<br/>openAppLog()"]:::c18
+        n_include_ithaca_log_audio_thread_log_h["<b>audio_thread_log.h</b>"]:::c18
+        n_include_ithaca_log_log_h["<b>log.h</b><br/>Severity<br/>LogEntry<br/>severity_to_string()<br/>severity_from_string()<br/>Logger<br/>instance()<br/>setMinSeverity()<br/>getMinSeverity()<br/>… +39"]:::c18
+        n_include_ithaca_log_log_ring_h["<b>log_ring.h</b><br/>LogRing<br/>LogRing()<br/>attach()<br/>detach()<br/>push()<br/>snapshot()<br/>size()<br/>capacity()<br/>… +1"]:::c18
+        n_src_log_app_log_cpp["<b>app_log.cpp</b><br/>resolveLogDir()<br/>openAppLog()"]:::c18
+        n_src_log_audio_thread_log_cpp["<b>audio_thread_log.cpp</b><br/>setupAudioThreadOnceLogged()"]:::c18
+        n_src_log_log_cpp["<b>log.cpp</b><br/>SubscriberScope<br/>copyText()<br/>toLower()<br/>severity_to_string()<br/>severity_from_string()<br/>Logger::instance()<br/>dumpProcessBlackBox()<br/>Logger::openFile()<br/>… +33"]:::c18
+        n_src_log_log_ring_cpp["<b>log_ring.cpp</b><br/>LogRing::attach()<br/>LogRing::detach()<br/>LogRing::push()<br/>lock()<br/>LogRing::snapshot()<br/>LogRing::size()<br/>LogRing::clear()"]:::c18
     end
     subgraph n_sg_artifact["artifact"]
         n_src_artifact_throttled_writer_cpp["throttled_writer.cpp"]:::c0
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c8
+        n_include_ithaca_core_result_h["result.h"]:::c9
     end
     subgraph n_sg_gui["gui"]
-        n_src_gui_app_host_cpp["app_host.cpp"]:::c11
-        n_src_gui_images_cpp["images.cpp"]:::c11
-        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c11
+        n_src_gui_app_host_cpp["app_host.cpp"]:::c12
+        n_src_gui_images_cpp["images.cpp"]:::c12
+        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c12
     end
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c18
-        n_tests_log_example_log_cpp["example_log.cpp"]:::c18
-        n_tests_log_test_log_cpp["test_log.cpp"]:::c18
-        n_tests_log_test_log_black_box_cpp["test_log_black_box.cpp"]:::c18
-        n_tests_log_test_log_file_cpp["test_log_file.cpp"]:::c18
-        n_tests_log_test_log_ring_cpp["test_log_ring.cpp"]:::c18
-        n_tests_log_test_log_rt_noalloc_cpp["test_log_rt_noalloc.cpp"]:::c18
-        n_tests_log_test_log_rt_threads_cpp["test_log_rt_threads.cpp"]:::c18
-        n_tests_log_test_log_subscribers_cpp["test_log_subscribers.cpp"]:::c18
+        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c19
+        n_tests_log_example_log_cpp["example_log.cpp"]:::c19
+        n_tests_log_test_log_cpp["test_log.cpp"]:::c19
+        n_tests_log_test_log_black_box_cpp["test_log_black_box.cpp"]:::c19
+        n_tests_log_test_log_file_cpp["test_log_file.cpp"]:::c19
+        n_tests_log_test_log_ring_cpp["test_log_ring.cpp"]:::c19
+        n_tests_log_test_log_rt_noalloc_cpp["test_log_rt_noalloc.cpp"]:::c19
+        n_tests_log_test_log_rt_threads_cpp["test_log_rt_threads.cpp"]:::c19
+        n_tests_log_test_log_subscribers_cpp["test_log_subscribers.cpp"]:::c19
     end
     subgraph n_sg_process["process"]
-        n_src_process_process_job_cpp["process_job.cpp"]:::c26
-        n_src_process_process_posix_cpp["process_posix.cpp"]:::c26
-        n_src_process_process_win_cpp["process_win.cpp"]:::c26
-        n_src_process_worker_process_cpp["worker_process.cpp"]:::c26
+        n_src_process_process_job_cpp["process_job.cpp"]:::c27
+        n_src_process_process_posix_cpp["process_posix.cpp"]:::c27
+        n_src_process_process_win_cpp["process_win.cpp"]:::c27
+        n_src_process_worker_process_cpp["worker_process.cpp"]:::c27
     end
     subgraph n_sg_render["render"]
-        n_src_render_gl_renderer_cpp["gl_renderer.cpp"]:::c28
+        n_src_render_gl_renderer_cpp["gl_renderer.cpp"]:::c29
     end
     subgraph n_sg_tasks["tasks"]
-        n_src_tasks_job_manager_cpp["job_manager.cpp"]:::c31
+        n_src_tasks_job_manager_cpp["job_manager.cpp"]:::c32
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c38
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c38
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c38
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c38
+        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c39
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c39
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c39
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c39
     end
     n_include_ithaca_log_app_log_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_app_log_h --> n_include_ithaca_log_log_h
@@ -140,6 +140,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

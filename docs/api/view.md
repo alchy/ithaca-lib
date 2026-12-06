@@ -71,7 +71,7 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 - **Zamykání.** `ui.beginLocked(lock)` zamkne jen skupinu ovladačů nad daty, která drží běžící úloha
   (tooltip řekne která). Celé okno se nezamyká nikdy; `beginModal` se pro běžící úlohu nepoužívá.
 
-### `view::Ui` – 114 funkcí v 10 skupinách
+### `view::Ui` – 115 funkcí v 10 skupinách
 
 | Skupina | Počet | Funkce |
 |---|---:|---|
@@ -83,13 +83,14 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 | **Hodnoty** | 12 | `sliderFloat`, `sliderInt`, `paramSlider`, `inputText`, `inputTextMultiline`, `inputInt`, `inputFloat`, `combo`, `progressBar`, `lamp`, `meter`, `valueField` |
 | **Seznamy a tabulky** | 10 | `beginTable`, `tableColumn`, `tableHeader`, `tableNextRow`, `tableNextColumn`, `endTable`, `selectable`, `itemRow`, `listClip`, `logView` |
 | **Plátno a ukazatel** | 4 | `canvas`, `backgroundCanvas`, `pointer`, `sparkline` |
-| **Obrázky** | 2 | `image`, `imageButton` |
+| **Obrázky** | 3 | `image`, `imageStyled` (průhlednost, výřez zdroje, zaoblení – `ImageStyle`), `imageButton` |
 | **Hotové celky** | 7 | `prefsSwitch`, `folderBrowser`, `statusBar`, `paramPanel`, `jobList`, `jobBadge`, `serviceControls` |
 
 Čistě virtuálních je 107. `paramPanel`, `jobList`, `jobBadge` a `serviceControls` mají **výchozí
 implementaci složenou z ostatních widgetů** (na konci `ui.h`): každá implementace `Ui` je má zadarmo,
 testy v nich umějí klikat na jednotlivé ovladače podle id (`jobs/list/7/cancel`) a zároveň ukazují,
-že základní sada stačí. `textInk`, `textFont` a `time` jsou zkratky bez vlastní implementace.
+že základní sada stačí. `imageStyled` (přidáno v M7) má výchozí tělo, které kreslí jako `image` –
+zapisující `RecordingUi` a golden přepisy se proto nezměnily. `textInk`, `textFont` a `time` jsou zkratky bez vlastní implementace.
 
 **`Response`** nese `clicked`, `changed`, `hovered`, `active`, `activated`, `deactivated`,
 `double_clicked`, `secondary_clicked` (pravý klik), `edited` (úprava dokončena a hodnota se změnila)

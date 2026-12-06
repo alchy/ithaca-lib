@@ -39,7 +39,11 @@ unsigned accentRgb(int order);
 // a pri kazdem setTheme. Vlakno: GUI. Chybu nehlasi (bez kontextu ImGui nic neudela).
 void applyImGuiStyle();
 
-// Zaobleni karet a ramecku v logickych bodech.
+// Rozmer v logickych bodech vynasobeny meritkem rozhrani (uiScale). Kazda pevna velikost widgetu
+// jde pres tuto funkci, aby se merena velikost rovnala kreslene. Vlakno: GUI. Chybu nehlasi.
+float S(float points);
+
+// Zaobleni karet a ramecku v logickych bodech (pred meritkem).
 inline constexpr float kCardRadius = 10.f;
 inline constexpr float kFrameRadius = 8.f;
 inline constexpr float kPlotRadius = 8.f;

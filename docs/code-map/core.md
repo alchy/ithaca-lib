@@ -6,9 +6,9 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["<b>result.h</b><br/>ErrorCode<br/>errorCodeName()<br/>Error<br/>makeError()<br/>errorText()<br/>value()<br/>take()"]:::c8
-        n_include_ithaca_core_version_h["<b>version.h</b><br/>versionString()<br/>versionMajor()<br/>versionMinor()<br/>versionPatch()"]:::c8
-        n_src_core_version_cpp["<b>version.cpp</b><br/>versionString()"]:::c8
+        n_include_ithaca_core_result_h["<b>result.h</b><br/>ErrorCode<br/>errorCodeName()<br/>Error<br/>makeError()<br/>errorText()<br/>value()<br/>take()"]:::c9
+        n_include_ithaca_core_version_h["<b>version.h</b><br/>versionString()<br/>versionMajor()<br/>versionMinor()<br/>versionPatch()"]:::c9
+        n_src_core_version_cpp["<b>version.cpp</b><br/>versionString()"]:::c9
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
@@ -19,89 +19,93 @@ flowchart LR
         n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c3
         n_tests_artifact_fixture_set_h["fixture_set.h"]:::c3
     end
+    subgraph n_sg_cmake_tests["cmake-tests"]
+        n_tests_cmake_consumer_main_cpp["main.cpp"]:::c8
+        n_tests_cmake_test_cmake_helpers_cpp["test_cmake_helpers.cpp"]:::c8
+    end
     subgraph n_sg_core_tests["core-tests"]
-        n_tests_core_example_core_cpp["example_core.cpp"]:::c9
-        n_tests_core_test_result_cpp["test_result.cpp"]:::c9
-        n_tests_core_test_version_cpp["test_version.cpp"]:::c9
+        n_tests_core_example_core_cpp["example_core.cpp"]:::c10
+        n_tests_core_test_result_cpp["test_result.cpp"]:::c10
+        n_tests_core_test_version_cpp["test_version.cpp"]:::c10
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c11
-        n_include_ithaca_gui_images_h["images.h"]:::c11
+        n_include_ithaca_gui_app_h["app.h"]:::c12
+        n_include_ithaca_gui_images_h["images.h"]:::c12
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_service_h["service.h"]:::c13
+        n_include_ithaca_hooks_service_h["service.h"]:::c14
     end
     subgraph n_sg_hooks_tests["hooks-tests"]
-        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c14
+        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c15
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c15
-        n_include_ithaca_io_hash_h["hash.h"]:::c15
-        n_include_ithaca_io_image_h["image.h"]:::c15
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c15
-        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c15
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c15
-        n_include_ithaca_io_prefs_h["prefs.h"]:::c15
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c15
-        n_include_ithaca_io_work_dir_h["work_dir.h"]:::c15
+        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c16
+        n_include_ithaca_io_hash_h["hash.h"]:::c16
+        n_include_ithaca_io_image_h["image.h"]:::c16
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c16
+        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c16
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c16
+        n_include_ithaca_io_prefs_h["prefs.h"]:::c16
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c16
+        n_include_ithaca_io_work_dir_h["work_dir.h"]:::c16
     end
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_io_cpp["example_io.cpp"]:::c16
-        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c16
+        n_tests_io_example_io_cpp["example_io.cpp"]:::c17
+        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c17
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c17
-        n_include_ithaca_log_log_h["log.h"]:::c17
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c18
+        n_include_ithaca_log_log_h["log.h"]:::c18
     end
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c18
-        n_tests_log_example_log_cpp["example_log.cpp"]:::c18
+        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c19
+        n_tests_log_example_log_cpp["example_log.cpp"]:::c19
     end
     subgraph n_sg_process["process"]
-        n_include_ithaca_process_process_h["process.h"]:::c26
-        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c26
+        n_include_ithaca_process_process_h["process.h"]:::c27
+        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c27
     end
     subgraph n_sg_process_tests["process-tests"]
-        n_tests_process_test_process_cpp["test_process.cpp"]:::c27
-        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c27
-        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c27
+        n_tests_process_test_process_cpp["test_process.cpp"]:::c28
+        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c28
+        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c28
     end
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["opengl.h"]:::c28
+        n_include_ithaca_render_opengl_h["opengl.h"]:::c29
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c30
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c31
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c31
-        n_include_ithaca_tasks_service_h["service.h"]:::c31
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c32
+        n_include_ithaca_tasks_service_h["service.h"]:::c32
     end
     subgraph n_sg_tasks_tests["tasks-tests"]
-        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c32
-        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c32
-        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c32
+        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c33
+        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c33
+        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c33
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c33
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c33
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c34
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c34
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c38
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c38
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c39
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c39
     end
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["example_util.cpp"]:::c39
+        n_tests_util_example_util_cpp["example_util.cpp"]:::c40
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c42
-        n_include_ithaca_workflow_registry_h["registry.h"]:::c42
-        n_include_ithaca_workflow_session_h["session.h"]:::c42
-        n_include_ithaca_workflow_state_h["state.h"]:::c42
-        n_include_ithaca_workflow_step_h["step.h"]:::c42
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c43
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c43
+        n_include_ithaca_workflow_session_h["session.h"]:::c43
+        n_include_ithaca_workflow_state_h["state.h"]:::c43
+        n_include_ithaca_workflow_step_h["step.h"]:::c43
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c43
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c43
+        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c44
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c44
     end
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_core_result_h
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_core_result_h
@@ -138,6 +142,8 @@ flowchart LR
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_fixture_set_h --> n_include_ithaca_core_result_h
+    n_tests_cmake_consumer_main_cpp --> n_include_ithaca_core_version_h
+    n_tests_cmake_test_cmake_helpers_cpp --> n_include_ithaca_core_version_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_result_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_version_h
     n_tests_core_test_result_cpp --> n_include_ithaca_core_result_h
@@ -201,6 +207,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

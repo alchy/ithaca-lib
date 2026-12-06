@@ -6,17 +6,17 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_midi_port_tests["midi_port-tests"]
-        n_tests_midi_test_channel_cpp["<b>test_channel.cpp</b>"]:::c22
-        n_tests_midi_test_fake_cpp["<b>test_fake.cpp</b><br/>QueueSink<br/>onMidi()"]:::c22
-        n_tests_midi_test_queue_cpp["<b>test_queue.cpp</b>"]:::c22
+        n_tests_midi_test_channel_cpp["<b>test_channel.cpp</b>"]:::c23
+        n_tests_midi_test_fake_cpp["<b>test_fake.cpp</b><br/>QueueSink<br/>onMidi()"]:::c23
+        n_tests_midi_test_queue_cpp["<b>test_queue.cpp</b>"]:::c23
     end
     subgraph n_sg_midi_port["midi_port"]
-        n_include_ithaca_midi_fake_midi_h["fake_midi.h"]:::c21
-        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c21
-        n_include_ithaca_midi_midi_event_h["midi_event.h"]:::c21
-        n_include_ithaca_midi_midi_parse_h["midi_parse.h"]:::c21
-        n_include_ithaca_midi_midi_queue_h["midi_queue.h"]:::c21
-        n_include_ithaca_midi_port_names_h["port_names.h"]:::c21
+        n_include_ithaca_midi_fake_midi_h["fake_midi.h"]:::c22
+        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c22
+        n_include_ithaca_midi_midi_event_h["midi_event.h"]:::c22
+        n_include_ithaca_midi_midi_parse_h["midi_parse.h"]:::c22
+        n_include_ithaca_midi_midi_queue_h["midi_queue.h"]:::c22
+        n_include_ithaca_midi_port_names_h["port_names.h"]:::c22
     end
     n_tests_midi_test_channel_cpp --> n_include_ithaca_midi_midi_event_h
     n_tests_midi_test_channel_cpp --> n_include_ithaca_midi_midi_parse_h
@@ -73,6 +73,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

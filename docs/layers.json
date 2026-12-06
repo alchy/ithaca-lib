@@ -45,6 +45,7 @@
   "view3d-tests":       ["view3d", "core", "log", "util", "view", "render_api", "gui", "view3d_core", "testkit"],
   "testkit-tests":      ["testkit", "core", "log", "util", "io", "hooks", "view", "render_api", "tasks", "artifact", "workflow"],
   "third_party-tests":  ["testkit"],
+  "cmake-tests":        ["core"],
   "orchestrator":       [],
   "orchestrator/gui":   [],
   "orchestrator/tests": ["orchestrator"],

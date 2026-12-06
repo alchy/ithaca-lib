@@ -36,6 +36,9 @@ add_subdirectory(workflow)
 add_subdirectory(render)
 add_subdirectory(gui)
 
+# --- pomocne funkce CMake pro aplikace (registr, spustitelny program, kontrola verze) ----------
+add_subdirectory(cmake)
+
 # --- test_layers: hlavicky souboru a pravidla vrstev (tools/codemap.py) ------------------------
 # Python z lokalniho .venv, kdyz existuje; jinak systemovy python3.
 if(WIN32)

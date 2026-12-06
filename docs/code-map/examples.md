@@ -6,12 +6,12 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_examples["examples"]
-        n_examples_hello_gui_main_cpp["<b>main.cpp</b><br/>RunReport<br/>SimpleParamSet<br/>indexOf()<br/>set()<br/>valueName()<br/>add()<br/>makeStepImage()<br/>HelloHooks<br/>… +8"]:::c10
-        n_examples_hello_steps_count_step_cpp["<b>count_step.cpp</b><br/>CountService<br/>onStart()<br/>step()<br/>makeArtifact()<br/>CountStep<br/>open()<br/>close()<br/>runHeadless()<br/>… +1"]:::c10
-        n_examples_hello_steps_main_cpp["<b>main.cpp</b><br/>runLive()<br/>count_args()<br/>session()<br/>main()<br/>args()"]:::c10
-        n_examples_hello_steps_report_step_cpp["<b>report_step.cpp</b><br/>ReportStep<br/>open()<br/>runHeadless()<br/>compute()<br/>install_report()"]:::c10
-        n_examples_hello_steps_steps_h["<b>steps.h</b><br/>install_count()<br/>install_report()"]:::c10
-        n_examples_ithaca_artifact_main_cpp["<b>main.cpp</b><br/>main()<br/>args()"]:::c10
+        n_examples_hello_gui_main_cpp["<b>main.cpp</b><br/>RunReport<br/>SimpleParamSet<br/>indexOf()<br/>set()<br/>valueName()<br/>add()<br/>makeStepImage()<br/>HelloHooks<br/>… +13"]:::c11
+        n_examples_hello_steps_count_step_cpp["<b>count_step.cpp</b><br/>CountService<br/>onStart()<br/>step()<br/>makeArtifact()<br/>CountStep<br/>open()<br/>close()<br/>runHeadless()<br/>… +1"]:::c11
+        n_examples_hello_steps_main_cpp["<b>main.cpp</b><br/>runLive()<br/>count_args()<br/>session()<br/>main()<br/>args()"]:::c11
+        n_examples_hello_steps_report_step_cpp["<b>report_step.cpp</b><br/>ReportStep<br/>open()<br/>runHeadless()<br/>compute()<br/>install_report()"]:::c11
+        n_examples_hello_steps_steps_h["<b>steps.h</b><br/>install_count()<br/>install_report()"]:::c11
+        n_examples_ithaca_artifact_main_cpp["<b>main.cpp</b><br/>main()<br/>args()"]:::c11
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
@@ -19,36 +19,36 @@ flowchart LR
         n_include_ithaca_artifact_watcher_h["watcher.h"]:::c0
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c11
+        n_include_ithaca_gui_app_h["app.h"]:::c12
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c13
-        n_include_ithaca_hooks_params_h["params.h"]:::c13
-        n_include_ithaca_hooks_state_h["state.h"]:::c13
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c14
+        n_include_ithaca_hooks_params_h["params.h"]:::c14
+        n_include_ithaca_hooks_state_h["state.h"]:::c14
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c15
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c15
+        n_include_ithaca_io_image_h["image.h"]:::c16
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c16
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c31
-        n_include_ithaca_tasks_service_h["service.h"]:::c31
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c32
+        n_include_ithaca_tasks_service_h["service.h"]:::c32
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_format_h["format.h"]:::c40
-        n_include_ithaca_view_grid_h["grid.h"]:::c40
-        n_include_ithaca_view_ui_h["ui.h"]:::c40
+        n_include_ithaca_view_format_h["format.h"]:::c41
+        n_include_ithaca_view_grid_h["grid.h"]:::c41
+        n_include_ithaca_view_ui_h["ui.h"]:::c41
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_sample_page_h["sample_page.h"]:::c41
+        n_tests_view_sample_page_h["sample_page.h"]:::c42
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c42
-        n_include_ithaca_workflow_cli_h["cli.h"]:::c42
-        n_include_ithaca_workflow_registry_h["registry.h"]:::c42
-        n_include_ithaca_workflow_session_h["session.h"]:::c42
-        n_include_ithaca_workflow_state_h["state.h"]:::c42
-        n_include_ithaca_workflow_step_h["step.h"]:::c42
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c43
+        n_include_ithaca_workflow_cli_h["cli.h"]:::c43
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c43
+        n_include_ithaca_workflow_session_h["session.h"]:::c43
+        n_include_ithaca_workflow_state_h["state.h"]:::c43
+        n_include_ithaca_workflow_step_h["step.h"]:::c43
     end
     n_examples_hello_gui_main_cpp --> n_include_ithaca_gui_app_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_hooks_jobs_h
@@ -125,12 +125,13 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `examples/hello-gui/main.cpp` | Ukazka hello-gui: ukazkova stranka (view::Ui) ve skutecnem okne, uloha na pozadi a obrazek menici se z pracovniho vlakna. | gui, view, hooks, tasks, io, view-tests | gui | `RunReport`, `SimpleParamSet`, `indexOf()`, `set()`, `valueName()`, `add()`, `makeStepImage()`, `HelloHooks`, `advance()`, `startExport()`, `HelloApp`, `onFrameBegin()`, `draw()`, `quitRequested()`, `onShutdown()`, `main()` |
+| `examples/hello-gui/main.cpp` | Ukazka hello-gui: ukazkova stranka (view::Ui) ve skutecnem okne, uloha na pozadi a obrazek menici se z pracovniho vlakna. | gui, view, hooks, tasks, io, view-tests | gui | `RunReport`, `SimpleParamSet`, `indexOf()`, `set()`, `valueName()`, `add()`, `makeStepImage()`, `HelloHooks`, `advance()`, `startExport()`, `HelloApp`, `onFrameBegin()`, `draw()`, `addLog()`, `drawMenu()`, `drawLog()`, `drawList()`, `quitRequested()`, `onShutdown()`, `LogEntry`, `main()` |
 | `examples/hello-steps/count_step.cpp` | Ukazka hello-steps, modul "count": sluzba pocita na pozadi, prubezne zapisuje artefakt a po preruseni navaze. | workflow, tasks, artifact | any | `CountService`, `onStart()`, `step()`, `makeArtifact()`, `CountStep`, `open()`, `close()`, `runHeadless()`, `install_count()` |
 | `examples/hello-steps/main.cpp` | Ukazka hello-steps: dva kroky workflow spojene jen souborem - sluzba prubezne zapisuje artefakt, druhy krok na zmenu reaguje. | workflow, tasks, io, hooks | any | `runLive()`, `count_args()`, `session()`, `main()`, `args()` |
 | `examples/hello-steps/report_step.cpp` | Ukazka hello-steps, modul "report": sleduje zmeny vstupniho artefaktu a po kazde zmene prepocita svuj vystup. | workflow, artifact | any | `ReportStep`, `open()`, `runHeadless()`, `compute()`, `install_report()` |

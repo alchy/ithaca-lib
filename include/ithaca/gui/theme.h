@@ -31,6 +31,12 @@ const char* themeKey(ThemeId id);
 // Popisek motivu pro prepinac ("N1 - NOCTURNO"). Vraci staticky retezec. Vlakno: libovolne.
 // Chybu nehlasi.
 const char* themeLabel(ThemeId id);
+// Nastavi meritko rozhrani (1 = 100 %): nasobi velikosti pisem roli, ramecku, mezer a widgetu.
+// Souradnice stranek (Box) se nemeni - stranka si rozmery nasobi sama pres Ui::scale().
+// Hodnota se orizne do 0.5 az 3. Vlakno: GUI, mezi snimky. Chybu nehlasi.
+void setUiScale(float scale);
+// Aktualni meritko rozhrani. Vlakno: GUI. Chybu nehlasi.
+float uiScale();
 // Motiv podle klice z predvoleb. Vlakno: libovolne. Chybu nehlasi (neznamy klic = N1).
 ThemeId themeFromKey(const std::string& key);
 

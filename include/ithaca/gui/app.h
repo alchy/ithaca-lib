@@ -59,6 +59,12 @@ struct AppSpec {
     ThemeId theme = ThemeId::N1;         // motiv pri startu
 };
 
+// Tempo snimku. Smycka okna na vypocet neceka nikdy; tempo jen omezuje, jak casto se kresli.
+struct FramePacing {
+    int   swap_interval = 1;             // 1 = cekat na obnovu obrazovky, 0 = necekat, 2 = kazda druha obnova
+    float max_fps = 0.f;                 // > 0: nejvys tolik snimku za sekundu (uspora pri necinnosti); 0 = bez stropu
+};
+
 // Co aplikace smi chtit po okne (misto volani SDL). Odkaz plati po celou dobu behu aplikace.
 class AppServices {
 public:
@@ -71,6 +77,10 @@ public:
     virtual void requestQuit() = 0;
     // Otevre adresu ve vychozim prohlizeci. Vlakno: GUI. Chyba: Unsupported (bez okna), Device.
     virtual Status openUrl(const std::string& url) = 0;
+    // Ukaze soubor nebo slozku ve spravci souboru (Finder, Pruzkumnik): otevre slozku, ve ktere
+    // polozka lezi (u slozky ji samotnou). Nespousti shell. Vlakno: GUI.
+    // Chyba: NotFound (cesta neexistuje), Unsupported (bez okna), Device.
+    virtual Status revealInFileManager(const std::string& path) = 0;
     // Vlozi text do systemove schranky. Vlakno: GUI. Chybu nehlasi (bez okna nic neudela).
     virtual void setClipboardText(const std::string& text) = 0;
     // Asynchronni systemove dialogy (soubor, slozka). Vlakno: GUI. Chybu nehlasi.
@@ -83,6 +93,12 @@ public:
     // Ulozi snimek okna jako PNG na konci PRAVE kresleneho snimku. Vlakno: GUI.
     // Chybu nehlasi hned - neuspech zapisu se zapise do logu.
     virtual void requestScreenshot(const std::string& path) = 0;
+    // Nastavi tempo snimku (cekani na obnovu obrazovky, strop snimku za sekundu). Skryte okno a
+    // beh bez okna na obnovu obrazovky necekaji nikdy. Vlakno: GUI. Chybu nehlasi.
+    virtual void setFramePacing(const FramePacing& pacing) = 0;
+    // Zmeni velikost okna v logickych bodech (neklesne pod min_width x min_height z AppSpec).
+    // Vlakno: GUI. Chybu nehlasi (nekladne hodnoty se ignoruji).
+    virtual void setWindowSize(int width, int height) = 0;
     // Velikost okna v logickych bodech. Vlakno: GUI. Chybu nehlasi.
     virtual view::Vec windowSize() const = 0;
     // Pomer pixelu ramce k logickym bodum (Retina = 2). Vlakno: GUI. Chybu nehlasi.
@@ -152,6 +168,9 @@ public:
     void injectMouseWheel(float delta);
     // Stiskne nebo pusti klavesu. Vlakno: GUI. Chybu nehlasi (Key::None se ignoruje).
     void injectKey(view::Key key, bool down);
+    // Nastavi drzene modifikatory (maska view::Mod: Shift, Ctrl, Alt; Primary = Cmd / Ctrl).
+    // Vlakno: GUI. Chybu nehlasi.
+    void injectModifiers(uint8_t mods);
     // Vlozi text (UTF-8) do pole s fokusem. Vlakno: GUI. Chybu nehlasi.
     void injectText(const std::string& utf8);
     // Zadost o zavreni okna (jako klik na krizek): zepta se IApp::allowClose. Vlakno: GUI.

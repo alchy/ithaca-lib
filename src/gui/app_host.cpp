@@ -22,6 +22,7 @@
 #include <ithaca/render/memory_renderer.h>
 #include <ithaca/render/opengl.h>
 #include <ithaca/util/config_dir.h>
+#include <ithaca/util/utf8_path.h>
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -33,6 +34,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <system_error>
+#include <thread>
 #include <vector>
 
 namespace ithaca::gui {
@@ -172,6 +176,7 @@ struct AppHost::Impl final : AppServices {
     bool    quit = false;
     bool    close_requested = false;
     bool    has_draw_data = false;
+    FramePacing pacing;
 
     // ---- AppServices ------------------------------------------------------------------------------
     void setTitle(const std::string& title) override {
@@ -182,6 +187,42 @@ struct AppHost::Impl final : AppServices {
         if (!windowed) return makeError(ErrorCode::Unsupported, "openUrl: no window (headless run)");
         if (!SDL_OpenURL(url.c_str())) return makeError(ErrorCode::Device, std::string("openUrl: ") + SDL_GetError());
         return okStatus();
+    }
+    Status revealInFileManager(const std::string& path) override {
+        std::error_code ec;
+        const std::filesystem::path target = util::u8path(path);
+        if (path.empty() || !std::filesystem::exists(target, ec)) return makeError(ErrorCode::NotFound, "revealInFileManager: path does not exist");
+        if (!windowed) return makeError(ErrorCode::Unsupported, "revealInFileManager: no window (headless run)");
+        // Slozka se otevre sama, u souboru slozka, ve ktere lezi. Adresa file:// s kodovanim znaku.
+        const std::filesystem::path folder = std::filesystem::is_directory(target, ec) ? target : target.parent_path();
+        const std::string absolute = util::u8str(std::filesystem::absolute(folder, ec));
+        std::string url = "file://";
+        static const char* const kHex = "0123456789ABCDEF";
+        for (const char raw : absolute) {
+            const unsigned char c = static_cast<unsigned char>(raw);
+            const bool plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '/' || c == '-' || c == '_' || c == '.' || c == '~';
+            if (plain) {
+                url += static_cast<char>(c);
+            } else {
+                url += '%';
+                url += kHex[c >> 4];
+                url += kHex[c & 15];
+            }
+        }
+        if (!SDL_OpenURL(url.c_str())) return makeError(ErrorCode::Device, std::string("revealInFileManager: ") + SDL_GetError());
+        return okStatus();
+    }
+    void setFramePacing(const FramePacing& new_pacing) override {
+        pacing = new_pacing;
+        if (windowed && !spec.hidden) SDL_GL_SetSwapInterval(std::max(0, pacing.swap_interval));
+    }
+    void setWindowSize(int width, int height) override {
+        if (width <= 0 || height <= 0) return;
+        width = std::max(width, spec.min_width);
+        height = std::max(height, spec.min_height);
+        if (windowed) SDL_SetWindowSize(window, width, height);
+        spec.width = width;                          // beh bez okna: velikost plochy od dalsiho snimku
+        spec.height = height;
     }
     void setClipboardText(const std::string& text) override {
         if (windowed) SDL_SetClipboardText(text.c_str());
@@ -390,6 +431,7 @@ render::RendererStats AppHost::Impl::close() {
     if (windowed) saveWindowState();
     app.reset();
     ui.reset();
+    shared.releaseBrushTextures();                   // textury stetce (zrno, skvrny)
     image_store.reset();                             // uvolni textury obrazku
     if (renderer_owned) {
         if (capture_target.valid()) renderer_owned->destroyTarget(capture_target);
@@ -435,7 +477,9 @@ Result<std::unique_ptr<AppHost>> AppHost::open(const AppSpec& spec, const AppFac
     const Status opened = impl.windowed ? impl.openWindow() : impl.openHeadless();
     if (!opened.ok()) return opened;                 // destruktor hostitele uklidi, co uz vzniklo
 
+    setUiScale(1.f);                                 // motiv a meritko jsou globalni: kazde okno zacina od vychozich
     setTheme(spec.theme);
+    impl.pacing.swap_interval = spec.swap_interval;
     impl.image_store = std::make_unique<ImageStore>(*impl.renderer_owned);
     impl.shared.images = impl.image_store.get();
     impl.shared.renderer = impl.renderer_owned.get();
@@ -516,6 +560,13 @@ bool AppHost::frame() {
         impl.frame_info.present_ms = millisecondsSince(present_start);
     }
 
+    // Strop snimku za sekundu: zbytek casu snimku se prospi (jen tempo kresleni, ne cekani na vypocet).
+    if (impl.pacing.max_fps > 0.f) {
+        const float budget_ms = 1000.f / impl.pacing.max_fps;
+        const float spent_ms = millisecondsSince(frame_start);
+        if (spent_ms < budget_ms) std::this_thread::sleep_for(std::chrono::duration<float, std::milli>(budget_ms - spent_ms));
+    }
+
     if (impl.app->quitRequested()) impl.quit = true;
     return !impl.quit;
 }
@@ -542,6 +593,17 @@ void AppHost::injectMouseWheel(float delta) { ImGui::GetIO().AddMouseWheelEvent(
 void AppHost::injectKey(view::Key key, bool down) {
     const ImGuiKey imgui_key = toImGuiKey(key);
     if (imgui_key != ImGuiKey_None) ImGui::GetIO().AddKeyEvent(imgui_key, down);
+}
+void AppHost::injectModifiers(uint8_t mods) {
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddKeyEvent(ImGuiMod_Shift, (mods & view::ModShift) != 0);
+    io.AddKeyEvent(ImGuiMod_Alt, (mods & view::ModAlt) != 0);
+#if defined(__APPLE__)
+    io.AddKeyEvent(ImGuiMod_Ctrl, (mods & view::ModCtrl) != 0);
+    io.AddKeyEvent(ImGuiMod_Super, (mods & view::ModPrimary) != 0);
+#else
+    io.AddKeyEvent(ImGuiMod_Ctrl, (mods & (view::ModCtrl | view::ModPrimary)) != 0);
+#endif
 }
 void AppHost::injectText(const std::string& utf8) { ImGui::GetIO().AddInputCharactersUTF8(utf8.c_str()); }
 void AppHost::injectCloseRequest() { impl_->close_requested = true; }

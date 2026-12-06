@@ -47,6 +47,11 @@
       "file": "audio_port-tests.md"
     },
     {
+      "name": "cmake-tests",
+      "title": "cmake-tests",
+      "file": "cmake-tests.md"
+    },
+    {
       "name": "core",
       "title": "core",
       "file": "core.md"

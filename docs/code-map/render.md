@@ -6,26 +6,26 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["<b>opengl.h</b><br/>createOpenGlRenderer()<br/>nativeTextureHandle()"]:::c28
-        n_src_render_gl_headers_h["<b>gl_headers.h</b>"]:::c28
-        n_src_render_gl_renderer_cpp["<b>gl_renderer.cpp</b><br/>GlFormat<br/>glFormatOf()<br/>Texture<br/>Target<br/>imageBytes()<br/>GlRenderer<br/>createTexture()<br/>updateTexture()<br/>… +23"]:::c28
-        n_src_render_native_handle_h["<b>native_handle.h</b><br/>INativeTextures<br/>nativeHandle()"]:::c28
+        n_include_ithaca_render_opengl_h["<b>opengl.h</b><br/>createOpenGlRenderer()<br/>nativeTextureHandle()"]:::c29
+        n_src_render_gl_headers_h["<b>gl_headers.h</b>"]:::c29
+        n_src_render_gl_renderer_cpp["<b>gl_renderer.cpp</b><br/>GlFormat<br/>glFormatOf()<br/>Texture<br/>Target<br/>imageBytes()<br/>GlRenderer<br/>createTexture()<br/>updateTexture()<br/>… +23"]:::c29
+        n_src_render_native_handle_h["<b>native_handle.h</b><br/>INativeTextures<br/>nativeHandle()"]:::c29
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c8
+        n_include_ithaca_core_result_h["result.h"]:::c9
     end
     subgraph n_sg_gui["gui"]
-        n_src_gui_app_host_cpp["app_host.cpp"]:::c11
-        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c11
+        n_src_gui_app_host_cpp["app_host.cpp"]:::c12
+        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c12
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c17
+        n_include_ithaca_log_log_h["log.h"]:::c18
     end
     subgraph n_sg_render_tests["render-tests"]
-        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c29
+        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c30
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c30
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c31
     end
     n_include_ithaca_render_opengl_h --> n_include_ithaca_core_result_h
     n_include_ithaca_render_opengl_h --> n_include_ithaca_render_renderer_h
@@ -82,6 +82,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -236,7 +236,7 @@ z pracovního vlákna.
 Náhled a kontrola bez obsluhy (okno není vidět, nic se neukládá do konfigurace):
 
 ```
-build/examples/hello-gui/hello-gui --hidden --frames 30 --autostart 2 --screenshot logs/hello-gui.png
+build/examples/hello-gui/hello-gui --hidden --frames 60 --autostart 2 --open-menu 40 --screenshot logs/hello-gui-m7.png
 ```
 
 Parametry `--frames`, `--screenshot` a `--hidden` zpracuje `runApp` pro každou aplikaci. Test nad
@@ -245,12 +245,12 @@ popisuje [api/gui.md](../api/gui.md), část `AppHost`.
 
 Na co si dát pozor při přechodu z `RecordingUi` do okna:
 
-- funkce, které M6 ještě neimplementuje, nakreslí zástupný text `[Ui::jméno: M7]` a zapíšou
-  varování do logu (seznam v [api/gui.md](../api/gui.md));
-- `Canvas::pointer` hlásí `hovered` až od druhého snímku po příjezdu myši (oblast smí být překryta
-  pozdějšími widgety);
 - obrázky stránka nedostává jako soubory, ale jako `view::ImageId` z fasády (aplikace je vytvoří
-  přes `AppServices::images()`).
+  přes `AppServices::images()`);
+- plátno ořezává kreslení na svou plochu (`area()`) – záře a stíny kreslete na plátno, které je
+  dost velké;
+- dlouhý seznam (`listClip`) má být posledním obsahem své rolovací oblasti;
+- vlastní rozměry násobte `ui.scale()`, aby stránka držela krok s měřítkem rozhraní.
 
 ## Kontrolní seznam před odevzdáním stránky
 

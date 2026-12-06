@@ -1,8 +1,8 @@
 # `ithaca::gui` – okno, smyčka aplikace a widgety nad Dear ImGui
 
-Cíl CMake `ithaca::gui` (STATIC, jen s `ITHACA_LIB_WITH_GUI`). Stav: **milník M6** – okno, smyčka,
-motivy, písma, obrázky, dialogy, vstup, běh bez okna a **první skutečná implementace `view::Ui` a
-`view::Canvas`** v rozsahu ukázkové stránky a zkušebního přepisu M3b. Zbytek sady widgetů doplní M7.
+Cíl CMake `ithaca::gui` (STATIC, jen s `ITHACA_LIB_WITH_GUI`). Stav: **milník M7** – okno, smyčka,
+motivy, písma, měřítko rozhraní, obrázky, dialogy, vstup, běh bez okna a **úplná implementace
+`view::Ui` (115 funkcí) a `view::Canvas` (40 funkcí)**.
 Návrh: [`architecture.md`](../architecture.md), kap. 5.
 
 ## Účel
@@ -53,9 +53,9 @@ obrazovky, `examples/hello-gui`): čas snímku v klidu průměr 0,12 ms (nejdel�
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/gui/app.h` | `AppSpec`, `AppServices`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu, `captureFrame`, `close`) |
+| `ithaca/gui/app.h` | `AppSpec`, `AppServices`, `FramePacing`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu, `captureFrame`, `close`) |
 | `ithaca/gui/images.h` | `Images` (rozhraní), `ImageStore` (implementace nad rendererem), `PixelRect`, `UploadReport` |
-| `ithaca/gui/theme.h` | `ThemeId`, `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey` |
+| `ithaca/gui/theme.h` | `ThemeId`, `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey`, `setUiScale`, `uiScale` |
 
 Rozhraní dialogů je ve `view` (`ithaca/view/dialogs.h`), hooky aplikace také (`ithaca/view/app.h`).
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
@@ -90,15 +90,23 @@ bodů leží na některém připojeném displeji. Rozvržení ImGui (`imgui.ini`
 `AppServices::requestQuit()` a `IApp::quitRequested()` končí bez dotazu. **Přetažení souborů** na
 okno doručí `IApp::onDrop(paths)` na začátku dalšího snímku.
 
-**DPI:** rozměry jsou v logických bodech; `AppServices::pixelScale()` je poměr pixelů k bodům
-(Retina 2). Písma se rasterizují ve fyzickém rozlišení. `Ui::scale()` vrací 1 – uživatelské měřítko
-rozhraní přijde v M7.
+**DPI a měřítko:** rozměry jsou v logických bodech; `AppServices::pixelScale()` je poměr pixelů k
+bodům (Retina 2) a písma se rasterizují ve fyzickém rozlišení. **Uživatelské měřítko rozhraní** nastaví
+`gui::setUiScale(scale)` (0,5 až 3): násobí velikosti písem rolí, rámečků, mezer a widgetů knihovny;
+`Ui::scale()` a `Canvas::scale()` ho vracejí. Souřadnice stránky (`Box`) se nemění – stránka si vlastní
+rozměry násobí sama (`padFor(radius, ui.scale())`). Každé nové okno začíná od měřítka 1. Při měřítku
+nad 1 se písmo zvětšuje z rastru (mírně měkčí hrany); nový rastr písem je námět na později.
+
+**Další služby okna** (`AppServices`): `setWindowSize(w, h)` (neklesne pod minimum z `AppSpec`),
+`setFramePacing({swap_interval, max_fps})` (čekání na obnovu obrazovky a strop snímků za sekundu –
+úspora při nečinnosti; smyčka přitom na výpočet nečeká nikdy) a `revealInFileManager(path)` (otevře
+složku, ve které položka leží; položku v ní neoznačuje).
 
 ### `AppHost` – krokování a testy
 
 `runApp` i `runHeadless` jsou jen smyčka nad `AppHost`: `open(spec, make)` → `frame()` → `close()`.
 Test si snímky krokuje sám a vstup vstřikuje (`injectMouseMove`, `injectMouseButton`, `injectKey`,
-`injectText`, `injectMouseWheel`, `injectCloseRequest`, `injectDrop`). ImGui zpracuje nejvýš jednu
+`injectModifiers`, `injectText`, `injectMouseWheel`, `injectCloseRequest`, `injectDrop`). ImGui zpracuje nejvýš jednu
 událost tlačítka za snímek, proto má klik čtyři kroky: pohyb, stisk, puštění, snímek navíc.
 `captureFrame()` vrací obrázek naposledy vykresleného snímku kreslený mimo obrazovku (funguje u
 skrytého okna); `close()` vrací počítadla rendereru po úklidu – test úniku čeká `textures == 0`.
@@ -155,7 +163,7 @@ neblokují; `take(id, paths)` vrátí `true` právě jednou, až uživatel dialo
 `view::Ui`. Důvody: uživatel dostane dialog, který zná (oblíbené složky, hledání, síťové disky),
 knihovna nenese vlastní procházení disku ani oprávnění, a SDL už dialogy obsahuje (`SDL_DIALOG=ON`).
 Vlastní prohlížeč složek uvnitř okna (`Ui::folderBrowser`, pro projekty s odznaky a náhledy) je jiný
-widget a přijde v M7. Bez okna (`headless`) dialog otevřít nejde a vrací se `0`.
+widget (viz níže). Bez okna (`headless`) dialog otevřít nejde a vrací se `0`.
 
 ### Vstup
 
@@ -163,32 +171,27 @@ widget a přijde v M7. Bez okna (`headless`) dialog otevřít nejde a vrací se 
 = Cmd na macOS, Ctrl jinde), klávesy (`keyPressed`, `keyDown`, `keyReleased`, `shortcut`),
 `text_input_active`. `view::Pointer` (`Ui::pointer`, `Canvas::pointer`) dává stav vůči jedné
 oblasti: levé, pravé i prostřední tlačítko, tah s prahem, `clicked` jen bez tahu, kolečko. Oblast
-ukazatele smí být překryta později kreslenými widgety; „myš je nad oblastí“ proto platí od druhého
-snímku po příjezdu myši.
+ukazatele smí být překryta později kreslenými widgety (tlačítko přes viewport) – ty pak mají přednost;
+`hovered` přitom platí už v prvním snímku po příjezdu myši.
 
-### Rozsah `view::Ui` a `view::Canvas` v M6
+### Jak se chovají widgety doplněné v M7
 
-`Ui`: **93 ze 114 funkcí** kontraktu. Neimplementovaných 21 je přepsaných tak, že jednou zapíšou
-varování do logu a v každém snímku nakreslí zástupný text `[Ui::jméno: M7]`; `begin*` vracejí `false`.
+Implementováno je všech 115 funkcí `Ui` a 40 funkcí `Canvas`; každá má test přes vstřiknutý vstup
+(`test_gui_widgets`) nebo kontrolu pixelů snímku okna (`test_gui_window`).
 
-| Skupina | Implementováno | Neimplementováno (M7) |
-|---|---|---|
-| Prostředí (7) | vše | – |
-| Rozvržení (28) | vše | – |
-| Kontejnery (17) | `beginPanel`, `endPanel`, `card`, `beginScroll`, `endScroll`, `scrollY`, `setScrollY`, `scrollMaxY`, `setContentHeight` | `openPopup`, `beginPopup`, `endPopup`, `closePopup`, `beginModal`, `endModal`, `menuItem`, `splitter` |
-| Text (14) | vše | – |
-| Tlačítka a volby (13) | `button`, `smallButton`, `arrowButton`, `toggle`, `checkbox`, `radio`, `segmented`, `pager` | `iconButton`, `chipRow`, `chipRowMask`, `tabBar`, `stepTabs` |
-| Hodnoty (12) | `sliderFloat`, `sliderInt`, `paramSlider`, `inputText`, `inputInt`, `inputFloat`, `combo`, `progressBar`, `meter`, `valueField` | `inputTextMultiline`, `lamp` |
-| Seznamy a tabulky (10) | `beginTable`, `tableColumn`, `tableHeader`, `tableNextRow`, `tableNextColumn`, `endTable`, `selectable` | `itemRow`, `listClip`, `logView` |
-| Plátno a ukazatel (4) | vše | – |
-| Obrázky (2) | `image` | `imageButton` |
-| Hotové celky (7) | `statusBar`, `paramPanel`, `jobList`, `jobBadge`, `serviceControls` (výchozí těla z `ui.h`) | `prefsSwitch`, `folderBrowser` |
-
-Dílčí mezery u hotových funkcí: `paramSlider` nemá jemný krok se Shift; `ButtonStyle::icon` se
-nekreslí (varování v logu).
-
-`Canvas`: **37 ze 40 funkcí**. Chybí `imageTiled`, `grain` a `paper` (textury štětce) – ohlásí se
-stejně. `mesh` zapisuje vrcholy po dávkách, takže zvládne i síť se statisíci trojúhelníků.
+| Widget | Na co si dát pozor |
+|---|---|
+| `openPopup` / `beginPopup` / `menuItem` | `openPopup(id)` a `beginPopup(id)` se volají na stejné úrovni `pushId`. Popup se otevře u myši; bez myši v okně (otevření z kódu) pod widgetem, který ho otevřel |
+| `beginModal` / `endModal` | stejné `id` otevírá `openPopup`; nadpis se překládá a identitu nemění. Modal se sám nezavírá: `closePopup()` uvnitř, nebo **hned po `endModal()`** (reakce na Enter / Esc jedním voláním). Ve víceřádkovém poli Enter nepotvrzuje |
+| `splitter` | vrací posun myši v tomto snímku; váhu stop si mění stránka |
+| `stepTabs` | kroužek s číslem nebo ikonou stavu (hotovo, chyba, zámek), běžící krok pulzuje; `Blocked` nejde vybrat a tooltip řekne proč |
+| `sliderFloat`, `sliderInt`, `paramSlider` | jedno vlastní jádro: výplň po hodnotu, číslo uprostřed (jezdec ho nepřekrývá); se **Shift jemný krok** (desetina posunu myši), dvojklik = výchozí (`paramSlider`), pravý klik `secondary_clicked`, `edited` po puštění |
+| `listClip` | zabere místo pro všechny řádky, vrátí viditelné a další widgety začínající nový řádek staví přesně po `row_height`. Seznam má být posledním obsahem své rolovací oblasti (kontrakt nemá „konec seznamu“) |
+| `logView` | kreslí jen viditelné řádky; drží se konce, dokud uživatel neodroluje |
+| `folderBrowser` | výpis složky se čte z disku při změně složky a pak nejvýš jednou za 2 s (ne každý snímek), `describe` se volá při čtení. Dvojklik na obyčejnou složku do ní vstoupí; dvojklik na položku s odznakem, Enter nebo tlačítko Choose potvrdí. Skryté položky (tečka) se neukazují |
+| `imageStyled` | nová funkce kontraktu: průhlednost, výřez zdroje (`src_uv`) a zaoblení; `image` zůstává |
+| `iconButton`, `ButtonStyle::icon` | 12 ikon knihovny kreslených čarami (bez textury) |
+| `Canvas` | kreslení se **ořezává na `area()`** a na `pushClip`; ořez platí jen po dobu jednoho kreslicího volání, takže nezasáhne widgety kreslené později. `imageTiled` kreslí dlaždice jednotlivě, `grain` a `paper` používají textury štětce vytvořené při prvním použití |
 
 ### Windows – NEOVĚŘENO
 
@@ -196,8 +199,8 @@ Kód je psán přenositelně, ale na Windows **nebyl přeložen ani spuštěn**.
 
 - kontext OpenGL 3.3 core přes SDL (WGL) a načtení funkcí zavaděčem `glad` ([render.md](render.md));
 - měřítko: na Windows jsou souřadnice okna v pixelech, takže `pixelScale()` bude 1 a rozhraní na
-  displeji se 150 % bude malé – bude potřeba násobit velikosti podle `SDL_GetWindowDisplayScale`
-  (souvisí s uživatelským měřítkem v M7);
+  displeji se 150 % bude malé – aplikace (nebo `runApp`) bude muset zavolat `setUiScale` podle
+  měřítka displeje (`SDL_GetWindowDisplayScale`);
 - vstupní bod (`WinMain` / `SDL_main`) a manifest UTF-8 pro spustitelné programy;
 - přesměrování výstupu nástroje `ithaca_font_embed` v `add_custom_command` (znak `>`);
 - systémové dialogy a přetažení souborů s cestami mimo ASCII;
@@ -217,7 +220,7 @@ Kód je psán přenositelně, ale na Windows **nebyl přeložen ani spuštěn**.
 | vadná aktualizace ve frontě (neznámý obrázek, neplatná data, oblast mimo obrázek) | zahodí se, varování v logu |
 | snímek okna nejde uložit | chyba v logu (`requestScreenshot` je žádost, výsledek nevrací) |
 | poloha okna nejde načíst nebo uložit | varování v logu, okno se otevře ve výchozí poloze |
-| neimplementovaná funkce `Ui` / `Canvas` | varování v logu jednou za běh, zástupný text v okně |
+| `revealInFileManager`: cesta neexistuje / běh bez okna | `NotFound` / `Unsupported` |
 
 ## Příklad
 
@@ -283,7 +286,8 @@ static Status runCounterHeadless(const gui::AppSpec& spec) {
 ```
 
 Úplná ukázka s úlohou na pozadí a obrázkem měněným z pracovního vlákna: `examples/hello-gui`
-(`hello-gui --hidden --frames 30 --autostart 2 --screenshot logs/hello-gui.png`).
+(`hello-gui --hidden --frames 60 --autostart 2 --open-menu 40 --screenshot logs/hello-gui-m7.png`) –
+ukazuje i záložky kroků, log, dlouhý seznam a nabídku v popupu.
 
 ## Hooky
 
@@ -299,10 +303,10 @@ Jediné místo, kde knihovna volá aplikaci, je `view::IApp`:
 | `quitRequested()` | každý snímek | `true` = aplikace chce skončit |
 | `onShutdown()` | jednou před úklidem | zastavení úloh a služeb (zde smí aplikace čekat) |
 
-Opačným směrem: `AppServices` (titulek, konec, URL, schránka, dialogy, obrázky, `defer`, snímek
-okna, velikost okna a měřítko). Stránky mluví s aplikací přes hook vrstvu ([hooks.md](hooks.md)),
+Opačným směrem: `AppServices` (titulek, konec, URL, správce souborů, schránka, dialogy, obrázky,
+`defer`, snímek okna, velikost okna, tempo snímků a měřítko). Stránky mluví s aplikací přes hook vrstvu ([hooks.md](hooks.md)),
 ne přes `gui`.
 
-Testy: `test_gui_images`, `test_gui_dialogs_theme`, `test_gui_headless`, `test_gui_example` (bez
-okna), `test_gui_window` (skryté okno; bez displeje se přeskočí kódem 77), `test_gui_hello_app`
+Testy: `test_gui_images`, `test_gui_dialogs_theme`, `test_gui_headless`, `test_gui_widgets`,
+`test_gui_example` (bez okna), `test_gui_window` (skryté okno; bez displeje se přeskočí kódem 77), `test_gui_hello_app`
 (ukázka se skrytým oknem a úlohou na pozadí).

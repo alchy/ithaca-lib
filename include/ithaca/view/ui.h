@@ -213,6 +213,14 @@ struct StepTab {
 // Jak se obrazek vejde do obdelniku.
 enum class ImageFit : uint8_t { Contain, Cover, Stretch };
 
+// Vzhled obrazku pro Ui::imageStyled: vyrez zdroje, pruhlednost a zaobleni.
+struct ImageStyle {
+    ImageFit fit = ImageFit::Contain;
+    float    alpha = 1.f;                         // 0..1
+    Box      src_uv = {0.f, 0.f, 1.f, 1.f};       // vyrez zdroje v souradnicich 0..1 (zaporna sirka / vyska = prevraceni)
+    float    radius = 0.f;                        // zaobleni rohu
+};
+
 // Druh zpravy ve stavovem radku.
 enum class StatusKind : uint8_t { Info, Ok, Warn, Error, Busy };
 
@@ -550,6 +558,9 @@ public:
     // ====== obrazky =======================================================================================
     // Obrazek v obdelniku. Vlakno: GUI. Chybu nehlasi (neplatne ImageId nekresli nic).
     virtual void image(ImageId image, Box box, ImageFit fit = ImageFit::Contain) = 0;
+    // Obrazek s vyrezem zdroje, pruhlednosti a zaoblenim. Vychozi implementace kresli jako image()
+    // (jen `fit`); skutecne okno respektuje cely styl. Vlakno: GUI. Chybu nehlasi.
+    virtual void imageStyled(ImageId image_id, Box box, const ImageStyle& style) { image(image_id, box, style.fit); }
     // Obrazek jako tlacitko; `selected` ho oramuje. Vlakno: GUI. Chybu nehlasi.
     virtual Response imageButton(const char* id, ImageId image, Box box, bool selected = false) = 0;
 

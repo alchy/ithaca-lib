@@ -12,43 +12,44 @@ flowchart LR
     n_audio_tests["<b>audio-tests</b><br/>3 souboru"]:::c5
     n_audio_port["<b>audio_port</b><br/>3 souboru"]:::c6
     n_audio_port_tests["<b>audio_port-tests</b><br/>1 souboru"]:::c7
-    n_core["<b>core</b><br/>3 souboru"]:::c8
-    n_core_tests["<b>core-tests</b><br/>3 souboru"]:::c9
-    n_examples["<b>examples</b><br/>6 souboru"]:::c10
-    n_gui["<b>gui</b><br/>15 souboru"]:::c11
-    n_gui_tests["<b>gui-tests</b><br/>6 souboru"]:::c12
-    n_hooks["<b>hooks</b><br/>6 souboru"]:::c13
-    n_hooks_tests["<b>hooks-tests</b><br/>4 souboru"]:::c14
-    n_io["<b>io</b><br/>26 souboru"]:::c15
-    n_io_tests["<b>io-tests</b><br/>13 souboru"]:::c16
-    n_log["<b>log</b><br/>8 souboru"]:::c17
-    n_log_tests["<b>log-tests</b><br/>11 souboru"]:::c18
-    n_midi["<b>midi</b><br/>5 souboru"]:::c19
-    n_midi_tests["<b>midi-tests</b><br/>3 souboru"]:::c20
-    n_midi_port["<b>midi_port</b><br/>6 souboru"]:::c21
-    n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c22
-    n_orchestrator["<b>orchestrator</b><br/>3 souboru"]:::c23
-    n_orchestrator_gui["<b>orchestrator/gui</b><br/>1 souboru"]:::c24
-    n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c25
-    n_process["<b>process</b><br/>11 souboru"]:::c26
-    n_process_tests["<b>process-tests</b><br/>8 souboru"]:::c27
-    n_render["<b>render</b><br/>4 souboru"]:::c28
-    n_render_tests["<b>render-tests</b><br/>2 souboru"]:::c29
-    n_render_api["<b>render_api</b><br/>2 souboru"]:::c30
-    n_tasks["<b>tasks</b><br/>8 souboru"]:::c31
-    n_tasks_tests["<b>tasks-tests</b><br/>5 souboru"]:::c32
-    n_testkit["<b>testkit</b><br/>8 souboru"]:::c33
-    n_testkit_tests["<b>testkit-tests</b><br/>4 souboru"]:::c34
-    n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c35
-    n_tools["<b>tools</b><br/>1 souboru"]:::c36
-    n_tools_tests["<b>tools/tests</b><br/>1 souboru"]:::c37
-    n_util["<b>util</b><br/>20 souboru"]:::c38
-    n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c39
-    n_view["<b>view</b><br/>10 souboru"]:::c40
-    n_view_tests["<b>view-tests</b><br/>7 souboru"]:::c41
-    n_workflow["<b>workflow</b><br/>10 souboru"]:::c42
-    n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c43
-    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c44
+    n_cmake_tests["<b>cmake-tests</b><br/>8 souboru"]:::c8
+    n_core["<b>core</b><br/>3 souboru"]:::c9
+    n_core_tests["<b>core-tests</b><br/>3 souboru"]:::c10
+    n_examples["<b>examples</b><br/>6 souboru"]:::c11
+    n_gui["<b>gui</b><br/>17 souboru"]:::c12
+    n_gui_tests["<b>gui-tests</b><br/>7 souboru"]:::c13
+    n_hooks["<b>hooks</b><br/>6 souboru"]:::c14
+    n_hooks_tests["<b>hooks-tests</b><br/>4 souboru"]:::c15
+    n_io["<b>io</b><br/>26 souboru"]:::c16
+    n_io_tests["<b>io-tests</b><br/>13 souboru"]:::c17
+    n_log["<b>log</b><br/>8 souboru"]:::c18
+    n_log_tests["<b>log-tests</b><br/>11 souboru"]:::c19
+    n_midi["<b>midi</b><br/>5 souboru"]:::c20
+    n_midi_tests["<b>midi-tests</b><br/>3 souboru"]:::c21
+    n_midi_port["<b>midi_port</b><br/>6 souboru"]:::c22
+    n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c23
+    n_orchestrator["<b>orchestrator</b><br/>3 souboru"]:::c24
+    n_orchestrator_gui["<b>orchestrator/gui</b><br/>1 souboru"]:::c25
+    n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c26
+    n_process["<b>process</b><br/>11 souboru"]:::c27
+    n_process_tests["<b>process-tests</b><br/>8 souboru"]:::c28
+    n_render["<b>render</b><br/>4 souboru"]:::c29
+    n_render_tests["<b>render-tests</b><br/>2 souboru"]:::c30
+    n_render_api["<b>render_api</b><br/>2 souboru"]:::c31
+    n_tasks["<b>tasks</b><br/>8 souboru"]:::c32
+    n_tasks_tests["<b>tasks-tests</b><br/>5 souboru"]:::c33
+    n_testkit["<b>testkit</b><br/>8 souboru"]:::c34
+    n_testkit_tests["<b>testkit-tests</b><br/>4 souboru"]:::c35
+    n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c36
+    n_tools["<b>tools</b><br/>1 souboru"]:::c37
+    n_tools_tests["<b>tools/tests</b><br/>1 souboru"]:::c38
+    n_util["<b>util</b><br/>20 souboru"]:::c39
+    n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c40
+    n_view["<b>view</b><br/>10 souboru"]:::c41
+    n_view_tests["<b>view-tests</b><br/>7 souboru"]:::c42
+    n_workflow["<b>workflow</b><br/>10 souboru"]:::c43
+    n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c44
+    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c45
     n_artifact -->|3| n_core
     n_artifact -->|7| n_io
     n_artifact -->|1| n_log
@@ -61,6 +62,7 @@ flowchart LR
     n_audio_tests -->|5| n_audio
     n_audio_tests -->|3| n_audio_port
     n_audio_port_tests -->|3| n_audio_port
+    n_cmake_tests -->|2| n_core
     n_core_tests -->|4| n_core
     n_examples -->|4| n_artifact
     n_examples -->|1| n_gui
@@ -71,17 +73,17 @@ flowchart LR
     n_examples -->|1| n_view_tests
     n_examples -->|8| n_workflow
     n_gui -->|2| n_core
-    n_gui -->|5| n_io
+    n_gui -->|6| n_io
     n_gui -->|4| n_log
     n_gui -->|2| n_render
     n_gui -->|4| n_render_api
-    n_gui -->|3| n_util
-    n_gui -->|15| n_view
-    n_gui_tests -->|8| n_gui
+    n_gui -->|6| n_util
+    n_gui -->|19| n_view
+    n_gui_tests -->|10| n_gui
     n_gui_tests -->|1| n_hooks
     n_gui_tests -->|4| n_io
     n_gui_tests -->|2| n_testkit
-    n_gui_tests -->|7| n_view
+    n_gui_tests -->|8| n_view
     n_gui_tests -->|1| n_view_tests
     n_hooks -->|1| n_core
     n_hooks_tests -->|1| n_core
@@ -203,6 +205,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -216,11 +219,12 @@ flowchart LR
 | `audio-tests` | 3 | [audio-tests.md](audio-tests.md) |
 | `audio_port` | 3 | [audio_port.md](audio_port.md) |
 | `audio_port-tests` | 1 | [audio_port-tests.md](audio_port-tests.md) |
+| `cmake-tests` | 8 | [cmake-tests.md](cmake-tests.md) |
 | `core` | 3 | [core.md](core.md) |
 | `core-tests` | 3 | [core-tests.md](core-tests.md) |
 | `examples` | 6 | [examples.md](examples.md) |
-| `gui` | 15 | [gui.md](gui.md) |
-| `gui-tests` | 6 | [gui-tests.md](gui-tests.md) |
+| `gui` | 17 | [gui.md](gui.md) |
+| `gui-tests` | 7 | [gui-tests.md](gui-tests.md) |
 | `hooks` | 6 | [hooks.md](hooks.md) |
 | `hooks-tests` | 4 | [hooks-tests.md](hooks-tests.md) |
 | `io` | 26 | [io.md](io.md) |

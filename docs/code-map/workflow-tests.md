@@ -6,41 +6,41 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_example_workflow_cpp["<b>example_workflow.cpp</b><br/>DoubleStep<br/>open()<br/>compute()<br/>install_double()<br/>writeSource()<br/>exampleWorkflow()<br/>jobs()<br/>session()"]:::c43
-        n_tests_workflow_test_artifact_service_cpp["<b>test_artifact_service.cpp</b><br/>CountService<br/>step()<br/>makeArtifact()<br/>options()<br/>valueOnDisk()<br/>jobs()<br/>watcher()"]:::c43
-        n_tests_workflow_test_cli_cpp["<b>test_cli.cpp</b><br/>Run<br/>run()<br/>makeRegistry()<br/>jobs()"]:::c43
-        n_tests_workflow_test_conformance_cpp["<b>test_conformance.cpp</b><br/>SloppyStep<br/>runHeadless()<br/>open()"]:::c43
-        n_tests_workflow_test_registry_cpp["<b>test_registry.cpp</b><br/>FakeStep"]:::c43
-        n_tests_workflow_test_session_cpp["<b>test_session.cpp</b><br/>Fixture<br/>session()"]:::c43
-        n_tests_workflow_test_state_cpp["<b>test_state.cpp</b><br/>header()<br/>put()<br/>paths()<br/>jobs()<br/>watcher()<br/>context()"]:::c43
-        n_tests_workflow_workflow_test_steps_h["<b>workflow_test_steps.h</b><br/>writeNumbers()<br/>NumbersStep<br/>open()<br/>runHeadless()<br/>SumStep<br/>inputs()<br/>takeInputChanges()<br/>compute()<br/>… +4"]:::c43
+        n_tests_workflow_example_workflow_cpp["<b>example_workflow.cpp</b><br/>DoubleStep<br/>open()<br/>compute()<br/>install_double()<br/>writeSource()<br/>exampleWorkflow()<br/>jobs()<br/>session()"]:::c44
+        n_tests_workflow_test_artifact_service_cpp["<b>test_artifact_service.cpp</b><br/>CountService<br/>step()<br/>makeArtifact()<br/>options()<br/>valueOnDisk()<br/>jobs()<br/>watcher()"]:::c44
+        n_tests_workflow_test_cli_cpp["<b>test_cli.cpp</b><br/>Run<br/>run()<br/>makeRegistry()<br/>jobs()"]:::c44
+        n_tests_workflow_test_conformance_cpp["<b>test_conformance.cpp</b><br/>SloppyStep<br/>runHeadless()<br/>open()"]:::c44
+        n_tests_workflow_test_registry_cpp["<b>test_registry.cpp</b><br/>FakeStep"]:::c44
+        n_tests_workflow_test_session_cpp["<b>test_session.cpp</b><br/>Fixture<br/>session()"]:::c44
+        n_tests_workflow_test_state_cpp["<b>test_state.cpp</b><br/>header()<br/>put()<br/>paths()<br/>jobs()<br/>watcher()<br/>context()"]:::c44
+        n_tests_workflow_workflow_test_steps_h["<b>workflow_test_steps.h</b><br/>writeNumbers()<br/>NumbersStep<br/>open()<br/>runHeadless()<br/>SumStep<br/>inputs()<br/>takeInputChanges()<br/>compute()<br/>… +4"]:::c44
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
         n_include_ithaca_artifact_watcher_h["watcher.h"]:::c0
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c8
+        n_include_ithaca_core_result_h["result.h"]:::c9
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c15
-        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c15
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c15
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c15
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c16
+        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c16
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c16
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c16
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c31
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c32
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c33
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c34
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c42
-        n_include_ithaca_workflow_cli_h["cli.h"]:::c42
-        n_include_ithaca_workflow_registry_h["registry.h"]:::c42
-        n_include_ithaca_workflow_session_h["session.h"]:::c42
-        n_include_ithaca_workflow_state_h["state.h"]:::c42
-        n_include_ithaca_workflow_step_h["step.h"]:::c42
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c43
+        n_include_ithaca_workflow_cli_h["cli.h"]:::c43
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c43
+        n_include_ithaca_workflow_session_h["session.h"]:::c43
+        n_include_ithaca_workflow_state_h["state.h"]:::c43
+        n_include_ithaca_workflow_step_h["step.h"]:::c43
     end
     n_tests_workflow_example_workflow_cpp --> n_include_ithaca_artifact_artifact_h
     n_tests_workflow_example_workflow_cpp --> n_include_ithaca_io_mem_vfs_h
@@ -134,6 +134,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

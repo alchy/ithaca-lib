@@ -21,6 +21,7 @@ a Windows. Tato stránka je rozcestník: co kde najdete a jak knihovnu přeloži
 | [protocols/job-events.md](protocols/job-events.md) | protokol `ithaca-job-events/1` mezi aplikací a podprocesem (závazně) |
 | [guides/writing-a-page.md](guides/writing-a-page.md) | jak napsat stránku GUI proti `view::Ui` a hook vrstvě a otestovat ji bez okna |
 | [guides/m3b-trial-port.md](guides/m3b-trial-port.md) | brána M3b: zkušební přepis stránky legacy a panelu editoru, kritéria zmrazení kontraktu |
+| [guides/cmake-helpers.md](guides/cmake-helpers.md) | funkce CMake pro aplikace: `ithaca_add_executable` (manifest UTF-8), `ithaca_lib_require`, `ithaca_generate_registry` |
 | [guides/file-header.md](guides/file-header.md) | povinná hlavička zdrojového souboru (`@component`, `@purpose`, `@depends`) a lint |
 | [code-map/](code-map/README.md) | mapa kódu generovaná nástrojem `tools/codemap.py` |
 | [orchestrator-api.md](orchestrator-api.md) | REST API orchestrátoru (není součástí knihovny) |

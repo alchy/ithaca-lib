@@ -13,6 +13,8 @@
 //     pro nej se v toku rezervuje prazdnym prvkem.
 #include "imgui_ui.h"
 
+#include "imgui_ui_util.h"
+
 #include "fonts.h"
 #include "input_map.h"
 #include "theme_internal.h"
@@ -25,6 +27,8 @@
 #include <cfloat>
 #include <cmath>
 
+#include <imgui_internal.h>
+
 namespace ithaca::gui {
 
 namespace {
@@ -32,28 +36,9 @@ namespace {
 using util::i18n::tr;
 
 ImVec2 v(view::Vec p) { return ImVec2(p.x, p.y); }
-view::Box boxOf(ImVec2 lo, ImVec2 hi) { return {lo.x, lo.y, hi.x - lo.x, hi.y - lo.y}; }
 
-// Popisek widgetu pro ImGui: prelozeny text + pevne id "###w" (identitu dava PushID okolo).
-std::string labelOf(const char* label) {
-    std::string out = label ? tr(label) : "";
-    out += "###w";
-    return out;
-}
 
-// Barva s pruhlednosti aktualniho stylu (zakazana skupina je sedsi).
-ImU32 styled(const view::Paint& paint) { return ImGui::GetColorU32(colorOf(paint)); }
-ImU32 styledRgb(unsigned rgb, float alpha = 1.f) { return ImGui::GetColorU32(colorOf(rgb, alpha)); }
 
-ImGuiDir dirOf(view::Direction direction) {
-    switch (direction) {
-        case view::Direction::Left:  return ImGuiDir_Left;
-        case view::Direction::Right: return ImGuiDir_Right;
-        case view::Direction::Up:    return ImGuiDir_Up;
-        case view::Direction::Down:  return ImGuiDir_Down;
-    }
-    return ImGuiDir_Right;
-}
 
 // Zpetne volani InputText: zvetsi std::string, kdyz uzivatel pise za jeho konec.
 int resizeString(ImGuiInputTextCallbackData* data) {
@@ -82,6 +67,10 @@ void ImGuiUi::beginFrame(const view::FrameInfo& frame) {
     last_box_ = {};
     last_hovered_ = false;
     canvas_count_ = 0;
+    multiline_active_ = false;
+    list_.active = false;
+    ended_modal_level_ = -1;
+    modals_.clear();
 
     const ImGuiIO& io = ImGui::GetIO();
     // Platno okna: jemny prechod barev motivu za vsemi widgety.
@@ -95,7 +84,7 @@ void ImGuiUi::beginFrame(const view::FrameInfo& frame) {
                                    ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoBackground |
                                    ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
     ImGui::Begin(kRootWindow, nullptr, flags);
-    background_canvas_.begin(&shared_, ImGui::GetBackgroundDrawList(), area(), "background");
+    background_canvas_.begin(&shared_, ImGui::GetBackgroundDrawList(), area(), "background", false);
 }
 
 void ImGuiUi::endFrame() {
@@ -121,6 +110,8 @@ view::Box ImGuiUi::area() const {
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     return {0.f, 0.f, size.x, size.y};
 }
+
+float ImGuiUi::scale() const { return uiScale(); }
 
 view::Metrics ImGuiUi::metrics() const {
     const ImGuiStyle& style = ImGui::GetStyle();
@@ -223,8 +214,21 @@ void ImGuiUi::endLocked() {
     }
 }
 
+// Radek dlouheho seznamu (po listClip): widget, ktery zacina novy radek toku, se postavi presne na
+// svuj radek o vysce row_height - nezavisle na mezerach stylu. Vraci vysku radku, 0 mimo seznam.
+float ImGuiUi::nextListRow() {
+    if (!list_.active || placed_) return 0.f;
+    const ImGuiWindow* window = ImGui::GetCurrentWindowRead();
+    if (window == nullptr || window->ID != list_.window || window->DC.IsSameLine) return 0.f;
+    ImGui::SetCursorScreenPos(ImVec2(list_.x, list_.y + static_cast<float>(list_.next) * list_.row_height));
+    ++list_.next;
+    return list_.row_height;
+}
+
 ImVec2 ImGuiUi::prepareItem() {
     ImVec2 size(0.f, 0.f);
+    const float list_row = nextListRow();
+    if (list_row > 0.f) size.y = list_row;
     if (placed_) {
         ImGui::SetCursorScreenPos(ImVec2(placed_->x, placed_->y));
         if (placed_->w > 0.f) ImGui::SetNextItemWidth(placed_->w);
@@ -268,11 +272,12 @@ void ImGuiUi::rememberBox(view::Box box) {
 
 bool ImGuiUi::beginPanel(const char* id, view::Box box, const view::PanelStyle& style) {
     finishCanvases();
+    list_.active = false;
     const view::Metrics m{};
-    const float pad_x = style.padding >= 0.f ? style.padding : m.panel_padding_x;
-    const float pad_y = style.padding >= 0.f ? style.padding : m.panel_padding_y;
+    const float pad_x = style.padding >= 0.f ? style.padding : S(m.panel_padding_x);
+    const float pad_y = style.padding >= 0.f ? style.padding : S(m.panel_padding_y);
     ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad_x, pad_y));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad_x, pad_y));   // z PanelStyle / Metrics
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, style.radius);
     ImGui::PushStyleColor(ImGuiCol_ChildBg, style.background ? colorOf(palette().panel, style.background_alpha * 0.6f) : IM_COL32(0, 0, 0, 0));
 
@@ -299,6 +304,7 @@ bool ImGuiUi::beginPanel(const char* id, view::Box box, const view::PanelStyle& 
 
 void ImGuiUi::endPanel() {
     finishCanvases();
+    list_.active = false;
     ImGui::EndChild();
     rememberBox(boxOf(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
 }
@@ -316,28 +322,28 @@ view::Box ImGuiUi::card(const char* id, view::Box box, const char* title, const 
     for (int i = 0; i < 2; ++i) {
         const float grow = 2.f + 6.f * static_cast<float>(i);
         draw_list->AddRectFilled(ImVec2(lo.x - grow * 0.5f, lo.y + grow * 0.5f), ImVec2(hi.x + grow * 0.5f, hi.y + grow),
-                                 IM_COL32(0, 0, 0, static_cast<int>(shadow_alpha * (i == 0 ? 1.f : 0.45f) * 255.f)), kCardRadius + grow);
+                                 IM_COL32(0, 0, 0, static_cast<int>(shadow_alpha * (i == 0 ? 1.f : 0.45f) * 255.f)), S(kCardRadius) + grow);
     }
-    draw_list->AddRectFilled(lo, hi, styledRgb(p.panel, dark ? 0.88f : 0.92f), kCardRadius);
-    draw_list->AddRect(lo, hi, styledRgb(p.hair, 0.7f), kCardRadius);
+    draw_list->AddRectFilled(lo, hi, styledRgb(p.panel, dark ? 0.88f : 0.92f), S(kCardRadius));
+    draw_list->AddRect(lo, hi, styledRgb(p.hair, 0.7f), S(kCardRadius));
 
-    const view::Inset pad = view::padFor(kCardRadius);
+    const view::Inset pad = view::padFor(kCardRadius, uiScale());
     view::Box inner = box.inset(pad.x, pad.y);
     if (title != nullptr && title[0] != '\0') {
         const ResolvedFont font = resolveFont(view::Font::Label);
         float x = inner.x;
         if (style.dot > 0) {
-            draw_list->AddCircleFilled(ImVec2(x + 4.f, inner.y + font.size * 0.5f), 4.f, styledRgb(accentRgb(style.dot)));
-            x += 14.f;
+            draw_list->AddCircleFilled(ImVec2(x + S(4.f), inner.y + font.size * 0.5f), S(4.f), styledRgb(accentRgb(style.dot)));
+            x += S(14.f);
         }
         const char* shown = tr(title);
         draw_list->AddText(font.font, font.size, ImVec2(x, inner.y), styledRgb(p.muted), shown);
         if (style.subtitle != nullptr && style.subtitle[0] != '\0') {
             const ResolvedFont small = resolveFont(view::Font::Small);
             const float title_width = measureText(font, shown);
-            draw_list->AddText(small.font, small.size, ImVec2(x + title_width + 10.f, inner.y - 1.f), styledRgb(p.faint), tr(style.subtitle));
+            draw_list->AddText(small.font, small.size, ImVec2(x + title_width + S(10.f), inner.y - 1.f), styledRgb(p.faint), tr(style.subtitle));
         }
-        const float used = font.size + 8.f;
+        const float used = font.size + S(8.f);
         inner.y += used;
         inner.h = std::max(0.f, inner.h - used);
     }
@@ -347,6 +353,7 @@ view::Box ImGuiUi::card(const char* id, view::Box box, const char* title, const 
 
 bool ImGuiUi::beginScroll(const char* id, view::Box box, const view::ScrollOptions& options) {
     finishCanvases();
+    list_.active = false;
     ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(2.f, 2.f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, options.background ? colorOf(palette().trough, 0.6f) : IM_COL32(0, 0, 0, 0));
@@ -366,6 +373,7 @@ bool ImGuiUi::beginScroll(const char* id, view::Box box, const view::ScrollOptio
 
 void ImGuiUi::endScroll() {
     finishCanvases();
+    list_.active = false;
     ImGui::EndChild();
     rememberBox(boxOf(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
 }
@@ -382,30 +390,6 @@ void ImGuiUi::setContentHeight(float height) {
     ImGui::SetCursorPos(saved);
 }
 
-void ImGuiUi::openPopup(const char*) { shared_.notImplemented("Ui::openPopup"); }
-bool ImGuiUi::beginPopup(const char*) {
-    shared_.notImplemented("Ui::beginPopup");
-    return false;
-}
-void ImGuiUi::endPopup() { shared_.notImplemented("Ui::endPopup"); }
-void ImGuiUi::closePopup() { shared_.notImplemented("Ui::closePopup"); }
-bool ImGuiUi::beginModal(const char*, const char*, const view::ModalOptions&) {
-    shared_.notImplemented("Ui::beginModal");
-    return false;
-}
-view::ModalAction ImGuiUi::endModal() {
-    shared_.notImplemented("Ui::endModal");
-    return view::ModalAction::None;
-}
-bool ImGuiUi::menuItem(const char*, const char*, const char*, bool) {
-    shared_.notImplemented("Ui::menuItem");
-    return false;
-}
-float ImGuiUi::splitter(const char*, view::Box box, view::Direction) {
-    shared_.notImplemented("Ui::splitter", box);
-    return 0.f;
-}
-
 // ====== text ============================================================================================
 
 void ImGuiUi::drawText(const char* translated, const view::TextStyle& style) {
@@ -414,6 +398,7 @@ void ImGuiUi::drawText(const char* translated, const view::TextStyle& style) {
     const float wrap = style.wrap_width > 0.f ? style.wrap_width : 0.f;
     const ImVec2 size = font.font->CalcTextSizeA(font.size, FLT_MAX, wrap, translated);
 
+    nextListRow();
     ImVec2 pos = ImGui::GetCursorScreenPos();
     float region_width = wrap > 0.f ? std::max(wrap, size.x) : size.x;
     float height = size.y;
@@ -504,38 +489,6 @@ void ImGuiUi::brand(const char* text) {
 
 // ====== tlacitka a volby ====================================================================================
 
-view::Response ImGuiUi::button(const char* id, const char* label, const view::ButtonStyle& style) {
-    ImVec2 size = prepareItem();
-    if (!placed_) {
-        if (style.width > 0.f) size.x = style.width;
-        if (style.height > 0.f) size.y = style.height;
-    }
-    const Palette& p = palette();
-    int pushed_colors = 0;
-    if (style.primary) {
-        // Zvyraznena hlavni akce: plna pastelova plocha.
-        ImGui::PushStyleColor(ImGuiCol_Button, colorOf(mixRgb(p.panel, p.aqua, 0.60f)));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, colorOf(mixRgb(p.panel, p.aqua, 0.75f)));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, colorOf(p.aqua));
-        pushed_colors = 3;
-    } else if (style.ink != view::Ink::Fill) {
-        // Role barvy plochy (napr. Coral = varovna akce).
-        const ImU32 base = colorOf(view::Paint(style.ink, 0.55f));
-        ImGui::PushStyleColor(ImGuiCol_Button, base);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, colorOf(view::Paint(style.ink, 0.75f)));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, colorOf(view::Paint(style.ink, 0.95f)));
-        pushed_colors = 3;
-    }
-    if (style.icon != view::Icon::None) shared_.reportOnce("ButtonStyle::icon");
-    ImGui::PushFont(resolveFont(style.font).font);
-    ImGui::PushID(id ? id : "");
-    const bool clicked = ImGui::Button(labelOf(label).c_str(), size);
-    ImGui::PopID();
-    ImGui::PopFont();
-    ImGui::PopStyleColor(pushed_colors);
-    return finishItem(clicked, false);
-}
-
 view::Response ImGuiUi::smallButton(const char* id, const char* label) {
     prepareItem();
     ImGui::PushFont(resolveFont(view::Font::Small).font);
@@ -554,12 +507,6 @@ view::Response ImGuiUi::arrowButton(const char* id, view::Direction direction) {
     return finishItem(clicked, false);
 }
 
-view::Response ImGuiUi::iconButton(const char*, view::Icon, const view::ButtonStyle&) {
-    shared_.notImplemented("Ui::iconButton", placed_.value_or(view::Box{}));
-    placed_.reset();
-    return {};
-}
-
 view::Response ImGuiUi::toggle(const char* id, const char* label, bool& value) {
     // Prepinac: pilulka s kolickem a popisek, ktery se pri zapnuti zvyrazni.
     prepareItem();
@@ -569,7 +516,7 @@ view::Response ImGuiUi::toggle(const char* id, const char* label, bool& value) {
     const float pill_height = std::round(frame_height * 0.68f);
     const float pill_width = std::round(pill_height * 1.8f);
     const float text_width = measureText(font, shown);
-    const float total_width = placed_ && placed_->w > 0.f ? placed_->w : pill_width + (text_width > 0.f ? 8.f + text_width : 0.f);
+    const float total_width = placed_ && placed_->w > 0.f ? placed_->w : pill_width + (text_width > 0.f ? S(8.f) + text_width : 0.f);
     const ImVec2 pos = ImGui::GetCursorScreenPos();
 
     ImGui::PushID(id ? id : "");
@@ -586,11 +533,11 @@ view::Response ImGuiUi::toggle(const char* id, const char* label, bool& value) {
     draw_list->AddRectFilled(pill_lo, pill_hi, value ? styledRgb(mixRgb(p.panel, p.lavender, hovered ? 1.f : 0.85f)) : styledRgb(p.trough),
                              pill_height * 0.5f);
     draw_list->AddRect(pill_lo, pill_hi, styledRgb(p.hair), pill_height * 0.5f);
-    const float knob_radius = pill_height * 0.5f - 3.f;
+    const float knob_radius = pill_height * 0.5f - S(3.f);
     const float knob_x = value ? pill_hi.x - pill_height * 0.5f : pill_lo.x + pill_height * 0.5f;
     draw_list->AddCircleFilled(ImVec2(knob_x, pill_y + pill_height * 0.5f), knob_radius, styledRgb(0xF7F4EF));
     if (text_width > 0.f) {
-        draw_list->AddText(font.font, font.size, ImVec2(pill_hi.x + 8.f, pos.y + (frame_height - font.size) * 0.5f),
+        draw_list->AddText(font.font, font.size, ImVec2(pill_hi.x + S(8.f), pos.y + (frame_height - font.size) * 0.5f),
                            styledRgb(value ? p.text_strong : p.muted), shown);
     }
     return finishItem(clicked, clicked);
@@ -612,19 +559,6 @@ view::Response ImGuiUi::radio(const char* id, const char* label, int& value, int
     const bool changed = clicked && value != option;
     if (clicked) value = option;
     return finishItem(clicked, changed);
-}
-
-view::Response ImGuiUi::chipRow(const char*, view::Box box, const char* const*, int, int&) {
-    shared_.notImplemented("Ui::chipRow", box);
-    return {};
-}
-view::Response ImGuiUi::chipRowMask(const char*, view::Box box, const char* const*, int, uint32_t&) {
-    shared_.notImplemented("Ui::chipRowMask", box);
-    return {};
-}
-view::Response ImGuiUi::tabBar(const char*, const char* const*, int, int&) {
-    shared_.notImplemented("Ui::tabBar");
-    return {};
 }
 
 view::Response ImGuiUi::segmented(const char* id, const char* const* labels, int count, int& selected) {
@@ -653,11 +587,6 @@ view::Response ImGuiUi::segmented(const char* id, const char* const* labels, int
     ImGui::EndGroup();
     ImGui::PopID();
     return finishItem(changed, changed);
-}
-
-view::Response ImGuiUi::stepTabs(const char*, const view::StepTab*, int, int&) {
-    shared_.notImplemented("Ui::stepTabs");
-    return {};
 }
 
 view::Response ImGuiUi::pager(const char* id, int& page, int page_count) {
@@ -691,55 +620,6 @@ view::Response ImGuiUi::pager(const char* id, int& page, int page_count) {
 
 // ====== hodnoty ==============================================================================================
 
-view::Response ImGuiUi::sliderFloat(const char* id, const char* label, float& value, const view::SliderSpec& spec) {
-    prepareItem();
-    ImGuiSliderFlags flags = ImGuiSliderFlags_AlwaysClamp;
-    if (spec.logarithmic) flags |= ImGuiSliderFlags_Logarithmic;
-    ImGui::PushID(id ? id : "");
-    const bool changed = ImGui::SliderFloat(labelOf(label).c_str(), &value, spec.min, spec.max, spec.format ? spec.format : "%.2f", flags);
-    ImGui::PopID();
-    return finishItem(false, changed);
-}
-
-view::Response ImGuiUi::sliderInt(const char* id, const char* label, int& value, int min, int max, const char* format) {
-    prepareItem();
-    ImGui::PushID(id ? id : "");
-    const bool changed = ImGui::SliderInt(labelOf(label).c_str(), &value, min, max, format ? format : "%d", ImGuiSliderFlags_AlwaysClamp);
-    ImGui::PopID();
-    return finishItem(false, changed);
-}
-
-view::Response ImGuiUi::paramSlider(const char* id, const char* label, float& value, const view::SliderSpec& spec,
-                                    const view::ParamSliderStyle& style) {
-    prepareItem();
-    ImGuiSliderFlags flags = ImGuiSliderFlags_AlwaysClamp;
-    if (spec.logarithmic) flags |= ImGuiSliderFlags_Logarithmic;
-    ImGui::PushStyleColor(ImGuiCol_SliderGrab, colorOf(style.accent));
-    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, colorOf(style.accent));
-    if (style.track_height > 0.f) {
-        const float pad = std::max(0.f, (style.track_height - ImGui::GetFontSize()) * 0.5f);
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(ImGui::GetStyle().FramePadding.x, pad));
-    }
-    ImGui::PushID(id ? id : "");
-    bool changed = ImGui::SliderFloat(labelOf(label).c_str(), &value, spec.min, spec.max, spec.format ? spec.format : "%.2f", flags);
-    ImGui::PopID();
-    if (style.track_height > 0.f) ImGui::PopStyleVar();
-    ImGui::PopStyleColor(2);
-
-    view::Response out = finishItem(false, changed);
-    // Dvojklik vraci vychozi hodnotu.
-    if (out.double_clicked && value != spec.def) {
-        value = spec.def;
-        out.changed = true;
-    }
-    // Znacka "hodnota se lisi od vychozi": tecka v barve akcentu u leveho okraje ramecku.
-    if (style.changed_mark) {
-        ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(out.box.x + 5.f, out.box.y + 5.f), 2.5f, styled(style.accent));
-    }
-    // Pozn.: jemny krok se Shift doplni M7 (vlastni posuvnik); ImGui ho u posuvniku nema.
-    return out;
-}
-
 view::Response ImGuiUi::inputText(const char* id, std::string& value, const view::InputTextOptions& options) {
     prepareItem();
     ImGuiInputTextFlags flags = ImGuiInputTextFlags_CallbackResize;
@@ -762,9 +642,21 @@ view::Response ImGuiUi::inputText(const char* id, std::string& value, const view
     return out;
 }
 
-view::Response ImGuiUi::inputTextMultiline(const char*, std::string&, view::Box box, const view::InputTextOptions&) {
-    shared_.notImplemented("Ui::inputTextMultiline", box);
-    return {};
+view::Response ImGuiUi::inputTextMultiline(const char* id, std::string& value, view::Box box, const view::InputTextOptions& options) {
+    if (box.empty()) return {};
+    ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
+    ImGuiInputTextFlags flags = ImGuiInputTextFlags_CallbackResize;
+    if (options.read_only) flags |= ImGuiInputTextFlags_ReadOnly;
+    // commit_on_enter: Enter potvrzuje, novy radek je Ctrl+Enter.
+    if (options.commit_on_enter) flags |= ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CtrlEnterForNewLine;
+    const std::string before = value;
+    ImGui::PushID(id ? id : "");
+    const bool entered = ImGui::InputTextMultiline("###w", value.data(), value.capacity() + 1, ImVec2(box.w, box.h), flags, resizeString, &value);
+    ImGui::PopID();
+    if (ImGui::IsItemActive() && !options.commit_on_enter) multiline_active_ = true;
+    view::Response out = finishItem(false, value != before);
+    if (options.commit_on_enter) out.edited = entered;
+    return out;
 }
 
 view::Response ImGuiUi::inputInt(const char* id, const char* label, int& value, int step) {
@@ -803,8 +695,6 @@ void ImGuiUi::progressBar(float fraction, const char* overlay, float width) {
     }
     finishItem(false, false);
 }
-
-void ImGuiUi::lamp(const char*, float, view::Paint) { shared_.notImplemented("Ui::lamp"); }
 
 void ImGuiUi::meter(view::Box box, float value, view::Paint paint) {
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
@@ -875,7 +765,7 @@ void ImGuiUi::endTable() {
 
 view::Response ImGuiUi::selectable(const char* id, const char* label, bool selected, const view::SelectableOptions& options) {
     ImVec2 size = prepareItem();
-    if (!placed_) size = ImVec2(0.f, options.height);
+    if (!placed_) size = ImVec2(0.f, options.height > 0.f ? options.height : size.y);     // v seznamu vyska radku
     ImGuiSelectableFlags flags = ImGuiSelectableFlags_AllowDoubleClick;
     if (options.span_columns) flags |= ImGuiSelectableFlags_SpanAllColumns;
     if (options.disabled) flags |= ImGuiSelectableFlags_Disabled;
@@ -884,16 +774,6 @@ view::Response ImGuiUi::selectable(const char* id, const char* label, bool selec
     ImGui::PopID();
     return finishItem(clicked, false);
 }
-
-view::Response ImGuiUi::itemRow(const char*, const view::ItemRow&) {
-    shared_.notImplemented("Ui::itemRow");
-    return {};
-}
-view::ListRange ImGuiUi::listClip(int, float) {
-    shared_.notImplemented("Ui::listClip");
-    return {};
-}
-void ImGuiUi::logView(const char*, const view::LogLine*, int, view::Box box) { shared_.notImplemented("Ui::logView", box); }
 
 // ====== platno, ukazatel, grafy ==================================================================================
 
@@ -938,84 +818,6 @@ void ImGuiUi::sparkline(view::Box box, const float* values, int count, int start
 
 // ====== obrazky ====================================================================================================
 
-void ImGuiUi::image(view::ImageId image, view::Box box, view::ImageFit fit) {
-    const ImTextureID texture = shared_.textureOf(image);
-    if (texture == ImTextureID{} || box.empty() || shared_.images == nullptr) {
-        placed_.reset();
-        return;
-    }
-    const view::Vec size = shared_.images->size(image);
-    view::Box dst = box;
-    ImVec2 uv0(0.f, 0.f);
-    ImVec2 uv1(1.f, 1.f);
-    if (size.x > 0.f && size.y > 0.f && fit != view::ImageFit::Stretch) {
-        const float image_aspect = size.x / size.y;
-        const float box_aspect = box.w / box.h;
-        if (fit == view::ImageFit::Contain) {
-            // Cely obrazek uvnitr obdelniku, zbytek zustane prazdny.
-            if (image_aspect > box_aspect) {
-                dst.h = box.w / image_aspect;
-                dst.y = box.y + (box.h - dst.h) * 0.5f;
-            } else {
-                dst.w = box.h * image_aspect;
-                dst.x = box.x + (box.w - dst.w) * 0.5f;
-            }
-        } else {
-            // Cover: obdelnik je cely zakryty, obrazek se orizne.
-            if (image_aspect > box_aspect) {
-                const float visible = box_aspect / image_aspect;
-                uv0.x = (1.f - visible) * 0.5f;
-                uv1.x = uv0.x + visible;
-            } else {
-                const float visible = image_aspect / box_aspect;
-                uv0.y = (1.f - visible) * 0.5f;
-                uv1.y = uv0.y + visible;
-            }
-        }
-    }
-    ImGui::GetWindowDrawList()->AddImage(texture, v(dst.topLeft()), v(dst.bottomRight()), uv0, uv1, ImGui::GetColorU32(IM_COL32_WHITE));
-    rememberBox(box);
-}
-
-view::Response ImGuiUi::imageButton(const char*, view::ImageId, view::Box box, bool) {
-    shared_.notImplemented("Ui::imageButton", box);
-    return {};
-}
-
 // ====== hotove celky =================================================================================================
-
-view::Response ImGuiUi::prefsSwitch(const char*, view::PrefsChoice&) {
-    shared_.notImplemented("Ui::prefsSwitch");
-    return {};
-}
-
-view::FolderBrowserEvent ImGuiUi::folderBrowser(const char*, view::FolderBrowserState&, view::Box box, const view::FolderDescribeFn&) {
-    shared_.notImplemented("Ui::folderBrowser", box);
-    return {};
-}
-
-void ImGuiUi::statusBar(const char* text, view::StatusKind kind) {
-    // Barevna tecka podle druhu zpravy a text; lezi v toku (typicky ve stavovem panelu).
-    view::Paint paint = view::Ink::Label;
-    switch (kind) {
-        case view::StatusKind::Info:  paint = view::Ink::Label; break;
-        case view::StatusKind::Ok:    paint = view::Ink::Sage; break;
-        case view::StatusKind::Warn:  paint = view::Ink::Warn; break;
-        case view::StatusKind::Error: paint = view::Ink::Error; break;
-        case view::StatusKind::Busy:  paint = view::Ink::Aqua; break;
-    }
-    const float frame_height = ImGui::GetFrameHeight();
-    const ImVec2 pos = ImGui::GetCursorScreenPos();
-    float radius = 4.f;
-    if (kind == view::StatusKind::Busy) radius += 1.2f * static_cast<float>(std::sin(shared_.frame.time * 5.0));   // pulz
-    ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(pos.x + 6.f, pos.y + frame_height * 0.5f), radius, styled(paint));
-    ImGui::Dummy(ImVec2(14.f, frame_height));
-    ImGui::SameLine(0.f, 4.f);
-    view::TextStyle style;
-    style.font = view::Font::Small;
-    style.paint = view::Ink::TextDim;
-    align_text_ = true;
-    drawText(text ? tr(text) : "", style);
-}
 
 }  // namespace ithaca::gui

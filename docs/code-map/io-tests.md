@@ -6,39 +6,39 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_io_cpp["<b>example_io.cpp</b><br/>io::savePng()<br/>loadPoints()<br/>temp()"]:::c16
-        n_tests_io_example_settings_cpp["<b>example_settings.cpp</b><br/>AppSettings<br/>recent()<br/>saveSettings()<br/>io::savePrefsFile()<br/>temp()"]:::c16
-        n_tests_io_io_test_dir_h["<b>io_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()"]:::c16
-        n_tests_io_test_file_handle_cpp["<b>test_file_handle.cpp</b><br/>makePatternFile()<br/>out()<br/>dir()<br/>reader()"]:::c16
-        n_tests_io_test_flat_json_cpp["<b>test_flat_json.cpp</b>"]:::c16
-        n_tests_io_test_hash_cpp["<b>test_hash.cpp</b><br/>setCommaLocale()<br/>random()"]:::c16
-        n_tests_io_test_image_cpp["<b>test_image.cpp</b><br/>gradient()<br/>appendToVector()<br/>dir()"]:::c16
-        n_tests_io_test_json_cpp["<b>test_json.cpp</b><br/>sampleDocument()<br/>values()"]:::c16
-        n_tests_io_test_layered_config_cpp["<b>test_layered_config.cpp</b><br/>setEnv()"]:::c16
-        n_tests_io_test_msgpack_reader_cpp["<b>test_msgpack_reader.cpp</b><br/>readDirect()<br/>io::readMsgpack()<br/>checkSameAsReference()<br/>sampleDocument()"]:::c16
-        n_tests_io_test_prefs_cpp["<b>test_prefs.cpp</b><br/>dirsFor()<br/>dir()<br/>recent()<br/>read_back()<br/>none()"]:::c16
-        n_tests_io_test_vfs_cpp["<b>test_vfs.cpp</b><br/>checkVfsContract()<br/>dir()"]:::c16
-        n_tests_io_test_work_dir_cpp["<b>test_work_dir.cpp</b><br/>dir()"]:::c16
+        n_tests_io_example_io_cpp["<b>example_io.cpp</b><br/>io::savePng()<br/>loadPoints()<br/>temp()"]:::c17
+        n_tests_io_example_settings_cpp["<b>example_settings.cpp</b><br/>AppSettings<br/>recent()<br/>saveSettings()<br/>io::savePrefsFile()<br/>temp()"]:::c17
+        n_tests_io_io_test_dir_h["<b>io_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()"]:::c17
+        n_tests_io_test_file_handle_cpp["<b>test_file_handle.cpp</b><br/>makePatternFile()<br/>out()<br/>dir()<br/>reader()"]:::c17
+        n_tests_io_test_flat_json_cpp["<b>test_flat_json.cpp</b>"]:::c17
+        n_tests_io_test_hash_cpp["<b>test_hash.cpp</b><br/>setCommaLocale()<br/>random()"]:::c17
+        n_tests_io_test_image_cpp["<b>test_image.cpp</b><br/>gradient()<br/>appendToVector()<br/>dir()"]:::c17
+        n_tests_io_test_json_cpp["<b>test_json.cpp</b><br/>sampleDocument()<br/>values()"]:::c17
+        n_tests_io_test_layered_config_cpp["<b>test_layered_config.cpp</b><br/>setEnv()"]:::c17
+        n_tests_io_test_msgpack_reader_cpp["<b>test_msgpack_reader.cpp</b><br/>readDirect()<br/>io::readMsgpack()<br/>checkSameAsReference()<br/>sampleDocument()"]:::c17
+        n_tests_io_test_prefs_cpp["<b>test_prefs.cpp</b><br/>dirsFor()<br/>dir()<br/>recent()<br/>read_back()<br/>none()"]:::c17
+        n_tests_io_test_vfs_cpp["<b>test_vfs.cpp</b><br/>checkVfsContract()<br/>dir()"]:::c17
+        n_tests_io_test_work_dir_cpp["<b>test_work_dir.cpp</b><br/>dir()"]:::c17
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c8
+        n_include_ithaca_core_result_h["result.h"]:::c9
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_file_handle_h["file_handle.h"]:::c15
-        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c15
-        n_include_ithaca_io_hash_h["hash.h"]:::c15
-        n_include_ithaca_io_image_h["image.h"]:::c15
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c15
-        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c15
-        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c15
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c15
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c15
-        n_include_ithaca_io_prefs_h["prefs.h"]:::c15
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c15
-        n_include_ithaca_io_work_dir_h["work_dir.h"]:::c15
+        n_include_ithaca_io_file_handle_h["file_handle.h"]:::c16
+        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c16
+        n_include_ithaca_io_hash_h["hash.h"]:::c16
+        n_include_ithaca_io_image_h["image.h"]:::c16
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c16
+        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c16
+        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c16
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c16
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c16
+        n_include_ithaca_io_prefs_h["prefs.h"]:::c16
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c16
+        n_include_ithaca_io_work_dir_h["work_dir.h"]:::c16
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c38
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c39
     end
     n_tests_io_example_io_cpp --> n_include_ithaca_core_result_h
     n_tests_io_example_io_cpp --> n_include_ithaca_io_image_h
@@ -134,6 +134,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

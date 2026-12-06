@@ -6,37 +6,38 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_example_gui_cpp["<b>example_gui.cpp</b><br/>CounterApp<br/>CounterApp()<br/>draw()<br/>runCounterHeadless()"]:::c12
-        n_tests_gui_gui_test_app_h["<b>gui_test_app.h</b><br/>TempDir<br/>testSpec()<br/>solidImage()<br/>FakeSampleHooks<br/>ProbeLog<br/>ProbeApp<br/>draw()<br/>onDrop()<br/>… +2"]:::c12
-        n_tests_gui_test_dialogs_theme_cpp["<b>test_dialogs_theme.cpp</b>"]:::c12
-        n_tests_gui_test_headless_cpp["<b>test_headless.cpp</b><br/>openProbe()<br/>frames()<br/>click()<br/>EverythingApp<br/>draw()"]:::c12
-        n_tests_gui_test_images_cpp["<b>test_images.cpp</b><br/>solid()<br/>firstByte()<br/>images()"]:::c12
-        n_tests_gui_test_window_cpp["<b>test_window.cpp</b><br/>openProbe()<br/>pixelAt()<br/>distinctColors()<br/>main()<br/>context()"]:::c12
+        n_tests_gui_example_gui_cpp["<b>example_gui.cpp</b><br/>CounterApp<br/>CounterApp()<br/>draw()<br/>runCounterHeadless()"]:::c13
+        n_tests_gui_gui_test_app_h["<b>gui_test_app.h</b><br/>TempDir<br/>testSpec()<br/>solidImage()<br/>FakeSampleHooks<br/>ProbeLog<br/>ProbeApp<br/>draw()<br/>onDrop()<br/>… +2"]:::c13
+        n_tests_gui_test_dialogs_theme_cpp["<b>test_dialogs_theme.cpp</b>"]:::c13
+        n_tests_gui_test_headless_cpp["<b>test_headless.cpp</b><br/>openProbe()<br/>frames()<br/>click()<br/>EverythingApp<br/>draw()"]:::c13
+        n_tests_gui_test_images_cpp["<b>test_images.cpp</b><br/>solid()<br/>firstByte()<br/>images()"]:::c13
+        n_tests_gui_test_widgets_cpp["<b>test_widgets.cpp</b><br/>GalleryApp<br/>GalleryApp()<br/>draw()<br/>Gallery<br/>frames()<br/>move()<br/>press()<br/>release()<br/>… +3"]:::c13
+        n_tests_gui_test_window_cpp["<b>test_window.cpp</b><br/>openProbe()<br/>pixelAt()<br/>distinctColors()<br/>PixelApp<br/>PixelApp()<br/>draw()<br/>redLevels()<br/>main()<br/>… +1"]:::c13
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c11
-        n_include_ithaca_gui_images_h["images.h"]:::c11
-        n_include_ithaca_gui_theme_h["theme.h"]:::c11
-        n_src_gui_dialog_results_h["dialog_results.h"]:::c11
+        n_include_ithaca_gui_app_h["app.h"]:::c12
+        n_include_ithaca_gui_images_h["images.h"]:::c12
+        n_include_ithaca_gui_theme_h["theme.h"]:::c12
+        n_src_gui_dialog_results_h["dialog_results.h"]:::c12
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c13
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c14
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c15
+        n_include_ithaca_io_image_h["image.h"]:::c16
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c33
-        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c33
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c34
+        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c34
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c40
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c40
-        n_include_ithaca_view_grid_h["grid.h"]:::c40
-        n_include_ithaca_view_ui_h["ui.h"]:::c40
+        n_include_ithaca_view_app_h["app.h"]:::c41
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c41
+        n_include_ithaca_view_grid_h["grid.h"]:::c41
+        n_include_ithaca_view_ui_h["ui.h"]:::c41
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_sample_page_h["sample_page.h"]:::c41
+        n_tests_view_sample_page_h["sample_page.h"]:::c42
     end
     n_tests_gui_example_gui_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_example_gui_cpp --> n_include_ithaca_io_image_h
@@ -61,6 +62,10 @@ flowchart LR
     n_tests_gui_test_images_cpp --> n_include_ithaca_gui_images_h
     n_tests_gui_test_images_cpp --> n_include_ithaca_io_image_h
     n_tests_gui_test_images_cpp --> n_include_ithaca_testkit_fake_renderer_h
+    n_tests_gui_test_widgets_cpp --> n_include_ithaca_gui_app_h
+    n_tests_gui_test_widgets_cpp --> n_include_ithaca_gui_theme_h
+    n_tests_gui_test_widgets_cpp --> n_include_ithaca_view_ui_h
+    n_tests_gui_test_widgets_cpp --> n_tests_gui_gui_test_app_h
     n_tests_gui_test_window_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_test_window_cpp --> n_include_ithaca_io_image_h
     n_tests_gui_test_window_cpp --> n_tests_gui_gui_test_app_h
@@ -109,6 +114,7 @@ flowchart LR
     classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -119,4 +125,5 @@ flowchart LR
 | `tests/gui/test_dialogs_theme.cpp` | Test uloziste vysledku dialogu (vyzvednuti prave jednou, dokonceni z jineho vlakna) a klicu motivu. | gui | gui | – |
 | `tests/gui/test_headless.cpp` | Test behu aplikace bez okna: poradi hooku, vstriknuty vstup (klik, text, klavesa, tah), zavirani, pretazeni, ukazkova stranka ve vsech motivech, neimplementovane funkce. | gui, view | gui | `openProbe()`, `frames()`, `click()`, `EverythingApp`, `draw()` |
 | `tests/gui/test_images.cpp` | Test fronty aktualizaci obrazku bez okna: slucovani, rozpocet nahravani po pruzich, oblasti, zmena rozmeru, jine vlakno. | gui, io, testkit | gui | `solid()`, `firstByte()`, `images()` |
-| `tests/gui/test_window.cpp` | Test se skrytym oknem: ukazkova stranka se vykresli, snimek okna, klik pres vstriknuty vstup, zive okno pri zatizenem vlakne, textura z jineho vlakna, unik zdroju. | gui, io | gui | `openProbe()`, `pixelAt()`, `distinctColors()`, `main()`, `context()` |
+| `tests/gui/test_widgets.cpp` | Test widgetu doplnenych v M7 pres vstriknuty vstup bez okna: popup, modal, tahlo, ikony, chipy, zalozky, kroky, posuvniky, seznamy, prohlizec slozek, meritko, sluzby okna. | gui, view | gui | `GalleryApp`, `GalleryApp()`, `draw()`, `Gallery`, `frames()`, `move()`, `press()`, `release()`, `click()`, `key()`, `endsWith()` |
+| `tests/gui/test_window.cpp` | Test se skrytym oknem: ukazkova stranka se vykresli, snimek okna, klik pres vstriknuty vstup, zive okno pri zatizenem vlakne, textura z jineho vlakna, unik zdroju. | gui, io | gui | `openProbe()`, `pixelAt()`, `distinctColors()`, `PixelApp`, `PixelApp()`, `draw()`, `redLevels()`, `main()`, `context()` |

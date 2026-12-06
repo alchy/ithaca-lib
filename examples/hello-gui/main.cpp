@@ -10,13 +10,16 @@
 //     smycka na ulohu neceka, vysledek doruci pump() na zacatku snimku, zamkne se jen panel
 //     parametru (uloha drzi klic "sample.params");
 //   * uloha kazdy krok vyrobi obrazek a ODEVZDA ho oknu (Images::postUpdate) - nahraje ho vlakno
-//     GUI v ramci rozpoctu snimku; nahled v hlavicce se meni za behu.
+//     GUI v ramci rozpoctu snimku; nahled v hlavicce se meni za behu;
+//   * dalsi prvky rozhrani: zalozky kroku workflow (stav kroku podle bezici ulohy), vypis logu
+//     udalosti, dlouhy seznam (kresli se jen viditelne radky) a nabidka v popupu.
 //
 // Pouziti:
 //   hello-gui                                   okno, bezi do zavreni
 //   hello-gui --frames 30 --screenshot out.png  vykresli 30 snimku, ulozi snimek okna a skonci
 //   hello-gui --hidden                          okno neni videt (testy)
 //   hello-gui --autostart N                     ve snimku N samo spusti Export (beh bez obsluhy)
+//   hello-gui --open-menu N                     ve snimku N samo otevre nabidku (pro snimek okna)
 //   hello-gui --until-steps K                   skonci, jakmile okno videlo K kroku ulohy (test)
 //   hello-gui --max-frame-ms M                  po behu vrati chybu, kdyz nejdelsi snimek prekrocil
 //                                               M ms, uloha nepokrocila nebo se obrazek nezmenil
@@ -196,8 +199,9 @@ private:
 
 class HelloApp final : public view::IApp {
 public:
-    HelloApp(gui::AppServices& services, int autostart_frame, int until_steps)
-        : services_(services), jobs_(2), autostart_frame_(autostart_frame), until_steps_(until_steps) {
+    HelloApp(gui::AppServices& services, int autostart_frame, int until_steps, int open_menu_frame)
+        : services_(services), jobs_(2), autostart_frame_(autostart_frame), until_steps_(until_steps), open_menu_frame_(open_menu_frame) {
+        addLog(view::Ink::TextDim, "hello-gui started");
         const Result<view::ImageId> preview = services_.images().create(*makeStepImage(0, 120));
         if (preview.ok()) preview_ = preview.value();
         hooks_ = std::make_unique<HelloHooks>(jobs_, services_.images(), preview_);
@@ -209,6 +213,7 @@ public:
         jobs_.pump();
         hooks_->advance(frame.time);
         if (autostart_frame_ > 0 && frame.index == static_cast<uint64_t>(autostart_frame_)) hooks_->startExport();
+        frame_index_ = frame.index;
 
         // Mereni: cas minuleho snimku zvlast v klidu a pri bezici uloze.
         std::vector<hooks::JobInfo> list;
@@ -220,6 +225,18 @@ public:
                 g_report.job_steps_seen = std::max<long long>(g_report.job_steps_seen, job.progress.done);
             }
         }
+        // Udalosti do logu: zacatek ulohy, kazdy desaty krok a vysledek doruceny v pump().
+        if (running && !was_running_) addLog(view::Ink::Aqua, "export started (parameters are locked)");
+        if (running && g_report.job_steps_seen / 10 != logged_step_ / 10) {
+            logged_step_ = g_report.job_steps_seen;
+            addLog(view::Ink::TextDim, view::format("export: frame %lld of 120", logged_step_));
+        }
+        if (hooks_->lastResult() != logged_result_) {
+            logged_result_ = hooks_->lastResult();
+            addLog(logged_result_.find("Succeeded") != std::string::npos ? view::Ink::Sage : view::Ink::Warn, logged_result_);
+        }
+        job_running_ = running;
+        job_done_ = !logged_result_.empty() && !running;
         if (frame.index > 3) {       // prvni snimky zahrnuji stavbu atlasu pisem
             if (was_running_) {
                 ++g_report.busy_frames;
@@ -238,10 +255,10 @@ public:
 
     void draw(view::Ui& ui) override {
         using namespace ithaca::view;
-        const grid::Layout layout(ui.area().inset(12.f), grid::Layout::equal(1), {grid::px(84.f), grid::fr(1.f)}, 12.f);
+        const grid::Layout layout(ui.area().inset(12.f), grid::Layout::equal(12), {grid::px(84.f), grid::px(34.f), grid::fr(1.f)}, 12.f);
 
-        // Hlavicka: jmeno, nahled menici se z pracovniho vlakna, cas snimku.
-        const Box header = ui.card("header", layout.cell(0, 0));
+        // Hlavicka: jmeno, nahled menici se z pracovniho vlakna, cas snimku a tlacitko nabidky.
+        const Box header = ui.card("header", layout.row(0));
         const Box image_box{header.x, header.y, header.h * 1.6f, header.h};
         ui.image(preview_, image_box, ImageFit::Cover);
         Canvas& canvas = ui.canvas("header-text", header);
@@ -250,13 +267,76 @@ public:
         canvas.text({text_x, header.y + 24.f}, format("frame %.2f ms  -  image updates %llu", static_cast<double>(ui.frame().cpu_ms),
                                                       g_report.image_updates).c_str(),
                     Ink::Label, Font::Small);
-        if (!hooks_->lastResult().empty()) {
-            canvas.text({header.right(), header.y}, hooks_->lastResult().c_str(), Ink::Sage, Font::Small, Align::Right);
-        }
+        drawMenu(ui, {header.right() - 32.f, header.y, 32.f, 32.f});
 
-        page_->draw(ui, layout.cell(0, 1));
+        // Zalozky kroku workflow: stav kroku "Export" sleduje bezici ulohu.
+        const StepTab steps[] = {{"Import", StepState::Done, nullptr},
+                                 {"Fit", StepState::Done, nullptr},
+                                 {"Export", job_running_ ? StepState::Running : (job_done_ ? StepState::Done : StepState::Ready), nullptr},
+                                 {"Publish", job_done_ ? StepState::Ready : StepState::Blocked, "Export is not finished"}};
+        ui.place(layout.row(1));
+        ui.stepTabs("steps", steps, 4, step_);
+
+        // Ukazkova stranka a vedle ni log udalosti a dlouhy seznam.
+        page_->draw(ui, layout.cell(0, 2, 9));
+        const grid::Layout side(layout.cell(9, 2, 3), grid::Layout::equal(1), {grid::fr(1.f), grid::fr(1.f)}, 12.f);
+        drawLog(ui, side.cell(0, 0));
+        drawList(ui, side.cell(0, 1));
     }
 
+private:
+    // Zapise udalost do logu aplikace (poslednich 200 radku). Vlakno: GUI.
+    void addLog(view::Ink ink, const std::string& text) {
+        log_.push_back({ink, text});
+        if (log_.size() > 200) log_.erase(log_.begin());
+    }
+
+    // Tlacitko s ikonou a nabidka v popupu.
+    void drawMenu(view::Ui& ui, view::Box box) {
+        using namespace ithaca::view;
+        ui.place(box);
+        const bool open_now = open_menu_frame_ > 0 && frame_index_ == static_cast<uint64_t>(open_menu_frame_);
+        if (ui.iconButton("menu", Icon::Plus).clicked || open_now) ui.openPopup("actions");
+        if (ui.beginPopup("actions")) {
+            if (ui.menuItem("export", "Start export", "E")) hooks_->startExport();
+            if (ui.menuItem("clear", "Clear log")) log_.clear();
+            ui.menuItem("publish", "Publish", nullptr, job_done_);
+            ui.endPopup();
+        }
+    }
+
+    // Vypis logu: drzi se konce, dokud uzivatel neodroluje.
+    void drawLog(view::Ui& ui, view::Box box) {
+        using namespace ithaca::view;
+        const Box inner = ui.card("log-card", box, "LOG");
+        std::vector<LogLine> lines;
+        lines.reserve(log_.size());
+        for (const LogEntry& entry : log_) lines.push_back({entry.ink, entry.text.c_str()});
+        ui.logView("log", lines.data(), static_cast<int>(lines.size()), inner);
+    }
+
+    // Dlouhy seznam: 500 polozek, kresli se jen viditelne radky.
+    void drawList(view::Ui& ui, view::Box box) {
+        using namespace ithaca::view;
+        const Box inner = ui.card("list-card", box, "ITEMS", CardStyle{"500", 2});
+        if (!ui.beginScroll("items", inner)) return;
+        const ListRange range = ui.listClip(500, 30.f);
+        for (int i = range.first; i < range.last; ++i) {
+            const std::string title = format("Take %03d", i + 1);
+            ItemRow row;
+            row.title = title.c_str();
+            row.badge = i % 7 == 0 ? "OK" : nullptr;
+            row.selected = i == selected_item_;
+            row.disabled = i % 11 == 5;
+            row.disabled_reason = "Take is being recorded";
+            ui.pushId(i);
+            if (ui.itemRow("take", row).clicked) selected_item_ = i;
+            ui.popId();
+        }
+        ui.endScroll();
+    }
+
+public:
     // Beh pro test: konec, jakmile okno videlo pozadovany pocet kroku ulohy a zmenu obrazku.
     bool quitRequested() const override {
         return until_steps_ > 0 && g_report.job_steps_seen >= until_steps_ && g_report.image_updates > 0;
@@ -276,7 +356,20 @@ private:
     std::unique_ptr<sample::SamplePage> page_;
     int                autostart_frame_ = 0;
     int                until_steps_ = 0;
+    int                open_menu_frame_ = 0;
     bool               was_running_ = false;
+    struct LogEntry {
+        view::Ink   ink;
+        std::string text;
+    };
+    std::vector<LogEntry> log_;
+    long long          logged_step_ = 0;
+    std::string        logged_result_;
+    bool               job_running_ = false;
+    bool               job_done_ = false;
+    int                step_ = 2;
+    int                selected_item_ = 2;
+    uint64_t           frame_index_ = 0;
 };
 
 }  // namespace
@@ -285,11 +378,13 @@ int main(int argc, char** argv) {
     // Vlastni parametry ukazky; --frames, --screenshot a --hidden zpracuje knihovna (gui::runApp).
     int autostart_frame = 0;
     int until_steps = 0;
+    int open_menu_frame = 0;
     float max_frame_ms = 0.f;
     for (int i = 1; i + 1 < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--autostart") autostart_frame = std::atoi(argv[i + 1]);
         if (arg == "--until-steps") until_steps = std::atoi(argv[i + 1]);
+        if (arg == "--open-menu") open_menu_frame = std::atoi(argv[i + 1]);
         if (arg == "--max-frame-ms") max_frame_ms = static_cast<float>(std::atof(argv[i + 1]));
     }
 
@@ -300,7 +395,9 @@ int main(int argc, char** argv) {
     spec.height = 760;
     const int code = gui::runApp(
         spec,
-        [autostart_frame, until_steps](gui::AppServices& services) { return std::make_unique<HelloApp>(services, autostart_frame, until_steps); },
+        [autostart_frame, until_steps, open_menu_frame](gui::AppServices& services) {
+            return std::make_unique<HelloApp>(services, autostart_frame, until_steps, open_menu_frame);
+        },
         argc, argv);
     if (code != 0) return code;
 
