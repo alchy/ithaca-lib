@@ -48,6 +48,7 @@ add_subdirectory(src/audio)
 add_subdirectory(src/midi)
 add_subdirectory(src/tasks)
 add_subdirectory(src/process)
+add_subdirectory(src/workflow)
 
 # --- Nastroje prikazove radky a ukazky --------------------------------------------------------
 add_subdirectory(examples/ithaca-artifact)
