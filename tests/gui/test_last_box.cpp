@@ -7,6 +7,7 @@
 #include "gui_test_app.h"
 
 #include <ithaca/gui/app.h>
+#include <ithaca/testkit/fake_hooks.h>
 #include <ithaca/view/app.h>
 #include <ithaca/view/keyboard.h>
 #include <ithaca/view/ui.h>
@@ -120,5 +121,44 @@ TEST_CASE("AppHost::lastBox: obdelniky podle uplneho id a kliky na ne") {
     const view::Box c4 = view::keyBox(*host->lastBox("keyboard"), 60);
     clickAt(*host, {c4.cx(), c4.bottom() - 4.f});
     CHECK(log.note == 60);
+    host->close();
+}
+
+namespace {
+
+class ParamApp final : public view::IApp {
+public:
+    ParamApp(testkit::FakeParamSet& params, view::ParamPanelEvent& event) : params_(params), event_(event) {}
+    void draw(view::Ui& ui) override { event_ = ui.paramPanel("params", params_, {20.f, 20.f, 400.f, 300.f}); }
+
+private:
+    testkit::FakeParamSet& params_;
+    view::ParamPanelEvent& event_;
+};
+
+}  // namespace
+
+TEST_CASE("paramPanel: obdelnik ovladace kazdeho radku (row_box) odpovida lastBox a klik na nej meni parametr") {
+    gui_test::TempDir dir;
+    testkit::FakeParamSet params;
+    params.add({"amp.gain", "GAIN", hooks::ParamKind::Float, -24.f, 12.f, "%.1f dB", 0, "AMP"}, 0.f);
+    params.add({"tone.bright", "BRIGHT", hooks::ParamKind::Toggle, 0.f, 1.f, "%.0f", 0, "TONE"}, 0.f);
+    view::ParamPanelEvent event;
+    Result<std::unique_ptr<gui::AppHost>> opened = gui::AppHost::open(
+        gui_test::testSpec(dir, true), [&](gui::AppServices&) { return std::make_unique<ParamApp>(params, event); });
+    REQUIRE(opened.ok());
+    std::unique_ptr<gui::AppHost> host = opened.take();
+    host->frame();
+    host->frame();
+    REQUIRE(event.row_count == 2);
+    const std::optional<view::Box> gain = host->lastBox("params/list/amp.gain");
+    REQUIRE(gain.has_value());
+    CHECK(event.row_box[0].x == doctest::Approx(gain->x));
+    CHECK(event.row_box[0].y == doctest::Approx(gain->y));
+    CHECK(event.row_box[0].w == doctest::Approx(gain->w));
+    CHECK(event.row_box[1].y > event.row_box[0].y);
+    // Klik na prepinac v druhem radku.
+    clickAt(*host, event.row_box[1].center());
+    CHECK(params.get(1) == doctest::Approx(1.f));
     host->close();
 }

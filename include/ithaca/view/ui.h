@@ -283,6 +283,7 @@ struct ParamPanelEvent {
     int  row_count = 0;                   // kolik radku panel vykreslil (nejvys kMaxRows)
     int  row_index[kMaxRows] = {};        // index parametru v radku
     Box  row_extra[kMaxRows] = {};        // volne misto vedle radku (stejna vyska jako ovladac)
+    Box  row_box[kMaxRows] = {};          // obdelnik ovladace v radku (posuvnik, prepinac, vyber)
 };
 
 // Co uzivatel v seznamu uloh udelal (0 = nic).
@@ -698,6 +699,7 @@ inline ParamPanelEvent Ui::paramPanel(const char* id, hooks::IParamSet& params, 
             if (event.row_count < ParamPanelEvent::kMaxRows) {
                 event.row_index[event.row_count] = i;
                 event.row_extra[event.row_count] = {event.extra_box.x, response.box.y, extra, response.box.h};
+                event.row_box[event.row_count] = response.box;
                 ++event.row_count;
             }
         }

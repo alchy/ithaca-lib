@@ -111,6 +111,8 @@ implementaci složenou z ostatních widgetů** (na konci `ui.h`): každá implem
 testy v nich umějí klikat na jednotlivé ovladače podle id (`jobs/list/7/cancel`) a zároveň ukazují,
 že základní sada stačí. `imageStyled` (přidáno v M7) má výchozí tělo, které kreslí jako `image` –
 zapisující `RecordingUi` a golden přepisy se proto nezměnily. `textInk`, `textFont` a `time` jsou zkratky bez vlastní implementace.
+`ParamPanelEvent` vrací pro každý vykreslený řádek index parametru (`row_index`), obdélník ovladače
+(`row_box` – posuvník, přepínač, výběr) a volné místo vedle něj (`row_extra`).
 
 **`Response`** nese `clicked`, `changed`, `hovered`, `active`, `activated`, `deactivated`,
 `double_clicked`, `secondary_clicked` (pravý klik), `edited` (úprava dokončena a hodnota se změnila)
