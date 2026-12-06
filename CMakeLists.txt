@@ -44,6 +44,9 @@ add_subdirectory(src/artifact)
 add_subdirectory(src/audio)
 add_subdirectory(src/midi)
 
+# --- Nastroje prikazove radky a ukazky --------------------------------------------------------
+add_subdirectory(examples/ithaca-artifact)
+
 # --- Testy -----------------------------------------------------------------------------------
 # Spolecny main() pro doctest je k dispozici vzdy (stavi se jen na vyzadani), aby funkci
 # ithaca_add_tests() mohly pouzivat i aplikace s vypnutymi testy knihovny.
