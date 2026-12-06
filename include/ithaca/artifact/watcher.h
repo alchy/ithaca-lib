@@ -14,6 +14,12 @@
 //   Invalid - hlavicka nejde precist (poskozeny soubor); `error` rika proc.
 // Kazdy stav se ohlasi jednou. Kdyz se artefakt zmeni vickrat, nez si volajici zmenu vyzvedne,
 // dostane jen posledni stav (fronta drzi nejvys jednu zmenu na cestu).
+//
+// Dotaz je levny: nejdriv se porovna velikost a cas zmeny souboru hlavicky (jedno stat) a
+// hlavicka se cte JEN kdyz se neco z toho zmenilo. Cas souboru muze byt hruby (stare souborove
+// systemy 1 az 2 s) a dve revize hlavicky maji casto stejnou velikost, proto se po kazde zmene
+// hlavicka cte jeste po dobu kSettleMs (3 s) pri kazdem dotazu - zmena zapsana ve stejnem
+// "tiku" casu souboru se tak neprehledne.
 #pragma once
 
 #include <ithaca/artifact/artifact.h>
@@ -21,6 +27,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <string>
@@ -42,9 +49,17 @@ public:
     // Vychozi odstup dotazu pracovniho vlakna.
     static constexpr int kDefaultPollIntervalMs = 500;
 
+    // Jak dlouho po posledni zmene velikosti nebo casu souboru se hlavicka jeste cte pri kazdem
+    // dotazu (pojistka proti hrubemu casu souboru).
+    static constexpr int kSettleMs = 3000;
+
+    // Hodiny: milisekundy od libovolneho pocatku, nesmi jit zpet. Testy dosazuji falesne.
+    using ClockFn = std::function<uint64_t()>;
+
     // Spusti pracovni vlakno. `vfs` musi prezit Watcher a snest volani z jineho vlakna.
+    // `clock` prazdny = monotonni hodiny systemu (vola se z pracovniho vlakna i ze scanNow()).
     // Vlakno: libovolne. Chybu nehlasi.
-    explicit Watcher(io::Vfs& vfs, int poll_interval_ms = kDefaultPollIntervalMs);
+    explicit Watcher(io::Vfs& vfs, int poll_interval_ms = kDefaultPollIntervalMs, ClockFn clock = {});
 
     // Zastavi pracovni vlakno a pocka na nej (nejdele po dobu jednoho cteni hlavicky).
     ~Watcher();
@@ -75,9 +90,15 @@ private:
         Seen        seen = Seen::Nothing;
         uint64_t    revision = 0;
         std::string fingerprint;
-        uint64_t    size = 0;       // pro Invalid: aby se jiny poskozeny soubor ohlasil znovu
+        // Velikost a cas zmeny souboru pri poslednim CTENI (stat se bere pred ctenim, nikdy po nem).
+        bool        stat_known = false;
+        uint64_t    size = 0;
         uint64_t    mtime_ns = 0;
+        uint64_t    changed_at_ms = 0;   // kdy se naposledy zmenil stat (hodiny Watcheru)
     };
+
+    // Jeden dotaz na jednu cestu (bez zamku fronty behem cteni disku).
+    void scanPath(const std::string& path);
 
     void threadMain();
     // Zaradi zmenu do fronty; drivejsi cekajici zmenu teze cesty nahradi. Vola se se zamkem.
@@ -85,6 +106,7 @@ private:
 
     io::Vfs& vfs_;
     int      poll_interval_ms_;
+    ClockFn  clock_;
 
     std::mutex                     mutex_;        // chrani watched_, queue_, stop_, wake_
     std::condition_variable        wake_cv_;

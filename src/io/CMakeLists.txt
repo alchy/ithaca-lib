@@ -4,11 +4,16 @@ add_library(ithaca_io STATIC
     file_handle.cpp
     file_writer.cpp
     flat_json.cpp
+    hash.cpp
     image_stb.cpp
     json_file.cpp
+    layered_config.cpp
+    msgpack_reader.cpp
     native_vfs.cpp
     ndarray.cpp
-    vfs.cpp)
+    prefs.cpp
+    vfs.cpp
+    work_dir.cpp)
 add_library(ithaca::io ALIAS ithaca_io)
 
 ithaca_target_defaults(ithaca_io)
