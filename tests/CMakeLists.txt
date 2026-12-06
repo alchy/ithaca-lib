@@ -12,6 +12,10 @@ ithaca_add_test(test_core_example "${CMAKE_CURRENT_SOURCE_DIR}/core/example_core
 add_subdirectory(log)
 add_subdirectory(util)
 
+# --- io a artifact (cile ithaca::io, ithaca::artifact) ---------------------------------------
+add_subdirectory(io)
+add_subdirectory(artifact)
+
 # --- zvuk a MIDI: porty, falesne adaptery, adaptery, priklady z dokumentace ------------------
 add_subdirectory(audio)
 add_subdirectory(midi)
