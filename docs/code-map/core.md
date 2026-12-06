@@ -53,15 +53,45 @@ flowchart LR
         n_tests_log_crash_child_cpp["crash_child.cpp"]:::c16
         n_tests_log_example_log_cpp["example_log.cpp"]:::c16
     end
+    subgraph n_sg_process["process"]
+        n_include_ithaca_process_process_h["process.h"]:::c24
+        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c24
+    end
+    subgraph n_sg_process_tests["process-tests"]
+        n_tests_process_test_process_cpp["test_process.cpp"]:::c25
+        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c25
+        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c25
+    end
+    subgraph n_sg_tasks["tasks"]
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c26
+        n_include_ithaca_tasks_service_h["service.h"]:::c26
+    end
+    subgraph n_sg_tasks_tests["tasks-tests"]
+        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c27
+        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c27
+        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c27
+    end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c24
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c28
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c28
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c29
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c29
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c33
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c33
     end
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["example_util.cpp"]:::c30
+        n_tests_util_example_util_cpp["example_util.cpp"]:::c34
+    end
+    subgraph n_sg_workflow["workflow"]
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c37
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c37
+        n_include_ithaca_workflow_session_h["session.h"]:::c37
+        n_include_ithaca_workflow_state_h["state.h"]:::c37
+        n_include_ithaca_workflow_step_h["step.h"]:::c37
+    end
+    subgraph n_sg_workflow_tests["workflow-tests"]
+        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c38
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c38
     end
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_core_result_h
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_core_result_h
@@ -77,9 +107,19 @@ flowchart LR
     n_include_ithaca_io_work_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_app_log_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_log_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_process_process_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_process_worker_process_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_tasks_job_manager_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_tasks_service_h --> n_include_ithaca_core_result_h
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_config_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_crash_handler_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_workflow_artifact_service_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_workflow_registry_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_workflow_session_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_workflow_state_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_workflow_step_h --> n_include_ithaca_core_result_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
@@ -93,7 +133,15 @@ flowchart LR
     n_tests_io_example_settings_cpp --> n_include_ithaca_core_result_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_core_result_h
     n_tests_log_example_log_cpp --> n_include_ithaca_core_result_h
+    n_tests_process_test_process_cpp --> n_include_ithaca_core_result_h
+    n_tests_process_test_process_job_cpp --> n_include_ithaca_core_result_h
+    n_tests_process_test_worker_cpp --> n_include_ithaca_core_result_h
+    n_tests_tasks_test_job_manager_cpp --> n_include_ithaca_core_result_h
+    n_tests_tasks_test_locks_cpp --> n_include_ithaca_core_result_h
+    n_tests_tasks_test_service_cpp --> n_include_ithaca_core_result_h
     n_tests_util_example_util_cpp --> n_include_ithaca_core_result_h
+    n_tests_workflow_test_registry_cpp --> n_include_ithaca_core_result_h
+    n_tests_workflow_workflow_test_steps_h --> n_include_ithaca_core_result_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -128,6 +176,12 @@ flowchart LR
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c34 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c35 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c36 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

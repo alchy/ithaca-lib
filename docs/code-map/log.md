@@ -32,11 +32,20 @@ flowchart LR
         n_tests_log_test_log_rt_threads_cpp["test_log_rt_threads.cpp"]:::c16
         n_tests_log_test_log_subscribers_cpp["test_log_subscribers.cpp"]:::c16
     end
+    subgraph n_sg_process["process"]
+        n_src_process_process_job_cpp["process_job.cpp"]:::c24
+        n_src_process_process_posix_cpp["process_posix.cpp"]:::c24
+        n_src_process_process_win_cpp["process_win.cpp"]:::c24
+        n_src_process_worker_process_cpp["worker_process.cpp"]:::c24
+    end
+    subgraph n_sg_tasks["tasks"]
+        n_src_tasks_job_manager_cpp["job_manager.cpp"]:::c26
+    end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c29
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c29
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c29
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c29
+        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c33
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c33
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c33
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c33
     end
     n_include_ithaca_log_app_log_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_app_log_h --> n_include_ithaca_log_log_h
@@ -54,6 +63,11 @@ flowchart LR
     n_src_log_log_cpp --> n_include_ithaca_util_iso_time_h
     n_src_log_log_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_log_log_ring_cpp --> n_include_ithaca_log_log_ring_h
+    n_src_process_process_job_cpp --> n_include_ithaca_log_log_h
+    n_src_process_process_posix_cpp --> n_include_ithaca_log_log_h
+    n_src_process_process_win_cpp --> n_include_ithaca_log_log_h
+    n_src_process_worker_process_cpp --> n_include_ithaca_log_log_h
+    n_src_tasks_job_manager_cpp --> n_include_ithaca_log_log_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_log_log_h
     n_tests_log_example_log_cpp --> n_include_ithaca_log_app_log_h
     n_tests_log_example_log_cpp --> n_include_ithaca_log_log_h
@@ -102,6 +116,12 @@ flowchart LR
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c34 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c35 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c36 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

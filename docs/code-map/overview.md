@@ -14,7 +14,7 @@ flowchart LR
     n_audio_port_tests["<b>audio_port-tests</b><br/>1 souboru"]:::c7
     n_core["<b>core</b><br/>3 souboru"]:::c8
     n_core_tests["<b>core-tests</b><br/>3 souboru"]:::c9
-    n_examples["<b>examples</b><br/>1 souboru"]:::c10
+    n_examples["<b>examples</b><br/>5 souboru"]:::c10
     n_hooks["<b>hooks</b><br/>6 souboru"]:::c11
     n_hooks_tests["<b>hooks-tests</b><br/>4 souboru"]:::c12
     n_io["<b>io</b><br/>26 souboru"]:::c13
@@ -28,16 +28,22 @@ flowchart LR
     n_orchestrator["<b>orchestrator</b><br/>3 souboru"]:::c21
     n_orchestrator_gui["<b>orchestrator/gui</b><br/>1 souboru"]:::c22
     n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c23
-    n_testkit["<b>testkit</b><br/>6 souboru"]:::c24
-    n_testkit_tests["<b>testkit-tests</b><br/>3 souboru"]:::c25
-    n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c26
-    n_tools["<b>tools</b><br/>1 souboru"]:::c27
-    n_tools_tests["<b>tools/tests</b><br/>1 souboru"]:::c28
-    n_util["<b>util</b><br/>20 souboru"]:::c29
-    n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c30
-    n_view["<b>view</b><br/>10 souboru"]:::c31
-    n_view_tests["<b>view-tests</b><br/>7 souboru"]:::c32
-    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c33
+    n_process["<b>process</b><br/>11 souboru"]:::c24
+    n_process_tests["<b>process-tests</b><br/>8 souboru"]:::c25
+    n_tasks["<b>tasks</b><br/>8 souboru"]:::c26
+    n_tasks_tests["<b>tasks-tests</b><br/>5 souboru"]:::c27
+    n_testkit["<b>testkit</b><br/>7 souboru"]:::c28
+    n_testkit_tests["<b>testkit-tests</b><br/>3 souboru"]:::c29
+    n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c30
+    n_tools["<b>tools</b><br/>1 souboru"]:::c31
+    n_tools_tests["<b>tools/tests</b><br/>1 souboru"]:::c32
+    n_util["<b>util</b><br/>20 souboru"]:::c33
+    n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c34
+    n_view["<b>view</b><br/>10 souboru"]:::c35
+    n_view_tests["<b>view-tests</b><br/>7 souboru"]:::c36
+    n_workflow["<b>workflow</b><br/>10 souboru"]:::c37
+    n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c38
+    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c39
     n_artifact -->|3| n_core
     n_artifact -->|7| n_io
     n_artifact -->|1| n_log
@@ -51,8 +57,11 @@ flowchart LR
     n_audio_tests -->|3| n_audio_port
     n_audio_port_tests -->|3| n_audio_port
     n_core_tests -->|4| n_core
-    n_examples -->|1| n_artifact
-    n_examples -->|1| n_io
+    n_examples -->|4| n_artifact
+    n_examples -->|1| n_hooks
+    n_examples -->|2| n_io
+    n_examples -->|2| n_tasks
+    n_examples -->|8| n_workflow
     n_hooks -->|1| n_core
     n_hooks_tests -->|1| n_core
     n_hooks_tests -->|9| n_hooks
@@ -72,9 +81,27 @@ flowchart LR
     n_midi_tests -->|6| n_midi_port
     n_midi_port_tests -->|10| n_midi_port
     n_orchestrator_tests -->|1| n_orchestrator
-    n_testkit -->|1| n_core
+    n_process -->|2| n_core
+    n_process -->|4| n_log
+    n_process -->|2| n_tasks
+    n_process -->|1| n_util
+    n_process_tests -->|3| n_core
+    n_process_tests -->|2| n_hooks
+    n_process_tests -->|13| n_process
+    n_process_tests -->|3| n_tasks
+    n_tasks -->|2| n_core
+    n_tasks -->|6| n_hooks
+    n_tasks -->|1| n_log
+    n_tasks_tests -->|3| n_core
+    n_tasks_tests -->|4| n_hooks
+    n_tasks_tests -->|10| n_tasks
+    n_testkit -->|2| n_artifact
+    n_testkit -->|2| n_core
     n_testkit -->|6| n_hooks
+    n_testkit -->|1| n_io
+    n_testkit -->|1| n_tasks
     n_testkit -->|5| n_view
+    n_testkit -->|3| n_workflow
     n_testkit_tests -->|2| n_hooks
     n_testkit_tests -->|5| n_testkit
     n_testkit_tests -->|2| n_view
@@ -86,6 +113,17 @@ flowchart LR
     n_view_tests -->|6| n_hooks
     n_view_tests -->|6| n_testkit
     n_view_tests -->|17| n_view
+    n_workflow -->|7| n_artifact
+    n_workflow -->|5| n_core
+    n_workflow -->|6| n_io
+    n_workflow -->|5| n_tasks
+    n_workflow -->|2| n_view
+    n_workflow_tests -->|8| n_artifact
+    n_workflow_tests -->|2| n_core
+    n_workflow_tests -->|9| n_io
+    n_workflow_tests -->|5| n_tasks
+    n_workflow_tests -->|1| n_testkit
+    n_workflow_tests -->|16| n_workflow
     n_wrappers -->|1| n_orchestrator
     n_wrappers -->|1| n_tools
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -122,6 +160,12 @@ flowchart LR
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c34 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c35 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c36 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -137,7 +181,7 @@ flowchart LR
 | `audio_port-tests` | 1 | [audio_port-tests.md](audio_port-tests.md) |
 | `core` | 3 | [core.md](core.md) |
 | `core-tests` | 3 | [core-tests.md](core-tests.md) |
-| `examples` | 1 | [examples.md](examples.md) |
+| `examples` | 5 | [examples.md](examples.md) |
 | `hooks` | 6 | [hooks.md](hooks.md) |
 | `hooks-tests` | 4 | [hooks-tests.md](hooks-tests.md) |
 | `io` | 26 | [io.md](io.md) |
@@ -151,7 +195,11 @@ flowchart LR
 | `orchestrator` | 3 | [orchestrator.md](orchestrator.md) |
 | `orchestrator/gui` | 1 | [orchestrator-gui.md](orchestrator-gui.md) |
 | `orchestrator/tests` | 1 | [orchestrator-tests.md](orchestrator-tests.md) |
-| `testkit` | 6 | [testkit.md](testkit.md) |
+| `process` | 11 | [process.md](process.md) |
+| `process-tests` | 8 | [process-tests.md](process-tests.md) |
+| `tasks` | 8 | [tasks.md](tasks.md) |
+| `tasks-tests` | 5 | [tasks-tests.md](tasks-tests.md) |
+| `testkit` | 7 | [testkit.md](testkit.md) |
 | `testkit-tests` | 3 | [testkit-tests.md](testkit-tests.md) |
 | `third_party-tests` | 7 | [third_party-tests.md](third_party-tests.md) |
 | `tools` | 1 | [tools.md](tools.md) |
@@ -160,4 +208,6 @@ flowchart LR
 | `util-tests` | 8 | [util-tests.md](util-tests.md) |
 | `view` | 10 | [view.md](view.md) |
 | `view-tests` | 7 | [view-tests.md](view-tests.md) |
+| `workflow` | 10 | [workflow.md](workflow.md) |
+| `workflow-tests` | 8 | [workflow-tests.md](workflow-tests.md) |
 | `wrappers` | 2 | [wrappers.md](wrappers.md) |

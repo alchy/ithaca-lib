@@ -27,6 +27,11 @@ add_subdirectory(midi)
 # --- smoke testy cizich knihoven -------------------------------------------------------------
 add_subdirectory(third_party)
 
+# --- ulohy, sluzby, podprocesy a kroky workflow (cile ithaca::tasks, process, workflow) ------
+add_subdirectory(tasks)
+add_subdirectory(process)
+add_subdirectory(workflow)
+
 # --- test_layers: hlavicky souboru a pravidla vrstev (tools/codemap.py) ------------------------
 # Python z lokalniho .venv, kdyz existuje; jinak systemovy python3.
 if(WIN32)

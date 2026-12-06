@@ -16,30 +16,54 @@ flowchart LR
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c8
     end
+    subgraph n_sg_examples["examples"]
+        n_examples_hello_steps_main_cpp["main.cpp"]:::c10
+    end
     subgraph n_sg_hooks_tests["hooks-tests"]
         n_tests_hooks_example_hooks_cpp["example_hooks.cpp"]:::c12
         n_tests_hooks_test_jobs_cpp["test_jobs.cpp"]:::c12
         n_tests_hooks_test_params_cpp["test_params.cpp"]:::c12
         n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c12
     end
+    subgraph n_sg_process_tests["process-tests"]
+        n_tests_process_example_process_cpp["example_process.cpp"]:::c25
+        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c25
+    end
+    subgraph n_sg_tasks["tasks"]
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c26
+        n_include_ithaca_tasks_service_h["service.h"]:::c26
+    end
+    subgraph n_sg_tasks_tests["tasks-tests"]
+        n_tests_tasks_example_tasks_cpp["example_tasks.cpp"]:::c27
+        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c27
+        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c27
+        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c27
+    end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c24
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c24
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c28
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c28
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c25
-        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c25
+        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c29
+        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c29
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_ui_h["ui.h"]:::c31
+        n_include_ithaca_view_ui_h["ui.h"]:::c35
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_example_view_cpp["example_view.cpp"]:::c32
-        n_tests_view_sample_page_h["sample_page.h"]:::c32
-        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c32
+        n_tests_view_example_view_cpp["example_view.cpp"]:::c36
+        n_tests_view_sample_page_h["sample_page.h"]:::c36
+        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c36
     end
+    n_examples_hello_steps_main_cpp --> n_include_ithaca_hooks_jobs_h
     n_include_ithaca_hooks_jobs_h --> n_include_ithaca_hooks_progress_h
     n_include_ithaca_hooks_service_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_tasks_job_manager_h --> n_include_ithaca_hooks_jobs_h
+    n_include_ithaca_tasks_job_manager_h --> n_include_ithaca_hooks_progress_h
+    n_include_ithaca_tasks_service_h --> n_include_ithaca_hooks_command_h
+    n_include_ithaca_tasks_service_h --> n_include_ithaca_hooks_jobs_h
+    n_include_ithaca_tasks_service_h --> n_include_ithaca_hooks_service_h
+    n_include_ithaca_tasks_service_h --> n_include_ithaca_hooks_state_h
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_hooks_command_h
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_hooks_jobs_h
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_hooks_params_h
@@ -58,6 +82,12 @@ flowchart LR
     n_tests_hooks_test_service_state_cpp --> n_include_ithaca_hooks_command_h
     n_tests_hooks_test_service_state_cpp --> n_include_ithaca_hooks_service_h
     n_tests_hooks_test_service_state_cpp --> n_include_ithaca_hooks_state_h
+    n_tests_process_example_process_cpp --> n_include_ithaca_hooks_jobs_h
+    n_tests_process_test_process_job_cpp --> n_include_ithaca_hooks_jobs_h
+    n_tests_tasks_example_tasks_cpp --> n_include_ithaca_hooks_jobs_h
+    n_tests_tasks_test_job_manager_cpp --> n_include_ithaca_hooks_jobs_h
+    n_tests_tasks_test_locks_cpp --> n_include_ithaca_hooks_jobs_h
+    n_tests_tasks_test_service_cpp --> n_include_ithaca_hooks_service_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_hooks_command_h
     n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_view_example_view_cpp --> n_include_ithaca_hooks_params_h
@@ -100,6 +130,12 @@ flowchart LR
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c34 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c35 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c36 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

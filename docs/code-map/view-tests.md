@@ -6,13 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_example_view_cpp["<b>example_view.cpp</b><br/>drawMasterPage()"]:::c32
-        n_tests_view_sample_page_h["<b>sample_page.h</b><br/>SampleState<br/>SampleHooks<br/>state()<br/>params()<br/>listJobs()<br/>cancelJob()<br/>dismissJob()<br/>SamplePage<br/>… +5"]:::c32
-        n_tests_view_test_canvas_cpp["<b>test_canvas.cpp</b><br/>legacyModuleView()<br/>background()<br/>points()"]:::c32
-        n_tests_view_test_grid_cpp["<b>test_grid.cpp</b><br/>a()<br/>b()"]:::c32
-        n_tests_view_test_input_style_cpp["<b>test_input_style.cpp</b><br/>press()<br/>role()<br/>big()<br/>long_text()"]:::c32
-        n_tests_view_test_public_headers_cpp["<b>test_public_headers.cpp</b><br/>includeLines()<br/>in()<br/>lower()"]:::c32
-        n_tests_view_test_sample_page_cpp["<b>test_sample_page.cpp</b><br/>FakeSampleHooks<br/>drawFrame()<br/>transcriptHas()<br/>sampleJobs()<br/>page()"]:::c32
+        n_tests_view_example_view_cpp["<b>example_view.cpp</b><br/>drawMasterPage()"]:::c36
+        n_tests_view_sample_page_h["<b>sample_page.h</b><br/>SampleState<br/>SampleHooks<br/>state()<br/>params()<br/>listJobs()<br/>cancelJob()<br/>dismissJob()<br/>SamplePage<br/>… +5"]:::c36
+        n_tests_view_test_canvas_cpp["<b>test_canvas.cpp</b><br/>legacyModuleView()<br/>background()<br/>points()"]:::c36
+        n_tests_view_test_grid_cpp["<b>test_grid.cpp</b><br/>a()<br/>b()"]:::c36
+        n_tests_view_test_input_style_cpp["<b>test_input_style.cpp</b><br/>press()<br/>role()<br/>big()<br/>long_text()"]:::c36
+        n_tests_view_test_public_headers_cpp["<b>test_public_headers.cpp</b><br/>includeLines()<br/>in()<br/>lower()"]:::c36
+        n_tests_view_test_sample_page_cpp["<b>test_sample_page.cpp</b><br/>FakeSampleHooks<br/>drawFrame()<br/>transcriptHas()<br/>sampleJobs()<br/>page()"]:::c36
     end
     subgraph n_sg_hooks["hooks"]
         n_include_ithaca_hooks_jobs_h["jobs.h"]:::c11
@@ -20,21 +20,21 @@ flowchart LR
         n_include_ithaca_hooks_state_h["state.h"]:::c11
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c24
-        n_include_ithaca_testkit_golden_h["golden.h"]:::c24
-        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c24
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c24
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c28
+        n_include_ithaca_testkit_golden_h["golden.h"]:::c28
+        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c28
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c28
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c31
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c31
-        n_include_ithaca_view_format_h["format.h"]:::c31
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c31
-        n_include_ithaca_view_grid_h["grid.h"]:::c31
-        n_include_ithaca_view_input_h["input.h"]:::c31
-        n_include_ithaca_view_spacing_h["spacing.h"]:::c31
-        n_include_ithaca_view_style_h["style.h"]:::c31
-        n_include_ithaca_view_ui_h["ui.h"]:::c31
+        n_include_ithaca_view_app_h["app.h"]:::c35
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c35
+        n_include_ithaca_view_format_h["format.h"]:::c35
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c35
+        n_include_ithaca_view_grid_h["grid.h"]:::c35
+        n_include_ithaca_view_input_h["input.h"]:::c35
+        n_include_ithaca_view_spacing_h["spacing.h"]:::c35
+        n_include_ithaca_view_style_h["style.h"]:::c35
+        n_include_ithaca_view_ui_h["ui.h"]:::c35
     end
     n_tests_view_example_view_cpp --> n_include_ithaca_hooks_params_h
     n_tests_view_example_view_cpp --> n_include_ithaca_testkit_fake_hooks_h
@@ -100,6 +100,12 @@ flowchart LR
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c34 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c35 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c36 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

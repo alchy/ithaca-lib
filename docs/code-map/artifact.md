@@ -34,6 +34,8 @@ flowchart LR
         n_include_ithaca_core_version_h["version.h"]:::c8
     end
     subgraph n_sg_examples["examples"]
+        n_examples_hello_steps_count_step_cpp["count_step.cpp"]:::c10
+        n_examples_hello_steps_report_step_cpp["report_step.cpp"]:::c10
         n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c10
     end
     subgraph n_sg_io["io"]
@@ -45,10 +47,32 @@ flowchart LR
     subgraph n_sg_log["log"]
         n_include_ithaca_log_log_h["log.h"]:::c15
     end
-    subgraph n_sg_util["util"]
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c29
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c29
+    subgraph n_sg_testkit["testkit"]
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c28
     end
+    subgraph n_sg_util["util"]
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c33
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c33
+    end
+    subgraph n_sg_workflow["workflow"]
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c37
+        n_include_ithaca_workflow_session_h["session.h"]:::c37
+        n_include_ithaca_workflow_state_h["state.h"]:::c37
+        n_include_ithaca_workflow_step_h["step.h"]:::c37
+        n_src_workflow_cli_cpp["cli.cpp"]:::c37
+    end
+    subgraph n_sg_workflow_tests["workflow-tests"]
+        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c38
+        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c38
+        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c38
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c38
+        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c38
+        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c38
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c38
+    end
+    n_examples_hello_steps_count_step_cpp --> n_include_ithaca_artifact_artifact_h
+    n_examples_hello_steps_report_step_cpp --> n_include_ithaca_artifact_artifact_h
+    n_examples_hello_steps_report_step_cpp --> n_include_ithaca_artifact_watcher_h
     n_examples_ithaca_artifact_main_cpp --> n_include_ithaca_artifact_inspect_h
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_core_result_h
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_io_json_file_h
@@ -58,6 +82,14 @@ flowchart LR
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_io_vfs_h
     n_include_ithaca_artifact_throttled_writer_h --> n_include_ithaca_artifact_artifact_h
     n_include_ithaca_artifact_watcher_h --> n_include_ithaca_artifact_artifact_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_artifact_artifact_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_artifact_watcher_h
+    n_include_ithaca_workflow_artifact_service_h --> n_include_ithaca_artifact_artifact_h
+    n_include_ithaca_workflow_artifact_service_h --> n_include_ithaca_artifact_throttled_writer_h
+    n_include_ithaca_workflow_session_h --> n_include_ithaca_artifact_watcher_h
+    n_include_ithaca_workflow_state_h --> n_include_ithaca_artifact_artifact_h
+    n_include_ithaca_workflow_step_h --> n_include_ithaca_artifact_artifact_h
+    n_include_ithaca_workflow_step_h --> n_include_ithaca_artifact_watcher_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_artifact_artifact_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_io_hash_h
@@ -70,6 +102,7 @@ flowchart LR
     n_src_artifact_throttled_writer_cpp --> n_include_ithaca_artifact_throttled_writer_h
     n_src_artifact_throttled_writer_cpp --> n_include_ithaca_log_log_h
     n_src_artifact_watcher_cpp --> n_include_ithaca_artifact_watcher_h
+    n_src_workflow_cli_cpp --> n_include_ithaca_artifact_watcher_h
     n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_artifact_artifact_h
     n_tests_artifact_cross_peer_cpp --> n_include_ithaca_artifact_artifact_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_artifact_artifact_h
@@ -88,6 +121,14 @@ flowchart LR
     n_tests_artifact_test_watcher_cpp --> n_include_ithaca_artifact_artifact_h
     n_tests_artifact_test_watcher_cpp --> n_include_ithaca_artifact_watcher_h
     n_tests_artifact_test_write_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_workflow_example_workflow_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_workflow_test_artifact_service_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_workflow_test_artifact_service_cpp --> n_include_ithaca_artifact_watcher_h
+    n_tests_workflow_test_cli_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_workflow_test_conformance_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_workflow_test_session_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_workflow_test_state_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_workflow_workflow_test_steps_h --> n_include_ithaca_artifact_artifact_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -122,6 +163,12 @@ flowchart LR
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c34 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c35 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c36 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

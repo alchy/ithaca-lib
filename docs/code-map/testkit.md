@@ -6,12 +6,17 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["<b>fake_hooks.h</b><br/>FakeParamSet<br/>SetCall<br/>add()<br/>setDefault()<br/>setHasEnable()<br/>info()<br/>indexOf()<br/>get()<br/>… +21"]:::c24
-        n_include_ithaca_testkit_golden_h["<b>golden.h</b><br/>GoldenResult<br/>goldenUpdateRequested()<br/>splitLines()<br/>compareGolden()<br/>in()"]:::c24
-        n_include_ithaca_testkit_probe_canvas_h["<b>probe_canvas.h</b><br/>ProbeCanvas<br/>setSink()<br/>reset()<br/>tap()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>… +28"]:::c24
-        n_include_ithaca_testkit_recording_ui_h["<b>recording_ui.h</b><br/>RecordingUi<br/>beginFrame()<br/>endFrame()<br/>transcript()<br/>boxOf()<br/>canvasOf()<br/>tap()<br/>pressKey()<br/>… +93"]:::c24
-        n_include_ithaca_testkit_transcript_h["<b>transcript.h</b><br/>inkName()<br/>fontName()<br/>num()<br/>quote()<br/>paintText()<br/>fontText()<br/>utf8Length()<br/>fakeLineHeight()<br/>… +1"]:::c24
-        n_tests_support_doctest_main_cpp["<b>doctest_main.cpp</b>"]:::c24
+        n_include_ithaca_testkit_fake_hooks_h["<b>fake_hooks.h</b><br/>FakeParamSet<br/>SetCall<br/>add()<br/>setDefault()<br/>setHasEnable()<br/>info()<br/>indexOf()<br/>get()<br/>… +21"]:::c28
+        n_include_ithaca_testkit_golden_h["<b>golden.h</b><br/>GoldenResult<br/>goldenUpdateRequested()<br/>splitLines()<br/>compareGolden()<br/>in()"]:::c28
+        n_include_ithaca_testkit_probe_canvas_h["<b>probe_canvas.h</b><br/>ProbeCanvas<br/>setSink()<br/>reset()<br/>tap()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>… +28"]:::c28
+        n_include_ithaca_testkit_recording_ui_h["<b>recording_ui.h</b><br/>RecordingUi<br/>beginFrame()<br/>endFrame()<br/>transcript()<br/>boxOf()<br/>canvasOf()<br/>tap()<br/>pressKey()<br/>… +93"]:::c28
+        n_include_ithaca_testkit_step_conformance_h["<b>step_conformance.h</b><br/>StepFixture<br/>jobs()<br/>watcher()<br/>context()"]:::c28
+        n_include_ithaca_testkit_transcript_h["<b>transcript.h</b><br/>inkName()<br/>fontName()<br/>num()<br/>quote()<br/>paintText()<br/>fontText()<br/>utf8Length()<br/>fakeLineHeight()<br/>… +1"]:::c28
+        n_tests_support_doctest_main_cpp["<b>doctest_main.cpp</b>"]:::c28
+    end
+    subgraph n_sg_artifact["artifact"]
+        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
+        n_include_ithaca_artifact_watcher_h["watcher.h"]:::c0
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c8
@@ -29,22 +34,36 @@ flowchart LR
         n_tests_hooks_test_params_cpp["test_params.cpp"]:::c12
         n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c12
     end
+    subgraph n_sg_io["io"]
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c13
+    end
+    subgraph n_sg_tasks["tasks"]
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c26
+    end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c25
-        n_tests_testkit_test_golden_cpp["test_golden.cpp"]:::c25
-        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c25
+        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c29
+        n_tests_testkit_test_golden_cpp["test_golden.cpp"]:::c29
+        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c29
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c31
-        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c31
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c31
-        n_include_ithaca_view_style_h["style.h"]:::c31
-        n_include_ithaca_view_ui_h["ui.h"]:::c31
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c35
+        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c35
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c35
+        n_include_ithaca_view_style_h["style.h"]:::c35
+        n_include_ithaca_view_ui_h["ui.h"]:::c35
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_example_view_cpp["example_view.cpp"]:::c32
-        n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c32
-        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c32
+        n_tests_view_example_view_cpp["example_view.cpp"]:::c36
+        n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c36
+        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c36
+    end
+    subgraph n_sg_workflow["workflow"]
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c37
+        n_include_ithaca_workflow_state_h["state.h"]:::c37
+        n_include_ithaca_workflow_step_h["step.h"]:::c37
+    end
+    subgraph n_sg_workflow_tests["workflow-tests"]
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c38
     end
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_core_result_h
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_hooks_command_h
@@ -59,6 +78,15 @@ flowchart LR
     n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_testkit_probe_canvas_h
     n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_testkit_transcript_h
     n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_view_ui_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_artifact_artifact_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_artifact_watcher_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_io_vfs_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_tasks_job_manager_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_testkit_recording_ui_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_workflow_registry_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_workflow_state_h
+    n_include_ithaca_testkit_step_conformance_h --> n_include_ithaca_workflow_step_h
     n_include_ithaca_testkit_transcript_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_testkit_transcript_h --> n_include_ithaca_view_style_h
     n_tests_hooks_example_hooks_cpp --> n_include_ithaca_testkit_fake_hooks_h
@@ -76,6 +104,7 @@ flowchart LR
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_golden_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_recording_ui_h
+    n_tests_workflow_test_conformance_cpp --> n_include_ithaca_testkit_step_conformance_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -110,6 +139,12 @@ flowchart LR
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c34 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c35 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c36 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -119,5 +154,6 @@ flowchart LR
 | `include/ithaca/testkit/golden.h` | Golden testy: porovnani textoveho prepisu s ulozenym souborem a jeho pregenerovani. | – | any | `GoldenResult`, `goldenUpdateRequested()`, `splitLines()`, `compareGolden()`, `in()` |
 | `include/ithaca/testkit/probe_canvas.h` | Platno pro testy (ProbeCanvas): nic nekresli, pocita volani, hlida konecna cisla a plochu, pise prepis. | view | gui | `ProbeCanvas`, `setSink()`, `reset()`, `tap()`, `line()`, `polyline()`, `fill()`, `rect()`, `frame()`, `disc()`, `circle()`, `triangle()`, `bezier()`, `bezierCubic()`, `arc()`, `gradient()`, `lines()`, `imageTiled()`, `pushClip()`, `popClip()`, `glow()`, `shadow()`, `grain()`, `paper()`, `label()`, `plotFrame()`, `pointer()`, `tapped()`, `dragged()`, `op()`, `note()`, `finite()`, `point()`, `box()`, `roundText()`, `alignText()` |
 | `include/ithaca/testkit/recording_ui.h` | Zapisujici Ui (RecordingUi): prepis volani do textu a skriptovany vstup ("klik na widget s id X"). | view, hooks | gui | `RecordingUi`, `beginFrame()`, `endFrame()`, `transcript()`, `boxOf()`, `canvasOf()`, `tap()`, `pressKey()`, `setFrameTimes()`, `popupOpen()`, `place()`, `cursorPos()`, `setCursorPos()`, `sameLine()`, `sameLineAt()`, `spacing()`, `indent()`, `unindent()`, `available()`, `beginGroup()`, `endGroup()`, `popId()`, `endDisabled()`, `endLocked()`, `endPanel()`, `scrollY()`, `setScrollY()`, `scrollMaxY()`, `setContentHeight()`, `beginPopup()`, `endPopup()`, `closePopup()`, `endModal()`, `menuItem()`, `splitter()`, `textWrapped()`, `eyebrow()`, `hint()`, `tooltip()`, `brand()`, `smallButton()`, `arrowButton()`, `radio()`, `chipRow()`, `chipRowMask()`, `tabBar()`, `segmented()`, `stepTabs()`, `pager()`, `sliderFloat()`, `sliderInt()`, `inputInt()`, `combo()`, `progressBar()`, `lamp()`, `meter()`, `valueField()`, `tableHeader()`, `tableNextRow()`, `tableNextColumn()`, `endTable()`, `itemRow()`, `listClip()`, `logView()`, `canvas()`, `backgroundCanvas()`, `pointer()`, `image()`, `imageButton()`, `prefsSwitch()`, `statusBar()`, `Action`, `Group`, `Container`, `actionName()`, `directionName()`, `stepStateName()`, `itemsText()`, `matches()`, `queue()`, `take()`, `fullId()`, `blocked()`, `stateSuffix()`, `line()`, `findBox()`, `grow()`, `spanWidth()`, `takeBox()`, `widget()`, `takeValue()`, `boolWidget()`, `indexWidget()`, `textLine()`, `rule()`, `pushContainer()`, `popContainer()`, `scrollContainer()`, `resolveColumns()`, `commitCell()`, `prepareCanvas()` |
+| `include/ithaca/testkit/step_conformance.h` | Test shody modulu kroku workflow: stav, beh bez okna, vystupy s puvodem, zastarani, stranka bez padu. | core, io, artifact, tasks, workflow | worker | `StepFixture`, `jobs()`, `watcher()`, `context()` |
 | `include/ithaca/testkit/transcript.h` | Pomocnici textoveho prepisu: pevne metriky pisma a jednotny zapis cisel, obdelniku, barev a textu. | view | any | `inkName()`, `fontName()`, `num()`, `quote()`, `paintText()`, `fontText()`, `utf8Length()`, `fakeLineHeight()`, `fakeTextWidth()` |
 | `tests/support/doctest_main.cpp` | Spolecny main() testu: implementace doctestu prelozena jednou pro vsechny testy. | – | – | – |

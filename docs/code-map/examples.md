@@ -6,14 +6,53 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_examples["examples"]
+        n_examples_hello_steps_count_step_cpp["<b>count_step.cpp</b><br/>CountService<br/>onStart()<br/>step()<br/>makeArtifact()<br/>CountStep<br/>open()<br/>close()<br/>runHeadless()<br/>… +1"]:::c10
+        n_examples_hello_steps_main_cpp["<b>main.cpp</b><br/>runLive()<br/>count_args()<br/>session()<br/>main()<br/>args()"]:::c10
+        n_examples_hello_steps_report_step_cpp["<b>report_step.cpp</b><br/>ReportStep<br/>open()<br/>runHeadless()<br/>compute()<br/>install_report()"]:::c10
+        n_examples_hello_steps_steps_h["<b>steps.h</b><br/>install_count()<br/>install_report()"]:::c10
         n_examples_ithaca_artifact_main_cpp["<b>main.cpp</b><br/>main()<br/>args()"]:::c10
     end
     subgraph n_sg_artifact["artifact"]
+        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
         n_include_ithaca_artifact_inspect_h["inspect.h"]:::c0
+        n_include_ithaca_artifact_watcher_h["watcher.h"]:::c0
+    end
+    subgraph n_sg_hooks["hooks"]
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c11
     end
     subgraph n_sg_io["io"]
         n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c13
     end
+    subgraph n_sg_tasks["tasks"]
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c26
+        n_include_ithaca_tasks_service_h["service.h"]:::c26
+    end
+    subgraph n_sg_workflow["workflow"]
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c37
+        n_include_ithaca_workflow_cli_h["cli.h"]:::c37
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c37
+        n_include_ithaca_workflow_session_h["session.h"]:::c37
+        n_include_ithaca_workflow_state_h["state.h"]:::c37
+        n_include_ithaca_workflow_step_h["step.h"]:::c37
+    end
+    n_examples_hello_steps_count_step_cpp --> n_examples_hello_steps_steps_h
+    n_examples_hello_steps_count_step_cpp --> n_include_ithaca_artifact_artifact_h
+    n_examples_hello_steps_count_step_cpp --> n_include_ithaca_tasks_service_h
+    n_examples_hello_steps_count_step_cpp --> n_include_ithaca_workflow_artifact_service_h
+    n_examples_hello_steps_count_step_cpp --> n_include_ithaca_workflow_step_h
+    n_examples_hello_steps_main_cpp --> n_examples_hello_steps_steps_h
+    n_examples_hello_steps_main_cpp --> n_include_ithaca_hooks_jobs_h
+    n_examples_hello_steps_main_cpp --> n_include_ithaca_io_native_vfs_h
+    n_examples_hello_steps_main_cpp --> n_include_ithaca_tasks_job_manager_h
+    n_examples_hello_steps_main_cpp --> n_include_ithaca_workflow_cli_h
+    n_examples_hello_steps_main_cpp --> n_include_ithaca_workflow_registry_h
+    n_examples_hello_steps_main_cpp --> n_include_ithaca_workflow_session_h
+    n_examples_hello_steps_report_step_cpp --> n_examples_hello_steps_steps_h
+    n_examples_hello_steps_report_step_cpp --> n_include_ithaca_artifact_artifact_h
+    n_examples_hello_steps_report_step_cpp --> n_include_ithaca_artifact_watcher_h
+    n_examples_hello_steps_report_step_cpp --> n_include_ithaca_workflow_state_h
+    n_examples_hello_steps_report_step_cpp --> n_include_ithaca_workflow_step_h
+    n_examples_hello_steps_steps_h --> n_include_ithaca_workflow_registry_h
     n_examples_ithaca_artifact_main_cpp --> n_include_ithaca_artifact_inspect_h
     n_examples_ithaca_artifact_main_cpp --> n_include_ithaca_io_native_vfs_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -50,9 +89,19 @@ flowchart LR
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c34 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c35 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c36 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `examples/hello-steps/count_step.cpp` | Ukazka hello-steps, modul "count": sluzba pocita na pozadi, prubezne zapisuje artefakt a po preruseni navaze. | workflow, tasks, artifact | any | `CountService`, `onStart()`, `step()`, `makeArtifact()`, `CountStep`, `open()`, `close()`, `runHeadless()`, `install_count()` |
+| `examples/hello-steps/main.cpp` | Ukazka hello-steps: dva kroky workflow spojene jen souborem - sluzba prubezne zapisuje artefakt, druhy krok na zmenu reaguje. | workflow, tasks, io, hooks | any | `runLive()`, `count_args()`, `session()`, `main()`, `args()` |
+| `examples/hello-steps/report_step.cpp` | Ukazka hello-steps, modul "report": sleduje zmeny vstupniho artefaktu a po kazde zmene prepocita svuj vystup. | workflow, artifact | any | `ReportStep`, `open()`, `runHeadless()`, `compute()`, `install_report()` |
+| `examples/hello-steps/steps.h` | Ukazka hello-steps: prihlasovaci funkce dvou modulu kroku (count a report). | workflow | any | `install_count()`, `install_report()` |
 | `examples/ithaca-artifact/main.cpp` | Nastroj prikazove radky ithaca-artifact: vypis (dump), hlavicka (header) a kontrola (verify) artefaktu. | artifact, io | any | `main()`, `args()` |

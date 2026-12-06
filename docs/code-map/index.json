@@ -127,6 +127,26 @@
       "file": "orchestrator-tests.md"
     },
     {
+      "name": "process",
+      "title": "process",
+      "file": "process.md"
+    },
+    {
+      "name": "process-tests",
+      "title": "process-tests",
+      "file": "process-tests.md"
+    },
+    {
+      "name": "tasks",
+      "title": "tasks",
+      "file": "tasks.md"
+    },
+    {
+      "name": "tasks-tests",
+      "title": "tasks-tests",
+      "file": "tasks-tests.md"
+    },
+    {
       "name": "testkit",
       "title": "testkit",
       "file": "testkit.md"
@@ -170,6 +190,16 @@
       "name": "view-tests",
       "title": "view-tests",
       "file": "view-tests.md"
+    },
+    {
+      "name": "workflow",
+      "title": "workflow",
+      "file": "workflow.md"
+    },
+    {
+      "name": "workflow-tests",
+      "title": "workflow-tests",
+      "file": "workflow-tests.md"
     },
     {
       "name": "wrappers",

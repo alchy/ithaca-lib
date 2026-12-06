@@ -1,0 +1,390 @@
+// @component process-tests
+// @purpose   Test podprocesu se skutecnym skriptem v Pythonu: radky, stdin, kody, pad, limit casu, zruseni stromu, soubeh.
+// @depends   process, core
+#include <doctest.h>
+
+#include "process_test_util.h"
+
+#include <ithaca/core/result.h>
+#include <ithaca/process/json_lines.h>
+#include <ithaca/process/process.h>
+
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
+#include <fstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+#if !defined(_WIN32)
+#  include <cerrno>
+#  include <signal.h>
+#endif
+
+using namespace ithaca;
+using test_support::CollectSink;
+using test_support::inlineSpec;
+using test_support::scriptSpec;
+using test_support::TempDir;
+using test_support::waitUntil;
+
+#define REQUIRE_PYTHON()                                                         \
+    if (!test_support::havePython()) {                                           \
+        MESSAGE("python3 nenalezen pri konfiguraci - test s podprocesem preskocen"); \
+        return;                                                                  \
+    }
+
+namespace {
+
+int64_t elapsedMs(std::chrono::steady_clock::time_point begin) {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - begin).count();
+}
+
+}  // namespace
+
+TEST_CASE("process: chyby spusteni hodnotou") {
+    process::Process process;
+    CollectSink sink;
+    CHECK(process.wait(sink).error().code == ErrorCode::InvalidArgument);   // nespusteno
+    CHECK_FALSE(process.running());
+    CHECK(process.pid() == 0);
+    CHECK_FALSE(process.pump(&sink, 0));
+
+    process::ProcessSpec empty;
+    CHECK(process.start(empty).code == ErrorCode::InvalidArgument);
+
+    process::ProcessSpec missing;
+    missing.args = {"/nonexistent/ithaca-no-such-program"};
+    CHECK(process.start(missing).code == ErrorCode::NotFound);
+    CHECK_FALSE(process.running());
+    CHECK(process.writeLine("x").code == ErrorCode::InvalidArgument);        // stdin neni otevreny
+}
+
+TEST_CASE("process: stdout a stderr po radcich, navratovy kod, soubor logu") {
+    REQUIRE_PYTHON();
+    TempDir dir("process");
+    process::ProcessSpec spec = scriptSpec("oneshot.py", {"ok"});
+    spec.log_file = dir.file("job.log");
+    process::Process process;
+    REQUIRE(process.start(spec).ok());
+    CHECK(process.running());
+    CHECK(process.pid() > 0);
+    CHECK(process.start(spec).code == ErrorCode::InvalidArgument);           // uz bezi
+
+    CollectSink sink;
+    Result<process::ProcessExit> exit = process.wait(sink);
+    REQUIRE(exit.ok());
+    CHECK(exit.value().code == 0);
+    CHECK_FALSE(exit.value().signaled);
+    CHECK_FALSE(exit.value().cancelled);
+    CHECK_FALSE(exit.value().timed_out);
+    CHECK_FALSE(process.running());
+    CHECK(process.pid() == 0);
+
+    // hello + 5x progress + log + 2 radky mimo protokol + result
+    REQUIRE(sink.out.size() == 10);
+    CHECK(process::parseEventLine(sink.out[0]).type == process::JobEventType::Hello);
+    CHECK(process::parseEventLine(sink.out[5]).done == 5);
+    CHECK(sink.out[7] == "this line is not JSON");
+    CHECK(process::parseEventLine(sink.out[9]).type == process::JobEventType::Result);
+    REQUIRE(sink.err.size() == 1);
+    CHECK(sink.err[0] == "warning on stderr");
+
+    // Log obsahuje cely vystup; radky stderr jsou oznacene.
+    const std::string log = test_support::readTextFile(spec.log_file);
+    CHECK(log.find("this line is not JSON") != std::string::npos);
+    CHECK(log.find("[stderr] warning on stderr") != std::string::npos);
+    CHECK(log.find("\"event\": \"result\"") != std::string::npos);
+}
+
+TEST_CASE("process: merge_stderr posila stderr mezi radky stdout") {
+    REQUIRE_PYTHON();
+    process::ProcessSpec spec = scriptSpec("oneshot.py", {"ok"});
+    spec.merge_stderr = true;
+    process::Process process;
+    REQUIRE(process.start(spec).ok());
+    CollectSink sink;
+    REQUIRE(process.wait(sink).ok());
+    CHECK(sink.err.empty());
+    CHECK(sink.out.size() == 11);
+}
+
+TEST_CASE("process: radek po castech, CRLF, dlouhy radek, posledni radek bez konce") {
+    REQUIRE_PYTHON();
+    process::Process process;
+    REQUIRE(process.start(scriptSpec("oneshot.py", {"chunks"})).ok());
+    CollectSink sink;
+    REQUIRE(process.wait(sink).ok());
+    REQUIRE(sink.out.size() == 5);
+    process::JobEvent split = process::parseEventLine(sink.out[1]);          // prisel ve dvou kusech
+    CHECK(split.type == process::JobEventType::Progress);
+    CHECK(split.message == "split");
+    process::JobEvent crlf = process::parseEventLine(sink.out[2]);           // '\r' se orizne
+    CHECK(crlf.type == process::JobEventType::Log);
+    CHECK(sink.out[2].back() == '}');
+    process::JobEvent big = process::parseEventLine(sink.out[3]);            // 200 kB v jednom radku
+    CHECK(big.type == process::JobEventType::State);
+    CHECK(big.data["blob"].get<std::string>().size() == 200000);
+    process::JobEvent last = process::parseEventLine(sink.out[4]);           // bez '\n' na konci
+    CHECK(last.type == process::JobEventType::Result);
+}
+
+TEST_CASE("process: navratovy kod chyby a pad procesu") {
+    REQUIRE_PYTHON();
+    process::Process process;
+    CollectSink sink;
+
+    REQUIRE(process.start(scriptSpec("oneshot.py", {"exit_code"})).ok());
+    Result<process::ProcessExit> code = process.wait(sink);
+    REQUIRE(code.ok());
+    CHECK(code.value().code == 3);
+    CHECK_FALSE(code.value().signaled);
+
+    REQUIRE(process.start(scriptSpec("oneshot.py", {"crash"})).ok());        // objekt jde pouzit znovu
+    Result<process::ProcessExit> crash = process.wait(sink);
+    REQUIRE(crash.ok());
+    CHECK(crash.value().signaled);
+#if !defined(_WIN32)
+    CHECK(crash.value().code == 128 + SIGKILL);
+#endif
+    CHECK_FALSE(crash.value().cancelled);
+}
+
+TEST_CASE("process: casovy limit ukonci zaseknuty proces") {
+    REQUIRE_PYTHON();
+    process::ProcessSpec spec = scriptSpec("oneshot.py", {"hang"});
+    spec.timeout_s = 1;
+    process::Process process;
+    const auto begin = std::chrono::steady_clock::now();
+    REQUIRE(process.start(spec).ok());
+    CollectSink sink;
+    Result<process::ProcessExit> exit = process.wait(sink);
+    REQUIRE(exit.ok());
+    CHECK(exit.value().timed_out);
+    CHECK_FALSE(exit.value().cancelled);
+    CHECK(elapsedMs(begin) >= 1000);
+    CHECK(elapsedMs(begin) < 15000);
+    CHECK(sink.out.size() == 2);                                             // hello a jeden progress dorazily
+}
+
+TEST_CASE("process: zruseni priznakem ukonci cely strom procesu vcetne vnuka, ktery ignoruje SIGTERM") {
+    REQUIRE_PYTHON();
+    TempDir dir("process-tree");
+    const std::string pid_file = dir.file("grandchild.pid");
+    process::Process process;
+    REQUIRE(process.start(scriptSpec("oneshot.py", {"tree", pid_file})).ok());
+
+    // Zruseni prijde z jineho vlakna, jakmile vnuk bezi.
+    std::atomic<bool> cancel{false};
+    std::thread canceller([&] {
+        waitUntil([&] { return std::filesystem::exists(pid_file) && std::filesystem::file_size(pid_file) > 0; });
+        cancel = true;
+    });
+    CollectSink sink;
+    const auto begin = std::chrono::steady_clock::now();
+    Result<process::ProcessExit> exit = process.wait(sink, &cancel);
+    canceller.join();
+    REQUIRE(exit.ok());
+    CHECK(exit.value().cancelled);
+    CHECK(elapsedMs(begin) < 20000);
+    CHECK_FALSE(process.running());
+
+#if !defined(_WIN32)
+    // Vnuk uz neexistuje: signal 0 jen overi, zda proces zije.
+    const int grandchild = std::atoi(test_support::readTextFile(pid_file).c_str());
+    REQUIRE(grandchild > 0);
+    CHECK(waitUntil([&] { return ::kill(grandchild, 0) != 0 && errno == ESRCH; }, 5000));
+#endif
+}
+
+TEST_CASE("process: terminate() z jineho vlakna a destruktor uklidi bezici proces") {
+    REQUIRE_PYTHON();
+    {
+        process::Process process;
+        REQUIRE(process.start(scriptSpec("oneshot.py", {"slow"})).ok());
+        CollectSink sink;
+        std::thread killer([&] {
+            // Az po prvnim radku: skript uz ma nastavenou obsluhu SIGTERM.
+            waitUntil([&] { return sink.out_count.load() > 0; });
+            process.terminate();
+            process.terminate();                                             // opakovane volani nevadi
+        });
+        Result<process::ProcessExit> exit = process.wait(sink);
+        killer.join();
+        REQUIRE(exit.ok());
+        CHECK(exit.value().cancelled);
+#if !defined(_WIN32)
+        CHECK(exit.value().code == 130);                                     // skript na SIGTERM konci kodem 130
+#endif
+        CHECK_FALSE(sink.out.empty());
+    }
+    int64_t pid = 0;
+    {
+        process::Process abandoned;
+        REQUIRE(abandoned.start(scriptSpec("oneshot.py", {"hang"})).ok());
+        pid = abandoned.pid();
+    }   // destruktor proces ukonci a pocka na nej
+#if !defined(_WIN32)
+    CHECK(::kill(static_cast<pid_t>(pid), 0) != 0);
+#endif
+}
+
+TEST_CASE("process: potomek drzi rouru - konec se pozna podle konce procesu, ne podle EOF") {
+    REQUIRE_PYTHON();
+    process::Process process;
+    const auto begin = std::chrono::steady_clock::now();
+    REQUIRE(process.start(scriptSpec("oneshot.py", {"orphan_pipe"})).ok());
+    CollectSink sink;
+    Result<process::ProcessExit> exit = process.wait(sink);
+    REQUIRE(exit.ok());
+    CHECK(exit.value().code == 0);
+    CHECK(elapsedMs(begin) < 2500);                                          // vnuk drzi rouru 3 s
+    CHECK(sink.out.size() == 2);
+}
+
+TEST_CASE("process: prostredi, pracovni slozka a strop vlaken pro Python") {
+    REQUIRE_PYTHON();
+    TempDir dir("process-env");
+    process::ProcessSpec spec = scriptSpec("oneshot.py", {"env"});
+    spec.working_dir = dir.str();
+    spec.thread_limit = 3;
+    spec.env.push_back({"ITHACA_TEST_EXTRA", "first"});
+    spec.env.push_back({"ITHACA_TEST_EXTRA", "second"});                     // pozdejsi zaznam vyhrava
+    process::Process process;
+    REQUIRE(process.start(spec).ok());
+    CollectSink sink;
+    REQUIRE(process.wait(sink).ok());
+    REQUIRE(sink.out.size() == 2);
+    process::JobEvent result = process::parseEventLine(sink.out[1]);
+    REQUIRE(result.type == process::JobEventType::Result);
+    const process::Json& env = result.data["env"];
+    for (const char* name : {"ITHACA_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                             "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"}) {
+        CHECK(env[name] == "3");
+    }
+    CHECK(env["ITHACA_TEST_EXTRA"] == "second");
+    CHECK(result.data["cwd"].get<std::string>() ==
+          std::filesystem::canonical(dir.path).string());
+
+    // Neexistujici pracovni slozka je chyba spusteni, ne pad.
+    spec.working_dir = dir.file("missing-subdir");
+    CHECK_FALSE(process.start(spec).ok());
+
+    // Bez thread_limit se promenne nenastavuji.
+    process::ProcessSpec plain = scriptSpec("oneshot.py", {"env"});
+    plain.env.push_back({"ITHACA_THREADS", ""});
+    REQUIRE(process.start(plain).ok());
+    sink.out.clear();
+    REQUIRE(process.wait(sink).ok());
+    CHECK(process::parseEventLine(sink.out[1]).data["env"]["ITHACA_THREADS"] == "");
+}
+
+TEST_CASE("process: obousmerny rozhovor pres stdin; zapis mrtvemu procesu je chyba, ne pad aplikace") {
+    REQUIRE_PYTHON();
+    process::ProcessSpec spec = inlineSpec(
+        "import sys\n"
+        "for line in sys.stdin:\n"
+        "    print(line.strip().upper(), flush=True)\n");
+    spec.open_stdin = true;
+    process::Process process;
+    REQUIRE(process.start(spec).ok());
+    CollectSink sink;
+    REQUIRE(process.writeLine("hello").ok());
+    CHECK(waitUntil([&] { process.pump(&sink, 10); return sink.out.size() == 1; }));
+    REQUIRE(process.writeLine("second line").ok());
+    CHECK(waitUntil([&] { process.pump(&sink, 10); return sink.out.size() == 2; }));
+    CHECK(sink.out[0] == "HELLO");
+    CHECK(sink.out[1] == "SECOND LINE");
+
+    // Zavreni stdin = konec vstupu: skript dobehne s kodem 0.
+    process.closeStdin();
+    Result<process::ProcessExit> exit = process.wait(sink);
+    REQUIRE(exit.ok());
+    CHECK(exit.value().code == 0);
+    CHECK(process.writeLine("late").code == ErrorCode::InvalidArgument);
+
+    // Proces, ktery hned skonci: zapis vrati chybu Io (zadny SIGPIPE).
+    process::ProcessSpec quick = inlineSpec("import sys; sys.exit(0)");
+    quick.open_stdin = true;
+    REQUIRE(process.start(quick).ok());
+    CHECK(waitUntil([&] { return !process.pump(&sink, 10); }));
+    REQUIRE(process.start(quick).ok());
+    Status last = okStatus();
+    CHECK(waitUntil([&] {
+        last = process.writeLine("anyone there?");
+        return !last.ok();
+    }));
+    CHECK(last.code == ErrorCode::Io);
+    REQUIRE(process.wait(sink).ok());
+}
+
+TEST_CASE("process: proces, ktery necte stdin - plna roura vrati Timeout, vlakno nezamrzne") {
+    REQUIRE_PYTHON();
+    process::ProcessSpec spec = inlineSpec("import time; time.sleep(600)");
+    spec.open_stdin = true;
+    process::Process process;
+    REQUIRE(process.start(spec).ok());
+    const std::string big(64 * 1024, 'x');
+    Status status = okStatus();
+    const auto begin = std::chrono::steady_clock::now();
+    for (int i = 0; i < 64 && status.ok(); ++i) status = process.writeLine(big);
+    CHECK(status.code == ErrorCode::Timeout);
+    CHECK(elapsedMs(begin) < 15000);
+    process.terminate();
+    CollectSink sink;
+    REQUIRE(process.wait(sink).ok());
+}
+
+TEST_CASE("process: soubezne spousteni z vice vlaken - roury se nepomichaji a kazdy proces skonci") {
+    REQUIRE_PYTHON();
+    std::atomic<int> finished{0};
+    std::atomic<int> wrong{0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 3; ++t) {
+        threads.emplace_back([&, t] {
+            for (int i = 0; i < 4; ++i) {
+                const std::string token = "token-" + std::to_string(t) + "-" + std::to_string(i);
+                process::Process process;
+                if (!process.start(inlineSpec("print('" + token + "', flush=True)")).ok()) {
+                    ++wrong;
+                    continue;
+                }
+                CollectSink sink;
+                Result<process::ProcessExit> exit = process.wait(sink);
+                if (!exit.ok() || exit.value().code != 0 || sink.out.size() != 1 || sink.out[0] != token) ++wrong;
+                ++finished;
+            }
+        });
+    }
+    for (std::thread& thread : threads) thread.join();
+    CHECK(finished.load() == 12);
+    CHECK(wrong.load() == 0);
+}
+
+TEST_CASE("process: cesta k Pythonu ve venv, seznam cest a promenne stropu vlaken") {
+    TempDir dir("process-venv");
+    Result<std::string> missing = process::venvPython(dir.str());
+    CHECK(missing.error().code == ErrorCode::NotFound);
+    CHECK(missing.error().message.find("python3 -m venv") != std::string::npos);
+
+#if defined(_WIN32)
+    const std::filesystem::path python = dir.path / "Scripts" / "python.exe";
+    CHECK(process::joinPathList({"a", "", "b"}) == "a;b");
+#else
+    const std::filesystem::path python = dir.path / "bin" / "python";
+    CHECK(process::joinPathList({"a", "", "b"}) == "a:b");
+#endif
+    std::filesystem::create_directories(python.parent_path());
+    std::ofstream(python) << "fake";
+    Result<std::string> found = process::venvPython(dir.str());
+    REQUIRE(found.ok());
+    CHECK(found.value() == python.string());
+    CHECK(process::joinPathList({}).empty());
+
+    auto env = process::threadLimitEnv(4);
+    REQUIRE(env.size() == 6);
+    CHECK(env[0].first == process::kThreadsEnv);
+    CHECK(env[0].second == "4");
+    CHECK(process::threadLimitEnv(0)[0].second == "1");
+}

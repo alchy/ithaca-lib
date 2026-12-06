@@ -46,9 +46,13 @@ add_subdirectory(src/view)
 add_subdirectory(src/testkit)
 add_subdirectory(src/audio)
 add_subdirectory(src/midi)
+add_subdirectory(src/tasks)
+add_subdirectory(src/process)
+add_subdirectory(src/workflow)
 
 # --- Nastroje prikazove radky a ukazky --------------------------------------------------------
 add_subdirectory(examples/ithaca-artifact)
+add_subdirectory(examples/hello-steps)
 
 # --- Testy -----------------------------------------------------------------------------------
 # Spolecny main() pro doctest je k dispozici vzdy (stavi se jen na vyzadani), aby funkci
