@@ -24,8 +24,11 @@ namespace ithaca::io {
 // Jmeno souboru znacky v pracovni slozce.
 inline constexpr const char* kWorkDirMarker = ".ithaca-work";
 
-// Je to pouzitelne jmeno programu nebo polozky? 1 az 64 znaku z a-z A-Z 0-9 '-' '_' '.',
-// ne "." ani "..". Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
+// Je to pouzitelne jmeno programu nebo polozky? 1 az 64 bajtu UTF-8 z beznych znaku vcetne
+// mezery (napr. "Steinway D", "clip_01.v2"). Odmita: "." a "..", oddelovace cest '/' a '\',
+// znaky zakazane ve jmenech souboru na Windows (: * ? " < > |), ridici znaky a mezeru nebo
+// tecku na konci (Windows je tise uriznou) a mezeru na zacatku. Vlakno: libovolne, RT-SAFE.
+// Chybu nehlasi.
 bool isValidWorkName(const std::string& name) noexcept;
 
 // Cesta pracovni slozky: <root>/<program>-work[/<item>]. Nic nevytvari. Prazdny `root` =

@@ -22,7 +22,8 @@ TEST_CASE("work_dir: cesta je <koren>/<program>-work[/<polozka>]") {
     CHECK(io::workDirPath(vfs, "/project", "vpiano-studio", "PETROVICE").valueOr("") == "/project/vpiano-studio-work/PETROVICE");
     CHECK(vfs.stat("/project/vpiano-studio-work").kind == io::FileKind::None);   // cesta nic nevytvari
 
-    for (const std::string& bad : std::vector<std::string>{"", ".", "..", "a/b", "a\\b", "a b", std::string(65, 'x')}) {
+    for (const std::string& bad : std::vector<std::string>{"", ".", "..", "a/b", "a\\b", "../x", "a:b", "a*b", "a?b",
+                                                               "a|b", "tab\there", " lead", "trail ", "dot.", std::string(65, 'x')}) {
         CAPTURE(bad);
         const Result<std::string> path = io::workDirPath(vfs, "/project", bad);
         REQUIRE_FALSE(path.ok());
@@ -30,6 +31,11 @@ TEST_CASE("work_dir: cesta je <koren>/<program>-work[/<polozka>]") {
     }
     CHECK(io::workDirPath(vfs, "/project", "tool", "../x").error().code == ErrorCode::InvalidArgument);
     CHECK(io::isValidWorkName("clip_01.v2"));
+    // Mezera uvnitr jmena a znaky mimo ASCII jsou povolene.
+    CHECK(io::isValidWorkName("Steinway D"));
+    CHECK(io::isValidWorkName("a..b"));
+    CHECK(io::isValidWorkName("P\xc5\x99\xc3\xadklad"));
+    CHECK(io::workDirPath(vfs, "/project", "vpiano studio", "Steinway D").valueOr("") == "/project/vpiano studio-work/Steinway D");
     CHECK_FALSE(io::isValidWorkName(".."));
 }
 
