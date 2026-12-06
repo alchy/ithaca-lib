@@ -19,7 +19,44 @@ uint64_t steadyNowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
 }
 
+// Rekurzivni pruchod slozky: soubory podle vzoru do `out`.
+void listMatching(io::Vfs& vfs, const FolderWatch& folder, const std::string& dir, int depth, std::vector<std::string>& out) {
+    if (depth <= 0) return;
+    for (const io::DirEntry& entry : vfs.list(dir)) {
+        if (entry.kind == io::FileKind::Dir) {
+            if (std::find(folder.skip_dirs.begin(), folder.skip_dirs.end(), entry.name) != folder.skip_dirs.end()) continue;
+            listMatching(vfs, folder, entry.path, depth - 1, out);
+        } else if (entry.kind == io::FileKind::File && matchesPattern(entry.name, folder.pattern)) {
+            out.push_back(entry.path);
+        }
+    }
+}
+
 }  // namespace
+
+bool matchesPattern(const std::string& name, const std::string& pattern) {
+    // Klasicke porovnani se zpetnym krokem k posledni hvezdicce (bez rekurze).
+    size_t n = 0;
+    size_t p = 0;
+    size_t star = std::string::npos;
+    size_t star_n = 0;
+    while (n < name.size()) {
+        if (p < pattern.size() && (pattern[p] == '?' || pattern[p] == name[n])) {
+            ++n;
+            ++p;
+        } else if (p < pattern.size() && pattern[p] == '*') {
+            star = p++;
+            star_n = n;
+        } else if (star != std::string::npos) {
+            p = star + 1;
+            n = ++star_n;
+        } else {
+            return false;
+        }
+    }
+    while (p < pattern.size() && pattern[p] == '*') ++p;
+    return p == pattern.size();
+}
 
 Watcher::Watcher(io::Vfs& vfs, int poll_interval_ms, ClockFn clock)
     : vfs_(vfs), poll_interval_ms_(std::max(1, poll_interval_ms)), clock_(clock ? std::move(clock) : ClockFn(steadyNowMs)) {
@@ -42,6 +79,51 @@ void Watcher::watch(const std::string& path) {
         wake_ = true;
     }
     wake_cv_.notify_all();
+}
+
+void Watcher::watchFolder(const FolderWatch& folder) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        folders_.erase(std::remove_if(folders_.begin(), folders_.end(), [&](const FolderWatch& f) { return f.dir == folder.dir; }),
+                       folders_.end());
+        folders_.push_back(folder);
+        wake_ = true;
+    }
+    wake_cv_.notify_all();
+}
+
+void Watcher::unwatchFolder(const std::string& dir) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    folders_.erase(std::remove_if(folders_.begin(), folders_.end(), [&](const FolderWatch& f) { return f.dir == dir; }), folders_.end());
+    for (auto it = watched_.begin(); it != watched_.end();) {
+        if (it->second.folder == dir) {
+            const std::string path = it->first;
+            queue_.erase(std::remove_if(queue_.begin(), queue_.end(), [&](const Change& change) { return change.path == path; }),
+                         queue_.end());
+            it = watched_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void Watcher::scanFolders() {
+    std::vector<FolderWatch> folders;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        folders = folders_;
+    }
+    for (const FolderWatch& folder : folders) {
+        std::vector<std::string> found;
+        listMatching(vfs_, folder, folder.dir, std::max(1, folder.max_depth), found);
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const std::string& path : found) {
+            const auto inserted = watched_.try_emplace(path);
+            if (!inserted.second) continue;               // uz sledovany (i rucne pres watch())
+            inserted.first->second.folder = folder.dir;
+            inserted.first->second.announce_added = true;
+        }
+    }
 }
 
 void Watcher::unwatch(const std::string& path) {
@@ -71,6 +153,7 @@ void Watcher::pushLocked(Change change) {
 
 void Watcher::scanNow() {
     std::lock_guard<std::mutex> scan_lock(scan_mutex_);
+    scanFolders();
 
     // Seznam cest se zkopiruje, aby se disk necetl se zamcenou frontou (poll() nesmi cekat).
     std::vector<std::string> paths;
@@ -126,13 +209,16 @@ void Watcher::scanPath(const std::string& path) {
         state.fingerprint = header.value().fingerprint;
         Change change;
         change.path = path;
-        change.kind = ChangeKind::Updated;
+        change.kind = state.announce_added ? ChangeKind::Added : ChangeKind::Updated;
+        state.announce_added = false;
         change.header = header.take();
         pushLocked(std::move(change));
     } else if (header.error().code == ErrorCode::NotFound) {
         // Zmizeni se hlasi jen u artefaktu, ktery uz byl videt (platny nebo poskozeny).
         const bool was_there = state.seen == Watched::Seen::Valid || state.seen == Watched::Seen::Invalid;
         state.seen = Watched::Seen::Missing;
+        // Soubor nalezeny pres slozku se po smazani prestane sledovat (novy vznik = Added).
+        if (!state.folder.empty()) watched_.erase(found);
         if (!was_there) return;
         Change change;
         change.path = path;
@@ -142,6 +228,7 @@ void Watcher::scanPath(const std::string& path) {
         // Tyz poskozeny soubor se hlasi jednou; jiny poskozeny soubor (jiny stat) znovu.
         if (state.seen == Watched::Seen::Invalid && same_file) return;
         state.seen = Watched::Seen::Invalid;
+        state.announce_added = false;
         Change change;
         change.path = path;
         change.kind = ChangeKind::Invalid;

@@ -200,6 +200,7 @@ volat z GUI vlákna a nikdy nečeká na disk.
 | `Updated` | artefakt se objevil nebo má jinou revizi či otisk než posledně (`Change::header`) |
 | `Removed` | artefakt, který už byl vidět, zmizel |
 | `Invalid` | hlavička nejde přečíst – poškozený soubor (`Change::error`) |
+| `Added` | ve sledované **složce** se objevil nový soubor podle vzoru jména (`Change::header` jako u `Updated`) |
 
 Každý stav se ohlásí jednou. Více změn mezi dvěma vyzvednutími se sloučí do posledního stavu (fronta
 drží nejvýš jednu změnu na cestu).
@@ -210,6 +211,17 @@ hlavičky ale mívají stejnou velikost a čas souboru může být hrubý (star�
 proto se po každé změně hlavička čte při každém dotazu ještě **3 s** (`Watcher::kSettleMs`) – změna
 zapsaná ve stejném „tiku“ času se tak nepřehlédne. Sledovaný artefakt, který se nemění, tedy po 3 s
 nestojí žádné čtení. Hodiny jde dosadit (třetí parametr konstruktoru; testy používají falešné).
+
+**Sledování složky.** `watchFolder(FolderWatch{dir, pattern, max_depth, skip_dirs})` – při každém
+dotazu se složka projde (`Vfs::list`, do hloubky `max_depth`, bez podsložek se jménem ze `skip_dirs`,
+např. `cache`, `tmp`, `logs`) a každý soubor, jehož **jméno** odpovídá vzoru (`*` libovolný úsek, `?`
+jeden znak; výchozí `*.artifact.json`, funkce `matchesPattern`), se začne sledovat. První průchod
+ohlásí existující soubory jako `Added`, nový soubor je `Added` (poškozený nový soubor `Invalid`), změna
+`Updated`, smazání `Removed` – a smazaný soubor nalezený přes složku se přestane sledovat, takže jeho
+nový vznik je opět `Added`. Soubor sledovaný ručně (`watch`) zůstává `Updated` i ve sledované složce.
+`unwatchFolder(dir)` vyřadí složku i soubory nalezené jen přes ni. Bez nových závislostí a bez
+systémových notifikací; cena je jeden výpis složky za dotaz (stovky souborů ≈ desetiny ms).
+Aplikace tedy složku nemusí procházet sama (editor: přehled artefaktů projektu).
 
 ### Nástroj `ithaca-artifact`
 
