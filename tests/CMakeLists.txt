@@ -12,6 +12,11 @@ ithaca_add_test(test_core_example "${CMAKE_CURRENT_SOURCE_DIR}/core/example_core
 add_subdirectory(log)
 add_subdirectory(util)
 
+# --- kontrakty GUI (hlavickove cile, bez okna): hooks, view, testkit ---------------------------
+add_subdirectory(hooks)
+add_subdirectory(view)
+add_subdirectory(testkit)
+
 # --- zvuk a MIDI: porty, falesne adaptery, adaptery, priklady z dokumentace ------------------
 add_subdirectory(audio)
 add_subdirectory(midi)
