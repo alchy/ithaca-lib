@@ -63,9 +63,22 @@ struct OrbitCamera {
         if (factor <= 0.f) return;
         distance = std::clamp(distance * factor, 1e-3f, 1e4f);
     }
-    // Nastavi cil do stredu obalu bodu a vzdalenost tak, aby se cely obal vesel do obrazu.
-    // Vlakno: libovolne, RT-SAFE. Chybu nehlasi (zadne body = beze zmeny).
-    void fit(const Vec3* points, size_t count) {
+    // Zameri kameru na kvadr (lo, hi): cil do stredu, vzdalenost tak, aby se koule opsana kvadru
+    // vesla do obrazu s pomerem stran `aspect` (sirka / vyska; uzsi z obou zornych poli) a kolem
+    // zbyla vypln `padding` (0.1 = 10 % polomeru navic). Smer pohledu (yaw, pitch) se nemeni.
+    // Vlakno: libovolne, RT-SAFE. Chybu nehlasi (zaporna vypln = 0, nekladny aspect = 1).
+    void fitBox(Vec3 lo, Vec3 hi, float padding = 0.1f, float aspect = 1.f) {
+        if (!(aspect > 0.f)) aspect = 1.f;
+        padding = std::max(padding, 0.f);
+        target = (lo + hi) * 0.5f;
+        const float radius = std::max(length(hi - lo) * 0.5f, 1e-3f) * (1.f + padding);
+        const float half_y = fov_y_deg * 0.5f * 3.14159265f / 180.f;
+        const float half_x = std::atan(std::tan(half_y) * aspect);
+        distance = radius / std::sin(std::min(half_y, half_x));
+    }
+    // Zameri kameru na obal bodu (viz fitBox). Vlakno: libovolne, RT-SAFE.
+    // Chybu nehlasi (zadne body = beze zmeny).
+    void fit(const Vec3* points, size_t count, float padding = 0.1f, float aspect = 1.f) {
         if (points == nullptr || count == 0) return;
         Vec3 lo = points[0];
         Vec3 hi = points[0];
@@ -73,9 +86,33 @@ struct OrbitCamera {
             lo = {std::min(lo.x, points[i].x), std::min(lo.y, points[i].y), std::min(lo.z, points[i].z)};
             hi = {std::max(hi.x, points[i].x), std::max(hi.y, points[i].y), std::max(hi.z, points[i].z)};
         }
-        target = (lo + hi) * 0.5f;
-        const float radius = std::max(length(hi - lo) * 0.5f, 1e-3f);
-        distance = 1.1f * radius / std::sin(fov_y_deg * 0.5f * 3.14159265f / 180.f);
+        fitBox(lo, hi, padding, aspect);
+    }
+    // Zameri kameru na PODMNOZINU vrcholu site (napr. obliceji bez krku): `positions` = 3 cisla na
+    // vrchol, `indices` = cisla vybranych vrcholu (nullptr = vsechny vrcholy). Indexy mimo
+    // `vertex_count` se preskoci. Vlakno: libovolne, RT-SAFE.
+    // Chybu nehlasi (zadny platny vrchol = beze zmeny).
+    void fitVertices(const float* positions, size_t vertex_count, const uint32_t* indices, size_t index_count,
+                     float padding = 0.1f, float aspect = 1.f) {
+        if (positions == nullptr || vertex_count == 0) return;
+        const size_t n = indices ? index_count : vertex_count;
+        bool any = false;
+        Vec3 lo;
+        Vec3 hi;
+        for (size_t i = 0; i < n; ++i) {
+            const size_t v = indices ? indices[i] : i;
+            if (v >= vertex_count) continue;
+            const Vec3 p{positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]};
+            if (!any) {
+                lo = p;
+                hi = p;
+                any = true;
+                continue;
+            }
+            lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
+            hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+        }
+        if (any) fitBox(lo, hi, padding, aspect);
     }
 };
 

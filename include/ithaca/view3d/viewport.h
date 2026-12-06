@@ -33,6 +33,7 @@
 #include <ithaca/view/style.h>
 #include <ithaca/view/ui.h>
 #include <ithaca/view3d/camera.h>
+#include <ithaca/view3d/labels.h>
 #include <ithaca/view3d/math.h>
 #include <ithaca/view3d/picking.h>
 #include <ithaca/view3d/stereo.h>
@@ -101,6 +102,14 @@ struct Polyline3 {
     bool        on_top = false;                       // true = videt i za siti
 };
 
+// Jak se ukazuji popisky znacek (PointMarker::label).
+enum class LabelMode : uint8_t {
+    Arrange,     // vychozi: popisky se odsunou, aby se neprekryvaly (view3d/labels.h); co se nevejde,
+                 // ukaze se jen pri najeti mysi na bod (najety a vybrany bod maji prednost)
+    HoverOnly,   // popisek jen u bodu pod mysi
+    Always,      // vzdy vpravo vedle bodu, bez odsouvani (popisky se smi prekryvat)
+};
+
 // Znacky za siti: skryt (a nevybirat) / kreslit slabe a nechat vybrat / kreslit plne.
 enum class Occluded : uint8_t { Hide, Dim, Show };
 
@@ -151,6 +160,8 @@ public:
     // Znacky pro dalsi draw / renderToImage (zkopiruji se, vcetne pravidel tahu). Vlakno: GUI.
     // Chybu nehlasi.
     void setPoints(const PointMarker* points, size_t count, Occluded occluded = Occluded::Dim);
+    // Jak se ukazuji popisky znacek (vychozi LabelMode::Arrange). Vlakno: GUI. Chybu nehlasi.
+    void setLabelMode(LabelMode mode);
     // Krivky pro dalsi draw / renderToImage (zkopiruji se). Vlakno: GUI. Chybu nehlasi.
     void setPolylines(const Polyline3* lines, size_t count);
     // Stereo rezim a jeho parametry. Vlakno: GUI. Chybu nehlasi.
