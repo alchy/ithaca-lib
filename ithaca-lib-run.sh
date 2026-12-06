@@ -13,7 +13,8 @@
 #   help           tato napoveda
 #
 # Promenne prostredi (nepovinne):
-#   ITHACA_LIB_JOBS        pocet vlaken prekladu (vychozi 8)
+#   ITHACA_JOBS            pocet vlaken prekladu a testu (vychozi: polovina jader stroje -
+#                          pravidlo projektu: nejvys polovina CPU pro vsechny procesy dohromady)
 #   ITHACA_LIB_BUILD_TYPE  typ sestaveni CMake (vychozi Release); zmena se projevi po "clean"
 #
 # Slozka sestaveni: ./build/ (neni v Gitu). Preklad nic nestahuje - cizi kod je v 3rd-party/.
@@ -26,7 +27,10 @@ BUILD="$ROOT/build"
 LOGS="$ROOT/logs"
 BUILD_LOG="$LOGS/ithaca-lib-build.log"
 TEST_LOG="$LOGS/ithaca-lib-test.log"
-JOBS="${ITHACA_LIB_JOBS:-8}"
+# Vychozi pocet vlaken = polovina jader (nejmene 1). Bezi-li soubezne vic buildu, sniz ITHACA_JOBS.
+CORES="$( (sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2) | head -n 1)"
+HALF=$((CORES / 2)); [ "$HALF" -ge 1 ] || HALF=1
+JOBS="${ITHACA_JOBS:-${ITHACA_LIB_JOBS:-$HALF}}"
 BUILD_TYPE="${ITHACA_LIB_BUILD_TYPE:-Release}"
 GENERATOR=""
 
