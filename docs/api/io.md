@@ -7,15 +7,17 @@ Cíl CMake `ithaca::io` (STATIC). Staví na [`core`](core.md) a [`util`](util.md
 
 Jediná cesta aplikací a modulů k disku: port souborového systému `Vfs` se dvěma adaptéry (skutečný
 disk, paměť pro testy), poziční čtení velkých souborů, zápis s atomickou záměnou, JSON v textu i
-v binárním kódování, číselná pole a obrázky PNG/JPG.
+v binárním kódování, číselná pole a obrázky PNG/JPG; otisk obsahu a kanonický JSON, předvolby
+aplikace, vrstvená konfigurace a pracovní složka nástroje.
 
 Vychází z `ithaca-legacy` (`sdk/ports/io/vfs.*`, `sdk/io/file_handle.*`, `sdk/io/file_writer.*`,
-`lib/adapters/io_native/`, `sdk/testkit/mem_vfs.h`, `lib/app/flat_json.*`). **Nepřenáší se** šifrování (`DecryptingFileHandle`)
+`lib/adapters/io_native/`, `sdk/testkit/mem_vfs.h`, `lib/app/flat_json.*`, `lib/app/prefs.*`,
+`lib/util/app_config.*`, `lib/tooling/work_dir.h`). **Nepřenáší se** šifrování (`DecryptingFileHandle`)
 a čtení a zápis WAV a převzorkování – ty podle návrhu (kap. 2.2) zůstávají v `ithaca-legacy-wlib`.
 
 ## Závislosti
 
-- `core` (`Result`, `Status`), `util` (`u8path` – cesty UTF-8, i na Windows).
+- `core` (`Result`, `Status`), `util` (`u8path` – cesty UTF-8, i na Windows; `crc32`; `AppDirs` a `configFile` pro předvolby).
 - `ithaca::json` (nlohmann/json 3.11.3) je **veřejná** závislost: `io/json_file.h` vkládá
   `<nlohmann/json.hpp>` a typ `io::Json` se objevuje v rozhraní.
 - `stb_image`, `stb_image_write` jsou **vnitřní**: implementaci vkládá právě jeden soubor
@@ -32,8 +34,9 @@ se nevolají ani z GUI vlákna (pravidlo „GUI nikdy nečeká“); volá je pra
 | `IFileHandle::readAt` | libovolné mimo audio a GUI; **více vláken smí číst tentýž handle současně** (bez sdíleného kurzoru, bez zámku) |
 | `IFileWriter`, `SequentialReader` | jedno vlákno na objekt |
 | `nativeVfs()`, `MemVfs` | metody smí volat více vláken současně (`MemVfs` má zámek) |
-| `readAll`, `writeAll`, `readJson`, `writeJson`, `readBinaryJson`, `writeBinaryJson`, `loadImage`, `savePng` | libovolné mimo audio a GUI |
-| `parseJson`, `dumpJson`, `encodeBinaryJson`, `decodeBinaryJson`, `arrayToJson`, `arrayFromJson`, `decodeImage`, `encodePng` | libovolné mimo RT (alokují; velká data trvají desítky ms) |
+| `readAll`, `writeAll`, `readJson`, `writeJson`, `readBinaryJson`, `writeBinaryJson`, `readMsgpack`, `loadImage`, `savePng`, `hashFile` | libovolné mimo audio a GUI |
+| `loadPrefsFile`, `savePrefsFile`, `LayeredConfig` (`load…`, `setUser`), `prepareWorkDir`, `clearWorkDir` | libovolné mimo audio a GUI; `LayeredConfig` a `RecentList` jedno vlákno na objekt (typicky start aplikace) |
+| `parseJson`, `dumpJson`, `encodeBinaryJson`, `decodeBinaryJson`, `arrayToJson`, `arrayFromJson`, `decodeImage`, `encodePng`, `hashBytes`, `canonicalJson`, `readPrefs`, `workDirPath` | libovolné mimo RT (alokují; velká data trvají desítky ms) |
 | `dtypeSize`, `dtypeName`, `binaryJsonCodecName`, `bytesPerPixel` | libovolné, `RT-SAFE` |
 
 ## Hlavičky
@@ -45,10 +48,14 @@ se nevolají ani z GUI vlákna (pravidlo „GUI nikdy nečeká“); volá je pra
 | `ithaca/io/mem_vfs.h` | `MemVfs` – souborový systém v paměti pro testy (s řízeným selháním zápisu) |
 | `ithaca/io/file_handle.h` | `IFileHandle` (poziční čtení), `openFileHandle`, `SequentialReader`, `replaceFile` |
 | `ithaca/io/file_writer.h` | `IFileWriter` (dočasný soubor + přejmenování), `openFileWriter` |
-| `ithaca/io/json_file.h` | `Json`, `parseJson`, `dumpJson`, `readJson`, `writeJson`; binární JSON: `BinaryJsonCodec`, `kDefaultBinaryJsonCodec`, `encodeBinaryJson`, `decodeBinaryJson`, `readBinaryJson`, `writeBinaryJson` |
+| `ithaca/io/json_file.h` | `Json`, `parseJson`, `dumpJson`, `readJson`, `writeJson`; binární JSON: `BinaryJsonCodec`, `kDefaultBinaryJsonCodec`, `encodeBinaryJson`, `decodeBinaryJson`, `readBinaryJson`, `writeBinaryJson`, `readMsgpack` |
 | `ithaca/io/flat_json.h` | `FlatJson`, `FlatJsonWriter`, `jsonQuote` – plochý JSON nastavení s tolerantním čtením |
 | `ithaca/io/ndarray.h` | `NdArray`, `DType`, `makeArray`, `arrayValues`, `arrayToJson`, `arrayFromJson` |
 | `ithaca/io/image.h` | `Image`, `PixelFormat`, `loadImage`, `decodeImage`, `savePng`, `encodePng`, `makeImage` |
+| `ithaca/io/hash.h` | `hashBytes`, `hashText`, `hashFile`, `hashHex`, `crcOfHandle`, `canonicalJson`, `canonicalNumber`, `hashJson` – otisk obsahu a kanonický JSON |
+| `ithaca/io/prefs.h` | `AppPrefs`, `readPrefs`, `writePrefs`, `RecentList`, `prefsFile`, `loadPrefsFile`, `savePrefsFile` – předvolby v `<app>.prefs.json` |
+| `ithaca/io/layered_config.h` | `LayeredConfig`, `ConfigLayer`, `configEnvName` – výchozí hodnoty → uživatelský soubor → prostředí a příkazová řádka |
+| `ithaca/io/work_dir.h` | `workDirPath`, `prepareWorkDir`, `isWorkDir`, `clearWorkDir`, `isValidWorkName` – smazatelná pracovní složka nástroje |
 
 ## Klíčové typy
 
@@ -96,6 +103,54 @@ souvislý blok bajtů po řádcích, little-endian. `arrayToJson(std::move(array
 **přesouvá** (žádná kopie), `arrayFromJson(std::move(json))` ho přesouvá zpět. Knihovna cílí jen na
 little-endian stroje; hlídá to `static_assert`.
 
+**`io/hash.h` – otisk a kanonický JSON.** To, co vrstva `artifact` používá pro otisky, jako veřejné
+funkce: `hashBytes` / `hashText` (CRC-32 jako 8 malých hexadecimálních znaků), `hashFile` (soubor čtený
+po 1 MiB – paměť nezávisí na velikosti), `canonicalJson` (klíče seřazené podle bajtů UTF-8, žádné
+mezery, čísla přesně daným zápisem; s `indent >= 0` čitelný výpis se stejnými hodnotami),
+`canonicalNumber` a `hashJson`. Zápis čísel **nezávisí na jazyku systému** (`LC_NUMERIC`) a dává stejné
+bajty jako Python modul `ithaca_artifact`; závazný popis je v
+[`protocols/artifact-header.md`](../protocols/artifact-header.md), kap. 4 a 5. Otisk není
+kryptografický (návrh počítal se SHA-1 z avatara; artefakty používají CRC-32, proto je veřejná
+funkce právě tato – SHA-1 knihovna nemá).
+
+**`io::readMsgpack`** – vlastní čtečka MessagePacku nad `IFileHandle`. Binární blok čte jedním čtením
+rovnou do vektoru přesné velikosti, takže příloha 64 MiB zabere 64 MiB (dekodér nlohmann až 4×) a
+čtení trvá 6 ms místo 141 ms. Vstup je nedůvěryhodný: každá délka se před alokací porovná se zbytkem
+souboru, vnoření je omezeno na 200 úrovní a za hodnotou nesmí nic zbýt. Výsledek je stejný jako
+u `decodeBinaryJson` (test porovnává všechny tvary hodnot a každé zkrácení). Používá ji
+`readBinaryJson` a `artifact::readJsonAttachment`; CBOR a BJData čte dál dekodér nlohmann.
+
+**`io/prefs.h` – předvolby aplikace.** To, co si aplikace pamatuje mezi běhy a co uživatel mění v GUI.
+Soubor je plochý JSON `<config_dir>/<app>.prefs.json` ve **společné** složce konfigurace
+([`util`](util.md), `appDirs`); jméno začíná identifikátorem aplikace (rozhodnutí D6), takže si dvě
+aplikace soubory nepřepíší. `AppPrefs` nese společné předvolby (`language`, `theme`), `RecentList`
+seznam nedávných položek (`recent.0`, `recent.1`, …; nejnovější první, bez opakování). Vlastní klíče si
+aplikace přidá do téhož `FlatJsonWriter`. Chybějící soubor není chyba (`loadPrefsFile` vrátí prázdný
+`FlatJson`), zápis je atomický. Převzato z `ithaca-legacy` `lib/app/prefs`; MIDI port a maska kanálů
+zůstávají v hudebních aplikacích.
+
+**`io::LayeredConfig` – vrstvená konfigurace.** Hodnoty, které nemají být zadrátované v kódu a nemění
+se prací v aplikaci (kde je knihovna bank). Klíč se hledá od nejsilnější vrstvy:
+
+| Vrstva | Odkud | Jak se plní |
+|---|---|---|
+| přepsání | příkazová řádka `--klic=hodnota`, proměnná prostředí `<PREFIX>_<KLIC>`, kód | `applyArguments`, `applyEnvironment`, `setOverride` |
+| uživatel | plochý JSON ve složce konfigurace, např. `<config_dir>/ithaca-editor.json` | `loadUser`; zapisuje `setUser` (atomicky, jen tuto vrstvu) |
+| výchozí | soubor dodaný s aplikací a / nebo kód | `loadDefaults`, `setDefault` |
+
+`load(vfs, default_file, user_file, env_prefix)` udělá první tři kroky najednou. Z prostředí a
+z příkazové řádky se berou jen **známé** klíče (ty, které má některá vrstva); pomlčka v argumentu
+odpovídá podtržítku v klíči (`--bank-dir=…` nastaví `bank_dir`). Jméno proměnné: `ITHACA_EDITOR` +
+`bank_dir` → `ITHACA_EDITOR_BANK_DIR`. `layerOf(key)` řekne, odkud hodnota je. Vychází z `ithaca-legacy`
+`lib/util/app_config` (tam jediná hodnota `bank_dir` v `config.json`). **Odchylka od starého chování:**
+uživatelský soubor se při prvním spuštění sám nezakládá – vznikne až prvním `setUser`.
+
+**`io/work_dir.h` – pracovní složka nástroje.** Smazatelná mezipaměť kroku nebo nástroje (náhledy
+snímků, výřezy, mezivýsledky) – ne výsledky (ty jsou artefakty) a ne nastavení. Jméno podle
+`ithaca-legacy` `lib/tooling/work_dir.h`: `<kořen>/<program>-work[/<položka>]`. `prepareWorkDir` složku
+založí a zapíše do ní značku `.ithaca-work`; `clearWorkDir` smaže obsah (soubory i podsložky, značka
+zůstane) a **bez značky odmítne cokoli smazat** – překlep v cestě tak nesmaže cizí složku.
+
 **`io::Image`** – obrázek v paměti (`Gray8`, `Rgb8`, `Rgba8`; řádky shora dolů, `stride` bajtů na
 řádek). `loadImage` čte PNG a JPG a převádí do požadovaného formátu (výchozí RGBA). `savePng` zapisuje
 8 bitů na kanál; **16bitové PNG knihovna nezapisuje** (stb to neumí, export jde přes Python).
@@ -113,9 +168,21 @@ little-endian stroje; hlídá to `static_assert`.
 - Zkrácený nebo poškozený binární JSON je vždy `Format` (test zkouší každé zkrácení).
   **Zkrácený PNG stb poznat nemusí** (kontrolní součty PNG neověřuje) a vrátí obrázek s chybějícími
   řádky; celistvost souborů mezi moduly proto hlídají otisky příloh ve vrstvě `artifact`.
-- Binární dekodér nlohmann čte blok bajt po bajtu a vektor při tom roste: čtení pole 64 MiB trvá
-  kolem 140 ms a krátkodobě zabere zhruba čtyřnásobek velikosti dat (naměřeno testem
-  `test_artifact_large`: 258 MiB pro 64 MiB).
+- Binární dekodér nlohmann čte blok bajt po bajtu a vektor při tom roste: čtení pole 64 MiB jím trvá
+  kolem 140 ms a krátkodobě zabere zhruba čtyřnásobek velikosti dat (258 MiB pro 64 MiB). **MessagePack
+  se proto čte vlastní čtečkou `readMsgpack`** (6 ms, 67 MiB – hlídá `test_artifact_large` se stropem 2×);
+  čtyřnásobek dál platí pro `decodeBinaryJson` z paměti a pro CBOR a BJData.
+- `readMsgpack`: `InvalidArgument` (soubor nad `max_bytes`), `Io`, `Format` (poškozená či zkrácená data,
+  vnoření nad 200 úrovní, data za koncem hodnoty). `hashFile`: `NotFound`, `Io`.
+- `prefsFile`, `loadPrefsFile`, `savePrefsFile`: `InvalidArgument` (`AppDirs` bez platného identifikátoru
+  aplikace), `Io`. Vadný obsah souboru předvoleb chyba není – čtení je tolerantní (`FlatJson`).
+- `LayeredConfig`: `loadDefaults` `NotFound` (soubor výchozích hodnot chybí), `loadUser` chybějící soubor
+  nehlásí, `setUser` `InvalidArgument` (nebyl volán `loadUser`, prázdný klíč) a `Io` (soubor i vrstva
+  v paměti zůstanou beze změny). Čtecí metody nikdy nehlásí chybu – vracejí náhradní hodnotu.
+- `workDirPath`, `prepareWorkDir`: `InvalidArgument` (jméno programu či položky s lomítkem, mezerou,
+  `..`), `Io`. `clearWorkDir`: `InvalidArgument`, když ve složce není značka `.ithaca-work` (nic se
+  nesmaže), `Io`, když něco smazat nešlo. `Vfs` neumí mazat složky výslovně: prázdnou podsložku smaže
+  adaptér disku, jiný adaptér ji smí nechat.
 - `MemVfs::setCommitHook` vrací z `commit()` chybu se stejným kódem jako plný disk (`Io` z `writeAll`).
 - Windows: přejmenování přes otevřený soubor používá `FileRenameInfoEx` s POSIX sémantikou (Windows 10
   1607+, NTFS), záložně `MoveFileEx`. **Na Windows to zatím nikdo nespustil.**
@@ -174,6 +241,77 @@ ithaca::Result<std::vector<float>> loadPoints(ithaca::io::Vfs& vfs, const std::s
     ithaca::Result<io::NdArray> array = io::arrayFromJson(std::move(document.value()["points"]));
     if (!array.ok()) return array.error();
     return io::arrayValues<float>(array.value());
+}
+```
+
+### Příklad: nastavení aplikace
+
+Konfigurace, předvolby a pracovní složka při startu aplikace. Stejný kód se překládá a spouští jako
+test `test_io_example_settings` (`tests/io/example_settings.cpp`).
+
+```cpp
+#include <ithaca/core/result.h>
+#include <ithaca/io/flat_json.h>
+#include <ithaca/io/layered_config.h>
+#include <ithaca/io/native_vfs.h>
+#include <ithaca/io/prefs.h>
+#include <ithaca/io/vfs.h>
+#include <ithaca/io/work_dir.h>
+#include <ithaca/util/config_dir.h>
+
+#include <string>
+#include <vector>
+
+// Nastaveni aplikace pri startu.
+struct AppSettings {
+    std::string              bank_dir;      // konfigurace: kde lezi banky
+    ithaca::io::AppPrefs     prefs;         // predvolby: jazyk a motiv
+    std::vector<std::string> recent;        // predvolby: nedavne projekty
+    std::string              cache_dir;     // pracovni slozka (smazatelna mezipamet) projektu
+};
+
+// Nacte nastaveni. `dirs` je spolecna slozka konfigurace (util::appDirs), `args` argumenty
+// prikazove radky, `project_dir` slozka otevreneho projektu.
+ithaca::Result<AppSettings> loadSettings(ithaca::io::Vfs& vfs, const ithaca::util::AppDirs& dirs,
+                                         const std::vector<std::string>& args, const std::string& project_dir) {
+    namespace io = ithaca::io;
+    AppSettings settings;
+
+    // 1. Konfigurace: vychozi hodnota v kodu -> soubor <app>.json -> promenna prostredi
+    //    ITHACA_EDITOR_BANK_DIR -> prikazova radka --bank-dir=...
+    io::LayeredConfig config;
+    config.setDefault("bank_dir", "ithaca-banks");
+    const ithaca::Result<std::string> user_file = ithaca::util::configFile(dirs, ".json");
+    if (!user_file.ok()) return user_file.error();
+    const ithaca::Status loaded = config.load(vfs, "", user_file.value(), "ITHACA_EDITOR");
+    if (!loaded.ok()) return loaded;
+    config.applyArguments(args);
+    settings.bank_dir = config.getString("bank_dir");
+
+    // 2. Predvolby: <app>.prefs.json; chybejici soubor (prvni spusteni) = vychozi hodnoty.
+    const ithaca::Result<io::FlatJson> prefs_file = io::loadPrefsFile(vfs, dirs);
+    if (!prefs_file.ok()) return prefs_file.error();
+    settings.prefs = io::readPrefs(prefs_file.value());
+    io::RecentList recent(6);
+    recent.read(prefs_file.value(), "recent");
+    settings.recent = recent.items();
+
+    // 3. Pracovni slozka projektu: <projekt>/<app>-work, oznacena jako smazatelna mezipamet.
+    ithaca::Result<std::string> cache = io::prepareWorkDir(vfs, project_dir, dirs.app);
+    if (!cache.ok()) return cache.error();
+    settings.cache_dir = cache.take();
+    return settings;
+}
+
+// Ulozi predvolby (napr. po zmene jazyka nebo otevreni projektu). Zapis je atomicky.
+ithaca::Status saveSettings(ithaca::io::Vfs& vfs, const ithaca::util::AppDirs& dirs, const AppSettings& settings) {
+    namespace io = ithaca::io;
+    io::FlatJsonWriter writer;
+    io::writePrefs(writer, settings.prefs);
+    io::RecentList recent(6);
+    for (auto item = settings.recent.rbegin(); item != settings.recent.rend(); ++item) recent.push(*item);
+    recent.write(writer, "recent");
+    return io::savePrefsFile(vfs, dirs, writer);
 }
 ```
 

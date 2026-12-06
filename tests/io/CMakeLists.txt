@@ -7,3 +7,4 @@ target_link_libraries(test_io_image PRIVATE ithaca::3p_stb)
 
 # Prekladany priklad ze stranky docs/api/io.md.
 ithaca_add_test(test_io_example "${CMAKE_CURRENT_SOURCE_DIR}/example_io.cpp" ithaca::io)
+ithaca_add_test(test_io_example_settings "${CMAKE_CURRENT_SOURCE_DIR}/example_settings.cpp" ithaca::io)
