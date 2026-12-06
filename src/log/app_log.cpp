@@ -1,6 +1,6 @@
 // @component log
 // @purpose   Urceni slozky logu a otevreni souboru logu aplikace.
-// @depends   core, util
+// @depends   util
 // @thread    any
 #include <ithaca/log/app_log.h>
 

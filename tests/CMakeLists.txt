@@ -5,6 +5,12 @@
 ithaca_add_tests(core "${CMAKE_CURRENT_SOURCE_DIR}/core" ithaca::core)
 # Test overi i to, ze CMake precetl verzi z hlavicky spravne.
 target_compile_definitions(test_core_version PRIVATE ITHACA_TEST_CMAKE_PROJECT_VERSION="${PROJECT_VERSION}")
+# Prekladany priklad ze stranky docs/api/core.md.
+ithaca_add_test(test_core_example "${CMAKE_CURRENT_SOURCE_DIR}/core/example_core.cpp" ithaca::core)
+
+# --- log, util (soucast cile ithaca::core; vlastni CMakeLists.txt ve slozce testu) -----------------
+add_subdirectory(log)
+add_subdirectory(util)
 
 # --- smoke testy cizich knihoven -------------------------------------------------------------
 add_subdirectory(third_party)

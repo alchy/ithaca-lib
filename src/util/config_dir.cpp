@@ -1,6 +1,6 @@
 // @component util
 // @purpose   Urceni a priprava spolecne slozky konfigurace a skladani jmen souboru aplikace.
-// @depends   core
+// @depends   -
 // @thread    any
 #include <ithaca/util/config_dir.h>
 

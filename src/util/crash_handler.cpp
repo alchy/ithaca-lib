@@ -1,6 +1,6 @@
 // @component util
 // @purpose   Obsluha padu: signaly / SEH / std::terminate, zapis zpravy o padu bez alokaci.
-// @depends   core
+// @depends   -
 // @thread    any
 //
 // Zapis zpravy bezi uprostred padu: pameti a zamkum se neda verit. Proto:

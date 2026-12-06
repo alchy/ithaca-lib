@@ -1,6 +1,6 @@
 // @component log
 // @purpose   Implementace loggeru: RT fronta MPSC, flush vlakno, kanaly, odberatele, soubor, cerna skrinka.
-// @depends   core, util
+// @depends   util
 // @thread    any
 //
 // Zamky a jejich poradi (nikdy se neberou v opacnem poradi):
