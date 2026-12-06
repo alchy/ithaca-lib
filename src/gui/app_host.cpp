@@ -211,7 +211,7 @@ struct AppHost::Impl final : AppServices {
 // Najde soubor s polohou okna a nacte ho. Chyby se jen zapisi do logu - okno se otevre ve vychozi
 // poloze.
 void AppHost::Impl::loadWindowState(WindowState& state) {
-    if (!spec.remember_window || spec.hidden) return;
+    if (!spec.remember_window) return;
     Result<util::AppDirs> dirs = util::appDirs(spec.app_id, spec.config_dir);
     if (!dirs.ok()) {
         LOG_WARN("gui", "window position is not remembered: %s", errorText(dirs.error()).c_str());
@@ -387,7 +387,7 @@ render::RendererStats AppHost::Impl::close() {
     if (closed) return final_stats;
     closed = true;
     if (app) app->onShutdown();
-    if (windowed && !spec.hidden) saveWindowState();
+    if (windowed) saveWindowState();
     app.reset();
     ui.reset();
     image_store.reset();                             // uvolni textury obrazku

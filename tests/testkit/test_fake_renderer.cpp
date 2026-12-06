@@ -1,6 +1,7 @@
 // @component testkit-tests
 // @purpose   Test falesneho rendereru: textury, oblasti, cile, chyby, pocitadla zdroju a zaznam volani.
 // @depends   testkit, render_api, io
+// @thread    gui
 #include <doctest.h>
 
 #include <ithaca/io/image.h>

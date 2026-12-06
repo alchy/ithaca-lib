@@ -28,11 +28,11 @@ target_link_libraries(test_gui_window PRIVATE ithaca::3p_doctest ithaca::gui ith
 add_test(NAME test_gui_window COMMAND test_gui_window)
 set_tests_properties(test_gui_window PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
 
-# Ukazka hello-gui jako test: skryte okno, 150 snimku, od 20. snimku bezi uloha na pozadi.
+# Ukazka hello-gui jako test: skryte okno, od 20. snimku bezi uloha na pozadi; program skonci,
+# jakmile okno videlo 3 kroky ulohy (nezavisi na rychlosti stroje; strop 200 000 snimku je pojistka).
 # Program vrati chybu, kdyz nektery snimek trval dele nez 250 ms (okno cekalo na ulohu), kdyz uloha
 # nepokrocila nebo kdyz se obrazek odevzdavany z pracovniho vlakna nezmenil. Kod 2 = okno nejde
 # otevrit (stroj bez displeje) -> preskoceno.
 add_test(NAME test_gui_hello_app
-    COMMAND hello-gui --hidden --frames 150 --autostart 20 --max-frame-ms 250
-            --screenshot "${CMAKE_CURRENT_BINARY_DIR}/hello-gui-test.png")
+    COMMAND hello-gui --hidden --frames 200000 --autostart 20 --until-steps 3 --max-frame-ms 250)
 set_tests_properties(test_gui_hello_app PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 2)

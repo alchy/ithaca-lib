@@ -235,6 +235,45 @@ TEST_CASE("okno: zustava zive, kdyz jine vlakno pocita (mereni casu snimku)") {
     CHECK(log.clicks > clicks_before);                 // vstup behem prace dosel
 }
 
+TEST_CASE("okno: poloha a velikost se ulozi do slozky konfigurace a pri dalsim startu se pouzije") {
+    gui_test::TempDir dir;
+    gui_test::ProbeLog log;
+    const gui::AppFactory make = [&log](gui::AppServices& services) { return std::make_unique<gui_test::ProbeApp>(services, log); };
+    gui::AppSpec spec = gui_test::testSpec(dir);
+    spec.remember_window = true;                       // slozka konfigurace je docasna (spec.config_dir)
+    const std::filesystem::path state_file = dir.path / "ithaca-lib-gui-test.window.json";
+    {
+        Result<std::unique_ptr<gui::AppHost>> opened = gui::AppHost::open(spec, make);
+        REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+        std::unique_ptr<gui::AppHost> host = opened.take();
+        host->frame();
+        CHECK(host->services().windowSize().x == 960.f);
+        CHECK_FALSE(std::filesystem::exists(state_file));      // uklada se az pri zavreni
+        host->close();
+    }
+    REQUIRE(std::filesystem::exists(state_file));              // jmeno souboru zacina identifikatorem aplikace
+    {
+        // Jina vychozi velikost v popisu: ulozena velikost ma prednost.
+        spec.width = 1100;
+        spec.height = 700;
+        Result<std::unique_ptr<gui::AppHost>> opened = gui::AppHost::open(spec, make);
+        REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+        std::unique_ptr<gui::AppHost> host = opened.take();
+        host->frame();
+        CHECK(host->services().windowSize().x == 960.f);
+        CHECK(host->services().windowSize().y == 600.f);
+    }
+    {
+        // Bez remember_window se ulozena velikost nepouzije.
+        spec.remember_window = false;
+        Result<std::unique_ptr<gui::AppHost>> opened = gui::AppHost::open(spec, make);
+        REQUIRE(opened.ok());
+        std::unique_ptr<gui::AppHost> host = opened.take();
+        host->frame();
+        CHECK(host->services().windowSize().x == 1100.f);
+    }
+}
+
 int main(int argc, char** argv) {
     // Zkouska prostredi: jde otevrit skryte okno s OpenGL 3.3?
     {

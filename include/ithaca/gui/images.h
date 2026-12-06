@@ -87,14 +87,23 @@ public:
     ImageStore(const ImageStore&) = delete;
     ImageStore& operator=(const ImageStore&) = delete;
 
+    // Popis u Images::load. Vlakno: GUI. Chyba: NotFound, Io, Format, Unsupported, Device.
     Result<view::ImageId> load(const std::string& path) override;
+    // Popis u Images::create. Vlakno: GUI. Chyba: InvalidArgument, Device.
     Result<view::ImageId> create(const io::Image& image) override;
+    // Popis u Images::update. Vlakno: GUI. Chyba: NotFound, InvalidArgument.
     Status update(view::ImageId id, const io::Image& image) override;
+    // Popis u Images::release. Vlakno: GUI. Chybu nehlasi.
     void release(view::ImageId id) override;
+    // Popis u Images::size. Vlakno: GUI. Chybu nehlasi.
     view::Vec size(view::ImageId id) const override;
+    // Popis u Images::postUpdate. Vlakno: LIBOVOLNE, neblokuje. Chybu nehlasi.
     void postUpdate(view::ImageId id, std::shared_ptr<const io::Image> full_image) override;
+    // Popis u Images::postRegion. Vlakno: LIBOVOLNE, neblokuje. Chybu nehlasi.
     void postRegion(view::ImageId id, PixelRect region, std::shared_ptr<const io::Image> part) override;
+    // Popis u Images::version. Vlakno: GUI. Chybu nehlasi.
     uint64_t version(view::ImageId id) const override;
+    // Popis u Images::setUploadBudget. Vlakno: GUI. Chybu nehlasi.
     void setUploadBudget(int max_megabytes_per_frame, float max_ms_per_frame) override;
 
     // Nahraje cekajici aktualizace v ramci rozpoctu. Vola okno jednou na zacatku snimku.

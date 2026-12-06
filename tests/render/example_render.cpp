@@ -1,6 +1,7 @@
 // @component render-tests
 // @purpose   Prekladany priklad ze stranky docs/api/render.md: textura, nahrani oblasti a cil mimo obrazovku pres IRenderer.
 // @depends   render_api, io
+// @thread    gui
 #include <doctest.h>
 
 // [example]

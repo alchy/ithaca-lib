@@ -1,6 +1,7 @@
 // @component gui-tests
 // @purpose   Prekladany priklad ze stranky docs/api/gui.md: aplikace s tlacitkem, obrazkem a odlozenou zmenou, spustena bez okna.
 // @depends   gui, view, io
+// @thread    gui
 #include <doctest.h>
 
 #include "gui_test_app.h"

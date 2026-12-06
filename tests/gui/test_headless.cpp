@@ -1,6 +1,7 @@
 // @component gui-tests
 // @purpose   Test behu aplikace bez okna: poradi hooku, vstriknuty vstup (klik, text, klavesa, tah), zavirani, pretazeni, ukazkova stranka ve vsech motivech, neimplementovane funkce.
 // @depends   gui, view
+// @thread    gui
 //
 // Vse bezi nad skutecnou implementaci view::Ui (ImGui) bez SDL a bez OpenGL - i na stroji bez
 // displeje.

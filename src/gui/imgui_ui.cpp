@@ -843,6 +843,7 @@ view::Response ImGuiUi::valueField(const char* id, const char* text, bool select
 // ====== seznamy a tabulky ======================================================================================
 
 bool ImGuiUi::beginTable(const char* id, int columns, const view::TableOptions& options, view::Box box) {
+    finishCanvases();
     ImVec2 size(0.f, 0.f);
     if (!box.empty()) {
         ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));

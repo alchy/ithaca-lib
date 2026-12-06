@@ -1,6 +1,7 @@
 // @component gui-tests
 // @purpose   Test uloziste vysledku dialogu (vyzvednuti prave jednou, dokonceni z jineho vlakna) a klicu motivu.
 // @depends   gui
+// @thread    gui
 #include <doctest.h>
 
 #include "dialog_results.h"

@@ -1,6 +1,7 @@
 // @component gui-tests
 // @purpose   Test fronty aktualizaci obrazku bez okna: slucovani, rozpocet nahravani po pruzich, oblasti, zmena rozmeru, jine vlakno.
 // @depends   gui, io, testkit
+// @thread    gui
 #include <doctest.h>
 
 #include <ithaca/gui/images.h>

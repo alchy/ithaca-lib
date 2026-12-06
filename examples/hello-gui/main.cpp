@@ -17,6 +17,7 @@
 //   hello-gui --frames 30 --screenshot out.png  vykresli 30 snimku, ulozi snimek okna a skonci
 //   hello-gui --hidden                          okno neni videt (testy)
 //   hello-gui --autostart N                     ve snimku N samo spusti Export (beh bez obsluhy)
+//   hello-gui --until-steps K                   skonci, jakmile okno videlo K kroku ulohy (test)
 //   hello-gui --max-frame-ms M                  po behu vrati chybu, kdyz nejdelsi snimek prekrocil
 //                                               M ms, uloha nepokrocila nebo se obrazek nezmenil
 // Na konci vypise casy snimku v klidu a pri bezici uloze.
@@ -195,8 +196,8 @@ private:
 
 class HelloApp final : public view::IApp {
 public:
-    HelloApp(gui::AppServices& services, int autostart_frame)
-        : services_(services), jobs_(2), autostart_frame_(autostart_frame) {
+    HelloApp(gui::AppServices& services, int autostart_frame, int until_steps)
+        : services_(services), jobs_(2), autostart_frame_(autostart_frame), until_steps_(until_steps) {
         const Result<view::ImageId> preview = services_.images().create(*makeStepImage(0, 120));
         if (preview.ok()) preview_ = preview.value();
         hooks_ = std::make_unique<HelloHooks>(jobs_, services_.images(), preview_);
@@ -256,6 +257,11 @@ public:
         page_->draw(ui, layout.cell(0, 1));
     }
 
+    // Beh pro test: konec, jakmile okno videlo pozadovany pocet kroku ulohy a zmenu obrazku.
+    bool quitRequested() const override {
+        return until_steps_ > 0 && g_report.job_steps_seen >= until_steps_ && g_report.image_updates > 0;
+    }
+
     // Okno se smi zavrit vzdy; bezici ulohy se zrusi v onShutdown.
     void onShutdown() override {
         jobs_.requestShutdown();
@@ -269,6 +275,7 @@ private:
     std::unique_ptr<HelloHooks> hooks_;
     std::unique_ptr<sample::SamplePage> page_;
     int                autostart_frame_ = 0;
+    int                until_steps_ = 0;
     bool               was_running_ = false;
 };
 
@@ -277,10 +284,12 @@ private:
 int main(int argc, char** argv) {
     // Vlastni parametry ukazky; --frames, --screenshot a --hidden zpracuje knihovna (gui::runApp).
     int autostart_frame = 0;
+    int until_steps = 0;
     float max_frame_ms = 0.f;
     for (int i = 1; i + 1 < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--autostart") autostart_frame = std::atoi(argv[i + 1]);
+        if (arg == "--until-steps") until_steps = std::atoi(argv[i + 1]);
         if (arg == "--max-frame-ms") max_frame_ms = static_cast<float>(std::atof(argv[i + 1]));
     }
 
@@ -290,7 +299,9 @@ int main(int argc, char** argv) {
     spec.width = 1280;
     spec.height = 760;
     const int code = gui::runApp(
-        spec, [autostart_frame](gui::AppServices& services) { return std::make_unique<HelloApp>(services, autostart_frame); }, argc, argv);
+        spec,
+        [autostart_frame, until_steps](gui::AppServices& services) { return std::make_unique<HelloApp>(services, autostart_frame, until_steps); },
+        argc, argv);
     if (code != 0) return code;
 
     const double idle_avg = g_report.idle_frames > 0 ? g_report.idle_sum_ms / g_report.idle_frames : 0.0;
