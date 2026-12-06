@@ -47,6 +47,7 @@ public:
     std::atomic<int>  starts{0};
     std::atomic<int>  stops{0};
     std::atomic<bool> fail_on_start{false};
+    std::vector<uint64_t> seen_numbers;             // cte se az po zastaveni sluzby
 
 protected:
     Status onStart(tasks::JobContext&) override {
@@ -55,6 +56,7 @@ protected:
         return okStatus();
     }
     void onCommand(const CounterCommand& command) override {
+        seen_numbers.push_back(takenCommand());       // uvnitr onCommand: cislo prave zpracovavaneho prikazu
         if (command.type == CounterCommand::Type::Fail) fail_next_ = true;
         else increment_ = command.increment;
         limit_reached_ = false;                     // novy parametr = je zase co pocitat
@@ -96,16 +98,6 @@ private:
     bool    limit_reached_ = false;
     bool    fail_next_ = false;
 };
-
-// Pocka, az se sluzba po pauze opravdu zastavi (rozpracovany krok jeste smi dobehnout).
-bool waitQuiet(const CounterService& service) {
-    for (int attempt = 0; attempt < 200; ++attempt) {
-        const uint64_t before = service.status().iteration;
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        if (service.status().iteration == before) return true;
-    }
-    return false;
-}
 
 }  // namespace
 
@@ -200,10 +192,10 @@ TEST_CASE("service: pauza - verze neroste, prikaz behem pauzy se uplatni po resu
 
     service.pause();
     CHECK(service.status().paused);
-    REQUIRE(waitQuiet(service));
+    // Pozastavena sluzba spi a vraci vlakna do rozpoctu; rozpracovany krok mezitim dobehl.
+    REQUIRE(waitUntil([&] { return jobs.usedThreads() == 0; }));
     const uint64_t paused_version = service.version();
     const uint64_t paused_iteration = service.status().iteration;
-    CHECK(waitUntil([&] { return jobs.usedThreads() == 0; }));   // pozastavena sluzba vraci vlakna do rozpoctu
 
     // Prikaz behem pauzy: sluzba ho prijme, ale stav se zmeni az po resume.
     const uint64_t number = service.post({CounterCommand::Type::SetIncrement, 7});
@@ -338,4 +330,19 @@ TEST_CASE("service: stop hned po startu a opakovany start/stop") {
     }
     service.stop();                                 // stop zastavene sluzby nic nedela
     CHECK(waitUntil([&] { jobs.pump(); return jobs.idle(); }));
+}
+
+TEST_CASE("service: onCommand zna cislo prave zpracovavaneho prikazu, i kdyz jich prijde vic naraz") {
+    tasks::JobManager jobs(1);
+    CounterService service(jobs, 5);
+    // Tri prikazy pred startem: pockaji ve schrance a smycka je vybere najednou.
+    CHECK(service.post({CounterCommand::Type::SetIncrement, 1}) == 1);
+    CHECK(service.post({CounterCommand::Type::SetIncrement, 2}) == 2);
+    CHECK(service.post({CounterCommand::Type::SetIncrement, 3}) == 3);
+    REQUIRE(service.start().ok());
+    CHECK(waitUntil([&] { return service.status().applied_command == 3; }));
+    const uint64_t fourth = service.post({CounterCommand::Type::SetIncrement, 4});
+    CHECK(waitUntil([&] { return service.status().applied_command == fourth; }));
+    CHECK(service.stopAndWait(20000));
+    CHECK(service.seen_numbers == std::vector<uint64_t>{1, 2, 3, 4});
 }

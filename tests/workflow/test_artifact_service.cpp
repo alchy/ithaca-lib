@@ -117,6 +117,20 @@ TEST_CASE("artifact service: prvni stav hned, dalsi az po odstupu (casovac sluzb
     CHECK(revision == service.artifactRevision());
     CHECK(service.artifactWrites() <= 4);              // 60 stavu, nejvys 4 zapisy
     CHECK(artifact::validate(vfs, path).ok());
+
+    // Nova sluzba nad hotovym vystupem, ktera nic nespocita: start a stop NESMI zapsat novou
+    // revizi (stejny obsah s novym otiskem by udelal zastaralymi vsechny navazujici kroky).
+    {
+        CountService idle(jobs, vfs, path, 2000, [&] { return now_ms.load(); });
+        REQUIRE(idle.start().ok());
+        CHECK(waitUntil([&] { return idle.status().phase == hooks::ServicePhase::Waiting; }));
+        CHECK(idle.stopAndWait(20000));
+        CHECK(idle.artifactWrites() == 0);
+    }
+    uint64_t revision_after = 0;
+    CHECK(valueOnDisk(vfs, path, &status, &revision_after) == 55);
+    CHECK(revision_after == revision);
+    CHECK(status == artifact::State::Final);
 }
 
 TEST_CASE("artifact service: rozpracovany konec zapise posledni stav jako draft") {

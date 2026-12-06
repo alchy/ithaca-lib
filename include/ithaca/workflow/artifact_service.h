@@ -46,6 +46,7 @@ public:
                     int min_write_interval_ms = artifact::ThrottledWriter::kDefaultIntervalMs,
                     artifact::ThrottledWriter::ClockFn clock = {})
         : tasks::Service<State, Command>(jobs, withTick(std::move(options))),
+          vfs_(vfs), output_path_(output_path),
           writer_(vfs, std::move(output_path), min_write_interval_ms, std::move(clock)) {}
 
     // Revize posledniho uspesneho zapisu (0 = jeste se nezapisovalo). Vlakno: libovolne. Chybu nehlasi.
@@ -66,14 +67,22 @@ protected:
 
     // Nabidne aktualni stav k zapisu (volat po publish()). Zapise hned, nebo odlozi.
     // Vlakno: sluzby. Chyba se ulozi do artifactError().
-    void offerArtifact() { note(writer_.offer(makeFn())); }
+    void offerArtifact() {
+        offered_ = true;
+        note(writer_.offer(makeFn()));
+    }
 
     // Zapise posledni stav hned: `final` = hotovy vystup (status final), jinak rozpracovany.
-    // Volat v onStop(). Vlakno: sluzby. Chyba: z makeArtifact nebo ze zapisu.
+    // Volat v onStop(). Kdyz sluzba od startu nic nenabidla a na disku uz final vystup lezi,
+    // NEZAPISUJE se nic: nova revize bez zmeny obsahu by zbytecne udelala zastaralymi vsechny
+    // navazujici kroky (otisk obsahuje cislo revize). Vlakno: sluzby.
+    // Chyba: z makeArtifact nebo ze zapisu.
     Status finishArtifact(bool final) {
         Status status = okStatus();
         if (final) {
+            if (!offered_ && outputIsFinal()) return status;
             status = writer_.flushFinal(makeFn());
+            if (status.ok()) offered_ = false;
         } else {
             // Rozpracovany konec: zapis, co ceka; kdyz nic neceka, je posledni stav uz na disku.
             status = writer_.flush();
@@ -96,6 +105,12 @@ private:
             return makeArtifact(header, attachments);
         };
     }
+    // Je posledni zapsany vystup final? Z teto sluzby, jinak z hlavicky na disku (minuly beh).
+    bool outputIsFinal() {
+        if (writer_.writeCount() > 0) return writer_.lastHeader().status == artifact::State::Final;
+        Result<artifact::Header> header = artifact::readHeader(vfs_, output_path_);
+        return header.ok() && header.value().status == artifact::State::Final;
+    }
     // Zapamatuje vysledek zapisu pro ctenare z jinych vlaken.
     void note(const Status& status) {
         revision_.store(writer_.revision(), std::memory_order_release);
@@ -104,7 +119,10 @@ private:
         last_error_ = status;
     }
 
+    io::Vfs&                  vfs_;
+    std::string               output_path_;
     artifact::ThrottledWriter writer_;
+    bool                      offered_ = false;   // od posledniho final zapisu prisla nabidka (vlakno sluzby)
     std::atomic<uint64_t>     revision_{0};
     std::atomic<uint64_t>     writes_{0};
     mutable std::mutex        error_mutex_;

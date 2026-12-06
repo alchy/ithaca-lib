@@ -230,16 +230,24 @@ void JobManager::Core::runJobThread(std::shared_ptr<Core> core, RecordPtr record
         core->finished.push_back(record);
 
         scheduleLocked(core);   // uvolnily se zamky a rozpocet
-
-        --core->live_threads;
-        if (record->spec.may_abandon) --core->live_abandonable;
     }
-    core->changed.notify_all();
+    core->changed.notify_all();   // rozpocet se uvolnil: probudi ulohy cekajici v idleEnd()
+
+    // Zachycene objekty ulohy a zapis do logu jeste PRED ohlasenim konce vlakna: destruktor
+    // spravce ceka na live_threads == 0 a po nem uz vlakno nesmi delat nic, co by mohlo sahnout
+    // na objekty aplikace nebo na logger.
+    finished_fn = nullptr;
     if (failed) {
         // error_text se po dokonceni ulohy uz nemeni, cteni bez zamku je bezpecne.
         LOG_WARN("tasks", "job %u '%s' failed: %s", static_cast<unsigned>(record->id),
                  record->spec.label.c_str(), record->error_text.c_str());
     }
+    {
+        std::lock_guard<std::mutex> lock(core->mutex);
+        --core->live_threads;
+        if (record->spec.may_abandon) --core->live_abandonable;
+    }
+    core->changed.notify_all();   // posledni cin vlakna
 }
 
 // ---- JobContext -------------------------------------------------------------------------------
