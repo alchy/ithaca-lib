@@ -65,9 +65,7 @@ target_compile_definitions(ithaca_3p_pocketfft INTERFACE POCKETFFT_NO_MULTITHREA
 ithaca_3p_require(eigen/Eigen/Dense)
 ithaca_3p_header_only(ithaca_3p_eigen ithaca::eigen eigen)
 target_compile_definitions(ithaca_3p_eigen INTERFACE EIGEN_MPL2_ONLY)
-# Eigen 3.3.7 pouziva std::result_of, ktere C++20 odstranilo (novy libc++ ho uz nema).
-# Makro prepne Eigen na jeho vlastni nahradu; zdroje v 3rd-party/ se tim nemeni.
-target_compile_definitions(ithaca_3p_eigen INTERFACE EIGEN_HAS_STD_RESULT_OF=0)
+# Eigen 3.4.0 se v C++20 preklada bez obezlicek.
 
 # stb: implementaci (STB_IMAGE_IMPLEMENTATION, STB_IMAGE_WRITE_IMPLEMENTATION) vklada prave
 # jeden .cpp - v knihovne to bude adapter obrazku ve vrstve io, zatim jen test.
