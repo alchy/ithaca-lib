@@ -12,12 +12,14 @@ const TABS = {
   backlog: { label: "Backlog", resource: "backlog", title: "title", extraFilter: "status", add: ["kind", "section", "title", "text", "priority", "blocking"] },
   "api-items": { label: "API a rizika", resource: "api-items", title: "title", extraFilter: "kind", add: ["section", "kind", "title", "text"] },
   decisions: { label: "Rozhodnutí", resource: "decisions", title: "title", extraFilter: "kind", add: ["kind", "section", "title", "text"] },
+  previews: { label: "Náhledy", resource: "previews", title: "title", extraFilter: null, add: ["section", "step", "title", "path", "text", "metrics"] },
   links: { label: "Odkazy", resource: "links", title: "title", extraFilter: null, add: ["section", "title", "url", "text"] },
   docs: { label: "Dokumentace API" },
 };
 
 const LABELS = {
   agent: "Agent", section: "Úsek", task: "Úkol", status: "Stav", text: "Text", kind: "Druh",
+  step: "Krok", path: "Cesta k obrázku (absolutní)", metrics: "Čísla (před → po)",
   url: "Adresa (URL nebo cesta)", title: "Název", priority: "Priorita (1 = nejvyšší)", blocking: "Blokující (0/1)",
 };
 
@@ -132,7 +134,7 @@ function renderAddForm() {
       const value = form.elements[field].value;
       body[field] = field === "priority" || field === "blocking" ? Number(value) : value;
     }
-    if (["backlog", "api-items", "decisions", "links"].includes(tab.resource)) body.author = "user";
+    if (["backlog", "api-items", "decisions", "links", "previews"].includes(tab.resource)) body.author = "user";
     try {
       await api("POST", tab.resource, body);
       form.hidden = true;
@@ -164,6 +166,21 @@ function renderCard(resource, row) {
   const who = row.author ? row.author + " · " : "";
   head.append(el("span", "meta", "#" + row.id + " · " + who + row.created_at));
   card.append(head);
+  if (resource === "previews") {
+    // Obrazek nahledu; klik otevre plnou velikost v nove karte.
+    if (row.step) head.insertBefore(el("span", "tag", row.step), head.children[1] || null);
+    const link = document.createElement("a");
+    link.href = "/api/previews/" + row.id + "/image";
+    link.target = "_blank";
+    const image = document.createElement("img");
+    image.src = link.href;
+    image.alt = row.title;
+    image.loading = "lazy";
+    link.append(image);
+    card.append(link);
+    if (row.metrics) card.append(el("div", "answer", row.metrics));
+    card.append(el("code", "url", row.path));
+  }
   if (row.url) {
     // Klikaci odkaz jen pro http(s); lokalni cesty a cokoli jineho se ukaze jako prosty text.
     const isWeb = /^https?:\/\//i.test(row.url);
@@ -242,7 +259,9 @@ async function renderList() {
   const content = $("content");
   content.replaceChildren();
   if (!rows.length) content.append(el("div", "empty", "Zatím tu nic není."));
-  for (const row of rows) content.append(renderCard(tab.resource, row));
+  const holder = tab.resource === "previews" ? el("div", "gallery") : content;
+  if (holder !== content) content.append(holder);
+  for (const row of rows) holder.append(renderCard(tab.resource, row));
 }
 
 async function renderOverview(summary) {

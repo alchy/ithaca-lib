@@ -114,6 +114,24 @@ RESOURCES = {
         },
         "patch": ["section", "title", "url", "text"],
     },
+    # Nahledy: rendery a obrazky z prace agentu. Server si obrazek pri zapisu zkopiruje
+    # do orchestrator_data/previews/, aby galerie drzela i verze, ktere se na disku prepsaly.
+    "previews": {
+        "table": "previews",
+        "fields": {
+            "section": ("text", "general"),
+            "step": ("text", ""),
+            "title": ("text", None),
+            "path": ("text", None),
+            "text": ("text", ""),
+            "metrics": ("text", ""),
+            "author": ("text", "agent"),
+        },
+        "enums": {
+            "section": SECTIONS,
+        },
+        "patch": ["section", "step", "title", "text", "metrics"],
+    },
 }
 
 

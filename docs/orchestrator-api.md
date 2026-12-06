@@ -112,6 +112,30 @@ Rozcestník: repozitáře, dokumentace, běžící služby, lokální cesty.
 
 Měnit lze `section`, `title`, `url`, `text`.
 
+### `previews` – náhledy a rendery
+
+Galerie obrázků z práce agentů (rendery, náhledy fitu, textury). Při zápisu si server
+obrázek zkopíruje do `orchestrator_data/previews/`, takže galerie drží i verze, které se
+na disku později přepsaly.
+
+| Pole | Hodnoty | Poznámka |
+|---|---|---|
+| `section` | úsek | |
+| `step` | text | krok workflow nebo úkolu (např. `fit`, `kotvy-brada`, `textura`) |
+| `title` | text | povinné |
+| `path` | text | povinné; absolutní cesta k existujícímu obrázku (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, nejvýš 64 MB) |
+| `text` | text | co náhled ukazuje a co ověřuje |
+| `metrics` | text | měřená čísla, nejlépe před → po |
+| `author` | text | výchozí `agent` |
+
+Měnit lze `section`, `step`, `title`, `text`, `metrics`. Obrázek vrací
+`GET /api/previews/<id>/image`.
+
+```
+python3 orchestrator/client.py post previews section=avatar step=kotvy-brada \
+    title="Brada po úpravě spline" path=/abs/cesta/render.png metrics="max posun 1,2 mm → 0,4 mm"
+```
+
 ## Ostatní cesty
 
 | Operace | Cesta | Popis |

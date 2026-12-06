@@ -90,6 +90,19 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(row["url"], "/Users/j/Projects/ithaca-lib")
         self.assertEqual(len(self.call("GET", "/api/links?section=lib")[1]), 1)
 
+    def test_previews_copy_and_serve_image(self):
+        image = Path(self.tmp.name) / "render.png"
+        image.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 32)
+        self.assertEqual(self.call("POST", "/api/previews", {"title": "t", "path": "relative.png"})[0], 400)
+        self.assertEqual(self.call("POST", "/api/previews", {"title": "t", "path": str(Path(self.tmp.name) / "orchestrator.db")})[0], 400)
+        status, row = self.call("POST", "/api/previews", {"section": "avatar", "step": "fit", "title": "Fit", "path": str(image)})
+        self.assertEqual(status, 201)
+        image.unlink()  # galerie drzi vlastni kopii
+        with urllib.request.urlopen(f"{self.url}/api/previews/{row['id']}/image", timeout=5) as response:
+            self.assertEqual(response.headers["Content-Type"], "image/png")
+            self.assertTrue(response.read().startswith(b"\x89PNG"))
+        self.assertEqual(self.call("GET", "/api/previews/999/image")[0], 404)
+
     def test_since_id_and_order(self):
         ids = [self.call("POST", "/api/posts", {"text": f"post {i}"})[1]["id"] for i in range(3)]
         _status, rows = self.call("GET", f"/api/posts?since_id={ids[0]}&order=asc")

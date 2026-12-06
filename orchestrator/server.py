@@ -10,6 +10,7 @@ Spusteni (bezne pres ../orchestrator-run.sh):
 import argparse
 import json
 import os
+import shutil
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,6 +23,14 @@ HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
 API_DOC = HERE.parent / "docs" / "orchestrator-api.md"
 MAX_BODY = 2 * 1024 * 1024  # 2 MB staci na text; chrani pred omylem poslanym souborem
+MAX_PREVIEW = 64 * 1024 * 1024  # nejvetsi obrazek nahledu
+IMAGE_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+}
 
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -157,7 +166,54 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         else:
             self.send_error_json(404, "neznama cesta API")
 
+    def preview_file(self, row_id):
+        """Kopie obrazku nahledu v datech orchestratoru (None, kdyz neexistuje)."""
+        folder = Path(self.db_path).parent / "previews"
+        for suffix in IMAGE_TYPES:
+            candidate = folder / f"{row_id}{suffix}"
+            if candidate.is_file():
+                return candidate
+        return None
+
+    def create_preview(self, conn):
+        """Novy nahled: overi obrazek na disku, zapise zaznam a obrazek si zkopiruje."""
+        body = self.read_json_body()
+        source = Path(str(body.get("path", ""))) if isinstance(body, dict) else Path("")
+        if not source.is_absolute() or not source.is_file():
+            raise db.ValidationError("pole 'path' musi byt absolutni cesta k existujicimu obrazku")
+        if source.suffix.lower() not in IMAGE_TYPES:
+            raise db.ValidationError("nahled musi byt obrazek: " + ", ".join(IMAGE_TYPES))
+        if source.stat().st_size > MAX_PREVIEW:
+            raise db.ValidationError("obrazek je prilis velky")
+        row = db.create_row(conn, "previews", body, self.actor())
+        folder = Path(self.db_path).parent / "previews"
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, folder / f"{row['id']}{source.suffix.lower()}")
+        return row
+
+    def send_preview_image(self, row_id):
+        target = self.preview_file(row_id)
+        if target is None:
+            self.send_error_json(404, "obrazek nahledu neexistuje")
+            return
+        body = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", IMAGE_TYPES[target.suffix])
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=3600")
+        self.end_headers()
+        self.wfile.write(body)
+
     def route_resource(self, method, resource, rest, query, conn):
+        if resource == "previews" and method == "POST" and not rest:
+            self.send_json(201, self.create_preview(conn))
+            return
+        if resource == "previews" and method == "GET" and len(rest) == 2 and rest[1] == "image":
+            try:
+                self.send_preview_image(int(rest[0]))
+            except ValueError:
+                raise db.ValidationError("id musi byt cislo")
+            return
         if not rest:
             if method == "GET":
                 since_id = int(query.pop("since_id", 0))

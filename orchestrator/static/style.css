@@ -60,3 +60,7 @@ h2 { font-size: 15px; margin: 24px 0 10px; color: var(--muted); font-weight: 600
 pre.docs { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, Menlo, monospace; }
 .card a.url { color: var(--accent); }
 .card code.url { font: 13px ui-monospace, Menlo, monospace; color: var(--info); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.gallery .card { margin: 0; }
+.gallery .card img { display: block; width: 100%; height: auto; margin-top: 8px; border-radius: 6px; background: #000; }
+.gallery .card code.url { display: block; margin-top: 6px; font-size: 11px; overflow-wrap: anywhere; color: var(--muted); }
