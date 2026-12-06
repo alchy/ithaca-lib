@@ -39,8 +39,13 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ThirdParty.cmake")
 # Kazda vrstva ma vlastni src/<vrstva>/CMakeLists.txt. Vrstva se sem prida, az kdyz skutecne
 # vznikne (prazdne vrstvy se nezakladaji jako falesne knihovny).
 add_subdirectory(src/core)
+add_subdirectory(src/io)
+add_subdirectory(src/artifact)
 add_subdirectory(src/audio)
 add_subdirectory(src/midi)
+
+# --- Nastroje prikazove radky a ukazky --------------------------------------------------------
+add_subdirectory(examples/ithaca-artifact)
 
 # --- Testy -----------------------------------------------------------------------------------
 # Spolecny main() pro doctest je k dispozici vzdy (stavi se jen na vyzadani), aby funkci
