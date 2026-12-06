@@ -89,6 +89,17 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 | **Obrázky** | 3 | `image`, `imageStyled` (průhlednost, výřez zdroje, zaoblení – `ImageStyle`), `imageButton` |
 | **Hotové celky** | 7 | `prefsSwitch`, `folderBrowser`, `statusBar`, `paramPanel`, `jobList`, `jobBadge`, `serviceControls` |
 
+Hudební widgety (nevirtuální, složené z `canvas` – každá implementace `Ui` je má zadarmo):
+`keyboard(id, box, KeyboardState&, KeyboardOptions)` – klaviatura (rozsah `first..last`, svítící noty
+`levels[128]`, pedál, popisky oktáv); vrací `KeyboardEvent` (`note_on` se silou 1–127 podle místa
+stisku, `note_off`, glissando tahem, `hovered`), oblast myši na plátně se jmenuje `keys` (v testu
+`setPointer("<id>/keys", …)`), geometrie `keyBox` / `keyAt` je v `view/keyboard.h`.
+`levelMeter(id, box, LevelMeterState&, peak_l, peak_r, LevelMeterOptions)` – stereo měřič se stupnicí
+dB (`floor_db`, `top_db`), pádem, držením špičky a značkou přebuzení, vodorovně i svisle
+(`view/level_meter.h`). Stav drží stránka (jako `FolderBrowserState`), ne `Ui`. Převzato z okna
+přehrávače `ithaca-legacy-wlib` (`app/gui/widgets/`, větev `window`). Ukázka: `examples/hello-gui`
+(klaviatura a měřič dole), test `test_view_music_widgets`.
+
 Sloupce tabulky (`TableColumn`): `width > 0` = **pevná šířka v logických bodech** (váha se pak
 nepoužije), `width = 0` = sloupec dostane podíl zbylé šířky podle `weight`; obojí lze v jedné tabulce
 míchat (i s `scroll_y` a `frozen_rows`; ověřuje `test_gui_table`). Dlouhý text v buňce:

@@ -30,6 +30,8 @@
 #include <ithaca/view/format.h>
 #include <ithaca/view/geometry.h>
 #include <ithaca/view/input.h>
+#include <ithaca/view/keyboard.h>
+#include <ithaca/view/level_meter.h>
 #include <ithaca/view/style.h>
 
 #include <cmath>
@@ -560,6 +562,21 @@ public:
     // Neviditelna oblast s plnym stavem ukazatele (leve i prave tlacitko, tah, kolecko). Pouziva
     // ji i view3d::Viewport. `drag_threshold` < 0 = vychozi prah. Vlakno: GUI. Chybu nehlasi.
     virtual Pointer pointer(const char* id, Box box, float drag_threshold = -1.f) = 0;
+    // Klaviatura v obdelniku `box` (platno `id`, oblast mysi "keys"): svitici noty z `options`,
+    // klik a tah mysi vrati noty a silu. Drzenou klavesu nese `state` (stav stranky).
+    // Vlakno: GUI. Chybu nehlasi. Podrobnosti v view/keyboard.h.
+    KeyboardEvent keyboard(const char* id, Box box, KeyboardState& state, const KeyboardOptions& options = {}) {
+        Canvas& surface = canvas(id, box);
+        return drawKeyboard(surface, "keys", box, state, options);
+    }
+    // Stereo meric hladiny se stupnici dB, drzenim spicky a prebuzenim: prevezme spicky tohoto
+    // snimku (linearni, 1 = 0 dB) do `state` a vykresli ho. Vlakno: GUI. Chybu nehlasi.
+    // Podrobnosti v view/level_meter.h.
+    void levelMeter(const char* id, Box box, LevelMeterState& state, float peak_l, float peak_r, const LevelMeterOptions& options = {}) {
+        state.update(peak_l, peak_r, frame().delta, options);
+        Canvas& surface = canvas(id, box);
+        drawLevelMeter(surface, box, state, options);
+    }
     // Maly graf prubehu bez os: `count` hodnot v kruhovem bufferu od `start`, rozsah lo..hi.
     // Vlakno: GUI. Chybu nehlasi.
     virtual void sparkline(Box box, const float* values, int count, int start, float lo, float hi,
