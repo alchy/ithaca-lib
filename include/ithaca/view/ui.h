@@ -530,6 +530,9 @@ public:
     virtual bool tableNextColumn() = 0;
     // Konec tabulky. Vlakno: GUI. Chybu nehlasi.
     virtual void endTable() = 0;
+    // Text bunky zkraceny na sirku bunky (tri tecky); cely text ukaze napoveda pri najeti
+    // (zkratka za textFit se sirkou available().x). Vlakno: GUI. Chybu nehlasi.
+    void tableCellText(const char* text_value, const TextStyle& style = {}) { textFit(text_value, available().x, style); }
     // Vybiratelny radek s textem. Vlakno: GUI. Chybu nehlasi.
     virtual Response selectable(const char* id, const char* label, bool selected, const SelectableOptions& options = {}) = 0;
     // Radek seznamu s nadpisem, podtitulem, odznakem a nahledem. Vlakno: GUI. Chybu nehlasi.

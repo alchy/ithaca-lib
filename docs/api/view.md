@@ -81,10 +81,16 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 | **Text** | 14 | `text`, `textStyled`, `textInk`, `textFont`, `textWrapped`, `textFit`, `eyebrow`, `hint`, `bullet`, `separator`, `separatorText`, `hairline`, `tooltip`, `brand` |
 | **Tlačítka a volby** | 13 | `button`, `smallButton`, `arrowButton`, `iconButton`, `toggle`, `checkbox`, `radio`, `chipRow`, `chipRowMask`, `tabBar`, `segmented`, `stepTabs`, `pager` |
 | **Hodnoty** | 12 | `sliderFloat`, `sliderInt`, `paramSlider`, `inputText`, `inputTextMultiline`, `inputInt`, `inputFloat`, `combo`, `progressBar`, `lamp`, `meter`, `valueField` |
-| **Seznamy a tabulky** | 10 | `beginTable`, `tableColumn`, `tableHeader`, `tableNextRow`, `tableNextColumn`, `endTable`, `selectable`, `itemRow`, `listClip`, `logView` |
+| **Seznamy a tabulky** | 10 | `beginTable`, `tableColumn`, `tableHeader`, `tableNextRow`, `tableNextColumn`, `endTable`, `selectable`, `itemRow`, `listClip`, `logView` (+ nevirtuální `tableCellText`) |
 | **Plátno a ukazatel** | 4 | `canvas`, `backgroundCanvas`, `pointer`, `sparkline` |
 | **Obrázky** | 3 | `image`, `imageStyled` (průhlednost, výřez zdroje, zaoblení – `ImageStyle`), `imageButton` |
 | **Hotové celky** | 7 | `prefsSwitch`, `folderBrowser`, `statusBar`, `paramPanel`, `jobList`, `jobBadge`, `serviceControls` |
+
+Sloupce tabulky (`TableColumn`): `width > 0` = **pevná šířka v logických bodech** (váha se pak
+nepoužije), `width = 0` = sloupec dostane podíl zbylé šířky podle `weight`; obojí lze v jedné tabulce
+míchat (i s `scroll_y` a `frozen_rows`; ověřuje `test_gui_table`). Dlouhý text v buňce:
+`tableCellText(text)` ho zkrátí na šířku buňky třemi tečkami a celé znění ukáže v nápovědě při najetí
+(zkratka za `textFit(text, available().x)`).
 
 Čistě virtuálních je 107. `paramPanel`, `jobList`, `jobBadge` a `serviceControls` mají **výchozí
 implementaci složenou z ostatních widgetů** (na konci `ui.h`): každá implementace `Ui` je má zadarmo,
