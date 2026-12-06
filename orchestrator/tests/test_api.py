@@ -82,6 +82,14 @@ class ApiTest(unittest.TestCase):
         _status, summary = self.call("GET", "/api/summary")
         self.assertEqual(summary["open_questions"], [])
 
+    def test_links(self):
+        self.assertEqual(self.call("POST", "/api/links", {"title": "bez adresy"})[0], 400)
+        status, row = self.call("POST", "/api/links", {"section": "lib", "title": "Repo", "url": "https://example.org/x"})
+        self.assertEqual(status, 201)
+        status, row = self.call("PATCH", f"/api/links/{row['id']}", {"url": "/Users/j/Projects/ithaca-lib"})
+        self.assertEqual(row["url"], "/Users/j/Projects/ithaca-lib")
+        self.assertEqual(len(self.call("GET", "/api/links?section=lib")[1]), 1)
+
     def test_since_id_and_order(self):
         ids = [self.call("POST", "/api/posts", {"text": f"post {i}"})[1]["id"] for i in range(3)]
         _status, rows = self.call("GET", f"/api/posts?since_id={ids[0]}&order=asc")

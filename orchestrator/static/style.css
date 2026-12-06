@@ -58,3 +58,5 @@ form button.primary, .card button.primary { background: var(--accent); border-co
 h2 { font-size: 15px; margin: 24px 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 .empty { color: var(--muted); padding: 24px 0; }
 pre.docs { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, Menlo, monospace; }
+.card a.url { color: var(--accent); }
+.card code.url { font: 13px ui-monospace, Menlo, monospace; color: var(--info); }

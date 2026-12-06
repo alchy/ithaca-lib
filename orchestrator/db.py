@@ -99,6 +99,21 @@ RESOURCES = {
         },
         "patch": [],
     },
+    # Odkazy: repozitare, dokumentace, lokalni cesty - rozcestnik pro uzivatele i agenty.
+    "links": {
+        "table": "links",
+        "fields": {
+            "section": ("text", "general"),
+            "title": ("text", None),
+            "url": ("text", None),
+            "text": ("text", ""),
+            "author": ("text", "agent"),
+        },
+        "enums": {
+            "section": SECTIONS,
+        },
+        "patch": ["section", "title", "url", "text"],
+    },
 }
 
 

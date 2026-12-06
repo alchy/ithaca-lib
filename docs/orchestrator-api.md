@@ -98,6 +98,20 @@ Měnit lze `section`, `kind`, `title`, `text`, `status`.
 
 Záznamy se nemění; nové rozhodnutí se přidá jako nový záznam.
 
+### `links` – odkazy
+
+Rozcestník: repozitáře, dokumentace, běžící služby, lokální cesty.
+
+| Pole | Hodnoty | Poznámka |
+|---|---|---|
+| `section` | úsek | |
+| `title` | text | povinné |
+| `url` | text | povinné; adresa `http(s)://…` (ve webGUI klikací) nebo lokální cesta (zobrazí se jako text) |
+| `text` | text | popis |
+| `author` | text | výchozí `agent` |
+
+Měnit lze `section`, `title`, `url`, `text`.
+
 ## Ostatní cesty
 
 | Operace | Cesta | Popis |

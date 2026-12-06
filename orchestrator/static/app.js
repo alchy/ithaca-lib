@@ -12,12 +12,13 @@ const TABS = {
   backlog: { label: "Backlog", resource: "backlog", title: "title", extraFilter: "status", add: ["kind", "section", "title", "text", "priority", "blocking"] },
   "api-items": { label: "API a rizika", resource: "api-items", title: "title", extraFilter: "kind", add: ["section", "kind", "title", "text"] },
   decisions: { label: "Rozhodnutí", resource: "decisions", title: "title", extraFilter: "kind", add: ["kind", "section", "title", "text"] },
+  links: { label: "Odkazy", resource: "links", title: "title", extraFilter: null, add: ["section", "title", "url", "text"] },
   docs: { label: "Dokumentace API" },
 };
 
 const LABELS = {
   agent: "Agent", section: "Úsek", task: "Úkol", status: "Stav", text: "Text", kind: "Druh",
-  title: "Název", priority: "Priorita (1 = nejvyšší)", blocking: "Blokující (0/1)",
+  url: "Adresa (URL nebo cesta)", title: "Název", priority: "Priorita (1 = nejvyšší)", blocking: "Blokující (0/1)",
 };
 
 const state = { tab: "overview", meta: null, counts: {}, section: "", extra: "" };
@@ -131,7 +132,7 @@ function renderAddForm() {
       const value = form.elements[field].value;
       body[field] = field === "priority" || field === "blocking" ? Number(value) : value;
     }
-    if (tab.resource === "backlog" || tab.resource === "api-items" || tab.resource === "decisions") body.author = "user";
+    if (["backlog", "api-items", "decisions", "links"].includes(tab.resource)) body.author = "user";
     try {
       await api("POST", tab.resource, body);
       form.hidden = true;
@@ -163,6 +164,15 @@ function renderCard(resource, row) {
   const who = row.author ? row.author + " · " : "";
   head.append(el("span", "meta", "#" + row.id + " · " + who + row.created_at));
   card.append(head);
+  if (row.url) {
+    // Klikaci odkaz jen pro http(s); lokalni cesty a cokoli jineho se ukaze jako prosty text.
+    const isWeb = /^https?:\/\//i.test(row.url);
+    const link = el(isWeb ? "a" : "code", "url", row.url);
+    if (isWeb) { link.href = row.url; link.target = "_blank"; link.rel = "noopener noreferrer"; }
+    const line = el("div", "text");
+    line.append(link);
+    card.append(line);
+  }
   if (row.text) card.append(el("div", "text", row.text));
   if (row.answer) card.append(el("div", "answer", "Odpověď: " + row.answer));
 
