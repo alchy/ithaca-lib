@@ -1,6 +1,6 @@
 // @component gui
 // @purpose   Implementace view::Canvas nad kreslicim seznamem ImGui, spolecna oblast ukazatele a textury stetce.
-// @depends   log, util, io, view, render_api, render
+// @depends   log, util, io, render
 // @thread    gui
 //
 // Orez: platno sdili kreslici seznam okna s widgety, ktere se kresli pozdeji. Orez na plochu platna

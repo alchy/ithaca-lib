@@ -1,6 +1,6 @@
 // @component gui
 // @purpose   Druha cast implementace view::Ui nad ImGui: popupy, modal, tahlo, ikony, chipy, zalozky, kroky workflow, posuvniky, seznamy, log, obrazky, hotove celky.
-// @depends   util, hooks, view
+// @depends   util, view
 // @thread    gui
 //
 // Widgety v tomto souboru si vzhled kresli samy (kreslici seznam ImGui) a od ImGui berou jen
@@ -125,10 +125,20 @@ float ImGuiUi::lineRowHeight() const {
 
 // ====== popupy, modal, tahlo =====================================================================
 
-void ImGuiUi::openPopup(const char* id) { ImGui::OpenPopup(popupName(id).c_str()); }
+void ImGuiUi::openPopup(const char* id) {
+    popup_anchor_ = last_box_;                    // widget, ktery popup otevrel (tlacitko nabidky)
+    ImGui::OpenPopup(popupName(id).c_str());
+}
 
 bool ImGuiUi::beginPopup(const char* id) {
     finishCanvases();
+    // Popup se otevira u kurzoru mysi. Kdyz mys v okne neni (otevreni z kodu, beh bez obsluhy),
+    // postavi se pod widget, ktery ho otevrel - zarovnany k te strane okna, kde je vic mista.
+    if (!ImGui::IsMousePosValid() && !popup_anchor_.empty()) {
+        const bool right_side = popup_anchor_.cx() > ImGui::GetIO().DisplaySize.x * 0.5f;
+        ImGui::SetNextWindowPos(ImVec2(right_side ? popup_anchor_.right() : popup_anchor_.x, popup_anchor_.bottom() + S(4.f)), ImGuiCond_Appearing,
+                                ImVec2(right_side ? 1.f : 0.f, 0.f));
+    }
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(8.f), S(8.f)));
     const bool open = ImGui::BeginPopup(popupName(id).c_str(), ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
@@ -546,8 +556,6 @@ view::Response ImGuiUi::sliderCore(const char* id, const char* label, float& val
         draw_list->AddRectFilled(lo, hi, styled(fill), radius);
         draw_list->PopClipRect();
     }
-    const float grab_x = std::clamp(fill_x, lo.x + S(1.5f), hi.x - S(1.5f));
-    draw_list->AddRectFilled(ImVec2(grab_x - S(1.5f), lo.y + S(3.f)), ImVec2(grab_x + S(1.5f), hi.y - S(3.f)), styled(core.accent), S(1.5f));
     draw_list->AddRect(lo, hi, styledRgb(p.hair, hovered || active ? 1.f : 0.8f), radius);
     if (core.changed_mark) draw_list->AddCircleFilled(ImVec2(lo.x + S(5.f), lo.y + S(5.f)), S(2.5f), styled(core.accent));
 
@@ -555,7 +563,15 @@ view::Response ImGuiUi::sliderCore(const char* id, const char* label, float& val
     if (core.integer) std::snprintf(text, sizeof text, core.format ? core.format : "%d", static_cast<int>(std::lround(value)));
     else std::snprintf(text, sizeof text, core.format ? core.format : "%.2f", static_cast<double>(value));
     const ImVec2 text_size = ImGui::CalcTextSize(text);
-    draw_list->AddText(ImVec2(lo.x + (width - text_size.x) * 0.5f, lo.y + (height - text_size.y) * 0.5f), ImGui::GetColorU32(ImGuiCol_Text), text);
+    const float text_x = lo.x + (width - text_size.x) * 0.5f;
+    // Jezdec: tenka svisla carka na konci vyplne. Kdyby prochazel cislem hodnoty, nekresli se -
+    // polohu ukazuje konec vyplne a cislo zustane citelne.
+    const float grab_x = std::clamp(fill_x, lo.x + S(1.5f), hi.x - S(1.5f));
+    const bool crosses_text = grab_x > text_x - S(4.f) && grab_x < text_x + text_size.x + S(4.f);
+    if (!crosses_text) {
+        draw_list->AddRectFilled(ImVec2(grab_x - S(1.5f), lo.y + S(3.f)), ImVec2(grab_x + S(1.5f), hi.y - S(3.f)), styled(core.accent), S(1.5f));
+    }
+    draw_list->AddText(ImVec2(text_x, lo.y + (height - text_size.y) * 0.5f), ImGui::GetColorU32(ImGuiCol_Text), text);
 
     // Popisek vpravo od posuvniku (jako u ostatnich poli).
     const char* shown = label ? tr(label) : "";

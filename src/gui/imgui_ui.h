@@ -225,6 +225,7 @@ private:
         int     next = 0;
     };
     ListState                list_;
+    view::Box                popup_anchor_;               // widget, ktery naposledy otevrel popup
     int                      ended_modal_level_ = -1;     // uroven modalu ukonceneho v tomto snimku (closePopup po endModal)
     bool                     multiline_active_ = false;   // v tomto snimku se pise do viceradkoveho pole
 };

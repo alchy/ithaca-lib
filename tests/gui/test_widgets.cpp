@@ -1,6 +1,6 @@
 // @component gui-tests
 // @purpose   Test widgetu doplnenych v M7 pres vstriknuty vstup bez okna: popup, modal, tahlo, ikony, chipy, zalozky, kroky, posuvniky, seznamy, prohlizec slozek, meritko, sluzby okna.
-// @depends   gui, view, io
+// @depends   gui, view
 // @thread    gui
 //
 // Kazdy widget lezi na pevnem miste (place / box), test na nej klikne vstriknutou mysi a overi,
