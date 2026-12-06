@@ -6,9 +6,9 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["<b>result.h</b><br/>ErrorCode<br/>errorCodeName()<br/>Error<br/>makeError()<br/>errorText()<br/>value()<br/>take()"]:::c6
-        n_include_ithaca_core_version_h["<b>version.h</b><br/>versionString()<br/>versionMajor()<br/>versionMinor()<br/>versionPatch()"]:::c6
-        n_src_core_version_cpp["<b>version.cpp</b><br/>versionString()"]:::c6
+        n_include_ithaca_core_result_h["<b>result.h</b><br/>ErrorCode<br/>errorCodeName()<br/>Error<br/>makeError()<br/>errorText()<br/>value()<br/>take()"]:::c8
+        n_include_ithaca_core_version_h["<b>version.h</b><br/>versionString()<br/>versionMajor()<br/>versionMinor()<br/>versionPatch()"]:::c8
+        n_src_core_version_cpp["<b>version.cpp</b><br/>versionString()"]:::c8
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
@@ -16,55 +16,65 @@ flowchart LR
         n_src_artifact_artifact_cpp["artifact.cpp"]:::c0
     end
     subgraph n_sg_artifact_tests["artifact-tests"]
-        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c1
+        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c3
+        n_tests_artifact_fixture_set_h["fixture_set.h"]:::c3
     end
     subgraph n_sg_core_tests["core-tests"]
-        n_tests_core_example_core_cpp["example_core.cpp"]:::c7
-        n_tests_core_test_result_cpp["test_result.cpp"]:::c7
-        n_tests_core_test_version_cpp["test_version.cpp"]:::c7
+        n_tests_core_example_core_cpp["example_core.cpp"]:::c9
+        n_tests_core_test_result_cpp["test_result.cpp"]:::c9
+        n_tests_core_test_version_cpp["test_version.cpp"]:::c9
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_service_h["service.h"]:::c9
+        n_include_ithaca_hooks_service_h["service.h"]:::c11
     end
     subgraph n_sg_hooks_tests["hooks-tests"]
-        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c10
+        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c12
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c11
-        n_include_ithaca_io_image_h["image.h"]:::c11
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c11
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c11
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c11
+        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c13
+        n_include_ithaca_io_hash_h["hash.h"]:::c13
+        n_include_ithaca_io_image_h["image.h"]:::c13
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c13
+        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c13
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c13
+        n_include_ithaca_io_prefs_h["prefs.h"]:::c13
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c13
+        n_include_ithaca_io_work_dir_h["work_dir.h"]:::c13
     end
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_io_cpp["example_io.cpp"]:::c12
+        n_tests_io_example_io_cpp["example_io.cpp"]:::c14
+        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c14
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c13
-        n_include_ithaca_log_log_h["log.h"]:::c13
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c15
+        n_include_ithaca_log_log_h["log.h"]:::c15
     end
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c14
-        n_tests_log_example_log_cpp["example_log.cpp"]:::c14
+        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c16
+        n_tests_log_example_log_cpp["example_log.cpp"]:::c16
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c22
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c24
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c27
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c27
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c29
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c29
     end
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["example_util.cpp"]:::c28
+        n_tests_util_example_util_cpp["example_util.cpp"]:::c30
     end
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_core_result_h
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_core_result_h
     n_include_ithaca_hooks_service_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_flat_json_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_io_hash_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_image_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_json_file_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_io_layered_config_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_ndarray_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_io_prefs_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_vfs_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_io_work_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_app_log_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_log_h --> n_include_ithaca_core_result_h
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_core_result_h
@@ -73,12 +83,14 @@ flowchart LR
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
+    n_tests_artifact_fixture_set_h --> n_include_ithaca_core_result_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_result_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_version_h
     n_tests_core_test_result_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_version_cpp --> n_include_ithaca_core_version_h
     n_tests_hooks_test_service_state_cpp --> n_include_ithaca_core_result_h
     n_tests_io_example_io_cpp --> n_include_ithaca_core_result_h
+    n_tests_io_example_settings_cpp --> n_include_ithaca_core_result_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_core_result_h
     n_tests_log_example_log_cpp --> n_include_ithaca_core_result_h
     n_tests_util_example_util_cpp --> n_include_ithaca_core_result_h
@@ -114,6 +126,8 @@ flowchart LR
     classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

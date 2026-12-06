@@ -1,0 +1,4 @@
+# Zavislosti Python modulu ithaca_artifact (python/ithaca_artifact). Nic dalsiho modul nepotrebuje.
+# Instalace do vlastniho .venv:  python3 -m venv .venv && .venv/bin/pip install -r python/requirements.txt
+msgpack>=1.1
+numpy>=2.1

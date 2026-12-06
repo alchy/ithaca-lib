@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator_gui["orchestrator/gui"]
-        n_orchestrator_static_app_js["<b>app.js</b><br/>el()<br/>api()<br/>renderTabs()<br/>fillSelect()<br/>renderToolbar()<br/>renderAddForm()<br/>alertInline()<br/>renderCard()<br/>… +9"]:::c20
+        n_orchestrator_static_app_js["<b>app.js</b><br/>el()<br/>api()<br/>renderTabs()<br/>fillSelect()<br/>renderToolbar()<br/>renderAddForm()<br/>alertInline()<br/>renderCard()<br/>… +9"]:::c22
     end
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -40,6 +40,8 @@ flowchart LR
     classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

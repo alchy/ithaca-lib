@@ -1,0 +1,45 @@
+{
+  "artifact": 1,
+  "format": "ithaca-fixture-derived",
+  "version": 1,
+  "revision": 1,
+  "status": "draft",
+  "updated": "2026-12-06T12:00:00Z",
+  "fingerprint": "r1-31eb2260",
+  "producer": {
+    "app": "ithaca-fixtures",
+    "lib": "fixture",
+    "module": "fixture",
+    "module_version": "1.0.0"
+  },
+  "inputs": [
+    {
+      "fingerprint": "r1-1d082a84",
+      "format": "ithaca-fixture-arrays",
+      "path": "arrays.artifact.json",
+      "revision": 1,
+      "role": "arrays",
+      "version": 2
+    },
+    {
+      "fingerprint": "r3-d4eb64fc",
+      "format": "ithaca-fixture-multi",
+      "path": "multi.artifact.json",
+      "revision": 3,
+      "role": "multi",
+      "version": 1
+    }
+  ],
+  "files": [
+    {
+      "bytes": 84,
+      "fingerprint": "7df68a32",
+      "name": "result",
+      "path": "derived.r1.result.msgpack"
+    }
+  ],
+  "data": {
+    "error_px": 1.8,
+    "points_used": 6
+  }
+}

@@ -169,6 +169,15 @@ Result<Json> decodeBinaryJson(const uint8_t* data, size_t size, BinaryJsonCodec 
 }
 
 Result<Json> readBinaryJson(Vfs& vfs, const std::string& path, BinaryJsonCodec codec, uint64_t max_bytes) {
+    if (codec == BinaryJsonCodec::MessagePack) {
+        // Vlastni ctecka: blok dat jde ze souboru rovnou do ciloveho vektoru (viz msgpack_reader.cpp).
+        std::string why;
+        const std::shared_ptr<IFileHandle> handle = vfs.openRead(path, &why);
+        if (!handle) return makeError(ErrorCode::NotFound, why.empty() ? "cannot open " + path : why);
+        Result<Json> json = readMsgpack(*handle, max_bytes);
+        if (!json.ok()) return makeError(json.error().code, json.error().message + " in " + path);
+        return json;
+    }
     Result<std::vector<uint8_t>> bytes = readAll(vfs, path, max_bytes);
     if (!bytes.ok()) return bytes.error();
     Result<Json> json = decodeBinaryJson(bytes.value().data(), bytes.value().size(), codec);

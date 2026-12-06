@@ -4,8 +4,11 @@
 #include <doctest.h>
 
 #include <ithaca/artifact/artifact.h>
+#include <ithaca/io/hash.h>
 #include <ithaca/io/mem_vfs.h>
 
+#include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -233,4 +236,69 @@ TEST_CASE("freshness: ciste porovnani otisku z hlavicek") {
 
     CHECK(std::string(artifact::freshnessName(Freshness::Stale)) == "stale");
     CHECK(std::string(artifact::stateName(artifact::State::Final)) == "final");
+}
+
+TEST_CASE("hlavicka: otisk obsahu presne podle specifikace (priklad z docs/protocols/artifact-header.md)") {
+    artifact::Header header;
+    header.format = "x";
+    header.version = 1;
+    header.revision = 57;
+    header.data = {{"frames_used", 42}, {"error_px", 1.8}};
+    artifact::FileRef file;
+    file.name = "lid_curves";
+    file.path = "eye.r57.lid_curves.msgpack";
+    file.bytes = 48213;
+    file.fingerprint = "c01a55e0";
+    file.key = "klic do otisku nevstupuje";
+    header.files.push_back(file);
+
+    const std::string text = "lid_curves\nc01a55e0\n48213\n{\"error_px\":1.8,\"frames_used\":42}";
+    CHECK(text.size() == 59u);
+    CHECK(artifact::contentFingerprint(header) == "r57-" + io::hashText(text));
+    CHECK(artifact::contentFingerprint(header) == "r57-e685b503");   // stejnou hodnotu ma test v Pythonu
+
+    // Do otisku nevstupuje format, verze, stav, cas, puvodce ani vstupy.
+    artifact::Header other = header;
+    other.format = "y";
+    other.version = 9;
+    other.status = artifact::State::Final;
+    other.updated = "2026-12-06T10:21:44Z";
+    other.producer.module = "eye";
+    other.inputs.push_back({"tracking", "ithaca-head-tracking", 1, "../t.artifact.json", 17, "r17-77a0e4d2"});
+    CHECK(artifact::contentFingerprint(other) == artifact::contentFingerprint(header));
+
+    // Poradi priloh je poradi v hlavicce (neradi se); revize je soucasti otisku.
+    artifact::FileRef first;
+    first.name = "z";
+    first.bytes = 3;
+    first.fingerprint = "0000000a";
+    header.files.insert(header.files.begin(), first);
+    CHECK(artifact::contentFingerprint(header) ==
+          "r57-" + io::hashText("z\n0000000a\n3\nlid_curves\nc01a55e0\n48213\n{\"error_px\":1.8,\"frames_used\":42}"));
+    header.revision = 58;
+    CHECK(artifact::contentFingerprint(header).rfind("r58-", 0) == 0);
+}
+
+TEST_CASE("hlavicka: otisk spocitany pri zapisu = otisk spocitany z textu hlavicky (cisla, retezce, razeni)") {
+    io::MemVfs vfs;
+    artifact::Header header;
+    header.format = "ithaca-numbers";
+    header.version = 1;
+    header.data["floats"] = {0.1, 1e15, 1e16, 5e-324, 1.7976931348623157e308, -0.0, 100.0, 1.0 / 3.0, 2.5e-10, 123456.789};
+    header.data["ints"] = {0, -1, std::numeric_limits<uint64_t>::max(), std::numeric_limits<int64_t>::min()};
+    header.data["text"] = "\xc5\xbelu\xc5\xa5 \"x\" \\ \n\t\x01";
+    header.data["Z"] = {{"b", io::Json::array()}, {"a", io::Json::object()}};
+    const Result<artifact::Header> written = artifact::write(vfs, "/p/n.artifact.json", header);
+    REQUIRE(written.ok());
+    const Result<artifact::Header> read = artifact::readHeader(vfs, "/p/n.artifact.json");
+    REQUIRE(read.ok());
+    CHECK(read.value().fingerprint == written.value().fingerprint);
+    CHECK(artifact::contentFingerprint(read.value()) == written.value().fingerprint);
+    CHECK(io::canonicalJson(read.value().data) == io::canonicalJson(header.data));
+    CHECK(artifact::validate(vfs, "/p/n.artifact.json").ok());
+    // Text hlavicky: hlavni pole v pevnem poradi, odsazeni 2 mezery, na konci novy radek.
+    const std::string text = vfs.text("/p/n.artifact.json");
+    CHECK(text.rfind("{\n  \"artifact\": 1,\n  \"format\": \"ithaca-numbers\",\n  \"version\": 1,\n  \"revision\": 1,\n  \"status\": \"draft\",\n", 0) == 0);
+    CHECK(text.find("\n  \"data\": {\n    \"Z\": {\n      \"a\": {},\n      \"b\": []\n    },\n    \"floats\": [\n      0.1,\n      1e+15,\n") != std::string::npos);
+    CHECK(text.substr(text.size() - 6) == "  }\n}\n");
 }

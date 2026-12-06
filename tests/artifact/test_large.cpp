@@ -104,9 +104,10 @@ TEST_CASE("velka priloha: platno 4096 x 4096 RGBA projde zapisem, kontrolou i ct
         // Zapis: jedna kopie dat (+ beh testu). Kontrola: nic navic (cte po 1 MiB).
         CHECK(after_write < kBytes * 2);
         CHECK(after_validate < after_write + 16 * 1024 * 1024);
-        // Cteni: soubor v pameti + dekodovany blok, ktery pri rustu docasne drzi starou i novou
-        // kopii. Strop 5x velikost dat odhali regresi typu "pole cisel misto binarniho bloku"
-        // (to by bylo 16x).
-        CHECK(after_read < kBytes * 5);
+        // Cteni: blok dat se cte ze souboru rovnou do ciloveho vektoru (io::readMsgpack), zadna
+        // mezikopie prilohy. Nejvyssi stav procesu proto zustava pod dvojnasobkem velikosti dat
+        // (drive 4x: soubor v pameti + stara a nova kopie rostouciho vektoru).
+        CHECK(after_read < kBytes * 2);
+        CHECK(after_read < after_write + 16 * 1024 * 1024);
     }
 }

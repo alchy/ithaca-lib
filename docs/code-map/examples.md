@@ -6,13 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_examples["examples"]
-        n_examples_ithaca_artifact_main_cpp["<b>main.cpp</b><br/>main()<br/>args()"]:::c8
+        n_examples_ithaca_artifact_main_cpp["<b>main.cpp</b><br/>main()<br/>args()"]:::c10
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_inspect_h["inspect.h"]:::c0
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c11
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c13
     end
     n_examples_ithaca_artifact_main_cpp --> n_include_ithaca_artifact_inspect_h
     n_examples_ithaca_artifact_main_cpp --> n_include_ithaca_io_native_vfs_h
@@ -48,6 +48,8 @@ flowchart LR
     classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

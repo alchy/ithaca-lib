@@ -5,6 +5,7 @@
 #include <ithaca/artifact/inspect.h>
 
 #include <ithaca/artifact/artifact.h>
+#include <ithaca/io/hash.h>
 #include <ithaca/io/ndarray.h>
 
 namespace ithaca::artifact {
@@ -95,7 +96,7 @@ int runCli(const std::vector<std::string>& args, io::Vfs& vfs, std::string& out,
             err += "error: " + errorText(description.error()) + "\n";
             return 1;
         }
-        out += io::dumpJson(description.value(), 2) + "\n";
+        out += io::canonicalJson(description.value(), 2) + "\n";
         return 0;
     }
     if (command == "header") {
@@ -104,7 +105,7 @@ int runCli(const std::vector<std::string>& args, io::Vfs& vfs, std::string& out,
             err += "error: " + errorText(header.error()) + "\n";
             return 1;
         }
-        out += io::dumpJson(headerToJson(header.value()), 2) + "\n";
+        out += io::canonicalJson(headerToJson(header.value()), 2) + "\n";
         return 0;
     }
     if (command == "verify") {

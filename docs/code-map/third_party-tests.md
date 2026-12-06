@@ -6,13 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_third_party_tests["third_party-tests"]
-        n_tests_third_party_test_eigen_cpp["<b>test_eigen.cpp</b><br/>b()"]:::c24
-        n_tests_third_party_test_gui_window_cpp["<b>test_gui_window.cpp</b><br/>requestOpenGl33Core()<br/>createHiddenWindow()<br/>canOpenWindow()<br/>main()<br/>context()"]:::c24
-        n_tests_third_party_test_json_cpp["<b>test_json.cpp</b>"]:::c24
-        n_tests_third_party_test_miniaudio_cpp["<b>test_miniaudio.cpp</b>"]:::c24
-        n_tests_third_party_test_pocketfft_cpp["<b>test_pocketfft.cpp</b><br/>signal()<br/>spectrum()"]:::c24
-        n_tests_third_party_test_rtmidi_cpp["<b>test_rtmidi.cpp</b>"]:::c24
-        n_tests_third_party_test_stb_cpp["<b>test_stb.cpp</b><br/>appendToVector()<br/>pixels()<br/>round_trip()"]:::c24
+        n_tests_third_party_test_eigen_cpp["<b>test_eigen.cpp</b><br/>b()"]:::c26
+        n_tests_third_party_test_gui_window_cpp["<b>test_gui_window.cpp</b><br/>requestOpenGl33Core()<br/>createHiddenWindow()<br/>canOpenWindow()<br/>main()<br/>context()"]:::c26
+        n_tests_third_party_test_json_cpp["<b>test_json.cpp</b>"]:::c26
+        n_tests_third_party_test_miniaudio_cpp["<b>test_miniaudio.cpp</b>"]:::c26
+        n_tests_third_party_test_pocketfft_cpp["<b>test_pocketfft.cpp</b><br/>signal()<br/>spectrum()"]:::c26
+        n_tests_third_party_test_rtmidi_cpp["<b>test_rtmidi.cpp</b>"]:::c26
+        n_tests_third_party_test_stb_cpp["<b>test_stb.cpp</b><br/>appendToVector()<br/>pixels()<br/>round_trip()"]:::c26
     end
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -46,6 +46,8 @@ flowchart LR
     classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

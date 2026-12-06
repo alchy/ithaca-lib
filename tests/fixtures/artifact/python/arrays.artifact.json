@@ -1,0 +1,27 @@
+{
+  "artifact": 1,
+  "format": "ithaca-fixture-arrays",
+  "version": 2,
+  "revision": 1,
+  "status": "draft",
+  "updated": "2026-12-06T12:00:00Z",
+  "fingerprint": "r1-1d082a84",
+  "producer": {
+    "app": "ithaca-fixtures",
+    "lib": "fixture",
+    "module": "fixture",
+    "module_version": "1.0.0"
+  },
+  "inputs": [],
+  "files": [
+    {
+      "bytes": 1930,
+      "fingerprint": "6d7a4e7f",
+      "name": "all",
+      "path": "arrays.r1.all.msgpack"
+    }
+  ],
+  "data": {
+    "arrays": 12
+  }
+}

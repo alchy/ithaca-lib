@@ -6,44 +6,48 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_artifact["artifact"]
-        n_include_ithaca_artifact_artifact_h["<b>artifact.h</b><br/>ArtifactType<br/>InputRef<br/>FileRef<br/>Producer<br/>Header<br/>parseHeader()<br/>headerToJson()<br/>readHeader()<br/>… +13"]:::c0
+        n_include_ithaca_artifact_artifact_h["<b>artifact.h</b><br/>ArtifactType<br/>InputRef<br/>FileRef<br/>Producer<br/>Header<br/>parseHeader()<br/>headerToJson()<br/>contentFingerprint()<br/>… +14"]:::c0
         n_include_ithaca_artifact_inspect_h["<b>inspect.h</b><br/>summarizeJson()<br/>describe()<br/>runCli()"]:::c0
         n_include_ithaca_artifact_throttled_writer_h["<b>throttled_writer.h</b><br/>ThrottledWriter<br/>offer()<br/>tick()<br/>flush()<br/>flushFinal()<br/>writeNow()<br/>due()"]:::c0
-        n_include_ithaca_artifact_watcher_h["<b>watcher.h</b><br/>Change<br/>Watcher<br/>Watcher()<br/>watch()<br/>unwatch()<br/>poll()<br/>scanNow()<br/>Watched<br/>… +2"]:::c0
-        n_src_artifact_artifact_cpp["<b>artifact.cpp</b><br/>hex8()<br/>baseName()<br/>isSafeName()<br/>isSafeExtension()<br/>isPlainFileName()<br/>revisionFromFileName()<br/>folderOf()<br/>findFile()<br/>… +32"]:::c0
+        n_include_ithaca_artifact_watcher_h["<b>watcher.h</b><br/>Change<br/>Watcher<br/>watch()<br/>unwatch()<br/>poll()<br/>scanNow()<br/>Watched<br/>scanPath()<br/>… +2"]:::c0
+        n_src_artifact_artifact_cpp["<b>artifact.cpp</b><br/>baseName()<br/>isSafeName()<br/>isSafeExtension()<br/>isPlainFileName()<br/>revisionFromFileName()<br/>folderOf()<br/>findFile()<br/>fileOnDisk()<br/>… +29"]:::c0
         n_src_artifact_inspect_cpp["<b>inspect.cpp</b><br/>summarizeJson()<br/>describe()<br/>runCli()"]:::c0
         n_src_artifact_throttled_writer_cpp["<b>throttled_writer.cpp</b><br/>steadyNowMs()<br/>ThrottledWriter::due()<br/>ThrottledWriter::writeNow()<br/>okStatus()<br/>ThrottledWriter::offer()<br/>tick()<br/>ThrottledWriter::tick()<br/>flush()<br/>… +3"]:::c0
-        n_src_artifact_watcher_cpp["<b>watcher.cpp</b><br/>vfs_()<br/>Watcher::watch()<br/>Watcher::unwatch()<br/>lock()<br/>Watcher::poll()<br/>Watcher::pushLocked()<br/>Watcher::scanNow()<br/>scan_lock()<br/>… +1"]:::c0
+        n_src_artifact_watcher_cpp["<b>watcher.cpp</b><br/>steadyNowMs()<br/>vfs_()<br/>Watcher::watch()<br/>Watcher::unwatch()<br/>lock()<br/>Watcher::poll()<br/>Watcher::pushLocked()<br/>Watcher::scanNow()<br/>… +3"]:::c0
     end
     subgraph n_sg_artifact_tests["artifact-tests"]
-        n_tests_artifact_bench_codecs_cpp["bench_codecs.cpp"]:::c1
-        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c1
-        n_tests_artifact_test_concurrency_cpp["test_concurrency.cpp"]:::c1
-        n_tests_artifact_test_header_cpp["test_header.cpp"]:::c1
-        n_tests_artifact_test_inspect_cpp["test_inspect.cpp"]:::c1
-        n_tests_artifact_test_large_cpp["test_large.cpp"]:::c1
-        n_tests_artifact_test_throttled_writer_cpp["test_throttled_writer.cpp"]:::c1
-        n_tests_artifact_test_watcher_cpp["test_watcher.cpp"]:::c1
-        n_tests_artifact_test_write_cpp["test_write.cpp"]:::c1
+        n_tests_artifact_bench_codecs_cpp["bench_codecs.cpp"]:::c3
+        n_tests_artifact_cross_peer_cpp["cross_peer.cpp"]:::c3
+        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c3
+        n_tests_artifact_fixture_set_h["fixture_set.h"]:::c3
+        n_tests_artifact_test_concurrency_cpp["test_concurrency.cpp"]:::c3
+        n_tests_artifact_test_fixtures_cpp["test_fixtures.cpp"]:::c3
+        n_tests_artifact_test_header_cpp["test_header.cpp"]:::c3
+        n_tests_artifact_test_inspect_cpp["test_inspect.cpp"]:::c3
+        n_tests_artifact_test_large_cpp["test_large.cpp"]:::c3
+        n_tests_artifact_test_throttled_writer_cpp["test_throttled_writer.cpp"]:::c3
+        n_tests_artifact_test_watcher_cpp["test_watcher.cpp"]:::c3
+        n_tests_artifact_test_write_cpp["test_write.cpp"]:::c3
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c6
-        n_include_ithaca_core_version_h["version.h"]:::c6
+        n_include_ithaca_core_result_h["result.h"]:::c8
+        n_include_ithaca_core_version_h["version.h"]:::c8
     end
     subgraph n_sg_examples["examples"]
-        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c8
+        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c10
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c11
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c11
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c11
+        n_include_ithaca_io_hash_h["hash.h"]:::c13
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c13
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c13
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c13
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c13
+        n_include_ithaca_log_log_h["log.h"]:::c15
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c27
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c27
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c29
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c29
     end
     n_examples_ithaca_artifact_main_cpp --> n_include_ithaca_artifact_inspect_h
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_core_result_h
@@ -56,20 +60,26 @@ flowchart LR
     n_include_ithaca_artifact_watcher_h --> n_include_ithaca_artifact_artifact_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_artifact_artifact_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
+    n_src_artifact_artifact_cpp --> n_include_ithaca_io_hash_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_util_crc32_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_util_iso_time_h
     n_src_artifact_inspect_cpp --> n_include_ithaca_artifact_artifact_h
     n_src_artifact_inspect_cpp --> n_include_ithaca_artifact_inspect_h
+    n_src_artifact_inspect_cpp --> n_include_ithaca_io_hash_h
     n_src_artifact_inspect_cpp --> n_include_ithaca_io_ndarray_h
     n_src_artifact_throttled_writer_cpp --> n_include_ithaca_artifact_throttled_writer_h
     n_src_artifact_throttled_writer_cpp --> n_include_ithaca_log_log_h
     n_src_artifact_watcher_cpp --> n_include_ithaca_artifact_watcher_h
     n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_artifact_cross_peer_cpp --> n_include_ithaca_artifact_artifact_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_artifact_artifact_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_artifact_throttled_writer_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_artifact_watcher_h
+    n_tests_artifact_fixture_set_h --> n_include_ithaca_artifact_artifact_h
     n_tests_artifact_test_concurrency_cpp --> n_include_ithaca_artifact_artifact_h
     n_tests_artifact_test_concurrency_cpp --> n_include_ithaca_artifact_watcher_h
+    n_tests_artifact_test_fixtures_cpp --> n_include_ithaca_artifact_artifact_h
+    n_tests_artifact_test_fixtures_cpp --> n_include_ithaca_artifact_inspect_h
     n_tests_artifact_test_header_cpp --> n_include_ithaca_artifact_artifact_h
     n_tests_artifact_test_inspect_cpp --> n_include_ithaca_artifact_artifact_h
     n_tests_artifact_test_inspect_cpp --> n_include_ithaca_artifact_inspect_h
@@ -110,16 +120,18 @@ flowchart LR
     classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/artifact/artifact.h` | Normalizovany soubor mezi moduly: mala hlavicka JSON + prilohy, atomicky zapis, konzistentni cteni. | core, io | worker | `ArtifactType`, `InputRef`, `FileRef`, `Producer`, `Header`, `parseHeader()`, `headerToJson()`, `readHeader()`, `checkType()`, `Attachment`, `OpenFile`, `Snapshot`, `find()`, `open()`, `validate()`, `Freshness`, `CurrentInput`, `freshness()`, `makeInputRef()`, `stateName()`, `freshnessName()` |
+| `include/ithaca/artifact/artifact.h` | Normalizovany soubor mezi moduly: mala hlavicka JSON + prilohy, atomicky zapis, konzistentni cteni. | core, io | worker | `ArtifactType`, `InputRef`, `FileRef`, `Producer`, `Header`, `parseHeader()`, `headerToJson()`, `contentFingerprint()`, `readHeader()`, `checkType()`, `Attachment`, `OpenFile`, `Snapshot`, `find()`, `open()`, `validate()`, `Freshness`, `CurrentInput`, `freshness()`, `makeInputRef()`, `stateName()`, `freshnessName()` |
 | `include/ithaca/artifact/inspect.h` | Citelny vypis artefaktu (hlavicka + shrnuti priloh) a logika nastroje prikazove radky ithaca-artifact. | core, io | worker | `summarizeJson()`, `describe()`, `runCli()` |
 | `include/ithaca/artifact/throttled_writer.h` | Omezeni cetnosti prubezneho zapisu artefaktu: nejvys jednou za interval, posledni stav se zapise vzdy. | – | worker | `ThrottledWriter`, `offer()`, `tick()`, `flush()`, `flushFinal()`, `writeNow()`, `due()` |
-| `include/ithaca/artifact/watcher.h` | Sledovani zmen artefaktu: pracovni vlakno se pta na hlavicky, GUI si zmeny jen vyzveda. | – | any | `Change`, `Watcher`, `Watcher()`, `watch()`, `unwatch()`, `poll()`, `scanNow()`, `Watched`, `threadMain()`, `pushLocked()` |
-| `src/artifact/artifact.cpp` | Hlavicka artefaktu (rozbor, zapis), atomicky zapis revize s prilohami, konzistentni cteni, kontrola. | core, util | worker | `hex8()`, `baseName()`, `isSafeName()`, `isSafeExtension()`, `isPlainFileName()`, `revisionFromFileName()`, `folderOf()`, `findFile()`, `fileOnDisk()`, `contentFingerprint()`, `crcOfHandle()`, `chunk()`, `FingerprintWriter`, `write()`, `writeAt()`, `commit()`, `fingerprint()`, `readString()`, `okStatus()`, `readUnsigned()`, `readInt()`, `readObjectArray()`, `parseHeaderJson()`, `parseHeader()`, `headerToJson()`, `headerText()`, `readHeader()`, `checkType()`, `jsonAttachment()`, `bytesAttachment()`, `Snapshot::find()`, `open()`, `makeError()`, `readAttachmentBytes()`, `bytes()`, `readJsonAttachment()`, `validate()`, `freshness()`, `makeInputRef()`, `freshnessName()` |
+| `include/ithaca/artifact/watcher.h` | Sledovani zmen artefaktu: pracovni vlakno se pta na hlavicky, GUI si zmeny jen vyzveda. | – | any | `Change`, `Watcher`, `watch()`, `unwatch()`, `poll()`, `scanNow()`, `Watched`, `scanPath()`, `threadMain()`, `pushLocked()` |
+| `src/artifact/artifact.cpp` | Hlavicka artefaktu (rozbor, zapis), atomicky zapis revize s prilohami, konzistentni cteni, kontrola. | core, io, util | worker | `baseName()`, `isSafeName()`, `isSafeExtension()`, `isPlainFileName()`, `revisionFromFileName()`, `folderOf()`, `findFile()`, `fileOnDisk()`, `FingerprintWriter`, `write()`, `writeAt()`, `commit()`, `fingerprint()`, `readString()`, `okStatus()`, `readUnsigned()`, `readInt()`, `readObjectArray()`, `parseHeaderJson()`, `contentFingerprint()`, `parseHeader()`, `headerToJson()`, `headerText()`, `readHeader()`, `checkType()`, `jsonAttachment()`, `bytesAttachment()`, `Snapshot::find()`, `open()`, `makeError()`, `readAttachmentBytes()`, `bytes()`, `readJsonAttachment()`, `validate()`, `freshness()`, `makeInputRef()`, `freshnessName()` |
 | `src/artifact/inspect.cpp` | Shrnuti obsahu artefaktu pro cloveka a prikazy dump / header / verify. | io | worker | `summarizeJson()`, `describe()`, `runCli()` |
 | `src/artifact/throttled_writer.cpp` | ThrottledWriter: zapis artefaktu nejvys jednou za interval, s odlozenim posledniho stavu. | log | worker | `steadyNowMs()`, `ThrottledWriter::due()`, `ThrottledWriter::writeNow()`, `okStatus()`, `ThrottledWriter::offer()`, `tick()`, `ThrottledWriter::tick()`, `flush()`, `ThrottledWriter::flush()`, `ThrottledWriter::flushFinal()`, `writeNow()` |
-| `src/artifact/watcher.cpp` | Watcher: pracovni vlakno cte hlavicky sledovanych artefaktu a zmeny radi do fronty. | – | worker | `vfs_()`, `Watcher::watch()`, `Watcher::unwatch()`, `lock()`, `Watcher::poll()`, `Watcher::pushLocked()`, `Watcher::scanNow()`, `scan_lock()`, `Watcher::threadMain()` |
+| `src/artifact/watcher.cpp` | Watcher: pracovni vlakno cte hlavicky sledovanych artefaktu a zmeny radi do fronty. | – | worker | `steadyNowMs()`, `vfs_()`, `Watcher::watch()`, `Watcher::unwatch()`, `lock()`, `Watcher::poll()`, `Watcher::pushLocked()`, `Watcher::scanNow()`, `scan_lock()`, `Watcher::scanPath()`, `Watcher::threadMain()` |

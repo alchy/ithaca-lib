@@ -1,14 +1,14 @@
 // @component artifact
 // @purpose   Hlavicka artefaktu (rozbor, zapis), atomicky zapis revize s prilohami, konzistentni cteni, kontrola.
-// @depends   core, util
+// @depends   core, io, util
 // @thread    worker
 #include <ithaca/artifact/artifact.h>
 
 #include <ithaca/core/version.h>
+#include <ithaca/io/hash.h>
 #include <ithaca/util/crc32.h>
 #include <ithaca/util/iso_time.h>
 
-#include <cstdio>
 #include <optional>
 #include <set>
 #include <utility>
@@ -19,17 +19,8 @@ namespace {
 
 // Kolikrat open() zkusi hlavicku precist znovu, kdyz mu zapisovatel uklidil prilohy pod rukama.
 constexpr int kOpenAttempts = 8;
-// Velikost bloku pri pocitani otisku prilohy (pamet nezavisi na velikosti souboru).
-constexpr size_t kChunkBytes = 1024 * 1024;
 
 // ---- drobne pomucky ---------------------------------------------------------------------------
-
-// CRC-32 jako 8 hexadecimalnich znaku.
-std::string hex8(uint32_t value) {
-    char text[9];
-    std::snprintf(text, sizeof text, "%08x", static_cast<unsigned>(value));
-    return text;
-}
 
 // Zaklad jmen priloh: "eye.artifact.json" -> "eye", "eye.json" -> "eye", jinak cele jmeno.
 std::string baseName(const std::string& filename) {
@@ -103,33 +94,6 @@ bool fileOnDisk(io::Vfs& vfs, const std::string& folder, const FileRef& file) {
     return stat.kind == io::FileKind::File && stat.size == file.bytes;
 }
 
-// Otisk obsahu artefaktu: z otisku priloh a z pole data (viz docs/api/artifact.md).
-std::string contentFingerprint(const Header& header) {
-    uint32_t crc = 0;
-    for (const FileRef& file : header.files) {
-        const std::string line = file.name + "\n" + file.fingerprint + "\n" + std::to_string(file.bytes) + "\n";
-        crc = util::crc32Update(crc, line.data(), line.size());
-    }
-    const std::string data = io::dumpJson(header.data, -1);
-    crc = util::crc32Update(crc, data.data(), data.size());
-    return "r" + std::to_string(header.revision) + "-" + hex8(crc);
-}
-
-// CRC-32 celeho souboru, cteno po castech.
-bool crcOfHandle(const io::IFileHandle& handle, uint32_t& out) {
-    std::vector<uint8_t> chunk(static_cast<size_t>(std::min<uint64_t>(kChunkBytes, handle.size())));
-    uint32_t crc = 0;
-    uint64_t offset = 0;
-    while (offset < handle.size()) {
-        const size_t take = static_cast<size_t>(std::min<uint64_t>(chunk.size(), handle.size() - offset));
-        if (!handle.readAt(offset, chunk.data(), take)) return false;
-        crc = util::crc32Update(crc, chunk.data(), take);
-        offset += take;
-    }
-    out = crc;
-    return true;
-}
-
 // Obal zapisovace prilohy: pocita otisk obsahu prubezne, behem zapisu.
 class FingerprintWriter final : public io::IFileWriter {
 public:
@@ -169,7 +133,7 @@ public:
             return true;
         }
         const std::shared_ptr<io::IFileHandle> handle = inner_.readBack();
-        return handle != nullptr && crcOfHandle(*handle, out);
+        return handle != nullptr && io::crcOfHandle(*handle, out);
     }
 
 private:
@@ -320,6 +284,18 @@ Status parseHeaderJson(const io::Json& json, Header& header) {
 
 // ---- hlavicka -------------------------------------------------------------------------------
 
+std::string contentFingerprint(const Header& header) {
+    // Zavazny postup: docs/protocols/artifact-header.md, oddil "Otisky".
+    uint32_t crc = 0;
+    for (const FileRef& file : header.files) {
+        const std::string line = file.name + "\n" + file.fingerprint + "\n" + std::to_string(file.bytes) + "\n";
+        crc = util::crc32Update(crc, line.data(), line.size());
+    }
+    const std::string data = io::canonicalJson(header.data.is_object() ? header.data : io::Json::object());
+    crc = util::crc32Update(crc, data.data(), data.size());
+    return "r" + std::to_string(header.revision) + "-" + io::hashHex(crc);
+}
+
 Result<Header> parseHeader(std::string_view text) {
     Result<io::Json> json = io::parseJson(text);
     if (!json.ok()) return formatError("the file is not valid JSON");
@@ -363,16 +339,22 @@ io::Json headerToJson(const Header& header) {
 
 namespace {
 
-// Text hlavicky pro soubor. io::Json radi klice abecedne; hlavicka se ale cte i ocima, proto
-// se hlavni pole vypisi v pevnem poradi (ordered_json drzi poradi vlozeni), odsazeni 2 mezery.
+// Text hlavicky pro soubor. Hlavni pole v pevnem poradi (hlavicka se cte i ocima), uvnitr
+// kanonicky JSON s odsazenim 2 mezery (io/hash.h) - stejny text vyda i Python modul.
 std::string headerText(const Header& header) {
-    const io::Json sorted = headerToJson(header);
-    nlohmann::ordered_json ordered;
+    const io::Json json = headerToJson(header);
+    std::string text = "{";
+    bool first = true;
     for (const char* key : {"artifact", "format", "version", "revision", "status", "updated", "fingerprint",
                             "producer", "inputs", "files", "data"}) {
-        ordered[key] = sorted[key];
+        // Vnorene radky hodnoty se odsadi o uroven hlavniho objektu.
+        std::string value = io::canonicalJson(json[key], 2);
+        for (size_t at = value.find('\n'); at != std::string::npos; at = value.find('\n', at + 3)) value.insert(at + 1, "  ");
+        text += first ? "\n" : ",\n";
+        first = false;
+        text += std::string("  \"") + key + "\": " + value;
     }
-    return ordered.dump(2, ' ', false, nlohmann::ordered_json::error_handler_t::replace) + "\n";
+    return text + "\n}\n";
 }
 
 }  // namespace
@@ -435,7 +417,7 @@ Result<Header> write(io::Vfs& vfs, const std::string& path, Header header, const
     if (header.format.empty()) return makeError(ErrorCode::InvalidArgument, "artifact format is empty");
     if (header.version < 1) return makeError(ErrorCode::InvalidArgument, "artifact format version must be 1 or more");
     if (!header.data.is_object()) return makeError(ErrorCode::InvalidArgument, "artifact data must be a JSON object");
-    if (io::dumpJson(header.data, -1).size() > kHeaderSizeLimit / 2) {
+    if (io::canonicalJson(header.data).size() > kHeaderSizeLimit / 2) {
         return makeError(ErrorCode::InvalidArgument, "artifact data is too large for the header, move it to an attachment");
     }
     std::set<std::string> names;
@@ -499,7 +481,7 @@ Result<Header> write(io::Vfs& vfs, const std::string& path, Header header, const
             return makeError(ErrorCode::Io, "cannot write attachment " + file.path);
         }
         file.bytes = writer->size();
-        file.fingerprint = hex8(crc);
+        file.fingerprint = io::hashHex(crc);
 
         // Stejny obsah jako minule: novy soubor se zahodi a hlavicka odkaze na stary.
         if (old != nullptr && old->fingerprint == file.fingerprint && old->bytes == file.bytes && fileOnDisk(vfs, folder, *old)) {
@@ -604,6 +586,12 @@ Result<io::Json> readJsonAttachment(const Snapshot& snapshot, std::string_view n
     if (!io::binaryJsonCodecFromPath(file->ref.path, codec)) {
         return makeError(ErrorCode::Unsupported, "attachment " + file->ref.path + " is not binary JSON");
     }
+    if (codec == io::BinaryJsonCodec::MessagePack) {
+        // Primo ze souboru: blok dat se cte rovnou do ciloveho vektoru (zadna mezikopie prilohy).
+        Result<io::Json> direct = io::readMsgpack(*file->handle, max_bytes);
+        if (!direct.ok()) return makeError(direct.error().code, direct.error().message + " in attachment " + file->ref.path);
+        return direct;
+    }
     Result<std::vector<uint8_t>> bytes = readAttachmentBytes(snapshot, name, max_bytes);
     if (!bytes.ok()) return bytes.error();
     Result<io::Json> json = io::decodeBinaryJson(bytes.value().data(), bytes.value().size(), codec);
@@ -623,9 +611,9 @@ Status validate(io::Vfs& vfs, const std::string& path, const ArtifactType* expec
     }
     for (const OpenFile& file : snapshot.value().files) {
         uint32_t crc = 0;
-        if (!crcOfHandle(*file.handle, crc)) return makeError(ErrorCode::Io, "cannot read attachment " + file.ref.path);
-        if (hex8(crc) != file.ref.fingerprint) {
-            return makeError(ErrorCode::Format, "attachment " + file.ref.path + " is damaged: fingerprint " + hex8(crc) +
+        if (!io::crcOfHandle(*file.handle, crc)) return makeError(ErrorCode::Io, "cannot read attachment " + file.ref.path);
+        if (io::hashHex(crc) != file.ref.fingerprint) {
+            return makeError(ErrorCode::Format, "attachment " + file.ref.path + " is damaged: fingerprint " + io::hashHex(crc) +
                                                     ", the header says " + file.ref.fingerprint);
         }
     }

@@ -80,8 +80,15 @@ Status encodeBinaryJson(const Json& json, IFileWriter& writer, BinaryJsonCodec c
 // Vlakno: libovolne mimo RT. Chyba: Format (poskozena nebo zkracena data).
 Result<Json> decodeBinaryJson(const uint8_t* data, size_t size, BinaryJsonCodec codec = kDefaultBinaryJsonCodec);
 
-// Nacte a dekoduje soubor binarniho JSON. Vlakno: libovolne mimo audio a GUI.
-// Chyby: NotFound, InvalidArgument (vetsi nez max_bytes), Io, Format.
+// Precte MessagePack primo z otevreneho souboru. Binarni blok se cte jednim ctenim rovnou do
+// ciloveho vektoru - nejvyssi spotreba pameti je velikost dat (dekodovani z pameti pres
+// decodeBinaryJson potrebuje kratkodobe az ctyrnasobek). Vysledek je stejny jako u decodeBinaryJson.
+// Vlakno: libovolne mimo audio a GUI. Chyby: InvalidArgument (soubor vetsi nez max_bytes), Io,
+// Format (poskozena nebo zkracena data, vnoreni hlubsi nez 200, data za koncem hodnoty).
+Result<Json> readMsgpack(const IFileHandle& handle, uint64_t max_bytes = kBinaryJsonReadLimit);
+
+// Nacte a dekoduje soubor binarniho JSON (MessagePack pres readMsgpack, bez mezikopie souboru).
+// Vlakno: libovolne mimo audio a GUI. Chyby: NotFound, InvalidArgument (vetsi nez max_bytes), Io, Format.
 Result<Json> readBinaryJson(Vfs& vfs, const std::string& path, BinaryJsonCodec codec = kDefaultBinaryJsonCodec,
                             uint64_t max_bytes = kBinaryJsonReadLimit);
 

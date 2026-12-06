@@ -6,26 +6,39 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_io_cpp["<b>example_io.cpp</b><br/>io::savePng()<br/>loadPoints()<br/>temp()"]:::c12
-        n_tests_io_io_test_dir_h["<b>io_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()"]:::c12
-        n_tests_io_test_file_handle_cpp["<b>test_file_handle.cpp</b><br/>makePatternFile()<br/>out()<br/>dir()<br/>reader()"]:::c12
-        n_tests_io_test_flat_json_cpp["<b>test_flat_json.cpp</b>"]:::c12
-        n_tests_io_test_image_cpp["<b>test_image.cpp</b><br/>gradient()<br/>appendToVector()<br/>dir()"]:::c12
-        n_tests_io_test_json_cpp["<b>test_json.cpp</b><br/>sampleDocument()<br/>values()"]:::c12
-        n_tests_io_test_vfs_cpp["<b>test_vfs.cpp</b><br/>checkVfsContract()<br/>dir()"]:::c12
+        n_tests_io_example_io_cpp["<b>example_io.cpp</b><br/>io::savePng()<br/>loadPoints()<br/>temp()"]:::c14
+        n_tests_io_example_settings_cpp["<b>example_settings.cpp</b><br/>AppSettings<br/>recent()<br/>saveSettings()<br/>io::savePrefsFile()<br/>temp()"]:::c14
+        n_tests_io_io_test_dir_h["<b>io_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()"]:::c14
+        n_tests_io_test_file_handle_cpp["<b>test_file_handle.cpp</b><br/>makePatternFile()<br/>out()<br/>dir()<br/>reader()"]:::c14
+        n_tests_io_test_flat_json_cpp["<b>test_flat_json.cpp</b>"]:::c14
+        n_tests_io_test_hash_cpp["<b>test_hash.cpp</b><br/>setCommaLocale()<br/>random()"]:::c14
+        n_tests_io_test_image_cpp["<b>test_image.cpp</b><br/>gradient()<br/>appendToVector()<br/>dir()"]:::c14
+        n_tests_io_test_json_cpp["<b>test_json.cpp</b><br/>sampleDocument()<br/>values()"]:::c14
+        n_tests_io_test_layered_config_cpp["<b>test_layered_config.cpp</b><br/>setEnv()"]:::c14
+        n_tests_io_test_msgpack_reader_cpp["<b>test_msgpack_reader.cpp</b><br/>readDirect()<br/>io::readMsgpack()<br/>checkSameAsReference()<br/>sampleDocument()"]:::c14
+        n_tests_io_test_prefs_cpp["<b>test_prefs.cpp</b><br/>dirsFor()<br/>dir()<br/>recent()<br/>read_back()<br/>none()"]:::c14
+        n_tests_io_test_vfs_cpp["<b>test_vfs.cpp</b><br/>checkVfsContract()<br/>dir()"]:::c14
+        n_tests_io_test_work_dir_cpp["<b>test_work_dir.cpp</b><br/>dir()"]:::c14
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c6
+        n_include_ithaca_core_result_h["result.h"]:::c8
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_file_handle_h["file_handle.h"]:::c11
-        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c11
-        n_include_ithaca_io_image_h["image.h"]:::c11
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c11
-        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c11
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c11
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c11
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c11
+        n_include_ithaca_io_file_handle_h["file_handle.h"]:::c13
+        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c13
+        n_include_ithaca_io_hash_h["hash.h"]:::c13
+        n_include_ithaca_io_image_h["image.h"]:::c13
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c13
+        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c13
+        n_include_ithaca_io_mem_vfs_h["mem_vfs.h"]:::c13
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c13
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c13
+        n_include_ithaca_io_prefs_h["prefs.h"]:::c13
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c13
+        n_include_ithaca_io_work_dir_h["work_dir.h"]:::c13
+    end
+    subgraph n_sg_util["util"]
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c29
     end
     n_tests_io_example_io_cpp --> n_include_ithaca_core_result_h
     n_tests_io_example_io_cpp --> n_include_ithaca_io_image_h
@@ -35,11 +48,22 @@ flowchart LR
     n_tests_io_example_io_cpp --> n_include_ithaca_io_ndarray_h
     n_tests_io_example_io_cpp --> n_include_ithaca_io_vfs_h
     n_tests_io_example_io_cpp --> n_tests_io_io_test_dir_h
+    n_tests_io_example_settings_cpp --> n_include_ithaca_core_result_h
+    n_tests_io_example_settings_cpp --> n_include_ithaca_io_flat_json_h
+    n_tests_io_example_settings_cpp --> n_include_ithaca_io_layered_config_h
+    n_tests_io_example_settings_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_io_example_settings_cpp --> n_include_ithaca_io_prefs_h
+    n_tests_io_example_settings_cpp --> n_include_ithaca_io_vfs_h
+    n_tests_io_example_settings_cpp --> n_include_ithaca_io_work_dir_h
+    n_tests_io_example_settings_cpp --> n_include_ithaca_util_config_dir_h
+    n_tests_io_example_settings_cpp --> n_tests_io_io_test_dir_h
     n_tests_io_test_file_handle_cpp --> n_include_ithaca_io_file_handle_h
     n_tests_io_test_file_handle_cpp --> n_tests_io_io_test_dir_h
     n_tests_io_test_flat_json_cpp --> n_include_ithaca_io_flat_json_h
     n_tests_io_test_flat_json_cpp --> n_include_ithaca_io_json_file_h
     n_tests_io_test_flat_json_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_io_test_hash_cpp --> n_include_ithaca_io_hash_h
+    n_tests_io_test_hash_cpp --> n_include_ithaca_io_mem_vfs_h
     n_tests_io_test_image_cpp --> n_include_ithaca_io_image_h
     n_tests_io_test_image_cpp --> n_include_ithaca_io_mem_vfs_h
     n_tests_io_test_image_cpp --> n_include_ithaca_io_native_vfs_h
@@ -47,10 +71,24 @@ flowchart LR
     n_tests_io_test_json_cpp --> n_include_ithaca_io_json_file_h
     n_tests_io_test_json_cpp --> n_include_ithaca_io_mem_vfs_h
     n_tests_io_test_json_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_io_test_layered_config_cpp --> n_include_ithaca_io_flat_json_h
+    n_tests_io_test_layered_config_cpp --> n_include_ithaca_io_layered_config_h
+    n_tests_io_test_layered_config_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_io_test_msgpack_reader_cpp --> n_include_ithaca_io_json_file_h
+    n_tests_io_test_msgpack_reader_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_io_test_msgpack_reader_cpp --> n_include_ithaca_io_ndarray_h
+    n_tests_io_test_prefs_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_io_test_prefs_cpp --> n_include_ithaca_io_prefs_h
+    n_tests_io_test_prefs_cpp --> n_include_ithaca_util_config_dir_h
+    n_tests_io_test_prefs_cpp --> n_tests_io_io_test_dir_h
     n_tests_io_test_vfs_cpp --> n_include_ithaca_io_mem_vfs_h
     n_tests_io_test_vfs_cpp --> n_include_ithaca_io_native_vfs_h
     n_tests_io_test_vfs_cpp --> n_include_ithaca_io_vfs_h
     n_tests_io_test_vfs_cpp --> n_tests_io_io_test_dir_h
+    n_tests_io_test_work_dir_cpp --> n_include_ithaca_io_mem_vfs_h
+    n_tests_io_test_work_dir_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_io_test_work_dir_cpp --> n_include_ithaca_io_work_dir_h
+    n_tests_io_test_work_dir_cpp --> n_tests_io_io_test_dir_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -83,15 +121,23 @@ flowchart LR
     classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/io/example_io.cpp` | Prekladany priklad ze stranky docs/api/io.md (kod mezi znackami je v dokumentaci). | io, core | – | `io::savePng()`, `loadPoints()`, `temp()` |
+| `tests/io/example_settings.cpp` | Prekladany priklad ze stranky docs/api/io.md: konfigurace, predvolby a pracovni slozka aplikace (kod mezi znackami je v dokumentaci). | io, core, util | – | `AppSettings`, `recent()`, `saveSettings()`, `io::savePrefsFile()`, `temp()` |
 | `tests/io/io_test_dir.h` | Docasna slozka pro testy io: jedinecna pro proces i volani, po testu se smaze. | – | – | `processId()`, `_getpid()`, `TempDir`, `TempDir()` |
 | `tests/io/test_file_handle.cpp` | Test IFileHandle: pozicovane cteni, soubeh vlaken, postupne cteni, soubor vetsi nez 4 GB. | io | – | `makePatternFile()`, `out()`, `dir()`, `reader()` |
 | `tests/io/test_flat_json.cpp` | Test plocheho JSON: tolerantni cteni, escapovani, zapis v poradi pridani, atomicke ulozeni. | io | – | – |
+| `tests/io/test_hash.cpp` | Test otisku (CRC-32 bloku a souboru) a kanonickeho JSON: zapis cisel, razeni klicu, nezavislost na jazyku systemu. | io | – | `setCommaLocale()`, `random()` |
 | `tests/io/test_image.cpp` | Test obrazku: PNG tam a zpet ve trech formatech, dekodovani JPG, poskozena data, chyby. | io | – | `gradient()`, `appendToVector()`, `dir()` |
 | `tests/io/test_json.cpp` | Test JSON: text tam a zpet, tri binarni kodeky, poskozena a zkracena data, ciselna pole. | io | – | `sampleDocument()`, `values()` |
+| `tests/io/test_layered_config.cpp` | Test vrstvene konfigurace: poradi vrstev (vychozi, uzivatel, prostredi, prikazova radka), zapis uzivatelske vrstvy, cteni cisel. | io | – | `setEnv()` |
+| `tests/io/test_msgpack_reader.cpp` | Test vlastni ctecky MessagePacku: stejny vysledek jako dekoder nlohmann/json pro vsechny tvary hodnot, kazde zkraceni a poskozeny vstup. | io | – | `readDirect()`, `io::readMsgpack()`, `checkSameAsReference()`, `sampleDocument()` |
+| `tests/io/test_prefs.cpp` | Test predvoleb aplikace: soubor <app>.prefs.json ve spolecne slozce, vychozi hodnoty, seznam nedavnych polozek, dve aplikace vedle sebe. | io, util | – | `dirsFor()`, `dir()`, `recent()`, `read_back()`, `none()` |
 | `tests/io/test_vfs.cpp` | Test portu Vfs: nativni adapter i MemVfs proti stejnemu kontraktu, atomicky zapis, pomocne funkce. | io | – | `checkVfsContract()`, `dir()` |
+| `tests/io/test_work_dir.cpp` | Test pracovni slozky nastroje: cesta, zalozeni se znackou, vycisteni jen oznacene slozky (na disku i v pameti). | io | – | `dir()` |

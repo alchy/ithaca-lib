@@ -15,14 +15,17 @@ Modul svůj výstup průběžně přepisuje, navazující modul sleduje změnu. 
 - **`ThrottledWriter`** – omezení četnosti průběžného zápisu (výchozí odstup 2 s);
 - **`Watcher`** – sledování změn na pracovním vlákně (dotaz jednou za 500 ms);
 - **aktuálnost** výstupu vůči vstupům čistě z hlaviček, **úplnou kontrolu** otisků a nástroj
-  příkazové řádky `ithaca-artifact`.
+  příkazové řádky `ithaca-artifact`;
+- **Python modul `ithaca_artifact`** se stejnou obálkou – artefakty smí psát C++ i Python
+  (viz [Python modul](#python-modul-ithaca_artifact)).
 
 Banka `.ithaca` hudebních modulů artefaktem není (rozhodnutí O13).
 
 ## Závislosti
 
-- `io` (`Vfs`, `IFileHandle`, `IFileWriter`, `Json`, binární JSON), `core` (`Result`, verze knihovny),
-  `util` (`crc32`, `nowIso`), `log` (jediné varování: zánik `ThrottledWriter` s nezapsaným stavem).
+- `io` (`Vfs`, `IFileHandle`, `IFileWriter`, `Json`, binární JSON, `io/hash.h` – otisk a kanonický JSON),
+  `core` (`Result`, verze knihovny), `util` (`crc32`, `nowIso`), `log` (jediné varování: zánik
+  `ThrottledWriter` s nezapsaným stavem).
 - `ithaca::json` veřejně: `Header::data` je `io::Json`.
 - Vlákna (`Threads::Threads`) pro pracovní vlákno `Watcher`.
 
@@ -33,7 +36,7 @@ Nic z `artifact` není RT-bezpečné.
 | Část | Vlákno |
 |---|---|
 | `readHeader`, `open`, `write`, `validate`, `readJsonAttachment`, `readAttachmentBytes`, `describe`, `runCli` | libovolné **mimo audio a GUI** (čtou a píšou disk) |
-| `parseHeader`, `headerToJson`, `checkType`, `freshness`, `makeInputRef`, `summarizeJson` | libovolné mimo RT (jen paměť) |
+| `parseHeader`, `headerToJson`, `contentFingerprint`, `checkType`, `freshness`, `makeInputRef`, `summarizeJson` | libovolné mimo RT (jen paměť) |
 | `ThrottledWriter` | **jedno vlákno** – vlákno služby modulu; objekt není pro souběžné volání |
 | `Watcher::watch`, `unwatch`, `poll` | libovolné, **i GUI**: jen krátký zámek fronty, nikdy nečekají na disk |
 | `Watcher::scanNow` | libovolné mimo audio a GUI (čte disk na volajícím vlákně) |
@@ -46,7 +49,7 @@ libovolně mnoho, i v jiných procesech.
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/artifact/artifact.h` | `Header`, `State`, `InputRef`, `FileRef`, `Producer`, `ArtifactType`; `readHeader`, `parseHeader`, `headerToJson`, `checkType`; `Attachment`, `jsonAttachment`, `bytesAttachment`, `write`; `Snapshot`, `open`, `readJsonAttachment`, `readAttachmentBytes`; `validate`; `Freshness`, `CurrentInput`, `freshness`, `makeInputRef` |
+| `ithaca/artifact/artifact.h` | `Header`, `State`, `InputRef`, `FileRef`, `Producer`, `ArtifactType`; `readHeader`, `parseHeader`, `headerToJson`, `contentFingerprint`, `checkType`; `Attachment`, `jsonAttachment`, `bytesAttachment`, `write`; `Snapshot`, `open`, `readJsonAttachment`, `readAttachmentBytes`; `validate`; `Freshness`, `CurrentInput`, `freshness`, `makeInputRef` |
 | `ithaca/artifact/throttled_writer.h` | `ThrottledWriter` – `offer`, `tick`, `flush`, `flushFinal` |
 | `ithaca/artifact/watcher.h` | `Watcher`, `Change`, `ChangeKind` |
 | `ithaca/artifact/inspect.h` | `describe`, `summarizeJson`, `runCli` (logika nástroje `ithaca-artifact`) |
@@ -102,8 +105,14 @@ Jméno přílohy je `<základ>.r<revize>.<jméno><přípona>`; základ je jméno
 | `data` | malá metadata modulu (objekt; doporučený strop 64 kB, tvrdý strop hlavičky 1 MiB) | modul |
 
 **Otisky počítá zapisovatel při zápisu.** Otisk přílohy je CRC-32 jejích bajtů, počítaný průběžně
-během zápisu (žádné druhé čtení). Otisk hlavičky je CRC-32 z otisků a velikostí příloh a z pole
-`data`, s číslem revize vpředu. Čtenář otisky jen porovnává jako řetězce.
+během zápisu (žádné druhé čtení). Otisk hlavičky (`contentFingerprint`) je CRC-32 z jmen, otisků a
+velikostí příloh a z **kanonického JSON** pole `data` (`io::canonicalJson`), s číslem revize vpředu.
+Čtenář otisky jen porovnává jako řetězce. Přesný postup – takový, aby podle něj šla napsat další
+implementace – je v [`protocols/artifact-header.md`](../protocols/artifact-header.md), kap. 4 a 5.
+Stejný otisk veřejně nabízí `io/hash.h` (`hashBytes`, `hashFile`, `hashJson`).
+
+Text hlavičky na disku je kanonický JSON s odsazením 2 mezery a poli v pořadí příkladu výše – C++ i
+Python tak ze stejného obsahu zapíší bajtově stejný soubor (až na čas `updated`).
 
 ### Atomický zápis – `artifact::write`
 
@@ -137,7 +146,10 @@ Důsledky:
 
 Testy: pořadí zápisů (`MemVfs::commitLog`), selhání každého jednotlivého přejmenování
 (`MemVfs::setCommitHook`), čtení uprostřed zápisu, přesně načasovaný zapisovatel mezi čtením hlavičky
-a příloh a souběh zapisovatele se třemi čtenáři přes skutečné soubory (200 kol).
+a příloh a souběh zapisovatele se třemi čtenáři přes skutečné soubory (200 kol). Mezi implementacemi:
+`test_artifact_cross_python_writer` (zapisuje Python, čte C++) a `test_artifact_cross_cpp_writer`
+(naopak) – dva procesy nad skutečnými soubory, čtenář musí načíst nejméně 100 shodných stavů ze 100
+různých revizí a u každého ověří, že hlavička i všechny tři přílohy jsou z téhož kola.
 
 ### Čtení
 
@@ -145,7 +157,9 @@ a příloh a souběh zapisovatele se třemi čtenáři přes skutečné soubory 
 - `checkType(header, {format, version_min, version_max})` – jiný formát nebo neznámá verze je chyba
   `Format` s textem, například `artifact 'ithaca-eye-fit' has format version 3, this program reads versions 1 to 2`.
 - `open` → `Snapshot` (hlavička + otevřené přílohy jedné revize); `readJsonAttachment` dekóduje přílohu
-  s binárním JSON (kodek podle přípony), `readAttachmentBytes` vrátí bajty.
+  s binárním JSON (kodek podle přípony), `readAttachmentBytes` vrátí bajty. Příloha MessagePack se čte
+  **přímo ze souboru** (`io::readMsgpack`): blok dat jde jedním čtením rovnou do cílového vektoru, takže
+  paměť je velikost dat, ne její násobek.
 - `validate` – úplná kontrola: velikosti a otisky příloh (čte po 1 MiB), otisk hlavičky, volitelně typ.
 
 ### Aktuálnost – `artifact::freshness`
@@ -176,7 +190,8 @@ falešné). Při chybě zápisu zůstává stav odložený a příští `tick()`
 
 ### `artifact::Watcher`
 
-Vlastní pracovní vlákno jednou za **500 ms** přečte hlavičky sledovaných artefaktů; žádné systémové
+Vlastní pracovní vlákno se jednou za **500 ms** zeptá na sledované artefakty (jedno `stat` na soubor;
+hlavičku čte jen při změně – viz níže); žádné systémové
 notifikace, stejné chování na macOS i Windows. `poll(change)` jen vyzvedne změnu z fronty – smí se
 volat z GUI vlákna a nikdy nečeká na disk.
 
@@ -187,13 +202,20 @@ volat z GUI vlákna a nikdy nečeká na disk.
 | `Invalid` | hlavička nejde přečíst – poškozený soubor (`Change::error`) |
 
 Každý stav se ohlásí jednou. Více změn mezi dvěma vyzvednutími se sloučí do posledního stavu (fronta
-drží nejvýš jednu změnu na cestu). Hlavička se čte při každém dotazu celá (kolem 15 µs); porovnání
-velikosti a času změny souboru se záměrně nepoužívá – dvě revize mají často stejnou velikost a čas
-souboru může být hrubý.
+drží nejvýš jednu změnu na cestu).
+
+**Dotaz je jedno `stat`.** Watcher si pamatuje velikost a čas změny souboru hlavičky z posledního
+čtení (stat se bere *před* čtením) a hlavičku čte, jen když se jedno z toho změnilo. Dvě revize
+hlavičky ale mívají stejnou velikost a čas souboru může být hrubý (staré souborové systémy 1 až 2 s),
+proto se po každé změně hlavička čte při každém dotazu ještě **3 s** (`Watcher::kSettleMs`) – změna
+zapsaná ve stejném „tiku“ času se tak nepřehlédne. Sledovaný artefakt, který se nemění, tedy po 3 s
+nestojí žádné čtení. Hodiny jde dosadit (třetí parametr konstruktoru; testy používají falešné).
 
 ### Nástroj `ithaca-artifact`
 
 Zdroj `examples/ithaca-artifact/`, program `build/examples/ithaca-artifact/ithaca-artifact`.
+Totéž v Pythonu: `python -m ithaca_artifact dump|header|verify <soubor>` – stejný výstup bajt po bajtu
+(hlídá test nad společnými soubory) a stejné návratové kódy.
 
 ```
 ithaca-artifact dump <soubor>     čitelný JSON: hlavička + shrnutí příloh
@@ -202,37 +224,41 @@ ithaca-artifact verify <soubor>   úplná kontrola otisků a velikostí
 ```
 
 `dump` velká data nevypisuje: číselné pole nahradí `{"$array": {"dtype", "shape", "bytes"}}`, binární
-blok `{"$binary": počet}`, dlouhé seznamy zkrátí. Návratový kód: 0 v pořádku, 1 artefakt nejde
+blok `{"$binary": počet}`, dlouhé seznamy zkrátí. Výstup je kanonický JSON s odsazením (klíče seřazené). Návratový kód: 0 v pořádku, 1 artefakt nejde
 přečíst nebo neprošel kontrolou, 2 špatné použití.
 
 ### Měření kodeků binárního JSON
 
 Program `build/tests/artifact/ithaca_bench_codecs` (není v `ctest`). Mac s Apple M4 Pro, sestavení
 Release, soubory v dočasné složce přes `nativeVfs()`, medián ze tří běhů, čtení z diskové mezipaměti.
-Data nejsou komprimovaná, takže velikost je u všech kodeků stejná (režie desítek bajtů).
+Data nejsou komprimovaná, takže velikost je u všech kodeků stejná (režie desítek bajtů). Sloupec
+„Čtení“ u MessagePacku je vlastní čtečka `io::readMsgpack` (M2b; **jeden běh**, ne medián); v závorce
+původní dekodér nlohmann. Totéž platí pro řádek `open` + `readJsonAttachment` v druhé tabulce.
 
 | Data | Kodek | Velikost [MiB] | Zápis [ms] | Čtení [ms] | Binární blok po čtení |
 |---|---|---|---|---|---|
-| síť 50 tis. vrcholů (vrcholy, normály, UV, 100 tis. trojúhelníků) | MessagePack | 2,68 | 2,2 | 5,8 | ano |
+| síť 50 tis. vrcholů (vrcholy, normály, UV, 100 tis. trojúhelníků) | MessagePack | 2,68 | 2,2 | 0,2 (5,8) | ano |
 | | CBOR | 2,68 | 2,2 | 6,3 | ano |
 | | BJData | 2,68 | 2,8 | 68,0 | **ne – pole čísel** |
-| pole 10 000 × 68 × 2 float32 | MessagePack | 5,19 | 4,1 | 11,1 | ano |
+| pole 10 000 × 68 × 2 float32 | MessagePack | 5,19 | 4,1 | 0,2 (11,1) | ano |
 | | CBOR | 5,19 | 4,4 | 11,1 | ano |
 | | BJData | 5,19 | 4,4 | 160,8 | **ne – pole čísel** |
-| plátno RGBA 4096 × 4096 uint8 | MessagePack | 64,00 | 54,1 | 141,0 | ano |
+| plátno RGBA 4096 × 4096 uint8 | MessagePack | 64,00 | 54,1 | 5,8 (141,0) | ano |
 | | CBOR | 64,00 | 65,4 | 140,1 | ano |
 | | BJData | 64,00 | 54,1 | 1 689,9 | **ne – pole čísel** |
 
 Závěr:
 
-- **MessagePack a CBOR jsou rovnocenné** (rozdíly jsou v šumu měření). Výchozí zůstává **MessagePack**;
-  CBOR je plnohodnotná náhrada změnou jedné konstanty.
+- **MessagePack a CBOR jsou při zápisu rovnocenné** (rozdíly jsou v šumu měření). Výchozí zůstává
+  **MessagePack**; od M2b ho knihovna čte vlastní čtečkou (20–30× rychleji a bez mezikopie) a píše ho
+  i Python modul. CBOR jde dál číst i psát (dekodérem nlohmann), ale jen v C++.
 - **BJData je s nlohmann/json 3.11.3 nevhodný**: binární blok zapíše jako typované pole a při čtení
   z něj udělá pole čísel – čtení je 12–15× pomalejší, v paměti 16 B na prvek (plátno 64 MiB zabere
   přes 1 GiB; jeho čtení se proto měří jen s přepínačem `--bjdata-canvas`) a `arrayFromJson` takový
   objekt odmítne.
-- Čtení je 2,5× pomalejší než zápis, protože dekodér nlohmann kopíruje blok bajt po bajtu. Kdyby to
-  vadilo, řešením je vlastní čtení bloku, ne jiný kodek.
+- Dekodér nlohmann kopíruje blok bajt po bajtu do rostoucího vektoru (čtení 2,5× pomalejší než zápis,
+  paměť až 4× velikosti dat). Proto má MessagePack vlastní čtečku `io::readMsgpack`: blok čte jedním
+  čtením ze souboru rovnou do vektoru přesné velikosti.
 
 **Cena průběžného zápisu velkého plátna (otázka O14):**
 
@@ -240,14 +266,16 @@ Závěr:
 |---|---|
 | `artifact::write`, plátno se změnilo (kódování + otisk + zápis + přejmenování) | 80,5 |
 | `artifact::write`, plátno se nezměnilo (stejný klíč obsahu, příloha se nepíše) | 0,22 |
-| `artifact::readHeader` (to, co dělá `Watcher` dvakrát za sekundu) | 0,014 |
-| `artifact::open` + `readJsonAttachment` (navazující modul načte plátno) | 144,3 |
+| `artifact::readHeader` (to, co dělá `Watcher` po změně souboru; beze změny jen `stat`) | 0,014 |
+| `artifact::open` + `readJsonAttachment` (navazující modul načte plátno) | 7,0 (před M2b 144,3) |
 | `artifact::validate` (přepočet otisku 64 MiB) | 32,7 |
 
-Přepsat celé plátno jednou za 2 s tedy stojí asi 80 ms na straně zapisovatele a 145 ms na straně
-čtenáře – kolem 11 % jednoho jádra při nepřetržitých změnách a 32 MiB/s zápisu na disk. Odstup 2 s
-je s tím v pořádku. Paměť: zápis jednu kopii dat (blok se do JSON přesouvá a kodek píše rovnou do
-souboru), čtení krátkodobě asi čtyřnásobek (258 MiB pro 64 MiB). Co měření **nepokrývá**: skutečný
+Přepsat celé plátno jednou za 2 s tedy stojí asi 80 ms na straně zapisovatele a 7 ms na straně
+čtenáře – kolem 4 % jednoho jádra při nepřetržitých změnách a 32 MiB/s zápisu na disk. Odstup 2 s
+je s tím v pořádku. Paměť (nejvyšší stav procesu v testu `test_artifact_large`, data 64 MiB): po
+zápisu 65 MiB (blok se do JSON přesouvá a kodek píše rovnou do souboru), po úplné kontrole 67 MiB, po
+čtení **67 MiB** – před M2b 258 MiB (soubor v paměti + stará a nová kopie rostoucího vektoru). Test
+hlídá strop 2× velikosti dat. Co měření **nepokrývá**: skutečný
 (studený) disk, nahrání textury do grafické karty a Windows. Když se plátno nemění, zápis nestojí nic –
 modul má proto přílohám dávat klíč obsahu.
 
@@ -269,12 +297,146 @@ modul má proto přílohám dávat klíč obsahu.
 - `validate`: `Format` s popisem – `attachment … is damaged: fingerprint …, the header says …` nebo
   `artifact header was changed after writing`.
 - `readJsonAttachment`: `NotFound` (taková příloha není), `Unsupported` (přípona není binární JSON),
-  `Format` (poškozená data).
+  `Format` (poškozená nebo zkrácená data, vnoření hlubší než 200 úrovní, data za koncem hodnoty).
+- Pole `data` s NaN nebo nekonečnem: C++ je do textu hlavičky zapíše jako `null` (JSON je neumí) a
+  stejně je počítá do otisku; po přečtení jsou `null`. Python `write` takovou hodnotu odmítne.
+  Do `data` taková čísla nepatří – patří do přílohy.
 - `Watcher` chyby nevrací: nečitelná hlavička je změna `Invalid`.
 - Poškozená hlavička zápisu nebrání: `write` odvodí číslo revize ze jmen příloh ve složce a artefakt
   přepíše platnou revizí.
 - Windows: smazání přílohy, kterou má čtenář otevřenou, může selhat – úklid chybu ignoruje a zkusí to
   při příštím zápisu. **Na Windows to zatím nikdo nespustil.**
+
+## Python modul `ithaca_artifact`
+
+Moduly psané v Pythonu (oko, ústa) vydávají normalizovaný soubor **samy**, bez C++. Modul
+`python/ithaca_artifact/` je čistý Python (závislosti jen `msgpack` a `numpy`, viz
+`python/requirements.txt`) a čte i píše **stejné soubory** jako C++: stejná hlavička, stejné pořadí
+zápisu (přílohy → hlavička → úklid), stejné otisky a stejné bajty příloh. Závazný popis formátu je
+[`protocols/artifact-header.md`](../protocols/artifact-header.md).
+
+Použití: přidat složku `python/` do `PYTHONPATH` (nebo ji zkopírovat do `.venv` aplikace) a
+`import ithaca_artifact`.
+
+| C++ | Python | Poznámka |
+|---|---|---|
+| `artifact::Header`, `Producer`, `InputRef`, `FileRef` | `Header`, `Producer`, `InputRef`, `FileRef` | datové třídy; `status` je `DRAFT` / `FINAL` |
+| `readHeader`, `parseHeader`, `headerToJson`, `contentFingerprint` | `read_header`, `parse_header`, `header_to_json`, `content_fingerprint` | |
+| `checkType(header, {format, min, max})` | `check_type(header, format, min, max)` | stejný text chyby |
+| `write(vfs, path, header, attachments)` | `write(path, header, attachments)` | vrací zapsanou hlavičku; předaný objekt nemění |
+| `jsonAttachment`, `bytesAttachment` | `json_attachment`, `bytes_attachment` | `json_attachment` bere i pole `numpy` |
+| `open` → `Snapshot` | `open_artifact` → `Snapshot` | v Pythonu se zavírá (`with`) |
+| `readJsonAttachment`, `readAttachmentBytes` | `read_json_attachment(…, arrays=True)`, `read_attachment_bytes` | `arrays=True` vrátí pole `numpy` bez kopie dat |
+| `validate` | `validate` | |
+| `freshness`, `makeInputRef` | `freshness`, `make_input_ref` | výsledek `MISSING` / `FRESH` / `STALE` / `INVALID` |
+| `ThrottledWriter` (`offer`, `tick`, `flush`, `flushFinal`) | `ThrottledWriter` (`offer`, `tick`, `flush`, `flush_final`) | |
+| `Watcher` (`watch`, `unwatch`, `poll`, `scanNow`) | `Watcher` (`watch`, `unwatch`, `poll`, `scan_now`, `close`) | `poll()` vrací změnu nebo `None` |
+| `io::arrayToJson`, `io::arrayFromJson` | `array_to_json`, `array_from_json`, `decode_arrays` | pole `numpy` ↔ `{dtype, shape, data}` |
+| `io::hashBytes`, `io::hashFile`, `io::canonicalJson` | `hash_bytes`, `hash_file`, `canonical_json` | |
+| nástroj `ithaca-artifact` | `python -m ithaca_artifact dump\|header\|verify <soubor>` | stejný výstup i návratový kód |
+
+Chyby jsou výjimka `ArtifactError` s polem `code` (`"NotFound"`, `"Format"`, `"Io"`, `"InvalidArgument"`,
+`"Busy"`, `"Unsupported"` – stejná jména jako `ithaca::ErrorCode`) a anglickým textem.
+
+Rozdíly proti C++:
+
+- Python modul čte a píše jen přílohy **MessagePack** (`.msgpack`); `.cbor` a `.bjdata` jsou `Unsupported`.
+- `write` **odmítne** (`InvalidArgument`) v poli `data` NaN a nekonečno, klíč, který není řetězec, a celé
+  číslo mimo 64 bitů – C++ by takovou hodnotu přečetlo jinak. Skaláry `numpy` převede na čísla.
+- Nemá port `Vfs` (pracuje přímo s diskem) a nemá paměťový souborový systém; testy píší do dočasných složek.
+- Paměť: zápis pole nekopíruje (blok jde z paměti pole rovnou do souboru); čtení přílohy 64 MiB má
+  špičku 2× velikosti dat (soubor v paměti + dekódovaný blok), pole `numpy` pak blok sdílí bez kopie.
+  Naměřeno: zápis plátna 4096 × 4096 RGBA 9,5 ms a 95 MiB, čtení 11,9 ms a 159 MiB (z toho 31 MiB je
+  samotný interpret s `numpy`).
+- Windows: přejmenování přes soubor, který má čtenář právě otevřený, Python zkouší znovu (až 0,5 s);
+  smazání otevřené přílohy při úklidu selže a zkusí se při příštím zápisu. **Na Windows to zatím nikdo nespustil.**
+
+### Příklad v Pythonu
+
+Stejný kód spouští test `test_artifact_python` (`python/tests/test_docs_example.py` ho z této stránky
+vyjme a provede).
+
+```python
+import numpy as np
+
+import ithaca_artifact as ia
+
+
+def write_tracking(path, frames_done, points_xy, final=False):
+    """Modul A: zapise body obliceje. Mala metadata do hlavicky, velka data do prilohy."""
+    header = ia.Header(format="ithaca-head-tracking", version=1, status=ia.FINAL if final else ia.DRAFT)
+    header.producer.module = "tracking"
+    header.producer.app = "ithaca-editor"
+    header.data = {"frames_done": frames_done}
+    # Pole numpy se zapise jako {dtype, shape, data}; stejny soubor precte C++ (io::arrayFromJson).
+    points = ia.json_attachment("points", {"points": np.asarray(points_xy, dtype=np.float32)})
+    return ia.write(path, header, [points])
+
+
+def fit_from_tracking(tracking_path, fit_path):
+    """Modul B: precte vstup z JEDNE revize (i kdyz zapisovatel prave prepisuje) a zapise vystup."""
+    with ia.open_artifact(tracking_path) as snapshot:
+        # Jiny format nebo neznama verze = jasna chyba, ne tichy nesmysl.
+        ia.check_type(snapshot.header, "ithaca-head-tracking", 1, 1)
+        points = ia.read_json_attachment(snapshot, "points", arrays=True)["points"]
+        output = ia.Header(format="ithaca-head-fit", version=1)
+        output.producer.module = "fit"
+        output.status = snapshot.header.status          # draft vstup -> draft vystup
+        output.inputs = [ia.make_input_ref("tracking", tracking_path, snapshot.header)]
+        output.data = {"points_used": int(points.shape[0]), "mean_x": float(points[:, 0].mean())}
+    return ia.write(fit_path, output)
+
+
+def fit_freshness(tracking_path, fit_path):
+    """Je vystup modulu B aktualni? Jen z hlavicek, nic se nepocita."""
+    def header_or_none(path):
+        try:
+            return ia.read_header(path)
+        except ia.ArtifactError:
+            return None
+    return ia.freshness(header_or_none(fit_path), {"tracking": header_or_none(tracking_path)})
+
+
+def example(folder):
+    """Dva moduly spojene JEN souborem; vraci, co se stalo (kontroluje test)."""
+    tracking_path = folder + "/tracking/tracking.artifact.json"
+    fit_path = folder + "/fit/fit.artifact.json"
+    seen = []
+
+    # Modul A prubezne zapisuje: ThrottledWriter ohlida odstup 2 s, posledni stav zapise vzdy.
+    state = {"frames": 0, "points": []}
+
+    def make(header, attachments):
+        header.format = "ithaca-head-tracking"
+        header.version = 1
+        header.producer.module = "tracking"
+        header.data = {"frames_done": state["frames"]}
+        attachments.append(ia.json_attachment("points", {"points": np.array(state["points"], dtype=np.float32)}))
+
+    writer = ia.ThrottledWriter(tracking_path)
+    with ia.Watcher() as watcher:               # modul B sleduje vystup modulu A
+        watcher.watch(tracking_path)
+        for frame in range(1, 6):
+            state["frames"] = frame
+            state["points"].append([float(frame), frame * 0.5])
+            writer.offer(make)                  # prvni nabidka se zapise hned, dalsi se odlozi
+            writer.tick()
+        writer.flush_final(make)                # konec prace: posledni stav, status = final
+
+        watcher.scan_now()                      # (jinak zmenu najde pracovni vlakno do 500 ms)
+        change = watcher.poll()
+        while change is not None:
+            if change.kind == "updated":
+                seen.append(fit_from_tracking(change.path, fit_path))
+            change = watcher.poll()
+
+    return {
+        "tracking": ia.validate(tracking_path),          # uplna kontrola otisku
+        "fit": ia.read_header(fit_path),
+        "fits_written": len(seen),
+        "freshness": fit_freshness(tracking_path, fit_path),
+    }
+```
 
 ## Příklad
 

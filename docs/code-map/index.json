@@ -12,6 +12,16 @@
       "file": "artifact.md"
     },
     {
+      "name": "artifact-python",
+      "title": "artifact-python",
+      "file": "artifact-python.md"
+    },
+    {
+      "name": "artifact-python-tests",
+      "title": "artifact-python-tests",
+      "file": "artifact-python-tests.md"
+    },
+    {
       "name": "artifact-tests",
       "title": "artifact-tests",
       "file": "artifact-tests.md"

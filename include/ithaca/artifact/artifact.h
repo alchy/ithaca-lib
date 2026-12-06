@@ -103,6 +103,12 @@ Result<Header> parseHeader(std::string_view text);
 // Prevede hlavicku na JSON (poradi poli jako v dokumentaci). Vlakno: libovolne mimo RT. Chybu nehlasi.
 io::Json headerToJson(const Header& header);
 
+// Otisk obsahu "r<revize>-<8 hex>" spocitany z hlavicky: z jmen, otisku a velikosti priloh
+// (v poradi header.files) a z kanonickeho JSON pole data (io/hash.h). Zavazny postup je v
+// docs/protocols/artifact-header.md. write() ho uklada do Header::fingerprint, validate()
+// ho prepocitava. Vlakno: libovolne mimo RT. Chybu nehlasi.
+std::string contentFingerprint(const Header& header);
+
 // Precte JEN hlavicku (prilohy neotvira). Vlakno: libovolne mimo audio a GUI.
 // Chyby: NotFound (soubor neni), Io, Format (poskozena nebo prilis velka hlavicka).
 Result<Header> readHeader(io::Vfs& vfs, const std::string& path);
@@ -165,7 +171,9 @@ struct Snapshot {
 // prepisuje artefakt rychleji, nez ho jde otevrit - ani opakovane pokusy neuspely).
 Result<Snapshot> open(io::Vfs& vfs, const std::string& path);
 
-// Nacte prilohu s binarnim JSON (kodek podle pripony souboru). Vlakno: libovolne mimo audio a GUI.
+// Nacte prilohu s binarnim JSON (kodek podle pripony souboru). MessagePack se cte primo ze
+// souboru (io::readMsgpack): pamet = velikost dat, ne jejich nasobek.
+// Vlakno: libovolne mimo audio a GUI.
 // Chyby: NotFound (artefakt takovou prilohu nema), Unsupported (pripona neni binarni JSON),
 // InvalidArgument (priloha vetsi nez max_bytes), Io, Format.
 Result<io::Json> readJsonAttachment(const Snapshot& snapshot, std::string_view name,
