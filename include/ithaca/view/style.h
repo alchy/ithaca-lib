@@ -61,6 +61,7 @@ struct Paint {
     bool  from_data = false;   // true = pouzij `color`, ne `ink`
     Rgba  color{};
 
+    // Vychozi barva: role Text, plna. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
     constexpr Paint() = default;
     // Role z motivu s pruhlednosti. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
     constexpr Paint(Ink role, float opacity = 1.f) : ink(role), alpha(opacity) {}
@@ -97,6 +98,7 @@ struct FontSpec {
     FontWeight weight = FontWeight::Regular;
     float      size_px = 0.f;                    // > 0: presna vyska v logickych bodech (ma prednost pred scale)
 
+    // Vychozi pismo: role Label, zakladni velikost. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
     constexpr FontSpec() = default;
     // Role s volitelnym nasobitelem a rezem; z Font vznika sam (text(..., Font::Body)).
     // Vlakno: libovolne, RT-SAFE. Chybu nehlasi.

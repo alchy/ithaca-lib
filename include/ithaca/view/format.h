@@ -42,6 +42,7 @@ inline std::string fitText(const char* text, float max_width, Measure measure) {
     return shortened + "...";
 }
 
+// Definice funkce format (popis u deklarace vyse). Vlakno: libovolne mimo RT.
 inline std::string format(const char* fmt, ...) {
     if (!fmt) return {};
     char small[256];

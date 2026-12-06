@@ -112,3 +112,26 @@ TEST_CASE("format: kratky i dlouhy text") {
     const std::string long_text(1000, 'x');
     CHECK(format("%s!", long_text.c_str()).size() == 1001);           // delsi nez vnitrni buffer
 }
+
+TEST_CASE("format: zkracovani textu odebira prave jeden znak UTF-8") {
+    // "e s hackem" ma dva bajty (C4 9B). Puvodni kod z legacy odebral za znakem ASCII rovnou dva znaky.
+    std::string text = "a\xC4\x9B" "b";
+    utf8DropLast(text);
+    CHECK(text == "a\xC4\x9B");
+    utf8DropLast(text);
+    CHECK(text == "a");
+    utf8DropLast(text);
+    CHECK(text.empty());
+    utf8DropLast(text);                                               // prazdny text zustane prazdny
+    CHECK(text.empty());
+
+    // 7 bodu na znak: 6 znaku (42 bodu) se do 35 bodu nevejde; zbydou 2 znaky + tri tecky.
+    auto measure = [](const char* s) {
+        int count = 0;
+        for (const char* c = s; *c; ++c) count += (static_cast<unsigned char>(*c) & 0xC0) != 0x80 ? 1 : 0;
+        return 7.f * static_cast<float>(count);
+    };
+    CHECK(fitText("\xC4\x9B" "a\xC4\x9B" "a\xC4\x9B" "a", 35.f, measure) == "\xC4\x9B" "a...");
+    CHECK(fitText("ok", 42.f, measure) == "ok");
+    CHECK(fitText(nullptr, 42.f, measure).empty());
+}

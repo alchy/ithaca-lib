@@ -583,6 +583,7 @@ public:
 // (i zapisujici RecordingUi) zadarmo a testy v nich umi klikat na jednotlive ovladace podle id.
 // ---------------------------------------------------------------------------------------------------
 
+// Vychozi panel parametru (popis u deklarace Ui::paramPanel). Vlakno: GUI. Chybu nehlasi.
 inline ParamPanelEvent Ui::paramPanel(const char* id, hooks::IParamSet& params, Box box, const ParamPanelOptions& options) {
     ParamPanelEvent event;
     const float extra = options.extra_width > 0.f ? options.extra_width : 0.f;
@@ -668,6 +669,7 @@ inline ParamPanelEvent Ui::paramPanel(const char* id, hooks::IParamSet& params, 
     return event;
 }
 
+// Vychozi seznam uloh (popis u deklarace Ui::jobList). Vlakno: GUI. Chybu nehlasi.
 inline JobListAction Ui::jobList(const char* id, const hooks::JobInfo* jobs, int count, Box box) {
     JobListAction action;
     pushId(id);
@@ -717,6 +719,7 @@ inline JobListAction Ui::jobList(const char* id, const hooks::JobInfo* jobs, int
     return action;
 }
 
+// Vychozi odznak uloh (popis u deklarace Ui::jobBadge). Vlakno: GUI. Chybu nehlasi.
 inline Response Ui::jobBadge(const char* id, const hooks::JobInfo* jobs, int count) {
     int running = 0;
     int queued = 0;
@@ -730,6 +733,7 @@ inline Response Ui::jobBadge(const char* id, const hooks::JobInfo* jobs, int cou
     return smallButton(id, label);
 }
 
+// Vychozi ovladani sluzby (popis u deklarace Ui::serviceControls). Vlakno: GUI. Chybu nehlasi.
 inline ServiceAction Ui::serviceControls(const char* id, const hooks::ServiceStatus& status) {
     ServiceAction action = ServiceAction::None;
     const bool alive = status.phase == hooks::ServicePhase::Running || status.phase == hooks::ServicePhase::Waiting;
