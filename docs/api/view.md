@@ -60,7 +60,10 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
   `Ui::lastBox()` a `Ui::lastHovered()` pro texty.
 - **Řetězcová id.** Identita widgetu je `id` (stálé, anglicky, nepřekládá se); popisek `label` je
   zvlášť a implementace ho přeloží (`util/i18n.h`). Úplné id je cesta `panel/skupina/id` složená z
-  panelů a `pushId`.
+  panelů a `pushId`. Text s čísly se překládá **před** dosazením: `format(ui.translate("%d running"),
+  n)` – hotový řetězec „3 running“ už v tabulce překladů není (tak to dělá i `jobBadge`).
+- **`statusBar`** respektuje `place(box)`: tečka a text leží v obdélníku, výška řádku je `box.h` a
+  dlouhý text se zkrátí třemi tečkami na šířku obdélníku; bez `place` leží v toku jako dřív.
 - **Rozmístění.** Buď přesný obdélník z mřížky (`ui.place(box)` před widgetem), nebo tok shora dolů
   (`sameLine()` dá další widget na stejný řádek). `cursorPos()` / `setCursorPos()` dovolují obojí míchat.
 - **`begin*` / `end*`.** `end*` se volá **jen když `begin*` vrátil `true`** – jedno pravidlo pro panel,

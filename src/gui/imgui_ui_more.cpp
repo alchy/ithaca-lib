@@ -1000,16 +1000,28 @@ void ImGuiUi::statusBar(const char* text, view::StatusKind kind) {
         case view::StatusKind::Error: paint = view::Ink::Error; break;
         case view::StatusKind::Busy:  paint = view::Ink::Aqua; break;
     }
-    const float row = lineRowHeight();
-    const ImVec2 pos = ImGui::GetCursorScreenPos();
+    float row = lineRowHeight();
+    ImVec2 pos = ImGui::GetCursorScreenPos();
+    float max_width = -1.f;
+    if (placed_) {
+        // Presne umisteni z place(): obdelnik urcuje polohu, vysku radku a nejvetsi sirku textu.
+        pos = ImVec2(placed_->x, placed_->y);
+        ImGui::SetCursorScreenPos(pos);
+        if (placed_->h > 0.f) row = placed_->h;
+        if (placed_->w > 0.f) max_width = placed_->w;
+    }
     float radius = S(4.f);
     if (kind == view::StatusKind::Busy) radius += S(1.2f) * static_cast<float>(std::sin(shared_.frame.time * 5.0));   // pulz
     ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(pos.x + S(6.f), pos.y + row * 0.5f), radius, styled(paint));
     const ResolvedFont font = resolveFont(view::Font::Small);
-    const char* shown = text ? tr(text) : "";
+    const char* translated = text ? tr(text) : "";
+    // V umistenem obdelniku se dlouhy text zkrati tremi teckami.
+    const std::string shown = max_width > 0.f ? view::fitText(translated, std::max(0.f, max_width - S(16.f)),
+                                                              [&](const char* candidate) { return measureText(font, candidate); })
+                                              : std::string(translated);
     ImGui::GetWindowDrawList()->AddText(font.font, font.size, ImVec2(pos.x + S(16.f), pos.y + (row - font.size) * 0.5f),
-                                        styled(view::Ink::TextDim), shown);
-    ImGui::Dummy(ImVec2(S(16.f) + measureText(font, shown), row));
+                                        styled(view::Ink::TextDim), shown.c_str());
+    ImGui::Dummy(ImVec2(max_width > 0.f ? max_width : S(16.f) + measureText(font, shown.c_str()), row));
     rememberBox(boxOf(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
 }
 

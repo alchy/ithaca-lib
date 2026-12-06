@@ -15,6 +15,7 @@
 #include "theme_internal.h"
 
 #include <ithaca/gui/app.h>
+#include <ithaca/gui/texts.h>
 #include <ithaca/io/flat_json.h>
 #include <ithaca/io/native_vfs.h>
 #include <ithaca/log/app_log.h>
@@ -471,6 +472,8 @@ Result<std::unique_ptr<AppHost>> AppHost::open(const AppSpec& spec, const AppFac
     if (!util::isValidAppId(spec.app_id)) return makeError(ErrorCode::InvalidArgument, "AppSpec::app_id is not a valid application id");
     if (spec.width <= 0 || spec.height <= 0) return makeError(ErrorCode::InvalidArgument, "AppSpec: window size must be positive");
     if (!make) return makeError(ErrorCode::InvalidArgument, "AppHost::open: application factory is empty");
+    // Vychozi ceske texty knihovny (preklad aplikace ma prednost; po prvnim volani se nic nezapisuje).
+    addLibraryTranslations();
 
     std::unique_ptr<AppHost> host(new AppHost());
     Impl& impl = *host->impl_;

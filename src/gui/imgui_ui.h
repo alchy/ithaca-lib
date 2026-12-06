@@ -39,6 +39,7 @@ public:
     const view::Input& input() const override { return shared_.input; }
     view::Metrics metrics() const override;
     void setMouseCursor(view::CursorShape shape) override;
+    const char* translate(const char* text) const override { return text ? util::i18n::tr(text) : text; }
 
     // ---- rozvrzeni ----
     void place(view::Box box) override;

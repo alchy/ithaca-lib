@@ -31,6 +31,11 @@ Lang langFromKey(const char* key) noexcept;
 // Vlakno: jen pri startu, jedno vlakno. Chyba: nullptr se tise ignoruje.
 void add(const char* en, const char* cz);
 
+// Zaregistruje VYCHOZI preklad: zapise ho jen tehdy, kdyz pro `en` jeste zadny spolecny preklad
+// neni (texty, ktere vypisuje sama knihovna; preklad aplikace ma vzdy prednost, i kdyz ho
+// aplikace zaregistrovala drive). Vlakno: jen pri startu, jedno vlakno. Chyba: nullptr se ignoruje.
+void addDefault(const char* en, const char* cz);
+
 // Zaregistruje preklad platny jen v oblasti `scope` (napr. id modulu); tam ma prednost pred
 // spolecnym prekladem. Vlakno: jen pri startu, jedno vlakno. Chyba: nullptr se tise ignoruje.
 void addScoped(const char* scope, const char* en, const char* cz);

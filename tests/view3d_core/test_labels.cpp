@@ -1,6 +1,6 @@
 // @component view3d_core-tests
 // @purpose   Test rozmisteni popisku (layoutLabels): shluk bodu - zadne dva viditelne popisky se neprekryvaji, zadny nezakryva bod, priorita a vynucene popisky, okraj oblasti.
-// @depends   view3d_core, view
+// @depends   view3d_core
 // @thread    any
 #include <doctest.h>
 

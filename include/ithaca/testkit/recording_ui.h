@@ -1,6 +1,6 @@
 // @component testkit
 // @purpose   Zapisujici Ui (RecordingUi): prepis volani do textu a skriptovany vstup ("klik na widget s id X").
-// @depends   view, hooks
+// @depends   view, hooks, util
 // @thread    gui
 //
 // RecordingUi implementuje cele view::Ui bez okna, bez ImGui a bez SDL. Stranka se do nej vykresli
@@ -27,6 +27,7 @@
 #include <ithaca/hooks/jobs.h>
 #include <ithaca/testkit/probe_canvas.h>
 #include <ithaca/testkit/transcript.h>
+#include <ithaca/util/i18n.h>
 #include <ithaca/view/ui.h>
 
 #include <algorithm>
@@ -196,6 +197,8 @@ public:
     float scale() const override { return 1.f; }
     const view::FrameInfo& frame() const override { return frame_; }
     const view::Input& input() const override { return input_; }
+    // Formatovaci retezce se prekladaji jako v okne (popisky widgetu se v prepisu neprekladaji).
+    const char* translate(const char* text) const override { return text ? util::i18n::tr(text) : text; }
     view::Metrics metrics() const override { return metrics_; }
     void setMouseCursor(view::CursorShape shape) override { cursor_shape_ = shape; }
 
@@ -849,7 +852,9 @@ public:
     }
     void statusBar(const char* text_value, view::StatusKind kind = view::StatusKind::Info) override {
         static const char* const kNames[] = {"info", "ok", "warn", "error", "busy"};
-        line(std::string("statusBar ") + kNames[static_cast<int>(kind)] + " " + quote(text_value));
+        // Jako okno: respektuje place() (jinak radek v toku).
+        const view::Box box = takeBox(fakeTextWidth(text_value, view::Font::Small) + 16.f, metrics_.frame_height);
+        line(std::string("statusBar ") + kNames[static_cast<int>(kind)] + " " + quote(text_value) + " " + boxText(box));
     }
 
 private:

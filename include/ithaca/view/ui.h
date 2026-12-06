@@ -27,6 +27,7 @@
 #include <ithaca/hooks/params.h>
 #include <ithaca/hooks/service.h>
 #include <ithaca/view/canvas.h>
+#include <ithaca/view/format.h>
 #include <ithaca/view/geometry.h>
 #include <ithaca/view/input.h>
 #include <ithaca/view/style.h>
@@ -311,6 +312,12 @@ public:
     virtual void setMouseCursor(CursorShape shape) = 0;
     // Cas GUI [s] pro animace (zkratka za frame().time). Vlakno: GUI. Chybu nehlasi.
     double time() const { return frame().time; }
+    // Preklad textu rozhrani (anglicky klic -> aktivni jazyk). Widgety prekladaji samy; tohle je
+    // pro FORMATOVACI retezce, ktere se musi prelozit PRED dosazenim cisel:
+    //   ui.text(format(ui.translate("%d running"), n).c_str());
+    // Vychozi implementace vraci text beze zmeny (RecordingUi); okno vola util::i18n::tr.
+    // Vlakno: GUI. Chybu nehlasi (nullptr vrati nullptr).
+    virtual const char* translate(const char* text) const { return text; }
 
     // ====== rozvrzeni ============================================================================
     // Dalsi widget pujde PRESNE do tohoto obdelniku (jednorazove). Vlakno: GUI. Chybu nehlasi.
@@ -741,10 +748,10 @@ inline Response Ui::jobBadge(const char* id, const hooks::JobInfo* jobs, int cou
         if (jobs[i].state == hooks::JobState::Running || jobs[i].state == hooks::JobState::Cancelling) ++running;
         if (jobs[i].state == hooks::JobState::Queued) ++queued;
     }
-    char label[64];
-    if (queued > 0) std::snprintf(label, sizeof label, "%d running, %d queued", running, queued);
-    else std::snprintf(label, sizeof label, "%d running", running);
-    return smallButton(id, label);
+    // Formatovaci retezec se prelozi pred dosazenim cisel ("0 running" by se uz neprelozilo).
+    const std::string label = queued > 0 ? format(translate("%d running, %d queued"), running, queued)
+                                         : format(translate("%d running"), running);
+    return smallButton(id, label.c_str());
 }
 
 // Vychozi ovladani sluzby (popis u deklarace Ui::serviceControls). Vlakno: GUI. Chybu nehlasi.

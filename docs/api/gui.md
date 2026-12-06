@@ -117,6 +117,15 @@ Tři úrovně testů stránky, od nejlevnější: `testkit::RecordingUi` (přepi
 **běh bez okna** nad skutečnými widgety (`AppSpec::headless`, bez SDL a OpenGL, i na stroji bez
 displeje) a **skryté okno** se snímkem (`test_gui_window`).
 
+### Texty knihovny a překlad
+
+Knihovna nemá vlastní tabulku překladů – tu registruje aplikace (`util::i18n::add`). Texty, které
+vypisuje sama knihovna (seznam a odznak úloh, stavy úloh a služby, ovládání služby, prohlížeč složek,
+vypínač panelu parametrů), mají v `gui/texts.h` výchozí české překlady: `AppHost::open` je
+zaregistruje přes `i18n::addDefault`, takže **překlad aplikace má vždy přednost** (i když ho
+zaregistrovala dřív). `gui::libraryTextKeys()` vrací seznam klíčů. Formátovací řetězce se překládají
+přes `Ui::translate` před dosazením čísel („%d running“ → „běží %d“). Test `test_gui_status_texts`.
+
 ### Motivy a písma
 
 Šest motivů převzatých z `ithaca-legacy` beze změny barev: `N1` Nocturno (tmavý, výchozí), `M1`
