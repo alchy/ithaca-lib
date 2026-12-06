@@ -5,7 +5,9 @@
 //
 // Zamky a jejich poradi (nikdy se neberou v opacnem poradi):
 //   rt_reader_mutex_  ->  output_mutex_  ->  black_box_mutex_
-//   subscriber_mutex_ se bere samostatne (pri volani odberatelu se nedrzi zadny jiny zamek loggeru).
+//   rt_reader_mutex_  ->  subscriber_mutex_
+// Pri volani odberatelu se drzi subscriber_mutex_ (a pri vyprazdnovani RT fronty navic
+// rt_reader_mutex_), nikdy vsak output_mutex_ ani black_box_mutex_ - odberatel proto smi logovat.
 // RT cesta (vlogRT) nebere zadny zamek.
 #include <ithaca/log/log.h>
 

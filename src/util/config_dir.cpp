@@ -57,11 +57,11 @@ std::string tryDirectory(const std::string& dir) {
 }
 
 // Kontrola pripony jmena souboru nebo podslozky. Prazdny vysledek = v poradku.
-std::string checkSuffix(const std::string& suffix, bool allow_dot_start) {
-    if (suffix.empty()) return "suffix is empty";
-    const char first = suffix[0];
-    const bool first_ok = (first == '-') || (allow_dot_start && first == '.');
-    if (!first_ok) return allow_dot_start ? "suffix must start with '.' or '-'" : "suffix must start with '-'";
+// Pripona zacina teckou; tecka v identifikatoru aplikace byt nesmi, takze cast jmena pred prvni
+// teckou je vzdy presne identifikator a dve aplikace se nemohou potkat na stejnem jmene.
+std::string checkSuffix(const std::string& suffix) {
+    if (suffix.size() < 2) return "suffix is empty";
+    if (suffix[0] != '.') return "suffix must start with '.'";
     if (suffix.find('/') != std::string::npos || suffix.find('\\') != std::string::npos) {
         return "suffix must not contain a path separator";
     }
@@ -121,15 +121,11 @@ ConfigDir resolveConfigDir(const std::string& primary, const std::string& fallba
 
 bool isValidAppId(const std::string& app) noexcept {
     if (app.empty() || app.size() > 48) return false;
-    if (app[0] == '.') return false;
-    char previous = '\0';
     for (const char c : app) {
         const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
         const bool digit = (c >= '0' && c <= '9');
-        const bool mark = (c == '-' || c == '_' || c == '.');
+        const bool mark = (c == '-' || c == '_');
         if (!letter && !digit && !mark) return false;
-        if (c == '.' && previous == '.') return false;
-        previous = c;
     }
     return true;
 }
@@ -138,7 +134,7 @@ Result<AppDirs> appDirs(const std::string& app, const std::string& override_dir)
     if (!isValidAppId(app)) {
         return makeError(ErrorCode::InvalidArgument,
                          "application id is missing or invalid: '" + app +
-                             "' (allowed: 1-48 characters a-z A-Z 0-9 - _ . ; must not start with '.')");
+                             "' (allowed: 1-48 characters a-z A-Z 0-9 - _)");
     }
 
     AppDirs dirs;
@@ -168,7 +164,7 @@ Result<AppDirs> appDirs(const std::string& app, const std::string& override_dir)
 Result<std::string> configFile(const AppDirs& dirs, const std::string& suffix) {
     const std::string dirs_problem = checkDirs(dirs);
     if (!dirs_problem.empty()) return makeError(ErrorCode::InvalidArgument, dirs_problem);
-    const std::string suffix_problem = checkSuffix(suffix, /*allow_dot_start=*/true);
+    const std::string suffix_problem = checkSuffix(suffix);
     if (!suffix_problem.empty()) return makeError(ErrorCode::InvalidArgument, suffix_problem + ": '" + suffix + "'");
     return joinPath(dirs.config_dir, dirs.app + suffix);
 }
@@ -176,7 +172,7 @@ Result<std::string> configFile(const AppDirs& dirs, const std::string& suffix) {
 Result<std::string> configSubdir(const AppDirs& dirs, const std::string& suffix) {
     const std::string dirs_problem = checkDirs(dirs);
     if (!dirs_problem.empty()) return makeError(ErrorCode::InvalidArgument, dirs_problem);
-    const std::string suffix_problem = checkSuffix(suffix, /*allow_dot_start=*/false);
+    const std::string suffix_problem = checkSuffix(suffix);
     if (!suffix_problem.empty()) return makeError(ErrorCode::InvalidArgument, suffix_problem + ": '" + suffix + "'");
     const std::string path = joinPath(dirs.config_dir, dirs.app + suffix);
     std::error_code ec;

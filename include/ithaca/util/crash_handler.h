@@ -3,9 +3,9 @@
 // @depends   core
 // @thread    any
 //
-// Pri padu zapise do zadane slozky zpravu <app>-crash-<datum-cas>.txt: aplikace, verze, duvod,
+// Pri padu zapise do zadane slozky zpravu <app>.crash-<datum-cas>.txt: aplikace, verze, duvod,
 // vypis zasobniku a posledni zaznamy logu ("cerna skrinka"). Na Windows navic minidump
-// <app>-crash-<datum-cas>.dmp.
+// <app>.crash-<datum-cas>.dmp.
 //
 // Chyta: std::terminate (neosetrena vyjimka C++, zniceni bezici std::thread, ...), na macOS
 // signaly SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT; na Windows neosetrenou vyjimku SEH, abort,

@@ -119,7 +119,7 @@ struct Out {
     }
 };
 
-// Zaklad jmena zpravy "<app>-crash-YYYYMMDD-HHMMSS" (mistni cas) do bufferu.
+// Zaklad jmena zpravy "<app>.crash-YYYYMMDD-HHMMSS" (mistni cas) do bufferu.
 void makeReportBaseName(char* buffer, size_t size) {
     const std::time_t now = std::time(nullptr);
     std::tm local{};
@@ -128,7 +128,7 @@ void makeReportBaseName(char* buffer, size_t size) {
 #else
     localtime_r(&now, &local);
 #endif
-    std::snprintf(buffer, size, "%s-crash-%04d%02d%02d-%02d%02d%02d", g_app, local.tm_year + 1900, local.tm_mon + 1,
+    std::snprintf(buffer, size, "%s.crash-%04d%02d%02d-%02d%02d%02d", g_app, local.tm_year + 1900, local.tm_mon + 1,
                   local.tm_mday, local.tm_hour, local.tm_min, local.tm_sec);
 }
 
@@ -361,10 +361,10 @@ void onSignal(int signal_number, siginfo_t* info, void* context) {
 
 // -- Sprava zprav (mimo pad) --------------------------------------------------------------------
 
-// Predpona jmen zprav teto aplikace: "<app>-crash-".
-std::string reportPrefix() { return std::string(g_app) + "-crash-"; }
+// Predpona jmen zprav teto aplikace: "<app>.crash-".
+std::string reportPrefix() { return std::string(g_app) + ".crash-"; }
 
-// Je soubor zprava o padu TETO aplikace (<app>-crash-*.txt)?
+// Je soubor zprava o padu TETO aplikace (<app>.crash-*.txt)?
 bool isOwnReport(const fs::path& path) {
     const std::string name = util::u8str(path.filename());
     return name.rfind(reportPrefix(), 0) == 0 && path.extension() == ".txt";

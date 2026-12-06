@@ -11,7 +11,7 @@
 //
 // Aby si aplikace soubory navzajem neprepsaly, jmeno KAZDEHO souboru zacina povinnym
 // identifikatorem aplikace (rozhodnuti D6):
-//   ithaca-legacy-gui.json, sampler-extractor.json, ithaca-editor-layout.json, ithaca-editor.log
+//   ithaca-legacy-gui.json, sampler-extractor.json, ithaca-editor.layout.json, ithaca-editor.log
 // Bez platneho identifikatoru knihovna cestu nevyda (vrati chybu, zadny tichy vychozi nazev).
 //
 // Presmerovani slozky (testy, prenosna instalace), v tomto poradi:
@@ -53,8 +53,9 @@ struct ConfigDir {
 // Vlakno: libovolne mimo RT (I/O). Chyba: ok == false a text v `problem`.
 ConfigDir resolveConfigDir(const std::string& primary, const std::string& fallback);
 
-// Je `app` platny identifikator aplikace? Pravidla: 1 az 48 znaku, jen a-z A-Z 0-9 '-' '_' '.',
-// nezacina teckou a neobsahuje "..". (Zadna lomitka - identifikator je cast jmena souboru.)
+// Je `app` platny identifikator aplikace? Pravidla: 1 az 48 znaku, jen a-z A-Z 0-9 '-' '_'.
+// Tecka ani lomitko v nem byt nesmi: tecka oddeluje identifikator od zbytku jmena souboru, takze
+// cast jmena pred prvni teckou je vzdy presne identifikator (dve aplikace se na jmene nepotkaji).
 // Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
 bool isValidAppId(const std::string& app) noexcept;
 
@@ -73,17 +74,17 @@ struct AppDirs {
 // Chyba: InvalidArgument (neplatny identifikator), Io (zadne umisteni nejde vytvorit / zapsat).
 Result<AppDirs> appDirs(const std::string& app, const std::string& override_dir = {});
 
-// Cesta k souboru aplikace: <config_dir>/<app><suffix>. `suffix` zacina teckou nebo pomlckou:
+// Cesta k souboru aplikace: <config_dir>/<app><suffix>. `suffix` zacina teckou:
 //   configFile(dirs, ".json")         -> .../ithaca-editor.json          (hlavni konfigurace)
-//   configFile(dirs, "-layout.json")  -> .../ithaca-editor-layout.json   (rozvrzeni okna)
+//   configFile(dirs, ".layout.json")  -> .../ithaca-editor.layout.json   (rozvrzeni okna)
 // Soubor se nevytvari. Vlakno: libovolne mimo RT (alokuje).
 // Chyba: InvalidArgument (dirs bez platneho identifikatoru nebo slozky; suffix prazdny,
-// nezacina '.' ani '-', nebo obsahuje lomitko ci "..").
+// nezacina teckou, nebo obsahuje lomitko ci "..").
 Result<std::string> configFile(const AppDirs& dirs, const std::string& suffix);
 
-// Podslozka aplikace: <config_dir>/<app><suffix>, napr. suffix "-presets". Slozku vytvori.
-// Vlakno: libovolne mimo RT (I/O). Chyba: InvalidArgument (jako configFile; suffix tu musi
-// zacinat pomlckou), Io (slozku nejde vytvorit).
+// Podslozka aplikace: <config_dir>/<app><suffix>, napr. suffix ".presets". Slozku vytvori.
+// Vlakno: libovolne mimo RT (I/O). Chyba: InvalidArgument (jako configFile), Io (slozku nejde
+// vytvorit).
 Result<std::string> configSubdir(const AppDirs& dirs, const std::string& suffix);
 
 }  // namespace ithaca::util

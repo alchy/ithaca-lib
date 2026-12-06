@@ -73,7 +73,7 @@ TEST_CASE("crash handler: zprava nese aplikaci, verzi, duvod, zasobnik a cernou 
     REQUIRE(crash::install(options("crash-test", dir)).ok());
     const std::string path = crash::writeTestReport("zkusebni duvod 4411");
     REQUIRE_FALSE(path.empty());
-    CHECK(fs::path(path).filename().string().rfind("crash-test-crash-", 0) == 0);   // jmeno zacina aplikaci
+    CHECK(fs::path(path).filename().string().rfind("crash-test.crash-", 0) == 0);   // jmeno zacina aplikaci
     CHECK(fs::path(path).extension() == ".txt");
 
     const std::string report = readFile(path);
@@ -124,18 +124,18 @@ TEST_CASE("crash handler: drzi poslednich kKeepReports zprav a cizi zpravy nemaz
     TempDir dir("crash-prune");
     for (int i = 0; i < crash::kKeepReports + 3; ++i) {
         char name[96];
-        std::snprintf(name, sizeof(name), "crash-test-crash-20260101-0000%02d.txt", i);
+        std::snprintf(name, sizeof(name), "crash-test.crash-20260101-0000%02d.txt", i);
         std::ofstream(dir.path / name) << "x";
-        std::snprintf(name, sizeof(name), "other-app-crash-20260101-0000%02d.txt", i);
+        std::snprintf(name, sizeof(name), "other-app.crash-20260101-0000%02d.txt", i);
         std::ofstream(dir.path / name) << "y";
     }
     REQUIRE(crash::install(options("crash-test", dir)).ok());
     crash::markCleanExit();
-    CHECK(countFiles(dir.path, "crash-test-crash-", ".txt") == crash::kKeepReports);
-    CHECK(countFiles(dir.path, "other-app-crash-", ".txt") == crash::kKeepReports + 3);   // cizi zustaly vsechny
+    CHECK(countFiles(dir.path, "crash-test.crash-", ".txt") == crash::kKeepReports);
+    CHECK(countFiles(dir.path, "other-app.crash-", ".txt") == crash::kKeepReports + 3);   // cizi zustaly vsechny
     // Zustaly ty nejnovejsi (nejvyssi cisla).
-    CHECK(fs::exists(dir.path / "crash-test-crash-20260101-000007.txt"));
-    CHECK_FALSE(fs::exists(dir.path / "crash-test-crash-20260101-000000.txt"));
+    CHECK(fs::exists(dir.path / "crash-test.crash-20260101-000007.txt"));
+    CHECK_FALSE(fs::exists(dir.path / "crash-test.crash-20260101-000000.txt"));
 }
 
 TEST_CASE("crash handler: dve aplikace ve stejne slozce maji vlastni znacku behu (D6)") {

@@ -114,7 +114,8 @@ TEST_CASE("config dir: vychozi umisteni je spolecna slozka .ithaca-config (jen v
 TEST_CASE("identifikator aplikace: platne a neplatne tvary") {
     CHECK(util::isValidAppId("ithaca-legacy-gui"));
     CHECK(util::isValidAppId("sampler-extractor"));
-    CHECK(util::isValidAppId("ithaca_editor.v2"));
+    CHECK(util::isValidAppId("ithaca_editor_2"));
+    CHECK_FALSE(util::isValidAppId("ithaca-editor.v2"));   // tecka oddeluje identifikator od pripony
     CHECK_FALSE(util::isValidAppId(""));
     CHECK_FALSE(util::isValidAppId(".hidden"));
     CHECK_FALSE(util::isValidAppId("a/b"));
@@ -172,9 +173,9 @@ TEST_CASE("configFile: jmeno souboru zacina identifikatorem aplikace") {
     CHECK(fs::path(main_file.value()).filename() == "ithaca-editor.json");
     CHECK(fs::path(main_file.value()).parent_path() == temp.path);
 
-    const Result<std::string> layout = util::configFile(dirs.value(), "-layout.json");
+    const Result<std::string> layout = util::configFile(dirs.value(), ".layout.json");
     REQUIRE(layout.ok());
-    CHECK(fs::path(layout.value()).filename() == "ithaca-editor-layout.json");
+    CHECK(fs::path(layout.value()).filename() == "ithaca-editor.layout.json");
 
     CHECK_FALSE(fs::exists(main_file.value()));   // cesta se jen sklada, soubor nevznika
 }
@@ -184,9 +185,11 @@ TEST_CASE("configFile: chybne pripony a prazdna struktura jsou chyba") {
     const Result<util::AppDirs> dirs = util::appDirs("ithaca-editor", temp.str());
     REQUIRE(dirs.ok());
     CHECK_FALSE(util::configFile(dirs.value(), "").ok());
-    CHECK_FALSE(util::configFile(dirs.value(), "state.json").ok());        // nezacina '.' ani '-'
-    CHECK_FALSE(util::configFile(dirs.value(), "-a/b.json").ok());
-    CHECK_FALSE(util::configFile(dirs.value(), "-..json").ok());
+    CHECK_FALSE(util::configFile(dirs.value(), ".").ok());
+    CHECK_FALSE(util::configFile(dirs.value(), "state.json").ok());        // nezacina teckou
+    CHECK_FALSE(util::configFile(dirs.value(), "-gui.json").ok());         // pomlcka by splynula s identifikatorem
+    CHECK_FALSE(util::configFile(dirs.value(), ".a/b.json").ok());
+    CHECK_FALSE(util::configFile(dirs.value(), "...json").ok());
     CHECK(util::configFile(dirs.value(), "").error().code == ErrorCode::InvalidArgument);
 
     // Struktura, kterou nevydalo appDirs() (bez identifikatoru nebo bez slozky).
@@ -202,11 +205,11 @@ TEST_CASE("configSubdir: podslozka aplikace se vytvori") {
     TempDir temp("config-subdir");
     const Result<util::AppDirs> dirs = util::appDirs("ithaca-legacy-gui", temp.str());
     REQUIRE(dirs.ok());
-    const Result<std::string> presets = util::configSubdir(dirs.value(), "-presets");
+    const Result<std::string> presets = util::configSubdir(dirs.value(), ".presets");
     REQUIRE(presets.ok());
     CHECK(fs::is_directory(presets.value()));
-    CHECK(fs::path(presets.value()).filename() == "ithaca-legacy-gui-presets");
-    CHECK_FALSE(util::configSubdir(dirs.value(), ".presets").ok());   // podslozka musi zacinat pomlckou
+    CHECK(fs::path(presets.value()).filename() == "ithaca-legacy-gui.presets");
+    CHECK_FALSE(util::configSubdir(dirs.value(), "presets").ok());    // i podslozka musi zacinat teckou
 }
 
 TEST_CASE("D6: dve aplikace ve stejne slozce si soubory neprepisou") {
@@ -218,7 +221,7 @@ TEST_CASE("D6: dve aplikace ve stejne slozce si soubory neprepisou") {
     CHECK(player.value().config_dir == extractor.value().config_dir);   // slozka je spolecna
 
     // Obe aplikace ulozi "tutez" sadu souboru: konfiguraci, rozvrzeni okna a log.
-    for (const char* suffix : {".json", "-layout.json", ".log"}) {
+    for (const char* suffix : {".json", ".layout.json", ".log"}) {
         const Result<std::string> player_file = util::configFile(player.value(), suffix);
         const Result<std::string> extractor_file = util::configFile(extractor.value(), suffix);
         REQUIRE(player_file.ok());
@@ -235,9 +238,37 @@ TEST_CASE("D6: dve aplikace ve stejne slozce si soubory neprepisou") {
     CHECK(entryCount(temp.path) == 6);   // 2 aplikace x 3 soubory, nic navic
 
     // Podslozky se take lisi.
-    const Result<std::string> player_presets = util::configSubdir(player.value(), "-presets");
-    const Result<std::string> extractor_presets = util::configSubdir(extractor.value(), "-presets");
+    const Result<std::string> player_presets = util::configSubdir(player.value(), ".presets");
+    const Result<std::string> extractor_presets = util::configSubdir(extractor.value(), ".presets");
     REQUIRE(player_presets.ok());
     REQUIRE(extractor_presets.ok());
     CHECK(player_presets.value() != extractor_presets.value());
+}
+
+TEST_CASE("D6: aplikace s pribuznymi jmeny se na stejnem souboru potkat nemohou") {
+    TempDir temp("config-related");
+    // "ithaca-legacy" a "ithaca-legacy-gui": jedno jmeno je predponou druheho.
+    const Result<util::AppDirs> base = util::appDirs("ithaca-legacy", temp.str());
+    const Result<util::AppDirs> gui = util::appDirs("ithaca-legacy-gui", temp.str());
+    REQUIRE(base.ok());
+    REQUIRE(gui.ok());
+
+    // Pripona s pomlckou, ktera by dala stejne jmeno jako druha aplikace, se odmitne ...
+    CHECK_FALSE(util::configFile(base.value(), "-gui.json").ok());
+    CHECK_FALSE(util::configSubdir(base.value(), "-gui").ok());
+
+    // ... a s teckou jsou jmena vzdy ruzna: cast pred prvni teckou je presne identifikator.
+    for (const char* suffix : {".json", ".gui.json", ".layout.json"}) {
+        const Result<std::string> base_file = util::configFile(base.value(), suffix);
+        const Result<std::string> gui_file = util::configFile(gui.value(), suffix);
+        REQUIRE(base_file.ok());
+        REQUIRE(gui_file.ok());
+        CHECK(base_file.value() != gui_file.value());
+        const std::string base_name = fs::path(base_file.value()).filename().string();
+        const std::string gui_name = fs::path(gui_file.value()).filename().string();
+        CHECK(base_name.substr(0, base_name.find('.')) == "ithaca-legacy");
+        CHECK(gui_name.substr(0, gui_name.find('.')) == "ithaca-legacy-gui");
+    }
+    CHECK(fs::path(util::configFile(base.value(), ".gui.json").value()).filename() == "ithaca-legacy.gui.json");
+    CHECK(fs::path(util::configFile(gui.value(), ".json").value()).filename() == "ithaca-legacy-gui.json");
 }

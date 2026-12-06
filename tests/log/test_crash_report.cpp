@@ -33,11 +33,11 @@ int runChild(const fs::path& dir, const char* kind) {
     return std::system(command.c_str());
 }
 
-// Najde zpravu <app>-crash-*.txt ve slozce a vrati jeji obsah (prazdny = zadna zprava).
+// Najde zpravu <app>.crash-*.txt ve slozce a vrati jeji obsah (prazdny = zadna zprava).
 std::string readReport(const fs::path& dir, fs::path* report_path = nullptr) {
     for (const auto& entry : fs::directory_iterator(dir)) {
         const std::string name = entry.path().filename().string();
-        if (name.rfind("crash-test-crash-", 0) == 0 && entry.path().extension() == ".txt") {
+        if (name.rfind("crash-test.crash-", 0) == 0 && entry.path().extension() == ".txt") {
             if (report_path) *report_path = entry.path();
             std::ifstream file(entry.path(), std::ios::binary);
             std::stringstream content;

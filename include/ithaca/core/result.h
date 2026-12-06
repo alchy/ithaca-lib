@@ -90,11 +90,11 @@ inline std::string errorText(const Error& error) {
 template <class T>
 class [[nodiscard]] Result {
 public:
-    // Uspech: ulozi hodnotu. Vlakno: libovolne mimo RT.
+    // Uspech: ulozi hodnotu. Vlakno: libovolne mimo RT. Chybu nehlasi.
     Result(T value) : value_(std::move(value)) {}
 
     // Neuspech: ulozi chybu. Chyba s kodem Ok tu nedava smysl (neni zadna hodnota),
-    // proto se prevede na Internal, aby ok() nikdy nelhalo.
+    // proto se prevede na Internal, aby ok() nikdy nelhalo. Vlakno: libovolne mimo RT.
     Result(Error error) : error_(std::move(error)) {
         if (error_.code == ErrorCode::Ok) {
             error_.code = ErrorCode::Internal;
@@ -102,11 +102,13 @@ public:
         }
     }
 
-    // true = je ulozena hodnota. Vlakno: libovolne.
+    // true = je ulozena hodnota. Vlakno: libovolne. Chybu nehlasi.
     bool ok() const noexcept { return value_.has_value(); }
+    // Totez jako ok(), pro zapis `if (result)`. Vlakno: libovolne. Chybu nehlasi.
     explicit operator bool() const noexcept { return ok(); }
 
-    // Hodnota. Smi se volat JEN kdyz ok(); jinak je to chyba programatora (assert).
+    // Hodnota. Vlakno: libovolne. Chyba: smi se volat JEN kdyz ok(); jinak je to chyba
+    // programatora, kterou v ladicim sestaveni zachyti assert.
     const T& value() const {
         assert(ok() && "Result::value() volano na vysledku s chybou");
         return *value_;
@@ -116,16 +118,17 @@ public:
         return *value_;
     }
 
-    // Presune hodnotu ven (pro velke objekty). Smi se volat JEN kdyz ok().
+    // Presune hodnotu ven (pro velke objekty). Vlakno: libovolne. Chyba: smi se volat JEN kdyz
+    // ok() (assert); po volani uz hodnotu znovu necti.
     T&& take() {
         assert(ok() && "Result::take() volano na vysledku s chybou");
         return std::move(*value_);
     }
 
-    // Hodnota, nebo nahradni hodnota pri chybe. Vlakno: libovolne mimo RT.
+    // Hodnota, nebo nahradni hodnota pri chybe. Vlakno: libovolne mimo RT (kopiruje). Chybu nehlasi.
     T valueOr(T fallback) const { return ok() ? *value_ : std::move(fallback); }
 
-    // Chyba. Kdyz ok(), vraci Error s kodem Ok.
+    // Chyba. Kdyz ok(), vraci Error s kodem Ok. Vlakno: libovolne. Chybu nehlasi.
     const Error& error() const noexcept { return error_; }
 
 private:

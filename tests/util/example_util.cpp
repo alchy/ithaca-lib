@@ -23,7 +23,7 @@ ithaca::Status startApplication(const std::string& config_override) {
     ithaca::Result<ithaca::util::AppDirs> dirs = ithaca::util::appDirs("ithaca-editor", config_override);
     if (!dirs.ok()) return dirs.error();
 
-    // 2. Obsluha padu: zpravy <app>-crash-*.txt pujdou do teze slozky.
+    // 2. Obsluha padu: zpravy <app>.crash-*.txt pujdou do teze slozky.
     ithaca::crash::Options crash_options;
     crash_options.app = dirs.value().app;
     crash_options.version = "1.0.0";

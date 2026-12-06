@@ -17,7 +17,7 @@ namespace fs = std::filesystem;
 using namespace ithaca;
 
 namespace {
-// "ピアノ banky ž 🎹" v UTF-8.
+// Japonske znaky (katakana "piano"), slovo "banky", ceske z s hackem a emoji klaviru - v UTF-8.
 const char* kUnicodeName = "\xE3\x83\x94\xE3\x82\xA2\xE3\x83\x8E banky \xC5\xBE \xF0\x9F\x8E\xB9";
 }  // namespace
 
@@ -38,7 +38,7 @@ TEST_CASE("cesta se znaky mimo ASCII: slozka, zapis a cteni souboru") {
     fs::create_directories(dir, ec);
     REQUIRE_FALSE(ec);
 
-    const std::string file_utf8 = util::u8str(dir / util::u8path("\xC5\xA1umava.txt"));   // "šumava.txt"
+    const std::string file_utf8 = util::u8str(dir / util::u8path("\xC5\xA1umava.txt"));   // "sumava.txt" se s s hackem
     {
         std::ofstream out(util::u8path(file_utf8), std::ios::binary);
         out << "obsah";

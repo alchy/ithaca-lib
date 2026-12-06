@@ -53,10 +53,10 @@ záložní `~/.ithaca-config`). Jméno **každého** souboru začíná povinným
 | Volání | Soubor |
 |---|---|
 | `configFile(dirs, ".json")` | `ithaca-editor.json` |
-| `configFile(dirs, "-layout.json")` | `ithaca-editor-layout.json` |
-| `configSubdir(dirs, "-presets")` | složka `ithaca-editor-presets/` |
+| `configFile(dirs, ".layout.json")` | `ithaca-editor.layout.json` |
+| `configSubdir(dirs, ".presets")` | složka `ithaca-editor.presets/` |
 | `log::openAppLog` | `logs/ithaca-editor.log` |
-| `crash::install` | `ithaca-editor.running`, `ithaca-editor-crash-<datum-čas>.txt` |
+| `crash::install` | `ithaca-editor.running`, `ithaca-editor.crash-<datum-čas>.txt` |
 
 - **`util::AppDirs`** – výsledek `appDirs(app, override_dir)`: identifikátor a připravená složka.
   Složku lze přesměrovat parametrem `override_dir`, potom proměnnou prostředí `ITHACA_CONFIG_DIR`;
@@ -78,11 +78,13 @@ Funkce z `ithaca-legacy` jsou nově ve jmenném prostoru `ithaca::util` (`u8path
 
 - **Bez platného identifikátoru aplikace knihovna cestu nevydá**: `appDirs`, `configFile`, `configSubdir`,
   `crash::install` i `log::openAppLog` vracejí `InvalidArgument`. Platný identifikátor má 1–48 znaků
-  `a-z A-Z 0-9 - _ .`, nezačíná tečkou a neobsahuje `..`.
+  `a-z A-Z 0-9 - _`. Tečka v něm být nesmí: odděluje identifikátor od zbytku jména, takže část jména
+  před první tečkou je vždy přesně identifikátor a dvě aplikace (ani `ithaca-legacy` a `ithaca-legacy-gui`)
+  se na stejném souboru nepotkají.
 - `appDirs` vrací `Io`, když žádné umístění nejde vytvořit nebo do něj zapsat. U výslovně přesměrované
   složky se záložní umístění nezkouší (kdo si složku určil, chce vědět, že nejde použít). Když se použije
   záložní složka v domově, `AppDirs::fallback` je `true` a `note` nese text pro log.
-- `configFile` vyžaduje příponu začínající `.` nebo `-`, bez lomítek a bez `..`.
+- `configFile` a `configSubdir` vyžadují příponu začínající tečkou, bez lomítek a bez `..`.
 - `enableRealtimeAudio` vrací stav a kód systému; selhání není fatální (zvuk běží s běžnou prioritou).
 - `systemTotalRamBytes` a `systemAvailableRamBytes` vracejí `0` = neznámé.
 - `i18n::tr` vrací při chybějícím překladu anglický klíč.
@@ -110,7 +112,7 @@ ithaca::Status startApplication(const std::string& config_override) {
     ithaca::Result<ithaca::util::AppDirs> dirs = ithaca::util::appDirs("ithaca-editor", config_override);
     if (!dirs.ok()) return dirs.error();
 
-    // 2. Obsluha padu: zpravy <app>-crash-*.txt pujdou do teze slozky.
+    // 2. Obsluha padu: zpravy <app>.crash-*.txt pujdou do teze slozky.
     ithaca::crash::Options crash_options;
     crash_options.app = dirs.value().app;
     crash_options.version = "1.0.0";

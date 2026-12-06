@@ -7,7 +7,7 @@
 //   - obsah kazdeho zaznamu je neporuseny (zadne michani dvou zapisovatelu v jednom zaznamu),
 //   - poradi zaznamu JEDNOHO vlakna zustava zachovane,
 //   - frontu smi soucasne vyprazdnovat flush vlakno i rucni flushRtNow().
-// Test bezi nejvys se tremi vytizenymi vlakny (dva zapisovatele + ctenar).
+// Kazdy test bezi nejvys se tremi vlakny (zapisovatele + flush vlakno, pripadne hlavni vlakno).
 #include <doctest.h>
 
 #include <ithaca/log/log.h>
@@ -88,36 +88,8 @@ bool waitUntil(Condition condition, int timeout_ms = 20000) {
     return true;
 }
 
-}  // namespace
-
-TEST_CASE("RT fronta: dva zapisovatele naplno, cte flush vlakno i rucni flushRtNow") {
-    log::Logger logger;
-    logger.setConsole(false);
-    logger.setMinSeverity(log::Severity::Debug);
-    Collector collector;
-    logger.addSubscriber([&](const log::LogEntry& entry) { collector.onEntry(entry); });
-    logger.startRtFlush(1);
-
-    const int per_writer = 20000;
-    std::atomic<int> writers_done{0};
-    std::vector<std::thread> writers;
-    for (int w = 0; w < kWriters; ++w) {
-        writers.emplace_back([&, w] {
-            for (int i = 0; i < per_writer; ++i) writeRecord(logger, w, i);
-            writers_done.fetch_add(1);
-        });
-    }
-    // Hlavni vlakno vyprazdnuje soubezne s flush vlaknem (ctenar je serializovany zamkem).
-    while (writers_done.load() < kWriters) {
-        logger.flushRtNow();
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-    for (std::thread& writer : writers) writer.join();
-    logger.stopRtFlush();   // posledni vyprazdneni
-    CHECK(logger.flushRtNow() == 0);
-    logger.clearSubscribers();
-
-    const uint64_t sent = static_cast<uint64_t>(kWriters) * static_cast<uint64_t>(per_writer);
+// Spolecne overeni po zatezovem testu: nic nezmizelo bez zapocitani, nic se neposkodilo.
+void checkFlood(const log::Logger& logger, const Collector& collector, uint64_t sent) {
     const uint64_t delivered = static_cast<uint64_t>(collector.delivered_total.load());
     CHECK(delivered + logger.rtDroppedCount() == sent);
     CHECK(delivered > 0u);
@@ -125,6 +97,59 @@ TEST_CASE("RT fronta: dva zapisovatele naplno, cte flush vlakno i rucni flushRtN
     CHECK(collector.out_of_order == 0);
     CHECK(collector.duplicated == 0);
     MESSAGE("odeslano " << sent << ", doruceno " << delivered << ", zahozeno (plna fronta) " << logger.rtDroppedCount());
+}
+
+}  // namespace
+
+TEST_CASE("RT fronta: dva zapisovatele naplno, cte flush vlakno") {
+    log::Logger logger;
+    logger.setConsole(false);
+    logger.setMinSeverity(log::Severity::Debug);
+    Collector collector;
+    logger.addSubscriber([&](const log::LogEntry& entry) { collector.onEntry(entry); });
+    logger.startRtFlush(1);
+
+    // Tri vlakna: dva zapisovatele + flush vlakno; hlavni vlakno jen ceka.
+    const int per_writer = 20000;
+    std::vector<std::thread> writers;
+    for (int w = 0; w < kWriters; ++w) {
+        writers.emplace_back([&, w] {
+            for (int i = 0; i < per_writer; ++i) writeRecord(logger, w, i);
+        });
+    }
+    for (std::thread& writer : writers) writer.join();
+    logger.stopRtFlush();   // posledni vyprazdneni
+    CHECK(logger.flushRtNow() == 0);
+    logger.clearSubscribers();
+    checkFlood(logger, collector, static_cast<uint64_t>(kWriters) * static_cast<uint64_t>(per_writer));
+}
+
+TEST_CASE("RT fronta: flushRtNow soubezne s flush vlaknem (ctenar je serializovany zamkem)") {
+    log::Logger logger;
+    logger.setConsole(false);
+    logger.setMinSeverity(log::Severity::Debug);
+    Collector collector;
+    logger.addSubscriber([&](const log::LogEntry& entry) { collector.onEntry(entry); });
+    logger.startRtFlush(1);
+
+    // Tri vlakna: jeden zapisovatel + flush vlakno + hlavni vlakno, ktere frontu vyprazdnuje rucne.
+    const int total = 40000;
+    std::atomic<bool> writer_done{false};
+    std::thread writer([&] {
+        for (int i = 0; i < total; ++i) writeRecord(logger, 0, i);
+        writer_done.store(true);
+    });
+    int manual_flushes = 0;
+    while (!writer_done.load()) {
+        logger.flushRtNow();
+        ++manual_flushes;
+    }
+    writer.join();
+    logger.stopRtFlush();
+    CHECK(logger.flushRtNow() == 0);
+    logger.clearSubscribers();
+    CHECK(manual_flushes > 0);
+    checkFlood(logger, collector, static_cast<uint64_t>(total));
 }
 
 TEST_CASE("RT fronta: kdyz ctenar stiha, neztrati se ani jeden zaznam") {
