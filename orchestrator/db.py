@@ -3,6 +3,10 @@
 Kazdy zdroj (denik, posty, backlog, polozky API, rozhodnuti) je popsan v RESOURCES
 jednim slovnikem: tabulka, pole, povinna pole, vyctove hodnoty a pole, ktera lze menit.
 Server (server.py) nad tim jen preklada HTTP na volani techto funkci.
+
+@component orchestrator
+@purpose Datova vrstva: schema SQLite a obecne operace nad zdroji.
+@depends -
 """
 
 import sqlite3

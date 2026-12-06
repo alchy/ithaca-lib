@@ -14,6 +14,7 @@ vně (CMake, obaly v knihovně).
 | doctest | v2.4.11 | github.com/doctest/doctest (tag) | MIT (`doctest/LICENSE.txt`) | `doctest.h` |
 | pocketfft | (kopie z ithaca-legacy `main` cc676b7) | gitlab.mpcdf.mpg.de/mtr/pocketfft | BSD-3 (`pocketfft/LICENSE.md`) | hlavičková FFT |
 | Eigen | 3.3.7 | gitlab.com/libeigen/eigen (tag) | MPL2 (`eigen/COPYING.MPL2`); překládá se s `EIGEN_MPL2_ONLY` | `Eigen/`, licence |
+| Mermaid | 11.4.1 | cdn.jsdelivr.net/npm/mermaid (dist) | MIT (`mermaid/LICENSE`) | `mermaid.min.js` – kreslí mapu kódu ve webGUI orchestrátoru (lokálně, bez CDN) |
 | Inter | (legacy cc676b7) | rsms.me/inter | OFL 1.1 (`fonts/OFL-Inter.txt`) | Regular, Medium, Light |
 | JetBrains Mono | (legacy cc676b7) | jetbrains.com/mono | OFL 1.1 (`fonts/OFL-JetBrainsMono.txt`) | Regular |
 | Barlow Condensed | (legacy cc676b7) | github.com/jpt/barlow | OFL 1.1 (`fonts/OFL-BarlowCondensed.txt`) | Bold, Light |

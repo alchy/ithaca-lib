@@ -1,0 +1,35 @@
+# Mapa kódu – ithaca-lib: `orchestrator`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_orchestrator["orchestrator"]
+        n_orchestrator_client_py["<b>client.py</b><br/>http()<br/>base_url()<br/>parse_pairs()<br/>finish()<br/>command_wait()<br/>main()"]:::c0
+        n_orchestrator_db_py["<b>db.py</b><br/>ValidationError<br/>now_iso()<br/>connect()<br/>init_db()<br/>_coerce()<br/>_add_event()<br/>get_row()<br/>create_row()<br/>… +6"]:::c0
+        n_orchestrator_server_py["<b>server.py</b><br/>OrchestratorHandler<br/>log_message()<br/>send_json()<br/>send_error_json()<br/>read_json_body()<br/>is_local_request()<br/>actor()<br/>do_GET()<br/>… +14"]:::c0
+    end
+    subgraph n_sg_orchestrator_tests["orchestrator/tests"]
+        n_orchestrator_tests_test_api_py["test_api.py"]:::c2
+    end
+    subgraph n_sg_wrappers["wrappers"]
+        n_orchestrator_run_sh["orchestrator-run.sh"]:::c5
+    end
+    n_orchestrator_server_py --> n_orchestrator_db_py
+    n_orchestrator_tests_test_api_py --> n_orchestrator_server_py
+    n_orchestrator_run_sh --> n_orchestrator_server_py
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `orchestrator/client.py` | Klient REST API pro prikazovou radku (agenti a koordinator). | – | – | `http()`, `base_url()`, `parse_pairs()`, `finish()`, `command_wait()`, `main()` |
+| `orchestrator/db.py` | Datova vrstva: schema SQLite a obecne operace nad zdroji. | – | – | `ValidationError`, `now_iso()`, `connect()`, `init_db()`, `_coerce()`, `_add_event()`, `get_row()`, `create_row()`, `update_row()`, `list_rows()`, `list_events()`, `get_state()`, `set_state()`, `summary()` |
+| `orchestrator/server.py` | HTTP server: REST API, staticke webGUI, nahledy. | – | – | `OrchestratorHandler`, `log_message()`, `send_json()`, `send_error_json()`, `read_json_body()`, `is_local_request()`, `actor()`, `do_GET()`, `do_POST()`, `do_PATCH()`, `do_PUT()`, `route()`, `route_api()`, `route_codemaps()`, `preview_file()`, `create_preview()`, `send_preview_image()`, `route_resource()`, `send_file()`, `serve_static()`, `make_server()`, `main()` |

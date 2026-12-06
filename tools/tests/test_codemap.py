@@ -1,0 +1,65 @@
+"""Testy generatoru mapy kodu a lintu hlavicek.
+
+@component tools/tests
+@purpose Testy generatoru mapy kodu a lintu hlavicek a zavislosti.
+@depends tools
+"""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import codemap  # noqa: E402
+
+EXCLUDE = set(codemap.DEFAULT_EXCLUDE)
+
+
+def write(root, relative, text):
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+class CodemapTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        write(self.root, "src/core/log.h", "// @component core\n// @purpose Logger.\n// @depends -\nvoid logInfo(const char* text);\n")
+        write(self.root, "src/gui/window.cpp",
+              "// @component gui\n// @purpose Okno.\n// @depends core\n// @thread gui\n#include \"core/log.h\"\nvoid openWindow() {\n}\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_header_component_and_edge_in_diagram(self):
+        outputs = codemap.generate(self.root, "test", 2, EXCLUDE)
+        self.assertIn("gui.md", outputs)
+        self.assertIn("openWindow()", outputs["gui.md"])
+        self.assertIn("n_src_gui_window_cpp --> n_src_core_log_h", outputs["gui.md"])
+        self.assertIn("n_gui -->|1| n_core", outputs["overview.md"])
+        self.assertIn("| gui |", outputs["gui.md"])  # sloupec Vlakno
+
+    def test_lint_clean(self):
+        self.assertEqual(codemap.lint(self.root, 2, EXCLUDE, {}), ([], []))
+
+    def test_lint_reports_missing_header_and_undeclared_dependency(self):
+        write(self.root, "src/gui/bad.cpp", "#include \"core/log.h\"\n")
+        write(self.root, "src/core/sneaky.cpp", "// @component core\n// @purpose X.\n// @depends -\n#include \"gui/window.h\"\n")
+        write(self.root, "src/gui/window.h", "// @component gui\n// @purpose Okno.\n// @depends core\n")
+        errors, warnings = codemap.lint(self.root, 2, EXCLUDE, {})
+        self.assertTrue(any("bad.cpp" in e and "chybi" in e for e in errors))
+        self.assertTrue(any("sneaky.cpp" in e and "'gui'" in e for e in errors))
+        self.assertTrue(any("window.h" in w for w in warnings))  # deklarovana, ale nepouzita zavislost
+
+    def test_lint_layer_rules(self):
+        errors, _ = codemap.lint(self.root, 2, EXCLUDE, {"gui": [], "core": []})
+        self.assertTrue(any("pravidla vrstev" in e for e in errors))
+
+    def test_indented_example_is_not_a_header(self):
+        self.assertEqual(codemap.parse_header(["    @component gui", "text"]), {})
+
+
+if __name__ == "__main__":
+    unittest.main()

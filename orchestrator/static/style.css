@@ -64,3 +64,11 @@ pre.docs { background: var(--panel); border: 1px solid var(--line); border-radiu
 .gallery .card { margin: 0; }
 .gallery .card img { display: block; width: 100%; height: auto; margin-top: 8px; border-radius: 6px; background: #000; }
 .gallery .card code.url { display: block; margin-top: 6px; font-size: 11px; overflow-wrap: anywhere; color: var(--muted); }
+.codemap-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.codemap-bar button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; }
+.codemap-bar .hint { color: var(--muted); font-size: 13px; }
+/* Velke platno: sirka pres cele okno (mimo sloupec stranky), posun obema smery. */
+#codemap-canvas { position: relative; left: 50%; width: calc(100vw - 32px); transform: translateX(-50%); height: calc(100vh - 190px); overflow: auto; background: #ffffff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+@media (prefers-color-scheme: dark) { #codemap-canvas { background: #1b1a18; } }
+#codemap-canvas svg { display: block; }
+#toolbar[hidden] { display: none; }

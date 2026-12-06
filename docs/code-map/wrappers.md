@@ -1,0 +1,30 @@
+# Mapa kódu – ithaca-lib: `wrappers`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_wrappers["wrappers"]
+        n_orchestrator_run_sh["<b>orchestrator-run.sh</b><br/>fail()<br/>stamp()<br/>running_pid()<br/>port_owner()<br/>running_port()<br/>prepare_env()<br/>choose_port()<br/>cmd_start()<br/>… +5"]:::c5
+    end
+    subgraph n_sg_orchestrator["orchestrator"]
+        n_orchestrator_server_py["server.py"]:::c0
+    end
+    subgraph n_sg_tools["tools"]
+        n_tools_codemap_py["codemap.py"]:::c3
+    end
+    n_orchestrator_run_sh --> n_orchestrator_server_py
+    n_orchestrator_run_sh --> n_tools_codemap_py
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `orchestrator-run.sh` | Spoustec orchestratoru: .venv, port, start/stop/test/clean, logy. | orchestrator, tools | – | `fail()`, `stamp()`, `running_pid()`, `port_owner()`, `running_port()`, `prepare_env()`, `choose_port()`, `cmd_start()`, `cmd_run()`, `cmd_stop()`, `cmd_status()`, `cmd_test()`, `cmd_clean()` |

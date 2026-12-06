@@ -1,3 +1,7 @@
+// @component orchestrator/gui
+// @purpose WebGUI tabule: zalozky, formulare, galerie, mapa kodu.
+// @depends -
+//
 // WebGUI orchestratoru: cisty JavaScript bez build kroku.
 // Stranka jen cte a zapisuje pres REST API; agenty nespousti.
 // Veskery text z databaze se vklada pres textContent (zadne innerHTML), aby nesel podstrcit HTML.
@@ -14,6 +18,7 @@ const TABS = {
   decisions: { label: "Rozhodnutí", resource: "decisions", title: "title", extraFilter: "kind", add: ["kind", "section", "title", "text"] },
   previews: { label: "Náhledy", resource: "previews", title: "title", extraFilter: null, add: ["section", "step", "title", "path", "text", "metrics"] },
   links: { label: "Odkazy", resource: "links", title: "title", extraFilter: null, add: ["section", "title", "url", "text"] },
+  codemap: { label: "Mapa kódu" },
   docs: { label: "Dokumentace API" },
 };
 
@@ -293,6 +298,117 @@ async function renderDocs() {
   content.append(el("pre", "docs", data.markdown || "Dokumentace chybí (docs/orchestrator-api.md)."));
 }
 
+// --- Mapa kodu: diagram Mermaid na velkem posuvnem platne ------------------
+
+const codemap = { list: null, repo: "", name: "", zoom: 1, baseWidth: 0, counter: 0 };
+
+// Knihovna Mermaid (2,5 MB) se nacte az pri prvnim otevreni zalozky, z lokalni kopie v 3rd-party.
+function loadMermaid() {
+  if (window.mermaid) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/vendor/mermaid.min.js";
+    script.onload = () => {
+      window.mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default",
+        maxTextSize: 4000000,
+        maxEdges: 20000,
+        flowchart: { useMaxWidth: false, htmlLabels: true, curve: "basis" },
+      });
+      resolve();
+    };
+    script.onerror = () => reject(new Error("nelze nacist /vendor/mermaid.min.js"));
+    document.head.append(script);
+  });
+}
+
+function applyZoom() {
+  const svg = document.querySelector("#codemap-canvas svg");
+  if (!svg) return;
+  svg.style.maxWidth = "none";
+  svg.style.width = Math.round(codemap.baseWidth * codemap.zoom) + "px";
+  svg.style.height = "auto";
+  $("codemap-zoom").textContent = Math.round(codemap.zoom * 100) + " %";
+}
+
+async function drawCodemap() {
+  const canvas = $("codemap-canvas");
+  const notes = $("codemap-notes");
+  canvas.replaceChildren(el("div", "empty", "Kreslím…"));
+  try {
+    const data = await api("GET", "codemaps/" + codemap.repo + "/" + codemap.name);
+    await loadMermaid();
+    codemap.counter += 1;
+    const result = await window.mermaid.render("codemap-svg-" + codemap.counter, data.mermaid);
+    // Vyjimka z pravidla "zadne innerHTML": SVG vyrabi Mermaid v rezimu strict z mapy,
+    // kterou generuje nas nastroj z kodu; texty z databaze sem nevstupuji.
+    canvas.innerHTML = result.svg;
+    const svg = canvas.querySelector("svg");
+    const box = svg.viewBox && svg.viewBox.baseVal;
+    codemap.baseWidth = box && box.width ? box.width : svg.getBoundingClientRect().width;
+    applyZoom();
+    notes.textContent = data.markdown;
+  } catch (error) {
+    canvas.replaceChildren(el("div", "empty", "Mapu nelze vykreslit: " + error.message));
+  }
+}
+
+async function renderCodemap() {
+  const content = $("content");
+  content.replaceChildren();
+  codemap.list = await api("GET", "codemaps");
+  if (!codemap.list.length) {
+    content.append(el("div", "empty", "Žádná mapa kódu. Vygeneruj ji: python3 tools/codemap.py --root <repozitář>"));
+    return;
+  }
+  const bar = el("div", "codemap-bar");
+  const repoSelect = document.createElement("select");
+  const mapSelect = document.createElement("select");
+  const repos = [...new Set(codemap.list.map((m) => m.repo))];
+  if (!repos.includes(codemap.repo)) codemap.repo = repos[0];
+  for (const repo of repos) {
+    const option = el("option", "", codemap.list.find((m) => m.repo === repo).project);
+    option.value = repo;
+    repoSelect.append(option);
+  }
+  repoSelect.value = codemap.repo;
+  const fillMaps = () => {
+    const maps = codemap.list.filter((m) => m.repo === codemap.repo);
+    if (!maps.some((m) => m.name === codemap.name)) codemap.name = maps[0].name;
+    mapSelect.replaceChildren();
+    for (const map of maps) {
+      const option = el("option", "", map.title);
+      option.value = map.name;
+      mapSelect.append(option);
+    }
+    mapSelect.value = codemap.name;
+  };
+  fillMaps();
+  repoSelect.onchange = () => { codemap.repo = repoSelect.value; codemap.name = ""; fillMaps(); drawCodemap(); };
+  mapSelect.onchange = () => { codemap.name = mapSelect.value; drawCodemap(); };
+  const zoomButton = (label, factor) => {
+    const button = el("button", "", label);
+    button.type = "button";
+    button.onclick = () => {
+      codemap.zoom = factor === 0 ? 1 : Math.min(4, Math.max(0.2, codemap.zoom * factor));
+      applyZoom();
+    };
+    return button;
+  };
+  const zoomLabel = el("span", "", "100 %");
+  zoomLabel.id = "codemap-zoom";
+  bar.append(repoSelect, mapSelect, zoomButton("−", 1 / 1.25), zoomLabel, zoomButton("+", 1.25), zoomButton("1:1", 0),
+    el("span", "hint", "Plátno se posouvá vodorovně i svisle; barva = komponenta."));
+  const canvas = el("div", "");
+  canvas.id = "codemap-canvas";
+  const notes = el("pre", "docs");
+  notes.id = "codemap-notes";
+  content.append(bar, canvas, notes);
+  await drawCodemap();
+}
+
 // Prekresli aktualni zalozku. Rozepsany formular ani odpoved neprepisuje (viz timer nize).
 async function refresh() {
   const status = $("status");
@@ -306,6 +422,7 @@ async function refresh() {
     renderToolbar();
     if (state.tab === "overview") await renderOverview(summary);
     else if (state.tab === "docs") await renderDocs();
+    else if (state.tab === "codemap") await renderCodemap();
     else await renderList();
   } catch (error) {
     status.className = "down";
@@ -325,7 +442,7 @@ $("add-button").onclick = () => {
 setInterval(() => {
   const active = document.activeElement;
   const typing = active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName);
-  if (!typing && $("add-form").hidden && state.tab !== "docs") refresh();
+  if (!typing && $("add-form").hidden && state.tab !== "docs" && state.tab !== "codemap") refresh();
 }, 5000);
 
 refresh();

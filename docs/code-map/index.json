@@ -1,0 +1,40 @@
+{
+  "title": "ithaca-lib",
+  "maps": [
+    {
+      "name": "overview",
+      "title": "Přehled komponent",
+      "file": "overview.md"
+    },
+    {
+      "name": "orchestrator",
+      "title": "orchestrator",
+      "file": "orchestrator.md"
+    },
+    {
+      "name": "orchestrator-gui",
+      "title": "orchestrator/gui",
+      "file": "orchestrator-gui.md"
+    },
+    {
+      "name": "orchestrator-tests",
+      "title": "orchestrator/tests",
+      "file": "orchestrator-tests.md"
+    },
+    {
+      "name": "tools",
+      "title": "tools",
+      "file": "tools.md"
+    },
+    {
+      "name": "tools-tests",
+      "title": "tools/tests",
+      "file": "tools-tests.md"
+    },
+    {
+      "name": "wrappers",
+      "title": "wrappers",
+      "file": "wrappers.md"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+# Mapa kódu – ithaca-lib: `orchestrator/tests`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_orchestrator_tests["orchestrator/tests"]
+        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>setUp()<br/>tearDown()<br/>start_server()<br/>stop_server()<br/>call()<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>… +8"]:::c2
+    end
+    subgraph n_sg_orchestrator["orchestrator"]
+        n_orchestrator_server_py["server.py"]:::c0
+    end
+    n_orchestrator_tests_test_api_py --> n_orchestrator_server_py
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `orchestrator/tests/test_api.py` | Testy REST API nad docasnou databazi. | orchestrator | – | `ApiTest`, `setUp()`, `tearDown()`, `start_server()`, `stop_server()`, `call()`, `test_journal_create_and_filter()`, `test_validation_errors()`, `test_question_answer_sets_status_and_user_event()`, `test_links()`, `test_previews_copy_and_serve_image()`, `test_since_id_and_order()`, `test_state_and_persistence_across_restart()`, `test_foreign_host_and_origin_are_rejected()`, `test_static_page_and_traversal()`, `test_concurrent_writes()` |

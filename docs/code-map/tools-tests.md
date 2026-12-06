@@ -1,0 +1,26 @@
+# Mapa kódu – ithaca-lib: `tools/tests`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_tools_tests["tools/tests"]
+        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>test_lint_layer_rules()<br/>… +1"]:::c4
+    end
+    subgraph n_sg_tools["tools"]
+        n_tools_codemap_py["codemap.py"]:::c3
+    end
+    n_tools_tests_test_codemap_py --> n_tools_codemap_py
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `tools/tests/test_codemap.py` | Testy generatoru mapy kodu a lintu hlavicek a zavislosti. | tools | – | `write()`, `CodemapTest`, `setUp()`, `tearDown()`, `test_header_component_and_edge_in_diagram()`, `test_lint_clean()`, `test_lint_reports_missing_header_and_undeclared_dependency()`, `test_lint_layer_rules()`, `test_indented_example_is_not_a_header()` |

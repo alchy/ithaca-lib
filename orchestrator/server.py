@@ -5,6 +5,10 @@ Server sam nic nespousti - agenty ridi hlavni koordinator; tady se jen cte a zap
 
 Spusteni (bezne pres ../orchestrator-run.sh):
     python3 orchestrator/server.py --port 7277 --data-dir orchestrator_data
+
+@component orchestrator
+@purpose HTTP server: REST API, staticke webGUI, nahledy.
+@depends -
 """
 
 import argparse
@@ -22,6 +26,13 @@ import db  # noqa: E402
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
 API_DOC = HERE.parent / "docs" / "orchestrator-api.md"
+MERMAID_JS = HERE.parent / "3rd-party" / "mermaid" / "mermaid.min.js"
+# Mapy kodu (docs/code-map/ z tools/codemap.py) vsech tri repozitaru; chybejici slozka se preskoci.
+CODEMAP_ROOTS = {
+    "lib": HERE.parent / "docs" / "code-map",
+    "legacy": HERE.parent.parent / "ithaca-legacy-wlib" / "docs" / "code-map",
+    "avatar": HERE.parent.parent / "ithaca-avatar-editor-wlib" / "docs" / "code-map",
+}
 MAX_BODY = 2 * 1024 * 1024  # 2 MB staci na text; chrani pred omylem poslanym souborem
 MAX_PREVIEW = 64 * 1024 * 1024  # nejvetsi obrazek nahledu
 IMAGE_TYPES = {
@@ -120,6 +131,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                     self.route_api(method, parts[1:], query, conn)
                 finally:
                     conn.close()
+            elif method == "GET" and parts == ["vendor", "mermaid.min.js"]:
+                self.send_file(MERMAID_JS, "application/javascript; charset=utf-8")
             elif method == "GET":
                 self.serve_static(parts)
             else:
@@ -161,10 +174,44 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 for res, spec in db.RESOURCES.items()
             }
             self.send_json(200, {"sections": db.SECTIONS, "resources": meta})
+        elif name == "codemaps" and method == "GET":
+            self.route_codemaps(parts[1:])
         elif name in db.RESOURCES:
             self.route_resource(method, name, parts[1:], query, conn)
         else:
             self.send_error_json(404, "neznama cesta API")
+
+    def route_codemaps(self, rest):
+        """Seznam map kodu, nebo jedna mapa: {markdown, mermaid}."""
+        if not rest:
+            listing = []
+            for repo, folder in CODEMAP_ROOTS.items():
+                index_file = folder / "index.json"
+                if not index_file.is_file():
+                    continue
+                index = json.loads(index_file.read_text(encoding="utf-8"))
+                for item in index.get("maps", []):
+                    listing.append({"repo": repo, "project": index.get("title", repo), "name": item["name"], "title": item["title"]})
+            self.send_json(200, listing)
+            return
+        if len(rest) != 2 or rest[0] not in CODEMAP_ROOTS:
+            self.send_error_json(404, "mapa neexistuje")
+            return
+        folder = CODEMAP_ROOTS[rest[0]]
+        index_file = folder / "index.json"
+        index = json.loads(index_file.read_text(encoding="utf-8")) if index_file.is_file() else {"maps": []}
+        # Jmeno souboru se bere jen z indexu, nikdy primo z adresy (ochrana pred "..").
+        item = next((m for m in index.get("maps", []) if m["name"] == rest[1]), None)
+        target = folder / item["file"] if item else None
+        if target is None or target.parent != folder or not target.is_file():
+            self.send_error_json(404, "mapa neexistuje")
+            return
+        markdown = target.read_text(encoding="utf-8")
+        start = markdown.find("```mermaid")
+        end = markdown.find("```", start + 10) if start >= 0 else -1
+        mermaid = markdown[start + 10:end].strip() if end > start >= 0 else ""
+        rest_text = (markdown[:start] + markdown[end + 3:]).strip() if end > start >= 0 else markdown
+        self.send_json(200, {"title": item["title"], "mermaid": mermaid, "markdown": rest_text})
 
     def preview_file(self, row_id):
         """Kopie obrazku nahledu v datech orchestratoru (None, kdyz neexistuje)."""
@@ -241,6 +288,18 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.send_error_json(404, "zaznam neexistuje")
         else:
             self.send_json(200, row)
+
+    def send_file(self, target, content_type):
+        if not target.is_file():
+            self.send_error_json(404, "soubor neexistuje")
+            return
+        body = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=86400")
+        self.end_headers()
+        self.wfile.write(body)
 
     def serve_static(self, parts):
         relative = "/".join(parts[1:]) if parts[:1] == ["static"] else ("index.html" if not parts else None)

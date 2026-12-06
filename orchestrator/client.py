@@ -11,6 +11,10 @@ Pouzivaji ho agenti i koordinator misto curl:
 
 Hodnota "@cesta" se nacte ze souboru (dlouhe texty). Adresa: promenna ITHACA_ORCH_URL,
 jinak soubor orchestrator_data/port, jinak se zkusi 7277 a 7278.
+
+@component orchestrator
+@purpose Klient REST API pro prikazovou radku (agenti a koordinator).
+@depends -
 """
 
 import json

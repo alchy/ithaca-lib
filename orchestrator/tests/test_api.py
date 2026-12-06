@@ -1,4 +1,9 @@
-"""Testy REST API orchestratoru: server na volnem portu nad docasnou databazi."""
+"""Testy REST API orchestratoru: server na volnem portu nad docasnou databazi.
+
+@component orchestrator/tests
+@purpose Testy REST API nad docasnou databazi.
+@depends orchestrator
+"""
 
 import json
 import sys

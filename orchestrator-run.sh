@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# @component wrappers
+# @purpose Spoustec orchestratoru: .venv, port, start/stop/test/clean, logy.
+# @depends orchestrator, tools
+#
 # Spoustec centralniho orchestratoru projektu Ithaca (REST API + webGUI nad SQLite).
 #
 # Pouziti: ./orchestrator-run.sh [prikaz]
@@ -149,6 +153,10 @@ cmd_test() {
   mkdir -p "$LOGS"
   echo "$(stamp) === testy ===" >>"$BUILD_LOG"
   "$PY" -m unittest discover -s "$ROOT/orchestrator/tests" -v 2>&1 | tee -a "$BUILD_LOG"
+  "$PY" -m unittest discover -s "$ROOT/tools/tests" -v 2>&1 | tee -a "$BUILD_LOG"
+  # Hlavicky souboru a zavislosti (lint) a shoda ulozene mapy kodu s kodem.
+  "$PY" "$ROOT/tools/codemap.py" --root "$ROOT" --lint 2>&1 | tee -a "$BUILD_LOG"
+  "$PY" "$ROOT/tools/codemap.py" --root "$ROOT" --title ithaca-lib --check 2>&1 | tee -a "$BUILD_LOG"
 }
 
 cmd_clean() {
@@ -169,6 +177,6 @@ case "${1:-start}" in
   open) cmd_start; open "http://127.0.0.1:$(running_port)" ;;
   test) cmd_test ;;
   clean) cmd_clean ;;
-  help|-h|--help) sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' ;;
+  help|-h|--help) sed -n '/^# Spoustec/,/^set -euo/p' "${BASH_SOURCE[0]}" | sed -e '$d' -e 's/^# \{0,1\}//' ;;
   *) fail "neznamy prikaz: $1" "./orchestrator-run.sh help" ;;
 esac
