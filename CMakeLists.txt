@@ -46,6 +46,7 @@ add_subdirectory(src/view)
 add_subdirectory(src/testkit)
 add_subdirectory(src/audio)
 add_subdirectory(src/midi)
+add_subdirectory(src/tasks)
 
 # --- Nastroje prikazove radky a ukazky --------------------------------------------------------
 add_subdirectory(examples/ithaca-artifact)
