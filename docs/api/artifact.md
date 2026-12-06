@@ -220,7 +220,7 @@ ohlásí existující soubory jako `Added`, nový soubor je `Added` (poškozený
 `Updated`, smazání `Removed` – a smazaný soubor nalezený přes složku se přestane sledovat, takže jeho
 nový vznik je opět `Added`. Soubor sledovaný ručně (`watch`) zůstává `Updated` i ve sledované složce.
 `unwatchFolder(dir)` vyřadí složku i soubory nalezené jen přes ni. Bez nových závislostí a bez
-systémových notifikací; cena je jeden výpis složky za dotaz (stovky souborů ≈ desetiny ms).
+systémových notifikací; cena je jeden výpis složky za dotaz (neměřeno).
 Aplikace tedy složku nemusí procházet sama (editor: přehled artefaktů projektu).
 
 ### Nástroj `ithaca-artifact`
