@@ -1,5 +1,5 @@
 # Testy komponenty gui (cil ithaca::gui). Stavi se jen s GUI.
-#   test_gui_images, test_gui_dialogs_theme, test_gui_headless, test_gui_widgets, test_gui_example
+#   test_gui_images, test_gui_dialogs_theme, test_gui_headless, test_gui_widgets, test_gui_input_map, test_gui_table, test_gui_status_texts, test_gui_last_box, test_gui_example
 #       bez okna (FakeRenderer, beh bez okna nad skutecnymi widgety) - bezi i bez displeje;
 #   test_gui_window      skryte okno s OpenGL; bez displeje se preskoci (kod 77);
 #   test_gui_hello_app   ukazka examples/hello-gui se skrytym oknem a ulohou na pozadi.
@@ -11,10 +11,13 @@ endif()
 # Ukazkova stranka (tests/view/sample_page.h) a vnitrni hlavicky gui (dialog_results.h).
 set(_gui_test_includes "${ITHACA_LIB_SOURCE_DIR}/tests/view" "${ITHACA_LIB_SOURCE_DIR}/src/gui")
 
-foreach(_name images dialogs_theme headless widgets)
+foreach(_name images dialogs_theme headless widgets input_map table status_texts last_box)
     ithaca_add_test(test_gui_${_name} "${CMAKE_CURRENT_SOURCE_DIR}/test_${_name}.cpp" ithaca::gui ithaca::testkit)
     target_include_directories(test_gui_${_name} PRIVATE ${_gui_test_includes})
 endforeach()
+# Test prevodu modifikatoru vola ImGui primo (vnitrni hlavicka input_map.h): jen cesty hlavicek,
+# knihovna ImGui uz je v ithaca::gui (druhe pridani by dalo varovani linkeru o zdvojene knihovne).
+target_include_directories(test_gui_input_map PRIVATE $<TARGET_PROPERTY:ithaca::3p_imgui,INTERFACE_INCLUDE_DIRECTORIES>)
 
 # Prekladany priklad ze stranky docs/api/gui.md.
 ithaca_add_test(test_gui_example "${CMAKE_CURRENT_SOURCE_DIR}/example_gui.cpp" ithaca::gui ithaca::testkit)

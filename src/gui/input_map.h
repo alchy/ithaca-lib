@@ -54,20 +54,36 @@ inline ImGuiKey toImGuiKey(view::Key key) {
     }
 }
 
-// Modifikatory z ImGui jako maska view::Mod (Primary = Cmd na macOS, Ctrl jinde).
+// Prevod stavu modifikatoru ImGui na fyzicke klavesy. POZOR: s io.ConfigMacOSXBehaviors (vychozi
+// na macOS) ImGui v AddKeyEvent prohazuje Super a Ctrl - io.KeyCtrl je pak fyzicky Cmd a
+// io.KeySuper fyzicky Ctrl. Vlakno: libovolne. Chybu nehlasi.
+inline uint8_t modsFromImGui(bool key_shift, bool key_ctrl, bool key_alt, bool key_super, bool mac_swap) {
+    uint8_t mods = view::ModNone;
+    if (key_shift) mods |= view::ModShift;
+    if (key_alt) mods |= view::ModAlt;
+    const bool physical_ctrl = mac_swap ? key_super : key_ctrl;
+    const bool physical_super = mac_swap ? key_ctrl : key_super;
+    if (physical_ctrl) mods |= view::ModCtrl;
+    if (physical_super) mods |= view::ModSuper;
+    return view::normalizeMods(mods);   // doplni ModPrimary podle platformy
+}
+
+// Modifikatory z ImGui jako maska view::Mod (fyzicke klavesy + ModPrimary: Cmd na macOS, Ctrl jinde).
 // Vlakno: GUI. Chybu nehlasi.
 inline uint8_t currentMods() {
     const ImGuiIO& io = ImGui::GetIO();
-    uint8_t mods = view::ModNone;
-    if (io.KeyShift) mods |= view::ModShift;
-    if (io.KeyCtrl) mods |= view::ModCtrl;
-    if (io.KeyAlt) mods |= view::ModAlt;
-#if defined(__APPLE__)
-    if (io.KeySuper) mods |= view::ModPrimary;
-#else
-    if (io.KeyCtrl) mods |= view::ModPrimary;
-#endif
-    return mods;
+    return modsFromImGui(io.KeyShift, io.KeyCtrl, io.KeyAlt, io.KeySuper, io.ConfigMacOSXBehaviors);
+}
+
+// Udalosti modifikatoru pro ImGui tak, jak by je poslal backend SDL (fyzicke klavesy: Ctrl ->
+// ImGuiMod_Ctrl, Cmd/Win -> ImGuiMod_Super; prohozeni na macOS udela ImGui samo).
+// Vlakno: GUI. Chybu nehlasi.
+inline void sendModsToImGui(ImGuiIO& io, uint8_t mods) {
+    mods = view::normalizeMods(mods);
+    io.AddKeyEvent(ImGuiMod_Shift, (mods & view::ModShift) != 0);
+    io.AddKeyEvent(ImGuiMod_Alt, (mods & view::ModAlt) != 0);
+    io.AddKeyEvent(ImGuiMod_Ctrl, (mods & view::ModCtrl) != 0);
+    io.AddKeyEvent(ImGuiMod_Super, (mods & view::ModSuper) != 0);
 }
 
 // Naplni stav vstupu celeho okna z ImGui. Vola se po ImGui::NewFrame. Vlakno: GUI. Chybu nehlasi.

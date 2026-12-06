@@ -11,6 +11,7 @@ flowchart LR
         n_tests_view_test_canvas_cpp["<b>test_canvas.cpp</b><br/>legacyModuleView()<br/>background()<br/>points()"]:::c42
         n_tests_view_test_grid_cpp["<b>test_grid.cpp</b><br/>a()<br/>b()"]:::c42
         n_tests_view_test_input_style_cpp["<b>test_input_style.cpp</b><br/>press()<br/>role()<br/>big()<br/>long_text()"]:::c42
+        n_tests_view_test_music_widgets_cpp["<b>test_music_widgets.cpp</b><br/>pressAt()<br/>canvas()"]:::c42
         n_tests_view_test_public_headers_cpp["<b>test_public_headers.cpp</b><br/>includeLines()<br/>in()<br/>lower()"]:::c42
         n_tests_view_test_sample_page_cpp["<b>test_sample_page.cpp</b><br/>FakeSampleHooks<br/>drawFrame()<br/>transcriptHas()<br/>sampleJobs()<br/>page()"]:::c42
     end
@@ -38,6 +39,8 @@ flowchart LR
         n_include_ithaca_view_geometry_h["geometry.h"]:::c41
         n_include_ithaca_view_grid_h["grid.h"]:::c41
         n_include_ithaca_view_input_h["input.h"]:::c41
+        n_include_ithaca_view_keyboard_h["keyboard.h"]:::c41
+        n_include_ithaca_view_level_meter_h["level_meter.h"]:::c41
         n_include_ithaca_view_spacing_h["spacing.h"]:::c41
         n_include_ithaca_view_style_h["style.h"]:::c41
         n_include_ithaca_view_ui_h["ui.h"]:::c41
@@ -67,6 +70,11 @@ flowchart LR
     n_tests_view_test_input_style_cpp --> n_include_ithaca_view_input_h
     n_tests_view_test_input_style_cpp --> n_include_ithaca_view_spacing_h
     n_tests_view_test_input_style_cpp --> n_include_ithaca_view_style_h
+    n_tests_view_test_music_widgets_cpp --> n_include_ithaca_testkit_probe_canvas_h
+    n_tests_view_test_music_widgets_cpp --> n_include_ithaca_testkit_recording_ui_h
+    n_tests_view_test_music_widgets_cpp --> n_include_ithaca_view_keyboard_h
+    n_tests_view_test_music_widgets_cpp --> n_include_ithaca_view_level_meter_h
+    n_tests_view_test_music_widgets_cpp --> n_include_ithaca_view_ui_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_hooks_params_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_fake_hooks_h
@@ -134,5 +142,6 @@ flowchart LR
 | `tests/view/test_canvas.cpp` | Test kontraktu platna: pohled modulu v puvodnim zapisu legacy, nove tvary, davkove kresleni, barvy z dat, ukazatel. | view, testkit | – | `legacyModuleView()`, `background()`, `points()` |
 | `tests/view/test_grid.cpp` | Test mrizky GUI (view/grid.h): stopy, bunky, ukrajovani pasu, zalamovani a pojmenovane oblasti. | view | – | `a()`, `b()` |
 | `tests/view/test_input_style.cpp` | Test vstupu (klavesy, zkratky, KeypadEnter), stylu (Paint, FontSpec), typograficke rezervy a formatovani. | view | – | `press()`, `role()`, `big()`, `long_text()` |
+| `tests/view/test_music_widgets.cpp` | Test klaviatury a mericu hladiny bez okna: geometrie klaves, stisk / tah / pusteni jako noty se silou, Ui::keyboard pres RecordingUi; pad, drzeni spicky a prebuzeni mericu, Ui::levelMeter. | view, testkit | gui | `pressAt()`, `canvas()` |
 | `tests/view/test_public_headers.cpp` | Test verejnych hlavicek view, hooks, testkit, render, gui a view3d: zadne vlozeni ImGui, SDL, OpenGL ani jineho ciziho kodu. | – | – | `includeLines()`, `in()`, `lower()` |
 | `tests/view/test_sample_page.cpp` | Headless test ukazkove stranky: golden prepis, klik posle prikaz, zamek zamkne jen panel parametru. | view, hooks, testkit | – | `FakeSampleHooks`, `drawFrame()`, `transcriptHas()`, `sampleJobs()`, `page()` |

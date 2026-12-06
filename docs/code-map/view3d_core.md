@@ -6,7 +6,8 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view3d_core["view3d_core"]
-        n_include_ithaca_view3d_camera_h["<b>camera.h</b><br/>OrbitCamera<br/>eye()<br/>orbit()<br/>pan()<br/>zoom()<br/>fit()<br/>CameraMatrices<br/>matrices()<br/>… +3"]:::c45
+        n_include_ithaca_view3d_camera_h["<b>camera.h</b><br/>OrbitCamera<br/>eye()<br/>orbit()<br/>pan()<br/>zoom()<br/>fitBox()<br/>fit()<br/>CameraMatrices<br/>… +4"]:::c45
+        n_include_ithaca_view3d_labels_h["<b>labels.h</b><br/>LabelRequest<br/>LabelPlacement<br/>LabelLayoutOptions<br/>overlaps()<br/>inside()<br/>coversDisc()<br/>order()"]:::c45
         n_include_ithaca_view3d_math_h["<b>math.h</b><br/>Vec3<br/>normalize()<br/>Ray<br/>Mat4<br/>Vec4<br/>transform()<br/>transformPoint()<br/>transformDirection()<br/>… +7"]:::c45
         n_include_ithaca_view3d_picking_h["<b>picking.h</b><br/>PointPick<br/>rayTriangle()<br/>MeshRef<br/>MeshHit<br/>raycastMesh()<br/>DragKind<br/>DragQuery<br/>DragRule<br/>… +4"]:::c45
         n_include_ithaca_view3d_stereo_h["<b>stereo.h</b><br/>HalfAspect<br/>StereoParams<br/>EyeView<br/>eyeAspect()<br/>eyeCamera()<br/>stereoEyes()"]:::c45
@@ -28,6 +29,7 @@ flowchart LR
     subgraph n_sg_view3d_core_tests["view3d_core-tests"]
         n_tests_view3d_core_example_view3d_cpp["example_view3d.cpp"]:::c46
         n_tests_view3d_core_test_camera_cpp["test_camera.cpp"]:::c46
+        n_tests_view3d_core_test_labels_cpp["test_labels.cpp"]:::c46
         n_tests_view3d_core_test_picking_cpp["test_picking.cpp"]:::c46
         n_tests_view3d_core_test_stereo_cpp["test_stereo.cpp"]:::c46
     end
@@ -35,12 +37,14 @@ flowchart LR
     n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_picking_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_stereo_h
     n_include_ithaca_view3d_camera_h --> n_include_ithaca_view3d_math_h
+    n_include_ithaca_view3d_labels_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_view3d_picking_h --> n_include_ithaca_view3d_camera_h
     n_include_ithaca_view3d_picking_h --> n_include_ithaca_view3d_math_h
     n_include_ithaca_view3d_stereo_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_view3d_stereo_h --> n_include_ithaca_view3d_camera_h
     n_include_ithaca_view3d_stereo_h --> n_include_ithaca_view3d_math_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_camera_h
+    n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_labels_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_math_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_picking_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_stereo_h
@@ -53,6 +57,7 @@ flowchart LR
     n_tests_view3d_core_example_view3d_cpp --> n_include_ithaca_view3d_stereo_h
     n_tests_view3d_core_test_camera_cpp --> n_include_ithaca_view3d_camera_h
     n_tests_view3d_core_test_camera_cpp --> n_include_ithaca_view3d_math_h
+    n_tests_view3d_core_test_labels_cpp --> n_include_ithaca_view3d_labels_h
     n_tests_view3d_core_test_picking_cpp --> n_include_ithaca_view3d_camera_h
     n_tests_view3d_core_test_picking_cpp --> n_include_ithaca_view3d_picking_h
     n_tests_view3d_core_test_stereo_cpp --> n_include_ithaca_view3d_camera_h
@@ -112,7 +117,8 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/view3d/camera.h` | Kamera obihajici kolem cile (orbit, posun, zoom, perspektiva i ortografie), jeji matice, promitnuti bodu a paprsek z pixelu. | – | any | `OrbitCamera`, `eye()`, `orbit()`, `pan()`, `zoom()`, `fit()`, `CameraMatrices`, `matrices()`, `project()`, `rayAt()`, `viewDirection()` |
+| `include/ithaca/view3d/camera.h` | Kamera obihajici kolem cile (orbit, posun, zoom, perspektiva i ortografie), jeji matice, promitnuti bodu a paprsek z pixelu. | – | any | `OrbitCamera`, `eye()`, `orbit()`, `pan()`, `zoom()`, `fitBox()`, `fit()`, `CameraMatrices`, `matrices()`, `project()`, `rayAt()`, `viewDirection()` |
+| `include/ithaca/view3d/labels.h` | Rozmisteni popisku bodu v obraze: odsunuti od bodu tak, aby se popisky neprekryvaly a nezakryvaly body; co se nevejde, zustane skryte (ukaze se pri najeti). | view | any | `LabelRequest`, `LabelPlacement`, `LabelLayoutOptions`, `overlaps()`, `inside()`, `coversDisc()`, `order()` |
 | `include/ithaca/view3d/math.h` | Zakladni 3D matematika bez grafiky: vektor Vec3, matice Mat4 (sloupcove), paprsek Ray, pohledova a projekcni matice. | – | any | `Vec3`, `normalize()`, `Ray`, `Mat4`, `Vec4`, `transform()`, `transformPoint()`, `transformDirection()`, `translation()`, `rotationY()`, `invert()`, `lookAt()`, `frustum()`, `perspective()`, `orthographic()` |
 | `include/ithaca/view3d/picking.h` | Vyber ve 3D bez grafiky: nejblizsi bod nebo vrchol k mysi, paprsek proti trojuhelniku a siti, omezeni tahu bodu (rovina obrazu, osa, rovina, vlastni krivka nebo plocha). | – | any | `PointPick`, `rayTriangle()`, `MeshRef`, `MeshHit`, `raycastMesh()`, `DragKind`, `DragQuery`, `DragRule`, `rayPlane()`, `closestOnLine()`, `solveDrag()`, `slideOnMesh()` |
 | `include/ithaca/view3d/stereo.h` | Stereoskopicky mockup: z jedne kamery dvojice kamer pro leve a prave oko (roztec oci, konvergence rovnobezna s posunem obrazu nebo sbihava) a jejich polohy ve split-screen obrazu. | view | any | `HalfAspect`, `StereoParams`, `EyeView`, `eyeAspect()`, `eyeCamera()`, `stereoEyes()` |

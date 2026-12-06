@@ -60,7 +60,10 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
   `Ui::lastBox()` a `Ui::lastHovered()` pro texty.
 - **Řetězcová id.** Identita widgetu je `id` (stálé, anglicky, nepřekládá se); popisek `label` je
   zvlášť a implementace ho přeloží (`util/i18n.h`). Úplné id je cesta `panel/skupina/id` složená z
-  panelů a `pushId`.
+  panelů a `pushId`. Text s čísly se překládá **před** dosazením: `format(ui.translate("%d running"),
+  n)` – hotový řetězec „3 running“ už v tabulce překladů není (tak to dělá i `jobBadge`).
+- **`statusBar`** respektuje `place(box)`: tečka a text leží v obdélníku, výška řádku je `box.h` a
+  dlouhý text se zkrátí třemi tečkami na šířku obdélníku; bez `place` leží v toku jako dřív.
 - **Rozmístění.** Buď přesný obdélník z mřížky (`ui.place(box)` před widgetem), nebo tok shora dolů
   (`sameLine()` dá další widget na stejný řádek). `cursorPos()` / `setCursorPos()` dovolují obojí míchat.
 - **`begin*` / `end*`.** `end*` se volá **jen když `begin*` vrátil `true`** – jedno pravidlo pro panel,
@@ -81,16 +84,35 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 | **Text** | 14 | `text`, `textStyled`, `textInk`, `textFont`, `textWrapped`, `textFit`, `eyebrow`, `hint`, `bullet`, `separator`, `separatorText`, `hairline`, `tooltip`, `brand` |
 | **Tlačítka a volby** | 13 | `button`, `smallButton`, `arrowButton`, `iconButton`, `toggle`, `checkbox`, `radio`, `chipRow`, `chipRowMask`, `tabBar`, `segmented`, `stepTabs`, `pager` |
 | **Hodnoty** | 12 | `sliderFloat`, `sliderInt`, `paramSlider`, `inputText`, `inputTextMultiline`, `inputInt`, `inputFloat`, `combo`, `progressBar`, `lamp`, `meter`, `valueField` |
-| **Seznamy a tabulky** | 10 | `beginTable`, `tableColumn`, `tableHeader`, `tableNextRow`, `tableNextColumn`, `endTable`, `selectable`, `itemRow`, `listClip`, `logView` |
+| **Seznamy a tabulky** | 10 | `beginTable`, `tableColumn`, `tableHeader`, `tableNextRow`, `tableNextColumn`, `endTable`, `selectable`, `itemRow`, `listClip`, `logView` (+ nevirtuální `tableCellText`) |
 | **Plátno a ukazatel** | 4 | `canvas`, `backgroundCanvas`, `pointer`, `sparkline` |
 | **Obrázky** | 3 | `image`, `imageStyled` (průhlednost, výřez zdroje, zaoblení – `ImageStyle`), `imageButton` |
 | **Hotové celky** | 7 | `prefsSwitch`, `folderBrowser`, `statusBar`, `paramPanel`, `jobList`, `jobBadge`, `serviceControls` |
+
+Hudební widgety (nevirtuální, složené z `canvas` – každá implementace `Ui` je má zadarmo):
+`keyboard(id, box, KeyboardState&, KeyboardOptions)` – klaviatura (rozsah `first..last`, svítící noty
+`levels[128]`, pedál, popisky oktáv); vrací `KeyboardEvent` (`note_on` se silou 1–127 podle místa
+stisku, `note_off`, glissando tahem, `hovered`), oblast myši na plátně se jmenuje `keys` (v testu
+`setPointer("<id>/keys", …)`), geometrie `keyBox` / `keyAt` je v `view/keyboard.h`.
+`levelMeter(id, box, LevelMeterState&, peak_l, peak_r, LevelMeterOptions)` – stereo měřič se stupnicí
+dB (`floor_db`, `top_db`), pádem, držením špičky a značkou přebuzení, vodorovně i svisle
+(`view/level_meter.h`). Stav drží stránka (jako `FolderBrowserState`), ne `Ui`. Převzato z okna
+přehrávače `ithaca-legacy-wlib` (`app/gui/widgets/`, větev `window`). Ukázka: `examples/hello-gui`
+(klaviatura a měřič dole), test `test_view_music_widgets`.
+
+Sloupce tabulky (`TableColumn`): `width > 0` = **pevná šířka v logických bodech** (váha se pak
+nepoužije), `width = 0` = sloupec dostane podíl zbylé šířky podle `weight`; obojí lze v jedné tabulce
+míchat (i s `scroll_y` a `frozen_rows`; ověřuje `test_gui_table`). Dlouhý text v buňce:
+`tableCellText(text)` ho zkrátí na šířku buňky třemi tečkami a celé znění ukáže v nápovědě při najetí
+(zkratka za `textFit(text, available().x)`).
 
 Čistě virtuálních je 107. `paramPanel`, `jobList`, `jobBadge` a `serviceControls` mají **výchozí
 implementaci složenou z ostatních widgetů** (na konci `ui.h`): každá implementace `Ui` je má zadarmo,
 testy v nich umějí klikat na jednotlivé ovladače podle id (`jobs/list/7/cancel`) a zároveň ukazují,
 že základní sada stačí. `imageStyled` (přidáno v M7) má výchozí tělo, které kreslí jako `image` –
 zapisující `RecordingUi` a golden přepisy se proto nezměnily. `textInk`, `textFont` a `time` jsou zkratky bez vlastní implementace.
+`ParamPanelEvent` vrací pro každý vykreslený řádek index parametru (`row_index`), obdélník ovladače
+(`row_box` – posuvník, přepínač, výběr) a volné místo vedle něj (`row_extra`).
 
 **`Response`** nese `clicked`, `changed`, `hovered`, `active`, `activated`, `deactivated`,
 `double_clicked`, `secondary_clicked` (pravý klik), `edited` (úprava dokončena a hodnota se změnila)
@@ -125,7 +147,13 @@ argument fungují dál; hlídá to `test_view_canvas` pohledem napsaným původn
   `Ui::splitter`). Načtení a uložení do předvoleb přidá vrstva `gui`.
 - **`Input`**: `mouse_pos`, `mouse_delta`, `wheel`, `mouse_down/clicked/released/double_clicked[3]`,
   `mods`, `text_input_active`, `keyPressed(key, repeat)`, `keyDown`, `keyReleased`,
-  `shortcut({key, mods})` (při psaní do pole mlčí). `ModPrimary` = Cmd na macOS, Ctrl na Windows.
+  `shortcut({key, mods})` (při psaní do pole mlčí), `primary()`. Modifikátory `ModShift`, `ModCtrl`,
+  `ModAlt` a `ModSuper` jsou **fyzické klávesy** (`ModSuper` = Cmd na macOS, klávesa Windows jinde);
+  `ModPrimary` je logický hlavní modifikátor zkratek – Cmd na macOS, Ctrl jinde. Při stisku hlavní
+  klávesy má `mods` oba bity (na macOS `ModSuper | ModPrimary`) a `shortcut` porovnává masky po
+  sjednocení `normalizeMods`, takže `{Key::S, ModPrimary}` je na macOS Cmd+S a na Windows Ctrl+S.
+  (Do 2026-12 hlásila vrstva `gui` Cmd na macOS chybně jako `ModCtrl`, protože ImGui s
+  `ConfigMacOSXBehaviors` prohazuje Super a Ctrl – opraveno v `gui/input_map.h`.)
 - **`Pointer`**: stav ukazatele vůči jedné oblasti; stejný typ použije `view3d::Viewport` pro orbit a
   tah bodů. Párové kotvy, omezení tahu a picking do `view` nepatří – řeší je `view3d`.
 - **`FrameInfo`**: pořadí snímku, čas GUI, délka minulého snímku, změřený čas CPU a prezentace.

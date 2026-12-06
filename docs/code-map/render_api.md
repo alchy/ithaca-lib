@@ -7,7 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_render_api["render_api"]
         n_include_ithaca_render_memory_renderer_h["<b>memory_renderer.h</b><br/>MemoryRenderer<br/>updateTexture()<br/>updateTextureRegion()<br/>destroyTexture()<br/>textureSize()<br/>createMesh()<br/>updateMeshPositions()<br/>drawMesh()<br/>… +17"]:::c31
-        n_include_ithaca_render_renderer_h["<b>renderer.h</b><br/>TextureId<br/>TargetId<br/>MeshId<br/>MeshDesc<br/>Material<br/>DrawMesh<br/>DrawPoints<br/>DrawLines<br/>… +26"]:::c31
+        n_include_ithaca_render_renderer_h["<b>renderer.h</b><br/>TextureId<br/>TargetId<br/>MeshId<br/>UvOrigin<br/>MeshDesc<br/>Material<br/>DrawMesh<br/>DrawPoints<br/>… +27"]:::c31
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c9
@@ -38,6 +38,7 @@ flowchart LR
         n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c35
     end
     subgraph n_sg_view3d["view3d"]
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c43
         n_src_view3d_viewport_cpp["viewport.cpp"]:::c43
     end
     n_include_ithaca_gui_app_h --> n_include_ithaca_render_renderer_h
@@ -47,6 +48,7 @@ flowchart LR
     n_include_ithaca_render_renderer_h --> n_include_ithaca_core_result_h
     n_include_ithaca_render_renderer_h --> n_include_ithaca_io_image_h
     n_include_ithaca_testkit_fake_renderer_h --> n_include_ithaca_render_memory_renderer_h
+    n_include_ithaca_view3d_viewport_h --> n_include_ithaca_render_renderer_h
     n_src_gui_app_host_cpp --> n_include_ithaca_render_memory_renderer_h
     n_src_gui_imgui_canvas_h --> n_include_ithaca_render_renderer_h
     n_src_render_gl_scene_h --> n_include_ithaca_render_renderer_h
@@ -113,4 +115,4 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/render/memory_renderer.h` | Renderer bez grafiky (MemoryRenderer): textury, site a cile drzi v pameti, hlida argumenty a pocita zdroje. | – | gui | `MemoryRenderer`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `textureSize()`, `createMesh()`, `updateMeshPositions()`, `drawMesh()`, `drawPoints()`, `drawLines()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `targetTexture()`, `readTarget()`, `beginFrame()`, `setViewport()`, `stats()`, `pixelsOf()`, `meshPositions()`, `tight()`, `isTargetTexture()`, `countUpload()`, `StoredMesh` |
-| `include/ithaca/render/renderer.h` | Rozhrani rendereru (IRenderer) bez typu grafickeho API: textury, site, body a usecky ve 3D, cile kresleni mimo obrazovku, zakladni stavy. | core, io | gui | `TextureId`, `TargetId`, `MeshId`, `MeshDesc`, `Material`, `DrawMesh`, `DrawPoints`, `DrawLines`, `TextureOptions`, `PixelSize`, `RendererStats`, `IRenderer`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `textureSize()`, `createMesh()`, `updateMeshPositions()`, `destroyMesh()`, `drawMesh()`, `drawPoints()`, `drawLines()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `endTarget()`, `targetTexture()`, `readTarget()`, `beginFrame()`, `setViewport()`, `setBlend()`, `setDepthTest()`, `stats()` |
+| `include/ithaca/render/renderer.h` | Rozhrani rendereru (IRenderer) bez typu grafickeho API: textury, site, body a usecky ve 3D, cile kresleni mimo obrazovku, zakladni stavy. | core, io | gui | `TextureId`, `TargetId`, `MeshId`, `UvOrigin`, `MeshDesc`, `Material`, `DrawMesh`, `DrawPoints`, `DrawLines`, `TextureOptions`, `PixelSize`, `RendererStats`, `IRenderer`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `textureSize()`, `createMesh()`, `updateMeshPositions()`, `destroyMesh()`, `drawMesh()`, `drawPoints()`, `drawLines()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `endTarget()`, `targetTexture()`, `readTarget()`, `beginFrame()`, `setViewport()`, `setBlend()`, `setDepthTest()`, `stats()` |

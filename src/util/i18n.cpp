@@ -66,6 +66,13 @@ void add(const char* en, const char* cz) {
     commonMap()[std::string(en)] = keepText(cz);
 }
 
+void addDefault(const char* en, const char* cz) {
+    if (!en || !cz) return;
+    auto& map = commonMap();
+    const std::string key(en);
+    if (map.find(key) == map.end()) map[key] = keepText(cz);
+}
+
 void addScoped(const char* scope, const char* en, const char* cz) {
     if (!scope || !en || !cz) return;
     std::string key(scope);

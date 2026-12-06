@@ -22,6 +22,7 @@ flowchart LR
     end
     subgraph n_sg_gui_tests["gui-tests"]
         n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c13
+        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c13
     end
     subgraph n_sg_hooks_tests["hooks-tests"]
         n_tests_hooks_example_hooks_cpp["example_hooks.cpp"]:::c15
@@ -81,6 +82,7 @@ flowchart LR
     n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_params_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_service_h
     n_tests_gui_gui_test_app_h --> n_include_ithaca_hooks_jobs_h
+    n_tests_gui_test_status_texts_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_hooks_example_hooks_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_hooks_example_hooks_cpp --> n_include_ithaca_hooks_params_h
     n_tests_hooks_example_hooks_cpp --> n_include_ithaca_hooks_state_h

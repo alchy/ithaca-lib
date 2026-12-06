@@ -60,10 +60,11 @@ není potřeba. Deformace sítě každý snímek: `updatePositions` přepočít�
 | Hlavička | Komponenta | K čemu je |
 |---|---|---|
 | `ithaca/view3d/math.h` | `view3d_core` | `Vec3`, `Vec4`, `Mat4` (sloupcová), `Ray`, `invert`, `lookAt`, `frustum`, `perspective`, `orthographic`, `translation`, `rotationY` |
-| `ithaca/view3d/camera.h` | `view3d_core` | `OrbitCamera` (`orbit`, `pan`, `zoom`, `fit`), `Projection`, `CameraMatrices`, `matrices`, `project`, `rayAt`, `viewDirection` |
+| `ithaca/view3d/camera.h` | `view3d_core` | `OrbitCamera` (`orbit`, `pan`, `zoom`, `fit`, `fitBox`, `fitVertices`), `Projection`, `CameraMatrices`, `matrices`, `project`, `rayAt`, `viewDirection` |
 | `ithaca/view3d/stereo.h` | `view3d_core` | `StereoParams`, `StereoMode`, `Convergence`, `HalfAspect`, `EyeView`, `eyeAspect`, `eyeCamera`, `stereoEyes` |
 | `ithaca/view3d/picking.h` | `view3d_core` | `pickNearestPoint`, `rayTriangle`, `MeshRef`, `MeshHit`, `raycastMesh`, `DragKind`, `DragRule`, `DragQuery`, `DragSolver`, `solveDrag`, `rayPlane`, `closestOnLine`, `slideOnMesh` |
-| `ithaca/view3d/viewport.h` | `view3d` | `Viewport`, `MeshView`, `MeshStyle`, `Shading`, `PointMarker`, `Polyline3`, `Occluded`, `ViewportEvents`, `LayerId` |
+| `ithaca/view3d/labels.h` | `view3d_core` | `LabelRequest`, `LabelPlacement`, `LabelLayoutOptions`, `layoutLabels` (rozmístění popisků bez překryvu) |
+| `ithaca/view3d/viewport.h` | `view3d` | `Viewport`, `MeshView`, `MeshStyle`, `Shading`, `PointMarker`, `Polyline3`, `Occluded`, `LabelMode`, `ViewportEvents`, `LayerId` |
 
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
 
@@ -76,6 +77,13 @@ v metrech, zorné pole a druh projekce; hodnoty smí aplikace měnit přímo a u
 aspect)` dá `CameraMatrices` (pohled, projekce, poloha oka). Ortografie má v rovině cíle stejné měřítko
 jako perspektiva, takže přepnutí nezmění velikost modelu. Blízká a daleká rovina se volí automaticky
 (2 % a 50× vzdálenosti), nebo je nastaví aplikace.
+
+Zaměření: `fitBox(lo, hi, padding, aspect)` dá cíl do středu kvádru a vzdálenost tak, aby se do obrazu
+s poměrem stran `aspect` vešla koule opsaná kvádru zvětšená o výplň `padding` (0,1 = 10 %; rozhoduje
+užší ze zorných polí – u jednoho oka split-screen `eyeAspect`). `fit(points, n, …)` totéž pro obal
+bodů a `fitVertices(positions, vertex_count, indices, index_count, padding, aspect)` pro **podmnožinu
+vrcholů** sítě (např. obličej bez krku; `indices = nullptr` = celá síť). Směr pohledu (`yaw`,
+`pitch`) se nemění. Ukázka: tlačítka „Focus face“ a „Fit all“ v `examples/hello-3d`.
 
 ### Výběr a tah
 
@@ -106,10 +114,11 @@ paralaxu nevytvoří, proto se tam vždy použije natočení.
 
 | Metoda | Co dělá |
 |---|---|
-| `addMesh(MeshView, MeshStyle)` | vrstva sítě (data se zkopírují, renderer je nahraje jednou); UV **po rozích** trojúhelníků |
+| `addMesh(MeshView, MeshStyle)` | vrstva sítě (data se zkopírují, renderer je nahraje jednou); UV **po rozích** trojúhelníků; `MeshView::uv_origin` = `render::UvOrigin::TopLeft` (výchozí, `v = 0` horní řádek obrázku) nebo `BottomLeft` (`v` roste nahoru – knihovna převrátí sama; konvence viz [render.md](render.md)) |
 | `updatePositions(layer, positions, n)` | nové polohy bez nové topologie (deformace každý snímek) |
 | `setStyle`, `setVisible`, `removeMesh` | vzhled (`Shading::Lit/Unlit/Textured`, barva, textura `view::ImageId`, drátěný překryv), viditelnost |
 | `setPoints(PointMarker*, n, Occluded)` | značky na tento snímek: barva, velikost v bodech, zámek, výběr, `DragRule`, popisek; za sítí `Hide` / `Dim` / `Show` |
+| `setLabelMode(LabelMode)` | popisky značek: `Arrange` (výchozí – odsunou se, aby se nepřekrývaly a nezakrývaly body; co se nevejde, ukáže se jen při najetí; najetý a vybraný bod mají přednost; odsunutý popisek má spojnici), `HoverOnly` (jen u bodu pod myší), `Always` (vždy vpravo, bez odsouvání – dřívější chování) |
 | `setPolylines(Polyline3*, n)` | křivky na tento snímek (šířka v bodech, uzavřená, `on_top`) |
 | `setStereo`, `setBackground` | stereo režim a parametry, barva pozadí |
 | `draw(ui, id, box, camera)` | jeden snímek: myš, kreslení, obrázek v `box`; vrací `ViewportEvents` |

@@ -1,5 +1,5 @@
 // @component artifact-tests
-// @purpose   Test Watcheru: zmena revize, smazani, poskozeny soubor, slouceni zmen, pracovni vlakno nad skutecnymi soubory.
+// @purpose   Test Watcheru: zmena revize, smazani, poskozeny soubor, slouceni zmen, sledovani slozky podle vzoru jmena, pracovni vlakno nad skutecnymi soubory.
 // @depends   artifact, io
 #include <doctest.h>
 
@@ -386,4 +386,126 @@ TEST_CASE("watcher: zmena ve stejnem tiku casu souboru a se stejnou velikosti se
     const std::vector<artifact::Change> changes = drain(watcher);
     REQUIRE(changes.size() == 1u);
     CHECK(changes[0].header.revision == 2u);
+}
+
+TEST_CASE("watcher: vzor jmena souboru (* a ?)") {
+    CHECK(artifact::matchesPattern("head_shape.artifact.json", "*.artifact.json"));
+    CHECK_FALSE(artifact::matchesPattern("head_shape.json", "*.artifact.json"));
+    CHECK(artifact::matchesPattern("take_01.png", "take_??.png"));
+    CHECK_FALSE(artifact::matchesPattern("take_1.png", "take_??.png"));
+    CHECK(artifact::matchesPattern("anything", "*"));
+    CHECK(artifact::matchesPattern("a.b.c", "a*c"));
+    CHECK_FALSE(artifact::matchesPattern("", "?"));
+}
+
+TEST_CASE("watcher: slozka - novy soubor Added, zmena Updated, smazani Removed, podslozky a vynechane slozky") {
+    io::MemVfs vfs;
+    REQUIRE(artifact::write(vfs, "/proj/template/template.artifact.json", stepHeader(1)).ok());
+    REQUIRE(artifact::write(vfs, "/proj/cache/old.artifact.json", stepHeader(1)).ok());     // vynechana slozka
+    REQUIRE(artifact::write(vfs, "/proj/a/b/c/d/deep.artifact.json", stepHeader(1)).ok());  // pod max_depth
+    REQUIRE(vfs.makeDirs("/proj/notes"));
+    {
+        std::unique_ptr<io::IFileWriter> writer = vfs.openWrite("/proj/notes/readme.txt");
+        REQUIRE(writer != nullptr);
+        REQUIRE(writer->commit());
+    }
+
+    artifact::Watcher watcher(vfs, kNeverMs);
+    artifact::FolderWatch folder;
+    folder.dir = "/proj";
+    folder.max_depth = 3;
+    folder.skip_dirs = {"cache"};
+    watcher.watchFolder(folder);
+    watcher.scanNow();
+    std::vector<artifact::Change> changes = drain(watcher);
+    REQUIRE(changes.size() == 1u);                               // jen template (cache, hloubka, .txt ne)
+    CHECK(changes[0].path == "/proj/template/template.artifact.json");
+    CHECK(changes[0].kind == artifact::ChangeKind::Added);
+    CHECK(changes[0].header.revision == 1u);
+
+    // Novy soubor v nove podslozce.
+    REQUIRE(artifact::write(vfs, "/proj/extractor/cam1/tracking.artifact.json", stepHeader(7)).ok());
+    watcher.scanNow();
+    changes = drain(watcher);
+    REQUIRE(changes.size() == 1u);
+    CHECK(changes[0].kind == artifact::ChangeKind::Added);
+    CHECK(changes[0].path == "/proj/extractor/cam1/tracking.artifact.json");
+
+    // Zmena existujiciho souboru = Updated; beze zmeny nic.
+    REQUIRE(artifact::write(vfs, "/proj/template/template.artifact.json", stepHeader(2)).ok());
+    watcher.scanNow();
+    changes = drain(watcher);
+    REQUIRE(changes.size() == 1u);
+    CHECK(changes[0].kind == artifact::ChangeKind::Updated);
+    watcher.scanNow();
+    CHECK(drain(watcher).empty());
+
+    // Smazani = Removed; znovu vytvoreny soubor je opet Added.
+    REQUIRE(vfs.remove("/proj/extractor/cam1/tracking.artifact.json"));
+    watcher.scanNow();
+    changes = drain(watcher);
+    REQUIRE(changes.size() == 1u);
+    CHECK(changes[0].kind == artifact::ChangeKind::Removed);
+    REQUIRE(artifact::write(vfs, "/proj/extractor/cam1/tracking.artifact.json", stepHeader(8)).ok());
+    watcher.scanNow();
+    changes = drain(watcher);
+    REQUIRE(changes.size() == 1u);
+    CHECK(changes[0].kind == artifact::ChangeKind::Added);
+
+    // Poskozeny novy soubor = Invalid.
+    {
+        std::unique_ptr<io::IFileWriter> writer = vfs.openWrite("/proj/broken.artifact.json");
+        REQUIRE(writer != nullptr);
+        const char junk[] = "{not json";
+        REQUIRE(writer->write(junk, sizeof junk - 1));
+        REQUIRE(writer->commit());
+    }
+    watcher.scanNow();
+    changes = drain(watcher);
+    REQUIRE(changes.size() == 1u);
+    CHECK(changes[0].kind == artifact::ChangeKind::Invalid);
+
+    // Konec sledovani slozky: nalezene soubory se prestanou sledovat.
+    watcher.unwatchFolder("/proj");
+    REQUIRE(artifact::write(vfs, "/proj/template/template.artifact.json", stepHeader(3)).ok());
+    REQUIRE(artifact::write(vfs, "/proj/new.artifact.json", stepHeader(1)).ok());
+    watcher.scanNow();
+    CHECK(drain(watcher).empty());
+}
+
+TEST_CASE("watcher: rucne sledovany soubor ve sledovane slozce zustane Updated a po smazani se sleduje dal") {
+    io::MemVfs vfs;
+    const std::string path = "/proj/a.artifact.json";
+    artifact::Watcher watcher(vfs, kNeverMs);
+    watcher.watch(path);
+    artifact::FolderWatch folder;
+    folder.dir = "/proj";
+    watcher.watchFolder(folder);
+    REQUIRE(artifact::write(vfs, path, stepHeader(1)).ok());
+    watcher.scanNow();
+    std::vector<artifact::Change> changes = drain(watcher);
+    REQUIRE(changes.size() == 1u);
+    CHECK(changes[0].kind == artifact::ChangeKind::Updated);
+    REQUIRE(vfs.remove(path));
+    watcher.scanNow();
+    REQUIRE(drain(watcher).size() == 1u);
+    REQUIRE(artifact::write(vfs, path, stepHeader(1)).ok());
+    watcher.scanNow();
+    changes = drain(watcher);
+    REQUIRE(changes.size() == 1u);
+    CHECK(changes[0].kind == artifact::ChangeKind::Updated);
+}
+
+TEST_CASE("watcher: pracovni vlakno samo najde novy soubor ve skutecne slozce") {
+    test_support::TempDir dir("watcher-folder");
+    artifact::Watcher watcher(io::nativeVfs(), 20);
+    artifact::FolderWatch folder;
+    folder.dir = dir.str();
+    watcher.watchFolder(folder);
+    const std::string path = io::nativeVfs().join(dir.file("step"), "out.artifact.json");
+    REQUIRE(artifact::write(io::nativeVfs(), path, stepHeader(1)).ok());
+    artifact::Change change;
+    REQUIRE(waitForChange(watcher, change));
+    CHECK(change.kind == artifact::ChangeKind::Added);
+    CHECK(change.path == path);
 }

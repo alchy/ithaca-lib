@@ -45,6 +45,16 @@ struct MeshId {
     constexpr bool valid() const { return value != 0; }
 };
 
+// Kde lezi pocatek souradnic UV (u, v) vuci obrazku textury. Konvence knihovny: obrazky
+// (io::Image) maji radky SHORA DOLU a textura se nahrava v tomtez poradi, takze s TopLeft je
+// v = 0 horni radek obrazku a v roste dolu (jako glTF, DirectX). BottomLeft = v = 0 je SPODNI
+// radek a v roste nahoru (OpenGL, OBJ, Blender, kontrakt editoru avatara); renderer pak v pri
+// nahrani site prevrati sam (v' = 1 - v). u roste vzdy doleva -> doprava.
+enum class UvOrigin : uint8_t {
+    TopLeft,      // v = 0 nahore (vychozi, beze zmeny dat)
+    BottomLeft,   // v = 0 dole (v roste nahoru)
+};
+
 // Popis trojuhelnikove site pro createMesh. Renderer si data zkopiruje; volajici je smi hned zahodit.
 struct MeshDesc {
     const float*    positions = nullptr;      // 3 cisla (x, y, z) na vrchol, metry
@@ -55,6 +65,7 @@ struct MeshDesc {
                                               // z ploch trojuhelniku (hladke stinovani)
     const float*    uv_per_corner = nullptr;  // volitelne 2 na ROH trojuhelniku (triangle_count * 3 * 2):
                                               // tyz vrchol smi mit v ruznych trojuhelnicich jine UV (svy)
+    UvOrigin        uv_origin = UvOrigin::TopLeft;   // orientace v v uv_per_corner (viz UvOrigin)
 };
 
 // Pevna sada materialu (zadny zdroj shaderu v rozhrani).

@@ -178,6 +178,10 @@ public:
         anchors_.push_back({6, "temple (screen)", on_surface(0.45f, 1.1f) + view3d::Vec3{0.02f, 0.f, 0.f}, view3d::DragRule{},
                             {0.8f, 0.55f, 1.f, 1.f}});
 
+        // Predni polovina hlavy (z > 0) jako "oblicej" pro tlacitko Zamerit oblicej.
+        for (size_t v = 0; v < head_.rest.size() / 3; ++v) {
+            if (head_.rest[v * 3 + 2] > 0.f) face_.push_back(static_cast<uint32_t>(v));
+        }
         camera_.yaw = 0.55f;
         camera_.pitch = 0.18f;
         camera_.distance = 0.55f;
@@ -238,6 +242,22 @@ private:
             viewport_.updatePositions(layer_, head_.positions.data(), head_.positions.size() / 3);
         }
 
+        // Popisky znacek: rozmistene bez prekryvu / jen pri najeti / vzdy vpravo.
+        const char* const label_modes[] = {"Arrange", "Hover only", "Always"};
+        if (ui.combo("labels", "Labels", label_mode_, label_modes, 3).changed) {
+            viewport_.setLabelMode(label_mode_ == 1 ? view3d::LabelMode::HoverOnly
+                                   : label_mode_ == 2 ? view3d::LabelMode::Always
+                                                      : view3d::LabelMode::Arrange);
+        }
+        // Zamereni kamery: na predni polovinu hlavy (podmnozina vrcholu) nebo na celou sit.
+        if (ui.button("focus-face", "Focus face").clicked) {
+            camera_.fitVertices(head_.positions.data(), head_.positions.size() / 3, face_.data(), face_.size(), 0.05f, scene_aspect_);
+        }
+        ui.sameLine();
+        if (ui.button("focus-all", "Fit all").clicked) {
+            camera_.fitVertices(head_.positions.data(), head_.positions.size() / 3, nullptr, 0, 0.15f, scene_aspect_);
+        }
+
         ui.separatorText("STEREO");
         const char* const modes[] = {"Mono", "Split-screen"};
         ui.segmented("mode", modes, 2, mode_);
@@ -287,6 +307,7 @@ private:
         line.closed = true;
         viewport_.setPolylines(&line, 1);
 
+        scene_aspect_ = box.h > 0.f ? view3d::eyeAspect(box.w / box.h, stereo_) : 1.f;
         const view3d::ViewportEvents ev = viewport_.draw(ui, "head", box, camera_);
         if (ev.clicked_point) selected_ = ev.clicked_point;
         if (ev.dragging) {
@@ -315,6 +336,9 @@ private:
     view3d::LayerId     layer_ = 0;
     std::vector<Anchor> anchors_;
     view3d::OrbitCamera camera_;
+    std::vector<uint32_t> face_;                     // vrcholy predni poloviny hlavy
+    int                 label_mode_ = 0;
+    float               scene_aspect_ = 1.f;         // pomer stran obrazu jednoho oka (pro zamereni)
     view3d::StereoParams stereo_;
     int                 mode_ = 0;
     bool                wireframe_ = true;

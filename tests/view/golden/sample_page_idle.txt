@@ -23,4 +23,4 @@ scroll sample/jobs/list [985,78 279x590]
   hint [985,78 49x13] "No jobs"
 panel sample/status [0,692 1280x28]
   smallButton sample/status/badge [12,702 71x18] "0 running"
-  statusBar ok "Ready"
+  statusBar ok "Ready" [91,702 51x24]

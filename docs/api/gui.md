@@ -53,7 +53,7 @@ obrazovky, `examples/hello-gui`): čas snímku v klidu průměr 0,12 ms (nejdel�
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/gui/app.h` | `AppSpec`, `AppServices`, `FramePacing`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu, `captureFrame`, `close`) |
+| `ithaca/gui/app.h` | `AppSpec`, `AppServices`, `FramePacing`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu, `lastBox`, `captureFrame`, `close`) |
 | `ithaca/gui/images.h` | `Images` (rozhraní), `ImageStore` (implementace nad rendererem), `PixelRect`, `UploadReport` |
 | `ithaca/gui/theme.h` | `ThemeId`, `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey`, `setUiScale`, `uiScale` |
 
@@ -113,9 +113,26 @@ událost tlačítka za snímek, proto má klik čtyři kroky: pohyb, stisk, puš
 `captureFrame()` vrací obrázek naposledy vykresleného snímku kreslený mimo obrazovku (funguje u
 skrytého okna); `close()` vrací počítadla rendereru po úklidu – test úniku čeká `textures == 0`.
 
+**Kam kliknout:** `lastBox(id)` vrací obdélník prvku z naposledy dokončeného snímku podle **úplného
+id** – stejná cesta jako v `testkit::RecordingUi`: `pushId`, kontejnery (panel, rolování, tabulka,
+popup, modal) a id widgetu, např. `"project/table/3/open"`. Stačí i konec cesty (`"open"`), když je
+jednoznačný; jinak `nullopt`. Části widgetů mají index: záložky `tabBar` a `stepTabs` `"tabs/2"`,
+chipy `"chips/0"`. `Ui::canvas` a `Ui::pointer` se zapisují pod svým id (klávesa klaviatury =
+`view::keyBox(*lastBox("keyboard"), 60)`). Stránky si tak obdélníky pro testy nemusí držet samy.
+Test `test_gui_last_box`.
+
 Tři úrovně testů stránky, od nejlevnější: `testkit::RecordingUi` (přepis volání, [testkit.md](testkit.md)),
 **běh bez okna** nad skutečnými widgety (`AppSpec::headless`, bez SDL a OpenGL, i na stroji bez
 displeje) a **skryté okno** se snímkem (`test_gui_window`).
+
+### Texty knihovny a překlad
+
+Knihovna nemá vlastní tabulku překladů – tu registruje aplikace (`util::i18n::add`). Texty, které
+vypisuje sama knihovna (seznam a odznak úloh, stavy úloh a služby, ovládání služby, prohlížeč složek,
+vypínač panelu parametrů), mají v `gui/texts.h` výchozí české překlady: `AppHost::open` je
+zaregistruje přes `i18n::addDefault`, takže **překlad aplikace má vždy přednost** (i když ho
+zaregistrovala dřív). `gui::libraryTextKeys()` vrací seznam klíčů. Formátovací řetězce se překládají
+přes `Ui::translate` před dosazením čísel („%d running“ → „běží %d“). Test `test_gui_status_texts`.
 
 ### Motivy a písma
 
@@ -174,8 +191,9 @@ widget (viz níže). Bez okna (`headless`) dialog otevřít nejde a vrací se `0
 
 ### Vstup
 
-`view::Input` (stav celého okna) se plní jednou za snímek: myš, kolečko, modifikátory (`ModPrimary`
-= Cmd na macOS, Ctrl jinde), klávesy (`keyPressed`, `keyDown`, `keyReleased`, `shortcut`),
+`view::Input` (stav celého okna) se plní jednou za snímek: myš, kolečko, modifikátory (fyzické
+`ModShift/ModCtrl/ModAlt/ModSuper` a logický `ModPrimary` = Cmd na macOS, Ctrl jinde; prohození
+Cmd/Ctrl, které ImGui na macOS dělá, `gui` vrací zpět – viz `view.md`), klávesy (`keyPressed`, `keyDown`, `keyReleased`, `shortcut`),
 `text_input_active`. `view::Pointer` (`Ui::pointer`, `Canvas::pointer`) dává stav vůči jedné
 oblasti: levé, pravé i prostřední tlačítko, tah s prahem, `clicked` jen bez tahu, kolečko. Oblast
 ukazatele smí být překryta později kreslenými widgety (tlačítko přes viewport) – ty pak mají přednost;

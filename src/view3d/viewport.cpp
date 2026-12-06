@@ -110,6 +110,10 @@ struct Viewport::Impl {
     std::vector<float> scratch_positions;   // body pro renderer bez alokace kazdy snimek
     std::vector<float> scratch_colors;
     std::vector<float> scratch_sizes;
+    LabelMode          label_mode = LabelMode::Arrange;
+    std::vector<LabelRequest>       label_requests;   // popisky jednoho oka (bez alokace kazdy snimek)
+    std::vector<LabelPlacement>     label_places;
+    std::vector<const PointMarker*> label_points;
 
     Layer* findLayer(LayerId id) {
         for (Layer& layer : layers) {
@@ -235,22 +239,57 @@ struct Viewport::Impl {
         }
     }
 
-    // Popisky bodu na platne (v kazdem oku).
-    void drawLabels(view::Canvas& canvas, const view::Box& box, const OrbitCamera& camera) {
+    // Popisky bodu na platne (v kazdem oku): podle LabelMode rozmistene bez prekryvu
+    // (view3d/labels.h), jen pri najeti, nebo vzdy vpravo od bodu.
+    void drawLabels(view::Canvas& canvas, const view::Box& box, const OrbitCamera& camera, uint32_t hovered_point) {
         EyeView eye_views[2];
         const int eye_count = eyes(camera, box.w / box.h, eye_views);
+        const view::FontSpec font = view::Font::Small;
+        const float text_h = canvas.lineHeight(font);
         for (int e = 0; e < eye_count; ++e) {
             const view::Box area = eyeBox(box, eye_views[e].viewport01);
             canvas.pushClip(area);
+            label_requests.clear();
+            label_points.clear();
             for (const PointMarker& point : points) {
                 if (point.label == nullptr || point.label[0] == '\0') continue;
+                const bool hovered = point.id == hovered_point;
+                if (label_mode == LabelMode::HoverOnly && !hovered) continue;
                 if (occluded == Occluded::Hide && hiddenBehindMesh(eye_views[e].camera, point.position)) continue;
                 float x = 0.f;
                 float y = 0.f;
                 float depth = 0.f;
                 if (!project(eye_views[e].camera, point.position, x, y, depth)) continue;
-                const view::Vec at{area.x + x * area.w + point.size_px * 0.5f + 4.f, area.y + y * area.h - 8.f};
-                canvas.text(at, point.label, view::Paint(view::Ink::Text), view::Font::Small);
+                LabelRequest request;
+                request.anchor = {area.x + x * area.w, area.y + y * area.h};
+                request.size = {canvas.textWidth(point.label, font) + 4.f, text_h};
+                request.point_radius = point.size_px * 0.5f;
+                request.priority = hovered ? 2 : point.selected ? 1 : 0;
+                request.force = hovered || label_mode == LabelMode::Always;
+                label_requests.push_back(request);
+                label_points.push_back(&point);
+            }
+            label_places.assign(label_requests.size(), LabelPlacement{});
+            if (label_mode == LabelMode::Always) {
+                // Bez odsouvani: vpravo od bodu jako drive.
+                for (size_t i = 0; i < label_requests.size(); ++i) {
+                    const LabelRequest& r = label_requests[i];
+                    label_places[i].box = {r.anchor.x + r.point_radius + 3.f, r.anchor.y - r.size.y * 0.5f, r.size.x, r.size.y};
+                    label_places[i].visible = true;
+                }
+            } else {
+                layoutLabels(label_requests.data(), label_requests.size(), area, label_places.data());
+            }
+            for (size_t i = 0; i < label_places.size(); ++i) {
+                const LabelPlacement& place = label_places[i];
+                if (!place.visible) continue;
+                if (place.far) {
+                    // Spojnice od bodu k odsunutemu popisku.
+                    const view::Vec a = label_requests[i].anchor;
+                    const view::Vec b{std::clamp(a.x, place.box.x, place.box.right()), std::clamp(a.y, place.box.y, place.box.bottom())};
+                    canvas.line(a, b, view::Paint(view::Ink::TextDim), 1.f);
+                }
+                canvas.text({place.box.x + 2.f, place.box.y}, label_points[i]->label, view::Paint(view::Ink::Text), font);
             }
             canvas.popClip();
         }
@@ -298,6 +337,7 @@ Result<LayerId> Viewport::addMesh(const MeshView& mesh, const MeshStyle& style) 
     desc.triangles = mesh.triangles;
     desc.triangle_count = mesh.triangle_count;
     desc.uv_per_corner = mesh.uv_per_corner;
+    desc.uv_origin = mesh.uv_origin;
     Result<render::MeshId> created = impl_->renderer.createMesh(desc);
     if (!created.ok()) return created.error();
     Layer layer;
@@ -376,6 +416,7 @@ void Viewport::setPolylines(const Polyline3* lines, size_t count) {
     }
 }
 
+void Viewport::setLabelMode(LabelMode mode) { impl_->label_mode = mode; }
 void Viewport::setStereo(const StereoParams& params) { impl_->stereo = params; }
 const StereoParams& Viewport::stereo() const { return impl_->stereo; }
 void Viewport::setBackground(view::Rgba color) { impl_->background = color; }
@@ -525,7 +566,7 @@ ViewportEvents Viewport::draw(view::Ui& ui, const char* id, view::Box box, Orbit
             LOG_ERROR("view3d", "cannot draw into render target: %s", errorText(began).c_str());
         }
     }
-    s.drawLabels(canvas, box, camera);
+    s.drawLabels(canvas, box, camera, hovered);
     ui.popId();
     return events;
 }

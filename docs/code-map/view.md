@@ -12,10 +12,12 @@ flowchart LR
         n_include_ithaca_view_format_h["<b>format.h</b><br/>format()<br/>utf8DropLast()<br/>fitText()"]:::c41
         n_include_ithaca_view_geometry_h["<b>geometry.h</b><br/>Vec<br/>Box<br/>inset()<br/>ImageId"]:::c41
         n_include_ithaca_view_grid_h["<b>grid.h</b><br/>Track<br/>Span<br/>out()<br/>size()<br/>pinned()<br/>Layout<br/>cell()<br/>span()<br/>… +16"]:::c41
-        n_include_ithaca_view_input_h["<b>input.h</b><br/>Key<br/>Shortcut<br/>Input<br/>keyPressed()<br/>keyDown()<br/>keyReleased()<br/>shortcut()<br/>Pointer<br/>… +1"]:::c41
+        n_include_ithaca_view_input_h["<b>input.h</b><br/>Key<br/>normalizeMods()<br/>Shortcut<br/>Input<br/>keyPressed()<br/>keyDown()<br/>keyReleased()<br/>shortcut()<br/>… +2"]:::c41
+        n_include_ithaca_view_keyboard_h["<b>keyboard.h</b><br/>KeyboardOptions<br/>KeyboardState<br/>KeyboardEvent<br/>isBlackKey()<br/>whiteIndex()<br/>whiteWidth()"]:::c41
+        n_include_ithaca_view_level_meter_h["<b>level_meter.h</b><br/>LevelMeterOptions<br/>LevelMeterState"]:::c41
         n_include_ithaca_view_spacing_h["<b>spacing.h</b><br/>Inset<br/>padFor()"]:::c41
         n_include_ithaca_view_style_h["<b>style.h</b><br/>Ink<br/>Rgba<br/>rgba8()<br/>Paint<br/>data()<br/>Font<br/>FontSpec<br/>FontSpec()<br/>… +1"]:::c41
-        n_include_ithaca_view_ui_h["<b>ui.h</b><br/>Response<br/>Metrics<br/>TextStyle<br/>ButtonStyle<br/>PanelStyle<br/>CardStyle<br/>ScrollOptions<br/>ModalOptions<br/>… +120"]:::c41
+        n_include_ithaca_view_ui_h["<b>ui.h</b><br/>Response<br/>Metrics<br/>TextStyle<br/>ButtonStyle<br/>PanelStyle<br/>CardStyle<br/>ScrollOptions<br/>ModalOptions<br/>… +119"]:::c41
     end
     subgraph n_sg_examples["examples"]
         n_examples_hello_3d_main_cpp["main.cpp"]:::c11
@@ -39,6 +41,10 @@ flowchart LR
         n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c13
         n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c13
         n_tests_gui_test_headless_cpp["test_headless.cpp"]:::c13
+        n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c13
+        n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c13
+        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c13
+        n_tests_gui_test_table_cpp["test_table.cpp"]:::c13
         n_tests_gui_test_widgets_cpp["test_widgets.cpp"]:::c13
     end
     subgraph n_sg_hooks["hooks"]
@@ -62,6 +68,7 @@ flowchart LR
         n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c42
         n_tests_view_test_grid_cpp["test_grid.cpp"]:::c42
         n_tests_view_test_input_style_cpp["test_input_style.cpp"]:::c42
+        n_tests_view_test_music_widgets_cpp["test_music_widgets.cpp"]:::c42
         n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c42
     end
     subgraph n_sg_view3d["view3d"]
@@ -71,6 +78,7 @@ flowchart LR
         n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c44
     end
     subgraph n_sg_view3d_core["view3d_core"]
+        n_include_ithaca_view3d_labels_h["labels.h"]:::c45
         n_include_ithaca_view3d_stereo_h["stereo.h"]:::c45
     end
     subgraph n_sg_workflow["workflow"]
@@ -101,13 +109,25 @@ flowchart LR
     n_include_ithaca_view_canvas_h --> n_include_ithaca_view_style_h
     n_include_ithaca_view_grid_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_view_input_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_view_keyboard_h --> n_include_ithaca_view_canvas_h
+    n_include_ithaca_view_keyboard_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_view_keyboard_h --> n_include_ithaca_view_input_h
+    n_include_ithaca_view_keyboard_h --> n_include_ithaca_view_style_h
+    n_include_ithaca_view_level_meter_h --> n_include_ithaca_view_canvas_h
+    n_include_ithaca_view_level_meter_h --> n_include_ithaca_view_format_h
+    n_include_ithaca_view_level_meter_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_view_level_meter_h --> n_include_ithaca_view_style_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_jobs_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_params_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_service_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_view_canvas_h
+    n_include_ithaca_view_ui_h --> n_include_ithaca_view_format_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_view_input_h
+    n_include_ithaca_view_ui_h --> n_include_ithaca_view_keyboard_h
+    n_include_ithaca_view_ui_h --> n_include_ithaca_view_level_meter_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_view_style_h
+    n_include_ithaca_view3d_labels_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_view3d_stereo_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view_canvas_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view_geometry_h
@@ -136,6 +156,16 @@ flowchart LR
     n_tests_gui_test_headless_cpp --> n_include_ithaca_view_canvas_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_view_grid_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_view_ui_h
+    n_tests_gui_test_input_map_cpp --> n_include_ithaca_view_app_h
+    n_tests_gui_test_input_map_cpp --> n_include_ithaca_view_input_h
+    n_tests_gui_test_input_map_cpp --> n_include_ithaca_view_ui_h
+    n_tests_gui_test_last_box_cpp --> n_include_ithaca_view_app_h
+    n_tests_gui_test_last_box_cpp --> n_include_ithaca_view_keyboard_h
+    n_tests_gui_test_last_box_cpp --> n_include_ithaca_view_ui_h
+    n_tests_gui_test_status_texts_cpp --> n_include_ithaca_view_app_h
+    n_tests_gui_test_status_texts_cpp --> n_include_ithaca_view_ui_h
+    n_tests_gui_test_table_cpp --> n_include_ithaca_view_app_h
+    n_tests_gui_test_table_cpp --> n_include_ithaca_view_ui_h
     n_tests_gui_test_widgets_cpp --> n_include_ithaca_view_ui_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_view_ui_h
     n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_view_ui_h
@@ -155,6 +185,9 @@ flowchart LR
     n_tests_view_test_input_style_cpp --> n_include_ithaca_view_input_h
     n_tests_view_test_input_style_cpp --> n_include_ithaca_view_spacing_h
     n_tests_view_test_input_style_cpp --> n_include_ithaca_view_style_h
+    n_tests_view_test_music_widgets_cpp --> n_include_ithaca_view_keyboard_h
+    n_tests_view_test_music_widgets_cpp --> n_include_ithaca_view_level_meter_h
+    n_tests_view_test_music_widgets_cpp --> n_include_ithaca_view_ui_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_view_geometry_h
     n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view_app_h
     n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view_ui_h
@@ -219,7 +252,9 @@ flowchart LR
 | `include/ithaca/view/format.h` | Formatovani textu pro widgety (format ve stylu printf do std::string). | – | any | `format()`, `utf8DropLast()`, `fitText()` |
 | `include/ithaca/view/geometry.h` | Geometrie GUI: bod (Vec), obdelnik (Box) a neprusvitne cislo obrazku (ImageId). | – | any | `Vec`, `Box`, `inset()`, `ImageId` |
 | `include/ithaca/view/grid.h` | Mrizka GUI jako cista geometrie: stopy px/fr, Layout, ukrajovani pasu, Flow, pojmenovane oblasti. | – | any | `Track`, `Span`, `out()`, `size()`, `pinned()`, `Layout`, `cell()`, `span()`, `takeTop()`, `takeBottom()`, `takeLeft()`, `takeRight()`, `Flow`, `perRow()`, `item()`, `height()`, `NamedArea`, `NamedLayout`, `area()`, `has()`, `dragColumn()`, `dragRow()`, `dragTrack()`, `setTrackSize()` |
-| `include/ithaca/view/input.h` | Vstup: klavesy, modifikatory, zkratky, stav mysi (Input), ukazatel v oblasti (Pointer), casy snimku. | – | gui | `Key`, `Shortcut`, `Input`, `keyPressed()`, `keyDown()`, `keyReleased()`, `shortcut()`, `Pointer`, `FrameInfo` |
+| `include/ithaca/view/input.h` | Vstup: klavesy, modifikatory, zkratky, stav mysi (Input), ukazatel v oblasti (Pointer), casy snimku. | – | gui | `Key`, `normalizeMods()`, `Shortcut`, `Input`, `keyPressed()`, `keyDown()`, `keyReleased()`, `shortcut()`, `Pointer`, `FrameInfo` |
+| `include/ithaca/view/keyboard.h` | Klaviatura na platne: rozvrzeni klaves (keyBox, keyAt), zvyrazneni hranych not, klik a tah mysi jako noty se silou podle mista stisku. | – | gui | `KeyboardOptions`, `KeyboardState`, `KeyboardEvent`, `isBlackKey()`, `whiteIndex()`, `whiteWidth()` |
+| `include/ithaca/view/level_meter.h` | Stereo meric hladiny na platne: stupnice dB, pad zobrazene hodnoty, drzeni spicky a znacka prebuzeni; stav mezi snimky (LevelMeterState). | – | gui | `LevelMeterOptions`, `LevelMeterState` |
 | `include/ithaca/view/spacing.h` | Typograficka rezerva: vnitrni okraj textu v ramecku podle zaobleni rohu (padFor). | – | any | `Inset`, `padFor()` |
 | `include/ithaca/view/style.h` | Role barev a pisem (Ink, Font), barva z dat (Rgba, Paint), zarovnani, rohy, kurzor, ikony. | – | any | `Ink`, `Rgba`, `rgba8()`, `Paint`, `data()`, `Font`, `FontSpec`, `FontSpec()`, `Corners` |
-| `include/ithaca/view/ui.h` | Kontrakt ovladacich prvku (Ui): okamzity rezim, retezcova id, rozvrzeni, widgety, tabulky, platno, hotove celky. | hooks | gui | `Response`, `Metrics`, `TextStyle`, `ButtonStyle`, `PanelStyle`, `CardStyle`, `ScrollOptions`, `ModalOptions`, `SliderSpec`, `ParamSliderStyle`, `InputTextOptions`, `TableOptions`, `TableColumn`, `SelectableOptions`, `ItemRow`, `ListRange`, `LogLine`, `StepTab`, `ImageStyle`, `PrefsChoice`, `FolderItemInfo`, `FolderBrowserState`, `FolderBrowserEvent`, `ParamPanelOptions`, `ParamPanelEvent`, `JobListAction`, `Ui`, `area()`, `scale()`, `frame()`, `input()`, `metrics()`, `setMouseCursor()`, `place()`, `cursorPos()`, `setCursorPos()`, `sameLine()`, `sameLineAt()`, `newLine()`, `spacing()`, `indent()`, `unindent()`, `setNextWidth()`, `available()`, `textWidth()`, `lineHeight()`, `alignTextToFrame()`, `beginGroup()`, `endGroup()`, `pushId()`, `popId()`, `pushTextScope()`, `popTextScope()`, `focusNext()`, `beginDisabled()`, `endDisabled()`, `beginLocked()`, `endLocked()`, `lastBox()`, `lastHovered()`, `endPanel()`, `endScroll()`, `scrollY()`, `setScrollY()`, `scrollMaxY()`, `setContentHeight()`, `openPopup()`, `beginPopup()`, `endPopup()`, `closePopup()`, `endModal()`, `menuItem()`, `splitter()`, `text()`, `textStyled()`, `textWrapped()`, `eyebrow()`, `hint()`, `bullet()`, `separator()`, `separatorText()`, `hairline()`, `tooltip()`, `brand()`, `textInk()`, `textFont()`, `smallButton()`, `arrowButton()`, `toggle()`, `checkbox()`, `radio()`, `chipRow()`, `chipRowMask()`, `tabBar()`, `segmented()`, `stepTabs()`, `pager()`, `sliderFloat()`, `sliderInt()`, `inputInt()`, `inputFloat()`, `combo()`, `progressBar()`, `lamp()`, `meter()`, `valueField()`, `tableHeader()`, `tableNextRow()`, `tableNextColumn()`, `endTable()`, `itemRow()`, `listClip()`, `logView()`, `canvas()`, `backgroundCanvas()`, `pointer()`, `image()`, `imageButton()`, `prefsSwitch()`, `statusBar()`, `jobList()`, `jobBadge()`, `serviceControls()`, `Ui::paramPanel()`, `Ui::jobList()`, `Ui::jobBadge()`, `std::snprintf()`, `Ui::serviceControls()` |
+| `include/ithaca/view/ui.h` | Kontrakt ovladacich prvku (Ui): okamzity rezim, retezcova id, rozvrzeni, widgety, tabulky, platno, hotove celky. | hooks | gui | `Response`, `Metrics`, `TextStyle`, `ButtonStyle`, `PanelStyle`, `CardStyle`, `ScrollOptions`, `ModalOptions`, `SliderSpec`, `ParamSliderStyle`, `InputTextOptions`, `TableOptions`, `TableColumn`, `SelectableOptions`, `ItemRow`, `ListRange`, `LogLine`, `StepTab`, `ImageStyle`, `PrefsChoice`, `FolderItemInfo`, `FolderBrowserState`, `FolderBrowserEvent`, `ParamPanelOptions`, `ParamPanelEvent`, `JobListAction`, `Ui`, `area()`, `scale()`, `frame()`, `input()`, `metrics()`, `setMouseCursor()`, `place()`, `cursorPos()`, `setCursorPos()`, `sameLine()`, `sameLineAt()`, `newLine()`, `spacing()`, `indent()`, `unindent()`, `setNextWidth()`, `available()`, `textWidth()`, `lineHeight()`, `alignTextToFrame()`, `beginGroup()`, `endGroup()`, `pushId()`, `popId()`, `pushTextScope()`, `popTextScope()`, `focusNext()`, `beginDisabled()`, `endDisabled()`, `beginLocked()`, `endLocked()`, `lastBox()`, `lastHovered()`, `endPanel()`, `endScroll()`, `scrollY()`, `setScrollY()`, `scrollMaxY()`, `setContentHeight()`, `openPopup()`, `beginPopup()`, `endPopup()`, `closePopup()`, `endModal()`, `menuItem()`, `splitter()`, `text()`, `textStyled()`, `textWrapped()`, `eyebrow()`, `hint()`, `bullet()`, `separator()`, `separatorText()`, `hairline()`, `tooltip()`, `brand()`, `textInk()`, `textFont()`, `smallButton()`, `arrowButton()`, `toggle()`, `checkbox()`, `radio()`, `chipRow()`, `chipRowMask()`, `tabBar()`, `segmented()`, `stepTabs()`, `pager()`, `sliderFloat()`, `sliderInt()`, `inputInt()`, `inputFloat()`, `combo()`, `progressBar()`, `lamp()`, `meter()`, `valueField()`, `tableHeader()`, `tableNextRow()`, `tableNextColumn()`, `endTable()`, `itemRow()`, `listClip()`, `logView()`, `canvas()`, `backgroundCanvas()`, `pointer()`, `image()`, `imageButton()`, `prefsSwitch()`, `statusBar()`, `jobList()`, `jobBadge()`, `serviceControls()`, `Ui::paramPanel()`, `Ui::jobList()`, `Ui::jobBadge()`, `Ui::serviceControls()` |

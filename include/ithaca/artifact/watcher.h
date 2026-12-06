@@ -11,7 +11,16 @@
 // Co je zmena:
 //   Updated - artefakt se objevil nebo ma jinou revizi ci otisk nez posledne,
 //   Removed - artefakt, ktery uz byl videt, zmizel,
-//   Invalid - hlavicka nejde precist (poskozeny soubor); `error` rika proc.
+//   Invalid - hlavicka nejde precist (poskozeny soubor); `error` rika proc,
+//   Added   - ve sledovane SLOZCE (watchFolder) se objevil novy soubor podle vzoru jmena; nese
+//             hlavicku jako Updated (poskozeny novy soubor se ohlasi jako Invalid).
+//
+// Sledovani slozky (watchFolder): pri kazdem dotazu se slozka projde (Vfs::list, do hloubky
+// max_depth, bez slozek ze skip_dirs) a kazdy soubor, jehoz JMENO odpovida vzoru (`*` = libovolny
+// usek, `?` = jeden znak, napr. "*.artifact.json"), se zacne sledovat. Prvni pruchod ohlasi
+// vsechny existujici soubory jako Added. Zmena souboru je pak Updated, smazani Removed (a soubor
+// se ze sledovani vyradi; kdyz vznikne znovu, je to opet Added). Zadne systemove notifikace,
+// zadne nove zavislosti - jen dotazovani v intervalu Watcheru.
 // Kazdy stav se ohlasi jednou. Kdyz se artefakt zmeni vickrat, nez si volajici zmenu vyzvedne,
 // dostane jen posledni stav (fronta drzi nejvys jednu zmenu na cestu).
 //
@@ -32,10 +41,23 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace ithaca::artifact {
 
-enum class ChangeKind : uint8_t { Updated, Removed, Invalid };
+enum class ChangeKind : uint8_t { Updated, Removed, Invalid, Added };
+
+// Sledovana slozka (Watcher::watchFolder).
+struct FolderWatch {
+    std::string              dir;                          // koren sledovane slozky
+    std::string              pattern = "*.artifact.json";  // vzor JMENA souboru (`*`, `?`)
+    int                      max_depth = 4;                // 1 = jen soubory primo ve slozce
+    std::vector<std::string> skip_dirs;                    // jmena podslozek, do kterych se nevstupuje ("cache", "tmp")
+};
+
+// true = jmeno `name` odpovida vzoru (`*` libovolny usek, `?` jeden znak; rozlisuje velikost
+// pismen). Vlakno: libovolne. Chybu nehlasi.
+bool matchesPattern(const std::string& name, const std::string& pattern);
 
 struct Change {
     std::string path;
@@ -71,6 +93,14 @@ public:
     // (pracovni vlakno se probudi hned). Vlakno: libovolne, neblokuje na disku. Chybu nehlasi.
     void watch(const std::string& path);
 
+    // Zacne sledovat slozku (popis v uvodu hlavicky). Slozka se stejnym `dir` se nahradi.
+    // Vlakno: libovolne, neblokuje na disku. Chybu nehlasi (neexistujici slozka = zatim nic).
+    void watchFolder(const FolderWatch& folder);
+
+    // Prestane sledovat slozku; soubory nalezene jen pres ni se prestanou sledovat a jejich
+    // cekajici zmeny se zahodi. Vlakno: libovolne. Chybu nehlasi.
+    void unwatchFolder(const std::string& dir);
+
     // Prestane sledovat; cekajici zmena teto cesty se zahodi. Vlakno: libovolne. Chybu nehlasi.
     void unwatch(const std::string& path);
 
@@ -95,7 +125,12 @@ private:
         uint64_t    size = 0;
         uint64_t    mtime_ns = 0;
         uint64_t    changed_at_ms = 0;   // kdy se naposledy zmenil stat (hodiny Watcheru)
+        std::string folder;              // neprazdne = nalezeno pres watchFolder (koren slozky)
+        bool        announce_added = false;   // prvni platna hlavicka se ohlasi jako Added
     };
+
+    // Projde sledovane slozky a nove soubory zaradi do watched_ (cte disk bez zamku fronty).
+    void scanFolders();
 
     // Jeden dotaz na jednu cestu (bez zamku fronty behem cteni disku).
     void scanPath(const std::string& path);
@@ -111,6 +146,7 @@ private:
     std::mutex                     mutex_;        // chrani watched_, queue_, stop_, wake_
     std::condition_variable        wake_cv_;
     std::map<std::string, Watched> watched_;
+    std::vector<FolderWatch>       folders_;
     std::deque<Change>             queue_;
     bool                           stop_ = false;
     bool                           wake_ = false;

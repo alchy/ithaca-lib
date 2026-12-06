@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <string>
 
 #include <imgui_internal.h>
 
@@ -89,6 +90,11 @@ void ImGuiUi::beginFrame(const view::FrameInfo& frame) {
 
 void ImGuiUi::endFrame() {
     finishCanvases();
+    // Obdelniky prvku tohoto snimku jsou od ted "posledni dokonceny snimek" (AppHost::lastBox).
+    boxes_done_.swap(boxes_);
+    boxes_.clear();
+    path_.clear();
+    item_id_.clear();
     background_canvas_.finish();
     while (!scopes_.empty()) popTextScope();     // neuzavrena oblast textu nesmi prezit snimek
     locks_.clear();
@@ -177,9 +183,56 @@ view::Box ImGuiUi::endGroup() {
     rememberBox(boxOf(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
     return last_box_;
 }
-void ImGuiUi::pushId(const char* id) { ImGui::PushID(id ? id : ""); }
-void ImGuiUi::pushId(int index) { ImGui::PushID(index); }
-void ImGuiUi::popId() { ImGui::PopID(); }
+void ImGuiUi::pushId(const char* id) {
+    ImGui::PushID(id ? id : "");
+    pushPath(id);
+}
+void ImGuiUi::pushId(int index) {
+    ImGui::PushID(index);
+    path_.push_back(std::to_string(index));
+}
+void ImGuiUi::popId() {
+    ImGui::PopID();
+    popPath();
+}
+
+void ImGuiUi::pushItemId(const char* id) {
+    ImGui::PushID(id ? id : "");
+    item_id_ = id ? id : "";
+}
+
+std::string ImGuiUi::pathOf(const char* id) const {
+    std::string full;
+    for (const std::string& part : path_) {
+        full += part;
+        full += '/';
+    }
+    full += id ? id : "";
+    return full;
+}
+
+void ImGuiUi::recordBox(const char* id, view::Box box) {
+    if (id == nullptr || id[0] == '\0') return;
+    boxes_[pathOf(id)] = box;
+}
+
+void ImGuiUi::recordPart(const char* id, int index) {
+    boxes_[pathOf(id) + "/" + std::to_string(index)] = boxOf(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+}
+
+std::optional<view::Box> ImGuiUi::findBox(const std::string& id) const {
+    const auto exact = boxes_done_.find(id);
+    if (exact != boxes_done_.end()) return exact->second;
+    // Konec cesty: jednoznacna shoda "/id" na konci uplneho id.
+    std::optional<view::Box> found;
+    for (const auto& [full, box] : boxes_done_) {
+        if (full.size() <= id.size() || full.compare(full.size() - id.size(), id.size(), id) != 0) continue;
+        if (full[full.size() - id.size() - 1] != '/') continue;
+        if (found) return std::nullopt;     // nejednoznacne
+        found = box;
+    }
+    return found;
+}
 void ImGuiUi::pushTextScope(const char* scope) {
     scope_names_.emplace_back(scope ? scope : "");
     scopes_.push_back(std::make_unique<util::i18n::Scope>(scope ? scope_names_.back().c_str() : nullptr));
@@ -253,6 +306,10 @@ view::Response ImGuiUi::finishItem(bool clicked, bool changed) {
     out.edited = ImGui::IsItemDeactivatedAfterEdit();
     out.box = boxOf(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
     last_box_ = out.box;
+    if (!item_id_.empty()) {
+        recordBox(item_id_.c_str(), out.box);
+        item_id_.clear();
+    }
     last_hovered_ = out.hovered;
     placed_.reset();
     next_width_ = -1.f;
@@ -262,6 +319,10 @@ view::Response ImGuiUi::finishItem(bool clicked, bool changed) {
 
 void ImGuiUi::rememberBox(view::Box box) {
     last_box_ = box;
+    if (!item_id_.empty()) {
+        recordBox(item_id_.c_str(), box);
+        item_id_.clear();
+    }
     last_hovered_ = ImGui::IsMouseHoveringRect(v(box.topLeft()), v(box.bottomRight()));
     placed_.reset();
     next_width_ = -1.f;
@@ -299,6 +360,7 @@ bool ImGuiUi::beginPanel(const char* id, view::Box box, const view::PanelStyle& 
         return false;
     }
     if (style.focus_on_appear && ImGui::IsWindowAppearing()) ImGui::SetWindowFocus();
+    pushPath(id ? id : "panel");
     return true;
 }
 
@@ -307,6 +369,12 @@ void ImGuiUi::endPanel() {
     list_.active = false;
     ImGui::EndChild();
     rememberBox(boxOf(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+    // Obdelnik panelu pod jeho vlastnim uplnym id.
+    if (!path_.empty()) {
+        const std::string own = path_.back();
+        popPath();
+        recordBox(own.c_str(), last_box_);
+    }
 }
 
 view::Box ImGuiUi::card(const char* id, view::Box box, const char* title, const view::CardStyle& style) {
@@ -368,6 +436,7 @@ bool ImGuiUi::beginScroll(const char* id, view::Box box, const view::ScrollOptio
         ImGui::EndChild();
         return false;
     }
+    pushPath(id ? id : "scroll");
     return true;
 }
 
@@ -376,6 +445,11 @@ void ImGuiUi::endScroll() {
     list_.active = false;
     ImGui::EndChild();
     rememberBox(boxOf(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+    if (!path_.empty()) {
+        const std::string own = path_.back();
+        popPath();
+        recordBox(own.c_str(), last_box_);
+    }
 }
 
 float ImGuiUi::scrollY() const { return ImGui::GetScrollY(); }
@@ -492,7 +566,7 @@ void ImGuiUi::brand(const char* text) {
 view::Response ImGuiUi::smallButton(const char* id, const char* label) {
     prepareItem();
     ImGui::PushFont(resolveFont(view::Font::Small).font);
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool clicked = ImGui::SmallButton(labelOf(label).c_str());
     ImGui::PopID();
     ImGui::PopFont();
@@ -501,7 +575,7 @@ view::Response ImGuiUi::smallButton(const char* id, const char* label) {
 
 view::Response ImGuiUi::arrowButton(const char* id, view::Direction direction) {
     prepareItem();
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool clicked = ImGui::ArrowButton("###w", dirOf(direction));
     ImGui::PopID();
     return finishItem(clicked, false);
@@ -519,7 +593,7 @@ view::Response ImGuiUi::toggle(const char* id, const char* label, bool& value) {
     const float total_width = placed_ && placed_->w > 0.f ? placed_->w : pill_width + (text_width > 0.f ? S(8.f) + text_width : 0.f);
     const ImVec2 pos = ImGui::GetCursorScreenPos();
 
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool clicked = ImGui::InvisibleButton("###w", ImVec2(total_width, frame_height));
     ImGui::PopID();
     if (clicked) value = !value;
@@ -545,7 +619,7 @@ view::Response ImGuiUi::toggle(const char* id, const char* label, bool& value) {
 
 view::Response ImGuiUi::checkbox(const char* id, const char* label, bool& value) {
     prepareItem();
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool changed = ImGui::Checkbox(labelOf(label).c_str(), &value);
     ImGui::PopID();
     return finishItem(changed, changed);
@@ -553,7 +627,7 @@ view::Response ImGuiUi::checkbox(const char* id, const char* label, bool& value)
 
 view::Response ImGuiUi::radio(const char* id, const char* label, int& value, int option) {
     prepareItem();
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool clicked = ImGui::RadioButton(labelOf(label).c_str(), value == option);
     ImGui::PopID();
     const bool changed = clicked && value != option;
@@ -566,7 +640,7 @@ view::Response ImGuiUi::segmented(const char* id, const char* const* labels, int
     prepareItem();
     const Palette& p = palette();
     bool changed = false;
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     ImGui::BeginGroup();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(1.f, 0.f));
     ImGui::PushFont(resolveFont(view::Font::Small).font);
@@ -594,7 +668,7 @@ view::Response ImGuiUi::pager(const char* id, int& page, int page_count) {
     prepareItem();
     bool changed = false;
     const int last = std::max(0, page_count - 1);
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     ImGui::BeginGroup();
     ImGui::BeginDisabled(page <= 0);
     if (ImGui::ArrowButton("###prev", ImGuiDir_Left)) {
@@ -627,7 +701,7 @@ view::Response ImGuiUi::inputText(const char* id, std::string& value, const view
     if (options.read_only) flags |= ImGuiInputTextFlags_ReadOnly;
     if (options.password) flags |= ImGuiInputTextFlags_Password;
     const std::string before = value;
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     bool entered = false;
     if (options.hint != nullptr) {
         entered = ImGui::InputTextWithHint("###w", tr(options.hint), value.data(), value.capacity() + 1, flags, resizeString, &value);
@@ -650,7 +724,7 @@ view::Response ImGuiUi::inputTextMultiline(const char* id, std::string& value, v
     // commit_on_enter: Enter potvrzuje, novy radek je Ctrl+Enter.
     if (options.commit_on_enter) flags |= ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CtrlEnterForNewLine;
     const std::string before = value;
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool entered = ImGui::InputTextMultiline("###w", value.data(), value.capacity() + 1, ImVec2(box.w, box.h), flags, resizeString, &value);
     ImGui::PopID();
     if (ImGui::IsItemActive() && !options.commit_on_enter) multiline_active_ = true;
@@ -661,7 +735,7 @@ view::Response ImGuiUi::inputTextMultiline(const char* id, std::string& value, v
 
 view::Response ImGuiUi::inputInt(const char* id, const char* label, int& value, int step) {
     prepareItem();
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool changed = ImGui::InputInt(labelOf(label).c_str(), &value, step, step * 10);
     ImGui::PopID();
     return finishItem(false, changed);
@@ -669,7 +743,7 @@ view::Response ImGuiUi::inputInt(const char* id, const char* label, int& value, 
 
 view::Response ImGuiUi::inputFloat(const char* id, const char* label, float& value, float step, const char* format) {
     prepareItem();
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool changed = ImGui::InputFloat(labelOf(label).c_str(), &value, step, step * 10.f, format ? format : "%.3f");
     ImGui::PopID();
     return finishItem(false, changed);
@@ -677,7 +751,7 @@ view::Response ImGuiUi::inputFloat(const char* id, const char* label, float& val
 
 view::Response ImGuiUi::combo(const char* id, const char* label, int& index, const char* const* items, int count) {
     prepareItem();
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool changed = ImGui::Combo(labelOf(label).c_str(), &index, items, count);
     ImGui::PopID();
     return finishItem(false, changed);
@@ -715,7 +789,7 @@ view::Response ImGuiUi::valueField(const char* id, const char* text, bool select
     if (size.x <= 0.f) size.x = width > 0.f ? width : measureText(font, shown) + 2.f * style.FramePadding.x;
     if (size.y <= 0.f) size.y = ImGui::GetFrameHeight();
     const ImVec2 pos = ImGui::GetCursorScreenPos();
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool clicked = ImGui::InvisibleButton("###w", size);
     ImGui::PopID();
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
@@ -749,6 +823,7 @@ bool ImGuiUi::beginTable(const char* id, int columns, const view::TableOptions& 
     if (!ImGui::BeginTable(id ? id : "table", columns, flags, size)) return false;
     table_frozen_rows_ = options.frozen_rows;
     if (table_frozen_rows_ > 0) ImGui::TableSetupScrollFreeze(0, table_frozen_rows_);
+    pushPath(id ? id : "table");
     return true;
 }
 void ImGuiUi::tableColumn(const char* label, const view::TableColumn& column) {
@@ -761,6 +836,11 @@ bool ImGuiUi::tableNextColumn() { return ImGui::TableNextColumn(); }
 void ImGuiUi::endTable() {
     ImGui::EndTable();
     rememberBox(boxOf(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+    if (!path_.empty()) {
+        const std::string own = path_.back();
+        popPath();
+        recordBox(own.c_str(), last_box_);
+    }
 }
 
 view::Response ImGuiUi::selectable(const char* id, const char* label, bool selected, const view::SelectableOptions& options) {
@@ -769,7 +849,7 @@ view::Response ImGuiUi::selectable(const char* id, const char* label, bool selec
     ImGuiSelectableFlags flags = ImGuiSelectableFlags_AllowDoubleClick;
     if (options.span_columns) flags |= ImGuiSelectableFlags_SpanAllColumns;
     if (options.disabled) flags |= ImGuiSelectableFlags_Disabled;
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool clicked = ImGui::Selectable(labelOf(label).c_str(), selected, flags, size);
     ImGui::PopID();
     return finishItem(clicked, false);
@@ -781,6 +861,7 @@ view::Canvas& ImGuiUi::canvas(const char* id, view::Box box) {
     ImGuiCanvas& out = nextCanvas();
     out.begin(&shared_, ImGui::GetWindowDrawList(), box, id);
     rememberBox(box);
+    recordBox(id, box);
     return out;
 }
 
@@ -789,6 +870,7 @@ view::Canvas& ImGuiUi::backgroundCanvas() { return background_canvas_; }
 view::Pointer ImGuiUi::pointer(const char* id, view::Box box, float drag_threshold) {
     const view::Pointer out = pointerArea(shared_, id, box, drag_threshold);
     last_box_ = box;
+    recordBox(id, box);
     last_hovered_ = out.hovered;
     return out;
 }

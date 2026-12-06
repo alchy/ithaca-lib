@@ -5,9 +5,8 @@ if(NOT ITHACA_LIB_WITH_GUI)
     return()
 endif()
 
-add_executable(hello-gui main.cpp)
-ithaca_target_defaults(hello-gui)
+# Jako aplikace: ithaca_add_executable s volbou GUI (bez varovani linkeru o zdvojenych knihovnach).
+ithaca_add_executable(hello-gui GUI SOURCES main.cpp DEPS ithaca::tasks ithaca::core)
 target_include_directories(hello-gui PRIVATE "${ITHACA_LIB_SOURCE_DIR}/tests/view")
-target_link_libraries(hello-gui PRIVATE ithaca::gui ithaca::tasks)
 
 # Ukazka je zaroven test (okno zustava zive pri bezici uloze): viz tests/gui/CMakeLists.txt.

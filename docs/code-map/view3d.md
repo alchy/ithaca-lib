@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["<b>viewport.h</b><br/>MeshView<br/>Shading<br/>MeshStyle<br/>PointMarker<br/>Polyline3<br/>ViewportEvents<br/>Viewport<br/>Viewport()<br/>… +12"]:::c43
+        n_include_ithaca_view3d_viewport_h["<b>viewport.h</b><br/>MeshView<br/>Shading<br/>MeshStyle<br/>PointMarker<br/>Polyline3<br/>LabelMode<br/>ViewportEvents<br/>Viewport<br/>… +14"]:::c43
         n_src_view3d_viewport_cpp["<b>viewport.cpp</b><br/>Layer<br/>Line<br/>PixelRect<br/>copyColor()<br/>eyePixels()<br/>eyeBox()<br/>Viewport<br/>findLayer()<br/>… +16"]:::c43
     end
     subgraph n_sg_core["core"]
@@ -39,6 +39,7 @@ flowchart LR
     end
     subgraph n_sg_view3d_core["view3d_core"]
         n_include_ithaca_view3d_camera_h["camera.h"]:::c45
+        n_include_ithaca_view3d_labels_h["labels.h"]:::c45
         n_include_ithaca_view3d_math_h["math.h"]:::c45
         n_include_ithaca_view3d_picking_h["picking.h"]:::c45
         n_include_ithaca_view3d_stereo_h["stereo.h"]:::c45
@@ -46,11 +47,13 @@ flowchart LR
     n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_viewport_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_core_result_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_io_image_h
+    n_include_ithaca_view3d_viewport_h --> n_include_ithaca_render_renderer_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view_canvas_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view_style_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view_ui_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_camera_h
+    n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_labels_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_math_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_picking_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view3d_stereo_h
@@ -115,5 +118,5 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/view3d/viewport.h` | 3D pohled pro stranky: vrstvy siti s materialy, body s omezenim tahu, krivky, orbit/posun/zoom mysi, jedno oko nebo split-screen stereo, render do obrazku bez okna. | core, io, view, view3d_core | gui | `MeshView`, `Shading`, `MeshStyle`, `PointMarker`, `Polyline3`, `ViewportEvents`, `Viewport`, `Viewport()`, `updatePositions()`, `setStyle()`, `setVisible()`, `removeMesh()`, `setPoints()`, `setPolylines()`, `setStereo()`, `stereo()`, `setBackground()`, `draw()`, `overlay()`, `renderToImage()` |
+| `include/ithaca/view3d/viewport.h` | 3D pohled pro stranky: vrstvy siti s materialy, body s omezenim tahu, krivky, orbit/posun/zoom mysi, jedno oko nebo split-screen stereo, render do obrazku bez okna. | core, io, view, render_api, view3d_core | gui | `MeshView`, `Shading`, `MeshStyle`, `PointMarker`, `Polyline3`, `LabelMode`, `ViewportEvents`, `Viewport`, `Viewport()`, `updatePositions()`, `setStyle()`, `setVisible()`, `removeMesh()`, `setPoints()`, `setLabelMode()`, `setPolylines()`, `setStereo()`, `stereo()`, `setBackground()`, `draw()`, `overlay()`, `renderToImage()` |
 | `src/view3d/viewport.cpp` | Viewport: vrstvy siti nad rendererem, kresleni scene do cile mimo obrazovku po ocich, mys (vyber, tah bodu, orbit, posun, zoom), render do obrazku. | log, render_api, gui | gui | `Layer`, `Line`, `PixelRect`, `copyColor()`, `eyePixels()`, `eyeBox()`, `Viewport`, `findLayer()`, `findPoint()`, `eyes()`, `hiddenBehindMesh()`, `renderScene()`, `drawLabels()`, `ensureTarget()`, `Viewport::addMesh()`, `Viewport::updatePositions()`, `okStatus()`, `Viewport::setStyle()`, `Viewport::setVisible()`, `Viewport::removeMesh()`, `Viewport::setPoints()`, `Viewport::setPolylines()`, `Viewport::draw()`, `Viewport::renderToImage()` |

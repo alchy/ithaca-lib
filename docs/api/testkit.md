@@ -60,6 +60,9 @@ CHECK(ui.unusedActions().empty());  // skript, který netrefil žádný widget, 
 ```
 
 - **Přepis** (`lines()`, `transcript()`): jeden řádek na volání, obsah kontejneru odsazený o dvě mezery.
+  `statusBar` od 2026-12 respektuje `place()` a do přepisu píše i obdélník; `translate()` volá
+  `util::i18n::tr` (formátovací řetězce jako `jobBadge` se překládají jako v okně, popisky widgetů v
+  přepisu zůstávají anglické). Úplná id jsou tatáž jako u `gui::AppHost::lastBox` (skutečné okno).
 
   ```
   panel sample/status [0,692 1280x28]

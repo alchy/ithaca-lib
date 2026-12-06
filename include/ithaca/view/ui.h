@@ -27,8 +27,11 @@
 #include <ithaca/hooks/params.h>
 #include <ithaca/hooks/service.h>
 #include <ithaca/view/canvas.h>
+#include <ithaca/view/format.h>
 #include <ithaca/view/geometry.h>
 #include <ithaca/view/input.h>
+#include <ithaca/view/keyboard.h>
+#include <ithaca/view/level_meter.h>
 #include <ithaca/view/style.h>
 
 #include <cmath>
@@ -280,6 +283,7 @@ struct ParamPanelEvent {
     int  row_count = 0;                   // kolik radku panel vykreslil (nejvys kMaxRows)
     int  row_index[kMaxRows] = {};        // index parametru v radku
     Box  row_extra[kMaxRows] = {};        // volne misto vedle radku (stejna vyska jako ovladac)
+    Box  row_box[kMaxRows] = {};          // obdelnik ovladace v radku (posuvnik, prepinac, vyber)
 };
 
 // Co uzivatel v seznamu uloh udelal (0 = nic).
@@ -311,6 +315,12 @@ public:
     virtual void setMouseCursor(CursorShape shape) = 0;
     // Cas GUI [s] pro animace (zkratka za frame().time). Vlakno: GUI. Chybu nehlasi.
     double time() const { return frame().time; }
+    // Preklad textu rozhrani (anglicky klic -> aktivni jazyk). Widgety prekladaji samy; tohle je
+    // pro FORMATOVACI retezce, ktere se musi prelozit PRED dosazenim cisel:
+    //   ui.text(format(ui.translate("%d running"), n).c_str());
+    // Vychozi implementace vraci text beze zmeny (RecordingUi); okno vola util::i18n::tr.
+    // Vlakno: GUI. Chybu nehlasi (nullptr vrati nullptr).
+    virtual const char* translate(const char* text) const { return text; }
 
     // ====== rozvrzeni ============================================================================
     // Dalsi widget pujde PRESNE do tohoto obdelniku (jednorazove). Vlakno: GUI. Chybu nehlasi.
@@ -530,6 +540,9 @@ public:
     virtual bool tableNextColumn() = 0;
     // Konec tabulky. Vlakno: GUI. Chybu nehlasi.
     virtual void endTable() = 0;
+    // Text bunky zkraceny na sirku bunky (tri tecky); cely text ukaze napoveda pri najeti
+    // (zkratka za textFit se sirkou available().x). Vlakno: GUI. Chybu nehlasi.
+    void tableCellText(const char* text_value, const TextStyle& style = {}) { textFit(text_value, available().x, style); }
     // Vybiratelny radek s textem. Vlakno: GUI. Chybu nehlasi.
     virtual Response selectable(const char* id, const char* label, bool selected, const SelectableOptions& options = {}) = 0;
     // Radek seznamu s nadpisem, podtitulem, odznakem a nahledem. Vlakno: GUI. Chybu nehlasi.
@@ -550,6 +563,21 @@ public:
     // Neviditelna oblast s plnym stavem ukazatele (leve i prave tlacitko, tah, kolecko). Pouziva
     // ji i view3d::Viewport. `drag_threshold` < 0 = vychozi prah. Vlakno: GUI. Chybu nehlasi.
     virtual Pointer pointer(const char* id, Box box, float drag_threshold = -1.f) = 0;
+    // Klaviatura v obdelniku `box` (platno `id`, oblast mysi "keys"): svitici noty z `options`,
+    // klik a tah mysi vrati noty a silu. Drzenou klavesu nese `state` (stav stranky).
+    // Vlakno: GUI. Chybu nehlasi. Podrobnosti v view/keyboard.h.
+    KeyboardEvent keyboard(const char* id, Box box, KeyboardState& state, const KeyboardOptions& options = {}) {
+        Canvas& surface = canvas(id, box);
+        return drawKeyboard(surface, "keys", box, state, options);
+    }
+    // Stereo meric hladiny se stupnici dB, drzenim spicky a prebuzenim: prevezme spicky tohoto
+    // snimku (linearni, 1 = 0 dB) do `state` a vykresli ho. Vlakno: GUI. Chybu nehlasi.
+    // Podrobnosti v view/level_meter.h.
+    void levelMeter(const char* id, Box box, LevelMeterState& state, float peak_l, float peak_r, const LevelMeterOptions& options = {}) {
+        state.update(peak_l, peak_r, frame().delta, options);
+        Canvas& surface = canvas(id, box);
+        drawLevelMeter(surface, box, state, options);
+    }
     // Maly graf prubehu bez os: `count` hodnot v kruhovem bufferu od `start`, rozsah lo..hi.
     // Vlakno: GUI. Chybu nehlasi.
     virtual void sparkline(Box box, const float* values, int count, int start, float lo, float hi,
@@ -671,6 +699,7 @@ inline ParamPanelEvent Ui::paramPanel(const char* id, hooks::IParamSet& params, 
             if (event.row_count < ParamPanelEvent::kMaxRows) {
                 event.row_index[event.row_count] = i;
                 event.row_extra[event.row_count] = {event.extra_box.x, response.box.y, extra, response.box.h};
+                event.row_box[event.row_count] = response.box;
                 ++event.row_count;
             }
         }
@@ -738,10 +767,10 @@ inline Response Ui::jobBadge(const char* id, const hooks::JobInfo* jobs, int cou
         if (jobs[i].state == hooks::JobState::Running || jobs[i].state == hooks::JobState::Cancelling) ++running;
         if (jobs[i].state == hooks::JobState::Queued) ++queued;
     }
-    char label[64];
-    if (queued > 0) std::snprintf(label, sizeof label, "%d running, %d queued", running, queued);
-    else std::snprintf(label, sizeof label, "%d running", running);
-    return smallButton(id, label);
+    // Formatovaci retezec se prelozi pred dosazenim cisel ("0 running" by se uz neprelozilo).
+    const std::string label = queued > 0 ? format(translate("%d running, %d queued"), running, queued)
+                                         : format(translate("%d running"), running);
+    return smallButton(id, label.c_str());
 }
 
 // Vychozi ovladani sluzby (popis u deklarace Ui::serviceControls). Vlakno: GUI. Chybu nehlasi.

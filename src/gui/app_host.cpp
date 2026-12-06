@@ -15,6 +15,7 @@
 #include "theme_internal.h"
 
 #include <ithaca/gui/app.h>
+#include <ithaca/gui/texts.h>
 #include <ithaca/io/flat_json.h>
 #include <ithaca/io/native_vfs.h>
 #include <ithaca/log/app_log.h>
@@ -471,6 +472,8 @@ Result<std::unique_ptr<AppHost>> AppHost::open(const AppSpec& spec, const AppFac
     if (!util::isValidAppId(spec.app_id)) return makeError(ErrorCode::InvalidArgument, "AppSpec::app_id is not a valid application id");
     if (spec.width <= 0 || spec.height <= 0) return makeError(ErrorCode::InvalidArgument, "AppSpec: window size must be positive");
     if (!make) return makeError(ErrorCode::InvalidArgument, "AppHost::open: application factory is empty");
+    // Vychozi ceske texty knihovny (preklad aplikace ma prednost; po prvnim volani se nic nezapisuje).
+    addLibraryTranslations();
 
     std::unique_ptr<AppHost> host(new AppHost());
     Impl& impl = *host->impl_;
@@ -585,6 +588,10 @@ render::PixelSize AppHost::framePixelSize() const {
 }
 
 Result<io::Image> AppHost::captureFrame() { return impl_->capture(); }
+std::optional<view::Box> AppHost::lastBox(const std::string& id) const {
+    if (!impl_->ui) return std::nullopt;
+    return impl_->ui->findBox(id);
+}
 render::RendererStats AppHost::close() { return impl_->close(); }
 
 void AppHost::injectMouseMove(view::Vec pos) { ImGui::GetIO().AddMousePosEvent(pos.x, pos.y); }
@@ -597,15 +604,7 @@ void AppHost::injectKey(view::Key key, bool down) {
     if (imgui_key != ImGuiKey_None) ImGui::GetIO().AddKeyEvent(imgui_key, down);
 }
 void AppHost::injectModifiers(uint8_t mods) {
-    ImGuiIO& io = ImGui::GetIO();
-    io.AddKeyEvent(ImGuiMod_Shift, (mods & view::ModShift) != 0);
-    io.AddKeyEvent(ImGuiMod_Alt, (mods & view::ModAlt) != 0);
-#if defined(__APPLE__)
-    io.AddKeyEvent(ImGuiMod_Ctrl, (mods & view::ModCtrl) != 0);
-    io.AddKeyEvent(ImGuiMod_Super, (mods & view::ModPrimary) != 0);
-#else
-    io.AddKeyEvent(ImGuiMod_Ctrl, (mods & (view::ModCtrl | view::ModPrimary)) != 0);
-#endif
+    sendModsToImGui(ImGui::GetIO(), mods);
 }
 void AppHost::injectText(const std::string& utf8) { ImGui::GetIO().AddInputCharactersUTF8(utf8.c_str()); }
 void AppHost::injectCloseRequest() { impl_->close_requested = true; }

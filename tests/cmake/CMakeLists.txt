@@ -71,3 +71,21 @@ add_test(NAME test_cmake_require_ok
     COMMAND "${CMAKE_COMMAND}" "-DITHACA_LIB_SOURCE_DIR=${ITHACA_LIB_SOURCE_DIR}" -DCASE=ok
             -P "${CMAKE_CURRENT_SOURCE_DIR}/require_case.cmake")
 set_tests_properties(test_cmake_require_ok PROPERTIES TIMEOUT 60)
+
+# ithaca_add_executable(... GUI) s knihovnou aplikace, ktera sama linkuje ithaca::gui (jako okno
+# editoru): program se musi slinkovat bez varovani "ignoring duplicate libraries". Test jen spusti
+# program; varovani hlida kontrola logu prekladu (viz docs/api/core.md, ithaca_add_executable).
+if(ITHACA_LIB_WITH_GUI)
+    add_library(cmake_test_gui_app_lib STATIC gui_app_lib.cpp)
+    ithaca_target_defaults(cmake_test_gui_app_lib)
+    target_include_directories(cmake_test_gui_app_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(cmake_test_gui_app_lib PUBLIC ithaca::gui ithaca::tasks)
+    if(TARGET ithaca::view3d)
+        target_link_libraries(cmake_test_gui_app_lib PUBLIC ithaca::view3d)
+    endif()
+    ithaca_add_executable(test_cmake_gui_app GUI
+        SOURCES test_cmake_gui_app.cpp
+        DEPS cmake_test_gui_app_lib ithaca::core)
+    add_test(NAME test_cmake_gui_app COMMAND test_cmake_gui_app)
+    set_tests_properties(test_cmake_gui_app PROPERTIES TIMEOUT 60)
+endif()

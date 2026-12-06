@@ -143,11 +143,19 @@ bool ImGuiUi::beginPopup(const char* id) {
     const bool open = ImGui::BeginPopup(popupName(id).c_str(), ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
     placed_.reset();
+    if (open) pushPath(id);
     return open;
 }
 
 void ImGuiUi::endPopup() {
     finishCanvases();
+    if (!path_.empty()) {
+        const std::string own = path_.back();
+        popPath();
+        const ImVec2 lo = ImGui::GetWindowPos();
+        const ImVec2 size = ImGui::GetWindowSize();
+        recordBox(own.c_str(), {lo.x, lo.y, size.x, size.y});
+    }
     ImGui::EndPopup();
 }
 
@@ -176,7 +184,10 @@ bool ImGuiUi::beginModal(const char* id, const char* title, const view::ModalOpt
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(2);
     placed_.reset();
-    if (open) modals_.push_back(options);
+    if (open) {
+        modals_.push_back(options);
+        pushPath(id);
+    }
     return open;
 }
 
@@ -199,13 +210,20 @@ view::ModalAction ImGuiUi::endModal() {
             if (!ImGui::IsMouseHoveringRect(lo, ImVec2(lo.x + size.x, lo.y + size.y), false)) action = view::ModalAction::Cancel;
         }
     }
+    if (!path_.empty()) {
+        const std::string own = path_.back();
+        popPath();
+        const ImVec2 lo = ImGui::GetWindowPos();
+        const ImVec2 size = ImGui::GetWindowSize();
+        recordBox(own.c_str(), {lo.x, lo.y, size.x, size.y});
+    }
     ended_modal_level_ = GImGui->BeginPopupStack.Size - 1;
     ImGui::EndPopup();
     return action;
 }
 
 bool ImGuiUi::menuItem(const char* id, const char* label, const char* shortcut, bool enabled) {
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool clicked = ImGui::MenuItem(labelOf(label).c_str(), shortcut, false, enabled);
     ImGui::PopID();
     finishItem(clicked, false);
@@ -216,7 +234,7 @@ float ImGuiUi::splitter(const char* id, view::Box box, view::Direction direction
     if (box.empty()) return 0.f;
     const bool moves_x = direction == view::Direction::Left || direction == view::Direction::Right;
     ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     ImGui::InvisibleButton("###w", ImVec2(box.w, box.h));
     ImGui::PopID();
     const bool hovered = ImGui::IsItemHovered();
@@ -258,7 +276,7 @@ view::Response ImGuiUi::button(const char* id, const char* label, const view::Bu
     }
     const ResolvedFont font = resolveFont(style.font);
     ImGui::PushFont(font.font);
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     bool clicked = false;
     if (style.icon == view::Icon::None) {
         clicked = ImGui::Button(labelOf(label).c_str(), size);
@@ -294,7 +312,7 @@ view::Response ImGuiUi::iconButton(const char* id, view::Icon icon, const view::
     if (size.y <= 0.f) size.y = side;
     const Palette& p = palette();
     if (style.primary) ImGui::PushStyleColor(ImGuiCol_Button, colorOf(mixRgb(p.panel, p.aqua, 0.60f)));
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool clicked = ImGui::Button("###w", size);
     ImGui::PopID();
     if (style.primary) ImGui::PopStyleColor();
@@ -318,7 +336,7 @@ view::Response ImGuiUi::chips(const char* id, view::Box box, const char* const* 
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
     float x = box.x;
     float y = box.y;
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     for (int i = 0; i < count && i < 32; ++i) {
         const char* shown = items[i] ? tr(items[i]) : "";
         const float width = measureText(font, shown) + 2.f * pad;
@@ -330,6 +348,7 @@ view::Response ImGuiUi::chips(const char* id, view::Box box, const char* const* 
         ImGui::PushID(i);
         const bool clicked = ImGui::InvisibleButton("###w", ImVec2(width, height));
         ImGui::PopID();
+        recordPart(id, i);
         const bool hovered = ImGui::IsItemHovered();
         bool on = selected ? *selected == i : (*mask & (1u << i)) != 0;
         if (clicked) {
@@ -356,6 +375,8 @@ view::Response ImGuiUi::chips(const char* id, view::Box box, const char* const* 
     last_box_ = box;
     last_hovered_ = out.hovered;
     placed_.reset();
+    item_id_.clear();
+    recordBox(id, box);
     return out;
 }
 
@@ -377,7 +398,7 @@ view::Response ImGuiUi::tabBar(const char* id, const char* const* labels, int co
     bool changed = false;
     bool clicked_any = false;
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     ImGui::BeginGroup();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.f, 0.f));
     for (int i = 0; i < count; ++i) {
@@ -388,6 +409,7 @@ view::Response ImGuiUi::tabBar(const char* id, const char* const* labels, int co
         ImGui::PushID(i);
         const bool clicked = ImGui::InvisibleButton("###w", ImVec2(width, height));
         ImGui::PopID();
+        recordPart(id, i);
         if (clicked) {
             clicked_any = true;
             if (selected != i) changed = true;
@@ -419,7 +441,7 @@ view::Response ImGuiUi::stepTabs(const char* id, const view::StepTab* steps, int
     bool changed = false;
     bool clicked_any = false;
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     ImGui::BeginGroup();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.f, 0.f));
     for (int i = 0; steps != nullptr && i < count; ++i) {
@@ -439,6 +461,7 @@ view::Response ImGuiUi::stepTabs(const char* id, const view::StepTab* steps, int
         ImGui::PushID(i);
         const bool clicked = ImGui::InvisibleButton("###w", ImVec2(width, height));
         ImGui::PopID();
+        recordPart(id, i);
         const bool hovered = ImGui::IsItemHovered();
         if (clicked && !blocked) {
             clicked_any = true;
@@ -506,7 +529,7 @@ view::Response ImGuiUi::sliderCore(const char* id, const char* label, float& val
     if (core.track_height > 0.f) height = core.track_height;
     const ImVec2 lo = ImGui::GetCursorScreenPos();
 
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     ImGui::InvisibleButton("###w", ImVec2(width, height));
     const ImGuiID item = ImGui::GetItemID();
     ImGui::PopID();
@@ -666,7 +689,7 @@ view::Response ImGuiUi::itemRow(const char* id, const view::ItemRow& row) {
     if (size.y <= 0.f) size.y = S(two_lines ? 44.f : 28.f);
     const ImVec2 lo = ImGui::GetCursorScreenPos();
     ImGui::BeginDisabled(row.disabled);
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool clicked = ImGui::InvisibleButton("###w", size);
     ImGui::PopID();
     ImGui::PopStyleVar();
@@ -826,7 +849,7 @@ void ImGuiUi::imageStyled(view::ImageId image, view::Box box, const view::ImageS
 view::Response ImGuiUi::imageButton(const char* id, view::ImageId image, view::Box box, bool selected) {
     if (box.empty()) return {};
     ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
-    ImGui::PushID(id ? id : "");
+    pushItemId(id);
     const bool clicked = ImGui::InvisibleButton("###w", ImVec2(box.w, box.h));
     ImGui::PopID();
     const view::Response out = finishItem(clicked, false);
@@ -1000,16 +1023,28 @@ void ImGuiUi::statusBar(const char* text, view::StatusKind kind) {
         case view::StatusKind::Error: paint = view::Ink::Error; break;
         case view::StatusKind::Busy:  paint = view::Ink::Aqua; break;
     }
-    const float row = lineRowHeight();
-    const ImVec2 pos = ImGui::GetCursorScreenPos();
+    float row = lineRowHeight();
+    ImVec2 pos = ImGui::GetCursorScreenPos();
+    float max_width = -1.f;
+    if (placed_) {
+        // Presne umisteni z place(): obdelnik urcuje polohu, vysku radku a nejvetsi sirku textu.
+        pos = ImVec2(placed_->x, placed_->y);
+        ImGui::SetCursorScreenPos(pos);
+        if (placed_->h > 0.f) row = placed_->h;
+        if (placed_->w > 0.f) max_width = placed_->w;
+    }
     float radius = S(4.f);
     if (kind == view::StatusKind::Busy) radius += S(1.2f) * static_cast<float>(std::sin(shared_.frame.time * 5.0));   // pulz
     ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(pos.x + S(6.f), pos.y + row * 0.5f), radius, styled(paint));
     const ResolvedFont font = resolveFont(view::Font::Small);
-    const char* shown = text ? tr(text) : "";
+    const char* translated = text ? tr(text) : "";
+    // V umistenem obdelniku se dlouhy text zkrati tremi teckami.
+    const std::string shown = max_width > 0.f ? view::fitText(translated, std::max(0.f, max_width - S(16.f)),
+                                                              [&](const char* candidate) { return measureText(font, candidate); })
+                                              : std::string(translated);
     ImGui::GetWindowDrawList()->AddText(font.font, font.size, ImVec2(pos.x + S(16.f), pos.y + (row - font.size) * 0.5f),
-                                        styled(view::Ink::TextDim), shown);
-    ImGui::Dummy(ImVec2(S(16.f) + measureText(font, shown), row));
+                                        styled(view::Ink::TextDim), shown.c_str());
+    ImGui::Dummy(ImVec2(max_width > 0.f ? max_width : S(16.f) + measureText(font, shown.c_str()), row));
     rememberBox(boxOf(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
 }
 

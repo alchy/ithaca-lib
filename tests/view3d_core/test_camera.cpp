@@ -6,6 +6,9 @@
 #include <ithaca/view3d/camera.h>
 #include <ithaca/view3d/math.h>
 
+#include <algorithm>
+#include <cstdint>
+
 using namespace ithaca::view3d;
 
 namespace {
@@ -121,4 +124,61 @@ TEST_CASE("kamera: orbit drzi sklon, posun jde s mysi, zoom a fit") {
         CHECK(y >= 0.f);
         CHECK(y <= 1.f);
     }
+}
+
+TEST_CASE("kamera: zamereni na podmnozinu vrcholu (oblicej bez krku), vypln a uzky obraz") {
+    // "Hlava" 0.2 m vysoko nad "krkem" sahajicim do y = -0.5: oblicej = vrcholy 0..3.
+    const float positions[] = {
+        -0.08f, 1.55f, 0.1f,  0.08f, 1.55f, 0.1f,  0.08f, 1.75f, 0.1f,  -0.08f, 1.75f, 0.1f,   // oblicej
+        -0.05f, 1.0f, 0.f,    0.05f, 1.0f, 0.f,    0.f, -0.5f, 0.f,                             // krk a trup
+    };
+    const uint32_t face[] = {0, 1, 2, 3, 99};          // 99 je mimo rozsah a preskoci se
+    OrbitCamera camera;
+    camera.fitVertices(positions, 7, face, 5, 0.1f);
+    CHECK(nearVec(camera.target, {0.f, 1.65f, 0.1f}));
+    const float face_distance = camera.distance;
+    camera.fitVertices(positions, 7, nullptr, 0, 0.1f);   // cela sit: dal a jinam
+    CHECK(camera.distance > 3.f * face_distance);
+    CHECK(camera.target.y < 1.2f);
+
+    // Vypln: vetsi vypln = vetsi vzdalenost; oblicej se vejde a zabira vic nez polovinu obrazu.
+    camera.fitVertices(positions, 7, face, 4, 0.f);
+    const float tight = camera.distance;
+    camera.fitVertices(positions, 7, face, 4, 0.5f);
+    CHECK(camera.distance == doctest::Approx(tight * 1.5f).epsilon(1e-4));
+    camera.fitVertices(positions, 7, face, 4, 0.f);
+    const CameraMatrices m = matrices(camera, 1.f);
+    float lo_y = 1.f;
+    float hi_y = 0.f;
+    for (int v = 0; v < 4; ++v) {
+        float x = 0.f;
+        float y = 0.f;
+        float depth = 0.f;
+        REQUIRE(project(m, {positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]}, x, y, depth));
+        CHECK(x >= 0.f);
+        CHECK(x <= 1.f);
+        lo_y = std::min(lo_y, y);
+        hi_y = std::max(hi_y, y);
+    }
+    CHECK(hi_y - lo_y > 0.5f);
+
+    // Uzky obraz (jedno oko split-screen, aspect 0.5): kamera couvne, aby se oblicej vesel i do sirky.
+    camera.fitVertices(positions, 7, face, 4, 0.f, 0.5f);
+    CHECK(camera.distance > tight);
+    const Vec3 box[2] = {{-1.f, -1.f, -1.f}, {1.f, 1.f, 1.f}};
+    camera.fitBox(box[0], box[1], 0.f, 0.5f);
+    const CameraMatrices narrow = matrices(camera, 0.5f);
+    for (const Vec3& corner : box) {
+        float x = 0.f;
+        float y = 0.f;
+        float depth = 0.f;
+        REQUIRE(project(narrow, corner, x, y, depth));
+        CHECK(x >= -1e-4f);
+        CHECK(x <= 1.f + 1e-4f);
+    }
+    // Zadny platny vrchol: beze zmeny.
+    const OrbitCamera before = camera;
+    const uint32_t bad[] = {50};
+    camera.fitVertices(positions, 7, bad, 1);
+    CHECK(camera.distance == before.distance);
 }

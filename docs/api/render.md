@@ -86,6 +86,14 @@ funguje to i u skrytého okna.
   trojúhelnících jiné UV, švy textury nevyžadují zdvojení vrcholů). Renderer si data zkopíruje.
 - `updateMeshPositions(id, positions, n)` – nové polohy (stejný počet vrcholů), normály se přepočítají,
   topologie a UV se znovu nenahrávají.
+- **Orientace UV (konvence knihovny).** Obrázky (`io::Image`) mají řádky **shora dolů** a textura se
+  nahrává ve stejném pořadí. Výchozí `MeshDesc::uv_origin = UvOrigin::TopLeft` znamená: `u = 0` je levý
+  sloupec, `v = 0` je **horní** řádek obrázku a `v` roste dolů (jako glTF a DirectX). Data s `v`
+  rostoucím **nahoru** (`v = 0` = spodní řádek: OpenGL, OBJ, Blender, kontrakt UV editoru avatara) se
+  předají s `uv_origin = UvOrigin::BottomLeft` – renderer je při nahrání sítě jednou převrátí
+  (`v' = 1 - v`), aplikace nic nepřevrací. Obrázek textury se nepřevrací nikdy. Totéž pole má
+  `view3d::MeshView`. Ověřuje `test_view3d_render` (textura 1 × 2 se zeleným horním a modrým spodním
+  řádkem, UV s `v` nahoru: s `BottomLeft` je nahoře zelená, s `TopLeft` modrá).
 - `drawMesh(DrawMesh)` – matice `model`, `view`, `proj` (sloupcové, jako `view3d::Mat4`), materiál
   `Lit` (barva se stínováním, světlo od kamery, obě strany povrchu), `Unlit` (plná barva), `Textured`
   (textura × barva, bez stínování), `surface` (false = jen drát), `wireframe` (hrany trojúhelníků přes

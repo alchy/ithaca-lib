@@ -8,11 +8,13 @@ flowchart LR
     subgraph n_sg_view3d_core_tests["view3d_core-tests"]
         n_tests_view3d_core_example_view3d_cpp["<b>example_view3d.cpp</b><br/>dragChin()"]:::c46
         n_tests_view3d_core_test_camera_cpp["<b>test_camera.cpp</b>"]:::c46
+        n_tests_view3d_core_test_labels_cpp["<b>test_labels.cpp</b><br/>overlap()<br/>cluster()<br/>places()"]:::c46
         n_tests_view3d_core_test_picking_cpp["<b>test_picking.cpp</b>"]:::c46
         n_tests_view3d_core_test_stereo_cpp["<b>test_stereo.cpp</b><br/>projectEye()"]:::c46
     end
     subgraph n_sg_view3d_core["view3d_core"]
         n_include_ithaca_view3d_camera_h["camera.h"]:::c45
+        n_include_ithaca_view3d_labels_h["labels.h"]:::c45
         n_include_ithaca_view3d_math_h["math.h"]:::c45
         n_include_ithaca_view3d_picking_h["picking.h"]:::c45
         n_include_ithaca_view3d_stereo_h["stereo.h"]:::c45
@@ -22,6 +24,7 @@ flowchart LR
     n_tests_view3d_core_example_view3d_cpp --> n_include_ithaca_view3d_stereo_h
     n_tests_view3d_core_test_camera_cpp --> n_include_ithaca_view3d_camera_h
     n_tests_view3d_core_test_camera_cpp --> n_include_ithaca_view3d_math_h
+    n_tests_view3d_core_test_labels_cpp --> n_include_ithaca_view3d_labels_h
     n_tests_view3d_core_test_picking_cpp --> n_include_ithaca_view3d_camera_h
     n_tests_view3d_core_test_picking_cpp --> n_include_ithaca_view3d_picking_h
     n_tests_view3d_core_test_stereo_cpp --> n_include_ithaca_view3d_camera_h
@@ -83,5 +86,6 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/view3d_core/example_view3d.cpp` | Prekladany priklad ze stranky docs/api/view3d.md: kamera, stereo dvojice, vyber bodu a tah po ose bez okna. | view3d_core | – | `dragChin()` |
 | `tests/view3d_core/test_camera.cpp` | Test kamery a matic: osy sceny v obraze, inverze, promitnuti a paprsek z pixelu, orbit, posun, zoom, fit, ortografie. | view3d_core | – | – |
+| `tests/view3d_core/test_labels.cpp` | Test rozmisteni popisku (layoutLabels): shluk bodu - zadne dva viditelne popisky se neprekryvaji, zadny nezakryva bod, priorita a vynucene popisky, okraj oblasti. | view3d_core | any | `overlap()`, `cluster()`, `places()` |
 | `tests/view3d_core/test_picking.cpp` | Test vyberu a tahu: nejblizsi bod k mysi, paprsek proti trojuhelniku a siti, omezeni tahu v rovine obrazu, po ose, v rovine a po povrchu site. | view3d_core | – | – |
 | `tests/view3d_core/test_stereo.cpp` | Test stereo dvojice: body v rovine konvergence maji nulovou disparitu, body mimo ni maji paralaxu se spravnym znamenkem, prohozeni oci, pomer stran poloviny. | view3d_core | – | `projectEye()` |

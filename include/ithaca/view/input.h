@@ -28,8 +28,25 @@ enum class Key : uint16_t {
 
 inline constexpr int kKeyCount = static_cast<int>(Key::Count);
 
-// Modifikatory (bitova maska). Primary = Cmd na macOS, Ctrl na Windows.
-enum Mod : uint8_t { ModNone = 0, ModShift = 1, ModCtrl = 2, ModAlt = 4, ModPrimary = 8 };
+// Modifikatory (bitova maska). Ctrl, Alt, Shift a Super jsou FYZICKE klavesy (Super = Cmd na
+// macOS, klavesa Windows jinde). Primary je logicky hlavni modifikator zkratek: na macOS Cmd
+// (= Super), jinde Ctrl. Input::mods ma pri stisku hlavni klavesy nastaveny OBA bity (napr. na
+// macOS Cmd = ModSuper | ModPrimary), zkratka se porovnava po sjednoceni (viz normalizeMods).
+enum Mod : uint8_t { ModNone = 0, ModShift = 1, ModCtrl = 2, ModAlt = 4, ModPrimary = 8, ModSuper = 16 };
+
+// Fyzicka klavesa, ktera na teto platforme hraje roli ModPrimary.
+#if defined(__APPLE__)
+inline constexpr uint8_t kPrimaryPhysicalMod = ModSuper;
+#else
+inline constexpr uint8_t kPrimaryPhysicalMod = ModCtrl;
+#endif
+
+// Sjednoti masku: ModPrimary a jeho fyzicka klavesa se navzajem doplni (Cmd na macOS splni
+// zkratku zapsanou jako ModPrimary i jako ModSuper). Vlakno: libovolne. Chybu nehlasi.
+constexpr uint8_t normalizeMods(uint8_t mods) {
+    if (mods & (ModPrimary | kPrimaryPhysicalMod)) mods = static_cast<uint8_t>(mods | ModPrimary | kPrimaryPhysicalMod);
+    return mods;
+}
 
 // Klavesova zkratka: klavesa + presna sada modifikatoru.
 struct Shortcut {
@@ -75,12 +92,15 @@ struct Input {
         const int index = static_cast<int>(key);
         return index > 0 && index < kKeyCount && key_released[index];
     }
-    // true = zkratka byla stisknuta (presna shoda modifikatoru). Kdyz se pise do textoveho pole,
-    // vraci vzdy false. Vlakno: GUI. Chybu nehlasi.
+    // true = zkratka byla stisknuta (presna shoda modifikatoru po normalizeMods: ModPrimary =
+    // Cmd na macOS, Ctrl jinde). Kdyz se pise do textoveho pole, vraci vzdy false.
+    // Vlakno: GUI. Chybu nehlasi.
     bool shortcut(Shortcut s) const {
         if (text_input_active) return false;
-        return keyPressed(s.key) && mods == s.mods;
+        return keyPressed(s.key) && normalizeMods(mods) == normalizeMods(s.mods);
     }
+    // true = je drzen hlavni modifikator zkratek (Cmd na macOS, Ctrl jinde). Vlakno: GUI.
+    bool primary() const { return (normalizeMods(mods) & ModPrimary) != 0; }
     // true = je drzen Shift (jemny krok posuvniku apod.). Vlakno: GUI. Chybu nehlasi.
     bool shift() const { return (mods & ModShift) != 0; }
 };

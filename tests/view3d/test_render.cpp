@@ -232,6 +232,39 @@ TEST_CASE("viewport ve skrytem okne: tah bodu zmeni jeho polohu, deformace site 
     CHECK(pixel(110, 75)[2] > pixel(110, 75)[1]);
     log.viewport->removeMesh(layer.value());
 
+    // 4. Orientace UV (render.md, UvOrigin): textura 1 x 2, horni radek zeleny, spodni modry.
+    //    UV ctverce jsou zapsane s v NAHORU (spodni vrcholy v = 0, horni v = 1).
+    //    BottomLeft: horni cast ctverce ukaze horni radek obrazku (zelena) - spravne bez prevraceni.
+    //    TopLeft (vychozi): tytez cisla se berou jako v dolu -> nahore je spodni radek (modra).
+    io::Image tall = io::makeImage(1, 2, io::PixelFormat::Rgba8);
+    const uint8_t rows[8] = {0, 255, 0, 255, 0, 0, 255, 255};
+    std::copy(rows, rows + 8, tall.pixels.begin());
+    const Result<view::ImageId> tall_image = log.services->images().create(tall);
+    REQUIRE(tall_image.ok());
+    textured.texture = tall_image.value();
+    // Rohy: trojuhelnik (0, 1, 2) a (0, 2, 3); vrcholy 0, 1 dole, 2, 3 nahore.
+    const float uv_up[12] = {0.5f, 0.f, 0.5f, 0.f, 0.5f, 1.f, 0.5f, 0.f, 0.5f, 1.f, 0.5f, 1.f};
+    mesh.uv_per_corner = uv_up;
+    for (const render::UvOrigin origin : {render::UvOrigin::BottomLeft, render::UvOrigin::TopLeft}) {
+        mesh.uv_origin = origin;
+        const Result<view3d::LayerId> oriented = log.viewport->addMesh(mesh, textured);
+        REQUIRE(oriented.ok());
+        const Result<io::Image> shot = log.viewport->renderToImage(200, 150, log.camera);
+        REQUIRE(shot.ok());
+        auto at = [&](int x, int y) { return &shot.value().pixels[static_cast<size_t>(y) * static_cast<size_t>(shot.value().stride) + static_cast<size_t>(x) * 4u]; };
+        const uint8_t* top = at(100, 66);
+        const uint8_t* bottom = at(100, 84);
+        if (origin == render::UvOrigin::BottomLeft) {
+            CHECK(top[1] > top[2]);            // nahore zelena (horni radek obrazku)
+            CHECK(bottom[2] > bottom[1]);      // dole modra
+        } else {
+            CHECK(top[2] > top[1]);            // stejna cisla bez volby: obraz je vzhuru nohama
+            CHECK(bottom[1] > bottom[2]);
+        }
+        log.viewport->removeMesh(oriented.value());
+    }
+    log.services->images().release(tall_image.value());
+
     const render::RendererStats stats = host->close();
     CHECK(stats.meshes == 0);
     CHECK(stats.targets == 0);

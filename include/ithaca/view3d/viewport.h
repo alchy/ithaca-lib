@@ -1,6 +1,6 @@
 // @component view3d
 // @purpose   3D pohled pro stranky: vrstvy siti s materialy, body s omezenim tahu, krivky, orbit/posun/zoom mysi, jedno oko nebo split-screen stereo, render do obrazku bez okna.
-// @depends   core, io, view, view3d_core
+// @depends   core, io, view, render_api, view3d_core
 // @thread    gui
 //
 // Viewport kresli scenu rendererem okna (render::IRenderer) do cile mimo obrazovku a ten ukaze
@@ -27,11 +27,13 @@
 
 #include <ithaca/core/result.h>
 #include <ithaca/io/image.h>
+#include <ithaca/render/renderer.h>
 #include <ithaca/view/canvas.h>
 #include <ithaca/view/geometry.h>
 #include <ithaca/view/style.h>
 #include <ithaca/view/ui.h>
 #include <ithaca/view3d/camera.h>
+#include <ithaca/view3d/labels.h>
 #include <ithaca/view3d/math.h>
 #include <ithaca/view3d/picking.h>
 #include <ithaca/view3d/stereo.h>
@@ -56,6 +58,7 @@ struct MeshView {
     const uint32_t* triangles = nullptr;      // 3 indexy na trojuhelnik
     size_t          triangle_count = 0;
     const float*    uv_per_corner = nullptr;  // volitelne 2 na roh trojuhelniku (svy textury)
+    render::UvOrigin uv_origin = render::UvOrigin::TopLeft;   // v = 0 nahore (TopLeft) nebo dole (BottomLeft)
 };
 
 // Jak se povrch site kresli.
@@ -97,6 +100,14 @@ struct Polyline3 {
     float       width_px = 2.f;                       // v logickych bodech
     bool        closed = false;
     bool        on_top = false;                       // true = videt i za siti
+};
+
+// Jak se ukazuji popisky znacek (PointMarker::label).
+enum class LabelMode : uint8_t {
+    Arrange,     // vychozi: popisky se odsunou, aby se neprekryvaly (view3d/labels.h); co se nevejde,
+                 // ukaze se jen pri najeti mysi na bod (najety a vybrany bod maji prednost)
+    HoverOnly,   // popisek jen u bodu pod mysi
+    Always,      // vzdy vpravo vedle bodu, bez odsouvani (popisky se smi prekryvat)
 };
 
 // Znacky za siti: skryt (a nevybirat) / kreslit slabe a nechat vybrat / kreslit plne.
@@ -149,6 +160,8 @@ public:
     // Znacky pro dalsi draw / renderToImage (zkopiruji se, vcetne pravidel tahu). Vlakno: GUI.
     // Chybu nehlasi.
     void setPoints(const PointMarker* points, size_t count, Occluded occluded = Occluded::Dim);
+    // Jak se ukazuji popisky znacek (vychozi LabelMode::Arrange). Vlakno: GUI. Chybu nehlasi.
+    void setLabelMode(LabelMode mode);
     // Krivky pro dalsi draw / renderToImage (zkopiruji se). Vlakno: GUI. Chybu nehlasi.
     void setPolylines(const Polyline3* lines, size_t count);
     // Stereo rezim a jeho parametry. Vlakno: GUI. Chybu nehlasi.

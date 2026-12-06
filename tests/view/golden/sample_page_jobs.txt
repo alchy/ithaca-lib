@@ -39,4 +39,4 @@ scroll sample/jobs/list [985,78 279x590]
   hairline [985,318 279x1]
 panel sample/status [0,692 1280x28]
   smallButton sample/status/badge [12,702 141x18] "1 running, 1 queued"
-  statusBar busy "Working"
+  statusBar busy "Working" [161,702 65x24]

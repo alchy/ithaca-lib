@@ -256,7 +256,7 @@ public:
 
     void draw(view::Ui& ui) override {
         using namespace ithaca::view;
-        const grid::Layout layout(ui.area().inset(12.f), grid::Layout::equal(12), {grid::px(84.f), grid::px(34.f), grid::fr(1.f), grid::px(28.f)}, 12.f);
+        const grid::Layout layout(ui.area().inset(12.f), grid::Layout::equal(12), {grid::px(84.f), grid::px(34.f), grid::fr(1.f), grid::px(86.f), grid::px(28.f)}, 12.f);
 
         // Hlavicka: jmeno, nahled menici se z pracovniho vlakna, cas snimku a tlacitko nabidky.
         const Box header = ui.card("header", layout.row(0));
@@ -284,8 +284,11 @@ public:
         drawLog(ui, side.cell(0, 0));
         drawList(ui, side.cell(0, 1));
 
+        // Klaviatura a stereo meric hladiny (widgety knihovny Ui::keyboard a Ui::levelMeter).
+        drawKeys(ui, layout.cell(0, 3, 9), layout.cell(9, 3, 3));
+
         // Stavovy radek pres celou sirku okna (stranka vlastni nekresli: setShowStatus(false)).
-        page_->drawStatusBar(ui, layout.row(3));
+        page_->drawStatusBar(ui, layout.row(4));
     }
 
 private:
@@ -317,6 +320,24 @@ private:
         lines.reserve(log_.size());
         for (const LogEntry& entry : log_) lines.push_back({entry.ink, entry.text.c_str()});
         ui.logView("log", lines.data(), static_cast<int>(lines.size()), inner);
+    }
+
+    // Klaviatura: klik zahraje notu (zapise se do logu a nota chvili sviti); meric ukazuje
+    // umelou hladinu (sinus v case, obcas prebuzeni), aby bylo videt padani a drzeni spicky.
+    void drawKeys(view::Ui& ui, view::Box keys_box, view::Box meter_box) {
+        using namespace ithaca::view;
+        for (float& level : key_levels_) level = std::max(0.f, level - ui.frame().delta * 1.5f);
+        KeyboardOptions options;
+        options.levels = key_levels_;
+        const KeyboardEvent event = ui.keyboard("keyboard", keys_box, keys_, options);
+        if (event.note_on >= 0) {
+            key_levels_[event.note_on] = 1.f;
+            addLog(Ink::Aqua, format("note %d velocity %d", event.note_on, event.velocity));
+        }
+        const float t = static_cast<float>(ui.time());
+        const float left = 0.55f + 0.5f * std::sin(t * 1.3f);
+        const float right = 0.45f + 0.45f * std::sin(t * 0.9f + 1.f);
+        ui.levelMeter("meter", meter_box, meter_, left, right);
     }
 
     // Dlouhy seznam: 500 polozek, kresli se jen viditelne radky.
@@ -374,6 +395,9 @@ private:
     int                step_ = 2;
     int                selected_item_ = 2;
     uint64_t           frame_index_ = 0;
+    view::KeyboardState keys_;
+    view::LevelMeterState meter_;
+    float              key_levels_[128] = {};
 };
 
 }  // namespace
