@@ -197,6 +197,13 @@ function renderCard(resource, row) {
       send.type = "button";
       send.onclick = () => { if (input.value.trim()) patch({ answer: input.value.trim() }); };
       actions.append(input, send);
+      // Rychle odpovedi jednim klikem.
+      for (const quick of ["Ano", "Ne"]) {
+        const button = el("button", "", quick);
+        button.type = "button";
+        button.onclick = () => patch({ answer: quick });
+        actions.append(button);
+      }
     }
     if (row.status === "open") action("V práci", { status: "in_progress" });
     if (row.status !== "done") action("Hotovo", { status: "done" });
