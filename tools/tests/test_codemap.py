@@ -65,6 +65,12 @@ class CodemapTest(unittest.TestCase):
         errors, _ = codemap.lint(self.root, 2, EXCLUDE, {"core": []})
         self.assertTrue(any("neni v pravidlech vrstev" in e for e in errors))
 
+    def test_system_include_is_not_matched_to_own_file(self):
+        write(self.root, "src/core/time.h", "// @component core\n// @purpose Cas.\n// @depends -\n")
+        write(self.root, "src/gui/clock.cpp", "// @component gui\n// @purpose Hodiny.\n// @depends -\n#include <time.h>\n")
+        errors, _ = codemap.lint(self.root, 2, EXCLUDE, {})
+        self.assertFalse(any("clock.cpp" in e for e in errors))
+
     def test_indented_example_is_not_a_header(self):
         self.assertEqual(codemap.parse_header(["    @component gui", "text"]), {})
 

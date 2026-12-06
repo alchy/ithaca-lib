@@ -56,6 +56,10 @@ flowchart LR
     classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

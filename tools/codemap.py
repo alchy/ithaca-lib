@@ -152,7 +152,11 @@ def parse_file(root, relative):
         if suffix in {".h", ".hpp", ".c", ".cc", ".cpp", ".mm", ".m"}:
             match = RE_C_INCLUDE.match(line)
             if match:
-                references.append(match.group(1))
+                # Vlozeni v lomenych zavorkach bez slozky (<time.h>, <vector>) je systemova
+                # hlavicka, ne nas soubor stejneho jmena - do vazeb se nepocita.
+                is_system = "<" in line.split("include", 1)[1] and "/" not in match.group(1)
+                if not is_system:
+                    references.append(match.group(1))
                 continue
             match = RE_C_TYPE.match(line)
             if match:

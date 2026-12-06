@@ -6,11 +6,17 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_core_tests["core-tests"]
+        n_tests_core_example_core_cpp["<b>example_core.cpp</b><br/>parsePort()<br/>checkLibraryVersion()<br/>ithaca::okStatus()<br/>describePort()"]:::c5
+        n_tests_core_test_result_cpp["<b>test_result.cpp</b><br/>divide()<br/>checkPositive()<br/>ithaca::okStatus()<br/>r()"]:::c5
         n_tests_core_test_version_cpp["<b>test_version.cpp</b>"]:::c5
     end
     subgraph n_sg_core["core"]
+        n_include_ithaca_core_result_h["result.h"]:::c4
         n_include_ithaca_core_version_h["version.h"]:::c4
     end
+    n_tests_core_example_core_cpp --> n_include_ithaca_core_result_h
+    n_tests_core_example_core_cpp --> n_include_ithaca_core_version_h
+    n_tests_core_test_result_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_version_cpp --> n_include_ithaca_core_version_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -30,9 +36,15 @@ flowchart LR
     classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `tests/core/example_core.cpp` | Prekladany priklad ze stranky docs/api/core.md (kod mezi znackami je v dokumentaci). | core | – | `parsePort()`, `checkLibraryVersion()`, `ithaca::okStatus()`, `describePort()` |
+| `tests/core/test_result.cpp` | Test Result<T>, Status a pomocnych funkci pro chyby. | core | – | `divide()`, `checkPositive()`, `ithaca::okStatus()`, `r()` |
 | `tests/core/test_version.cpp` | Test verze knihovny: retezec odpovida makrum i cislum z funkci. | core | – | – |

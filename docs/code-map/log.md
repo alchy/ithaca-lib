@@ -1,0 +1,101 @@
+# Mapa kódu – ithaca-lib: `log`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_log["log"]
+        n_include_ithaca_log_app_log_h["<b>app_log.h</b><br/>AppLogOptions<br/>resolveLogDir()<br/>openAppLog()"]:::c6
+        n_include_ithaca_log_audio_thread_log_h["<b>audio_thread_log.h</b>"]:::c6
+        n_include_ithaca_log_log_h["<b>log.h</b><br/>Severity<br/>LogEntry<br/>severity_to_string()<br/>severity_from_string()<br/>Logger<br/>instance()<br/>setMinSeverity()<br/>getMinSeverity()<br/>… +39"]:::c6
+        n_include_ithaca_log_log_ring_h["<b>log_ring.h</b><br/>LogRing<br/>LogRing()<br/>attach()<br/>detach()<br/>push()<br/>snapshot()<br/>size()<br/>capacity()<br/>… +1"]:::c6
+        n_src_log_app_log_cpp["<b>app_log.cpp</b><br/>resolveLogDir()<br/>openAppLog()"]:::c6
+        n_src_log_audio_thread_log_cpp["<b>audio_thread_log.cpp</b><br/>setupAudioThreadOnceLogged()"]:::c6
+        n_src_log_log_cpp["<b>log.cpp</b><br/>SubscriberScope<br/>copyText()<br/>toLower()<br/>severity_to_string()<br/>severity_from_string()<br/>Logger::instance()<br/>dumpProcessBlackBox()<br/>Logger::openFile()<br/>… +33"]:::c6
+        n_src_log_log_ring_cpp["<b>log_ring.cpp</b><br/>LogRing::attach()<br/>LogRing::detach()<br/>LogRing::push()<br/>lock()<br/>LogRing::snapshot()<br/>LogRing::size()<br/>LogRing::clear()"]:::c6
+    end
+    subgraph n_sg_core["core"]
+        n_include_ithaca_core_result_h["result.h"]:::c4
+    end
+    subgraph n_sg_log_tests["log-tests"]
+        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c7
+        n_tests_log_example_log_cpp["example_log.cpp"]:::c7
+        n_tests_log_test_log_cpp["test_log.cpp"]:::c7
+        n_tests_log_test_log_black_box_cpp["test_log_black_box.cpp"]:::c7
+        n_tests_log_test_log_file_cpp["test_log_file.cpp"]:::c7
+        n_tests_log_test_log_ring_cpp["test_log_ring.cpp"]:::c7
+        n_tests_log_test_log_rt_noalloc_cpp["test_log_rt_noalloc.cpp"]:::c7
+        n_tests_log_test_log_rt_threads_cpp["test_log_rt_threads.cpp"]:::c7
+        n_tests_log_test_log_subscribers_cpp["test_log_subscribers.cpp"]:::c7
+    end
+    subgraph n_sg_util["util"]
+        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c19
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c19
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c19
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c19
+    end
+    n_include_ithaca_log_app_log_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_log_app_log_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_log_audio_thread_log_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_log_log_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_log_log_ring_h --> n_include_ithaca_log_log_h
+    n_src_log_app_log_cpp --> n_include_ithaca_log_app_log_h
+    n_src_log_app_log_cpp --> n_include_ithaca_util_config_dir_h
+    n_src_log_app_log_cpp --> n_include_ithaca_util_iso_time_h
+    n_src_log_app_log_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_log_audio_thread_log_cpp --> n_include_ithaca_log_audio_thread_log_h
+    n_src_log_audio_thread_log_cpp --> n_include_ithaca_util_audio_thread_h
+    n_src_log_log_cpp --> n_include_ithaca_log_log_h
+    n_src_log_log_cpp --> n_include_ithaca_util_iso_time_h
+    n_src_log_log_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_log_log_ring_cpp --> n_include_ithaca_log_log_ring_h
+    n_tests_log_crash_child_cpp --> n_include_ithaca_log_log_h
+    n_tests_log_example_log_cpp --> n_include_ithaca_log_app_log_h
+    n_tests_log_example_log_cpp --> n_include_ithaca_log_log_h
+    n_tests_log_example_log_cpp --> n_include_ithaca_log_log_ring_h
+    n_tests_log_test_log_cpp --> n_include_ithaca_log_log_h
+    n_tests_log_test_log_black_box_cpp --> n_include_ithaca_log_log_h
+    n_tests_log_test_log_file_cpp --> n_include_ithaca_log_app_log_h
+    n_tests_log_test_log_file_cpp --> n_include_ithaca_log_log_h
+    n_tests_log_test_log_ring_cpp --> n_include_ithaca_log_log_h
+    n_tests_log_test_log_ring_cpp --> n_include_ithaca_log_log_ring_h
+    n_tests_log_test_log_rt_noalloc_cpp --> n_include_ithaca_log_audio_thread_log_h
+    n_tests_log_test_log_rt_noalloc_cpp --> n_include_ithaca_log_log_h
+    n_tests_log_test_log_rt_threads_cpp --> n_include_ithaca_log_log_h
+    n_tests_log_test_log_subscribers_cpp --> n_include_ithaca_log_log_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `include/ithaca/log/app_log.h` | Otevreni souboru logu aplikace: urceni slozky logu a jmena souboru podle programu. | core | any | `AppLogOptions`, `resolveLogDir()`, `openAppLog()` |
+| `include/ithaca/log/audio_thread_log.h` | Nastaveni audio vlakna (denormaly, RT priorita) s hlasenim vysledku do RT logu. | – | audio | – |
+| `include/ithaca/log/log.h` | Sdileny logger: urovne, kanaly, zapis z beznych i real-time vlaken, odberatele, soubor. | core | any | `Severity`, `LogEntry`, `severity_to_string()`, `severity_from_string()`, `Logger`, `instance()`, `setMinSeverity()`, `getMinSeverity()`, `setConsole()`, `openFile()`, `closeFile()`, `filePath()`, `setChannelLevel()`, `clearChannelLevels()`, `setChannelLevels()`, `channelLevelsSpec()`, `effectiveSeverity()`, `channels()`, `log()`, `vlog()`, `logRT()`, `vlogRT()`, `rtDroppedCount()`, `startRtFlush()`, `stopRtFlush()`, `rtFlushRunning()`, `flushRtNow()`, `addSubscriber()`, `removeSubscriber()`, `clearSubscribers()`, `nestedSuppressedCount()`, `dumpBlackBox()`, `Record`, `RtSlot`, `ChannelLevel`, `SubscriberSlot`, `shouldLog()`, `recordBlackBox()`, `writeLine()`, `rotateFileLocked()`, `deliverToSubscribers()`, `formatClock()`, `refreshLocalOffset()`, `rtFront()`, `rtPop()`, `flushThreadMain()`, `dumpProcessBlackBox()` |
+| `include/ithaca/log/log_ring.h` | Kruhovy buffer poslednich zaznamu logu pro stranku logu v GUI (bez zavislosti na GUI). | – | any | `LogRing`, `LogRing()`, `attach()`, `detach()`, `push()`, `snapshot()`, `size()`, `capacity()`, `clear()` |
+| `src/log/app_log.cpp` | Urceni slozky logu a otevreni souboru logu aplikace. | util | any | `resolveLogDir()`, `openAppLog()` |
+| `src/log/audio_thread_log.cpp` | Hlaseni vysledku nastaveni audio vlakna do RT logu. | util | audio | `setupAudioThreadOnceLogged()` |
+| `src/log/log.cpp` | Implementace loggeru: RT fronta MPSC, flush vlakno, kanaly, odberatele, soubor, cerna skrinka. | util | any | `SubscriberScope`, `copyText()`, `toLower()`, `severity_to_string()`, `severity_from_string()`, `Logger::instance()`, `dumpProcessBlackBox()`, `Logger::openFile()`, `lock()`, `okStatus()`, `Logger::closeFile()`, `Logger::filePath()`, `Logger::rotateFileLocked()`, `Logger::effectiveSeverity()`, `Logger::shouldLog()`, `Logger::setChannelLevel()`, `Logger::clearChannelLevels()`, `Logger::setChannelLevels()`, `Logger::channelLevelsSpec()`, `Logger::channels()`, `Logger::refreshLocalOffset()`, `Logger::formatClock()`, `Logger::writeLine()`, `Logger::recordBlackBox()`, `Logger::dumpBlackBox()`, `Logger::log()`, `Logger::vlog()`, `Logger::logRT()`, `Logger::vlogRT()`, `Logger::rtFront()`, `Logger::rtPop()`, `Logger::flushRtNow()`, `reader_lock()`, `Logger::flushThreadMain()`, `Logger::startRtFlush()`, `control_lock()`, `Logger::stopRtFlush()`, `Logger::addSubscriber()`, `Logger::removeSubscriber()`, `Logger::clearSubscribers()`, `Logger::deliverToSubscribers()` |
+| `src/log/log_ring.cpp` | Implementace kruhoveho bufferu zaznamu logu. | – | any | `LogRing::attach()`, `LogRing::detach()`, `LogRing::push()`, `lock()`, `LogRing::snapshot()`, `LogRing::size()`, `LogRing::clear()` |

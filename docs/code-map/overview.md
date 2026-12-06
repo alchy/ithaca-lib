@@ -8,31 +8,43 @@ flowchart LR
     n_audio_tests["<b>audio-tests</b><br/>3 souboru"]:::c1
     n_audio_port["<b>audio_port</b><br/>3 souboru"]:::c2
     n_audio_port_tests["<b>audio_port-tests</b><br/>1 souboru"]:::c3
-    n_core["<b>core</b><br/>2 souboru"]:::c4
-    n_core_tests["<b>core-tests</b><br/>1 souboru"]:::c5
-    n_midi["<b>midi</b><br/>5 souboru"]:::c6
-    n_midi_tests["<b>midi-tests</b><br/>3 souboru"]:::c7
-    n_midi_port["<b>midi_port</b><br/>6 souboru"]:::c8
-    n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c9
-    n_orchestrator["<b>orchestrator</b><br/>3 souboru"]:::c10
-    n_orchestrator_gui["<b>orchestrator/gui</b><br/>1 souboru"]:::c11
-    n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c12
-    n_testkit["<b>testkit</b><br/>1 souboru"]:::c13
-    n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c14
-    n_tools["<b>tools</b><br/>1 souboru"]:::c15
-    n_tools_tests["<b>tools/tests</b><br/>1 souboru"]:::c16
-    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c17
+    n_core["<b>core</b><br/>3 souboru"]:::c4
+    n_core_tests["<b>core-tests</b><br/>3 souboru"]:::c5
+    n_log["<b>log</b><br/>8 souboru"]:::c6
+    n_log_tests["<b>log-tests</b><br/>11 souboru"]:::c7
+    n_midi["<b>midi</b><br/>5 souboru"]:::c8
+    n_midi_tests["<b>midi-tests</b><br/>3 souboru"]:::c9
+    n_midi_port["<b>midi_port</b><br/>6 souboru"]:::c10
+    n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c11
+    n_orchestrator["<b>orchestrator</b><br/>3 souboru"]:::c12
+    n_orchestrator_gui["<b>orchestrator/gui</b><br/>1 souboru"]:::c13
+    n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c14
+    n_testkit["<b>testkit</b><br/>1 souboru"]:::c15
+    n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c16
+    n_tools["<b>tools</b><br/>1 souboru"]:::c17
+    n_tools_tests["<b>tools/tests</b><br/>1 souboru"]:::c18
+    n_util["<b>util</b><br/>20 souboru"]:::c19
+    n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c20
+    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c21
     n_audio -->|4| n_audio_port
     n_audio_tests -->|5| n_audio
     n_audio_tests -->|3| n_audio_port
     n_audio_port_tests -->|3| n_audio_port
-    n_core_tests -->|1| n_core
+    n_core_tests -->|4| n_core
+    n_log -->|2| n_core
+    n_log -->|6| n_util
+    n_log_tests -->|2| n_core
+    n_log_tests -->|14| n_log
+    n_log_tests -->|3| n_util
     n_midi -->|3| n_midi_port
     n_midi_tests -->|4| n_midi
     n_midi_tests -->|6| n_midi_port
     n_midi_port_tests -->|10| n_midi_port
     n_orchestrator_tests -->|1| n_orchestrator
     n_tools_tests -->|1| n_tools
+    n_util -->|2| n_core
+    n_util_tests -->|1| n_core
+    n_util_tests -->|15| n_util
     n_wrappers -->|1| n_orchestrator
     n_wrappers -->|1| n_tools
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -53,6 +65,10 @@ flowchart LR
     classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -62,8 +78,10 @@ flowchart LR
 | `audio-tests` | 3 | [audio-tests.md](audio-tests.md) |
 | `audio_port` | 3 | [audio_port.md](audio_port.md) |
 | `audio_port-tests` | 1 | [audio_port-tests.md](audio_port-tests.md) |
-| `core` | 2 | [core.md](core.md) |
-| `core-tests` | 1 | [core-tests.md](core-tests.md) |
+| `core` | 3 | [core.md](core.md) |
+| `core-tests` | 3 | [core-tests.md](core-tests.md) |
+| `log` | 8 | [log.md](log.md) |
+| `log-tests` | 11 | [log-tests.md](log-tests.md) |
 | `midi` | 5 | [midi.md](midi.md) |
 | `midi-tests` | 3 | [midi-tests.md](midi-tests.md) |
 | `midi_port` | 6 | [midi_port.md](midi_port.md) |
@@ -75,4 +93,6 @@ flowchart LR
 | `third_party-tests` | 7 | [third_party-tests.md](third_party-tests.md) |
 | `tools` | 1 | [tools.md](tools.md) |
 | `tools/tests` | 1 | [tools-tests.md](tools-tests.md) |
+| `util` | 20 | [util.md](util.md) |
+| `util-tests` | 8 | [util-tests.md](util-tests.md) |
 | `wrappers` | 2 | [wrappers.md](wrappers.md) |

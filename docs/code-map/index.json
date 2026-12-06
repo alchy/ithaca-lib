@@ -37,6 +37,16 @@
       "file": "core-tests.md"
     },
     {
+      "name": "log",
+      "title": "log",
+      "file": "log.md"
+    },
+    {
+      "name": "log-tests",
+      "title": "log-tests",
+      "file": "log-tests.md"
+    },
+    {
       "name": "midi",
       "title": "midi",
       "file": "midi.md"
@@ -90,6 +100,16 @@
       "name": "tools-tests",
       "title": "tools/tests",
       "file": "tools-tests.md"
+    },
+    {
+      "name": "util",
+      "title": "util",
+      "file": "util.md"
+    },
+    {
+      "name": "util-tests",
+      "title": "util-tests",
+      "file": "util-tests.md"
     },
     {
       "name": "wrappers",

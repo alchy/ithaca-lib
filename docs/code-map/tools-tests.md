@@ -6,10 +6,10 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tools_tests["tools/tests"]
-        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>test_lint_layer_rules()<br/>… +2"]:::c16
+        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>test_lint_layer_rules()<br/>… +3"]:::c18
     end
     subgraph n_sg_tools["tools"]
-        n_tools_codemap_py["codemap.py"]:::c15
+        n_tools_codemap_py["codemap.py"]:::c17
     end
     n_tools_tests_test_codemap_py --> n_tools_codemap_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -30,9 +30,13 @@ flowchart LR
     classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tools/tests/test_codemap.py` | Testy generatoru mapy kodu a lintu hlavicek a zavislosti. | tools | – | `write()`, `CodemapTest`, `setUp()`, `tearDown()`, `test_header_component_and_edge_in_diagram()`, `test_lint_clean()`, `test_lint_reports_missing_header_and_undeclared_dependency()`, `test_lint_layer_rules()`, `test_angle_include_creates_edge_and_missing_layer_is_error()`, `test_indented_example_is_not_a_header()` |
+| `tools/tests/test_codemap.py` | Testy generatoru mapy kodu a lintu hlavicek a zavislosti. | tools | – | `write()`, `CodemapTest`, `setUp()`, `tearDown()`, `test_header_component_and_edge_in_diagram()`, `test_lint_clean()`, `test_lint_reports_missing_header_and_undeclared_dependency()`, `test_lint_layer_rules()`, `test_angle_include_creates_edge_and_missing_layer_is_error()`, `test_system_include_is_not_matched_to_own_file()`, `test_indented_example_is_not_a_header()` |
