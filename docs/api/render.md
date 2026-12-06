@@ -6,7 +6,8 @@ Dva cíle CMake:
   a renderer v paměti `MemoryRenderer`. Používá ho `gui`, `testkit` a později `view3d`.
 - **`ithaca::render`** (STATIC, jen s `ITHACA_LIB_WITH_GUI`) – implementace nad OpenGL 3.3 core.
 
-Stav: **milník M6**. Sítě a 3D kreslení (`createMesh`, `drawMesh` …) přibudou s viewportem v M8.
+Stav: **milník M6**, sítě a 3D kreslení (`createMesh`, `drawMesh`, `drawPoints`, `drawLines`) od **M8**
+(používá je [`view3d::Viewport`](view3d.md)).
 Návrh: [`architecture.md`](../architecture.md), kap. 6.4.
 
 ## Účel
@@ -15,7 +16,9 @@ Aplikace **nevolají OpenGL**. Vše, co potřebuje grafickou kartu, jde přes `r
 
 - **textury** – vytvoření z `io::Image` (`Gray8`, `Rgb8`, `Rgba8`), nahrazení celé, **nahrání části**
   (průběžně se měnící plátno), zrušení;
-- **cíle kreslení mimo obrazovku** – kreslení do textury (pozdější 3D viewport) a **přečtení
+- **sítě** – nahrání trojúhelníkové sítě s UV **po rozích** trojúhelníků, nové polohy bez nové
+  topologie (deformace každý snímek), kreslení s materiálem a drátěným překryvem, body a úsečky ve 3D;
+- **cíle kreslení mimo obrazovku** – kreslení do textury (3D viewport) a **přečtení
   výsledku jako obrázku** (snímek okna, náhledy, testy);
 - **základní stavy** – výřez kreslení, míchání barev, test hloubky;
 - **počítadla** – živé textury a cíle, nahrané bajty (testy úniku zdrojů, rozpočet nahrávání).
@@ -47,7 +50,7 @@ testy, ne pro každý snímek.
 
 | Hlavička | Komponenta | K čemu je |
 |---|---|---|
-| `ithaca/render/renderer.h` | `render_api` | `IRenderer`, `TextureId`, `TargetId`, `TextureOptions`, `BlendMode`, `PixelSize`, `RendererStats` |
+| `ithaca/render/renderer.h` | `render_api` | `IRenderer`, `TextureId`, `TargetId`, `MeshId`, `MeshDesc`, `Material`, `DrawMesh`, `DrawPoints`, `DrawLines`, `TextureOptions`, `BlendMode`, `PixelSize`, `RendererStats` |
 | `ithaca/render/memory_renderer.h` | `render_api` | `MemoryRenderer` – renderer bez grafiky: drží pixely textur v paměti, hlídá argumenty, počítá zdroje (běh bez okna, základ `testkit::FakeRenderer`) |
 | `ithaca/render/opengl.h` | `render` | `createOpenGlRenderer(loader)`, `nativeTextureHandle` (číslo textury pro kreslicí backend rozhraní – používá jen `gui`) |
 
@@ -76,6 +79,30 @@ oko stereo náhledu).
 Takto vzniká **snímek okna**: `gui` vykreslí stejná data jako na obrazovku do cíle a přečte ho –
 funguje to i u skrytého okna.
 
+### Sítě a 3D kreslení (M8)
+
+- `createMesh(MeshDesc)` – polohy (3 na vrchol, metry), indexy trojúhelníků, volitelně normály (jinak se
+  spočítají z ploch – hladké stínování) a **UV po rozích** (2 na roh: tentýž vrchol smí mít v různých
+  trojúhelnících jiné UV, švy textury nevyžadují zdvojení vrcholů). Renderer si data zkopíruje.
+- `updateMeshPositions(id, positions, n)` – nové polohy (stejný počet vrcholů), normály se přepočítají,
+  topologie a UV se znovu nenahrávají.
+- `drawMesh(DrawMesh)` – matice `model`, `view`, `proj` (sloupcové, jako `view3d::Mat4`), materiál
+  `Lit` (barva se stínováním, světlo od kamery, obě strany povrchu), `Unlit` (plná barva), `Textured`
+  (textura × barva, bez stínování), `surface` (false = jen drát), `wireframe` (hrany trojúhelníků přes
+  povrch, barva a šířka v pixelech). Test hloubky a míchání podle `setDepthTest` / `setBlend`.
+- `drawPoints(DrawPoints)` – body jako kolečka s tmavým okrajem (nebo čtverce), barva a velikost
+  v pixelech na bod; `depth_test` (false = vidět i za sítí), `depth_bias` (bod ležící na povrchu nezmizí).
+- `drawLines(DrawLines)` – úsečky (6 čísel na úsečku) se šířkou v pixelech, `depth_test`, `depth_bias`.
+- `RendererStats::meshes` (živé sítě, test úniku) a `draw_calls`.
+
+Implementace OpenGL kreslí síť **po rozích** (každý trojúhelník má vlastní tři vrcholy s polohou, normálou,
+UV a barycentrickou souřadnicí). Drátěný překryv se kreslí ve fragment shaderu z barycentrických
+souřadnic – OpenGL core na macOS neumí čáry širší než 1 pixel a překryv tak nepotřebuje posun hloubky
+(hrana je součástí téhož povrchu, nemůže s ním „zápasit“ o hloubku). Body a úsečky jsou čtverce
+roztažené ve vertex shaderu na velikost v pixelech (instancované kreslení). Shadery vznikají až při
+prvním 3D kreslení. Textura cíle má řádky **zdola nahoru** – při zobrazení jako obrázek se svislá
+souřadnice převrací (výřez `{0, 1, 1, -1}`); `readTarget` orientaci opravuje sám.
+
 ### Bez grafiky
 
 `MemoryRenderer` se chová jako skutečný renderer ve všem, co jde ověřit bez grafické karty, a navíc
@@ -100,7 +127,8 @@ připraveno, ale **nepřeloženo a nespuštěno**:
 | Situace | Kód |
 |---|---|
 | neplatný obrázek, nekladný rozměr, jiný formát výřezu, výřez přesahuje texturu | `InvalidArgument` |
-| neznámé číslo textury nebo cíle (i textura patřící cíli u `updateTexture`) | `NotFound` |
+| síť bez poloh či trojúhelníků, index mimo rozsah, `updateMeshPositions` s jiným počtem vrcholů | `InvalidArgument` |
+| neznámé číslo textury, cíle nebo sítě (i textura patřící cíli u `updateTexture`) | `NotFound` |
 | `beginTarget`, když je otevřený jiný cíl | `Busy` |
 | grafické API zdroj nevytvořilo, kontext starší než 3.3, `glReadPixels` selhal | `Device` |
 
@@ -159,4 +187,5 @@ chování:
 | `nativeTextureHandle` | čte jen `gui` | předání textury kreslicímu backendu ImGui |
 
 Testy: `test_render_example` (bez okna), `test_testkit_fake_renderer` (bez okna),
-`test_render_gl_renderer` (skryté okno; bez displeje se přeskočí kódem 77).
+`test_render_gl_renderer` (skryté okno; bez displeje se přeskočí kódem 77; od M8 i sítě s UV po rozích,
+deformace, drátěný překryv, body a úsečky ověřené na pixelech).

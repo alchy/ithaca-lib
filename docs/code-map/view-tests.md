@@ -7,7 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_view_tests["view-tests"]
         n_tests_view_example_view_cpp["<b>example_view.cpp</b><br/>drawMasterPage()"]:::c42
-        n_tests_view_sample_page_h["<b>sample_page.h</b><br/>SampleState<br/>SampleHooks<br/>state()<br/>params()<br/>listJobs()<br/>cancelJob()<br/>dismissJob()<br/>SamplePage<br/>… +5"]:::c42
+        n_tests_view_sample_page_h["<b>sample_page.h</b><br/>SampleState<br/>SampleHooks<br/>state()<br/>params()<br/>listJobs()<br/>cancelJob()<br/>dismissJob()<br/>SamplePage<br/>… +6"]:::c42
         n_tests_view_test_canvas_cpp["<b>test_canvas.cpp</b><br/>legacyModuleView()<br/>background()<br/>points()"]:::c42
         n_tests_view_test_grid_cpp["<b>test_grid.cpp</b><br/>a()<br/>b()"]:::c42
         n_tests_view_test_input_style_cpp["<b>test_input_style.cpp</b><br/>press()<br/>role()<br/>big()<br/>long_text()"]:::c42
@@ -120,15 +120,19 @@ flowchart LR
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/view/example_view.cpp` | Prekladany priklad ze stranky docs/api/view.md (kod mezi znackami je v dokumentaci). | view, hooks, testkit | – | `drawMasterPage()` |
-| `tests/view/sample_page.h` | Ukazkova stranka napsana jen proti view::Ui a hooks: panel parametru, platno s grafem, seznam uloh. | view, hooks | gui | `SampleState`, `SampleHooks`, `state()`, `params()`, `listJobs()`, `cancelJob()`, `dismissJob()`, `SamplePage`, `draw()`, `drawParams()`, `drawGraph()`, `drawJobs()`, `drawStatus()` |
+| `tests/view/sample_page.h` | Ukazkova stranka napsana jen proti view::Ui a hooks: panel parametru, platno s grafem, seznam uloh. | view, hooks | gui | `SampleState`, `SampleHooks`, `state()`, `params()`, `listJobs()`, `cancelJob()`, `dismissJob()`, `SamplePage`, `draw()`, `drawStatusBar()`, `drawParams()`, `drawGraph()`, `drawJobs()`, `drawStatus()` |
 | `tests/view/test_canvas.cpp` | Test kontraktu platna: pohled modulu v puvodnim zapisu legacy, nove tvary, davkove kresleni, barvy z dat, ukazatel. | view, testkit | – | `legacyModuleView()`, `background()`, `points()` |
 | `tests/view/test_grid.cpp` | Test mrizky GUI (view/grid.h): stopy, bunky, ukrajovani pasu, zalamovani a pojmenovane oblasti. | view | – | `a()`, `b()` |
 | `tests/view/test_input_style.cpp` | Test vstupu (klavesy, zkratky, KeypadEnter), stylu (Paint, FontSpec), typograficke rezervy a formatovani. | view | – | `press()`, `role()`, `big()`, `long_text()` |
-| `tests/view/test_public_headers.cpp` | Test verejnych hlavicek view, hooks, testkit, render a gui: zadne vlozeni ImGui, SDL, OpenGL ani jineho ciziho kodu. | – | – | `includeLines()`, `in()`, `lower()` |
+| `tests/view/test_public_headers.cpp` | Test verejnych hlavicek view, hooks, testkit, render, gui a view3d: zadne vlozeni ImGui, SDL, OpenGL ani jineho ciziho kodu. | – | – | `includeLines()`, `in()`, `lower()` |
 | `tests/view/test_sample_page.cpp` | Headless test ukazkove stranky: golden prepis, klik posle prikaz, zamek zamkne jen panel parametru. | view, hooks, testkit | – | `FakeSampleHooks`, `drawFrame()`, `transcriptHas()`, `sampleJobs()`, `page()` |

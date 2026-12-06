@@ -15,7 +15,7 @@ flowchart LR
     n_cmake_tests["<b>cmake-tests</b><br/>8 souboru"]:::c8
     n_core["<b>core</b><br/>3 souboru"]:::c9
     n_core_tests["<b>core-tests</b><br/>3 souboru"]:::c10
-    n_examples["<b>examples</b><br/>6 souboru"]:::c11
+    n_examples["<b>examples</b><br/>7 souboru"]:::c11
     n_gui["<b>gui</b><br/>17 souboru"]:::c12
     n_gui_tests["<b>gui-tests</b><br/>7 souboru"]:::c13
     n_hooks["<b>hooks</b><br/>6 souboru"]:::c14
@@ -33,7 +33,7 @@ flowchart LR
     n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c26
     n_process["<b>process</b><br/>11 souboru"]:::c27
     n_process_tests["<b>process-tests</b><br/>8 souboru"]:::c28
-    n_render["<b>render</b><br/>4 souboru"]:::c29
+    n_render["<b>render</b><br/>8 souboru"]:::c29
     n_render_tests["<b>render-tests</b><br/>2 souboru"]:::c30
     n_render_api["<b>render_api</b><br/>2 souboru"]:::c31
     n_tasks["<b>tasks</b><br/>8 souboru"]:::c32
@@ -47,9 +47,13 @@ flowchart LR
     n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c40
     n_view["<b>view</b><br/>10 souboru"]:::c41
     n_view_tests["<b>view-tests</b><br/>7 souboru"]:::c42
-    n_workflow["<b>workflow</b><br/>10 souboru"]:::c43
-    n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c44
-    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c45
+    n_view3d["<b>view3d</b><br/>2 souboru"]:::c43
+    n_view3d_tests["<b>view3d-tests</b><br/>3 souboru"]:::c44
+    n_view3d_core["<b>view3d_core</b><br/>4 souboru"]:::c45
+    n_view3d_core_tests["<b>view3d_core-tests</b><br/>4 souboru"]:::c46
+    n_workflow["<b>workflow</b><br/>10 souboru"]:::c47
+    n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c48
+    n_wrappers["<b>wrappers</b><br/>2 souboru"]:::c49
     n_artifact -->|3| n_core
     n_artifact -->|7| n_io
     n_artifact -->|1| n_log
@@ -65,12 +69,14 @@ flowchart LR
     n_cmake_tests -->|2| n_core
     n_core_tests -->|4| n_core
     n_examples -->|4| n_artifact
-    n_examples -->|1| n_gui
+    n_examples -->|3| n_gui
     n_examples -->|4| n_hooks
-    n_examples -->|3| n_io
+    n_examples -->|4| n_io
     n_examples -->|3| n_tasks
-    n_examples -->|3| n_view
+    n_examples -->|6| n_view
     n_examples -->|1| n_view_tests
+    n_examples -->|1| n_view3d
+    n_examples -->|3| n_view3d_core
     n_examples -->|8| n_workflow
     n_gui -->|2| n_core
     n_gui -->|6| n_io
@@ -112,9 +118,9 @@ flowchart LR
     n_process_tests -->|2| n_hooks
     n_process_tests -->|13| n_process
     n_process_tests -->|3| n_tasks
-    n_render -->|1| n_core
-    n_render -->|1| n_log
-    n_render -->|2| n_render_api
+    n_render -->|2| n_core
+    n_render -->|2| n_log
+    n_render -->|4| n_render_api
     n_render_tests -->|2| n_io
     n_render_tests -->|1| n_render
     n_render_tests -->|3| n_render_api
@@ -147,6 +153,20 @@ flowchart LR
     n_view_tests -->|6| n_hooks
     n_view_tests -->|6| n_testkit
     n_view_tests -->|17| n_view
+    n_view3d -->|1| n_core
+    n_view3d -->|2| n_gui
+    n_view3d -->|1| n_io
+    n_view3d -->|1| n_log
+    n_view3d -->|1| n_render_api
+    n_view3d -->|4| n_view
+    n_view3d -->|4| n_view3d_core
+    n_view3d_tests -->|3| n_gui
+    n_view3d_tests -->|1| n_io
+    n_view3d_tests -->|2| n_view
+    n_view3d_tests -->|1| n_view3d
+    n_view3d_tests -->|4| n_view3d_core
+    n_view3d_core -->|1| n_view
+    n_view3d_core_tests -->|9| n_view3d_core
     n_workflow -->|7| n_artifact
     n_workflow -->|5| n_core
     n_workflow -->|6| n_io
@@ -206,6 +226,10 @@ flowchart LR
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -222,7 +246,7 @@ flowchart LR
 | `cmake-tests` | 8 | [cmake-tests.md](cmake-tests.md) |
 | `core` | 3 | [core.md](core.md) |
 | `core-tests` | 3 | [core-tests.md](core-tests.md) |
-| `examples` | 6 | [examples.md](examples.md) |
+| `examples` | 7 | [examples.md](examples.md) |
 | `gui` | 17 | [gui.md](gui.md) |
 | `gui-tests` | 7 | [gui-tests.md](gui-tests.md) |
 | `hooks` | 6 | [hooks.md](hooks.md) |
@@ -240,7 +264,7 @@ flowchart LR
 | `orchestrator/tests` | 1 | [orchestrator-tests.md](orchestrator-tests.md) |
 | `process` | 11 | [process.md](process.md) |
 | `process-tests` | 8 | [process-tests.md](process-tests.md) |
-| `render` | 4 | [render.md](render.md) |
+| `render` | 8 | [render.md](render.md) |
 | `render-tests` | 2 | [render-tests.md](render-tests.md) |
 | `render_api` | 2 | [render_api.md](render_api.md) |
 | `tasks` | 8 | [tasks.md](tasks.md) |
@@ -254,6 +278,10 @@ flowchart LR
 | `util-tests` | 8 | [util-tests.md](util-tests.md) |
 | `view` | 10 | [view.md](view.md) |
 | `view-tests` | 7 | [view-tests.md](view-tests.md) |
+| `view3d` | 2 | [view3d.md](view3d.md) |
+| `view3d-tests` | 3 | [view3d-tests.md](view3d-tests.md) |
+| `view3d_core` | 4 | [view3d_core.md](view3d_core.md) |
+| `view3d_core-tests` | 4 | [view3d_core-tests.md](view3d_core-tests.md) |
 | `workflow` | 10 | [workflow.md](workflow.md) |
 | `workflow-tests` | 8 | [workflow-tests.md](workflow-tests.md) |
 | `wrappers` | 2 | [wrappers.md](wrappers.md) |

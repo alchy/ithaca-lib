@@ -36,6 +36,7 @@ struct Entry {
     int      height = 0;
     io::PixelFormat format = io::PixelFormat::Rgba8;
     uint64_t version = 1;
+    bool     borrowed = false;     // textura patri nekomu jinemu (wrapTexture): nerusi se a nemeni
 };
 
 uint64_t bytesOf(int width, int height, io::PixelFormat format) {
@@ -72,7 +73,9 @@ struct ImageStore::State {
 ImageStore::ImageStore(render::IRenderer& renderer) : state_(std::make_unique<State>(renderer)) {}
 
 ImageStore::~ImageStore() {
-    for (const auto& entry : state_->entries) state_->renderer.destroyTexture(entry.second.texture);
+    for (const auto& entry : state_->entries) {
+        if (!entry.second.borrowed) state_->renderer.destroyTexture(entry.second.texture);
+    }
 }
 
 Result<view::ImageId> ImageStore::load(const std::string& path) {
@@ -94,9 +97,22 @@ Result<view::ImageId> ImageStore::create(const io::Image& image) {
     return id;
 }
 
+Result<view::ImageId> ImageStore::wrapTexture(render::TextureId texture) {
+    const render::PixelSize size = state_->renderer.textureSize(texture);
+    if (!texture.valid() || size.width <= 0) return makeError(ErrorCode::InvalidArgument, "Images::wrapTexture: unknown texture");
+    Entry entry;
+    entry.texture = texture;
+    entry.width = size.width;
+    entry.height = size.height;
+    entry.borrowed = true;
+    const view::ImageId id{state_->next_id++};
+    state_->entries[id.value] = entry;
+    return id;
+}
+
 Status ImageStore::update(view::ImageId id, const io::Image& image) {
     const auto it = state_->entries.find(id.value);
-    if (it == state_->entries.end()) return makeError(ErrorCode::NotFound, "Images::update: unknown image");
+    if (it == state_->entries.end() || it->second.borrowed) return makeError(ErrorCode::NotFound, "Images::update: unknown image");
     const Status status = state_->renderer.updateTexture(it->second.texture, image);
     if (!status.ok()) return status;
     it->second.width = image.width;
@@ -109,7 +125,7 @@ Status ImageStore::update(view::ImageId id, const io::Image& image) {
 void ImageStore::release(view::ImageId id) {
     const auto it = state_->entries.find(id.value);
     if (it == state_->entries.end()) return;
-    state_->renderer.destroyTexture(it->second.texture);
+    if (!it->second.borrowed) state_->renderer.destroyTexture(it->second.texture);
     state_->entries.erase(it);
     // Cekajici aktualizace zruseneho obrazku se zahodi pri nahravani (nezname cislo).
 }
@@ -117,6 +133,11 @@ void ImageStore::release(view::ImageId id) {
 view::Vec ImageStore::size(view::ImageId id) const {
     const auto it = state_->entries.find(id.value);
     if (it == state_->entries.end()) return {};
+    if (it->second.borrowed) {
+        // Cizi textura muze zmenit rozmer (cil kresleni po resizeTarget): zeptat se rendereru.
+        const render::PixelSize size = state_->renderer.textureSize(it->second.texture);
+        return {static_cast<float>(size.width), static_cast<float>(size.height)};
+    }
     return {static_cast<float>(it->second.width), static_cast<float>(it->second.height)};
 }
 
@@ -184,8 +205,8 @@ UploadReport ImageStore::pumpUploads() {
     while (!s.queue.empty() && !overBudget()) {
         Pending& pending = s.queue.front();
         const auto it = s.entries.find(pending.image);
-        if (it == s.entries.end() || !pending.data || !pending.data->valid()) {
-            LOG_WARN("gui", "image update dropped: %s", it == s.entries.end() ? "unknown image" : "invalid data");
+        if (it == s.entries.end() || it->second.borrowed || !pending.data || !pending.data->valid()) {
+            LOG_WARN("gui", "image update dropped: %s", it == s.entries.end() || it->second.borrowed ? "unknown image" : "invalid data");
             s.queue.pop_front();
             continue;
         }

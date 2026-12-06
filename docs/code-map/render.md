@@ -8,7 +8,11 @@ flowchart LR
     subgraph n_sg_render["render"]
         n_include_ithaca_render_opengl_h["<b>opengl.h</b><br/>createOpenGlRenderer()<br/>nativeTextureHandle()"]:::c29
         n_src_render_gl_headers_h["<b>gl_headers.h</b>"]:::c29
-        n_src_render_gl_renderer_cpp["<b>gl_renderer.cpp</b><br/>GlFormat<br/>glFormatOf()<br/>Texture<br/>Target<br/>imageBytes()<br/>GlRenderer<br/>createTexture()<br/>updateTexture()<br/>… +23"]:::c29
+        n_src_render_gl_renderer_cpp["<b>gl_renderer.cpp</b><br/>GlFormat<br/>glFormatOf()<br/>Texture<br/>Target<br/>imageBytes()<br/>GlRenderer<br/>createTexture()<br/>updateTexture()<br/>… +29"]:::c29
+        n_src_render_gl_scene_cpp["<b>gl_scene.cpp</b><br/>main()<br/>compileShader()<br/>linkProgram()<br/>uploadMatrices()<br/>GlScene::release()<br/>GlScene::createMesh()<br/>okStatus()<br/>GlScene::updatePositions()<br/>… +6"]:::c29
+        n_src_render_gl_scene_h["<b>gl_scene.h</b><br/>GlScene<br/>createMesh()<br/>updatePositions()<br/>destroyMesh()<br/>drawMesh()<br/>drawPoints()<br/>drawLines()<br/>release()<br/>… +4"]:::c29
+        n_src_render_mesh_expand_cpp["<b>mesh_expand.cpp</b><br/>buildCorners()"]:::c29
+        n_src_render_mesh_expand_h["<b>mesh_expand.h</b><br/>buildCorners()"]:::c29
         n_src_render_native_handle_h["<b>native_handle.h</b><br/>INativeTextures<br/>nativeHandle()"]:::c29
     end
     subgraph n_sg_core["core"]
@@ -34,7 +38,16 @@ flowchart LR
     n_src_render_gl_renderer_cpp --> n_include_ithaca_log_log_h
     n_src_render_gl_renderer_cpp --> n_include_ithaca_render_opengl_h
     n_src_render_gl_renderer_cpp --> n_src_render_gl_headers_h
+    n_src_render_gl_renderer_cpp --> n_src_render_gl_scene_h
     n_src_render_gl_renderer_cpp --> n_src_render_native_handle_h
+    n_src_render_gl_scene_cpp --> n_include_ithaca_log_log_h
+    n_src_render_gl_scene_cpp --> n_src_render_gl_scene_h
+    n_src_render_gl_scene_cpp --> n_src_render_mesh_expand_h
+    n_src_render_gl_scene_h --> n_include_ithaca_core_result_h
+    n_src_render_gl_scene_h --> n_include_ithaca_render_renderer_h
+    n_src_render_gl_scene_h --> n_src_render_gl_headers_h
+    n_src_render_mesh_expand_cpp --> n_src_render_mesh_expand_h
+    n_src_render_mesh_expand_h --> n_include_ithaca_render_renderer_h
     n_src_render_native_handle_h --> n_include_ithaca_render_renderer_h
     n_tests_render_test_gl_renderer_cpp --> n_include_ithaca_render_opengl_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -83,6 +96,10 @@ flowchart LR
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -90,5 +107,9 @@ flowchart LR
 |---|---|---|---|---|
 | `include/ithaca/render/opengl.h` | Tovarna rendereru nad OpenGL 3.3 core a cislo textury pro kreslici backend rozhrani. | core, render_api | gui | `createOpenGlRenderer()`, `nativeTextureHandle()` |
 | `src/render/gl_headers.h` | Jedine misto, kde se vkladaji hlavicky OpenGL 3.3 core (macOS systemove, jinde glad). | – | gui | – |
-| `src/render/gl_renderer.cpp` | Implementace IRenderer nad OpenGL 3.3 core: textury, cile mimo obrazovku, zakladni stavy. | log | gui | `GlFormat`, `glFormatOf()`, `Texture`, `Target`, `imageBytes()`, `GlRenderer`, `createTexture()`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `textureSize()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `endTarget()`, `targetTexture()`, `readTarget()`, `beginFrame()`, `setBlend()`, `setDepthTest()`, `stats()`, `nativeHandle()`, `eraseTexture()`, `allocate()`, `upload()`, `setUnpack()`, `countUpload()`, `buildTarget()`, `createOpenGlRenderer()`, `nativeTextureHandle()` |
+| `src/render/gl_renderer.cpp` | Implementace IRenderer nad OpenGL 3.3 core: textury, site a 3D kresleni (GlScene), cile mimo obrazovku, zakladni stavy. | log | gui | `GlFormat`, `glFormatOf()`, `Texture`, `Target`, `imageBytes()`, `GlRenderer`, `createTexture()`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `textureSize()`, `createMesh()`, `updateMeshPositions()`, `drawMesh()`, `drawPoints()`, `drawLines()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `endTarget()`, `targetTexture()`, `readTarget()`, `beginFrame()`, `setViewport()`, `setBlend()`, `setDepthTest()`, `stats()`, `nativeHandle()`, `eraseTexture()`, `allocate()`, `upload()`, `setUnpack()`, `countUpload()`, `buildTarget()`, `createOpenGlRenderer()`, `nativeTextureHandle()` |
+| `src/render/gl_scene.cpp` | Shadery a buffery 3D sceny nad OpenGL 3.3 core: site po rozich se stinovanim, texturou a dratovym prekryvem, body a usecky. | log | gui | `main()`, `compileShader()`, `linkProgram()`, `uploadMatrices()`, `GlScene::release()`, `GlScene::createMesh()`, `okStatus()`, `GlScene::updatePositions()`, `GlScene::destroyMesh()`, `GlScene::setupInstanced()`, `GlScene::ensurePrograms()`, `GlScene::drawMesh()`, `GlScene::drawPoints()`, `GlScene::drawLines()` |
+| `src/render/gl_scene.h` | Kresleni 3D sceny nad OpenGL 3.3 core: site po rozich, dratovy prekryv, body a usecky jako ctverce s velikosti v pixelech. | core, render_api | gui | `GlScene`, `createMesh()`, `updatePositions()`, `destroyMesh()`, `drawMesh()`, `drawPoints()`, `drawLines()`, `release()`, `Mesh`, `Program`, `ensurePrograms()`, `setupInstanced()` |
+| `src/render/mesh_expand.cpp` | Normaly z ploch a rozbaleni site na rohy trojuhelniku pro kresleni. | – | gui | `buildCorners()` |
+| `src/render/mesh_expand.h` | Priprava site pro kresleni na CPU: normaly z ploch a rozbaleni na rohy trojuhelniku (UV po rozich, barycentricke souradnice pro dratovy prekryv). | render_api | gui | `buildCorners()` |
 | `src/render/native_handle.h` | Vnitrni rozhrani rendereru, ktere umi vydat cislo textury v grafickem API. | render_api | gui | `INativeTextures`, `nativeHandle()` |

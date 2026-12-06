@@ -7,13 +7,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["<b>app.h</b><br/>AppSpec<br/>FramePacing<br/>AppServices<br/>setTitle()<br/>requestQuit()<br/>openUrl()<br/>revealInFileManager()<br/>setClipboardText()<br/>… +27"]:::c12
-        n_include_ithaca_gui_images_h["<b>images.h</b><br/>PixelRect<br/>Images<br/>load()<br/>create()<br/>update()<br/>release()<br/>size()<br/>postUpdate()<br/>… +9"]:::c12
+        n_include_ithaca_gui_images_h["<b>images.h</b><br/>PixelRect<br/>Images<br/>load()<br/>create()<br/>update()<br/>release()<br/>size()<br/>postUpdate()<br/>… +10"]:::c12
         n_include_ithaca_gui_theme_h["<b>theme.h</b><br/>setTheme()<br/>currentTheme()<br/>isDarkTheme()<br/>themeKey()<br/>themeLabel()<br/>setUiScale()<br/>uiScale()<br/>themeFromKey()"]:::c12
         n_src_gui_app_host_cpp["<b>app_host.cpp</b><br/>DialogCall<br/>onDialogDone()<br/>SdlDialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>makeCall()<br/>WindowState<br/>… +36"]:::c12
         n_src_gui_dialog_results_h["<b>dialog_results.h</b><br/>DialogResults<br/>begin()<br/>complete()<br/>take()<br/>pending()<br/>Entry"]:::c12
         n_src_gui_fonts_cpp["<b>fonts.cpp</b><br/>RoleFont<br/>roleIndex()<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c12
         n_src_gui_fonts_h["<b>fonts.h</b><br/>ResolvedFont<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c12
-        n_src_gui_images_cpp["<b>images.cpp</b><br/>Pending<br/>Entry<br/>bytesOf()<br/>copyRows()<br/>ImageStore<br/>ImageStore::load()<br/>create()<br/>ImageStore::create()<br/>… +11"]:::c12
+        n_src_gui_images_cpp["<b>images.cpp</b><br/>Pending<br/>Entry<br/>bytesOf()<br/>copyRows()<br/>ImageStore<br/>ImageStore::load()<br/>create()<br/>ImageStore::create()<br/>… +12"]:::c12
         n_src_gui_imgui_canvas_cpp["<b>imgui_canvas.cpp</b><br/>cornerFlags()<br/>intersect()<br/>ClipScope<br/>Noise<br/>next()<br/>makeGrainImage()<br/>values()<br/>makeBlotImage()<br/>… +46"]:::c12
         n_src_gui_imgui_canvas_h["<b>imgui_canvas.h</b><br/>PointerState<br/>FolderEntry<br/>FolderCache<br/>UiShared<br/>grainTexture()<br/>blotTexture()<br/>releaseBrushTextures()<br/>reportOnce()<br/>… +41"]:::c12
         n_src_gui_imgui_ui_cpp["<b>imgui_ui.cpp</b><br/>resizeString()<br/>ImGuiUi::beginFrame()<br/>ImGuiUi::endFrame()<br/>ImGuiUi::finishCanvases()<br/>ImGuiUi::nextCanvas()<br/>ImGuiUi::area()<br/>ImGuiUi::metrics()<br/>ImGuiUi::setMouseCursor()<br/>… +61"]:::c12
@@ -28,6 +28,7 @@ flowchart LR
         n_include_ithaca_core_result_h["result.h"]:::c9
     end
     subgraph n_sg_examples["examples"]
+        n_examples_hello_3d_main_cpp["main.cpp"]:::c11
         n_examples_hello_gui_main_cpp["main.cpp"]:::c11
     end
     subgraph n_sg_gui_tests["gui-tests"]
@@ -71,6 +72,16 @@ flowchart LR
         n_include_ithaca_view_style_h["style.h"]:::c41
         n_include_ithaca_view_ui_h["ui.h"]:::c41
     end
+    subgraph n_sg_view3d["view3d"]
+        n_src_view3d_viewport_cpp["viewport.cpp"]:::c43
+    end
+    subgraph n_sg_view3d_tests["view3d-tests"]
+        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c44
+        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c44
+        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c44
+    end
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_app_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_images_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_gui_app_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_core_result_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_gui_images_h
@@ -147,6 +158,8 @@ flowchart LR
     n_src_gui_theme_cpp --> n_src_gui_fonts_h
     n_src_gui_theme_cpp --> n_src_gui_theme_internal_h
     n_src_gui_theme_internal_h --> n_include_ithaca_view_style_h
+    n_src_view3d_viewport_cpp --> n_include_ithaca_gui_app_h
+    n_src_view3d_viewport_cpp --> n_include_ithaca_gui_images_h
     n_tests_gui_example_gui_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_gui_test_app_h --> n_include_ithaca_gui_app_h
     n_tests_gui_test_dialogs_theme_cpp --> n_include_ithaca_gui_theme_h
@@ -157,6 +170,9 @@ flowchart LR
     n_tests_gui_test_widgets_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_test_widgets_cpp --> n_include_ithaca_gui_theme_h
     n_tests_gui_test_window_cpp --> n_include_ithaca_gui_app_h
+    n_tests_view3d_test_input_cpp --> n_include_ithaca_gui_app_h
+    n_tests_view3d_test_render_cpp --> n_include_ithaca_gui_app_h
+    n_tests_view3d_view3d_test_app_h --> n_include_ithaca_gui_app_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -203,19 +219,23 @@ flowchart LR
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/gui/app.h` | Spusteni aplikace v okne: AppSpec, AppServices, runApp, runHeadless a krokovatelny hostitel AppHost. | core, io, view, render_api | gui | `AppSpec`, `FramePacing`, `AppServices`, `setTitle()`, `requestQuit()`, `openUrl()`, `revealInFileManager()`, `setClipboardText()`, `dialogs()`, `images()`, `defer()`, `requestScreenshot()`, `setFramePacing()`, `setWindowSize()`, `windowSize()`, `pixelScale()`, `runApp()`, `runHeadless()`, `AppHost`, `open()`, `frame()`, `services()`, `renderer()`, `lastFrame()`, `framePixelSize()`, `captureFrame()`, `close()`, `injectMouseMove()`, `injectMouseButton()`, `injectMouseWheel()`, `injectKey()`, `injectModifiers()`, `injectText()`, `injectCloseRequest()`, `injectDrop()` |
-| `include/ithaca/gui/images.h` | Obrazky pro Ui a Canvas (Images): nacteni, zmena za behu i z jineho vlakna s rozpoctem nahravani na snimek. | core, io, view, render_api | gui | `PixelRect`, `Images`, `load()`, `create()`, `update()`, `release()`, `size()`, `postUpdate()`, `postRegion()`, `version()`, `setUploadBudget()`, `UploadReport`, `ImageStore`, `ImageStore()`, `pumpUploads()`, `textureOf()`, `count()` |
+| `include/ithaca/gui/app.h` | Spusteni aplikace v okne: AppSpec, AppServices, runApp, runHeadless a krokovatelny hostitel AppHost. | core, io, view, render_api | gui | `AppSpec`, `FramePacing`, `AppServices`, `setTitle()`, `requestQuit()`, `openUrl()`, `revealInFileManager()`, `setClipboardText()`, `dialogs()`, `images()`, `defer()`, `requestScreenshot()`, `setFramePacing()`, `setWindowSize()`, `windowSize()`, `pixelScale()`, `renderer()`, `runApp()`, `runHeadless()`, `AppHost`, `open()`, `frame()`, `services()`, `lastFrame()`, `framePixelSize()`, `captureFrame()`, `close()`, `injectMouseMove()`, `injectMouseButton()`, `injectMouseWheel()`, `injectKey()`, `injectModifiers()`, `injectText()`, `injectCloseRequest()`, `injectDrop()` |
+| `include/ithaca/gui/images.h` | Obrazky pro Ui a Canvas (Images): nacteni, zmena za behu i z jineho vlakna s rozpoctem nahravani na snimek. | core, io, view, render_api | gui | `PixelRect`, `Images`, `load()`, `create()`, `update()`, `release()`, `size()`, `postUpdate()`, `postRegion()`, `version()`, `setUploadBudget()`, `wrapTexture()`, `textureOf()`, `UploadReport`, `ImageStore`, `ImageStore()`, `pumpUploads()`, `count()` |
 | `include/ithaca/gui/theme.h` | Motivy rozhrani: vyber motivu (ThemeId), klice do predvoleb a dotaz svetly / tmavy. | – | gui | `setTheme()`, `currentTheme()`, `isDarkTheme()`, `themeKey()`, `themeLabel()`, `setUiScale()`, `uiScale()`, `themeFromKey()` |
 | `src/gui/app_host.cpp` | Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna, snimek okna. | log, util, io, render_api, render | gui | `DialogCall`, `onDialogDone()`, `SdlDialogs`, `openFile()`, `openFolder()`, `saveFile()`, `makeCall()`, `WindowState`, `positionVisible()`, `AppHost`, `setTitle()`, `openUrl()`, `revealInFileManager()`, `setFramePacing()`, `setWindowSize()`, `setClipboardText()`, `defer()`, `windowSize()`, `openWindow()`, `openHeadless()`, `loadWindowState()`, `saveWindowState()`, `pollEvents()`, `capture()`, `close()`, `AppHost::Impl::loadWindowState()`, `AppHost::Impl::saveWindowState()`, `AppHost::Impl::openWindow()`, `okStatus()`, `AppHost::Impl::openHeadless()`, `AppHost::Impl::pollEvents()`, `AppHost::Impl::capture()`, `AppHost::Impl::close()`, `AppHost::open()`, `host()`, `AppHost::frame()`, `AppHost::framePixelSize()`, `AppHost::injectMouseButton()`, `AppHost::injectKey()`, `AppHost::injectModifiers()`, `AppHost::injectDrop()`, `positiveInt()`, `runApp()`, `runHeadless()` |
 | `src/gui/dialog_results.h` | Uloziste vysledku asynchronnich dialogu: cislo dialogu, dokonceni z libovolneho vlakna, vyzvednuti prave jednou. | view | any | `DialogResults`, `begin()`, `complete()`, `take()`, `pending()`, `Entry` |
 | `src/gui/fonts.cpp` | Zabudovana pisma (Inter, JetBrains Mono, Barlow Condensed) a tabulka roli pisem. | – | gui | `RoleFont`, `roleIndex()`, `loadFonts()`, `applyFontScale()`, `resolveFont()`, `measureText()` |
 | `src/gui/fonts.h` | Vnitrni cast pisem: nacteni zabudovanych pisem do atlasu ImGui a prevod role pisma (FontSpec) na pismo a velikost. | view | gui | `ResolvedFont`, `loadFonts()`, `applyFontScale()`, `resolveFont()`, `measureText()` |
-| `src/gui/images.cpp` | ImageStore: obrazky nad rendererem a fronta aktualizaci z jinych vlaken s rozpoctem na snimek. | log, io | gui | `Pending`, `Entry`, `bytesOf()`, `copyRows()`, `ImageStore`, `ImageStore::load()`, `create()`, `ImageStore::create()`, `ImageStore::update()`, `okStatus()`, `ImageStore::release()`, `ImageStore::size()`, `ImageStore::postUpdate()`, `lock()`, `ImageStore::postRegion()`, `ImageStore::version()`, `ImageStore::setUploadBudget()`, `ImageStore::pumpUploads()`, `ImageStore::textureOf()` |
+| `src/gui/images.cpp` | ImageStore: obrazky nad rendererem a fronta aktualizaci z jinych vlaken s rozpoctem na snimek. | log, io | gui | `Pending`, `Entry`, `bytesOf()`, `copyRows()`, `ImageStore`, `ImageStore::load()`, `create()`, `ImageStore::create()`, `ImageStore::wrapTexture()`, `ImageStore::update()`, `okStatus()`, `ImageStore::release()`, `ImageStore::size()`, `ImageStore::postUpdate()`, `lock()`, `ImageStore::postRegion()`, `ImageStore::version()`, `ImageStore::setUploadBudget()`, `ImageStore::pumpUploads()`, `ImageStore::textureOf()` |
 | `src/gui/imgui_canvas.cpp` | Implementace view::Canvas nad kreslicim seznamem ImGui, spolecna oblast ukazatele a textury stetce. | log, util, io, render | gui | `cornerFlags()`, `intersect()`, `ClipScope`, `Noise`, `next()`, `makeGrainImage()`, `values()`, `makeBlotImage()`, `alpha()`, `UiShared::reportOnce()`, `UiShared::notImplemented()`, `UiShared::textureOf()`, `UiShared::grainTexture()`, `UiShared::blotTexture()`, `UiShared::releaseBrushTextures()`, `pointerArea()`, `ImGuiCanvas::begin()`, `ImGuiCanvas::finish()`, `ImGuiCanvas::clipBox()`, `ImGuiCanvas::line()`, `ImGuiCanvas::polyline()`, `ImGuiCanvas::fill()`, `ImGuiCanvas::rect()`, `ImGuiCanvas::frame()`, `ImGuiCanvas::disc()`, `ImGuiCanvas::circle()`, `ImGuiCanvas::triangle()`, `ImGuiCanvas::bezier()`, `ImGuiCanvas::bezierCubic()`, `ImGuiCanvas::arc()`, `ImGuiCanvas::gradient()`, `ImGuiCanvas::lines()`, `ImGuiCanvas::image()`, `uv0()`, `uv1()`, `ImGuiCanvas::imageTiled()`, `clip_scope()`, `ImGuiCanvas::popClip()`, `ImGuiCanvas::setLayer()`, `ImGuiCanvas::glow()`, `ImGuiCanvas::shadow()`, `ImGuiCanvas::grain()`, `paint()`, `ImGuiCanvas::paper()`, `ImGuiCanvas::text()`, `ImGuiCanvas::textWidth()`, `measureText()`, `ImGuiCanvas::textFit()`, `ImGuiCanvas::plotFrame()`, `inner()`, `ImGuiCanvas::plotCurve()`, `ImGuiCanvas::pointer()`, `ImGuiCanvas::tapped()`, `ImGuiCanvas::dragged()` |
 | `src/gui/imgui_canvas.h` | Vnitrni cast implementace view::Canvas nad ImGui a stav sdileny mezi Ui a platny (vstup, obrazky, hlaseni neimplementovanych funkci). | view, render_api | gui | `PointerState`, `FolderEntry`, `FolderCache`, `UiShared`, `grainTexture()`, `blotTexture()`, `releaseBrushTextures()`, `reportOnce()`, `textureOf()`, `pointerArea()`, `ImGuiCanvas`, `begin()`, `clipBox()`, `finish()`, `scale()`, `line()`, `polyline()`, `fill()`, `rect()`, `frame()`, `disc()`, `circle()`, `triangle()`, `bezier()`, `bezierCubic()`, `arc()`, `gradient()`, `lines()`, `mesh()`, `image()`, `imageTiled()`, `pushClip()`, `popClip()`, `setLayer()`, `glow()`, `shadow()`, `grain()`, `paper()`, `text()`, `textWidth()`, `lineHeight()`, `textFit()`, `label()`, `plotFrame()`, `plotRadius()`, `plotCurve()`, `pointer()`, `tapped()`, `dragged()` |
 | `src/gui/imgui_ui.cpp` | Implementace view::Ui nad Dear ImGui: prostredi, rozvrzeni, kontejnery, text, tlacitka, hodnoty, tabulky, platno, obrazky. | view | gui | `resizeString()`, `ImGuiUi::beginFrame()`, `ImGuiUi::endFrame()`, `ImGuiUi::finishCanvases()`, `ImGuiUi::nextCanvas()`, `ImGuiUi::area()`, `ImGuiUi::metrics()`, `ImGuiUi::setMouseCursor()`, `ImGuiUi::cursorPos()`, `ImGuiUi::spacing()`, `ImGui::Dummy()`, `ImGuiUi::available()`, `ImGuiUi::textWidth()`, `measureText()`, `ImGuiUi::alignTextToFrame()`, `ImGuiUi::endGroup()`, `ImGuiUi::pushTextScope()`, `ImGuiUi::popTextScope()`, `ImGuiUi::beginLocked()`, `ImGuiUi::endLocked()`, `ImGuiUi::nextListRow()`, `ImGuiUi::prepareItem()`, `size()`, `ImGuiUi::finishItem()`, `ImGuiUi::rememberBox()`, `ImGuiUi::beginPanel()`, `ImGuiUi::endPanel()`, `ImGuiUi::card()`, `ImGuiUi::beginScroll()`, `ImGuiUi::endScroll()`, `ImGuiUi::setContentHeight()`, `ImGuiUi::drawText()`, `ImGuiUi::text()`, `ImGuiUi::textStyled()`, `ImGuiUi::textWrapped()`, `ImGuiUi::textFit()`, `ImGuiUi::eyebrow()`, `ImGuiUi::hint()`, `ImGuiUi::bullet()`, `ImGuiUi::hairline()`, `ImGuiUi::tooltip()`, `ImGuiUi::brand()`, `ImGuiUi::smallButton()`, `finishItem()`, `ImGuiUi::arrowButton()`, `ImGuiUi::toggle()`, `pill_lo()`, `pill_hi()`, `ImGuiUi::checkbox()`, `ImGuiUi::radio()`, `ImGuiUi::segmented()`, `ImGuiUi::pager()`, `ImGuiUi::inputText()`, `ImGuiUi::inputTextMultiline()`, `ImGuiUi::inputInt()`, `ImGuiUi::inputFloat()`, `ImGuiUi::combo()`, `ImGuiUi::progressBar()`, `ImGuiUi::meter()`, `ImGuiUi::valueField()`, `hi()`, `ImGuiUi::beginTable()`, `ImGuiUi::tableColumn()`, `ImGui::TableSetupColumn()`, `ImGuiUi::endTable()`, `ImGuiUi::selectable()`, `ImGuiUi::canvas()`, `ImGuiUi::pointer()`, `points()` |

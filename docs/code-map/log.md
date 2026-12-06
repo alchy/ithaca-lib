@@ -45,6 +45,7 @@ flowchart LR
     end
     subgraph n_sg_render["render"]
         n_src_render_gl_renderer_cpp["gl_renderer.cpp"]:::c29
+        n_src_render_gl_scene_cpp["gl_scene.cpp"]:::c29
     end
     subgraph n_sg_tasks["tasks"]
         n_src_tasks_job_manager_cpp["job_manager.cpp"]:::c32
@@ -54,6 +55,9 @@ flowchart LR
         n_include_ithaca_util_config_dir_h["config_dir.h"]:::c39
         n_include_ithaca_util_iso_time_h["iso_time.h"]:::c39
         n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c39
+    end
+    subgraph n_sg_view3d["view3d"]
+        n_src_view3d_viewport_cpp["viewport.cpp"]:::c43
     end
     n_include_ithaca_log_app_log_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_app_log_h --> n_include_ithaca_log_log_h
@@ -80,7 +84,9 @@ flowchart LR
     n_src_process_process_win_cpp --> n_include_ithaca_log_log_h
     n_src_process_worker_process_cpp --> n_include_ithaca_log_log_h
     n_src_render_gl_renderer_cpp --> n_include_ithaca_log_log_h
+    n_src_render_gl_scene_cpp --> n_include_ithaca_log_log_h
     n_src_tasks_job_manager_cpp --> n_include_ithaca_log_log_h
+    n_src_view3d_viewport_cpp --> n_include_ithaca_log_log_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_log_log_h
     n_tests_log_example_log_cpp --> n_include_ithaca_log_app_log_h
     n_tests_log_example_log_cpp --> n_include_ithaca_log_log_h
@@ -141,6 +147,10 @@ flowchart LR
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

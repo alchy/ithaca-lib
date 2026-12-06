@@ -238,6 +238,7 @@ struct AppHost::Impl final : AppServices {
         return {size.x, size.y};
     }
     float pixelScale() const override { return pixel_scale; }
+    render::IRenderer& renderer() override { return *renderer_owned; }
 
     // ---- stavba a uklid ------------------------------------------------------------------------------
     Status openWindow();
@@ -436,8 +437,9 @@ render::RendererStats AppHost::Impl::close() {
     if (renderer_owned) {
         if (capture_target.valid()) renderer_owned->destroyTarget(capture_target);
         final_stats = renderer_owned->stats();
-        if (final_stats.textures != 0 || final_stats.targets != 0) {
-            LOG_WARN("gui", "resource leak at window close: %d textures, %d targets", final_stats.textures, final_stats.targets);
+        if (final_stats.textures != 0 || final_stats.targets != 0 || final_stats.meshes != 0) {
+            LOG_WARN("gui", "resource leak at window close: %d textures, %d targets, %d meshes", final_stats.textures,
+                     final_stats.targets, final_stats.meshes);
         }
     }
     if (backends_ready) {

@@ -9,7 +9,7 @@ target_link_libraries(ithaca_render_api INTERFACE ithaca::core ithaca::io)
 # Cil ithaca::render (STATIC, jen s GUI): implementace nad OpenGL 3.3 core.
 # macOS: systemove hlavicky a framework OpenGL. Jinde: zavadec glad z 3rd-party (NEOVERENO).
 if(ITHACA_LIB_WITH_GUI)
-    add_library(ithaca_render STATIC gl_renderer.cpp)
+    add_library(ithaca_render STATIC gl_renderer.cpp gl_scene.cpp mesh_expand.cpp)
     add_library(ithaca::render ALIAS ithaca_render)
     ithaca_target_defaults(ithaca_render)
     target_compile_features(ithaca_render PUBLIC cxx_std_20)

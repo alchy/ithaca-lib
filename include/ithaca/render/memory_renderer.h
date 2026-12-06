@@ -1,5 +1,5 @@
 // @component render_api
-// @purpose   Renderer bez grafiky (MemoryRenderer): textury a cile drzi v pameti, hlida argumenty a pocita zdroje.
+// @purpose   Renderer bez grafiky (MemoryRenderer): textury, site a cile drzi v pameti, hlida argumenty a pocita zdroje.
 // @depends   -
 // @thread    gui
 //
@@ -15,6 +15,7 @@
 
 #include <cstring>
 #include <unordered_map>
+#include <vector>
 
 namespace ithaca::render {
 
@@ -69,6 +70,48 @@ public:
         const auto it = textures_.find(id.value);
         if (it == textures_.end()) return {};
         return {it->second.width, it->second.height};
+    }
+
+    // ---- site ------------------------------------------------------------------------------------
+    // Popis u IRenderer::createMesh; polohy si zkopiruje (meshPositions). Vlakno: jedno (vlastnik).
+    // Chyba: InvalidArgument.
+    Result<MeshId> createMesh(const MeshDesc& mesh) override {
+        if (mesh.positions == nullptr || mesh.vertex_count == 0) return makeError(ErrorCode::InvalidArgument, "createMesh: no positions");
+        if (mesh.triangles == nullptr || mesh.triangle_count == 0) return makeError(ErrorCode::InvalidArgument, "createMesh: no triangles");
+        for (size_t i = 0; i < mesh.triangle_count * 3; ++i) {
+            if (mesh.triangles[i] >= mesh.vertex_count) return makeError(ErrorCode::InvalidArgument, "createMesh: triangle index out of range");
+        }
+        StoredMesh stored;
+        stored.positions.assign(mesh.positions, mesh.positions + mesh.vertex_count * 3);
+        stored.triangle_count = mesh.triangle_count;
+        stored.has_uv = mesh.uv_per_corner != nullptr;
+        const MeshId id{next_id_++};
+        meshes_[id.value] = std::move(stored);
+        return id;
+    }
+    // Popis u IRenderer::updateMeshPositions. Vlakno: jedno (vlastnik). Chyba: NotFound, InvalidArgument.
+    Status updateMeshPositions(MeshId id, const float* positions, size_t vertex_count) override {
+        const auto it = meshes_.find(id.value);
+        if (it == meshes_.end()) return makeError(ErrorCode::NotFound, "updateMeshPositions: unknown mesh");
+        if (positions == nullptr || vertex_count * 3 != it->second.positions.size()) {
+            return makeError(ErrorCode::InvalidArgument, "updateMeshPositions: vertex count differs from createMesh");
+        }
+        it->second.positions.assign(positions, positions + vertex_count * 3);
+        return okStatus();
+    }
+    // Popis u IRenderer::destroyMesh. Vlakno: jedno (vlastnik). Chybu nehlasi.
+    void destroyMesh(MeshId id) override { meshes_.erase(id.value); }
+    // Popis u IRenderer::drawMesh; jen pocita kresleni. Vlakno: jedno (vlastnik). Chybu nehlasi.
+    void drawMesh(const DrawMesh& draw) override {
+        if (meshes_.find(draw.mesh.value) != meshes_.end()) ++draw_calls_;
+    }
+    // Popis u IRenderer::drawPoints; jen pocita kresleni. Vlakno: jedno (vlastnik). Chybu nehlasi.
+    void drawPoints(const DrawPoints& draw) override {
+        if (draw.positions != nullptr && draw.count > 0) ++draw_calls_;
+    }
+    // Popis u IRenderer::drawLines; jen pocita kresleni. Vlakno: jedno (vlastnik). Chybu nehlasi.
+    void drawLines(const DrawLines& draw) override {
+        if (draw.positions != nullptr && draw.segment_count > 0) ++draw_calls_;
     }
 
     // ---- cile --------------------------------------------------------------------------------------
@@ -151,6 +194,8 @@ public:
         }
         out.uploads = uploads_;
         out.uploaded_bytes = uploaded_bytes_;
+        out.meshes = static_cast<int>(meshes_.size());
+        out.draw_calls = draw_calls_;
         return out;
     }
 
@@ -160,6 +205,12 @@ public:
     const io::Image* pixelsOf(TextureId id) const {
         const auto it = textures_.find(id.value);
         return it == textures_.end() ? nullptr : &it->second;
+    }
+    // Polohy site tak, jak je renderer drzi (3 na vrchol). Vlakno: jedno (vlastnik).
+    // Chybu nehlasi (nezname cislo = nullptr).
+    const std::vector<float>* meshPositions(MeshId id) const {
+        const auto it = meshes_.find(id.value);
+        return it == meshes_.end() ? nullptr : &it->second.positions;
     }
     // Kolikrat se volal beginFrame. Vlakno: jedno (vlastnik). Chybu nehlasi.
     uint64_t frames() const { return frames_; }
@@ -187,7 +238,15 @@ private:
                            static_cast<uint64_t>(io::bytesPerPixel(image.format));
     }
 
+    struct StoredMesh {
+        std::vector<float> positions;
+        size_t triangle_count = 0;
+        bool   has_uv = false;
+    };
+
     std::unordered_map<uint32_t, io::Image> textures_;
+    std::unordered_map<uint32_t, StoredMesh> meshes_;
+    uint64_t draw_calls_ = 0;
     std::unordered_map<uint32_t, TextureId> targets_;     // cil -> jeho barevna textura
     uint32_t next_id_ = 1;
     uint32_t open_target_ = 0;

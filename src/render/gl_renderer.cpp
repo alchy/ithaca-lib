@@ -1,8 +1,9 @@
 // @component render
-// @purpose   Implementace IRenderer nad OpenGL 3.3 core: textury, cile mimo obrazovku, zakladni stavy.
+// @purpose   Implementace IRenderer nad OpenGL 3.3 core: textury, site a 3D kresleni (GlScene), cile mimo obrazovku, zakladni stavy.
 // @depends   log
 // @thread    gui
 #include "gl_headers.h"
+#include "gl_scene.h"
 #include "native_handle.h"
 
 #include <ithaca/log/log.h>
@@ -58,10 +59,11 @@ class GlRenderer final : public IRenderer, public INativeTextures {
 public:
     ~GlRenderer() override {
         // Zdroje, ktere volajici nezrusil, se uvolni tady (a ohlasi do logu - je to unik).
-        if (!targets_.empty() || live_textures_ > 0) {
-            LOG_WARN("render", "renderer destroyed with %d textures and %d targets still alive", live_textures_,
-                     static_cast<int>(targets_.size()));
+        if (!targets_.empty() || live_textures_ > 0 || scene_.meshCount() > 0) {
+            LOG_WARN("render", "renderer destroyed with %d textures, %d targets and %d meshes still alive", live_textures_,
+                     static_cast<int>(targets_.size()), scene_.meshCount());
         }
+        scene_.release();
         while (!targets_.empty()) destroyTarget(TargetId{targets_.begin()->first});
         while (!textures_.empty()) eraseTexture(TextureId{textures_.begin()->first});
     }
@@ -120,6 +122,42 @@ public:
         return {it->second.width, it->second.height};
     }
 
+    // ---- site a 3D kresleni (GlScene) ---------------------------------------------------------------
+    Result<MeshId> createMesh(const MeshDesc& mesh) override {
+        if (mesh.positions == nullptr || mesh.vertex_count == 0) return makeError(ErrorCode::InvalidArgument, "createMesh: no positions");
+        if (mesh.triangles == nullptr || mesh.triangle_count == 0) return makeError(ErrorCode::InvalidArgument, "createMesh: no triangles");
+        for (size_t i = 0; i < mesh.triangle_count * 3; ++i) {
+            if (mesh.triangles[i] >= mesh.vertex_count) return makeError(ErrorCode::InvalidArgument, "createMesh: triangle index out of range");
+        }
+        const MeshId id{next_id_++};
+        const Status created = scene_.createMesh(id.value, mesh);
+        if (!created.ok()) return created;
+        return id;
+    }
+
+    Status updateMeshPositions(MeshId id, const float* positions, size_t vertex_count) override {
+        return scene_.updatePositions(id.value, positions, vertex_count);
+    }
+
+    void destroyMesh(MeshId id) override { scene_.destroyMesh(id.value); }
+
+    void drawMesh(const DrawMesh& draw) override {
+        GLuint texture = 0;
+        if (draw.material == Material::Textured && draw.texture.valid()) {
+            const auto it = textures_.find(draw.texture.value);
+            if (it != textures_.end()) texture = it->second.name;
+        }
+        if (scene_.drawMesh(draw, texture)) ++draw_calls_;
+    }
+
+    void drawPoints(const DrawPoints& draw) override {
+        if (scene_.drawPoints(draw, static_cast<float>(viewport_width_), static_cast<float>(viewport_height_))) ++draw_calls_;
+    }
+
+    void drawLines(const DrawLines& draw) override {
+        if (scene_.drawLines(draw, static_cast<float>(viewport_width_), static_cast<float>(viewport_height_))) ++draw_calls_;
+    }
+
     // ---- cile --------------------------------------------------------------------------------------
     Result<TargetId> createTarget(int width, int height, bool depth) override {
         if (width <= 0 || height <= 0) return makeError(ErrorCode::InvalidArgument, "createTarget: size must be positive");
@@ -169,7 +207,7 @@ public:
         if (open_target_ != 0) return makeError(ErrorCode::Busy, "beginTarget: another target is open");
         open_target_ = id.value;
         glBindFramebuffer(GL_FRAMEBUFFER, it->second.framebuffer);
-        glViewport(0, 0, it->second.width, it->second.height);
+        setViewport(0, 0, it->second.width, it->second.height);
         glDisable(GL_SCISSOR_TEST);
         glClearColor(clear_rgba[0], clear_rgba[1], clear_rgba[2], clear_rgba[3]);
         GLbitfield mask = GL_COLOR_BUFFER_BIT;
@@ -220,13 +258,17 @@ public:
     void beginFrame(int width, int height, const float clear_rgba[4]) override {
         if (open_target_ != 0) endTarget();
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glViewport(0, 0, width, height);
+        setViewport(0, 0, width, height);
         glDisable(GL_SCISSOR_TEST);
         glClearColor(clear_rgba[0], clear_rgba[1], clear_rgba[2], clear_rgba[3]);
         glClear(GL_COLOR_BUFFER_BIT);
     }
 
-    void setViewport(int x, int y, int width, int height) override { glViewport(x, y, width, height); }
+    void setViewport(int x, int y, int width, int height) override {
+        viewport_width_ = width;
+        viewport_height_ = height;
+        glViewport(x, y, width, height);
+    }
 
     void setBlend(BlendMode mode) override {
         if (mode == BlendMode::None) {
@@ -251,6 +293,8 @@ public:
         out.texture_bytes = texture_bytes_;
         out.uploads = uploads_;
         out.uploaded_bytes = uploaded_bytes_;
+        out.meshes = scene_.meshCount();
+        out.draw_calls = draw_calls_;
         return out;
     }
 
@@ -352,6 +396,10 @@ private:
     uint64_t texture_bytes_ = 0;
     uint64_t uploads_ = 0;
     uint64_t uploaded_bytes_ = 0;
+    uint64_t draw_calls_ = 0;
+    int      viewport_width_ = 1;          // prave nastavena vykreslovaci oblast (sirka car a bodu v pixelech)
+    int      viewport_height_ = 1;
+    detail::GlScene scene_;
 };
 
 }  // namespace

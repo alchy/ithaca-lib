@@ -222,6 +222,26 @@
       "file": "view-tests.md"
     },
     {
+      "name": "view3d",
+      "title": "view3d",
+      "file": "view3d.md"
+    },
+    {
+      "name": "view3d-tests",
+      "title": "view3d-tests",
+      "file": "view3d-tests.md"
+    },
+    {
+      "name": "view3d_core",
+      "title": "view3d_core",
+      "file": "view3d_core.md"
+    },
+    {
+      "name": "view3d_core-tests",
+      "title": "view3d_core-tests",
+      "file": "view3d_core-tests.md"
+    },
+    {
       "name": "workflow",
       "title": "workflow",
       "file": "workflow.md"

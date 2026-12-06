@@ -36,6 +36,10 @@ add_subdirectory(workflow)
 add_subdirectory(render)
 add_subdirectory(gui)
 
+# --- 3D: matematika (vzdy) a 3D pohled nad rendererem (jen s ITHACA_LIB_WITH_VIEW3D) -------------
+add_subdirectory(view3d_core)
+add_subdirectory(view3d)
+
 # --- pomocne funkce CMake pro aplikace (registr, spustitelny program, kontrola verze) ----------
 add_subdirectory(cmake)
 

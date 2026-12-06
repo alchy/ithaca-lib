@@ -6,6 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_examples["examples"]
+        n_examples_hello_3d_main_cpp["<b>main.cpp</b><br/>HeadMesh<br/>surface()<br/>build()<br/>deform()<br/>checkerTexture()<br/>Anchor<br/>stereoPath()<br/>Hello3dApp<br/>… +7"]:::c11
         n_examples_hello_gui_main_cpp["<b>main.cpp</b><br/>RunReport<br/>SimpleParamSet<br/>indexOf()<br/>set()<br/>valueName()<br/>add()<br/>makeStepImage()<br/>HelloHooks<br/>… +13"]:::c11
         n_examples_hello_steps_count_step_cpp["<b>count_step.cpp</b><br/>CountService<br/>onStart()<br/>step()<br/>makeArtifact()<br/>CountStep<br/>open()<br/>close()<br/>runHeadless()<br/>… +1"]:::c11
         n_examples_hello_steps_main_cpp["<b>main.cpp</b><br/>runLive()<br/>count_args()<br/>session()<br/>main()<br/>args()"]:::c11
@@ -20,6 +21,7 @@ flowchart LR
     end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c12
+        n_include_ithaca_gui_images_h["images.h"]:::c12
     end
     subgraph n_sg_hooks["hooks"]
         n_include_ithaca_hooks_jobs_h["jobs.h"]:::c14
@@ -42,14 +44,32 @@ flowchart LR
     subgraph n_sg_view_tests["view-tests"]
         n_tests_view_sample_page_h["sample_page.h"]:::c42
     end
-    subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c43
-        n_include_ithaca_workflow_cli_h["cli.h"]:::c43
-        n_include_ithaca_workflow_registry_h["registry.h"]:::c43
-        n_include_ithaca_workflow_session_h["session.h"]:::c43
-        n_include_ithaca_workflow_state_h["state.h"]:::c43
-        n_include_ithaca_workflow_step_h["step.h"]:::c43
+    subgraph n_sg_view3d["view3d"]
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c43
     end
+    subgraph n_sg_view3d_core["view3d_core"]
+        n_include_ithaca_view3d_camera_h["camera.h"]:::c45
+        n_include_ithaca_view3d_picking_h["picking.h"]:::c45
+        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c45
+    end
+    subgraph n_sg_workflow["workflow"]
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c47
+        n_include_ithaca_workflow_cli_h["cli.h"]:::c47
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c47
+        n_include_ithaca_workflow_session_h["session.h"]:::c47
+        n_include_ithaca_workflow_state_h["state.h"]:::c47
+        n_include_ithaca_workflow_step_h["step.h"]:::c47
+    end
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_app_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_images_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_io_image_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_view_format_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_view_grid_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_view_ui_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_camera_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_picking_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_stereo_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_viewport_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_gui_app_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_hooks_jobs_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_hooks_params_h
@@ -126,11 +146,16 @@ flowchart LR
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `examples/hello-3d/main.cpp` | Ukazka hello-3d: procedurni "hlava" (elipsoid s UV sachovnici po rozich), dratovy prekryv, kotvy tazene po povrchu, po ose a v rovine, jedno oko nebo split-screen stereo s parametry. | gui, view, view3d, view3d_core, io | gui | `HeadMesh`, `surface()`, `build()`, `deform()`, `checkerTexture()`, `Anchor`, `stereoPath()`, `Hello3dApp`, `Hello3dApp()`, `onFrameBegin()`, `draw()`, `style()`, `drawControls()`, `drawScene()`, `main()` |
 | `examples/hello-gui/main.cpp` | Ukazka hello-gui: ukazkova stranka (view::Ui) ve skutecnem okne, uloha na pozadi a obrazek menici se z pracovniho vlakna. | gui, view, hooks, tasks, io, view-tests | gui | `RunReport`, `SimpleParamSet`, `indexOf()`, `set()`, `valueName()`, `add()`, `makeStepImage()`, `HelloHooks`, `advance()`, `startExport()`, `HelloApp`, `onFrameBegin()`, `draw()`, `addLog()`, `drawMenu()`, `drawLog()`, `drawList()`, `quitRequested()`, `onShutdown()`, `LogEntry`, `main()` |
 | `examples/hello-steps/count_step.cpp` | Ukazka hello-steps, modul "count": sluzba pocita na pozadi, prubezne zapisuje artefakt a po preruseni navaze. | workflow, tasks, artifact | any | `CountService`, `onStart()`, `step()`, `makeArtifact()`, `CountStep`, `open()`, `close()`, `runHeadless()`, `install_count()` |
 | `examples/hello-steps/main.cpp` | Ukazka hello-steps: dva kroky workflow spojene jen souborem - sluzba prubezne zapisuje artefakt, druhy krok na zmenu reaguje. | workflow, tasks, io, hooks | any | `runLive()`, `count_args()`, `session()`, `main()`, `args()` |

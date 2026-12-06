@@ -4,7 +4,7 @@ Generováno nástrojem `tools/codemap.py` z `ithaca-lib`; ručně neupravovat.
 
 Diagramy jsou v Mermaidu. Velké plátno s posunem a přiblížením nabízí orchestrátor (záložka Mapa kódu).
 
-Souborů: 318, komponent: 46, vazeb: 746.
+Souborů: 336, komponent: 50, vazeb: 808.
 
 - [Přehled komponent](overview.md)
 - [artifact](artifact.md)
@@ -50,6 +50,10 @@ Souborů: 318, komponent: 46, vazeb: 746.
 - [util-tests](util-tests.md)
 - [view](view.md)
 - [view-tests](view-tests.md)
+- [view3d](view3d.md)
+- [view3d-tests](view3d-tests.md)
+- [view3d_core](view3d_core.md)
+- [view3d_core-tests](view3d_core-tests.md)
 - [workflow](workflow.md)
 - [workflow-tests](workflow-tests.md)
 - [wrappers](wrappers.md)

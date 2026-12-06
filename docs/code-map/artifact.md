@@ -55,20 +55,20 @@ flowchart LR
         n_include_ithaca_util_iso_time_h["iso_time.h"]:::c39
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c43
-        n_include_ithaca_workflow_session_h["session.h"]:::c43
-        n_include_ithaca_workflow_state_h["state.h"]:::c43
-        n_include_ithaca_workflow_step_h["step.h"]:::c43
-        n_src_workflow_cli_cpp["cli.cpp"]:::c43
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c47
+        n_include_ithaca_workflow_session_h["session.h"]:::c47
+        n_include_ithaca_workflow_state_h["state.h"]:::c47
+        n_include_ithaca_workflow_step_h["step.h"]:::c47
+        n_src_workflow_cli_cpp["cli.cpp"]:::c47
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c44
-        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c44
-        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c44
-        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c44
-        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c44
-        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c44
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c44
+        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c48
+        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c48
+        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c48
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c48
+        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c48
+        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c48
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c48
     end
     n_examples_hello_steps_count_step_cpp --> n_include_ithaca_artifact_artifact_h
     n_examples_hello_steps_report_step_cpp --> n_include_ithaca_artifact_artifact_h
@@ -175,6 +175,10 @@ flowchart LR
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

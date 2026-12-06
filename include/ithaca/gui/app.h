@@ -103,6 +103,9 @@ public:
     virtual view::Vec windowSize() const = 0;
     // Pomer pixelu ramce k logickym bodum (Retina = 2). Vlakno: GUI. Chybu nehlasi.
     virtual float pixelScale() const = 0;
+    // Renderer okna (pri behu bez okna render::MemoryRenderer). Pro vrstvy nad rendererem
+    // (view3d::Viewport); stranky aplikaci ho nepotrebuji. Vlakno: GUI. Chybu nehlasi.
+    virtual render::IRenderer& renderer() = 0;
 };
 
 // Tovarna aplikace: knihovna ji zavola jednou, az je okno pripravene.

@@ -1,0 +1,101 @@
+# Mapa kódu – ithaca-lib: `view3d-tests`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_view3d_tests["view3d-tests"]
+        n_tests_view3d_test_input_cpp["<b>test_input.cpp</b><br/>drag()<br/>quad()"]:::c44
+        n_tests_view3d_test_render_cpp["<b>test_render.cpp</b><br/>Centroid<br/>redCentroid()<br/>EmptyApp<br/>quad()<br/>main()<br/>context()"]:::c44
+        n_tests_view3d_view3d_test_app_h["<b>view3d_test_app.h</b><br/>TempDir<br/>testSpec()<br/>Quad<br/>Log<br/>App<br/>draw()"]:::c44
+    end
+    subgraph n_sg_gui["gui"]
+        n_include_ithaca_gui_app_h["app.h"]:::c12
+    end
+    subgraph n_sg_io["io"]
+        n_include_ithaca_io_image_h["image.h"]:::c16
+    end
+    subgraph n_sg_view["view"]
+        n_include_ithaca_view_app_h["app.h"]:::c41
+        n_include_ithaca_view_ui_h["ui.h"]:::c41
+    end
+    subgraph n_sg_view3d["view3d"]
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c43
+    end
+    subgraph n_sg_view3d_core["view3d_core"]
+        n_include_ithaca_view3d_camera_h["camera.h"]:::c45
+        n_include_ithaca_view3d_picking_h["picking.h"]:::c45
+        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c45
+    end
+    n_tests_view3d_test_input_cpp --> n_include_ithaca_gui_app_h
+    n_tests_view3d_test_input_cpp --> n_include_ithaca_view3d_picking_h
+    n_tests_view3d_test_input_cpp --> n_include_ithaca_view3d_stereo_h
+    n_tests_view3d_test_input_cpp --> n_tests_view3d_view3d_test_app_h
+    n_tests_view3d_test_render_cpp --> n_include_ithaca_gui_app_h
+    n_tests_view3d_test_render_cpp --> n_include_ithaca_io_image_h
+    n_tests_view3d_test_render_cpp --> n_include_ithaca_view3d_stereo_h
+    n_tests_view3d_test_render_cpp --> n_tests_view3d_view3d_test_app_h
+    n_tests_view3d_view3d_test_app_h --> n_include_ithaca_gui_app_h
+    n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view_app_h
+    n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view_ui_h
+    n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view3d_camera_h
+    n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view3d_viewport_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c34 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c35 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c36 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c40 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c41 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `tests/view3d/test_input.cpp` | Test vstupu viewportu bez okna (vstrikovana mys): najeti a klik na bod, tah bodu v rovine obrazu, po ose a po povrchu site, orbit a zoom kamery, klik na povrch, unik zdroju. | gui, view3d_core | – | `drag()`, `quad()` |
+| `tests/view3d/test_render.cpp` | Test kresleni viewportu se skrytym oknem: render do obrazku (orientace, jedno oko), split-screen kresli dve poloviny s paralaxou a prohozenim oci, obraz v okne neni prevraceny, unik zdroju. | gui, io, view3d_core | gui | `Centroid`, `redCentroid()`, `EmptyApp`, `quad()`, `main()`, `context()` |
+| `tests/view3d/view3d_test_app.h` | Spolecne pomucky testu view3d: zkusebni aplikace s viewportem (ctverec, body), popis okna a docasna slozka. | view3d, view3d_core, gui, view | gui | `TempDir`, `testSpec()`, `Quad`, `Log`, `App`, `draw()` |

@@ -7,7 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_render_tests["render-tests"]
         n_tests_render_example_render_cpp["<b>example_render.cpp</b><br/>drawPreview()"]:::c30
-        n_tests_render_test_gl_renderer_cpp["<b>test_gl_renderer.cpp</b><br/>GlWindow<br/>renderer()<br/>solid()<br/>main()<br/>context()"]:::c30
+        n_tests_render_test_gl_renderer_cpp["<b>test_gl_renderer.cpp</b><br/>GlWindow<br/>renderer()<br/>solid()<br/>px()<br/>isColor()<br/>near()<br/>main()<br/>context()"]:::c30
     end
     subgraph n_sg_io["io"]
         n_include_ithaca_io_image_h["image.h"]:::c16
@@ -71,10 +71,14 @@ flowchart LR
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/render/example_render.cpp` | Prekladany priklad ze stranky docs/api/render.md: textura, nahrani oblasti a cil mimo obrazovku pres IRenderer. | render_api, io | gui | `drawPreview()` |
-| `tests/render/test_gl_renderer.cpp` | Test rendereru OpenGL 3.3 na skrytem okne: textury vsech formatu, nahrani oblasti, cil mimo obrazovku a jeho cteni, unik zdroju. | render, render_api, io | gui | `GlWindow`, `renderer()`, `solid()`, `main()`, `context()` |
+| `tests/render/test_gl_renderer.cpp` | Test rendereru OpenGL 3.3 na skrytem okne: textury vsech formatu, nahrani oblasti, cil mimo obrazovku a jeho cteni, site (UV po rozich, deformace, dratovy prekryv), body, usecky, unik zdroju. | render, render_api, io | gui | `GlWindow`, `renderer()`, `solid()`, `px()`, `isColor()`, `near()`, `main()`, `context()` |

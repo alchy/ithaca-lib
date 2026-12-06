@@ -44,9 +44,18 @@ bool clearFolder(Vfs& vfs, const std::string& dir, bool keep_marker, int depth, 
 
 bool isValidWorkName(const std::string& name) noexcept {
     if (name.empty() || name.size() > 64 || name == "." || name == "..") return false;
+    // Mezera na zacatku a mezera nebo tecka na konci: Windows je ve jmenu slozky tise uriznou.
+    if (name.front() == ' ' || name.back() == ' ' || name.back() == '.') return false;
     for (const char c : name) {
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.';
-        if (!ok) return false;
+        const unsigned char u = static_cast<unsigned char>(c);
+        if (u < 0x20 || u == 0x7f) return false;                     // ridici znaky
+        switch (c) {
+            case '/': case '\\':                                       // oddelovace cest
+            case ':': case '*': case '?': case '"': case '<': case '>': case '|':   // zakazane na Windows
+                return false;
+            default:
+                break;
+        }
     }
     return true;
 }

@@ -18,6 +18,7 @@ flowchart LR
         n_include_ithaca_view_ui_h["<b>ui.h</b><br/>Response<br/>Metrics<br/>TextStyle<br/>ButtonStyle<br/>PanelStyle<br/>CardStyle<br/>ScrollOptions<br/>ModalOptions<br/>… +120"]:::c41
     end
     subgraph n_sg_examples["examples"]
+        n_examples_hello_3d_main_cpp["main.cpp"]:::c11
         n_examples_hello_gui_main_cpp["main.cpp"]:::c11
     end
     subgraph n_sg_gui["gui"]
@@ -63,9 +64,21 @@ flowchart LR
         n_tests_view_test_input_style_cpp["test_input_style.cpp"]:::c42
         n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c42
     end
-    subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_step_h["step.h"]:::c43
+    subgraph n_sg_view3d["view3d"]
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c43
     end
+    subgraph n_sg_view3d_tests["view3d-tests"]
+        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c44
+    end
+    subgraph n_sg_view3d_core["view3d_core"]
+        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c45
+    end
+    subgraph n_sg_workflow["workflow"]
+        n_include_ithaca_workflow_step_h["step.h"]:::c47
+    end
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_view_format_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_view_grid_h
+    n_examples_hello_3d_main_cpp --> n_include_ithaca_view_ui_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_view_format_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_view_grid_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_view_ui_h
@@ -95,6 +108,11 @@ flowchart LR
     n_include_ithaca_view_ui_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_view_input_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_view_style_h
+    n_include_ithaca_view3d_stereo_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view_canvas_h
+    n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view_style_h
+    n_include_ithaca_view3d_viewport_h --> n_include_ithaca_view_ui_h
     n_include_ithaca_workflow_step_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_workflow_step_h --> n_include_ithaca_view_ui_h
     n_src_gui_dialog_results_h --> n_include_ithaca_view_dialogs_h
@@ -138,6 +156,8 @@ flowchart LR
     n_tests_view_test_input_style_cpp --> n_include_ithaca_view_spacing_h
     n_tests_view_test_input_style_cpp --> n_include_ithaca_view_style_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_view_geometry_h
+    n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view_app_h
+    n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view_ui_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -184,6 +204,10 @@ flowchart LR
     classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

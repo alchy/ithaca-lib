@@ -179,8 +179,10 @@ zůstane) a **bez značky odmítne cokoli smazat** – překlep v cestě tak nes
 - `LayeredConfig`: `loadDefaults` `NotFound` (soubor výchozích hodnot chybí), `loadUser` chybějící soubor
   nehlásí, `setUser` `InvalidArgument` (nebyl volán `loadUser`, prázdný klíč) a `Io` (soubor i vrstva
   v paměti zůstanou beze změny). Čtecí metody nikdy nehlásí chybu – vracejí náhradní hodnotu.
-- `workDirPath`, `prepareWorkDir`: `InvalidArgument` (jméno programu či položky s lomítkem, mezerou,
-  `..`), `Io`. `clearWorkDir`: `InvalidArgument`, když ve složce není značka `.ithaca-work` (nic se
+- `workDirPath`, `prepareWorkDir`: `InvalidArgument` (jméno programu či položky prázdné, delší než 64
+  bajtů, `.` nebo `..`, s oddělovačem cest `/` `\`, se znakem zakázaným na Windows `: * ? " < > |`,
+  s řídicím znakem, s mezerou na začátku nebo s mezerou či tečkou na konci; mezera uvnitř jména je
+  povolená, např. `Steinway D`), `Io`. `clearWorkDir`: `InvalidArgument`, když ve složce není značka `.ithaca-work` (nic se
   nesmaže), `Io`, když něco smazat nešlo. `Vfs` neumí mazat složky výslovně: prázdnou podsložku smaže
   adaptér disku, jiný adaptér ji smí nechat.
 - `MemVfs::setCommitHook` vrací z `commit()` chybu se stejným kódem jako plný disk (`Io` z `writeAll`).
