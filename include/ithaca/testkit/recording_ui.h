@@ -220,6 +220,12 @@ public:
         c.same_line = true;
         c.same_gap = gap < 0.f ? metrics_.item_spacing_x : gap;
     }
+    void sameLineAt(float offset) override {
+        // Stejny radek, ale pevna vodorovna pozice: mezera se dopocita od posledniho widgetu.
+        Container& c = containers_.back();
+        c.same_line = true;
+        c.same_gap = (c.content.x + offset) - c.last_right;
+    }
     void newLine() override { containers_.back().same_line = false; }
     void spacing(float height = -1.f) override {
         Container& c = containers_.back();
@@ -291,13 +297,41 @@ public:
     // ====== view::Ui: kontejnery ====================================================================
     bool beginPanel(const char* id, view::Box box, const view::PanelStyle& style = {}) override {
         const std::string full = fullId(id);
-        line("panel " + full + " " + boxText(box));
         const float pad_x = style.padding < 0.f ? metrics_.panel_padding_x : style.padding;
         const float pad_y = style.padding < 0.f ? metrics_.panel_padding_y : style.padding;
-        pushContainer("panel", id, full, box, box.inset(pad_x, pad_y), style.scroll_y);
+        if (style.auto_height) {
+            // Vyska se dozvi az na konci: do prepisu jde sirka a slovo "auto".
+            line("panel " + full + " [" + num(box.x) + "," + num(box.y) + " " + num(box.w) + "xauto]");
+            view::Box content = box.inset(pad_x, 0.f);
+            content.y = box.y + pad_y;
+            content.h = 1.0e6f;   // obsah neni shora omezen
+            pushContainer("panel", id, full, box, content, false);
+            containers_.back().auto_height = true;
+            containers_.back().auto_pad = pad_y;
+        } else {
+            line("panel " + full + " " + boxText(box));
+            pushContainer("panel", id, full, box, box.inset(pad_x, pad_y), style.scroll_y);
+        }
         return true;
     }
-    void endPanel() override { popContainer("panel"); }
+    void endPanel() override {
+        if (containers_.size() <= 1 || containers_.back().kind != "panel") {
+            popContainer("panel");
+            return;
+        }
+        const Container c = containers_.back();
+        view::Box box = c.box;
+        if (c.auto_height) box.h = (c.content_bottom - c.box.y) + c.auto_pad;
+        popContainer("panel");
+        if (c.auto_height) {
+            line("panelEnd " + c.full_id + " " + boxText(box));
+            for (auto& entry : boxes_) {
+                if (entry.first == c.full_id) entry.second = box;
+            }
+        }
+        last_box_ = box;
+        last_hovered_ = take(ActionType::Hover, c.full_id) != nullptr;
+    }
     view::Box card(const char* id, view::Box box, const char* title = nullptr, const view::CardStyle& style = {}) override {
         const std::string full = fullId(id);
         std::string text = "card " + full + " " + boxText(box);
@@ -856,6 +890,8 @@ private:
         bool        scrolls = false;
         bool        pushed_id = false;
         float       list_row_height = 0.f;
+        bool        auto_height = false;
+        float       auto_pad = 0.f;
         // tabulka
         int         table_columns = 0;
         int         table_col = -1;

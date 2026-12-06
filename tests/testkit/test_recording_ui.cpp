@@ -409,7 +409,12 @@ TEST_CASE("recording ui: skupina, sirka dalsiho widgetu, kurzor a rozmery") {
     ui.indent(20.f);
     ui.button("e", "Indented");
     ui.unindent(20.f);
+    ui.text("name");
+    ui.sameLineAt(200.f);                             // hodnota vzdy ve sloupci x = 200
+    ui.button("f", "Value");
     ui.endFrame();
+    CHECK(ui.boxOf("f").x == 200.f);
+    CHECK(ui.boxOf("f").y == ui.boxOf("e").bottom() + 6.f);
 
     CHECK(group.x == 0.f);
     CHECK(group.w == doctest::Approx(ui.boxOf("b").w));           // sirka podle nejsirsiho prvku
@@ -509,6 +514,32 @@ TEST_CASE("recording ui: vychozi celky - sluzba a odznak uloh") {
     frame();
     CHECK(hasLine(ui, "\"worker crashed\" Error"));
     CHECK(ui.has("deform/start"));                    // po chybe jde sluzbu spustit znovu
+}
+
+TEST_CASE("recording ui: panel s vyskou podle obsahu (karta kolem toku)") {
+    testkit::RecordingUi ui;
+    view::PanelStyle style;
+    style.auto_height = true;
+    style.border = true;
+
+    ui.hover("card");
+    ui.beginFrame();
+    REQUIRE(ui.beginPanel("card", {100.f, 50.f, 300.f, 0.f}, style));
+    ui.button("a", "A");
+    ui.button("b", "B");
+    ui.endPanel();
+    const view::Box card = ui.lastBox();
+    const bool over_card = ui.lastHovered();
+    ui.endFrame();
+
+    // Okraj 10 + tlacitko 24 + mezera 6 + tlacitko 24 + okraj 10.
+    CHECK(card.h == doctest::Approx(74.f));
+    CHECK(card.y == 50.f);
+    CHECK(over_card);                                 // klik na pozadi karty: lastHovered + Input
+    CHECK(ui.boxOf("card").h == doctest::Approx(74.f));
+    CHECK(hasLine(ui, "panel card [100,50 300xauto]"));
+    CHECK(hasLine(ui, "panelEnd card [100,50 300x74]"));
+    CHECK(ui.unusedActions().empty());
 }
 
 TEST_CASE("recording ui: neparovy end je videt v prepisu") {

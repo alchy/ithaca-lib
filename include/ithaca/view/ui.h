@@ -100,6 +100,8 @@ struct PanelStyle {
     bool  scrollbar = true;           // ukazat posuvnik rolovani
     bool  accepts_input = true;       // false = panel jen kresli, mys propousti dal
     bool  focus_on_appear = false;    // pri prvnim zobrazeni prevzit fokus
+    bool  auto_height = false;        // vyska podle obsahu (box.h se nepouzije); vysledny obdelnik
+                                      // vrati lastBox() po endPanel() - karta kolem obsahu v toku
 };
 
 // Vzhled karty (ramecek s nadpisem; neni to kontejner).
@@ -311,6 +313,10 @@ public:
     virtual void setCursorPos(Vec pos) = 0;
     // Dalsi widget na stejny radek; `gap` < 0 = vychozi mezera. Vlakno: GUI. Chybu nehlasi.
     virtual void sameLine(float gap = -1.f) = 0;
+    // Dalsi widget na stejny radek, na vodorovnou pozici `offset` bodu od leveho okraje obsahu
+    // kontejneru (sloupce v toku: popisek vlevo, hodnota vzdy na stejnem miste).
+    // Vlakno: GUI. Chybu nehlasi.
+    virtual void sameLineAt(float offset) = 0;
     // Ukonci radek po sameLine() (dalsi widget pod nim). Vlakno: GUI. Chybu nehlasi.
     virtual void newLine() = 0;
     // Svisla mezera `height` bodu; < 0 = vychozi mezera mezi radky. Vlakno: GUI. Chybu nehlasi.
@@ -364,7 +370,8 @@ public:
     // Panel v obdelniku `box` s vlastnim tokem a orezem. Vraci true, kdyz je videt; endPanel() se
     // vola jen po true. Vlakno: GUI. Chybu nehlasi.
     virtual bool beginPanel(const char* id, Box box, const PanelStyle& style = {}) = 0;
-    // Konec panelu. Vlakno: GUI. Chybu nehlasi.
+    // Konec panelu. Po nem lastBox() vraci obdelnik panelu (u auto_height se skutecnou vyskou) a
+    // lastHovered() rika, zda je mys nad panelem. Vlakno: GUI. Chybu nehlasi.
     virtual void endPanel() = 0;
     // Karta: ramecek s nadpisem (prelozi se). Neni to kontejner - vraci vnitrni plochu, do ktere
     // stranka umisti obsah (place, mrizka, platno). Vlakno: GUI. Chybu nehlasi.
