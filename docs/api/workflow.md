@@ -153,6 +153,29 @@ krok B prepocita a zapise vystup s novymi odkazy na vstupy       -> pump() -> kr
 sám), `close(id)` ho zavře. `setRunning` a `setFailed` doplní to, co z hlaviček poznat nejde.
 `refreshNow()` přečte hlavičky hned na volajícím vlákně (start, testy).
 
+**Otevřený návrh (2026-12, úkol `lib-gaps`, neimplementováno): kroky po zdrojích.** Projekt editoru
+avatara má výstupy typu `extractor/<zdroj>/tracking.artifact.json` – **tentýž krok běží jednou pro
+každý zdroj** (video, kamera). `Session` dnes zná jen jednu instanci kroku a pevnou cestu
+`<projekt>/<krok>/<role>.artifact.json`, proto ji editor nepoužívá a stav záložek čte z hlaviček sám.
+(`sources/<zdroj>.source…` už pokrývá `SessionSpec::sources`, `texture/work/…` odpovídá
+`<projekt>/<krok>/work`.) Pouhá šablona cesty s `{source}` nestačí – ze dvou zdrojů by vznikly dva
+výstupy téže role a stav kroku by nebyl jednoznačný. Návrh:
+
+1. `SessionSpec::instances`: krok → seznam klíčů instancí (`{"extractor", {"cam1", "cam2"}}`). Relace
+   vytvoří instance s id `extractor@cam1` (každá vlastní `StepPaths`, stav, `open`/`close`), registr
+   kroků se nemění.
+2. Cesty instance: `<projekt>/<krok>/<klíč>/<role>.artifact.json` a `<projekt>/<krok>/<klíč>/work`
+   (výchozí šablona `{step}/{instance}/{role}`; volitelně `SessionSpec::path_templates` pro jinou
+   strukturu bez zásahu do kroků).
+3. Propojení: `Link` z kroku s instancemi na krok bez instancí dá vstupu role s `many` **všechny**
+   výstupy instancí; `Link` mezi dvěma kroky se stejnými klíči spojí instance se stejným klíčem.
+4. Stav nadřazené záložky = nejhorší stav instancí (Blocked > Failed > Stale > Draft > Done), instance
+   jsou podzáložky (`StepNode` už strom umí).
+
+Rozsah: `session.cpp` (sestavení cest a stavů), `checkLinks`, testy a `hello-steps`; odhadem jeden
+samostatný úkol, proto zde jen návrh. Do té doby aplikace drží vlastní seznam artefaktů a změny
+sleduje přes `artifact::Watcher::watchFolder`.
+
 ### Služba se zápisem artefaktu – `ArtifactService`
 
 Služba žije uvnitř modulu a ven mluví jen souborem. `ArtifactService<State, Command>` spojuje
