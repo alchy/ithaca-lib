@@ -1359,7 +1359,7 @@ Pravidla hook vrstvy:
 namespace ithaca::view {
 enum class Key : uint16_t { None, A, /* ... */ Z, Num0, /* ... */ F1, /* ... */ Space, Enter, KeypadEnter, Escape, Tab, Backspace, Delete,
                             Left, Right, Up, Down, Home, End, PageUp, PageDown };
-enum Mod : uint8_t { ModNone = 0, ModShift = 1, ModCtrl = 2, ModAlt = 4, ModPrimary = 8 };   // Primary = Cmd (macOS) / Ctrl (Windows)
+enum Mod : uint8_t { ModNone = 0, ModShift = 1, ModCtrl = 2, ModAlt = 4, ModPrimary = 8, ModSuper = 16 };   // fyzicke klavesy + Primary = Cmd (macOS) / Ctrl (jinde)
 struct Shortcut { Key key; uint8_t mods; };
 
 struct Input {

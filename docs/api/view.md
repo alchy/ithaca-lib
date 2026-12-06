@@ -125,7 +125,13 @@ argument fungují dál; hlídá to `test_view_canvas` pohledem napsaným původn
   `Ui::splitter`). Načtení a uložení do předvoleb přidá vrstva `gui`.
 - **`Input`**: `mouse_pos`, `mouse_delta`, `wheel`, `mouse_down/clicked/released/double_clicked[3]`,
   `mods`, `text_input_active`, `keyPressed(key, repeat)`, `keyDown`, `keyReleased`,
-  `shortcut({key, mods})` (při psaní do pole mlčí). `ModPrimary` = Cmd na macOS, Ctrl na Windows.
+  `shortcut({key, mods})` (při psaní do pole mlčí), `primary()`. Modifikátory `ModShift`, `ModCtrl`,
+  `ModAlt` a `ModSuper` jsou **fyzické klávesy** (`ModSuper` = Cmd na macOS, klávesa Windows jinde);
+  `ModPrimary` je logický hlavní modifikátor zkratek – Cmd na macOS, Ctrl jinde. Při stisku hlavní
+  klávesy má `mods` oba bity (na macOS `ModSuper | ModPrimary`) a `shortcut` porovnává masky po
+  sjednocení `normalizeMods`, takže `{Key::S, ModPrimary}` je na macOS Cmd+S a na Windows Ctrl+S.
+  (Do 2026-12 hlásila vrstva `gui` Cmd na macOS chybně jako `ModCtrl`, protože ImGui s
+  `ConfigMacOSXBehaviors` prohazuje Super a Ctrl – opraveno v `gui/input_map.h`.)
 - **`Pointer`**: stav ukazatele vůči jedné oblasti; stejný typ použije `view3d::Viewport` pro orbit a
   tah bodů. Párové kotvy, omezení tahu a picking do `view` nepatří – řeší je `view3d`.
 - **`FrameInfo`**: pořadí snímku, čas GUI, délka minulého snímku, změřený čas CPU a prezentace.

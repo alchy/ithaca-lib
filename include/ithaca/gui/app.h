@@ -171,8 +171,9 @@ public:
     void injectMouseWheel(float delta);
     // Stiskne nebo pusti klavesu. Vlakno: GUI. Chybu nehlasi (Key::None se ignoruje).
     void injectKey(view::Key key, bool down);
-    // Nastavi drzene modifikatory (maska view::Mod: Shift, Ctrl, Alt; Primary = Cmd / Ctrl).
-    // Vlakno: GUI. Chybu nehlasi.
+    // Nastavi drzene modifikatory (maska view::Mod): FYZICKE klavesy Shift, Ctrl, Alt, Super (Cmd
+    // na macOS); ModPrimary = Cmd na macOS, Ctrl jinde. Posila se totez co backend SDL, takze
+    // projde i prohozenim Cmd/Ctrl v ImGui na macOS. Vlakno: GUI. Chybu nehlasi.
     void injectModifiers(uint8_t mods);
     // Vlozi text (UTF-8) do pole s fokusem. Vlakno: GUI. Chybu nehlasi.
     void injectText(const std::string& utf8);

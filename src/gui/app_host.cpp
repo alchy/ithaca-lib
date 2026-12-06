@@ -597,15 +597,7 @@ void AppHost::injectKey(view::Key key, bool down) {
     if (imgui_key != ImGuiKey_None) ImGui::GetIO().AddKeyEvent(imgui_key, down);
 }
 void AppHost::injectModifiers(uint8_t mods) {
-    ImGuiIO& io = ImGui::GetIO();
-    io.AddKeyEvent(ImGuiMod_Shift, (mods & view::ModShift) != 0);
-    io.AddKeyEvent(ImGuiMod_Alt, (mods & view::ModAlt) != 0);
-#if defined(__APPLE__)
-    io.AddKeyEvent(ImGuiMod_Ctrl, (mods & view::ModCtrl) != 0);
-    io.AddKeyEvent(ImGuiMod_Super, (mods & view::ModPrimary) != 0);
-#else
-    io.AddKeyEvent(ImGuiMod_Ctrl, (mods & (view::ModCtrl | view::ModPrimary)) != 0);
-#endif
+    sendModsToImGui(ImGui::GetIO(), mods);
 }
 void AppHost::injectText(const std::string& utf8) { ImGui::GetIO().AddInputCharactersUTF8(utf8.c_str()); }
 void AppHost::injectCloseRequest() { impl_->close_requested = true; }

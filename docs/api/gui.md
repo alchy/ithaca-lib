@@ -174,8 +174,9 @@ widget (viz níže). Bez okna (`headless`) dialog otevřít nejde a vrací se `0
 
 ### Vstup
 
-`view::Input` (stav celého okna) se plní jednou za snímek: myš, kolečko, modifikátory (`ModPrimary`
-= Cmd na macOS, Ctrl jinde), klávesy (`keyPressed`, `keyDown`, `keyReleased`, `shortcut`),
+`view::Input` (stav celého okna) se plní jednou za snímek: myš, kolečko, modifikátory (fyzické
+`ModShift/ModCtrl/ModAlt/ModSuper` a logický `ModPrimary` = Cmd na macOS, Ctrl jinde; prohození
+Cmd/Ctrl, které ImGui na macOS dělá, `gui` vrací zpět – viz `view.md`), klávesy (`keyPressed`, `keyDown`, `keyReleased`, `shortcut`),
 `text_input_active`. `view::Pointer` (`Ui::pointer`, `Canvas::pointer`) dává stav vůči jedné
 oblasti: levé, pravé i prostřední tlačítko, tah s prahem, `clicked` jen bez tahu, kolečko. Oblast
 ukazatele smí být překryta později kreslenými widgety (tlačítko přes viewport) – ty pak mají přednost;
