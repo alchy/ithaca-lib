@@ -79,19 +79,32 @@ void main() {
         if (u_has_bump == 1 && u_bump_strength > 0.0001) {
             vec3 dpdx = dFdx(v_view_pos);
             vec3 dpdy = dFdy(v_view_pos);
-            float h = texture(u_bump_texture, v_uv).r;
-            float dhdx = dFdx(h);
-            float dhdy = dFdy(h);
-            vec3 r1 = cross(dpdy, n);
-            vec3 r2 = cross(n, dpdx);
-            float det = dot(dpdx, r1);
-            vec3 surf_grad = sign(det) * (dhdx * r1 + dhdy * r2);
-            float abs_det = abs(det);
-            if (abs_det > 1e-12) {
-                vec3 grad = ((u_bump_strength * 0.0035) / abs_det) * surf_grad;
-                float glen = length(grad);
-                if (glen > 0.85) grad *= 0.85 / glen;
-                n = normalize(n - grad);
+            vec2 duvdx = dFdx(v_uv);
+            vec2 duvdy = dFdy(v_uv);
+            float uv_det = duvdx.x * duvdy.y - duvdx.y * duvdy.x;
+            if (abs(uv_det) > 1e-11) {
+                vec2 texel = 1.25 / max(vec2(textureSize(u_bump_texture, 0)), vec2(1.0));
+                float dhdu = texture(u_bump_texture, v_uv + vec2(texel.x, 0.0)).r -
+                             texture(u_bump_texture, v_uv - vec2(texel.x, 0.0)).r;
+                float dhdv = texture(u_bump_texture, v_uv + vec2(0.0, texel.y)).r -
+                             texture(u_bump_texture, v_uv - vec2(0.0, texel.y)).r;
+                vec3 t_raw = dpdx * duvdy.y - dpdy * duvdx.y;
+                vec3 b_raw = dpdy * duvdx.x - dpdx * duvdy.x;
+                if (uv_det < 0.0) {
+                    t_raw = -t_raw;
+                    b_raw = -b_raw;
+                }
+                t_raw -= n * dot(n, t_raw);
+                b_raw -= n * dot(n, b_raw);
+                float t_len = length(t_raw);
+                float b_len = length(b_raw);
+                if (t_len > 1e-7 && b_len > 1e-7) {
+                    float graze = smoothstep(0.06, 0.32, clamp(dot(n, to_eye), 0.0, 1.0));
+                    vec3 grad = (u_bump_strength * 5.4 * graze) * (dhdu * (t_raw / t_len) + dhdv * (b_raw / b_len));
+                    float glen = length(grad);
+                    if (glen > 0.65) grad *= 0.65 / glen;
+                    n = normalize(n - grad);
+                }
             }
         }
         vec3 key = normalize(vec3(-0.28, 0.42, 0.86));
@@ -451,7 +464,7 @@ bool GlScene::drawMesh(const DrawMesh& draw, GLuint texture, GLuint bump_texture
         glBlendEquation(GL_FUNC_ADD);
         glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     }
-    if (draw.material == Material::Cornea) glDepthMask(GL_FALSE);
+    if (force_blend) glDepthMask(GL_FALSE);
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture != 0 ? texture : white_texture_);
@@ -464,7 +477,7 @@ bool GlScene::drawMesh(const DrawMesh& draw, GLuint texture, GLuint bump_texture
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    if (draw.material == Material::Cornea) glDepthMask(GL_TRUE);
+    if (force_blend) glDepthMask(GL_TRUE);
     if (force_blend && !blend_was_on) glDisable(GL_BLEND);
     glUseProgram(0);
     return true;
