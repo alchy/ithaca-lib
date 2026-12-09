@@ -143,11 +143,16 @@ public:
 
     void drawMesh(const DrawMesh& draw) override {
         GLuint texture = 0;
-        if (draw.material == Material::Textured && draw.texture.valid()) {
+        if ((draw.material == Material::Textured || draw.material == Material::TexturedLit) && draw.texture.valid()) {
             const auto it = textures_.find(draw.texture.value);
             if (it != textures_.end()) texture = it->second.name;
         }
-        if (scene_.drawMesh(draw, texture)) ++draw_calls_;
+        GLuint bump = 0;
+        if (draw.material == Material::TexturedLit && draw.bump_texture.valid()) {
+            const auto it = textures_.find(draw.bump_texture.value);
+            if (it != textures_.end()) bump = it->second.name;
+        }
+        if (scene_.drawMesh(draw, texture, bump)) ++draw_calls_;
     }
 
     void drawPoints(const DrawPoints& draw) override {

@@ -39,9 +39,9 @@ public:
     // true = sit s timto cislem existuje. Vlakno: GUI. Chybu nehlasi.
     bool hasMesh(uint32_t id) const { return meshes_.find(id) != meshes_.end(); }
 
-    // Kresleni; `texture` je jmeno textury OpenGL (0 = zadna), `viewport_*` rozmer prave nastavene
-    // vykreslovaci oblasti v pixelech. Vraci true, kdyz se neco kreslilo. Vlakno: GUI. Chybu nehlasi.
-    bool drawMesh(const DrawMesh& draw, GLuint texture);
+    // Kresleni; `texture` a `bump_texture` jsou jmena textur OpenGL (0 = zadna), `viewport_*` rozmer
+    // prave nastavene vykreslovaci oblasti v pixelech. Vraci true, kdyz se neco kreslilo. Vlakno: GUI.
+    bool drawMesh(const DrawMesh& draw, GLuint texture, GLuint bump_texture = 0);
     bool drawPoints(const DrawPoints& draw, float viewport_width, float viewport_height);
     bool drawLines(const DrawLines& draw, float viewport_width, float viewport_height);
 

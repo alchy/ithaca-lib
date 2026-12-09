@@ -134,19 +134,30 @@ struct Viewport::Impl {
         return stereoEyes(center, stereo, out);
     }
 
-    // Lezi bod za nekterou viditelnou siti (z pohledu oka)?
+    // Lezi bod za nekterou viditelnou nepruhlednou siti (z pohledu oka)?
     bool hiddenBehindMesh(const CameraMatrices& camera, Vec3 p) const {
         Ray ray;
         ray.origin = camera.orthographic ? p - viewDirection(camera) * 1e3f : camera.eye;
         ray.direction = normalize(p - ray.origin);
         const float distance = length(p - ray.origin);
         for (const Layer& layer : layers) {
-            if (!layer.visible) continue;
+            if (!layer.visible || layer.style.shading == Shading::Cornea) continue;
             const MeshHit hit = raycastMesh(ray, MeshRef{layer.positions.data(), layer.positions.size() / 3, layer.triangles.data(),
                                                          layer.triangles.size() / 3});
             if (hit.hit && hit.t < distance - std::max(distance * 0.01f, 1e-4f)) return true;
         }
         return false;
+    }
+
+    static render::Material toMaterial(Shading shading) {
+        switch (shading) {
+            case Shading::Lit: return render::Material::Lit;
+            case Shading::Unlit: return render::Material::Unlit;
+            case Shading::Textured: return render::Material::Textured;
+            case Shading::TexturedLit: return render::Material::TexturedLit;
+            case Shading::Cornea: return render::Material::Cornea;
+        }
+        return render::Material::Lit;
     }
 
     // Kresleni sceny do prave otevreneho cile o rozmeru width x height pixelu.
@@ -162,23 +173,27 @@ struct Viewport::Impl {
             copyMatrix(eye.camera.view, view);
             copyMatrix(eye.camera.proj, proj);
 
-            // 1. Site (nejdriv nepruhledne, pak pruhledne).
+            // 1. Site (nejdriv nepruhledne, pak pruhledne / alpha_blend / Cornea).
             renderer.setDepthTest(true);
             for (const bool transparent_pass : {false, true}) {
                 for (const Layer& layer : layers) {
                     if (!layer.visible) continue;
-                    const bool transparent = layer.style.color.a < 0.999f || !layer.style.surface;
+                    const bool transparent = layer.style.shading == Shading::Cornea || layer.style.alpha_blend ||
+                                             layer.style.color.a < 0.999f || !layer.style.surface;
                     if (transparent != transparent_pass) continue;
                     renderer.setBlend(transparent ? render::BlendMode::Alpha : render::BlendMode::None);
                     render::DrawMesh draw;
                     draw.mesh = layer.mesh;
-                    draw.material = layer.style.shading == Shading::Textured ? render::Material::Textured
-                                    : layer.style.shading == Shading::Unlit  ? render::Material::Unlit
-                                                                             : render::Material::Lit;
+                    draw.material = toMaterial(layer.style.shading);
                     std::memcpy(draw.view, view, sizeof view);
                     std::memcpy(draw.proj, proj, sizeof proj);
                     copyColor(layer.style.color, draw.color);
                     if (layer.style.texture.valid()) draw.texture = services.images().textureOf(layer.style.texture);
+                    if (layer.style.bump_texture.valid()) draw.bump_texture = services.images().textureOf(layer.style.bump_texture);
+                    draw.bump_strength = layer.style.bump_strength;
+                    draw.specular = layer.style.specular;
+                    draw.shininess = layer.style.shininess;
+                    draw.alpha_blend = layer.style.alpha_blend;
                     draw.surface = layer.style.surface;
                     draw.wireframe = layer.style.wireframe;
                     copyColor(layer.style.wire_color, draw.wire_color);
@@ -520,11 +535,11 @@ ViewportEvents Viewport::draw(view::Ui& ui, const char* id, view::Box box, Orbit
             if (s.press_point != 0) {
                 events.clicked_point = s.press_point;
             } else {
-                // Klik na povrch site: nejblizsi zasah ze vsech viditelnych vrstev.
+                // Klik na povrch site: nejblizsi zasah ze vsech viditelnych vrstev (mimo pruhlednou rohovku).
                 const Ray ray = rayAt(eye_views[mouse_eye].camera, mouse_x, mouse_y);
                 float best = 0.f;
                 for (const Layer& layer : s.layers) {
-                    if (!layer.visible) continue;
+                    if (!layer.visible || layer.style.shading == Shading::Cornea) continue;
                     const MeshHit hit = raycastMesh(ray, MeshRef{layer.positions.data(), layer.positions.size() / 3, layer.triangles.data(),
                                                                  layer.triangles.size() / 3});
                     if (!hit.hit || (events.surface_hit && hit.t >= best)) continue;

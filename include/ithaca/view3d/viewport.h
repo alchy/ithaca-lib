@@ -63,16 +63,23 @@ struct MeshView {
 
 // Jak se povrch site kresli.
 enum class Shading : uint8_t {
-    Lit,        // barva se stinovanim (tvar)
-    Unlit,      // plocha barva
-    Textured,   // textura podle UV po rozich (kontrola mapovani)
+    Lit = 0,          // barva se stinovanim (tvar)
+    Unlit = 1,        // plocha barva
+    Textured = 2,     // textura podle UV po rozich (kontrola mapovani)
+    TexturedLit = 3,  // textura se studiovym stinovanim, odleskem a volitelnym reliefem (bump)
+    Cornea = 4,       // pruhledna rohovka oka (Fresnel a ostre odlesky Purkinje)
 };
 
 // Vzhled vrstvy site.
 struct MeshStyle {
     Shading       shading = Shading::Lit;
-    view::Rgba    color{0.80f, 0.72f, 0.66f, 1.f};    // barva povrchu (u Textured nasobi texturu)
-    view::ImageId texture;                            // obrazek z gui::Images (jen Textured)
+    view::Rgba    color{0.80f, 0.72f, 0.66f, 1.f};    // barva povrchu (u Textured/TexturedLit nasobi texturu)
+    view::ImageId texture;                            // obrazek z gui::Images (Textured, TexturedLit)
+    view::ImageId bump_texture;                       // vyskova mapa [0..1] z gui::Images (TexturedLit)
+    float         bump_strength = 0.f;                // sila reliefu (napr. 0.24 kuze, 0.36 duhovka)
+    float         specular = 0.08f;                   // sila odlesku (TexturedLit)
+    float         shininess = 36.f;                   // ostrost odlesku (TexturedLit)
+    bool          alpha_blend = false;                // michani alfa (rasy, polopruhledne vrstvy)
     bool          surface = true;                     // false = jen dratovy model
     bool          wireframe = false;                  // hrany trojuhelniku pres povrch
     view::Rgba    wire_color{0.06f, 0.07f, 0.10f, 0.75f};

@@ -15,6 +15,7 @@
 #include <ithaca/view3d/stereo.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 
@@ -265,6 +266,172 @@ TEST_CASE("viewport ve skrytem okne: tah bodu zmeni jeho polohu, deformace site 
     }
     log.services->images().release(tall_image.value());
 
+    const render::RendererStats stats = host->close();
+    CHECK(stats.meshes == 0);
+    CHECK(stats.targets == 0);
+    CHECK(stats.textures == 0);
+}
+
+TEST_CASE("viewport: TexturedLit s reliefem bump, pruhledne rasy a Cornea s vyberem pod ni") {
+    view3d_test::TempDir dir;
+    view3d_test::Log log;
+    view3d_test::Quad base_quad(0.02f, 0.f, 0.f);
+    Result<std::unique_ptr<gui::AppHost>> opened = gui::AppHost::open(view3d_test::testSpec(dir, false), [&](gui::AppServices& services) {
+        return std::make_unique<view3d_test::App>(services, log, base_quad, std::vector<view3d::PointMarker>{});
+    });
+    REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+    std::unique_ptr<gui::AppHost> host = opened.take();
+    log.viewport->setVisible(1, false);
+    log.camera.distance = 0.14f;
+
+    // 1. TexturedLit + bump: svisly hreben (vlevo stoupa, vpravo klesa) - leva strana privracena
+    //    k hlavnimu svetlu (-X, +Y, +Z) je svetlejsi nez prava.
+    io::Image albedo = io::makeImage(16, 16, io::PixelFormat::Rgba8);
+    for (size_t i = 0; i < albedo.pixels.size(); i += 4) {
+        albedo.pixels[i] = 180;
+        albedo.pixels[i + 1] = 140;
+        albedo.pixels[i + 2] = 105;
+        albedo.pixels[i + 3] = 255;
+    }
+    io::Image ridge = io::makeImage(64, 16, io::PixelFormat::Gray8);
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 0; x < 64; ++x) {
+            // 4 jemne hrebinky (sirka ~10 mm na 40mm ctverci): vlevo v kazde periode stoupa, vpravo klesa.
+            const int local = x % 16;
+            const int h = local < 8 ? (local * 255) / 7 : ((15 - local) * 255) / 7;
+            ridge.pixels[static_cast<size_t>(y * ridge.stride + x)] = static_cast<uint8_t>(h);
+        }
+    }
+    const view::ImageId albedo_img = log.services->images().create(albedo).value();
+    const view::ImageId bump_img = log.services->images().create(ridge).value();
+
+    const float uv_quad[12] = {0.f, 0.f, 1.f, 0.f, 1.f, 1.f, 0.f, 0.f, 1.f, 1.f, 0.f, 1.f};
+    view3d::MeshView iris_mesh;
+    iris_mesh.positions = base_quad.positions;
+    iris_mesh.vertex_count = 4;
+    iris_mesh.triangles = base_quad.triangles;
+    iris_mesh.triangle_count = 2;
+    iris_mesh.uv_per_corner = uv_quad;
+    iris_mesh.uv_origin = render::UvOrigin::BottomLeft;
+
+    view3d::MeshStyle iris_style;
+    iris_style.shading = view3d::Shading::TexturedLit;
+    iris_style.color = {1.f, 1.f, 1.f, 1.f};
+    iris_style.texture = albedo_img;
+    iris_style.bump_texture = bump_img;
+    iris_style.bump_strength = 0.f;
+    iris_style.specular = 0.10f;
+    iris_style.shininess = 36.f;
+
+    const view3d::LayerId iris_layer = log.viewport->addMesh(iris_mesh, iris_style).value();
+    const io::Image flat = log.viewport->renderToImage(200, 150, log.camera).value();
+    auto px = [](const io::Image& img, int x, int y) {
+        return &img.pixels[static_cast<size_t>(y) * static_cast<size_t>(img.stride) + static_cast<size_t>(x) * 4u];
+    };
+    CHECK(std::abs(static_cast<int>(px(flat, 91, 75)[0]) - static_cast<int>(px(flat, 99, 75)[0])) <= 4);
+
+    iris_style.bump_strength = 0.36f;
+    log.viewport->setStyle(iris_layer, iris_style);
+    const io::Image bumped = log.viewport->renderToImage(200, 150, log.camera).value();
+    // Na 200x150 ctverec 40 mm zabira ~67 px (~17 px na jednu periodu hrebinku):
+    // x = 91 lezi na levem (stoupajicim) svahu a x = 99 na pravem (klesajicim) svahu hrebinku.
+    CHECK(static_cast<int>(px(bumped, 91, 75)[0]) - static_cast<int>(px(bumped, 99, 75)[0]) >= 12);
+
+    // 2. Cornea: vypoukly vrcholek rohovky pred duhovkou prida ostry odlesk Purkinje, uprostred
+    //    propusti barvu duhovky a vyber paprskem rohovku preskoci.
+    std::vector<float> dome_pos;
+    std::vector<uint32_t> dome_tri;
+    constexpr int kRings = 12;
+    constexpr int kSectors = 24;
+    constexpr float kRadius = 0.0124f;
+    constexpr float kCenterZ = -0.0075f;
+    dome_pos.insert(dome_pos.end(), {0.f, 0.f, kCenterZ + kRadius});
+    for (int r = 1; r <= kRings; ++r) {
+        const float phi = 0.85f * static_cast<float>(r) / static_cast<float>(kRings);
+        for (int s = 0; s < kSectors; ++s) {
+            const float theta = 6.2831853f * static_cast<float>(s) / static_cast<float>(kSectors);
+            dome_pos.insert(dome_pos.end(), {kRadius * std::sin(phi) * std::cos(theta),
+                                             kRadius * std::sin(phi) * std::sin(theta),
+                                             kCenterZ + kRadius * std::cos(phi)});
+        }
+    }
+    for (int s = 0; s < kSectors; ++s) {
+        const uint32_t next = static_cast<uint32_t>((s + 1) % kSectors);
+        dome_tri.insert(dome_tri.end(), {0u, 1u + static_cast<uint32_t>(s), 1u + next});
+    }
+    for (int r = 1; r < kRings; ++r) {
+        const uint32_t row0 = 1u + static_cast<uint32_t>((r - 1) * kSectors);
+        const uint32_t row1 = 1u + static_cast<uint32_t>(r * kSectors);
+        for (int s = 0; s < kSectors; ++s) {
+            const uint32_t next = static_cast<uint32_t>((s + 1) % kSectors);
+            dome_tri.insert(dome_tri.end(), {row0 + static_cast<uint32_t>(s), row1 + static_cast<uint32_t>(s), row1 + next});
+            dome_tri.insert(dome_tri.end(), {row0 + static_cast<uint32_t>(s), row1 + next, row0 + next});
+        }
+    }
+    view3d::MeshView cornea_mesh;
+    cornea_mesh.positions = dome_pos.data();
+    cornea_mesh.vertex_count = dome_pos.size() / 3;
+    cornea_mesh.triangles = dome_tri.data();
+    cornea_mesh.triangle_count = dome_tri.size() / 3;
+    view3d::MeshStyle cornea_style;
+    cornea_style.shading = view3d::Shading::Cornea;
+    const view3d::LayerId cornea_layer = log.viewport->addMesh(cornea_mesh, cornea_style).value();
+
+    const io::Image with_cornea = log.viewport->renderToImage(200, 150, log.camera).value();
+    // Stred rohovky zustava pruhledny: barva duhovky (R > B) pod nim je videt.
+    const uint8_t* mid = px(with_cornea, 100, 75);
+    CHECK(mid[0] > 120);
+    CHECK(mid[0] > mid[2] + 25);
+    // Na rohovce vznikl jasny bily odlesk Purkinje (nejjasnejsi modra slozka v okoli stredu >> duhovka).
+    int max_blue_before = 0;
+    int max_blue_after = 0;
+    for (int y = 55; y < 95; ++y) {
+        for (int x = 80; x < 120; ++x) {
+            max_blue_before = std::max(max_blue_before, static_cast<int>(px(bumped, x, y)[2]));
+            max_blue_after = std::max(max_blue_after, static_cast<int>(px(with_cornea, x, y)[2]));
+        }
+    }
+    CHECK(max_blue_after > 200);
+    CHECK(max_blue_after - max_blue_before > 70);
+
+    // Klik doprostred oka zasahne duhovku, ne blizsi pruhlednou rohovku.
+    host->injectMouseMove({200.f, 150.f});
+    host->frame();
+    host->frame();
+    host->injectMouseButton(view::MouseLeft, true);
+    host->frame();
+    host->injectMouseButton(view::MouseLeft, false);
+    host->frame();
+    CHECK(log.events.back().surface_hit);
+    CHECK(log.events.back().hit_layer == iris_layer);
+    CHECK(log.events.back().hit_layer != cornea_layer);
+
+    // 3. TexturedLit s alpha_blend: pruhledna polovina (a = 0) propusti podklad (discard),
+    //    tmava polovina rasy ztmavi obraz pred rohovkou.
+    io::Image lash_tex = io::makeImage(2, 1, io::PixelFormat::Rgba8);
+    const uint8_t lash_px[8] = {20, 15, 12, 0, 20, 15, 12, 230};
+    std::copy(lash_px, lash_px + 8, lash_tex.pixels.begin());
+    const view::ImageId lash_img = log.services->images().create(lash_tex).value();
+    view3d_test::Quad lash_quad(0.02f, 0.f, 0.008f);
+    view3d::MeshView lash_mesh = iris_mesh;
+    lash_mesh.positions = lash_quad.positions;
+    view3d::MeshStyle lash_style;
+    lash_style.shading = view3d::Shading::TexturedLit;
+    lash_style.color = {1.f, 1.f, 1.f, 1.f};
+    lash_style.texture = lash_img;
+    lash_style.alpha_blend = true;
+    lash_style.specular = 0.06f;
+    const view3d::LayerId lash_layer = log.viewport->addMesh(lash_mesh, lash_style).value();
+    const io::Image with_lashes = log.viewport->renderToImage(200, 150, log.camera).value();
+    CHECK(px(with_lashes, 88, 75)[0] > 120);           // leva pruhledna cast: duhovka je dal videt
+    CHECK(px(with_lashes, 112, 75)[0] < 60);           // prava tmava cast: rasa zakryla duhovku
+
+    log.viewport->removeMesh(lash_layer);
+    log.viewport->removeMesh(cornea_layer);
+    log.viewport->removeMesh(iris_layer);
+    log.services->images().release(lash_img);
+    log.services->images().release(bump_img);
+    log.services->images().release(albedo_img);
     const render::RendererStats stats = host->close();
     CHECK(stats.meshes == 0);
     CHECK(stats.targets == 0);

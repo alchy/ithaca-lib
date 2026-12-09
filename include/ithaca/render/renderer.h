@@ -70,9 +70,11 @@ struct MeshDesc {
 
 // Pevna sada materialu (zadny zdroj shaderu v rozhrani).
 enum class Material : uint8_t {
-    Lit,        // plna barva se stinovanim (svetlo od kamery, obe strany povrchu)
-    Unlit,      // plna barva bez stinovani
-    Textured,   // textura podle UV po rozich krat barva, bez stinovani (kontrola mapovani)
+    Lit = 0,          // plna barva se stinovanim (svetlo od kamery, obe strany povrchu)
+    Unlit = 1,        // plna barva bez stinovani
+    Textured = 2,     // textura podle UV po rozich krat barva, bez stinovani (kontrola mapovani)
+    TexturedLit = 3,  // textura podle UV se studiovym stinovanim, odleskem a volitelnym reliefem (bump)
+    Cornea = 4,       // pruhledna rohovka oka (Fresnel a ostre odlesky Purkinje)
 };
 
 // Jedno kresleni site.
@@ -82,8 +84,13 @@ struct DrawMesh {
     float     model[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};   // poloha site ve scene
     float     view[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     float     proj[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    float     color[4] = {0.8f, 0.8f, 0.8f, 1.f};      // barva (u Textured nasobi texturu); alfa = pruhlednost
-    TextureId texture;                                  // jen Textured; neplatna = jen barva
+    float     color[4] = {0.8f, 0.8f, 0.8f, 1.f};      // barva (u Textured/TexturedLit nasobi texturu); alfa = pruhlednost
+    TextureId texture;                                  // Textured a TexturedLit; neplatna = jen barva
+    TextureId bump_texture;                             // TexturedLit: vyskova mapa [0..1] (0.5 = rovina)
+    float     bump_strength = 0.f;                      // TexturedLit: sila reliefu (napr. 0.24 kuze, 0.36 duhovka)
+    float     specular = 0.08f;                         // TexturedLit: sila odlesku Blinn-Phong
+    float     shininess = 36.f;                         // TexturedLit: ostrost odlesku
+    bool      alpha_blend = false;                      // michani alfa (rasy s pruhlednou spickou, polopruhledne vrstvy)
     bool      surface = true;                           // false = kresli se jen dratovy prekryv
     bool      wireframe = false;                        // hrany trojuhelniku pres povrch
     float     wire_color[4] = {0.f, 0.f, 0.f, 0.85f};

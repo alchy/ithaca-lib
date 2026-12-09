@@ -38,7 +38,7 @@ void main() {
 }
 )";
 
-// Material: 0 = Lit, 1 = Unlit, 2 = Textured (poradi jako render::Material).
+// Material: 0 = Lit, 1 = Unlit, 2 = Textured, 3 = TexturedLit, 4 = Cornea (poradi jako render::Material).
 const char* const kMeshFragment = R"(#version 330 core
 in vec3 v_normal;
 in vec2 v_uv;
@@ -48,6 +48,11 @@ uniform int u_material;
 uniform vec4 u_color;
 uniform sampler2D u_texture;
 uniform int u_has_texture;
+uniform sampler2D u_bump_texture;
+uniform int u_has_bump;
+uniform float u_bump_strength;
+uniform float u_specular;
+uniform float u_shininess;
 uniform int u_surface;
 uniform int u_wire;
 uniform vec4 u_wire_color;
@@ -65,6 +70,51 @@ void main() {
         float diffuse = max(dot(n, light), 0.0);
         float specular = pow(max(dot(n, normalize(light + to_eye)), 0.0), 32.0) * 0.12;
         base.rgb = base.rgb * (0.30 + 0.70 * diffuse) + vec3(specular);
+    } else if (u_material == 3) {
+        if (u_has_texture == 1) base *= texture(u_texture, v_uv);
+        if (u_surface == 1 && base.a < 0.015) discard;
+        vec3 n = normalize(v_normal);
+        vec3 to_eye = normalize(-v_view_pos);
+        if (dot(n, to_eye) < 0.0) n = -n;
+        if (u_has_bump == 1 && u_bump_strength > 0.0001) {
+            vec3 dpdx = dFdx(v_view_pos);
+            vec3 dpdy = dFdy(v_view_pos);
+            float h = texture(u_bump_texture, v_uv).r;
+            float dhdx = dFdx(h);
+            float dhdy = dFdy(h);
+            vec3 r1 = cross(dpdy, n);
+            vec3 r2 = cross(n, dpdx);
+            float det = dot(dpdx, r1);
+            vec3 surf_grad = sign(det) * (dhdx * r1 + dhdy * r2);
+            float abs_det = abs(det);
+            if (abs_det > 1e-12) {
+                vec3 grad = ((u_bump_strength * 0.0035) / abs_det) * surf_grad;
+                float glen = length(grad);
+                if (glen > 0.85) grad *= 0.85 / glen;
+                n = normalize(n - grad);
+            }
+        }
+        vec3 key = normalize(vec3(-0.28, 0.42, 0.86));
+        vec3 fill = normalize(vec3(0.48, -0.10, 0.87));
+        float diffuse = 0.26 + 0.56 * pow(max(dot(n, key), 0.0), 0.88) + 0.20 * max(dot(n, fill), 0.0);
+        vec3 h_key = normalize(key + to_eye);
+        float spec = u_specular * pow(max(dot(n, h_key), 0.0), max(u_shininess, 1.0));
+        base.rgb = base.rgb * diffuse + vec3(spec);
+    } else if (u_material == 4) {
+        vec3 n = normalize(v_normal);
+        vec3 to_eye = normalize(-v_view_pos);
+        if (dot(n, to_eye) < 0.0) n = -n;
+        vec3 key = normalize(vec3(-0.28, 0.42, 0.86));
+        vec3 fill = normalize(vec3(0.48, -0.10, 0.87));
+        vec3 h_key = normalize(key + to_eye);
+        vec3 h_fill = normalize(fill + to_eye);
+        float ndotv = clamp(dot(n, to_eye), 0.0, 1.0);
+        float fresnel = 0.028 + 0.972 * pow(1.0 - ndotv, 5.0);
+        float spec1 = pow(max(dot(n, h_key), 0.0), 240.0) * 1.25;
+        float spec2 = pow(max(dot(n, h_fill), 0.0), 60.0) * 0.14;
+        float alpha = clamp(0.65 * fresnel + clamp(spec1 + spec2, 0.0, 0.95), 0.0, 0.96);
+        vec3 col = mix(vec3(0.84, 0.90, 0.96), vec3(1.0), clamp((spec1 + spec2) / max(alpha, 1e-4), 0.0, 1.0));
+        base = vec4(col, alpha * u_color.a);
     }
     if (u_wire == 1) {
         // Vzdalenost od nejblizsi hrany v pixelech z barycentrickych souradnic.
@@ -373,7 +423,7 @@ bool GlScene::ensurePrograms() {
     return true;
 }
 
-bool GlScene::drawMesh(const DrawMesh& draw, GLuint texture) {
+bool GlScene::drawMesh(const DrawMesh& draw, GLuint texture, GLuint bump_texture) {
     const auto it = meshes_.find(draw.mesh.value);
     if (it == meshes_.end() || !ensurePrograms()) return false;
     const Program& p = mesh_program_;
@@ -384,16 +434,38 @@ bool GlScene::drawMesh(const DrawMesh& draw, GLuint texture) {
     glUniform4fv(p.uniform("u_color"), 1, draw.color);
     glUniform1i(p.uniform("u_has_texture"), texture != 0 ? 1 : 0);
     glUniform1i(p.uniform("u_texture"), 0);
+    glUniform1i(p.uniform("u_has_bump"), bump_texture != 0 ? 1 : 0);
+    glUniform1i(p.uniform("u_bump_texture"), 1);
+    glUniform1f(p.uniform("u_bump_strength"), draw.bump_strength);
+    glUniform1f(p.uniform("u_specular"), draw.specular);
+    glUniform1f(p.uniform("u_shininess"), draw.shininess);
     glUniform1i(p.uniform("u_surface"), draw.surface ? 1 : 0);
     glUniform1i(p.uniform("u_wire"), draw.wireframe ? 1 : 0);
     glUniform4fv(p.uniform("u_wire_color"), 1, draw.wire_color);
     glUniform1f(p.uniform("u_wire_width"), draw.wire_width_px);
+
+    const bool force_blend = draw.material == Material::Cornea || draw.alpha_blend;
+    const GLboolean blend_was_on = glIsEnabled(GL_BLEND);
+    if (force_blend) {
+        if (!blend_was_on) glEnable(GL_BLEND);
+        glBlendEquation(GL_FUNC_ADD);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    }
+    if (draw.material == Material::Cornea) glDepthMask(GL_FALSE);
+
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture != 0 ? texture : white_texture_);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, bump_texture != 0 ? bump_texture : white_texture_);
     glBindVertexArray(it->second.vao);
     glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(it->second.triangles.size()));
     glBindVertexArray(0);
     glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    if (draw.material == Material::Cornea) glDepthMask(GL_TRUE);
+    if (force_blend && !blend_was_on) glDisable(GL_BLEND);
     glUseProgram(0);
     return true;
 }
