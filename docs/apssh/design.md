@@ -172,10 +172,18 @@ službě; nic neví o identitě ani obsahu.
     objem a časy.
   - UDP je nespolehlivé, SSH chce proud: mezi UDP a apssh obalem je **spolehlivá vrstva**
     (hotová knihovna, ne vlastní; výběr ve spiku S8). `Link` nad ní vypadá pro vyšší vrstvy stejně.
-  - **Výběr cesty při `connect`:** relay noha a sondy startují zároveň; spojení se naváže po
-    přímé cestě, je-li do krátké meze hotová (výchozí 1,5 s), jinak po relay. **Běžící spojení
-    se mezi cestami nestěhuje** (jednoduchost); přímou cestu k zařízení si `Dialer` pamatuje pro
-    další spojení, dokud žije.
+  - **Přímá cesta má přednost** – přenos přes relay je pomalejší a **stojí peníze za každý GB**
+    (placený server). Při `connect` startují relay noha a sondy zároveň; spojení se naváže po
+    přímé cestě, je-li do krátké meze hotová (výchozí 1,5 s), jinak po relay, a sondy běží dál.
+    Přímou cestu k zařízení si `Dialer` pamatuje pro další spojení, dokud žije.
+  - **Běžící spojení se mezi cestami nestěhuje** (jednoduchost). Aplikace ale dostane událost
+    `PathChanged` (přímá cesta je k dispozici) a **objemné proudy otevře znovu po ní** – obrazovka
+    a přenos souborů se tak z relay přesunou samy (obraz začne klíčovým snímkem, sftp naváže od
+    offsetu); shell a tunely doběhnou tam, kde začaly.
+  - **Vidět a měřit:** `Connection.path` (`direct` · `relay`), počty bajtů po každé cestě v logu
+    událostí a v okně spojení; relay počítá přenesené bajty na účet (audit) a umí **strop dat
+    přes relay** na účet a den (konfigurace realmu, výchozí bez stropu) – je to jen hlídání
+    nákladů, ne bezpečnost.
   - Kde neprojde: symetrický NAT na obou stranách (CGNAT), sítě jen s proxy, zakázané UDP – tam
     zůstává relay. Dvě zařízení v jedné LAN se přes místní kandidáty najdou napřímo taky.
   - Spike **S8** (před M1c): úspěšnost na skutečných sítích, volba spolehlivé vrstvy, port UDP
