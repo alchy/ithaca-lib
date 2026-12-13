@@ -201,7 +201,6 @@ void ControlConnection::linkConnectFailed(int attempt, transport::ConnectFailure
 
 Status ControlConnection::linkOpened(int attempt, const std::string& description, uint64_t now_ms) {
     logEvent(EventId::ControlConnected, {Field::text(config_.relay.display()), Field::integer(static_cast<uint64_t>(attempt))});
-    push(LinkOpened{attempt, description});
     control::ControlClient::Config client = config_.client;
     client.account = account_;
     Result<std::unique_ptr<control::ControlClient>> created = control::ControlClient::create(client, now_ms);
@@ -209,12 +208,14 @@ Status ControlConnection::linkOpened(int attempt, const std::string& description
         // Ucet z minuleho spojeni automat neprijal - bez neho by zarizeni vypadalo neregistrovane;
         // spojeni se zavre a dal se nezkousi (duvod Local).
         last_close_reason_ = control::CloseReason::Local;
+        push(LinkOpened{attempt, description});
         return created.error();
     }
     client_ = created.take();
     last_close_reason_ = control::CloseReason::None;
     open_.store(true);
     publish(LinkPhase::Open);
+    push(LinkOpened{attempt, description});
     return okStatus();
 }
 
@@ -288,8 +289,9 @@ void ControlConnection::retryScheduled(int attempt, int base_delay_ms, int delay
 void ControlConnection::runnerStopped() {
     open_.store(false);
     client_.reset();
-    push(ConnectionStopped{});
+    // Nejdriv stav, pak udalost: kdo po udalosti cte state(), vidi uz Stopped.
     publish(LinkPhase::Stopped);
+    push(ConnectionStopped{});
     if (thread_announced_ && config_.thread_hook) config_.thread_hook(false);
 }
 
