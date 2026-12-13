@@ -67,7 +67,9 @@ Limit podle IP → HTTP 429 s `Retry-After`.
 | `account_init` | zařízení → relay | `user_public_key`, `device_list` | `{}` | `invalid`, `expired` |
 | `register_cancel` | zařízení → relay | `registration_id` | `{}` | – |
 
-- `register`: odpověď je stejná, ať účet s e-mailem existuje, nebo ne (A7).
+- `register`: odpověď je stejná, ať účet s e-mailem existuje, nebo ne (A7). U existujícího
+  aktivního účtu je to **reset účtu** (R3): `register_confirm` nese kód ze stávajícího
+  autentikátoru, `account_init` založí nový uživatelský klíč a seznam verze 1; starý registr relay smaže.
 - `register_email_confirmed`: e-mail byl potvrzen na stránce `/reg`. Od teď běží 5 minut na kód z telefonu.
 - `device_list` = podepsaný seznam zařízení (deterministické CBOR + podpis, L4), verze 1.
 

@@ -321,7 +321,8 @@ role téže logiky.
   E-mail se ukládá malými písmeny a je **jedinečný v realmu**. **Registrace otevřená všem**
   (rozsah se nepředpokládá velký): ověření e-mailu, limity, služba neprozradí existenci účtu,
   smazání účtu smaže registr, schránku, obalená tajemství i data na ithaca-drive; logy metadat
-  30 dní. Nová registrace téhož e-mailu nahradí rozpracovanou (stará → `expired`).
+  30 dní. Nová registrace téhož e-mailu nahradí rozpracovanou (stará → `expired`); má-li e-mail už
+  **aktivní účet**, je to **reset účtu** (R3).
 - **Limity (Redis `INCR` + TTL):** registrace a přidání zařízení 5 za hodinu na IP a 3 za hodinu
   na e-mail; `compat` a `realms` 60 za minutu na IP; neregistrované řídicí spojení nejvýš 35 minut.
 - **2FA:** ověření TOTP v relay (logika z access-manageru: okno ±1 = 30 s, ochrana proti
@@ -545,8 +546,19 @@ zařízení, podpis seznamu, výběr tajemství · L2 obálky a obalení tajemst
   apssh nespustí.
 - **Odebrání** z počítače (seznam bez něj, smazání jeho kopií tajemství, rotace) je **po MVP**
   (deferred).
-- **Ztráta všech počítačů nebo telefonu:** obnovovací klíč a záložní kódy jsou odložené
-  (deferred).
+- **Reset účtu – založení znovu pod stejným e-mailem** (ztráta všech počítačů, vymazaný čip):
+  účet se neobnovuje, zakládá se **nový**. Postup je registrace (R1) s jediným rozdílem v kroku
+  3: stránka z e-mailu **neukáže nové QR** a chce **kód ze stávajícího autentikátoru**. Po
+  správném kódu relay smaže starý registr účtu (seznam zařízení, zamčené klíče, schránku), `u_…`
+  a slot ponechá; zařízení vytvoří **nový uživatelský klíč** a nový seznam (verze 1).
+  - **Důvěra se nepřenáší** (zákon 2): nový účet má nový kód bezpečnosti. Staré zařízení dostane
+    v `hello` stav `unregistered`, ač je místně registrované; seznam podepsaný jiným klíčem **samo
+    nepřijme**, ukáže „toto zařízení už k účtu nepatří (účet byl založen znovu)“ a nabídne
+    přidat se jako nové zařízení (R2). Místní profil smaže až na pokyn uživatele.
+  - Relay reset zapíše do auditu (`account_reset`) a pošle na e-mail účtu upozornění.
+  - Kdo má e-mail i autentikátor (např. ukradený telefon), umí účet resetovat a majitele tím
+    odříznout; k počítačům se nedostane (nemá klíče ani hesla).
+- **Ztráta telefonu** (autentikátoru): obnovovací klíč a záložní kódy jsou odložené (deferred).
 
 Vrstvy: L6 přidání (R2) · L5 rozeslání · L4 seznam (odebrání a rotace po MVP).
 
