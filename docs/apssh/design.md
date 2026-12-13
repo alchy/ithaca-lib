@@ -152,7 +152,7 @@ službě; nic neví o identitě ani obsahu.
 - **Výpadek sítě = opakování (retries):** řídicí spojení se znovu navazuje **stále**, s rostoucí
   prodlevou 1 → 2 → 4 … nejvýš 30 s (s náhodnou odchylkou), a při změně sítě hned. Spojení
   k zařízení (shell, příkaz, sftp, tunel, obrazovka) při výpadku skončí jako u `ssh`; klient
-  nabídne **Připojit znovu** (heslo účtu pokaždé, B2), sftp v okně Soubory naváže od `.part`,
+  nabídne **Připojit znovu** (heslo jen když cíl nemá povolení, B2), sftp v okně Soubory naváže od `.part`,
   tunely a obrazovka se otevřou znovu.
 - **Adaptéry portu `Link`:** trubka v paměti (testy celého spojení v procesu) a **vlastní
   WebSocket nad sokety** (`net`, TLS z `crypto` s ověřením přes OS) – jeden kód se stejným chováním
@@ -225,8 +225,13 @@ a fuzzing); nic jiného.
 **Co dělá:** kanály nad zabezpečenou trubkou.
 
 - **SSH** (libssh nad mbedTLS) uvnitř apssh obalu: identitu volajícího už prokázal apssh obal
-  (L2), SSH ji převezme; v SSH je jen **keyboard-interactive – heslo účtu OS na cíli** (háček,
-  ověří `osauth`). Čip se do libssh nezapojuje. Multiplex kanálů.
+  (L2), SSH ji převezme a běží s ověřením **`none`**. Čip se do libssh nezapojuje. Multiplex kanálů.
+- **Háček schválení před SSH** (uvnitř apssh obalu, první zprávy po handshaku, CBOR): cíl pošle
+  `access_granted`, nebo `access_challenge {account}`; volající odpoví `access_response
+  {password}`; cíl odpoví `access_granted` nebo `access_denied {retry_after?}`. Teprve po
+  `access_granted` začne SSH. Volající smí kdykoli poslat `access_end` (konec povolení). Zda
+  a jak dlouho povolení platí, rozhoduje **politika aplikace** (L6 `Request`); apssh: heslo účtu
+  OS ověří `osauth`, povolení trvá do odvolání (B2).
 - **Kanály:** proud (SSH kanál), požadavek/odpověď, **datagram** (apssh media: tenký UDP protokol
   – FEC Reed-Solomon, bez opakování, řízení toku podle zpoždění; záloha proud). Typ kanálu je ve
   jmenném prostoru aplikace (`apssh.shell`, `chat.messages`, …); standardní SSH kanály
@@ -365,7 +370,7 @@ konci, podepsaný seznam zařízení, server nevidí obsah.
 | 2FA (TOTP) při registraci uživatele | ano | ano | ne – jen ověření e-mailu |
 | přidání zařízení: porovnání otisku na počítači | ano | ano | ano |
 | 2FA při přidání zařízení | ano | ano | ne |
-| schválení příchozího spojení | vždy – heslo účtu OS na cíli | jen od nových protějšků | ne |
+| schválení příchozího spojení | heslo účtu OS na cíli, pak povolení zařízení do odvolání | jen od nových protějšků | ne |
 | 2FA při spojení | ne – zařízení + heslo; TOTP jen při registraci a přidání zařízení | ne | ne |
 | 2FA pro sdílená tajemství | ano, offline 12 h | ano, offline 30 dní | ne |
 | místní režim bez služby | ne | ano | ano |
