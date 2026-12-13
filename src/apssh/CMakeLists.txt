@@ -65,6 +65,7 @@ if(ITHACA_LIB_WITH_APSSH)
         control/common.cpp
         control/control_client.cpp
         control/control_server.cpp
+        control/device_session.cpp
         control/messages.cpp)
     add_library(ithaca::apssh_control ALIAS ithaca_apssh_control)
     ithaca_target_defaults(ithaca_apssh_control)

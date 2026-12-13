@@ -786,14 +786,16 @@ sdílenou knihovnou a balíčkem Pythonu. Jmenný prostor odpovídá tabulce (`i
 | `apssh_events` | `ithaca::apssh::events` | katalog a kodér událostí logu, zápis do `ithaca::log` | [api/apssh_events.md](../api/apssh_events.md) |
 | `apssh_secure` | `ithaca::apssh::secure` | L2: obal relay, apssh obal, rámce, otisky, obalení tajemství | [api/apssh_secure.md](../api/apssh_secure.md) |
 | `apssh_identity` | `ithaca::apssh::identity` | L4: seznam zařízení, pravidla přijetí, nová verze seznamu | [api/apssh_identity.md](../api/apssh_identity.md) |
-| `apssh_control` | `ithaca::apssh::control` | L5: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky) | [api/apssh_control.md](../api/apssh_control.md) |
+| `apssh_control` | `ithaca::apssh::control` | L5: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky), relace mezi zařízeními `DeviceSession` | [api/apssh_control.md](../api/apssh_control.md) |
 | `apssh_c` | – (C, `apssh_*`) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`) | [api/apssh_c.md](../api/apssh_c.md) |
 | `apssh-python` | balíček `apssh` | Python nad C API (cffi): `apssh.core`, `apssh.server` | [api/apssh_python.md](../api/apssh_python.md) |
 
 L2 na L4 nezávisí: co apssh obal potřebuje od seznamu zařízení, říká port `secure::DeviceListPort`,
 který implementuje `identity::DeviceListKeeper`. Z L2 zatím chybí obálky zpráv a klíče médií, z L4
 kontakty, tajemství, místní identity a ukládání (to patří L6), z L5 schránka zpráv a přítomnost.
-C API zatím nenese apssh obal mezi zařízeními (`DeviceChannel`) – přijde s datovou nohou.
+Relaci mezi zařízeními nad datovou nohou (token nohy, apssh obal, šifrovaný proud, zavírací rámec)
+dává `control::DeviceSession`, v C API `apssh_session_*` a v Pythonu `apssh.core.DeviceSession`;
+soket nohy (L1) a SSH nad relací (L3) zatím chybí.
 
 Aplikační komponenty (`ithaca-lib`, ale **mimo** `ithaca::apssh`): `bridge`, `screen`, `video`,
 `input`, `clipboard`, `audio` (most, B3); `term`, `process`, `desktop`, `fsmount`, `clouddrive`,

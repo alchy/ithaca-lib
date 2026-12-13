@@ -94,4 +94,4 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/apssh/events/example_apssh_events.cpp` | Prekladany priklad ze stranky docs/api/apssh_events.md: zapis udalosti katalogu do loggeru a cteni odberatelem. | apssh_events, log | – | – |
 | `tests/apssh/events/test_catalog.cpp` | Test, ze katalog udalosti prelozeny do knihovny presne odpovida strojove citelnemu katalogu log-events.json. | apssh_events | – | `typeName()` |
-| `tests/apssh/events/test_encode.cpp` | Test koderu udalosti: vsech 92 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby. | apssh_events | – | `fieldsFromGolden()`, `goldenValue()`, `encoded()`, `kId16()`, `kId32()`, `exact()`, `quotes()` |
+| `tests/apssh/events/test_encode.cpp` | Test koderu udalosti: vsech 93 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby. | apssh_events | – | `fieldsFromGolden()`, `goldenValue()`, `encoded()`, `kId16()`, `kId32()`, `exact()`, `quotes()` |

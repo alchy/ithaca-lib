@@ -31,7 +31,7 @@ Result<std::unique_ptr<RelayChannelClient>> RelayChannelClient::create(const Con
     channel->device_keys_ = config.device_keys;
     channel->logger_ = config.logger;
     channel->protocol_versions_ = config.protocol_versions;
-    channel->deadline_ms_ = now_ms + kHandshakeTimeoutMs;
+    channel->deadline_ms_ = now_ms + config.handshake_timeout_ms;
 
     const Result<Fingerprint> service_fingerprint = serviceKeyFingerprint(config.service_key);
     if (!service_fingerprint.ok()) return service_fingerprint.error();
@@ -182,7 +182,7 @@ Result<std::unique_ptr<RelayChannelServer>> RelayChannelServer::create(const Con
     }
     std::unique_ptr<RelayChannelServer> channel(new RelayChannelServer());
     channel->protocol_versions_ = config.protocol_versions;
-    channel->deadline_ms_ = now_ms + kHandshakeTimeoutMs;
+    channel->deadline_ms_ = now_ms + config.handshake_timeout_ms;
 
     RandomSource& random = config.random != nullptr ? *config.random : systemRandomSource();
     const Result<crypto::SecretBytes> ephemeral = detail::ephemeralPrivateKey(random);

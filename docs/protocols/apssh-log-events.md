@@ -111,6 +111,7 @@ Klient. `role` je role v handshaku apssh obalu (`init` = volající).
 | `e2e_handshake_started` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32 | začíná handshake apssh obalu (`peer_device_id` = očekávaný protějšek) |
 | `e2e_handshake_completed` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `protocol_version` integer | protějšek je ověřený (podpis, id, verze, seznam zařízení) |
 | `e2e_handshake_failed` | WARNING | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet handshake_failure | apssh obal selhal, spojení se zavírá bez odpovědi |
+| `e2e_closed` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet close_reason, `clean` boolean | ověřený apssh obal skončil; `clean` = řádné zavření zavíracím rámcem (`local` = poslala ho tato strana, `peer` = protějšek), jinak utnutí nebo chyba (`peer` / `network` / `protocol_error` = konec transportu bez zavíracího rámce, `decrypt_failed`) |
 
 ### Identita a seznam zařízení (L4)
 
@@ -250,7 +251,7 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | `admin_created` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | účet správce založen z příkazové řádky relay |
 | `admin_login` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | přihlášení správce do konzole |
 | `admin_logout` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | odhlášení správce |
-| `write` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `setting` výčet write_setting, `value` text | změna nastavení realmu správcem |
+| `write` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `target_realm` text, `setting` výčet write_setting, `value` text | změna nastavení realmu správcem: `target_realm` = měněný realm, `setting` = položka, `value` = nová hodnota |
 
 ### Výčty
 

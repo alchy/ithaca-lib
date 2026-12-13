@@ -27,8 +27,10 @@ enum class CloseReason : uint8_t {
     DecryptFailed,      // ramec obalu nesel otevrit
     ProtocolViolation,  // chybna zprava ("protocol_error")
     HandshakeFailed,    // obal relay selhal driv, nez byl protejsek overen (v logu duvod handshake_failure)
+    TokenInvalid,       // datova noha: relay odmitl session_token (zavreni WebSocketu kodem 4001)
+    PairTimeout,        // datova noha: druha noha neprisla do 30 s (kod 4002)
 };
-// "local", "peer", ..., "protocol_error"; pro None a HandshakeFailed prazdny text.
+// "local", "peer", ..., "protocol_error", "token_invalid", "pair_timeout"; pro None a HandshakeFailed prazdny text.
 // Vlakno: libovolne, RT-SAFE.
 const char* closeReasonName(CloseReason reason) noexcept;
 
@@ -37,6 +39,7 @@ struct ControlTiming {
     uint64_t ping_interval_ms = 25000;                    // `ping` kazdych 25 s
     uint64_t keepalive_timeout_ms = 60000;                // 60 s bez prijate zpravy = spojeni je mrtve
     uint64_t unregistered_limit_ms = 35ull * 60 * 1000;   // neregistrovane spojeni nejvys 35 minut (jen relay)
+    uint64_t handshake_timeout_ms = 30000;                // od otevreni spojeni do overeni protejsku obalem relay
 };
 
 // Zaznam jedne ridici zpravy v otevrenem tvaru (jen kdyz je zapnuty Config::record_messages).

@@ -97,6 +97,7 @@ Result<std::unique_ptr<ControlClient>> ControlClient::create(const Config& confi
     channel.device_keys = config.device_keys;
     channel.random = config.random;
     channel.logger = config.logger;
+    channel.handshake_timeout_ms = config.timing.handshake_timeout_ms;
     Result<std::unique_ptr<secure::RelayChannelClient>> created = secure::RelayChannelClient::create(channel, now_ms);
     if (!created.ok()) return created.error();
     client->channel_ = created.take();
@@ -244,7 +245,7 @@ void ControlClient::tick(uint64_t now_ms) {
 
 uint64_t ControlClient::nextWakeMs() const noexcept {
     if (state_ == State::Closed) return 0;
-    if (state_ == State::Handshake) return created_ms_ + secure::kHandshakeTimeoutMs + 1;
+    if (state_ == State::Handshake) return created_ms_ + config_.timing.handshake_timeout_ms + 1;
     return std::min(last_ping_ms_ + config_.timing.ping_interval_ms, last_received_ms_ + config_.timing.keepalive_timeout_ms);
 }
 
@@ -574,12 +575,69 @@ bool ControlClient::adoptList(const std::vector<uint8_t>& signed_device_list, id
 }
 
 void ControlClient::handleListUpdate(const std::vector<uint8_t>& signed_device_list, uint64_t now_ms) {
+    handleListUpdate(signed_device_list, identity::ListSource::Relay, now_ms);
+}
+
+void ControlClient::handleListUpdate(const std::vector<uint8_t>& signed_device_list, identity::ListSource source,
+                                     uint64_t now_ms) {
     if (!registered_ || keeper_ == nullptr) return;
-    if (!adoptList(signed_device_list, identity::ListSource::Relay)) return;
+    if (!adoptList(signed_device_list, source)) return;
     emit(DeviceListChanged{keeper_->signedList(), keeper_->list().version});
     for (auto& [pairing_id, approval] : approvals_) {
         if (approval.resign_on_update) (void)signAndSendApproval(approval, now_ms);
     }
+}
+
+Status ControlClient::acceptPeerDeviceList(ByteView signed_device_list, uint64_t now_ms) {
+    if (!registered_ || keeper_ == nullptr) return wrongState("device is not registered");
+    handleListUpdate(std::vector<uint8_t>(signed_device_list.begin(), signed_device_list.end()), identity::ListSource::Peer,
+                     now_ms);
+    return okStatus();
+}
+
+// ---- Relace mezi zarizenimi ------------------------------------------------------------------------
+
+Result<DeviceSession::Config> ControlClient::makeSessionConfig(SessionRole role, const Id16& session_id,
+                                                               const SessionToken& session_token,
+                                                               const DeviceId& peer_device_id,
+                                                               const std::string& leg_node) const {
+    if (!registered_ || keeper_ == nullptr || !keeper_->hasList()) return wrongState("device is not registered");
+    DeviceSession::Config session;
+    session.role = role;
+    session.session_id = session_id;
+    session.session_token = session_token;
+    session.peer_device_id = peer_device_id;
+    session.leg_node = leg_node;
+    session.device_keys = config_.device_keys;
+    session.account = keeper_->account();
+    session.signed_device_list = keeper_->signedList();
+    session.random = config_.random;
+    session.logger = config_.logger;
+    session.handshake_timeout_ms = config_.timing.handshake_timeout_ms;
+    return session;
+}
+
+Result<DeviceSession::Config> ControlClient::sessionConfig(const ConnectAccepted& accepted) const {
+    return makeSessionConfig(SessionRole::Caller, accepted.session_id, accepted.session_token, accepted.target_device_id,
+                             accepted.leg_node);
+}
+
+Result<DeviceSession::Config> ControlClient::sessionConfig(const IncomingSessionReceived& incoming) const {
+    return makeSessionConfig(SessionRole::Target, incoming.session_id, incoming.session_token, incoming.from_device_id,
+                             incoming.leg_node);
+}
+
+Result<std::unique_ptr<DeviceSession>> ControlClient::openSession(const ConnectAccepted& accepted, uint64_t now_ms) const {
+    const Result<DeviceSession::Config> session = sessionConfig(accepted);
+    if (!session.ok()) return session.error();
+    return DeviceSession::create(session.value(), now_ms);
+}
+
+Result<std::unique_ptr<DeviceSession>> ControlClient::openSession(const IncomingSessionReceived& incoming,
+                                                                   uint64_t now_ms) const {
+    const Result<DeviceSession::Config> session = sessionConfig(incoming);
+    if (!session.ok()) return session.error();
+    return DeviceSession::create(session.value(), now_ms);
 }
 
 // ---- Registrace ------------------------------------------------------------------------------------
@@ -768,6 +826,11 @@ Status ControlClient::discardDeviceAdd() {
     if (device_add_step_ == DeviceAddStep::None) return wrongState("there is no device add in progress");
     discardResult("not_confirmed");
     return okStatus();
+}
+
+Status ControlClient::discardDeviceAdd(uint64_t now_ms) {
+    (void)now_ms;
+    return discardDeviceAdd();
 }
 
 void ControlClient::endDeviceAdd(DeviceAddEnd end, const char* reason) {

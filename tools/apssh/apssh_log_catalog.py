@@ -103,6 +103,10 @@ SECTIONS = [
          SESSION + [("role", "enum:handshake_role"), ("peer_device_id", "id32"),
                     ("reason", "enum:handshake_failure")],
          "apssh obal selhal, spojení se zavírá bez odpovědi"),
+        ("e2e_closed", "INFO", "apssh.secure",
+         SESSION + [("role", "enum:handshake_role"), ("peer_device_id", "id32"), ("reason", "enum:close_reason"),
+                    ("clean", "boolean")],
+         "ověřený apssh obal skončil; `clean` = řádné zavření zavíracím rámcem (`local` = poslala ho tato strana, `peer` = protějšek), jinak utnutí nebo chyba (`peer` / `network` / `protocol_error` = konec transportu bez zavíracího rámce, `decrypt_failed`)"),
     ]),
     ("Identita a seznam zařízení (L4)", "Klient. `list_hash` = SHA-256 nad `list_bytes`; neznámá hodnota je `0` nebo `\"\"`.", [
         ("device_identity_created", "INFO", "apssh.identity", [("device_id", "id32"), ("device_class", "enum:device_class")],
@@ -302,8 +306,9 @@ SECTIONS = [
         ("admin_created", "INFO", "apssh.audit", AUDIT, "účet správce založen z příkazové řádky relay"),
         ("admin_login", "INFO", "apssh.audit", AUDIT, "přihlášení správce do konzole"),
         ("admin_logout", "INFO", "apssh.audit", AUDIT, "odhlášení správce"),
-        ("write", "INFO", "apssh.audit", AUDIT + [("setting", "enum:write_setting"), ("value", "text")],
-         "změna nastavení realmu správcem"),
+        ("write", "INFO", "apssh.audit",
+         AUDIT + [("target_realm", "text"), ("setting", "enum:write_setting"), ("value", "text")],
+         "změna nastavení realmu správcem: `target_realm` = měněný realm, `setting` = položka, `value` = nová hodnota"),
     ]),
 ]
 

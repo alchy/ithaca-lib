@@ -93,11 +93,25 @@ class LogEventTests(unittest.TestCase):
         for example in self.fixture["email_hint"]:
             self.assertEqual(core.email_hint(example["email"]), example["email_hint"])
 
+    def test_missing_text_field_is_empty_and_other_types_are_required(self):
+        # Pole typu text smi chybet ("" = nezname): pole pridane do katalogu nerozbije starsiho volajiciho.
+        common = {"realm": "konzole", "node": "1", "device_id": b"", "user_id": "spravce",
+                  "client_address": "203.0.113.7", "outcome": "ok", "setting": "slots_total", "value": "5"}
+        old = core.encode_event("write", common)
+        new = core.encode_event("write", dict(common, target_realm="firma"))
+        self.assertIn('"target_realm":"","setting":"slots_total","value":"5"}', old.message)
+        self.assertIn('"target_realm":"firma","setting":"slots_total","value":"5"}', new.message)
+        for missing in ("setting", "device_id"):   # vycet a id chybet nesmeji
+            fields = dict(common)
+            del fields[missing]
+            with self.assertRaises(apssh.InvalidArgumentError):
+                core.encode_event("write", fields)
+
     def test_wrong_fields_are_errors(self):
         with self.assertRaises(apssh.InvalidArgumentError):
             core.encode_event("no_such_event", {})
         with self.assertRaises(apssh.InvalidArgumentError):
-            core.encode_event("control_connecting", {"relay": "relay.example.org:443"})
+            core.encode_event("control_connecting", {"relay": "relay.example.org:443"})   # chybi cislo `attempt`
         with self.assertRaises(apssh.InvalidArgumentError):
             core.encode_event("control_connecting", {"relay": "relay.example.org:443", "attempt": 1, "password": "x"})
 

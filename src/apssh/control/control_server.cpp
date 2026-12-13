@@ -124,6 +124,7 @@ Result<std::unique_ptr<ControlServer>> ControlServer::create(const Config& confi
     secure::RelayChannelServer::Config channel;
     channel.service_private_key = server->service_private_key_;
     channel.random = config.random;
+    channel.handshake_timeout_ms = config.timing.handshake_timeout_ms;
     Result<std::unique_ptr<secure::RelayChannelServer>> created = secure::RelayChannelServer::create(channel, now_ms);
     if (!created.ok()) return created.error();
     server->channel_ = created.take();
@@ -292,7 +293,7 @@ void ControlServer::tick(uint64_t now_ms) {
 
 uint64_t ControlServer::nextWakeMs() const noexcept {
     if (closed_) return 0;
-    if (!authenticated_) return opened_ms_ + secure::kHandshakeTimeoutMs + 1;
+    if (!authenticated_) return opened_ms_ + config_.timing.handshake_timeout_ms + 1;
     uint64_t wake = std::min(last_ping_ms_ + config_.timing.ping_interval_ms,
                              last_received_ms_ + config_.timing.keepalive_timeout_ms);
     if (user_id_.empty()) wake = std::min(wake, opened_ms_ + config_.timing.unregistered_limit_ms);
@@ -963,15 +964,33 @@ Status ControlServer::completeCommand(const CommandResult& result) {
 
 // ---- Oznameni od relay -----------------------------------------------------------------------------
 
-Status ControlServer::notify(const Notification& notification) {
-    if (closed_) return badCall("connection is closed");
-    if (!hello_done_) return badCall("device has not sent hello yet");
-    if (std::holds_alternative<Bye>(notification)) return badCall("bye is sent by close()");
+// Patri oznameni stavu zarizeni na tomto spojeni (registrovane / neregistrovane)?
+bool ControlServer::notificationFits(const Notification& notification) const noexcept {
     const bool registered = !user_id_.empty();
     const bool for_unregistered = std::holds_alternative<RegisterEmailConfirmed>(notification) ||
                                   std::holds_alternative<RegisterExpired>(notification) ||
                                   std::holds_alternative<DeviceAddResult>(notification);
-    if (registered == for_unregistered) return badCall("device in this state must not get this notification");
+    return registered != for_unregistered;
+}
+
+Result<bool> ControlServer::offerNotification(const Notification& notification) {
+    if (std::holds_alternative<Bye>(notification)) return badCall("bye is sent by close()");
+    if (closed_ || !hello_done_ || !notificationFits(notification)) {
+        // Vadne oznameni je chyba volajiciho i tehdy, kdyz by se stejne neposlalo.
+        const Result<std::vector<uint8_t>> encoded = encodeNotification(notification);
+        if (!encoded.ok()) return encoded.error();
+        return false;
+    }
+    const Status status = notify(notification);
+    if (!status.ok()) return status;
+    return true;
+}
+
+Status ControlServer::notify(const Notification& notification) {
+    if (closed_) return badCall("connection is closed");
+    if (!hello_done_) return badCall("device has not sent hello yet");
+    if (std::holds_alternative<Bye>(notification)) return badCall("bye is sent by close()");
+    if (!notificationFits(notification)) return badCall("device in this state must not get this notification");
     Result<std::vector<uint8_t>> encoded = encodeNotification(notification);
     if (!encoded.ok()) return encoded.error();
 

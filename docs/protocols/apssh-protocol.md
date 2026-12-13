@@ -168,7 +168,39 @@ Chrání před relayem, který zadrží nový seznam (A6). Po úspěšných kont
 3. Kontrola 6 proti seznamu, který strana drží po kroku 2.
 4. Další rámce nesou proud bajtů SSH.
 
-Vektory: `noise-nn.json` (včetně negativních případů kontrol 1–5).
+**Kdo seznam nedostane.** Strana s vyšší verzí provede kontrolu 6 hned po zařazení svého seznamu
+k odeslání. Není-li protějšek v jejím (novějším) seznamu – typicky **odvolané zařízení** – zavře
+spojení bez odpovědi (`peer_unknown`) a zařazený seznam **neodešle**: nový seznam dostane jen
+zařízení, které v něm je. Odvolané zařízení tak z relace nezjistí, kdo je v účtu nově.
+
+**Rozdvojení** pozná ta strana, která dostane stav protějšku jako první; zavře bez odpovědi
+a druhá strana se o konci dozví jen od transportu (`closed`).
+
+### 5.5 Zavření relace a utnutí
+
+Relay (nebo kdokoli na cestě) umí spojení kdykoli přerušit. Aby příjemce rozeznal **řádný konec**
+od **utnutí** dat, končí strana relaci **zavíracím rámcem**:
+
+```
+zavírací rámec = 0x0010 ‖ značka (16 B)        šifrovaný rámec s prázdným otevřeným textem
+```
+
+- Šifruje se jako každý jiný rámec směru (čítač `n` +1, výměna klíče podle kap. 6); je to jediný
+  rámec s délkou 16.
+- Platí **jen v apssh obalu a až po ověření protějšku** (po kroku 3 kap. 5.4). Dřív, a v obalu
+  relay vždy, je rámec délky 16 chyba (`message_length`).
+- Odesílatel po něm v tomto směru **nic dalšího nepošle** a zavře transport. Data, která mu v tu
+  chvíli jdou naproti, se zahodí – aplikace, která potřebuje potvrzení, si ho nese ve svém proudu
+  (SSH má vlastní ukončení kanálu).
+- Příjemce po zavíracím rámci relaci zavře **bez odpovědi** (svůj zavírací rámec neposílá)
+  a další bajty zahodí. Konec je **řádný** (`clean = true`).
+- **Konec transportu bez zavíracího rámce je utnutí** (`clean = false`): přijatá data jsou pravá
+  (každý rámec má značku), ale proud nemusí být celý. Aplikace to nesmí vydávat za řádný konec.
+- Zavírací rámec nejde podvrhnout ani přehrát (značka, čítač); zahodit ho relay může – to je
+  právě utnutí.
+
+Vektory: `noise-nn.json` (včetně negativních případů kontrol 1–5 a zavíracího rámce
+`closing_frame`).
 
 ## 6. Rámce
 
@@ -180,7 +212,8 @@ rámec = délka (2 B, big-endian) ‖ zpráva Noise (délka bajtů)
 
 - **Handshake:** délka musí být přesně podle tabulek v kap. 4 a 5.1; jiná → zavřít (`message_length`).
 - **Šifrovaný rámec:** zpráva Noise = šifrový text ‖ značka (16 B), přidaná data prázdná.
-  Otevřený text má **1 až 65 519 B**, délka v rámci tedy 17 až 65 535; jiná → zavřít.
+  Otevřený text má **1 až 65 519 B**, délka v rámci tedy 17 až 65 535; jiná → zavřít. Jedinou
+  výjimkou je zavírací rámec apssh obalu (prázdný otevřený text, délka 16; kap. 5.5).
 - **Nonce:** čítač Noise `n` (64 bitů), pro každý směr zvlášť od 0, +1 za každý rámec; nonce
   ChaCha20-Poly1305 = 4 nulové bajty ‖ `n` jako 8 B little-endian. Čítač se nepřenáší.
 - **Chyba dešifrování** (neplatná značka) = okamžitě zavřít spojení, bez odpovědi a bez dalšího
@@ -188,7 +221,9 @@ rámec = délka (2 B, big-endian) ‖ zpráva Noise (délka bajtů)
 - **Výměna klíče (rekey):** po zpracování rámce s čítačem `n`, pro který `(n + 1) mod 65536 = 0`,
   odesílatel i příjemce nahradí klíč tohoto směru: `k = REKEY(k)` podle Noise (prvních 32 B
   z `ENCRYPT(k, 2⁶⁴−1, prázdná AD, 32 nul)`). Čítač běží dál. Nic se nesignalizuje.
-- **Časová mez:** od otevření spojení do ověření protějšku (kap. 4, 5.3) nejvýš 30 s, jinak zavřít.
+- **Časová mez:** od otevření spojení do ověření protějšku (kap. 4, 5.3) nejvýš 30 s, jinak zavřít
+  (`timeout`). U datové nohy běží od založení relace, zahrnuje tedy i čekání na druhou nohu
+  (kap. 7). Mez je vlastnost strany, ne formátu: implementace ji smí nastavit jinak (výchozí 30 s).
 - **Řídicí zpráva** (obal relay) = právě jeden rámec, proto má nejvýš 65 519 B. **Proud SSH**
   (apssh obal) se dělí do rámců libovolně.
 - **WebSocket:** bajty proudu jdou v binárních zprávách WebSocketu; hranice zpráv nenesou význam
@@ -199,13 +234,19 @@ rámec = délka (2 B, big-endian) ‖ zpráva Noise (délka bajtů)
 1. Po `connect` / `incoming_session` obě strany otevřou WebSocket
    `wss://<relay>/apssh/v1/leg/<leg_node>` – **na stejný host a port jako řídicí spojení**; adresu
    od relay klient nepřebírá, jen `leg_node`.
-2. **První binární zpráva WebSocketu** každé strany je přesně 32 B: její `session_token`. Token
-   není v URL ani v hlavičkách.
+2. **První binární zpráva WebSocketu** každé strany je přesně 32 B: její `session_token` – sám,
+   bez dalších bajtů ve stejné zprávě. Token není v URL ani v hlavičkách a do logu se nepíše.
 3. Relay tokeny spáruje a dál jen přelévá bajty mezi oběma nohama, nic nepřidává ani nečte.
    Neplatný, použitý nebo prošlý token → zavření WebSocketu s kódem **4001**; druhá noha nepřišla
    do 30 s → kód **4002**. Do spárování relay drží nejvýš 4 KiB přijatých dat.
-4. Hned za tokenem jde handshake apssh obalu (kap. 5): volající pošle zprávu 1, na nic nečeká.
-5. Zavření jedné nohy zavře druhou.
+4. Hned za tokenem jde handshake apssh obalu (kap. 5), už jako proud (kap. 6): volající pošle
+   zprávu 1 **další zprávou WebSocketu** a na nic nečeká (ani na druhou nohu – relay ji podrží);
+   cíl po tokenu čeká na zprávu 1.
+5. Zavření jedné nohy zavře druhou. Řádný konec relace od utnutí odliší zavírací rámec (kap. 5.5),
+   ne způsob zavření WebSocketu.
+6. Zařízení čeká na ověření protějšku nejvýš 30 s od založení relace (kap. 6). Kód **4001** od
+   relay znamená konec z důvodu `token_invalid`, kód **4002** `pair_timeout`; jiný konec před
+   ověřením protějšku je `closed`.
 
 Datová noha nemá obal relay; `session_token` je jen brána, zařízení prokáže až apssh obal.
 
@@ -249,7 +290,7 @@ v Pythonu, ne implementace protokolu.
 | `key-agreement-signature.json` | `key_agreement_signature`, i neplatné |
 | `noise-public.json` | veřejné vektory Noise NN a NK (cacophony) |
 | `noise-nk.json` | obal relay: handshake, ověřovací rámec, řídicí zprávy, výměna klíče |
-| `noise-nn.json` | apssh obal: handshake, ověřovací rámce, výměna stavu seznamu, data, negativní případy |
+| `noise-nn.json` | apssh obal: handshake, ověřovací rámce, výměna stavu seznamu, data, zavírací rámec, negativní případy |
 | `secret-wrap.json` | obalení tajemství, `apssh.user_key.wrapped`, negativní případy |
 | `device-list.json` | seznam zařízení verze 1–3 a pravidla přijetí |
 | `messages.json` | příklad každé řídicí zprávy, rámců L2 a veřejného API |

@@ -58,6 +58,14 @@ public:
     // Chyba: Format (delka mimo meze), VerificationFailed (neplatna znacka - sifru uz nepouzivat), Internal.
     Result<std::vector<uint8_t>> open(ByteView noise_message);
 
+    // Zaviraci ramec apssh obalu (apssh-protocol.md, kap. 5.5): sifrovany ramec s prazdnym
+    // otevrenym textem - zprava Noise je jen znacka (16 B), citac jako u kazdeho jineho ramce.
+    // Vraci cely ramec na drat (18 B). Chyba: InvalidArgument (sifra bez klice), Internal.
+    Result<std::vector<uint8_t>> sealClosing();
+    // Overi zaviraci ramec (zprava Noise presne 16 B). Chyba: Format (jina delka),
+    // VerificationFailed (neplatna znacka), Internal.
+    Status openClosing(ByteView noise_message);
+
 private:
     Status afterFrame();
 

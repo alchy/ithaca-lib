@@ -5,8 +5,8 @@ Složka `python/apssh/`. Tenká vrstva nad sdílenou knihovnou `apssh` ([`apssh_
 
 ## Účel
 
-- **`apssh.core`** – klíče zařízení, otisky, párovací kód, čtení seznamu zařízení, kodér logu
-  a automat zařízení `ControlClient`.
+- **`apssh.core`** – klíče zařízení, otisky, párovací kód, čtení seznamu zařízení, kodér logu,
+  automat zařízení `ControlClient` a relace mezi zařízeními `DeviceSession`.
 - **`apssh.server`** – jádro protokolu pro `apssh-relay`: `ControlServer` (jedno řídicí spojení),
   tovární `create_relay_core`, pomocná `result()`.
 - Výjimky `apssh.ApsshError` a podtřídy.
@@ -45,6 +45,12 @@ PYTHONPATH=python APSSH_LIBRARY=build-linux/apssh/libapssh.so python3 -c "import
 - Chyba jádra = výjimka `ApsshError` s poli `code`, `name` (`"InvalidArgument"`), `message`;
   podtřídy `InvalidArgumentError`, `FormatError`, `VerificationFailedError`, `InternalError`.
 - Čas se předává (`now_ms`); balíček nemá hodiny, síť ani vlákna.
+- **Čas záznamu logu** (`entry.timestamp_us` z `take_log()`) je čas předaný voláním, při kterém
+  záznam vznikl (`now_ms × 1000`), ne systémové hodiny; volání bez času nese poslední čas, který
+  objekt dostal.
+- Id v událostech jsou `bytes` (`pairing_id`, `session_id`, `peer_device_id`, …). U
+  `hello_completed` je id rozpracované operace v poli **`pending_id`** (`bytes`, `b""` = žádná);
+  starší `pending.id` zůstává hex text.
 
 ## `apssh.core`
 
@@ -55,7 +61,52 @@ PYTHONPATH=python APSSH_LIBRARY=build-linux/apssh/libapssh.so python3 -c "import
 | `fingerprint(role, key)`, `fingerprint_text(value, form)`, `pairing_code(signing_key, user_public_key)` | otisky a párovací kód |
 | `describe_device_list(signed_device_list)` | obsah seznamu **bez ověření podpisu** |
 | `encode_event(event, fields)`, `relay_line(...)`, `email_hint(email)`, `event_catalog()` | log podle katalogu |
-| `ControlClient(config, keys, now_ms)` | automat zařízení: `receive`, `take_output`, `tick`, `next_wake_ms`, `transport_closed`, `close`, `take_events`, `take_log`, `take_wire_messages`, `state`, operace `start_registration`, `confirm_registration`, `cancel_registration`, `start_device_add`, `confirm_device_add`, `confirm_pairing_code`, `discard_device_add`, `approve_device_add`, `reject_device_add`, `connect`, `send_hello` |
+| `ControlClient(config, keys, now_ms)` | automat zařízení: `receive`, `take_output`, `tick`, `next_wake_ms`, `transport_closed`, `close`, `take_events`, `take_log`, `take_wire_messages`, `state`, operace `start_registration`, `confirm_registration`, `cancel_registration`, `start_device_add`, `confirm_device_add`, `confirm_pairing_code`, `discard_device_add(now_ms=None)`, `approve_device_add`, `reject_device_add`, `connect`, `send_hello`, `open_session(event, now_ms)`, `accept_peer_device_list(signed_device_list, now_ms)` |
+| `DeviceSession(config, keys, now_ms)` | relace mezi zařízeními nad datovou nohou: `take_output`, `receive`, `tick`, `next_wake_ms`, `transport_closed`, `send`, `take_received`, `close`, `take_events`, `take_log`, `state`; obvykle vzniká z `ControlClient.open_session` |
+
+### Od `connect` k datům
+
+Obě strany dělají totéž, liší se jen událostí, ze které relaci založí. Síť (WebSocket nohy
+`wss://<relay>/apssh/v1/leg/<leg_node>`) patří volajícímu; `leg` níže je jeho objekt.
+
+```python
+import apssh.core as core
+
+# Volající: žádost o spojení na řídicím spojení.
+client.connect(target_device_id, "apssh", now_ms)
+# … bajty řídicího spojení oběma směry …
+for event in client.take_events():
+    if event.event in ("connect_accepted", "incoming_session_received"):   # cíl dostane tu druhou
+        session = client.open_session(event, now_ms)       # role, token, protějšek, účet a seznam
+        leg = open_leg(event.leg_node)                      # WebSocket na stejný host jako řídicí spojení
+
+leg.send(session.take_output())          # první výstup = přesně 32 B tokenu: první binární zpráva nohy
+while True:
+    data = session.take_output()         # další výstupy jsou proud
+    if data:
+        leg.send(data)
+    session.receive(leg.read(), now_ms)  # VerificationFailedError / FormatError = relace skončila
+    session.tick(now_ms)                 # nejpozději v session.next_wake_ms() (0 = žádná mez)
+    for event in session.take_events():
+        if event.event == "session_opened":            # protějšek je ověřený člen seznamu
+            session.send(b"prvni bajty aplikace")
+        elif event.event == "device_list_changed":     # protějšek doručil novější seznam: uložit a předat dál
+            client.accept_peer_device_list(event.signed_device_list, now_ms)
+        elif event.event == "session_failed":          # event.reason: peer_unknown, decrypt_failed, timeout, closed, …
+            leg.close()
+        elif event.event == "session_closed":          # event.clean == False: utnutí, ne řádný konec
+            leg.close()
+    received = session.take_received()   # ověřená data protějšku
+
+session.close()                          # řádný konec: zavírací rámec
+leg.send(session.take_output())
+leg.close()
+```
+
+- Když noha skončí, řekni to relaci: `session.transport_closed("peer" | "network" | "protocol")`,
+  kód zavření 4001 = `"token_invalid"`, 4002 = `"pair_timeout"`.
+- `session.send` jde až po `session_opened`; dřív je to `InvalidArgumentError`.
+- Relace na `ControlClient` nezávisí (vlastní kopie seznamu) a smí běžet na jiném vlákně.
 
 ## `apssh.server` – rozhraní pro relay
 
@@ -86,10 +137,11 @@ for entry in connection.take_log():                      # události už zakódo
 | `receive(data, now_ms)` / `take_output()` | bajty ze sítě a do sítě |
 | `take_commands()` | seznam `Command` (`id`, `awaits_result`, `command`, pole příkazu) |
 | `complete(command_id, result, now_ms)` | výsledek příkazu; `apssh.server.result(status, **pole)` |
-| `notify(notification)` | oznámení zařízení: `{"type": …, pole zprávy}` |
+| `notify(notification)` | oznámení zařízení: `{"type": …, pole zprávy}`; spojení, kterému oznámení nepatří, je výjimka |
+| `offer_notification(notification)` | totéž, ale vrací `True` / `False` (odesláno / spojení ho teď nepřijímá: před `hello`, po konci, jiný stav zařízení); výjimkou zůstává jen vadné oznámení. Pro rozesílání více spojením |
 | `close(reason)` | `bye` (`shutdown` · `replaced` · `revoked`) a konec |
 | `tick(now_ms)`, `next_wake_ms()` | časové meze; relay volá `tick` nejpozději v `next_wake_ms()` |
-| `transport_closed(reason)` | WebSocket skončil (`peer` · `network`) |
+| `transport_closed(reason)` | WebSocket skončil (`peer` · `network` · `protocol` = transport porušil protokol, např. textová zpráva; v auditu `protocol_error`) |
 | `state()` | `closed`, `close_reason`, `authenticated`, `hello_done`, `device_state`, `device_id`, `device_signing_key`, `realm`, `user_id`, `device_info` |
 | `take_log()`, `take_wire_messages()` | záznamy logu; otevřené zprávy (jen testy) |
 
@@ -128,7 +180,23 @@ v seznamu účtu a není to volající.
 [katalogu zpráv](../protocols/apssh-messages.md), bajty jako `bytes`, seznam jako bajty
 `signed_device_list`. Typy: `register_email_confirmed`, `register_expired`, `device_add_pending`,
 `device_add_result`, `device_add_resolved`, `incoming_session`, `device_list_update`,
-`devices_status`. Jádro odmítne oznámení před `hello` a oznámení, které stavu zařízení nepatří.
+`devices_status`. Jádro odmítne oznámení před `hello` a oznámení, které stavu zařízení nepatří
+(`notify` výjimkou, `offer_notification` hodnotou `False`).
+
+### Co relay nemusí testovat
+
+Odpovědi `invalid` a `not_allowed` na `connect` (cíl je volající sám, cíl mimo seznam účtu)
+vyrábí jádro dřív, než vydá příkaz `open_session`; kryjí je testy knihovny
+(`test_apssh_control_server`, tok `connect` v `test_flows.py`). Stejně tak tabulku oprávnění
+zpráv podle stavu zařízení. Relay testuje jen své vyřízení příkazu (`not_allowed` pro roli
+`client`, `peer_offline`).
+
+### Nastavení času a logu
+
+- `config["timing"]` (`ControlServer` i `ControlClient`): `ping_interval_ms`,
+  `keepalive_timeout_ms`, `unregistered_limit_ms`, `handshake_timeout_ms` (výchozí 30 000).
+- `apssh.core.encode_event`: pole typu text smí chybět (zakóduje se `""`). Auditní událost
+  `write` má pole `target_realm` (měněný realm), `setting` (položka) a `value` (nová hodnota).
 
 ### Co z dřívějšího návrhu `relay/apssh_relay/core_api.py` odpadá
 
@@ -143,8 +211,9 @@ Test CTest **`test_apssh_python`** (`python/tests/apssh_api/`, unittest):
 
 | Soubor | Co ověřuje |
 |---|---|
-| `test_flows.py` | registrace, přidání zařízení a spojení: `ControlClient` proti `ControlServer` v paměti s malým relay v Pythonu (`flow_relay.py`); bajty každé zprávy a log zařízení i relay se rovnají `control-flows.json`; operace neskončí bez výsledku relay |
-| `test_api.py` | seznam funkcí `apssh_c.h` = funkce v knihovně = funkce, které balíček používá; všech 92 událostí logu a řádky relay proti `log-events.json`; klíče, otisky, seznam zařízení, výjimky |
+| `test_flows.py` | **všech 11 toků** `control-flows.json` (registrace, reset, vypršení, zrušení, mez, přidání schválené / odmítnuté / vypršelé, dva počítače a `stale_list`, spojení, `pending` po výpadku): `ControlClient` proti `ControlServer` v paměti s malým relay v Pythonu (`flow_relay.py`); bajty každé zprávy a log zařízení i relay se rovnají vektoru; operace neskončí bez výsledku relay; čas záznamu logu, `offer_notification`, `discard_device_add(now_ms)`, důvod `protocol` |
+| `test_session.py` | celý řetěz registrace dvou zařízení → přidání druhého → `connect` → `incoming_session` → dvě `DeviceSession` přes hloupou rouru → 1 MiB každým směrem → řádné zavření; novější seznam v obalu; zařízení mimo seznam, změněný a přehraný bajt, špatný token, časová mez, utnutí |
+| `test_api.py` | seznam funkcí `apssh_c.h` = funkce v knihovně = funkce, které balíček používá; všech 93 událostí logu a řádky relay proti `log-events.json`; chybějící textové pole; klíče, otisky, seznam zařízení, výjimky |
 
 Test spouští `python/tests/run_with_python.py`, který hledá interpret s balíčkem `cffi`
 (`ITHACA_PYTHON`, `.venv` v kořeni, interpret CTestu). **Když `cffi` chybí, test se přeskočí

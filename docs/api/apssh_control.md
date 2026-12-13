@@ -17,7 +17,10 @@ předává, náhoda jde portem `RandomSource`) a dává:
 - **`ControlClient`** – automat zařízení nad `secure::RelayChannelClient`: operace aplikace
   dovnitř, typované události ven,
 - **`ControlServer`** – automat jednoho spojení na straně relay nad `secure::RelayChannelServer`:
-  vydává **typované příkazy** a přijímá **typované výsledky**.
+  vydává **typované příkazy** a přijímá **typované výsledky**,
+- **`DeviceSession`** – relace mezi dvěma zařízeními nad datovou nohou po `connect` /
+  `incoming_session`: token nohy, apssh obal (`secure::DeviceChannel`), proud šifrovaných dat
+  a řádné zavření. Relay z ní vidí jen šifru.
 
 ### Dělení práce knihovna × relay
 
@@ -55,10 +58,11 @@ ve stavu `waiting_account_init` od relay). Výsledek, který k příkazu nepatř
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/apssh/control/common.h` | `CloseReason`, `closeReasonName`, `ControlTiming` (ping 25 s, mrtvé spojení 60 s, neregistrované nejvýš 35 min), `WireMessage` |
+| `ithaca/apssh/control/common.h` | `CloseReason` (včetně `ProtocolViolation`, `TokenInvalid`, `PairTimeout`), `closeReasonName`, `ControlTiming` (ping 25 s, mrtvé spojení 60 s, neregistrované nejvýš 35 min, handshake 30 s – `handshake_timeout_ms`), `WireMessage` |
 | `ithaca/apssh/control/messages.h` | typy všech zpráv (`Hello`, `Register`, `DeviceAddPending`, `Connect`, …), `DeviceInfo`, `Pending`, `ProtocolError`, kodéry a dekodéry požadavků, výsledků, chyb a oznámení, jména výčtů |
 | `ithaca/apssh/control/control_client.h` | `ControlClient`, `ClientAccount`, události `ClientEvent` |
 | `ithaca/apssh/control/control_server.h` | `ControlServer`, příkazy `ServerCommand`, `CommandStatus`, `CommandResult`, `ServerAccount` |
+| `ithaca/apssh/control/device_session.h` | `DeviceSession`, `SessionRole`, události `SessionEvent` |
 
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
 
@@ -70,12 +74,14 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 |---|---|
 | `create(config, now_ms)` | klíč služby, klíče zařízení, realm, `device_info`, případně účet z disku (`ClientAccount`) |
 | `receive` / `takeOutput` | bajty ze sítě a do sítě |
-| `tick(now_ms)`, `nextWakeMs()` | `ping` každých 25 s, 60 s bez zprávy = konec; mez handshaku 30 s |
-| `transportClosed(reason)`, `close()` | konec transportu; `close()` pošle `bye` |
+| `tick(now_ms)`, `nextWakeMs()` | `ping` každých 25 s, 60 s bez zprávy = konec; mez handshaku 30 s (`timing.handshake_timeout_ms`) |
+| `transportClosed(reason)`, `close()` | konec transportu (`Peer`, `Network`, nebo `ProtocolViolation` = transport porušil protokol, např. textová zpráva WebSocketu; v logu `protocol_error`); `close()` pošle `bye` |
 | `startRegistration`, `confirmRegistration`, `cancelRegistration` | registrace (R1); po správném kódu automat sám vyrobí uživatelský klíč, první seznam a obalí klíč pro toto zařízení |
-| `startDeviceAdd`, `confirmDeviceAdd`, `confirmPairingCode`, `discardDeviceAdd` | nové zařízení (R2); výsledek přijme až po potvrzení párovacího kódu |
+| `startDeviceAdd`, `confirmDeviceAdd`, `confirmPairingCode`, `discardDeviceAdd` | nové zařízení (R2); výsledek přijme až po potvrzení párovacího kódu. `discardDeviceAdd(now_ms)` je přetížení s časem volání (pro časové meze a log); varianta bez času zůstává |
 | `approveDeviceAdd`, `rejectDeviceAdd` | počítač účtu rozhoduje o žádosti; podpis nové verze seznamu a obalení klíče dělá automat |
 | `connect(target, application)` | žádost o spojení; cíl musí být v drženém seznamu a nesmí to být toto zařízení |
+| `sessionConfig(event)`, `openSession(event, now_ms)` | z `ConnectAccepted` nebo `IncomingSessionReceived` dá konfiguraci relace, resp. rovnou `DeviceSession` (role, token, protějšek, účet a držený seznam) |
+| `acceptPeerDeviceList(list, now_ms)` | novější seznam, který relace dostala od protějšku (`SessionDeviceListChanged`); projde pravidly přijetí jako každý jiný a ohlásí se `DeviceListChanged` |
 | `sendHello` | nové `hello` na stejném spojení (po dokončeném přidání) |
 | `takeEvents()` | co se stalo a co má vrstva nad automatem uložit |
 
@@ -91,6 +97,11 @@ nového zařízení, počítá párovací kód, seznam přijímá jen podle prav
 uživatelským klíčem a uživatelský klíč přijme jen tehdy, když jeho veřejná část sedí s klíčem,
 ze kterého počítal potvrzený párovací kód. Automat nic neukládá – co zapsat na disk, nese událost.
 
+Odpovědi relay `invalid` a `not_allowed` na `connect` (cíl je volající sám, cíl mimo účet, cíl
+s rolí `client`) vyrábí `ControlServer`, ne kód relay; kryje je `test_apssh_control_server`
+(„connect to self is invalid, outside the account not allowed“) a tok `connect`. Relay je testovat
+znovu nemusí – stačí mu test, že příkaz `OpenSession` vyřizuje správně.
+
 ### `ControlServer` (relay)
 
 | Volání | Význam |
@@ -99,10 +110,33 @@ ze kterého počítal potvrzený párovací kód. Automat nic neukládá – co 
 | `receive` / `takeOutput` | bajty ze sítě a do sítě |
 | `takeCommands()` | příkazy pro relay |
 | `complete(id, result, now_ms)` | výsledek příkazu s `awaits_result` |
-| `notify(notification)` | oznámení zařízení (od jiného spojení nebo ze stránky); jen po `hello` a jen to, co stavu zařízení patří |
+| `notify(notification)` | oznámení zařízení (od jiného spojení nebo ze stránky); jen po `hello` a jen to, co stavu zařízení patří – jinak chyba |
+| `offerNotification(notification)` | totéž, ale vrací `Result<bool>`: `false` = spojení oznámení teď nepřijímá (před `hello`, po konci, jiný stav zařízení) a **nic se neposlalo ani nezapsalo**; chybou zůstává jen oznámení vadné samo o sobě. Pro rozesílání více spojením bez zachytávání chyb |
 | `close(reason)` | `bye` s důvodem `shutdown` · `replaced` · `revoked` a konec |
-| `tick`, `nextWakeMs`, `transportClosed` | časové meze (handshake 30 s, 60 s bez zprávy, neregistrované 35 min) |
+| `tick`, `nextWakeMs`, `transportClosed` | časové meze (handshake 30 s – `timing.handshake_timeout_ms`, 60 s bez zprávy, neregistrované 35 min); `transportClosed(ProtocolViolation)` zapíše `disconnect` s důvodem `protocol_error` |
 | `deviceState()`, `deviceId()`, `userId()`, `realm()`, `deviceInfo()`, … | co automat o spojení ví |
+
+### `DeviceSession` (relace mezi zařízeními)
+
+Jedna relace = jedna datová noha jednoho zařízení ([apssh-protocol.md](../protocols/apssh-protocol.md),
+kap. 5–7). Bez I/O: vrstva nad ní otevře WebSocket nohy a přelévá bajty.
+
+| Volání | Význam |
+|---|---|
+| `create(config, now_ms)` | role (`Caller` / `Target`), `session_id`, `session_token`, `peer_device_id`, `leg_node`, klíče zařízení, účet a podepsaný seznam (relace si z něj založí **vlastního** držitele seznamu), nebo ukazatel na cizího `DeviceListKeeper`; `handshake_timeout_ms` (výchozí 30 s). Obvykle přes `ControlClient::openSession` |
+| `takeOutput()` | **první volání vrátí přesně 32 B tokenu** (první binární zpráva WebSocketu nohy), další už proud (hranice nenesou význam) |
+| `receive(bytes, now_ms)` | bajty z nohy; po konci relace se zahazují bez chyby |
+| `tick(now_ms)`, `nextWakeMs()` | mez na ověření protějšku, běží od `create` (zahrnuje čekání na druhou nohu) |
+| `transportClosed(reason)` | konec WebSocketu: `Peer`, `Network`, `ProtocolViolation`, `TokenInvalid` (kód 4001), `PairTimeout` (kód 4002) |
+| `send(bytes)` / `takeReceived()` | data aplikace; `send` až ve stavu `Open`, dělení do rámců po 65 519 B a výměnu klíče po 65 536 rámcích dělá relace |
+| `close()` | řádný konec: zavírací rámec (kap. 5.5), pak už jen `takeOutput()` a zavřít transport |
+| `takeEvents()` | `SessionOpened{peer_device_id}` – protějšek je ověřený člen seznamu; `SessionFailed{failure, transport_reason}` – obal se neotevřel (`handshake_failure` z katalogu); `SessionClosed{reason, clean}` – konec otevřené relace, `clean = false` je utnutí nebo chyba; `SessionDeviceListChanged{signed_device_list, version}` – protějšek doručil novější seznam |
+| `state()`, `role()`, `peerDeviceId()`, `deviceList()`, `bytesSent()`, `bytesReceived()`, … | co relace ví |
+
+Relace ověřuje vše sama (zákon 2): podpisy handshaku, verze protokolu, stav seznamu a členství
+protějšku v seznamu, který drží **po** výměně. Token se po vyzvednutí z paměti maže a do logu se
+nepíše. Seznam přijatý v relaci patří uložit a předat automatu řídicího spojení
+(`acceptPeerDeviceList`).
 
 ### Příkazy a výsledky
 
@@ -137,7 +171,13 @@ v auditu hlásí jako `totp` u kódů, jinak jako mez podle adresy.
 stopu spojení (`connect`, `disconnect`, `register`, `device_add`, `device_added`,
 `device_list_stored`, `device_list_refused`, `account_created`, `account_reset`, `session_open`,
 `email_failed`). Události, které nevznikají na spojení, píše relay sám kodérem
-[`apssh_events`](apssh_events.md). Tajemství, kódy ani tokeny v logu nejsou.
+[`apssh_events`](apssh_events.md). `DeviceSession` píše `e2e_handshake_started`,
+`e2e_handshake_completed` / `e2e_handshake_failed`, `device_list_state_exchanged`,
+`device_list_accepted` / `device_list_rejected` a `e2e_closed`. Tajemství, kódy ani tokeny v logu
+nejsou.
+
+Čas záznamu určuje logger, který automat dostal (`config.logger`). C API a Python dávají
+záznamům čas předaný voláním (`now_ms`), viz [apssh_c.md](apssh_c.md).
 
 ## Příklad
 
@@ -174,8 +214,9 @@ device->startRegistration("tomas@firma.cz", now_ms);
 |---|---|
 | `test_apssh_control_messages` | kodek proti `messages.json` bajt po bajtu oběma směry (12 požadavků, 11 výsledků, 12 oznámení, 3 chyby); přísnost: klíč navíc, chybějící pole, meze, nekanonický tvar |
 | `test_apssh_control_flows` | `ControlClient` proti `ControlServer` v paměti s malým úložištěm; **11 toků** z `control-flows.json`: bajty každé zprávy a posloupnost logu zařízení i relay (registrace, reset, vypršení, zrušení, mez, přidání schválené / odmítnuté / vypršelé, dva počítače a `stale_list`, spojení, `pending` po výpadku) |
-| `test_apssh_control_server` | automat relay proti „surovému“ zařízení: tabulka oprávnění, `account_init` bez kódu, `connect` na sebe a mimo seznam, výsledek, který k příkazu nepatří, fronta požadavků, časové meze, `bye` |
-| `test_apssh_control_client` | automat zařízení proti nepoctivému relay: podvržený dohodový klíč, cizí seznam, odpověď bez požadavku, neznámé oznámení, keepalive |
+| `test_apssh_control_server` | automat relay proti „surovému“ zařízení: tabulka oprávnění, `account_init` bez kódu, `connect` na sebe a mimo seznam, výsledek, který k příkazu nepatří, fronta požadavků, časové meze (i nastavená mez handshaku), `bye`, `offerNotification`, konec transportu `protocol_error` |
+| `test_apssh_control_client` | automat zařízení proti nepoctivému relay: podvržený dohodový klíč, cizí seznam, obalený klíč, který není klíčem účtu (`unwrap_failed`, `user_key_mismatch`), odpověď bez požadavku, neznámé oznámení, keepalive |
+| `test_apssh_control_device_session` | dvě relace proti sobě přes „hloupou rouru“: token jako první zpráva, 1 MiB oběma směry, roura vidí jen šifru, výměna klíče, řádné zavření × utnutí; zařízení mimo seznam, cizí účet, odvolané zařízení (nedostane nový seznam), novější seznam v obalu, rozdvojení, změněný a přehraný bajt, špatný token, kódy 4001 / 4002, časová mez; založení z `ControlClient` |
 | `test_apssh_control_example` | příklad z této stránky |
 
 Vektory toků generuje nezávislá implementace v Pythonu (`tools/apssh/apssh_flows.py`, součást
@@ -196,5 +237,7 @@ Vektory toků generuje nezávislá implementace v Pythonu (`tools/apssh/apssh_fl
 - Pole `device_list` drží zprávy jako bajty obalu; kodek ověřuje tvar obalu, obsah seznamu
   ověřují pravidla přijetí v automatu.
 - Schránka zpráv, přítomnost podle aplikací, pozvánky a kontakty (řezy R5–R8).
-- Skutečná síť (WebSocket přes TLS) a obnova spojení – vrstva L1; datová noha a apssh obal mezi
-  zařízeními po `connect` – `apssh_secure::DeviceChannel`, zatím bez napojení na L5.
+- Skutečná síť (WebSocket přes TLS) a obnova spojení – vrstva L1. `DeviceSession` dává bajty
+  datové nohy, soket neotvírá.
+- SSH nad relací (L3): relace přenáší neprůhledný proud bajtů.
+- Polouzavření relace: zavírací rámec končí oba směry najednou, data jdoucí naproti se zahodí.

@@ -1,12 +1,14 @@
 // @component apssh_c
-// @purpose   Implementace plocheho C API: nepruhledne objekty nad ControlClient a ControlServer, prevod chyb na kody, log do fronty objektu.
+// @purpose   Implementace plocheho C API: nepruhledne objekty nad ControlClient, ControlServer a DeviceSession, prevod chyb na kody, log do fronty objektu.
 // @depends   crypto, log, apssh_codec, apssh_events, apssh_secure, apssh_identity, apssh_control
 // @thread    any
 //
 // Log: jadro pise do jednoho sdileneho loggeru procesu (bez konzole a souboru). Jeho odberatel
 // zaznam ulozi do fronty objektu, nad kterym prave bezi volani C API na tomto vlakne (ukazatel v
 // thread_local); mimo volani se zaznamy zahazuji. Logger::logFull dorucuje odberatelum na
-// volajicim vlakne, takze poradi zaznamu = poradi kroku protokolu.
+// volajicim vlakne, takze poradi zaznamu = poradi kroku protokolu. Cas zaznamu neni ze systemovych
+// hodin: je to cas posledniho volani nad objektem, ktere cas predalo (now_ms), aby byl log
+// deterministicky i v case.
 #include <ithaca/apssh/apssh_c.h>
 
 #include "json_values.h"
@@ -59,6 +61,7 @@ struct LogRecord {
 
 thread_local std::string             t_last_error;
 thread_local std::vector<LogRecord>* t_log_sink = nullptr;
+thread_local uint64_t                t_log_time_ms = 0;   // cas predany volanim, pod kterym zaznam vznika
 
 // Sdileny logger procesu. Zamerne se nikdy nerusi: ma vlastni vlakno a jeho ukonceni pri
 // uvolnovani sdilene knihovny by na Windows uvizlo.
@@ -69,7 +72,8 @@ log::Logger& sharedLogger() {
         created->setMinSeverity(log::Severity::Debug);
         created->addSubscriber([](const log::LogEntry& entry) {
             if (t_log_sink != nullptr) {
-                t_log_sink->push_back({entry.timestamp_us, entry.topic, log::severity_to_string(entry.sev), entry.message});
+                t_log_sink->push_back({static_cast<long long>(t_log_time_ms * 1000), entry.topic,
+                                       log::severity_to_string(entry.sev), entry.message});
             }
         });
         return created;
@@ -80,13 +84,20 @@ log::Logger& sharedLogger() {
 // Po dobu volani smeruje zaznamy logu do fronty objektu.
 class LogScope {
 public:
-    explicit LogScope(std::vector<LogRecord>* sink) : previous_(t_log_sink) { t_log_sink = sink; }
-    ~LogScope() { t_log_sink = previous_; }
+    LogScope(std::vector<LogRecord>* sink, uint64_t time_ms) : previous_(t_log_sink), previous_time_ms_(t_log_time_ms) {
+        t_log_sink = sink;
+        t_log_time_ms = time_ms;
+    }
+    ~LogScope() {
+        t_log_sink = previous_;
+        t_log_time_ms = previous_time_ms_;
+    }
     LogScope(const LogScope&) = delete;
     LogScope& operator=(const LogScope&) = delete;
 
 private:
     std::vector<LogRecord>* previous_;
+    uint64_t                previous_time_ms_;
 };
 
 Error invalid(const char* message) { return makeError(ErrorCode::InvalidArgument, message); }
@@ -205,16 +216,26 @@ struct apssh_device_keys {
     std::unique_ptr<crypto::SoftwareDeviceKeys> keys;
 };
 
+// `now_ms` = cas posledniho volani, ktere cas predalo; nesou ho zaznamy logu.
 struct apssh_client {
     std::unique_ptr<secure::QueuedRandomSource> random;
     std::unique_ptr<control::ControlClient>     client;
     std::vector<LogRecord>                      log;
+    uint64_t                                    now_ms = 0;
 };
 
 struct apssh_server {
     std::unique_ptr<secure::QueuedRandomSource> random;
     std::unique_ptr<control::ControlServer>     server;
     std::vector<LogRecord>                      log;
+    uint64_t                                    now_ms = 0;
+};
+
+struct apssh_session {
+    std::unique_ptr<secure::QueuedRandomSource> random;
+    std::unique_ptr<control::DeviceSession>     session;
+    std::vector<LogRecord>                      log;
+    uint64_t                                    now_ms = 0;
 };
 
 namespace {
@@ -224,18 +245,66 @@ template <typename Body>
 int32_t onClient(apssh_client* client, Body&& body) noexcept {
     return guarded([&]() -> Status {
         if (client == nullptr) return invalid("client is NULL");
-        const LogScope scope(&client->log);
+        const LogScope scope(&client->log, client->now_ms);
         return body(*client->client);
     });
+}
+
+// Operace, ktera predava cas: zapamatuje si ho pro zaznamy logu.
+template <typename Body>
+int32_t onClientAt(apssh_client* client, uint64_t now_ms, Body&& body) noexcept {
+    if (client != nullptr) client->now_ms = now_ms;
+    return onClient(client, std::forward<Body>(body));
 }
 
 template <typename Body>
 int32_t onServer(apssh_server* server, Body&& body) noexcept {
     return guarded([&]() -> Status {
         if (server == nullptr) return invalid("server is NULL");
-        const LogScope scope(&server->log);
+        const LogScope scope(&server->log, server->now_ms);
         return body(*server->server);
     });
+}
+
+template <typename Body>
+int32_t onServerAt(apssh_server* server, uint64_t now_ms, Body&& body) noexcept {
+    if (server != nullptr) server->now_ms = now_ms;
+    return onServer(server, std::forward<Body>(body));
+}
+
+template <typename Body>
+int32_t onSession(apssh_session* session, Body&& body) noexcept {
+    return guarded([&]() -> Status {
+        if (session == nullptr) return invalid("session is NULL");
+        const LogScope scope(&session->log, session->now_ms);
+        return body(*session->session);
+    });
+}
+
+template <typename Body>
+int32_t onSessionAt(apssh_session* session, uint64_t now_ms, Body&& body) noexcept {
+    if (session != nullptr) session->now_ms = now_ms;
+    return onSession(session, std::forward<Body>(body));
+}
+
+Json sessionStateJson(const control::DeviceSession& session) {
+    const char* state = "closed";
+    switch (session.state()) {
+        case control::DeviceSession::State::Handshake: state = "handshake"; break;
+        case control::DeviceSession::State::Open:      state = "open"; break;
+        case control::DeviceSession::State::Closed:    state = "closed"; break;
+    }
+    const identity::DeviceListKeeper& keeper = session.deviceList();
+    return Json{{"state", state},
+                {"role", control::sessionRoleName(session.role())},
+                {"session_id", hexOf(session.sessionId())},
+                {"leg_node", session.legNode()},
+                {"device_id", hexOf(session.deviceId())},
+                {"peer_device_id", hexOf(session.peerDeviceId())},
+                {"device_list_version", keeper.hasList() ? keeper.list().version : 0},
+                {"signed_device_list", keeper.hasList() ? hexOf(keeper.signedList()) : std::string()},
+                {"bytes_sent", session.bytesSent()},
+                {"bytes_received", session.bytesReceived()}};
 }
 
 }  // namespace
@@ -435,6 +504,9 @@ int32_t apssh_event_encode(const char* event_name, const uint8_t* fields_json, s
             const char* name = field.value().name;
             switch (field.value().type) {
                 case events::FieldType::Text:
+                    // Chybejici text = "": pole pridane do katalogu nerozbije starsiho volajiciho.
+                    fields.push_back(events::Field::text(reader.textOr(name, "")));
+                    break;
                 case events::FieldType::Enum:
                     fields.push_back(events::Field::text(reader.text(name)));
                     break;
@@ -556,7 +628,8 @@ int32_t apssh_client_create(const uint8_t* config_json, size_t config_size, cons
         config.timing = common.timing;
         config.record_messages = common.record_messages;
 
-        const LogScope scope(&handle->log);
+        handle->now_ms = now_ms;
+        const LogScope scope(&handle->log, now_ms);
         Result<std::unique_ptr<control::ControlClient>> created = control::ControlClient::create(config, now_ms);
         if (!created.ok()) return created.error();
         handle->client = created.take();
@@ -568,7 +641,7 @@ int32_t apssh_client_create(const uint8_t* config_json, size_t config_size, cons
 void apssh_client_free(apssh_client* client) { delete client; }
 
 int32_t apssh_client_receive(apssh_client* client, const uint8_t* data, size_t size, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) { return automaton.receive(view(data, size), now_ms); });
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.receive(view(data, size), now_ms); });
 }
 
 int32_t apssh_client_take_output(apssh_client* client, apssh_buffer* out_data) {
@@ -577,7 +650,7 @@ int32_t apssh_client_take_output(apssh_client* client, apssh_buffer* out_data) {
 }
 
 int32_t apssh_client_tick(apssh_client* client, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) {
         automaton.tick(now_ms);
         return okStatus();
     });
@@ -665,47 +738,51 @@ int32_t apssh_client_push_random(apssh_client* client, const uint8_t* data, size
 }
 
 int32_t apssh_client_start_registration(apssh_client* client, const char* email, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) -> Status {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
         if (email == nullptr) return invalid("email is NULL");
         return automaton.startRegistration(email, now_ms);
     });
 }
 
 int32_t apssh_client_confirm_registration(apssh_client* client, const char* totp_code, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) -> Status {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
         if (totp_code == nullptr) return invalid("totp_code is NULL");
         return automaton.confirmRegistration(totp_code, now_ms);
     });
 }
 
 int32_t apssh_client_cancel_registration(apssh_client* client, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) { return automaton.cancelRegistration(now_ms); });
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.cancelRegistration(now_ms); });
 }
 
 int32_t apssh_client_start_device_add(apssh_client* client, const char* email, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) -> Status {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
         if (email == nullptr) return invalid("email is NULL");
         return automaton.startDeviceAdd(email, now_ms);
     });
 }
 
 int32_t apssh_client_confirm_device_add(apssh_client* client, const char* totp_code, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) -> Status {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
         if (totp_code == nullptr) return invalid("totp_code is NULL");
         return automaton.confirmDeviceAdd(totp_code, now_ms);
     });
 }
 
 int32_t apssh_client_confirm_pairing_code(apssh_client* client, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) { return automaton.confirmPairingCode(now_ms); });
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.confirmPairingCode(now_ms); });
 }
 
 int32_t apssh_client_discard_device_add(apssh_client* client) {
     return onClient(client, [&](control::ControlClient& automaton) { return automaton.discardDeviceAdd(); });
 }
 
+int32_t apssh_client_discard_device_add_at(apssh_client* client, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.discardDeviceAdd(now_ms); });
+}
+
 int32_t apssh_client_approve_device_add(apssh_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) -> Status {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
         const auto id = fixedArray<16>(pairing_id, size, "pairing_id");
         if (!id.ok()) return id.error();
         return automaton.approveDeviceAdd(id.value(), now_ms);
@@ -713,7 +790,7 @@ int32_t apssh_client_approve_device_add(apssh_client* client, const uint8_t* pai
 }
 
 int32_t apssh_client_reject_device_add(apssh_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) -> Status {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
         const auto id = fixedArray<16>(pairing_id, size, "pairing_id");
         if (!id.ok()) return id.error();
         return automaton.rejectDeviceAdd(id.value(), now_ms);
@@ -722,7 +799,7 @@ int32_t apssh_client_reject_device_add(apssh_client* client, const uint8_t* pair
 
 int32_t apssh_client_connect(apssh_client* client, const uint8_t* target_device_id, size_t size, const char* application,
                              uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) -> Status {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
         if (application == nullptr) return invalid("application is NULL");
         const auto target = fixedArray<32>(target_device_id, size, "target_device_id");
         if (!target.ok()) return target.error();
@@ -731,7 +808,215 @@ int32_t apssh_client_connect(apssh_client* client, const uint8_t* target_device_
 }
 
 int32_t apssh_client_send_hello(apssh_client* client, uint64_t now_ms) {
-    return onClient(client, [&](control::ControlClient& automaton) { return automaton.sendHello(now_ms); });
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.sendHello(now_ms); });
+}
+
+int32_t apssh_client_open_session(apssh_client* client, const uint8_t* event_json, size_t event_size, uint64_t now_ms,
+                                  apssh_session** out_session) {
+    return guarded([&]() -> Status {
+        if (out_session == nullptr) return invalid("out_session is NULL");
+        *out_session = nullptr;
+        if (client == nullptr) return invalid("client is NULL");
+        const Result<Json> parsed = c_api::parseObject(view(event_json, event_size), "event");
+        if (!parsed.ok()) return parsed.error();
+        ObjectReader reader(parsed.value(), "event");
+        const std::string name = reader.text("event");
+        Result<control::DeviceSession::Config> config = invalid("event must be connect_accepted or incoming_session_received");
+        if (name == "connect_accepted") {
+            control::ConnectAccepted accepted;
+            accepted.target_device_id = reader.fixed<32>("target_device_id");
+            accepted.session_id = reader.fixed<16>("session_id");
+            accepted.session_token = reader.fixed<32>("session_token");
+            accepted.leg_node = reader.text("leg_node");
+            config = client->client->sessionConfig(accepted);
+        } else if (name == "incoming_session_received") {
+            control::IncomingSessionReceived incoming;
+            incoming.session_id = reader.fixed<16>("session_id");
+            incoming.from_device_id = reader.fixed<32>("from_device_id");
+            incoming.application = reader.text("application");
+            incoming.session_token = reader.fixed<32>("session_token");
+            incoming.leg_node = reader.text("leg_node");
+            config = client->client->sessionConfig(incoming);
+        } else {
+            return config.error();
+        }
+        const Status status = reader.finish();
+        if (!status.ok()) return status;
+        if (!config.ok()) return config.error();
+        // Relace nesmi zaviset na objektech automatu: nahoda ze systemu, log do vlastni fronty.
+        config.value().random = nullptr;
+        config.value().logger = &sharedLogger();
+
+        auto handle = std::make_unique<apssh_session>();
+        handle->now_ms = now_ms;
+        const LogScope scope(&handle->log, now_ms);
+        Result<std::unique_ptr<control::DeviceSession>> created = control::DeviceSession::create(config.value(), now_ms);
+        if (!created.ok()) return created.error();
+        handle->session = created.take();
+        *out_session = handle.release();
+        return okStatus();
+    });
+}
+
+int32_t apssh_client_accept_peer_device_list(apssh_client* client, const uint8_t* signed_device_list, size_t size,
+                                             uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) {
+        return automaton.acceptPeerDeviceList(view(signed_device_list, size), now_ms);
+    });
+}
+
+// ---- Relace mezi zarizenimi ------------------------------------------------------------------------
+
+int32_t apssh_session_create(const uint8_t* config_json, size_t config_size, const apssh_device_keys* keys, uint64_t now_ms,
+                             apssh_session** out_session) {
+    return guarded([&]() -> Status {
+        if (out_session == nullptr) return invalid("out_session is NULL");
+        *out_session = nullptr;
+        if (keys == nullptr) return invalid("keys is NULL");
+        const Result<Json> parsed = c_api::parseObject(view(config_json, config_size), "config");
+        if (!parsed.ok()) return parsed.error();
+        ObjectReader reader(parsed.value(), "config");
+
+        auto handle = std::make_unique<apssh_session>();
+        control::DeviceSession::Config config;
+        const std::string role = reader.text("role");
+        if (role == "caller") {
+            config.role = control::SessionRole::Caller;
+        } else if (role == "target") {
+            config.role = control::SessionRole::Target;
+        } else {
+            reader.fail("role must be caller or target");
+        }
+        config.session_id = reader.fixed<16>("session_id");
+        config.session_token = reader.fixed<32>("session_token");
+        config.peer_device_id = reader.fixed<32>("peer_device_id");
+        config.leg_node = reader.textOr("leg_node", "");
+        config.device_keys = keys->keys.get();
+        config.logger = &sharedLogger();
+        if (const Json* account = reader.object("account")) {
+            ObjectReader fields(*account, "account");
+            config.account.user_id = fields.text("user_id");
+            config.account.user_public_key = fields.fixed<65>("user_public_key");
+            config.account.realm = fields.text("realm");
+            config.signed_device_list = fields.bytes("signed_device_list");
+            const Status account_status = fields.finish();
+            if (!account_status.ok()) return account_status;
+        } else {
+            reader.fail("missing account");
+        }
+        if (reader.has("random")) {
+            handle->random = std::make_unique<secure::QueuedRandomSource>();
+            handle->random->push(reader.bytes("random"));
+            config.random = handle->random.get();
+        }
+        if (const Json* versions = reader.array("protocol_versions")) {
+            const Status status = c_api::protocolVersionsFromJson(*versions, config.protocol_versions);
+            if (!status.ok()) return status;
+        }
+        if (const Json* timing = reader.object("timing")) {
+            control::ControlTiming parsed_timing;
+            const Status status = c_api::timingFromJson(*timing, parsed_timing);
+            if (!status.ok()) return status;
+            config.handshake_timeout_ms = parsed_timing.handshake_timeout_ms;
+        }
+        const Status status = reader.finish();
+        if (!status.ok()) return status;
+
+        handle->now_ms = now_ms;
+        const LogScope scope(&handle->log, now_ms);
+        Result<std::unique_ptr<control::DeviceSession>> created = control::DeviceSession::create(config, now_ms);
+        if (!created.ok()) return created.error();
+        handle->session = created.take();
+        *out_session = handle.release();
+        return okStatus();
+    });
+}
+
+void apssh_session_free(apssh_session* session) { delete session; }
+
+int32_t apssh_session_receive(apssh_session* session, const uint8_t* data, size_t size, uint64_t now_ms) {
+    return onSessionAt(session, now_ms,
+                       [&](control::DeviceSession& automaton) { return automaton.receive(view(data, size), now_ms); });
+}
+
+int32_t apssh_session_take_output(apssh_session* session, apssh_buffer* out_data) {
+    reset(out_data);
+    return onSession(session, [&](control::DeviceSession& automaton) { return give(out_data, ByteView(automaton.takeOutput())); });
+}
+
+int32_t apssh_session_tick(apssh_session* session, uint64_t now_ms) {
+    return onSessionAt(session, now_ms, [&](control::DeviceSession& automaton) {
+        automaton.tick(now_ms);
+        return okStatus();
+    });
+}
+
+int32_t apssh_session_next_wake_ms(const apssh_session* session, uint64_t* out_ms) {
+    return guarded([&]() -> Status {
+        if (session == nullptr || out_ms == nullptr) return invalid("session or out_ms is NULL");
+        *out_ms = session->session->nextWakeMs();
+        return okStatus();
+    });
+}
+
+int32_t apssh_session_transport_closed(apssh_session* session, const char* reason) {
+    return onSession(session, [&](control::DeviceSession& automaton) -> Status {
+        const Result<control::CloseReason> parsed = c_api::legCloseReason(reason == nullptr ? "" : reason);
+        if (!parsed.ok()) return parsed.error();
+        automaton.transportClosed(parsed.value());
+        return okStatus();
+    });
+}
+
+int32_t apssh_session_send(apssh_session* session, const uint8_t* data, size_t size) {
+    return onSession(session, [&](control::DeviceSession& automaton) { return automaton.send(view(data, size)); });
+}
+
+int32_t apssh_session_take_received(apssh_session* session, apssh_buffer* out_data) {
+    reset(out_data);
+    return onSession(session,
+                     [&](control::DeviceSession& automaton) { return give(out_data, ByteView(automaton.takeReceived())); });
+}
+
+int32_t apssh_session_close(apssh_session* session) {
+    return onSession(session, [&](control::DeviceSession& automaton) {
+        automaton.close();
+        return okStatus();
+    });
+}
+
+int32_t apssh_session_take_events(apssh_session* session, apssh_buffer* out_json) {
+    reset(out_json);
+    return onSession(session, [&](control::DeviceSession& automaton) {
+        Json events = Json::array();
+        for (const control::SessionEvent& event : automaton.takeEvents()) events.push_back(c_api::sessionEventJson(event));
+        return give(out_json, events);
+    });
+}
+
+int32_t apssh_session_take_log(apssh_session* session, apssh_buffer* out_json) {
+    reset(out_json);
+    return guarded([&]() -> Status {
+        if (session == nullptr) return invalid("session is NULL");
+        return give(out_json, logJson(session->log));
+    });
+}
+
+int32_t apssh_session_state(const apssh_session* session, apssh_buffer* out_json) {
+    reset(out_json);
+    return guarded([&]() -> Status {
+        if (session == nullptr) return invalid("session is NULL");
+        return give(out_json, sessionStateJson(*session->session));
+    });
+}
+
+int32_t apssh_session_push_random(apssh_session* session, const uint8_t* data, size_t size) {
+    return guarded([&]() -> Status {
+        if (session == nullptr) return invalid("session is NULL");
+        if (session->random == nullptr) return invalid("session was not created with the random queue");
+        session->random->push(view(data, size));
+        return okStatus();
+    });
 }
 
 // ---- Automat relay ---------------------------------------------------------------------------------
@@ -762,7 +1047,8 @@ int32_t apssh_server_create(const uint8_t* config_json, size_t config_size, uint
         config.timing = common.timing;
         config.record_messages = common.record_messages;
 
-        const LogScope scope(&handle->log);
+        handle->now_ms = now_ms;
+        const LogScope scope(&handle->log, now_ms);
         Result<std::unique_ptr<control::ControlServer>> created = control::ControlServer::create(config, now_ms);
         if (!created.ok()) return created.error();
         handle->server = created.take();
@@ -774,7 +1060,7 @@ int32_t apssh_server_create(const uint8_t* config_json, size_t config_size, uint
 void apssh_server_free(apssh_server* server) { delete server; }
 
 int32_t apssh_server_receive(apssh_server* server, const uint8_t* data, size_t size, uint64_t now_ms) {
-    return onServer(server, [&](control::ControlServer& automaton) { return automaton.receive(view(data, size), now_ms); });
+    return onServerAt(server, now_ms, [&](control::ControlServer& automaton) { return automaton.receive(view(data, size), now_ms); });
 }
 
 int32_t apssh_server_take_output(apssh_server* server, apssh_buffer* out_data) {
@@ -783,7 +1069,7 @@ int32_t apssh_server_take_output(apssh_server* server, apssh_buffer* out_data) {
 }
 
 int32_t apssh_server_tick(apssh_server* server, uint64_t now_ms) {
-    return onServer(server, [&](control::ControlServer& automaton) {
+    return onServerAt(server, now_ms, [&](control::ControlServer& automaton) {
         automaton.tick(now_ms);
         return okStatus();
     });
@@ -817,7 +1103,7 @@ int32_t apssh_server_take_commands(apssh_server* server, apssh_buffer* out_json)
 
 int32_t apssh_server_complete(apssh_server* server, uint64_t command_id, const uint8_t* result_json, size_t result_size,
                               uint64_t now_ms) {
-    return onServer(server, [&](control::ControlServer& automaton) -> Status {
+    return onServerAt(server, now_ms, [&](control::ControlServer& automaton) -> Status {
         const Result<Json> parsed = c_api::parseObject(view(result_json, result_size), "result");
         if (!parsed.ok()) return parsed.error();
         const Result<control::CommandResult> result = c_api::commandResultFromJson(parsed.value());
@@ -833,6 +1119,22 @@ int32_t apssh_server_notify(apssh_server* server, const uint8_t* notification_js
         const Result<control::Notification> notification = c_api::notificationFromJson(parsed.value());
         if (!notification.ok()) return notification.error();
         return automaton.notify(notification.value());
+    });
+}
+
+int32_t apssh_server_offer_notification(apssh_server* server, const uint8_t* notification_json, size_t notification_size,
+                                        int32_t* out_sent) {
+    return onServer(server, [&](control::ControlServer& automaton) -> Status {
+        if (out_sent == nullptr) return invalid("out_sent is NULL");
+        *out_sent = 0;
+        const Result<Json> parsed = c_api::parseObject(view(notification_json, notification_size), "notification");
+        if (!parsed.ok()) return parsed.error();
+        const Result<control::Notification> notification = c_api::notificationFromJson(parsed.value());
+        if (!notification.ok()) return notification.error();
+        const Result<bool> sent = automaton.offerNotification(notification.value());
+        if (!sent.ok()) return sent.error();
+        *out_sent = sent.value() ? 1 : 0;
+        return okStatus();
     });
 }
 

@@ -77,7 +77,7 @@ Všechny tři mají stejný tvar:
 | `takeOutput()` | bajty k odeslání do sítě (vyprázdní frontu) |
 | `sendMessage()` / `send()` | data k zašifrování; jen ve stavu `Open` |
 | `takeMessages()` / `takeReceived()` | přijaté řídicí zprávy / data aplikace |
-| `checkTimeout(now_ms)` | od vzniku do ověření protějšku smí uběhnout nejvýš 30 s; pak selhání `timeout` (kód chyby `Timeout`) |
+| `checkTimeout(now_ms)` | od vzniku do ověření protějšku smí uběhnout nejvýš 30 s (`Config::handshake_timeout_ms`, výchozí `kHandshakeTimeoutMs`); pak selhání `timeout` (kód chyby `Timeout`) |
 | `transportClosed()` | transport skončil; před ověřením je to selhání `closed` |
 | `state()`, `failure()` | `Handshake` → `Open` → `Closed`; důvod selhání podle katalogu logu |
 
@@ -107,6 +107,17 @@ Další důvody: `message_length` (délka zprávy handshaku nebo rámce mimo mez
 hash), `list_rejected` (seznam protějšku neprošel pravidly přijetí nebo neodpovídá ohlášenému
 stavu), `list_state_invalid` (rámec stavu seznamu není platné CBOR podle schématu), `timeout`
 (protějšek nebyl ověřen do 30 s od otevření spojení), `closed` (zavření transportu před ověřením).
+
+### Zavření apssh obalu
+
+`DeviceChannel::close()` pošle **zavírací rámec** (šifrovaný rámec s prázdným otevřeným textem,
+[apssh-protocol.md](../protocols/apssh-protocol.md), kap. 5.5) a kanál zavře; jde jen ve stavu
+`Open`. Příjemce ho pozná (`closedByPeer()`), zavře bez odpovědi a další bajty zahodí. Konec
+transportu bez zavíracího rámce je utnutí: `closedByPeer()` i `closedLocally()` zůstanou `false`.
+`wasOpen()` říká, zda byl protějšek někdy ověřen, `deadlineMs()` dává čas meze handshaku. Stavební
+kameny: `FrameCipher::sealClosing()` / `openClosing()`, `kClosingMessageSize` (16). Obal relay
+zavírací rámec nemá. Vrstva s tokenem nohy a událostmi je
+[`control::DeviceSession`](apssh_control.md).
 
 ### Po selhání
 
@@ -208,5 +219,5 @@ Všechny testy porovnávají se zlatými vektory z `tests/fixtures/apssh/` **baj
 
 - Rozvrh obnovy spojení, keepalive a skutečná síť – vrstva L1 (`transport`).
 - Klíče médií a obálky zpráv – přijdou s řezy R5 a R6.
-- Ploché C API a vazba pro Python (relay dnes používá vlastní referenční kód).
+- Polouzavření apssh obalu (zavírací rámec končí oba směry).
 - Skutečný čip: port `DeviceKeys` má zatím jen softwarovou implementaci.

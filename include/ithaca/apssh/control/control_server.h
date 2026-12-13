@@ -232,7 +232,8 @@ public:
     void tick(uint64_t now_ms);
     // Kdy nejpozdeji zavolat tick(); 0 = automat je zavreny.
     uint64_t nextWakeMs() const noexcept;
-    // Transport skoncil (Peer nebo Network).
+    // Transport skoncil: Peer, Network nebo ProtocolViolation (zarizeni porusilo protokol
+    // transportu, napr. textova zprava WebSocketu; audit `disconnect` pak nese `protocol_error`).
     void transportClosed(CloseReason reason = CloseReason::Peer);
 
     // ---- Relay ----
@@ -244,6 +245,11 @@ public:
     // Oznameni pro toto zarizeni (od jineho spojeni nebo od relay). `bye` se timto neposila (close).
     // Chyba: InvalidArgument (oznameni mimo schema nebo ve stavu, kdy ho zarizeni dostat nesmi).
     Status notify(const Notification& notification);
+    // Totez, ale "nehodi se pro stav spojeni" neni chyba: vraci true = oznameni odeslano, false =
+    // spojeni je zavrene, zarizeni jeste neposlalo `hello`, nebo oznameni nepatri stavu zarizeni
+    // (registrovane / neregistrovane) - bezny soubeh, nic se neposlalo. Chyba jen pro vadne
+    // oznameni: InvalidArgument (mimo schema, `bye`, neplatny klic nebo seznam uvnitr).
+    Result<bool> offerNotification(const Notification& notification);
     // Posle `bye` (Shutdown, Replaced, Revoked) a spojeni zavre.
     void close(ByeReason reason);
 
@@ -330,6 +336,7 @@ private:
     void   continueHello();
     Status completeCommand(const CommandResult& result);
     static bool parseHeld(const std::vector<uint8_t>& signed_list, HeldList& out);
+    bool   notificationFits(const Notification& notification) const noexcept;
 
     Config                                      config_;
     std::vector<uint8_t>                        service_private_key_;

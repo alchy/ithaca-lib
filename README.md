@@ -36,7 +36,7 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 | `ithaca::apssh_events` | deterministický log protokolu apssh (katalog událostí, kodér) | [apssh_events](docs/api/apssh_events.md) |
 | `ithaca::apssh_secure` | bezpečný kanál apssh bez I/O: Noise NK a NN, rámce, otisky, obalení tajemství | [apssh_secure](docs/api/apssh_secure.md) |
 | `ithaca::apssh_identity` | seznam zařízení účtu bez I/O: formát, podpis, pravidla přijetí | [apssh_identity](docs/api/apssh_identity.md) |
-| `ithaca::apssh_control` | řídicí spojení bez I/O: typované zprávy, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky) | [apssh_control](docs/api/apssh_control.md) |
+| `ithaca::apssh_control` | řídicí spojení bez I/O: typované zprávy, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky); relace mezi zařízeními nad datovou nohou `DeviceSession` | [apssh_control](docs/api/apssh_control.md) |
 | `ithaca::apssh_shared` | sdílená knihovna `apssh` s plochým C API (`apssh_c.h`); nad ní balíček Pythonu `apssh` | [apssh_c](docs/api/apssh_c.md), [apssh_python](docs/api/apssh_python.md) |
 
 Poslední skupina (`crypto` a `apssh_*`) je jádro **protokolu apssh** – staví se jen s volbou
@@ -44,8 +44,8 @@ Poslední skupina (`crypto` a `apssh_*`) je jádro **protokolu apssh** – stav�
 závazné formáty v [`docs/protocols/`](docs/protocols), zlaté vektory v `tests/fixtures/apssh/`.
 Jádro je bez soketů, vláken a hodin a je ověřené proti vektorům bajt po bajtu. Z jiných jazyků se
 používá přes ploché C API ve sdílené knihovně `apssh`; balíček Pythonu `apssh` (`python/apssh`,
-cffi) nad ním dává `apssh.core` a `apssh.server` (jádro protokolu pro relay). Síť (WebSocket,
-TLS), SSH a fasáda `Client.open` / `connect` zatím nejsou.
+cffi) nad ním dává `apssh.core` (automat zařízení a relace mezi zařízeními) a `apssh.server` (jádro
+protokolu pro relay). Síť (WebSocket, TLS), SSH a fasáda `Client.open` / `connect` zatím nejsou.
 
 ## Sestavení a testy
 
@@ -110,8 +110,8 @@ Proměnné prostředí skriptů: `ITHACA_JOBS` (počet vláken, výchozí polovi
 | Systém | Sestavení | Stav |
 |---|---|---|
 | macOS (Apple clang) | vše zapnuté | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
-| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 134 testů projde |
-| Linux (Rocky Linux 10, GCC 14.4.1, Makefiles) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí) |
+| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 135 testů projde |
+| Linux (Rocky Linux 10, GCC 14.4.1, Makefiles) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno před přidáním relace mezi zařízeními (`DeviceSession`): 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí) |
 
 **Testy s Pythonem.** Čtyři testy potřebují balíčky Pythonu; bez nich se **přeskočí** (CTest je
 ukáže jako `Skipped`, důvod a příkaz k doinstalování jsou ve výpisu testu a CMake na chybějící

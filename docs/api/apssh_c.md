@@ -12,7 +12,8 @@ knihovna obsahuje vrstvy L2, L4 a L5 ([`apssh_secure`](apssh_secure.md),
 ([`apssh_events`](apssh_events.md)) a mbedTLS; navenek vystavuje **jen funkce z `apssh_c.h`**.
 Nad ní stojí balíček Pythonu [`apssh`](apssh_python.md).
 
-Rozhraní pokrývá: automat zařízení (`apssh_client_*`), automat relay (`apssh_server_*`), kodér
+Rozhraní pokrývá: automat zařízení (`apssh_client_*`), automat relay (`apssh_server_*`), relaci
+mezi zařízeními nad datovou nohou (`apssh_session_*`), kodér
 událostí logu, otisky a párovací kód, softwarové klíče zařízení, klíč služby a čtení front
 (události, příkazy, log, otevřené zprávy).
 
@@ -20,7 +21,8 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 
 - **Každá funkce vrací kód chyby** (`APSSH_OK` = 0; hodnoty shodné s `ithaca::ErrorCode`). Text
   poslední chyby vlákna dá `apssh_last_error`. Přes hranici nejde žádná výjimka.
-- **Objekty jsou neprůhledné ukazatele** (`apssh_client`, `apssh_server`, `apssh_device_keys`);
+- **Objekty jsou neprůhledné ukazatele** (`apssh_client`, `apssh_server`, `apssh_session`,
+  `apssh_device_keys`);
   uvolňuje je `*_free` (NULL je dovolený).
 - **Paměť vrácená knihovnou** je vždy `apssh_buffer {data, size}`; uvolňuje ji
   `apssh_buffer_free`. Při chybě zůstane buffer `{NULL, 0}`.
@@ -30,11 +32,11 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 - **Čas se předává** (`now_ms` = milisekundy od epochy UTC). Knihovna nemá hodiny, sokety ani
   vlákna protokolu; bajty nosí volající (`receive` / `take_output`).
 - Jeden objekt patří jednomu vláknu; různé objekty smějí běžet na různých vláknech.
-- **Verze:** `APSSH_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10000`);
+- **Verze:** `APSSH_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10100`);
   `apssh_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
-  rozbije stávající volání.
+  rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`).
 
-## Funkce (57)
+## Funkce (75)
 
 | Skupina | Funkce |
 |---|---|
@@ -44,8 +46,9 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 | otisky a seznam | `apssh_fingerprint`, `apssh_fingerprint_text`, `apssh_pairing_code`, `apssh_device_list_describe` |
 | log | `apssh_event_encode`, `apssh_relay_line`, `apssh_email_hint`, `apssh_event_catalog` |
 | automat zařízení – život a fronty | `apssh_client_create`, `apssh_client_free`, `apssh_client_receive`, `apssh_client_take_output`, `apssh_client_tick`, `apssh_client_next_wake_ms`, `apssh_client_transport_closed`, `apssh_client_close`, `apssh_client_take_events`, `apssh_client_take_log`, `apssh_client_take_wire_messages`, `apssh_client_state`, `apssh_client_push_random` |
-| automat zařízení – operace | `apssh_client_start_registration`, `apssh_client_confirm_registration`, `apssh_client_cancel_registration`, `apssh_client_start_device_add`, `apssh_client_confirm_device_add`, `apssh_client_confirm_pairing_code`, `apssh_client_discard_device_add`, `apssh_client_approve_device_add`, `apssh_client_reject_device_add`, `apssh_client_connect`, `apssh_client_send_hello` |
-| automat relay | `apssh_server_create`, `apssh_server_free`, `apssh_server_receive`, `apssh_server_take_output`, `apssh_server_tick`, `apssh_server_next_wake_ms`, `apssh_server_transport_closed`, `apssh_server_take_commands`, `apssh_server_complete`, `apssh_server_notify`, `apssh_server_close`, `apssh_server_take_log`, `apssh_server_take_wire_messages`, `apssh_server_state` |
+| automat zařízení – operace | `apssh_client_start_registration`, `apssh_client_confirm_registration`, `apssh_client_cancel_registration`, `apssh_client_start_device_add`, `apssh_client_confirm_device_add`, `apssh_client_confirm_pairing_code`, `apssh_client_discard_device_add`, `apssh_client_discard_device_add_at` (s časem volání), `apssh_client_approve_device_add`, `apssh_client_reject_device_add`, `apssh_client_connect`, `apssh_client_send_hello`, `apssh_client_open_session` (relace z události `connect_accepted` / `incoming_session_received`), `apssh_client_accept_peer_device_list` |
+| relace mezi zařízeními | `apssh_session_create`, `apssh_session_free`, `apssh_session_receive`, `apssh_session_take_output`, `apssh_session_tick`, `apssh_session_next_wake_ms`, `apssh_session_transport_closed`, `apssh_session_send`, `apssh_session_take_received`, `apssh_session_close`, `apssh_session_take_events`, `apssh_session_take_log`, `apssh_session_state`, `apssh_session_push_random` |
+| automat relay | `apssh_server_create`, `apssh_server_free`, `apssh_server_receive`, `apssh_server_take_output`, `apssh_server_tick`, `apssh_server_next_wake_ms`, `apssh_server_transport_closed`, `apssh_server_take_commands`, `apssh_server_complete`, `apssh_server_notify`, `apssh_server_offer_notification` (místo chyby vrátí `out_sent` = 0, když spojení oznámení nepřijímá), `apssh_server_close`, `apssh_server_take_log`, `apssh_server_take_wire_messages`, `apssh_server_state` |
 
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 
@@ -59,8 +62,12 @@ Jména polí jsou stejná jako v katalogu zpráv a v typech [`apssh_control`](ap
 | `device_info` | `{device_name, device_class, role, os_account, os_version, apssh_version}` |
 | `account` (zařízení) | `{user_id, user_public_key, signed_device_list, wrapped_user_key?}` |
 | konfigurace relay | `{service_private_key, node, client_address, protocol_versions?, timing?, record_messages?, random?}` |
-| `timing` | `{ping_interval_ms?, keepalive_timeout_ms?, unregistered_limit_ms?}` |
-| událost zařízení | `{"event": jméno, …pole}`; jména: `hello_completed`, `operation_failed`, `registration_created`, `registration_email_confirmed`, `registration_expired`, `registration_cancelled`, `registration_completed`, `device_add_created`, `device_add_code_ready`, `device_add_completed`, `device_add_ended`, `device_add_requested`, `device_add_decided`, `device_add_resolved_elsewhere`, `device_list_changed`, `devices_status_received`, `connect_accepted`, `incoming_session_received`, `connection_closed` |
+| `timing` | `{ping_interval_ms?, keepalive_timeout_ms?, unregistered_limit_ms?, handshake_timeout_ms?}` (výchozí 25 000 / 60 000 / 2 100 000 / 30 000) |
+| konfigurace relace | `{role: "caller" \| "target", session_id, session_token, peer_device_id, leg_node?, account: {user_id, user_public_key, realm, signed_device_list}, protocol_versions?, timing?: {handshake_timeout_ms?}, random?}` – obvykle ji skládá `apssh_client_open_session` |
+| událost relace | `{"event": jméno, …pole}`: `session_opened` (`peer_device_id`), `session_failed` (`reason` = výčet `handshake_failure`, `transport_reason`), `session_closed` (`reason` = výčet `close_reason`, `clean`), `device_list_changed` (`signed_device_list`, `version`) |
+| stav relace | `{state, role, session_id, leg_node, device_id, peer_device_id, device_list_version, signed_device_list, bytes_sent, bytes_received}`; `state`: `handshake`, `open`, `closed` |
+| důvod konce transportu | řídicí spojení: `peer`, `network`, `protocol` (transport porušil protokol, např. textová zpráva WebSocketu; ve stavu a v logu `protocol_error`); relace navíc `token_invalid` (kód 4001) a `pair_timeout` (kód 4002) |
+| událost zařízení | `{"event": jméno, …pole}`; `hello_completed` nese `pending` (objekt, `id` hex) a navíc `pending_id` (id rozpracované operace samostatně, `""` = žádná); jména: `hello_completed`, `operation_failed`, `registration_created`, `registration_email_confirmed`, `registration_expired`, `registration_cancelled`, `registration_completed`, `device_add_created`, `device_add_code_ready`, `device_add_completed`, `device_add_ended`, `device_add_requested`, `device_add_decided`, `device_add_resolved_elsewhere`, `device_list_changed`, `devices_status_received`, `connect_accepted`, `incoming_session_received`, `connection_closed` |
 | příkaz relay | `{"id", "awaits_result", "command": jméno, …pole}`; jména: `lookup_device`, `store_device_list`, `session_ready`, `start_registration`, `verify_registration_code`, `create_account`, `cancel_registration`, `start_device_add`, `verify_device_add_code`, `approve_device_add`, `reject_device_add`, `open_session`, `refresh_presence`, `close_transport` |
 | výsledek příkazu | `{"status", retry_after?, limit?, user_id?, email?, id?, registration_code?, expires_at?, account?, pending?, user_public_key?, account_reset?, session_token?, leg_node?}`; `status`: `ok`, `invalid`, `not_allowed`, `expired`, `bad_code`, `throttled`, `realm_unknown`, `realm_full`, `realm_locked`, `peer_offline`, `already_resolved`, `stale_list`, `email_failed`, `unavailable` |
 | `account` (výsledek `lookup_device`) | `{user_id, user_public_key, signed_device_list}` |
@@ -81,8 +88,36 @@ Která pole nese který příkaz a který výsledek k němu patří, říká tab
 
 Jádro píše události do loggeru uvnitř sdílené knihovny (bez konzole a souboru). Záznam se uloží
 do fronty toho objektu, nad kterým právě běží volání, a vyzvedne se `apssh_client_take_log` /
-`apssh_server_take_log`. Pořadí záznamů = pořadí kroků protokolu. Volající je zapíše, kam
-potřebuje (relay: `apssh_relay_line` udělá z každého řádek svého logu).
+`apssh_server_take_log` / `apssh_session_take_log`. Pořadí záznamů = pořadí kroků protokolu.
+Volající je zapíše, kam potřebuje (relay: `apssh_relay_line` udělá z každého řádek svého logu).
+
+**Čas záznamu** (`timestamp_us`) je čas **předaný voláním**: `now_ms × 1000` toho volání, při
+kterém záznam vznikl; u volání bez času (`close`, `transport_closed`, `notify`, …) poslední čas,
+který objekt dostal. Systémové hodiny knihovna nečte, takže log je v testech opakovatelný a sedí
+s časem volajícího. Jednotka a epocha pole se nezměnily (mikrosekundy od epochy UTC).
+
+**`apssh_event_encode`:** pole katalogu typu **text** smí v JSON chybět – zakóduje se jako `""`
+(v logu „neznámé“). Díky tomu přidání textového pole do katalogu nerozbije volajícího, který ho
+ještě neposílá (např. `write.target_realm`). Pole ostatních typů jsou povinná, neznámé pole je
+chyba.
+
+### Relace mezi zařízeními
+
+```c
+/* udalost connect_accepted (volajici) nebo incoming_session_received (cil) tak, jak ji vratil take_events */
+apssh_session* session = NULL;
+apssh_client_open_session(client, event_json, event_size, now_ms, &session);
+apssh_buffer out = {0, 0};
+apssh_session_take_output(session, &out);     /* prvni vystup = presne 32 B tokenu: prvni zprava WebSocketu nohy */
+/* … dalsi vystupy jsou proud; bajty z nohy: apssh_session_receive(session, data, size, now_ms) … */
+/* po udalosti session_opened: apssh_session_send / apssh_session_take_received */
+apssh_session_close(session);                 /* zaviraci ramec; vyzvednout take_output a zavrit WebSocket */
+apssh_session_free(session);
+```
+
+Relace na automatu řídicího spojení nezávisí (má vlastní kopii seznamu), smí běžet na jiném
+vlákně a přežije `apssh_client_free`. Novější seznam od protějšku (`device_list_changed`) patří
+uložit a předat `apssh_client_accept_peer_device_list`.
 
 ## Závislosti
 
@@ -134,7 +169,7 @@ apssh_server_free(connection);
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_c_api` | proti sdílené knihovně: hlavička jde přeložit čistým C (`header_check.c`), verze, jména chyb, NULL argumenty, chyba nechá text a žádný objekt, handshake a `hello` mezi oběma automaty, fronty logu |
+| `test_apssh_c_api` | proti sdílené knihovně: hlavička jde přeložit čistým C (`header_check.c`), verze, jména chyb, NULL argumenty, chyba nechá text a žádný objekt, handshake a `hello` mezi oběma automaty, fronty logu a čas záznamu z volání, `offer_notification`, `pending_id`, důvod `protocol`, chyby založení relace |
 | `test_apssh_python` | celé rozhraní přes Python: seznam funkcí hlavičky = funkce v knihovně = funkce použité balíčkem; na Linuxu a macOS i to, že knihovna neexportuje nic dalšího (`nm`); toky proti vektorům – viz [`apssh_python`](apssh_python.md) |
 
 ## Hooky
@@ -143,7 +178,7 @@ apssh_server_free(connection);
 
 ## Co zatím chybí
 
-- **apssh obal mezi zařízeními** (`secure::DeviceChannel`) a datová noha – přijdou s L1 a L3.
+- Skutečná datová noha (WebSocket) a SSH nad relací – L1 a L3; `apssh_session_*` dává jen bajty.
 - Fasáda L6 (`Client.open` / `connect`), ukládání profilu, skutečný čip (TPM, Secure Enclave):
   C API zatím umí jen softwarové klíče.
 - Balíček wheel; dnes se knihovna hledá ve složce sestavení ([`apssh_python`](apssh_python.md)).

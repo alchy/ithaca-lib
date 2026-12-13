@@ -28,6 +28,7 @@
 #pragma once
 
 #include <ithaca/apssh/control/common.h>
+#include <ithaca/apssh/control/device_session.h>
 #include <ithaca/apssh/control/messages.h>
 #include <ithaca/apssh/events/event.h>
 #include <ithaca/apssh/identity/device_list_keeper.h>
@@ -222,7 +223,8 @@ public:
     void tick(uint64_t now_ms);
     // Kdy nejpozdeji zavolat tick() (milisekundy od epochy); 0 = automat je zavreny.
     uint64_t nextWakeMs() const noexcept;
-    // Transport skoncil (duvod Peer nebo Network).
+    // Transport skoncil: Peer (protejsek zavrel), Network (chyba site) nebo ProtocolViolation
+    // (protejsek porusil protokol transportu, napr. textova zprava WebSocketu; v logu `protocol_error`).
     void transportClosed(CloseReason reason = CloseReason::Peer);
     // Posle `bye` (shutdown) a automat zavre.
     void close();
@@ -260,6 +262,8 @@ public:
     Status confirmPairingCode(uint64_t now_ms);
     // Uzivatel parovaci kod nepotvrdil: vysledek pridani se zahodi (DeviceAddEnded / Discarded).
     Status discardDeviceAdd();
+    // Totez s casem volani (jednotny tvar operaci; cas je jen pro vrstvy, ktere ho zapisuji do logu).
+    Status discardDeviceAdd(uint64_t now_ms);
 
     // ---- Pridani zarizeni: schvalujici pocitac (R2) ----
     // Uzivatel potvrdil parovaci kod zadosti: automat podepise novou verzi seznamu, obali
@@ -272,7 +276,24 @@ public:
     // ---- Spojeni (R4) ----
     // Posle `connect` na zarizeni z drzeneho seznamu. Vysledek: ConnectAccepted.
     // Chyba: InvalidArgument (cil neni v seznamu, je to toto zarizeni, spatne jmeno aplikace).
+    // Odpovedi relay `invalid` / `not_allowed` prichazeji jako OperationFailed (kryji testy knihovny).
     Status connect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms);
+
+    // ---- Relace mezi zarizenimi (datova noha; device_session.h) ----
+    // Konfigurace relace z vysledku `connect` (volajici) nebo z oznameni `incoming_session` (cil):
+    // token, id protejsku, identita, ucet a kopie drzeneho seznamu. Relace je pak na automatu
+    // nezavisla (vlastni drzitel seznamu, smi bezet na jinem vlakne i prezit toto spojeni).
+    // Chyba: InvalidArgument (zarizeni neni registrovane nebo nedrzi seznam).
+    Result<DeviceSession::Config> sessionConfig(const ConnectAccepted& accepted) const;
+    Result<DeviceSession::Config> sessionConfig(const IncomingSessionReceived& incoming) const;
+    // Zalozi relaci jednim krokem (sessionConfig + DeviceSession::create). Chyby jako
+    // DeviceSession::create.
+    Result<std::unique_ptr<DeviceSession>> openSession(const ConnectAccepted& accepted, uint64_t now_ms) const;
+    Result<std::unique_ptr<DeviceSession>> openSession(const IncomingSessionReceived& incoming, uint64_t now_ms) const;
+    // Seznam, ktery relace prijala od protejsku (SessionDeviceListChanged): pouzije pravidla
+    // prijeti; novejsi seznam se stane drzenym (DeviceListChanged) a relay ho dostane s pristim
+    // `hello`. Chyba: InvalidArgument (zarizeni neni registrovane).
+    Status acceptPeerDeviceList(ByteView signed_device_list, uint64_t now_ms);
 
     // Posle `hello` znovu (stav zarizeni se vyhodnoti znovu). Vysledek: HelloCompleted.
     Status sendHello(uint64_t now_ms);
@@ -307,6 +328,8 @@ private:
     void     finish(CloseReason reason, std::optional<ByeReason> bye);
     Hello    makeHello() const;
     Status   doSendHello(uint64_t now_ms);
+    Result<DeviceSession::Config> makeSessionConfig(SessionRole role, const Id16& session_id, const SessionToken& session_token,
+                                                    const DeviceId& peer_device_id, const std::string& leg_node) const;
 
     void handleMessage(ByteView plaintext, uint64_t now_ms);
     void handleResponse(const Response& response, uint64_t now_ms);
@@ -317,6 +340,7 @@ private:
     void handleDeviceAddResult(const DeviceAddResult& result, uint64_t now_ms);
     void handleDeviceAddPending(const DeviceAddPending& pending, uint64_t now_ms);
     void handleListUpdate(const std::vector<uint8_t>& signed_device_list, uint64_t now_ms);
+    void handleListUpdate(const std::vector<uint8_t>& signed_device_list, identity::ListSource source, uint64_t now_ms);
 
     Status sendAccountInit(uint64_t now_ms);
     void   completeRegistration();

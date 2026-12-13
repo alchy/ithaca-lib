@@ -33,7 +33,7 @@ Result<std::unique_ptr<DeviceChannel>> DeviceChannel::create(const Config& confi
     channel->session_id_ = config.session_id;
     channel->peer_device_id_ = config.peer_device_id;
     channel->own_signing_key_ = config.device_keys->signingPublicKey();
-    channel->deadline_ms_ = now_ms + kHandshakeTimeoutMs;
+    channel->deadline_ms_ = now_ms + config.handshake_timeout_ms;
 
     const Result<DeviceId> own_device_id = deviceIdOf(channel->own_signing_key_);
     if (!own_device_id.ok()) return own_device_id.error();
@@ -204,6 +204,7 @@ Status DeviceChannel::completeHandshake() {
     }
     phase_ = Phase::Data;
     state_ = ChannelState::Open;
+    was_open_ = true;
     if (logger_ != nullptr) {
         (void)events::writeEvent(*logger_, events::EventId::E2eHandshakeCompleted,
                                  {events::Field::bytes(session_id_), events::Field::text(handshakeRoleName(role_)),
@@ -234,6 +235,25 @@ Status DeviceChannel::handleMessage(ByteView message) {
             detail::appendBytes(output_, frame.value());
         }
         return startTransport();
+    }
+
+    // Zaviraci ramec (kap. 5.5): jen po overeni protejsku; data, ktera prisla pred nim, zustavaji
+    // v takeReceived(), vsechno za nim se zahodi.
+    if (phase_ == Phase::Data && message.size() == kClosingMessageSize) {
+        const Status closing = incoming_.openClosing(message);
+        if (!closing.ok()) {
+            if (closing.code == ErrorCode::VerificationFailed) {
+                return fail(HandshakeFailure::DecryptFailed, ErrorCode::VerificationFailed, "closing frame does not verify");
+            }
+            return fail(HandshakeFailure::Closed, closing.code, "closing frame could not be opened");
+        }
+        closed_by_peer_ = true;
+        state_ = ChannelState::Closed;
+        outgoing_ = FrameCipher();
+        incoming_ = FrameCipher();
+        assembler_.clear();
+        output_.clear();
+        return okStatus();
     }
 
     Result<std::vector<uint8_t>> plaintext = incoming_.open(message);
@@ -276,6 +296,19 @@ Status DeviceChannel::send(ByteView data) {
         if (!status.ok()) return status;
         position += size;
     }
+    return okStatus();
+}
+
+Status DeviceChannel::close() {
+    if (state_ != ChannelState::Open) return makeError(ErrorCode::InvalidArgument, "apssh envelope is not open");
+    const Result<std::vector<uint8_t>> frame = outgoing_.sealClosing();
+    if (!frame.ok()) return fail(HandshakeFailure::Closed, frame.error().code, "closing frame could not be sealed");
+    detail::appendBytes(output_, frame.value());   // zaviraci ramec jde za vsim, co ceka na odeslani
+    closed_locally_ = true;
+    state_ = ChannelState::Closed;
+    outgoing_ = FrameCipher();
+    incoming_ = FrameCipher();
+    assembler_.clear();
     return okStatus();
 }
 

@@ -1,11 +1,14 @@
 // @component apssh_control-tests
 // @purpose   Test ControlClient: stavy operaci, navazani na pending po vypadku, odmitnuti vadnych zadosti a zprav, keepalive a konce spojeni.
-// @depends   apssh_secure
+// @depends   crypto, apssh_secure
 #include <doctest.h>
 
 #include "control_test_relay.h"
 
 #include <ithaca/apssh/secure/relay_channel.h>
+#include <ithaca/apssh/secure/secret_wrap.h>
+#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/crypto/p256.h>
 
 #include <string>
 #include <vector>
@@ -562,5 +565,49 @@ TEST_CASE("apssh_control client: hostile relay") {
         REQUIRE(relay.client->confirmPairingCode(relay.now).ok());
         CHECK(relay.logged("\"reason\":\"unwrap_failed\""));
         CHECK(relay.client->deviceList() == nullptr);
+    }
+    SUBCASE("a key wrapped for this device that is not the user key of the account is discarded") {
+        // Obal jde otevrit (je pro toto zarizeni), ale uvnitr je jiny klic nez ten, ze ktereho se
+        // pocital potvrzeny parovaci kod: user_key_mismatch.
+        RawRelay relay;
+        const std::vector<DecodedMessage> messages = relay.received();
+        REQUIRE(messages.size() == 1);
+        const crypto::P256KeyPair other = crypto::p256GenerateKeyPair().take();
+        const Result<std::vector<uint8_t>> wrapped = secure::wrapUserKey(
+            other.private_key.view(), relay.world.at("user_id").get<std::string>(), relay.keys->signingPublicKey(),
+            relay.keys->keyAgreementPublicKey(), secure::signKeyAgreementKey(*relay.keys).value());
+        REQUIRE(wrapped.ok());
+        HelloResult hello;
+        Pending pending;
+        pending.kind = PendingKind::DeviceAdd;
+        pending.state = PendingState::Approved;
+        pending.expires_at = relay.now / 1000 + 100;
+        pending.user_public_key = hexArray<65>(relay.world.at("user_public_key"));
+        pending.device_list = hexBytes(relay.world.at("signed_list_1"));
+        pending.wrapped_user_key = wrapped.value();
+        hello.pending = pending;
+        relay.send(encodeResult(messages[0].request.request_id, hello));
+        (void)relay.client->takeEvents();
+        REQUIRE(relay.client->confirmPairingCode(relay.now).ok());
+        CHECK(relay.logged("{\"event\":\"device_add_discarded\",\"pairing_id\":\"00000000000000000000000000000000\",\"reason\":\"user_key_mismatch\"}"));
+        bool ended = false;
+        for (const ClientEvent& event : relay.client->takeEvents()) {
+            if (const auto* end = std::get_if<DeviceAddEnded>(&event)) {
+                ended = true;
+                CHECK(end->end == DeviceAddEnd::Discarded);
+                CHECK(end->discard_reason == "user_key_mismatch");
+            }
+        }
+        CHECK(ended);
+        CHECK_FALSE(relay.client->isRegistered());
+        CHECK(relay.client->deviceList() == nullptr);
+    }
+    SUBCASE("handshake limit from timing; transport closed for a protocol violation") {
+        RawRelay relay;
+        relay.answerHello();
+        relay.client->transportClosed(CloseReason::ProtocolViolation);
+        CHECK(relay.closed() == CloseReason::ProtocolViolation);
+        CHECK(std::string(closeReasonName(relay.client->closeReason())) == "protocol_error");
+        CHECK(relay.client->discardDeviceAdd(relay.now).code == ErrorCode::InvalidArgument);   // pretizeni s casem
     }
 }

@@ -568,6 +568,113 @@ TEST_CASE("pozmenene a prehrane bajty, delky a casova mez") {
     }
 }
 
+TEST_CASE("ramec stavu seznamu, ktery neni platne CBOR podle schematu, je list_state_invalid") {
+    // Protejsek, ktery misto stavu seznamu posle jine bajty: test hraje cil rucne nad Noise.
+    Scenario scenario;
+    scenario.hold(3, 3);
+    auto created = DeviceChannel::create(scenario.initiatorConfig(), 1000);
+    REQUIRE(created.ok());
+    DeviceChannel& initiator = *created.value();
+
+    NoiseHandshake::Config noise;
+    noise.pattern = NoisePattern::NN;
+    noise.initiator = false;
+    const std::vector<uint8_t> prologue = hexBytes(scenario.nn.at("prologue"));
+    noise.prologue = prologue;
+    const std::vector<uint8_t> ephemeral = hexBytes(scenario.nn.at("responder_ephemeral_private_key"));
+    noise.ephemeral_private_key = ephemeral;
+    NoiseHandshake handshake = NoiseHandshake::create(noise).take();
+    FrameAssembler assembler;
+    assembler.append(initiator.takeOutput());
+    REQUIRE(handshake.readMessage(*assembler.next()).ok());
+    const std::vector<uint8_t> message_2 = encodeFrame(handshake.writeMessage(ByteView()).value()).value();
+    NoiseTransport transport = handshake.split().take();
+    FrameCipher to_initiator(std::move(transport.responder_to_initiator));
+
+    std::vector<uint8_t> wire = message_2;
+    const std::vector<uint8_t> auth = to_initiator.seal(hexBytes(scenario.nn.at("responder_auth_frame").at("plaintext"))).value();
+    wire.insert(wire.end(), auth.begin(), auth.end());
+    REQUIRE(initiator.receive(wire, 1001).ok());
+    CHECK(initiator.state() == ChannelState::Handshake);
+
+    std::vector<uint8_t> bad_state;
+    SUBCASE("neznamy klic v mape") {
+        // Mapa {"comment": "x"} schematu neodpovida.
+        bad_state = {0xA1, 0x67, 'c', 'o', 'm', 'm', 'e', 'n', 't', 0x61, 'x'};
+    }
+    SUBCASE("bajty, ktere nejsou CBOR") { bad_state = {0xFF, 0x00, 0x01}; }
+    SUBCASE("misto stavu seznamu prisel rovnou seznam") { bad_state = scenario.signedList(3); }
+    const std::vector<uint8_t> frame = to_initiator.seal(bad_state).value();
+    CHECK(initiator.receive(frame, 1002).code == ErrorCode::VerificationFailed);
+    CHECK(initiator.state() == ChannelState::Closed);
+    CHECK(initiator.failure() == HandshakeFailure::ListStateInvalid);
+    CHECK_FALSE(initiator.wasOpen());
+    CHECK(initiator.takeOutput().empty());   // zavrit bez odpovedi
+    REQUIRE_FALSE(scenario.initiator_log.events.empty());
+    CHECK(scenario.initiator_log.events.back().message.find("\"event\":\"e2e_handshake_failed\"") != std::string::npos);
+    CHECK(scenario.initiator_log.events.back().message.find("\"reason\":\"list_state_invalid\"") != std::string::npos);
+}
+
+TEST_CASE("vektor noise-nn.json: zaviraci ramec (radne zavreni) a jeho rozliseni od utnuti") {
+    Scenario scenario;
+    scenario.hold(3, 2);
+    scenario.create();
+    scenario.pump();
+    DeviceChannel& initiator = *scenario.initiator;
+    DeviceChannel& responder = *scenario.responder;
+    REQUIRE(initiator.state() == ChannelState::Open);
+    REQUIRE(responder.state() == ChannelState::Open);
+    CHECK(initiator.wasOpen());
+    CHECK_FALSE(responder.closedByPeer());
+
+    // Vektor: cil zavira po datovych ramcich z `frames`.
+    Scenario vector;
+    vector.hold(3, 2);
+    vector.create();
+    vector.pump();
+    const io::Json& frames = vector.nn.at("frames");
+    for (size_t index = 5; index < frames.size(); ++index) {
+        const bool from_initiator = frames.at(index).at("direction").get<std::string>() == "initiator_to_responder";
+        DeviceChannel& sender = from_initiator ? *vector.initiator : *vector.responder;
+        DeviceChannel& receiver = from_initiator ? *vector.responder : *vector.initiator;
+        REQUIRE(sender.send(hexBytes(frames.at(index).at("plaintext"))).ok());
+        REQUIRE(receiver.receive(sender.takeOutput(), 5000).ok());
+        (void)receiver.takeReceived();
+    }
+    REQUIRE(vector.responder->close().ok());
+    const std::vector<uint8_t> closing = vector.responder->takeOutput();
+    CHECK(toHex(closing) == vector.nn.at("closing_frame").at("wire").get<std::string>());
+    CHECK(closing.size() == 18);
+    CHECK(vector.responder->state() == ChannelState::Closed);
+    CHECK(vector.responder->closedLocally());
+    CHECK(vector.responder->failure() == HandshakeFailure::None);
+    CHECK_FALSE(vector.responder->send(std::vector<uint8_t>{1}).ok());
+    CHECK_FALSE(vector.responder->close().ok());
+
+    REQUIRE(vector.initiator->receive(closing, 5001).ok());
+    CHECK(vector.initiator->state() == ChannelState::Closed);
+    CHECK(vector.initiator->closedByPeer());
+    CHECK(vector.initiator->failure() == HandshakeFailure::None);
+
+    // Utnuti: transport skonci bez zaviraciho ramce - zadny z priznaku radneho zavreni.
+    Scenario cut;
+    cut.hold(3, 3);
+    cut.create();
+    cut.pump();
+    cut.responder->transportClosed();
+    CHECK(cut.responder->state() == ChannelState::Closed);
+    CHECK_FALSE(cut.responder->closedByPeer());
+    CHECK_FALSE(cut.responder->closedLocally());
+    // Zaviraci ramec pred overenim protejsku je chyba delky.
+    Scenario early;
+    early.hold(3, 3);
+    early.create();
+    std::vector<uint8_t> forged = {0x00, 0x10};
+    forged.resize(18, 0xAA);
+    CHECK(early.responder->receive(forged, 1001).code == ErrorCode::Format);
+    CHECK(early.responder->failure() == HandshakeFailure::MessageLength);
+}
+
 TEST_CASE("drzeny seznam se zmeni behem handshaku: obal se zavre a spojeni se otevre znovu") {
     Scenario scenario;
     scenario.hold(2, 2);

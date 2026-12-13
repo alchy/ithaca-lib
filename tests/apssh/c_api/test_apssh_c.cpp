@@ -152,11 +152,42 @@ TEST_CASE("apssh_c: handshake and hello between the two automata") {
 
     // Log obou stran lezi ve fronte sveho objektu; druhe cteni je prazdne.
     REQUIRE(apssh_server_take_log(server, &json) == APSSH_OK);
-    CHECK(take(json).find("\\\"event\\\":\\\"connect\\\"") != std::string::npos);
+    const std::string server_log = take(json);
+    CHECK(server_log.find("\\\"event\\\":\\\"connect\\\"") != std::string::npos);
     REQUIRE(apssh_server_take_log(server, &json) == APSSH_OK);
     CHECK(take(json) == "[]");
     REQUIRE(apssh_client_take_log(client, &json) == APSSH_OK);
-    CHECK(take(json) != "[]");
+    const std::string client_log = take(json);
+    CHECK(client_log != "[]");
+    // Cas zaznamu je cas predany volanim (now_ms * 1000), ne systemove hodiny: kazdy zaznam ho nese.
+    const auto all_at = [](const std::string& log, const std::string& stamp) {
+        size_t records = 0, stamped = 0;
+        for (size_t at = log.find("\"timestamp_us\":"); at != std::string::npos; at = log.find("\"timestamp_us\":", at + 1)) {
+            ++records;
+            if (log.compare(at, stamp.size(), stamp) == 0) ++stamped;
+        }
+        return records != 0 && records == stamped;
+    };
+    CHECK(all_at(server_log, "\"timestamp_us\":1797120000000000}"));
+    CHECK(all_at(client_log, "\"timestamp_us\":1797120000000000}"));
+
+    // Oznameni, ktere stavu zarizeni nepatri, neni u offer_notification chyba (u notify ano).
+    const std::string update = R"({"type":"device_add_resolved","pairing_id":")" + std::string(32, '0') + R"(","outcome":"expired"})";
+    int32_t sent = 7;
+    REQUIRE_MESSAGE(apssh_server_offer_notification(server, bytes(update), update.size(), &sent) == APSSH_OK, lastError());
+    CHECK(sent == 0);
+    CHECK(apssh_server_notify(server, bytes(update), update.size()) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_server_offer_notification(server, bytes(update), update.size(), nullptr) == APSSH_INVALID_ARGUMENT);
+    const std::string not_a_notification = R"({"type":"nonsense"})";
+    CHECK(apssh_server_offer_notification(server, bytes(not_a_notification), not_a_notification.size(), &sent) != APSSH_OK);
+
+    // Udalost hello_completed nese id rozpracovane operace i samostatne ("" = zadna).
+    CHECK(events.find("\"pending_id\":\"\"") != std::string::npos);
+    CHECK(events.find("\"pending\":null") != std::string::npos);
+
+    // Operace s casem zapisuji cas volani do logu; discard bez rozpracovaneho pridani je chyba stavu.
+    CHECK(apssh_client_discard_device_add_at(client, now + 5000) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_client_discard_device_add(client) == APSSH_INVALID_ARGUMENT);
 
     // Operace ve spatnem stavu a nahoda bez fronty jsou chyby volajiciho.
     CHECK(apssh_client_confirm_registration(client, "492817", now) != APSSH_OK);
@@ -164,7 +195,38 @@ TEST_CASE("apssh_c: handshake and hello between the two automata") {
     const uint8_t random[4] = {1, 2, 3, 4};
     CHECK(apssh_client_push_random(client, random, sizeof random) == APSSH_INVALID_ARGUMENT);
     CHECK(apssh_server_close(server, "nonsense") == APSSH_INVALID_ARGUMENT);
-    CHECK(apssh_server_close(server, "shutdown") == APSSH_OK);
+    CHECK(apssh_server_transport_closed(server, "nonsense") == APSSH_INVALID_ARGUMENT);
+
+    // Relace: neregistrovane zarizeni ji nezalozi; udalost musi byt connect_accepted / incoming_session_received.
+    apssh_session* session = nullptr;
+    const std::string accepted = R"({"event":"connect_accepted","target_device_id":")" + std::string(64, 'a') +
+                                 R"(","session_id":")" + std::string(32, 'b') + R"(","session_token":")" +
+                                 std::string(64, 'c') + R"(","leg_node":"1"})";
+    CHECK(apssh_client_open_session(client, bytes(accepted), accepted.size(), now, &session) == APSSH_INVALID_ARGUMENT);
+    CHECK(session == nullptr);
+    CHECK(lastError().find("not registered") != std::string::npos);
+    const std::string other_event = R"({"event":"hello_completed"})";
+    CHECK(apssh_client_open_session(client, bytes(other_event), other_event.size(), now, &session) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_client_open_session(client, bytes(accepted), accepted.size(), now, nullptr) == APSSH_INVALID_ARGUMENT);
+    const std::string no_account = R"({"role":"caller","session_id":")" + std::string(32, 'b') + R"(","session_token":")" +
+                                   std::string(64, 'c') + R"(","peer_device_id":")" + std::string(64, 'a') + R"("})";
+    CHECK(apssh_session_create(bytes(no_account), no_account.size(), keys, now, &session) == APSSH_INVALID_ARGUMENT);
+    CHECK(session == nullptr);
+    CHECK(apssh_session_receive(nullptr, random, sizeof random, now) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_session_send(nullptr, random, sizeof random) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_session_close(nullptr) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_session_transport_closed(nullptr, "peer") == APSSH_INVALID_ARGUMENT);
+    apssh_session_free(nullptr);
+
+    // Poruseni protokolu transportu (napr. textova zprava WebSocketu) ma vlastni duvod.
+    CHECK(apssh_server_transport_closed(server, "protocol") == APSSH_OK);
+    REQUIRE(apssh_server_state(server, &json) == APSSH_OK);
+    CHECK(take(json).find("\"close_reason\":\"protocol_error\"") != std::string::npos);
+    REQUIRE(apssh_server_take_log(server, &json) == APSSH_OK);
+    CHECK(take(json).find("\\\"reason\\\":\\\"protocol_error\\\"") != std::string::npos);
+    CHECK(apssh_client_transport_closed(client, "protocol") == APSSH_OK);
+    REQUIRE(apssh_client_state(client, &json) == APSSH_OK);
+    CHECK(take(json).find("\"close_reason\":\"protocol_error\"") != std::string::npos);
 
     apssh_client_free(client);
     apssh_server_free(server);

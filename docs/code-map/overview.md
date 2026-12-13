@@ -5,14 +5,14 @@
 ```mermaid
 flowchart LR
     n_apssh_python["<b>apssh-python</b><br/>5 souboru"]:::c0
-    n_apssh_python_tests["<b>apssh-python-tests</b><br/>3 souboru"]:::c1
+    n_apssh_python_tests["<b>apssh-python-tests</b><br/>4 souboru"]:::c1
     n_apssh_tests["<b>apssh-tests</b><br/>1 souboru"]:::c2
     n_apssh_c["<b>apssh_c</b><br/>4 souboru"]:::c3
     n_apssh_c_tests["<b>apssh_c-tests</b><br/>2 souboru"]:::c4
     n_apssh_codec["<b>apssh_codec</b><br/>4 souboru"]:::c5
     n_apssh_codec_tests["<b>apssh_codec-tests</b><br/>3 souboru"]:::c6
-    n_apssh_control["<b>apssh_control</b><br/>8 souboru"]:::c7
-    n_apssh_control_tests["<b>apssh_control-tests</b><br/>6 souboru"]:::c8
+    n_apssh_control["<b>apssh_control</b><br/>10 souboru"]:::c7
+    n_apssh_control_tests["<b>apssh_control-tests</b><br/>7 souboru"]:::c8
     n_apssh_events["<b>apssh_events</b><br/>3 souboru"]:::c9
     n_apssh_events_tests["<b>apssh_events-tests</b><br/>3 souboru"]:::c10
     n_apssh_identity["<b>apssh_identity</b><br/>4 souboru"]:::c11
@@ -71,7 +71,7 @@ flowchart LR
     n_workflow["<b>workflow</b><br/>10 souboru"]:::c64
     n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c65
     n_wrappers["<b>wrappers</b><br/>3 souboru"]:::c66
-    n_apssh_python_tests -->|8| n_apssh_python
+    n_apssh_python_tests -->|10| n_apssh_python
     n_apssh_tests -->|1| n_apssh_codec
     n_apssh_tests -->|2| n_crypto
     n_apssh_tests -->|2| n_io
@@ -88,16 +88,16 @@ flowchart LR
     n_apssh_codec -->|2| n_core
     n_apssh_codec_tests -->|4| n_apssh_codec
     n_apssh_control -->|2| n_apssh_codec
-    n_apssh_control -->|2| n_apssh_events
-    n_apssh_control -->|2| n_apssh_identity
-    n_apssh_control -->|13| n_apssh_secure
-    n_apssh_control -->|3| n_core
-    n_apssh_control -->|5| n_crypto
-    n_apssh_control -->|2| n_log
-    n_apssh_control_tests -->|6| n_apssh_control
-    n_apssh_control_tests -->|1| n_apssh_identity
-    n_apssh_control_tests -->|5| n_apssh_secure
-    n_apssh_control_tests -->|2| n_crypto
+    n_apssh_control -->|3| n_apssh_events
+    n_apssh_control -->|3| n_apssh_identity
+    n_apssh_control -->|16| n_apssh_secure
+    n_apssh_control -->|4| n_core
+    n_apssh_control -->|6| n_crypto
+    n_apssh_control -->|3| n_log
+    n_apssh_control_tests -->|7| n_apssh_control
+    n_apssh_control_tests -->|2| n_apssh_identity
+    n_apssh_control_tests -->|8| n_apssh_secure
+    n_apssh_control_tests -->|4| n_crypto
     n_apssh_events -->|1| n_apssh_codec
     n_apssh_events -->|1| n_core
     n_apssh_events -->|1| n_log
@@ -326,14 +326,14 @@ flowchart LR
 | Komponenta | Souborů | Mapa |
 |---|---|---|
 | `apssh-python` | 5 | [apssh-python.md](apssh-python.md) |
-| `apssh-python-tests` | 3 | [apssh-python-tests.md](apssh-python-tests.md) |
+| `apssh-python-tests` | 4 | [apssh-python-tests.md](apssh-python-tests.md) |
 | `apssh-tests` | 1 | [apssh-tests.md](apssh-tests.md) |
 | `apssh_c` | 4 | [apssh_c.md](apssh_c.md) |
 | `apssh_c-tests` | 2 | [apssh_c-tests.md](apssh_c-tests.md) |
 | `apssh_codec` | 4 | [apssh_codec.md](apssh_codec.md) |
 | `apssh_codec-tests` | 3 | [apssh_codec-tests.md](apssh_codec-tests.md) |
-| `apssh_control` | 8 | [apssh_control.md](apssh_control.md) |
-| `apssh_control-tests` | 6 | [apssh_control-tests.md](apssh_control-tests.md) |
+| `apssh_control` | 10 | [apssh_control.md](apssh_control.md) |
+| `apssh_control-tests` | 7 | [apssh_control-tests.md](apssh_control-tests.md) |
 | `apssh_events` | 3 | [apssh_events.md](apssh_events.md) |
 | `apssh_events-tests` | 3 | [apssh_events-tests.md](apssh_events-tests.md) |
 | `apssh_identity` | 4 | [apssh_identity.md](apssh_identity.md) |

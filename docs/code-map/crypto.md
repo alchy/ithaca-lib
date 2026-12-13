@@ -34,10 +34,13 @@ flowchart LR
     subgraph n_sg_apssh_control["apssh_control"]
         n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c7
         n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c7
+        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c7
         n_include_ithaca_apssh_control_messages_h["messages.h"]:::c7
     end
     subgraph n_sg_apssh_control_tests["apssh_control-tests"]
         n_tests_apssh_control_example_apssh_control_cpp["example_apssh_control.cpp"]:::c8
+        n_tests_apssh_control_test_client_cpp["test_client.cpp"]:::c8
+        n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c8
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
         n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c11
@@ -85,6 +88,7 @@ flowchart LR
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_crypto_x25519_h
     n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_crypto_hash_h
+    n_include_ithaca_apssh_control_device_session_h --> n_include_ithaca_crypto_device_keys_h
     n_include_ithaca_apssh_control_messages_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_crypto_hash_h
     n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_crypto_p256_h
@@ -151,6 +155,8 @@ flowchart LR
     n_src_crypto_x25519_cpp --> n_src_crypto_psa_support_h
     n_tests_apssh_control_example_apssh_control_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_apssh_control_example_apssh_control_cpp --> n_include_ithaca_crypto_x25519_h
+    n_tests_apssh_control_test_client_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_apssh_control_test_device_session_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_apssh_identity_test_device_list_cpp --> n_include_ithaca_crypto_p256_h

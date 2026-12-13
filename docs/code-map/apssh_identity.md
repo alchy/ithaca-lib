@@ -20,10 +20,12 @@ flowchart LR
     end
     subgraph n_sg_apssh_control["apssh_control"]
         n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c7
+        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c7
         n_include_ithaca_apssh_control_messages_h["messages.h"]:::c7
     end
     subgraph n_sg_apssh_control_tests["apssh_control-tests"]
         n_tests_apssh_control_control_test_relay_h["control_test_relay.h"]:::c8
+        n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c8
     end
     subgraph n_sg_apssh_events["apssh_events"]
         n_include_ithaca_apssh_events_event_h["event.h"]:::c9
@@ -53,6 +55,7 @@ flowchart LR
         n_include_ithaca_log_log_h["log.h"]:::c35
     end
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_identity_device_list_keeper_h
+    n_include_ithaca_apssh_control_device_session_h --> n_include_ithaca_apssh_identity_device_list_keeper_h
     n_include_ithaca_apssh_control_messages_h --> n_include_ithaca_apssh_identity_device_list_h
     n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_apssh_secure_types_h
     n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_core_result_h
@@ -73,6 +76,7 @@ flowchart LR
     n_src_apssh_identity_device_list_keeper_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_identity_device_list_keeper_cpp --> n_include_ithaca_apssh_identity_device_list_keeper_h
     n_tests_apssh_control_control_test_relay_h --> n_include_ithaca_apssh_identity_device_list_h
+    n_tests_apssh_control_test_device_session_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_identity_device_list_keeper_h
     n_tests_apssh_identity_test_device_list_cpp --> n_include_ithaca_apssh_identity_device_list_h

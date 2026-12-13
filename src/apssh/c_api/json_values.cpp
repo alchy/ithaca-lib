@@ -252,6 +252,9 @@ Json clientEventJson(const ClientEvent& event) {
         value["user_id"] = hello->user_id;
         value["protocol_version"] = hello->protocol_version;
         value["pending"] = hello->pending.has_value() ? pendingJson(*hello->pending) : Json(nullptr);
+        // Id rozpracovane operace jako ostatni identifikatory (v Pythonu bytes); "" = zadna neni.
+        // `pending.id` zustava kvuli stavajicim uzivatelum beze zmeny.
+        value["pending_id"] = hello->pending.has_value() ? hexOf(hello->pending->id) : std::string();
         value["registration_lost"] = hello->registration_lost;
     } else if (const auto* failed = std::get_if<OperationFailed>(&event)) {
         value["operation"] = messageTypeName(failed->operation);
@@ -329,6 +332,24 @@ Json clientEventJson(const ClientEvent& event) {
         value["leg_node"] = incoming->leg_node;
     } else if (const auto* closed = std::get_if<ConnectionClosed>(&event)) {
         value["reason"] = closeReasonText(closed->reason);
+    }
+    return value;
+}
+
+Json sessionEventJson(const SessionEvent& event) {
+    Json value = Json::object();
+    value["event"] = sessionEventName(event);
+    if (const auto* opened = std::get_if<SessionOpened>(&event)) {
+        value["peer_device_id"] = hexOf(opened->peer_device_id);
+    } else if (const auto* failed = std::get_if<SessionFailed>(&event)) {
+        value["reason"] = secure::handshakeFailureName(failed->failure);
+        value["transport_reason"] = closeReasonText(failed->transport_reason);
+    } else if (const auto* closed = std::get_if<SessionClosed>(&event)) {
+        value["reason"] = closeReasonText(closed->reason);
+        value["clean"] = closed->clean;
+    } else if (const auto* changed = std::get_if<SessionDeviceListChanged>(&event)) {
+        value["signed_device_list"] = hexOf(changed->signed_device_list);
+        value["version"] = changed->version;
     }
     return value;
 }
@@ -582,6 +603,7 @@ Status timingFromJson(const Json& value, ControlTiming& timing) {
     timing.ping_interval_ms = reader.numberOr("ping_interval_ms", timing.ping_interval_ms);
     timing.keepalive_timeout_ms = reader.numberOr("keepalive_timeout_ms", timing.keepalive_timeout_ms);
     timing.unregistered_limit_ms = reader.numberOr("unregistered_limit_ms", timing.unregistered_limit_ms);
+    timing.handshake_timeout_ms = reader.numberOr("handshake_timeout_ms", timing.handshake_timeout_ms);
     return reader.finish();
 }
 
@@ -597,7 +619,16 @@ Status protocolVersionsFromJson(const Json& value, std::vector<uint16_t>& versio
 Result<CloseReason> transportCloseReason(std::string_view name) {
     if (name == "peer") return CloseReason::Peer;
     if (name == "network") return CloseReason::Network;
-    return invalid("reason must be peer or network");
+    if (name == "protocol") return CloseReason::ProtocolViolation;
+    return invalid("reason must be peer, network or protocol");
+}
+
+Result<CloseReason> legCloseReason(std::string_view name) {
+    if (name == "token_invalid") return CloseReason::TokenInvalid;
+    if (name == "pair_timeout") return CloseReason::PairTimeout;
+    const Result<CloseReason> common = transportCloseReason(name);
+    if (!common.ok()) return invalid("reason must be peer, network, protocol, token_invalid or pair_timeout");
+    return common;
 }
 
 Result<ByeReason> byeReasonFromName(std::string_view name) {

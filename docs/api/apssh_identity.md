@@ -107,7 +107,8 @@ většina evropských jazyků); ostatní znaky se porovnávají přesně. Jméno
 `accept(signed_device_list, source)` použije pravidla přijetí proti drženému seznamu a zapíše
 událost. Nic neukládá: po `accepted` si volající vezme `signedList()` a uloží ho;
 `changeCount()` říká, že je co ukládat. Zdroj (`ListSource`): `Local` (disk, vlastní podpis),
-`Relay`, `Peer` (protějšek v apssh obalu), `Device` (pohled relay).
+`Relay`, `Peer` (protějšek v apssh obalu), `Device` (pohled relay). `setLogger(logger)` nastaví
+nebo vypne logger dodatečně (např. po tichém načtení seznamu z disku).
 
 Události (kanál `apssh.identity`, [apssh_events.md](apssh_events.md)): `device_list_accepted`,
 `device_list_unchanged`, `device_list_rejected` (s verdiktem jako důvodem) a `device_list_signed`

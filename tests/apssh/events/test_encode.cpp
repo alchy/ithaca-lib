@@ -1,5 +1,5 @@
 // @component apssh_events-tests
-// @purpose   Test koderu udalosti: vsech 92 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby.
+// @purpose   Test koderu udalosti: vsech 93 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby.
 // @depends   apssh_events
 #include <doctest.h>
 
@@ -80,11 +80,11 @@ const std::vector<uint8_t> kId32(32, 0xCD);
 
 }  // namespace
 
-TEST_CASE("zlate zpravy: kazda z 92 udalosti katalogu da bajtove shodnou zpravu, kanal a uroven") {
+TEST_CASE("zlate zpravy: kazda z 93 udalosti katalogu da bajtove shodnou zpravu, kanal a uroven") {
     const io::Json fixture = apssh_test::loadFixture("log-events.json");
     const io::Json& examples = fixture.at("examples");
     REQUIRE(examples.size() == events::kEventCount);
-    REQUIRE(examples.size() == 92);
+    REQUIRE(examples.size() == 93);
 
     apssh_test::EventLog log;
     for (size_t index = 0; index < examples.size(); ++index) {

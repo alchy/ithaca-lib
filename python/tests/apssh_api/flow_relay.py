@@ -72,6 +72,9 @@ class TestRelay:
         self.accounts = {}            # user_id -> {user_id, email, user_public_key, signed_list, hash, devices}
         self.registrations = {}       # device_id -> {id, email, state, user_id, expires_at}
         self.pairings = {}            # pairing_id -> zadost o pridani
+        self.hold = False             # zdrzet oznameni ostatnim spojenim (release())
+        self._held = []
+        self.override_next = {}       # jmeno prikazu -> vysledek pristiho prikazu toho jmena
 
     # --- svet ---
     def seconds(self, offset: int) -> int:
@@ -157,6 +160,45 @@ class TestRelay:
                                   "expires_at": registration["expires_at"]})
         self.pump()
 
+    def drop(self, connection: Connection) -> None:
+        """Sitovy vypadek spojeni (obe strany se dozvi o konci transportu)."""
+        connection.client.transport_closed("network")
+        connection.server.transport_closed("network")
+        self.collect(connection)
+        connection.online = False
+
+    def expire_registration(self, connection: Connection) -> None:
+        registration = self.registrations.pop(connection.peer.device_id)
+        self._notify(connection, {"type": "register_expired", "registration_id": registration["id"]})
+        self.pump()
+
+    def expire_pairing(self, pairing_id: bytes) -> None:
+        """Zadost o pridani vyprsela: vysledek novemu zarizeni a rozhodnuti pocitacum."""
+        pairing = self.pairings.pop(pairing_id)
+        for other in self.order:
+            if not other.online:
+                continue
+            if other.peer.device_id == pairing["device_id"]:
+                self._notify(other, {"type": "device_add_result", "pairing_id": pairing_id, "outcome": "expired"})
+            elif (other.server.state().user_id == pairing["user_id"] and pairing["state"] == "waiting_approval"
+                  and other.peer.info["device_class"] == "computer"):
+                self._notify(other, {"type": "device_add_resolved", "pairing_id": pairing_id, "outcome": "expired"})
+        self.pump()
+
+    def later(self, action) -> None:
+        """Oznameni ostatnim spojenim: hned, nebo az po release()."""
+        if self.hold:
+            self._held.append(action)
+        else:
+            action()
+
+    def release(self) -> None:
+        self.hold = False
+        held, self._held = self._held, []
+        for action in held:
+            action()
+        self.pump()
+
     def snapshot(self) -> dict:
         """Zaznam toku ve tvaru control-flows.json (bez pole value)."""
         flow = {"connections": {}, "log": {}}
@@ -206,6 +248,8 @@ class TestRelay:
         now = self.now_ms // 1000
         world = self.world
         done = lambda status="ok", **fields: self._complete(connection, command, server.result(status, **fields))
+        if name in self.override_next:
+            return self._complete(connection, command, self.override_next.pop(name))
 
         if name == "lookup_device":
             if command.realm != world["realm"]:
@@ -327,16 +371,46 @@ class TestRelay:
             pairing.update(state="approved", signed_list=command.signed_device_list,
                            wrapped_user_key=command.wrapped_user_key)
             done(email=account["email"])
-            for other in self.order:
-                if other.peer.device_id == pairing["device_id"]:
-                    self._notify(other, {"type": "device_add_result", "pairing_id": pairing["id"], "outcome": "approved",
-                                         "device_list": pairing["signed_list"],
-                                         "wrapped_user_key": pairing["wrapped_user_key"] or None})
-                elif other is not connection and other.online and other.server.state().user_id == account["user_id"]:
-                    if other.peer.info["device_class"] == "computer":
-                        self._notify(other, {"type": "device_add_resolved", "pairing_id": pairing["id"],
-                                             "outcome": "approved", "resolved_by_device_id": device_id})
-                    self._notify(other, {"type": "device_list_update", "device_list": pairing["signed_list"]})
+            resolved, user_id = dict(pairing), account["user_id"]
+
+            def tell_approved():
+                for other in self.order:
+                    if other.peer.device_id == resolved["device_id"]:
+                        self._notify(other, {"type": "device_add_result", "pairing_id": resolved["id"],
+                                             "outcome": "approved", "device_list": resolved["signed_list"],
+                                             "wrapped_user_key": resolved["wrapped_user_key"] or None})
+                    elif other is not connection and other.online and other.server.state().user_id == user_id:
+                        if other.peer.info["device_class"] == "computer":
+                            self._notify(other, {"type": "device_add_resolved", "pairing_id": resolved["id"],
+                                                 "outcome": "approved", "resolved_by_device_id": device_id})
+                        self._notify(other, {"type": "device_list_update", "device_list": resolved["signed_list"]})
+
+            self.later(tell_approved)
+            return None
+        if name == "reject_device_add":
+            pairing = self.pairings.get(command.pairing_id)
+            email = self.accounts[command.user_id]["email"]
+            if pairing is None:
+                return done("expired", email=email)
+            if pairing["state"] != "waiting_approval":
+                return done("already_resolved", email=email)
+            pairing["state"] = "rejected"
+            done(email=email)
+            resolved, user_id = dict(pairing), command.user_id
+
+            def tell_rejected():
+                for other in self.order:
+                    if not other.online:
+                        continue
+                    if other.peer.device_id == resolved["device_id"]:
+                        self._notify(other, {"type": "device_add_result", "pairing_id": resolved["id"],
+                                             "outcome": "rejected"})
+                    elif (other is not connection and other.server.state().user_id == user_id
+                          and other.peer.info["device_class"] == "computer"):
+                        self._notify(other, {"type": "device_add_resolved", "pairing_id": resolved["id"],
+                                             "outcome": "rejected", "resolved_by_device_id": device_id})
+
+            self.later(tell_rejected)
             return None
         if name == "open_session":
             target = None

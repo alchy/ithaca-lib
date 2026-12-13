@@ -7,10 +7,10 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_apssh_secure["apssh_secure"]
         n_include_ithaca_apssh_secure_auth_frame_h["<b>auth_frame.h</b><br/>AuthFrame<br/>validProtocolVersions()<br/>encodeAuthFrame()<br/>decodeAuthFrame()<br/>AuthFrameExpectation<br/>AuthFrameVerdict<br/>checkAuthFrame()<br/>ListState<br/>… +2"]:::c13
-        n_include_ithaca_apssh_secure_device_channel_h["<b>device_channel.h</b><br/>DeviceChannel<br/>Config<br/>create()<br/>receive()<br/>send()<br/>takeOutput()<br/>takeReceived()<br/>checkTimeout()<br/>… +9"]:::c13
+        n_include_ithaca_apssh_secure_device_channel_h["<b>device_channel.h</b><br/>DeviceChannel<br/>Config<br/>create()<br/>receive()<br/>send()<br/>takeOutput()<br/>takeReceived()<br/>checkTimeout()<br/>… +10"]:::c13
         n_include_ithaca_apssh_secure_device_list_port_h["<b>device_list_port.h</b><br/>DeviceListPort<br/>listState()<br/>signedDeviceList()<br/>acceptPeerList()<br/>isMember()"]:::c13
         n_include_ithaca_apssh_secure_fingerprint_h["<b>fingerprint.h</b><br/>deviceIdOf()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>fingerprintDisplay()<br/>fingerprintHex()<br/>fingerprintShort()"]:::c13
-        n_include_ithaca_apssh_secure_frame_h["<b>frame.h</b><br/>encodeFrame()<br/>FrameAssembler<br/>append()<br/>next()<br/>clear()<br/>FrameCipher<br/>FrameCipher()<br/>seal()<br/>… +2"]:::c13
+        n_include_ithaca_apssh_secure_frame_h["<b>frame.h</b><br/>encodeFrame()<br/>FrameAssembler<br/>append()<br/>next()<br/>clear()<br/>FrameCipher<br/>FrameCipher()<br/>seal()<br/>… +4"]:::c13
         n_include_ithaca_apssh_secure_noise_h["<b>noise.h</b><br/>NoiseCipher<br/>NoiseCipher()<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>NoiseTransport<br/>NoiseHandshake<br/>Config<br/>… +10"]:::c13
         n_include_ithaca_apssh_secure_random_source_h["<b>random_source.h</b><br/>RandomSource<br/>fill()<br/>systemRandomSource()<br/>QueuedRandomSource<br/>push()"]:::c13
         n_include_ithaca_apssh_secure_relay_channel_h["<b>relay_channel.h</b><br/>RelayChannelClient<br/>Config<br/>create()<br/>receive()<br/>sendMessage()<br/>takeOutput()<br/>takeMessages()<br/>checkTimeout()<br/>… +6"]:::c13
@@ -19,9 +19,9 @@ flowchart LR
         n_include_ithaca_apssh_secure_types_h["<b>types.h</b><br/>handshakeRoleName()<br/>HandshakeFailure<br/>handshakeFailureName()<br/>ChannelState"]:::c13
         n_src_apssh_secure_auth_frame_cpp["<b>auth_frame.cpp</b><br/>validProtocolVersions()<br/>encodeAuthFrame()<br/>codec::encodeCbor()<br/>decodeAuthFrame()<br/>checkAuthFrame()<br/>encodeListStateFrame()<br/>decodeListStateFrame()"]:::c13
         n_src_apssh_secure_channel_support_h["<b>channel_support.h</b><br/>bytesOf()<br/>ByteView()<br/>endToEndPrologue()<br/>prologue()<br/>ephemeralPrivateKey()<br/>key()<br/>encodeAuthFrame()"]:::c13
-        n_src_apssh_secure_device_channel_cpp["<b>device_channel.cpp</b><br/>DeviceChannel::create()<br/>channel()<br/>DeviceChannel::fail()<br/>makeError()<br/>DeviceChannel::queueFrame()<br/>okStatus()<br/>DeviceChannel::startTransport()<br/>queueFrame()<br/>… +10"]:::c13
+        n_src_apssh_secure_device_channel_cpp["<b>device_channel.cpp</b><br/>DeviceChannel::create()<br/>channel()<br/>DeviceChannel::fail()<br/>makeError()<br/>DeviceChannel::queueFrame()<br/>okStatus()<br/>DeviceChannel::startTransport()<br/>queueFrame()<br/>… +11"]:::c13
         n_src_apssh_secure_fingerprint_cpp["<b>fingerprint.cpp</b><br/>fingerprintOf()<br/>input()<br/>crypto::sha256()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>keys()<br/>fingerprintDisplay()<br/>… +1"]:::c13
-        n_src_apssh_secure_frame_cpp["<b>frame.cpp</b><br/>encodeFrame()<br/>FrameAssembler::append()<br/>FrameAssembler::next()<br/>message()<br/>FrameAssembler::clear()<br/>FrameCipher::afterFrame()<br/>okStatus()<br/>FrameCipher::seal()<br/>… +1"]:::c13
+        n_src_apssh_secure_frame_cpp["<b>frame.cpp</b><br/>encodeFrame()<br/>FrameAssembler::append()<br/>FrameAssembler::next()<br/>message()<br/>FrameAssembler::clear()<br/>FrameCipher::afterFrame()<br/>okStatus()<br/>FrameCipher::seal()<br/>… +4"]:::c13
         n_src_apssh_secure_noise_cpp["<b>noise.cpp</b><br/>nonceBytes()<br/>HkdfPair<br/>noiseHkdf()<br/>NoiseCipher::encrypt()<br/>NoiseCipher::decrypt()<br/>NoiseCipher::rekey()<br/>okStatus()<br/>NoiseHandshake::create()<br/>… +12"]:::c13
         n_src_apssh_secure_random_source_cpp["<b>random_source.cpp</b><br/>SystemRandomSource<br/>systemRandomSource()<br/>QueuedRandomSource::fill()<br/>okStatus()"]:::c13
         n_src_apssh_secure_relay_channel_cpp["<b>relay_channel.cpp</b><br/>RelayChannelClient::create()<br/>channel()<br/>RelayChannelClient::fail()<br/>makeError()<br/>RelayChannelClient::finishHandshake()<br/>okStatus()<br/>RelayChannelClient::receive()<br/>RelayChannelClient::sendMessage()<br/>… +10"]:::c13
@@ -39,6 +39,7 @@ flowchart LR
     subgraph n_sg_apssh_control["apssh_control"]
         n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c7
         n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c7
+        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c7
         n_include_ithaca_apssh_control_messages_h["messages.h"]:::c7
         n_src_apssh_control_control_client_cpp["control_client.cpp"]:::c7
         n_src_apssh_control_control_server_cpp["control_server.cpp"]:::c7
@@ -47,6 +48,7 @@ flowchart LR
     subgraph n_sg_apssh_control_tests["apssh_control-tests"]
         n_tests_apssh_control_control_test_relay_h["control_test_relay.h"]:::c8
         n_tests_apssh_control_test_client_cpp["test_client.cpp"]:::c8
+        n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c8
         n_tests_apssh_control_test_flows_cpp["test_flows.cpp"]:::c8
         n_tests_apssh_control_test_server_cpp["test_server.cpp"]:::c8
     end
@@ -91,6 +93,9 @@ flowchart LR
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_secure_relay_channel_h
     n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_apssh_secure_random_source_h
     n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_apssh_secure_relay_channel_h
+    n_include_ithaca_apssh_control_device_session_h --> n_include_ithaca_apssh_secure_device_channel_h
+    n_include_ithaca_apssh_control_device_session_h --> n_include_ithaca_apssh_secure_random_source_h
+    n_include_ithaca_apssh_control_device_session_h --> n_include_ithaca_apssh_secure_types_h
     n_include_ithaca_apssh_control_messages_h --> n_include_ithaca_apssh_secure_types_h
     n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_apssh_secure_types_h
     n_include_ithaca_apssh_identity_device_list_keeper_h --> n_include_ithaca_apssh_secure_device_list_port_h
@@ -195,6 +200,9 @@ flowchart LR
     n_src_apssh_secure_types_cpp --> n_include_ithaca_apssh_secure_types_h
     n_tests_apssh_control_control_test_relay_h --> n_include_ithaca_apssh_secure_fingerprint_h
     n_tests_apssh_control_test_client_cpp --> n_include_ithaca_apssh_secure_relay_channel_h
+    n_tests_apssh_control_test_client_cpp --> n_include_ithaca_apssh_secure_secret_wrap_h
+    n_tests_apssh_control_test_client_cpp --> n_include_ithaca_apssh_secure_signatures_h
+    n_tests_apssh_control_test_device_session_cpp --> n_include_ithaca_apssh_secure_signatures_h
     n_tests_apssh_control_test_flows_cpp --> n_include_ithaca_apssh_secure_secret_wrap_h
     n_tests_apssh_control_test_server_cpp --> n_include_ithaca_apssh_secure_relay_channel_h
     n_tests_apssh_control_test_server_cpp --> n_include_ithaca_apssh_secure_signatures_h
@@ -299,10 +307,10 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/apssh/secure/auth_frame.h` | Overovaci ramec {signing_key, signature, protocol_versions}, jeho kontroly v zavaznem poradi a ramec stavu seznamu. | core, crypto | any | `AuthFrame`, `validProtocolVersions()`, `encodeAuthFrame()`, `decodeAuthFrame()`, `AuthFrameExpectation`, `AuthFrameVerdict`, `checkAuthFrame()`, `ListState`, `encodeListStateFrame()`, `decodeListStateFrame()` |
-| `include/ithaca/apssh/secure/device_channel.h` | apssh obal (Noise NN + podpisy cipem obou stran): stavovy automat sifry od konce ke konci mezi dvema zarizenimi, bez I/O. | core, crypto, log | any | `DeviceChannel`, `Config`, `create()`, `receive()`, `send()`, `takeOutput()`, `takeReceived()`, `checkTimeout()`, `transportClosed()`, `fail()`, `startTransport()`, `handleMessage()`, `handleAuthFrame()`, `handleListState()`, `handlePeerList()`, `completeHandshake()`, `queueFrame()` |
+| `include/ithaca/apssh/secure/device_channel.h` | apssh obal (Noise NN + podpisy cipem obou stran): stavovy automat sifry od konce ke konci mezi dvema zarizenimi, bez I/O. | core, crypto, log | any | `DeviceChannel`, `Config`, `create()`, `receive()`, `send()`, `takeOutput()`, `takeReceived()`, `checkTimeout()`, `transportClosed()`, `close()`, `fail()`, `startTransport()`, `handleMessage()`, `handleAuthFrame()`, `handleListState()`, `handlePeerList()`, `completeHandshake()`, `queueFrame()` |
 | `include/ithaca/apssh/secure/device_list_port.h` | Port DeviceListPort: co apssh obal potrebuje od vrstvy identity (stav seznamu, prijeti seznamu protejsku, clenstvi). | crypto | any | `DeviceListPort`, `listState()`, `signedDeviceList()`, `acceptPeerList()`, `isMember()` |
 | `include/ithaca/apssh/secure/fingerprint.h` | Otisky klicu, id zarizeni, parovaci kod a jejich zobrazeni (64 hex, 16 skupin po 4). | core, crypto | any | `deviceIdOf()`, `userKeyFingerprint()`, `serviceKeyFingerprint()`, `pairingCode()`, `fingerprintDisplay()`, `fingerprintHex()`, `fingerprintShort()` |
-| `include/ithaca/apssh/secure/frame.h` | Ramce obalu: delka 2 B + zprava Noise, skladani ramcu z proudu bajtu a sifra smeru s mezemi a vymenou klice. | core | any | `encodeFrame()`, `FrameAssembler`, `append()`, `next()`, `clear()`, `FrameCipher`, `FrameCipher()`, `seal()`, `open()`, `afterFrame()` |
+| `include/ithaca/apssh/secure/frame.h` | Ramce obalu: delka 2 B + zprava Noise, skladani ramcu z proudu bajtu a sifra smeru s mezemi a vymenou klice. | core | any | `encodeFrame()`, `FrameAssembler`, `append()`, `next()`, `clear()`, `FrameCipher`, `FrameCipher()`, `seal()`, `open()`, `sealClosing()`, `openClosing()`, `afterFrame()` |
 | `include/ithaca/apssh/secure/noise.h` | Noise rev. 34 pro apssh: handshake NN a NK (25519, ChaChaPoly, SHA256) a sifra smeru s REKEY. | core, crypto | any | `NoiseCipher`, `NoiseCipher()`, `encrypt()`, `decrypt()`, `rekey()`, `NoiseTransport`, `NoiseHandshake`, `Config`, `create()`, `isMyTurn()`, `writeMessage()`, `readMessage()`, `split()`, `mixHash()`, `mixKey()`, `encryptAndHash()`, `decryptAndHash()`, `mixDh()` |
 | `include/ithaca/apssh/secure/random_source.h` | Port nahody pro jadro protokolu (jednorazove klice) a jeho dve implementace: system a pevna fronta. | core, crypto | any | `RandomSource`, `fill()`, `systemRandomSource()`, `QueuedRandomSource`, `push()` |
 | `include/ithaca/apssh/secure/relay_channel.h` | Obal relay (Noise NK + podpis cipem): stavove automaty zarizeni (RelayChannelClient) a relay (RelayChannelServer) bez I/O. | core, crypto, log | any | `RelayChannelClient`, `Config`, `create()`, `receive()`, `sendMessage()`, `takeOutput()`, `takeMessages()`, `checkTimeout()`, `transportClosed()`, `fail()`, `finishHandshake()`, `RelayChannelServer`, `readFirstMessage()`, `readAuthFrame()` |
@@ -311,9 +319,9 @@ flowchart LR
 | `include/ithaca/apssh/secure/types.h` | Spolecne typy vrstvy L2 protokolu apssh: id zarizeni, role, obal, duvody selhani, meze ramcu. | crypto | any | `handshakeRoleName()`, `HandshakeFailure`, `handshakeFailureName()`, `ChannelState` |
 | `src/apssh/secure/auth_frame.cpp` | Implementace overovaciho ramce, jeho kontrol 1-5 a ramce stavu seznamu. | apssh_codec | any | `validProtocolVersions()`, `encodeAuthFrame()`, `codec::encodeCbor()`, `decodeAuthFrame()`, `checkAuthFrame()`, `encodeListStateFrame()`, `decodeListStateFrame()` |
 | `src/apssh/secure/channel_support.h` | Vnitrni pomocnici obalu: prolog apssh obalu, sestaveni podepsaneho overovaciho ramce, jednorazovy klic z portu nahody. | core, crypto | any | `bytesOf()`, `ByteView()`, `endToEndPrologue()`, `prologue()`, `ephemeralPrivateKey()`, `key()`, `encodeAuthFrame()` |
-| `src/apssh/secure/device_channel.cpp` | Implementace apssh obalu: Noise NN, overovaci ramce, vymena stavu seznamu, kontrola clenstvi a proud dat. | apssh_events | any | `DeviceChannel::create()`, `channel()`, `DeviceChannel::fail()`, `makeError()`, `DeviceChannel::queueFrame()`, `okStatus()`, `DeviceChannel::startTransport()`, `queueFrame()`, `DeviceChannel::handleAuthFrame()`, `DeviceChannel::handleListState()`, `completeHandshake()`, `DeviceChannel::handlePeerList()`, `DeviceChannel::completeHandshake()`, `DeviceChannel::handleMessage()`, `DeviceChannel::receive()`, `DeviceChannel::send()`, `DeviceChannel::checkTimeout()`, `DeviceChannel::transportClosed()` |
+| `src/apssh/secure/device_channel.cpp` | Implementace apssh obalu: Noise NN, overovaci ramce, vymena stavu seznamu, kontrola clenstvi a proud dat. | apssh_events | any | `DeviceChannel::create()`, `channel()`, `DeviceChannel::fail()`, `makeError()`, `DeviceChannel::queueFrame()`, `okStatus()`, `DeviceChannel::startTransport()`, `queueFrame()`, `DeviceChannel::handleAuthFrame()`, `DeviceChannel::handleListState()`, `completeHandshake()`, `DeviceChannel::handlePeerList()`, `DeviceChannel::completeHandshake()`, `DeviceChannel::handleMessage()`, `DeviceChannel::receive()`, `DeviceChannel::send()`, `DeviceChannel::close()`, `DeviceChannel::checkTimeout()`, `DeviceChannel::transportClosed()` |
 | `src/apssh/secure/fingerprint.cpp` | Implementace otisku klicu, parovaciho kodu a jejich zobrazeni. | apssh_codec | any | `fingerprintOf()`, `input()`, `crypto::sha256()`, `userKeyFingerprint()`, `serviceKeyFingerprint()`, `pairingCode()`, `keys()`, `fingerprintDisplay()`, `fingerprintShort()` |
-| `src/apssh/secure/frame.cpp` | Implementace ramcu obalu: skladani z proudu, meze delky a vymena klice smeru. | – | any | `encodeFrame()`, `FrameAssembler::append()`, `FrameAssembler::next()`, `message()`, `FrameAssembler::clear()`, `FrameCipher::afterFrame()`, `okStatus()`, `FrameCipher::seal()`, `FrameCipher::open()` |
+| `src/apssh/secure/frame.cpp` | Implementace ramcu obalu: skladani z proudu, meze delky a vymena klice smeru. | – | any | `encodeFrame()`, `FrameAssembler::append()`, `FrameAssembler::next()`, `message()`, `FrameAssembler::clear()`, `FrameCipher::afterFrame()`, `okStatus()`, `FrameCipher::seal()`, `FrameCipher::open()`, `FrameCipher::sealClosing()`, `FrameCipher::openClosing()`, `afterFrame()` |
 | `src/apssh/secure/noise.cpp` | Implementace Noise NN a NK (25519, ChaChaPoly, SHA256) nad komponentou crypto. | crypto | any | `nonceBytes()`, `HkdfPair`, `noiseHkdf()`, `NoiseCipher::encrypt()`, `NoiseCipher::decrypt()`, `NoiseCipher::rekey()`, `okStatus()`, `NoiseHandshake::create()`, `NoiseHandshake::isMyTurn()`, `NoiseHandshake::mixHash()`, `input()`, `NoiseHandshake::mixKey()`, `NoiseHandshake::encryptAndHash()`, `NoiseHandshake::decryptAndHash()`, `NoiseHandshake::mixDh()`, `mixKey()`, `NoiseHandshake::writeMessage()`, `message()`, `NoiseHandshake::readMessage()`, `NoiseHandshake::split()` |
 | `src/apssh/secure/random_source.cpp` | Implementace zdroju nahody: system (crypto::randomBytes) a pevna fronta pro testy. | crypto | any | `SystemRandomSource`, `systemRandomSource()`, `QueuedRandomSource::fill()`, `okStatus()` |
 | `src/apssh/secure/relay_channel.cpp` | Implementace obalu relay: automat zarizeni (Noise NK, overovaci ramec) a automat relay (kontroly 1, 4 a 5). | apssh_events | any | `RelayChannelClient::create()`, `channel()`, `RelayChannelClient::fail()`, `makeError()`, `RelayChannelClient::finishHandshake()`, `okStatus()`, `RelayChannelClient::receive()`, `RelayChannelClient::sendMessage()`, `RelayChannelClient::checkTimeout()`, `RelayChannelClient::transportClosed()`, `RelayChannelServer::create()`, `RelayChannelServer::fail()`, `RelayChannelServer::readFirstMessage()`, `RelayChannelServer::readAuthFrame()`, `RelayChannelServer::receive()`, `RelayChannelServer::sendMessage()`, `RelayChannelServer::checkTimeout()`, `RelayChannelServer::transportClosed()` |

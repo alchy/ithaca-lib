@@ -76,6 +76,7 @@ private:
 Json deviceInfoJson(const control::DeviceInfo& info);
 Json pendingJson(const control::Pending& pending);
 Json clientEventJson(const control::ClientEvent& event);
+Json sessionEventJson(const control::SessionEvent& event);
 Json commandJson(const control::ServerCommand& command);
 // `outgoing_is_device`: true u automatu zarizeni (odchozi zpravy posila zarizeni), false u automatu relay.
 Json wireMessagesJson(const std::vector<control::WireMessage>& messages, bool outgoing_is_device);
@@ -89,7 +90,10 @@ Result<control::CommandResult> commandResultFromJson(const Json& value);
 Result<control::Notification>  notificationFromJson(const Json& value);
 Status timingFromJson(const Json& value, control::ControlTiming& timing);
 Status protocolVersionsFromJson(const Json& value, std::vector<uint16_t>& versions);
+// Duvod konce transportu ridiciho spojeni: "peer", "network", "protocol".
 Result<control::CloseReason>   transportCloseReason(std::string_view name);
+// Duvod konce datove nohy: navic "token_invalid" (kod 4001) a "pair_timeout" (kod 4002).
+Result<control::CloseReason>   legCloseReason(std::string_view name);
 Result<control::ByeReason>     byeReasonFromName(std::string_view name);
 
 }  // namespace ithaca::apssh::c_api

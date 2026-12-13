@@ -24,6 +24,7 @@ flowchart LR
     subgraph n_sg_apssh_control["apssh_control"]
         n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c7
         n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c7
+        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c7
     end
     subgraph n_sg_apssh_events["apssh_events"]
         n_include_ithaca_apssh_events_event_h["event.h"]:::c9
@@ -86,6 +87,7 @@ flowchart LR
     end
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_log_log_h
     n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_apssh_control_device_session_h --> n_include_ithaca_log_log_h
     n_include_ithaca_apssh_events_event_h --> n_include_ithaca_log_log_h
     n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_log_log_h
     n_include_ithaca_apssh_identity_device_list_keeper_h --> n_include_ithaca_log_log_h

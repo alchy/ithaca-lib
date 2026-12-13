@@ -78,4 +78,21 @@ Result<std::vector<uint8_t>> FrameCipher::open(ByteView noise_message) {
     return plaintext;
 }
 
+Result<std::vector<uint8_t>> FrameCipher::sealClosing() {
+    if (!cipher_.hasKey()) return makeError(ErrorCode::InvalidArgument, "frame cipher has no key");
+    Result<std::vector<uint8_t>> sealed = cipher_.encrypt(ByteView(), ByteView());
+    if (!sealed.ok()) return sealed;
+    const Status status = afterFrame();
+    if (!status.ok()) return status;
+    return encodeFrame(sealed.value());
+}
+
+Status FrameCipher::openClosing(ByteView noise_message) {
+    if (!cipher_.hasKey()) return makeError(ErrorCode::InvalidArgument, "frame cipher has no key");
+    if (noise_message.size() != kClosingMessageSize) return makeError(ErrorCode::Format, "closing frame must have 16 bytes");
+    const Result<std::vector<uint8_t>> plaintext = cipher_.decrypt(ByteView(), noise_message);
+    if (!plaintext.ok()) return plaintext.error();
+    return afterFrame();
+}
+
 }  // namespace ithaca::apssh::secure

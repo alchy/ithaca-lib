@@ -345,6 +345,9 @@ def build_noise_nn(w):
         dict(direction="responder_to_initiator", content="data (SSH)", **transport(to_caller, banner)),
         dict(direction="initiator_to_responder", content="data (SSH)", **transport(to_target, bytes(range(32)))),
     ]
+    # Radne zavreni (kap. 5.5): zaviraci ramec = prazdny otevreny text, na drate 0x0010 || znacka.
+    closing = dict(direction="responder_to_initiator", content="closing_frame", **transport(to_caller, b""))
+    assert len(bytes.fromhex(closing["wire"])) == 18 and closing["wire"].startswith("0010")
 
     # Negativni pripady overovaciho ramce; overuje vzdy cil (MacBook), ktery ceka volajiciho (PC-pracovna).
     wrong_role = fmt.auth_frame(caller.signing_key, signed(caller, fmt.CONTEXT_E2E, b"resp")[1], [1])
@@ -381,7 +384,9 @@ def build_noise_nn(w):
         "fields": dict(NOISE_FIELDS,
                        auth_frame_checks="kontroly overovaciho ramce na cili (MacBook): ceka roli init a zarizeni "
                                          "PC-pracovna; verdict v poradi kontrol z apssh-protocol.md",
-                       list_sync_verdict="vysledek pravidel prijeti seznamu verze 3 na cili, ktery drzi verzi 2"),
+                       list_sync_verdict="vysledek pravidel prijeti seznamu verze 3 na cili, ktery drzi verzi 2",
+                       closing_frame="zaviraci ramec cile po ramcich z `frames` (kap. 5.5): prazdny otevreny text, "
+                                     "zprava Noise je jen znacka 16 B; citac pokracuje"),
         "protocol_name": state.protocol_name,
         "initiator": caller.describe(),
         "responder": target.describe(),
@@ -402,6 +407,7 @@ def build_noise_nn(w):
         "responder_auth_frame": {"signature_input": hexa(resp_input), "signature": hexa(resp_signature),
                                  "protocol_versions": [1], "plaintext": hexa(resp_auth), "verdict": "ok"},
         "frames": frames,
+        "closing_frame": closing,
         "list_sync_verdict": sync,
         "auth_frame_checks": negative,
     }
@@ -917,7 +923,7 @@ def log_samples(w):
         "retry_after": 0, "application": "apssh", "client_address": "203.0.113.7", "client_version": "1.0.0",
         "relay_version": "1.0.0", "apssh_version": "1.0.0", "os_version": "Windows 11 26100", "compatible": True,
         "channel": 0, "channel_type": "session", "exit_status": 0, "attempts_left": 2, "value": "512",
-        "bytes_to_target": 18250, "bytes_to_caller": 921334,
+        "bytes_to_target": 18250, "bytes_to_caller": 921334, "target_realm": "firma", "clean": True,
     }
 
 
@@ -937,6 +943,7 @@ LOG_ENUM_SAMPLES = {
     ("control_disconnected", "reason"): "network", ("disconnect", "reason"): "peer",
     ("session_closed", "reason"): "local", ("leg_closed", "reason"): "local", ("session_close", "reason"): "local",
     ("control_connect_failed", "reason"): "tcp", ("leg_connect_failed", "reason"): "tcp",
+    ("e2e_closed", "reason"): "peer",
     ("device_list_refused", "reason"): "older", ("register", "step"): "confirm", ("device_add", "step"): "confirm",
 }
 

@@ -1,7 +1,7 @@
 """Tenka vrstva nad C API jadra apssh: klice, otisky, log a automat zarizeni.
 
 @component apssh-python
-@purpose Tridy DeviceKeys a ControlClient a pomocne funkce (otisky, parovaci kod, seznam zarizeni, udalosti logu) nad C API.
+@purpose Tridy DeviceKeys, ControlClient a DeviceSession a pomocne funkce (otisky, parovaci kod, seznam zarizeni, udalosti logu) nad C API.
 @depends -
 
 Zadna logika protokolu: kazda metoda je jedno volani funkce z apssh_c.h. Strukturovane hodnoty
@@ -158,6 +158,7 @@ class ControlClient(_Handle):
         return int(out[0])
 
     def transport_closed(self, reason: str = "network") -> None:
+        """Transport skoncil. reason: "peer" | "network" | "protocol" (poruseni protokolu transportu)."""
         check(lib.apssh_client_transport_closed(self.pointer, text(reason)))
 
     def close(self) -> None:
@@ -167,6 +168,7 @@ class ControlClient(_Handle):
         return call_json(lib.apssh_client_take_events, self.pointer)
 
     def take_log(self) -> list:
+        """Zaznamy logu; `timestamp_us` je cas predany volanim (now_ms * 1000), ne systemove hodiny."""
         return call_json(lib.apssh_client_take_log, self.pointer)
 
     def take_wire_messages(self) -> list:
@@ -196,8 +198,12 @@ class ControlClient(_Handle):
     def confirm_pairing_code(self, now_ms: int) -> None:
         check(lib.apssh_client_confirm_pairing_code(self.pointer, now_ms))
 
-    def discard_device_add(self) -> None:
-        check(lib.apssh_client_discard_device_add(self.pointer))
+    def discard_device_add(self, now_ms: int | None = None) -> None:
+        """Uzivatel parovaci kod nepotvrdil. `now_ms` je nepovinny (jednotny tvar operaci; cas jde do logu)."""
+        if now_ms is None:
+            check(lib.apssh_client_discard_device_add(self.pointer))
+        else:
+            check(lib.apssh_client_discard_device_add_at(self.pointer, now_ms))
 
     def approve_device_add(self, pairing_id: bytes, now_ms: int) -> None:
         check(lib.apssh_client_approve_device_add(self.pointer, *data(pairing_id), now_ms))
@@ -210,6 +216,81 @@ class ControlClient(_Handle):
 
     def send_hello(self, now_ms: int) -> None:
         check(lib.apssh_client_send_hello(self.pointer, now_ms))
+
+    def open_session(self, event: dict, now_ms: int) -> "DeviceSession":
+        """Relace mezi zarizenimi z udalosti `connect_accepted` (volajici) nebo
+        `incoming_session_received` (cil) - presne tak, jak ji vratil take_events()."""
+        out = ffi.new("apssh_session**")
+        check(lib.apssh_client_open_session(self.pointer, *json_argument(event), now_ms, out))
+        return DeviceSession._adopt(out[0], self._keys)
+
+    def accept_peer_device_list(self, signed_device_list: bytes, now_ms: int) -> None:
+        """Seznam, ktery relace prijala od protejsku (udalost relace `device_list_changed`)."""
+        check(lib.apssh_client_accept_peer_device_list(self.pointer, *data(signed_device_list), now_ms))
+
+
+# --- relace mezi zarizenimi ---------------------------------------------------------------------------
+
+class DeviceSession(_Handle):
+    """Relace mezi dvema zarizenimi nad datovou nohou (token nohy + apssh obal) bez site a hodin.
+
+    Prvni take_output() vraci presne 32 B tokenu (samostatna prvni binarni zprava WebSocketu
+    nohy), dalsi proud bajtu obalu. Po udalosti `session_opened` jdou data: send() a
+    take_received(). close() = radne zavreni; transport_closed() bez nej je utnuti."""
+
+    _free = staticmethod(lib.apssh_session_free)
+
+    def __init__(self, config: dict, keys: DeviceKeys, now_ms: int):
+        out = ffi.new("apssh_session**")
+        check(lib.apssh_session_create(*json_argument(config), keys.pointer, now_ms, out))
+        super().__init__(out[0])
+        self._keys = keys   # klice musi zit dele nez relace
+
+    @classmethod
+    def _adopt(cls, pointer, keys: DeviceKeys) -> "DeviceSession":
+        session = cls.__new__(cls)
+        _Handle.__init__(session, pointer)
+        session._keys = keys
+        return session
+
+    def receive(self, received: bytes, now_ms: int) -> None:
+        check(lib.apssh_session_receive(self.pointer, *data(received), now_ms))
+
+    def take_output(self) -> bytes:
+        return call_bytes(lib.apssh_session_take_output, self.pointer)
+
+    def tick(self, now_ms: int) -> None:
+        check(lib.apssh_session_tick(self.pointer, now_ms))
+
+    def next_wake_ms(self) -> int:
+        out = ffi.new("uint64_t*")
+        check(lib.apssh_session_next_wake_ms(self.pointer, out))
+        return int(out[0])
+
+    def transport_closed(self, reason: str = "network") -> None:
+        """Noha skoncila. reason: "peer" | "network" | "protocol" | "token_invalid" | "pair_timeout"."""
+        check(lib.apssh_session_transport_closed(self.pointer, text(reason)))
+
+    def send(self, payload: bytes) -> None:
+        check(lib.apssh_session_send(self.pointer, *data(payload)))
+
+    def take_received(self) -> bytes:
+        return call_bytes(lib.apssh_session_take_received, self.pointer)
+
+    def close(self) -> None:
+        check(lib.apssh_session_close(self.pointer))
+
+    def take_events(self) -> list:
+        return call_json(lib.apssh_session_take_events, self.pointer)
+
+    def take_log(self) -> list:
+        return call_json(lib.apssh_session_take_log, self.pointer)
+
+    def state(self) -> Record:
+        return call_json(lib.apssh_session_state, self.pointer)
+
+    def push_random(self, random: bytes) -> None:
+        check(lib.apssh_session_push_random(self.pointer, *data(random)))
 
 
 LIBRARY_PATH = _native.LIBRARY_PATH

@@ -12,6 +12,8 @@
 //   oba smery, citac 1   list_state_frame {device_list_version, device_list_hash}
 //   citac 2 strany s vyssi verzi seznamu:   signed_device_list
 //   kontrola 6 (protejsek je v seznamu), pak proud bajtu aplikace (SSH)
+//   konec: zaviraci ramec (prazdny otevreny text, zprava Noise 16 B) = radne zavreni; transport,
+//   ktery skonci bez nej, je utnuti (kap. 5.5)
 //
 // Automat je bez I/O: receive() dostava bajty ze site, takeOutput() vydava bajty do site,
 // takeReceived() desifrovana data aplikace; cas se predava. Od vzniku do overeni protejsku
@@ -58,6 +60,7 @@ public:
         RandomSource*         random = nullptr;          // nullptr = system
         log::Logger*          logger = nullptr;          // nullptr = nelogovat
         std::vector<uint16_t> protocol_versions = {kProtocolVersion};
+        uint64_t              handshake_timeout_ms = kHandshakeTimeoutMs;   // od vzniku do overeni protejsku
     };
 
     // Zalozi automat; volajici ma hned v takeOutput() prvni zpravu handshaku.
@@ -77,8 +80,19 @@ public:
 
     Status checkTimeout(uint64_t now_ms);
     void transportClosed();
+    // Radne zavreni (kap. 5.5): posle zaviraci ramec (takeOutput()) a obal zavre. Jen ve stavu
+    // Open; jinak InvalidArgument. Po nem uz strana nic neposila ani neprijima.
+    Status close();
+    // Kdy se ma nejpozdeji zavolat checkTimeout(): mez overeni protejsku (plati ve stavu Handshake).
+    uint64_t deadlineMs() const noexcept { return deadline_ms_; }
 
     ChannelState         state() const noexcept { return state_; }
+    // Obal skoncil radne: protejsek poslal zaviraci ramec (closedByPeer) nebo ho poslala tato
+    // strana (closedLocally). Zavreny obal bez jednoho z nich byl utnut nebo selhal (failure()).
+    bool                 closedByPeer() const noexcept { return closed_by_peer_; }
+    bool                 closedLocally() const noexcept { return closed_locally_; }
+    // Protejsek byl overen (obal byl aspon chvili Open) - plati i po zavreni.
+    bool                 wasOpen() const noexcept { return was_open_; }
     HandshakeFailure     failure() const noexcept { return failure_; }
     HandshakeRole        role() const noexcept { return role_; }
     const DeviceId&      ownDeviceId() const noexcept { return own_device_id_; }
@@ -123,6 +137,9 @@ private:
     FrameCipher                   incoming_;
     std::vector<uint8_t>          output_;
     std::vector<uint8_t>          received_;
+    bool                          closed_by_peer_ = false;
+    bool                          closed_locally_ = false;
+    bool                          was_open_ = false;
 };
 
 }  // namespace ithaca::apssh::secure

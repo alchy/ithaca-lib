@@ -84,6 +84,8 @@ class ControlServer(_Handle):
         return int(out[0])
 
     def transport_closed(self, reason: str = "network") -> None:
+        """Transport skoncil. reason: "peer" | "network" | "protocol" (zarizeni porusilo protokol
+        transportu, napr. textova zprava WebSocketu; audit `disconnect` nese `protocol_error`)."""
         check(lib.apssh_server_transport_closed(self.pointer, text(reason)))
 
     def take_commands(self) -> list:
@@ -96,11 +98,20 @@ class ControlServer(_Handle):
         """Oznameni zarizeni (`type` + pole zpravy podle CDDL); jde jen po dokoncenem hello."""
         check(lib.apssh_server_notify(self.pointer, *json_argument(notification)))
 
+    def offer_notification(self, notification: dict) -> bool:
+        """Jako notify(), ale oznameni, ktere se pro stav spojeni nehodi (zavreno, pred hello,
+        nepatri stavu zarizeni), neni vyjimka: vraci True = odeslano, False = neodeslano.
+        Vyjimka jen pro vadne oznameni."""
+        out = ffi.new("int32_t*")
+        check(lib.apssh_server_offer_notification(self.pointer, *json_argument(notification), out))
+        return bool(out[0])
+
     def close(self, reason: str = "shutdown") -> None:
         """Posle `bye` a ukonci spojeni. reason: "shutdown" | "replaced" | "revoked"."""
         check(lib.apssh_server_close(self.pointer, text(reason)))
 
     def take_log(self) -> list:
+        """Zaznamy logu relay a auditu; `timestamp_us` je cas predany volanim (now_ms * 1000)."""
         return call_json(lib.apssh_server_take_log, self.pointer)
 
     def take_wire_messages(self) -> list:

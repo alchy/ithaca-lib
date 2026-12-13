@@ -8,14 +8,15 @@ flowchart LR
     subgraph n_sg_apssh_python["apssh-python"]
         n_python_apssh___init___py["<b>__init__.py</b>"]:::c0
         n_python_apssh__native_py["<b>_native.py</b><br/>library_file_name()<br/>header_path()<br/>library_path()<br/>declarations()<br/>function_names()<br/>_load()<br/>last_error()<br/>check()<br/>… +10"]:::c0
-        n_python_apssh_core_py["<b>core.py</b><br/>_Handle<br/>pointer()<br/>free()<br/>DeviceKeys<br/>generate()<br/>from_serialized()<br/>serialize_for_tests()<br/>describe()<br/>… +33"]:::c0
+        n_python_apssh_core_py["<b>core.py</b><br/>_Handle<br/>pointer()<br/>free()<br/>DeviceKeys<br/>generate()<br/>from_serialized()<br/>serialize_for_tests()<br/>describe()<br/>… +39"]:::c0
         n_python_apssh_errors_py["<b>errors.py</b><br/>ApsshError<br/>InvalidArgumentError<br/>FormatError<br/>VerificationFailedError<br/>InternalError<br/>LibraryNotFoundError"]:::c0
-        n_python_apssh_server_py["<b>server.py</b><br/>Command<br/>result()<br/>ControlServer<br/>receive()<br/>take_output()<br/>tick()<br/>next_wake_ms()<br/>transport_closed()<br/>… +11"]:::c0
+        n_python_apssh_server_py["<b>server.py</b><br/>Command<br/>result()<br/>ControlServer<br/>receive()<br/>take_output()<br/>tick()<br/>next_wake_ms()<br/>transport_closed()<br/>… +12"]:::c0
     end
     subgraph n_sg_apssh_python_tests["apssh-python-tests"]
         n_python_tests_apssh_api_flow_relay_py["flow_relay.py"]:::c1
         n_python_tests_apssh_api_test_api_py["test_api.py"]:::c1
         n_python_tests_apssh_api_test_flows_py["test_flows.py"]:::c1
+        n_python_tests_apssh_api_test_session_py["test_session.py"]:::c1
     end
     n_python_apssh___init___py --> n_python_apssh_core_py
     n_python_tests_apssh_api_flow_relay_py --> n_python_apssh_core_py
@@ -26,6 +27,8 @@ flowchart LR
     n_python_tests_apssh_api_test_flows_py --> n_python_apssh___init___py
     n_python_tests_apssh_api_test_flows_py --> n_python_apssh_core_py
     n_python_tests_apssh_api_test_flows_py --> n_python_apssh_server_py
+    n_python_tests_apssh_api_test_session_py --> n_python_apssh___init___py
+    n_python_tests_apssh_api_test_session_py --> n_python_apssh_core_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -100,6 +103,6 @@ flowchart LR
 |---|---|---|---|---|
 | `python/apssh/__init__.py` | Verejne rozhrani balicku apssh: moduly core (zarizeni, pomocne funkce) a server (relay) a vyjimky. | – | – | – |
 | `python/apssh/_native.py` | Najde hlavicku apssh_c.h a sdilenou knihovnu apssh, nacte ji pres cffi (rezim ABI) a prevadi buffery, JSON a kody chyb. | – | – | `library_file_name()`, `header_path()`, `library_path()`, `declarations()`, `function_names()`, `_load()`, `last_error()`, `check()`, `take()`, `call_bytes()`, `call_text()`, `call_json()`, `text()`, `data()`, `Record`, `decode()`, `encode()`, `json_argument()` |
-| `python/apssh/core.py` | Tridy DeviceKeys a ControlClient a pomocne funkce (otisky, parovaci kod, seznam zarizeni, udalosti logu) nad C API. | – | – | `_Handle`, `pointer()`, `free()`, `DeviceKeys`, `generate()`, `from_serialized()`, `serialize_for_tests()`, `describe()`, `generate_service_key()`, `service_public_key()`, `fingerprint()`, `fingerprint_text()`, `pairing_code()`, `describe_device_list()`, `encode_event()`, `relay_line()`, `email_hint()`, `event_catalog()`, `ControlClient`, `receive()`, `take_output()`, `tick()`, `next_wake_ms()`, `transport_closed()`, `close()`, `take_events()`, `take_log()`, `take_wire_messages()`, `state()`, `push_random()`, `start_registration()`, `confirm_registration()`, `cancel_registration()`, `start_device_add()`, `confirm_device_add()`, `confirm_pairing_code()`, `discard_device_add()`, `approve_device_add()`, `reject_device_add()`, `connect()`, `send_hello()` |
+| `python/apssh/core.py` | Tridy DeviceKeys, ControlClient a DeviceSession a pomocne funkce (otisky, parovaci kod, seznam zarizeni, udalosti logu) nad C API. | – | – | `_Handle`, `pointer()`, `free()`, `DeviceKeys`, `generate()`, `from_serialized()`, `serialize_for_tests()`, `describe()`, `generate_service_key()`, `service_public_key()`, `fingerprint()`, `fingerprint_text()`, `pairing_code()`, `describe_device_list()`, `encode_event()`, `relay_line()`, `email_hint()`, `event_catalog()`, `ControlClient`, `receive()`, `take_output()`, `tick()`, `next_wake_ms()`, `transport_closed()`, `close()`, `take_events()`, `take_log()`, `take_wire_messages()`, `state()`, `push_random()`, `start_registration()`, `confirm_registration()`, `cancel_registration()`, `start_device_add()`, `confirm_device_add()`, `confirm_pairing_code()`, `discard_device_add()`, `approve_device_add()`, `reject_device_add()`, `connect()`, `send_hello()`, `open_session()`, `accept_peer_device_list()`, `DeviceSession`, `_adopt()`, `send()`, `take_received()` |
 | `python/apssh/errors.py` | Vyjimka ApsshError a jeji podtridy podle kodu chyby C API (stejne kody jako ithaca::ErrorCode). | – | – | `ApsshError`, `InvalidArgumentError`, `FormatError`, `VerificationFailedError`, `InternalError`, `LibraryNotFoundError` |
-| `python/apssh/server.py` | Trida ControlServer (prikazy pro relay a jejich vysledky), typy Command a result() a tovarna create_relay_core nad C API. | – | – | `Command`, `result()`, `ControlServer`, `receive()`, `take_output()`, `tick()`, `next_wake_ms()`, `transport_closed()`, `take_commands()`, `complete()`, `notify()`, `close()`, `take_log()`, `take_wire_messages()`, `state()`, `RelayCore`, `service_public_key()`, `create_connection()`, `create_relay_core()` |
+| `python/apssh/server.py` | Trida ControlServer (prikazy pro relay a jejich vysledky), typy Command a result() a tovarna create_relay_core nad C API. | – | – | `Command`, `result()`, `ControlServer`, `receive()`, `take_output()`, `tick()`, `next_wake_ms()`, `transport_closed()`, `take_commands()`, `complete()`, `notify()`, `offer_notification()`, `close()`, `take_log()`, `take_wire_messages()`, `state()`, `RelayCore`, `service_public_key()`, `create_connection()`, `create_relay_core()` |

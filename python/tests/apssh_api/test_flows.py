@@ -1,7 +1,7 @@
 """Toky ridiciho spojeni pres API Pythonu.
 
 @component apssh-python-tests
-@purpose Test registrace, pridani zarizeni a spojeni: apssh.core.ControlClient proti apssh.server.ControlServer v pameti, bajty zprav a log proti control-flows.json.
+@purpose Test vsech jedenacti toku z control-flows.json (registrace, pridani zarizeni, spojeni, vypadek): apssh.core.ControlClient proti apssh.server.ControlServer v pameti, bajty zprav a log proti vektoru.
 @depends apssh-python
 """
 from __future__ import annotations
@@ -48,19 +48,179 @@ class FlowTests(unittest.TestCase):
         self.assertIsNotNone(device.last("device_add_code_ready"))
         return device
 
-    def test_registration(self):
-        relay, world = self.relay, self.world
+    def start_registration(self):
+        relay = self.relay
         pc = relay.open("pc", "pc")
         self.assertEqual(pc.last("hello_completed").device_state, "unregistered")
-        pc.client.start_registration(world["email"], relay.now_ms)
+        self.assertEqual(pc.last("hello_completed").pending_id, b"")
+        pc.client.start_registration(self.world["email"], relay.now_ms)
         relay.pump()
+        return pc
+
+    def test_every_flow_of_the_fixture_has_a_test(self):
+        tested = {"registration", "registration_reset", "registration_expired", "registration_cancelled",
+                  "registration_throttled", "device_add_approved", "device_add_rejected", "device_add_expired",
+                  "device_add_two_computers_stale_list", "connect", "pending_after_outage"}
+        self.assertEqual({flow["name"] for flow in self.fixture["flows"]}, tested)
+
+    def test_registration(self):
+        self.registration(reset=False)
+
+    def test_registration_reset(self):
+        self.registration(reset=True)
+
+    def test_registration_expired(self):
+        relay = self.relay
+        pc = self.start_registration()
+        relay.expire_registration(pc)
+        self.assertIsNotNone(pc.last("registration_expired"))
+        with self.assertRaises(apssh.InvalidArgumentError):
+            pc.client.confirm_registration(self.world["registration_totp"], relay.now_ms)
+        self.check_flow("registration_expired")
+
+    def test_registration_cancelled(self):
+        relay = self.relay
+        pc = self.start_registration()
+        pc.client.cancel_registration(relay.now_ms)
+        relay.pump()
+        self.assertIsNotNone(pc.last("registration_cancelled"))
+        self.assertNotIn(pc.peer.device_id, relay.registrations)
+        self.check_flow("registration_cancelled")
+
+    def test_registration_throttled(self):
+        self.relay.override_next["start_registration"] = server.result("throttled", retry_after=900,
+                                                                      limit="registration_email")
+        pc = self.start_registration()
+        failed = pc.last("operation_failed")
+        self.assertEqual((failed.operation, failed.error_code, failed.retry_after), ("register", "throttled", 900))
+        self.check_flow("registration_throttled")
+
+    def test_device_add_rejected(self):
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_1"))
+        relay.at(500)
+        pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
+        relay.at(540)
+        mac = self.start_device_add("mac")
+        relay.at(600)
+        pc.client.reject_device_add(relay.bytes("pairing_id"), relay.now_ms)
+        relay.pump()
+        self.assertFalse(pc.last("device_add_decided").approved)
+        self.assertEqual(mac.last("device_add_ended").end, "rejected")
+        self.assertFalse(mac.client.state().registered)
+        self.check_flow("device_add_rejected")
+
+    def test_device_add_expired(self):
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_1"))
+        relay.at(500)
+        pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
+        relay.at(540)
+        mac = self.start_device_add("mac")
+        relay.at(841)
+        relay.expire_pairing(relay.bytes("pairing_id"))
+        self.assertEqual(mac.last("device_add_ended").end, "expired")
+        resolved = pc.last("device_add_resolved_elsewhere")
+        self.assertEqual(resolved.outcome, "expired")
+        self.assertFalse(resolved.resolved_by_device_id)
+        with self.assertRaises(apssh.InvalidArgumentError):   # zadost uz automat nezna
+            pc.client.approve_device_add(relay.bytes("pairing_id"), relay.now_ms)
+        self.check_flow("device_add_expired")
+
+    def test_device_add_two_computers_stale_list(self):
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_2"))
+        relay.at(86000)
+        pc = self.open_registered("pc", "signed_list_2", "wrapped_for_pc")
+        mac = self.open_registered("mac", "signed_list_2", "wrapped_for_mac")
+        relay.at(86340)
+        notebook = self.start_device_add("notebook")
+        relay.at(86350)
+        phone = self.start_device_add("phone")
+        for computer in (pc, mac):
+            self.assertEqual(sum(1 for event in computer.events if event.event == "device_add_requested"), 2)
+
+        relay.hold = True
+        relay.at(86400)
+        pc.client.push_random(relay.bytes("notebook_wrap_ephemeral_scalar"))
+        pc.client.approve_device_add(relay.bytes("pairing_id"), relay.now_ms)
+        relay.pump()
+        self.assertIsNotNone(pc.last("device_add_decided"))
+        relay.at(86410)
+        mac.client.approve_device_add(relay.bytes("pairing_id_2"), relay.now_ms)
+        relay.pump()
+        # stale_list automat vyridi sam: ceka na device_list_update, uzivatele se znovu nepta.
+        self.assertIsNone(mac.last("device_add_decided"))
+        self.assertIsNone(mac.last("operation_failed"))
+
+        relay.at(86420)
+        relay.release()
+        self.assertEqual(mac.last("device_add_decided").pairing_id, relay.bytes("pairing_id_2"))
+        self.assertEqual(mac.client.state().device_list_version, 4)
+        self.assertEqual(pc.client.state().device_list_version, 4)
+        self.assertEqual(mac.last("device_add_resolved_elsewhere").resolved_by_device_id, pc.peer.device_id)
+
+        relay.at(86500)
+        notebook.client.confirm_pairing_code(relay.now_ms)
+        relay.pump()
+        relay.at(86510)
+        phone.client.confirm_pairing_code(relay.now_ms)
+        relay.pump()
+        self.assertEqual(len(notebook.last("device_add_completed").wrapped_user_key), 113)
+        self.assertEqual(notebook.client.state().device_list_version, 4)
+        self.assertEqual(phone.last("device_add_completed").wrapped_user_key, b"")
+        self.assertTrue(phone.client.state().registered)
+        stored = core.describe_device_list(relay.accounts[self.world["user_id"]]["signed_list"])
+        self.assertEqual((stored.version, len(stored.devices)), (4, 4))
+        self.check_flow("device_add_two_computers_stale_list")
+
+    def test_pending_after_outage(self):
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_1"))
+        relay.at(500)
+        pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
+        relay.at(540)
+        mac = self.start_device_add("mac")
+        relay.drop(mac)
+        self.assertEqual(mac.client.state().close_reason, "network")
+        relay.at(600)
+        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar"))
+        pc.client.approve_device_add(relay.bytes("pairing_id"), relay.now_ms)
+        relay.pump()
+
+        relay.at(660)
+        again = relay.open("mac-2", "mac")
+        hello = again.last("hello_completed")
+        self.assertEqual(hello.device_state, "unregistered")
+        self.assertEqual(hello.pending.state, "approved")
+        # Id rozpracovane operace: `pending_id` jsou bajty jako ostatni id; `pending.id` zustava hex text.
+        self.assertEqual(hello.pending_id, relay.bytes("pairing_id"))
+        self.assertEqual(hello.pending.id, self.world["pairing_id"])
+        # Vysledek se neprijme, dokud uzivatel nepotvrdi parovaci kod.
+        self.assertIsNotNone(again.last("device_add_code_ready"))
+        self.assertIsNone(again.last("device_add_completed"))
+        self.assertEqual(again.server.state().device_state, "unregistered")
+        relay.at(670)
+        again.client.confirm_pairing_code(relay.now_ms)
+        relay.pump()
+        self.assertIsNotNone(again.last("device_add_completed"))
+        self.assertTrue(again.client.state().registered)
+        self.assertEqual(again.server.state().device_state, "registered")
+        self.assertNotIn(relay.bytes("pairing_id"), relay.pairings)
+        self.check_flow("pending_after_outage")
+
+    def registration(self, reset: bool):
+        relay, world = self.relay, self.world
+        relay.account_reset = reset
+        pc = self.start_registration()
         self.assertEqual(pc.last("registration_created").registration_code, world["registration_code"])
         relay.confirm_email(pc)
         self.assertIsNotNone(pc.last("registration_email_confirmed"))
-        pc.client.confirm_registration(world["wrong_totp"], relay.now_ms)
-        relay.pump()
-        failed = pc.last("operation_failed")
-        self.assertEqual((failed.operation, failed.error_code), ("register_confirm", "bad_code"))
+        if not reset:
+            pc.client.confirm_registration(world["wrong_totp"], relay.now_ms)
+            relay.pump()
+            failed = pc.last("operation_failed")
+            self.assertEqual((failed.operation, failed.error_code), ("register_confirm", "bad_code"))
         # Nahoda automatu: uzivatelsky klic a jednorazovy klic obaleni pro vlastni zarizeni.
         pc.client.push_random(relay.bytes("user_private_scalar") + relay.bytes("self_wrap_ephemeral_scalar"))
         pc.client.confirm_registration(world["registration_totp"], relay.now_ms)
@@ -73,9 +233,11 @@ class FlowTests(unittest.TestCase):
         self.assertTrue(pc.client.state().registered)
         self.assertEqual(pc.server.state().device_state, "registered")
         self.assertEqual(relay.accounts[world["user_id"]]["signed_list"].hex(), world["signed_list_1"])
-        self.assertEqual(relay.commands, ["lookup_device", "session_ready", "start_registration", "verify_registration_code",
-                                          "verify_registration_code", "create_account"])
-        self.check_flow("registration")
+        expected = ["lookup_device", "session_ready", "start_registration", "verify_registration_code", "create_account"]
+        if not reset:
+            expected.insert(3, "verify_registration_code")
+        self.assertEqual(relay.commands, expected)
+        self.check_flow("registration_reset" if reset else "registration")
 
     def test_device_add_approved(self):
         relay, world = self.relay, self.world
@@ -158,6 +320,58 @@ class FlowTests(unittest.TestCase):
             server.result("done")
         with self.assertRaises(ValueError):
             server.result("ok", token=b"")
+
+    def test_log_time_is_the_time_of_the_call(self):
+        relay = self.relay
+        relay.at(500)
+        pc = relay.open("pc", "pc")
+        self.assertTrue(pc.peer.log and relay.log)
+        self.assertEqual({entry.timestamp_us for entry in pc.peer.log + relay.log}, {relay.now_ms * 1000})
+        # Volani bez casu (konec transportu) nese cas posledniho volani, ktere cas predalo.
+        relay.at(520)
+        pc.server.tick(relay.now_ms)
+        pc.server.transport_closed("network")
+        closing = pc.server.take_log()
+        self.assertIn('"event":"disconnect"', closing[-1].message)
+        self.assertEqual({entry.timestamp_us for entry in closing}, {relay.now_ms * 1000})
+
+    def test_offer_notification_returns_whether_it_was_sent(self):
+        relay = self.relay
+        pc = relay.open("pc", "pc")
+        expired = {"type": "register_expired", "registration_id": relay.bytes("registration_id")}
+        resolved = {"type": "device_add_resolved", "pairing_id": relay.bytes("pairing_id"), "outcome": "expired"}
+        # Neregistrovanemu zarizeni oznameni pro registrovana nepatri: False bez vyjimky; notify() ji hlasi dal.
+        self.assertIs(pc.server.offer_notification(resolved), False)
+        with self.assertRaises(apssh.InvalidArgumentError):
+            pc.server.notify(resolved)
+        self.assertIs(pc.server.offer_notification(expired), True)
+        self.assertTrue(pc.server.take_output())
+        with self.assertRaises(apssh.ApsshError):          # vadne oznameni zustava chybou
+            pc.server.offer_notification({"type": "nonsense"})
+        pc.server.transport_closed("protocol")
+        self.assertEqual(pc.server.state().close_reason, "protocol_error")
+        self.assertIn('"reason":"protocol_error"', pc.server.take_log()[-1].message)
+        self.assertIs(pc.server.offer_notification(expired), False)   # po konci spojeni
+        pc.client.transport_closed("protocol")
+        self.assertEqual(pc.client.state().close_reason, "protocol_error")
+
+    def test_discard_device_add_with_the_time_of_the_call(self):
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_1"))
+        relay.at(500)
+        self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
+        relay.at(540)
+        mac = self.start_device_add("mac")
+        mac.client.take_log()
+        relay.at(550)
+        mac.client.discard_device_add(relay.now_ms)
+        log = mac.client.take_log()
+        self.assertIn('"event":"device_add_discarded"', log[-1].message)
+        self.assertIn('"reason":"not_confirmed"', log[-1].message)
+        self.assertEqual(log[-1].timestamp_us, relay.now_ms * 1000)
+        self.assertEqual(mac.client.take_events()[-1].end, "discarded")
+        with self.assertRaises(apssh.InvalidArgumentError):
+            mac.client.discard_device_add()
 
 
 if __name__ == "__main__":

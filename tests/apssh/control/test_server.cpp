@@ -831,3 +831,71 @@ TEST_CASE("apssh_control server: configuration is checked") {
     config.service_private_key = ByteView(key).first(31);
     CHECK_FALSE(ControlServer::create(config, 0).ok());
 }
+
+TEST_CASE("apssh_control server: handshake limit comes from timing") {
+    ControlTiming timing;
+    timing.handshake_timeout_ms = 5000;
+    RawDevice device("pc", timing, false);
+    CHECK(device.server->nextWakeMs() == device.now + 5001);
+    device.server->tick(device.now + 5000);
+    CHECK_FALSE(device.server->isClosed());
+    device.server->tick(device.now + 5001);
+    CHECK(device.server->isClosed());
+    CHECK(device.server->closeReason() == CloseReason::HandshakeFailed);
+    CHECK(device.logged("\"reason\":\"timeout\""));
+    // Vychozi hodnota je 30 s jako dosud.
+    CHECK(ControlTiming{}.handshake_timeout_ms == 30000);
+}
+
+TEST_CASE("apssh_control server: transport closed for a protocol violation is audited as protocol_error") {
+    RawDevice device;
+    device.helloRegistered("signed_list_1");
+    device.server->transportClosed(CloseReason::ProtocolViolation);
+    CHECK(device.server->isClosed());
+    CHECK(device.server->closeReason() == CloseReason::ProtocolViolation);
+    CHECK(device.logged("\"event\":\"disconnect\""));
+    CHECK(device.logged("\"reason\":\"protocol_error\""));
+}
+
+TEST_CASE("apssh_control server: offerNotification tells whether the notification fits the connection") {
+    DeviceListUpdate update;
+    SUBCASE("before hello and after the end: not sent, no error") {
+        RawDevice device;
+        update.device_list = hexBytes(device.world.at("signed_list_1"));
+        Result<bool> offered = device.server->offerNotification(RegisterExpired{});
+        REQUIRE(offered.ok());
+        CHECK_FALSE(offered.value());
+        device.helloRegistered("signed_list_1");
+        device.server->transportClosed(CloseReason::Peer);
+        offered = device.server->offerNotification(update);
+        REQUIRE(offered.ok());
+        CHECK_FALSE(offered.value());
+        CHECK_FALSE(device.server->notify(update).ok());   // dosavadni volani hlasi chybu dal
+    }
+    SUBCASE("a notification for the other device state: not sent, no error") {
+        RawDevice device;
+        device.helloRegistered("signed_list_1");
+        (void)device.received();
+        Result<bool> offered = device.server->offerNotification(RegisterExpired{});
+        REQUIRE(offered.ok());
+        CHECK_FALSE(offered.value());
+        CHECK(device.received().empty());
+        // Oznameni, ktere stavu patri, odejde.
+        update.device_list = hexBytes(device.world.at("signed_list_2"));
+        offered = device.server->offerNotification(update);
+        REQUIRE(offered.ok());
+        CHECK(offered.value());
+        const std::vector<DecodedMessage> messages = device.received();
+        REQUIRE(messages.size() == 1);
+        CHECK(std::holds_alternative<DeviceListUpdate>(messages[0].notification));
+    }
+    SUBCASE("a notification that is wrong by itself stays an error") {
+        RawDevice device;
+        device.helloRegistered("signed_list_1");
+        CHECK(device.server->offerNotification(Bye{ByeReason::Shutdown}).error().code == ErrorCode::InvalidArgument);
+        update.device_list = {0x01, 0x02};
+        CHECK_FALSE(device.server->offerNotification(update).ok());
+        device.server->transportClosed(CloseReason::Peer);
+        CHECK(device.server->offerNotification(Bye{ByeReason::Shutdown}).error().code == ErrorCode::InvalidArgument);
+    }
+}

@@ -1,0 +1,184 @@
+// @component apssh_control
+// @purpose   DeviceSession: relace mezi dvema zarizenimi nad datovou nohou (token nohy, apssh obal, proud sifrovanych dat, radne zavreni) bez I/O.
+// @depends   core, crypto, log, apssh_secure, apssh_identity
+// @thread    any
+//
+// Dve zarizeni, ktera od relay dostala `session_id`, `session_token` a `leg_node` (vysledek
+// `connect` u volajiciho, oznameni `incoming_session` u cile), si nad datovou nohou otevrou apssh
+// obal a posilaji si sifrovana data. Relay vidi jen token a sifru (apssh-protocol.md, kap. 5 - 7).
+//
+//   prvni vystup (takeOutput)   presne 32 B: session_token - prvni binarni zprava WebSocketu nohy
+//   dalsi vystupy               proud bajtu apssh obalu (handshake, overeni, ramce dat)
+//   receive()                   bajty prijate z nohy (hranice zprav nenesou vyznam)
+//   send() / takeReceived()     data aplikace po overeni protejsku (delena do ramcu po 65 519 B)
+//   close()                     radne zavreni: zaviraci ramec; transport bez nej = utnuti
+//   takeEvents()                SessionOpened / SessionFailed / SessionClosed / SessionDeviceListChanged
+//
+// Slozeni: secure::DeviceChannel (Noise NN, podpisy klici zarizeni, vymena stavu seznamu, kontrola
+// clenstvi, rekey) a identity::DeviceListKeeper (pravidla prijeti seznamu). Relace ma vlastniho
+// drzitele seznamu (kopie drzeneho seznamu v dobe vzniku), takze nezavisi na zivotnosti ani vlaknu
+// automatu ridiciho spojeni. Prijme-li od protejsku novejsi seznam, vyda SessionDeviceListChanged -
+// vrstva nad relaci ho ulozi a preda automatu (ControlClient::acceptPeerDeviceList).
+//
+// Bez soketu, vlaken a hodin: cas se predava (milisekundy od epochy UTC). Od vzniku relace do
+// overeni protejsku nejvys Config::handshake_timeout_ms (30 s) - v tom je i cekani na druhou nohu.
+//
+// Log (je-li zadan logger): e2e_handshake_started / _completed / _failed, device_list_state_exchanged,
+// device_list_accepted / _rejected (pise obal a drzitel seznamu) a e2e_closed (konec overene relace).
+// Token se nikdy neloguje.
+// Vlakno: jedna instance patri jednomu vlaknu; mimo RT (podpis cipem smi blokovat).
+#pragma once
+
+#include <ithaca/apssh/control/common.h>
+#include <ithaca/apssh/control/messages.h>
+#include <ithaca/apssh/identity/device_list_keeper.h>
+#include <ithaca/apssh/secure/device_channel.h>
+#include <ithaca/apssh/secure/random_source.h>
+#include <ithaca/apssh/secure/types.h>
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/device_keys.h>
+#include <ithaca/log/log.h>
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace ithaca::apssh::control {
+
+// Strana relace: Caller poslal `connect` (iniciator handshaku), Target dostal `incoming_session`.
+enum class SessionRole : uint8_t { Caller, Target };
+// "caller" / "target". Vlakno: libovolne, RT-SAFE.
+const char* sessionRoleName(SessionRole role) noexcept;
+
+// ---- Udalosti relace --------------------------------------------------------------------------------
+
+// Protejsek je overeny (podpis, id z prologu, verze, clenstvi v seznamu); jdou data aplikace.
+struct SessionOpened {
+    DeviceId peer_device_id{};
+};
+// Relace skoncila driv, nez byl protejsek overen. `failure` je duvod z vyctu handshake_failure;
+// u `closed` rika `transport_reason`, proc skoncil transport (Peer, Network, ProtocolViolation,
+// TokenInvalid, PairTimeout; Local = zavrela ji tato strana).
+struct SessionFailed {
+    secure::HandshakeFailure failure = secure::HandshakeFailure::None;
+    CloseReason              transport_reason = CloseReason::None;
+};
+// Overena relace skoncila. `clean` = radne zavreni (zaviraci ramec protejsku: Peer; vlastni
+// close(): Local). Jinak utnuti nebo chyba: duvod transportu, DecryptFailed, ProtocolViolation.
+struct SessionClosed {
+    CloseReason reason = CloseReason::None;
+    bool        clean = false;
+};
+// Relace prijala od protejsku novejsi seznam zarizeni (ulozit a predat automatu ridiciho spojeni).
+struct SessionDeviceListChanged {
+    std::vector<uint8_t> signed_device_list;
+    uint32_t             version = 0;
+};
+
+using SessionEvent = std::variant<SessionOpened, SessionFailed, SessionClosed, SessionDeviceListChanged>;
+// "session_opened", "session_failed", "session_closed", "device_list_changed". Vlakno: libovolne, RT-SAFE.
+const char* sessionEventName(const SessionEvent& event) noexcept;
+
+// ---- Automat ---------------------------------------------------------------------------------------
+
+class DeviceSession {
+public:
+    struct Config {
+        SessionRole           role = SessionRole::Caller;
+        Id16                  session_id{};              // do logu
+        SessionToken          session_token{};           // brana nohy u relay (tajemstvi do sparovani)
+        DeviceId              peer_device_id{};          // target_device_id (volajici) / from_device_id (cil)
+        std::string           leg_node;                  // uzel nohy; relace ho jen vraci (legNode())
+        crypto::DeviceKeys*   device_keys = nullptr;     // identita tohoto zarizeni; musi prezit relaci
+        // Seznam zarizeni: bud ucet a drzeny seznam (relace si zalozi vlastniho drzitele), ...
+        identity::Account     account;
+        std::vector<uint8_t>  signed_device_list;
+        // ... nebo hotovy drzitel (ma prednost; musi prezit relaci a patrit stejnemu vlaknu).
+        identity::DeviceListKeeper* device_list = nullptr;
+        secure::RandomSource* random = nullptr;          // nullptr = system
+        log::Logger*          logger = nullptr;          // nullptr = nelogovat
+        std::vector<uint16_t> protocol_versions = {secure::kProtocolVersion};   // verze apssh obalu
+        uint64_t              handshake_timeout_ms = secure::kHandshakeTimeoutMs;
+    };
+
+    enum class State : uint8_t {
+        Handshake,   // token, handshake a overovani protejsku; data aplikace nejdou
+        Open,        // protejsek je overeny
+        Closed,
+    };
+
+    // Zalozi relaci; prvni takeOutput() vyda token nohy.
+    // Chyba: InvalidArgument (chybi identita, seznam neprojde pravidly prijeti nebo zadny neni,
+    // spatne protocol_versions), VerificationFailed (protejsek = toto zarizeni - relace se
+    // neotevre), Internal.
+    static Result<std::unique_ptr<DeviceSession>> create(const Config& config, uint64_t now_ms);
+    ~DeviceSession();
+
+    // ---- Transport (datova noha) ----
+    // Bajty prijate z nohy. Chyba jen pri selhani obalu (relace je pak Closed a udalost rika proc);
+    // bajty po konci relace se zahazuji bez chyby.
+    Status receive(ByteView bytes, uint64_t now_ms);
+    // Bajty k odeslani do nohy (vyprazdni frontu). PRVNI neprazdny vystup je presne 32 B tokenu a
+    // musi odejit jako samostatna binarni zprava WebSocketu; dalsi vystupy jsou proud bajtu.
+    std::vector<uint8_t> takeOutput();
+    // Casova mez overeni protejsku.
+    void tick(uint64_t now_ms);
+    // Kdy nejpozdeji zavolat tick(); 0 = zadny casovac nebezi (relace je otevrena nebo zavrena).
+    uint64_t nextWakeMs() const noexcept;
+    // Noha skoncila. Duvod: Peer, Network, ProtocolViolation, TokenInvalid (kod 4001),
+    // PairTimeout (kod 4002).
+    void transportClosed(CloseReason reason = CloseReason::Peer);
+
+    // ---- Data aplikace ----
+    // Zasifruje data do ramcu (po nejvys 65 519 B). Jen ve stavu Open; jinak InvalidArgument.
+    Status send(ByteView data);
+    // Prijata data aplikace v poradi (vyprazdni frontu).
+    std::vector<uint8_t> takeReceived();
+    // Radne zavreni: posle zaviraci ramec (takeOutput()) a relaci zavre. Pred overenim protejsku
+    // relaci jen ukonci (SessionFailed s duvodem closed / Local).
+    void close();
+
+    // Udalosti v poradi vzniku (vyprazdni frontu).
+    std::vector<SessionEvent> takeEvents();
+
+    // ---- Stav ----
+    State               state() const noexcept { return state_; }
+    SessionRole         role() const noexcept { return role_; }
+    const Id16&         sessionId() const noexcept { return session_id_; }
+    const std::string&  legNode() const noexcept { return leg_node_; }
+    const DeviceId&     deviceId() const noexcept;
+    const DeviceId&     peerDeviceId() const noexcept;
+    // Drzitel seznamu, se kterym relace pracuje.
+    const identity::DeviceListKeeper& deviceList() const noexcept { return *keeper_; }
+    // Bajty dat aplikace odeslane a prijate touto relaci.
+    uint64_t            bytesSent() const noexcept { return bytes_sent_; }
+    uint64_t            bytesReceived() const noexcept { return bytes_received_; }
+
+private:
+    DeviceSession() = default;
+    void emit(SessionEvent event);
+    void collect();
+    void afterChannel();
+    void finishOpen(CloseReason reason, bool clean);
+
+    State                                   state_ = State::Handshake;
+    SessionRole                             role_ = SessionRole::Caller;
+    Id16                                    session_id_{};
+    SessionToken                            session_token_{};
+    bool                                    token_taken_ = false;
+    std::string                             leg_node_;
+    log::Logger*                            logger_ = nullptr;
+    std::unique_ptr<identity::DeviceListKeeper> own_keeper_;   // kdyz relace drzi seznam sama
+    identity::DeviceListKeeper*             keeper_ = nullptr;
+    uint64_t                                keeper_changes_ = 0;
+    std::unique_ptr<secure::DeviceChannel>  channel_;
+    std::vector<uint8_t>                    output_;
+    std::vector<uint8_t>                    received_;
+    std::vector<SessionEvent>               events_;
+    uint64_t                                bytes_sent_ = 0;
+    uint64_t                                bytes_received_ = 0;
+};
+
+}  // namespace ithaca::apssh::control

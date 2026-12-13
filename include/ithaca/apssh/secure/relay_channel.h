@@ -49,6 +49,7 @@ public:
         RandomSource*           random = nullptr;        // nahoda pro jednorazovy klic; nullptr = system
         log::Logger*            logger = nullptr;        // nullptr = nelogovat
         std::vector<uint16_t>   protocol_versions = {kProtocolVersion};
+        uint64_t                handshake_timeout_ms = kHandshakeTimeoutMs;   // od vzniku do overeni protejsku
     };
 
     // Zalozi automat a pripravi prvni zpravu handshaku (takeOutput()).
@@ -105,6 +106,7 @@ public:
         ByteView              service_private_key;     // soukromy klic sluzby X25519 (32 B); zkopiruje se
         RandomSource*         random = nullptr;        // nullptr = system
         std::vector<uint16_t> protocol_versions = {kProtocolVersion};
+        uint64_t              handshake_timeout_ms = kHandshakeTimeoutMs;   // od vzniku do overeni protejsku
     };
 
     // Chyba: InvalidArgument (delka klice, spatne protocol_versions), Internal.

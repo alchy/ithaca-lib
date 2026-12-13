@@ -76,6 +76,7 @@ inline constexpr size_t kFrameTagSize = 16;                   // znacka AEAD
 inline constexpr size_t kFramePlaintextMax = 65519;           // otevreny text ramce: 1 .. 65 519 B
 inline constexpr size_t kFrameMessageMin = 1 + kFrameTagSize; // zprava Noise sifrovaneho ramce: 17 .. 65 535 B
 inline constexpr size_t kFrameMessageMax = 65535;
+inline constexpr size_t kClosingMessageSize = kFrameTagSize;  // zaviraci ramec apssh obalu: prazdny otevreny text, jen znacka
 inline constexpr uint64_t kRekeyInterval = 65536;             // vymena klice smeru po tolika ramcich
 inline constexpr uint64_t kHandshakeTimeoutMs = 30000;        // od otevreni spojeni do overeni protejsku
 

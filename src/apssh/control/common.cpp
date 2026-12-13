@@ -21,6 +21,8 @@ const char* closeReasonName(CloseReason reason) noexcept {
         case CloseReason::DecryptFailed:     return "decrypt_failed";
         case CloseReason::ProtocolViolation: return "protocol_error";
         case CloseReason::HandshakeFailed:   return "";
+        case CloseReason::TokenInvalid:      return "token_invalid";
+        case CloseReason::PairTimeout:       return "pair_timeout";
     }
     return "";
 }

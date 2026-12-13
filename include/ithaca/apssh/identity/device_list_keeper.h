@@ -37,6 +37,8 @@ public:
     explicit DeviceListKeeper(Account account, log::Logger* logger = nullptr);
 
     const Account& account() const noexcept { return account_; }
+    // Zmeni logger (nullptr = nelogovat); novy logger musi prezit tento objekt.
+    void setLogger(log::Logger* logger) noexcept { logger_ = logger; }
 
     // Pouzije pravidla prijeti na prijaty signed_device_list. Pri Accepted se seznam stane
     // drzenym. Zapise udalost device_list_accepted / _unchanged / _rejected (kanal apssh.identity).
