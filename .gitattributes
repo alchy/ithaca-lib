@@ -1,0 +1,5 @@
+
+# apssh: zlate vektory a formaty se porovnavaji bajt po bajtu - vzdy LF
+tests/fixtures/apssh/** text eol=lf
+tools/apssh/** text eol=lf
+docs/protocols/apssh-* text eol=lf
