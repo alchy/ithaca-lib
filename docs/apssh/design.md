@@ -225,13 +225,12 @@ a fuzzing); nic jiného.
 **Co dělá:** kanály nad zabezpečenou trubkou.
 
 - **SSH** (libssh nad mbedTLS) uvnitř apssh obalu: identitu volajícího už prokázal apssh obal
-  (L2), SSH ji převezme a běží s ověřením **`none`**. Čip se do libssh nezapojuje. Multiplex kanálů.
-- **Háček schválení před SSH** (uvnitř apssh obalu, první zprávy po handshaku, CBOR): cíl pošle
-  `access_granted`, nebo `access_challenge {account}`; volající odpoví `access_response
-  {password}`; cíl odpoví `access_granted` nebo `access_denied {retry_after?}`. Teprve po
-  `access_granted` začne SSH. Volající smí kdykoli poslat `access_end` (konec povolení). Zda
-  a jak dlouho povolení platí, rozhoduje **politika aplikace** (L6 `Request`); apssh: heslo účtu
-  OS ověří `osauth`, povolení trvá do odvolání (B2).
+  (L2), SSH ji převezme; v SSH je jen **keyboard-interactive – heslo účtu OS na cíli** (háček,
+  ověří `osauth`). Čip se do libssh nezapojuje. Multiplex kanálů.
+- **Háček schválení v přihlášení SSH:** L6 doručí aplikaci `Request` s id volajícího zařízení
+  (z apssh obalu); politika aplikace rozhodne, zda SSH server přijme ověření `none` (zařízení už
+  má povolení), nebo chce heslo. Požadavek SSH `access-end@apssh` od volajícího povolení ruší.
+  apssh: heslo při prvním spojení zařízení, povolení trvá do odvolání (B2).
 - **Kanály:** proud (SSH kanál), požadavek/odpověď, **datagram** (apssh media: tenký UDP protokol
   – FEC Reed-Solomon, bez opakování, řízení toku podle zpoždění; záloha proud). Typ kanálu je ve
   jmenném prostoru aplikace (`apssh.shell`, `chat.messages`, …); standardní SSH kanály
