@@ -65,7 +65,11 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
   , která jádro volá přes Python vazby `ithaca-lib`. Žádná
    logika protokolu není dvakrát.
 5. **Schémata a verze:** každá vrstva má vlastní číslo verze a vyjednává ho; formáty na drátě
-   v `docs/protocols/` (CBOR, generované kodeky); změna L5 nesahá na L2. **Názvy polí vždy
+   v `docs/protocols/` – **závazné, bajt po bajtu**: `apssh-messages.cddl` (schéma zpráv),
+   `apssh-protocol.md` (obaly, rámce, otisky, obalení), `apssh-registry.md` (seznam zařízení),
+   `apssh-log-events.md` (katalog logu), se zlatými vektory v `tests/fixtures/apssh/`
+   a nezávislým generátorem `tools/apssh/` (křížová kontrola, ne implementace). **Tento dokument
+   je přehled; při rozporu platí formát.** Změna L5 nesahá na L2. **Názvy polí vždy
    celými slovy, žádné zkratky** (`version`, ne `v`) – platí pro CBOR na
    drátě, `apssh.device.json`, JSON API i klíče v Redisu.
    Katalog řídicích zpráv a chyb: [`docs/protocols/apssh-messages.md`](../protocols/apssh-messages.md).
@@ -136,6 +140,8 @@ konfiguraci přes knihovnu (`apssh.Config`), ne vlastním kódem.
   pole v pořadí z katalogu}`. Jména událostí a polí celými slovy, hodnoty jen z výčtů, čísla, id
   a otisky; chybový kód z katalogu zpráv. Soubor s rotací, černou skříňku a úrovně kanálů dává
   logger – nic se nestaví znovu.
+- Zpráva události může být delší než 255 B, na které logger řeže běžné záznamy – události se
+  zapisují **přidanou cestou bez ořezu** (přetížení v `ithaca::log`, stávající chování beze změny).
 - **Stejná událost dá vždy stejnou zprávu**; čas přidává až logger. Testy si připojí odběratele
   (`addSubscriber`) a posloupnost (kanál, úroveň, zpráva) **porovnají bajt po bajtu** se zlatým
   souborem. Pořadí událostí je dané pořadím kroků protokolu, ne souběhem vláken (události píše
@@ -168,6 +174,7 @@ aplikace `apssh`** – pravidlo knihovny):
   `service_key` (veřejný klíč relay z `compat`), `role` (`client` ·
   `server` · `both`), `registration_state`
   (`unregistered` · `registering` · `adding` · `registered`), `user_id` (po registraci),
+  **`user_public_key`** (veřejný uživatelský klíč – proti němu se ověřuje každý seznam),
   `highest_device_list_version` (ochrana proti vrácení starého seznamu). Jediné pole závislé na OS
   jsou hodnoty `signing_key_ref` a `key_agreement_key_ref` (název klíče v CNG / TPM; na macOS
   `dataRepresentation` klíče Secure Enclave uložená v profilu – ověří S11); soukromý klíč
@@ -306,8 +313,11 @@ a fuzzing); nic jiného.
   role ASCII bez ukončení; klíč: P-256 (čipu i uživatelský) nekomprimovaný SEC1 (65 B), X25519 surový
   (32 B). Zlaté vektory v `docs/protocols/`.
 - **Obalení tajemství** – pro identitu zařízení: jednorázový klíč P-256 odesílatele + **dohodový
-  klíč** příjemce (ECDH), HKDF-SHA256 s `info = "apssh-wrap/1" ‖ user_id ‖ device_id příjemce ‖
-  účel`, AES-256-GCM. Obaluje se **jen** na dohodový klíč, jehož `key_agreement_signature`
+  klíč** příjemce (ECDH), HKDF-SHA256 s `info` = `"apssh-wrap/1"` a pěti složkami s délkou: `user_id`, `device_id`
+  příjemce, účel, **jednorázový veřejný klíč a dohodový klíč příjemce** (oba klíče jsou tak
+  svázané s výsledkem), AES-256-GCM. Příjemce po rozbalení ověří, že veřejná část rozbaleného
+  uživatelského klíče = `user_public_key`, ze kterého počítal párovací kód (relay nepodstrčí
+  cizí obal). Obaluje se **jen** na dohodový klíč, jehož `key_agreement_signature`
   odesílatel ověřil podpisovým klíčem příjemce (L4).
 - **Klíče médií** – HKDF z apssh obalu pro datagramy L3 (explicitní nonce, okno proti přehrání).
 - Formát `docs/protocols/apssh-protocol.md`; zlaté vektory; **fuzzing je podmínka vydání**.
@@ -360,8 +370,10 @@ a fuzzing); nic jiného.
   `key_agreement_signature` = `ECDSA-P256-SHA256("apssh-ka/1" ‖ device_id ‖ key_agreement_key)`
   podpisovým klíčem čipu. **Obal:** CBOR pole `[list_bytes, signature]` – podpis se ověřuje nad
   přijatými bajty, **nikdy se nekóduje znovu**; pole `devices` seřazené podle `device_id`.
-- **Pravidla přijetí seznamu:** vyšší `version` s platným podpisem a navazujícím
-  `previous_list_hash` → přijmout; **stejná `version` jen se shodnými bajty** (jinak rozdvojení →
+- **Pravidla přijetí seznamu:** podpis se ověřuje vždy a jako první, proti `user_public_key`
+  uloženému v profilu; vyšší `version` → přijmout, přičemž u verze **o 1 vyšší** musí navazovat
+  `previous_list_hash` (zařízení, které bylo offline přes víc změn, má mezeru – tam rozhoduje
+  podpis); **stejná `version` jen se shodnými bajty** (jinak rozdvojení →
   varování v UI, nic se nemění); nižší → odmítnout. Proti zadržení a vrácení seznamu relayem:
   zařízení si **uvnitř apssh obalu vymění `(version, hash)`** a novější seznam si předají přímo;
   `hello` nese aktuální seznam zařízení a relay převezme vyšší platný (i po obnově Redisu ze
@@ -431,8 +443,9 @@ role téže logiky.
   na e-mail**, aby cizí člověk se znalostí e-mailu nezablokoval vlastníka. TOTP **nic nešifruje** – otevírá bránu; tajemství TOTP se na
   zařízení nekopíruje. Záložní kódy a obnova jsou odložené (deferred).
 - **Cesty (URL):** `/apssh/v1/compat`, `/apssh/v1/realms`, `/apssh/v1/control` (řídicí spojení,
-  WebSocket), `/apssh/v1/leg/<uzel>` (datová noha; `session_token` jde **v prvním rámci**, ne
-  v URL; `<uzel>` jen z pevného seznamu `map` v nginx), `/reg/<token>` (registrační stránka;
+  WebSocket), `/apssh/v1/leg/<uzel>` (datová noha; relay posílá jen číslo uzlu `leg_node`, adresu si
+  klient složí sám z adresy relay, kterou zná – relay ho s tokenem nepošle jinam; `session_token`
+  jde **v prvním rámci**, ne v URL; `<uzel>` jen z pevného seznamu `map` v nginx), `/reg/<token>` (registrační stránka;
   nginx pro `/reg` loguje bez cesty – tokeny nikdy v logu); konzole správce na vlastním portu jen na `127.0.0.1` hostu (správce přes SSH tunel).
 - **Adresy zařízení jsou jen údaj:** relay zapisuje, odkud se zařízení připojilo, do auditu
   a ukazuje poslední adresy vlastním zařízením účtu v info bloku (označené **neověřeno**).

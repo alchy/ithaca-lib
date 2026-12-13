@@ -1,0 +1,66 @@
+{
+  "description": "Otisky klicu SHA-256(role || 0x00 || klic) a parovaci kod SHA-256(\"apssh-pair/1\" || 0x00 || signing_key || user_public_key). apssh-protocol.md, kap. 2.",
+  "fields": {
+    "role": "predpona druhu klice (ASCII)",
+    "key": "verejny klic: P-256 nekomprimovany SEC1 (65 B), X25519 surovy (32 B)",
+    "hash_input": "presne bajty, ktere se hashuji",
+    "fingerprint": "SHA-256 (32 B); u zarizeni je to device_id",
+    "display": "zobrazeni: 64 hex velkymi pismeny, 16 skupin po 4, 4 radky (oddelovac radku LF)",
+    "short": "zkraceny popisek (prvni 4 a posledni 4 znaky, mezi nimi U+2026); nikdy k porovnani",
+    "same_key_other_role": "stejne bajty klice v jine roli daji jiny otisk"
+  },
+  "fingerprints": [
+    {
+      "name": "device PC-pracovna",
+      "role": "apssh-device/1",
+      "key": "04e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
+      "hash_input": "61707373682d6465766963652f310004e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
+      "fingerprint": "206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c",
+      "display": "206F 76EB 9599 5C01\nC9F9 DC3A 70CD 9E00\n368D 6BB1 FD53 1388\n68A0 27CC 446B 506C",
+      "short": "206F…506C"
+    },
+    {
+      "name": "device MacBook",
+      "role": "apssh-device/1",
+      "key": "042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b09245342",
+      "hash_input": "61707373682d6465766963652f3100042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b09245342",
+      "fingerprint": "8ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a03",
+      "display": "8AC1 6EBD D249 E7D5\n1AB9 E7F0 98FB D80C\n7EB5 01DC 8CF1 85E0\n04CF 3290 3341 5A03",
+      "short": "8AC1…5A03"
+    },
+    {
+      "name": "user (kod bezpecnosti)",
+      "role": "apssh-user/1",
+      "key": "04ac35d7745b0008335ad4b8dcb01b5b44bf093e6729ce891eb6a1767bc349ce7755e21cbd8d42ed3458f287969f823cf2d262f4cc5ffc5bb14bd313cc5b104690",
+      "hash_input": "61707373682d757365722f310004ac35d7745b0008335ad4b8dcb01b5b44bf093e6729ce891eb6a1767bc349ce7755e21cbd8d42ed3458f287969f823cf2d262f4cc5ffc5bb14bd313cc5b104690",
+      "fingerprint": "a471de12d214a2fd2ff3d80239f15f07c169241ecabe7e808e2d0497fa4e37ad",
+      "display": "A471 DE12 D214 A2FD\n2FF3 D802 39F1 5F07\nC169 241E CABE 7E80\n8E2D 0497 FA4E 37AD",
+      "short": "A471…37AD"
+    },
+    {
+      "name": "service",
+      "role": "apssh-service/1",
+      "key": "7c7f6821c71da3afce68cbb0378c0c0762a91c5edf9ae43603a095303b1eef39",
+      "hash_input": "61707373682d736572766963652f31007c7f6821c71da3afce68cbb0378c0c0762a91c5edf9ae43603a095303b1eef39",
+      "fingerprint": "6110c610b7fa79809e9d5a0b1eef378bb755168313c94590bd5c7626842c12b1",
+      "display": "6110 C610 B7FA 7980\n9E9D 5A0B 1EEF 378B\nB755 1683 13C9 4590\nBD5C 7626 842C 12B1",
+      "short": "6110…12B1"
+    }
+  ],
+  "same_key_other_role": {
+    "name": "klic PC-pracovna jako uzivatelsky",
+    "role": "apssh-user/1",
+    "key": "04e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
+    "hash_input": "61707373682d757365722f310004e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
+    "fingerprint": "45d9b64f5d99773de378cbabf48c4e28fb951f82722e010e09b1572cac24b4fb",
+    "display": "45D9 B64F 5D99 773D\nE378 CBAB F48C 4E28\nFB95 1F82 722E 010E\n09B1 572C AC24 B4FB",
+    "short": "45D9…B4FB"
+  },
+  "pairing_code": {
+    "signing_key": "042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b09245342",
+    "user_public_key": "04ac35d7745b0008335ad4b8dcb01b5b44bf093e6729ce891eb6a1767bc349ce7755e21cbd8d42ed3458f287969f823cf2d262f4cc5ffc5bb14bd313cc5b104690",
+    "hash_input": "61707373682d706169722f3100042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b0924534204ac35d7745b0008335ad4b8dcb01b5b44bf093e6729ce891eb6a1767bc349ce7755e21cbd8d42ed3458f287969f823cf2d262f4cc5ffc5bb14bd313cc5b104690",
+    "pairing_code": "61fbb775bbaa44f47d9e160369dd585fe0febd54250f236c0533b49af4d33a81",
+    "display": "61FB B775 BBAA 44F4\n7D9E 1603 69DD 585F\nE0FE BD54 250F 236C\n0533 B49A F4D3 3A81"
+  }
+}

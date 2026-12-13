@@ -1,0 +1,2661 @@
+{
+  "description": "Deterministicky log udalosti nad ithaca::log: katalog (strojove citelny) a zlata posloupnost (kanal, uroven, zprava) s jednou zpravou pro kazdou udalost. apssh-log-events.md.",
+  "fields": {
+    "levels": "pouzite urovne loggeru (severity_to_string)",
+    "channels": "kanaly loggeru (LogEntry.topic)",
+    "enums": "vycty hodnot (\"\" = neni znamo / netyka se)",
+    "events": "katalog: jmeno, uroven, kanal a pole v zavaznem poradi; typy text, integer, boolean, seconds, id16, id32, fingerprint, enum:<vycet>",
+    "examples": "pro kazdou udalost v poradi katalogu: kanal, uroven a zprava (LogEntry.message, bez konce radku); u udalosti relay i cas loggeru a z nej odvozeny radek relay vcetne LF",
+    "maximum_message_bytes": "nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach)",
+    "email_hint": "zkraceni e-mailu",
+    "encoding_examples": "pravidla serializace na hodnotach; udalost encoding_example v katalogu neni"
+  },
+  "levels": [
+    "DEBUG",
+    "INFO",
+    "WARNING",
+    "ERROR"
+  ],
+  "channels": [
+    "apssh.transport",
+    "apssh.secure",
+    "apssh.session",
+    "apssh.identity",
+    "apssh.service",
+    "apssh.relay",
+    "apssh.audit"
+  ],
+  "enums": {
+    "error_code": [
+      "version_incompatible",
+      "realm_unknown",
+      "realm_full",
+      "realm_locked",
+      "bad_code",
+      "throttled",
+      "expired",
+      "peer_offline",
+      "already_resolved",
+      "stale_list",
+      "not_allowed",
+      "invalid",
+      "unknown_type",
+      "unavailable"
+    ],
+    "outcome": [
+      "ok",
+      "email_failed",
+      "version_incompatible",
+      "realm_unknown",
+      "realm_full",
+      "realm_locked",
+      "bad_code",
+      "throttled",
+      "expired",
+      "peer_offline",
+      "already_resolved",
+      "stale_list",
+      "not_allowed",
+      "invalid",
+      "unknown_type",
+      "unavailable"
+    ],
+    "connect_failure": [
+      "dns",
+      "tcp",
+      "tls",
+      "certificate",
+      "websocket",
+      "timeout"
+    ],
+    "close_reason": [
+      "local",
+      "peer",
+      "network",
+      "keepalive_timeout",
+      "bye_shutdown",
+      "bye_replaced",
+      "bye_revoked",
+      "bye_invalid",
+      "bye_expired",
+      "decrypt_failed",
+      "protocol_error",
+      "token_invalid",
+      "pair_timeout"
+    ],
+    "handshake_role": [
+      "init",
+      "resp"
+    ],
+    "handshake_failure": [
+      "message_length",
+      "decrypt_failed",
+      "auth_frame_invalid",
+      "peer_is_self",
+      "peer_mismatch",
+      "signature_invalid",
+      "version_mismatch",
+      "peer_unknown",
+      "list_fork",
+      "list_rejected",
+      "closed"
+    ],
+    "device_class": [
+      "computer",
+      "phone"
+    ],
+    "device_state": [
+      "unregistered",
+      "registered"
+    ],
+    "pending_kind": [
+      "",
+      "registration",
+      "device_add"
+    ],
+    "pending_state": [
+      "",
+      "waiting_email",
+      "waiting_code",
+      "waiting_account_init",
+      "waiting_approval",
+      "approved",
+      "rejected"
+    ],
+    "list_source": [
+      "local",
+      "relay",
+      "peer",
+      "device"
+    ],
+    "list_rejection": [
+      "invalid",
+      "bad_signature",
+      "wrong_account",
+      "older",
+      "fork",
+      "broken_chain"
+    ],
+    "list_action": [
+      "none",
+      "send",
+      "receive"
+    ],
+    "registration_step": [
+      "register",
+      "confirm",
+      "account_init"
+    ],
+    "device_add_step": [
+      "request",
+      "confirm",
+      "result"
+    ],
+    "device_add_outcome": [
+      "approved",
+      "rejected",
+      "expired"
+    ],
+    "device_add_discard": [
+      "not_confirmed",
+      "list_rejected",
+      "user_key_mismatch",
+      "unwrap_failed"
+    ],
+    "device_add_rejection": [
+      "user_rejected",
+      "device_id_mismatch",
+      "key_agreement_signature_invalid"
+    ],
+    "session_refusal": [
+      "role_client",
+      "unknown_device",
+      "self"
+    ],
+    "message_rejection": [
+      "invalid",
+      "unknown_type",
+      "too_large",
+      "unexpected_reply"
+    ],
+    "ssh_role": [
+      "client",
+      "server"
+    ],
+    "ssh_request": [
+      "none",
+      "keyboard_interactive"
+    ],
+    "ssh_method": [
+      "password",
+      "grant"
+    ],
+    "ssh_failure": [
+      "bad_password",
+      "blocked",
+      "policy_denied",
+      "cancelled"
+    ],
+    "access_end": [
+      "caller_request",
+      "local_revoke"
+    ],
+    "throttle_limit": [
+      "compat",
+      "realms",
+      "registration_address",
+      "registration_email",
+      "device_add_address",
+      "device_add_email",
+      "totp"
+    ],
+    "audit_register_step": [
+      "register",
+      "email_sent",
+      "email_confirmed",
+      "confirm",
+      "account_init",
+      "expired",
+      "cancelled"
+    ],
+    "audit_device_add_step": [
+      "request",
+      "confirm",
+      "approve",
+      "reject",
+      "expired"
+    ],
+    "write_setting": [
+      "slots_total",
+      "locked"
+    ]
+  },
+  "events": [
+    {
+      "event": "control_connecting",
+      "level": "INFO",
+      "channel": "apssh.transport",
+      "fields": [
+        {
+          "name": "relay",
+          "type": "text"
+        },
+        {
+          "name": "attempt",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "control_connected",
+      "level": "INFO",
+      "channel": "apssh.transport",
+      "fields": [
+        {
+          "name": "relay",
+          "type": "text"
+        },
+        {
+          "name": "attempt",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "control_connect_failed",
+      "level": "WARNING",
+      "channel": "apssh.transport",
+      "fields": [
+        {
+          "name": "relay",
+          "type": "text"
+        },
+        {
+          "name": "attempt",
+          "type": "integer"
+        },
+        {
+          "name": "reason",
+          "type": "enum:connect_failure"
+        }
+      ]
+    },
+    {
+      "event": "control_retry_scheduled",
+      "level": "INFO",
+      "channel": "apssh.transport",
+      "fields": [
+        {
+          "name": "attempt",
+          "type": "integer"
+        },
+        {
+          "name": "delay_seconds",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "control_disconnected",
+      "level": "WARNING",
+      "channel": "apssh.transport",
+      "fields": [
+        {
+          "name": "relay",
+          "type": "text"
+        },
+        {
+          "name": "reason",
+          "type": "enum:close_reason"
+        }
+      ]
+    },
+    {
+      "event": "leg_connecting",
+      "level": "INFO",
+      "channel": "apssh.transport",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "leg_node",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "leg_connected",
+      "level": "INFO",
+      "channel": "apssh.transport",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "leg_node",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "leg_connect_failed",
+      "level": "WARNING",
+      "channel": "apssh.transport",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "leg_node",
+          "type": "text"
+        },
+        {
+          "name": "reason",
+          "type": "enum:connect_failure"
+        }
+      ]
+    },
+    {
+      "event": "leg_closed",
+      "level": "INFO",
+      "channel": "apssh.transport",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "reason",
+          "type": "enum:close_reason"
+        }
+      ]
+    },
+    {
+      "event": "relay_handshake_started",
+      "level": "INFO",
+      "channel": "apssh.secure",
+      "fields": [
+        {
+          "name": "service_key_fingerprint",
+          "type": "fingerprint"
+        }
+      ]
+    },
+    {
+      "event": "relay_handshake_completed",
+      "level": "INFO",
+      "channel": "apssh.secure",
+      "fields": [
+        {
+          "name": "service_key_fingerprint",
+          "type": "fingerprint"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        }
+      ]
+    },
+    {
+      "event": "relay_handshake_failed",
+      "level": "ERROR",
+      "channel": "apssh.secure",
+      "fields": [
+        {
+          "name": "service_key_fingerprint",
+          "type": "fingerprint"
+        },
+        {
+          "name": "reason",
+          "type": "enum:handshake_failure"
+        }
+      ]
+    },
+    {
+      "event": "e2e_handshake_started",
+      "level": "INFO",
+      "channel": "apssh.secure",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "role",
+          "type": "enum:handshake_role"
+        },
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        }
+      ]
+    },
+    {
+      "event": "e2e_handshake_completed",
+      "level": "INFO",
+      "channel": "apssh.secure",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "role",
+          "type": "enum:handshake_role"
+        },
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "protocol_version",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "e2e_handshake_failed",
+      "level": "WARNING",
+      "channel": "apssh.secure",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "role",
+          "type": "enum:handshake_role"
+        },
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "reason",
+          "type": "enum:handshake_failure"
+        }
+      ]
+    },
+    {
+      "event": "device_identity_created",
+      "level": "INFO",
+      "channel": "apssh.identity",
+      "fields": [
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "device_class",
+          "type": "enum:device_class"
+        }
+      ]
+    },
+    {
+      "event": "user_key_created",
+      "level": "INFO",
+      "channel": "apssh.identity",
+      "fields": [
+        {
+          "name": "user_key_fingerprint",
+          "type": "fingerprint"
+        }
+      ]
+    },
+    {
+      "event": "user_key_stored",
+      "level": "INFO",
+      "channel": "apssh.identity",
+      "fields": [
+        {
+          "name": "user_key_fingerprint",
+          "type": "fingerprint"
+        }
+      ]
+    },
+    {
+      "event": "device_list_signed",
+      "level": "INFO",
+      "channel": "apssh.identity",
+      "fields": [
+        {
+          "name": "version",
+          "type": "integer"
+        },
+        {
+          "name": "list_hash",
+          "type": "fingerprint"
+        },
+        {
+          "name": "device_count",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "device_list_accepted",
+      "level": "INFO",
+      "channel": "apssh.identity",
+      "fields": [
+        {
+          "name": "source",
+          "type": "enum:list_source"
+        },
+        {
+          "name": "version",
+          "type": "integer"
+        },
+        {
+          "name": "list_hash",
+          "type": "fingerprint"
+        },
+        {
+          "name": "device_count",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "device_list_unchanged",
+      "level": "DEBUG",
+      "channel": "apssh.identity",
+      "fields": [
+        {
+          "name": "source",
+          "type": "enum:list_source"
+        },
+        {
+          "name": "version",
+          "type": "integer"
+        },
+        {
+          "name": "list_hash",
+          "type": "fingerprint"
+        }
+      ]
+    },
+    {
+      "event": "device_list_rejected",
+      "level": "WARNING",
+      "channel": "apssh.identity",
+      "fields": [
+        {
+          "name": "source",
+          "type": "enum:list_source"
+        },
+        {
+          "name": "version",
+          "type": "integer"
+        },
+        {
+          "name": "list_hash",
+          "type": "fingerprint"
+        },
+        {
+          "name": "reason",
+          "type": "enum:list_rejection"
+        }
+      ]
+    },
+    {
+      "event": "device_list_state_exchanged",
+      "level": "INFO",
+      "channel": "apssh.identity",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "own_version",
+          "type": "integer"
+        },
+        {
+          "name": "peer_version",
+          "type": "integer"
+        },
+        {
+          "name": "action",
+          "type": "enum:list_action"
+        }
+      ]
+    },
+    {
+      "event": "hello_completed",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "device_state",
+          "type": "enum:device_state"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "protocol_version",
+          "type": "integer"
+        },
+        {
+          "name": "pending_kind",
+          "type": "enum:pending_kind"
+        },
+        {
+          "name": "pending_state",
+          "type": "enum:pending_state"
+        }
+      ]
+    },
+    {
+      "event": "hello_failed",
+      "level": "ERROR",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "error_code",
+          "type": "enum:error_code"
+        }
+      ]
+    },
+    {
+      "event": "registration_lost",
+      "level": "WARNING",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "control_message_rejected",
+      "level": "WARNING",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "reason",
+          "type": "enum:message_rejection"
+        }
+      ]
+    },
+    {
+      "event": "devices_status_received",
+      "level": "DEBUG",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "device_count",
+          "type": "integer"
+        },
+        {
+          "name": "online_count",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "registration_started",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "email_hint",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "registration_created",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "registration_id",
+          "type": "id16"
+        },
+        {
+          "name": "expires_at",
+          "type": "seconds"
+        }
+      ]
+    },
+    {
+      "event": "registration_email_confirmed",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "registration_id",
+          "type": "id16"
+        },
+        {
+          "name": "expires_at",
+          "type": "seconds"
+        }
+      ]
+    },
+    {
+      "event": "registration_code_submitted",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "registration_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "registration_code_accepted",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "registration_id",
+          "type": "id16"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "registration_completed",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "registration_id",
+          "type": "id16"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "user_key_fingerprint",
+          "type": "fingerprint"
+        },
+        {
+          "name": "device_list_version",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "registration_failed",
+      "level": "WARNING",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "registration_id",
+          "type": "id16"
+        },
+        {
+          "name": "step",
+          "type": "enum:registration_step"
+        },
+        {
+          "name": "error_code",
+          "type": "enum:error_code"
+        },
+        {
+          "name": "retry_after",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "registration_expired",
+      "level": "WARNING",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "registration_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "registration_cancelled",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "registration_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "device_add_started",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "email_hint",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "device_add_created",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "expires_at",
+          "type": "seconds"
+        }
+      ]
+    },
+    {
+      "event": "device_add_code_submitted",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "device_add_code_accepted",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "user_key_fingerprint",
+          "type": "fingerprint"
+        }
+      ]
+    },
+    {
+      "event": "device_add_confirmed",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "user_key_fingerprint",
+          "type": "fingerprint"
+        }
+      ]
+    },
+    {
+      "event": "device_add_result_received",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:device_add_outcome"
+        }
+      ]
+    },
+    {
+      "event": "device_add_completed",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "device_list_version",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "device_add_discarded",
+      "level": "ERROR",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "reason",
+          "type": "enum:device_add_discard"
+        }
+      ]
+    },
+    {
+      "event": "device_add_failed",
+      "level": "WARNING",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "step",
+          "type": "enum:device_add_step"
+        },
+        {
+          "name": "error_code",
+          "type": "enum:error_code"
+        },
+        {
+          "name": "retry_after",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "device_add_pending_received",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "device_class",
+          "type": "enum:device_class"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "device_add_approved",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "replaced_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "device_list_version",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "device_add_rejected",
+      "level": "WARNING",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "reason",
+          "type": "enum:device_add_rejection"
+        }
+      ]
+    },
+    {
+      "event": "device_add_approve_failed",
+      "level": "WARNING",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "error_code",
+          "type": "enum:error_code"
+        }
+      ]
+    },
+    {
+      "event": "device_add_resolved_received",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:device_add_outcome"
+        },
+        {
+          "name": "resolved_by_device_id",
+          "type": "id32"
+        }
+      ]
+    },
+    {
+      "event": "connect_requested",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "target_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "application",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "connect_accepted",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "target_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "leg_node",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "connect_failed",
+      "level": "WARNING",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "target_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "error_code",
+          "type": "enum:error_code"
+        },
+        {
+          "name": "retry_after",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "incoming_session_received",
+      "level": "INFO",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "from_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "application",
+          "type": "text"
+        },
+        {
+          "name": "leg_node",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "incoming_session_refused",
+      "level": "WARNING",
+      "channel": "apssh.service",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "from_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "reason",
+          "type": "enum:session_refusal"
+        }
+      ]
+    },
+    {
+      "event": "ssh_started",
+      "level": "INFO",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "role",
+          "type": "enum:ssh_role"
+        }
+      ]
+    },
+    {
+      "event": "ssh_authentication_requested",
+      "level": "INFO",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "request",
+          "type": "enum:ssh_request"
+        }
+      ]
+    },
+    {
+      "event": "ssh_authenticated",
+      "level": "INFO",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "method",
+          "type": "enum:ssh_method"
+        }
+      ]
+    },
+    {
+      "event": "ssh_authentication_failed",
+      "level": "WARNING",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "reason",
+          "type": "enum:ssh_failure"
+        },
+        {
+          "name": "attempts_left",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "access_granted",
+      "level": "INFO",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        }
+      ]
+    },
+    {
+      "event": "access_ended",
+      "level": "INFO",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "reason",
+          "type": "enum:access_end"
+        }
+      ]
+    },
+    {
+      "event": "access_blocked",
+      "level": "WARNING",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "blocked_until",
+          "type": "seconds"
+        }
+      ]
+    },
+    {
+      "event": "channel_opened",
+      "level": "INFO",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "channel",
+          "type": "integer"
+        },
+        {
+          "name": "channel_type",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "exec_started",
+      "level": "INFO",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "channel",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "exec_finished",
+      "level": "INFO",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "channel",
+          "type": "integer"
+        },
+        {
+          "name": "exit_status",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "channel_closed",
+      "level": "INFO",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "channel",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "session_closed",
+      "level": "INFO",
+      "channel": "apssh.session",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "reason",
+          "type": "enum:close_reason"
+        }
+      ]
+    },
+    {
+      "event": "relay_started",
+      "level": "INFO",
+      "channel": "apssh.relay",
+      "fields": [
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "relay_version",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "compat_requested",
+      "level": "INFO",
+      "channel": "apssh.relay",
+      "fields": [
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "client_version",
+          "type": "text"
+        },
+        {
+          "name": "compatible",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "event": "realms_requested",
+      "level": "INFO",
+      "channel": "apssh.relay",
+      "fields": [
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "request_throttled",
+      "level": "WARNING",
+      "channel": "apssh.relay",
+      "fields": [
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "limit",
+          "type": "enum:throttle_limit"
+        }
+      ]
+    },
+    {
+      "event": "proxy_header_rejected",
+      "level": "ERROR",
+      "channel": "apssh.relay",
+      "fields": [
+        {
+          "name": "node",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "relay_handshake_rejected",
+      "level": "WARNING",
+      "channel": "apssh.relay",
+      "fields": [
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "reason",
+          "type": "enum:handshake_failure"
+        }
+      ]
+    },
+    {
+      "event": "hello_rejected",
+      "level": "WARNING",
+      "channel": "apssh.relay",
+      "fields": [
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "error_code",
+          "type": "enum:error_code"
+        }
+      ]
+    },
+    {
+      "event": "leg_rejected",
+      "level": "WARNING",
+      "channel": "apssh.relay",
+      "fields": [
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "reason",
+          "type": "enum:close_reason"
+        }
+      ]
+    },
+    {
+      "event": "connect",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "device_state",
+          "type": "enum:device_state"
+        },
+        {
+          "name": "apssh_version",
+          "type": "text"
+        },
+        {
+          "name": "os_version",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "disconnect",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "reason",
+          "type": "enum:close_reason"
+        }
+      ]
+    },
+    {
+      "event": "register",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "registration_id",
+          "type": "id16"
+        },
+        {
+          "name": "step",
+          "type": "enum:audit_register_step"
+        },
+        {
+          "name": "email_hint",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "account_created",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "registration_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "account_reset",
+      "level": "WARNING",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "registration_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "device_add",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "step",
+          "type": "enum:audit_device_add_step"
+        },
+        {
+          "name": "email_hint",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "device_added",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "replaced_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "device_list_version",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "device_list_stored",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "version",
+          "type": "integer"
+        },
+        {
+          "name": "list_hash",
+          "type": "fingerprint"
+        }
+      ]
+    },
+    {
+      "event": "device_list_refused",
+      "level": "WARNING",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "version",
+          "type": "integer"
+        },
+        {
+          "name": "list_hash",
+          "type": "fingerprint"
+        },
+        {
+          "name": "reason",
+          "type": "enum:list_rejection"
+        }
+      ]
+    },
+    {
+      "event": "session_open",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "target_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "application",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "session_close",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "reason",
+          "type": "enum:close_reason"
+        }
+      ]
+    },
+    {
+      "event": "admin_login",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        }
+      ]
+    },
+    {
+      "event": "admin_logout",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        }
+      ]
+    },
+    {
+      "event": "write",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "setting",
+          "type": "enum:write_setting"
+        },
+        {
+          "name": "value",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "maximum_message_bytes": 2554,
+  "email_hint": [
+    {
+      "email": "tomas@firma.cz",
+      "email_hint": "t***@firma.cz"
+    },
+    {
+      "email": "a@example.org",
+      "email_hint": "a***@example.org"
+    },
+    {
+      "email": "jana.novakova@relay.example.org",
+      "email_hint": "j***@relay.example.org"
+    }
+  ],
+  "examples": [
+    {
+      "channel": "apssh.transport",
+      "level": "INFO",
+      "message": "{\"event\":\"control_connecting\",\"relay\":\"relay.example.org:443\",\"attempt\":1}"
+    },
+    {
+      "channel": "apssh.transport",
+      "level": "INFO",
+      "message": "{\"event\":\"control_connected\",\"relay\":\"relay.example.org:443\",\"attempt\":1}"
+    },
+    {
+      "channel": "apssh.transport",
+      "level": "WARNING",
+      "message": "{\"event\":\"control_connect_failed\",\"relay\":\"relay.example.org:443\",\"attempt\":1,\"reason\":\"tcp\"}"
+    },
+    {
+      "channel": "apssh.transport",
+      "level": "INFO",
+      "message": "{\"event\":\"control_retry_scheduled\",\"attempt\":1,\"delay_seconds\":2}"
+    },
+    {
+      "channel": "apssh.transport",
+      "level": "WARNING",
+      "message": "{\"event\":\"control_disconnected\",\"relay\":\"relay.example.org:443\",\"reason\":\"network\"}"
+    },
+    {
+      "channel": "apssh.transport",
+      "level": "INFO",
+      "message": "{\"event\":\"leg_connecting\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"leg_node\":\"1\"}"
+    },
+    {
+      "channel": "apssh.transport",
+      "level": "INFO",
+      "message": "{\"event\":\"leg_connected\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"leg_node\":\"1\"}"
+    },
+    {
+      "channel": "apssh.transport",
+      "level": "WARNING",
+      "message": "{\"event\":\"leg_connect_failed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"leg_node\":\"1\",\"reason\":\"tcp\"}"
+    },
+    {
+      "channel": "apssh.transport",
+      "level": "INFO",
+      "message": "{\"event\":\"leg_closed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\"}"
+    },
+    {
+      "channel": "apssh.secure",
+      "level": "INFO",
+      "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
+    },
+    {
+      "channel": "apssh.secure",
+      "level": "INFO",
+      "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
+    },
+    {
+      "channel": "apssh.secure",
+      "level": "ERROR",
+      "message": "{\"event\":\"relay_handshake_failed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"reason\":\"decrypt_failed\"}"
+    },
+    {
+      "channel": "apssh.secure",
+      "level": "INFO",
+      "message": "{\"event\":\"e2e_handshake_started\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"init\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
+    },
+    {
+      "channel": "apssh.secure",
+      "level": "INFO",
+      "message": "{\"event\":\"e2e_handshake_completed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"init\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"protocol_version\":1}"
+    },
+    {
+      "channel": "apssh.secure",
+      "level": "WARNING",
+      "message": "{\"event\":\"e2e_handshake_failed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"init\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"signature_invalid\"}"
+    },
+    {
+      "channel": "apssh.identity",
+      "level": "INFO",
+      "message": "{\"event\":\"device_identity_created\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"device_class\":\"computer\"}"
+    },
+    {
+      "channel": "apssh.identity",
+      "level": "INFO",
+      "message": "{\"event\":\"user_key_created\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
+    },
+    {
+      "channel": "apssh.identity",
+      "level": "INFO",
+      "message": "{\"event\":\"user_key_stored\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
+    },
+    {
+      "channel": "apssh.identity",
+      "level": "INFO",
+      "message": "{\"event\":\"device_list_signed\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
+    },
+    {
+      "channel": "apssh.identity",
+      "level": "INFO",
+      "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
+    },
+    {
+      "channel": "apssh.identity",
+      "level": "DEBUG",
+      "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
+    },
+    {
+      "channel": "apssh.identity",
+      "level": "WARNING",
+      "message": "{\"event\":\"device_list_rejected\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"reason\":\"fork\"}"
+    },
+    {
+      "channel": "apssh.identity",
+      "level": "INFO",
+      "message": "{\"event\":\"device_list_state_exchanged\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"own_version\":3,\"peer_version\":2,\"action\":\"send\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "ERROR",
+      "message": "{\"event\":\"hello_failed\",\"realm\":\"apssh\",\"error_code\":\"realm_unknown\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"registration_lost\",\"realm\":\"apssh\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"control_message_rejected\",\"reason\":\"invalid\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "DEBUG",
+      "message": "{\"event\":\"devices_status_received\",\"device_count\":2,\"online_count\":1}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"registration_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"registration_created\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"expires_at\":1797120300}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"registration_email_confirmed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"expires_at\":1797120300}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"registration_code_submitted\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"registration_code_accepted\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"registration_completed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\",\"device_list_version\":2}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"registration_failed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"error_code\":\"bad_code\",\"retry_after\":0}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"registration_expired\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"registration_cancelled\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_created\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"expires_at\":1797120300}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_code_submitted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_code_accepted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_confirmed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_result_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"outcome\":\"approved\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_completed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"device_list_version\":2}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "ERROR",
+      "message": "{\"event\":\"device_add_discarded\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"reason\":\"not_confirmed\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"device_add_failed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"error_code\":\"bad_code\",\"retry_after\":0}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"device_class\":\"computer\",\"client_address\":\"203.0.113.7\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_approved\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"device_add_rejected\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"user_rejected\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"device_add_approve_failed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"error_code\":\"stale_list\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_resolved_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"outcome\":\"approved\",\"resolved_by_device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"connect_requested\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"connect_accepted\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"leg_node\":\"1\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"connect_failed\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"error_code\":\"peer_offline\",\"retry_after\":0}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "INFO",
+      "message": "{\"event\":\"incoming_session_received\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"from_device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"application\":\"apssh\",\"leg_node\":\"1\"}"
+    },
+    {
+      "channel": "apssh.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"incoming_session_refused\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"from_device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"reason\":\"role_client\"}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "INFO",
+      "message": "{\"event\":\"ssh_started\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"client\"}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "INFO",
+      "message": "{\"event\":\"ssh_authentication_requested\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"request\":\"keyboard_interactive\"}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "INFO",
+      "message": "{\"event\":\"ssh_authenticated\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"method\":\"password\"}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "WARNING",
+      "message": "{\"event\":\"ssh_authentication_failed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"bad_password\",\"attempts_left\":2}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "INFO",
+      "message": "{\"event\":\"access_granted\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "INFO",
+      "message": "{\"event\":\"access_ended\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"caller_request\"}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "WARNING",
+      "message": "{\"event\":\"access_blocked\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"blocked_until\":1797120900}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "INFO",
+      "message": "{\"event\":\"channel_opened\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"channel\":0,\"channel_type\":\"session\"}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "INFO",
+      "message": "{\"event\":\"exec_started\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"channel\":0}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "INFO",
+      "message": "{\"event\":\"exec_finished\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"channel\":0,\"exit_status\":0}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "INFO",
+      "message": "{\"event\":\"channel_closed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"channel\":0}"
+    },
+    {
+      "channel": "apssh.session",
+      "level": "INFO",
+      "message": "{\"event\":\"session_closed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\"}"
+    },
+    {
+      "channel": "apssh.relay",
+      "level": "INFO",
+      "message": "{\"event\":\"relay_started\",\"node\":\"1\",\"relay_version\":\"1.0.0\"}",
+      "timestamp_us": 1797120000068000,
+      "relay_line": "{\"time\":1797120000068,\"level\":\"info\",\"component\":\"apssh.relay\",\"event\":\"relay_started\",\"node\":\"1\",\"relay_version\":\"1.0.0\"}\n"
+    },
+    {
+      "channel": "apssh.relay",
+      "level": "INFO",
+      "message": "{\"event\":\"compat_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"client_version\":\"1.0.0\",\"compatible\":true}",
+      "timestamp_us": 1797120000069000,
+      "relay_line": "{\"time\":1797120000069,\"level\":\"info\",\"component\":\"apssh.relay\",\"event\":\"compat_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"client_version\":\"1.0.0\",\"compatible\":true}\n"
+    },
+    {
+      "channel": "apssh.relay",
+      "level": "INFO",
+      "message": "{\"event\":\"realms_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\"}",
+      "timestamp_us": 1797120000070000,
+      "relay_line": "{\"time\":1797120000070,\"level\":\"info\",\"component\":\"apssh.relay\",\"event\":\"realms_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\"}\n"
+    },
+    {
+      "channel": "apssh.relay",
+      "level": "WARNING",
+      "message": "{\"event\":\"request_throttled\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"limit\":\"compat\"}",
+      "timestamp_us": 1797120000071000,
+      "relay_line": "{\"time\":1797120000071,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"request_throttled\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"limit\":\"compat\"}\n"
+    },
+    {
+      "channel": "apssh.relay",
+      "level": "ERROR",
+      "message": "{\"event\":\"proxy_header_rejected\",\"node\":\"1\"}",
+      "timestamp_us": 1797120000072000,
+      "relay_line": "{\"time\":1797120000072,\"level\":\"error\",\"component\":\"apssh.relay\",\"event\":\"proxy_header_rejected\",\"node\":\"1\"}\n"
+    },
+    {
+      "channel": "apssh.relay",
+      "level": "WARNING",
+      "message": "{\"event\":\"relay_handshake_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"decrypt_failed\"}",
+      "timestamp_us": 1797120000073000,
+      "relay_line": "{\"time\":1797120000073,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"relay_handshake_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"decrypt_failed\"}\n"
+    },
+    {
+      "channel": "apssh.relay",
+      "level": "WARNING",
+      "message": "{\"event\":\"hello_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"error_code\":\"realm_unknown\"}",
+      "timestamp_us": 1797120000074000,
+      "relay_line": "{\"time\":1797120000074,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"hello_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"error_code\":\"realm_unknown\"}\n"
+    },
+    {
+      "channel": "apssh.relay",
+      "level": "WARNING",
+      "message": "{\"event\":\"leg_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"token_invalid\"}",
+      "timestamp_us": 1797120000075000,
+      "relay_line": "{\"time\":1797120000075,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"leg_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"token_invalid\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}",
+      "timestamp_us": 1797120000076000,
+      "relay_line": "{\"time\":1797120000076,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"disconnect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"peer\"}",
+      "timestamp_us": 1797120000077000,
+      "relay_line": "{\"time\":1797120000077,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"disconnect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"peer\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\"}",
+      "timestamp_us": 1797120000078000,
+      "relay_line": "{\"time\":1797120000078,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"account_created\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}",
+      "timestamp_us": 1797120000079000,
+      "relay_line": "{\"time\":1797120000079,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"account_created\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "WARNING",
+      "message": "{\"event\":\"account_reset\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}",
+      "timestamp_us": 1797120000080000,
+      "relay_line": "{\"time\":1797120000080,\"level\":\"warning\",\"component\":\"apssh.audit\",\"event\":\"account_reset\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\"}",
+      "timestamp_us": 1797120000081000,
+      "relay_line": "{\"time\":1797120000081,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"device_added\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}",
+      "timestamp_us": 1797120000082000,
+      "relay_line": "{\"time\":1797120000082,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"device_added\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}",
+      "timestamp_us": 1797120000083000,
+      "relay_line": "{\"time\":1797120000083,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "WARNING",
+      "message": "{\"event\":\"device_list_refused\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"reason\":\"older\"}",
+      "timestamp_us": 1797120000084000,
+      "relay_line": "{\"time\":1797120000084,\"level\":\"warning\",\"component\":\"apssh.audit\",\"event\":\"device_list_refused\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"reason\":\"older\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"session_open\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}",
+      "timestamp_us": 1797120000085000,
+      "relay_line": "{\"time\":1797120000085,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"session_open\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"session_close\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\"}",
+      "timestamp_us": 1797120000086000,
+      "relay_line": "{\"time\":1797120000086,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"session_close\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"admin_login\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
+      "timestamp_us": 1797120000087000,
+      "relay_line": "{\"time\":1797120000087,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"admin_login\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"admin_logout\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
+      "timestamp_us": 1797120000088000,
+      "relay_line": "{\"time\":1797120000088,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"admin_logout\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"write\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"setting\":\"slots_total\",\"value\":\"512\"}",
+      "timestamp_us": 1797120000089000,
+      "relay_line": "{\"time\":1797120000089,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"write\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"setting\":\"slots_total\",\"value\":\"512\"}\n"
+    }
+  ],
+  "encoding_examples": [
+    {
+      "description": "uvozovka, zpetne lomitko a znaky mimo ASCII (UTF-8 primo)",
+      "event": "encoding_example",
+      "fields": [
+        {
+          "name": "relay",
+          "value": "relay.example.org:443"
+        },
+        {
+          "name": "value",
+          "value": "Tomášův \"počítač\" C:\\Users"
+        }
+      ],
+      "message": "{\"event\":\"encoding_example\",\"relay\":\"relay.example.org:443\",\"value\":\"Tomášův \\\"počítač\\\" C:\\\\Users\"}"
+    },
+    {
+      "description": "ridici znaky: kratke sekvence a \\u00xx malymi pismeny, U+007F primo",
+      "event": "encoding_example",
+      "fields": [
+        {
+          "name": "value",
+          "value": "a\tb\nc\rd\be\ff\u0001g\u001fhi"
+        }
+      ],
+      "message": "{\"event\":\"encoding_example\",\"value\":\"a\\tb\\nc\\rd\\be\\ff\\u0001g\\u001fhi\"}"
+    },
+    {
+      "description": "cisla a logicke hodnoty",
+      "event": "encoding_example",
+      "fields": [
+        {
+          "name": "attempt",
+          "value": 0
+        },
+        {
+          "name": "exit_status",
+          "value": 4294967295
+        },
+        {
+          "name": "compatible",
+          "value": false
+        }
+      ],
+      "message": "{\"event\":\"encoding_example\",\"attempt\":0,\"exit_status\":4294967295,\"compatible\":false}"
+    },
+    {
+      "description": "text delsi nez 64 znaku Unicode se zkrati na prvnich 64",
+      "event": "encoding_example",
+      "fields": [
+        {
+          "name": "value",
+          "value": "žžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžž"
+        }
+      ],
+      "message": "{\"event\":\"encoding_example\",\"value\":\"žžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžžž\"}"
+    },
+    {
+      "description": "znak mimo zakladni rovinu (U+1F600) jde primo, bez nahradnich paru",
+      "event": "encoding_example",
+      "fields": [
+        {
+          "name": "value",
+          "value": "😀"
+        }
+      ],
+      "message": "{\"event\":\"encoding_example\",\"value\":\"😀\"}"
+    }
+  ]
+}

@@ -1,0 +1,353 @@
+; apssh – schema ridicich zprav, verze 1 (CDDL, RFC 8610). Zavazne; prehled je v apssh-messages.md.
+;
+; Vsechny zpravy jsou deterministicke CBOR (RFC 8949, 4.2.1). Prijemce dekoduje prisne:
+; Klice map jsou vzdy text (v uvozovkach). Neznamy klic, opakovany klic, nekanonicky tvar nebo hodnota mimo toto schema = chyba `invalid`.
+; Ridici zprava ma nejvys 65 519 bajtu (jeden ramec obalu relay).
+
+message = request / response / notification
+
+request = hello / register / register_confirm / account_init / register_cancel
+        / device_add_request / device_add_confirm / device_add_approve / device_add_reject
+        / connect / ping
+
+response = response_success / response_error
+
+notification = register_email_confirmed / register_expired
+             / device_add_pending / device_add_result / device_add_resolved
+             / incoming_session / device_list_update / devices_status / bye
+
+; ---------------------------------------------------------------------------------------------
+; Zakladni typy
+; ---------------------------------------------------------------------------------------------
+
+request_id = uint .le 4294967295          ; roste od 1, na spojeni a smer se neopakuje
+timestamp = uint .le 1099511627775        ; sekundy od epochy (UTC)
+protocol_version = 1..65535
+protocol_versions = [1*8 protocol_version] ; vzestupne, bez opakovani
+
+device_id = bstr .size 32                 ; SHA-256("apssh-device/1" || 0x00 || signing_key)
+p256_public_key = bstr .size 65           ; nekomprimovany bod SEC1 (0x04 || X || Y)
+ecdsa_signature = bstr .size 64           ; r || s
+sha256_hash = bstr .size 32
+
+user_id = tstr .regexp "u_[0-9a-f]{32}"
+realm = tstr .regexp "[a-z][a-z0-9-]{0,31}"
+email = tstr .regexp "[a-z0-9.!#$%&'*+/=?^_{|}~-]{1,64}@[a-z0-9.-]{1,189}"   ; jen mala pismena
+device_name = tstr .size (1..64)          ; UTF-8 v NFC, bez ridicich znaku (U+0000-U+001F, U+007F)
+device_class = "computer" / "phone"
+role = "client" / "server" / "both"
+device_state = "unregistered" / "registered"
+application = tstr .regexp "[a-z][a-z0-9]{0,31}"
+version_text = tstr .regexp "[0-9]{1,5}[.][0-9]{1,5}[.][0-9]{1,5}"
+client_address = tstr .regexp "[0-9a-f.:]{2,45}"   ; IPv4 teckami, IPv6 podle RFC 5952
+
+registration_id = bstr .size 16           ; nahodne
+registration_code = tstr .regexp "[0-9]{4}"
+totp_code = tstr .regexp "[0-9]{6}"
+pairing_id = bstr .size 16                ; nahodne, 128 bitu
+session_id = bstr .size 16                ; nahodne
+session_token = bstr .size 32             ; nahodne, 256 bitu, jednorazove, plati 30 s
+leg_node = tstr .regexp "[a-z0-9]{1,16}"  ; uzel v ceste /apssh/v1/leg/<leg_node>
+wrapped_secret = bstr .size (82..4096)    ; apssh-protocol.md, Obaleni tajemstvi
+wrapped_user_key = bstr .size 113         ; obaleny skalar P-256 (32 B), ucel "user-key"
+
+device_info = {
+  "device_name": device_name,
+  "device_class": device_class,
+  "role": role,
+  "os_account": tstr .size (1..128),
+  "os_version": tstr .size (1..64),
+  "apssh_version": version_text,
+}
+
+; ---------------------------------------------------------------------------------------------
+; Seznam zarizeni (apssh-registry.md)
+; ---------------------------------------------------------------------------------------------
+
+signed_device_list = ["list_bytes": bstr .cbor device_list, "signature": ecdsa_signature]
+
+device_list = {
+  "version": 1..4294967295,
+  "previous_list_hash": sha256_hash,
+  "user_id": user_id,
+  "realm": realm,
+  "issued_at": timestamp,
+  "devices": [1*64 device_entry],
+}
+
+device_entry = {
+  "device_id": device_id,
+  "name": device_name,
+  "device_class": device_class,
+  "signing_key": p256_public_key,
+  "key_agreement_key": p256_public_key,
+  "key_agreement_signature": ecdsa_signature,
+  "added_at": timestamp,
+}
+
+; ---------------------------------------------------------------------------------------------
+; Ramce vrstvy L2 (apssh-protocol.md)
+; ---------------------------------------------------------------------------------------------
+
+auth_frame = {
+  "signing_key": p256_public_key,
+  "signature": ecdsa_signature,
+  "protocol_versions": protocol_versions,
+}
+
+list_state_frame = {
+  "device_list_version": 1..4294967295,
+  "device_list_hash": sha256_hash,
+}
+
+; ---------------------------------------------------------------------------------------------
+; Obalka
+; ---------------------------------------------------------------------------------------------
+
+response_success = {"reply_to": request_id, "result": result}
+response_error = {"reply_to": request_id, "error": error}
+
+result = empty_result / hello_result / register_result / register_confirm_result
+       / device_add_request_result / device_add_confirm_result / connect_result
+empty_result = {}
+
+error = {"code": error_code_with_retry, "retry_after": 1..86400}
+      / {"code": error_code_plain}
+error_code = error_code_plain / error_code_with_retry
+error_code_with_retry = "throttled" / "unavailable"
+error_code_plain = "version_incompatible" / "realm_unknown" / "realm_full" / "realm_locked"
+                 / "bad_code" / "expired" / "peer_offline" / "already_resolved" / "stale_list"
+                 / "not_allowed" / "invalid" / "unknown_type"
+
+ping = {"type": "ping", "request_id": request_id}                       ; vysledek empty_result
+
+bye = {"type": "bye", "reason": bye_reason}
+bye_reason = "shutdown" / "replaced" / "revoked" / "invalid" / "expired"
+
+; ---------------------------------------------------------------------------------------------
+; Ridici spojeni
+; ---------------------------------------------------------------------------------------------
+
+hello = {
+  "type": "hello",
+  "request_id": request_id,
+  "realm": realm,
+  "protocol_versions": protocol_versions,
+  "device_info": device_info,
+  ? "device_list": signed_device_list,
+}
+
+hello_result = {
+  "device_state": device_state,
+  ? "user_id": user_id,                   ; prave kdyz device_state = "registered"
+  "protocol_version": protocol_version,
+  ? "pending": pending,
+}
+
+pending = pending_registration / pending_device_add
+
+pending_registration = {
+  "kind": "registration",
+  "id": registration_id,
+  "state": "waiting_email" / "waiting_code",
+  "expires_at": timestamp,
+} / {
+  "kind": "registration",
+  "id": registration_id,
+  "state": "waiting_account_init",
+  "expires_at": timestamp,
+  "user_id": user_id,
+}
+
+pending_device_add = {
+  "kind": "device_add",
+  "id": pairing_id,
+  "state": "waiting_code" / "rejected",
+  "expires_at": timestamp,
+} / {
+  "kind": "device_add",
+  "id": pairing_id,
+  "state": "waiting_approval",
+  "expires_at": timestamp,
+  "user_public_key": p256_public_key,
+} / {
+  "kind": "device_add",
+  "id": pairing_id,
+  "state": "approved",
+  "expires_at": timestamp,
+  "user_public_key": p256_public_key,
+  "device_list": signed_device_list,
+  ? "wrapped_user_key": wrapped_user_key,
+}
+
+; ---------------------------------------------------------------------------------------------
+; Registrace
+; ---------------------------------------------------------------------------------------------
+
+register = {
+  "type": "register",
+  "request_id": request_id,
+  "email": email,
+  "device_name": device_name,
+  "device_class": device_class,
+  "realm": realm,
+}
+register_result = {
+  "registration_id": registration_id,
+  "registration_code": registration_code,
+  "expires_at": timestamp,
+}
+
+register_email_confirmed = {
+  "type": "register_email_confirmed",
+  "registration_id": registration_id,
+  "expires_at": timestamp,
+}
+
+register_expired = {"type": "register_expired", "registration_id": registration_id}
+
+register_confirm = {
+  "type": "register_confirm",
+  "request_id": request_id,
+  "registration_id": registration_id,
+  "totp_code": totp_code,
+}
+register_confirm_result = {"user_id": user_id}
+
+account_init = {
+  "type": "account_init",
+  "request_id": request_id,
+  "user_public_key": p256_public_key,
+  "device_list": signed_device_list,
+}                                                                   ; vysledek empty_result
+
+register_cancel = {
+  "type": "register_cancel",
+  "request_id": request_id,
+  "registration_id": registration_id,
+}                                                                   ; vysledek empty_result
+
+; ---------------------------------------------------------------------------------------------
+; Pridani zarizeni
+; ---------------------------------------------------------------------------------------------
+
+device_add_request = {
+  "type": "device_add_request",
+  "request_id": request_id,
+  "email": email,
+  "device_name": device_name,
+  "device_class": device_class,
+  "key_agreement_key": p256_public_key,
+  "key_agreement_signature": ecdsa_signature,
+}
+device_add_request_result = {"pairing_id": pairing_id, "expires_at": timestamp}
+
+device_add_confirm = {
+  "type": "device_add_confirm",
+  "request_id": request_id,
+  "pairing_id": pairing_id,
+  "totp_code": totp_code,
+}
+device_add_confirm_result = {"user_public_key": p256_public_key}
+
+device_add_pending = {
+  "type": "device_add_pending",
+  "pairing_id": pairing_id,
+  "device_name": device_name,
+  "device_class": device_class,
+  "signing_key": p256_public_key,
+  "key_agreement_key": p256_public_key,
+  "key_agreement_signature": ecdsa_signature,
+  "requested_at": timestamp,
+  "client_address": client_address,
+  ? "replaces_device_id": device_id,
+}
+
+device_add_approve = {
+  "type": "device_add_approve",
+  "request_id": request_id,
+  "pairing_id": pairing_id,
+  "device_list": signed_device_list,
+  ? "wrapped_user_key": wrapped_user_key,   ; povinne pro device_class "computer", jinak chybi
+}                                                                   ; vysledek empty_result
+
+device_add_reject = {
+  "type": "device_add_reject",
+  "request_id": request_id,
+  "pairing_id": pairing_id,
+}                                                                   ; vysledek empty_result
+
+device_add_result = {
+  "type": "device_add_result",
+  "pairing_id": pairing_id,
+  "outcome": "approved",
+  "device_list": signed_device_list,
+  ? "wrapped_user_key": wrapped_user_key,
+} / {
+  "type": "device_add_result",
+  "pairing_id": pairing_id,
+  "outcome": "rejected" / "expired",
+}
+
+device_add_resolved = {
+  "type": "device_add_resolved",
+  "pairing_id": pairing_id,
+  "outcome": outcome,
+  "resolved_by_device_id": device_id,
+}
+outcome = "approved" / "rejected" / "expired"
+
+; ---------------------------------------------------------------------------------------------
+; Spojeni a stav uctu
+; ---------------------------------------------------------------------------------------------
+
+connect = {
+  "type": "connect",
+  "request_id": request_id,
+  "target_device_id": device_id,
+  "application": application,
+}
+connect_result = {
+  "session_id": session_id,
+  "session_token": session_token,
+  "leg_node": leg_node,
+}
+
+incoming_session = {
+  "type": "incoming_session",
+  "session_id": session_id,
+  "from_device_id": device_id,
+  "application": application,
+  "session_token": session_token,
+  "leg_node": leg_node,
+}
+
+device_list_update = {"type": "device_list_update", "device_list": signed_device_list}
+
+devices_status = {"type": "devices_status", "devices": [1*64 device_status]}
+device_status = {
+  "device_id": device_id,
+  "online": bool,
+  "device_info": device_info,
+  "recent_addresses": [0*5 recent_address],   ; od nejnovejsi
+}
+recent_address = {"address": client_address, "seen_at": timestamp}
+
+; ---------------------------------------------------------------------------------------------
+; Verejne API (JSON pres HTTPS; stejne schema nad datovym modelem JSON)
+; ---------------------------------------------------------------------------------------------
+
+compat_response = {
+  "compatible": bool,
+  "relay_version": version_text,
+  "minimum_client_version": version_text,
+  "service_key": tstr .regexp "[A-Za-z0-9+/]{43}=",   ; X25519, 32 B, base64 s vyplni
+}
+
+realms_response = [1*64 realm_entry]
+realm_entry = {
+  "name": realm,
+  "slots_total": uint .le 1000000,
+  "slots_free": uint .le 1000000,
+  "locked": bool,
+}
