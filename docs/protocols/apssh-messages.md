@@ -1,7 +1,7 @@
 # apssh – katalog zpráv (verze 1, 2026-12-12)
 
-Zprávy mezi zařízením a `apssh-relay` pro kroky 0 → V3 (stránka [apssh `docs/architektura.html`](https://github.com/alchy/apssh/blob/main/docs/architektura.html), část K)
-a pravidlo „nová IP → kód z telefonu“. Návrh: [`../apssh/design.md`](../apssh/design.md) (vrstva A). Kódování a jména:
+Zprávy mezi zařízením a `apssh-relay` pro kroky 0 → V3 (stránka [apssh `docs/architektura.html`](https://github.com/alchy/apssh/blob/main/docs/architektura.html), část K).
+Návrh: [`../apssh/design.md`](../apssh/design.md) (vrstva A). Kódování a jména:
 
 - Řídicí zprávy jsou **CBOR**, posílané uvnitř **obalu relay** (Noise NK + podpis čipem, A4) po
   řídicím spojení (WebSocket přes TLS 443).
@@ -55,7 +55,6 @@ Limit podle IP → HTTP 429 s `Retry-After`.
 - `device_state`:
   - `unregistered` – smí jen registraci nebo přidání (kap. 4, 5),
   - `registered` – vše,
-  - `address_verification_required` – registrované zařízení z nové adresy, smí jen `address_verify` (kap. 6).
 
 ## 4. Registrace (kroky 5–8)
 
@@ -102,13 +101,10 @@ Limit podle IP → HTTP 429 s `Retry-After`.
   zamčený uživatelský klíč a veřejný uživatelský klíč. Nové zařízení je uloží až po potvrzení
   kódu bezpečnosti uživatelem (R2).
 
-## 6. Nová adresa
+## 6. (zrušeno)
 
-| Zpráva | Směr | Pole | Výsledek | Chyby |
-|---|---|---|---|---|
-| `address_verify` | zařízení → relay | `totp_code` | `{}` | `bad_code`, `throttled`, `expired` |
-
-Po úspěchu relay přidá adresu ke známým a zařízení přejde do stavu `registered`.
+Pravidlo „nová adresa → kód z telefonu“ a zpráva `address_verify` nejsou; adresa je jen údaj
+v auditu a v `devices_status` (A7).
 
 ## 7. Spojení a stav účtu (V1, info blok)
 

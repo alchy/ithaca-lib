@@ -327,20 +327,17 @@ role téže logiky.
 - **2FA:** ověření TOTP v relay (logika z access-manageru: okno ±1 = 30 s, ochrana proti
   opakovanému použití kódu, omezování pokusů). **3 špatné kódy → blokace 15 minut** na danou
   registraci / žádost a na dvojici účet × žádající zařízení (resp. IP u registrace) – **nikdy jen
-  na e-mail**, aby cizí člověk se znalostí e-mailu nezablokoval vlastníka; ověření adresy má
-  vlastní počítadlo. TOTP **nic nešifruje** – otevírá bránu; tajemství TOTP se na
+  na e-mail**, aby cizí člověk se znalostí e-mailu nezablokoval vlastníka. TOTP **nic nešifruje** – otevírá bránu; tajemství TOTP se na
   zařízení nekopíruje. Záložní kódy a obnova jsou odložené (deferred).
 - **Cesty (URL):** `/apssh/v1/compat`, `/apssh/v1/realms`, `/apssh/v1/control` (řídicí spojení,
   WebSocket), `/apssh/v1/leg/<uzel>` (datová noha; `session_token` jde **v prvním rámci**, ne
   v URL; `<uzel>` jen z pevného seznamu `map` v nginx), `/reg/<token>` (registrační stránka;
   nginx pro `/reg` loguje bez cesty – tokeny nikdy v logu); konzole správce na vlastním portu jen na `127.0.0.1` hostu (správce přes SSH tunel).
-- **Známé adresy zařízení:** relay si u každého zařízení pamatuje adresy, ze kterých se
-  připojilo (IPv4 přesně, IPv6 jako prefix /64). První známá adresa = ta, ze které prošel kód
-  z telefonu při registraci nebo přidání. Řídicí spojení z **nové adresy** → relay chce **kód
-  z telefonu** (`address_verify`); po ověření adresu přidá ke známým, bez kódu zařízení nepustí dál.
-  Pravidlo je vlastnost realmu (konfigurace), pro realm `apssh` zapnuté. Platí **i pro cíl**:
-  změna adresy cílového počítače je podezřelá, takže cíl z nové adresy zůstane nedostupný, dokud
-  někdo kód nezadá **na něm** (záměr, ne chyba).
+- **Adresy zařízení jsou jen údaj:** relay zapisuje, odkud se zařízení připojilo, do auditu
+  a ukazuje poslední adresy vlastním zařízením účtu v info bloku (označené **neověřeno**).
+  **Na adrese žádné rozhodnutí nestojí** – zařízení se smí připojit odkudkoli a změna adresy nic
+  neznamená. Pravidlo vymáhané jen relayem by důvěru nepřidalo (zákon 2) a TOTP patří k párování
+  (zákon 5); cíl chrání identita zařízení v apssh obalu a heslo v SSH.
 - **Přítomnost (soukromá):** online jen tomu, komu uživatel dovolil, pro každou aplikaci zvlášť;
   „offline“ a „skrytý“ vypadají stejně.
 - **Schránka zpráv** (delivery service MLS): TTL 30 dní, strop velikosti, potvrzení doručení,
@@ -393,10 +390,10 @@ v L5) je v protokolu, rozhodnutí v aplikaci. Fáze 2: passkey (WebAuthn) v tele
 | Třída | K čemu | Hlavní metody / vlastnosti |
 |---|---|---|
 | `Security` | volba vrstev bezpečnosti | `Security.strict()`, `.standard()`, `.minimal()`, `.custom(...)` |
-| `Client` | vstupní bod | `Client.open(app=…, security=…)`, `.registered`, `.register(email)`, `.add_to_account(email)` → `DevicePairing`, `.verify_address(totp)`, `.devices`, `.contacts`, `.nearby`, `.connect(cíl)`, `.listen()`, `.events()`, `.secret(název)`, `.close()` |
+| `Client` | vstupní bod | `Client.open(app=…, security=…)`, `.registered`, `.register(email)`, `.add_to_account(email)` → `DevicePairing`, `.devices`, `.contacts`, `.nearby`, `.connect(cíl)`, `.listen()`, `.events()`, `.secret(název)`, `.close()` |
 | `Registration` | registrace uživatele | `.code`, `.expires_at`, `.complete(totp)`, `.safety_code`, `.cancel()` |
 | `DevicePairing` | přidání zařízení | nové zařízení: `.fingerprint`, `.expires_at`, `.submit_code(totp)`, `.wait_for_approval()`, `.safety_code`, `.confirm_safety_code()`; na počítači jako `Request` (`purpose = "add_device"`): `.approve()`, `.deny()` |
-| `Device` | zařízení uživatele | `.name`, `.kind` (počítač / telefon), `.fingerprint`, `.online`, `.info` (účet OS, verze apssh, verze OS, známé adresy), `.remove()` |
+| `Device` | zařízení uživatele | `.name`, `.kind` (počítač / telefon), `.fingerprint`, `.online`, `.info` (účet OS, verze apssh, verze OS, poslední adresy – neověřeno), `.remove()` |
 | `Nearby` | hledání a párování v LAN | `.start()`, `.found`, `.pair(zařízení)` → `NearbyPairing` (`.code`, `.confirm()`, `.reject()`), `.stop()` |
 | `Contact` | přítel | `.address` (e-mail), `.alias` (lokální, volitelný), `.safety_code`, `.verify()`, `.send(…)`, `.connect()`, `.remove()` |
 | `Request` | příchozí žádost | `.code`, `.who`, `.purpose`, `.approve()`, `.deny()`, `.require_2fa()`, `.ask_user()` |
@@ -407,7 +404,7 @@ v L5) je v protokolu, rozhodnutí v aplikaci. Fáze 2: passkey (WebAuthn) v tele
 
 Události: `NearbyFound`, `MessageReceived`, `RequestReceived`, `ConnectionOpened`,
 `ConnectionClosed`, `DeviceAdded`, `ContactChanged`, `SafetyCodeChanged`, `PresenceChanged`,
-`RegistrationEmailConfirmed`, `RegistrationExpired`, `AddressVerificationRequired`.
+`RegistrationEmailConfirmed`, `RegistrationExpired`.
 
 ### A8.4 Ukázky
 
@@ -622,7 +619,7 @@ v LAN · L0 `discovery`.
 | Vrstva | Komponenta | Co dá | Pod ní |
 |---|---|---|---|
 | L6 | `ithaca::apssh` (fasáda) | jednoduché API, profily, politika, vlákno služby, C API, Python | L1–L5 |
-| L5 | `ithaca::apssh::service` | klientská role: registrace, přidání zařízení, nová adresa, spojení, rozeslání seznamu, schránka; kodeky zpráv (`docs/protocols/apssh-messages.md`) a sans-I/O kontroly (token, seznam) i pro relay přes Python vazby | L4, L2, L1 |
+| L5 | `ithaca::apssh::service` | klientská role: registrace, přidání zařízení, spojení, rozeslání seznamu, schránka; kodeky zpráv (`docs/protocols/apssh-messages.md`) a sans-I/O kontroly (token, seznam) i pro relay přes Python vazby | L4, L2, L1 |
 | L4 | `ithaca::apssh::identity` (sans-I/O) | zařízení, uživatelský klíč, podepsané seznamy (verze), kontakty a aliasy, tajemství, místní identity | L2, `crypto` |
 | L3 | `ithaca::apssh::session` | SSH kanály, přihlášení klíčem zařízení + heslem účtu OS (háček), datagramy (apssh media) | `ssh` (libssh), `osauth`, L2, L1 |
 | L2 | `ithaca::apssh::secure` (sans-I/O) | obal relay, apssh obal, otisky (SHA-256, 64 hex), obálky, obalení, klíče médií | `crypto` |
