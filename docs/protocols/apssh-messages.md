@@ -45,13 +45,18 @@ Limit podle IP → HTTP 429 s `Retry-After`.
 
 | Zpráva | Směr | Pole | Výsledek | Chyby |
 |---|---|---|---|---|
-| `hello` | zařízení → relay | `realm`, `protocol_versions`, `device_info`, `device_list?` | `{device_state, user_id?, protocol_version}` | `version_incompatible`, `realm_unknown`, `invalid` |
+| `hello` | zařízení → relay | `realm`, `protocol_versions`, `device_info`, `device_list?` | `{device_state, user_id?, protocol_version, pending?}` | `version_incompatible`, `realm_unknown`, `invalid` |
 
 - Posílá se hned po handshaku obalu relay; identitu zařízení relay zná z handshaku.
 - `device_list` = aktuální podepsaný seznam, který zařízení drží (registrované zařízení vždy);
   relay převezme vyšší platnou verzi (i po obnově Redisu ze zálohy, L4).
 - `device_info` = `{device_name, device_class, role, os_account, os_version, apssh_version}`;
   `role` = `client` · `server` · `both`. `connect` na zařízení s rolí `client` → `not_allowed`.
+- `pending` = rozpracovaná operace tohoto zařízení, kterou relay ještě drží – po výpadku
+  spojení se podle ní naváže (oznámení se neopakují): `{kind, id, state, expires_at}`, `kind` =
+  `registration` · `device_add`; `state` u registrace `waiting_email` · `waiting_code` ·
+  `waiting_account_init`, u přidání `waiting_code` · `waiting_approval` · `approved` (pak nese
+  i pole `device_add_result`) · `rejected`.
 - `device_state`:
   - `unregistered` – smí jen registraci nebo přidání (kap. 4, 5),
   - `registered` – vše,
@@ -78,19 +83,23 @@ Limit podle IP → HTTP 429 s `Retry-After`.
 | Zpráva | Směr | Pole | Výsledek | Chyby |
 |---|---|---|---|---|
 | `device_add_request` | nové zařízení → relay | `email`, `device_name`, `device_class` | `{pairing_id, expires_at}` | `throttled` |
-| `device_add_confirm` | nové zařízení → relay | `pairing_id`, `totp_code` | `{}` | `bad_code`, `expired`, `throttled`, `peer_offline` |
+| `device_add_confirm` | nové zařízení → relay | `pairing_id`, `totp_code` | `{user_public_key}` | `bad_code`, `expired`, `throttled`, `peer_offline` |
 | `device_add_pending` | relay → počítače účtu (oznámení) | `pairing_id`, `device_name`, `device_class`, `signing_key`, `key_agreement_key`, `key_agreement_signature`, `requested_at`, `client_address`, `replaces_device_id?` | – | – |
 | `device_add_approve` | počítač → relay | `pairing_id`, `device_list`, `wrapped_user_key` | `{}` | `expired`, `invalid`, `already_resolved` |
 | `device_add_reject` | počítač → relay | `pairing_id` | `{}` | `expired`, `already_resolved` |
-| `device_add_result` | relay → nové zařízení (oznámení) | `pairing_id`, `outcome`, `device_list?`, `wrapped_user_key?`, `user_public_key?` | – | – |
+| `device_add_result` | relay → nové zařízení (oznámení) | `pairing_id`, `outcome`, `device_list?`, `wrapped_user_key?` | – | – |
 | `device_add_resolved` | relay → ostatní počítače účtu (oznámení) | `pairing_id`, `outcome`, `resolved_by_device_id` | – | – |
 
 - `device_add_request`: odpověď je stejná, ať účet existuje, nebo ne. Neexistující účet se projeví
   až jako `bad_code` u `device_add_confirm`.
-- **Schvalující počítač před `device_add_approve`:** ověří `key_agreement_signature` =
-  `ECDSA-P256-SHA256("apssh-ka/1" ‖ device_id ‖ key_agreement_key)` podpisovým klíčem
-  `signing_key`, jehož otisk uživatel porovnal; `wrapped_user_key` obalí **jen** na tento
-  dohodový klíč (A4); nahrazované zařízení určí sám ze svého seznamu.
+- **Párovací kód** (R2) = `SHA-256("apssh-pair/1" ‖ 0x00 ‖ signing_key ‖ user_public_key)`. Nové
+  zařízení ho počítá z `user_public_key` z `device_add_confirm`, počítač ze `signing_key`
+  v `device_add_pending` a ze svého uživatelského klíče. Uživatel ho porovná jednou a potvrdí
+  na obou.
+- **Schvalující počítač před `device_add_approve`:** po potvrzení kódu ověří
+  `key_agreement_signature` = `ECDSA-P256-SHA256("apssh-ka/1" ‖ device_id ‖ key_agreement_key)`
+  klíčem `signing_key`; `wrapped_user_key` obalí **jen** na tento dohodový klíč (A4); nahrazované
+  zařízení určí sám ze svého seznamu.
 - `pairing_id` = náhodná hodnota (aspoň 128 bitů), stav v Redisu, platí 5 minut, jednorázové (R2).
   Podepsaný párovací token není – relay je nedůvěryhodný, jeho podpis by nic nepřidal.
 - `peer_offline`: žádný počítač účtu nemá otevřené řídicí spojení.
@@ -99,9 +108,9 @@ Limit podle IP → HTTP 429 s `Retry-After`.
   shodu ověří sám a ukáže ji při schválení.
 - `device_add_pending` dostanou všechny počítače účtu online. Platí první rozhodnutí, ostatní
   dostanou `device_add_resolved`.
-- `outcome` = `approved` | `rejected` | `expired`. Při `approved` nese `device_add_result` seznam,
-  zamčený uživatelský klíč a veřejný uživatelský klíč. Nové zařízení je uloží až po potvrzení
-  kódu bezpečnosti uživatelem (R2).
+- `outcome` = `approved` | `rejected` | `expired`. Při `approved` nese `device_add_result` seznam
+  a zamčený uživatelský klíč. Nové zařízení je uloží jen po potvrzení párovacího kódu a jen když
+  je seznam podepsaný klíčem `user_public_key`, ze kterého kód počítalo (R2).
 
 ## 6. (zrušeno)
 
@@ -115,7 +124,7 @@ v auditu a v `devices_status` (A7).
 | `connect` | zařízení → relay | `target_device_id`, `application` | `{session_id, session_token, leg_url}` | `not_allowed`, `peer_offline`, `throttled` |
 | `incoming_session` | relay → cílové zařízení (oznámení) | `session_id`, `from_device_id`, `application`, `session_token`, `leg_url` | – | – |
 | `device_list_update` | relay → zařízení účtu (oznámení) | `device_list` | – | – |
-| `devices_status` | relay → zařízení účtu (oznámení) | `devices: [{device_id, online, device_info, known_addresses}]` | – | – |
+| `devices_status` | relay → zařízení účtu (oznámení) | `devices: [{device_id, online, device_info, recent_addresses}]` | – | – |
 
 - `connect` + `incoming_session`: obě strany otevřou datovou nohu WebSocket na `leg_url`
   (`/apssh/v1/leg/<uzel>`) a **v prvním rámci** pošlou `session_token` (token nikdy v URL –

@@ -51,13 +51,14 @@ submodul `deps/ithaca-lib`.
 Pravidla (podmínka „hotovo“ každé vrstvy):
 
 1. **Každá vrstva = samostatná komponenta** `ithaca::apssh::<vrstva>` s vlastním portem, falešnou
-   implementací, testy a stránkou `docs/api/`. Závislost **jen o vrstvu níž**, hlídá lint
+   implementací, testy a stránkou `docs/api/`. Závislost **jen směrem dolů** (na nižší vrstvy podle tabulky A11, nikdy nahoru ani do strany), hlídá lint
    `layers.json`. Aplikace smí používat **jen L6**.
 2. **L2, L4 a kodeky L5 jsou bez I/O** („sans-I/O“): čisté stavové automaty – dostanou bajty
    / zprávu, vrátí bajty / událost; žádné sockety, vlákna, hodiny (čas se předává). Stejný kód
    v klientu i na serveru, testy bez sítě, snadný fuzzing, volatelné z Pythonu v testech.
 3. **Síť a vlákna mají jen L1 a L6.** L6 má jedno vlákno služby se smyčkou (`tasks::Service`);
-   pod ní nikdo nevytváří vlastní vlákna.
+   pod ní nikdo nevytváří vlastní vlákna. **Jediná výjimka:** L3 smí mít jedno vlákno na spojení,
+   které přelévá bajty mezi apssh obalem a libssh (libssh chce soket, ne náš proud).
 4. **Server = jiné složení stejných vrstev:** jádro protokolu (L2 obal relay, kodeky zpráv L5)
    je jedno, v `ithaca-lib`. `apssh-relay` je **aplikace v Pythonu postavená na access-manageru**
   , která jádro volá přes Python vazby `ithaca-lib`. Žádná
@@ -90,7 +91,21 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
 | systémová proxy | nastavení proxy, PAC/WPAD, ověření přes OS (NTLM/Kerberos) | CFNetwork · WinHTTP/SSPI |
 | `config` | adresář konfigurace podle konvence ithaca-legacy (`ithaca::configDir()`), **jednotně pro macOS i Windows**, rozsah uživatele – viz pod tabulkou | Known Folders · Foundation |
 | `osauth` | ověření hesla účtu OS (Windows `LogonUser`, macOS PAM / Open Directory), spuštění procesu pod účtem, info o účtu a verzi OS | Win32 · PAM |
-| `log` | logovací subsystém `ithaca::log` z ithaca-legacy (`sdk/util/log.h`): úrovně, kanály podle komponent, soubor s rotací v adresáři konfigurace (`openAppLog`), černá skříňka; **klient loguje vše** (do profilu uživatele), nikdy tajemství, tokeny ani kódy | – |
+| `log` | logovací subsystém `ithaca::log` z ithaca-legacy (`sdk/util/log.h`): úrovně, kanály podle komponent, soubor s rotací v adresáři konfigurace (`openAppLog`), černá skříňka; **klient loguje vše** (do profilu uživatele), nikdy tajemství, tokeny ani kódy; nad ním **deterministický log událostí** protokolu (viz pod tabulkou) | – |
+
+**Deterministický log událostí (zákon 9):** všechno, co protokol loguje, je **událost z katalogu**
+`docs/protocols/apssh-log-events.md` – žádný volný text.
+
+- Jedna událost = jeden řádek JSON, klíče **v pevném pořadí**: `time`, `level`, `component`,
+  `event`, pak pole události v pořadí z katalogu. Jména událostí a polí celými slovy, hodnoty
+  jen z výčtů, čísla, id a otisky; chybový kód z katalogu zpráv.
+- **Stejná událost dá vždy stejný řádek** až na `time`; čas dodává volající (sans-I/O vrstvy ho
+  dostávají), v testech je pevný – log celého scénáře jde **porovnat bajt po bajtu** se
+  zlatým souborem. Pořadí událostí je dané pořadím kroků protokolu, ne souběhem vláken (události
+  píše jen vlákno služby L6).
+- **Jeden tvar všude:** C++ i Python, klient i relay (provozní log i audit, část S) píšou stejný
+  řádek stejným kodérem z knihovny; Python si jen připojí vlastní cíl (`apssh.log.add_sink`).
+- Nikdy tajemství, hesla, kódy, tokeny ani klíče; e-mail zkráceně.
 
 **Kam se co ukládá (`config`, jednotně na macOS i Windows):** jedno pravidlo a **stejný podstrom
 `.ithaca-config/apssh/`** na obou systémech; liší se jen kořen podle OS, stejně jako `configDir()`
@@ -189,6 +204,10 @@ a fuzzing); nic jiného.
   `h` = hash handshaku Noise; podpis **surový r‖s, 64 B**. Stejný klíč čipu tak nikdy nepodepíše
   totéž pro dva účely. **Kontroly:** protějšek ≠ já (jinak zavřít – obrana proti odrazu vlastního
   podpisu); volající ověří, že protějšek = požadované `target_device_id`; obě id jsou v prologu.
+  **Kdy se posílají:** `h` je **konečný** hash handshaku (po poslední zprávě Noise); každá strana,
+  která podepisuje, pošle jako **první šifrovaný rámec** svým směrem CBOR `{signing_key,
+  signature, protocol_versions}`; dokud protějšek rámec neověří, žádná jiná data nepřijme.
+  V obalu relay podepisuje jen zařízení.
 - **Verze protokolu od konce ke konci:** verze je součástí prologu (`apssh/1`); protějšky si
   podporované verze vymění **uvnitř** apssh obalu a obě ověří, že vyjednaná = nejvyšší společná
   (vyjednání přes relay se nedá snížit).
@@ -209,7 +228,7 @@ a fuzzing); nic jiného.
   `apssh-service/1`) – stejné bajty klíče tak nedají stejný otisk v jiné roli. Zobrazení:
   **64 hex znaků** (0–9, A–F), ve **16 skupinách po 4**, 4 řádky po 4 skupinách; porovnává se
   vždy celý. Platí pro otisk zařízení (= id zařízení), **kód bezpečnosti** (otisk uživatelského
-  klíče) i otisk klíče služby. Zkrácený tvar (`3F9A…0C21`) jen jako popisek v seznamech, nikdy
+  klíče), **párovací kód** (R2) i otisk klíče služby. Zkrácený tvar (`3F9A…0C21`) jen jako popisek v seznamech, nikdy
   k porovnání. **Přesné bajty:** `SHA-256(role ‖ 0x00 ‖ klíč)`,
   role ASCII bez ukončení; klíč: P-256 (čipu i uživatelský) nekomprimovaný SEC1 (65 B), X25519 surový
   (32 B). Zlaté vektory v `docs/protocols/`.
@@ -250,7 +269,9 @@ a fuzzing); nic jiného.
   protokolu tak dělá jedna křivka a jedna knihovna (mbedTLS Ed25519 neumí); na disku jen **zamčený dohodovým
   klíčem čipu** daného zařízení – bez čipu ho nikdo neotevře.
 - **Seznam zařízení – přesný tvar:** **deterministické CBOR**
-  (RFC 8949 §4.2.1, vždy stejné bajty; v Pythonu ověřit zlatými vektory) `{version,
+  (RFC 8949 §4.2.1; kóduje jen ten, kdo podepisuje – vždy jádro knihovny, i z Pythonu; všichni
+  ostatní pracují s přijatými bajty a dekódují **přísně**: neznámé pole, opakovaný klíč nebo
+  nekanonický tvar = `invalid`) `{version,
   previous_list_hash, user_id, realm, issued_at, devices: [{device_id,
   name, device_class, signing_key, key_agreement_key, key_agreement_signature, added_at}]}`
   + podpis ECDSA P-256 uživatelským klíčem nad těmito bajty (kontext `apssh-list/1`:
@@ -268,7 +289,8 @@ a fuzzing); nic jiného.
   `hello` nese aktuální seznam zařízení a relay převezme vyšší platný (i po obnově Redisu ze
   zálohy). Při schválení přidání schvalující počítač **ověří `key_agreement_signature`**
   podpisovým klíčem, jehož otisk uživatel porovnal, a **sám** ze svého seznamu určí, které
-  zařízení se nahrazuje (údaj od relay je jen nápověda). Uživatelský klíč je odemčený jen po
+  zařízení se nahrazuje (údaj od relay je jen nápověda); podpisový klíč nového zařízení kryje
+  párovací kód, který uživatel porovnal. Uživatelský klíč je odemčený jen po
   dobu schvalování / podpisu, pak se z paměti smaže.
 - **Kontakty:** uživatelský klíč přítele + jeho podepsaný seznam; pravidla: podepsané nové
   zařízení přítele → přijmout + upozornit; nový uživatelský klíč přítele → varování, zprávy stojí
@@ -365,7 +387,7 @@ konci, podepsaný seznam zařízení, server nevidí obsah.
 | Vrstva | `strict` | `standard` | `minimal` |
 |---|---|---|---|
 | 2FA (TOTP) při registraci uživatele | ano | ano | ne – jen ověření e-mailu |
-| přidání zařízení: porovnání otisku na počítači | ano | ano | ano |
+| přidání zařízení: porovnání párovacího kódu na obou | ano | ano | ano |
 | 2FA při přidání zařízení | ano | ano | ne |
 | schválení příchozího spojení | heslo účtu OS na cíli, pak povolení zařízení do odvolání | jen od nových protějšků | ne |
 | 2FA při spojení | ne – zařízení + heslo; TOTP jen při registraci a přidání zařízení | ne | ne |
@@ -393,7 +415,7 @@ v L5) je v protokolu, rozhodnutí v aplikaci. Fáze 2: passkey (WebAuthn) v tele
 | `Security` | volba vrstev bezpečnosti | `Security.strict()`, `.standard()`, `.minimal()`, `.custom(...)` |
 | `Client` | vstupní bod | `Client.open(app=…, security=…)`, `.registered`, `.register(email)`, `.add_to_account(email)` → `DevicePairing`, `.devices`, `.contacts`, `.nearby`, `.connect(cíl)`, `.listen()`, `.events()`, `.secret(název)`, `.close()` |
 | `Registration` | registrace uživatele | `.code`, `.expires_at`, `.complete(totp)`, `.safety_code`, `.cancel()` |
-| `DevicePairing` | přidání zařízení | nové zařízení: `.fingerprint`, `.expires_at`, `.submit_code(totp)`, `.wait_for_approval()`, `.safety_code`, `.confirm_safety_code()`; na počítači jako `Request` (`purpose = "add_device"`): `.approve()`, `.deny()` |
+| `DevicePairing` | přidání zařízení | nové zařízení: `.expires_at`, `.submit_code(totp)`, `.pairing_code`, `.confirm()`, `.wait_for_approval()`, `.cancel()`; na počítači jako `Request` (`purpose = "add_device"`): `.pairing_code`, `.approve()`, `.deny()` |
 | `Device` | zařízení uživatele | `.name`, `.kind` (počítač / telefon), `.fingerprint`, `.online`, `.info` (účet OS, verze apssh, verze OS, poslední adresy – neověřeno), `.remove()` |
 | `Nearby` | hledání a párování v LAN | `.start()`, `.found`, `.pair(zařízení)` → `NearbyPairing` (`.code`, `.confirm()`, `.reject()`), `.stop()` |
 | `Contact` | přítel | `.address` (e-mail), `.alias` (lokální, volitelný), `.safety_code`, `.verify()`, `.send(…)`, `.connect()`, `.remove()` |
@@ -515,20 +537,26 @@ seznam zařízení · L2 obal relay · L1 cesta ke službě · L0 identita v či
 
 ### R2 – Přidání dalšího zařízení
 
-Nové zařízení vytvoří identitu a ukáže **otisk** → přihlásí se (TOTP) → na **počítači** žádost
-s otiskem → porovnání a potvrzení → počítač zapíše zařízení do seznamu podepsaného **uživatelským
-klíčem** a v odpovědi na žádost (`device_add_approve` → `device_add_result`, katalog zpráv) mu
-doručí zamčená tajemství (počítači i uživatelský klíč, telefonu jen tajemství jeho aplikací). Telefon se přidá jen přes počítač. Po přidání
-relay pošle na **e-mail účtu upozornění „bylo přidáno nové zařízení“** (jméno, třída, kdy, odkud).
+Nové zařízení vytvoří identitu → přihlásí se (e-mail + TOTP) → relay mu pošle **veřejný uživatelský
+klíč** účtu a počítačům účtu **klíče nového zařízení** → obě strany spočítají a ukážou **párovací
+kód** → uživatel ho **jednou porovná** a potvrdí **na obou** → počítač zapíše zařízení do seznamu
+podepsaného **uživatelským klíčem** a v odpovědi (`device_add_approve` → `device_add_result`) mu
+doručí zamčená tajemství (počítači i uživatelský klíč, telefonu jen tajemství jeho aplikací).
+Telefon se přidá jen přes počítač. Po přidání relay pošle na **e-mail účtu upozornění „bylo
+přidáno nové zařízení“** (jméno, třída, kdy, odkud).
+**Párovací kód** = `SHA-256("apssh-pair/1" ‖ 0x00 ‖ signing_key nového zařízení ‖ veřejný
+uživatelský klíč)`, zobrazený jako otisk (64 hex, A4) – **nikdy se nezkracuje** (útočník může
+zkoušet klíče na obou stranách zároveň, rezerva je 2¹²⁸). Jedno porovnání chrání oba směry
+(zákon 2): podstrčí-li relay počítači cizí zařízení, vyjde jiný kód na počítači; podstrčí-li
+novému zařízení cizí účet, vyjde jiný kód na něm. **Počítač podepíše až po potvrzení na něm;
+nové zařízení přijme uživatelský klíč a seznam až po potvrzení na něm, a jen když je seznam
+podepsaný tím veřejným klíčem, ze kterého kód počítalo** – jinak vše zahodí.
 **Párování nese jen `pairing_id`** (náhodné, stav v Redisu, platí **5 minut**, **jednorázové –
 žádné párování nejde přehrát**). **Relay nic nepodepisuje:** relay je vždy nedůvěryhodný
 (zásada E), jeho podpis by důvěru nepřidal – tu nese jen porovnání otisku a kódu bezpečnosti.
 Stejně `session_token` datové nohy je náhodná hodnota v Redisu, bez podpisu. Celé přidání se musí vejít do 5 minut, takže **vypnuté zařízení
 spárovat nejde**. Žádost dostanou **všechny počítače účtu online**; platí první rozhodnutí,
 ostatní dostanou „vyřízeno“. Žádný online → `peer_offline`.
-**Potvrzení na novém zařízení (zásada E):** nové zařízení přijme uživatelský
-klíč a seznam, až uživatel potvrdí, že **kód bezpečnosti na něm = kód na schvalujícím počítači**.
-Jinak klíč zahodí. Tím ani napadený relay nepodstrčí novému zařízení cizí účet.
 **Rozeslání seznamu:** relay pošle aktuální podepsaný seznam (`device_list_update`) po každém
 `hello` a po každé změně.
 
