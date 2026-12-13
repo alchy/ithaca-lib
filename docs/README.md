@@ -19,6 +19,8 @@ a Windows. Tato stránka je rozcestník: co kde najdete a jak knihovnu přeloži
 | [api/tasks.md](api/tasks.md) | `ithaca::tasks`: správce úloh (strop vláken, fronta, zámky dat, doručení v `pump()`) a služby (příkazy za běhu, snímky s verzí) |
 | [api/process.md](api/process.md) | `ithaca::process`: podproces, JSON Lines, jednorázová úloha v Pythonu, trvalý pracovní proces |
 | [api/workflow.md](api/workflow.md) | `ithaca::workflow`: modul kroku, registr kroků, stav z hlaviček artefaktů, relace, příkazová řádka kroku |
+| [apssh/design.md](apssh/design.md) | `ithaca::apssh`: zadání protokolu apssh – vrstvy L0–L6 (síť, kryptografie, identita, služba, API pro C++ i Python), řezy R1–R8; zdroj pravdy pro projekt apssh |
+| [protocols/apssh-messages.md](protocols/apssh-messages.md) | katalog řídicích zpráv apssh (zařízení ↔ `apssh-relay`), chybové kódy |
 | [protocols/job-events.md](protocols/job-events.md) | protokol `ithaca-job-events/1` mezi aplikací a podprocesem (závazně) |
 | [guides/writing-a-page.md](guides/writing-a-page.md) | jak napsat stránku GUI proti `view::Ui` a hook vrstvě a otestovat ji bez okna |
 | [guides/m3b-trial-port.md](guides/m3b-trial-port.md) | brána M3b: zkušební přepis stránky legacy a panelu editoru, kritéria zmrazení kontraktu |
