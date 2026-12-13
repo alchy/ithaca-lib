@@ -34,11 +34,11 @@ v daném stavu nesmí poslat (např. neregistrované zařízení `connect`) → 
 
 | Volání | Odpověď | Krok |
 |---|---|---|
-| `GET /apssh/v1/compat?client_version=1.4.2` | `{compatible, relay_version, minimum_client_version, service_key, token_signing_key}` | 2 |
+| `GET /apssh/v1/compat?client_version=1.4.2` | `{compatible, relay_version, minimum_client_version, service_key}` | 2 |
 | `GET /apssh/v1/realms` | `[{name, slots_total, slots_free, locked}]` | 3 |
 
-`service_key` = veřejný klíč relay pro obal relay (X25519), `token_signing_key` = klíč pro
-podpis párovacích tokenů (Ed25519); oba base64, zařízení je uloží do `device.json`.
+`service_key` = veřejný klíč relay pro obal relay (X25519), base64; zařízení ho uloží do
+`device.json`. Relay nic nepodepisuje (žádný klíč pro tokeny).
 Limit podle IP → HTTP 429 s `Retry-After`.
 
 ## 3. Řídicí spojení (krok 4)
@@ -76,9 +76,9 @@ Limit podle IP → HTTP 429 s `Retry-After`.
 
 | Zpráva | Směr | Pole | Výsledek | Chyby |
 |---|---|---|---|---|
-| `device_add_request` | nové zařízení → relay | `email`, `device_name`, `device_class` | `{pairing_id, pairing_token, expires_at}` | `throttled` |
+| `device_add_request` | nové zařízení → relay | `email`, `device_name`, `device_class` | `{pairing_id, expires_at}` | `throttled` |
 | `device_add_confirm` | nové zařízení → relay | `pairing_id`, `totp_code` | `{}` | `bad_code`, `expired`, `throttled`, `peer_offline` |
-| `device_add_pending` | relay → počítače účtu (oznámení) | `pairing_id`, `pairing_token`, `device_name`, `device_class`, `signing_key`, `key_agreement_key`, `key_agreement_signature`, `requested_at`, `client_address`, `replaces_device_id?` | – | – |
+| `device_add_pending` | relay → počítače účtu (oznámení) | `pairing_id`, `device_name`, `device_class`, `signing_key`, `key_agreement_key`, `key_agreement_signature`, `requested_at`, `client_address`, `replaces_device_id?` | – | – |
 | `device_add_approve` | počítač → relay | `pairing_id`, `device_list`, `wrapped_user_key` | `{}` | `expired`, `invalid`, `already_resolved` |
 | `device_add_reject` | počítač → relay | `pairing_id` | `{}` | `expired`, `already_resolved` |
 | `device_add_result` | relay → nové zařízení (oznámení) | `pairing_id`, `outcome`, `device_list?`, `wrapped_user_key?`, `user_public_key?` | – | – |
@@ -90,8 +90,8 @@ Limit podle IP → HTTP 429 s `Retry-After`.
   `ECDSA-P256-SHA256("apssh-ka/1" ‖ device_id ‖ key_agreement_key)` podpisovým klíčem
   `signing_key`, jehož otisk uživatel porovnal; `wrapped_user_key` obalí **jen** na tento
   dohodový klíč (A4); nahrazované zařízení určí sám ze svého seznamu.
-- `pairing_token` = `{pairing_id, device_id, user_id, issued_at, expires_at}` podepsaný
-  `token_signing_key`, platí 5 minut (tolerance hodin ±60 s), jednorázový (R2).
+- `pairing_id` = náhodná hodnota (aspoň 128 bitů), stav v Redisu, platí 5 minut, jednorázové (R2).
+  Podepsaný párovací token není – relay je nedůvěryhodný, jeho podpis by nic nepřidal.
 - `peer_offline`: žádný počítač účtu nemá otevřené řídicí spojení.
 - `replaces_device_id`: nápověda relay – v účtu už je zařízení se stejným `device_name`; přidání
   ho **nahradí** (nový seznam už starý klíč nemá; MVP nemá odebrání, R3). Schvalující počítač
@@ -138,7 +138,7 @@ Po úspěchu relay přidá adresu ke známým a zařízení přejde do stavu `re
 | `realm_locked` | realm je zamčený pro nové registrace |
 | `bad_code` | špatný kód z telefonu; po 3. pokusu `throttled` na 15 min |
 | `throttled` | limit nebo blokace; pole `retry_after` |
-| `expired` | registrace, párovací token nebo žádost vypršely |
+| `expired` | registrace, párování nebo žádost vypršely |
 | `peer_offline` | protistrana nemá řídicí spojení |
 | `already_resolved` | o přidání už rozhodl jiný počítač |
 | `not_allowed` | zpráva není v tomto stavu zařízení povolená |

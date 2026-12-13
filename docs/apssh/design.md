@@ -109,7 +109,7 @@ Vše je v **rozsahu uživatele** – apssh běží pod účtem přihlášeného 
 - **`device.json` má na obou systémech stejný formát** (plochý JSON jako `state.json`
   v ithaca-legacy): `device_id`, `name`, `device_class`, `signing_key_ref` (podpisový klíč),
   `key_agreement_key_ref` (dohodový klíč), `os_account`, `relay`, `realm` (vybraný v kroku 3),
-  `service_key` a `token_signing_key` (veřejné klíče relay z `compat`), `role` (`client` ·
+  `service_key` (veřejný klíč relay z `compat`), `role` (`client` ·
   `server` · `both`), `registration_state`
   (`unregistered` · `registering` · `adding` · `registered`), `user_id` (po registraci),
   `highest_device_list_version` (ochrana proti vrácení starého seznamu). Jediné pole závislé na OS
@@ -291,9 +291,8 @@ role téže logiky.
   2. **„Použít“ = test:** spojení na relay a dotaz na verzi – **veřejné API** bez přihlášení
      `GET /apssh/v1/compat?client_version=<verze>`; **o kompatibilitě rozhoduje relay** (pravidlo:
      verze vydání klienta ≥ `minimum_client_version` z konfigurace relay, výchozí = hlavní a menší
-     verze relay); odpověď nese verzi relay, minimální verzi klienta a **celé veřejné klíče
-     služby**: `service_key` (X25519, handshake obalu relay) a `token_signing_key` (Ed25519, podpis
-     párovacích tokenů) – oba z konfigurace relay, v MVP bez rotace; klient ukáže **otisk
+     verze relay); odpověď nese verzi relay, minimální verzi klienta a **celý veřejný klíč
+     služby** `service_key` (X25519, handshake obalu relay) – z konfigurace relay, v MVP bez rotace; klient ukáže **otisk
      `service_key`** (`apssh-service/1`) a MSI / pkg ho umí převzít jako parametr instalace –
      pak ho jen porovná (proxy s inspekcí TLS ho nepodstrčí);
   3. když verze projde, klient požádá o **seznam realmů**: `GET /apssh/v1/realms` → které realmy
@@ -470,7 +469,7 @@ while (auto event = client->nextEvent()) {            // z vlákna aplikace, nik
     (`.pyi`);
   - **`apssh.server`** – serverová strana pro `apssh-relay` a další servery: obal relay
     (handshake Noise NK + ověření podpisu čipem), kodeky a schéma zpráv L5, sans-I/O kontroly
-    (párovací token, seznam zařízení a pravidla přijetí, otisky); **bez sítě a vláken** –
+    (seznam zařízení a pravidla přijetí, otisky); **bez sítě a vláken** –
     I/O si dělá Python (asyncio, WebSocket), knihovna jen přetváří bajty a zprávy;
   - **`apssh.crypto`** – otisky, ověření podpisů, obalení / rozbalení tajemství (zlaté vektory
     z C++ platí i v Pythonu);
@@ -514,9 +513,10 @@ s otiskem → porovnání a potvrzení → počítač zapíše zařízení do se
 klíčem** a v odpovědi na žádost (`device_add_approve` → `device_add_result`, katalog zpráv) mu
 doručí zamčená tajemství (počítači i uživatelský klíč, telefonu jen tajemství jeho aplikací). Telefon se přidá jen přes počítač. Po přidání
 relay pošle na **e-mail účtu upozornění „bylo přidáno nové zařízení“** (jméno, třída, kdy, odkud).
-**Párovací token:** `{pairing_id, device_id, user_id, issued_at, expires_at}` podepsaný
-`token_signing_key`; platí **5 minut** (tolerance hodin ±60 s) a je **jednorázový – žádné
-párování nejde přehrát**. Celé přidání se musí vejít do 5 minut, takže **vypnuté zařízení
+**Párování nese jen `pairing_id`** (náhodné, stav v Redisu, platí **5 minut**, **jednorázové –
+žádné párování nejde přehrát**). **Relay nic nepodepisuje:** relay je vždy nedůvěryhodný
+(zásada E), jeho podpis by důvěru nepřidal – tu nese jen porovnání otisku a kódu bezpečnosti.
+Stejně `session_token` datové nohy je náhodná hodnota v Redisu, bez podpisu. Celé přidání se musí vejít do 5 minut, takže **vypnuté zařízení
 spárovat nejde**. Žádost dostanou **všechny počítače účtu online**; platí první rozhodnutí,
 ostatní dostanou „vyřízeno“. Žádný online → `peer_offline`.
 **Potvrzení na novém zařízení (zásada E):** nové zařízení přijme uživatelský
@@ -621,7 +621,7 @@ v LAN · L0 `discovery`.
 | L5 | `ithaca::apssh::service` | klientská role: registrace, přidání zařízení, nová adresa, spojení, rozeslání seznamu, schránka; kodeky zpráv (`docs/protocols/apssh-messages.md`) a sans-I/O kontroly (token, seznam) i pro relay přes Python vazby | L4, L2, L1 |
 | L4 | `ithaca::apssh::identity` (sans-I/O) | zařízení, uživatelský klíč, podepsané seznamy (verze), kontakty a aliasy, tajemství, místní identity | L2, `crypto` |
 | L3 | `ithaca::apssh::session` | SSH kanály, přihlášení klíčem zařízení + heslem účtu OS (háček), datagramy (apssh media) | `ssh` (libssh), `osauth`, L2, L1 |
-| L2 | `ithaca::apssh::secure` (sans-I/O) | obal relay, apssh obal, otisky (SHA-256, 64 hex), podpis párovacího tokenu, obálky, obalení, klíče médií | `crypto` |
+| L2 | `ithaca::apssh::secure` (sans-I/O) | obal relay, apssh obal, otisky (SHA-256, 64 hex), obálky, obalení, klíče médií | `crypto` |
 | L1 | `ithaca::apssh::transport` | žebříček cest, WebSocket přes TLS 443 (platný certifikát), řídicí spojení a datové nohy, rámce, keepalive, obnova | `net`, `crypto` (TLS), systémová proxy |
 | L0 | `net`, `crypto`, `discovery`, `ssh`, `config`, `log`, `osauth` | platforma a cizí knihovny za adaptéry; `config` (rozsah uživatele), `log` (`ithaca::log`), `osauth` (ověření hesla účtu OS: Windows `LogonUser`, macOS PAM / Open Directory; info o účtu a verzi OS) | OS, HW, 3rd-party |
 
