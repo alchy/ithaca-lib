@@ -20,8 +20,9 @@ submodul `deps/ithaca-lib`.
 - **Server nikdy nevidí obsah** spojení, zpráv ani tajemství – jen metadata (kdo, kdy, objem).
 - **Dva faktory tam, kde se rozhoduje o důvěře:** zařízení (identita v čipu) + telefon (TOTP,
   později passkey); kolik vrstev bezpečnosti, volí aplikace (L6, bezpečnostní profily).
-- **Navrženo i pro telefony** (iOS, Android); první implementace aplikace macOS a Windows; jádro
-  `ithaca-lib` se staví i pro Linux, ale jen pro relay (aplikace pro Linux je odložená).
+- **Navrženo i pro telefony** (iOS, Android); první implementace aplikace macOS a Windows; **Linux je
+  plnohodnotná platforma protokolu v terminálovém režimu** (knihovna L0–L6, klient i cíl, Python
+  i C++, bez okna) – slouží i relay a zkouškám; okenní aplikace pro Linux je odložená.
 - **Aplikace jsou oddělené** jmenným prostorem (`apssh`, `chat`, …) – kanály, zprávy, politiky,
   tajemství.
 - SSH je **kanálová vrstva protokolu** (multiplex kanálů RFC 4254) pro všechny aplikace.
@@ -90,7 +91,7 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
 | `discovery` | ohlášení a hledání v LAN (DNS-SD / mDNS, UDP multicast) | Bonjour · DnsService (Windows) |
 | systémová proxy | nastavení proxy, PAC/WPAD, ověření přes OS (NTLM/Kerberos) | CFNetwork · WinHTTP/SSPI |
 | `config` | adresář konfigurace podle konvence ithaca-legacy (`ithaca::configDir()`), **jednotně pro macOS i Windows**, rozsah uživatele – viz pod tabulkou | Known Folders · Foundation |
-| `osauth` | ověření hesla účtu OS (Windows `LogonUser`, macOS PAM / Open Directory), spuštění procesu pod účtem, info o účtu a verzi OS | Win32 · PAM |
+| `osauth` | ověření hesla účtu OS (Windows `LogonUser`, macOS PAM / Open Directory, Linux PAM), spuštění procesu pod účtem, info o účtu a verzi OS | Win32 · PAM |
 | `log` | logovací subsystém `ithaca::log` z ithaca-legacy (`sdk/util/log.h`): úrovně, kanály podle komponent, soubor s rotací v adresáři konfigurace (`openAppLog`), černá skříňka; **klient loguje vše** (do profilu uživatele), nikdy tajemství, tokeny ani kódy; nad ním **deterministický log událostí** protokolu (viz pod tabulkou) | – |
 
 **Deterministický log událostí (zákon 9):** všechno, co protokol loguje, je **událost z katalogu**
@@ -135,6 +136,11 @@ Vše je v **rozsahu uživatele** – apssh běží pod účtem přihlášeného 
   profil a vlastní identitu zařízení.
 - `user_key.wrapped` = uživatelský klíč zamčený dohodovým klíčem čipu; `device_list.cbor` =
   poslední podepsaný seznam zařízení.
+- **Linux:** `~/.config/.ithaca-config/apssh/` (resp. `$XDG_CONFIG_HOME`), stejný obsah.
+- **Víc zařízení na jednom stroji (zkoušky):** adresář profilu jde přepsat proměnnou
+  `APSSH_CONFIG_DIR` nebo parametrem `Client.open(config_dir=…)`; každý adresář = samostatné
+  zařízení s vlastní identitou. Tak jde na jednom počítači pustit dvě zařízení proti sobě
+  (místní IPC a případné porty se odvozují od adresáře profilu, takže se nepotkají).
 - Záložní umístění `~/.ithaca-config` jako v ithaca-legacy; když nejde zapsat, apssh to ohlásí
   v logu a v UI.
 
