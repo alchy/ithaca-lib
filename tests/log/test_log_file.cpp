@@ -139,8 +139,9 @@ TEST_CASE("rotace pri otevreni: velky soubor z minula se presune na .1") {
     TempDir temp("log-rotate-open");
     const fs::path path = temp.path / "app.log";
     const fs::path old_path = temp.path / "app.log.1";
-    std::ofstream(path) << std::string(2000, 'a') << "\n";
-    std::ofstream(old_path) << "jeste starsi\n";
+    // Binarne: readLines() cte binarne a textovy rezim by na Windows zapsal \r\n.
+    std::ofstream(path, std::ios::binary) << std::string(2000, 'a') << "\n";
+    std::ofstream(old_path, std::ios::binary) << "jeste starsi\n";
 
     log::Logger lg;
     lg.setConsole(false);

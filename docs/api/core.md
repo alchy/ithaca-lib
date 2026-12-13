@@ -36,7 +36,8 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 ## Klíčové typy
 
 - **`ithaca::ErrorCode`** – druh chyby: `Ok`, `InvalidArgument`, `NotFound`, `Io`, `Format`, `Unsupported`,
-  `Busy`, `Cancelled`, `Timeout`, `Device`, `Internal`. Hodnoty se jen přidávají na konec.
+  `Busy`, `Cancelled`, `Timeout`, `Device`, `Internal`, `VerificationFailed` (podpis nebo ověřovací
+  značka nesouhlasí – komponenta [`crypto`](crypto.md)). Hodnoty se jen přidávají na konec.
 - **`ithaca::Error`** – kód + anglický text pro log. Výchozí hodnota znamená „bez chyby“ (`ok()`).
 - **`ithaca::Status`** – jiné jméno pro `Error`; vracejí ho funkce bez návratové hodnoty.
 - **`ithaca::Result<T>`** – buď hodnota, nebo chyba. `ok()`, `value()`, `take()` (přesun ven),

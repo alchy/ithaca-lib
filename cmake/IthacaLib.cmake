@@ -3,6 +3,7 @@
 #
 #   ithaca_target_defaults(<cil>)                  standard jazyka a varovani pro VLASTNI kod
 #   ithaca_add_test(<jmeno> <zdroj> [knihovny...]) jeden doctest program = jeden test v CTestu
+#   ithaca_find_python(<promenna>)                 interpret Pythonu 3 pro testy (overeny spustenim)
 #   ithaca_add_tests(<predpona> <slozka> [knihovny...])
 #                                                  kazdy <slozka>/test_<x>.cpp -> test_<predpona>_<x>
 #   ithaca_add_executable(<jmeno> [GUI] [NO_DEFAULTS] SOURCES ... [DEPS ...] [OUTPUT_DIR <slozka>])
@@ -54,12 +55,35 @@ function(ithaca_internal_add_executable name)
     endif()
 endfunction()
 
+# Najde interpret Pythonu 3 pro testy a ulozi ho do promenne <out_var> v cache (prazdne = nenalezen).
+# Na Windows se zkousi nejdriv "python": "python3.exe" tam byva jen zastupce obchodu (slozka
+# WindowsApps), ktery nic nespusti. Nalezeny program se proto overi spustenim.
+function(ithaca_find_python out_var)
+    if(WIN32)
+        find_program(${out_var} NAMES python python3)
+    else()
+        find_program(${out_var} NAMES python3 python)
+    endif()
+    if(${out_var})
+        execute_process(COMMAND "${${out_var}}" -c "import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)"
+            RESULT_VARIABLE _result OUTPUT_QUIET ERROR_QUIET)
+        if(NOT _result EQUAL 0)
+            message(STATUS "ithaca-lib: ${${out_var}} neni pouzitelny Python 3, testy s Pythonem se vynechaji.")
+            set(${out_var} "" CACHE FILEPATH "Interpret Pythonu 3 pro testy" FORCE)
+        endif()
+    endif()
+endfunction()
+
 # Prida jeden testovaci program. main() dodava spolecny cil ithaca::test_main (doctest),
 # zdrojovy soubor obsahuje jen TEST_CASE.
 function(ithaca_add_test name source)
     ithaca_internal_add_executable(${name} "${source}")
     ithaca_target_defaults(${name})
     target_link_libraries(${name} PRIVATE ithaca::test_main ${ARGN})
+    if(WIN32)
+        # Stejny manifest jako ithaca_add_executable: testy pracuji s cestami a texty v UTF-8.
+        target_sources(${name} PRIVATE "${ITHACA_LIB_SOURCE_DIR}/cmake/win/utf8.manifest")
+    endif()
     add_test(NAME ${name} COMMAND ${name})
     set_tests_properties(${name} PROPERTIES TIMEOUT 60)
 endfunction()
@@ -85,7 +109,7 @@ endfunction()
 #   OUTPUT_DIR   kam program ulozit (napr. "${PROJECT_BINARY_DIR}", kde ho hleda wrapper)
 # Na Windows prida manifest, ktery prepne kodovou stranku procesu na UTF-8 (cesty a texty s
 # diakritikou v argv, fopen, std::filesystem). Podsystem okna (WIN32) se nenastavuje - program ma
-# obycejny main(). Windows cast je NEOVERENA (psano podle dokumentace CMake a MSVC).
+# obycejny main(). S MSVC overeno testem test_util_utf8_path (stejny manifest dostavaji i testy).
 function(ithaca_add_executable name)
     cmake_parse_arguments(ARG "GUI;NO_DEFAULTS" "OUTPUT_DIR" "SOURCES;DEPS" ${ARGN})
     if(ARG_UNPARSED_ARGUMENTS)

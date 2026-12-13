@@ -16,7 +16,7 @@
 // SIGTERM skupine procesu a po ProcessSpec::kill_grace_ms SIGKILL; Windows zavre Job Object.
 //
 // Platformy: POSIX (macOS, Linux) v process_posix.cpp - overeno testy na macOS.
-//            Windows v process_win.cpp - NEOVERENO (napsano, zatim neprelozeno ani nespusteno).
+//            Windows v process_win.cpp - overeno testy na Windows 11 (MSVC).
 #pragma once
 
 #include <ithaca/core/result.h>

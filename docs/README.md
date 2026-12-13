@@ -19,6 +19,7 @@ a Windows. Tato stránka je rozcestník: co kde najdete a jak knihovnu přeloži
 | [api/tasks.md](api/tasks.md) | `ithaca::tasks`: správce úloh (strop vláken, fronta, zámky dat, doručení v `pump()`) a služby (příkazy za běhu, snímky s verzí) |
 | [api/process.md](api/process.md) | `ithaca::process`: podproces, JSON Lines, jednorázová úloha v Pythonu, trvalý pracovní proces |
 | [api/workflow.md](api/workflow.md) | `ithaca::workflow`: modul kroku, registr kroků, stav z hlaviček artefaktů, relace, příkazová řádka kroku |
+| [api/crypto.md](api/crypto.md) | `ithaca::crypto` (jen s `ITHACA_LIB_WITH_APSSH`): obálka nad mbedTLS – SHA-256, HMAC, HKDF, AEAD, X25519, P-256 (deterministický ECDSA, ECDH), náhoda, tajné bajty; port identity zařízení `DeviceKeys` |
 | [apssh/design.md](apssh/design.md) | `ithaca::apssh`: zadání protokolu apssh – vrstvy L0–L6 (síť, kryptografie, identita, služba, API pro C++ i Python), řezy R1–R8; zdroj pravdy pro projekt apssh |
 | [protocols/apssh-messages.md](protocols/apssh-messages.md) | katalog řídicích zpráv apssh (zařízení ↔ `apssh-relay`), chybové kódy |
 | [protocols/job-events.md](protocols/job-events.md) | protokol `ithaca-job-events/1` mezi aplikací a podprocesem (závazně) |
@@ -50,6 +51,18 @@ Potřebujete `cmake` (3.22+), překladač C++20 a `ninja` (nebo `make`). Překla
 ./ithaca-lib-run.sh help
 ```
 
+Na Windows (MSVC, Visual Studio 2022 nebo Build Tools; prostředí překladače si skript najde sám):
+
+```
+.\ithaca-lib-run.ps1                                  # přeloží a pustí testy (bez okna, zvuku, MIDI a 3D)
+.\ithaca-lib-run.ps1 build
+.\ithaca-lib-run.ps1 test
+.\ithaca-lib-run.ps1 clean -DITHACA_LIB_WITH_APSSH=ON  # volby CMake se předají konfiguraci
+```
+
+Na Windows je ověřené jen sestavení bez okna, zvuku, MIDI a 3D (výchozí volby skriptu); složka
+sestavení je `build-win/`.
+
 Sestavení leží v `build/`, logy v `logs/ithaca-lib-build.log` a `logs/ithaca-lib-test.log`.
 Počet vláken překladu určuje `ITHACA_LIB_JOBS` (výchozí 8).
 
@@ -63,6 +76,15 @@ ctest --test-dir build --output-on-failure
 
 Volby CMake (výchozí `ON`): `ITHACA_LIB_WITH_GUI`, `ITHACA_LIB_WITH_AUDIO`, `ITHACA_LIB_WITH_MIDI`,
 `ITHACA_LIB_WITH_VIEW3D` a `ITHACA_LIB_BUILD_TESTS` (zapnuté jen když je knihovna kořenový projekt).
+Volba `ITHACA_LIB_WITH_APSSH` (výchozí `OFF`) zapíná komponenty protokolu apssh a jejich cizí knihovny
+(zatím `ithaca::crypto` nad mbedTLS). Sestavení pro terminálový režim a relay na Linuxu:
+
+```
+cmake -S . -B build-apssh -G Ninja -DITHACA_LIB_WITH_APSSH=ON \
+      -DITHACA_LIB_WITH_GUI=OFF -DITHACA_LIB_WITH_AUDIO=OFF -DITHACA_LIB_WITH_MIDI=OFF -DITHACA_LIB_WITH_VIEW3D=OFF
+cmake --build build-apssh -j 8 && ctest --test-dir build-apssh
+```
+
 Rychlé sestavení bez okna, zvuku a MIDI (nepřekládá SDL3, ImGui, miniaudio ani RtMidi):
 
 ```
@@ -79,6 +101,7 @@ cmake --build build-min -j 8 && ctest --test-dir build-min
 | `test_third_party_miniaudio` | kontext zvuku a výčet zařízení (bez přehrávání; bez zařízení projde s poznámkou) |
 | `test_third_party_rtmidi` | výčet MIDI portů (CoreMIDI / WinMM) |
 | `test_third_party_gui_window` | SDL3 + OpenGL 3.3 core (glad) + ImGui: skryté okno, písmo Inter, tři snímky; bez displeje se **přeskočí** (návratový kód 77) |
+| `test_crypto_*` | jen s `ITHACA_LIB_WITH_APSSH`: známé vektory (RFC, NIST) a negativní případy komponenty `crypto`, viz [api/crypto.md](api/crypto.md) |
 | `test_layers` | hlavičky souborů a pravidla vrstev (`tools/codemap.py --lint --layers docs/layers.json`) |
 
 ## Jak knihovnu připojit z aplikace

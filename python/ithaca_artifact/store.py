@@ -28,7 +28,7 @@ from .arrays import decode_arrays
 from .canonical import CHUNK_BYTES, canonical_json, hash_hex
 from .errors import BUSY, FORMAT, INVALID_ARGUMENT, IO, NOT_FOUND, UNSUPPORTED, ArtifactError
 from .header import (FINAL, DRAFT, HEADER_SIZE_LIMIT, LIB_VERSION, FileRef, Header, check_type,
-                     content_fingerprint, header_text, normalized_data, read_header)
+                     content_fingerprint, header_text, normalized_data, open_for_reading, read_header)
 from .msgpack_codec import pack, unpackb
 
 # Kolikrat open_artifact() zkusi hlavicku precist znovu, kdyz mu zapisovatel uklidil prilohy.
@@ -325,7 +325,7 @@ def open_artifact(path: str) -> Snapshot:
         try:
             for ref in snapshot.header.files:
                 try:
-                    handle = open(os.path.join(folder, ref.path), "rb")
+                    handle = open_for_reading(os.path.join(folder, ref.path))
                 except FileNotFoundError:
                     missing = ref.path
                     break

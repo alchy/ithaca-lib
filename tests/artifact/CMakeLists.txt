@@ -33,7 +33,7 @@ target_link_libraries(ithaca_artifact_cross_peer PRIVATE ithaca::artifact)
 # knihovna) najde interpret s balicky msgpack a numpy: promenna prostredi ITHACA_PYTHON, jinak
 # .venv v koreni repozitare. Kdyz takovy neni, test skonci kodem 77 = preskoceno (se zpravou proc).
 # Preklad C++ na Pythonu nezavisi a nic nestahuje.
-find_program(ITHACA_LIB_PYTHON NAMES python3 python)
+ithaca_find_python(ITHACA_LIB_PYTHON)
 if(ITHACA_LIB_PYTHON)
     set(_python_tests "${ITHACA_LIB_SOURCE_DIR}/python/tests")
     set(_run_python "${ITHACA_LIB_PYTHON}" "${_python_tests}/run_with_python.py")

@@ -40,6 +40,9 @@ add_subdirectory(gui)
 add_subdirectory(view3d_core)
 add_subdirectory(view3d)
 
+# --- crypto: obalka nad mbedTLS a port identity zarizeni (jen s ITHACA_LIB_WITH_APSSH) -----------
+add_subdirectory(crypto)
+
 # --- pomocne funkce CMake pro aplikace (registr, spustitelny program, kontrola verze) ----------
 add_subdirectory(cmake)
 
@@ -53,7 +56,7 @@ endif()
 if(EXISTS "${_venv_python}")
     set(_lint_python "${_venv_python}")
 else()
-    find_program(ITHACA_LIB_PYTHON NAMES python3 python)
+    ithaca_find_python(ITHACA_LIB_PYTHON)
     set(_lint_python "${ITHACA_LIB_PYTHON}")
 endif()
 if(_lint_python)

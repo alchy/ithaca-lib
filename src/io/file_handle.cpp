@@ -136,26 +136,37 @@ bool replaceFile(const std::string& from, const std::string& to, std::string* er
 #if defined(_WIN32)
     const std::wstring wide_from = util::u8path(from).wstring();
     const std::wstring wide_to = util::u8path(to).wstring();
-    // 1) POSIX semantika: nahradi i otevreny cil (ma-li FILE_SHARE_DELETE). Windows 10 1607+, NTFS.
-    HANDLE handle = CreateFileW(wide_from.c_str(), DELETE | SYNCHRONIZE,
-                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (handle != INVALID_HANDLE_VALUE) {
-        const size_t bytes = sizeof(FILE_RENAME_INFO) + wide_to.size() * sizeof(wchar_t);
-        std::vector<uint8_t> buffer(bytes, 0);
-        auto* info = reinterpret_cast<FILE_RENAME_INFO*>(buffer.data());
-        info->Flags = 0x1 | 0x2;   // FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS
-        info->RootDirectory = nullptr;
-        info->FileNameLength = static_cast<DWORD>(wide_to.size() * sizeof(wchar_t));
-        std::memcpy(info->FileName, wide_to.data(), wide_to.size() * sizeof(wchar_t));
-        constexpr auto kFileRenameInfoEx = static_cast<FILE_INFO_BY_HANDLE_CLASS>(22);
-        const BOOL ok = SetFileInformationByHandle(handle, kFileRenameInfoEx, info, static_cast<DWORD>(bytes));
-        CloseHandle(handle);
-        if (ok) return true;
+    // Cil muze mit prave otevreny ctenar BEZ FILE_SHARE_DELETE (jiny program, Python open()):
+    // nahrazeni pak kratce selze odepretim pristupu. Zkousi se znovu, nejdele pul sekundy
+    // (stejne jako zapisovatel v Pythonu, python/ithaca_artifact/store.py).
+    constexpr int kAttempts = 50;
+    DWORD last_error = ERROR_SUCCESS;
+    for (int attempt = 0; attempt < kAttempts; ++attempt) {
+        if (attempt > 0) Sleep(10);
+        // 1) POSIX semantika: nahradi i otevreny cil (ma-li FILE_SHARE_DELETE). Windows 10 1607+, NTFS.
+        HANDLE handle = CreateFileW(wide_from.c_str(), DELETE | SYNCHRONIZE,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (handle != INVALID_HANDLE_VALUE) {
+            const size_t bytes = sizeof(FILE_RENAME_INFO) + wide_to.size() * sizeof(wchar_t);
+            std::vector<uint8_t> buffer(bytes, 0);
+            auto* info = reinterpret_cast<FILE_RENAME_INFO*>(buffer.data());
+            info->Flags = 0x1 | 0x2;   // FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS
+            info->RootDirectory = nullptr;
+            info->FileNameLength = static_cast<DWORD>(wide_to.size() * sizeof(wchar_t));
+            std::memcpy(info->FileName, wide_to.data(), wide_to.size() * sizeof(wchar_t));
+            constexpr auto kFileRenameInfoEx = static_cast<FILE_INFO_BY_HANDLE_CLASS>(22);
+            const BOOL ok = SetFileInformationByHandle(handle, kFileRenameInfoEx, info, static_cast<DWORD>(bytes));
+            CloseHandle(handle);
+            if (ok) return true;
+        }
+        // 2) Klasicke nahrazeni (starsi Windows, FAT) - selze, kdyz je cil otevreny.
+        if (MoveFileExW(wide_from.c_str(), wide_to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+        last_error = GetLastError();
+        // Jina chyba nez "nekdo ma cil otevreny" se cekanim nespravi.
+        if (last_error != ERROR_ACCESS_DENIED && last_error != ERROR_SHARING_VIOLATION) break;
     }
-    // 2) Klasicke nahrazeni (starsi Windows, FAT) - selze, kdyz je cil otevreny.
-    if (MoveFileExW(wide_from.c_str(), wide_to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
-    setError(err, lastErrorText(GetLastError()));
+    setError(err, lastErrorText(last_error));
     return false;
 #else
     if (::rename(from.c_str(), to.c_str()) == 0) return true;

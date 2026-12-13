@@ -53,7 +53,12 @@ def mode_error():
 def mode_crash():
     hello("crash")
     emit(event="progress", phase="work", done=1, total=10, message="about to crash")
-    os.kill(os.getpid(), signal.SIGKILL)                # pad: proces zmizi bez udalosti result
+    # Pad: proces zmizi bez udalosti result. Windows nema SIGKILL - skonci kodem vyjimky
+    # (0xC0000005, poruseni ochrany pameti), ktery knihovna hlasi stejne jako pad signalem.
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.kernel32.ExitProcess(ctypes.c_uint(0xC0000005))
+    os.kill(os.getpid(), signal.SIGKILL)
 
 
 def mode_exit_code():
@@ -148,8 +153,9 @@ def mode_chunks():
     time.sleep(0.05)
     sys.stdout.write('"done":1,"total":2,"message":"split"}\n')
     sys.stdout.flush()
-    sys.stdout.write('{"event":"log","level":"warning","message":"crlf"}\r\n')
-    sys.stdout.flush()
+    # Bajty primo: textovy stdout by na Windows z "\r\n" udelal "\r\r\n".
+    sys.stdout.buffer.write(b'{"event":"log","level":"warning","message":"crlf"}\r\n')
+    sys.stdout.buffer.flush()
     emit(event="state", seq=1, applied=0, iteration=1, data={"blob": "x" * 200000})
     sys.stdout.write('{"event":"result","path":"","data":{"last":true}}')   # bez '\n'
     sys.stdout.flush()

@@ -11,6 +11,7 @@
 
 #include "util_test_dir.h"
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -109,6 +110,33 @@ TEST_CASE("config dir: vychozi umisteni je spolecna slozka .ithaca-config (jen v
     if (!candidates.primary.empty() && !candidates.fallback.empty()) {
         CHECK(candidates.primary != candidates.fallback);
     }
+}
+
+TEST_CASE("config dir: mistni (nesynchronizovana) slozka - na Windows LOCALAPPDATA, jinde stejna (bez zapisu)") {
+    const util::ConfigDirCandidates roaming = util::defaultConfigDirCandidates();
+    const util::ConfigDirCandidates local = util::defaultConfigDirCandidates(util::ConfigDirScope::Local);
+    CHECK(util::defaultConfigDirCandidates(util::ConfigDirScope::Roaming).primary == roaming.primary);
+    CHECK(local.fallback == roaming.fallback);
+#if defined(_WIN32)
+    const char* local_base = std::getenv("LOCALAPPDATA");
+    const char* roaming_base = std::getenv("APPDATA");
+    if (local_base != nullptr && roaming_base != nullptr && std::string(local_base) != roaming_base) {
+        CHECK(local.primary != roaming.primary);
+        CHECK(local.primary.rfind(local_base, 0) == 0);          // zacina %LOCALAPPDATA%
+        CHECK(roaming.primary.rfind(roaming_base, 0) == 0);      // vychozi chovani beze zmeny
+        CHECK(fs::path(local.primary).filename() == util::kConfigDirName);
+    }
+#else
+    CHECK(local.primary == roaming.primary);
+#endif
+}
+
+TEST_CASE("appDirs: presmerovani ma prednost i pred volbou mistni slozky") {
+    TempDir temp("config-local-override");
+    const std::string dir = (temp.path / "redirected").string();
+    const auto dirs = util::appDirs("ithaca-test", dir, util::ConfigDirScope::Local);
+    REQUIRE(dirs.ok());
+    CHECK(dirs.value().config_dir == dir);
 }
 
 TEST_CASE("identifikator aplikace: platne a neplatne tvary") {

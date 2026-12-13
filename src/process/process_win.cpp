@@ -3,15 +3,15 @@
 // @depends   log
 // @thread    worker
 //
-// NEOVERENO: tento soubor byl napsan na macOS a zatim nebyl na Windows prelozen ani spusten.
-// Chovani ma odpovidat process_posix.cpp; overeni (testy tests/process) je ukol pro Windows.
+// Overeno testy tests/process na Windows 11 (MSVC). Chovani odpovida process_posix.cpp.
 //
 // Rozdily proti POSIX:
 //   - strom procesu drzi Job Object s JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; ukonceni = TerminateJobObject
 //     (Windows nema obdobu SIGTERM pro konzolove procesy bez okna, proto se konci hned natvrdo;
 //     kill_grace_ms se nepouziva),
 //   - anonymni roury neumeji cekat s limitem: pump() se pta PeekNamedPipe a mezi dotazy spi 5 ms,
-//   - zapis na stdin je blokujici (WriteFile); kratke radky protokolu se do roury vejdou vzdy.
+//   - zapisovy konec stdin je neblokujici (PIPE_NOWAIT): kdyz proces necte a roura je plna,
+//     WriteFile nic nezapise a writeLine po 2 s vrati Timeout - stejne jako na POSIX.
 #include <ithaca/process/process.h>
 
 #include "process_shared.h"
@@ -32,6 +32,12 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 constexpr int kDrainAfterExitMs = 200;
+// Nejdelsi cekani writeLine na misto v roure.
+constexpr int kWriteTimeoutMs = 2000;
+// Velikost roury stdin a nejvetsi kus jednoho zapisu. Kus se do prazdne roury vejde vzdy cely,
+// takze zapis postupuje, kdykoli proces cte (neblokujici roura bere jen to, co se vejde).
+constexpr DWORD kStdinPipeBytes = 64 * 1024;
+constexpr DWORD kStdinChunkBytes = 4096;
 
 int64_t nowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
@@ -231,8 +237,13 @@ Status Process::start(const ProcessSpec& spec) {
         if (ok) SetHandleInformation(impl.err_read, HANDLE_FLAG_INHERIT, 0);
     }
     if (ok && spec.open_stdin) {
-        ok = CreatePipe(&in_read, &impl.in_write, &inheritable, 0) != 0;
+        ok = CreatePipe(&in_read, &impl.in_write, &inheritable, kStdinPipeBytes) != 0;
         if (ok) SetHandleInformation(impl.in_write, HANDLE_FLAG_INHERIT, 0);
+        if (ok) {
+            // Neblokujici zapis (plati jen pro nas konec roury; dite cte dal blokujice).
+            DWORD mode = PIPE_READMODE_BYTE | PIPE_NOWAIT;
+            ok = SetNamedPipeHandleState(impl.in_write, &mode, nullptr, nullptr) != 0;
+        }
     } else if (ok) {
         in_read = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, OPEN_EXISTING, 0, nullptr);
     }
@@ -337,12 +348,21 @@ Status Process::writeLine(std::string_view line) {
     std::string data(line);
     data.push_back('\n');
     size_t written = 0;
+    const int64_t deadline = nowMs() + kWriteTimeoutMs;
     while (written < data.size()) {
+        const DWORD chunk = static_cast<DWORD>(std::min<size_t>(data.size() - written, kStdinChunkBytes));
         DWORD count = 0;
-        if (!WriteFile(impl.in_write, data.data() + written, static_cast<DWORD>(data.size() - written), &count, nullptr)) {
+        if (!WriteFile(impl.in_write, data.data() + written, chunk, &count, nullptr)) {
+            // Proces vstup zavrel nebo skoncil.
             return makeError(ErrorCode::Io, "cannot write to process input: " + lastErrorText());
         }
-        written += count;
+        if (count > 0) {
+            written += count;
+            continue;
+        }
+        // Roura je plna: proces necte. Pockame na misto, ale ne dele nez limit.
+        if (nowMs() >= deadline) return makeError(ErrorCode::Timeout, "process does not read its input");
+        Sleep(5);
     }
     return okStatus();
 }

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 import zlib
 from dataclasses import dataclass, field
 
@@ -281,11 +282,24 @@ def content_fingerprint(header: Header) -> str:
 
 # ---- cteni a kontrola ------------------------------------------------------------------------
 
+def open_for_reading(path: str):
+    """Otevre soubor ke cteni (binarne). Windows: ve chvili, kdy zapisovatel soubor nahrazuje
+    (prejmenovani docasneho souboru na cil), otevreni kratce selze chybou PermissionError -
+    zkusi se to znovu, nejdele pul sekundy. Jinde k tomu nedochazi a otevre se napoprve."""
+    for attempt in range(50):
+        try:
+            return open(path, "rb")
+        except PermissionError:
+            if attempt == 49:
+                raise
+            time.sleep(0.01)
+
+
 def read_header(path: str) -> Header:
     """Precte JEN hlavicku (prilohy neotvira).
     Chyby: NotFound (soubor neni), Io, Format (poskozena nebo prilis velka hlavicka)."""
     try:
-        with open(path, "rb") as handle:
+        with open_for_reading(path) as handle:
             raw = handle.read(HEADER_SIZE_LIMIT + 1)
     except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
         raise ArtifactError(NOT_FOUND, "cannot open %s" % path) from None

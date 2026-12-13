@@ -79,11 +79,15 @@ std::string checkDirs(const AppDirs& dirs) {
 }  // namespace
 
 ConfigDirCandidates defaultConfigDirCandidates() {
+    return defaultConfigDirCandidates(ConfigDirScope::Roaming);
+}
+
+ConfigDirCandidates defaultConfigDirCandidates(ConfigDirScope scope) {
     ConfigDirCandidates candidates;
     std::string base;   // systemova slozka pro data aplikaci
     std::string home;   // domovska slozka uzivatele
 #if defined(_WIN32)
-    base = envValue("APPDATA");
+    base = envValue(scope == ConfigDirScope::Local ? "LOCALAPPDATA" : "APPDATA");
     home = envValue("USERPROFILE");
     if (home.empty()) home = envValue("HOME");
 #elif defined(__APPLE__)
@@ -93,6 +97,9 @@ ConfigDirCandidates defaultConfigDirCandidates() {
     home = envValue("HOME");
     base = envValue("XDG_CONFIG_HOME");
     if (base.empty() && !home.empty()) base = joinPath(home, ".config");
+#endif
+#if !defined(_WIN32)
+    (void)scope;   // mimo Windows je slozka uzivatele vzdy mistni
 #endif
     if (!base.empty()) candidates.primary = joinPath(base, kConfigDirName);
     if (!home.empty()) candidates.fallback = joinPath(home, kConfigDirName);
@@ -131,6 +138,10 @@ bool isValidAppId(const std::string& app) noexcept {
 }
 
 Result<AppDirs> appDirs(const std::string& app, const std::string& override_dir) {
+    return appDirs(app, override_dir, ConfigDirScope::Roaming);
+}
+
+Result<AppDirs> appDirs(const std::string& app, const std::string& override_dir, ConfigDirScope scope) {
     if (!isValidAppId(app)) {
         return makeError(ErrorCode::InvalidArgument,
                          "application id is missing or invalid: '" + app +
@@ -152,7 +163,7 @@ Result<AppDirs> appDirs(const std::string& app, const std::string& override_dir)
     }
 
     // 3.: vychozi umisteni podle platformy, se zalozni slozkou v domove.
-    const ConfigDirCandidates candidates = defaultConfigDirCandidates();
+    const ConfigDirCandidates candidates = defaultConfigDirCandidates(scope);
     const ConfigDir resolved = resolveConfigDir(candidates.primary, candidates.fallback);
     if (!resolved.ok) return makeError(ErrorCode::Io, resolved.problem);
     dirs.config_dir = resolved.dir;

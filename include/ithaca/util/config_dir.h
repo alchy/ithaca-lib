@@ -5,7 +5,7 @@
 //
 // Vsechny aplikace projektu Ithaca smeji zapisovat do JEDNE spolecne slozky:
 //   macOS    ~/Library/Application Support/.ithaca-config
-//   Windows  %APPDATA%\.ithaca-config
+//   Windows  %APPDATA%\.ithaca-config   (s ConfigDirScope::Local %LOCALAPPDATA%\.ithaca-config)
 //   jinde    $XDG_CONFIG_HOME/.ithaca-config, jinak ~/.config/.ithaca-config
 //   zalozni  ~/.ithaca-config   (Windows %USERPROFILE%\.ithaca-config)
 //
@@ -41,6 +41,16 @@ struct ConfigDirCandidates {
 // a nezapisuje. Vlakno: libovolne mimo RT. Chyba: nezname umisteni je prazdny retezec.
 ConfigDirCandidates defaultConfigDirCandidates();
 
+// Kde ma vychozi slozka lezet. Lisi se jen na Windows; jinde davaji obe hodnoty stejnou slozku.
+enum class ConfigDirScope {
+    Roaming,   // jako funkce bez teto volby: Windows %APPDATA% (v domene se synchronizuje mezi pocitaci)
+    Local,     // mistni, nesynchronizovana: Windows %LOCALAPPDATA% - pro data, ktera nesmi
+               // cestovat s profilem uzivatele na jiny stroj (napr. identita zarizeni)
+};
+
+// Jako defaultConfigDirCandidates(), s volbou umisteni. Vlakno a chyby stejne.
+ConfigDirCandidates defaultConfigDirCandidates(ConfigDirScope scope);
+
 // Vysledek pokusu pripravit slozku pro zapis.
 struct ConfigDir {
     std::string dir;                // pouzita slozka (prazdna, kdyz ok == false)
@@ -73,6 +83,10 @@ struct AppDirs {
 // pri startu. Vlakno: libovolne mimo RT (I/O).
 // Chyba: InvalidArgument (neplatny identifikator), Io (zadne umisteni nejde vytvorit / zapsat).
 Result<AppDirs> appDirs(const std::string& app, const std::string& override_dir = {});
+
+// Jako appDirs(app, override_dir), ale `scope` vybira vychozi umisteni (krok 3); na presmerovani
+// (override_dir, promenna prostredi) nema vliv. Vlakno a chyby stejne.
+Result<AppDirs> appDirs(const std::string& app, const std::string& override_dir, ConfigDirScope scope);
 
 // Cesta k souboru aplikace: <config_dir>/<app><suffix>. `suffix` zacina teckou:
 //   configFile(dirs, ".json")         -> .../ithaca-editor.json          (hlavni konfigurace)

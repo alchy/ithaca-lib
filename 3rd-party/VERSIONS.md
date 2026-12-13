@@ -17,6 +17,7 @@ vně (CMake, obaly v knihovně).
 | stb | stb_image v2.34, stb_image_write v1.19 | github.com/nothings/stb (master, 2026-12-06) | MIT / public domain (`stb/LICENSE`) | `stb_image.h` (čtení PNG/JPG do textur), `stb_image_write.h` (zápis PNG, jen 8 bitů na kanál) |
 | glad | generováno glad2 2.0.8, `--api gl:core=3.3`, generátor C | glad.sh | (WTFPL OR CC0-1.0) AND Apache-2.0 (v hlavičkách) | `include/glad/gl.h`, `include/KHR/khrplatform.h`, `src/gl.c` – zavaděč OpenGL 3.3 core (potřeba na Windows) |
 | Mermaid | 11.4.1 | cdn.jsdelivr.net/npm/mermaid (dist) | MIT (`mermaid/LICENSE`) | `mermaid.min.js` – kreslí mapu kódu ve webGUI orchestrátoru (lokálně, bez CDN) |
+| Mbed TLS | 3.6.8 (řada 3.6 LTS) | github.com/Mbed-TLS/mbedtls (release `mbedtls-3.6.8`, archiv `mbedtls-3.6.8.tar.bz2`, SHA-256 `bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b`) | Apache-2.0 OR GPL-2.0-or-later; používáme Apache-2.0 (`mbedtls/LICENSE`) | `include/` (`mbedtls/`, `psa/`), `library/*.c` a `*.h` (včetně generovaných souborů z archivu), `LICENSE`, `README.md`; bez testů, programů, dokumentace, skriptů, `3rdparty/` (everest, p256-m – vypnuté) a vlastního CMake. Staví se jen s `ITHACA_LIB_WITH_APSSH` |
 | Inter | (legacy cc676b7) | rsms.me/inter | OFL 1.1 (`fonts/OFL-Inter.txt`) | Regular, Medium, Light |
 | JetBrains Mono | (legacy cc676b7) | jetbrains.com/mono | OFL 1.1 (`fonts/OFL-JetBrainsMono.txt`) | Regular |
 | Barlow Condensed | (legacy cc676b7) | github.com/jpt/barlow | OFL 1.1 (`fonts/OFL-BarlowCondensed.txt`) | Bold, Light |
@@ -29,6 +30,9 @@ vně (CMake, obaly v knihovně).
 - pocketfft: z `ithaca-legacy/third-party/pocketfft`.
 - miniaudio, RtMidi: jednorázově staženy 2026-12-06 z oficiálních tagů ve verzích, které
   připíná `tools/fetch-third-party.sh` v ithaca-legacy.
+- Mbed TLS: 3.6.8 stažen 2026-12-13 z oficiálního vydání na GitHubu (kontrolní součet ověřen proti
+  `mbedtls-3.6.8-sha256sum.txt`). Záměrně řada **3.6 LTS**, ne 4.x: libssh, která přijde později,
+  potřebuje řadu 3. Konfigurace je mimo `3rd-party/` v `src/crypto/mbedtls/ithaca_mbedtls_config.h`.
 - Eigen: 3.4.0 stažen 2026-12-06 z oficiálního tagu. Starý legacy připínal 3.3.7, ten se ale
   v C++20 na současném překladači nepřeloží; povýšení rozhodl uživatel.
 

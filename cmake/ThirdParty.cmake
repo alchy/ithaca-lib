@@ -16,6 +16,7 @@
 #   ithaca::3p_glad       STATIC     zavadec OpenGL 3.3 core                      [WITH_GUI]
 #   SDL3::SDL3-static     STATIC     SDL3 (vlastni CMakeLists v 3rd-party/sdl3)   [WITH_GUI]
 #   ithaca::3p_imgui      STATIC     Dear ImGui + backendy sdl3 a opengl3         [WITH_GUI]
+#   ithaca::3p_mbedtls    STATIC     mbedTLS 3.6 (PSA Crypto, bez TLS)            [WITH_APSSH]
 #
 # Varovani z ciziho kodu: hlavicky se pridavaji jako SYSTEM (prekladac v nich nevaruje ani
 # pri prekladu naseho kodu) a prekladane cizi cile maji varovani vypnuta (-w, MSVC /w).
@@ -167,5 +168,29 @@ if(ITHACA_LIB_WITH_GUI)
     if(APPLE)
         # OpenGL je na macOS oznacene jako zastarale; backend opengl3 ho pouziva.
         target_compile_definitions(ithaca_3p_imgui PRIVATE GL_SILENCE_DEPRECATION)
+    endif()
+endif()
+
+# --- mbedTLS (kryptografie protokolu apssh) --------------------------------------------------
+# Jedna staticka knihovna ze vsech souboru library/*.c; co se preklada, urcuje konfiguracni
+# soubor src/crypto/mbedtls/ithaca_mbedtls_config.h (soubory vypnutych modulu jsou prazdne).
+# Vlastni CMakeLists mbedTLS se nepouziva (neni zkopirovan) - cil je definovany tady.
+if(ITHACA_LIB_WITH_APSSH)
+    ithaca_3p_require(mbedtls/library/psa_crypto.c)
+    set(_mbedtls_dir "${ITHACA_LIB_3RD_PARTY_DIR}/mbedtls")
+    file(GLOB _mbedtls_sources CONFIGURE_DEPENDS "${_mbedtls_dir}/library/*.c")
+    add_library(ithaca_3p_mbedtls STATIC ${_mbedtls_sources})
+    add_library(ithaca::3p_mbedtls ALIAS ithaca_3p_mbedtls)
+    target_include_directories(ithaca_3p_mbedtls SYSTEM PUBLIC
+        "${_mbedtls_dir}/include"
+        "${ITHACA_LIB_SOURCE_DIR}/src/crypto/mbedtls")
+    target_include_directories(ithaca_3p_mbedtls PRIVATE "${_mbedtls_dir}/library")
+    # PUBLIC: stejnou konfiguraci musi videt i kod, ktery hlavicky mbedTLS vklada.
+    target_compile_definitions(ithaca_3p_mbedtls PUBLIC MBEDTLS_CONFIG_FILE="ithaca_mbedtls_config.h")
+    set_target_properties(ithaca_3p_mbedtls PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
+    ithaca_3p_silence(ithaca_3p_mbedtls)
+    if(WIN32)
+        # Entropie systemu: BCryptGenRandom.
+        target_link_libraries(ithaca_3p_mbedtls PUBLIC bcrypt)
     endif()
 endif()

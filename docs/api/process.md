@@ -89,9 +89,10 @@ Na co implementace POSIX pamatuje (každý bod má test):
 
 **Platformy.** POSIX (`process_posix.cpp`): **ověřeno testy na macOS**; větve pro Linux
 (ignorování `SIGPIPE`) jsou neověřené. Windows (`process_win.cpp`: `CreateProcessW`, anonymní
-roury, Job Object s `KILL_ON_JOB_CLOSE`): **napsáno, ale na Windows zatím nepřeloženo ani
-nespuštěno – neověřeno.** Rozdíly: ukončení je okamžité (`TerminateJobObject`, bez obdoby
-`SIGTERM`), zápis na stdin je blokující.
+roury, Job Object s `KILL_ON_JOB_CLOSE`): **ověřeno testy na Windows 11 (MSVC).** Rozdíly:
+ukončení je okamžité (`TerminateJobObject`, bez obdoby `SIGTERM`); pád procesu se pozná podle
+kódu výjimky (≥ `0xC0000000`). Zápis na stdin je neblokující jako na POSIX (`PIPE_NOWAIT`):
+plná roura vrátí po 2 s `Timeout`.
 
 ### Strop vláken pro podproces (rozhodnutí D7)
 

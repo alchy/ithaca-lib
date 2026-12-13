@@ -32,6 +32,7 @@ enum class ErrorCode : uint16_t {
     Timeout,           // vyprsel cas
     Device,            // chyba zarizeni (zvuk, MIDI)
     Internal,          // chyba uvnitr knihovny nebo zachycena cizi vyjimka
+    VerificationFailed,  // podpis nebo overovaci znacka (AEAD) nesouhlasi - data nejsou prava
 };
 
 // Jmeno kodu chyby anglicky, napr. "InvalidArgument". Vraci staticky retezec.
@@ -49,6 +50,7 @@ inline const char* errorCodeName(ErrorCode code) noexcept {
         case ErrorCode::Timeout:         return "Timeout";
         case ErrorCode::Device:          return "Device";
         case ErrorCode::Internal:        return "Internal";
+        case ErrorCode::VerificationFailed: return "VerificationFailed";
     }
     return "Unknown";
 }

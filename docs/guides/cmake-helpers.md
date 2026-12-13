@@ -49,8 +49,8 @@ CMake se na macOS potlačí jen hláška (`-no_warn_duplicate_libraries`, když 
 `test_cmake_gui_app` (knihovna nad `ithaca::gui` + `GUI`) a `examples/hello-gui`; varování by se
 objevilo v logu překladu.
 
-**Neověřeno na Windows:** manifest jako zdrojový soubor slučuje jen MSVC; MinGW by potřeboval soubor
-`.rc`. Manifest platí od Windows 10 verze 1903.
+S MSVC ověřeno (stejný manifest dostávají i testy z `ithaca_add_test`, hlídá ho `test_util_utf8_path`).
+Manifest jako zdrojový soubor slučuje jen MSVC; MinGW by potřeboval soubor `.rc` (neověřeno). Manifest platí od Windows 10 verze 1903.
 
 ```cmake
 ithaca_add_executable(ithaca-editor GUI SOURCES app/main.cpp DEPS editor_pages ithaca::tasks)

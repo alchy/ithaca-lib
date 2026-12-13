@@ -2,7 +2,7 @@
 # protokolu ithaca-job-events/1, jednorazova uloha nad podprocesem a trvaly pracovni proces.
 # docs/architecture.md, kap. 7.5-7.6; docs/api/process.md; docs/protocols/job-events.md.
 if(WIN32)
-    set(_ithaca_process_platform process_win.cpp)     # NEOVERENO - viz uvod souboru
+    set(_ithaca_process_platform process_win.cpp)
 else()
     set(_ithaca_process_platform process_posix.cpp)
 endif()

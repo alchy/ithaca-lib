@@ -7,7 +7,7 @@ ithaca_add_tests(process "${CMAKE_CURRENT_SOURCE_DIR}" ithaca::process)
 # Prekladany priklad ze stranky docs/api/process.md.
 ithaca_add_test(test_process_example "${CMAKE_CURRENT_SOURCE_DIR}/example_process.cpp" ithaca::process)
 
-find_program(ITHACA_TEST_PYTHON_EXECUTABLE NAMES python3 python)
+ithaca_find_python(ITHACA_TEST_PYTHON_EXECUTABLE)
 if(NOT ITHACA_TEST_PYTHON_EXECUTABLE)
     message(WARNING "ithaca-lib: python3 nenalezen, testy podprocesu (test_process_*) se preskoci.")
     set(ITHACA_TEST_PYTHON_EXECUTABLE "")

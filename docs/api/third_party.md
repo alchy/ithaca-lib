@@ -23,6 +23,7 @@ se aliasy z tabulky.
 | `ithaca::3p_glad` | STATIC | glad, OpenGL 3.3 core | `ITHACA_LIB_WITH_GUI` | jen vrstva `render` |
 | `SDL3::SDL3-static` | STATIC | SDL3 (vlastní `CMakeLists.txt`) | `ITHACA_LIB_WITH_GUI` | jen vrstva `gui` |
 | `ithaca::3p_imgui` | STATIC | Dear ImGui + backendy `sdl3` a `opengl3` | `ITHACA_LIB_WITH_GUI` | jen vrstva `gui` |
+| `ithaca::3p_mbedtls` | STATIC | Mbed TLS 3.6 (PSA Crypto; zatím bez TLS) | `ITHACA_LIB_WITH_APSSH` | jen komponenta `crypto` (později i `ssh` a TLS v transportu) |
 
 Cíle s `3p_` v názvu jsou vnitřní detail knihovny: vrstvy je linkují jako `PRIVATE` a žádná veřejná
 hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 0.2 bod 3).
@@ -35,6 +36,21 @@ hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 
 - Hlavičkové knihovny s implementací v makru (`STB_IMAGE_IMPLEMENTATION`,
   `STB_IMAGE_WRITE_IMPLEMENTATION`, `MINIAUDIO_IMPLEMENTATION`) smí implementaci vložit právě jeden
   `.cpp` – adaptér příslušné vrstvy. Do vzniku adaptérů to dělají jen smoke testy.
+
+## Mbed TLS
+
+- Cíl je definovaný v `cmake/ThirdParty.cmake` ze všech souborů `3rd-party/mbedtls/library/*.c`
+  (vlastní CMake knihovny se nepoužívá). Soubory vypnutých modulů se přeloží jako prázdné.
+- **Konfigurace** je v `src/crypto/mbedtls/ithaca_mbedtls_config.h` a knihovně se předává definicí
+  `MBEDTLS_CONFIG_FILE`. Zapnuto jen to, co potřebuje komponenta [`crypto`](crypto.md): PSA Crypto
+  (bez úložiště klíčů), SHA-256, HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM (s AES-NI / ARMv8 CE),
+  křivky secp256r1 a Curve25519, ECDSA včetně deterministického (RFC 6979), ECDH, CTR-DRBG nad
+  entropií systému.
+- **TLS, X.509, RSA a PK jsou vypnuté**; přijdou s transportem – stačí je doplnit v konfiguračním
+  souboru (zdroje jsou zkopírované celé).
+- mbedTLS se překládá **bez vlastních zámků** (`MBEDTLS_THREADING_C` je vypnuté); souběh řeší
+  komponenta `crypto` jedním zámkem. Kdo by mbedTLS volal mimo `crypto`, musí to respektovat.
+- Na Windows se linkuje systémová knihovna `bcrypt` (zdroj entropie).
 
 ## Známé obezličky
 

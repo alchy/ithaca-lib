@@ -10,6 +10,7 @@
 #include <ithaca/testkit/fake_hooks.h>
 
 #include <memory>
+#include <ostream>   // MSVC: vypis shared_ptr v CHECK potrebuje uplny std::ostream
 #include <string>
 #include <vector>
 

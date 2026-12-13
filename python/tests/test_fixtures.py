@@ -24,6 +24,12 @@ PYTHON_SET = os.path.join(FIXTURES, "python")
 CPP_TOOL = os.environ.get("ITHACA_ARTIFACT_TOOL", "")
 
 
+def lf(output: bytes) -> bytes:
+    """Vystup programu C++ s konci radku LF. Na Windows pise program na stdout a stderr v textovem
+    rezimu (CRLF); nastroj v Pythonu se tu vola v procesu a pise do StringIO (LF)."""
+    return output.replace(b"\r\n", b"\n")
+
+
 def run_python_cli(command: str, path: str):
     out, err = io.StringIO(), io.StringIO()
     code = ia.run_cli([command, path], out, err)
@@ -143,8 +149,8 @@ class FixturesTest(unittest.TestCase):
                 cpp = subprocess.run([CPP_TOOL, command, path], capture_output=True)
                 code, out, err = run_python_cli(command, path)
                 self.assertEqual(code, cpp.returncode, (command, name))
-                self.assertEqual(out.encode("utf-8"), cpp.stdout, (command, name))
-                self.assertEqual(err.encode("utf-8"), cpp.stderr, (command, name))
+                self.assertEqual(out.encode("utf-8"), lf(cpp.stdout), (command, name))
+                self.assertEqual(err.encode("utf-8"), lf(cpp.stderr), (command, name))
                 self.assertEqual(code, 0)
         # Chybove stavy: stejny navratovy kod; u spatneho pouziti i stejny text.
         missing = os.path.join(CPP_SET, "missing.artifact.json")
@@ -154,10 +160,10 @@ class FixturesTest(unittest.TestCase):
             self.assertEqual(cpp.returncode, 1)
         cpp = subprocess.run([CPP_TOOL, "explode", missing], capture_output=True)
         code, out, err = run_python_cli("explode", missing)
-        self.assertEqual((code, err.encode("utf-8")), (cpp.returncode, cpp.stderr))
+        self.assertEqual((code, err.encode("utf-8")), (cpp.returncode, lf(cpp.stderr)))
         cpp = subprocess.run([CPP_TOOL], capture_output=True)
         out, err = io.StringIO(), io.StringIO()
-        self.assertEqual((ia.run_cli([], out, err), err.getvalue().encode("utf-8")), (cpp.returncode, cpp.stderr))
+        self.assertEqual((ia.run_cli([], out, err), err.getvalue().encode("utf-8")), (cpp.returncode, lf(cpp.stderr)))
 
     @unittest.skipUnless(CPP_TOOL, "ITHACA_ARTIFACT_TOOL is not set (the C++ tool is built by CMake)")
     def test_cpp_agrees_on_the_fingerprint_of_thousands_of_random_numbers(self):
@@ -186,7 +192,7 @@ class FixturesTest(unittest.TestCase):
             # A vypis hlavicky (kanonicky text vsech cisel) je bajtove stejny.
             cpp = subprocess.run([CPP_TOOL, "header", path], capture_output=True)
             code, out, err = run_python_cli("header", path)
-            self.assertEqual((code, out.encode("utf-8")), (0, cpp.stdout))
+            self.assertEqual((code, out.encode("utf-8")), (0, lf(cpp.stdout)))
             self.assertEqual(ia.read_header(path).data["values"], written.data["values"])
 
     def test_command_line_runs_as_a_module(self):

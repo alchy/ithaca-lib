@@ -81,6 +81,7 @@ TEST_CASE("errorCodeName a errorText") {
     CHECK(std::string(ithaca::errorCodeName(ErrorCode::Ok)) == "Ok");
     CHECK(std::string(ithaca::errorCodeName(ErrorCode::Io)) == "Io");
     CHECK(std::string(ithaca::errorCodeName(ErrorCode::Internal)) == "Internal");
+    CHECK(std::string(ithaca::errorCodeName(ErrorCode::VerificationFailed)) == "VerificationFailed");
     CHECK(std::string(ithaca::errorCodeName(static_cast<ErrorCode>(999))) == "Unknown");
     CHECK(ithaca::errorText(ithaca::makeError(ErrorCode::Io, "cannot open file")) == "Io: cannot open file");
     CHECK(ithaca::errorText(ithaca::makeError(ErrorCode::Timeout, "")) == "Timeout");

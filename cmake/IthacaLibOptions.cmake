@@ -8,6 +8,10 @@ option(ITHACA_LIB_WITH_GUI    "Okno, widgety a render (SDL3, ImGui, OpenGL 3.3)"
 option(ITHACA_LIB_WITH_AUDIO  "Zvukovy adapter (miniaudio)" ON)
 option(ITHACA_LIB_WITH_MIDI   "MIDI adapter (RtMidi)" ON)
 option(ITHACA_LIB_WITH_VIEW3D "3D viewport a stereo mockup (vyzaduje GUI)" ON)
+# Protokol apssh (docs/apssh/design.md): komponenta crypto a jeji cizi knihovna mbedTLS; dalsi
+# vrstvy protokolu pribudou pod stejnou volbou. Vychozi OFF - kdo protokol nepouziva, nic nepreklada.
+# Sestaveni pro relay (Linux): WITH_APSSH=ON a GUI, AUDIO, MIDI, VIEW3D na OFF.
+option(ITHACA_LIB_WITH_APSSH  "Protokol apssh: kryptografie (mbedTLS) a vrstvy protokolu" OFF)
 
 # Testy knihovny se ve vychozim stavu stavi jen kdyz je knihovna korenovy projekt.
 option(ITHACA_LIB_BUILD_TESTS "Stavet testy knihovny (doctest, CTest)" ${PROJECT_IS_TOP_LEVEL})

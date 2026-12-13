@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!-- Manifest pro spustitelne programy projektu Ithaca na Windows (pridava ithaca_add_executable):
      kodova stranka procesu = UTF-8 (cesty a texty s diakritikou v argv, fopen, std::filesystem)
-     a podpora dlouhych cest. Plati od Windows 10 verze 1903. NEOVERENO na Windows. -->
+     a podpora dlouhych cest. Plati od Windows 10 verze 1903. Overeno s MSVC (test_util_utf8_path). -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>

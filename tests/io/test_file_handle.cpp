@@ -8,6 +8,7 @@
 #include <ithaca/io/file_handle.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <fstream>
 #include <string>
@@ -133,6 +134,33 @@ TEST_CASE("file_handle: nahrazeny soubor - stary handle cte dal puvodni data") {
 
     CHECK_FALSE(io::replaceFile(dir.file("neni"), target, &err));   // zdroj neexistuje
     CHECK_FALSE(err.empty());
+}
+
+TEST_CASE("file_handle: nahrazeni pocka, kdyz ma cil kratce otevreny cizi ctenar") {
+    // Ctenar, ktery soubor neotevrel pres openFileHandle (std::ifstream, jiny program, Python),
+    // na Windows nahrazeni po dobu cteni blokuje. replaceFile proto kratce zkousi znovu;
+    // jinde projde hned.
+    test_support::TempDir dir("fh");
+    const std::string target = dir.file("cil.txt");
+    const std::string fresh = dir.file("novy.txt");
+    std::ofstream(target, std::ios::binary) << "stary obsah";
+    std::ofstream(fresh, std::ios::binary) << "NOVY";
+
+    std::ifstream foreign_reader(target, std::ios::binary);
+    REQUIRE(foreign_reader.is_open());
+    std::thread closer([&foreign_reader] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        foreign_reader.close();
+    });
+    std::string err;
+    const bool replaced = io::replaceFile(fresh, target, &err);
+    closer.join();
+    CAPTURE(err);
+    REQUIRE(replaced);
+
+    const auto new_handle = io::openFileHandle(target);
+    REQUIRE(new_handle != nullptr);
+    CHECK(new_handle->size() == 4u);
 }
 
 #if !defined(_WIN32)
