@@ -145,10 +145,10 @@ konfiguraci přes knihovnu (`apssh.Config`), ne vlastním kódem.
   na `stdout` a auditní stopu (část S): `{"time", "level", "component", …pole zprávy}`.
 - Nikdy tajemství, hesla, kódy, tokeny ani klíče; e-mail zkráceně.
 
-**Kam se co ukládá (`config`, jednotně na macOS i Windows):** jedno pravidlo a **stejný podstrom
-`.ithaca-config/apssh/`** na obou systémech; liší se jen kořen podle OS, stejně jako `configDir()`
-v ithaca-legacy (vytvořit, ověřit zápisem, atomický zápis `.tmp` + přejmenování, odchylku hlásit
-v logu a UI).
+**Kam se co ukládá (`config`, jednotně na macOS, Windows i Linuxu):** jedno pravidlo – **společná
+složka `.ithaca-config`** a v ní soubory s předponou `apssh.`; liší se jen kořen podle OS (dává
+ho `util::config_dir`: vytvořit, ověřit zápisem; zápis atomicky přes `io::FileWriter`, odchylku
+hlásit v logu a UI).
 
 Vše je v **rozsahu uživatele** – apssh běží pod účtem přihlášeného uživatele (B4). Složku dává
 `util::config_dir` (společná složka `.ithaca-config`, **každý soubor začíná identifikátorem
