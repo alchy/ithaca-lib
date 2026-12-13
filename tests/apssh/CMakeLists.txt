@@ -53,7 +53,9 @@ endif()
 # (kod 77) a vypise, co doinstalovat; uz pri konfiguraci na to upozorni zprava nize.
 # Knihovnu testy dostanou cestou v APSSH_LIBRARY, hlavicku v APSSH_HEADER.
 ithaca_find_python(ITHACA_LIB_PYTHON)
-if(ITHACA_LIB_PYTHON)
+if(NOT ITHACA_LIB_WITH_APSSH)
+    # bez apssh neexistuje sdilena knihovna (cil ithaca_apssh_shared) - neni co zkouset
+elseif(ITHACA_LIB_PYTHON)
     set(_python_tests "${ITHACA_LIB_SOURCE_DIR}/python/tests")
     execute_process(
         COMMAND "${CMAKE_COMMAND}" -E env ITHACA_PYTHON_REQUIRES=cffi
