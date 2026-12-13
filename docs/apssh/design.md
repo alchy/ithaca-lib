@@ -531,7 +531,7 @@ client = apssh.Client.open(app="chat",
                            security=apssh.Security.standard())   # vrstvy bezpečnosti volí vývojář
 
 if not client.registered:
-    reg = client.register(email="jindrich@example.org")
+    reg = client.register(email="tomas@firma.cz")
     print("Kód registrace:", reg.code)                # porovnej se stránkou z e-mailu, naskenuj QR
     reg.complete(totp=input("Kód z telefonu: "))      # do 5 minut od potvrzení e-mailu
     print("Kód bezpečnosti:", reg.safety_code)
@@ -557,7 +557,7 @@ auto client = apssh::Client::open({.app = "apssh",
                                   .security = apssh::Security::strict()});
 if (!client) { log(client.error()); return; }        // chyby hodnotou (Result), žádné výjimky
 
-auto conn = client->connect("mac@jindrich");          // schválení a 2FA řeší framework
+auto conn = client->connect("mac@tomas");          // schválení a 2FA řeší framework
 auto shell = conn->openStream("apssh.shell");
 shell->write("ls\n");
 
