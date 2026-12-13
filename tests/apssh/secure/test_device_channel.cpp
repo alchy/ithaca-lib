@@ -407,7 +407,7 @@ TEST_CASE("podpis handshaku: vadny podpis protejsku je signature_invalid (zlata 
     // Cil se od volajiciho uz nic nedozvi (zavrit bez odpovedi): zustava v handshaku do casove meze.
     CHECK(scenario.responder->state() == ChannelState::Handshake);
     CHECK(scenario.responder->checkTimeout(1000 + kHandshakeTimeoutMs + 1).code == ErrorCode::Timeout);
-    CHECK(scenario.responder->failure() == HandshakeFailure::Closed);
+    CHECK(scenario.responder->failure() == HandshakeFailure::Timeout);
 }
 
 TEST_CASE("identita protejsku: jine zarizeni, nez se cekalo, a spojeni se sebou") {
@@ -540,14 +540,14 @@ TEST_CASE("pozmenene a prehrane bajty, delky a casova mez") {
         CHECK(scenario.initiator->receive(zero, 5000).code == ErrorCode::Format);
         CHECK(scenario.initiator->failure() == HandshakeFailure::MessageLength);
     }
-    SUBCASE("vyprseni 30 s a zavreni transportu pred overenim: duvod closed") {
+    SUBCASE("vyprseni 30 s je duvod timeout, zavreni transportu pred overenim closed") {
         Scenario scenario;
         scenario.hold(3, 2);
         scenario.create();
         CHECK(scenario.initiator->checkTimeout(1000 + kHandshakeTimeoutMs).ok());
         CHECK(scenario.initiator->checkTimeout(1000 + kHandshakeTimeoutMs + 1).code == ErrorCode::Timeout);
-        CHECK(scenario.initiator->failure() == HandshakeFailure::Closed);
-        CHECK(scenario.initiator_log.events.back().message.find("\"reason\":\"closed\"") != std::string::npos);
+        CHECK(scenario.initiator->failure() == HandshakeFailure::Timeout);
+        CHECK(scenario.initiator_log.events.back().message.find("\"reason\":\"timeout\"") != std::string::npos);
         scenario.responder->transportClosed();
         CHECK(scenario.responder->state() == ChannelState::Closed);
         CHECK(scenario.responder->failure() == HandshakeFailure::Closed);

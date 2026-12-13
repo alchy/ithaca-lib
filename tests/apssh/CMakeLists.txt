@@ -1,4 +1,4 @@
-# Testy jadra apssh (cile ithaca::apssh_codec, apssh_events, apssh_secure, apssh_identity).
+# Testy jadra apssh (cile ithaca::apssh_codec, apssh_events, apssh_secure, apssh_identity, apssh_control).
 # Kazdy test_*.cpp -> ctest test_apssh_<vrstva>_<x>. Testy ctou zlate vektory z
 # tests/fixtures/apssh (jen cteni); jinak nic na disk nepisou a sit nepouzivaji.
 if(ITHACA_LIB_WITH_APSSH)
@@ -20,12 +20,21 @@ if(ITHACA_LIB_WITH_APSSH)
     _apssh_tests(events   ithaca::apssh_events ithaca::apssh_codec ithaca::crypto ithaca::io)
     _apssh_tests(secure   ${_apssh_all})
     _apssh_tests(identity ${_apssh_all})
+    _apssh_tests(control  ithaca::apssh_control ${_apssh_all})
 
     # Prekladane priklady ze stranek docs/api/apssh_*.md.
     ithaca_add_test(test_apssh_codec_example "${CMAKE_CURRENT_SOURCE_DIR}/codec/example_apssh_codec.cpp" ithaca::apssh_codec)
     ithaca_add_test(test_apssh_events_example "${CMAKE_CURRENT_SOURCE_DIR}/events/example_apssh_events.cpp" ithaca::apssh_events)
     ithaca_add_test(test_apssh_secure_example "${CMAKE_CURRENT_SOURCE_DIR}/secure/example_apssh_secure.cpp" ${_apssh_all})
     ithaca_add_test(test_apssh_identity_example "${CMAKE_CURRENT_SOURCE_DIR}/identity/example_apssh_identity.cpp" ${_apssh_all})
+    ithaca_add_test(test_apssh_control_example "${CMAKE_CURRENT_SOURCE_DIR}/control/example_apssh_control.cpp" ithaca::apssh_control ${_apssh_all})
+
+    # Ploche C API proti sdilene knihovne apssh (jen symboly z apssh_c.h); header_check.c overuje,
+    # ze hlavicku prelozi cisty C. Na Windows test najde apssh.dll pres PATH.
+    ithaca_add_test(test_apssh_c_api "${CMAKE_CURRENT_SOURCE_DIR}/c_api/test_apssh_c.cpp" ithaca::apssh_shared)
+    target_sources(test_apssh_c_api PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/c_api/header_check.c")
+    set_tests_properties(test_apssh_c_api PROPERTIES
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:ithaca_apssh_shared>")
 
     # Katalog udalosti v knihovne (event_id.h, event_catalog_table.inc) musi odpovidat log-events.json.
     ithaca_find_python(ITHACA_LIB_PYTHON)
@@ -36,4 +45,31 @@ if(ITHACA_LIB_WITH_APSSH)
     else()
         message(WARNING "ithaca-lib: python3 nenalezen, test_apssh_events_catalog_generated se nespusti.")
     endif()
+endif()
+
+# --- Python balicek apssh (python/apssh) nad sdilenou knihovnou apssh -------------------------
+# Testy bezi pres spoustec python/tests/run_with_python.py: potrebuji balicek cffi
+# (python3 -m pip install -r python/apssh/requirements.txt). Kdyz chybi, test se preskoci
+# (kod 77) a vypise, co doinstalovat; uz pri konfiguraci na to upozorni zprava nize.
+# Knihovnu testy dostanou cestou v APSSH_LIBRARY, hlavicku v APSSH_HEADER.
+ithaca_find_python(ITHACA_LIB_PYTHON)
+if(ITHACA_LIB_PYTHON)
+    set(_python_tests "${ITHACA_LIB_SOURCE_DIR}/python/tests")
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env ITHACA_PYTHON_REQUIRES=cffi
+                "${ITHACA_LIB_PYTHON}" "${_python_tests}/run_with_python.py" -c "pass"
+        RESULT_VARIABLE _apssh_python_probe OUTPUT_QUIET ERROR_QUIET)
+    if(NOT _apssh_python_probe EQUAL 0)
+        message(WARNING "ithaca-lib: Python nema balicek cffi - test test_apssh_python se PRESKOCI. "
+                        "Doinstaluj: python3 -m pip install -r python/apssh/requirements.txt")
+    endif()
+    add_test(NAME test_apssh_python
+        COMMAND "${ITHACA_LIB_PYTHON}" "${_python_tests}/run_with_python.py" -m unittest discover -v
+                -s "${_python_tests}/apssh_api" -t "${_python_tests}/apssh_api" -p "test_*.py")
+    set_tests_properties(test_apssh_python PROPERTIES
+        SKIP_RETURN_CODE 77
+        TIMEOUT 240
+        ENVIRONMENT "ITHACA_PYTHON_REQUIRES=cffi;ITHACA_PYTHON_INSTALL=python3 -m pip install -r python/apssh/requirements.txt;APSSH_LIBRARY=$<TARGET_FILE:ithaca_apssh_shared>;APSSH_HEADER=${ITHACA_LIB_SOURCE_DIR}/include/ithaca/apssh/apssh_c.h;ITHACA_LIB_ROOT=${ITHACA_LIB_SOURCE_DIR}")
+else()
+    message(WARNING "ithaca-lib: python3 nenalezen, test Python balicku apssh (test_apssh_python) se nespusti.")
 endif()

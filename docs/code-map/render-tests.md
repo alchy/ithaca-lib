@@ -6,18 +6,18 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_render_tests["render-tests"]
-        n_tests_render_example_render_cpp["<b>example_render.cpp</b><br/>drawPreview()"]:::c41
-        n_tests_render_test_gl_renderer_cpp["<b>test_gl_renderer.cpp</b><br/>GlWindow<br/>renderer()<br/>solid()<br/>px()<br/>isColor()<br/>near()<br/>main()<br/>context()"]:::c41
+        n_tests_render_example_render_cpp["<b>example_render.cpp</b><br/>drawPreview()"]:::c47
+        n_tests_render_test_gl_renderer_cpp["<b>test_gl_renderer.cpp</b><br/>GlWindow<br/>renderer()<br/>solid()<br/>px()<br/>isColor()<br/>near()<br/>main()<br/>context()"]:::c47
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c27
+        n_include_ithaca_io_image_h["image.h"]:::c33
     end
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["opengl.h"]:::c40
+        n_include_ithaca_render_opengl_h["opengl.h"]:::c46
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c42
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c42
+        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c48
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c48
     end
     n_tests_render_example_render_cpp --> n_include_ithaca_io_image_h
     n_tests_render_example_render_cpp --> n_include_ithaca_render_memory_renderer_h
@@ -86,6 +86,12 @@ flowchart LR
     classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -1,5 +1,5 @@
 // @component apssh_identity-tests
-// @purpose   Test seznamu zarizeni: zlaty retez verzi 1-3 bajt po bajtu, vsech 22 pripadu pravidel prijeti, operace podepisujiciho pocitace a clenstvi.
+// @purpose   Test seznamu zarizeni: zlaty retez verzi 1-3 bajt po bajtu, vsech 24 pripadu pravidel prijeti, operace podepisujiciho pocitace a clenstvi.
 // @depends   apssh_identity, apssh_secure, apssh_codec, crypto
 #include <doctest.h>
 
@@ -143,10 +143,10 @@ TEST_CASE("zlaty retez: rozbor, hash, podpis a obal verzi 1-3 bajt po bajtu") {
     }
 }
 
-TEST_CASE("zlate vektory: vsech 22 pripadu pravidel prijeti") {
+TEST_CASE("zlate vektory: vsech 24 pripadu pravidel prijeti") {
     const Fixture fixture;
     const io::Json& cases = fixture.json.at("cases");
-    REQUIRE(cases.size() == 22);
+    REQUIRE(cases.size() == 24);
     const std::map<std::string, size_t> held_versions = {{"version_1", 1}, {"version_2", 2}, {"version_3", 3}};
     std::map<std::string, int> seen;
     for (const io::Json& item : cases) {

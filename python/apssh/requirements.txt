@@ -1,0 +1,3 @@
+# Zavislosti Python balicku apssh (python/apssh): jen cffi (nacteni sdilene knihovny apssh v rezimu ABI).
+# Instalace:  python3 -m pip install -r python/apssh/requirements.txt
+cffi>=1.16

@@ -235,14 +235,14 @@ TEST_CASE("zaporne pripady na strane zarizeni") {
         CHECK(scenario.client->receive(wrong, 1000).code == ErrorCode::Format);
         CHECK(scenario.client->failure() == HandshakeFailure::MessageLength);
     }
-    SUBCASE("vyprseni 30 s pred overenim: Timeout, duvod closed") {
+    SUBCASE("vyprseni 30 s pred overenim: Timeout, duvod timeout") {
         Scenario scenario;
         CHECK(scenario.client->checkTimeout(1000 + kHandshakeTimeoutMs).ok());
         CHECK(scenario.client->checkTimeout(1000 + kHandshakeTimeoutMs + 1).code == ErrorCode::Timeout);
         CHECK(scenario.client->state() == ChannelState::Closed);
-        CHECK(scenario.client->failure() == HandshakeFailure::Closed);
+        CHECK(scenario.client->failure() == HandshakeFailure::Timeout);
         REQUIRE(scenario.log.events.size() == 2);
-        CHECK(scenario.log.events[1].message.find("\"reason\":\"closed\"") != std::string::npos);
+        CHECK(scenario.log.events[1].message.find("\"reason\":\"timeout\"") != std::string::npos);
     }
     SUBCASE("bajty po casove mezi uz automat neprijme") {
         Scenario scenario;
@@ -376,7 +376,7 @@ TEST_CASE("zaporne pripady na strane relay: prvni ramec musi byt platny overovac
         REQUIRE(scenario.server->receive(scenario.client->takeOutput(), 1000).ok());
         CHECK(scenario.server->checkTimeout(1000 + kHandshakeTimeoutMs).ok());
         CHECK(scenario.server->checkTimeout(1000 + kHandshakeTimeoutMs + 1).code == ErrorCode::Timeout);
-        CHECK(scenario.server->failure() == HandshakeFailure::Closed);
+        CHECK(scenario.server->failure() == HandshakeFailure::Timeout);
         CHECK(scenario.server->state() == ChannelState::Closed);
     }
 }

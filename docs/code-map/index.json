@@ -7,9 +7,29 @@
       "file": "overview.md"
     },
     {
+      "name": "apssh-python",
+      "title": "apssh-python",
+      "file": "apssh-python.md"
+    },
+    {
+      "name": "apssh-python-tests",
+      "title": "apssh-python-tests",
+      "file": "apssh-python-tests.md"
+    },
+    {
       "name": "apssh-tests",
       "title": "apssh-tests",
       "file": "apssh-tests.md"
+    },
+    {
+      "name": "apssh_c",
+      "title": "apssh_c",
+      "file": "apssh_c.md"
+    },
+    {
+      "name": "apssh_c-tests",
+      "title": "apssh_c-tests",
+      "file": "apssh_c-tests.md"
     },
     {
       "name": "apssh_codec",
@@ -20,6 +40,16 @@
       "name": "apssh_codec-tests",
       "title": "apssh_codec-tests",
       "file": "apssh_codec-tests.md"
+    },
+    {
+      "name": "apssh_control",
+      "title": "apssh_control",
+      "file": "apssh_control.md"
+    },
+    {
+      "name": "apssh_control-tests",
+      "title": "apssh_control-tests",
+      "file": "apssh_control-tests.md"
     },
     {
       "name": "apssh_events",

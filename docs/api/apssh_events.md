@@ -14,7 +14,7 @@ krok po kroku porovnat, co protokol udělal (klient i relay, C++ i Python).
 
 Komponenta dává:
 
-- **katalog v C++**: výčet `EventId` (90 událostí), popis události (`eventInfo`, `findEvent`) a
+- **katalog v C++**: výčet `EventId` (92 událostí), popis události (`eventInfo`, `findEvent`) a
   jejích polí (`eventField`),
 - **kodér zprávy** `encodeEvent` – ověří počet a typy polí proti katalogu a složí zprávu,
 - **zápis do `ithaca::log`** `writeEvent` – kanál a úroveň bere z katalogu, zprávu zapíše celou
@@ -111,9 +111,9 @@ const std::string hint = events::emailHint("tomas@example.com");   // "t***@exam
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_events_catalog` | tabulka v knihovně = `log-events.json`: 90 událostí, úrovně, kanály, pole, typy, hodnoty výčtů |
+| `test_apssh_events_catalog` | tabulka v knihovně = `log-events.json`: 92 událostí, úrovně, kanály, pole, typy, hodnoty výčtů |
 | `test_apssh_events_catalog_generated` | generované soubory odpovídají katalogu (`generate_event_catalog.py --check`) |
-| `test_apssh_events_encode` | **všech 90 zlatých zpráv** bajt po bajtu včetně kanálu a úrovně přes odběratele loggeru; `encoding_examples` (escapování, krácení, čísla); `email_hint`; `relay_line`; nejdelší zpráva projde loggerem celá; chyby kodéru |
+| `test_apssh_events_encode` | **všech 92 zlatých zpráv** bajt po bajtu včetně kanálu a úrovně přes odběratele loggeru; `encoding_examples` (escapování, krácení, čísla); `email_hint`; `relay_line`; nejdelší zpráva projde loggerem celá; chyby kodéru |
 | `test_apssh_events_example` | příklad z této stránky |
 
 ## Hooky

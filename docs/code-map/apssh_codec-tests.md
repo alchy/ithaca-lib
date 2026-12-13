@@ -6,13 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_codec_tests["apssh_codec-tests"]
-        n_tests_apssh_codec_example_apssh_codec_cpp["<b>example_apssh_codec.cpp</b>"]:::c2
-        n_tests_apssh_codec_test_cbor_cpp["<b>test_cbor.cpp</b><br/>rejects()<br/>checkMatchesJson()<br/>checkRoundTrip()"]:::c2
-        n_tests_apssh_codec_test_text_cpp["<b>test_text.cpp</b>"]:::c2
+        n_tests_apssh_codec_example_apssh_codec_cpp["<b>example_apssh_codec.cpp</b>"]:::c6
+        n_tests_apssh_codec_test_cbor_cpp["<b>test_cbor.cpp</b><br/>rejects()<br/>checkMatchesJson()<br/>checkRoundTrip()"]:::c6
+        n_tests_apssh_codec_test_text_cpp["<b>test_text.cpp</b>"]:::c6
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c1
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c1
+        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c5
+        n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
     end
     n_tests_apssh_codec_example_apssh_codec_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_tests_apssh_codec_example_apssh_codec_cpp --> n_include_ithaca_apssh_codec_text_h
@@ -79,6 +79,12 @@ flowchart LR
     classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

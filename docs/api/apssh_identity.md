@@ -165,7 +165,7 @@ if (verdict == identity::ListVerdict::Accepted) {
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_identity_device_list` | zlatý řetěz verzí 1–3 z `device-list.json` bajt po bajtu (rozbor, kodér, hash, podpis, obal); **všech 22 případů pravidel přijetí**; pořadí pravidel; meze obsahu; `createFirstDeviceList` a `addDeviceToList` reprodukují zlatý řetěz v1 → v2 → v3 a píší zlatou událost `device_list_signed`; ověření podpisu dohodového klíče, nahrazení podle jména, mez 64 zařízení |
+| `test_apssh_identity_device_list` | zlatý řetěz verzí 1–3 z `device-list.json` bajt po bajtu (rozbor, kodér, hash, podpis, obal); **všech 24 případů pravidel přijetí**; pořadí pravidel; meze obsahu; `createFirstDeviceList` a `addDeviceToList` reprodukují zlatý řetěz v1 → v2 → v3 a píší zlatou událost `device_list_signed`; ověření podpisu dohodového klíče, nahrazení podle jména, mez 64 zařízení |
 | `test_apssh_identity_device_list_keeper` | stav po přijetí, beze změny a odmítnutí; zlaté události `device_list_accepted`, `_unchanged`, `_rejected`; port pro apssh obal a členství |
 | `test_apssh_secure_device_channel` | `DeviceListKeeper` v apssh obalu: výměna seznamu oběma směry podle `noise-nn.json` |
 | `test_apssh_identity_example` | příklad z této stránky |

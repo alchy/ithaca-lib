@@ -108,7 +108,9 @@ def scan_files(root, exclude):
     candidates = git_visible_files(root)
     if candidates is None:
         candidates = root.rglob("*")  # mimo Git (napr. stary zdroj ve 2refactor/)
-    for path in sorted(candidates):
+    # Radi se podle textu cesty s lomitky: objekty Path se na Windows porovnavaji bez ohledu na
+    # velikost pismen, na Linuxu s ohledem - mapa by pak na kazdem systemu vysla jinak.
+    for path in sorted(candidates, key=lambda p: p.relative_to(root).as_posix()):
         if not path.is_file() or path.suffix.lower() not in CODE_SUFFIXES:
             continue
         relative = path.relative_to(root)
@@ -206,9 +208,12 @@ def resolve_references(files, parsed):
                         target = f
                         break
             elif reference.startswith("sh:"):
-                for posix, f in by_posix.items():
-                    if f != source and f.suffix in {".py", ".sh"} and (posix in reference or f.name in reference):
-                        edges.add((source, f))
+                # Cela cesta ma prednost pred pouhym jmenem souboru: "orchestrator/server.py" neni
+                # odkaz na jiny soubor server.py jinde v repozitari.
+                scripts = [(posix, f) for posix, f in by_posix.items() if f != source and f.suffix in {".py", ".sh"}]
+                by_path = [f for posix, f in scripts if posix in reference]
+                for f in by_path or [f for posix, f in scripts if f.name in reference]:
+                    edges.add((source, f))
                 continue
             else:
                 local = (source.parent / reference).as_posix()
@@ -217,10 +222,10 @@ def resolve_references(files, parsed):
                 else:
                     matches = [f for posix, f in by_posix.items() if posix == reference or posix.endswith("/" + reference)]
                     if len(matches) >= 1:
-                        target = sorted(matches, key=lambda f: len(f.parts))[0]
+                        target = sorted(matches, key=lambda f: (len(f.parts), f.as_posix()))[0]
             if target is not None and target != source:
                 edges.add((source, target))
-    return sorted(edges)
+    return sorted(edges, key=lambda edge: (edge[0].as_posix(), edge[1].as_posix()))
 
 
 def node_id(text):
@@ -269,7 +274,7 @@ def render_component(title, name, components, files_by_component, parsed, edges,
     own = files_by_component[name]
     own_set = set(own)
     related = [(s, t) for s, t in edges if s in own_set or t in own_set]
-    outside = sorted({f for pair in related for f in pair if f not in own_set})
+    outside = sorted({f for pair in related for f in pair if f not in own_set}, key=lambda f: f.as_posix())
     lines = ["flowchart LR"]
     lines.append(f'    subgraph {node_id("sg_" + name)}["{clean(name)}"]')
     for f in own:
@@ -370,6 +375,29 @@ def generate(root, title, depth, exclude):
     return outputs
 
 
+def read_normalized(path):
+    """Text souboru s konci radku LF (pracovni kopie na Windows muze mit CRLF)."""
+    return path.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
+
+
+def stored_title(out):
+    """Nadpis ulozene mapy (index.json), nebo None. Jmeno slozky s repozitarem se na kazdem stroji
+    muze lisit; bez --title se proto drzi nadpis, se kterym byla mapa vytvorena."""
+    try:
+        title = json.loads(read_normalized(out / "index.json")).get("title")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return title if isinstance(title, str) and title else None
+
+
+def stale_outputs(out, outputs):
+    """Jmena souboru mapy, ktere chybi nebo se lisi od `outputs` (konce radku se nepocitaji), a soubory navic."""
+    stale = [name for name, content in outputs.items()
+             if not (out / name).is_file() or read_normalized(out / name) != content]
+    extra = sorted(p.name for p in out.glob("*.md") if p.name not in outputs) if out.exists() else []
+    return stale + extra
+
+
 def main():
     parser = argparse.ArgumentParser(description="Generator mapy kodu (Mermaid)")
     parser.add_argument("--root", default=".")
@@ -396,14 +424,12 @@ def main():
         print(f"Lint hlavicek a zavislosti: {len(errors)} chyb, {len(warnings)} varovani.")
         sys.exit(1 if errors else 0)
 
-    outputs = generate(root, args.title or root.name, args.depth, exclude)
+    outputs = generate(root, args.title or stored_title(out) or root.name, args.depth, exclude)
 
     if args.check:
-        stale = [name for name, content in outputs.items()
-                 if not (out / name).exists() or (out / name).read_text(encoding="utf-8") != content]
-        extra = [p.name for p in out.glob("*.md") if p.name not in outputs] if out.exists() else []
-        if stale or extra:
-            print("Mapa kodu je zastarala:", ", ".join(stale + extra))
+        stale = stale_outputs(out, outputs)
+        if stale:
+            print("Mapa kodu je zastarala:", ", ".join(stale))
             print("Oprava: python3 tools/codemap.py --root", root)
             sys.exit(1)
         print("Mapa kodu odpovida kodu.")
@@ -414,7 +440,7 @@ def main():
         if old.name not in outputs:
             old.unlink()  # mapa komponenty, ktera uz neexistuje
     for name, content in outputs.items():
-        (out / name).write_text(content, encoding="utf-8")
+        (out / name).write_text(content, encoding="utf-8", newline="\n")
     print(f"Mapa kodu zapsana do {out} ({len(outputs) - 2} diagramu).")
 
 

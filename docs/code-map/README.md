@@ -4,12 +4,18 @@ Generováno nástrojem `tools/codemap.py` z `ithaca-lib`; ručně neupravovat.
 
 Diagramy jsou v Mermaidu. Velké plátno s posunem a přiblížením nabízí orchestrátor (záložka Mapa kódu).
 
-Souborů: 437, komponent: 61, vazeb: 1101.
+Souborů: 466, komponent: 67, vazeb: 1189.
 
 - [Přehled komponent](overview.md)
+- [apssh-python](apssh-python.md)
+- [apssh-python-tests](apssh-python-tests.md)
 - [apssh-tests](apssh-tests.md)
+- [apssh_c](apssh_c.md)
+- [apssh_c-tests](apssh_c-tests.md)
 - [apssh_codec](apssh_codec.md)
 - [apssh_codec-tests](apssh_codec-tests.md)
+- [apssh_control](apssh_control.md)
+- [apssh_control-tests](apssh_control-tests.md)
 - [apssh_events](apssh_events.md)
 - [apssh_events-tests](apssh_events-tests.md)
 - [apssh_identity](apssh_identity.md)

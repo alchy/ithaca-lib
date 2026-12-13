@@ -1,10 +1,11 @@
-# Jadro protokolu apssh bez I/O (jen s ITHACA_LIB_WITH_APSSH): ctyri komponenty, kazda vlastni cil.
+# Jadro protokolu apssh bez I/O (jen s ITHACA_LIB_WITH_APSSH): pet komponent, kazda vlastni cil.
 # Zavislosti vedou jen dolu (docs/layers.json, docs/apssh/design.md A1 a A11):
 #
 #   ithaca::apssh_codec     prisne deterministicke CBOR, hex, UTF-8          <- core
 #   ithaca::apssh_events    katalog a koder udalosti logu                    <- core (log), apssh_codec
 #   ithaca::apssh_secure    L2: Noise NK / NN, ramce, obaly, otisky, obaleni <- crypto, apssh_codec, apssh_events
 #   ithaca::apssh_identity  L4: seznam zarizeni, pravidla prijeti            <- apssh_secure a vse pod nim
+#   ithaca::apssh_control   L5: ridici zpravy, automaty zarizeni a relay     <- apssh_identity a vse pod nim
 #
 # Zadna z komponent nema sokety, vlakna ani hodiny. Stranky: docs/api/apssh_*.md.
 if(ITHACA_LIB_WITH_APSSH)
@@ -58,4 +59,65 @@ if(ITHACA_LIB_WITH_APSSH)
     target_link_libraries(ithaca_apssh_identity
         PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure
         PRIVATE ithaca::apssh_codec ithaca::apssh_events)
+
+    # --- apssh_control (L5, ridici spojeni bez I/O) ---------------------------------------------
+    add_library(ithaca_apssh_control STATIC
+        control/common.cpp
+        control/control_client.cpp
+        control/control_server.cpp
+        control/messages.cpp)
+    add_library(ithaca::apssh_control ALIAS ithaca_apssh_control)
+    ithaca_target_defaults(ithaca_apssh_control)
+    target_compile_features(ithaca_apssh_control PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_apssh_control
+        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_codec ithaca::apssh_events ithaca::apssh_secure
+                ithaca::apssh_identity)
+
+    # --- apssh_c: ploche C API a sdilena knihovna `apssh` ---------------------------------------
+    # Jediny sdileny cil knihovny (apssh.dll / libapssh.so / libapssh.dylib); nad nim stoji balicek
+    # Pythonu python/apssh (cffi). Exportuji se jen funkce z include/ithaca/apssh/apssh_c.h:
+    #   Windows  - __declspec(dllexport) z makra APSSH_API (zadny soubor .def),
+    #   Linux    - skryta viditelnost, --exclude-libs,ALL a seznam exportu linkeru (jen apssh_*),
+    #   macOS    - skryta viditelnost + seznam exportu "_apssh_*".
+    # Staticke cile jsou prelozene jako kod nezavisly na umisteni (ITHACA_LIB_POSITION_INDEPENDENT_CODE).
+    add_library(ithaca_apssh_shared SHARED
+        c_api/apssh_c.cpp
+        c_api/json_values.cpp)
+    add_library(ithaca::apssh_shared ALIAS ithaca_apssh_shared)
+    ithaca_target_defaults(ithaca_apssh_shared)
+    target_compile_features(ithaca_apssh_shared PRIVATE cxx_std_20)
+    target_compile_definitions(ithaca_apssh_shared PRIVATE APSSH_BUILDING_SHARED)
+    target_include_directories(ithaca_apssh_shared PUBLIC "${ITHACA_LIB_SOURCE_DIR}/include")
+    set_target_properties(ithaca_apssh_shared PROPERTIES
+        OUTPUT_NAME apssh
+        C_VISIBILITY_PRESET hidden
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+        # Jedno misto pro vsechny generatory: testy Pythonu knihovnu hledaji tady.
+        RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh"
+        LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh"
+        ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh")
+    target_link_libraries(ithaca_apssh_shared
+        PRIVATE ithaca::apssh_control ithaca::apssh_identity ithaca::apssh_secure ithaca::apssh_events
+                ithaca::apssh_codec ithaca::crypto ithaca::core ithaca::json)
+    if(APPLE)
+        target_link_options(ithaca_apssh_shared PRIVATE "LINKER:-exported_symbol,_apssh_*")
+    elseif(UNIX)
+        # Seznam exportu pro linker: ven jdou jen apssh_* (i slabe symboly sablon std zustanou uvnitr).
+        set(_apssh_exports "${CMAKE_CURRENT_BINARY_DIR}/apssh_exports.map")
+        file(WRITE "${_apssh_exports}" "{ global: apssh_*; local: *; };\n")
+        target_link_options(ithaca_apssh_shared PRIVATE
+            "LINKER:--exclude-libs,ALL" "LINKER:--version-script=${_apssh_exports}")
+        set_property(TARGET ithaca_apssh_shared APPEND PROPERTY LINK_DEPENDS "${_apssh_exports}")
+    endif()
+
+    # Instalace sdilene knihovny a hlavicky C API: cmake --install <build> --component apssh
+    # (mimo vychozi instalaci, aby se nepridavala do instalace aplikace nad knihovnou).
+    include(GNUInstallDirs)
+    install(TARGETS ithaca_apssh_shared EXCLUDE_FROM_ALL COMPONENT apssh
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+    install(FILES "${ITHACA_LIB_SOURCE_DIR}/include/ithaca/apssh/apssh_c.h" EXCLUDE_FROM_ALL COMPONENT apssh
+        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/ithaca/apssh")
 endif()

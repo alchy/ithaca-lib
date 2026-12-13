@@ -6,17 +6,17 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_audio_tests["audio-tests"]
-        n_tests_audio_test_adapter_cpp["<b>test_adapter.cpp</b><br/>SilentSource<br/>render()<br/>NullSink<br/>silentRender()<br/>Reports<br/>collectReport()<br/>validSpec()"]:::c14
-        n_tests_audio_test_device_cpp["<b>test_device.cpp</b><br/>kDeadline()<br/>SilenceProbe<br/>render()<br/>reset()<br/>waitForBlocks()<br/>probeRender()<br/>main()<br/>context()"]:::c14
-        n_tests_audio_test_hw_audio_c_c["<b>test_hw_audio_c.c</b><br/>silent_render()<br/>main()"]:::c14
+        n_tests_audio_test_adapter_cpp["<b>test_adapter.cpp</b><br/>SilentSource<br/>render()<br/>NullSink<br/>silentRender()<br/>Reports<br/>collectReport()<br/>validSpec()"]:::c20
+        n_tests_audio_test_device_cpp["<b>test_device.cpp</b><br/>kDeadline()<br/>SilenceProbe<br/>render()<br/>reset()<br/>waitForBlocks()<br/>probeRender()<br/>main()<br/>context()"]:::c20
+        n_tests_audio_test_hw_audio_c_c["<b>test_hw_audio_c.c</b><br/>silent_render()<br/>main()"]:::c20
     end
     subgraph n_sg_audio["audio"]
-        n_include_ithaca_audio_audio_factory_h["audio_factory.h"]:::c13
-        n_include_ithaca_audio_hw_audio_h["hw_audio.h"]:::c13
+        n_include_ithaca_audio_audio_factory_h["audio_factory.h"]:::c19
+        n_include_ithaca_audio_hw_audio_h["hw_audio.h"]:::c19
     end
     subgraph n_sg_audio_port["audio_port"]
-        n_include_ithaca_audio_audio_backend_h["audio_backend.h"]:::c15
-        n_include_ithaca_audio_audio_capture_h["audio_capture.h"]:::c15
+        n_include_ithaca_audio_audio_backend_h["audio_backend.h"]:::c21
+        n_include_ithaca_audio_audio_capture_h["audio_capture.h"]:::c21
     end
     n_tests_audio_test_adapter_cpp --> n_include_ithaca_audio_audio_backend_h
     n_tests_audio_test_adapter_cpp --> n_include_ithaca_audio_audio_capture_h
@@ -87,6 +87,12 @@ flowchart LR
     classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

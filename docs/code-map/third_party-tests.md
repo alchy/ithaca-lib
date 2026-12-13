@@ -6,13 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_third_party_tests["third_party-tests"]
-        n_tests_third_party_test_eigen_cpp["<b>test_eigen.cpp</b><br/>b()"]:::c47
-        n_tests_third_party_test_gui_window_cpp["<b>test_gui_window.cpp</b><br/>requestOpenGl33Core()<br/>createHiddenWindow()<br/>canOpenWindow()<br/>main()<br/>context()"]:::c47
-        n_tests_third_party_test_json_cpp["<b>test_json.cpp</b>"]:::c47
-        n_tests_third_party_test_miniaudio_cpp["<b>test_miniaudio.cpp</b>"]:::c47
-        n_tests_third_party_test_pocketfft_cpp["<b>test_pocketfft.cpp</b><br/>signal()<br/>spectrum()"]:::c47
-        n_tests_third_party_test_rtmidi_cpp["<b>test_rtmidi.cpp</b>"]:::c47
-        n_tests_third_party_test_stb_cpp["<b>test_stb.cpp</b><br/>appendToVector()<br/>pixels()<br/>round_trip()"]:::c47
+        n_tests_third_party_test_eigen_cpp["<b>test_eigen.cpp</b><br/>b()"]:::c53
+        n_tests_third_party_test_gui_window_cpp["<b>test_gui_window.cpp</b><br/>requestOpenGl33Core()<br/>createHiddenWindow()<br/>canOpenWindow()<br/>main()<br/>context()"]:::c53
+        n_tests_third_party_test_json_cpp["<b>test_json.cpp</b>"]:::c53
+        n_tests_third_party_test_miniaudio_cpp["<b>test_miniaudio.cpp</b>"]:::c53
+        n_tests_third_party_test_pocketfft_cpp["<b>test_pocketfft.cpp</b><br/>signal()<br/>spectrum()"]:::c53
+        n_tests_third_party_test_rtmidi_cpp["<b>test_rtmidi.cpp</b>"]:::c53
+        n_tests_third_party_test_stb_cpp["<b>test_stb.cpp</b><br/>appendToVector()<br/>pixels()<br/>round_trip()"]:::c53
     end
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -75,6 +75,12 @@ flowchart LR
     classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

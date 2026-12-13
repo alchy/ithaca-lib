@@ -6,70 +6,86 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_aead_h["<b>aead.h</b><br/>AeadAlgorithm"]:::c20
-        n_include_ithaca_crypto_device_keys_h["<b>device_keys.h</b><br/>DeviceKeys<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>keyAgreementPublicKey()"]:::c20
-        n_include_ithaca_crypto_hash_h["<b>hash.h</b><br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()"]:::c20
-        n_include_ithaca_crypto_p256_h["<b>p256.h</b><br/>P256KeyPair<br/>p256GenerateKeyPair()<br/>p256KeyPairFromPrivateKey()<br/>p256ParsePublicKey()<br/>p256Sign()<br/>p256Verify()<br/>p256SharedSecret()"]:::c20
-        n_include_ithaca_crypto_random_h["<b>random.h</b><br/>randomBytes()<br/>randomSecret()"]:::c20
-        n_include_ithaca_crypto_secret_bytes_h["<b>secret_bytes.h</b><br/>secureZero()<br/>constantTimeEqual()<br/>SecretBytes<br/>SecretBytes()<br/>clone()<br/>wipe()"]:::c20
-        n_include_ithaca_crypto_software_device_keys_h["<b>software_device_keys.h</b><br/>SoftwareDeviceKeys<br/>generate()<br/>fromSeed()<br/>fromSerialized()<br/>serializeForTests()<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>… +1"]:::c20
-        n_include_ithaca_crypto_x25519_h["<b>x25519.h</b><br/>X25519KeyPair<br/>x25519GenerateKeyPair()<br/>x25519KeyPairFromPrivateKey()<br/>x25519SharedSecret()"]:::c20
-        n_src_crypto_aead_cpp["<b>aead.cpp</b><br/>AeadParameters<br/>parametersOf()<br/>checkSizes()<br/>okStatus()<br/>output()"]:::c20
-        n_src_crypto_hash_cpp["<b>hash.cpp</b><br/>output()<br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>deriveBytes()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()"]:::c20
-        n_src_crypto_mbedtls_ithaca_mbedtls_config_h["<b>ithaca_mbedtls_config.h</b>"]:::c20
-        n_src_crypto_p256_cpp["<b>p256.cpp</b><br/>hasUncompressedShape()<br/>detail::importKey()<br/>exportPublicKey()<br/>p256GenerateKeyPair()<br/>p256KeyPairFromPrivateKey()<br/>p256ParsePublicKey()<br/>p256Sign()<br/>p256Verify()<br/>… +3"]:::c20
-        n_src_crypto_psa_support_cpp["<b>psa_support.cpp</b><br/>psaMutex()<br/>psaError()<br/>makeError()<br/>psa_import_key()<br/>inputPointer()"]:::c20
-        n_src_crypto_psa_support_h["<b>psa_support.h</b><br/>PsaSession<br/>psaError()<br/>PsaKey<br/>inputPointer()"]:::c20
-        n_src_crypto_random_cpp["<b>random.cpp</b><br/>randomBytes()<br/>okStatus()<br/>randomSecret()<br/>secret()"]:::c20
-        n_src_crypto_secret_bytes_cpp["<b>secret_bytes.cpp</b><br/>secureZero()<br/>constantTimeEqual()<br/>data_()<br/>SecretBytes::wipe()"]:::c20
-        n_src_crypto_software_device_keys_cpp["<b>software_device_keys.cpp</b><br/>deriveKeyPair()<br/>info()<br/>makeError()<br/>SoftwareDeviceKeys::generate()<br/>SoftwareDeviceKeys::fromSeed()<br/>SoftwareDeviceKeys::fromSerialized()<br/>SoftwareDeviceKeys::serializeForTests()<br/>serialized()<br/>… +4"]:::c20
-        n_src_crypto_x25519_cpp["<b>x25519.cpp</b><br/>exportPublicKey()<br/>x25519GenerateKeyPair()<br/>x25519KeyPairFromPrivateKey()<br/>x25519SharedSecret()<br/>secret()"]:::c20
+        n_include_ithaca_crypto_aead_h["<b>aead.h</b><br/>AeadAlgorithm"]:::c26
+        n_include_ithaca_crypto_device_keys_h["<b>device_keys.h</b><br/>DeviceKeys<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>keyAgreementPublicKey()"]:::c26
+        n_include_ithaca_crypto_hash_h["<b>hash.h</b><br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()"]:::c26
+        n_include_ithaca_crypto_p256_h["<b>p256.h</b><br/>P256KeyPair<br/>p256GenerateKeyPair()<br/>p256KeyPairFromPrivateKey()<br/>p256ParsePublicKey()<br/>p256Sign()<br/>p256Verify()<br/>p256SharedSecret()"]:::c26
+        n_include_ithaca_crypto_random_h["<b>random.h</b><br/>randomBytes()<br/>randomSecret()"]:::c26
+        n_include_ithaca_crypto_secret_bytes_h["<b>secret_bytes.h</b><br/>secureZero()<br/>constantTimeEqual()<br/>SecretBytes<br/>SecretBytes()<br/>clone()<br/>wipe()"]:::c26
+        n_include_ithaca_crypto_software_device_keys_h["<b>software_device_keys.h</b><br/>SoftwareDeviceKeys<br/>generate()<br/>fromSeed()<br/>fromSerialized()<br/>serializeForTests()<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>… +1"]:::c26
+        n_include_ithaca_crypto_x25519_h["<b>x25519.h</b><br/>X25519KeyPair<br/>x25519GenerateKeyPair()<br/>x25519KeyPairFromPrivateKey()<br/>x25519SharedSecret()"]:::c26
+        n_src_crypto_aead_cpp["<b>aead.cpp</b><br/>AeadParameters<br/>parametersOf()<br/>checkSizes()<br/>okStatus()<br/>output()"]:::c26
+        n_src_crypto_hash_cpp["<b>hash.cpp</b><br/>output()<br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>deriveBytes()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()"]:::c26
+        n_src_crypto_mbedtls_ithaca_mbedtls_config_h["<b>ithaca_mbedtls_config.h</b>"]:::c26
+        n_src_crypto_p256_cpp["<b>p256.cpp</b><br/>hasUncompressedShape()<br/>detail::importKey()<br/>exportPublicKey()<br/>p256GenerateKeyPair()<br/>p256KeyPairFromPrivateKey()<br/>p256ParsePublicKey()<br/>p256Sign()<br/>p256Verify()<br/>… +3"]:::c26
+        n_src_crypto_psa_support_cpp["<b>psa_support.cpp</b><br/>psaMutex()<br/>psaError()<br/>makeError()<br/>psa_import_key()<br/>inputPointer()"]:::c26
+        n_src_crypto_psa_support_h["<b>psa_support.h</b><br/>PsaSession<br/>psaError()<br/>PsaKey<br/>inputPointer()"]:::c26
+        n_src_crypto_random_cpp["<b>random.cpp</b><br/>randomBytes()<br/>okStatus()<br/>randomSecret()<br/>secret()"]:::c26
+        n_src_crypto_secret_bytes_cpp["<b>secret_bytes.cpp</b><br/>secureZero()<br/>constantTimeEqual()<br/>data_()<br/>SecretBytes::wipe()"]:::c26
+        n_src_crypto_software_device_keys_cpp["<b>software_device_keys.cpp</b><br/>deriveKeyPair()<br/>info()<br/>makeError()<br/>SoftwareDeviceKeys::generate()<br/>SoftwareDeviceKeys::fromSeed()<br/>SoftwareDeviceKeys::fromSerialized()<br/>SoftwareDeviceKeys::serializeForTests()<br/>serialized()<br/>… +4"]:::c26
+        n_src_crypto_x25519_cpp["<b>x25519.cpp</b><br/>exportPublicKey()<br/>x25519GenerateKeyPair()<br/>x25519KeyPairFromPrivateKey()<br/>x25519SharedSecret()<br/>secret()"]:::c26
     end
     subgraph n_sg_apssh_tests["apssh-tests"]
-        n_tests_apssh_support_apssh_test_util_h["apssh_test_util.h"]:::c0
+        n_tests_apssh_support_apssh_test_util_h["apssh_test_util.h"]:::c2
+    end
+    subgraph n_sg_apssh_c["apssh_c"]
+        n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c3
+    end
+    subgraph n_sg_apssh_control["apssh_control"]
+        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c7
+        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c7
+        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c7
+    end
+    subgraph n_sg_apssh_control_tests["apssh_control-tests"]
+        n_tests_apssh_control_example_apssh_control_cpp["example_apssh_control.cpp"]:::c8
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c5
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c11
     end
     subgraph n_sg_apssh_identity_tests["apssh_identity-tests"]
-        n_tests_apssh_identity_example_apssh_identity_cpp["example_apssh_identity.cpp"]:::c6
-        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c6
+        n_tests_apssh_identity_example_apssh_identity_cpp["example_apssh_identity.cpp"]:::c12
+        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c12
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c7
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c7
-        n_include_ithaca_apssh_secure_device_list_port_h["device_list_port.h"]:::c7
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c7
-        n_include_ithaca_apssh_secure_noise_h["noise.h"]:::c7
-        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c7
-        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c7
-        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c7
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c7
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c7
-        n_src_apssh_secure_channel_support_h["channel_support.h"]:::c7
-        n_src_apssh_secure_noise_cpp["noise.cpp"]:::c7
-        n_src_apssh_secure_random_source_cpp["random_source.cpp"]:::c7
-        n_src_apssh_secure_secret_wrap_cpp["secret_wrap.cpp"]:::c7
+        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c13
+        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c13
+        n_include_ithaca_apssh_secure_device_list_port_h["device_list_port.h"]:::c13
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c13
+        n_include_ithaca_apssh_secure_noise_h["noise.h"]:::c13
+        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c13
+        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c13
+        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c13
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c13
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c13
+        n_src_apssh_secure_channel_support_h["channel_support.h"]:::c13
+        n_src_apssh_secure_noise_cpp["noise.cpp"]:::c13
+        n_src_apssh_secure_random_source_cpp["random_source.cpp"]:::c13
+        n_src_apssh_secure_secret_wrap_cpp["secret_wrap.cpp"]:::c13
     end
     subgraph n_sg_apssh_secure_tests["apssh_secure-tests"]
-        n_tests_apssh_secure_example_apssh_secure_cpp["example_apssh_secure.cpp"]:::c8
-        n_tests_apssh_secure_test_fingerprint_cpp["test_fingerprint.cpp"]:::c8
-        n_tests_apssh_secure_test_relay_channel_cpp["test_relay_channel.cpp"]:::c8
-        n_tests_apssh_secure_test_secret_wrap_cpp["test_secret_wrap.cpp"]:::c8
+        n_tests_apssh_secure_example_apssh_secure_cpp["example_apssh_secure.cpp"]:::c14
+        n_tests_apssh_secure_test_fingerprint_cpp["test_fingerprint.cpp"]:::c14
+        n_tests_apssh_secure_test_relay_channel_cpp["test_relay_channel.cpp"]:::c14
+        n_tests_apssh_secure_test_secret_wrap_cpp["test_secret_wrap.cpp"]:::c14
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c18
+        n_include_ithaca_core_result_h["result.h"]:::c24
     end
     subgraph n_sg_crypto_tests["crypto-tests"]
-        n_tests_crypto_crypto_test_util_h["crypto_test_util.h"]:::c21
-        n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c21
-        n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c21
-        n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c21
-        n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c21
-        n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c21
-        n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c21
-        n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c21
+        n_tests_crypto_crypto_test_util_h["crypto_test_util.h"]:::c27
+        n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c27
+        n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c27
+        n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c27
+        n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c27
+        n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c27
+        n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c27
+        n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c27
     end
+    n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_crypto_device_keys_h
+    n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_crypto_x25519_h
+    n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_crypto_hash_h
+    n_include_ithaca_apssh_control_messages_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_crypto_hash_h
     n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_apssh_secure_auth_frame_h --> n_include_ithaca_crypto_p256_h
@@ -107,6 +123,8 @@ flowchart LR
     n_include_ithaca_crypto_software_device_keys_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_x25519_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_x25519_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_crypto_software_device_keys_h
+    n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_crypto_x25519_h
     n_src_apssh_secure_channel_support_h --> n_include_ithaca_crypto_device_keys_h
     n_src_apssh_secure_channel_support_h --> n_include_ithaca_crypto_secret_bytes_h
     n_src_apssh_secure_channel_support_h --> n_include_ithaca_crypto_x25519_h
@@ -131,6 +149,8 @@ flowchart LR
     n_src_crypto_software_device_keys_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_src_crypto_x25519_cpp --> n_include_ithaca_crypto_x25519_h
     n_src_crypto_x25519_cpp --> n_src_crypto_psa_support_h
+    n_tests_apssh_control_example_apssh_control_cpp --> n_include_ithaca_crypto_software_device_keys_h
+    n_tests_apssh_control_example_apssh_control_cpp --> n_include_ithaca_crypto_x25519_h
     n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_apssh_identity_test_device_list_cpp --> n_include_ithaca_crypto_p256_h
@@ -219,6 +239,12 @@ flowchart LR
     classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

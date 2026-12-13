@@ -158,7 +158,7 @@ std::vector<std::vector<uint8_t>> RelayChannelClient::takeMessages() { return st
 
 Status RelayChannelClient::checkTimeout(uint64_t now_ms) {
     if (state_ == ChannelState::Handshake && now_ms > deadline_ms_) {
-        return fail(HandshakeFailure::Closed, ErrorCode::Timeout, "peer was not verified within 30 seconds");
+        return fail(HandshakeFailure::Timeout, ErrorCode::Timeout, "peer was not verified within 30 seconds");
     }
     return okStatus();
 }
@@ -303,7 +303,7 @@ std::vector<std::vector<uint8_t>> RelayChannelServer::takeMessages() { return st
 
 Status RelayChannelServer::checkTimeout(uint64_t now_ms) {
     if (state_ == ChannelState::Handshake && now_ms > deadline_ms_) {
-        return fail(HandshakeFailure::Closed, ErrorCode::Timeout, "device was not verified within 30 seconds");
+        return fail(HandshakeFailure::Timeout, ErrorCode::Timeout, "device was not verified within 30 seconds");
     }
     return okStatus();
 }

@@ -67,6 +67,10 @@ if(_lint_python)
         COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/tools/codemap.py"
                 --root "${ITHACA_LIB_SOURCE_DIR}" --lint --layers "${ITHACA_LIB_SOURCE_DIR}/docs/layers.json")
     set_tests_properties(test_layers PROPERTIES TIMEOUT 120)
+    # Testy samotneho nastroje (poradi nezavisle na systemu, kontrola bez ohledu na konce radku).
+    add_test(NAME test_codemap
+        COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/tools/tests/test_codemap.py")
+    set_tests_properties(test_codemap PROPERTIES TIMEOUT 120)
 else()
     message(WARNING "ithaca-lib: python3 nenalezen, test_layers (lint hlavicek a vrstev) se nespusti.")
 endif()

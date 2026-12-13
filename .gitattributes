@@ -6,3 +6,6 @@ docs/protocols/apssh-* text eol=lf
 
 # skripty pro shell musi mit LF i v pracovni kopii na Windows (kopie na Linux, WSL)
 *.sh text eol=lf
+
+# mapa kodu se generuje a porovnava (codemap.py --check) - vzdy LF, stejne na Windows i Linuxu
+docs/code-map/** text eol=lf

@@ -1,0 +1,975 @@
+// @component apssh_control
+// @purpose   Implementace ControlClient: hello a pending, parovani odpovedi, registrace, pridani zarizeni z obou stran, spojeni, keepalive.
+// @depends   apssh_secure
+// @thread    any
+#include <ithaca/apssh/control/control_client.h>
+
+#include <ithaca/apssh/secure/fingerprint.h>
+#include <ithaca/apssh/secure/secret_wrap.h>
+#include <ithaca/apssh/secure/signatures.h>
+
+#include <algorithm>
+#include <span>
+#include <utility>
+
+namespace ithaca::apssh::control {
+
+namespace {
+
+using events::EventId;
+using events::Field;
+
+Error wrongState(const char* what) { return makeError(ErrorCode::InvalidArgument, std::string("control client: ") + what); }
+
+std::vector<uint8_t> idBytes(const Id16& id) { return std::vector<uint8_t>(id.begin(), id.end()); }
+
+Field emptyId() { return Field::bytes(std::span<const uint8_t>()); }
+
+CloseReason byeCloseReason(ByeReason reason) noexcept {
+    switch (reason) {
+        case ByeReason::Shutdown: return CloseReason::ByeShutdown;
+        case ByeReason::Replaced: return CloseReason::ByeReplaced;
+        case ByeReason::Revoked:  return CloseReason::ByeRevoked;
+        case ByeReason::Invalid:  return CloseReason::ByeInvalid;
+        case ByeReason::Expired:  return CloseReason::ByeExpired;
+    }
+    return CloseReason::ByeInvalid;
+}
+
+const identity::DeviceEntry* findDevice(const identity::DeviceList& list, const DeviceId& device_id) noexcept {
+    for (const identity::DeviceEntry& entry : list.devices) {
+        if (entry.device_id == device_id) return &entry;
+    }
+    return nullptr;
+}
+
+Field userKeyField(const crypto::P256PublicKey& user_public_key) {
+    const Result<secure::Fingerprint> fingerprint = secure::userKeyFingerprint(user_public_key);
+    return fingerprint.ok() ? Field::bytes(fingerprint.value()) : emptyId();
+}
+
+}  // namespace
+
+const char* clientEventName(const ClientEvent& event) noexcept {
+    constexpr const char* kNames[] = {
+        "hello_completed", "operation_failed", "registration_created", "registration_email_confirmed",
+        "registration_expired", "registration_cancelled", "registration_completed", "device_add_created",
+        "device_add_code_ready", "device_add_completed", "device_add_ended", "device_add_requested",
+        "device_add_decided", "device_add_resolved_elsewhere", "device_list_changed", "devices_status_received",
+        "connect_accepted", "incoming_session_received", "connection_closed",
+    };
+    return kNames[event.index()];
+}
+
+ControlClient::~ControlClient() = default;
+
+Result<std::unique_ptr<ControlClient>> ControlClient::create(const Config& config, uint64_t now_ms) {
+    if (config.device_keys == nullptr) return wrongState("device_keys are required");
+    if (!validRealm(config.realm) || !validDeviceInfo(config.device_info)) {
+        return wrongState("realm or device_info is outside the schema");
+    }
+    if (!secure::validProtocolVersions(config.protocol_versions)) return wrongState("protocol_versions are not valid");
+
+    std::unique_ptr<ControlClient> client(new ControlClient());
+    client->config_ = config;
+    client->created_ms_ = now_ms;
+    client->last_received_ms_ = now_ms;
+    client->last_ping_ms_ = now_ms;
+
+    if (config.account.has_value()) {
+        const ClientAccount& account = *config.account;
+        identity::Account known;
+        known.user_public_key = account.user_public_key;
+        known.user_id = account.user_id;
+        known.realm = config.realm;
+        client->keeper_ = std::make_unique<identity::DeviceListKeeper>(known, config.logger);
+        const Result<identity::ListVerdict> verdict = client->keeper_->accept(account.signed_device_list, identity::ListSource::Local);
+        if (!verdict.ok()) return verdict.error();
+        if (verdict.value() != identity::ListVerdict::Accepted) return wrongState("held device list of the account is not valid");
+        client->had_account_ = true;
+        client->user_id_ = account.user_id;
+        client->user_public_key_ = account.user_public_key;
+        client->wrapped_user_key_ = account.wrapped_user_key;
+    }
+
+    secure::RelayChannelClient::Config channel;
+    channel.service_key = config.service_key;
+    channel.device_keys = config.device_keys;
+    channel.random = config.random;
+    channel.logger = config.logger;
+    Result<std::unique_ptr<secure::RelayChannelClient>> created = secure::RelayChannelClient::create(channel, now_ms);
+    if (!created.ok()) return created.error();
+    client->channel_ = created.take();
+    client->collectOutput();
+    return client;
+}
+
+const DeviceId& ControlClient::deviceId() const noexcept { return channel_->deviceId(); }
+
+// ---- Pomocne ---------------------------------------------------------------------------------------
+
+void ControlClient::emit(ClientEvent event) { events_.push_back(std::move(event)); }
+
+void ControlClient::log(EventId id, std::initializer_list<Field> fields) {
+    if (config_.logger != nullptr) (void)events::writeEvent(*config_.logger, id, fields);
+}
+
+void ControlClient::collectOutput() {
+    std::vector<uint8_t> bytes = channel_->takeOutput();
+    output_.insert(output_.end(), bytes.begin(), bytes.end());
+}
+
+std::vector<uint8_t> ControlClient::takeOutput() { return std::exchange(output_, {}); }
+std::vector<ClientEvent> ControlClient::takeEvents() { return std::exchange(events_, {}); }
+std::vector<WireMessage> ControlClient::takeWireMessages() { return std::exchange(wire_, {}); }
+
+void ControlClient::sendPlain(const Result<std::vector<uint8_t>>& plaintext) {
+    if (!plaintext.ok() || channel_->state() != secure::ChannelState::Open) return;
+    if (config_.record_messages) wire_.push_back({true, plaintext.value()});
+    (void)channel_->sendMessage(plaintext.value());
+    collectOutput();
+}
+
+Result<uint32_t> ControlClient::sendRequest(RequestBody body, std::vector<uint8_t> id, uint64_t now_ms) {
+    (void)now_ms;
+    Request request;
+    request.request_id = next_request_id_;
+    request.body = std::move(body);
+    const Result<std::vector<uint8_t>> encoded = encodeRequest(request);
+    if (!encoded.ok()) return encoded.error();
+    ++next_request_id_;
+    requests_[request.request_id] = OutstandingRequest{requestType(request.body), std::move(id)};
+    sendPlain(encoded);
+    return request.request_id;
+}
+
+void ControlClient::sendErrorReply(uint32_t request_id, ProtocolError code) {
+    sendPlain(encodeError(request_id, ErrorInfo{code, 0}));
+}
+
+void ControlClient::rejectMessage(const char* reason) {
+    log(EventId::ControlMessageRejected, {Field::text(reason)});
+    finish(CloseReason::ProtocolViolation, ByeReason::Invalid);
+}
+
+void ControlClient::finish(CloseReason reason, std::optional<ByeReason> bye) {
+    if (state_ == State::Closed) return;
+    if (bye.has_value()) sendPlain(encodeNotification(Bye{*bye}));
+    channel_->transportClosed();
+    state_ = State::Closed;
+    close_reason_ = reason;
+    requests_.clear();
+    emit(ConnectionClosed{reason});
+}
+
+Status ControlClient::requireReady(bool registered) const {
+    if (state_ != State::Ready) return wrongState("hello has not completed");
+    if (registered && (!registered_ || keeper_ == nullptr)) return wrongState("device is not registered");
+    if (!registered && registered_) return wrongState("device is already registered");
+    return okStatus();
+}
+
+Hello ControlClient::makeHello() const {
+    Hello hello;
+    hello.realm = config_.realm;
+    hello.protocol_versions = config_.protocol_versions;
+    hello.device_info = config_.device_info;
+    if (keeper_ != nullptr && keeper_->hasList()) hello.device_list = keeper_->signedList();
+    return hello;
+}
+
+Status ControlClient::doSendHello(uint64_t now_ms) {
+    const Result<uint32_t> sent = sendRequest(makeHello(), {}, now_ms);
+    if (!sent.ok()) return sent.error();
+    hello_outstanding_ = true;
+    if (state_ == State::Handshake) state_ = State::Hello;
+    return okStatus();
+}
+
+Status ControlClient::sendHello(uint64_t now_ms) {
+    if (state_ != State::Hello && state_ != State::Ready) return wrongState("connection is not open");
+    if (hello_outstanding_) return wrongState("hello is already on its way");
+    return doSendHello(now_ms);
+}
+
+// ---- Transport -------------------------------------------------------------------------------------
+
+Status ControlClient::receive(ByteView bytes, uint64_t now_ms) {
+    if (state_ == State::Closed) return wrongState("connection is closed");
+    const bool was_handshake = channel_->state() == secure::ChannelState::Handshake;
+    const Status status = channel_->receive(bytes, now_ms);
+    collectOutput();
+    if (was_handshake && channel_->state() == secure::ChannelState::Open) {
+        last_received_ms_ = now_ms;
+        last_ping_ms_ = now_ms;
+        const Status hello = doSendHello(now_ms);
+        if (!hello.ok()) {
+            finish(CloseReason::Local, std::nullopt);
+            return hello;
+        }
+    }
+    for (const std::vector<uint8_t>& message : channel_->takeMessages()) {
+        if (state_ == State::Closed) break;
+        last_received_ms_ = now_ms;
+        if (config_.record_messages) wire_.push_back({false, message});
+        handleMessage(message, now_ms);
+    }
+    if (!status.ok() && state_ != State::Closed) {
+        CloseReason reason = CloseReason::ProtocolViolation;
+        if (was_handshake) {
+            reason = CloseReason::HandshakeFailed;
+        } else if (channel_->failure() == secure::HandshakeFailure::DecryptFailed) {
+            reason = CloseReason::DecryptFailed;
+        }
+        finish(reason, std::nullopt);
+    }
+    return status;
+}
+
+void ControlClient::tick(uint64_t now_ms) {
+    if (state_ == State::Closed) return;
+    if (state_ == State::Handshake) {
+        if (!channel_->checkTimeout(now_ms).ok()) finish(CloseReason::HandshakeFailed, std::nullopt);
+        return;
+    }
+    if (now_ms - last_received_ms_ >= config_.timing.keepalive_timeout_ms && now_ms >= last_received_ms_) {
+        finish(CloseReason::KeepaliveTimeout, std::nullopt);
+        return;
+    }
+    if (now_ms >= last_ping_ms_ && now_ms - last_ping_ms_ >= config_.timing.ping_interval_ms) {
+        last_ping_ms_ = now_ms;
+        (void)sendRequest(Ping{}, {}, now_ms);
+    }
+}
+
+uint64_t ControlClient::nextWakeMs() const noexcept {
+    if (state_ == State::Closed) return 0;
+    if (state_ == State::Handshake) return created_ms_ + secure::kHandshakeTimeoutMs + 1;
+    return std::min(last_ping_ms_ + config_.timing.ping_interval_ms, last_received_ms_ + config_.timing.keepalive_timeout_ms);
+}
+
+void ControlClient::transportClosed(CloseReason reason) {
+    if (state_ == State::Closed) return;
+    const bool handshake = state_ == State::Handshake;
+    channel_->transportClosed();   // v handshaku zapise relay_handshake_failed (closed)
+    state_ = State::Closed;
+    close_reason_ = handshake ? CloseReason::HandshakeFailed : reason;
+    requests_.clear();
+    emit(ConnectionClosed{close_reason_});
+}
+
+void ControlClient::close() { finish(CloseReason::Local, ByeReason::Shutdown); }
+
+// ---- Prijem zprav ----------------------------------------------------------------------------------
+
+void ControlClient::handleMessage(ByteView plaintext, uint64_t now_ms) {
+    const DecodedMessage message = decodeMessage(plaintext);
+    if (message.failure != DecodeFailure::None) {
+        if (message.kind == MessageKind::Request && message.request_id.has_value() &&
+            message.failure != DecodeFailure::TooLarge) {
+            sendErrorReply(*message.request_id, message.failure == DecodeFailure::UnknownType ? ProtocolError::UnknownType
+                                                                                              : ProtocolError::Invalid);
+            return;
+        }
+        rejectMessage(message.failure == DecodeFailure::TooLarge
+                          ? "too_large"
+                          : (message.failure == DecodeFailure::UnknownType ? "unknown_type" : "invalid"));
+        return;
+    }
+    switch (*message.kind) {
+        case MessageKind::Request:
+            // Relay posila jako pozadavek jen `ping`.
+            if (std::holds_alternative<Ping>(message.request.body)) {
+                sendPlain(encodeResult(message.request.request_id, EmptyResult{}));
+            } else {
+                sendErrorReply(message.request.request_id, ProtocolError::NotAllowed);
+            }
+            break;
+        case MessageKind::Response:
+            handleResponse(message.response, now_ms);
+            break;
+        case MessageKind::Notification:
+            handleNotification(message.notification, now_ms);
+            break;
+    }
+}
+
+void ControlClient::handleResponse(const Response& response, uint64_t now_ms) {
+    const auto found = requests_.find(response.reply_to);
+    if (found == requests_.end()) return rejectMessage("unexpected_reply");
+    const OutstandingRequest request = std::move(found->second);
+    requests_.erase(found);
+    if (request.type == MessageType::Hello) hello_outstanding_ = false;
+    if (response.is_error) return handleError(request, response.error, now_ms);
+    const Result<ResultBody> result = decodeResult(request.type, response.result);
+    if (!result.ok()) return rejectMessage("invalid");
+    handleResult(request, result.value(), now_ms);
+}
+
+void ControlClient::handleResult(const OutstandingRequest& request, const ResultBody& result, uint64_t now_ms) {
+    switch (request.type) {
+        case MessageType::Hello:
+            handleHelloResult(std::get<HelloResult>(result), now_ms);
+            break;
+        case MessageType::Register: {
+            const RegisterResult& created = std::get<RegisterResult>(result);
+            registration_id_ = created.registration_id;
+            registration_step_ = RegistrationStep::WaitingEmail;
+            log(EventId::RegistrationCreated, {Field::bytes(created.registration_id), Field::integer(created.expires_at)});
+            emit(RegistrationCreated{created.registration_id, created.registration_code, created.expires_at});
+            break;
+        }
+        case MessageType::RegisterConfirm: {
+            registration_user_id_ = std::get<RegisterConfirmResult>(result).user_id;
+            log(EventId::RegistrationCodeAccepted, {Field::bytes(registration_id_), Field::text(registration_user_id_)});
+            const Status sent = sendAccountInit(now_ms);
+            if (!sent.ok()) {
+                registration_step_ = RegistrationStep::None;
+                emit(OperationFailed{MessageType::AccountInit, ErrorInfo{ProtocolError::Invalid, 0}, idBytes(registration_id_)});
+            }
+            break;
+        }
+        case MessageType::AccountInit:
+            completeRegistration();
+            break;
+        case MessageType::RegisterCancel:
+            log(EventId::RegistrationCancelled, {Field::bytes(registration_id_)});
+            registration_step_ = RegistrationStep::None;
+            emit(RegistrationCancelled{registration_id_});
+            break;
+        case MessageType::DeviceAddRequest: {
+            const DeviceAddRequestResult& created = std::get<DeviceAddRequestResult>(result);
+            pairing_id_ = created.pairing_id;
+            device_add_step_ = DeviceAddStep::WaitingCode;
+            log(EventId::DeviceAddCreated, {Field::bytes(created.pairing_id), Field::integer(created.expires_at)});
+            emit(DeviceAddCreated{created.pairing_id, created.expires_at});
+            break;
+        }
+        case MessageType::DeviceAddConfirm:
+            pairingCodeKnown(std::get<DeviceAddConfirmResult>(result).user_public_key);
+            break;
+        case MessageType::DeviceAddApprove:
+        case MessageType::DeviceAddReject: {
+            Id16 pairing_id{};
+            if (request.id.size() == pairing_id.size()) std::copy(request.id.begin(), request.id.end(), pairing_id.begin());
+            const auto found = approvals_.find(pairing_id);
+            if (found == approvals_.end()) break;
+            const bool approved = request.type == MessageType::DeviceAddApprove;
+            if (approved && adoptList(found->second.signed_list, identity::ListSource::Local)) {
+                emit(DeviceListChanged{keeper_->signedList(), keeper_->list().version});
+            }
+            approvals_.erase(found);
+            emit(DeviceAddDecided{pairing_id, approved});
+            break;
+        }
+        case MessageType::Connect: {
+            const ConnectResult& accepted = std::get<ConnectResult>(result);
+            ConnectAccepted event;
+            if (request.id.size() == event.target_device_id.size()) {
+                std::copy(request.id.begin(), request.id.end(), event.target_device_id.begin());
+            }
+            event.session_id = accepted.session_id;
+            event.session_token = accepted.session_token;
+            event.leg_node = accepted.leg_node;
+            log(EventId::ConnectAccepted,
+                {Field::bytes(accepted.session_id), Field::bytes(event.target_device_id), Field::text(accepted.leg_node)});
+            emit(std::move(event));
+            break;
+        }
+        default:
+            break;   // ping
+    }
+}
+
+void ControlClient::handleError(const OutstandingRequest& request, const ErrorInfo& error, uint64_t now_ms) {
+    const Field code = Field::text(protocolErrorName(error.code));
+    const Field retry = Field::integer(error.retry_after);
+    const bool  retryable = error.code == ProtocolError::BadCode || error.code == ProtocolError::Throttled ||
+                            error.code == ProtocolError::Unavailable || error.code == ProtocolError::PeerOffline;
+    std::vector<uint8_t> id = request.id;
+    switch (request.type) {
+        case MessageType::Hello:
+            log(EventId::HelloFailed, {Field::text(config_.realm), code});
+            break;
+        case MessageType::Register:
+            log(EventId::RegistrationFailed, {emptyId(), Field::text("register"), code, retry});
+            registration_step_ = RegistrationStep::None;
+            break;
+        case MessageType::RegisterConfirm:
+            log(EventId::RegistrationFailed, {Field::bytes(registration_id_), Field::text("confirm"), code, retry});
+            registration_step_ = retryable ? RegistrationStep::WaitingCode : RegistrationStep::None;
+            break;
+        case MessageType::AccountInit:
+            log(EventId::RegistrationFailed, {Field::bytes(registration_id_), Field::text("account_init"), code, retry});
+            registration_step_ = RegistrationStep::None;
+            new_user_private_key_ = crypto::SecretBytes();
+            break;
+        case MessageType::RegisterCancel:
+            registration_step_ = RegistrationStep::None;
+            break;
+        case MessageType::DeviceAddRequest:
+            log(EventId::DeviceAddFailed, {emptyId(), Field::text("request"), code, retry});
+            device_add_step_ = DeviceAddStep::None;
+            break;
+        case MessageType::DeviceAddConfirm:
+            log(EventId::DeviceAddFailed, {Field::bytes(pairing_id_), Field::text("confirm"), code, retry});
+            device_add_step_ = retryable ? DeviceAddStep::WaitingCode : DeviceAddStep::None;
+            break;
+        case MessageType::DeviceAddApprove:
+        case MessageType::DeviceAddReject: {
+            Id16 pairing_id{};
+            if (id.size() == pairing_id.size()) std::copy(id.begin(), id.end(), pairing_id.begin());
+            log(EventId::DeviceAddApproveFailed, {Field::bytes(pairing_id), code});
+            const auto found = approvals_.find(pairing_id);
+            if (found == approvals_.end()) break;
+            Approval& approval = found->second;
+            if (approval.approve && error.code == ProtocolError::StaleList) {
+                // Relay mezitim prijal jinou verzi: podepsat znovu nad seznamem z device_list_update.
+                if (keeper_ != nullptr && keeper_->list().version != approval.based_on_version) {
+                    if (signAndSendApproval(approval, now_ms).ok()) return;
+                } else {
+                    approval.resign_on_update = true;
+                    return;
+                }
+            }
+            if (error.code == ProtocolError::Unavailable || error.code == ProtocolError::Throttled) {
+                approval.decision_sent = false;   // jde zkusit znovu
+            } else {
+                approvals_.erase(found);
+            }
+            break;
+        }
+        case MessageType::Connect:
+            log(EventId::ConnectFailed, {Field::bytes(id), code, retry});
+            break;
+        default:
+            return;   // ping
+    }
+    emit(OperationFailed{request.type, error, std::move(id)});
+}
+
+void ControlClient::handleHelloResult(const HelloResult& result, uint64_t now_ms) {
+    registered_ = result.device_state == DeviceState::Registered;
+    if (registered_) user_id_ = result.user_id;
+    const bool approved_pending = result.pending.has_value() && result.pending->kind == PendingKind::DeviceAdd &&
+                                  result.pending->state == PendingState::Approved;
+    const bool lost = had_account_ && !registered_ && !approved_pending;
+
+    log(EventId::HelloCompleted,
+        {Field::text(config_.realm), Field::text(deviceStateName(result.device_state)), Field::text(result.user_id),
+         Field::integer(result.protocol_version),
+         Field::text(result.pending.has_value() ? pendingKindName(result.pending->kind) : ""),
+         Field::text(result.pending.has_value() ? pendingStateName(result.pending->state) : "")});
+    if (lost) log(EventId::RegistrationLost, {Field::text(config_.realm), Field::text(user_id_)});
+
+    state_ = State::Ready;
+    HelloCompleted event;
+    event.device_state = result.device_state;
+    event.user_id = result.user_id;
+    event.protocol_version = result.protocol_version;
+    event.pending = result.pending;
+    event.registration_lost = lost;
+    emit(std::move(event));
+
+    if (registered_ || !result.pending.has_value()) return;
+    const Pending& pending = *result.pending;
+    if (pending.kind == PendingKind::Registration) {
+        registration_id_ = pending.id;
+        if (pending.state == PendingState::WaitingEmail) {
+            registration_step_ = RegistrationStep::WaitingEmail;
+        } else if (pending.state == PendingState::WaitingCode) {
+            registration_step_ = RegistrationStep::WaitingCode;
+        } else {
+            registration_user_id_ = pending.user_id;
+            if (!sendAccountInit(now_ms).ok()) registration_step_ = RegistrationStep::None;
+        }
+        return;
+    }
+    pairing_id_ = pending.id;
+    pairing_code_confirmed_ = false;
+    pairing_result_.reset();
+    switch (pending.state) {
+        case PendingState::WaitingCode:
+            device_add_step_ = DeviceAddStep::WaitingCode;
+            break;
+        case PendingState::WaitingApproval:
+            pairingCodeKnown(*pending.user_public_key);
+            break;
+        case PendingState::Approved: {
+            pairingCodeKnown(*pending.user_public_key);
+            if (device_add_step_ != DeviceAddStep::WaitingApproval) break;
+            DeviceAddResult approved;
+            approved.pairing_id = pending.id;
+            approved.outcome = DeviceAddOutcome::Approved;
+            approved.device_list = pending.device_list;
+            approved.wrapped_user_key = pending.wrapped_user_key;
+            pairing_result_ = std::move(approved);
+            break;
+        }
+        default:
+            device_add_step_ = DeviceAddStep::WaitingApproval;
+            log(EventId::DeviceAddResultReceived, {Field::bytes(pairing_id_), Field::text("rejected")});
+            endDeviceAdd(DeviceAddEnd::Rejected, "");
+            break;
+    }
+}
+
+void ControlClient::handleNotification(const Notification& notification, uint64_t now_ms) {
+    if (const auto* confirmed = std::get_if<RegisterEmailConfirmed>(&notification)) {
+        if (registration_step_ != RegistrationStep::WaitingEmail || confirmed->registration_id != registration_id_) return;
+        registration_step_ = RegistrationStep::WaitingCode;
+        log(EventId::RegistrationEmailConfirmed, {Field::bytes(registration_id_), Field::integer(confirmed->expires_at)});
+        emit(RegistrationEmailConfirmed{confirmed->registration_id, confirmed->expires_at});
+    } else if (const auto* expired = std::get_if<RegisterExpired>(&notification)) {
+        if (registration_step_ == RegistrationStep::None || expired->registration_id != registration_id_) return;
+        registration_step_ = RegistrationStep::None;
+        new_user_private_key_ = crypto::SecretBytes();
+        log(EventId::RegistrationExpired, {Field::bytes(registration_id_)});
+        emit(RegistrationExpired{expired->registration_id});
+    } else if (const auto* pending = std::get_if<DeviceAddPending>(&notification)) {
+        handleDeviceAddPending(*pending, now_ms);
+    } else if (const auto* result = std::get_if<DeviceAddResult>(&notification)) {
+        handleDeviceAddResult(*result, now_ms);
+    } else if (const auto* resolved = std::get_if<DeviceAddResolved>(&notification)) {
+        approvals_.erase(resolved->pairing_id);
+        log(EventId::DeviceAddResolvedReceived,
+            {Field::bytes(resolved->pairing_id), Field::text(deviceAddOutcomeName(resolved->outcome)),
+             resolved->resolved_by_device_id.has_value() ? Field::bytes(*resolved->resolved_by_device_id) : emptyId()});
+        emit(DeviceAddResolvedElsewhere{resolved->pairing_id, resolved->outcome, resolved->resolved_by_device_id});
+    } else if (const auto* session = std::get_if<IncomingSession>(&notification)) {
+        if (!registered_ || keeper_ == nullptr) return;
+        const char* refusal = nullptr;
+        if (session->from_device_id == deviceId()) {
+            refusal = "self";
+        } else if (findDevice(keeper_->list(), session->from_device_id) == nullptr) {
+            refusal = "unknown_device";
+        } else if (config_.device_info.role == DeviceRole::Client) {
+            refusal = "role_client";
+        }
+        if (refusal != nullptr) {
+            log(EventId::IncomingSessionRefused,
+                {Field::bytes(session->session_id), Field::bytes(session->from_device_id), Field::text(refusal)});
+            return;
+        }
+        log(EventId::IncomingSessionReceived, {Field::bytes(session->session_id), Field::bytes(session->from_device_id),
+                                               Field::text(session->application), Field::text(session->leg_node)});
+        emit(IncomingSessionReceived{session->session_id, session->from_device_id, session->application,
+                                     session->session_token, session->leg_node});
+    } else if (const auto* update = std::get_if<DeviceListUpdate>(&notification)) {
+        handleListUpdate(update->device_list, now_ms);
+    } else if (const auto* status = std::get_if<DevicesStatus>(&notification)) {
+        const size_t online = static_cast<size_t>(
+            std::count_if(status->devices.begin(), status->devices.end(), [](const DeviceStatus& d) { return d.online; }));
+        log(EventId::DevicesStatusReceived, {Field::integer(status->devices.size()), Field::integer(online)});
+        emit(DevicesStatusReceived{status->devices});
+    } else if (const auto* bye = std::get_if<Bye>(&notification)) {
+        finish(byeCloseReason(bye->reason), std::nullopt);
+    }
+}
+
+bool ControlClient::adoptList(const std::vector<uint8_t>& signed_device_list, identity::ListSource source) {
+    if (keeper_ == nullptr) return false;
+    const Result<identity::ListVerdict> verdict = keeper_->accept(signed_device_list, source);
+    return verdict.ok() && verdict.value() == identity::ListVerdict::Accepted;
+}
+
+void ControlClient::handleListUpdate(const std::vector<uint8_t>& signed_device_list, uint64_t now_ms) {
+    if (!registered_ || keeper_ == nullptr) return;
+    if (!adoptList(signed_device_list, identity::ListSource::Relay)) return;
+    emit(DeviceListChanged{keeper_->signedList(), keeper_->list().version});
+    for (auto& [pairing_id, approval] : approvals_) {
+        if (approval.resign_on_update) (void)signAndSendApproval(approval, now_ms);
+    }
+}
+
+// ---- Registrace ------------------------------------------------------------------------------------
+
+Status ControlClient::startRegistration(std::string_view email, uint64_t now_ms) {
+    const Status ready = requireReady(false);
+    if (!ready.ok()) return ready;
+    if (registration_step_ != RegistrationStep::None && registration_step_ != RegistrationStep::WaitingEmail &&
+        registration_step_ != RegistrationStep::WaitingCode) {
+        return wrongState("registration request is in progress");
+    }
+    Register message;
+    message.email = lowercaseEmail(email);
+    message.device_name = config_.device_info.device_name;
+    message.device_class = config_.device_info.device_class;
+    message.realm = config_.realm;
+    if (!validEmail(message.email)) return wrongState("email is outside the schema");
+    registration_email_ = message.email;
+    const Result<uint32_t> sent = sendRequest(std::move(message), {}, now_ms);
+    if (!sent.ok()) return sent.error();
+    registration_step_ = RegistrationStep::Requested;
+    device_add_step_ = DeviceAddStep::None;   // zarizeni ma nejvys jednu rozpracovanou operaci
+    log(EventId::RegistrationStarted, {Field::text(config_.realm), Field::text(events::emailHint(registration_email_))});
+    return okStatus();
+}
+
+Status ControlClient::confirmRegistration(std::string_view totp_code, uint64_t now_ms) {
+    const Status ready = requireReady(false);
+    if (!ready.ok()) return ready;
+    if (registration_step_ != RegistrationStep::WaitingCode) return wrongState("registration does not wait for the code");
+    RegisterConfirm message;
+    message.registration_id = registration_id_;
+    message.totp_code = std::string(totp_code);
+    const Result<uint32_t> sent = sendRequest(std::move(message), idBytes(registration_id_), now_ms);
+    if (!sent.ok()) return sent.error();
+    registration_step_ = RegistrationStep::CodeSent;
+    log(EventId::RegistrationCodeSubmitted, {Field::bytes(registration_id_)});
+    return okStatus();
+}
+
+Status ControlClient::cancelRegistration(uint64_t now_ms) {
+    const Status ready = requireReady(false);
+    if (!ready.ok()) return ready;
+    if (registration_step_ != RegistrationStep::WaitingEmail && registration_step_ != RegistrationStep::WaitingCode) {
+        return wrongState("there is no registration to cancel");
+    }
+    const Result<uint32_t> sent = sendRequest(RegisterCancel{registration_id_}, idBytes(registration_id_), now_ms);
+    if (!sent.ok()) return sent.error();
+    registration_step_ = RegistrationStep::CancelSent;
+    return okStatus();
+}
+
+// Vytvori uzivatelsky klic a prvni seznam a posle `account_init`.
+Status ControlClient::sendAccountInit(uint64_t now_ms) {
+    secure::RandomSource& random = config_.random != nullptr ? *config_.random : secure::systemRandomSource();
+    Result<crypto::P256KeyPair> pair = makeError(ErrorCode::Internal, "random source did not give a valid P-256 scalar");
+    for (int attempt = 0; attempt < 8 && !pair.ok(); ++attempt) {
+        crypto::SecretBytes scalar(crypto::kP256PrivateKeySize);
+        const Status filled = random.fill(scalar.mutableView());
+        if (!filled.ok()) return filled;
+        pair = crypto::p256KeyPairFromPrivateKey(scalar.view());
+        if (!pair.ok() && pair.error().code != ErrorCode::InvalidArgument) return pair.error();
+    }
+    if (!pair.ok()) return pair.error();
+    log(EventId::UserKeyCreated, {userKeyField(pair.value().public_key)});
+
+    const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(*config_.device_keys);
+    if (!signature.ok()) return signature.error();
+    identity::NewDevice device;
+    device.name = config_.device_info.device_name;
+    device.device_class = config_.device_info.device_class;
+    device.signing_key = config_.device_keys->signingPublicKey();
+    device.key_agreement_key = config_.device_keys->keyAgreementPublicKey();
+    device.key_agreement_signature = signature.value();
+    const Result<identity::SignedListResult> list = identity::createFirstDeviceList(
+        registration_user_id_, config_.realm, device, now_ms / 1000, pair.value().private_key.view(), config_.logger);
+    if (!list.ok()) return list.error();
+
+    AccountInit message;
+    message.user_public_key = pair.value().public_key;
+    message.device_list = list.value().signed_device_list;
+    const Result<uint32_t> sent = sendRequest(std::move(message), idBytes(registration_id_), now_ms);
+    if (!sent.ok()) return sent.error();
+    new_user_public_key_ = pair.value().public_key;
+    new_user_private_key_ = pair.value().private_key.clone();
+    new_signed_list_ = list.value().signed_device_list;
+    registration_step_ = RegistrationStep::InitSent;
+    return okStatus();
+}
+
+void ControlClient::completeRegistration() {
+    registration_step_ = RegistrationStep::None;
+    identity::Account account;
+    account.user_public_key = new_user_public_key_;
+    account.user_id = registration_user_id_;
+    account.realm = config_.realm;
+    auto keeper = std::make_unique<identity::DeviceListKeeper>(account, config_.logger);
+    const Result<identity::ListVerdict> verdict = keeper->accept(new_signed_list_, identity::ListSource::Local);
+    const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(*config_.device_keys);
+    Result<std::vector<uint8_t>> wrapped = makeError(ErrorCode::Internal, "user key was not wrapped");
+    if (signature.ok()) {
+        wrapped = secure::wrapUserKey(new_user_private_key_.view(), registration_user_id_, config_.device_keys->signingPublicKey(),
+                                      config_.device_keys->keyAgreementPublicKey(), signature.value(), config_.random);
+    }
+    new_user_private_key_ = crypto::SecretBytes();
+    if (!verdict.ok() || verdict.value() != identity::ListVerdict::Accepted || !wrapped.ok()) {
+        emit(OperationFailed{MessageType::AccountInit, ErrorInfo{ProtocolError::Invalid, 0}, idBytes(registration_id_)});
+        return;
+    }
+    keeper_ = std::move(keeper);
+    registered_ = true;
+    had_account_ = true;
+    user_id_ = registration_user_id_;
+    user_public_key_ = new_user_public_key_;
+    wrapped_user_key_ = wrapped.value();
+    log(EventId::RegistrationCompleted, {Field::bytes(registration_id_), Field::text(user_id_), userKeyField(user_public_key_),
+                                         Field::integer(keeper_->list().version)});
+    emit(RegistrationCompleted{registration_id_, user_id_, user_public_key_, keeper_->signedList(), wrapped_user_key_});
+}
+
+// ---- Pridani zarizeni: nove zarizeni -----------------------------------------------------------------
+
+Status ControlClient::startDeviceAdd(std::string_view email, uint64_t now_ms) {
+    const Status ready = requireReady(false);
+    if (!ready.ok()) return ready;
+    if (device_add_step_ == DeviceAddStep::Requested || device_add_step_ == DeviceAddStep::CodeSent) {
+        return wrongState("device add request is in progress");
+    }
+    DeviceAddRequest message;
+    message.email = lowercaseEmail(email);
+    if (!validEmail(message.email)) return wrongState("email is outside the schema");
+    const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(*config_.device_keys);
+    if (!signature.ok()) return signature.error();
+    message.device_name = config_.device_info.device_name;
+    message.device_class = config_.device_info.device_class;
+    message.key_agreement_key = config_.device_keys->keyAgreementPublicKey();
+    message.key_agreement_signature = signature.value();
+    const std::string hint = events::emailHint(message.email);
+    const Result<uint32_t> sent = sendRequest(std::move(message), {}, now_ms);
+    if (!sent.ok()) return sent.error();
+    device_add_step_ = DeviceAddStep::Requested;
+    registration_step_ = RegistrationStep::None;
+    pairing_code_confirmed_ = false;
+    pairing_result_.reset();
+    log(EventId::DeviceAddStarted, {Field::text(config_.realm), Field::text(hint)});
+    return okStatus();
+}
+
+Status ControlClient::confirmDeviceAdd(std::string_view totp_code, uint64_t now_ms) {
+    const Status ready = requireReady(false);
+    if (!ready.ok()) return ready;
+    if (device_add_step_ != DeviceAddStep::WaitingCode) return wrongState("device add does not wait for the code");
+    DeviceAddConfirm message;
+    message.pairing_id = pairing_id_;
+    message.totp_code = std::string(totp_code);
+    const Result<uint32_t> sent = sendRequest(std::move(message), idBytes(pairing_id_), now_ms);
+    if (!sent.ok()) return sent.error();
+    device_add_step_ = DeviceAddStep::CodeSent;
+    log(EventId::DeviceAddCodeSubmitted, {Field::bytes(pairing_id_)});
+    return okStatus();
+}
+
+void ControlClient::pairingCodeKnown(const crypto::P256PublicKey& user_public_key) {
+    const Result<crypto::P256PublicKey> parsed = crypto::p256ParsePublicKey(user_public_key);
+    const Result<secure::Fingerprint> code = secure::pairingCode(config_.device_keys->signingPublicKey(), user_public_key);
+    if (!parsed.ok() || !code.ok()) return rejectMessage("invalid");
+    pairing_user_public_key_ = user_public_key;
+    device_add_step_ = DeviceAddStep::WaitingApproval;
+    log(EventId::DeviceAddCodeAccepted, {Field::bytes(pairing_id_), userKeyField(user_public_key)});
+    emit(DeviceAddCodeReady{pairing_id_, user_public_key, code.value()});
+}
+
+Status ControlClient::confirmPairingCode(uint64_t now_ms) {
+    if (state_ != State::Ready || device_add_step_ != DeviceAddStep::WaitingApproval) {
+        return wrongState("there is no pairing code to confirm");
+    }
+    if (!pairing_code_confirmed_) {
+        pairing_code_confirmed_ = true;
+        log(EventId::DeviceAddConfirmed, {Field::bytes(pairing_id_), userKeyField(pairing_user_public_key_)});
+    }
+    tryCompleteDeviceAdd(now_ms);
+    return okStatus();
+}
+
+Status ControlClient::discardDeviceAdd() {
+    if (device_add_step_ == DeviceAddStep::None) return wrongState("there is no device add in progress");
+    discardResult("not_confirmed");
+    return okStatus();
+}
+
+void ControlClient::endDeviceAdd(DeviceAddEnd end, const char* reason) {
+    device_add_step_ = DeviceAddStep::None;
+    pairing_code_confirmed_ = false;
+    pairing_result_.reset();
+    emit(DeviceAddEnded{pairing_id_, end, reason});
+}
+
+void ControlClient::discardResult(const char* reason) {
+    log(EventId::DeviceAddDiscarded, {Field::bytes(pairing_id_), Field::text(reason)});
+    endDeviceAdd(DeviceAddEnd::Discarded, reason);
+}
+
+void ControlClient::handleDeviceAddResult(const DeviceAddResult& result, uint64_t now_ms) {
+    if (device_add_step_ == DeviceAddStep::None || result.pairing_id != pairing_id_) return;
+    log(EventId::DeviceAddResultReceived, {Field::bytes(pairing_id_), Field::text(deviceAddOutcomeName(result.outcome))});
+    if (result.outcome != DeviceAddOutcome::Approved) {
+        endDeviceAdd(result.outcome == DeviceAddOutcome::Rejected ? DeviceAddEnd::Rejected : DeviceAddEnd::Expired, "");
+        return;
+    }
+    // Bez klice uctu z `device_add_confirm` neni parovaci kod - vysledek nejde prijmout.
+    if (device_add_step_ != DeviceAddStep::WaitingApproval) return discardResult("not_confirmed");
+    pairing_result_ = result;
+    tryCompleteDeviceAdd(now_ms);
+}
+
+// Prijme seznam a klic z `device_add_result` - az po potvrzeni parovaciho kodu na tomto zarizeni
+// (apssh-registry.md, kap. 6).
+void ControlClient::tryCompleteDeviceAdd(uint64_t now_ms) {
+    if (!pairing_result_.has_value() || !pairing_code_confirmed_) return;
+    const DeviceAddResult result = std::move(*pairing_result_);
+    pairing_result_.reset();
+
+    const Result<identity::SignedDeviceList> envelope = identity::decodeSignedDeviceList(result.device_list);
+    if (!envelope.ok()) return discardResult("list_rejected");
+    const Result<identity::DeviceList> content = identity::parseDeviceList(envelope.value().list_bytes);
+    if (!content.ok()) return discardResult("list_rejected");
+
+    identity::Account account;
+    account.user_public_key = pairing_user_public_key_;
+    account.user_id = content.value().user_id;
+    account.realm = config_.realm;
+    auto keeper = std::make_unique<identity::DeviceListKeeper>(account, config_.logger);
+    const Result<identity::ListVerdict> verdict = keeper->accept(result.device_list, identity::ListSource::Relay);
+    if (!verdict.ok() || verdict.value() != identity::ListVerdict::Accepted ||
+        !keeper->isMember(deviceId(), config_.device_keys->signingPublicKey())) {
+        return discardResult("list_rejected");
+    }
+
+    std::vector<uint8_t> wrapped;
+    if (config_.device_info.device_class == DeviceClass::Computer) {
+        if (result.wrapped_user_key.empty()) return discardResult("unwrap_failed");
+        const Result<crypto::SecretBytes> secret =
+            secure::unwrapSecret(result.wrapped_user_key, account.user_id, secure::kWrapPurposeUserKey, *config_.device_keys);
+        if (!secret.ok()) return discardResult("unwrap_failed");
+        const Result<crypto::P256KeyPair> pair = crypto::p256KeyPairFromPrivateKey(secret.value().view());
+        if (!pair.ok() || !crypto::constantTimeEqual(pair.value().public_key, pairing_user_public_key_)) {
+            return discardResult("user_key_mismatch");
+        }
+        wrapped = result.wrapped_user_key;
+    }
+
+    keeper_ = std::move(keeper);
+    had_account_ = true;
+    user_id_ = account.user_id;
+    user_public_key_ = pairing_user_public_key_;
+    wrapped_user_key_ = wrapped;
+    device_add_step_ = DeviceAddStep::None;
+    pairing_code_confirmed_ = false;
+    log(EventId::DeviceAddCompleted, {Field::bytes(pairing_id_), Field::text(user_id_), Field::integer(keeper_->list().version)});
+    emit(DeviceAddCompleted{pairing_id_, user_id_, user_public_key_, keeper_->signedList(), wrapped_user_key_});
+    // Relay drzi zarizeni jako neregistrovane, dokud neposle `hello` se seznamem.
+    if (!hello_outstanding_) (void)doSendHello(now_ms);
+}
+
+// ---- Pridani zarizeni: schvalujici pocitac -----------------------------------------------------------
+
+void ControlClient::handleDeviceAddPending(const DeviceAddPending& pending, uint64_t now_ms) {
+    if (!registered_ || keeper_ == nullptr) return;
+    Approval approval;
+    approval.request = pending;
+    const Result<DeviceId> new_device_id = secure::deviceIdOf(pending.signing_key);
+    const bool signature_valid =
+        new_device_id.ok() &&
+        secure::verifyKeyAgreementSignature(pending.signing_key, pending.key_agreement_key, pending.key_agreement_signature).ok();
+    if (new_device_id.ok()) approval.new_device_id = new_device_id.value();
+    if (!signature_valid) {
+        // Klice noveho zarizeni nesedi: zadost se zamitne bez dotazu na uzivatele.
+        const Result<uint32_t> sent = sendRequest(DeviceAddReject{pending.pairing_id}, idBytes(pending.pairing_id), now_ms);
+        if (sent.ok()) {
+            approval.decision_sent = true;
+            approvals_[pending.pairing_id] = std::move(approval);
+        }
+        log(EventId::DeviceAddRejected, {Field::bytes(pending.pairing_id), Field::bytes(approval.new_device_id),
+                                         Field::text("key_agreement_signature_invalid")});
+        return;
+    }
+    const Result<secure::Fingerprint> code = secure::pairingCode(pending.signing_key, user_public_key_);
+    if (!code.ok()) return;
+    log(EventId::DeviceAddPendingReceived,
+        {Field::bytes(pending.pairing_id), Field::bytes(approval.new_device_id),
+         Field::text(identity::deviceClassName(pending.device_class)), Field::text(pending.client_address)});
+    DeviceAddRequested event;
+    event.pairing_id = pending.pairing_id;
+    event.device_name = pending.device_name;
+    event.device_class = pending.device_class;
+    event.new_device_id = approval.new_device_id;
+    event.client_address = pending.client_address;
+    event.requested_at = pending.requested_at;
+    event.expires_at = pending.expires_at;
+    event.pairing_code = code.value();
+    event.replaces_device_id = pending.replaces_device_id;
+    approvals_[pending.pairing_id] = std::move(approval);
+    emit(std::move(event));
+}
+
+Result<crypto::SecretBytes> ControlClient::userPrivateKey() {
+    if (wrapped_user_key_.empty()) return wrongState("this device does not hold the user key");
+    return secure::unwrapUserKey(wrapped_user_key_, user_id_, *config_.device_keys, user_public_key_);
+}
+
+Status ControlClient::signAndSendApproval(Approval& approval, uint64_t now_ms) {
+    const Result<crypto::SecretBytes> user_key = userPrivateKey();
+    if (!user_key.ok()) return user_key.error();
+    const DeviceAddPending& request = approval.request;
+    identity::NewDevice device;
+    device.name = request.device_name;
+    device.device_class = request.device_class;
+    device.signing_key = request.signing_key;
+    device.key_agreement_key = request.key_agreement_key;
+    device.key_agreement_signature = request.key_agreement_signature;
+    const uint32_t based_on = keeper_->list().version;
+    const Result<identity::SignedListResult> list =
+        identity::addDeviceToList(keeper_->listBytes(), device, now_ms / 1000, user_key.value().view(), config_.logger);
+    if (!list.ok()) return list.error();
+
+    DeviceAddApprove message;
+    message.pairing_id = request.pairing_id;
+    message.device_list = list.value().signed_device_list;
+    if (request.device_class == DeviceClass::Computer) {
+        // Obaluje se jen na dohodovy klic s overenym podpisem (wrapUserKey ho overi znovu).
+        Result<std::vector<uint8_t>> wrapped =
+            secure::wrapUserKey(user_key.value().view(), user_id_, request.signing_key, request.key_agreement_key,
+                                request.key_agreement_signature, config_.random);
+        if (!wrapped.ok()) return wrapped.error();
+        message.wrapped_user_key = wrapped.take();
+    }
+    const Result<uint32_t> sent = sendRequest(std::move(message), idBytes(request.pairing_id), now_ms);
+    if (!sent.ok()) return sent.error();
+    approval.decision_sent = true;
+    approval.approve = true;
+    approval.resign_on_update = false;
+    approval.based_on_version = based_on;
+    approval.signed_list = list.value().signed_device_list;
+    const std::vector<DeviceId>& replaced = list.value().replaced_device_ids;
+    log(EventId::DeviceAddApproved,
+        {Field::bytes(request.pairing_id), Field::bytes(approval.new_device_id),
+         replaced.empty() ? emptyId() : Field::bytes(replaced.front()), Field::integer(list.value().version)});
+    return okStatus();
+}
+
+Status ControlClient::approveDeviceAdd(const Id16& pairing_id, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    const auto found = approvals_.find(pairing_id);
+    if (found == approvals_.end()) return wrongState("unknown pairing_id");
+    if (found->second.decision_sent) return wrongState("decision was already sent");
+    return signAndSendApproval(found->second, now_ms);
+}
+
+Status ControlClient::rejectDeviceAdd(const Id16& pairing_id, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    const auto found = approvals_.find(pairing_id);
+    if (found == approvals_.end()) return wrongState("unknown pairing_id");
+    if (found->second.decision_sent) return wrongState("decision was already sent");
+    const Result<uint32_t> sent = sendRequest(DeviceAddReject{pairing_id}, idBytes(pairing_id), now_ms);
+    if (!sent.ok()) return sent.error();
+    found->second.decision_sent = true;
+    found->second.approve = false;
+    log(EventId::DeviceAddRejected,
+        {Field::bytes(pairing_id), Field::bytes(found->second.new_device_id), Field::text("user_rejected")});
+    return okStatus();
+}
+
+// ---- Spojeni ---------------------------------------------------------------------------------------
+
+Status ControlClient::connect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    if (!validApplication(application)) return wrongState("application name is outside the schema");
+    if (target_device_id == deviceId()) return wrongState("target is this device");
+    if (findDevice(keeper_->list(), target_device_id) == nullptr) return wrongState("target is not in the device list");
+    Connect message;
+    message.target_device_id = target_device_id;
+    message.application = std::string(application);
+    const Result<uint32_t> sent =
+        sendRequest(std::move(message), std::vector<uint8_t>(target_device_id.begin(), target_device_id.end()), now_ms);
+    if (!sent.ok()) return sent.error();
+    log(EventId::ConnectRequested, {Field::bytes(target_device_id), Field::text(application)});
+    return okStatus();
+}
+
+}  // namespace ithaca::apssh::control

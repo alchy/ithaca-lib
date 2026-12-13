@@ -100,13 +100,15 @@ enum class EventId : uint16_t {
     DeviceListRefused = 84,   // device_list_refused
     SessionOpen = 85,   // session_open
     SessionClose = 86,   // session_close
-    AdminLogin = 87,   // admin_login
-    AdminLogout = 88,   // admin_logout
-    Write = 89,   // write
+    EmailFailed = 87,   // email_failed
+    AdminCreated = 88,   // admin_created
+    AdminLogin = 89,   // admin_login
+    AdminLogout = 90,   // admin_logout
+    Write = 91,   // write
 };
 
 // Pocet udalosti katalogu.
-inline constexpr size_t kEventCount = 90;
+inline constexpr size_t kEventCount = 92;
 
 // Nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach).
 inline constexpr size_t kEventMessageMaxBytes = 2554;

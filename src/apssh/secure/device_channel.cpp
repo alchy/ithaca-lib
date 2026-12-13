@@ -149,7 +149,7 @@ Status DeviceChannel::handleAuthFrame(ByteView plaintext) {
 // Stav seznamu protejsku: nic / rozdvojeni / cekat na jeho seznam / poslat svuj.
 Status DeviceChannel::handleListState(ByteView plaintext) {
     const Result<ListState> peer = decodeListStateFrame(plaintext);
-    if (!peer.ok()) return fail(HandshakeFailure::ListRejected, ErrorCode::VerificationFailed, "list_state_frame is not valid");
+    if (!peer.ok()) return fail(HandshakeFailure::ListStateInvalid, ErrorCode::VerificationFailed, "list_state_frame is not valid");
     peer_list_state_ = peer.value();
     const ListState own = own_list_state_;
     if (!(device_list_->listState() == own)) {
@@ -285,7 +285,7 @@ std::vector<uint8_t> DeviceChannel::takeReceived() { return std::exchange(receiv
 
 Status DeviceChannel::checkTimeout(uint64_t now_ms) {
     if (state_ == ChannelState::Handshake && now_ms > deadline_ms_) {
-        return fail(HandshakeFailure::Closed, ErrorCode::Timeout, "peer was not verified within 30 seconds");
+        return fail(HandshakeFailure::Timeout, ErrorCode::Timeout, "peer was not verified within 30 seconds");
     }
     return okStatus();
 }

@@ -36,12 +36,16 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 | `ithaca::apssh_events` | deterministický log protokolu apssh (katalog událostí, kodér) | [apssh_events](docs/api/apssh_events.md) |
 | `ithaca::apssh_secure` | bezpečný kanál apssh bez I/O: Noise NK a NN, rámce, otisky, obalení tajemství | [apssh_secure](docs/api/apssh_secure.md) |
 | `ithaca::apssh_identity` | seznam zařízení účtu bez I/O: formát, podpis, pravidla přijetí | [apssh_identity](docs/api/apssh_identity.md) |
+| `ithaca::apssh_control` | řídicí spojení bez I/O: typované zprávy, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky) | [apssh_control](docs/api/apssh_control.md) |
+| `ithaca::apssh_shared` | sdílená knihovna `apssh` s plochým C API (`apssh_c.h`); nad ní balíček Pythonu `apssh` | [apssh_c](docs/api/apssh_c.md), [apssh_python](docs/api/apssh_python.md) |
 
-Poslední pětice (`crypto` a `apssh_*`) je jádro **protokolu apssh** – staví se jen s volbou
+Poslední skupina (`crypto` a `apssh_*`) je jádro **protokolu apssh** – staví se jen s volbou
 `ITHACA_LIB_WITH_APSSH=ON`. Zadání protokolu je v [`docs/apssh/design.md`](docs/apssh/design.md),
 závazné formáty v [`docs/protocols/`](docs/protocols), zlaté vektory v `tests/fixtures/apssh/`.
-Jádro je bez soketů, vláken a hodin a je ověřené proti vektorům bajt po bajtu; síť, SSH, řídicí
-zprávy služby, ploché C API a vazba pro Python zatím nejsou.
+Jádro je bez soketů, vláken a hodin a je ověřené proti vektorům bajt po bajtu. Z jiných jazyků se
+používá přes ploché C API ve sdílené knihovně `apssh`; balíček Pythonu `apssh` (`python/apssh`,
+cffi) nad ním dává `apssh.core` a `apssh.server` (jádro protokolu pro relay). Síť (WebSocket,
+TLS), SSH a fasáda `Client.open` / `connect` zatím nejsou.
 
 ## Sestavení a testy
 
@@ -94,7 +98,7 @@ ctest --test-dir build --output-on-failure
 | `ITHACA_LIB_WITH_AUDIO` | `ON` | zvukový adaptér (miniaudio) |
 | `ITHACA_LIB_WITH_MIDI` | `ON` | MIDI adaptér (RtMidi) |
 | `ITHACA_LIB_WITH_VIEW3D` | `ON` | 3D pohled (vyžaduje GUI) |
-| `ITHACA_LIB_WITH_APSSH` | `OFF` | protokol apssh: `crypto` nad mbedTLS a komponenty `apssh_*` |
+| `ITHACA_LIB_WITH_APSSH` | `OFF` | protokol apssh: `crypto` nad mbedTLS, komponenty `apssh_*` a sdílená knihovna `apssh` |
 | `ITHACA_LIB_POSITION_INDEPENDENT_CODE` | `ON` | překlad s `-fPIC`, aby šly knihovny přilinkovat do sdílené knihovny |
 | `ITHACA_LIB_BUILD_TESTS` | `ON`, když je knihovna kořenový projekt | testy knihovny |
 
@@ -106,8 +110,21 @@ Proměnné prostředí skriptů: `ITHACA_JOBS` (počet vláken, výchozí polovi
 | Systém | Sestavení | Stav |
 |---|---|---|
 | macOS (Apple clang) | vše zapnuté | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
-| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 126 testů projde |
-| Linux (Rocky Linux 10, GCC 14) | bez okna, zvuku, MIDI a 3D, s apssh | ověřuje se |
+| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 134 testů projde |
+| Linux (Rocky Linux 10, GCC 14.4.1, Makefiles) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 126 testů ze 126, z toho 3 přeskočené bez balíčků Pythonu (stav před `apssh_control`, C API a balíčkem `apssh`; ty na Linuxu ověřené ještě nejsou) |
+
+**Testy s Pythonem.** Čtyři testy potřebují balíčky Pythonu; bez nich se **přeskočí** (CTest je
+ukáže jako `Skipped`, důvod a příkaz k doinstalování jsou ve výpisu testu a CMake na chybějící
+`cffi` upozorní už při konfiguraci):
+
+| Test | Balíčky | Instalace |
+|---|---|---|
+| `test_artifact_python`, `test_artifact_cross_python_writer`, `test_artifact_cross_cpp_writer` | `msgpack`, `numpy` | `python3 -m pip install -r python/requirements.txt` |
+| `test_apssh_python` (jen s apssh) | `cffi` | `python3 -m pip install -r python/apssh/requirements.txt` |
+
+Balíčky jdou dát i do vlastního prostředí (`python3 -m venv .venv` v kořeni repozitáře, nebo
+jinam a nastavit `ITHACA_PYTHON=<cesta k interpretu>`). S `ITHACA_PYTHON_STRICT=1` je chybějící
+balíček chyba, ne přeskočení.
 
 Podrobnosti, sestavení na Linuxu krok za krokem a přehled testů: [`docs/README.md`](docs/README.md).
 
@@ -133,7 +150,7 @@ Pomocné funkce CMake pro aplikace popisuje
 | `cmake/` | volby, cíle cizích knihoven, pomocné funkce |
 | `docs/` | návrh, stránky API, závazné formáty a protokoly, mapa kódu |
 | `tools/` | mapa kódu a lint vrstev (`codemap.py`), referenční generátor formátů apssh (`tools/apssh/`) |
-| `python/`, `orchestrator/`, `examples/` | modul Pythonu pro artefakty, orchestrátor agentů (není součástí knihovny), ukázky |
+| `python/`, `orchestrator/`, `examples/` | moduly Pythonu (`ithaca_artifact` pro artefakty, `apssh` nad C API protokolu), orchestrátor agentů (není součástí knihovny), ukázky |
 
 ## Pro toho, kdo knihovnu mění
 

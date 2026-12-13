@@ -26,9 +26,12 @@ je v kořenovém [`../README.md`](../README.md).
 | [api/workflow.md](api/workflow.md) | `ithaca::workflow`: modul kroku, registr kroků, stav z hlaviček artefaktů, relace, příkazová řádka kroku |
 | [api/crypto.md](api/crypto.md) | `ithaca::crypto` (jen s `ITHACA_LIB_WITH_APSSH`): obálka nad mbedTLS – SHA-256, HMAC, HKDF, AEAD, X25519, P-256 (deterministický ECDSA, ECDH), náhoda, tajné bajty; port identity zařízení `DeviceKeys` |
 | [api/apssh_codec.md](api/apssh_codec.md) | `ithaca::apssh_codec` (jen s `ITHACA_LIB_WITH_APSSH`): přísné deterministické CBOR, hex, UTF-8 |
-| [api/apssh_events.md](api/apssh_events.md) | `ithaca::apssh_events`: deterministický log protokolu apssh – katalog 90 událostí generovaný z `log-events.json`, kodér zprávy, zápis do `ithaca::log` |
+| [api/apssh_events.md](api/apssh_events.md) | `ithaca::apssh_events`: deterministický log protokolu apssh – katalog 92 událostí generovaný z `log-events.json`, kodér zprávy, zápis do `ithaca::log` |
 | [api/apssh_secure.md](api/apssh_secure.md) | `ithaca::apssh_secure` (vrstva L2, bez I/O): obal relay (Noise NK) a apssh obal (Noise NN) jako stavové automaty, rámce a výměna klíče, ověřovací rámec, otisky a párovací kód, obalení tajemství |
 | [api/apssh_identity.md](api/apssh_identity.md) | `ithaca::apssh_identity` (vrstva L4, bez I/O): seznam zařízení podepsaný uživatelským klíčem, pravidla přijetí, nová verze seznamu, `DeviceListKeeper` |
+| [api/apssh_control.md](api/apssh_control.md) | `ithaca::apssh_control` (vrstva L5, bez I/O): typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer`, který vydává příkazy a čeká na výsledky |
+| [api/apssh_c.md](api/apssh_c.md) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`): pravidla rozhraní, seznam funkcí, tvary JSON, sestavení a instalace |
+| [api/apssh_python.md](api/apssh_python.md) | balíček Pythonu `apssh` (cffi nad C API): `apssh.core`, `apssh.server` – rozhraní pro relay (příkazy a výsledky), kde se hledá sdílená knihovna |
 | [apssh/design.md](apssh/design.md) | `ithaca::apssh`: zadání protokolu apssh – vrstvy L0–L6 (síť, kryptografie, identita, služba, API pro C++ i Python), řezy R1–R8; zdroj pravdy pro projekt apssh |
 | [protocols/apssh-protocol.md](protocols/apssh-protocol.md) | bajty protokolu apssh na drátě (závazně): otisky, obal relay, apssh obal, rámce, podpisy, obalení tajemství |
 | [protocols/apssh-registry.md](protocols/apssh-registry.md) | seznam zařízení (závazně): formát, podpis, pravidla přijetí, nová verze |
@@ -51,17 +54,18 @@ Referenční pravdou API jsou veřejné hlavičky v `include/ithaca/`.
 
 Postavené jsou všechny komponenty z tabulky výše; každá má testy v CTestu a stránku v `api/`.
 Naposledy přibylo jádro protokolu apssh bez I/O (volba `ITHACA_LIB_WITH_APSSH`): `crypto`,
-`apssh_codec`, `apssh_events`, `apssh_secure` (L2) a `apssh_identity` (L4), ověřené proti zlatým
-vektorům v `tests/fixtures/apssh/` bajt po bajtu. Síť, SSH, řídicí zprávy služby, ploché C API a
-vazba pro Python zatím nejsou.
+`apssh_codec`, `apssh_events`, `apssh_secure` (L2), `apssh_identity` (L4) a `apssh_control` (L5,
+řídicí spojení pro zařízení i relay), ověřené proti zlatým vektorům v `tests/fixtures/apssh/` bajt
+po bajtu; nad nimi ploché C API ve sdílené knihovně `apssh` a balíček Pythonu `apssh`. Síť
+(WebSocket, TLS), SSH a fasáda `Client.open` / `connect` zatím nejsou.
 
 Kde je sestavení ověřené:
 
 | Systém | Překladač | Sestavení | Stav |
 |---|---|---|---|
 | macOS | Apple clang | vše zapnuté (okno, zvuk, MIDI, 3D) | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
-| Windows 11 | MSVC 19.44 (Visual Studio 2022), Ninja | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno: 126 testů projde |
-| Linux (Rocky Linux 10) | GCC 14, CMake 3.31, make | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřuje se |
+| Windows 11 | MSVC 19.44 (Visual Studio 2022), Ninja | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno: 134 testů projde |
+| Linux (Rocky Linux 10) | GCC 14.4.1, CMake 3.31, Makefiles | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno: 126 testů ze 126, z toho 3 přeskočené bez balíčků Pythonu – stav před `apssh_control`, C API a balíčkem `apssh`; ty na Linuxu ověřené ještě nejsou |
 
 Okno, zvuk, MIDI a 3D na Windows a na Linuxu ověřené nejsou.
 
@@ -118,6 +122,26 @@ Co je na Linuxu jinak:
 - Vlákna se linkují přes `Threads::Threads` (cíl `ithaca::core`); nic dalšího (`dl`, `rt`)
   sestavení bez zvuku nepotřebuje. Nic není svázané s konkrétní distribucí.
 - V kontejneru s omezeným CPU hlásí systém jádra hostitele – nastavte `ITHACA_JOBS`.
+- Sdílená knihovna protokolu vzniká v `build-linux/apssh/libapssh.so` a exportuje jen funkce
+  z `apssh_c.h` (skrytá viditelnost, `--exclude-libs,ALL`, seznam exportů linkeru).
+
+### Testy s Pythonem
+
+Čtyři testy potřebují balíčky Pythonu. Bez nich se **přeskočí** – CTest je ukáže jako `Skipped`
+a ve výpisu testu (`ctest --output-on-failure -R <jméno> -V`, log `logs/ithaca-lib-test.log`)
+je, který balíček chybí a jak ho doinstalovat; na chybějící `cffi` upozorní CMake už při
+konfiguraci.
+
+| Test | Balíčky | Instalace |
+|---|---|---|
+| `test_artifact_python`, `test_artifact_cross_python_writer`, `test_artifact_cross_cpp_writer` | `msgpack`, `numpy` | `python3 -m pip install -r python/requirements.txt` |
+| `test_apssh_python` (jen s `ITHACA_LIB_WITH_APSSH`) | `cffi` | `python3 -m pip install -r python/apssh/requirements.txt` |
+
+Na Rocky Linuxu, kde systémový Python nemá `pip`: `sudo dnf install python3-pip`, nebo vlastní
+prostředí `python3 -m venv .venv && .venv/bin/pip install -r python/requirements.txt -r python/apssh/requirements.txt`
+v kořeni repozitáře (spouštěč testů ho najde sám), případně jinde s proměnnou
+`ITHACA_PYTHON=<cesta k interpretu>`. S `ITHACA_PYTHON_STRICT=1` je chybějící balíček chyba testu,
+ne přeskočení. Proměnná `ITHACA_PYTHON_REQUIRES` říká spouštěči, které balíčky test potřebuje.
 
 ### Windows
 
@@ -157,7 +181,7 @@ Volby CMake:
 | `ITHACA_LIB_WITH_AUDIO` | `ON` | zvukový adaptér (miniaudio) |
 | `ITHACA_LIB_WITH_MIDI` | `ON` | MIDI adaptér (RtMidi) |
 | `ITHACA_LIB_WITH_VIEW3D` | `ON` | 3D pohled (vyžaduje GUI) |
-| `ITHACA_LIB_WITH_APSSH` | `OFF` | protokol apssh: `ithaca::crypto` nad mbedTLS a jádro protokolu `ithaca::apssh_codec`, `apssh_events`, `apssh_secure`, `apssh_identity` |
+| `ITHACA_LIB_WITH_APSSH` | `OFF` | protokol apssh: `ithaca::crypto` nad mbedTLS, jádro protokolu `ithaca::apssh_codec`, `apssh_events`, `apssh_secure`, `apssh_identity`, `apssh_control` a sdílená knihovna `apssh` (`ithaca::apssh_shared`) |
 | `ITHACA_LIB_POSITION_INDEPENDENT_CODE` | `ON` | překlad cílů knihovny s `-fPIC` (na Windows bez účinku) |
 | `ITHACA_LIB_BUILD_TESTS` | `ON` jen když je knihovna kořenový projekt | testy knihovny |
 
@@ -191,7 +215,11 @@ co který ověřuje, říká stránka komponenty v `api/`. Výběr:
 | `test_third_party_rtmidi` | výčet MIDI portů (CoreMIDI / WinMM) |
 | `test_third_party_gui_window` | SDL3 + OpenGL 3.3 core (glad) + ImGui: skryté okno, písmo Inter, tři snímky; bez displeje se **přeskočí** (návratový kód 77) |
 | `test_crypto_*` | jen s `ITHACA_LIB_WITH_APSSH`: známé vektory (RFC, NIST) a negativní případy komponenty `crypto`, viz [api/crypto.md](api/crypto.md) |
-| `test_apssh_codec_*`, `test_apssh_events_*`, `test_apssh_secure_*`, `test_apssh_identity_*` | jen s `ITHACA_LIB_WITH_APSSH`: jádro protokolu apssh proti zlatým vektorům `tests/fixtures/apssh/` bajt po bajtu (CBOR, 90 událostí logu, Noise NK a NN, rámce, ověřovací rámec, otisky, obalení tajemství, seznam zařízení a 22 případů pravidel přijetí), viz stránky `api/apssh_*.md` |
+| `test_apssh_codec_*`, `test_apssh_events_*`, `test_apssh_secure_*`, `test_apssh_identity_*` | jen s `ITHACA_LIB_WITH_APSSH`: jádro protokolu apssh proti zlatým vektorům `tests/fixtures/apssh/` bajt po bajtu (CBOR, 92 událostí logu, Noise NK a NN, rámce, ověřovací rámec, otisky, obalení tajemství, seznam zařízení a 24 případů pravidel přijetí), viz stránky `api/apssh_*.md` |
+| `test_apssh_control_*` | řídicí spojení: kodek zpráv proti `messages.json`, 11 toků `ControlClient` × `ControlServer` proti `control-flows.json` (bajty zpráv a posloupnost logu), oprávnění, časové meze, nepoctivý relay, viz [api/apssh_control.md](api/apssh_control.md) |
+| `test_apssh_c_api` | ploché C API proti sdílené knihovně `apssh`: hlavička v čistém C, chyby místo výjimek, NULL, paměť, viz [api/apssh_c.md](api/apssh_c.md) |
+| `test_apssh_python` | balíček Pythonu `apssh` (potřebuje `cffi`, jinak se přeskočí): toky registrace, přidání zařízení a spojení přes API Pythonu proti vektorům, shoda seznamu funkcí C API a Pythonu, události logu, viz [api/apssh_python.md](api/apssh_python.md) |
+| `test_codemap` | generátor mapy kódu a lint (`tools/tests/test_codemap.py`): stejné pořadí a oddělovače cest na všech systémech, kontrola `--check` nezávislá na koncích řádků a jménu složky |
 | `test_apssh_events_catalog_generated` | generovaný katalog událostí v knihovně odpovídá `log-events.json` (`tools/apssh/generate_event_catalog.py --check`) |
 | `test_layers` | hlavičky souborů a pravidla vrstev (`tools/codemap.py --lint --layers docs/layers.json`) |
 

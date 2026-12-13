@@ -6,25 +6,25 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_identity_tests["apssh_identity-tests"]
-        n_tests_apssh_identity_example_apssh_identity_cpp["<b>example_apssh_identity.cpp</b><br/>describe()<br/>computer_list()<br/>laptop_list()"]:::c6
-        n_tests_apssh_identity_test_device_list_cpp["<b>test_device_list.cpp</b><br/>Fixture<br/>deviceNamed()<br/>TestDevice<br/>TestDevice()<br/>verdictOf()<br/>signRaw()<br/>signDeviceList()"]:::c6
-        n_tests_apssh_identity_test_device_list_keeper_cpp["<b>test_device_list_keeper.cpp</b><br/>Fixture<br/>caseList()<br/>keeper()"]:::c6
+        n_tests_apssh_identity_example_apssh_identity_cpp["<b>example_apssh_identity.cpp</b><br/>describe()<br/>computer_list()<br/>laptop_list()"]:::c12
+        n_tests_apssh_identity_test_device_list_cpp["<b>test_device_list.cpp</b><br/>Fixture<br/>deviceNamed()<br/>TestDevice<br/>TestDevice()<br/>verdictOf()<br/>signRaw()<br/>signDeviceList()"]:::c12
+        n_tests_apssh_identity_test_device_list_keeper_cpp["<b>test_device_list_keeper.cpp</b><br/>Fixture<br/>caseList()<br/>keeper()"]:::c12
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c1
+        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c5
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c5
-        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c5
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c11
+        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c11
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c7
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c7
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c7
+        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c13
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c13
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c13
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c20
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c20
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c26
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c26
     end
     n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_identity_device_list_keeper_h
@@ -100,11 +100,17 @@ flowchart LR
     classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/apssh/identity/example_apssh_identity.cpp` | Prekladany priklad ze stranky docs/api/apssh_identity.md: prvni seznam, pridani zarizeni, prijeti a apssh obal mezi dvema zarizenimi. | apssh_identity, apssh_secure, crypto | – | `describe()`, `computer_list()`, `laptop_list()` |
-| `tests/apssh/identity/test_device_list.cpp` | Test seznamu zarizeni: zlaty retez verzi 1-3 bajt po bajtu, vsech 22 pripadu pravidel prijeti, operace podepisujiciho pocitace a clenstvi. | apssh_identity, apssh_secure, apssh_codec, crypto | – | `Fixture`, `deviceNamed()`, `TestDevice`, `TestDevice()`, `verdictOf()`, `signRaw()`, `signDeviceList()` |
+| `tests/apssh/identity/test_device_list.cpp` | Test seznamu zarizeni: zlaty retez verzi 1-3 bajt po bajtu, vsech 24 pripadu pravidel prijeti, operace podepisujiciho pocitace a clenstvi. | apssh_identity, apssh_secure, apssh_codec, crypto | – | `Fixture`, `deviceNamed()`, `TestDevice`, `TestDevice()`, `verdictOf()`, `signRaw()`, `signDeviceList()` |
 | `tests/apssh/identity/test_device_list_keeper.cpp` | Test DeviceListKeeper: drzeny seznam po pravidlech prijeti, udalosti logu proti zlatym zpravam a port pro apssh obal. | apssh_identity | – | `Fixture`, `caseList()`, `keeper()` |

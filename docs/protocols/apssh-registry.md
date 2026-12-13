@@ -19,7 +19,7 @@ Deterministické CBOR (RFC 8949, §4.2.1), jedna mapa. Klíče v pořadí, v jak
 | `devices` | pole 1–64 záznamů | zařízení účtu, **seřazená vzestupně podle `device_id`** (porovnání bajtů) |
 | `user_id` | text `u_` + 32 hex | účet |
 | `version` | číslo 1 … 2³²−1 | verze seznamu; první je 1, každá další o 1 vyšší |
-| `issued_at` | číslo | čas podpisu, sekundy od epochy (UTC) |
+| `issued_at` | číslo 0 … 2⁴⁰−1 | čas podpisu, sekundy od epochy (UTC) |
 | `previous_list_hash` | bajty, 32 | SHA-256 nad `list_bytes` předchozí verze; u verze 1 samé nuly |
 
 Záznam zařízení (mapa):
@@ -27,7 +27,7 @@ Záznam zařízení (mapa):
 | Klíč | Typ | Význam |
 |---|---|---|
 | `name` | text 1–64 B UTF-8, bez řídicích znaků | jméno zařízení |
-| `added_at` | číslo | kdy bylo zařízení přidáno, sekundy od epochy |
+| `added_at` | číslo 0 … 2⁴⁰−1 | kdy bylo zařízení přidáno, sekundy od epochy |
 | `device_id` | bajty, 32 | otisk `signing_key` (`apssh-device/1`) |
 | `signing_key` | bajty, 65 | podpisový klíč zařízení (P-256) |
 | `device_class` | `computer` · `phone` | třída zařízení |

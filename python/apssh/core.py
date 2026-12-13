@@ -1,0 +1,216 @@
+"""Tenka vrstva nad C API jadra apssh: klice, otisky, log a automat zarizeni.
+
+@component apssh-python
+@purpose Tridy DeviceKeys a ControlClient a pomocne funkce (otisky, parovaci kod, seznam zarizeni, udalosti logu) nad C API.
+@depends -
+
+Zadna logika protokolu: kazda metoda je jedno volani funkce z apssh_c.h. Strukturovane hodnoty
+jsou slovniky (Record) s bajty jako `bytes`; chyby jsou vyjimky ApsshError.
+"""
+from __future__ import annotations
+
+from . import _native
+from ._native import Record, call_bytes, call_json, call_text, check, data, ffi, json_argument, lib, text
+
+API_VERSION = int(lib.apssh_api_version())
+
+
+class _Handle:
+    """Nepruhledny objekt knihovny; uvolni se v close() nebo pri zaniku."""
+
+    _free = None
+
+    def __init__(self, pointer):
+        self._pointer = pointer
+
+    @property
+    def pointer(self):
+        if self._pointer is None:
+            raise ValueError("object is closed")
+        return self._pointer
+
+    def free(self) -> None:
+        if self._pointer is not None:
+            type(self)._free(self._pointer)
+            self._pointer = None
+
+    def __del__(self):
+        try:
+            self.free()
+        except Exception:  # pri ukoncovani interpretu uz knihovna nemusi byt
+            pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *unused):
+        self.free()
+
+
+# --- klice ------------------------------------------------------------------------------------------
+
+class DeviceKeys(_Handle):
+    """Softwarove klice zarizeni (podpisovy a pro dohodu klice). Soukrome casti neopousti knihovnu,
+    krome serialize_for_tests()."""
+
+    _free = staticmethod(lib.apssh_device_keys_free)
+
+    @classmethod
+    def generate(cls) -> "DeviceKeys":
+        out = ffi.new("apssh_device_keys**")
+        check(lib.apssh_device_keys_generate(out))
+        return cls(out[0])
+
+    @classmethod
+    def from_serialized(cls, serialized: bytes) -> "DeviceKeys":
+        out = ffi.new("apssh_device_keys**")
+        check(lib.apssh_device_keys_from_serialized(*data(serialized), out))
+        return cls(out[0])
+
+    def serialize_for_tests(self) -> bytes:
+        """Soukrome klice v bajtech - jen pro testy a vektory."""
+        return call_bytes(lib.apssh_device_keys_serialize_for_tests, self.pointer)
+
+    def describe(self) -> Record:
+        """signing_key, key_agreement_key, key_agreement_signature, device_id."""
+        return call_json(lib.apssh_device_keys_describe, self.pointer)
+
+
+def generate_service_key() -> bytes:
+    """Novy soukromy klic sluzby relay (32 B, tajemstvi)."""
+    return call_bytes(lib.apssh_service_key_generate)
+
+
+def service_public_key(private_key: bytes) -> bytes:
+    return call_bytes(lib.apssh_service_public_key, *data(private_key))
+
+
+# --- otisky, parovaci kod, seznam zarizeni -----------------------------------------------------------
+
+def fingerprint(role: str, key: bytes) -> bytes:
+    """Otisk klice (32 B). role: "device" | "user" | "service"."""
+    return call_bytes(lib.apssh_fingerprint, text(role), *data(key))
+
+
+def fingerprint_text(value: bytes, form: str = "display") -> str:
+    """Otisk jako text. form: "hex" | "display" | "short"."""
+    return call_text(lib.apssh_fingerprint_text, *data(value), text(form))
+
+
+def pairing_code(signing_key: bytes, user_public_key: bytes) -> bytes:
+    return call_bytes(lib.apssh_pairing_code, *data(signing_key), *data(user_public_key))
+
+
+def describe_device_list(signed_device_list: bytes) -> Record:
+    """Obsah podepsaneho seznamu zarizeni BEZ overeni podpisu (jen ke cteni a zobrazeni)."""
+    return call_json(lib.apssh_device_list_describe, *data(signed_device_list))
+
+
+# --- log --------------------------------------------------------------------------------------------
+
+def encode_event(event: str, fields: dict) -> Record:
+    """Zaznam logu podle katalogu: channel, level, message. Neznama udalost nebo pole = vyjimka."""
+    return call_json(lib.apssh_event_encode, text(event), *json_argument(fields))
+
+
+def relay_line(timestamp_us: int, level: str, channel: str, message: str) -> str:
+    """Radek logu relay (JSON na jednom radku)."""
+    return call_text(lib.apssh_relay_line, timestamp_us, text(level), text(channel), text(message))
+
+
+def email_hint(email: str) -> str:
+    return call_text(lib.apssh_email_hint, text(email))
+
+
+def event_catalog() -> list:
+    """Katalog udalosti logu: event, level, channel, fields[{name, type}]."""
+    return call_json(lib.apssh_event_catalog)
+
+
+# --- automat zarizeni -------------------------------------------------------------------------------
+
+class ControlClient(_Handle):
+    """Ridici spojeni na strane zarizeni (L2 + L4 + L5) bez site a hodin.
+
+    Bajty ze site se predaji receive(), bajty k odeslani vraci take_output(); co se stalo,
+    vraci take_events() (seznam Record s klicem `event`)."""
+
+    _free = staticmethod(lib.apssh_client_free)
+
+    def __init__(self, config: dict, keys: DeviceKeys, now_ms: int):
+        out = ffi.new("apssh_client**")
+        check(lib.apssh_client_create(*json_argument(config), keys.pointer, now_ms, out))
+        super().__init__(out[0])
+        self._keys = keys   # klice musi zit dele nez automat
+
+    def receive(self, received: bytes, now_ms: int) -> None:
+        check(lib.apssh_client_receive(self.pointer, *data(received), now_ms))
+
+    def take_output(self) -> bytes:
+        return call_bytes(lib.apssh_client_take_output, self.pointer)
+
+    def tick(self, now_ms: int) -> None:
+        check(lib.apssh_client_tick(self.pointer, now_ms))
+
+    def next_wake_ms(self) -> int:
+        out = ffi.new("uint64_t*")
+        check(lib.apssh_client_next_wake_ms(self.pointer, out))
+        return int(out[0])
+
+    def transport_closed(self, reason: str = "network") -> None:
+        check(lib.apssh_client_transport_closed(self.pointer, text(reason)))
+
+    def close(self) -> None:
+        check(lib.apssh_client_close(self.pointer))
+
+    def take_events(self) -> list:
+        return call_json(lib.apssh_client_take_events, self.pointer)
+
+    def take_log(self) -> list:
+        return call_json(lib.apssh_client_take_log, self.pointer)
+
+    def take_wire_messages(self) -> list:
+        return call_json(lib.apssh_client_take_wire_messages, self.pointer)
+
+    def state(self) -> Record:
+        return call_json(lib.apssh_client_state, self.pointer)
+
+    def push_random(self, random: bytes) -> None:
+        check(lib.apssh_client_push_random(self.pointer, *data(random)))
+
+    def start_registration(self, email: str, now_ms: int) -> None:
+        check(lib.apssh_client_start_registration(self.pointer, text(email), now_ms))
+
+    def confirm_registration(self, totp_code: str, now_ms: int) -> None:
+        check(lib.apssh_client_confirm_registration(self.pointer, text(totp_code), now_ms))
+
+    def cancel_registration(self, now_ms: int) -> None:
+        check(lib.apssh_client_cancel_registration(self.pointer, now_ms))
+
+    def start_device_add(self, email: str, now_ms: int) -> None:
+        check(lib.apssh_client_start_device_add(self.pointer, text(email), now_ms))
+
+    def confirm_device_add(self, totp_code: str, now_ms: int) -> None:
+        check(lib.apssh_client_confirm_device_add(self.pointer, text(totp_code), now_ms))
+
+    def confirm_pairing_code(self, now_ms: int) -> None:
+        check(lib.apssh_client_confirm_pairing_code(self.pointer, now_ms))
+
+    def discard_device_add(self) -> None:
+        check(lib.apssh_client_discard_device_add(self.pointer))
+
+    def approve_device_add(self, pairing_id: bytes, now_ms: int) -> None:
+        check(lib.apssh_client_approve_device_add(self.pointer, *data(pairing_id), now_ms))
+
+    def reject_device_add(self, pairing_id: bytes, now_ms: int) -> None:
+        check(lib.apssh_client_reject_device_add(self.pointer, *data(pairing_id), now_ms))
+
+    def connect(self, target_device_id: bytes, application: str, now_ms: int) -> None:
+        check(lib.apssh_client_connect(self.pointer, *data(target_device_id), text(application), now_ms))
+
+    def send_hello(self, now_ms: int) -> None:
+        check(lib.apssh_client_send_hello(self.pointer, now_ms))
+
+
+LIBRARY_PATH = _native.LIBRARY_PATH
+HEADER_PATH = _native.HEADER_PATH

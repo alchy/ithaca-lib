@@ -1,0 +1,49 @@
+// @component apssh_control
+// @purpose   Spolecne typy automatu ridiciho spojeni: duvod konce spojeni, casove meze a zaznam zpravy pro testy.
+// @depends   -
+// @thread    any
+//
+// Casy jsou milisekundy od epochy (UTC) - jedny hodiny pro meze spojeni i pro casy ve zpravach
+// (`issued_at` = now_ms / 1000). Automat hodiny nema: cas mu predava volajici.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+namespace ithaca::apssh::control {
+
+// Proc ridici spojeni skoncilo (vycet close_reason katalogu logu).
+enum class CloseReason : uint8_t {
+    None = 0,           // spojeni bezi
+    Local,              // zavrela ho tato strana (zadost aplikace)
+    Peer,               // protejsek zavrel transport
+    Network,            // chyba site
+    KeepaliveTimeout,   // 60 s ticho
+    ByeShutdown,        // prislo nebo odeslo `bye` s danym duvodem
+    ByeReplaced,
+    ByeRevoked,
+    ByeInvalid,
+    ByeExpired,
+    DecryptFailed,      // ramec obalu nesel otevrit
+    ProtocolViolation,  // chybna zprava ("protocol_error")
+    HandshakeFailed,    // obal relay selhal driv, nez byl protejsek overen (v logu duvod handshake_failure)
+};
+// "local", "peer", ..., "protocol_error"; pro None a HandshakeFailed prazdny text.
+// Vlakno: libovolne, RT-SAFE.
+const char* closeReasonName(CloseReason reason) noexcept;
+
+// Casove meze ridiciho spojeni (apssh-messages.md, uvod). Testy je smi zkratit.
+struct ControlTiming {
+    uint64_t ping_interval_ms = 25000;                    // `ping` kazdych 25 s
+    uint64_t keepalive_timeout_ms = 60000;                // 60 s bez prijate zpravy = spojeni je mrtve
+    uint64_t unregistered_limit_ms = 35ull * 60 * 1000;   // neregistrovane spojeni nejvys 35 minut (jen relay)
+};
+
+// Zaznam jedne ridici zpravy v otevrenem tvaru (jen kdyz je zapnuty Config::record_messages).
+// POZOR: obsahuje tokeny a kody - jen pro testy a ladeni, nikdy do logu.
+struct WireMessage {
+    bool                 outgoing = false;   // true = odeslala tato strana
+    std::vector<uint8_t> plaintext;          // deterministicke CBOR zpravy
+};
+
+}  // namespace ithaca::apssh::control

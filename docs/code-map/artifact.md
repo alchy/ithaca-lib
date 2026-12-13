@@ -6,69 +6,69 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_artifact["artifact"]
-        n_include_ithaca_artifact_artifact_h["<b>artifact.h</b><br/>ArtifactType<br/>InputRef<br/>FileRef<br/>Producer<br/>Header<br/>parseHeader()<br/>headerToJson()<br/>contentFingerprint()<br/>… +14"]:::c9
-        n_include_ithaca_artifact_inspect_h["<b>inspect.h</b><br/>summarizeJson()<br/>describe()<br/>runCli()"]:::c9
-        n_include_ithaca_artifact_throttled_writer_h["<b>throttled_writer.h</b><br/>ThrottledWriter<br/>offer()<br/>tick()<br/>flush()<br/>flushFinal()<br/>writeNow()<br/>due()"]:::c9
-        n_include_ithaca_artifact_watcher_h["<b>watcher.h</b><br/>FolderWatch<br/>matchesPattern()<br/>Change<br/>Watcher<br/>watch()<br/>watchFolder()<br/>unwatchFolder()<br/>unwatch()<br/>… +7"]:::c9
-        n_src_artifact_artifact_cpp["<b>artifact.cpp</b><br/>baseName()<br/>isSafeName()<br/>isSafeExtension()<br/>isPlainFileName()<br/>revisionFromFileName()<br/>folderOf()<br/>findFile()<br/>fileOnDisk()<br/>… +29"]:::c9
-        n_src_artifact_inspect_cpp["<b>inspect.cpp</b><br/>summarizeJson()<br/>describe()<br/>runCli()"]:::c9
-        n_src_artifact_throttled_writer_cpp["<b>throttled_writer.cpp</b><br/>steadyNowMs()<br/>ThrottledWriter::due()<br/>ThrottledWriter::writeNow()<br/>okStatus()<br/>ThrottledWriter::offer()<br/>tick()<br/>ThrottledWriter::tick()<br/>flush()<br/>… +3"]:::c9
-        n_src_artifact_watcher_cpp["<b>watcher.cpp</b><br/>steadyNowMs()<br/>listMatching()<br/>matchesPattern()<br/>vfs_()<br/>Watcher::watch()<br/>Watcher::watchFolder()<br/>Watcher::unwatchFolder()<br/>lock()<br/>… +8"]:::c9
+        n_include_ithaca_artifact_artifact_h["<b>artifact.h</b><br/>ArtifactType<br/>InputRef<br/>FileRef<br/>Producer<br/>Header<br/>parseHeader()<br/>headerToJson()<br/>contentFingerprint()<br/>… +14"]:::c15
+        n_include_ithaca_artifact_inspect_h["<b>inspect.h</b><br/>summarizeJson()<br/>describe()<br/>runCli()"]:::c15
+        n_include_ithaca_artifact_throttled_writer_h["<b>throttled_writer.h</b><br/>ThrottledWriter<br/>offer()<br/>tick()<br/>flush()<br/>flushFinal()<br/>writeNow()<br/>due()"]:::c15
+        n_include_ithaca_artifact_watcher_h["<b>watcher.h</b><br/>FolderWatch<br/>matchesPattern()<br/>Change<br/>Watcher<br/>watch()<br/>watchFolder()<br/>unwatchFolder()<br/>unwatch()<br/>… +7"]:::c15
+        n_src_artifact_artifact_cpp["<b>artifact.cpp</b><br/>baseName()<br/>isSafeName()<br/>isSafeExtension()<br/>isPlainFileName()<br/>revisionFromFileName()<br/>folderOf()<br/>findFile()<br/>fileOnDisk()<br/>… +29"]:::c15
+        n_src_artifact_inspect_cpp["<b>inspect.cpp</b><br/>summarizeJson()<br/>describe()<br/>runCli()"]:::c15
+        n_src_artifact_throttled_writer_cpp["<b>throttled_writer.cpp</b><br/>steadyNowMs()<br/>ThrottledWriter::due()<br/>ThrottledWriter::writeNow()<br/>okStatus()<br/>ThrottledWriter::offer()<br/>tick()<br/>ThrottledWriter::tick()<br/>flush()<br/>… +3"]:::c15
+        n_src_artifact_watcher_cpp["<b>watcher.cpp</b><br/>steadyNowMs()<br/>listMatching()<br/>matchesPattern()<br/>vfs_()<br/>Watcher::watch()<br/>Watcher::watchFolder()<br/>Watcher::unwatchFolder()<br/>lock()<br/>… +8"]:::c15
     end
     subgraph n_sg_artifact_tests["artifact-tests"]
-        n_tests_artifact_bench_codecs_cpp["bench_codecs.cpp"]:::c12
-        n_tests_artifact_cross_peer_cpp["cross_peer.cpp"]:::c12
-        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c12
-        n_tests_artifact_fixture_set_h["fixture_set.h"]:::c12
-        n_tests_artifact_test_concurrency_cpp["test_concurrency.cpp"]:::c12
-        n_tests_artifact_test_fixtures_cpp["test_fixtures.cpp"]:::c12
-        n_tests_artifact_test_header_cpp["test_header.cpp"]:::c12
-        n_tests_artifact_test_inspect_cpp["test_inspect.cpp"]:::c12
-        n_tests_artifact_test_large_cpp["test_large.cpp"]:::c12
-        n_tests_artifact_test_throttled_writer_cpp["test_throttled_writer.cpp"]:::c12
-        n_tests_artifact_test_watcher_cpp["test_watcher.cpp"]:::c12
-        n_tests_artifact_test_write_cpp["test_write.cpp"]:::c12
+        n_tests_artifact_bench_codecs_cpp["bench_codecs.cpp"]:::c18
+        n_tests_artifact_cross_peer_cpp["cross_peer.cpp"]:::c18
+        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c18
+        n_tests_artifact_fixture_set_h["fixture_set.h"]:::c18
+        n_tests_artifact_test_concurrency_cpp["test_concurrency.cpp"]:::c18
+        n_tests_artifact_test_fixtures_cpp["test_fixtures.cpp"]:::c18
+        n_tests_artifact_test_header_cpp["test_header.cpp"]:::c18
+        n_tests_artifact_test_inspect_cpp["test_inspect.cpp"]:::c18
+        n_tests_artifact_test_large_cpp["test_large.cpp"]:::c18
+        n_tests_artifact_test_throttled_writer_cpp["test_throttled_writer.cpp"]:::c18
+        n_tests_artifact_test_watcher_cpp["test_watcher.cpp"]:::c18
+        n_tests_artifact_test_write_cpp["test_write.cpp"]:::c18
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c18
-        n_include_ithaca_core_version_h["version.h"]:::c18
+        n_include_ithaca_core_result_h["result.h"]:::c24
+        n_include_ithaca_core_version_h["version.h"]:::c24
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_steps_count_step_cpp["count_step.cpp"]:::c22
-        n_examples_hello_steps_report_step_cpp["report_step.cpp"]:::c22
-        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c22
+        n_examples_hello_steps_count_step_cpp["count_step.cpp"]:::c28
+        n_examples_hello_steps_report_step_cpp["report_step.cpp"]:::c28
+        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c28
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_hash_h["hash.h"]:::c27
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c27
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c27
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c27
+        n_include_ithaca_io_hash_h["hash.h"]:::c33
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c33
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c33
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c33
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c29
+        n_include_ithaca_log_log_h["log.h"]:::c35
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c45
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c51
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c50
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c50
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c56
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c56
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c58
-        n_include_ithaca_workflow_session_h["session.h"]:::c58
-        n_include_ithaca_workflow_state_h["state.h"]:::c58
-        n_include_ithaca_workflow_step_h["step.h"]:::c58
-        n_src_workflow_cli_cpp["cli.cpp"]:::c58
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c64
+        n_include_ithaca_workflow_session_h["session.h"]:::c64
+        n_include_ithaca_workflow_state_h["state.h"]:::c64
+        n_include_ithaca_workflow_step_h["step.h"]:::c64
+        n_src_workflow_cli_cpp["cli.cpp"]:::c64
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c59
-        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c59
-        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c59
-        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c59
-        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c59
-        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c59
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c59
+        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c65
+        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c65
+        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c65
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c65
+        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c65
+        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c65
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c65
     end
     n_examples_hello_steps_count_step_cpp --> n_include_ithaca_artifact_artifact_h
     n_examples_hello_steps_report_step_cpp --> n_include_ithaca_artifact_artifact_h
@@ -190,6 +190,12 @@ flowchart LR
     classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

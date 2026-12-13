@@ -5,7 +5,8 @@ Návrh: [`../apssh/design.md`](../apssh/design.md) (vrstva A).
 
 **Závazné schéma je [`apssh-messages.cddl`](apssh-messages.cddl)** (CDDL, RFC 8610) – přesné typy,
 délky a výčty; tento soubor je přehled a pravidla, která schéma nevyjádří. Příklad každé zprávy
-v CBOR: `tests/fixtures/apssh/messages.json`.
+v CBOR: `tests/fixtures/apssh/messages.json`; celé toky (zprávy v pořadí a log obou stran):
+`tests/fixtures/apssh/control-flows.json`.
 
 - Řídicí zprávy jsou **deterministické CBOR** (RFC 8949, §4.2.1), posílané uvnitř **obalu relay**
   ([`apssh-protocol.md`](apssh-protocol.md), kap. 4 a 6) po řídicím spojení (WebSocket přes TLS 443).
@@ -67,6 +68,22 @@ operaci založilo (identitu zná z obalu relay), takže nejsou tajemstvím.
 - Každý požadavek může skončit i chybou `invalid`, `not_allowed`, `throttled` nebo `unavailable`;
   tabulky níže uvádějí jen chyby navíc.
 
+**Kdo co smí poslat** (jinak `not_allowed`; stav je `device_state` z posledního `hello`):
+
+| Stav zařízení | Dovolené požadavky |
+|---|---|
+| před `hello` | jen `hello` (a `ping`) |
+| `unregistered` | `hello`, `register`, `register_confirm`, `account_init`, `register_cancel`, `device_add_request`, `device_add_confirm`, `ping` |
+| `registered` | `hello`, `device_add_approve`, `device_add_reject`, `connect`, `ping` |
+
+- Registrované zařízení **nesmí** poslat `register` ani `device_add_request` (účet se resetuje
+  jen ze zařízení bez účtu, R3).
+- `hello` smí přijít na jednom spojení znovu (se stejným `realm`, jinak `invalid`): zařízení jím
+  předá nový seznam a relay podle něj znovu určí `device_state`.
+- Stav se během spojení mění jen dvěma způsoby: úspěšným `account_init` (zařízení je hned
+  `registered`) a novým `hello`. Schválené přidání stav samo nemění – nové zařízení zůstává
+  `unregistered` s `pending.state = approved`, dokud nepošle `hello` se seznamem, ve kterém je.
+
 ## 2. Veřejné API (HTTPS, JSON, bez přihlášení)
 
 | Volání | Odpověď | Krok |
@@ -85,7 +102,8 @@ Schéma: `compat_response`, `realms_response`.
 |---|---|---|---|---|
 | `hello` | zařízení → relay | `realm`, `protocol_versions`, `device_info`, `device_list?` | `{device_state, user_id?, protocol_version, pending?}` | `version_incompatible`, `realm_unknown` |
 
-- Posílá se hned po ověřovacím rámci obalu relay; identitu zařízení relay zná z něj.
+- Posílá se hned po ověřovacím rámci obalu relay; identitu zařízení relay zná z něj. Smí přijít
+  znovu (kap. 1).
 - `protocol_versions` / `protocol_version` = verze **řídicích zpráv** (tohoto katalogu); relay vybere
   nejvyšší společnou, jinak `version_incompatible`. Verze obalu se vyjednává zvlášť v obalu.
 - `device_list` = podepsaný seznam, který zařízení drží (registrované zařízení vždy); relay na
@@ -122,6 +140,10 @@ Schéma: `compat_response`, `realms_response`.
   to **reset účtu** (R3): `register_confirm` nese kód ze stávajícího autentikátoru, `account_init`
   založí nový uživatelský klíč a seznam verze 1; starý registr relay smaže.
 - `expires_at` u `register` = konec platnosti odkazu z e-mailu (30 minut).
+- **Meze registrace:** podle adresy a podle e-mailu (A7); překročení = `throttled` s `retry_after`.
+- **E-mail se nepodařilo odeslat:** `register` skončí chybou `unavailable` s `retry_after`
+  (zařízení to zkusí znovu); relay zapíše auditní událost `email_failed`. Vlastní chybový kód
+  pro to není – klient by s ním nenaložil jinak.
 - `register_email_confirmed`: e-mail byl potvrzen na stránce `/reg`. Od teď běží 5 minut
   (`expires_at`) na kód z telefonu.
 - `account_init`: `device_list` je seznam **verze 1** podepsaný klíčem `user_public_key`, s jediným
@@ -134,11 +156,11 @@ Schéma: `compat_response`, `realms_response`.
 |---|---|---|---|---|
 | `device_add_request` | nové zařízení → relay | `email`, `device_name`, `device_class`, `key_agreement_key`, `key_agreement_signature` | `{pairing_id, expires_at}` | – |
 | `device_add_confirm` | nové zařízení → relay | `pairing_id`, `totp_code` | `{user_public_key}` | `bad_code`, `expired`, `peer_offline` |
-| `device_add_pending` | relay → počítače účtu (oznámení) | `pairing_id`, `device_name`, `device_class`, `signing_key`, `key_agreement_key`, `key_agreement_signature`, `requested_at`, `client_address`, `replaces_device_id?` | – | – |
+| `device_add_pending` | relay → počítače účtu (oznámení) | `pairing_id`, `device_name`, `device_class`, `signing_key`, `key_agreement_key`, `key_agreement_signature`, `requested_at`, `expires_at`, `client_address`, `replaces_device_id?` | – | – |
 | `device_add_approve` | počítač → relay | `pairing_id`, `device_list`, `wrapped_user_key?` | `{}` | `expired`, `already_resolved`, `stale_list` |
 | `device_add_reject` | počítač → relay | `pairing_id` | `{}` | `expired`, `already_resolved` |
 | `device_add_result` | relay → nové zařízení (oznámení) | `pairing_id`, `outcome`, `device_list?`, `wrapped_user_key?` | – | – |
-| `device_add_resolved` | relay → ostatní počítače účtu (oznámení) | `pairing_id`, `outcome`, `resolved_by_device_id` | – | – |
+| `device_add_resolved` | relay → ostatní počítače účtu (oznámení) | `pairing_id`, `outcome`, `resolved_by_device_id?` | – | – |
 
 - `device_add_request`: `device_name` a `device_class` shodné s `hello`. Nové zařízení tu posílá
   svůj dohodový klíč a jeho podpis (`key_agreement_signature`, [`apssh-protocol.md`](apssh-protocol.md),
@@ -160,8 +182,12 @@ Schéma: `compat_response`, `realms_response`.
 - `peer_offline`: žádný počítač účtu nemá otevřené řídicí spojení.
 - `replaces_device_id`: nápověda relay – v účtu už je zařízení se stejným `device_name`; přidání
   ho **nahradí** (MVP nemá odebrání, R3). Schvalující počítač shodu ověří sám.
-- `device_add_pending` dostanou všechny počítače účtu online. Platí první rozhodnutí, ostatní
-  dostanou `device_add_resolved`.
+- `device_add_pending` dostanou všechny počítače účtu online; `expires_at` = konec platnosti
+  žádosti (počítač podle něj ukáže odpočet a žádost sám uklidí). Platí první rozhodnutí, ostatní
+  dostanou `device_add_resolved`. `resolved_by_device_id` = počítač, který rozhodl; u výsledku
+  `expired` nerozhodl nikdo a pole **chybí**.
+- **Meze přidání:** kódy z telefonu se počítají na dvojici účet × zařízení, žádosti podle adresy.
+  Mez jen podle e-mailu tu není – cizí člověk by jí uměl zablokovat přidání majiteli účtu.
 - `outcome` = `approved` · `rejected` · `expired`. Při `approved` nese `device_add_result` seznam
   a (počítači) zamčený uživatelský klíč; u ostatních výsledků žádné pole navíc. Nové zařízení je
   uloží jen po potvrzení párovacího kódu a po kontrolách v [registry](apssh-registry.md), kap. 6.
@@ -180,6 +206,10 @@ v auditu a v `devices_status` (A7).
 | `device_list_update` | relay → zařízení účtu (oznámení) | `device_list` | – | – |
 | `devices_status` | relay → zařízení účtu (oznámení) | `devices: [{device_id, online, device_info, recent_addresses}]` | – | – |
 
+- `connect` na **sebe** (`target_device_id` = vlastní `device_id`) → `invalid`. `connect` na
+  zařízení, které není v seznamu účtu volajícího (neznámé nebo cizí) → `not_allowed`; relay
+  tím neprozradí, zda takové zařízení existuje. Cíl v seznamu bez řídicího spojení →
+  `peer_offline`.
 - `connect` + `incoming_session`: každá strana dostane **vlastní** `session_token`. Obě otevřou
   datovou nohu `wss://<relay>/apssh/v1/leg/<leg_node>` – na host řídicího spojení, adresu od
   relay nepřebírají – a v první zprávě pošlou token ([`apssh-protocol.md`](apssh-protocol.md),
@@ -210,4 +240,6 @@ v auditu a v `devices_status` (A7).
 | `unknown_type` | neznámý `type` |
 | `unavailable` | relay dočasně nemůže (Redis, přetížení); pole `retry_after` |
 
-Podrobný důvod chyby jde jen do auditu relay, ne klientovi.
+Podrobný důvod chyby jde jen do auditu relay, ne klientovi. Zasáhne-li mez a realm je znám, nese
+auditní událost (`register`, `device_add`) pole `limit` = která mez to byla; bez známého realmu
+jde omezení do provozního logu (`request_throttled`). Viz [`apssh-log-events.md`](apssh-log-events.md).

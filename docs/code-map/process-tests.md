@@ -6,30 +6,30 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_process_tests["process-tests"]
-        n_tests_process_example_process_cpp["<b>example_process.cpp</b><br/>FitService<br/>onStart()<br/>onCommand()<br/>step()<br/>waitFor()<br/>exampleProcess()<br/>jobs()<br/>fit()<br/>… +1"]:::c39
-        n_tests_process_process_test_util_h["<b>process_test_util.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>inlineSpec()<br/>CollectSink<br/>onStdoutLine()<br/>waitUntil()<br/>… +2"]:::c39
-        n_tests_process_scripts_oneshot_py["<b>oneshot.py</b><br/>emit()<br/>hello()<br/>exit_on_sigterm()<br/>mode_ok()<br/>mode_error()<br/>mode_crash()<br/>mode_exit_code()<br/>mode_no_result()<br/>… +11"]:::c39
-        n_tests_process_scripts_worker_py["<b>worker.py</b><br/>emit()<br/>read_commands()<br/>save_checkpoint()<br/>main()"]:::c39
-        n_tests_process_test_json_lines_cpp["<b>test_json_lines.cpp</b>"]:::c39
-        n_tests_process_test_process_cpp["<b>test_process.cpp</b><br/>elapsedMs()<br/>dir()<br/>big()"]:::c39
-        n_tests_process_test_process_job_cpp["<b>test_process_job.cpp</b><br/>Outcome<br/>countFiles()<br/>dir()<br/>jobs()"]:::c39
-        n_tests_process_test_worker_cpp["<b>test_worker.cpp</b><br/>quickOptions()<br/>workerSpec()<br/>dir()"]:::c39
+        n_tests_process_example_process_cpp["<b>example_process.cpp</b><br/>FitService<br/>onStart()<br/>onCommand()<br/>step()<br/>waitFor()<br/>exampleProcess()<br/>jobs()<br/>fit()<br/>… +1"]:::c45
+        n_tests_process_process_test_util_h["<b>process_test_util.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>inlineSpec()<br/>CollectSink<br/>onStdoutLine()<br/>waitUntil()<br/>… +2"]:::c45
+        n_tests_process_scripts_oneshot_py["<b>oneshot.py</b><br/>emit()<br/>hello()<br/>exit_on_sigterm()<br/>mode_ok()<br/>mode_error()<br/>mode_crash()<br/>mode_exit_code()<br/>mode_no_result()<br/>… +11"]:::c45
+        n_tests_process_scripts_worker_py["<b>worker.py</b><br/>emit()<br/>read_commands()<br/>save_checkpoint()<br/>main()"]:::c45
+        n_tests_process_test_json_lines_cpp["<b>test_json_lines.cpp</b>"]:::c45
+        n_tests_process_test_process_cpp["<b>test_process.cpp</b><br/>elapsedMs()<br/>dir()<br/>big()"]:::c45
+        n_tests_process_test_process_job_cpp["<b>test_process_job.cpp</b><br/>Outcome<br/>countFiles()<br/>dir()<br/>jobs()"]:::c45
+        n_tests_process_test_worker_cpp["<b>test_worker.cpp</b><br/>quickOptions()<br/>workerSpec()<br/>dir()"]:::c45
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c18
+        n_include_ithaca_core_result_h["result.h"]:::c24
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c25
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c31
     end
     subgraph n_sg_process["process"]
-        n_include_ithaca_process_json_lines_h["json_lines.h"]:::c38
-        n_include_ithaca_process_process_h["process.h"]:::c38
-        n_include_ithaca_process_process_job_h["process_job.h"]:::c38
-        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c38
+        n_include_ithaca_process_json_lines_h["json_lines.h"]:::c44
+        n_include_ithaca_process_process_h["process.h"]:::c44
+        n_include_ithaca_process_process_job_h["process_job.h"]:::c44
+        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c44
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c43
-        n_include_ithaca_tasks_service_h["service.h"]:::c43
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c49
+        n_include_ithaca_tasks_service_h["service.h"]:::c49
     end
     n_tests_process_example_process_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_process_example_process_cpp --> n_include_ithaca_process_json_lines_h
@@ -117,6 +117,12 @@ flowchart LR
     classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

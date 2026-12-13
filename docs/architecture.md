@@ -152,13 +152,16 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::apssh_events` | STATIC | katalog událostí logu apssh (generovaný z `log-events.json`), kodér zprávy, zápis do loggeru | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::apssh_secure` | STATIC | L2 bez I/O: obal relay (Noise NK), apssh obal (Noise NN), rámce, ověřovací rámec, otisky, obalení tajemství | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::apssh_identity` | STATIC | L4 bez I/O: seznam zařízení, pravidla přijetí, nová verze seznamu, `DeviceListKeeper` | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_control` | STATIC | L5 bez I/O: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (vydává příkazy, čeká na výsledky) | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_shared` | **SHARED** (`apssh.dll` / `libapssh.so` / `libapssh.dylib`) | ploché C API `ithaca/apssh/apssh_c.h` nad L2, L4 a L5; exportuje jen funkce z hlavičky; nad ním balíček Pythonu `python/apssh` (cffi) | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::testkit` | INTERFACE | `MemVfs`, `ProbeCanvas`, `RecordingUi`, `FakeRenderer`, doctest | `ITHACA_LIB_BUILD_TESTS` nebo na žádost; funguje i s vypnutým GUI |
 
 Volby (výchozí `ON`, kromě testů): `ITHACA_LIB_WITH_GUI`, `ITHACA_LIB_WITH_AUDIO`, `ITHACA_LIB_WITH_MIDI`,
 `ITHACA_LIB_WITH_VIEW3D`, `ITHACA_LIB_BUILD_TESTS` (výchozí `ON` jen když je knihovna kořenový projekt),
 `ITHACA_LIB_BUILD_EXAMPLES`. Mimo ně: `ITHACA_LIB_WITH_APSSH` (výchozí `OFF`, komponenty protokolu apssh
 a mbedTLS) a `ITHACA_LIB_POSITION_INDEPENDENT_CODE` (výchozí `ON`: cíle knihovny se překládají s `-fPIC`,
-aby šly přilinkovat do sdílené knihovny; platí jen pro adresář knihovny). S `GUI=OFF AUDIO=OFF MIDI=OFF` se nepřekládá SDL, ImGui, miniaudio ani
+aby šly přilinkovat do sdílené knihovny; platí jen pro adresář knihovny). Jediná sdílená knihovna, kterou
+`ithaca-lib` staví, je `apssh` (C API protokolu, [api/apssh_c.md](api/apssh_c.md)); vzniká v `<build>/apssh/`. S `GUI=OFF AUDIO=OFF MIDI=OFF` se nepřekládá SDL, ImGui, miniaudio ani
 RtMidi – to je sestavení pro CLI a testy (cíl: desítky sekund místo minut).
 
 Pomocné funkce pro aplikace (`cmake/IthacaLib.cmake`):

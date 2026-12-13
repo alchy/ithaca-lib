@@ -24,6 +24,8 @@ const char* handshakeFailureName(HandshakeFailure failure) noexcept {
         case HandshakeFailure::ListFork:         return "list_fork";
         case HandshakeFailure::ListRejected:     return "list_rejected";
         case HandshakeFailure::Closed:           return "closed";
+        case HandshakeFailure::Timeout:          return "timeout";
+        case HandshakeFailure::ListStateInvalid: return "list_state_invalid";
     }
     return "";
 }

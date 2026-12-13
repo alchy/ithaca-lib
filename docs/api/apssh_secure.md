@@ -77,7 +77,7 @@ Všechny tři mají stejný tvar:
 | `takeOutput()` | bajty k odeslání do sítě (vyprázdní frontu) |
 | `sendMessage()` / `send()` | data k zašifrování; jen ve stavu `Open` |
 | `takeMessages()` / `takeReceived()` | přijaté řídicí zprávy / data aplikace |
-| `checkTimeout(now_ms)` | od vzniku do ověření protějšku smí uběhnout nejvýš 30 s |
+| `checkTimeout(now_ms)` | od vzniku do ověření protějšku smí uběhnout nejvýš 30 s; pak selhání `timeout` (kód chyby `Timeout`) |
 | `transportClosed()` | transport skončil; před ověřením je to selhání `closed` |
 | `state()`, `failure()` | `Handshake` → `Open` → `Closed`; důvod selhání podle katalogu logu |
 
@@ -105,7 +105,8 @@ nepřijmou**. `send()` dělí data do rámců po nejvýš 65 519 bajtech.
 Další důvody: `message_length` (délka zprávy handshaku nebo rámce mimo meze), `decrypt_failed`
 (neplatná značka – pozměněný, přehraný nebo cizí rámec), `list_fork` (stejná verze seznamu, jiný
 hash), `list_rejected` (seznam protějšku neprošel pravidly přijetí nebo neodpovídá ohlášenému
-stavu), `closed` (zavření transportu nebo časová mez před ověřením).
+stavu), `list_state_invalid` (rámec stavu seznamu není platné CBOR podle schématu), `timeout`
+(protějšek nebyl ověřen do 30 s od otevření spojení), `closed` (zavření transportu před ověřením).
 
 ### Po selhání
 
@@ -196,7 +197,7 @@ Všechny testy porovnávají se zlatými vektory z `tests/fixtures/apssh/` **baj
 | `test_apssh_secure_fingerprint` | `fingerprints.json` (otisky, zobrazení, párovací kód), `handshake-signatures.json`, `key-agreement-signature.json` včetně záporných |
 | `test_apssh_secure_secret_wrap` | `secret-wrap.json` (obal, soubor s uživatelským klíčem, záporné případy), kontrola `user_public_key`, kontrola podpisu dohodového klíče, meze, port náhody |
 | `test_apssh_secure_relay_channel` | automaty obou stran dají přesně bajty z `noise-nk.json`; úplný handshake s náhodnými klíči po bajtech; posloupnost logu proti zlatým zprávám; záporné případy obou stran (pozměněný bajt, přehrání, délky, časová mez, vadný podpis, verze) |
-| `test_apssh_secure_device_channel` | automaty obou stran dají přesně bajty z `noise-nn.json` včetně výměny seznamu; posloupnost logu; `peer_unknown`, `list_fork`, `list_rejected`, `signature_invalid`, `peer_mismatch`, `peer_is_self`, `decrypt_failed`, `message_length`, časová mez |
+| `test_apssh_secure_device_channel` | automaty obou stran dají přesně bajty z `noise-nn.json` včetně výměny seznamu; posloupnost logu; `peer_unknown`, `list_fork`, `list_rejected`, `signature_invalid`, `peer_mismatch`, `peer_is_self`, `decrypt_failed`, `message_length`, časová mez (`timeout`) |
 | `test_apssh_secure_example` | příklad z této stránky |
 
 ## Hooky
@@ -205,9 +206,6 @@ Všechny testy porovnávají se zlatými vektory z `tests/fixtures/apssh/` **baj
 
 ## Co zatím chybí
 
-- **Výčet důvodů selhání nemá hodnotu pro časovou mez**: vypršení 30 s i zavření transportu se
-  hlásí jako `closed` (kód chyby `Timeout` je odliší jen volajícímu, ne v logu).
-- Vadný rámec stavu seznamu nemá vlastní důvod – hlásí se `list_rejected`.
 - Rozvrh obnovy spojení, keepalive a skutečná síť – vrstva L1 (`transport`).
 - Klíče médií a obálky zpráv – přijdou s řezy R5 a R6.
 - Ploché C API a vazba pro Python (relay dnes používá vlastní referenční kód).

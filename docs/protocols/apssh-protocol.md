@@ -163,6 +163,7 @@ Chrání před relayem, který zadrží nový seznam (A6). Po úspěšných kont
      (`[list_bytes, signature]`); příjemce na něj použije pravidla přijetí ([registry](apssh-registry.md),
      kap. 4) a ověří, že verze a hash odpovídají ohlášeným. Výsledek jiný než `accepted` → zavřít
      (`list_rejected`);
+   - rámec stavu seznamu není platné CBOR podle schématu → zavřít (`list_state_invalid`);
    - vlastní verze je vyšší → strana pošle svůj seznam jako třetí rámec.
 3. Kontrola 6 proti seznamu, který strana drží po kroku 2.
 4. Další rámce nesou proud bajtů SSH.
@@ -253,6 +254,7 @@ v Pythonu, ne implementace protokolu.
 | `device-list.json` | seznam zařízení verze 1–3 a pravidla přijetí |
 | `messages.json` | příklad každé řídicí zprávy, rámců L2 a veřejného API |
 | `log-events.json` | katalog událostí logu a zlaté zprávy |
+| `control-flows.json` | toky řídicího spojení (registrace, přidání zařízení, spojení, výpadek): zprávy každého spojení v pořadí a log zařízení i relay; vyrábí `tools/apssh/apssh_flows.py`, každou zprávu ověří proti CDDL |
 
 ```
 python -m venv .venv && .venv/bin/pip install -r tools/apssh/requirements.txt    (Windows: .venv\Scripts\pip)

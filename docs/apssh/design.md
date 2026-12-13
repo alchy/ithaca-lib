@@ -435,8 +435,13 @@ role téže logiky.
   smazání účtu smaže registr, schránku, obalená tajemství i data na ithaca-drive; logy metadat
   30 dní. Nová registrace téhož e-mailu nahradí rozpracovanou (stará → `expired`); má-li e-mail už
   **aktivní účet**, je to **reset účtu** (R3).
-- **Limity (Redis `INCR` + TTL):** registrace a přidání zařízení 5 za hodinu na IP a 3 za hodinu
-  na e-mail; `compat` a `realms` 60 za minutu na IP; neregistrované řídicí spojení nejvýš 35 minut.
+- **Limity (Redis `INCR` + TTL):** registrace 5 za hodinu na IP a 3 za hodinu na e-mail; přidání
+  zařízení 5 za hodinu na IP (**mez jen podle e-mailu tu není** – cizí člověk by jí zablokoval
+  přidání majiteli účtu; kódy hlídá blokace na dvojici účet × zařízení níže); `compat` a `realms`
+  60 za minutu na IP; neregistrované řídicí spojení nejvýš 35 minut. Zásah meze jde do auditu
+  s polem `limit`, je-li znám realm; jinak do provozního logu (`request_throttled`).
+- **Neodeslaný e-mail:** zařízení dostane `unavailable` s `retry_after`, relay zapíše auditní
+  událost `email_failed`.
 - **2FA:** ověření TOTP v relay (logika z access-manageru: okno ±1 = 30 s, ochrana proti
   opakovanému použití kódu, omezování pokusů). **3 špatné kódy → blokace 15 minut** na danou
   registraci / žádost a na dvojici účet × žádající zařízení (resp. IP u registrace) – **nikdy jen
@@ -462,6 +467,14 @@ role téže logiky.
   vázaný na spojení); uvnitř nohy rovnou apssh obal, který teprve prokáže zařízení. Noha má
   keepalive (kratší než `proxy_read_timeout`).
 - Formát `docs/protocols/apssh-messages.md`, `apssh-registry.md`.
+- **Dělení práce knihovna × relay:** knihovna (`apssh_control`) drží **vše, co je vidět na jednom
+  spojení** – obal relay, kodek zpráv, pořadí kroků, oprávnění podle stavu zařízení, ověření
+  podpisů a seznamu zařízení, zápis událostí do logu. Relay drží **jen stav sdílený mezi
+  spojeními** (účty, seznamy, rozpracované registrace a žádosti, meze, e-maily, TOTP, přítomnost).
+  Automat relay (`ControlServer`) vydává **typované příkazy** („založ registraci“, „ověř kód“,
+  „ulož seznam“) a čeká na **typovaný výsledek**; bez výsledku kroku brány žádná operace
+  neskončí. Popis: [api/apssh_control.md](../api/apssh_control.md); pro Python
+  [api/apssh_python.md](../api/apssh_python.md).
 - **Implementace serverové role** (`apssh-relay`: access-manager, Redis, nginx, nasazení,
   logy, administrace) je v zadání apssh, část S.
 
@@ -762,8 +775,9 @@ v LAN · L0 `discovery`.
 | L1 | `ithaca::apssh::transport` | žebříček cest, WebSocket přes TLS 443 (platný certifikát), řídicí spojení a datové nohy, rámce, keepalive, obnova | `net`, `crypto` (TLS), systémová proxy |
 | L0 | `net`, `crypto`, `discovery`, `ssh`, `config`, `log`, `osauth` | platforma a cizí knihovny za adaptéry; `config` (rozsah uživatele), `log` (`ithaca::log`), `osauth` (ověření hesla účtu OS: Windows `LogonUser`, macOS PAM / Open Directory; info o účtu a verzi OS) | OS, HW, 3rd-party |
 
-**Stav stavby a jména v kódu.** Postavené jsou `crypto` (L0), jádro L2 a jádro L4 – bez I/O,
-ověřené proti zlatým vektorům. Jmenný prostor odpovídá tabulce (`ithaca::apssh::secure`,
+**Stav stavby a jména v kódu.** Postavené jsou `crypto` (L0), jádro L2, jádro L4 a řídicí
+spojení L5 (obě role) – bez I/O, ověřené proti zlatým vektorům – a nad nimi ploché C API se
+sdílenou knihovnou a balíčkem Pythonu. Jmenný prostor odpovídá tabulce (`ithaca::apssh::secure`,
 `ithaca::apssh::identity`); komponenty a cíle CMake mají kvůli lintu vrstev plochá jména:
 
 | Komponenta (lint, cíl `ithaca::…`) | Jmenný prostor | Co obsahuje | Stránka |
@@ -772,10 +786,14 @@ ověřené proti zlatým vektorům. Jmenný prostor odpovídá tabulce (`ithaca:
 | `apssh_events` | `ithaca::apssh::events` | katalog a kodér událostí logu, zápis do `ithaca::log` | [api/apssh_events.md](../api/apssh_events.md) |
 | `apssh_secure` | `ithaca::apssh::secure` | L2: obal relay, apssh obal, rámce, otisky, obalení tajemství | [api/apssh_secure.md](../api/apssh_secure.md) |
 | `apssh_identity` | `ithaca::apssh::identity` | L4: seznam zařízení, pravidla přijetí, nová verze seznamu | [api/apssh_identity.md](../api/apssh_identity.md) |
+| `apssh_control` | `ithaca::apssh::control` | L5: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky) | [api/apssh_control.md](../api/apssh_control.md) |
+| `apssh_c` | – (C, `apssh_*`) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`) | [api/apssh_c.md](../api/apssh_c.md) |
+| `apssh-python` | balíček `apssh` | Python nad C API (cffi): `apssh.core`, `apssh.server` | [api/apssh_python.md](../api/apssh_python.md) |
 
 L2 na L4 nezávisí: co apssh obal potřebuje od seznamu zařízení, říká port `secure::DeviceListPort`,
 který implementuje `identity::DeviceListKeeper`. Z L2 zatím chybí obálky zpráv a klíče médií, z L4
-kontakty, tajemství, místní identity a ukládání (to patří L6).
+kontakty, tajemství, místní identity a ukládání (to patří L6), z L5 schránka zpráv a přítomnost.
+C API zatím nenese apssh obal mezi zařízeními (`DeviceChannel`) – přijde s datovou nohou.
 
 Aplikační komponenty (`ithaca-lib`, ale **mimo** `ithaca::apssh`): `bridge`, `screen`, `video`,
 `input`, `clipboard`, `audio` (most, B3); `term`, `process`, `desktop`, `fsmount`, `clouddrive`,

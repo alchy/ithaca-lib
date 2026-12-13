@@ -6,27 +6,27 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_crypto_tests["crypto-tests"]
-        n_tests_crypto_crypto_test_util_h["<b>crypto_test_util.h</b><br/>fromHex()<br/>toHex()<br/>bytesOf()"]:::c21
-        n_tests_crypto_example_crypto_cpp["<b>example_crypto.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>Wrapped<br/>wrapFor()<br/>unwrap()"]:::c21
-        n_tests_crypto_test_aead_cpp["<b>test_aead.cpp</b>"]:::c21
-        n_tests_crypto_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>seededKeys()<br/>off_curve()"]:::c21
-        n_tests_crypto_test_hash_cpp["<b>test_hash.cpp</b><br/>sha256Hex()<br/>toHex()<br/>hmacHex()"]:::c21
-        n_tests_crypto_test_p256_cpp["<b>test_p256.cpp</b><br/>compressed()"]:::c21
-        n_tests_crypto_test_secret_bytes_cpp["<b>test_secret_bytes.cpp</b><br/>zeros()<br/>secret()<br/>target()<br/>large()"]:::c21
-        n_tests_crypto_test_x25519_cpp["<b>test_x25519.cpp</b>"]:::c21
+        n_tests_crypto_crypto_test_util_h["<b>crypto_test_util.h</b><br/>fromHex()<br/>toHex()<br/>bytesOf()"]:::c27
+        n_tests_crypto_example_crypto_cpp["<b>example_crypto.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>Wrapped<br/>wrapFor()<br/>unwrap()"]:::c27
+        n_tests_crypto_test_aead_cpp["<b>test_aead.cpp</b>"]:::c27
+        n_tests_crypto_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>seededKeys()<br/>off_curve()"]:::c27
+        n_tests_crypto_test_hash_cpp["<b>test_hash.cpp</b><br/>sha256Hex()<br/>toHex()<br/>hmacHex()"]:::c27
+        n_tests_crypto_test_p256_cpp["<b>test_p256.cpp</b><br/>compressed()"]:::c27
+        n_tests_crypto_test_secret_bytes_cpp["<b>test_secret_bytes.cpp</b><br/>zeros()<br/>secret()<br/>target()<br/>large()"]:::c27
+        n_tests_crypto_test_x25519_cpp["<b>test_x25519.cpp</b>"]:::c27
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c18
+        n_include_ithaca_core_result_h["result.h"]:::c24
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_aead_h["aead.h"]:::c20
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c20
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c20
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c20
-        n_include_ithaca_crypto_random_h["random.h"]:::c20
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c20
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c20
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c20
+        n_include_ithaca_crypto_aead_h["aead.h"]:::c26
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c26
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c26
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c26
+        n_include_ithaca_crypto_random_h["random.h"]:::c26
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c26
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c26
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c26
     end
     n_tests_crypto_crypto_test_util_h --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_core_result_h
@@ -119,6 +119,12 @@ flowchart LR
     classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -6,85 +6,85 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["<b>app.h</b><br/>AppSpec<br/>FramePacing<br/>AppServices<br/>setTitle()<br/>requestQuit()<br/>openUrl()<br/>revealInFileManager()<br/>setClipboardText()<br/>… +28"]:::c23
-        n_include_ithaca_gui_images_h["<b>images.h</b><br/>PixelRect<br/>Images<br/>load()<br/>create()<br/>update()<br/>release()<br/>size()<br/>postUpdate()<br/>… +10"]:::c23
-        n_include_ithaca_gui_texts_h["<b>texts.h</b><br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c23
-        n_include_ithaca_gui_theme_h["<b>theme.h</b><br/>setTheme()<br/>currentTheme()<br/>isDarkTheme()<br/>themeKey()<br/>themeLabel()<br/>setUiScale()<br/>uiScale()<br/>themeFromKey()"]:::c23
-        n_src_gui_app_host_cpp["<b>app_host.cpp</b><br/>DialogCall<br/>onDialogDone()<br/>SdlDialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>makeCall()<br/>WindowState<br/>… +37"]:::c23
-        n_src_gui_dialog_results_h["<b>dialog_results.h</b><br/>DialogResults<br/>begin()<br/>complete()<br/>take()<br/>pending()<br/>Entry"]:::c23
-        n_src_gui_fonts_cpp["<b>fonts.cpp</b><br/>RoleFont<br/>roleIndex()<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c23
-        n_src_gui_fonts_h["<b>fonts.h</b><br/>ResolvedFont<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c23
-        n_src_gui_images_cpp["<b>images.cpp</b><br/>Pending<br/>Entry<br/>bytesOf()<br/>copyRows()<br/>ImageStore<br/>ImageStore::load()<br/>create()<br/>ImageStore::create()<br/>… +12"]:::c23
-        n_src_gui_imgui_canvas_cpp["<b>imgui_canvas.cpp</b><br/>cornerFlags()<br/>intersect()<br/>ClipScope<br/>Noise<br/>next()<br/>makeGrainImage()<br/>values()<br/>makeBlotImage()<br/>… +46"]:::c23
-        n_src_gui_imgui_canvas_h["<b>imgui_canvas.h</b><br/>PointerState<br/>FolderEntry<br/>FolderCache<br/>UiShared<br/>grainTexture()<br/>blotTexture()<br/>releaseBrushTextures()<br/>reportOnce()<br/>… +41"]:::c23
-        n_src_gui_imgui_ui_cpp["<b>imgui_ui.cpp</b><br/>resizeString()<br/>ImGuiUi::beginFrame()<br/>ImGuiUi::endFrame()<br/>ImGuiUi::finishCanvases()<br/>ImGuiUi::nextCanvas()<br/>ImGuiUi::area()<br/>ImGuiUi::metrics()<br/>ImGuiUi::setMouseCursor()<br/>… +68"]:::c23
-        n_src_gui_imgui_ui_h["<b>imgui_ui.h</b><br/>ImGuiUi<br/>ImGuiUi()<br/>beginFrame()<br/>endFrame()<br/>findBox()<br/>area()<br/>scale()<br/>metrics()<br/>… +114"]:::c23
-        n_src_gui_imgui_ui_more_cpp["<b>imgui_ui_more.cpp</b><br/>popupName()<br/>toUnit()<br/>std::clamp()<br/>fromUnit()<br/>drawIcon()<br/>c()<br/>ImGuiUi::lineRowHeight()<br/>ImGuiUi::openPopup()<br/>… +35"]:::c23
-        n_src_gui_imgui_ui_util_h["<b>imgui_ui_util.h</b><br/>labelOf()<br/>dirOf()<br/>drawIcon()"]:::c23
-        n_src_gui_input_map_h["<b>input_map.h</b><br/>toImGuiKey()<br/>modsFromImGui()<br/>currentMods()<br/>sendModsToImGui()<br/>fillInput()"]:::c23
-        n_src_gui_texts_cpp["<b>texts.cpp</b><br/>TextPair<br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c23
-        n_src_gui_theme_cpp["<b>theme.cpp</b><br/>ThemeDef<br/>themeDef()<br/>setTheme()<br/>setUiScale()<br/>themeFromKey()<br/>colorOf()<br/>IM_COL32()<br/>mixRgb()<br/>… +2"]:::c23
-        n_src_gui_theme_internal_h["<b>theme_internal.h</b><br/>Palette<br/>palette()<br/>colorOf()<br/>mixRgb()<br/>accentRgb()<br/>applyImGuiStyle()<br/>S()"]:::c23
+        n_include_ithaca_gui_app_h["<b>app.h</b><br/>AppSpec<br/>FramePacing<br/>AppServices<br/>setTitle()<br/>requestQuit()<br/>openUrl()<br/>revealInFileManager()<br/>setClipboardText()<br/>… +28"]:::c29
+        n_include_ithaca_gui_images_h["<b>images.h</b><br/>PixelRect<br/>Images<br/>load()<br/>create()<br/>update()<br/>release()<br/>size()<br/>postUpdate()<br/>… +10"]:::c29
+        n_include_ithaca_gui_texts_h["<b>texts.h</b><br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c29
+        n_include_ithaca_gui_theme_h["<b>theme.h</b><br/>setTheme()<br/>currentTheme()<br/>isDarkTheme()<br/>themeKey()<br/>themeLabel()<br/>setUiScale()<br/>uiScale()<br/>themeFromKey()"]:::c29
+        n_src_gui_app_host_cpp["<b>app_host.cpp</b><br/>DialogCall<br/>onDialogDone()<br/>SdlDialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>makeCall()<br/>WindowState<br/>… +37"]:::c29
+        n_src_gui_dialog_results_h["<b>dialog_results.h</b><br/>DialogResults<br/>begin()<br/>complete()<br/>take()<br/>pending()<br/>Entry"]:::c29
+        n_src_gui_fonts_cpp["<b>fonts.cpp</b><br/>RoleFont<br/>roleIndex()<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c29
+        n_src_gui_fonts_h["<b>fonts.h</b><br/>ResolvedFont<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c29
+        n_src_gui_images_cpp["<b>images.cpp</b><br/>Pending<br/>Entry<br/>bytesOf()<br/>copyRows()<br/>ImageStore<br/>ImageStore::load()<br/>create()<br/>ImageStore::create()<br/>… +12"]:::c29
+        n_src_gui_imgui_canvas_cpp["<b>imgui_canvas.cpp</b><br/>cornerFlags()<br/>intersect()<br/>ClipScope<br/>Noise<br/>next()<br/>makeGrainImage()<br/>values()<br/>makeBlotImage()<br/>… +46"]:::c29
+        n_src_gui_imgui_canvas_h["<b>imgui_canvas.h</b><br/>PointerState<br/>FolderEntry<br/>FolderCache<br/>UiShared<br/>grainTexture()<br/>blotTexture()<br/>releaseBrushTextures()<br/>reportOnce()<br/>… +41"]:::c29
+        n_src_gui_imgui_ui_cpp["<b>imgui_ui.cpp</b><br/>resizeString()<br/>ImGuiUi::beginFrame()<br/>ImGuiUi::endFrame()<br/>ImGuiUi::finishCanvases()<br/>ImGuiUi::nextCanvas()<br/>ImGuiUi::area()<br/>ImGuiUi::metrics()<br/>ImGuiUi::setMouseCursor()<br/>… +68"]:::c29
+        n_src_gui_imgui_ui_h["<b>imgui_ui.h</b><br/>ImGuiUi<br/>ImGuiUi()<br/>beginFrame()<br/>endFrame()<br/>findBox()<br/>area()<br/>scale()<br/>metrics()<br/>… +114"]:::c29
+        n_src_gui_imgui_ui_more_cpp["<b>imgui_ui_more.cpp</b><br/>popupName()<br/>toUnit()<br/>std::clamp()<br/>fromUnit()<br/>drawIcon()<br/>c()<br/>ImGuiUi::lineRowHeight()<br/>ImGuiUi::openPopup()<br/>… +35"]:::c29
+        n_src_gui_imgui_ui_util_h["<b>imgui_ui_util.h</b><br/>labelOf()<br/>dirOf()<br/>drawIcon()"]:::c29
+        n_src_gui_input_map_h["<b>input_map.h</b><br/>toImGuiKey()<br/>modsFromImGui()<br/>currentMods()<br/>sendModsToImGui()<br/>fillInput()"]:::c29
+        n_src_gui_texts_cpp["<b>texts.cpp</b><br/>TextPair<br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c29
+        n_src_gui_theme_cpp["<b>theme.cpp</b><br/>ThemeDef<br/>themeDef()<br/>setTheme()<br/>setUiScale()<br/>themeFromKey()<br/>colorOf()<br/>IM_COL32()<br/>mixRgb()<br/>… +2"]:::c29
+        n_src_gui_theme_internal_h["<b>theme_internal.h</b><br/>Palette<br/>palette()<br/>colorOf()<br/>mixRgb()<br/>accentRgb()<br/>applyImGuiStyle()<br/>S()"]:::c29
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c18
+        n_include_ithaca_core_result_h["result.h"]:::c24
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_3d_main_cpp["main.cpp"]:::c22
-        n_examples_hello_gui_main_cpp["main.cpp"]:::c22
+        n_examples_hello_3d_main_cpp["main.cpp"]:::c28
+        n_examples_hello_gui_main_cpp["main.cpp"]:::c28
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c24
-        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c24
-        n_tests_gui_test_dialogs_theme_cpp["test_dialogs_theme.cpp"]:::c24
-        n_tests_gui_test_headless_cpp["test_headless.cpp"]:::c24
-        n_tests_gui_test_images_cpp["test_images.cpp"]:::c24
-        n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c24
-        n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c24
-        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c24
-        n_tests_gui_test_table_cpp["test_table.cpp"]:::c24
-        n_tests_gui_test_widgets_cpp["test_widgets.cpp"]:::c24
-        n_tests_gui_test_window_cpp["test_window.cpp"]:::c24
+        n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c30
+        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c30
+        n_tests_gui_test_dialogs_theme_cpp["test_dialogs_theme.cpp"]:::c30
+        n_tests_gui_test_headless_cpp["test_headless.cpp"]:::c30
+        n_tests_gui_test_images_cpp["test_images.cpp"]:::c30
+        n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c30
+        n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c30
+        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c30
+        n_tests_gui_test_table_cpp["test_table.cpp"]:::c30
+        n_tests_gui_test_widgets_cpp["test_widgets.cpp"]:::c30
+        n_tests_gui_test_window_cpp["test_window.cpp"]:::c30
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c27
-        n_include_ithaca_io_image_h["image.h"]:::c27
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c27
+        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c33
+        n_include_ithaca_io_image_h["image.h"]:::c33
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c33
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c29
-        n_include_ithaca_log_log_h["log.h"]:::c29
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c35
+        n_include_ithaca_log_log_h["log.h"]:::c35
     end
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["opengl.h"]:::c40
+        n_include_ithaca_render_opengl_h["opengl.h"]:::c46
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c42
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c42
+        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c48
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c48
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c50
-        n_include_ithaca_util_i18n_h["i18n.h"]:::c50
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c50
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c56
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c56
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c56
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c52
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c52
-        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c52
-        n_include_ithaca_view_format_h["format.h"]:::c52
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c52
-        n_include_ithaca_view_input_h["input.h"]:::c52
-        n_include_ithaca_view_spacing_h["spacing.h"]:::c52
-        n_include_ithaca_view_style_h["style.h"]:::c52
-        n_include_ithaca_view_ui_h["ui.h"]:::c52
+        n_include_ithaca_view_app_h["app.h"]:::c58
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c58
+        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c58
+        n_include_ithaca_view_format_h["format.h"]:::c58
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c58
+        n_include_ithaca_view_input_h["input.h"]:::c58
+        n_include_ithaca_view_spacing_h["spacing.h"]:::c58
+        n_include_ithaca_view_style_h["style.h"]:::c58
+        n_include_ithaca_view_ui_h["ui.h"]:::c58
     end
     subgraph n_sg_view3d["view3d"]
-        n_src_view3d_viewport_cpp["viewport.cpp"]:::c54
+        n_src_view3d_viewport_cpp["viewport.cpp"]:::c60
     end
     subgraph n_sg_view3d_tests["view3d-tests"]
-        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c55
-        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c55
-        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c55
+        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c61
+        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c61
+        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c61
     end
     n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_app_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_images_h
@@ -249,6 +249,12 @@ flowchart LR
     classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

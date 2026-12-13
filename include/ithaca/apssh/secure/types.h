@@ -53,7 +53,9 @@ enum class HandshakeFailure : uint8_t {
     PeerUnknown,        // kontrola 6: protejsek neni v seznamu zarizeni
     ListFork,           // stejna verze seznamu, jiny hash
     ListRejected,       // seznam protejsku neprosel pravidly prijeti nebo neodpovida ohlasenemu stavu
-    Closed,             // spojeni skoncilo driv, nez byl protejsek overen (zavreni transportu, casova mez)
+    Closed,             // spojeni skoncilo driv, nez byl protejsek overen (zavreni transportu, vnitrni chyba)
+    Timeout,            // protejsek nebyl overen do 30 s od otevreni spojeni
+    ListStateInvalid,   // ramec stavu seznamu neni platne CBOR podle schematu
 };
 
 // Jmeno duvodu podle katalogu ("message_length", ...); pro None prazdny text.
