@@ -6,43 +6,50 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["<b>event.h</b><br/>FieldInfo<br/>EventInfo<br/>eventInfo()<br/>findEvent()<br/>eventField()<br/>Field<br/>text()<br/>integer()<br/>… +6"]:::c13
-        n_include_ithaca_apssh_events_event_id_h["<b>event_id.h</b><br/>EventId"]:::c13
-        n_src_apssh_events_event_cpp["<b>event.cpp</b><br/>EnumRow<br/>FieldRow<br/>EventRow<br/>InfoTable<br/>InfoTable()<br/>eventRow()<br/>appendJsonText()<br/>fieldError()<br/>… +13"]:::c13
+        n_include_ithaca_apssh_events_event_h["<b>event.h</b><br/>FieldInfo<br/>EventInfo<br/>eventInfo()<br/>findEvent()<br/>eventField()<br/>Field<br/>text()<br/>integer()<br/>… +6"]:::c14
+        n_include_ithaca_apssh_events_event_id_h["<b>event_id.h</b><br/>EventId"]:::c14
+        n_src_apssh_events_event_cpp["<b>event.cpp</b><br/>EnumRow<br/>FieldRow<br/>EventRow<br/>InfoTable<br/>InfoTable()<br/>eventRow()<br/>appendJsonText()<br/>fieldError()<br/>… +13"]:::c14
+    end
+    subgraph n_sg_apssh_access["apssh_access"]
+        n_src_apssh_access_remote_access_cpp["remote_access.cpp"]:::c3
     end
     subgraph n_sg_apssh_c["apssh_c"]
-        n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c3
+        n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c4
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
+        n_include_ithaca_apssh_codec_text_h["text.h"]:::c6
     end
     subgraph n_sg_apssh_connection["apssh_connection"]
-        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c7
-        n_include_ithaca_apssh_connection_session_connection_h["session_connection.h"]:::c7
+        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c8
+        n_include_ithaca_apssh_connection_session_connection_h["session_connection.h"]:::c8
     end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c9
-        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c9
-        n_src_apssh_control_device_session_cpp["device_session.cpp"]:::c9
+        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c10
+        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c10
+        n_src_apssh_control_device_session_cpp["device_session.cpp"]:::c10
     end
     subgraph n_sg_apssh_events_tests["apssh_events-tests"]
-        n_tests_apssh_events_example_apssh_events_cpp["example_apssh_events.cpp"]:::c14
-        n_tests_apssh_events_test_catalog_cpp["test_catalog.cpp"]:::c14
-        n_tests_apssh_events_test_encode_cpp["test_encode.cpp"]:::c14
+        n_tests_apssh_events_example_apssh_events_cpp["example_apssh_events.cpp"]:::c15
+        n_tests_apssh_events_test_catalog_cpp["test_catalog.cpp"]:::c15
+        n_tests_apssh_events_test_encode_cpp["test_encode.cpp"]:::c15
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c15
-        n_src_apssh_identity_device_list_keeper_cpp["device_list_keeper.cpp"]:::c15
+        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c16
+        n_src_apssh_identity_device_list_keeper_cpp["device_list_keeper.cpp"]:::c16
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_src_apssh_secure_device_channel_cpp["device_channel.cpp"]:::c19
-        n_src_apssh_secure_relay_channel_cpp["relay_channel.cpp"]:::c19
+        n_src_apssh_secure_device_channel_cpp["device_channel.cpp"]:::c20
+        n_src_apssh_secure_relay_channel_cpp["relay_channel.cpp"]:::c20
+    end
+    subgraph n_sg_apssh_ssh["apssh_ssh"]
+        n_src_apssh_ssh_ssh_client_cpp["ssh_client.cpp"]:::c22
+        n_src_apssh_ssh_ssh_server_cpp["ssh_server.cpp"]:::c22
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c32
+        n_include_ithaca_core_result_h["result.h"]:::c35
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c43
+        n_include_ithaca_log_log_h["log.h"]:::c46
     end
     n_include_ithaca_apssh_connection_control_connection_h --> n_include_ithaca_apssh_events_event_h
     n_include_ithaca_apssh_connection_session_connection_h --> n_include_ithaca_apssh_events_event_h
@@ -51,6 +58,7 @@ flowchart LR
     n_include_ithaca_apssh_events_event_h --> n_include_ithaca_apssh_events_event_id_h
     n_include_ithaca_apssh_events_event_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_events_event_h --> n_include_ithaca_log_log_h
+    n_src_apssh_access_remote_access_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_control_device_session_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_events_event_cpp --> n_include_ithaca_apssh_codec_text_h
@@ -59,6 +67,8 @@ flowchart LR
     n_src_apssh_identity_device_list_keeper_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_secure_device_channel_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_secure_relay_channel_cpp --> n_include_ithaca_apssh_events_event_h
+    n_src_apssh_ssh_ssh_client_cpp --> n_include_ithaca_apssh_events_event_h
+    n_src_apssh_ssh_ssh_server_cpp --> n_include_ithaca_apssh_events_event_h
     n_tests_apssh_events_example_apssh_events_cpp --> n_include_ithaca_apssh_events_event_h
     n_tests_apssh_events_test_catalog_cpp --> n_include_ithaca_apssh_events_event_h
     n_tests_apssh_events_test_encode_cpp --> n_include_ithaca_apssh_events_event_h
@@ -139,6 +149,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

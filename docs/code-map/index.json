@@ -22,6 +22,11 @@
       "file": "apssh-tests.md"
     },
     {
+      "name": "apssh_access",
+      "title": "apssh_access",
+      "file": "apssh_access.md"
+    },
+    {
       "name": "apssh_c",
       "title": "apssh_c",
       "file": "apssh_c.md"
@@ -110,6 +115,16 @@
       "name": "apssh_secure-tests",
       "title": "apssh_secure-tests",
       "file": "apssh_secure-tests.md"
+    },
+    {
+      "name": "apssh_ssh",
+      "title": "apssh_ssh",
+      "file": "apssh_ssh.md"
+    },
+    {
+      "name": "apssh_ssh-tests",
+      "title": "apssh_ssh-tests",
+      "file": "apssh_ssh-tests.md"
     },
     {
       "name": "apssh_transport",
@@ -275,6 +290,16 @@
       "name": "orchestrator-tests",
       "title": "orchestrator/tests",
       "file": "orchestrator-tests.md"
+    },
+    {
+      "name": "osauth",
+      "title": "osauth",
+      "file": "osauth.md"
+    },
+    {
+      "name": "osauth-tests",
+      "title": "osauth-tests",
+      "file": "osauth-tests.md"
     },
     {
       "name": "process",

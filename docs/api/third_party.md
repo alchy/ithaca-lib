@@ -23,7 +23,8 @@ se aliasy z tabulky.
 | `ithaca::3p_glad` | STATIC | glad, OpenGL 3.3 core | `ITHACA_LIB_WITH_GUI` | jen vrstva `render` |
 | `SDL3::SDL3-static` | STATIC | SDL3 (vlastní `CMakeLists.txt`) | `ITHACA_LIB_WITH_GUI` | jen vrstva `gui` |
 | `ithaca::3p_imgui` | STATIC | Dear ImGui + backendy `sdl3` a `opengl3` | `ITHACA_LIB_WITH_GUI` | jen vrstva `gui` |
-| `ithaca::3p_mbedtls` | STATIC | Mbed TLS 3.6 (PSA Crypto a klient TLS) | `ITHACA_LIB_WITH_APSSH` | jen komponenta `crypto` (později i `ssh`) |
+| `ithaca::3p_mbedtls` | STATIC | Mbed TLS 3.6 (PSA Crypto a klient TLS) | `ITHACA_LIB_WITH_APSSH` | jen komponenta `crypto` |
+| `ithaca::3p_libssh` | **SHARED** (`apssh-libssh.dll` / `libapssh-libssh.so` / `.dylib`) | libssh 0.12 (LGPL-2.1) s vlastní soukromou kopií Mbed TLS | `ITHACA_LIB_WITH_APSSH_SSH` | jen komponenta `apssh_ssh` |
 
 Cíle s `3p_` v názvu jsou vnitřní detail knihovny: vrstvy je linkují jako `PRIVATE` a žádná veřejná
 hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 0.2 bod 3).
@@ -60,6 +61,29 @@ hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 
 - Na Windows se linkují systémové knihovny `bcrypt` (zdroj entropie) a `crypt32` (úložiště
   důvěry), na macOS `Security.framework` a `CoreFoundation`.
 
+## libssh
+
+- **Proč sdílená knihovna:** libssh je pod LGPL-2.1, zbytek knihovny ne. LGPL chce, aby šla
+  knihovna nahradit jinou verzí; nejjednodušší cesta je nelinkovat ji staticky. Cíl
+  `ithaca::3p_libssh` je proto jediná cizí knihovna stavěná jako `SHARED` a vzniká vedle `apssh`
+  v `<build>/apssh/`. Volba `ITHACA_LIB_WITH_APSSH_SSH` je **výchozí `OFF`** – sestavení pro relay
+  a všechna ostatní sestavení libssh vůbec nepřekládají. Při šíření programu se přikládá
+  `3rd-party/libssh/COPYING` a odkaz na zdrojové kódy (tento repozitář).
+- Cíl je definovaný v `cmake/ThirdParty.cmake` ze souborů `3rd-party/libssh/src/*.c` (vlastní CMake
+  libssh se nepoužívá, zdrojáky jsou beze změny). Ručně psaná konfigurace je v
+  `src/apssh/ssh/libssh/config.h` (Windows, Linux, macOS), verze v `libssh/libssh_version.h`.
+- **Kryptografie:** backend Mbed TLS (`HAVE_LIBMBEDCRYPTO`). Aby libssh neměnila konfiguraci
+  komponenty `crypto`, překládá se pro ni **druhá, soukromá kopie Mbed TLS** (cíl
+  `ithaca_3p_mbedtls_ssh`, konfigurace `ithaca_libssh_mbedtls_config.h`: navíc zámky
+  `MBEDTLS_THREADING_C`, SHA-1, MD5, CTR/CBC, P-521, zápis klíčů) a linkuje se staticky dovnitř
+  sdílené knihovny se skrytými symboly. Ven jdou jen funkce libssh (`LIBSSH_API`).
+- Z libssh se nepřekládá `src/threads/mbedtls.c` (ve verzi 0.12.2 jeho větev pro
+  `MBEDTLS_THREADING_ALT` nevrací hodnotu a inicializace knihovny na Windows selže); nahrazuje ho
+  `src/apssh/ssh/libssh/threads_mbedtls.c`.
+- libssh nečte žádné soubory uživatele: konfigurace `ssh_config`, `known_hosts` ani klíče z `~/.ssh`
+  (zpracování konfigurace je vypnuté volbami relace, cesty v `config.h` míří na neexistující složku).
+- Velikost: `apssh-libssh.dll` má na Windows (MSVC, Release) asi 0,8 MB včetně Mbed TLS.
+
 ## Známé obezličky
 
 | Knihovna | Problém | Řešení (mimo `3rd-party/`) |
@@ -67,6 +91,8 @@ hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 
 | Eigen 3.3.7 | používá `std::result_of`, které C++20 odstranilo; s novým libc++ se nepřeloží | definice `EIGEN_HAS_STD_RESULT_OF=0` na cíli `ithaca::eigen` (Eigen použije vlastní náhradu) |
 | RtMidi | na Windows přidává ke jménu portu pořadové číslo | definice `RTMIDI_DO_NOT_ENSURE_UNIQUE_PORTNAMES`; jedinečnost jmen řeší vrstva `midi` |
 | SDL3 | podsystémy, které knihovna nepoužívá | vypnuto `SDL_AUDIO`, `SDL_CAMERA`, `SDL_SENSOR`, `SDL_HAPTIC`, testy, příklady a instalace; joystick zůstává (potřebuje ho backend ImGui) |
+| libssh 0.12.2 | `src/threads/mbedtls.c`: větev `MBEDTLS_THREADING_ALT` nevrací hodnotu → `ssh_init` na Windows selže | soubor se nepřekládá, nahrazuje ho `src/apssh/ssh/libssh/threads_mbedtls.c` |
+| libssh 0.12.2 | volba `SSH_OPTIONS_FD` bere jen dolních 16 bitů popisovače a soket při `ssh_disconnect` nezavírá | klient popisovač nad 65535 odmítne; soket zavírá most komponenty `apssh_ssh` (`src/apssh/ssh/bridge.h`) |
 | ImGui / OpenGL na macOS | OpenGL je označené jako zastaralé | definice `GL_SILENCE_DEPRECATION` na cíli ImGui |
 
 ## Testy

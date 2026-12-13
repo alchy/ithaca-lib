@@ -301,6 +301,9 @@ public:
 
     // ---- Stav a nastaveni ----
     DeviceStatus status() const;
+    // Logger udalosti protokolu: Options::logger, nebo vlastni logger profilu (log_to_profile);
+    // nullptr = zarizeni neloguje. Zije stejne dlouho jako Device.
+    log::Logger* logger() const noexcept;
     // Zmena nastaveni (klice jako profile::Profile::setSetting). Jmeno zarizeni s uctem se meni pres
     // rename(); relay, realm a jmeno jen kdyz spojeni nebezi. Chyba: InvalidArgument, Io.
     Status setSetting(std::string_view key, std::string_view value);

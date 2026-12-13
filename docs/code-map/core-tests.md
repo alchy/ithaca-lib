@@ -6,13 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_core_tests["core-tests"]
-        n_tests_core_example_core_cpp["<b>example_core.cpp</b><br/>parsePort()<br/>checkLibraryVersion()<br/>ithaca::okStatus()<br/>describePort()"]:::c33
-        n_tests_core_test_result_cpp["<b>test_result.cpp</b><br/>divide()<br/>checkPositive()<br/>ithaca::okStatus()<br/>r()"]:::c33
-        n_tests_core_test_version_cpp["<b>test_version.cpp</b>"]:::c33
+        n_tests_core_example_core_cpp["<b>example_core.cpp</b><br/>parsePort()<br/>checkLibraryVersion()<br/>ithaca::okStatus()<br/>describePort()"]:::c36
+        n_tests_core_test_result_cpp["<b>test_result.cpp</b><br/>divide()<br/>checkPositive()<br/>ithaca::okStatus()<br/>r()"]:::c36
+        n_tests_core_test_version_cpp["<b>test_version.cpp</b>"]:::c36
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c32
-        n_include_ithaca_core_version_h["version.h"]:::c32
+        n_include_ithaca_core_result_h["result.h"]:::c35
+        n_include_ithaca_core_version_h["version.h"]:::c35
     end
     n_tests_core_example_core_cpp --> n_include_ithaca_core_result_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_version_h
@@ -95,6 +95,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

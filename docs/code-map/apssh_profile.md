@@ -6,52 +6,52 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_include_ithaca_apssh_profile_profile_h["<b>profile.h</b><br/>RegistrationState<br/>registrationStateName()<br/>Settings<br/>ServicePin<br/>Profile<br/>Options<br/>open()<br/>deviceInfo()<br/>… +23"]:::c17
-        n_src_apssh_profile_profile_cpp["<b>profile.cpp</b><br/>fileExists()<br/>std::filesystem::is_regular_file()<br/>removeFile()<br/>LockedDeviceKeys<br/>sign()<br/>agree()<br/>writeKeys()<br/>content()<br/>… +38"]:::c17
-        n_src_apssh_profile_system_info_cpp["<b>system_info.cpp</b><br/>environmentOr()<br/>osVersion()<br/>hostName()<br/>osAccountName()"]:::c17
+        n_include_ithaca_apssh_profile_profile_h["<b>profile.h</b><br/>RegistrationState<br/>registrationStateName()<br/>Settings<br/>ServicePin<br/>Profile<br/>Options<br/>open()<br/>deviceInfo()<br/>… +23"]:::c18
+        n_src_apssh_profile_profile_cpp["<b>profile.cpp</b><br/>fileExists()<br/>std::filesystem::is_regular_file()<br/>removeFile()<br/>LockedDeviceKeys<br/>sign()<br/>agree()<br/>writeKeys()<br/>content()<br/>… +38"]:::c18
+        n_src_apssh_profile_system_info_cpp["<b>system_info.cpp</b><br/>environmentOr()<br/>osVersion()<br/>hostName()<br/>osAccountName()"]:::c18
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
+        n_include_ithaca_apssh_codec_text_h["text.h"]:::c6
     end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c9
-        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c9
+        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c10
+        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c10
     end
     subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["device.h"]:::c11
+        n_include_ithaca_apssh_device_device_h["device.h"]:::c12
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c15
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c16
     end
     subgraph n_sg_apssh_profile_tests["apssh_profile-tests"]
-        n_tests_apssh_profile_test_profile_cpp["test_profile.cpp"]:::c18
+        n_tests_apssh_profile_test_profile_cpp["test_profile.cpp"]:::c19
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c19
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c19
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c20
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c20
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c21
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c24
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c32
-        n_include_ithaca_core_version_h["version.h"]:::c32
+        n_include_ithaca_core_result_h["result.h"]:::c35
+        n_include_ithaca_core_version_h["version.h"]:::c35
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c34
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c34
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c34
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c37
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c37
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c37
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c41
-        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c41
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c41
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c41
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c44
+        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c44
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c44
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c44
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c66
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c66
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c66
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c71
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c71
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c71
     end
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_profile_profile_h
     n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_apssh_control_control_client_h
@@ -153,6 +153,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -6,51 +6,51 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_connection["apssh_connection"]
-        n_include_ithaca_apssh_connection_compat_h["<b>compat.h</b><br/>Compat"]:::c7
-        n_include_ithaca_apssh_connection_control_connection_h["<b>control_connection.h</b><br/>controlConnectionEventName()<br/>ControlConnection<br/>Config<br/>State<br/>open()<br/>waitEvents()<br/>state()<br/>startRegistration()<br/>… +39"]:::c7
-        n_include_ithaca_apssh_connection_link_events_h["<b>link_events.h</b><br/>LinkConnecting<br/>LinkOpened<br/>LinkConnectFailed<br/>LinkDisconnected<br/>RetryScheduled"]:::c7
-        n_include_ithaca_apssh_connection_session_connection_h["<b>session_connection.h</b><br/>sessionConnectionEventName()<br/>SessionConnection<br/>Config<br/>State<br/>Batch<br/>open()<br/>wait()<br/>send()<br/>… +20"]:::c7
-        n_src_apssh_connection_compat_cpp["<b>compat.cpp</b><br/>validVersion()<br/>decodeBase64()"]:::c7
-        n_src_apssh_connection_control_connection_cpp["<b>control_connection.cpp</b><br/>reasonOf()<br/>Overloaded<br/>controlConnectionEventName()<br/>ControlConnection::open()<br/>connection()<br/>ControlConnection::close()<br/>ControlConnection::reconnectNow()<br/>ControlConnection::waitEvents()<br/>… +39"]:::c7
-        n_src_apssh_connection_session_connection_cpp["<b>session_connection.cpp</b><br/>reasonOf()<br/>Overloaded<br/>sessionConnectionEventName()<br/>SessionConnection::open()<br/>connection()<br/>SessionConnection::close()<br/>SessionConnection::wait()<br/>SessionConnection::state()<br/>… +18"]:::c7
+        n_include_ithaca_apssh_connection_compat_h["<b>compat.h</b><br/>Compat"]:::c8
+        n_include_ithaca_apssh_connection_control_connection_h["<b>control_connection.h</b><br/>controlConnectionEventName()<br/>ControlConnection<br/>Config<br/>State<br/>open()<br/>waitEvents()<br/>state()<br/>startRegistration()<br/>… +39"]:::c8
+        n_include_ithaca_apssh_connection_link_events_h["<b>link_events.h</b><br/>LinkConnecting<br/>LinkOpened<br/>LinkConnectFailed<br/>LinkDisconnected<br/>RetryScheduled"]:::c8
+        n_include_ithaca_apssh_connection_session_connection_h["<b>session_connection.h</b><br/>sessionConnectionEventName()<br/>SessionConnection<br/>Config<br/>State<br/>Batch<br/>open()<br/>wait()<br/>send()<br/>… +20"]:::c8
+        n_src_apssh_connection_compat_cpp["<b>compat.cpp</b><br/>validVersion()<br/>decodeBase64()"]:::c8
+        n_src_apssh_connection_control_connection_cpp["<b>control_connection.cpp</b><br/>reasonOf()<br/>Overloaded<br/>controlConnectionEventName()<br/>ControlConnection::open()<br/>connection()<br/>ControlConnection::close()<br/>ControlConnection::reconnectNow()<br/>ControlConnection::waitEvents()<br/>… +39"]:::c8
+        n_src_apssh_connection_session_connection_cpp["<b>session_connection.cpp</b><br/>reasonOf()<br/>Overloaded<br/>sessionConnectionEventName()<br/>SessionConnection::open()<br/>connection()<br/>SessionConnection::close()<br/>SessionConnection::wait()<br/>SessionConnection::state()<br/>… +18"]:::c8
     end
     subgraph n_sg_apssh_c["apssh_c"]
-        n_src_apssh_c_api_apssh_c_connection_cpp["apssh_c_connection.cpp"]:::c3
-        n_src_apssh_c_api_c_api_support_h["c_api_support.h"]:::c3
+        n_src_apssh_c_api_apssh_c_connection_cpp["apssh_c_connection.cpp"]:::c4
+        n_src_apssh_c_api_c_api_support_h["c_api_support.h"]:::c4
     end
     subgraph n_sg_apssh_connection_tests["apssh_connection-tests"]
-        n_tests_apssh_connection_test_state_order_cpp["test_state_order.cpp"]:::c8
-        n_tests_apssh_network_test_connections_cpp["test_connections.cpp"]:::c8
-        n_tests_apssh_network_test_websocket_link_cpp["test_websocket_link.cpp"]:::c8
+        n_tests_apssh_connection_test_state_order_cpp["test_state_order.cpp"]:::c9
+        n_tests_apssh_network_test_connections_cpp["test_connections.cpp"]:::c9
+        n_tests_apssh_network_test_websocket_link_cpp["test_websocket_link.cpp"]:::c9
     end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_common_h["common.h"]:::c9
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c9
-        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c9
+        n_include_ithaca_apssh_control_common_h["common.h"]:::c10
+        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c10
+        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c10
     end
     subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["device.h"]:::c11
-        n_src_apssh_device_device_cpp["device.cpp"]:::c11
+        n_include_ithaca_apssh_device_device_h["device.h"]:::c12
+        n_src_apssh_device_device_cpp["device.cpp"]:::c12
     end
     subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["event.h"]:::c13
+        n_include_ithaca_apssh_events_event_h["event.h"]:::c14
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c21
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c21
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c21
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c21
-        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c21
-        n_include_ithaca_apssh_transport_websocket_link_h["websocket_link.h"]:::c21
+        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c24
+        n_include_ithaca_apssh_transport_link_h["link.h"]:::c24
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c24
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c24
+        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c24
+        n_include_ithaca_apssh_transport_websocket_link_h["websocket_link.h"]:::c24
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c32
+        n_include_ithaca_core_result_h["result.h"]:::c35
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c34
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c37
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_probe_main_cpp["main.cpp"]:::c36
+        n_examples_apssh_probe_main_cpp["main.cpp"]:::c39
     end
     n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_connection_compat_h
     n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_connection_control_connection_h
@@ -171,6 +171,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

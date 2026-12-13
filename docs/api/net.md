@@ -45,6 +45,8 @@ Komponenta nic neví o TLS, WebSocketu ani o protokolu apssh; TLS je v [`crypto`
 | `TcpSocket::send` / `receive` | neblokující; `IoStatus::Ok` (přeneseno aspoň 1 B), `WouldBlock`, `Closed` (protějšek zavřel svůj směr), `Failed` |
 | `TcpSocket::wait(want_read, want_write, timeout_ms, waker)` | čeká na čtení, zápis, budík nebo čas |
 | `TcpSocket::shutdownSend`, `close`, `peerAddress` | zavření odchozího směru (FIN), zavření, adresa protějšku pro log |
+| `TcpSocket::pair()` | dva navzájem spojené neblokující sokety v jednom procesu (most pro knihovnu, která chce popisovač soketu – libssh v [`apssh_ssh`](apssh_ssh.md)). Linux a macOS: `socketpair(AF_UNIX)`; Windows: spojení přes `127.0.0.1` na port od systému, naslouchání se hned zavře a ověří se, že přijatý soket je druhý konec našeho spojení |
+| `TcpSocket::release()` | vzdá se popisovače a vrátí ho (soket ho už nezavře – vlastníkem je volající) |
 | `Waker` | budík: `wake()` z libovolného vlákna, `wait(timeout_ms)`, `reset()` |
 | `TcpListener::listen(address, port)` / `accept(timeout_ms, waker)` | naslouchání na číselné adrese; port 0 vybere systém (`port()`) |
 | `ConnectOptions` | `timeout_ms` (10 s pro všechny adresy dohromady), `no_delay` (Nagle vypnutý – malé rámce odcházejí hned), `keep_alive` |
@@ -89,7 +91,7 @@ if (ready.readable) {
 ## Testy
 
 `tests/net/` (`test_net_socket`, `test_net_example`), vše na `127.0.0.1`: přenos oběma směry
-a řádný konec (`Closed`), port, na kterém nikdo neposlouchá (`Io`), špatné parametry, budík při
+a řádný konec (`Closed`), pár spojených soketů (`pair`, `release`), port, na kterém nikdo neposlouchá (`Io`), špatné parametry, budík při
 čekání na soket i při spojování (`Cancelled`). Meze otevření a jméno s více adresami (`localhost`)
 zkoušejí testy transportu (`test_apssh_network_websocket_link`). Nepřeložitelné jméno test nemá –
 dotaz na DNS by šel mimo `127.0.0.1`.

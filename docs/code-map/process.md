@@ -6,39 +6,43 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_process["process"]
-        n_include_ithaca_process_json_lines_h["<b>json_lines.h</b><br/>JobEventType<br/>jobEventTypeName()<br/>JobEvent<br/>parseEventLine()<br/>makeSetCommand()<br/>makeSyncCommand()<br/>makeRequestCommand()<br/>makeSimpleCommand()<br/>… +1"]:::c54
-        n_include_ithaca_process_process_h["<b>process.h</b><br/>ProcessSpec<br/>ProcessExit<br/>ILineSink<br/>onStdoutLine()<br/>onStderrLine()<br/>Process<br/>start()<br/>pump()<br/>… +10"]:::c54
-        n_include_ithaca_process_process_job_h["<b>process_job.h</b><br/>ProcessJobOptions<br/>errorCodeFromProtocol()"]:::c54
-        n_include_ithaca_process_worker_process_h["<b>worker_process.h</b><br/>WorkerOptions<br/>WorkerProcess<br/>send()<br/>poll()<br/>stop()<br/>kill()<br/>alive()<br/>handleEvent()<br/>… +1"]:::c54
-        n_src_process_json_lines_cpp["<b>json_lines.cpp</b><br/>readString()<br/>readInt()<br/>readUnsigned()<br/>readBool()<br/>readJson()<br/>jobEventTypeName()<br/>parseEventLine()<br/>makeSetCommand()<br/>… +4"]:::c54
-        n_src_process_process_common_cpp["<b>process_common.cpp</b><br/>OutputLog::open()<br/>OutputLog::line()<br/>OutputLog::close()<br/>Process::wait()<br/>exitInfo()<br/>venvPython()<br/>util::u8str()<br/>joinPathList()<br/>… +1"]:::c54
-        n_src_process_process_job_cpp["<b>process_job.cpp</b><br/>nowMs()<br/>logLine()<br/>LOG_INFO()<br/>JobSink<br/>onStdoutLine()<br/>onStderrLine()<br/>errorCodeFromProtocol()<br/>sink()"]:::c54
-        n_src_process_process_posix_cpp["<b>process_posix.cpp</b><br/>nowMs()<br/>closeFd()<br/>setCloexec()<br/>setNonBlocking()<br/>makePipe()<br/>addChdir()<br/>buildEnvironment()<br/>Process<br/>… +11"]:::c54
-        n_src_process_process_shared_h["<b>process_shared.h</b><br/>LineBuffer<br/>append()<br/>finish()<br/>flush()<br/>OutputLog<br/>open()<br/>line()<br/>close()"]:::c54
-        n_src_process_process_win_cpp["<b>process_win.cpp</b><br/>nowMs()<br/>widen()<br/>wide()<br/>narrow()<br/>utf8()<br/>appendQuoted()<br/>buildEnvironmentBlock()<br/>closeHandle()<br/>… +11"]:::c54
-        n_src_process_worker_process_cpp["<b>worker_process.cpp</b><br/>nowMs()<br/>WorkerProcess<br/>onStdoutLine()<br/>onStderrLine()<br/>WorkerProcess::start()<br/>okStatus()<br/>WorkerProcess::send()<br/>WorkerProcess::handleEvent()<br/>… +4"]:::c54
+        n_include_ithaca_process_json_lines_h["<b>json_lines.h</b><br/>JobEventType<br/>jobEventTypeName()<br/>JobEvent<br/>parseEventLine()<br/>makeSetCommand()<br/>makeSyncCommand()<br/>makeRequestCommand()<br/>makeSimpleCommand()<br/>… +1"]:::c59
+        n_include_ithaca_process_process_h["<b>process.h</b><br/>ProcessSpec<br/>ProcessExit<br/>ILineSink<br/>onStdoutLine()<br/>onStderrLine()<br/>IByteSink<br/>onStdoutBytes()<br/>onStderrBytes()<br/>… +15"]:::c59
+        n_include_ithaca_process_process_job_h["<b>process_job.h</b><br/>ProcessJobOptions<br/>errorCodeFromProtocol()"]:::c59
+        n_include_ithaca_process_worker_process_h["<b>worker_process.h</b><br/>WorkerOptions<br/>WorkerProcess<br/>send()<br/>poll()<br/>stop()<br/>kill()<br/>alive()<br/>handleEvent()<br/>… +1"]:::c59
+        n_src_process_json_lines_cpp["<b>json_lines.cpp</b><br/>readString()<br/>readInt()<br/>readUnsigned()<br/>readBool()<br/>readJson()<br/>jobEventTypeName()<br/>parseEventLine()<br/>makeSetCommand()<br/>… +4"]:::c59
+        n_src_process_process_common_cpp["<b>process_common.cpp</b><br/>OutputLog::open()<br/>OutputLog::line()<br/>OutputLog::close()<br/>Process::wait()<br/>exitInfo()<br/>venvPython()<br/>util::u8str()<br/>joinPathList()<br/>… +1"]:::c59
+        n_src_process_process_job_cpp["<b>process_job.cpp</b><br/>nowMs()<br/>logLine()<br/>LOG_INFO()<br/>JobSink<br/>onStdoutLine()<br/>onStderrLine()<br/>errorCodeFromProtocol()<br/>sink()"]:::c59
+        n_src_process_process_posix_cpp["<b>process_posix.cpp</b><br/>nowMs()<br/>closeFd()<br/>setCloexec()<br/>setNonBlocking()<br/>makePipe()<br/>addChdir()<br/>buildEnvironment()<br/>Process<br/>… +14"]:::c59
+        n_src_process_process_shared_h["<b>process_shared.h</b><br/>LineBuffer<br/>append()<br/>finish()<br/>flush()<br/>OutputLog<br/>open()<br/>line()<br/>close()"]:::c59
+        n_src_process_process_win_cpp["<b>process_win.cpp</b><br/>nowMs()<br/>widen()<br/>wide()<br/>narrow()<br/>utf8()<br/>appendQuoted()<br/>buildEnvironmentBlock()<br/>closeHandle()<br/>… +14"]:::c59
+        n_src_process_worker_process_cpp["<b>worker_process.cpp</b><br/>nowMs()<br/>WorkerProcess<br/>onStdoutLine()<br/>onStderrLine()<br/>WorkerProcess::start()<br/>okStatus()<br/>WorkerProcess::send()<br/>WorkerProcess::handleEvent()<br/>… +4"]:::c59
+    end
+    subgraph n_sg_apssh_ssh["apssh_ssh"]
+        n_include_ithaca_apssh_ssh_command_runner_h["command_runner.h"]:::c22
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c32
+        n_include_ithaca_core_result_h["result.h"]:::c35
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c43
+        n_include_ithaca_log_log_h["log.h"]:::c46
     end
     subgraph n_sg_process_tests["process-tests"]
-        n_tests_process_example_process_cpp["example_process.cpp"]:::c55
-        n_tests_process_process_test_util_h["process_test_util.h"]:::c55
-        n_tests_process_test_json_lines_cpp["test_json_lines.cpp"]:::c55
-        n_tests_process_test_process_cpp["test_process.cpp"]:::c55
-        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c55
-        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c55
+        n_tests_process_example_process_cpp["example_process.cpp"]:::c60
+        n_tests_process_process_test_util_h["process_test_util.h"]:::c60
+        n_tests_process_test_json_lines_cpp["test_json_lines.cpp"]:::c60
+        n_tests_process_test_process_cpp["test_process.cpp"]:::c60
+        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c60
+        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c60
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c59
-        n_include_ithaca_tasks_thread_rules_h["thread_rules.h"]:::c59
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c64
+        n_include_ithaca_tasks_thread_rules_h["thread_rules.h"]:::c64
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c66
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c71
     end
+    n_include_ithaca_apssh_ssh_command_runner_h --> n_include_ithaca_process_process_h
     n_include_ithaca_process_json_lines_h --> n_include_ithaca_process_process_h
     n_include_ithaca_process_process_h --> n_include_ithaca_core_result_h
     n_include_ithaca_process_process_job_h --> n_include_ithaca_process_json_lines_h
@@ -152,19 +156,24 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/process/json_lines.h` | Kodek protokolu ithaca-job-events/1 (JSON Lines): udalosti podprocesu a prikazy pro trvaly pracovni proces. | – | any | `JobEventType`, `jobEventTypeName()`, `JobEvent`, `parseEventLine()`, `makeSetCommand()`, `makeSyncCommand()`, `makeRequestCommand()`, `makeSimpleCommand()`, `encodeLine()` |
-| `include/ithaca/process/process.h` | Podproces: spusteni bez shellu, stdout/stderr po radcich bez blokovani, stdin, ukonceni stromu, casovy limit. | core | worker | `ProcessSpec`, `ProcessExit`, `ILineSink`, `onStdoutLine()`, `onStderrLine()`, `Process`, `start()`, `pump()`, `wait()`, `writeLine()`, `closeStdin()`, `terminate()`, `running()`, `exitInfo()`, `pid()`, `venvPython()`, `joinPathList()`, `threadLimitEnv()` |
+| `include/ithaca/process/process.h` | Podproces: spusteni bez shellu, stdout/stderr po radcich nebo jako surove bajty bez blokovani, stdin, ukonceni stromu, casovy limit. | core | worker | `ProcessSpec`, `ProcessExit`, `ILineSink`, `onStdoutLine()`, `onStderrLine()`, `IByteSink`, `onStdoutBytes()`, `onStderrBytes()`, `Process`, `start()`, `pump()`, `pumpBytes()`, `wait()`, `writeLine()`, `write()`, `closeStdin()`, `terminate()`, `running()`, `exitInfo()`, `pid()`, `venvPython()`, `joinPathList()`, `threadLimitEnv()` |
 | `include/ithaca/process/process_job.h` | Jednorazova uloha nad podprocesem: radky protokolu preklada na prubeh ulohy a vrati JobResult. | tasks | worker | `ProcessJobOptions`, `errorCodeFromProtocol()` |
 | `include/ithaca/process/worker_process.h` | Trvaly pracovni proces pro sluzbu: prikazy s potvrzenim dovnitr, udalosti ven, detekce padu a zaseknuti. | core | worker | `WorkerOptions`, `WorkerProcess`, `send()`, `poll()`, `stop()`, `kill()`, `alive()`, `handleEvent()`, `service()` |
 | `src/process/json_lines.cpp` | Rozbor radku protokolu ithaca-job-events/1 na udalosti a stavba prikazu, bez vyjimek. | – | any | `readString()`, `readInt()`, `readUnsigned()`, `readBool()`, `readJson()`, `jobEventTypeName()`, `parseEventLine()`, `makeSetCommand()`, `makeSyncCommand()`, `makeRequestCommand()`, `makeSimpleCommand()`, `encodeLine()` |
 | `src/process/process_common.cpp` | Cast podprocesu spolecna pro vsechny platformy: wait(), cesta k Pythonu, seznam cest, strop vlaken, log. | tasks, util | worker | `OutputLog::open()`, `OutputLog::line()`, `OutputLog::close()`, `Process::wait()`, `exitInfo()`, `venvPython()`, `util::u8str()`, `joinPathList()`, `threadLimitEnv()` |
 | `src/process/process_job.cpp` | Implementace jednorazove ulohy nad podprocesem: preklad udalosti, hlidani hello a ticha, zruseni. | log | worker | `nowMs()`, `logLine()`, `LOG_INFO()`, `JobSink`, `onStdoutLine()`, `onStderrLine()`, `errorCodeFromProtocol()`, `sink()` |
-| `src/process/process_posix.cpp` | Podproces na POSIX (macOS, Linux): posix_spawn s vlastni skupinou procesu, roury, poll, SIGTERM a SIGKILL. | log | worker | `nowMs()`, `closeFd()`, `setCloexec()`, `setNonBlocking()`, `makePipe()`, `addChdir()`, `buildEnvironment()`, `Process`, `signalGroup()`, `readAvailable()`, `emit()`, `reapIfExited()`, `finish()`, `Process::start()`, `okStatus()`, `Process::pump()`, `Process::writeLine()`, `data()`, `Process::terminate()` |
+| `src/process/process_posix.cpp` | Podproces na POSIX (macOS, Linux): posix_spawn s vlastni skupinou procesu, roury, poll, SIGTERM a SIGKILL. | log | worker | `nowMs()`, `closeFd()`, `setCloexec()`, `setNonBlocking()`, `makePipe()`, `addChdir()`, `buildEnvironment()`, `Process`, `signalGroup()`, `readAvailable()`, `emit()`, `reapIfExited()`, `finish()`, `Process::start()`, `okStatus()`, `Process::pump()`, `Process::pumpBytes()`, `Process::writeLine()`, `data()`, `write()`, `Process::write()`, `Process::terminate()` |
 | `src/process/process_shared.h` | Vnitrni pomucky podprocesu spolecne pro POSIX i Windows: deleni vystupu na radky a soubor logu. | – | worker | `LineBuffer`, `append()`, `finish()`, `flush()`, `OutputLog`, `open()`, `line()`, `close()` |
-| `src/process/process_win.cpp` | Podproces na Windows: CreateProcessW, anonymni roury, Job Object pro ukonceni celeho stromu. | log | worker | `nowMs()`, `widen()`, `wide()`, `narrow()`, `utf8()`, `appendQuoted()`, `buildEnvironmentBlock()`, `closeHandle()`, `lastErrorText()`, `Process`, `emit()`, `readAvailable()`, `finish()`, `Process::start()`, `okStatus()`, `Process::pump()`, `Process::writeLine()`, `data()`, `Process::terminate()` |
+| `src/process/process_win.cpp` | Podproces na Windows: CreateProcessW, anonymni roury, Job Object pro ukonceni celeho stromu. | log | worker | `nowMs()`, `widen()`, `wide()`, `narrow()`, `utf8()`, `appendQuoted()`, `buildEnvironmentBlock()`, `closeHandle()`, `lastErrorText()`, `Process`, `emit()`, `readAvailable()`, `finish()`, `Process::start()`, `okStatus()`, `Process::pump()`, `Process::pumpBytes()`, `Process::writeLine()`, `data()`, `write()`, `Process::write()`, `Process::terminate()` |
 | `src/process/worker_process.cpp` | Implementace trvaleho pracovniho procesu: fronta udalosti, potvrzovani prikazu, ping, detekce zaseknuti. | log | worker | `nowMs()`, `WorkerProcess`, `onStdoutLine()`, `onStderrLine()`, `WorkerProcess::start()`, `okStatus()`, `WorkerProcess::send()`, `WorkerProcess::handleEvent()`, `WorkerProcess::service()`, `sink()`, `WorkerProcess::poll()`, `WorkerProcess::stop()` |

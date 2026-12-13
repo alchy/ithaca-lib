@@ -388,3 +388,37 @@ TEST_CASE("process: cesta k Pythonu ve venv, seznam cest a promenne stropu vlake
     CHECK(env[0].second == "4");
     CHECK(process::threadLimitEnv(0)[0].second == "1");
 }
+
+TEST_CASE("process: surove bajty - binarni vystup beze zmeny, stderr zvlast, surovy vstup") {
+    REQUIRE_PYTHON();
+    struct Bytes final : process::IByteSink {
+        std::string out;
+        std::string err;
+        void onStdoutBytes(std::span<const uint8_t> data) override { out.append(reinterpret_cast<const char*>(data.data()), data.size()); }
+        void onStderrBytes(std::span<const uint8_t> data) override { err.append(reinterpret_cast<const char*>(data.data()), data.size()); }
+    };
+    // Proces precte 4 bajty ze stdin a vrati je obracene; pak posle bajty vcetne CR LF a nuly.
+    process::ProcessSpec spec = inlineSpec(
+        "import sys\n"
+        "data = sys.stdin.buffer.read(4)\n"
+        "sys.stdout.buffer.write(data[::-1] + b'\\r\\n\\x00\\xff\\n\\r')\n"
+        "sys.stdout.buffer.flush()\n"
+        "sys.stderr.buffer.write(b'e\\r\\n')\n"
+        "sys.stderr.buffer.flush()\n"
+        "sys.exit(3)\n");
+    spec.open_stdin = true;
+    process::Process process;
+    REQUIRE(process.start(spec).ok());
+    const uint8_t input[] = {'a', 0x00, '\n', 'd'};
+    REQUIRE(process.write(input).ok());
+    process.closeStdin();
+    Bytes sink;
+    while (process.pumpBytes(&sink, 50)) {}
+    CHECK(process.exitInfo().code == 3);
+    CHECK(sink.out == std::string("d\n\0a\r\n\0\xff\n\r", 10));
+    CHECK(sink.err == "e\r\n");
+    // Bez otevreneho stdin je zapis chyba.
+    process::Process closed;
+    CHECK(closed.write(input).code == ErrorCode::InvalidArgument);
+    CHECK_FALSE(closed.pumpBytes(nullptr, 0));
+}

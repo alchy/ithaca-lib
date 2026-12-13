@@ -1,6 +1,6 @@
 // @component examples
-// @purpose   Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim a naslouchani (echo).
-// @depends   core, crypto, apssh_secure, apssh_device, apssh_identity
+// @purpose   Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim, naslouchani (echo) a prikaz na jinem zarizeni (exec).
+// @depends   core, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access
 // @thread    main
 //
 // Pouziti:
@@ -18,6 +18,9 @@
 //   connect <zarizeni> --send <soubor>   totez s obsahem souboru
 //   connect <zarizeni> --echo      radky z klavesnice posila protejsku a vypisuje, co se vratilo
 //   listen                         prijima relace jinych zarizeni uctu a vraci jim, co poslou (echo)
+//   listen --allow-exec            navic prijima vzdalene prikazy (apssh exec); bez volby je odmita
+//   exec <zarizeni> -- <prikaz>    vykona prikaz na zarizeni uctu (protejsek: apssh listen --allow-exec);
+//                                  vystup prikazu jde na stdout / stderr, navratovy kod je kod prikazu
 //   reset-account                  smaze ucet z profilu (identita zarizeni zustava; pta se na potvrzeni)
 //   forget-service-key             zapomene pripnuty klic sluzby relay (jen profil bez uctu)
 //
@@ -30,19 +33,32 @@
 //   --wait <s>           jak dlouho approve / listen cekaji na zadost (vychozi: approve 600, listen bez meze)
 //   --once               listen: skonci po prvni relaci
 //   --yes                revoke / reset-account: neptat se na potvrzeni
+//   --allow-exec         listen: povoli vzdalene prikazy (vychozi: zakazano)
+//   --end-access         exec: po prikazu zrusi na cili povoleni tohoto zarizeni (priste znovu heslo)
 //
 // <zarizeni> = jmeno zarizeni ze seznamu, nebo zacatek jeho device_id (aspon 6 znaku hex).
 // Kody z telefonu a potvrzeni se ctou ze standardniho vstupu - nikdy z argumentu - a nikam se
 // nezapisuji. Log protokolu: <profil>/apssh.log.
 // Navratovy kod: 0 = hotovo, 1 = operace selhala nebo byla odmitnuta, 2 = spatne argumenty,
 // 3 = spojeni s relay, 4 = profil, 5 = vyprsel cas.
+//
+// exec: prikaz vykona shell uctu, pod kterym na cili bezi `apssh listen` (Windows PowerShell, jinde
+// shell uctu). Cil chce pri prvnim prikazu HESLO TOHO UCTU; pak ma toto zarizeni povoleni, dokud na
+// cili bezi `apssh listen` (nebo do --end-access). Heslo se cte z klavesnice bez zobrazeni (neni-li
+// vstup klavesnice, jako prvni radek standardniho vstupu) - nikdy z argumentu ani z promenne
+// prostredi - a nikam se neuklada. Tri spatna hesla = 15 minut blokace. Navratovy kod exec:
+// kod prikazu na cili; 255 = prikaz se nevykonal (spojeni, heslo, zakaz na cili); 2 = spatne argumenty.
 // Jen pro testy: promenna APSSH_TEST_ROOT_FILE = soubor s korenovym certifikatem, kteremu se veri
 // misto uloziste systemu (program na to upozorni na chybovem vystupu).
 #include <ithaca/apssh/device/device.h>
 #include <ithaca/apssh/identity/device_list.h>
 #include <ithaca/apssh/secure/fingerprint.h>
 #include <ithaca/core/result.h>
+#include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/crypto/tls.h>
+#if defined(ITHACA_APSSH_WITH_SSH)
+#  include <ithaca/apssh/access/remote_access.h>
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -58,6 +74,15 @@
 #include <variant>
 #include <vector>
 
+#if defined(_WIN32)
+#  include <fcntl.h>
+#  include <io.h>
+#  include <windows.h>
+#else
+#  include <termios.h>
+#  include <unistd.h>
+#endif
+
 using namespace ithaca;
 using namespace ithaca::apssh;
 
@@ -69,8 +94,10 @@ constexpr int kExitUsage = 2;
 constexpr int kExitConnection = 3;
 constexpr int kExitProfile = 4;
 constexpr int kExitTimeout = 5;
+constexpr int kExitExecFailed = 255;   // exec: prikaz se nevykonal (jako ssh)
 
 constexpr const char* kApplication = "apsshtest";
+constexpr const char* kRemoteApplication = "apssh";   // relace vzdaleneho pristupu (access::kApplication)
 constexpr size_t kSendChunk = 64 * 1024;
 
 using Clock = std::chrono::steady_clock;
@@ -85,6 +112,9 @@ struct Arguments {
     bool                     once = false;
     bool                     yes = false;
     bool                     echo = false;
+    bool                     allow_exec = false;
+    bool                     end_access = false;
+    std::string              remote_command;   // exec: vse za "--"
     std::string              send_file;
     long long                size = -1;
     std::string              command;
@@ -105,7 +135,8 @@ int usage(const char* problem = nullptr) {
                  "  rename <zarizeni> <jmeno>       nove jmeno zarizeni\n"
                  "  revoke <zarizeni> [--yes]       odvola zarizeni z uctu\n"
                  "  connect <zarizeni> --size N | --send <soubor> | --echo\n"
-                 "  listen [--once]                 prijima relace a vraci data (echo)\n"
+                 "  listen [--once] [--allow-exec]  prijima relace a vraci data (echo); s --allow-exec i prikazy\n"
+                 "  exec <zarizeni> [--end-access] -- <prikaz>   vykona prikaz na zarizeni uctu\n"
                  "  reset-account [--yes]           smaze ucet z profilu\n"
                  "  forget-service-key              zapomene pripnuty klic sluzby relay\n");
     return kExitUsage;
@@ -137,6 +168,14 @@ bool parseArguments(int argc, char** argv, Arguments& out) {
         };
         long long parsed = 0;
         bool      ok = true;
+        if (argument == "--" && out.command == "exec") {
+            // Vse za "--" je prikaz pro cil (slova spojena mezerou, jako u ssh).
+            for (++index; index < argc; ++index) {
+                if (!out.remote_command.empty()) out.remote_command += ' ';
+                out.remote_command += argv[index];
+            }
+            break;
+        }
         if (argument == "--profile") ok = value(out.profile);
         else if (argument == "--relay") ok = value(out.relay);
         else if (argument == "--realm") ok = value(out.realm);
@@ -148,6 +187,8 @@ bool parseArguments(int argc, char** argv, Arguments& out) {
         else if (argument == "--once") out.once = true;
         else if (argument == "--yes") out.yes = true;
         else if (argument == "--echo") out.echo = true;
+        else if (argument == "--allow-exec") out.allow_exec = true;
+        else if (argument == "--end-access") out.end_access = true;
         else if (argument.rfind("--", 0) == 0) ok = false;
         else if (out.command.empty()) out.command = argument;
         else out.positional.push_back(argument);
@@ -173,6 +214,56 @@ std::optional<std::string> readLine(const char* prompt) {
     if (!std::getline(std::cin, line)) return std::nullopt;
     while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) line.pop_back();
     return line;
+}
+
+// Heslo bez zobrazeni: z klavesnice (konzole / terminal), jinak radek standardniho vstupu.
+// Vyzva jde na chybovy vystup (standardni vystup patri vystupu prikazu). nullopt = zadne heslo.
+std::optional<crypto::SecretBytes> readPassword(const std::string& prompt) {
+    std::fprintf(stderr, "%s", prompt.c_str());
+    std::fflush(stderr);
+#if defined(_WIN32)
+    const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    DWORD        mode = 0;
+    if (input != INVALID_HANDLE_VALUE && GetConsoleMode(input, &mode) != 0) {
+        wchar_t wide[512];
+        DWORD   count = 0;
+        SetConsoleMode(input, (mode & ~static_cast<DWORD>(ENABLE_ECHO_INPUT)) | ENABLE_LINE_INPUT | ENABLE_PROCESSED_INPUT);
+        const BOOL read = ReadConsoleW(input, wide, 511, &count, nullptr);
+        SetConsoleMode(input, mode);
+        std::fprintf(stderr, "\n");
+        if (read == 0) {
+            crypto::secureZero(wide, sizeof(wide));
+            return std::nullopt;
+        }
+        while (count > 0 && (wide[count - 1] == L'\r' || wide[count - 1] == L'\n')) --count;
+        const int size = count == 0 ? 0 : WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<int>(count), nullptr, 0, nullptr, nullptr);
+        crypto::SecretBytes password(static_cast<size_t>(size));
+        if (size > 0) WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<int>(count), reinterpret_cast<char*>(password.data()), size, nullptr, nullptr);
+        crypto::secureZero(wide, sizeof(wide));
+        return password;
+    }
+#else
+    termios   saved{};
+    const bool terminal = isatty(STDIN_FILENO) != 0 && tcgetattr(STDIN_FILENO, &saved) == 0;
+    if (terminal) {
+        termios quiet = saved;
+        quiet.c_lflag &= ~static_cast<tcflag_t>(ECHO);
+        tcsetattr(STDIN_FILENO, TCSAFLUSH, &quiet);
+    }
+#endif
+    std::string line;
+    const bool  got = static_cast<bool>(std::getline(std::cin, line));
+#if !defined(_WIN32)
+    if (terminal) {
+        tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved);
+        std::fprintf(stderr, "\n");
+    }
+#endif
+    while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+    std::optional<crypto::SecretBytes> password;
+    if (got) password.emplace(crypto::ByteView(reinterpret_cast<const uint8_t*>(line.data()), line.size()));
+    crypto::secureZero(line.data(), line.size());
+    return password;
 }
 
 bool confirm(const char* question) {
@@ -355,6 +446,7 @@ struct Program {
     int changeList(bool revoke);
     int connectTo();
     int listen();
+    int exec();
     int resetAccount();
     int forgetServiceKey();
 };
@@ -740,6 +832,35 @@ int Program::listen() {
     const int connected = connect();
     if (connected != kExitOk) return connected;
     std::printf("Nasloucham jako '%s'. Ukonceni: Ctrl+C.\n", device->status().settings.name.c_str());
+#if defined(ITHACA_APSSH_WITH_SSH)
+    // Sluzba vzdaleneho pristupu: bez --allow-exec kazdou relaci "apssh" odmitne (volajici se dozvi proc).
+    std::unique_ptr<access::AccessService> service;
+    {
+        access::AccessService::Options options;
+        options.allow_exec = arguments.allow_exec;
+        Result<std::unique_ptr<access::AccessService>> opened = access::AccessService::open(*device, std::move(options));
+        if (!opened.ok()) {
+            if (arguments.allow_exec) return report("sluzba vzdaleneho pristupu", opened.error(), kExitProfile);
+        } else {
+            service = opened.take();
+        }
+    }
+    if (arguments.allow_exec) {
+        const access::AccessService::Info info = service->info();
+        std::printf("Vzdalene prikazy jsou POVOLENE: vykonavaji se pod uctem '%s'; volajici zarizeni zada poprve heslo tohoto uctu.\n",
+                    info.account.c_str());
+        std::printf("Klic hostitele SSH: %s\n", info.host_key_fingerprint.c_str());
+        if (!info.verifier_available) {
+            std::fprintf(stderr, "POZOR: heslo uctu na tomto systemu nejde overit (overovac '%s') - vzdalene prikazy budou odmitnuty\n",
+                         info.verifier.c_str());
+        }
+    }
+#else
+    if (arguments.allow_exec) {
+        std::fprintf(stderr, "chyba: tento program je sestaven bez SSH (ITHACA_LIB_WITH_APSSH_SSH) - vzdalene prikazy neumi\n");
+        return kExitUsage;
+    }
+#endif
     std::vector<std::thread> workers;
     std::atomic<int>         finished{0};
     const int                wait_ms = arguments.wait_s <= 0 ? -1 : arguments.wait_s * 1000;
@@ -758,6 +879,21 @@ int Program::listen() {
         for (const device::Event& event : device->waitEvents(200)) {
             if (const auto* incoming = std::get_if<device::IncomingSession>(&event)) {
                 std::printf("Prichozi relace od '%s' (%s).\n", incoming->from_device_name.c_str(), incoming->application.c_str());
+                if (incoming->application == kRemoteApplication) {
+                    // Vzdaleny pristup neni echo: obslouzi ho sluzba (bez --allow-exec ho odmitne).
+#if defined(ITHACA_APSSH_WITH_SSH)
+                    if (service != nullptr) {
+                        Result<std::unique_ptr<device::Session>> remote = device->acceptIncoming(incoming->session_id);
+                        const Status served = remote.ok() ? service->serve(remote.take()) : Status(remote.error());
+                        if (!served.ok()) std::fprintf(stderr, "chyba: relaci vzdaleneho pristupu nejde obslouzit: %s\n", errorText(served).c_str());
+                        if (served.ok() && !arguments.allow_exec) std::printf("Vzdaleny prikaz odmitnut (listen bezi bez --allow-exec).\n");
+                        continue;
+                    }
+#endif
+                    (void)device->rejectIncoming(incoming->session_id);
+                    std::printf("Relace vzdaleneho pristupu odmitnuta.\n");
+                    continue;
+                }
                 Result<std::unique_ptr<device::Session>> accepted = device->acceptIncoming(incoming->session_id);
                 if (!accepted.ok()) {
                     std::fprintf(stderr, "chyba: relaci nejde prijmout: %s\n", errorText(accepted.error()).c_str());
@@ -781,7 +917,80 @@ int Program::listen() {
         }
     }
     for (std::thread& worker : workers) worker.join();
+#if defined(ITHACA_APSSH_WITH_SSH)
+    if (service != nullptr) service->shutdown();
+#endif
     return result;
+}
+
+// Prikaz na jinem zarizeni. Vlastni hlasky jdou jen na chybovy vystup.
+int Program::exec() {
+    if (arguments.positional.size() != 1 || arguments.remote_command.empty()) return usage("exec <zarizeni> [--end-access] -- <prikaz>");
+#if !defined(ITHACA_APSSH_WITH_SSH)
+    std::fprintf(stderr, "chyba: tento program je sestaven bez SSH (ITHACA_LIB_WITH_APSSH_SSH) - vzdalene prikazy neumi\n");
+    return kExitExecFailed;
+#else
+    if (requireAccount() != kExitOk || connect() != kExitOk) return kExitExecFailed;
+    const std::optional<device::DeviceRecord> target = findDevice(arguments.positional[0]);
+    if (!target.has_value()) return kExitExecFailed;
+
+    access::ConnectOptions options;
+    options.timeout_ms = timeoutMs();
+    const std::string target_name = target->name;
+    options.password = [&target_name](const ssh::PasswordRequest& request) -> std::optional<crypto::SecretBytes> {
+        if (request.attempt > 1) std::fprintf(stderr, "Heslo nesouhlasi.\n");
+        // Vyzvu sestavuje cil (jmeno uctu); zarizeni doplnujeme my.
+        return readPassword("[" + target_name + "] " + request.prompt);
+    };
+#  if defined(_WIN32)
+    // Vystup prikazu jsou bajty: zadny prevod koncu radku.
+    _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stderr), _O_BINARY);
+#  endif
+    ssh::ExecRequest request;
+    request.command = arguments.remote_command;
+    request.on_output = [](std::span<const uint8_t> data, bool is_stderr) {
+        std::FILE* out = is_stderr ? stderr : stdout;
+        std::fwrite(data.data(), 1, data.size(), out);
+        std::fflush(out);
+    };
+    Result<std::unique_ptr<access::RemoteConnection>> connection = access::RemoteConnection::open(*device, target->device_id, options);
+    if (!connection.ok()) {
+        const Error& error = connection.error();
+        if (error.message == "policy_denied") {
+            std::fprintf(stderr, "chyba: zarizeni '%s' vzdalene prikazy nepovoluje (na cili: apssh listen --allow-exec)\n", target_name.c_str());
+        } else if (error.message == "password_required") {
+            std::fprintf(stderr, "chyba: cil chce heslo uctu a zadne nebylo zadano\n");
+        } else if (error.message == "bad_password") {
+            std::fprintf(stderr, "chyba: heslo nesouhlasi\n");
+        } else if (error.message.rfind("blocked:", 0) == 0) {
+            std::fprintf(stderr, "chyba: prilis mnoho spatnych hesel - toto zarizeni je na cili blokovano jeste %s s\n", error.message.substr(8).c_str());
+        } else if (error.message == "verifier_unavailable") {
+            std::fprintf(stderr, "chyba: cil neumi overit heslo uctu (chybi overovac hesla operacniho systemu)\n");
+        } else if (error.message == "host_key_mismatch") {
+            std::fprintf(stderr, "chyba: cil se v SSH neprokazal klicem, ktery poslal overenou relaci - spojeni bylo odmitnuto\n");
+        } else {
+            std::fprintf(stderr, "chyba: spojeni se zarizenim '%s': %s\n", target_name.c_str(), errorText(error).c_str());
+        }
+        return kExitExecFailed;
+    }
+    Result<ssh::ExecResult> result = connection.value()->ssh().exec(request);
+    if (result.ok() && arguments.end_access) {
+        const Status ended = connection.value()->ssh().endAccess();
+        if (!ended.ok()) std::fprintf(stderr, "chyba: povoleni na cili se nepodarilo zrusit: %s\n", errorText(ended).c_str());
+    }
+    connection.value()->close();
+    if (!result.ok()) {
+        std::fprintf(stderr, "chyba: prikaz na zarizeni '%s': %s\n", target_name.c_str(), errorText(result.error()).c_str());
+        return kExitExecFailed;
+    }
+    if (result.value().exit_status < 0) {
+        std::fprintf(stderr, "chyba: cil neposlal navratovy kod prikazu%s%s\n", result.value().exit_signal.empty() ? "" : " - signal ",
+                     result.value().exit_signal.c_str());
+        return kExitExecFailed;
+    }
+    return result.value().exit_status & 0xff;
+#endif
 }
 
 int Program::resetAccount() {
@@ -816,7 +1025,7 @@ int main(int argc, char** argv) {
     const std::string& command = program.arguments.command;
     const bool known = command == "status" || command == "register" || command == "device-add" || command == "approve" ||
                        command == "devices" || command == "rename" || command == "revoke" || command == "connect" ||
-                       command == "listen" || command == "reset-account" || command == "forget-service-key";
+                       command == "listen" || command == "exec" || command == "reset-account" || command == "forget-service-key";
     if (!known) return usage(("neznamy prikaz: " + command).c_str());
     const int opened = program.open();
     if (opened != kExitOk) return opened;
@@ -831,6 +1040,7 @@ int main(int argc, char** argv) {
     else if (command == "revoke") result = program.changeList(true);
     else if (command == "connect") result = program.connectTo();
     else if (command == "listen") result = program.listen();
+    else if (command == "exec") result = program.exec();
     else if (command == "reset-account") result = program.resetAccount();
     else if (command == "forget-service-key") result = program.forgetServiceKey();
     program.device.reset();   // radne bye a zapis logu pred koncem

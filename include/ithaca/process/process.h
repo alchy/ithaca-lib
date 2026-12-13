@@ -1,5 +1,5 @@
 // @component process
-// @purpose   Podproces: spusteni bez shellu, stdout/stderr po radcich bez blokovani, stdin, ukonceni stromu, casovy limit.
+// @purpose   Podproces: spusteni bez shellu, stdout/stderr po radcich nebo jako surove bajty bez blokovani, stdin, ukonceni stromu, casovy limit.
 // @depends   core
 // @thread    worker
 //
@@ -22,7 +22,9 @@
 #include <ithaca/core/result.h>
 
 #include <atomic>
+#include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -65,6 +67,17 @@ public:
     virtual void onStderrLine(std::string_view line) = 0;
 };
 
+// Prijemce surovych bajtu vystupu (pumpBytes): presne to, co proces zapsal, bez deleni na radky
+// a bez zmeny koncu radku. Vola se na vlakne, ktere vola pumpBytes().
+class IByteSink {
+public:
+    virtual ~IByteSink() = default;
+    // Kus stdout (s merge_stderr i stderr). Vlakno: obsluhy procesu. Chybu nehlasi.
+    virtual void onStdoutBytes(std::span<const uint8_t> data) = 0;
+    // Kus stderr. Vlakno: obsluhy procesu. Chybu nehlasi.
+    virtual void onStderrBytes(std::span<const uint8_t> data) = 0;
+};
+
 class Process {
 public:
     // Nic nespousti. Vlakno: libovolne. Chybu nehlasi.
@@ -87,6 +100,12 @@ public:
     // a vse je precteno (exitInfo() plati). NE Z GUI VLAKNA. Vlakno: obsluhy. Chybu nehlasi.
     bool pump(ILineSink* sink, int timeout_ms);
 
+    // Totez jako pump(), ale vystup preda jako surove bajty (binarni vystup, vzdaleny `exec`): nic
+    // se nedeli na radky a do souboru logu (ProcessSpec::log_file) se nezapisuje. `sink` smi byt
+    // nullptr (vystup se zahodi). Jeden proces obsluhuj bud pres pump() / wait(), nebo pres
+    // pumpBytes() - nemichat. NE Z GUI VLAKNA. Vlakno: obsluhy. Chybu nehlasi.
+    bool pumpBytes(IByteSink* sink, int timeout_ms);
+
     // NE Z GUI VLAKNA: cte po radcich do konce procesu. Priznak `cancel` (smi byt nullptr) se
     // kontroluje nejpozdeji po 50 ms; po zruseni se strom procesu ukonci.
     // Vlakno: obsluhy. Chyba: InvalidArgument (proces nebyl spusten).
@@ -96,6 +115,10 @@ public:
     // Vlakno: obsluhy. Chyby: InvalidArgument (stdin neni otevreny), Io (proces vstup zavrel
     // nebo skoncil), Timeout (proces vstup necte a roura je plna).
     Status writeLine(std::string_view line);
+
+    // Posle bajty na stdin procesu tak, jak jsou (nic neprida). Jen s open_stdin. Neblokuje dele
+    // nez 2 s. Vlakno: obsluhy. Chyby jako writeLine().
+    Status write(std::span<const uint8_t> data);
 
     // Zavre stdin (proces pozna konec vstupu). Vlakno: obsluhy. Chybu nehlasi.
     void closeStdin();

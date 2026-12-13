@@ -1,5 +1,5 @@
 // @component net
-// @purpose   Sokety TCP nad Winsock a BSD sokety: spojeni podle jmena s casovou mezi, neblokujici cteni a zapis, cekani s budikem, naslouchani.
+// @purpose   Sokety TCP nad Winsock a BSD sokety: spojeni podle jmena s casovou mezi, neblokujici cteni a zapis, cekani s budikem, naslouchani, par spojenych soketu.
 // @depends   core
 // @thread    any
 //
@@ -28,6 +28,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 
 namespace ithaca::net {
 
@@ -103,6 +104,13 @@ public:
     // Io (zadna adresa neprijala spojeni; text nese posledni chybu), Cancelled.
     static Result<TcpSocket> connect(const std::string& host, uint16_t port, const ConnectOptions& options,
                                      Waker* cancel = nullptr);
+    // Dva navzajem spojene sokety v jednom procesu (proud bajtu obema smery), oba neblokujici. Pro
+    // knihovny, ktere chteji popisovac soketu misto vlastniho proudu (SSH nad relaci apssh).
+    // POSIX: socketpair(AF_UNIX) - zadna adresa, nikdo cizi se pripojit nemuze. Windows: spojeni TCP
+    // pres 127.0.0.1 na port vybrany systemem; naslouchani trva jen po dobu vzniku paru a prijaty
+    // protejsek se overi proti adrese vlastniho konce (cizi proces, ktery by se stihl pripojit, je
+    // odmitnut a vraci se chyba). Chyba: Io.
+    static Result<std::pair<TcpSocket, TcpSocket>> pair();
 
     bool isOpen() const noexcept { return handle_ != kNoSocket; }
     // Neblokujici zapis a cteni. Prazdny vstup = Ok s 0 bajty.
@@ -119,6 +127,9 @@ public:
     // Adresa protejsku ("203.0.113.7:443", "[2001:db8::1]:443"); prazdne, kdyz soket neni otevreny.
     const std::string& peerAddress() const noexcept { return peer_address_; }
     SocketHandle handle() const noexcept { return handle_; }
+    // Vzda se popisovace a vrati ho (soket uz nezavre - vlastnikem je volajici); kNoSocket, kdyz
+    // soket neni otevreny.
+    SocketHandle release() noexcept;
 
 private:
     friend class TcpListener;

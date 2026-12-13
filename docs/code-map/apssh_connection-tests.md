@@ -6,33 +6,33 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_connection_tests["apssh_connection-tests"]
-        n_tests_apssh_connection_test_state_order_cpp["<b>test_state_order.cpp</b><br/>onceOpener()<br/>World<br/>info()"]:::c8
-        n_tests_apssh_network_network_test_util_h["<b>network_test_util.h</b><br/>environment()<br/>port()<br/>server()<br/>readFile()<br/>file()<br/>Bytes()<br/>testTrust()<br/>testOptions()<br/>… +3"]:::c8
-        n_tests_apssh_network_test_connections_cpp["<b>test_connections.cpp</b><br/>BackendRelay<br/>BackendRelay()<br/>addSlot()<br/>dropAll()<br/>byeAll()<br/>online()<br/>failures()<br/>Slot<br/>… +18"]:::c8
-        n_tests_apssh_network_test_websocket_link_cpp["<b>test_websocket_link.cpp</b><br/>transport::openWebSocketLink()<br/>std::move()<br/>checkClosed()"]:::c8
+        n_tests_apssh_connection_test_state_order_cpp["<b>test_state_order.cpp</b><br/>onceOpener()<br/>World<br/>info()"]:::c9
+        n_tests_apssh_network_network_test_util_h["<b>network_test_util.h</b><br/>environment()<br/>port()<br/>server()<br/>readFile()<br/>file()<br/>Bytes()<br/>testTrust()<br/>testOptions()<br/>… +3"]:::c9
+        n_tests_apssh_network_test_connections_cpp["<b>test_connections.cpp</b><br/>BackendRelay<br/>BackendRelay()<br/>addSlot()<br/>dropAll()<br/>byeAll()<br/>online()<br/>failures()<br/>Slot<br/>… +18"]:::c9
+        n_tests_apssh_network_test_websocket_link_cpp["<b>test_websocket_link.cpp</b><br/>transport::openWebSocketLink()<br/>std::move()<br/>checkClosed()"]:::c9
     end
     subgraph n_sg_apssh_connection["apssh_connection"]
-        n_include_ithaca_apssh_connection_compat_h["compat.h"]:::c7
-        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c7
-        n_include_ithaca_apssh_connection_session_connection_h["session_connection.h"]:::c7
+        n_include_ithaca_apssh_connection_compat_h["compat.h"]:::c8
+        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c8
+        n_include_ithaca_apssh_connection_session_connection_h["session_connection.h"]:::c8
     end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c9
+        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c10
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c21
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c21
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c21
-        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c21
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c21
-        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c21
-        n_include_ithaca_apssh_transport_websocket_link_h["websocket_link.h"]:::c21
+        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c24
+        n_include_ithaca_apssh_transport_link_h["link.h"]:::c24
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c24
+        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c24
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c24
+        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c24
+        n_include_ithaca_apssh_transport_websocket_link_h["websocket_link.h"]:::c24
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_tls_h["tls.h"]:::c34
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c37
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c49
+        n_include_ithaca_net_socket_h["socket.h"]:::c52
     end
     n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_connection_control_connection_h
     n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_connection_session_connection_h
@@ -131,6 +131,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

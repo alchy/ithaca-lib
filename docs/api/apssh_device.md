@@ -81,7 +81,7 @@ session.value()->close();
 | Skupina | Metody |
 |---|---|
 | otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook` |
-| stav | `status()` → `DeviceStatus`; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`) |
+| stav | `status()` → `DeviceStatus`; `logger()` – logger událostí protokolu (`Options::logger` nebo vlastní logger profilu; `nullptr` = neloguje), aby vrstvy nad fasádou ([`apssh_access`](apssh_access.md)) psaly do stejného logu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`) |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
@@ -180,7 +180,8 @@ apssh [--profile <složka>] [--relay <jméno[:port]>] [--realm <realm>] [--name 
   rename <zařízení> <jméno>       nové jméno zařízení
   revoke <zařízení> [--yes]       odvolá zařízení z účtu
   connect <zařízení> --size N | --send <soubor> | --echo
-  listen [--once]                 přijímá relace a vrací data (echo)
+  listen [--once] [--allow-exec]  přijímá relace a vrací data (echo); s --allow-exec i vzdálené příkazy
+  exec <zařízení> [--end-access] -- <příkaz>   vykoná příkaz na zařízení účtu
   reset-account [--yes]           smaže účet z profilu
   forget-service-key              zapomene připnutý klíč služby
 ```
@@ -189,6 +190,29 @@ apssh [--profile <složka>] [--relay <jméno[:port]>] [--realm <realm>] [--name 
 `--name` se uloží do profilu, příště nejsou potřeba. `connect --size N` pošle N náhodných bajtů,
 čeká je zpět (druhá strana běží `listen`), porovná a vypíše čas a propustnost; `--send` pošle
 soubor, `--echo` řádky z klávesnice. Párovací kód a otisky se tisknou ve skupinách jako v okně.
+
+### Příkaz na jiném zařízení (`exec`)
+
+Jen v sestavení s `ITHACA_LIB_WITH_APSSH_SSH=ON` (jinak program vypíše, že SSH nemá).
+
+```text
+cíl:       apssh listen --allow-exec
+volající:  apssh exec PC-pracovna -- hostname
+```
+
+- **Cíl** musí běžet s `--allow-exec`; bez něj `listen` každý vzdálený příkaz odmítne (volající
+  uvidí „vzdálené příkazy nepovoluje“). Při startu vypíše účet, pod kterým se příkazy vykonají,
+  a otisk klíče hostitele SSH.
+- Příkaz (vše za `--`, slova spojená mezerou) vykoná shell účtu, pod kterým `listen` běží: Windows
+  PowerShell (`pwsh`, jinak `powershell.exe`), jinde shell účtu. Výstup příkazu jde na stdout a
+  stderr programu beze změny, **návratový kód programu je kód příkazu**; `255` = příkaz se
+  nevykonal (spojení, heslo, zákaz), `2` = špatné použití.
+- **Heslo:** při prvním příkazu chce cíl heslo účtu, pod kterým `listen` běží. Program se zeptá
+  na chybovém výstupu a čte z klávesnice **bez zobrazení** (není-li vstup klávesnice, vezme první
+  řádek standardního vstupu). Heslo nejde zadat argumentem ani proměnnou prostředí a nikam se
+  neukládá. Po správném hesle má toto zařízení na cíli povolení, dokud tam `listen` běží;
+  `--end-access` ho po příkazu zruší. Tři špatná hesla = 15 minut blokace.
+- Vlastní hlášky programu jdou u `exec` jen na chybový výstup.
 
 | Návratový kód | Význam |
 |---|---|

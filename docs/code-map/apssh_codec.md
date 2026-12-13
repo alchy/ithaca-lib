@@ -6,48 +6,51 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["<b>cbor.h</b><br/>CborValue<br/>unsignedInteger()<br/>bytes()<br/>text()<br/>boolean()<br/>array()<br/>map()<br/>asText()<br/>… +8"]:::c5
-        n_include_ithaca_apssh_codec_text_h["<b>text.h</b><br/>toHexLower()<br/>toHexUpper()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c5
-        n_src_apssh_codec_cbor_cpp["<b>cbor.cpp</b><br/>CborAccess<br/>appendEntry()<br/>writeHead()<br/>encodeText()<br/>encodeItem()<br/>Reader<br/>fail()<br/>take()<br/>… +19"]:::c5
-        n_src_apssh_codec_text_cpp["<b>text.cpp</b><br/>toHex()<br/>hexDigit()<br/>utf8CharSize()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c5
+        n_include_ithaca_apssh_codec_cbor_h["<b>cbor.h</b><br/>CborValue<br/>unsignedInteger()<br/>bytes()<br/>text()<br/>boolean()<br/>array()<br/>map()<br/>asText()<br/>… +8"]:::c6
+        n_include_ithaca_apssh_codec_text_h["<b>text.h</b><br/>toHexLower()<br/>toHexUpper()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c6
+        n_src_apssh_codec_cbor_cpp["<b>cbor.cpp</b><br/>CborAccess<br/>appendEntry()<br/>writeHead()<br/>encodeText()<br/>encodeItem()<br/>Reader<br/>fail()<br/>take()<br/>… +19"]:::c6
+        n_src_apssh_codec_text_cpp["<b>text.cpp</b><br/>toHex()<br/>hexDigit()<br/>utf8CharSize()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c6
     end
     subgraph n_sg_apssh_tests["apssh-tests"]
         n_tests_apssh_support_apssh_test_util_h["apssh_test_util.h"]:::c2
     end
     subgraph n_sg_apssh_c["apssh_c"]
-        n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c3
-        n_src_apssh_c_api_json_values_cpp["json_values.cpp"]:::c3
+        n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c4
+        n_src_apssh_c_api_json_values_cpp["json_values.cpp"]:::c4
     end
     subgraph n_sg_apssh_codec_tests["apssh_codec-tests"]
-        n_tests_apssh_codec_example_apssh_codec_cpp["example_apssh_codec.cpp"]:::c6
-        n_tests_apssh_codec_test_cbor_cpp["test_cbor.cpp"]:::c6
-        n_tests_apssh_codec_test_text_cpp["test_text.cpp"]:::c6
+        n_tests_apssh_codec_example_apssh_codec_cpp["example_apssh_codec.cpp"]:::c7
+        n_tests_apssh_codec_test_cbor_cpp["test_cbor.cpp"]:::c7
+        n_tests_apssh_codec_test_text_cpp["test_text.cpp"]:::c7
     end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c9
-        n_src_apssh_control_messages_cpp["messages.cpp"]:::c9
+        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c10
+        n_src_apssh_control_messages_cpp["messages.cpp"]:::c10
     end
     subgraph n_sg_apssh_events["apssh_events"]
-        n_src_apssh_events_event_cpp["event.cpp"]:::c13
+        n_src_apssh_events_event_cpp["event.cpp"]:::c14
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c15
+        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c16
     end
     subgraph n_sg_apssh_identity_tests["apssh_identity-tests"]
-        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c16
+        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c17
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c17
+        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c18
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_src_apssh_secure_auth_frame_cpp["auth_frame.cpp"]:::c19
-        n_src_apssh_secure_fingerprint_cpp["fingerprint.cpp"]:::c19
+        n_src_apssh_secure_auth_frame_cpp["auth_frame.cpp"]:::c20
+        n_src_apssh_secure_fingerprint_cpp["fingerprint.cpp"]:::c20
     end
     subgraph n_sg_apssh_secure_tests["apssh_secure-tests"]
-        n_tests_apssh_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c20
+        n_tests_apssh_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c21
+    end
+    subgraph n_sg_apssh_ssh["apssh_ssh"]
+        n_src_apssh_ssh_access_control_cpp["access_control.cpp"]:::c22
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c32
+        n_include_ithaca_core_result_h["result.h"]:::c35
     end
     n_include_ithaca_apssh_codec_cbor_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_codec_text_h --> n_include_ithaca_core_result_h
@@ -64,6 +67,7 @@ flowchart LR
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_secure_auth_frame_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_secure_fingerprint_cpp --> n_include_ithaca_apssh_codec_text_h
+    n_src_apssh_ssh_access_control_cpp --> n_include_ithaca_apssh_codec_text_h
     n_tests_apssh_codec_example_apssh_codec_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_tests_apssh_codec_example_apssh_codec_cpp --> n_include_ithaca_apssh_codec_text_h
     n_tests_apssh_codec_test_cbor_cpp --> n_include_ithaca_apssh_codec_cbor_h
@@ -148,6 +152,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

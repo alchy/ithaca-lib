@@ -6,13 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_codec_tests["apssh_codec-tests"]
-        n_tests_apssh_codec_example_apssh_codec_cpp["<b>example_apssh_codec.cpp</b>"]:::c6
-        n_tests_apssh_codec_test_cbor_cpp["<b>test_cbor.cpp</b><br/>rejects()<br/>checkMatchesJson()<br/>checkRoundTrip()"]:::c6
-        n_tests_apssh_codec_test_text_cpp["<b>test_text.cpp</b>"]:::c6
+        n_tests_apssh_codec_example_apssh_codec_cpp["<b>example_apssh_codec.cpp</b>"]:::c7
+        n_tests_apssh_codec_test_cbor_cpp["<b>test_cbor.cpp</b><br/>rejects()<br/>checkMatchesJson()<br/>checkRoundTrip()"]:::c7
+        n_tests_apssh_codec_test_text_cpp["<b>test_text.cpp</b>"]:::c7
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c5
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
+        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c6
+        n_include_ithaca_apssh_codec_text_h["text.h"]:::c6
     end
     n_tests_apssh_codec_example_apssh_codec_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_tests_apssh_codec_example_apssh_codec_cpp --> n_include_ithaca_apssh_codec_text_h
@@ -95,6 +95,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -9,6 +9,7 @@
 #include <ithaca/apssh/apssh_c.h>
 
 #include "c_api_support.h"
+#include "device_handles.h"
 #include "json_values.h"
 
 #include <ithaca/apssh/device/device.h>
@@ -29,14 +30,6 @@ using c_api::Json;
 using c_api::ObjectReader;
 using c_api::guardedCall;
 using c_api::hexOf;
-
-struct apssh_device {
-    std::unique_ptr<device::Device> device;
-};
-
-struct apssh_device_session {
-    std::unique_ptr<device::Session> session;
-};
 
 namespace {
 

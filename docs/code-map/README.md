@@ -4,12 +4,13 @@ Generováno nástrojem `tools/codemap.py` z `ithaca-lib`; ručně neupravovat.
 
 Diagramy jsou v Mermaidu. Velké plátno s posunem a přiblížením nabízí orchestrátor (záložka Mapa kódu).
 
-Souborů: 532, komponent: 77, vazeb: 1416.
+Souborů: 569, komponent: 82, vazeb: 1514.
 
 - [Přehled komponent](overview.md)
 - [apssh-python](apssh-python.md)
 - [apssh-python-tests](apssh-python-tests.md)
 - [apssh-tests](apssh-tests.md)
+- [apssh_access](apssh_access.md)
 - [apssh_c](apssh_c.md)
 - [apssh_c-tests](apssh_c-tests.md)
 - [apssh_codec](apssh_codec.md)
@@ -28,6 +29,8 @@ Souborů: 532, komponent: 77, vazeb: 1416.
 - [apssh_profile-tests](apssh_profile-tests.md)
 - [apssh_secure](apssh_secure.md)
 - [apssh_secure-tests](apssh_secure-tests.md)
+- [apssh_ssh](apssh_ssh.md)
+- [apssh_ssh-tests](apssh_ssh-tests.md)
 - [apssh_transport](apssh_transport.md)
 - [apssh_transport-tests](apssh_transport-tests.md)
 - [artifact](artifact.md)
@@ -61,6 +64,8 @@ Souborů: 532, komponent: 77, vazeb: 1416.
 - [orchestrator](orchestrator.md)
 - [orchestrator/gui](orchestrator-gui.md)
 - [orchestrator/tests](orchestrator-tests.md)
+- [osauth](osauth.md)
+- [osauth-tests](osauth-tests.md)
 - [process](process.md)
 - [process-tests](process-tests.md)
 - [render](render.md)

@@ -137,6 +137,40 @@ if(ITHACA_LIB_WITH_APSSH)
         PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure ithaca::apssh_identity ithaca::apssh_control
                 ithaca::apssh_transport ithaca::apssh_connection ithaca::apssh_profile)
 
+    # --- apssh_ssh (L3): SSH nad relaci mezi zarizenimi -----------------------------------------
+    # Jen s ITHACA_LIB_WITH_APSSH_SSH. Klient a server SSH (libssh) nad portem ByteStream, klic
+    # hostitele z uvodni vymeny, povoleni a pocitani pokusu, `exec` pres komponentu process.
+    # libssh je samostatna sdilena knihovna (LGPL, cmake/ThirdParty.cmake) - zadna verejna hlavicka
+    # komponenty ji nevklada.
+    if(ITHACA_LIB_WITH_APSSH_SSH)
+        add_library(ithaca_apssh_ssh STATIC
+            ssh/access_control.cpp
+            ssh/bridge.cpp
+            ssh/byte_stream.cpp
+            ssh/command_runner.cpp
+            ssh/host_key.cpp
+            ssh/ssh_client.cpp
+            ssh/ssh_server.cpp)
+        add_library(ithaca::apssh_ssh ALIAS ithaca_apssh_ssh)
+        ithaca_target_defaults(ithaca_apssh_ssh)
+        target_compile_features(ithaca_apssh_ssh PUBLIC cxx_std_20)
+        target_link_libraries(ithaca_apssh_ssh
+            PUBLIC  ithaca::core ithaca::crypto ithaca::osauth ithaca::process ithaca::apssh_secure
+            PRIVATE ithaca::net ithaca::apssh_events ithaca::apssh_codec ithaca::json ithaca::3p_libssh)
+
+        # --- apssh_access (L6): vzdaleny pristup nad fasadou zarizeni ------------------------------
+        # Sluzba cile (klic hostitele a pokusy v profilu, vlakno na prichozi relaci) a spojeni
+        # volajiciho: relace "apssh" fasady + SSH nad ni.
+        add_library(ithaca_apssh_access STATIC
+            access/remote_access.cpp)
+        add_library(ithaca::apssh_access ALIAS ithaca_apssh_access)
+        ithaca_target_defaults(ithaca_apssh_access)
+        target_compile_features(ithaca_apssh_access PUBLIC cxx_std_20)
+        target_link_libraries(ithaca_apssh_access
+            PUBLIC  ithaca::apssh_device ithaca::apssh_ssh ithaca::osauth ithaca::core
+            PRIVATE ithaca::apssh_events ithaca::io)
+    endif()
+
     # --- apssh_c: ploche C API a sdilena knihovna `apssh` ---------------------------------------
     # Jediny sdileny cil knihovny (apssh.dll / libapssh.so / libapssh.dylib); nad nim stoji balicek
     # Pythonu python/apssh (cffi). Exportuji se jen funkce z include/ithaca/apssh/apssh_c.h:
@@ -146,6 +180,7 @@ if(ITHACA_LIB_WITH_APSSH)
     # Staticke cile jsou prelozene jako kod nezavisly na umisteni (ITHACA_LIB_POSITION_INDEPENDENT_CODE).
     add_library(ithaca_apssh_shared SHARED
         c_api/apssh_c.cpp
+        c_api/apssh_c_access.cpp
         c_api/apssh_c_connection.cpp
         c_api/apssh_c_device.cpp
         c_api/json_values.cpp)
@@ -167,6 +202,17 @@ if(ITHACA_LIB_WITH_APSSH)
         PRIVATE ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_connection ithaca::apssh_transport
                 ithaca::apssh_control ithaca::apssh_identity
                 ithaca::apssh_secure ithaca::apssh_events ithaca::apssh_codec ithaca::crypto ithaca::core ithaca::json)
+    if(ITHACA_LIB_WITH_APSSH_SSH)
+        # Vzdaleny pristup (C API 1.4.0). libssh zustava samostatnou sdilenou knihovnou vedle
+        # `apssh` (stejna slozka); knihovna `apssh` ji hleda vedle sebe.
+        target_compile_definitions(ithaca_apssh_shared PRIVATE ITHACA_APSSH_WITH_SSH)
+        target_link_libraries(ithaca_apssh_shared PRIVATE ithaca::apssh_access ithaca::apssh_ssh ithaca::osauth)
+        if(APPLE)
+            set_target_properties(ithaca_apssh_shared PROPERTIES INSTALL_RPATH "@loader_path")
+        elseif(UNIX)
+            set_target_properties(ithaca_apssh_shared PROPERTIES INSTALL_RPATH "$ORIGIN")
+        endif()
+    endif()
     if(APPLE)
         target_link_options(ithaca_apssh_shared PRIVATE "LINKER:-exported_symbol,_apssh_*")
     elseif(UNIX)

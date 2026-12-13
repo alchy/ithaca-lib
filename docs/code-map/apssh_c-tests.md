@@ -6,11 +6,11 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_c_tests["apssh_c-tests"]
-        n_tests_apssh_c_api_header_check_c["<b>header_check.c</b><br/>apssh_c_header_check()<br/>apssh_api_version()"]:::c4
-        n_tests_apssh_c_api_test_apssh_c_cpp["<b>test_apssh_c.cpp</b><br/>take()<br/>text()<br/>lastError()<br/>hex()"]:::c4
+        n_tests_apssh_c_api_header_check_c["<b>header_check.c</b><br/>apssh_c_header_check()<br/>apssh_api_version()"]:::c5
+        n_tests_apssh_c_api_test_apssh_c_cpp["<b>test_apssh_c.cpp</b><br/>take()<br/>text()<br/>lastError()<br/>hex()"]:::c5
     end
     subgraph n_sg_apssh_c["apssh_c"]
-        n_include_ithaca_apssh_apssh_c_h["apssh_c.h"]:::c3
+        n_include_ithaca_apssh_apssh_c_h["apssh_c.h"]:::c4
     end
     n_tests_apssh_c_api_header_check_c --> n_include_ithaca_apssh_apssh_c_h
     n_tests_apssh_c_api_test_apssh_c_cpp --> n_include_ithaca_apssh_apssh_c_h
@@ -91,6 +91,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -6,59 +6,59 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_command_h["<b>command.h</b><br/>ICommandQueue<br/>post()"]:::c39
-        n_include_ithaca_hooks_jobs_h["<b>jobs.h</b><br/>JobState<br/>jobStateName()<br/>jobFinished()<br/>JobInfo<br/>LockInfo<br/>lockFromJobs()"]:::c39
-        n_include_ithaca_hooks_params_h["<b>params.h</b><br/>ParamKind<br/>ParamInfo<br/>IParamSet<br/>count()<br/>info()<br/>indexOf()<br/>get()<br/>set()<br/>… +2"]:::c39
-        n_include_ithaca_hooks_progress_h["<b>progress.h</b><br/>ProgressValue<br/>Progress<br/>progressFraction()<br/>copyProgressText()<br/>setProgressPhase()<br/>setProgressMessage()<br/>setProgressValue()<br/>progressValue()"]:::c39
-        n_include_ithaca_hooks_service_h["<b>service.h</b><br/>ServicePhase<br/>servicePhaseName()<br/>ServiceStatus<br/>IServiceControl<br/>start()<br/>pause()<br/>resume()<br/>stop()<br/>… +1"]:::c39
-        n_include_ithaca_hooks_state_h["<b>state.h</b><br/>ISnapshotSource<br/>snapshot()<br/>IStateStream<br/>latest()<br/>version()"]:::c39
+        n_include_ithaca_hooks_command_h["<b>command.h</b><br/>ICommandQueue<br/>post()"]:::c42
+        n_include_ithaca_hooks_jobs_h["<b>jobs.h</b><br/>JobState<br/>jobStateName()<br/>jobFinished()<br/>JobInfo<br/>LockInfo<br/>lockFromJobs()"]:::c42
+        n_include_ithaca_hooks_params_h["<b>params.h</b><br/>ParamKind<br/>ParamInfo<br/>IParamSet<br/>count()<br/>info()<br/>indexOf()<br/>get()<br/>set()<br/>… +2"]:::c42
+        n_include_ithaca_hooks_progress_h["<b>progress.h</b><br/>ProgressValue<br/>Progress<br/>progressFraction()<br/>copyProgressText()<br/>setProgressPhase()<br/>setProgressMessage()<br/>setProgressValue()<br/>progressValue()"]:::c42
+        n_include_ithaca_hooks_service_h["<b>service.h</b><br/>ServicePhase<br/>servicePhaseName()<br/>ServiceStatus<br/>IServiceControl<br/>start()<br/>pause()<br/>resume()<br/>stop()<br/>… +1"]:::c42
+        n_include_ithaca_hooks_state_h["<b>state.h</b><br/>ISnapshotSource<br/>snapshot()<br/>IStateStream<br/>latest()<br/>version()"]:::c42
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c32
+        n_include_ithaca_core_result_h["result.h"]:::c35
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_gui_main_cpp["main.cpp"]:::c36
-        n_examples_hello_steps_main_cpp["main.cpp"]:::c36
+        n_examples_hello_gui_main_cpp["main.cpp"]:::c39
+        n_examples_hello_steps_main_cpp["main.cpp"]:::c39
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c38
-        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c38
+        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c41
+        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c41
     end
     subgraph n_sg_hooks_tests["hooks-tests"]
-        n_tests_hooks_example_hooks_cpp["example_hooks.cpp"]:::c40
-        n_tests_hooks_test_jobs_cpp["test_jobs.cpp"]:::c40
-        n_tests_hooks_test_params_cpp["test_params.cpp"]:::c40
-        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c40
+        n_tests_hooks_example_hooks_cpp["example_hooks.cpp"]:::c43
+        n_tests_hooks_test_jobs_cpp["test_jobs.cpp"]:::c43
+        n_tests_hooks_test_params_cpp["test_params.cpp"]:::c43
+        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c43
     end
     subgraph n_sg_process_tests["process-tests"]
-        n_tests_process_example_process_cpp["example_process.cpp"]:::c55
-        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c55
+        n_tests_process_example_process_cpp["example_process.cpp"]:::c60
+        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c60
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c59
-        n_include_ithaca_tasks_service_h["service.h"]:::c59
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c64
+        n_include_ithaca_tasks_service_h["service.h"]:::c64
     end
     subgraph n_sg_tasks_tests["tasks-tests"]
-        n_tests_tasks_example_tasks_cpp["example_tasks.cpp"]:::c60
-        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c60
-        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c60
-        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c60
+        n_tests_tasks_example_tasks_cpp["example_tasks.cpp"]:::c65
+        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c65
+        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c65
+        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c65
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c61
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c61
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c66
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c66
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c62
-        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c62
+        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c67
+        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c67
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_ui_h["ui.h"]:::c68
+        n_include_ithaca_view_ui_h["ui.h"]:::c73
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_example_view_cpp["example_view.cpp"]:::c69
-        n_tests_view_sample_page_h["sample_page.h"]:::c69
-        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c69
+        n_tests_view_example_view_cpp["example_view.cpp"]:::c74
+        n_tests_view_sample_page_h["sample_page.h"]:::c74
+        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c74
     end
     n_examples_hello_gui_main_cpp --> n_include_ithaca_hooks_jobs_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_hooks_params_h
@@ -183,6 +183,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

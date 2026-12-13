@@ -436,6 +436,76 @@ void TcpSocket::shutdownSend() noexcept {
 #endif
 }
 
+SocketHandle TcpSocket::release() noexcept {
+    const SocketHandle handle = handle_;
+    handle_ = kNoSocket;
+    peer_address_.clear();
+    return handle;
+}
+
+Result<std::pair<TcpSocket, TcpSocket>> TcpSocket::pair() {
+    if (!platformReady()) return makeError(ErrorCode::Io, "network stack is not available");
+    NativeSocket ends[2] = {kInvalid, kInvalid};
+#if defined(_WIN32)
+    // Naslouchani na 127.0.0.1 s portem od systemu, jedno spojeni, hned zavrit.
+    const NativeSocket listener = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (listener == kInvalid) return makeError(ErrorCode::Io, errorNumberText("socket", lastError()));
+    setOption(listener, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int length = sizeof(address);
+    bool ok = bind(listener, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0 &&
+              getsockname(listener, reinterpret_cast<sockaddr*>(&address), &length) == 0 && ::listen(listener, 1) == 0;
+    if (ok) {
+        ends[0] = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        ok = ends[0] != kInvalid && ::connect(ends[0], reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0;
+    }
+    if (ok) {
+        ends[1] = ::accept(listener, nullptr, nullptr);
+        ok = ends[1] != kInvalid;
+    }
+    int code = ok ? 0 : lastError();
+    closeNative(listener);
+    if (ok) {
+        // Prijaty soket musi byt druhy konec NASEHO spojeni: jeho protejsek = mistni adresa ends[0].
+        sockaddr_in own{};
+        sockaddr_in peer{};
+        int own_length = sizeof(own);
+        int peer_length = sizeof(peer);
+        ok = getsockname(ends[0], reinterpret_cast<sockaddr*>(&own), &own_length) == 0 &&
+             getpeername(ends[1], reinterpret_cast<sockaddr*>(&peer), &peer_length) == 0 &&
+             own.sin_port == peer.sin_port && own.sin_addr.s_addr == peer.sin_addr.s_addr;
+        if (!ok) code = WSAECONNREFUSED;
+    }
+    if (!ok) {
+        if (ends[0] != kInvalid) closeNative(ends[0]);
+        if (ends[1] != kInvalid) closeNative(ends[1]);
+        return makeError(ErrorCode::Io, errorNumberText("socket pair", code));
+    }
+    prepareSocket(ends[0], true, false);
+    prepareSocket(ends[1], true, false);
+#else
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends) != 0) return makeError(ErrorCode::Io, errorNumberText("socketpair", lastError()));
+#  if defined(SO_NOSIGPIPE)
+    setOption(ends[0], SOL_SOCKET, SO_NOSIGPIPE, 1);
+    setOption(ends[1], SOL_SOCKET, SO_NOSIGPIPE, 1);
+#  endif
+#endif
+    if (!setNonBlocking(ends[0]) || !setNonBlocking(ends[1])) {
+        const int failed = lastError();
+        closeNative(ends[0]);
+        closeNative(ends[1]);
+        return makeError(ErrorCode::Io, errorNumberText("socket pair", failed));
+    }
+    std::pair<TcpSocket, TcpSocket> result;
+    result.first.handle_ = handleOf(ends[0]);
+    result.second.handle_ = handleOf(ends[1]);
+    result.first.peer_address_ = "pair";
+    result.second.peer_address_ = "pair";
+    return result;
+}
+
 void TcpSocket::close() noexcept {
     if (handle_ == kNoSocket) return;
     closeNative(nativeOf(handle_));

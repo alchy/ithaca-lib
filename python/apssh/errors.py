@@ -20,6 +20,14 @@ class ApsshError(Exception):
     def __str__(self) -> str:
         return self.message or self.name
 
+    @property
+    def detail(self) -> str:
+        """Text chyby bez jmena kodu na zacatku ("Busy: blocked:900" -> "blocked:900"). U vzdaleneho
+        pristupu je to duvod: policy_denied, password_required, bad_password, blocked:<s>,
+        verifier_unavailable, host_key_mismatch."""
+        prefix = self.name + ": "
+        return self.message[len(prefix):] if self.message.startswith(prefix) else self.message
+
 
 class InvalidArgumentError(ApsshError):
     """Volajici predal spatny parametr nebo zavolal operaci ve stavu, kdy nejde."""

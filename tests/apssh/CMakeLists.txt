@@ -33,6 +33,25 @@ if(ITHACA_LIB_WITH_APSSH)
     _apssh_tests(profile ithaca::apssh_profile ithaca::apssh_control ithaca::apssh_transport ${_apssh_all})
     _apssh_tests(device ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_control ${_apssh_all})
 
+    # SSH nad proudem v pameti (jen s ITHACA_LIB_WITH_APSSH_SSH): klient i server v jednom procesu,
+    # heslo overuje testovaci overovac. Na Windows testy najdou apssh-libssh.dll pres PATH.
+    if(ITHACA_LIB_WITH_APSSH_SSH)
+        _apssh_tests(ssh ithaca::apssh_ssh ithaca::osauth ithaca::process ${_apssh_all})
+        file(GLOB _ssh_sources "${CMAKE_CURRENT_SOURCE_DIR}/ssh/test_*.cpp")
+        foreach(_source IN LISTS _ssh_sources)
+            get_filename_component(_stem "${_source}" NAME_WE)
+            string(REGEX REPLACE "^test_" "" _short "${_stem}")
+            set_tests_properties(test_apssh_ssh_${_short} PROPERTIES
+                TIMEOUT 120
+                ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:ithaca_3p_libssh>")
+        endforeach()
+        # Prekladany priklad ze stranky docs/api/apssh_ssh.md.
+        ithaca_add_test(test_apssh_ssh_example "${CMAKE_CURRENT_SOURCE_DIR}/ssh/example_apssh_ssh.cpp" ithaca::apssh_ssh ithaca::osauth)
+        set_tests_properties(test_apssh_ssh_example PROPERTIES
+            TIMEOUT 120
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:ithaca_3p_libssh>")
+    endif()
+
     # --- sitove testy: klient proti testovacimu serveru TLS + WebSocket na 127.0.0.1 --------------
     # Program testu spousti tests/apssh/transport/run_with_test_server.py: nastartuje server (jen
     # standardni knihovna Pythonu) a porty preda v promennych APSSH_TEST_PORT_*. Bez Pythonu se

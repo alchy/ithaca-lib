@@ -1,7 +1,7 @@
 """Fasada apssh pro Python: zarizeni s profilem na disku a jeho relace.
 
 @component apssh-python
-@purpose Tridy Device (profil na disku, spojeni s relay, registrace, pridani zarizeni, seznam zarizeni, relace) a Session nad funkcemi apssh_device_* C API.
+@purpose Tridy Device (profil na disku, spojeni s relay, registrace, pridani zarizeni, seznam zarizeni, relace, prikaz na jinem zarizeni), Session a AccessService (cil vzdalenych prikazu) nad funkcemi apssh_device_* a apssh_access_* C API.
 @depends -
 
 Jedina trida, kterou potrebuje aplikace nad apssh:
@@ -16,6 +16,13 @@ Jedina trida, kterou potrebuje aplikace nad apssh:
     session = device.connect_to(peer_id, "apsshtest")  # relace s jinym zarizenim uctu
     session.wait_open(30000); session.send(b"..."); data, info = session.receive(1000)
 
+Prikaz na jinem zarizeni uctu (SSH uvnitr relace; knihovna musi byt sestavena s SSH - access_available()):
+
+    service = apssh.AccessService(target_device, allow_exec=True)     # cil; vychozi je zakazano
+    # cil u udalosti incoming_session s application == "apssh": service.accept(event.session_id)
+    done = device.exec(target_id, "hostname", password=heslo_uctu_na_cili)   # heslo jen poprve
+    done.exit_status, done.stdout, done.stderr
+
 Zadna logika: kazda metoda je jedno volani C API. Vse, co se o uctu a seznamu zmeni, uklada knihovna
 do profilu sama. Udalosti jsou slovniky (Record) s klicem `event`; bajty (id, kody) jsou `bytes`,
 kody k zobrazeni maji navic text `<jmeno>_display`. Chyby jsou vyjimky ApsshError.
@@ -29,6 +36,14 @@ import json
 from . import _native
 from ._native import Record, call_json, check, data, ffi, json_argument, lib, text
 from .core import _Handle
+
+# Jmeno aplikace relace vzdaleneho pristupu (udalost incoming_session, klic application).
+REMOTE_ACCESS_APPLICATION = "apssh"
+
+
+def access_available() -> bool:
+    """True = sdilena knihovna je sestavena s SSH (Device.exec a AccessService jdou pouzit)."""
+    return bool(lib.apssh_access_available())
 
 
 class Session(_Handle):
@@ -203,3 +218,90 @@ class Device(_Handle):
 
     def sessions(self) -> list:
         return call_json(lib.apssh_device_sessions, self.pointer)
+
+    # --- prikaz na jinem zarizeni ---
+
+    def exec(self, device_id: bytes, command: str, *, password: str | bytes | None = None, input: bytes = b"",
+             timeout_ms: int = 0, connect_timeout_ms: int = 30000) -> Record:
+        """Vykona prikaz na zarizeni uctu a pocka na konec. Vraci Record: exit_status (None = cil kod
+        neposlal), exit_signal, stdout, stderr (bytes), used_password, host_key_fingerprint.
+
+        password: heslo uctu, pod kterym na cili apssh bezi. Cil ho chce jen poprve (pak ma toto
+        zarizeni povoleni); None = heslo neni k dispozici. Heslo nikam neukladej ani neloguj.
+        Vyjimky (duvod v error.detail): ApsshError Unsupported "policy_denied" /
+        "verifier_unavailable", VerificationFailedError "password_required" / "bad_password" /
+        "host_key_mismatch", ApsshError Busy "blocked:<sekund>", NotFound (cil je offline), Timeout, Io."""
+        request = {"command": command, "timeout_ms": timeout_ms, "connect_timeout_ms": connect_timeout_ms}
+        if password is None:
+            secret, secret_size = ffi.NULL, 0
+        else:
+            secret, secret_size = data(password.encode("utf-8") if isinstance(password, str) else password)
+        result = ffi.new("apssh_buffer*")
+        output = ffi.new("apssh_buffer*")
+        error_output = ffi.new("apssh_buffer*")
+        check(lib.apssh_device_exec(self.pointer, *data(device_id), *json_argument(request), *data(input), secret, secret_size,
+                                    result, output, error_output))
+        record = _native.decode(json.loads(_native.take(result).decode("utf-8")))
+        record["stdout"] = _native.take(output)
+        record["stderr"] = _native.take(error_output)
+        return record
+
+    async def exec_async(self, device_id: bytes, command: str, **options) -> Record:
+        return await asyncio.to_thread(lambda: self.exec(device_id, command, **options))
+
+    def end_access(self, device_id: bytes, timeout_ms: int = 30000) -> None:
+        """Zrusi na cili povoleni tohoto zarizeni (pristi prikaz bude znovu chtit heslo)."""
+        check(lib.apssh_device_end_access(self.pointer, *data(device_id), timeout_ms))
+
+
+class AccessService(_Handle):
+    """Cil vzdalenych prikazu: prijima relace aplikace "apssh" a vykonava prikazy pod uctem procesu.
+
+    Vychozi je ZAKAZANO (allow_exec=False): kazdy prikaz se odmitne. Heslo overuje operacni system.
+    Klic hostitele a pocitadla spatnych hesel drzi v profilu zarizeni; povoleni (kdo uz heslo zadal)
+    jen v pameti. Sluzbu uvolni (free) driv nez zarizeni.
+    options: failure_delay_ms, max_failures, block_seconds, max_connections."""
+
+    _free = staticmethod(lib.apssh_access_service_free)
+
+    def __init__(self, device: Device, *, allow_exec: bool = False, **options):
+        out = ffi.new("apssh_access_service**")
+        check(lib.apssh_access_service_open(device.pointer, *json_argument({"allow_exec": allow_exec, **options}), out))
+        super().__init__(out[0])
+        self._device = device   # zarizeni musi sluzbu prezit
+
+    @classmethod
+    def for_tests(cls, device: Device, test_password: str, *, allow_exec: bool = False, **options) -> "AccessService":
+        """JEN PRO TESTY: heslo neoveruje operacni system, prijme se presne `test_password`
+        (aspon 8 znaku). Testy tak nikdy nepotrebuji skutecne heslo uctu."""
+        out = ffi.new("apssh_access_service**")
+        check(lib.apssh_access_service_open_for_tests(device.pointer, *json_argument({"allow_exec": allow_exec, **options}),
+                                                      *data(test_password.encode("utf-8")), out))
+        service = cls.__new__(cls)
+        _Handle.__init__(service, out[0])
+        service._device = device
+        return service
+
+    def info(self) -> Record:
+        """account, host_key_fingerprint, allow_exec, verifier, verifier_available, verifier_test_only, connections."""
+        return call_json(lib.apssh_access_service_info, self.pointer)
+
+    def set_allow_exec(self, allow: bool) -> None:
+        check(lib.apssh_access_service_set_allow_exec(self.pointer, 1 if allow else 0))
+
+    def accept(self, session_id: bytes) -> None:
+        """Prijme prichozi relaci (udalost incoming_session s application "apssh") a obslouzi ji ve vlakne sluzby."""
+        check(lib.apssh_access_service_accept(self.pointer, *data(session_id)))
+
+    def grants(self) -> list:
+        """Zarizeni s povolenim: [{device_id, granted_at_ms}]."""
+        return call_json(lib.apssh_access_service_grants, self.pointer)
+
+    def revoke(self, device_id: bytes) -> None:
+        """Odvola povoleni zarizeni a zavre jeho bezici relace. Vyjimka NotFound, kdyz povoleni nema."""
+        check(lib.apssh_access_service_revoke(self.pointer, *data(device_id)))
+
+    def revoke_all(self) -> int:
+        count = ffi.new("int32_t*")
+        check(lib.apssh_access_service_revoke_all(self.pointer, count))
+        return int(count[0])

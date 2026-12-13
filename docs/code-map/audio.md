@@ -6,21 +6,21 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_audio["audio"]
-        n_include_ithaca_audio_audio_factory_h["<b>audio_factory.h</b><br/>makeOutput()<br/>makeCapture()"]:::c27
-        n_include_ithaca_audio_hw_audio_h["<b>hw_audio.h</b><br/>void()<br/>ithaca_audio_set_log_hook()<br/>ithaca_audio_list_outputs()<br/>ithaca_audio_list_inputs()<br/>ithaca_audio_start()<br/>ithaca_audio_stop()<br/>ithaca_audio_close()<br/>ithaca_audio_info()<br/>… +1"]:::c27
-        n_src_audio_hw_audio_capture_cpp["<b>hw_audio_capture.cpp</b><br/>HwAudioCapture<br/>listDevices()<br/>start()<br/>stop()<br/>captureTrampoline()<br/>makeCapture()"]:::c27
-        n_src_audio_hw_audio_miniaudio_c["<b>hw_audio_miniaudio.c</b><br/>ithaca_audio_set_log_hook()<br/>ithaca_audio_report()<br/>ithaca_audio_stream<br/>on_output_data()<br/>on_input_data()<br/>copy_text()<br/>list_devices()<br/>ithaca_audio_list_outputs()<br/>… +7"]:::c27
-        n_src_audio_hw_audio_output_cpp["<b>hw_audio_output.cpp</b><br/>toDeviceInfo()<br/>HwAudioOutput<br/>listDevices()<br/>start()<br/>stop()<br/>info()<br/>renderTrampoline()<br/>makeOutput()"]:::c27
-        n_src_audio_hw_audio_report_h["<b>hw_audio_report.h</b><br/>ithaca_audio_report()"]:::c27
+        n_include_ithaca_audio_audio_factory_h["<b>audio_factory.h</b><br/>makeOutput()<br/>makeCapture()"]:::c30
+        n_include_ithaca_audio_hw_audio_h["<b>hw_audio.h</b><br/>void()<br/>ithaca_audio_set_log_hook()<br/>ithaca_audio_list_outputs()<br/>ithaca_audio_list_inputs()<br/>ithaca_audio_start()<br/>ithaca_audio_stop()<br/>ithaca_audio_close()<br/>ithaca_audio_info()<br/>… +1"]:::c30
+        n_src_audio_hw_audio_capture_cpp["<b>hw_audio_capture.cpp</b><br/>HwAudioCapture<br/>listDevices()<br/>start()<br/>stop()<br/>captureTrampoline()<br/>makeCapture()"]:::c30
+        n_src_audio_hw_audio_miniaudio_c["<b>hw_audio_miniaudio.c</b><br/>ithaca_audio_set_log_hook()<br/>ithaca_audio_report()<br/>ithaca_audio_stream<br/>on_output_data()<br/>on_input_data()<br/>copy_text()<br/>list_devices()<br/>ithaca_audio_list_outputs()<br/>… +7"]:::c30
+        n_src_audio_hw_audio_output_cpp["<b>hw_audio_output.cpp</b><br/>toDeviceInfo()<br/>HwAudioOutput<br/>listDevices()<br/>start()<br/>stop()<br/>info()<br/>renderTrampoline()<br/>makeOutput()"]:::c30
+        n_src_audio_hw_audio_report_h["<b>hw_audio_report.h</b><br/>ithaca_audio_report()"]:::c30
     end
     subgraph n_sg_audio_tests["audio-tests"]
-        n_tests_audio_test_adapter_cpp["test_adapter.cpp"]:::c28
-        n_tests_audio_test_device_cpp["test_device.cpp"]:::c28
-        n_tests_audio_test_hw_audio_c_c["test_hw_audio_c.c"]:::c28
+        n_tests_audio_test_adapter_cpp["test_adapter.cpp"]:::c31
+        n_tests_audio_test_device_cpp["test_device.cpp"]:::c31
+        n_tests_audio_test_hw_audio_c_c["test_hw_audio_c.c"]:::c31
     end
     subgraph n_sg_audio_port["audio_port"]
-        n_include_ithaca_audio_audio_backend_h["audio_backend.h"]:::c29
-        n_include_ithaca_audio_audio_capture_h["audio_capture.h"]:::c29
+        n_include_ithaca_audio_audio_backend_h["audio_backend.h"]:::c32
+        n_include_ithaca_audio_audio_capture_h["audio_capture.h"]:::c32
     end
     n_include_ithaca_audio_audio_factory_h --> n_include_ithaca_audio_audio_backend_h
     n_include_ithaca_audio_audio_factory_h --> n_include_ithaca_audio_audio_capture_h
@@ -115,6 +115,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

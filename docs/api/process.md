@@ -48,7 +48,7 @@ Nic z `process` není RT-bezpečné. **Vlákno GUI nikdy nečeká na podproces.*
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/process/process.h` | `Process`, `ProcessSpec`, `ProcessExit`, `ILineSink`; `venvPython`, `joinPathList`, `threadLimitEnv`, `kThreadsEnv` |
+| `ithaca/process/process.h` | `Process`, `ProcessSpec`, `ProcessExit`, `ILineSink`, `IByteSink`; `venvPython`, `joinPathList`, `threadLimitEnv`, `kThreadsEnv` |
 | `ithaca/process/json_lines.h` | `JobEvent`, `JobEventType`, `parseEventLine`, `kJobEventsProtocol`, návratové kódy `kExit*`; `makeSetCommand`, `makeSyncCommand`, `makeRequestCommand`, `makeSimpleCommand`, `encodeLine` |
 | `ithaca/process/process_job.h` | `runProcessJob`, `ProcessJobOptions`, `errorCodeFromProtocol` |
 | `ithaca/process/worker_process.h` | `WorkerProcess`, `WorkerOptions` |
@@ -73,6 +73,13 @@ a `\r`; řádek smí přijít po částech; poslední řádek bez konce řádku 
 `true`, dokud proces běží. `wait(sink, cancel)` je smyčka nad `pump`; příznak zrušení kontroluje
 nejpozději po 50 ms. `ProcessExit` říká kód (u zabití signálem `128 + signál`), `signaled`,
 `timed_out`, `cancelled`.
+
+`pumpBytes(sink, timeout_ms)` dělá totéž jako `pump`, ale výstup předá jako **surové bajty**
+(`IByteSink::onStdoutBytes` / `onStderrBytes`): nic se nedělí na řádky, konce řádků se nemění a do
+souboru logu se nezapisuje. Je pro binární výstup a pro vzdálený `exec`
+([`apssh_ssh`](apssh_ssh.md)). Jeden proces se obsluhuje buď přes `pump` / `wait`, nebo přes
+`pumpBytes` – nemíchat. `write(bajty)` pošle na vstup procesu bajty tak, jak jsou (`writeLine` přidá
+`\n`).
 
 `terminate()` ukončí **celý strom** (Python si pouští další procesy): proces běží ve vlastní skupině
 procesů, dostane `SIGTERM` a po `kill_grace_ms` `SIGKILL`; po zrušení nezůstane ani potomek, který
@@ -179,7 +186,7 @@ Výchozí limity (`WorkerOptions`): `hello` 10 s, `ack` 5 s, `ping` po 2 s ticha
 
 - `Process::start`: `InvalidArgument` (prázdné `args`, proces už běží), `NotFound` (program nebo
   pracovní složka neexistuje), `Io` (roury, spuštění, soubor logu).
-- `Process::writeLine`: `InvalidArgument` (stdin není otevřený), `Io` (proces vstup zavřel nebo
+- `Process::writeLine`, `Process::write`: `InvalidArgument` (stdin není otevřený), `Io` (proces vstup zavřel nebo
   skončil), `Timeout` (proces vstup nečte).
 - `Process::wait`: `InvalidArgument` (proces nebyl spuštěn).
 - `runProcessJob` – výsledek úlohy:

@@ -18,6 +18,7 @@ vně (CMake, obaly v knihovně).
 | glad | generováno glad2 2.0.8, `--api gl:core=3.3`, generátor C | glad.sh | (WTFPL OR CC0-1.0) AND Apache-2.0 (v hlavičkách) | `include/glad/gl.h`, `include/KHR/khrplatform.h`, `src/gl.c` – zavaděč OpenGL 3.3 core (potřeba na Windows) |
 | Mermaid | 11.4.1 | cdn.jsdelivr.net/npm/mermaid (dist) | MIT (`mermaid/LICENSE`) | `mermaid.min.js` – kreslí mapu kódu ve webGUI orchestrátoru (lokálně, bez CDN) |
 | Mbed TLS | 3.6.8 (řada 3.6 LTS) | github.com/Mbed-TLS/mbedtls (release `mbedtls-3.6.8`, archiv `mbedtls-3.6.8.tar.bz2`, SHA-256 `bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b`) | Apache-2.0 OR GPL-2.0-or-later; používáme Apache-2.0 (`mbedtls/LICENSE`) | `include/` (`mbedtls/`, `psa/`), `library/*.c` a `*.h` (včetně generovaných souborů z archivu), `LICENSE`, `README.md`; bez testů, programů, dokumentace, skriptů, `3rdparty/` (everest, p256-m – vypnuté) a vlastního CMake. Staví se jen s `ITHACA_LIB_WITH_APSSH` |
+| libssh | 0.12.2 | libssh.org (archiv `https://www.libssh.org/files/0.12/libssh-0.12.2.tar.xz`, SHA-256 `49560f677d96e3706a904ac2de1116e25f3680937d51e5c92198fcba4a1c1e9f`, podpis GPG klíčem vydání libssh `88A2 28D8 9B07 C2C7 7D0C 7809 03D5 DF8C FDD3 E8E7`) | **LGPL-2.1** (`libssh/COPYING`), části BSD (`libssh/BSD`) | `include/libssh/`, `src/*.c` a `*.h`, `src/external/`, `src/threads/`, `COPYING`, `BSD`, `AUTHORS`, `README`, `README.mbedtls`; bez testů, příkladů, dokumentace a vlastního CMake. Staví se jen s `ITHACA_LIB_WITH_APSSH_SSH` jako **samostatná sdílená knihovna** `apssh-libssh` |
 | Inter | (legacy cc676b7) | rsms.me/inter | OFL 1.1 (`fonts/OFL-Inter.txt`) | Regular, Medium, Light |
 | JetBrains Mono | (legacy cc676b7) | jetbrains.com/mono | OFL 1.1 (`fonts/OFL-JetBrainsMono.txt`) | Regular |
 | Barlow Condensed | (legacy cc676b7) | github.com/jpt/barlow | OFL 1.1 (`fonts/OFL-BarlowCondensed.txt`) | Bold, Light |
@@ -36,6 +37,19 @@ vně (CMake, obaly v knihovně).
   PSA Crypto a od transportu apssh i **klient TLS 1.3 / 1.2** se čtením certifikátů X.509 (jen
   zapnuté moduly v konfiguraci; soubory v `3rd-party/mbedtls/` se nezměnily). Co je zapnuté a co
   ne, popisuje `docs/api/third_party.md`.
+- libssh: 0.12.2 stažen 2026-12-13 z oficiálního místa projektu (libssh.org); ověřen kontrolní
+  součet SHA-256 i podpis archivu klíčem vydání libssh. Archiv byl rozbalen do prázdné složky mimo
+  repozitář a žádný jeho skript se nespouštěl; zkopírovány jsou jen zdrojové soubory, **beze změny**.
+  Vlastní CMake libssh se nepoužívá – cíl je v `cmake/ThirdParty.cmake`, ručně psaná konfigurace
+  a tři pomocné soubory jsou mimo `3rd-party/` v `src/apssh/ssh/libssh/` (`config.h`,
+  `libssh/libssh_version.h` – vyplněná šablona `libssh_version.h.cmake` z libssh, proto pod LGPL –,
+  `ithaca_libssh_mbedtls_config.h`, `threading_alt.h`, `threads_mbedtls.c`). Kryptografii libssh
+  dělá **vlastní soukromá kopie Mbed TLS** (stejné zdrojáky `3rd-party/mbedtls`, jiná konfigurace
+  se zámky), slinkovaná staticky dovnitř sdílené knihovny. **Licence:** LGPL-2.1 dovoluje použití
+  z kódu pod jinou licencí, pokud jde knihovnu nahradit – proto je libssh samostatná sdílená
+  knihovna (`apssh-libssh.dll` / `libapssh-libssh.so` / `.dylib`), nic z ní se staticky nelinkuje do
+  `apssh` ani do programů, a při šíření se přikládá `libssh/COPYING` a zdrojové kódy (jsou v tomto
+  repozitáři). Podrobnosti: `docs/api/third_party.md`.
 - Eigen: 3.4.0 stažen 2026-12-06 z oficiálního tagu. Starý legacy připínal 3.3.7, ten se ale
   v C++20 na současném překladači nepřeloží; povýšení rozhodl uživatel.
 

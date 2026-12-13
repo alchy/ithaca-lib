@@ -562,6 +562,8 @@ Session::Received Session::receive(int timeout_ms) {
     return out;
 }
 
+log::Logger* Device::logger() const noexcept { return core_->options.logger; }
+
 connection::SessionConnection::State Session::state() const { return connection_->state(); }
 
 void Session::close() { connection_->close(); }

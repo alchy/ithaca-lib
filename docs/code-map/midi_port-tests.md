@@ -6,17 +6,17 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_midi_port_tests["midi_port-tests"]
-        n_tests_midi_test_channel_cpp["<b>test_channel.cpp</b>"]:::c48
-        n_tests_midi_test_fake_cpp["<b>test_fake.cpp</b><br/>QueueSink<br/>onMidi()"]:::c48
-        n_tests_midi_test_queue_cpp["<b>test_queue.cpp</b>"]:::c48
+        n_tests_midi_test_channel_cpp["<b>test_channel.cpp</b>"]:::c51
+        n_tests_midi_test_fake_cpp["<b>test_fake.cpp</b><br/>QueueSink<br/>onMidi()"]:::c51
+        n_tests_midi_test_queue_cpp["<b>test_queue.cpp</b>"]:::c51
     end
     subgraph n_sg_midi_port["midi_port"]
-        n_include_ithaca_midi_fake_midi_h["fake_midi.h"]:::c47
-        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c47
-        n_include_ithaca_midi_midi_event_h["midi_event.h"]:::c47
-        n_include_ithaca_midi_midi_parse_h["midi_parse.h"]:::c47
-        n_include_ithaca_midi_midi_queue_h["midi_queue.h"]:::c47
-        n_include_ithaca_midi_port_names_h["port_names.h"]:::c47
+        n_include_ithaca_midi_fake_midi_h["fake_midi.h"]:::c50
+        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c50
+        n_include_ithaca_midi_midi_event_h["midi_event.h"]:::c50
+        n_include_ithaca_midi_midi_parse_h["midi_parse.h"]:::c50
+        n_include_ithaca_midi_midi_queue_h["midi_queue.h"]:::c50
+        n_include_ithaca_midi_port_names_h["port_names.h"]:::c50
     end
     n_tests_midi_test_channel_cpp --> n_include_ithaca_midi_midi_event_h
     n_tests_midi_test_channel_cpp --> n_include_ithaca_midi_midi_parse_h
@@ -105,6 +105,11 @@ flowchart LR
     classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
     classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

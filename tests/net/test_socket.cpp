@@ -140,3 +140,44 @@ TEST_CASE("net: budik prerusi cekani na soket i cekani na spojeni") {
     waker.value()->reset();
     CHECK(listener.value().accept(20).error().code == ErrorCode::Timeout);
 }
+
+TEST_CASE("net: par spojenych soketu prenasi bajty obema smery; release() preda popisovac") {
+    Result<std::pair<net::TcpSocket, net::TcpSocket>> made = net::TcpSocket::pair();
+    REQUIRE(made.ok());
+    net::TcpSocket& left = made.value().first;
+    net::TcpSocket& right = made.value().second;
+    REQUIRE(left.isOpen());
+    REQUIRE(right.isOpen());
+
+    const uint8_t there[] = {1, 2, 3, 4, 5};
+    const net::IoResult sent = left.send(there);
+    REQUIRE(sent.status == net::IoStatus::Ok);
+    CHECK(sent.bytes == sizeof(there));
+    REQUIRE(right.wait(true, false, 5000, nullptr).readable);
+    uint8_t buffer[16] = {};
+    const net::IoResult got = right.receive(buffer);
+    REQUIRE(got.status == net::IoStatus::Ok);
+    CHECK(got.bytes == sizeof(there));
+    CHECK(buffer[4] == 5);
+
+    const uint8_t back[] = {9};
+    REQUIRE(right.send(back).status == net::IoStatus::Ok);
+    REQUIRE(left.wait(true, false, 5000, nullptr).readable);
+    CHECK(left.receive(buffer).bytes == 1);
+    CHECK(buffer[0] == 9);
+    // Bez dat se cteni hned vrati (oba konce jsou neblokujici).
+    CHECK(left.receive(buffer).status == net::IoStatus::WouldBlock);
+
+    // Zavreni jednoho konce pozna druhy jako konec proudu.
+    right.close();
+    REQUIRE(left.wait(true, false, 5000, nullptr).readable);
+    CHECK(left.receive(buffer).status != net::IoStatus::Ok);
+
+    // release(): soket se vzda popisovace a uz ho nezavre.
+    const net::SocketHandle handle = left.release();
+    CHECK(handle != net::kNoSocket);
+    CHECK_FALSE(left.isOpen());
+    CHECK(left.release() == net::kNoSocket);
+    net::TcpSocket empty;
+    CHECK(empty.release() == net::kNoSocket);
+}

@@ -58,8 +58,11 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
    / zprávu, vrátí bajty / událost; žádné sockety, vlákna, hodiny (čas se předává). Stejný kód
    v klientu i na serveru, testy bez sítě, snadný fuzzing, volatelné z Pythonu v testech.
 3. **Síť a vlákna mají jen L1 a L6.** L6 má jedno vlákno služby se smyčkou (`tasks::Service`);
-   pod ní nikdo nevytváří vlastní vlákna. **Jediná výjimka:** L3 smí mít jedno vlákno na spojení,
-   které přelévá bajty mezi apssh obalem a libssh (libssh chce soket, ne náš proud).
+   pod ní nikdo nevytváří vlastní vlákna. **Jediná výjimka:** L3 smí mít na spojení **most** –
+   dvě vlákna (pro každý směr jedno), která přelévají bajty mezi apssh obalem a libssh (libssh
+   chce soket, ne náš proud; jedno vlákno by muselo čekat zároveň na soket i na náš proud, což
+   bez dalšího budíku nejde). Samotné spojení SSH obsluhuje vlákno, které dodá L6 (jedno na
+   příchozí relaci vzdáleného přístupu).
 4. **Server = jiné složení stejných vrstev:** jádro protokolu (L2 obal relay, kodeky zpráv L5)
    je jedno, v `ithaca-lib`. `apssh-relay` je **aplikace v Pythonu postavená na access-manageru**
   , která jádro volá přes Python vazby `ithaca-lib`. Žádná
@@ -364,6 +367,23 @@ a fuzzing); nic jiného.
   jmenném prostoru aplikace (`apssh.shell`, `chat.messages`, …); standardní SSH kanály
   (`session`, `direct-tcpip`, sftp) zůstávají pro aplikace, které je chtějí.
 - Formát `docs/protocols/apssh-media.md`.
+
+**Stav stavby (první krok M1a).** Komponenta `apssh_ssh` umí `exec` s heslem účtu OS; formát je
+v [`docs/protocols/apssh-ssh.md`](../protocols/apssh-ssh.md). Jak se rozhodly otevřené body:
+
+- **Klíč hostitele SSH** není klíč zařízení (čip se do libssh nezapojuje): cíl má vlastní
+  softwarový klíč Ed25519 v profilu a pošle ho **úvodní výměnou uvnitř apssh obalu** těsně před
+  SSH; volající v SSH přijme jen tento klíč. Důvěru tak dál nese apssh obal, SSH nemá žádné
+  „důvěřuj při prvním použití“ ani `known_hosts`.
+- **`access-end@apssh`** je žádost `subsystem` na kanálu `session` (libssh neumí poslat vlastní
+  globální požadavek), ne globální požadavek SSH.
+- **Povolení** drží cíl jen v paměti (`ssh::AccessControl`); počítadla špatných hesel a blokace
+  ukládá do profilu, aby přežily restart.
+- **Heslo od volajícího** je zpětné volání (`ssh::PasswordProvider`), které knihovna zavolá, jen
+  když cíl heslo chce; `apssh.Credential` a obnova spojení zatím nejsou.
+- libssh je pod LGPL-2.1: staví se jako **samostatná sdílená knihovna** a jen s volbou
+  `ITHACA_LIB_WITH_APSSH_SSH` (výchozí vypnuto) – viz [api/third_party.md](../api/third_party.md).
+- Chybí: shell s terminálem, sftp, přesměrování portů, datagramy, schválení relace uživatelem cíle.
 
 ## A6. L4 – identity (`apssh::identity`, sans-I/O)
 
@@ -824,6 +844,9 @@ kontakty, zprávy ani službu na pozadí (A8); třídy z tabulky A8.3 jsou cíl,
 | `net` | `ithaca::net` | L0: sokety TCP (Winsock, BSD sokety), čekání s budíkem | [api/net.md](../api/net.md) |
 | `apssh_transport` | `ithaca::apssh::transport` | L1: port `Link`, klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner`, adresa relay | [api/apssh_transport.md](../api/apssh_transport.md) |
 | `apssh_connection` | `ithaca::apssh::connection` | L1 + L5 dohromady: `fetchCompat`, řídicí spojení `ControlConnection` (vlákno, fronta událostí, obnova po výpadku), relace nad datovou nohou `SessionConnection` | [api/apssh_connection.md](../api/apssh_connection.md) |
+| `osauth` | `ithaca::osauth` | L0: port `PasswordVerifier` – ověření hesla účtu procesu (Windows `LogonUserW`, Linux a macOS PAM), testovací ověřovač | [api/osauth.md](../api/osauth.md) |
+| `apssh_ssh` | `ithaca::apssh::ssh` | L3 (jen s `ITHACA_LIB_WITH_APSSH_SSH`): server a klient SSH nad proudem bajtů (libssh), klíč hostitele z úvodní výměny, povolení a počítání pokusů, `exec` | [api/apssh_ssh.md](../api/apssh_ssh.md) |
+| `apssh_access` | `ithaca::apssh::access` | L6 (jen s `ITHACA_LIB_WITH_APSSH_SSH`): služba cíle `AccessService` (klíč hostitele a pokusy v profilu) a spojení volajícího `RemoteConnection` / `exec` nad fasádou | [api/apssh_access.md](../api/apssh_access.md) |
 | `apssh_profile` | `ithaca::apssh::profile` | L6: profil zařízení na disku – identita, nastavení, účet, připnutý klíč služby, zámek | [api/apssh_profile.md](../api/apssh_profile.md) |
 | `apssh_device` | `ithaca::apssh::device` | L6: fasáda `Device` (profil + řídicí spojení + relace, události frontou) a relace `Session`; nad ní program `apssh` | [api/apssh_device.md](../api/apssh_device.md) |
 | `apssh_c` | – (C, `apssh_*`) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`) | [api/apssh_c.md](../api/apssh_c.md) |
@@ -836,8 +859,9 @@ zpráv.
 Relaci mezi zařízeními nad datovou nohou (token nohy, apssh obal, šifrovaný proud, zavírací rámec)
 dává `control::DeviceSession`, v C API `apssh_session_*` a v Pythonu `apssh.core.DeviceSession`;
 nad skutečnou nohou ji vede `connection::SessionConnection` (`apssh_session_connection_*`,
-`apssh.core.SessionConnection`). Z L1 chybí cesta přes proxy (M1b) a přímá cesta (M1c); SSH nad
-relací (L3) zatím chybí.
+`apssh.core.SessionConnection`). Z L1 chybí cesta přes proxy (M1b) a přímá cesta (M1c). Z L3 je
+postavený první krok M1a – `exec` s heslem účtu OS a povolením (A5, „Stav stavby“); shell, přenos
+souborů a datagramy chybí.
 
 Aplikační komponenty (`ithaca-lib`, ale **mimo** `ithaca::apssh`): `bridge`, `screen`, `video`,
 `input`, `clipboard`, `audio` (most, B3); `term`, `process`, `desktop`, `fsmount`, `clouddrive`,

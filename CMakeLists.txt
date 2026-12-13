@@ -54,6 +54,7 @@ add_subdirectory(src/gui)
 add_subdirectory(src/view3d)
 add_subdirectory(src/net)
 add_subdirectory(src/crypto)
+add_subdirectory(src/osauth)
 add_subdirectory(src/apssh)
 
 # --- Nastroje prikazove radky a ukazky --------------------------------------------------------
@@ -75,4 +76,5 @@ endif()
 
 message(STATUS "ithaca-lib ${PROJECT_VERSION}: GUI=${ITHACA_LIB_WITH_GUI} AUDIO=${ITHACA_LIB_WITH_AUDIO} "
                "MIDI=${ITHACA_LIB_WITH_MIDI} VIEW3D=${ITHACA_LIB_WITH_VIEW3D} APSSH=${ITHACA_LIB_WITH_APSSH} "
+               "APSSH_SSH=${ITHACA_LIB_WITH_APSSH_SSH} "
                "TESTS=${ITHACA_LIB_BUILD_TESTS}")
