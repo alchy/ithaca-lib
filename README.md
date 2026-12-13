@@ -111,7 +111,7 @@ Proměnné prostředí skriptů: `ITHACA_JOBS` (počet vláken, výchozí polovi
 |---|---|---|
 | macOS (Apple clang) | vše zapnuté | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
 | Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 134 testů projde |
-| Linux (Rocky Linux 10, GCC 14.4.1, Makefiles) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 126 testů ze 126, z toho 3 přeskočené bez balíčků Pythonu (stav před `apssh_control`, C API a balíčkem `apssh`; ty na Linuxu ověřené ještě nejsou) |
+| Linux (Rocky Linux 10, GCC 14.4.1, Makefiles) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí) |
 
 **Testy s Pythonem.** Čtyři testy potřebují balíčky Pythonu; bez nich se **přeskočí** (CTest je
 ukáže jako `Skipped`, důvod a příkaz k doinstalování jsou ve výpisu testu a CMake na chybějící

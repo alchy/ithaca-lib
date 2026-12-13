@@ -65,7 +65,7 @@ Kde je sestavení ověřené:
 |---|---|---|---|
 | macOS | Apple clang | vše zapnuté (okno, zvuk, MIDI, 3D) | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
 | Windows 11 | MSVC 19.44 (Visual Studio 2022), Ninja | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno: 134 testů projde |
-| Linux (Rocky Linux 10) | GCC 14.4.1, CMake 3.31, Makefiles | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno: 126 testů ze 126, z toho 3 přeskočené bez balíčků Pythonu – stav před `apssh_control`, C API a balíčkem `apssh`; ty na Linuxu ověřené ještě nejsou |
+| Linux (Rocky Linux 10) | GCC 14.4.1, CMake 3.31, Makefiles | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno: 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí) |
 
 Okno, zvuk, MIDI a 3D na Windows a na Linuxu ověřené nejsou.
 
