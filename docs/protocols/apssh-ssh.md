@@ -51,6 +51,7 @@ Pravidla:
 
 | Věc | Pravidlo |
 |---|---|
+| Algoritmy | obě strany nabízejí jen: výměna klíče `mlkem768x25519-sha256`, `curve25519-sha256`, `curve25519-sha256@libssh.org`; šifry `chacha20-poly1305@openssh.com`, `aes256-gcm@openssh.com`; MAC (u těchto šifer se nepoužije) `hmac-sha2-256-etm@openssh.com`, `hmac-sha2-512-etm@openssh.com` |
 | Klíč hostitele | volající nabízí jen `ssh-ed25519` a po výměně klíčů porovná klíč serveru s řádkem z úvodní výměny **bajt po bajtu**; neshoda = konec spojení dřív, než odejde heslo |
 | Jméno uživatele | cíl ho ignoruje; účet je vždy ten, pod kterým na cíli apssh běží |
 | Metoda `none` | uspěje, má-li volající zařízení na cíli **povolení** (už dřív zadalo heslo); jinak cíl nabídne `keyboard-interactive` |

@@ -67,7 +67,7 @@ public:
         std::string account;                 // ucet, pod kterym se prikazy vykonavaji ("PC\tomas")
         std::string host_key_fingerprint;    // "SHA256:..."
         bool        allow_exec = false;
-        std::string verifier;                // jmeno adapteru ("windows-logon", "pam", "none", "test")
+        std::string verifier;                // jmeno adapteru ("windows_logon", "pam", "none", "test")
         bool        verifier_available = false;
         bool        verifier_test_only = false;
         size_t      connections = 0;         // prave obsluhovane relace

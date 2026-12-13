@@ -123,6 +123,11 @@ struct AccessService::Impl {
             (void)ssh::serveConnection(*connection.stream, config);
         }
         connection.session->close();
+        // Relaci hned uvolnit: dokud objekt zije, fasada ji vede v Device::sessions(). Pod zamkem,
+        // protoze closePeer() a shutdown() saha na `stream` jinych vlaken (jen kdyz neni `done`).
+        const std::lock_guard<std::mutex> lock(mutex);
+        connection.stream.reset();
+        connection.session.reset();
         connection.done.store(true);
     }
 
@@ -271,9 +276,11 @@ void AccessService::shutdown() {
     {
         const std::lock_guard<std::mutex> lock(impl_->mutex);
         impl_->stopping = true;
+        for (const auto& connection : impl_->connections) {
+            if (!connection->done.load()) connection->stream->close();
+        }
         closing.swap(impl_->connections);
     }
-    for (const auto& connection : closing) connection->stream->close();
     for (const auto& connection : closing) {
         if (connection->thread.joinable()) connection->thread.join();
     }

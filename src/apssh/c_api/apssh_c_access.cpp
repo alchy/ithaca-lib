@@ -212,10 +212,13 @@ int32_t apssh_device_exec(apssh_device* device, const uint8_t* device_id, size_t
         request.command = reader.text("command");
         request.timeout_ms = static_cast<int>(reader.numberOr("timeout_ms", 0));
         options.timeout_ms = static_cast<int>(reader.numberOr("connect_timeout_ms", 30000));
+        const int64_t max_output = static_cast<int64_t>(reader.numberOr("max_output_bytes", static_cast<int64_t>(ssh::kDefaultMaxOutputBytes)));
         const Status read = reader.finish();
         if (!read.ok()) return read;
         if (request.command.empty() || request.command.find('\0') != std::string::npos) return invalid("command is empty or contains a NUL");
         if (request.timeout_ms < 0 || options.timeout_ms <= 0) return invalid("a timeout is out of range");
+        if (max_output < 0) return invalid("max_output_bytes is negative");
+        request.max_output_bytes = static_cast<size_t>(max_output);
         if (input_size != 0) request.input.assign(input, input + input_size);
         if (password != nullptr) {
             // Jedina kopie hesla; pri prvnim dotazu cile se vyda a zahodi. Jedno volani = jeden pokus.
@@ -233,6 +236,7 @@ int32_t apssh_device_exec(apssh_device* device, const uint8_t* device_id, size_t
         Json result = {{"exit_status", nullptr},
                        {"exit_signal", outcome.result.exit_signal},
                        {"used_password", outcome.used_password},
+                       {"output_truncated", outcome.result.output_truncated},
                        {"host_key_fingerprint", outcome.host_key_fingerprint}};
         if (outcome.result.exit_status >= 0) result["exit_status"] = outcome.result.exit_status;
         Status given = c_api::giveBytes(out_stdout, outcome.result.output);

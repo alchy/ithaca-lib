@@ -107,12 +107,6 @@ def _load():
     ffi.cdef(declarations(text))
     path = library_path()
     try:
-        if sys.platform == "win32":
-            # Knihovna s SSH potrebuje vedle sebe apssh-libssh.dll; Windows ji ve slozce knihovny sam
-            # nehleda, proto se nacte predem (pak ji najde podle jmena).
-            companion = path.with_name("apssh-libssh.dll")
-            if companion.is_file():
-                _companions.append(ffi.dlopen(str(companion)))
         lib = ffi.dlopen(str(path))
     except OSError as error:
         raise LibraryNotFoundError("apssh: knihovnu %s nejde nacist: %s" % (path, error)) from error

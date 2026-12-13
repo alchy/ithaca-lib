@@ -4,14 +4,14 @@
 if(ITHACA_LIB_WITH_APSSH)
     ithaca_add_executable(apssh SOURCES main.cpp DEPS ithaca::apssh_device)
     if(ITHACA_LIB_WITH_APSSH_SSH)
-        # Prikazy exec a listen --allow-exec (SSH nad relaci). Sdilena knihovna libssh lezi vedle
-        # programu: Windows ji tam hleda sam, jinde ji najde RPATH.
+        # Prikazy exec a listen --allow-exec (SSH nad relaci). libssh je staticky uvnitr programu
+        # (jeden soubor, zadna dalsi knihovna vedle nej).
         target_compile_definitions(apssh PRIVATE ITHACA_APSSH_WITH_SSH)
         target_link_libraries(apssh PRIVATE ithaca::apssh_access ithaca::apssh_ssh)
-        if(WIN32)
-            add_custom_command(TARGET apssh POST_BUILD
-                COMMAND "${CMAKE_COMMAND}" -E copy_if_different $<TARGET_FILE:ithaca_3p_libssh> $<TARGET_FILE_DIR:apssh>
-                VERBATIM)
-        endif()
+        # Text licence libssh (LGPL-2.1) vedle programu - siri se spolu s nim (docs/api/third_party.md).
+        add_custom_command(TARGET apssh POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "${ITHACA_LIB_SOURCE_DIR}/3rd-party/libssh/COPYING" "$<TARGET_FILE_DIR:apssh>/LICENSE-libssh.txt"
+            VERBATIM)
     endif()
 endif()

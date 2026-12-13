@@ -16,13 +16,12 @@ flowchart LR
         n_src_apssh_ssh_bridge_cpp["<b>bridge.cpp</b><br/>remainingMs()<br/>ensureLibssh()<br/>limitedText()<br/>StreamReader::readExactly()<br/>okStatus()<br/>StreamBridge::start()<br/>bridge()<br/>StreamBridge::writeAll()<br/>… +5"]:::c22
         n_src_apssh_ssh_bridge_h["<b>bridge.h</b><br/>ensureLibssh()<br/>StreamReader<br/>readExactly()<br/>StreamBridge<br/>start()<br/>finish()<br/>streamToSocket()<br/>socketToStream()<br/>… +3"]:::c22
         n_src_apssh_ssh_byte_stream_cpp["<b>byte_stream.cpp</b><br/>Pipe<br/>MemoryStream<br/>send()<br/>receive()<br/>close()<br/>memoryStreamPair()"]:::c22
-        n_src_apssh_ssh_command_runner_cpp["<b>command_runner.cpp</b><br/>inPath()<br/>narrow()<br/>text()<br/>homeDirectory()<br/>accountEntry()<br/>buffer()<br/>ProcessCommand<br/>start()<br/>… +3"]:::c22
+        n_src_apssh_ssh_command_runner_cpp["<b>command_runner.cpp</b><br/>inPath()<br/>narrow()<br/>text()<br/>base64()<br/>homeDirectory()<br/>accountEntry()<br/>buffer()<br/>ProcessCommand<br/>… +4"]:::c22
         n_src_apssh_ssh_host_key_cpp["<b>host_key.cpp</b><br/>KeyGuard<br/>describe()<br/>okStatus()<br/>HostKey::generate()<br/>HostKey::fromPrivateText()<br/>text()"]:::c22
         n_src_apssh_ssh_libssh_config_h["<b>config.h</b>"]:::c22
-        n_src_apssh_ssh_libssh_ithaca_libssh_mbedtls_config_h["<b>ithaca_libssh_mbedtls_config.h</b>"]:::c22
         n_src_apssh_ssh_libssh_libssh_libssh_version_h["<b>libssh_version.h</b>"]:::c22
-        n_src_apssh_ssh_libssh_threading_alt_h["<b>threading_alt.h</b>"]:::c22
-        n_src_apssh_ssh_libssh_threads_mbedtls_c["<b>threads_mbedtls.c</b><br/>ithaca_mutex_init()<br/>ithaca_mutex_free()<br/>ithaca_mutex_lock()<br/>ithaca_mutex_unlock()<br/>crypto_thread_init()<br/>crypto_thread_finalize()"]:::c22
+        n_src_apssh_ssh_libssh_mbedtls_missing_c["<b>mbedtls_missing.c</b><br/>mbedtls_cipher_set_padding_mode()"]:::c22
+        n_src_apssh_ssh_libssh_threads_mbedtls_c["<b>threads_mbedtls.c</b><br/>crypto_thread_init()<br/>crypto_thread_finalize()"]:::c22
         n_src_apssh_ssh_ssh_client_cpp["<b>ssh_client.cpp</b><br/>takeBanner()<br/>bannerError()<br/>okStatus()<br/>ClientConnection<br/>log()<br/>shutdown()<br/>sshError()<br/>preamble()<br/>… +10"]:::c22
         n_src_apssh_ssh_ssh_server_cpp["<b>ssh_server.cpp</b><br/>systemClockMs()<br/>Connection<br/>pause()<br/>log()<br/>banner()<br/>deny()<br/>refuseIfBlocked()<br/>handleNone()<br/>… +10"]:::c22
     end
@@ -48,6 +47,7 @@ flowchart LR
     end
     subgraph n_sg_crypto["crypto"]
         n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c37
+        n_src_crypto_mbedtls_ithaca_mbedtls_threading_h["ithaca_mbedtls_threading.h"]:::c37
     end
     subgraph n_sg_log["log"]
         n_include_ithaca_log_log_h["log.h"]:::c46
@@ -101,7 +101,9 @@ flowchart LR
     n_src_apssh_ssh_command_runner_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_apssh_ssh_host_key_cpp --> n_include_ithaca_apssh_ssh_host_key_h
     n_src_apssh_ssh_host_key_cpp --> n_src_apssh_ssh_bridge_h
+    n_src_apssh_ssh_libssh_mbedtls_missing_c --> n_src_apssh_ssh_libssh_config_h
     n_src_apssh_ssh_libssh_threads_mbedtls_c --> n_src_apssh_ssh_libssh_config_h
+    n_src_apssh_ssh_libssh_threads_mbedtls_c --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
     n_src_apssh_ssh_ssh_client_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_ssh_ssh_client_cpp --> n_include_ithaca_apssh_ssh_ssh_client_h
     n_src_apssh_ssh_ssh_client_cpp --> n_src_apssh_ssh_bridge_h
@@ -217,12 +219,11 @@ flowchart LR
 | `src/apssh/ssh/bridge.cpp` | Most mezi proudem ByteStream a soketem pro libssh, cteni uvodni vymeny, inicializace libssh. | – | any | `remainingMs()`, `ensureLibssh()`, `limitedText()`, `StreamReader::readExactly()`, `okStatus()`, `StreamBridge::start()`, `bridge()`, `StreamBridge::writeAll()`, `StreamBridge::streamToSocket()`, `StreamBridge::socketToStream()`, `lock()`, `StreamBridge::forwardSocket()`, `StreamBridge::finish()` |
 | `src/apssh/ssh/bridge.h` | Vnitrni: most mezi proudem ByteStream a soketem pro libssh (dve vlakna pumpy), uvodni vymena pred SSH a jednorazova inicializace libssh. | core, net | any | `ensureLibssh()`, `StreamReader`, `readExactly()`, `StreamBridge`, `start()`, `finish()`, `streamToSocket()`, `socketToStream()`, `forwardSocket()`, `writeAll()`, `limitedText()` |
 | `src/apssh/ssh/byte_stream.cpp` | Par proudu bajtu v pameti (falesna implementace portu ByteStream pro testy). | – | any | `Pipe`, `MemoryStream`, `send()`, `receive()`, `close()`, `memoryStreamPair()` |
-| `src/apssh/ssh/command_runner.cpp` | Adapter portu CommandRunner: prikaz `exec` vykona shell uctu jako podproces (komponenta process), vystup jako surove bajty. | util | worker | `inPath()`, `narrow()`, `text()`, `homeDirectory()`, `accountEntry()`, `buffer()`, `ProcessCommand`, `start()`, `exitStatus()`, `ShellRunner`, `shellCommandLine()` |
+| `src/apssh/ssh/command_runner.cpp` | Adapter portu CommandRunner: prikaz `exec` vykona shell uctu jako podproces (komponenta process), vystup jako surove bajty. | util | worker | `inPath()`, `narrow()`, `text()`, `base64()`, `homeDirectory()`, `accountEntry()`, `buffer()`, `ProcessCommand`, `start()`, `exitStatus()`, `ShellRunner`, `shellCommandLine()` |
 | `src/apssh/ssh/host_key.cpp` | Klic hostitele SSH nad libssh: vznik, import a export textu OpenSSH, verejny radek a otisk. | – | any | `KeyGuard`, `describe()`, `okStatus()`, `HostKey::generate()`, `HostKey::fromPrivateText()`, `text()` |
 | `src/apssh/ssh/libssh/config.h` | Konfigurace libssh 0.12.2 pro ithaca-lib: rucne psana nahrada generovaneho config.h (co system umi a co se z libssh stavi). | – | – | – |
-| `src/apssh/ssh/libssh/ithaca_libssh_mbedtls_config.h` | Konfigurace mbedTLS 3.6 pro soukromou kopii uvnitr sdilene knihovny apssh-libssh: jen moduly, ktere potrebuje libssh. | – | – | – |
 | `src/apssh/ssh/libssh/libssh/libssh_version.h` | Verze libssh pro preklad ze zdrojaku v 3rd-party/libssh (nahrazuje soubor, ktery jinak generuje CMake libssh z libssh_version.h.cmake). | – | – | – |
-| `src/apssh/ssh/libssh/threading_alt.h` | Typ zamku mbedTLS pro MBEDTLS_THREADING_ALT (Windows): ukazatel, ktery plni zamky vlaken libssh. | – | – | – |
-| `src/apssh/ssh/libssh/threads_mbedtls.c` | Napojeni zamku mbedTLS na zamky vlaken libssh: nahrada souboru libssh src/threads/mbedtls.c. | – | any | `ithaca_mutex_init()`, `ithaca_mutex_free()`, `ithaca_mutex_lock()`, `ithaca_mutex_unlock()`, `crypto_thread_init()`, `crypto_thread_finalize()` |
+| `src/apssh/ssh/libssh/mbedtls_missing.c` | Funkce mbedTLS, ktere libssh vola, ale spolecna konfigurace mbedTLS je zamerne nema (rezim CBC). | – | any | `mbedtls_cipher_set_padding_mode()` |
+| `src/apssh/ssh/libssh/threads_mbedtls.c` | Napojeni libssh na spolecnou kopii mbedTLS: nahrada souboru libssh src/threads/mbedtls.c. | crypto | any | `crypto_thread_init()`, `crypto_thread_finalize()` |
 | `src/apssh/ssh/ssh_client.cpp` | Klient SSH nad proudem: uvodni vymena, overeni klice hostitele, prihlaseni, `exec` a zruseni povoleni nad libssh. | apssh_events | worker | `takeBanner()`, `bannerError()`, `okStatus()`, `ClientConnection`, `log()`, `shutdown()`, `sshError()`, `preamble()`, `verifyHostKey()`, `authenticate()`, `connect()`, `Collector`, `onData()`, `openChannel()`, `closeChannel()`, `exec()`, `endAccess()`, `ClientConnection::open()` |
 | `src/apssh/ssh/ssh_server.cpp` | Server SSH nad proudem: uvodni vymena, prihlaseni povolenim nebo heslem uctu OS, `exec` pres port CommandRunner, zruseni povoleni. | apssh_events | worker | `systemClockMs()`, `Connection`, `pause()`, `log()`, `banner()`, `deny()`, `refuseIfBlocked()`, `handleNone()`, `handleInteractive()`, `authenticate()`, `ChannelSink`, `runExec()`, `serveChannels()`, `sendPreambleReply()`, `reply()`, `serve()`, `reader()`, `serveConnection()` |

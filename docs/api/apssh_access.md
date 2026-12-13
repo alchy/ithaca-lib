@@ -43,7 +43,7 @@ Nad komponentou stojí C API 1.4.0 ([`apssh_c`](apssh_c.md)), balíček Pythonu
 |---|---|
 | `AccessService::open(device, options)` | načte nebo vytvoří klíč hostitele, načte stav pokusů; ověřovač a spouštěč jsou výchozí systémové (`osauth::systemPasswordVerifier`, `ssh::shellCommandRunner`) |
 | `AccessService::Options` | `allow_exec` (**`false`**), `verifier`, `runner`, `limits` (3 pokusy, 15 min), `failure_delay_ms`, `max_connections` |
-| `AccessService::serve(session)` | převezme relaci z `Device::acceptIncoming` (aplikace `apssh`) a obslouží ji |
+| `AccessService::serve(session)` | převezme relaci z `Device::acceptIncoming` (aplikace `apssh`) a obslouží ji; po konci spojení relaci hned uvolní (zmizí z `Device::sessions()`) |
 | `AccessService::info()` | účet, otisk klíče hostitele, `allow_exec`, jméno ověřovače, zda je dostupný a zda je testovací, počet relací |
 | `AccessService::grants() / revoke(device) / revokeAll()` | povolení; odvolání zavře i běžící relace zařízení a zapíše `access_ended` (`local_revoke`) |
 | `RemoteConnection::open(device, target, options)` | `Device::connectTo(target, "apssh")`, ověření protějšku, SSH a přihlášení; `ssh()` dává `ssh::ClientConnection` |

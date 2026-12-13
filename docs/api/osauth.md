@@ -68,8 +68,8 @@ Pravidla, která drží všechny adaptéry:
 
 | Systém | Adaptér | Bez práv správce | Poznámka |
 |---|---|---|---|
-| Windows (místní účet, doména) | `windows-logon` | ano | běžný uživatel smí ověřit vlastní heslo |
-| Windows (účet Microsoft / Entra ID) | `windows-logon` | ano, **pokud má účet heslo** | účet jen s PIN / Windows Hello heslo nemá – ověření vždy selže (viz spike S1 v návrhu apssh) |
+| Windows (místní účet, doména) | `windows_logon` | ano | běžný uživatel smí ověřit vlastní heslo |
+| Windows (účet Microsoft / Entra ID) | `windows_logon` | ano, **pokud má účet heslo** | účet jen s PIN / Windows Hello heslo nemá – ověření vždy selže (viz spike S1 v návrhu apssh) |
 | Linux | `pam` | záleží na PAM: `pam_unix` ověří **vlastní** heslo přes pomocníka `unix_chkpwd` i bez práv správce | služba `login` musí existovat v `/etc/pam.d`; jiné moduly (SSSD, LDAP) podle nastavení |
 | Linux bez PAM při sestavení | `none` | – | vzdálený přístup heslem nejde, cíl odpoví `verifier_unavailable` |
 | macOS | `pam` | ano (`pam_opendirectory`) | služba `login` |

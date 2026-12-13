@@ -15,6 +15,7 @@ import os
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 
 import apssh
@@ -207,7 +208,19 @@ class AccessFlow(unittest.TestCase):
         self.assertFalse(service.info().allow_exec)
         self.assertEqual(self.reason(lambda: mac.exec(pc_id, COMMAND, password=TEST_PASSWORD)), ("Unsupported", "policy_denied"))
         service.set_allow_exec(True)
-        self.assertEqual(mac.exec(pc_id, COMMAND, password=TEST_PASSWORD).exit_status, 3)
+        done = mac.exec(pc_id, COMMAND, password=TEST_PASSWORD)
+        self.assertEqual(done.exit_status, 3)
+        self.assertFalse(done.output_truncated)
+        # Mez vystupu: zbytek se zahodi, kod prikazu plati.
+        cut = mac.exec(pc_id, COMMAND, max_output_bytes=4)
+        self.assertEqual((cut.exit_status, cut.output_truncated, len(cut.stdout) + len(cut.stderr)), (3, True, 4))
+        self.assertEqual(self.reason(lambda: mac.exec(pc_id, COMMAND, max_output_bytes=-1))[0], "InvalidArgument")
+        # Po konci prikazu nezustava na cili ani u volajiciho zadna relace (nehromadi se).
+        deadline = time.monotonic() + 15
+        while (pc.sessions() or mac.sessions()) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertEqual((pc.sessions(), mac.sessions()), ([], []))
+        self.assertEqual(service.info().connections, 0)
         # Spatne argumenty.
         self.assertEqual(self.reason(lambda: mac.exec(pc_id, ""))[0], "InvalidArgument")
         self.assertEqual(self.reason(lambda: mac.exec(pc_id[:8], COMMAND))[0], "InvalidArgument")

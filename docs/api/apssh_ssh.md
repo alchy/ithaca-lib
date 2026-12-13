@@ -23,15 +23,17 @@ zařízení s heslem účtu operačního systému.
 - Rozhraní počítá s dalšími kroky (shell s terminálem, sftp): klient i server jsou stavěné kolem
   kanálů SSH, dnes server ostatní žádosti odmítá.
 
-SSH dělá knihovna **libssh** (LGPL-2.1) – viz [third_party.md](third_party.md). Je to samostatná
-sdílená knihovna `apssh-libssh`; žádná veřejná hlavička komponenty ji nevkládá.
+SSH dělá knihovna **libssh** (LGPL-2.1) – viz [third_party.md](third_party.md). Linkuje se
+**staticky** (je uvnitř programu `apssh` i sdílené knihovny `apssh`, žádný další soubor vedle nich);
+žádná veřejná hlavička komponenty ji nevkládá.
 
 ## Závislosti
 
 - Komponenty `core`, `log`, `crypto` (`SecretBytes`), `net` (pár soketů pro most), `process`,
   `osauth`, `apssh_secure` (`DeviceId`), `apssh_events`, `apssh_codec`.
-- Cizí: libssh 0.12.2 (sdílená knihovna `apssh-libssh.dll` / `libapssh-libssh.so` / `.dylib`
-  s vlastní soukromou kopií Mbed TLS). **Musí ležet vedle programu** (Windows), jinde ji najde RPATH.
+- Cizí: libssh 0.12.2 (statická knihovna nad stejnou kopií Mbed TLS, jakou používá `crypto`).
+  Kdo program s ní šíří, přikládá text licence a odkaz na zdroje – viz
+  [third_party.md](third_party.md#libssh).
 - Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_ssh)`.
 
 ## Vlákna a real-time
@@ -67,9 +69,9 @@ sdílená knihovna `apssh-libssh`; žádná veřejná hlavička komponenty ji ne
 | `ServerConfig` | klíč hostitele, `AccessControl`, `PasswordVerifier`, `allow_exec` (**výchozí `false`**), `CommandRunner`, volající zařízení a id relace do logu, účet, meze, hodiny |
 | `serveConnection()` | obslouží jedno spojení: úvodní výměna → SSH → přihlášení → kanály; vrací `ServerReport` |
 | `ClientConfig::password` | zpětné volání, které knihovna zavolá, **jen když cíl heslo chce**; vrací `SecretBytes` nebo `nullopt` (zrušeno) |
-| `ClientConnection::exec(ExecRequest)` | příkaz, vstup, mez; výstup do `ExecResult` nebo po částech do `on_output` |
+| `ClientConnection::exec(ExecRequest)` | příkaz, vstup, mez času; výstup do `ExecResult` nebo po částech do `on_output`. Výstup sbíraný do `ExecResult` má mez `max_output_bytes` (stdout a stderr dohromady, výchozí `kDefaultMaxOutputBytes` = 16 MiB, `0` = bez meze): zbytek se zahodí a `output_truncated` je `true` |
 | `ClientConnection::endAccess()` | požádá cíl o zrušení povolení (`access-end@apssh`) |
-| `shellCommandRunner()` | Windows: `pwsh`, jinak `powershell.exe`, s `-NoProfile -NonInteractive -Command`, výstup UTF-8; Linux a macOS: shell účtu `-c`; pracovní složka = domovská složka; roury, žádný terminál |
+| `shellCommandRunner()` | Windows: `pwsh`, jinak `powershell.exe`, s `-NoProfile -NonInteractive -Command`, výstup UTF-8; příkaz jde do obalu jako base64 a běží jako vlastní blok skriptu, takže chybové hlášky ukazují jen text příkazu, nikdy obal; Linux a macOS: shell účtu `-c`; pracovní složka = domovská složka; roury, žádný terminál |
 
 ### Průběh přihlášení na cíli
 
@@ -144,8 +146,6 @@ auto result = connection.value()->exec({.command = "hostname"});
   vstup příkazu, 3 MiB výstupu přes malý proud (zpětný tlak), mez příkazu; `access-end@apssh`;
   odvolání na cíli; skutečný shell; obsah logu (žádné heslo ani příkaz);
 - `test_apssh_ssh_example`.
-
-Na Windows testy najdou `apssh-libssh.dll` přes `PATH` (nastavuje CTest).
 
 ## Přenositelnost a známá omezení
 

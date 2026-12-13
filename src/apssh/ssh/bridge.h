@@ -37,6 +37,13 @@ inline constexpr uint8_t kPreambleOk = 0;
 inline constexpr uint8_t kPreambleVersionUnsupported = 1;
 inline constexpr uint8_t kPreambleRefused = 2;
 
+// Algoritmy SSH, ktere nabizime (obe strany stejne; docs/protocols/apssh-ssh.md): vymena klice jen
+// nad Curve25519 (hybridne s ML-KEM-768), sifry jen AEAD. Seznam je vyslovny, aby nezavisel na tom,
+// co je prave zapnute v mbedTLS (spolecna kopie s komponentou crypto nema CBC ani P-521).
+inline constexpr const char* kKeyExchangeAlgorithms = "mlkem768x25519-sha256,curve25519-sha256,curve25519-sha256@libssh.org";
+inline constexpr const char* kCipherAlgorithms = "chacha20-poly1305@openssh.com,aes256-gcm@openssh.com";
+inline constexpr const char* kMacAlgorithms = "hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com";
+
 // Jednou za proces: ssh_init() a vypnuti logu libssh (nikdy nelogujeme jeji vypisy).
 void ensureLibssh();
 

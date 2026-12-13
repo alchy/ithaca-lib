@@ -140,8 +140,8 @@ if(ITHACA_LIB_WITH_APSSH)
     # --- apssh_ssh (L3): SSH nad relaci mezi zarizenimi -----------------------------------------
     # Jen s ITHACA_LIB_WITH_APSSH_SSH. Klient a server SSH (libssh) nad portem ByteStream, klic
     # hostitele z uvodni vymeny, povoleni a pocitani pokusu, `exec` pres komponentu process.
-    # libssh je samostatna sdilena knihovna (LGPL, cmake/ThirdParty.cmake) - zadna verejna hlavicka
-    # komponenty ji nevklada.
+    # libssh se linkuje staticky (LGPL, cmake/ThirdParty.cmake, docs/api/third_party.md) - zadna
+    # verejna hlavicka komponenty ji nevklada.
     if(ITHACA_LIB_WITH_APSSH_SSH)
         add_library(ithaca_apssh_ssh STATIC
             ssh/access_control.cpp
@@ -203,15 +203,10 @@ if(ITHACA_LIB_WITH_APSSH)
                 ithaca::apssh_control ithaca::apssh_identity
                 ithaca::apssh_secure ithaca::apssh_events ithaca::apssh_codec ithaca::crypto ithaca::core ithaca::json)
     if(ITHACA_LIB_WITH_APSSH_SSH)
-        # Vzdaleny pristup (C API 1.4.0). libssh zustava samostatnou sdilenou knihovnou vedle
-        # `apssh` (stejna slozka); knihovna `apssh` ji hleda vedle sebe.
+        # Vzdaleny pristup (C API 1.4.0). libssh je staticky uvnitr knihovny `apssh`; jeji symboly
+        # (ani symboly mbedTLS) se neexportuji - plati stejny seznam exportu jako bez SSH.
         target_compile_definitions(ithaca_apssh_shared PRIVATE ITHACA_APSSH_WITH_SSH)
         target_link_libraries(ithaca_apssh_shared PRIVATE ithaca::apssh_access ithaca::apssh_ssh ithaca::osauth)
-        if(APPLE)
-            set_target_properties(ithaca_apssh_shared PROPERTIES INSTALL_RPATH "@loader_path")
-        elseif(UNIX)
-            set_target_properties(ithaca_apssh_shared PROPERTIES INSTALL_RPATH "$ORIGIN")
-        endif()
     endif()
     if(APPLE)
         target_link_options(ithaca_apssh_shared PRIVATE "LINKER:-exported_symbol,_apssh_*")

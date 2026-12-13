@@ -381,8 +381,10 @@ v [`docs/protocols/apssh-ssh.md`](../protocols/apssh-ssh.md). Jak se rozhodly ot
   ukládá do profilu, aby přežily restart.
 - **Heslo od volajícího** je zpětné volání (`ssh::PasswordProvider`), které knihovna zavolá, jen
   když cíl heslo chce; `apssh.Credential` a obnova spojení zatím nejsou.
-- libssh je pod LGPL-2.1: staví se jako **samostatná sdílená knihovna** a jen s volbou
-  `ITHACA_LIB_WITH_APSSH_SSH` (výchozí vypnuto) – viz [api/third_party.md](../api/third_party.md).
+- libssh je pod LGPL-2.1 a linkuje se **staticky** do programu `apssh` i do sdílené knihovny
+  `apssh` (uživatel to schválil: zdroje jsou veřejné); staví se jen s volbou
+  `ITHACA_LIB_WITH_APSSH_SSH` (výchozí vypnuto). Co se má při šíření přiložit:
+  [api/third_party.md](../api/third_party.md#libssh).
 - Chybí: shell s terminálem, sftp, přesměrování portů, datagramy, schválení relace uživatelem cíle.
 
 ## A6. L4 – identity (`apssh::identity`, sans-I/O)

@@ -35,6 +35,24 @@ std::string narrow(const wchar_t* wide) {
     return text;
 }
 
+// Base64 (RFC 4648, s vyplni) - text prikazu do obalu PowerShellu.
+std::string base64(const std::string& text) {
+    static const char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string       out;
+    out.reserve((text.size() + 2) / 3 * 4);
+    for (size_t at = 0; at < text.size(); at += 3) {
+        const size_t   left = text.size() - at;
+        const uint32_t block = (static_cast<uint32_t>(static_cast<uint8_t>(text[at])) << 16) |
+                               (left > 1 ? static_cast<uint32_t>(static_cast<uint8_t>(text[at + 1])) << 8 : 0u) |
+                               (left > 2 ? static_cast<uint32_t>(static_cast<uint8_t>(text[at + 2])) : 0u);
+        out.push_back(kAlphabet[(block >> 18) & 63]);
+        out.push_back(kAlphabet[(block >> 12) & 63]);
+        out.push_back(left > 1 ? kAlphabet[(block >> 6) & 63] : '=');
+        out.push_back(left > 2 ? kAlphabet[block & 63] : '=');
+    }
+    return out;
+}
+
 std::string homeDirectory() {
     wchar_t buffer[32768];
     const DWORD size = GetEnvironmentVariableW(L"USERPROFILE", buffer, 32768);
@@ -102,10 +120,20 @@ public:
 std::vector<std::string> shellCommandLine(const std::string& command) {
 #if defined(_WIN32)
     // Vystup v UTF-8 bez BOM; za prikazem navratovy kod posledniho programu (jinak PowerShell
-    // vraci jen 0 / 1). Prikaz je na vlastnich radcich, aby mu nevadil komentar na konci.
-    const std::string script = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding\n" +
-                               command +
-                               "\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }; exit 0";
+    // vraci jen 0 / 1). Prikaz se do obalu vklada jako base64 a vykona se jako vlastni blok
+    // skriptu: chybove hlasky PowerShellu pak ukazuji jen text prikazu, nikdy obal. Chybu syntaxe
+    // prikazu obal zachyti predem a vypise jen jeji text. Zaver s navratovym kodem je poslednim
+    // radkem bloku (za prikazem, aby mu nevadil komentar na konci) - musi bezet ve stejnem bloku
+    // jako prikaz, jinak by $? nepatrilo poslednimu prikazu.
+    const std::string script =
+        "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding; "
+        "$apsshCommand = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('" +
+        base64(command) +
+        "')); "
+        "try { $null = [scriptblock]::Create($apsshCommand) } catch { "
+        "$apsshError = $_.Exception; if ($apsshError.InnerException) { $apsshError = $apsshError.InnerException }; "
+        "[Console]::Error.WriteLine($apsshError.Message); exit 1 }; "
+        ". ([scriptblock]::Create($apsshCommand + [char]10 + 'if (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }; exit 0'))";
     return {inPath(L"pwsh.exe") ? "pwsh.exe" : "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script};
 #else
     std::string shell;

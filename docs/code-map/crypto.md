@@ -18,6 +18,10 @@ flowchart LR
         n_src_crypto_aead_cpp["<b>aead.cpp</b><br/>AeadParameters<br/>parametersOf()<br/>checkSizes()<br/>okStatus()<br/>output()"]:::c37
         n_src_crypto_hash_cpp["<b>hash.cpp</b><br/>output()<br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>deriveBytes()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()"]:::c37
         n_src_crypto_mbedtls_ithaca_mbedtls_config_h["<b>ithaca_mbedtls_config.h</b>"]:::c37
+        n_src_crypto_mbedtls_ithaca_mbedtls_ssh_config_h["<b>ithaca_mbedtls_ssh_config.h</b>"]:::c37
+        n_src_crypto_mbedtls_ithaca_mbedtls_threading_c["<b>ithaca_mbedtls_threading.c</b><br/>ithaca_mutex_init()<br/>ithaca_mutex_free()<br/>ithaca_mutex_lock()<br/>ithaca_mutex_unlock()<br/>ithaca_threading_once()<br/>ithaca_mbedtls_threading_setup()"]:::c37
+        n_src_crypto_mbedtls_ithaca_mbedtls_threading_h["<b>ithaca_mbedtls_threading.h</b><br/>ithaca_mbedtls_threading_setup()"]:::c37
+        n_src_crypto_mbedtls_threading_alt_h["<b>threading_alt.h</b>"]:::c37
         n_src_crypto_p256_cpp["<b>p256.cpp</b><br/>hasUncompressedShape()<br/>detail::importKey()<br/>exportPublicKey()<br/>p256GenerateKeyPair()<br/>p256KeyPairFromPrivateKey()<br/>p256ParsePublicKey()<br/>p256Sign()<br/>p256Verify()<br/>… +3"]:::c37
         n_src_crypto_psa_support_cpp["<b>psa_support.cpp</b><br/>psaMutex()<br/>psaError()<br/>makeError()<br/>psa_import_key()<br/>inputPointer()"]:::c37
         n_src_crypto_psa_support_h["<b>psa_support.h</b><br/>PsaSession<br/>psaError()<br/>PsaKey<br/>inputPointer()"]:::c37
@@ -93,6 +97,7 @@ flowchart LR
     subgraph n_sg_apssh_ssh["apssh_ssh"]
         n_include_ithaca_apssh_ssh_host_key_h["host_key.h"]:::c22
         n_include_ithaca_apssh_ssh_ssh_client_h["ssh_client.h"]:::c22
+        n_src_apssh_ssh_libssh_threads_mbedtls_c["threads_mbedtls.c"]:::c22
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
         n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c24
@@ -186,6 +191,7 @@ flowchart LR
     n_src_apssh_secure_random_source_cpp --> n_include_ithaca_crypto_random_h
     n_src_apssh_secure_secret_wrap_cpp --> n_include_ithaca_crypto_aead_h
     n_src_apssh_secure_secret_wrap_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_apssh_ssh_libssh_threads_mbedtls_c --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
     n_src_apssh_transport_link_runner_cpp --> n_include_ithaca_crypto_random_h
     n_src_apssh_transport_secure_socket_h --> n_include_ithaca_crypto_tls_h
     n_src_apssh_transport_websocket_link_cpp --> n_include_ithaca_crypto_random_h
@@ -193,8 +199,10 @@ flowchart LR
     n_src_crypto_aead_cpp --> n_src_crypto_psa_support_h
     n_src_crypto_hash_cpp --> n_include_ithaca_crypto_hash_h
     n_src_crypto_hash_cpp --> n_src_crypto_psa_support_h
+    n_src_crypto_mbedtls_ithaca_mbedtls_threading_c --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
     n_src_crypto_p256_cpp --> n_include_ithaca_crypto_p256_h
     n_src_crypto_p256_cpp --> n_src_crypto_psa_support_h
+    n_src_crypto_psa_support_cpp --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
     n_src_crypto_psa_support_cpp --> n_src_crypto_psa_support_h
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
     n_src_crypto_psa_support_h --> n_include_ithaca_crypto_secret_bytes_h
@@ -346,6 +354,10 @@ flowchart LR
 | `src/crypto/aead.cpp` | AEAD ChaCha20-Poly1305 a AES-256-GCM nad PSA Crypto (seal / open). | – | any | `AeadParameters`, `parametersOf()`, `checkSizes()`, `okStatus()`, `output()` |
 | `src/crypto/hash.cpp` | SHA-256, HMAC-SHA256 a HKDF-SHA256 nad PSA Crypto. | – | any | `output()`, `sha256()`, `hmacSha256()`, `hkdfSha256()`, `deriveBytes()`, `hkdfSha256Extract()`, `hkdfSha256Expand()` |
 | `src/crypto/mbedtls/ithaca_mbedtls_config.h` | Konfigurace mbedTLS 3.6 pro ithaca-lib: jen moduly, ktere potrebuje komponenta crypto (PSA Crypto a klient TLS). | – | – | – |
+| `src/crypto/mbedtls/ithaca_mbedtls_ssh_config.h` | Doplnek konfigurace mbedTLS pro sestaveni s SSH (ITHACA_LIB_WITH_APSSH_SSH): moduly, ktere navic potrebuje libssh. | – | – | – |
+| `src/crypto/mbedtls/ithaca_mbedtls_threading.c` | Zamky vlaken pro mbedTLS na Windows (SRWLOCK) a jejich jednorazove zapnuti; jen sestaveni s SSH. | – | any | `ithaca_mutex_init()`, `ithaca_mutex_free()`, `ithaca_mutex_lock()`, `ithaca_mutex_unlock()`, `ithaca_threading_once()`, `ithaca_mbedtls_threading_setup()` |
+| `src/crypto/mbedtls/ithaca_mbedtls_threading.h` | Zapnuti zamku vlaken mbedTLS (jen sestaveni s SSH): jedno volani pred prvnim pouzitim mbedTLS. | – | any | `ithaca_mbedtls_threading_setup()` |
+| `src/crypto/mbedtls/threading_alt.h` | Typ zamku mbedTLS pro MBEDTLS_THREADING_ALT (Windows, jen sestaveni s SSH): misto pro jeden SRWLOCK. | – | – | – |
 | `src/crypto/p256.cpp` | P-256 nad PSA Crypto: par klicu, deterministicky ECDSA-SHA256 (r//s), overeni, ECDH, validace bodu. | – | any | `hasUncompressedShape()`, `detail::importKey()`, `exportPublicKey()`, `p256GenerateKeyPair()`, `p256KeyPairFromPrivateKey()`, `p256ParsePublicKey()`, `p256Sign()`, `p256Verify()`, `okStatus()`, `p256SharedSecret()`, `secret()` |
 | `src/crypto/psa_support.cpp` | Zamek a inicializace PSA Crypto, prevod stavu PSA na ErrorCode, drzitel klice. | – | any | `psaMutex()`, `psaError()`, `makeError()`, `psa_import_key()`, `inputPointer()` |
 | `src/crypto/psa_support.h` | Vnitrni pomocnici nad PSA Crypto: zamek s inicializaci, prevod chyb, drzitel klice. | core | any | `PsaSession`, `psaError()`, `PsaKey`, `inputPointer()` |

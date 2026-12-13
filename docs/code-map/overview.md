@@ -26,7 +26,7 @@ flowchart LR
     n_apssh_profile_tests["<b>apssh_profile-tests</b><br/>1 souboru"]:::c19
     n_apssh_secure["<b>apssh_secure</b><br/>22 souboru"]:::c20
     n_apssh_secure_tests["<b>apssh_secure-tests</b><br/>8 souboru"]:::c21
-    n_apssh_ssh["<b>apssh_ssh</b><br/>19 souboru"]:::c22
+    n_apssh_ssh["<b>apssh_ssh</b><br/>18 souboru"]:::c22
     n_apssh_ssh_tests["<b>apssh_ssh-tests</b><br/>4 souboru"]:::c23
     n_apssh_transport["<b>apssh_transport</b><br/>16 souboru"]:::c24
     n_apssh_transport_tests["<b>apssh_transport-tests</b><br/>5 souboru"]:::c25
@@ -41,7 +41,7 @@ flowchart LR
     n_cmake_tests["<b>cmake-tests</b><br/>11 souboru"]:::c34
     n_core["<b>core</b><br/>3 souboru"]:::c35
     n_core_tests["<b>core-tests</b><br/>3 souboru"]:::c36
-    n_crypto["<b>crypto</b><br/>24 souboru"]:::c37
+    n_crypto["<b>crypto</b><br/>28 souboru"]:::c37
     n_crypto_tests["<b>crypto-tests</b><br/>8 souboru"]:::c38
     n_examples["<b>examples</b><br/>9 souboru"]:::c39
     n_gui["<b>gui</b><br/>19 souboru"]:::c40
@@ -187,7 +187,7 @@ flowchart LR
     n_apssh_ssh -->|2| n_apssh_events
     n_apssh_ssh -->|3| n_apssh_secure
     n_apssh_ssh -->|7| n_core
-    n_apssh_ssh -->|2| n_crypto
+    n_apssh_ssh -->|3| n_crypto
     n_apssh_ssh -->|2| n_log
     n_apssh_ssh -->|1| n_net
     n_apssh_ssh -->|1| n_osauth
@@ -453,7 +453,7 @@ flowchart LR
 | `apssh_profile-tests` | 1 | [apssh_profile-tests.md](apssh_profile-tests.md) |
 | `apssh_secure` | 22 | [apssh_secure.md](apssh_secure.md) |
 | `apssh_secure-tests` | 8 | [apssh_secure-tests.md](apssh_secure-tests.md) |
-| `apssh_ssh` | 19 | [apssh_ssh.md](apssh_ssh.md) |
+| `apssh_ssh` | 18 | [apssh_ssh.md](apssh_ssh.md) |
 | `apssh_ssh-tests` | 4 | [apssh_ssh-tests.md](apssh_ssh-tests.md) |
 | `apssh_transport` | 16 | [apssh_transport.md](apssh_transport.md) |
 | `apssh_transport-tests` | 5 | [apssh_transport-tests.md](apssh_transport-tests.md) |
@@ -468,7 +468,7 @@ flowchart LR
 | `cmake-tests` | 11 | [cmake-tests.md](cmake-tests.md) |
 | `core` | 3 | [core.md](core.md) |
 | `core-tests` | 3 | [core-tests.md](core-tests.md) |
-| `crypto` | 24 | [crypto.md](crypto.md) |
+| `crypto` | 28 | [crypto.md](crypto.md) |
 | `crypto-tests` | 8 | [crypto-tests.md](crypto-tests.md) |
 | `examples` | 9 | [examples.md](examples.md) |
 | `gui` | 19 | [gui.md](gui.md) |

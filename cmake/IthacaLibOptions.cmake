@@ -13,8 +13,8 @@ option(ITHACA_LIB_WITH_VIEW3D "3D viewport a stereo mockup (vyzaduje GUI)" ON)
 # Sestaveni pro relay (Linux): WITH_APSSH=ON a GUI, AUDIO, MIDI, VIEW3D na OFF.
 option(ITHACA_LIB_WITH_APSSH  "Protokol apssh: kryptografie (mbedTLS) a vrstvy protokolu" OFF)
 # Vrstva L3 protokolu apssh: SSH nad relaci mezi zarizenimi (exec, pozdeji shell a sftp). Potrebuje
-# libssh (LGPL-2.1): ta se proto stavi jako SAMOSTATNA SDILENA knihovna apssh-libssh se soukromou
-# kopii mbedTLS a zbytek knihovny se na ni jen dynamicky odkazuje (3rd-party/VERSIONS.md).
+# libssh (LGPL-2.1), ktera se linkuje staticky do programu apssh a do sdilene knihovny apssh
+# a sdili s komponentou crypto jednu kopii mbedTLS (co z licence plyne: docs/api/third_party.md).
 # Vychozi OFF - relay ani aplikace bez vzdaleneho pristupu libssh nepotrebuji a nestavi ji.
 option(ITHACA_LIB_WITH_APSSH_SSH "Vrstva L3 apssh: SSH nad relaci (libssh jako sdilena knihovna, LGPL-2.1)" OFF)
 if(ITHACA_LIB_WITH_APSSH_SSH AND NOT ITHACA_LIB_WITH_APSSH)

@@ -334,6 +334,17 @@ TEST_CASE("ssh: vstup prikazu, velky vystup a vystup po castech") {
     REQUIRE_MESSAGE(result.ok(), errorText(result.error()));
     CHECK(result.value().output == request.input);
     CHECK(result.value().exit_status == 0);
+    CHECK_FALSE(result.value().output_truncated);
+
+    // Mez sbiraneho vystupu: zbytek se zahodi, prikaz dobehne a kod plati.
+    ssh::ExecRequest limited;
+    limited.command = "big 3000000";
+    limited.max_output_bytes = 100'000;
+    Result<ssh::ExecResult> cut = connection.value()->exec(limited);
+    REQUIRE_MESSAGE(cut.ok(), errorText(cut.error()));
+    CHECK(cut.value().output.size() + cut.value().error_output.size() == 100'000);
+    CHECK(cut.value().output_truncated);
+    CHECK(cut.value().exit_status == 0);
 
     ssh::ExecRequest big;
     big.command = "big 3000000";
@@ -442,10 +453,33 @@ TEST_CASE("ssh: skutecny shell uctu - stdout, stderr a navratovy kod") {
     REQUIRE_MESSAGE(result.ok(), errorText(result.error()));
     CHECK(textOf(result.value().output).find("apssh-exec-ok") != std::string::npos);
     CHECK(result.value().exit_status == 5);
+
+    // Chyba prikazu a chyba syntaxe: na stderr je hlaska shellu, ale nikdy vnitrni obal prikazu
+    // (Windows: PowerShell by jinak vypsal cely text predany v -Command).
+    for (const char* broken : {"apssh-neexistuje-xyz", "echo \"nedokonceny"}) {
+        ssh::ExecRequest failing;
+        failing.command = broken;
+        failing.timeout_ms = 60000;
+        Result<ssh::ExecResult> failed = connection.value()->exec(failing);
+        REQUIRE_MESSAGE(failed.ok(), errorText(failed.error()));
+        CAPTURE(broken);
+        CHECK(failed.value().exit_status > 0);
+        const std::string errors = textOf(failed.value().error_output);
+        CAPTURE(errors);
+        CHECK_FALSE(errors.empty());
+        for (const char* wrapper : {"OutputEncoding", "apsshCommand", "FromBase64String", "LASTEXITCODE", "scriptblock"}) {
+            CHECK(errors.find(wrapper) == std::string::npos);
+        }
+    }
     connection.value()->close();
     link.waitServer();
 
     const std::vector<std::string> line = ssh::shellCommandLine("echo x");
     REQUIRE(line.size() >= 3);
-    CHECK(line.back().find("echo x") != std::string::npos);
+#if defined(_WIN32)
+    CHECK(line.back().find("echo x") == std::string::npos);   // prikaz je v obalu jako base64
+    CHECK(line.back().find("ZWNobyB4") != std::string::npos);
+#else
+    CHECK(line.back() == "echo x");
+#endif
 }

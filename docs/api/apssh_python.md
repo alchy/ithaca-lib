@@ -30,9 +30,6 @@ relay (jednotky volání na zprávu) to nehraje roli.
 2. složka balíčku (`python/apssh/`) – tam ji dá budoucí wheel,
 3. `build*/apssh/` v kořeni repozitáře knihovny (výstup `ithaca-lib-run build`).
 
-Knihovna sestavená s SSH potřebuje vedle sebe `apssh-libssh` (stejná složka). Na Windows ji balíček
-načte předem sám; na Linuxu a macOS ji najde cesta zapsaná v knihovně při sestavení.
-
 Hlavička: proměnná `APSSH_HEADER`, složka balíčku, jinak `include/ithaca/apssh/apssh_c.h`
 v repozitáři. Když se knihovna nebo hlavička nenajde, nesouhlasí hlavní číslo verze rozhraní nebo
 chybí `cffi`, import skončí výjimkou `apssh.LibraryNotFoundError` s popisem, co udělat.
@@ -88,7 +85,7 @@ data, info = session.receive(1000)                       # info.closed, info.cle
 | `Device(profile=None, *, create=True, log=True, transport=None, reconnect=None)` | `status`, `set_setting`, `connect`, `wait_connected`, `disconnect`, `reconnect_now`, `wait_events` (+ `wait_events_async`), `register_account`, `complete_registration`, `cancel_registration`, `request_device_add`, `confirm_device_add`, `confirm_pairing_code`, `discard_device_add`, `pending_requests`, `approve_device_add`, `reject_device_add`, `devices`, `rename`, `revoke`, `reset_account`, `forget_service_key`, `connect_to` (+ `connect_to_async`), `accept_incoming`, `reject_incoming`, `pending_incoming`, `sessions`, `free` |
 | `Session` | `wait_open`, `send`, `receive` → `(data, info)`, `state`, `close`, `free` (+ `wait_open_async`, `send_async`, `receive_async`) |
 
-| `Device` – příkaz jinde | `exec(device_id, command, password=None, input=b"", timeout_ms=0, connect_timeout_ms=30000)` → `Record` s `exit_status`, `exit_signal`, `stdout`, `stderr`, `used_password`, `host_key_fingerprint`; `exec_async`; `end_access(device_id)` |
+| `Device` – příkaz jinde | `exec(device_id, command, password=None, input=b"", timeout_ms=0, connect_timeout_ms=30000, max_output_bytes=None)` → `Record` s `exit_status`, `exit_signal`, `stdout`, `stderr`, `used_password`, `host_key_fingerprint`, `output_truncated` (výstup se drží v paměti do meze `max_output_bytes`, výchozí 16 MiB, `0` = bez meze; zbytek se zahodí); `exec_async`; `end_access(device_id)` |
 | `AccessService` (cíl) | `AccessService(device, allow_exec=False, **options)`, `info`, `set_allow_exec`, `accept(session_id)`, `grants`, `revoke(device_id)`, `revoke_all`, `free`; **jen testy:** `AccessService.for_tests(device, test_password, …)` |
 | `access_available()` | `True` = knihovna je sestavená s SSH |
 

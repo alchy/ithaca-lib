@@ -105,9 +105,12 @@ služby. `apssh_access_service_info` → `{"account","host_key_fingerprint","all
 `[{"device_id","granted_at_ms"}]`. Službu uvolni dřív než zařízení.
 
 Volající: `apssh_device_exec(device, device_id, request_json, input, password, …)` s
-`{"command", "timeout_ms", "connect_timeout_ms"}` blokuje do konce příkazu a vrací zvlášť JSON
-`{"exit_status","exit_signal","used_password","host_key_fingerprint"}` (`exit_status` je `null`,
-když cíl kód neposlal), zvlášť bajty stdout a stderr.
+`{"command", "timeout_ms", "connect_timeout_ms", "max_output_bytes"}` blokuje do konce příkazu
+a vrací zvlášť JSON
+`{"exit_status","exit_signal","used_password","host_key_fingerprint","output_truncated"}`
+(`exit_status` je `null`, když cíl kód neposlal), zvlášť bajty stdout a stderr. Výstup se drží
+v paměti jen do meze `max_output_bytes` (stdout a stderr dohromady; výchozí 16 MiB, `0` = bez
+meze): co se nevejde, se zahodí, `output_truncated` je `true`, příkaz doběhne a jeho kód platí.
 
 **Heslo** jde jen parametrem `password` (ukazatel + délka, smí být NULL) – nikdy v JSON. Použije se
 jen když ho cíl chce, a jen jednou: jedno volání = nejvýš jeden pokus. Knihovna ho drží v paměti,
@@ -236,9 +239,10 @@ uložit a předat `apssh_client_accept_peer_device_list`.
 - Uvnitř: `core`, `log`, [`crypto`](crypto.md), [`net`](net.md), `apssh_codec`, `apssh_events`,
   `apssh_secure`, `apssh_identity`, `apssh_control`, `apssh_transport`, `apssh_connection`,
   nlohmann/json, mbedTLS – vše přilinkované staticky a **neexportované**.
-- S `ITHACA_LIB_WITH_APSSH_SSH=ON` navíc `apssh_access`, `apssh_ssh`, `osauth` (staticky) a
-  **sdílená knihovna libssh** `apssh-libssh` (LGPL-2.1, viz [third_party](third_party.md)) – leží
-  ve stejné složce jako `apssh` a musí se šířit s ní. Systém: Windows `advapi32`, `secur32`; Linux
+- S `ITHACA_LIB_WITH_APSSH_SSH=ON` navíc `apssh_access`, `apssh_ssh`, `osauth` a **libssh**
+  (LGPL-2.1) – také staticky a neexportované; knihovna `apssh` zůstává jediný soubor. Kdo ji
+  takto šíří, přikládá text licence libssh a odkaz na zdroje, viz
+  [third_party](third_party.md#libssh). Systém: Windows `advapi32`, `secur32`, `iphlpapi`; Linux
   `libpam` (je-li při sestavení).
 - Systémové knihovny: Windows `bcrypt`, `crypt32`, `ws2_32`; macOS `Security.framework`,
   `CoreFoundation`; Linux jen libc a vlákna.

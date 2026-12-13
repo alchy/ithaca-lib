@@ -540,7 +540,7 @@ APSSH_API int32_t apssh_access_service_open_for_tests(apssh_device* device, cons
                                                       apssh_access_service** out_service);
 // Zavre bezici relace vzdaleneho pristupu, pocka na jejich vlakna a uvolni objekt. Volat pred apssh_device_free.
 APSSH_API void apssh_access_service_free(apssh_access_service* service);
-// {"account","host_key_fingerprint","allow_exec","verifier":windows-logon|pam|none|test,
+// {"account","host_key_fingerprint","allow_exec","verifier":windows_logon|pam|none|test,
 // "verifier_available","verifier_test_only","connections"}.
 APSSH_API int32_t apssh_access_service_info(const apssh_access_service* service, apssh_buffer* out_json);
 // Povoli (1) / zakaze (0) vzdalene prikazy pro dalsi relace.
@@ -558,11 +558,13 @@ APSSH_API int32_t apssh_access_service_revoke_all(apssh_access_service* service,
 
 // Volajici: jeden prikaz na zarizeni uctu (device_id 32 B). Blokuje do konce prikazu.
 // request_json: {"command": text pro shell cile (povinne), "timeout_ms": mez na prikaz (0 = bez meze),
-// "connect_timeout_ms": otevreni relace a kroky SSH (30000)}.
+// "connect_timeout_ms": otevreni relace a kroky SSH (30000), "max_output_bytes": mez vystupu
+// (stdout a stderr dohromady; vychozi 16777216, 0 = bez meze) - co se nevejde, se zahodi}.
 // input (smi byt NULL): bajty na vstup prikazu. password (smi byt NULL = heslo neni k dispozici):
 // heslo uctu na cili v UTF-8; pouzije se jen kdyz ho cil chce, a jen jednou.
 // out_result_json: {"exit_status": cislo nebo null (cil kod neposlal),"exit_signal","used_password",
-// "host_key_fingerprint"}; out_stdout / out_stderr: vystup prikazu (bajty).
+// "host_key_fingerprint","output_truncated": vystup presahl mez a byl zkracen};
+// out_stdout / out_stderr: vystup prikazu (bajty).
 // Chyby (text apssh_last_error konci uvedenym slovem): UNSUPPORTED "policy_denied" (cil vzdalene
 // prikazy nepovoluje) / "verifier_unavailable" (cil heslo neumi overit), VERIFICATION_FAILED
 // "password_required" (cil chce heslo a zadne nebylo predano) / "bad_password" / "host_key_mismatch",

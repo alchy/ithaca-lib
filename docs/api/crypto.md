@@ -38,7 +38,9 @@ systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují –
 
 - Volné funkce (`sha256`, `aeadSeal`, `p256Sign` …) lze volat z libovolného vlákna. mbedTLS se
   překládá bez vlastních zámků, proto komponenta všechna volání PSA řadí **jedním vnitřním zámkem**;
-  souběžná volání jsou bezpečná, ale neběží paralelně.
+  souběžná volání jsou bezpečná, ale neběží paralelně. (Sestavení s `ITHACA_LIB_WITH_APSSH_SSH`
+  má v mbedTLS zámky navíc zapnuté, protože stejnou kopii používá libssh –
+  [third_party](third_party.md#libssh); zámek komponenty zůstává a rozhraní ani chování se nemění.)
 - **Nic z komponenty není `RT-SAFE`** kromě `secureZero` a `constantTimeEqual` (ostatní alokují
   a zamykají). Nevolat z audio vlákna.
 - První volání v procesu inicializuje PSA Crypto (načte entropii systému); trvá déle než další.

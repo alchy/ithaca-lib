@@ -74,8 +74,8 @@ profil zařízení na disku (`apssh_profile`), třída `Device` (`apssh_device`,
 `apssh_device_*`, Python `apssh.Device`) a řádkový program `apssh` (`examples/apssh`), který proti
 skutečnému relay provede celý průběh od registrace po relaci. Naposledy přibyl **první krok
 vzdáleného přístupu** (volba `ITHACA_LIB_WITH_APSSH_SSH`, výchozí vypnuto): ověření hesla účtu
-operačního systému (`osauth`), SSH nad relací (`apssh_ssh`, libssh jako samostatná sdílená knihovna
-pod LGPL-2.1), služba cíle a příkaz na jiném zařízení (`apssh_access`, C API 1.4.0
+operačního systému (`osauth`), SSH nad relací (`apssh_ssh`, libssh pod LGPL-2.1 přilinkovaná
+staticky), služba cíle a příkaz na jiném zařízení (`apssh_access`, C API 1.4.0
 `apssh_device_exec` a `apssh_access_service_*`, Python `Device.exec` a `apssh.AccessService`)
 a příkazy `apssh exec` a `apssh listen --allow-exec`. Cesta přes proxy, přímá cesta, shell
 s terminálem, přenos souborů a služba na pozadí zatím nejsou.
@@ -203,7 +203,7 @@ Volby CMake:
 | `ITHACA_LIB_WITH_MIDI` | `ON` | MIDI adaptér (RtMidi) |
 | `ITHACA_LIB_WITH_VIEW3D` | `ON` | 3D pohled (vyžaduje GUI) |
 | `ITHACA_LIB_WITH_APSSH` | `OFF` | protokol apssh: `ithaca::crypto` nad mbedTLS, sokety `ithaca::net`, jádro protokolu `ithaca::apssh_codec`, `apssh_events`, `apssh_secure`, `apssh_identity`, `apssh_control`, síť `apssh_transport` a `apssh_connection` a sdílená knihovna `apssh` (`ithaca::apssh_shared`) |
-| `ITHACA_LIB_WITH_APSSH_SSH` | `OFF` | SSH nad relací (vyžaduje `ITHACA_LIB_WITH_APSSH`): `ithaca::apssh_ssh`, `ithaca::apssh_access`, vzdálený přístup v C API a v programu `apssh`. Přidá sdílenou knihovnu libssh `apssh-libssh` (**LGPL-2.1**, [api/third_party.md](api/third_party.md)); bez volby má C API funkce vzdáleného přístupu také, jen vracejí `APSSH_UNSUPPORTED` |
+| `ITHACA_LIB_WITH_APSSH_SSH` | `OFF` | SSH nad relací (vyžaduje `ITHACA_LIB_WITH_APSSH`): `ithaca::apssh_ssh`, `ithaca::apssh_access`, vzdálený přístup v C API a v programu `apssh`. Staticky přilinkuje libssh (**LGPL-2.1**, [api/third_party.md](api/third_party.md#libssh)) a přidá do konfigurace mbedTLS moduly, které libssh potřebuje; bez volby má C API funkce vzdáleného přístupu také, jen vracejí `APSSH_UNSUPPORTED` |
 | `ITHACA_LIB_POSITION_INDEPENDENT_CODE` | `ON` | překlad cílů knihovny s `-fPIC` (na Windows bez účinku) |
 | `ITHACA_LIB_BUILD_TESTS` | `ON` jen když je knihovna kořenový projekt | testy knihovny |
 

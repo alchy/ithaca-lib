@@ -217,7 +217,14 @@ struct ClientConnection::Impl {
         (void)ssh_options_set(session, SSH_OPTIONS_PROCESS_CONFIG, &no);
         (void)ssh_options_set(session, SSH_OPTIONS_HOST, "apssh-device");
         (void)ssh_options_set(session, SSH_OPTIONS_USER, "apssh");
-        (void)ssh_options_set(session, SSH_OPTIONS_HOSTKEYS, "ssh-ed25519");
+        if (ssh_options_set(session, SSH_OPTIONS_HOSTKEYS, "ssh-ed25519") != SSH_OK ||
+            ssh_options_set(session, SSH_OPTIONS_KEY_EXCHANGE, detail::kKeyExchangeAlgorithms) != SSH_OK ||
+            ssh_options_set(session, SSH_OPTIONS_CIPHERS_C_S, detail::kCipherAlgorithms) != SSH_OK ||
+            ssh_options_set(session, SSH_OPTIONS_CIPHERS_S_C, detail::kCipherAlgorithms) != SSH_OK ||
+            ssh_options_set(session, SSH_OPTIONS_HMAC_C_S, detail::kMacAlgorithms) != SSH_OK ||
+            ssh_options_set(session, SSH_OPTIONS_HMAC_S_C, detail::kMacAlgorithms) != SSH_OK) {
+            return makeError(ErrorCode::Internal, "cannot set the SSH algorithms");
+        }
         (void)ssh_options_set(session, SSH_OPTIONS_TIMEOUT, &timeout_s);
         if (ssh_options_set(session, SSH_OPTIONS_FD, &socket) != SSH_OK) return makeError(ErrorCode::Internal, "cannot attach the SSH client to the stream");
         if (ssh_connect(session) != SSH_OK) return sshError(ErrorCode::Io, "SSH key exchange failed");
@@ -238,8 +245,19 @@ struct ClientConnection::Impl {
         if (collector.request->on_output) {
             collector.request->on_output(bytes, is_stderr != 0);
         } else {
-            std::vector<uint8_t>& target = is_stderr != 0 ? collector.result->error_output : collector.result->output;
-            target.insert(target.end(), bytes.begin(), bytes.end());
+            // Mez sbiraneho vystupu (oba proudy dohromady): co se nevejde, se zahodi; prikaz bezi dal.
+            ExecResult& result = *collector.result;
+            size_t      keep = bytes.size();
+            if (collector.request->max_output_bytes != 0) {
+                const size_t held = result.output.size() + result.error_output.size();
+                const size_t room = held < collector.request->max_output_bytes ? collector.request->max_output_bytes - held : 0;
+                if (keep > room) {
+                    keep = room;
+                    result.output_truncated = true;
+                }
+            }
+            std::vector<uint8_t>& target = is_stderr != 0 ? result.error_output : result.output;
+            target.insert(target.end(), bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(keep));
         }
         return static_cast<int>(size);
     }

@@ -54,6 +54,9 @@ struct ClientConfig {
     int               max_password_attempts = 3;
 };
 
+// Vychozi mez sbiraneho vystupu jednoho prikazu: 16 MiB.
+inline constexpr size_t kDefaultMaxOutputBytes = 16u * 1024u * 1024u;
+
 struct ExecRequest {
     std::string          command;         // text pro shell cile
     std::vector<uint8_t> input;           // posle se na vstup prikazu a vstup se zavre
@@ -61,6 +64,10 @@ struct ExecRequest {
     // Vystup po castech v poradi prichodu (is_stderr rozlisi proud). Prazdne = vystup se sbira
     // do ExecResult.
     std::function<void(std::span<const uint8_t> data, bool is_stderr)> on_output;
+    // Mez vystupu sbiraneho do ExecResult (stdout a stderr dohromady, bajty); 0 = bez meze. Co se
+    // nevejde, se zahodi (ExecResult::output_truncated), prikaz bezi dal a jeho navratovy kod plati.
+    // S on_output se nepouzije.
+    size_t max_output_bytes = kDefaultMaxOutputBytes;
 };
 
 struct ExecResult {
@@ -68,6 +75,7 @@ struct ExecResult {
     std::string          exit_signal;        // jmeno signalu, kdyz prikaz skoncil signalem
     std::vector<uint8_t> output;             // stdout (bez on_output)
     std::vector<uint8_t> error_output;       // stderr (bez on_output)
+    bool                 output_truncated = false;   // vystup presahl ExecRequest::max_output_bytes a byl zkracen
 };
 
 class ClientConnection {

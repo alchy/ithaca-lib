@@ -34,22 +34,18 @@ if(ITHACA_LIB_WITH_APSSH)
     _apssh_tests(device ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_control ${_apssh_all})
 
     # SSH nad proudem v pameti (jen s ITHACA_LIB_WITH_APSSH_SSH): klient i server v jednom procesu,
-    # heslo overuje testovaci overovac. Na Windows testy najdou apssh-libssh.dll pres PATH.
+    # heslo overuje testovaci overovac.
     if(ITHACA_LIB_WITH_APSSH_SSH)
         _apssh_tests(ssh ithaca::apssh_ssh ithaca::osauth ithaca::process ${_apssh_all})
         file(GLOB _ssh_sources "${CMAKE_CURRENT_SOURCE_DIR}/ssh/test_*.cpp")
         foreach(_source IN LISTS _ssh_sources)
             get_filename_component(_stem "${_source}" NAME_WE)
             string(REGEX REPLACE "^test_" "" _short "${_stem}")
-            set_tests_properties(test_apssh_ssh_${_short} PROPERTIES
-                TIMEOUT 120
-                ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:ithaca_3p_libssh>")
+            set_tests_properties(test_apssh_ssh_${_short} PROPERTIES TIMEOUT 120)
         endforeach()
         # Prekladany priklad ze stranky docs/api/apssh_ssh.md.
         ithaca_add_test(test_apssh_ssh_example "${CMAKE_CURRENT_SOURCE_DIR}/ssh/example_apssh_ssh.cpp" ithaca::apssh_ssh ithaca::osauth)
-        set_tests_properties(test_apssh_ssh_example PROPERTIES
-            TIMEOUT 120
-            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:ithaca_3p_libssh>")
+        set_tests_properties(test_apssh_ssh_example PROPERTIES TIMEOUT 120)
     endif()
 
     # --- sitove testy: klient proti testovacimu serveru TLS + WebSocket na 127.0.0.1 --------------

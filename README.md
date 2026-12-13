@@ -62,8 +62,8 @@ je řádkový program `apssh` (`examples/apssh`) – registrace, přidání zař
 a relace s měřením proti skutečnému relay. Zkouška živého relay bez profilu je ukázka
 `examples/apssh-probe`. S volbou `ITHACA_LIB_WITH_APSSH_SSH=ON` umí navíc **příkaz na jiném
 zařízení účtu** (`apssh exec <zařízení> -- <příkaz>` proti `apssh listen --allow-exec`): SSH uvnitř
-relace, heslo účtu operačního systému jen poprvé. SSH dělá libssh (LGPL-2.1) jako samostatná
-sdílená knihovna `apssh-libssh`; volba je proto výchozí vypnutá. Cesta přes proxy, přímá cesta,
+relace, heslo účtu operačního systému jen poprvé. SSH dělá libssh (LGPL-2.1), staticky přilinkovaná
+do programu – co z licence plyne pro šíření, je v [third_party](docs/api/third_party.md#libssh). Cesta přes proxy, přímá cesta,
 shell s terminálem, přenos souborů a služba na pozadí zatím nejsou.
 
 ## Sestavení a testy
@@ -118,7 +118,7 @@ ctest --test-dir build --output-on-failure
 | `ITHACA_LIB_WITH_MIDI` | `ON` | MIDI adaptér (RtMidi) |
 | `ITHACA_LIB_WITH_VIEW3D` | `ON` | 3D pohled (vyžaduje GUI) |
 | `ITHACA_LIB_WITH_APSSH` | `OFF` | protokol apssh: `crypto` nad mbedTLS, komponenty `apssh_*` a sdílená knihovna `apssh` |
-| `ITHACA_LIB_WITH_APSSH_SSH` | `OFF` | SSH nad relací (vyžaduje `ITHACA_LIB_WITH_APSSH`): `apssh_ssh`, `apssh_access`, příkaz `apssh exec`; přidá sdílenou knihovnu libssh (`apssh-libssh`, **LGPL-2.1**) |
+| `ITHACA_LIB_WITH_APSSH_SSH` | `OFF` | SSH nad relací (vyžaduje `ITHACA_LIB_WITH_APSSH`): `apssh_ssh`, `apssh_access`, příkaz `apssh exec`; staticky přilinkuje libssh (**LGPL-2.1**) |
 | `ITHACA_LIB_POSITION_INDEPENDENT_CODE` | `ON` | překlad s `-fPIC`, aby šly knihovny přilinkovat do sdílené knihovny |
 | `ITHACA_LIB_BUILD_TESTS` | `ON`, když je knihovna kořenový projekt | testy knihovny |
 

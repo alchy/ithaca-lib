@@ -222,9 +222,14 @@ class Device(_Handle):
     # --- prikaz na jinem zarizeni ---
 
     def exec(self, device_id: bytes, command: str, *, password: str | bytes | None = None, input: bytes = b"",
-             timeout_ms: int = 0, connect_timeout_ms: int = 30000) -> Record:
+             timeout_ms: int = 0, connect_timeout_ms: int = 30000, max_output_bytes: int | None = None) -> Record:
         """Vykona prikaz na zarizeni uctu a pocka na konec. Vraci Record: exit_status (None = cil kod
-        neposlal), exit_signal, stdout, stderr (bytes), used_password, host_key_fingerprint.
+        neposlal), exit_signal, stdout, stderr (bytes), used_password, host_key_fingerprint,
+        output_truncated.
+
+        max_output_bytes: mez vystupu drzeneho v pameti (stdout a stderr dohromady); None = vychozi
+        knihovny (16 MiB), 0 = bez meze. Co se nevejde, se zahodi a output_truncated je True;
+        prikaz bezi dal a exit_status plati.
 
         password: heslo uctu, pod kterym na cili apssh bezi. Cil ho chce jen poprve (pak ma toto
         zarizeni povoleni); None = heslo neni k dispozici. Heslo nikam neukladej ani neloguj.
@@ -232,6 +237,8 @@ class Device(_Handle):
         "verifier_unavailable", VerificationFailedError "password_required" / "bad_password" /
         "host_key_mismatch", ApsshError Busy "blocked:<sekund>", NotFound (cil je offline), Timeout, Io."""
         request = {"command": command, "timeout_ms": timeout_ms, "connect_timeout_ms": connect_timeout_ms}
+        if max_output_bytes is not None:
+            request["max_output_bytes"] = max_output_bytes
         if password is None:
             secret, secret_size = ffi.NULL, 0
         else:

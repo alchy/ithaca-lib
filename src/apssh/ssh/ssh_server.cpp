@@ -387,8 +387,14 @@ ServerReport serve(ByteStream& stream, const ServerConfig& config) {
         crypto::secureZero(copy.data(), copy.size());
         int no = 0;
         (void)ssh_bind_options_set(bind, SSH_BIND_OPTIONS_PROCESS_CONFIG, &no);
+        const bool algorithms_set =
+            ssh_bind_options_set(bind, SSH_BIND_OPTIONS_KEY_EXCHANGE, detail::kKeyExchangeAlgorithms) == SSH_OK &&
+            ssh_bind_options_set(bind, SSH_BIND_OPTIONS_CIPHERS_C_S, detail::kCipherAlgorithms) == SSH_OK &&
+            ssh_bind_options_set(bind, SSH_BIND_OPTIONS_CIPHERS_S_C, detail::kCipherAlgorithms) == SSH_OK &&
+            ssh_bind_options_set(bind, SSH_BIND_OPTIONS_HMAC_C_S, detail::kMacAlgorithms) == SSH_OK &&
+            ssh_bind_options_set(bind, SSH_BIND_OPTIONS_HMAC_S_C, detail::kMacAlgorithms) == SSH_OK;
         // Klic po uspesnem nastaveni vlastni `bind` (uvolni ho ssh_bind_free).
-        if (imported != SSH_OK || key == nullptr || ssh_bind_options_set(bind, SSH_BIND_OPTIONS_IMPORT_KEY, key) != SSH_OK) {
+        if (!algorithms_set || imported != SSH_OK || key == nullptr || ssh_bind_options_set(bind, SSH_BIND_OPTIONS_IMPORT_KEY, key) != SSH_OK) {
             if (key != nullptr && imported == SSH_OK) ssh_key_free(key);
             cleanup();
             report.status = makeError(ErrorCode::Internal, "cannot load the SSH host key");

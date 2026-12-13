@@ -161,7 +161,7 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::osauth` | STATIC | ověření hesla účtu operačního systému: port `PasswordVerifier`, adaptéry Windows `LogonUserW` a PAM, testovací ověřovač – L0 | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::apssh_ssh` | STATIC | L3: server a klient SSH nad proudem bajtů (libssh), klíč hostitele z úvodní výměny, povolení a počítání pokusů, `exec` | `ITHACA_LIB_WITH_APSSH_SSH` (výchozí `OFF`) |
 | `ithaca::apssh_access` | STATIC | L6: služba cíle vzdáleného přístupu a příkaz na jiném zařízení nad fasádou | `ITHACA_LIB_WITH_APSSH_SSH` |
-| `ithaca::3p_libssh` | **SHARED** (`apssh-libssh.dll` / `libapssh-libssh.so` / `.dylib`) | libssh (LGPL-2.1) se soukromou kopií Mbed TLS; samostatná sdílená knihovna kvůli licenci | `ITHACA_LIB_WITH_APSSH_SSH` |
+| `ithaca::3p_libssh` | STATIC | libssh (LGPL-2.1) nad stejnou kopií Mbed TLS jako `crypto`; je uvnitř programu `apssh` i sdílené knihovny `apssh` | `ITHACA_LIB_WITH_APSSH_SSH` |
 | `ithaca::apssh_shared` | **SHARED** (`apssh.dll` / `libapssh.so` / `libapssh.dylib`) | ploché C API `ithaca/apssh/apssh_c.h` nad L1, L2, L4, L5 a fasádou L6; exportuje jen funkce z hlavičky; nad ním balíček Pythonu `python/apssh` (cffi) | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::testkit` | INTERFACE | `MemVfs`, `ProbeCanvas`, `RecordingUi`, `FakeRenderer`, doctest | `ITHACA_LIB_BUILD_TESTS` nebo na žádost; funguje i s vypnutým GUI |
 
@@ -170,8 +170,8 @@ Volby (výchozí `ON`, kromě testů): `ITHACA_LIB_WITH_GUI`, `ITHACA_LIB_WITH_A
 `ITHACA_LIB_BUILD_EXAMPLES`. Mimo ně: `ITHACA_LIB_WITH_APSSH` (výchozí `OFF`, komponenty protokolu apssh
 a mbedTLS) a `ITHACA_LIB_POSITION_INDEPENDENT_CODE` (výchozí `ON`: cíle knihovny se překládají s `-fPIC`,
 aby šly přilinkovat do sdílené knihovny; platí jen pro adresář knihovny) a `ITHACA_LIB_WITH_APSSH_SSH`
-(výchozí `OFF`: SSH nad relací a sdílená knihovna libssh `apssh-libssh`). Sdílené knihovny, které
-`ithaca-lib` staví, jsou `apssh` a – jen s SSH – `apssh-libssh`; první (C API protokolu, [api/apssh_c.md](api/apssh_c.md)); vzniká v `<build>/apssh/`. S `GUI=OFF AUDIO=OFF MIDI=OFF` se nepřekládá SDL, ImGui, miniaudio ani
+(výchozí `OFF`: SSH nad relací, staticky přilinkovaná libssh). Jediná sdílená knihovna, kterou
+`ithaca-lib` staví, je `apssh` (C API protokolu, [api/apssh_c.md](api/apssh_c.md)); vzniká v `<build>/apssh/`. S `GUI=OFF AUDIO=OFF MIDI=OFF` se nepřekládá SDL, ImGui, miniaudio ani
 RtMidi – to je sestavení pro CLI a testy (cíl: desítky sekund místo minut).
 
 Pomocné funkce pro aplikace (`cmake/IthacaLib.cmake`):
