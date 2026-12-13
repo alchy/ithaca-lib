@@ -157,6 +157,7 @@ private:
     void collect();
     void push(ControlConnectionEvent event);
     void publish(LinkPhase phase);
+    void refreshStateLocked();
     void logEvent(events::EventId id, std::initializer_list<events::Field> fields);
 
     Config                                  config_;

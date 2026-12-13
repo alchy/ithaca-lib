@@ -120,6 +120,12 @@ void ControlConnection::push(ControlConnectionEvent event) {
 void ControlConnection::publish(LinkPhase phase) {
     std::lock_guard<std::mutex> lock(mutex_);
     state_.link = phase;
+    refreshStateLocked();
+    changed_.notify_all();
+}
+
+// Stav z automatu do kopie pro aplikaci; vola se se zamcenym mutex_.
+void ControlConnection::refreshStateLocked() {
     state_.attempt = attempt_;
     state_.close_reason = last_close_reason_;
     if (client_ != nullptr) {
@@ -135,7 +141,6 @@ void ControlConnection::publish(LinkPhase phase) {
     } else {
         state_.client = control::ControlClient::State::Closed;
     }
-    changed_.notify_all();
 }
 
 void ControlConnection::logEvent(EventId id, std::initializer_list<Field> fields) {
@@ -143,9 +148,13 @@ void ControlConnection::logEvent(EventId id, std::initializer_list<Field> fields
 }
 
 // Vybere udalosti automatu, zapamatuje si z nich ucet pro dalsi spojeni a preda je aplikaci.
+// Stav se obnovi pod stejnym zamkem, pod kterym se udalosti zaradi do fronty: aplikace, ktera po
+// udalosti (napr. hello_completed) hned cte state(), uz vidi stav odpovidajici te udalosti.
 void ControlConnection::collect() {
     if (client_ == nullptr) return;
-    for (control::ClientEvent& event : client_->takeEvents()) {
+    std::vector<control::ClientEvent> taken = client_->takeEvents();
+    if (taken.empty()) return;
+    for (const control::ClientEvent& event : taken) {
         std::visit(Overloaded{[&](const control::HelloCompleted& hello) {
                                   established_ = true;
                                   if (hello.registration_lost) account_.reset();
@@ -163,8 +172,11 @@ void ControlConnection::collect() {
                               },
                               [](const auto&) {}},
                    event);
-        push(ControlConnectionEvent(std::move(event)));
     }
+    std::lock_guard<std::mutex> lock(mutex_);
+    refreshStateLocked();
+    for (control::ClientEvent& event : taken) events_.push_back(ControlConnectionEvent(std::move(event)));
+    changed_.notify_all();
 }
 
 // ---- transport::LinkHandler (vlakno spojeni) ---------------------------------------------------------
