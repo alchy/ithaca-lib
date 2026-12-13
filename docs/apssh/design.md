@@ -152,9 +152,29 @@ službě; nic neví o identitě ani obsahu.
 | 2 | služba: WebSocket přes TLS :443 | běžné sítě |
 | 3 | služba přes HTTP proxy: `CONNECT :443` | firemní sítě |
 | 4 | tunel v HTTP/2–3 (RFC 8441, MASQUE) | po MVP |
-| 5 | hole punching (napřímo přes NAT, s pádem na službu) | M4 |
+| 5 | **hole punching** (napřímo přes NAT, UDP; vždy s pádem na službu) | **MVP – krok M1c**, po páteři |
 
-- Zkouší souběžně, drží první funkční, na pozadí hledá lepší (`Dialer`). **MVP: jen cesty 2 a 3**
+- **Hole punching (cesta 5, M1c):** přímá cesta mezi dvěma zařízeními, když to jejich sítě dovolí;
+  jinak spojení zůstane na relay – **cesta přes 443 a proxy funguje vždy** (zákon 7), přímá je
+  jen rychlejší.
+  - Relay je jen **domluvčí**: přes řídicí spojení předá oběma stranám kandidátní adresy
+    protějšku (místní adresy zařízení a veřejnou adresu, jak ji relay vidí na svém portu UDP).
+    Kandidáti od relay jsou **neověřený údaj** (zákon 2): relay tím umí jen spojení zdržet nebo
+    poslat sondy jinam, proto je sond málo a jsou malé.
+  - Po přímé cestě jde **tentýž apssh obal** (Noise NN + podpisy čipem, kontrola seznamu
+    zařízení) a v něm SSH s heslem – důvěra je stejná jako přes relay, jen relay už nevidí ani
+    objem a časy.
+  - UDP je nespolehlivé, SSH chce proud: mezi UDP a apssh obalem je **spolehlivá vrstva**
+    (hotová knihovna, ne vlastní; výběr ve spiku S8). `Link` nad ní vypadá pro vyšší vrstvy stejně.
+  - **Výběr cesty při `connect`:** relay noha a sondy startují zároveň; spojení se naváže po
+    přímé cestě, je-li do krátké meze hotová (výchozí 1,5 s), jinak po relay. **Běžící spojení
+    se mezi cestami nestěhuje** (jednoduchost); přímou cestu k zařízení si `Dialer` pamatuje pro
+    další spojení, dokud žije.
+  - Kde neprojde: symetrický NAT na obou stranách (CGNAT), sítě jen s proxy, zakázané UDP – tam
+    zůstává relay. Dvě zařízení v jedné LAN se přes místní kandidáty najdou napřímo taky.
+  - Spike **S8** (před M1c): úspěšnost na skutečných sítích, volba spolehlivé vrstvy, port UDP
+    na relay.
+- Zkouší souběžně, drží první funkční (`Dialer`). **Páteř (M1a) a M1b: jen cesty 2 a 3**
   (přes relay); `Listener` pro port 2022 přijde s přímou cestou po MVP.
 - **Inspekce TLS po cestě nevadí:** vnější TLS je jen dopravní obal, systémová důvěra, bez
   pinování; důvěra stojí na identitách v L2. Skutečné HTTPS / WebSocket, nic se nepřestrojuje.
