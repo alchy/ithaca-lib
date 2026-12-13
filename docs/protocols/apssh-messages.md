@@ -38,7 +38,7 @@ v daném stavu nesmí poslat (např. neregistrované zařízení `connect`) → 
 | `GET /apssh/v1/realms` | `[{name, slots_total, slots_free, locked}]` | 3 |
 
 `service_key` = veřejný klíč relay pro obal relay (X25519), base64; zařízení ho uloží do
-`device.json`. Relay nic nepodepisuje (žádný klíč pro tokeny).
+`apssh.device.json`. Relay nic nepodepisuje (žádný klíč pro tokeny).
 Limit podle IP → HTTP 429 s `Retry-After`.
 
 ## 3. Řídicí spojení (krok 4)

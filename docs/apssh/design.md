@@ -67,7 +67,7 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
 5. **Schémata a verze:** každá vrstva má vlastní číslo verze a vyjednává ho; formáty na drátě
    v `docs/protocols/` (CBOR, generované kodeky); změna L5 nesahá na L2. **Názvy polí vždy
    celými slovy, žádné zkratky** (`version`, ne `v`) – platí pro CBOR na
-   drátě, `device.json`, JSON API i klíče v Redisu.
+   drátě, `apssh.device.json`, JSON API i klíče v Redisu.
    Katalog řídicích zpráv a chyb: [`docs/protocols/apssh-messages.md`](../protocols/apssh-messages.md).
 6. **Aplikace mimo protokol:** most, obrazovka, vstup, schránka, disky jsou platformní komponenty
    `ithaca-lib`, ale **nepatří do `ithaca::apssh`**; aplikace (vzdálený přístup, chat) žijí v repu
@@ -94,18 +94,55 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
 | `osauth` | ověření hesla účtu OS (Windows `LogonUser`, macOS PAM / Open Directory, Linux PAM), spuštění procesu pod účtem, info o účtu a verzi OS | Win32 · PAM |
 | `log` | logovací subsystém `ithaca::log` z ithaca-legacy (`sdk/util/log.h`): úrovně, kanály podle komponent, soubor s rotací v adresáři konfigurace (`openAppLog`), černá skříňka; **klient loguje vše** (do profilu uživatele), nikdy tajemství, tokeny ani kódy; nad ním **deterministický log událostí** protokolu (viz pod tabulkou) | – |
 
-**Deterministický log událostí (zákon 9):** všechno, co protokol loguje, je **událost z katalogu**
-`docs/protocols/apssh-log-events.md` – žádný volný text.
+**Nic nového, co knihovna už má.** Protokol stojí na hotových komponentách `ithaca-lib` a jejich
+závislostech – nepřidává vlastní konfiguraci, JSON ani logger:
 
-- Jedna událost = jeden řádek JSON, klíče **v pevném pořadí**: `time`, `level`, `component`,
-  `event`, pak pole události v pořadí z katalogu. Jména událostí a polí celými slovy, hodnoty
-  jen z výčtů, čísla, id a otisky; chybový kód z katalogu zpráv.
-- **Stejná událost dá vždy stejný řádek** až na `time`; čas dodává volající (sans-I/O vrstvy ho
-  dostávají), v testech je pevný – log celého scénáře jde **porovnat bajt po bajtu** se
-  zlatým souborem. Pořadí událostí je dané pořadím kroků protokolu, ne souběhem vláken (události
-  píše jen vlákno služby L6).
-- **Jeden tvar všude:** C++ i Python, klient i relay (provozní log i audit, část S) píšou stejný
-  řádek stejným kodérem z knihovny; Python si jen připojí vlastní cíl (`apssh.log.add_sink`).
+| Potřeba | Hotová komponenta |
+|---|---|
+| chyby hodnotou | `core` – `Result<T>`, `Status` |
+| JSON a CBOR | `io` – `json_file.h` (nlohmann/json: text i CBOR), `flat_json.h` |
+| konfigurace | `io::LayeredConfig` – výchozí hodnoty → uživatelský plochý JSON → přepsání z prostředí a příkazové řádky |
+| složka konfigurace | `util::config_dir` – společná složka, přesměrování `ITHACA_CONFIG_DIR` / parametrem |
+| atomický zápis souboru | `io::FileWriter` |
+| log | `ithaca::log` – úrovně, kanály, odběratelé, soubor s rotací, černá skříňka |
+| vlákno služby, úlohy | `tasks` |
+| podprocesy (shell, `exec`) | `process` |
+
+**Konfigurace v JSON (`io::LayeredConfig`):** nastavení klienta i **služby bez obsluhy** je plochý
+JSON (klíč → hodnota, hierarchie tečkou) `apssh.json`; každý klíč jde přepsat proměnnou prostředí
+`APSSH_<KLÍČ>` nebo `--klíč=hodnota`. Příklad služby s tunelem:
+
+```json
+{
+  "relay": "relay.example.org",
+  "realm": "apssh",
+  "role": "client",
+  "log.level": "info",
+  "tunnel.web.target_device": "PC-doma",
+  "tunnel.web.listen": "127.0.0.1:8080",
+  "tunnel.web.destination": "127.0.0.1:3000",
+  "tunnel.web.reconnect": true
+}
+```
+
+Heslo ani jiné tajemství v konfiguraci **nikdy není** (zadává se při startu, B2). Python čte tutéž
+konfiguraci přes knihovnu (`apssh.Config`), ne vlastním kódem.
+
+**Deterministický log událostí (zákon 9) – nad `ithaca::log`:** všechno, co protokol loguje, je
+**událost z katalogu** `docs/protocols/apssh-log-events.md` – žádný volný text.
+
+- Událost jde do `ithaca::log::Logger` jako běžný záznam: **kanál** = komponenta (`apssh.secure`,
+  `apssh.service`, …), **úroveň** z katalogu, **zpráva** = kompaktní JSON objekt `{"event":…,
+  pole v pořadí z katalogu}`. Jména událostí a polí celými slovy, hodnoty jen z výčtů, čísla, id
+  a otisky; chybový kód z katalogu zpráv. Soubor s rotací, černou skříňku a úrovně kanálů dává
+  logger – nic se nestaví znovu.
+- **Stejná událost dá vždy stejnou zprávu**; čas přidává až logger. Testy si připojí odběratele
+  (`addSubscriber`) a posloupnost (kanál, úroveň, zpráva) **porovnají bajt po bajtu** se zlatým
+  souborem. Pořadí událostí je dané pořadím kroků protokolu, ne souběhem vláken (události píše
+  jen vlákno služby L6).
+- **Jeden tvar všude:** C++ i Python, klient i relay píšou stejnou zprávu stejným kodérem
+  z knihovny. Python si připojí odběratele (`apssh.log.add_sink`); relay z něj skládá řádky JSON
+  na `stdout` a auditní stopu (část S): `{"time", "level", "component", …pole zprávy}`.
 - Nikdy tajemství, hesla, kódy, tokeny ani klíče; e-mail zkráceně.
 
 **Kam se co ukládá (`config`, jednotně na macOS i Windows):** jedno pravidlo a **stejný podstrom
@@ -113,16 +150,19 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
 v ithaca-legacy (vytvořit, ověřit zápisem, atomický zápis `.tmp` + přejmenování, odchylku hlásit
 v logu a UI).
 
-Vše je v **rozsahu uživatele** – apssh běží pod účtem přihlášeného uživatele (B4):
+Vše je v **rozsahu uživatele** – apssh běží pod účtem přihlášeného uživatele (B4). Složku dává
+`util::config_dir` (společná složka `.ithaca-config`, **každý soubor začíná identifikátorem
+aplikace `apssh`** – pravidlo knihovny):
 
-| Windows | macOS | Co tam je |
-|---|---|---|
-| `%LOCALAPPDATA%\.ithaca-config\apssh\` | `~/Library/Application Support/.ithaca-config/apssh/` | `device.json` (profil zařízení), `user_key.wrapped`, `device_list.cbor`, nastavení GUI a karet, log |
+| Windows | macOS | Linux | Co tam je |
+|---|---|---|---|
+| `%LOCALAPPDATA%\.ithaca-config\` | `~/Library/Application Support/.ithaca-config/` | `~/.config/.ithaca-config/` | `apssh.device.json` (profil zařízení), `apssh.json` (konfigurace), `apssh.user_key.wrapped`, `apssh.device_list.cbor`, `apssh.prefs.json` (nastavení okna), `apssh.log` |
 
 - **Windows `%LOCALAPPDATA%`, ne `%APPDATA%`** (jediná odchylka od ithaca-legacy): `%APPDATA%`
   (Roaming) se v doménách synchronizuje mezi počítači – identita zařízení musí zůstat na jednom
-  stroji. Registrace ani nic jiného nepotřebuje práva správce.
-- **`device.json` má na obou systémech stejný formát** (plochý JSON jako `state.json`
+  stroji. Registrace ani nic jiného nepotřebuje práva správce. `util::config_dir` dnes na Windows vrací
+  `%APPDATA%` – dostane volbu „místní, nesynchronizovaná složka“ (malé rozšíření komponenty).
+- **`apssh.device.json` má na všech systémech stejný formát** (plochý JSON jako `state.json`
   v ithaca-legacy): `device_id`, `name`, `device_class`, `signing_key_ref` (podpisový klíč),
   `key_agreement_key_ref` (dohodový klíč), `os_account`, `relay`, `realm` (vybraný v kroku 3),
   `service_key` (veřejný klíč relay z `compat`), `role` (`client` ·
@@ -134,11 +174,10 @@ Vše je v **rozsahu uživatele** – apssh běží pod účtem přihlášeného 
   v souboru nikdy není.
 - **`os_account`** = účet OS, pod kterým apssh běží; každý uživatel OS na počítači má vlastní
   profil a vlastní identitu zařízení.
-- `user_key.wrapped` = uživatelský klíč zamčený dohodovým klíčem čipu; `device_list.cbor` =
+- `apssh.user_key.wrapped` = uživatelský klíč zamčený dohodovým klíčem čipu; `apssh.device_list.cbor` =
   poslední podepsaný seznam zařízení.
-- **Linux:** `~/.config/.ithaca-config/apssh/` (resp. `$XDG_CONFIG_HOME`), stejný obsah.
-- **Víc zařízení na jednom stroji (zkoušky):** adresář profilu jde přepsat proměnnou
-  `APSSH_CONFIG_DIR` nebo parametrem `Client.open(config_dir=…)`; každý adresář = samostatné
+- **Víc zařízení na jednom stroji (zkoušky):** složku jde přesměrovat tak, jak to knihovna už
+  umí – proměnnou `ITHACA_CONFIG_DIR` nebo parametrem `Client.open(config_dir=…)`; každý adresář = samostatné
   zařízení s vlastní identitou. Tak jde na jednom počítači pustit dvě zařízení proti sobě
   (místní IPC a případné porty se odvozují od adresáře profilu, takže se nepotkají).
 - Záložní umístění `~/.ithaca-config` jako v ithaca-legacy; když nejde zapsat, apssh to ohlásí
@@ -219,7 +258,7 @@ a fuzzing); nic jiného.
 
 - **Obal relay** – kdo smí na službu: handshake s identitou zařízení (vůči `apssh-relay`).
   **Konstrukce: Noise NK + podpis čipem.** (1) Zařízení zná
-  veřejný klíč relay (X25519) z `compat` (krok 2), uložený v `device.json`. (2) Handshake Noise NK:
+  veřejný klíč relay (X25519) z `compat` (krok 2), uložený v `apssh.device.json`. (2) Handshake Noise NK:
   zařízení jen s jednorázovým klíčem (čip X25519 neumí), relay se prokáže svým klíčem. (3) Uvnitř
   zařízení pošle veřejný klíč a **podpis hashe handshaku klíčem v čipu** (ECDSA P-256); relay
   ověří → ví, které zařízení to je. Obal relay je jen brána (zásada E), důvěru mezi zařízeními
