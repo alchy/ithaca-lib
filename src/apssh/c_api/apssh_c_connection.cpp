@@ -48,38 +48,11 @@ Error invalid(const char* message) { return makeError(ErrorCode::InvalidArgument
 
 int limitedInt(uint64_t value) { return static_cast<int>(std::min<uint64_t>(value, 0x7fffffff)); }
 
-// Volby transportu z JSON: {"test_root": hex (jen testy), "connect_timeout_ms", "open_timeout_ms"}.
-Status readTransport(const Json& value, transport::TransportOptions& options) {
-    ObjectReader reader(value, "transport");
-    const std::vector<uint8_t> test_root = reader.bytesOr("test_root");
-    options.connect_timeout_ms = limitedInt(reader.numberOr("connect_timeout_ms", static_cast<uint64_t>(options.connect_timeout_ms)));
-    options.open_timeout_ms = limitedInt(reader.numberOr("open_timeout_ms", static_cast<uint64_t>(options.open_timeout_ms)));
-    const Status status = reader.finish();
-    if (!status.ok()) return status;
-    if (options.connect_timeout_ms <= 0 || options.open_timeout_ms <= 0) return invalid("transport timeouts must be positive");
-    if (!test_root.empty()) {
-        Result<crypto::TlsTrust> trust = crypto::TlsTrust::testRoot(test_root);
-        if (!trust.ok()) return trust.error();
-        options.trust = trust.take();
-    }
-    return okStatus();
-}
-
 Status readTransportText(const uint8_t* json, size_t size, transport::TransportOptions& options) {
     if (json == nullptr || size == 0) return okStatus();
     const Result<Json> parsed = c_api::parseObject(c_api::viewOf(json, size), "transport");
     if (!parsed.ok()) return parsed.error();
-    return readTransport(parsed.value(), options);
-}
-
-const char* linkPhaseName(connection::ControlConnection::LinkPhase phase) noexcept {
-    switch (phase) {
-        case connection::ControlConnection::LinkPhase::Connecting: return "connecting";
-        case connection::ControlConnection::LinkPhase::Open:       return "open";
-        case connection::ControlConnection::LinkPhase::Waiting:    return "waiting";
-        case connection::ControlConnection::LinkPhase::Stopped:    return "stopped";
-    }
-    return "stopped";
+    return c_api::readTransport(parsed.value(), options);
 }
 
 const char* clientStateName(control::ControlClient::State state) noexcept {
@@ -88,15 +61,6 @@ const char* clientStateName(control::ControlClient::State state) noexcept {
         case control::ControlClient::State::Hello:     return "hello";
         case control::ControlClient::State::Ready:     return "ready";
         case control::ControlClient::State::Closed:    return "closed";
-    }
-    return "closed";
-}
-
-const char* sessionStateName(control::DeviceSession::State state) noexcept {
-    switch (state) {
-        case control::DeviceSession::State::Handshake: return "handshake";
-        case control::DeviceSession::State::Open:      return "open";
-        case control::DeviceSession::State::Closed:    return "closed";
     }
     return "closed";
 }
@@ -169,6 +133,53 @@ Result<std::array<uint8_t, N>> fixedArray(const uint8_t* data, size_t size, cons
 
 }  // namespace
 
+// Volby transportu z JSON: {"test_root": hex (jen testy), "connect_timeout_ms", "open_timeout_ms"}.
+Status c_api::readTransport(const Json& value, transport::TransportOptions& options) {
+    ObjectReader reader(value, "transport");
+    const std::vector<uint8_t> test_root = reader.bytesOr("test_root");
+    options.connect_timeout_ms = limitedInt(reader.numberOr("connect_timeout_ms", static_cast<uint64_t>(options.connect_timeout_ms)));
+    options.open_timeout_ms = limitedInt(reader.numberOr("open_timeout_ms", static_cast<uint64_t>(options.open_timeout_ms)));
+    const Status status = reader.finish();
+    if (!status.ok()) return status;
+    if (options.connect_timeout_ms <= 0 || options.open_timeout_ms <= 0) return invalid("transport timeouts must be positive");
+    if (!test_root.empty()) {
+        Result<crypto::TlsTrust> trust = crypto::TlsTrust::testRoot(test_root);
+        if (!trust.ok()) return trust.error();
+        options.trust = trust.take();
+    }
+    return okStatus();
+}
+
+const char* c_api::linkPhaseName(connection::ControlConnection::LinkPhase phase) noexcept {
+    switch (phase) {
+        case connection::ControlConnection::LinkPhase::Connecting: return "connecting";
+        case connection::ControlConnection::LinkPhase::Open:       return "open";
+        case connection::ControlConnection::LinkPhase::Waiting:    return "waiting";
+        case connection::ControlConnection::LinkPhase::Stopped:    return "stopped";
+    }
+    return "stopped";
+}
+
+const char* c_api::sessionStateName(control::DeviceSession::State state) noexcept {
+    switch (state) {
+        case control::DeviceSession::State::Handshake: return "handshake";
+        case control::DeviceSession::State::Open:      return "open";
+        case control::DeviceSession::State::Closed:    return "closed";
+    }
+    return "closed";
+}
+
+Status c_api::readReconnect(const Json& value, transport::ReconnectPolicy& policy) {
+    ObjectReader fields(value, "reconnect");
+    policy.enabled = fields.booleanOr("enabled", true);
+    policy.first_delay_ms = limitedInt(fields.numberOr("first_delay_ms", 1000));
+    policy.max_delay_ms = limitedInt(fields.numberOr("max_delay_ms", 30000));
+    const Status status = fields.finish();
+    if (!status.ok()) return status;
+    if (policy.first_delay_ms <= 0 || policy.max_delay_ms < policy.first_delay_ms) return invalid("reconnect delays are not valid");
+    return okStatus();
+}
+
 extern "C" {
 
 // ---- compat ----------------------------------------------------------------------------------------
@@ -207,19 +218,12 @@ int32_t apssh_connection_open(const uint8_t* config_json, size_t config_size, co
         connection::ControlConnection::Config config;
         const Result<transport::RelayAddress> relay = transport::RelayAddress::parse(reader.text("relay"));
         if (const Json* options = reader.object("transport")) {
-            const Status status = readTransport(*options, config.transport);
+            const Status status = c_api::readTransport(*options, config.transport);
             if (!status.ok()) return status;
         }
         if (const Json* reconnect = reader.object("reconnect")) {
-            ObjectReader fields(*reconnect, "reconnect");
-            config.reconnect.enabled = fields.booleanOr("enabled", true);
-            config.reconnect.first_delay_ms = limitedInt(fields.numberOr("first_delay_ms", 1000));
-            config.reconnect.max_delay_ms = limitedInt(fields.numberOr("max_delay_ms", 30000));
-            const Status status = fields.finish();
+            const Status status = c_api::readReconnect(*reconnect, config.reconnect);
             if (!status.ok()) return status;
-            if (config.reconnect.first_delay_ms <= 0 || config.reconnect.max_delay_ms < config.reconnect.first_delay_ms) {
-                return invalid("reconnect delays are not valid");
-            }
         }
         std::unique_ptr<secure::QueuedRandomSource> random;
         const Status client_status = c_api::readClientConfig(reader, keys, config.client, random);
@@ -279,7 +283,7 @@ int32_t apssh_connection_state(const apssh_connection* connection, apssh_buffer*
         if (connection == nullptr) return invalid("connection is NULL");
         const connection::ControlConnection::State state = connection->connection->state();
         return c_api::giveJson(out_json, Json{{"relay", connection->connection->relay().display()},
-                                              {"link", linkPhaseName(state.link)},
+                                              {"link", c_api::linkPhaseName(state.link)},
                                               {"attempt", state.attempt},
                                               {"state", clientStateName(state.client)},
                                               {"close_reason", c_api::closeReasonText(state.close_reason)},
@@ -429,7 +433,7 @@ int32_t apssh_session_connection_state(const apssh_session_connection* session, 
     return guardedCall([&]() -> Status {
         if (session == nullptr) return invalid("session is NULL");
         const connection::SessionConnection::State state = session->session->state();
-        return c_api::giveJson(out_json, Json{{"state", sessionStateName(state.session)},
+        return c_api::giveJson(out_json, Json{{"state", c_api::sessionStateName(state.session)},
                                               {"role", control::sessionRoleName(state.role)},
                                               {"session_id", hexOf(state.session_id)},
                                               {"leg_node", state.leg_node},
@@ -454,6 +458,23 @@ int32_t apssh_session_connection_close(apssh_session_connection* session) {
         if (session == nullptr) return invalid("session is NULL");
         session->session->close();
         return okStatus();
+    });
+}
+
+int32_t apssh_connection_revoke_device(apssh_connection* connection, const uint8_t* device_id, size_t size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::DeviceId> target = fixedArray<32>(device_id, size, "device_id");
+        if (!target.ok()) return target.error();
+        return control.revokeDevice(target.value());
+    });
+}
+
+int32_t apssh_connection_rename_device(apssh_connection* connection, const uint8_t* device_id, size_t size, const char* name) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::DeviceId> target = fixedArray<32>(device_id, size, "device_id");
+        if (!target.ok()) return target.error();
+        if (name == nullptr) return invalid("name is NULL");
+        return control.renameDevice(target.value(), name);
     });
 }
 

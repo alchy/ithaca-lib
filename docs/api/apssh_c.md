@@ -19,7 +19,10 @@ mezi zařízeními nad datovou nohou (`apssh_session_*`), kodér
 událostí logu, otisky a párovací kód, softwarové klíče zařízení, klíč služby a čtení front
 (události, příkazy, log, otevřené zprávy) – to vše **bez sítě a hodin** – a od verze 1.2.0 totéž
 **nad skutečnou sítí**: dotaz `compat` (`apssh_relay_compat`), řídicí spojení
-(`apssh_connection_*`) a relaci nad datovou nohou (`apssh_session_connection_*`).
+(`apssh_connection_*`) a relaci nad datovou nohou (`apssh_session_connection_*`). Od verze
+**1.3.0** přibyla **fasáda** ([`apssh_device`](apssh_device.md)): zařízení s profilem na disku
+(`apssh_device_*`) a jeho relace (`apssh_device_session_*`) – to je rozhraní pro aplikace; vše
+ostatní zůstává pro relay, testy a nástroje. Verze 1.3.0 jen přidává, nic nemění.
 
 ## Pravidla rozhraní
 
@@ -47,7 +50,7 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí.
 
-## Funkce (102)
+## Funkce (150)
 
 | Skupina | Funkce |
 |---|---|
@@ -60,11 +63,29 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 | automat zařízení – operace | `apssh_client_start_registration`, `apssh_client_confirm_registration`, `apssh_client_cancel_registration`, `apssh_client_start_device_add`, `apssh_client_confirm_device_add`, `apssh_client_confirm_pairing_code`, `apssh_client_discard_device_add`, `apssh_client_discard_device_add_at` (s časem volání), `apssh_client_approve_device_add`, `apssh_client_reject_device_add`, `apssh_client_connect`, `apssh_client_send_hello`, `apssh_client_open_session` (relace z události `connect_accepted` / `incoming_session_received`), `apssh_client_accept_peer_device_list` |
 | relace mezi zařízeními | `apssh_session_create`, `apssh_session_free`, `apssh_session_receive`, `apssh_session_take_output`, `apssh_session_tick`, `apssh_session_next_wake_ms`, `apssh_session_transport_closed`, `apssh_session_send`, `apssh_session_take_received`, `apssh_session_close`, `apssh_session_take_events`, `apssh_session_take_log`, `apssh_session_state`, `apssh_session_push_random` |
 | automat relay | `apssh_server_create`, `apssh_server_free`, `apssh_server_receive`, `apssh_server_take_output`, `apssh_server_tick`, `apssh_server_next_wake_ms`, `apssh_server_transport_closed`, `apssh_server_take_commands`, `apssh_server_complete`, `apssh_server_notify`, `apssh_server_offer_notification` (místo chyby vrátí `out_sent` = 0, když spojení oznámení nepřijímá), `apssh_server_close`, `apssh_server_take_log`, `apssh_server_take_wire_messages`, `apssh_server_state` |
+| s časem volání (1.3.0) | `apssh_client_transport_closed_at`, `apssh_client_close_at`, `apssh_session_transport_closed_at`, `apssh_session_close_at`, `apssh_server_transport_closed_at`, `apssh_server_notify_at`, `apssh_server_offer_notification_at`, `apssh_server_close_at` – jako funkce bez `_at`, ale s `now_ms`: záznamy logu nesou čas **tohoto** volání (bez něj čas posledního volání, které čas předalo) |
+| výstup relace po kusech (1.3.0) | `apssh_session_take_output_limited(session, max_bytes, out)` – nejvýš `max_bytes` bajtů (zprávy nohy do 64 KiB) |
+| odvolání a přejmenování (1.3.0) | `apssh_client_revoke_device`, `apssh_client_rename_device`, `apssh_connection_revoke_device`, `apssh_connection_rename_device` |
 | nad sítí – compat | `apssh_relay_compat` |
 | nad sítí – řídicí spojení | `apssh_connection_open`, `apssh_connection_free`, `apssh_connection_close`, `apssh_connection_wait_events`, `apssh_connection_take_log`, `apssh_connection_state`, `apssh_connection_reconnect_now`, `apssh_connection_start_registration`, `apssh_connection_confirm_registration`, `apssh_connection_cancel_registration`, `apssh_connection_start_device_add`, `apssh_connection_confirm_device_add`, `apssh_connection_confirm_pairing_code`, `apssh_connection_discard_device_add`, `apssh_connection_approve_device_add`, `apssh_connection_reject_device_add`, `apssh_connection_connect`, `apssh_connection_send_hello`, `apssh_connection_accept_peer_device_list`, `apssh_connection_open_session` |
 | nad sítí – relace nad nohou | `apssh_session_connection_free`, `apssh_session_connection_wait`, `apssh_session_connection_send`, `apssh_session_connection_state`, `apssh_session_connection_take_log`, `apssh_session_connection_close` |
 
+| **fasáda – zařízení (1.3.0)** | `apssh_device_open`, `apssh_device_free`, `apssh_device_status`, `apssh_device_set_setting`, `apssh_device_connect`, `apssh_device_wait_connected`, `apssh_device_disconnect`, `apssh_device_reconnect_now`, `apssh_device_wait_events`, `apssh_device_register_account`, `apssh_device_complete_registration`, `apssh_device_cancel_registration`, `apssh_device_request_device_add`, `apssh_device_confirm_device_add`, `apssh_device_confirm_pairing_code`, `apssh_device_discard_device_add`, `apssh_device_pending_requests`, `apssh_device_approve_device_add`, `apssh_device_reject_device_add`, `apssh_device_devices`, `apssh_device_rename`, `apssh_device_revoke`, `apssh_device_reset_account`, `apssh_device_forget_service_key`, `apssh_device_connect_to`, `apssh_device_accept_incoming`, `apssh_device_reject_incoming`, `apssh_device_pending_incoming`, `apssh_device_sessions` |
+| **fasáda – relace (1.3.0)** | `apssh_device_session_free`, `apssh_device_session_wait_open`, `apssh_device_session_send`, `apssh_device_session_receive`, `apssh_device_session_state`, `apssh_device_session_close` |
+
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
+
+### Fasáda
+
+`apssh_device_open(options_json)` bere `{"profile", "create", "log", "transport", "reconnect"}`
+(vše volitelné; `profile` = složka, jinak `ITHACA_CONFIG_DIR` / výchozí; `log` = log do
+`<profil>/apssh.log`). Stav, zařízení, žádosti a události jsou JSON podle
+[`apssh_device`](apssh_device.md): události `{"event": "<jméno>", …pole}`; id a kódy jako hex,
+kódy k zobrazení mají navíc text ve skupinách pod klíčem `<jméno>_display` (`pairing_code_display`,
+`safety_code_display`, `fingerprint_display`). Kódy z telefonu jdou parametrem `const char*` a
+knihovna je nikam nezapisuje. `apssh_device_session_receive` vrací zvlášť JSON
+`{"closed","clean","reason","failure"}` a zvlášť data. Objekty fasády smí volat víc vláken;
+`*_free` ne během jiného volání nad stejným objektem.
 
 ## Tvary JSON
 
@@ -234,6 +255,6 @@ apssh_server_free(connection);
 
 - SSH nad relací (L3); relace dává proud bajtů. Cesta přes HTTP proxy a přímá cesta
   ([`apssh_transport`](apssh_transport.md#co-zatím-chybí)).
-- Fasáda L6 (`Client.open` / `connect`), ukládání profilu, skutečný čip (TPM, Secure Enclave):
-  C API zatím umí jen softwarové klíče.
+- Skutečný čip (TPM, Secure Enclave): klíče zařízení jsou zatím softwarové (v profilu v souboru
+  jen pro uživatele). Místní IPC ke službě na pozadí.
 - Balíček wheel; dnes se knihovna hledá ve složce sestavení ([`apssh_python`](apssh_python.md)).

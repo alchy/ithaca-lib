@@ -172,4 +172,22 @@ Result<SignedListResult> createFirstDeviceList(std::string_view user_id, std::st
 Result<SignedListResult> addDeviceToList(ByteView held_list_bytes, const NewDevice& device, uint64_t issued_at,
                                          ByteView user_private_key, log::Logger* logger = nullptr);
 
+// Nova verze bez zarizeni `device_id` (odvolani): verze = drzena + 1, predchozi hash = hash
+// drzeneho seznamu, ostatni zaznamy beze zmeny; odvolane id je v replaced_device_ids.
+// POZOR (docs/apssh/design.md, R3): odvolany pocitac dal zna uzivatelsky klic - odvolani ho
+// odpoji od relay a ostatnich zarizeni, ale ucet pred nim plne ochrani az vymena klice.
+// Je-li zadan logger, zapise udalost device_list_signed.
+// Chyba: InvalidArgument (drzeny seznam neni platny, verze je vycerpana, zarizeni je jedine v
+// seznamu), NotFound (zarizeni v seznamu neni).
+Result<SignedListResult> removeDeviceFromList(ByteView held_list_bytes, const DeviceId& device_id, uint64_t issued_at,
+                                              ByteView user_private_key, log::Logger* logger = nullptr);
+
+// Nova verze, ve ktere ma zarizeni `device_id` jmeno `name`; vse ostatni beze zmeny.
+// Je-li zadan logger, zapise udalost device_list_signed.
+// Chyba: InvalidArgument (drzeny seznam neni platny, verze je vycerpana, jmeno nesplnuje format,
+// je stejne jako dosud nebo ho uz nese jine zarizeni - porovnani jako u nahrazeni),
+// NotFound (zarizeni v seznamu neni).
+Result<SignedListResult> renameDeviceInList(ByteView held_list_bytes, const DeviceId& device_id, std::string_view name,
+                                            uint64_t issued_at, ByteView user_private_key, log::Logger* logger = nullptr);
+
 }  // namespace ithaca::apssh::identity

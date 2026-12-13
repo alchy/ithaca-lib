@@ -114,6 +114,10 @@ public:
     Status connect(const control::DeviceId& target_device_id, std::string_view application);
     Status sendHello();
     Status acceptPeerDeviceList(control::ByteView signed_device_list);
+    // Zmena seznamu zarizeni (ControlClient::revokeDevice / renameDevice). Nove jmeno tohoto
+    // zarizeni si spojeni pamatuje i pro dalsi `hello` po vypadku.
+    Status revokeDevice(const control::DeviceId& device_id);
+    Status renameDevice(const control::DeviceId& device_id, std::string_view name);
 
     // Relace nad datovou nohou z udalosti ConnectAccepted (volajici) / IncomingSessionReceived
     // (cil): slozi adresu nohy z adresy relay a uzlu a otevre ji vlastnim vlaknem. Relace je pak

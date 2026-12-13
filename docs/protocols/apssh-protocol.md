@@ -238,7 +238,11 @@ rámec = délka (2 B, big-endian) ‖ zpráva Noise (délka bajtů)
    bez dalších bajtů ve stejné zprávě. Token není v URL ani v hlavičkách a do logu se nepíše.
 3. Relay tokeny spáruje a dál jen přelévá bajty mezi oběma nohama, nic nepřidává ani nečte.
    Neplatný, použitý nebo prošlý token → zavření WebSocketu s kódem **4001**; druhá noha nepřišla
-   do 30 s → kód **4002**. Do spárování relay drží nejvýš 4 KiB přijatých dat.
+   do 30 s → kód **4002**. Do spárování relay drží nejvýš 4 KiB přijatých dat; **pošle-li strana
+   před spárováním víc**, relay její nohu zavře kódem **1009** (zpráva je příliš velká) a do
+   auditu zapíše `protocol_error`. Stejným kódem **1009** končí noha, která pošle zprávu
+   WebSocketu delší než **64 KiB** – odesílatel proto proud dělí do zpráv nejvýš 65 536 B
+   (hranice zpráv nenesou význam, kap. 6).
 4. Hned za tokenem jde handshake apssh obalu (kap. 5), už jako proud (kap. 6): volající pošle
    zprávu 1 **další zprávou WebSocketu** a na nic nečeká (ani na druhou nohu – relay ji podrží);
    cíl po tokenu čeká na zprávu 1.
@@ -246,7 +250,7 @@ rámec = délka (2 B, big-endian) ‖ zpráva Noise (délka bajtů)
    ne způsob zavření WebSocketu.
 6. Zařízení čeká na ověření protějšku nejvýš 30 s od založení relace (kap. 6). Kód **4001** od
    relay znamená konec z důvodu `token_invalid`, kód **4002** `pair_timeout`; jiný konec před
-   ověřením protějšku je `closed`.
+   ověřením protějšku (i kód **1009**) je `closed`.
 
 Datová noha nemá obal relay; `session_token` je jen brána, zařízení prokáže až apssh obal.
 

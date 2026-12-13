@@ -252,6 +252,12 @@ public:
     Result<bool> offerNotification(const Notification& notification);
     // Posle `bye` (Shutdown, Replaced, Revoked) a spojeni zavre.
     void close(ByeReason reason);
+    // Volani vyse s casem volani (jednotny tvar operaci; cas je jen pro vrstvy, ktere ho zapisuji
+    // do logu - C API ho dava zaznamum logu a auditu).
+    void transportClosed(CloseReason reason, uint64_t now_ms);
+    Status notify(const Notification& notification, uint64_t now_ms);
+    Result<bool> offerNotification(const Notification& notification, uint64_t now_ms);
+    void close(ByeReason reason, uint64_t now_ms);
 
     std::vector<WireMessage> takeWireMessages();
 

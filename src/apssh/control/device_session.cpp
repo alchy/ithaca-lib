@@ -134,6 +134,14 @@ std::vector<uint8_t> DeviceSession::takeOutput() {
     return std::exchange(output_, {});
 }
 
+std::vector<uint8_t> DeviceSession::takeOutput(size_t max_bytes) {
+    if (!token_taken_ || max_bytes == 0 || output_.size() <= max_bytes) return takeOutput();
+    const auto split = output_.begin() + static_cast<std::ptrdiff_t>(max_bytes);
+    std::vector<uint8_t> part(output_.begin(), split);
+    output_.erase(output_.begin(), split);
+    return part;
+}
+
 void DeviceSession::tick(uint64_t now_ms) {
     if (state_ != State::Handshake) return;
     (void)channel_->checkTimeout(now_ms);
@@ -167,6 +175,16 @@ Status DeviceSession::send(ByteView data) {
 }
 
 std::vector<uint8_t> DeviceSession::takeReceived() { return std::exchange(received_, {}); }
+
+void DeviceSession::transportClosed(CloseReason reason, uint64_t now_ms) {
+    (void)now_ms;
+    transportClosed(reason);
+}
+
+void DeviceSession::close(uint64_t now_ms) {
+    (void)now_ms;
+    close();
+}
 
 void DeviceSession::close() {
     if (state_ == State::Closed) return;

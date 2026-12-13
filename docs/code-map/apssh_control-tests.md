@@ -21,18 +21,18 @@ flowchart LR
         n_include_ithaca_apssh_control_messages_h["messages.h"]:::c9
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c13
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c15
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c15
-        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c15
-        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c15
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c15
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c19
+        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c19
+        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c19
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c19
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c30
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c30
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c30
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c34
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c34
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c34
     end
     n_tests_apssh_control_control_test_relay_h --> n_include_ithaca_apssh_control_control_client_h
     n_tests_apssh_control_control_test_relay_h --> n_include_ithaca_apssh_control_control_server_h
@@ -131,6 +131,10 @@ flowchart LR
     classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

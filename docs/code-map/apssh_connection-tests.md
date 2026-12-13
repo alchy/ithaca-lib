@@ -6,6 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_connection_tests["apssh_connection-tests"]
+        n_tests_apssh_connection_test_state_order_cpp["<b>test_state_order.cpp</b><br/>onceOpener()<br/>World<br/>info()"]:::c8
         n_tests_apssh_network_network_test_util_h["<b>network_test_util.h</b><br/>environment()<br/>port()<br/>server()<br/>readFile()<br/>file()<br/>Bytes()<br/>testTrust()<br/>testOptions()<br/>… +3"]:::c8
         n_tests_apssh_network_test_connections_cpp["<b>test_connections.cpp</b><br/>BackendRelay<br/>BackendRelay()<br/>addSlot()<br/>dropAll()<br/>byeAll()<br/>online()<br/>failures()<br/>Slot<br/>… +18"]:::c8
         n_tests_apssh_network_test_websocket_link_cpp["<b>test_websocket_link.cpp</b><br/>transport::openWebSocketLink()<br/>std::move()<br/>checkClosed()"]:::c8
@@ -19,19 +20,25 @@ flowchart LR
         n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c9
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c17
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c17
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c17
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c17
-        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c17
-        n_include_ithaca_apssh_transport_websocket_link_h["websocket_link.h"]:::c17
+        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c21
+        n_include_ithaca_apssh_transport_link_h["link.h"]:::c21
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c21
+        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c21
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c21
+        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c21
+        n_include_ithaca_apssh_transport_websocket_link_h["websocket_link.h"]:::c21
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_tls_h["tls.h"]:::c30
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c34
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c45
+        n_include_ithaca_net_socket_h["socket.h"]:::c49
     end
+    n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_connection_control_connection_h
+    n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_connection_session_connection_h
+    n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_control_control_server_h
+    n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_transport_link_runner_h
+    n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_transport_memory_link_h
     n_tests_apssh_network_network_test_util_h --> n_include_ithaca_apssh_transport_link_h
     n_tests_apssh_network_network_test_util_h --> n_include_ithaca_apssh_transport_relay_address_h
     n_tests_apssh_network_network_test_util_h --> n_include_ithaca_apssh_transport_transport_options_h
@@ -120,11 +127,16 @@ flowchart LR
     classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `tests/apssh/connection/test_state_order.cpp` | Test zaruky "stav drive nez udalost": po precteni udalosti ControlConnection i SessionConnection uz state() nese zmenu, kterou udalost hlasi - nad trubkou v pameti, protistranu krok po kroku vede vlakno testu. | apssh_control, apssh_transport, apssh_connection | – | `onceOpener()`, `World`, `info()` |
 | `tests/apssh/network/network_test_util.h` | Pomocnici sitovych testu apssh: porty testovaciho serveru z promennych prostredi, duvera v testovaci korenovy certifikat, volby transportu, cekani na zpravu linky. | crypto, apssh_transport | – | `environment()`, `port()`, `server()`, `readFile()`, `file()`, `Bytes()`, `testTrust()`, `testOptions()`, `pattern()`, `data()`, `nextEvent()` |
 | `tests/apssh/network/test_connections.cpp` | Sitovy test ridiciho spojeni a relace: ControlConnection proti ControlServer knihovny za testovacim serverem TLS + WebSocket, vypadek a nove spojeni, konec bez opakovani, relace dvou zarizeni pres hloupou datovou nohu, kody 4001 a 4002. | apssh_control, apssh_transport, apssh_connection | – | `BackendRelay`, `BackendRelay()`, `addSlot()`, `dropAll()`, `byeAll()`, `online()`, `failures()`, `Slot`, `call()`, `fail()`, `run()`, `handle()`, `Device`, `logged()`, `World`, `device()`, `config()`, `pick()`, `constexpr()`, `waitFor()`, `namesOf()`, `SessionLog`, `find()`, `names()`, `collectUntil()`, `relay()` |
 | `tests/apssh/network/test_websocket_link.cpp` | Sitovy test klienta WebSocketu pres TLS proti testovacimu serveru na 127.0.0.1: prenos, fragmenty, ping/pong, kody zavreni, overeni certifikatu, casove meze, odpovedi HTTP, klient HTTP a compat. | net, apssh_transport, apssh_connection | – | `transport::openWebSocketLink()`, `std::move()`, `checkClosed()` |

@@ -40,6 +40,8 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 | `ithaca::apssh_control` | řídicí spojení bez I/O: typované zprávy, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky); relace mezi zařízeními nad datovou nohou `DeviceSession` | [apssh_control](docs/api/apssh_control.md) |
 | `ithaca::apssh_transport` | transport k relay (L1): port `Link`, vlastní klient WebSocketu přes TLS, HTTP GET, vlákno spojení s opakováním pokusů | [apssh_transport](docs/api/apssh_transport.md) |
 | `ithaca::apssh_connection` | spojení nad skutečnou sítí: `fetchCompat`, řídicí spojení `ControlConnection`, relace nad datovou nohou `SessionConnection` | [apssh_connection](docs/api/apssh_connection.md) |
+| `ithaca::apssh_profile` | profil zařízení na disku: identita, nastavení, účet, připnutý klíč služby, zámek | [apssh_profile](docs/api/apssh_profile.md) |
+| `ithaca::apssh_device` | **fasáda L6**: `Device` – zařízení s profilem, spojením a relacemi; registrace, přidání zařízení, seznam, odvolání; nad ní program `apssh` | [apssh_device](docs/api/apssh_device.md) |
 | `ithaca::apssh_shared` | sdílená knihovna `apssh` s plochým C API (`apssh_c.h`); nad ní balíček Pythonu `apssh` | [apssh_c](docs/api/apssh_c.md), [apssh_python](docs/api/apssh_python.md) |
 
 Poslední skupina (`crypto`, `net` a `apssh_*`) je **protokol apssh** – staví se jen s volbou
@@ -50,9 +52,12 @@ až nad ním: `net`, klient TLS v `crypto`, `apssh_transport` (WebSocket) a `aps
 zařízení se na relay připojí samo, bez cizí knihovny, a certifikát relay ověřuje úložiště důvěry
 systému. Z jiných jazyků se vše používá přes ploché C API ve sdílené knihovně `apssh`; balíček
 Pythonu `apssh` (`python/apssh`, cffi) nad ním dává `apssh.core` (automat zařízení, relace mezi
-zařízeními, spojení nad sítí `Connection`) a `apssh.server` (jádro protokolu pro relay). Zkouška
-živého relay je ukázka `examples/apssh-probe`. Cesta přes proxy, přímá cesta, SSH a fasáda
-`Client.open` / `connect` zatím nejsou.
+zařízeními, spojení nad sítí `Connection`) a `apssh.server` (jádro protokolu pro relay).
+**Aplikace používá fasádu** `apssh_device` (`device::Device`, v Pythonu `apssh.Device`): zařízení
+s profilem na disku, které se samo připojí, uloží účet a seznam zařízení a otevírá relace. Nad ní
+je řádkový program `apssh` (`examples/apssh`) – registrace, přidání zařízení, seznam, odvolání
+a relace s měřením proti skutečnému relay. Zkouška živého relay bez profilu je ukázka
+`examples/apssh-probe`. Cesta přes proxy, přímá cesta, SSH a služba na pozadí zatím nejsou.
 
 ## Sestavení a testy
 
@@ -117,7 +122,7 @@ Proměnné prostředí skriptů: `ITHACA_JOBS` (počet vláken, výchozí polovi
 | Systém | Sestavení | Stav |
 |---|---|---|
 | macOS (Apple clang) | vše zapnuté | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
-| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 142 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení) |
+| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 146 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení, fasáda s profilem a program `apssh`) |
 | Linux (Rocky Linux 10, GCC 14.4.1, Makefiles) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno před přidáním relace mezi zařízeními (`DeviceSession`): 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí). **Síťové komponenty (`net`, TLS, `apssh_transport`, `apssh_connection`) na Linuxu ani macOS zatím nikdo nepřekládal** – pustit `ctest -R "test_net_|test_apssh_transport|test_apssh_network"` |
 
 **Testy s Pythonem.** Čtyři testy potřebují balíčky Pythonu; bez nich se **přeskočí** (CTest je

@@ -1198,4 +1198,104 @@ int32_t apssh_server_state(const apssh_server* server, apssh_buffer* out_json) {
     });
 }
 
+// ---- Varianty s casem volani a zmena seznamu (od verze 1.3.0) ---------------------------------------
+
+int32_t apssh_client_transport_closed_at(apssh_client* client, const char* reason, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::CloseReason> parsed = c_api::transportCloseReason(reason == nullptr ? "" : reason);
+        if (!parsed.ok()) return parsed.error();
+        automaton.transportClosed(parsed.value(), now_ms);
+        return okStatus();
+    });
+}
+
+int32_t apssh_client_close_at(apssh_client* client, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) {
+        automaton.close(now_ms);
+        return okStatus();
+    });
+}
+
+int32_t apssh_client_revoke_device(apssh_client* client, const uint8_t* device_id, size_t size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::DeviceId> target = fixedArray<32>(device_id, size, "device_id");
+        if (!target.ok()) return target.error();
+        return automaton.revokeDevice(target.value(), now_ms);
+    });
+}
+
+int32_t apssh_client_rename_device(apssh_client* client, const uint8_t* device_id, size_t size, const char* name, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::DeviceId> target = fixedArray<32>(device_id, size, "device_id");
+        if (!target.ok()) return target.error();
+        if (name == nullptr) return invalid("name is NULL");
+        return automaton.renameDevice(target.value(), name, now_ms);
+    });
+}
+
+int32_t apssh_session_transport_closed_at(apssh_session* session, const char* reason, uint64_t now_ms) {
+    return onSessionAt(session, now_ms, [&](control::DeviceSession& automaton) -> Status {
+        const Result<control::CloseReason> parsed = c_api::legCloseReason(reason == nullptr ? "" : reason);
+        if (!parsed.ok()) return parsed.error();
+        automaton.transportClosed(parsed.value(), now_ms);
+        return okStatus();
+    });
+}
+
+int32_t apssh_session_close_at(apssh_session* session, uint64_t now_ms) {
+    return onSessionAt(session, now_ms, [&](control::DeviceSession& automaton) {
+        automaton.close(now_ms);
+        return okStatus();
+    });
+}
+
+int32_t apssh_session_take_output_limited(apssh_session* session, size_t max_bytes, apssh_buffer* out_data) {
+    reset(out_data);
+    return onSession(session, [&](control::DeviceSession& automaton) { return give(out_data, ByteView(automaton.takeOutput(max_bytes))); });
+}
+
+int32_t apssh_server_transport_closed_at(apssh_server* server, const char* reason, uint64_t now_ms) {
+    return onServerAt(server, now_ms, [&](control::ControlServer& automaton) -> Status {
+        const Result<control::CloseReason> parsed = c_api::transportCloseReason(reason == nullptr ? "" : reason);
+        if (!parsed.ok()) return parsed.error();
+        automaton.transportClosed(parsed.value(), now_ms);
+        return okStatus();
+    });
+}
+
+int32_t apssh_server_notify_at(apssh_server* server, const uint8_t* notification_json, size_t notification_size, uint64_t now_ms) {
+    return onServerAt(server, now_ms, [&](control::ControlServer& automaton) -> Status {
+        const Result<Json> parsed = c_api::parseObject(view(notification_json, notification_size), "notification");
+        if (!parsed.ok()) return parsed.error();
+        const Result<control::Notification> notification = c_api::notificationFromJson(parsed.value());
+        if (!notification.ok()) return notification.error();
+        return automaton.notify(notification.value(), now_ms);
+    });
+}
+
+int32_t apssh_server_offer_notification_at(apssh_server* server, const uint8_t* notification_json, size_t notification_size,
+                                           uint64_t now_ms, int32_t* out_sent) {
+    return onServerAt(server, now_ms, [&](control::ControlServer& automaton) -> Status {
+        if (out_sent == nullptr) return invalid("out_sent is NULL");
+        *out_sent = 0;
+        const Result<Json> parsed = c_api::parseObject(view(notification_json, notification_size), "notification");
+        if (!parsed.ok()) return parsed.error();
+        const Result<control::Notification> notification = c_api::notificationFromJson(parsed.value());
+        if (!notification.ok()) return notification.error();
+        const Result<bool> sent = automaton.offerNotification(notification.value(), now_ms);
+        if (!sent.ok()) return sent.error();
+        *out_sent = sent.value() ? 1 : 0;
+        return okStatus();
+    });
+}
+
+int32_t apssh_server_close_at(apssh_server* server, const char* reason, uint64_t now_ms) {
+    return onServerAt(server, now_ms, [&](control::ControlServer& automaton) -> Status {
+        const Result<control::ByeReason> parsed = c_api::byeReasonFromName(reason == nullptr ? "" : reason);
+        if (!parsed.ok()) return parsed.error();
+        automaton.close(parsed.value(), now_ms);
+        return okStatus();
+    });
+}
+
 }  // extern "C"

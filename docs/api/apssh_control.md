@@ -125,13 +125,36 @@ kap. 5–7). Bez I/O: vrstva nad ní otevře WebSocket nohy a přelévá bajty.
 |---|---|
 | `create(config, now_ms)` | role (`Caller` / `Target`), `session_id`, `session_token`, `peer_device_id`, `leg_node`, klíče zařízení, účet a podepsaný seznam (relace si z něj založí **vlastního** držitele seznamu), nebo ukazatel na cizího `DeviceListKeeper`; `handshake_timeout_ms` (výchozí 30 s). Obvykle přes `ControlClient::openSession` |
 | `takeOutput()` | **první volání vrátí přesně 32 B tokenu** (první binární zpráva WebSocketu nohy), další už proud (hranice nenesou význam) |
+| `takeOutput(max_bytes)` | totéž po kusech nejvýš `max_bytes` (0 = bez meze); token jde vždy celý a sám. **Kdo vede nohu sám, volá s `kMaxLegMessageSize` (65 536)** – viz níže |
 | `receive(bytes, now_ms)` | bajty z nohy; po konci relace se zahazují bez chyby |
 | `tick(now_ms)`, `nextWakeMs()` | mez na ověření protějšku, běží od `create` (zahrnuje čekání na druhou nohu) |
-| `transportClosed(reason)` | konec WebSocketu: `Peer`, `Network`, `ProtocolViolation`, `TokenInvalid` (kód 4001), `PairTimeout` (kód 4002) |
+| `transportClosed(reason)` | konec WebSocketu: `Peer`, `Network`, `ProtocolViolation`, `TokenInvalid` (kód 4001), `PairTimeout` (kód 4002); kód 1009 (víc než 4 KiB před spárováním, zpráva nad 64 KiB) je `Peer` |
 | `send(bytes)` / `takeReceived()` | data aplikace; `send` až ve stavu `Open`, dělení do rámců po 65 519 B a výměnu klíče po 65 536 rámcích dělá relace |
 | `close()` | řádný konec: zavírací rámec (kap. 5.5), pak už jen `takeOutput()` a zavřít transport |
 | `takeEvents()` | `SessionOpened{peer_device_id}` – protějšek je ověřený člen seznamu; `SessionFailed{failure, transport_reason}` – obal se neotevřel (`handshake_failure` z katalogu); `SessionClosed{reason, clean}` – konec otevřené relace, `clean = false` je utnutí nebo chyba; `SessionDeviceListChanged{signed_device_list, version}` – protějšek doručil novější seznam |
 | `state()`, `role()`, `peerDeviceId()`, `deviceList()`, `bytesSent()`, `bytesReceived()`, … | co relace ví |
+
+**Zprávy nohy nejvýš 64 KiB.** Relay zavře nohu, která pošle zprávu WebSocketu delší než
+64 KiB, kódem 1009 ([apssh-protocol.md](../protocols/apssh-protocol.md), kap. 7). Výstup relace
+po velkém `send()` je delší (1 MiB dat = přes 1 MiB výstupu najednou). `SessionConnection`
+dělí sama; **kdo vede `DeviceSession` vlastním WebSocketem** (relay v testech, jiný jazyk), musí
+dělit také – nejsnáz `takeOutput(kMaxLegMessageSize)` v cyklu, dokud nevrátí prázdno (C API
+`apssh_session_take_output_limited`, Python `take_output(core.MAX_LEG_MESSAGE_SIZE)`). Stejně tak
+do spárování noh smí odejít nejvýš 4 KiB: token a první zpráva handshaku se vejdou, data aplikace
+jdou až po `SessionOpened`.
+
+**Zařízení mimo seznam: `peer_unknown`, nebo `decrypt_failed`?** Záleží, co nesedí:
+
+| Situace | Kdo co vidí |
+|---|---|
+| protějšek je ten, koho relay ohlásil, ale **není v seznamu zařízení** (ani po výměně seznamů v obalu) | strana, která ho ověřuje: `SessionFailed{peer_unknown}` a zavře bez odpovědi; odmítnuté zařízení vidí jen konec nohy (`closed`) |
+| na noze odpovídá **jiné zařízení, než jaké relay ohlásil** (`target_device_id` / `from_device_id`) | `SessionFailed{decrypt_failed}` už u handshaku: obě `device_id` jsou v prologu apssh obalu, takže se strany neshodnou na klíči dřív, než dojde na seznam |
+| seznam protějšku neprojde pravidly přijetí (cizí účet, rozdvojení) | `list_rejected` / `list_fork` |
+
+`decrypt_failed` u zařízení mimo seznam tedy neznamená chybu knihovny, ale že relay (nebo
+útočník) spojil jiné dvojice, než ohlásil. Příchozí relaci od zařízení, které držený seznam
+nezná, odmítne už `ControlClient` (`incoming_session` se proti seznamu kontroluje) – k noze
+vůbec nedojde.
 
 Relace ověřuje vše sama (zákon 2): podpisy handshaku, verze protokolu, stav seznamu a členství
 protějšku v seznamu, který drží **po** výměně. Token se po vyzvednutí z paměti maže a do logu se

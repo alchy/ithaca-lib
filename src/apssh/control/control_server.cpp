@@ -320,6 +320,26 @@ void ControlServer::transportClosed(CloseReason reason) {
 
 void ControlServer::close(ByeReason reason) { finishConnection(byeCloseReason(reason), reason); }
 
+void ControlServer::transportClosed(CloseReason reason, uint64_t now_ms) {
+    (void)now_ms;
+    transportClosed(reason);
+}
+
+void ControlServer::close(ByeReason reason, uint64_t now_ms) {
+    (void)now_ms;
+    close(reason);
+}
+
+Status ControlServer::notify(const Notification& notification, uint64_t now_ms) {
+    (void)now_ms;
+    return notify(notification);
+}
+
+Result<bool> ControlServer::offerNotification(const Notification& notification, uint64_t now_ms) {
+    (void)now_ms;
+    return offerNotification(notification);
+}
+
 // ---- Prijem zprav ----------------------------------------------------------------------------------
 
 void ControlServer::handleMessage(ByteView plaintext, uint64_t now_ms) {

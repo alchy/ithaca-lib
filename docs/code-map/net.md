@@ -6,23 +6,23 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["<b>socket.h</b><br/>IoStatus<br/>IoResult<br/>Waker<br/>create()<br/>wake()<br/>reset()<br/>wait()<br/>WaitResult<br/>… +9"]:::c45
-        n_src_net_socket_cpp["<b>socket.cpp</b><br/>platformReady()<br/>setNonBlocking()<br/>handleOf()<br/>errorNumberText()<br/>setOption()<br/>prepareSocket()<br/>addressText()<br/>remainingMs()<br/>… +19"]:::c45
+        n_include_ithaca_net_socket_h["<b>socket.h</b><br/>IoStatus<br/>IoResult<br/>Waker<br/>create()<br/>wake()<br/>reset()<br/>wait()<br/>WaitResult<br/>… +9"]:::c49
+        n_src_net_socket_cpp["<b>socket.cpp</b><br/>platformReady()<br/>setNonBlocking()<br/>handleOf()<br/>errorNumberText()<br/>setOption()<br/>prepareSocket()<br/>addressText()<br/>remainingMs()<br/>… +19"]:::c49
     end
     subgraph n_sg_apssh_connection_tests["apssh_connection-tests"]
         n_tests_apssh_network_test_websocket_link_cpp["test_websocket_link.cpp"]:::c8
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_src_apssh_transport_link_runner_cpp["link_runner.cpp"]:::c17
-        n_src_apssh_transport_secure_socket_h["secure_socket.h"]:::c17
-        n_src_apssh_transport_websocket_link_cpp["websocket_link.cpp"]:::c17
+        n_src_apssh_transport_link_runner_cpp["link_runner.cpp"]:::c21
+        n_src_apssh_transport_secure_socket_h["secure_socket.h"]:::c21
+        n_src_apssh_transport_websocket_link_cpp["websocket_link.cpp"]:::c21
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c28
+        n_include_ithaca_core_result_h["result.h"]:::c32
     end
     subgraph n_sg_net_tests["net-tests"]
-        n_tests_net_example_net_cpp["example_net.cpp"]:::c46
-        n_tests_net_test_socket_cpp["test_socket.cpp"]:::c46
+        n_tests_net_example_net_cpp["example_net.cpp"]:::c50
+        n_tests_net_test_socket_cpp["test_socket.cpp"]:::c50
     end
     n_include_ithaca_net_socket_h --> n_include_ithaca_core_result_h
     n_src_apssh_transport_link_runner_cpp --> n_include_ithaca_net_socket_h
@@ -105,6 +105,10 @@ flowchart LR
     classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

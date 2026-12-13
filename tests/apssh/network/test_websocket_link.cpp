@@ -313,9 +313,14 @@ TEST_CASE("compat: odpoved relay, nekompatibilni verze, omezeni dotazu, spatna v
     CHECK(compat.value().compatible);
     CHECK(compat.value().relay_version == "0.1.0");
     CHECK(compat.value().minimum_client_version == "0.1.0");
-    for (size_t index = 0; index < compat.value().service_key.size(); ++index) {
-        CHECK(compat.value().service_key[index] == static_cast<uint8_t>(index));   // klic testovaciho serveru: 00 01 02 ...
+    // Klic testovaciho serveru (verejny klic sluzby sveta vektoru) prisel v prostredi.
+    static const char* const kDigits = "0123456789abcdef";
+    std::string service_key;
+    for (const uint8_t byte : compat.value().service_key) {
+        service_key += kDigits[byte >> 4];
+        service_key += kDigits[byte & 15];
     }
+    CHECK(service_key == environment("APSSH_TEST_SERVICE_KEY"));
 
     const Result<connection::Compat> old = connection::fetchCompat(server(), "0.0.1", options);
     REQUIRE(old.ok());
@@ -333,4 +338,15 @@ TEST_CASE("compat: odpoved relay, nekompatibilni verze, omezeni dotazu, spatna v
     CHECK(failure == ConnectFailure::Tcp);
     CHECK(connection::fetchCompat(server("expired"), "0.1.0", options, &failure).error().code == ErrorCode::VerificationFailed);
     CHECK(failure == ConnectFailure::Certificate);
+}
+
+TEST_CASE("datova noha testovaciho serveru: vic nez 4 KiB dat pred sparovanim = zavreni kodem 1009") {
+    transport::LinkOpenResult opened = transport::openWebSocketLink(server(), "/apssh/v1/leg/held", testOptions());
+    REQUIRE_MESSAGE(opened.link != nullptr, errorText(opened.error));
+    REQUIRE(opened.link->send(Bytes(32, 0x11)).ok());        // token
+    REQUIRE(opened.link->send(pattern(4096)).ok());          // presne mez: server data drzi
+    REQUIRE(opened.link->send(pattern(1)).ok());             // prvni bajt nad mez
+    const transport::LinkEvent event = nextEvent(*opened.link);
+    REQUIRE(event.kind == transport::LinkEvent::Kind::Closed);
+    CHECK(event.closed.code == 1009);
 }

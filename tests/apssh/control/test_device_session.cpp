@@ -26,11 +26,13 @@ constexpr uint64_t kStart = 1797120000000;
 
 // Hloupa roura misto relay (apssh-protocol.md, kap. 7): prvni zprava kazde nohy musi byt presne
 // 32 B tokenu; roura tokeny sparuje a dal jen preleva bajty. Do sparovani drzi nejvys 4 KiB.
-// Neplatny token = zavreni kodem 4001, druha noha neprisla = 4002 (vola test).
+// Neplatny token = zavreni kodem 4001, druha noha neprisla = 4002 (vola test), vic nez 4 KiB dat
+// pred sparovanim = 1009 (zprava je prilis velka; stejne jako skutecny relay).
 class LegPipe {
 public:
     static constexpr int kTokenInvalid = 4001;
     static constexpr int kPairTimeout = 4002;
+    static constexpr int kMessageTooBig = 1009;
 
     LegPipe(const SessionToken& caller_token, const SessionToken& target_token) : tokens_{caller_token, target_token} {}
 
@@ -45,7 +47,7 @@ public:
             return 0;
         }
         std::vector<uint8_t>& queue = to_[1 - side];
-        if (!(arrived_[0] && arrived_[1]) && queue.size() + bytes.size() > 4096) return close(side, kTokenInvalid);
+        if (!(arrived_[0] && arrived_[1]) && queue.size() + bytes.size() > 4096) return close(side, kMessageTooBig);
         queue.insert(queue.end(), bytes.begin(), bytes.end());
         return 0;
     }
@@ -297,6 +299,50 @@ TEST_CASE("apssh session: token goes first, the peer is verified, 1 MiB flows bo
     CHECK_FALSE(w.target.session->send(std::vector<uint8_t>{1}).ok());
     // Token ani otevreny text se v logu neobjevi.
     CHECK_FALSE(w.caller.logged(apssh_test::toHex(w.caller_token)));
+}
+
+TEST_CASE("apssh session: output in pieces of at most 64 KiB for whoever drives the leg alone") {
+    World w;
+    w.open();
+    CHECK(kMaxLegMessageSize == 65536);
+    // The token is always alone and whole, whatever the limit.
+    const std::vector<uint8_t> token = w.caller.session->takeOutput(16);
+    CHECK(token == std::vector<uint8_t>(w.caller_token.begin(), w.caller_token.end()));
+    CHECK(w.target.session->takeOutput(kMaxLegMessageSize).size() == 32);
+
+    std::vector<size_t> sizes;
+    const auto move = [&](Side& from, Side& to, size_t limit) {
+        for (;;) {
+            const std::vector<uint8_t> piece = from.session->takeOutput(limit);
+            if (piece.empty()) return;
+            sizes.push_back(piece.size());
+            REQUIRE(to.session->receive(piece, w.now).ok());
+        }
+    };
+    for (int round = 0; round < 4; ++round) {
+        move(w.caller, w.target, kMaxLegMessageSize);
+        move(w.target, w.caller, kMaxLegMessageSize);
+    }
+    REQUIRE(w.caller.session->state() == DeviceSession::State::Open);
+    REQUIRE(w.target.session->state() == DeviceSession::State::Open);
+
+    const std::vector<uint8_t> payload = pattern(300000, 7);
+    REQUIRE(w.caller.session->send(payload).ok());
+    sizes.clear();
+    move(w.caller, w.target, kMaxLegMessageSize);
+    CHECK(sizes.size() >= 5);
+    for (const size_t size : sizes) CHECK(size <= kMaxLegMessageSize);
+    CHECK(w.target.session->takeReceived() == payload);
+
+    // Splitting only cuts the byte stream: any piece size keeps the content; 0 = everything at once.
+    REQUIRE(w.target.session->send(std::vector<uint8_t>(payload.begin(), payload.begin() + 1000)).ok());
+    sizes.clear();
+    move(w.target, w.caller, 7);
+    for (const size_t size : sizes) CHECK(size <= 7);
+    CHECK(w.caller.session->takeReceived() == std::vector<uint8_t>(payload.begin(), payload.begin() + 1000));
+    REQUIRE(w.caller.session->send(payload).ok());
+    CHECK(w.caller.session->takeOutput(0).size() > payload.size());
+    CHECK(w.caller.session->takeOutput(kMaxLegMessageSize).empty());
 }
 
 TEST_CASE("apssh session: the relay sees only the token and ciphertext") {

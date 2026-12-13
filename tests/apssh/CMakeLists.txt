@@ -1,6 +1,7 @@
 # Testy apssh (cile ithaca::apssh_codec, apssh_events, apssh_secure, apssh_identity, apssh_control,
-# apssh_transport, apssh_connection). Kazdy test_*.cpp -> ctest test_apssh_<vrstva>_<x>. Testy ctou
-# zlate vektory z tests/fixtures/apssh (jen cteni) a na disk nic nepisou. Sit pouzivaji jen testy
+# apssh_transport, apssh_connection, apssh_profile, apssh_device). Kazdy test_*.cpp -> ctest
+# test_apssh_<vrstva>_<x>. Testy ctou zlate vektory z tests/fixtures/apssh (jen cteni); na disk pisi
+# jen testy profilu a fasady, a to do docasnych slozek. Sit pouzivaji jen testy
 # test_apssh_network_* (a test_apssh_python), a to vyhradne 127.0.0.1 proti vlastnimu serveru.
 if(ITHACA_LIB_WITH_APSSH)
     set(_apssh_fixtures "${ITHACA_LIB_SOURCE_DIR}/tests/fixtures/apssh")
@@ -25,6 +26,12 @@ if(ITHACA_LIB_WITH_APSSH)
 
     # Transport bez site: kodek WebSocketu, adresa relay, trubka v pameti a vlakno spojeni.
     _apssh_tests(transport ithaca::apssh_transport ithaca::net ithaca::crypto)
+
+    # Spojeni nad trubkou v pameti (bez site), profil zarizeni a fasada bez site. Profil a fasada
+    # pisi jen do docasnych slozek (tests/io/io_test_dir.h).
+    _apssh_tests(connection ithaca::apssh_connection ithaca::apssh_control ithaca::apssh_transport ${_apssh_all})
+    _apssh_tests(profile ithaca::apssh_profile ithaca::apssh_control ithaca::apssh_transport ${_apssh_all})
+    _apssh_tests(device ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_control ${_apssh_all})
 
     # --- sitove testy: klient proti testovacimu serveru TLS + WebSocket na 127.0.0.1 --------------
     # Program testu spousti tests/apssh/transport/run_with_test_server.py: nastartuje server (jen
@@ -100,8 +107,8 @@ elseif(ITHACA_LIB_PYTHON)
                 -s "${_python_tests}/apssh_api" -t "${_python_tests}/apssh_api" -p "test_*.py")
     set_tests_properties(test_apssh_python PROPERTIES
         SKIP_RETURN_CODE 77
-        TIMEOUT 240
-        ENVIRONMENT "ITHACA_PYTHON_REQUIRES=cffi;ITHACA_PYTHON_INSTALL=python3 -m pip install -r python/apssh/requirements.txt;APSSH_LIBRARY=$<TARGET_FILE:ithaca_apssh_shared>;APSSH_HEADER=${ITHACA_LIB_SOURCE_DIR}/include/ithaca/apssh/apssh_c.h;ITHACA_LIB_ROOT=${ITHACA_LIB_SOURCE_DIR}")
+        TIMEOUT 300
+        ENVIRONMENT "ITHACA_PYTHON_REQUIRES=cffi;ITHACA_PYTHON_INSTALL=python3 -m pip install -r python/apssh/requirements.txt;APSSH_LIBRARY=$<TARGET_FILE:ithaca_apssh_shared>;APSSH_HEADER=${ITHACA_LIB_SOURCE_DIR}/include/ithaca/apssh/apssh_c.h;ITHACA_LIB_ROOT=${ITHACA_LIB_SOURCE_DIR};APSSH_PROGRAM=$<TARGET_FILE:apssh>")
 else()
     message(WARNING "ithaca-lib: python3 nenalezen, test Python balicku apssh (test_apssh_python) se nespusti.")
 endif()

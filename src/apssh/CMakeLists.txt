@@ -9,9 +9,11 @@
 #   ithaca::apssh_control   L5: ridici zpravy, automaty zarizeni a relay     <- apssh_identity a vse pod nim
 #   ithaca::apssh_transport L1: Link, WebSocket pres TLS, HTTP, vlakno spojeni <- core, net, crypto
 #   ithaca::apssh_connection  ridici spojeni a relace nad siti                <- apssh_control, apssh_transport
+#   ithaca::apssh_profile   L6: profil zarizeni na disku                     <- io, apssh_control, apssh_transport
+#   ithaca::apssh_device    L6: fasada Device (profil + spojeni + relace)    <- apssh_connection, apssh_profile
 #
 # Prvnich pet komponent nema sokety, vlakna ani hodiny; sit a vlakno spojeni ma jen apssh_transport
-# (a nad nim apssh_connection). Stranky: docs/api/apssh_*.md.
+# (a nad nim apssh_connection a apssh_device), disk jen apssh_profile. Stranky: docs/api/apssh_*.md.
 if(ITHACA_LIB_WITH_APSSH)
     # --- apssh_codec ---------------------------------------------------------------------------
     add_library(ithaca_apssh_codec STATIC
@@ -110,6 +112,31 @@ if(ITHACA_LIB_WITH_APSSH)
         PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_control ithaca::apssh_transport
         PRIVATE ithaca::apssh_events ithaca::apssh_codec ithaca::json)
 
+    # --- apssh_profile: profil zarizeni na disku -------------------------------------------------
+    # Klice zarizeni (softwarove uloziste), nastaveni, ucet, seznam zarizeni a pripnuty klic sluzby
+    # ve slozce profilu; atomicke zapisy, zamek proti druhemu procesu.
+    add_library(ithaca_apssh_profile STATIC
+        profile/profile.cpp
+        profile/system_info.cpp)
+    add_library(ithaca::apssh_profile ALIAS ithaca_apssh_profile)
+    ithaca_target_defaults(ithaca_apssh_profile)
+    target_compile_features(ithaca_apssh_profile PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_apssh_profile
+        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure ithaca::apssh_identity ithaca::apssh_control
+                ithaca::apssh_transport
+        PRIVATE ithaca::io ithaca::apssh_codec ithaca::json)
+
+    # --- apssh_device (L6): fasada ---------------------------------------------------------------
+    # Device: profil + ridici spojeni + relace za jednim objektem; vse se samo uklada do profilu.
+    add_library(ithaca_apssh_device STATIC
+        device/device.cpp)
+    add_library(ithaca::apssh_device ALIAS ithaca_apssh_device)
+    ithaca_target_defaults(ithaca_apssh_device)
+    target_compile_features(ithaca_apssh_device PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_apssh_device
+        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure ithaca::apssh_identity ithaca::apssh_control
+                ithaca::apssh_transport ithaca::apssh_connection ithaca::apssh_profile)
+
     # --- apssh_c: ploche C API a sdilena knihovna `apssh` ---------------------------------------
     # Jediny sdileny cil knihovny (apssh.dll / libapssh.so / libapssh.dylib); nad nim stoji balicek
     # Pythonu python/apssh (cffi). Exportuji se jen funkce z include/ithaca/apssh/apssh_c.h:
@@ -120,6 +147,7 @@ if(ITHACA_LIB_WITH_APSSH)
     add_library(ithaca_apssh_shared SHARED
         c_api/apssh_c.cpp
         c_api/apssh_c_connection.cpp
+        c_api/apssh_c_device.cpp
         c_api/json_values.cpp)
     add_library(ithaca::apssh_shared ALIAS ithaca_apssh_shared)
     ithaca_target_defaults(ithaca_apssh_shared)
@@ -136,7 +164,8 @@ if(ITHACA_LIB_WITH_APSSH)
         LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh"
         ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh")
     target_link_libraries(ithaca_apssh_shared
-        PRIVATE ithaca::apssh_connection ithaca::apssh_transport ithaca::apssh_control ithaca::apssh_identity
+        PRIVATE ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_connection ithaca::apssh_transport
+                ithaca::apssh_control ithaca::apssh_identity
                 ithaca::apssh_secure ithaca::apssh_events ithaca::apssh_codec ithaca::crypto ithaca::core ithaca::json)
     if(APPLE)
         target_link_options(ithaca_apssh_shared PRIVATE "LINKER:-exported_symbol,_apssh_*")

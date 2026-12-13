@@ -6,22 +6,24 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
-        n_tests_apssh_transport_run_with_test_server_py["<b>run_with_test_server.py</b><br/>main()"]:::c18
-        n_tests_apssh_transport_test_link_runner_cpp["<b>test_link_runner.cpp</b><br/>RecordingHandler<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>tick()<br/>stopRequested()<br/>linkClosed()<br/>… +6"]:::c18
-        n_tests_apssh_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c18
-        n_tests_apssh_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c18
-        n_tests_apssh_transport_tls_test_server_py["<b>tls_test_server.py</b><br/>trace()<br/>frame()<br/>close_frame()<br/>WebSocket<br/>send()<br/>send_binary()<br/>abort()<br/>_unmask()<br/>… +5"]:::c18
+        n_tests_apssh_transport_run_with_test_server_py["<b>run_with_test_server.py</b><br/>main()"]:::c22
+        n_tests_apssh_transport_test_link_runner_cpp["<b>test_link_runner.cpp</b><br/>RecordingHandler<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>tick()<br/>stopRequested()<br/>linkClosed()<br/>… +6"]:::c22
+        n_tests_apssh_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c22
+        n_tests_apssh_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c22
+        n_tests_apssh_transport_tls_test_server_py["<b>tls_test_server.py</b><br/>_service_key()<br/>trace()<br/>frame()<br/>close_frame()<br/>WebSocket<br/>send()<br/>send_binary()<br/>abort()<br/>… +6"]:::c22
     end
     subgraph n_sg_apssh_python_tests["apssh-python-tests"]
+        n_python_tests_apssh_api_device_relay_py["device_relay.py"]:::c1
         n_python_tests_apssh_api_test_network_py["test_network.py"]:::c1
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c17
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c17
-        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c17
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c17
-        n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c17
+        n_include_ithaca_apssh_transport_link_h["link.h"]:::c21
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c21
+        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c21
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c21
+        n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c21
     end
+    n_python_tests_apssh_api_device_relay_py --> n_tests_apssh_transport_tls_test_server_py
     n_python_tests_apssh_api_test_network_py --> n_tests_apssh_transport_tls_test_server_py
     n_tests_apssh_transport_run_with_test_server_py --> n_tests_apssh_transport_tls_test_server_py
     n_tests_apssh_transport_test_link_runner_cpp --> n_include_ithaca_apssh_transport_link_runner_h
@@ -103,6 +105,10 @@ flowchart LR
     classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -112,4 +118,4 @@ flowchart LR
 | `tests/apssh/transport/test_link_runner.cpp` | Test trubky v pameti a vlakna spojeni LinkRunner bez site: prenos zprav, konec linky, ulohy z jineho vlakna, casovac, opakovani pokusu s rostouci prodlevou, zastaveni. | apssh_transport | – | `RecordingHandler`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `tick()`, `stopRequested()`, `linkClosed()`, `retryScheduled()`, `waitForCount()`, `log()`, `note()`, `nextEvent()`, `runner()` |
 | `tests/apssh/transport/test_relay_address.cpp` | Test adresy relay: rozbor jmena, adresy a portu, hlavicka Host, cesta datove nohy a jmena vyctu podle katalogu logu. | apssh_transport | – | – |
 | `tests/apssh/transport/test_websocket_codec.cpp` | Test kodeku WebSocketu bez site: klic a Accept podle RFC 6455, stavba maskovanych ramcu, rozbor ramcu serveru vcetne fragmentu a vsech poruseni protokolu, hlavicka HTTP. | apssh_transport | – | `serverFrame()`, `parseAll()`, `parser()`, `checkViolation()`, `two()`, `part1()`, `part2()` |
-| `tests/apssh/transport/tls_test_server.py` | Testovaci server TLS + WebSocket + HTTP na 127.0.0.1 jen ze standardni knihovny Pythonu: protistrana sitovych testu transportu a spojeni apssh. | – | any | `trace()`, `frame()`, `close_frame()`, `WebSocket`, `send()`, `send_binary()`, `abort()`, `_unmask()`, `Rendezvous`, `TestServer`, `start_in_thread()`, `run()`, `environment()` |
+| `tests/apssh/transport/tls_test_server.py` | Testovaci server TLS + WebSocket + HTTP na 127.0.0.1 jen ze standardni knihovny Pythonu: protistrana sitovych testu transportu a spojeni apssh. | – | any | `_service_key()`, `trace()`, `frame()`, `close_frame()`, `WebSocket`, `send()`, `send_binary()`, `abort()`, `_unmask()`, `Rendezvous`, `TestServer`, `start_in_thread()`, `run()`, `environment()` |

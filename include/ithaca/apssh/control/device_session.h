@@ -39,6 +39,7 @@
 #include <ithaca/crypto/device_keys.h>
 #include <ithaca/log/log.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -46,6 +47,10 @@
 #include <vector>
 
 namespace ithaca::apssh::control {
+
+// Nejvetsi binarni zprava WebSocketu, kterou zarizeni na datovou nohu posila (apssh-protocol.md,
+// kap. 7); relay prijme nejvys 256 KiB a vetsi zpravu zavre kodem 1009.
+inline constexpr size_t kMaxLegMessageSize = 65536;
 
 // Strana relace: Caller poslal `connect` (iniciator handshaku), Target dostal `incoming_session`.
 enum class SessionRole : uint8_t { Caller, Target };
@@ -123,6 +128,10 @@ public:
     // Bajty k odeslani do nohy (vyprazdni frontu). PRVNI neprazdny vystup je presne 32 B tokenu a
     // musi odejit jako samostatna binarni zprava WebSocketu; dalsi vystupy jsou proud bajtu.
     std::vector<uint8_t> takeOutput();
+    // Totez, ale nejvys `max_bytes` bajtu najednou (0 = bez meze); zbytek vyda dalsi volani. Pro
+    // toho, kdo nohu vede sam: zprava WebSocketu na noze smi mit nejvys 64 KiB (kMaxLegMessageSize),
+    // vystup po velkem send() je delsi. Token (prvni vystup) jde vzdy cely a sam.
+    std::vector<uint8_t> takeOutput(size_t max_bytes);
     // Casova mez overeni protejsku.
     void tick(uint64_t now_ms);
     // Kdy nejpozdeji zavolat tick(); 0 = zadny casovac nebezi (relace je otevrena nebo zavrena).
@@ -130,6 +139,8 @@ public:
     // Noha skoncila. Duvod: Peer, Network, ProtocolViolation, TokenInvalid (kod 4001),
     // PairTimeout (kod 4002).
     void transportClosed(CloseReason reason = CloseReason::Peer);
+    // Totez s casem volani (jednotny tvar operaci; cas je jen pro vrstvy, ktere ho zapisuji do logu).
+    void transportClosed(CloseReason reason, uint64_t now_ms);
 
     // ---- Data aplikace ----
     // Zasifruje data do ramcu (po nejvys 65 519 B). Jen ve stavu Open; jinak InvalidArgument.
@@ -139,6 +150,8 @@ public:
     // Radne zavreni: posle zaviraci ramec (takeOutput()) a relaci zavre. Pred overenim protejsku
     // relaci jen ukonci (SessionFailed s duvodem closed / Local).
     void close();
+    // Totez s casem volani (jednotny tvar operaci; cas je jen pro vrstvy, ktere ho zapisuji do logu).
+    void close(uint64_t now_ms);
 
     // Udalosti v poradi vzniku (vyprazdni frontu).
     std::vector<SessionEvent> takeEvents();

@@ -156,7 +156,9 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::apssh_control` | STATIC | L5 bez I/O: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (vydává příkazy, čeká na výsledky) | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::apssh_transport` | STATIC | L1: port `Link`, vlastní klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner` (jediné místo protokolu se sokety a vláknem) | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::apssh_connection` | STATIC | spojení nad sítí: `fetchCompat`, `ControlConnection`, `SessionConnection` – skládá L1 s automaty L5, události frontou | `ITHACA_LIB_WITH_APSSH` |
-| `ithaca::apssh_shared` | **SHARED** (`apssh.dll` / `libapssh.so` / `libapssh.dylib`) | ploché C API `ithaca/apssh/apssh_c.h` nad L1, L2, L4 a L5; exportuje jen funkce z hlavičky; nad ním balíček Pythonu `python/apssh` (cffi) | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_profile` | STATIC | profil zařízení na disku: identita (klíče v souboru jen pro uživatele), nastavení, účet se seznamem zařízení, připnutý klíč služby, zámek složky | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_device` | STATIC | fasáda L6: `Device` nad profilem, řídicím spojením a relacemi (vlákno služby, fronta událostí, vše se samo ukládá); nad ní program `apssh` (`examples/apssh`) | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_shared` | **SHARED** (`apssh.dll` / `libapssh.so` / `libapssh.dylib`) | ploché C API `ithaca/apssh/apssh_c.h` nad L1, L2, L4, L5 a fasádou L6; exportuje jen funkce z hlavičky; nad ním balíček Pythonu `python/apssh` (cffi) | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::testkit` | INTERFACE | `MemVfs`, `ProbeCanvas`, `RecordingUi`, `FakeRenderer`, doctest | `ITHACA_LIB_BUILD_TESTS` nebo na žádost; funguje i s vypnutým GUI |
 
 Volby (výchozí `ON`, kromě testů): `ITHACA_LIB_WITH_GUI`, `ITHACA_LIB_WITH_AUDIO`, `ITHACA_LIB_WITH_MIDI`,

@@ -12,7 +12,7 @@ relay, vede handshake a `hello`, drží se naživu a po výpadku se připojí zn
 | Co | K čemu |
 |---|---|
 | `fetchCompat` | první krok po zadání adresy relay: `GET /apssh/v1/compat` – kompatibilita verzí a veřejný klíč služby |
-| `ControlConnection` | řídicí spojení zařízení (`wss://<relay>/apssh/v1/control`): automat `ControlClient` na vlastním vlákně, události frontou, opakování pokusů |
+| `ControlConnection` | řídicí spojení zařízení (`wss://<relay>/apssh/v1/control`): automat `ControlClient` na vlastním vlákně, události frontou, opakování pokusů; i `revokeDevice` / `renameDevice` (nová verze seznamu a nové `hello`) |
 | `SessionConnection` | relace mezi dvěma zařízeními nad datovou nohou (`wss://<relay>/apssh/v1/leg/<uzel>`): automat `DeviceSession` na vlastním vlákně, data a události frontou, zpětný tlak |
 
 Automaty `ControlClient` a `DeviceSession` se nemění a dál jdou používat samostatně (testy,
@@ -37,6 +37,26 @@ relay); tato komponenta jim jen nosí bajty a čas.
   na vlákno potřebuje něco navěsit (C API jím směruje log).
 - **Nic není `RT-SAFE`.**
 - Zánik objektu spojení zavře a počká na vlákno (nejdéle pár sekund na zavírací rámec).
+
+### Záruka: stav dřív než událost
+
+Vlákno spojení **nejdřív změní stav, pak zařadí událost**. Kdo přečte událost (`waitEvents`,
+`wait`), najde ve `state()` už změnu, kterou událost hlásí – a to u `ControlConnection`
+i `SessionConnection`:
+
+| Po události | platí ve `state()` |
+|---|---|
+| `LinkOpened` | `link == Open`, `attempt` je číslo tohoto pokusu |
+| `HelloCompleted` | `client == Ready`, `registered` a `device_id` podle `hello` |
+| `LinkDisconnected` | `link != Open`, `client == Closed`, `close_reason` = důvod z události |
+| `ConnectionStopped` | `link == Stopped`; další operace vrací `Io` |
+| `SessionOpened` | `session == Open`, `peer_device_id` je ověřený protějšek |
+| `SessionClosed` / `SessionFailed` | `session == Closed` |
+| `stopped` v dávce relace | `stopped == true`, `session == Closed` |
+
+Opačně to neplatí: stav se může změnit dřív, než si aplikace událost přečte (stav je vždy
+aktuální, fronta je historie). Čtěte proto **stav až po události, která ho mění** – ne po čase
+a ne „hned po volání“; test, který čeká na stav, má čekat na událost s vlastní mezí.
 
 ## Hlavičky
 
@@ -206,6 +226,7 @@ ověření celého zásobníku na novém systému (sokety, TLS s úložištěm s
 | Test | Co ověřuje |
 |---|---|
 | `test_apssh_network_connections` | řídicí spojení přes skutečný WebSocket a TLS proti automatu `ControlServer` za testovacím serverem: handshake, `hello`, registrace, řádné zavření; **výpadek sítě → nové spojení s prodlevou a novým handshakem**, `bye replaced` bez dalšího pokusu; nedostupný relay (pokusy se opakují, zavření je okamžité); špatná konfigurace; **relace dvou zařízení přes datovou nohu** – 1 MiB oběma směry a řádné zavření; kódy `4001` a `4002`, vadný uzel nohy, relace sama se sebou |
+| `test_apssh_connection_state_order` | **záruka „stav dřív než událost“** bez sítě a bez čekání na čas: `ControlConnection` proti automatu `ControlServer` a dvě `SessionConnection` proti sobě nad trubkou v paměti (`createMemoryLinkPair`, `Config::opener`); protistranu vede krok po kroku vlákno testu a po každé události se čte stav (otevření linky, `hello`, konec linky, zastavení; otevření a zavření relace, konec vlákna) |
 | `test_apssh_network_websocket_link` | `fetchCompat` (odpověď, nekompatibilní verze, `429`, špatná verze) – viz [apssh_transport](apssh_transport.md#testy) |
 | `test_apssh_c_api`, `test_apssh_python` | totéž přes C API a balíček Pythonu |
 
@@ -217,7 +238,8 @@ Vše běží na `127.0.0.1` proti `tests/apssh/transport/tls_test_server.py`.
 
 ## Co zatím chybí
 
-- Uložení účtu a klíčů na disk a profil relay (patří fasádě L6).
+- Uložení účtu a klíčů na disk a připnutí klíče služby dělá fasáda L6
+  ([`apssh_device`](apssh_device.md)), ne tato komponenta.
 - Zjištění změny sítě (volat `reconnectNow()`), cesta přes proxy a přímá cesta (viz
   [apssh_transport](apssh_transport.md#co-zatím-chybí)).
 - SSH nad relací (L3).

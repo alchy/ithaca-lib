@@ -460,4 +460,59 @@ Result<SignedListResult> addDeviceToList(ByteView held_list_bytes, const NewDevi
     return result;
 }
 
+namespace {
+
+// Zaklad nove verze nad drzenym seznamem: stejny ucet, verze + 1, navazujici hash, stejna zarizeni.
+Result<DeviceList> nextVersionOf(ByteView held_list_bytes, uint64_t issued_at) {
+    Result<DeviceList> held = parseDeviceList(held_list_bytes);
+    if (!held.ok()) {
+        if (held.error().code == ErrorCode::Internal) return held.error();
+        return makeError(ErrorCode::InvalidArgument, "held device list is not valid: " + held.error().message);
+    }
+    if (held.value().version == 0xFFFFFFFFu) return makeError(ErrorCode::InvalidArgument, "device list version is exhausted");
+    const Result<crypto::Sha256Digest> held_hash = deviceListHash(held_list_bytes);
+    if (!held_hash.ok()) return held_hash.error();
+    DeviceList list = held.take();
+    list.version += 1;
+    list.issued_at = issued_at;
+    list.previous_list_hash = held_hash.value();
+    return list;
+}
+
+}  // namespace
+
+Result<SignedListResult> removeDeviceFromList(ByteView held_list_bytes, const DeviceId& device_id, uint64_t issued_at,
+                                              ByteView user_private_key, log::Logger* logger) {
+    Result<DeviceList> list = nextVersionOf(held_list_bytes, issued_at);
+    if (!list.ok()) return list.error();
+    std::vector<DeviceEntry>& devices = list.value().devices;
+    const auto found = std::find_if(devices.begin(), devices.end(), [&](const DeviceEntry& entry) { return entry.device_id == device_id; });
+    if (found == devices.end()) return makeError(ErrorCode::NotFound, "device is not in the list");
+    if (devices.size() == 1) return makeError(ErrorCode::InvalidArgument, "the only device of the account cannot be removed");
+    devices.erase(found);
+    Result<SignedListResult> result = signNewList(list.value(), user_private_key, logger);
+    if (result.ok()) result.value().replaced_device_ids = {device_id};
+    return result;
+}
+
+Result<SignedListResult> renameDeviceInList(ByteView held_list_bytes, const DeviceId& device_id, std::string_view name,
+                                            uint64_t issued_at, ByteView user_private_key, log::Logger* logger) {
+    if (!validDeviceName(name)) return makeError(ErrorCode::InvalidArgument, "device name is not valid");
+    Result<DeviceList> list = nextVersionOf(held_list_bytes, issued_at);
+    if (!list.ok()) return list.error();
+    const std::u32string folded = foldedName(name);
+    DeviceEntry* target = nullptr;
+    for (DeviceEntry& entry : list.value().devices) {
+        if (entry.device_id == device_id) {
+            target = &entry;
+        } else if (foldedName(entry.name) == folded) {
+            return makeError(ErrorCode::InvalidArgument, "another device already has this name");
+        }
+    }
+    if (target == nullptr) return makeError(ErrorCode::NotFound, "device is not in the list");
+    if (target->name == name) return makeError(ErrorCode::InvalidArgument, "device already has this name");
+    target->name = std::string(name);
+    return signNewList(list.value(), user_private_key, logger);
+}
+
 }  // namespace ithaca::apssh::identity

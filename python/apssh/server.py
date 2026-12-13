@@ -83,10 +83,15 @@ class ControlServer(_Handle):
         check(lib.apssh_server_next_wake_ms(self.pointer, out))
         return int(out[0])
 
-    def transport_closed(self, reason: str = "network") -> None:
+    def transport_closed(self, reason: str = "network", now_ms: int | None = None) -> None:
         """Transport skoncil. reason: "peer" | "network" | "protocol" (zarizeni porusilo protokol
-        transportu, napr. textova zprava WebSocketu; audit `disconnect` nese `protocol_error`)."""
-        check(lib.apssh_server_transport_closed(self.pointer, text(reason)))
+        transportu, napr. textova zprava WebSocketu; audit `disconnect` nese `protocol_error`).
+        `now_ms` (nepovinny, i u notify / offer_notification / close) da zaznamum logu cas tohoto
+        volani; bez nej nesou cas posledniho volani, ktere cas predalo."""
+        if now_ms is None:
+            check(lib.apssh_server_transport_closed(self.pointer, text(reason)))
+        else:
+            check(lib.apssh_server_transport_closed_at(self.pointer, text(reason), now_ms))
 
     def take_commands(self) -> list:
         return [Command(command) for command in call_json(lib.apssh_server_take_commands, self.pointer)]
@@ -94,21 +99,30 @@ class ControlServer(_Handle):
     def complete(self, command_id: int, command_result: dict, now_ms: int) -> None:
         check(lib.apssh_server_complete(self.pointer, command_id, *json_argument(command_result), now_ms))
 
-    def notify(self, notification: dict) -> None:
+    def notify(self, notification: dict, now_ms: int | None = None) -> None:
         """Oznameni zarizeni (`type` + pole zpravy podle CDDL); jde jen po dokoncenem hello."""
-        check(lib.apssh_server_notify(self.pointer, *json_argument(notification)))
+        if now_ms is None:
+            check(lib.apssh_server_notify(self.pointer, *json_argument(notification)))
+        else:
+            check(lib.apssh_server_notify_at(self.pointer, *json_argument(notification), now_ms))
 
-    def offer_notification(self, notification: dict) -> bool:
+    def offer_notification(self, notification: dict, now_ms: int | None = None) -> bool:
         """Jako notify(), ale oznameni, ktere se pro stav spojeni nehodi (zavreno, pred hello,
         nepatri stavu zarizeni), neni vyjimka: vraci True = odeslano, False = neodeslano.
         Vyjimka jen pro vadne oznameni."""
         out = ffi.new("int32_t*")
-        check(lib.apssh_server_offer_notification(self.pointer, *json_argument(notification), out))
+        if now_ms is None:
+            check(lib.apssh_server_offer_notification(self.pointer, *json_argument(notification), out))
+        else:
+            check(lib.apssh_server_offer_notification_at(self.pointer, *json_argument(notification), now_ms, out))
         return bool(out[0])
 
-    def close(self, reason: str = "shutdown") -> None:
+    def close(self, reason: str = "shutdown", now_ms: int | None = None) -> None:
         """Posle `bye` a ukonci spojeni. reason: "shutdown" | "replaced" | "revoked"."""
-        check(lib.apssh_server_close(self.pointer, text(reason)))
+        if now_ms is None:
+            check(lib.apssh_server_close(self.pointer, text(reason)))
+        else:
+            check(lib.apssh_server_close_at(self.pointer, text(reason), now_ms))
 
     def take_log(self) -> list:
         """Zaznamy logu relay a auditu; `timestamp_us` je cas predany volanim (now_ms * 1000)."""

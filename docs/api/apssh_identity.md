@@ -99,6 +99,14 @@ Dělá jen počítač, který drží uživatelský klíč. `addDeviceToList`:
   `replaced_device_ids`,
 - seznam má nejvýš 64 zařízení.
 
+`removeDeviceFromList(held, device_id, issued_at, user_private_key)` vydá další verzi **bez**
+daného zařízení (odvolání, řez R3; vypuštěné id je v `replaced_device_ids`); poslední zařízení
+odebrat nejde (`InvalidArgument`), neznámé je `NotFound`. `renameDeviceInList(held, device_id,
+name, issued_at, user_private_key)` změní jen jméno jednoho záznamu; jméno musí být platné, jiné
+než dosavadní a nesmí ho (bez rozdílu velikosti písmen) nést jiné zařízení. Obě funkce navazují
+verzí a hashem na držený seznam jako `addDeviceToList` a jejich výsledek projde pravidly přijetí.
+Odvolaný počítač dál zná uživatelský klíč – odvolání mu bere přístup, ne znalost (design R3).
+
 Shoda jmen bez rozdílu velikosti písmen pokrývá ASCII, Latin-1 a Latin Extended-A (čeština a
 většina evropských jazyků); ostatní znaky se porovnávají přesně. Jméno se nenormalizuje (NFC).
 

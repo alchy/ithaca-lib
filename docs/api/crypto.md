@@ -76,7 +76,9 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
   (`sign(message)` → `r‖s`, `signingPublicKey()`) a **dohodový** (`agree(peer_public_key)` → sdílené
   tajemství, `keyAgreementPublicKey()`). Soukromé klíče z portu nikdy nevycházejí.
 - **`crypto::SoftwareDeviceKeys`** – implementace portu s klíči v paměti: `generate()` (náhodné),
-  `fromSeed(seed)` (stejné semeno = stejné klíče), `fromSerialized` / `serializeForTests`.
+  `fromSeed(seed)` (stejné semeno = stejné klíče), `fromSerialized` / `serialize` (64 B obou
+  skalárů pro úložiště klíčů v souboru – profil zařízení; `serializeForTests` je starší jméno
+  téhož).
 
 ### Tvary na drátě
 
@@ -103,8 +105,9 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 
 ### `SoftwareDeviceKeys` – jen testy a milník M1a
 
-Soukromé klíče leží v paměti procesu a dají se vypsat (`serializeForTests`); **není to ochrana
-identity zařízení**. Skutečný čip (Windows TPM / CNG, macOS Secure Enclave) přijde později jako
+Soukromé klíče leží v paměti procesu a dají se vypsat (`serialize`); **není to ochrana
+identity zařízení**. Profil zařízení ([apssh_profile](apssh_profile.md)) je tak ukládá do souboru
+jen pro uživatele, dokud nepřibude čip. Skutečný čip (Windows TPM / CNG, macOS Secure Enclave) přijde později jako
 další implementace téhož portu; kód nad portem se nezmění.
 
 `fromSeed(seed)` odvozuje klíče tak, aby šly zopakovat v jiném jazyce (zlaté vektory): pro čítač

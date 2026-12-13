@@ -33,6 +33,8 @@ je v kořenovém [`../README.md`](../README.md).
 | [api/apssh_control.md](api/apssh_control.md) | `ithaca::apssh_control` (vrstva L5, bez I/O): typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer`, který vydává příkazy a čeká na výsledky; relace mezi zařízeními `DeviceSession` (token nohy, apssh obal, šifrovaný proud, řádné zavření) |
 | [api/apssh_transport.md](api/apssh_transport.md) | `ithaca::apssh_transport` (vrstva L1): port `Link`, vlastní klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner` s opakováním pokusů; místo pro proxy (spike S7) |
 | [api/apssh_connection.md](api/apssh_connection.md) | `ithaca::apssh_connection`: spojení nad skutečnou sítí – `fetchCompat`, `ControlConnection` (řídicí spojení s vláknem, frontou událostí a obnovou po výpadku), `SessionConnection` (relace nad datovou nohou); zkouška živého relay `apssh-probe` |
+| [api/apssh_profile.md](api/apssh_profile.md) | `ithaca::apssh_profile`: profil zařízení na disku – soubory a jejich práva, identita, nastavení, účet se seznamem zařízení, připnutý klíč služby, zámek proti druhému procesu, chování k poškozeným souborům |
+| [api/apssh_device.md](api/apssh_device.md) | `ithaca::apssh_device` (**fasáda L6**): třída `Device` – zařízení s profilem, řídicím spojením a relacemi; registrace, přidání zařízení, seznam, přejmenování a odvolání, události; řádkový program `apssh` (příkazy, návratové kódy) |
 | [api/apssh_c.md](api/apssh_c.md) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`): pravidla rozhraní, seznam funkcí (`apssh_client_*`, `apssh_server_*`, `apssh_session_*`), tvary JSON, čas záznamů logu, sestavení a instalace |
 | [api/apssh_python.md](api/apssh_python.md) | balíček Pythonu `apssh` (cffi nad C API): `apssh.core` (včetně `DeviceSession` a příkladu od `connect` k datům), `apssh.server` – rozhraní pro relay (příkazy a výsledky), kde se hledá sdílená knihovna |
 | [apssh/design.md](apssh/design.md) | `ithaca::apssh`: zadání protokolu apssh – vrstvy L0–L6 (síť, kryptografie, identita, služba, API pro C++ i Python), řezy R1–R8; zdroj pravdy pro projekt apssh |
@@ -63,15 +65,18 @@ po bajtu; nad nimi ploché C API ve sdílené knihovně `apssh` a balíček Pyth
 Naposledy přibyla **síť** (první síťový kód knihovny): sokety `net`, klient TLS v `crypto`
 s ověřením certifikátu úložištěm systému, transport `apssh_transport` (L1: vlastní WebSocket,
 vlákno spojení) a `apssh_connection` (řídicí spojení a relace nad datovou nohou, které se na relay
-připojí samy), vše i v C API 1.2.0 a v balíčku Pythonu. Cesta přes proxy, přímá cesta, SSH
-a fasáda `Client.open` / `connect` zatím nejsou.
+připojí samy), vše i v C API 1.2.0 a v balíčku Pythonu. Naposledy přibyla **fasáda L6**:
+profil zařízení na disku (`apssh_profile`), třída `Device` (`apssh_device`, C API 1.3.0
+`apssh_device_*`, Python `apssh.Device`) a řádkový program `apssh` (`examples/apssh`), který proti
+skutečnému relay provede celý průběh od registrace po relaci. Cesta přes proxy, přímá cesta, SSH
+a služba na pozadí zatím nejsou.
 
 Kde je sestavení ověřené:
 
 | Systém | Překladač | Sestavení | Stav |
 |---|---|---|---|
 | macOS | Apple clang | vše zapnuté (okno, zvuk, MIDI, 3D) | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
-| Windows 11 | MSVC 19.44 (Visual Studio 2022), Ninja | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno: 142 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení) |
+| Windows 11 | MSVC 19.44 (Visual Studio 2022), Ninja | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno: 146 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení, fasáda s profilem a program `apssh`) |
 | Linux (Rocky Linux 10) | GCC 14.4.1, CMake 3.31, Makefiles | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno před přidáním relace mezi zařízeními (`DeviceSession`): 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí). **Síťové komponenty (`net`, TLS, `apssh_transport`, `apssh_connection`) na Linuxu ani macOS zatím nikdo nepřekládal** – pustit `ctest -R "test_net_|test_apssh_transport|test_apssh_network"` |
 
 Okno, zvuk, MIDI a 3D na Windows a na Linuxu ověřené nejsou.
@@ -227,6 +232,8 @@ co který ověřuje, říká stránka komponenty v `api/`. Výběr:
 | `test_net_*` | jen s `ITHACA_LIB_WITH_APSSH`: sokety TCP na `127.0.0.1`, viz [api/net.md](api/net.md) |
 | `test_apssh_transport_*` | transport bez sítě: kodek WebSocketu (RFC 6455), adresa relay, trubka v paměti, vlákno spojení a opakování pokusů |
 | `test_apssh_network_*` | **skutečné TLS a WebSocket na `127.0.0.1`** proti testovacímu serveru `tests/apssh/transport/tls_test_server.py` (jen standardní knihovna Pythonu; bez `python3` testy **selžou**, nepřeskakují se): ověření certifikátu, kódy zavření, meze, řídicí spojení s výpadkem a obnovou, relace dvou zařízení přes datovou nohu; viz [api/apssh_transport.md](api/apssh_transport.md), [api/apssh_connection.md](api/apssh_connection.md) |
+| `test_apssh_connection_*` | spojení nad trubkou v paměti: záruka „stav dřív než událost“ u `ControlConnection` a `SessionConnection` |
+| `test_apssh_profile_*`, `test_apssh_device_*` | profil zařízení (soubory, práva, zámek, poškození, pravidla přijetí seznamu, připnutí klíče služby) a fasáda bez sítě; píší jen do dočasných složek. Celý průběh dvou zařízení a program `apssh` zkouší `test_apssh_python` (`test_device.py`) |
 | `test_apssh_c_api` | ploché C API proti sdílené knihovně `apssh`: hlavička v čistém C, chyby místo výjimek, NULL, paměť, viz [api/apssh_c.md](api/apssh_c.md) |
 | `test_apssh_python` | balíček Pythonu `apssh` (potřebuje `cffi`, jinak se přeskočí): toky registrace, přidání zařízení a spojení přes API Pythonu proti vektorům, shoda seznamu funkcí C API a Pythonu, události logu, viz [api/apssh_python.md](api/apssh_python.md) |
 | `test_codemap` | generátor mapy kódu a lint (`tools/tests/test_codemap.py`): stejné pořadí a oddělovače cest na všech systémech, kontrola `--check` nezávislá na koncích řádků a jménu složky |

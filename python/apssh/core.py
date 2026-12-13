@@ -22,6 +22,8 @@ from . import _native
 from ._native import Record, call_bytes, call_json, call_text, check, data, ffi, json_argument, lib, text
 
 API_VERSION = int(lib.apssh_api_version())
+# Nejvetsi zprava WebSocketu datove nohy, kterou relay prijme (DeviceSession.take_output(max_bytes)).
+MAX_LEG_MESSAGE_SIZE = 65536
 
 
 class _Handle:
@@ -166,12 +168,20 @@ class ControlClient(_Handle):
         check(lib.apssh_client_next_wake_ms(self.pointer, out))
         return int(out[0])
 
-    def transport_closed(self, reason: str = "network") -> None:
-        """Transport skoncil. reason: "peer" | "network" | "protocol" (poruseni protokolu transportu)."""
-        check(lib.apssh_client_transport_closed(self.pointer, text(reason)))
+    def transport_closed(self, reason: str = "network", now_ms: int | None = None) -> None:
+        """Transport skoncil. reason: "peer" | "network" | "protocol" (poruseni protokolu transportu).
+        `now_ms` (nepovinny) da zaznamum logu cas tohoto volani; bez nej nesou cas posledniho volani s casem."""
+        if now_ms is None:
+            check(lib.apssh_client_transport_closed(self.pointer, text(reason)))
+        else:
+            check(lib.apssh_client_transport_closed_at(self.pointer, text(reason), now_ms))
 
-    def close(self) -> None:
-        check(lib.apssh_client_close(self.pointer))
+    def close(self, now_ms: int | None = None) -> None:
+        """Posle bye (shutdown) a automat zavre. `now_ms` jako u transport_closed()."""
+        if now_ms is None:
+            check(lib.apssh_client_close(self.pointer))
+        else:
+            check(lib.apssh_client_close_at(self.pointer, now_ms))
 
     def take_events(self) -> list:
         return call_json(lib.apssh_client_take_events, self.pointer)
@@ -233,6 +243,15 @@ class ControlClient(_Handle):
         check(lib.apssh_client_open_session(self.pointer, *json_argument(event), now_ms, out))
         return DeviceSession._adopt(out[0], self._keys)
 
+    def revoke_device(self, device_id: bytes, now_ms: int) -> None:
+        """Odvola zarizeni uctu: nova verze seznamu bez nej (udalost device_list_changed) a nove hello.
+        Jen pocitac, ktery drzi uzivatelsky klic; odvolany pocitac klic dal zna (design R3)."""
+        check(lib.apssh_client_revoke_device(self.pointer, *data(device_id), now_ms))
+
+    def rename_device(self, device_id: bytes, name: str, now_ms: int) -> None:
+        """Nove jmeno zarizeni v seznamu (nova verze seznamu a nove hello)."""
+        check(lib.apssh_client_rename_device(self.pointer, *data(device_id), text(name), now_ms))
+
     def accept_peer_device_list(self, signed_device_list: bytes, now_ms: int) -> None:
         """Seznam, ktery relace prijala od protejsku (udalost relace `device_list_changed`)."""
         check(lib.apssh_client_accept_peer_device_list(self.pointer, *data(signed_device_list), now_ms))
@@ -265,7 +284,11 @@ class DeviceSession(_Handle):
     def receive(self, received: bytes, now_ms: int) -> None:
         check(lib.apssh_session_receive(self.pointer, *data(received), now_ms))
 
-    def take_output(self) -> bytes:
+    def take_output(self, max_bytes: int = 0) -> bytes:
+        """Bajty do nohy. `max_bytes` > 0 = nejvys tolik bajtu (zbytek pristim volanim); token vzdy cely
+        a samotny. Kdo vede nohu sam, vola s MAX_LEG_MESSAGE_SIZE: relay bere zpravy nejvys 64 KiB."""
+        if max_bytes:
+            return call_bytes(lib.apssh_session_take_output_limited, self.pointer, max_bytes)
         return call_bytes(lib.apssh_session_take_output, self.pointer)
 
     def tick(self, now_ms: int) -> None:
@@ -276,9 +299,13 @@ class DeviceSession(_Handle):
         check(lib.apssh_session_next_wake_ms(self.pointer, out))
         return int(out[0])
 
-    def transport_closed(self, reason: str = "network") -> None:
-        """Noha skoncila. reason: "peer" | "network" | "protocol" | "token_invalid" | "pair_timeout"."""
-        check(lib.apssh_session_transport_closed(self.pointer, text(reason)))
+    def transport_closed(self, reason: str = "network", now_ms: int | None = None) -> None:
+        """Noha skoncila. reason: "peer" | "network" | "protocol" | "token_invalid" | "pair_timeout".
+        `now_ms` (nepovinny) da zaznamum logu cas tohoto volani."""
+        if now_ms is None:
+            check(lib.apssh_session_transport_closed(self.pointer, text(reason)))
+        else:
+            check(lib.apssh_session_transport_closed_at(self.pointer, text(reason), now_ms))
 
     def send(self, payload: bytes) -> None:
         check(lib.apssh_session_send(self.pointer, *data(payload)))
@@ -286,8 +313,12 @@ class DeviceSession(_Handle):
     def take_received(self) -> bytes:
         return call_bytes(lib.apssh_session_take_received, self.pointer)
 
-    def close(self) -> None:
-        check(lib.apssh_session_close(self.pointer))
+    def close(self, now_ms: int | None = None) -> None:
+        """Radne zavreni. `now_ms` (nepovinny) da zaznamum logu cas tohoto volani."""
+        if now_ms is None:
+            check(lib.apssh_session_close(self.pointer))
+        else:
+            check(lib.apssh_session_close_at(self.pointer, now_ms))
 
     def take_events(self) -> list:
         return call_json(lib.apssh_session_take_events, self.pointer)
@@ -398,6 +429,14 @@ class Connection(_Handle):
 
     def accept_peer_device_list(self, signed_device_list: bytes) -> None:
         check(lib.apssh_connection_accept_peer_device_list(self.pointer, *data(signed_device_list)))
+
+    def revoke_device(self, device_id: bytes) -> None:
+        """Odvola zarizeni uctu (ControlClient.revoke_device)."""
+        check(lib.apssh_connection_revoke_device(self.pointer, *data(device_id)))
+
+    def rename_device(self, device_id: bytes, name: str) -> None:
+        """Nove jmeno zarizeni v seznamu (ControlClient.rename_device)."""
+        check(lib.apssh_connection_rename_device(self.pointer, *data(device_id), text(name)))
 
     def open_session(self, event: dict) -> "SessionConnection":
         """Relace nad datovou nohou z udalosti `connect_accepted` (volajici) nebo

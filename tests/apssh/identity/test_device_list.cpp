@@ -469,6 +469,80 @@ TEST_CASE("pridani zarizeni: overeni podpisu dohodoveho klice, nahrazeni podle j
     }
 }
 
+TEST_CASE("odvolani a prejmenovani zarizeni: nova verze navazuje na drzenou a projde pravidly prijeti") {
+    const Fixture fixture;
+    const std::vector<uint8_t> held = fixture.listBytes(2);
+    const DeviceList before = parseDeviceList(held).value();
+    REQUIRE(before.devices.size() == 2);
+    const DeviceEntry& kept = before.devices[0];
+    const DeviceEntry& other = before.devices[1];
+    const uint64_t now = 1797300000;
+    const auto same = [](const DeviceEntry& left, const DeviceEntry& right) {
+        return left.name == right.name && left.added_at == right.added_at && left.device_id == right.device_id &&
+               left.signing_key == right.signing_key && left.device_class == right.device_class &&
+               left.key_agreement_key == right.key_agreement_key && left.key_agreement_signature == right.key_agreement_signature;
+    };
+
+    SUBCASE("odvolani: zarizeni v nove verzi chybi, ostatni zaznamy jsou beze zmeny") {
+        const Result<SignedListResult> result = removeDeviceFromList(held, other.device_id, now, fixture.user_private_key);
+        REQUIRE_MESSAGE(result.ok(), errorText(result.error()));
+        const DeviceList list = parseDeviceList(result.value().list_bytes).value();
+        CHECK(list.version == before.version + 1);
+        CHECK(list.issued_at == now);
+        CHECK(list.previous_list_hash == deviceListHash(held).value());
+        REQUIRE(list.devices.size() == 1);
+        CHECK(same(list.devices[0], kept));
+        CHECK(result.value().device_count == 1);
+        REQUIRE(result.value().replaced_device_ids.size() == 1);
+        CHECK(result.value().replaced_device_ids[0] == other.device_id);
+        CHECK(verdictOf(fixture, result.value().signed_device_list, held) == ListVerdict::Accepted);
+
+        // Jedine zarizeni odvolat nejde (seznam nesmi byt prazdny).
+        const Result<SignedListResult> last = removeDeviceFromList(result.value().list_bytes, kept.device_id, now, fixture.user_private_key);
+        CHECK(last.error().code == ErrorCode::InvalidArgument);
+    }
+    SUBCASE("odvolani: nezname zarizeni a neplatny drzeny seznam") {
+        DeviceId unknown{};
+        unknown.fill(0x5a);
+        CHECK(removeDeviceFromList(held, unknown, now, fixture.user_private_key).error().code == ErrorCode::NotFound);
+        CHECK(removeDeviceFromList(apssh_test::bytesOf("not a list"), other.device_id, now, fixture.user_private_key).error().code ==
+              ErrorCode::InvalidArgument);
+    }
+    SUBCASE("prejmenovani: meni se jen jmeno jednoho zaznamu") {
+        const Result<SignedListResult> result = renameDeviceInList(held, other.device_id, "Nove jmeno", now, fixture.user_private_key);
+        REQUIRE_MESSAGE(result.ok(), errorText(result.error()));
+        const DeviceList list = parseDeviceList(result.value().list_bytes).value();
+        CHECK(list.version == before.version + 1);
+        CHECK(list.previous_list_hash == deviceListHash(held).value());
+        REQUIRE(list.devices.size() == 2);
+        CHECK(result.value().replaced_device_ids.empty());
+        for (const DeviceEntry& entry : list.devices) {
+            if (entry.device_id == other.device_id) {
+                CHECK(entry.name == "Nove jmeno");
+                CHECK(entry.added_at == other.added_at);
+                CHECK(entry.signing_key == other.signing_key);
+                CHECK(entry.key_agreement_key == other.key_agreement_key);
+            } else {
+                CHECK(same(entry, kept));
+            }
+        }
+        CHECK(verdictOf(fixture, result.value().signed_device_list, held) == ListVerdict::Accepted);
+    }
+    SUBCASE("prejmenovani: neplatne, stejne nebo obsazene jmeno; nezname zarizeni") {
+        const auto codeOf = [&](const DeviceId& id, const std::string& name) {
+            return renameDeviceInList(held, id, name, now, fixture.user_private_key).error().code;
+        };
+        CHECK(codeOf(other.device_id, "") == ErrorCode::InvalidArgument);
+        CHECK(codeOf(other.device_id, std::string(65, 'x')) == ErrorCode::InvalidArgument);
+        CHECK(codeOf(other.device_id, "a\nb") == ErrorCode::InvalidArgument);
+        CHECK(codeOf(other.device_id, other.name) == ErrorCode::InvalidArgument);
+        CHECK(codeOf(other.device_id, kept.name) == ErrorCode::InvalidArgument);      // jmeno nese jine zarizeni
+        DeviceId unknown{};
+        unknown.fill(0x5a);
+        CHECK(codeOf(unknown, "Nove jmeno") == ErrorCode::NotFound);
+    }
+}
+
 TEST_CASE("jmena vyctu") {
     CHECK(std::string(listVerdictName(ListVerdict::Accepted)) == "accepted");
     CHECK(std::string(listVerdictName(ListVerdict::BrokenChain)) == "broken_chain");

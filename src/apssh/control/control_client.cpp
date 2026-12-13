@@ -193,6 +193,43 @@ Status ControlClient::sendHello(uint64_t now_ms) {
     return doSendHello(now_ms);
 }
 
+// ---- Zmena seznamu zarizeni --------------------------------------------------------------------------
+
+// Novou verzi seznamu prijme jako drzenou a posle ji relay v `hello`.
+Status ControlClient::publishList(const Result<identity::SignedListResult>& list, uint64_t now_ms) {
+    if (!list.ok()) return list.error();
+    if (!adoptList(list.value().signed_device_list, identity::ListSource::Local)) {
+        return makeError(ErrorCode::Internal, "the newly signed device list was not accepted");
+    }
+    emit(DeviceListChanged{keeper_->signedList(), keeper_->list().version});
+    return doSendHello(now_ms);
+}
+
+Status ControlClient::revokeDevice(const DeviceId& device_id, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    if (hello_outstanding_) return wrongState("hello is already on its way");
+    if (device_id == deviceId()) return wrongState("a device cannot revoke itself");
+    const Result<crypto::SecretBytes> user_key = userPrivateKey();
+    if (!user_key.ok()) return user_key.error();
+    return publishList(identity::removeDeviceFromList(keeper_->listBytes(), device_id, now_ms / 1000, user_key.value().view(),
+                                                      config_.logger),
+                       now_ms);
+}
+
+Status ControlClient::renameDevice(const DeviceId& device_id, std::string_view name, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    if (hello_outstanding_) return wrongState("hello is already on its way");
+    const Result<crypto::SecretBytes> user_key = userPrivateKey();
+    if (!user_key.ok()) return user_key.error();
+    const Result<identity::SignedListResult> list =
+        identity::renameDeviceInList(keeper_->listBytes(), device_id, name, now_ms / 1000, user_key.value().view(), config_.logger);
+    if (!list.ok()) return list.error();
+    if (device_id == deviceId()) config_.device_info.device_name = std::string(name);
+    return publishList(list, now_ms);
+}
+
 // ---- Transport -------------------------------------------------------------------------------------
 
 Status ControlClient::receive(ByteView bytes, uint64_t now_ms) {
@@ -260,6 +297,16 @@ void ControlClient::transportClosed(CloseReason reason) {
 }
 
 void ControlClient::close() { finish(CloseReason::Local, ByeReason::Shutdown); }
+
+void ControlClient::transportClosed(CloseReason reason, uint64_t now_ms) {
+    (void)now_ms;
+    transportClosed(reason);
+}
+
+void ControlClient::close(uint64_t now_ms) {
+    (void)now_ms;
+    close();
+}
 
 // ---- Prijem zprav ----------------------------------------------------------------------------------
 

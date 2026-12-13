@@ -6,133 +6,142 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_file_handle_h["<b>file_handle.h</b><br/>IFileHandle<br/>readAt()<br/>size()<br/>openFileHandle()<br/>replaceFile()<br/>SequentialReader<br/>read()"]:::c37
-        n_include_ithaca_io_file_writer_h["<b>file_writer.h</b><br/>IFileWriter<br/>write()<br/>writeAt()<br/>size()<br/>readBack()<br/>commit()<br/>abandon()<br/>openFileWriter()"]:::c37
-        n_include_ithaca_io_flat_json_h["<b>flat_json.h</b><br/>FlatJson<br/>parse()<br/>load()<br/>i()<br/>f()<br/>b()<br/>FlatJsonWriter<br/>str()<br/>… +4"]:::c37
-        n_include_ithaca_io_hash_h["<b>hash.h</b><br/>hashHex()<br/>hashBytes()<br/>crcOfHandle()<br/>hashFile()<br/>canonicalNumber()<br/>canonicalJson()<br/>hashJson()"]:::c37
-        n_include_ithaca_io_image_h["<b>image.h</b><br/>bytesPerPixel()<br/>Image<br/>valid()<br/>makeImage()<br/>decodeImage()<br/>loadImage()<br/>encodePng()<br/>savePng()"]:::c37
-        n_include_ithaca_io_json_file_h["<b>json_file.h</b><br/>parseJson()<br/>dumpJson()<br/>readJson()<br/>writeJson()<br/>binaryJsonCodecName()<br/>binaryJsonExtension()<br/>binaryJsonCodecFromPath()<br/>encodeBinaryJson()<br/>… +2"]:::c37
-        n_include_ithaca_io_layered_config_h["<b>layered_config.h</b><br/>configLayerName()<br/>configEnvName()<br/>LayeredConfig<br/>setDefault()<br/>loadDefaults()<br/>loadUser()<br/>setUser()<br/>setOverride()<br/>… +9"]:::c37
-        n_include_ithaca_io_mem_vfs_h["<b>mem_vfs.h</b><br/>MemVfs<br/>addDir()<br/>addFile()<br/>file()<br/>text()<br/>setCommitHook()<br/>commitLog()<br/>stat()<br/>… +16"]:::c37
-        n_include_ithaca_io_native_vfs_h["<b>native_vfs.h</b><br/>nativeVfs()"]:::c37
-        n_include_ithaca_io_ndarray_h["<b>ndarray.h</b><br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>dtypeOf()<br/>NdArray<br/>elementCount()<br/>consistent()<br/>makeArray()<br/>… +5"]:::c37
-        n_include_ithaca_io_prefs_h["<b>prefs.h</b><br/>AppPrefs<br/>writePrefs()<br/>RecentList<br/>push()<br/>read()<br/>write()<br/>prefsFile()<br/>loadPrefsFile()<br/>… +1"]:::c37
-        n_include_ithaca_io_vfs_h["<b>vfs.h</b><br/>Stat<br/>DirEntry<br/>Vfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>… +13"]:::c37
-        n_include_ithaca_io_work_dir_h["<b>work_dir.h</b><br/>isValidWorkName()<br/>isWorkDir()<br/>clearWorkDir()"]:::c37
-        n_src_io_file_handle_cpp["<b>file_handle.cpp</b><br/>lastErrorText()<br/>text()<br/>Win32FileHandle<br/>readAt()<br/>PosixFileHandle<br/>setError()<br/>openFileHandle()<br/>replaceFile()"]:::c37
-        n_src_io_file_writer_cpp["<b>file_writer.cpp</b><br/>NativeWriter<br/>open()<br/>write()<br/>writeAt()<br/>readBack()<br/>commit()<br/>abandon()<br/>closeOutput()<br/>… +1"]:::c37
-        n_src_io_flat_json_cpp["<b>flat_json.cpp</b><br/>appendUtf8()<br/>readHex4()<br/>decodeEscape()<br/>FlatJson::parse()<br/>FlatJson::load()<br/>parse()<br/>FlatJson::str()<br/>FlatJson::i()<br/>… +7"]:::c37
-        n_src_io_hash_cpp["<b>hash.cpp</b><br/>scientificDigits()<br/>parseScientific()<br/>quoted()<br/>Json()<br/>appendNewline()<br/>appendCanonical()<br/>hashHex()<br/>crcOfHandle()<br/>… +4"]:::c37
-        n_src_io_image_stb_cpp["<b>image_stb.cpp</b><br/>appendToVector()<br/>makeImage()<br/>decodeImage()<br/>loadImage()<br/>encodePng()<br/>savePng()<br/>writeAll()"]:::c37
-        n_src_io_json_file_cpp["<b>json_file.cpp</b><br/>WriterOutput<br/>write_character()<br/>write_characters()<br/>flush()<br/>VectorOutput<br/>okStatus()<br/>parseJson()<br/>dumpJson()<br/>… +10"]:::c37
-        n_src_io_layered_config_cpp["<b>layered_config.cpp</b><br/>parseInt()<br/>writeValue()<br/>dashed()<br/>configLayerName()<br/>configEnvName()<br/>LayeredConfig::loadDefaults()<br/>okStatus()<br/>LayeredConfig::loadUser()<br/>… +11"]:::c37
-        n_src_io_msgpack_reader_cpp["<b>msgpack_reader.cpp</b><br/>Input<br/>read()<br/>readUnsigned()<br/>readValue()<br/>readString()<br/>okStatus()<br/>readBinary()<br/>readExtension()<br/>… +4"]:::c37
-        n_src_io_native_vfs_cpp["<b>native_vfs.cpp</b><br/>modificationTime()<br/>NativeVfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>remove()<br/>… +7"]:::c37
-        n_src_io_ndarray_cpp["<b>ndarray.cpp</b><br/>DTypeInfo<br/>elementCountChecked()<br/>readArrayHeader()<br/>okStatus()<br/>checkDataSize()<br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>… +5"]:::c37
-        n_src_io_prefs_cpp["<b>prefs.cpp</b><br/>readPrefs()<br/>writePrefs()<br/>RecentList::push()<br/>RecentList::read()<br/>RecentList::write()<br/>loadPrefsFile()<br/>savePrefsFile()"]:::c37
-        n_src_io_vfs_cpp["<b>vfs.cpp</b><br/>stem()<br/>lowerExt()<br/>readAll()<br/>bytes()<br/>readText()<br/>std::string()<br/>writeAll()<br/>okStatus()<br/>… +1"]:::c37
-        n_src_io_work_dir_cpp["<b>work_dir.cpp</b><br/>clearFolder()<br/>isValidWorkName()<br/>workDirPath()<br/>prepareWorkDir()<br/>isWorkDir()<br/>clearWorkDir()"]:::c37
+        n_include_ithaca_io_file_handle_h["<b>file_handle.h</b><br/>IFileHandle<br/>readAt()<br/>size()<br/>openFileHandle()<br/>replaceFile()<br/>SequentialReader<br/>read()"]:::c41
+        n_include_ithaca_io_file_writer_h["<b>file_writer.h</b><br/>IFileWriter<br/>write()<br/>writeAt()<br/>size()<br/>readBack()<br/>commit()<br/>abandon()<br/>openFileWriter()"]:::c41
+        n_include_ithaca_io_flat_json_h["<b>flat_json.h</b><br/>FlatJson<br/>parse()<br/>load()<br/>i()<br/>f()<br/>b()<br/>FlatJsonWriter<br/>str()<br/>… +4"]:::c41
+        n_include_ithaca_io_hash_h["<b>hash.h</b><br/>hashHex()<br/>hashBytes()<br/>crcOfHandle()<br/>hashFile()<br/>canonicalNumber()<br/>canonicalJson()<br/>hashJson()"]:::c41
+        n_include_ithaca_io_image_h["<b>image.h</b><br/>bytesPerPixel()<br/>Image<br/>valid()<br/>makeImage()<br/>decodeImage()<br/>loadImage()<br/>encodePng()<br/>savePng()"]:::c41
+        n_include_ithaca_io_json_file_h["<b>json_file.h</b><br/>parseJson()<br/>dumpJson()<br/>readJson()<br/>writeJson()<br/>binaryJsonCodecName()<br/>binaryJsonExtension()<br/>binaryJsonCodecFromPath()<br/>encodeBinaryJson()<br/>… +2"]:::c41
+        n_include_ithaca_io_layered_config_h["<b>layered_config.h</b><br/>configLayerName()<br/>configEnvName()<br/>LayeredConfig<br/>setDefault()<br/>loadDefaults()<br/>loadUser()<br/>setUser()<br/>setOverride()<br/>… +9"]:::c41
+        n_include_ithaca_io_mem_vfs_h["<b>mem_vfs.h</b><br/>MemVfs<br/>addDir()<br/>addFile()<br/>file()<br/>text()<br/>setCommitHook()<br/>commitLog()<br/>stat()<br/>… +16"]:::c41
+        n_include_ithaca_io_native_vfs_h["<b>native_vfs.h</b><br/>nativeVfs()"]:::c41
+        n_include_ithaca_io_ndarray_h["<b>ndarray.h</b><br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>dtypeOf()<br/>NdArray<br/>elementCount()<br/>consistent()<br/>makeArray()<br/>… +5"]:::c41
+        n_include_ithaca_io_prefs_h["<b>prefs.h</b><br/>AppPrefs<br/>writePrefs()<br/>RecentList<br/>push()<br/>read()<br/>write()<br/>prefsFile()<br/>loadPrefsFile()<br/>… +1"]:::c41
+        n_include_ithaca_io_private_file_h["<b>private_file.h</b><br/>writePrivateFile()<br/>isPrivateFile()<br/>FileLock<br/>acquire()"]:::c41
+        n_include_ithaca_io_vfs_h["<b>vfs.h</b><br/>Stat<br/>DirEntry<br/>Vfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>… +13"]:::c41
+        n_include_ithaca_io_work_dir_h["<b>work_dir.h</b><br/>isValidWorkName()<br/>isWorkDir()<br/>clearWorkDir()"]:::c41
+        n_src_io_file_handle_cpp["<b>file_handle.cpp</b><br/>lastErrorText()<br/>text()<br/>Win32FileHandle<br/>readAt()<br/>PosixFileHandle<br/>setError()<br/>openFileHandle()<br/>replaceFile()"]:::c41
+        n_src_io_file_writer_cpp["<b>file_writer.cpp</b><br/>NativeWriter<br/>open()<br/>write()<br/>writeAt()<br/>readBack()<br/>commit()<br/>abandon()<br/>closeOutput()<br/>… +1"]:::c41
+        n_src_io_flat_json_cpp["<b>flat_json.cpp</b><br/>appendUtf8()<br/>readHex4()<br/>decodeEscape()<br/>FlatJson::parse()<br/>FlatJson::load()<br/>parse()<br/>FlatJson::str()<br/>FlatJson::i()<br/>… +7"]:::c41
+        n_src_io_hash_cpp["<b>hash.cpp</b><br/>scientificDigits()<br/>parseScientific()<br/>quoted()<br/>Json()<br/>appendNewline()<br/>appendCanonical()<br/>hashHex()<br/>crcOfHandle()<br/>… +4"]:::c41
+        n_src_io_image_stb_cpp["<b>image_stb.cpp</b><br/>appendToVector()<br/>makeImage()<br/>decodeImage()<br/>loadImage()<br/>encodePng()<br/>savePng()<br/>writeAll()"]:::c41
+        n_src_io_json_file_cpp["<b>json_file.cpp</b><br/>WriterOutput<br/>write_character()<br/>write_characters()<br/>flush()<br/>VectorOutput<br/>okStatus()<br/>parseJson()<br/>dumpJson()<br/>… +10"]:::c41
+        n_src_io_layered_config_cpp["<b>layered_config.cpp</b><br/>parseInt()<br/>writeValue()<br/>dashed()<br/>configLayerName()<br/>configEnvName()<br/>LayeredConfig::loadDefaults()<br/>okStatus()<br/>LayeredConfig::loadUser()<br/>… +11"]:::c41
+        n_src_io_msgpack_reader_cpp["<b>msgpack_reader.cpp</b><br/>Input<br/>read()<br/>readUnsigned()<br/>readValue()<br/>readString()<br/>okStatus()<br/>readBinary()<br/>readExtension()<br/>… +4"]:::c41
+        n_src_io_native_vfs_cpp["<b>native_vfs.cpp</b><br/>modificationTime()<br/>NativeVfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>remove()<br/>… +7"]:::c41
+        n_src_io_ndarray_cpp["<b>ndarray.cpp</b><br/>DTypeInfo<br/>elementCountChecked()<br/>readArrayHeader()<br/>okStatus()<br/>checkDataSize()<br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>… +5"]:::c41
+        n_src_io_prefs_cpp["<b>prefs.cpp</b><br/>readPrefs()<br/>writePrefs()<br/>RecentList::push()<br/>RecentList::read()<br/>RecentList::write()<br/>loadPrefsFile()<br/>savePrefsFile()"]:::c41
+        n_src_io_private_file_cpp["<b>private_file.cpp</b><br/>removeQuietly()<br/>currentUserSid()<br/>writePrivateFile()<br/>acl_storage()<br/>okStatus()<br/>isPrivateFile()<br/>FileLock::acquire()<br/>lock()"]:::c41
+        n_src_io_vfs_cpp["<b>vfs.cpp</b><br/>stem()<br/>lowerExt()<br/>readAll()<br/>bytes()<br/>readText()<br/>std::string()<br/>writeAll()<br/>okStatus()<br/>… +1"]:::c41
+        n_src_io_work_dir_cpp["<b>work_dir.cpp</b><br/>clearFolder()<br/>isValidWorkName()<br/>workDirPath()<br/>prepareWorkDir()<br/>isWorkDir()<br/>clearWorkDir()"]:::c41
     end
     subgraph n_sg_apssh_tests["apssh-tests"]
         n_tests_apssh_support_apssh_test_util_h["apssh_test_util.h"]:::c2
     end
+    subgraph n_sg_apssh_profile["apssh_profile"]
+        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c17
+    end
+    subgraph n_sg_apssh_profile_tests["apssh_profile-tests"]
+        n_tests_apssh_profile_test_profile_cpp["test_profile.cpp"]:::c18
+    end
     subgraph n_sg_artifact["artifact"]
-        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c19
-        n_include_ithaca_artifact_inspect_h["inspect.h"]:::c19
-        n_src_artifact_artifact_cpp["artifact.cpp"]:::c19
-        n_src_artifact_inspect_cpp["inspect.cpp"]:::c19
+        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c23
+        n_include_ithaca_artifact_inspect_h["inspect.h"]:::c23
+        n_src_artifact_artifact_cpp["artifact.cpp"]:::c23
+        n_src_artifact_inspect_cpp["inspect.cpp"]:::c23
     end
     subgraph n_sg_artifact_tests["artifact-tests"]
-        n_tests_artifact_bench_codecs_cpp["bench_codecs.cpp"]:::c22
-        n_tests_artifact_cross_peer_cpp["cross_peer.cpp"]:::c22
-        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c22
-        n_tests_artifact_fixture_set_h["fixture_set.h"]:::c22
-        n_tests_artifact_make_fixtures_cpp["make_fixtures.cpp"]:::c22
-        n_tests_artifact_test_concurrency_cpp["test_concurrency.cpp"]:::c22
-        n_tests_artifact_test_fixtures_cpp["test_fixtures.cpp"]:::c22
-        n_tests_artifact_test_header_cpp["test_header.cpp"]:::c22
-        n_tests_artifact_test_inspect_cpp["test_inspect.cpp"]:::c22
-        n_tests_artifact_test_large_cpp["test_large.cpp"]:::c22
-        n_tests_artifact_test_throttled_writer_cpp["test_throttled_writer.cpp"]:::c22
-        n_tests_artifact_test_watcher_cpp["test_watcher.cpp"]:::c22
-        n_tests_artifact_test_write_cpp["test_write.cpp"]:::c22
+        n_tests_artifact_bench_codecs_cpp["bench_codecs.cpp"]:::c26
+        n_tests_artifact_cross_peer_cpp["cross_peer.cpp"]:::c26
+        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c26
+        n_tests_artifact_fixture_set_h["fixture_set.h"]:::c26
+        n_tests_artifact_make_fixtures_cpp["make_fixtures.cpp"]:::c26
+        n_tests_artifact_test_concurrency_cpp["test_concurrency.cpp"]:::c26
+        n_tests_artifact_test_fixtures_cpp["test_fixtures.cpp"]:::c26
+        n_tests_artifact_test_header_cpp["test_header.cpp"]:::c26
+        n_tests_artifact_test_inspect_cpp["test_inspect.cpp"]:::c26
+        n_tests_artifact_test_large_cpp["test_large.cpp"]:::c26
+        n_tests_artifact_test_throttled_writer_cpp["test_throttled_writer.cpp"]:::c26
+        n_tests_artifact_test_watcher_cpp["test_watcher.cpp"]:::c26
+        n_tests_artifact_test_write_cpp["test_write.cpp"]:::c26
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c28
+        n_include_ithaca_core_result_h["result.h"]:::c32
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_3d_main_cpp["main.cpp"]:::c32
-        n_examples_hello_gui_main_cpp["main.cpp"]:::c32
-        n_examples_hello_steps_main_cpp["main.cpp"]:::c32
-        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c32
+        n_examples_hello_3d_main_cpp["main.cpp"]:::c36
+        n_examples_hello_gui_main_cpp["main.cpp"]:::c36
+        n_examples_hello_steps_main_cpp["main.cpp"]:::c36
+        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c36
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c33
-        n_include_ithaca_gui_images_h["images.h"]:::c33
-        n_src_gui_app_host_cpp["app_host.cpp"]:::c33
-        n_src_gui_images_cpp["images.cpp"]:::c33
-        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c33
+        n_include_ithaca_gui_app_h["app.h"]:::c37
+        n_include_ithaca_gui_images_h["images.h"]:::c37
+        n_src_gui_app_host_cpp["app_host.cpp"]:::c37
+        n_src_gui_images_cpp["images.cpp"]:::c37
+        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c37
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c34
-        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c34
-        n_tests_gui_test_images_cpp["test_images.cpp"]:::c34
-        n_tests_gui_test_window_cpp["test_window.cpp"]:::c34
+        n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c38
+        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c38
+        n_tests_gui_test_images_cpp["test_images.cpp"]:::c38
+        n_tests_gui_test_window_cpp["test_window.cpp"]:::c38
     end
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_io_cpp["example_io.cpp"]:::c38
-        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c38
-        n_tests_io_test_file_handle_cpp["test_file_handle.cpp"]:::c38
-        n_tests_io_test_flat_json_cpp["test_flat_json.cpp"]:::c38
-        n_tests_io_test_hash_cpp["test_hash.cpp"]:::c38
-        n_tests_io_test_image_cpp["test_image.cpp"]:::c38
-        n_tests_io_test_json_cpp["test_json.cpp"]:::c38
-        n_tests_io_test_layered_config_cpp["test_layered_config.cpp"]:::c38
-        n_tests_io_test_msgpack_reader_cpp["test_msgpack_reader.cpp"]:::c38
-        n_tests_io_test_prefs_cpp["test_prefs.cpp"]:::c38
-        n_tests_io_test_vfs_cpp["test_vfs.cpp"]:::c38
-        n_tests_io_test_work_dir_cpp["test_work_dir.cpp"]:::c38
+        n_tests_io_example_io_cpp["example_io.cpp"]:::c42
+        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c42
+        n_tests_io_test_file_handle_cpp["test_file_handle.cpp"]:::c42
+        n_tests_io_test_flat_json_cpp["test_flat_json.cpp"]:::c42
+        n_tests_io_test_hash_cpp["test_hash.cpp"]:::c42
+        n_tests_io_test_image_cpp["test_image.cpp"]:::c42
+        n_tests_io_test_json_cpp["test_json.cpp"]:::c42
+        n_tests_io_test_layered_config_cpp["test_layered_config.cpp"]:::c42
+        n_tests_io_test_msgpack_reader_cpp["test_msgpack_reader.cpp"]:::c42
+        n_tests_io_test_prefs_cpp["test_prefs.cpp"]:::c42
+        n_tests_io_test_private_file_cpp["test_private_file.cpp"]:::c42
+        n_tests_io_test_vfs_cpp["test_vfs.cpp"]:::c42
+        n_tests_io_test_work_dir_cpp["test_work_dir.cpp"]:::c42
     end
     subgraph n_sg_render_tests["render-tests"]
-        n_tests_render_example_render_cpp["example_render.cpp"]:::c53
-        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c53
+        n_tests_render_example_render_cpp["example_render.cpp"]:::c57
+        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c57
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c54
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c58
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c57
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c61
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c58
+        n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c62
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c62
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c62
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c62
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c66
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c66
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c66
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c66
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c70
     end
     subgraph n_sg_view3d_tests["view3d-tests"]
-        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c67
+        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c71
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c70
-        n_include_ithaca_workflow_cli_h["cli.h"]:::c70
-        n_include_ithaca_workflow_session_h["session.h"]:::c70
-        n_include_ithaca_workflow_state_h["state.h"]:::c70
-        n_include_ithaca_workflow_step_h["step.h"]:::c70
-        n_src_workflow_cli_cpp["cli.cpp"]:::c70
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c74
+        n_include_ithaca_workflow_cli_h["cli.h"]:::c74
+        n_include_ithaca_workflow_session_h["session.h"]:::c74
+        n_include_ithaca_workflow_state_h["state.h"]:::c74
+        n_include_ithaca_workflow_step_h["step.h"]:::c74
+        n_src_workflow_cli_cpp["cli.cpp"]:::c74
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c71
-        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c71
-        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c71
-        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c71
-        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c71
-        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c71
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c71
+        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c75
+        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c75
+        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c75
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c75
+        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c75
+        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c75
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c75
     end
     n_examples_hello_3d_main_cpp --> n_include_ithaca_io_image_h
     n_examples_hello_gui_main_cpp --> n_include_ithaca_io_image_h
@@ -165,6 +174,7 @@ flowchart LR
     n_include_ithaca_io_prefs_h --> n_include_ithaca_io_flat_json_h
     n_include_ithaca_io_prefs_h --> n_include_ithaca_io_vfs_h
     n_include_ithaca_io_prefs_h --> n_include_ithaca_util_config_dir_h
+    n_include_ithaca_io_private_file_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_vfs_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_vfs_h --> n_include_ithaca_io_file_handle_h
     n_include_ithaca_io_vfs_h --> n_include_ithaca_io_file_writer_h
@@ -178,6 +188,10 @@ flowchart LR
     n_include_ithaca_workflow_session_h --> n_include_ithaca_io_vfs_h
     n_include_ithaca_workflow_state_h --> n_include_ithaca_io_vfs_h
     n_include_ithaca_workflow_step_h --> n_include_ithaca_io_vfs_h
+    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_json_file_h
+    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_layered_config_h
+    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_native_vfs_h
+    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_private_file_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_io_hash_h
     n_src_artifact_inspect_cpp --> n_include_ithaca_io_hash_h
     n_src_artifact_inspect_cpp --> n_include_ithaca_io_ndarray_h
@@ -202,9 +216,16 @@ flowchart LR
     n_src_io_native_vfs_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_io_ndarray_cpp --> n_include_ithaca_io_ndarray_h
     n_src_io_prefs_cpp --> n_include_ithaca_io_prefs_h
+    n_src_io_private_file_cpp --> n_include_ithaca_io_file_handle_h
+    n_src_io_private_file_cpp --> n_include_ithaca_io_private_file_h
+    n_src_io_private_file_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_io_vfs_cpp --> n_include_ithaca_io_vfs_h
     n_src_io_work_dir_cpp --> n_include_ithaca_io_work_dir_h
     n_src_workflow_cli_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_io_json_file_h
+    n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_io_private_file_h
+    n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_io_vfs_h
     n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_io_json_file_h
     n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_io_native_vfs_h
     n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_json_file_h
@@ -270,6 +291,9 @@ flowchart LR
     n_tests_io_test_msgpack_reader_cpp --> n_include_ithaca_io_ndarray_h
     n_tests_io_test_prefs_cpp --> n_include_ithaca_io_native_vfs_h
     n_tests_io_test_prefs_cpp --> n_include_ithaca_io_prefs_h
+    n_tests_io_test_private_file_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_io_test_private_file_cpp --> n_include_ithaca_io_private_file_h
+    n_tests_io_test_private_file_cpp --> n_include_ithaca_io_vfs_h
     n_tests_io_test_vfs_cpp --> n_include_ithaca_io_mem_vfs_h
     n_tests_io_test_vfs_cpp --> n_include_ithaca_io_native_vfs_h
     n_tests_io_test_vfs_cpp --> n_include_ithaca_io_vfs_h
@@ -362,6 +386,10 @@ flowchart LR
     classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -378,6 +406,7 @@ flowchart LR
 | `include/ithaca/io/native_vfs.h` | Nativni adapter portu Vfs nad std::filesystem (skutecny disk). | – | any | `nativeVfs()` |
 | `include/ithaca/io/ndarray.h` | Ciselne pole (dtype, shape, data) a jeho prevod do JSON s binarnim blokem (rozhodnuti D8). | core | any | `dtypeSize()`, `dtypeName()`, `dtypeFromName()`, `dtypeOf()`, `NdArray`, `elementCount()`, `consistent()`, `makeArray()`, `arrayValues()`, `values()`, `arrayToJson()`, `isArrayJson()`, `arrayFromJson()` |
 | `include/ithaca/io/prefs.h` | Uzivatelske predvolby aplikace (jazyk, motiv, nedavne polozky) v souboru <app>.prefs.json ve spolecne slozce konfigurace. | core, util | worker | `AppPrefs`, `writePrefs()`, `RecentList`, `push()`, `read()`, `write()`, `prefsFile()`, `loadPrefsFile()`, `savePrefsFile()` |
+| `include/ithaca/io/private_file.h` | Soubor a zamek jen pro prihlaseneho uzivatele: atomicky zapis souboru s pravy 0600 / ACL jen pro uzivatele, kontrola prav a vyhradni zamek slozky proti druhemu procesu. | core | worker | `writePrivateFile()`, `isPrivateFile()`, `FileLock`, `acquire()` |
 | `include/ithaca/io/vfs.h` | Port souboroveho systemu (Vfs) a pomocne funkce pro cteni a zapis celych souboru. | core | worker | `Stat`, `DirEntry`, `Vfs`, `stat()`, `list()`, `openRead()`, `openWrite()`, `makeDirs()`, `remove()`, `parent()`, `filename()`, `join()`, `normalize()`, `isUnder()`, `cwd()`, `stem()`, `lowerExt()`, `readAll()`, `readText()`, `writeAll()`, `writeText()` |
 | `include/ithaca/io/work_dir.h` | Pracovni slozka nastroje nebo kroku: smazatelna mezipamet se znackou, podle ktere se smi vycistit. | core | worker | `isValidWorkName()`, `isWorkDir()`, `clearWorkDir()` |
 | `src/io/file_handle.cpp` | Nativni IFileHandle (POSIX pread, Windows ReadFile s pozici) a atomicka zamena souboru. | util | worker | `lastErrorText()`, `text()`, `Win32FileHandle`, `readAt()`, `PosixFileHandle`, `setError()`, `openFileHandle()`, `replaceFile()` |
@@ -391,5 +420,6 @@ flowchart LR
 | `src/io/native_vfs.cpp` | Nativni adapter Vfs: std::filesystem pro dotazy a cesty, IFileHandle / IFileWriter pro data. | util | any | `modificationTime()`, `NativeVfs`, `stat()`, `list()`, `openRead()`, `openWrite()`, `makeDirs()`, `remove()`, `parent()`, `filename()`, `join()`, `normalize()`, `isUnder()`, `cwd()`, `nativeVfs()` |
 | `src/io/ndarray.cpp` | Prevod ciselneho pole NdArray na objekt JSON {dtype, shape, data} a zpet. | – | any | `DTypeInfo`, `elementCountChecked()`, `readArrayHeader()`, `okStatus()`, `checkDataSize()`, `dtypeSize()`, `dtypeName()`, `dtypeFromName()`, `NdArray::elementCount()`, `NdArray::consistent()`, `arrayToJson()`, `isArrayJson()`, `arrayFromJson()` |
 | `src/io/prefs.cpp` | Cteni a zapis spolecnych predvoleb, seznam nedavnych polozek, soubor <app>.prefs.json. | – | worker | `readPrefs()`, `writePrefs()`, `RecentList::push()`, `RecentList::read()`, `RecentList::write()`, `loadPrefsFile()`, `savePrefsFile()` |
+| `src/io/private_file.cpp` | Soubor jen pro uzivatele procesu (POSIX 0600, Windows chraneny ACL) s atomickym zapisem, kontrola prav a vyhradni zamek souborem. | util | worker | `removeQuietly()`, `currentUserSid()`, `writePrivateFile()`, `acl_storage()`, `okStatus()`, `isPrivateFile()`, `FileLock::acquire()`, `lock()` |
 | `src/io/vfs.cpp` | Pomocne funkce nad portem Vfs: pripony, cteni a zapis celeho souboru. | – | worker | `stem()`, `lowerExt()`, `readAll()`, `bytes()`, `readText()`, `std::string()`, `writeAll()`, `okStatus()`, `writeText()` |
 | `src/io/work_dir.cpp` | Cesta, zalozeni a vycisteni pracovni slozky nastroje (mezipameti) se znackou. | – | worker | `clearFolder()`, `isValidWorkName()`, `workDirPath()`, `prepareWorkDir()`, `isWorkDir()`, `clearWorkDir()` |

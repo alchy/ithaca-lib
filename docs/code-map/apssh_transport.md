@@ -6,22 +6,22 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_http_client_h["<b>http_client.h</b><br/>HttpResponse"]:::c17
-        n_include_ithaca_apssh_transport_link_h["<b>link.h</b><br/>ConnectFailure<br/>connectFailureName()<br/>LinkCloseCause<br/>linkCloseCauseName()<br/>LinkClosed<br/>LinkEvent<br/>Kind<br/>Link<br/>… +8"]:::c17
-        n_include_ithaca_apssh_transport_link_runner_h["<b>link_runner.h</b><br/>systemNowMs()<br/>ReconnectPolicy<br/>LinkHandler<br/>linkConnecting()<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>… +21"]:::c17
-        n_include_ithaca_apssh_transport_memory_link_h["<b>memory_link.h</b><br/>createMemoryLinkPair()"]:::c17
-        n_include_ithaca_apssh_transport_relay_address_h["<b>relay_address.h</b><br/>RelayAddress<br/>parse()<br/>hostHeader()<br/>display()<br/>legPath()"]:::c17
-        n_include_ithaca_apssh_transport_transport_options_h["<b>transport_options.h</b><br/>TransportOptions"]:::c17
-        n_include_ithaca_apssh_transport_websocket_codec_h["<b>websocket_codec.h</b><br/>webSocketKey()<br/>webSocketAccept()<br/>webSocketClosePayload()<br/>WebSocketEvent<br/>Kind<br/>WebSocketParser<br/>feed()<br/>next()<br/>… +7"]:::c17
-        n_include_ithaca_apssh_transport_websocket_link_h["<b>websocket_link.h</b><br/>webSocketOpener()"]:::c17
-        n_src_apssh_transport_http_client_cpp["<b>http_client.cpp</b><br/>decodeChunked()"]:::c17
-        n_src_apssh_transport_link_runner_cpp["<b>link_runner.cpp</b><br/>randomUnit()<br/>systemNowMs()<br/>LinkRunner::start()<br/>lock()<br/>okStatus()<br/>LinkRunner::post()<br/>LinkRunner::wake()<br/>LinkRunner::requestStop()<br/>… +6"]:::c17
-        n_src_apssh_transport_memory_link_cpp["<b>memory_link.cpp</b><br/>Pipe<br/>End<br/>MemoryLink<br/>send()<br/>poll()<br/>close()<br/>wake()<br/>setReceiving()<br/>… +1"]:::c17
-        n_src_apssh_transport_relay_address_cpp["<b>relay_address.cpp</b><br/>invalidAddress()<br/>makeError()<br/>hostCharacter()<br/>parsePort()<br/>connectFailureName()<br/>linkCloseCauseName()<br/>RelayAddress::parse()<br/>RelayAddress::hostHeader()<br/>… +2"]:::c17
-        n_src_apssh_transport_secure_socket_cpp["<b>secure_socket.cpp</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>std::string()<br/>streamResult()<br/>waitFor()<br/>okStatus()<br/>secure()<br/>SecureSocket::writeAll()<br/>… +3"]:::c17
-        n_src_apssh_transport_secure_socket_h["<b>secure_socket.h</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>SecureSocket<br/>OpenResult<br/>wait()<br/>writeAll()<br/>readSome()<br/>shutdown()<br/>… +3"]:::c17
-        n_src_apssh_transport_websocket_codec_cpp["<b>websocket_codec.cpp</b><br/>base64()<br/>sha1()<br/>message()<br/>lowered()<br/>out()<br/>trimmed()<br/>validCloseCode()<br/>printable()<br/>… +12"]:::c17
-        n_src_apssh_transport_websocket_link_cpp["<b>websocket_link.cpp</b><br/>WebSocketLink<br/>send()<br/>poll()<br/>close()<br/>appendFrame()<br/>flush()<br/>readAvailable()<br/>drainParser()<br/>… +6"]:::c17
+        n_include_ithaca_apssh_transport_http_client_h["<b>http_client.h</b><br/>HttpResponse"]:::c21
+        n_include_ithaca_apssh_transport_link_h["<b>link.h</b><br/>ConnectFailure<br/>connectFailureName()<br/>LinkCloseCause<br/>linkCloseCauseName()<br/>LinkClosed<br/>LinkEvent<br/>Kind<br/>Link<br/>… +8"]:::c21
+        n_include_ithaca_apssh_transport_link_runner_h["<b>link_runner.h</b><br/>systemNowMs()<br/>ReconnectPolicy<br/>LinkHandler<br/>linkConnecting()<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>… +21"]:::c21
+        n_include_ithaca_apssh_transport_memory_link_h["<b>memory_link.h</b><br/>createMemoryLinkPair()"]:::c21
+        n_include_ithaca_apssh_transport_relay_address_h["<b>relay_address.h</b><br/>RelayAddress<br/>parse()<br/>hostHeader()<br/>display()<br/>legPath()"]:::c21
+        n_include_ithaca_apssh_transport_transport_options_h["<b>transport_options.h</b><br/>TransportOptions"]:::c21
+        n_include_ithaca_apssh_transport_websocket_codec_h["<b>websocket_codec.h</b><br/>webSocketKey()<br/>webSocketAccept()<br/>webSocketClosePayload()<br/>WebSocketEvent<br/>Kind<br/>WebSocketParser<br/>feed()<br/>next()<br/>… +7"]:::c21
+        n_include_ithaca_apssh_transport_websocket_link_h["<b>websocket_link.h</b><br/>webSocketOpener()"]:::c21
+        n_src_apssh_transport_http_client_cpp["<b>http_client.cpp</b><br/>decodeChunked()"]:::c21
+        n_src_apssh_transport_link_runner_cpp["<b>link_runner.cpp</b><br/>randomUnit()<br/>systemNowMs()<br/>LinkRunner::start()<br/>lock()<br/>okStatus()<br/>LinkRunner::post()<br/>LinkRunner::wake()<br/>LinkRunner::requestStop()<br/>… +6"]:::c21
+        n_src_apssh_transport_memory_link_cpp["<b>memory_link.cpp</b><br/>Pipe<br/>End<br/>MemoryLink<br/>send()<br/>poll()<br/>close()<br/>wake()<br/>setReceiving()<br/>… +1"]:::c21
+        n_src_apssh_transport_relay_address_cpp["<b>relay_address.cpp</b><br/>invalidAddress()<br/>makeError()<br/>hostCharacter()<br/>parsePort()<br/>connectFailureName()<br/>linkCloseCauseName()<br/>RelayAddress::parse()<br/>RelayAddress::hostHeader()<br/>… +2"]:::c21
+        n_src_apssh_transport_secure_socket_cpp["<b>secure_socket.cpp</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>std::string()<br/>streamResult()<br/>waitFor()<br/>okStatus()<br/>secure()<br/>SecureSocket::writeAll()<br/>… +3"]:::c21
+        n_src_apssh_transport_secure_socket_h["<b>secure_socket.h</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>SecureSocket<br/>OpenResult<br/>wait()<br/>writeAll()<br/>readSome()<br/>shutdown()<br/>… +3"]:::c21
+        n_src_apssh_transport_websocket_codec_cpp["<b>websocket_codec.cpp</b><br/>base64()<br/>sha1()<br/>message()<br/>lowered()<br/>out()<br/>trimmed()<br/>validCloseCode()<br/>printable()<br/>… +12"]:::c21
+        n_src_apssh_transport_websocket_link_cpp["<b>websocket_link.cpp</b><br/>WebSocketLink<br/>send()<br/>poll()<br/>close()<br/>appendFrame()<br/>flush()<br/>readAvailable()<br/>drainParser()<br/>… +6"]:::c21
     end
     subgraph n_sg_apssh_c["apssh_c"]
         n_src_apssh_c_api_apssh_c_connection_cpp["apssh_c_connection.cpp"]:::c3
@@ -36,28 +36,36 @@ flowchart LR
         n_src_apssh_connection_session_connection_cpp["session_connection.cpp"]:::c7
     end
     subgraph n_sg_apssh_connection_tests["apssh_connection-tests"]
+        n_tests_apssh_connection_test_state_order_cpp["test_state_order.cpp"]:::c8
         n_tests_apssh_network_network_test_util_h["network_test_util.h"]:::c8
         n_tests_apssh_network_test_connections_cpp["test_connections.cpp"]:::c8
         n_tests_apssh_network_test_websocket_link_cpp["test_websocket_link.cpp"]:::c8
     end
+    subgraph n_sg_apssh_device["apssh_device"]
+        n_include_ithaca_apssh_device_device_h["device.h"]:::c11
+        n_src_apssh_device_device_cpp["device.cpp"]:::c11
+    end
+    subgraph n_sg_apssh_profile["apssh_profile"]
+        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c17
+    end
     subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
-        n_tests_apssh_transport_test_link_runner_cpp["test_link_runner.cpp"]:::c18
-        n_tests_apssh_transport_test_relay_address_cpp["test_relay_address.cpp"]:::c18
-        n_tests_apssh_transport_test_websocket_codec_cpp["test_websocket_codec.cpp"]:::c18
+        n_tests_apssh_transport_test_link_runner_cpp["test_link_runner.cpp"]:::c22
+        n_tests_apssh_transport_test_relay_address_cpp["test_relay_address.cpp"]:::c22
+        n_tests_apssh_transport_test_websocket_codec_cpp["test_websocket_codec.cpp"]:::c22
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c28
-        n_include_ithaca_core_version_h["version.h"]:::c28
+        n_include_ithaca_core_result_h["result.h"]:::c32
+        n_include_ithaca_core_version_h["version.h"]:::c32
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_random_h["random.h"]:::c30
-        n_include_ithaca_crypto_tls_h["tls.h"]:::c30
+        n_include_ithaca_crypto_random_h["random.h"]:::c34
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c34
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_probe_main_cpp["main.cpp"]:::c32
+        n_examples_apssh_probe_main_cpp["main.cpp"]:::c36
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c45
+        n_include_ithaca_net_socket_h["socket.h"]:::c49
     end
     n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_transport_relay_address_h
     n_include_ithaca_apssh_connection_compat_h --> n_include_ithaca_apssh_transport_link_h
@@ -70,6 +78,8 @@ flowchart LR
     n_include_ithaca_apssh_connection_session_connection_h --> n_include_ithaca_apssh_transport_link_runner_h
     n_include_ithaca_apssh_connection_session_connection_h --> n_include_ithaca_apssh_transport_relay_address_h
     n_include_ithaca_apssh_connection_session_connection_h --> n_include_ithaca_apssh_transport_transport_options_h
+    n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_transport_transport_options_h
+    n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_apssh_transport_relay_address_h
     n_include_ithaca_apssh_transport_http_client_h --> n_include_ithaca_apssh_transport_link_h
     n_include_ithaca_apssh_transport_http_client_h --> n_include_ithaca_apssh_transport_relay_address_h
     n_include_ithaca_apssh_transport_http_client_h --> n_include_ithaca_apssh_transport_transport_options_h
@@ -89,6 +99,7 @@ flowchart LR
     n_src_apssh_connection_compat_cpp --> n_include_ithaca_apssh_transport_http_client_h
     n_src_apssh_connection_control_connection_cpp --> n_include_ithaca_apssh_transport_websocket_link_h
     n_src_apssh_connection_session_connection_cpp --> n_include_ithaca_apssh_transport_websocket_link_h
+    n_src_apssh_device_device_cpp --> n_include_ithaca_apssh_transport_link_runner_h
     n_src_apssh_transport_http_client_cpp --> n_include_ithaca_apssh_transport_http_client_h
     n_src_apssh_transport_http_client_cpp --> n_src_apssh_transport_secure_socket_h
     n_src_apssh_transport_link_runner_cpp --> n_include_ithaca_apssh_transport_link_runner_h
@@ -110,6 +121,8 @@ flowchart LR
     n_src_apssh_transport_websocket_link_cpp --> n_include_ithaca_crypto_random_h
     n_src_apssh_transport_websocket_link_cpp --> n_include_ithaca_net_socket_h
     n_src_apssh_transport_websocket_link_cpp --> n_src_apssh_transport_secure_socket_h
+    n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_transport_link_runner_h
+    n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_transport_memory_link_h
     n_tests_apssh_network_network_test_util_h --> n_include_ithaca_apssh_transport_link_h
     n_tests_apssh_network_network_test_util_h --> n_include_ithaca_apssh_transport_relay_address_h
     n_tests_apssh_network_network_test_util_h --> n_include_ithaca_apssh_transport_transport_options_h
@@ -196,6 +209,10 @@ flowchart LR
     classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

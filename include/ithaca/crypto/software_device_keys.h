@@ -35,13 +35,16 @@ public:
     // Chyba: InvalidArgument (prazdne semeno), Internal.
     static Result<std::unique_ptr<SoftwareDeviceKeys>> fromSeed(ByteView seed);
 
-    // Obnovi klice z tvaru serializeForTests(). Jen pro testy.
+    // Obnovi klice z tvaru serialize() / serializeForTests() (testy, softwarove uloziste klicu).
     // Chyba: InvalidArgument (spatna delka nebo neplatny klic), Internal.
     static Result<std::unique_ptr<SoftwareDeviceKeys>> fromSerialized(ByteView serialized);
 
     // Oba soukrome klice (64 bajtu, viz kSoftwareDeviceKeysSerializedSize). Jen pro testy -
     // skutecny cip nic takoveho neumi. Chybu nehlasi.
     SecretBytes serializeForTests() const;
+    // Totez pro softwarove uloziste klicu (profil zarizeni bez cipu): volajici odpovida za to, ze
+    // bajty skonci jen v souboru s pravy pro jedineho uzivatele (io::writePrivateFile). Chybu nehlasi.
+    SecretBytes serialize() const { return serializeForTests(); }
 
     Result<P256Signature> sign(ByteView message) override;
     P256PublicKey         signingPublicKey() const override;

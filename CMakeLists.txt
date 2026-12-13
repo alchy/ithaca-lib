@@ -62,6 +62,7 @@ add_subdirectory(examples/hello-steps)
 add_subdirectory(examples/hello-gui)
 add_subdirectory(examples/hello-3d)
 add_subdirectory(examples/apssh-probe)
+add_subdirectory(examples/apssh)
 
 # --- Testy -----------------------------------------------------------------------------------
 # Spolecny main() pro doctest je k dispozici vzdy (stavi se jen na vyzadani), aby funkci

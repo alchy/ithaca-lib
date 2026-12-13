@@ -12,6 +12,7 @@ add_library(ithaca_io STATIC
     native_vfs.cpp
     ndarray.cpp
     prefs.cpp
+    private_file.cpp
     vfs.cpp
     work_dir.cpp)
 add_library(ithaca::io ALIAS ithaca_io)

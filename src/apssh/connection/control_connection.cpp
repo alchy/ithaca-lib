@@ -354,6 +354,17 @@ Status ControlConnection::acceptPeerDeviceList(control::ByteView signed_device_l
     return call([&](control::ControlClient& client, uint64_t now) { return client.acceptPeerDeviceList(signed_device_list, now); });
 }
 
+Status ControlConnection::revokeDevice(const control::DeviceId& device_id) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.revokeDevice(device_id, now); });
+}
+Status ControlConnection::renameDevice(const control::DeviceId& device_id, std::string_view name) {
+    return call([&](control::ControlClient& client, uint64_t now) {
+        const Status status = client.renameDevice(device_id, name, now);
+        if (status.ok() && device_id == client.deviceId()) config_.client.device_info.device_name = std::string(name);
+        return status;
+    });
+}
+
 template <typename Event>
 Result<SessionConnection::Config> ControlConnection::sessionConfigFrom(const Event& event) {
     SessionConnection::Config session;

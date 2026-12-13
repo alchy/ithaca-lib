@@ -417,6 +417,73 @@ TEST_CASE("apssh_control client: devices_status") {
     CHECK(s.logged("pc", "{\"event\":\"devices_status_received\",\"device_count\":2,\"online_count\":1}"));
 }
 
+TEST_CASE("apssh_control client: rename and revoke a device of the account") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_2"));
+    Connection& pc = s.registered("pc", "signed_list_2", "wrapped_for_pc");
+    Connection& mac = s.registered("mac", "signed_list_2", "wrapped_for_mac");
+    const DeviceId pc_id = s.relay.peer("pc").device_id;
+    const DeviceId mac_id = s.relay.peer("mac").device_id;
+    REQUIRE(pc.client->deviceList() != nullptr);
+    const uint32_t version = pc.client->deviceList()->list().version;
+    const size_t hellos = pc.count<HelloCompleted>();
+
+    SUBCASE("rename: a new signed version, a new hello, the other device learns it from the relay") {
+        REQUIRE(pc.client->renameDevice(mac_id, "Mac-novy", s.relay.now_ms).ok());
+        // The list is held at once; one change at a time - the next one waits for the hello on its way.
+        CHECK(pc.client->deviceList()->list().version == version + 1);
+        CHECK(pc.client->renameDevice(mac_id, "Mac-jeste", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        s.relay.pump();
+        REQUIRE(pc.last<DeviceListChanged>() != nullptr);
+        CHECK(pc.last<DeviceListChanged>()->version == version + 1);
+        CHECK(pc.count<HelloCompleted>() == hellos + 1);
+        CHECK(pc.client->isRegistered());
+        CHECK(s.relay.account()->signed_list == pc.last<DeviceListChanged>()->signed_device_list);
+        REQUIRE(mac.last<DeviceListChanged>() != nullptr);
+        CHECK(mac.last<DeviceListChanged>()->version == version + 1);
+        bool renamed = false;
+        for (const identity::DeviceEntry& entry : mac.client->deviceList()->list().devices) {
+            renamed = renamed || (entry.device_id == mac_id && entry.name == "Mac-novy");
+        }
+        CHECK(renamed);
+        CHECK(s.logged("pc", "\"event\":\"device_list_signed\""));
+
+        // Own name: the next hello carries it in device_info.
+        REQUIRE(pc.client->renameDevice(pc_id, "PC-novy", s.relay.now_ms).ok());
+        s.relay.pump();
+        CHECK(pc.server->deviceInfo().device_name == "PC-novy");
+        CHECK(pc.client->deviceList()->list().version == version + 2);
+    }
+    SUBCASE("revoke: the device is gone from the list held by the relay") {
+        REQUIRE(pc.client->revokeDevice(mac_id, s.relay.now_ms).ok());
+        s.relay.pump();
+        CHECK(pc.count<HelloCompleted>() == hellos + 1);
+        const identity::DeviceList& list = pc.client->deviceList()->list();
+        CHECK(list.version == version + 1);
+        REQUIRE(list.devices.size() == 1);
+        CHECK(list.devices[0].device_id == pc_id);
+        CHECK(s.relay.account()->signed_list == pc.last<DeviceListChanged>()->signed_device_list);
+        // The revoked device is no longer a target.
+        CHECK(pc.client->connect(mac_id, "apsshtest", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    }
+    SUBCASE("refused: itself, an unknown device, a taken or invalid name") {
+        CHECK(pc.client->revokeDevice(pc_id, s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        DeviceId unknown{};
+        unknown.fill(0x5a);
+        CHECK(pc.client->revokeDevice(unknown, s.relay.now_ms).code == ErrorCode::NotFound);
+        CHECK(pc.client->renameDevice(unknown, "X", s.relay.now_ms).code == ErrorCode::NotFound);
+        CHECK(pc.client->renameDevice(mac_id, s.relay.peer("pc").info.device_name, s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->renameDevice(mac_id, "", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(pc.last<DeviceListChanged>() == nullptr);
+        CHECK(pc.count<HelloCompleted>() == hellos);
+    }
+    SUBCASE("refused: a device without an account") {
+        Connection& fresh = s.relay.open("phone", "phone");
+        CHECK(fresh.client->revokeDevice(mac_id, s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(fresh.client->renameDevice(mac_id, "X", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    }
+}
+
 TEST_CASE("apssh_control client: ends of the connection") {
     Scenario s;
     TestRelay& relay = s.relay;

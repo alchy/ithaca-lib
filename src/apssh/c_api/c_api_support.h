@@ -1,6 +1,6 @@
 // @component apssh_c
 // @purpose   Spolecne pomucky zdrojovych souboru C API: zaznam logu a jeho fronty, sdileny logger, prevod chyb a bufferu, cteni konfigurace automatu zarizeni.
-// @depends   core, log, apssh_secure, apssh_control
+// @depends   core, log, apssh_secure, apssh_control, apssh_connection
 // @thread    any
 //
 // Vnitrni hlavicka (neni v include/). Implementace je v apssh_c.cpp; pouziva ji i
@@ -11,6 +11,7 @@
 
 #include "json_values.h"
 
+#include <ithaca/apssh/connection/control_connection.h>
 #include <ithaca/apssh/control/control_client.h>
 #include <ithaca/apssh/secure/random_source.h>
 #include <ithaca/core/result.h>
@@ -75,5 +76,13 @@ crypto::ByteView viewOf(const uint8_t* data, size_t size) noexcept;
 // nahody, je-li v konfiguraci. Logger = coreLogger(). reader.finish() vola volajici.
 Status readClientConfig(ObjectReader& reader, const apssh_device_keys* keys, control::ControlClient::Config& config,
                         std::unique_ptr<secure::QueuedRandomSource>& random);
+
+// ---- Spolecne funkcim nad siti (implementace v apssh_c_connection.cpp) ----
+// Volby transportu z JSON: {"test_root": hex (jen testy), "connect_timeout_ms", "open_timeout_ms"}.
+Status readTransport(const Json& value, transport::TransportOptions& options);
+// Opakovani pokusu z JSON: {"enabled","first_delay_ms","max_delay_ms"}.
+Status readReconnect(const Json& value, transport::ReconnectPolicy& policy);
+const char* linkPhaseName(connection::ControlConnection::LinkPhase phase) noexcept;
+const char* sessionStateName(control::DeviceSession::State state) noexcept;
 
 }  // namespace ithaca::apssh::c_api

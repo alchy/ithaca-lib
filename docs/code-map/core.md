@@ -6,9 +6,9 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["<b>result.h</b><br/>ErrorCode<br/>errorCodeName()<br/>Error<br/>makeError()<br/>errorText()<br/>value()<br/>take()"]:::c28
-        n_include_ithaca_core_version_h["<b>version.h</b><br/>versionString()<br/>versionMajor()<br/>versionMinor()<br/>versionPatch()"]:::c28
-        n_src_core_version_cpp["<b>version.cpp</b><br/>versionString()"]:::c28
+        n_include_ithaca_core_result_h["<b>result.h</b><br/>ErrorCode<br/>errorCodeName()<br/>Error<br/>makeError()<br/>errorText()<br/>value()<br/>take()"]:::c32
+        n_include_ithaca_core_version_h["<b>version.h</b><br/>versionString()<br/>versionMajor()<br/>versionMinor()<br/>versionPatch()"]:::c32
+        n_src_core_version_cpp["<b>version.cpp</b><br/>versionString()"]:::c32
     end
     subgraph n_sg_apssh_c["apssh_c"]
         n_src_apssh_c_api_c_api_support_h["c_api_support.h"]:::c3
@@ -29,159 +29,171 @@ flowchart LR
         n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c9
         n_include_ithaca_apssh_control_messages_h["messages.h"]:::c9
     end
+    subgraph n_sg_apssh_device["apssh_device"]
+        n_include_ithaca_apssh_device_device_h["device.h"]:::c11
+    end
     subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["event.h"]:::c11
+        n_include_ithaca_apssh_events_event_h["event.h"]:::c13
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c13
-        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c13
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c15
+        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
+    end
+    subgraph n_sg_apssh_profile["apssh_profile"]
+        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c17
+        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c17
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c15
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c15
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c15
-        n_include_ithaca_apssh_secure_frame_h["frame.h"]:::c15
-        n_include_ithaca_apssh_secure_noise_h["noise.h"]:::c15
-        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c15
-        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c15
-        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c15
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c15
-        n_src_apssh_secure_channel_support_h["channel_support.h"]:::c15
+        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c19
+        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c19
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c19
+        n_include_ithaca_apssh_secure_frame_h["frame.h"]:::c19
+        n_include_ithaca_apssh_secure_noise_h["noise.h"]:::c19
+        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c19
+        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c19
+        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c19
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c19
+        n_src_apssh_secure_channel_support_h["channel_support.h"]:::c19
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c17
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c17
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c17
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c17
-        n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c17
-        n_src_apssh_transport_secure_socket_cpp["secure_socket.cpp"]:::c17
+        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c21
+        n_include_ithaca_apssh_transport_link_h["link.h"]:::c21
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c21
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c21
+        n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c21
+        n_src_apssh_transport_secure_socket_cpp["secure_socket.cpp"]:::c21
     end
     subgraph n_sg_artifact["artifact"]
-        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c19
-        n_include_ithaca_artifact_inspect_h["inspect.h"]:::c19
-        n_src_artifact_artifact_cpp["artifact.cpp"]:::c19
+        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c23
+        n_include_ithaca_artifact_inspect_h["inspect.h"]:::c23
+        n_src_artifact_artifact_cpp["artifact.cpp"]:::c23
     end
     subgraph n_sg_artifact_tests["artifact-tests"]
-        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c22
-        n_tests_artifact_fixture_set_h["fixture_set.h"]:::c22
+        n_tests_artifact_example_artifact_cpp["example_artifact.cpp"]:::c26
+        n_tests_artifact_fixture_set_h["fixture_set.h"]:::c26
     end
     subgraph n_sg_cmake_tests["cmake-tests"]
-        n_tests_cmake_consumer_main_cpp["main.cpp"]:::c27
-        n_tests_cmake_test_cmake_gui_app_cpp["test_cmake_gui_app.cpp"]:::c27
-        n_tests_cmake_test_cmake_helpers_cpp["test_cmake_helpers.cpp"]:::c27
+        n_tests_cmake_consumer_main_cpp["main.cpp"]:::c31
+        n_tests_cmake_test_cmake_gui_app_cpp["test_cmake_gui_app.cpp"]:::c31
+        n_tests_cmake_test_cmake_helpers_cpp["test_cmake_helpers.cpp"]:::c31
     end
     subgraph n_sg_core_tests["core-tests"]
-        n_tests_core_example_core_cpp["example_core.cpp"]:::c29
-        n_tests_core_test_result_cpp["test_result.cpp"]:::c29
-        n_tests_core_test_version_cpp["test_version.cpp"]:::c29
+        n_tests_core_example_core_cpp["example_core.cpp"]:::c33
+        n_tests_core_test_result_cpp["test_result.cpp"]:::c33
+        n_tests_core_test_version_cpp["test_version.cpp"]:::c33
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_aead_h["aead.h"]:::c30
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c30
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c30
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c30
-        n_include_ithaca_crypto_random_h["random.h"]:::c30
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c30
-        n_include_ithaca_crypto_tls_h["tls.h"]:::c30
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c30
-        n_src_crypto_psa_support_h["psa_support.h"]:::c30
-        n_src_crypto_tls_internal_h["tls_internal.h"]:::c30
+        n_include_ithaca_crypto_aead_h["aead.h"]:::c34
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c34
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c34
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c34
+        n_include_ithaca_crypto_random_h["random.h"]:::c34
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c34
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c34
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c34
+        n_src_crypto_psa_support_h["psa_support.h"]:::c34
+        n_src_crypto_tls_internal_h["tls_internal.h"]:::c34
     end
     subgraph n_sg_crypto_tests["crypto-tests"]
-        n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c31
-        n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c31
-        n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c31
-        n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c31
-        n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c31
-        n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c31
-        n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c31
+        n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c35
+        n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c35
+        n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c35
+        n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c35
+        n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c35
+        n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c35
+        n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c35
+    end
+    subgraph n_sg_examples["examples"]
+        n_examples_apssh_main_cpp["main.cpp"]:::c36
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c33
-        n_include_ithaca_gui_images_h["images.h"]:::c33
+        n_include_ithaca_gui_app_h["app.h"]:::c37
+        n_include_ithaca_gui_images_h["images.h"]:::c37
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_service_h["service.h"]:::c35
+        n_include_ithaca_hooks_service_h["service.h"]:::c39
     end
     subgraph n_sg_hooks_tests["hooks-tests"]
-        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c36
+        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c40
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c37
-        n_include_ithaca_io_hash_h["hash.h"]:::c37
-        n_include_ithaca_io_image_h["image.h"]:::c37
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c37
-        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c37
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c37
-        n_include_ithaca_io_prefs_h["prefs.h"]:::c37
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c37
-        n_include_ithaca_io_work_dir_h["work_dir.h"]:::c37
+        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c41
+        n_include_ithaca_io_hash_h["hash.h"]:::c41
+        n_include_ithaca_io_image_h["image.h"]:::c41
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c41
+        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c41
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c41
+        n_include_ithaca_io_prefs_h["prefs.h"]:::c41
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c41
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c41
+        n_include_ithaca_io_work_dir_h["work_dir.h"]:::c41
     end
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_io_cpp["example_io.cpp"]:::c38
-        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c38
+        n_tests_io_example_io_cpp["example_io.cpp"]:::c42
+        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c42
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c39
-        n_include_ithaca_log_log_h["log.h"]:::c39
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c43
+        n_include_ithaca_log_log_h["log.h"]:::c43
     end
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c40
-        n_tests_log_example_log_cpp["example_log.cpp"]:::c40
+        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c44
+        n_tests_log_example_log_cpp["example_log.cpp"]:::c44
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c45
+        n_include_ithaca_net_socket_h["socket.h"]:::c49
     end
     subgraph n_sg_process["process"]
-        n_include_ithaca_process_process_h["process.h"]:::c50
-        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c50
+        n_include_ithaca_process_process_h["process.h"]:::c54
+        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c54
     end
     subgraph n_sg_process_tests["process-tests"]
-        n_tests_process_test_process_cpp["test_process.cpp"]:::c51
-        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c51
-        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c51
+        n_tests_process_test_process_cpp["test_process.cpp"]:::c55
+        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c55
+        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c55
     end
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["opengl.h"]:::c52
-        n_src_render_gl_scene_h["gl_scene.h"]:::c52
+        n_include_ithaca_render_opengl_h["opengl.h"]:::c56
+        n_src_render_gl_scene_h["gl_scene.h"]:::c56
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c54
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c58
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c55
-        n_include_ithaca_tasks_service_h["service.h"]:::c55
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c59
+        n_include_ithaca_tasks_service_h["service.h"]:::c59
     end
     subgraph n_sg_tasks_tests["tasks-tests"]
-        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c56
-        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c56
-        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c56
+        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c60
+        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c60
+        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c60
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c57
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c57
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c61
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c61
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c62
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c62
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c66
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c66
     end
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["example_util.cpp"]:::c63
+        n_tests_util_example_util_cpp["example_util.cpp"]:::c67
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c66
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c70
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c70
-        n_include_ithaca_workflow_registry_h["registry.h"]:::c70
-        n_include_ithaca_workflow_session_h["session.h"]:::c70
-        n_include_ithaca_workflow_state_h["state.h"]:::c70
-        n_include_ithaca_workflow_step_h["step.h"]:::c70
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c74
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c74
+        n_include_ithaca_workflow_session_h["session.h"]:::c74
+        n_include_ithaca_workflow_state_h["state.h"]:::c74
+        n_include_ithaca_workflow_step_h["step.h"]:::c74
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c71
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c71
+        n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c75
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c75
     end
+    n_examples_apssh_main_cpp --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_codec_cbor_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_codec_text_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_connection_compat_h --> n_include_ithaca_core_result_h
@@ -191,9 +203,11 @@ flowchart LR
     n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_control_device_session_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_control_messages_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_apssh_device_device_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_events_event_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_identity_device_list_keeper_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_secure_auth_frame_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_secure_device_channel_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_secure_fingerprint_h --> n_include_ithaca_core_result_h
@@ -228,6 +242,7 @@ flowchart LR
     n_include_ithaca_io_layered_config_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_ndarray_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_prefs_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_io_private_file_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_vfs_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_work_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_app_log_h --> n_include_ithaca_core_result_h
@@ -251,6 +266,7 @@ flowchart LR
     n_include_ithaca_workflow_step_h --> n_include_ithaca_core_result_h
     n_src_apssh_c_api_c_api_support_h --> n_include_ithaca_core_result_h
     n_src_apssh_c_api_json_values_h --> n_include_ithaca_core_result_h
+    n_src_apssh_profile_profile_cpp --> n_include_ithaca_core_version_h
     n_src_apssh_secure_channel_support_h --> n_include_ithaca_core_result_h
     n_src_apssh_transport_secure_socket_cpp --> n_include_ithaca_core_version_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
@@ -361,6 +377,10 @@ flowchart LR
     classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

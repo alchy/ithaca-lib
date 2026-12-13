@@ -13,13 +13,14 @@ import apssh.core as core
 from flow_relay import TestRelay, load_fixture
 
 MEBIBYTE = 1024 * 1024
-TOKEN_INVALID, PAIR_TIMEOUT = 4001, 4002
+TOKEN_INVALID, PAIR_TIMEOUT, MESSAGE_TOO_BIG = 4001, 4002, 1009
 CLOSE_REASONS = {TOKEN_INVALID: "token_invalid", PAIR_TIMEOUT: "pair_timeout"}
 
 
 class LegPipe:
     """Hloupa roura misto relay (apssh-protocol.md, kap. 7): prvni zprava kazde nohy je presne
-    32 B tokenu; roura tokeny sparuje a dal jen preleva bajty (do sparovani nejvys 4 KiB)."""
+    32 B tokenu; roura tokeny sparuje a dal jen preleva bajty. Do sparovani drzi nejvys 4 KiB;
+    vic = zavreni kodem 1009 (jako skutecny relay; zarizeni to vidi jako konec nohy "peer")."""
 
     def __init__(self, caller_token: bytes, target_token: bytes):
         self.tokens = [caller_token, target_token]
@@ -39,8 +40,8 @@ class LegPipe:
             self.arrived[side] = True
             return 0
         if not all(self.arrived) and len(self.queues[1 - side]) + len(data) > 4096:
-            self.closed[side] = TOKEN_INVALID
-            return TOKEN_INVALID
+            self.closed[side] = MESSAGE_TOO_BIG
+            return MESSAGE_TOO_BIG
         self.queues[1 - side] += data
         self.seen += data
         return 0
@@ -369,6 +370,61 @@ class SessionTests(unittest.TestCase):
         closed = sides[1].last("session_closed")
         self.assertEqual((closed.reason, closed.clean), ("peer", False))
         self.assertEqual(sides[1].received, b"abc")
+
+    def test_output_in_pieces_for_the_leg(self):
+        """Kdo vede nohu sam, bere vystup po kusech do 64 KiB (vetsi zpravu relay zavre kodem 1009)."""
+        now = self.relay.now_ms
+        caller = core.DeviceSession(*self.config("caller", "pc", "mac"), now)
+        target = core.DeviceSession(*self.config("target", "mac", "pc"), now)
+        limit = core.MAX_LEG_MESSAGE_SIZE
+        self.assertEqual(limit, 65536)
+        # Token je vzdy sam a cely - i kdyz za nim uz ceka zprava handshaku a i s malou mezi.
+        self.assertEqual(caller.take_output(16), self.relay.bytes("caller_token"))
+        self.assertEqual(target.take_output(limit), self.relay.bytes("target_token"))
+
+        def move(source, sink) -> list:
+            sizes = []
+            while True:
+                piece = source.take_output(limit)
+                if not piece:
+                    return sizes
+                sizes.append(len(piece))
+                sink.receive(piece, now)
+
+        for _ in range(4):
+            move(caller, target)
+            move(target, caller)
+        self.assertEqual((caller.state().state, target.state().state), ("open", "open"))
+        payload = pattern(300000, 7)
+        caller.send(payload)
+        sizes = move(caller, target)
+        self.assertGreaterEqual(len(sizes), 5)
+        self.assertTrue(all(0 < size <= limit for size in sizes), sizes)
+        self.assertEqual(target.take_received(), payload)
+        # Deleni je jen deleni proudu: cast muze byt libovolne mala, obsah se nemeni.
+        target.send(payload[:1000])
+        pieces = []
+        while True:
+            piece = target.take_output(7)
+            if not piece:
+                break
+            pieces.append(piece)
+            caller.receive(piece, now)
+        self.assertTrue(all(len(piece) <= 7 for piece in pieces))
+        self.assertEqual(caller.take_received(), payload[:1000])
+
+    def test_close_and_transport_end_with_the_time_of_the_call(self):
+        now = self.relay.now_ms
+        pipe, sides = self.direct()
+        pump(pipe, sides, now)
+        for side in sides:
+            side.session.take_log()
+        sides[0].session.close(now + 7000)
+        self.assertEqual({entry.timestamp_us for entry in sides[0].session.take_log()}, {(now + 7000) * 1000})
+        sides[1].session.transport_closed("network", now + 9000)
+        log = sides[1].session.take_log()
+        self.assertTrue(log)
+        self.assertEqual({entry.timestamp_us for entry in log}, {(now + 9000) * 1000})
 
     def test_open_session_needs_the_right_event_and_a_registered_device(self):
         relay = self.relay

@@ -228,6 +228,9 @@ public:
     void transportClosed(CloseReason reason = CloseReason::Peer);
     // Posle `bye` (shutdown) a automat zavre.
     void close();
+    // Totez s casem volani (jednotny tvar operaci; cas je jen pro vrstvy, ktere ho zapisuji do logu).
+    void transportClosed(CloseReason reason, uint64_t now_ms);
+    void close(uint64_t now_ms);
 
     // Udalosti v poradi vzniku (vyprazdni frontu).
     std::vector<ClientEvent> takeEvents();
@@ -298,6 +301,20 @@ public:
     // Posle `hello` znovu (stav zarizeni se vyhodnoti znovu). Vysledek: HelloCompleted.
     Status sendHello(uint64_t now_ms);
 
+    // ---- Zmena seznamu zarizeni (jen pocitac, ktery drzi uzivatelsky klic) ----
+    // Podepise novou verzi seznamu bez zarizeni `device_id` (odvolani), prijme ji jako drzenou
+    // (DeviceListChanged) a posle ji relay v novem `hello` (HelloCompleted); relay ji rozesle
+    // ostatnim zarizenim a spojeni odvolaneho ukonci `bye` s duvodem `revoked`.
+    // POZOR: odvolany pocitac dal zna uzivatelsky klic (docs/apssh/design.md, R3); soubezna zmena
+    // seznamu ze dvou pocitacu skonci rozdvojenim (relay prevezme jen prvni).
+    // Chyba: InvalidArgument (stav automatu, `hello` je na ceste, zarizeni nedrzi uzivatelsky
+    // klic, cil je toto zarizeni), NotFound (zarizeni v seznamu neni), Device / Internal.
+    Status revokeDevice(const DeviceId& device_id, uint64_t now_ms);
+    // Totez pro nove jmeno zarizeni `device_id` v seznamu. Je-li to toto zarizeni, nese nove jmeno
+    // i `device_info` dalsich `hello`. Chyby jako revokeDevice, navic InvalidArgument (jmeno
+    // nesplnuje format, je stejne, nebo ho nese jine zarizeni).
+    Status renameDevice(const DeviceId& device_id, std::string_view name, uint64_t now_ms);
+
 private:
     struct OutstandingRequest {
         MessageType          type = MessageType::Ping;
@@ -350,6 +367,7 @@ private:
     void   endDeviceAdd(DeviceAddEnd end, const char* reason);
     Status signAndSendApproval(Approval& approval, uint64_t now_ms);
     Result<crypto::SecretBytes> userPrivateKey();
+    Status publishList(const Result<identity::SignedListResult>& list, uint64_t now_ms);
     bool   adoptList(const std::vector<uint8_t>& signed_device_list, identity::ListSource source);
 
     State                                   state_ = State::Handshake;

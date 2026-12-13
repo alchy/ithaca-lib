@@ -183,6 +183,17 @@ aplikace `apssh`** – pravidlo knihovny):
   profil a vlastní identitu zařízení.
 - `apssh.user_key.wrapped` = uživatelský klíč zamčený dohodovým klíčem čipu; `apssh.device_list.cbor` =
   poslední podepsaný seznam zařízení.
+- **Stav stavby (profil ve verzi formátu 1, [api/apssh_profile.md](../api/apssh_profile.md)):**
+  `name`, `device_class`, `role`, `relay` a `realm` mění uživatel, proto jsou v `apssh.json`
+  (nastavení), ne v `apssh.device.json`; ten nese `format_version`, identitu, připnutý klíč
+  služby (`relay`, `service_key`, `service_key_fingerprint`) a účet. `registration_state` má
+  hodnoty `unregistered` · `registered` · `lost` – rozpracovanou registraci a přidání drží relay
+  a zařízení je po startu zjistí z `hello`, do profilu se nepíšou. **Dokud není čip**, leží
+  soukromé klíče zařízení v souboru `apssh.device_keys` (jen pro uživatele: `0600` / ACL)
+  a `signing_key_ref` / `key_agreement_key_ref` mají hodnotu `software:apssh.device_keys`.
+  Soubory s klíči, účtem a stavem jsou jen pro uživatele; složku profilu chrání zámek
+  `apssh.lock` (jeden proces). Parametr `config_dir` se ve fasádě jmenuje `directory`
+  (`Device::open`), v Pythonu `profile`, v programu `apssh` `--profile`.
 - **Víc zařízení na jednom stroji (zkoušky):** složku jde přesměrovat tak, jak to knihovna už
   umí – proměnnou `ITHACA_CONFIG_DIR` nebo parametrem `Client.open(config_dir=…)`; každý adresář = samostatné
   zařízení s vlastní identitou. Tak jde na jednom počítači pustit dvě zařízení proti sobě
@@ -687,6 +698,14 @@ zařízení, podpis seznamu, výběr tajemství · L2 obálky a obalení tajemst
 - **Pozor – nahrazení neodvolává:** starý počítač má dál uživatelský klíč (zamčený svým čipem),
   takže umí podepsat vlastní seznam. Bez rotace uživatelského klíče (po MVP) platí: **ztracený
   nebo ukradený počítač = trvalé riziko účtu**, dokud se účet nezaloží znovu (část E).
+- **Stav stavby – odvolání a přejmenování:** knihovna umí vydat novou verzi seznamu **bez**
+  zařízení (`identity::removeDeviceFromList`, `ControlClient::revokeDevice`, fasáda
+  `Device::revoke`, program `apssh revoke`) i s novým jménem (`rename`). Seznam jde relay
+  v novém `hello`; relay ho uloží, rozešle a odvolanému zařízení zavře spojení důvodem
+  `revoked`. Ostatní zařízení pak odvolané neověří (`peer_unknown`). Platí ale stejné „pozor“
+  jako výše: **odvolaný počítač dál zná uživatelský klíč** a uměl by podepsat vlastní vyšší
+  verzi seznamu – odvolání chrání před ztraceným telefonem a před zařízením, které klíč nikdy
+  nedrželo, ne před kompromitovaným počítačem (to řeší až rotace uživatelského klíče).
 - **Ztráta čipu** (vymazání TPM, reset firmware, přeinstalace macOS) = ztráta identity
   i uživatelského klíče na tom počítači; s jediným počítačem = ztráta účtu (obnova je odložená).
   Proto GUI po registraci **důrazně doporučí přidat druhý počítač**. Virtuální stroj bez vTPM
@@ -787,8 +806,12 @@ v LAN · L0 `discovery`.
 
 **Stav stavby a jména v kódu.** Postavené jsou `crypto` a `net` (L0), transport L1 (WebSocket
 přes TLS, bez proxy), jádro L2, jádro L4 a řídicí spojení L5 (obě role) – jádro L2–L5 bez I/O,
-ověřené proti zlatým vektorům – spojení nad sítí (`apssh_connection`) a nad tím vším ploché C API
-se sdílenou knihovnou a balíčkem Pythonu. Jmenný prostor odpovídá tabulce (`ithaca::apssh::secure`,
+ověřené proti zlatým vektorům – spojení nad sítí (`apssh_connection`), **první podoba fasády L6**
+(`apssh_profile`, `apssh_device`: profil na disku, registrace, přidání zařízení, seznam,
+přejmenování a odvolání, relace jako proud bajtů) a nad tím vším ploché C API se sdílenou
+knihovnou a balíčkem Pythonu. Fasáda zatím nemá bezpečnostní profily, žádosti s politikou,
+kontakty, zprávy ani službu na pozadí (A8); třídy z tabulky A8.3 jsou cíl, dnešní rozhraní je
+`device::Device` / `apssh.Device`. Jmenný prostor odpovídá tabulce (`ithaca::apssh::secure`,
 `ithaca::apssh::identity`); komponenty a cíle CMake mají kvůli lintu vrstev plochá jména:
 
 | Komponenta (lint, cíl `ithaca::…`) | Jmenný prostor | Co obsahuje | Stránka |
@@ -801,12 +824,15 @@ se sdílenou knihovnou a balíčkem Pythonu. Jmenný prostor odpovídá tabulce 
 | `net` | `ithaca::net` | L0: sokety TCP (Winsock, BSD sokety), čekání s budíkem | [api/net.md](../api/net.md) |
 | `apssh_transport` | `ithaca::apssh::transport` | L1: port `Link`, klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner`, adresa relay | [api/apssh_transport.md](../api/apssh_transport.md) |
 | `apssh_connection` | `ithaca::apssh::connection` | L1 + L5 dohromady: `fetchCompat`, řídicí spojení `ControlConnection` (vlákno, fronta událostí, obnova po výpadku), relace nad datovou nohou `SessionConnection` | [api/apssh_connection.md](../api/apssh_connection.md) |
+| `apssh_profile` | `ithaca::apssh::profile` | L6: profil zařízení na disku – identita, nastavení, účet, připnutý klíč služby, zámek | [api/apssh_profile.md](../api/apssh_profile.md) |
+| `apssh_device` | `ithaca::apssh::device` | L6: fasáda `Device` (profil + řídicí spojení + relace, události frontou) a relace `Session`; nad ní program `apssh` | [api/apssh_device.md](../api/apssh_device.md) |
 | `apssh_c` | – (C, `apssh_*`) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`) | [api/apssh_c.md](../api/apssh_c.md) |
-| `apssh-python` | balíček `apssh` | Python nad C API (cffi): `apssh.core`, `apssh.server` | [api/apssh_python.md](../api/apssh_python.md) |
+| `apssh-python` | balíček `apssh` | Python nad C API (cffi): `apssh.Device` (fasáda), `apssh.core`, `apssh.server` | [api/apssh_python.md](../api/apssh_python.md) |
 
 L2 na L4 nezávisí: co apssh obal potřebuje od seznamu zařízení, říká port `secure::DeviceListPort`,
 který implementuje `identity::DeviceListKeeper`. Z L2 zatím chybí obálky zpráv a klíče médií, z L4
-kontakty, tajemství, místní identity a ukládání (to patří L6), z L5 schránka zpráv a přítomnost.
+kontakty, tajemství a místní identity (ukládání účtu a seznamu dělá profil L6), z L5 schránka
+zpráv.
 Relaci mezi zařízeními nad datovou nohou (token nohy, apssh obal, šifrovaný proud, zavírací rámec)
 dává `control::DeviceSession`, v C API `apssh_session_*` a v Pythonu `apssh.core.DeviceSession`;
 nad skutečnou nohou ji vede `connection::SessionConnection` (`apssh_session_connection_*`,

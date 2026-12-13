@@ -62,6 +62,16 @@
       "file": "apssh_control-tests.md"
     },
     {
+      "name": "apssh_device",
+      "title": "apssh_device",
+      "file": "apssh_device.md"
+    },
+    {
+      "name": "apssh_device-tests",
+      "title": "apssh_device-tests",
+      "file": "apssh_device-tests.md"
+    },
+    {
       "name": "apssh_events",
       "title": "apssh_events",
       "file": "apssh_events.md"
@@ -80,6 +90,16 @@
       "name": "apssh_identity-tests",
       "title": "apssh_identity-tests",
       "file": "apssh_identity-tests.md"
+    },
+    {
+      "name": "apssh_profile",
+      "title": "apssh_profile",
+      "file": "apssh_profile.md"
+    },
+    {
+      "name": "apssh_profile-tests",
+      "title": "apssh_profile-tests",
+      "file": "apssh_profile-tests.md"
     },
     {
       "name": "apssh_secure",

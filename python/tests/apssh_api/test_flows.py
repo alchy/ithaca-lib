@@ -335,6 +335,68 @@ class FlowTests(unittest.TestCase):
         self.assertIn('"event":"disconnect"', closing[-1].message)
         self.assertEqual({entry.timestamp_us for entry in closing}, {relay.now_ms * 1000})
 
+    def test_calls_with_their_own_time(self):
+        """Volani, ktera driv cas nebrala, ho umi dostat: zaznam logu pak nese cas sveho volani."""
+        relay = self.relay
+        relay.at(500)
+        pc = relay.open("pc", "pc")
+        pc.client.take_log()
+        pc.server.take_log()
+        later = relay.seconds(900)
+        expired = {"type": "register_expired", "registration_id": relay.bytes("registration_id")}
+        self.assertIs(pc.server.offer_notification(expired, later), True)
+        pc.server.notify(expired, later + 1)
+        pc.server.close("shutdown", later + 2)
+        stamps = [entry.timestamp_us for entry in pc.server.take_log()]
+        self.assertTrue(stamps)
+        self.assertEqual(stamps[-1], (later + 2) * 1000)
+        self.assertTrue(all(later * 1000 <= stamp <= (later + 2) * 1000 for stamp in stamps), stamps)
+
+        # Zarizeni: konec transportu uprostred handshaku zapise relay_handshake_failed s casem volani.
+        peer = relay.peers["mac"]
+        client = core.ControlClient({"service_key": relay.bytes("service_key"), "realm": self.world["realm"],
+                                     "device_info": peer.info}, peer.keys, relay.now_ms)
+        client.take_log()
+        client.transport_closed("network", later + 5)
+        log = client.take_log()
+        self.assertIn('"event":"relay_handshake_failed"', log[-1].message)
+        self.assertEqual({entry.timestamp_us for entry in log}, {(later + 5) * 1000})
+
+        mac = relay.open("mac", "mac")
+        mac.client.take_log()
+        mac.server.take_log()
+        mac.client.close(later + 10)
+        self.assertLessEqual({entry.timestamp_us for entry in mac.client.take_log()}, {(later + 10) * 1000})
+        self.assertEqual(mac.client.state().close_reason, "local")
+        mac.server.transport_closed("peer", later + 11)
+        closing = mac.server.take_log()
+        self.assertIn('"event":"disconnect"', closing[-1].message)
+        self.assertEqual(closing[-1].timestamp_us, (later + 11) * 1000)
+
+    def test_rename_and_revoke_a_device(self):
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_2"))
+        pc = self.open_registered("pc", "signed_list_2", "wrapped_for_pc")
+        mac = self.open_registered("mac", "signed_list_2", "wrapped_for_mac")
+        version = pc.client.state().device_list_version
+        pc.client.rename_device(mac.peer.device_id, "Mac-novy", relay.now_ms)
+        relay.pump()
+        changed = pc.last("device_list_changed")
+        self.assertEqual(changed.version, version + 1)
+        self.assertEqual(relay.accounts[self.world["user_id"]]["signed_list"], changed.signed_device_list)
+        described = core.describe_device_list(mac.last("device_list_changed").signed_device_list)
+        self.assertIn("Mac-novy", [device.name for device in described.devices])
+        with self.assertRaises(apssh.InvalidArgumentError):
+            pc.client.revoke_device(pc.peer.device_id, relay.now_ms)        # samo sebe ne
+        with self.assertRaises(apssh.ApsshError):
+            pc.client.rename_device(bytes(32), "X", relay.now_ms)           # nezname zarizeni
+        pc.client.revoke_device(mac.peer.device_id, relay.now_ms)
+        relay.pump()
+        described = core.describe_device_list(pc.last("device_list_changed").signed_device_list)
+        self.assertEqual(described.version, version + 2)
+        self.assertEqual([device.device_id for device in described.devices], [pc.peer.device_id])
+        self.assertEqual(relay.accounts[self.world["user_id"]]["devices"], [pc.peer.device_id])
+
     def test_offer_notification_returns_whether_it_was_sent(self):
         relay = self.relay
         pc = relay.open("pc", "pc")

@@ -35,7 +35,8 @@ Cesty (na vsech portech s TLS):
                             serveru predan `control_backend` (test v Pythonu), obslouzi spojeni on
       /backend/control      druha strana trubky (test za ni drzi ControlServer)
       /apssh/v1/leg/<uzel>  datova noha: prvni zprava = 32 B token; dve nohy tehoz uzlu se
-                            propoji; token ze samych 0xEE -> 4001; druha noha neprijde -> 4002
+                            propoji; token ze samych 0xEE -> 4001; druha noha neprijde -> 4002;
+                            vic nez 4 KiB dat pred sparovanim -> 1009 (jako skutecny relay)
     HTTP GET
       /apssh/v1/compat?client_version=x.y.z   odpoved relay (9.9.9 -> 429, 0.0.1 -> nekompatibilni)
       /http/<stav>          odpoved s danym stavem (i pro zadost o WebSocket)
@@ -61,7 +62,19 @@ import threading
 
 FIXTURES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "fixtures", "apssh", "tls"))
 WEBSOCKET_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-SERVICE_KEY = bytes(range(32))          # "klic sluzby" v odpovedi compat
+HELD_LIMIT_BYTES = 4096                 # data nohy drzena do sparovani; vic = zavreni kodem 1009
+CLOSE_MESSAGE_TOO_BIG = 1009
+
+
+def _service_key():
+    """Klic sluzby v odpovedi compat: verejny klic sveta vektoru (control-flows.json), aby k nemu
+    test mel soukromy klic a mohl za serverem drzet automat relay."""
+    path = os.path.join(FIXTURES, "..", "control-flows.json")
+    with open(path, encoding="utf-8") as file:
+        return bytes.fromhex(json.load(file)["world"]["service_key"])
+
+
+SERVICE_KEY = _service_key()            # test ho smi zmenit (zmena klice sluzby relay)
 PAIR_TIMEOUT_SECONDS = 1.5              # noha bez protejsku (skutecny relay: 30 s)
 PIPE_TIMEOUT_SECONDS = 10.0             # trubka bez druhe strany
 
@@ -184,11 +197,13 @@ class Rendezvous:
         try:
             return await asyncio.wait_for(future, timeout)
         except asyncio.TimeoutError:
+            return None
+        finally:
+            # Cekani skoncilo bez partnera (cas, zruseni): dalsi prichozi nesmi dostat mrtve spojeni.
             try:
                 self.waiting[mine].remove(entry)
             except ValueError:
                 pass
-            return None
 
 
 class TestServer:
@@ -389,16 +404,46 @@ class TestServer:
         if kind != "binary" or len(token) != 32 or token == b"\xEE" * 32:
             await websocket.close(4001)
             return
-        partner = await self.rendezvous.meet("leg:" + node, "leg:" + node, websocket, PAIR_TIMEOUT_SECONDS)
+        # Do sparovani server data nohy drzi (nejvys 4 KiB); vic = zavreni kodem 1009.
+        meeting = asyncio.ensure_future(self.rendezvous.meet("leg:" + node, "leg:" + node, websocket, PAIR_TIMEOUT_SECONDS))
+        reading = None
+        held, held_size = [], 0
+        while not meeting.done():
+            if reading is None:
+                reading = asyncio.ensure_future(websocket.receive())
+            await asyncio.wait({meeting, reading}, return_when=asyncio.FIRST_COMPLETED)
+            if meeting.done() or not reading.done():
+                break
+            kind, payload = reading.result()
+            reading = None
+            if kind == "binary":
+                held_size += len(payload)
+                held.append(payload)
+                if held_size <= HELD_LIMIT_BYTES:
+                    continue
+            # Prilis mnoho dat, nebo noha skoncila driv, nez prisla druha.
+            meeting.cancel()
+            if kind == "binary":
+                await websocket.close(CLOSE_MESSAGE_TOO_BIG)
+            elif kind == "close":
+                await websocket.close(1000)
+            return
+        partner = meeting.result()
         if partner is None:
+            if reading is not None:
+                reading.cancel()
             await websocket.close(4002)
             return
-        await self.pump(websocket, partner)
+        for payload in held:
+            partner.send_binary(payload)
+        await self.pump(websocket, partner, reading)
 
-    async def pump(self, websocket, partner):
-        """Preposila zpravy tohoto spojeni partnerovi; konec jedne strany ukonci druhou."""
+    async def pump(self, websocket, partner, first=None):
+        """Preposila zpravy tohoto spojeni partnerovi; konec jedne strany ukonci druhou.
+        `first` = cteni prvni zpravy, ktere uz bezi (noha cetla behem cekani na partnera)."""
         while True:
-            kind, payload = await websocket.receive()
+            kind, payload = await (first if first is not None else websocket.receive())
+            first = None
             trace("pump", id(websocket) % 1000, kind, len(payload) if kind == "binary" else payload)
             if kind == "binary":
                 try:

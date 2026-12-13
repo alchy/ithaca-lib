@@ -184,7 +184,7 @@ class CompatTests(unittest.TestCase):
         self.assertTrue(answer.compatible)
         self.assertEqual(answer.relay_version, "0.1.0")
         self.assertEqual(answer.minimum_client_version, "0.1.0")
-        self.assertEqual(answer.service_key, bytes(range(32)))
+        self.assertEqual(answer.service_key, tls_test_server.SERVICE_KEY)
         self.assertFalse(core.compat(relay(), "0.0.1", TRANSPORT).compatible)
 
     def test_certificate_is_verified(self):
