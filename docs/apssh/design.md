@@ -154,6 +154,13 @@ službě; nic neví o identitě ani obsahu.
   k zařízení (shell, příkaz, sftp, tunel, obrazovka) při výpadku skončí jako u `ssh`; klient
   nabídne **Připojit znovu** (heslo účtu pokaždé, B2), sftp v okně Soubory naváže od `.part`,
   tunely a obrazovka se otevřou znovu.
+- **Adaptéry portu `Link`:** trubka v paměti (testy celého spojení v procesu) a **vlastní
+  WebSocket nad sokety** (`net`, TLS z `crypto` s ověřením přes OS) – jeden kód se stejným chováním
+  na macOS, Windows i Linuxu, s vypnutým Nagleovým algoritmem (malé rámce shellu a ovládání hned).
+  **M1a: bez proxy**; cesta 3 (proxy) přijde v M1b. Před ní spike S7 změří WebSocket přes
+  zásobník OS (WinHTTP; na macOS `NSURLSession`) – zpoždění malých rámců, propustnost, výpadek,
+  přihlášení k proxy. Projde-li, stane se adaptérem **jen pro cestu přes proxy**; jinak se do
+  vlastního zásobníku doplní `CONNECT` a přihlášení přes SSPI / GSS.
 - Formát `docs/protocols/apssh-tunnel.md`.
 
 ## A4. L2 – secure (`apssh::secure`, sans-I/O)
