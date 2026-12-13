@@ -284,6 +284,11 @@ a fuzzing); nic jiného.
   (z apssh obalu); politika aplikace rozhodne, zda SSH server přijme ověření `none` (zařízení už
   má povolení), nebo chce heslo. Požadavek SSH `access-end@apssh` od volajícího povolení ruší.
   apssh: heslo při prvním spojení zařízení, povolení trvá do odvolání (B2).
+- **Heslo dodává volající přes API:** `connect(cíl, password=…)` nebo zpětný dotaz
+  (`PasswordRequired` → `connection.provide_password(…)`). Knihovna heslo **neukládá**; pro
+  služby bez obsluhy nabízí `apssh.Credential` – tajná hodnota držená jen v paměti (nulovaná při
+  zániku, nikdy v logu ani ve výpisu objektu), kterou `connect(…, reconnect=True)` použije při
+  každém obnovení spojení.
 - **Kanály:** proud (SSH kanál), požadavek/odpověď, **datagram** (apssh media: tenký UDP protokol
   – FEC Reed-Solomon, bez opakování, řízení toku podle zpoždění; záloha proud). Typ kanálu je ve
   jmenném prostoru aplikace (`apssh.shell`, `chat.messages`, …); standardní SSH kanály
