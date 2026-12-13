@@ -11,6 +11,7 @@
 // deterministicky i v case.
 #include <ithaca/apssh/apssh_c.h>
 
+#include "c_api_support.h"
 #include "json_values.h"
 
 #include <ithaca/apssh/codec/text.h>
@@ -26,15 +27,18 @@
 #include <ithaca/log/log.h>
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 using namespace ithaca;
@@ -52,16 +56,13 @@ static_assert(APSSH_VERIFICATION_FAILED == static_cast<int>(ErrorCode::Verificat
 
 namespace {
 
-struct LogRecord {
-    long long   timestamp_us = 0;
-    std::string channel;
-    std::string level;
-    std::string message;
-};
+using c_api::LogRecord;
 
 thread_local std::string             t_last_error;
 thread_local std::vector<LogRecord>* t_log_sink = nullptr;
 thread_local uint64_t                t_log_time_ms = 0;   // cas predany volanim, pod kterym zaznam vznika
+// Fronta logu vlakna spojeni (apssh_connection_*): zaznamy s casem systemu, pod zamkem fronty.
+thread_local c_api::ThreadLog*       t_thread_log = nullptr;
 
 // Sdileny logger procesu. Zamerne se nikdy nerusi: ma vlastni vlakno a jeho ukonceni pri
 // uvolnovani sdilene knihovny by na Windows uvizlo.
@@ -74,6 +75,12 @@ log::Logger& sharedLogger() {
             if (t_log_sink != nullptr) {
                 t_log_sink->push_back({static_cast<long long>(t_log_time_ms * 1000), entry.topic,
                                        log::severity_to_string(entry.sev), entry.message});
+            } else if (t_thread_log != nullptr) {
+                const long long now_us = std::chrono::duration_cast<std::chrono::microseconds>(
+                                             std::chrono::system_clock::now().time_since_epoch())
+                                             .count();
+                const std::lock_guard<std::mutex> lock(t_thread_log->mutex);
+                t_thread_log->records.push_back({now_us, entry.topic, log::severity_to_string(entry.sev), entry.message});
             }
         });
         return created;
@@ -237,6 +244,62 @@ struct apssh_session {
     std::vector<LogRecord>                      log;
     uint64_t                                    now_ms = 0;
 };
+
+// ---- Pomucky sdilene se soubory C API nad siti (c_api_support.h) ---------------------------------------
+
+namespace ithaca::apssh::c_api {
+
+log::Logger& coreLogger() { return sharedLogger(); }
+
+void setThreadLog(ThreadLog* log) noexcept { t_thread_log = log; }
+
+Json takeLogJson(std::vector<LogRecord>& records) { return logJson(records); }
+
+int32_t finishCall(const Status& status) { return finish(status); }
+
+Status giveBytes(apssh_buffer* out, crypto::ByteView bytes) { return give(out, bytes); }
+Status giveText(apssh_buffer* out, std::string_view text) { return give(out, text); }
+Status giveJson(apssh_buffer* out, const Json& value) { return give(out, value); }
+void   resetBuffer(apssh_buffer* out) noexcept { reset(out); }
+crypto::ByteView viewOf(const uint8_t* data, size_t size) noexcept { return view(data, size); }
+
+Status readClientConfig(ObjectReader& reader, const apssh_device_keys* keys, control::ControlClient::Config& config,
+                        std::unique_ptr<secure::QueuedRandomSource>& random) {
+    if (keys == nullptr) return invalid("keys is NULL");
+    CommonConfig common;
+    const Status common_status = readCommon(reader, common);
+    if (!common_status.ok()) return common_status;
+    config.service_key = reader.fixed<32>("service_key");
+    config.device_keys = keys->keys.get();
+    config.logger = &sharedLogger();
+    config.realm = reader.text("realm");
+    if (const Json* info = reader.object("device_info")) {
+        Result<control::DeviceInfo> device_info = c_api::deviceInfoFromJson(*info);
+        if (!device_info.ok()) return device_info.error();
+        config.device_info = device_info.take();
+    } else {
+        reader.fail("missing device_info");
+    }
+    if (const Json* account = reader.object("account")) {
+        ObjectReader fields(*account, "account");
+        control::ClientAccount held;
+        held.user_id = fields.text("user_id");
+        held.user_public_key = fields.fixed<65>("user_public_key");
+        held.signed_device_list = fields.bytes("signed_device_list");
+        held.wrapped_user_key = fields.bytesOr("wrapped_user_key");
+        const Status account_status = fields.finish();
+        if (!account_status.ok()) return account_status;
+        config.account = std::move(held);
+    }
+    random = std::move(common.random);
+    config.random = random.get();
+    config.protocol_versions = common.protocol_versions;
+    config.timing = common.timing;
+    config.record_messages = common.record_messages;
+    return okStatus();
+}
+
+}  // namespace ithaca::apssh::c_api
 
 namespace {
 
@@ -594,39 +657,11 @@ int32_t apssh_client_create(const uint8_t* config_json, size_t config_size, cons
         ObjectReader reader(parsed.value(), "config");
 
         auto handle = std::make_unique<apssh_client>();
-        CommonConfig common;
-        const Status common_status = readCommon(reader, common);
-        if (!common_status.ok()) return common_status;
         control::ControlClient::Config config;
-        config.service_key = reader.fixed<32>("service_key");
-        config.device_keys = keys->keys.get();
-        config.logger = &sharedLogger();
-        config.realm = reader.text("realm");
-        if (const Json* info = reader.object("device_info")) {
-            Result<control::DeviceInfo> device_info = c_api::deviceInfoFromJson(*info);
-            if (!device_info.ok()) return device_info.error();
-            config.device_info = device_info.take();
-        } else {
-            reader.fail("missing device_info");
-        }
-        if (const Json* account = reader.object("account")) {
-            ObjectReader fields(*account, "account");
-            control::ClientAccount held;
-            held.user_id = fields.text("user_id");
-            held.user_public_key = fields.fixed<65>("user_public_key");
-            held.signed_device_list = fields.bytes("signed_device_list");
-            held.wrapped_user_key = fields.bytesOr("wrapped_user_key");
-            const Status account_status = fields.finish();
-            if (!account_status.ok()) return account_status;
-            config.account = std::move(held);
-        }
+        const Status config_status = c_api::readClientConfig(reader, keys, config, handle->random);
+        if (!config_status.ok()) return config_status;
         const Status status = reader.finish();
         if (!status.ok()) return status;
-        handle->random = std::move(common.random);
-        config.random = handle->random.get();
-        config.protocol_versions = common.protocol_versions;
-        config.timing = common.timing;
-        config.record_messages = common.record_messages;
 
         handle->now_ms = now_ms;
         const LogScope scope(&handle->log, now_ms);
@@ -819,29 +854,10 @@ int32_t apssh_client_open_session(apssh_client* client, const uint8_t* event_jso
         if (client == nullptr) return invalid("client is NULL");
         const Result<Json> parsed = c_api::parseObject(view(event_json, event_size), "event");
         if (!parsed.ok()) return parsed.error();
-        ObjectReader reader(parsed.value(), "event");
-        const std::string name = reader.text("event");
-        Result<control::DeviceSession::Config> config = invalid("event must be connect_accepted or incoming_session_received");
-        if (name == "connect_accepted") {
-            control::ConnectAccepted accepted;
-            accepted.target_device_id = reader.fixed<32>("target_device_id");
-            accepted.session_id = reader.fixed<16>("session_id");
-            accepted.session_token = reader.fixed<32>("session_token");
-            accepted.leg_node = reader.text("leg_node");
-            config = client->client->sessionConfig(accepted);
-        } else if (name == "incoming_session_received") {
-            control::IncomingSessionReceived incoming;
-            incoming.session_id = reader.fixed<16>("session_id");
-            incoming.from_device_id = reader.fixed<32>("from_device_id");
-            incoming.application = reader.text("application");
-            incoming.session_token = reader.fixed<32>("session_token");
-            incoming.leg_node = reader.text("leg_node");
-            config = client->client->sessionConfig(incoming);
-        } else {
-            return config.error();
-        }
-        const Status status = reader.finish();
-        if (!status.ok()) return status;
+        const Result<c_api::SessionRequest> request = c_api::sessionRequestFromJson(parsed.value());
+        if (!request.ok()) return request.error();
+        Result<control::DeviceSession::Config> config =
+            std::visit([&](const auto& event) { return client->client->sessionConfig(event); }, request.value());
         if (!config.ok()) return config.error();
         // Relace nesmi zaviset na objektech automatu: nahoda ze systemu, log do vlastni fronty.
         config.value().random = nullptr;

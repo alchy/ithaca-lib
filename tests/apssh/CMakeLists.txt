@@ -1,6 +1,7 @@
-# Testy jadra apssh (cile ithaca::apssh_codec, apssh_events, apssh_secure, apssh_identity, apssh_control).
-# Kazdy test_*.cpp -> ctest test_apssh_<vrstva>_<x>. Testy ctou zlate vektory z
-# tests/fixtures/apssh (jen cteni); jinak nic na disk nepisou a sit nepouzivaji.
+# Testy apssh (cile ithaca::apssh_codec, apssh_events, apssh_secure, apssh_identity, apssh_control,
+# apssh_transport, apssh_connection). Kazdy test_*.cpp -> ctest test_apssh_<vrstva>_<x>. Testy ctou
+# zlate vektory z tests/fixtures/apssh (jen cteni) a na disk nic nepisou. Sit pouzivaji jen testy
+# test_apssh_network_* (a test_apssh_python), a to vyhradne 127.0.0.1 proti vlastnimu serveru.
 if(ITHACA_LIB_WITH_APSSH)
     set(_apssh_fixtures "${ITHACA_LIB_SOURCE_DIR}/tests/fixtures/apssh")
     set(_apssh_all ithaca::apssh_identity ithaca::apssh_secure ithaca::apssh_events ithaca::apssh_codec
@@ -21,6 +22,35 @@ if(ITHACA_LIB_WITH_APSSH)
     _apssh_tests(secure   ${_apssh_all})
     _apssh_tests(identity ${_apssh_all})
     _apssh_tests(control  ithaca::apssh_control ${_apssh_all})
+
+    # Transport bez site: kodek WebSocketu, adresa relay, trubka v pameti a vlakno spojeni.
+    _apssh_tests(transport ithaca::apssh_transport ithaca::net ithaca::crypto)
+
+    # --- sitove testy: klient proti testovacimu serveru TLS + WebSocket na 127.0.0.1 --------------
+    # Program testu spousti tests/apssh/transport/run_with_test_server.py: nastartuje server (jen
+    # standardni knihovna Pythonu) a porty preda v promennych APSSH_TEST_PORT_*. Bez Pythonu se
+    # program spusti primo a SELZE na chybejicich promennych - sitove testy se nikdy nepreskakuji.
+    ithaca_find_python(ITHACA_LIB_PYTHON)
+    function(_apssh_network_test short)
+        set(_name test_apssh_network_${short})
+        ithaca_internal_add_executable(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/network/test_${short}.cpp")
+        ithaca_target_defaults(${_name})
+        target_link_libraries(${_name} PRIVATE ithaca::test_main ${ARGN})
+        target_compile_definitions(${_name} PRIVATE APSSH_TEST_FIXTURE_DIR="${_apssh_fixtures}")
+        if(WIN32)
+            target_sources(${_name} PRIVATE "${ITHACA_LIB_SOURCE_DIR}/cmake/win/utf8.manifest")
+        endif()
+        if(ITHACA_LIB_PYTHON)
+            add_test(NAME ${_name}
+                COMMAND "${ITHACA_LIB_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/transport/run_with_test_server.py" $<TARGET_FILE:${_name}>)
+        else()
+            message(WARNING "ithaca-lib: python3 nenalezen - sitovy test ${_name} SELZE (potrebuje testovaci server).")
+            add_test(NAME ${_name} COMMAND ${_name})
+        endif()
+        set_tests_properties(${_name} PROPERTIES TIMEOUT 60)
+    endfunction()
+    _apssh_network_test(websocket_link ithaca::apssh_connection ithaca::apssh_transport ithaca::net ithaca::crypto)
+    _apssh_network_test(connections ithaca::apssh_connection ithaca::apssh_control ithaca::apssh_transport ithaca::net ${_apssh_all})
 
     # Prekladane priklady ze stranek docs/api/apssh_*.md.
     ithaca_add_test(test_apssh_codec_example "${CMAKE_CURRENT_SOURCE_DIR}/codec/example_apssh_codec.cpp" ithaca::apssh_codec)

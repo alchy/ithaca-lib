@@ -14,10 +14,13 @@ stavební kameny, které potřebují, a nic víc:
 - křivku P-256: deterministický podpis ECDSA-SHA256 se surovým výstupem `r‖s`, ověření, ECDH,
   validaci veřejného klíče,
 - bezpečnou náhodu, porovnání v konstantním čase, tajné bajty, které se při zániku vynulují,
-- **port identity zařízení `DeviceKeys`** („čip“) a jeho softwarovou implementaci pro testy.
+- **port identity zařízení `DeviceKeys`** („čip“) a jeho softwarovou implementaci pro testy,
+- **klienta TLS** (`TlsClient`, TLS 1.3 / 1.2) nad cizím proudem bajtů, s ověřením certifikátu
+  serveru úložištěm důvěry systému – viz [TLS klient](#tls-klient).
 
-Komponenta **žádnou kryptografii sama neimplementuje**, nedělá žádné I/O (soubory, síť, log,
-konfigurace) a nezakládá vlákna. Typy mbedTLS se ve veřejných hlavičkách neobjevují – vrstvy nad
+Komponenta **žádnou kryptografii sama neimplementuje**, nesahá na síť ani na log a nezakládá
+vlákna (soket pod TLS dodává vrstva nad ní portem `ByteStream`; ze souborů čte jen svazek CA
+systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují – vrstvy nad
 `crypto` mbedTLS nevidí a nesmějí ho vkládat.
 
 ## Závislosti
@@ -26,7 +29,8 @@ konfigurace) a nezakládá vlákna. Typy mbedTLS se ve veřejných hlavičkách 
 - Cizí knihovna mbedTLS (`ithaca::3p_mbedtls`, linkovaná `PRIVATE`); konfigurace je v
   `src/crypto/mbedtls/ithaca_mbedtls_config.h`, viz [third_party.md](third_party.md).
 - Systém: zdroj entropie (Windows `BCryptGenRandom` – knihovna `bcrypt`; Linux `getrandom`;
-  macOS `/dev/urandom`).
+  macOS `/dev/urandom`); úložiště důvěry pro TLS (Windows `crypt32`, macOS `Security.framework`
+  a `CoreFoundation`, Linux soubory se svazkem CA).
 - Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::crypto)`,
   vkládání `#include <ithaca/crypto/p256.h>`.
 
@@ -53,6 +57,7 @@ konfigurace) a nezakládá vlákna. Typy mbedTLS se ve veřejných hlavičkách 
 | `ithaca/crypto/p256.h` | `P256KeyPair`, `p256GenerateKeyPair`, `p256KeyPairFromPrivateKey`, `p256ParsePublicKey`, `p256Sign`, `p256Verify`, `p256SharedSecret` |
 | `ithaca/crypto/device_keys.h` | port `DeviceKeys` |
 | `ithaca/crypto/software_device_keys.h` | `SoftwareDeviceKeys` – implementace portu v paměti (testy, M1a) |
+| `ithaca/crypto/tls.h` | `TlsClient`, `TlsTrust`, port `ByteStream`, `TlsStatus`, `TlsFailure` |
 
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
 
@@ -108,6 +113,33 @@ a použije se první výsledek, který je platný skalár P-256 (prakticky vždy
 `ithaca-crypto/software-device-keys/1/signing` pro podpisový a
 `ithaca-crypto/software-device-keys/1/key-agreement` pro dohodový klíč. Serializovaný tvar má 64 B:
 podpisový soukromý klíč `‖` dohodový soukromý klíč.
+
+## TLS klient
+
+`TlsClient` je motor TLS **bez soketu**: bajty pod sebou čte a píše portem `ByteStream`, který
+dodá vrstva nad ním ([`apssh_transport`](apssh_transport.md) nad sokety [`net`](net.md)). Všechny
+operace jsou neblokující – když proud nemá data nebo nepřijímá, vrátí `WantRead` / `WantWrite`
+a volající počká na soketu.
+
+- **Protokol:** jen klient, TLS 1.3 (přednostně) a 1.2; výměna klíče jen ECDHE (X25519, P-256,
+  P-384) s AEAD; SNI. Vypnuto: server, DTLS, obnova relace, renegociace, CBC, PSK.
+- **Certifikát serveru se ověřuje vždy** – jméno, platnost a řetěz. **Ověření nejde vypnout**;
+  žádná volba „neověřovat“ neexistuje.
+- **Kdo řetěz posoudí** (zadání A3: firemní CA pro inspekci TLS jsou jen v úložišti systému):
+
+  | Systém | Jak |
+  |---|---|
+  | Windows | `CertGetCertificateChain` + `CertVerifyCertificateChainPolicy` (politika SSL, jméno serveru). Odvolání jen z mezipaměti systému (žádný dotaz na síť při každém spojení); neznámý stav odvolání není chyba, známé odvolání ano |
+  | macOS | `SecTrustEvaluateWithError` s politikou `SecPolicyCreateSSL` pro jméno serveru |
+  | Linux a ostatní | svazek CA systému: `SSL_CERT_FILE` / `SSL_CERT_DIR`, jinak první existující z běžných cest distribucí (`/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt` …), jinak složka `/etc/ssl/certs`; řetěz ověří mbedTLS |
+
+  Na Windows a macOS mbedTLS žádné kořeny nemá: jméno a platnost zkontroluje sám a řetěz, který
+  server poslal, předá systému. Volání systému běží mimo zámek komponenty (smí sahat na síť –
+  doplnění kořenů).
+- **`TlsTrust::testRoot(certifikát)` – jen pro testy:** důvěřovat právě jednomu zadanému kořeni
+  (PEM nebo DER) a ničemu jinému, ani úložišti systému. Jméno a platnost se ověřují dál.
+- `protocolVersion()` a `cipherSuite()` dávají text pro log; `failure()` říká, zda selhal proud
+  pod TLS, protokol, nebo certifikát.
 
 ## Chyby
 
@@ -191,11 +223,19 @@ přidružená data – určuje vrstva L2 a `docs/protocols/`.)
 | `test_crypto_secret_bytes` | `SecretBytes` (vznik, kopie, přesun), `secureZero`, `constantTimeEqual`, náhoda. Že destruktor paměť vynuluje, se testem ověřit nedá (čtení uvolněné paměti je nedefinované chování) – drží to kód: jediná cesta zániku vede přes `secureZero`. |
 | `test_crypto_example` | příklad z této stránky |
 
+Klient TLS se zkouší se skutečným serverem na `127.0.0.1` v testech transportu
+(`test_apssh_network_websocket_link`, [apssh_transport](apssh_transport.md#testy)): TLS 1.3 i 1.2,
+jiné jméno, prošlý certifikát, cizí autorita, kořen v PEM i DER, vadný kořen a to, že úložiště
+systému testovací autoritu nezná. **Kladné ověření úložištěm systému** (skutečný veřejný
+certifikát) v testech být nemůže – nesmějí na internet; ověřuje ho zkouška živého relay
+`apssh-probe` ([apssh_connection](apssh_connection.md#zkouška-živého-relay-apssh-probe)).
+Větve pro macOS a Linux jsou zatím ověřené jen čtením kódu.
+
 ## Hooky
 
 Komponenta nemá vazbu na hook vrstvu ani na GUI.
 
 ## Co zatím chybí
 
-Řádek `crypto` v zadání (A2) jmenuje i AES-KW/SIV, scrypt, TLS a skutečný čip (TPM / CNG, Secure
+Řádek `crypto` v zadání (A2) jmenuje i AES-KW/SIV, scrypt a skutečný čip (TPM / CNG, Secure
 Enclave). Ty přijdou s vrstvami, které je potřebují; rozhraní výše se kvůli nim nemění.

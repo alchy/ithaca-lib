@@ -9,34 +9,45 @@ Cíl CMake `ithaca::apssh_shared` (sdílená knihovna `apssh.dll` / `libapssh.so
 Jádro protokolu apssh pro jiné jazyky (zákon 8: knihovna jde snadno použít z Pythonu). Sdílená
 knihovna obsahuje vrstvy L2, L4 a L5 ([`apssh_secure`](apssh_secure.md),
 [`apssh_identity`](apssh_identity.md), [`apssh_control`](apssh_control.md)), kodér logu
-([`apssh_events`](apssh_events.md)) a mbedTLS; navenek vystavuje **jen funkce z `apssh_c.h`**.
+([`apssh_events`](apssh_events.md)), transport L1 a spojení nad sítí
+([`apssh_transport`](apssh_transport.md), [`apssh_connection`](apssh_connection.md), `net`)
+a mbedTLS; navenek vystavuje **jen funkce z `apssh_c.h`**.
 Nad ní stojí balíček Pythonu [`apssh`](apssh_python.md).
 
 Rozhraní pokrývá: automat zařízení (`apssh_client_*`), automat relay (`apssh_server_*`), relaci
 mezi zařízeními nad datovou nohou (`apssh_session_*`), kodér
 událostí logu, otisky a párovací kód, softwarové klíče zařízení, klíč služby a čtení front
-(události, příkazy, log, otevřené zprávy).
+(události, příkazy, log, otevřené zprávy) – to vše **bez sítě a hodin** – a od verze 1.2.0 totéž
+**nad skutečnou sítí**: dotaz `compat` (`apssh_relay_compat`), řídicí spojení
+(`apssh_connection_*`) a relaci nad datovou nohou (`apssh_session_connection_*`).
 
 ## Pravidla rozhraní
 
 - **Každá funkce vrací kód chyby** (`APSSH_OK` = 0; hodnoty shodné s `ithaca::ErrorCode`). Text
   poslední chyby vlákna dá `apssh_last_error`. Přes hranici nejde žádná výjimka.
 - **Objekty jsou neprůhledné ukazatele** (`apssh_client`, `apssh_server`, `apssh_session`,
-  `apssh_device_keys`);
+  `apssh_device_keys`, `apssh_connection`, `apssh_session_connection`);
   uvolňuje je `*_free` (NULL je dovolený).
 - **Paměť vrácená knihovnou** je vždy `apssh_buffer {data, size}`; uvolňuje ji
   `apssh_buffer_free`. Při chybě zůstane buffer `{NULL, 0}`.
 - Bajty se předávají jako (ukazatel, délka), texty jako UTF-8 ukončené nulou.
 - **Složené hodnoty jdou jako JSON** v UTF-8; bajty jsou v něm **hex malými písmeny**. Neznámý
   klíč ve vstupním JSON je chyba (`APSSH_INVALID_ARGUMENT`).
-- **Čas se předává** (`now_ms` = milisekundy od epochy UTC). Knihovna nemá hodiny, sokety ani
-  vlákna protokolu; bajty nosí volající (`receive` / `take_output`).
+- **Čas se předává** (`now_ms` = milisekundy od epochy UTC). Automaty (`apssh_client_*`,
+  `apssh_server_*`, `apssh_session_*`) nemají hodiny, sokety ani vlákna; bajty nosí volající
+  (`receive` / `take_output`).
 - Jeden objekt patří jednomu vláknu; různé objekty smějí běžet na různých vláknech.
-- **Verze:** `APSSH_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10100`);
+- **Výjimka: funkce nad sítí** (`apssh_relay_compat`, `apssh_connection_*`,
+  `apssh_session_connection_*`). Ty síť, systémové hodiny i vlákno mají: každé spojení vede
+  vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
+  čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
+  nic nevolá.
+- **Verze:** `APSSH_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10200`);
   `apssh_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
-  rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`).
+  rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
+  verze 1.2.0 jen přidává funkce nad sítí.
 
-## Funkce (75)
+## Funkce (102)
 
 | Skupina | Funkce |
 |---|---|
@@ -49,6 +60,9 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 | automat zařízení – operace | `apssh_client_start_registration`, `apssh_client_confirm_registration`, `apssh_client_cancel_registration`, `apssh_client_start_device_add`, `apssh_client_confirm_device_add`, `apssh_client_confirm_pairing_code`, `apssh_client_discard_device_add`, `apssh_client_discard_device_add_at` (s časem volání), `apssh_client_approve_device_add`, `apssh_client_reject_device_add`, `apssh_client_connect`, `apssh_client_send_hello`, `apssh_client_open_session` (relace z události `connect_accepted` / `incoming_session_received`), `apssh_client_accept_peer_device_list` |
 | relace mezi zařízeními | `apssh_session_create`, `apssh_session_free`, `apssh_session_receive`, `apssh_session_take_output`, `apssh_session_tick`, `apssh_session_next_wake_ms`, `apssh_session_transport_closed`, `apssh_session_send`, `apssh_session_take_received`, `apssh_session_close`, `apssh_session_take_events`, `apssh_session_take_log`, `apssh_session_state`, `apssh_session_push_random` |
 | automat relay | `apssh_server_create`, `apssh_server_free`, `apssh_server_receive`, `apssh_server_take_output`, `apssh_server_tick`, `apssh_server_next_wake_ms`, `apssh_server_transport_closed`, `apssh_server_take_commands`, `apssh_server_complete`, `apssh_server_notify`, `apssh_server_offer_notification` (místo chyby vrátí `out_sent` = 0, když spojení oznámení nepřijímá), `apssh_server_close`, `apssh_server_take_log`, `apssh_server_take_wire_messages`, `apssh_server_state` |
+| nad sítí – compat | `apssh_relay_compat` |
+| nad sítí – řídicí spojení | `apssh_connection_open`, `apssh_connection_free`, `apssh_connection_close`, `apssh_connection_wait_events`, `apssh_connection_take_log`, `apssh_connection_state`, `apssh_connection_reconnect_now`, `apssh_connection_start_registration`, `apssh_connection_confirm_registration`, `apssh_connection_cancel_registration`, `apssh_connection_start_device_add`, `apssh_connection_confirm_device_add`, `apssh_connection_confirm_pairing_code`, `apssh_connection_discard_device_add`, `apssh_connection_approve_device_add`, `apssh_connection_reject_device_add`, `apssh_connection_connect`, `apssh_connection_send_hello`, `apssh_connection_accept_peer_device_list`, `apssh_connection_open_session` |
+| nad sítí – relace nad nohou | `apssh_session_connection_free`, `apssh_session_connection_wait`, `apssh_session_connection_send`, `apssh_session_connection_state`, `apssh_session_connection_take_log`, `apssh_session_connection_close` |
 
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 
@@ -101,6 +115,43 @@ s časem volajícího. Jednotka a epocha pole se nezměnily (mikrosekundy od epo
 ještě neposílá (např. `write.target_realm`). Pole ostatních typů jsou povinná, neznámé pole je
 chyba.
 
+### Spojení nad sítí
+
+```c
+apssh_buffer compat = {0, 0};
+apssh_relay_compat("relay.example.org", "0.1.0", NULL, 0, &compat);   /* JSON: compatible, relay_version, minimum_client_version, service_key */
+
+/* config = konfigurace apssh_client_create + "relay" (+ volitelne "transport", "reconnect") */
+apssh_connection* connection = NULL;
+apssh_connection_open(config_json, config_size, keys, &connection);  /* hned se vrati; spojuje vlakno knihovny */
+apssh_buffer events = {0, 0};
+apssh_connection_wait_events(connection, 1000, &events);             /* JSON pole; ceka nejdele 1 s */
+apssh_connection_start_registration(connection, "tomas@firma.cz");   /* operace jako apssh_client_*, bez casu */
+apssh_connection_close(connection);                                  /* bye, zavreni linky, konec vlakna */
+apssh_connection_free(connection);
+```
+
+| Hodnota | Tvar |
+|---|---|
+| konfigurace spojení | pole konfigurace zařízení (viz výše) a navíc `relay` (`"relay.example.org"` nebo `"relay.example.org:8443"`), volitelně `transport` a `reconnect`. Pole `random` a `record_messages` se **odmítnou** – patří jen automatu bez sítě (testy) |
+| `transport` | `{connect_timeout_ms, open_timeout_ms, test_root}`; `test_root` = certifikát (PEM nebo DER, hex), kterému se má věřit **místo** úložiště systému – **jen pro testy**. Volba, která by ověření certifikátu vypnula, neexistuje (neznámý klíč je chyba) |
+| `reconnect` | `{enabled, first_delay_ms, max_delay_ms}`; výchozí zapnuto, 1 s až 30 s |
+| události spojení | události automatu (jako `apssh_client_take_events`) a události linky: `link_connecting {attempt}`, `link_opened {attempt, description}`, `link_connect_failed {attempt, reason, detail}` (`reason`: `dns`, `tcp`, `tls`, `certificate`, `websocket`, `timeout`), `link_closed {cause, code, reason, detail}`, `retry_scheduled {attempt, delay_ms}`, `connection_stopped` (poslední) |
+| stav spojení | `{relay, link, attempt, state, close_reason, registered, device_id, user_id, device_list_version, signed_device_list}`; `link`: `connecting`, `open`, `waiting`, `stopped` |
+| stav relace nad nohou | `{state, role, session_id, leg_node, device_id, peer_device_id, bytes_sent, bytes_received, stopped}` |
+
+- Operace `apssh_connection_*` selžou hned kódem `APSSH_IO`, když linka právě není otevřená
+  (neukládají se na později).
+- `apssh_connection_open_session` bere událost `connect_accepted` nebo
+  `incoming_session_received` tak, jak ji vrátil `wait_events`, a vrátí relaci s vlastním vláknem;
+  `apssh_session_connection_wait` dá naráz události (JSON) i přijatá data (bajty),
+  `apssh_session_connection_send` čeká při zahlcené lince (zpětný tlak).
+- Klíče zařízení (`apssh_device_keys`) musí spojení i jeho relace **přežít**.
+- **Log** spojení (`apssh_connection_take_log`, `apssh_session_connection_take_log`) má
+  `timestamp_us` ze **systémových hodin** – spojení běží ve skutečném čase.
+- Chování (opakování po výpadku, zpětný tlak, kódy zavření nohy) popisuje
+  [`apssh_connection`](apssh_connection.md).
+
 ### Relace mezi zařízeními
 
 ```c
@@ -121,9 +172,11 @@ uložit a předat `apssh_client_accept_peer_device_list`.
 
 ## Závislosti
 
-- Uvnitř: `core`, `log`, [`crypto`](crypto.md), `apssh_codec`, `apssh_events`, `apssh_secure`,
-  `apssh_identity`, `apssh_control`, nlohmann/json, mbedTLS – vše přilinkované staticky
-  a **neexportované**.
+- Uvnitř: `core`, `log`, [`crypto`](crypto.md), [`net`](net.md), `apssh_codec`, `apssh_events`,
+  `apssh_secure`, `apssh_identity`, `apssh_control`, `apssh_transport`, `apssh_connection`,
+  nlohmann/json, mbedTLS – vše přilinkované staticky a **neexportované**.
+- Systémové knihovny: Windows `bcrypt`, `crypt32`, `ws2_32`; macOS `Security.framework`,
+  `CoreFoundation`; Linux jen libc a vlákna.
 - Připojení z CMake: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_shared)`,
   `#include <ithaca/apssh/apssh_c.h>`. Kdo linkuje jádro staticky do vlastního programu
   a hlavičku používá bez sdílené knihovny, definuje `APSSH_STATIC`.
@@ -143,7 +196,8 @@ uložit a předat `apssh_client_accept_peer_device_list`.
 ## Vlákna a real-time
 
 Nic není `RT-SAFE`. Text poslední chyby je uložený pro každé vlákno zvlášť. Logger uvnitř
-knihovny má vlastní vlákno pro zápis; do protokolu nezasahuje.
+knihovny má vlastní vlákno pro zápis; do protokolu nezasahuje. Každé `apssh_connection`
+a `apssh_session_connection` má jedno vlastní vlákno; `*_free` na ně počká.
 
 ## Příklad
 
@@ -169,7 +223,7 @@ apssh_server_free(connection);
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_c_api` | proti sdílené knihovně: hlavička jde přeložit čistým C (`header_check.c`), verze, jména chyb, NULL argumenty, chyba nechá text a žádný objekt, handshake a `hello` mezi oběma automaty, fronty logu a čas záznamu z volání, `offer_notification`, `pending_id`, důvod `protocol`, chyby založení relace |
+| `test_apssh_c_api` | proti sdílené knihovně: hlavička jde přeložit čistým C (`header_check.c`), verze, jména chyb, NULL argumenty, chyba nechá text a žádný objekt, handshake a `hello` mezi oběma automaty, fronty logu a čas záznamu z volání, `offer_notification`, `pending_id`, důvod `protocol`, chyby založení relace; funkce nad sítí: NULL a špatné argumenty, volba vypínající ověření certifikátu se odmítne, spojení na zavřený port (události, log, stav, operace s `APSSH_IO`), zavření a uvolnění |
 | `test_apssh_python` | celé rozhraní přes Python: seznam funkcí hlavičky = funkce v knihovně = funkce použité balíčkem; na Linuxu a macOS i to, že knihovna neexportuje nic dalšího (`nm`); toky proti vektorům – viz [`apssh_python`](apssh_python.md) |
 
 ## Hooky
@@ -178,7 +232,8 @@ apssh_server_free(connection);
 
 ## Co zatím chybí
 
-- Skutečná datová noha (WebSocket) a SSH nad relací – L1 a L3; `apssh_session_*` dává jen bajty.
+- SSH nad relací (L3); relace dává proud bajtů. Cesta přes HTTP proxy a přímá cesta
+  ([`apssh_transport`](apssh_transport.md#co-zatím-chybí)).
 - Fasáda L6 (`Client.open` / `connect`), ukládání profilu, skutečný čip (TPM, Secure Enclave):
   C API zatím umí jen softwarové klíče.
 - Balíček wheel; dnes se knihovna hledá ve složce sestavení ([`apssh_python`](apssh_python.md)).

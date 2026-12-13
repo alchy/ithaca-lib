@@ -1,0 +1,223 @@
+# `ithaca::apssh_connection` – spojení nad skutečnou sítí (komponenta `apssh_connection`)
+
+Cíl CMake `ithaca::apssh_connection` (statická knihovna), jmenný prostor
+`ithaca::apssh::connection`. Staví se jen s volbou `ITHACA_LIB_WITH_APSSH=ON`.
+
+## Účel
+
+Skládá transport L1 ([`apssh_transport`](apssh_transport.md)) s automaty bez I/O
+([`apssh_control`](apssh_control.md)). Aplikace dostane spojení, které se **samo** připojí na
+relay, vede handshake a `hello`, drží se naživu a po výpadku se připojí znovu:
+
+| Co | K čemu |
+|---|---|
+| `fetchCompat` | první krok po zadání adresy relay: `GET /apssh/v1/compat` – kompatibilita verzí a veřejný klíč služby |
+| `ControlConnection` | řídicí spojení zařízení (`wss://<relay>/apssh/v1/control`): automat `ControlClient` na vlastním vlákně, události frontou, opakování pokusů |
+| `SessionConnection` | relace mezi dvěma zařízeními nad datovou nohou (`wss://<relay>/apssh/v1/leg/<uzel>`): automat `DeviceSession` na vlastním vlákně, data a události frontou, zpětný tlak |
+
+Automaty `ControlClient` a `DeviceSession` se nemění a dál jdou používat samostatně (testy,
+relay); tato komponenta jim jen nosí bajty a čas.
+
+## Závislosti
+
+- Komponenty `core`, `log`, `crypto`, `apssh_events`, `apssh_control` (a pod ním `apssh_secure`,
+  `apssh_identity`, `apssh_codec`), `apssh_transport`, `net`.
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_connection)`,
+  `#include <ithaca/apssh/connection/control_connection.h>`.
+
+## Vlákna a real-time
+
+- **Každé spojení má jedno vlastní vlákno** (řídicí spojení jedno, každá relace jedno).
+- Metody smí volat libovolné vlákno, i souběžně. Operace automatu se provedou na vlákně spojení
+  a volající počká na jejich návratový stav (krátce – jen výpočet, ne síť).
+- **Z vlákna spojení se do aplikace nic nevolá.** Události se čtou frontou s čekáním
+  (`waitEvents(timeout_ms)`, `wait(timeout_ms)`) – okno je čte ze svého vlákna nebo z úlohy na
+  pozadí, GUI nikdy nečeká na síť.
+- Jediná výjimka je `Config::thread_hook` (start a konec vlákna spojení) – pro vrstvu, která si
+  na vlákno potřebuje něco navěsit (C API jím směruje log).
+- **Nic není `RT-SAFE`.**
+- Zánik objektu spojení zavře a počká na vlákno (nejdéle pár sekund na zavírací rámec).
+
+## Hlavičky
+
+| Hlavička | Obsah |
+|---|---|
+| `connection/compat.h` | `fetchCompat`, `Compat` |
+| `connection/control_connection.h` | `ControlConnection`, `ControlConnectionEvent`, `controlConnectionEventName` |
+| `connection/session_connection.h` | `SessionConnection`, `SessionConnectionEvent`, `sessionConnectionEventName`, `kLegPingIntervalMs` |
+| `connection/link_events.h` | události linky: `LinkConnecting`, `LinkOpened`, `LinkConnectFailed`, `LinkDisconnected`, `RetryScheduled`, `ConnectionStopped` |
+
+## `fetchCompat`
+
+```cpp
+Result<Compat> fetchCompat(const transport::RelayAddress& relay, std::string_view client_version,
+                           const transport::TransportOptions& options = {},
+                           transport::ConnectFailure* failure = nullptr);
+```
+
+Vrací `compatible`, `relay_version`, `minimum_client_version` a `service_key` (X25519). O
+kompatibilitě rozhoduje relay. Blokuje nejdéle `open_timeout_ms`. Stav `429` je chyba `Busy`,
+`400` `InvalidArgument`.
+
+Klíč služby z `compat` jde k zařízení přes TLS, které může být po cestě prohlížené. Proto se
+uživateli ukazuje **otisk klíče služby** (`secure::serviceKeyFingerprint`) k porovnání s hodnotou
+z instalace; relay je nedůvěryhodný a důvěra stojí na identitách v L2, ne na TLS.
+
+## `ControlConnection`
+
+```cpp
+connection::ControlConnection::Config config;
+config.relay = transport::RelayAddress::parse("relay.example.org").value();
+config.client.service_key = compat.service_key;      // jako u ControlClient
+config.client.device_keys = keys.get();
+config.client.realm = "firma";
+config.client.device_info = ...;
+config.client.account = ...;                          // účet z disku, je-li
+
+auto connection = connection::ControlConnection::open(std::move(config));   // hned se vrátí
+for (;;) {
+    for (const auto& event : connection.value()->waitEvents(1000)) {
+        // události linky a události automatu (control::ClientEvent)
+    }
+}
+```
+
+- **Konfigurace:** `relay`, `client` (stejná jako `ControlClient::Config`; čas dodává
+  spojení), `transport` (důvěra TLS, meze), `reconnect`, volitelně `opener` / `leg_opener`
+  (jiné otevření linky – testy s trubkou v paměti, později proxy) a `thread_hook`.
+- **Události** (`ControlConnectionEvent`) v pořadí vzniku: `LinkConnecting{attempt}` →
+  `LinkOpened{attempt, description}` → události automatu (`HelloCompleted` …) →
+  `LinkDisconnected{cause, code, reason, detail}` → `RetryScheduled{attempt, delay_ms}` → …;
+  neúspěšný pokus dá `LinkConnectFailed{attempt, failure, detail}`. Poslední je vždy
+  `ConnectionStopped`.
+- **Operace** jsou stejné jako u `ControlClient`, jen bez času: `startRegistration`,
+  `confirmRegistration`, `cancelRegistration`, `startDeviceAdd`, `confirmDeviceAdd`,
+  `confirmPairingCode`, `discardDeviceAdd`, `approveDeviceAdd`, `rejectDeviceAdd`, `connect`,
+  `sendHello`, `acceptPeerDeviceList`. Když linka právě není otevřená, selžou hned chybou `Io`
+  – **neukládají se do fronty na později** (uživatel by se dočkal akce, na kterou už zapomněl).
+- **`state()`** – snímek: fáze linky (`Connecting`, `Open`, `Waiting`, `Stopped`), číslo pokusu,
+  stav automatu, důvod posledního konce, zda je zařízení registrované, `device_id`, `user_id`,
+  verze a bajty seznamu zařízení.
+- **`openSession(událost)`** – z `ConnectAccepted` (volající) nebo `IncomingSessionReceived`
+  (cíl) založí `SessionConnection`; `sessionConfig(událost)` vrátí jen její konfiguraci (pro
+  úpravu mezí před otevřením). Uzel nohy od relay se ověřuje (`a-z0-9`, nejvýš 16 znaků) dřív,
+  než se použije v adrese – relay je nedůvěryhodný.
+- **`reconnectNow()`** přeskočí čekání na další pokus; **`close()`** pošle `bye`, zavře linku
+  a ukončí vlákno. Události a stav jdou číst i potom.
+
+### Opakování po výpadku
+
+Každé nové spojení začíná **novým handshakem** obalu relay (nový `ControlClient`). Prodleva mezi
+pokusy je 1, 2, 4 … nejvýš 30 s s náhodnou odchylkou ±20 %; po vyřízeném `hello` začíná řada
+znovu od 1 s. **Znovu se nezkouší** po zavření aplikací a po `bye` s důvodem `replaced` (jiné
+spojení téhož zařízení má přednost) nebo `revoked` (zařízení bylo odebráno).
+
+Účet, který zařízení za života spojení získalo nebo změnilo (registrace, přidání, nový seznam
+zařízení), si spojení **pamatuje** a další `hello` ho už nese. Uložení na disk zůstává na vrstvě
+nad tím – události nesou, co uložit.
+
+## `SessionConnection`
+
+```cpp
+auto session = connection->openSession(accepted);       // nebo SessionConnection::open(config)
+for (;;) {
+    auto batch = session.value()->wait(1000);           // batch.events, batch.data, batch.stopped
+    ...
+}
+session.value()->send(data);                            // po události SessionOpened
+session.value()->close();
+```
+
+- První zpráva nohy je přesně 32 B tokenu, dál proud apssh obalu; to dělá `DeviceSession`.
+- **Zpětný tlak:** `send()` čeká, dokud v lince čeká na odeslání víc než `send_limit` (4 MiB);
+  příjem ze sítě se pozastaví, když aplikace nevybrala víc než `receive_limit` (4 MiB) – pomalý
+  příjemce tak zpomalí odesílatele přes TCP a paměť neroste.
+- **Keepalive:** `ping` WebSocketu po 30 s ticha (`kLegPingIntervalMs`).
+- **Neopakuje se.** Spadlá noha = konec relace (jako u `ssh`); aplikace si otevře novou.
+- Kódy zavření od relay: `4001` (token odmítnut) a `4002` (druhá noha nepřišla) dojdou jako
+  `LinkDisconnected.code` a jako `transport_reason` události `SessionFailed`.
+- `state()` nese stav relace, roli, `session_id`, uzel nohy, obě `device_id` a počty bajtů.
+
+## Log
+
+Je-li v konfiguraci automatu logger, píší spojení na kanál `apssh.transport` události katalogu
+([protocols/apssh-log-events.md](../protocols/apssh-log-events.md)): `control_connecting`,
+`control_connected`, `control_connect_failed`, `control_retry_scheduled`, `control_disconnected`,
+`leg_connecting`, `leg_connected`, `leg_connect_failed`, `leg_closed` – a dál vše, co píší
+automaty. Token nohy ani klíče se nelogují.
+
+## Chyby
+
+| Kód | Kdy |
+|---|---|
+| `InvalidArgument` | konfigurace automatu, uzel nohy, operace ve stavu, kdy nejde |
+| `Io` | linka právě není otevřená; relace skončila; nejde založit vlákno |
+| `VerificationFailed` | certifikát relay; protějšek relace je toto zařízení |
+| `Busy`, `Format`, `Timeout`, `NotFound` | `fetchCompat`: omezení dotazů, vadná odpověď, mez, jméno relay |
+
+## Příklad
+
+Celý průběh proti živému relay je ukázka `examples/apssh-probe` (níže). Zkráceně:
+
+```cpp
+#include <ithaca/apssh/connection/compat.h>
+#include <ithaca/apssh/connection/control_connection.h>
+
+using namespace ithaca;
+using namespace ithaca::apssh;
+
+auto relay = transport::RelayAddress::parse("relay.example.org");
+auto compat = connection::fetchCompat(relay.value(), "0.1.0");
+if (!compat.ok()) return compat.error();
+
+connection::ControlConnection::Config config;
+config.relay = relay.value();
+config.client.service_key = compat.value().service_key;
+config.client.device_keys = keys.get();
+config.client.realm = "test";
+config.client.device_info = info;
+auto opened = connection::ControlConnection::open(std::move(config));
+
+bool done = false;
+while (!done) {
+    for (const auto& event : opened.value()->waitEvents(500)) {
+        if (const auto* client = std::get_if<control::ClientEvent>(&event)) {
+            done = done || std::holds_alternative<control::HelloCompleted>(*client);
+        }
+    }
+}
+opened.value()->close();
+```
+
+### Zkouška živého relay: `apssh-probe`
+
+```
+apssh-probe <relay> [realm] [--client-version x.y.z] [--timeout sekundy]
+```
+
+Program (`examples/apssh-probe`, vzniká v `<build>/examples/apssh-probe/`) udělá `compat`,
+vygeneruje jednorázové klíče, otevře řídicí spojení **nového (neregistrovaného) zařízení**
+a počká na vyřízené `hello`; vypisuje události a log. Nic neukládá. Návratový kód 0 = `hello`
+vyřízeno. Adresa relay se zadává na řádce a do repozitáře nepatří. Je to zároveň nejkratší
+ověření celého zásobníku na novém systému (sokety, TLS s úložištěm systému, WebSocket).
+
+## Testy
+
+| Test | Co ověřuje |
+|---|---|
+| `test_apssh_network_connections` | řídicí spojení přes skutečný WebSocket a TLS proti automatu `ControlServer` za testovacím serverem: handshake, `hello`, registrace, řádné zavření; **výpadek sítě → nové spojení s prodlevou a novým handshakem**, `bye replaced` bez dalšího pokusu; nedostupný relay (pokusy se opakují, zavření je okamžité); špatná konfigurace; **relace dvou zařízení přes datovou nohu** – 1 MiB oběma směry a řádné zavření; kódy `4001` a `4002`, vadný uzel nohy, relace sama se sebou |
+| `test_apssh_network_websocket_link` | `fetchCompat` (odpověď, nekompatibilní verze, `429`, špatná verze) – viz [apssh_transport](apssh_transport.md#testy) |
+| `test_apssh_c_api`, `test_apssh_python` | totéž přes C API a balíček Pythonu |
+
+Vše běží na `127.0.0.1` proti `tests/apssh/transport/tls_test_server.py`.
+
+## Hooky
+
+Žádné.
+
+## Co zatím chybí
+
+- Uložení účtu a klíčů na disk a profil relay (patří fasádě L6).
+- Zjištění změny sítě (volat `reconnectNow()`), cesta přes proxy a přímá cesta (viz
+  [apssh_transport](apssh_transport.md#co-zatím-chybí)).
+- SSH nad relací (L3).

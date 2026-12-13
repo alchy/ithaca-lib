@@ -6,89 +6,94 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_auth_frame_h["<b>auth_frame.h</b><br/>AuthFrame<br/>validProtocolVersions()<br/>encodeAuthFrame()<br/>decodeAuthFrame()<br/>AuthFrameExpectation<br/>AuthFrameVerdict<br/>checkAuthFrame()<br/>ListState<br/>… +2"]:::c13
-        n_include_ithaca_apssh_secure_device_channel_h["<b>device_channel.h</b><br/>DeviceChannel<br/>Config<br/>create()<br/>receive()<br/>send()<br/>takeOutput()<br/>takeReceived()<br/>checkTimeout()<br/>… +10"]:::c13
-        n_include_ithaca_apssh_secure_device_list_port_h["<b>device_list_port.h</b><br/>DeviceListPort<br/>listState()<br/>signedDeviceList()<br/>acceptPeerList()<br/>isMember()"]:::c13
-        n_include_ithaca_apssh_secure_fingerprint_h["<b>fingerprint.h</b><br/>deviceIdOf()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>fingerprintDisplay()<br/>fingerprintHex()<br/>fingerprintShort()"]:::c13
-        n_include_ithaca_apssh_secure_frame_h["<b>frame.h</b><br/>encodeFrame()<br/>FrameAssembler<br/>append()<br/>next()<br/>clear()<br/>FrameCipher<br/>FrameCipher()<br/>seal()<br/>… +4"]:::c13
-        n_include_ithaca_apssh_secure_noise_h["<b>noise.h</b><br/>NoiseCipher<br/>NoiseCipher()<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>NoiseTransport<br/>NoiseHandshake<br/>Config<br/>… +10"]:::c13
-        n_include_ithaca_apssh_secure_random_source_h["<b>random_source.h</b><br/>RandomSource<br/>fill()<br/>systemRandomSource()<br/>QueuedRandomSource<br/>push()"]:::c13
-        n_include_ithaca_apssh_secure_relay_channel_h["<b>relay_channel.h</b><br/>RelayChannelClient<br/>Config<br/>create()<br/>receive()<br/>sendMessage()<br/>takeOutput()<br/>takeMessages()<br/>checkTimeout()<br/>… +6"]:::c13
-        n_include_ithaca_apssh_secure_secret_wrap_h["<b>secret_wrap.h</b>"]:::c13
-        n_include_ithaca_apssh_secure_signatures_h["<b>signatures.h</b><br/>handshakeSignatureInput()<br/>keyAgreementSignatureInput()<br/>signKeyAgreementKey()"]:::c13
-        n_include_ithaca_apssh_secure_types_h["<b>types.h</b><br/>handshakeRoleName()<br/>HandshakeFailure<br/>handshakeFailureName()<br/>ChannelState"]:::c13
-        n_src_apssh_secure_auth_frame_cpp["<b>auth_frame.cpp</b><br/>validProtocolVersions()<br/>encodeAuthFrame()<br/>codec::encodeCbor()<br/>decodeAuthFrame()<br/>checkAuthFrame()<br/>encodeListStateFrame()<br/>decodeListStateFrame()"]:::c13
-        n_src_apssh_secure_channel_support_h["<b>channel_support.h</b><br/>bytesOf()<br/>ByteView()<br/>endToEndPrologue()<br/>prologue()<br/>ephemeralPrivateKey()<br/>key()<br/>encodeAuthFrame()"]:::c13
-        n_src_apssh_secure_device_channel_cpp["<b>device_channel.cpp</b><br/>DeviceChannel::create()<br/>channel()<br/>DeviceChannel::fail()<br/>makeError()<br/>DeviceChannel::queueFrame()<br/>okStatus()<br/>DeviceChannel::startTransport()<br/>queueFrame()<br/>… +11"]:::c13
-        n_src_apssh_secure_fingerprint_cpp["<b>fingerprint.cpp</b><br/>fingerprintOf()<br/>input()<br/>crypto::sha256()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>keys()<br/>fingerprintDisplay()<br/>… +1"]:::c13
-        n_src_apssh_secure_frame_cpp["<b>frame.cpp</b><br/>encodeFrame()<br/>FrameAssembler::append()<br/>FrameAssembler::next()<br/>message()<br/>FrameAssembler::clear()<br/>FrameCipher::afterFrame()<br/>okStatus()<br/>FrameCipher::seal()<br/>… +4"]:::c13
-        n_src_apssh_secure_noise_cpp["<b>noise.cpp</b><br/>nonceBytes()<br/>HkdfPair<br/>noiseHkdf()<br/>NoiseCipher::encrypt()<br/>NoiseCipher::decrypt()<br/>NoiseCipher::rekey()<br/>okStatus()<br/>NoiseHandshake::create()<br/>… +12"]:::c13
-        n_src_apssh_secure_random_source_cpp["<b>random_source.cpp</b><br/>SystemRandomSource<br/>systemRandomSource()<br/>QueuedRandomSource::fill()<br/>okStatus()"]:::c13
-        n_src_apssh_secure_relay_channel_cpp["<b>relay_channel.cpp</b><br/>RelayChannelClient::create()<br/>channel()<br/>RelayChannelClient::fail()<br/>makeError()<br/>RelayChannelClient::finishHandshake()<br/>okStatus()<br/>RelayChannelClient::receive()<br/>RelayChannelClient::sendMessage()<br/>… +10"]:::c13
-        n_src_apssh_secure_secret_wrap_cpp["<b>secret_wrap.cpp</b><br/>validPurpose()<br/>validUserId()<br/>appendPrefixed()<br/>bytesOf()<br/>ByteView()<br/>info()<br/>wrapKey()<br/>crypto::hkdfSha256()<br/>… +4"]:::c13
-        n_src_apssh_secure_signatures_cpp["<b>signatures.cpp</b><br/>handshakeSignatureInput()<br/>keyAgreementSignatureInput()<br/>signKeyAgreementKey()"]:::c13
-        n_src_apssh_secure_types_cpp["<b>types.cpp</b><br/>handshakeRoleName()<br/>handshakeFailureName()"]:::c13
+        n_include_ithaca_apssh_secure_auth_frame_h["<b>auth_frame.h</b><br/>AuthFrame<br/>validProtocolVersions()<br/>encodeAuthFrame()<br/>decodeAuthFrame()<br/>AuthFrameExpectation<br/>AuthFrameVerdict<br/>checkAuthFrame()<br/>ListState<br/>… +2"]:::c15
+        n_include_ithaca_apssh_secure_device_channel_h["<b>device_channel.h</b><br/>DeviceChannel<br/>Config<br/>create()<br/>receive()<br/>send()<br/>takeOutput()<br/>takeReceived()<br/>checkTimeout()<br/>… +10"]:::c15
+        n_include_ithaca_apssh_secure_device_list_port_h["<b>device_list_port.h</b><br/>DeviceListPort<br/>listState()<br/>signedDeviceList()<br/>acceptPeerList()<br/>isMember()"]:::c15
+        n_include_ithaca_apssh_secure_fingerprint_h["<b>fingerprint.h</b><br/>deviceIdOf()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>fingerprintDisplay()<br/>fingerprintHex()<br/>fingerprintShort()"]:::c15
+        n_include_ithaca_apssh_secure_frame_h["<b>frame.h</b><br/>encodeFrame()<br/>FrameAssembler<br/>append()<br/>next()<br/>clear()<br/>FrameCipher<br/>FrameCipher()<br/>seal()<br/>… +4"]:::c15
+        n_include_ithaca_apssh_secure_noise_h["<b>noise.h</b><br/>NoiseCipher<br/>NoiseCipher()<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>NoiseTransport<br/>NoiseHandshake<br/>Config<br/>… +10"]:::c15
+        n_include_ithaca_apssh_secure_random_source_h["<b>random_source.h</b><br/>RandomSource<br/>fill()<br/>systemRandomSource()<br/>QueuedRandomSource<br/>push()"]:::c15
+        n_include_ithaca_apssh_secure_relay_channel_h["<b>relay_channel.h</b><br/>RelayChannelClient<br/>Config<br/>create()<br/>receive()<br/>sendMessage()<br/>takeOutput()<br/>takeMessages()<br/>checkTimeout()<br/>… +6"]:::c15
+        n_include_ithaca_apssh_secure_secret_wrap_h["<b>secret_wrap.h</b>"]:::c15
+        n_include_ithaca_apssh_secure_signatures_h["<b>signatures.h</b><br/>handshakeSignatureInput()<br/>keyAgreementSignatureInput()<br/>signKeyAgreementKey()"]:::c15
+        n_include_ithaca_apssh_secure_types_h["<b>types.h</b><br/>handshakeRoleName()<br/>HandshakeFailure<br/>handshakeFailureName()<br/>ChannelState"]:::c15
+        n_src_apssh_secure_auth_frame_cpp["<b>auth_frame.cpp</b><br/>validProtocolVersions()<br/>encodeAuthFrame()<br/>codec::encodeCbor()<br/>decodeAuthFrame()<br/>checkAuthFrame()<br/>encodeListStateFrame()<br/>decodeListStateFrame()"]:::c15
+        n_src_apssh_secure_channel_support_h["<b>channel_support.h</b><br/>bytesOf()<br/>ByteView()<br/>endToEndPrologue()<br/>prologue()<br/>ephemeralPrivateKey()<br/>key()<br/>encodeAuthFrame()"]:::c15
+        n_src_apssh_secure_device_channel_cpp["<b>device_channel.cpp</b><br/>DeviceChannel::create()<br/>channel()<br/>DeviceChannel::fail()<br/>makeError()<br/>DeviceChannel::queueFrame()<br/>okStatus()<br/>DeviceChannel::startTransport()<br/>queueFrame()<br/>… +11"]:::c15
+        n_src_apssh_secure_fingerprint_cpp["<b>fingerprint.cpp</b><br/>fingerprintOf()<br/>input()<br/>crypto::sha256()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>keys()<br/>fingerprintDisplay()<br/>… +1"]:::c15
+        n_src_apssh_secure_frame_cpp["<b>frame.cpp</b><br/>encodeFrame()<br/>FrameAssembler::append()<br/>FrameAssembler::next()<br/>message()<br/>FrameAssembler::clear()<br/>FrameCipher::afterFrame()<br/>okStatus()<br/>FrameCipher::seal()<br/>… +4"]:::c15
+        n_src_apssh_secure_noise_cpp["<b>noise.cpp</b><br/>nonceBytes()<br/>HkdfPair<br/>noiseHkdf()<br/>NoiseCipher::encrypt()<br/>NoiseCipher::decrypt()<br/>NoiseCipher::rekey()<br/>okStatus()<br/>NoiseHandshake::create()<br/>… +12"]:::c15
+        n_src_apssh_secure_random_source_cpp["<b>random_source.cpp</b><br/>SystemRandomSource<br/>systemRandomSource()<br/>QueuedRandomSource::fill()<br/>okStatus()"]:::c15
+        n_src_apssh_secure_relay_channel_cpp["<b>relay_channel.cpp</b><br/>RelayChannelClient::create()<br/>channel()<br/>RelayChannelClient::fail()<br/>makeError()<br/>RelayChannelClient::finishHandshake()<br/>okStatus()<br/>RelayChannelClient::receive()<br/>RelayChannelClient::sendMessage()<br/>… +10"]:::c15
+        n_src_apssh_secure_secret_wrap_cpp["<b>secret_wrap.cpp</b><br/>validPurpose()<br/>validUserId()<br/>appendPrefixed()<br/>bytesOf()<br/>ByteView()<br/>info()<br/>wrapKey()<br/>crypto::hkdfSha256()<br/>… +4"]:::c15
+        n_src_apssh_secure_signatures_cpp["<b>signatures.cpp</b><br/>handshakeSignatureInput()<br/>keyAgreementSignatureInput()<br/>signKeyAgreementKey()"]:::c15
+        n_src_apssh_secure_types_cpp["<b>types.cpp</b><br/>handshakeRoleName()<br/>handshakeFailureName()"]:::c15
     end
     subgraph n_sg_apssh_c["apssh_c"]
         n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c3
+        n_src_apssh_c_api_c_api_support_h["c_api_support.h"]:::c3
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
         n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c5
         n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
     end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c7
-        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c7
-        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c7
-        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c7
-        n_src_apssh_control_control_client_cpp["control_client.cpp"]:::c7
-        n_src_apssh_control_control_server_cpp["control_server.cpp"]:::c7
-        n_src_apssh_control_messages_cpp["messages.cpp"]:::c7
+        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c9
+        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c9
+        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c9
+        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c9
+        n_src_apssh_control_control_client_cpp["control_client.cpp"]:::c9
+        n_src_apssh_control_control_server_cpp["control_server.cpp"]:::c9
+        n_src_apssh_control_messages_cpp["messages.cpp"]:::c9
     end
     subgraph n_sg_apssh_control_tests["apssh_control-tests"]
-        n_tests_apssh_control_control_test_relay_h["control_test_relay.h"]:::c8
-        n_tests_apssh_control_test_client_cpp["test_client.cpp"]:::c8
-        n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c8
-        n_tests_apssh_control_test_flows_cpp["test_flows.cpp"]:::c8
-        n_tests_apssh_control_test_server_cpp["test_server.cpp"]:::c8
+        n_tests_apssh_control_control_test_relay_h["control_test_relay.h"]:::c10
+        n_tests_apssh_control_test_client_cpp["test_client.cpp"]:::c10
+        n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c10
+        n_tests_apssh_control_test_flows_cpp["test_flows.cpp"]:::c10
+        n_tests_apssh_control_test_server_cpp["test_server.cpp"]:::c10
     end
     subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["event.h"]:::c9
+        n_include_ithaca_apssh_events_event_h["event.h"]:::c11
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c11
-        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c11
-        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c11
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c13
+        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c13
+        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c13
     end
     subgraph n_sg_apssh_identity_tests["apssh_identity-tests"]
-        n_tests_apssh_identity_example_apssh_identity_cpp["example_apssh_identity.cpp"]:::c12
-        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c12
+        n_tests_apssh_identity_example_apssh_identity_cpp["example_apssh_identity.cpp"]:::c14
+        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c14
     end
     subgraph n_sg_apssh_secure_tests["apssh_secure-tests"]
-        n_tests_apssh_secure_example_apssh_secure_cpp["example_apssh_secure.cpp"]:::c14
-        n_tests_apssh_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c14
-        n_tests_apssh_secure_test_device_channel_cpp["test_device_channel.cpp"]:::c14
-        n_tests_apssh_secure_test_fingerprint_cpp["test_fingerprint.cpp"]:::c14
-        n_tests_apssh_secure_test_frame_cpp["test_frame.cpp"]:::c14
-        n_tests_apssh_secure_test_noise_cpp["test_noise.cpp"]:::c14
-        n_tests_apssh_secure_test_relay_channel_cpp["test_relay_channel.cpp"]:::c14
-        n_tests_apssh_secure_test_secret_wrap_cpp["test_secret_wrap.cpp"]:::c14
+        n_tests_apssh_secure_example_apssh_secure_cpp["example_apssh_secure.cpp"]:::c16
+        n_tests_apssh_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c16
+        n_tests_apssh_secure_test_device_channel_cpp["test_device_channel.cpp"]:::c16
+        n_tests_apssh_secure_test_fingerprint_cpp["test_fingerprint.cpp"]:::c16
+        n_tests_apssh_secure_test_frame_cpp["test_frame.cpp"]:::c16
+        n_tests_apssh_secure_test_noise_cpp["test_noise.cpp"]:::c16
+        n_tests_apssh_secure_test_relay_channel_cpp["test_relay_channel.cpp"]:::c16
+        n_tests_apssh_secure_test_secret_wrap_cpp["test_secret_wrap.cpp"]:::c16
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c24
+        n_include_ithaca_core_result_h["result.h"]:::c28
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_aead_h["aead.h"]:::c26
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c26
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c26
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c26
-        n_include_ithaca_crypto_random_h["random.h"]:::c26
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c26
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c26
+        n_include_ithaca_crypto_aead_h["aead.h"]:::c30
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c30
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c30
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c30
+        n_include_ithaca_crypto_random_h["random.h"]:::c30
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c30
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c30
+    end
+    subgraph n_sg_examples["examples"]
+        n_examples_apssh_probe_main_cpp["main.cpp"]:::c32
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c35
+        n_include_ithaca_log_log_h["log.h"]:::c39
     end
+    n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_secure_random_source_h
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_secure_relay_channel_h
     n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_apssh_secure_random_source_h
@@ -151,6 +156,7 @@ flowchart LR
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_secure_random_source_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_secure_signatures_h
+    n_src_apssh_c_api_c_api_support_h --> n_include_ithaca_apssh_secure_random_source_h
     n_src_apssh_control_control_client_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
     n_src_apssh_control_control_client_cpp --> n_include_ithaca_apssh_secure_secret_wrap_h
     n_src_apssh_control_control_client_cpp --> n_include_ithaca_apssh_secure_signatures_h
@@ -301,6 +307,12 @@ flowchart LR
     classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -24,27 +24,27 @@ flowchart LR
         n_tests_apssh_codec_test_text_cpp["test_text.cpp"]:::c6
     end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c7
-        n_src_apssh_control_messages_cpp["messages.cpp"]:::c7
+        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c9
+        n_src_apssh_control_messages_cpp["messages.cpp"]:::c9
     end
     subgraph n_sg_apssh_events["apssh_events"]
-        n_src_apssh_events_event_cpp["event.cpp"]:::c9
+        n_src_apssh_events_event_cpp["event.cpp"]:::c11
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c11
+        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c13
     end
     subgraph n_sg_apssh_identity_tests["apssh_identity-tests"]
-        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c12
+        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c14
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_src_apssh_secure_auth_frame_cpp["auth_frame.cpp"]:::c13
-        n_src_apssh_secure_fingerprint_cpp["fingerprint.cpp"]:::c13
+        n_src_apssh_secure_auth_frame_cpp["auth_frame.cpp"]:::c15
+        n_src_apssh_secure_fingerprint_cpp["fingerprint.cpp"]:::c15
     end
     subgraph n_sg_apssh_secure_tests["apssh_secure-tests"]
-        n_tests_apssh_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c14
+        n_tests_apssh_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c16
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c24
+        n_include_ithaca_core_result_h["result.h"]:::c28
     end
     n_include_ithaca_apssh_codec_cbor_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_codec_text_h --> n_include_ithaca_core_result_h
@@ -134,6 +134,12 @@ flowchart LR
     classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

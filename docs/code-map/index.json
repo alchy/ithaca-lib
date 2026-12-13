@@ -42,6 +42,16 @@
       "file": "apssh_codec-tests.md"
     },
     {
+      "name": "apssh_connection",
+      "title": "apssh_connection",
+      "file": "apssh_connection.md"
+    },
+    {
+      "name": "apssh_connection-tests",
+      "title": "apssh_connection-tests",
+      "file": "apssh_connection-tests.md"
+    },
+    {
       "name": "apssh_control",
       "title": "apssh_control",
       "file": "apssh_control.md"
@@ -80,6 +90,16 @@
       "name": "apssh_secure-tests",
       "title": "apssh_secure-tests",
       "file": "apssh_secure-tests.md"
+    },
+    {
+      "name": "apssh_transport",
+      "title": "apssh_transport",
+      "file": "apssh_transport.md"
+    },
+    {
+      "name": "apssh_transport-tests",
+      "title": "apssh_transport-tests",
+      "file": "apssh_transport-tests.md"
     },
     {
       "name": "artifact",
@@ -210,6 +230,16 @@
       "name": "midi_port-tests",
       "title": "midi_port-tests",
       "file": "midi_port-tests.md"
+    },
+    {
+      "name": "net",
+      "title": "net",
+      "file": "net.md"
+    },
+    {
+      "name": "net-tests",
+      "title": "net-tests",
+      "file": "net-tests.md"
     },
     {
       "name": "orchestrator",

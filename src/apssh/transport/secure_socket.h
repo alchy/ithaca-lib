@@ -1,0 +1,69 @@
+// @component apssh_transport
+// @purpose   Soket TCP s klientem TLS: otevreni s casovou mezi a rozlisenim duvodu selhani, neblokujici cteni a zapis, pomocne blokujici operace.
+// @depends   net, crypto
+// @thread    any
+//
+// Vnitrni hlavicka transportu (neni v include/). Spolecny zaklad klienta HTTP i WebSocketu.
+#pragma once
+
+#include <ithaca/apssh/transport/link.h>
+#include <ithaca/apssh/transport/relay_address.h>
+#include <ithaca/apssh/transport/transport_options.h>
+#include <ithaca/crypto/tls.h>
+#include <ithaca/net/socket.h>
+
+#include <chrono>
+#include <memory>
+#include <span>
+#include <string>
+
+namespace ithaca::apssh::transport {
+
+using SteadyClock = std::chrono::steady_clock;
+
+// Zbyvajici cas do meze v ms (0 = uz uplynula).
+int millisecondsUntil(SteadyClock::time_point deadline) noexcept;
+// Hlavicka User-Agent podle voleb.
+std::string userAgentOf(const TransportOptions& options);
+
+class SecureSocket final : private crypto::ByteStream {
+public:
+    struct OpenResult {
+        std::unique_ptr<SecureSocket> socket;
+        ConnectFailure                failure = ConnectFailure::None;
+        Error                         error;
+    };
+    // Spoji TCP a dokonci handshake TLS (certifikat je pak overeny) do `deadline`.
+    static OpenResult open(const RelayAddress& address, const TransportOptions& options, SteadyClock::time_point deadline,
+                           net::Waker* cancel);
+    ~SecureSocket() override;
+
+    // Neblokujici operace TLS.
+    crypto::TlsResult read(std::span<uint8_t> buffer) { return tls_->read(buffer); }
+    crypto::TlsResult write(ByteView data) { return tls_->write(data); }
+    bool hasBufferedData() const { return tls_->hasBufferedData(); }
+    net::WaitResult wait(bool want_read, bool want_write, int timeout_ms, net::Waker* waker) noexcept {
+        return socket_.wait(want_read, want_write, timeout_ms, waker);
+    }
+    const Error& tlsError() const noexcept { return tls_->error(); }
+
+    // Blokujici pomocnici s mezi (handshake HTTP). Chyby: Timeout, Cancelled, Io.
+    Status writeAll(ByteView data, SteadyClock::time_point deadline, net::Waker* cancel);
+    // Precte aspon 1 bajt; 0 = protejsek zavrel.
+    Result<size_t> readSome(std::span<uint8_t> buffer, SteadyClock::time_point deadline, net::Waker* cancel);
+
+    // Radny konec: close_notify (bez cekani) a zavreni soketu.
+    void shutdown() noexcept;
+    // "203.0.113.7:443, TLSv1.3".
+    std::string description() const;
+
+private:
+    SecureSocket() = default;
+    crypto::StreamResult send(crypto::ByteView data) override;
+    crypto::StreamResult receive(std::span<uint8_t> buffer) override;
+
+    net::TcpSocket                     socket_;
+    std::unique_ptr<crypto::TlsClient> tls_;
+};
+
+}  // namespace ithaca::apssh::transport

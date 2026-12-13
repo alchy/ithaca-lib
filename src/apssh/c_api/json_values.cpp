@@ -639,4 +639,31 @@ Result<ByeReason> byeReasonFromName(std::string_view name) {
     return reason;
 }
 
+Result<SessionRequest> sessionRequestFromJson(const Json& value) {
+    ObjectReader reader(value, "event");
+    const std::string name = reader.text("event");
+    SessionRequest request;
+    if (name == "connect_accepted") {
+        ConnectAccepted accepted;
+        accepted.target_device_id = reader.fixed<32>("target_device_id");
+        accepted.session_id = reader.fixed<16>("session_id");
+        accepted.session_token = reader.fixed<32>("session_token");
+        accepted.leg_node = reader.text("leg_node");
+        request = std::move(accepted);
+    } else if (name == "incoming_session_received") {
+        IncomingSessionReceived incoming;
+        incoming.session_id = reader.fixed<16>("session_id");
+        incoming.from_device_id = reader.fixed<32>("from_device_id");
+        incoming.application = reader.text("application");
+        incoming.session_token = reader.fixed<32>("session_token");
+        incoming.leg_node = reader.text("leg_node");
+        request = std::move(incoming);
+    } else {
+        return makeError(ErrorCode::InvalidArgument, "event must be connect_accepted or incoming_session_received");
+    }
+    const Status status = reader.finish();
+    if (!status.ok()) return status;
+    return request;
+}
+
 }  // namespace ithaca::apssh::c_api

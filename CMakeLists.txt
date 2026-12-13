@@ -52,6 +52,7 @@ add_subdirectory(src/workflow)
 add_subdirectory(src/render)
 add_subdirectory(src/gui)
 add_subdirectory(src/view3d)
+add_subdirectory(src/net)
 add_subdirectory(src/crypto)
 add_subdirectory(src/apssh)
 
@@ -60,6 +61,7 @@ add_subdirectory(examples/ithaca-artifact)
 add_subdirectory(examples/hello-steps)
 add_subdirectory(examples/hello-gui)
 add_subdirectory(examples/hello-3d)
+add_subdirectory(examples/apssh-probe)
 
 # --- Testy -----------------------------------------------------------------------------------
 # Spolecny main() pro doctest je k dispozici vzdy (stavi se jen na vyzadani), aby funkci

@@ -6,12 +6,12 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_audio_port_tests["audio_port-tests"]
-        n_tests_audio_test_port_cpp["<b>test_port.cpp</b><br/>CountingSource<br/>render()<br/>CountingSink<br/>captured()"]:::c22
+        n_tests_audio_test_port_cpp["<b>test_port.cpp</b><br/>CountingSource<br/>render()<br/>CountingSink<br/>captured()"]:::c26
     end
     subgraph n_sg_audio_port["audio_port"]
-        n_include_ithaca_audio_audio_backend_h["audio_backend.h"]:::c21
-        n_include_ithaca_audio_audio_capture_h["audio_capture.h"]:::c21
-        n_include_ithaca_audio_fake_audio_h["fake_audio.h"]:::c21
+        n_include_ithaca_audio_audio_backend_h["audio_backend.h"]:::c25
+        n_include_ithaca_audio_audio_capture_h["audio_capture.h"]:::c25
+        n_include_ithaca_audio_fake_audio_h["fake_audio.h"]:::c25
     end
     n_tests_audio_test_port_cpp --> n_include_ithaca_audio_audio_backend_h
     n_tests_audio_test_port_cpp --> n_include_ithaca_audio_audio_capture_h
@@ -83,6 +83,12 @@ flowchart LR
     classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -1,5 +1,5 @@
 // @component apssh_c
-// @purpose   Ploche C API jadra apssh pro sdilenou knihovnu: automat zarizeni, automat relay, relace mezi zarizenimi, koder logu, otisky a softwarove klice.
+// @purpose   Ploche C API apssh pro sdilenou knihovnu: automat zarizeni, automat relay, relace mezi zarizenimi, koder logu, otisky a softwarove klice, a nad siti dotaz compat, ridici spojeni a relace nad datovou nohou.
 // @depends   -
 // @thread    any
 //
@@ -9,8 +9,8 @@
 // Pravidla rozhrani:
 //   - Kazda funkce vraci kod chyby (APSSH_OK = 0). Text posledni chyby vlakna da
 //     apssh_last_error(). Pres hranici nejde zadna vyjimka.
-//   - Objekty jsou nepruhledne ukazatele (apssh_client, apssh_server, apssh_session, apssh_device_keys);
-//     uvolnuje je prislusna funkce *_free (NULL je dovoleny).
+//   - Objekty jsou nepruhledne ukazatele (apssh_client, apssh_server, apssh_session, apssh_device_keys,
+//     apssh_connection, apssh_session_connection); uvolnuje je prislusna funkce *_free (NULL je dovoleny).
 //   - Pamet vracena knihovnou je vzdy apssh_buffer; uvolnuje ji apssh_buffer_free. Pri chybe
 //     funkce vystupni buffer nevyplni (zustane {NULL, 0}).
 //   - Bajty se predavaji jako (ukazatel, delka). Texty jsou UTF-8 ukoncene nulou.
@@ -22,6 +22,12 @@
 //     (take_log) nesou v `timestamp_us` cas posledniho volani nad objektem, ktere cas predalo
 //     (now_ms * 1000) - log je deterministicky i v case; systemove hodiny se nectou.
 //   - Jeden objekt patri jednomu vlaknu (ruzne objekty smeji bezet na ruznych vlaknech).
+//   - Vyjimka z poslednich dvou bodu jsou funkce nad siti (apssh_relay_compat, apssh_connection_*,
+//     apssh_session_connection_*; od verze 1.2.0): ty sit, hodiny a vlakno maji - kazde spojeni
+//     obsluhuje vlastni vlakno uvnitr knihovny, cas se nepredava (ctou se systemove hodiny, i do
+//     `timestamp_us` logu) a funkce jednoho objektu smi volat vice vlaken. Vysledky se ctou
+//     frontou s cekanim (wait_events / wait); z vlakna spojeni se do aplikace nic nevola.
+//     Certifikat relay se overuje ulozistem systemu; vypnout to nejde.
 //   - Do logu ani do JSON udalosti nejdou tajemstvi; kody z telefonu a tokeny jsou jen v
 //     prikazech a udalostech, ktere je nesou z povahy veci (verify_*_code, connect_accepted).
 //
@@ -53,7 +59,7 @@ extern "C" {
 
 // Verze rozhrani: hlavni * 10000 + mensi * 100 + oprava. Hlavni cislo roste pri zmene, ktera
 // rozbije stavajici volani; mensi pri pridani funkce.
-#define APSSH_API_VERSION 10100
+#define APSSH_API_VERSION 10200
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define APSSH_OK 0
@@ -79,6 +85,8 @@ typedef struct apssh_device_keys apssh_device_keys;
 typedef struct apssh_client apssh_client;
 typedef struct apssh_server apssh_server;
 typedef struct apssh_session apssh_session;
+typedef struct apssh_connection apssh_connection;
+typedef struct apssh_session_connection apssh_session_connection;
 
 // ---- Obecne ----
 
@@ -278,6 +286,85 @@ APSSH_API int32_t apssh_server_take_wire_messages(apssh_server* server, apssh_bu
 // Stav: JSON {"closed","close_reason","authenticated","hello_done","device_state","device_id",
 // "device_signing_key","realm","user_id","device_info"}.
 APSSH_API int32_t apssh_server_state(const apssh_server* server, apssh_buffer* out_json);
+
+// ---- Nad siti: dotaz compat, ridici spojeni, relace nad datovou nohou (od verze 1.2.0) ----
+//
+// `relay` = "relay.example.org" nebo "relay.example.org:8443" (bez schematu a cesty; port 443).
+// Volby transportu (transport_json / klic "transport"): {"connect_timeout_ms","open_timeout_ms",
+// "test_root": hex}. "test_root" (certifikat PEM nebo DER) je JEN PRO TESTY: misto uloziste systemu
+// se veri tomuto korenu. Overeni certifikatu vypnout nejde.
+
+// GET https://<relay>/apssh/v1/compat?client_version=<x.y.z>. Blokuje nejdele open_timeout_ms.
+// out_json: {"compatible":bool,"relay_version","minimum_client_version","service_key":hex}.
+// transport_json smi byt NULL (vychozi volby). Chyby: NOT_FOUND (jmeno relay), IO, TIMEOUT,
+// VERIFICATION_FAILED (certifikat), BUSY (relay omezuje dotazy), FORMAT, INVALID_ARGUMENT.
+APSSH_API int32_t apssh_relay_compat(const char* relay, const char* client_version, const uint8_t* transport_json,
+                                     size_t transport_size, apssh_buffer* out_json);
+
+// Otevre ridici spojeni: spusti vlakno, ktere se pripojuje k wss://<relay>/apssh/v1/control, vede
+// handshake a hello a po vypadku se pripojuje znovu (1, 2, 4 ... 30 s). Vraci se hned.
+// config_json: klice apssh_client_create bez "random" a "record_messages", navic "relay" (povinne),
+// "transport":{...} a "reconnect":{"enabled":bool,"first_delay_ms","max_delay_ms"}.
+// `keys` musi prezit spojeni i relace z nej otevrene.
+APSSH_API int32_t apssh_connection_open(const uint8_t* config_json, size_t config_size, const apssh_device_keys* keys,
+                                        apssh_connection** out_connection);
+// Zavre spojeni (jako apssh_connection_close) a uvolni objekt.
+APSSH_API void apssh_connection_free(apssh_connection* connection);
+// Radny konec: bye, zavreni linky, konec vlakna. Udalosti a log jdou cist i potom.
+APSSH_API int32_t apssh_connection_close(apssh_connection* connection);
+// Udalosti v poradi vzniku jako JSON pole; ceka nejdele timeout_ms (0 = neceka, < 0 = bez meze),
+// dokud aspon jedna neni. Udalosti automatu jako apssh_client_take_events, navic udalosti linky:
+// {"event":"link_connecting","attempt"}, {"event":"link_opened","attempt","description"},
+// {"event":"link_connect_failed","attempt","reason":dns|tcp|tls|certificate|websocket|timeout,"detail"},
+// {"event":"link_closed","cause":local|peer|network|protocol,"code","reason","detail"},
+// {"event":"retry_scheduled","attempt","delay_ms"}, {"event":"connection_stopped"} (posledni).
+APSSH_API int32_t apssh_connection_wait_events(apssh_connection* connection, int32_t timeout_ms, apssh_buffer* out_json);
+// Zaznamy logu spojeni (jako apssh_client_take_log; timestamp_us ze systemovych hodin).
+APSSH_API int32_t apssh_connection_take_log(apssh_connection* connection, apssh_buffer* out_json);
+// {"relay","link":connecting|open|waiting|stopped,"attempt","state","close_reason","registered",
+// "device_id","user_id","device_list_version","signed_device_list"}; "state" je "closed", kdyz linka neni otevrena.
+APSSH_API int32_t apssh_connection_state(const apssh_connection* connection, apssh_buffer* out_json);
+// Preskoci cekani na dalsi pokus o spojeni (zmena site).
+APSSH_API int32_t apssh_connection_reconnect_now(apssh_connection* connection);
+
+// Operace automatu (jako apssh_client_*, cas dodava knihovna). Navic APSSH_IO: linka prave neni
+// otevrena - operace se neuklada na pozdeji.
+APSSH_API int32_t apssh_connection_start_registration(apssh_connection* connection, const char* email);
+APSSH_API int32_t apssh_connection_confirm_registration(apssh_connection* connection, const char* totp_code);
+APSSH_API int32_t apssh_connection_cancel_registration(apssh_connection* connection);
+APSSH_API int32_t apssh_connection_start_device_add(apssh_connection* connection, const char* email);
+APSSH_API int32_t apssh_connection_confirm_device_add(apssh_connection* connection, const char* totp_code);
+APSSH_API int32_t apssh_connection_confirm_pairing_code(apssh_connection* connection);
+APSSH_API int32_t apssh_connection_discard_device_add(apssh_connection* connection);
+APSSH_API int32_t apssh_connection_approve_device_add(apssh_connection* connection, const uint8_t* pairing_id, size_t size);
+APSSH_API int32_t apssh_connection_reject_device_add(apssh_connection* connection, const uint8_t* pairing_id, size_t size);
+APSSH_API int32_t apssh_connection_connect(apssh_connection* connection, const uint8_t* target_device_id, size_t size,
+                                           const char* application);
+APSSH_API int32_t apssh_connection_send_hello(apssh_connection* connection);
+APSSH_API int32_t apssh_connection_accept_peer_device_list(apssh_connection* connection, const uint8_t* signed_device_list,
+                                                           size_t size);
+
+// Otevre relaci nad datovou nohou z udalosti "connect_accepted" / "incoming_session_received":
+// vlastni vlakno se pripoji k wss://<relay>/apssh/v1/leg/<leg_node>, posle token a vede apssh obal.
+// Vraci se hned; relace je pak na ridicim spojeni nezavisla a neopakuje se (spadla noha = konec).
+APSSH_API int32_t apssh_connection_open_session(apssh_connection* connection, const uint8_t* event_json, size_t event_size,
+                                                apssh_session_connection** out_session);
+// Zavre relaci a uvolni objekt.
+APSSH_API void apssh_session_connection_free(apssh_session_connection* session);
+// Ceka nejdele timeout_ms na udalost nebo data. out_events_json: JSON pole udalosti relace (jako
+// apssh_session_take_events) a linky ("link_connecting", "link_opened", "link_connect_failed",
+// "link_closed", "connection_stopped" = konec, dalsi neprijdou); out_data: prijata data aplikace.
+APSSH_API int32_t apssh_session_connection_wait(apssh_session_connection* session, int32_t timeout_ms,
+                                                apssh_buffer* out_events_json, apssh_buffer* out_data);
+// Data aplikace protejsku (po udalosti "session_opened"); pri zahlcene lince ceka.
+// Chyby: INVALID_ARGUMENT (relace jeste neni otevrena), IO (relace skoncila).
+APSSH_API int32_t apssh_session_connection_send(apssh_session_connection* session, const uint8_t* data, size_t size);
+// {"state":handshake|open|closed,"role","session_id","leg_node","device_id","peer_device_id",
+// "bytes_sent","bytes_received","stopped":bool}.
+APSSH_API int32_t apssh_session_connection_state(const apssh_session_connection* session, apssh_buffer* out_json);
+APSSH_API int32_t apssh_session_connection_take_log(apssh_session_connection* session, apssh_buffer* out_json);
+// Radne zavreni (zaviraci ramec obalu, zavreni nohy, konec vlakna).
+APSSH_API int32_t apssh_session_connection_close(apssh_session_connection* session);
 
 /* APSSH-CDEF-END */
 

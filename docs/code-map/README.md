@@ -4,7 +4,7 @@ Generováno nástrojem `tools/codemap.py` z `ithaca-lib`; ručně neupravovat.
 
 Diagramy jsou v Mermaidu. Velké plátno s posunem a přiblížením nabízí orchestrátor (záložka Mapa kódu).
 
-Souborů: 470, komponent: 67, vazeb: 1212.
+Souborů: 516, komponent: 73, vazeb: 1338.
 
 - [Přehled komponent](overview.md)
 - [apssh-python](apssh-python.md)
@@ -14,6 +14,8 @@ Souborů: 470, komponent: 67, vazeb: 1212.
 - [apssh_c-tests](apssh_c-tests.md)
 - [apssh_codec](apssh_codec.md)
 - [apssh_codec-tests](apssh_codec-tests.md)
+- [apssh_connection](apssh_connection.md)
+- [apssh_connection-tests](apssh_connection-tests.md)
 - [apssh_control](apssh_control.md)
 - [apssh_control-tests](apssh_control-tests.md)
 - [apssh_events](apssh_events.md)
@@ -22,6 +24,8 @@ Souborů: 470, komponent: 67, vazeb: 1212.
 - [apssh_identity-tests](apssh_identity-tests.md)
 - [apssh_secure](apssh_secure.md)
 - [apssh_secure-tests](apssh_secure-tests.md)
+- [apssh_transport](apssh_transport.md)
+- [apssh_transport-tests](apssh_transport-tests.md)
 - [artifact](artifact.md)
 - [artifact-python](artifact-python.md)
 - [artifact-python-tests](artifact-python-tests.md)
@@ -48,6 +52,8 @@ Souborů: 470, komponent: 67, vazeb: 1212.
 - [midi-tests](midi-tests.md)
 - [midi_port](midi_port.md)
 - [midi_port-tests](midi_port-tests.md)
+- [net](net.md)
+- [net-tests](net-tests.md)
 - [orchestrator](orchestrator.md)
 - [orchestrator/gui](orchestrator-gui.md)
 - [orchestrator/tests](orchestrator-tests.md)

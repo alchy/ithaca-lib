@@ -1,13 +1,22 @@
-"""Tenka vrstva nad C API jadra apssh: klice, otisky, log a automat zarizeni.
+"""Tenka vrstva nad C API jadra apssh: klice, otisky, log, automat zarizeni a spojeni nad siti.
 
 @component apssh-python
-@purpose Tridy DeviceKeys, ControlClient a DeviceSession a pomocne funkce (otisky, parovaci kod, seznam zarizeni, udalosti logu) nad C API.
+@purpose Tridy DeviceKeys, ControlClient a DeviceSession (bez site), Connection a SessionConnection (nad siti), funkce compat a pomocne funkce (otisky, parovaci kod, seznam zarizeni, udalosti logu) nad C API.
 @depends -
 
 Zadna logika protokolu: kazda metoda je jedno volani funkce z apssh_c.h. Strukturovane hodnoty
 jsou slovniky (Record) s bajty jako `bytes`; chyby jsou vyjimky ApsshError.
+
+Dve urovne:
+  ControlClient, DeviceSession    automaty bez site a hodin (bajty a cas nosi volajici) - testy, relay
+  compat, Connection, SessionConnection
+                                  totez nad skutecnou siti: knihovna sama otevre wss:// na relay
+                                  (TLS s overenim certifikatu, WebSocket), vede spojeni ve vlastnim
+                                  vlakne a po vypadku se pripojuje znovu; udalosti se ctou s cekanim
 """
 from __future__ import annotations
+
+import asyncio
 
 from . import _native
 from ._native import Record, call_bytes, call_json, call_text, check, data, ffi, json_argument, lib, text
@@ -291,6 +300,155 @@ class DeviceSession(_Handle):
 
     def push_random(self, random: bytes) -> None:
         check(lib.apssh_session_push_random(self.pointer, *data(random)))
+
+
+# --- nad siti: compat, ridici spojeni, relace nad datovou nohou ----------------------------------------
+
+def compat(relay: str, client_version: str, transport: dict | None = None) -> Record:
+    """GET https://<relay>/apssh/v1/compat: compatible, relay_version, minimum_client_version,
+    service_key (bytes; klic sluzby do konfigurace spojeni).
+
+    relay: "relay.example.org" nebo "relay.example.org:8443". transport: volby transportu
+    (connect_timeout_ms, open_timeout_ms; test_root = certifikat PEM/DER JEN PRO TESTY).
+    Blokuje nejdele open_timeout_ms; certifikat relay se overuje ulozistem systemu."""
+    return call_json(lib.apssh_relay_compat, text(relay), text(client_version), *_optional_json(transport))
+
+
+def _optional_json(value) -> tuple:
+    return (ffi.NULL, 0) if value is None else json_argument(value)
+
+
+class Connection(_Handle):
+    """Ridici spojeni zarizeni nad skutecnou siti (wss://<relay>/apssh/v1/control).
+
+    Knihovna vede spojeni ve vlastnim vlakne: TLS s overenim certifikatu, WebSocket, handshake,
+    hello, ping a po vypadku nove spojeni s prodlevou 1, 2, 4 ... 30 s. Konstruktor se vraci hned;
+    co se deje, vraci wait_events() (udalosti automatu jako u ControlClient a navic udalosti linky
+    `link_connecting`, `link_opened`, `link_connect_failed`, `link_closed`, `retry_scheduled`,
+    `connection_stopped`). Operace selzou hned (IoError), kdyz linka prave neni otevrena.
+
+    config: jako ControlClient (service_key, realm, device_info, account ...) a navic `relay`,
+    volitelne `transport` a `reconnect`. Metody smi volat vice vlaken; free() ne behem jineho volani."""
+
+    _free = staticmethod(lib.apssh_connection_free)
+
+    def __init__(self, config: dict, keys: DeviceKeys):
+        out = ffi.new("apssh_connection**")
+        check(lib.apssh_connection_open(*json_argument(config), keys.pointer, out))
+        super().__init__(out[0])
+        self._keys = keys   # klice musi zit dele nez spojeni
+
+    def wait_events(self, timeout_ms: int = 0) -> list:
+        """Udalosti v poradi; ceka nejdele timeout_ms (0 = neceka, < 0 = bez meze), dokud aspon jedna neni."""
+        return call_json(lib.apssh_connection_wait_events, self.pointer, timeout_ms)
+
+    async def wait_events_async(self, timeout_ms: int = 1000) -> list:
+        """wait_events() pro asyncio: cekani bezi v pomocnem vlakne, smycka udalosti zustava volna."""
+        return await asyncio.to_thread(self.wait_events, timeout_ms)
+
+    def take_log(self) -> list:
+        """Zaznamy logu spojeni; `timestamp_us` je ze systemovych hodin."""
+        return call_json(lib.apssh_connection_take_log, self.pointer)
+
+    def state(self) -> Record:
+        """relay, link (connecting | open | waiting | stopped), attempt, state, close_reason,
+        registered, device_id, user_id, device_list_version, signed_device_list."""
+        return call_json(lib.apssh_connection_state, self.pointer)
+
+    def reconnect_now(self) -> None:
+        """Preskoci cekani na dalsi pokus o spojeni (zmena site)."""
+        check(lib.apssh_connection_reconnect_now(self.pointer))
+
+    def close(self) -> None:
+        """Radny konec (bye, zavreni linky, konec vlakna). Udalosti a log jdou cist i potom."""
+        check(lib.apssh_connection_close(self.pointer))
+
+    def start_registration(self, email: str) -> None:
+        check(lib.apssh_connection_start_registration(self.pointer, text(email)))
+
+    def confirm_registration(self, totp_code: str) -> None:
+        check(lib.apssh_connection_confirm_registration(self.pointer, text(totp_code)))
+
+    def cancel_registration(self) -> None:
+        check(lib.apssh_connection_cancel_registration(self.pointer))
+
+    def start_device_add(self, email: str) -> None:
+        check(lib.apssh_connection_start_device_add(self.pointer, text(email)))
+
+    def confirm_device_add(self, totp_code: str) -> None:
+        check(lib.apssh_connection_confirm_device_add(self.pointer, text(totp_code)))
+
+    def confirm_pairing_code(self) -> None:
+        check(lib.apssh_connection_confirm_pairing_code(self.pointer))
+
+    def discard_device_add(self) -> None:
+        check(lib.apssh_connection_discard_device_add(self.pointer))
+
+    def approve_device_add(self, pairing_id: bytes) -> None:
+        check(lib.apssh_connection_approve_device_add(self.pointer, *data(pairing_id)))
+
+    def reject_device_add(self, pairing_id: bytes) -> None:
+        check(lib.apssh_connection_reject_device_add(self.pointer, *data(pairing_id)))
+
+    def connect(self, target_device_id: bytes, application: str) -> None:
+        check(lib.apssh_connection_connect(self.pointer, *data(target_device_id), text(application)))
+
+    def send_hello(self) -> None:
+        check(lib.apssh_connection_send_hello(self.pointer))
+
+    def accept_peer_device_list(self, signed_device_list: bytes) -> None:
+        check(lib.apssh_connection_accept_peer_device_list(self.pointer, *data(signed_device_list)))
+
+    def open_session(self, event: dict) -> "SessionConnection":
+        """Relace nad datovou nohou z udalosti `connect_accepted` (volajici) nebo
+        `incoming_session_received` (cil) - presne tak, jak ji vratil wait_events()."""
+        out = ffi.new("apssh_session_connection**")
+        check(lib.apssh_connection_open_session(self.pointer, *json_argument(event), out))
+        return SessionConnection(out[0], self._keys)
+
+
+class SessionConnection(_Handle):
+    """Relace mezi dvema zarizenimi nad skutecnou datovou nohou (wss://<relay>/apssh/v1/leg/<uzel>).
+
+    Vznika z Connection.open_session(); ma vlastni vlakno a na ridicim spojeni uz nezavisi.
+    wait() vraci dvojici (udalosti, prijata data); po udalosti `session_opened` jde send().
+    Posledni udalost je `connection_stopped`. Relace se neopakuje: spadla noha = konec relace."""
+
+    _free = staticmethod(lib.apssh_session_connection_free)
+
+    def __init__(self, pointer, keys: DeviceKeys):
+        super().__init__(pointer)
+        self._keys = keys   # klice musi zit dele nez relace
+
+    def wait(self, timeout_ms: int = 0) -> tuple:
+        """(udalosti, data): ceka nejdele timeout_ms (0 = neceka, < 0 = bez meze) na udalost nebo data."""
+        events = ffi.new("apssh_buffer*")
+        received = ffi.new("apssh_buffer*")
+        check(lib.apssh_session_connection_wait(self.pointer, timeout_ms, events, received))
+        return _native.decode(_native.json.loads(_native.take(events).decode("utf-8"))), _native.take(received)
+
+    async def wait_async(self, timeout_ms: int = 1000) -> tuple:
+        """wait() pro asyncio (cekani v pomocnem vlakne)."""
+        return await asyncio.to_thread(self.wait, timeout_ms)
+
+    def send(self, payload: bytes) -> None:
+        """Data aplikace protejsku; pri zahlcene lince ceka (zpetny tlak)."""
+        check(lib.apssh_session_connection_send(self.pointer, *data(payload)))
+
+    async def send_async(self, payload: bytes) -> None:
+        await asyncio.to_thread(self.send, payload)
+
+    def state(self) -> Record:
+        """state (handshake | open | closed), role, session_id, leg_node, device_id, peer_device_id,
+        bytes_sent, bytes_received, stopped."""
+        return call_json(lib.apssh_session_connection_state, self.pointer)
+
+    def take_log(self) -> list:
+        return call_json(lib.apssh_session_connection_take_log, self.pointer)
+
+    def close(self) -> None:
+        """Radne zavreni (zaviraci ramec obalu, zavreni nohy, konec vlakna)."""
+        check(lib.apssh_session_connection_close(self.pointer))
 
 
 LIBRARY_PATH = _native.LIBRARY_PATH

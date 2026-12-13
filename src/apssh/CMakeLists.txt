@@ -1,4 +1,5 @@
-# Jadro protokolu apssh bez I/O (jen s ITHACA_LIB_WITH_APSSH): pet komponent, kazda vlastni cil.
+# Protokol apssh (jen s ITHACA_LIB_WITH_APSSH): pet komponent jadra bez I/O, transport (L1) a beh
+# automatu nad siti; kazda komponenta ma vlastni cil.
 # Zavislosti vedou jen dolu (docs/layers.json, docs/apssh/design.md A1 a A11):
 #
 #   ithaca::apssh_codec     prisne deterministicke CBOR, hex, UTF-8          <- core
@@ -6,8 +7,11 @@
 #   ithaca::apssh_secure    L2: Noise NK / NN, ramce, obaly, otisky, obaleni <- crypto, apssh_codec, apssh_events
 #   ithaca::apssh_identity  L4: seznam zarizeni, pravidla prijeti            <- apssh_secure a vse pod nim
 #   ithaca::apssh_control   L5: ridici zpravy, automaty zarizeni a relay     <- apssh_identity a vse pod nim
+#   ithaca::apssh_transport L1: Link, WebSocket pres TLS, HTTP, vlakno spojeni <- core, net, crypto
+#   ithaca::apssh_connection  ridici spojeni a relace nad siti                <- apssh_control, apssh_transport
 #
-# Zadna z komponent nema sokety, vlakna ani hodiny. Stranky: docs/api/apssh_*.md.
+# Prvnich pet komponent nema sokety, vlakna ani hodiny; sit a vlakno spojeni ma jen apssh_transport
+# (a nad nim apssh_connection). Stranky: docs/api/apssh_*.md.
 if(ITHACA_LIB_WITH_APSSH)
     # --- apssh_codec ---------------------------------------------------------------------------
     add_library(ithaca_apssh_codec STATIC
@@ -74,6 +78,38 @@ if(ITHACA_LIB_WITH_APSSH)
         PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_codec ithaca::apssh_events ithaca::apssh_secure
                 ithaca::apssh_identity)
 
+    # --- apssh_transport (L1): prvni sitovy kod protokolu ---------------------------------------
+    # Port Link, klient WebSocketu pres TLS (vlastni, nad ithaca::net a TLS z ithaca::crypto), maly
+    # klient HTTP, trubka v pameti a vlakno spojeni LinkRunner. Na vrstvach L2 - L5 nezavisi.
+    add_library(ithaca_apssh_transport STATIC
+        transport/http_client.cpp
+        transport/link_runner.cpp
+        transport/memory_link.cpp
+        transport/relay_address.cpp
+        transport/secure_socket.cpp
+        transport/websocket_codec.cpp
+        transport/websocket_link.cpp)
+    add_library(ithaca::apssh_transport ALIAS ithaca_apssh_transport)
+    ithaca_target_defaults(ithaca_apssh_transport)
+    target_compile_features(ithaca_apssh_transport PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_apssh_transport
+        PUBLIC  ithaca::core ithaca::crypto
+        PRIVATE ithaca::net)
+
+    # --- apssh_connection: beh automatu L5 nad linkou L1 ----------------------------------------
+    # Ridici spojeni (ControlConnection), relace nad datovou nohou (SessionConnection) a dotaz
+    # `compat` - automaty bez I/O z apssh_control obsluhovane vlaknem spojeni z apssh_transport.
+    add_library(ithaca_apssh_connection STATIC
+        connection/compat.cpp
+        connection/control_connection.cpp
+        connection/session_connection.cpp)
+    add_library(ithaca::apssh_connection ALIAS ithaca_apssh_connection)
+    ithaca_target_defaults(ithaca_apssh_connection)
+    target_compile_features(ithaca_apssh_connection PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_apssh_connection
+        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_control ithaca::apssh_transport
+        PRIVATE ithaca::apssh_events ithaca::apssh_codec ithaca::json)
+
     # --- apssh_c: ploche C API a sdilena knihovna `apssh` ---------------------------------------
     # Jediny sdileny cil knihovny (apssh.dll / libapssh.so / libapssh.dylib); nad nim stoji balicek
     # Pythonu python/apssh (cffi). Exportuji se jen funkce z include/ithaca/apssh/apssh_c.h:
@@ -83,6 +119,7 @@ if(ITHACA_LIB_WITH_APSSH)
     # Staticke cile jsou prelozene jako kod nezavisly na umisteni (ITHACA_LIB_POSITION_INDEPENDENT_CODE).
     add_library(ithaca_apssh_shared SHARED
         c_api/apssh_c.cpp
+        c_api/apssh_c_connection.cpp
         c_api/json_values.cpp)
     add_library(ithaca::apssh_shared ALIAS ithaca_apssh_shared)
     ithaca_target_defaults(ithaca_apssh_shared)
@@ -99,8 +136,8 @@ if(ITHACA_LIB_WITH_APSSH)
         LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh"
         ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh")
     target_link_libraries(ithaca_apssh_shared
-        PRIVATE ithaca::apssh_control ithaca::apssh_identity ithaca::apssh_secure ithaca::apssh_events
-                ithaca::apssh_codec ithaca::crypto ithaca::core ithaca::json)
+        PRIVATE ithaca::apssh_connection ithaca::apssh_transport ithaca::apssh_control ithaca::apssh_identity
+                ithaca::apssh_secure ithaca::apssh_events ithaca::apssh_codec ithaca::crypto ithaca::core ithaca::json)
     if(APPLE)
         target_link_options(ithaca_apssh_shared PRIVATE "LINKER:-exported_symbol,_apssh_*")
     elseif(UNIX)

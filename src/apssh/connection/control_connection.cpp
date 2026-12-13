@@ -1,0 +1,384 @@
+// @component apssh_connection
+// @purpose   Implementace ridiciho spojeni: handler vlakna spojeni nad automatem ControlClient, fronta udalosti, sledovani uctu mezi spojenimi, log transportu.
+// @depends   apssh_transport
+// @thread    any
+#include <ithaca/apssh/connection/control_connection.h>
+
+#include <ithaca/apssh/transport/websocket_link.h>
+
+#include <chrono>
+#include <future>
+#include <utility>
+
+namespace ithaca::apssh::connection {
+
+namespace {
+
+using events::EventId;
+using events::Field;
+
+constexpr size_t kMessageChunk = 65536;   // proud obalu se deli do zprav WebSocketu po nejvys 64 KiB
+
+control::CloseReason reasonOf(transport::LinkCloseCause cause) noexcept {
+    switch (cause) {
+        case transport::LinkCloseCause::Local:             return control::CloseReason::Local;
+        case transport::LinkCloseCause::Peer:              return control::CloseReason::Peer;
+        case transport::LinkCloseCause::Network:           return control::CloseReason::Network;
+        case transport::LinkCloseCause::ProtocolViolation: return control::CloseReason::ProtocolViolation;
+    }
+    return control::CloseReason::Network;
+}
+
+template <class... Ts>
+struct Overloaded : Ts... {
+    using Ts::operator()...;
+};
+template <class... Ts>
+Overloaded(Ts...) -> Overloaded<Ts...>;
+
+}  // namespace
+
+const char* controlConnectionEventName(const ControlConnectionEvent& event) noexcept {
+    return std::visit(Overloaded{[](const LinkConnecting&) { return "link_connecting"; },
+                                 [](const LinkOpened&) { return "link_opened"; },
+                                 [](const LinkConnectFailed&) { return "link_connect_failed"; },
+                                 [](const LinkDisconnected&) { return "link_closed"; },
+                                 [](const RetryScheduled&) { return "retry_scheduled"; },
+                                 [](const ConnectionStopped&) { return "connection_stopped"; },
+                                 [](const control::ClientEvent& inner) { return control::clientEventName(inner); }},
+                      event);
+}
+
+ControlConnection::ControlConnection(Config config) : config_(std::move(config)) { account_ = config_.client.account; }
+
+Result<std::unique_ptr<ControlConnection>> ControlConnection::open(Config config) {
+    // Konfiguraci automatu overi zkusebni zalozeni - chyba se ma vratit hned, ne az z vlakna.
+    const Result<std::unique_ptr<control::ControlClient>> probe = [&] {
+        control::ControlClient::Config quiet = config.client;
+        quiet.logger = nullptr;
+        return control::ControlClient::create(quiet, transport::systemNowMs());
+    }();
+    if (!probe.ok()) return probe.error();
+    if (!config.opener) {
+        if (config.relay.host.empty()) return makeError(ErrorCode::InvalidArgument, "relay address is empty");
+        config.opener = transport::webSocketOpener(config.relay, std::string(transport::kControlPath), config.transport);
+    }
+    std::unique_ptr<ControlConnection> connection(new ControlConnection(std::move(config)));
+    if (connection->account_.has_value()) {
+        connection->state_.user_id = connection->account_->user_id;
+        connection->state_.signed_device_list = connection->account_->signed_device_list;
+    }
+    connection->state_.device_id = probe.value()->deviceId();
+    transport::LinkHandler& handler = *connection;   // soukroma dedicnost: prevod jen uvnitr tridy
+    connection->runner_ = std::make_unique<transport::LinkRunner>(connection->config_.opener, handler, connection->config_.reconnect);
+    const Status started = connection->runner_->start();
+    if (!started.ok()) return started;
+    return connection;
+}
+
+ControlConnection::~ControlConnection() {
+    close();
+    runner_.reset();
+}
+
+void ControlConnection::close() {
+    if (closed_.exchange(true)) return;
+    runner_->requestStop();
+    runner_->join();
+}
+
+void ControlConnection::reconnectNow() noexcept {
+    if (runner_ != nullptr) runner_->reconnectNow();
+}
+
+std::vector<ControlConnectionEvent> ControlConnection::waitEvents(int timeout_ms) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    const auto ready = [&] { return !events_.empty() || state_.link == LinkPhase::Stopped; };
+    if (timeout_ms < 0) {
+        changed_.wait(lock, ready);
+    } else if (timeout_ms > 0) {
+        changed_.wait_for(lock, std::chrono::milliseconds(timeout_ms), ready);
+    }
+    std::vector<ControlConnectionEvent> taken;
+    taken.swap(events_);
+    return taken;
+}
+
+ControlConnection::State ControlConnection::state() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return state_;
+}
+
+// ---- Fronta udalosti a stav (vlakno spojeni) ---------------------------------------------------------
+
+void ControlConnection::push(ControlConnectionEvent event) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    events_.push_back(std::move(event));
+    changed_.notify_all();
+}
+
+void ControlConnection::publish(LinkPhase phase) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    state_.link = phase;
+    state_.attempt = attempt_;
+    state_.close_reason = last_close_reason_;
+    if (client_ != nullptr) {
+        state_.client = client_->state();
+        state_.registered = client_->isRegistered();
+        state_.device_id = client_->deviceId();
+        if (client_->isRegistered()) state_.user_id = client_->userId();
+        const identity::DeviceListKeeper* keeper = client_->deviceList();
+        if (keeper != nullptr && keeper->hasList()) {
+            state_.device_list_version = keeper->list().version;
+            state_.signed_device_list = keeper->signedList();
+        }
+    } else {
+        state_.client = control::ControlClient::State::Closed;
+    }
+    changed_.notify_all();
+}
+
+void ControlConnection::logEvent(EventId id, std::initializer_list<Field> fields) {
+    if (config_.client.logger != nullptr) (void)events::writeEvent(*config_.client.logger, id, fields);
+}
+
+// Vybere udalosti automatu, zapamatuje si z nich ucet pro dalsi spojeni a preda je aplikaci.
+void ControlConnection::collect() {
+    if (client_ == nullptr) return;
+    for (control::ClientEvent& event : client_->takeEvents()) {
+        std::visit(Overloaded{[&](const control::HelloCompleted& hello) {
+                                  established_ = true;
+                                  if (hello.registration_lost) account_.reset();
+                              },
+                              [&](const control::RegistrationCompleted& done) {
+                                  account_ = control::ClientAccount{done.user_id, done.user_public_key, done.signed_device_list,
+                                                                    done.wrapped_user_key};
+                              },
+                              [&](const control::DeviceAddCompleted& done) {
+                                  account_ = control::ClientAccount{done.user_id, done.user_public_key, done.signed_device_list,
+                                                                    done.wrapped_user_key};
+                              },
+                              [&](const control::DeviceListChanged& changed) {
+                                  if (account_.has_value()) account_->signed_device_list = changed.signed_device_list;
+                              },
+                              [](const auto&) {}},
+                   event);
+        push(ControlConnectionEvent(std::move(event)));
+    }
+}
+
+// ---- transport::LinkHandler (vlakno spojeni) ---------------------------------------------------------
+
+void ControlConnection::linkConnecting(int attempt) {
+    if (!thread_announced_) {
+        thread_announced_ = true;
+        if (config_.thread_hook) config_.thread_hook(true);
+    }
+    attempt_ = attempt;
+    established_ = false;
+    logEvent(EventId::ControlConnecting, {Field::text(config_.relay.display()), Field::integer(static_cast<uint64_t>(attempt))});
+    publish(LinkPhase::Connecting);
+    push(LinkConnecting{attempt});
+}
+
+void ControlConnection::linkConnectFailed(int attempt, transport::ConnectFailure failure, const Error& error) {
+    logEvent(EventId::ControlConnectFailed, {Field::text(config_.relay.display()), Field::integer(static_cast<uint64_t>(attempt)),
+                                             Field::text(transport::connectFailureName(failure))});
+    push(LinkConnectFailed{attempt, failure, errorText(error)});
+}
+
+Status ControlConnection::linkOpened(int attempt, const std::string& description, uint64_t now_ms) {
+    logEvent(EventId::ControlConnected, {Field::text(config_.relay.display()), Field::integer(static_cast<uint64_t>(attempt))});
+    push(LinkOpened{attempt, description});
+    control::ControlClient::Config client = config_.client;
+    client.account = account_;
+    Result<std::unique_ptr<control::ControlClient>> created = control::ControlClient::create(client, now_ms);
+    if (!created.ok()) {
+        // Ucet z minuleho spojeni automat neprijal - bez neho by zarizeni vypadalo neregistrovane;
+        // spojeni se zavre a dal se nezkousi (duvod Local).
+        last_close_reason_ = control::CloseReason::Local;
+        return created.error();
+    }
+    client_ = created.take();
+    last_close_reason_ = control::CloseReason::None;
+    open_.store(true);
+    publish(LinkPhase::Open);
+    return okStatus();
+}
+
+void ControlConnection::linkMessage(transport::ByteView message, uint64_t now_ms) {
+    if (client_ == nullptr) return;
+    (void)client_->receive(message, now_ms);   // selhani obalu = automat Closed (udalost ConnectionClosed)
+    collect();
+    publish(LinkPhase::Open);
+}
+
+void ControlConnection::takeOutput(std::vector<std::vector<uint8_t>>& messages) {
+    if (client_ == nullptr) return;
+    collect();   // i udalosti z operaci aplikace
+    const std::vector<uint8_t> bytes = client_->takeOutput();
+    for (size_t offset = 0; offset < bytes.size(); offset += kMessageChunk) {
+        const size_t size = std::min(kMessageChunk, bytes.size() - offset);
+        messages.emplace_back(bytes.begin() + static_cast<std::ptrdiff_t>(offset),
+                              bytes.begin() + static_cast<std::ptrdiff_t>(offset + size));
+    }
+}
+
+uint64_t ControlConnection::nextWakeMs() { return client_ != nullptr ? client_->nextWakeMs() : 0; }
+
+void ControlConnection::tick(uint64_t now_ms) {
+    if (client_ == nullptr) return;
+    client_->tick(now_ms);
+    collect();
+    publish(LinkPhase::Open);
+}
+
+bool ControlConnection::finished() { return client_ == nullptr || client_->state() == control::ControlClient::State::Closed; }
+
+void ControlConnection::stopRequested(uint64_t) {
+    if (client_ == nullptr) return;
+    client_->close();   // `bye` s duvodem shutdown
+    collect();
+}
+
+void ControlConnection::linkClosed(const transport::LinkClosed& closed, uint64_t) {
+    open_.store(false);
+    control::CloseReason reason = last_close_reason_;
+    if (client_ != nullptr) {
+        if (client_->state() != control::ControlClient::State::Closed) client_->transportClosed(reasonOf(closed.cause));
+        collect();
+        reason = client_->closeReason();
+        client_.reset();
+    }
+    if (reason == control::CloseReason::None) reason = reasonOf(closed.cause);
+    last_close_reason_ = reason;
+    wants_reconnect_ = reason != control::CloseReason::Local && reason != control::CloseReason::ByeReplaced &&
+                       reason != control::CloseReason::ByeRevoked;
+    // HandshakeFailed nema v katalogu hodnotu close_reason - do logu jde duvod konce linky.
+    const char* name = control::closeReasonName(reason);
+    if (name[0] == '\0') name = control::closeReasonName(reasonOf(closed.cause));
+    logEvent(EventId::ControlDisconnected, {Field::text(config_.relay.display()), Field::text(name)});
+    publish(LinkPhase::Waiting);
+    push(LinkDisconnected{closed.cause, closed.code, reason, closed.detail});
+}
+
+bool ControlConnection::wasEstablished() { return established_; }
+
+bool ControlConnection::wantsReconnect() { return wants_reconnect_; }
+
+void ControlConnection::retryScheduled(int attempt, int base_delay_ms, int delay_ms) {
+    logEvent(EventId::ControlRetryScheduled,
+             {Field::integer(static_cast<uint64_t>(attempt)), Field::integer(static_cast<uint64_t>(base_delay_ms / 1000))});
+    publish(LinkPhase::Waiting);
+    push(RetryScheduled{attempt, delay_ms});
+}
+
+void ControlConnection::runnerStopped() {
+    open_.store(false);
+    client_.reset();
+    push(ConnectionStopped{});
+    publish(LinkPhase::Stopped);
+    if (thread_announced_ && config_.thread_hook) config_.thread_hook(false);
+}
+
+// ---- Operace (libovolne vlakno) ---------------------------------------------------------------------
+
+Status ControlConnection::call(const std::function<Status(control::ControlClient&, uint64_t)>& operation) {
+    const auto notOpen = [] { return makeError(ErrorCode::Io, "control connection is not open"); };
+    if (!open_.load() || runner_ == nullptr) return notOpen();
+    if (runner_->isRunnerThread()) return makeError(ErrorCode::Busy, "operation called from the connection thread");
+    std::promise<Status> promise;
+    std::future<Status>  result = promise.get_future();
+    const bool posted = runner_->post([&] {
+        if (client_ == nullptr) {
+            promise.set_value(notOpen());
+            return;
+        }
+        Status status = operation(*client_, transport::systemNowMs());
+        collect();
+        publish(LinkPhase::Open);
+        promise.set_value(std::move(status));
+    });
+    if (!posted) return notOpen();
+    return result.get();
+}
+
+Status ControlConnection::startRegistration(std::string_view email) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.startRegistration(email, now); });
+}
+Status ControlConnection::confirmRegistration(std::string_view totp_code) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.confirmRegistration(totp_code, now); });
+}
+Status ControlConnection::cancelRegistration() {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.cancelRegistration(now); });
+}
+Status ControlConnection::startDeviceAdd(std::string_view email) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.startDeviceAdd(email, now); });
+}
+Status ControlConnection::confirmDeviceAdd(std::string_view totp_code) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.confirmDeviceAdd(totp_code, now); });
+}
+Status ControlConnection::confirmPairingCode() {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.confirmPairingCode(now); });
+}
+Status ControlConnection::discardDeviceAdd() {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.discardDeviceAdd(now); });
+}
+Status ControlConnection::approveDeviceAdd(const control::Id16& pairing_id) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.approveDeviceAdd(pairing_id, now); });
+}
+Status ControlConnection::rejectDeviceAdd(const control::Id16& pairing_id) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.rejectDeviceAdd(pairing_id, now); });
+}
+Status ControlConnection::connect(const control::DeviceId& target_device_id, std::string_view application) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.connect(target_device_id, application, now); });
+}
+Status ControlConnection::sendHello() {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.sendHello(now); });
+}
+Status ControlConnection::acceptPeerDeviceList(control::ByteView signed_device_list) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.acceptPeerDeviceList(signed_device_list, now); });
+}
+
+template <typename Event>
+Result<SessionConnection::Config> ControlConnection::sessionConfigFrom(const Event& event) {
+    SessionConnection::Config session;
+    const Status prepared = call([&](control::ControlClient& client, uint64_t) -> Status {
+        Result<control::DeviceSession::Config> made = client.sessionConfig(event);
+        if (!made.ok()) return made.error();
+        session.session = made.take();
+        return okStatus();
+    });
+    if (!prepared.ok()) return prepared;
+    // Uzel nohy prisel od relay: overit driv, nez se z nej slozi adresa.
+    const Result<std::string> path = transport::legPath(session.session.leg_node);
+    if (!path.ok()) return path.error();
+    session.relay = config_.relay;
+    session.transport = config_.transport;
+    session.transport.ping_interval_ms = 0;   // noha si nastavi vlastni keepalive
+    session.thread_hook = config_.thread_hook;
+    if (config_.leg_opener) session.opener = config_.leg_opener(session.session.leg_node);
+    return session;
+}
+
+Result<SessionConnection::Config> ControlConnection::sessionConfig(const control::ConnectAccepted& accepted) {
+    return sessionConfigFrom(accepted);
+}
+
+Result<SessionConnection::Config> ControlConnection::sessionConfig(const control::IncomingSessionReceived& incoming) {
+    return sessionConfigFrom(incoming);
+}
+
+Result<std::unique_ptr<SessionConnection>> ControlConnection::openSession(const control::ConnectAccepted& accepted) {
+    Result<SessionConnection::Config> session = sessionConfigFrom(accepted);
+    if (!session.ok()) return session.error();
+    return SessionConnection::open(session.take());
+}
+
+Result<std::unique_ptr<SessionConnection>> ControlConnection::openSession(const control::IncomingSessionReceived& incoming) {
+    Result<SessionConnection::Config> session = sessionConfigFrom(incoming);
+    if (!session.ok()) return session.error();
+    return SessionConnection::open(session.take());
+}
+
+}  // namespace ithaca::apssh::connection

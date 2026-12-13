@@ -6,11 +6,11 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tools_tests["tools/tests"]
-        n_tools_apssh_test_vectors_py["<b>test_vectors.py</b><br/>ApsshVectorsTest<br/>test_generator_matches_stored_vectors()"]:::c55
-        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>test_lint_layer_rules()<br/>… +6"]:::c55
+        n_tools_apssh_test_vectors_py["<b>test_vectors.py</b><br/>ApsshVectorsTest<br/>test_generator_matches_stored_vectors()"]:::c61
+        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>test_lint_layer_rules()<br/>… +6"]:::c61
     end
     subgraph n_sg_tools["tools"]
-        n_tools_codemap_py["codemap.py"]:::c54
+        n_tools_codemap_py["codemap.py"]:::c60
     end
     n_tools_tests_test_codemap_py --> n_tools_codemap_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -80,6 +80,12 @@ flowchart LR
     classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -1,5 +1,5 @@
 // @component apssh_c-tests
-// @purpose   Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello.
+// @purpose   Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu.
 // @depends   apssh_c
 #include <doctest.h>
 
@@ -230,5 +230,84 @@ TEST_CASE("apssh_c: handshake and hello between the two automata") {
 
     apssh_client_free(client);
     apssh_server_free(server);
+    apssh_device_keys_free(keys);
+}
+
+TEST_CASE("apssh_c: network functions - arguments, a connection to a closed port, close and free") {
+    apssh_buffer buffer{};
+    apssh_buffer data{};
+    apssh_connection* connection = nullptr;
+    apssh_session_connection* session = nullptr;
+
+    // NULL a spatne argumenty.
+    CHECK(apssh_relay_compat(nullptr, "0.1.0", nullptr, 0, &buffer) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_relay_compat("https://relay.example.org", "0.1.0", nullptr, 0, &buffer) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_relay_compat("relay.example.org", "not-a-version", nullptr, 0, &buffer) == APSSH_INVALID_ARGUMENT);
+    CHECK(buffer.data == nullptr);
+    const std::string no_verify = R"({"verify":false})";   // overeni certifikatu vypnout nejde
+    CHECK(apssh_relay_compat("relay.example.org", "0.1.0", bytes(no_verify), no_verify.size(), &buffer) == APSSH_INVALID_ARGUMENT);
+    CHECK(lastError().find("verify") != std::string::npos);
+    CHECK(apssh_connection_open(nullptr, 0, nullptr, &connection) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_connection_wait_events(nullptr, 0, &buffer) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_connection_state(nullptr, &buffer) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_connection_start_registration(nullptr, "tomas@firma.cz") == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_connection_open_session(nullptr, nullptr, 0, &session) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_session_connection_wait(nullptr, 0, &buffer, &data) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_session_connection_send(nullptr, nullptr, 0) == APSSH_INVALID_ARGUMENT);
+    CHECK(apssh_session_connection_close(nullptr) == APSSH_INVALID_ARGUMENT);
+    apssh_connection_free(nullptr);
+    apssh_session_connection_free(nullptr);
+
+    apssh_buffer service_public{};
+    {
+        apssh_buffer service_private{};
+        REQUIRE(apssh_service_key_generate(&service_private) == APSSH_OK);
+        REQUIRE(apssh_service_public_key(service_private.data, service_private.size, &service_public) == APSSH_OK);
+        apssh_buffer_free(&service_private);
+    }
+    apssh_device_keys* keys = nullptr;
+    REQUIRE(apssh_device_keys_generate(&keys) == APSSH_OK);
+    const std::string device =
+        R"("service_key":")" + hex(service_public) + R"(","realm":"apssh","device_info":{"device_name":"PC-pracovna",)"
+        R"("device_class":"computer","role":"both","os_account":"tomas","os_version":"Windows 11","apssh_version":"1.0.0"})";
+    apssh_buffer_free(&service_public);
+
+    // Chybi relay; fronta nahody ke spojeni nepatri.
+    const std::string no_relay = "{" + device + "}";
+    CHECK(apssh_connection_open(bytes(no_relay), no_relay.size(), keys, &connection) == APSSH_INVALID_ARGUMENT);
+    CHECK(connection == nullptr);
+    const std::string with_random = R"({"relay":"127.0.0.1:1","random":"00",)" + device + "}";
+    CHECK(apssh_connection_open(bytes(with_random), with_random.size(), keys, &connection) == APSSH_INVALID_ARGUMENT);
+
+    // Na portu 1 smycky nikdo neposloucha: spojeni se otevre (vlakno bezi), pokus selze, zavreni je hned.
+    const std::string config = R"({"relay":"127.0.0.1:1","transport":{"connect_timeout_ms":5000},)" + device + "}";
+    REQUIRE_MESSAGE(apssh_connection_open(bytes(config), config.size(), keys, &connection) == APSSH_OK, lastError());
+    REQUIRE(connection != nullptr);
+    std::string events;
+    for (int round = 0; round < 100 && events.find("link_connect_failed") == std::string::npos; ++round) {
+        REQUIRE(apssh_connection_wait_events(connection, 200, &buffer) == APSSH_OK);
+        events += take(buffer);
+    }
+    CHECK(events.find(R"("event":"link_connecting")") != std::string::npos);
+    CHECK(events.find(R"("event":"link_connect_failed")") != std::string::npos);
+    CHECK(events.find(R"("reason":"tcp")") != std::string::npos);
+    // Linka neni otevrena: operace selze hned chybou IO.
+    CHECK(apssh_connection_start_registration(connection, "tomas@firma.cz") == APSSH_IO);
+    CHECK(apssh_connection_send_hello(connection) == APSSH_IO);
+    CHECK(apssh_connection_reconnect_now(connection) == APSSH_OK);
+    REQUIRE(apssh_connection_state(connection, &buffer) == APSSH_OK);
+    const std::string state = take(buffer);
+    CHECK(state.find(R"("relay":"127.0.0.1:1")") != std::string::npos);
+    CHECK(state.find(R"("state":"closed")") != std::string::npos);
+    REQUIRE(apssh_connection_take_log(connection, &buffer) == APSSH_OK);
+    CHECK(take(buffer).find("control_connect_failed") != std::string::npos);
+
+    CHECK(apssh_connection_close(connection) == APSSH_OK);
+    CHECK(apssh_connection_close(connection) == APSSH_OK);
+    REQUIRE(apssh_connection_wait_events(connection, 0, &buffer) == APSSH_OK);
+    CHECK(take(buffer).find("connection_stopped") != std::string::npos);
+    REQUIRE(apssh_connection_state(connection, &buffer) == APSSH_OK);
+    CHECK(take(buffer).find(R"("link":"stopped")") != std::string::npos);
+    apssh_connection_free(connection);
     apssh_device_keys_free(keys);
 }

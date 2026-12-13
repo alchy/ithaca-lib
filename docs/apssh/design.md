@@ -239,7 +239,10 @@ službě; nic neví o identitě ani obsahu.
 - **Inspekce TLS po cestě nevadí:** vnější TLS je jen dopravní obal, systémová důvěra, bez
   pinování; důvěra stojí na identitách v L2. Skutečné HTTPS / WebSocket, nic se nepřestrojuje.
 - **Ověření TLS přes OS** (Windows `CertGetCertificateChain`, macOS `SecTrustEvaluateWithError`),
-  ne přes vlastní úložiště mbedTLS – firemní CA pro inspekci jsou jen v úložišti OS.
+  ne přes vlastní úložiště mbedTLS – firemní CA pro inspekci jsou jen v úložišti OS. Na Linuxu je
+  úložištěm systému svazek CA distribuce (`SSL_CERT_FILE` / `SSL_CERT_DIR`, jinak běžné cesty)
+  a řetěz ověří mbedTLS. **Ověření nejde vypnout**; testy mají jedinou výslovnou volbu „věř
+  právě tomuto kořeni“ (`crypto::TlsTrust::testRoot`).
 - **Relay musí mít TLS s platným veřejným certifikátem** – minimálně od bezplatné certifikační
   autority (Let's Encrypt, obnova přes ACME); self-signed se nepřijímá, klient ověřuje systémovou
   důvěrou. Proto adresa relay je v praxi FQDN; IP jen s veřejně platným certifikátem na tu IP.
@@ -256,6 +259,13 @@ službě; nic neví o identitě ani obsahu.
   zásobník OS (WinHTTP; na macOS `NSURLSession`) – zpoždění malých rámců, propustnost, výpadek,
   přihlášení k proxy. Projde-li, stane se adaptérem **jen pro cestu přes proxy**; jinak se do
   vlastního zásobníku doplní `CONNECT` a přihlášení přes SSPI / GSS.
+- **Postaveno (M1a):** `net` (sokety), `crypto::TlsClient`, `transport::Link` s adaptéry WebSocket
+  přes TLS a trubka v paměti, `transport::LinkRunner` (vlákno spojení, opakování pokusů)
+  a nad nimi `connection::ControlConnection` a `connection::SessionConnection`
+  ([api/apssh_transport.md](../api/apssh_transport.md), [api/apssh_connection.md](../api/apssh_connection.md)).
+  Místo pro proxy je v kódu připravené dvojí – další adaptér portu `Link`, nebo krok `CONNECT`
+  mezi TCP a TLS – a vybírá se funkcí `LinkOpener`; vrstvy nad transportem se nezmění.
+  Zjištění změny sítě zatím chybí (`reconnectNow()` volá vrstva nad tím).
 - Formát `docs/protocols/apssh-tunnel.md`.
 
 ## A4. L2 – secure (`apssh::secure`, sans-I/O)
@@ -775,9 +785,10 @@ v LAN · L0 `discovery`.
 | L1 | `ithaca::apssh::transport` | žebříček cest, WebSocket přes TLS 443 (platný certifikát), řídicí spojení a datové nohy, rámce, keepalive, obnova | `net`, `crypto` (TLS), systémová proxy |
 | L0 | `net`, `crypto`, `discovery`, `ssh`, `config`, `log`, `osauth` | platforma a cizí knihovny za adaptéry; `config` (rozsah uživatele), `log` (`ithaca::log`), `osauth` (ověření hesla účtu OS: Windows `LogonUser`, macOS PAM / Open Directory; info o účtu a verzi OS) | OS, HW, 3rd-party |
 
-**Stav stavby a jména v kódu.** Postavené jsou `crypto` (L0), jádro L2, jádro L4 a řídicí
-spojení L5 (obě role) – bez I/O, ověřené proti zlatým vektorům – a nad nimi ploché C API se
-sdílenou knihovnou a balíčkem Pythonu. Jmenný prostor odpovídá tabulce (`ithaca::apssh::secure`,
+**Stav stavby a jména v kódu.** Postavené jsou `crypto` a `net` (L0), transport L1 (WebSocket
+přes TLS, bez proxy), jádro L2, jádro L4 a řídicí spojení L5 (obě role) – jádro L2–L5 bez I/O,
+ověřené proti zlatým vektorům – spojení nad sítí (`apssh_connection`) a nad tím vším ploché C API
+se sdílenou knihovnou a balíčkem Pythonu. Jmenný prostor odpovídá tabulce (`ithaca::apssh::secure`,
 `ithaca::apssh::identity`); komponenty a cíle CMake mají kvůli lintu vrstev plochá jména:
 
 | Komponenta (lint, cíl `ithaca::…`) | Jmenný prostor | Co obsahuje | Stránka |
@@ -787,6 +798,9 @@ sdílenou knihovnou a balíčkem Pythonu. Jmenný prostor odpovídá tabulce (`i
 | `apssh_secure` | `ithaca::apssh::secure` | L2: obal relay, apssh obal, rámce, otisky, obalení tajemství | [api/apssh_secure.md](../api/apssh_secure.md) |
 | `apssh_identity` | `ithaca::apssh::identity` | L4: seznam zařízení, pravidla přijetí, nová verze seznamu | [api/apssh_identity.md](../api/apssh_identity.md) |
 | `apssh_control` | `ithaca::apssh::control` | L5: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky), relace mezi zařízeními `DeviceSession` | [api/apssh_control.md](../api/apssh_control.md) |
+| `net` | `ithaca::net` | L0: sokety TCP (Winsock, BSD sokety), čekání s budíkem | [api/net.md](../api/net.md) |
+| `apssh_transport` | `ithaca::apssh::transport` | L1: port `Link`, klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner`, adresa relay | [api/apssh_transport.md](../api/apssh_transport.md) |
+| `apssh_connection` | `ithaca::apssh::connection` | L1 + L5 dohromady: `fetchCompat`, řídicí spojení `ControlConnection` (vlákno, fronta událostí, obnova po výpadku), relace nad datovou nohou `SessionConnection` | [api/apssh_connection.md](../api/apssh_connection.md) |
 | `apssh_c` | – (C, `apssh_*`) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`) | [api/apssh_c.md](../api/apssh_c.md) |
 | `apssh-python` | balíček `apssh` | Python nad C API (cffi): `apssh.core`, `apssh.server` | [api/apssh_python.md](../api/apssh_python.md) |
 
@@ -795,7 +809,9 @@ který implementuje `identity::DeviceListKeeper`. Z L2 zatím chybí obálky zpr
 kontakty, tajemství, místní identity a ukládání (to patří L6), z L5 schránka zpráv a přítomnost.
 Relaci mezi zařízeními nad datovou nohou (token nohy, apssh obal, šifrovaný proud, zavírací rámec)
 dává `control::DeviceSession`, v C API `apssh_session_*` a v Pythonu `apssh.core.DeviceSession`;
-soket nohy (L1) a SSH nad relací (L3) zatím chybí.
+nad skutečnou nohou ji vede `connection::SessionConnection` (`apssh_session_connection_*`,
+`apssh.core.SessionConnection`). Z L1 chybí cesta přes proxy (M1b) a přímá cesta (M1c); SSH nad
+relací (L3) zatím chybí.
 
 Aplikační komponenty (`ithaca-lib`, ale **mimo** `ithaca::apssh`): `bridge`, `screen`, `video`,
 `input`, `clipboard`, `audio` (most, B3); `term`, `process`, `desktop`, `fsmount`, `clouddrive`,

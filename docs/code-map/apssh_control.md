@@ -6,62 +6,74 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_common_h["<b>common.h</b><br/>CloseReason<br/>closeReasonName()<br/>ControlTiming<br/>WireMessage"]:::c7
-        n_include_ithaca_apssh_control_control_client_h["<b>control_client.h</b><br/>ClientAccount<br/>HelloCompleted<br/>OperationFailed<br/>RegistrationCreated<br/>RegistrationEmailConfirmed<br/>RegistrationExpired<br/>RegistrationCancelled<br/>RegistrationCompleted<br/>… +71"]:::c7
-        n_include_ithaca_apssh_control_control_server_h["<b>control_server.h</b><br/>LookupDevice<br/>StoreDeviceList<br/>SessionReady<br/>StartRegistration<br/>VerifyRegistrationCode<br/>CreateAccount<br/>CancelRegistration<br/>StartDeviceAdd<br/>… +53"]:::c7
-        n_include_ithaca_apssh_control_device_session_h["<b>device_session.h</b><br/>sessionRoleName()<br/>SessionOpened<br/>SessionFailed<br/>SessionClosed<br/>SessionDeviceListChanged<br/>sessionEventName()<br/>DeviceSession<br/>Config<br/>… +17"]:::c7
-        n_include_ithaca_apssh_control_messages_h["<b>messages.h</b><br/>MessageType<br/>messageTypeName()<br/>isRequestType()<br/>messageTypeFromName()<br/>ProtocolError<br/>protocolErrorName()<br/>protocolErrorFromName()<br/>ErrorInfo<br/>… +51"]:::c7
-        n_src_apssh_control_common_cpp["<b>common.cpp</b><br/>closeReasonName()"]:::c7
-        n_src_apssh_control_control_client_cpp["<b>control_client.cpp</b><br/>byeCloseReason()<br/>findDevice()<br/>userKeyField()<br/>clientEventName()<br/>ControlClient::create()<br/>client()<br/>ControlClient::log()<br/>ControlClient::collectOutput()<br/>… +51"]:::c7
-        n_src_apssh_control_control_server_cpp["<b>control_server.cpp</b><br/>byeCloseReason()<br/>errorOf()<br/>statusIn()<br/>std::find()<br/>retryOf()<br/>findDevice()<br/>validAuditLimit()<br/>commandName()<br/>… +31"]:::c7
-        n_src_apssh_control_device_session_cpp["<b>device_session.cpp</b><br/>sessionEventName()<br/>DeviceSession::create()<br/>session()<br/>DeviceSession::collect()<br/>DeviceSession::finishOpen()<br/>DeviceSession::afterChannel()<br/>DeviceSession::receive()<br/>DeviceSession::takeOutput()<br/>… +5"]:::c7
-        n_src_apssh_control_messages_cpp["<b>messages.cpp</b><br/>TypeName<br/>enumFromName()<br/>allDigits()<br/>validSizedText()<br/>copyBytes()<br/>Fields<br/>take()<br/>text()<br/>… +56"]:::c7
+        n_include_ithaca_apssh_control_common_h["<b>common.h</b><br/>CloseReason<br/>closeReasonName()<br/>ControlTiming<br/>WireMessage"]:::c9
+        n_include_ithaca_apssh_control_control_client_h["<b>control_client.h</b><br/>ClientAccount<br/>HelloCompleted<br/>OperationFailed<br/>RegistrationCreated<br/>RegistrationEmailConfirmed<br/>RegistrationExpired<br/>RegistrationCancelled<br/>RegistrationCompleted<br/>… +71"]:::c9
+        n_include_ithaca_apssh_control_control_server_h["<b>control_server.h</b><br/>LookupDevice<br/>StoreDeviceList<br/>SessionReady<br/>StartRegistration<br/>VerifyRegistrationCode<br/>CreateAccount<br/>CancelRegistration<br/>StartDeviceAdd<br/>… +53"]:::c9
+        n_include_ithaca_apssh_control_device_session_h["<b>device_session.h</b><br/>sessionRoleName()<br/>SessionOpened<br/>SessionFailed<br/>SessionClosed<br/>SessionDeviceListChanged<br/>sessionEventName()<br/>DeviceSession<br/>Config<br/>… +17"]:::c9
+        n_include_ithaca_apssh_control_messages_h["<b>messages.h</b><br/>MessageType<br/>messageTypeName()<br/>isRequestType()<br/>messageTypeFromName()<br/>ProtocolError<br/>protocolErrorName()<br/>protocolErrorFromName()<br/>ErrorInfo<br/>… +51"]:::c9
+        n_src_apssh_control_common_cpp["<b>common.cpp</b><br/>closeReasonName()"]:::c9
+        n_src_apssh_control_control_client_cpp["<b>control_client.cpp</b><br/>byeCloseReason()<br/>findDevice()<br/>userKeyField()<br/>clientEventName()<br/>ControlClient::create()<br/>client()<br/>ControlClient::log()<br/>ControlClient::collectOutput()<br/>… +51"]:::c9
+        n_src_apssh_control_control_server_cpp["<b>control_server.cpp</b><br/>byeCloseReason()<br/>errorOf()<br/>statusIn()<br/>std::find()<br/>retryOf()<br/>findDevice()<br/>validAuditLimit()<br/>commandName()<br/>… +31"]:::c9
+        n_src_apssh_control_device_session_cpp["<b>device_session.cpp</b><br/>sessionEventName()<br/>DeviceSession::create()<br/>session()<br/>DeviceSession::collect()<br/>DeviceSession::finishOpen()<br/>DeviceSession::afterChannel()<br/>DeviceSession::receive()<br/>DeviceSession::takeOutput()<br/>… +5"]:::c9
+        n_src_apssh_control_messages_cpp["<b>messages.cpp</b><br/>TypeName<br/>enumFromName()<br/>allDigits()<br/>validSizedText()<br/>copyBytes()<br/>Fields<br/>take()<br/>text()<br/>… +56"]:::c9
     end
     subgraph n_sg_apssh_c["apssh_c"]
         n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c3
+        n_src_apssh_c_api_c_api_support_h["c_api_support.h"]:::c3
         n_src_apssh_c_api_json_values_h["json_values.h"]:::c3
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
         n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c5
         n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
     end
+    subgraph n_sg_apssh_connection["apssh_connection"]
+        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c7
+        n_include_ithaca_apssh_connection_link_events_h["link_events.h"]:::c7
+        n_include_ithaca_apssh_connection_session_connection_h["session_connection.h"]:::c7
+    end
+    subgraph n_sg_apssh_connection_tests["apssh_connection-tests"]
+        n_tests_apssh_network_test_connections_cpp["test_connections.cpp"]:::c8
+    end
     subgraph n_sg_apssh_control_tests["apssh_control-tests"]
-        n_tests_apssh_control_control_test_relay_h["control_test_relay.h"]:::c8
-        n_tests_apssh_control_example_apssh_control_cpp["example_apssh_control.cpp"]:::c8
-        n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c8
-        n_tests_apssh_control_test_messages_cpp["test_messages.cpp"]:::c8
-        n_tests_apssh_control_test_server_cpp["test_server.cpp"]:::c8
+        n_tests_apssh_control_control_test_relay_h["control_test_relay.h"]:::c10
+        n_tests_apssh_control_example_apssh_control_cpp["example_apssh_control.cpp"]:::c10
+        n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c10
+        n_tests_apssh_control_test_messages_cpp["test_messages.cpp"]:::c10
+        n_tests_apssh_control_test_server_cpp["test_server.cpp"]:::c10
     end
     subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["event.h"]:::c9
+        n_include_ithaca_apssh_events_event_h["event.h"]:::c11
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c11
-        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c11
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c13
+        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c13
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c13
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c13
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c13
-        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c13
-        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c13
-        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c13
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c13
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c13
+        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c15
+        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c15
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c15
+        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c15
+        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c15
+        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c15
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c15
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c15
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c24
+        n_include_ithaca_core_result_h["result.h"]:::c28
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c26
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c26
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c26
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c26
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c26
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c30
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c30
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c30
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c30
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c30
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c35
+        n_include_ithaca_log_log_h["log.h"]:::c39
     end
+    n_include_ithaca_apssh_connection_control_connection_h --> n_include_ithaca_apssh_control_control_client_h
+    n_include_ithaca_apssh_connection_link_events_h --> n_include_ithaca_apssh_control_common_h
+    n_include_ithaca_apssh_connection_session_connection_h --> n_include_ithaca_apssh_control_device_session_h
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_control_common_h
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_control_device_session_h
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_control_messages_h
@@ -98,6 +110,7 @@ flowchart LR
     n_include_ithaca_apssh_control_messages_h --> n_include_ithaca_crypto_p256_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_control_control_client_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_control_control_server_h
+    n_src_apssh_c_api_c_api_support_h --> n_include_ithaca_apssh_control_control_client_h
     n_src_apssh_c_api_json_values_h --> n_include_ithaca_apssh_control_control_client_h
     n_src_apssh_c_api_json_values_h --> n_include_ithaca_apssh_control_control_server_h
     n_src_apssh_control_common_cpp --> n_include_ithaca_apssh_control_common_h
@@ -122,6 +135,7 @@ flowchart LR
     n_tests_apssh_control_test_device_session_cpp --> n_include_ithaca_apssh_control_device_session_h
     n_tests_apssh_control_test_messages_cpp --> n_include_ithaca_apssh_control_messages_h
     n_tests_apssh_control_test_server_cpp --> n_include_ithaca_apssh_control_control_server_h
+    n_tests_apssh_network_test_connections_cpp --> n_include_ithaca_apssh_control_control_server_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -189,6 +203,12 @@ flowchart LR
     classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

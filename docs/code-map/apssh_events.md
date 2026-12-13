@@ -6,9 +6,9 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["<b>event.h</b><br/>FieldInfo<br/>EventInfo<br/>eventInfo()<br/>findEvent()<br/>eventField()<br/>Field<br/>text()<br/>integer()<br/>… +6"]:::c9
-        n_include_ithaca_apssh_events_event_id_h["<b>event_id.h</b><br/>EventId"]:::c9
-        n_src_apssh_events_event_cpp["<b>event.cpp</b><br/>EnumRow<br/>FieldRow<br/>EventRow<br/>InfoTable<br/>InfoTable()<br/>eventRow()<br/>appendJsonText()<br/>fieldError()<br/>… +13"]:::c9
+        n_include_ithaca_apssh_events_event_h["<b>event.h</b><br/>FieldInfo<br/>EventInfo<br/>eventInfo()<br/>findEvent()<br/>eventField()<br/>Field<br/>text()<br/>integer()<br/>… +6"]:::c11
+        n_include_ithaca_apssh_events_event_id_h["<b>event_id.h</b><br/>EventId"]:::c11
+        n_src_apssh_events_event_cpp["<b>event.cpp</b><br/>EnumRow<br/>FieldRow<br/>EventRow<br/>InfoTable<br/>InfoTable()<br/>eventRow()<br/>appendJsonText()<br/>fieldError()<br/>… +13"]:::c11
     end
     subgraph n_sg_apssh_c["apssh_c"]
         n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c3
@@ -16,30 +16,36 @@ flowchart LR
     subgraph n_sg_apssh_codec["apssh_codec"]
         n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
     end
+    subgraph n_sg_apssh_connection["apssh_connection"]
+        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c7
+        n_include_ithaca_apssh_connection_session_connection_h["session_connection.h"]:::c7
+    end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c7
-        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c7
-        n_src_apssh_control_device_session_cpp["device_session.cpp"]:::c7
+        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c9
+        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c9
+        n_src_apssh_control_device_session_cpp["device_session.cpp"]:::c9
     end
     subgraph n_sg_apssh_events_tests["apssh_events-tests"]
-        n_tests_apssh_events_example_apssh_events_cpp["example_apssh_events.cpp"]:::c10
-        n_tests_apssh_events_test_catalog_cpp["test_catalog.cpp"]:::c10
-        n_tests_apssh_events_test_encode_cpp["test_encode.cpp"]:::c10
+        n_tests_apssh_events_example_apssh_events_cpp["example_apssh_events.cpp"]:::c12
+        n_tests_apssh_events_test_catalog_cpp["test_catalog.cpp"]:::c12
+        n_tests_apssh_events_test_encode_cpp["test_encode.cpp"]:::c12
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c11
-        n_src_apssh_identity_device_list_keeper_cpp["device_list_keeper.cpp"]:::c11
+        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c13
+        n_src_apssh_identity_device_list_keeper_cpp["device_list_keeper.cpp"]:::c13
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_src_apssh_secure_device_channel_cpp["device_channel.cpp"]:::c13
-        n_src_apssh_secure_relay_channel_cpp["relay_channel.cpp"]:::c13
+        n_src_apssh_secure_device_channel_cpp["device_channel.cpp"]:::c15
+        n_src_apssh_secure_relay_channel_cpp["relay_channel.cpp"]:::c15
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c24
+        n_include_ithaca_core_result_h["result.h"]:::c28
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c35
+        n_include_ithaca_log_log_h["log.h"]:::c39
     end
+    n_include_ithaca_apssh_connection_control_connection_h --> n_include_ithaca_apssh_events_event_h
+    n_include_ithaca_apssh_connection_session_connection_h --> n_include_ithaca_apssh_events_event_h
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_events_event_h
     n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_apssh_events_event_h
     n_include_ithaca_apssh_events_event_h --> n_include_ithaca_apssh_events_event_id_h
@@ -123,6 +129,12 @@ flowchart LR
     classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

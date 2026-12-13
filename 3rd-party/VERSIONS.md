@@ -32,7 +32,10 @@ vně (CMake, obaly v knihovně).
   připíná `tools/fetch-third-party.sh` v ithaca-legacy.
 - Mbed TLS: 3.6.8 stažen 2026-12-13 z oficiálního vydání na GitHubu (kontrolní součet ověřen proti
   `mbedtls-3.6.8-sha256sum.txt`). Záměrně řada **3.6 LTS**, ne 4.x: libssh, která přijde později,
-  potřebuje řadu 3. Konfigurace je mimo `3rd-party/` v `src/crypto/mbedtls/ithaca_mbedtls_config.h`.
+  potřebuje řadu 3. Konfigurace je mimo `3rd-party/` v `src/crypto/mbedtls/ithaca_mbedtls_config.h`:
+  PSA Crypto a od transportu apssh i **klient TLS 1.3 / 1.2** se čtením certifikátů X.509 (jen
+  zapnuté moduly v konfiguraci; soubory v `3rd-party/mbedtls/` se nezměnily). Co je zapnuté a co
+  ne, popisuje `docs/api/third_party.md`.
 - Eigen: 3.4.0 stažen 2026-12-06 z oficiálního tagu. Starý legacy připínal 3.3.7, ten se ale
   v C++20 na současném překladači nepřeloží; povýšení rozhodl uživatel.
 

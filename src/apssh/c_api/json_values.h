@@ -18,6 +18,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace ithaca::apssh::c_api {
@@ -95,5 +96,9 @@ Result<control::CloseReason>   transportCloseReason(std::string_view name);
 // Duvod konce datove nohy: navic "token_invalid" (kod 4001) a "pair_timeout" (kod 4002).
 Result<control::CloseReason>   legCloseReason(std::string_view name);
 Result<control::ByeReason>     byeReasonFromName(std::string_view name);
+// Udalost automatu, ze ktere vznika relace: "connect_accepted" (volajici) nebo
+// "incoming_session_received" (cil) tak, jak ji vydal clientEventJson.
+using SessionRequest = std::variant<control::ConnectAccepted, control::IncomingSessionReceived>;
+Result<SessionRequest>         sessionRequestFromJson(const Json& value);
 
 }  // namespace ithaca::apssh::c_api

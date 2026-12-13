@@ -147,13 +147,16 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::view3d_core` | INTERFACE | kamera, stereo, paprsek, picking (čistá matematika) | vždy |
 | `ithaca::view3d` | STATIC | viewport do textury, vrstvy scény, tah bodů | `ITHACA_LIB_WITH_VIEW3D` (vyžaduje GUI) |
 | `ithaca::render_api` | INTERFACE | jen hlavička rozhraní `render/renderer.h` (bez grafiky) | vždy |
-| `ithaca::crypto` | STATIC | obálka nad mbedTLS (hash, HKDF, AEAD, X25519, P-256), port identity zařízení `DeviceKeys` – L0 protokolu apssh | `ITHACA_LIB_WITH_APSSH` (výchozí `OFF`) |
+| `ithaca::crypto` | STATIC | obálka nad mbedTLS (hash, HKDF, AEAD, X25519, P-256), port identity zařízení `DeviceKeys`, klient TLS (`TlsClient`) s ověřením certifikátu úložištěm systému – L0 protokolu apssh | `ITHACA_LIB_WITH_APSSH` (výchozí `OFF`) |
+| `ithaca::net` | STATIC | sokety TCP (Winsock, BSD sokety): spojení podle jména, neblokující čtení a zápis, čekání s budíkem – L0, první síťový kód knihovny | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::apssh_codec` | STATIC | přísné deterministické CBOR, hex, UTF-8 – základ formátů apssh | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::apssh_events` | STATIC | katalog událostí logu apssh (generovaný z `log-events.json`), kodér zprávy, zápis do loggeru | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::apssh_secure` | STATIC | L2 bez I/O: obal relay (Noise NK), apssh obal (Noise NN), rámce, ověřovací rámec, otisky, obalení tajemství | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::apssh_identity` | STATIC | L4 bez I/O: seznam zařízení, pravidla přijetí, nová verze seznamu, `DeviceListKeeper` | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::apssh_control` | STATIC | L5 bez I/O: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (vydává příkazy, čeká na výsledky) | `ITHACA_LIB_WITH_APSSH` |
-| `ithaca::apssh_shared` | **SHARED** (`apssh.dll` / `libapssh.so` / `libapssh.dylib`) | ploché C API `ithaca/apssh/apssh_c.h` nad L2, L4 a L5; exportuje jen funkce z hlavičky; nad ním balíček Pythonu `python/apssh` (cffi) | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_transport` | STATIC | L1: port `Link`, vlastní klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner` (jediné místo protokolu se sokety a vláknem) | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_connection` | STATIC | spojení nad sítí: `fetchCompat`, `ControlConnection`, `SessionConnection` – skládá L1 s automaty L5, události frontou | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_shared` | **SHARED** (`apssh.dll` / `libapssh.so` / `libapssh.dylib`) | ploché C API `ithaca/apssh/apssh_c.h` nad L1, L2, L4 a L5; exportuje jen funkce z hlavičky; nad ním balíček Pythonu `python/apssh` (cffi) | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::testkit` | INTERFACE | `MemVfs`, `ProbeCanvas`, `RecordingUi`, `FakeRenderer`, doctest | `ITHACA_LIB_BUILD_TESTS` nebo na žádost; funguje i s vypnutým GUI |
 
 Volby (výchozí `ON`, kromě testů): `ITHACA_LIB_WITH_GUI`, `ITHACA_LIB_WITH_AUDIO`, `ITHACA_LIB_WITH_MIDI`,

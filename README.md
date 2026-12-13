@@ -31,21 +31,28 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 | `ithaca::render_api`, `ithaca::render`, `ithaca::gui` | renderer (OpenGL 3.3), okno, widgety nad ImGui a SDL3 | [render](docs/api/render.md), [gui](docs/api/gui.md) |
 | `ithaca::view3d_core`, `ithaca::view3d` | matematika 3D pohledu a viewport | [view3d](docs/api/view3d.md) |
 | `ithaca::testkit` | testy stránek bez okna, soubory v paměti, falešný renderer | [testkit](docs/api/testkit.md) |
-| `ithaca::crypto` | obálka nad mbedTLS (SHA-256, HKDF, AEAD, X25519, P-256) a port identity zařízení `DeviceKeys` | [crypto](docs/api/crypto.md) |
+| `ithaca::crypto` | obálka nad mbedTLS (SHA-256, HKDF, AEAD, X25519, P-256), port identity zařízení `DeviceKeys`, klient TLS s ověřením certifikátu úložištěm systému | [crypto](docs/api/crypto.md) |
+| `ithaca::net` | sokety TCP (Winsock, BSD sokety): spojení podle jména, neblokující čtení a zápis, čekání s budíkem | [net](docs/api/net.md) |
 | `ithaca::apssh_codec` | přísné deterministické CBOR, hex, UTF-8 | [apssh_codec](docs/api/apssh_codec.md) |
 | `ithaca::apssh_events` | deterministický log protokolu apssh (katalog událostí, kodér) | [apssh_events](docs/api/apssh_events.md) |
 | `ithaca::apssh_secure` | bezpečný kanál apssh bez I/O: Noise NK a NN, rámce, otisky, obalení tajemství | [apssh_secure](docs/api/apssh_secure.md) |
 | `ithaca::apssh_identity` | seznam zařízení účtu bez I/O: formát, podpis, pravidla přijetí | [apssh_identity](docs/api/apssh_identity.md) |
 | `ithaca::apssh_control` | řídicí spojení bez I/O: typované zprávy, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky); relace mezi zařízeními nad datovou nohou `DeviceSession` | [apssh_control](docs/api/apssh_control.md) |
+| `ithaca::apssh_transport` | transport k relay (L1): port `Link`, vlastní klient WebSocketu přes TLS, HTTP GET, vlákno spojení s opakováním pokusů | [apssh_transport](docs/api/apssh_transport.md) |
+| `ithaca::apssh_connection` | spojení nad skutečnou sítí: `fetchCompat`, řídicí spojení `ControlConnection`, relace nad datovou nohou `SessionConnection` | [apssh_connection](docs/api/apssh_connection.md) |
 | `ithaca::apssh_shared` | sdílená knihovna `apssh` s plochým C API (`apssh_c.h`); nad ní balíček Pythonu `apssh` | [apssh_c](docs/api/apssh_c.md), [apssh_python](docs/api/apssh_python.md) |
 
-Poslední skupina (`crypto` a `apssh_*`) je jádro **protokolu apssh** – staví se jen s volbou
+Poslední skupina (`crypto`, `net` a `apssh_*`) je **protokol apssh** – staví se jen s volbou
 `ITHACA_LIB_WITH_APSSH=ON`. Zadání protokolu je v [`docs/apssh/design.md`](docs/apssh/design.md),
 závazné formáty v [`docs/protocols/`](docs/protocols), zlaté vektory v `tests/fixtures/apssh/`.
-Jádro je bez soketů, vláken a hodin a je ověřené proti vektorům bajt po bajtu. Z jiných jazyků se
-používá přes ploché C API ve sdílené knihovně `apssh`; balíček Pythonu `apssh` (`python/apssh`,
-cffi) nad ním dává `apssh.core` (automat zařízení a relace mezi zařízeními) a `apssh.server` (jádro
-protokolu pro relay). Síť (WebSocket, TLS), SSH a fasáda `Client.open` / `connect` zatím nejsou.
+Jádro (L2–L5) je bez soketů, vláken a hodin a je ověřené proti vektorům bajt po bajtu. Síť je
+až nad ním: `net`, klient TLS v `crypto`, `apssh_transport` (WebSocket) a `apssh_connection` –
+zařízení se na relay připojí samo, bez cizí knihovny, a certifikát relay ověřuje úložiště důvěry
+systému. Z jiných jazyků se vše používá přes ploché C API ve sdílené knihovně `apssh`; balíček
+Pythonu `apssh` (`python/apssh`, cffi) nad ním dává `apssh.core` (automat zařízení, relace mezi
+zařízeními, spojení nad sítí `Connection`) a `apssh.server` (jádro protokolu pro relay). Zkouška
+živého relay je ukázka `examples/apssh-probe`. Cesta přes proxy, přímá cesta, SSH a fasáda
+`Client.open` / `connect` zatím nejsou.
 
 ## Sestavení a testy
 
@@ -110,8 +117,8 @@ Proměnné prostředí skriptů: `ITHACA_JOBS` (počet vláken, výchozí polovi
 | Systém | Sestavení | Stav |
 |---|---|---|
 | macOS (Apple clang) | vše zapnuté | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
-| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 135 testů projde |
-| Linux (Rocky Linux 10, GCC 14.4.1, Makefiles) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno před přidáním relace mezi zařízeními (`DeviceSession`): 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí) |
+| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 142 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení) |
+| Linux (Rocky Linux 10, GCC 14.4.1, Makefiles) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno před přidáním relace mezi zařízeními (`DeviceSession`): 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí). **Síťové komponenty (`net`, TLS, `apssh_transport`, `apssh_connection`) na Linuxu ani macOS zatím nikdo nepřekládal** – pustit `ctest -R "test_net_|test_apssh_transport|test_apssh_network"` |
 
 **Testy s Pythonem.** Čtyři testy potřebují balíčky Pythonu; bez nich se **přeskočí** (CTest je
 ukáže jako `Skipped`, důvod a příkaz k doinstalování jsou ve výpisu testu a CMake na chybějící
