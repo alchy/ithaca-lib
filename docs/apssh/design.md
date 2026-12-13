@@ -85,7 +85,7 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
 | Komponenta | Dává vrstvám nad sebou | Adaptéry |
 |---|---|---|
 | `net` | rozhraní, adresy, identita sítě, změny sítě, TCP/UDP | BSD sockety · Winsock |
-| `crypto` | AEAD, ECDH P-256, X25519, Ed25519, HKDF, AES-KW/SIV, scrypt; **identita v čipu** (P-256, Secure Enclave / TPM / StrongBox); offload do HW / OS | mbedTLS (PSA) · CryptoKit · CNG |
+| `crypto` | AEAD, ECDSA a ECDH P-256, X25519, HKDF, AES-KW/SIV, scrypt; **identita v čipu** (P-256, Secure Enclave / TPM / StrongBox); offload do HW / OS | mbedTLS (PSA) · CryptoKit · CNG |
 | `discovery` | ohlášení a hledání v LAN (DNS-SD / mDNS, UDP multicast) | Bonjour · DnsService (Windows) |
 | systémová proxy | nastavení proxy, PAC/WPAD, ověření přes OS (NTLM/Kerberos) | CFNetwork · WinHTTP/SSPI |
 | `config` | adresář konfigurace podle konvence ithaca-legacy (`ithaca::configDir()`), **jednotně pro macOS i Windows**, rozsah uživatele – viz pod tabulkou | Known Folders · Foundation |
@@ -211,7 +211,7 @@ a fuzzing); nic jiného.
   vždy celý. Platí pro otisk zařízení (= id zařízení), **kód bezpečnosti** (otisk uživatelského
   klíče) i otisk klíče služby. Zkrácený tvar (`3F9A…0C21`) jen jako popisek v seznamech, nikdy
   k porovnání. **Přesné bajty:** `SHA-256(role ‖ 0x00 ‖ klíč)`,
-  role ASCII bez ukončení; klíč: P-256 čipu nekomprimovaný SEC1 (65 B), Ed25519 a X25519 surový
+  role ASCII bez ukončení; klíč: P-256 (čipu i uživatelský) nekomprimovaný SEC1 (65 B), X25519 surový
   (32 B). Zlaté vektory v `docs/protocols/`.
 - **Obalení tajemství** – pro identitu zařízení: jednorázový klíč P-256 odesílatele + **dohodový
   klíč** příjemce (ECDH), HKDF-SHA256 s `info = "apssh-wrap/1" ‖ user_id ‖ device_id příjemce ‖
@@ -242,13 +242,17 @@ a fuzzing); nic jiného.
   potvrzením na počítači, sám nepotvrzuje, dostane jen tajemství svých aplikací).
 - **Uživatelský klíč identity:** podpisový klíč uživatele (sdílené tajemství jen na počítačích);
   podepisuje **seznam zařízení**; jeho otisk = **kód bezpečnosti** (přidáním zařízení se nemění).
-  **Ed25519 v softwaru**; na disku jen **zamčený dohodovým
+  **ECDSA P-256 v softwaru, podpis deterministický (RFC 6979), surový r‖s 64 B** – všechny podpisy
+  protokolu tak dělá jedna křivka a jedna knihovna (mbedTLS Ed25519 neumí); na disku jen **zamčený dohodovým
   klíčem čipu** daného zařízení – bez čipu ho nikdo neotevře.
 - **Seznam zařízení – přesný tvar:** **deterministické CBOR**
   (RFC 8949 §4.2.1, vždy stejné bajty; v Pythonu ověřit zlatými vektory) `{version,
   previous_list_hash, user_id, realm, issued_at, devices: [{device_id,
   name, device_class, signing_key, key_agreement_key, key_agreement_signature, added_at}]}`
-  + podpis Ed25519 uživatelským klíčem nad těmito bajty. `version` = verze seznamu (jen roste),
+  + podpis ECDSA P-256 uživatelským klíčem nad těmito bajty (kontext `apssh-list/1`:
+  `ECDSA-P256-SHA256("apssh-list/1" ‖ list_bytes)`). Podpis ECDSA je tvárný, proto se **porovnává
+  a hashuje jen `list_bytes`**, nikdy podpis; zlaté vektory a test, že dva podpisy téhož seznamu
+  jsou bajtově shodné. `version` = verze seznamu (jen roste),
   `previous_list_hash` = SHA-256 bajtů předchozí verze (řetěz, první seznam 32 nul),
   `key_agreement_signature` = `ECDSA-P256-SHA256("apssh-ka/1" ‖ device_id ‖ key_agreement_key)`
   podpisovým klíčem čipu. **Obal:** CBOR pole `[list_bytes, signature]` – podpis se ověřuje nad
