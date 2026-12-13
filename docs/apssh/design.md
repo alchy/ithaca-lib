@@ -463,7 +463,12 @@ while (auto event = client->nextEvent()) {            // z vlákna aplikace, nik
   s varováním aspoň jednu hlavní verzi. Protokol na drátě se verzuje zvlášť (vyjednávání po
   vrstvách, A1).
 - **Python – plnohodnotné API vrstvy sítě** (požadavek 2026-12-13): celý protokol jde používat
-  z Pythonu přes **kompilovaná rozhraní** (rozšíření nad C API, S23) – nejen v relay, ale v jakémkoli
+  z Pythonu přes **kompilovaná rozhraní – cffi nad plochým C API** (`apssh_c.h`; tvar funkcí si
+  Python čte přímo z hlavičky, takže se s knihovnou nerozejde; **jedno kolo na platformu** pro
+  všechny verze Pythonu; stejné C API později pro Swift a Kotlin). Třídy, výjimky, `asyncio`
+  a typové anotace jsou čistý Python nad ním; události čte Python ve vedlejším vlákně a předává
+  je smyčce `asyncio` (C API do Pythonu nevolá). Test hlídá, že C++, C API a Python mají stejný
+  seznam metod. Klientské API v Pythonu vzniká **spolu s C++ od M1a** (zákon 8) – nejen v relay, ale v jakémkoli
   pythonovém programu (nástroje, skripty, testy, další aplikace). Balíček `apssh`:
   - **`apssh`** – klientské API L6 se stejnými třídami jako C++ v `snake_case` (`Client`,
     `Registration`, `DevicePairing`, `Connection`, kanály, zprávy), výjimky
