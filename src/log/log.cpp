@@ -380,6 +380,34 @@ void Logger::writeLine(const char* component, Severity severity, const char* mes
     }
 }
 
+// Zapise jeden radek se zpravou libovolne delky (logFull): hlavicka radku do maleho bufferu,
+// zprava primo z pameti volajiciho. Volajici drzi output_mutex_.
+void Logger::writeFullLine(const char* component, Severity severity, std::string_view message, uint64_t timestamp_us) {
+    char clock[16];
+    formatClock(timestamp_us, clock, sizeof(clock));
+    char head[kComponentMax + 64];
+    int head_length = std::snprintf(head, sizeof(head), "[%s] [%.*s] [%s]: ", clock, static_cast<int>(kComponentMax - 1),
+                                    component ? component : "", severity_to_string(severity));
+    if (head_length <= 0) return;
+    head_length = (std::min)(head_length, static_cast<int>(sizeof(head)) - 1);
+
+    if (console_enabled_.load(std::memory_order_relaxed)) {
+        std::FILE* stream = (static_cast<uint8_t>(severity) >= static_cast<uint8_t>(Severity::Warning)) ? stderr : stdout;
+        std::fwrite(head, 1, static_cast<size_t>(head_length), stream);
+        std::fwrite(message.data(), 1, message.size(), stream);
+        std::fputc('\n', stream);
+        std::fflush(stream);
+    }
+    if (file_enabled_.load(std::memory_order_relaxed) && file_.is_open()) {
+        file_.write(head, head_length);
+        file_.write(message.data(), static_cast<std::streamsize>(message.size()));
+        file_.put('\n');
+        file_.flush();
+        file_bytes_ += static_cast<uint64_t>(head_length) + message.size() + 1;
+        if (rotate_bytes_ > 0 && file_bytes_ > rotate_bytes_) rotateFileLocked();
+    }
+}
+
 // Ulozi zaznam do cerne skrinky (vzdy, i pod nastavenou urovni) a eviduje jmeno kanalu.
 void Logger::recordBlackBox(const char* component, Severity severity, const char* message, uint64_t timestamp_us) {
     std::lock_guard<std::mutex> lock(black_box_mutex_);
@@ -462,6 +490,32 @@ void Logger::vlog(const char* component, Severity severity, const char* format, 
         entry.topic = component ? component : "";
         entry.sev = severity;
         entry.message = message;
+        deliverToSubscribers(&entry, 1);
+    }
+}
+
+void Logger::logFull(const char* component, Severity severity, std::string_view message) {
+    const uint64_t timestamp_us = util::nowMicros();
+
+    // Cerna skrinka ma zaznamy pevne delky: dostane zacatek zpravy (vzdy, i pod nastavenou urovni).
+    char black_box_message[kMessageMax];
+    const size_t black_box_length = (std::min)(message.size(), kMessageMax - 1);
+    if (black_box_length > 0) std::memcpy(black_box_message, message.data(), black_box_length);
+    black_box_message[black_box_length] = '\0';
+    recordBlackBox(component, severity, black_box_message, timestamp_us);
+
+    if (!shouldLog(component, severity)) return;
+    {
+        std::lock_guard<std::mutex> lock(output_mutex_);
+        writeFullLine(component, severity, message, timestamp_us);
+    }
+    // Odberatele az po zapisu a mimo zamek vystupu.
+    if (subscriber_count_.load(std::memory_order_acquire) > 0) {
+        LogEntry entry;
+        entry.timestamp_us = static_cast<long long>(timestamp_us);
+        entry.topic = component ? component : "";
+        entry.sev = severity;
+        entry.message.assign(message.data(), message.size());
         deliverToSubscribers(&entry, 1);
     }
 }

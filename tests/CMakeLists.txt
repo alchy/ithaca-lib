@@ -43,6 +43,9 @@ add_subdirectory(view3d)
 # --- crypto: obalka nad mbedTLS a port identity zarizeni (jen s ITHACA_LIB_WITH_APSSH) -----------
 add_subdirectory(crypto)
 
+# --- apssh: jadro protokolu bez I/O - kodek, udalosti logu, bezpecny kanal, identita (jen s ITHACA_LIB_WITH_APSSH) ---
+add_subdirectory(apssh)
+
 # --- pomocne funkce CMake pro aplikace (registr, spustitelny program, kontrola verze) ----------
 add_subdirectory(cmake)
 

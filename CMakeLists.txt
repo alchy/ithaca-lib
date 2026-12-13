@@ -53,6 +53,7 @@ add_subdirectory(src/render)
 add_subdirectory(src/gui)
 add_subdirectory(src/view3d)
 add_subdirectory(src/crypto)
+add_subdirectory(src/apssh)
 
 # --- Nastroje prikazove radky a ukazky --------------------------------------------------------
 add_subdirectory(examples/ithaca-artifact)

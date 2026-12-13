@@ -1,0 +1,147 @@
+# ithaca-lib
+
+Sdílená vrstvená knihovna projektu Ithaca: C++20 (nejnižší vrstvy C11), CMake, pro macOS, Windows
+a Linux. Aplikace si ji připojí přes `add_subdirectory` a linkují jen ty vrstvy, které potřebují.
+Cizí kód je zkopírovaný v `3rd-party/` – **překlad nic nestahuje**.
+
+Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod.
+
+## Zásady
+
+- **Vrstvy a závislost jen směrem dolů.** Každý soubor má hlavičku (`@component`, `@purpose`,
+  `@depends`); povolené závislosti jsou v [`docs/layers.json`](docs/layers.json) a hlídá je test
+  `test_layers`.
+- **Port + adaptér.** Systém a cizí knihovny jsou schované za rozhraním; testy dosazují paměť
+  nebo falešnou implementaci.
+- **Chyby jako hodnoty** (`Result<T>`, `Status`), žádné výjimky přes hranici knihovny.
+- **Každá komponenta má testy a stránku** v [`docs/api/`](docs/api); referenční pravdou API jsou
+  veřejné hlavičky v `include/ithaca/`.
+- Závazný návrh: [`docs/architecture.md`](docs/architecture.md).
+
+## Komponenty
+
+| Cíl CMake | Co dává | Stránka |
+|---|---|---|
+| `ithaca::core` | chyby jako hodnoty, verze, logger, nástroje (adresář konfigurace, zpráva o pádu, i18n) | [core](docs/api/core.md), [log](docs/api/log.md), [util](docs/api/util.md) |
+| `ithaca::io` | soubory za rozhraním `Vfs`, JSON, předvolby, obrázek v paměti | [io](docs/api/io.md) |
+| `ithaca::artifact` | normalizovaný soubor mezi moduly (hlavička + přílohy, atomický zápis) | [artifact](docs/api/artifact.md) |
+| `ithaca::hooks`, `ithaca::view` | kontrakty mezi logikou a GUI; kreslení a ovládání bez ImGui | [hooks](docs/api/hooks.md), [view](docs/api/view.md) |
+| `ithaca::tasks`, `ithaca::process`, `ithaca::workflow` | úlohy na pozadí a služby, podprocesy, kroky workflow | [tasks](docs/api/tasks.md), [process](docs/api/process.md), [workflow](docs/api/workflow.md) |
+| `ithaca::audio_port`, `ithaca::audio`, `ithaca::midi_port`, `ithaca::midi` | zvuk (miniaudio) a MIDI (RtMidi) za porty | [audio](docs/api/audio.md), [midi](docs/api/midi.md) |
+| `ithaca::render_api`, `ithaca::render`, `ithaca::gui` | renderer (OpenGL 3.3), okno, widgety nad ImGui a SDL3 | [render](docs/api/render.md), [gui](docs/api/gui.md) |
+| `ithaca::view3d_core`, `ithaca::view3d` | matematika 3D pohledu a viewport | [view3d](docs/api/view3d.md) |
+| `ithaca::testkit` | testy stránek bez okna, soubory v paměti, falešný renderer | [testkit](docs/api/testkit.md) |
+| `ithaca::crypto` | obálka nad mbedTLS (SHA-256, HKDF, AEAD, X25519, P-256) a port identity zařízení `DeviceKeys` | [crypto](docs/api/crypto.md) |
+| `ithaca::apssh_codec` | přísné deterministické CBOR, hex, UTF-8 | [apssh_codec](docs/api/apssh_codec.md) |
+| `ithaca::apssh_events` | deterministický log protokolu apssh (katalog událostí, kodér) | [apssh_events](docs/api/apssh_events.md) |
+| `ithaca::apssh_secure` | bezpečný kanál apssh bez I/O: Noise NK a NN, rámce, otisky, obalení tajemství | [apssh_secure](docs/api/apssh_secure.md) |
+| `ithaca::apssh_identity` | seznam zařízení účtu bez I/O: formát, podpis, pravidla přijetí | [apssh_identity](docs/api/apssh_identity.md) |
+
+Poslední pětice (`crypto` a `apssh_*`) je jádro **protokolu apssh** – staví se jen s volbou
+`ITHACA_LIB_WITH_APSSH=ON`. Zadání protokolu je v [`docs/apssh/design.md`](docs/apssh/design.md),
+závazné formáty v [`docs/protocols/`](docs/protocols), zlaté vektory v `tests/fixtures/apssh/`.
+Jádro je bez soketů, vláken a hodin a je ověřené proti vektorům bajt po bajtu; síť, SSH, řídicí
+zprávy služby, ploché C API a vazba pro Python zatím nejsou.
+
+## Sestavení a testy
+
+Potřebujete CMake 3.22 nebo novější, překladač C++20, Ninja nebo make a pro část testů Python 3.
+
+### macOS a Linux
+
+```
+./ithaca-lib-run.sh            # přeloží, co je potřeba, a pustí testy
+./ithaca-lib-run.sh build      # jen překlad
+./ithaca-lib-run.sh test       # překlad a testy
+./ithaca-lib-run.sh clean -DITHACA_LIB_WITH_APSSH=ON   # od nuly, s volbami CMake
+```
+
+Na macOS skript staví vše. **Na Linuxu staví bez okna, zvuku, MIDI a 3D** (server bez grafiky);
+použije Ninja, když je nainstalovaná, jinak make.
+
+Balíčky pro Linux:
+
+```
+sudo dnf install gcc-c++ make cmake python3 git        # Rocky Linux, RHEL, AlmaLinux, Fedora
+sudo apt-get install g++ make cmake python3 git        # Debian, Ubuntu
+```
+
+Ninja je volitelná (`ninja-build`; na Rocky Linuxu a RHEL v repozitáři CRB).
+
+### Windows
+
+Visual Studio 2022 nebo Build Tools s C++, CMake a Ninja. Prostředí MSVC si skript načte sám:
+
+```
+.\ithaca-lib-run.ps1                                   # přeloží a pustí testy (bez okna, zvuku, MIDI a 3D)
+.\ithaca-lib-run.ps1 clean -DITHACA_LIB_WITH_APSSH=ON
+```
+
+### Ručně
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DITHACA_LIB_WITH_APSSH=ON \
+      -DITHACA_LIB_WITH_GUI=OFF -DITHACA_LIB_WITH_AUDIO=OFF -DITHACA_LIB_WITH_MIDI=OFF -DITHACA_LIB_WITH_VIEW3D=OFF
+cmake --build build -j 8
+ctest --test-dir build --output-on-failure
+```
+
+### Volby
+
+| Volba CMake | Výchozí | Co zapíná |
+|---|---|---|
+| `ITHACA_LIB_WITH_GUI` | `ON` | okno, widgety a render (SDL3, ImGui, OpenGL 3.3) |
+| `ITHACA_LIB_WITH_AUDIO` | `ON` | zvukový adaptér (miniaudio) |
+| `ITHACA_LIB_WITH_MIDI` | `ON` | MIDI adaptér (RtMidi) |
+| `ITHACA_LIB_WITH_VIEW3D` | `ON` | 3D pohled (vyžaduje GUI) |
+| `ITHACA_LIB_WITH_APSSH` | `OFF` | protokol apssh: `crypto` nad mbedTLS a komponenty `apssh_*` |
+| `ITHACA_LIB_POSITION_INDEPENDENT_CODE` | `ON` | překlad s `-fPIC`, aby šly knihovny přilinkovat do sdílené knihovny |
+| `ITHACA_LIB_BUILD_TESTS` | `ON`, když je knihovna kořenový projekt | testy knihovny |
+
+Proměnné prostředí skriptů: `ITHACA_JOBS` (počet vláken, výchozí polovina jader),
+`ITHACA_LIB_BUILD_TYPE` (výchozí `Release`), `ITHACA_LIB_BUILD_DIR` (složka sestavení).
+
+### Kde je sestavení ověřené
+
+| Systém | Sestavení | Stav |
+|---|---|---|
+| macOS (Apple clang) | vše zapnuté | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
+| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 126 testů projde |
+| Linux (Rocky Linux 10, GCC 14) | bez okna, zvuku, MIDI a 3D, s apssh | ověřuje se |
+
+Podrobnosti, sestavení na Linuxu krok za krokem a přehled testů: [`docs/README.md`](docs/README.md).
+
+## Připojení z aplikace
+
+```cmake
+set(ITHACA_LIB_WITH_AUDIO OFF)   # volby se nastaví před připojením
+add_subdirectory(${ITHACA_LIB_DIR} ${CMAKE_BINARY_DIR}/ithaca-lib EXCLUDE_FROM_ALL)
+target_link_libraries(my-app PRIVATE ithaca::core)
+```
+
+Pomocné funkce CMake pro aplikace popisuje
+[`docs/guides/cmake-helpers.md`](docs/guides/cmake-helpers.md).
+
+## Struktura repozitáře
+
+| Složka | Obsah |
+|---|---|
+| `include/ithaca/` | veřejné hlavičky podle komponent |
+| `src/` | implementace; každá vrstva má vlastní `CMakeLists.txt` |
+| `tests/` | testy (doctest, CTest); `tests/fixtures/` společné soubory a zlaté vektory |
+| `3rd-party/` | zkopírované cizí knihovny; verze a licence ve [`3rd-party/VERSIONS.md`](3rd-party/VERSIONS.md) |
+| `cmake/` | volby, cíle cizích knihoven, pomocné funkce |
+| `docs/` | návrh, stránky API, závazné formáty a protokoly, mapa kódu |
+| `tools/` | mapa kódu a lint vrstev (`codemap.py`), referenční generátor formátů apssh (`tools/apssh/`) |
+| `python/`, `orchestrator/`, `examples/` | modul Pythonu pro artefakty, orchestrátor agentů (není součástí knihovny), ukázky |
+
+## Pro toho, kdo knihovnu mění
+
+- Změna jde vždy spolu s testem a dokumentací (stránka v `docs/api/`, `docs/architecture.md`,
+  `docs/layers.json`, tento soubor).
+- Před odevzdáním: `./ithaca-lib-run.sh test` (nebo `.\ithaca-lib-run.ps1 test`) a
+  `python tools/codemap.py --root . --lint --layers docs/layers.json` bez chyb.
+- Mapa kódu v `docs/code-map/` se generuje: `python tools/codemap.py --root .`
+  (kontrola `--check`).
+- Formáty apssh: `tools/apssh/generate.py --check` (zlaté vektory) a
+  `tools/apssh/generate_event_catalog.py --check` (katalog událostí v C++).

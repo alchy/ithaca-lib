@@ -6,79 +6,79 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_audio_thread_h["<b>audio_thread.h</b><br/>AudioThreadSetup<br/>setupAudioThreadOnce()"]:::c39
-        n_include_ithaca_util_config_dir_h["<b>config_dir.h</b><br/>ConfigDirCandidates<br/>defaultConfigDirCandidates()<br/>ConfigDir<br/>resolveConfigDir()<br/>isValidAppId()<br/>AppDirs<br/>configFile()<br/>configSubdir()"]:::c39
-        n_include_ithaca_util_crash_handler_h["<b>crash_handler.h</b><br/>Options<br/>PreviousRun<br/>install()<br/>markCleanExit()<br/>writeTestReport()"]:::c39
-        n_include_ithaca_util_crc32_h["<b>crc32.h</b><br/>crc32Update()"]:::c39
-        n_include_ithaca_util_denormals_h["<b>denormals.h</b><br/>enableFlushDenormals()<br/>volatile()"]:::c39
-        n_include_ithaca_util_i18n_h["<b>i18n.h</b><br/>setLang()<br/>lang()<br/>langKey()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>addScoped()<br/>tr()<br/>… +3"]:::c39
-        n_include_ithaca_util_iso_time_h["<b>iso_time.h</b><br/>nowMicros()<br/>microsToIso()<br/>nowIso()"]:::c39
-        n_include_ithaca_util_parallel_h["<b>parallel.h</b><br/>parallelFor()<br/>loaderWorkers()<br/>std::clamp()"]:::c39
-        n_include_ithaca_util_rt_priority_h["<b>rt_priority.h</b><br/>RtAudioStatus<br/>RtAudioParams<br/>enableRealtimeAudio()<br/>disableRealtimeAudio()"]:::c39
-        n_include_ithaca_util_sysinfo_h["<b>sysinfo.h</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c39
-        n_include_ithaca_util_utf8_path_h["<b>utf8_path.h</b><br/>u8path()<br/>std::filesystem::path()<br/>u8str()<br/>std::string()<br/>processIsUtf8()"]:::c39
-        n_src_util_audio_thread_cpp["<b>audio_thread.cpp</b><br/>setupAudioThreadOnce()"]:::c39
-        n_src_util_config_dir_cpp["<b>config_dir.cpp</b><br/>envValue()<br/>joinPath()<br/>u8str()<br/>tryDirectory()<br/>checkSuffix()<br/>checkDirs()<br/>defaultConfigDirCandidates()<br/>resolveConfigDir()<br/>… +4"]:::c39
-        n_src_util_crash_handler_cpp["<b>crash_handler.cpp</b><br/>Out<br/>ok()<br/>write()<br/>printf()<br/>close()<br/>makeReportBaseName()<br/>openOut()<br/>writeStack()<br/>… +14"]:::c39
-        n_src_util_crc32_cpp["<b>crc32.cpp</b><br/>tables()<br/>readLe32()<br/>crc32Update()"]:::c39
-        n_src_util_i18n_cpp["<b>i18n.cpp</b><br/>storage()<br/>commonMap()<br/>scopedMap()<br/>keepText()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>key()<br/>… +3"]:::c39
-        n_src_util_iso_time_cpp["<b>iso_time.cpp</b><br/>nowMicros()<br/>daysToCivil()<br/>microsToIso()<br/>std::string()"]:::c39
-        n_src_util_rt_priority_cpp["<b>rt_priority.cpp</b><br/>enableRealtimeAudio()<br/>disableRealtimeAudio()"]:::c39
-        n_src_util_sysinfo_cpp["<b>sysinfo.cpp</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c39
-        n_src_util_utf8_path_cpp["<b>utf8_path.cpp</b><br/>processIsUtf8()"]:::c39
+        n_include_ithaca_util_audio_thread_h["<b>audio_thread.h</b><br/>AudioThreadSetup<br/>setupAudioThreadOnce()"]:::c50
+        n_include_ithaca_util_config_dir_h["<b>config_dir.h</b><br/>ConfigDirCandidates<br/>defaultConfigDirCandidates()<br/>ConfigDirScope<br/>ConfigDir<br/>resolveConfigDir()<br/>isValidAppId()<br/>AppDirs<br/>appDirs()<br/>… +2"]:::c50
+        n_include_ithaca_util_crash_handler_h["<b>crash_handler.h</b><br/>Options<br/>PreviousRun<br/>install()<br/>markCleanExit()<br/>writeTestReport()"]:::c50
+        n_include_ithaca_util_crc32_h["<b>crc32.h</b><br/>crc32Update()"]:::c50
+        n_include_ithaca_util_denormals_h["<b>denormals.h</b><br/>enableFlushDenormals()<br/>volatile()"]:::c50
+        n_include_ithaca_util_i18n_h["<b>i18n.h</b><br/>setLang()<br/>lang()<br/>langKey()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>addScoped()<br/>tr()<br/>… +3"]:::c50
+        n_include_ithaca_util_iso_time_h["<b>iso_time.h</b><br/>nowMicros()<br/>microsToIso()<br/>nowIso()"]:::c50
+        n_include_ithaca_util_parallel_h["<b>parallel.h</b><br/>parallelFor()<br/>loaderWorkers()<br/>std::clamp()"]:::c50
+        n_include_ithaca_util_rt_priority_h["<b>rt_priority.h</b><br/>RtAudioStatus<br/>RtAudioParams<br/>enableRealtimeAudio()<br/>disableRealtimeAudio()"]:::c50
+        n_include_ithaca_util_sysinfo_h["<b>sysinfo.h</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c50
+        n_include_ithaca_util_utf8_path_h["<b>utf8_path.h</b><br/>u8path()<br/>std::filesystem::path()<br/>u8str()<br/>std::string()<br/>processIsUtf8()"]:::c50
+        n_src_util_audio_thread_cpp["<b>audio_thread.cpp</b><br/>setupAudioThreadOnce()"]:::c50
+        n_src_util_config_dir_cpp["<b>config_dir.cpp</b><br/>envValue()<br/>joinPath()<br/>u8str()<br/>tryDirectory()<br/>checkSuffix()<br/>checkDirs()<br/>defaultConfigDirCandidates()<br/>resolveConfigDir()<br/>… +4"]:::c50
+        n_src_util_crash_handler_cpp["<b>crash_handler.cpp</b><br/>Out<br/>ok()<br/>write()<br/>printf()<br/>close()<br/>makeReportBaseName()<br/>openOut()<br/>writeStack()<br/>… +14"]:::c50
+        n_src_util_crc32_cpp["<b>crc32.cpp</b><br/>tables()<br/>readLe32()<br/>crc32Update()"]:::c50
+        n_src_util_i18n_cpp["<b>i18n.cpp</b><br/>storage()<br/>commonMap()<br/>scopedMap()<br/>keepText()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>key()<br/>… +3"]:::c50
+        n_src_util_iso_time_cpp["<b>iso_time.cpp</b><br/>nowMicros()<br/>daysToCivil()<br/>microsToIso()<br/>std::string()"]:::c50
+        n_src_util_rt_priority_cpp["<b>rt_priority.cpp</b><br/>enableRealtimeAudio()<br/>disableRealtimeAudio()"]:::c50
+        n_src_util_sysinfo_cpp["<b>sysinfo.cpp</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c50
+        n_src_util_utf8_path_cpp["<b>utf8_path.cpp</b><br/>processIsUtf8()"]:::c50
     end
     subgraph n_sg_artifact["artifact"]
-        n_src_artifact_artifact_cpp["artifact.cpp"]:::c0
+        n_src_artifact_artifact_cpp["artifact.cpp"]:::c9
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c9
+        n_include_ithaca_core_result_h["result.h"]:::c18
     end
     subgraph n_sg_gui["gui"]
-        n_src_gui_app_host_cpp["app_host.cpp"]:::c12
-        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c12
-        n_src_gui_imgui_ui_h["imgui_ui.h"]:::c12
-        n_src_gui_imgui_ui_more_cpp["imgui_ui_more.cpp"]:::c12
-        n_src_gui_imgui_ui_util_h["imgui_ui_util.h"]:::c12
-        n_src_gui_texts_cpp["texts.cpp"]:::c12
+        n_src_gui_app_host_cpp["app_host.cpp"]:::c23
+        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c23
+        n_src_gui_imgui_ui_h["imgui_ui.h"]:::c23
+        n_src_gui_imgui_ui_more_cpp["imgui_ui_more.cpp"]:::c23
+        n_src_gui_imgui_ui_util_h["imgui_ui_util.h"]:::c23
+        n_src_gui_texts_cpp["texts.cpp"]:::c23
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c13
+        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c24
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_prefs_h["prefs.h"]:::c16
-        n_src_io_file_handle_cpp["file_handle.cpp"]:::c16
-        n_src_io_file_writer_cpp["file_writer.cpp"]:::c16
-        n_src_io_hash_cpp["hash.cpp"]:::c16
-        n_src_io_native_vfs_cpp["native_vfs.cpp"]:::c16
+        n_include_ithaca_io_prefs_h["prefs.h"]:::c27
+        n_src_io_file_handle_cpp["file_handle.cpp"]:::c27
+        n_src_io_file_writer_cpp["file_writer.cpp"]:::c27
+        n_src_io_hash_cpp["hash.cpp"]:::c27
+        n_src_io_native_vfs_cpp["native_vfs.cpp"]:::c27
     end
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c17
-        n_tests_io_test_prefs_cpp["test_prefs.cpp"]:::c17
+        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c28
+        n_tests_io_test_prefs_cpp["test_prefs.cpp"]:::c28
     end
     subgraph n_sg_log["log"]
-        n_src_log_app_log_cpp["app_log.cpp"]:::c18
-        n_src_log_audio_thread_log_cpp["audio_thread_log.cpp"]:::c18
-        n_src_log_log_cpp["log.cpp"]:::c18
+        n_src_log_app_log_cpp["app_log.cpp"]:::c29
+        n_src_log_audio_thread_log_cpp["audio_thread_log.cpp"]:::c29
+        n_src_log_log_cpp["log.cpp"]:::c29
     end
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c19
-        n_tests_log_test_crash_report_cpp["test_crash_report.cpp"]:::c19
-        n_tests_log_test_log_file_cpp["test_log_file.cpp"]:::c19
+        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c30
+        n_tests_log_test_crash_report_cpp["test_crash_report.cpp"]:::c30
+        n_tests_log_test_log_file_cpp["test_log_file.cpp"]:::c30
     end
     subgraph n_sg_process["process"]
-        n_src_process_process_common_cpp["process_common.cpp"]:::c27
+        n_src_process_process_common_cpp["process_common.cpp"]:::c38
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c34
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c45
     end
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["example_util.cpp"]:::c40
-        n_tests_util_test_config_dir_cpp["test_config_dir.cpp"]:::c40
-        n_tests_util_test_crash_handler_cpp["test_crash_handler.cpp"]:::c40
-        n_tests_util_test_crc32_cpp["test_crc32.cpp"]:::c40
-        n_tests_util_test_i18n_cpp["test_i18n.cpp"]:::c40
-        n_tests_util_test_system_cpp["test_system.cpp"]:::c40
-        n_tests_util_test_utf8_path_cpp["test_utf8_path.cpp"]:::c40
+        n_tests_util_example_util_cpp["example_util.cpp"]:::c51
+        n_tests_util_test_config_dir_cpp["test_config_dir.cpp"]:::c51
+        n_tests_util_test_crash_handler_cpp["test_crash_handler.cpp"]:::c51
+        n_tests_util_test_crc32_cpp["test_crc32.cpp"]:::c51
+        n_tests_util_test_i18n_cpp["test_i18n.cpp"]:::c51
+        n_tests_util_test_system_cpp["test_system.cpp"]:::c51
+        n_tests_util_test_utf8_path_cpp["test_utf8_path.cpp"]:::c51
     end
     n_include_ithaca_io_prefs_h --> n_include_ithaca_util_config_dir_h
     n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_util_i18n_h
@@ -190,13 +190,24 @@ flowchart LR
     classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c50 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c51 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c52 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c53 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c54 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c55 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c56 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c57 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/util/audio_thread.h` | Jednorazove nastaveni audio vlakna: vypnuti denormalu a volitelne RT priorita. | – | audio | `AudioThreadSetup`, `setupAudioThreadOnce()` |
-| `include/ithaca/util/config_dir.h` | Spolecna uzivatelska slozka konfigurace a jmena souboru podle identifikatoru aplikace. | core | any | `ConfigDirCandidates`, `defaultConfigDirCandidates()`, `ConfigDir`, `resolveConfigDir()`, `isValidAppId()`, `AppDirs`, `configFile()`, `configSubdir()` |
+| `include/ithaca/util/config_dir.h` | Spolecna uzivatelska slozka konfigurace a jmena souboru podle identifikatoru aplikace. | core | any | `ConfigDirCandidates`, `defaultConfigDirCandidates()`, `ConfigDirScope`, `ConfigDir`, `resolveConfigDir()`, `isValidAppId()`, `AppDirs`, `appDirs()`, `configFile()`, `configSubdir()` |
 | `include/ithaca/util/crash_handler.h` | Obsluha padu aplikace: zprava o padu se zasobnikem a poslednimi zaznamy logu. | core | any | `Options`, `PreviousRun`, `install()`, `markCleanExit()`, `writeTestReport()` |
 | `include/ithaca/util/crc32.h` | Kontrolni soucet CRC-32 (IEEE 802.3, jako zlib a PNG), rychla varianta slicing-by-8. | – | any | `crc32Update()` |
 | `include/ithaca/util/denormals.h` | Vypnuti denormalnich cisel (flush-to-zero) na aktualnim vlakne - pro audio vlakno. | – | audio | `enableFlushDenormals()`, `volatile()` |

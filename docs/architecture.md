@@ -148,11 +148,17 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::view3d` | STATIC | viewport do textury, vrstvy scény, tah bodů | `ITHACA_LIB_WITH_VIEW3D` (vyžaduje GUI) |
 | `ithaca::render_api` | INTERFACE | jen hlavička rozhraní `render/renderer.h` (bez grafiky) | vždy |
 | `ithaca::crypto` | STATIC | obálka nad mbedTLS (hash, HKDF, AEAD, X25519, P-256), port identity zařízení `DeviceKeys` – L0 protokolu apssh | `ITHACA_LIB_WITH_APSSH` (výchozí `OFF`) |
+| `ithaca::apssh_codec` | STATIC | přísné deterministické CBOR, hex, UTF-8 – základ formátů apssh | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_events` | STATIC | katalog událostí logu apssh (generovaný z `log-events.json`), kodér zprávy, zápis do loggeru | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_secure` | STATIC | L2 bez I/O: obal relay (Noise NK), apssh obal (Noise NN), rámce, ověřovací rámec, otisky, obalení tajemství | `ITHACA_LIB_WITH_APSSH` |
+| `ithaca::apssh_identity` | STATIC | L4 bez I/O: seznam zařízení, pravidla přijetí, nová verze seznamu, `DeviceListKeeper` | `ITHACA_LIB_WITH_APSSH` |
 | `ithaca::testkit` | INTERFACE | `MemVfs`, `ProbeCanvas`, `RecordingUi`, `FakeRenderer`, doctest | `ITHACA_LIB_BUILD_TESTS` nebo na žádost; funguje i s vypnutým GUI |
 
 Volby (výchozí `ON`, kromě testů): `ITHACA_LIB_WITH_GUI`, `ITHACA_LIB_WITH_AUDIO`, `ITHACA_LIB_WITH_MIDI`,
 `ITHACA_LIB_WITH_VIEW3D`, `ITHACA_LIB_BUILD_TESTS` (výchozí `ON` jen když je knihovna kořenový projekt),
-`ITHACA_LIB_BUILD_EXAMPLES`. S `GUI=OFF AUDIO=OFF MIDI=OFF` se nepřekládá SDL, ImGui, miniaudio ani
+`ITHACA_LIB_BUILD_EXAMPLES`. Mimo ně: `ITHACA_LIB_WITH_APSSH` (výchozí `OFF`, komponenty protokolu apssh
+a mbedTLS) a `ITHACA_LIB_POSITION_INDEPENDENT_CODE` (výchozí `ON`: cíle knihovny se překládají s `-fPIC`,
+aby šly přilinkovat do sdílené knihovny; platí jen pro adresář knihovny). S `GUI=OFF AUDIO=OFF MIDI=OFF` se nepřekládá SDL, ImGui, miniaudio ani
 RtMidi – to je sestavení pro CLI a testy (cíl: desítky sekund místo minut).
 
 Pomocné funkce pro aplikace (`cmake/IthacaLib.cmake`):

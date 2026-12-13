@@ -3,3 +3,6 @@
 tests/fixtures/apssh/** text eol=lf
 tools/apssh/** text eol=lf
 docs/protocols/apssh-* text eol=lf
+
+# skripty pro shell musi mit LF i v pracovni kopii na Windows (kopie na Linux, WSL)
+*.sh text eol=lf

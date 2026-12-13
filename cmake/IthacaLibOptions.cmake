@@ -13,6 +13,16 @@ option(ITHACA_LIB_WITH_VIEW3D "3D viewport a stereo mockup (vyzaduje GUI)" ON)
 # Sestaveni pro relay (Linux): WITH_APSSH=ON a GUI, AUDIO, MIDI, VIEW3D na OFF.
 option(ITHACA_LIB_WITH_APSSH  "Protokol apssh: kryptografie (mbedTLS) a vrstvy protokolu" OFF)
 
+# Kod nezavisly na umisteni (-fPIC) pro vsechny cile knihovny vcetne cizich: staticke knihovny pak
+# jdou prilinkovat do sdilene knihovny (.so / .dylib; napr. modul pro Python pres cffi). Na Windows
+# volba nic nemeni. Plati jen pro adresar knihovny a nize (promenna CMake ma platnost adresare),
+# aplikaci nad knihovnou neovlivni; kdo si CMAKE_POSITION_INDEPENDENT_CODE nastavil sam, toho
+# hodnota zustava.
+option(ITHACA_LIB_POSITION_INDEPENDENT_CODE "Prekladat cile knihovny jako kod nezavisly na umisteni (-fPIC)" ON)
+if(ITHACA_LIB_POSITION_INDEPENDENT_CODE AND NOT DEFINED CMAKE_POSITION_INDEPENDENT_CODE)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
+
 # Testy knihovny se ve vychozim stavu stavi jen kdyz je knihovna korenovy projekt.
 option(ITHACA_LIB_BUILD_TESTS "Stavet testy knihovny (doctest, CTest)" ${PROJECT_IS_TOP_LEVEL})
 

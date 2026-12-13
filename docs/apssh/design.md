@@ -762,6 +762,21 @@ v LAN · L0 `discovery`.
 | L1 | `ithaca::apssh::transport` | žebříček cest, WebSocket přes TLS 443 (platný certifikát), řídicí spojení a datové nohy, rámce, keepalive, obnova | `net`, `crypto` (TLS), systémová proxy |
 | L0 | `net`, `crypto`, `discovery`, `ssh`, `config`, `log`, `osauth` | platforma a cizí knihovny za adaptéry; `config` (rozsah uživatele), `log` (`ithaca::log`), `osauth` (ověření hesla účtu OS: Windows `LogonUser`, macOS PAM / Open Directory; info o účtu a verzi OS) | OS, HW, 3rd-party |
 
+**Stav stavby a jména v kódu.** Postavené jsou `crypto` (L0), jádro L2 a jádro L4 – bez I/O,
+ověřené proti zlatým vektorům. Jmenný prostor odpovídá tabulce (`ithaca::apssh::secure`,
+`ithaca::apssh::identity`); komponenty a cíle CMake mají kvůli lintu vrstev plochá jména:
+
+| Komponenta (lint, cíl `ithaca::…`) | Jmenný prostor | Co obsahuje | Stránka |
+|---|---|---|---|
+| `apssh_codec` | `ithaca::apssh::codec` | přísné deterministické CBOR, hex, UTF-8 (společné pro L2, L4, L5) | [api/apssh_codec.md](../api/apssh_codec.md) |
+| `apssh_events` | `ithaca::apssh::events` | katalog a kodér událostí logu, zápis do `ithaca::log` | [api/apssh_events.md](../api/apssh_events.md) |
+| `apssh_secure` | `ithaca::apssh::secure` | L2: obal relay, apssh obal, rámce, otisky, obalení tajemství | [api/apssh_secure.md](../api/apssh_secure.md) |
+| `apssh_identity` | `ithaca::apssh::identity` | L4: seznam zařízení, pravidla přijetí, nová verze seznamu | [api/apssh_identity.md](../api/apssh_identity.md) |
+
+L2 na L4 nezávisí: co apssh obal potřebuje od seznamu zařízení, říká port `secure::DeviceListPort`,
+který implementuje `identity::DeviceListKeeper`. Z L2 zatím chybí obálky zpráv a klíče médií, z L4
+kontakty, tajemství, místní identity a ukládání (to patří L6).
+
 Aplikační komponenty (`ithaca-lib`, ale **mimo** `ithaca::apssh`): `bridge`, `screen`, `video`,
 `input`, `clipboard`, `audio` (most, B3); `term`, `process`, `desktop`, `fsmount`, `clouddrive`,
 `gui` (přepis, shell, lišta a služba, disky, okno; dialogy Nastavení · Služba, Registrace, Přidat zařízení, info blok; B4–B6).
