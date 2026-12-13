@@ -58,7 +58,7 @@ io::Json sampleDocument() {
                                  18446744073709551615ull}) {
         ints.push_back(value);
     }
-    for (const int64_t value : {-1ll, -32ll, -33ll, -128ll, -129ll, -32768ll, -32769ll, -2147483648ll, -2147483649ll,
+    for (const int64_t value : std::initializer_list<int64_t>{-1ll, -32ll, -33ll, -128ll, -129ll, -32768ll, -32769ll, -2147483648ll, -2147483649ll,
                                 std::numeric_limits<int64_t>::min()}) {
         ints.push_back(value);
     }
