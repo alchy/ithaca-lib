@@ -86,5 +86,12 @@
 #  define WORDS_BIGENDIAN 1
 #endif
 
+// Spolecna mbedTLS je bez rezimu CBC, takze tuto funkci nedeklaruje; libssh ji vola (libmbedcrypto.c).
+// Deklarace tady, definice v mbedtls_missing.c; bez ni GCC 14 preklad odmitne (implicitni deklarace).
+#include <mbedtls/build_info.h>
+#include <mbedtls/cipher.h>
+#if !defined(MBEDTLS_CIPHER_MODE_WITH_PADDING)
+int mbedtls_cipher_set_padding_mode(mbedtls_cipher_context_t *ctx, mbedtls_cipher_padding_t mode);
 #endif
 
+#endif
