@@ -818,6 +818,7 @@ v LAN · L0 `discovery`.
 
 | Vrstva | Komponenta | Co dá | Pod ní |
 |---|---|---|---|
+| L7 | `ithaca::apssh_chat` (aplikace chat) | chat mezi zařízeními účtu: Poznámky a konverzace dvou zařízení, šifrovaná historie v profilu, doručení po zápisu, přítomnost, „píše…“; relace aplikace `chat` (`docs/protocols/apssh-chat.md`), C API 1.5.0, Python, příkazy `apssh chat` | L6 |
 | L6 | `ithaca::apssh` (fasáda) | jednoduché API, profily, politika, vlákno služby, C API, Python | L1–L5 |
 | L5 | `ithaca::apssh::service` | klientská role: registrace, přidání zařízení, spojení, rozeslání seznamu, schránka; kodeky zpráv (`docs/protocols/apssh-messages.md`) a sans-I/O kontroly (token, seznam) i pro relay přes Python vazby | L4, L2, L1 |
 | L4 | `ithaca::apssh::identity` (sans-I/O) | zařízení, uživatelský klíč, podepsané seznamy (verze), kontakty a aliasy, tajemství, místní identity | L2, `crypto` |
@@ -849,6 +850,7 @@ kontakty, zprávy ani službu na pozadí (A8); třídy z tabulky A8.3 jsou cíl,
 | `osauth` | `ithaca::osauth` | L0: port `PasswordVerifier` – ověření hesla účtu procesu (Windows `LogonUserW`, Linux a macOS PAM), testovací ověřovač | [api/osauth.md](../api/osauth.md) |
 | `apssh_ssh` | `ithaca::apssh::ssh` | L3 (jen s `ITHACA_LIB_WITH_APSSH_SSH`): server a klient SSH nad proudem bajtů (libssh), klíč hostitele z úvodní výměny, povolení a počítání pokusů, `exec` | [api/apssh_ssh.md](../api/apssh_ssh.md) |
 | `apssh_access` | `ithaca::apssh::access` | L6 (jen s `ITHACA_LIB_WITH_APSSH_SSH`): služba cíle `AccessService` (klíč hostitele a pokusy v profilu) a spojení volajícího `RemoteConnection` / `exec` nad fasádou | [api/apssh_access.md](../api/apssh_access.md) |
+| `apssh_chat` | `ithaca::apssh::chat` | L7: rámce relace `chat`, šifrované úložiště historie, automat relace `ChatPeer` a služba `ChatService` nad fasádou | [api/apssh_chat.md](../api/apssh_chat.md) |
 | `apssh_profile` | `ithaca::apssh::profile` | L6: profil zařízení na disku – identita, nastavení, účet, připnutý klíč služby, zámek | [api/apssh_profile.md](../api/apssh_profile.md) |
 | `apssh_device` | `ithaca::apssh::device` | L6: fasáda `Device` (profil + řídicí spojení + relace, události frontou) a relace `Session`; nad ní program `apssh` | [api/apssh_device.md](../api/apssh_device.md) |
 | `apssh_c` | – (C, `apssh_*`) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`) | [api/apssh_c.md](../api/apssh_c.md) |

@@ -133,7 +133,7 @@ počítače je na místě nový účet.
 | `device_add_resolved` | žádost je vyřízená | `pairing_id`, `outcome`, `by_this_device` |
 | `devices_changed` | seznam nebo stav zařízení se změnil – přečíst `devices()` | `device_list_version` |
 | `incoming_session` | jiné zařízení účtu se chce spojit; do 30 s `acceptIncoming` / `rejectIncoming` | `session_id`, `from_device_id`, `from_device_name`, `application` |
-| `operation_failed` | relay operaci odmítl | `operation`, `error`, `retry_after` |
+| `operation_failed` | relay operaci odmítl | `operation`, `error`, `retry_after`; u `connect` i `target_device_id` (komu bylo spojení určeno) |
 | `storage_failed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |
 
 ## `Session`
@@ -198,7 +198,16 @@ apssh [--profile <složka>] [--relay <jméno[:port]>] [--realm <realm>] [--name 
   gui [--port N] [--no-browser] [--no-connect]   webové rozhraní na 127.0.0.1 (otevře prohlížeč)
   reset-account [--yes]           smaže účet z profilu
   forget-service-key              zapomene připnutý klíč služby
+  chat [on | off]                 konverzace a nepřečtené / zapne nebo vypne chat (bez relay)
+  chat <cíl>                      interaktivní chat: řádek = zpráva, příchozí se vypisují; konec Ctrl+D (Windows Ctrl+Z)
+  chat <cíl> [--timeout S] -- <text>   pošle zprávu a čeká na doručení: 0 doručeno, 5 uloženo a zatím nedoručeno, 1 neuloženo
+  chat-history <cíl> [--limit N]  posledních N zpráv (výchozí 20), bez relay
 ```
+
+`<cíl>` chatu je `notes` (Poznámky – všechna má zařízení) nebo zařízení jako u ostatních příkazů.
+`listen` vždy obsluhuje i relace chatu (komponenta [`apssh_chat`](apssh_chat.md)); vypnutý chat
+odpoví `bye disabled`, takže volající nečeká. `apssh gui` ukazuje stav chatu a zapíná ho (akce
+`chat/settings`); stránka chatu přijde v další etapě.
 
 `<zařízení>` je jméno ze seznamu nebo začátek `device_id` (aspoň 6 hex). `--relay`, `--realm` a
 `--name` se uloží do profilu, příště nejsou potřeba. `connect --size N` pošle N náhodných bajtů,

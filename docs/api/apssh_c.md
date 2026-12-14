@@ -28,6 +28,9 @@ zařízení účtu (`apssh_device_exec`) a služba cíle (`apssh_access_service_
 mezi zařízeními. Verze 1.4.0 jen přidává. Knihovna sestavená bez SSH
 (`ITHACA_LIB_WITH_APSSH_SSH=OFF`, výchozí – tak ji staví relay) má všechny funkce také, jen vracejí
 `APSSH_UNSUPPORTED` a `apssh_access_available()` vrací 0.
+Od verze **1.5.0** přibyl **chat** mezi zařízeními účtu ([`apssh_chat`](apssh_chat.md)):
+`apssh_chat_*`. Verze 1.5.0 jen přidává; událost `operation_failed` u operace `connect` nese navíc
+`target_device_id`.
 
 ## Pravidla rozhraní
 
@@ -55,7 +58,7 @@ mezi zařízeními. Verze 1.4.0 jen přidává. Knihovna sestavená bez SSH
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí.
 
-## Funkce (162)
+## Funkce (183)
 
 | Skupina | Funkce |
 |---|---|
@@ -79,6 +82,8 @@ mezi zařízeními. Verze 1.4.0 jen přidává. Knihovna sestavená bez SSH
 | **fasáda – relace (1.3.0)** | `apssh_device_session_free`, `apssh_device_session_wait_open`, `apssh_device_session_send`, `apssh_device_session_receive`, `apssh_device_session_state`, `apssh_device_session_close` |
 | **vzdálený přístup – cíl (1.4.0)** | `apssh_access_available`, `apssh_access_service_open`, `apssh_access_service_open_for_tests` (jen testy), `apssh_access_service_free`, `apssh_access_service_info`, `apssh_access_service_set_allow_exec`, `apssh_access_service_accept`, `apssh_access_service_grants`, `apssh_access_service_revoke`, `apssh_access_service_revoke_all` |
 | **vzdálený přístup – volající (1.4.0)** | `apssh_device_exec`, `apssh_device_end_access` |
+| **chat – služba (1.5.0)** | `apssh_chat_open`, `apssh_chat_free`, `apssh_chat_start`, `apssh_chat_close`, `apssh_chat_settings`, `apssh_chat_set_enabled`, `apssh_chat_set_visibility`, `apssh_chat_set_presence`, `apssh_chat_accept`, `apssh_chat_wake`, `apssh_chat_handle_device_event`, `apssh_chat_conversations`, `apssh_chat_history`, `apssh_chat_send`, `apssh_chat_mark_read`, `apssh_chat_set_typing`, `apssh_chat_peers`, `apssh_chat_wait_events` |
+| **chat – bez sítě (1.5.0)** | `apssh_chat_conversation_id`, `apssh_chat_frame_encode`, `apssh_chat_frame_decode` |
 
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 
@@ -129,6 +134,21 @@ kterou po použití nuluje, a nikam ho nepíše. Aplikace volá nejdřív bez he
 `apssh_access_service_open_for_tests` je **jen pro testy**: heslo neověřuje operační systém, přijme
 se přesně předané testovací heslo (služba hlásí `"verifier_test_only": true`). Žádný program ji
 nevolá; existuje, aby testy nikdy nepotřebovaly skutečné heslo účtu.
+
+### Chat
+
+`apssh_chat_open(device, options_json)` bere `{"idle_close_ms","poll_ms","connect_timeout_ms",
+"retry_first_ms","retry_max_ms","max_sessions","max_queued_events","store_directory","memory_store"}`
+(vše volitelné, neznámý klíč = `INVALID_ARGUMENT`). Aplikace předá **každou** událost zařízení nejdřív
+`apssh_chat_handle_device_event(chat, event_json, &handled)`; `handled` = 1 znamená, že událost
+patřila chatu (příchozí relace `chat`, selhání jeho `connect`) a dál se nezpracuje. Zprávy jsou
+`{"conversation_id","origin_device_id","stream","seq","sent_at_ms","received_at_ms","arrival","text","own"}`
+(historie navíc `delivered_to`, `recipients`), události chatu `{"event": "message_added" | "message_delivered" |
+"presence_changed" | "typing_changed" | "peer_link_changed" | "conversation_changed" | "storage_failed" |
+"events_dropped", …}`. `apssh_chat_conversation_id("self", user_id, NULL, 0, NULL, 0)` nebo
+`("device", NULL, a, 32, b, 32)` vrací 16 B id; `apssh_chat_frame_encode` / `_decode` převádí rámec mezi
+JSON (tvar v [`apssh-chat.md`](../protocols/apssh-chat.md), kap. 9) a tělem CBOR bez 2 B délky. Službu
+uvolni dřív než zařízení.
 
 ## Tvary JSON
 
@@ -292,7 +312,7 @@ apssh_server_free(connection);
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_c_api` | proti sdílené knihovně: hlavička jde přeložit čistým C (`header_check.c`), verze, jména chyb, NULL argumenty, chyba nechá text a žádný objekt, funkce vzdáleného přístupu (NULL → `INVALID_ARGUMENT`, bez SSH v sestavení `UNSUPPORTED`), handshake a `hello` mezi oběma automaty, fronty logu a čas záznamu z volání, `offer_notification`, `pending_id`, důvod `protocol`, chyby založení relace; funkce nad sítí: NULL a špatné argumenty, volba vypínající ověření certifikátu se odmítne, spojení na zavřený port (události, log, stav, operace s `APSSH_IO`), zavření a uvolnění |
+| `test_apssh_c_api` | proti sdílené knihovně: hlavička jde přeložit čistým C (`header_check.c`), verze, jména chyb, NULL argumenty, chyba nechá text a žádný objekt, funkce vzdáleného přístupu (NULL → `INVALID_ARGUMENT`, bez SSH v sestavení `UNSUPPORTED`), chat (id konverzací a rámce proti vektorům, nadbytečný klíč, služba nad profilem: zapnutí, nastavení, předání událostí), handshake a `hello` mezi oběma automaty, fronty logu a čas záznamu z volání, `offer_notification`, `pending_id`, důvod `protocol`, chyby založení relace; funkce nad sítí: NULL a špatné argumenty, volba vypínající ověření certifikátu se odmítne, spojení na zavřený port (události, log, stav, operace s `APSSH_IO`), zavření a uvolnění |
 | `test_apssh_python` | vzdálený přístup celý (viz [`apssh_access`](apssh_access.md#testy)); celé rozhraní přes Python: seznam funkcí hlavičky = funkce v knihovně = funkce použité balíčkem; na Linuxu a macOS i to, že knihovna neexportuje nic dalšího (`nm`); toky proti vektorům – viz [`apssh_python`](apssh_python.md) |
 
 ## Hooky

@@ -37,6 +37,7 @@ je v kořenovém [`../README.md`](../README.md).
 | [api/osauth.md](api/osauth.md) | `ithaca::osauth` (jen s `ITHACA_LIB_WITH_APSSH`): ověření hesla účtu operačního systému – port `PasswordVerifier`, adaptéry Windows `LogonUserW` a PAM, testovací ověřovač; co funguje na kterém systému bez práv správce |
 | [api/apssh_ssh.md](api/apssh_ssh.md) | `ithaca::apssh_ssh` (jen s `ITHACA_LIB_WITH_APSSH_SSH`): SSH nad relací mezi zařízeními (L3) – server a klient nad libssh, klíč hostitele bez „důvěřuj při prvním použití“, heslo jen poprvé a pak povolení, limity pokusů, `exec` |
 | [api/apssh_access.md](api/apssh_access.md) | `ithaca::apssh_access` (jen s `ITHACA_LIB_WITH_APSSH_SSH`): vzdálený přístup nad fasádou – služba cíle `AccessService`, příkaz na jiném zařízení (`exec`), soubory v profilu |
+| [api/apssh_chat.md](api/apssh_chat.md) | `ithaca::apssh_chat`: chat mezi zařízeními účtu – `ChatService`, šifrovaná historie v profilu, přítomnost, příkazy `apssh chat` |
 | [api/apssh_device.md](api/apssh_device.md) | `ithaca::apssh_device` (**fasáda L6**): třída `Device` – zařízení s profilem, řídicím spojením a relacemi; registrace, přidání zařízení, seznam, přejmenování a odvolání, události; řádkový program `apssh` (příkazy, návratové kódy) |
 | [api/apssh_local_ui.md](api/apssh_local_ui.md) | `ithaca::apssh_local_ui`: webové rozhraní `apssh gui` – server HTTP jen na `127.0.0.1`, služba nad fasádou (`LocalService`: snímek, akce, kódy chyb), ochrana a token sezení (`LocalUi`), stránka vložená v programu, jazyk en/cs |
 | [api/apssh_c.md](api/apssh_c.md) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`): pravidla rozhraní, seznam funkcí (`apssh_client_*`, `apssh_server_*`, `apssh_session_*`), tvary JSON, čas záznamů logu, sestavení a instalace |
@@ -46,6 +47,7 @@ je v kořenovém [`../README.md`](../README.md).
 | [protocols/apssh-registry.md](protocols/apssh-registry.md) | seznam zařízení (závazně): formát, podpis, pravidla přijetí, nová verze |
 | [protocols/apssh-messages.md](protocols/apssh-messages.md) | katalog řídicích zpráv apssh (zařízení ↔ `apssh-relay`), chybové kódy; schéma [`apssh-messages.cddl`](protocols/apssh-messages.cddl) |
 | [protocols/apssh-ssh.md](protocols/apssh-ssh.md) | SSH uvnitř relace (závazně): úvodní výměna s klíčem hostitele, přihlášení heslem a povolením, `exec`, `access-end@apssh` |
+| [protocols/apssh-chat.md](protocols/apssh-chat.md) | chat v relaci `chat` (závazně): rámce CBOR, synchronizace proudů, chyby a meze, formát úložiště historie |
 | [protocols/apssh-log-events.md](protocols/apssh-log-events.md) | katalog událostí logu apssh (závazně): jména, úrovně, kanály, pole, pravidla zápisu |
 | [protocols/artifact-header.md](protocols/artifact-header.md) | hlavička normalizovaného souboru (závazně) |
 | [protocols/job-events.md](protocols/job-events.md) | protokol `ithaca-job-events/1` mezi aplikací a podprocesem (závazně) |
