@@ -191,6 +191,7 @@ flowchart LR
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_crypto_random_h
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_apssh_local_ui_local_ui_cpp --> n_include_ithaca_crypto_random_h
+    n_src_apssh_local_ui_local_ui_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_src_apssh_secure_channel_support_h --> n_include_ithaca_crypto_device_keys_h
     n_src_apssh_secure_channel_support_h --> n_include_ithaca_crypto_secret_bytes_h

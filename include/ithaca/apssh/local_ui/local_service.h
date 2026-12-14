@@ -82,6 +82,12 @@ public:
     // Zavre zkusebni relace, pocka na vlakna a zavre sluzbu prikazu. Zarizeni nezavira.
     void close();
 
+    // Pristupove heslo tohoto pocitace (stranka i prikazy z mych zarizeni), jen v pameti. Nastaveni
+    // zaroven povoli prikazy. false = heslo je kratsi nez 6 znaku, sestaveni nema SSH, nebo sluzba bezi
+    // s testovacim overovacem. accessPasswordMatches: porovnani s aktualnim heslem. Libovolne vlakno.
+    bool setAccessPassword(std::string_view password);
+    bool accessPasswordMatches(std::string_view password);
+
     // true = sestaveni umi vzdaleny pristup (ITHACA_LIB_WITH_APSSH_SSH).
     static bool accessAvailable() noexcept;
 

@@ -29,6 +29,7 @@ RELAY, ADDRESS = device_relay.start()
 PROGRAM = os.environ.get("APSSH_PROGRAM", "")
 EMAIL = "tomas@firma.cz"
 TEST_PASSWORD = "zkusebni-heslo-gui-1"
+PAGE_PASSWORD = "heslo-stranky-gui-3"
 WRONG_PASSWORD = "spatne-heslo-gui-2"
 COMMAND = "echo apssh-ok; exit 3"
 LIMIT = 30.0
@@ -56,9 +57,18 @@ class Gui:
         env.pop("APSSH_LANGUAGE", None)
         env.update(environment or {})
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+        # Bez testovaciho overovace se program po startu pta na pristupove heslo (dvakrat) a API chce prihlaseni.
+        self.password = None if "APSSH_TEST_ACCESS_PASSWORD" in (environment or {}) else PAGE_PASSWORD
+        self.session = ""
         self.process = subprocess.Popen([PROGRAM, "--profile", profile, *arguments, "gui", "--no-browser"],
-                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                         env=env, creationflags=flags)
+        try:
+            if self.password:
+                self.process.stdin.write((self.password + "\n" + self.password + "\n").encode("utf-8"))
+            self.process.stdin.close()
+        except OSError:
+            pass   # program uz skoncil (zamceny profil)
         self.lines = []
         found = queue.Queue()
 
@@ -83,12 +93,18 @@ class Gui:
                 self.kill()
                 raise AssertionError("apssh gui did not start:\n" + self.output())
             self.port, self.token = int(result[0]), result[1]
+            if self.password:
+                status, _, data = self.request("POST", "/api/login", {"password": self.password})
+                assert status == 200, data
+                self.session = json.loads(data)["session"]
 
     def request(self, method: str, path: str, body=None, headers=None, token: bool = True):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=150)
         sent = {"Host": "127.0.0.1:%d" % self.port}
         if token:
             sent["Authorization"] = "Bearer " + self.token
+        if self.session:
+            sent["X-Apssh-Session"] = self.session
         raw = None
         if body is not None:
             raw = json.dumps(body).encode("utf-8")
@@ -169,12 +185,19 @@ class GuiFlow(unittest.TestCase):
         self.assertEqual(pc.request("PUT", "/api/connect")[0], 405)
         self.assertEqual(pc.request("POST", "/api/settings", {"values": {"x": "y" * 70000}})[0], 413)
         self.assertNotIn("Access-Control-Allow-Origin", pc.request("GET", "/api/state")[1])
+        # Token sam nestaci: bez prihlaseni heslem 403, spatne heslo se neprijme.
+        session, pc.session = pc.session, ""
+        self.assertEqual(pc.request("GET", "/api/state")[0], 403)
+        self.assertEqual(pc.request("POST", "/api/login", {"password": WRONG_PASSWORD})[0], 403)
+        pc.session = session
+        self.assertNotIn(PAGE_PASSWORD, pc.output())
         state = pc.state()
         self.assertEqual(state["status"]["settings"]["language"], "cs")
         self.assertFalse(state["status"]["connected"])                     # bez relay se nepripojuje
         # Proud udalosti: hned prvni snimek.
         connection = http.client.HTTPConnection("127.0.0.1", pc.port, timeout=10)
-        connection.request("GET", "/api/events", headers={"Host": "127.0.0.1:%d" % pc.port, "Authorization": "Bearer " + pc.token})
+        connection.request("GET", "/api/events", headers={"Host": "127.0.0.1:%d" % pc.port, "Authorization": "Bearer " + pc.token,
+                                                        "X-Apssh-Session": pc.session})
         response = connection.getresponse()
         self.assertEqual(response.status, 200)
         self.assertTrue(response.getheader("Content-Type").startswith("text/event-stream"))

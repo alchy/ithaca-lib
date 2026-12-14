@@ -99,6 +99,7 @@ v paměti).
 | `/`, `/app.css`, `/app.js` | GET | stránka (bez tokenu, bez dat) |
 | `/api/state` | GET | snímek stavu |
 | `/api/events` | GET | proud `text/event-stream`: snímek hned a po každé změně; nejvýš 8 oken (503 `too_many_streams`) |
+| `/api/login` | POST | jen se zadaným heslem stránky: `{"password"}` → `{"session"}`; ostatní požadavky ho pak nesou v `X-Apssh-Session`, jinak 403 `login_required`; po 5 špatných pokusech 429 na 60 s |
 | `/api/<akce>` | POST | akce; odpověď 200 = nový snímek (u `exec` výsledek příkazu), jinak chyba |
 
 Akce a jejich tělo (JSON objekt):

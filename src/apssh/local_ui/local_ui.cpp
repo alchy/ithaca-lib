@@ -5,9 +5,11 @@
 #include <ithaca/apssh/local_ui/local_ui.h>
 
 #include <ithaca/crypto/random.h>
+#include <ithaca/crypto/secret_bytes.h>
 
 #include <algorithm>
 #include <array>
+#include <nlohmann/json.hpp>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -138,6 +140,12 @@ struct LocalUi::Impl {
     // driv, nez start() port zapise - do te doby se kazdy pozadavek odmitne (421).
     std::atomic<uint16_t>       ready_port{0};
 
+    // Prihlaseni heslem (jen s options.password_check).
+    std::string                                session_key;
+    std::mutex                                 login_mutex;       // login_failures, login_blocked_until
+    int                                        login_failures = 0;
+    std::chrono::steady_clock::time_point      login_blocked_until{};
+
     std::mutex                                 mutex;   // streams, dirty, stopping
     std::condition_variable                    wake;
     std::vector<std::shared_ptr<EventStream>> streams;
@@ -218,10 +226,44 @@ struct LocalUi::Impl {
         return refuse(404, "not_found", "Not found.");
     }
 
+    HttpResponse login(const HttpRequest& request) {
+        const std::lock_guard<std::mutex> lock(login_mutex);   // pokusy po jednom
+        const auto now = std::chrono::steady_clock::now();
+        if (now < login_blocked_until) return refuse(429, "login_blocked", "Too many wrong passwords - wait a minute.");
+        nlohmann::json body = nlohmann::json::parse(request.body.begin(), request.body.end(), nullptr, false);
+        bool           matches = false;
+        if (body.is_object()) {
+            if (const auto found = body.find("password"); found != body.end() && found->is_string()) {
+                std::string& password = found->get_ref<std::string&>();
+                matches = options.password_check(password);
+                crypto::secureZero(password.data(), password.size());
+            }
+        }
+        if (!matches) {
+            if (++login_failures >= 5) {
+                login_failures = 0;
+                login_blocked_until = now + std::chrono::seconds(60);
+            }
+            return refuse(403, "login_failed", "The password does not match.");
+        }
+        login_failures = 0;
+        return jsonResponse(200, nlohmann::json{{"session", session_key}}.dump());
+    }
+
+    bool loggedIn(const HttpRequest& request) const {
+        const std::string* given = request.header("x-apssh-session");
+        return given != nullptr && crypto::constantTimeEqual(crypto::ByteView(reinterpret_cast<const uint8_t*>(given->data()), given->size()),
+                                                             crypto::ByteView(reinterpret_cast<const uint8_t*>(session_key.data()), session_key.size()));
+    }
+
     HttpResponse api(const HttpRequest& request, std::string_view name) {
         const std::string* authorization = request.header("authorization");
         if (authorization == nullptr || !bearerMatches(*authorization, options.token)) {
             return refuse(401, "token_mismatch", "The session token is missing or does not match.");
+        }
+        if (options.password_check) {
+            if (name == "login" && request.method == "POST") return login(request);
+            if (!loggedIn(request)) return refuse(403, "login_required", "Enter the access password.");
         }
         if (request.method == "POST") {
             const std::string* type = request.header("content-type");
@@ -272,6 +314,12 @@ Result<std::unique_ptr<LocalUi>> LocalUi::start(LocalService& service, Options o
     if (options.refresh_ms <= 0 || options.max_streams == 0) return makeError(ErrorCode::InvalidArgument, "refresh_ms and max_streams must be positive");
     auto       impl = std::make_unique<Impl>(service, std::move(options));
     Impl* const raw = impl.get();
+    if (raw->options.password_check) {
+        std::array<uint8_t, 32> bytes{};
+        const Status            random = crypto::randomBytes(bytes);
+        if (!random.ok()) return makeError(ErrorCode::Internal, "no random bytes for the login session: " + random.message);
+        raw->session_key = base64Url(bytes);
+    }
 
     HttpServer::Options server_options;
     server_options.port = raw->options.port;

@@ -169,7 +169,7 @@ flowchart LR
     n_apssh_local_ui -->|1| n_apssh_identity
     n_apssh_local_ui -->|1| n_apssh_secure
     n_apssh_local_ui -->|3| n_core
-    n_apssh_local_ui -->|4| n_crypto
+    n_apssh_local_ui -->|5| n_crypto
     n_apssh_local_ui -->|1| n_net
     n_apssh_local_ui -->|1| n_osauth
     n_apssh_local_ui_tests -->|1| n_apssh_device

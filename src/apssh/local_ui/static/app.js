@@ -13,6 +13,7 @@
 "use strict";
 
 const TOKEN_KEY = "apssh_token";
+const SESSION_KEY = "apssh_session";
 const LANGUAGE_KEY = "apssh_language";
 const LANGUAGES = ["en", "cs"];
 const LOCALES = { en: "en-GB", cs: "cs-CZ" };
@@ -24,6 +25,10 @@ const TEXTS = {
     "gate.missing_token": "The session token is missing. Open the link that apssh printed at start (it ends with #token=…).",
     "gate.token_mismatch": "The session token does not match (did the service restart in the meantime?). Open the new link printed by the service.",
     "gate.no_response": "The service is not responding.",
+    "gate.login": "Enter the access password you typed in the terminal when apssh started.",
+    "gate.login_button": "Sign in",
+    "gate.login_failed": "The password does not match.",
+    "gate.login_blocked": "Too many wrong passwords – wait a minute.",
 
     "common.close": "Close",
     "common.cancel": "Cancel",
@@ -255,17 +260,17 @@ const TEXTS = {
     "access.password_on": "set (kept in memory until apssh ends)",
     "access.password_off": "not set",
     "access.dialog_title": "Access password for this computer",
-    "access.dialog_text": "Your other devices will have to enter this password before they can run commands on this computer. It is not your system password or PIN. It is kept only in memory, so you enter it again after every start of apssh.",
+    "access.dialog_text": "This password protects this page and running commands from your other devices. It is not your system password or PIN. It is kept only in memory; at the next start apssh asks for it in the terminal again.",
     "access.dialog_new": "New password (at least 6 characters)",
     "access.dialog_repeat": "Repeat the password",
-    "access.dialog_later": "Not now (commands stay off)",
-    "access.dialog_set": "Set and allow commands",
+    "access.dialog_later": "Cancel",
+    "access.dialog_set": "Change password",
     "access.dialog_differ": "The two passwords differ.",
     "access.host_key": "SSH host key",
     "access.no_ssh": "The apssh library is built without SSH – commands from other devices are not possible.",
     "access.client_role": "The role “I only connect” does not accept connections – change the role above.",
     "access.test_verifier": "WARNING: passwords are checked by a TEST verifier (the service runs in test mode).",
-    "access.default": "Off until you set the access password; after a restart of apssh you set it again.",
+    "access.default": "On after start; you can turn it off here. The access password is asked for in the terminal at every start.",
     "verifier.windows": "Windows (account password)",
     "verifier.pam": "PAM (account password)",
     "verifier.apssh": "access password set in apssh",
@@ -456,6 +461,10 @@ const TEXTS = {
     "gate.missing_token": "Chybí token sezení. Otevři odkaz, který apssh vypsal při startu (končí #token=…).",
     "gate.token_mismatch": "Token sezení nesouhlasí (služba se mezitím restartovala?). Otevři nový odkaz z výpisu služby.",
     "gate.no_response": "Služba neodpovídá.",
+    "gate.login": "Zadej přístupové heslo, které jsi napsal v terminálu při startu apssh.",
+    "gate.login_button": "Přihlásit",
+    "gate.login_failed": "Heslo nesouhlasí.",
+    "gate.login_blocked": "Příliš mnoho špatných hesel – minutu počkej.",
 
     "common.close": "Zavřít",
     "common.cancel": "Zrušit",
@@ -686,17 +695,17 @@ const TEXTS = {
     "access.password_on": "nastavené (drží se v paměti do ukončení apssh)",
     "access.password_off": "nenastavené",
     "access.dialog_title": "Přístupové heslo k tomuto počítači",
-    "access.dialog_text": "Tohle heslo budou muset zadat tvá další zařízení, než na tomto počítači spustí příkaz. Není to heslo ani PIN do systému. Drží se jen v paměti, po každém spuštění apssh ho zadáš znovu.",
+    "access.dialog_text": "Tohle heslo chrání tuto stránku i spouštění příkazů z tvých dalších zařízení. Není to heslo ani PIN do systému. Drží se jen v paměti; při dalším spuštění se na něj apssh znovu zeptá v terminálu.",
     "access.dialog_new": "Nové heslo (aspoň 6 znaků)",
     "access.dialog_repeat": "Heslo znovu",
-    "access.dialog_later": "Teď ne (příkazy zůstanou vypnuté)",
-    "access.dialog_set": "Nastavit a povolit příkazy",
+    "access.dialog_later": "Zrušit",
+    "access.dialog_set": "Změnit heslo",
     "access.dialog_differ": "Hesla se neshodují.",
     "access.host_key": "Klíč hostitele SSH",
     "access.no_ssh": "Knihovna apssh je sestavená bez SSH – příkazy z jiných zařízení nejdou.",
     "access.client_role": "Role „jen se připojuji“ spojení nepřijímá – změň roli výše.",
     "access.test_verifier": "POZOR: hesla ověřuje TESTOVACÍ ověřovač (služba běží v testovacím režimu).",
-    "access.default": "Vypnuté, dokud nenastavíš přístupové heslo; po restartu apssh ho nastavíš znovu.",
+    "access.default": "Po startu zapnuté, tady to můžeš vypnout. Přístupové heslo se zadává v terminálu při každém spuštění.",
     "verifier.windows": "Windows (heslo účtu)",
     "verifier.pam": "PAM (heslo účtu)",
     "verifier.apssh": "přístupové heslo nastavené v apssh",
@@ -1063,12 +1072,14 @@ const backend = {
   online: false,
   listeners: [],
   token: "",
+  session: "",      // klic prihlaseni heslem (sessionStorage)
 
   subscribe(listener) { this.listeners.push(listener); },
   emit() { for (const listener of this.listeners) listener(this.state); },
 
   headers(json) {
     const headers = { "Authorization": "Bearer " + this.token };
+    if (this.session) headers["X-Apssh-Session"] = this.session;
     if (json) headers["Content-Type"] = "application/json";
     return headers;
   },
@@ -1084,6 +1095,7 @@ const backend = {
     }
     const data = await response.json().catch(() => ({}));
     if (response.status === 401) gate("gate.token_mismatch");
+    if (data.error === "login_required") login_gate();
     if (!response.ok) throw new ServiceFailure(failure_info(data, response.status));
     this.state = data;
     this.emit();
@@ -1117,6 +1129,10 @@ const backend = {
         const response = await fetch("/api/events", { headers: this.headers(false), cache: "no-store", credentials: "omit" });
         if (response.status === 401) {
           gate("gate.token_mismatch");
+          return;
+        }
+        if (response.status === 403) {
+          login_gate();
           return;
         }
         if (!response.ok || !response.body) throw new Error("stream");
@@ -1154,12 +1170,26 @@ const backend = {
       history.replaceState(null, "", location.pathname);       // token zmizi z adresy
     }
     this.token = sessionStorage.getItem(TOKEN_KEY) || "";
+    this.session = sessionStorage.getItem(SESSION_KEY) || "";
     if (!this.token) {
       gate("gate.missing_token");
       return false;
     }
     this.stream();
     return true;
+  },
+
+  async login(password) {
+    const response = await fetch("/api/login", { method: "POST", headers: this.headers(true), body: JSON.stringify({ password }),
+                                                 cache: "no-store", credentials: "omit" }).catch(() => null);
+    if (!response) return "gate.no_response";
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) return "gate.token_mismatch";
+    if (!response.ok) return response.status === 429 ? "gate.login_blocked" : "gate.login_failed";
+    this.session = data.session;
+    sessionStorage.setItem(SESSION_KEY, data.session);
+    this.stream();
+    return "";
   }
 };
 
@@ -1195,8 +1225,30 @@ let confirm_texts = null;            // {title: [klic, parametry], text: klic, o
 const dismissed_requests = new Set();
 const incoming_deadlines = new Map();
 
+// Stranka chce pristupove heslo (zadane v terminalu pri startu).
+function login_gate() {
+  gate_key = "gate.login";
+  $("gate_text").textContent = t(gate_key);
+  $("gate_error").textContent = "";
+  $("gate_login").hidden = false;
+  $("gate").hidden = false;
+  $("app").hidden = true;
+  $("gate_password").focus();
+}
+
+async function submit_login(event) {
+  event.preventDefault();
+  const field = $("gate_password");
+  const problem = await backend.login(field.value);
+  field.value = "";
+  $("gate_error").textContent = problem ? t(problem) : "";
+  if (!problem) $("gate_login").hidden = true;
+}
+
 function gate(key) {
   sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
+  $("gate_login").hidden = true;
   gate_key = key;
   $("gate_text").textContent = t(key);
   $("gate").hidden = false;
@@ -1763,15 +1815,6 @@ function open_rename(device) {
 
 // --- pristupove heslo tohoto pocitace ---
 
-let access_later = false;             // "Ted ne": dialog se po tomto nacteni stranky uz sam neotevre
-
-// Po startu programu heslo nastavene neni: dialog se otevre sam (jen tam, kde prikazy prijimat jde).
-function offer_access_password() {
-  const access = S().access;
-  if (access_later || !access.available || access.error || access.password_set || role() === "client") return;
-  if (!document.querySelector("dialog[open]")) open_access_password();
-}
-
 function open_access_password() {
   $("access_new").value = "";
   $("access_repeat").value = "";
@@ -1781,7 +1824,6 @@ function open_access_password() {
 }
 
 function close_access_password() {
-  access_later = true;
   $("access_new").value = "";
   $("access_repeat").value = "";
   $("access_dialog").close();
@@ -1956,7 +1998,6 @@ function render() {
   if ($("account_dialog").open) render_account();
   else if (S().status.pending !== "none" && account_phase_shown === "") open_account(account_mode);
   render_requests();
-  offer_access_password();
 }
 
 // --- udalosti ---
@@ -2003,9 +2044,9 @@ function wire() {
   $("exec_close").addEventListener("click", () => $("exec_dialog").close());
   $("exec_end_access").addEventListener("click", end_exec_access);
   $("exec_dialog").addEventListener("close", () => { $("exec_password").value = ""; $("exec_password_box").hidden = true; });
+  $("gate_login").addEventListener("submit", submit_login);
   $("access_password_button").addEventListener("click", open_access_password);
   $("access_dialog_later").addEventListener("click", close_access_password);
-  $("access_dialog").addEventListener("cancel", () => { access_later = true; });
   $("access_dialog_form").addEventListener("submit", submit_access_password);
   $("access_allow").addEventListener("change", async () => {
     // Bez hesla zapnout nejde: misto chyby rovnou dialog.

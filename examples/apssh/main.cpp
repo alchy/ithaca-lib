@@ -286,6 +286,8 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
     {"Access password other devices must enter to run commands here (not the system password, at least 6 characters): ",
      "Přístupové heslo, které budou ostatní zařízení zadávat před spuštěním příkazu (ne heslo do systému, aspoň 6 znaků): "},
     {"Repeat the access password: ", "Přístupové heslo znovu: "},
+    {"Access password for this computer (the web page and your other devices will ask for it; not the system password, at least 6 characters): ",
+     "Přístupové heslo k tomuto počítači (bude ho chtít webová stránka i tvá další zařízení; ne heslo do systému, aspoň 6 znaků): "},
     {"error: the two passwords differ or are shorter than 6 characters\n", "chyba: hesla se liší nebo jsou kratší než 6 znaků\n"},
     {"SSH host key: %s\n", "Klíč hostitele SSH: %s\n"},
     {"WARNING: the account password cannot be verified on this system (verifier '%s') - remote commands will be refused\n",
@@ -1340,7 +1342,8 @@ int Program::gui() {
     // tuto hodnotu), ne operacni system. Hodnota se nikam nevypisuje a z prostredi procesu se smaze
     // (prikazy cile ji nezdedi).
     const std::string test_password = environmentValue("APSSH_TEST_ACCESS_PASSWORD");
-    if (std::getenv("APSSH_TEST_ACCESS_PASSWORD") != nullptr) {   // NOLINT(concurrency-mt-unsafe)
+    const bool service_options_test = std::getenv("APSSH_TEST_ACCESS_PASSWORD") != nullptr;   // NOLINT(concurrency-mt-unsafe)
+    if (service_options_test) {
         service_options.access_test_password = test_password;
 #if defined(_WIN32)
         (void)_putenv_s("APSSH_TEST_ACCESS_PASSWORD", "");
@@ -1355,6 +1358,19 @@ int Program::gui() {
     if (!service.ok()) return report(T("the interface service"), service.error(), kExitUsage);
     local_ui::LocalUi::Options ui_options;
     ui_options.port = static_cast<uint16_t>(arguments.port);
+    // Pristupove heslo: zada se v terminalu po kazdem startu a chce ho stranka i ostatni zarizeni.
+    if (!service_options_test && local_ui::LocalService::accessAvailable()) {
+        std::optional<crypto::SecretBytes> first = readPassword(
+            T("Access password for this computer (the web page and your other devices will ask for it; not the system password, at least 6 characters): "));
+        const std::optional<crypto::SecretBytes> second = readPassword(T("Repeat the access password: "));
+        if (!first.has_value() || !second.has_value() || !crypto::constantTimeEqual(first->view(), second->view()) ||
+            !service.value()->setAccessPassword(std::string_view(reinterpret_cast<const char*>(first->data()), first->size()))) {
+            std::fprintf(stderr, "%s", T("error: the two passwords differ or are shorter than 6 characters\n"));
+            return kExitUsage;
+        }
+        local_ui::LocalService* const checked = service.value().get();
+        ui_options.password_check = [checked](std::string_view password) { return checked->accessPasswordMatches(password); };
+    }
     Result<std::unique_ptr<local_ui::LocalUi>> ui = local_ui::LocalUi::start(*service.value(), ui_options);
     if (!ui.ok()) return report(T("the interface cannot start"), ui.error(), kExitUsage);
 

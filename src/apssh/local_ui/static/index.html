@@ -21,6 +21,11 @@
 <div class="gate" id="gate" hidden>
   <h2>apssh</h2>
   <p id="gate_text"></p>
+  <form id="gate_login" autocomplete="off" hidden>
+    <input type="password" id="gate_password" class="field" autocomplete="current-password" maxlength="1024" required>
+    <p class="small warn" id="gate_error" role="alert"></p>
+    <div class="btns"><button class="btn primary" type="submit" data-i18n="gate.login_button">Sign in</button></div>
+  </form>
 </div>
 
 <div class="app" id="app" hidden>
@@ -279,8 +284,8 @@
     <label for="access_repeat" data-i18n="access.dialog_repeat">Repeat the password</label>
     <input type="password" id="access_repeat" class="field" autocomplete="new-password" maxlength="1024">
     <p class="small warn" id="access_dialog_error" role="alert"></p>
-    <div class="btns"><button class="btn" type="button" id="access_dialog_later" data-i18n="access.dialog_later">Not now (commands stay off)</button>
-      <button class="btn primary" type="submit" data-i18n="access.dialog_set">Set and allow commands</button></div>
+    <div class="btns"><button class="btn" type="button" id="access_dialog_later" data-i18n="access.dialog_later">Cancel</button>
+      <button class="btn primary" type="submit" data-i18n="access.dialog_set">Change password</button></div>
   </form>
 </dialog>
 

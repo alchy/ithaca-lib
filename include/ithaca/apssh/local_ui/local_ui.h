@@ -23,6 +23,8 @@
 //   * kazdy pozadavek /api/ nese token sezeni v hlavicce "Authorization: Bearer <token>" (porovnani
 //     v konstantnim case) - jinak 401; token v adrese neplati; do stranky ho prinese fragment
 //     odkazu #token=..., ktery prohlizec serveru neposle;
+//   * s Options::password_check navic prihlaseni heslem (jinak 403 login_required), aby samotny
+//     token (odkaz z terminalu ci z prikazove radky prohlizece) jinemu programu nestacil;
 //   * akce jen POST s Content-Type application/json, telo nejvys 64 KiB (413);
 //   * kazda odpoved: CSP bez inline skriptu a stylu a bez vnejsich zdroju, nosniff, zakaz ramu,
 //     no-referrer, no-store, COOP / CORP same-origin.
@@ -38,6 +40,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -65,6 +68,10 @@ public:
         std::string token;             // prazdne = nahodny (32 B z crypto::randomBytes, base64url)
         int    refresh_ms = 10000;     // snimek do proudu i bez zmeny (odpocet, stav od relay)
         size_t max_streams = 8;        // soubezne otevrena okna; dalsi dostane 503
+        // Heslo stranky: kdyz je zadane, API krome tokenu chce prihlaseni (POST /api/login {"password"}
+        // vrati {"session"}, ktere pak kazdy pozadavek nese v hlavicce "X-Apssh-Session"). Po 5 spatnych
+        // pokusech se prihlaseni na 60 s odmita. Prazdne = jen token.
+        std::function<bool(std::string_view)> password_check;
     };
 
     // Zacne naslouchat na 127.0.0.1 a nastavi `service.setOnChange`. `service` musi rozhrani prezit.

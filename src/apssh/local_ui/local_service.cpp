@@ -1438,6 +1438,32 @@ LocalService::LocalService(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) 
 
 LocalService::~LocalService() { close(); }
 
+bool LocalService::setAccessPassword(std::string_view password) {
+#if defined(ITHACA_APSSH_WITH_SSH)
+    if (impl_->access == nullptr || impl_->access_password == nullptr) return false;
+    if (!impl_->access_password->set(crypto::SecretBytes(crypto::ByteView(reinterpret_cast<const uint8_t*>(password.data()), password.size())))) {
+        return false;
+    }
+    impl_->access->setAllowExec(true);
+    impl_->changed();
+    return true;
+#else
+    (void)password;
+    return false;
+#endif
+}
+
+bool LocalService::accessPasswordMatches(std::string_view password) {
+#if defined(ITHACA_APSSH_WITH_SSH)
+    if (impl_->access_password == nullptr) return false;
+    const crypto::SecretBytes given(crypto::ByteView(reinterpret_cast<const uint8_t*>(password.data()), password.size()));
+    return impl_->access_password->verify(given).verdict == osauth::Verdict::Accepted;
+#else
+    (void)password;
+    return false;
+#endif
+}
+
 bool LocalService::accessAvailable() noexcept {
 #if defined(ITHACA_APSSH_WITH_SSH)
     return true;
