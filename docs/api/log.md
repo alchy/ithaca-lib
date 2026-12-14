@@ -20,6 +20,7 @@ kanálů a počítadlo zahozených RT zpráv.
 | Co | Z jakého vlákna | Poznámka |
 |---|---|---|
 | `LOG_DEBUG/INFO/WARN/ERROR/FATAL`, `log()`, `vlog()` | libovolné **kromě** real-time | zámek, zápis na konzoli a do souboru, může alokovat |
+| `logFull()` | libovolné **kromě** real-time | hotová zpráva libovolné délky bez ořezu a bez formátování; zámek, alokace |
 | `LOG_RT_DEBUG/INFO/WARN/ERROR`, `logRT()`, `vlogRT()` | vlákna s real-time prioritou | `RT-SAFE`: bez alokace, zámku a výjimky; více zapisovatelů současně |
 | `effectiveSeverity()`, `getMinSeverity()`, `rtDroppedCount()` | libovolné | `RT-SAFE`, čtení bez zámku |
 | nastavení (`setMinSeverity`, kanály, `openFile`, odběratelé, `startRtFlush`) | libovolné mimo RT | odběratelé a flush se nesmějí řídit **z odběratele** |
@@ -95,7 +96,12 @@ Přejmenování proti `ithaca-legacy`:
 - `logRT` chybu nehlásí: plná fronta zprávu zahodí a zvýší `rtDroppedCount()`.
 - Řídicí volání z odběratele (`addSubscriber`, `removeSubscriber`, `clearSubscribers`, `flushRtNow`,
   `startRtFlush`, `stopRtFlush`) logger odmítne: neudělá nic a vrátí `0` / `false`.
-- Zpráva delší než 255 znaků a jméno kanálu delší než 31 znaků se oříznou.
+- Zpráva delší než 255 znaků a jméno kanálu delší než 31 znaků se oříznou. Výjimkou je
+  `Logger::logFull(kanál, úroveň, zpráva)`: hotovou zprávu libovolné délky zapíše **bez ořezu a bez
+  formátování** (žádné značky `printf`) na konzoli, do souboru i odběratelům – pro strojové záznamy,
+  které se oříznout nesmějí (JSON událostí protokolu apssh, [apssh_events.md](apssh_events.md)). Zpráva
+  má být jeden řádek. Černá skříňka má záznamy pevné délky a uloží jen prvních 255 bajtů. `logFull`
+  alokuje a zamyká, na RT cestu nepatří; `log`, `vlog` a `logRT` se nezměnily.
 - Tabulka kanálů s vlastní úrovní má 32 míst; další kanály se tiše ignorují.
 
 ## Příklad

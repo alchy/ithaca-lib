@@ -6,15 +6,34 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tools["tools"]
-        n_tools_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>resolve_references()<br/>… +10"]:::c37
+        n_tools_apssh_apssh_cbor_py["<b>apssh_cbor.py</b><br/>CborError<br/>_head()<br/>encode()<br/>_Reader<br/>take()<br/>head()<br/>item()<br/>decode()"]:::c71
+        n_tools_apssh_apssh_cddl_py["<b>apssh_cddl.py</b><br/>CddlError<br/>_tokens()<br/>Schema<br/>_peek()<br/>_next()<br/>_expect()<br/>_type()<br/>_type1()<br/>… +5"]:::c71
+        n_tools_apssh_apssh_flows_py["<b>apssh_flows.py</b><br/>upper()<br/>log_entry()<br/>Flow<br/>connect()<br/>_message()<br/>request()<br/>result()<br/>error()<br/>… +32"]:::c71
+        n_tools_apssh_apssh_formats_py["<b>apssh_formats.py</b><br/>sha256()<br/>p256_private()<br/>p256_public_bytes()<br/>p256_load_public()<br/>ecdsa_sign()<br/>ecdsa_verify()<br/>fingerprint()<br/>fingerprint_display()<br/>… +28"]:::c71
+        n_tools_apssh_apssh_log_catalog_py["<b>apssh_log_catalog.py</b><br/>events()<br/>markdown_tables()"]:::c71
+        n_tools_apssh_apssh_noise_py["<b>apssh_noise.py</b><br/>x25519_public()<br/>x25519()<br/>hkdf2()<br/>nonce_bytes()<br/>CipherState<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>… +12"]:::c71
+        n_tools_apssh_generate_py["<b>generate.py</b><br/>seed()<br/>p256_seed_key()<br/>hexa()<br/>Device<br/>entry()<br/>info()<br/>describe()<br/>World<br/>… +36"]:::c71
+        n_tools_apssh_generate_event_catalog_py["<b>generate_event_catalog.py</b><br/>identifier()<br/>literal()<br/>render_header()<br/>render_table()<br/>main()"]:::c71
+        n_tools_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>resolve_references()<br/>… +13"]:::c71
     end
     subgraph n_sg_tools_tests["tools/tests"]
-        n_tools_tests_test_codemap_py["test_codemap.py"]:::c38
+        n_tools_tests_test_codemap_py["test_codemap.py"]:::c72
     end
     subgraph n_sg_wrappers["wrappers"]
-        n_orchestrator_run_sh["orchestrator-run.sh"]:::c49
+        n_orchestrator_run_sh["orchestrator-run.sh"]:::c83
     end
     n_orchestrator_run_sh --> n_tools_codemap_py
+    n_tools_apssh_apssh_cddl_py --> n_tools_apssh_apssh_cbor_py
+    n_tools_apssh_apssh_flows_py --> n_tools_apssh_apssh_cbor_py
+    n_tools_apssh_apssh_flows_py --> n_tools_apssh_apssh_formats_py
+    n_tools_apssh_apssh_flows_py --> n_tools_apssh_apssh_log_catalog_py
+    n_tools_apssh_apssh_formats_py --> n_tools_apssh_apssh_cbor_py
+    n_tools_apssh_generate_py --> n_tools_apssh_apssh_cbor_py
+    n_tools_apssh_generate_py --> n_tools_apssh_apssh_cddl_py
+    n_tools_apssh_generate_py --> n_tools_apssh_apssh_flows_py
+    n_tools_apssh_generate_py --> n_tools_apssh_apssh_formats_py
+    n_tools_apssh_generate_py --> n_tools_apssh_apssh_log_catalog_py
+    n_tools_apssh_generate_py --> n_tools_apssh_apssh_noise_py
     n_tools_tests_test_codemap_py --> n_tools_codemap_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -66,9 +85,51 @@ flowchart LR
     classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c50 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c51 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c52 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c53 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c54 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c55 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c56 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c57 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tools/codemap.py` | Generator mapy kodu (Mermaid) a lint hlavicek souboru a zavislosti. | – | – | `parse_header()`, `is_excluded()`, `git_visible_files()`, `scan_files()`, `component_of()`, `first_comment()`, `parse_file()`, `resolve_references()`, `node_id()`, `clean()`, `class_defs()`, `render_overview()`, `slug()`, `render_component()`, `analyze()`, `lint()`, `generate()`, `main()` |
+| `tools/apssh/apssh_cbor.py` | Deterministicky koder CBOR (RFC 8949, 4.2.1) a prisny dekoder pro zlate vektory apssh. | – | – | `CborError`, `_head()`, `encode()`, `_Reader`, `take()`, `head()`, `item()`, `decode()` |
+| `tools/apssh/apssh_cddl.py` | Overi hodnotu proti pravidlu z apssh-messages.cddl (podmnozina CDDL, kterou schema pouziva). | – | – | `CddlError`, `_tokens()`, `Schema`, `_peek()`, `_next()`, `_expect()`, `_type()`, `_type1()`, `_type2()`, `_entry()`, `_references()`, `valid()`, `_match()` |
+| `tools/apssh/apssh_flows.py` | Nezavisle sestavi toky ridiciho spojeni (registrace, pridani zarizeni, spojeni): otevrene zpravy kazdeho spojeni a posloupnost logu zarizeni a relay. | – | – | `upper()`, `log_entry()`, `Flow`, `connect()`, `_message()`, `request()`, `result()`, `error()`, `notify()`, `device_sends()`, `device_log()`, `audit()`, `accepted()`, `unchanged()`, `signed()`, `hello()`, `document()`, `Environment`, `sign()`, `world()`, `registration_start()`, `registration_created()`, `flow_registration()`, `flow_registration_expired()`, `flow_registration_cancelled()`, `flow_registration_throttled()`, `pending_message()`, `device_add_start()`, `registered_start()`, `approve()`, `approve_accepted()`, `result_message()`, `complete_device_add()`, `flow_device_add_approved()`, `flow_device_add_rejected()`, `flow_device_add_expired()`, `flow_two_computers()`, `flow_connect()`, `flow_pending_after_outage()`, `build()` |
+| `tools/apssh/apssh_formats.py` | Otisky, podpisy s kontextem, obaleni tajemstvi, seznam zarizeni a zprava logu podle docs/protocols/apssh-*.md. | – | – | `sha256()`, `p256_private()`, `p256_public_bytes()`, `p256_load_public()`, `ecdsa_sign()`, `ecdsa_verify()`, `fingerprint()`, `fingerprint_display()`, `fingerprint_short()`, `pairing_code()`, `handshake_signature_input()`, `key_agreement_signature_input()`, `e2e_prologue()`, `frame()`, `auth_frame()`, `verify_auth_frame()`, `_prefixed()`, `wrap_info()`, `_wrap_key()`, `wrap_secret()`, `unwrap_secret()`, `device_entry()`, `list_bytes()`, `list_signature_input()`, `signed_list()`, `_is_uint()`, `_valid_name()`, `_valid_user_id()`, `_valid_realm()`, `parse_list()`, `accept_list()`, `_json_text()`, `_json_value()`, `log_message()`, `relay_line()`, `email_hint()` |
+| `tools/apssh/apssh_log_catalog.py` | Katalog udalosti logu apssh (jmeno, uroven, kanal loggeru, pole a typy); zdroj tabulek v apssh-log-events.md. | – | – | `events()`, `markdown_tables()` |
+| `tools/apssh/apssh_noise.py` | Noise rev. 34 (NN, NK; 25519, ChaChaPoly, SHA256) psany primo podle specifikace, jen pro vektory. | – | – | `x25519_public()`, `x25519()`, `hkdf2()`, `nonce_bytes()`, `CipherState`, `encrypt()`, `decrypt()`, `rekey()`, `SymmetricState`, `mix_key()`, `mix_hash()`, `encrypt_and_hash()`, `decrypt_and_hash()`, `split()`, `HandshakeState`, `_dh()`, `write_message()`, `read_message()`, `finished()`, `handshake_hash()` |
+| `tools/apssh/generate.py` | Z pevnych seminek vyrobi zlate vektory apssh (tests/fixtures/apssh) a s --check overi ulozene soubory a schema CDDL. | – | – | `seed()`, `p256_seed_key()`, `hexa()`, `Device`, `entry()`, `info()`, `describe()`, `World`, `make_list()`, `build_fingerprints()`, `item()`, `build_key_agreement()`, `transport()`, `run_handshake()`, `build_noise_nk()`, `build_noise_nn()`, `signed()`, `check()`, `build_handshake_signatures()`, `run_public_noise()`, `build_noise_public()`, `build_secret_wrap()`, `opened()`, `readable()`, `raw_map()`, `build_device_list()`, `chain_item()`, `envelope()`, `flip()`, `response()`, `build_message_values()`, `build_invalid_values()`, `build_messages()`, `log_samples()`, `build_log()`, `maximum_message_bytes()`, `build_all()`, `render()`, `log_document_with_tables()`, `read_text()`, `self_tests()`, `cross_checks()`, `valid()`, `main()` |
+| `tools/apssh/generate_event_catalog.py` | Ze strojove citelneho katalogu tests/fixtures/apssh/log-events.json vyrobi vycet EventId a tabulku katalogu pro komponentu apssh_events. | – | – | `identifier()`, `literal()`, `render_header()`, `render_table()`, `main()` |
+| `tools/codemap.py` | Generator mapy kodu (Mermaid) a lint hlavicek souboru a zavislosti. | – | – | `parse_header()`, `is_excluded()`, `git_visible_files()`, `scan_files()`, `component_of()`, `first_comment()`, `parse_file()`, `resolve_references()`, `node_id()`, `clean()`, `class_defs()`, `render_overview()`, `slug()`, `render_component()`, `analyze()`, `lint()`, `generate()`, `read_normalized()`, `stored_title()`, `stale_outputs()`, `main()` |

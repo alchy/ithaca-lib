@@ -6,10 +6,10 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
-        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>setUp()<br/>tearDown()<br/>start_server()<br/>stop_server()<br/>call()<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>… +10"]:::c26
+        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>setUp()<br/>tearDown()<br/>start_server()<br/>stop_server()<br/>call()<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>… +10"]:::c58
     end
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_server_py["server.py"]:::c24
+        n_orchestrator_server_py["server.py"]:::c56
     end
     n_orchestrator_tests_test_api_py --> n_orchestrator_server_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -62,6 +62,40 @@ flowchart LR
     classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c50 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c51 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c52 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c53 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c54 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c55 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c56 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c57 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

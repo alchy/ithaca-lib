@@ -1,0 +1,371 @@
+"""Male relay pro testy fasady: ucty, registrace, pridani zarizeni a relace nad skutecnou siti.
+
+@component apssh-python-tests
+@purpose Obsluha ridicich spojeni za testovacim serverem TLS + WebSocket: automat relay z apssh.server a uloziste v pameti (ucty, registrace, parovani, pritomnost, odvolani) pro testy apssh.Device a programu apssh.
+@depends apssh-python, apssh_transport-tests
+
+Relay testu ma dve casti: tests/apssh/transport/tls_test_server.py (TLS, WebSocket, compat, datova
+noha - bajty jen preposila) a tridu DeviceRelay, ktera obslouzi kazde ridici spojeni automatem
+knihovny. Chova se jako relay ze specifikace v rozsahu, ktery testy potrebuji:
+
+  * e-mail "potvrdi" hned po zadosti o registraci (uzivatel jako by kliknul na odkaz),
+  * kody z telefonu jsou pevne: REGISTRATION_TOTP a DEVICE_ADD_TOTP,
+  * novejsi seznam bez nektereho zarizeni = odvolani: jeho spojeni dostane `bye` s duvodem revoked,
+  * kazda relace ma vlastni uzel nohy, takze se relace mezi sebou nepletou.
+
+Vse bezi ve vlakne testovaciho serveru (asyncio); test smi cist jen `online`, `failures` a pocitadla.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import time
+import traceback
+
+import apssh.core as core
+import apssh.server as server
+from flow_relay import FIXTURE_DIR, load_fixture
+
+sys.path.insert(0, str(FIXTURE_DIR.parent.parent / "apssh" / "transport"))
+import tls_test_server  # noqa: E402
+
+WORLD = load_fixture("control-flows.json")["world"]
+TEST_ROOT_FILE = FIXTURE_DIR / "tls" / "test-root.pem"
+REGISTRATION_TOTP = WORLD["registration_totp"]
+DEVICE_ADD_TOTP = WORLD["device_add_totp"]
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+class _Connection:
+    """Jedno ridici spojeni: automat, WebSocket a co o zarizeni vime."""
+
+    def __init__(self, automaton, websocket):
+        self.automaton = automaton
+        self.websocket = websocket
+        self.device_id = b""
+        self.online = False
+
+    def flush(self) -> None:
+        output = self.automaton.take_output()
+        if output:
+            self.websocket.send_binary(output)
+
+    def state(self):
+        return self.automaton.state()
+
+    def notify(self, notification: dict) -> None:
+        if self.online and self.automaton.offer_notification(notification, now_ms()):
+            self.flush()
+
+
+class DeviceRelay:
+    def __init__(self):
+        self.relay = server.create_relay_core(bytes.fromhex(WORLD["service_private_key"]), WORLD["node"])
+        self.connections = []
+        self.accounts = {}        # user_id -> {user_id, email, user_public_key, signed_list, hash, devices}
+        self.registrations = {}   # device_id -> {...}
+        self.pairings = {}        # pairing_id -> {...}
+        self.seen = {}            # device_id -> device_info (posledni hello)
+        self.online = set()       # device_id zarizeni s dokoncenym hello (cte i test)
+        self.failures = []
+        self.sessions = 0
+        self.revoked = 0
+
+    # --- obsluha spojeni (vlakno serveru) ---
+
+    async def __call__(self, websocket) -> None:
+        connection = _Connection(self.relay.create_connection("127.0.0.1", now_ms()), websocket)
+        self.connections.append(connection)
+        automaton = connection.automaton
+        try:
+            while True:
+                kind, payload = await websocket.receive()
+                if kind != "binary":
+                    automaton.transport_closed("peer" if kind == "close" else "network", now_ms())
+                    if kind == "close":
+                        await websocket.close(1000)
+                    return
+                automaton.receive(payload, now_ms())
+                commands = automaton.take_commands()
+                while commands:
+                    for command in commands:
+                        state = connection.state()
+                        connection.device_id = state.device_id if state.authenticated else b""
+                        self._handle(connection, command)
+                    commands = automaton.take_commands()
+                for other in self.connections:
+                    other.flush()
+                if connection.state().closed:
+                    await websocket.close(1000)
+                    return
+        except Exception as error:   # chyba obsluhy patri do vysledku testu, ne do vlakna serveru
+            self.failures.append(traceback.format_exc())
+            websocket.abort()
+        finally:
+            self._offline(connection)
+            self.connections.remove(connection)
+
+    def _offline(self, connection: _Connection) -> None:
+        if not connection.online:
+            return
+        connection.online = False
+        if not any(other.online and other.device_id == connection.device_id for other in self.connections):
+            self.online.discard(connection.device_id)
+            account = self._account_of_device(connection.device_id)
+            if account is not None:
+                self._tell_status(account)
+
+    # --- uloziste ---
+
+    @staticmethod
+    def _set_list(account: dict, signed_list: bytes) -> None:
+        described = core.describe_device_list(signed_list)
+        account["signed_list"] = signed_list
+        account["hash"] = described.list_hash
+        account["devices"] = [device.device_id for device in described.devices]
+
+    def _account_of_device(self, device_id: bytes):
+        for account in self.accounts.values():
+            if device_id in account["devices"]:
+                return account
+        return None
+
+    def _pairing_of_device(self, device_id: bytes):
+        for pairing in self.pairings.values():
+            if pairing["device_id"] == device_id:
+                return pairing
+        return None
+
+    def _members(self, user_id: str, excluding=None):
+        """Online spojeni zarizeni uctu."""
+        return [other for other in self.connections
+                if other is not excluding and other.online and other.state().user_id == user_id]
+
+    def _computers(self, user_id: str, excluding=None):
+        return [other for other in self._members(user_id, excluding)
+                if self.seen[other.device_id]["device_class"] == "computer"]
+
+    def _tell_status(self, account: dict) -> None:
+        """devices_status vsem online zarizenim uctu (pritomnost a device_info - neoverene udaje relay)."""
+        devices = [{"device_id": device_id, "online": device_id in self.online, "device_info": self.seen[device_id],
+                    "recent_addresses": [{"address": "127.0.0.1", "seen_at": now_ms() // 1000}]}
+                   for device_id in account["devices"] if device_id in self.seen]
+        for member in self._members(account["user_id"]):
+            member.notify({"type": "devices_status", "devices": devices})
+
+    def _list_changed(self, account: dict, sender: _Connection) -> None:
+        """Novy seznam: ostatnim ho oznamit; zarizeni, ktera v nem uz nejsou, odpojit s duvodem revoked."""
+        for other in self._members(account["user_id"], sender):
+            if other.device_id in account["devices"]:
+                other.notify({"type": "device_list_update", "device_list": account["signed_list"]})
+            else:
+                self.revoked += 1
+                other.online = False
+                self.online.discard(other.device_id)
+                other.automaton.close("revoked", now_ms())
+                other.flush()
+
+    # --- prikazy jadra ---
+
+    def _handle(self, connection: _Connection, command) -> None:
+        name = command.command
+        device_id = connection.device_id
+        now = now_ms() // 1000
+        automaton = connection.automaton
+
+        def done(status="ok", **fields):
+            automaton.complete(command.id, server.result(status, **fields), now_ms())
+
+        if name == "lookup_device":
+            if command.realm != WORLD["realm"]:
+                return done("realm_unknown")
+            fields = {}
+            account = self._account_of_device(device_id)
+            if account is not None:
+                fields["account"] = {"user_id": account["user_id"], "user_public_key": account["user_public_key"],
+                                     "signed_device_list": account["signed_list"]}
+            registration = self.registrations.get(device_id)
+            pairing = self._pairing_of_device(device_id)
+            if registration is not None:
+                fields["pending"] = {"kind": "registration", "id": registration["id"], "state": registration["state"],
+                                     "expires_at": registration["expires_at"],
+                                     "user_id": registration["user_id"] if registration["state"] == "waiting_account_init" else None}
+            elif pairing is not None and pairing["state"] != "rejected":
+                pending = {"kind": "device_add", "id": pairing["id"], "state": pairing["state"],
+                           "expires_at": pairing["expires_at"]}
+                if pairing["state"] in ("waiting_approval", "approved"):
+                    pending["user_public_key"] = self.accounts[pairing["user_id"]]["user_public_key"]
+                if pairing["state"] == "approved":
+                    pending["device_list"] = pairing["signed_list"]
+                    pending["wrapped_user_key"] = pairing["wrapped_user_key"] or None
+                fields["pending"] = pending
+            return done(**fields)
+        if name == "store_device_list":
+            account = self.accounts[command.user_id]
+            if account["hash"] != command.held_list_hash:
+                return done("stale_list")
+            self._set_list(account, command.signed_device_list)
+            return done()
+        if name == "session_ready":
+            for other in self.connections:
+                if other is not connection and other.online and other.device_id == device_id:
+                    other.online = False
+                    other.automaton.close("replaced", now_ms())
+            connection.online = True
+            self.online.add(device_id)
+            self.seen[device_id] = dict(command.device_info)
+            if command.finished_device_add is not None:
+                self.pairings.pop(command.finished_device_add, None)
+            done()
+            if command.user_id:
+                account = self.accounts[command.user_id]
+                if command.list_changed:
+                    self._list_changed(account, connection)
+                self._tell_status(account)
+            return None
+        if name == "start_registration":
+            registration = {"id": os.urandom(16), "email": command.email, "state": "waiting_code", "user_id": "",
+                            "expires_at": now + 300}
+            self.registrations[device_id] = registration
+            pairing = self._pairing_of_device(device_id)
+            if pairing is not None:
+                del self.pairings[pairing["id"]]
+            done(id=registration["id"], registration_code=WORLD["registration_code"], expires_at=now + 1800)
+            # Uzivatel "kliknul na odkaz v e-mailu" hned.
+            automaton.notify({"type": "register_email_confirmed", "registration_id": registration["id"],
+                              "expires_at": registration["expires_at"]}, now_ms())
+            return None
+        if name == "verify_registration_code":
+            registration = self.registrations.get(device_id)
+            if registration is None or registration["id"] != command.registration_id:
+                return done("expired")
+            if command.totp_code != REGISTRATION_TOTP:
+                return done("bad_code", email=registration["email"])
+            registration["state"] = "waiting_account_init"
+            registration["user_id"] = "u_" + os.urandom(16).hex()
+            return done(user_id=registration["user_id"], email=registration["email"])
+        if name == "create_account":
+            registration = self.registrations.pop(device_id, None)
+            if registration is None:
+                return done("expired")
+            account = {"user_id": command.user_id, "email": registration["email"],
+                       "user_public_key": command.user_public_key}
+            self._set_list(account, command.signed_device_list)
+            # Novy ucet teze adresy nahradi stary (reset uctu).
+            reset = [user_id for user_id, old in self.accounts.items() if old["email"] == account["email"]]
+            for user_id in reset:
+                del self.accounts[user_id]
+            self.accounts[account["user_id"]] = account
+            return done(email=account["email"], account_reset=bool(reset))
+        if name == "cancel_registration":
+            self.registrations.pop(device_id, None)
+            return done()
+        if name == "start_device_add":
+            old = self._pairing_of_device(device_id)
+            if old is not None:
+                del self.pairings[old["id"]]
+            pairing = {"id": os.urandom(16), "device_id": device_id, "signing_key": command.signing_key,
+                       "key_agreement_key": command.key_agreement_key,
+                       "key_agreement_signature": command.key_agreement_signature, "device_name": command.device_name,
+                       "device_class": command.device_class, "email": command.email, "user_id": "",
+                       "state": "waiting_code", "requested_at": now, "expires_at": now + 300,
+                       "signed_list": b"", "wrapped_user_key": b""}
+            self.registrations.pop(device_id, None)
+            self.pairings[pairing["id"]] = pairing
+            return done(id=pairing["id"], expires_at=pairing["expires_at"])
+        if name == "verify_device_add_code":
+            pairing = self.pairings.get(command.pairing_id)
+            if pairing is None:
+                return done("expired")
+            account = next((account for account in self.accounts.values() if account["email"] == pairing["email"]), None)
+            if account is None or command.totp_code != DEVICE_ADD_TOTP:
+                return done("bad_code", email=pairing["email"])
+            approvers = self._computers(account["user_id"])
+            if not approvers:
+                return done("peer_offline", email=pairing["email"], user_id=account["user_id"])
+            pairing["user_id"] = account["user_id"]
+            pairing["state"] = "waiting_approval"
+            done(email=pairing["email"], user_id=account["user_id"], user_public_key=account["user_public_key"])
+            for approver in approvers:
+                approver.notify({
+                    "type": "device_add_pending", "pairing_id": pairing["id"], "device_name": pairing["device_name"],
+                    "device_class": pairing["device_class"], "signing_key": pairing["signing_key"],
+                    "key_agreement_key": pairing["key_agreement_key"],
+                    "key_agreement_signature": pairing["key_agreement_signature"],
+                    "requested_at": pairing["requested_at"], "expires_at": pairing["expires_at"],
+                    "client_address": "127.0.0.1"})
+            return None
+        if name == "approve_device_add":
+            pairing = self.pairings.get(command.pairing_id)
+            account = self.accounts[command.user_id]
+            if pairing is None:
+                return done("expired", email=account["email"])
+            if pairing["state"] != "waiting_approval":
+                return done("already_resolved", email=account["email"])
+            if account["hash"] != command.held_list_hash:
+                return done("stale_list", email=account["email"])
+            self._set_list(account, command.signed_device_list)
+            pairing.update(state="approved", signed_list=command.signed_device_list,
+                           wrapped_user_key=command.wrapped_user_key)
+            done(email=account["email"])
+            for other in self.connections:
+                if other is connection or not other.online:
+                    continue
+                if other.device_id == pairing["device_id"]:
+                    other.notify({"type": "device_add_result", "pairing_id": pairing["id"], "outcome": "approved",
+                                  "device_list": pairing["signed_list"],
+                                  "wrapped_user_key": pairing["wrapped_user_key"] or None})
+                elif other.state().user_id == account["user_id"]:
+                    if self.seen[other.device_id]["device_class"] == "computer":
+                        other.notify({"type": "device_add_resolved", "pairing_id": pairing["id"], "outcome": "approved",
+                                      "resolved_by_device_id": device_id})
+                    other.notify({"type": "device_list_update", "device_list": pairing["signed_list"]})
+            return None
+        if name == "reject_device_add":
+            pairing = self.pairings.get(command.pairing_id)
+            email = self.accounts[command.user_id]["email"]
+            if pairing is None:
+                return done("expired", email=email)
+            if pairing["state"] != "waiting_approval":
+                return done("already_resolved", email=email)
+            pairing["state"] = "rejected"
+            done(email=email)
+            for other in self.connections:
+                if other is connection or not other.online:
+                    continue
+                if other.device_id == pairing["device_id"]:
+                    other.notify({"type": "device_add_result", "pairing_id": pairing["id"], "outcome": "rejected"})
+                elif other in self._computers(command.user_id):
+                    other.notify({"type": "device_add_resolved", "pairing_id": pairing["id"], "outcome": "rejected",
+                                  "resolved_by_device_id": device_id})
+            del self.pairings[pairing["id"]]
+            return None
+        if name == "open_session":
+            target = next((other for other in self._members(command.user_id)
+                           if other.device_id == command.target_device_id), None)
+            if target is None:
+                return done("peer_offline")
+            if self.seen[target.device_id]["role"] == "client":
+                return done("not_allowed")
+            self.sessions += 1
+            session_id, leg_node = os.urandom(16), "leg%d" % self.sessions
+            done(id=session_id, session_token=os.urandom(32), leg_node=leg_node)
+            target.notify({"type": "incoming_session", "session_id": session_id, "from_device_id": device_id,
+                           "application": command.application, "session_token": os.urandom(32), "leg_node": leg_node})
+            return None
+        if name == "refresh_presence":
+            return None
+        if name == "close_transport":
+            self._offline(connection)
+            return None
+        raise AssertionError("unexpected command " + name)
+
+
+def start() -> tuple:
+    """Spusti testovaci server s relay za nim: (relay, adresa "127.0.0.1:port")."""
+    relay = DeviceRelay()
+    ports = tls_test_server.start_in_thread(relay)
+    return relay, "127.0.0.1:%d" % ports["good"]

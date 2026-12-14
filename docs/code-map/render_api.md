@@ -6,40 +6,40 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_memory_renderer_h["<b>memory_renderer.h</b><br/>MemoryRenderer<br/>updateTexture()<br/>updateTextureRegion()<br/>destroyTexture()<br/>textureSize()<br/>createMesh()<br/>updateMeshPositions()<br/>drawMesh()<br/>… +17"]:::c31
-        n_include_ithaca_render_renderer_h["<b>renderer.h</b><br/>TextureId<br/>TargetId<br/>MeshId<br/>UvOrigin<br/>MeshDesc<br/>Material<br/>DrawMesh<br/>DrawPoints<br/>… +27"]:::c31
+        n_include_ithaca_render_memory_renderer_h["<b>memory_renderer.h</b><br/>MemoryRenderer<br/>updateTexture()<br/>updateTextureRegion()<br/>destroyTexture()<br/>textureSize()<br/>createMesh()<br/>updateMeshPositions()<br/>drawMesh()<br/>… +17"]:::c65
+        n_include_ithaca_render_renderer_h["<b>renderer.h</b><br/>TextureId<br/>TargetId<br/>MeshId<br/>UvOrigin<br/>MeshDesc<br/>Material<br/>DrawMesh<br/>DrawPoints<br/>… +27"]:::c65
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c9
+        n_include_ithaca_core_result_h["result.h"]:::c37
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c12
-        n_include_ithaca_gui_images_h["images.h"]:::c12
-        n_src_gui_app_host_cpp["app_host.cpp"]:::c12
-        n_src_gui_imgui_canvas_h["imgui_canvas.h"]:::c12
+        n_include_ithaca_gui_app_h["app.h"]:::c42
+        n_include_ithaca_gui_images_h["images.h"]:::c42
+        n_src_gui_app_host_cpp["app_host.cpp"]:::c42
+        n_src_gui_imgui_canvas_h["imgui_canvas.h"]:::c42
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c16
+        n_include_ithaca_io_image_h["image.h"]:::c46
     end
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["opengl.h"]:::c29
-        n_src_render_gl_scene_h["gl_scene.h"]:::c29
-        n_src_render_mesh_expand_h["mesh_expand.h"]:::c29
-        n_src_render_native_handle_h["native_handle.h"]:::c29
+        n_include_ithaca_render_opengl_h["opengl.h"]:::c63
+        n_src_render_gl_scene_h["gl_scene.h"]:::c63
+        n_src_render_mesh_expand_h["mesh_expand.h"]:::c63
+        n_src_render_native_handle_h["native_handle.h"]:::c63
     end
     subgraph n_sg_render_tests["render-tests"]
-        n_tests_render_example_render_cpp["example_render.cpp"]:::c30
-        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c30
+        n_tests_render_example_render_cpp["example_render.cpp"]:::c64
+        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c64
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c34
+        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c68
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c35
+        n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c69
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c43
-        n_src_view3d_viewport_cpp["viewport.cpp"]:::c43
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c77
+        n_src_view3d_viewport_cpp["viewport.cpp"]:::c77
     end
     n_include_ithaca_gui_app_h --> n_include_ithaca_render_renderer_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_render_renderer_h
@@ -109,6 +109,40 @@ flowchart LR
     classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c50 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c51 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c52 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c53 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c54 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c55 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c56 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c57 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

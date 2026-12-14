@@ -111,6 +111,7 @@ Klient. `role` je role v handshaku apssh obalu (`init` = volající).
 | `e2e_handshake_started` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32 | začíná handshake apssh obalu (`peer_device_id` = očekávaný protějšek) |
 | `e2e_handshake_completed` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `protocol_version` integer | protějšek je ověřený (podpis, id, verze, seznam zařízení) |
 | `e2e_handshake_failed` | WARNING | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet handshake_failure | apssh obal selhal, spojení se zavírá bez odpovědi |
+| `e2e_closed` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet close_reason, `clean` boolean | ověřený apssh obal skončil; `clean` = řádné zavření zavíracím rámcem (`local` = poslala ho tato strana, `peer` = protějšek), jinak utnutí nebo chyba (`peer` / `network` / `protocol_error` = konec transportu bez zavíracího rámce, `decrypt_failed`) |
 
 ### Identita a seznam zařízení (L4)
 
@@ -223,7 +224,7 @@ Jen to, co nastane dřív, než je znám realm (část S).
 | `relay_started` | INFO | `apssh.relay` | `node` text, `relay_version` text | uzel běží |
 | `compat_requested` | INFO | `apssh.relay` | `node` text, `client_address` text, `client_version` text, `compatible` boolean | dotaz `compat` |
 | `realms_requested` | INFO | `apssh.relay` | `node` text, `client_address` text | dotaz `realms` |
-| `request_throttled` | WARNING | `apssh.relay` | `node` text, `client_address` text, `limit` výčet throttle_limit | zasáhl limit |
+| `request_throttled` | WARNING | `apssh.relay` | `node` text, `client_address` text, `limit` výčet throttle_limit | zasáhl limit dřív, než je znám realm (`compat`, `realms`); je-li realm znám, jde omezení do auditu (pole `limit` událostí `register` a `device_add`) |
 | `proxy_header_rejected` | ERROR | `apssh.relay` | `node` text | požadavek bez platné hlavičky `X-Apssh-Proxy` |
 | `relay_handshake_rejected` | WARNING | `apssh.relay` | `node` text, `client_address` text, `reason` výčet handshake_failure | handshake obalu relay selhal |
 | `hello_rejected` | WARNING | `apssh.relay` | `node` text, `client_address` text, `device_id` id32, `error_code` výčet error_code | `hello` odmítnuto dřív, než je znám realm |
@@ -231,24 +232,26 @@ Jen to, co nastane dřív, než je znám realm (část S).
 
 ### Relay – auditní stopa realmu
 
-Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `client_address`, `outcome`; pak pole události. Neznámé `device_id` nebo `user_id` je `""`.
+Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `client_address`, `outcome`; pak pole události. Neznámé `device_id` nebo `user_id` je `""`. Události správce (`admin_created`, `admin_login`, `admin_logout`, `write`) mají `realm` = jméno realmu konzole, `user_id` = účet správce a `device_id` prázdné. Pole `limit` je vyplněné jen u výsledku `throttled` (který limit nebo blokace zasáhla), jinak `""`.
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
 | `connect` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `device_state` výčet device_state, `apssh_version` text, `os_version` text | `hello` vyřízeno |
 | `disconnect` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `reason` výčet close_reason | řídicí spojení skončilo |
-| `register` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16, `step` výčet audit_register_step, `email_hint` text | krok registrace |
+| `register` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16, `step` výčet audit_register_step, `email_hint` text, `limit` výčet audit_limit | krok registrace |
 | `account_created` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16 | účet je aktivní (nový) |
 | `account_reset` | WARNING | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16 | účet založen znovu pod stejným e-mailem; starý registr smazán |
-| `device_add` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `step` výčet audit_device_add_step, `email_hint` text | krok přidání zařízení |
+| `device_add` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `step` výčet audit_device_add_step, `email_hint` text, `limit` výčet audit_limit | krok přidání zařízení |
 | `device_added` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `new_device_id` id32, `replaced_device_id` id32, `device_list_version` integer | zařízení přidáno do účtu |
 | `device_list_stored` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint | relay převzal novější seznam |
 | `device_list_refused` | WARNING | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint, `reason` výčet list_rejection | relay seznam odmítl |
 | `session_open` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `session_id` id16, `target_device_id` id32, `application` text | `connect` vyřízeno |
-| `session_close` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `session_id` id16, `reason` výčet close_reason | datové nohy skončily |
+| `session_close` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `session_id` id16, `reason` výčet close_reason, `bytes_to_target` integer, `bytes_to_caller` integer | datové nohy skončily; `bytes_to_target` a `bytes_to_caller` jsou bajty přenesené datovou nohou k cíli a k volajícímu; `reason` je i `pair_timeout` (druhá noha nepřišla do 30 s) |
+| `email_failed` | WARNING | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `email_kind` výčet email_kind, `email_hint` text | e-mail se nepodařilo odeslat (u registrace dostane zařízení `unavailable` s `retry_after`) |
+| `admin_created` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | účet správce založen z příkazové řádky relay |
 | `admin_login` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | přihlášení správce do konzole |
 | `admin_logout` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | odhlášení správce |
-| `write` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `setting` výčet write_setting, `value` text | změna nastavení realmu správcem |
+| `write` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `target_realm` text, `setting` výčet write_setting, `value` text | změna nastavení realmu správcem: `target_realm` = měněný realm, `setting` = položka, `value` = nová hodnota |
 
 ### Výčty
 
@@ -259,7 +262,7 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | connect_failure | `dns` · `tcp` · `tls` · `certificate` · `websocket` · `timeout` |
 | close_reason | `local` · `peer` · `network` · `keepalive_timeout` · `bye_shutdown` · `bye_replaced` · `bye_revoked` · `bye_invalid` · `bye_expired` · `decrypt_failed` · `protocol_error` · `token_invalid` · `pair_timeout` |
 | handshake_role | `init` · `resp` |
-| handshake_failure | `message_length` · `decrypt_failed` · `auth_frame_invalid` · `peer_is_self` · `peer_mismatch` · `signature_invalid` · `version_mismatch` · `peer_unknown` · `list_fork` · `list_rejected` · `closed` |
+| handshake_failure | `message_length` · `decrypt_failed` · `auth_frame_invalid` · `peer_is_self` · `peer_mismatch` · `signature_invalid` · `version_mismatch` · `peer_unknown` · `list_fork` · `list_rejected` · `list_state_invalid` · `closed` · `timeout` |
 | device_class | `computer` · `phone` |
 | device_state | `unregistered` · `registered` |
 | pending_kind | `""` · `registration` · `device_add` |
@@ -279,7 +282,9 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | ssh_method | `password` · `grant` |
 | ssh_failure | `bad_password` · `blocked` · `policy_denied` · `cancelled` |
 | access_end | `caller_request` · `local_revoke` |
-| throttle_limit | `compat` · `realms` · `registration_address` · `registration_email` · `device_add_address` · `device_add_email` · `totp` |
+| throttle_limit | `compat` · `realms` · `registration_address` · `registration_email` · `device_add_address` · `totp` |
+| audit_limit | `""` · `registration_address` · `registration_email` · `device_add_address` · `totp` |
+| email_kind | `registration` · `account_reset` · `device_added` |
 | audit_register_step | `register` · `email_sent` · `email_confirmed` · `confirm` · `account_init` · `expired` · `cancelled` |
 | audit_device_add_step | `request` · `confirm` · `approve` · `reject` · `expired` |
 | write_setting | `slots_total` · `locked` |

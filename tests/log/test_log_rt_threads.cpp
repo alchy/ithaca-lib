@@ -139,11 +139,13 @@ TEST_CASE("RT fronta: flushRtNow soubezne s flush vlaknem (ctenar je serializova
         for (int i = 0; i < total; ++i) writeRecord(logger, 0, i);
         writer_done.store(true);
     });
+    // do-while: na jednom jadre muze zapisovatel dobehnout driv, nez hlavni vlakno poprve
+    // dostane cas - rucni vyprazdneni pak probehne aspon jednou (soubezne s flush vlaknem).
     int manual_flushes = 0;
-    while (!writer_done.load()) {
+    do {
         logger.flushRtNow();
         ++manual_flushes;
-    }
+    } while (!writer_done.load());
     writer.join();
     logger.stopRtFlush();
     CHECK(logger.flushRtNow() == 0);

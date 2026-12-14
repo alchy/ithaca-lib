@@ -4,7 +4,13 @@
 // @thread    any
 #include "psa_support.h"
 
+#include <mbedtls/build_info.h>
+
 #include <string>
+
+#if defined(MBEDTLS_THREADING_C)
+#include "ithaca_mbedtls_threading.h"
+#endif
 
 namespace ithaca::crypto::detail {
 
@@ -22,6 +28,11 @@ bool g_initialized = false;
 
 PsaSession::PsaSession() : lock_(psaMutex()) {
     if (g_initialized) return;
+#if defined(MBEDTLS_THREADING_C)
+    // Sestaveni s SSH: mbedTLS ma vlastni zamky (sdili ji libssh) a musi je dostat pred prvnim
+    // pouzitim. Bez SSH se tato vetev neprelozi.
+    ithaca_mbedtls_threading_setup();
+#endif
     // psa_crypto_init je idempotentni; po neuspechu se pri dalsim volani zkusi znovu.
     const psa_status_t status = psa_crypto_init();
     if (status != PSA_SUCCESS) {

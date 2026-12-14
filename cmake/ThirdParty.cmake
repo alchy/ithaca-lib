@@ -17,6 +17,7 @@
 #   SDL3::SDL3-static     STATIC     SDL3 (vlastni CMakeLists v 3rd-party/sdl3)   [WITH_GUI]
 #   ithaca::3p_imgui      STATIC     Dear ImGui + backendy sdl3 a opengl3         [WITH_GUI]
 #   ithaca::3p_mbedtls    STATIC     mbedTLS 3.6 (PSA Crypto, bez TLS)            [WITH_APSSH]
+#   ithaca::3p_libssh     STATIC     libssh 0.12 nad ithaca::3p_mbedtls (LGPL)     [WITH_APSSH_SSH]
 #
 # Varovani z ciziho kodu: hlavicky se pridavaji jako SYSTEM (prekladac v nich nevaruje ani
 # pri prekladu naseho kodu) a prekladane cizi cile maji varovani vypnuta (-w, MSVC /w).
@@ -193,4 +194,79 @@ if(ITHACA_LIB_WITH_APSSH)
         # Entropie systemu: BCryptGenRandom.
         target_link_libraries(ithaca_3p_mbedtls PUBLIC bcrypt)
     endif()
+    if(ITHACA_LIB_WITH_APSSH_SSH)
+        # Sestaveni s SSH: libssh se linkuje staticky a pouziva tuto kopii mbedTLS. Doplnek
+        # konfigurace pridava, co libssh potrebuje navic (hlavne zamky vlaken); bez SSH se
+        # preklad nemeni. Viz src/crypto/mbedtls/ithaca_mbedtls_ssh_config.h.
+        target_compile_definitions(ithaca_3p_mbedtls PUBLIC
+            MBEDTLS_USER_CONFIG_FILE="ithaca_mbedtls_ssh_config.h")
+        target_sources(ithaca_3p_mbedtls PRIVATE
+            "${ITHACA_LIB_SOURCE_DIR}/src/crypto/mbedtls/ithaca_mbedtls_threading.c")
+        if(NOT WIN32)
+            set(THREADS_PREFER_PTHREAD_FLAG ON)
+            find_package(Threads REQUIRED)
+            target_link_libraries(ithaca_3p_mbedtls PUBLIC Threads::Threads)
+        endif()
+    endif()
+endif()
+
+# --- libssh (SSH pro vrstvu L3 protokolu apssh) ---------------------------------------------------
+# STATICKA knihovna: libssh je cela uvnitr programu apssh a sdilene knihovny apssh, zadny dalsi
+# soubor se s nimi nesiri. Kryptografii ji dela stejna kopie mbedTLS jako komponente crypto
+# (ithaca::3p_mbedtls s doplnkem konfigurace, viz vyse) - dve kopie by se pri statickem linkovani
+# stretly. Licence LGPL-2.1: co z toho plyne pro sireni, je v docs/api/third_party.md.
+# Vlastni CMake libssh se nepouziva (neni zkopirovan): seznam zdroju odpovida jeho
+# src/CMakeLists.txt pro WITH_MBEDTLS, WITH_SERVER, WITH_SFTP a bez zlib, GSSAPI, GEX a NaCl;
+# config.h je rucne psany v src/apssh/ssh/libssh/.
+if(ITHACA_LIB_WITH_APSSH_SSH)
+    ithaca_3p_require(libssh/src/session.c)
+    set(_libssh_dir "${ITHACA_LIB_3RD_PARTY_DIR}/libssh")
+    set(_libssh_glue "${ITHACA_LIB_SOURCE_DIR}/src/apssh/ssh/libssh")
+
+    set(_libssh_names
+        agent auth base64 bignum buffer callbacks channels client config connect connector crypto_common
+        curve25519 sntrup761 dh ecdh error getpass gzip hybrid_mlkem init kdf kex known_hosts knownhosts legacy
+        log match messages misc mlkem options packet packet_cb packet_crypt pcap pki pki_context
+        pki_container_openssh poll session scp socket string threads ttyopts wrapper config_parser token
+        pki_ed25519_common external/bcrypt_pbkdf external/blowfish
+        # backend mbedTLS (threads/mbedtls.c nahrazuje src/apssh/ssh/libssh/threads_mbedtls.c)
+        threads/noop libmbedcrypto mbedcrypto_missing pki_mbedcrypto ecdh_mbedcrypto getrandom_mbedcrypto
+        md_mbedcrypto dh_key pki_ed25519 curve25519_mbedcrypto external/ed25519 external/fe25519
+        external/ge25519 external/sc25519 external/sntrup761 mlkem_native external/libcrux_mlkem768_sha3
+        # sftp a server
+        sftp sftp_common sftp_aio sftpserver server bind bind_config)
+    if(WIN32)
+        list(APPEND _libssh_names threads/winlocks)
+    else()
+        list(APPEND _libssh_names threads/pthread)
+    endif()
+    set(_libssh_sources "${_libssh_glue}/threads_mbedtls.c" "${_libssh_glue}/mbedtls_missing.c")
+    foreach(_name IN LISTS _libssh_names)
+        list(APPEND _libssh_sources "${_libssh_dir}/src/${_name}.c")
+    endforeach()
+
+    add_library(ithaca_3p_libssh STATIC ${_libssh_sources})
+    add_library(ithaca::3p_libssh ALIAS ithaca_3p_libssh)
+    # config.h a libssh/libssh_version.h jsou v _libssh_glue; verejne hlavicky v include/.
+    target_include_directories(ithaca_3p_libssh SYSTEM PUBLIC "${_libssh_dir}/include" "${_libssh_glue}")
+    # LIBSSH_STATIC: funkce libssh nejsou dllimport/dllexport ani viditelne ven ze sdilene knihovny.
+    target_compile_definitions(ithaca_3p_libssh PUBLIC LIBSSH_STATIC)
+    target_link_libraries(ithaca_3p_libssh PUBLIC ithaca_3p_mbedtls)
+    set_target_properties(ithaca_3p_libssh PROPERTIES
+        C_STANDARD 99 C_STANDARD_REQUIRED ON
+        C_VISIBILITY_PRESET hidden)
+    ithaca_3p_silence(ithaca_3p_libssh)
+    if(WIN32)
+        target_compile_definitions(ithaca_3p_libssh PRIVATE _CRT_NONSTDC_NO_WARNINGS)
+        target_link_libraries(ithaca_3p_libssh PUBLIC iphlpapi ws2_32)
+    else()
+        target_compile_definitions(ithaca_3p_libssh PRIVATE _GNU_SOURCE)
+        set(THREADS_PREFER_PTHREAD_FLAG ON)
+        find_package(Threads REQUIRED)
+        target_link_libraries(ithaca_3p_libssh PUBLIC Threads::Threads)
+    endif()
+    # Text licence patri ke kazdemu sirenemu souboru, ktery libssh obsahuje (program apssh,
+    # sdilena knihovna apssh): docs/api/third_party.md.
+    install(FILES "${_libssh_dir}/COPYING" DESTINATION licenses RENAME LICENSE-libssh.txt
+        COMPONENT apssh EXCLUDE_FROM_ALL)
 endif()

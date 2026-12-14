@@ -259,6 +259,7 @@ device_add_pending = {
   "key_agreement_key": p256_public_key,
   "key_agreement_signature": ecdsa_signature,
   "requested_at": timestamp,
+  "expires_at": timestamp,                  ; konec platnosti parovani (pairing_id)
   "client_address": client_address,
   ? "replaces_device_id": device_id,
 }
@@ -292,10 +293,13 @@ device_add_result = {
 device_add_resolved = {
   "type": "device_add_resolved",
   "pairing_id": pairing_id,
-  "outcome": outcome,
+  "outcome": "approved" / "rejected",
   "resolved_by_device_id": device_id,
+} / {
+  "type": "device_add_resolved",
+  "pairing_id": pairing_id,
+  "outcome": "expired",                     ; nikdo nerozhodl
 }
-outcome = "approved" / "rejected" / "expired"
 
 ; ---------------------------------------------------------------------------------------------
 ; Spojeni a stav uctu

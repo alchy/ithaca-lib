@@ -6,83 +6,83 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["<b>app.h</b><br/>IPage<br/>id()<br/>title()<br/>draw()<br/>IApp"]:::c41
-        n_include_ithaca_view_canvas_h["<b>canvas.h</b><br/>Canvas<br/>area()<br/>time()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>frame()<br/>… +28"]:::c41
-        n_include_ithaca_view_dialogs_h["<b>dialogs.h</b><br/>FileFilter<br/>Dialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>take()"]:::c41
-        n_include_ithaca_view_format_h["<b>format.h</b><br/>format()<br/>utf8DropLast()<br/>fitText()"]:::c41
-        n_include_ithaca_view_geometry_h["<b>geometry.h</b><br/>Vec<br/>Box<br/>inset()<br/>ImageId"]:::c41
-        n_include_ithaca_view_grid_h["<b>grid.h</b><br/>Track<br/>Span<br/>out()<br/>size()<br/>pinned()<br/>Layout<br/>cell()<br/>span()<br/>… +16"]:::c41
-        n_include_ithaca_view_input_h["<b>input.h</b><br/>Key<br/>normalizeMods()<br/>Shortcut<br/>Input<br/>keyPressed()<br/>keyDown()<br/>keyReleased()<br/>shortcut()<br/>… +2"]:::c41
-        n_include_ithaca_view_keyboard_h["<b>keyboard.h</b><br/>KeyboardOptions<br/>KeyboardState<br/>KeyboardEvent<br/>isBlackKey()<br/>whiteIndex()<br/>whiteWidth()"]:::c41
-        n_include_ithaca_view_level_meter_h["<b>level_meter.h</b><br/>LevelMeterOptions<br/>LevelMeterState"]:::c41
-        n_include_ithaca_view_spacing_h["<b>spacing.h</b><br/>Inset<br/>padFor()"]:::c41
-        n_include_ithaca_view_style_h["<b>style.h</b><br/>Ink<br/>Rgba<br/>rgba8()<br/>Paint<br/>data()<br/>Font<br/>FontSpec<br/>FontSpec()<br/>… +1"]:::c41
-        n_include_ithaca_view_ui_h["<b>ui.h</b><br/>Response<br/>Metrics<br/>TextStyle<br/>ButtonStyle<br/>PanelStyle<br/>CardStyle<br/>ScrollOptions<br/>ModalOptions<br/>… +119"]:::c41
+        n_include_ithaca_view_app_h["<b>app.h</b><br/>IPage<br/>id()<br/>title()<br/>draw()<br/>IApp"]:::c75
+        n_include_ithaca_view_canvas_h["<b>canvas.h</b><br/>Canvas<br/>area()<br/>time()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>frame()<br/>… +28"]:::c75
+        n_include_ithaca_view_dialogs_h["<b>dialogs.h</b><br/>FileFilter<br/>Dialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>take()"]:::c75
+        n_include_ithaca_view_format_h["<b>format.h</b><br/>format()<br/>utf8DropLast()<br/>fitText()"]:::c75
+        n_include_ithaca_view_geometry_h["<b>geometry.h</b><br/>Vec<br/>Box<br/>inset()<br/>ImageId"]:::c75
+        n_include_ithaca_view_grid_h["<b>grid.h</b><br/>Track<br/>Span<br/>out()<br/>size()<br/>pinned()<br/>Layout<br/>cell()<br/>span()<br/>… +16"]:::c75
+        n_include_ithaca_view_input_h["<b>input.h</b><br/>Key<br/>normalizeMods()<br/>Shortcut<br/>Input<br/>keyPressed()<br/>keyDown()<br/>keyReleased()<br/>shortcut()<br/>… +2"]:::c75
+        n_include_ithaca_view_keyboard_h["<b>keyboard.h</b><br/>KeyboardOptions<br/>KeyboardState<br/>KeyboardEvent<br/>isBlackKey()<br/>whiteIndex()<br/>whiteWidth()"]:::c75
+        n_include_ithaca_view_level_meter_h["<b>level_meter.h</b><br/>LevelMeterOptions<br/>LevelMeterState"]:::c75
+        n_include_ithaca_view_spacing_h["<b>spacing.h</b><br/>Inset<br/>padFor()"]:::c75
+        n_include_ithaca_view_style_h["<b>style.h</b><br/>Ink<br/>Rgba<br/>rgba8()<br/>Paint<br/>data()<br/>Font<br/>FontSpec<br/>FontSpec()<br/>… +1"]:::c75
+        n_include_ithaca_view_ui_h["<b>ui.h</b><br/>Response<br/>Metrics<br/>TextStyle<br/>ButtonStyle<br/>PanelStyle<br/>CardStyle<br/>ScrollOptions<br/>ModalOptions<br/>… +119"]:::c75
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_3d_main_cpp["main.cpp"]:::c11
-        n_examples_hello_gui_main_cpp["main.cpp"]:::c11
+        n_examples_hello_3d_main_cpp["main.cpp"]:::c41
+        n_examples_hello_gui_main_cpp["main.cpp"]:::c41
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c12
-        n_include_ithaca_gui_images_h["images.h"]:::c12
-        n_src_gui_dialog_results_h["dialog_results.h"]:::c12
-        n_src_gui_fonts_h["fonts.h"]:::c12
-        n_src_gui_imgui_canvas_h["imgui_canvas.h"]:::c12
-        n_src_gui_imgui_ui_cpp["imgui_ui.cpp"]:::c12
-        n_src_gui_imgui_ui_h["imgui_ui.h"]:::c12
-        n_src_gui_imgui_ui_more_cpp["imgui_ui_more.cpp"]:::c12
-        n_src_gui_imgui_ui_util_h["imgui_ui_util.h"]:::c12
-        n_src_gui_input_map_h["input_map.h"]:::c12
-        n_src_gui_theme_cpp["theme.cpp"]:::c12
-        n_src_gui_theme_internal_h["theme_internal.h"]:::c12
+        n_include_ithaca_gui_app_h["app.h"]:::c42
+        n_include_ithaca_gui_images_h["images.h"]:::c42
+        n_src_gui_dialog_results_h["dialog_results.h"]:::c42
+        n_src_gui_fonts_h["fonts.h"]:::c42
+        n_src_gui_imgui_canvas_h["imgui_canvas.h"]:::c42
+        n_src_gui_imgui_ui_cpp["imgui_ui.cpp"]:::c42
+        n_src_gui_imgui_ui_h["imgui_ui.h"]:::c42
+        n_src_gui_imgui_ui_more_cpp["imgui_ui_more.cpp"]:::c42
+        n_src_gui_imgui_ui_util_h["imgui_ui_util.h"]:::c42
+        n_src_gui_input_map_h["input_map.h"]:::c42
+        n_src_gui_theme_cpp["theme.cpp"]:::c42
+        n_src_gui_theme_internal_h["theme_internal.h"]:::c42
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c13
-        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c13
-        n_tests_gui_test_headless_cpp["test_headless.cpp"]:::c13
-        n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c13
-        n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c13
-        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c13
-        n_tests_gui_test_table_cpp["test_table.cpp"]:::c13
-        n_tests_gui_test_widgets_cpp["test_widgets.cpp"]:::c13
+        n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c43
+        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c43
+        n_tests_gui_test_headless_cpp["test_headless.cpp"]:::c43
+        n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c43
+        n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c43
+        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c43
+        n_tests_gui_test_table_cpp["test_table.cpp"]:::c43
+        n_tests_gui_test_widgets_cpp["test_widgets.cpp"]:::c43
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c14
-        n_include_ithaca_hooks_params_h["params.h"]:::c14
-        n_include_ithaca_hooks_service_h["service.h"]:::c14
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c44
+        n_include_ithaca_hooks_params_h["params.h"]:::c44
+        n_include_ithaca_hooks_service_h["service.h"]:::c44
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c34
-        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c34
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c34
-        n_include_ithaca_testkit_transcript_h["transcript.h"]:::c34
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c68
+        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c68
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c68
+        n_include_ithaca_testkit_transcript_h["transcript.h"]:::c68
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c35
-        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c35
+        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c69
+        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c69
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_example_view_cpp["example_view.cpp"]:::c42
-        n_tests_view_sample_page_h["sample_page.h"]:::c42
-        n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c42
-        n_tests_view_test_grid_cpp["test_grid.cpp"]:::c42
-        n_tests_view_test_input_style_cpp["test_input_style.cpp"]:::c42
-        n_tests_view_test_music_widgets_cpp["test_music_widgets.cpp"]:::c42
-        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c42
+        n_tests_view_example_view_cpp["example_view.cpp"]:::c76
+        n_tests_view_sample_page_h["sample_page.h"]:::c76
+        n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c76
+        n_tests_view_test_grid_cpp["test_grid.cpp"]:::c76
+        n_tests_view_test_input_style_cpp["test_input_style.cpp"]:::c76
+        n_tests_view_test_music_widgets_cpp["test_music_widgets.cpp"]:::c76
+        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c76
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c43
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c77
     end
     subgraph n_sg_view3d_tests["view3d-tests"]
-        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c44
+        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c78
     end
     subgraph n_sg_view3d_core["view3d_core"]
-        n_include_ithaca_view3d_labels_h["labels.h"]:::c45
-        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c45
+        n_include_ithaca_view3d_labels_h["labels.h"]:::c79
+        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c79
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_step_h["step.h"]:::c47
+        n_include_ithaca_workflow_step_h["step.h"]:::c81
     end
     n_examples_hello_3d_main_cpp --> n_include_ithaca_view_format_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_view_grid_h
@@ -241,6 +241,40 @@ flowchart LR
     classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c50 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c51 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c52 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c53 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c54 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c55 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c56 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c57 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

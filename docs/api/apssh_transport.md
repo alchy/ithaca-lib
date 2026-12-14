@@ -1,0 +1,207 @@
+# `ithaca::apssh_transport` – transport k relay (komponenta `apssh_transport`)
+
+Cíl CMake `ithaca::apssh_transport` (statická knihovna), jmenný prostor `ithaca::apssh::transport`.
+Staví se jen s volbou `ITHACA_LIB_WITH_APSSH=ON`. Je to vrstva **L1** protokolu apssh
+([apssh/design.md](../apssh/design.md), kap. A3).
+
+## Účel
+
+Spolehlivá trubka binárních zpráv k relay a vlákno, které ji obsluhuje. Zařízení se díky ní
+připojí na `wss://<relay>/apssh/v1/…` **samo, bez cizí knihovny**:
+
+- port **`Link`** (pošli zprávu, počkej na událost, zavři s kódem) a jeho adaptéry:
+  - **WebSocket přes TLS** – vlastní malý přísný klient RFC 6455 nad sokety [`net`](net.md)
+    a klientem TLS z [`crypto`](crypto.md) (certifikát ověřuje úložiště systému),
+  - **trubka v paměti** pro testy celého spojení v jednom procesu,
+- malý klient **HTTP GET** přes TLS pro veřejné API relay (`/apssh/v1/compat`),
+- **`LinkRunner`** – vlákno spojení: otevření linky, čekání na síť a na příkazy aplikace,
+  časovač automatu, zpětný tlak, opakování pokusů s rostoucí prodlevou,
+- adresa relay a cesty služby (`RelayAddress`, `legPath`).
+
+Vrstva nic neví o identitě ani o obsahu zpráv; automaty protokolu (L2–L5) zůstávají bez I/O
+a s transportem je spojuje komponenta [`apssh_connection`](apssh_connection.md).
+
+## Závislosti
+
+- Komponenty `core`, `net` (sokety), `crypto` (TLS, náhoda pro klíč a masku rámců). SHA-1 pro
+  `Sec-WebSocket-Accept` je malá vlastní funkce v kodeku – není to kryptografie, jen kontrola,
+  že odpovídá server WebSocketu.
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_transport)`,
+  `#include <ithaca/apssh/transport/websocket_link.h>`.
+
+## Vlákna a real-time
+
+- **`Link` patří jednomu vláknu**, které na něm čeká v `poll()`. Nemá vlastní vlákno ani zpětná
+  volání. Jediná metoda pro cizí vlákna je `wake()` (přeruší `poll()`).
+- `LinkRunner` zakládá **jedno vlákno na spojení** (`std::thread`; nepoužívá `tasks::Service` –
+  transport nemá záviset na vrstvě úloh). Z vlákna spojení se do aplikace nic nevolá; vrstva nad
+  ním předává události frontou.
+- Otevření linky blokuje vlákno spojení nejdéle `open_timeout_ms` (plus překlad jména) a jde
+  přerušit budíkem – zavření spojení nečeká na vypršení mezí.
+- **Nic není `RT-SAFE`.**
+
+## Hlavičky
+
+| Hlavička | Obsah |
+|---|---|
+| `transport/link.h` | port `Link`, `LinkEvent`, `LinkClosed`, `LinkCloseCause`, `ConnectFailure`, kódy zavření, `LinkOpener` |
+| `transport/websocket_link.h` | `openWebSocketLink`, `webSocketOpener` – adaptér WebSocket přes TLS |
+| `transport/memory_link.h` | `createMemoryLinkPair` – dva konce trubky v paměti |
+| `transport/http_client.h` | `httpGet` – jedno GET přes TLS s mezí času a velikosti těla |
+| `transport/transport_options.h` | `TransportOptions` – důvěra TLS, meze, keepalive |
+| `transport/relay_address.h` | `RelayAddress::parse`, `hostHeader`, `display`, cesty `kControlPath`, `kCompatPath`, `legPath` |
+| `transport/link_runner.h` | `LinkRunner`, `LinkHandler`, `ReconnectPolicy`, `systemNowMs` |
+| `transport/websocket_codec.h` | čisté funkce bez I/O: žádost o přechod, kontrola odpovědi, hlavička HTTP, kodér a parser rámců |
+
+## Port `Link`
+
+```cpp
+class Link {
+    virtual Status    send(ByteView message) = 0;       // zařadí binární zprávu, odešle, co jde hned
+    virtual LinkEvent poll(int timeout_ms) = 0;         // None | Woken | Message | Closed
+    virtual void      close(uint16_t code = 1000) = 0;  // řádné zavření; konec ohlásí poll()
+    virtual void      wake() noexcept = 0;              // jediná metoda pro jiná vlákna
+    virtual void      setReceiving(bool receiving) = 0; // pozastavení příjmu = zpětný tlak (TCP)
+    virtual size_t    pendingBytes() const noexcept = 0;
+    virtual std::string description() const = 0;        // "203.0.113.7:443, TLSv1.3"
+};
+```
+
+Konec linky nese **kdo** (`LinkCloseCause`: `Local`, `Peer`, `Network`, `ProtocolViolation`),
+**kód zavření** (1000, 1002, 1003, 1009; `4001` = relay odmítl token nohy, `4002` = druhá noha
+nepřišla; `1005` / `1006` jen v události) a anglický text pro log.
+
+Proč se linka neotevřela, říká `ConnectFailure` – hodnoty odpovídají výčtu `connect_failure`
+katalogu logu: `dns`, `tcp`, `tls`, `certificate`, `websocket`, `timeout`.
+
+## WebSocket přes TLS
+
+`openWebSocketLink(relay, path, options, cancel)` udělá po řadě:
+
+1. překlad jména a TCP (adresy v pořadí resolveru, Nagle vypnutý),
+2. TLS 1.3 (nebo 1.2) se SNI a **ověřením certifikatu** – jméno, platnost, řetěz; viz
+   [crypto](crypto.md#tls-klient),
+3. žádost HTTP/1.1 o přechod a přísnou kontrolu odpovědi (`101`, `Upgrade`, `Connection`,
+   `Sec-WebSocket-Accept`; rozšíření ani podprotokol, o které klient nežádal, jsou chyba).
+
+Linka pak:
+
+- posílá **binární** zprávy, vždy maskované čerstvou náhodou (RFC 6455, 5.3);
+- přijímá binární zprávy i ve fragmentech; **textová zpráva je porušení protokolu** (zavření
+  kódem 1003), stejně jako maskovaný rámec od serveru, rezervované bity, neznámý kód rámce
+  (1002) a zpráva nad `max_message_size` (1009);
+- na `ping` serveru odpoví `pong` se stejným obsahem; zavírací rámec vrátí a ohlásí jeho kód;
+- volitelně hlídá ticho: po `ping_interval_ms` bez příjmu pošle `ping`, po dvojnásobku + 15 s
+  bez jakékoli zprávy skončí jako `Network`. Řídicí spojení to nepoužívá (má `ping` protokolu),
+  datová noha ano (30 s);
+- po `close()` čeká na zavírací rámec protějšku nejdéle `close_timeout_ms`.
+
+**Ověření certifikátu nejde vypnout.** `TransportOptions::trust` je buď úložiště systému
+(výchozí), nebo `crypto::TlsTrust::testRoot(certifikát)` – jen pro testy: důvěřovat právě jednomu
+zadanému kořeni a ničemu jinému. Jméno a platnost se ověřují i s ním.
+
+### Proxy (cesta 3, milník M1b)
+
+Tento adaptér proxy **neumí a nehledá** – M1a je bez proxy (rozhodnutí v
+[design.md](../apssh/design.md), A3). Místo pro ni je připravené dvojí a vybere ho spike **S7**:
+
+| Varianta | Kam patří | Kdy |
+|---|---|---|
+| WebSocket přes zásobník systému (WinHTTP, na macOS `NSURLSession`) | **další adaptér portu `Link`** vedle `WebSocketLink`; proxy, PAC a přihlášení řeší systém | projde-li S7 (zpoždění malých rámců, propustnost, výpadek) |
+| vlastní `CONNECT` | krok vložený do `SecureSocket::open` (`src/apssh/transport/secure_socket.cpp`) **mezi TCP a TLS**; přihlášení přes SSPI / GSS | neprojde-li S7 |
+
+Vrstvy nad transportem se nezmění: adaptér vybírá funkce typu `LinkOpener`, kterou spojení
+dostává v konfiguraci (`ControlConnection::Config::opener`).
+
+## HTTP GET
+
+`httpGet(relay, path, options, failure)` pošle jedno `GET` přes TLS a vrátí hlavičku a tělo.
+Umí odpověď s `Content-Length`, po částech (`chunked`) i do konce spojení; tělo nad
+`max_http_body_size` (64 KiB) je chyba `Format`. Žádná přesměrování, cookies ani opakované
+použití spojení – jen to, co zařízení potřebuje pro `compat`.
+
+## `LinkRunner` a `LinkHandler`
+
+`LinkRunner` je smyčka vlákna spojení nad libovolným automatem bez I/O. Automat se připojuje
+rozhraním `LinkHandler` (všechny metody běží na vlákně spojení):
+
+| Metoda | Kdy |
+|---|---|
+| `linkConnecting`, `linkConnectFailed`, `linkOpened` | průběh pokusu o otevření linky |
+| `linkMessage` | přišla zpráva |
+| `takeOutput` | po každém kroku: co poslat |
+| `nextWakeMs`, `tick` | časovač automatu (čas = systémové hodiny, ms od epochy UTC) |
+| `finished`, `stopRequested`, `linkClosed`, `runnerStopped` | konec |
+| `wasEstablished`, `wantsReconnect`, `retryScheduled` | opakování pokusů |
+| `acceptsInput`, `outputBacklog` | zpětný tlak oběma směry |
+
+Z jiných vláken: `post(úloha)` (úloha se provede na vlákně spojení), `wake()`, `requestStop()`,
+`reconnectNow()`, `join()`.
+
+**Opakování** (`ReconnectPolicy`): prodleva 1, 2, 4 … nejvýš 30 s s náhodnou odchylkou ±20 %;
+po navázaném spojení (`wasEstablished`) začíná řada znovu od 1 s. `reconnectNow()` čekání
+přeskočí (změna sítě). Výchozí je bez opakování; zapíná ho řídicí spojení.
+
+## Chyby
+
+| Kód | Kdy |
+|---|---|
+| `InvalidArgument` | adresa relay, uzel nohy, prázdná nebo příliš velká zpráva |
+| `NotFound` | jméno nejde přeložit (`ConnectFailure::Dns`) |
+| `Io` | spojení nejde navázat nebo spadlo; linka je zavřená |
+| `Timeout`, `Cancelled` | vypršela mez otevření; otevírání přerušil budík |
+| `VerificationFailed` | certifikát serveru neprošel (`ConnectFailure::Certificate`) |
+| `Format` | odpověď HTTP není platná, tělo je větší než mez |
+
+## Příklad
+
+```cpp
+#include <ithaca/apssh/transport/websocket_link.h>
+
+using namespace ithaca::apssh;
+
+auto relay = transport::RelayAddress::parse("relay.example.org");
+transport::LinkOpenResult opened =
+    transport::openWebSocketLink(relay.value(), transport::kControlPath, transport::TransportOptions{});
+if (!opened.link) {
+    // opened.failure: dns | tcp | tls | certificate | websocket | timeout; opened.error: text pro log
+    return;
+}
+opened.link->send(bytes);
+transport::LinkEvent event = opened.link->poll(5000);
+if (event.kind == transport::LinkEvent::Kind::Message) { /* event.message */ }
+opened.link->close();
+```
+
+Běžná aplikace `Link` přímo nepoužívá – bere [`ControlConnection`](apssh_connection.md).
+
+## Testy
+
+| Test | Co ověřuje |
+|---|---|
+| `test_apssh_transport_websocket_codec` | klíč a `Accept` podle RFC 6455, žádost a kontrola odpovědi, hlavička HTTP, maskování a délky rámců, fragmenty, řídicí rámce, porušení protokolu |
+| `test_apssh_transport_relay_address` | tvary adresy relay, uzel nohy jen `a-z0-9`, jména výčtů proti katalogu logu |
+| `test_apssh_transport_link_runner` | trubka v paměti; smyčka vlákna: zprávy, úlohy z jiného vlákna, časovač, zastavení, opakování s rostoucí prodlevou a nový začátek, `reconnectNow` |
+| `test_apssh_network_websocket_link` | **skutečné TLS a WebSocket na `127.0.0.1`**: echo přes TLS 1.3 i 1.2, 1 MiB, fragmenty s pingem, ping/pong, keepalive, kódy zavření, porušení protokolu serverem, utnuté spojení, **certifikát** (jiné jméno, prošlý, cizí autorita, úložiště systému testovací autoritu nezná, vadný kořen), odmítnutý port, mlčící server (mez), přerušení otevírání, jiná odpověď než `101`, HTTP GET (délka, chunked, do konce, meze), `compat` |
+
+Protistrana síťových testů je `tests/apssh/transport/tls_test_server.py` (jen standardní
+knihovna Pythonu: TLS, WebSocket a HTTP nad `asyncio`). CTest ji pouští obalem
+`run_with_test_server.py`, který testu předá porty v proměnných prostředí. Testovací
+certifikáty jsou v `tests/fixtures/apssh/tls/` (**jen pro testy**, viz tamní `README.md`).
+Síťové testy potřebují `python3`; bez něj **selžou** (nepřeskakují se).
+
+## Přenositelnost
+
+Ověřeno na Windows 11 (MSVC). Kód nad `net` a `crypto` je bez větví podle systému; na Linuxu
+a macOS je třeba pustit `test_apssh_network_*` (viz [net](net.md) a [crypto](crypto.md#tls-klient)).
+
+## Hooky
+
+Žádné.
+
+## Co zatím chybí
+
+- Cesta přes HTTP proxy (M1b, po spiku S7) – viz výše.
+- Přímá cesta (TCP / UDP, hole punching – M1c), `Dialer`, `Listener`, `DatagramLink`.
+- Reakce na změnu sítě: `reconnectNow()` existuje, ale změnu sítě zatím nikdo nezjišťuje.
+- Komprese WebSocketu (`permessage-deflate`) se záměrně nenabízí – nese už šifrovaná data.

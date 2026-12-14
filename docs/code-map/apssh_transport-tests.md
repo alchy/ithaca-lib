@@ -1,0 +1,128 @@
+# Mapa kódu – ithaca-lib: `apssh_transport-tests`
+
+Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
+Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
+
+```mermaid
+flowchart LR
+    subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
+        n_tests_apssh_transport_run_with_test_server_py["<b>run_with_test_server.py</b><br/>main()"]:::c27
+        n_tests_apssh_transport_test_link_runner_cpp["<b>test_link_runner.cpp</b><br/>RecordingHandler<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>tick()<br/>stopRequested()<br/>linkClosed()<br/>… +6"]:::c27
+        n_tests_apssh_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c27
+        n_tests_apssh_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c27
+        n_tests_apssh_transport_tls_test_server_py["<b>tls_test_server.py</b><br/>_service_key()<br/>trace()<br/>frame()<br/>close_frame()<br/>WebSocket<br/>send()<br/>send_binary()<br/>abort()<br/>… +6"]:::c27
+    end
+    subgraph n_sg_apssh_python_tests["apssh-python-tests"]
+        n_python_tests_apssh_api_device_relay_py["device_relay.py"]:::c1
+        n_python_tests_apssh_api_test_network_py["test_network.py"]:::c1
+    end
+    subgraph n_sg_apssh_transport["apssh_transport"]
+        n_include_ithaca_apssh_transport_link_h["link.h"]:::c26
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c26
+        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c26
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c26
+        n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c26
+    end
+    n_python_tests_apssh_api_device_relay_py --> n_tests_apssh_transport_tls_test_server_py
+    n_python_tests_apssh_api_test_network_py --> n_tests_apssh_transport_tls_test_server_py
+    n_tests_apssh_transport_run_with_test_server_py --> n_tests_apssh_transport_tls_test_server_py
+    n_tests_apssh_transport_test_link_runner_cpp --> n_include_ithaca_apssh_transport_link_runner_h
+    n_tests_apssh_transport_test_link_runner_cpp --> n_include_ithaca_apssh_transport_memory_link_h
+    n_tests_apssh_transport_test_relay_address_cpp --> n_include_ithaca_apssh_transport_link_h
+    n_tests_apssh_transport_test_relay_address_cpp --> n_include_ithaca_apssh_transport_relay_address_h
+    n_tests_apssh_transport_test_websocket_codec_cpp --> n_include_ithaca_apssh_transport_link_h
+    n_tests_apssh_transport_test_websocket_codec_cpp --> n_include_ithaca_apssh_transport_websocket_codec_h
+    classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c3 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c4 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c5 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c6 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c7 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c8 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c9 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c10 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c11 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c12 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c13 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c14 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c15 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c16 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c17 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c18 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c19 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c20 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c21 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c22 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c23 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c24 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c25 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c26 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c27 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c28 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c29 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c30 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c31 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c32 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c33 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c34 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c35 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c36 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c37 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c38 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c39 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c40 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c41 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c42 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c43 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c44 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c45 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c46 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c50 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c51 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c52 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c53 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c54 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c55 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c56 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c57 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
+```
+
+| Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
+|---|---|---|---|---|
+| `tests/apssh/transport/run_with_test_server.py` | Spusti testovaci server TLS + WebSocket a pod nim zadany testovaci program; porty mu preda v promennych prostredi. | – | main | `main()` |
+| `tests/apssh/transport/test_link_runner.cpp` | Test trubky v pameti a vlakna spojeni LinkRunner bez site: prenos zprav, konec linky, ulohy z jineho vlakna, casovac, opakovani pokusu s rostouci prodlevou, zastaveni. | apssh_transport | – | `RecordingHandler`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `tick()`, `stopRequested()`, `linkClosed()`, `retryScheduled()`, `waitForCount()`, `log()`, `note()`, `nextEvent()`, `runner()` |
+| `tests/apssh/transport/test_relay_address.cpp` | Test adresy relay: rozbor jmena, adresy a portu, hlavicka Host, cesta datove nohy a jmena vyctu podle katalogu logu. | apssh_transport | – | – |
+| `tests/apssh/transport/test_websocket_codec.cpp` | Test kodeku WebSocketu bez site: klic a Accept podle RFC 6455, stavba maskovanych ramcu, rozbor ramcu serveru vcetne fragmentu a vsech poruseni protokolu, hlavicka HTTP. | apssh_transport | – | `serverFrame()`, `parseAll()`, `parser()`, `checkViolation()`, `two()`, `part1()`, `part2()` |
+| `tests/apssh/transport/tls_test_server.py` | Testovaci server TLS + WebSocket + HTTP na 127.0.0.1 jen ze standardni knihovny Pythonu: protistrana sitovych testu transportu a spojeni apssh. | – | any | `_service_key()`, `trace()`, `frame()`, `close_frame()`, `WebSocket`, `send()`, `send_binary()`, `abort()`, `_unmask()`, `Rendezvous`, `TestServer`, `start_in_thread()`, `run()`, `environment()` |

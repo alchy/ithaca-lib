@@ -1,0 +1,726 @@
+// @component apssh_control-tests
+// @purpose   Testovaci relay v pameti: male uloziste uctu, registraci a parovani, ktere vyrizuje prikazy ControlServer a propojuje je s ControlClient bez site.
+// @depends   apssh_control, apssh_identity, apssh_secure
+//
+// Uloziste dela jen to, co v provozu patri relay (stav sdileny mezi spojenimi): ucty, kody,
+// pritomnost a rozeslani oznameni ostatnim spojenim. Vse ostatni dela knihovna. Hodnoty, ktere
+// relay vydava (identifikatory, kody, tokeny), jsou pevne ze sveta vektoru control-flows.json.
+#pragma once
+
+#include "../support/apssh_test_util.h"
+
+#include <ithaca/apssh/control/control_client.h>
+#include <ithaca/apssh/control/control_server.h>
+#include <ithaca/apssh/identity/device_list.h>
+#include <ithaca/apssh/secure/fingerprint.h>
+
+#include <deque>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace control_test {
+
+using namespace ithaca;
+using namespace ithaca::apssh;
+using namespace ithaca::apssh::control;
+using apssh_test::hexArray;
+using apssh_test::hexBytes;
+
+inline DeviceRole roleOf(const std::string& name) {
+    return name == "client" ? DeviceRole::Client : (name == "server" ? DeviceRole::Server : DeviceRole::Both);
+}
+
+// Zarizeni ze sveta vektoru: klice, device_info, adresa a log (prezije vice spojeni).
+struct Peer {
+    std::string                                 name;
+    std::unique_ptr<crypto::SoftwareDeviceKeys> keys;
+    DeviceInfo                                  info;
+    std::string                                 address;
+    std::vector<uint8_t>                        noise_ephemeral;
+    DeviceId                                    device_id{};
+    apssh_test::EventLog                        log;
+};
+
+struct Connection {
+    std::string                    name;
+    Peer*                          peer = nullptr;
+    secure::QueuedRandomSource     random;
+    std::unique_ptr<ControlClient> client;
+    std::unique_ptr<ControlServer> server;
+    std::vector<ClientEvent>       events;      // vsechny udalosti klienta v poradi
+    std::vector<WireMessage>       wire;        // otevrene zpravy, jak je videl klient
+    bool                           online = false;
+
+    // Posledni udalost daneho typu, nebo nullptr.
+    template <typename Event>
+    const Event* last() const {
+        for (auto it = events.rbegin(); it != events.rend(); ++it) {
+            if (const Event* event = std::get_if<Event>(&*it)) return event;
+        }
+        return nullptr;
+    }
+    template <typename Event>
+    size_t count() const {
+        size_t total = 0;
+        for (const ClientEvent& event : events) total += std::holds_alternative<Event>(event) ? 1 : 0;
+        return total;
+    }
+};
+
+struct StoredAccount {
+    std::string           user_id;
+    std::string           email;
+    crypto::P256PublicKey user_public_key{};
+    std::vector<uint8_t>  signed_list;
+    crypto::Sha256Digest  hash{};
+    identity::DeviceList  list;
+};
+
+struct StoredRegistration {
+    Id16         id{};
+    DeviceId     device_id{};
+    std::string  email;
+    PendingState state = PendingState::WaitingEmail;
+    std::string  user_id;
+    uint64_t     expires_at = 0;
+};
+
+struct StoredPairing {
+    Id16                  id{};
+    DeviceId              device_id{};
+    crypto::P256PublicKey signing_key{};
+    crypto::P256PublicKey key_agreement_key{};
+    crypto::P256Signature key_agreement_signature{};
+    std::string           device_name;
+    DeviceClass           device_class = DeviceClass::Computer;
+    std::string           email;
+    std::string           user_id;
+    std::string           address;
+    PendingState          state = PendingState::WaitingCode;
+    uint64_t              requested_at = 0;
+    uint64_t              expires_at = 0;
+    std::vector<uint8_t>  signed_list;
+    std::vector<uint8_t>  wrapped_user_key;
+};
+
+class TestRelay {
+public:
+    io::Json             world;
+    uint64_t             now_ms = 0;
+    apssh_test::EventLog log;                       // log relay (auditni stopa vsech spojeni)
+    bool                 account_reset = false;     // create_account hlasi reset uctu
+    bool                 hold = false;              // zdrzet oznameni ostatnim spojenim (release())
+    std::map<std::string, CommandResult> override_next;   // vysledek pristiho prikazu daneho jmena
+    std::vector<std::string>             commands;        // jmena vsech prikazu v poradi
+
+    explicit TestRelay(const io::Json& fixture) : world(fixture.at("world")) {
+        now_ms = seconds(0);
+        service_private_key_ = hexBytes(world.at("service_private_key"));
+        for (const auto& [name, device] : world.at("devices").items()) {
+            auto peer = std::make_unique<Peer>();
+            peer->name = name;
+            peer->keys = apssh_test::deviceKeys(device);
+            const io::Json& info = device.at("device_info");
+            peer->info.device_name = info.at("device_name").get<std::string>();
+            peer->info.device_class = info.at("device_class").get<std::string>() == "phone" ? DeviceClass::Phone : DeviceClass::Computer;
+            peer->info.role = roleOf(info.at("role").get<std::string>());
+            peer->info.os_account = info.at("os_account").get<std::string>();
+            peer->info.os_version = info.at("os_version").get<std::string>();
+            peer->info.apssh_version = info.at("apssh_version").get<std::string>();
+            peer->address = device.at("client_address").get<std::string>();
+            peer->noise_ephemeral = hexBytes(device.at("noise_ephemeral_private_key"));
+            peer->device_id = hexArray<32>(device.at("device_id"));
+            peers_[name] = std::move(peer);
+        }
+    }
+
+    // Cas sveta + posun v sekundach, v milisekundach.
+    uint64_t seconds(uint64_t offset) const { return (world.at("time").get<uint64_t>() + offset) * 1000; }
+    void     at(uint64_t offset) { now_ms = seconds(offset); }
+    Id16     id16(const char* key) const { return hexArray<16>(world.at(key)); }
+    std::string text(const char* key) const { return world.at(key).get<std::string>(); }
+    std::vector<uint8_t> bytes(const char* key) const { return hexBytes(world.at(key)); }
+    Peer& peer(const std::string& name) { return *peers_.at(name); }
+    Connection& connection(const std::string& name) { return *connections_.at(name); }
+
+    // Ucet, ktery relay drzi od zacatku scenare.
+    void addAccount(const std::vector<uint8_t>& signed_list) {
+        StoredAccount account;
+        account.user_id = text("user_id");
+        account.email = text("email");
+        account.user_public_key = hexArray<65>(world.at("user_public_key"));
+        setList(account, signed_list);
+        accounts_[account.user_id] = std::move(account);
+    }
+    const StoredAccount* account() const { return accounts_.empty() ? nullptr : &accounts_.begin()->second; }
+
+    // Ucet, jak ho zarizeni drzi na disku.
+    ClientAccount clientAccount(const std::vector<uint8_t>& signed_list, const std::vector<uint8_t>& wrapped_user_key) const {
+        ClientAccount account;
+        account.user_id = text("user_id");
+        account.user_public_key = hexArray<65>(world.at("user_public_key"));
+        account.signed_device_list = signed_list;
+        account.wrapped_user_key = wrapped_user_key;
+        return account;
+    }
+
+    // Nove spojeni zarizeni: zalozi oba automaty a dokonci handshake a hello.
+    Connection& open(const std::string& name, const std::string& peer_name, std::optional<ClientAccount> account = std::nullopt,
+                     bool pump_now = true) {
+        auto connection = std::make_unique<Connection>();
+        connection->name = name;
+        connection->peer = &peer(peer_name);
+        connection->random.push(connection->peer->noise_ephemeral);
+
+        ControlClient::Config client;
+        client.service_key = hexArray<32>(world.at("service_key"));
+        client.device_keys = connection->peer->keys.get();
+        client.random = &connection->random;
+        client.logger = &connection->peer->log.logger;
+        client.realm = client_realm.empty() ? text("realm") : client_realm;
+        client.device_info = connection->peer->info;
+        client.account = std::move(account);
+        client.record_messages = true;
+        client.protocol_versions = client_versions;
+        auto created_client = ControlClient::create(client, now_ms);
+        REQUIRE_MESSAGE(created_client.ok(), errorText(created_client.error()));
+        connection->client = created_client.take();
+
+        ControlServer::Config server;
+        server.service_private_key = service_private_key_;
+        server.logger = &log.logger;
+        server.node = text("node");
+        server.client_address = connection->peer->address;
+        auto created_server = ControlServer::create(server, now_ms);
+        REQUIRE_MESSAGE(created_server.ok(), errorText(created_server.error()));
+        connection->server = created_server.take();
+
+        Connection& reference = *connection;
+        order_.push_back(connection.get());
+        connections_[name] = std::move(connection);
+        if (pump_now) pump();
+        return reference;
+    }
+    std::string           client_realm;                       // jiny realm pro pristi open()
+    std::vector<uint16_t> client_versions = {kControlProtocolVersion};
+
+    // Prenasi bajty mezi automaty a vyrizuje prikazy, dokud se neco deje.
+    void pump() {
+        bool progress = true;
+        while (progress) {
+            progress = false;
+            for (Connection* connection : order_) {
+                ControlClient& client = *connection->client;
+                ControlServer& server = *connection->server;
+                const std::vector<uint8_t> to_relay = client.takeOutput();
+                if (!to_relay.empty() && !server.isClosed()) {
+                    (void)server.receive(to_relay, now_ms);
+                    progress = true;
+                }
+                for (ServerCommand& command : server.takeCommands()) {
+                    handle(*connection, command);
+                    progress = true;
+                }
+                const std::vector<uint8_t> to_device = server.takeOutput();
+                if (!to_device.empty() && client.state() != ControlClient::State::Closed) {
+                    (void)client.receive(to_device, now_ms);
+                    progress = true;
+                }
+                collect(*connection);
+                if (client.state() == ControlClient::State::Closed && !server.isClosed()) {
+                    server.transportClosed(CloseReason::Peer);
+                    offline(*connection);
+                    progress = true;
+                }
+                if (server.isClosed() && client.state() != ControlClient::State::Closed) {
+                    client.transportClosed(CloseReason::Peer);
+                    collect(*connection);
+                    progress = true;
+                }
+            }
+        }
+    }
+
+    // Sitovy vypadek spojeni (obe strany se dozvi o konci transportu).
+    void drop(Connection& connection) {
+        connection.client->transportClosed(CloseReason::Network);
+        connection.server->transportClosed(CloseReason::Network);
+        collect(connection);
+        offline(connection);
+    }
+
+    // Uzivatel otevrel odkaz z e-mailu (stranka relay).
+    void confirmEmail(Connection& connection) {
+        StoredRegistration& registration = registrations_.at(connection.peer->device_id);
+        registration.state = PendingState::WaitingCode;
+        registration.expires_at = now_ms / 1000 + 300;
+        if (connection.online) REQUIRE(connection.server->notify(RegisterEmailConfirmed{registration.id, registration.expires_at}).ok());
+        pump();
+    }
+    // Stav registrace zarizeni v ulozisti (napr. kod uz prosel, ale odpoved se ztratila).
+    void setRegistrationState(const DeviceId& device_id, PendingState state) {
+        StoredRegistration& registration = registrations_.at(device_id);
+        registration.state = state;
+        if (state == PendingState::WaitingAccountInit) registration.user_id = text("user_id");
+    }
+    void expireRegistration(Connection& connection) {
+        const Id16 id = registrations_.at(connection.peer->device_id).id;
+        registrations_.erase(connection.peer->device_id);
+        if (connection.online) REQUIRE(connection.server->notify(RegisterExpired{id}).ok());
+        pump();
+    }
+    // Zadost o pridani vyprsela: vysledek novemu zarizeni a rozhodnuti pocitacum.
+    void expirePairing(const Id16& pairing_id) {
+        const StoredPairing pairing = pairings_.at(pairing_id);
+        pairings_.erase(pairing_id);
+        for (Connection* connection : order_) {
+            if (!connection->online) continue;
+            if (connection->peer->device_id == pairing.device_id) {
+                REQUIRE(connection->server->notify(DeviceAddResult{pairing_id, DeviceAddOutcome::Expired, {}, {}}).ok());
+            } else if (connection->server->userId() == pairing.user_id && pairing.state == PendingState::WaitingApproval &&
+                       connection->peer->info.device_class == DeviceClass::Computer) {
+                REQUIRE(connection->server->notify(DeviceAddResolved{pairing_id, DeviceAddOutcome::Expired, std::nullopt}).ok());
+            }
+        }
+        pump();
+    }
+    // Rozesle zdrzena oznameni.
+    void release() {
+        hold = false;
+        std::deque<std::function<void()>> held = std::move(held_);
+        held_.clear();
+        for (const std::function<void()>& action : held) action();
+        pump();
+    }
+    // Oznameni vsem registrovanym spojenim uctu (krome `except`).
+    void notifyAccount(const std::string& user_id, const Notification& notification, const Connection* except = nullptr) {
+        for (Connection* connection : order_) {
+            if (connection == except || !connection->online || connection->server->userId() != user_id) continue;
+            const Status sent = connection->server->notify(notification);
+            REQUIRE_MESSAGE(sent.ok(), errorText(sent));
+        }
+    }
+    bool hasPairing(const Id16& pairing_id) const { return pairings_.count(pairing_id) != 0; }
+    bool hasRegistration(const DeviceId& device_id) const { return registrations_.count(device_id) != 0; }
+
+    // Zaznam toku ve tvaru control-flows.json (bez pole value).
+    io::Json snapshot() {
+        io::Json flow = io::Json::object();
+        flow["connections"] = io::Json::object();
+        flow["log"] = io::Json::object();
+        for (Connection* connection : order_) {
+            collect(*connection);
+            io::Json messages = io::Json::array();
+            for (const WireMessage& message : connection->wire) {
+                messages.push_back({{"from", message.outgoing ? "device" : "relay"}, {"cbor", apssh_test::toHex(message.plaintext)}});
+            }
+            flow["connections"][connection->name] = std::move(messages);
+            flow["log"][connection->peer->name] = logJson(connection->peer->log);
+        }
+        flow["log"]["relay"] = logJson(log);
+        return flow;
+    }
+
+private:
+    static io::Json logJson(const apssh_test::EventLog& log) {
+        io::Json entries = io::Json::array();
+        for (const apssh_test::LoggedEvent& event : log.events) {
+            entries.push_back({{"channel", event.channel}, {"level", event.level}, {"message", event.message}});
+        }
+        return entries;
+    }
+
+    void collect(Connection& connection) {
+        for (ClientEvent& event : connection.client->takeEvents()) connection.events.push_back(std::move(event));
+        for (WireMessage& message : connection.client->takeWireMessages()) connection.wire.push_back(std::move(message));
+    }
+
+    void offline(Connection& connection) { connection.online = false; }
+
+    static void setList(StoredAccount& account, const std::vector<uint8_t>& signed_list) {
+        const auto envelope = identity::decodeSignedDeviceList(signed_list);
+        REQUIRE(envelope.ok());
+        auto list = identity::parseDeviceList(envelope.value().list_bytes);
+        REQUIRE(list.ok());
+        account.signed_list = signed_list;
+        account.hash = identity::deviceListHash(envelope.value().list_bytes).value();
+        account.list = list.take();
+    }
+
+    StoredAccount* accountOfDevice(const DeviceId& device_id) {
+        for (auto& [user_id, account] : accounts_) {
+            for (const identity::DeviceEntry& entry : account.list.devices) {
+                if (entry.device_id == device_id) return &account;
+            }
+        }
+        return nullptr;
+    }
+
+    StoredPairing* pairingOfDevice(const DeviceId& device_id) {
+        for (auto& [id, pairing] : pairings_) {
+            if (pairing.device_id == device_id) return &pairing;
+        }
+        return nullptr;
+    }
+
+    void later(std::function<void()> action) {
+        if (hold) {
+            held_.push_back(std::move(action));
+        } else {
+            action();
+        }
+    }
+
+    void complete(Connection& connection, const ServerCommand& command, const CommandResult& result) {
+        const Status status = connection.server->complete(command.id, result, now_ms);
+        REQUIRE_MESSAGE(status.ok(), commandName(command.body) << ": " << errorText(status));
+    }
+
+    void handle(Connection& connection, const ServerCommand& command) {
+        const std::string name = commandName(command.body);
+        commands.push_back(name);
+        ControlServer& server = *connection.server;
+        const DeviceId device_id = server.isAuthenticated() ? server.deviceId() : DeviceId{};
+        if (const auto forced = override_next.find(name); forced != override_next.end()) {
+            const CommandResult result = forced->second;
+            override_next.erase(forced);
+            return complete(connection, command, result);
+        }
+        CommandResult result;
+        const uint64_t now = now_ms / 1000;
+
+        if (const auto* lookup = std::get_if<LookupDevice>(&command.body)) {
+            if (lookup->realm != text("realm")) {
+                result.status = CommandStatus::RealmUnknown;
+                return complete(connection, command, result);
+            }
+            if (const StoredAccount* account = accountOfDevice(device_id)) {
+                result.account = ServerAccount{account->user_id, account->user_public_key, account->signed_list};
+            }
+            if (const auto found = registrations_.find(device_id); found != registrations_.end()) {
+                Pending pending;
+                pending.kind = PendingKind::Registration;
+                pending.id = found->second.id;
+                pending.state = found->second.state;
+                pending.expires_at = found->second.expires_at;
+                if (pending.state == PendingState::WaitingAccountInit) pending.user_id = found->second.user_id;
+                result.pending = pending;
+            } else if (const StoredPairing* pairing = pairingOfDevice(device_id)) {
+                Pending pending;
+                pending.kind = PendingKind::DeviceAdd;
+                pending.id = pairing->id;
+                pending.state = pairing->state;
+                pending.expires_at = pairing->expires_at;
+                if (pairing->state == PendingState::WaitingApproval || pairing->state == PendingState::Approved) {
+                    pending.user_public_key = accounts_.at(pairing->user_id).user_public_key;
+                }
+                if (pairing->state == PendingState::Approved) {
+                    pending.device_list = pairing->signed_list;
+                    pending.wrapped_user_key = pairing->wrapped_user_key;
+                }
+                result.pending = pending;
+            }
+            return complete(connection, command, result);
+        }
+        if (const auto* store = std::get_if<StoreDeviceList>(&command.body)) {
+            StoredAccount& account = accounts_.at(store->user_id);
+            if (account.hash != store->held_list_hash) {
+                result.status = CommandStatus::StaleList;
+            } else {
+                setList(account, store->signed_device_list);
+            }
+            return complete(connection, command, result);
+        }
+        if (const auto* ready = std::get_if<SessionReady>(&command.body)) {
+            // Predchozi spojeni tehoz zarizeni konci s duvodem replaced.
+            for (Connection* other : order_) {
+                if (other != &connection && other->online && other->peer == connection.peer) {
+                    other->server->close(ByeReason::Replaced);
+                    other->online = false;
+                }
+            }
+            connection.online = true;
+            if (ready->finished_device_add.has_value()) pairings_.erase(*ready->finished_device_add);
+            complete(connection, command, result);
+            if (ready->list_changed) {
+                const StoredAccount& account = accounts_.at(ready->user_id);
+                notifyAccount(account.user_id, DeviceListUpdate{account.signed_list}, &connection);
+            }
+            return;
+        }
+        if (const auto* start = std::get_if<StartRegistration>(&command.body)) {
+            StoredRegistration registration;
+            registration.id = id16("registration_id");
+            registration.device_id = device_id;
+            registration.email = start->email;
+            registration.expires_at = now + 1800;
+            registrations_[device_id] = registration;
+            if (StoredPairing* pairing = pairingOfDevice(device_id)) pairings_.erase(pairing->id);
+            result.id = registration.id;
+            result.registration_code = text("registration_code");
+            result.expires_at = registration.expires_at;
+            return complete(connection, command, result);
+        }
+        if (const auto* verify = std::get_if<VerifyRegistrationCode>(&command.body)) {
+            const auto found = registrations_.find(device_id);
+            if (found == registrations_.end() || found->second.id != verify->registration_id) {
+                result.status = CommandStatus::Expired;
+            } else if (verify->totp_code != text("registration_totp")) {
+                result.status = CommandStatus::BadCode;
+                result.email = found->second.email;
+            } else {
+                found->second.state = PendingState::WaitingAccountInit;
+                found->second.user_id = text("user_id");
+                result.user_id = found->second.user_id;
+                result.email = found->second.email;
+            }
+            return complete(connection, command, result);
+        }
+        if (const auto* create = std::get_if<CreateAccount>(&command.body)) {
+            const auto found = registrations_.find(device_id);
+            if (found == registrations_.end()) {
+                result.status = CommandStatus::Expired;
+                return complete(connection, command, result);
+            }
+            StoredAccount account;
+            account.user_id = create->user_id;
+            account.email = found->second.email;
+            account.user_public_key = create->user_public_key;
+            setList(account, create->signed_device_list);
+            result.email = account.email;
+            result.account_reset = account_reset;
+            accounts_[account.user_id] = std::move(account);
+            registrations_.erase(found);
+            return complete(connection, command, result);
+        }
+        if (std::holds_alternative<CancelRegistration>(command.body)) {
+            registrations_.erase(device_id);
+            return complete(connection, command, result);
+        }
+        if (const auto* start = std::get_if<StartDeviceAdd>(&command.body)) {
+            StoredPairing pairing;
+            pairing.id = pairings_.count(id16("pairing_id")) != 0 ? id16("pairing_id_2") : id16("pairing_id");
+            pairing.device_id = device_id;
+            pairing.signing_key = start->signing_key;
+            pairing.key_agreement_key = start->key_agreement_key;
+            pairing.key_agreement_signature = start->key_agreement_signature;
+            pairing.device_name = start->device_name;
+            pairing.device_class = start->device_class;
+            pairing.email = start->email;
+            pairing.address = connection.peer->address;
+            pairing.requested_at = now;
+            pairing.expires_at = now + 300;
+            registrations_.erase(device_id);
+            result.id = pairing.id;
+            result.expires_at = pairing.expires_at;
+            pairings_[pairing.id] = std::move(pairing);
+            return complete(connection, command, result);
+        }
+        if (const auto* verify = std::get_if<VerifyDeviceAddCode>(&command.body)) {
+            const auto found = pairings_.find(verify->pairing_id);
+            const StoredAccount* account = this->account();
+            if (found == pairings_.end()) {
+                result.status = CommandStatus::Expired;
+                return complete(connection, command, result);
+            }
+            StoredPairing& pairing = found->second;
+            result.email = pairing.email;
+            if (account == nullptr || account->email != pairing.email || verify->totp_code != text("device_add_totp")) {
+                result.status = CommandStatus::BadCode;
+                return complete(connection, command, result);
+            }
+            // Zadost ma kdo schvalit jen tehdy, kdyz je aspon jeden pocitac uctu pripojeny.
+            std::vector<Connection*> approvers;
+            for (Connection* other : order_) {
+                if (other->online && other->server->userId() == account->user_id &&
+                    other->peer->info.device_class == DeviceClass::Computer) {
+                    approvers.push_back(other);
+                }
+            }
+            result.user_id = account->user_id;
+            if (approvers.empty()) {
+                result.status = CommandStatus::PeerOffline;
+                return complete(connection, command, result);
+            }
+            pairing.user_id = account->user_id;
+            pairing.state = PendingState::WaitingApproval;
+            result.user_public_key = account->user_public_key;
+            complete(connection, command, result);
+            DeviceAddPending pending;
+            pending.pairing_id = pairing.id;
+            pending.device_name = pairing.device_name;
+            pending.device_class = pairing.device_class;
+            pending.signing_key = pairing.signing_key;
+            pending.key_agreement_key = pending_key_agreement_key.value_or(pairing.key_agreement_key);
+            pending.key_agreement_signature = pairing.key_agreement_signature;
+            pending.requested_at = pairing.requested_at;
+            pending.expires_at = pairing.expires_at;
+            pending.client_address = pairing.address;
+            for (Connection* approver : approvers) {
+                const Status sent = approver->server->notify(pending);
+                REQUIRE_MESSAGE(sent.ok(), errorText(sent));
+            }
+            return;
+        }
+        if (const auto* approve = std::get_if<ApproveDeviceAdd>(&command.body)) {
+            const auto found = pairings_.find(approve->pairing_id);
+            StoredAccount& account = accounts_.at(approve->user_id);
+            result.email = account.email;
+            if (found == pairings_.end()) {
+                result.status = CommandStatus::Expired;
+            } else if (found->second.state != PendingState::WaitingApproval) {
+                result.status = CommandStatus::AlreadyResolved;
+            } else if (account.hash != approve->held_list_hash) {
+                result.status = CommandStatus::StaleList;
+            }
+            if (result.status != CommandStatus::Ok) return complete(connection, command, result);
+            StoredPairing& pairing = found->second;
+            setList(account, approve->signed_device_list);
+            pairing.state = PendingState::Approved;
+            pairing.signed_list = approve->signed_device_list;
+            pairing.wrapped_user_key = approve->wrapped_user_key;
+            complete(connection, command, result);
+            const StoredPairing  resolved = pairing;
+            const std::string    user_id = account.user_id;
+            const DeviceId       approver = device_id;
+            const Connection*    origin = &connection;
+            later([this, resolved, user_id, approver, origin] {
+                for (Connection* other : order_) {
+                    if (!other->online) continue;
+                    if (other->peer->device_id == resolved.device_id) {
+                        REQUIRE(other->server->notify(DeviceAddResult{resolved.id, DeviceAddOutcome::Approved, resolved.signed_list,
+                                                                     resolved.wrapped_user_key}).ok());
+                    } else if (other != origin && other->server->userId() == user_id) {
+                        if (other->peer->info.device_class == DeviceClass::Computer) {
+                            REQUIRE(other->server->notify(DeviceAddResolved{resolved.id, DeviceAddOutcome::Approved, approver}).ok());
+                        }
+                        REQUIRE(other->server->notify(DeviceListUpdate{resolved.signed_list}).ok());
+                    }
+                }
+            });
+            return;
+        }
+        if (const auto* reject = std::get_if<RejectDeviceAdd>(&command.body)) {
+            const auto found = pairings_.find(reject->pairing_id);
+            result.email = accounts_.at(reject->user_id).email;
+            if (found == pairings_.end()) {
+                result.status = CommandStatus::Expired;
+            } else if (found->second.state != PendingState::WaitingApproval) {
+                result.status = CommandStatus::AlreadyResolved;
+            }
+            if (result.status != CommandStatus::Ok) return complete(connection, command, result);
+            found->second.state = PendingState::Rejected;
+            complete(connection, command, result);
+            const StoredPairing resolved = found->second;
+            const std::string   user_id = reject->user_id;
+            const DeviceId      approver = device_id;
+            const Connection*   origin = &connection;
+            later([this, resolved, user_id, approver, origin] {
+                for (Connection* other : order_) {
+                    if (!other->online) continue;
+                    if (other->peer->device_id == resolved.device_id) {
+                        REQUIRE(other->server->notify(DeviceAddResult{resolved.id, DeviceAddOutcome::Rejected, {}, {}}).ok());
+                    } else if (other != origin && other->server->userId() == user_id &&
+                               other->peer->info.device_class == DeviceClass::Computer) {
+                        REQUIRE(other->server->notify(DeviceAddResolved{resolved.id, DeviceAddOutcome::Rejected, approver}).ok());
+                    }
+                }
+            });
+            return;
+        }
+        if (const auto* open = std::get_if<OpenSession>(&command.body)) {
+            Connection* target = nullptr;
+            for (Connection* other : order_) {
+                if (other->online && other->peer->device_id == open->target_device_id && other->server->userId() == open->user_id) {
+                    target = other;
+                }
+            }
+            if (target == nullptr) {
+                result.status = CommandStatus::PeerOffline;
+            } else if (target->peer->info.role == DeviceRole::Client) {
+                result.status = CommandStatus::NotAllowed;
+            }
+            if (result.status != CommandStatus::Ok) return complete(connection, command, result);
+            result.id = id16("session_id");
+            result.session_token = hexArray<32>(world.at("caller_token"));
+            result.leg_node = text("leg_node");
+            complete(connection, command, result);
+            IncomingSession incoming;
+            incoming.session_id = result.id;
+            incoming.from_device_id = device_id;
+            incoming.application = open->application;
+            incoming.session_token = hexArray<32>(world.at("target_token"));
+            incoming.leg_node = result.leg_node;
+            REQUIRE(target->server->notify(incoming).ok());
+            return;
+        }
+        if (std::holds_alternative<RefreshPresence>(command.body)) {
+            ++presence_refreshes;
+            return;
+        }
+        if (std::holds_alternative<CloseTransport>(command.body)) {
+            offline(connection);
+            return;
+        }
+        FAIL("unexpected command " << name);
+    }
+
+public:
+    size_t presence_refreshes = 0;
+    // Test: relay podstrci v device_add_pending jiny dohodovy klic (podpis pak neplati).
+    std::optional<crypto::P256PublicKey> pending_key_agreement_key;
+
+private:
+    std::vector<uint8_t>                             service_private_key_;
+    std::map<std::string, std::unique_ptr<Peer>>     peers_;
+    std::map<std::string, std::unique_ptr<Connection>> connections_;
+    std::vector<Connection*>                         order_;
+    std::map<std::string, StoredAccount>             accounts_;
+    std::map<DeviceId, StoredRegistration>           registrations_;
+    std::map<Id16, StoredPairing>                    pairings_;
+    std::deque<std::function<void()>>                held_;
+};
+
+// Porovna zaznam toku s vektorem control-flows.json.
+inline void checkFlow(const io::Json& fixture, const std::string& name, const io::Json& actual) {
+    const io::Json* expected = nullptr;
+    for (const io::Json& flow : fixture.at("flows")) {
+        if (flow.at("name").get<std::string>() == name) expected = &flow;
+    }
+    REQUIRE_MESSAGE(expected != nullptr, "flow not in control-flows.json: " << name);
+    CAPTURE(name);
+    for (const auto& [connection, messages] : expected->at("connections").items()) {
+        CAPTURE(connection);
+        REQUIRE(actual.at("connections").contains(connection));
+        const io::Json& got = actual.at("connections").at(connection);
+        for (size_t index = 0; index < std::min(messages.size(), got.size()); ++index) {
+            CAPTURE(index);
+            CHECK(got.at(index).at("from").get<std::string>() == messages.at(index).at("from").get<std::string>());
+            CHECK(got.at(index).at("cbor").get<std::string>() == messages.at(index).at("cbor").get<std::string>());
+        }
+        CHECK(got.size() == messages.size());
+    }
+    CHECK(actual.at("connections").size() == expected->at("connections").size());
+    for (const auto& [writer, entries] : expected->at("log").items()) {
+        CAPTURE(writer);
+        REQUIRE(actual.at("log").contains(writer));
+        const io::Json& got = actual.at("log").at(writer);
+        for (size_t index = 0; index < std::min(entries.size(), got.size()); ++index) {
+            CAPTURE(index);
+            CHECK(got.at(index).at("message").get<std::string>() == entries.at(index).at("message").get<std::string>());
+            CHECK(got.at(index).at("channel").get<std::string>() == entries.at(index).at("channel").get<std::string>());
+            CHECK(got.at(index).at("level").get<std::string>() == entries.at(index).at("level").get<std::string>());
+        }
+        CHECK(got.size() == entries.size());
+        if (got.size() > entries.size()) {
+            for (size_t index = entries.size(); index < got.size(); ++index) MESSAGE("extra: " << got.at(index).at("message").get<std::string>());
+        }
+    }
+    CHECK(actual.at("log").size() == expected->at("log").size());
+}
+
+}  // namespace control_test

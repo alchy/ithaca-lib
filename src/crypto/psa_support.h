@@ -28,6 +28,11 @@ public:
     bool         ok() const noexcept { return error_.ok(); }
     const Error& error() const noexcept { return error_; }
 
+    // Docasne pusti zamek komponenty (dlouha prace mimo mbedTLS uprostred volani, napr. dotaz na
+    // uloziste duvery systemu z overovaciho zpetneho volani TLS) a zase ho vezme.
+    void unlock() { lock_.unlock(); }
+    void relock() { lock_.lock(); }
+
 private:
     std::unique_lock<std::mutex> lock_;
     Error                        error_;

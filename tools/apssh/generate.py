@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE))
 
 import apssh_cbor as cbor  # noqa: E402
 import apssh_cddl as cddl  # noqa: E402
+import apssh_flows as flows  # noqa: E402
 import apssh_formats as fmt  # noqa: E402
 import apssh_log_catalog as catalog  # noqa: E402
 import apssh_noise as noise  # noqa: E402
@@ -344,6 +345,9 @@ def build_noise_nn(w):
         dict(direction="responder_to_initiator", content="data (SSH)", **transport(to_caller, banner)),
         dict(direction="initiator_to_responder", content="data (SSH)", **transport(to_target, bytes(range(32)))),
     ]
+    # Radne zavreni (kap. 5.5): zaviraci ramec = prazdny otevreny text, na drate 0x0010 || znacka.
+    closing = dict(direction="responder_to_initiator", content="closing_frame", **transport(to_caller, b""))
+    assert len(bytes.fromhex(closing["wire"])) == 18 and closing["wire"].startswith("0010")
 
     # Negativni pripady overovaciho ramce; overuje vzdy cil (MacBook), ktery ceka volajiciho (PC-pracovna).
     wrong_role = fmt.auth_frame(caller.signing_key, signed(caller, fmt.CONTEXT_E2E, b"resp")[1], [1])
@@ -380,7 +384,9 @@ def build_noise_nn(w):
         "fields": dict(NOISE_FIELDS,
                        auth_frame_checks="kontroly overovaciho ramce na cili (MacBook): ceka roli init a zarizeni "
                                          "PC-pracovna; verdict v poradi kontrol z apssh-protocol.md",
-                       list_sync_verdict="vysledek pravidel prijeti seznamu verze 3 na cili, ktery drzi verzi 2"),
+                       list_sync_verdict="vysledek pravidel prijeti seznamu verze 3 na cili, ktery drzi verzi 2",
+                       closing_frame="zaviraci ramec cile po ramcich z `frames` (kap. 5.5): prazdny otevreny text, "
+                                     "zprava Noise je jen znacka 16 B; citac pokracuje"),
         "protocol_name": state.protocol_name,
         "initiator": caller.describe(),
         "responder": target.describe(),
@@ -401,6 +407,7 @@ def build_noise_nn(w):
         "responder_auth_frame": {"signature_input": hexa(resp_input), "signature": hexa(resp_signature),
                                  "protocol_versions": [1], "plaintext": hexa(resp_auth), "verdict": "ok"},
         "frames": frames,
+        "closing_frame": closing,
         "list_sync_verdict": sync,
         "auth_frame_checks": negative,
     }
@@ -638,6 +645,8 @@ def build_device_list(w):
     zero_previous = w.make_list(2, fmt.ZERO_HASH, TIME + 600, entries2)
     other_account = w.make_list(2, fmt.sha256(w.list1), TIME + 600, entries2, user_id=w.other_user_id)
     other_realm = w.make_list(2, fmt.sha256(w.list1), TIME + 600, entries2, realm="test")
+    late_issue = w.make_list(1, fmt.ZERO_HASH, fmt.MAXIMUM_TIMESTAMP + 1, [w.pc.entry(TIME)])
+    late_entry = w.make_list(1, fmt.ZERO_HASH, TIME, [w.pc.entry(fmt.MAXIMUM_TIMESTAMP + 1)])
     three = cbor.encode([w.list2, cbor.decode(w.signed2)[1], b""])
     trailing = w.signed2 + b"\x00"
 
@@ -665,6 +674,8 @@ def build_device_list(w):
         ("invalid", "device_id neodpovida otisku signing_key", "version_1", envelope(bad_id)),
         ("invalid", "key_agreement_signature neplati pro key_agreement_key", "version_1", envelope(bad_ka)),
         ("invalid", "verze 2 s previous_list_hash ze samych nul", "version_1", envelope(zero_previous)),
+        ("invalid", "issued_at nad mezi 2^40 - 1", None, envelope(late_issue)),
+        ("invalid", "added_at nad mezi 2^40 - 1", None, envelope(late_entry)),
         ("invalid", "obal ma tri prvky", "version_1", three),
         ("invalid", "za obalem je bajt navic", "version_1", trailing),
     ]
@@ -714,7 +725,7 @@ def build_message_values(w):
                    "device_class": "computer", "signing_key": w.mac.signing_key,
                    "key_agreement_key": w.mac.key_agreement_key,
                    "key_agreement_signature": w.mac.key_agreement_signature, "requested_at": TIME + 540,
-                   "client_address": "203.0.113.7"}
+                   "expires_at": TIME + 840, "client_address": "203.0.113.7"}
     status = [
         {"device_id": w.pc.device_id, "online": True, "device_info": w.pc.info(),
          "recent_addresses": [{"address": "198.51.100.24", "seen_at": TIME + 700},
@@ -790,6 +801,8 @@ def build_message_values(w):
         ("device_add_resolved", "device_add_resolved", "relay_to_device",
          {"type": "device_add_resolved", "pairing_id": pairing, "outcome": "approved",
           "resolved_by_device_id": w.pc.device_id}),
+        ("device_add_resolved_expired", "device_add_resolved", "relay_to_device",
+         {"type": "device_add_resolved", "pairing_id": pairing, "outcome": "expired"}),
         ("connect", "connect", "device_to_relay",
          {"type": "connect", "request_id": 7, "target_device_id": w.mac.device_id, "application": "apssh"}),
         ("connect_result", response("connect_result"), "relay_to_device",
@@ -832,6 +845,11 @@ def build_invalid_values(w):
         ("device_add_result rejected se seznamem", "message",
          {"type": "device_add_result", "pairing_id": w.pairing_id, "outcome": "rejected",
           "device_list": cbor.decode(w.signed2)}),
+        ("device_add_resolved expired s resolved_by_device_id", "message",
+         {"type": "device_add_resolved", "pairing_id": w.pairing_id, "outcome": "expired",
+          "resolved_by_device_id": w.pc.device_id}),
+        ("device_add_resolved approved bez resolved_by_device_id", "message",
+         {"type": "device_add_resolved", "pairing_id": w.pairing_id, "outcome": "approved"}),
         ("prazdne protocol_versions", "message", dict(hello, protocol_versions=[])),
         ("device_class mimo vycet", "message", dict(hello, device_info=dict(w.pc.info(), device_class="tablet"))),
     ]
@@ -905,6 +923,7 @@ def log_samples(w):
         "retry_after": 0, "application": "apssh", "client_address": "203.0.113.7", "client_version": "1.0.0",
         "relay_version": "1.0.0", "apssh_version": "1.0.0", "os_version": "Windows 11 26100", "compatible": True,
         "channel": 0, "channel_type": "session", "exit_status": 0, "attempts_left": 2, "value": "512",
+        "bytes_to_target": 18250, "bytes_to_caller": 921334, "target_realm": "firma", "clean": True,
     }
 
 
@@ -924,6 +943,7 @@ LOG_ENUM_SAMPLES = {
     ("control_disconnected", "reason"): "network", ("disconnect", "reason"): "peer",
     ("session_closed", "reason"): "local", ("leg_closed", "reason"): "local", ("session_close", "reason"): "local",
     ("control_connect_failed", "reason"): "tcp", ("leg_connect_failed", "reason"): "tcp",
+    ("e2e_closed", "reason"): "peer",
     ("device_list_refused", "reason"): "older", ("register", "step"): "confirm", ("device_add", "step"): "confirm",
 }
 
@@ -1020,6 +1040,7 @@ def build_all():
         "device-list.json": build_device_list(w),
         "messages.json": messages,
         "log-events.json": build_log(w),
+        "control-flows.json": flows.build(w, sys.modules[__name__]),
     }
 
 
@@ -1115,6 +1136,16 @@ def cross_checks(documents):
             errors.append("seznam %s neodpovida pravidlu CDDL signed_device_list" % item["name"])
         if not valid("device_list", bytes.fromhex(item["list_bytes"])):
             errors.append("seznam %s neodpovida pravidlu CDDL device_list" % item["name"])
+    checked = set()
+    for flow in documents["control-flows.json"]["flows"]:
+        for connection, items in flow["connections"].items():
+            for index, item in enumerate(items):
+                if item["cbor"] in checked:
+                    continue
+                checked.add(item["cbor"])
+                if not valid("message", bytes.fromhex(item["cbor"])):
+                    errors.append("tok %s, spojeni %s, zprava %d neodpovida pravidlu CDDL message" % (
+                        flow["name"], connection, index))
     for name in ("noise-nk.json", "noise-nn.json"):
         for frame in documents[name]["frames"]:
             if frame["content"] in ("auth_frame", "list_state_frame"):

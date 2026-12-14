@@ -149,6 +149,14 @@ struct Process::Impl {
         char buffer[8192];
         for (;;) {
             const ssize_t count = ::read(fd, buffer, sizeof buffer);
+            if (count > 0 && raw) {
+                if (byte_sink != nullptr) {
+                    const std::span<const uint8_t> bytes(reinterpret_cast<const uint8_t*>(buffer), static_cast<size_t>(count));
+                    if (is_stderr) byte_sink->onStderrBytes(bytes);
+                    else byte_sink->onStdoutBytes(bytes);
+                }
+                continue;
+            }
             if (count > 0) {
                 lines.append(buffer, static_cast<size_t>(count), [&](std::string_view line) {
                     emit(line, is_stderr, sink);
@@ -164,7 +172,11 @@ struct Process::Impl {
         }
     }
 
+    bool               raw = false;          // pumpBytes(): vystup jde jako surove bajty do byte_sink
+    IByteSink*         byte_sink = nullptr;  // plati jen behem pumpBytes()
+
     void emit(std::string_view line, bool is_stderr, ILineSink* sink) {
+        if (raw) return;                     // v rezimu bajtu radky nevznikaji
         log.line(line, is_stderr);
         if (!sink) return;
         if (is_stderr) sink->onStderrLine(line);
@@ -388,11 +400,24 @@ bool Process::pump(ILineSink* sink, int timeout_ms) {
     return true;
 }
 
-Status Process::writeLine(std::string_view line) {
+bool Process::pumpBytes(IByteSink* sink, int timeout_ms) {
     Impl& impl = *impl_;
-    if (impl.in_fd < 0) return makeError(ErrorCode::InvalidArgument, "process stdin is not open");
+    impl.raw = true;
+    impl.byte_sink = sink;
+    const bool more = pump(nullptr, timeout_ms);
+    impl_->byte_sink = nullptr;
+    return more;
+}
+
+Status Process::writeLine(std::string_view line) {
     std::string data(line);
     data.push_back('\n');
+    return write(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(data.data()), data.size()));
+}
+
+Status Process::write(std::span<const uint8_t> data) {
+    Impl& impl = *impl_;
+    if (impl.in_fd < 0) return makeError(ErrorCode::InvalidArgument, "process stdin is not open");
     size_t written = 0;
     const int64_t deadline = nowMs() + kWriteTimeoutMs;
     while (written < data.size()) {

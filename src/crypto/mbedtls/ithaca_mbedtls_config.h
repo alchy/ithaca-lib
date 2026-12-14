@@ -1,5 +1,5 @@
 // @component crypto
-// @purpose   Konfigurace mbedTLS 3.6 pro ithaca-lib: jen moduly, ktere potrebuje komponenta crypto.
+// @purpose   Konfigurace mbedTLS 3.6 pro ithaca-lib: jen moduly, ktere potrebuje komponenta crypto (PSA Crypto a klient TLS).
 // @depends   -
 //
 // Soubor vklada mbedTLS misto sveho mbedtls_config.h (definice MBEDTLS_CONFIG_FILE, viz
@@ -8,8 +8,15 @@
 // Zapnuto: PSA Crypto (bez uloziste klicu), SHA-256, HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM,
 // krivky secp256r1 a Curve25519, ECDSA vcetne deterministickeho (RFC 6979), ECDH, generator
 // CTR-DRBG se zdrojem entropie operacniho systemu.
-// Vypnuto: TLS, X.509, RSA, PK, uloziste klicu PSA, vlakna mbedTLS (zamyka si komponenta crypto).
-// TLS prijde s transportem: staci tady doplnit MBEDTLS_SSL_*, X509, PK a dalsi podle check_config.h.
+// Klient TLS (crypto::TlsClient, transport apssh): TLS 1.3 a 1.2 jen jako klient, jen vymena klice
+// ECDHE (X25519, P-256, P-384) s AEAD, cteni certifikatu X.509 (RSA i ECDSA, SHA-256/384/512),
+// SNI. Kvuli TLS 1.3 je zapnute MBEDTLS_USE_PSA_CRYPTO.
+// Vypnuto: server TLS, DTLS, obnova relace (tickets), renegociace, CBC, PSK, zapis certifikatu,
+// sokety mbedTLS (sit dela komponenta net), uloziste klicu PSA, vlakna mbedTLS (zamyka si
+// komponenta crypto).
+//
+// Sestaveni s SSH (ITHACA_LIB_WITH_APSSH_SSH) k tomuto souboru pridava doplnek
+// ithaca_mbedtls_ssh_config.h (moduly pro libssh, hlavne zamky vlaken); tento soubor se nemeni.
 //
 // Soubor je cisty C (vkladaji ho zdroje mbedTLS), bez #pragma once kvuli starsim prekladacum C.
 #ifndef ITHACA_MBEDTLS_CONFIG_H
@@ -54,6 +61,43 @@
 // Entropie z operacniho systemu (BCryptGenRandom, getrandom, /dev/urandom), nad ni CTR-DRBG.
 #define MBEDTLS_ENTROPY_C
 #define MBEDTLS_CTR_DRBG_C
+
+// --- TLS klient (crypto::TlsClient) --------------------------------------------------------------
+// Cas: platnost certifikatu se kontroluje proti hodinam systemu.
+#define MBEDTLS_HAVE_TIME
+#define MBEDTLS_HAVE_TIME_DATE
+// Hash a klice, ktere nesou certifikaty a sady TLS (retez overuje system; na Linuxu mbedTLS).
+#define MBEDTLS_SHA384_C
+#define MBEDTLS_SHA512_C
+#define MBEDTLS_ECP_DP_SECP384R1_ENABLED
+#define MBEDTLS_RSA_C
+#define MBEDTLS_PKCS1_V15
+#define MBEDTLS_PKCS1_V21              // RSA-PSS (podpisy TLS 1.3)
+#define MBEDTLS_OID_C
+#define MBEDTLS_PK_C
+#define MBEDTLS_PK_PARSE_C
+// X.509: jen cteni a overeni.
+#define MBEDTLS_X509_USE_C
+#define MBEDTLS_X509_CRT_PARSE_C
+#define MBEDTLS_X509_RSASSA_PSS_SUPPORT
+#define MBEDTLS_X509_TRUSTED_CERTIFICATE_CALLBACK   // Windows a macOS: retez posuzuje system, mbedTLS zadne koreny nema
+#define MBEDTLS_PEM_PARSE_C            // svazky CA systemu (Linux) a testovaci koren jsou PEM
+#define MBEDTLS_BASE64_C
+#define MBEDTLS_FS_IO                  // cteni svazku CA ze souboru (Linux)
+// Protokol.
+#define MBEDTLS_USE_PSA_CRYPTO         // vyzaduje TLS 1.3
+#define MBEDTLS_SSL_TLS_C
+#define MBEDTLS_SSL_CLI_C
+#define MBEDTLS_SSL_PROTO_TLS1_2
+#define MBEDTLS_SSL_PROTO_TLS1_3
+#define MBEDTLS_SSL_TLS1_3_COMPATIBILITY_MODE                  // kvuli zarizenim po ceste (RFC 8446, D.4)
+#define MBEDTLS_SSL_TLS1_3_KEY_EXCHANGE_MODE_EPHEMERAL_ENABLED
+#define MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED
+#define MBEDTLS_KEY_EXCHANGE_ECDHE_ECDSA_ENABLED
+#define MBEDTLS_SSL_SERVER_NAME_INDICATION
+#define MBEDTLS_SSL_KEEP_PEER_CERTIFICATE                      // retez z handshaku dostane uloziste systemu
+#define MBEDTLS_SSL_EXTENDED_MASTER_SECRET
+#define MBEDTLS_SSL_ALL_ALERT_MESSAGES
 
 // --- PSA Crypto --------------------------------------------------------------------------------
 // Bez MBEDTLS_PSA_CRYPTO_CONFIG: sada algoritmu PSA se odvodi z modulu zapnutych vyse.

@@ -58,8 +58,11 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
    / zprávu, vrátí bajty / událost; žádné sockety, vlákna, hodiny (čas se předává). Stejný kód
    v klientu i na serveru, testy bez sítě, snadný fuzzing, volatelné z Pythonu v testech.
 3. **Síť a vlákna mají jen L1 a L6.** L6 má jedno vlákno služby se smyčkou (`tasks::Service`);
-   pod ní nikdo nevytváří vlastní vlákna. **Jediná výjimka:** L3 smí mít jedno vlákno na spojení,
-   které přelévá bajty mezi apssh obalem a libssh (libssh chce soket, ne náš proud).
+   pod ní nikdo nevytváří vlastní vlákna. **Jediná výjimka:** L3 smí mít na spojení **most** –
+   dvě vlákna (pro každý směr jedno), která přelévají bajty mezi apssh obalem a libssh (libssh
+   chce soket, ne náš proud; jedno vlákno by muselo čekat zároveň na soket i na náš proud, což
+   bez dalšího budíku nejde). Samotné spojení SSH obsluhuje vlákno, které dodá L6 (jedno na
+   příchozí relaci vzdáleného přístupu).
 4. **Server = jiné složení stejných vrstev:** jádro protokolu (L2 obal relay, kodeky zpráv L5)
    je jedno, v `ithaca-lib`. `apssh-relay` je **aplikace v Pythonu postavená na access-manageru**
   , která jádro volá přes Python vazby `ithaca-lib`. Žádná
@@ -183,6 +186,17 @@ aplikace `apssh`** – pravidlo knihovny):
   profil a vlastní identitu zařízení.
 - `apssh.user_key.wrapped` = uživatelský klíč zamčený dohodovým klíčem čipu; `apssh.device_list.cbor` =
   poslední podepsaný seznam zařízení.
+- **Stav stavby (profil ve verzi formátu 1, [api/apssh_profile.md](../api/apssh_profile.md)):**
+  `name`, `device_class`, `role`, `relay` a `realm` mění uživatel, proto jsou v `apssh.json`
+  (nastavení), ne v `apssh.device.json`; ten nese `format_version`, identitu, připnutý klíč
+  služby (`relay`, `service_key`, `service_key_fingerprint`) a účet. `registration_state` má
+  hodnoty `unregistered` · `registered` · `lost` – rozpracovanou registraci a přidání drží relay
+  a zařízení je po startu zjistí z `hello`, do profilu se nepíšou. **Dokud není čip**, leží
+  soukromé klíče zařízení v souboru `apssh.device_keys` (jen pro uživatele: `0600` / ACL)
+  a `signing_key_ref` / `key_agreement_key_ref` mají hodnotu `software:apssh.device_keys`.
+  Soubory s klíči, účtem a stavem jsou jen pro uživatele; složku profilu chrání zámek
+  `apssh.lock` (jeden proces). Parametr `config_dir` se ve fasádě jmenuje `directory`
+  (`Device::open`), v Pythonu `profile`, v programu `apssh` `--profile`.
 - **Víc zařízení na jednom stroji (zkoušky):** složku jde přesměrovat tak, jak to knihovna už
   umí – proměnnou `ITHACA_CONFIG_DIR` nebo parametrem `Client.open(config_dir=…)`; každý adresář = samostatné
   zařízení s vlastní identitou. Tak jde na jednom počítači pustit dvě zařízení proti sobě
@@ -239,7 +253,10 @@ službě; nic neví o identitě ani obsahu.
 - **Inspekce TLS po cestě nevadí:** vnější TLS je jen dopravní obal, systémová důvěra, bez
   pinování; důvěra stojí na identitách v L2. Skutečné HTTPS / WebSocket, nic se nepřestrojuje.
 - **Ověření TLS přes OS** (Windows `CertGetCertificateChain`, macOS `SecTrustEvaluateWithError`),
-  ne přes vlastní úložiště mbedTLS – firemní CA pro inspekci jsou jen v úložišti OS.
+  ne přes vlastní úložiště mbedTLS – firemní CA pro inspekci jsou jen v úložišti OS. Na Linuxu je
+  úložištěm systému svazek CA distribuce (`SSL_CERT_FILE` / `SSL_CERT_DIR`, jinak běžné cesty)
+  a řetěz ověří mbedTLS. **Ověření nejde vypnout**; testy mají jedinou výslovnou volbu „věř
+  právě tomuto kořeni“ (`crypto::TlsTrust::testRoot`).
 - **Relay musí mít TLS s platným veřejným certifikátem** – minimálně od bezplatné certifikační
   autority (Let's Encrypt, obnova přes ACME); self-signed se nepřijímá, klient ověřuje systémovou
   důvěrou. Proto adresa relay je v praxi FQDN; IP jen s veřejně platným certifikátem na tu IP.
@@ -256,6 +273,13 @@ službě; nic neví o identitě ani obsahu.
   zásobník OS (WinHTTP; na macOS `NSURLSession`) – zpoždění malých rámců, propustnost, výpadek,
   přihlášení k proxy. Projde-li, stane se adaptérem **jen pro cestu přes proxy**; jinak se do
   vlastního zásobníku doplní `CONNECT` a přihlášení přes SSPI / GSS.
+- **Postaveno (M1a):** `net` (sokety), `crypto::TlsClient`, `transport::Link` s adaptéry WebSocket
+  přes TLS a trubka v paměti, `transport::LinkRunner` (vlákno spojení, opakování pokusů)
+  a nad nimi `connection::ControlConnection` a `connection::SessionConnection`
+  ([api/apssh_transport.md](../api/apssh_transport.md), [api/apssh_connection.md](../api/apssh_connection.md)).
+  Místo pro proxy je v kódu připravené dvojí – další adaptér portu `Link`, nebo krok `CONNECT`
+  mezi TCP a TLS – a vybírá se funkcí `LinkOpener`; vrstvy nad transportem se nezmění.
+  Zjištění změny sítě zatím chybí (`reconnectNow()` volá vrstva nad tím).
 - Formát `docs/protocols/apssh-tunnel.md`.
 
 ## A4. L2 – secure (`apssh::secure`, sans-I/O)
@@ -343,6 +367,25 @@ a fuzzing); nic jiného.
   jmenném prostoru aplikace (`apssh.shell`, `chat.messages`, …); standardní SSH kanály
   (`session`, `direct-tcpip`, sftp) zůstávají pro aplikace, které je chtějí.
 - Formát `docs/protocols/apssh-media.md`.
+
+**Stav stavby (první krok M1a).** Komponenta `apssh_ssh` umí `exec` s heslem účtu OS; formát je
+v [`docs/protocols/apssh-ssh.md`](../protocols/apssh-ssh.md). Jak se rozhodly otevřené body:
+
+- **Klíč hostitele SSH** není klíč zařízení (čip se do libssh nezapojuje): cíl má vlastní
+  softwarový klíč Ed25519 v profilu a pošle ho **úvodní výměnou uvnitř apssh obalu** těsně před
+  SSH; volající v SSH přijme jen tento klíč. Důvěru tak dál nese apssh obal, SSH nemá žádné
+  „důvěřuj při prvním použití“ ani `known_hosts`.
+- **`access-end@apssh`** je žádost `subsystem` na kanálu `session` (libssh neumí poslat vlastní
+  globální požadavek), ne globální požadavek SSH.
+- **Povolení** drží cíl jen v paměti (`ssh::AccessControl`); počítadla špatných hesel a blokace
+  ukládá do profilu, aby přežily restart.
+- **Heslo od volajícího** je zpětné volání (`ssh::PasswordProvider`), které knihovna zavolá, jen
+  když cíl heslo chce; `apssh.Credential` a obnova spojení zatím nejsou.
+- libssh je pod LGPL-2.1 a linkuje se **staticky** do programu `apssh` i do sdílené knihovny
+  `apssh` (uživatel to schválil: zdroje jsou veřejné); staví se jen s volbou
+  `ITHACA_LIB_WITH_APSSH_SSH` (výchozí vypnuto). Co se má při šíření přiložit:
+  [api/third_party.md](../api/third_party.md#libssh).
+- Chybí: shell s terminálem, sftp, přesměrování portů, datagramy, schválení relace uživatelem cíle.
 
 ## A6. L4 – identity (`apssh::identity`, sans-I/O)
 
@@ -435,8 +478,13 @@ role téže logiky.
   smazání účtu smaže registr, schránku, obalená tajemství i data na ithaca-drive; logy metadat
   30 dní. Nová registrace téhož e-mailu nahradí rozpracovanou (stará → `expired`); má-li e-mail už
   **aktivní účet**, je to **reset účtu** (R3).
-- **Limity (Redis `INCR` + TTL):** registrace a přidání zařízení 5 za hodinu na IP a 3 za hodinu
-  na e-mail; `compat` a `realms` 60 za minutu na IP; neregistrované řídicí spojení nejvýš 35 minut.
+- **Limity (Redis `INCR` + TTL):** registrace 5 za hodinu na IP a 3 za hodinu na e-mail; přidání
+  zařízení 5 za hodinu na IP (**mez jen podle e-mailu tu není** – cizí člověk by jí zablokoval
+  přidání majiteli účtu; kódy hlídá blokace na dvojici účet × zařízení níže); `compat` a `realms`
+  60 za minutu na IP; neregistrované řídicí spojení nejvýš 35 minut. Zásah meze jde do auditu
+  s polem `limit`, je-li znám realm; jinak do provozního logu (`request_throttled`).
+- **Neodeslaný e-mail:** zařízení dostane `unavailable` s `retry_after`, relay zapíše auditní
+  událost `email_failed`.
 - **2FA:** ověření TOTP v relay (logika z access-manageru: okno ±1 = 30 s, ochrana proti
   opakovanému použití kódu, omezování pokusů). **3 špatné kódy → blokace 15 minut** na danou
   registraci / žádost a na dvojici účet × žádající zařízení (resp. IP u registrace) – **nikdy jen
@@ -462,6 +510,14 @@ role téže logiky.
   vázaný na spojení); uvnitř nohy rovnou apssh obal, který teprve prokáže zařízení. Noha má
   keepalive (kratší než `proxy_read_timeout`).
 - Formát `docs/protocols/apssh-messages.md`, `apssh-registry.md`.
+- **Dělení práce knihovna × relay:** knihovna (`apssh_control`) drží **vše, co je vidět na jednom
+  spojení** – obal relay, kodek zpráv, pořadí kroků, oprávnění podle stavu zařízení, ověření
+  podpisů a seznamu zařízení, zápis událostí do logu. Relay drží **jen stav sdílený mezi
+  spojeními** (účty, seznamy, rozpracované registrace a žádosti, meze, e-maily, TOTP, přítomnost).
+  Automat relay (`ControlServer`) vydává **typované příkazy** („založ registraci“, „ověř kód“,
+  „ulož seznam“) a čeká na **typovaný výsledek**; bez výsledku kroku brány žádná operace
+  neskončí. Popis: [api/apssh_control.md](../api/apssh_control.md); pro Python
+  [api/apssh_python.md](../api/apssh_python.md).
 - **Implementace serverové role** (`apssh-relay`: access-manager, Redis, nginx, nasazení,
   logy, administrace) je v zadání apssh, část S.
 
@@ -531,7 +587,7 @@ client = apssh.Client.open(app="chat",
                            security=apssh.Security.standard())   # vrstvy bezpečnosti volí vývojář
 
 if not client.registered:
-    reg = client.register(email="jindrich@example.org")
+    reg = client.register(email="tomas@firma.cz")
     print("Kód registrace:", reg.code)                # porovnej se stránkou z e-mailu, naskenuj QR
     reg.complete(totp=input("Kód z telefonu: "))      # do 5 minut od potvrzení e-mailu
     print("Kód bezpečnosti:", reg.safety_code)
@@ -557,7 +613,7 @@ auto client = apssh::Client::open({.app = "apssh",
                                   .security = apssh::Security::strict()});
 if (!client) { log(client.error()); return; }        // chyby hodnotou (Result), žádné výjimky
 
-auto conn = client->connect("mac@jindrich");          // schválení a 2FA řeší framework
+auto conn = client->connect("mac@tomas");          // schválení a 2FA řeší framework
 auto shell = conn->openStream("apssh.shell");
 shell->write("ls\n");
 
@@ -664,6 +720,14 @@ zařízení, podpis seznamu, výběr tajemství · L2 obálky a obalení tajemst
 - **Pozor – nahrazení neodvolává:** starý počítač má dál uživatelský klíč (zamčený svým čipem),
   takže umí podepsat vlastní seznam. Bez rotace uživatelského klíče (po MVP) platí: **ztracený
   nebo ukradený počítač = trvalé riziko účtu**, dokud se účet nezaloží znovu (část E).
+- **Stav stavby – odvolání a přejmenování:** knihovna umí vydat novou verzi seznamu **bez**
+  zařízení (`identity::removeDeviceFromList`, `ControlClient::revokeDevice`, fasáda
+  `Device::revoke`, program `apssh revoke`) i s novým jménem (`rename`). Seznam jde relay
+  v novém `hello`; relay ho uloží, rozešle a odvolanému zařízení zavře spojení důvodem
+  `revoked`. Ostatní zařízení pak odvolané neověří (`peer_unknown`). Platí ale stejné „pozor“
+  jako výše: **odvolaný počítač dál zná uživatelský klíč** a uměl by podepsat vlastní vyšší
+  verzi seznamu – odvolání chrání před ztraceným telefonem a před zařízením, které klíč nikdy
+  nedrželo, ne před kompromitovaným počítačem (to řeší až rotace uživatelského klíče).
 - **Ztráta čipu** (vymazání TPM, reset firmware, přeinstalace macOS) = ztráta identity
   i uživatelského klíče na tom počítači; s jediným počítačem = ztráta účtu (obnova je odložená).
   Proto GUI po registraci **důrazně doporučí přidat druhý počítač**. Virtuální stroj bez vTPM
@@ -761,6 +825,45 @@ v LAN · L0 `discovery`.
 | L2 | `ithaca::apssh::secure` (sans-I/O) | obal relay, apssh obal, otisky (SHA-256, 64 hex), obálky, obalení, klíče médií | `crypto` |
 | L1 | `ithaca::apssh::transport` | žebříček cest, WebSocket přes TLS 443 (platný certifikát), řídicí spojení a datové nohy, rámce, keepalive, obnova | `net`, `crypto` (TLS), systémová proxy |
 | L0 | `net`, `crypto`, `discovery`, `ssh`, `config`, `log`, `osauth` | platforma a cizí knihovny za adaptéry; `config` (rozsah uživatele), `log` (`ithaca::log`), `osauth` (ověření hesla účtu OS: Windows `LogonUser`, macOS PAM / Open Directory; info o účtu a verzi OS) | OS, HW, 3rd-party |
+
+**Stav stavby a jména v kódu.** Postavené jsou `crypto` a `net` (L0), transport L1 (WebSocket
+přes TLS, bez proxy), jádro L2, jádro L4 a řídicí spojení L5 (obě role) – jádro L2–L5 bez I/O,
+ověřené proti zlatým vektorům – spojení nad sítí (`apssh_connection`), **první podoba fasády L6**
+(`apssh_profile`, `apssh_device`: profil na disku, registrace, přidání zařízení, seznam,
+přejmenování a odvolání, relace jako proud bajtů) a nad tím vším ploché C API se sdílenou
+knihovnou a balíčkem Pythonu. Fasáda zatím nemá bezpečnostní profily, žádosti s politikou,
+kontakty, zprávy ani službu na pozadí (A8); třídy z tabulky A8.3 jsou cíl, dnešní rozhraní je
+`device::Device` / `apssh.Device`. Jmenný prostor odpovídá tabulce (`ithaca::apssh::secure`,
+`ithaca::apssh::identity`); komponenty a cíle CMake mají kvůli lintu vrstev plochá jména:
+
+| Komponenta (lint, cíl `ithaca::…`) | Jmenný prostor | Co obsahuje | Stránka |
+|---|---|---|---|
+| `apssh_codec` | `ithaca::apssh::codec` | přísné deterministické CBOR, hex, UTF-8 (společné pro L2, L4, L5) | [api/apssh_codec.md](../api/apssh_codec.md) |
+| `apssh_events` | `ithaca::apssh::events` | katalog a kodér událostí logu, zápis do `ithaca::log` | [api/apssh_events.md](../api/apssh_events.md) |
+| `apssh_secure` | `ithaca::apssh::secure` | L2: obal relay, apssh obal, rámce, otisky, obalení tajemství | [api/apssh_secure.md](../api/apssh_secure.md) |
+| `apssh_identity` | `ithaca::apssh::identity` | L4: seznam zařízení, pravidla přijetí, nová verze seznamu | [api/apssh_identity.md](../api/apssh_identity.md) |
+| `apssh_control` | `ithaca::apssh::control` | L5: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky), relace mezi zařízeními `DeviceSession` | [api/apssh_control.md](../api/apssh_control.md) |
+| `net` | `ithaca::net` | L0: sokety TCP (Winsock, BSD sokety), čekání s budíkem | [api/net.md](../api/net.md) |
+| `apssh_transport` | `ithaca::apssh::transport` | L1: port `Link`, klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner`, adresa relay | [api/apssh_transport.md](../api/apssh_transport.md) |
+| `apssh_connection` | `ithaca::apssh::connection` | L1 + L5 dohromady: `fetchCompat`, řídicí spojení `ControlConnection` (vlákno, fronta událostí, obnova po výpadku), relace nad datovou nohou `SessionConnection` | [api/apssh_connection.md](../api/apssh_connection.md) |
+| `osauth` | `ithaca::osauth` | L0: port `PasswordVerifier` – ověření hesla účtu procesu (Windows `LogonUserW`, Linux a macOS PAM), testovací ověřovač | [api/osauth.md](../api/osauth.md) |
+| `apssh_ssh` | `ithaca::apssh::ssh` | L3 (jen s `ITHACA_LIB_WITH_APSSH_SSH`): server a klient SSH nad proudem bajtů (libssh), klíč hostitele z úvodní výměny, povolení a počítání pokusů, `exec` | [api/apssh_ssh.md](../api/apssh_ssh.md) |
+| `apssh_access` | `ithaca::apssh::access` | L6 (jen s `ITHACA_LIB_WITH_APSSH_SSH`): služba cíle `AccessService` (klíč hostitele a pokusy v profilu) a spojení volajícího `RemoteConnection` / `exec` nad fasádou | [api/apssh_access.md](../api/apssh_access.md) |
+| `apssh_profile` | `ithaca::apssh::profile` | L6: profil zařízení na disku – identita, nastavení, účet, připnutý klíč služby, zámek | [api/apssh_profile.md](../api/apssh_profile.md) |
+| `apssh_device` | `ithaca::apssh::device` | L6: fasáda `Device` (profil + řídicí spojení + relace, události frontou) a relace `Session`; nad ní program `apssh` | [api/apssh_device.md](../api/apssh_device.md) |
+| `apssh_c` | – (C, `apssh_*`) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`) | [api/apssh_c.md](../api/apssh_c.md) |
+| `apssh-python` | balíček `apssh` | Python nad C API (cffi): `apssh.Device` (fasáda), `apssh.core`, `apssh.server` | [api/apssh_python.md](../api/apssh_python.md) |
+
+L2 na L4 nezávisí: co apssh obal potřebuje od seznamu zařízení, říká port `secure::DeviceListPort`,
+který implementuje `identity::DeviceListKeeper`. Z L2 zatím chybí obálky zpráv a klíče médií, z L4
+kontakty, tajemství a místní identity (ukládání účtu a seznamu dělá profil L6), z L5 schránka
+zpráv.
+Relaci mezi zařízeními nad datovou nohou (token nohy, apssh obal, šifrovaný proud, zavírací rámec)
+dává `control::DeviceSession`, v C API `apssh_session_*` a v Pythonu `apssh.core.DeviceSession`;
+nad skutečnou nohou ji vede `connection::SessionConnection` (`apssh_session_connection_*`,
+`apssh.core.SessionConnection`). Z L1 chybí cesta přes proxy (M1b) a přímá cesta (M1c). Z L3 je
+postavený první krok M1a – `exec` s heslem účtu OS a povolením (A5, „Stav stavby“); shell, přenos
+souborů a datagramy chybí.
 
 Aplikační komponenty (`ithaca-lib`, ale **mimo** `ithaca::apssh`): `bridge`, `screen`, `video`,
 `input`, `clipboard`, `audio` (most, B3); `term`, `process`, `desktop`, `fsmount`, `clouddrive`,

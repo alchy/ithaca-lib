@@ -6,60 +6,115 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_examples["examples"]
-        n_examples_hello_3d_main_cpp["<b>main.cpp</b><br/>HeadMesh<br/>surface()<br/>build()<br/>deform()<br/>checkerTexture()<br/>Anchor<br/>stereoPath()<br/>Hello3dApp<br/>… +7"]:::c11
-        n_examples_hello_gui_main_cpp["<b>main.cpp</b><br/>RunReport<br/>SimpleParamSet<br/>indexOf()<br/>set()<br/>valueName()<br/>add()<br/>makeStepImage()<br/>HelloHooks<br/>… +14"]:::c11
-        n_examples_hello_steps_count_step_cpp["<b>count_step.cpp</b><br/>CountService<br/>onStart()<br/>step()<br/>makeArtifact()<br/>CountStep<br/>open()<br/>close()<br/>runHeadless()<br/>… +1"]:::c11
-        n_examples_hello_steps_main_cpp["<b>main.cpp</b><br/>runLive()<br/>count_args()<br/>session()<br/>main()<br/>args()"]:::c11
-        n_examples_hello_steps_report_step_cpp["<b>report_step.cpp</b><br/>ReportStep<br/>open()<br/>runHeadless()<br/>compute()<br/>install_report()"]:::c11
-        n_examples_hello_steps_steps_h["<b>steps.h</b><br/>install_count()<br/>install_report()"]:::c11
-        n_examples_ithaca_artifact_main_cpp["<b>main.cpp</b><br/>main()<br/>args()"]:::c11
+        n_examples_apssh_probe_main_cpp["<b>main.cpp</b><br/>usage()<br/>printEvent()<br/>main()"]:::c41
+        n_examples_apssh_main_cpp["<b>main.cpp</b><br/>registerCzech()<br/>useLanguage()<br/>environmentValue()<br/>Arguments<br/>usage()<br/>formatted()<br/>out()<br/>parseNumber()<br/>… +47"]:::c41
+        n_examples_hello_3d_main_cpp["<b>main.cpp</b><br/>HeadMesh<br/>surface()<br/>build()<br/>deform()<br/>checkerTexture()<br/>Anchor<br/>stereoPath()<br/>Hello3dApp<br/>… +7"]:::c41
+        n_examples_hello_gui_main_cpp["<b>main.cpp</b><br/>RunReport<br/>SimpleParamSet<br/>indexOf()<br/>set()<br/>valueName()<br/>add()<br/>makeStepImage()<br/>HelloHooks<br/>… +14"]:::c41
+        n_examples_hello_steps_count_step_cpp["<b>count_step.cpp</b><br/>CountService<br/>onStart()<br/>step()<br/>makeArtifact()<br/>CountStep<br/>open()<br/>close()<br/>runHeadless()<br/>… +1"]:::c41
+        n_examples_hello_steps_main_cpp["<b>main.cpp</b><br/>runLive()<br/>count_args()<br/>session()<br/>main()<br/>args()"]:::c41
+        n_examples_hello_steps_report_step_cpp["<b>report_step.cpp</b><br/>ReportStep<br/>open()<br/>runHeadless()<br/>compute()<br/>install_report()"]:::c41
+        n_examples_hello_steps_steps_h["<b>steps.h</b><br/>install_count()<br/>install_report()"]:::c41
+        n_examples_ithaca_artifact_main_cpp["<b>main.cpp</b><br/>main()<br/>args()"]:::c41
+    end
+    subgraph n_sg_apssh_access["apssh_access"]
+        n_include_ithaca_apssh_access_remote_access_h["remote_access.h"]:::c3
+    end
+    subgraph n_sg_apssh_connection["apssh_connection"]
+        n_include_ithaca_apssh_connection_compat_h["compat.h"]:::c8
+        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c8
+    end
+    subgraph n_sg_apssh_device["apssh_device"]
+        n_include_ithaca_apssh_device_device_h["device.h"]:::c12
+    end
+    subgraph n_sg_apssh_identity["apssh_identity"]
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c16
+    end
+    subgraph n_sg_apssh_local_ui["apssh_local_ui"]
+        n_include_ithaca_apssh_local_ui_local_service_h["local_service.h"]:::c18
+        n_include_ithaca_apssh_local_ui_local_ui_h["local_ui.h"]:::c18
+    end
+    subgraph n_sg_apssh_secure["apssh_secure"]
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
+    end
+    subgraph n_sg_apssh_transport["apssh_transport"]
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c26
     end
     subgraph n_sg_artifact["artifact"]
-        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c0
-        n_include_ithaca_artifact_inspect_h["inspect.h"]:::c0
-        n_include_ithaca_artifact_watcher_h["watcher.h"]:::c0
+        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c28
+        n_include_ithaca_artifact_inspect_h["inspect.h"]:::c28
+        n_include_ithaca_artifact_watcher_h["watcher.h"]:::c28
+    end
+    subgraph n_sg_core["core"]
+        n_include_ithaca_core_result_h["result.h"]:::c37
+    end
+    subgraph n_sg_crypto["crypto"]
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c39
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c39
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c39
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c12
-        n_include_ithaca_gui_images_h["images.h"]:::c12
+        n_include_ithaca_gui_app_h["app.h"]:::c42
+        n_include_ithaca_gui_images_h["images.h"]:::c42
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c14
-        n_include_ithaca_hooks_params_h["params.h"]:::c14
-        n_include_ithaca_hooks_state_h["state.h"]:::c14
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c44
+        n_include_ithaca_hooks_params_h["params.h"]:::c44
+        n_include_ithaca_hooks_state_h["state.h"]:::c44
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c16
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c16
+        n_include_ithaca_io_image_h["image.h"]:::c46
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c46
+    end
+    subgraph n_sg_log["log"]
+        n_include_ithaca_log_log_h["log.h"]:::c48
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c32
-        n_include_ithaca_tasks_service_h["service.h"]:::c32
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c66
+        n_include_ithaca_tasks_service_h["service.h"]:::c66
+    end
+    subgraph n_sg_util["util"]
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c73
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_format_h["format.h"]:::c41
-        n_include_ithaca_view_grid_h["grid.h"]:::c41
-        n_include_ithaca_view_ui_h["ui.h"]:::c41
+        n_include_ithaca_view_format_h["format.h"]:::c75
+        n_include_ithaca_view_grid_h["grid.h"]:::c75
+        n_include_ithaca_view_ui_h["ui.h"]:::c75
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_sample_page_h["sample_page.h"]:::c42
+        n_tests_view_sample_page_h["sample_page.h"]:::c76
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c43
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c77
     end
     subgraph n_sg_view3d_core["view3d_core"]
-        n_include_ithaca_view3d_camera_h["camera.h"]:::c45
-        n_include_ithaca_view3d_picking_h["picking.h"]:::c45
-        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c45
+        n_include_ithaca_view3d_camera_h["camera.h"]:::c79
+        n_include_ithaca_view3d_picking_h["picking.h"]:::c79
+        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c79
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c47
-        n_include_ithaca_workflow_cli_h["cli.h"]:::c47
-        n_include_ithaca_workflow_registry_h["registry.h"]:::c47
-        n_include_ithaca_workflow_session_h["session.h"]:::c47
-        n_include_ithaca_workflow_state_h["state.h"]:::c47
-        n_include_ithaca_workflow_step_h["step.h"]:::c47
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c81
+        n_include_ithaca_workflow_cli_h["cli.h"]:::c81
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c81
+        n_include_ithaca_workflow_session_h["session.h"]:::c81
+        n_include_ithaca_workflow_state_h["state.h"]:::c81
+        n_include_ithaca_workflow_step_h["step.h"]:::c81
     end
+    n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_connection_compat_h
+    n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_connection_control_connection_h
+    n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
+    n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_transport_relay_address_h
+    n_examples_apssh_probe_main_cpp --> n_include_ithaca_crypto_software_device_keys_h
+    n_examples_apssh_probe_main_cpp --> n_include_ithaca_log_log_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_apssh_access_remote_access_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_device_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_apssh_identity_device_list_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_apssh_local_ui_local_service_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_apssh_local_ui_local_ui_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_core_result_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_crypto_secret_bytes_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_crypto_tls_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_util_i18n_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_app_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_images_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_io_image_h
@@ -150,11 +205,47 @@ flowchart LR
     classDef c47 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef c48 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c49 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c50 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c51 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c52 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c53 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c54 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c55 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c56 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c57 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c58 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c59 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c60 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c61 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c62 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c63 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c64 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c65 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c66 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c67 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c68 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c69 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c70 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c71 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c72 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c73 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c74 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c75 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `examples/apssh-probe/main.cpp` | Ukazka apssh-probe: zkouska ziveho relay - dotaz compat a ridici spojeni noveho (neregistrovaneho) zarizeni az po vyrizene hello, cele pres zasobnik knihovny. | log, crypto, apssh_secure, apssh_transport, apssh_connection | main | `usage()`, `printEvent()`, `main()` |
+| `examples/apssh/main.cpp` | Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim, naslouchani (echo), prikaz na jinem zarizeni (exec) a webove rozhrani (gui). | core, util, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access, apssh_local_ui | main | `registerCzech()`, `useLanguage()`, `environmentValue()`, `Arguments`, `usage()`, `formatted()`, `out()`, `parseNumber()`, `parseArguments()`, `readLine()`, `readPassword()`, `confirm()`, `hexOf()`, `printCode()`, `report()`, `exitCodeOf()`, `linkText()`, `T()`, `openBrowser()`, `wide()`, `Program`, `open()`, `connect()`, `pump()`, `findDevice()`, `requireAccount()`, `status()`, `registerAccount()`, `deviceAdd()`, `approve()`, `devices()`, `changeList()`, `connectTo()`, `listen()`, `exec()`, `gui()`, `resetAccount()`, `forgetServiceKey()`, `printDevices()`, `Program::status()`, `Program::registerAccount()`, `Program::deviceAdd()`, `Program::approve()`, `Program::devices()`, `Program::changeList()`, `patternBytes()`, `data()`, `Program::connectTo()`, `echoSession()`, `Program::listen()`, `Program::exec()`, `Program::gui()`, `Program::resetAccount()`, `Program::forgetServiceKey()`, `main()` |
 | `examples/hello-3d/main.cpp` | Ukazka hello-3d: procedurni "hlava" (elipsoid s UV sachovnici po rozich), dratovy prekryv, kotvy tazene po povrchu, po ose a v rovine, jedno oko nebo split-screen stereo s parametry. | gui, view, view3d, view3d_core, io | gui | `HeadMesh`, `surface()`, `build()`, `deform()`, `checkerTexture()`, `Anchor`, `stereoPath()`, `Hello3dApp`, `Hello3dApp()`, `onFrameBegin()`, `draw()`, `style()`, `drawControls()`, `drawScene()`, `main()` |
 | `examples/hello-gui/main.cpp` | Ukazka hello-gui: ukazkova stranka (view::Ui) ve skutecnem okne, uloha na pozadi a obrazek menici se z pracovniho vlakna. | gui, view, hooks, tasks, io, view-tests | gui | `RunReport`, `SimpleParamSet`, `indexOf()`, `set()`, `valueName()`, `add()`, `makeStepImage()`, `HelloHooks`, `advance()`, `startExport()`, `HelloApp`, `onFrameBegin()`, `draw()`, `addLog()`, `drawMenu()`, `drawLog()`, `drawKeys()`, `drawList()`, `quitRequested()`, `onShutdown()`, `LogEntry`, `main()` |
 | `examples/hello-steps/count_step.cpp` | Ukazka hello-steps, modul "count": sluzba pocita na pozadi, prubezne zapisuje artefakt a po preruseni navaze. | workflow, tasks, artifact | any | `CountService`, `onStart()`, `step()`, `makeArtifact()`, `CountStep`, `open()`, `close()`, `runHeadless()`, `install_count()` |

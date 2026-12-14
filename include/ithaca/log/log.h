@@ -35,6 +35,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -149,6 +150,14 @@ public:
     // Totez s va_list. Vlakno a chyby jako log().
     void vlog(const char* component, Severity severity, const char* format, va_list args);
 
+    // Zaloguje HOTOVOU zpravu libovolne delky BEZ orezu a bez formatovani (zadne znacky printf):
+    // konzole, soubor i odberatele dostanou zpravu celou. Pro strojove zaznamy, ktere se oriznout
+    // nesmeji (napr. JSON udalosti protokolu apssh). Zprava ma byt jeden radek bez znaku konce
+    // radku a bez nuloveho bajtu (jinak se rozbije format radku; logger to nekontroluje).
+    // Cerna skrinka ma zaznamy pevne delky: ulozi jen prvnich kMessageMax - 1 bajtu.
+    // Vlakno: libovolne KROME real-time (zamyka, zapisuje, alokuje). Chybu nehlasi.
+    void logFull(const char* component, Severity severity, std::string_view message);
+
     // ---- Zapis z real-time vlaken -------------------------------------------------------------
 
     // Ulozi zpravu do bezzamkove fronty; na vystup ji prenese flush vlakno nebo flushRtNow().
@@ -238,6 +247,7 @@ private:
     bool shouldLog(const char* component, Severity severity) const noexcept;
     void recordBlackBox(const char* component, Severity severity, const char* message, uint64_t timestamp_us);
     void writeLine(const char* component, Severity severity, const char* message, uint64_t timestamp_us);
+    void writeFullLine(const char* component, Severity severity, std::string_view message, uint64_t timestamp_us);
     void rotateFileLocked();
     void deliverToSubscribers(const LogEntry* entries, int count);
     void formatClock(uint64_t timestamp_us, char* out, size_t out_size) const noexcept;

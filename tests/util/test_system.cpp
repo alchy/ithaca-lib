@@ -115,10 +115,12 @@ TEST_CASE("enableRealtimeAudio: neplatne parametry hlasi Failed, nulovy ukazatel
         util::RtAudioParams bad;
         bad.sample_rate = 0;
         bad.block_size = 0;
-        int error = 0;
 #if defined(__APPLE__)
+        int error = 0;
         CHECK(util::enableRealtimeAudio(bad, &error) == util::RtAudioStatus::Failed);
         CHECK(error != 0);
+#else
+        (void)util::enableRealtimeAudio(bad, nullptr);   // mimo macOS se jen overi, ze volani nespadne
 #endif
         util::RtAudioParams good;
         (void)util::enableRealtimeAudio(good, nullptr);

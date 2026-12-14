@@ -153,7 +153,11 @@ struct Process::Impl {
     std::atomic<bool>  terminate_requested{false};
     std::mutex         job_mutex;            // chrani job pri terminate() z jineho vlakna
 
+    bool               raw = false;          // pumpBytes(): vystup jde jako surove bajty do byte_sink
+    IByteSink*         byte_sink = nullptr;  // plati jen behem pumpBytes()
+
     void emit(std::string_view line, bool is_stderr, ILineSink* sink) {
+        if (raw) return;                     // v rezimu bajtu radky nevznikaji
         log.line(line, is_stderr);
         if (!sink) return;
         if (is_stderr) sink->onStderrLine(line);
@@ -177,6 +181,14 @@ struct Process::Impl {
             const DWORD wanted = (std::min)(available, static_cast<DWORD>(sizeof buffer));
             if (!ReadFile(pipe, buffer, wanted, &count, nullptr) || count == 0) break;
             any = true;
+            if (raw) {
+                if (byte_sink != nullptr) {
+                    const std::span<const uint8_t> bytes(reinterpret_cast<const uint8_t*>(buffer), count);
+                    if (is_stderr) byte_sink->onStderrBytes(bytes);
+                    else byte_sink->onStdoutBytes(bytes);
+                }
+                continue;
+            }
             lines.append(buffer, count, [&](std::string_view line) { emit(line, is_stderr, sink); });
         }
         return any;
@@ -342,11 +354,24 @@ bool Process::pump(ILineSink* sink, int timeout_ms) {
     return true;
 }
 
-Status Process::writeLine(std::string_view line) {
+bool Process::pumpBytes(IByteSink* sink, int timeout_ms) {
     Impl& impl = *impl_;
-    if (impl.in_write == nullptr) return makeError(ErrorCode::InvalidArgument, "process stdin is not open");
+    impl.raw = true;
+    impl.byte_sink = sink;
+    const bool more = pump(nullptr, timeout_ms);
+    impl_->byte_sink = nullptr;
+    return more;
+}
+
+Status Process::writeLine(std::string_view line) {
     std::string data(line);
     data.push_back('\n');
+    return write(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(data.data()), data.size()));
+}
+
+Status Process::write(std::span<const uint8_t> data) {
+    Impl& impl = *impl_;
+    if (impl.in_write == nullptr) return makeError(ErrorCode::InvalidArgument, "process stdin is not open");
     size_t written = 0;
     const int64_t deadline = nowMs() + kWriteTimeoutMs;
     while (written < data.size()) {

@@ -74,6 +74,43 @@ class CodemapTest(unittest.TestCase):
     def test_indented_example_is_not_a_header(self):
         self.assertEqual(codemap.parse_header(["    @component gui", "text"]), {})
 
+    def test_script_reference_with_a_path_does_not_match_a_same_named_file(self):
+        write(self.root, "relay/server.py", '"""\n@component relay\n@purpose Server.\n@depends -\n"""\n')
+        write(self.root, "other/server.py", '"""\n@component other\n@purpose Jiny server.\n@depends -\n"""\n')
+        write(self.root, "run.sh", '# @component wrappers\n# @purpose Spusteni.\n# @depends relay\npython3 "$ROOT/relay/server.py"\n')
+        errors, _ = codemap.lint(self.root, 2, EXCLUDE, {})
+        self.assertEqual(errors, [])
+        # Jen jmeno souboru (bez cesty) dal odkazuje na vsechny soubory toho jmena.
+        write(self.root, "run.sh", '# @component wrappers\n# @purpose Spusteni.\n# @depends relay\ncd relay && python3 server.py\n')
+        errors, _ = codemap.lint(self.root, 2, EXCLUDE, {})
+        self.assertTrue(any("other" in error for error in errors), errors)
+
+    def test_order_does_not_depend_on_the_platform(self):
+        # Velke pismeno pred malym (poradi podle textu cesty), stejne na Windows i na Linuxu.
+        write(self.root, "src/core/Zeta.h", "// @component core\n// @purpose Z.\n// @depends -\n")
+        write(self.root, "src/core/alpha.h", "// @component core\n// @purpose A.\n// @depends -\n")
+        files = [f.as_posix() for f in codemap.scan_files(self.root, EXCLUDE)]
+        self.assertEqual(files, ["src/core/Zeta.h", "src/core/alpha.h", "src/core/log.h", "src/gui/window.cpp"])
+        table = codemap.generate(self.root, "test", 2, EXCLUDE)["core.md"]
+        self.assertLess(table.index("src/core/Zeta.h"), table.index("src/core/alpha.h"))
+        self.assertNotIn("\\", "".join(codemap.generate(self.root, "test", 2, EXCLUDE).values()))
+
+    def test_check_ignores_line_endings_and_folder_name(self):
+        out = self.root / "docs" / "code-map"
+        out.mkdir(parents=True)
+        outputs = codemap.generate(self.root, "knihovna", 2, EXCLUDE)
+        for name, content in outputs.items():
+            (out / name).write_bytes(content.replace("\n", "\r\n").encode("utf-8"))   # pracovni kopie s CRLF
+        self.assertEqual(codemap.stale_outputs(out, outputs), [])
+        # Nadpis se bere z ulozene mapy, ne ze jmena slozky (ta se na kazdem stroji jmenuje jinak).
+        self.assertEqual(codemap.stored_title(out), "knihovna")
+        again = codemap.generate(self.root, codemap.stored_title(out) or self.root.name, 2, EXCLUDE)
+        self.assertEqual(codemap.stale_outputs(out, again), [])
+        (out / "gui.md").write_bytes(b"jiny obsah\n")
+        (out / "stara.md").write_bytes(b"x\n")
+        self.assertEqual(codemap.stale_outputs(out, outputs), ["gui.md", "stara.md"])
+        self.assertIsNone(codemap.stored_title(self.root / "neni"))
+
 
 if __name__ == "__main__":
     unittest.main()

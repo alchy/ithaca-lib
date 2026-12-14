@@ -1,0 +1,266 @@
+// @component apssh_events
+// @purpose   Implementace koderu udalosti logu apssh nad generovanou tabulkou katalogu.
+// @depends   apssh_codec
+// @thread    any
+#include <ithaca/apssh/events/event.h>
+
+#include <ithaca/apssh/codec/text.h>
+
+#include <cstdio>
+
+namespace ithaca::apssh::events {
+
+namespace {
+
+struct EnumRow {
+    const char*        name;
+    const char* const* values;
+    size_t             value_count;
+};
+
+struct FieldRow {
+    const char* name;
+    FieldType   type;
+    int         enum_index;   // index do kEnumRows; -1, kdyz pole neni vycet
+};
+
+struct EventRow {
+    const char*     name;
+    log::Severity   severity;
+    const char*     channel;
+    const FieldRow* fields;
+    size_t          field_count;
+};
+
+#include "event_catalog_table.inc"
+
+static_assert(sizeof(kEventRows) / sizeof(kEventRows[0]) == kEventCount, "tabulka katalogu a EventId se rozesly");
+
+// Tabulka EventInfo pro verejne dotazy (stejne poradi jako kEventRows).
+struct InfoTable {
+    EventInfo rows[kEventCount];
+    constexpr InfoTable() : rows() {
+        for (size_t i = 0; i < kEventCount; ++i) {
+            rows[i].id = static_cast<EventId>(i);
+            rows[i].name = kEventRows[i].name;
+            rows[i].severity = kEventRows[i].severity;
+            rows[i].channel = kEventRows[i].channel;
+            rows[i].field_count = kEventRows[i].field_count;
+        }
+    }
+};
+constexpr InfoTable kInfoTable{};
+
+const EventRow* eventRow(EventId id) noexcept {
+    const size_t index = static_cast<size_t>(id);
+    return index < kEventCount ? &kEventRows[index] : nullptr;
+}
+
+// Text JSON v uvozovkach podle pravidel katalogu (kap. 2).
+void appendJsonText(std::string& out, std::string_view text) {
+    out.push_back('"');
+    for (const char c : text) {
+        switch (c) {
+            case '"':  out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (static_cast<unsigned char>(c) < 0x20) {
+                    char escaped[8];
+                    std::snprintf(escaped, sizeof(escaped), "\\u%04x", static_cast<unsigned>(static_cast<unsigned char>(c)));
+                    out += escaped;
+                } else {
+                    out.push_back(c);   // vcetne U+007F a znaku mimo ASCII (UTF-8 primo)
+                }
+        }
+    }
+    out.push_back('"');
+}
+
+Error fieldError(const EventRow& event, const FieldRow& field, const char* what) {
+    return makeError(ErrorCode::InvalidArgument,
+                     std::string("log event ") + event.name + ", field " + field.name + ": " + what);
+}
+
+// Prida hodnotu pole; vraci chybu, kdyz hodnota nesedi s katalogem.
+Status appendFieldValue(std::string& out, const EventRow& event, const FieldRow& row, const Field& field) {
+    switch (row.type) {
+        case FieldType::Text: {
+            if (field.kind() != Field::Kind::Text) return fieldError(event, row, "expected text");
+            const std::string& text = field.textValue();
+            if (!codec::isValidUtf8(text)) return fieldError(event, row, "text is not valid UTF-8");
+            appendJsonText(out, std::string_view(text).substr(0, codec::utf8PrefixSize(text, kEventTextMaxCodePoints)));
+            return okStatus();
+        }
+        case FieldType::Enum: {
+            if (field.kind() != Field::Kind::Text) return fieldError(event, row, "expected an enum value (text)");
+            const EnumRow& values = kEnumRows[static_cast<size_t>(row.enum_index)];
+            for (size_t i = 0; i < values.value_count; ++i) {
+                if (field.textValue() == values.values[i]) {
+                    appendJsonText(out, field.textValue());
+                    return okStatus();
+                }
+            }
+            return fieldError(event, row, "value is not in the enum");
+        }
+        case FieldType::Integer:
+        case FieldType::Seconds:
+            if (field.kind() != Field::Kind::Integer) return fieldError(event, row, "expected an integer");
+            out += std::to_string(field.integerValue());
+            return okStatus();
+        case FieldType::Boolean:
+            if (field.kind() != Field::Kind::Boolean) return fieldError(event, row, "expected a boolean");
+            out += field.booleanValue() ? "true" : "false";
+            return okStatus();
+        case FieldType::Id16:
+        case FieldType::Id32:
+        case FieldType::Fingerprint: {
+            if (field.kind() != Field::Kind::Bytes) return fieldError(event, row, "expected bytes");
+            const std::string& raw = field.textValue();
+            const size_t expected = row.type == FieldType::Id16 ? 16 : 32;
+            if (!raw.empty() && raw.size() != expected) return fieldError(event, row, "wrong number of bytes");
+            out.push_back('"');
+            out += codec::toHexUpper(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(raw.data()), raw.size()));
+            out.push_back('"');
+            return okStatus();
+        }
+    }
+    return fieldError(event, row, "unknown field type");
+}
+
+char lowerAscii(char c) noexcept { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
+
+}  // namespace
+
+const EventInfo* eventInfo(EventId id) noexcept {
+    const size_t index = static_cast<size_t>(id);
+    return index < kEventCount ? &kInfoTable.rows[index] : nullptr;
+}
+
+const EventInfo* findEvent(std::string_view name) noexcept {
+    for (size_t i = 0; i < kEventCount; ++i) {
+        if (name == kEventRows[i].name) return &kInfoTable.rows[i];
+    }
+    return nullptr;
+}
+
+Result<FieldInfo> eventField(EventId id, size_t index) {
+    const EventRow* event = eventRow(id);
+    if (event == nullptr || index >= event->field_count) {
+        return makeError(ErrorCode::InvalidArgument, "log event or field index is outside the catalog");
+    }
+    const FieldRow& row = event->fields[index];
+    FieldInfo info;
+    info.name = row.name;
+    info.type = row.type;
+    if (row.enum_index >= 0) {
+        const EnumRow& values = kEnumRows[static_cast<size_t>(row.enum_index)];
+        info.enum_name = values.name;
+        info.enum_values = values.values;
+        info.enum_value_count = values.value_count;
+    }
+    return info;
+}
+
+Field Field::text(std::string_view value) {
+    Field field;
+    field.kind_ = Kind::Text;
+    field.text_.assign(value.data(), value.size());
+    return field;
+}
+
+Field Field::integer(uint64_t value) {
+    Field field;
+    field.kind_ = Kind::Integer;
+    field.number_ = value;
+    return field;
+}
+
+Field Field::boolean(bool value) {
+    Field field;
+    field.kind_ = Kind::Boolean;
+    field.number_ = value ? 1 : 0;
+    return field;
+}
+
+Field Field::bytes(std::span<const uint8_t> value) {
+    Field field;
+    field.kind_ = Kind::Bytes;
+    field.text_.assign(reinterpret_cast<const char*>(value.data()), value.size());
+    return field;
+}
+
+Result<std::string> encodeEvent(EventId id, std::span<const Field> fields) {
+    const EventRow* event = eventRow(id);
+    if (event == nullptr) return makeError(ErrorCode::InvalidArgument, "log event is outside the catalog");
+    if (fields.size() != event->field_count) {
+        return makeError(ErrorCode::InvalidArgument, std::string("log event ") + event->name + ": expected " +
+                                                         std::to_string(event->field_count) + " fields, got " +
+                                                         std::to_string(fields.size()));
+    }
+    std::string message = "{\"event\":";
+    appendJsonText(message, event->name);
+    for (size_t i = 0; i < fields.size(); ++i) {
+        message.push_back(',');
+        appendJsonText(message, event->fields[i].name);
+        message.push_back(':');
+        const Status status = appendFieldValue(message, *event, event->fields[i], fields[i]);
+        if (!status.ok()) return status;
+    }
+    message.push_back('}');
+    return message;
+}
+
+Result<std::string> encodeEvent(EventId id, std::initializer_list<Field> fields) {
+    return encodeEvent(id, std::span<const Field>(fields.begin(), fields.size()));
+}
+
+Status writeEvent(log::Logger& logger, EventId id, std::span<const Field> fields) {
+    const Result<std::string> message = encodeEvent(id, fields);
+    if (!message.ok()) return message.error();
+    const EventRow* event = eventRow(id);
+    logger.logFull(event->channel, event->severity, message.value());
+    return okStatus();
+}
+
+Status writeEvent(log::Logger& logger, EventId id, std::initializer_list<Field> fields) {
+    return writeEvent(logger, id, std::span<const Field>(fields.begin(), fields.size()));
+}
+
+std::string emailHint(std::string_view email) {
+    const size_t at = email.find('@');
+    const std::string_view local = email.substr(0, at);
+    const std::string_view domain = at == std::string_view::npos ? std::string_view() : email.substr(at + 1);
+    std::string hint;
+    // Prvni znak muze byt vicebajtovy znak UTF-8: vezme se cely.
+    const size_t first_size = codec::utf8PrefixSize(local, 1);
+    for (const char c : local.substr(0, first_size)) hint.push_back(lowerAscii(c));
+    hint += "***@";
+    for (const char c : domain) hint.push_back(lowerAscii(c));
+    return hint;
+}
+
+Result<std::string> relayLine(const log::LogEntry& entry) {
+    static constexpr std::string_view kMessageStart = "{\"event\":";
+    if (entry.message.compare(0, kMessageStart.size(), kMessageStart) != 0) {
+        return makeError(ErrorCode::InvalidArgument, "log entry is not an apssh event message");
+    }
+    std::string level = log::severity_to_string(entry.sev);
+    for (char& c : level) c = lowerAscii(c);
+    const long long milliseconds = entry.timestamp_us >= 0 ? entry.timestamp_us / 1000 : 0;
+
+    std::string line = "{\"time\":" + std::to_string(milliseconds) + ",\"level\":";
+    appendJsonText(line, level);
+    line += ",\"component\":";
+    appendJsonText(line, entry.topic);
+    line.push_back(',');
+    line.append(entry.message, 1, std::string::npos);
+    line.push_back('\n');
+    return line;
+}
+
+}  // namespace ithaca::apssh::events

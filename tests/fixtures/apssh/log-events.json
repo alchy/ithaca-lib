@@ -98,7 +98,9 @@
       "peer_unknown",
       "list_fork",
       "list_rejected",
-      "closed"
+      "list_state_invalid",
+      "closed",
+      "timeout"
     ],
     "device_class": [
       "computer",
@@ -206,8 +208,19 @@
       "registration_address",
       "registration_email",
       "device_add_address",
-      "device_add_email",
       "totp"
+    ],
+    "audit_limit": [
+      "",
+      "registration_address",
+      "registration_email",
+      "device_add_address",
+      "totp"
+    ],
+    "email_kind": [
+      "registration",
+      "account_reset",
+      "device_added"
     ],
     "audit_register_step": [
       "register",
@@ -477,6 +490,33 @@
         {
           "name": "reason",
           "type": "enum:handshake_failure"
+        }
+      ]
+    },
+    {
+      "event": "e2e_closed",
+      "level": "INFO",
+      "channel": "apssh.secure",
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "id16"
+        },
+        {
+          "name": "role",
+          "type": "enum:handshake_role"
+        },
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "reason",
+          "type": "enum:close_reason"
+        },
+        {
+          "name": "clean",
+          "type": "boolean"
         }
       ]
     },
@@ -1649,6 +1689,10 @@
         {
           "name": "email_hint",
           "type": "text"
+        },
+        {
+          "name": "limit",
+          "type": "enum:audit_limit"
         }
       ]
     },
@@ -1762,6 +1806,10 @@
         {
           "name": "email_hint",
           "type": "text"
+        },
+        {
+          "name": "limit",
+          "type": "enum:audit_limit"
         }
       ]
     },
@@ -1973,6 +2021,84 @@
         {
           "name": "reason",
           "type": "enum:close_reason"
+        },
+        {
+          "name": "bytes_to_target",
+          "type": "integer"
+        },
+        {
+          "name": "bytes_to_caller",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "email_failed",
+      "level": "WARNING",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "email_kind",
+          "type": "enum:email_kind"
+        },
+        {
+          "name": "email_hint",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "event": "admin_created",
+      "level": "INFO",
+      "channel": "apssh.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
         }
       ]
     },
@@ -2066,6 +2192,10 @@
         {
           "name": "outcome",
           "type": "enum:outcome"
+        },
+        {
+          "name": "target_realm",
+          "type": "text"
         },
         {
           "name": "setting",
@@ -2168,6 +2298,11 @@
       "channel": "apssh.secure",
       "level": "WARNING",
       "message": "{\"event\":\"e2e_handshake_failed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"init\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"signature_invalid\"}"
+    },
+    {
+      "channel": "apssh.secure",
+      "level": "INFO",
+      "message": "{\"event\":\"e2e_closed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"init\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"peer\",\"clean\":true}"
     },
     {
       "channel": "apssh.identity",
@@ -2438,155 +2573,169 @@
       "channel": "apssh.relay",
       "level": "INFO",
       "message": "{\"event\":\"relay_started\",\"node\":\"1\",\"relay_version\":\"1.0.0\"}",
-      "timestamp_us": 1797120000068000,
-      "relay_line": "{\"time\":1797120000068,\"level\":\"info\",\"component\":\"apssh.relay\",\"event\":\"relay_started\",\"node\":\"1\",\"relay_version\":\"1.0.0\"}\n"
+      "timestamp_us": 1797120000069000,
+      "relay_line": "{\"time\":1797120000069,\"level\":\"info\",\"component\":\"apssh.relay\",\"event\":\"relay_started\",\"node\":\"1\",\"relay_version\":\"1.0.0\"}\n"
     },
     {
       "channel": "apssh.relay",
       "level": "INFO",
       "message": "{\"event\":\"compat_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"client_version\":\"1.0.0\",\"compatible\":true}",
-      "timestamp_us": 1797120000069000,
-      "relay_line": "{\"time\":1797120000069,\"level\":\"info\",\"component\":\"apssh.relay\",\"event\":\"compat_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"client_version\":\"1.0.0\",\"compatible\":true}\n"
+      "timestamp_us": 1797120000070000,
+      "relay_line": "{\"time\":1797120000070,\"level\":\"info\",\"component\":\"apssh.relay\",\"event\":\"compat_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"client_version\":\"1.0.0\",\"compatible\":true}\n"
     },
     {
       "channel": "apssh.relay",
       "level": "INFO",
       "message": "{\"event\":\"realms_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\"}",
-      "timestamp_us": 1797120000070000,
-      "relay_line": "{\"time\":1797120000070,\"level\":\"info\",\"component\":\"apssh.relay\",\"event\":\"realms_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\"}\n"
+      "timestamp_us": 1797120000071000,
+      "relay_line": "{\"time\":1797120000071,\"level\":\"info\",\"component\":\"apssh.relay\",\"event\":\"realms_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\"}\n"
     },
     {
       "channel": "apssh.relay",
       "level": "WARNING",
       "message": "{\"event\":\"request_throttled\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"limit\":\"compat\"}",
-      "timestamp_us": 1797120000071000,
-      "relay_line": "{\"time\":1797120000071,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"request_throttled\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"limit\":\"compat\"}\n"
+      "timestamp_us": 1797120000072000,
+      "relay_line": "{\"time\":1797120000072,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"request_throttled\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"limit\":\"compat\"}\n"
     },
     {
       "channel": "apssh.relay",
       "level": "ERROR",
       "message": "{\"event\":\"proxy_header_rejected\",\"node\":\"1\"}",
-      "timestamp_us": 1797120000072000,
-      "relay_line": "{\"time\":1797120000072,\"level\":\"error\",\"component\":\"apssh.relay\",\"event\":\"proxy_header_rejected\",\"node\":\"1\"}\n"
+      "timestamp_us": 1797120000073000,
+      "relay_line": "{\"time\":1797120000073,\"level\":\"error\",\"component\":\"apssh.relay\",\"event\":\"proxy_header_rejected\",\"node\":\"1\"}\n"
     },
     {
       "channel": "apssh.relay",
       "level": "WARNING",
       "message": "{\"event\":\"relay_handshake_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"decrypt_failed\"}",
-      "timestamp_us": 1797120000073000,
-      "relay_line": "{\"time\":1797120000073,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"relay_handshake_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"decrypt_failed\"}\n"
+      "timestamp_us": 1797120000074000,
+      "relay_line": "{\"time\":1797120000074,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"relay_handshake_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"decrypt_failed\"}\n"
     },
     {
       "channel": "apssh.relay",
       "level": "WARNING",
       "message": "{\"event\":\"hello_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"error_code\":\"realm_unknown\"}",
-      "timestamp_us": 1797120000074000,
-      "relay_line": "{\"time\":1797120000074,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"hello_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"error_code\":\"realm_unknown\"}\n"
+      "timestamp_us": 1797120000075000,
+      "relay_line": "{\"time\":1797120000075,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"hello_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"error_code\":\"realm_unknown\"}\n"
     },
     {
       "channel": "apssh.relay",
       "level": "WARNING",
       "message": "{\"event\":\"leg_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"token_invalid\"}",
-      "timestamp_us": 1797120000075000,
-      "relay_line": "{\"time\":1797120000075,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"leg_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"token_invalid\"}\n"
+      "timestamp_us": 1797120000076000,
+      "relay_line": "{\"time\":1797120000076,\"level\":\"warning\",\"component\":\"apssh.relay\",\"event\":\"leg_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"token_invalid\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
       "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}",
-      "timestamp_us": 1797120000076000,
-      "relay_line": "{\"time\":1797120000076,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}\n"
+      "timestamp_us": 1797120000077000,
+      "relay_line": "{\"time\":1797120000077,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
       "message": "{\"event\":\"disconnect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"peer\"}",
-      "timestamp_us": 1797120000077000,
-      "relay_line": "{\"time\":1797120000077,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"disconnect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"peer\"}\n"
+      "timestamp_us": 1797120000078000,
+      "relay_line": "{\"time\":1797120000078,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"disconnect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"peer\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
-      "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\"}",
-      "timestamp_us": 1797120000078000,
-      "relay_line": "{\"time\":1797120000078,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\"}\n"
+      "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}",
+      "timestamp_us": 1797120000079000,
+      "relay_line": "{\"time\":1797120000079,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
       "message": "{\"event\":\"account_created\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}",
-      "timestamp_us": 1797120000079000,
-      "relay_line": "{\"time\":1797120000079,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"account_created\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}\n"
+      "timestamp_us": 1797120000080000,
+      "relay_line": "{\"time\":1797120000080,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"account_created\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "WARNING",
       "message": "{\"event\":\"account_reset\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}",
-      "timestamp_us": 1797120000080000,
-      "relay_line": "{\"time\":1797120000080,\"level\":\"warning\",\"component\":\"apssh.audit\",\"event\":\"account_reset\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}\n"
+      "timestamp_us": 1797120000081000,
+      "relay_line": "{\"time\":1797120000081,\"level\":\"warning\",\"component\":\"apssh.audit\",\"event\":\"account_reset\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
-      "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\"}",
-      "timestamp_us": 1797120000081000,
-      "relay_line": "{\"time\":1797120000081,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\"}\n"
+      "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}",
+      "timestamp_us": 1797120000082000,
+      "relay_line": "{\"time\":1797120000082,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
       "message": "{\"event\":\"device_added\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}",
-      "timestamp_us": 1797120000082000,
-      "relay_line": "{\"time\":1797120000082,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"device_added\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}\n"
+      "timestamp_us": 1797120000083000,
+      "relay_line": "{\"time\":1797120000083,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"device_added\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
       "message": "{\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}",
-      "timestamp_us": 1797120000083000,
-      "relay_line": "{\"time\":1797120000083,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}\n"
+      "timestamp_us": 1797120000084000,
+      "relay_line": "{\"time\":1797120000084,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "WARNING",
       "message": "{\"event\":\"device_list_refused\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"reason\":\"older\"}",
-      "timestamp_us": 1797120000084000,
-      "relay_line": "{\"time\":1797120000084,\"level\":\"warning\",\"component\":\"apssh.audit\",\"event\":\"device_list_refused\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"reason\":\"older\"}\n"
+      "timestamp_us": 1797120000085000,
+      "relay_line": "{\"time\":1797120000085,\"level\":\"warning\",\"component\":\"apssh.audit\",\"event\":\"device_list_refused\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"reason\":\"older\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
       "message": "{\"event\":\"session_open\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}",
-      "timestamp_us": 1797120000085000,
-      "relay_line": "{\"time\":1797120000085,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"session_open\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}\n"
+      "timestamp_us": 1797120000086000,
+      "relay_line": "{\"time\":1797120000086,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"session_open\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
-      "message": "{\"event\":\"session_close\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\"}",
-      "timestamp_us": 1797120000086000,
-      "relay_line": "{\"time\":1797120000086,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"session_close\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\"}\n"
+      "message": "{\"event\":\"session_close\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\",\"bytes_to_target\":18250,\"bytes_to_caller\":921334}",
+      "timestamp_us": 1797120000087000,
+      "relay_line": "{\"time\":1797120000087,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"session_close\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\",\"bytes_to_target\":18250,\"bytes_to_caller\":921334}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "WARNING",
+      "message": "{\"event\":\"email_failed\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"email_kind\":\"registration\",\"email_hint\":\"t***@firma.cz\"}",
+      "timestamp_us": 1797120000088000,
+      "relay_line": "{\"time\":1797120000088,\"level\":\"warning\",\"component\":\"apssh.audit\",\"event\":\"email_failed\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"email_kind\":\"registration\",\"email_hint\":\"t***@firma.cz\"}\n"
+    },
+    {
+      "channel": "apssh.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"admin_created\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
+      "timestamp_us": 1797120000089000,
+      "relay_line": "{\"time\":1797120000089,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"admin_created\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
       "message": "{\"event\":\"admin_login\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
-      "timestamp_us": 1797120000087000,
-      "relay_line": "{\"time\":1797120000087,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"admin_login\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
+      "timestamp_us": 1797120000090000,
+      "relay_line": "{\"time\":1797120000090,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"admin_login\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
       "message": "{\"event\":\"admin_logout\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
-      "timestamp_us": 1797120000088000,
-      "relay_line": "{\"time\":1797120000088,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"admin_logout\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
+      "timestamp_us": 1797120000091000,
+      "relay_line": "{\"time\":1797120000091,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"admin_logout\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
     },
     {
       "channel": "apssh.audit",
       "level": "INFO",
-      "message": "{\"event\":\"write\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"setting\":\"slots_total\",\"value\":\"512\"}",
-      "timestamp_us": 1797120000089000,
-      "relay_line": "{\"time\":1797120000089,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"write\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"setting\":\"slots_total\",\"value\":\"512\"}\n"
+      "message": "{\"event\":\"write\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"target_realm\":\"firma\",\"setting\":\"slots_total\",\"value\":\"512\"}",
+      "timestamp_us": 1797120000092000,
+      "relay_line": "{\"time\":1797120000092,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"write\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"target_realm\":\"firma\",\"setting\":\"slots_total\",\"value\":\"512\"}\n"
     }
   ],
   "encoding_examples": [

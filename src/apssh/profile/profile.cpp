@@ -1,0 +1,603 @@
+// @component apssh_profile
+// @purpose   Profil zarizeni na disku: zalozeni a nacteni slozky profilu, softwarove uloziste klicu, ucet a seznam zarizeni s pravidly prijeti, pripnuti klice sluzby.
+// @depends   core, util, io, crypto, apssh_codec, apssh_secure, apssh_identity
+// @thread    any
+#include <ithaca/apssh/profile/profile.h>
+
+#include <ithaca/apssh/codec/text.h>
+#include <ithaca/apssh/identity/device_list.h>
+#include <ithaca/apssh/secure/fingerprint.h>
+#include <ithaca/core/version.h>
+#include <ithaca/crypto/software_device_keys.h>
+#include <ithaca/io/json_file.h>
+#include <ithaca/io/layered_config.h>
+#include <ithaca/io/native_vfs.h>
+#include <ithaca/io/private_file.h>
+#include <ithaca/util/config_dir.h>
+#include <ithaca/util/crc32.h>
+#include <ithaca/util/utf8_path.h>
+
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <system_error>
+#include <tuple>
+#include <utility>
+
+namespace ithaca::apssh::profile {
+
+namespace {
+
+constexpr const char* kLockSuffix = ".lock";
+constexpr const char* kSettingsSuffix = ".json";
+constexpr const char* kStateSuffix = ".device.json";
+constexpr const char* kKeysSuffix = ".device_keys";
+constexpr const char* kUserKeySuffix = ".user_key.wrapped";
+constexpr const char* kListSuffix = ".device_list.cbor";
+constexpr const char* kSoftwareKeyRef = "software:apssh.device_keys";
+constexpr const char* kEnvPrefix = "APSSH";
+
+// Soubor klicu: "APSSHKEY" || verze (1 B) || podpisovy a dohodovy soukromy klic (64 B) || CRC-32 (4 B, LE).
+constexpr std::array<uint8_t, 8> kKeysMagic = {'A', 'P', 'S', 'S', 'H', 'K', 'E', 'Y'};
+constexpr uint8_t kKeysVersion = 1;
+constexpr size_t  kKeysFileSize = kKeysMagic.size() + 1 + crypto::kSoftwareDeviceKeysSerializedSize + 4;
+constexpr size_t  kWrappedUserKeySize = 113;
+
+Error fail(ErrorCode code, const std::string& text) { return makeError(code, text); }
+
+bool fileExists(const std::string& path) {
+    std::error_code ec;
+    return std::filesystem::is_regular_file(util::u8path(path), ec);
+}
+
+void removeFile(const std::string& path) {
+    std::error_code ec;
+    std::filesystem::remove(util::u8path(path), ec);
+}
+
+// Klice zarizeni bezpecne pro soubezna volani (ridici spojeni a relace maji kazde sve vlakno).
+class LockedDeviceKeys final : public crypto::DeviceKeys {
+public:
+    explicit LockedDeviceKeys(std::unique_ptr<crypto::DeviceKeys> keys) : keys_(std::move(keys)) {}
+
+    Result<crypto::P256Signature> sign(crypto::ByteView message) override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return keys_->sign(message);
+    }
+    crypto::P256PublicKey signingPublicKey() const override { return keys_->signingPublicKey(); }
+    Result<crypto::SecretBytes> agree(crypto::ByteView peer_public_key) override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return keys_->agree(peer_public_key);
+    }
+    crypto::P256PublicKey keyAgreementPublicKey() const override { return keys_->keyAgreementPublicKey(); }
+
+private:
+    std::mutex                          mutex_;
+    std::unique_ptr<crypto::DeviceKeys> keys_;
+};
+
+Status writeKeys(const std::string& path, const crypto::SoftwareDeviceKeys& keys) {
+    const crypto::SecretBytes serialized = keys.serialize();
+    crypto::SecretBytes       content(kKeysFileSize);
+    uint8_t*                  out = content.data();
+    std::memcpy(out, kKeysMagic.data(), kKeysMagic.size());
+    out[kKeysMagic.size()] = kKeysVersion;
+    std::memcpy(out + kKeysMagic.size() + 1, serialized.data(), serialized.size());
+    const uint32_t crc = util::crc32(out, kKeysFileSize - 4);
+    for (size_t index = 0; index < 4; ++index) out[kKeysFileSize - 4 + index] = static_cast<uint8_t>(crc >> (8 * index));
+    return io::writePrivateFile(path, content.view());
+}
+
+Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> readKeys(const std::string& path) {
+    Result<std::vector<uint8_t>> content = io::readAll(io::nativeVfs(), path, 4096);
+    if (!content.ok()) return fail(ErrorCode::Format, "profile is damaged: cannot read " + path + " (" + content.error().message + ")");
+    std::vector<uint8_t>& bytes = content.value();
+    const auto wipe = [&] { std::fill(bytes.begin(), bytes.end(), uint8_t{0}); };
+    const auto damaged = [&](const char* what) {
+        wipe();
+        return fail(ErrorCode::Format, "profile is damaged: " + path + " " + what);
+    };
+    if (bytes.size() < kKeysMagic.size() + 1 || !std::equal(kKeysMagic.begin(), kKeysMagic.end(), bytes.begin())) {
+        return damaged("is not a device key file");
+    }
+    if (bytes[kKeysMagic.size()] != kKeysVersion) {
+        wipe();
+        return fail(ErrorCode::Unsupported, "device key file " + path + " has a newer format than this library reads");
+    }
+    if (bytes.size() != kKeysFileSize) return damaged("has a wrong size");
+    uint32_t stored = 0;
+    for (size_t index = 0; index < 4; ++index) stored |= static_cast<uint32_t>(bytes[kKeysFileSize - 4 + index]) << (8 * index);
+    if (stored != util::crc32(bytes.data(), kKeysFileSize - 4)) return damaged("has a wrong checksum");
+    Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> keys = crypto::SoftwareDeviceKeys::fromSerialized(
+        crypto::ByteView(bytes.data() + kKeysMagic.size() + 1, crypto::kSoftwareDeviceKeysSerializedSize));
+    wipe();
+    if (!keys.ok()) return fail(ErrorCode::Format, "profile is damaged: " + path + " does not hold valid keys");
+    return keys;
+}
+
+bool validDeviceClass(std::string_view value) { return value == "computer" || value == "phone"; }
+bool validRole(std::string_view value) { return value == "client" || value == "server" || value == "both"; }
+bool validLogLevel(std::string_view value) {
+    return value == "debug" || value == "info" || value == "warning" || value == "error" || value == "off";
+}
+bool validLanguage(std::string_view value) { return value == "en" || value == "cs"; }
+// Realm: [a-z][a-z0-9-]{0,31} (apssh-registry.md).
+bool validRealm(std::string_view value) {
+    if (value.empty() || value.size() > 32 || value[0] < 'a' || value[0] > 'z') return false;
+    return std::all_of(value.begin(), value.end(),
+                       [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
+}
+// Jmeno zarizeni: 1-64 B platneho UTF-8 bez ridicich znaku.
+bool validName(std::string_view value) {
+    if (value.empty() || value.size() > identity::kDeviceNameMaxBytes || !codec::isValidUtf8(value)) return false;
+    return std::none_of(value.begin(), value.end(), [](char c) {
+        const auto byte = static_cast<unsigned char>(c);
+        return byte < 0x20 || byte == 0x7f;
+    });
+}
+
+// Text z prostredi (jmeno pocitace, ucet) jako platne jmeno: bez ridicich znaku, nejvys 64 B.
+std::string limitedName(std::string name) {
+    for (char& c : name) {
+        if (static_cast<unsigned char>(c) < 0x20 || c == 0x7f) c = ' ';
+    }
+    if (!codec::isValidUtf8(name)) name = "apssh";
+    while (name.size() > identity::kDeviceNameMaxBytes) {
+        // orez po celych znacich UTF-8
+        size_t cut = name.size() - 1;
+        while (cut > 0 && (static_cast<unsigned char>(name[cut]) & 0xC0) == 0x80) --cut;
+        name.erase(cut);
+    }
+    return name.empty() ? std::string("apssh") : name;
+}
+
+Result<identity::ListDecision> checkList(control::ByteView signed_list, const control::ClientAccount& account,
+                                         const std::string& realm, control::ByteView held_list_bytes) {
+    identity::Account known;
+    known.user_public_key = account.user_public_key;
+    known.user_id = account.user_id;
+    known.realm = realm;
+    return identity::acceptDeviceList(signed_list, known, held_list_bytes);
+}
+
+}  // namespace
+
+const char* registrationStateName(RegistrationState state) noexcept {
+    switch (state) {
+        case RegistrationState::Unregistered: return "unregistered";
+        case RegistrationState::Registered:   return "registered";
+        case RegistrationState::Lost:         return "lost";
+    }
+    return "unregistered";
+}
+
+std::string libraryVersion() {
+    return std::to_string(ITHACA_LIB_VERSION_MAJOR) + "." + std::to_string(ITHACA_LIB_VERSION_MINOR) + "." +
+           std::to_string(ITHACA_LIB_VERSION_PATCH);
+}
+
+Profile::Profile() = default;
+Profile::~Profile() = default;
+
+std::string Profile::file(const char* suffix) const {
+    return util::u8str(util::u8path(directory_) / (std::string(kAppId) + suffix));
+}
+
+Result<std::unique_ptr<Profile>> Profile::open(const Options& options) {
+    std::unique_ptr<Profile> profile(new Profile());
+    if (!options.create) {
+        // Bez zakladani: soubor stavu uz musi existovat (appDirs nize by slozku vytvoril).
+        std::string directory = options.directory;
+        if (directory.empty()) {
+            const char* env = std::getenv(util::kConfigDirEnv);   // NOLINT(concurrency-mt-unsafe)
+            directory = env != nullptr && env[0] != '\0' ? std::string(env)
+                                                         : util::defaultConfigDirCandidates(util::ConfigDirScope::Local).primary;
+        }
+        profile->directory_ = directory;
+        if (directory.empty() || !fileExists(profile->file(kStateSuffix))) {
+            return fail(ErrorCode::NotFound, "no apssh profile in " + (directory.empty() ? std::string("(unknown folder)") : directory));
+        }
+    }
+    const Result<util::AppDirs> dirs = util::appDirs(kAppId, options.directory, util::ConfigDirScope::Local);
+    if (!dirs.ok()) return dirs.error();
+    profile->directory_ = dirs.value().config_dir;
+
+    Result<std::unique_ptr<io::FileLock>> lock = io::FileLock::acquire(profile->file(kLockSuffix));
+    if (!lock.ok()) {
+        if (lock.error().code == ErrorCode::Busy) {
+            return fail(ErrorCode::Busy, "profile " + profile->directory_ + " is in use by another apssh process");
+        }
+        return lock.error();
+    }
+    profile->lock_ = lock.take();
+    profile->os_account_ = limitedName(osAccountName());
+
+    const bool has_state = fileExists(profile->file(kStateSuffix));
+    const bool has_keys = fileExists(profile->file(kKeysSuffix));
+    if (!has_state && !has_keys) {
+        const Status created = profile->create();
+        if (!created.ok()) return created;
+    } else if (!has_state || !has_keys) {
+        // Polovina identity: nikdy mlcky nezakladat novou (ucet by zustal viset na ztracenem klici).
+        return fail(ErrorCode::Format, "profile is damaged: " + profile->file(has_state ? kKeysSuffix : kStateSuffix) + " is missing");
+    }
+    const Status loaded = profile->load();
+    if (!loaded.ok()) return loaded;
+    return profile;
+}
+
+Status Profile::create() {
+    Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> keys = crypto::SoftwareDeviceKeys::generate();
+    if (!keys.ok()) return keys.error();
+    const Result<control::DeviceId> device_id = secure::deviceIdOf(keys.value()->signingPublicKey());
+    if (!device_id.ok()) return device_id.error();
+    device_id_ = device_id.value();
+    // Vychozi jmeno se zapise hned: zmena jmena pocitace nesmi zmenit jmeno registrovaneho zarizeni.
+    const Status settings = loadSettings();
+    if (!settings.ok()) return settings;
+    if (config_->layerOf("name") == io::ConfigLayer::Default) {
+        const Status named = config_->setUser("name", config_->getString("name"));
+        if (!named.ok()) return named;
+    }
+    // Poradi: klice, nakonec stav - profil bez souboru stavu se pri dalsim otevreni hlasi jako poskozeny.
+    const Status written = writeKeys(file(kKeysSuffix), *keys.value());
+    if (!written.ok()) return written;
+    created_ = true;
+    return writeState();
+}
+
+Status Profile::loadSettings() {
+    config_ = std::make_unique<io::LayeredConfig>();
+    config_->setDefault("name", limitedName(hostName() + " (" + os_account_ + ")"));
+    config_->setDefault("device_class", "computer");
+    config_->setDefault("role", "both");
+    config_->setDefault("relay", "");
+    config_->setDefault("realm", kDefaultRealm);
+    config_->setDefault("log.level", "info");
+    config_->setDefault("language", "en");
+    const Status loaded = config_->loadUser(io::nativeVfs(), file(kSettingsSuffix));
+    if (!loaded.ok()) return fail(ErrorCode::Format, "profile is damaged: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
+    config_->applyEnvironment(kEnvPrefix);
+    const auto invalid = [&](const char* key) {
+        return fail(ErrorCode::Format,
+                    "setting `" + std::string(key) + "` in " + file(kSettingsSuffix) + " (or its APSSH_* variable) is not valid");
+    };
+    const std::string relay = config_->getString("relay");
+    if (!validName(config_->getString("name"))) return invalid("name");
+    if (!validDeviceClass(config_->getString("device_class"))) return invalid("device_class");
+    if (!validRole(config_->getString("role"))) return invalid("role");
+    if (!validRealm(config_->getString("realm"))) return invalid("realm");
+    if (!validLogLevel(config_->getString("log.level"))) return invalid("log.level");
+    if (!validLanguage(config_->getString("language"))) return invalid("language");
+    if (!relay.empty() && !transport::RelayAddress::parse(relay).ok()) return invalid("relay");
+    return okStatus();
+}
+
+Status Profile::load() {
+    if (config_ == nullptr) {
+        const Status settings = loadSettings();
+        if (!settings.ok()) return settings;
+    }
+    const std::string state_path = file(kStateSuffix);
+    const auto damaged = [&](const std::string& what) { return fail(ErrorCode::Format, "profile is damaged: " + state_path + " " + what); };
+
+    const Result<std::string> text = io::readText(io::nativeVfs(), state_path, 1u << 20);
+    if (!text.ok()) return damaged("cannot be read (" + text.error().message + ")");
+    const Result<io::Json> parsed = io::parseJson(text.value());
+    if (!parsed.ok() || !parsed.value().is_object()) return damaged("is not a JSON object");
+    const io::Json& state = parsed.value();
+    const auto textOf = [&](const char* key) -> std::string {
+        const auto found = state.find(key);
+        return found != state.end() && found->is_string() ? found->get<std::string>() : std::string();
+    };
+    const auto found_version = state.find("format_version");
+    if (found_version == state.end() || !found_version->is_number_unsigned()) return damaged("has no format_version");
+    const uint64_t version = found_version->get<uint64_t>();
+    if (version == 0) return damaged("has an invalid format_version");
+    if (version > kFormatVersion) {
+        return fail(ErrorCode::Unsupported, "profile " + directory_ + " has format version " + std::to_string(version) +
+                                                ", this library reads up to " + std::to_string(kFormatVersion));
+    }
+
+    // Klice a identita.
+    Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> keys = readKeys(file(kKeysSuffix));
+    if (!keys.ok()) return keys.error();
+    const Result<control::DeviceId> device_id = secure::deviceIdOf(keys.value()->signingPublicKey());
+    if (!device_id.ok()) return device_id.error();
+    if (textOf("device_id") != codec::toHexLower(device_id.value())) return damaged("does not belong to the device keys of this profile");
+    device_id_ = device_id.value();
+    keys_ = std::make_unique<LockedDeviceKeys>(keys.take());
+
+    // Pripnuty klic sluzby.
+    const std::string service_key = textOf("service_key");
+    if (!service_key.empty()) {
+        const Result<std::vector<uint8_t>> key = codec::fromHex(service_key);
+        ServicePin pin;
+        pin.relay = textOf("relay");
+        if (!key.ok() || key.value().size() != pin.service_key.size() || pin.relay.empty()) {
+            return damaged("has an invalid service_key or relay");
+        }
+        std::copy(key.value().begin(), key.value().end(), pin.service_key.begin());
+        const Result<secure::Fingerprint> fingerprint = secure::serviceKeyFingerprint(pin.service_key);
+        if (!fingerprint.ok()) return fingerprint.error();
+        pin.fingerprint = fingerprint.value();
+        pin_ = std::move(pin);
+    }
+
+    // Ucet.
+    const std::string registration = textOf("registration_state");
+    if (registration == "unregistered") {
+        state_ = RegistrationState::Unregistered;
+        return okStatus();
+    }
+    if (registration != "registered" && registration != "lost") return damaged("has an unknown registration_state");
+    state_ = registration == "lost" ? RegistrationState::Lost : RegistrationState::Registered;
+    control::ClientAccount account;
+    account.user_id = textOf("user_id");
+    account_realm_ = textOf("realm");
+    const Result<std::vector<uint8_t>> user_key = codec::fromHex(textOf("user_public_key"));
+    if (account.user_id.empty() || !validRealm(account_realm_) || !user_key.ok() ||
+        user_key.value().size() != account.user_public_key.size()) {
+        return damaged("has an invalid account (user_id, realm, user_public_key)");
+    }
+    std::copy(user_key.value().begin(), user_key.value().end(), account.user_public_key.begin());
+    const auto found_highest = state.find("highest_device_list_version");
+    if (found_highest == state.end() || !found_highest->is_number_unsigned() || found_highest->get<uint64_t>() > 0xFFFFFFFFull) {
+        return damaged("has an invalid highest_device_list_version");
+    }
+    highest_version_ = static_cast<uint32_t>(found_highest->get<uint64_t>());
+    account_ = std::move(account);
+    return loadAccount();
+}
+
+// Soubory uctu: seznam zarizeni (povinny) a obaleny uzivatelsky klic (chybi u telefonu).
+Status Profile::loadAccount() {
+    const std::string list_path = file(kListSuffix);
+    Result<std::vector<uint8_t>> list = io::readAll(io::nativeVfs(), list_path, 1u << 20);
+    if (!list.ok()) return fail(ErrorCode::Format, "profile is damaged: cannot read " + list_path + " (" + list.error().message + ")");
+    const Result<identity::ListDecision> decision = checkList(list.value(), *account_, account_realm_, {});
+    if (!decision.ok()) return decision.error();
+    if (decision.value().verdict != identity::ListVerdict::Accepted) {
+        return fail(ErrorCode::VerificationFailed, "profile is damaged: " + list_path + " is not a valid device list of this account (" +
+                                                       identity::listVerdictName(decision.value().verdict) + ")");
+    }
+    if (decision.value().list.version < highest_version_) {
+        return fail(ErrorCode::VerificationFailed,
+                    "profile is damaged: " + list_path + " holds version " + std::to_string(decision.value().list.version) +
+                        ", the profile has already seen version " + std::to_string(highest_version_) + " (rollback)");
+    }
+    account_->signed_device_list = list.take();
+    const std::string key_path = file(kUserKeySuffix);
+    if (fileExists(key_path)) {
+        Result<std::vector<uint8_t>> wrapped = io::readAll(io::nativeVfs(), key_path, 4096);
+        if (!wrapped.ok() || wrapped.value().size() != kWrappedUserKeySize) {
+            return fail(ErrorCode::Format, "profile is damaged: " + key_path + " is not a wrapped user key (113 bytes)");
+        }
+        account_->wrapped_user_key = wrapped.take();
+    }
+    return okStatus();
+}
+
+// Zapise apssh.device.json podle stavu v pameti. Vola se se zamcenym mutex_ (nebo pri otevirani).
+Status Profile::writeState() {
+    io::Json state = io::Json::object();
+    state["format_version"] = kFormatVersion;
+    state["device_id"] = codec::toHexLower(device_id_);
+    state["signing_key_ref"] = kSoftwareKeyRef;
+    state["key_agreement_key_ref"] = kSoftwareKeyRef;
+    state["os_account"] = os_account_;
+    state["relay"] = pin_.has_value() ? pin_->relay : std::string();
+    state["service_key"] = pin_.has_value() ? codec::toHexLower(pin_->service_key) : std::string();
+    state["service_key_fingerprint"] = pin_.has_value() ? codec::toHexLower(pin_->fingerprint) : std::string();
+    state["registration_state"] = registrationStateName(state_);
+    state["realm"] = account_realm_;
+    state["user_id"] = account_.has_value() ? account_->user_id : std::string();
+    state["user_public_key"] = account_.has_value() ? codec::toHexLower(account_->user_public_key) : std::string();
+    state["highest_device_list_version"] = highest_version_;
+    const std::string text = io::dumpJson(state) + "\n";
+    return io::writePrivateFile(file(kStateSuffix), control::ByteView(reinterpret_cast<const uint8_t*>(text.data()), text.size()));
+}
+
+control::DeviceInfo Profile::deviceInfo() const {
+    const Settings current = settings();
+    control::DeviceInfo info;
+    info.device_name = current.name;
+    info.device_class = current.device_class;
+    info.role = current.role;
+    info.os_account = os_account_;
+    info.os_version = limitedName(osVersion());
+    info.apssh_version = libraryVersion();
+    return info;
+}
+
+Settings Profile::settings() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    Settings out;
+    out.name = config_->getString("name");
+    out.device_class = config_->getString("device_class") == "phone" ? control::DeviceClass::Phone : control::DeviceClass::Computer;
+    const std::string role = config_->getString("role");
+    out.role = role == "client" ? control::DeviceRole::Client : (role == "server" ? control::DeviceRole::Server : control::DeviceRole::Both);
+    out.relay = config_->getString("relay");
+    out.realm = config_->getString("realm");
+    out.log_level = config_->getString("log.level");
+    out.language = config_->getString("language");
+    return out;
+}
+
+Status Profile::setSetting(std::string_view key, std::string_view value) {
+    const auto invalid = [&](const char* why) { return fail(ErrorCode::InvalidArgument, "setting `" + std::string(key) + "`: " + why); };
+    const std::lock_guard<std::mutex> lock(mutex_);
+    const bool has_account = state_ != RegistrationState::Unregistered;
+    if (key == "name") {
+        if (!validName(value)) return invalid("device name must be 1-64 bytes of UTF-8 without control characters");
+    } else if (key == "device_class") {
+        if (!validDeviceClass(value)) return invalid("must be computer or phone");
+        if (has_account) return invalid("cannot be changed while the profile holds an account");
+    } else if (key == "role") {
+        if (!validRole(value)) return invalid("must be client, server or both");
+    } else if (key == "relay") {
+        if (!value.empty() && !transport::RelayAddress::parse(value).ok()) return invalid("is not a relay address");
+        if (has_account) return invalid("cannot be changed while the profile holds an account");
+    } else if (key == "realm") {
+        if (!validRealm(value)) return invalid("is not a realm name");
+        if (has_account) return invalid("cannot be changed while the profile holds an account");
+    } else if (key == "log.level") {
+        if (!validLogLevel(value)) return invalid("must be debug, info, warning, error or off");
+    } else if (key == "language") {
+        if (!validLanguage(value)) return invalid("must be en or cs");
+    } else {
+        return invalid("unknown setting");
+    }
+    const std::string name(key);
+    const Status written = config_->setUser(name, std::string(value));
+    // Prepsani z prostredi by novou hodnotu zakrylo jen do pristiho otevreni: plati posledni zapis.
+    if (written.ok() && config_->layerOf(name) == io::ConfigLayer::Override) config_->setOverride(name, std::string(value));
+    return written;
+}
+
+RegistrationState Profile::registrationState() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return state_;
+}
+
+std::optional<control::ClientAccount> Profile::account() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return account_;
+}
+
+std::string Profile::accountRealm() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return account_realm_;
+}
+
+uint32_t Profile::highestDeviceListVersion() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return highest_version_;
+}
+
+Status Profile::storeAccount(const control::ClientAccount& account, std::string_view realm) {
+    if (account.user_id.empty() || !validRealm(realm)) return fail(ErrorCode::InvalidArgument, "account needs user_id and realm");
+    if (!account.wrapped_user_key.empty() && account.wrapped_user_key.size() != kWrappedUserKeySize) {
+        return fail(ErrorCode::InvalidArgument, "wrapped user key must have 113 bytes");
+    }
+    const Result<identity::ListDecision> decision = checkList(account.signed_device_list, account, std::string(realm), {});
+    if (!decision.ok()) return decision.error();
+    if (decision.value().verdict != identity::ListVerdict::Accepted) {
+        return fail(ErrorCode::VerificationFailed, std::string("device list is not valid for this account (") +
+                                                       identity::listVerdictName(decision.value().verdict) + ")");
+    }
+    const std::lock_guard<std::mutex> lock(mutex_);
+    // Poradi: soubory uctu, nakonec stav (teprve ten rika, ze ucet plati).
+    Status written = io::writePrivateFile(file(kListSuffix), account.signed_device_list);
+    if (!written.ok()) return written;
+    if (account.wrapped_user_key.empty()) {
+        removeFile(file(kUserKeySuffix));
+    } else {
+        written = io::writePrivateFile(file(kUserKeySuffix), account.wrapped_user_key);
+        if (!written.ok()) return written;
+    }
+    const auto previous = std::make_tuple(state_, account_, account_realm_, highest_version_);
+    state_ = RegistrationState::Registered;
+    account_ = account;
+    account_realm_ = std::string(realm);
+    highest_version_ = decision.value().list.version;   // novy ucet (i po zalozeni znovu) zacina svou verzi
+    written = writeState();
+    if (!written.ok()) std::tie(state_, account_, account_realm_, highest_version_) = previous;
+    return written;
+}
+
+Status Profile::storeDeviceList(control::ByteView signed_device_list) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (!account_.has_value()) return fail(ErrorCode::InvalidArgument, "profile holds no account");
+    const Result<identity::SignedDeviceList> held = identity::decodeSignedDeviceList(account_->signed_device_list);
+    if (!held.ok()) return fail(ErrorCode::Internal, "held device list cannot be decoded");
+    const Result<identity::ListDecision> decision = checkList(signed_device_list, *account_, account_realm_, held.value().list_bytes);
+    if (!decision.ok()) return decision.error();
+    const identity::ListVerdict verdict = decision.value().verdict;
+    if (verdict == identity::ListVerdict::Unchanged) return okStatus();
+    if (verdict != identity::ListVerdict::Accepted || decision.value().list.version < highest_version_) {
+        return fail(ErrorCode::VerificationFailed,
+                    std::string("device list was not accepted (") +
+                        (verdict == identity::ListVerdict::Accepted ? "older" : identity::listVerdictName(verdict)) + ")");
+    }
+    const Status written = io::writePrivateFile(file(kListSuffix), signed_device_list);
+    if (!written.ok()) return written;
+    account_->signed_device_list.assign(signed_device_list.begin(), signed_device_list.end());
+    const uint32_t previous = highest_version_;
+    highest_version_ = decision.value().list.version;
+    const Status state = writeState();
+    if (!state.ok()) highest_version_ = previous;   // seznam na disku je novejsi nez stav: pri nacteni projde
+    return state;
+}
+
+Status Profile::setAccountLost(bool lost) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (!account_.has_value()) return okStatus();
+    const RegistrationState wanted = lost ? RegistrationState::Lost : RegistrationState::Registered;
+    if (state_ == wanted) return okStatus();
+    const RegistrationState previous = state_;
+    state_ = wanted;
+    const Status written = writeState();
+    if (!written.ok()) state_ = previous;
+    return written;
+}
+
+Status Profile::clearAccount() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    const auto previous = std::make_tuple(state_, account_, account_realm_, highest_version_);
+    state_ = RegistrationState::Unregistered;
+    account_.reset();
+    account_realm_.clear();
+    highest_version_ = 0;
+    const Status written = writeState();
+    if (!written.ok()) {
+        std::tie(state_, account_, account_realm_, highest_version_) = previous;
+        return written;
+    }
+    removeFile(file(kUserKeySuffix));
+    removeFile(file(kListSuffix));
+    return okStatus();
+}
+
+std::optional<ServicePin> Profile::servicePin() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return pin_;
+}
+
+Status Profile::pinServiceKey(const transport::RelayAddress& relay, const crypto::X25519PublicKey& service_key) {
+    const Result<secure::Fingerprint> fingerprint = secure::serviceKeyFingerprint(service_key);
+    if (!fingerprint.ok()) return fingerprint.error();
+    const std::string address = relay.display();
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (pin_.has_value() && pin_->relay == address) {
+        if (pin_->service_key == service_key) return okStatus();
+        return fail(ErrorCode::VerificationFailed,
+                    "relay " + address + " presents a different service key than the pinned one (pinned " +
+                        secure::fingerprintShort(pin_->fingerprint) + ", presented " + secure::fingerprintShort(fingerprint.value()) +
+                        ") - the connection was refused");
+    }
+    if (pin_.has_value() && state_ != RegistrationState::Unregistered) {
+        return fail(ErrorCode::InvalidArgument, "profile holds an account at relay " + pin_->relay + ", not at " + address);
+    }
+    const std::optional<ServicePin> previous = pin_;
+    pin_ = ServicePin{address, service_key, fingerprint.value()};
+    const Status written = writeState();
+    if (!written.ok()) pin_ = previous;
+    return written;
+}
+
+Status Profile::forgetServicePin() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (state_ != RegistrationState::Unregistered) {
+        return fail(ErrorCode::InvalidArgument, "the service key of a profile with an account cannot be forgotten");
+    }
+    const std::optional<ServicePin> previous = pin_;
+    pin_.reset();
+    const Status written = writeState();
+    if (!written.ok()) pin_ = previous;
+    return written;
+}
+
+}  // namespace ithaca::apssh::profile

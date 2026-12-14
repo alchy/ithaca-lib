@@ -14,7 +14,8 @@
     "signature_input": "presne podepisovane bajty: kontext || 0x00 || role || 0x00 || h",
     "verdict": "ocekavany vysledek kontrol overovaciho ramce",
     "auth_frame_checks": "kontroly overovaciho ramce na cili (MacBook): ceka roli init a zarizeni PC-pracovna; verdict v poradi kontrol z apssh-protocol.md",
-    "list_sync_verdict": "vysledek pravidel prijeti seznamu verze 3 na cili, ktery drzi verzi 2"
+    "list_sync_verdict": "vysledek pravidel prijeti seznamu verze 3 na cili, ktery drzi verzi 2",
+    "closing_frame": "zaviraci ramec cile po ramcich z `frames` (kap. 5.5): prazdny otevreny text, zprava Noise je jen znacka 16 B; citac pokracuje"
   },
   "protocol_name": "Noise_NN_25519_ChaChaPoly_SHA256",
   "initiator": {
@@ -141,6 +142,14 @@
       "wire": "00301d0f8007ada955d71ebda081c58e7bee07911dfb421f8785ed3b7bbd723c6df214f3d212f0593b6d5fbadf7d0fc5c0b0"
     }
   ],
+  "closing_frame": {
+    "direction": "responder_to_initiator",
+    "content": "closing_frame",
+    "nonce": 3,
+    "plaintext": "",
+    "ciphertext": "4fe4904d507303cd2ee0009d4522e561",
+    "wire": "00104fe4904d507303cd2ee0009d4522e561"
+  },
   "list_sync_verdict": "accepted",
   "auth_frame_checks": [
     {

@@ -32,6 +32,7 @@ PROTOCOL_VERSION = 1
 MAXIMUM_FRAME_PLAINTEXT = 65519
 REKEY_INTERVAL = 65536
 MAXIMUM_DEVICES = 64
+MAXIMUM_TIMESTAMP = (1 << 40) - 1  # schema `timestamp`
 ZERO_HASH = bytes(32)
 
 
@@ -268,7 +269,8 @@ def parse_list(encoded_list):
         return None
     if not isinstance(value, dict) or set(value) != LIST_KEYS:
         return None
-    if not _is_uint(value["version"], (1 << 32) - 1) or value["version"] < 1 or not _is_uint(value["issued_at"]):
+    if not _is_uint(value["version"], (1 << 32) - 1) or value["version"] < 1 \
+            or not _is_uint(value["issued_at"], MAXIMUM_TIMESTAMP):
         return None
     previous = value["previous_list_hash"]
     if not isinstance(previous, bytes) or len(previous) != 32:
@@ -297,7 +299,7 @@ def parse_list(encoded_list):
         previous_id = device_id
         if not _valid_name(device["name"]) or device["device_class"] not in ("computer", "phone"):
             return None
-        if not _is_uint(device["added_at"]):
+        if not _is_uint(device["added_at"], MAXIMUM_TIMESTAMP):
             return None
         signature = device["key_agreement_signature"]
         if not isinstance(signature, bytes) or not ecdsa_verify(
