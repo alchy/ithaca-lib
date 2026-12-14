@@ -47,6 +47,9 @@ flowchart LR
         n_include_ithaca_crypto_random_h["random.h"]:::c41
         n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c41
     end
+    subgraph n_sg_examples["examples"]
+        n_examples_apssh_main_cpp["main.cpp"]:::c43
+    end
     subgraph n_sg_io["io"]
         n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c48
         n_include_ithaca_io_private_file_h["private_file.h"]:::c48
@@ -55,6 +58,8 @@ flowchart LR
     subgraph n_sg_util["util"]
         n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c75
     end
+    n_examples_apssh_main_cpp --> n_include_ithaca_apssh_chat_chat_frames_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_apssh_chat_chat_service_h
     n_include_ithaca_apssh_chat_chat_frames_h --> n_include_ithaca_apssh_secure_types_h
     n_include_ithaca_apssh_chat_chat_frames_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_chat_chat_peer_h --> n_include_ithaca_apssh_chat_chat_store_h

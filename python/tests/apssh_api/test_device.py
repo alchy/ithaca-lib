@@ -455,8 +455,13 @@ class ProgramFlow(unittest.TestCase):
 
         # Relace: jedna strana nasloucha a vraci data, druha posle 1 MiB a zmeri.
         wait_until(lambda: not (RELAY.online - online_before), "previous commands are offline")
+        self.run_program("a", "chat", "on")
+        self.run_program("b", "chat", "on")
         listener = self.start("a", "listen", "--once")
         wait_until(newly_online(1), "the listening computer is online")
+        # Chat: listen obslouzi relaci chatu sam (neni to echo a --once na ni neskonci).
+        self.assertIn("Delivered.", self.run_program("b", "chat", "PC-pracovna", "--", "ahoj z b"))
+        self.assertIn("] me: ahoj z b", self.run_program("b", "chat-history", "PC-pracovna"))
         measured = self.run_program("b", "connect", "PC-pracovna", "--size", str(1 << 20))
         self.assertIn("direct ", measured)   # obe zarizeni na jednom pocitaci: prima cesta vyjde
         self.assertIn("%d B, the data match" % (1 << 20), measured)
@@ -475,6 +480,13 @@ class ProgramFlow(unittest.TestCase):
         self.running.remove(refused)
         refused.communicate()
         listener.kill()
+
+        # Chat: zapnuti, Poznamky bez jineho online zarizeni (ulozeno, nedoruceno = kod 5), historie, vypnuti cesky.
+        self.assertIn("Chat is on.", self.run_program("a", "chat", "on"))
+        self.assertIn("Not delivered yet", self.run_program("a", "chat", "notes", "--timeout", "2", "--", "test", expected=5))
+        self.assertIn(": test", self.run_program("a", "chat-history", "notes"))
+        self.assertIn("Notes (all my devices)", self.run_program("a", "chat"))
+        self.assertIn("Chat je vypnutý.", self.run_program("a", "--lang", "cs", "chat", "off"))
 
         # Spatne pouziti ma vlastni navratovy kod.
         self.run_program("a", "nonsense", expected=2)

@@ -250,6 +250,7 @@ flowchart LR
     n_crypto_tests -->|7| n_core
     n_crypto_tests -->|17| n_crypto
     n_examples -->|1| n_apssh_access
+    n_examples -->|2| n_apssh_chat
     n_examples -->|2| n_apssh_connection
     n_examples -->|3| n_apssh_device
     n_examples -->|1| n_apssh_identity

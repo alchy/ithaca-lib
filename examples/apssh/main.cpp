@@ -1,6 +1,6 @@
 // @component examples
-// @purpose   Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim, naslouchani (echo), prikaz na jinem zarizeni (exec) a webove rozhrani (gui).
-// @depends   core, util, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access, apssh_local_ui, net, apssh_transport
+// @purpose   Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim, naslouchani (echo), prikaz na jinem zarizeni (exec), chat a webove rozhrani (gui).
+// @depends   core, util, crypto, apssh_secure, apssh_chat, apssh_device, apssh_identity, apssh_access, apssh_local_ui, net, apssh_transport
 // @thread    main
 //
 // Pouziti:
@@ -28,6 +28,13 @@
 //                                  sezeni a otevre vychozi prohlizec; konec Ctrl+C
 //   reset-account                  smaze ucet z profilu (identita zarizeni zustava; pta se na potvrzeni)
 //   forget-service-key             zapomene pripnuty klic sluzby relay (jen profil bez uctu)
+//   chat                           konverzace s poctem neprectenych a stav chatu (bez relay)
+//   chat on | off                  zapne (zalozi <profil>/apssh.chat) / vypne chat (bez relay)
+//   chat <cil>                     interaktivne: radek z klavesnice = zprava, prichozi se vypisuji; konec Ctrl+D (Windows Ctrl+Z)
+//   chat <cil> [--timeout S] -- <text>   posle jednu zpravu a ceka na doruceni: 0 = doruceno,
+//                                  5 = ulozeno, ale zatim nedoruceno, 1 = neulozeno
+//   chat-history <cil> [--limit N] poslednich N zprav (vychozi 20), bez relay
+//                                  <cil> = "notes" (Poznamky) nebo zarizeni jako u ostatnich prikazu
 //
 // Volby:
 //   --profile <slozka>   slozka profilu (jinak promenna ITHACA_CONFIG_DIR, jinak vychozi slozka uzivatele)
@@ -46,6 +53,7 @@
 //   --port <N>           gui: port rozhrani (vychozi 0 = vybere system); naslouchani je vzdy jen 127.0.0.1
 //   --no-browser         gui: neotevirat prohlizec
 //   --no-connect         gui: po startu se nepripojovat k relay
+//   --limit <N>          chat-history: pocet zprav (vychozi 20)
 //
 // Jazyk: texty programu jsou anglicky; cestina volbou. Plati prvni, co je zadano: --lang (a ulozi
 // se do profilu), promenna prostredi APSSH_LANGUAGE, nastaveni profilu "language", jinak anglictina.
@@ -69,6 +77,8 @@
 // Jen pro testy: promenna APSSH_TEST_ROOT_FILE = soubor s korenovym certifikatem, kteremu se veri
 // misto uloziste systemu; APSSH_TEST_ACCESS_PASSWORD (jen gui) = hesla prikazu z mych zarizeni
 // overuje testovaci overovac knihovny, ne system. Program na obe upozorni na chybovem vystupu.
+#include <ithaca/apssh/chat/chat_frames.h>
+#include <ithaca/apssh/chat/chat_service.h>
 #include <ithaca/apssh/device/device.h>
 #include <ithaca/apssh/identity/device_list.h>
 #include <ithaca/apssh/local_ui/local_service.h>
@@ -97,13 +107,17 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
+#include <deque>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <variant>
@@ -169,7 +183,10 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  reset-account [--yes]           delete the account from the profile\n"
      "  route [host]                    routers on the way to the relay (or to the given host)\n"
      "  punch <device>                  test whether a direct path (UDP through NAT) to the device works\n"
-     "  forget-service-key              forget the pinned service key of the relay\n",
+     "  forget-service-key              forget the pinned service key of the relay\n"
+     "  chat [on | off]                 conversations and unread counts / turn the chat on or off\n"
+     "  chat <target> [-- <text>]       chat interactively, or send one message and wait for delivery\n"
+     "  chat-history <target> [--limit N]   last messages (<target> = notes or a device)\n",
      "použití: apssh [--profile <složka>] [--relay <jméno>] [--realm <realm>] [--name <jméno>] [--lang en|cs] [--proxy <p>] [--direct auto|off]\n"
      "               [--timeout <s>] [--wait <s>] <příkaz> [argumenty]\n"
      "příkazy:\n"
@@ -188,7 +205,32 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  reset-account [--yes]           smaže účet z profilu\n"
      "  route [počítač]                 routery na cestě k relay (nebo k zadanému počítači)\n"
      "  punch <zařízení>                vyzkouší, jestli funguje přímá cesta (UDP přes NAT) k zařízení\n"
-     "  forget-service-key              zapomene připnutý klíč služby relay\n"},
+     "  forget-service-key              zapomene připnutý klíč služby relay\n"
+     "  chat [on | off]                 konverzace a počty nepřečtených / zapne nebo vypne chat\n"
+     "  chat <cíl> [-- <text>]          interaktivní chat, nebo pošle jednu zprávu a čeká na doručení\n"
+     "  chat-history <cíl> [--limit N]  poslední zprávy (<cíl> = notes nebo zařízení)\n"},
+    {"Chat is on.\n", "Chat je zapnutý.\n"},
+    {"Chat is off.\n", "Chat je vypnutý.\n"},
+    {"Chat is off. Turn it on with: apssh chat on\n", "Chat je vypnutý. Zapni ho: apssh chat on\n"},
+    {"Notes (all my devices)", "Poznámky (všechna má zařízení)"},
+    {"%s – unread %llu\n", "%s – nepřečteno %llu\n"},
+    {"%s – archived\n", "%s – archivováno\n"},
+    {"me", "já"},
+    {"Chat with '%s'. Type a message and press Enter; end with Ctrl+D (Ctrl+Z on Windows).\n",
+     "Chat s '%s'. Napiš zprávu a stiskni Enter; konec Ctrl+D (na Windows Ctrl+Z).\n"},
+    {"(%s is typing)\n", "(%s píše)\n"},
+    {"Delivered.\n", "Doručeno.\n"},
+    {"Not delivered yet; it will be delivered when the device is online and apssh runs on both.\n",
+     "Zatím nedoručeno; doručí se, až bude zařízení online a apssh poběží na obou.\n"},
+    {"error: unknown conversation '%s'\n", "chyba: neznámá konverzace '%s'\n"},
+    {"error: the message is empty, too long (at most 8192 bytes) or contains control characters\n",
+     "chyba: zpráva je prázdná, příliš dlouhá (nejvýš 8192 bajtů) nebo obsahuje řídicí znaky\n"},
+    {"error: the chat store cannot be opened: %s\n", "chyba: úložiště chatu nejde otevřít: %s\n"},
+    {"The chat store was damaged and has been moved aside to %s; the history will be synchronised again from your other devices.\n",
+     "Úložiště chatu bylo poškozené a je odložené jako %s; historie se znovu stáhne z tvých ostatních zařízení.\n"},
+    {"error: the chat cannot send: %s\n", "chyba: chat nemůže poslat: %s\n"},
+    {"error: the chat store: %s (%s)\n", "chyba: úložiště chatu: %s (%s)\n"},
+    {"chat history", "historie chatu"},
     {"wrong option or its value: %s", "špatná volba nebo její hodnota: %s"},
     {"unknown command: %s", "neznámý příkaz: %s"},
     {"--lang must be en or cs", "--lang musí být en nebo cs"},
@@ -440,6 +482,8 @@ struct Arguments {
     std::string              remote_command;   // exec: vse za "--"
     std::string              send_file;
     long long                size = -1;
+    long long                limit = 20;       // chat-history
+    bool                     have_text = false;   // chat: zadano "--" (text zpravy je v remote_command)
     std::string              command;
     std::vector<std::string> positional;
 };
@@ -465,7 +509,10 @@ int usage(const std::string& problem = std::string()) {
                    "  reset-account [--yes]           delete the account from the profile\n"
                    "  route [host]                    routers on the way to the relay (or to the given host)\n"
      "  punch <device>                  test whether a direct path (UDP through NAT) to the device works\n"
-                   "  forget-service-key              forget the pinned service key of the relay\n"));
+                   "  forget-service-key              forget the pinned service key of the relay\n"
+                   "  chat [on | off]                 conversations and unread counts / turn the chat on or off\n"
+                   "  chat <target> [-- <text>]       chat interactively, or send one message and wait for delivery\n"
+                   "  chat-history <target> [--limit N]   last messages (<target> = notes or a device)\n"));
     return kExitUsage;
 }
 
@@ -505,7 +552,8 @@ bool parseArguments(int argc, char** argv, Arguments& out) {
         };
         long long parsed = 0;
         bool      ok = true;
-        if (argument == "--" && out.command == "exec") {
+        if (argument == "--" && (out.command == "exec" || out.command == "chat")) {
+            out.have_text = true;
             // Vse za "--" je prikaz pro cil (slova spojena mezerou, jako u ssh).
             for (++index; index < argc; ++index) {
                 if (!out.remote_command.empty()) out.remote_command += ' ';
@@ -524,6 +572,7 @@ bool parseArguments(int argc, char** argv, Arguments& out) {
         else if (argument == "--timeout") { ok = number(parsed) && parsed > 0 && parsed <= 86400; out.timeout_s = static_cast<int>(parsed); }
         else if (argument == "--wait") { ok = number(parsed) && parsed <= 86400 * 30; out.wait_s = static_cast<int>(parsed); }
         else if (argument == "--size") { ok = number(parsed) && parsed > 0; out.size = parsed; }
+        else if (argument == "--limit") { ok = number(parsed) && parsed > 0 && parsed <= 100000; out.limit = parsed; }
         else if (argument == "--port") { ok = number(parsed) && parsed <= 65535; out.port = static_cast<int>(parsed); }
         else if (argument == "--once") out.once = true;
         else if (argument == "--yes") out.yes = true;
@@ -715,6 +764,38 @@ bool openBrowser(const std::string& url) {
 #endif
 }
 
+// ---- Chat --------------------------------------------------------------------------------------------
+
+// Mistni cas zpravy jako HH:MM.
+std::string clockOf(uint64_t ms) {
+    const auto seconds = static_cast<std::time_t>(ms / 1000);
+    std::tm    local{};
+#if defined(_WIN32)
+    localtime_s(&local, &seconds);
+#else
+    localtime_r(&seconds, &local);
+#endif
+    char text[16] = {};
+    std::strftime(text, sizeof(text), "%H:%M", &local);
+    return text;
+}
+
+// Chyby uloziste chatu z udalosti (ostatni udalosti nevypisuje).
+void printChatProblems(const Result<std::vector<chat::ChatEvent>>& events) {
+    if (!events.ok()) return;
+    constexpr std::string_view kQuarantined = "quarantined: ";
+    for (const chat::ChatEvent& event : events.value()) {
+        const auto* failed = std::get_if<chat::StorageFailed>(&event);
+        if (failed == nullptr) continue;
+        if (failed->detail.rfind(kQuarantined, 0) == 0) {
+            std::printf(T("The chat store was damaged and has been moved aside to %s; the history will be synchronised again from your other devices.\n"),
+                        failed->detail.substr(kQuarantined.size()).c_str());
+        } else {
+            std::fprintf(stderr, T("error: the chat store: %s (%s)\n"), failed->what.c_str(), failed->detail.c_str());
+        }
+    }
+}
+
 // ---- Spolecne kroky ----------------------------------------------------------------------------------
 
 struct Program {
@@ -881,6 +962,14 @@ struct Program {
     std::unique_ptr<access::RemoteConnection> openRemote(const device::DeviceRecord& target);
 #endif
     int gui();
+    int chatCommand();
+    int chatHistory();
+    // Chat nad zarizenim: chybu vypise a vrati nullptr.
+    std::unique_ptr<chat::ChatService> openChat();
+    // <cil> -> id konverzace; chybu vypise.
+    std::optional<chat::ConversationId> conversationOf(const std::string& target);
+    int chatInteractive(const chat::ConversationId& id, const std::string& target);
+    int chatSend(const chat::ConversationId& id);
     int resetAccount();
     int forgetServiceKey();
 };
@@ -1319,7 +1408,11 @@ int Program::listen() {
     // Cesta k relay pro mapu ostatnich pocitacu (mereni a vymena po peti minutach).
     device::RouteShare routes(*device, {});
     routes.start();
+    // Chat obsluhuje relace "chat" vzdy (i vypnuty: odpovi bye disabled, takze volajici neceka).
+    std::unique_ptr<chat::ChatService> chat_service = openChat();
+    if (chat_service != nullptr) chat_service->start();
     for (;;) {
+        if (chat_service != nullptr) printChatProblems(chat_service->waitEvents(0));   // zpravy listen nevypisuje
         if (arguments.once && finished.load() > 0) break;
         if (wait_ms >= 0 && Clock::now() >= deadline) {
             if (arguments.once) {
@@ -1330,6 +1423,7 @@ int Program::listen() {
         }
         bool stopped = false;
         for (const device::Event& event : device->waitEvents(200)) {
+            if (chat_service != nullptr && chat_service->handleDeviceEvent(event)) continue;
             if (const auto* incoming = std::get_if<device::IncomingSession>(&event)) {
                 if (incoming->application != device::kRouteApplication)
                     std::printf(T("Incoming session from '%s' (%s).\n"), incoming->from_device_name.c_str(), incoming->application.c_str());
@@ -1379,6 +1473,7 @@ int Program::listen() {
         }
     }
     for (std::thread& worker : workers) worker.join();
+    if (chat_service != nullptr) chat_service->close();
 #if defined(ITHACA_APSSH_WITH_SSH)
     if (service != nullptr) service->shutdown();
 #endif
@@ -1644,6 +1739,229 @@ int Program::gui() {
     return kExitOk;
 }
 
+// ---- chat, chat-history ------------------------------------------------------------------------------
+
+std::unique_ptr<chat::ChatService> Program::openChat() {
+    Result<std::unique_ptr<chat::ChatService>> opened = chat::ChatService::open(*device, chat::ChatService::Options{});
+    if (!opened.ok()) {
+        std::fprintf(stderr, T("error: the chat store cannot be opened: %s\n"), errorText(opened.error()).c_str());
+        return nullptr;
+    }
+    std::unique_ptr<chat::ChatService> service = opened.take();
+    printChatProblems(service->waitEvents(0));
+    return service;
+}
+
+std::optional<chat::ConversationId> Program::conversationOf(const std::string& target) {
+    const device::DeviceStatus status = device->status();
+    if (target == "notes") {
+        const Result<chat::ConversationId> id = chat::selfConversationId(status.user_id);
+        if (id.ok()) return id.value();
+        std::fprintf(stderr, T("error: unknown conversation '%s'\n"), target.c_str());
+        return std::nullopt;
+    }
+    const std::optional<device::DeviceRecord> record = findDevice(target);
+    if (!record.has_value()) return std::nullopt;
+    const Result<chat::ConversationId> id = record->this_device ? Result<chat::ConversationId>(makeError(ErrorCode::InvalidArgument, "this device"))
+                                                                : chat::deviceConversationId(status.device_id, record->device_id);
+    if (id.ok()) return id.value();
+    std::fprintf(stderr, T("error: unknown conversation '%s'\n"), target.c_str());
+    return std::nullopt;
+}
+
+namespace {
+
+// Jmeno autora zpravy: "ja", jmeno ze seznamu, jinak zacatek device_id.
+std::string authorOf(device::Device& device, const chat::DeviceId& origin) {
+    if (origin == device.status().device_id) return T("me");
+    for (const device::DeviceRecord& record : device.devices()) {
+        if (record.device_id == origin) return record.name;
+    }
+    return hexOf(origin).substr(0, 12);
+}
+
+void printMessage(device::Device& device, const chat::StoredMessage& message) {
+    std::printf("[%s] %s: %s\n", clockOf(message.sent_at_ms).c_str(), authorOf(device, message.origin_device_id).c_str(), message.text.c_str());
+}
+
+}  // namespace
+
+int Program::chatCommand() {
+    const std::vector<std::string>& positional = arguments.positional;
+    if (positional.size() > 1 || (positional.empty() && arguments.have_text)) return usage();
+    const bool toggle = positional.size() == 1 && !arguments.have_text && (positional[0] == "on" || positional[0] == "off");
+    if (positional.empty() || toggle) {
+        std::unique_ptr<chat::ChatService> service = openChat();
+        if (service == nullptr) return kExitProfile;
+        if (toggle) {
+            const Status changed = service->setEnabled(positional[0] == "on");
+            if (!changed.ok()) {
+                std::fprintf(stderr, T("error: the chat store cannot be opened: %s\n"), errorText(changed).c_str());
+                return kExitProfile;
+            }
+        }
+        const chat::ChatSettings settings = service->settings();
+        std::printf("%s", settings.enabled ? T("Chat is on.\n") : T("Chat is off.\n"));
+        if (toggle) return kExitOk;
+        for (const chat::ConversationInfo& info : service->conversations()) {
+            const std::string title = info.kind == chat::ConversationKind::Self ? std::string(T("Notes (all my devices)"))
+                                      : info.title.empty()                       ? hexOf(info.conversation_id)
+                                                                                 : info.title;
+            if (info.archived) std::printf(T("%s – archived\n"), title.c_str());
+            else std::printf(T("%s – unread %llu\n"), title.c_str(), static_cast<unsigned long long>(info.unread));
+        }
+        return kExitOk;
+    }
+    const int account = requireAccount();
+    if (account != kExitOk) return account;
+    const std::optional<chat::ConversationId> id = conversationOf(positional[0]);
+    if (!id.has_value()) return kExitFailed;
+    return arguments.have_text ? chatSend(*id) : chatInteractive(*id, positional[0]);
+}
+
+int Program::chatSend(const chat::ConversationId& id) {
+    std::unique_ptr<chat::ChatService> service = openChat();
+    if (service == nullptr) return kExitProfile;
+    if (!service->settings().enabled) {
+        std::fprintf(stderr, "%s", T("Chat is off. Turn it on with: apssh chat on\n"));
+        return kExitFailed;
+    }
+    const Result<chat::StoredMessage> sent = service->send(id, arguments.remote_command);
+    if (!sent.ok()) {
+        if (sent.error().code == ErrorCode::InvalidArgument) {
+            std::fprintf(stderr, "%s", T("error: the message is empty, too long (at most 8192 bytes) or contains control characters\n"));
+        } else {
+            std::fprintf(stderr, T("error: the chat cannot send: %s\n"), errorText(sent.error()).c_str());
+        }
+        return kExitFailed;
+    }
+    service->start();
+    const Clock::time_point deadline = Clock::now() + std::chrono::milliseconds(timeoutMs());
+    if (connect() == kExitOk) {
+        bool stopped = false;
+        while (!stopped && Clock::now() < deadline) {
+            for (const device::Event& event : device->waitEvents(100)) {
+                if (service->handleDeviceEvent(event)) continue;
+                const auto* changed = std::get_if<device::ConnectionChanged>(&event);
+                stopped = stopped || (changed != nullptr && changed->link == connection::ControlConnection::LinkPhase::Stopped);
+            }
+            const Result<std::vector<chat::ChatEvent>> events = service->waitEvents(0);
+            printChatProblems(events);
+            if (!events.ok()) break;
+            for (const chat::ChatEvent& event : events.value()) {
+                const auto* delivered = std::get_if<chat::MessageDelivered>(&event);
+                if (delivered != nullptr && delivered->conversation_id == id && delivered->stream == sent.value().stream &&
+                    delivered->through_seq >= sent.value().seq) {
+                    service->close();
+                    std::printf("%s", T("Delivered.\n"));
+                    return kExitOk;
+                }
+            }
+        }
+    }
+    service->close();
+    std::printf("%s", T("Not delivered yet; it will be delivered when the device is online and apssh runs on both.\n"));
+    return kExitTimeout;
+}
+
+int Program::chatInteractive(const chat::ConversationId& id, const std::string& target) {
+    std::unique_ptr<chat::ChatService> service = openChat();
+    if (service == nullptr) return kExitProfile;
+    if (!service->settings().enabled) {
+        std::fprintf(stderr, "%s", T("Chat is off. Turn it on with: apssh chat on\n"));
+        return kExitFailed;
+    }
+    service->start();
+    const int connected = connect();
+    if (connected != kExitOk) {
+        service->close();
+        return connected;
+    }
+    std::printf(T("Chat with '%s'. Type a message and press Enter; end with Ctrl+D (Ctrl+Z on Windows).\n"), target.c_str());
+    // Klavesnice ve vedlejsim vlakne (getline blokuje); vlakno se odpoji, konec programu ho ukonci.
+    struct Keyboard {
+        std::mutex              mutex;
+        std::deque<std::string> lines;
+        bool                    ended = false;
+    };
+    auto keyboard = std::make_shared<Keyboard>();
+    std::thread([keyboard] {
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+            const std::lock_guard<std::mutex> lock(keyboard->mutex);
+            keyboard->lines.push_back(line);
+        }
+        const std::lock_guard<std::mutex> lock(keyboard->mutex);
+        keyboard->ended = true;
+    }).detach();
+    int result = kExitOk;
+    for (;;) {
+        std::deque<std::string> lines;
+        bool                    ended = false;
+        {
+            const std::lock_guard<std::mutex> lock(keyboard->mutex);
+            lines.swap(keyboard->lines);
+            ended = keyboard->ended;
+        }
+        for (const std::string& line : lines) {
+            if (line.empty()) continue;
+            const Result<chat::StoredMessage> sent = service->send(id, line);
+            if (sent.ok()) continue;
+            if (sent.error().code == ErrorCode::InvalidArgument) {
+                std::fprintf(stderr, "%s", T("error: the message is empty, too long (at most 8192 bytes) or contains control characters\n"));
+            } else {
+                std::fprintf(stderr, T("error: the chat cannot send: %s\n"), errorText(sent.error()).c_str());
+            }
+        }
+        if (ended) break;
+        bool stopped = false;
+        for (const device::Event& event : device->waitEvents(100)) {
+            if (service->handleDeviceEvent(event)) continue;
+            if (const auto* changed = std::get_if<device::ConnectionChanged>(&event)) {
+                if (changed->link == connection::ControlConnection::LinkPhase::Stopped) {
+                    std::fprintf(stderr, T("error: the connection to the relay ended (%s)\n"), control::closeReasonName(changed->close_reason));
+                    stopped = true;
+                }
+            }
+        }
+        if (stopped) {
+            result = kExitConnection;
+            break;
+        }
+        const Result<std::vector<chat::ChatEvent>> events = service->waitEvents(0);
+        printChatProblems(events);
+        if (!events.ok()) break;
+        for (const chat::ChatEvent& event : events.value()) {
+            if (const auto* added = std::get_if<chat::MessageAdded>(&event)) {
+                if (added->message.conversation_id == id && !added->own) printMessage(*device, added->message);
+            } else if (const auto* typing = std::get_if<chat::TypingChanged>(&event)) {
+                if (typing->conversation_id == id && typing->active) std::printf(T("(%s is typing)\n"), authorOf(*device, typing->device_id).c_str());
+            }
+        }
+    }
+    service->close();
+    return result;
+}
+
+int Program::chatHistory() {
+    if (arguments.positional.size() != 1) return usage();
+    const int account = requireAccount();
+    if (account != kExitOk) return account;
+    const std::optional<chat::ConversationId> id = conversationOf(arguments.positional[0]);
+    if (!id.has_value()) return kExitFailed;
+    std::unique_ptr<chat::ChatService> service = openChat();
+    if (service == nullptr) return kExitProfile;
+    if (!service->settings().store_open) {
+        std::fprintf(stderr, "%s", T("Chat is off. Turn it on with: apssh chat on\n"));
+        return kExitFailed;
+    }
+    const Result<std::vector<chat::HistoryEntry>> entries = service->history(*id, static_cast<size_t>(arguments.limit), std::nullopt);
+    if (!entries.ok()) return report(T("chat history"), entries.error(), kExitFailed);
+    for (const chat::HistoryEntry& entry : entries.value()) printMessage(*device, entry.message);
+    return kExitOk;
+}
+
 int Program::resetAccount() {
     if (device->status().registration == profile::RegistrationState::Unregistered) {
         std::printf("%s", T("The profile has no account.\n"));
@@ -1699,7 +2017,8 @@ int main(int argc, char** argv) {
     const bool known = command == "status" || command == "register" || command == "device-add" || command == "approve" ||
                        command == "devices" || command == "rename" || command == "revoke" || command == "connect" ||
                        command == "listen" || command == "exec" || command == "shell" || command == "gui" || command == "reset-account" ||
-                       command == "forget-service-key" || command == "route" || command == "punch";
+                       command == "forget-service-key" || command == "route" || command == "punch" || command == "chat" ||
+                       command == "chat-history";
     if (!known) return usage(formatted(T("unknown command: %s"), command));
     // `route <pocitac>` nepotrebuje profil, takze jde pustit i vedle bezici `apssh gui`.
     if (command == "route" && program.arguments.positional.size() == 1) return printRoute(program.arguments.positional[0]);
@@ -1721,6 +2040,8 @@ int main(int argc, char** argv) {
     else if (command == "route") result = program.route();
     else if (command == "punch") result = program.punch();
     else if (command == "gui") result = program.gui();
+    else if (command == "chat") result = program.chatCommand();
+    else if (command == "chat-history") result = program.chatHistory();
     else if (command == "reset-account") result = program.resetAccount();
     else if (command == "forget-service-key") result = program.forgetServiceKey();
     program.device.reset();   // radne bye a zapis logu pred koncem
