@@ -15,6 +15,7 @@ flowchart LR
     end
     subgraph n_sg_apssh_chat_tests["apssh_chat-tests"]
         n_tests_apssh_chat_test_chat_frames_cpp["test_chat_frames.cpp"]:::c7
+        n_tests_apssh_chat_test_chat_peer_cpp["test_chat_peer.cpp"]:::c7
         n_tests_apssh_chat_test_chat_store_cpp["test_chat_store.cpp"]:::c7
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
@@ -62,6 +63,7 @@ flowchart LR
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_io_vfs_h
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_util_utf8_path_h
     n_tests_apssh_chat_test_chat_frames_cpp --> n_include_ithaca_apssh_chat_chat_frames_h
+    n_tests_apssh_chat_test_chat_peer_cpp --> n_include_ithaca_apssh_chat_chat_peer_h
     n_tests_apssh_chat_test_chat_store_cpp --> n_include_ithaca_apssh_chat_chat_store_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;

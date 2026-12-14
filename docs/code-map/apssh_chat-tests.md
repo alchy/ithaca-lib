@@ -7,13 +7,16 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_apssh_chat_tests["apssh_chat-tests"]
         n_tests_apssh_chat_test_chat_frames_cpp["<b>test_chat_frames.cpp</b><br/>haveOf()<br/>frameOf()<br/>vectorFrame()"]:::c7
+        n_tests_apssh_chat_test_chat_peer_cpp["<b>test_chat_peer.cpp</b><br/>device()<br/>pairId()<br/>pairMeta()<br/>selfMeta()<br/>memoryStore()<br/>streamOf()<br/>Side<br/>all()<br/>… +8"]:::c7
         n_tests_apssh_chat_test_chat_store_cpp["<b>test_chat_store.cpp</b><br/>message()<br/>openStore()<br/>memoryStore()<br/>addConversation()<br/>appendCommit()<br/>readFile()<br/>in()<br/>recordsIn()<br/>… +2"]:::c7
     end
     subgraph n_sg_apssh_chat["apssh_chat"]
         n_include_ithaca_apssh_chat_chat_frames_h["chat_frames.h"]:::c6
+        n_include_ithaca_apssh_chat_chat_peer_h["chat_peer.h"]:::c6
         n_include_ithaca_apssh_chat_chat_store_h["chat_store.h"]:::c6
     end
     n_tests_apssh_chat_test_chat_frames_cpp --> n_include_ithaca_apssh_chat_chat_frames_h
+    n_tests_apssh_chat_test_chat_peer_cpp --> n_include_ithaca_apssh_chat_chat_peer_h
     n_tests_apssh_chat_test_chat_store_cpp --> n_include_ithaca_apssh_chat_chat_store_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -107,4 +110,5 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/apssh/chat/test_chat_frames.cpp` | Ramce chatu: zlate vektory tam a zpet, id konverzaci, prisna odmitnuti, skladani ramcu z proudu a znaky textu. | apssh_chat | test | `haveOf()`, `frameOf()`, `vectorFrame()` |
+| `tests/apssh/chat/test_chat_peer.cpp` | Automat relace chatu bez site: dva a tri automaty proti sobe v pameti, sync po castech, okno, odmitnute proudy, obnovena kopie, chyby protejsku a casovace. | apssh_chat | test | `device()`, `pairId()`, `pairMeta()`, `selfMeta()`, `memoryStore()`, `streamOf()`, `Side`, `all()`, `framesOf()`, `framesOfType()`, `wire()`, `chat::withLength()`, `join()`, `emptySync()`, `byeIn()`, `refusalOf()` |
 | `tests/apssh/chat/test_chat_store.cpp` | Uloziste chatu: klice z vektoru, souvisle rady, navrat pri selhani zapisu, trvalost a segmenty, sifra, odlozeni poskozene slozky, razeni, precteni a kvoty. | apssh_chat | test | `message()`, `openStore()`, `memoryStore()`, `addConversation()`, `appendCommit()`, `readFile()`, `in()`, `recordsIn()`, `segmentPath()`, `dir()` |
