@@ -201,8 +201,8 @@
         <input id="settings_proxy" type="text" spellcheck="false" autocomplete="off">
         <span class="hint" data-i18n="settings.proxy_hint">auto (the system setting), none, or user@host:port. A change applies from the next connection; a proxy password is asked for in the terminal at start.</span>
         <label for="settings_path" data-i18n="settings.path">Direct path</label>
-        <select id="settings_path" disabled><option data-i18n="settings.path_relay">relay only</option></select>
-        <span class="hint" data-i18n="settings.path_hint">A direct path between devices is not available yet – everything goes through the relay (encrypted end to end).</span>
+        <select id="settings_path"><option value="auto" data-i18n="settings.path_auto">automatic</option><option value="off" data-i18n="settings.path_relay">relay only</option></select>
+        <span class="hint" data-i18n="settings.path_hint">Automatic: data goes directly between the devices when their networks allow it (UDP), otherwise through the relay. Encrypted end to end both ways.</span>
         <span class="lbl" data-i18n="settings.dir">Settings folder</span><span class="mono" id="settings_dir"></span>
         <span class="lbl" data-i18n="settings.version_label">Version</span><span id="settings_version"></span>
       </div>

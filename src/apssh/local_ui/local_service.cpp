@@ -175,7 +175,8 @@ Json statusJson(const device::DeviceStatus& status) {
                     {"realm", status.settings.realm},
                     {"log.level", status.settings.log_level},
                     {"language", status.settings.language},
-                    {"proxy", status.settings.proxy}}},
+                    {"proxy", status.settings.proxy},
+                    {"direct", status.settings.direct}}},
                   {"proxy", status.proxy},
                   {"registration", profile::registrationStateName(status.registration)},
                   {"user_id", status.user_id},
@@ -710,6 +711,7 @@ struct LocalService::Impl {
                                     {"peer_name", info.peer_name},
                                     {"application", info.application},
                                     {"incoming", info.incoming},
+                                    {"path", info.path},
                                     {"opened_at_ms", info.opened_at_ms},
                                     {"bytes_sent", info.bytes_sent},
                                     {"bytes_received", info.bytes_received},
@@ -780,7 +782,7 @@ struct LocalService::Impl {
     }
 
     std::optional<Problem> applySettings(const Json& values) {
-        static const std::array<const char*, 7> kAllowed = {"relay", "realm", "role", "name", "log.level", "language", "proxy"};
+        static const std::array<const char*, 8> kAllowed = {"relay", "realm", "role", "name", "log.level", "language", "proxy", "direct"};
         std::vector<std::string> unknown;
         bool                     all_text = true;
         for (auto it = values.begin(); it != values.end(); ++it) {
@@ -819,6 +821,7 @@ struct LocalService::Impl {
             if (key == "name") return status.settings.name;
             if (key == "log.level") return status.settings.log_level;
             if (key == "proxy") return status.settings.proxy;
+            if (key == "direct") return status.settings.direct;
             return status.settings.language;
         };
         std::map<std::string, std::string> changes;
@@ -828,7 +831,7 @@ struct LocalService::Impl {
         }
         // Navazane spojeni zmena proxy neprerusi; behem marnych pokusu se ale spojeni zacne znovu.
         const bool retry_with_proxy = changes.count("proxy") != 0 && status.started && !status.connected;
-        for (const char* quiet : {"log.level", "language", "proxy"}) {   // plati bez preruseni spojeni
+        for (const char* quiet : {"log.level", "language", "proxy", "direct"}) {   // plati bez preruseni spojeni
             const auto found = changes.find(quiet);
             if (found == changes.end()) continue;
             if (auto failed = call("settings", device.setSetting(quiet, found->second))) return failed;
@@ -1061,6 +1064,7 @@ struct LocalService::Impl {
         }
         Json done = {{"phase", "done"},
                      {"ok", true},
+                     {"path", session->path()},
                      {"rtt_ms", std::round(rtt_ms * 10.0) / 10.0},
                      {"bytes", size},
                      {"seconds", std::round(seconds * 1000.0) / 1000.0},

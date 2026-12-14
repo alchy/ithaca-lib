@@ -31,6 +31,7 @@
 //
 // Volby:
 //   --profile <slozka>   slozka profilu (jinak promenna ITHACA_CONFIG_DIR, jinak vychozi slozka uzivatele)
+//   --direct auto|off    prima cesta mezi zarizenimi (UDP); vychozi auto; ulozi se
 //   --proxy <p>          HTTP proxy k relay: auto (vychozi), none, http://[uzivatel@]host:port; ulozi se
 //   --relay <jmeno>      adresa relay, napr. relay.example.org nebo relay.example.org:8443; ulozi se do profilu
 //   --realm <realm>      realm (vychozi "apssh"); ulozi se do profilu
@@ -150,7 +151,7 @@ const char* T(const char* en) { return util::i18n::tr(en); }
 constexpr std::pair<const char*, const char*> kCzech[] = {
     {"error: %s\n", "chyba: %s\n"},
     {"error: %s: %s\n", "chyba: %s: %s\n"},
-    {"usage: apssh [--profile <folder>] [--relay <name>] [--realm <realm>] [--name <name>] [--lang en|cs] [--proxy <p>]\n"
+    {"usage: apssh [--profile <folder>] [--relay <name>] [--realm <realm>] [--name <name>] [--lang en|cs] [--proxy <p>] [--direct auto|off]\n"
      "             [--timeout <s>] [--wait <s>] <command> [arguments]\n"
      "commands:\n"
      "  status                          profile, account and connection state\n"
@@ -169,7 +170,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  route [host]                    routers on the way to the relay (or to the given host)\n"
      "  punch <device>                  test whether a direct path (UDP through NAT) to the device works\n"
      "  forget-service-key              forget the pinned service key of the relay\n",
-     "použití: apssh [--profile <složka>] [--relay <jméno>] [--realm <realm>] [--name <jméno>] [--lang en|cs] [--proxy <p>]\n"
+     "použití: apssh [--profile <složka>] [--relay <jméno>] [--realm <realm>] [--name <jméno>] [--lang en|cs] [--proxy <p>] [--direct auto|off]\n"
      "               [--timeout <s>] [--wait <s>] <příkaz> [argumenty]\n"
      "příkazy:\n"
      "  status                          profil, účet a stav spojení\n"
@@ -366,6 +367,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
     {"error: terminal on device '%s': %s\n", "chyba: terminál na zařízení '%s': %s\n"},
     {"\nDisconnected.\n", "\nOdpojeno.\n"},
     {"Password for the HTTP proxy: ", "Heslo k HTTP proxy: "},
+    {"Path of the data: %s.\n", "Cesta dat: %s.\n"},
     {"The connection goes through the proxy %s.\n", "Spojení jde přes proxy %s.\n"},
     {"error: the relay is not set (apssh --relay <name> ...) - give a host: apssh route <host>\n",
      "chyba: relay není nastaven (apssh --relay <jméno> ...) - zadej počítač: apssh route <počítač>\n"},
@@ -421,6 +423,7 @@ struct Arguments {
     std::string              profile;
     std::string              relay;
     std::string              proxy;
+    std::string              direct;
     std::string              realm;
     std::string              name;
     std::string              language;         // --lang; prazdne = nezadano
@@ -444,7 +447,7 @@ struct Arguments {
 int usage(const std::string& problem = std::string()) {
     if (!problem.empty()) std::fprintf(stderr, T("error: %s\n"), problem.c_str());
     std::fprintf(stderr, "%s",
-                 T("usage: apssh [--profile <folder>] [--relay <name>] [--realm <realm>] [--name <name>] [--lang en|cs] [--proxy <p>]\n"
+                 T("usage: apssh [--profile <folder>] [--relay <name>] [--realm <realm>] [--name <name>] [--lang en|cs] [--proxy <p>] [--direct auto|off]\n"
                    "             [--timeout <s>] [--wait <s>] <command> [arguments]\n"
                    "commands:\n"
                    "  status                          profile, account and connection state\n"
@@ -515,6 +518,7 @@ bool parseArguments(int argc, char** argv, Arguments& out) {
         else if (argument == "--realm") ok = value(out.realm);
         else if (argument == "--name") ok = value(out.name);
         else if (argument == "--proxy") ok = value(out.proxy);
+        else if (argument == "--direct") ok = value(out.direct);
         else if (argument == "--lang") ok = value(out.language) && (out.language == "en" || out.language == "cs");
         else if (argument == "--send") ok = value(out.send_file);
         else if (argument == "--timeout") { ok = number(parsed) && parsed > 0 && parsed <= 86400; out.timeout_s = static_cast<int>(parsed); }
@@ -748,11 +752,12 @@ struct Program {
         device = opened.take();
         const device::DeviceStatus status = device->status();
         const std::pair<const char*, const std::string*> settings[] = {
-            {"proxy", &arguments.proxy}, {"relay", &arguments.relay}, {"realm", &arguments.realm}, {"name", &arguments.name}, {"language", &arguments.language}};
+            {"proxy", &arguments.proxy}, {"direct", &arguments.direct}, {"relay", &arguments.relay}, {"realm", &arguments.realm}, {"name", &arguments.name}, {"language", &arguments.language}};
         for (const auto& [key, value] : settings) {
             if (value->empty()) continue;
             const std::string name = key;
-            const std::string current = name == "proxy"   ? status.settings.proxy
+            const std::string current = name == "proxy"    ? status.settings.proxy
+                                        : name == "direct" ? status.settings.direct
                                         : name == "relay" ? status.settings.relay
                                         : name == "realm" ? status.settings.realm
                                         : name == "name"  ? status.settings.name
@@ -1174,6 +1179,7 @@ int Program::connectTo() {
     if (!open.ok()) return report(T("verification of the peer"), open, kExitFailed);
     const double setup_s = std::chrono::duration<double>(Clock::now() - started).count();
     std::printf(T("The session with '%s' is open (peer verified, %.2f s).\n"), target->name.c_str(), setup_s);
+    std::printf(T("Path of the data: %s.\n"), session.path().c_str());
 
     if (arguments.echo) {
         for (;;) {
@@ -1242,6 +1248,7 @@ void echoSession(std::unique_ptr<device::Session> session, std::atomic<int>& fin
         finished.fetch_add(1);
         return;
     }
+    std::printf(T("Path of the data: %s.\n"), session->path().c_str());
     uint64_t total = 0;
     for (;;) {
         const device::Session::Received received = session->receive(1000);

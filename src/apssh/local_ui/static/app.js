@@ -199,7 +199,6 @@ const TEXTS = {
     "incoming.seconds": "{n} s",
     "incoming.none": "No request is waiting.",
     "incoming.nobody": "Nobody is connected.",
-    "incoming.path_relay": "relay",
 
     "grants.no_ssh": "The apssh library is built without SSH – this service does not accept commands from other devices.",
     "grants.access_failed": "The command service did not open: {detail}",
@@ -292,7 +291,10 @@ const TEXTS = {
     "settings.log_hint": "The log is in the file apssh.log in the profile folder. Codes, keys and e-mail do not go into it.",
     "settings.path": "Direct path",
     "settings.path_relay": "relay only",
-    "settings.path_hint": "A direct path between devices is not available yet – everything goes through the relay (encrypted end to end).",
+    "settings.path_auto": "automatic",
+    "settings.path_hint": "Automatic: data goes directly between the devices when their networks allow it (UDP), otherwise through the relay. Encrypted end to end both ways.",
+    "path.direct": "direct",
+    "path.relay": "relay",
     "settings.dir": "Settings folder",
     "settings.version_label": "Version",
     "settings.version": "apssh library {library} · service {service}",
@@ -641,7 +643,6 @@ const TEXTS = {
     "incoming.seconds": "{n} s",
     "incoming.none": "Žádná žádost nečeká.",
     "incoming.nobody": "Nikdo není připojen.",
-    "incoming.path_relay": "relay",
 
     "grants.no_ssh": "Knihovna apssh je sestavená bez SSH – příkazy z jiných zařízení tato služba nepřijímá.",
     "grants.access_failed": "Služba příkazů se neotevřela: {detail}",
@@ -734,7 +735,10 @@ const TEXTS = {
     "settings.log_hint": "Log je v souboru apssh.log ve složce profilu. Kódy, klíče ani e-mail do něj nejdou.",
     "settings.path": "Přímá cesta",
     "settings.path_relay": "jen přes relay",
-    "settings.path_hint": "Přímá cesta mezi zařízeními zatím není – vše jde přes relay (šifrované od konce ke konci).",
+    "settings.path_auto": "automaticky",
+    "settings.path_hint": "Automaticky: data jdou mezi zařízeními napřímo, když to jejich sítě dovolí (UDP), jinak přes relay. V obou případech šifrovaná od konce ke konci.",
+    "path.direct": "napřímo",
+    "path.relay": "relay",
     "settings.dir": "Složka nastavení",
     "settings.version_label": "Verze",
     "settings.version": "knihovna apssh {library} · služba {service}",
@@ -1285,6 +1289,9 @@ let exec_target = null;
 const outgoing_sessions = () => S().sessions.filter((session) => !session.incoming);
 const incoming_sessions = () => S().sessions.filter((session) => session.incoming);
 const role = () => S().status.settings.role;
+// "relay" nebo "direct <adresa>:<port>"
+const path_class = (path) => (path || "").startsWith("direct") ? "path-direct" : "path-relay";
+const path_text = (path) => (path || "").startsWith("direct") ? (t("path.direct") + path.slice(6)) : t("path.relay");
 
 function time_text(ms) {
   if (!ms) return "";
@@ -1421,6 +1428,7 @@ function test_line(test) {
     let text = t("test.done", { setup: number(test.setup_s, 2), rtt: number(test.rtt_ms, 1) });
     if (test.bytes) text += t("test.transfer", { bytes: bytes_text(test.bytes), seconds: number(test.seconds, 2) }) +
       (test.mib_s ? t("test.speed", { speed: number(test.mib_s, 2) }) : "");
+    if (test.path) text += " · " + path_text(test.path);
     return element("div", { className: "test ok", textContent: text });
   }
   if (test.phase === "failed")
@@ -1568,7 +1576,7 @@ function render_sessions() {
   $("sessions_table").hidden = sessions.length === 0;
   $("session_rows").replaceChildren(...sessions.map((session) => session_row(session, [
     element("td", { textContent: session.peer_name }), element("td", { textContent: app_label(session.application) }),
-    element("td", { textContent: t("sessions.outgoing") }),
+    element("td", { textContent: t("sessions.outgoing") + " · " + path_text(session.path) }),
     element("td", { className: "num", textContent: bytes_text(session.bytes_sent) + " / " + bytes_text(session.bytes_received) }),
     element("td", { className: "num", textContent: time_text(session.opened_at_ms) })])));
 }
@@ -1622,7 +1630,7 @@ function render_incoming() {
   const connected = incoming_sessions().map((session) => session_row(session, [
     element("td", { textContent: session.peer_name }), element("td", { textContent: app_label(session.application) }),
     element("td", { className: "num", textContent: time_text(session.opened_at_ms) }),
-    element("td", { className: "path-relay", textContent: t("incoming.path_relay") })]));
+    element("td", { className: path_class(session.path), textContent: path_text(session.path) })]));
   $("connected_rows").replaceChildren(...(connected.length ? connected
     : [element("tr", {}, element("td", { colSpan: 5, textContent: t("incoming.nobody") }))]));
   render_grants();
@@ -1690,6 +1698,7 @@ function render_service() {
   if (at_bottom) log.scrollTop = log.scrollHeight;
   if (document.activeElement !== $("settings_log")) $("settings_log").value = settings["log.level"];
   if (document.activeElement !== $("settings_proxy")) $("settings_proxy").value = settings.proxy;
+  if (document.activeElement !== $("settings_path")) $("settings_path").value = settings.direct;
   if (document.activeElement !== $("settings_language")) $("settings_language").value = language;
   $("settings_dir").textContent = status.directory;
   $("settings_version").textContent = t("settings.version", { library: status.version, service: S().app_version });
@@ -2499,6 +2508,7 @@ function wire() {
     $("access_allow").checked = !!S().access.allow_exec;        // vzdy stav sluzby, i po chybe
   });
   $("settings_log").addEventListener("change", () => act("settings", { values: { "log.level": $("settings_log").value } }));
+  $("settings_path").addEventListener("change", () => act("settings", { values: { direct: $("settings_path").value } }));
   $("settings_proxy").addEventListener("change", () => act("settings", { values: { proxy: $("settings_proxy").value.trim() } }));
   $("settings_language").addEventListener("change", () => choose_language($("settings_language").value));
   backend.subscribe(render);

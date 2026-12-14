@@ -447,6 +447,7 @@ class ProgramFlow(unittest.TestCase):
         listener = self.start("a", "listen", "--once")
         wait_until(newly_online(1), "the listening computer is online")
         measured = self.run_program("b", "connect", "PC-pracovna", "--size", str(1 << 20))
+        self.assertIn("direct ", measured)   # obe zarizeni na jednom pocitaci: prima cesta vyjde
         self.assertIn("%d B, the data match" % (1 << 20), measured)
         self.assertIn("returned %d B" % (1 << 20), self.finish(listener))
 
