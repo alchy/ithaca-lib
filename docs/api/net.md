@@ -119,3 +119,9 @@ podle stejného rozhraní a **zatím ověřená jen čtením kódu** – na Linu
 
 - UDP (přijde s přímou cestou, krok M1c) a zjištění změny sítě.
 - Přerušitelný překlad jména (dnes blokuje podle resolveru systému).
+
+## Zkouška přímé cesty (`punch.h`)
+
+`UdpProbe` (jen IPv4): `open()`, `localCandidates()`, `stunMapped(host, port, timeout_ms)` a
+`punch(peers, options)`, které oslovuje adresy protějšku pakety se společným tokenem a odpovídá na
+jeho. `connected` = přišla odpověď (cesta tam i zpět), `heard` = dorazil jen paket od protějšku.

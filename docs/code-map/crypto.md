@@ -58,6 +58,9 @@ flowchart LR
         n_tests_apssh_control_test_client_cpp["test_client.cpp"]:::c11
         n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c11
     end
+    subgraph n_sg_apssh_device["apssh_device"]
+        n_src_apssh_device_punch_cpp["punch.cpp"]:::c12
+    end
     subgraph n_sg_apssh_identity["apssh_identity"]
         n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c16
     end
@@ -187,6 +190,7 @@ flowchart LR
     n_include_ithaca_osauth_password_verifier_h --> n_include_ithaca_crypto_secret_bytes_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_crypto_x25519_h
+    n_src_apssh_device_punch_cpp --> n_include_ithaca_crypto_random_h
     n_src_apssh_local_ui_http_server_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_crypto_random_h
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_crypto_secret_bytes_h

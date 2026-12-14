@@ -61,7 +61,8 @@ public:
     void stop();     // ukonci mereni i relace a pocka na vlakna
 
     // Prichozi relace aplikace `route` (z udalosti IncomingSession): prijme ji a obslouzi ve vlakne.
-    void serve(const control::Id16& session_id);
+    // S `handler` obslouzi ve vlakne relaci jine aplikace (napr. `punch`); relaci zavre handler.
+    void serve(const control::Id16& session_id, std::function<void(Session&)> handler = {});
 
     std::vector<Known> routes() const;                               // vcetne tohoto zarizeni
     std::string        name(std::span<const uint8_t> address) const; // jmeno z DNS, pokud uz je zjisteno

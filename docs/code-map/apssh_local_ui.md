@@ -26,6 +26,7 @@ flowchart LR
     end
     subgraph n_sg_apssh_device["apssh_device"]
         n_include_ithaca_apssh_device_device_h["device.h"]:::c12
+        n_include_ithaca_apssh_device_punch_h["punch.h"]:::c12
         n_include_ithaca_apssh_device_route_share_h["route_share.h"]:::c12
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
@@ -70,6 +71,7 @@ flowchart LR
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_control_common_h
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_control_messages_h
+    n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_device_punch_h
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_device_route_share_h
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_local_ui_local_service_h

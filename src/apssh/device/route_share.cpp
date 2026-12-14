@@ -4,6 +4,8 @@
 // @thread    any
 #include <ithaca/apssh/device/route_share.h>
 
+#include "frame.h"
+
 #include <ithaca/apssh/codec/cbor.h>
 #include <ithaca/apssh/transport/relay_address.h>
 #include <ithaca/core/result.h>
@@ -30,29 +32,14 @@ uint64_t unixNow() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count());
 }
 
-// Jedna zprava z relace: delka a obsah. Chyba: Format / Timeout.
+// Jedna zprava z relace. Chyba: Format / Timeout.
 Result<RouteReport> readReport(Session& session, const std::atomic<bool>& stopping) {
-    std::vector<uint8_t> data;
-    const auto           deadline = Clock::now() + std::chrono::milliseconds(kOpenMs);
-    while (Clock::now() < deadline && !stopping.load()) {
-        if (data.size() >= 2) {
-            const size_t length = (static_cast<size_t>(data[0]) << 8) | data[1];
-            if (length == 0 || length > kRouteMessageMax || data.size() > length + 2) return badMessage();
-            if (data.size() == length + 2) return decodeRouteReport(std::span<const uint8_t>(data).subspan(2));
-        }
-        const Session::Received received = session.receive(200);
-        data.insert(data.end(), received.data.begin(), received.data.end());
-        if (received.closed && received.data.empty()) return badMessage();
-    }
-    return makeError(ErrorCode::Timeout, "no route message");
+    const Result<std::vector<uint8_t>> body = readFrame(session, kRouteMessageMax, kOpenMs, [&] { return stopping.load(); });
+    if (!body.ok()) return body.error();
+    return decodeRouteReport(body.value());
 }
 
-Status sendReport(Session& session, const RouteReport& report) {
-    const std::vector<uint8_t> body = encodeRouteReport(report);
-    std::vector<uint8_t>       frame = {static_cast<uint8_t>(body.size() >> 8), static_cast<uint8_t>(body.size() & 0xff)};
-    frame.insert(frame.end(), body.begin(), body.end());
-    return session.send(frame);
-}
+Status sendReport(Session& session, const RouteReport& report) { return sendFrame(session, encodeRouteReport(report)); }
 
 }  // namespace
 
@@ -266,7 +253,7 @@ void RouteShare::stop() {
     }
 }
 
-void RouteShare::serve(const control::Id16& session_id) {
+void RouteShare::serve(const control::Id16& session_id, std::function<void(Session&)> handler) {
     Result<std::unique_ptr<Session>> accepted = impl_->device.acceptIncoming(session_id);
     if (!accepted.ok()) return;
     std::shared_ptr<Session>                 session(accepted.take().release());
@@ -283,8 +270,9 @@ void RouteShare::serve(const control::Id16& session_id) {
         }
         auto          worker = std::make_unique<Impl::Worker>();
         Impl::Worker* raw = worker.get();
-        raw->thread = std::thread([impl = impl_.get(), raw, session] {
-            impl->answer(*session);
+        raw->thread = std::thread([impl = impl_.get(), raw, session, handler = std::move(handler)] {
+            if (handler) handler(*session);
+            else impl->answer(*session);
             raw->done.store(true);
         });
         impl_->workers.push_back(std::move(worker));

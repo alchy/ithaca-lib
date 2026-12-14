@@ -1,0 +1,259 @@
+// @component net
+// @purpose   Zkouska prime cesty UDP: soket IPv4, dotaz STUN a vymena zkusebnich paketu.
+// @depends   core
+// @thread    any
+#include <ithaca/net/punch.h>
+
+#include <ithaca/core/result.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <random>
+
+#if defined(_WIN32)
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <winsock2.h>
+#  include <ws2tcpip.h>
+#  include <iphlpapi.h>
+#else
+#  include <ifaddrs.h>
+#  include <net/if.h>
+#  include <netdb.h>
+#  include <netinet/in.h>
+#  include <poll.h>
+#  include <sys/socket.h>
+#  include <unistd.h>
+#endif
+
+namespace ithaca::net {
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+constexpr uint8_t kPing = 1;
+constexpr uint8_t kPong = 2;
+constexpr size_t  kPacket = 4 + 1 + 16 + 8;   // "APP1", druh, token, cas odesilatele
+
+#if defined(_WIN32)
+using Socket = SOCKET;
+bool startNetwork() {
+    static const bool started = [] {
+        WSADATA data{};
+        return WSAStartup(MAKEWORD(2, 2), &data) == 0;
+    }();
+    return started;
+}
+void closeSocket(intptr_t socket) { closesocket(static_cast<Socket>(socket)); }
+int  waitFor(intptr_t socket, int timeout_ms) {
+    WSAPOLLFD entry{static_cast<Socket>(socket), POLLRDNORM, 0};
+    return WSAPoll(&entry, 1, timeout_ms);
+}
+#else
+using Socket = int;
+bool startNetwork() { return true; }
+void closeSocket(intptr_t socket) { ::close(static_cast<int>(socket)); }
+int  waitFor(intptr_t socket, int timeout_ms) {
+    pollfd entry{static_cast<int>(socket), POLLIN, 0};
+    return poll(&entry, 1, timeout_ms);
+}
+#endif
+
+sockaddr_in toSystem(const Endpoint& endpoint) {
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(endpoint.port);
+    std::memcpy(&address.sin_addr, endpoint.address.data(), 4);
+    return address;
+}
+
+Endpoint fromSystem(const sockaddr_in& address) {
+    Endpoint endpoint;
+    std::memcpy(endpoint.address.data(), &address.sin_addr, 4);
+    endpoint.port = ntohs(address.sin_port);
+    return endpoint;
+}
+
+void sendTo(intptr_t socket, const Endpoint& to, std::span<const uint8_t> data) {
+    const sockaddr_in address = toSystem(to);
+    (void)::sendto(static_cast<Socket>(socket), reinterpret_cast<const char*>(data.data()), static_cast<int>(data.size()), 0,
+                   reinterpret_cast<const sockaddr*>(&address), sizeof(address));
+}
+
+// Jeden datagram, pokud do `timeout_ms` prijde. Chyby (treba odmitnuti portu od protejsku) = nic.
+int receiveFrom(intptr_t socket, int timeout_ms, std::span<uint8_t> buffer, Endpoint& from) {
+    if (waitFor(socket, timeout_ms) <= 0) return 0;
+    sockaddr_in address{};
+    socklen_t   length = sizeof(address);
+    const auto  got = ::recvfrom(static_cast<Socket>(socket), reinterpret_cast<char*>(buffer.data()), static_cast<int>(buffer.size()), 0,
+                                 reinterpret_cast<sockaddr*>(&address), &length);
+    if (got <= 0) return 0;
+    from = fromSystem(address);
+    return static_cast<int>(got);
+}
+
+}  // namespace
+
+std::string Endpoint::text() const {
+    return std::to_string(address[0]) + "." + std::to_string(address[1]) + "." + std::to_string(address[2]) + "." +
+           std::to_string(address[3]) + ":" + std::to_string(port);
+}
+
+UdpProbe::~UdpProbe() {
+    if (socket_ != -1) closeSocket(socket_);
+}
+
+Status UdpProbe::open() {
+    if (socket_ != -1) return makeError(ErrorCode::InvalidArgument, "already open");
+    if (!startNetwork()) return makeError(ErrorCode::Io, "network is not available");
+    const Socket created = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (static_cast<intptr_t>(created) == -1) return makeError(ErrorCode::Io, "cannot create a UDP socket");
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    socklen_t length = sizeof(address);
+    if (bind(created, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0 ||
+        getsockname(created, reinterpret_cast<sockaddr*>(&address), &length) != 0) {
+        closeSocket(static_cast<intptr_t>(created));
+        return makeError(ErrorCode::Io, "cannot bind a UDP socket");
+    }
+    socket_ = static_cast<intptr_t>(created);
+    port_ = ntohs(address.sin_port);
+    return {};
+}
+
+uint16_t UdpProbe::localPort() const { return port_; }
+
+std::vector<Endpoint> UdpProbe::localCandidates() const {
+    std::vector<Endpoint> result;
+    const auto            add = [&](const sockaddr_in& address) {
+        Endpoint endpoint = fromSystem(address);
+        endpoint.port = port_;
+        // bez smycky (127/8) a adres bez DHCP (169.254/16)
+        if (endpoint.address[0] == 127 || (endpoint.address[0] == 169 && endpoint.address[1] == 254)) return;
+        if (result.size() < kPunchCandidateMax - 2 && std::find(result.begin(), result.end(), endpoint) == result.end())
+            result.push_back(endpoint);
+    };
+#if defined(_WIN32)
+    ULONG                size = 32 * 1024;
+    std::vector<uint8_t> buffer(size);
+    auto*                adapters = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());
+    const ULONG          flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+    if (GetAdaptersAddresses(AF_INET, flags, nullptr, adapters, &size) != NO_ERROR) return result;
+    for (const auto* adapter = adapters; adapter != nullptr; adapter = adapter->Next) {
+        if (adapter->OperStatus != IfOperStatusUp) continue;
+        for (const auto* one = adapter->FirstUnicastAddress; one != nullptr; one = one->Next)
+            add(*reinterpret_cast<const sockaddr_in*>(one->Address.lpSockaddr));
+    }
+#else
+    ifaddrs* list = nullptr;
+    if (getifaddrs(&list) != 0) return result;
+    for (const ifaddrs* one = list; one != nullptr; one = one->ifa_next) {
+        if (one->ifa_addr != nullptr && one->ifa_addr->sa_family == AF_INET && (one->ifa_flags & IFF_UP) != 0)
+            add(*reinterpret_cast<const sockaddr_in*>(one->ifa_addr));
+    }
+    freeifaddrs(list);
+#endif
+    return result;
+}
+
+Result<Endpoint> UdpProbe::stunMapped(const std::string& host, uint16_t port, int timeout_ms) {
+    if (socket_ == -1) return makeError(ErrorCode::InvalidArgument, "not open");
+    addrinfo hints{};
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_DGRAM;
+    addrinfo* found = nullptr;
+    if (getaddrinfo(host.c_str(), nullptr, &hints, &found) != 0 || found == nullptr)
+        return makeError(ErrorCode::NotFound, "cannot resolve " + host);
+    Endpoint server = fromSystem(*reinterpret_cast<const sockaddr_in*>(found->ai_addr));
+    freeaddrinfo(found);
+    server.port = port;
+
+    // Binding Request: typ 0x0001, delka 0, magicke cislo, 12 nahodnych bajtu transakce.
+    std::array<uint8_t, 20> request = {0x00, 0x01, 0x00, 0x00, 0x21, 0x12, 0xa4, 0x42};
+    std::random_device      random;
+    for (size_t i = 8; i < request.size(); ++i) request[i] = static_cast<uint8_t>(random());
+
+    const auto deadline = Clock::now() + std::chrono::milliseconds(timeout_ms);
+    auto       resend = Clock::now();
+    while (Clock::now() < deadline) {
+        if (Clock::now() >= resend) {
+            sendTo(socket_, server, request);
+            resend = Clock::now() + std::chrono::milliseconds(500);
+        }
+        std::array<uint8_t, 512> answer{};
+        Endpoint                 from;
+        const int                got = receiveFrom(socket_, 100, answer, from);
+        if (got < 20 || from != server || answer[0] != 0x01 || answer[1] != 0x01 ||
+            std::memcmp(answer.data() + 4, request.data() + 4, 16) != 0)
+            continue;
+        const size_t end = std::min<size_t>(static_cast<size_t>(got), 20 + ((answer[2] << 8) | answer[3]));
+        for (size_t at = 20; at + 4 <= end;) {
+            const unsigned type = (answer[at] << 8) | answer[at + 1];
+            const size_t   length = (answer[at + 2] << 8) | answer[at + 3];
+            if (at + 4 + length > end) break;
+            if (type == 0x0020 && length >= 8 && answer[at + 5] == 0x01) {   // XOR-MAPPED-ADDRESS, IPv4
+                Endpoint mapped;
+                mapped.port = static_cast<uint16_t>(((answer[at + 6] << 8) | answer[at + 7]) ^ 0x2112);
+                for (size_t i = 0; i < 4; ++i) mapped.address[i] = static_cast<uint8_t>(answer[at + 8 + i] ^ request[4 + i]);
+                return mapped;
+            }
+            at += 4 + ((length + 3) / 4) * 4;
+        }
+        return makeError(ErrorCode::Format, "STUN answer without an address");
+    }
+    return makeError(ErrorCode::Timeout, "no STUN answer from " + host);
+}
+
+PunchResult UdpProbe::punch(std::span<const Endpoint> peers, const PunchOptions& options) {
+    PunchResult result;
+    if (socket_ == -1 || options.interval_ms < 1) return result;
+    const auto start = Clock::now();
+    const auto stamp = [&] { return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count()); };
+    std::array<uint8_t, kPacket> packet = {'A', 'P', 'P', '1'};
+    std::memcpy(packet.data() + 5, options.token.data(), options.token.size());
+
+    auto next = start;
+    while (Clock::now() < start + std::chrono::milliseconds(options.duration_ms)) {
+        if (options.cancelled && options.cancelled()) break;
+        if (Clock::now() >= next) {
+            packet[4] = kPing;
+            const uint64_t now = stamp();
+            for (size_t i = 0; i < 8; ++i) packet[21 + i] = static_cast<uint8_t>(now >> (8 * i));
+            for (size_t i = 0; i < peers.size() && i < kPunchCandidateMax; ++i) {
+                sendTo(socket_, peers[i], packet);
+                ++result.sent;
+            }
+            next = Clock::now() + std::chrono::milliseconds(options.interval_ms);
+        }
+        std::array<uint8_t, 64> got{};
+        Endpoint                from;
+        if (receiveFrom(socket_, 20, got, from) != static_cast<int>(kPacket) || std::memcmp(got.data(), "APP1", 4) != 0 ||
+            std::memcmp(got.data() + 5, options.token.data(), options.token.size()) != 0)
+            continue;
+        ++result.received;
+        if (got[4] == kPing) {
+            if (!result.heard && !result.connected) result.peer = from;
+            result.heard = true;
+            got[4] = kPong;
+            sendTo(socket_, from, std::span<const uint8_t>(got).first(kPacket));
+        } else if (got[4] == kPong) {
+            uint64_t sent_at = 0;
+            for (size_t i = 0; i < 8; ++i) sent_at |= static_cast<uint64_t>(got[21 + i]) << (8 * i);
+            const uint32_t rtt = static_cast<uint32_t>(stamp() - std::min<uint64_t>(sent_at, stamp()));
+            if (!result.connected) {
+                result.connected = true;
+                result.peer = from;
+                result.rtt_ms = rtt;
+            }
+            result.rtt_ms = std::min(result.rtt_ms, rtt);
+        }
+    }
+    return result;
+}
+
+}  // namespace ithaca::net

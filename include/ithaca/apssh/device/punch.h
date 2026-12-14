@@ -1,0 +1,36 @@
+// @component apssh_device
+// @purpose   Zkouska prime cesty mezi dvema pocitaci uctu: vymena adres sifrovanou relaci a oslovovani UDP.
+// @depends   net
+// @thread    any
+//
+// Aplikace `punch`. Volajici posle svuj nahodny token a adresy, volany odpovi svymi adresami; pak obe
+// strany soucasne posilaji zkusebni UDP pakety. Data po prime ceste zatim netecou - jde jen o
+// zjisteni, jestli by to slo. Ramec: delka (2 B) || deterministicke CBOR
+//   {"type": "punch", "candidates": [ {"address": bytes 4, "port": uint} ], ? "token": bytes 16}
+// Vnejsi adresu zjistuje kazda strana u serveru STUN (zatim verejnych; pozdeji port UDP relay).
+#pragma once
+
+#include <ithaca/apssh/device/device.h>
+#include <ithaca/net/punch.h>
+
+#include <string>
+#include <vector>
+
+namespace ithaca::apssh::device {
+
+inline constexpr const char* kPunchApplication = "punch";
+
+struct PunchReport {
+    std::string                error;              // prazdne = zkouska probehla
+    std::vector<net::Endpoint> mine;               // nase adresy (mistni a vnejsi)
+    std::vector<net::Endpoint> theirs;             // adresy protejsku
+    std::vector<net::Endpoint> mapped;             // vnejsi adresy podle jednotlivych serveru STUN
+    net::PunchResult           result;
+};
+
+// Volajici strana; trva nekolik sekund.
+PunchReport punchDevice(Device& device, const control::DeviceId& peer);
+// Volana strana: obslouzi prijatou relaci a zavre ji.
+void answerPunch(Session& session);
+
+}  // namespace ithaca::apssh::device

@@ -155,6 +155,12 @@ aplikací `route` ([zpráva](../protocols/apssh-messages.md), kap. 7.1). `start(
 (po 5 minutách), `serve(session_id)` obslouží příchozí relaci aplikace `route`, `routes()` vrátí
 poslední známé cesty a `name(address)` jméno z DNS. Používá ji služba GUI i `apssh listen`.
 
+## Zkouška přímé cesty (`punch.h`)
+
+`punchDevice(device, peer)` vymění s protějškem adresy a zkusí UDP cestu (`ithaca::net::UdpProbe`,
+`net/punch.h`); volaná strana (služba GUI, `apssh listen`) relaci obslouží funkcí `answerPunch`.
+Příkaz `apssh punch <zařízení>`. Zkouška posílá dotazy na servery STUN Google a Cloudflare.
+
 ## Log
 
 S `Options::log_to_profile` píše fasáda události protokolu do `<profil>/apssh.log`

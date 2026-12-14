@@ -8,6 +8,7 @@
 // kod, parametry a anglicky text (preklada rozhrani).
 #include <ithaca/apssh/local_ui/local_service.h>
 
+#include <ithaca/apssh/device/punch.h>
 #include <ithaca/apssh/device/route_share.h>
 #include <ithaca/net/route.h>
 
@@ -539,6 +540,10 @@ struct LocalService::Impl {
             routes->serve(route_session->session_id);   // kazdych par minut: bez radku v udalostech
             return;
         }
+        if (route_session != nullptr && route_session->application == device::kPunchApplication) {
+            routes->serve(route_session->session_id, device::answerPunch);   // zkouska prime cesty
+            return;
+        }
         note(line);
         if (const auto* incoming = std::get_if<device::IncomingSession>(&event)) {
             if (incoming->application == kAccessApplication) {
@@ -680,7 +685,7 @@ struct LocalService::Impl {
         // Relace vzdaleneho pristupu vyrizuje cerpadlo hned; v okamziku mezi udalosti a prijetim se neukazuji.
         Json incoming_list = Json::array();
         for (const device::IncomingSession& entry : incoming) {
-            if (entry.application == kAccessApplication || entry.application == device::kRouteApplication) continue;
+            if (entry.application == kAccessApplication || entry.application == device::kRouteApplication || entry.application == device::kPunchApplication) continue;
             const std::string key = hexOf(entry.session_id);
             const Clock::time_point arrived = incoming_seen.emplace(key, now).first->second;
             const long long waited_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - arrived).count();
@@ -696,7 +701,7 @@ struct LocalService::Impl {
         // Relace prikazu se neukazuji: drzi je knihovna a pocet bezicich je v access.connections.
         Json session_list = Json::array();
         for (const device::SessionInfo& info : open_sessions) {
-            if (info.application == kAccessApplication || info.application == device::kRouteApplication) continue;
+            if (info.application == kAccessApplication || info.application == device::kRouteApplication || info.application == device::kPunchApplication) continue;
             const std::string key = hexOf(info.session_id);
             session_list.push_back({{"session_id", key},
                                     {"peer_device_id", hexOf(info.peer_device_id)},

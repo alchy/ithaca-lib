@@ -2,6 +2,7 @@
 # spojeni podle jmena, neblokujici cteni a zapis, cekani s budikem, naslouchani, mereni cesty. Viz docs/api/net.md.
 if(ITHACA_LIB_WITH_APSSH)
     add_library(ithaca_net STATIC
+        punch.cpp
         route.cpp
         socket.cpp)
     add_library(ithaca::net ALIAS ithaca_net)

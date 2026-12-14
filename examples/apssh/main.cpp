@@ -77,6 +77,7 @@
 #include <ithaca/crypto/tls.h>
 #include <ithaca/util/i18n.h>
 #include <ithaca/net/route.h>
+#include <ithaca/apssh/device/punch.h>
 #include <ithaca/apssh/device/route_share.h>
 #include <ithaca/apssh/transport/relay_address.h>
 
@@ -165,6 +166,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  gui [--port N] [--no-browser] [--no-connect]   web interface on 127.0.0.1 (opens the browser)\n"
      "  reset-account [--yes]           delete the account from the profile\n"
      "  route [host]                    routers on the way to the relay (or to the given host)\n"
+     "  punch <device>                  test whether a direct path (UDP through NAT) to the device works\n"
      "  forget-service-key              forget the pinned service key of the relay\n",
      "použití: apssh [--profile <složka>] [--relay <jméno>] [--realm <realm>] [--name <jméno>] [--lang en|cs]\n"
      "               [--timeout <s>] [--wait <s>] <příkaz> [argumenty]\n"
@@ -183,6 +185,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  gui [--port N] [--no-browser] [--no-connect]   webové rozhraní na 127.0.0.1 (otevře prohlížeč)\n"
      "  reset-account [--yes]           smaže účet z profilu\n"
      "  route [počítač]                 routery na cestě k relay (nebo k zadanému počítači)\n"
+     "  punch <zařízení>                vyzkouší, jestli funguje přímá cesta (UDP přes NAT) k zařízení\n"
      "  forget-service-key              zapomene připnutý klíč služby relay\n"},
     {"wrong option or its value: %s", "špatná volba nebo její hodnota: %s"},
     {"unknown command: %s", "neznámý příkaz: %s"},
@@ -349,6 +352,16 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "varování: APSSH_TEST_ACCESS_PASSWORD – hesla příkazů z mých zařízení ověřuje TESTOVACÍ ověřovač, ne systém (jen pro testy)\n"},
     {"shell <device>", "shell <zařízení>"},
     {"route [host]", "route [počítač]"},
+    {"punch <device>", "punch <zařízení>"},
+    {"testing the direct path to %s, this takes about 15 s ...\n", "zkouším přímou cestu k %s, trvá to asi 15 s ...\n"},
+    {"error: direct path test: %s\n", "chyba: zkouška přímé cesty: %s\n"},
+    {"this computer:  %s\n", "tento počítač:  %s\n"},
+    {"other computer: %s\n", "druhý počítač:  %s\n"},
+    {"NAT here: one outside port for all destinations (good)\n", "NAT tady: stejný vnější port pro všechny cíle (dobré)\n"},
+    {"NAT here: a different outside port per destination (hard case)\n", "NAT tady: pro každý cíl jiný vnější port (těžký případ)\n"},
+    {"direct path WORKS: %s, answer in %u ms (sent %u, received %u)\n", "přímá cesta FUNGUJE: %s, odezva %u ms (odesláno %u, přijato %u)\n"},
+    {"direct path does NOT work (sent %u, received %u%s)\n", "přímá cesta NEFUNGUJE (odesláno %u, přijato %u%s)\n"},
+    {", their packets arrive here, ours do not arrive there", ", jejich pakety sem chodí, naše tam nedojdou"},
     {"error: terminal on device '%s': %s\n", "chyba: terminál na zařízení '%s': %s\n"},
     {"\nDisconnected.\n", "\nOdpojeno.\n"},
     {"error: the relay is not set (apssh --relay <name> ...) - give a host: apssh route <host>\n",
@@ -427,6 +440,7 @@ int usage(const std::string& problem = std::string()) {
                    "  gui [--port N] [--no-browser] [--no-connect]   web interface on 127.0.0.1 (opens the browser)\n"
                    "  reset-account [--yes]           delete the account from the profile\n"
                    "  route [host]                    routers on the way to the relay (or to the given host)\n"
+     "  punch <device>                  test whether a direct path (UDP through NAT) to the device works\n"
                    "  forget-service-key              forget the pinned service key of the relay\n"));
     return kExitUsage;
 }
@@ -813,6 +827,7 @@ struct Program {
     int exec();
     int shell();
     int route();
+    int punch();
 #if defined(ITHACA_APSSH_WITH_SSH)
     // Spojeni SSH s cilem pro exec a shell; chybu vypise a vrati nullptr.
     std::unique_ptr<access::RemoteConnection> openRemote(const device::DeviceRecord& target);
@@ -1272,6 +1287,10 @@ int Program::listen() {
                     routes.serve(incoming->session_id);
                     continue;
                 }
+                if (incoming->application == device::kPunchApplication) {
+                    routes.serve(incoming->session_id, device::answerPunch);
+                    continue;
+                }
                 if (incoming->application == kRemoteApplication) {
                     // Vzdaleny pristup neni echo: obslouzi ho sluzba (bez --allow-exec ho odmitne).
 #if defined(ITHACA_APSSH_WITH_SSH)
@@ -1475,6 +1494,37 @@ int printRoute(const std::string& host) {
     return kExitOk;
 }
 
+int Program::punch() {
+    if (arguments.positional.size() != 1) return usage(T("punch <device>"));
+    if (const int account = requireAccount(); account != kExitOk) return account;
+    if (const int connected = connect(); connected != kExitOk) return connected;
+    const std::optional<device::DeviceRecord> target = findDevice(arguments.positional[0]);
+    if (!target.has_value()) return kExitFailed;
+    std::fprintf(stderr, T("testing the direct path to %s, this takes about 15 s ...\n"), target->name.c_str());
+    const device::PunchReport report = device::punchDevice(*device, target->device_id);
+    const auto list = [](const std::vector<net::Endpoint>& endpoints) {
+        std::string text;
+        for (const net::Endpoint& endpoint : endpoints) text += (text.empty() ? "" : ", ") + endpoint.text();
+        return text.empty() ? std::string("-") : text;
+    };
+    if (!report.error.empty()) {
+        std::fprintf(stderr, T("error: direct path test: %s\n"), report.error.c_str());
+        return 1;
+    }
+    std::printf(T("this computer:  %s\n"), list(report.mine).c_str());
+    std::printf(T("other computer: %s\n"), list(report.theirs).c_str());
+    if (report.mapped.size() > 1)
+        std::printf("%s", report.mapped[0] == report.mapped[1] ? T("NAT here: one outside port for all destinations (good)\n")
+                                                              : T("NAT here: a different outside port per destination (hard case)\n"));
+    if (report.result.connected)
+        std::printf(T("direct path WORKS: %s, answer in %u ms (sent %u, received %u)\n"), report.result.peer.text().c_str(),
+                    report.result.rtt_ms, report.result.sent, report.result.received);
+    else
+        std::printf(T("direct path does NOT work (sent %u, received %u%s)\n"), report.result.sent, report.result.received,
+                    report.result.heard ? T(", their packets arrive here, ours do not arrive there") : "");
+    return report.result.connected ? 0 : 1;
+}
+
 int Program::route() {
     if (arguments.positional.size() > 1) return usage(T("route [host]"));
     if (!arguments.positional.empty()) return printRoute(arguments.positional[0]);
@@ -1600,7 +1650,7 @@ int main(int argc, char** argv) {
     const bool known = command == "status" || command == "register" || command == "device-add" || command == "approve" ||
                        command == "devices" || command == "rename" || command == "revoke" || command == "connect" ||
                        command == "listen" || command == "exec" || command == "shell" || command == "gui" || command == "reset-account" ||
-                       command == "forget-service-key" || command == "route";
+                       command == "forget-service-key" || command == "route" || command == "punch";
     if (!known) return usage(formatted(T("unknown command: %s"), command));
     // `route <pocitac>` nepotrebuje profil, takze jde pustit i vedle bezici `apssh gui`.
     if (command == "route" && program.arguments.positional.size() == 1) return printRoute(program.arguments.positional[0]);
@@ -1620,6 +1670,7 @@ int main(int argc, char** argv) {
     else if (command == "exec") result = program.exec();
     else if (command == "shell") result = program.shell();
     else if (command == "route") result = program.route();
+    else if (command == "punch") result = program.punch();
     else if (command == "gui") result = program.gui();
     else if (command == "reset-account") result = program.resetAccount();
     else if (command == "forget-service-key") result = program.forgetServiceKey();

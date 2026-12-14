@@ -28,6 +28,7 @@ flowchart LR
         n_src_apssh_control_messages_cpp["messages.cpp"]:::c10
     end
     subgraph n_sg_apssh_device["apssh_device"]
+        n_src_apssh_device_punch_cpp["punch.cpp"]:::c12
         n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c12
     end
     subgraph n_sg_apssh_device_tests["apssh_device-tests"]
@@ -70,6 +71,7 @@ flowchart LR
     n_src_apssh_codec_cbor_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_codec_text_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_control_messages_cpp --> n_include_ithaca_apssh_codec_text_h
+    n_src_apssh_device_punch_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_device_route_share_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_events_event_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_codec_cbor_h

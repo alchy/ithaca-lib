@@ -243,6 +243,15 @@ Rámec: délka (2 B, big-endian, 1–4096) a deterministické CBOR:
 Jiná nebo chybějící pole → zpráva se zahodí. Údaje jsou tvrzení protějšku, slouží jen k zobrazení
 (stránka je vkládá jako text). Jména k adresám si zjišťuje ten, kdo se dívá.
 
+### 7.2 Zpráva `punch` (zkouška přímé cesty, relace aplikace `punch`)
+
+Na vyžádání (`apssh punch <zařízení>`). Rámec jako u `route`, nejvýš 512 B: `{"type": "punch",
+"candidates": [{"address": bytes 4, "port": 1–65535}] (nejvýš 8), ? "token": bytes 16}`. Volající
+posílá `token` a své adresy, volaný své adresy. Adresy 0.x a 224.0.0.0 a vyšší se odmítnou. Obě
+strany pak 8 s posílají každých 200 ms na adresy protějšku UDP paket `"APP1" | druh (1 ping,
+2 pong) | token | čas odesílatele (8 B)`; na paket bez správného tokenu se neodpovídá. Data po
+přímé cestě zatím netečou. Vnější adresu zjišťují strany u veřejných serverů STUN.
+
 ## 8. Chybové kódy
 
 | `code` | Význam |
