@@ -1,12 +1,13 @@
 // @component apssh_device
 // @purpose   Zkouska prime cesty: kodek zpravy `punch`, sber adres a obe strany vymeny.
-// @depends   core, net, crypto, apssh_codec
+// @depends   core, net, crypto, apssh_codec, apssh_transport
 // @thread    any
 #include <ithaca/apssh/device/punch.h>
 
 #include "frame.h"
 
 #include <ithaca/apssh/codec/cbor.h>
+#include <ithaca/apssh/transport/relay_address.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/random.h>
 #include <ithaca/net/punch.h>
@@ -20,6 +21,7 @@ namespace {
 
 constexpr int    kOpenMs = 20000;      // druha strana se mezitim pta STUN
 constexpr size_t kMessageMax = 512;
+constexpr uint16_t kStunPort = 3478;
 
 struct Offer {
     std::vector<net::Endpoint>             candidates;
@@ -73,20 +75,17 @@ std::optional<Offer> decode(std::span<const uint8_t> data) {
     return offer;
 }
 
-void gather(net::UdpProbe& probe, PunchReport& report) {
+void gather(net::UdpProbe& probe, const std::string& relay, PunchReport& report) {
     report.mine = probe.localCandidates();
-    struct Server {
-        const char* host;
-        uint16_t    port;
-    };
-    for (const auto& [host, port] : {Server{"stun.l.google.com", 19302}, Server{"stun.cloudflare.com", 3478}}) {
-        const Result<net::Endpoint> mapped = probe.stunMapped(host, port, 2500);
-        if (!mapped.ok()) continue;
-        report.mapped.push_back(mapped.value());
-        if (std::find(report.mine.begin(), report.mine.end(), mapped.value()) == report.mine.end() &&
-            report.mine.size() < net::kPunchCandidateMax)
-            report.mine.push_back(mapped.value());
-    }
+    // STUN vlastniho relay (stejny stroj, port UDP 3478); na cizi servery se neptame.
+    const Result<transport::RelayAddress> address = transport::RelayAddress::parse(relay);
+    if (!address.ok()) return;
+    const Result<net::Endpoint> mapped = probe.stunMapped(address.value().host, kStunPort, 3000);
+    if (!mapped.ok()) return;
+    report.mapped = mapped.value();
+    if (std::find(report.mine.begin(), report.mine.end(), mapped.value()) == report.mine.end() &&
+        report.mine.size() < net::kPunchCandidateMax)
+        report.mine.push_back(mapped.value());
 }
 
 }  // namespace
@@ -104,7 +103,7 @@ PunchReport punchDevice(Device& device, const control::DeviceId& peer) {
         report.error = "no random numbers";
         return report;
     }
-    gather(probe, report);
+    gather(probe, device.status().settings.relay, report);
     offer.candidates = report.mine;
 
     Result<std::unique_ptr<Session>> opened = device.connectTo(peer, kPunchApplication, kOpenMs);
@@ -133,14 +132,14 @@ PunchReport punchDevice(Device& device, const control::DeviceId& peer) {
     return report;
 }
 
-void answerPunch(Session& session) {
+void answerPunch(Device& device, Session& session) {
     if (session.waitOpen(kOpenMs).ok()) {
         const Result<std::vector<uint8_t>> body = readFrame(session, kMessageMax, kOpenMs);
         const std::optional<Offer>         theirs = body.ok() ? decode(body.value()) : std::nullopt;
         net::UdpProbe                      probe;
         if (theirs && theirs->token && probe.open().ok()) {
             PunchReport report;
-            gather(probe, report);
+            gather(probe, device.status().settings.relay, report);
             Offer offer;
             offer.candidates = report.mine;
             if (sendFrame(session, encode(offer)).ok()) {

@@ -44,6 +44,7 @@ flowchart LR
     subgraph n_sg_apssh_device["apssh_device"]
         n_include_ithaca_apssh_device_device_h["device.h"]:::c12
         n_src_apssh_device_device_cpp["device.cpp"]:::c12
+        n_src_apssh_device_punch_cpp["punch.cpp"]:::c12
         n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c12
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
@@ -103,6 +104,7 @@ flowchart LR
     n_src_apssh_connection_control_connection_cpp --> n_include_ithaca_apssh_transport_websocket_link_h
     n_src_apssh_connection_session_connection_cpp --> n_include_ithaca_apssh_transport_websocket_link_h
     n_src_apssh_device_device_cpp --> n_include_ithaca_apssh_transport_link_runner_h
+    n_src_apssh_device_punch_cpp --> n_include_ithaca_apssh_transport_relay_address_h
     n_src_apssh_device_route_share_cpp --> n_include_ithaca_apssh_transport_relay_address_h
     n_src_apssh_transport_http_client_cpp --> n_include_ithaca_apssh_transport_http_client_h
     n_src_apssh_transport_http_client_cpp --> n_src_apssh_transport_secure_socket_h

@@ -357,8 +357,8 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
     {"error: direct path test: %s\n", "chyba: zkouška přímé cesty: %s\n"},
     {"this computer:  %s\n", "tento počítač:  %s\n"},
     {"other computer: %s\n", "druhý počítač:  %s\n"},
-    {"NAT here: one outside port for all destinations (good)\n", "NAT tady: stejný vnější port pro všechny cíle (dobré)\n"},
-    {"NAT here: a different outside port per destination (hard case)\n", "NAT tady: pro každý cíl jiný vnější port (těžký případ)\n"},
+    {"the relay did not answer on UDP 3478: the outside address here is unknown\n",
+     "relay na UDP 3478 neodpověděl: vnější adresa tohoto počítače není známá\n"},
     {"direct path WORKS: %s, answer in %u ms (sent %u, received %u)\n", "přímá cesta FUNGUJE: %s, odezva %u ms (odesláno %u, přijato %u)\n"},
     {"direct path does NOT work (sent %u, received %u%s)\n", "přímá cesta NEFUNGUJE (odesláno %u, přijato %u%s)\n"},
     {", their packets arrive here, ours do not arrive there", ", jejich pakety sem chodí, naše tam nedojdou"},
@@ -1288,7 +1288,7 @@ int Program::listen() {
                     continue;
                 }
                 if (incoming->application == device::kPunchApplication) {
-                    routes.serve(incoming->session_id, device::answerPunch);
+                    routes.serve(incoming->session_id, [this](device::Session& session) { device::answerPunch(*device, session); });
                     continue;
                 }
                 if (incoming->application == kRemoteApplication) {
@@ -1513,9 +1513,7 @@ int Program::punch() {
     }
     std::printf(T("this computer:  %s\n"), list(report.mine).c_str());
     std::printf(T("other computer: %s\n"), list(report.theirs).c_str());
-    if (report.mapped.size() > 1)
-        std::printf("%s", report.mapped[0] == report.mapped[1] ? T("NAT here: one outside port for all destinations (good)\n")
-                                                              : T("NAT here: a different outside port per destination (hard case)\n"));
+    if (!report.mapped) std::printf("%s", T("the relay did not answer on UDP 3478: the outside address here is unknown\n"));
     if (report.result.connected)
         std::printf(T("direct path WORKS: %s, answer in %u ms (sent %u, received %u)\n"), report.result.peer.text().c_str(),
                     report.result.rtt_ms, report.result.sent, report.result.received);

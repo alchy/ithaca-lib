@@ -7,12 +7,13 @@
 // strany soucasne posilaji zkusebni UDP pakety. Data po prime ceste zatim netecou - jde jen o
 // zjisteni, jestli by to slo. Ramec: delka (2 B) || deterministicke CBOR
 //   {"type": "punch", "candidates": [ {"address": bytes 4, "port": uint} ], ? "token": bytes 16}
-// Vnejsi adresu zjistuje kazda strana u serveru STUN (zatim verejnych; pozdeji port UDP relay).
+// Vnejsi adresu zjistuje kazda strana u STUN sveho relay (port UDP 3478).
 #pragma once
 
 #include <ithaca/apssh/device/device.h>
 #include <ithaca/net/punch.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,13 +25,13 @@ struct PunchReport {
     std::string                error;              // prazdne = zkouska probehla
     std::vector<net::Endpoint> mine;               // nase adresy (mistni a vnejsi)
     std::vector<net::Endpoint> theirs;             // adresy protejsku
-    std::vector<net::Endpoint> mapped;             // vnejsi adresy podle jednotlivych serveru STUN
+    std::optional<net::Endpoint> mapped;           // vnejsi adresa podle STUN relay; prazdne = neodpovedel
     net::PunchResult           result;
 };
 
 // Volajici strana; trva nekolik sekund.
 PunchReport punchDevice(Device& device, const control::DeviceId& peer);
 // Volana strana: obslouzi prijatou relaci a zavre ji.
-void answerPunch(Session& session);
+void answerPunch(Device& device, Session& session);
 
 }  // namespace ithaca::apssh::device

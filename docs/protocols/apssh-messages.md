@@ -250,7 +250,7 @@ Na vyžádání (`apssh punch <zařízení>`). Rámec jako u `route`, nejvýš 5
 posílá `token` a své adresy, volaný své adresy. Adresy 0.x a 224.0.0.0 a vyšší se odmítnou. Obě
 strany pak 8 s posílají každých 200 ms na adresy protějšku UDP paket `"APP1" | druh (1 ping,
 2 pong) | token | čas odesílatele (8 B)`; na paket bez správného tokenu se neodpovídá. Data po
-přímé cestě zatím netečou. Vnější adresu zjišťují strany u veřejných serverů STUN.
+přímé cestě zatím netečou. Vnější adresu zjišťují strany u STUN svého relay (UDP 3478).
 
 ## 8. Chybové kódy
 

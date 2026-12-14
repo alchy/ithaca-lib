@@ -541,7 +541,7 @@ struct LocalService::Impl {
             return;
         }
         if (route_session != nullptr && route_session->application == device::kPunchApplication) {
-            routes->serve(route_session->session_id, device::answerPunch);   // zkouska prime cesty
+            routes->serve(route_session->session_id, [this](device::Session& session) { device::answerPunch(device, session); });   // zkouska prime cesty
             return;
         }
         note(line);

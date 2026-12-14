@@ -159,7 +159,7 @@ poslední známé cesty a `name(address)` jméno z DNS. Používá ji služba GU
 
 `punchDevice(device, peer)` vymění s protějškem adresy a zkusí UDP cestu (`ithaca::net::UdpProbe`,
 `net/punch.h`); volaná strana (služba GUI, `apssh listen`) relaci obslouží funkcí `answerPunch`.
-Příkaz `apssh punch <zařízení>`. Zkouška posílá dotazy na servery STUN Google a Cloudflare.
+Příkaz `apssh punch <zařízení>`. Vnější adresu zjišťuje u STUN svého relay (UDP 3478).
 
 ## Log
 

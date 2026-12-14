@@ -144,7 +144,7 @@ flowchart LR
     n_apssh_device -->|1| n_apssh_identity
     n_apssh_device -->|1| n_apssh_profile
     n_apssh_device -->|2| n_apssh_secure
-    n_apssh_device -->|3| n_apssh_transport
+    n_apssh_device -->|4| n_apssh_transport
     n_apssh_device -->|4| n_core
     n_apssh_device -->|1| n_crypto
     n_apssh_device -->|2| n_log
