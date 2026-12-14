@@ -24,7 +24,7 @@ TEST_CASE("route options out of range are refused") {
 }
 
 TEST_CASE("an unknown host name is reported as not found") {
-    const auto route = net::traceRoute("no-such-host.invalid", {});
+    const auto route = net::traceRoute("no-such-host.invalid.", {});   // tecka: bez vyhledavacich domen systemu
     REQUIRE_FALSE(route.ok());
     CHECK((route.error().code == ErrorCode::NotFound || route.error().code == ErrorCode::Unsupported));
 }
