@@ -401,6 +401,15 @@ void forgetEnvironment(const char* name) {
 #endif
 }
 
+bool inputIsTerminal() {
+#if defined(_WIN32)
+    DWORD mode = 0;
+    return GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode) != 0;
+#else
+    return isatty(STDIN_FILENO) != 0;
+#endif
+}
+
 std::string environmentValue(const char* name) {
     const char* value = std::getenv(name);   // NOLINT(concurrency-mt-unsafe)
     return value == nullptr ? std::string() : std::string(value);
@@ -725,9 +734,9 @@ struct Program {
             std::fprintf(stderr, "%s", T("WARNING: APSSH_TEST_ROOT_FILE - the relay certificate is verified with a test root, not the system store\n"));
         }
         // Heslo k proxy z prostredi se precte a hned z nej smaze: prikazy z jinych zarizeni prostredi dedi.
-        options.transport.proxy_password = environmentValue("APSSH_PROXY_PASSWORD");
+        const std::string proxy_password = environmentValue("APSSH_PROXY_PASSWORD");
         forgetEnvironment("APSSH_PROXY_PASSWORD");
-        const bool have_proxy_password = !options.transport.proxy_password.empty();
+        have_proxy_password = !proxy_password.empty();
         Result<std::unique_ptr<device::Device>> opened = device::Device::open(std::move(options));
         if (!opened.ok()) {
             if (opened.error().code == ErrorCode::Busy) {
@@ -755,15 +764,25 @@ struct Program {
         }
         // --lang > APSSH_LANGUAGE > nastaveni profilu (promenna prostredi uz nastaveni profilu prepisuje).
         useLanguage(arguments.language.empty() ? device->status().settings.language : arguments.language);
-        if (!have_proxy_password && device->status().settings.proxy.find('@') != std::string::npos) {
-            const std::optional<crypto::SecretBytes> password = readPassword(T("Password for the HTTP proxy: "));
-            if (password) device->setProxyPassword(std::string(reinterpret_cast<const char*>(password->data()), password->size()));
-        }
+        if (!proxy_password.empty()) device->setProxyPassword(proxy_password);   // az k vyslednemu nastaveni
         return kExitOk;
     }
 
     // Pripoji se k relay a pocka na vyrizene hello. 0 = v poradku.
+    // Heslo k proxy s uzivatelem v nastaveni: jen z terminalu - ze standardniho vstupu by se sebral
+    // prvni radek patrici prikazu a odesel by proxy.
+    bool have_proxy_password = false;
+    void askProxyPassword() {
+        if (have_proxy_password || device->status().settings.proxy.find('@') == std::string::npos || !inputIsTerminal()) return;
+        const std::optional<crypto::SecretBytes> password = readPassword(T("Password for the HTTP proxy: "));
+        if (password) {
+            device->setProxyPassword(std::string(reinterpret_cast<const char*>(password->data()), password->size()));
+            have_proxy_password = true;
+        }
+    }
+
     int connect() {
+        askProxyPassword();
         const Status started = device->connect();
         if (!started.ok()) {
             if (started.code == ErrorCode::VerificationFailed) {
@@ -1602,6 +1621,7 @@ int Program::gui() {
 #if defined(SIGBREAK)
     std::signal(SIGBREAK, onInterrupt);
 #endif
+    askProxyPassword();
     service.value()->start(!arguments.no_connect);
     const std::string url = ui.value()->url();
     std::printf(T("apssh: profile %s\n"), device->status().directory.c_str());

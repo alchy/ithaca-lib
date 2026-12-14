@@ -818,6 +818,7 @@ struct LocalService::Impl {
             if (key == "role") return control::deviceRoleName(status.settings.role);
             if (key == "name") return status.settings.name;
             if (key == "log.level") return status.settings.log_level;
+            if (key == "proxy") return status.settings.proxy;
             return status.settings.language;
         };
         std::map<std::string, std::string> changes;
@@ -825,7 +826,7 @@ struct LocalService::Impl {
             const std::string value(trimmedText(it->get_ref<const std::string&>()));
             if (value != current(it.key())) changes[it.key()] = value;
         }
-        for (const char* quiet : {"log.level", "language"}) {
+        for (const char* quiet : {"log.level", "language", "proxy"}) {   // plati bez preruseni spojeni
             const auto found = changes.find(quiet);
             if (found == changes.end()) continue;
             if (auto failed = call("settings", device.setSetting(quiet, found->second))) return failed;

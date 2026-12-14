@@ -261,6 +261,14 @@ Status Profile::loadSettings() {
     const Status loaded = config_->loadUser(io::nativeVfs(), file(kSettingsSuffix));
     if (!loaded.ok()) return fail(ErrorCode::Format, "profile is damaged: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
     config_->applyEnvironment(kEnvPrefix);
+    // `proxy` z APSSH_PROXY by se tvarilo jako volba uzivatele (dostalo by ucet Windows a heslo):
+    // z prostredi se cte jen HTTPS_PROXY, a to jako zdroj prostredi.
+    if (config_->layerOf("proxy") == io::ConfigLayer::Override) {
+        io::LayeredConfig stored;
+        stored.setDefault("proxy", "auto");
+        (void)stored.loadUser(io::nativeVfs(), file(kSettingsSuffix));
+        config_->setOverride("proxy", stored.getString("proxy"));
+    }
     const auto invalid = [&](const char* key) {
         return fail(ErrorCode::Format,
                     "setting `" + std::string(key) + "` in " + file(kSettingsSuffix) + " (or its APSSH_* variable) is not valid");

@@ -69,6 +69,11 @@ TEST_CASE("environment variables") {
     REQUIRE(net::environmentProxy("x.internal.example", 443, lookup, steps));
     REQUIRE(steps.size() == 1);
     CHECK(steps[0].direct);
+    variables = {{"HTTPS_PROXY", "http://user:ab==;c@proxy:3128"}};
+    REQUIRE(net::environmentProxy("relay.example.org", 443, lookup, steps));
+    REQUIRE(steps.size() == 1);
+    CHECK(steps[0].text() == "proxy:3128");
+    CHECK(steps[0].user.empty());
     variables.clear();
     CHECK_FALSE(net::environmentProxy("relay.example.org", 443, lookup, steps));
 }

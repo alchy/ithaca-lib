@@ -133,6 +133,8 @@ public:
         std::string proxy;
     };
     std::shared_ptr<ProxyUse>         proxy_use = std::make_shared<ProxyUse>();
+    // Nastaveni `proxy`, ke kteremu bylo zadano heslo: jine proxy se neposle.
+    std::string                       proxy_password_for;
     std::unique_ptr<profile::Profile> profile;
 
     std::mutex              mutex;      // vse niz
@@ -593,6 +595,7 @@ Result<std::unique_ptr<Device>> Device::open(Options options) {
     if (!opened.ok()) return opened.error();
     auto core = std::make_shared<DeviceCore>();
     core->options = std::move(options);
+    core->proxy_password_for = opened.value()->settings().proxy;
     core->profile = opened.take();
     if (core->options.logger == nullptr && core->options.log_to_profile) {
         core->own_logger = std::make_unique<log::Logger>();
@@ -647,6 +650,7 @@ DeviceStatus Device::status() const {
 void Device::setProxyPassword(std::string password) {
     const std::lock_guard<std::mutex> lock(core_->mutex);
     core_->options.transport.proxy_password = std::move(password);
+    core_->proxy_password_for = core_->profile->settings().proxy;
 }
 
 Status Device::setSetting(std::string_view key, std::string_view value) {
@@ -691,6 +695,7 @@ Status Device::connect() {
     // Volby transportu pro toto spojeni: proxy z nastaveni (volba volajiciho ma prednost).
     transport::TransportOptions transport_options = core.options.transport;
     if (transport_options.proxy == "auto" && !settings.proxy.empty()) transport_options.proxy = settings.proxy;
+    if (core.options.transport.proxy == "auto" && settings.proxy != core.proxy_password_for) transport_options.proxy_password.clear();
     transport_options.on_proxy = [use = core.proxy_use](const std::string& proxy) {
         const std::lock_guard<std::mutex> used(use->mutex);
         use->proxy = proxy;

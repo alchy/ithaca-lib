@@ -207,6 +207,12 @@ bool environmentProxy(std::string_view host, uint16_t port, const EnvironmentLoo
         steps = {ProxyStep{true, {}, 0, {}, ProxySource::Environment}};
         return true;
     }
+    // Jmeno a heslo se nepouziji; pryc jeste pred rozborem seznamu (heslo smi obsahovat '=' i ';').
+    if (const size_t at = value.rfind('@'); at != std::string::npos) {
+        const size_t scheme = value.find("://");
+        const size_t start = scheme != std::string::npos && scheme < at ? scheme + 3 : 0;
+        value.erase(start, at + 1 - start);
+    }
     steps = parseProxyList(value, ProxySource::Environment);
     return true;
 }
@@ -305,8 +311,29 @@ struct Lookup {
     Waker*     finished = nullptr;   // budik cekajiciho; nulovan, kdyz prestane cekat
 };
 
-std::mutex                                 cache_mutex;
-std::map<std::string, std::vector<ProxyStep>> cache;
+// Schvalne bez destruktoru: vlakno zjistovani muze dobihat i pri konci procesu.
+struct Cache {
+    std::mutex                                    mutex;
+    std::map<std::string, std::vector<ProxyStep>> entries;
+};
+Cache& cache() {
+    static Cache* const instance = new Cache();
+    return *instance;
+}
+
+#if defined(_WIN32)
+// Sdilena knihovna se nesmi vyjmout z pameti pod bezicim vlaknem.
+void pinModule() {
+    static const bool pinned = [] {
+        HMODULE module = nullptr;
+        return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                  reinterpret_cast<LPCWSTR>(&cache), &module) != 0;
+    }();
+    (void)pinned;
+}
+#else
+void pinModule() {}
+#endif
 
 }  // namespace
 
@@ -332,20 +359,21 @@ Result<std::vector<ProxyStep>> proxySteps(const std::string& host, uint16_t port
     if (!isProxyHostValid(host)) return direct;
     const std::string key = host + ":" + std::to_string(port);
     {
-        const std::lock_guard<std::mutex> lock(cache_mutex);
-        if (const auto known = cache.find(key); known != cache.end()) return known->second;
+        const std::lock_guard<std::mutex> lock(cache().mutex);
+        if (const auto known = cache().entries.find(key); known != cache().entries.end()) return known->second;
     }
     // PAC a WPAD mohou trvat vteriny a nejdou prerusit: bezi stranou, cekame nejvys `timeout_ms`.
     Result<std::unique_ptr<Waker>> finished = Waker::create();
     if (!finished.ok()) return finished.error();
     const auto lookup = std::make_shared<Lookup>();
     lookup->finished = finished.value().get();
+    pinModule();
     std::thread([lookup, host, port, key] {
         Found found = fromSystem(host, port);
         if (found.steps.empty() && !found.unsupported) found.steps = {ProxyStep{true, {}, 0, {}, ProxySource::SystemManual}};
         if (!found.unsupported) {
-            const std::lock_guard<std::mutex> lock(cache_mutex);
-            cache[key] = found.steps;
+            const std::lock_guard<std::mutex> lock(cache().mutex);
+            cache().entries[key] = found.steps;
         }
         const std::lock_guard<std::mutex> lock(lookup->mutex);
         lookup->found = std::move(found);
@@ -379,8 +407,8 @@ Result<std::vector<ProxyStep>> proxySteps(const std::string& host, uint16_t port
 }
 
 void forgetProxies() {
-    const std::lock_guard<std::mutex> lock(cache_mutex);
-    cache.clear();
+    const std::lock_guard<std::mutex> lock(cache().mutex);
+    cache().entries.clear();
 }
 
 }  // namespace ithaca::net
