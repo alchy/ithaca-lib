@@ -6,14 +6,21 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_net["net"]
+        n_include_ithaca_net_route_h["<b>route.h</b><br/>RouteHop<br/>Route<br/>RouteOptions<br/>traceRoute()<br/>addressText()<br/>reverseName()"]:::c54
         n_include_ithaca_net_socket_h["<b>socket.h</b><br/>IoStatus<br/>IoResult<br/>Waker<br/>create()<br/>wake()<br/>reset()<br/>wait()<br/>WaitResult<br/>… +11"]:::c54
+        n_src_net_route_cpp["<b>route.cpp</b><br/>Target<br/>Reply<br/>startNetwork()<br/>bytesOf()<br/>resolve()<br/>Prober<br/>probe()<br/>classify()<br/>… +7"]:::c54
         n_src_net_socket_cpp["<b>socket.cpp</b><br/>platformReady()<br/>setNonBlocking()<br/>handleOf()<br/>errorNumberText()<br/>setOption()<br/>prepareSocket()<br/>addressText()<br/>remainingMs()<br/>… +21"]:::c54
     end
     subgraph n_sg_apssh_connection_tests["apssh_connection-tests"]
         n_tests_apssh_network_test_websocket_link_cpp["test_websocket_link.cpp"]:::c9
     end
+    subgraph n_sg_apssh_device["apssh_device"]
+        n_include_ithaca_apssh_device_route_share_h["route_share.h"]:::c12
+        n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c12
+    end
     subgraph n_sg_apssh_local_ui["apssh_local_ui"]
         n_src_apssh_local_ui_http_server_cpp["http_server.cpp"]:::c18
+        n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c18
     end
     subgraph n_sg_apssh_local_ui_tests["apssh_local_ui-tests"]
         n_tests_apssh_local_ui_test_http_server_cpp["test_http_server.cpp"]:::c19
@@ -29,20 +36,32 @@ flowchart LR
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c37
     end
+    subgraph n_sg_examples["examples"]
+        n_examples_apssh_main_cpp["main.cpp"]:::c41
+    end
     subgraph n_sg_net_tests["net-tests"]
         n_tests_net_example_net_cpp["example_net.cpp"]:::c55
+        n_tests_net_test_route_cpp["test_route.cpp"]:::c55
         n_tests_net_test_socket_cpp["test_socket.cpp"]:::c55
     end
+    n_examples_apssh_main_cpp --> n_include_ithaca_net_route_h
+    n_include_ithaca_apssh_device_route_share_h --> n_include_ithaca_net_route_h
+    n_include_ithaca_net_route_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_socket_h --> n_include_ithaca_core_result_h
+    n_src_apssh_device_route_share_cpp --> n_include_ithaca_net_route_h
     n_src_apssh_local_ui_http_server_cpp --> n_include_ithaca_net_socket_h
+    n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_net_route_h
     n_src_apssh_ssh_bridge_h --> n_include_ithaca_net_socket_h
     n_src_apssh_transport_link_runner_cpp --> n_include_ithaca_net_socket_h
     n_src_apssh_transport_secure_socket_h --> n_include_ithaca_net_socket_h
     n_src_apssh_transport_websocket_link_cpp --> n_include_ithaca_net_socket_h
+    n_src_net_route_cpp --> n_include_ithaca_core_result_h
+    n_src_net_route_cpp --> n_include_ithaca_net_route_h
     n_src_net_socket_cpp --> n_include_ithaca_net_socket_h
     n_tests_apssh_local_ui_test_http_server_cpp --> n_include_ithaca_net_socket_h
     n_tests_apssh_network_test_websocket_link_cpp --> n_include_ithaca_net_socket_h
     n_tests_net_example_net_cpp --> n_include_ithaca_net_socket_h
+    n_tests_net_test_route_cpp --> n_include_ithaca_net_route_h
     n_tests_net_test_socket_cpp --> n_include_ithaca_net_socket_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -133,5 +152,7 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `include/ithaca/net/route.h` | Mereni cesty k pocitaci (skoky po routerech, jako tracert) bez prav spravce a jmeno k adrese. | core | any | `RouteHop`, `Route`, `RouteOptions`, `traceRoute()`, `addressText()`, `reverseName()` |
 | `include/ithaca/net/socket.h` | Sokety TCP nad Winsock a BSD sokety: spojeni podle jmena s casovou mezi, neblokujici cteni a zapis, cekani s budikem, naslouchani, par spojenych soketu. | core | any | `IoStatus`, `IoResult`, `Waker`, `create()`, `wake()`, `reset()`, `wait()`, `WaitResult`, `ConnectOptions`, `TcpSocket`, `pair()`, `send()`, `receive()`, `shutdownSend()`, `close()`, `release()`, `TcpListener`, `listen()`, `accept()` |
+| `src/net/route.cpp` | Mereni cesty: spolecna smycka po skocich a jeden pokus pro Windows (IcmpSendEcho) a Linux (IP_RECVERR). | core | any | `Target`, `Reply`, `startNetwork()`, `bytesOf()`, `resolve()`, `Prober`, `probe()`, `classify()`, `Prober()`, `wait()`, `traceRoute()`, `makeError()`, `prober()`, `addressText()`, `reverseName()` |
 | `src/net/socket.cpp` | Implementace soketu TCP, budiku a naslouchani nad Winsock (Windows) a BSD sokety (Linux, macOS). | – | any | `platformReady()`, `setNonBlocking()`, `handleOf()`, `errorNumberText()`, `setOption()`, `prepareSocket()`, `addressText()`, `remainingMs()`, `waitOn()`, `AddressList`, `Attempt`, `connectOne()`, `Waker::create()`, `waker()`, `Waker::wake()`, `Waker::reset()`, `Waker::wait()`, `TcpSocket::connect()`, `makeError()`, `TcpSocket::send()`, `TcpSocket::receive()`, `TcpSocket::wait()`, `TcpSocket::shutdownSend()`, `TcpSocket::release()`, `TcpSocket::pair()`, `TcpSocket::close()`, `TcpListener::listen()`, `TcpListener::accept()`, `TcpListener::close()` |

@@ -16,8 +16,8 @@ flowchart LR
     n_apssh_connection_tests["<b>apssh_connection-tests</b><br/>4 souboru"]:::c9
     n_apssh_control["<b>apssh_control</b><br/>11 souboru"]:::c10
     n_apssh_control_tests["<b>apssh_control-tests</b><br/>7 souboru"]:::c11
-    n_apssh_device["<b>apssh_device</b><br/>2 souboru"]:::c12
-    n_apssh_device_tests["<b>apssh_device-tests</b><br/>1 souboru"]:::c13
+    n_apssh_device["<b>apssh_device</b><br/>4 souboru"]:::c12
+    n_apssh_device_tests["<b>apssh_device-tests</b><br/>2 souboru"]:::c13
     n_apssh_events["<b>apssh_events</b><br/>3 souboru"]:::c14
     n_apssh_events_tests["<b>apssh_events-tests</b><br/>3 souboru"]:::c15
     n_apssh_identity["<b>apssh_identity</b><br/>4 souboru"]:::c16
@@ -58,8 +58,8 @@ flowchart LR
     n_midi_tests["<b>midi-tests</b><br/>3 souboru"]:::c51
     n_midi_port["<b>midi_port</b><br/>6 souboru"]:::c52
     n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c53
-    n_net["<b>net</b><br/>2 souboru"]:::c54
-    n_net_tests["<b>net-tests</b><br/>2 souboru"]:::c55
+    n_net["<b>net</b><br/>4 souboru"]:::c54
+    n_net_tests["<b>net-tests</b><br/>3 souboru"]:::c55
     n_orchestrator["<b>orchestrator</b><br/>3 souboru"]:::c56
     n_orchestrator_gui["<b>orchestrator/gui</b><br/>1 souboru"]:::c57
     n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c58
@@ -138,15 +138,18 @@ flowchart LR
     n_apssh_control_tests -->|2| n_apssh_identity
     n_apssh_control_tests -->|8| n_apssh_secure
     n_apssh_control_tests -->|4| n_crypto
+    n_apssh_device -->|1| n_apssh_codec
     n_apssh_device -->|3| n_apssh_connection
     n_apssh_device -->|1| n_apssh_control
     n_apssh_device -->|1| n_apssh_identity
     n_apssh_device -->|1| n_apssh_profile
     n_apssh_device -->|2| n_apssh_secure
-    n_apssh_device -->|2| n_apssh_transport
-    n_apssh_device -->|1| n_core
+    n_apssh_device -->|3| n_apssh_transport
+    n_apssh_device -->|2| n_core
     n_apssh_device -->|2| n_log
-    n_apssh_device_tests -->|1| n_apssh_device
+    n_apssh_device -->|2| n_net
+    n_apssh_device_tests -->|1| n_apssh_codec
+    n_apssh_device_tests -->|2| n_apssh_device
     n_apssh_events -->|1| n_apssh_codec
     n_apssh_events -->|1| n_core
     n_apssh_events -->|1| n_log
@@ -165,12 +168,12 @@ flowchart LR
     n_apssh_local_ui -->|1| n_apssh_access
     n_apssh_local_ui -->|1| n_apssh_codec
     n_apssh_local_ui -->|2| n_apssh_control
-    n_apssh_local_ui -->|1| n_apssh_device
+    n_apssh_local_ui -->|2| n_apssh_device
     n_apssh_local_ui -->|1| n_apssh_identity
     n_apssh_local_ui -->|1| n_apssh_secure
     n_apssh_local_ui -->|3| n_core
     n_apssh_local_ui -->|5| n_crypto
-    n_apssh_local_ui -->|1| n_net
+    n_apssh_local_ui -->|2| n_net
     n_apssh_local_ui -->|1| n_osauth
     n_apssh_local_ui_tests -->|1| n_apssh_device
     n_apssh_local_ui_tests -->|3| n_apssh_local_ui
@@ -233,11 +236,11 @@ flowchart LR
     n_crypto_tests -->|17| n_crypto
     n_examples -->|1| n_apssh_access
     n_examples -->|2| n_apssh_connection
-    n_examples -->|1| n_apssh_device
+    n_examples -->|2| n_apssh_device
     n_examples -->|1| n_apssh_identity
     n_examples -->|2| n_apssh_local_ui
     n_examples -->|2| n_apssh_secure
-    n_examples -->|1| n_apssh_transport
+    n_examples -->|2| n_apssh_transport
     n_examples -->|4| n_artifact
     n_examples -->|1| n_core
     n_examples -->|3| n_crypto
@@ -245,7 +248,8 @@ flowchart LR
     n_examples -->|4| n_hooks
     n_examples -->|4| n_io
     n_examples -->|1| n_log
-    n_examples -->|1| n_process
+    n_examples -->|1| n_net
+    n_examples -->|2| n_process
     n_examples -->|3| n_tasks
     n_examples -->|1| n_util
     n_examples -->|6| n_view
@@ -285,8 +289,9 @@ flowchart LR
     n_midi_tests -->|4| n_midi
     n_midi_tests -->|6| n_midi_port
     n_midi_port_tests -->|10| n_midi_port
-    n_net -->|1| n_core
-    n_net_tests -->|2| n_net
+    n_net -->|3| n_core
+    n_net_tests -->|1| n_core
+    n_net_tests -->|3| n_net
     n_orchestrator_tests -->|1| n_orchestrator
     n_osauth -->|1| n_core
     n_osauth -->|1| n_crypto
@@ -463,8 +468,8 @@ flowchart LR
 | `apssh_connection-tests` | 4 | [apssh_connection-tests.md](apssh_connection-tests.md) |
 | `apssh_control` | 11 | [apssh_control.md](apssh_control.md) |
 | `apssh_control-tests` | 7 | [apssh_control-tests.md](apssh_control-tests.md) |
-| `apssh_device` | 2 | [apssh_device.md](apssh_device.md) |
-| `apssh_device-tests` | 1 | [apssh_device-tests.md](apssh_device-tests.md) |
+| `apssh_device` | 4 | [apssh_device.md](apssh_device.md) |
+| `apssh_device-tests` | 2 | [apssh_device-tests.md](apssh_device-tests.md) |
 | `apssh_events` | 3 | [apssh_events.md](apssh_events.md) |
 | `apssh_events-tests` | 3 | [apssh_events-tests.md](apssh_events-tests.md) |
 | `apssh_identity` | 4 | [apssh_identity.md](apssh_identity.md) |
@@ -505,8 +510,8 @@ flowchart LR
 | `midi-tests` | 3 | [midi-tests.md](midi-tests.md) |
 | `midi_port` | 6 | [midi_port.md](midi_port.md) |
 | `midi_port-tests` | 3 | [midi_port-tests.md](midi_port-tests.md) |
-| `net` | 2 | [net.md](net.md) |
-| `net-tests` | 2 | [net-tests.md](net-tests.md) |
+| `net` | 4 | [net.md](net.md) |
+| `net-tests` | 3 | [net-tests.md](net-tests.md) |
 | `orchestrator` | 3 | [orchestrator.md](orchestrator.md) |
 | `orchestrator/gui` | 1 | [orchestrator-gui.md](orchestrator-gui.md) |
 | `orchestrator/tests` | 1 | [orchestrator-tests.md](orchestrator-tests.md) |

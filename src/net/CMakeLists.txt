@@ -1,7 +1,8 @@
 # Cil ithaca::net (STATIC, jen s ITHACA_LIB_WITH_APSSH): sokety TCP nad Winsock a BSD sokety -
-# spojeni podle jmena, neblokujici cteni a zapis, cekani s budikem, naslouchani. Viz docs/api/net.md.
+# spojeni podle jmena, neblokujici cteni a zapis, cekani s budikem, naslouchani, mereni cesty. Viz docs/api/net.md.
 if(ITHACA_LIB_WITH_APSSH)
     add_library(ithaca_net STATIC
+        route.cpp
         socket.cpp)
     add_library(ithaca::net ALIAS ithaca_net)
 
@@ -9,6 +10,6 @@ if(ITHACA_LIB_WITH_APSSH)
     target_compile_features(ithaca_net PUBLIC cxx_std_20)
     target_link_libraries(ithaca_net PUBLIC ithaca::core)
     if(WIN32)
-        target_link_libraries(ithaca_net PUBLIC ws2_32)
+        target_link_libraries(ithaca_net PUBLIC ws2_32 iphlpapi)
     endif()
 endif()

@@ -221,6 +221,28 @@ v auditu a v `devices_status` (A7).
   nejvýš 5 záznamů `{address, seen_at}` od nejnovějšího. Jsou to jen metadata od relay a důvěru
   nenesou (zásada E).
 
+### 7.1 Zpráva `route` (mezi zařízeními, přes relaci aplikace `route`)
+
+Relay ji nevidí: jde uvnitř apssh obalu mezi dvěma ověřenými počítači téhož účtu. Každý počítač
+jednou za 5 minut změří svou cestu k relay a otevře relaci s každým online počítačem účtu. Obě
+strany pošlou **stejnou** zprávu se svou poslední cestou, přijmou jednu a relaci zavřou. Dotaz
+neexistuje – příchozí zpráva nic nespouští. Heslo pro vzdálený přístup se tu nevyžaduje.
+
+Rámec: délka (2 B, big-endian, 1–4096) a deterministické CBOR:
+
+| Pole | Typ | Meze |
+|---|---|---|
+| `type` | text | `route` |
+| `measured_at` | uint | unix s; 0 = ještě nezměřeno (příjemce si nechá, co má) |
+| `reached` | bool | poslední skok je relay |
+| `hops` | pole map | 0–64 položek, `ttl` ostře vzestupně |
+| `hops[].ttl` | uint | 1–64 |
+| `hops[].address` | bytes | 4 nebo 16 B; u mlčícího skoku chybí spolu s `rtt_ms` |
+| `hops[].rtt_ms` | uint | 0–60000 |
+
+Jiná nebo chybějící pole → zpráva se zahodí. Údaje jsou tvrzení protějšku, slouží jen k zobrazení
+(stránka je vkládá jako text). Jména k adresám si zjišťuje ten, kdo se dívá.
+
 ## 8. Chybové kódy
 
 | `code` | Význam |

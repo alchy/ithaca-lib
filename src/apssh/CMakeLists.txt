@@ -129,13 +129,15 @@ if(ITHACA_LIB_WITH_APSSH)
     # --- apssh_device (L6): fasada ---------------------------------------------------------------
     # Device: profil + ridici spojeni + relace za jednim objektem; vse se samo uklada do profilu.
     add_library(ithaca_apssh_device STATIC
-        device/device.cpp)
+        device/device.cpp
+        device/route_share.cpp)
     add_library(ithaca::apssh_device ALIAS ithaca_apssh_device)
     ithaca_target_defaults(ithaca_apssh_device)
     target_compile_features(ithaca_apssh_device PUBLIC cxx_std_20)
     target_link_libraries(ithaca_apssh_device
         PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure ithaca::apssh_identity ithaca::apssh_control
-                ithaca::apssh_transport ithaca::apssh_connection ithaca::apssh_profile)
+                ithaca::apssh_transport ithaca::apssh_connection ithaca::apssh_profile ithaca::net
+        PRIVATE ithaca::apssh_codec)
 
     # --- apssh_ssh (L3): SSH nad relaci mezi zarizenimi -----------------------------------------
     # Jen s ITHACA_LIB_WITH_APSSH_SSH. Klient a server SSH (libssh) nad portem ByteStream, klic

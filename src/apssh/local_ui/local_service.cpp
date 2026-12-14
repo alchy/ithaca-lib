@@ -1,12 +1,15 @@
 // @component apssh_local_ui
 // @purpose   Implementace sluzby mistniho rozhrani: cerpadlo udalosti fasady, snimek stavu jako JSON, akce s kontrolou vstupu, zkouska spojeni (ozvena + rychlost), ozvena prijatych relaci, prikaz na jinem zarizeni.
-// @depends   crypto, apssh_codec, apssh_secure, apssh_identity, apssh_control, apssh_access, osauth
+// @depends   crypto, apssh_codec, apssh_secure, apssh_identity, apssh_control, apssh_access, osauth, apssh_device, net
 // @thread    any
 //
 // Predloha chovani je sluzba v Pythonu (aplikace apssh, app/apssh_app/service.py a web.py): stejne
 // akce, stejne meze a stejny tvar snimku. Rozdil: texty pro uzivatele nejsou cesky, kazda chyba nese
 // kod, parametry a anglicky text (preklada rozhrani).
 #include <ithaca/apssh/local_ui/local_service.h>
+
+#include <ithaca/apssh/device/route_share.h>
+#include <ithaca/net/route.h>
 
 #include <ithaca/apssh/codec/text.h>
 #include <ithaca/apssh/control/common.h>
@@ -413,6 +416,7 @@ struct LocalService::Impl {
     std::map<std::string, Traffic>                                 traffic;
     Clock::time_point                                              traffic_sampled{};
     std::list<std::unique_ptr<Worker>>                             workers;
+    std::unique_ptr<device::RouteShare>                            routes;   // mereni a vymena cest pro mapu
 
     Impl(device::Device& target, Options chosen) : device(target), options(std::move(chosen)) {}
 
@@ -529,6 +533,11 @@ struct LocalService::Impl {
             line += key;
             line += "=";
             line += found->is_string() ? found->get<std::string>() : dumpJson(*found);
+        }
+        const auto* route_session = std::get_if<device::IncomingSession>(&event);
+        if (route_session != nullptr && route_session->application == device::kRouteApplication) {
+            routes->serve(route_session->session_id);   // kazdych par minut: bez radku v udalostech
+            return;
         }
         note(line);
         if (const auto* incoming = std::get_if<device::IncomingSession>(&event)) {
@@ -671,7 +680,7 @@ struct LocalService::Impl {
         // Relace vzdaleneho pristupu vyrizuje cerpadlo hned; v okamziku mezi udalosti a prijetim se neukazuji.
         Json incoming_list = Json::array();
         for (const device::IncomingSession& entry : incoming) {
-            if (entry.application == kAccessApplication) continue;
+            if (entry.application == kAccessApplication || entry.application == device::kRouteApplication) continue;
             const std::string key = hexOf(entry.session_id);
             const Clock::time_point arrived = incoming_seen.emplace(key, now).first->second;
             const long long waited_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - arrived).count();
@@ -687,7 +696,7 @@ struct LocalService::Impl {
         // Relace prikazu se neukazuji: drzi je knihovna a pocet bezicich je v access.connections.
         Json session_list = Json::array();
         for (const device::SessionInfo& info : open_sessions) {
-            if (info.application == kAccessApplication) continue;
+            if (info.application == kAccessApplication || info.application == device::kRouteApplication) continue;
             const std::string key = hexOf(info.session_id);
             session_list.push_back({{"session_id", key},
                                     {"peer_device_id", hexOf(info.peer_device_id)},
@@ -707,6 +716,18 @@ struct LocalService::Impl {
             traffic_map[key] = {{"received", entry.received}, {"sent", entry.sent}, {"recent", std::move(recent)}};
         }
         state["traffic"] = std::move(traffic_map);
+        Json route_map = Json::object();
+        for (const device::RouteShare::Known& known : routes->routes()) {
+            Json hops = Json::array();
+            for (const net::RouteHop& hop : known.report.hops) {
+                hops.push_back({{"ttl", hop.ttl},
+                                {"ip", net::addressText(hop.address)},
+                                {"name", hop.address.empty() ? std::string() : routes->name(hop.address)},
+                                {"ms", hop.rtt_ms}});
+            }
+            route_map[hexOf(known.device_id)] = {{"measured_at", known.report.measured_at}, {"reached", known.report.reached}, {"hops", std::move(hops)}};
+        }
+        state["routes"] = std::move(route_map);
         state["registration_code"] = registration_code;
         state["failure"] = failure.has_value() ? *failure : Json(nullptr);
         state["outcome"] = outcome.has_value() ? *outcome : Json(nullptr);
@@ -1495,6 +1516,9 @@ Result<std::unique_ptr<LocalService>> LocalService::open(device::Device& device,
     if (opened.ok()) impl->access = opened.take();
     else impl->access_error = libraryText(opened.error());
 #endif
+    device::RouteShare::Options route_options;
+    route_options.on_change = [raw_impl = impl.get()] { raw_impl->changed(); };
+    impl->routes = std::make_unique<device::RouteShare>(device, std::move(route_options));
     return std::unique_ptr<LocalService>(new LocalService(std::move(impl)));
 }
 
@@ -1507,6 +1531,7 @@ void LocalService::start(bool connect) {
     if (impl_->started.exchange(true)) return;
     Impl* const raw = impl_.get();
     raw->pump = std::thread([raw] { raw->pumpEvents(); });
+    raw->routes->start();
     if (connect && !raw->device.status().settings.relay.empty()) {
         raw->spawn([raw] { (void)raw->connect(); });   // chyba je ve stavu (failure) a v logu
     }
@@ -1522,6 +1547,7 @@ void LocalService::close() {
         for (const auto& [key, session] : impl.sessions) open_sessions.push_back(session);
     }
     for (const std::shared_ptr<device::Session>& session : open_sessions) session->close();
+    impl.routes->stop();   // po cerpadle: to uz neprinese dalsi relaci
     std::list<std::unique_ptr<Impl::Worker>> workers;
     {
         const std::lock_guard<std::mutex> lock(impl.mutex);

@@ -124,7 +124,9 @@ Akce a jejich tělo (JSON objekt):
 Snímek: `status` (jako `Device::status`, navíc `settings.language`), `devices`, `pending_requests`,
 `pending_incoming` (s `remaining_s`), `sessions`, `registration_code`, `failure`, `outcome`,
 `tests`, `traffic` (po zařízeních: `received`, `sent`, `recent` = dvojice bajtů za posledních 60 s), `access` (dostupnost, účet, ověřovač, `password_set`, `password_min`, otisk klíče hostitele, povolení), `remote`, `log`
-(technické řádky), `app_version`, `access_application`.
+(technické řádky), `app_version`, `access_application`, `routes` (po zařízeních: `measured_at`, `reached`,
+`hops` = `ttl`, `ip`, `name`, `ms`; mlčící skok má `ip` prázdné). Relace aplikace `route` se v
+`pending_incoming` ani v `sessions` neukazují.
 
 ## Texty a jazyk
 

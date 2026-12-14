@@ -1,6 +1,6 @@
 // @component examples
 // @purpose   Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim, naslouchani (echo), prikaz na jinem zarizeni (exec) a webove rozhrani (gui).
-// @depends   core, util, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access, apssh_local_ui
+// @depends   core, util, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access, apssh_local_ui, net, apssh_transport
 // @thread    main
 //
 // Pouziti:
@@ -19,6 +19,7 @@
 //   connect <zarizeni> --echo      radky z klavesnice posila protejsku a vypisuje, co se vratilo
 //   listen                         prijima relace jinych zarizeni uctu a vraci jim, co poslou (echo)
 //   listen --allow-exec            navic prijima vzdalene prikazy (apssh exec); bez volby je odmita
+//   route [pocitac]                routery na ceste k relay (nebo k pocitaci) s adresou, jmenem a odezvou
 //   shell <zarizeni>               interaktivni terminal na zarizeni uctu jako ssh (protejsek: listen --allow-exec nebo gui)
 //   exec <zarizeni> -- <prikaz>    vykona prikaz na zarizeni uctu (protejsek: apssh listen --allow-exec);
 //                                  vystup prikazu jde na stdout / stderr, navratovy kod je kod prikazu
@@ -75,6 +76,9 @@
 #include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/crypto/tls.h>
 #include <ithaca/util/i18n.h>
+#include <ithaca/net/route.h>
+#include <ithaca/apssh/device/route_share.h>
+#include <ithaca/apssh/transport/relay_address.h>
 
 #if defined(ITHACA_APSSH_WITH_SSH)
 #  include "console.h"
@@ -160,6 +164,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  shell <device>                  interactive terminal on a device of the account (end with exit or ~.)\n"
      "  gui [--port N] [--no-browser] [--no-connect]   web interface on 127.0.0.1 (opens the browser)\n"
      "  reset-account [--yes]           delete the account from the profile\n"
+     "  route [host]                    routers on the way to the relay (or to the given host)\n"
      "  forget-service-key              forget the pinned service key of the relay\n",
      "použití: apssh [--profile <složka>] [--relay <jméno>] [--realm <realm>] [--name <jméno>] [--lang en|cs]\n"
      "               [--timeout <s>] [--wait <s>] <příkaz> [argumenty]\n"
@@ -177,6 +182,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  shell <zařízení>                interaktivní terminál na zařízení účtu (konec: exit nebo ~.)\n"
      "  gui [--port N] [--no-browser] [--no-connect]   webové rozhraní na 127.0.0.1 (otevře prohlížeč)\n"
      "  reset-account [--yes]           smaže účet z profilu\n"
+     "  route [počítač]                 routery na cestě k relay (nebo k zadanému počítači)\n"
      "  forget-service-key              zapomene připnutý klíč služby relay\n"},
     {"wrong option or its value: %s", "špatná volba nebo její hodnota: %s"},
     {"unknown command: %s", "neznámý příkaz: %s"},
@@ -342,8 +348,15 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
     {"WARNING: APSSH_TEST_ACCESS_PASSWORD - passwords of commands from my devices are verified by a TEST verifier, not the system (tests only)\n",
      "varování: APSSH_TEST_ACCESS_PASSWORD – hesla příkazů z mých zařízení ověřuje TESTOVACÍ ověřovač, ne systém (jen pro testy)\n"},
     {"shell <device>", "shell <zařízení>"},
+    {"route [host]", "route [počítač]"},
     {"error: terminal on device '%s': %s\n", "chyba: terminál na zařízení '%s': %s\n"},
     {"\nDisconnected.\n", "\nOdpojeno.\n"},
+    {"error: the relay is not set (apssh --relay <name> ...) - give a host: apssh route <host>\n",
+     "chyba: relay není nastaven (apssh --relay <jméno> ...) - zadej počítač: apssh route <počítač>\n"},
+    {"measuring the route to %s, this can take a minute ...\n", "měřím cestu k %s, může to trvat i minutu ...\n"},
+    {"error: route to %s: %s\n", "chyba: cesta k %s: %s\n"},
+    {"the destination did not answer; routers behind the last line are unknown\n",
+     "cíl neodpověděl; routery za posledním řádkem nejsou známé\n"},
     {"the interface service", "služba rozhraní"},
     {"the interface cannot start", "rozhraní nejde spustit"},
     {"apssh: profile %s\n", "apssh: profil %s\n"},
@@ -413,6 +426,7 @@ int usage(const std::string& problem = std::string()) {
                    "  shell <device>                  interactive terminal on a device of the account (end with exit or ~.)\n"
                    "  gui [--port N] [--no-browser] [--no-connect]   web interface on 127.0.0.1 (opens the browser)\n"
                    "  reset-account [--yes]           delete the account from the profile\n"
+                   "  route [host]                    routers on the way to the relay (or to the given host)\n"
                    "  forget-service-key              forget the pinned service key of the relay\n"));
     return kExitUsage;
 }
@@ -798,6 +812,7 @@ struct Program {
     int listen();
     int exec();
     int shell();
+    int route();
 #if defined(ITHACA_APSSH_WITH_SSH)
     // Spojeni SSH s cilem pro exec a shell; chybu vypise a vrati nullptr.
     std::unique_ptr<access::RemoteConnection> openRemote(const device::DeviceRecord& target);
@@ -1236,6 +1251,9 @@ int Program::listen() {
     const int                wait_ms = arguments.wait_s <= 0 ? -1 : arguments.wait_s * 1000;
     const Clock::time_point  deadline = Clock::now() + std::chrono::milliseconds(wait_ms < 0 ? 0 : wait_ms);
     int                      result = kExitOk;
+    // Cesta k relay pro mapu ostatnich pocitacu (mereni a vymena po peti minutach).
+    device::RouteShare routes(*device, {});
+    routes.start();
     for (;;) {
         if (arguments.once && finished.load() > 0) break;
         if (wait_ms >= 0 && Clock::now() >= deadline) {
@@ -1248,7 +1266,12 @@ int Program::listen() {
         bool stopped = false;
         for (const device::Event& event : device->waitEvents(200)) {
             if (const auto* incoming = std::get_if<device::IncomingSession>(&event)) {
-                std::printf(T("Incoming session from '%s' (%s).\n"), incoming->from_device_name.c_str(), incoming->application.c_str());
+                if (incoming->application != device::kRouteApplication)
+                    std::printf(T("Incoming session from '%s' (%s).\n"), incoming->from_device_name.c_str(), incoming->application.c_str());
+                if (incoming->application == device::kRouteApplication) {
+                    routes.serve(incoming->session_id);
+                    continue;
+                }
                 if (incoming->application == kRemoteApplication) {
                     // Vzdaleny pristup neni echo: obslouzi ho sluzba (bez --allow-exec ho odmitne).
 #if defined(ITHACA_APSSH_WITH_SSH)
@@ -1430,6 +1453,39 @@ int Program::shell() {
 #endif
 }
 
+// Cesta k relay (nebo k zadanemu pocitaci): routery po skocich s adresou, jmenem z DNS a odezvou.
+int printRoute(const std::string& host) {
+    std::fprintf(stderr, T("measuring the route to %s, this can take a minute ...\n"), host.c_str());
+    const Result<net::Route> route = net::traceRoute(host, {});
+    if (!route.ok()) {
+        std::fprintf(stderr, T("error: route to %s: %s\n"), host.c_str(), route.error().message.c_str());
+        return kExitFailed;
+    }
+    std::printf("%s (%s)\n", host.c_str(), net::addressText(route.value().destination).c_str());
+    for (const net::RouteHop& hop : route.value().hops) {
+        if (hop.address.empty()) {
+            std::printf("%3u  *\n", static_cast<unsigned>(hop.ttl));
+            continue;
+        }
+        const std::string name = net::reverseName(hop.address);
+        std::printf("%3u  %-39s %5u ms%s%s%s\n", static_cast<unsigned>(hop.ttl), net::addressText(hop.address).c_str(),
+                    static_cast<unsigned>(hop.rtt_ms), name.empty() ? "" : "  [", name.c_str(), name.empty() ? "" : "]");
+    }
+    if (!route.value().reached) std::printf("%s", T("the destination did not answer; routers behind the last line are unknown\n"));
+    return kExitOk;
+}
+
+int Program::route() {
+    if (arguments.positional.size() > 1) return usage(T("route [host]"));
+    if (!arguments.positional.empty()) return printRoute(arguments.positional[0]);
+    const Result<apssh::transport::RelayAddress> relay = apssh::transport::RelayAddress::parse(device->status().settings.relay);
+    if (!relay.ok()) {
+        std::fprintf(stderr, "%s", T("error: the relay is not set (apssh --relay <name> ...) - give a host: apssh route <host>\n"));
+        return kExitFailed;
+    }
+    return printRoute(relay.value().host);
+}
+
 // Webove rozhrani: sluzba nad zarizenim, server na 127.0.0.1, odkaz s tokenem, prohlizec; konec Ctrl+C.
 int Program::gui() {
     if (!arguments.positional.empty()) return usage("gui [--port N] [--no-browser] [--no-connect]");
@@ -1544,8 +1600,10 @@ int main(int argc, char** argv) {
     const bool known = command == "status" || command == "register" || command == "device-add" || command == "approve" ||
                        command == "devices" || command == "rename" || command == "revoke" || command == "connect" ||
                        command == "listen" || command == "exec" || command == "shell" || command == "gui" || command == "reset-account" ||
-                       command == "forget-service-key";
+                       command == "forget-service-key" || command == "route";
     if (!known) return usage(formatted(T("unknown command: %s"), command));
+    // `route <pocitac>` nepotrebuje profil, takze jde pustit i vedle bezici `apssh gui`.
+    if (command == "route" && program.arguments.positional.size() == 1) return printRoute(program.arguments.positional[0]);
     const int opened = program.open();
     if (opened != kExitOk) return opened;
 
@@ -1561,6 +1619,7 @@ int main(int argc, char** argv) {
     else if (command == "listen") result = program.listen();
     else if (command == "exec") result = program.exec();
     else if (command == "shell") result = program.shell();
+    else if (command == "route") result = program.route();
     else if (command == "gui") result = program.gui();
     else if (command == "reset-account") result = program.resetAccount();
     else if (command == "forget-service-key") result = program.forgetServiceKey();

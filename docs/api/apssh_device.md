@@ -148,6 +148,13 @@ počítače je na místě nový účet.
 | `receive(timeout_ms)` | `Received{data, closed, clean, reason, failure}`; `closed` až po přečtení všech dat, `clean` = řádné zavření protějškem |
 | `state()`, `close()` | stav a počitadla bajtů; řádné zavření |
 
+## Cesty k relay (`route_share.h`)
+
+`RouteShare` měří cestu k relay (`ithaca::net::traceRoute`) a vyměňuje ji s ostatními počítači účtu
+aplikací `route` ([zpráva](../protocols/apssh-messages.md), kap. 7.1). `start()` spustí vlákno
+(po 5 minutách), `serve(session_id)` obslouží příchozí relaci aplikace `route`, `routes()` vrátí
+poslední známé cesty a `name(address)` jméno z DNS. Používá ji služba GUI i `apssh listen`.
+
 ## Log
 
 S `Options::log_to_profile` píše fasáda události protokolu do `<profil>/apssh.log`

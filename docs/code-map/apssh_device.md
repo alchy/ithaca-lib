@@ -7,7 +7,9 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_apssh_device["apssh_device"]
         n_include_ithaca_apssh_device_device_h["<b>device.h</b><br/>ConnectionChanged<br/>Connected<br/>RegistrationStarted<br/>RegistrationEmailConfirmed<br/>RegistrationCompleted<br/>RegistrationEnded<br/>DeviceAddStarted<br/>PairingCodeReady<br/>… +47"]:::c12
+        n_include_ithaca_apssh_device_route_share_h["<b>route_share.h</b><br/>RouteReport<br/>encodeRouteReport()<br/>decodeRouteReport()<br/>RouteShare<br/>Options<br/>Known<br/>start()<br/>serve()"]:::c12
         n_src_apssh_device_device_cpp["<b>device.cpp</b><br/>Overloaded<br/>deadlineAfter()<br/>remainingMs()<br/>safetyCodeOf()<br/>listOf()<br/>severityOf()<br/>eventName()<br/>pendingOperationName()<br/>… +54"]:::c12
+        n_src_apssh_device_route_share_cpp["<b>route_share.cpp</b><br/>unixNow()<br/>readReport()<br/>makeError()<br/>sendReport()<br/>encodeRouteReport()<br/>codec::encodeCbor()<br/>decodeRouteReport()<br/>RouteShare<br/>… +16"]:::c12
     end
     subgraph n_sg_apssh_access["apssh_access"]
         n_include_ithaca_apssh_access_remote_access_h["remote_access.h"]:::c3
@@ -15,6 +17,9 @@ flowchart LR
     subgraph n_sg_apssh_c["apssh_c"]
         n_src_apssh_c_api_apssh_c_device_cpp["apssh_c_device.cpp"]:::c4
         n_src_apssh_c_api_device_handles_h["device_handles.h"]:::c4
+    end
+    subgraph n_sg_apssh_codec["apssh_codec"]
+        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c6
     end
     subgraph n_sg_apssh_connection["apssh_connection"]
         n_include_ithaca_apssh_connection_compat_h["compat.h"]:::c8
@@ -26,12 +31,14 @@ flowchart LR
     end
     subgraph n_sg_apssh_device_tests["apssh_device-tests"]
         n_tests_apssh_device_test_device_cpp["test_device.cpp"]:::c13
+        n_tests_apssh_device_test_route_share_cpp["test_route_share.cpp"]:::c13
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
         n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c16
     end
     subgraph n_sg_apssh_local_ui["apssh_local_ui"]
         n_include_ithaca_apssh_local_ui_local_service_h["local_service.h"]:::c18
+        n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c18
     end
     subgraph n_sg_apssh_local_ui_tests["apssh_local_ui-tests"]
         n_tests_apssh_local_ui_test_local_ui_cpp["test_local_ui.cpp"]:::c19
@@ -45,6 +52,7 @@ flowchart LR
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
         n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c26
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c26
         n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c26
     end
     subgraph n_sg_core["core"]
@@ -57,7 +65,11 @@ flowchart LR
         n_include_ithaca_log_app_log_h["app_log.h"]:::c48
         n_include_ithaca_log_log_h["log.h"]:::c48
     end
+    subgraph n_sg_net["net"]
+        n_include_ithaca_net_route_h["route.h"]:::c54
+    end
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_device_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_route_share_h
     n_include_ithaca_apssh_access_remote_access_h --> n_include_ithaca_apssh_device_device_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_connection_control_connection_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_connection_session_connection_h
@@ -67,6 +79,8 @@ flowchart LR
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_transport_transport_options_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_apssh_device_route_share_h --> n_include_ithaca_apssh_device_device_h
+    n_include_ithaca_apssh_device_route_share_h --> n_include_ithaca_net_route_h
     n_include_ithaca_apssh_local_ui_local_service_h --> n_include_ithaca_apssh_device_device_h
     n_src_apssh_c_api_apssh_c_device_cpp --> n_include_ithaca_apssh_device_device_h
     n_src_apssh_c_api_device_handles_h --> n_include_ithaca_apssh_device_device_h
@@ -76,7 +90,14 @@ flowchart LR
     n_src_apssh_device_device_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
     n_src_apssh_device_device_cpp --> n_include_ithaca_apssh_transport_link_runner_h
     n_src_apssh_device_device_cpp --> n_include_ithaca_log_app_log_h
+    n_src_apssh_device_route_share_cpp --> n_include_ithaca_apssh_codec_cbor_h
+    n_src_apssh_device_route_share_cpp --> n_include_ithaca_apssh_device_route_share_h
+    n_src_apssh_device_route_share_cpp --> n_include_ithaca_apssh_transport_relay_address_h
+    n_src_apssh_device_route_share_cpp --> n_include_ithaca_core_result_h
+    n_src_apssh_device_route_share_cpp --> n_include_ithaca_net_route_h
+    n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_device_route_share_h
     n_tests_apssh_device_test_device_cpp --> n_include_ithaca_apssh_device_device_h
+    n_tests_apssh_device_test_route_share_cpp --> n_include_ithaca_apssh_device_route_share_h
     n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_device_device_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -168,4 +189,6 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/apssh/device/device.h` | Fasada L6: Device - jedno zarizeni nad profilem na disku, ridicim spojenim a relacemi; registrace, pridani zarizeni, seznam zarizeni, spojeni a prichozi relace, udalosti frontou, vse se samo uklada do profilu. | core, log, apssh_secure, apssh_control, apssh_transport, apssh_connection, apssh_profile | any | `ConnectionChanged`, `Connected`, `RegistrationStarted`, `RegistrationEmailConfirmed`, `RegistrationCompleted`, `RegistrationEnded`, `DeviceAddStarted`, `PairingCodeReady`, `DeviceAddCompleted`, `DeviceAddEnded`, `DeviceAddRequested`, `DeviceAddResolved`, `DevicesChanged`, `IncomingSession`, `OperationFailed`, `StorageFailed`, `eventName()`, `PendingOperation`, `pendingOperationName()`, `DeviceStatus`, `DeviceRecord`, `SessionInfo`, `PeerTraffic`, `Session`, `Received`, `waitOpen()`, `send()`, `receive()`, `state()`, `close()`, `absorb()`, `Device`, `Options`, `open()`, `status()`, `logger()`, `setSetting()`, `connect()`, `waitConnected()`, `disconnect()`, `reconnectNow()`, `waitEvents()`, `pendingRequests()`, `devices()`, `rename()`, `revoke()`, `resetAccount()`, `forgetServiceKey()`, `connectTo()`, `acceptIncoming()`, `rejectIncoming()`, `pendingIncoming()`, `sessions()`, `traffic()`, `Device()` |
+| `include/ithaca/apssh/device/route_share.h` | Cesty zarizeni k relay: pravidelne mereni vlastni cesty a jeji symetricka vymena s ostatnimi pocitaci uctu (aplikace `route`). | net | any | `RouteReport`, `encodeRouteReport()`, `decodeRouteReport()`, `RouteShare`, `Options`, `Known`, `start()`, `serve()` |
 | `src/apssh/device/device.cpp` | Fasada L6: Device a Session - vlakno sluzby nad ridicim spojenim, ukladani uctu a seznamu do profilu, fronta udalosti, relace. | log, apssh_secure, apssh_identity, apssh_transport, apssh_connection | any | `Overloaded`, `deadlineAfter()`, `remainingMs()`, `safetyCodeOf()`, `listOf()`, `severityOf()`, `eventName()`, `pendingOperationName()`, `ConnectWaiter`, `IncomingEntry`, `DeviceCore`, `push()`, `failConnects()`, `purgeIncoming()`, `nameOf()`, `serve()`, `handle()`, `handleClient()`, `storeList()`, `peerDeviceList()`, `current()`, `DeviceCore::serve()`, `lock()`, `DeviceCore::handle()`, `DeviceCore::storeList()`, `DeviceCore::handleClient()`, `DeviceCore::peerDeviceList()`, `core_()`, `Session::absorb()`, `Session::waitOpen()`, `makeError()`, `Session::receive()`, `Device::open()`, `Device::status()`, `Device::setSetting()`, `Device::connect()`, `okStatus()`, `Device::waitConnected()`, `Device::disconnect()`, `Device::reconnectNow()`, `Device::waitEvents()`, `operate()`, `Device::registerAccount()`, `Device::completeRegistration()`, `Device::cancelRegistration()`, `Device::requestDeviceAdd()`, `Device::confirmDeviceAdd()`, `Device::confirmPairingCode()`, `Device::discardDeviceAdd()`, `Device::pendingRequests()`, `Device::approveDeviceAdd()`, `Device::rejectDeviceAdd()`, `Device::devices()`, `Device::rename()`, `Device::revoke()`, `Device::resetAccount()`, `Device::forgetServiceKey()`, `Device::acceptIncoming()`, `Device::rejectIncoming()`, `Device::pendingIncoming()`, `Device::traffic()`, `Device::sessions()` |
+| `src/apssh/device/route_share.cpp` | Mereni a vymena cest: kodek zpravy `route`, vlakno casovace a obsluha prichozich relaci. | core, net, apssh_codec, apssh_transport | any | `unixNow()`, `readReport()`, `makeError()`, `sendReport()`, `encodeRouteReport()`, `codec::encodeCbor()`, `decodeRouteReport()`, `RouteShare`, `Worker`, `changed()`, `current()`, `keep()`, `measure()`, `exchange()`, `answer()`, `resolveNames()`, `run()`, `RouteShare::start()`, `RouteShare::stop()`, `RouteShare::serve()`, `session()`, `RouteShare::routes()`, `lock()`, `RouteShare::name()` |

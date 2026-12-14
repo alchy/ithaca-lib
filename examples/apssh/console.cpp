@@ -3,6 +3,7 @@
 // @depends   process
 // @thread    main
 #include "console.h"
+#include <ithaca/process/pty_process.h>
 
 #include <cstdio>
 

@@ -37,6 +37,12 @@ const TEXTS = {
     "nav.label": "Application sections",
     "nav.devices": "Devices",
     "nav.sessions": "Connections",
+    "nav.map": "Map",
+    "map.intro": "Routers between your computers and the relay, with the response time seen by the computer that measured it. Each computer measures every 5 minutes and shares the result with your other computers. Balls show the data moving now. Drag a router to pin it, double-click to release.",
+    "map.label": "Map of the routes to the relay",
+    "map.silent": "no answer",
+    "map.offline": "offline",
+    "map.measuring": "Measuring the route to the relay, this can take a minute …",
     "nav.files": "Files",
     "nav.tunnels": "Tunnels",
     "nav.incoming": "Incoming",
@@ -471,6 +477,12 @@ const TEXTS = {
     "nav.label": "Části aplikace",
     "nav.devices": "Zařízení",
     "nav.sessions": "Spojení",
+    "nav.map": "Mapa",
+    "map.intro": "Routery mezi tvými počítači a relay s odezvou, jak ji vidí počítač, který měřil. Každý počítač měří jednou za 5 minut a výsledek pošle ostatním tvým počítačům. Kuličky ukazují data, která právě tečou. Router přetažením přichytíš, dvojklikem uvolníš.",
+    "map.label": "Mapa cest k relay",
+    "map.silent": "neodpovídá",
+    "map.offline": "nepřipojen",
+    "map.measuring": "Měřím cestu k relay, může to trvat i minutu …",
     "nav.files": "Soubory",
     "nav.tunnels": "Tunely",
     "nav.incoming": "Příchozí",
@@ -1194,6 +1206,7 @@ const backend = {
 const views = [
   { id: "devices",  title: "nav.devices",  roles: ["client", "both", "server"] },
   { id: "sessions", title: "nav.sessions", roles: ["client", "both"], count: () => outgoing_sessions().length },
+  { id: "map",      title: "nav.map",      roles: ["client", "both", "server"] },
   { id: "files",    title: "nav.files",    roles: ["client", "both"] },
   { id: "tunnels",  title: "nav.tunnels",  roles: ["client", "both"] },
   { id: "incoming", title: "nav.incoming", roles: ["server", "both"], count: () => S().pending_incoming.length + incoming_sessions().length },
@@ -1297,6 +1310,7 @@ function show(view_id) {
   current_view = view_id;
   render_nav();
   for (const view of views) if (view.id) $("view_" + view.id).hidden = view.id !== current_view;
+  render_map();
 }
 
 function render_nav() {
@@ -1995,9 +2009,410 @@ function render() {
   render_requests();
 }
 
+// --- mapa: cesty pocitacu k relay jako graf rozlozeny silami ---
+// Pocitace drzi kotvy uprostred stejnych dilu elipsy po obvodu (tento vlevo), relay a routery volne
+// pluji. Spolecny router je jednou (slucuji se jen verejne adresy - soukrome nejsou jedinecne).
+// Kulicky podle prenosu za posledni sekundu. Vsechny texty jdou na platno nebo pres textContent.
+
+const map_view = { graph: null, signature: "", nodes: new Map(), balls: [], acc: new Map(), spots: new Map(), running: false, last: 0, colors: null, scheme: "", drag: null };
+
+const map_public = (ip) => ip.includes(":") ? !/^(fe80|f[cd]|::1$)/i.test(ip)
+  : !/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip);
+
+function map_model() {
+  const state = S();
+  const devices = state.devices.filter((device) => device.device_class === "computer")
+    .sort((a, b) => (b.this_device - a.this_device) || a.name.localeCompare(b.name, language));
+  return { devices, routes: state.routes || {} };
+}
+
+function map_radii(canvas) {
+  return [Math.max(120, canvas.clientWidth / 2 - 130), Math.max(90, canvas.clientHeight / 2 - 80)];
+}
+
+function map_build(canvas) {
+  const { devices, routes } = map_model();
+  const relay_name = (S().status.settings.relay || "relay").replace(/:\d+$/, "");
+  const signature = JSON.stringify([relay_name, devices.map((d) => [d.device_id, d.name, d.this_device || d.online]),
+    Object.entries(routes).map(([id, route]) => [id, route.reached, route.hops.map((h) => [h.ip, h.name, h.ms])])]);
+  if (signature === map_view.signature && map_view.graph) return;
+  map_view.signature = signature;
+  const [rx, ry] = map_radii(canvas);
+  const orbit = (angle) => ({ x: Math.cos(angle) * rx, y: Math.sin(angle) * ry });
+  const nodes = new Map(), edges = new Map(), paths = new Map();
+  const node = (key, init) => {
+    if (!nodes.has(key)) {
+      const old = map_view.nodes.get(key);
+      nodes.set(key, Object.assign({ key, vx: 0, vy: 0, flash: 0, times: new Map() }, init, old ? { x: old.x, y: old.y, pin: old.pin } : {}));
+    }
+    return nodes.get(key);
+  };
+  const computers = devices.map((device, index) => {
+    const angle = Math.PI + index * 2 * Math.PI / Math.max(1, devices.length);
+    const pc = node("pc:" + device.device_id, { kind: "pc", ...orbit(angle) });
+    Object.assign(pc, { angle, name: device.name, device_id: device.device_id, me: device.this_device, online: device.this_device || device.online });
+    return pc;
+  });
+  const relay = node("relay", { kind: "relay", x: 0, y: 0 });
+  Object.assign(relay, { name: relay_name, ip: "", ms: null, times: new Map() });
+  const link = (chain, known) => chain.slice(1).forEach((next, i) => {
+    const key = [chain[i].key, next.key].sort().join("|");
+    if (!edges.has(key)) edges.set(key, { a: chain[i], b: next, known });
+  });
+  for (const pc of computers) {
+    const route = routes[pc.device_id];
+    if (!route) {
+      // Online pocitac, ktery cestu (jeste) neposlal: prima carkovana cara; offline bez cary.
+      if (pc.online) { paths.set(pc.device_id, [pc, relay]); link([pc, relay], false); }
+      continue;
+    }
+    const hops = route.hops.slice();
+    if (route.reached && hops.length) {
+      const last = hops.pop();
+      relay.ip = last.ip;
+      relay.host = last.name;
+      relay.times.set(pc.device_id, last.ms);
+    }
+    const chain = [pc, ...hops.map((hop, i) => {
+      const u = (i + 1) / (hops.length + 1);
+      const key = hop.ip && map_public(hop.ip) ? "ip:" + hop.ip : pc.device_id + ":" + hop.ttl;
+      const point = node(key, { kind: "hop", x: pc.x * (1 - u) + (i % 3 - 1) * 8, y: pc.y * (1 - u) + (i % 2 ? 9 : -9) });
+      point.ip = hop.ip;
+      point.host = hop.name;
+      if (hop.ip) point.times.set(pc.device_id, hop.ms);
+      return point;
+    }), relay].filter((n, i, all) => !i || n !== all[i - 1]);
+    paths.set(pc.device_id, chain);
+    link(chain, true);
+  }
+  const list = [...nodes.values()];
+  const adjacent = new Map(list.map((n) => [n, []]));
+  for (const edge of edges.values()) { adjacent.get(edge.a).push(edge.b); adjacent.get(edge.b).push(edge.a); }
+  const fresh = !map_view.graph;
+  map_view.graph = { nodes: list, edges: [...edges.values()], paths, adjacent, computers };
+  map_view.nodes = nodes;
+  map_view.balls = [];
+  if (fresh) for (let i = 0; i < 400; i++) map_physics(canvas, 0.02);
+}
+
+function map_physics(canvas, dt) {
+  const { nodes, edges, paths } = map_view.graph;
+  const [rx, ry] = map_radii(canvas);
+  const longest = Math.max(2, ...[...paths.values()].map((chain) => chain.length));
+  const spread = Math.max(20, Math.min(46, (rx + ry) * 0.95 / longest));
+  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+    const a = nodes[i], b = nodes[j];
+    const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy || 0.01;
+    if (d2 > 90000) continue;
+    const f = 2600 / Math.max(d2, 100) / Math.sqrt(d2);
+    a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f;
+  }
+  for (const { a, b } of edges) {
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
+    const rest = a.kind === "hop" && b.kind === "hop" ? spread : spread * 1.3;
+    const f = (d - rest) * 0.2 / d;
+    a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+  }
+  for (const n of nodes) {
+    if (n.kind === "pc") {
+      n.x = Math.cos(n.angle) * rx; n.y = Math.sin(n.angle) * ry; n.vx = n.vy = 0;
+      continue;
+    }
+    const pull = n.kind === "relay" ? 0.045 : 0.004;
+    n.vx -= n.x * pull; n.vy -= n.y * pull * 1.4;
+    const out = Math.hypot(n.x / rx, n.y / ry);
+    if (out > 0.88) { n.vx -= n.x * (out - 0.88) * 0.25; n.vy -= n.y * (out - 0.88) * 0.25; }
+    n.vx *= 0.78; n.vy *= 0.78;
+    if (n.pin || (map_view.drag && map_view.drag.node === n)) { n.vx = n.vy = 0; continue; }
+    n.x += Math.max(-9, Math.min(9, n.vx)) * dt * 60;
+    n.y += Math.max(-9, Math.min(9, n.vy)) * dt * 60;
+  }
+}
+
+const map_point = (canvas, n) => [n.x + canvas.clientWidth / 2, n.y + canvas.clientHeight / 2];
+
+// Jedna hrana jako oblouk: u bodu se dvema sousedy navazuje plynule. Tvar zalezi jen na hrane a
+// sousedech, takze spolecne useky cest i kulicky lezi na stejne care.
+function map_bend(canvas, a, b) {
+  const pa = map_point(canvas, a), pb = map_point(canvas, b);
+  const beyond = (n, from) => {
+    const around = map_view.graph.adjacent.get(n);
+    return around.length === 2 ? map_point(canvas, around[0] === from ? around[1] : around[0]) : null;
+  };
+  const before = beyond(a, b), after = beyond(b, a);
+  const c1 = before ? [pa[0] + (pb[0] - before[0]) / 6, pa[1] + (pb[1] - before[1]) / 6] : pa;
+  const c2 = after ? [pb[0] - (after[0] - pa[0]) / 6, pb[1] - (after[1] - pa[1]) / 6] : pb;
+  return Array.from({ length: 13 }, (_, i) => {
+    const u = i / 12, v = 1 - u;
+    return [0, 1].map((k) => v * v * v * pa[k] + 3 * v * v * u * c1[k] + 3 * v * u * u * c2[k] + u * u * u * pb[k]);
+  });
+}
+
+function map_path(canvas, chain) {
+  const points = chain.slice(1).flatMap((n, i) => map_bend(canvas, chain[i], n).slice(i ? 1 : 0));
+  let total = 0;
+  const lengths = points.map((p, i) => i ? (total += Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1])) : 0);
+  return { points, lengths, total };
+}
+
+function map_at(path, distance) {
+  let i = 1;
+  while (i < path.lengths.length - 1 && path.lengths[i] < distance) i++;
+  const a = path.points[i - 1], b = path.points[i];
+  const k = (distance - path.lengths[i - 1]) / ((path.lengths[i] - path.lengths[i - 1]) || 1);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+}
+
+function map_colors() {
+  const scheme = getComputedStyle(document.body).backgroundColor;
+  if (map_view.colors && map_view.scheme === scheme) return map_view.colors;
+  const probe = element("span");
+  document.body.append(probe);
+  const colors = {};
+  for (const name of ["ink", "mute", "surface", "accent", "rule", "map-in", "map-out"]) {
+    probe.style.color = "var(--" + name + ")";
+    colors[name.replace("map-", "")] = getComputedStyle(probe).color;
+  }
+  probe.remove();
+  map_view.scheme = scheme;
+  map_view.colors = colors;
+  return colors;
+}
+
+function map_rates(device_id) {
+  const entry = (S().traffic || {})[device_id];
+  const sample = entry && entry.recent.length ? entry.recent[entry.recent.length - 1] : [0, 0];
+  return { in: sample[0], out: sample[1] };
+}
+
+const map_latency = (n) => [...n.times.values()].map((ms) => ms < 1 ? "<1" : String(ms)).join(" / ") + " ms";
+
+function map_rows(n) {
+  if (!n.ip) return [t("map.silent")];
+  const rows = ["IP: " + n.ip + " · " + map_latency(n)];
+  if (n.host) rows.push("[" + n.host + "]");
+  return rows;
+}
+
+// Popisky routeru: sikma carka z bodu, zalomeni a nad vodorovnou carou text. Misto se hleda tak, aby
+// popisek nezakryl bod, caru ani jiny popisek; kam se nevejde, tam zustane najeti mysi.
+function map_callouts(canvas, ctx, colors, now, still) {
+  const { nodes, edges } = map_view.graph;
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  const taken = [], wires = [];
+  for (const { a, b } of edges) {
+    const curve = map_bend(canvas, a, b);
+    for (let i = 1; i < curve.length; i++)
+      for (let k = 0; k < 4; k++) wires.push([0, 1].map((c) => curve[i - 1][c] + (curve[i][c] - curve[i - 1][c]) * k / 4));
+  }
+  for (const n of nodes) {
+    const [x, y] = map_point(canvas, n);
+    taken.push(n.kind === "hop" ? [x - 6, y - 6, x + 6, y + 6] : [x - 70, y - 14, x + 70, y + 52]);
+  }
+  const inside = ([x, y], box) => x > box[0] && x < box[2] && y > box[1] && y < box[3];
+  const free = (box) => box[0] > 4 && box[1] > 4 && box[2] < width - 4 && box[3] < height - 4 &&
+    !taken.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]) && !wires.some((p) => inside(p, box));
+  const rank = (n) => n.times.size > 1 ? 0 : n.host ? 1 : n.ip ? 2 : 3;
+  const tries = [];
+  for (const length of [24, 40, 60, 86, 118, 150, 190])
+    for (const way of [[1, -1], [-1, -1], [1, 1], [-1, 1]]) tries.push([length, ...way]);
+  ctx.font = '11px "Cascadia Mono",Consolas,monospace';
+  const wanted = nodes.filter((n) => n.kind === "hop" || (n.kind === "relay" && n.ip))
+    .sort((a, b) => rank(a) - rank(b) || a.key.localeCompare(b.key));
+  for (const n of wanted) {
+    const rows = map_rows(n);
+    const w = Math.max(...rows.map((row) => ctx.measureText(row).width)) + 8, h = rows.length * 13 + 3;
+    const [x, y] = map_point(canvas, n);
+    const place = ([length, sx, sy]) => {
+      const ex = x + sx * length * 0.7, ey = y + sy * length * 0.7, end = ex + sx * w;
+      const box = [Math.min(ex, end), ey - h, Math.max(ex, end), ey + 2];
+      const leader = Array.from({ length: 8 }, (_, i) => [x + (ex - x) * (i + 2) / 10, y + (ey - y) * (i + 2) / 10]);
+      return free(box) && !leader.some((p) => taken.some((o) => inside(p, o))) ? { ex, ey, end, box } : null;
+    };
+    const old = map_view.spots.get(n.key);
+    let index = old ? old.index : 0;
+    let found = old && place(tries[old.index]);
+    for (let k = 0; !found && k < tries.length; k++) { found = place(tries[k]); index = k; }
+    if (!found) { map_view.spots.delete(n.key); continue; }
+    if (!old || old.index !== index) map_view.spots.set(n.key, { index, born: old ? old.born : now });   // presun popisek nevypisuje znovu
+    taken.push(found.box);
+    const shown = still ? 1 : Math.min(1, (now - map_view.spots.get(n.key).born) / 600);
+    const first = Math.min(1, shown * 2.5), second = Math.max(0, Math.min(1, shown * 2.5 - 1)), typed = Math.max(0, shown * 1.67 - 0.67);
+    ctx.save();
+    ctx.strokeStyle = n.times.size > 1 || n.flash > 0 ? colors.accent : colors.mute;
+    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (found.ex - x) * first, y + (found.ey - y) * first);
+    if (second > 0) ctx.lineTo(found.ex + (found.end - found.ex) * second, found.ey);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.textAlign = "left";
+    rows.forEach((row, k) => {
+      ctx.fillStyle = k === 0 && n.ip ? colors.ink : colors.mute;
+      ctx.fillText(row.slice(0, Math.ceil(row.length * typed)), found.box[0] + 4, found.ey - 4 - (rows.length - 1 - k) * 13);
+    });
+    ctx.restore();
+  }
+}
+
+function map_frame(now) {
+  const canvas = $("map_canvas");
+  if (current_view !== "map" || $("app").hidden || !canvas.clientWidth) { map_view.running = false; return; }
+  requestAnimationFrame(map_frame);
+  const dt = Math.min(0.05, (now - map_view.last) / 1000 || 0.016);
+  map_view.last = now;
+  map_build(canvas);
+  map_physics(canvas, dt);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const colors = map_colors();
+  const ctx = canvas.getContext("2d");
+  const ratio = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(canvas.clientWidth * ratio)) canvas.width = Math.round(canvas.clientWidth * ratio);
+  if (canvas.height !== Math.round(canvas.clientHeight * ratio)) canvas.height = Math.round(canvas.clientHeight * ratio);
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+  const text = (value, x, y, color, size, bold) => {
+    ctx.font = (bold ? "600 " : "") + size + 'px system-ui,"Segoe UI",sans-serif';
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.fillText(value, x, y);
+  };
+  const { nodes, edges, paths, computers } = map_view.graph;
+
+  for (const edge of edges) {
+    ctx.save();
+    ctx.strokeStyle = colors.mute;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 1;
+    if (!edge.known) ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    map_bend(canvas, edge.a, edge.b).forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Kulicky: ke me po ceste protejsku od nej ke me, ode me opacne (pres relay).
+  const mine = computers.find((pc) => pc.me);
+  const rates = new Map(computers.filter((pc) => !pc.me).map((pc) => [pc.device_id, map_rates(pc.device_id)]));
+  const routes_to = new Map();
+  for (const [id, chain] of paths) {
+    const my_chain = mine && paths.get(mine.device_id);
+    if (my_chain && id !== mine.device_id) routes_to.set(id, map_path(canvas, my_chain.concat(chain.slice(0, -1).reverse())));
+  }
+  const per_second = (bytes) => bytes < 50 ? 0 : Math.min(14, Math.pow(Math.log10(bytes / 50), 2) * 0.6);
+  for (const [id, path] of routes_to) {
+    for (const way of ["in", "out"]) {
+      const bytes = (rates.get(id) || { in: 0, out: 0 })[way];
+      const key = id + way;
+      let owed = (map_view.acc.get(key) || 0) + per_second(bytes) * dt;
+      while (owed >= 1) {
+        owed -= 1;
+        if (!still) map_view.balls.push({ id, way, d: 0, r: Math.min(4.4, 1.1 + Math.log10(Math.max(1, bytes / 100)) * 0.7) });
+      }
+      map_view.acc.set(key, owed);
+    }
+  }
+  map_view.balls = map_view.balls.filter((ball) => {
+    const path = routes_to.get(ball.id);
+    if (!path || (ball.d += dt * 300) >= path.total) return false;
+    const [x, y] = map_at(path, ball.way === "in" ? path.total - ball.d : ball.d);
+    const lane = ball.way === "in" ? 1.5 : -1.5;
+    ctx.fillStyle = colors[ball.way];
+    ctx.beginPath();
+    ctx.arc(x + lane, y + lane, ball.r, 0, 7);
+    ctx.fill();
+    for (const n of nodes) {
+      const p = map_point(canvas, n);
+      if (Math.abs(p[0] - x) < 6 && Math.abs(p[1] - y) < 6) n.flash = 1;
+    }
+    return true;
+  });
+
+  for (const n of nodes) {
+    const [x, y] = map_point(canvas, n);
+    n.flash = Math.max(0, n.flash - dt * 4);
+    ctx.beginPath();
+    if (n.kind === "hop") {
+      const shared = n.times.size > 1;
+      ctx.arc(x, y, (shared ? 5 : 3) + 1.5 * n.flash, 0, 7);
+      ctx.fillStyle = shared ? colors.ink : n.ip ? colors.mute : colors.surface;
+      ctx.fill();
+      if (!n.ip) { ctx.strokeStyle = colors.mute; ctx.lineWidth = 1; ctx.stroke(); }
+    } else if (n.kind === "relay") {
+      ctx.arc(x, y, 11, 0, 7);
+      ctx.fillStyle = colors.surface;
+      ctx.fill();
+      ctx.strokeStyle = colors.accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      text("relay", x, y + 27, colors.ink, 13, true);
+    } else {
+      ctx.save();
+      if (!n.online) ctx.globalAlpha = 0.35;
+      ctx.arc(x, y, 9, 0, 7);
+      ctx.fillStyle = n.me ? colors.accent : colors.ink;
+      ctx.fill();
+      text(n.name, x, y + 27, colors.ink, 13, true);
+      const rate = rates.get(n.device_id);
+      const note = n.me ? t("card.this_device") : !n.online ? t("map.offline")
+        : rate && (rate.in || rate.out) ? "↓ " + bytes_text(rate.in) + "/s   ↑ " + bytes_text(rate.out) + "/s" : "";
+      if (note) text(note, x, y + 42, colors.mute, 11, false);
+      ctx.restore();
+    }
+  }
+  map_callouts(canvas, ctx, colors, now, still);
+  if (mine && !(S().routes || {})[mine.device_id]) text(t("map.measuring"), canvas.clientWidth / 2, 22, colors.mute, 13, false);
+}
+
+function render_map() {
+  if (current_view !== "map" || map_view.running) return;
+  map_view.running = true;
+  map_view.last = performance.now();
+  requestAnimationFrame(map_frame);
+}
+
+function wire_map() {
+  const canvas = $("map_canvas"), tip = $("map_tip");
+  const mouse = (event) => { const box = canvas.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top]; };
+  const hit = ([x, y]) => map_view.graph && map_view.graph.nodes.find((n) => {
+    const p = map_point(canvas, n);
+    return n.kind !== "pc" && Math.hypot(p[0] - x, p[1] - y) < 12;
+  });
+  canvas.addEventListener("pointerdown", (event) => {
+    const n = hit(mouse(event));
+    if (!n) return;
+    map_view.drag = { node: n, moved: false };
+    canvas.setPointerCapture(event.pointerId);
+    tip.hidden = true;
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    const [x, y] = mouse(event);
+    const drag = map_view.drag;
+    if (drag) {
+      drag.node.x = x - canvas.clientWidth / 2;
+      drag.node.y = y - canvas.clientHeight / 2;
+      drag.moved = true;
+      return;
+    }
+    const n = hit([x, y]);
+    tip.hidden = !n || (n.kind === "relay" && !n.ip);
+    canvas.classList.toggle("over", !!n);
+    if (tip.hidden) return;
+    tip.textContent = map_rows(n).join(" ");
+    tip.style.left = Math.max(6, Math.min(x + 14, canvas.clientWidth - tip.offsetWidth - 6)) + "px";
+    tip.style.top = (y + 14) + "px";
+  });
+  canvas.addEventListener("pointerleave", () => { tip.hidden = true; });
+  canvas.addEventListener("pointerup", () => { if (map_view.drag && map_view.drag.moved) map_view.drag.node.pin = true; map_view.drag = null; });
+  canvas.addEventListener("dblclick", () => { if (map_view.graph) for (const n of map_view.graph.nodes) n.pin = false; });
+}
+
 // --- udalosti ---
 
 function wire() {
+  wire_map();
   $("banner_close").addEventListener("click", () => { if (local_error) { local_error = null; render(); } else act("outcome/dismiss"); });
   $("add_device_button").addEventListener("click", () => $("add_info_dialog").showModal());
   $("add_info_close").addEventListener("click", () => $("add_info_dialog").close());

@@ -27,6 +27,12 @@ flowchart LR
         n_include_ithaca_apssh_control_messages_h["messages.h"]:::c10
         n_src_apssh_control_messages_cpp["messages.cpp"]:::c10
     end
+    subgraph n_sg_apssh_device["apssh_device"]
+        n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c12
+    end
+    subgraph n_sg_apssh_device_tests["apssh_device-tests"]
+        n_tests_apssh_device_test_route_share_cpp["test_route_share.cpp"]:::c13
+    end
     subgraph n_sg_apssh_events["apssh_events"]
         n_src_apssh_events_event_cpp["event.cpp"]:::c14
     end
@@ -64,6 +70,7 @@ flowchart LR
     n_src_apssh_codec_cbor_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_codec_text_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_control_messages_cpp --> n_include_ithaca_apssh_codec_text_h
+    n_src_apssh_device_route_share_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_events_event_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_codec_text_h
@@ -76,6 +83,7 @@ flowchart LR
     n_tests_apssh_codec_example_apssh_codec_cpp --> n_include_ithaca_apssh_codec_text_h
     n_tests_apssh_codec_test_cbor_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_tests_apssh_codec_test_text_cpp --> n_include_ithaca_apssh_codec_text_h
+    n_tests_apssh_device_test_route_share_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_tests_apssh_identity_test_device_list_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_tests_apssh_secure_test_auth_frame_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_apssh_codec_text_h

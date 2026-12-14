@@ -44,6 +44,7 @@ flowchart LR
     subgraph n_sg_apssh_device["apssh_device"]
         n_include_ithaca_apssh_device_device_h["device.h"]:::c12
         n_src_apssh_device_device_cpp["device.cpp"]:::c12
+        n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c12
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
         n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c20
@@ -63,11 +64,13 @@ flowchart LR
     end
     subgraph n_sg_examples["examples"]
         n_examples_apssh_probe_main_cpp["main.cpp"]:::c41
+        n_examples_apssh_main_cpp["main.cpp"]:::c41
     end
     subgraph n_sg_net["net"]
         n_include_ithaca_net_socket_h["socket.h"]:::c54
     end
     n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_transport_relay_address_h
+    n_examples_apssh_main_cpp --> n_include_ithaca_apssh_transport_relay_address_h
     n_include_ithaca_apssh_connection_compat_h --> n_include_ithaca_apssh_transport_link_h
     n_include_ithaca_apssh_connection_compat_h --> n_include_ithaca_apssh_transport_relay_address_h
     n_include_ithaca_apssh_connection_compat_h --> n_include_ithaca_apssh_transport_transport_options_h
@@ -100,6 +103,7 @@ flowchart LR
     n_src_apssh_connection_control_connection_cpp --> n_include_ithaca_apssh_transport_websocket_link_h
     n_src_apssh_connection_session_connection_cpp --> n_include_ithaca_apssh_transport_websocket_link_h
     n_src_apssh_device_device_cpp --> n_include_ithaca_apssh_transport_link_runner_h
+    n_src_apssh_device_route_share_cpp --> n_include_ithaca_apssh_transport_relay_address_h
     n_src_apssh_transport_http_client_cpp --> n_include_ithaca_apssh_transport_http_client_h
     n_src_apssh_transport_http_client_cpp --> n_src_apssh_transport_secure_socket_h
     n_src_apssh_transport_link_runner_cpp --> n_include_ithaca_apssh_transport_link_runner_h

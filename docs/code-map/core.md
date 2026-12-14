@@ -34,6 +34,7 @@ flowchart LR
     end
     subgraph n_sg_apssh_device["apssh_device"]
         n_include_ithaca_apssh_device_device_h["device.h"]:::c12
+        n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c12
     end
     subgraph n_sg_apssh_events["apssh_events"]
         n_include_ithaca_apssh_events_event_h["event.h"]:::c14
@@ -158,7 +159,12 @@ flowchart LR
         n_tests_log_example_log_cpp["example_log.cpp"]:::c49
     end
     subgraph n_sg_net["net"]
+        n_include_ithaca_net_route_h["route.h"]:::c54
         n_include_ithaca_net_socket_h["socket.h"]:::c54
+        n_src_net_route_cpp["route.cpp"]:::c54
+    end
+    subgraph n_sg_net_tests["net-tests"]
+        n_tests_net_test_route_cpp["test_route.cpp"]:::c55
     end
     subgraph n_sg_osauth["osauth"]
         n_include_ithaca_osauth_password_verifier_h["password_verifier.h"]:::c59
@@ -281,6 +287,7 @@ flowchart LR
     n_include_ithaca_io_work_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_app_log_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_log_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_net_route_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_socket_h --> n_include_ithaca_core_result_h
     n_include_ithaca_osauth_password_verifier_h --> n_include_ithaca_core_result_h
     n_include_ithaca_process_process_h --> n_include_ithaca_core_result_h
@@ -302,6 +309,7 @@ flowchart LR
     n_include_ithaca_workflow_step_h --> n_include_ithaca_core_result_h
     n_src_apssh_c_api_c_api_support_h --> n_include_ithaca_core_result_h
     n_src_apssh_c_api_json_values_h --> n_include_ithaca_core_result_h
+    n_src_apssh_device_route_share_cpp --> n_include_ithaca_core_result_h
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_core_version_h
     n_src_apssh_secure_channel_support_h --> n_include_ithaca_core_result_h
     n_src_apssh_ssh_bridge_h --> n_include_ithaca_core_result_h
@@ -310,6 +318,7 @@ flowchart LR
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
     n_src_crypto_tls_internal_h --> n_include_ithaca_core_result_h
+    n_src_net_route_cpp --> n_include_ithaca_core_result_h
     n_src_process_pty_posix_cpp --> n_include_ithaca_core_result_h
     n_src_process_pty_win_cpp --> n_include_ithaca_core_result_h
     n_src_render_gl_scene_h --> n_include_ithaca_core_result_h
@@ -334,6 +343,7 @@ flowchart LR
     n_tests_io_example_settings_cpp --> n_include_ithaca_core_result_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_core_result_h
     n_tests_log_example_log_cpp --> n_include_ithaca_core_result_h
+    n_tests_net_test_route_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_process_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_process_job_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_pty_cpp --> n_include_ithaca_core_result_h

@@ -30,6 +30,7 @@ flowchart LR
         n_include_ithaca_core_result_h["result.h"]:::c37
     end
     subgraph n_sg_examples["examples"]
+        n_examples_apssh_console_cpp["console.cpp"]:::c41
         n_examples_apssh_console_h["console.h"]:::c41
     end
     subgraph n_sg_log["log"]
@@ -51,6 +52,7 @@ flowchart LR
     subgraph n_sg_util["util"]
         n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c73
     end
+    n_examples_apssh_console_cpp --> n_include_ithaca_process_pty_process_h
     n_examples_apssh_console_h --> n_include_ithaca_process_pty_process_h
     n_include_ithaca_apssh_ssh_command_runner_h --> n_include_ithaca_process_process_h
     n_include_ithaca_apssh_ssh_command_runner_h --> n_include_ithaca_process_pty_process_h

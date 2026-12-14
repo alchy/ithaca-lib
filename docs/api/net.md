@@ -55,6 +55,15 @@ Spojený soket je vždy neblokující, s `TCP_NODELAY` a `SO_KEEPALIVE` (obojí 
 Na Linuxu a macOS se neposílá `SIGPIPE` (`MSG_NOSIGNAL`, resp. `SO_NOSIGPIPE`) a popisovače se
 nedědí do potomků (`CLOEXEC`).
 
+## Měření cesty
+
+`route.h`: `traceRoute(host, options)` vrátí skoky po routerech k počítači (`ttl`, adresa 4 / 16 B
+nebo nic, prostřední odezva v ms) a zda odpověděl sám cíl. Nepotřebuje práva správce: Windows
+`IcmpSendEcho`, Linux datagramový ICMP soket (nebo UDP) s frontou chyb soketu. Na macOS zatím
+vrací `Unsupported`. Volání blokuje; mlčící routery ho prodlužují, meze jsou v `RouteOptions`
+(nejvýš 64 skoků, po 8 mlčících za sebou konec, celkem 90 s). `addressText` a `reverseName`
+převedou adresu na text a na jméno z DNS. Z příkazové řádky: `apssh route [počítač]`.
+
 ## Chyby
 
 | Kód | Kdy |

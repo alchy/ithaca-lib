@@ -140,3 +140,10 @@ dialog .btns .spacer{flex:1}
 .exec-output .meta{color:#93a59f}
 .exec-output .stderr{color:#ff9a87}
 .exec-output .meta.ok{color:#8fd16a}
+/* Mapa cest k relay. */
+:root{--map-in:light-dark(#2a78d6,#3987e5);--map-out:light-dark(#eb6834,#d95926)}
+.map{position:relative;height:calc(100vh - 190px);min-height:420px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.map canvas{display:block;width:100%;height:100%;touch-action:none}
+.map canvas.over{cursor:pointer}
+.map-tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 9px;white-space:nowrap}
+.map-tip[hidden]{display:none}

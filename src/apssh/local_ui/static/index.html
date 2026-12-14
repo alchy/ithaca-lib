@@ -79,6 +79,16 @@
     </section>
 
     <!-- SOUBORY -->
+    <!-- MAPA -->
+    <section id="view_map" hidden>
+      <div class="head"><h2 data-i18n="nav.map">Map</h2>
+        <p data-i18n="map.intro">Routers between your computers and the relay, with the response time seen by the computer that measured it.</p></div>
+      <div class="map">
+        <canvas id="map_canvas" aria-label="Map of the routes to the relay" data-i18n-aria-label="map.label"></canvas>
+        <div class="map-tip mono" id="map_tip" hidden></div>
+      </div>
+    </section>
+
     <section id="view_files" hidden>
       <div class="head"><h2 data-i18n="nav.files">Files</h2>
         <p data-i18n="files.intro">Transfer over sftp. An interrupted transfer resumes where it stopped.</p></div>

@@ -7,11 +7,18 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_apssh_device_tests["apssh_device-tests"]
         n_tests_apssh_device_test_device_cpp["<b>test_device.cpp</b><br/>openDevice()<br/>dir()<br/>empty()"]:::c13
+        n_tests_apssh_device_test_route_share_cpp["<b>test_route_share.cpp</b><br/>sample()"]:::c13
+    end
+    subgraph n_sg_apssh_codec["apssh_codec"]
+        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c6
     end
     subgraph n_sg_apssh_device["apssh_device"]
         n_include_ithaca_apssh_device_device_h["device.h"]:::c12
+        n_include_ithaca_apssh_device_route_share_h["route_share.h"]:::c12
     end
     n_tests_apssh_device_test_device_cpp --> n_include_ithaca_apssh_device_device_h
+    n_tests_apssh_device_test_route_share_cpp --> n_include_ithaca_apssh_codec_cbor_h
+    n_tests_apssh_device_test_route_share_cpp --> n_include_ithaca_apssh_device_route_share_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -102,3 +109,4 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/apssh/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu a chovani operaci bez spojeni. | apssh_device | – | `openDevice()`, `dir()`, `empty()` |
+| `tests/apssh/device/test_route_share.cpp` | Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar. | apssh_device, apssh_codec | test | `sample()` |
