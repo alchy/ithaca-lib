@@ -212,10 +212,12 @@ TEST_CASE("profile: nastaveni se uklada a overuje") {
         CHECK(opened->setSetting("device_class", "phone").ok());
         CHECK(opened->setSetting("log.level", "debug").ok());
         CHECK(opened->setSetting("realm", "firma").ok());
+        CHECK(opened->settings().language == "en");          // vychozi jazyk textu je anglictina
+        CHECK(opened->setSetting("language", "cs").ok());
 
         for (const auto& [key, value] : std::vector<std::pair<std::string, std::string>>{
                  {"name", ""}, {"name", std::string(65, 'x')}, {"name", "a\nb"}, {"relay", "https://relay.example.org"},
-                 {"role", "admin"}, {"device_class", "tablet"}, {"log.level", "loud"}, {"realm", "Firma"}, {"unknown", "x"}}) {
+                 {"role", "admin"}, {"device_class", "tablet"}, {"log.level", "loud"}, {"language", "de"}, {"realm", "Firma"}, {"unknown", "x"}}) {
             CAPTURE(key);
             CAPTURE(value);
             CHECK(opened->setSetting(key, value).code == ErrorCode::InvalidArgument);
@@ -229,6 +231,7 @@ TEST_CASE("profile: nastaveni se uklada a overuje") {
     CHECK(settings.device_class == control::DeviceClass::Phone);
     CHECK(settings.log_level == "debug");
     CHECK(settings.realm == "firma");
+    CHECK(settings.language == "cs");
 }
 
 TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") {

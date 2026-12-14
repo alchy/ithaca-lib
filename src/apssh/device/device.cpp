@@ -630,7 +630,7 @@ DeviceStatus Device::status() const {
 Status Device::setSetting(std::string_view key, std::string_view value) {
     DeviceCore& core = *core_;
     const std::lock_guard<std::mutex> lock(core.mutex);
-    if (key != "log.level") {
+    if (key != "log.level" && key != "language") {
         if (core.connection != nullptr && !core.service_done) {
             return makeError(ErrorCode::InvalidArgument, "setting `" + std::string(key) + "` cannot be changed while connected");
         }

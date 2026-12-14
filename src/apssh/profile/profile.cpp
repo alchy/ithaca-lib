@@ -122,6 +122,7 @@ bool validRole(std::string_view value) { return value == "client" || value == "s
 bool validLogLevel(std::string_view value) {
     return value == "debug" || value == "info" || value == "warning" || value == "error" || value == "off";
 }
+bool validLanguage(std::string_view value) { return value == "en" || value == "cs"; }
 // Realm: [a-z][a-z0-9-]{0,31} (apssh-registry.md).
 bool validRealm(std::string_view value) {
     if (value.empty() || value.size() > 32 || value[0] < 'a' || value[0] > 'z') return false;
@@ -255,6 +256,7 @@ Status Profile::loadSettings() {
     config_->setDefault("relay", "");
     config_->setDefault("realm", kDefaultRealm);
     config_->setDefault("log.level", "info");
+    config_->setDefault("language", "en");
     const Status loaded = config_->loadUser(io::nativeVfs(), file(kSettingsSuffix));
     if (!loaded.ok()) return fail(ErrorCode::Format, "profile is damaged: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
     config_->applyEnvironment(kEnvPrefix);
@@ -268,6 +270,7 @@ Status Profile::loadSettings() {
     if (!validRole(config_->getString("role"))) return invalid("role");
     if (!validRealm(config_->getString("realm"))) return invalid("realm");
     if (!validLogLevel(config_->getString("log.level"))) return invalid("log.level");
+    if (!validLanguage(config_->getString("language"))) return invalid("language");
     if (!relay.empty() && !transport::RelayAddress::parse(relay).ok()) return invalid("relay");
     return okStatus();
 }
@@ -419,6 +422,7 @@ Settings Profile::settings() const {
     out.relay = config_->getString("relay");
     out.realm = config_->getString("realm");
     out.log_level = config_->getString("log.level");
+    out.language = config_->getString("language");
     return out;
 }
 
@@ -441,6 +445,8 @@ Status Profile::setSetting(std::string_view key, std::string_view value) {
         if (has_account) return invalid("cannot be changed while the profile holds an account");
     } else if (key == "log.level") {
         if (!validLogLevel(value)) return invalid("must be debug, info, warning, error or off");
+    } else if (key == "language") {
+        if (!validLanguage(value)) return invalid("must be en or cs");
     } else {
         return invalid("unknown setting");
     }

@@ -11,7 +11,7 @@
 //
 //   apssh.lock              zamek profilu: profil smi mit otevreny jediny objekt (i mezi procesy)
 //   apssh.json              nastaveni, ktere voli uzivatel (plochy JSON, io::LayeredConfig): name,
-//                           device_class, role, relay, realm, log.level; kazdy klic jde prepsat
+//                           device_class, role, relay, realm, log.level, language; kazdy klic jde prepsat
 //                           promennou prostredi APSSH_<KLIC>. Zadne tajemstvi.
 //   apssh.device.json       stav, ktery pise jen knihovna (plochy JSON): format_version, device_id,
 //                           signing_key_ref, key_agreement_key_ref, os_account, relay, service_key,
@@ -81,6 +81,7 @@ struct Settings {
     std::string          relay;                                            // "relay.example.org[:port]"; prazdne = nezadano
     std::string          realm = kDefaultRealm;
     std::string          log_level = "info";
+    std::string          language = "en";                                  // jazyk textu pro uzivatele: "en" | "cs"
 };
 
 // Pripnuty klic sluzby relay.
@@ -124,7 +125,7 @@ public:
     // ---- Nastaveni (apssh.json) ----
     Settings settings() const;
     // Zapise jeden klic nastaveni: "name", "device_class" (computer | phone), "role" (client |
-    // server | both), "relay", "realm", "log.level". Chyba: InvalidArgument (neznamy klic nebo
+    // server | both), "relay", "realm", "log.level", "language" (en | cs). Chyba: InvalidArgument (neznamy klic nebo
     // neplatna hodnota; relay a realm registrovaneho profilu menit nejde), Io.
     Status   setSetting(std::string_view key, std::string_view value);
 
