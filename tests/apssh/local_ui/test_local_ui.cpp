@@ -1,5 +1,5 @@
 // @component apssh_local_ui-tests
-// @purpose   Test rozhrani `apssh gui` bez relay: ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, metody, typ obsahu), hlavicky bezpecnosti, vlozena stranka, snimek a kontrola vstupu akci sluzby.
+// @purpose   Test rozhrani `apssh gui` bez relay: ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, metody, typ obsahu), hlavicky bezpecnosti, vlozena stranka, snimek a kontrola vstupu akci sluzby (vcetne chat/settings).
 // @depends   apssh_local_ui, apssh_device
 //
 // Cely prubeh dvou programu `apssh gui` proti relay (registrace, pridani, zkouska spojeni, prikaz
@@ -209,6 +209,12 @@ TEST_CASE("local_ui: snimek a kontrola vstupu akci bez relay") {
     CHECK(act("devices/rename", R"({"device_id":"00","name":""})").status == 400);
     CHECK(act("incoming/accept", R"({"session_id":"0000000000000000000000000000000a"})").status == 404);
     CHECK(act("nothing", "{}").status == 404);
+    // Chat (krok 1c): vzdy dostupny, vypnuty; zapnuti zalozi slozku apssh.chat.
+    CHECK(fixture.service->snapshot().find(R"("chat":{"available":true,"enabled":false,"error":null,"unread":0})") != std::string::npos);
+    CHECK(act("chat/settings", R"({"enabled":"ano"})").body.find("invalid_enabled") != std::string::npos);
+    CHECK(act("chat/settings", R"({"enabled":true})").status == 200);
+    CHECK(fixture.service->snapshot().find(R"("chat":{"available":true,"enabled":true)") != std::string::npos);
+    CHECK(act("chat/settings", R"({"enabled":false})").body.find(R"("enabled":false)") != std::string::npos);
     if (LocalService::accessAvailable()) {
         CHECK(act("access/allow", R"({"allow":"ano"})").body.find("invalid_allow") != std::string::npos);
         // Bez pristupoveho hesla prikazy povolit nejde; kratke heslo se neprijme.

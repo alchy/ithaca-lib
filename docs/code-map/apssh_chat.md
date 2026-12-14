@@ -35,6 +35,9 @@ flowchart LR
     subgraph n_sg_apssh_events["apssh_events"]
         n_include_ithaca_apssh_events_event_h["event.h"]:::c16
     end
+    subgraph n_sg_apssh_local_ui["apssh_local_ui"]
+        n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c20
+    end
     subgraph n_sg_apssh_secure["apssh_secure"]
         n_include_ithaca_apssh_secure_types_h["types.h"]:::c24
     end
@@ -89,6 +92,8 @@ flowchart LR
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_io_private_file_h
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_io_vfs_h
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_chat_chat_frames_h
+    n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_chat_chat_service_h
     n_tests_apssh_chat_test_chat_frames_cpp --> n_include_ithaca_apssh_chat_chat_frames_h
     n_tests_apssh_chat_test_chat_peer_cpp --> n_include_ithaca_apssh_chat_chat_peer_h
     n_tests_apssh_chat_test_chat_service_cpp --> n_include_ithaca_apssh_chat_chat_service_h

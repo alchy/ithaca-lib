@@ -225,7 +225,7 @@ if(ITHACA_LIB_WITH_APSSH)
     target_compile_features(ithaca_apssh_local_ui PUBLIC cxx_std_20)
     target_link_libraries(ithaca_apssh_local_ui
         PUBLIC  ithaca::core ithaca::apssh_device
-        PRIVATE ithaca::net ithaca::crypto ithaca::apssh_codec ithaca::apssh_identity ithaca::apssh_control ithaca::json)
+        PRIVATE ithaca::apssh_chat ithaca::net ithaca::crypto ithaca::apssh_codec ithaca::apssh_identity ithaca::apssh_control ithaca::json)
     if(ITHACA_LIB_WITH_APSSH_SSH)
         target_compile_definitions(ithaca_apssh_local_ui PRIVATE ITHACA_APSSH_WITH_SSH)
         target_link_libraries(ithaca_apssh_local_ui PRIVATE ithaca::apssh_access ithaca::apssh_ssh ithaca::osauth)

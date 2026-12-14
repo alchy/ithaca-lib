@@ -1,12 +1,15 @@
 // @component apssh_local_ui
-// @purpose   Implementace sluzby mistniho rozhrani: cerpadlo udalosti fasady, snimek stavu jako JSON, akce s kontrolou vstupu, zkouska spojeni (ozvena + rychlost), ozvena prijatych relaci, prikaz na jinem zarizeni.
-// @depends   crypto, apssh_codec, apssh_secure, apssh_identity, apssh_control, apssh_access, osauth, apssh_device, net
+// @purpose   Implementace sluzby mistniho rozhrani: cerpadlo udalosti fasady, snimek stavu jako JSON, akce s kontrolou vstupu, zkouska spojeni (ozvena + rychlost), ozvena prijatych relaci, prikaz na jinem zarizeni, sluzba chatu (zatim bez stranky: stav a zapnuti).
+// @depends   crypto, apssh_codec, apssh_secure, apssh_identity, apssh_control, apssh_access, osauth, apssh_chat, apssh_device, net
 // @thread    any
 //
 // Predloha chovani je sluzba v Pythonu (aplikace apssh, app/apssh_app/service.py a web.py): stejne
 // akce, stejne meze a stejny tvar snimku. Rozdil: texty pro uzivatele nejsou cesky, kazda chyba nese
 // kod, parametry a anglicky text (preklada rozhrani).
 #include <ithaca/apssh/local_ui/local_service.h>
+
+#include <ithaca/apssh/chat/chat_frames.h>
+#include <ithaca/apssh/chat/chat_service.h>
 
 #include <ithaca/apssh/device/punch.h>
 #include <ithaca/apssh/device/route_share.h>
@@ -389,6 +392,9 @@ struct LocalService::Impl {
     Options         options;
     bool            access_available = false;
     std::string     access_error;
+    // Chat: otevreny vzdy (i vypnuty: relace "chat" pak skonci bye disabled); nullptr = nejde otevrit.
+    std::unique_ptr<chat::ChatService> chat;
+    std::string                        chat_error;
 #if defined(ITHACA_APSSH_WITH_SSH)
     std::unique_ptr<access::AccessService> access;
     // Vlastni pristupove heslo apssh; nullptr = hesla overuje testovaci overovac (jen testy).
@@ -499,8 +505,32 @@ struct LocalService::Impl {
             for (const device::Event& event : events) onEvent(event);
             const bool expired = expireIncoming();
             const bool moved = sampleTraffic();
-            if (!events.empty() || expired || moved) changed();
+            const bool chatted = drainChat();
+            if (!events.empty() || expired || moved || chatted) changed();
         }
+    }
+
+    // Udalosti chatu: stranka zatim jen pocet neprectenych; odlozene uloziste jako radek v udalostech.
+    // true = snimek se zmenil.
+    bool drainChat() {
+        if (chat == nullptr) return false;
+        const Result<std::vector<chat::ChatEvent>> events = chat->waitEvents(0);
+        if (!events.ok() || events.value().empty()) return false;
+        for (const chat::ChatEvent& event : events.value()) {
+            const auto* failed = std::get_if<chat::StorageFailed>(&event);
+            if (failed == nullptr) continue;
+            constexpr std::string_view kQuarantined = "quarantined: ";
+            if (failed->detail.rfind(kQuarantined, 0) == 0) note("Chat store moved aside to " + failed->detail.substr(kQuarantined.size()));
+            else note("chat_store_failed what=" + failed->what + " detail=" + failed->detail);
+        }
+        return true;
+    }
+
+    Json chatSnapshot() const {
+        if (chat == nullptr) return Json{{"available", false}, {"enabled", false}, {"unread", 0}, {"error", chat_error}};
+        uint64_t unread = 0;
+        for (const chat::ConversationInfo& info : chat->conversations()) unread += info.unread;
+        return Json{{"available", true}, {"enabled", chat->settings().enabled}, {"unread", unread}, {"error", nullptr}};
     }
 
     // Jednou za sekundu prida vzorek prenosu; true = graf se zmenil.
@@ -527,6 +557,8 @@ struct LocalService::Impl {
     }
 
     void onEvent(const device::Event& event) {
+        // Relace chatu a selhani jeho vlastnich `connect` patri chatu: zadny radek ani chybovy pruh.
+        if (chat != nullptr && chat->handleDeviceEvent(event)) return;
         const std::string name = device::eventName(event);
         const Json        fields = eventFields(event);
         std::string       line = name;
@@ -673,6 +705,7 @@ struct LocalService::Impl {
         const std::vector<device::IncomingSession> incoming = device.pendingIncoming();
         const std::vector<device::SessionInfo>     open_sessions = device.sessions();
         Json                                       access_json = accessSnapshot(devices);
+        Json                                       chat_json = chatSnapshot();
 
         Json state = Json::object();
         state["status"] = statusJson(status);
@@ -688,7 +721,9 @@ struct LocalService::Impl {
         // Relace vzdaleneho pristupu vyrizuje cerpadlo hned; v okamziku mezi udalosti a prijetim se neukazuji.
         Json incoming_list = Json::array();
         for (const device::IncomingSession& entry : incoming) {
-            if (entry.application == kAccessApplication || entry.application == device::kRouteApplication || entry.application == device::kPunchApplication) continue;
+            if (entry.application == kAccessApplication || entry.application == device::kRouteApplication || entry.application == device::kPunchApplication ||
+                entry.application == chat::kApplication)
+                continue;
             const std::string key = hexOf(entry.session_id);
             const Clock::time_point arrived = incoming_seen.emplace(key, now).first->second;
             const long long waited_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - arrived).count();
@@ -704,7 +739,9 @@ struct LocalService::Impl {
         // Relace prikazu se neukazuji: drzi je knihovna a pocet bezicich je v access.connections.
         Json session_list = Json::array();
         for (const device::SessionInfo& info : open_sessions) {
-            if (info.application == kAccessApplication || info.application == device::kRouteApplication || info.application == device::kPunchApplication) continue;
+            if (info.application == kAccessApplication || info.application == device::kRouteApplication || info.application == device::kPunchApplication ||
+                info.application == chat::kApplication)
+                continue;
             const std::string key = hexOf(info.session_id);
             session_list.push_back({{"session_id", key},
                                     {"peer_device_id", hexOf(info.peer_device_id)},
@@ -749,6 +786,7 @@ struct LocalService::Impl {
         state["test_application"] = kTestApplication;
         state["access_application"] = kAccessApplication;
         state["access"] = std::move(access_json);
+        state["chat"] = std::move(chat_json);
         Json remote_map = Json::object();
         for (const auto& [key, value] : remote) remote_map[key] = value;
         state["remote"] = std::move(remote_map);
@@ -1317,13 +1355,13 @@ struct LocalService::Impl {
     static Problem invalidCode() { return problem(400, "invalid_code", "The authenticator code is digits (usually 6)."); }
 
     LocalService::Reply action(std::string_view name, std::string_view text) {
-        static const std::array<std::string_view, 25> kActions = {
+        static const std::array<std::string_view, 26> kActions = {
             "connect",          "disconnect",       "settings",        "register",         "register/code",
             "register/cancel",  "device-add",       "device-add/code", "device-add/confirm-pairing",
             "device-add/discard", "outcome/dismiss", "requests/approve", "requests/reject", "devices/rename",
             "devices/revoke",   "devices/test",     "incoming/accept", "incoming/reject",  "sessions/close",
             "devices/end-access", "access/allow",    "access/revoke",   "account/reset",    "service-key/forget",
-            "access/password"};
+            "access/password",  "chat/settings"};
         if (name != "exec" && std::find(kActions.begin(), kActions.end(), name) == kActions.end()) {
             return reply(problem(404, "unknown_action", "Unknown action."));
         }
@@ -1332,6 +1370,15 @@ struct LocalService::Impl {
         if (!body.is_object()) return reply(problem(400, "not_object", "The body must be a JSON object."));
 
         if (name == "exec") return execAction(body);
+        if (name == "chat/settings") {
+            const auto enabled = body.find("enabled");
+            if (enabled == body.end() || !enabled->is_boolean()) return reply(problem(400, "invalid_enabled", "The field enabled must be true or false."));
+            if (chat == nullptr) return reply(problem(409, "chat_unavailable", "The chat is not available: " + chat_error));
+            const Status set = chat->setEnabled(enabled->get<bool>());
+            if (!set.ok()) return reply(problem(500, "chat_store", "The chat store cannot be changed: " + libraryText(set)));
+            changed();
+            return reply(std::nullopt);
+        }
         if (name == "connect") return reply(connect());
         if (name == "disconnect") return reply(disconnect());
         if (name == "settings") {
@@ -1534,6 +1581,9 @@ Result<std::unique_ptr<LocalService>> LocalService::open(device::Device& device,
     if (opened.ok()) impl->access = opened.take();
     else impl->access_error = libraryText(opened.error());
 #endif
+    Result<std::unique_ptr<chat::ChatService>> chat_opened = chat::ChatService::open(device, chat::ChatService::Options{});
+    if (chat_opened.ok()) impl->chat = chat_opened.take();
+    else impl->chat_error = libraryText(chat_opened.error());
     device::RouteShare::Options route_options;
     route_options.on_change = [raw_impl = impl.get()] { raw_impl->changed(); };
     impl->routes = std::make_unique<device::RouteShare>(device, std::move(route_options));
@@ -1548,6 +1598,7 @@ void LocalService::setOnChange(std::function<void()> on_change) {
 void LocalService::start(bool connect) {
     if (impl_->started.exchange(true)) return;
     Impl* const raw = impl_.get();
+    if (raw->chat != nullptr) raw->chat->start();
     raw->pump = std::thread([raw] { raw->pumpEvents(); });
     raw->routes->start();
     if (connect && !raw->device.status().settings.relay.empty()) {
@@ -1575,6 +1626,7 @@ void LocalService::close() {
         if (worker->thread.joinable()) worker->thread.join();
     }
     if (impl.pump.joinable()) impl.pump.join();
+    if (impl.chat != nullptr) impl.chat->close();   // pred koncem zarizeni (cerpadlo uz chatu nic nepreda)
 #if defined(ITHACA_APSSH_WITH_SSH)
     if (impl.access != nullptr) {
         impl.access->shutdown();   // zavre relace prikazu a pocka na jejich vlakna; pred zarizenim

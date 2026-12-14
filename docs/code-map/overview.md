@@ -179,6 +179,7 @@ flowchart LR
     n_apssh_identity_tests -->|5| n_apssh_secure
     n_apssh_identity_tests -->|3| n_crypto
     n_apssh_local_ui -->|1| n_apssh_access
+    n_apssh_local_ui -->|2| n_apssh_chat
     n_apssh_local_ui -->|1| n_apssh_codec
     n_apssh_local_ui -->|2| n_apssh_control
     n_apssh_local_ui -->|3| n_apssh_device
