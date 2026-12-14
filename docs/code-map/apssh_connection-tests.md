@@ -20,19 +20,19 @@ flowchart LR
         n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c10
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c24
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c24
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c24
-        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c24
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c24
-        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c24
-        n_include_ithaca_apssh_transport_websocket_link_h["websocket_link.h"]:::c24
+        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c26
+        n_include_ithaca_apssh_transport_link_h["link.h"]:::c26
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c26
+        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c26
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c26
+        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c26
+        n_include_ithaca_apssh_transport_websocket_link_h["websocket_link.h"]:::c26
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_tls_h["tls.h"]:::c37
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c39
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c52
+        n_include_ithaca_net_socket_h["socket.h"]:::c54
     end
     n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_connection_control_connection_h
     n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_connection_session_connection_h
@@ -136,6 +136,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

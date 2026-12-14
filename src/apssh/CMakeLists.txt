@@ -171,6 +171,38 @@ if(ITHACA_LIB_WITH_APSSH)
             PRIVATE ithaca::apssh_events ithaca::io)
     endif()
 
+    # --- apssh_local_ui (L6): webove rozhrani `apssh gui` ---------------------------------------
+    # Maly server HTTP jen na 127.0.0.1, sluzba nad fasadou Device (snimek stavu, akce, zkouska
+    # spojeni) a stranka vlozena do programu: index.html, app.css a app.js ze slozky local_ui/static
+    # prevadi pri prekladu cmake/ApsshLocalUiAssets.cmake na zdroj C++ (zadny soubor vedle programu).
+    # S ITHACA_LIB_WITH_APSSH_SSH umi i prikazy na jinem zarizeni (apssh_access); bez nej je hlasi
+    # jako nedostupne.
+    set(_local_ui_static "${CMAKE_CURRENT_SOURCE_DIR}/local_ui/static")
+    set(_local_ui_assets "${CMAKE_CURRENT_BINARY_DIR}/local_ui_assets.cpp")
+    add_custom_command(
+        OUTPUT "${_local_ui_assets}"
+        COMMAND "${CMAKE_COMMAND}" "-DASSET_DIR=${_local_ui_static}" "-DOUTPUT=${_local_ui_assets}"
+                -P "${ITHACA_LIB_SOURCE_DIR}/cmake/ApsshLocalUiAssets.cmake"
+        DEPENDS "${_local_ui_static}/index.html" "${_local_ui_static}/app.css" "${_local_ui_static}/app.js"
+                "${ITHACA_LIB_SOURCE_DIR}/cmake/ApsshLocalUiAssets.cmake"
+        COMMENT "apssh_local_ui: vlozeni stranky (index.html, app.css, app.js)"
+        VERBATIM)
+    add_library(ithaca_apssh_local_ui STATIC
+        local_ui/http_server.cpp
+        local_ui/local_service.cpp
+        local_ui/local_ui.cpp
+        "${_local_ui_assets}")
+    add_library(ithaca::apssh_local_ui ALIAS ithaca_apssh_local_ui)
+    ithaca_target_defaults(ithaca_apssh_local_ui)
+    target_compile_features(ithaca_apssh_local_ui PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_apssh_local_ui
+        PUBLIC  ithaca::core ithaca::apssh_device
+        PRIVATE ithaca::net ithaca::crypto ithaca::apssh_codec ithaca::apssh_identity ithaca::apssh_control ithaca::json)
+    if(ITHACA_LIB_WITH_APSSH_SSH)
+        target_compile_definitions(ithaca_apssh_local_ui PRIVATE ITHACA_APSSH_WITH_SSH)
+        target_link_libraries(ithaca_apssh_local_ui PRIVATE ithaca::apssh_access ithaca::apssh_ssh ithaca::osauth)
+    endif()
+
     # --- apssh_c: ploche C API a sdilena knihovna `apssh` ---------------------------------------
     # Jediny sdileny cil knihovny (apssh.dll / libapssh.so / libapssh.dylib); nad nim stoji balicek
     # Pythonu python/apssh (cffi). Exportuji se jen funkce z include/ithaca/apssh/apssh_c.h:

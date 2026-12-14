@@ -6,18 +6,18 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view3d_core_tests["view3d_core-tests"]
-        n_tests_view3d_core_example_view3d_cpp["<b>example_view3d.cpp</b><br/>dragChin()"]:::c78
-        n_tests_view3d_core_test_camera_cpp["<b>test_camera.cpp</b>"]:::c78
-        n_tests_view3d_core_test_labels_cpp["<b>test_labels.cpp</b><br/>overlap()<br/>cluster()<br/>places()"]:::c78
-        n_tests_view3d_core_test_picking_cpp["<b>test_picking.cpp</b>"]:::c78
-        n_tests_view3d_core_test_stereo_cpp["<b>test_stereo.cpp</b><br/>projectEye()"]:::c78
+        n_tests_view3d_core_example_view3d_cpp["<b>example_view3d.cpp</b><br/>dragChin()"]:::c80
+        n_tests_view3d_core_test_camera_cpp["<b>test_camera.cpp</b>"]:::c80
+        n_tests_view3d_core_test_labels_cpp["<b>test_labels.cpp</b><br/>overlap()<br/>cluster()<br/>places()"]:::c80
+        n_tests_view3d_core_test_picking_cpp["<b>test_picking.cpp</b>"]:::c80
+        n_tests_view3d_core_test_stereo_cpp["<b>test_stereo.cpp</b><br/>projectEye()"]:::c80
     end
     subgraph n_sg_view3d_core["view3d_core"]
-        n_include_ithaca_view3d_camera_h["camera.h"]:::c77
-        n_include_ithaca_view3d_labels_h["labels.h"]:::c77
-        n_include_ithaca_view3d_math_h["math.h"]:::c77
-        n_include_ithaca_view3d_picking_h["picking.h"]:::c77
-        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c77
+        n_include_ithaca_view3d_camera_h["camera.h"]:::c79
+        n_include_ithaca_view3d_labels_h["labels.h"]:::c79
+        n_include_ithaca_view3d_math_h["math.h"]:::c79
+        n_include_ithaca_view3d_picking_h["picking.h"]:::c79
+        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c79
     end
     n_tests_view3d_core_example_view3d_cpp --> n_include_ithaca_view3d_camera_h
     n_tests_view3d_core_example_view3d_cpp --> n_include_ithaca_view3d_picking_h
@@ -111,6 +111,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

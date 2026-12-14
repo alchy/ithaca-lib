@@ -1,6 +1,6 @@
 // @component apssh_local_ui
 // @purpose   Implementace maleho serveru HTTP/1.1 pro smycku: rozbor pozadavku s mezemi, vlakno prijimani, vlakno na spojeni, odpovedi a proud udalosti.
-// @depends   core, net
+// @depends   net
 // @thread    any
 #include <ithaca/apssh/local_ui/http_server.h>
 
@@ -88,6 +88,11 @@ HttpRequestParser::State HttpRequestParser::parse() {
         while (buffer_.compare(skip, 2, "\r\n") == 0) skip += 2;
         if (skip != 0) buffer_.erase(0, skip);
         const size_t end = buffer_.find("\r\n\r\n");
+        // Konec radku jen LF (bez CR) je chyba hned - ne az po vyprseni casu na pozadavek.
+        const size_t head_size = end == std::string::npos ? buffer_.size() : end;
+        for (size_t index = buffer_.find('\n'); index != std::string::npos && index < head_size; index = buffer_.find('\n', index + 1)) {
+            if (index == 0 || buffer_[index - 1] != '\r') return fail(400, "bad_request");
+        }
         if (end == std::string::npos) {
             if (buffer_.size() > limits_.max_header_bytes) return fail(431, "headers_too_large");
             return state_;
@@ -483,7 +488,8 @@ struct HttpServer::Impl {
             size_t         count = 0;
             {
                 const std::lock_guard<std::mutex> lock(mutex);
-                count = connections.size();
+                // Skoncena, jeste nesklizena spojeni se do meze nepocitaji.
+                for (const std::unique_ptr<Connection>& open : connections) count += open->done.load() ? 0 : 1;
             }
             Result<std::unique_ptr<net::Waker>> waker = net::Waker::create();
             if (count >= options.max_connections || !waker.ok()) {

@@ -89,7 +89,11 @@ public:
     std::string snapshot();
     // Jedna akce rozhrani: `name` je cast cesty za /api/ ("connect", "devices/test", ...), `body`
     // text JSON (objekt). Vraci stav HTTP a telo odpovedi. Neznama akce = 404 `unknown_action`.
+    // Akce `exec` heslo z tela vyjme a jeho kopii v rozebranem JSON prepise nulami.
     Reply action(std::string_view name, std::string_view body);
+
+    // Telo chybove odpovedi {"error": kod, "text": anglicky text} (vrstva HTTP nad sluzbou).
+    static std::string errorBody(std::string_view code, std::string_view text);
 
 private:
     struct Impl;

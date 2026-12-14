@@ -36,21 +36,24 @@ flowchart LR
     subgraph n_sg_apssh_identity_tests["apssh_identity-tests"]
         n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c17
     end
+    subgraph n_sg_apssh_local_ui["apssh_local_ui"]
+        n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c18
+    end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c18
+        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c20
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_src_apssh_secure_auth_frame_cpp["auth_frame.cpp"]:::c20
-        n_src_apssh_secure_fingerprint_cpp["fingerprint.cpp"]:::c20
+        n_src_apssh_secure_auth_frame_cpp["auth_frame.cpp"]:::c22
+        n_src_apssh_secure_fingerprint_cpp["fingerprint.cpp"]:::c22
     end
     subgraph n_sg_apssh_secure_tests["apssh_secure-tests"]
-        n_tests_apssh_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c21
+        n_tests_apssh_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c23
     end
     subgraph n_sg_apssh_ssh["apssh_ssh"]
-        n_src_apssh_ssh_access_control_cpp["access_control.cpp"]:::c22
+        n_src_apssh_ssh_access_control_cpp["access_control.cpp"]:::c24
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c35
+        n_include_ithaca_core_result_h["result.h"]:::c37
     end
     n_include_ithaca_apssh_codec_cbor_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_codec_text_h --> n_include_ithaca_core_result_h
@@ -64,6 +67,7 @@ flowchart LR
     n_src_apssh_events_event_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_codec_text_h
+    n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_secure_auth_frame_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_secure_fingerprint_cpp --> n_include_ithaca_apssh_codec_text_h
@@ -157,6 +161,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -32,6 +32,8 @@ if(ITHACA_LIB_WITH_APSSH)
     _apssh_tests(connection ithaca::apssh_connection ithaca::apssh_control ithaca::apssh_transport ${_apssh_all})
     _apssh_tests(profile ithaca::apssh_profile ithaca::apssh_control ithaca::apssh_transport ${_apssh_all})
     _apssh_tests(device ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_control ${_apssh_all})
+    # Webove rozhrani `apssh gui` bez relay: server HTTP na 127.0.0.1, ochrana pozadavku, sluzba.
+    _apssh_tests(local_ui ithaca::apssh_local_ui ithaca::apssh_device ithaca::net ${_apssh_all})
 
     # SSH nad proudem v pameti (jen s ITHACA_LIB_WITH_APSSH_SSH): klient i server v jednom procesu,
     # heslo overuje testovaci overovac.

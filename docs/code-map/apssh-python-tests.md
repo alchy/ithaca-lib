@@ -12,6 +12,7 @@ flowchart LR
         n_python_tests_apssh_api_test_api_py["<b>test_api.py</b><br/>ApiSurfaceTests<br/>setUp()<br/>test_header_declares_each_function_once()<br/>test_library_exports_every_declared_function()<br/>test_python_package_uses_exactly_the_declared_functions()<br/>test_library_exports_nothing_else()<br/>test_commands_and_statuses_match_the_core()<br/>LogEventTests<br/>… +11"]:::c1
         n_python_tests_apssh_api_test_device_py["<b>test_device.py</b><br/>open_device()<br/>Watch<br/>wait()<br/>wait_until()<br/>receive_exactly()<br/>register()<br/>DeviceFlow<br/>setUp()<br/>… +14"]:::c1
         n_python_tests_apssh_api_test_flows_py["<b>test_flows.py</b><br/>FlowTests<br/>setUp()<br/>check_flow()<br/>open_registered()<br/>start_device_add()<br/>start_registration()<br/>test_every_flow_of_the_fixture_has_a_test()<br/>test_registration()<br/>… +17"]:::c1
+        n_python_tests_apssh_api_test_gui_py["<b>test_gui.py</b><br/>wait_until()<br/>Gui<br/>request()<br/>state()<br/>act()<br/>output()<br/>interrupt()<br/>kill()<br/>… +7"]:::c1
         n_python_tests_apssh_api_test_network_py["<b>test_network.py</b><br/>now_ms()<br/>Backend<br/>_account_of()<br/>_flush()<br/>_handle()<br/>relay()<br/>device_keys()<br/>device_config()<br/>… +15"]:::c1
         n_python_tests_apssh_api_test_session_py["<b>test_session.py</b><br/>LegPipe<br/>message()<br/>deliver()<br/>Side<br/>collect()<br/>last()<br/>names()<br/>pump()<br/>… +19"]:::c1
     end
@@ -21,7 +22,7 @@ flowchart LR
         n_python_apssh_server_py["server.py"]:::c0
     end
     subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
-        n_tests_apssh_transport_tls_test_server_py["tls_test_server.py"]:::c25
+        n_tests_apssh_transport_tls_test_server_py["tls_test_server.py"]:::c27
     end
     n_python_tests_apssh_api_device_relay_py --> n_python_apssh_core_py
     n_python_tests_apssh_api_device_relay_py --> n_python_apssh_server_py
@@ -42,6 +43,8 @@ flowchart LR
     n_python_tests_apssh_api_test_flows_py --> n_python_apssh_core_py
     n_python_tests_apssh_api_test_flows_py --> n_python_apssh_server_py
     n_python_tests_apssh_api_test_flows_py --> n_python_tests_apssh_api_flow_relay_py
+    n_python_tests_apssh_api_test_gui_py --> n_python_apssh___init___py
+    n_python_tests_apssh_api_test_gui_py --> n_python_tests_apssh_api_device_relay_py
     n_python_tests_apssh_api_test_network_py --> n_python_apssh___init___py
     n_python_tests_apssh_api_test_network_py --> n_python_apssh_core_py
     n_python_tests_apssh_api_test_network_py --> n_python_apssh_server_py
@@ -132,6 +135,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -143,5 +148,6 @@ flowchart LR
 | `python/tests/apssh_api/test_api.py` | Test shody seznamu funkci apssh_c.h s balickem apssh, udalosti logu proti log-events.json, otisku, klicu a prevodu chyb na vyjimky. | apssh-python | – | `ApiSurfaceTests`, `setUp()`, `test_header_declares_each_function_once()`, `test_library_exports_every_declared_function()`, `test_python_package_uses_exactly_the_declared_functions()`, `test_library_exports_nothing_else()`, `test_commands_and_statuses_match_the_core()`, `LogEventTests`, `test_catalog_equals_the_fixture()`, `test_every_event_encodes_to_the_fixture_message()`, `test_email_hint()`, `test_missing_text_field_is_empty_and_other_types_are_required()`, `test_wrong_fields_are_errors()`, `HelperTests`, `test_device_keys()`, `test_service_key_and_fingerprints()`, `test_device_list()`, `test_errors_carry_code_name_and_text()`, `test_garbage_from_the_network_closes_the_connection()` |
 | `python/tests/apssh_api/test_device.py` | Test fasady Device a radkoveho programu apssh proti malemu relay na 127.0.0.1: dva profily na disku, registrace, pridani zarizeni se schvalenim, novy start ze stavu na disku, relace s 1 MiB obema smery, prejmenovani, odvolani, zamek profilu a zmena klice sluzby. | apssh-python | – | `open_device()`, `Watch`, `wait()`, `wait_until()`, `receive_exactly()`, `register()`, `DeviceFlow`, `setUp()`, `tearDown()`, `profile()`, `device()`, `close()`, `test_whole_flow_of_two_devices()`, `test_rejected_device_add_and_cancelled_registration()`, `test_profile_lock_and_missing_profile()`, `test_changed_service_key_is_an_error()`, `test_settings_and_operations_without_connection()`, `ProgramFlow`, `start()`, `finish()`, `run_program()`, `test_whole_flow_with_the_program()` |
 | `python/tests/apssh_api/test_flows.py` | Test vsech jedenacti toku z control-flows.json (registrace, pridani zarizeni, spojeni, vypadek): apssh.core.ControlClient proti apssh.server.ControlServer v pameti, bajty zprav a log proti vektoru. | apssh-python | – | `FlowTests`, `setUp()`, `check_flow()`, `open_registered()`, `start_device_add()`, `start_registration()`, `test_every_flow_of_the_fixture_has_a_test()`, `test_registration()`, `test_registration_reset()`, `test_registration_expired()`, `test_registration_cancelled()`, `test_registration_throttled()`, `test_device_add_rejected()`, `test_device_add_expired()`, `test_device_add_two_computers_stale_list()`, `test_pending_after_outage()`, `registration()`, `test_device_add_approved()`, `test_connect()`, `test_operation_never_ends_without_the_result_of_the_relay()`, `test_log_time_is_the_time_of_the_call()`, `test_calls_with_their_own_time()`, `test_rename_and_revoke_a_device()`, `test_offer_notification_returns_whether_it_was_sent()`, `test_discard_device_add_with_the_time_of_the_call()` |
+| `python/tests/apssh_api/test_gui.py` | Test weboveho rozhrani apssh gui: odkaz s tokenem, registrace, pridani zarizeni se schvalenim, zkouska spojeni s prijetim a odmitnutim, prikaz na jinem zarizeni s testovacim overovacem (APSSH_TEST_ACCESS_PASSWORD), zamek profilu, radny konec po Ctrl+C a zadne tajemstvi v logu, vystupu ani odpovedich. | apssh-python | – | `wait_until()`, `Gui`, `request()`, `state()`, `act()`, `output()`, `interrupt()`, `kill()`, `GuiFlow`, `setUp()`, `tearDown()`, `profile()`, `gui()`, `test_page_security_lock_and_clean_end()`, `test_register_add_test_and_exec_through_the_api()` |
 | `python/tests/apssh_api/test_network.py` | Test funkci nad siti: compat, apssh.core.Connection proti automatu relay za testovacim serverem TLS + WebSocket na 127.0.0.1, relace dvou zarizeni pres datovou nohu, asyncio, overeni certifikatu. | apssh-python, apssh_transport-tests | – | `now_ms()`, `Backend`, `_account_of()`, `_flush()`, `_handle()`, `relay()`, `device_keys()`, `device_config()`, `wait_event()`, `collect()`, `has_event()`, `CompatTests`, `test_compat_returns_the_service_key()`, `test_certificate_is_verified()`, `test_errors()`, `ConnectionTests`, `test_hello_registration_and_close()`, `test_configuration_errors()`, `test_unreachable_relay_retries_and_closes_at_once()`, `test_asyncio_wait()`, `SessionTests`, `test_two_devices_exchange_data_over_the_leg()`, `test_leg_close_codes()` |
 | `python/tests/apssh_api/test_session.py` | Test relace mezi zarizenimi: cely retez registrace -> pridani zarizeni -> connect -> incoming_session -> dve apssh.core.DeviceSession pres hloupou rouru -> vymena dat; zaporne pripady. | apssh-python | – | `LegPipe`, `message()`, `deliver()`, `Side`, `collect()`, `last()`, `names()`, `pump()`, `pattern()`, `SessionTests`, `setUp()`, `account()`, `config()`, `direct()`, `test_registration_device_add_connect_and_data_over_two_sessions()`, `test_newer_list_arrives_inside_the_envelope_and_goes_to_the_control_automaton()`, `test_device_outside_the_list_is_refused()`, `test_session_with_itself_and_bad_configuration()`, `test_changed_byte()`, `test_changed_byte_during_the_handshake()`, `test_replayed_frame()`, `test_wrong_token()`, `test_time_limit()`, `test_truncation_is_not_a_clean_close()`, `test_output_in_pieces_for_the_leg()`, `test_close_and_transport_end_with_the_time_of_the_call()`, `test_open_session_needs_the_right_event_and_a_registered_device()` |

@@ -416,7 +416,7 @@ class ProgramFlow(unittest.TestCase):
 
         # Registrace: kod z telefonu jde klavesnici (zde rourou), nikdy argumentem.
         output = self.run_program("a", "--name", "PC-pracovna", "register", EMAIL, keyboard=REGISTRATION_TOTP + "\n")
-        self.assertIn("Ucet je zalozen", output)
+        self.assertIn("Account created", output)
         self.assertNotIn(REGISTRATION_TOTP, output)
         status = self.run_program("a", "status")
         self.assertIn("registered", status)
@@ -427,12 +427,12 @@ class ProgramFlow(unittest.TestCase):
         wait_until(newly_online(1), "the approving computer is online")
         added = self.run_program("b", "--name", "PC-druhy", "device-add", EMAIL, keyboard=DEVICE_ADD_TOTP + "\na\n")
         approved = self.finish(approver)
-        self.assertIn("Zarizeni je v uctu", added)
-        self.assertIn("Zarizeni bylo pridano", approved)
+        self.assertIn("This device is in the account", added)
+        self.assertIn("The device has been added", approved)
 
         def code_lines(text: str) -> list:
             lines = text.splitlines()
-            start = next(index for index, line in enumerate(lines) if "Parovaci kod" in line)
+            start = next(index for index, line in enumerate(lines) if "Pairing code" in line)
             return [line.strip() for line in lines[start + 1:start + 5] if line.startswith("    ")]
 
         self.assertTrue(code_lines(added))
@@ -447,14 +447,14 @@ class ProgramFlow(unittest.TestCase):
         listener = self.start("a", "listen", "--once")
         wait_until(newly_online(1), "the listening computer is online")
         measured = self.run_program("b", "connect", "PC-pracovna", "--size", str(1 << 20))
-        self.assertIn("%d B, data souhlasi" % (1 << 20), measured)
-        self.assertIn("vraceno %d B" % (1 << 20), self.finish(listener))
+        self.assertIn("%d B, the data match" % (1 << 20), measured)
+        self.assertIn("returned %d B" % (1 << 20), self.finish(listener))
 
         # Prejmenovani a odvolani; odvolane zarizeni se uz nespoji.
-        self.assertIn("nove jmeno", self.run_program("a", "rename", "PC-druhy", "Notebook"))
+        self.assertIn("has a new name", self.run_program("a", "rename", "PC-druhy", "Notebook"))
         self.assertIn("Notebook", self.run_program("a", "devices"))
         self.run_program("a", "revoke", "Notebook", keyboard="n\n", expected=1)      # bez potvrzeni se nic nestane
-        self.assertIn("odvolano", self.run_program("a", "revoke", "Notebook", "--yes"))
+        self.assertIn("has been revoked", self.run_program("a", "revoke", "Notebook", "--yes"))
         self.assertNotIn("Notebook", self.run_program("a", "devices"))
         listener = self.start("a", "listen", "--once", "--wait", "20")
         wait_until(newly_online(1), "the listening computer is online again")
@@ -466,6 +466,14 @@ class ProgramFlow(unittest.TestCase):
 
         # Spatne pouziti ma vlastni navratovy kod.
         self.run_program("a", "nonsense", expected=2)
+
+        # Jazyk: vychozi anglictina, --lang cs prepne texty a ulozi se do profilu; stroji ctene
+        # hodnoty (jmeno stavu) zustavaji. Anglictinu vrati --lang en.
+        czech = self.run_program("a", "--lang", "cs", "status")
+        self.assertIn("účet:", czech)
+        self.assertIn("registered", czech)
+        self.assertIn("účet:", self.run_program("a", "status"))
+        self.assertIn("account:", self.run_program("a", "--lang", "en", "status"))
 
 
 if __name__ == "__main__":

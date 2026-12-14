@@ -52,31 +52,34 @@ flowchart LR
         n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c16
         n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c16
     end
+    subgraph n_sg_apssh_local_ui["apssh_local_ui"]
+        n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c18
+    end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c18
+        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c20
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c20
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c20
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c20
-        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c20
-        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c20
-        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c20
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c20
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c20
+        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c22
+        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c22
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
+        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c22
+        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c22
+        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c22
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c22
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c22
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c35
+        n_include_ithaca_core_result_h["result.h"]:::c37
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c37
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c37
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c37
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c37
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c37
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c39
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c39
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c39
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c39
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c39
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c46
+        n_include_ithaca_log_log_h["log.h"]:::c48
     end
     n_include_ithaca_apssh_connection_control_connection_h --> n_include_ithaca_apssh_control_control_client_h
     n_include_ithaca_apssh_connection_link_events_h --> n_include_ithaca_apssh_control_common_h
@@ -138,6 +141,8 @@ flowchart LR
     n_src_apssh_control_messages_cpp --> n_include_ithaca_apssh_control_messages_h
     n_src_apssh_control_messages_cpp --> n_include_ithaca_apssh_secure_auth_frame_h
     n_src_apssh_control_messages_cpp --> n_include_ithaca_apssh_secure_secret_wrap_h
+    n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_control_common_h
+    n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_control_messages_h
     n_tests_apssh_connection_test_state_order_cpp --> n_include_ithaca_apssh_control_control_server_h
     n_tests_apssh_control_control_test_relay_h --> n_include_ithaca_apssh_control_control_client_h
     n_tests_apssh_control_control_test_relay_h --> n_include_ithaca_apssh_control_control_server_h
@@ -229,6 +234,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

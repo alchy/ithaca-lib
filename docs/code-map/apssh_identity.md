@@ -39,33 +39,36 @@ flowchart LR
         n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c17
         n_tests_apssh_identity_test_device_list_keeper_cpp["test_device_list_keeper.cpp"]:::c17
     end
+    subgraph n_sg_apssh_local_ui["apssh_local_ui"]
+        n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c18
+    end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c18
+        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c20
     end
     subgraph n_sg_apssh_profile_tests["apssh_profile-tests"]
-        n_tests_apssh_profile_test_profile_cpp["test_profile.cpp"]:::c19
+        n_tests_apssh_profile_test_profile_cpp["test_profile.cpp"]:::c21
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_device_list_port_h["device_list_port.h"]:::c20
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c20
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c20
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c20
+        n_include_ithaca_apssh_secure_device_list_port_h["device_list_port.h"]:::c22
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c22
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c22
     end
     subgraph n_sg_apssh_secure_tests["apssh_secure-tests"]
-        n_tests_apssh_secure_test_device_channel_cpp["test_device_channel.cpp"]:::c21
+        n_tests_apssh_secure_test_device_channel_cpp["test_device_channel.cpp"]:::c23
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c35
+        n_include_ithaca_core_result_h["result.h"]:::c37
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c37
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c37
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c39
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c39
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_main_cpp["main.cpp"]:::c39
+        n_examples_apssh_main_cpp["main.cpp"]:::c41
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c46
+        n_include_ithaca_log_log_h["log.h"]:::c48
     end
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_identity_device_list_keeper_h
@@ -91,6 +94,7 @@ flowchart LR
     n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_secure_signatures_h
     n_src_apssh_identity_device_list_keeper_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_identity_device_list_keeper_cpp --> n_include_ithaca_apssh_identity_device_list_keeper_h
+    n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_tests_apssh_control_control_test_relay_h --> n_include_ithaca_apssh_identity_device_list_h
     n_tests_apssh_control_test_device_session_cpp --> n_include_ithaca_apssh_identity_device_list_h
@@ -182,6 +186,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

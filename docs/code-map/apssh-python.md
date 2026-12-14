@@ -20,6 +20,7 @@ flowchart LR
         n_python_tests_apssh_api_test_api_py["test_api.py"]:::c1
         n_python_tests_apssh_api_test_device_py["test_device.py"]:::c1
         n_python_tests_apssh_api_test_flows_py["test_flows.py"]:::c1
+        n_python_tests_apssh_api_test_gui_py["test_gui.py"]:::c1
         n_python_tests_apssh_api_test_network_py["test_network.py"]:::c1
         n_python_tests_apssh_api_test_session_py["test_session.py"]:::c1
     end
@@ -37,6 +38,7 @@ flowchart LR
     n_python_tests_apssh_api_test_flows_py --> n_python_apssh___init___py
     n_python_tests_apssh_api_test_flows_py --> n_python_apssh_core_py
     n_python_tests_apssh_api_test_flows_py --> n_python_apssh_server_py
+    n_python_tests_apssh_api_test_gui_py --> n_python_apssh___init___py
     n_python_tests_apssh_api_test_network_py --> n_python_apssh___init___py
     n_python_tests_apssh_api_test_network_py --> n_python_apssh_core_py
     n_python_tests_apssh_api_test_network_py --> n_python_apssh_server_py
@@ -124,6 +126,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

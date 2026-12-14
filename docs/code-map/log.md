@@ -6,14 +6,14 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["<b>app_log.h</b><br/>AppLogOptions<br/>resolveLogDir()<br/>openAppLog()"]:::c46
-        n_include_ithaca_log_audio_thread_log_h["<b>audio_thread_log.h</b>"]:::c46
-        n_include_ithaca_log_log_h["<b>log.h</b><br/>Severity<br/>LogEntry<br/>severity_to_string()<br/>severity_from_string()<br/>Logger<br/>instance()<br/>setMinSeverity()<br/>getMinSeverity()<br/>… +41"]:::c46
-        n_include_ithaca_log_log_ring_h["<b>log_ring.h</b><br/>LogRing<br/>LogRing()<br/>attach()<br/>detach()<br/>push()<br/>snapshot()<br/>size()<br/>capacity()<br/>… +1"]:::c46
-        n_src_log_app_log_cpp["<b>app_log.cpp</b><br/>resolveLogDir()<br/>openAppLog()"]:::c46
-        n_src_log_audio_thread_log_cpp["<b>audio_thread_log.cpp</b><br/>setupAudioThreadOnceLogged()"]:::c46
-        n_src_log_log_cpp["<b>log.cpp</b><br/>SubscriberScope<br/>copyText()<br/>toLower()<br/>severity_to_string()<br/>severity_from_string()<br/>Logger::instance()<br/>dumpProcessBlackBox()<br/>Logger::openFile()<br/>… +35"]:::c46
-        n_src_log_log_ring_cpp["<b>log_ring.cpp</b><br/>LogRing::attach()<br/>LogRing::detach()<br/>LogRing::push()<br/>lock()<br/>LogRing::snapshot()<br/>LogRing::size()<br/>LogRing::clear()"]:::c46
+        n_include_ithaca_log_app_log_h["<b>app_log.h</b><br/>AppLogOptions<br/>resolveLogDir()<br/>openAppLog()"]:::c48
+        n_include_ithaca_log_audio_thread_log_h["<b>audio_thread_log.h</b>"]:::c48
+        n_include_ithaca_log_log_h["<b>log.h</b><br/>Severity<br/>LogEntry<br/>severity_to_string()<br/>severity_from_string()<br/>Logger<br/>instance()<br/>setMinSeverity()<br/>getMinSeverity()<br/>… +41"]:::c48
+        n_include_ithaca_log_log_ring_h["<b>log_ring.h</b><br/>LogRing<br/>LogRing()<br/>attach()<br/>detach()<br/>push()<br/>snapshot()<br/>size()<br/>capacity()<br/>… +1"]:::c48
+        n_src_log_app_log_cpp["<b>app_log.cpp</b><br/>resolveLogDir()<br/>openAppLog()"]:::c48
+        n_src_log_audio_thread_log_cpp["<b>audio_thread_log.cpp</b><br/>setupAudioThreadOnceLogged()"]:::c48
+        n_src_log_log_cpp["<b>log.cpp</b><br/>SubscriberScope<br/>copyText()<br/>toLower()<br/>severity_to_string()<br/>severity_from_string()<br/>Logger::instance()<br/>dumpProcessBlackBox()<br/>Logger::openFile()<br/>… +35"]:::c48
+        n_src_log_log_ring_cpp["<b>log_ring.cpp</b><br/>LogRing::attach()<br/>LogRing::detach()<br/>LogRing::push()<br/>lock()<br/>LogRing::snapshot()<br/>LogRing::size()<br/>LogRing::clear()"]:::c48
     end
     subgraph n_sg_apssh_tests["apssh-tests"]
         n_tests_apssh_support_apssh_test_util_h["apssh_test_util.h"]:::c2
@@ -42,60 +42,60 @@ flowchart LR
         n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c16
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c20
-        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c20
+        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c22
+        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c22
     end
     subgraph n_sg_apssh_ssh["apssh_ssh"]
-        n_include_ithaca_apssh_ssh_ssh_client_h["ssh_client.h"]:::c22
-        n_include_ithaca_apssh_ssh_ssh_server_h["ssh_server.h"]:::c22
+        n_include_ithaca_apssh_ssh_ssh_client_h["ssh_client.h"]:::c24
+        n_include_ithaca_apssh_ssh_ssh_server_h["ssh_server.h"]:::c24
     end
     subgraph n_sg_artifact["artifact"]
-        n_src_artifact_throttled_writer_cpp["throttled_writer.cpp"]:::c26
+        n_src_artifact_throttled_writer_cpp["throttled_writer.cpp"]:::c28
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c35
+        n_include_ithaca_core_result_h["result.h"]:::c37
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_probe_main_cpp["main.cpp"]:::c39
+        n_examples_apssh_probe_main_cpp["main.cpp"]:::c41
     end
     subgraph n_sg_gui["gui"]
-        n_src_gui_app_host_cpp["app_host.cpp"]:::c40
-        n_src_gui_images_cpp["images.cpp"]:::c40
-        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c40
+        n_src_gui_app_host_cpp["app_host.cpp"]:::c42
+        n_src_gui_images_cpp["images.cpp"]:::c42
+        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c42
     end
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c47
-        n_tests_log_example_log_cpp["example_log.cpp"]:::c47
-        n_tests_log_test_log_cpp["test_log.cpp"]:::c47
-        n_tests_log_test_log_black_box_cpp["test_log_black_box.cpp"]:::c47
-        n_tests_log_test_log_file_cpp["test_log_file.cpp"]:::c47
-        n_tests_log_test_log_full_cpp["test_log_full.cpp"]:::c47
-        n_tests_log_test_log_ring_cpp["test_log_ring.cpp"]:::c47
-        n_tests_log_test_log_rt_noalloc_cpp["test_log_rt_noalloc.cpp"]:::c47
-        n_tests_log_test_log_rt_threads_cpp["test_log_rt_threads.cpp"]:::c47
-        n_tests_log_test_log_subscribers_cpp["test_log_subscribers.cpp"]:::c47
+        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c49
+        n_tests_log_example_log_cpp["example_log.cpp"]:::c49
+        n_tests_log_test_log_cpp["test_log.cpp"]:::c49
+        n_tests_log_test_log_black_box_cpp["test_log_black_box.cpp"]:::c49
+        n_tests_log_test_log_file_cpp["test_log_file.cpp"]:::c49
+        n_tests_log_test_log_full_cpp["test_log_full.cpp"]:::c49
+        n_tests_log_test_log_ring_cpp["test_log_ring.cpp"]:::c49
+        n_tests_log_test_log_rt_noalloc_cpp["test_log_rt_noalloc.cpp"]:::c49
+        n_tests_log_test_log_rt_threads_cpp["test_log_rt_threads.cpp"]:::c49
+        n_tests_log_test_log_subscribers_cpp["test_log_subscribers.cpp"]:::c49
     end
     subgraph n_sg_process["process"]
-        n_src_process_process_job_cpp["process_job.cpp"]:::c59
-        n_src_process_process_posix_cpp["process_posix.cpp"]:::c59
-        n_src_process_process_win_cpp["process_win.cpp"]:::c59
-        n_src_process_worker_process_cpp["worker_process.cpp"]:::c59
+        n_src_process_process_job_cpp["process_job.cpp"]:::c61
+        n_src_process_process_posix_cpp["process_posix.cpp"]:::c61
+        n_src_process_process_win_cpp["process_win.cpp"]:::c61
+        n_src_process_worker_process_cpp["worker_process.cpp"]:::c61
     end
     subgraph n_sg_render["render"]
-        n_src_render_gl_renderer_cpp["gl_renderer.cpp"]:::c61
-        n_src_render_gl_scene_cpp["gl_scene.cpp"]:::c61
+        n_src_render_gl_renderer_cpp["gl_renderer.cpp"]:::c63
+        n_src_render_gl_scene_cpp["gl_scene.cpp"]:::c63
     end
     subgraph n_sg_tasks["tasks"]
-        n_src_tasks_job_manager_cpp["job_manager.cpp"]:::c64
+        n_src_tasks_job_manager_cpp["job_manager.cpp"]:::c66
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c71
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c71
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c71
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c71
+        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c73
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c73
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c73
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c73
     end
     subgraph n_sg_view3d["view3d"]
-        n_src_view3d_viewport_cpp["viewport.cpp"]:::c75
+        n_src_view3d_viewport_cpp["viewport.cpp"]:::c77
     end
     n_examples_apssh_probe_main_cpp --> n_include_ithaca_log_log_h
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_log_log_h
@@ -239,6 +239,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

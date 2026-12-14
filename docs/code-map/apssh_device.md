@@ -30,26 +30,32 @@ flowchart LR
     subgraph n_sg_apssh_identity["apssh_identity"]
         n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c16
     end
+    subgraph n_sg_apssh_local_ui["apssh_local_ui"]
+        n_include_ithaca_apssh_local_ui_local_service_h["local_service.h"]:::c18
+    end
+    subgraph n_sg_apssh_local_ui_tests["apssh_local_ui-tests"]
+        n_tests_apssh_local_ui_test_local_ui_cpp["test_local_ui.cpp"]:::c19
+    end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c18
+        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c20
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c20
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c20
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c22
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c24
-        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c24
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c26
+        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c26
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c35
+        n_include_ithaca_core_result_h["result.h"]:::c37
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_main_cpp["main.cpp"]:::c39
+        n_examples_apssh_main_cpp["main.cpp"]:::c41
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c46
-        n_include_ithaca_log_log_h["log.h"]:::c46
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c48
+        n_include_ithaca_log_log_h["log.h"]:::c48
     end
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_device_h
     n_include_ithaca_apssh_access_remote_access_h --> n_include_ithaca_apssh_device_device_h
@@ -61,6 +67,7 @@ flowchart LR
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_transport_transport_options_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_apssh_local_ui_local_service_h --> n_include_ithaca_apssh_device_device_h
     n_src_apssh_c_api_apssh_c_device_cpp --> n_include_ithaca_apssh_device_device_h
     n_src_apssh_c_api_device_handles_h --> n_include_ithaca_apssh_device_device_h
     n_src_apssh_device_device_cpp --> n_include_ithaca_apssh_connection_compat_h
@@ -70,6 +77,7 @@ flowchart LR
     n_src_apssh_device_device_cpp --> n_include_ithaca_apssh_transport_link_runner_h
     n_src_apssh_device_device_cpp --> n_include_ithaca_log_app_log_h
     n_tests_apssh_device_test_device_cpp --> n_include_ithaca_apssh_device_device_h
+    n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_device_device_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -152,6 +160,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

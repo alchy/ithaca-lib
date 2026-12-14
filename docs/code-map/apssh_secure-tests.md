@@ -6,14 +6,14 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_secure_tests["apssh_secure-tests"]
-        n_tests_apssh_secure_example_apssh_secure_cpp["<b>example_apssh_secure.cpp</b>"]:::c21
-        n_tests_apssh_secure_test_auth_frame_cpp["<b>test_auth_frame.cpp</b><br/>Scenario<br/>responderExpectation()<br/>encodeAuthFrame()"]:::c21
-        n_tests_apssh_secure_test_device_channel_cpp["<b>test_device_channel.cpp</b><br/>BrokenSigner<br/>sign()<br/>FakeDeviceList<br/>Scenario<br/>account()<br/>caseList()<br/>initiatorConfig()<br/>responderConfig()<br/>… +8"]:::c21
-        n_tests_apssh_secure_test_fingerprint_cpp["<b>test_fingerprint.cpp</b><br/>fingerprintFor()<br/>serviceKeyFingerprint()<br/>items()"]:::c21
-        n_tests_apssh_secure_test_frame_cpp["<b>test_frame.cpp</b><br/>cipherWithKey()<br/>FrameCipher()<br/>message()"]:::c21
-        n_tests_apssh_secure_test_noise_cpp["<b>test_noise.cpp</b><br/>Pair<br/>key()"]:::c21
-        n_tests_apssh_secure_test_relay_channel_cpp["<b>test_relay_channel.cpp</b><br/>Scenario<br/>open()<br/>ManualClient<br/>large()"]:::c21
-        n_tests_apssh_secure_test_secret_wrap_cpp["<b>test_secret_wrap.cpp</b><br/>Fixture<br/>randomWith()<br/>keysFor()"]:::c21
+        n_tests_apssh_secure_example_apssh_secure_cpp["<b>example_apssh_secure.cpp</b>"]:::c23
+        n_tests_apssh_secure_test_auth_frame_cpp["<b>test_auth_frame.cpp</b><br/>Scenario<br/>responderExpectation()<br/>encodeAuthFrame()"]:::c23
+        n_tests_apssh_secure_test_device_channel_cpp["<b>test_device_channel.cpp</b><br/>BrokenSigner<br/>sign()<br/>FakeDeviceList<br/>Scenario<br/>account()<br/>caseList()<br/>initiatorConfig()<br/>responderConfig()<br/>… +8"]:::c23
+        n_tests_apssh_secure_test_fingerprint_cpp["<b>test_fingerprint.cpp</b><br/>fingerprintFor()<br/>serviceKeyFingerprint()<br/>items()"]:::c23
+        n_tests_apssh_secure_test_frame_cpp["<b>test_frame.cpp</b><br/>cipherWithKey()<br/>FrameCipher()<br/>message()"]:::c23
+        n_tests_apssh_secure_test_noise_cpp["<b>test_noise.cpp</b><br/>Pair<br/>key()"]:::c23
+        n_tests_apssh_secure_test_relay_channel_cpp["<b>test_relay_channel.cpp</b><br/>Scenario<br/>open()<br/>ManualClient<br/>large()"]:::c23
+        n_tests_apssh_secure_test_secret_wrap_cpp["<b>test_secret_wrap.cpp</b><br/>Fixture<br/>randomWith()<br/>keysFor()"]:::c23
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
         n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c6
@@ -22,19 +22,19 @@ flowchart LR
         n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c16
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c20
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c20
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c20
-        n_include_ithaca_apssh_secure_frame_h["frame.h"]:::c20
-        n_include_ithaca_apssh_secure_noise_h["noise.h"]:::c20
-        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c20
-        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c20
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c20
+        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c22
+        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c22
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
+        n_include_ithaca_apssh_secure_frame_h["frame.h"]:::c22
+        n_include_ithaca_apssh_secure_noise_h["noise.h"]:::c22
+        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c22
+        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c22
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c22
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c37
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c37
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c37
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c39
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c39
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c39
     end
     n_tests_apssh_secure_example_apssh_secure_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
     n_tests_apssh_secure_example_apssh_secure_cpp --> n_include_ithaca_apssh_secure_relay_channel_h
@@ -148,6 +148,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

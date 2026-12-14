@@ -6,12 +6,12 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_osauth_tests["osauth-tests"]
-        n_tests_osauth_example_osauth_cpp["<b>example_osauth.cpp</b><br/>passwordIsValid()<br/>password()<br/>verifier()"]:::c58
-        n_tests_osauth_test_password_verifier_cpp["<b>test_password_verifier.cpp</b><br/>secret()<br/>crypto::SecretBytes()<br/>verifier()"]:::c58
+        n_tests_osauth_example_osauth_cpp["<b>example_osauth.cpp</b><br/>passwordIsValid()<br/>password()<br/>verifier()"]:::c60
+        n_tests_osauth_test_password_verifier_cpp["<b>test_password_verifier.cpp</b><br/>secret()<br/>crypto::SecretBytes()<br/>verifier()"]:::c60
     end
     subgraph n_sg_osauth["osauth"]
-        n_include_ithaca_osauth_password_verifier_h["password_verifier.h"]:::c57
-        n_include_ithaca_osauth_test_password_verifier_h["test_password_verifier.h"]:::c57
+        n_include_ithaca_osauth_password_verifier_h["password_verifier.h"]:::c59
+        n_include_ithaca_osauth_test_password_verifier_h["test_password_verifier.h"]:::c59
     end
     n_tests_osauth_example_osauth_cpp --> n_include_ithaca_osauth_password_verifier_h
     n_tests_osauth_example_osauth_cpp --> n_include_ithaca_osauth_test_password_verifier_h
@@ -99,6 +99,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

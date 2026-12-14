@@ -6,21 +6,21 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tools["tools"]
-        n_tools_apssh_apssh_cbor_py["<b>apssh_cbor.py</b><br/>CborError<br/>_head()<br/>encode()<br/>_Reader<br/>take()<br/>head()<br/>item()<br/>decode()"]:::c69
-        n_tools_apssh_apssh_cddl_py["<b>apssh_cddl.py</b><br/>CddlError<br/>_tokens()<br/>Schema<br/>_peek()<br/>_next()<br/>_expect()<br/>_type()<br/>_type1()<br/>… +5"]:::c69
-        n_tools_apssh_apssh_flows_py["<b>apssh_flows.py</b><br/>upper()<br/>log_entry()<br/>Flow<br/>connect()<br/>_message()<br/>request()<br/>result()<br/>error()<br/>… +32"]:::c69
-        n_tools_apssh_apssh_formats_py["<b>apssh_formats.py</b><br/>sha256()<br/>p256_private()<br/>p256_public_bytes()<br/>p256_load_public()<br/>ecdsa_sign()<br/>ecdsa_verify()<br/>fingerprint()<br/>fingerprint_display()<br/>… +28"]:::c69
-        n_tools_apssh_apssh_log_catalog_py["<b>apssh_log_catalog.py</b><br/>events()<br/>markdown_tables()"]:::c69
-        n_tools_apssh_apssh_noise_py["<b>apssh_noise.py</b><br/>x25519_public()<br/>x25519()<br/>hkdf2()<br/>nonce_bytes()<br/>CipherState<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>… +12"]:::c69
-        n_tools_apssh_generate_py["<b>generate.py</b><br/>seed()<br/>p256_seed_key()<br/>hexa()<br/>Device<br/>entry()<br/>info()<br/>describe()<br/>World<br/>… +36"]:::c69
-        n_tools_apssh_generate_event_catalog_py["<b>generate_event_catalog.py</b><br/>identifier()<br/>literal()<br/>render_header()<br/>render_table()<br/>main()"]:::c69
-        n_tools_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>resolve_references()<br/>… +13"]:::c69
+        n_tools_apssh_apssh_cbor_py["<b>apssh_cbor.py</b><br/>CborError<br/>_head()<br/>encode()<br/>_Reader<br/>take()<br/>head()<br/>item()<br/>decode()"]:::c71
+        n_tools_apssh_apssh_cddl_py["<b>apssh_cddl.py</b><br/>CddlError<br/>_tokens()<br/>Schema<br/>_peek()<br/>_next()<br/>_expect()<br/>_type()<br/>_type1()<br/>… +5"]:::c71
+        n_tools_apssh_apssh_flows_py["<b>apssh_flows.py</b><br/>upper()<br/>log_entry()<br/>Flow<br/>connect()<br/>_message()<br/>request()<br/>result()<br/>error()<br/>… +32"]:::c71
+        n_tools_apssh_apssh_formats_py["<b>apssh_formats.py</b><br/>sha256()<br/>p256_private()<br/>p256_public_bytes()<br/>p256_load_public()<br/>ecdsa_sign()<br/>ecdsa_verify()<br/>fingerprint()<br/>fingerprint_display()<br/>… +28"]:::c71
+        n_tools_apssh_apssh_log_catalog_py["<b>apssh_log_catalog.py</b><br/>events()<br/>markdown_tables()"]:::c71
+        n_tools_apssh_apssh_noise_py["<b>apssh_noise.py</b><br/>x25519_public()<br/>x25519()<br/>hkdf2()<br/>nonce_bytes()<br/>CipherState<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>… +12"]:::c71
+        n_tools_apssh_generate_py["<b>generate.py</b><br/>seed()<br/>p256_seed_key()<br/>hexa()<br/>Device<br/>entry()<br/>info()<br/>describe()<br/>World<br/>… +36"]:::c71
+        n_tools_apssh_generate_event_catalog_py["<b>generate_event_catalog.py</b><br/>identifier()<br/>literal()<br/>render_header()<br/>render_table()<br/>main()"]:::c71
+        n_tools_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>resolve_references()<br/>… +13"]:::c71
     end
     subgraph n_sg_tools_tests["tools/tests"]
-        n_tools_tests_test_codemap_py["test_codemap.py"]:::c70
+        n_tools_tests_test_codemap_py["test_codemap.py"]:::c72
     end
     subgraph n_sg_wrappers["wrappers"]
-        n_orchestrator_run_sh["orchestrator-run.sh"]:::c81
+        n_orchestrator_run_sh["orchestrator-run.sh"]:::c83
     end
     n_orchestrator_run_sh --> n_tools_codemap_py
     n_tools_apssh_apssh_cddl_py --> n_tools_apssh_apssh_cbor_py
@@ -117,6 +117,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -273,11 +273,11 @@ class AccessFlow(unittest.TestCase):
         # Bez hesla (vstup hned konci) a bez povoleni: 255.
         output, errors = self.finish(self.program("mac", "exec", "PC-pracovna", "--", COMMAND), 255)
         self.assertEqual(output, b"")
-        self.assertIn("heslo", errors)
+        self.assertIn("password", errors)
         # Spatne heslo a pak spravne v jednom spojeni.
         output, errors = self.finish(self.program("mac", "exec", "PC-pracovna", "--", COMMAND,
                                                   keyboard=WRONG_PASSWORD + "\n" + TEST_PASSWORD + "\n"), 3)
-        self.assertIn("Heslo nesouhlasi", errors)
+        self.assertIn("The password does not match", errors)
         # Spatne pouziti a nezname zarizeni.
         self.finish(self.program("mac", "exec", "PC-pracovna"), 2)
         self.finish(self.program("mac", "exec", "Neznamy", "--", COMMAND), 255)
@@ -304,7 +304,7 @@ class AccessFlow(unittest.TestCase):
         self.assertEqual(self.reason(lambda: mac.exec(pc_id, COMMAND)), ("VerificationFailed", "password_required"))
         listener.kill()
         output, _ = self.finish(listener, listener.wait())
-        self.assertIn("Vzdalene prikazy jsou POVOLENE", output.decode("utf-8", "replace"))
+        self.assertIn("Remote commands are ALLOWED", output.decode("utf-8", "replace"))
 
 
 if __name__ == "__main__":

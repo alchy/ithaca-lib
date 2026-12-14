@@ -18,13 +18,13 @@ flowchart LR
         n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c16
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c20
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c20
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c20
+        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c22
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c22
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c37
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c37
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c39
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c39
     end
     n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_identity_device_list_keeper_h
@@ -121,6 +121,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

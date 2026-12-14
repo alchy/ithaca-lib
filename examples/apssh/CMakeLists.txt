@@ -2,7 +2,11 @@
 # (profil na disku, registrace, pridani zarizeni, seznam, spojeni s merenim, naslouchani).
 # Program vznikne v build/examples/apssh/. Jen s ITHACA_LIB_WITH_APSSH. Pouziti: main.cpp, docs/api/apssh_device.md.
 if(ITHACA_LIB_WITH_APSSH)
-    ithaca_add_executable(apssh SOURCES main.cpp DEPS ithaca::apssh_device)
+    # apssh_local_ui = prikaz `apssh gui` (stranka je vlozena v programu, zadny soubor vedle nej).
+    ithaca_add_executable(apssh SOURCES main.cpp DEPS ithaca::apssh_device ithaca::apssh_local_ui)
+    if(WIN32)
+        target_link_libraries(apssh PRIVATE shell32)   # ShellExecuteW (otevreni prohlizece)
+    endif()
     if(ITHACA_LIB_WITH_APSSH_SSH)
         # Prikazy exec a listen --allow-exec (SSH nad relaci). libssh je staticky uvnitr programu
         # (jeden soubor, zadna dalsi knihovna vedle nej).

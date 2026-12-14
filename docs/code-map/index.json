@@ -97,6 +97,16 @@
       "file": "apssh_identity-tests.md"
     },
     {
+      "name": "apssh_local_ui",
+      "title": "apssh_local_ui",
+      "file": "apssh_local_ui.md"
+    },
+    {
+      "name": "apssh_local_ui-tests",
+      "title": "apssh_local_ui-tests",
+      "file": "apssh_local_ui-tests.md"
+    },
+    {
       "name": "apssh_profile",
       "title": "apssh_profile",
       "file": "apssh_profile.md"

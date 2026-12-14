@@ -1,6 +1,6 @@
 // @component apssh_local_ui
 // @purpose   Maly server HTTP/1.1 jen pro smycku 127.0.0.1: prisny rozbor pozadavku s mezemi (HttpRequestParser, bez I/O), odpovedi, proud udalosti (EventStream) a vlakno na spojeni (HttpServer).
-// @depends   core, net
+// @depends   core
 // @thread    any
 //
 // Server mistniho rozhrani programu `apssh gui`. Neni to obecny webovy server: nasloucha VZDY jen

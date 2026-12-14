@@ -13,15 +13,15 @@ flowchart LR
         n_include_ithaca_apssh_codec_text_h["text.h"]:::c6
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c37
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c37
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c39
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c39
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c44
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c44
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c46
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c46
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c46
+        n_include_ithaca_log_log_h["log.h"]:::c48
     end
     n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_apssh_codec_text_h
     n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_crypto_secret_bytes_h
@@ -111,6 +111,8 @@ flowchart LR
     classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

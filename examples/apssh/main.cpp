@@ -1,6 +1,6 @@
 // @component examples
-// @purpose   Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim, naslouchani (echo) a prikaz na jinem zarizeni (exec).
-// @depends   core, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access
+// @purpose   Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim, naslouchani (echo), prikaz na jinem zarizeni (exec) a webove rozhrani (gui).
+// @depends   core, util, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access, apssh_local_ui
 // @thread    main
 //
 // Pouziti:
@@ -21,6 +21,9 @@
 //   listen --allow-exec            navic prijima vzdalene prikazy (apssh exec); bez volby je odmita
 //   exec <zarizeni> -- <prikaz>    vykona prikaz na zarizeni uctu (protejsek: apssh listen --allow-exec);
 //                                  vystup prikazu jde na stdout / stderr, navratovy kod je kod prikazu
+//   gui [--port N] [--no-browser] [--no-connect]
+//                                  webove rozhrani: mistni sluzba na 127.0.0.1, vypise odkaz s tokenem
+//                                  sezeni a otevre vychozi prohlizec; konec Ctrl+C
 //   reset-account                  smaze ucet z profilu (identita zarizeni zustava; pta se na potvrzeni)
 //   forget-service-key             zapomene pripnuty klic sluzby relay (jen profil bez uctu)
 //
@@ -29,12 +32,20 @@
 //   --relay <jmeno>      adresa relay, napr. relay.example.org nebo relay.example.org:8443; ulozi se do profilu
 //   --realm <realm>      realm (vychozi "apssh"); ulozi se do profilu
 //   --name <jmeno>       jmeno tohoto zarizeni (jen dokud nema ucet); ulozi se do profilu
+//   --lang <en|cs>       jazyk textu programu i rozhrani gui; ulozi se do profilu
 //   --timeout <s>        mez jednoho kroku se siti (vychozi 30)
 //   --wait <s>           jak dlouho approve / listen cekaji na zadost (vychozi: approve 600, listen bez meze)
 //   --once               listen: skonci po prvni relaci
 //   --yes                revoke / reset-account: neptat se na potvrzeni
 //   --allow-exec         listen: povoli vzdalene prikazy (vychozi: zakazano)
 //   --end-access         exec: po prikazu zrusi na cili povoleni tohoto zarizeni (priste znovu heslo)
+//   --port <N>           gui: port rozhrani (vychozi 0 = vybere system); naslouchani je vzdy jen 127.0.0.1
+//   --no-browser         gui: neotevirat prohlizec
+//   --no-connect         gui: po startu se nepripojovat k relay
+//
+// Jazyk: texty programu jsou anglicky; cestina volbou. Plati prvni, co je zadano: --lang (a ulozi
+// se do profilu), promenna prostredi APSSH_LANGUAGE, nastaveni profilu "language", jinak anglictina.
+// Stroji ctene vystupy (navratove kody, jmena stavu jako "registered") se jazykem nemeni.
 //
 // <zarizeni> = jmeno zarizeni ze seznamu, nebo zacatek jeho device_id (aspon 6 znaku hex).
 // Kody z telefonu a potvrzeni se ctou ze standardniho vstupu - nikdy z argumentu - a nikam se
@@ -48,29 +59,41 @@
 // vstup klavesnice, jako prvni radek standardniho vstupu) - nikdy z argumentu ani z promenne
 // prostredi - a nikam se neuklada. Tri spatna hesla = 15 minut blokace. Navratovy kod exec:
 // kod prikazu na cili; 255 = prikaz se nevykonal (spojeni, heslo, zakaz na cili); 2 = spatne argumenty.
+// gui: rozhrani ovlada zarizeni - odkaz nese token sezeni (jen ve fragmentu #token=, prohlizec ho
+// serveru neposila); bez tokenu API nic nevykona. Spousteni prikazu z mych zarizeni je po startu
+// vypnute a zapina se v rozhrani (jen v pameti, restart ho vypne).
 // Jen pro testy: promenna APSSH_TEST_ROOT_FILE = soubor s korenovym certifikatem, kteremu se veri
-// misto uloziste systemu (program na to upozorni na chybovem vystupu).
+// misto uloziste systemu; APSSH_TEST_ACCESS_PASSWORD (jen gui) = hesla prikazu z mych zarizeni
+// overuje testovaci overovac knihovny, ne system. Program na obe upozorni na chybovem vystupu.
 #include <ithaca/apssh/device/device.h>
 #include <ithaca/apssh/identity/device_list.h>
+#include <ithaca/apssh/local_ui/local_service.h>
+#include <ithaca/apssh/local_ui/local_ui.h>
 #include <ithaca/apssh/secure/fingerprint.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/crypto/tls.h>
+#include <ithaca/util/i18n.h>
 #if defined(ITHACA_APSSH_WITH_SSH)
 #  include <ithaca/apssh/access/remote_access.h>
 #endif
 
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -78,9 +101,13 @@
 #  include <fcntl.h>
 #  include <io.h>
 #  include <windows.h>
+#  include <shellapi.h>
 #else
+#  include <spawn.h>
+#  include <sys/wait.h>
 #  include <termios.h>
 #  include <unistd.h>
+extern char** environ;
 #endif
 
 using namespace ithaca;
@@ -102,18 +129,243 @@ constexpr size_t kSendChunk = 64 * 1024;
 
 using Clock = std::chrono::steady_clock;
 
+// ---- Jazyk -------------------------------------------------------------------------------------------
+
+// Text pro uzivatele: anglictina je klic (util::i18n), cestinu vrati tr() po setLang(Cz).
+const char* T(const char* en) { return util::i18n::tr(en); }
+
+// Ceske texty programu. Klic musi byt PRESNE anglicky text z kodu (vcetne \n a %s); chybejici
+// preklad zustane anglicky.
+constexpr std::pair<const char*, const char*> kCzech[] = {
+    {"error: %s\n", "chyba: %s\n"},
+    {"error: %s: %s\n", "chyba: %s: %s\n"},
+    {"usage: apssh [--profile <folder>] [--relay <name>] [--realm <realm>] [--name <name>] [--lang en|cs]\n"
+     "             [--timeout <s>] [--wait <s>] <command> [arguments]\n"
+     "commands:\n"
+     "  status                          profile, account and connection state\n"
+     "  register <e-mail>               create an account (first device)\n"
+     "  device-add <e-mail>             add this device to an account\n"
+     "  approve                         approve the request of another device\n"
+     "  devices                         devices of the account\n"
+     "  rename <device> <name>          new name of a device\n"
+     "  revoke <device> [--yes]         revoke a device from the account\n"
+     "  connect <device> --size N | --send <file> | --echo\n"
+     "  listen [--once] [--allow-exec]  accept sessions and send data back (echo); with --allow-exec also commands\n"
+     "  exec <device> [--end-access] -- <command>   run a command on a device of the account\n"
+     "  gui [--port N] [--no-browser] [--no-connect]   web interface on 127.0.0.1 (opens the browser)\n"
+     "  reset-account [--yes]           delete the account from the profile\n"
+     "  forget-service-key              forget the pinned service key of the relay\n",
+     "použití: apssh [--profile <složka>] [--relay <jméno>] [--realm <realm>] [--name <jméno>] [--lang en|cs]\n"
+     "               [--timeout <s>] [--wait <s>] <příkaz> [argumenty]\n"
+     "příkazy:\n"
+     "  status                          profil, účet a stav spojení\n"
+     "  register <e-mail>               založí účet (první zařízení)\n"
+     "  device-add <e-mail>             přidá toto zařízení k účtu\n"
+     "  approve                         schválí žádost jiného zařízení\n"
+     "  devices                         zařízení účtu\n"
+     "  rename <zařízení> <jméno>       nové jméno zařízení\n"
+     "  revoke <zařízení> [--yes]       odvolá zařízení z účtu\n"
+     "  connect <zařízení> --size N | --send <soubor> | --echo\n"
+     "  listen [--once] [--allow-exec]  přijímá relace a vrací data (echo); s --allow-exec i příkazy\n"
+     "  exec <zařízení> [--end-access] -- <příkaz>   vykoná příkaz na zařízení účtu\n"
+     "  gui [--port N] [--no-browser] [--no-connect]   webové rozhraní na 127.0.0.1 (otevře prohlížeč)\n"
+     "  reset-account [--yes]           smaže účet z profilu\n"
+     "  forget-service-key              zapomene připnutý klíč služby relay\n"},
+    {"wrong option or its value: %s", "špatná volba nebo její hodnota: %s"},
+    {"unknown command: %s", "neznámý příkaz: %s"},
+    {"--lang must be en or cs", "--lang musí být en nebo cs"},
+    {"WARNING: APSSH_TEST_ROOT_FILE - the relay certificate is verified with a test root, not the system store\n",
+     "POZOR: APSSH_TEST_ROOT_FILE – certifikát relay se ověřuje testovacím kořenem, ne úložištěm systému\n"},
+    {"the profile cannot be opened", "profil nejde otevřít"},
+    {"the profile is open in another process (is apssh already running on the same folder?)",
+     "profil má otevřený jiný proces (běží už apssh nad stejnou složkou?)"},
+    {"option --%s", "volba --%s"},
+    {"error: the relay did not prove itself with the expected key or certificate - the connection was refused\n",
+     "chyba: relay se neprokázal očekávaným klíčem nebo certifikátem – spojení bylo odmítnuto\n"},
+    {"connection to the relay", "spojení s relay"},
+    {"error: timed out\n", "chyba: vypršel čas\n"},
+    {"error: the relay refused operation %s: %s", "chyba: relay odmítl operaci %s: %s"},
+    {" (try again in %u s)", " (zkuste znovu za %u s)"},
+    {"error: the change cannot be stored in the profile (%s): %s\n", "chyba: změnu nejde uložit do profilu (%s): %s\n"},
+    {"the relay does not know this device in the account (it was revoked or the account was created again)\n",
+     "relay toto zařízení v účtu nezná (bylo odvoláno nebo byl účet založen znovu)\n"},
+    {"error: the connection to the relay ended (%s)\n", "chyba: spojení s relay skončilo (%s)\n"},
+    {"error: device '%s' is not in the account (see apssh devices)\n", "chyba: zařízení '%s' v účtu není (viz apssh devices)\n"},
+    {"error: prefix '%s' matches more devices\n", "chyba: začátek '%s' odpovídá více zařízením\n"},
+    {"error: this device has no account (apssh register or apssh device-add)\n",
+     "chyba: toto zařízení nemá účet (apssh register nebo apssh device-add)\n"},
+    {"  (this device)", "  (toto zařízení)"},
+    {"connecting", "navazuje se"},
+    {"open", "otevřené"},
+    {"waiting for the next attempt", "čeká na další pokus"},
+    {"stopped", "zastavené"},
+    {"profile:       %s\n", "profil:        %s\n"},
+    {"version:       %s\n", "verze:         %s\n"},
+    {"device:        %s (%s, %s)\n", "zařízení:      %s (%s, %s)\n"},
+    {"device_id:     %s\n", "device_id:     %s\n"},
+    {"keys:          %s\n", "klíče:         %s\n"},
+    {"relay:         %s (realm %s)\n", "relay:         %s (realm %s)\n"},
+    {"(not set)", "(nezadán)"},
+    {"service key:   pinned for %s, fingerprint:\n", "klíč služby:   připnutý pro %s, otisk:\n"},
+    {"service key:   not pinned yet\n", "klíč služby:   zatím nepřipnutý\n"},
+    {"account:       %s", "účet:          %s"},
+    {" (%s, list version %u, devices %zu)", " (%s, seznam verze %u, zařízení %zu)"},
+    {"account fingerprint:\n", "otisk účtu:\n"},
+    {"connection:    %s, the relay %s\n", "spojení:       %s, relay %s\n"},
+    {"knows this device as a member of the account", "zná toto zařízení jako člena účtu"},
+    {"does not know this device (unregistered)", "toto zařízení nezná (neregistrované)"},
+    {"in progress:   %s\n", "rozpracováno:  %s\n"},
+    {"Code from the phone (6 digits): ", "Kód z telefonu (6 číslic): "},
+    {"error: this device already has an account (apssh status)\n", "chyba: toto zařízení už účet má (apssh status)\n"},
+    {"error: no code was entered, registration cancelled\n", "chyba: kód nebyl zadán, registrace zrušena\n"},
+    {"code from the phone", "kód z telefonu"},
+    {"Registration is already running: confirm the link in the e-mail.\n", "Registrace už běží: potvrďte odkaz v e-mailu.\n"},
+    {"Registration is already running: the e-mail is confirmed.\n", "Registrace už běží: e-mail je potvrzený.\n"},
+    {"registration", "registrace"},
+    {"An e-mail with a link was sent to the address. Registration code: %s\n"
+     "The page from the e-mail must show the same code. Waiting for the e-mail to be confirmed...\n",
+     "Na zadanou adresu odešel e-mail s odkazem. Kód registrace: %s\n"
+     "Stránka z e-mailu musí ukázat stejný kód. Čekám na potvrzení e-mailu…\n"},
+    {"The e-mail is confirmed. Add the account to the authenticator app in your phone (QR code on the page).\n",
+     "E-mail je potvrzený. Přidejte účet do aplikace v telefonu (kód QR na stránce).\n"},
+    {"The code did not pass (%s). Try again.\n", "Kód neprošel (%s). Zkuste to znovu.\n"},
+    {"Account created: %s\nAccount fingerprint (compared when another device is added):\n",
+     "Účet je založen: %s\nOtisk účtu (porovnává se při přidání dalšího zařízení):\n"},
+    {"error: registration ended without an account (%s)\n", "chyba: registrace skončila bez účtu (%s)\n"},
+    {"error: no code was entered\n", "chyba: kód nebyl zadán\n"},
+    {"Pairing code - must be the same on the approving computer (apssh approve):\n",
+     "Párovací kód – musí být stejný na schvalujícím počítači (apssh approve):\n"},
+    {"Does the code match on both devices? [y/N]: ", "Souhlasí kód na obou zařízeních? [a/N]: "},
+    {"confirmation of the pairing code", "potvrzení párovacího kódu"},
+    {"Waiting for approval on a computer of the account...\n", "Čekám na schválení na počítači účtu…\n"},
+    {"Adding cancelled: the pairing code was not confirmed.\n", "Přidání zrušeno: párovací kód nebyl potvrzen.\n"},
+    {"Adding is already running.\n", "Přidání už běží.\n"},
+    {"adding the device", "přidání zařízení"},
+    {"The request is at the relay. On a computer of the account run: apssh approve\n",
+     "Žádost je u relay. Na počítači účtu spusťte: apssh approve\n"},
+    {"This device is in the account %s. Account fingerprint:\n", "Zařízení je v účtu %s. Otisk účtu:\n"},
+    {"error: adding ended without a result (%s)\n", "chyba: přidání skončilo bez výsledku (%s)\n"},
+    {"Waiting for a request to add a device...\n", "Čekám na žádost o přidání zařízení…\n"},
+    {"Device '%s' (%s) from address %s asks to be added to the account.\n", "Zařízení '%s' (%s) z adresy %s žádá o přidání do účtu.\n"},
+    {"WARNING: it replaces the device of the same name (%s).\n", "POZOR: nahradí zařízení stejného jména (%s).\n"},
+    {"Pairing code - must be the same on the new device:\n", "Párovací kód – musí být stejný na novém zařízení:\n"},
+    {"Does the code match and do you want to add the device? [y/N]: ", "Souhlasí kód a chcete zařízení přidat? [a/N]: "},
+    {"decision on the request", "rozhodnutí o žádosti"},
+    {"The request was handled elsewhere in the meantime (%s).\n", "Žádost byla mezitím vyřízena jinde (%s).\n"},
+    {"The device has been added to the account.\n", "Zařízení bylo přidáno do účtu.\n"},
+    {"The request was rejected.\n", "Žádost byla odmítnuta.\n"},
+    {"Devices of the account according to the profile (without a connection to the relay):\n",
+     "Zařízení účtu podle profilu (bez spojení s relay):\n"},
+    {"Account %s, list version %u:\n", "Účet %s, seznam verze %u:\n"},
+    {"revoke <device>", "revoke <zařízení>"},
+    {"rename <device> <new name>", "rename <zařízení> <nové jméno>"},
+    {"Device '%s' (%s) will lose access to the account.\n", "Zařízení '%s' (%s) přijde o přístup k účtu.\n"},
+    {"Really revoke? [y/N]: ", "Opravdu odvolat? [a/N]: "},
+    {"Revocation cancelled.\n", "Odvolání zrušeno.\n"},
+    {"revocation", "odvolání"},
+    {"renaming", "přejmenování"},
+    {"Device '%s' has been revoked (list version %u).\n", "Zařízení '%s' bylo odvoláno (seznam verze %u).\n"},
+    {"Device '%s' has a new name (list version %u).\n", "Zařízení '%s' má nové jméno (seznam verze %u).\n"},
+    {"connect <device> --size N | --send <file> | --echo", "connect <zařízení> --size N | --send <soubor> | --echo"},
+    {"error: file '%s' cannot be read\n", "chyba: soubor '%s' nejde číst\n"},
+    {"connection to the device", "spojení se zařízením"},
+    {"verification of the peer", "ověření protějšku"},
+    {"The session with '%s' is open (peer verified, %.2f s).\n", "Relace s '%s' je otevřená (protějšek ověřen, %.2f s).\n"},
+    {"sending", "odeslání"},
+    {"error: the peer did not answer\n", "chyba: protějšek neodpověděl\n"},
+    {"error: %zu of %zu B came back%s\n", "chyba: vrátilo se %zu z %zu B%s\n"},
+    {", the data differ", ", data se liší"},
+    {"Sent and received back %zu B, the data match. Time %.2f s, %.2f MiB/s in each direction.\n",
+     "Odesláno a přijato zpět %zu B, data souhlasí. Čas %.2f s, %.2f MiB/s každým směrem.\n"},
+    {"The session from '%s' did not open: %s\n", "Relace od '%s' se neotevřela: %s\n"},
+    {"The session from '%s' ended: returned %llu B.\n", "Relace od '%s' skončila: vráceno %llu B.\n"},
+    {"Listening as '%s'. Quit: Ctrl+C.\n", "Naslouchám jako '%s'. Ukončení: Ctrl+C.\n"},
+    {"remote access service", "služba vzdáleného přístupu"},
+    {"Remote commands are ALLOWED: they run under the account '%s'; a calling device enters the password of this account the first time.\n",
+     "Vzdálené příkazy jsou POVOLENÉ: vykonávají se pod účtem '%s'; volající zařízení zadá poprvé heslo tohoto účtu.\n"},
+    {"SSH host key: %s\n", "Klíč hostitele SSH: %s\n"},
+    {"WARNING: the account password cannot be verified on this system (verifier '%s') - remote commands will be refused\n",
+     "POZOR: heslo účtu na tomto systému nejde ověřit (ověřovač '%s') – vzdálené příkazy budou odmítnuty\n"},
+    {"error: this program is built without SSH (ITHACA_LIB_WITH_APSSH_SSH) - it cannot run remote commands\n",
+     "chyba: tento program je sestaven bez SSH (ITHACA_LIB_WITH_APSSH_SSH) – vzdálené příkazy neumí\n"},
+    {"error: no session came\n", "chyba: žádná relace nepřišla\n"},
+    {"Incoming session from '%s' (%s).\n", "Příchozí relace od '%s' (%s).\n"},
+    {"error: the remote access session cannot be served: %s\n", "chyba: relaci vzdáleného přístupu nejde obsloužit: %s\n"},
+    {"Remote command refused (listen runs without --allow-exec).\n", "Vzdálený příkaz odmítnut (listen běží bez --allow-exec).\n"},
+    {"Remote access session refused.\n", "Relace vzdáleného přístupu odmítnuta.\n"},
+    {"error: the session cannot be accepted: %s\n", "chyba: relaci nejde přijmout: %s\n"},
+    {"Connection to the relay: %s (%s)\n", "Spojení s relay: %s (%s)\n"},
+    {"exec <device> [--end-access] -- <command>", "exec <zařízení> [--end-access] -- <příkaz>"},
+    {"The password does not match.\n", "Heslo nesouhlasí.\n"},
+    {"error: device '%s' does not allow remote commands (on the target: apssh listen --allow-exec)\n",
+     "chyba: zařízení '%s' vzdálené příkazy nepovoluje (na cíli: apssh listen --allow-exec)\n"},
+    {"error: the target wants the account password and none was entered\n", "chyba: cíl chce heslo účtu a žádné nebylo zadáno\n"},
+    {"error: the password does not match\n", "chyba: heslo nesouhlasí\n"},
+    {"error: too many wrong passwords - this device is blocked on the target for %s more s\n",
+     "chyba: příliš mnoho špatných hesel – toto zařízení je na cíli blokováno ještě %s s\n"},
+    {"error: the target cannot verify the account password (the password verifier of the operating system is missing)\n",
+     "chyba: cíl neumí ověřit heslo účtu (chybí ověřovač hesla operačního systému)\n"},
+    {"error: the target did not prove itself in SSH with the key that sent the verified session - the connection was refused\n",
+     "chyba: cíl se v SSH neprokázal klíčem, který poslal ověřenou relaci – spojení bylo odmítnuto\n"},
+    {"error: connection to device '%s': %s\n", "chyba: spojení se zařízením '%s': %s\n"},
+    {"error: the access grant on the target could not be ended: %s\n", "chyba: povolení na cíli se nepodařilo zrušit: %s\n"},
+    {"error: command on device '%s': %s\n", "chyba: příkaz na zařízení '%s': %s\n"},
+    {"error: the target did not send the exit status of the command%s%s\n", "chyba: cíl neposlal návratový kód příkazu%s%s\n"},
+    {" - signal ", " – signál "},
+    {"The profile has no account.\n", "Profil žádný účet nemá.\n"},
+    {"The profile will lose the account (user key and device list); the other devices of the account will keep it in their list.\n",
+     "Profil přijde o účet (uživatelský klíč a seznam zařízení); ostatní zařízení účtu ho budou dál vést v seznamu.\n"},
+    {"Really delete the account from the profile? [y/N]: ", "Opravdu smazat účet z profilu? [a/N]: "},
+    {"deleting the account", "smazání účtu"},
+    {"The account has been deleted from the profile.\n", "Účet je z profilu smazán.\n"},
+    {"service key", "klíč služby"},
+    {"The pinned service key is forgotten; the next connection pins the key the relay shows.\n",
+     "Připnutý klíč služby je zapomenut; příští spojení připne klíč, který relay ukáže.\n"},
+    {"WARNING: APSSH_TEST_ACCESS_PASSWORD - passwords of commands from my devices are verified by a TEST verifier, not the system (tests only)\n",
+     "varování: APSSH_TEST_ACCESS_PASSWORD – hesla příkazů z mých zařízení ověřuje TESTOVACÍ ověřovač, ne systém (jen pro testy)\n"},
+    {"the interface service", "služba rozhraní"},
+    {"the interface cannot start", "rozhraní nejde spustit"},
+    {"apssh: profile %s\n", "apssh: profil %s\n"},
+    {"apssh: interface running at %s\n", "apssh: rozhraní běží na %s\n"},
+    {"apssh: the link carries the session token - do not share it. Quit: Ctrl+C.\n",
+     "apssh: odkaz nese token sezení – nesdílej ho. Konec: Ctrl+C.\n"},
+    {"warning: the browser could not be opened - open the link yourself\n", "varování: prohlížeč nejde otevřít – otevři odkaz sám\n"},
+    {"apssh: end\n", "apssh: konec\n"},
+};
+
+void registerCzech() {
+    for (const auto& [en, cs] : kCzech) util::i18n::add(en, cs);
+}
+
+// Jazyk podle klice ("en" | "cs"); jiny klic nic nemeni.
+void useLanguage(const std::string& key) {
+    if (key == "cs") util::i18n::setLang(util::i18n::Lang::Cz);
+    else if (key == "en") util::i18n::setLang(util::i18n::Lang::En);
+}
+
+std::string environmentValue(const char* name) {
+    const char* value = std::getenv(name);   // NOLINT(concurrency-mt-unsafe)
+    return value == nullptr ? std::string() : std::string(value);
+}
+
+// ---- Argumenty ---------------------------------------------------------------------------------------
+
 struct Arguments {
     std::string              profile;
     std::string              relay;
     std::string              realm;
     std::string              name;
+    std::string              language;         // --lang; prazdne = nezadano
     int                      timeout_s = 30;
     int                      wait_s = -1;      // -1 = vychozi podle prikazu
+    int                      port = 0;         // gui
     bool                     once = false;
     bool                     yes = false;
     bool                     echo = false;
     bool                     allow_exec = false;
     bool                     end_access = false;
+    bool                     no_browser = false;
+    bool                     no_connect = false;
     std::string              remote_command;   // exec: vse za "--"
     std::string              send_file;
     long long                size = -1;
@@ -121,25 +373,36 @@ struct Arguments {
     std::vector<std::string> positional;
 };
 
-int usage(const char* problem = nullptr) {
-    if (problem != nullptr) std::fprintf(stderr, "chyba: %s\n", problem);
-    std::fprintf(stderr,
-                 "pouziti: apssh [--profile <slozka>] [--relay <jmeno>] [--realm <realm>] [--name <jmeno>]\n"
-                 "              [--timeout <s>] [--wait <s>] <prikaz> [argumenty]\n"
-                 "prikazy:\n"
-                 "  status                          profil, ucet a stav spojeni\n"
-                 "  register <e-mail>               zalozi ucet (prvni zarizeni)\n"
-                 "  device-add <e-mail>             prida toto zarizeni k uctu\n"
-                 "  approve                         schvali zadost jineho zarizeni\n"
-                 "  devices                         zarizeni uctu\n"
-                 "  rename <zarizeni> <jmeno>       nove jmeno zarizeni\n"
-                 "  revoke <zarizeni> [--yes]       odvola zarizeni z uctu\n"
-                 "  connect <zarizeni> --size N | --send <soubor> | --echo\n"
-                 "  listen [--once] [--allow-exec]  prijima relace a vraci data (echo); s --allow-exec i prikazy\n"
-                 "  exec <zarizeni> [--end-access] -- <prikaz>   vykona prikaz na zarizeni uctu\n"
-                 "  reset-account [--yes]           smaze ucet z profilu\n"
-                 "  forget-service-key              zapomene pripnuty klic sluzby relay\n");
+int usage(const std::string& problem = std::string()) {
+    if (!problem.empty()) std::fprintf(stderr, T("error: %s\n"), problem.c_str());
+    std::fprintf(stderr, "%s",
+                 T("usage: apssh [--profile <folder>] [--relay <name>] [--realm <realm>] [--name <name>] [--lang en|cs]\n"
+                   "             [--timeout <s>] [--wait <s>] <command> [arguments]\n"
+                   "commands:\n"
+                   "  status                          profile, account and connection state\n"
+                   "  register <e-mail>               create an account (first device)\n"
+                   "  device-add <e-mail>             add this device to an account\n"
+                   "  approve                         approve the request of another device\n"
+                   "  devices                         devices of the account\n"
+                   "  rename <device> <name>          new name of a device\n"
+                   "  revoke <device> [--yes]         revoke a device from the account\n"
+                   "  connect <device> --size N | --send <file> | --echo\n"
+                   "  listen [--once] [--allow-exec]  accept sessions and send data back (echo); with --allow-exec also commands\n"
+                   "  exec <device> [--end-access] -- <command>   run a command on a device of the account\n"
+                   "  gui [--port N] [--no-browser] [--no-connect]   web interface on 127.0.0.1 (opens the browser)\n"
+                   "  reset-account [--yes]           delete the account from the profile\n"
+                   "  forget-service-key              forget the pinned service key of the relay\n"));
     return kExitUsage;
+}
+
+// Text se jednim %s (preklad + hodnota).
+std::string formatted(const char* format, const std::string& value) {
+    const int size = std::snprintf(nullptr, 0, format, value.c_str());
+    if (size <= 0) return format;
+    std::string out(static_cast<size_t>(size) + 1, '\0');
+    std::snprintf(out.data(), out.size(), format, value.c_str());
+    out.resize(static_cast<size_t>(size));
+    return out;
 }
 
 bool parseNumber(const std::string& text, long long& out) {
@@ -180,20 +443,24 @@ bool parseArguments(int argc, char** argv, Arguments& out) {
         else if (argument == "--relay") ok = value(out.relay);
         else if (argument == "--realm") ok = value(out.realm);
         else if (argument == "--name") ok = value(out.name);
+        else if (argument == "--lang") ok = value(out.language) && (out.language == "en" || out.language == "cs");
         else if (argument == "--send") ok = value(out.send_file);
         else if (argument == "--timeout") { ok = number(parsed) && parsed > 0 && parsed <= 86400; out.timeout_s = static_cast<int>(parsed); }
         else if (argument == "--wait") { ok = number(parsed) && parsed <= 86400 * 30; out.wait_s = static_cast<int>(parsed); }
         else if (argument == "--size") { ok = number(parsed) && parsed > 0; out.size = parsed; }
+        else if (argument == "--port") { ok = number(parsed) && parsed <= 65535; out.port = static_cast<int>(parsed); }
         else if (argument == "--once") out.once = true;
         else if (argument == "--yes") out.yes = true;
         else if (argument == "--echo") out.echo = true;
         else if (argument == "--allow-exec") out.allow_exec = true;
         else if (argument == "--end-access") out.end_access = true;
+        else if (argument == "--no-browser") out.no_browser = true;
+        else if (argument == "--no-connect") out.no_connect = true;
         else if (argument.rfind("--", 0) == 0) ok = false;
         else if (out.command.empty()) out.command = argument;
         else out.positional.push_back(argument);
         if (!ok) {
-            usage(("spatna volba nebo jeji hodnota: " + argument).c_str());
+            usage(formatted(T("wrong option or its value: %s"), argument));
             return false;
         }
     }
@@ -266,9 +533,11 @@ std::optional<crypto::SecretBytes> readPassword(const std::string& prompt) {
     return password;
 }
 
+// Odpoved ano: y / yes / a / ano (v obou jazycich).
 bool confirm(const char* question) {
     const std::optional<std::string> answer = readLine(question);
-    return answer.has_value() && (*answer == "a" || *answer == "A" || *answer == "ano" || *answer == "y" || *answer == "yes");
+    return answer.has_value() &&
+           (*answer == "y" || *answer == "Y" || *answer == "yes" || *answer == "a" || *answer == "A" || *answer == "ano");
 }
 
 // ---- Vypis -------------------------------------------------------------------------------------------
@@ -297,29 +566,57 @@ void printCode(const secure::Fingerprint& code) {
     }
 }
 
-int exitCodeOf(const Status& status, int fallback) {
-    switch (status.code) {
-        case ErrorCode::Timeout: return kExitTimeout;
-        case ErrorCode::Busy:
-        case ErrorCode::Format:
-        case ErrorCode::Unsupported: return fallback;
-        default: return fallback;
-    }
-}
+int exitCodeOf(const Status& status, int fallback) { return status.code == ErrorCode::Timeout ? kExitTimeout : fallback; }
 
-int report(const char* what, const Status& status, int exit_code) {
-    std::fprintf(stderr, "chyba: %s: %s\n", what, errorText(status).c_str());
+// Chyba operace: `what` je uz prelozene.
+int report(const std::string& what, const Status& status, int exit_code) {
+    std::fprintf(stderr, T("error: %s: %s\n"), what.c_str(), errorText(status).c_str());
     return exitCodeOf(status, exit_code);
 }
 
 const char* linkText(connection::ControlConnection::LinkPhase phase) {
     switch (phase) {
-        case connection::ControlConnection::LinkPhase::Connecting: return "navazuje se";
-        case connection::ControlConnection::LinkPhase::Open:       return "otevrene";
-        case connection::ControlConnection::LinkPhase::Waiting:    return "ceka na dalsi pokus";
-        case connection::ControlConnection::LinkPhase::Stopped:    return "zastavene";
+        case connection::ControlConnection::LinkPhase::Connecting: return T("connecting");
+        case connection::ControlConnection::LinkPhase::Open:       return T("open");
+        case connection::ControlConnection::LinkPhase::Waiting:    return T("waiting for the next attempt");
+        case connection::ControlConnection::LinkPhase::Stopped:    return T("stopped");
     }
-    return "zastavene";
+    return T("stopped");
+}
+
+// ---- Prohlizec a Ctrl+C (gui) ------------------------------------------------------------------------
+
+std::atomic<bool> g_interrupted{false};
+
+extern "C" void onInterrupt(int) { g_interrupted.store(true); }
+
+// Otevre odkaz ve vychozim prohlizeci; false = nejde. Na Linuxu a macOS se nastroj (xdg-open / open)
+// spusti bez cekani; na jeho konec ceka odpojene vlakno (zadny zombie proces).
+bool openBrowser(const std::string& url) {
+#if defined(_WIN32)
+    const int size = MultiByteToWideChar(CP_UTF8, 0, url.c_str(), -1, nullptr, 0);
+    if (size <= 0) return false;
+    std::wstring wide(static_cast<size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, url.c_str(), -1, wide.data(), size);
+    const HINSTANCE result = ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    return reinterpret_cast<intptr_t>(result) > 32;
+#else
+#  if defined(__APPLE__)
+    const char* tool = "open";
+#  else
+    const char* tool = "xdg-open";
+#  endif
+    std::string tool_name = tool;
+    std::string argument = url;
+    char*       arguments[] = {tool_name.data(), argument.data(), nullptr};
+    pid_t       child = 0;
+    if (posix_spawnp(&child, tool, nullptr, nullptr, arguments, environ) != 0) return false;
+    std::thread([child] {
+        int status = 0;
+        (void)waitpid(child, &status, 0);
+    }).detach();
+    return true;
+#endif
 }
 
 // ---- Spolecne kroky ----------------------------------------------------------------------------------
@@ -330,35 +627,46 @@ struct Program {
 
     int timeoutMs() const { return arguments.timeout_s * 1000; }
 
-    // Otevre profil a ulozi volby z radky. 0 = v poradku.
+    // Otevre profil, ulozi volby z radky a nastavi jazyk. 0 = v poradku.
     int open() {
         device::Device::Options options;
         options.directory = arguments.profile;
         options.log_to_profile = true;
-        const char* test_root = std::getenv("APSSH_TEST_ROOT_FILE");   // NOLINT(concurrency-mt-unsafe)
-        if (test_root != nullptr && test_root[0] != '\0') {
+        const std::string test_root = environmentValue("APSSH_TEST_ROOT_FILE");
+        if (!test_root.empty()) {
             std::ifstream file(test_root, std::ios::binary);
             const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
             Result<crypto::TlsTrust> trust = crypto::TlsTrust::testRoot(bytes);
             if (!trust.ok()) return report("APSSH_TEST_ROOT_FILE", trust.error(), kExitUsage);
             options.transport.trust = trust.take();
-            std::fprintf(stderr, "POZOR: APSSH_TEST_ROOT_FILE - certifikat relay se overuje testovacim korenem, ne ulozistem systemu\n");
+            std::fprintf(stderr, "%s", T("WARNING: APSSH_TEST_ROOT_FILE - the relay certificate is verified with a test root, not the system store\n"));
         }
         Result<std::unique_ptr<device::Device>> opened = device::Device::open(std::move(options));
-        if (!opened.ok()) return report("profil nejde otevrit", opened.error(), kExitProfile);
+        if (!opened.ok()) {
+            if (opened.error().code == ErrorCode::Busy) {
+                std::fprintf(stderr, T("error: %s\n"), T("the profile is open in another process (is apssh already running on the same folder?)"));
+                return kExitProfile;
+            }
+            return report(T("the profile cannot be opened"), opened.error(), kExitProfile);
+        }
         device = opened.take();
         const device::DeviceStatus status = device->status();
         const std::pair<const char*, const std::string*> settings[] = {
-            {"relay", &arguments.relay}, {"realm", &arguments.realm}, {"name", &arguments.name}};
+            {"relay", &arguments.relay}, {"realm", &arguments.realm}, {"name", &arguments.name}, {"language", &arguments.language}};
         for (const auto& [key, value] : settings) {
             if (value->empty()) continue;
-            const std::string current = std::string(key) == "relay"   ? status.settings.relay
-                                        : std::string(key) == "realm" ? status.settings.realm
-                                                                      : status.settings.name;
+            const std::string name = key;
+            const std::string current = name == "relay"   ? status.settings.relay
+                                        : name == "realm" ? status.settings.realm
+                                        : name == "name"  ? status.settings.name
+                                                          : status.settings.language;
             if (current == *value) continue;
             const Status stored = device->setSetting(key, *value);
-            if (!stored.ok()) return report((std::string("volba --") + key).c_str(), stored, kExitUsage);
+            const std::string option = name == "language" ? std::string("lang") : name;
+            if (!stored.ok()) return report(formatted(T("option --%s"), option), stored, kExitUsage);
         }
+        // --lang > APSSH_LANGUAGE > nastaveni profilu (promenna prostredi uz nastaveni profilu prepisuje).
+        useLanguage(arguments.language.empty() ? device->status().settings.language : arguments.language);
         return kExitOk;
     }
 
@@ -367,12 +675,12 @@ struct Program {
         const Status started = device->connect();
         if (!started.ok()) {
             if (started.code == ErrorCode::VerificationFailed) {
-                std::fprintf(stderr, "chyba: relay se neprokazal ocekavanym klicem nebo certifikatem - spojeni bylo odmitnuto\n");
+                std::fprintf(stderr, "%s", T("error: the relay did not prove itself with the expected key or certificate - the connection was refused\n"));
             }
-            return report("spojeni s relay", started, started.code == ErrorCode::InvalidArgument ? kExitUsage : kExitConnection);
+            return report(T("connection to the relay"), started, started.code == ErrorCode::InvalidArgument ? kExitUsage : kExitConnection);
         }
         const Status ready = device->waitConnected(timeoutMs());
-        if (!ready.ok()) return report("spojeni s relay", ready, kExitConnection);
+        if (!ready.ok()) return report(T("connection to the relay"), ready, kExitConnection);
         return kExitOk;
     }
 
@@ -386,7 +694,7 @@ struct Program {
             if (limit_ms >= 0) {
                 const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
                 if (left <= 0) {
-                    std::fprintf(stderr, "chyba: vyprsel cas\n");
+                    std::fprintf(stderr, "%s", T("error: timed out\n"));
                     return kExitTimeout;
                 }
                 wait_ms = static_cast<int>(left < 500 ? left : 500);
@@ -395,21 +703,21 @@ struct Program {
                 const std::optional<int> handled = handler(event);
                 if (handled.has_value()) return *handled;
                 if (const auto* failed = std::get_if<device::OperationFailed>(&event)) {
-                    std::fprintf(stderr, "chyba: relay odmitl operaci %s: %s", failed->operation.c_str(), failed->error.c_str());
-                    if (failed->retry_after != 0) std::fprintf(stderr, " (zkuste znovu za %u s)", failed->retry_after);
+                    std::fprintf(stderr, T("error: the relay refused operation %s: %s"), failed->operation.c_str(), failed->error.c_str());
+                    if (failed->retry_after != 0) std::fprintf(stderr, T(" (try again in %u s)"), failed->retry_after);
                     std::fprintf(stderr, "\n");
                     return kExitFailed;
                 }
                 if (const auto* storage = std::get_if<device::StorageFailed>(&event)) {
-                    std::fprintf(stderr, "chyba: zmenu nejde ulozit do profilu (%s): %s\n", storage->what.c_str(), storage->detail.c_str());
+                    std::fprintf(stderr, T("error: the change cannot be stored in the profile (%s): %s\n"), storage->what.c_str(), storage->detail.c_str());
                     return kExitProfile;
                 }
                 if (std::holds_alternative<device::AccountLost>(event)) {
-                    std::fprintf(stderr, "relay toto zarizeni v uctu nezna (bylo odvolano nebo byl ucet zalozen znovu)\n");
+                    std::fprintf(stderr, "%s", T("the relay does not know this device in the account (it was revoked or the account was created again)\n"));
                 }
                 if (const auto* changed = std::get_if<device::ConnectionChanged>(&event)) {
                     if (changed->link == connection::ControlConnection::LinkPhase::Stopped) {
-                        std::fprintf(stderr, "chyba: spojeni s relay skoncilo (%s)\n", control::closeReasonName(changed->close_reason));
+                        std::fprintf(stderr, T("error: the connection to the relay ended (%s)\n"), control::closeReasonName(changed->close_reason));
                         return kExitConnection;
                     }
                 }
@@ -426,15 +734,15 @@ struct Program {
             if (text.size() >= 6 && hexOf(record.device_id).rfind(text, 0) == 0) matches.push_back(record);
         }
         if (matches.size() == 1) return matches.front();
-        std::fprintf(stderr, matches.empty() ? "chyba: zarizeni '%s' v uctu neni (viz apssh devices)\n"
-                                             : "chyba: zacatek '%s' odpovida vice zarizenim\n",
+        std::fprintf(stderr, matches.empty() ? T("error: device '%s' is not in the account (see apssh devices)\n")
+                                             : T("error: prefix '%s' matches more devices\n"),
                      text.c_str());
         return std::nullopt;
     }
 
     int requireAccount() {
         if (device->status().registration == profile::RegistrationState::Registered) return kExitOk;
-        std::fprintf(stderr, "chyba: toto zarizeni nema ucet (apssh register nebo apssh device-add)\n");
+        std::fprintf(stderr, "%s", T("error: this device has no account (apssh register or apssh device-add)\n"));
         return kExitFailed;
     }
 
@@ -447,6 +755,7 @@ struct Program {
     int connectTo();
     int listen();
     int exec();
+    int gui();
     int resetAccount();
     int forgetServiceKey();
 };
@@ -455,50 +764,51 @@ void printDevices(const std::vector<device::DeviceRecord>& devices) {
     for (const device::DeviceRecord& record : devices) {
         const char* state = !record.status_known && !record.this_device ? "?" : (record.online ? "online" : "offline");
         std::printf("  %-32s %-8s %s  %s%s\n", record.name.c_str(), identity::deviceClassName(record.device_class),
-                    hexOf(record.device_id).substr(0, 12).c_str(), state, record.this_device ? "  (toto zarizeni)" : "");
+                    hexOf(record.device_id).substr(0, 12).c_str(), state, record.this_device ? T("  (this device)") : "");
     }
 }
 
 int Program::status() {
     const device::DeviceStatus before = device->status();
-    std::printf("profil:        %s\n", before.directory.c_str());
-    std::printf("verze:         %s\n", before.version.c_str());
-    std::printf("zarizeni:      %s (%s, %s)\n", before.settings.name.c_str(), identity::deviceClassName(before.settings.device_class),
+    std::printf(T("profile:       %s\n"), before.directory.c_str());
+    std::printf(T("version:       %s\n"), before.version.c_str());
+    std::printf(T("device:        %s (%s, %s)\n"), before.settings.name.c_str(), identity::deviceClassName(before.settings.device_class),
                 control::deviceRoleName(before.settings.role));
-    std::printf("device_id:     %s\n", hexOf(before.device_id).c_str());
-    std::printf("klice:         %s\n", before.key_store.c_str());
-    std::printf("relay:         %s (realm %s)\n", before.settings.relay.empty() ? "(nezadan)" : before.settings.relay.c_str(),
+    std::printf(T("device_id:     %s\n"), hexOf(before.device_id).c_str());
+    std::printf(T("keys:          %s\n"), before.key_store.c_str());
+    std::printf(T("relay:         %s (realm %s)\n"), before.settings.relay.empty() ? T("(not set)") : before.settings.relay.c_str(),
                 before.settings.realm.c_str());
     if (before.service_pin.has_value()) {
-        std::printf("klic sluzby:   pripnuty pro %s, otisk:\n", before.service_pin->relay.c_str());
+        std::printf(T("service key:   pinned for %s, fingerprint:\n"), before.service_pin->relay.c_str());
         printCode(before.service_pin->fingerprint);
     } else {
-        std::printf("klic sluzby:   zatim nepripnuty\n");
+        std::printf("%s", T("service key:   not pinned yet\n"));
     }
-    std::printf("ucet:          %s", profile::registrationStateName(before.registration));
-    if (!before.user_id.empty()) std::printf(" (%s, seznam verze %u, zarizeni %zu)", before.user_id.c_str(), before.device_list_version, before.device_count);
+    std::printf(T("account:       %s"), profile::registrationStateName(before.registration));
+    if (!before.user_id.empty()) std::printf(T(" (%s, list version %u, devices %zu)"), before.user_id.c_str(), before.device_list_version, before.device_count);
     std::printf("\n");
     if (before.safety_code.has_value()) {
-        std::printf("otisk uctu:\n");
+        std::printf("%s", T("account fingerprint:\n"));
         printCode(*before.safety_code);
     }
     if (before.settings.relay.empty()) return kExitOk;
     const int connected = connect();
     if (connected != kExitOk) return connected;
     const device::DeviceStatus after = device->status();
-    std::printf("spojeni:       %s, relay zarizeni %s\n", linkText(after.link),
-                after.registration == profile::RegistrationState::Registered ? "zna jako clena uctu" : "nezna (neregistrovane)");
-    if (after.pending != device::PendingOperation::None) std::printf("rozpracovano:  %s\n", device::pendingOperationName(after.pending));
+    std::printf(T("connection:    %s, the relay %s\n"), linkText(after.link),
+                after.registration == profile::RegistrationState::Registered ? T("knows this device as a member of the account")
+                                                                              : T("does not know this device (unregistered)"));
+    if (after.pending != device::PendingOperation::None) std::printf(T("in progress:   %s\n"), device::pendingOperationName(after.pending));
     return kExitOk;
 }
 
 // Zepta se na kod z telefonu; nullopt = vstup skoncil.
-std::optional<std::string> askCode() { return readLine("Kod z telefonu (6 cislic): "); }
+std::optional<std::string> askCode() { return readLine(T("Code from the phone (6 digits): ")); }
 
 int Program::registerAccount() {
     if (arguments.positional.size() != 1) return usage("register <e-mail>");
     if (device->status().registration == profile::RegistrationState::Registered) {
-        std::fprintf(stderr, "chyba: toto zarizeni uz ucet ma (apssh status)\n");
+        std::fprintf(stderr, "%s", T("error: this device already has an account (apssh status)\n"));
         return kExitFailed;
     }
     const int connected = connect();
@@ -508,43 +818,43 @@ int Program::registerAccount() {
         const std::optional<std::string> code = askCode();
         if (!code.has_value()) {
             (void)device->cancelRegistration();
-            std::fprintf(stderr, "chyba: kod nebyl zadan, registrace zrusena\n");
+            std::fprintf(stderr, "%s", T("error: no code was entered, registration cancelled\n"));
             return kExitFailed;
         }
         const Status sent = device->completeRegistration(*code);
-        if (!sent.ok()) return report("kod z telefonu", sent, kExitFailed);
+        if (!sent.ok()) return report(T("code from the phone"), sent, kExitFailed);
         return std::nullopt;
     };
 
     const device::PendingOperation pending = device->status().pending;
     if (pending == device::PendingOperation::RegistrationWaitingEmail) {
-        std::printf("Registrace uz bezi: potvrdte odkaz v e-mailu.\n");
+        std::printf("%s", T("Registration is already running: confirm the link in the e-mail.\n"));
     } else if (pending == device::PendingOperation::RegistrationWaitingCode) {
-        std::printf("Registrace uz bezi: e-mail je potvrzeny.\n");
+        std::printf("%s", T("Registration is already running: the e-mail is confirmed.\n"));
         if (const std::optional<int> failed = sendCode()) return *failed;
     } else {
         const Status started = device->registerAccount(arguments.positional[0]);
-        if (!started.ok()) return report("registrace", started, kExitFailed);
+        if (!started.ok()) return report(T("registration"), started, kExitFailed);
     }
     return pump(-1, [&](const device::Event& event) -> std::optional<int> {
         if (const auto* started = std::get_if<device::RegistrationStarted>(&event)) {
-            std::printf("Na zadanou adresu odesel e-mail s odkazem. Kod registrace: %s\n"
-                        "Stranka z e-mailu musi ukazat stejny kod. Cekam na potvrzeni e-mailu...\n",
+            std::printf(T("An e-mail with a link was sent to the address. Registration code: %s\n"
+                          "The page from the e-mail must show the same code. Waiting for the e-mail to be confirmed...\n"),
                         started->registration_code.c_str());
         } else if (std::holds_alternative<device::RegistrationEmailConfirmed>(event)) {
-            std::printf("E-mail je potvrzeny. Pridejte ucet do aplikace v telefonu (kod QR na strance).\n");
+            std::printf("%s", T("The e-mail is confirmed. Add the account to the authenticator app in your phone (QR code on the page).\n"));
             return sendCode();
         } else if (const auto* failed = std::get_if<device::OperationFailed>(&event)) {
             if (failed->operation == "register_confirm" && device->status().pending == device::PendingOperation::RegistrationWaitingCode) {
-                std::printf("Kod neprosel (%s). Zkuste to znovu.\n", failed->error.c_str());
+                std::printf(T("The code did not pass (%s). Try again.\n"), failed->error.c_str());
                 return sendCode();
             }
         } else if (const auto* completed = std::get_if<device::RegistrationCompleted>(&event)) {
-            std::printf("Ucet je zalozen: %s\nOtisk uctu (porovnava se pri pridani dalsiho zarizeni):\n", completed->user_id.c_str());
+            std::printf(T("Account created: %s\nAccount fingerprint (compared when another device is added):\n"), completed->user_id.c_str());
             printCode(completed->safety_code);
             return kExitOk;
         } else if (const auto* ended = std::get_if<device::RegistrationEnded>(&event)) {
-            std::fprintf(stderr, "chyba: registrace skoncila bez uctu (%s)\n", ended->reason.c_str());
+            std::fprintf(stderr, T("error: registration ended without an account (%s)\n"), ended->reason.c_str());
             return kExitFailed;
         }
         return std::nullopt;
@@ -554,7 +864,7 @@ int Program::registerAccount() {
 int Program::deviceAdd() {
     if (arguments.positional.size() != 1) return usage("device-add <e-mail>");
     if (device->status().registration == profile::RegistrationState::Registered) {
-        std::fprintf(stderr, "chyba: toto zarizeni uz ucet ma (apssh status)\n");
+        std::fprintf(stderr, "%s", T("error: this device already has an account (apssh status)\n"));
         return kExitFailed;
     }
     const int connected = connect();
@@ -563,59 +873,59 @@ int Program::deviceAdd() {
     const auto sendCode = [&]() -> std::optional<int> {
         const std::optional<std::string> code = askCode();
         if (!code.has_value()) {
-            std::fprintf(stderr, "chyba: kod nebyl zadan\n");
+            std::fprintf(stderr, "%s", T("error: no code was entered\n"));
             return kExitFailed;
         }
         const Status sent = device->confirmDeviceAdd(*code);
-        if (!sent.ok()) return report("kod z telefonu", sent, kExitFailed);
+        if (!sent.ok()) return report(T("code from the phone"), sent, kExitFailed);
         return std::nullopt;
     };
     const auto comparePairingCode = [&](const secure::Fingerprint& code) -> std::optional<int> {
-        std::printf("Parovaci kod - musi byt stejny na schvalujicim pocitaci (apssh approve):\n");
+        std::printf("%s", T("Pairing code - must be the same on the approving computer (apssh approve):\n"));
         printCode(code);
-        if (confirm("Souhlasi kod na obou zarizenich? [a/N]: ")) {
+        if (confirm(T("Does the code match on both devices? [y/N]: "))) {
             const Status confirmed = device->confirmPairingCode();
-            if (!confirmed.ok()) return report("potvrzeni parovaciho kodu", confirmed, kExitFailed);
-            std::printf("Cekam na schvaleni na pocitaci uctu...\n");
+            if (!confirmed.ok()) return report(T("confirmation of the pairing code"), confirmed, kExitFailed);
+            std::printf("%s", T("Waiting for approval on a computer of the account...\n"));
             return std::nullopt;
         }
         (void)device->discardDeviceAdd();
-        std::fprintf(stderr, "Pridani zruseno: parovaci kod nebyl potvrzen.\n");
+        std::fprintf(stderr, "%s", T("Adding cancelled: the pairing code was not confirmed.\n"));
         return kExitFailed;
     };
 
     const device::DeviceStatus current = device->status();
     if (current.pending == device::PendingOperation::DeviceAddWaitingCode) {
-        std::printf("Pridani uz bezi.\n");
+        std::printf("%s", T("Adding is already running.\n"));
         if (const std::optional<int> failed = sendCode()) return *failed;
     } else if (current.pending == device::PendingOperation::DeviceAddWaitingPairing && current.pairing_code.has_value()) {
-        std::printf("Pridani uz bezi.\n");
+        std::printf("%s", T("Adding is already running.\n"));
         if (const std::optional<int> failed = comparePairingCode(*current.pairing_code)) return *failed;
     } else {
         const Status started = device->requestDeviceAdd(arguments.positional[0]);
-        if (!started.ok()) return report("pridani zarizeni", started, kExitFailed);
+        if (!started.ok()) return report(T("adding the device"), started, kExitFailed);
     }
     bool completed = false;
     return pump(-1, [&](const device::Event& event) -> std::optional<int> {
         if (std::holds_alternative<device::DeviceAddStarted>(event)) {
-            std::printf("Zadost je u relay. Na pocitaci uctu spustte: apssh approve\n");
+            std::printf("%s", T("The request is at the relay. On a computer of the account run: apssh approve\n"));
             return sendCode();
         }
         if (const auto* failed = std::get_if<device::OperationFailed>(&event)) {
             if (failed->operation == "device_add_confirm" && device->status().pending == device::PendingOperation::DeviceAddWaitingCode) {
-                std::printf("Kod neprosel (%s). Zkuste to znovu.\n", failed->error.c_str());
+                std::printf(T("The code did not pass (%s). Try again.\n"), failed->error.c_str());
                 return sendCode();
             }
         } else if (const auto* ready = std::get_if<device::PairingCodeReady>(&event)) {
             return comparePairingCode(ready->pairing_code);
         } else if (const auto* done = std::get_if<device::DeviceAddCompleted>(&event)) {
-            std::printf("Zarizeni je v uctu %s. Otisk uctu:\n", done->user_id.c_str());
+            std::printf(T("This device is in the account %s. Account fingerprint:\n"), done->user_id.c_str());
             printCode(done->safety_code);
             completed = true;   // jeste pockat, az relay prijme hello se seznamem
         } else if (const auto* hello = std::get_if<device::Connected>(&event)) {
             if (completed && hello->registered) return kExitOk;
         } else if (const auto* ended = std::get_if<device::DeviceAddEnded>(&event)) {
-            std::fprintf(stderr, "chyba: pridani skoncilo bez vysledku (%s)\n", ended->reason.c_str());
+            std::fprintf(stderr, T("error: adding ended without a result (%s)\n"), ended->reason.c_str());
             return kExitFailed;
         }
         return std::nullopt;
@@ -627,30 +937,30 @@ int Program::approve() {
     if (account != kExitOk) return account;
     const int connected = connect();
     if (connected != kExitOk) return connected;
-    std::printf("Cekam na zadost o pridani zarizeni...\n");
+    std::printf("%s", T("Waiting for a request to add a device...\n"));
     const int wait_s = arguments.wait_s < 0 ? 600 : arguments.wait_s;
     std::optional<control::Id16> decided;
     bool                         approved = false;
     return pump(wait_s == 0 ? -1 : wait_s * 1000, [&](const device::Event& event) -> std::optional<int> {
         if (const auto* request = std::get_if<device::DeviceAddRequested>(&event)) {
             if (decided.has_value()) return std::nullopt;
-            std::printf("Zarizeni '%s' (%s) z adresy %s zada o pridani do uctu.\n", request->device_name.c_str(),
+            std::printf(T("Device '%s' (%s) from address %s asks to be added to the account.\n"), request->device_name.c_str(),
                         identity::deviceClassName(request->device_class), request->client_address.c_str());
             if (request->replaces_device_id.has_value()) {
-                std::printf("POZOR: nahradi zarizeni stejneho jmena (%s).\n", hexOf(*request->replaces_device_id).substr(0, 12).c_str());
+                std::printf(T("WARNING: it replaces the device of the same name (%s).\n"), hexOf(*request->replaces_device_id).substr(0, 12).c_str());
             }
-            std::printf("Parovaci kod - musi byt stejny na novem zarizeni:\n");
+            std::printf("%s", T("Pairing code - must be the same on the new device:\n"));
             printCode(request->pairing_code);
-            approved = confirm("Souhlasi kod a chcete zarizeni pridat? [a/N]: ");
+            approved = confirm(T("Does the code match and do you want to add the device? [y/N]: "));
             const Status sent = approved ? device->approveDeviceAdd(request->pairing_id) : device->rejectDeviceAdd(request->pairing_id);
-            if (!sent.ok()) return report("rozhodnuti o zadosti", sent, kExitFailed);
+            if (!sent.ok()) return report(T("decision on the request"), sent, kExitFailed);
             decided = request->pairing_id;
         } else if (const auto* resolved = std::get_if<device::DeviceAddResolved>(&event)) {
             if (!decided.has_value() || resolved->pairing_id != *decided) {
-                std::printf("Zadost byla mezitim vyrizena jinde (%s).\n", resolved->outcome.c_str());
+                std::printf(T("The request was handled elsewhere in the meantime (%s).\n"), resolved->outcome.c_str());
                 return std::nullopt;
             }
-            std::printf(resolved->outcome == "approved" ? "Zarizeni bylo pridano do uctu.\n" : "Zadost byla odmitnuta.\n");
+            std::printf("%s", resolved->outcome == "approved" ? T("The device has been added to the account.\n") : T("The request was rejected.\n"));
             return resolved->outcome == "approved" || !approved ? kExitOk : kExitFailed;
         }
         return std::nullopt;
@@ -661,7 +971,7 @@ int Program::devices() {
     const int account = requireAccount();
     if (account != kExitOk) return account;
     if (device->status().settings.relay.empty() || connect() != kExitOk) {
-        std::printf("Zarizeni uctu podle profilu (bez spojeni s relay):\n");
+        std::printf("%s", T("Devices of the account according to the profile (without a connection to the relay):\n"));
         printDevices(device->devices());
         return device->status().settings.relay.empty() ? kExitOk : kExitConnection;
     }
@@ -675,13 +985,13 @@ int Program::devices() {
         (void)device->waitEvents(200);
     }
     const device::DeviceStatus current = device->status();
-    std::printf("Ucet %s, seznam verze %u:\n", current.user_id.c_str(), current.device_list_version);
+    std::printf(T("Account %s, list version %u:\n"), current.user_id.c_str(), current.device_list_version);
     printDevices(device->devices());
     return kExitOk;
 }
 
 int Program::changeList(bool revoke) {
-    if (arguments.positional.size() != (revoke ? 1u : 2u)) return usage(revoke ? "revoke <zarizeni>" : "rename <zarizeni> <nove jmeno>");
+    if (arguments.positional.size() != (revoke ? 1u : 2u)) return usage(revoke ? T("revoke <device>") : T("rename <device> <new name>"));
     const int account = requireAccount();
     if (account != kExitOk) return account;
     const int connected = connect();
@@ -689,18 +999,18 @@ int Program::changeList(bool revoke) {
     const std::optional<device::DeviceRecord> target = findDevice(arguments.positional[0]);
     if (!target.has_value()) return kExitFailed;
     if (revoke && !arguments.yes) {
-        std::printf("Zarizeni '%s' (%s) prijde o pristup k uctu.\n", target->name.c_str(), hexOf(target->device_id).substr(0, 12).c_str());
-        if (!confirm("Opravdu odvolat? [a/N]: ")) {
-            std::fprintf(stderr, "Odvolani zruseno.\n");
+        std::printf(T("Device '%s' (%s) will lose access to the account.\n"), target->name.c_str(), hexOf(target->device_id).substr(0, 12).c_str());
+        if (!confirm(T("Really revoke? [y/N]: "))) {
+            std::fprintf(stderr, "%s", T("Revocation cancelled.\n"));
             return kExitFailed;
         }
     }
     const Status sent = revoke ? device->revoke(target->device_id) : device->rename(target->device_id, arguments.positional[1]);
-    if (!sent.ok()) return report(revoke ? "odvolani" : "prejmenovani", sent, kExitFailed);
+    if (!sent.ok()) return report(revoke ? T("revocation") : T("renaming"), sent, kExitFailed);
     // Novy seznam je podepsany a ulozeny; relay ho prijme s novym hello.
     return pump(timeoutMs(), [&](const device::Event& event) -> std::optional<int> {
         if (std::holds_alternative<device::Connected>(event)) {
-            std::printf(revoke ? "Zarizeni '%s' bylo odvolano (seznam verze %u).\n" : "Zarizeni '%s' ma nove jmeno (seznam verze %u).\n",
+            std::printf(revoke ? T("Device '%s' has been revoked (list version %u).\n") : T("Device '%s' has a new name (list version %u).\n"),
                         target->name.c_str(), device->status().device_list_version);
             return kExitOk;
         }
@@ -717,14 +1027,14 @@ std::vector<uint8_t> patternBytes(size_t size) {
 
 int Program::connectTo() {
     const int modes = (arguments.echo ? 1 : 0) + (arguments.send_file.empty() ? 0 : 1) + (arguments.size > 0 ? 1 : 0);
-    if (arguments.positional.size() != 1 || modes != 1) return usage("connect <zarizeni> --size N | --send <soubor> | --echo");
+    if (arguments.positional.size() != 1 || modes != 1) return usage(T("connect <device> --size N | --send <file> | --echo"));
     const int account = requireAccount();
     if (account != kExitOk) return account;
     std::vector<uint8_t> payload;
     if (!arguments.send_file.empty()) {
         std::ifstream file(arguments.send_file, std::ios::binary);
         if (!file.good()) {
-            std::fprintf(stderr, "chyba: soubor '%s' nejde cist\n", arguments.send_file.c_str());
+            std::fprintf(stderr, T("error: file '%s' cannot be read\n"), arguments.send_file.c_str());
             return kExitUsage;
         }
         payload.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
@@ -738,12 +1048,12 @@ int Program::connectTo() {
 
     const Clock::time_point started = Clock::now();
     Result<std::unique_ptr<device::Session>> opened = device->connectTo(target->device_id, kApplication, timeoutMs());
-    if (!opened.ok()) return report("spojeni se zarizenim", opened.error(), opened.error().code == ErrorCode::Io ? kExitConnection : kExitFailed);
+    if (!opened.ok()) return report(T("connection to the device"), opened.error(), opened.error().code == ErrorCode::Io ? kExitConnection : kExitFailed);
     device::Session& session = *opened.value();
     const Status open = session.waitOpen(timeoutMs());
-    if (!open.ok()) return report("overeni protejsku", open, kExitFailed);
+    if (!open.ok()) return report(T("verification of the peer"), open, kExitFailed);
     const double setup_s = std::chrono::duration<double>(Clock::now() - started).count();
-    std::printf("Relace s '%s' je otevrena (protejsek overen, %.2f s).\n", target->name.c_str(), setup_s);
+    std::printf(T("The session with '%s' is open (peer verified, %.2f s).\n"), target->name.c_str(), setup_s);
 
     if (arguments.echo) {
         for (;;) {
@@ -751,7 +1061,7 @@ int Program::connectTo() {
             if (!line.has_value()) break;
             const std::string text = *line + "\n";
             const Status sent = session.send(control::ByteView(reinterpret_cast<const uint8_t*>(text.data()), text.size()));
-            if (!sent.ok()) return report("odeslani", sent, kExitFailed);
+            if (!sent.ok()) return report(T("sending"), sent, kExitFailed);
             std::string answer;
             while (answer.size() < text.size()) {
                 const device::Session::Received received = session.receive(timeoutMs());
@@ -760,7 +1070,7 @@ int Program::connectTo() {
             }
             std::printf("%s", answer.c_str());
             if (answer.size() < text.size()) {
-                std::fprintf(stderr, "chyba: protejsek neodpovedel\n");
+                std::fprintf(stderr, "%s", T("error: the peer did not answer\n"));
                 return kExitFailed;
             }
         }
@@ -792,14 +1102,14 @@ int Program::connectTo() {
     sender.join();
     const double seconds = std::chrono::duration<double>(Clock::now() - transfer_started).count();
     session.close();
-    if (!sender_status.ok()) return report("odeslani", sender_status, kExitFailed);
+    if (!sender_status.ok()) return report(T("sending"), sender_status, kExitFailed);
     if (lost || returned != payload) {
-        std::fprintf(stderr, "chyba: vratilo se %zu z %zu B%s\n", returned.size(), payload.size(),
-                     returned.size() == payload.size() ? ", data se lisi" : "");
+        std::fprintf(stderr, T("error: %zu of %zu B came back%s\n"), returned.size(), payload.size(),
+                     returned.size() == payload.size() ? T(", the data differ") : "");
         return kExitFailed;
     }
     const double megabytes = static_cast<double>(payload.size()) / (1024.0 * 1024.0);
-    std::printf("Odeslano a prijato zpet %zu B, data souhlasi. Cas %.2f s, %.2f MiB/s kazdym smerem.\n", payload.size(), seconds,
+    std::printf(T("Sent and received back %zu B, the data match. Time %.2f s, %.2f MiB/s in each direction.\n"), payload.size(), seconds,
                 seconds > 0 ? megabytes / seconds : 0.0);
     return kExitOk;
 }
@@ -808,7 +1118,7 @@ int Program::connectTo() {
 void echoSession(std::unique_ptr<device::Session> session, std::atomic<int>& finished) {
     const Status open = session->waitOpen(30000);
     if (!open.ok()) {
-        std::printf("Relace od '%s' se neotevrela: %s\n", session->peerName().c_str(), errorText(open).c_str());
+        std::printf(T("The session from '%s' did not open: %s\n"), session->peerName().c_str(), errorText(open).c_str());
         finished.fetch_add(1);
         return;
     }
@@ -822,7 +1132,7 @@ void echoSession(std::unique_ptr<device::Session> session, std::atomic<int>& fin
         if (received.closed) break;
     }
     session->close();
-    std::printf("Relace od '%s' skoncila: vraceno %llu B.\n", session->peerName().c_str(), static_cast<unsigned long long>(total));
+    std::printf(T("The session from '%s' ended: returned %llu B.\n"), session->peerName().c_str(), static_cast<unsigned long long>(total));
     finished.fetch_add(1);
 }
 
@@ -831,7 +1141,7 @@ int Program::listen() {
     if (account != kExitOk) return account;
     const int connected = connect();
     if (connected != kExitOk) return connected;
-    std::printf("Nasloucham jako '%s'. Ukonceni: Ctrl+C.\n", device->status().settings.name.c_str());
+    std::printf(T("Listening as '%s'. Quit: Ctrl+C.\n"), device->status().settings.name.c_str());
 #if defined(ITHACA_APSSH_WITH_SSH)
     // Sluzba vzdaleneho pristupu: bez --allow-exec kazdou relaci "apssh" odmitne (volajici se dozvi proc).
     std::unique_ptr<access::AccessService> service;
@@ -840,24 +1150,24 @@ int Program::listen() {
         options.allow_exec = arguments.allow_exec;
         Result<std::unique_ptr<access::AccessService>> opened = access::AccessService::open(*device, std::move(options));
         if (!opened.ok()) {
-            if (arguments.allow_exec) return report("sluzba vzdaleneho pristupu", opened.error(), kExitProfile);
+            if (arguments.allow_exec) return report(T("remote access service"), opened.error(), kExitProfile);
         } else {
             service = opened.take();
         }
     }
     if (arguments.allow_exec) {
         const access::AccessService::Info info = service->info();
-        std::printf("Vzdalene prikazy jsou POVOLENE: vykonavaji se pod uctem '%s'; volajici zarizeni zada poprve heslo tohoto uctu.\n",
+        std::printf(T("Remote commands are ALLOWED: they run under the account '%s'; a calling device enters the password of this account the first time.\n"),
                     info.account.c_str());
-        std::printf("Klic hostitele SSH: %s\n", info.host_key_fingerprint.c_str());
+        std::printf(T("SSH host key: %s\n"), info.host_key_fingerprint.c_str());
         if (!info.verifier_available) {
-            std::fprintf(stderr, "POZOR: heslo uctu na tomto systemu nejde overit (overovac '%s') - vzdalene prikazy budou odmitnuty\n",
+            std::fprintf(stderr, T("WARNING: the account password cannot be verified on this system (verifier '%s') - remote commands will be refused\n"),
                          info.verifier.c_str());
         }
     }
 #else
     if (arguments.allow_exec) {
-        std::fprintf(stderr, "chyba: tento program je sestaven bez SSH (ITHACA_LIB_WITH_APSSH_SSH) - vzdalene prikazy neumi\n");
+        std::fprintf(stderr, "%s", T("error: this program is built without SSH (ITHACA_LIB_WITH_APSSH_SSH) - it cannot run remote commands\n"));
         return kExitUsage;
     }
 #endif
@@ -870,7 +1180,7 @@ int Program::listen() {
         if (arguments.once && finished.load() > 0) break;
         if (wait_ms >= 0 && Clock::now() >= deadline) {
             if (arguments.once) {
-                std::fprintf(stderr, "chyba: zadna relace neprisla\n");
+                std::fprintf(stderr, "%s", T("error: no session came\n"));
                 result = kExitTimeout;
             }
             break;
@@ -878,37 +1188,37 @@ int Program::listen() {
         bool stopped = false;
         for (const device::Event& event : device->waitEvents(200)) {
             if (const auto* incoming = std::get_if<device::IncomingSession>(&event)) {
-                std::printf("Prichozi relace od '%s' (%s).\n", incoming->from_device_name.c_str(), incoming->application.c_str());
+                std::printf(T("Incoming session from '%s' (%s).\n"), incoming->from_device_name.c_str(), incoming->application.c_str());
                 if (incoming->application == kRemoteApplication) {
                     // Vzdaleny pristup neni echo: obslouzi ho sluzba (bez --allow-exec ho odmitne).
 #if defined(ITHACA_APSSH_WITH_SSH)
                     if (service != nullptr) {
                         Result<std::unique_ptr<device::Session>> remote = device->acceptIncoming(incoming->session_id);
                         const Status served = remote.ok() ? service->serve(remote.take()) : Status(remote.error());
-                        if (!served.ok()) std::fprintf(stderr, "chyba: relaci vzdaleneho pristupu nejde obslouzit: %s\n", errorText(served).c_str());
-                        if (served.ok() && !arguments.allow_exec) std::printf("Vzdaleny prikaz odmitnut (listen bezi bez --allow-exec).\n");
+                        if (!served.ok()) std::fprintf(stderr, T("error: the remote access session cannot be served: %s\n"), errorText(served).c_str());
+                        if (served.ok() && !arguments.allow_exec) std::printf("%s", T("Remote command refused (listen runs without --allow-exec).\n"));
                         continue;
                     }
 #endif
                     (void)device->rejectIncoming(incoming->session_id);
-                    std::printf("Relace vzdaleneho pristupu odmitnuta.\n");
+                    std::printf("%s", T("Remote access session refused.\n"));
                     continue;
                 }
                 Result<std::unique_ptr<device::Session>> accepted = device->acceptIncoming(incoming->session_id);
                 if (!accepted.ok()) {
-                    std::fprintf(stderr, "chyba: relaci nejde prijmout: %s\n", errorText(accepted.error()).c_str());
+                    std::fprintf(stderr, T("error: the session cannot be accepted: %s\n"), errorText(accepted.error()).c_str());
                     continue;
                 }
                 workers.emplace_back(echoSession, accepted.take(), std::ref(finished));
             } else if (const auto* changed = std::get_if<device::ConnectionChanged>(&event)) {
                 if (changed->link == connection::ControlConnection::LinkPhase::Stopped) {
-                    std::fprintf(stderr, "chyba: spojeni s relay skoncilo (%s)\n", control::closeReasonName(changed->close_reason));
+                    std::fprintf(stderr, T("error: the connection to the relay ended (%s)\n"), control::closeReasonName(changed->close_reason));
                     stopped = true;
                 } else if (!changed->connected && !changed->detail.empty()) {
-                    std::printf("Spojeni s relay: %s (%s)\n", linkText(changed->link), changed->detail.c_str());
+                    std::printf(T("Connection to the relay: %s (%s)\n"), linkText(changed->link), changed->detail.c_str());
                 }
             } else if (std::holds_alternative<device::AccountLost>(event)) {
-                std::fprintf(stderr, "relay toto zarizeni v uctu nezna (bylo odvolano nebo byl ucet zalozen znovu)\n");
+                std::fprintf(stderr, "%s", T("the relay does not know this device in the account (it was revoked or the account was created again)\n"));
             }
         }
         if (stopped) {
@@ -925,9 +1235,9 @@ int Program::listen() {
 
 // Prikaz na jinem zarizeni. Vlastni hlasky jdou jen na chybovy vystup.
 int Program::exec() {
-    if (arguments.positional.size() != 1 || arguments.remote_command.empty()) return usage("exec <zarizeni> [--end-access] -- <prikaz>");
+    if (arguments.positional.size() != 1 || arguments.remote_command.empty()) return usage(T("exec <device> [--end-access] -- <command>"));
 #if !defined(ITHACA_APSSH_WITH_SSH)
-    std::fprintf(stderr, "chyba: tento program je sestaven bez SSH (ITHACA_LIB_WITH_APSSH_SSH) - vzdalene prikazy neumi\n");
+    std::fprintf(stderr, "%s", T("error: this program is built without SSH (ITHACA_LIB_WITH_APSSH_SSH) - it cannot run remote commands\n"));
     return kExitExecFailed;
 #else
     if (requireAccount() != kExitOk || connect() != kExitOk) return kExitExecFailed;
@@ -938,7 +1248,7 @@ int Program::exec() {
     options.timeout_ms = timeoutMs();
     const std::string target_name = target->name;
     options.password = [&target_name](const ssh::PasswordRequest& request) -> std::optional<crypto::SecretBytes> {
-        if (request.attempt > 1) std::fprintf(stderr, "Heslo nesouhlasi.\n");
+        if (request.attempt > 1) std::fprintf(stderr, "%s", T("The password does not match.\n"));
         // Vyzvu sestavuje cil (jmeno uctu); zarizeni doplnujeme my.
         return readPassword("[" + target_name + "] " + request.prompt);
     };
@@ -958,60 +1268,106 @@ int Program::exec() {
     if (!connection.ok()) {
         const Error& error = connection.error();
         if (error.message == "policy_denied") {
-            std::fprintf(stderr, "chyba: zarizeni '%s' vzdalene prikazy nepovoluje (na cili: apssh listen --allow-exec)\n", target_name.c_str());
+            std::fprintf(stderr, T("error: device '%s' does not allow remote commands (on the target: apssh listen --allow-exec)\n"), target_name.c_str());
         } else if (error.message == "password_required") {
-            std::fprintf(stderr, "chyba: cil chce heslo uctu a zadne nebylo zadano\n");
+            std::fprintf(stderr, "%s", T("error: the target wants the account password and none was entered\n"));
         } else if (error.message == "bad_password") {
-            std::fprintf(stderr, "chyba: heslo nesouhlasi\n");
+            std::fprintf(stderr, "%s", T("error: the password does not match\n"));
         } else if (error.message.rfind("blocked:", 0) == 0) {
-            std::fprintf(stderr, "chyba: prilis mnoho spatnych hesel - toto zarizeni je na cili blokovano jeste %s s\n", error.message.substr(8).c_str());
+            std::fprintf(stderr, T("error: too many wrong passwords - this device is blocked on the target for %s more s\n"), error.message.substr(8).c_str());
         } else if (error.message == "verifier_unavailable") {
-            std::fprintf(stderr, "chyba: cil neumi overit heslo uctu (chybi overovac hesla operacniho systemu)\n");
+            std::fprintf(stderr, "%s", T("error: the target cannot verify the account password (the password verifier of the operating system is missing)\n"));
         } else if (error.message == "host_key_mismatch") {
-            std::fprintf(stderr, "chyba: cil se v SSH neprokazal klicem, ktery poslal overenou relaci - spojeni bylo odmitnuto\n");
+            std::fprintf(stderr, "%s",
+                         T("error: the target did not prove itself in SSH with the key that sent the verified session - the connection was refused\n"));
         } else {
-            std::fprintf(stderr, "chyba: spojeni se zarizenim '%s': %s\n", target_name.c_str(), errorText(error).c_str());
+            std::fprintf(stderr, T("error: connection to device '%s': %s\n"), target_name.c_str(), errorText(error).c_str());
         }
         return kExitExecFailed;
     }
     Result<ssh::ExecResult> result = connection.value()->ssh().exec(request);
     if (result.ok() && arguments.end_access) {
         const Status ended = connection.value()->ssh().endAccess();
-        if (!ended.ok()) std::fprintf(stderr, "chyba: povoleni na cili se nepodarilo zrusit: %s\n", errorText(ended).c_str());
+        if (!ended.ok()) std::fprintf(stderr, T("error: the access grant on the target could not be ended: %s\n"), errorText(ended).c_str());
     }
     connection.value()->close();
     if (!result.ok()) {
-        std::fprintf(stderr, "chyba: prikaz na zarizeni '%s': %s\n", target_name.c_str(), errorText(result.error()).c_str());
+        std::fprintf(stderr, T("error: command on device '%s': %s\n"), target_name.c_str(), errorText(result.error()).c_str());
         return kExitExecFailed;
     }
     if (result.value().exit_status < 0) {
-        std::fprintf(stderr, "chyba: cil neposlal navratovy kod prikazu%s%s\n", result.value().exit_signal.empty() ? "" : " - signal ",
-                     result.value().exit_signal.c_str());
+        std::fprintf(stderr, T("error: the target did not send the exit status of the command%s%s\n"),
+                     result.value().exit_signal.empty() ? "" : T(" - signal "), result.value().exit_signal.c_str());
         return kExitExecFailed;
     }
     return result.value().exit_status & 0xff;
 #endif
 }
 
+// Webove rozhrani: sluzba nad zarizenim, server na 127.0.0.1, odkaz s tokenem, prohlizec; konec Ctrl+C.
+int Program::gui() {
+    if (!arguments.positional.empty()) return usage("gui [--port N] [--no-browser] [--no-connect]");
+    local_ui::LocalService::Options service_options;
+    // Jen pro testy: hesla prikazu z mych zarizeni overuje testovaci overovac knihovny (prijme presne
+    // tuto hodnotu), ne operacni system. Hodnota se nikam nevypisuje a z prostredi procesu se smaze
+    // (prikazy cile ji nezdedi).
+    const std::string test_password = environmentValue("APSSH_TEST_ACCESS_PASSWORD");
+    if (std::getenv("APSSH_TEST_ACCESS_PASSWORD") != nullptr) {   // NOLINT(concurrency-mt-unsafe)
+        service_options.access_test_password = test_password;
+#if defined(_WIN32)
+        (void)_putenv_s("APSSH_TEST_ACCESS_PASSWORD", "");
+        SetEnvironmentVariableW(L"APSSH_TEST_ACCESS_PASSWORD", nullptr);
+#else
+        (void)unsetenv("APSSH_TEST_ACCESS_PASSWORD");
+#endif
+        std::fprintf(stderr, "%s",
+                     T("WARNING: APSSH_TEST_ACCESS_PASSWORD - passwords of commands from my devices are verified by a TEST verifier, not the system (tests only)\n"));
+    }
+    Result<std::unique_ptr<local_ui::LocalService>> service = local_ui::LocalService::open(*device, std::move(service_options));
+    if (!service.ok()) return report(T("the interface service"), service.error(), kExitUsage);
+    local_ui::LocalUi::Options ui_options;
+    ui_options.port = static_cast<uint16_t>(arguments.port);
+    Result<std::unique_ptr<local_ui::LocalUi>> ui = local_ui::LocalUi::start(*service.value(), ui_options);
+    if (!ui.ok()) return report(T("the interface cannot start"), ui.error(), kExitUsage);
+
+    g_interrupted.store(false);
+    std::signal(SIGINT, onInterrupt);
+    std::signal(SIGTERM, onInterrupt);
+#if defined(SIGBREAK)
+    std::signal(SIGBREAK, onInterrupt);
+#endif
+    service.value()->start(!arguments.no_connect);
+    const std::string url = ui.value()->url();
+    std::printf(T("apssh: profile %s\n"), device->status().directory.c_str());
+    std::printf(T("apssh: interface running at %s\n"), url.c_str());
+    std::printf("%s", T("apssh: the link carries the session token - do not share it. Quit: Ctrl+C.\n"));
+    if (!arguments.no_browser && !openBrowser(url)) std::fprintf(stderr, "%s", T("warning: the browser could not be opened - open the link yourself\n"));
+    while (!g_interrupted.load()) std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    ui.value()->stop();
+    service.value()->close();
+    std::printf("%s", T("apssh: end\n"));
+    return kExitOk;
+}
+
 int Program::resetAccount() {
     if (device->status().registration == profile::RegistrationState::Unregistered) {
-        std::printf("Profil zadny ucet nema.\n");
+        std::printf("%s", T("The profile has no account.\n"));
         return kExitOk;
     }
     if (!arguments.yes) {
-        std::printf("Profil prijde o ucet (uzivatelsky klic a seznam zarizeni); ostatni zarizeni uctu ho budou dal vest v seznamu.\n");
-        if (!confirm("Opravdu smazat ucet z profilu? [a/N]: ")) return kExitFailed;
+        std::printf("%s", T("The profile will lose the account (user key and device list); the other devices of the account will keep it in their list.\n"));
+        if (!confirm(T("Really delete the account from the profile? [y/N]: "))) return kExitFailed;
     }
     const Status cleared = device->resetAccount();
-    if (!cleared.ok()) return report("smazani uctu", cleared, kExitProfile);
-    std::printf("Ucet je z profilu smazan.\n");
+    if (!cleared.ok()) return report(T("deleting the account"), cleared, kExitProfile);
+    std::printf("%s", T("The account has been deleted from the profile.\n"));
     return kExitOk;
 }
 
 int Program::forgetServiceKey() {
     const Status forgotten = device->forgetServiceKey();
-    if (!forgotten.ok()) return report("klic sluzby", forgotten, kExitFailed);
-    std::printf("Pripnuty klic sluzby je zapomenut; pristi spojeni pripne klic, ktery relay ukaze.\n");
+    if (!forgotten.ok()) return report(T("service key"), forgotten, kExitFailed);
+    std::printf("%s", T("The pinned service key is forgotten; the next connection pins the key the relay shows.\n"));
     return kExitOk;
 }
 
@@ -1020,13 +1376,36 @@ int Program::forgetServiceKey() {
 int main(int argc, char** argv) {
     // Vystup jde i do roury (testy, skripty): kazdy radek hned.
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+#if defined(_WIN32)
+    // Texty jsou v UTF-8 (cestina s diakritikou); konzole je tak i zobrazi.
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+    registerCzech();
+    // Jazyk do otevreni profilu (chyby argumentu): --lang, jinak APSSH_LANGUAGE.
+    for (int index = 1; index + 1 < argc; ++index) {
+        if (std::string(argv[index]) == "--lang") useLanguage(argv[index + 1]);
+    }
+    if (std::string language = environmentValue("APSSH_LANGUAGE"); !language.empty()) {
+        bool given = false;
+        for (int index = 1; index < argc; ++index) given = given || std::string(argv[index]) == "--lang";
+        if (!given) useLanguage(language);
+    }
+    for (int index = 1; index < argc; ++index) {
+        const std::string argument = argv[index];
+        if (argument == "--") break;
+        if (argument == "--help" || argument == "-h" || argument == "help") {
+            usage();
+            return kExitOk;
+        }
+    }
     Program program;
     if (!parseArguments(argc, argv, program.arguments)) return kExitUsage;
     const std::string& command = program.arguments.command;
     const bool known = command == "status" || command == "register" || command == "device-add" || command == "approve" ||
                        command == "devices" || command == "rename" || command == "revoke" || command == "connect" ||
-                       command == "listen" || command == "exec" || command == "reset-account" || command == "forget-service-key";
-    if (!known) return usage(("neznamy prikaz: " + command).c_str());
+                       command == "listen" || command == "exec" || command == "gui" || command == "reset-account" ||
+                       command == "forget-service-key";
+    if (!known) return usage(formatted(T("unknown command: %s"), command));
     const int opened = program.open();
     if (opened != kExitOk) return opened;
 
@@ -1041,6 +1420,7 @@ int main(int argc, char** argv) {
     else if (command == "connect") result = program.connectTo();
     else if (command == "listen") result = program.listen();
     else if (command == "exec") result = program.exec();
+    else if (command == "gui") result = program.gui();
     else if (command == "reset-account") result = program.resetAccount();
     else if (command == "forget-service-key") result = program.forgetServiceKey();
     program.device.reset();   // radne bye a zapis logu pred koncem
