@@ -19,6 +19,7 @@
 //   connect <zarizeni> --echo      radky z klavesnice posila protejsku a vypisuje, co se vratilo
 //   listen                         prijima relace jinych zarizeni uctu a vraci jim, co poslou (echo)
 //   listen --allow-exec            navic prijima vzdalene prikazy (apssh exec); bez volby je odmita
+//   shell <zarizeni>               interaktivni terminal na zarizeni uctu jako ssh (protejsek: listen --allow-exec nebo gui)
 //   exec <zarizeni> -- <prikaz>    vykona prikaz na zarizeni uctu (protejsek: apssh listen --allow-exec);
 //                                  vystup prikazu jde na stdout / stderr, navratovy kod je kod prikazu
 //   gui [--port N] [--no-browser] [--no-connect]
@@ -74,6 +75,10 @@
 #include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/crypto/tls.h>
 #include <ithaca/util/i18n.h>
+
+#if defined(ITHACA_APSSH_WITH_SSH)
+#  include "console.h"
+#endif
 #if defined(ITHACA_APSSH_WITH_SSH)
 #  include <ithaca/apssh/access/remote_access.h>
 #endif
@@ -152,6 +157,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  connect <device> --size N | --send <file> | --echo\n"
      "  listen [--once] [--allow-exec]  accept sessions and send data back (echo); with --allow-exec also commands (asks for an access password)\n"
      "  exec <device> [--end-access] -- <command>   run a command on a device of the account\n"
+     "  shell <device>                  interactive terminal on a device of the account (end with exit or ~.)\n"
      "  gui [--port N] [--no-browser] [--no-connect]   web interface on 127.0.0.1 (opens the browser)\n"
      "  reset-account [--yes]           delete the account from the profile\n"
      "  forget-service-key              forget the pinned service key of the relay\n",
@@ -168,6 +174,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  connect <zařízení> --size N | --send <soubor> | --echo\n"
      "  listen [--once] [--allow-exec]  přijímá relace a vrací data (echo); s --allow-exec i příkazy (zeptá se na přístupové heslo)\n"
      "  exec <zařízení> [--end-access] -- <příkaz>   vykoná příkaz na zařízení účtu\n"
+     "  shell <zařízení>                interaktivní terminál na zařízení účtu (konec: exit nebo ~.)\n"
      "  gui [--port N] [--no-browser] [--no-connect]   webové rozhraní na 127.0.0.1 (otevře prohlížeč)\n"
      "  reset-account [--yes]           smaže účet z profilu\n"
      "  forget-service-key              zapomene připnutý klíč služby relay\n"},
@@ -334,6 +341,9 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "Připnutý klíč služby je zapomenut; příští spojení připne klíč, který relay ukáže.\n"},
     {"WARNING: APSSH_TEST_ACCESS_PASSWORD - passwords of commands from my devices are verified by a TEST verifier, not the system (tests only)\n",
      "varování: APSSH_TEST_ACCESS_PASSWORD – hesla příkazů z mých zařízení ověřuje TESTOVACÍ ověřovač, ne systém (jen pro testy)\n"},
+    {"shell <device>", "shell <zařízení>"},
+    {"error: terminal on device '%s': %s\n", "chyba: terminál na zařízení '%s': %s\n"},
+    {"\nDisconnected.\n", "\nOdpojeno.\n"},
     {"the interface service", "služba rozhraní"},
     {"the interface cannot start", "rozhraní nejde spustit"},
     {"apssh: profile %s\n", "apssh: profil %s\n"},
@@ -400,6 +410,7 @@ int usage(const std::string& problem = std::string()) {
                    "  connect <device> --size N | --send <file> | --echo\n"
                    "  listen [--once] [--allow-exec]  accept sessions and send data back (echo); with --allow-exec also commands (asks for an access password)\n"
                    "  exec <device> [--end-access] -- <command>   run a command on a device of the account\n"
+                   "  shell <device>                  interactive terminal on a device of the account (end with exit or ~.)\n"
                    "  gui [--port N] [--no-browser] [--no-connect]   web interface on 127.0.0.1 (opens the browser)\n"
                    "  reset-account [--yes]           delete the account from the profile\n"
                    "  forget-service-key              forget the pinned service key of the relay\n"));
@@ -494,6 +505,26 @@ std::optional<std::string> readLine(const char* prompt) {
     return line;
 }
 
+// `shell`: za heslem z roury nasleduje vstup terminalu, proto se heslo cte po jednom bajtu primo ze
+// systemu (vyrovnavaci pamet knihovny by cast vstupu spolkla).
+bool g_password_byte_by_byte = false;
+
+bool readLineByByte(std::string& line) {
+    line.clear();
+    for (;;) {
+        char byte = 0;
+#if defined(_WIN32)
+        DWORD count = 0;
+        if (ReadFile(GetStdHandle(STD_INPUT_HANDLE), &byte, 1, &count, nullptr) == 0 || count == 0) break;
+#else
+        if (::read(STDIN_FILENO, &byte, 1) != 1) break;
+#endif
+        if (byte == '\n') return true;
+        line.push_back(byte);
+    }
+    return !line.empty();
+}
+
 // Heslo bez zobrazeni: z klavesnice (konzole / terminal), jinak radek standardniho vstupu.
 // Vyzva jde na chybovy vystup (standardni vystup patri vystupu prikazu). nullopt = zadne heslo.
 std::optional<crypto::SecretBytes> readPassword(const std::string& prompt) {
@@ -530,7 +561,7 @@ std::optional<crypto::SecretBytes> readPassword(const std::string& prompt) {
     }
 #endif
     std::string line;
-    const bool  got = static_cast<bool>(std::getline(std::cin, line));
+    const bool  got = g_password_byte_by_byte ? readLineByByte(line) : static_cast<bool>(std::getline(std::cin, line));
 #if !defined(_WIN32)
     if (terminal) {
         tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved);
@@ -766,6 +797,11 @@ struct Program {
     int connectTo();
     int listen();
     int exec();
+    int shell();
+#if defined(ITHACA_APSSH_WITH_SSH)
+    // Spojeni SSH s cilem pro exec a shell; chybu vypise a vrati nullptr.
+    std::unique_ptr<access::RemoteConnection> openRemote(const device::DeviceRecord& target);
+#endif
     int gui();
     int resetAccount();
     int forgetServiceKey();
@@ -1257,17 +1293,9 @@ int Program::listen() {
     return result;
 }
 
-// Prikaz na jinem zarizeni. Vlastni hlasky jdou jen na chybovy vystup.
-int Program::exec() {
-    if (arguments.positional.size() != 1 || arguments.remote_command.empty()) return usage(T("exec <device> [--end-access] -- <command>"));
-#if !defined(ITHACA_APSSH_WITH_SSH)
-    std::fprintf(stderr, "%s", T("error: this program is built without SSH (ITHACA_LIB_WITH_APSSH_SSH) - it cannot run remote commands\n"));
-    return kExitExecFailed;
-#else
-    if (requireAccount() != kExitOk || connect() != kExitOk) return kExitExecFailed;
-    const std::optional<device::DeviceRecord> target = findDevice(arguments.positional[0]);
-    if (!target.has_value()) return kExitExecFailed;
-
+#if defined(ITHACA_APSSH_WITH_SSH)
+std::unique_ptr<access::RemoteConnection> Program::openRemote(const device::DeviceRecord& record) {
+    const device::DeviceRecord* target = &record;
     access::ConnectOptions options;
     options.timeout_ms = timeoutMs();
     const std::string target_name = target->name;
@@ -1275,18 +1303,6 @@ int Program::exec() {
         if (request.attempt > 1) std::fprintf(stderr, "%s", T("The password does not match.\n"));
         // Vyzvu sestavuje cil (jmeno uctu); zarizeni doplnujeme my.
         return readPassword("[" + target_name + "] " + request.prompt);
-    };
-#  if defined(_WIN32)
-    // Vystup prikazu jsou bajty: zadny prevod koncu radku.
-    _setmode(_fileno(stdout), _O_BINARY);
-    _setmode(_fileno(stderr), _O_BINARY);
-#  endif
-    ssh::ExecRequest request;
-    request.command = arguments.remote_command;
-    request.on_output = [](std::span<const uint8_t> data, bool is_stderr) {
-        std::FILE* out = is_stderr ? stderr : stdout;
-        std::fwrite(data.data(), 1, data.size(), out);
-        std::fflush(out);
     };
     Result<std::unique_ptr<access::RemoteConnection>> connection = access::RemoteConnection::open(*device, target->device_id, options);
     if (!connection.ok()) {
@@ -1313,14 +1329,44 @@ int Program::exec() {
         } else {
             std::fprintf(stderr, T("error: connection to device '%s': %s\n"), target_name.c_str(), errorText(error).c_str());
         }
-        return kExitExecFailed;
+        return nullptr;
     }
-    Result<ssh::ExecResult> result = connection.value()->ssh().exec(request);
+    return std::move(connection.value());
+}
+#endif
+
+// Prikaz na jinem zarizeni. Vlastni hlasky jdou jen na chybovy vystup.
+int Program::exec() {
+    if (arguments.positional.size() != 1 || arguments.remote_command.empty()) return usage(T("exec <device> [--end-access] -- <command>"));
+#if !defined(ITHACA_APSSH_WITH_SSH)
+    std::fprintf(stderr, "%s", T("error: this program is built without SSH (ITHACA_LIB_WITH_APSSH_SSH) - it cannot run remote commands\n"));
+    return kExitExecFailed;
+#else
+    if (requireAccount() != kExitOk || connect() != kExitOk) return kExitExecFailed;
+    const std::optional<device::DeviceRecord> target = findDevice(arguments.positional[0]);
+    if (!target.has_value()) return kExitExecFailed;
+
+    const std::string target_name = target->name;
+#  if defined(_WIN32)
+    // Vystup prikazu jsou bajty: zadny prevod koncu radku.
+    _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stderr), _O_BINARY);
+#  endif
+    ssh::ExecRequest request;
+    request.command = arguments.remote_command;
+    request.on_output = [](std::span<const uint8_t> data, bool is_stderr) {
+        std::FILE* out = is_stderr ? stderr : stdout;
+        std::fwrite(data.data(), 1, data.size(), out);
+        std::fflush(out);
+    };
+    const std::unique_ptr<access::RemoteConnection> connection = openRemote(*target);
+    if (connection == nullptr) return kExitExecFailed;
+    Result<ssh::ExecResult> result = connection->ssh().exec(request);
     if (result.ok() && arguments.end_access) {
-        const Status ended = connection.value()->ssh().endAccess();
+        const Status ended = connection->ssh().endAccess();
         if (!ended.ok()) std::fprintf(stderr, T("error: the access grant on the target could not be ended: %s\n"), errorText(ended).c_str());
     }
-    connection.value()->close();
+    connection->close();
     if (!result.ok()) {
         std::fprintf(stderr, T("error: command on device '%s': %s\n"), target_name.c_str(), errorText(result.error()).c_str());
         return kExitExecFailed;
@@ -1331,6 +1377,56 @@ int Program::exec() {
         return kExitExecFailed;
     }
     return result.value().exit_status & 0xff;
+#endif
+}
+
+// Interaktivni terminal na jinem zarizeni (jako ssh). Vlastni hlasky jdou jen na chybovy vystup.
+int Program::shell() {
+    if (arguments.positional.size() != 1) return usage(T("shell <device>"));
+#if !defined(ITHACA_APSSH_WITH_SSH)
+    std::fprintf(stderr, "%s", T("error: this program is built without SSH (ITHACA_LIB_WITH_APSSH_SSH) - it cannot run remote commands\n"));
+    return kExitExecFailed;
+#else
+    // Vstup z roury: heslo se cte po radcich a zbytek patri terminalu, proto bez vyrovnavaci pameti.
+    g_password_byte_by_byte = true;
+    if (requireAccount() != kExitOk || connect() != kExitOk) return kExitExecFailed;
+    const std::optional<device::DeviceRecord> target = findDevice(arguments.positional[0]);
+    if (!target.has_value()) return kExitExecFailed;
+    const std::unique_ptr<access::RemoteConnection> connection = openRemote(*target);
+    if (connection == nullptr) return kExitExecFailed;
+
+    Result<ssh::ShellResult> result = makeError(ErrorCode::Internal, "the terminal did not start");
+    {
+        apssh_cli::Console      console;
+        apssh_cli::EscapeFilter escape;
+        std::vector<uint8_t>    typed;
+        ssh::ShellRequest       request;
+        const std::string       term = environmentValue("TERM");
+        if (!term.empty()) request.term = term;
+        request.size = console.size();
+        request.current_size = [&console] { return console.size(); };
+        request.read_input = [&](std::vector<uint8_t>& input) {
+            typed.clear();
+            console.read(typed);
+            if (!console.interactive()) {
+                input.insert(input.end(), typed.begin(), typed.end());
+                return true;
+            }
+            return escape.feed(typed, input);
+        };
+        request.on_output = [&console](std::span<const uint8_t> data) { console.write(data); };
+        result = connection->ssh().shell(request);
+    }   // tady se terminal vraci do puvodniho nastaveni
+    connection->close();
+    if (!result.ok()) {
+        std::fprintf(stderr, T("error: terminal on device '%s': %s\n"), target->name.c_str(), errorText(result.error()).c_str());
+        return kExitExecFailed;
+    }
+    if (result.value().disconnected) {
+        std::fprintf(stderr, "%s", T("\nDisconnected.\n"));
+        return kExitExecFailed;
+    }
+    return result.value().exit_status < 0 ? kExitExecFailed : result.value().exit_status & 0xff;
 #endif
 }
 
@@ -1447,7 +1543,7 @@ int main(int argc, char** argv) {
     const std::string& command = program.arguments.command;
     const bool known = command == "status" || command == "register" || command == "device-add" || command == "approve" ||
                        command == "devices" || command == "rename" || command == "revoke" || command == "connect" ||
-                       command == "listen" || command == "exec" || command == "gui" || command == "reset-account" ||
+                       command == "listen" || command == "exec" || command == "shell" || command == "gui" || command == "reset-account" ||
                        command == "forget-service-key";
     if (!known) return usage(formatted(T("unknown command: %s"), command));
     const int opened = program.open();
@@ -1464,6 +1560,7 @@ int main(int argc, char** argv) {
     else if (command == "connect") result = program.connectTo();
     else if (command == "listen") result = program.listen();
     else if (command == "exec") result = program.exec();
+    else if (command == "shell") result = program.shell();
     else if (command == "gui") result = program.gui();
     else if (command == "reset-account") result = program.resetAccount();
     else if (command == "forget-service-key") result = program.forgetServiceKey();

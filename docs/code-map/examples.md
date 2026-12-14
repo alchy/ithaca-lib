@@ -7,7 +7,9 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_examples["examples"]
         n_examples_apssh_probe_main_cpp["<b>main.cpp</b><br/>usage()<br/>printEvent()<br/>main()"]:::c41
-        n_examples_apssh_main_cpp["<b>main.cpp</b><br/>registerCzech()<br/>useLanguage()<br/>environmentValue()<br/>Arguments<br/>usage()<br/>formatted()<br/>out()<br/>parseNumber()<br/>… +47"]:::c41
+        n_examples_apssh_console_cpp["<b>console.cpp</b><br/>Console<br/>append()<br/>Console::size()<br/>Console::read()<br/>Console::write()<br/>EscapeFilter::feed()"]:::c41
+        n_examples_apssh_console_h["<b>console.h</b><br/>Console<br/>EscapeFilter<br/>feed()"]:::c41
+        n_examples_apssh_main_cpp["<b>main.cpp</b><br/>registerCzech()<br/>useLanguage()<br/>environmentValue()<br/>Arguments<br/>usage()<br/>formatted()<br/>out()<br/>parseNumber()<br/>… +53"]:::c41
         n_examples_hello_3d_main_cpp["<b>main.cpp</b><br/>HeadMesh<br/>surface()<br/>build()<br/>deform()<br/>checkerTexture()<br/>Anchor<br/>stereoPath()<br/>Hello3dApp<br/>… +7"]:::c41
         n_examples_hello_gui_main_cpp["<b>main.cpp</b><br/>RunReport<br/>SimpleParamSet<br/>indexOf()<br/>set()<br/>valueName()<br/>add()<br/>makeStepImage()<br/>HelloHooks<br/>… +14"]:::c41
         n_examples_hello_steps_count_step_cpp["<b>count_step.cpp</b><br/>CountService<br/>onStart()<br/>step()<br/>makeArtifact()<br/>CountStep<br/>open()<br/>close()<br/>runHeadless()<br/>… +1"]:::c41
@@ -68,6 +70,9 @@ flowchart LR
     subgraph n_sg_log["log"]
         n_include_ithaca_log_log_h["log.h"]:::c48
     end
+    subgraph n_sg_process["process"]
+        n_include_ithaca_process_pty_process_h["pty_process.h"]:::c61
+    end
     subgraph n_sg_tasks["tasks"]
         n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c66
         n_include_ithaca_tasks_service_h["service.h"]:::c66
@@ -105,6 +110,9 @@ flowchart LR
     n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_transport_relay_address_h
     n_examples_apssh_probe_main_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_examples_apssh_probe_main_cpp --> n_include_ithaca_log_log_h
+    n_examples_apssh_console_cpp --> n_examples_apssh_console_h
+    n_examples_apssh_console_h --> n_include_ithaca_process_pty_process_h
+    n_examples_apssh_main_cpp --> n_examples_apssh_console_h
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_access_remote_access_h
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_device_h
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_identity_device_list_h
@@ -245,7 +253,9 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `examples/apssh-probe/main.cpp` | Ukazka apssh-probe: zkouska ziveho relay - dotaz compat a ridici spojeni noveho (neregistrovaneho) zarizeni az po vyrizene hello, cele pres zasobnik knihovny. | log, crypto, apssh_secure, apssh_transport, apssh_connection | main | `usage()`, `printEvent()`, `main()` |
-| `examples/apssh/main.cpp` | Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim, naslouchani (echo), prikaz na jinem zarizeni (exec) a webove rozhrani (gui). | core, util, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access, apssh_local_ui | main | `registerCzech()`, `useLanguage()`, `environmentValue()`, `Arguments`, `usage()`, `formatted()`, `out()`, `parseNumber()`, `parseArguments()`, `readLine()`, `readPassword()`, `confirm()`, `hexOf()`, `printCode()`, `report()`, `exitCodeOf()`, `linkText()`, `T()`, `openBrowser()`, `wide()`, `Program`, `open()`, `connect()`, `pump()`, `findDevice()`, `requireAccount()`, `status()`, `registerAccount()`, `deviceAdd()`, `approve()`, `devices()`, `changeList()`, `connectTo()`, `listen()`, `exec()`, `gui()`, `resetAccount()`, `forgetServiceKey()`, `printDevices()`, `Program::status()`, `Program::registerAccount()`, `Program::deviceAdd()`, `Program::approve()`, `Program::devices()`, `Program::changeList()`, `patternBytes()`, `data()`, `Program::connectTo()`, `echoSession()`, `Program::listen()`, `Program::exec()`, `Program::gui()`, `Program::resetAccount()`, `Program::forgetServiceKey()`, `main()` |
+| `examples/apssh/console.cpp` | Mistni terminal programu apssh: Windows konzole (VT vstup i vystup) a POSIX termios; u roury a souboru jen cteni a zapis. | process | main | `Console`, `append()`, `Console::size()`, `Console::read()`, `Console::write()`, `EscapeFilter::feed()` |
+| `examples/apssh/console.h` | Mistni terminal programu apssh pro `shell`: primy rezim (bez radkovani a ozveny), neblokujici vstup, velikost, vystup, odpojeni `~.`. | process | main | `Console`, `EscapeFilter`, `feed()` |
+| `examples/apssh/main.cpp` | Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim, naslouchani (echo), prikaz na jinem zarizeni (exec) a webove rozhrani (gui). | core, util, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access, apssh_local_ui | main | `registerCzech()`, `useLanguage()`, `environmentValue()`, `Arguments`, `usage()`, `formatted()`, `out()`, `parseNumber()`, `parseArguments()`, `readLine()`, `readLineByByte()`, `readPassword()`, `confirm()`, `hexOf()`, `printCode()`, `report()`, `exitCodeOf()`, `linkText()`, `T()`, `openBrowser()`, `wide()`, `Program`, `open()`, `connect()`, `pump()`, `findDevice()`, `requireAccount()`, `status()`, `registerAccount()`, `deviceAdd()`, `approve()`, `devices()`, `changeList()`, `connectTo()`, `listen()`, `exec()`, `shell()`, `openRemote()`, `gui()`, `resetAccount()`, `forgetServiceKey()`, `printDevices()`, `Program::status()`, `Program::registerAccount()`, `Program::deviceAdd()`, `Program::approve()`, `Program::devices()`, `Program::changeList()`, `patternBytes()`, `data()`, `Program::connectTo()`, `echoSession()`, `Program::listen()`, `Program::openRemote()`, `std::move()`, `Program::exec()`, `Program::shell()`, `Program::gui()`, `Program::resetAccount()`, `Program::forgetServiceKey()`, `main()` |
 | `examples/hello-3d/main.cpp` | Ukazka hello-3d: procedurni "hlava" (elipsoid s UV sachovnici po rozich), dratovy prekryv, kotvy tazene po povrchu, po ose a v rovine, jedno oko nebo split-screen stereo s parametry. | gui, view, view3d, view3d_core, io | gui | `HeadMesh`, `surface()`, `build()`, `deform()`, `checkerTexture()`, `Anchor`, `stereoPath()`, `Hello3dApp`, `Hello3dApp()`, `onFrameBegin()`, `draw()`, `style()`, `drawControls()`, `drawScene()`, `main()` |
 | `examples/hello-gui/main.cpp` | Ukazka hello-gui: ukazkova stranka (view::Ui) ve skutecnem okne, uloha na pozadi a obrazek menici se z pracovniho vlakna. | gui, view, hooks, tasks, io, view-tests | gui | `RunReport`, `SimpleParamSet`, `indexOf()`, `set()`, `valueName()`, `add()`, `makeStepImage()`, `HelloHooks`, `advance()`, `startExport()`, `HelloApp`, `onFrameBegin()`, `draw()`, `addLog()`, `drawMenu()`, `drawLog()`, `drawKeys()`, `drawList()`, `quitRequested()`, `onShutdown()`, `LogEntry`, `main()` |
 | `examples/hello-steps/count_step.cpp` | Ukazka hello-steps, modul "count": sluzba pocita na pozadi, prubezne zapisuje artefakt a po preruseni navaze. | workflow, tasks, artifact | any | `CountService`, `onStart()`, `step()`, `makeArtifact()`, `CountStep`, `open()`, `close()`, `runHeadless()`, `install_count()` |

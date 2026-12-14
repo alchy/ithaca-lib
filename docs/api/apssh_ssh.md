@@ -95,6 +95,15 @@ SSH dělá knihovna **libssh** (LGPL-2.1) – viz [third_party.md](third_party.m
 Heslo žije v paměti cíle jen po dobu ověření (`SecretBytes`), u klienta jen od zpětného volání po
 odeslání. Do logu jde, **že** se ověřovalo a jak to dopadlo – nikdy heslo, příkaz ani výstup.
 
+## Interaktivní shell
+
+`ClientConnection::shell(ShellRequest)` otevře na cíli pseudoterminál a drží ho, dokud shell
+neskončí nebo se uživatel neodpojí. Volající dodá tři funkce, všechny se volají z vlákna, které
+běží v `shell()`: `read_input` (co uživatel napsal; `false` = odpojit), `current_size` (velikost
+okna) a `on_output` (bajty se sekvencemi VT). Na cíli shell spouští `CommandRunner::startTerminal`
+(`shellCommandRunner`: PowerShell na Windows, jinde přihlašovací shell účtu). Z příkazové řádky:
+`apssh shell <zařízení>`, odpojení `~.` na začátku řádku.
+
 ## Chyby
 
 | Kód | Text | Kdy |

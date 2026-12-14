@@ -308,6 +308,24 @@ class AccessFlow(unittest.TestCase):
         self.finish(self.program("mac", "exec", "PC-pracovna"), 2)
         self.finish(self.program("mac", "exec", "Neznamy", "--", COMMAND), 255)
 
+    def test_program_shell_against_a_target_with_the_test_verifier(self):
+        pc, mac = self.pair()
+        self.serve(pc, allow_exec=True)
+        self.cleanups.remove(mac.free)
+        mac.free()
+
+        # Heslo a pak prikazy terminalu jdou rourou; 42 se ve vstupu nevyskytuje, takze nejde o ozvenu.
+        if os.name == "nt":
+            typed = "echo apssh-shell-$(40+2)\r" + "exit 4\r"
+        else:
+            typed = "echo apssh-shell-$((40+2))\n" + "exit 4\n"
+        output, errors = self.finish(self.program("mac", "shell", "PC-pracovna", keyboard=TEST_PASSWORD + "\n" + typed), 4)
+        self.assertIn(b"apssh-shell-42", output)
+        self.assertIn("Password for", errors)
+        self.assertNotIn(TEST_PASSWORD.encode(), output)
+        self.finish(self.program("mac", "shell"), 2)
+        self.finish(self.program("mac", "shell", "Neznamy"), 255)
+
     def test_program_listen_denies_by_default_and_asks_for_the_password_when_allowed(self):
         pc, mac = self.pair()
         pc_id = pc.status().device_id

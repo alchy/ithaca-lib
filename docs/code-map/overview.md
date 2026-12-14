@@ -45,7 +45,7 @@ flowchart LR
     n_core_tests["<b>core-tests</b><br/>3 souboru"]:::c38
     n_crypto["<b>crypto</b><br/>28 souboru"]:::c39
     n_crypto_tests["<b>crypto-tests</b><br/>8 souboru"]:::c40
-    n_examples["<b>examples</b><br/>9 souboru"]:::c41
+    n_examples["<b>examples</b><br/>11 souboru"]:::c41
     n_gui["<b>gui</b><br/>19 souboru"]:::c42
     n_gui_tests["<b>gui-tests</b><br/>11 souboru"]:::c43
     n_hooks["<b>hooks</b><br/>6 souboru"]:::c44
@@ -245,6 +245,7 @@ flowchart LR
     n_examples -->|4| n_hooks
     n_examples -->|4| n_io
     n_examples -->|1| n_log
+    n_examples -->|1| n_process
     n_examples -->|3| n_tasks
     n_examples -->|1| n_util
     n_examples -->|6| n_view
@@ -491,7 +492,7 @@ flowchart LR
 | `core-tests` | 3 | [core-tests.md](core-tests.md) |
 | `crypto` | 28 | [crypto.md](crypto.md) |
 | `crypto-tests` | 8 | [crypto-tests.md](crypto-tests.md) |
-| `examples` | 9 | [examples.md](examples.md) |
+| `examples` | 11 | [examples.md](examples.md) |
 | `gui` | 19 | [gui.md](gui.md) |
 | `gui-tests` | 11 | [gui-tests.md](gui-tests.md) |
 | `hooks` | 6 | [hooks.md](hooks.md) |
