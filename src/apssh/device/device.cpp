@@ -148,6 +148,8 @@ public:
     std::map<control::Id16, IncomingEntry>             incoming;
     std::map<control::DeviceId, ConnectWaiter>         connects;
     std::vector<Session*>                              sessions;
+    // Bajty skoncenych relaci po zarizenich: first = odeslano, second = prijato.
+    std::map<control::DeviceId, std::pair<uint64_t, uint64_t>> finished_traffic;
 
     // -- pomocnici, volaji se se zamcenym mutexem --
     void push(Event event) {
@@ -499,6 +501,10 @@ Session::Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::S
 Session::~Session() {
     connection_->close();
     const std::lock_guard<std::mutex> lock(core_->mutex);
+    const connection::SessionConnection::State state = connection_->state();
+    auto& finished = core_->finished_traffic[info_.peer_device_id];
+    finished.first += state.bytes_sent;
+    finished.second += state.bytes_received;
     std::erase(core_->sessions, this);
 }
 
@@ -964,6 +970,20 @@ std::vector<IncomingSession> Device::pendingIncoming() const {
     core_->purgeIncoming(transport::systemNowMs());
     std::vector<IncomingSession> out;
     for (const auto& [id, entry] : core_->incoming) out.push_back(entry.event);
+    return out;
+}
+
+std::vector<PeerTraffic> Device::traffic() const {
+    const std::lock_guard<std::mutex> lock(core_->mutex);
+    auto totals = core_->finished_traffic;
+    for (const Session* session : core_->sessions) {
+        const connection::SessionConnection::State state = session->state();
+        auto& entry = totals[session->info_.peer_device_id];
+        entry.first += state.bytes_sent;
+        entry.second += state.bytes_received;
+    }
+    std::vector<PeerTraffic> out;
+    for (const auto& [peer, bytes] : totals) out.push_back({peer, bytes.first, bytes.second});
     return out;
 }
 

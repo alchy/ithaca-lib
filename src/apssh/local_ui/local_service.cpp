@@ -56,6 +56,7 @@ using Clock = std::chrono::steady_clock;
 
 constexpr size_t   kCommandMax = 4096;           // delka prikazu (znaky)
 constexpr size_t   kPasswordMax = 1024;
+constexpr size_t   kTrafficWindow = 60;   // sekund v grafu prenosu
 constexpr int      kExecTimeoutMs = 120000;      // mez na jeden prikaz
 constexpr size_t   kExecOutputMax = 256 * 1024;  // z kazdeho proudu jde do stranky nejvys tolik bajtu
 constexpr size_t   kLogLines = 200;
@@ -325,16 +326,16 @@ struct ExecReason {
 ExecReason execReason(const Error& error) {
     const std::string& detail = error.message;
     if (detail == "password_required") {
-        return {detail, "The target wants the password of its account (first command from this device). Enter it and run again."};
+        return {detail, "The target wants its access password (the one set in apssh there). Enter it and run again."};
     }
     if (detail == "bad_password") {
         return {detail, "The password does not match. After the third wrong password the target blocks this device for 15 minutes."};
     }
     if (detail == "policy_denied") {
-        return {detail, "The target does not allow commands from my devices (it is switched on at the target in Service)."};
+        return {detail, "Running commands is off on the target. Set the access password in apssh there, or turn commands on in Service."};
     }
     if (detail == "verifier_unavailable") {
-        return {detail, "The target cannot verify the password (account without a password, or the system verifier is missing)."};
+        return {detail, "The target cannot check the password (no access password is set there)."};
     }
     if (detail == "host_key_mismatch") {
         return {detail, "The SSH host key of the target does not match the key from the verified session - connection closed."};
@@ -383,6 +384,8 @@ struct LocalService::Impl {
     std::string     access_error;
 #if defined(ITHACA_APSSH_WITH_SSH)
     std::unique_ptr<access::AccessService> access;
+    // Vlastni pristupove heslo apssh; nullptr = hesla overuje testovaci overovac (jen testy).
+    std::shared_ptr<access::AccessPassword> access_password;
 #endif
 
     std::mutex            change_mutex;   // on_change
@@ -401,6 +404,14 @@ struct LocalService::Impl {
     std::map<std::string, Json>                                    tests;
     std::map<std::string, std::shared_ptr<device::Session>>        sessions;
     std::map<std::string, Json>                                    remote;
+    // Prenos po zarizenich pro graf: soucty a prirustky za poslednich kTrafficWindow sekund (prijato, odeslano).
+    struct Traffic {
+        uint64_t                                      received = 0;
+        uint64_t                                      sent = 0;
+        std::deque<std::pair<uint64_t, uint64_t>>     recent;
+    };
+    std::map<std::string, Traffic>                                 traffic;
+    Clock::time_point                                              traffic_sampled{};
     std::list<std::unique_ptr<Worker>>                             workers;
 
     Impl(device::Device& target, Options chosen) : device(target), options(std::move(chosen)) {}
@@ -479,8 +490,32 @@ struct LocalService::Impl {
             const std::vector<device::Event> events = device.waitEvents(500);
             for (const device::Event& event : events) onEvent(event);
             const bool expired = expireIncoming();
-            if (!events.empty() || expired) changed();
+            const bool moved = sampleTraffic();
+            if (!events.empty() || expired || moved) changed();
         }
+    }
+
+    // Jednou za sekundu prida vzorek prenosu; true = graf se zmenil.
+    bool sampleTraffic() {
+        const Clock::time_point now = Clock::now();
+        if (now - traffic_sampled < std::chrono::seconds(1)) return false;
+        traffic_sampled = now;
+        const std::vector<device::PeerTraffic> totals = device.traffic();
+        const std::lock_guard<std::mutex> lock(mutex);
+        bool moved = false;
+        for (const device::PeerTraffic& total : totals) {
+            Traffic&   entry = traffic[hexOf(total.peer_device_id)];
+            const auto step = std::make_pair(total.bytes_received - std::min(total.bytes_received, entry.received),
+                                             total.bytes_sent - std::min(total.bytes_sent, entry.sent));
+            entry.received = total.bytes_received;
+            entry.sent = total.bytes_sent;
+            // Posun grafu je zmena, dokud v okne neco je.
+            for (const auto& sample : entry.recent) moved = moved || sample.first != 0 || sample.second != 0;
+            moved = moved || step.first != 0 || step.second != 0;
+            entry.recent.push_back(step);
+            while (entry.recent.size() > kTrafficWindow) entry.recent.pop_front();
+        }
+        return moved;
     }
 
     void onEvent(const device::Event& event) {
@@ -593,6 +628,8 @@ struct LocalService::Impl {
         result["account"] = info.account;
         result["host_key_fingerprint"] = info.host_key_fingerprint;
         result["allow_exec"] = info.allow_exec;
+        result["password_set"] = access_password == nullptr || access_password->isSet();
+        result["password_min"] = access::kAccessPasswordMin;
         result["verifier"] = info.verifier;
         result["verifier_available"] = info.verifier_available;
         result["verifier_test_only"] = info.verifier_test_only;
@@ -663,6 +700,13 @@ struct LocalService::Impl {
                                     {"closable", sessions.count(key) != 0}});
         }
         state["sessions"] = std::move(session_list);
+        Json traffic_map = Json::object();
+        for (const auto& [key, entry] : traffic) {
+            Json recent = Json::array();
+            for (const auto& sample : entry.recent) recent.push_back({sample.first, sample.second});
+            traffic_map[key] = {{"received", entry.received}, {"sent", entry.sent}, {"recent", std::move(recent)}};
+        }
+        state["traffic"] = std::move(traffic_map);
         state["registration_code"] = registration_code;
         state["failure"] = failure.has_value() ? *failure : Json(nullptr);
         state["outcome"] = outcome.has_value() ? *outcome : Json(nullptr);
@@ -1043,8 +1087,41 @@ struct LocalService::Impl {
         if (auto missing = needAccess()) return missing;
 #if defined(ITHACA_APSSH_WITH_SSH)
         const bool allow = found->get<bool>();
+        if (allow && access_password != nullptr && !access_password->isSet()) {
+            return problem(409, "no_access_password", "Set the access password of this computer first.");
+        }
         access->setAllowExec(allow);
         note(std::string("access_allow_exec ") + (allow ? "on" : "off"));
+#endif
+        changed();
+        return std::nullopt;
+    }
+
+    // Nastavi (nebo zmeni) vlastni pristupove heslo a povoli prikazy. Heslo se z tela vyjme a prepise.
+    // Zmena hesla odvola povoleni: dalsi prikaz kazdeho zarizeni chce nove heslo.
+    std::optional<Problem> setAccessPassword(Json& body) {
+        std::optional<crypto::SecretBytes> password;
+        if (const auto found = body.find("password"); found != body.end()) {
+            if (found->is_string()) {
+                std::string& value = found->get_ref<std::string&>();
+                if (codePoints(value) <= kPasswordMax && value.find('\0') == std::string::npos) {
+                    password.emplace(crypto::ByteView(reinterpret_cast<const uint8_t*>(value.data()), value.size()));
+                }
+                wipe(value);
+            }
+            body.erase(found);
+        }
+        if (auto missing = needAccess()) return missing;
+#if defined(ITHACA_APSSH_WITH_SSH)
+        if (access_password == nullptr) return problem(409, "test_verifier", "The service runs with the test verifier.");
+        if (!password.has_value() || !access_password->set(std::move(*password))) {
+            return problem(400, "invalid_access_password",
+                           "The access password must have at least " + std::to_string(access::kAccessPasswordMin) + " characters.",
+                           Json{{"min", access::kAccessPasswordMin}});
+        }
+        (void)access->revokeAll();
+        access->setAllowExec(true);
+        note("access_password_set");
 #endif
         changed();
         return std::nullopt;
@@ -1201,12 +1278,13 @@ struct LocalService::Impl {
     static Problem invalidCode() { return problem(400, "invalid_code", "The authenticator code is digits (usually 6)."); }
 
     LocalService::Reply action(std::string_view name, std::string_view text) {
-        static const std::array<std::string_view, 24> kActions = {
+        static const std::array<std::string_view, 25> kActions = {
             "connect",          "disconnect",       "settings",        "register",         "register/code",
             "register/cancel",  "device-add",       "device-add/code", "device-add/confirm-pairing",
             "device-add/discard", "outcome/dismiss", "requests/approve", "requests/reject", "devices/rename",
             "devices/revoke",   "devices/test",     "incoming/accept", "incoming/reject",  "sessions/close",
-            "devices/end-access", "access/allow",    "access/revoke",   "account/reset",    "service-key/forget"};
+            "devices/end-access", "access/allow",    "access/revoke",   "account/reset",    "service-key/forget",
+            "access/password"};
         if (name != "exec" && std::find(kActions.begin(), kActions.end(), name) == kActions.end()) {
             return reply(problem(404, "unknown_action", "Unknown action."));
         }
@@ -1292,6 +1370,7 @@ struct LocalService::Impl {
             return reply(std::nullopt);
         }
         if (name == "access/allow") return reply(setAllowExec(body));
+        if (name == "access/password") return reply(setAccessPassword(body));
         // Zbyvaji akce nad zarizenim uctu (device_id).
         const auto id = hexField<32>(body, "device_id");
         if (!id.has_value()) return reply(invalidHex("device_id"));
@@ -1382,6 +1461,9 @@ Result<std::unique_ptr<LocalService>> LocalService::open(device::Device& device,
         access_options.verifier = std::make_shared<osauth::TestPasswordVerifier>(*impl->options.access_test_password);
         wipe(*impl->options.access_test_password);
         impl->options.access_test_password.reset();
+    } else {
+        impl->access_password = std::make_shared<access::AccessPassword>();
+        access_options.verifier = impl->access_password;
     }
     Result<std::unique_ptr<access::AccessService>> opened = access::AccessService::open(device, std::move(access_options));
     if (opened.ok()) impl->access = opened.take();

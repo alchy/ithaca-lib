@@ -36,6 +36,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,26 @@ inline constexpr const char* kHostKeyFile = "apssh.ssh_host_key";
 inline constexpr const char* kAttemptsFile = "apssh.ssh_attempts.json";
 
 // ---- Cil ----------------------------------------------------------------------------------------------
+
+// Nejmensi delka pristupoveho hesla apssh ve znacich (kodovych bodech).
+inline constexpr size_t kAccessPasswordMin = 6;
+
+// Pristupove heslo apssh: vlastni heslo, ktere si majitel cile zvoli po startu programu a ktere pak
+// volajici zarizeni zadava pred prvnim prikazem. Neni to heslo ani PIN operacniho systemu. Zije jen
+// v pameti procesu (nikam se neuklada); po restartu se zadava znovu. Dokud neni nastavene, verify()
+// vraci Unavailable. Vlakna: vsechny metody smi volat libovolne vlakno.
+class AccessPassword final : public osauth::PasswordVerifier {
+public:
+    const char* adapterName() const noexcept override { return "apssh_password"; }
+    // false = heslo ma mene nez kAccessPasswordMin znaku (puvodni zustava).
+    bool set(crypto::SecretBytes password);
+    bool isSet() const;
+    osauth::VerifyResult verify(const crypto::SecretBytes& password) override;
+
+private:
+    mutable std::mutex  mutex_;
+    crypto::SecretBytes password_;
+};
 
 class AccessService {
 public:

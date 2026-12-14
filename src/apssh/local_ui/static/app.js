@@ -111,7 +111,14 @@ const TEXTS = {
     "card.offline": "offline",
     "card.unknown": "status unknown",
     "card.this_device": "this device",
-    "card.unverified": "unverified",
+    "card.unverified": "not signed",
+    "card.unverified_title": "Reported by the device or the relay; your account does not sign this value. It has nothing to do with passwords.",
+    "traffic.label": "Data transferred in the last 60 seconds",
+    "traffic.title": "Data in sessions (tests and commands) over the last 60 s; totals since apssh started.",
+    "traffic.in": "to me {total}",
+    "traffic.out": "from me {total}",
+    "traffic.sample": "{seconds} s ago: to me {in}, from me {out}",
+    "devices.legend": "“not signed”: account, system, apssh version, role and recent addresses are what the device or the relay says; your account does not sign them, so treat them as information only. Name, type, date and fingerprint come from the signed device list of your account. The label has nothing to do with passwords.",
     "card.account": "Account",
     "card.system": "System",
     "card.role": "Role",
@@ -173,9 +180,7 @@ const TEXTS = {
     "incoming.requests": "Connection requests",
     "incoming.connected": "Connected devices",
     "incoming.grants": "Command permissions",
-    "incoming.note": "A device with permission runs commands without a password until you remove the permission, the caller ends it " +
-      "or the service restarts. The caller enters this account's password only on the first command; the password is not stored anywhere. " +
-      "You accept the connection test (echo) manually above; commands are served by the service itself according to the setting in Service.",
+    "incoming.note": "A device with permission runs commands without a password until you remove the permission, the caller ends it or apssh is restarted. The caller enters your access password only on the first command. You accept the connection test (echo) manually above; commands are served by the service itself according to the setting in Service.",
     "incoming.accept": "Accept",
     "incoming.reject": "Reject",
     "incoming.unsupported": "Application {application} – not available yet",
@@ -191,7 +196,7 @@ const TEXTS = {
     "grants.running": " Commands running now: {n}.",
     "grants.remove": "Remove permission",
     "grants.remove_title": "Remove the permission of device {name}?",
-    "grants.remove_text": "Running commands of the device end and its next command will ask for this account's password again.",
+    "grants.remove_text": "Running commands of the device end and its next command will ask for your access password again.",
     "grants.remove_ok": "Remove",
     "grants.none": "No device has permission.",
 
@@ -245,13 +250,25 @@ const TEXTS = {
     "access.allow": "allow running commands from my devices",
     "access.account": "Account on this device",
     "access.verifier": "Password check",
+    "access.password_label": "Access password",
+    "access.password_button": "Set or change…",
+    "access.password_on": "set (kept in memory until apssh ends)",
+    "access.password_off": "not set",
+    "access.dialog_title": "Access password for this computer",
+    "access.dialog_text": "Your other devices will have to enter this password before they can run commands on this computer. It is not your system password or PIN. It is kept only in memory, so you enter it again after every start of apssh.",
+    "access.dialog_new": "New password (at least 6 characters)",
+    "access.dialog_repeat": "Repeat the password",
+    "access.dialog_later": "Not now (commands stay off)",
+    "access.dialog_set": "Set and allow commands",
+    "access.dialog_differ": "The two passwords differ.",
     "access.host_key": "SSH host key",
     "access.no_ssh": "The apssh library is built without SSH – commands from other devices are not possible.",
     "access.client_role": "The role “I only connect” does not accept connections – change the role above.",
     "access.test_verifier": "WARNING: passwords are checked by a TEST verifier (the service runs in test mode).",
-    "access.default": "Off by default; after a service restart it is off again. The calling device enters this account's password only on the first command.",
+    "access.default": "Off until you set the access password; after a restart of apssh you set it again.",
     "verifier.windows": "Windows (account password)",
     "verifier.pam": "PAM (account password)",
+    "verifier.apssh": "access password set in apssh",
     "verifier.none": "none – the password cannot be checked",
     "verifier.test": "test verifier",
     "verifier.unavailable": " · unavailable",
@@ -307,13 +324,12 @@ const TEXTS = {
     "exec.intro": "The command runs the account shell on the target device (Windows PowerShell, Mac zsh), without a terminal. " +
       "The output arrives when the command ends (at most 2 min).",
     "exec.command": "Command",
-    "exec.password_note": "The password goes encrypted all the way to the target device – the relay does not see it and it is not stored anywhere. " +
-      "The target asks for it only the first time; then this device has permission until you end it.",
+    "exec.password_note": "The password set in apssh on the target (not its system password or PIN). It goes encrypted all the way to the target – the relay does not see it. The target asks only the first time; then this device has permission until you end it.",
     "exec.output": "Command output",
     "exec.end_access": "End permission",
     "exec.end_access_title": "The target forgets this device's permission; the next command will ask for the password",
     "exec.title": "Command on device {name}",
-    "exec.password_label": "Password of account {account} on device {name}",
+    "exec.password_label": "Access password of device {name}",
     "exec.run": "Run",
     "exec.running": "Running…",
     "exec.starting": "Starting…",
@@ -328,10 +344,10 @@ const TEXTS = {
     "exec.exit_unknown": "unknown",
     "exec.signal": ", signal {signal}",
     "exec.password_accepted": " · password accepted, the device has permission",
-    "exec.reason.password_required": "The target wants the password of its account (first command from this device). Enter it and run again.",
+    "exec.reason.password_required": "The target wants its access password (the one set in apssh there). Enter it and run again.",
     "exec.reason.bad_password": "The password does not match. After the third wrong password the target blocks this device for 15 minutes.",
-    "exec.reason.policy_denied": "The target does not allow running commands from my devices (it is turned on at the target in Service).",
-    "exec.reason.verifier_unavailable": "The target cannot check the password (account without a password, or the system verifier is missing).",
+    "exec.reason.policy_denied": "Running commands is off on the target. Set the access password in apssh there, or turn commands on in Service.",
+    "exec.reason.verifier_unavailable": "The target cannot check the password (no access password is set there).",
     "exec.reason.host_key_mismatch": "The SSH host key at the target does not match the key from the verified session – connection closed.",
     "exec.reason.account_locked": "The operating system of the target says its account is locked – the password was not accepted.",
     "exec.reason.password_expired": "The password or the account on the target has expired – change it at the target first.",
@@ -412,6 +428,9 @@ const TEXTS = {
     "err.invalid_hex": "Invalid {field}.",
     "err.invalid_command": "The command is required text of up to {max} characters.",
     "err.invalid_password": "The password must be text of up to {max} characters.",
+    "err.invalid_access_password": "The access password must have at least {min} characters.",
+    "err.no_access_password": "Set the access password of this computer first.",
+    "err.test_verifier": "The service runs with the test verifier.",
     "err.unknown_setting": "Unknown setting: {keys}.",
     "err.setting_not_text": "Setting values must be text.",
     "err.invalid_role": "The role must be client, server or both.",
@@ -523,7 +542,14 @@ const TEXTS = {
     "card.offline": "offline",
     "card.unknown": "stav neznámý",
     "card.this_device": "toto zařízení",
-    "card.unverified": "neověřeno",
+    "card.unverified": "nepodepsáno",
+    "card.unverified_title": "Hlásí to zařízení nebo relay; účet tuhle hodnotu nepodepisuje. S hesly to nesouvisí.",
+    "traffic.label": "Přenesená data za posledních 60 sekund",
+    "traffic.title": "Data v relacích (zkoušky a příkazy) za posledních 60 s; součty od spuštění apssh.",
+    "traffic.in": "ke mně {total}",
+    "traffic.out": "ode mne {total}",
+    "traffic.sample": "před {seconds} s: ke mně {in}, ode mne {out}",
+    "devices.legend": "„nepodepsáno“: účet, systém, verzi apssh, roli a poslední adresy hlásí zařízení nebo relay; účet je nepodepisuje, ber je jen jako informaci. Název, druh, datum a otisk pocházejí z podepsaného seznamu zařízení tvého účtu. S hesly štítek nesouvisí.",
     "card.account": "Účet",
     "card.system": "Systém",
     "card.role": "Role",
@@ -585,9 +611,7 @@ const TEXTS = {
     "incoming.requests": "Žádosti o spojení",
     "incoming.connected": "Připojená zařízení",
     "incoming.grants": "Povolení příkazů",
-    "incoming.note": "Zařízení s povolením spouští příkazy bez hesla, dokud povolení neodebereš, volající ho neukončí nebo se " +
-      "služba nerestartuje. Volající zadá heslo tohoto účtu jen při prvním příkazu; heslo se nikam neukládá. " +
-      "Zkoušku spojení (ozvěna) přijímáš ručně výše; příkazy obsluhuje služba sama podle nastavení v části Služba.",
+    "incoming.note": "Zařízení s povolením spouští příkazy bez hesla, dokud povolení neodebereš, volající ho neukončí nebo se apssh nerestartuje. Přístupové heslo zadává volající jen u prvního příkazu. Zkoušku spojení (ozvěnu) přijímáš ručně výše; příkazy obsluhuje služba sama podle nastavení v části Služba.",
     "incoming.accept": "Přijmout",
     "incoming.reject": "Odmítnout",
     "incoming.unsupported": "Aplikace {application} – zatím není",
@@ -603,7 +627,7 @@ const TEXTS = {
     "grants.running": " Právě běží příkazů: {n}.",
     "grants.remove": "Odebrat povolení",
     "grants.remove_title": "Odebrat povolení zařízení {name}?",
-    "grants.remove_text": "Běžící příkazy zařízení skončí a příští příkaz bude chtít heslo tohoto účtu znovu.",
+    "grants.remove_text": "Běžící příkazy zařízení skončí a jeho další příkaz bude znovu chtít přístupové heslo.",
     "grants.remove_ok": "Odebrat",
     "grants.none": "Žádné zařízení nemá povolení.",
 
@@ -657,13 +681,25 @@ const TEXTS = {
     "access.allow": "dovolit spouštění příkazů z mých zařízení",
     "access.account": "Účet na tomto zařízení",
     "access.verifier": "Ověření hesla",
+    "access.password_label": "Přístupové heslo",
+    "access.password_button": "Nastavit nebo změnit…",
+    "access.password_on": "nastavené (drží se v paměti do ukončení apssh)",
+    "access.password_off": "nenastavené",
+    "access.dialog_title": "Přístupové heslo k tomuto počítači",
+    "access.dialog_text": "Tohle heslo budou muset zadat tvá další zařízení, než na tomto počítači spustí příkaz. Není to heslo ani PIN do systému. Drží se jen v paměti, po každém spuštění apssh ho zadáš znovu.",
+    "access.dialog_new": "Nové heslo (aspoň 6 znaků)",
+    "access.dialog_repeat": "Heslo znovu",
+    "access.dialog_later": "Teď ne (příkazy zůstanou vypnuté)",
+    "access.dialog_set": "Nastavit a povolit příkazy",
+    "access.dialog_differ": "Hesla se neshodují.",
     "access.host_key": "Klíč hostitele SSH",
     "access.no_ssh": "Knihovna apssh je sestavená bez SSH – příkazy z jiných zařízení nejdou.",
     "access.client_role": "Role „jen se připojuji“ spojení nepřijímá – změň roli výše.",
     "access.test_verifier": "POZOR: hesla ověřuje TESTOVACÍ ověřovač (služba běží v testovacím režimu).",
-    "access.default": "Výchozí vypnuto; po restartu služby je zase vypnuto. Volající zařízení zadá heslo tohoto účtu jen při prvním příkazu.",
+    "access.default": "Vypnuté, dokud nenastavíš přístupové heslo; po restartu apssh ho nastavíš znovu.",
     "verifier.windows": "Windows (heslo účtu)",
     "verifier.pam": "PAM (heslo účtu)",
+    "verifier.apssh": "přístupové heslo nastavené v apssh",
     "verifier.none": "žádné – heslo nejde ověřit",
     "verifier.test": "testovací ověřovač",
     "verifier.unavailable": " · nedostupné",
@@ -718,13 +754,12 @@ const TEXTS = {
     "exec.intro": "Příkaz spustí shell účtu na cílovém zařízení (Windows PowerShell, Mac zsh), bez terminálu. " +
       "Výstup přijde, až příkaz skončí (nejdéle 2 min).",
     "exec.command": "Příkaz",
-    "exec.password_note": "Heslo jde šifrovaně až na cílové zařízení – relay ho nevidí a nikde se neukládá. Cíl ho chce jen " +
-      "poprvé; pak má toto zařízení povolení, dokud ho neukončíš.",
+    "exec.password_note": "Heslo nastavené v apssh na cíli (ne jeho heslo ani PIN do systému). Jde šifrovaně až na cíl – relay ho nevidí. Cíl ho chce jen poprvé; pak má toto zařízení povolení, dokud ho neukončíš.",
     "exec.output": "Výstup příkazu",
     "exec.end_access": "Ukončit povolení",
     "exec.end_access_title": "Cíl zapomene povolení tohoto zařízení; příští příkaz bude chtít heslo",
     "exec.title": "Příkaz na zařízení {name}",
-    "exec.password_label": "Heslo účtu {account} na zařízení {name}",
+    "exec.password_label": "Přístupové heslo zařízení {name}",
     "exec.run": "Spustit",
     "exec.running": "Běží…",
     "exec.starting": "Spouštím…",
@@ -739,10 +774,10 @@ const TEXTS = {
     "exec.exit_unknown": "neznámý",
     "exec.signal": ", signál {signal}",
     "exec.password_accepted": " · heslo přijato, zařízení má povolení",
-    "exec.reason.password_required": "Cíl chce heslo svého účtu (první příkaz z tohoto zařízení). Zadej ho a spusť znovu.",
+    "exec.reason.password_required": "Cíl chce své přístupové heslo (to, které je na něm nastavené v apssh). Zadej ho a spusť znovu.",
     "exec.reason.bad_password": "Heslo nesouhlasí. Po třetím špatném hesle cíl toto zařízení na 15 minut zablokuje.",
-    "exec.reason.policy_denied": "Cíl spouštění příkazů z mých zařízení nepovoluje (zapíná se na cíli v části Služba).",
-    "exec.reason.verifier_unavailable": "Cíl neumí heslo ověřit (účet bez hesla, nebo ověřovač systému chybí).",
+    "exec.reason.policy_denied": "Cíl má spouštění příkazů vypnuté. Nastav na něm v apssh přístupové heslo, nebo příkazy zapni v části Služba.",
+    "exec.reason.verifier_unavailable": "Cíl neumí heslo ověřit (nemá nastavené přístupové heslo).",
     "exec.reason.host_key_mismatch": "Klíč hostitele SSH na cíli nesouhlasí s klíčem z ověřené relace – spojení ukončeno.",
     "exec.reason.account_locked": "Systém cíle hlásí, že jeho účet je zamčený – heslo nebylo přijato.",
     "exec.reason.password_expired": "Heslo nebo účet na cíli vypršel – nejdřív ho na cíli změň.",
@@ -823,6 +858,9 @@ const TEXTS = {
     "err.invalid_hex": "Neplatné {field}.",
     "err.invalid_command": "Příkaz je povinný text do {max} znaků.",
     "err.invalid_password": "Heslo musí být text do {max} znaků.",
+    "err.invalid_access_password": "Přístupové heslo musí mít aspoň {min} znaků.",
+    "err.no_access_password": "Nejdřív nastav přístupové heslo tohoto počítače.",
+    "err.test_verifier": "Služba běží s testovacím ověřovačem.",
     "err.unknown_setting": "Neznámé nastavení: {keys}.",
     "err.setting_not_text": "Hodnoty nastavení musí být text.",
     "err.invalid_role": "Role musí být client, server nebo both.",
@@ -1323,6 +1361,60 @@ function test_line(test) {
   return element("div", { className: "test " + kind, textContent: key ? t(key) : test.phase, role: "status" });
 }
 
+// --- graf prenosu dat (poslednich 60 s): nahoru = ke me, dolu = ode me ---
+
+const TRAFFIC_SECONDS = 60;
+
+function bytes_text(value) {
+  const units = ["B", "kB", "MB", "GB"];
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) { value /= 1000; unit++; }
+  return value.toLocaleString(locale(), { maximumFractionDigits: unit && value < 10 ? 1 : 0 }) + " " + units[unit];
+}
+
+const svg = (tag, attributes = {}, children = []) => {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  for (const child of [].concat(children)) node.append(child);
+  return node;
+};
+
+// Soucet zaznamu (vlastni karta = vsechna zarizeni); vzorky se zarovnavaji od nejnovejsiho.
+function traffic_of(device) {
+  const all = S().traffic || {};
+  const entries = device.this_device ? Object.values(all) : (all[device.device_id] ? [all[device.device_id]] : []);
+  const sum = { received: 0, sent: 0, recent: Array.from({ length: TRAFFIC_SECONDS }, () => [0, 0]) };
+  for (const entry of entries) {
+    sum.received += entry.received;
+    sum.sent += entry.sent;
+    const offset = TRAFFIC_SECONDS - entry.recent.length;
+    entry.recent.forEach((sample, index) => { sum.recent[offset + index][0] += sample[0]; sum.recent[offset + index][1] += sample[1]; });
+  }
+  return sum;
+}
+
+function traffic_chart(device) {
+  const data = traffic_of(device);
+  const peak = Math.max(1, ...data.recent.flat());
+  const chart = svg("svg", { viewBox: "0 0 240 48", preserveAspectRatio: "none", class: "traffic-chart", role: "img",
+                             "aria-label": t("traffic.label") });
+  chart.append(svg("line", { x1: 0, x2: 240, y1: 24, y2: 24, class: "traffic-axis" }));
+  data.recent.forEach(([received, sent], index) => {
+    if (!received && !sent) return;
+    const bar = (value, up) => {
+      const height = value ? Math.max(1.5, 22 * value / peak) : 0;
+      return svg("rect", { x: index * 4, width: 3, y: up ? 23 - height : 25, height, class: up ? "traffic-in" : "traffic-out" });
+    };
+    const when = svg("title", {}, t("traffic.sample", { seconds: TRAFFIC_SECONDS - 1 - index, in: bytes_text(received), out: bytes_text(sent) }));
+    chart.append(svg("g", {}, [when, svg("rect", { x: index * 4, width: 4, y: 0, height: 48, fill: "transparent" }),
+                               bar(received, true), bar(sent, false)]));
+  });
+  const legend = element("div", { className: "traffic-legend" }, [
+    element("span", {}, [element("i", { className: "key traffic-in" }), t("traffic.in", { total: bytes_text(data.received) })]),
+    element("span", {}, [element("i", { className: "key traffic-out" }), t("traffic.out", { total: bytes_text(data.sent) })])]);
+  return element("div", { className: "traffic", title: t("traffic.title") }, [chart, legend]);
+}
+
 function render_devices() {
   const status = S().status;
   const can_connect = role() !== "server" && status.connected;
@@ -1341,10 +1433,10 @@ function render_devices() {
          : element("span", { className: "tag", textContent: device.status_known ? t(online ? "card.online" : "card.offline") : t("card.unknown") })
     ]);
     const list = element("dl");
+    // Kazda karta ma stejne radky ve stejnem poradi; chybejici hodnota = "–".
     const row = (term, value, unverified) => {
-      if (!value) return;
-      const dd = element("dd", { textContent: value });
-      if (unverified) dd.append(" ", element("span", { className: "unverified", textContent: t("card.unverified") }));
+      const dd = element("dd", {}, element("span", { className: "value", textContent: value || "–", title: value || "" }));
+      if (unverified && value) dd.append(" ", element("span", { className: "unverified", textContent: t("card.unverified"), title: t("card.unverified_title") }));
       list.append(element("dt", { textContent: term }), dd);
     };
     const roles = { client: "card.role.client", server: "card.role.server", both: "card.role.both" };
@@ -1357,43 +1449,44 @@ function render_devices() {
     row(t("card.added"), device.added_at ? new Date(device.added_at * 1000).toLocaleDateString(locale()) : "");
     row(t("card.fingerprint"), short_id(device.device_id));
     const remote = S().remote[device.device_id] || {};
-    if (!me && S().access.available && reachable)
-      row(t("card.grant"), remote.granted ? t("card.granted") : (remote.granted === false ? t("card.ask_password") : ""));
-    const actions = element("div", { className: "actions" });
+    row(t("card.grant"), !me && S().access.available && reachable
+      ? (remote.granted ? t("card.granted") : (remote.granted === false ? t("card.ask_password") : "")) : "");
+    // Tlacitka maji pevna mista (dva sloupce); co karta nema, zustane jako prazdne misto.
+    const slot = () => element("button", { className: "btn slot", type: "button", textContent: "–", disabled: true, ariaHidden: "true" });
+    let check = slot(), exec = slot(), rename = slot(), revoke = slot();
+    let later = [slot(), slot(), slot()];
     if (!me && device.device_class === "computer") {
       const available = S().access.available;
-      const exec = element("button", { className: "btn", type: "button", textContent: t(remote.running ? "card.exec_running" : "card.exec"),
-                                       disabled: !available || !(reachable && can_connect),
-                                       title: t(available ? "card.exec_title" : "card.exec_no_ssh") });
+      exec = element("button", { className: "btn", type: "button", textContent: t(remote.running ? "card.exec_running" : "card.exec"),
+                                 disabled: !available || !(reachable && can_connect),
+                                 title: t(available ? "card.exec_title" : "card.exec_no_ssh") });
       exec.addEventListener("click", () => open_exec(device));
       const test = S().tests[device.device_id];
       const running = test && ["connecting", "waiting_peer", "measuring"].includes(test.phase);
-      const check = element("button", { className: "btn primary", type: "button", textContent: t(running ? "card.checking" : "card.check"),
-                                        disabled: !(reachable && can_connect) || running,
-                                        title: t("card.check_title") });
+      check = element("button", { className: "btn primary", type: "button", textContent: t(running ? "card.checking" : "card.check"),
+                                  disabled: !(reachable && can_connect) || running,
+                                  title: t("card.check_title") });
       check.addEventListener("click", () => act("devices/test", { device_id: device.device_id, size: 1 << 20 }));
-      actions.append(check, exec);
-      for (const key of ["card.terminal", "card.files", "card.screen"]) {
+      later = ["card.terminal", "card.files", "card.screen"].map((key) => {
         const label = t(key);
-        actions.append(element("button", { className: "btn", type: "button", textContent: label, disabled: true, title: label + " – " + t("soon") }));
-      }
+        return element("button", { className: "btn", type: "button", textContent: label, disabled: true, title: label + " – " + t("soon") });
+      });
     }
     if (registered) {
-      const rename = element("button", { className: "btn", type: "button", textContent: t("card.rename"), disabled: !status.connected });
+      rename = element("button", { className: "btn", type: "button", textContent: t("card.rename"), disabled: !status.connected });
       rename.addEventListener("click", () => open_rename(device));
-      actions.append(rename);
       if (!me) {
-        const revoke = element("button", { className: "btn danger", type: "button", textContent: t("card.revoke"), disabled: !status.connected });
+        revoke = element("button", { className: "btn danger", type: "button", textContent: t("card.revoke"), disabled: !status.connected });
         revoke.addEventListener("click", () => ask(["card.revoke_title", { name: device.name }], "card.revoke_text", "card.revoke_ok",
           () => act("devices/revoke", { device_id: device.device_id })));
-        actions.append(revoke);
       }
     }
+    const actions = element("div", { className: "actions" }, [check, exec, ...later, slot(), rename, revoke]);
     const result = test_line(S().tests[device.device_id]);
     const notes = result ? [result] : [];
     if (!me && device.device_class === "computer" && !S().access.available)
       notes.push(element("div", { className: "test", textContent: t("card.no_ssh_note") }));
-    return element("article", { className: "card" }, [top, list, actions].concat(notes));
+    return element("article", { className: "card" }, [top, list, traffic_chart(device), actions, element("div", {}, notes)]);
   }));
   if ($("exec_dialog").open && exec_target) {
     const fresh = S().devices.find((device) => device.device_id === exec_target.device_id);
@@ -1483,12 +1576,14 @@ function render_access() {
   $("access_hint").className = "hint" + (warn ? " warn" : "");
   $("access_account").textContent = access.account || "–";
   // knihovna hlasi windows_logon (hlavicka C API pise windows-logon) - bere se oboji
-  const verifiers = { windows_logon: "verifier.windows", "windows-logon": "verifier.windows", pam: "verifier.pam",
+  const verifiers = { apssh_password: "verifier.apssh", windows_logon: "verifier.windows", "windows-logon": "verifier.windows", pam: "verifier.pam",
                       none: "verifier.none", test: "verifier.test" };
   const verifier = Object.prototype.hasOwnProperty.call(verifiers, access.verifier) ? t(verifiers[access.verifier]) : access.verifier;
   $("access_verifier").textContent = access.verifier
     ? verifier + (access.verifier_available === false ? t("verifier.unavailable") : "") : "–";
   $("access_host_key").textContent = access.host_key_fingerprint || "–";
+  $("access_password_state").textContent = t(access.password_set ? "access.password_on" : "access.password_off");
+  $("access_password_button").disabled = !access.available || !!access.error || role() === "client";
 }
 
 function render_service() {
@@ -1666,6 +1761,42 @@ function open_rename(device) {
   $("rename_dialog").showModal();
 }
 
+// --- pristupove heslo tohoto pocitace ---
+
+let access_later = false;             // "Ted ne": dialog se po tomto nacteni stranky uz sam neotevre
+
+// Po startu programu heslo nastavene neni: dialog se otevre sam (jen tam, kde prikazy prijimat jde).
+function offer_access_password() {
+  const access = S().access;
+  if (access_later || !access.available || access.error || access.password_set || role() === "client") return;
+  if (!document.querySelector("dialog[open]")) open_access_password();
+}
+
+function open_access_password() {
+  $("access_new").value = "";
+  $("access_repeat").value = "";
+  $("access_dialog_error").textContent = "";
+  if (!$("access_dialog").open) $("access_dialog").showModal();
+  $("access_new").focus();
+}
+
+function close_access_password() {
+  access_later = true;
+  $("access_new").value = "";
+  $("access_repeat").value = "";
+  $("access_dialog").close();
+}
+
+async function submit_access_password(event) {
+  event.preventDefault();
+  const password = $("access_new").value;
+  const min = S().access.password_min || 6;
+  if ([...password].length < min) { $("access_dialog_error").textContent = t("err.invalid_access_password", { min }); return; }
+  if (password !== $("access_repeat").value) { $("access_dialog_error").textContent = t("access.dialog_differ"); return; }
+  if (await act("access/password", { password })) close_access_password();
+  else $("access_dialog_error").textContent = message(local_error);
+}
+
 // --- prikaz na jinem zarizeni ---
 
 let exec_busy = false;
@@ -1825,6 +1956,7 @@ function render() {
   if ($("account_dialog").open) render_account();
   else if (S().status.pending !== "none" && account_phase_shown === "") open_account(account_mode);
   render_requests();
+  offer_access_password();
 }
 
 // --- udalosti ---
@@ -1871,7 +2003,17 @@ function wire() {
   $("exec_close").addEventListener("click", () => $("exec_dialog").close());
   $("exec_end_access").addEventListener("click", end_exec_access);
   $("exec_dialog").addEventListener("close", () => { $("exec_password").value = ""; $("exec_password_box").hidden = true; });
+  $("access_password_button").addEventListener("click", open_access_password);
+  $("access_dialog_later").addEventListener("click", close_access_password);
+  $("access_dialog").addEventListener("cancel", () => { access_later = true; });
+  $("access_dialog_form").addEventListener("submit", submit_access_password);
   $("access_allow").addEventListener("change", async () => {
+    // Bez hesla zapnout nejde: misto chyby rovnou dialog.
+    if ($("access_allow").checked && !S().access.password_set) {
+      $("access_allow").checked = false;
+      open_access_password();
+      return;
+    }
     await act("access/allow", { allow: $("access_allow").checked });
     $("access_allow").checked = !!S().access.allow_exec;        // vzdy stav sluzby, i po chybe
   });

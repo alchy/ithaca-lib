@@ -143,6 +143,29 @@ struct AccessService::Impl {
     }
 };
 
+bool AccessPassword::set(crypto::SecretBytes password) {
+    size_t characters = 0;
+    for (size_t index = 0; index < password.size(); ++index) {
+        if ((password.data()[index] & 0xC0u) != 0x80u) ++characters;   // pocet kodovych bodu UTF-8
+    }
+    if (characters < kAccessPasswordMin) return false;
+    const std::lock_guard<std::mutex> lock(mutex_);
+    password_ = std::move(password);
+    return true;
+}
+
+bool AccessPassword::isSet() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return !password_.empty();
+}
+
+osauth::VerifyResult AccessPassword::verify(const crypto::SecretBytes& password) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (password_.empty()) return {osauth::Verdict::Unavailable, "no_adapter"};
+    if (crypto::constantTimeEqual(password.view(), password_.view())) return {osauth::Verdict::Accepted, "ok"};
+    return {osauth::Verdict::Rejected, "bad_password"};
+}
+
 AccessService::AccessService(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
 AccessService::~AccessService() { shutdown(); }

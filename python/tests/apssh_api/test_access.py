@@ -323,11 +323,13 @@ class AccessFlow(unittest.TestCase):
         self.finish(listener, listener.wait())
         wait_until(lambda: pc_id not in RELAY.online, "the listening program is offline")
 
-        # listen --allow-exec: cil chce heslo uctu. Zadne heslo se mu v testu neposila - overoval
-        # by ho operacni system proti skutecnemu uctu.
-        listener = self.program("pc", "listen", "--allow-exec", "--wait", "60")
+        # listen --allow-exec: po startu se zepta na pristupove heslo (dvakrat). Neshoda = konec.
+        self.finish(self.program("pc", "listen", "--allow-exec", "--wait", "60", keyboard="prvni-heslo\njine-heslo\n"), 2)
+        listener = self.program("pc", "listen", "--allow-exec", "--wait", "60", keyboard=TEST_PASSWORD + "\n" + TEST_PASSWORD + "\n")
         wait_until(lambda: pc_id in RELAY.online, "the listening program is online again")
         self.assertEqual(self.reason(lambda: mac.exec(pc_id, COMMAND)), ("VerificationFailed", "password_required"))
+        # Heslo zvolene po startu plati (neoveruje ho operacni system).
+        self.assertEqual(mac.exec(pc_id, COMMAND, password=TEST_PASSWORD)["exit_status"], 3)
         listener.kill()
         output, _ = self.finish(listener, listener.wait())
         self.assertIn("Remote commands are ALLOWED", output.decode("utf-8", "replace"))

@@ -108,7 +108,10 @@ struct Connection {
         }
         if (refuseIfBlocked(message)) return;
         if (ssh_message_auth_kbdint_is_response(message) == 0) {
-            const std::string prompt = "Password for " + config.account + ": ";
+            // Vyzva podle toho, co cil overuje: vlastni pristupove heslo apssh, nebo heslo uctu.
+            const std::string prompt = std::strcmp(config.verifier->adapterName(), "apssh_password") == 0
+                                           ? std::string("Access password (set in apssh on this device): ")
+                                           : "Password for " + config.account + ": ";
             const char*       prompts[1] = {prompt.c_str()};
             char              echo[1] = {0};
             if (ssh_message_auth_interactive_request(message, "apssh", "", 1, prompts, echo) != SSH_OK) ++failed_requests;

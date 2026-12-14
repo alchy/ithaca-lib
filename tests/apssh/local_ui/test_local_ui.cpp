@@ -211,6 +211,14 @@ TEST_CASE("local_ui: snimek a kontrola vstupu akci bez relay") {
     CHECK(act("nothing", "{}").status == 404);
     if (LocalService::accessAvailable()) {
         CHECK(act("access/allow", R"({"allow":"ano"})").body.find("invalid_allow") != std::string::npos);
+        // Bez pristupoveho hesla prikazy povolit nejde; kratke heslo se neprijme.
+        CHECK(act("access/allow", R"({"allow":true})").body.find("no_access_password") != std::string::npos);
+        CHECK(act("access/password", R"({"password":"12345"})").body.find("invalid_access_password") != std::string::npos);
+        CHECK(fixture.service->snapshot().find("\"password_set\":false") != std::string::npos);
+        CHECK(act("access/password", R"({"password":"heslo1"})").status == 200);
+        CHECK(fixture.service->snapshot().find("\"password_set\":true") != std::string::npos);
+        CHECK(fixture.service->snapshot().find("heslo1") == std::string::npos);
+        CHECK(act("access/allow", R"({"allow":false})").status == 200);
         CHECK(act("access/allow", R"({"allow":true})").status == 200);
         CHECK(fixture.service->snapshot().find("\"allow_exec\":true") != std::string::npos);
         CHECK(act("exec", R"({"device_id":"00","command":"x"})").status == 400);

@@ -218,6 +218,13 @@ struct SessionInfo {
     uint64_t          bytes_received = 0;
 };
 
+// Bajty prenesene s jednim zarizenim ve vsech relacich od otevreni Device (i uz skoncenych).
+struct PeerTraffic {
+    control::DeviceId peer_device_id{};
+    uint64_t          bytes_sent = 0;
+    uint64_t          bytes_received = 0;
+};
+
 // ---- Relace -------------------------------------------------------------------------------------------
 
 class DeviceCore;
@@ -368,6 +375,8 @@ public:
     // Prichozi zadosti, ktere cekaji na rozhodnuti, a otevrene relace.
     std::vector<IncomingSession> pendingIncoming() const;
     std::vector<SessionInfo>     sessions() const;
+    // Prenesena data po zarizenich (jen obsah relaci, ne ridici spojeni s relay).
+    std::vector<PeerTraffic>     traffic() const;
 
 private:
     explicit Device(std::shared_ptr<DeviceCore> core);

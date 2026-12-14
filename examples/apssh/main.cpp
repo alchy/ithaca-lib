@@ -150,7 +150,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  rename <device> <name>          new name of a device\n"
      "  revoke <device> [--yes]         revoke a device from the account\n"
      "  connect <device> --size N | --send <file> | --echo\n"
-     "  listen [--once] [--allow-exec]  accept sessions and send data back (echo); with --allow-exec also commands\n"
+     "  listen [--once] [--allow-exec]  accept sessions and send data back (echo); with --allow-exec also commands (asks for an access password)\n"
      "  exec <device> [--end-access] -- <command>   run a command on a device of the account\n"
      "  gui [--port N] [--no-browser] [--no-connect]   web interface on 127.0.0.1 (opens the browser)\n"
      "  reset-account [--yes]           delete the account from the profile\n"
@@ -166,7 +166,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  rename <zařízení> <jméno>       nové jméno zařízení\n"
      "  revoke <zařízení> [--yes]       odvolá zařízení z účtu\n"
      "  connect <zařízení> --size N | --send <soubor> | --echo\n"
-     "  listen [--once] [--allow-exec]  přijímá relace a vrací data (echo); s --allow-exec i příkazy\n"
+     "  listen [--once] [--allow-exec]  přijímá relace a vrací data (echo); s --allow-exec i příkazy (zeptá se na přístupové heslo)\n"
      "  exec <zařízení> [--end-access] -- <příkaz>   vykoná příkaz na zařízení účtu\n"
      "  gui [--port N] [--no-browser] [--no-connect]   webové rozhraní na 127.0.0.1 (otevře prohlížeč)\n"
      "  reset-account [--yes]           smaže účet z profilu\n"
@@ -281,8 +281,12 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
     {"The session from '%s' ended: returned %llu B.\n", "Relace od '%s' skončila: vráceno %llu B.\n"},
     {"Listening as '%s'. Quit: Ctrl+C.\n", "Naslouchám jako '%s'. Ukončení: Ctrl+C.\n"},
     {"remote access service", "služba vzdáleného přístupu"},
-    {"Remote commands are ALLOWED: they run under the account '%s'; a calling device enters the password of this account the first time.\n",
-     "Vzdálené příkazy jsou POVOLENÉ: vykonávají se pod účtem '%s'; volající zařízení zadá poprvé heslo tohoto účtu.\n"},
+    {"Remote commands are ALLOWED: they run under the account '%s'; a calling device enters your access password the first time.\n",
+     "Vzdálené příkazy jsou POVOLENÉ: vykonávají se pod účtem '%s'; volající zařízení zadá poprvé tvé přístupové heslo.\n"},
+    {"Access password other devices must enter to run commands here (not the system password, at least 6 characters): ",
+     "Přístupové heslo, které budou ostatní zařízení zadávat před spuštěním příkazu (ne heslo do systému, aspoň 6 znaků): "},
+    {"Repeat the access password: ", "Přístupové heslo znovu: "},
+    {"error: the two passwords differ or are shorter than 6 characters\n", "chyba: hesla se liší nebo jsou kratší než 6 znaků\n"},
     {"SSH host key: %s\n", "Klíč hostitele SSH: %s\n"},
     {"WARNING: the account password cannot be verified on this system (verifier '%s') - remote commands will be refused\n",
      "POZOR: heslo účtu na tomto systému nejde ověřit (ověřovač '%s') – vzdálené příkazy budou odmítnuty\n"},
@@ -392,7 +396,7 @@ int usage(const std::string& problem = std::string()) {
                    "  rename <device> <name>          new name of a device\n"
                    "  revoke <device> [--yes]         revoke a device from the account\n"
                    "  connect <device> --size N | --send <file> | --echo\n"
-                   "  listen [--once] [--allow-exec]  accept sessions and send data back (echo); with --allow-exec also commands\n"
+                   "  listen [--once] [--allow-exec]  accept sessions and send data back (echo); with --allow-exec also commands (asks for an access password)\n"
                    "  exec <device> [--end-access] -- <command>   run a command on a device of the account\n"
                    "  gui [--port N] [--no-browser] [--no-connect]   web interface on 127.0.0.1 (opens the browser)\n"
                    "  reset-account [--yes]           delete the account from the profile\n"
@@ -1153,6 +1157,19 @@ int Program::listen() {
     {
         access::AccessService::Options options;
         options.allow_exec = arguments.allow_exec;
+        if (arguments.allow_exec) {
+            // Vlastni pristupove heslo: zadava se po kazdem startu, drzi se jen v pameti.
+            std::optional<crypto::SecretBytes> first =
+                readPassword(T("Access password other devices must enter to run commands here (not the system password, at least 6 characters): "));
+            const std::optional<crypto::SecretBytes> second = readPassword(T("Repeat the access password: "));
+            auto password = std::make_shared<access::AccessPassword>();
+            if (!first.has_value() || !second.has_value() || !crypto::constantTimeEqual(first->view(), second->view()) ||
+                !password->set(std::move(*first))) {
+                std::fprintf(stderr, "%s", T("error: the two passwords differ or are shorter than 6 characters\n"));
+                return kExitUsage;
+            }
+            options.verifier = std::move(password);
+        }
         Result<std::unique_ptr<access::AccessService>> opened = access::AccessService::open(*device, std::move(options));
         if (!opened.ok()) {
             if (arguments.allow_exec) return report(T("remote access service"), opened.error(), kExitProfile);
@@ -1162,7 +1179,7 @@ int Program::listen() {
     }
     if (arguments.allow_exec) {
         const access::AccessService::Info info = service->info();
-        std::printf(T("Remote commands are ALLOWED: they run under the account '%s'; a calling device enters the password of this account the first time.\n"),
+        std::printf(T("Remote commands are ALLOWED: they run under the account '%s'; a calling device enters your access password the first time.\n"),
                     info.account.c_str());
         std::printf(T("SSH host key: %s\n"), info.host_key_fingerprint.c_str());
         if (!info.verifier_available) {

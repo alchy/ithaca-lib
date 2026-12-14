@@ -115,13 +115,14 @@ Akce a jejich tělo (JSON objekt):
 | `devices/rename` | `{"device_id", "name"}` |
 | `devices/revoke`, `devices/end-access`, `access/revoke` | `{"device_id"}` |
 | `devices/test` | `{"device_id", "size"}` (0 až 64 MiB; ozvěna + doba odezvy + propustnost) |
-| `access/allow` | `{"allow": true\|false}` |
+| `access/allow` | `{"allow": true\|false}` – zapnout jde jen s nastaveným přístupovým heslem (409 `no_access_password`) |
+| `access/password` | `{"password"}` – vlastní přístupové heslo (aspoň 6 znaků, jen v paměti); nastaví ho, odvolá dosavadní povolení a zapne příkazy; chyby `invalid_access_password`, `test_verifier` |
 | `exec` | `{"device_id", "command", "password"?}` – jeden pokus o heslo na volání; stdout i stderr se drží každý zvlášť nejvýš 256 KiB (zbytek se zahodí už při příjmu, `stdout_truncated` / `stderr_truncated`), takže zaplavený stdout nevytlačí stderr |
 | `account/reset`, `service-key/forget` | `{}` |
 
 Snímek: `status` (jako `Device::status`, navíc `settings.language`), `devices`, `pending_requests`,
 `pending_incoming` (s `remaining_s`), `sessions`, `registration_code`, `failure`, `outcome`,
-`tests`, `access` (dostupnost, účet, ověřovač, otisk klíče hostitele, povolení), `remote`, `log`
+`tests`, `traffic` (po zařízeních: `received`, `sent`, `recent` = dvojice bajtů za posledních 60 s), `access` (dostupnost, účet, ověřovač, `password_set`, `password_min`, otisk klíče hostitele, povolení), `remote`, `log`
 (technické řádky), `app_version`, `access_application`.
 
 ## Texty a jazyk

@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
+<!-- Stranka ma vlastni preklad (en / cs); automaticky preklad prohlizece delal z "Close" "Blizko". -->
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>apssh</title>
@@ -55,6 +57,9 @@
         </div>
       </div>
       <div class="cards" id="device_cards"></div>
+      <p class="small muted" data-i18n="devices.legend">"not signed": account, system, apssh version, role and recent addresses are what the device or
+        the relay says; your account does not sign them, so treat them as information only. Name, type, date and fingerprint come from the signed
+        device list of your account. The label has nothing to do with passwords.</p>
     </section>
 
     <!-- SPOJENI -->
@@ -153,6 +158,11 @@
         <span class="lbl" data-i18n="access.label">Running commands</span>
         <label class="check"><input type="checkbox" id="access_allow"> <span data-i18n="access.allow">allow running commands from my devices</span></label>
         <span class="hint" id="access_hint"></span>
+        <span class="lbl" data-i18n="access.password_label">Access password</span>
+        <div class="actions">
+          <span id="access_password_state"></span>
+          <button class="btn" type="button" id="access_password_button" data-i18n="access.password_button">Set or change…</button>
+        </div>
         <span class="lbl" data-i18n="access.account">Account on this device</span><span id="access_account"></span>
         <span class="lbl" data-i18n="access.verifier">Password check</span><span id="access_verifier"></span>
         <span class="lbl" data-i18n="access.host_key">SSH host key</span><span class="mono" id="access_host_key"></span>
@@ -241,10 +251,10 @@
     <label for="exec_command" data-i18n="exec.command">Command</label>
     <input type="text" id="exec_command" class="field mono" maxlength="4096" required spellcheck="false" autocomplete="off">
     <div id="exec_password_box" hidden>
-      <label for="exec_password" id="exec_password_label">Account password on the target</label>
+      <label for="exec_password" id="exec_password_label">Access password of the target</label>
       <input type="password" id="exec_password" class="field" autocomplete="off" maxlength="1024">
-      <p class="small" data-i18n="exec.password_note">The password goes encrypted all the way to the target device – the relay does not see it and
-        it is not stored anywhere. The target asks for it only the first time; then this device has permission until you end it.</p>
+      <p class="small" data-i18n="exec.password_note">The password set in apssh on the target (not its system password or PIN). It goes encrypted all the
+        way to the target – the relay does not see it. The target asks only the first time; then this device has permission until you end it.</p>
     </div>
     <p class="small" id="exec_status" role="status"></p>
     <div class="exec-output" id="exec_output" tabindex="0" aria-label="Command output" data-i18n-aria-label="exec.output" hidden></div>
@@ -255,6 +265,22 @@
       <button class="btn" type="button" id="exec_close" data-i18n="common.close">Close</button>
       <button class="btn primary" type="submit" id="exec_run">Run</button>
     </div>
+  </form>
+</dialog>
+
+<!-- Pristupove heslo tohoto pocitace (po startu programu) -->
+<dialog id="access_dialog" aria-labelledby="access_dialog_title">
+  <form id="access_dialog_form" autocomplete="off">
+    <h3 id="access_dialog_title" data-i18n="access.dialog_title">Access password for this computer</h3>
+    <p class="small" data-i18n="access.dialog_text">Your other devices will have to enter this password before they can run commands on this
+      computer. It is not your system password or PIN. It is kept only in memory, so you enter it again after every start of apssh.</p>
+    <label for="access_new" data-i18n="access.dialog_new">New password (at least 6 characters)</label>
+    <input type="password" id="access_new" class="field" autocomplete="new-password" maxlength="1024">
+    <label for="access_repeat" data-i18n="access.dialog_repeat">Repeat the password</label>
+    <input type="password" id="access_repeat" class="field" autocomplete="new-password" maxlength="1024">
+    <p class="small warn" id="access_dialog_error" role="alert"></p>
+    <div class="btns"><button class="btn" type="button" id="access_dialog_later" data-i18n="access.dialog_later">Not now (commands stay off)</button>
+      <button class="btn primary" type="submit" data-i18n="access.dialog_set">Set and allow commands</button></div>
   </form>
 </dialog>
 

@@ -4,6 +4,12 @@ Cíl CMake `ithaca::apssh_access` (statická knihovna). Staví se jen s volbami
 `ITHACA_LIB_WITH_APSSH=ON` **a** `ITHACA_LIB_WITH_APSSH_SSH=ON`. Vrstva L6 (fasáda) protokolu apssh
 ([apssh/design.md](../apssh/design.md), A7).
 
+## Přístupové heslo apssh
+
+`access::AccessPassword` je ověřovač pro `AccessService::Options::verifier`: heslo (aspoň 6 znaků) zvolené majitelem
+cíle po startu programu, drží se jen v paměti a není to heslo ani PIN systému. Používá ho `apssh gui` (dialog po
+spuštění) a `apssh listen --allow-exec` (dotaz v terminálu); knihovna sama má dál výchozí ověřovač systému.
+
 ## Účel
 
 Spojit fasádu zařízení ([`apssh_device`](apssh_device.md): profil, účet, relace mezi zařízeními)
