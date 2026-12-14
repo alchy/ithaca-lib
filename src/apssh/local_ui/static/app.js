@@ -2082,6 +2082,7 @@ function map_build(canvas) {
       const key = hop.ip && map_public(hop.ip) ? "ip:" + hop.ip : pc.device_id + ":" + hop.ttl;
       const point = node(key, { kind: "hop", x: pc.x * (1 - u) + (i % 3 - 1) * 8, y: pc.y * (1 - u) + (i % 2 ? 9 : -9) });
       point.ring = i < inner ? i + 1 : 0;
+      if (i === 0) point.from = pc;
       point.ip = hop.ip;
       point.host = hop.name;
       if (hop.ip) point.times.set(pc.device_id, hop.ms);
@@ -2135,6 +2136,11 @@ function map_physics(canvas, dt) {
       n.vx -= n.x * pull; n.vy -= n.y * pull * 1.4;
       if (out > 0.88) { n.vx -= n.x * (out - 0.88) * 0.25; n.vy -= n.y * (out - 0.88) * 0.25; }
     }
+    if (n.from) {
+      // prvni router za pocitacem: prednostne smerem do stredu, ale volne
+      const ax = n.from.x, ay = n.from.y, k = (n.x * ax + n.y * ay) / (ax * ax + ay * ay || 1);
+      n.vx -= (n.x - ax * k) * 0.05; n.vy -= (n.y - ay * k) * 0.05;
+    }
     n.vx *= 0.78; n.vy *= 0.78;
     if (n.pin || (map_view.drag && map_view.drag.node === n)) { n.vx = n.vy = 0; continue; }
     n.x += Math.max(-9, Math.min(9, n.vx)) * dt * 60;
@@ -2153,8 +2159,10 @@ function map_bend(canvas, a, b) {
     return around.length === 2 ? map_point(canvas, around[0] === from ? around[1] : around[0]) : null;
   };
   const before = beyond(a, b), after = beyond(b, a);
-  const c1 = before ? [pa[0] + (pb[0] - before[0]) / 6, pa[1] + (pb[1] - before[1]) / 6] : pa;
-  const c2 = after ? [pb[0] - (after[0] - pa[0]) / 6, pb[1] - (after[1] - pa[1]) / 6] : pb;
+  const c1 = before ? [pa[0] + (pb[0] - before[0]) / 6, pa[1] + (pb[1] - before[1]) / 6]
+    : [pa[0] + (pb[0] - pa[0]) / 3, pa[1] + (pb[1] - pa[1]) / 3];
+  const c2 = after ? [pb[0] - (after[0] - pa[0]) / 6, pb[1] - (after[1] - pa[1]) / 6]
+    : [pb[0] + (pa[0] - pb[0]) / 3, pb[1] + (pa[1] - pb[1]) / 3];
   return Array.from({ length: 13 }, (_, i) => {
     const u = i / 12, v = 1 - u;
     return [0, 1].map((k) => v * v * v * pa[k] + 3 * v * v * u * c1[k] + 3 * v * u * u * c2[k] + u * u * u * pb[k]);
@@ -2220,7 +2228,8 @@ function map_callouts(canvas, ctx, colors, now, still) {
   }
   for (const n of nodes) {
     const [x, y] = map_point(canvas, n);
-    taken.push(n.kind === "hop" ? [x - 6, y - 6, x + 6, y + 6] : [x - 70, y - 14, x + 70, y + 52]);
+    const above = n.kind === "pc" && Math.sin(n.angle) < -0.5;
+    taken.push(n.kind === "hop" ? [x - 6, y - 6, x + 6, y + 6] : [x - 70, y - (above ? 46 : 14), x + 70, y + (above ? 14 : 52)]);
   }
   const inside = ([x, y], box) => x > box[0] && x < box[2] && y > box[1] && y < box[3];
   const free = (box) => box[0] > 4 && box[1] > 4 && box[2] < width - 4 && box[3] < height - 4 &&
@@ -2367,11 +2376,12 @@ function map_frame(now) {
       ctx.arc(x, y, 9, 0, 7);
       ctx.fillStyle = n.me ? colors.accent : colors.ink;
       ctx.fill();
-      text(n.name, x, y + 27, colors.ink, 13, true);
+      const above = Math.sin(n.angle) < -0.5;
+      text(n.name, x, above ? y - 32 : y + 27, colors.ink, 13, true);
       const rate = rates.get(n.device_id);
       const note = n.me ? t("card.this_device") : !n.online ? t("map.offline")
         : rate && (rate.in || rate.out) ? "↓ " + bytes_text(rate.in) + "/s   ↑ " + bytes_text(rate.out) + "/s" : "";
-      if (note) text(note, x, y + 42, colors.mute, 11, false);
+      if (note) text(note, x, above ? y - 17 : y + 42, colors.mute, 11, false);
       ctx.restore();
     }
   }
