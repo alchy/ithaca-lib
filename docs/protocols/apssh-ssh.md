@@ -60,7 +60,8 @@ Pravidla:
 | Zpráva před odmítnutím (`SSH_MSG_USERAUTH_BANNER`) | `"apssh:blocked:<sekund>"` = dvojice zařízení × účet je blokovaná ještě tolik sekund; `"apssh:unavailable"` = cíl heslo neumí ověřit; `"apssh:account:<důvod>"` = systém cíle účet odmítl jinak než špatným heslem – `account_locked` (účet je zamčený), `password_expired` (heslo nebo účet vypršel), `account_restricted` (účet se takto přihlásit nesmí); volající hlásí důvod, ne „špatné heslo“ |
 | Kanál `session`, žádost `exec` | příkaz je text pro shell účtu; stdout a stderr jdou odděleně (`SSH_MSG_CHANNEL_DATA` / `EXTENDED_DATA` typu 1), vstup příkazu z dat kanálu, konec vstupu `SSH_MSG_CHANNEL_EOF`; návratový kód v `exit-status` |
 | Kanál `session`, žádost `subsystem` se jménem `access-end@apssh` | cíl zruší povolení volajícího zařízení, pošle `exit-status` 0 a kanál zavře |
-| `pty-req`, `shell`, `env`, jiné subsystémy (sftp), přesměrování portů, další typy kanálů | cíl ve verzi 1 odmítá (`SSH_MSG_CHANNEL_FAILURE` / `OPEN_FAILURE`) |
+| Kanál `session`, žádosti `pty-req` a `shell` | interaktivní shell účtu na pseudoterminálu (Windows PowerShell na ConPTY, jinde přihlašovací shell `-l`); `TERM` z `pty-req` (jen písmena, číslice a `._+-`, jinak `xterm-256color`); vstup a výstup jako data kanálu, `window-change` mění velikost, na konci `exit-status`. Když volající kanál zavře nebo odejde, shell končí |
+| `env`, `shell` bez `pty-req`, jiné subsystémy (sftp), přesměrování portů, další typy kanálů | cíl ve verzi 1 odmítá (`SSH_MSG_CHANNEL_FAILURE` / `OPEN_FAILURE`) |
 
 Návratový kód: příkaz, který cíl neumí spustit, končí kódem `126` a hláškou na stderr. Kód mimo
 0–255 (pád procesu na Windows) se hlásí jako `255`.

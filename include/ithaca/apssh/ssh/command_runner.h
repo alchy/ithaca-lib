@@ -18,6 +18,7 @@
 
 #include <ithaca/core/result.h>
 #include <ithaca/process/process.h>
+#include <ithaca/process/pty_process.h>
 
 #include <memory>
 #include <span>
@@ -43,11 +44,31 @@ public:
     virtual int exitStatus() const = 0;
 };
 
+// Bezici interaktivni shell na pseudoterminalu.
+class RunningTerminal {
+public:
+    virtual ~RunningTerminal() = default;
+    // Jako RunningCommand::pump; vystup terminalu je jeden proud (sink.onStdoutBytes).
+    virtual bool pump(process::IByteSink& sink, int timeout_ms) = 0;
+    // Zapise na vstup, co se prave vejde; vrati pocet bajtu. Chyba: Io.
+    virtual Result<size_t> writeSome(std::span<const uint8_t> data) = 0;
+    virtual void resize(process::PtySize size) = 0;
+    virtual void terminate() = 0;
+    virtual int  exitStatus() const = 0;
+};
+
 class CommandRunner {
 public:
     virtual ~CommandRunner() = default;
     // Spusti prikaz. Chyba: NotFound (shell neni), Io.
     virtual Result<std::unique_ptr<RunningCommand>> start(const std::string& command) = 0;
+    // Spusti interaktivni shell; `term` je hodnota TERM volajiciho. Chyby: Unsupported (spoustec
+    // terminal neumi), NotFound, Io.
+    virtual Result<std::unique_ptr<RunningTerminal>> startTerminal(const std::string& term, process::PtySize size) {
+        (void)term;
+        (void)size;
+        return makeError(ErrorCode::Unsupported, "this runner has no terminal");
+    }
 };
 
 // Adapter nad komponentou process: prikaz vykona shell uctu, pod kterym bezi program.

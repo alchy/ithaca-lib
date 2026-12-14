@@ -29,7 +29,7 @@ flowchart LR
     n_apssh_secure["<b>apssh_secure</b><br/>22 souboru"]:::c22
     n_apssh_secure_tests["<b>apssh_secure-tests</b><br/>8 souboru"]:::c23
     n_apssh_ssh["<b>apssh_ssh</b><br/>18 souboru"]:::c24
-    n_apssh_ssh_tests["<b>apssh_ssh-tests</b><br/>5 souboru"]:::c25
+    n_apssh_ssh_tests["<b>apssh_ssh-tests</b><br/>6 souboru"]:::c25
     n_apssh_transport["<b>apssh_transport</b><br/>16 souboru"]:::c26
     n_apssh_transport_tests["<b>apssh_transport-tests</b><br/>5 souboru"]:::c27
     n_artifact["<b>artifact</b><br/>8 souboru"]:::c28
@@ -206,7 +206,7 @@ flowchart LR
     n_apssh_ssh -->|2| n_log
     n_apssh_ssh -->|1| n_net
     n_apssh_ssh -->|1| n_osauth
-    n_apssh_ssh -->|1| n_process
+    n_apssh_ssh -->|3| n_process
     n_apssh_ssh -->|1| n_util
     n_apssh_ssh_tests -->|12| n_apssh_ssh
     n_apssh_ssh_tests -->|2| n_osauth
@@ -475,7 +475,7 @@ flowchart LR
 | `apssh_secure` | 22 | [apssh_secure.md](apssh_secure.md) |
 | `apssh_secure-tests` | 8 | [apssh_secure-tests.md](apssh_secure-tests.md) |
 | `apssh_ssh` | 18 | [apssh_ssh.md](apssh_ssh.md) |
-| `apssh_ssh-tests` | 5 | [apssh_ssh-tests.md](apssh_ssh-tests.md) |
+| `apssh_ssh-tests` | 6 | [apssh_ssh-tests.md](apssh_ssh-tests.md) |
 | `apssh_transport` | 16 | [apssh_transport.md](apssh_transport.md) |
 | `apssh_transport-tests` | 5 | [apssh_transport-tests.md](apssh_transport-tests.md) |
 | `artifact` | 8 | [artifact.md](artifact.md) |

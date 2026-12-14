@@ -417,7 +417,7 @@ TEST_CASE("ssh: volajici zrusi sve povoleni (access-end@apssh); dalsi spojeni ch
     CHECK(asked.load() == 2);
 }
 
-TEST_CASE("ssh: cil odvola povoleni - dalsi spojeni chce heslo; shell a pty server odmita") {
+TEST_CASE("ssh: cil odvola povoleni - dalsi spojeni chce heslo") {
     Target target;
     target.access.grant(target.caller_id, 1);
     {

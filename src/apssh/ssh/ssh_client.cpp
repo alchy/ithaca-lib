@@ -355,6 +355,84 @@ struct ClientConnection::Impl {
         return result;
     }
 
+    static int onShellData(ssh_session, ssh_channel, void* data, uint32_t size, int, void* userdata) {
+        const ShellRequest& request = *static_cast<const ShellRequest*>(userdata);
+        if (request.on_output) request.on_output(std::span<const uint8_t>(static_cast<const uint8_t*>(data), size));
+        return static_cast<int>(size);
+    }
+
+    Result<ShellResult> shell(const ShellRequest& request) {
+        Result<ssh_channel> opened = openChannel();
+        if (!opened.ok()) return opened.error();
+        ssh_channel    channel = opened.value();
+        const uint32_t number = next_channel++;
+        ShellResult    result;
+        ssh_channel_callbacks_struct callbacks{};
+        callbacks.userdata = const_cast<ShellRequest*>(&request);
+        callbacks.channel_data_function = &Impl::onShellData;
+        ssh_callbacks_init(&callbacks);
+        const auto refused = [&] {
+            return ssh_is_connected(session) != 0 ? makeError(ErrorCode::Unsupported, "the target refused the terminal")
+                                                  : sshError(ErrorCode::Io, "the SSH connection failed");
+        };
+        Status           status = okStatus();
+        process::PtySize size = request.size;
+        if (ssh_set_channel_callbacks(channel, &callbacks) != SSH_OK) status = makeError(ErrorCode::Internal, "cannot watch the SSH channel");
+        if (status.ok() && ssh_channel_request_pty_size(channel, request.term.c_str(), size.columns, size.rows) != SSH_OK) status = refused();
+        if (status.ok() && ssh_channel_request_shell(channel) != SSH_OK) status = refused();
+        if (status.ok()) {
+            log(EventId::ExecStarted, {sessionField(), Field::integer(number)});
+            std::vector<uint8_t> input;
+            for (;;) {
+                const int polled = ssh_channel_poll_timeout(channel, 10, 0);
+                if (polled == SSH_EOF || ssh_channel_is_eof(channel) != 0) break;
+                if (polled == SSH_ERROR || ssh_is_connected(session) == 0) {
+                    status = sshError(ErrorCode::Io, "the SSH connection failed");
+                    break;
+                }
+                if (request.current_size) {
+                    const process::PtySize now = request.current_size();
+                    if (now.columns != size.columns || now.rows != size.rows) {
+                        size = now;
+                        (void)ssh_channel_change_pty_size(channel, size.columns, size.rows);
+                    }
+                }
+                if (request.read_input) {
+                    input.clear();
+                    if (!request.read_input(input)) {
+                        result.disconnected = true;
+                        break;
+                    }
+                    if (!input.empty() && ssh_channel_write(channel, input.data(), static_cast<uint32_t>(input.size())) == SSH_ERROR) {
+                        status = sshError(ErrorCode::Io, "cannot send the terminal input");
+                        break;
+                    }
+                }
+            }
+        }
+        if (status.ok() && !result.disconnected) {
+            uint32_t code = 0;
+            char*    signal_name = nullptr;
+            int      core_dumped = 0;
+            if (ssh_channel_get_exit_state(channel, &code, &signal_name, &core_dumped) == SSH_OK) {
+                result.exit_status = static_cast<int>(code);
+                if (signal_name != nullptr) {
+                    result.exit_signal = signal_name;
+                    ssh_string_free_char(signal_name);
+                }
+            }
+            log(EventId::ExecFinished,
+                {sessionField(), Field::integer(number), Field::integer(result.exit_status < 0 ? 255u : static_cast<uint64_t>(result.exit_status))});
+        }
+        (void)ssh_remove_channel_callbacks(channel, &callbacks);
+        closeChannel(channel, number);
+        if (!status.ok()) {
+            if (status.code == ErrorCode::Io) shutdown();
+            return status;
+        }
+        return result;
+    }
+
     Status endAccess() {
         Result<ssh_channel> opened = openChannel();
         if (!opened.ok()) return opened.error();
@@ -392,6 +470,8 @@ bool ClientConnection::usedPassword() const noexcept { return impl_->used_passwo
 const std::string& ClientConnection::hostKeyFingerprint() const noexcept { return impl_->fingerprint; }
 
 Result<ExecResult> ClientConnection::exec(const ExecRequest& request) { return impl_->exec(request); }
+
+Result<ShellResult> ClientConnection::shell(const ShellRequest& request) { return impl_->shell(request); }
 
 Status ClientConnection::endAccess() { return impl_->endAccess(); }
 

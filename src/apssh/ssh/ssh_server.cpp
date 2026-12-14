@@ -280,16 +280,90 @@ struct Connection {
         }
     }
 
+    // Nova velikost terminalu, ktera prisla behem shellu.
+    struct WindowChange {
+        process::PtySize size;
+        bool             pending = false;
+    };
+
+    static uint16_t dimension(int value) { return static_cast<uint16_t>(value < 1 ? 1 : value > 1000 ? 1000 : value); }
+
+    // Zpravy, ktere prijdou behem shellu. libssh je v rezimu zprav radi do fronty (kanalove
+    // callbacky tu nevola), proto je behem shellu odebira tahle funkce. 1 = vychozi (odmitava) odpoved.
+    static int onShellMessage(ssh_session, ssh_message message, void* userdata) {
+        if (ssh_message_type(message) != SSH_REQUEST_CHANNEL || ssh_message_subtype(message) != SSH_CHANNEL_REQUEST_WINDOW_CHANGE) return 1;
+        WindowChange& change = *static_cast<WindowChange*>(userdata);
+        change.size = {dimension(ssh_message_channel_request_pty_width(message)), dimension(ssh_message_channel_request_pty_height(message))};
+        change.pending = true;
+        return 0;
+    }
+
+    // Interaktivni shell na kanalu, dokud shell neskonci nebo volajici neodejde.
+    void runShell(ssh_channel channel, uint32_t number, RunningTerminal& terminal) {
+        log(EventId::ExecStarted, {sessionField(), Field::integer(number)});
+        ++report.commands;
+        ChannelSink sink;
+        sink.channel = channel;
+        WindowChange change;
+        ssh_set_message_callback(session, &Connection::onShellMessage, &change);
+        ssh_event event = ssh_event_new();
+        if (event != nullptr) (void)ssh_event_add_session(event, session);
+
+        uint8_t buffer[4096];
+        size_t  held = 0;      // bajty od volajiciho, ktere terminal jeste neprijal
+        size_t  taken = 0;
+        bool    terminated = false;
+        while (terminal.pump(sink, 10)) {
+            if (event != nullptr) (void)ssh_event_dopoll(event, 0);
+            if (!terminated && (sink.failed || !connected() || ssh_channel_is_closed(channel) != 0)) {
+                terminal.terminate();   // volajici odesel: shell konci s nim
+                terminated = true;
+                sink.failed = true;
+            }
+            if (terminated) continue;
+            if (taken == held) {
+                const int count = ssh_channel_read_nonblocking(channel, buffer, sizeof(buffer), 0);
+                taken = 0;
+                held = count > 0 ? static_cast<size_t>(count) : 0;
+            }
+            // Az po cteni: zmena velikosti mohla prijit pred vstupem, ktery se prave precetl.
+            if (change.pending) {
+                change.pending = false;
+                terminal.resize(change.size);
+            }
+            if (taken < held) {
+                const Result<size_t> written = terminal.writeSome(std::span<const uint8_t>(buffer + taken, held - taken));
+                taken = written.ok() ? taken + written.value() : held;
+            }
+        }
+        if (event != nullptr) {
+            (void)ssh_event_remove_session(event, session);
+            ssh_event_free(event);
+        }
+        ssh_set_message_callback(session, nullptr, nullptr);
+        const int exit_status = terminal.exitStatus();
+        log(EventId::ExecFinished, {sessionField(), Field::integer(number), Field::integer(static_cast<uint64_t>(exit_status))});
+        if (connected() && ssh_channel_is_closed(channel) == 0) {
+            (void)ssh_channel_request_send_exit_status(channel, exit_status);
+            (void)ssh_channel_send_eof(channel);
+            (void)ssh_channel_close(channel);
+        }
+    }
+
     // Kanaly prihlaseneho spojeni, dokud volajici neodejde.
     Status serveChannels() {
         ssh_channel             channel = nullptr;
         uint32_t                number = 0;
+        bool                    has_pty = false;
+        std::string             term;
+        process::PtySize        size;
         Clock::time_point       idle_since = Clock::now();
         const auto closeChannel = [&] {
             if (channel == nullptr) return;
             log(EventId::ChannelClosed, {sessionField(), Field::integer(number)});
             ssh_channel_free(channel);
             channel = nullptr;
+            has_pty = false;
             idle_since = Clock::now();
         };
         Status result = okStatus();
@@ -298,7 +372,7 @@ struct Connection {
             if (message == nullptr) {
                 if (!connected()) break;   // volajici odesel
                 if (channel != nullptr && ssh_channel_is_closed(channel) != 0) closeChannel();
-                // Mez plati i pro otevreny kanal bez prikazu: odmitnute zadosti (pty, shell, env, ...)
+                // Mez plati i pro otevreny kanal bez prikazu: zadost o pty ani odmitnute zadosti (env, ...)
                 // ji neobnovuji, takze kanal, na kterem nic nebezi, nedrzi vlakno a misto sluzby navzdy.
                 if (Clock::now() - idle_since >= std::chrono::milliseconds(config.idle_timeout_ms)) {
                     result = makeError(ErrorCode::Timeout, "the connection was idle");
@@ -338,8 +412,25 @@ struct Connection {
                 } else {
                     ssh_message_reply_default(message);   // sftp a dalsi subsystemy zatim ne
                 }
+            } else if (type == SSH_REQUEST_CHANNEL && subtype == SSH_CHANNEL_REQUEST_PTY && channel != nullptr && !has_pty) {
+                const char* name = ssh_message_channel_request_pty_term(message);
+                term = name != nullptr ? name : "";
+                size = {dimension(ssh_message_channel_request_pty_width(message)), dimension(ssh_message_channel_request_pty_height(message))};
+                has_pty = true;
+                ssh_message_channel_request_reply_success(message);
+            } else if (type == SSH_REQUEST_CHANNEL && subtype == SSH_CHANNEL_REQUEST_SHELL && channel != nullptr && has_pty) {
+                Result<std::unique_ptr<RunningTerminal>> started = config.runner->startTerminal(term, size);
+                if (!started.ok()) {
+                    ssh_message_reply_default(message);
+                } else {
+                    ssh_message_channel_request_reply_success(message);
+                    ssh_message_free(message);
+                    message = nullptr;
+                    runShell(channel, number, *started.value());
+                    closeChannel();
+                }
             } else {
-                // pty, shell, env, presmerovani portu, dalsi kanaly: zatim odmitnuto.
+                // shell bez pty, env, presmerovani portu, dalsi kanaly: odmitnuto.
                 ssh_message_reply_default(message);
             }
             if (message != nullptr) ssh_message_free(message);

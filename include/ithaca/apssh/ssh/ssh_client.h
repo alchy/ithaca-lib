@@ -1,6 +1,6 @@
 // @component apssh_ssh
 // @purpose   Klient SSH nad proudem ByteStream (volajici): overeni klice hostitele z uvodni vymeny, prihlaseni povolenim nebo heslem uctu OS, `exec`, zruseni povoleni.
-// @depends   core, log, crypto, apssh_secure
+// @depends   core, log, crypto, process, apssh_secure
 // @thread    worker
 //
 //   auto connection = ssh::ClientConnection::open(stream, config);       // uvodni vymena, SSH, prihlaseni
@@ -26,6 +26,7 @@
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/log/log.h>
+#include <ithaca/process/pty_process.h>
 
 #include <cstdint>
 #include <functional>
@@ -78,6 +79,24 @@ struct ExecResult {
     bool                 output_truncated = false;   // vystup presahl ExecRequest::max_output_bytes a byl zkracen
 };
 
+// Interaktivni shell. Vsechny funkce vola vlakno, ktere bezi v shell().
+struct ShellRequest {
+    std::string      term = "xterm-256color";   // TERM pro shell cile
+    process::PtySize size;                      // velikost na zacatku
+    // Prida do `input`, co uzivatel prave napsal (neceka). false = uzivatel se odpojuje.
+    std::function<bool(std::vector<uint8_t>& input)> read_input;
+    // Aktualni velikost; pri zmene se posle cili. Prazdne = velikost se nemeni.
+    std::function<process::PtySize()> current_size;
+    // Vystup terminalu (bajty se sekvencemi VT).
+    std::function<void(std::span<const uint8_t> data)> on_output;
+};
+
+struct ShellResult {
+    int         exit_status = -1;      // navratovy kod shellu; -1 = cil ho neposlal
+    std::string exit_signal;
+    bool        disconnected = false;  // spojeni ukoncil uzivatel (read_input vratil false)
+};
+
 class ClientConnection {
 public:
     // Uvodni vymena, SSH a prihlaseni nad proudem (proud musi prezit objekt).
@@ -94,6 +113,9 @@ public:
     // Spusti prikaz na cili a pocka na konec. Chyba: Io (spojeni spadlo), Timeout (mez prikazu;
     // spojeni se zavre), Unsupported (cil zadost odmitl).
     Result<ExecResult> exec(const ExecRequest& request);
+    // Spusti shell na pseudoterminalu cile a preda mu vstup a vystup, dokud neskonci nebo se
+    // uzivatel neodpoji. Chyba: Io, Unsupported (cil terminal odmitl).
+    Result<ShellResult> shell(const ShellRequest& request);
     // Pozada cil o zruseni povoleni tohoto zarizeni (`access-end@apssh`). Chyba: Io, Unsupported.
     Status endAccess();
     // Radne ukonci SSH a zavre proud. Opakovane volani nic nedela.

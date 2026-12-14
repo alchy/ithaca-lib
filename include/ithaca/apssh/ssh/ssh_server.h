@@ -18,8 +18,9 @@
 //      Spravne heslo = povoleni pro zarizeni. Spatne heslo se pocita (3 = blokace 15 min) a
 //      odpoved se zdrzi o `failure_delay_ms`.
 //   4. Kanal `session`: zadost `exec` preda prikaz portu CommandRunner (stdout / stderr zvlast,
-//      vstup, navratovy kod); subsystem `access-end@apssh` rusi povoleni volajiciho. Jine
-//      zadosti (pty, shell, sftp, presmerovani) server zatim odmita.
+//      vstup, navratovy kod); `pty-req` + `shell` spusti interaktivni shell na pseudoterminalu
+//      (s `window-change`); subsystem `access-end@apssh` rusi povoleni volajiciho. Jine zadosti
+//      (env, sftp, presmerovani) server odmita.
 //
 // Heslo: zije jen v odpovedi SSH a v crypto::SecretBytes po dobu overeni; nikam se nepise.
 // Log (je-li `logger`): ssh_started, ssh_authentication_requested, ssh_authenticated,

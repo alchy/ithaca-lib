@@ -105,8 +105,56 @@ private:
     process::Process process_;
 };
 
+// Hodnota TERM od volajiciho: jen bezne znaky, jinak vychozi.
+std::string safeTerm(const std::string& term) {
+    const bool plain = !term.empty() && term.size() <= 64 &&
+                       term.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-") == std::string::npos;
+    return plain ? term : "xterm-256color";
+}
+
+class ShellTerminal final : public RunningTerminal {
+public:
+    Status start(const std::string& term, process::PtySize size) {
+        process::PtySpec spec;
+        spec.size = size;
+        spec.env = {{"TERM", safeTerm(term)}};
+        std::string home;
+#if defined(_WIN32)
+        home = homeDirectory();
+        spec.args = {inPath(L"pwsh.exe") ? "pwsh.exe" : "powershell.exe", "-NoLogo"};
+#else
+        std::string shell;
+        accountEntry(shell, home);
+        if (shell.empty() || access(shell.c_str(), X_OK) != 0) shell = "/bin/sh";
+        spec.args = {shell, "-l"};   // prihlasovaci shell jako u ssh
+#endif
+        std::error_code ignored;
+        if (!home.empty() && std::filesystem::is_directory(util::u8path(home), ignored)) spec.working_dir = home;
+        return terminal_.start(spec);
+    }
+
+    bool pump(process::IByteSink& sink, int timeout_ms) override { return terminal_.pump(&sink, timeout_ms); }
+    Result<size_t> writeSome(std::span<const uint8_t> data) override { return terminal_.writeSome(data); }
+    void resize(process::PtySize size) override { (void)terminal_.resize(size); }
+    void terminate() override { terminal_.terminate(); }
+    int  exitStatus() const override {
+        const int code = terminal_.exitCode();
+        return code < 0 || code > 255 ? 255 : code;
+    }
+
+private:
+    process::PtyProcess terminal_;
+};
+
 class ShellRunner final : public CommandRunner {
 public:
+    Result<std::unique_ptr<RunningTerminal>> startTerminal(const std::string& term, process::PtySize size) override {
+        auto         running = std::make_unique<ShellTerminal>();
+        const Status started = running->start(term, size);
+        if (!started.ok()) return started;
+        return std::unique_ptr<RunningTerminal>(std::move(running));
+    }
+
     Result<std::unique_ptr<RunningCommand>> start(const std::string& command) override {
         auto         running = std::make_unique<ProcessCommand>();
         const Status started = running->start(command);

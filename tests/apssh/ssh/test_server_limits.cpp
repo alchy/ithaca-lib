@@ -161,8 +161,9 @@ TEST_CASE("ssh: otevreny kanal bez prikazu skonci po mezi necinnosti; odmitnute 
     ssh_channel channel = ssh_channel_new(session);
     REQUIRE(channel != nullptr);
     REQUIRE(ssh_channel_open_session(channel) == SSH_OK);
-    // Zadosti, ktere cil odmita: necinnost neobnovi.
-    CHECK(ssh_channel_request_pty(channel) != SSH_OK);
+    // pty bez shellu a odmitnute zadosti (env) necinnost neobnovi.
+    CHECK(ssh_channel_request_pty(channel) == SSH_OK);
+    CHECK(ssh_channel_request_env(channel, "APSSH", "1") != SSH_OK);
 
     // Kanal je otevreny a nic se nedeje: cil spojeni do mezi ukonci (bez opravy by cekal navzdy).
     const Clock::time_point deadline = Clock::now() + std::chrono::seconds(20);

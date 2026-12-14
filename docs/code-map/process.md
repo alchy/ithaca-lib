@@ -24,6 +24,7 @@ flowchart LR
     end
     subgraph n_sg_apssh_ssh["apssh_ssh"]
         n_include_ithaca_apssh_ssh_command_runner_h["command_runner.h"]:::c24
+        n_include_ithaca_apssh_ssh_ssh_client_h["ssh_client.h"]:::c24
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c37
@@ -48,6 +49,8 @@ flowchart LR
         n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c73
     end
     n_include_ithaca_apssh_ssh_command_runner_h --> n_include_ithaca_process_process_h
+    n_include_ithaca_apssh_ssh_command_runner_h --> n_include_ithaca_process_pty_process_h
+    n_include_ithaca_apssh_ssh_ssh_client_h --> n_include_ithaca_process_pty_process_h
     n_include_ithaca_process_json_lines_h --> n_include_ithaca_process_process_h
     n_include_ithaca_process_process_h --> n_include_ithaca_core_result_h
     n_include_ithaca_process_process_job_h --> n_include_ithaca_process_json_lines_h

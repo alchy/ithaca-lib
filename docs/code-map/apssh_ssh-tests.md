@@ -11,6 +11,7 @@ flowchart LR
         n_tests_apssh_ssh_test_access_control_cpp["<b>test_access_control.cpp</b><br/>deviceId()<br/>text()<br/>access()"]:::c25
         n_tests_apssh_ssh_test_exec_cpp["<b>test_exec.cpp</b><br/>countOf()<br/>link()<br/>KeySwappingStream<br/>receive()<br/>stream()"]:::c25
         n_tests_apssh_ssh_test_server_limits_cpp["<b>test_server_limits.cpp</b><br/>RejectingVerifier<br/>verify()<br/>slow()<br/>results()<br/>link()<br/>hello()<br/>reader()"]:::c25
+        n_tests_apssh_ssh_test_shell_cpp["<b>test_shell.cpp</b><br/>User<br/>request()<br/>Shell<br/>link()"]:::c25
     end
     subgraph n_sg_apssh_ssh["apssh_ssh"]
         n_include_ithaca_apssh_ssh_access_control_h["access_control.h"]:::c24
@@ -40,6 +41,7 @@ flowchart LR
     n_tests_apssh_ssh_test_access_control_cpp --> n_tests_apssh_ssh_ssh_test_util_h
     n_tests_apssh_ssh_test_exec_cpp --> n_tests_apssh_ssh_ssh_test_util_h
     n_tests_apssh_ssh_test_server_limits_cpp --> n_tests_apssh_ssh_ssh_test_util_h
+    n_tests_apssh_ssh_test_shell_cpp --> n_tests_apssh_ssh_ssh_test_util_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -134,3 +136,4 @@ flowchart LR
 | `tests/apssh/ssh/test_access_control.cpp` | Test povoleni pristupu a pocitani spatnych hesel: blokace po trech pokusech, vyprseni, vyvoz a nacteni stavu (i ucet, ktery neni UTF-8), overovani dvojice jedno po druhem, klic hostitele, par proudu v pameti. | – | – | `deviceId()`, `text()`, `access()` |
 | `tests/apssh/ssh/test_exec.cpp` | Test SSH nad proudem v pameti: klic hostitele bez TOFU, heslo jen poprve a pak povoleni, spatna hesla a blokace, exec se stdout / stderr / kodem, zruseni povoleni, log. | – | – | `countOf()`, `link()`, `KeySwappingStream`, `receive()`, `stream()` |
 | `tests/apssh/ssh/test_server_limits.cpp` | Test mezi serveru SSH: soubezna spatna hesla teze dvojice nepreskoci limit pokusu, duvod odmitnuti od overovace (zamceny ucet) dojde volajicimu a do logu, otevreny kanal bez prikazu skonci po mezi necinnosti. | – | – | `RejectingVerifier`, `verify()`, `slow()`, `results()`, `link()`, `hello()`, `reader()` |
+| `tests/apssh/ssh/test_shell.cpp` | Test interaktivniho shellu pres SSH v pameti: vstup a vystup, navratovy kod, zmena velikosti, odpojeni uzivatelem, odmitnuti. | – | – | `User`, `request()`, `Shell`, `link()` |
