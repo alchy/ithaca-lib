@@ -1,11 +1,12 @@
 """Protokol apssh pro Python: tenka vrstva nad sdilenou knihovnou apssh (C API, cffi).
 
 @component apssh-python
-@purpose Verejne rozhrani balicku apssh: fasada Device, sluzba vzdaleneho pristupu AccessService, moduly core (automaty, spojeni, pomocne funkce) a server (relay) a vyjimky.
+@purpose Verejne rozhrani balicku apssh: fasada Device, sluzba vzdaleneho pristupu AccessService, chat ChatService, moduly core (automaty, spojeni, pomocne funkce) a server (relay) a vyjimky.
 @depends -
 
     import apssh                      # apssh.Device: zarizeni s profilem na disku (fasada)
                                       # apssh.AccessService: cil vzdalenych prikazu (Device.exec)
+                                      # apssh.ChatService: chat mezi zarizenimi uctu (apssh.chat)
     import apssh.core, apssh.server   # automaty, spojeni nad siti, jadro pro relay
 
 Balicek nema zadnou logiku protokolu; tu drzi kompilovane jadro (include/ithaca/apssh/apssh_c.h).
@@ -16,7 +17,7 @@ from .errors import (ApsshError, FormatError, InternalError, InvalidArgumentErro
                      VerificationFailedError)
 
 __all__ = ["ApsshError", "InvalidArgumentError", "FormatError", "VerificationFailedError", "InternalError",
-           "LibraryNotFoundError", "Device", "Session", "AccessService", "access_available"]
+           "LibraryNotFoundError", "Device", "Session", "AccessService", "access_available", "ChatService", "run_chat"]
 
 
 def __getattr__(name):
@@ -24,4 +25,7 @@ def __getattr__(name):
     if name in ("Device", "Session", "AccessService", "access_available"):
         from . import device
         return getattr(device, name)
+    if name in ("ChatService", "run_chat"):
+        from . import chat
+        return getattr(chat, name)
     raise AttributeError("module 'apssh' has no attribute %r" % name)

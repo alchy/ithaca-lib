@@ -4,11 +4,11 @@
 
 ```mermaid
 flowchart LR
-    n_apssh_python["<b>apssh-python</b><br/>6 souboru"]:::c0
-    n_apssh_python_tests["<b>apssh-python-tests</b><br/>9 souboru"]:::c1
+    n_apssh_python["<b>apssh-python</b><br/>7 souboru"]:::c0
+    n_apssh_python_tests["<b>apssh-python-tests</b><br/>10 souboru"]:::c1
     n_apssh_tests["<b>apssh-tests</b><br/>2 souboru"]:::c2
     n_apssh_access["<b>apssh_access</b><br/>2 souboru"]:::c3
-    n_apssh_c["<b>apssh_c</b><br/>9 souboru"]:::c4
+    n_apssh_c["<b>apssh_c</b><br/>10 souboru"]:::c4
     n_apssh_c_tests["<b>apssh_c-tests</b><br/>2 souboru"]:::c5
     n_apssh_chat["<b>apssh_chat</b><br/>8 souboru"]:::c6
     n_apssh_chat_tests["<b>apssh_chat-tests</b><br/>4 souboru"]:::c7
@@ -90,7 +90,7 @@ flowchart LR
     n_workflow["<b>workflow</b><br/>10 souboru"]:::c83
     n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c84
     n_wrappers["<b>wrappers</b><br/>3 souboru"]:::c85
-    n_apssh_python_tests -->|18| n_apssh_python
+    n_apssh_python_tests -->|19| n_apssh_python
     n_apssh_python_tests -->|2| n_apssh_transport_tests
     n_apssh_tests -->|1| n_apssh_codec
     n_apssh_tests -->|2| n_crypto
@@ -104,10 +104,11 @@ flowchart LR
     n_apssh_access -->|1| n_osauth
     n_apssh_access -->|1| n_util
     n_apssh_c -->|1| n_apssh_access
-    n_apssh_c -->|2| n_apssh_codec
+    n_apssh_c -->|3| n_apssh_chat
+    n_apssh_c -->|3| n_apssh_codec
     n_apssh_c -->|4| n_apssh_connection
     n_apssh_c -->|5| n_apssh_control
-    n_apssh_c -->|2| n_apssh_device
+    n_apssh_c -->|3| n_apssh_device
     n_apssh_c -->|1| n_apssh_events
     n_apssh_c -->|2| n_apssh_identity
     n_apssh_c -->|5| n_apssh_secure
@@ -472,11 +473,11 @@ flowchart LR
 
 | Komponenta | Souborů | Mapa |
 |---|---|---|
-| `apssh-python` | 6 | [apssh-python.md](apssh-python.md) |
-| `apssh-python-tests` | 9 | [apssh-python-tests.md](apssh-python-tests.md) |
+| `apssh-python` | 7 | [apssh-python.md](apssh-python.md) |
+| `apssh-python-tests` | 10 | [apssh-python-tests.md](apssh-python-tests.md) |
 | `apssh-tests` | 2 | [apssh-tests.md](apssh-tests.md) |
 | `apssh_access` | 2 | [apssh_access.md](apssh_access.md) |
-| `apssh_c` | 9 | [apssh_c.md](apssh_c.md) |
+| `apssh_c` | 10 | [apssh_c.md](apssh_c.md) |
 | `apssh_c-tests` | 2 | [apssh_c-tests.md](apssh_c-tests.md) |
 | `apssh_chat` | 8 | [apssh_chat.md](apssh_chat.md) |
 | `apssh_chat-tests` | 4 | [apssh_chat-tests.md](apssh_chat-tests.md) |

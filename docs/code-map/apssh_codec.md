@@ -16,6 +16,7 @@ flowchart LR
     end
     subgraph n_sg_apssh_c["apssh_c"]
         n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c4
+        n_src_apssh_c_api_apssh_c_chat_cpp["apssh_c_chat.cpp"]:::c4
         n_src_apssh_c_api_json_values_cpp["json_values.cpp"]:::c4
     end
     subgraph n_sg_apssh_chat["apssh_chat"]
@@ -73,6 +74,7 @@ flowchart LR
     n_include_ithaca_apssh_codec_text_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_control_messages_h --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_codec_text_h
+    n_src_apssh_c_api_apssh_c_chat_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_c_api_json_values_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_chat_chat_frames_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_chat_chat_frames_cpp --> n_include_ithaca_apssh_codec_text_h

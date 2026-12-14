@@ -15,6 +15,10 @@ flowchart LR
         n_src_apssh_chat_chat_service_cpp["<b>chat_service.cpp</b><br/>steadyMs()<br/>wallMs()<br/>parseVisibility()<br/>chatEventName()<br/>ChatService<br/>Entry<br/>PeerRuntime<br/>push()<br/>… +46"]:::c6
         n_src_apssh_chat_chat_store_cpp["<b>chat_store.cpp</b><br/>LoadError<br/>putU32()<br/>getU32()<br/>readArray()<br/>readUnsigned()<br/>segmentName()<br/>utcStamp()<br/>segmentAad()<br/>… +44"]:::c6
     end
+    subgraph n_sg_apssh_c["apssh_c"]
+        n_src_apssh_c_api_apssh_c_chat_cpp["apssh_c_chat.cpp"]:::c4
+        n_src_apssh_c_api_device_handles_h["device_handles.h"]:::c4
+    end
     subgraph n_sg_apssh_chat_tests["apssh_chat-tests"]
         n_tests_apssh_chat_test_chat_frames_cpp["test_chat_frames.cpp"]:::c7
         n_tests_apssh_chat_test_chat_peer_cpp["test_chat_peer.cpp"]:::c7
@@ -58,6 +62,9 @@ flowchart LR
     n_include_ithaca_apssh_chat_chat_service_h --> n_include_ithaca_apssh_device_device_h
     n_include_ithaca_apssh_chat_chat_store_h --> n_include_ithaca_apssh_chat_chat_frames_h
     n_include_ithaca_apssh_chat_chat_store_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_apssh_c_api_apssh_c_chat_cpp --> n_include_ithaca_apssh_chat_chat_frames_h
+    n_src_apssh_c_api_apssh_c_chat_cpp --> n_include_ithaca_apssh_chat_chat_service_h
+    n_src_apssh_c_api_device_handles_h --> n_include_ithaca_apssh_chat_chat_service_h
     n_src_apssh_chat_chat_frames_cpp --> n_include_ithaca_apssh_chat_chat_frames_h
     n_src_apssh_chat_chat_frames_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_chat_chat_frames_cpp --> n_include_ithaca_apssh_codec_text_h

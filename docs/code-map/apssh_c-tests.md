@@ -106,4 +106,4 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/apssh/c_api/header_check.c` | Overeni, ze hlavicka apssh_c.h jde prelozit cistym C a ze kody chyb maji ocekavane hodnoty. | apssh_c | – | `apssh_c_header_check()`, `apssh_api_version()` |
-| `tests/apssh/c_api/test_apssh_c.cpp` | Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu. | apssh_c | – | `take()`, `text()`, `lastError()`, `hex()` |
+| `tests/apssh/c_api/test_apssh_c.cpp` | Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu, pomucky a sluzba chatu. | apssh_c | – | `take()`, `text()`, `lastError()`, `hex()` |

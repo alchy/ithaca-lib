@@ -506,8 +506,18 @@ void ChatService::Impl::runSession(std::shared_ptr<Entry> entry, std::optional<c
                                              Field::integer(counters.messages_received)});
         }
         if (!closed) retryAfterBye(peer_id, entry->reason, entry->by_peer, entry->network);
-        if (entry->live) push(PeerLinkChanged{peer_id, false, ""});
         entry->live = false;
+        const bool other_live = std::any_of(sessions.begin(), sessions.end(), [&](const auto& item) {
+            return item.second.get() != entry.get() && item.second->peer_id == peer_id && item.second->live;
+        });
+        if (!other_live) {
+            // Protejsek drzi posledni stav do konce relace, pak "nevime".
+            if (runtime[peer_id].presence.has_value()) {
+                runtime[peer_id].presence.reset();
+                push(PresenceChanged{peer_id});
+            }
+            if (entry->opened) push(PeerLinkChanged{peer_id, false, ""});
+        }
     }
     finish();
 }

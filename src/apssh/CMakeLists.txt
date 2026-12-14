@@ -241,6 +241,7 @@ if(ITHACA_LIB_WITH_APSSH)
     add_library(ithaca_apssh_shared SHARED
         c_api/apssh_c.cpp
         c_api/apssh_c_access.cpp
+        c_api/apssh_c_chat.cpp
         c_api/apssh_c_connection.cpp
         c_api/apssh_c_device.cpp
         c_api/json_values.cpp)
@@ -259,7 +260,7 @@ if(ITHACA_LIB_WITH_APSSH)
         LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh"
         ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh")
     target_link_libraries(ithaca_apssh_shared
-        PRIVATE ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_connection ithaca::apssh_transport
+        PRIVATE ithaca::apssh_chat ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_connection ithaca::apssh_transport
                 ithaca::apssh_control ithaca::apssh_identity
                 ithaca::apssh_secure ithaca::apssh_events ithaca::apssh_codec ithaca::crypto ithaca::core ithaca::json)
     if(ITHACA_LIB_WITH_APSSH_SSH)
