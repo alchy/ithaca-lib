@@ -31,6 +31,7 @@ flowchart LR
         n_src_apssh_access_remote_access_cpp["remote_access.cpp"]:::c3
     end
     subgraph n_sg_apssh_chat["apssh_chat"]
+        n_src_apssh_chat_chat_service_cpp["chat_service.cpp"]:::c6
         n_src_apssh_chat_chat_store_cpp["chat_store.cpp"]:::c6
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
@@ -103,6 +104,7 @@ flowchart LR
     n_include_ithaca_util_config_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_crash_handler_h --> n_include_ithaca_core_result_h
     n_src_apssh_access_remote_access_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_apssh_chat_chat_service_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_config_dir_h
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_crc32_h

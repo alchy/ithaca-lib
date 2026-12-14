@@ -24,6 +24,9 @@ flowchart LR
         n_src_apssh_c_api_apssh_c_device_cpp["apssh_c_device.cpp"]:::c4
         n_src_apssh_c_api_device_handles_h["device_handles.h"]:::c4
     end
+    subgraph n_sg_apssh_chat["apssh_chat"]
+        n_include_ithaca_apssh_chat_chat_service_h["chat_service.h"]:::c6
+    end
     subgraph n_sg_apssh_codec["apssh_codec"]
         n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c8
     end
@@ -85,6 +88,7 @@ flowchart LR
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_punch_h
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_route_share_h
     n_include_ithaca_apssh_access_remote_access_h --> n_include_ithaca_apssh_device_device_h
+    n_include_ithaca_apssh_chat_chat_service_h --> n_include_ithaca_apssh_device_device_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_connection_control_connection_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_connection_session_connection_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_control_control_client_h

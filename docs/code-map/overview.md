@@ -10,8 +10,8 @@ flowchart LR
     n_apssh_access["<b>apssh_access</b><br/>2 souboru"]:::c3
     n_apssh_c["<b>apssh_c</b><br/>9 souboru"]:::c4
     n_apssh_c_tests["<b>apssh_c-tests</b><br/>2 souboru"]:::c5
-    n_apssh_chat["<b>apssh_chat</b><br/>6 souboru"]:::c6
-    n_apssh_chat_tests["<b>apssh_chat-tests</b><br/>3 souboru"]:::c7
+    n_apssh_chat["<b>apssh_chat</b><br/>8 souboru"]:::c6
+    n_apssh_chat_tests["<b>apssh_chat-tests</b><br/>4 souboru"]:::c7
     n_apssh_codec["<b>apssh_codec</b><br/>4 souboru"]:::c8
     n_apssh_codec_tests["<b>apssh_codec-tests</b><br/>3 souboru"]:::c9
     n_apssh_connection["<b>apssh_connection</b><br/>7 souboru"]:::c10
@@ -117,13 +117,15 @@ flowchart LR
     n_apssh_c -->|2| n_log
     n_apssh_c -->|1| n_osauth
     n_apssh_c_tests -->|2| n_apssh_c
-    n_apssh_chat -->|4| n_apssh_codec
+    n_apssh_chat -->|5| n_apssh_codec
+    n_apssh_chat -->|1| n_apssh_device
+    n_apssh_chat -->|1| n_apssh_events
     n_apssh_chat -->|1| n_apssh_secure
     n_apssh_chat -->|1| n_core
     n_apssh_chat -->|5| n_crypto
     n_apssh_chat -->|3| n_io
-    n_apssh_chat -->|1| n_util
-    n_apssh_chat_tests -->|3| n_apssh_chat
+    n_apssh_chat -->|2| n_util
+    n_apssh_chat_tests -->|4| n_apssh_chat
     n_apssh_codec -->|2| n_core
     n_apssh_codec_tests -->|4| n_apssh_codec
     n_apssh_connection -->|3| n_apssh_control
@@ -476,8 +478,8 @@ flowchart LR
 | `apssh_access` | 2 | [apssh_access.md](apssh_access.md) |
 | `apssh_c` | 9 | [apssh_c.md](apssh_c.md) |
 | `apssh_c-tests` | 2 | [apssh_c-tests.md](apssh_c-tests.md) |
-| `apssh_chat` | 6 | [apssh_chat.md](apssh_chat.md) |
-| `apssh_chat-tests` | 3 | [apssh_chat-tests.md](apssh_chat-tests.md) |
+| `apssh_chat` | 8 | [apssh_chat.md](apssh_chat.md) |
+| `apssh_chat-tests` | 4 | [apssh_chat-tests.md](apssh_chat-tests.md) |
 | `apssh_codec` | 4 | [apssh_codec.md](apssh_codec.md) |
 | `apssh_codec-tests` | 3 | [apssh_codec-tests.md](apssh_codec-tests.md) |
 | `apssh_connection` | 7 | [apssh_connection.md](apssh_connection.md) |

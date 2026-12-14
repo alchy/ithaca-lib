@@ -156,13 +156,14 @@ if(ITHACA_LIB_WITH_APSSH)
     add_library(ithaca_apssh_chat STATIC
         chat/chat_frames.cpp
         chat/chat_peer.cpp
+        chat/chat_service.cpp
         chat/chat_store.cpp)
     add_library(ithaca::apssh_chat ALIAS ithaca_apssh_chat)
     ithaca_target_defaults(ithaca_apssh_chat)
     target_compile_features(ithaca_apssh_chat PUBLIC cxx_std_20)
     target_link_libraries(ithaca_apssh_chat
-        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure ithaca::apssh_device
-        PRIVATE ithaca::apssh_codec ithaca::io)
+        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure ithaca::apssh_control ithaca::apssh_device
+        PRIVATE ithaca::apssh_codec ithaca::apssh_events ithaca::io)
 
     # --- apssh_ssh (L3): SSH nad relaci mezi zarizenimi -----------------------------------------
     # Jen s ITHACA_LIB_WITH_APSSH_SSH. Klient a server SSH (libssh) nad portem ByteStream, klic

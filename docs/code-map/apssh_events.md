@@ -16,6 +16,9 @@ flowchart LR
     subgraph n_sg_apssh_c["apssh_c"]
         n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c4
     end
+    subgraph n_sg_apssh_chat["apssh_chat"]
+        n_src_apssh_chat_chat_service_cpp["chat_service.cpp"]:::c6
+    end
     subgraph n_sg_apssh_codec["apssh_codec"]
         n_include_ithaca_apssh_codec_text_h["text.h"]:::c8
     end
@@ -61,6 +64,7 @@ flowchart LR
     n_include_ithaca_apssh_events_event_h --> n_include_ithaca_log_log_h
     n_src_apssh_access_remote_access_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_events_event_h
+    n_src_apssh_chat_chat_service_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_control_device_session_cpp --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_control_helpers_h --> n_include_ithaca_apssh_events_event_h
     n_src_apssh_events_event_cpp --> n_include_ithaca_apssh_codec_text_h

@@ -8,19 +8,28 @@ flowchart LR
     subgraph n_sg_apssh_chat["apssh_chat"]
         n_include_ithaca_apssh_chat_chat_frames_h["<b>chat_frames.h</b><br/>Refusal<br/>conversationKindName()<br/>presenceStateName()<br/>byeReasonName()<br/>refusalName()<br/>parseConversationKind()<br/>parsePresenceState()<br/>parseByeReason()<br/>… +17"]:::c6
         n_include_ithaca_apssh_chat_chat_peer_h["<b>chat_peer.h</b><br/>PeerTime<br/>PeerContext<br/>PeerLimits<br/>ChatPeer<br/>Counters<br/>receive()<br/>takeOutput()<br/>tick()<br/>… +7"]:::c6
+        n_include_ithaca_apssh_chat_chat_service_h["<b>chat_service.h</b><br/>parseVisibility()<br/>chatEventName()<br/>ChatSettings<br/>ConversationInfo<br/>HistoryEntry<br/>PeerInfo<br/>ChatService<br/>Options<br/>… +15"]:::c6
         n_include_ithaca_apssh_chat_chat_store_h["<b>chat_store.h</b><br/>StoredMessage<br/>MessagePosition<br/>positionOf()<br/>ConversationMeta<br/>StoredSettings<br/>CommitResult<br/>OpenReport<br/>deriveConversationKey()<br/>… +22"]:::c6
         n_src_apssh_chat_chat_frames_cpp["<b>chat_frames.cpp</b><br/>parseName()<br/>bytesOf()<br/>CborValue::bytes()<br/>readArray()<br/>readUnsigned()<br/>readText()<br/>readBool()<br/>streamLess()<br/>… +22"]:::c6
         n_src_apssh_chat_chat_peer_cpp["<b>chat_peer.cpp</b><br/>ConvState<br/>Unacked<br/>LocalTyping<br/>framed()<br/>withLength()<br/>ChatPeer<br/>authorAllowed()<br/>finishClose()<br/>… +19"]:::c6
+        n_src_apssh_chat_chat_service_cpp["<b>chat_service.cpp</b><br/>steadyMs()<br/>wallMs()<br/>parseVisibility()<br/>chatEventName()<br/>ChatService<br/>Entry<br/>PeerRuntime<br/>push()<br/>… +46"]:::c6
         n_src_apssh_chat_chat_store_cpp["<b>chat_store.cpp</b><br/>LoadError<br/>putU32()<br/>getU32()<br/>readArray()<br/>readUnsigned()<br/>segmentName()<br/>utcStamp()<br/>segmentAad()<br/>… +44"]:::c6
     end
     subgraph n_sg_apssh_chat_tests["apssh_chat-tests"]
         n_tests_apssh_chat_test_chat_frames_cpp["test_chat_frames.cpp"]:::c7
         n_tests_apssh_chat_test_chat_peer_cpp["test_chat_peer.cpp"]:::c7
+        n_tests_apssh_chat_test_chat_service_cpp["test_chat_service.cpp"]:::c7
         n_tests_apssh_chat_test_chat_store_cpp["test_chat_store.cpp"]:::c7
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
         n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c8
         n_include_ithaca_apssh_codec_text_h["text.h"]:::c8
+    end
+    subgraph n_sg_apssh_device["apssh_device"]
+        n_include_ithaca_apssh_device_device_h["device.h"]:::c14
+    end
+    subgraph n_sg_apssh_events["apssh_events"]
+        n_include_ithaca_apssh_events_event_h["event.h"]:::c16
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
         n_include_ithaca_apssh_secure_types_h["types.h"]:::c24
@@ -45,6 +54,8 @@ flowchart LR
     n_include_ithaca_apssh_chat_chat_frames_h --> n_include_ithaca_apssh_secure_types_h
     n_include_ithaca_apssh_chat_chat_frames_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_chat_chat_peer_h --> n_include_ithaca_apssh_chat_chat_store_h
+    n_include_ithaca_apssh_chat_chat_service_h --> n_include_ithaca_apssh_chat_chat_peer_h
+    n_include_ithaca_apssh_chat_chat_service_h --> n_include_ithaca_apssh_device_device_h
     n_include_ithaca_apssh_chat_chat_store_h --> n_include_ithaca_apssh_chat_chat_frames_h
     n_include_ithaca_apssh_chat_chat_store_h --> n_include_ithaca_crypto_secret_bytes_h
     n_src_apssh_chat_chat_frames_cpp --> n_include_ithaca_apssh_chat_chat_frames_h
@@ -52,6 +63,10 @@ flowchart LR
     n_src_apssh_chat_chat_frames_cpp --> n_include_ithaca_apssh_codec_text_h
     n_src_apssh_chat_chat_frames_cpp --> n_include_ithaca_crypto_hash_h
     n_src_apssh_chat_chat_peer_cpp --> n_include_ithaca_apssh_chat_chat_peer_h
+    n_src_apssh_chat_chat_service_cpp --> n_include_ithaca_apssh_chat_chat_service_h
+    n_src_apssh_chat_chat_service_cpp --> n_include_ithaca_apssh_codec_text_h
+    n_src_apssh_chat_chat_service_cpp --> n_include_ithaca_apssh_events_event_h
+    n_src_apssh_chat_chat_service_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_apssh_chat_chat_store_h
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_apssh_codec_text_h
@@ -64,6 +79,7 @@ flowchart LR
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_util_utf8_path_h
     n_tests_apssh_chat_test_chat_frames_cpp --> n_include_ithaca_apssh_chat_chat_frames_h
     n_tests_apssh_chat_test_chat_peer_cpp --> n_include_ithaca_apssh_chat_chat_peer_h
+    n_tests_apssh_chat_test_chat_service_cpp --> n_include_ithaca_apssh_chat_chat_service_h
     n_tests_apssh_chat_test_chat_store_cpp --> n_include_ithaca_apssh_chat_chat_store_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -158,7 +174,9 @@ flowchart LR
 |---|---|---|---|---|
 | `include/ithaca/apssh/chat/chat_frames.h` | Ramce relace aplikace `chat` (verze 1): typy, meze, prisny kodek deterministickeho CBOR, ramovani delkou, id konverzaci a kontrola textu. | core, apssh_secure | any | `Refusal`, `conversationKindName()`, `presenceStateName()`, `byeReasonName()`, `refusalName()`, `parseConversationKind()`, `parsePresenceState()`, `parseByeReason()`, `StreamSeq`, `HelloFrame`, `SyncFrame`, `MessageFrame`, `AckFrame`, `PresenceFrame`, `TypingFrame`, `ByeFrame`, `frameTypeName()`, `encodeFrame()`, `decodeFrame()`, `withLength()`, `FrameReader`, `feed()`, `next()`, `selfConversationId()`, `isAllowedText()` |
 | `include/ithaca/apssh/chat/chat_peer.h` | Automat jedne relace chatu bez I/O: hello a verze, sync po castech, okno a ack, odmitnute proudy, presence, typing, bye, meze a chyby protejsku. | – | worker | `PeerTime`, `PeerContext`, `PeerLimits`, `ChatPeer`, `Counters`, `receive()`, `takeOutput()`, `tick()`, `transportClosed()`, `storeChanged()`, `setAccountDevices()`, `setTyping()`, `state()`, `counters()`, `context()` |
+| `include/ithaca/apssh/chat/chat_service.h` | Sluzba chatu nad fasadou Device: relace aplikace `chat` s vlastnimi zarizenimi uctu, synchronizace historie, fronta nedorucenych, pritomnost, udalosti frontou. | apssh_device | any | `parseVisibility()`, `chatEventName()`, `ChatSettings`, `ConversationInfo`, `HistoryEntry`, `PeerInfo`, `ChatService`, `Options`, `open()`, `start()`, `close()`, `settings()`, `handleDeviceEvent()`, `accept()`, `wake()`, `conversations()`, `history()`, `send()`, `markRead()`, `setTyping()`, `peers()`, `waitEvents()`, `ChatService()` |
 | `include/ithaca/apssh/chat/chat_store.h` | Uloziste chatu: sifrovane segmenty historie a stav ve slozce profilu (nebo jen v pameti), souvisle rady proudu, dvoufazovy zapis, razeni, precteni a odlozeni poskozene slozky. | crypto | worker | `StoredMessage`, `MessagePosition`, `positionOf()`, `ConversationMeta`, `StoredSettings`, `CommitResult`, `OpenReport`, `deriveConversationKey()`, `deriveStateKey()`, `ChatStore`, `Options`, `exists()`, `open()`, `report()`, `ownStream()`, `conversations()`, `conversation()`, `have()`, `append()`, `commit()`, `find()`, `history()`, `count()`, `lastSentAt()`, `unread()`, `peerHave()`, `settings()`, `stateDirty()`, `setWriteFailureForTest()`, `ChatStore()` |
 | `src/apssh/chat/chat_frames.cpp` | Ramce relace `chat`: jmena vyctu, kontrola mezi, koder a prisny dekoder CBOR, ramovani delkou, id konverzaci a znaky textu. | crypto, apssh_codec | any | `parseName()`, `bytesOf()`, `CborValue::bytes()`, `readArray()`, `readUnsigned()`, `readText()`, `readBool()`, `streamLess()`, `Check`, `operator()`, `Encode`, `parseHello()`, `Frame()`, `parseSync()`, `parseMessage()`, `parseAck()`, `parsePresence()`, `parseTyping()`, `parseBye()`, `frameTypeName()`, `encodeFrame()`, `decodeFrame()`, `std::move()`, `withLength()`, `FrameReader::feed()`, `FrameReader::next()`, `selfConversationId()`, `deviceConversationId()`, `isAllowedText()`, `normalizeNewlines()` |
 | `src/apssh/chat/chat_peer.cpp` | Automat jedne relace chatu: kontrola ramcu a stavu, prijem davky (append, commit, ack), sync po castech, okno zprav, odmitnute proudy, casovace a bye. | – | worker | `ConvState`, `Unacked`, `LocalTyping`, `framed()`, `withLength()`, `ChatPeer`, `authorAllowed()`, `finishClose()`, `closeWith()`, `refuse()`, `enterOpen()`, `sharedConversation()`, `raiseNext()`, `checkBehind()`, `queueAck()`, `takeToken()`, `nextMessage()`, `outputQueued()`, `impl_()`, `ChatPeer::receive()`, `ChatPeer::takeOutput()`, `ChatPeer::tick()`, `ChatPeer::transportClosed()`, `ChatPeer::setPresence()`, `ChatPeer::setTyping()`, `ChatPeer::close()`, `ChatPeer::synced()` |
+| `src/apssh/chat/chat_service.cpp` | Sluzba chatu: planovac odchozich relaci a prodlev, vlakno na relaci (Session <-> ChatPeer), odeslani a cteni historie, pritomnost, fronta udalosti a log. | util, apssh_codec, apssh_events | any | `steadyMs()`, `wallMs()`, `parseVisibility()`, `chatEventName()`, `ChatService`, `Entry`, `PeerRuntime`, `push()`, `log()`, `storeFailed()`, `accountIds()`, `record()`, `selfConversation()`, `deviceMeta()`, `sharedWith()`, `archived()`, `ensureConversations()`, `ownPresence()`, `notifyStoreChanged()`, `sessionWith()`, `retryLater()`, `retryDoubling()`, `retryAfterError()`, `retryAfterBye()`, `handleOutputs()`, `resolveDuplicate()`, `somethingFor()`, `runSession()`, `runScheduler()`, `startSession()`, `reapFinished()`, `ChatService::Impl::startSession()`, `ChatService::Impl::reapFinished()`, `ChatService::Impl::runSession()`, `ChatService::Impl::runScheduler()`, `ChatService::open()`, `ChatService::start()`, `lock()`, `ChatService::close()`, `ChatService::settings()`, `ChatService::setEnabled()`, `okStatus()`, `ChatService::setVisibility()`, `ChatService::setPresence()`, `ChatService::handleDeviceEvent()`, `ChatService::accept()`, `ChatService::wake()`, `ChatService::conversations()`, `ChatService::history()`, `ChatService::send()`, `ChatService::markRead()`, `ChatService::setTyping()`, `ChatService::peers()`, `ChatService::waitEvents()` |
 | `src/apssh/chat/chat_store.cpp` | Uloziste chatu: klic, sifrovany stav a segmenty (AES-256-GCM), nacteni s kontrolou, dvoufazovy zapis s navratem, odlozeni poskozene slozky. | crypto, io, util, apssh_codec | worker | `LoadError`, `putU32()`, `getU32()`, `readArray()`, `readUnsigned()`, `segmentName()`, `utcStamp()`, `segmentAad()`, `messageRecord()`, `positionOf()`, `deriveConversationKey()`, `deriveStateKey()`, `ChatStore`, `Segment`, `Snapshot`, `Conv`, `writeFile()`, `keyOf()`, `haveOf()`, `addRecord()`, `truncate()`, `writeSegment()`, `stateValue()`, `writeState()`, `parseState()`, `loadSegments()`, `load()`, `createState()`, `createFresh()`, `dropStaged()`, `ChatStore::exists()`, `fs::is_directory()`, `ChatStore::open()`, `ChatStore::rotateOwnStream()`, `ChatStore::ensureConversation()`, `ChatStore::conversations()`, `ChatStore::conversation()`, `ChatStore::have()`, `ChatStore::haveAll()`, `ChatStore::append()`, `ChatStore::commit()`, `ChatStore::find()`, `ChatStore::history()`, `ChatStore::count()`, `ChatStore::last()`, `ChatStore::lastSentAt()`, `ChatStore::unread()`, `ChatStore::markRead()`, `ChatStore::peerHave()`, `ChatStore::setPeerHave()`, `ChatStore::setSettings()`, `ChatStore::flushState()` |
