@@ -207,6 +207,25 @@ TEST_CASE("closing delivers the data first and reports the code to the peer") {
     }
 }
 
+TEST_CASE("data waits for a slow reader after the peer has closed, and a token can be dropped") {
+    Pair  pair(nullptr, 300);
+    auto& caller = static_cast<transport::UdpLink&>(*pair.caller);
+    caller.dropNextMessage();
+    REQUIRE(caller.send(bytes("token")).ok());
+    REQUIRE(caller.send(bytes("payload")).ok());
+    pair.callee->setReceiving(false);
+    caller.close(transport::kCloseNormal);
+    for (int i = 0; i < 100; ++i) {
+        (void)pair.caller->poll(2);
+        (void)pair.callee->poll(2);
+    }
+    for (int i = 0; i < 200; ++i) (void)pair.callee->poll(5);   // dele nez mez ticha
+    pair.callee->setReceiving(true);
+    const transport::LinkEvent first = pair.callee->poll(100);
+    REQUIRE(first.kind == transport::LinkEvent::Kind::Message);
+    CHECK(std::string(first.message.begin(), first.message.end()) == "payload");
+}
+
 TEST_CASE("a silent peer ends the link as a network failure") {
     Pair                  pair(nullptr, 300);
     std::string           up, down;

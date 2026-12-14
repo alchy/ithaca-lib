@@ -200,7 +200,10 @@ void ControlConnection::linkConnectFailed(int attempt, transport::ConnectFailure
 }
 
 Status ControlConnection::linkOpened(int attempt, const std::string& description, uint64_t now_ms) {
-    logEvent(EventId::ControlConnected, {Field::text(config_.relay.display()), Field::integer(static_cast<uint64_t>(attempt))});
+    // Popis linky nese pouzitou proxy ("via proxy host:port, TLSv1.3").
+    std::string proxy = "none";
+    if (description.rfind("via proxy ", 0) == 0) proxy = description.substr(10, description.find(',') == std::string::npos ? std::string::npos : description.find(',') - 10);
+    logEvent(EventId::ControlConnected, {Field::text(config_.relay.display()), Field::integer(static_cast<uint64_t>(attempt)), Field::text(proxy)});
     control::ControlClient::Config client = config_.client;
     client.account = account_;
     Result<std::unique_ptr<control::ControlClient>> created = control::ControlClient::create(client, now_ms);

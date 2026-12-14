@@ -55,6 +55,7 @@ public:
 
     bool          ready() const noexcept override { return ready_; }
     net::Endpoint peer() const noexcept override { return peer_; }
+    void          dropNextMessage() noexcept override { drop_ = true; }
 
     bool derive() {
         const auto one = [&](uint8_t direction, crypto::Sha256Digest& out) {
@@ -108,7 +109,7 @@ public:
                 finish(LinkCloseCause::Peer, peer_code_, "closed by the peer");
                 continue;
             }
-            if (time - last_heard_ > static_cast<uint32_t>(options_.dead_after_ms) || kcp_->state == static_cast<IUINT32>(-1)) {
+            if (!peer_closed_ && (time - last_heard_ > static_cast<uint32_t>(options_.dead_after_ms) || kcp_->state == static_cast<IUINT32>(-1))) {
                 finish(LinkCloseCause::Network, kCloseAbnormal, "the direct path stopped answering");
                 continue;
             }

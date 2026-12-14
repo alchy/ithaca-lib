@@ -271,7 +271,8 @@ public:
 
 private:
     friend class Device;
-    Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::SessionConnection> connection, SessionInfo info);
+    Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
+            std::shared_ptr<SessionPath> path);
     void absorb(connection::SessionConnection::Batch& batch);
 
     std::shared_ptr<DeviceCore>                    core_;

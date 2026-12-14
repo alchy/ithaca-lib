@@ -909,7 +909,7 @@ def build_messages(w):
 def log_samples(w):
     upper = lambda data: bytes(data).hex().upper()  # noqa: E731
     return {
-        "relay": RELAY, "attempt": 1, "delay_seconds": 2, "leg_node": "1", "node": "1", "realm": REALM,
+        "relay": RELAY, "proxy": "none", "attempt": 1, "delay_seconds": 2, "leg_node": "1", "node": "1", "realm": REALM,
         "session_id": upper(w.session_id), "registration_id": upper(w.registration_id),
         "pairing_id": upper(w.pairing_id), "device_id": upper(w.pc.device_id),
         "peer_device_id": upper(w.mac.device_id), "target_device_id": upper(w.mac.device_id),

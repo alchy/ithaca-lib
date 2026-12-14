@@ -3,7 +3,7 @@
 
 constexpr const char* kEnumValues_error_code[] = {"version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable"};
 constexpr const char* kEnumValues_outcome[] = {"ok", "email_failed", "version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable"};
-constexpr const char* kEnumValues_connect_failure[] = {"dns", "tcp", "tls", "certificate", "websocket", "timeout"};
+constexpr const char* kEnumValues_connect_failure[] = {"dns", "tcp", "tls", "certificate", "websocket", "timeout", "proxy"};
 constexpr const char* kEnumValues_close_reason[] = {"local", "peer", "network", "keepalive_timeout", "bye_shutdown", "bye_replaced", "bye_revoked", "bye_invalid", "bye_expired", "decrypt_failed", "protocol_error", "token_invalid", "pair_timeout"};
 constexpr const char* kEnumValues_handshake_role[] = {"init", "resp"};
 constexpr const char* kEnumValues_handshake_failure[] = {"message_length", "decrypt_failed", "auth_frame_invalid", "peer_is_self", "peer_mismatch", "signature_invalid", "version_mismatch", "peer_unknown", "list_fork", "list_rejected", "list_state_invalid", "closed", "timeout"};
@@ -36,7 +36,7 @@ constexpr const char* kEnumValues_write_setting[] = {"slots_total", "locked"};
 constexpr EnumRow kEnumRows[] = {
     {"error_code", kEnumValues_error_code, 14},
     {"outcome", kEnumValues_outcome, 16},
-    {"connect_failure", kEnumValues_connect_failure, 6},
+    {"connect_failure", kEnumValues_connect_failure, 7},
     {"close_reason", kEnumValues_close_reason, 13},
     {"handshake_role", kEnumValues_handshake_role, 2},
     {"handshake_failure", kEnumValues_handshake_failure, 13},
@@ -68,7 +68,7 @@ constexpr EnumRow kEnumRows[] = {
 };
 
 constexpr FieldRow kEventFields_0[] = {{"relay", FieldType::Text, -1}, {"attempt", FieldType::Integer, -1}};
-constexpr FieldRow kEventFields_1[] = {{"relay", FieldType::Text, -1}, {"attempt", FieldType::Integer, -1}};
+constexpr FieldRow kEventFields_1[] = {{"relay", FieldType::Text, -1}, {"attempt", FieldType::Integer, -1}, {"proxy", FieldType::Text, -1}};
 constexpr FieldRow kEventFields_2[] = {{"relay", FieldType::Text, -1}, {"attempt", FieldType::Integer, -1}, {"reason", FieldType::Enum, 2}};
 constexpr FieldRow kEventFields_3[] = {{"attempt", FieldType::Integer, -1}, {"delay_seconds", FieldType::Integer, -1}};
 constexpr FieldRow kEventFields_4[] = {{"relay", FieldType::Text, -1}, {"reason", FieldType::Enum, 3}};
@@ -163,7 +163,7 @@ constexpr FieldRow kEventFields_92[] = {{"realm", FieldType::Text, -1}, {"node",
 
 constexpr EventRow kEventRows[] = {
     {"control_connecting", log::Severity::Info, "apssh.transport", kEventFields_0, 2},
-    {"control_connected", log::Severity::Info, "apssh.transport", kEventFields_1, 2},
+    {"control_connected", log::Severity::Info, "apssh.transport", kEventFields_1, 3},
     {"control_connect_failed", log::Severity::Warning, "apssh.transport", kEventFields_2, 3},
     {"control_retry_scheduled", log::Severity::Info, "apssh.transport", kEventFields_3, 2},
     {"control_disconnected", log::Severity::Warning, "apssh.transport", kEventFields_4, 2},

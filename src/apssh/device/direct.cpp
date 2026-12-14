@@ -26,7 +26,8 @@ constexpr int    kPathMs = 3000;          // hledani cesty volajicim
 constexpr int    kKeepMs = 30000;         // jak dlouho volany drzi linku pro relaci
 constexpr auto   kRetryAfter = std::chrono::minutes(5);
 constexpr size_t kMessageMax = 512;
-constexpr size_t kWorkersMax = 4;
+constexpr size_t kWorkersMax = 8;
+constexpr size_t kWorkersPerPeer = 4;
 
 struct Message {
     std::string                            type;   // "offer" | "answer"
@@ -86,6 +87,10 @@ struct Reader {
     void step(int timeout_ms) {
         const connection::SessionConnection::Batch batch = session.wait(timeout_ms);
         data.insert(data.end(), batch.data.begin(), batch.data.end());
+        if (data.size() > kMessageMax + 2) {   // jedina zprava; cokoli navic je chyba protejsku
+            data.clear();
+            ended = true;
+        }
         for (const connection::SessionConnectionEvent& event : batch.events) {
             const auto* inner = std::get_if<control::SessionEvent>(&event);
             if (inner == nullptr) continue;
@@ -205,8 +210,8 @@ void DirectPaths::answer(std::shared_ptr<connection::ControlConnection> control,
                 ++it;
             }
         }
-        const bool busy = workers_.size() >= kWorkersMax ||
-                          std::any_of(workers_.begin(), workers_.end(), [&](const auto& w) { return w->peer == request.from_device_id; });
+        const auto same = std::count_if(workers_.begin(), workers_.end(), [&](const auto& w) { return w->peer == request.from_device_id; });
+        const bool busy = workers_.size() >= kWorkersMax || static_cast<size_t>(same) >= kWorkersPerPeer;
         if (!busy) {
             auto    worker = std::make_unique<Worker>();
             Worker* raw = worker.get();
@@ -232,6 +237,7 @@ void DirectPaths::serve(const std::shared_ptr<connection::ControlConnection>& co
     if (!reader.waitOpen(kOpenMs, cancelled)) return;
     const std::optional<Message> offer = reader.read(kAnswerMs, cancelled);
     if (!offer || offer->type != "offer" || offer->candidates.empty()) return;
+    reader.data.clear();
 
     auto socket = std::make_shared<net::UdpProbe>();
     if (!socket->open().ok()) return;
@@ -261,7 +267,7 @@ void DirectPaths::serve(const std::shared_ptr<connection::ControlConnection>& co
         while (!cancelled() && Clock::now() < deadline) {
             {
                 const std::lock_guard<std::mutex> lock(mutex_);
-                if (prepared->wanted || prepared->rejected) break;
+                if (prepared->wanted || (prepared->rejected && link->ready())) break;
             }
             if (link->poll(20).kind == transport::LinkEvent::Kind::Closed) {
                 link.reset();
@@ -294,6 +300,10 @@ void DirectPaths::serve(const std::shared_ptr<connection::ControlConnection>& co
 
 void DirectPaths::reject(const control::DeviceId& peer, const control::Id16& session_id) {
     const std::lock_guard<std::mutex> lock(mutex_);
+    // Odmitnuti, ke kteremu nabidka nikdy neprisla, se po chvili zapomenou.
+    std::erase_if(prepared_, [](const auto& entry) {
+        return entry.second->done && !entry.second->wanted && Clock::now() - entry.second->created > std::chrono::milliseconds(kKeepMs);
+    });
     std::shared_ptr<Prepared>& prepared = prepared_[Key{peer, session_id}];
     if (!prepared) {
         prepared = std::make_shared<Prepared>();
@@ -320,8 +330,8 @@ namespace {
 class EitherLink final : public transport::Link {
 public:
     EitherLink(std::unique_ptr<transport::Link> relay, std::function<std::unique_ptr<transport::UdpLink>()> claim,
-               std::shared_ptr<SessionPath> path)
-        : relay_(std::move(relay)), claim_(std::move(claim)), path_(std::move(path)) {}
+               std::function<void()> abandon, std::shared_ptr<SessionPath> path)
+        : relay_(std::move(relay)), claim_(std::move(claim)), abandon_(std::move(abandon)), path_(std::move(path)) {}
 
     Status send(transport::ByteView message) override {
         // Nez se rozhodne, posila se jen po relay (volany posila jako prvni token nohy).
@@ -334,7 +344,7 @@ public:
         if (chosen_ != nullptr) return chosen_->poll(timeout_ms);
         const auto deadline = Clock::now() + std::chrono::milliseconds(timeout_ms < 0 ? 0 : timeout_ms);
         for (;;) {
-            if (!direct_) {
+            if (!direct_ && !closing_) {
                 if (std::unique_ptr<transport::UdpLink> claimed = claim_()) {
                     claimed->setReceiving(receiving_);
                     const std::lock_guard<std::mutex> lock(mutex_);
@@ -362,7 +372,7 @@ public:
                 if (event.kind == transport::LinkEvent::Kind::Woken) return event;
                 if (event.kind == transport::LinkEvent::Kind::Closed) {
                     // Volajici sel primou cestou a nohu relay neotevrel: relay nasi po chvili zavre.
-                    if (!direct_) return event;
+                    if (!direct_ || closing_) return event;
                     const std::lock_guard<std::mutex> lock(mutex_);
                     relay_.reset();
                 }
@@ -379,6 +389,9 @@ public:
     }
 
     void close(uint16_t code) override {
+        // Primou linku, kterou jsme si jeste nevzali, zavre vlakno, ktere ji drzi.
+        if (!closing_ && chosen_ == nullptr && !direct_) abandon_();
+        closing_ = true;
         if (relay_) relay_->close(code);
         if (direct_) direct_->close(code);
     }
@@ -411,9 +424,11 @@ private:
     std::unique_ptr<transport::Link>                       relay_;
     std::unique_ptr<transport::UdpLink>                    direct_;
     std::function<std::unique_ptr<transport::UdpLink>()>   claim_;
+    std::function<void()>                                  abandon_;
     std::shared_ptr<SessionPath>                           path_;
     transport::Link*                                       chosen_ = nullptr;
     bool                                                   receiving_ = true;
+    bool                                                   closing_ = false;
 };
 
 }  // namespace
@@ -427,13 +442,15 @@ transport::LinkOpener DirectPaths::listen(transport::LinkOpener relay, const con
             // Noha relay nejde otevrit, ale prima cesta muze byt pripravena.
             if (std::unique_ptr<transport::UdpLink> direct = claim()) {
                 direct->setReceiving(true);
+                direct->dropNextMessage();   // tato relace posila jako prvni token nohy
                 path->set(direct->description());
                 opened = {};
                 opened.link = std::move(direct);
             }
             return opened;
         }
-        opened.link = std::make_unique<EitherLink>(std::move(opened.link), claim, path);
+        const auto abandon = [self, peer, session_id] { self->reject(peer, session_id); };
+        opened.link = std::make_unique<EitherLink>(std::move(opened.link), claim, abandon, path);
         return opened;
     };
 }

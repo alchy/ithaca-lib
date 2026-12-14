@@ -14,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <utility>
 
 #if defined(_WIN32)
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -127,20 +128,28 @@ std::vector<ProxyStep> parseProxyList(std::string_view text, ProxySource source,
     const auto skip = [&] {
         if (unsupported != nullptr) *unsupported = true;
     };
-    for (std::string_view part : split(text, ";")) {
+    // Polozky oddeluje strednik i mezery (WinHTTP, rucni nastaveni i PAC); slovo PAC ("PROXY",
+    // "SOCKS", ...) patri k adrese za nim.
+    std::string kind;
+    for (std::string_view part : split(text, "; \t\r\n")) {
         ProxyStep step;
         step.source = source;
-        std::string kind = lower(part.substr(0, part.find_first_of(" \t")));
-        if (kind == "direct") {
+        const std::string word = lower(part);
+        if (word == "direct") {
             step.direct = true;
             steps.push_back(step);
+            kind.clear();
             continue;
         }
-        if (kind == "socks" || kind == "socks4" || kind == "socks5" || kind == "https" || kind == "http") {
+        if (word == "proxy" || word == "socks" || word == "socks4" || word == "socks5" || word == "https" || word == "http") {
+            kind = word;
+            continue;
+        }
+        const std::string before = std::exchange(kind, std::string());
+        if (!before.empty() && before != "proxy") {
             skip();
             continue;
         }
-        if (kind == "proxy") part = trim(part.substr(kind.size()));
         // Rucni nastaveni: "https=host:port" plati pro nas, "http=", "ftp=", "socks=" ne.
         if (const size_t equals = part.find('='); equals != std::string_view::npos) {
             const std::string protocol = lower(trim(part.substr(0, equals)));
@@ -301,7 +310,7 @@ Found fromSystem(const std::string& host, uint16_t port) {
     Found found;
     WINHTTP_CURRENT_USER_IE_PROXY_CONFIG config{};
     const bool have = WinHttpGetIEProxyConfigForCurrentUser(&config) != FALSE;
-    const std::wstring url = L"https://" + widen(host) + L":" + std::to_wstring(port) + L"/";
+    const std::wstring url = L"https://" + widen(host.find(':') != std::string::npos ? "[" + host + "]" : host) + L":" + std::to_wstring(port) + L"/";
     HINTERNET session = WinHttpOpen(L"apssh", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     bool decided = false;
     if (session != nullptr) {
@@ -369,8 +378,9 @@ void pinModule() {}
 Result<std::vector<ProxyStep>> proxySteps(const std::string& host, uint16_t port, const std::string& setting, int timeout_ms,
                                           Waker* cancel) {
     const std::vector<ProxyStep> direct = {ProxyStep{true, {}, 0, {}, ProxySource::Setting}};
-    if (setting == "none") return direct;
-    if (!setting.empty() && setting != "auto") {
+    const std::string keyword = lower(setting);
+    if (keyword == "none" || keyword == "off") return direct;
+    if (!keyword.empty() && keyword != "auto") {
         const Result<ProxyStep> step = parseProxySetting(setting);
         if (!step.ok()) return step.error();
         return std::vector<ProxyStep>{step.value()};

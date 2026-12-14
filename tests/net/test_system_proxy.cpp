@@ -36,6 +36,14 @@ TEST_CASE("lists from the system and from PAC keep what is supported") {
     REQUIRE(steps.size() == 1);
     CHECK(steps[0].text() == "b:8080");
     CHECK_FALSE(unsupported);
+    steps = net::parseProxyList("http=a:80 https=b:8080", net::ProxySource::SystemManual, &unsupported);
+    REQUIRE(steps.size() == 1);
+    CHECK(steps[0].text() == "b:8080");
+    CHECK(net::proxySteps("relay.example.org", 443, "None", 1000).value().front().direct);
+    CHECK(net::proxySteps("relay.example.org", 443, "off", 1000).value().front().direct);
+    steps = net::parseProxyList("a.example:80 b.example:81;DIRECT", net::ProxySource::PacUrl, &unsupported);
+    REQUIRE(steps.size() == 3);
+    CHECK(steps[1].text() == "b.example:81");
     // Proxy jen pro HTTP se spojeni netyka (pujde napremo), SOCKS ano.
     CHECK(net::parseProxyList("http=a:80", net::ProxySource::SystemManual, &unsupported).empty());
     CHECK_FALSE(unsupported);

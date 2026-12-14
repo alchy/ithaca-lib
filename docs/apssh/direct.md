@@ -34,8 +34,8 @@ Než B relaci přijme (schválení uživatelem), drží linku naživu vlákno, k
 30 s; data zatím čekají v KCP.
 
 Relaci `direct` obsluhuje knihovna sama, aplikacím se nehlásí (ani mezi čekajícími, ani
-v seznamu relací). Jméno `direct` je vyhrazené. Na zařízení nejvýš jedno dojednávání na protějšek
-a čtyři celkem; `disconnect()` je zruší a počká na ně.
+v seznamu relací). Jméno `direct` je vyhrazené. Volající dojednává s jedním protějškem jen jednu cestu
+naráz; volaný jich drží nejvýš čtyři na protějšek a osm celkem; `disconnect()` je zruší a počká na ně.
 
 Přímý provoz relay **nevidí a nepočítá**; o relaci má jen založení (a u B nohu s 0 bajty).
 

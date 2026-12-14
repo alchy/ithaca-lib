@@ -40,6 +40,8 @@ public:
     // Cesta je nalezena a potvrzena z obou stran.
     virtual bool          ready() const noexcept = 0;
     virtual net::Endpoint peer() const noexcept = 0;   // vybrana adresa; port 0 = jeste zadna
+    // Pristi send() se zahodi (token nohy relay, ktery protejsek necte).
+    virtual void          dropNextMessage() noexcept = 0;
 };
 
 // Chyba: InvalidArgument (bez soketu nebo kandidatu), Io (budik).

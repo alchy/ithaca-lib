@@ -72,7 +72,7 @@ SecureSocket::OpenResult SecureSocket::open(const RelayAddress& address, const T
     const Result<std::vector<net::ProxyStep>> steps = net::proxySteps(
         address.host, address.port, options.proxy, std::max(1, std::min(options.connect_timeout_ms, millisecondsUntil(deadline))), cancel);
     if (!steps.ok()) {
-        result.failure = ConnectFailure::Proxy;
+        result.failure = steps.error().code == ErrorCode::Cancelled ? ConnectFailure::Timeout : ConnectFailure::Proxy;
         result.error = steps.error();
         return result;
     }

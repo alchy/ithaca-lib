@@ -514,8 +514,9 @@ void DeviceCore::peerDeviceList(const std::vector<uint8_t>& signed_device_list) 
 
 // ---- Session -----------------------------------------------------------------------------------------
 
-Session::Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::SessionConnection> connection, SessionInfo info)
-    : core_(std::move(core)), connection_(std::move(connection)), info_(std::move(info)) {
+Session::Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
+                 std::shared_ptr<SessionPath> path)
+    : core_(std::move(core)), connection_(std::move(connection)), info_(std::move(info)), path_(std::move(path)) {
     const std::lock_guard<std::mutex> lock(core_->mutex);
     core_->sessions.push_back(this);
 }
@@ -671,6 +672,15 @@ void Device::setProxyPassword(std::string password) {
 Status Device::setSetting(std::string_view key, std::string_view value) {
     DeviceCore& core = *core_;
     const std::lock_guard<std::mutex> lock(core.mutex);
+    // Klicova slova nastaveni (auto, none, off) bez ohledu na velikost pismen; uklada se malymi.
+    std::string keyword;
+    if (key == "proxy" || key == "direct") {
+        keyword.assign(value);
+        for (char& c : keyword)
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        if (keyword == "auto" || keyword == "none" || keyword == "off") value = keyword;
+        if (key == "proxy" && keyword == "off") value = "none";
+    }
     if (key == "proxy" && !value.empty() && value != "auto" && value != "none") {
         const Result<net::ProxyStep> proxy = net::parseProxySetting(value);
         if (!proxy.ok()) return makeError(ErrorCode::InvalidArgument, "setting `proxy`: " + proxy.error().message);
@@ -1025,9 +1035,7 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
         const std::lock_guard<std::mutex> lock(core.mutex);
         info.peer_name = core.nameOf(device_id);
     }
-    std::unique_ptr<Session> result(new Session(core_, session.take(), std::move(info)));
-    result->path_ = std::move(path);
-    return result;
+    return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info), std::move(path)));
 }
 
 Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& session_id) {
@@ -1065,9 +1073,7 @@ Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& ses
     info.application = entry.event.application;
     info.incoming = true;
     info.opened_at_ms = transport::systemNowMs();
-    std::unique_ptr<Session> result(new Session(core_, session.take(), std::move(info)));
-    result->path_ = std::move(path);
-    return result;
+    return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info), std::move(path)));
 }
 
 Status Device::rejectIncoming(const control::Id16& session_id) {

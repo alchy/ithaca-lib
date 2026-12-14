@@ -90,7 +90,7 @@ Klient. `attempt` počítá pokusy od posledního úspěšného spojení (od 1).
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
 | `control_connecting` | INFO | `apssh.transport` | `relay` text, `attempt` integer | začíná pokus o řídicí spojení (`relay` = `host:port`) |
-| `control_connected` | INFO | `apssh.transport` | `relay` text, `attempt` integer | WebSocket řídicího spojení je otevřený |
+| `control_connected` | INFO | `apssh.transport` | `relay` text, `attempt` integer, `proxy` text | WebSocket řídicího spojení je otevřený (`proxy` = `host:port` použité proxy, `none` = napřímo) |
 | `control_connect_failed` | WARNING | `apssh.transport` | `relay` text, `attempt` integer, `reason` výčet connect_failure | pokus o řídicí spojení selhal |
 | `control_retry_scheduled` | INFO | `apssh.transport` | `attempt` integer, `delay_seconds` integer | naplánován další pokus; `delay_seconds` je základ 1, 2, 4 … 30 bez náhodné odchylky |
 | `control_disconnected` | WARNING | `apssh.transport` | `relay` text, `reason` výčet close_reason | řídicí spojení skončilo |

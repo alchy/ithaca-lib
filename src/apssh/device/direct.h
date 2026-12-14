@@ -78,6 +78,7 @@ private:
         bool                                wanted = false;   // relace si linku bere
         bool                                done = false;     // vlakno skoncilo (link je, nebo neni)
         bool                                rejected = false;
+        std::chrono::steady_clock::time_point created = std::chrono::steady_clock::now();
         std::unique_ptr<transport::UdpLink> link;
     };
     struct Worker {

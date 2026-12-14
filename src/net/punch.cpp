@@ -150,10 +150,16 @@ std::vector<Endpoint> UdpProbe::localCandidates() const {
     };
 #if defined(_WIN32)
     ULONG                size = 32 * 1024;
-    std::vector<uint8_t> buffer(size);
-    auto*                adapters = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());
+    std::vector<uint8_t> buffer;
+    IP_ADAPTER_ADDRESSES* adapters = nullptr;
     const ULONG          flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_GATEWAYS;
-    if (GetAdaptersAddresses(AF_INET, flags, nullptr, adapters, &size) != NO_ERROR) return result;
+    ULONG status = ERROR_BUFFER_OVERFLOW;
+    for (int tries = 0; tries < 3 && status == ERROR_BUFFER_OVERFLOW; ++tries) {   // `size` system upravi na potrebnou
+        buffer.resize(size);
+        adapters = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());
+        status = GetAdaptersAddresses(AF_INET, flags, nullptr, adapters, &size);
+    }
+    if (status != NO_ERROR) return result;
     // Kandidatu je omezene: nejdriv adaptery s vychozi branou, virtualni (Hyper-V, VirtualBox) az potom.
     for (const bool with_gateway : {true, false}) {
         for (const auto* adapter = adapters; adapter != nullptr; adapter = adapter->Next) {

@@ -12,7 +12,7 @@ flowchart LR
         n_include_ithaca_apssh_transport_memory_link_h["<b>memory_link.h</b><br/>createMemoryLinkPair()"]:::c26
         n_include_ithaca_apssh_transport_relay_address_h["<b>relay_address.h</b><br/>RelayAddress<br/>parse()<br/>hostHeader()<br/>display()<br/>legPath()"]:::c26
         n_include_ithaca_apssh_transport_transport_options_h["<b>transport_options.h</b><br/>TransportOptions"]:::c26
-        n_include_ithaca_apssh_transport_udp_link_h["<b>udp_link.h</b><br/>UdpLinkOptions<br/>UdpLink<br/>ready()<br/>createUdpLink()"]:::c26
+        n_include_ithaca_apssh_transport_udp_link_h["<b>udp_link.h</b><br/>UdpLinkOptions<br/>UdpLink<br/>ready()<br/>dropNextMessage()<br/>createUdpLink()"]:::c26
         n_include_ithaca_apssh_transport_websocket_codec_h["<b>websocket_codec.h</b><br/>webSocketKey()<br/>webSocketAccept()<br/>webSocketClosePayload()<br/>WebSocketEvent<br/>Kind<br/>WebSocketParser<br/>feed()<br/>next()<br/>… +7"]:::c26
         n_include_ithaca_apssh_transport_websocket_link_h["<b>websocket_link.h</b><br/>webSocketOpener()"]:::c26
         n_src_apssh_transport_http_client_cpp["<b>http_client.cpp</b><br/>decodeChunked()"]:::c26
@@ -273,7 +273,7 @@ flowchart LR
 | `include/ithaca/apssh/transport/memory_link.h` | Adapter portu Link v pameti: dvojice spojenych koncu pro testy celeho spojeni v procesu bez site. | – | any | `createMemoryLinkPair()` |
 | `include/ithaca/apssh/transport/relay_address.h` | Adresa relay (jmeno nebo adresa IP a port) a cesty sluzby, ktere si zarizeni sklada samo. | core | any | `RelayAddress`, `parse()`, `hostHeader()`, `display()`, `legPath()` |
 | `include/ithaca/apssh/transport/transport_options.h` | Volby spojeni k relay spolecne pro WebSocket i HTTP: duvera TLS, casove meze, meze velikosti, keepalive. | crypto | any | `TransportOptions` |
-| `include/ithaca/apssh/transport/udp_link.h` | Link po prime ceste UDP: nalezeni cesty, KCP pro spolehlivost, kazdy datagram se znackou HMAC. | core, net | any | `UdpLinkOptions`, `UdpLink`, `ready()`, `createUdpLink()` |
+| `include/ithaca/apssh/transport/udp_link.h` | Link po prime ceste UDP: nalezeni cesty, KCP pro spolehlivost, kazdy datagram se znackou HMAC. | core, net | any | `UdpLinkOptions`, `UdpLink`, `ready()`, `dropNextMessage()`, `createUdpLink()` |
 | `include/ithaca/apssh/transport/websocket_codec.h` | Kodek WebSocketu (RFC 6455) pro klienta bez I/O: klic a odpoved handshaku, skladani maskovanych ramcu, prisny rozbor prijatych ramcu. | core | any | `webSocketKey()`, `webSocketAccept()`, `webSocketClosePayload()`, `WebSocketEvent`, `Kind`, `WebSocketParser`, `feed()`, `next()`, `violation()`, `HttpHead`, `header()`, `has()`, `parseHttpHead()`, `httpListHasToken()`, `checkWebSocketResponse()` |
 | `include/ithaca/apssh/transport/websocket_link.h` | Adapter portu Link: klient WebSocketu (RFC 6455) pres TLS k relay - vlastni zasobnik nad sokety, bez proxy. | – | any | `webSocketOpener()` |
 | `src/apssh/transport/http_client.cpp` | Implementace GET pres TLS: zadost, hlavicka odpovedi, telo podle Content-Length, po castech nebo do konce spojeni. | – | any | `decodeChunked()` |
