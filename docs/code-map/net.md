@@ -6,11 +6,11 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["<b>punch.h</b><br/>Endpoint<br/>PunchOptions<br/>PunchResult<br/>UdpProbe<br/>localPort()<br/>localCandidates()<br/>stunMapped()<br/>punch()"]:::c54
+        n_include_ithaca_net_punch_h["<b>punch.h</b><br/>Endpoint<br/>PunchOptions<br/>PunchResult<br/>UdpProbe<br/>localPort()<br/>localCandidates()<br/>stunMapped()<br/>punch()<br/>… +2"]:::c54
         n_include_ithaca_net_route_h["<b>route.h</b><br/>RouteHop<br/>Route<br/>RouteOptions<br/>traceRoute()<br/>addressText()<br/>reverseName()"]:::c54
         n_include_ithaca_net_socket_h["<b>socket.h</b><br/>IoStatus<br/>IoResult<br/>Waker<br/>create()<br/>wake()<br/>reset()<br/>wait()<br/>WaitResult<br/>… +11"]:::c54
         n_include_ithaca_net_system_proxy_h["<b>system_proxy.h</b><br/>ProxyStep<br/>isProxyHostValid()<br/>isLoopbackHost()<br/>parseProxySetting()<br/>parseProxyList()<br/>proxyBypassed()<br/>environmentProxy()<br/>forgetProxies()"]:::c54
-        n_src_net_punch_cpp["<b>punch.cpp</b><br/>startNetwork()<br/>waitFor()<br/>WSAPoll()<br/>poll()<br/>toSystem()<br/>fromSystem()<br/>sendTo()<br/>receiveFrom()<br/>… +7"]:::c54
+        n_src_net_punch_cpp["<b>punch.cpp</b><br/>startNetwork()<br/>waitFor()<br/>WSAPoll()<br/>poll()<br/>toSystem()<br/>fromSystem()<br/>sendTo()<br/>receiveFrom()<br/>… +9"]:::c54
         n_src_net_route_cpp["<b>route.cpp</b><br/>Target<br/>Reply<br/>startNetwork()<br/>bytesOf()<br/>resolve()<br/>Prober<br/>probe()<br/>classify()<br/>… +7"]:::c54
         n_src_net_socket_cpp["<b>socket.cpp</b><br/>platformReady()<br/>setNonBlocking()<br/>handleOf()<br/>errorNumberText()<br/>setOption()<br/>prepareSocket()<br/>addressText()<br/>remainingMs()<br/>… +21"]:::c54
         n_src_net_system_proxy_cpp["<b>system_proxy.cpp</b><br/>lower()<br/>result()<br/>trim()<br/>split()<br/>splitHostPort()<br/>ProxyStep::text()<br/>isProxyHostValid()<br/>isLoopbackHost()<br/>… +17"]:::c54
@@ -21,6 +21,7 @@ flowchart LR
     subgraph n_sg_apssh_device["apssh_device"]
         n_include_ithaca_apssh_device_punch_h["punch.h"]:::c12
         n_include_ithaca_apssh_device_route_share_h["route_share.h"]:::c12
+        n_src_apssh_device_candidates_h["candidates.h"]:::c12
         n_src_apssh_device_device_cpp["device.cpp"]:::c12
         n_src_apssh_device_punch_cpp["punch.cpp"]:::c12
         n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c12
@@ -36,15 +37,18 @@ flowchart LR
         n_src_apssh_ssh_bridge_h["bridge.h"]:::c24
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
+        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c26
         n_src_apssh_transport_link_runner_cpp["link_runner.cpp"]:::c26
         n_src_apssh_transport_proxy_tunnel_cpp["proxy_tunnel.cpp"]:::c26
         n_src_apssh_transport_proxy_tunnel_h["proxy_tunnel.h"]:::c26
         n_src_apssh_transport_secure_socket_cpp["secure_socket.cpp"]:::c26
         n_src_apssh_transport_secure_socket_h["secure_socket.h"]:::c26
+        n_src_apssh_transport_udp_link_cpp["udp_link.cpp"]:::c26
         n_src_apssh_transport_websocket_link_cpp["websocket_link.cpp"]:::c26
     end
     subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
         n_tests_apssh_transport_test_proxy_tunnel_cpp["test_proxy_tunnel.cpp"]:::c27
+        n_tests_apssh_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c27
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c37
@@ -62,11 +66,14 @@ flowchart LR
     n_examples_apssh_main_cpp --> n_include_ithaca_net_route_h
     n_include_ithaca_apssh_device_punch_h --> n_include_ithaca_net_punch_h
     n_include_ithaca_apssh_device_route_share_h --> n_include_ithaca_net_route_h
+    n_include_ithaca_apssh_transport_udp_link_h --> n_include_ithaca_net_punch_h
     n_include_ithaca_net_punch_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_route_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_socket_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_system_proxy_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_system_proxy_h --> n_include_ithaca_net_socket_h
+    n_src_apssh_device_candidates_h --> n_include_ithaca_net_punch_h
+    n_src_apssh_device_candidates_h --> n_include_ithaca_net_system_proxy_h
     n_src_apssh_device_device_cpp --> n_include_ithaca_net_system_proxy_h
     n_src_apssh_device_punch_cpp --> n_include_ithaca_net_punch_h
     n_src_apssh_device_route_share_cpp --> n_include_ithaca_net_route_h
@@ -80,9 +87,11 @@ flowchart LR
     n_src_apssh_transport_proxy_tunnel_h --> n_include_ithaca_net_system_proxy_h
     n_src_apssh_transport_secure_socket_cpp --> n_include_ithaca_net_system_proxy_h
     n_src_apssh_transport_secure_socket_h --> n_include_ithaca_net_socket_h
+    n_src_apssh_transport_udp_link_cpp --> n_include_ithaca_net_socket_h
     n_src_apssh_transport_websocket_link_cpp --> n_include_ithaca_net_socket_h
     n_src_net_punch_cpp --> n_include_ithaca_core_result_h
     n_src_net_punch_cpp --> n_include_ithaca_net_punch_h
+    n_src_net_punch_cpp --> n_include_ithaca_net_socket_h
     n_src_net_route_cpp --> n_include_ithaca_core_result_h
     n_src_net_route_cpp --> n_include_ithaca_net_route_h
     n_src_net_socket_cpp --> n_include_ithaca_net_socket_h
@@ -93,6 +102,7 @@ flowchart LR
     n_tests_apssh_network_test_websocket_link_cpp --> n_include_ithaca_net_socket_h
     n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_socket_h
     n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
+    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_net_punch_h
     n_tests_net_example_net_cpp --> n_include_ithaca_net_socket_h
     n_tests_net_test_punch_cpp --> n_include_ithaca_net_punch_h
     n_tests_net_test_route_cpp --> n_include_ithaca_net_route_h
@@ -187,11 +197,11 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/net/punch.h` | Zkouska prime cesty UDP: mistni adresy, vnejsi adresa (STUN) a vzajemne oslovovani s overenim. | core | any | `Endpoint`, `PunchOptions`, `PunchResult`, `UdpProbe`, `localPort()`, `localCandidates()`, `stunMapped()`, `punch()` |
+| `include/ithaca/net/punch.h` | Zkouska prime cesty UDP: mistni adresy, vnejsi adresa (STUN) a vzajemne oslovovani s overenim. | core | any | `Endpoint`, `PunchOptions`, `PunchResult`, `UdpProbe`, `localPort()`, `localCandidates()`, `stunMapped()`, `punch()`, `sendDatagram()`, `receiveDatagram()` |
 | `include/ithaca/net/route.h` | Mereni cesty k pocitaci (skoky po routerech, jako tracert) bez prav spravce a jmeno k adrese. | core | any | `RouteHop`, `Route`, `RouteOptions`, `traceRoute()`, `addressText()`, `reverseName()` |
 | `include/ithaca/net/socket.h` | Sokety TCP nad Winsock a BSD sokety: spojeni podle jmena s casovou mezi, neblokujici cteni a zapis, cekani s budikem, naslouchani, par spojenych soketu. | core | any | `IoStatus`, `IoResult`, `Waker`, `create()`, `wake()`, `reset()`, `wait()`, `WaitResult`, `ConnectOptions`, `TcpSocket`, `pair()`, `send()`, `receive()`, `shutdownSend()`, `close()`, `release()`, `TcpListener`, `listen()`, `accept()` |
 | `include/ithaca/net/system_proxy.h` | Volba HTTP proxy pro cil host:port: nastaveni programu, promenne prostredi, nastaveni Windows (rucni, PAC, WPAD). | core | any | `ProxyStep`, `isProxyHostValid()`, `isLoopbackHost()`, `parseProxySetting()`, `parseProxyList()`, `proxyBypassed()`, `environmentProxy()`, `forgetProxies()` |
-| `src/net/punch.cpp` | Zkouska prime cesty UDP: soket IPv4, dotaz STUN a vymena zkusebnich paketu. | core | any | `startNetwork()`, `waitFor()`, `WSAPoll()`, `poll()`, `toSystem()`, `fromSystem()`, `sendTo()`, `receiveFrom()`, `Endpoint::text()`, `UdpProbe::open()`, `UdpProbe::localCandidates()`, `buffer()`, `UdpProbe::stunMapped()`, `makeError()`, `UdpProbe::punch()` |
+| `src/net/punch.cpp` | Zkouska prime cesty UDP: soket IPv4, dotaz STUN a vymena zkusebnich paketu. | core | any | `startNetwork()`, `waitFor()`, `WSAPoll()`, `poll()`, `toSystem()`, `fromSystem()`, `sendTo()`, `receiveFrom()`, `Endpoint::text()`, `UdpProbe::open()`, `UdpProbe::localCandidates()`, `buffer()`, `UdpProbe::stunMapped()`, `makeError()`, `UdpProbe::punch()`, `UdpProbe::sendDatagram()`, `UdpProbe::receiveDatagram()` |
 | `src/net/route.cpp` | Mereni cesty: spolecna smycka po skocich a jeden pokus pro Windows (IcmpSendEcho) a Linux (IP_RECVERR). | core | any | `Target`, `Reply`, `startNetwork()`, `bytesOf()`, `resolve()`, `Prober`, `probe()`, `classify()`, `Prober()`, `wait()`, `traceRoute()`, `makeError()`, `prober()`, `addressText()`, `reverseName()` |
 | `src/net/socket.cpp` | Implementace soketu TCP, budiku a naslouchani nad Winsock (Windows) a BSD sokety (Linux, macOS). | – | any | `platformReady()`, `setNonBlocking()`, `handleOf()`, `errorNumberText()`, `setOption()`, `prepareSocket()`, `addressText()`, `remainingMs()`, `waitOn()`, `AddressList`, `Attempt`, `connectOne()`, `Waker::create()`, `waker()`, `Waker::wake()`, `Waker::reset()`, `Waker::wait()`, `TcpSocket::connect()`, `makeError()`, `TcpSocket::send()`, `TcpSocket::receive()`, `TcpSocket::wait()`, `TcpSocket::shutdownSend()`, `TcpSocket::release()`, `TcpSocket::pair()`, `TcpSocket::close()`, `TcpListener::listen()`, `TcpListener::accept()`, `TcpListener::close()` |
 | `src/net/system_proxy.cpp` | Volba HTTP proxy: rozbor seznamu a vyjimek, promenne prostredi, WinHTTP, pamet vysledku. | core | any | `lower()`, `result()`, `trim()`, `split()`, `splitHostPort()`, `ProxyStep::text()`, `isProxyHostValid()`, `isLoopbackHost()`, `parseProxySetting()`, `parseProxyList()`, `wildcard()`, `proxyBypassed()`, `environmentProxy()`, `Found`, `narrow()`, `widen()`, `freeGlobal()`, `fromScript()`, `fromSystem()`, `Lookup`, `Cache`, `cache()`, `pinModule()`, `lock()`, `forgetProxies()` |

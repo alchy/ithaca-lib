@@ -12,6 +12,7 @@ flowchart LR
         n_include_ithaca_apssh_transport_memory_link_h["<b>memory_link.h</b><br/>createMemoryLinkPair()"]:::c26
         n_include_ithaca_apssh_transport_relay_address_h["<b>relay_address.h</b><br/>RelayAddress<br/>parse()<br/>hostHeader()<br/>display()<br/>legPath()"]:::c26
         n_include_ithaca_apssh_transport_transport_options_h["<b>transport_options.h</b><br/>TransportOptions"]:::c26
+        n_include_ithaca_apssh_transport_udp_link_h["<b>udp_link.h</b><br/>UdpLinkOptions<br/>UdpLink<br/>ready()<br/>createUdpLink()"]:::c26
         n_include_ithaca_apssh_transport_websocket_codec_h["<b>websocket_codec.h</b><br/>webSocketKey()<br/>webSocketAccept()<br/>webSocketClosePayload()<br/>WebSocketEvent<br/>Kind<br/>WebSocketParser<br/>feed()<br/>next()<br/>… +7"]:::c26
         n_include_ithaca_apssh_transport_websocket_link_h["<b>websocket_link.h</b><br/>webSocketOpener()"]:::c26
         n_src_apssh_transport_http_client_cpp["<b>http_client.cpp</b><br/>decodeChunked()"]:::c26
@@ -24,6 +25,7 @@ flowchart LR
         n_src_apssh_transport_relay_address_cpp["<b>relay_address.cpp</b><br/>invalidAddress()<br/>makeError()<br/>hostCharacter()<br/>parsePort()<br/>connectFailureName()<br/>linkCloseCauseName()<br/>RelayAddress::parse()<br/>RelayAddress::hostHeader()<br/>… +2"]:::c26
         n_src_apssh_transport_secure_socket_cpp["<b>secure_socket.cpp</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>std::string()<br/>streamResult()<br/>waitFor()<br/>okStatus()<br/>secure()<br/>SecureSocket::writeAll()<br/>… +3"]:::c26
         n_src_apssh_transport_secure_socket_h["<b>secure_socket.h</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>SecureSocket<br/>OpenResult<br/>wait()<br/>writeAll()<br/>readSome()<br/>shutdown()<br/>… +3"]:::c26
+        n_src_apssh_transport_udp_link_cpp["<b>udp_link.cpp</b><br/>UdpLinkImpl<br/>derive()<br/>send()<br/>poll()<br/>close()<br/>now()<br/>output()<br/>transmit()<br/>… +8"]:::c26
         n_src_apssh_transport_websocket_codec_cpp["<b>websocket_codec.cpp</b><br/>base64()<br/>sha1()<br/>message()<br/>lowered()<br/>out()<br/>trimmed()<br/>validCloseCode()<br/>printable()<br/>… +12"]:::c26
         n_src_apssh_transport_websocket_link_cpp["<b>websocket_link.cpp</b><br/>WebSocketLink<br/>send()<br/>poll()<br/>close()<br/>appendFrame()<br/>flush()<br/>readAvailable()<br/>drainParser()<br/>… +6"]:::c26
     end
@@ -47,7 +49,9 @@ flowchart LR
     end
     subgraph n_sg_apssh_device["apssh_device"]
         n_include_ithaca_apssh_device_device_h["device.h"]:::c12
+        n_src_apssh_device_candidates_h["candidates.h"]:::c12
         n_src_apssh_device_device_cpp["device.cpp"]:::c12
+        n_src_apssh_device_direct_h["direct.h"]:::c12
         n_src_apssh_device_punch_cpp["punch.cpp"]:::c12
         n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c12
     end
@@ -57,6 +61,7 @@ flowchart LR
     subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
         n_tests_apssh_transport_test_link_runner_cpp["test_link_runner.cpp"]:::c27
         n_tests_apssh_transport_test_relay_address_cpp["test_relay_address.cpp"]:::c27
+        n_tests_apssh_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c27
         n_tests_apssh_transport_test_websocket_codec_cpp["test_websocket_codec.cpp"]:::c27
     end
     subgraph n_sg_core["core"]
@@ -64,6 +69,7 @@ flowchart LR
         n_include_ithaca_core_version_h["version.h"]:::c37
     end
     subgraph n_sg_crypto["crypto"]
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c39
         n_include_ithaca_crypto_random_h["random.h"]:::c39
         n_include_ithaca_crypto_tls_h["tls.h"]:::c39
     end
@@ -72,6 +78,7 @@ flowchart LR
         n_examples_apssh_main_cpp["main.cpp"]:::c41
     end
     subgraph n_sg_net["net"]
+        n_include_ithaca_net_punch_h["punch.h"]:::c54
         n_include_ithaca_net_socket_h["socket.h"]:::c54
         n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c54
     end
@@ -100,6 +107,9 @@ flowchart LR
     n_include_ithaca_apssh_transport_memory_link_h --> n_include_ithaca_apssh_transport_link_h
     n_include_ithaca_apssh_transport_relay_address_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_transport_transport_options_h --> n_include_ithaca_crypto_tls_h
+    n_include_ithaca_apssh_transport_udp_link_h --> n_include_ithaca_apssh_transport_link_h
+    n_include_ithaca_apssh_transport_udp_link_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_apssh_transport_udp_link_h --> n_include_ithaca_net_punch_h
     n_include_ithaca_apssh_transport_websocket_codec_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_transport_websocket_link_h --> n_include_ithaca_apssh_transport_link_h
     n_include_ithaca_apssh_transport_websocket_link_h --> n_include_ithaca_apssh_transport_relay_address_h
@@ -108,7 +118,10 @@ flowchart LR
     n_src_apssh_connection_compat_cpp --> n_include_ithaca_apssh_transport_http_client_h
     n_src_apssh_connection_control_connection_cpp --> n_include_ithaca_apssh_transport_websocket_link_h
     n_src_apssh_connection_session_connection_cpp --> n_include_ithaca_apssh_transport_websocket_link_h
+    n_src_apssh_device_candidates_h --> n_include_ithaca_apssh_transport_relay_address_h
     n_src_apssh_device_device_cpp --> n_include_ithaca_apssh_transport_link_runner_h
+    n_src_apssh_device_direct_h --> n_include_ithaca_apssh_transport_link_h
+    n_src_apssh_device_direct_h --> n_include_ithaca_apssh_transport_udp_link_h
     n_src_apssh_device_punch_cpp --> n_include_ithaca_apssh_transport_relay_address_h
     n_src_apssh_device_route_share_cpp --> n_include_ithaca_apssh_transport_relay_address_h
     n_src_apssh_transport_http_client_cpp --> n_include_ithaca_apssh_transport_http_client_h
@@ -139,6 +152,10 @@ flowchart LR
     n_src_apssh_transport_secure_socket_h --> n_include_ithaca_apssh_transport_transport_options_h
     n_src_apssh_transport_secure_socket_h --> n_include_ithaca_crypto_tls_h
     n_src_apssh_transport_secure_socket_h --> n_include_ithaca_net_socket_h
+    n_src_apssh_transport_udp_link_cpp --> n_include_ithaca_apssh_transport_udp_link_h
+    n_src_apssh_transport_udp_link_cpp --> n_include_ithaca_core_result_h
+    n_src_apssh_transport_udp_link_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_apssh_transport_udp_link_cpp --> n_include_ithaca_net_socket_h
     n_src_apssh_transport_websocket_codec_cpp --> n_include_ithaca_apssh_transport_websocket_codec_h
     n_src_apssh_transport_websocket_link_cpp --> n_include_ithaca_apssh_transport_websocket_codec_h
     n_src_apssh_transport_websocket_link_cpp --> n_include_ithaca_apssh_transport_websocket_link_h
@@ -158,6 +175,7 @@ flowchart LR
     n_tests_apssh_transport_test_link_runner_cpp --> n_include_ithaca_apssh_transport_memory_link_h
     n_tests_apssh_transport_test_relay_address_cpp --> n_include_ithaca_apssh_transport_link_h
     n_tests_apssh_transport_test_relay_address_cpp --> n_include_ithaca_apssh_transport_relay_address_h
+    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_apssh_transport_udp_link_h
     n_tests_apssh_transport_test_websocket_codec_cpp --> n_include_ithaca_apssh_transport_link_h
     n_tests_apssh_transport_test_websocket_codec_cpp --> n_include_ithaca_apssh_transport_websocket_codec_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -255,6 +273,7 @@ flowchart LR
 | `include/ithaca/apssh/transport/memory_link.h` | Adapter portu Link v pameti: dvojice spojenych koncu pro testy celeho spojeni v procesu bez site. | – | any | `createMemoryLinkPair()` |
 | `include/ithaca/apssh/transport/relay_address.h` | Adresa relay (jmeno nebo adresa IP a port) a cesty sluzby, ktere si zarizeni sklada samo. | core | any | `RelayAddress`, `parse()`, `hostHeader()`, `display()`, `legPath()` |
 | `include/ithaca/apssh/transport/transport_options.h` | Volby spojeni k relay spolecne pro WebSocket i HTTP: duvera TLS, casove meze, meze velikosti, keepalive. | crypto | any | `TransportOptions` |
+| `include/ithaca/apssh/transport/udp_link.h` | Link po prime ceste UDP: nalezeni cesty, KCP pro spolehlivost, kazdy datagram se znackou HMAC. | core, net | any | `UdpLinkOptions`, `UdpLink`, `ready()`, `createUdpLink()` |
 | `include/ithaca/apssh/transport/websocket_codec.h` | Kodek WebSocketu (RFC 6455) pro klienta bez I/O: klic a odpoved handshaku, skladani maskovanych ramcu, prisny rozbor prijatych ramcu. | core | any | `webSocketKey()`, `webSocketAccept()`, `webSocketClosePayload()`, `WebSocketEvent`, `Kind`, `WebSocketParser`, `feed()`, `next()`, `violation()`, `HttpHead`, `header()`, `has()`, `parseHttpHead()`, `httpListHasToken()`, `checkWebSocketResponse()` |
 | `include/ithaca/apssh/transport/websocket_link.h` | Adapter portu Link: klient WebSocketu (RFC 6455) pres TLS k relay - vlastni zasobnik nad sokety, bez proxy. | – | any | `webSocketOpener()` |
 | `src/apssh/transport/http_client.cpp` | Implementace GET pres TLS: zadost, hlavicka odpovedi, telo podle Content-Length, po castech nebo do konce spojeni. | – | any | `decodeChunked()` |
@@ -267,5 +286,6 @@ flowchart LR
 | `src/apssh/transport/relay_address.cpp` | Rozbor adresy relay, hlavicka Host, cesta datove nohy a jmena vyctu transportu. | – | any | `invalidAddress()`, `makeError()`, `hostCharacter()`, `parsePort()`, `connectFailureName()`, `linkCloseCauseName()`, `RelayAddress::parse()`, `RelayAddress::hostHeader()`, `RelayAddress::display()`, `legPath()` |
 | `src/apssh/transport/secure_socket.cpp` | Implementace SecureSocket: spojeni TCP, handshake TLS s mezi, prevod chyb na duvod selhani spojeni. | core, net | any | `millisecondsUntil()`, `userAgentOf()`, `std::string()`, `streamResult()`, `waitFor()`, `okStatus()`, `secure()`, `SecureSocket::writeAll()`, `SecureSocket::readSome()`, `SecureSocket::shutdown()`, `SecureSocket::description()` |
 | `src/apssh/transport/secure_socket.h` | Soket TCP s klientem TLS: otevreni s casovou mezi a rozlisenim duvodu selhani, neblokujici cteni a zapis, pomocne blokujici operace. | net, crypto | any | `millisecondsUntil()`, `userAgentOf()`, `SecureSocket`, `OpenResult`, `wait()`, `writeAll()`, `readSome()`, `shutdown()`, `description()`, `send()`, `receive()` |
+| `src/apssh/transport/udp_link.cpp` | Implementace linky po UDP: hledani cesty, obal datagramu, smycka KCP, zpetny tlak, udrzovani a zavreni. | core, crypto, net | any | `UdpLinkImpl`, `derive()`, `send()`, `poll()`, `close()`, `now()`, `output()`, `transmit()`, `sendPacket()`, `sendClose()`, `accept()`, `path()`, `probe()`, `deliver()`, `finish()`, `createUdpLink()` |
 | `src/apssh/transport/websocket_codec.cpp` | Implementace kodeku WebSocketu: base64 a SHA-1 pro handshake, maskovani a rozbor ramcu, hlavicka HTTP. | – | any | `base64()`, `sha1()`, `message()`, `lowered()`, `out()`, `trimmed()`, `validCloseCode()`, `printable()`, `webSocketAccept()`, `webSocketClosePayload()`, `WebSocketParser::feed()`, `WebSocketParser::violation()`, `WebSocketParser::next()`, `sameHeaderName()`, `HttpHead::header()`, `HttpHead::has()`, `parseHttpHead()`, `httpListHasToken()`, `checkWebSocketResponse()`, `okStatus()` |
 | `src/apssh/transport/websocket_link.cpp` | Implementace klienta WebSocketu nad SecureSocket: handshake HTTP, odesilani maskovanych ramcu, prijem, ping/pong, zavirani s kody, keepalive. | net, crypto | any | `WebSocketLink`, `send()`, `poll()`, `close()`, `appendFrame()`, `flush()`, `readAvailable()`, `drainParser()`, `checkTimers()`, `nextTimerMs()`, `finish()`, `closedEvent()`, `failed()`, `webSocketOpener()` |

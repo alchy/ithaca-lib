@@ -5,6 +5,7 @@
 #include <ithaca/net/punch.h>
 
 #include <ithaca/core/result.h>
+#include <ithaca/net/socket.h>
 
 #include <algorithm>
 #include <chrono>
@@ -123,6 +124,15 @@ Status UdpProbe::open() {
     }
     socket_ = static_cast<intptr_t>(created);
     port_ = ntohs(address.sin_port);
+#if defined(_WIN32)
+    // Odmitnuty port (mrtvy kandidat) jinak vraci chybu pri dalsim cteni.
+    BOOL  report = FALSE;
+    DWORD returned = 0;
+    (void)WSAIoctl(created, _WSAIOW(IOC_VENDOR, 12), &report, sizeof(report), nullptr, 0, &returned, nullptr, nullptr);   // SIO_UDP_CONNRESET
+#endif
+    const int buffer_bytes = 2 << 20;   // rychly prenos po prime ceste, jinak se datagramy ztraceji uz tady
+    (void)setsockopt(created, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&buffer_bytes), sizeof(buffer_bytes));
+    (void)setsockopt(created, SOL_SOCKET, SO_SNDBUF, reinterpret_cast<const char*>(&buffer_bytes), sizeof(buffer_bytes));
     return {};
 }
 
@@ -267,6 +277,31 @@ PunchResult UdpProbe::punch(std::span<const Endpoint> peers, const PunchOptions&
         }
     }
     return result;
+}
+
+void UdpProbe::sendDatagram(const Endpoint& to, std::span<const uint8_t> data) {
+    if (socket_ != -1) sendTo(socket_, to, data);
+}
+
+int UdpProbe::receiveDatagram(std::span<uint8_t> buffer, Endpoint& from, int timeout_ms, Waker* waker, bool* woken) {
+    if (woken != nullptr) *woken = false;
+    if (socket_ == -1) return 0;
+    if (waker != nullptr) {
+#if defined(_WIN32)
+        WSAPOLLFD entries[2] = {{static_cast<Socket>(socket_), POLLRDNORM, 0}, {static_cast<Socket>(waker->waitHandle()), POLLRDNORM, 0}};
+        if (WSAPoll(entries, 2, timeout_ms) <= 0) return 0;
+#else
+        pollfd entries[2] = {{static_cast<int>(socket_), POLLIN, 0}, {static_cast<int>(waker->waitHandle()), POLLIN, 0}};
+        if (poll(entries, 2, timeout_ms) <= 0) return 0;
+#endif
+        if (entries[1].revents != 0) {
+            waker->reset();
+            if (woken != nullptr) *woken = true;
+            return 0;
+        }
+        timeout_ms = 0;
+    }
+    return receiveFrom(socket_, timeout_ms, buffer, from);
 }
 
 }  // namespace ithaca::net

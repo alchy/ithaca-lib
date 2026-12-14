@@ -34,6 +34,9 @@ flowchart LR
     end
     subgraph n_sg_apssh_device["apssh_device"]
         n_include_ithaca_apssh_device_device_h["device.h"]:::c12
+        n_src_apssh_device_candidates_h["candidates.h"]:::c12
+        n_src_apssh_device_direct_cpp["direct.cpp"]:::c12
+        n_src_apssh_device_direct_h["direct.h"]:::c12
         n_src_apssh_device_frame_h["frame.h"]:::c12
         n_src_apssh_device_punch_cpp["punch.cpp"]:::c12
         n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c12
@@ -80,15 +83,18 @@ flowchart LR
         n_include_ithaca_apssh_transport_link_h["link.h"]:::c26
         n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c26
         n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c26
+        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c26
         n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c26
         n_src_apssh_transport_proxy_auth_cpp["proxy_auth.cpp"]:::c26
         n_src_apssh_transport_proxy_auth_h["proxy_auth.h"]:::c26
         n_src_apssh_transport_proxy_tunnel_cpp["proxy_tunnel.cpp"]:::c26
         n_src_apssh_transport_proxy_tunnel_h["proxy_tunnel.h"]:::c26
         n_src_apssh_transport_secure_socket_cpp["secure_socket.cpp"]:::c26
+        n_src_apssh_transport_udp_link_cpp["udp_link.cpp"]:::c26
     end
     subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
         n_tests_apssh_transport_test_proxy_tunnel_cpp["test_proxy_tunnel.cpp"]:::c27
+        n_tests_apssh_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c27
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c28
@@ -276,6 +282,7 @@ flowchart LR
     n_include_ithaca_apssh_transport_link_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_transport_link_runner_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_transport_relay_address_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_apssh_transport_udp_link_h --> n_include_ithaca_core_result_h
     n_include_ithaca_apssh_transport_websocket_codec_h --> n_include_ithaca_core_result_h
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_core_result_h
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_core_result_h
@@ -326,6 +333,9 @@ flowchart LR
     n_include_ithaca_workflow_step_h --> n_include_ithaca_core_result_h
     n_src_apssh_c_api_c_api_support_h --> n_include_ithaca_core_result_h
     n_src_apssh_c_api_json_values_h --> n_include_ithaca_core_result_h
+    n_src_apssh_device_candidates_h --> n_include_ithaca_core_result_h
+    n_src_apssh_device_direct_cpp --> n_include_ithaca_core_result_h
+    n_src_apssh_device_direct_h --> n_include_ithaca_core_result_h
     n_src_apssh_device_frame_h --> n_include_ithaca_core_result_h
     n_src_apssh_device_punch_cpp --> n_include_ithaca_core_result_h
     n_src_apssh_device_route_share_cpp --> n_include_ithaca_core_result_h
@@ -337,6 +347,7 @@ flowchart LR
     n_src_apssh_transport_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
     n_src_apssh_transport_proxy_tunnel_h --> n_include_ithaca_core_result_h
     n_src_apssh_transport_secure_socket_cpp --> n_include_ithaca_core_version_h
+    n_src_apssh_transport_udp_link_cpp --> n_include_ithaca_core_result_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
@@ -348,6 +359,7 @@ flowchart LR
     n_src_process_pty_win_cpp --> n_include_ithaca_core_result_h
     n_src_render_gl_scene_h --> n_include_ithaca_core_result_h
     n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
+    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_fixture_set_h --> n_include_ithaca_core_result_h
     n_tests_cmake_consumer_main_cpp --> n_include_ithaca_core_version_h

@@ -10,6 +10,7 @@ flowchart LR
         n_tests_apssh_transport_test_link_runner_cpp["<b>test_link_runner.cpp</b><br/>RecordingHandler<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>tick()<br/>stopRequested()<br/>linkClosed()<br/>… +6"]:::c27
         n_tests_apssh_transport_test_proxy_tunnel_cpp["<b>test_proxy_tunnel.cpp</b><br/>readRequest()<br/>reply()<br/>FakeProxy<br/>FakeProxy()<br/>step()"]:::c27
         n_tests_apssh_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c27
+        n_tests_apssh_transport_test_udp_link_cpp["<b>test_udp_link.cpp</b><br/>socket()<br/>Lossy<br/>run()<br/>Pair<br/>Pair()<br/>pump()<br/>done()<br/>pattern()<br/>… +4"]:::c27
         n_tests_apssh_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c27
         n_tests_apssh_transport_tls_test_server_py["<b>tls_test_server.py</b><br/>_service_key()<br/>trace()<br/>frame()<br/>close_frame()<br/>WebSocket<br/>send()<br/>send_binary()<br/>abort()<br/>… +6"]:::c27
     end
@@ -22,12 +23,14 @@ flowchart LR
         n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c26
         n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c26
         n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c26
+        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c26
         n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c26
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c37
     end
     subgraph n_sg_net["net"]
+        n_include_ithaca_net_punch_h["punch.h"]:::c54
         n_include_ithaca_net_socket_h["socket.h"]:::c54
         n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c54
     end
@@ -41,6 +44,9 @@ flowchart LR
     n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
     n_tests_apssh_transport_test_relay_address_cpp --> n_include_ithaca_apssh_transport_link_h
     n_tests_apssh_transport_test_relay_address_cpp --> n_include_ithaca_apssh_transport_relay_address_h
+    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_apssh_transport_udp_link_h
+    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_core_result_h
+    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_net_punch_h
     n_tests_apssh_transport_test_websocket_codec_cpp --> n_include_ithaca_apssh_transport_link_h
     n_tests_apssh_transport_test_websocket_codec_cpp --> n_include_ithaca_apssh_transport_websocket_codec_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -136,5 +142,6 @@ flowchart LR
 | `tests/apssh/transport/test_link_runner.cpp` | Test trubky v pameti a vlakna spojeni LinkRunner bez site: prenos zprav, konec linky, ulohy z jineho vlakna, casovac, opakovani pokusu s rostouci prodlevou, zastaveni. | apssh_transport | – | `RecordingHandler`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `tick()`, `stopRequested()`, `linkClosed()`, `retryScheduled()`, `waitForCount()`, `log()`, `note()`, `nextEvent()`, `runner()` |
 | `tests/apssh/transport/test_proxy_tunnel.cpp` | CONNECT proti zkusebni proxy v procesu: tunel, Basic, odmitnuti, prvni kolo NTLM, vadne a mlcici odpovedi. | net, core | test | `readRequest()`, `reply()`, `FakeProxy`, `FakeProxy()`, `step()` |
 | `tests/apssh/transport/test_relay_address.cpp` | Test adresy relay: rozbor jmena, adresy a portu, hlavicka Host, cesta datove nohy a jmena vyctu podle katalogu logu. | apssh_transport | – | – |
+| `tests/apssh/transport/test_udp_link.cpp` | Linka po UDP: prenos pres ztraty, prehazeni a duplicity, cizi datagramy, zavreni z obou stran, ticho. | apssh_transport, net, core | test | `socket()`, `Lossy`, `run()`, `Pair`, `Pair()`, `pump()`, `done()`, `pattern()`, `out()`, `isClosed()`, `pair()`, `junk()` |
 | `tests/apssh/transport/test_websocket_codec.cpp` | Test kodeku WebSocketu bez site: klic a Accept podle RFC 6455, stavba maskovanych ramcu, rozbor ramcu serveru vcetne fragmentu a vsech poruseni protokolu, hlavicka HTTP. | apssh_transport | – | `serverFrame()`, `parseAll()`, `parser()`, `checkViolation()`, `two()`, `part1()`, `part2()` |
 | `tests/apssh/transport/tls_test_server.py` | Testovaci server TLS + WebSocket + HTTP na 127.0.0.1 jen ze standardni knihovny Pythonu: protistrana sitovych testu transportu a spojeni apssh. | – | any | `_service_key()`, `trace()`, `frame()`, `close_frame()`, `WebSocket`, `send()`, `send_binary()`, `abort()`, `_unmask()`, `Rendezvous`, `TestServer`, `start_in_thread()`, `run()`, `environment()` |

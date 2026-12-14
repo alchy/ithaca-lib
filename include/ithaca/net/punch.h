@@ -20,6 +20,8 @@
 
 namespace ithaca::net {
 
+class Waker;
+
 inline constexpr size_t kPunchCandidateMax = 8;
 
 struct Endpoint {
@@ -61,6 +63,12 @@ public:
     // Vnejsi adresa podle serveru STUN (RFC 8489, Binding). Chyby: NotFound, Timeout, Format.
     Result<Endpoint> stunMapped(const std::string& host, uint16_t port, int timeout_ms);
     PunchResult      punch(std::span<const Endpoint> peers, const PunchOptions& options);
+
+    // Soket po zkousce nese dalsi provoz (prima cesta).
+    void sendDatagram(const Endpoint& to, std::span<const uint8_t> data);
+    // Ceka nejdele `timeout_ms` na datagram nebo probuzeni `waker` (smi byt nullptr). Vraci delku
+    // datagramu; 0 = nic (cas, chyba nebo probuzeni - pak `*woken` = true a budik je zruseny).
+    int receiveDatagram(std::span<uint8_t> buffer, Endpoint& from, int timeout_ms, Waker* waker, bool* woken);
 
 private:
     intptr_t socket_ = -1;

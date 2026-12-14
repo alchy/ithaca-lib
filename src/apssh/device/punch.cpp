@@ -4,6 +4,7 @@
 // @thread    any
 #include <ithaca/apssh/device/punch.h>
 
+#include "candidates.h"
 #include "frame.h"
 
 #include <ithaca/apssh/codec/cbor.h>
@@ -21,7 +22,6 @@ namespace {
 
 constexpr int    kOpenMs = 20000;      // druha strana se mezitim pta STUN
 constexpr size_t kMessageMax = 512;
-constexpr uint16_t kStunPort = 3478;
 
 struct Offer {
     std::vector<net::Endpoint>             candidates;
@@ -29,16 +29,9 @@ struct Offer {
 };
 
 std::vector<uint8_t> encode(const Offer& offer) {
-    codec::CborValue list = codec::CborValue::array();
-    for (const net::Endpoint& endpoint : offer.candidates) {
-        codec::CborValue item = codec::CborValue::map();
-        item.set("address", codec::CborValue::bytes(std::vector<uint8_t>(endpoint.address.begin(), endpoint.address.end())));
-        item.set("port", codec::CborValue::unsignedInteger(endpoint.port));
-        list.append(std::move(item));
-    }
     codec::CborValue message = codec::CborValue::map();
     message.set("type", codec::CborValue::text("punch"));
-    message.set("candidates", std::move(list));
+    message.set("candidates", encodeCandidates(offer.candidates));
     if (offer.token) message.set("token", codec::CborValue::bytes(std::vector<uint8_t>(offer.token->begin(), offer.token->end())));
     return codec::encodeCbor(message);
 }
@@ -51,21 +44,9 @@ std::optional<Offer> decode(std::span<const uint8_t> data) {
     if (!with_token && !message.hasExactKeys({"type", "candidates"})) return std::nullopt;
     const codec::CborValue& type = *message.find("type");
     const codec::CborValue& list = *message.find("candidates");
-    if (!type.isText() || type.asText() != "punch" || !list.isArray() || list.size() > net::kPunchCandidateMax) return std::nullopt;
+    if (!type.isText() || type.asText() != "punch") return std::nullopt;
     Offer offer;
-    for (size_t i = 0; i < list.size(); ++i) {
-        const codec::CborValue& item = list.at(i);
-        if (!item.hasExactKeys({"address", "port"})) return std::nullopt;
-        const codec::CborValue& address = *item.find("address");
-        const codec::CborValue& port = *item.find("port");
-        if (!address.isBytesOfSize(4) || !port.isUnsigned() || port.asUnsigned() == 0 || port.asUnsigned() > 65535) return std::nullopt;
-        net::Endpoint endpoint;
-        std::copy(address.asBytes().begin(), address.asBytes().end(), endpoint.address.begin());
-        endpoint.port = static_cast<uint16_t>(port.asUnsigned());
-        // Jen adresy jednoho pocitace: ne nulova, ne hromadna ani broadcast (paket by sel vic strojum).
-        if (endpoint.address[0] == 0 || endpoint.address[0] >= 224) return std::nullopt;
-        offer.candidates.push_back(endpoint);
-    }
+    if (!decodeCandidates(list, offer.candidates)) return std::nullopt;
     if (with_token) {
         const codec::CborValue& token = *message.find("token");
         if (!token.isBytesOfSize(16)) return std::nullopt;
@@ -76,16 +57,9 @@ std::optional<Offer> decode(std::span<const uint8_t> data) {
 }
 
 void gather(net::UdpProbe& probe, const std::string& relay, PunchReport& report) {
-    report.mine = probe.localCandidates();
-    // STUN vlastniho relay (stejny stroj, port UDP 3478); na cizi servery se neptame.
-    const Result<transport::RelayAddress> address = transport::RelayAddress::parse(relay);
-    if (!address.ok()) return;
-    const Result<net::Endpoint> mapped = probe.stunMapped(address.value().host, kStunPort, 3000);
-    if (!mapped.ok()) return;
-    report.mapped = mapped.value();
-    if (std::find(report.mine.begin(), report.mine.end(), mapped.value()) == report.mine.end() &&
-        report.mine.size() < net::kPunchCandidateMax)
-        report.mine.push_back(mapped.value());
+    Candidates found = gatherCandidates(probe, relay, 3000);
+    report.mine = std::move(found.all);
+    report.mapped = found.mapped;
 }
 
 }  // namespace

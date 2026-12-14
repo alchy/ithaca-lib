@@ -394,16 +394,22 @@ Result<SessionConnection::Config> ControlConnection::sessionConfig(const control
     return sessionConfigFrom(incoming);
 }
 
-Result<std::unique_ptr<SessionConnection>> ControlConnection::openSession(const control::ConnectAccepted& accepted) {
+Result<std::unique_ptr<SessionConnection>> ControlConnection::openSession(const control::ConnectAccepted& accepted,
+                                                                             const std::function<transport::LinkOpener(transport::LinkOpener)>& wrap) {
     Result<SessionConnection::Config> session = sessionConfigFrom(accepted);
     if (!session.ok()) return session.error();
-    return SessionConnection::open(session.take());
+    SessionConnection::Config config = session.take();
+    config.wrap_opener = wrap;
+    return SessionConnection::open(std::move(config));
 }
 
-Result<std::unique_ptr<SessionConnection>> ControlConnection::openSession(const control::IncomingSessionReceived& incoming) {
+Result<std::unique_ptr<SessionConnection>> ControlConnection::openSession(const control::IncomingSessionReceived& incoming,
+                                                                             const std::function<transport::LinkOpener(transport::LinkOpener)>& wrap) {
     Result<SessionConnection::Config> session = sessionConfigFrom(incoming);
     if (!session.ok()) return session.error();
-    return SessionConnection::open(session.take());
+    SessionConnection::Config config = session.take();
+    config.wrap_opener = wrap;
+    return SessionConnection::open(std::move(config));
 }
 
 }  // namespace ithaca::apssh::connection

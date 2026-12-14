@@ -90,6 +90,8 @@ if(ITHACA_LIB_WITH_APSSH)
         transport/proxy_auth.cpp
         transport/proxy_tunnel.cpp
         transport/relay_address.cpp
+        transport/udp_link.cpp
+        ${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp/ikcp.c
         transport/secure_socket.cpp
         transport/websocket_codec.cpp
         transport/websocket_link.cpp)
@@ -99,6 +101,9 @@ if(ITHACA_LIB_WITH_APSSH)
     target_link_libraries(ithaca_apssh_transport
         PUBLIC  ithaca::core ithaca::crypto
         PRIVATE ithaca::net)
+    target_include_directories(ithaca_apssh_transport PRIVATE "${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp")
+    # Cizi kod se preklada bez nasich varovani.
+    set_source_files_properties("${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp/ikcp.c" PROPERTIES COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/w,-w>")
     if(WIN32)
         target_link_libraries(ithaca_apssh_transport PRIVATE secur32)
     endif()
@@ -135,6 +140,7 @@ if(ITHACA_LIB_WITH_APSSH)
     # Device: profil + ridici spojeni + relace za jednim objektem; vse se samo uklada do profilu.
     add_library(ithaca_apssh_device STATIC
         device/device.cpp
+        device/direct.cpp
         device/punch.cpp
         device/route_share.cpp)
     add_library(ithaca::apssh_device ALIAS ithaca_apssh_device)

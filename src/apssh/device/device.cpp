@@ -3,6 +3,10 @@
 // @depends   log, apssh_secure, apssh_identity, apssh_transport, apssh_connection, net
 // @thread    any
 #include <ithaca/apssh/device/device.h>
+
+#include "direct.h"
+#include <ithaca/apssh/device/punch.h>
+#include <ithaca/apssh/device/route_share.h>
 #include <ithaca/net/system_proxy.h>
 
 #include <ithaca/apssh/connection/compat.h>
@@ -135,6 +139,10 @@ public:
     std::shared_ptr<ProxyUse>         proxy_use = std::make_shared<ProxyUse>();
     // Nastaveni `proxy`, ke kteremu bylo zadano heslo: jine proxy se neposle.
     std::string                       proxy_password_for;
+    // Prime cesty (vlakna volaneho); adresa relay pro STUN a nastaveni `direct` (pod mutexem).
+    std::shared_ptr<DirectPaths>      direct = std::make_shared<DirectPaths>();
+    std::string                       stun_relay;
+    bool                              direct_enabled = true;
     std::unique_ptr<profile::Profile> profile;
 
     std::mutex              mutex;      // vse niz
@@ -462,6 +470,11 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 changed.notify_all();
             },
             [&](const control::IncomingSessionReceived& request) {
+                // Pomocnou relaci prime cesty vyrizuje knihovna sama; aplikaci se nehlasi.
+                if (request.application == kDirectApplication) {
+                    if (connection != nullptr) direct->answer(connection, request, stun_relay, direct_enabled);
+                    return;
+                }
                 const uint64_t now_ms = transport::systemNowMs();
                 purgeIncoming(now_ms);
                 IncomingEntry entry;
@@ -581,6 +594,8 @@ log::Logger* Device::logger() const noexcept { return core_->options.logger; }
 
 connection::SessionConnection::State Session::state() const { return connection_->state(); }
 
+std::string Session::path() const { return path_ ? path_->get() : std::string("relay"); }
+
 void Session::close() { connection_->close(); }
 
 // ---- Device ------------------------------------------------------------------------------------------
@@ -660,7 +675,7 @@ Status Device::setSetting(std::string_view key, std::string_view value) {
         const Result<net::ProxyStep> proxy = net::parseProxySetting(value);
         if (!proxy.ok()) return makeError(ErrorCode::InvalidArgument, "setting `proxy`: " + proxy.error().message);
     }
-    if (key != "log.level" && key != "language" && key != "proxy") {   // proxy plati od pristiho spojeni
+    if (key != "log.level" && key != "language" && key != "proxy" && key != "direct") {   // proxy a direct plati od pristiho spojeni
         if (core.connection != nullptr && !core.service_done) {
             return makeError(ErrorCode::InvalidArgument, "setting `" + std::string(key) + "` cannot be changed while connected");
         }
@@ -693,6 +708,12 @@ Status Device::connect() {
     const std::string realm = account.has_value() ? core.profile->accountRealm() : settings.realm;
 
     // Volby transportu pro toto spojeni: proxy z nastaveni (volba volajiciho ma prednost).
+    core.direct->resume();
+    {
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        core.stun_relay = settings.relay;
+        core.direct_enabled = settings.direct != "off";
+    }
     transport::TransportOptions transport_options = core.options.transport;
     if (transport_options.proxy == "auto" && !settings.proxy.empty()) transport_options.proxy = settings.proxy;
     if (core.options.transport.proxy == "auto" && settings.proxy != core.proxy_password_for) transport_options.proxy_password.clear();
@@ -769,6 +790,7 @@ void Device::disconnect() {
         core.stop.store(true);
     }
     if (service.joinable()) service.join();
+    core.direct->stop();   // bez zamku: vlakna primych cest koncí sama
     const std::lock_guard<std::mutex> lock(core.mutex);
     core.connected = false;
     core.link = LinkPhase::Stopped;
@@ -913,7 +935,7 @@ Status Device::forgetServiceKey() {
     return core.profile->forgetServicePin();
 }
 
-Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& device_id, std::string_view application,
+Result<control::ConnectAccepted> Device::requestConnect(const control::DeviceId& device_id, std::string_view application,
                                                    int timeout_ms) {
     DeviceCore& core = *core_;
     std::shared_ptr<connection::ControlConnection> link;
@@ -950,10 +972,51 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
     if (!result.done) return makeError(ErrorCode::Timeout, "the relay did not answer the connection request in time");
     if (!result.accepted.has_value()) return result.error;
 
-    Result<std::unique_ptr<connection::SessionConnection>> session = link->openSession(*result.accepted);
+    return *result.accepted;
+}
+
+// Zkusebni a pomocne aplikace jdou vzdy pres relay.
+static bool mayGoDirect(std::string_view application) {
+    return application != kDirectApplication && application != kPunchApplication && application != kRouteApplication;
+}
+
+Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& device_id, std::string_view application,
+                                                   int timeout_ms) {
+    if (application == kDirectApplication) return makeError(ErrorCode::InvalidArgument, "the application name `direct` is reserved");
+    DeviceCore& core = *core_;
+    const Result<control::ConnectAccepted> accepted = requestConnect(device_id, application, timeout_ms);
+    if (!accepted.ok()) return accepted.error();
+    std::shared_ptr<connection::ControlConnection> link;
+    std::string                                    relay;
+    bool                                           direct = false;
+    {
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        link = core.connection;
+        relay = core.stun_relay;
+        direct = core.direct_enabled && mayGoDirect(application);
+    }
+    if (link == nullptr) return makeError(ErrorCode::Io, "the device is not connected");
+
+    auto path = std::make_shared<SessionPath>();
+    std::function<transport::LinkOpener(transport::LinkOpener)> wrap;
+    if (direct) {
+        std::unique_ptr<transport::UdpLink> found = core.direct->dial(
+            device_id, accepted.value().session_id, relay,
+            [&](const control::DeviceId& peer) -> Result<std::unique_ptr<connection::SessionConnection>> {
+                const Result<control::ConnectAccepted> helper = requestConnect(peer, kDirectApplication, 4000);
+                if (!helper.ok()) return helper.error();
+                return link->openSession(helper.value());
+            });
+        if (found) {
+            path->set(found->description());
+            auto holder = std::make_shared<std::unique_ptr<transport::UdpLink>>(std::move(found));
+            wrap = [holder](transport::LinkOpener relay_leg) { return directOpener(std::move(*holder), std::move(relay_leg)); };
+        }
+    }
+    Result<std::unique_ptr<connection::SessionConnection>> session = link->openSession(accepted.value(), wrap);
     if (!session.ok()) return session.error();
     SessionInfo info;
-    info.session_id = result.accepted->session_id;
+    info.session_id = accepted.value().session_id;
     info.peer_device_id = device_id;
     info.application = std::string(application);
     info.incoming = false;
@@ -962,7 +1025,9 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
         const std::lock_guard<std::mutex> lock(core.mutex);
         info.peer_name = core.nameOf(device_id);
     }
-    return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info)));
+    std::unique_ptr<Session> result(new Session(core_, session.take(), std::move(info)));
+    result->path_ = std::move(path);
+    return result;
 }
 
 Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& session_id) {
@@ -979,7 +1044,19 @@ Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& ses
         link = core.connection;
     }
     if (link == nullptr) return makeError(ErrorCode::Io, "the device is not connected");
-    Result<std::unique_ptr<connection::SessionConnection>> session = link->openSession(entry.request);
+    auto path = std::make_shared<SessionPath>();
+    std::function<transport::LinkOpener(transport::LinkOpener)> wrap;
+    bool direct = false;
+    {
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        direct = core.direct_enabled && mayGoDirect(entry.event.application);
+    }
+    if (direct) {
+        wrap = [paths = core.direct, peer = entry.event.from_device_id, id = entry.event.session_id, path](transport::LinkOpener relay_leg) {
+            return paths->listen(std::move(relay_leg), peer, id, path);
+        };
+    }
+    Result<std::unique_ptr<connection::SessionConnection>> session = link->openSession(entry.request, wrap);
     if (!session.ok()) return session.error();
     SessionInfo info;
     info.session_id = entry.event.session_id;
@@ -988,12 +1065,17 @@ Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& ses
     info.application = entry.event.application;
     info.incoming = true;
     info.opened_at_ms = transport::systemNowMs();
-    return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info)));
+    std::unique_ptr<Session> result(new Session(core_, session.take(), std::move(info)));
+    result->path_ = std::move(path);
+    return result;
 }
 
 Status Device::rejectIncoming(const control::Id16& session_id) {
     const std::lock_guard<std::mutex> lock(core_->mutex);
-    if (core_->incoming.erase(session_id) == 0) return makeError(ErrorCode::NotFound, "no such incoming session");
+    const auto found = core_->incoming.find(session_id);
+    if (found == core_->incoming.end()) return makeError(ErrorCode::NotFound, "no such incoming session");
+    core_->direct->reject(found->second.event.from_device_id, session_id);
+    core_->incoming.erase(found);
     return okStatus();
 }
 
@@ -1028,6 +1110,7 @@ std::vector<SessionInfo> Device::sessions() const {
         info.bytes_sent = state.bytes_sent;
         info.bytes_received = state.bytes_received;
         out.push_back(std::move(info));
+        out.back().path = session->path();
     }
     return out;
 }

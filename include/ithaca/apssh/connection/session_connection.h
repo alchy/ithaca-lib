@@ -61,6 +61,7 @@ public:
         transport::TransportOptions    transport;    // ping_interval_ms 0 = pouzije se kLegPingIntervalMs
         transport::LinkOpener          opener;       // testy; prazdne = WebSocket na nohu relay
         std::function<void(bool)>      thread_hook;  // start (true) / konec (false) vlakna spojeni
+        std::function<transport::LinkOpener(transport::LinkOpener)> wrap_opener;   // obal otviraku (prima cesta); prazdne = jen noha
         size_t                         send_limit = 4u << 20;
         size_t                         receive_limit = 4u << 20;
     };

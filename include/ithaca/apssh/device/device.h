@@ -217,6 +217,7 @@ struct SessionInfo {
     uint64_t          opened_at_ms = 0;
     uint64_t          bytes_sent = 0;
     uint64_t          bytes_received = 0;
+    std::string       path = "relay";   // "relay" | "direct <adresa>:<port>"
 };
 
 // Bajty prenesene s jednim zarizenim ve vsech relacich od otevreni Device (i uz skoncenych).
@@ -229,6 +230,7 @@ struct PeerTraffic {
 // ---- Relace -------------------------------------------------------------------------------------------
 
 class DeviceCore;
+class SessionPath;
 
 // Relace s jinym zarizenim uctu (sifrovany proud bajtu od konce ke konci). Vznika z
 // Device::connectTo / acceptIncoming; smi prezit Device (profil pak zustava zamceny, dokud relace zije).
@@ -262,6 +264,8 @@ public:
     Received receive(int timeout_ms);
     // Stav a pocitadla bajtu.
     connection::SessionConnection::State state() const;
+    // Cesta dat: "relay" nebo "direct <adresa>:<port>" (plati po otevreni relace).
+    std::string path() const;
     // Radne zavreni. Opakovane volani nic nedela.
     void     close();
 
@@ -273,6 +277,7 @@ private:
     std::shared_ptr<DeviceCore>                    core_;
     std::unique_ptr<connection::SessionConnection> connection_;
     SessionInfo                                    info_;
+    std::shared_ptr<SessionPath>                   path_;
     // Vysledek cteni udalosti relace (jen vlakno, ktere vola waitOpen / receive).
     std::vector<uint8_t> buffered_;
     bool                 opened_ = false;
@@ -383,6 +388,8 @@ public:
     std::vector<PeerTraffic>     traffic() const;
 
 private:
+    // connect pres relay a cekani na odpoved (bez otevreni relace).
+    Result<control::ConnectAccepted> requestConnect(const control::DeviceId& device_id, std::string_view application, int timeout_ms);
     explicit Device(std::shared_ptr<DeviceCore> core);
 
     std::shared_ptr<DeviceCore> core_;

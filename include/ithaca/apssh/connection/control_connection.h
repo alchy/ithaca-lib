@@ -123,8 +123,10 @@ public:
     // (cil): slozi adresu nohy z adresy relay a uzlu a otevre ji vlastnim vlaknem. Relace je pak
     // na ridicim spojeni nezavisla. Chyby: Io (linka neni otevrena), jinak jako
     // ControlClient::sessionConfig a SessionConnection::open.
-    Result<std::unique_ptr<SessionConnection>> openSession(const control::ConnectAccepted& accepted);
-    Result<std::unique_ptr<SessionConnection>> openSession(const control::IncomingSessionReceived& incoming);
+    Result<std::unique_ptr<SessionConnection>> openSession(const control::ConnectAccepted& accepted,
+                                                          const std::function<transport::LinkOpener(transport::LinkOpener)>& wrap = {});
+    Result<std::unique_ptr<SessionConnection>> openSession(const control::IncomingSessionReceived& incoming,
+                                                          const std::function<transport::LinkOpener(transport::LinkOpener)>& wrap = {});
     // Jen konfigurace relace (openSession = sessionConfig + SessionConnection::open) - pro volajiciho,
     // ktery chce pred otevrenim neco zmenit (meze, thread_hook). Chyby: Io, jinak ControlClient::sessionConfig.
     Result<SessionConnection::Config> sessionConfig(const control::ConnectAccepted& accepted);

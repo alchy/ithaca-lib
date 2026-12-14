@@ -71,6 +71,7 @@ Result<std::unique_ptr<SessionConnection>> SessionConnection::open(Config config
         if (config.relay.host.empty()) return makeError(ErrorCode::InvalidArgument, "relay address is empty");
         config.opener = transport::webSocketOpener(config.relay, path.take(), config.transport);
     }
+    if (config.wrap_opener) config.opener = config.wrap_opener(config.opener);
     std::unique_ptr<SessionConnection> connection(new SessionConnection(std::move(config)));
     connection->state_.role = probe.value()->role();
     connection->state_.session_id = probe.value()->sessionId();

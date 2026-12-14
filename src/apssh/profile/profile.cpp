@@ -258,6 +258,7 @@ Status Profile::loadSettings() {
     config_->setDefault("log.level", "info");
     config_->setDefault("language", "en");
     config_->setDefault("proxy", "auto");
+    config_->setDefault("direct", "auto");
     const Status loaded = config_->loadUser(io::nativeVfs(), file(kSettingsSuffix));
     if (!loaded.ok()) return fail(ErrorCode::Format, "profile is damaged: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
     config_->applyEnvironment(kEnvPrefix);
@@ -433,6 +434,7 @@ Settings Profile::settings() const {
     out.log_level = config_->getString("log.level");
     out.language = config_->getString("language");
     out.proxy = config_->getString("proxy");
+    out.direct = config_->getString("direct");
     return out;
 }
 
@@ -457,6 +459,8 @@ Status Profile::setSetting(std::string_view key, std::string_view value) {
         if (!validLogLevel(value)) return invalid("must be debug, info, warning, error or off");
     } else if (key == "language") {
         if (!validLanguage(value)) return invalid("must be en or cs");
+    } else if (key == "direct") {
+        if (value != "auto" && value != "off") return invalid("must be auto or off");
     } else if (key == "proxy") {
         if (value.size() > 300 || std::any_of(value.begin(), value.end(), [](char c) { return static_cast<unsigned char>(c) <= 0x20; }))
             return invalid("must be auto, none or http://[user@]host:port");

@@ -59,6 +59,7 @@ flowchart LR
         n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c11
     end
     subgraph n_sg_apssh_device["apssh_device"]
+        n_src_apssh_device_direct_cpp["direct.cpp"]:::c12
         n_src_apssh_device_punch_cpp["punch.cpp"]:::c12
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
@@ -111,6 +112,7 @@ flowchart LR
         n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c26
         n_src_apssh_transport_link_runner_cpp["link_runner.cpp"]:::c26
         n_src_apssh_transport_secure_socket_h["secure_socket.h"]:::c26
+        n_src_apssh_transport_udp_link_cpp["udp_link.cpp"]:::c26
         n_src_apssh_transport_websocket_link_cpp["websocket_link.cpp"]:::c26
     end
     subgraph n_sg_core["core"]
@@ -190,6 +192,7 @@ flowchart LR
     n_include_ithaca_osauth_password_verifier_h --> n_include_ithaca_crypto_secret_bytes_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_crypto_x25519_h
+    n_src_apssh_device_direct_cpp --> n_include_ithaca_crypto_random_h
     n_src_apssh_device_punch_cpp --> n_include_ithaca_crypto_random_h
     n_src_apssh_local_ui_http_server_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_apssh_local_ui_local_service_cpp --> n_include_ithaca_crypto_random_h
@@ -208,6 +211,7 @@ flowchart LR
     n_src_apssh_ssh_libssh_threads_mbedtls_c --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
     n_src_apssh_transport_link_runner_cpp --> n_include_ithaca_crypto_random_h
     n_src_apssh_transport_secure_socket_h --> n_include_ithaca_crypto_tls_h
+    n_src_apssh_transport_udp_link_cpp --> n_include_ithaca_crypto_hash_h
     n_src_apssh_transport_websocket_link_cpp --> n_include_ithaca_crypto_random_h
     n_src_crypto_aead_cpp --> n_include_ithaca_crypto_aead_h
     n_src_crypto_aead_cpp --> n_src_crypto_psa_support_h

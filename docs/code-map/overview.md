@@ -16,7 +16,7 @@ flowchart LR
     n_apssh_connection_tests["<b>apssh_connection-tests</b><br/>4 souboru"]:::c9
     n_apssh_control["<b>apssh_control</b><br/>11 souboru"]:::c10
     n_apssh_control_tests["<b>apssh_control-tests</b><br/>7 souboru"]:::c11
-    n_apssh_device["<b>apssh_device</b><br/>7 souboru"]:::c12
+    n_apssh_device["<b>apssh_device</b><br/>10 souboru"]:::c12
     n_apssh_device_tests["<b>apssh_device-tests</b><br/>2 souboru"]:::c13
     n_apssh_events["<b>apssh_events</b><br/>3 souboru"]:::c14
     n_apssh_events_tests["<b>apssh_events-tests</b><br/>3 souboru"]:::c15
@@ -30,8 +30,8 @@ flowchart LR
     n_apssh_secure_tests["<b>apssh_secure-tests</b><br/>8 souboru"]:::c23
     n_apssh_ssh["<b>apssh_ssh</b><br/>18 souboru"]:::c24
     n_apssh_ssh_tests["<b>apssh_ssh-tests</b><br/>6 souboru"]:::c25
-    n_apssh_transport["<b>apssh_transport</b><br/>20 souboru"]:::c26
-    n_apssh_transport_tests["<b>apssh_transport-tests</b><br/>6 souboru"]:::c27
+    n_apssh_transport["<b>apssh_transport</b><br/>22 souboru"]:::c26
+    n_apssh_transport_tests["<b>apssh_transport-tests</b><br/>7 souboru"]:::c27
     n_artifact["<b>artifact</b><br/>8 souboru"]:::c28
     n_artifact_python["<b>artifact-python</b><br/>11 souboru"]:::c29
     n_artifact_python_tests["<b>artifact-python-tests</b><br/>12 souboru"]:::c30
@@ -138,17 +138,17 @@ flowchart LR
     n_apssh_control_tests -->|2| n_apssh_identity
     n_apssh_control_tests -->|8| n_apssh_secure
     n_apssh_control_tests -->|4| n_crypto
-    n_apssh_device -->|2| n_apssh_codec
-    n_apssh_device -->|3| n_apssh_connection
+    n_apssh_device -->|4| n_apssh_codec
+    n_apssh_device -->|4| n_apssh_connection
     n_apssh_device -->|1| n_apssh_control
     n_apssh_device -->|1| n_apssh_identity
     n_apssh_device -->|1| n_apssh_profile
     n_apssh_device -->|2| n_apssh_secure
-    n_apssh_device -->|4| n_apssh_transport
-    n_apssh_device -->|4| n_core
-    n_apssh_device -->|1| n_crypto
+    n_apssh_device -->|7| n_apssh_transport
+    n_apssh_device -->|7| n_core
+    n_apssh_device -->|2| n_crypto
     n_apssh_device -->|2| n_log
-    n_apssh_device -->|5| n_net
+    n_apssh_device -->|7| n_net
     n_apssh_device_tests -->|1| n_apssh_codec
     n_apssh_device_tests -->|2| n_apssh_device
     n_apssh_events -->|1| n_apssh_codec
@@ -214,12 +214,12 @@ flowchart LR
     n_apssh_ssh -->|1| n_util
     n_apssh_ssh_tests -->|12| n_apssh_ssh
     n_apssh_ssh_tests -->|2| n_osauth
-    n_apssh_transport -->|10| n_core
-    n_apssh_transport -->|4| n_crypto
-    n_apssh_transport -->|8| n_net
-    n_apssh_transport_tests -->|6| n_apssh_transport
-    n_apssh_transport_tests -->|1| n_core
-    n_apssh_transport_tests -->|2| n_net
+    n_apssh_transport -->|12| n_core
+    n_apssh_transport -->|5| n_crypto
+    n_apssh_transport -->|10| n_net
+    n_apssh_transport_tests -->|7| n_apssh_transport
+    n_apssh_transport_tests -->|2| n_core
+    n_apssh_transport_tests -->|3| n_net
     n_artifact -->|3| n_core
     n_artifact -->|7| n_io
     n_artifact -->|1| n_log
@@ -471,7 +471,7 @@ flowchart LR
 | `apssh_connection-tests` | 4 | [apssh_connection-tests.md](apssh_connection-tests.md) |
 | `apssh_control` | 11 | [apssh_control.md](apssh_control.md) |
 | `apssh_control-tests` | 7 | [apssh_control-tests.md](apssh_control-tests.md) |
-| `apssh_device` | 7 | [apssh_device.md](apssh_device.md) |
+| `apssh_device` | 10 | [apssh_device.md](apssh_device.md) |
 | `apssh_device-tests` | 2 | [apssh_device-tests.md](apssh_device-tests.md) |
 | `apssh_events` | 3 | [apssh_events.md](apssh_events.md) |
 | `apssh_events-tests` | 3 | [apssh_events-tests.md](apssh_events-tests.md) |
@@ -485,8 +485,8 @@ flowchart LR
 | `apssh_secure-tests` | 8 | [apssh_secure-tests.md](apssh_secure-tests.md) |
 | `apssh_ssh` | 18 | [apssh_ssh.md](apssh_ssh.md) |
 | `apssh_ssh-tests` | 6 | [apssh_ssh-tests.md](apssh_ssh-tests.md) |
-| `apssh_transport` | 20 | [apssh_transport.md](apssh_transport.md) |
-| `apssh_transport-tests` | 6 | [apssh_transport-tests.md](apssh_transport-tests.md) |
+| `apssh_transport` | 22 | [apssh_transport.md](apssh_transport.md) |
+| `apssh_transport-tests` | 7 | [apssh_transport-tests.md](apssh_transport-tests.md) |
 | `artifact` | 8 | [artifact.md](artifact.md) |
 | `artifact-python` | 11 | [artifact-python.md](artifact-python.md) |
 | `artifact-python-tests` | 12 | [artifact-python-tests.md](artifact-python-tests.md) |
