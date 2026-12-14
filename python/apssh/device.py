@@ -117,7 +117,7 @@ class Device(_Handle):
         return call_json(lib.apssh_device_status, self.pointer)
 
     def set_setting(self, key: str, value: str) -> None:
-        """name | device_class | role | relay | realm | log.level. Krome log.level jen bez spojeni."""
+        """name | device_class | role | relay | realm | log.level | language | proxy. Krome log.level, language a proxy jen bez spojeni."""
         check(lib.apssh_device_set_setting(self.pointer, text(key), text(value)))
 
     # --- spojeni ---

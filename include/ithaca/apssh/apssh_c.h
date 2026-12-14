@@ -416,7 +416,7 @@ APSSH_API int32_t apssh_device_open(const uint8_t* options_json, size_t options_
 // Odpoji se a uvolni objekt i zamek profilu (otevrene relace drzi profil zamceny, dokud ziji).
 APSSH_API void apssh_device_free(apssh_device* device);
 // {"directory","version","device_id","key_store":"software","settings":{"name","device_class","role",
-// "relay","realm","log.level","language"},"registration":unregistered|registered|lost,"user_id","safety_code",
+// "relay","realm","log.level","language","proxy"},"proxy" (pouzita proxy "host:port", "" = napremo),"registration":unregistered|registered|lost,"user_id","safety_code",
 // "safety_code_display","device_list_version","device_count","service_pin":null|{"relay","service_key",
 // "fingerprint","fingerprint_display"},"started","link":connecting|open|waiting|stopped,"connected",
 // "attempt","close_reason","pending":none|registration_waiting_email|registration_waiting_code|
@@ -424,7 +424,7 @@ APSSH_API void apssh_device_free(apssh_device* device);
 // "pairing_code_display"}. Klice safety_code* a pairing_code* jen kdyz hodnota je.
 APSSH_API int32_t apssh_device_status(const apssh_device* device, apssh_buffer* out_json);
 // Nastaveni: "name", "device_class" (computer|phone), "role" (client|server|both), "relay", "realm",
-// "log.level" (debug|info|warning|error|off), "language" (en|cs). Krome log.level a language jen kdyz spojeni nebezi; jmeno zarizeni
+// "log.level" (debug|info|warning|error|off), "language" (en|cs), "proxy" (auto | none | http://[uzivatel@]host:port). Krome log.level, language a proxy jen kdyz spojeni nebezi; jmeno zarizeni
 // s uctem se meni pres apssh_device_rename.
 APSSH_API int32_t apssh_device_set_setting(apssh_device* device, const char* key, const char* value);
 // Dotaz compat, pripnuti klice sluzby (pri prvnim pouziti; zmena klice = VERIFICATION_FAILED a spojeni

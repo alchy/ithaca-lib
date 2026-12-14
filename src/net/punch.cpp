@@ -142,19 +142,32 @@ std::vector<Endpoint> UdpProbe::localCandidates() const {
     ULONG                size = 32 * 1024;
     std::vector<uint8_t> buffer(size);
     auto*                adapters = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());
-    const ULONG          flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+    const ULONG          flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_GATEWAYS;
     if (GetAdaptersAddresses(AF_INET, flags, nullptr, adapters, &size) != NO_ERROR) return result;
-    for (const auto* adapter = adapters; adapter != nullptr; adapter = adapter->Next) {
-        if (adapter->OperStatus != IfOperStatusUp) continue;
-        for (const auto* one = adapter->FirstUnicastAddress; one != nullptr; one = one->Next)
-            add(*reinterpret_cast<const sockaddr_in*>(one->Address.lpSockaddr));
+    // Kandidatu je omezene: nejdriv adaptery s vychozi branou, virtualni (Hyper-V, VirtualBox) az potom.
+    for (const bool with_gateway : {true, false}) {
+        for (const auto* adapter = adapters; adapter != nullptr; adapter = adapter->Next) {
+            if (adapter->OperStatus != IfOperStatusUp || (adapter->FirstGatewayAddress != nullptr) != with_gateway) continue;
+            for (const auto* one = adapter->FirstUnicastAddress; one != nullptr; one = one->Next)
+                add(*reinterpret_cast<const sockaddr_in*>(one->Address.lpSockaddr));
+        }
     }
 #else
     ifaddrs* list = nullptr;
     if (getifaddrs(&list) != 0) return result;
-    for (const ifaddrs* one = list; one != nullptr; one = one->ifa_next) {
-        if (one->ifa_addr != nullptr && one->ifa_addr->sa_family == AF_INET && (one->ifa_flags & IFF_UP) != 0)
-            add(*reinterpret_cast<const sockaddr_in*>(one->ifa_addr));
+    // Kandidatu je omezene: virtualni rozhrani (docker, veth, mosty) az nakonec.
+    const auto virtual_interface = [](const char* name) {
+        const std::string_view text(name);
+        for (const std::string_view prefix : {"docker", "veth", "br-", "virbr", "cni", "podman"})
+            if (text.substr(0, prefix.size()) == prefix) return true;
+        return false;
+    };
+    for (const bool later : {false, true}) {
+        for (const ifaddrs* one = list; one != nullptr; one = one->ifa_next) {
+            if (one->ifa_addr != nullptr && one->ifa_addr->sa_family == AF_INET && (one->ifa_flags & IFF_UP) != 0 &&
+                virtual_interface(one->ifa_name) == later)
+                add(*reinterpret_cast<const sockaddr_in*>(one->ifa_addr));
+        }
     }
     freeifaddrs(list);
 #endif

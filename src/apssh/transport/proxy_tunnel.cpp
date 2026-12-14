@@ -71,6 +71,7 @@ struct Head {
     int                      status = 0;
     bool                     close = false;
     bool                     chunked = false;
+    bool                     has_length = false;
     size_t                   length = 0;
     std::vector<std::string> challenges;   // hodnoty vsech Proxy-Authenticate
 };
@@ -95,6 +96,7 @@ bool parseHead(std::string_view text, Head& head) {
         else if (name == "connection" || name == "proxy-connection") head.close = lower(value).find("close") != std::string::npos;
         else if (name == "transfer-encoding") head.chunked = lower(value).find("chunked") != std::string::npos;
         else if (name == "content-length") {
+            head.has_length = true;
             head.length = 0;
             for (const char c : value) {
                 if (c < '0' || c > '9' || head.length > kBodyMax) break;
@@ -105,14 +107,24 @@ bool parseHead(std::string_view text, Head& head) {
     return true;
 }
 
-// Vyzva schematu `scheme`: true a `token` (muze byt prazdny), kdyz ji proxy nabizi.
+// Vyzva schematu `scheme`: true a `token` (muze byt prazdny), kdyz ji proxy nabizi. Jedna hlavicka
+// muze nest vic vyzev oddelenych carkou (mimo uvozovky); parametry ("realm=...") nazev schematu nejsou.
 bool offered(const Head& head, std::string_view scheme, std::string& token) {
-    for (const std::string& challenge : head.challenges) {
-        const std::string_view text(challenge);
-        const size_t           space = text.find(' ');
-        if (lower(text.substr(0, space)) != lower(scheme)) continue;
-        token = space == std::string_view::npos ? std::string() : std::string(text.substr(space + 1));
-        return true;
+    for (const std::string& header : head.challenges) {
+        bool   quoted = false;
+        size_t from = 0;
+        for (size_t i = 0; i <= header.size(); ++i) {
+            if (i < header.size() && header[i] == '"') quoted = !quoted;
+            if (i < header.size() && (quoted || header[i] != ',')) continue;
+            std::string_view text = std::string_view(header).substr(from, i - from);
+            from = i + 1;
+            while (!text.empty() && (text.front() == ' ' || text.front() == '\t')) text.remove_prefix(1);
+            while (!text.empty() && (text.back() == ' ' || text.back() == '\t')) text.remove_suffix(1);
+            const size_t space = text.find(' ');
+            if (lower(text.substr(0, space)) != lower(scheme)) continue;
+            token = space == std::string_view::npos ? std::string() : std::string(text.substr(space + 1));
+            return true;
+        }
     }
     return false;
 }
@@ -169,19 +181,48 @@ private:
 
 // Docte telo odpovedi 407, aby slo stejnym spojenim pokracovat. false = nejde (pak nove spojeni).
 bool drain(Stream& stream, const Head& head) {
-    if (head.chunked) {
-        while (stream.buffer.find("0\r\n\r\n") == std::string::npos) {
+    // Radek zakonceny CRLF od zacatku bufferu; false = nedorazil.
+    const auto line = [&](std::string& out) {
+        size_t end = stream.buffer.find("\r\n");
+        while (end == std::string::npos) {
             if (stream.buffer.size() > kBodyMax || !stream.more().ok()) return false;
+            end = stream.buffer.find("\r\n");
         }
-        stream.buffer.clear();
+        out = stream.buffer.substr(0, end);
+        stream.buffer.erase(0, end + 2);
         return true;
+    };
+    const auto skip = [&](size_t count) {
+        while (stream.buffer.size() < count) {
+            if (!stream.more().ok()) return false;
+        }
+        stream.buffer.erase(0, count);
+        return true;
+    };
+    if (head.chunked) {
+        std::string text;
+        for (size_t total = 0;;) {
+            if (!line(text)) return false;
+            size_t size = 0, digits = 0;
+            for (const char c : text) {
+                const int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+                if (digit < 0 || size > kBodyMax) break;
+                size = size * 16 + static_cast<size_t>(digit);
+                ++digits;
+            }
+            total += size;
+            if (digits == 0 || total > kBodyMax) return false;
+            if (size == 0) break;
+            if (!skip(size + 2)) return false;
+        }
+        do {   // zapati az po prazdny radek
+            if (!line(text)) return false;
+        } while (!text.empty());
+        return stream.buffer.empty();
     }
-    if (head.length > kBodyMax) return false;
-    while (stream.buffer.size() < head.length) {
-        if (!stream.more().ok()) return false;
-    }
-    stream.buffer.erase(0, head.length);
-    return stream.buffer.empty();
+    // Bez udane delky telo konci az zavrenim spojeni.
+    if (!head.has_length || head.length > kBodyMax) return false;
+    return skip(head.length) && stream.buffer.empty();
 }
 
 }  // namespace

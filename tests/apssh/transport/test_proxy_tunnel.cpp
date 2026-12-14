@@ -113,6 +113,19 @@ TEST_CASE("Basic: the body of 407 is skipped and the same connection is used") {
     CHECK(proxy.requests[1].find("Proxy-Authorization: Basic amFuOnRham5l\r\n") != std::string::npos);
 }
 
+TEST_CASE("several challenges in one header and a chunked 407 with trailers") {
+    FakeProxy proxy({"HTTP/1.1 407 Auth\r\nProxy-Authenticate: Negotiate, Basic realm=\"a, b\"\r\nTransfer-Encoding: chunked\r\n\r\n"
+                     "5\r\nhello\r\n0\r\nX-Trailer: 1\r\n\r\n", kOk});
+    CHECK(open(step(proxy.listener.port(), "jan"), "tajne").ok());
+    proxy.thread.join();
+    CHECK(proxy.requests.size() == 2);
+}
+
+TEST_CASE("Basic: a 407 body without a length means a new connection") {
+    FakeProxy proxy({"!HTTP/1.1 407 Auth\r\nProxy-Authenticate: Basic\r\n\r\n<html>", kOk});
+    CHECK(open(step(proxy.listener.port(), "jan"), "tajne").ok());
+}
+
 TEST_CASE("Basic: a proxy that closes after 407 gets a new connection") {
     FakeProxy proxy({"!HTTP/1.1 407 Auth\r\nProxy-Authenticate: Basic\r\nConnection: close\r\n\r\n", kOk});
     CHECK(open(step(proxy.listener.port(), "jan"), "tajne").ok());

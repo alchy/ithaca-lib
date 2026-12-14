@@ -543,7 +543,7 @@ struct LocalService::Impl {
             return;
         }
         if (route_session != nullptr && route_session->application == device::kPunchApplication) {
-            routes->serve(route_session->session_id, [this](device::Session& session) { device::answerPunch(device, session); });   // zkouska prime cesty
+            routes->serve(route_session->session_id, [this](device::Session& session, const std::function<bool()>& stopping) { device::answerPunch(device, session, stopping); });   // zkouska prime cesty
             return;
         }
         note(line);
@@ -826,6 +826,8 @@ struct LocalService::Impl {
             const std::string value(trimmedText(it->get_ref<const std::string&>()));
             if (value != current(it.key())) changes[it.key()] = value;
         }
+        // Navazane spojeni zmena proxy neprerusi; behem marnych pokusu se ale spojeni zacne znovu.
+        const bool retry_with_proxy = changes.count("proxy") != 0 && status.started && !status.connected;
         for (const char* quiet : {"log.level", "language", "proxy"}) {   // plati bez preruseni spojeni
             const auto found = changes.find(quiet);
             if (found == changes.end()) continue;
@@ -843,6 +845,10 @@ struct LocalService::Impl {
                 renamed = name->second;
                 changes.erase(name);
             }
+        }
+        if (changes.empty() && retry_with_proxy) {
+            device.disconnect();
+            if (auto failed = connect()) return failed;
         }
         if (!changes.empty()) {
             const bool was_started = status.started;

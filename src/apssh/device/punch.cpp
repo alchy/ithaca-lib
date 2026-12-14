@@ -132,12 +132,20 @@ PunchReport punchDevice(Device& device, const control::DeviceId& peer) {
     return report;
 }
 
-void answerPunch(Device& device, Session& session) {
-    if (session.waitOpen(kOpenMs).ok()) {
-        const Result<std::vector<uint8_t>> body = readFrame(session, kMessageMax, kOpenMs);
+void answerPunch(Device& device, Session& session, const std::function<bool()>& cancelled) {
+    const auto stop = [&] { return cancelled && cancelled(); };
+    // Cekani po castech, at konec programu neceka na cely limit.
+    bool open = false;
+    for (int waited = 0; !open && waited < kOpenMs && !stop(); waited += 200) {
+        const Status status = session.waitOpen(200);
+        if (!status.ok() && status.code != ErrorCode::Timeout) break;
+        open = status.ok();
+    }
+    if (open) {
+        const Result<std::vector<uint8_t>> body = readFrame(session, kMessageMax, kOpenMs, cancelled);
         const std::optional<Offer>         theirs = body.ok() ? decode(body.value()) : std::nullopt;
         net::UdpProbe                      probe;
-        if (theirs && theirs->token && probe.open().ok()) {
+        if (theirs && theirs->token && !stop() && probe.open().ok()) {
             PunchReport report;
             gather(probe, device.status().settings.relay, report);
             Offer offer;
@@ -145,10 +153,11 @@ void answerPunch(Device& device, Session& session) {
             if (sendFrame(session, encode(offer)).ok()) {
                 net::PunchOptions options;
                 options.token = *theirs->token;
+                options.cancelled = cancelled;
                 (void)probe.punch(theirs->candidates, options);
                 // Zavira volajici, az dozkousi.
                 const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-                while (std::chrono::steady_clock::now() < deadline && !session.receive(200).closed) {}
+                while (std::chrono::steady_clock::now() < deadline && !stop() && !session.receive(200).closed) {}
             }
         }
     }

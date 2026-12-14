@@ -32,6 +32,6 @@ struct PunchReport {
 // Volajici strana; trva nekolik sekund.
 PunchReport punchDevice(Device& device, const control::DeviceId& peer);
 // Volana strana: obslouzi prijatou relaci a zavre ji.
-void answerPunch(Device& device, Session& session);
+void answerPunch(Device& device, Session& session, const std::function<bool()>& cancelled = {});   // `cancelled` = program konci
 
 }  // namespace ithaca::apssh::device

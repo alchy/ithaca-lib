@@ -792,6 +792,8 @@ struct Program {
         }
         const Status ready = device->waitConnected(timeoutMs());
         if (!ready.ok()) return report(T("connection to the relay"), ready, kExitConnection);
+        const std::string proxy = device->status().proxy;
+        if (!proxy.empty()) std::fprintf(stderr, T("The connection goes through the proxy %s.\n"), proxy.c_str());   // stdout patri prikazu
         return kExitOk;
     }
 
@@ -1329,7 +1331,7 @@ int Program::listen() {
                     continue;
                 }
                 if (incoming->application == device::kPunchApplication) {
-                    routes.serve(incoming->session_id, [this](device::Session& session) { device::answerPunch(*device, session); });
+                    routes.serve(incoming->session_id, [this](device::Session& session, const std::function<bool()>& stopping) { device::answerPunch(*device, session, stopping); });
                     continue;
                 }
                 if (incoming->application == kRemoteApplication) {

@@ -35,6 +35,11 @@ TEST_CASE("lists from the system and from PAC keep what is supported") {
     steps = net::parseProxyList("http=a:80;https=b:8080;ftp=c:21", net::ProxySource::SystemManual, &unsupported);
     REQUIRE(steps.size() == 1);
     CHECK(steps[0].text() == "b:8080");
+    CHECK_FALSE(unsupported);
+    // Proxy jen pro HTTP se spojeni netyka (pujde napremo), SOCKS ano.
+    CHECK(net::parseProxyList("http=a:80", net::ProxySource::SystemManual, &unsupported).empty());
+    CHECK_FALSE(unsupported);
+    CHECK(net::parseProxyList("socks=s:1080", net::ProxySource::SystemManual, &unsupported).empty());
     CHECK(unsupported);
     unsupported = false;
     CHECK(net::parseProxyList("SOCKS s:1080; HTTPS t:443", net::ProxySource::PacUrl, &unsupported).empty());
@@ -54,6 +59,9 @@ TEST_CASE("bypass lists") {
     CHECK(net::proxyBypassed("10.1.2.3", 443, "10.*"));
     CHECK(net::proxyBypassed("a.example", 443, "a.example:443"));
     CHECK(net::proxyBypassed("anything", 1, "*"));
+    CHECK(net::proxyBypassed("relay.corp.example", 443, "*.corp.*"));
+    CHECK(net::proxyBypassed("relay.corp.example", 443, "https://relay.corp.example"));
+    CHECK_FALSE(net::proxyBypassed("relay.other.example", 443, "*.corp.*"));
     CHECK_FALSE(net::proxyBypassed("a.example", 8443, "a.example:443"));
     CHECK_FALSE(net::proxyBypassed("relay.example.org", 443, "<local>;corp.example"));
     CHECK_FALSE(net::proxyBypassed("evilcorp.example", 443, "corp.example"));

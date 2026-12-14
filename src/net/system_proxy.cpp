@@ -143,8 +143,10 @@ std::vector<ProxyStep> parseProxyList(std::string_view text, ProxySource source,
         if (kind == "proxy") part = trim(part.substr(kind.size()));
         // Rucni nastaveni: "https=host:port" plati pro nas, "http=", "ftp=", "socks=" ne.
         if (const size_t equals = part.find('='); equals != std::string_view::npos) {
-            if (lower(trim(part.substr(0, equals))) != "https") {
-                skip();
+            const std::string protocol = lower(trim(part.substr(0, equals)));
+            // Proxy pro HTTP a FTP se spojeni s relay netyka; SOCKS by se tykala a neumime ji.
+            if (protocol != "https") {
+                if (protocol != "http" && protocol != "ftp") skip();
                 continue;
             }
             part = trim(part.substr(equals + 1));
@@ -167,10 +169,36 @@ std::vector<ProxyStep> parseProxyList(std::string_view text, ProxySource source,
     return steps;
 }
 
+namespace {
+
+bool wildcard(std::string_view pattern, std::string_view text) noexcept {
+    size_t p = 0, t = 0, star = std::string_view::npos, resume = 0;
+    while (t < text.size()) {
+        if (p < pattern.size() && pattern[p] == '*') {
+            star = p++;
+            resume = t;
+        } else if (p < pattern.size() && pattern[p] == text[t]) {
+            ++p;
+            ++t;
+        } else if (star != std::string_view::npos) {
+            p = star + 1;
+            t = ++resume;
+        } else {
+            return false;
+        }
+    }
+    while (p < pattern.size() && pattern[p] == '*') ++p;
+    return p == pattern.size();
+}
+
+}  // namespace
+
 bool proxyBypassed(std::string_view host, uint16_t port, std::string_view list) noexcept {
     const std::string name = lower(host);
     for (const std::string_view raw : split(list, ",; \t")) {
         std::string item = lower(raw);
+        if (const size_t scheme = item.find("://"); scheme != std::string::npos) item.erase(0, scheme + 3);
+        while (!item.empty() && item.back() == '/') item.pop_back();
         if (item == "*") return true;
         if (item == "<local>") {
             if (name.find('.') == std::string::npos && name.find(':') == std::string::npos) return true;
@@ -180,11 +208,12 @@ bool proxyBypassed(std::string_view host, uint16_t port, std::string_view list) 
             if (item.substr(colon + 1) != std::to_string(port)) continue;
             item.resize(colon);
         }
-        if (!item.empty() && item.back() == '*') {
-            if (name.rfind(item.substr(0, item.size() - 1), 0) == 0) return true;
+        // "*.domena" plati i pro domenu samu; jina hvezdicka kdekoli je obecny zastupny znak.
+        if (item.rfind("*.", 0) == 0 && item.find('*', 1) == std::string::npos) item.erase(0, 1);
+        if (item.find('*') != std::string::npos) {
+            if (wildcard(item, name)) return true;
             continue;
         }
-        if (!item.empty() && item.front() == '*') item.erase(0, 1);
         if (item.empty()) continue;
         if (item.front() == '.') {
             if (name.size() > item.size() && name.compare(name.size() - item.size(), item.size(), item) == 0) return true;

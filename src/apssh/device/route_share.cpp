@@ -253,7 +253,7 @@ void RouteShare::stop() {
     }
 }
 
-void RouteShare::serve(const control::Id16& session_id, std::function<void(Session&)> handler) {
+void RouteShare::serve(const control::Id16& session_id, std::function<void(Session&, const std::function<bool()>&)> handler) {
     Result<std::unique_ptr<Session>> accepted = impl_->device.acceptIncoming(session_id);
     if (!accepted.ok()) return;
     std::shared_ptr<Session>                 session(accepted.take().release());
@@ -271,7 +271,7 @@ void RouteShare::serve(const control::Id16& session_id, std::function<void(Sessi
         auto          worker = std::make_unique<Impl::Worker>();
         Impl::Worker* raw = worker.get();
         raw->thread = std::thread([impl = impl_.get(), raw, session, handler = std::move(handler)] {
-            if (handler) handler(*session);
+            if (handler) handler(*session, [impl] { return impl->stopping.load(); });
             else impl->answer(*session);
             raw->done.store(true);
         });
