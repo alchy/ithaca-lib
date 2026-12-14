@@ -1,6 +1,6 @@
 # S7 – spojení k relay přes HTTP proxy (návrh)
 
-Stav: **návrh po nezávislém posouzení, před stavbou**. Kryje zákon 7 (použitelnost v sítích s proxy) a cestu 3 z A3.
+Stav: **postaveno** (návrh nezávisle posouzen). Zkoušeno proti zkušební proxy, ne proti skutečné firemní. Kryje zákon 7 (použitelnost v sítích s proxy) a cestu 3 z A3.
 
 ## Rozhodnutí
 
@@ -18,7 +18,8 @@ relací; šifrování mezi zařízeními tím dotčeno není (relay se stejně n
 ## Volba proxy
 
 Nastavení `proxy`: `auto` (výchozí) · `none` · `http://[uživatel@]host:port`. Heslo v nastavení
-být nesmí (odmítne se). Spojení na smyčku (`127.0.0.0/8`, `::1`, `localhost`) jdou vždy napřímo.
+být nesmí (odmítne se). Při `auto` jdou spojení na smyčku (`127.0.0.0/8`, `::1`, `localhost`) vždy napřímo; proxy zadaná
+výslovně se použije i pro ně.
 
 `auto`, v tomto pořadí; každá nalezená proxy nese svůj **zdroj**:
 1. proměnné `HTTPS_PROXY` / `https_proxy` s výjimkami `NO_PROXY` (přípony domén, `host:port`,
@@ -68,7 +69,7 @@ Selhání má vlastní důvod: proxy nedostupná, chce heslo, odmítla (kód), n
 „proxy nepustila WebSocket“ (odmítnuté povýšení za tunelem).
 Přímá cesta UDP (M1c) za proxy nevzniká; zůstává relay.
 
-## Stavba
+## Jak je to postaveno
 
 1. `net`: `system_proxy.h` – výběr proxy pro `host:port` (proměnné, WinHTTP).
 2. `apssh_transport`: `CONNECT`, ověření (SSPI ve zvláštním souboru jen pro Windows), volby

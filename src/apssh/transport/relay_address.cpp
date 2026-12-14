@@ -47,6 +47,7 @@ const char* connectFailureName(ConnectFailure failure) noexcept {
         case ConnectFailure::Certificate: return "certificate";
         case ConnectFailure::WebSocket:   return "websocket";
         case ConnectFailure::Timeout:     return "timeout";
+        case ConnectFailure::Proxy:       return "proxy";
     }
     return "";
 }

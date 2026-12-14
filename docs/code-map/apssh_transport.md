@@ -17,6 +17,10 @@ flowchart LR
         n_src_apssh_transport_http_client_cpp["<b>http_client.cpp</b><br/>decodeChunked()"]:::c26
         n_src_apssh_transport_link_runner_cpp["<b>link_runner.cpp</b><br/>randomUnit()<br/>systemNowMs()<br/>LinkRunner::start()<br/>lock()<br/>okStatus()<br/>LinkRunner::post()<br/>LinkRunner::wake()<br/>LinkRunner::requestStop()<br/>… +6"]:::c26
         n_src_apssh_transport_memory_link_cpp["<b>memory_link.cpp</b><br/>Pipe<br/>End<br/>MemoryLink<br/>send()<br/>poll()<br/>close()<br/>wake()<br/>setReceiving()<br/>… +1"]:::c26
+        n_src_apssh_transport_proxy_auth_cpp["<b>proxy_auth.cpp</b><br/>SspiAuth<br/>start()<br/>next()<br/>createSystemProxyAuth()"]:::c26
+        n_src_apssh_transport_proxy_auth_h["<b>proxy_auth.h</b><br/>ProxyAuth<br/>next()<br/>createSystemProxyAuth()"]:::c26
+        n_src_apssh_transport_proxy_tunnel_cpp["<b>proxy_tunnel.cpp</b><br/>left()<br/>encode()<br/>decode()<br/>lower()<br/>result()<br/>Head<br/>parseHead()<br/>offered()<br/>… +6"]:::c26
+        n_src_apssh_transport_proxy_tunnel_h["<b>proxy_tunnel.h</b><br/>TunnelTarget"]:::c26
         n_src_apssh_transport_relay_address_cpp["<b>relay_address.cpp</b><br/>invalidAddress()<br/>makeError()<br/>hostCharacter()<br/>parsePort()<br/>connectFailureName()<br/>linkCloseCauseName()<br/>RelayAddress::parse()<br/>RelayAddress::hostHeader()<br/>… +2"]:::c26
         n_src_apssh_transport_secure_socket_cpp["<b>secure_socket.cpp</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>std::string()<br/>streamResult()<br/>waitFor()<br/>okStatus()<br/>secure()<br/>SecureSocket::writeAll()<br/>… +3"]:::c26
         n_src_apssh_transport_secure_socket_h["<b>secure_socket.h</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>SecureSocket<br/>OpenResult<br/>wait()<br/>writeAll()<br/>readSome()<br/>shutdown()<br/>… +3"]:::c26
@@ -69,6 +73,7 @@ flowchart LR
     end
     subgraph n_sg_net["net"]
         n_include_ithaca_net_socket_h["socket.h"]:::c54
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c54
     end
     n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_transport_relay_address_h
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_transport_relay_address_h
@@ -112,9 +117,22 @@ flowchart LR
     n_src_apssh_transport_link_runner_cpp --> n_include_ithaca_crypto_random_h
     n_src_apssh_transport_link_runner_cpp --> n_include_ithaca_net_socket_h
     n_src_apssh_transport_memory_link_cpp --> n_include_ithaca_apssh_transport_memory_link_h
+    n_src_apssh_transport_proxy_auth_cpp --> n_include_ithaca_core_result_h
+    n_src_apssh_transport_proxy_auth_cpp --> n_src_apssh_transport_proxy_auth_h
+    n_src_apssh_transport_proxy_auth_h --> n_include_ithaca_core_result_h
+    n_src_apssh_transport_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
+    n_src_apssh_transport_proxy_tunnel_cpp --> n_include_ithaca_net_socket_h
+    n_src_apssh_transport_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
+    n_src_apssh_transport_proxy_tunnel_cpp --> n_src_apssh_transport_proxy_auth_h
+    n_src_apssh_transport_proxy_tunnel_cpp --> n_src_apssh_transport_proxy_tunnel_h
+    n_src_apssh_transport_proxy_tunnel_h --> n_include_ithaca_core_result_h
+    n_src_apssh_transport_proxy_tunnel_h --> n_include_ithaca_net_socket_h
+    n_src_apssh_transport_proxy_tunnel_h --> n_include_ithaca_net_system_proxy_h
     n_src_apssh_transport_relay_address_cpp --> n_include_ithaca_apssh_transport_link_h
     n_src_apssh_transport_relay_address_cpp --> n_include_ithaca_apssh_transport_relay_address_h
     n_src_apssh_transport_secure_socket_cpp --> n_include_ithaca_core_version_h
+    n_src_apssh_transport_secure_socket_cpp --> n_include_ithaca_net_system_proxy_h
+    n_src_apssh_transport_secure_socket_cpp --> n_src_apssh_transport_proxy_tunnel_h
     n_src_apssh_transport_secure_socket_cpp --> n_src_apssh_transport_secure_socket_h
     n_src_apssh_transport_secure_socket_h --> n_include_ithaca_apssh_transport_link_h
     n_src_apssh_transport_secure_socket_h --> n_include_ithaca_apssh_transport_relay_address_h
@@ -242,8 +260,12 @@ flowchart LR
 | `src/apssh/transport/http_client.cpp` | Implementace GET pres TLS: zadost, hlavicka odpovedi, telo podle Content-Length, po castech nebo do konce spojeni. | – | any | `decodeChunked()` |
 | `src/apssh/transport/link_runner.cpp` | Implementace vlakna spojeni: smycka nad linkou a handlerem, fronta uloh, opakovani pokusu s rostouci prodlevou. | net, crypto | any | `randomUnit()`, `systemNowMs()`, `LinkRunner::start()`, `lock()`, `okStatus()`, `LinkRunner::post()`, `LinkRunner::wake()`, `LinkRunner::requestStop()`, `LinkRunner::join()`, `LinkRunner::reconnectNow()`, `LinkRunner::runTasks()`, `LinkRunner::waitForRetry()`, `LinkRunner::run()`, `LinkRunner::serve()` |
 | `src/apssh/transport/memory_link.cpp` | Implementace trubky v pameti: dve fronty zprav pod jednim zamkem, cekani na podminkove promenne. | – | any | `Pipe`, `End`, `MemoryLink`, `send()`, `poll()`, `close()`, `wake()`, `setReceiving()`, `createMemoryLinkPair()` |
+| `src/apssh/transport/proxy_auth.cpp` | Negotiate / NTLM pres SSPI s uctem prihlaseneho uzivatele Windows; bez delegovani. | core | any | `SspiAuth`, `start()`, `next()`, `createSystemProxyAuth()` |
+| `src/apssh/transport/proxy_auth.h` | Jedno ověření u proxy uctem prihlaseneho uzivatele (Negotiate, NTLM) po kolech. | core | any | `ProxyAuth`, `next()`, `createSystemProxyAuth()` |
+| `src/apssh/transport/proxy_tunnel.cpp` | CONNECT pres HTTP proxy: zadost, cteni hlavicek s mezi, dopiti tela 407 a overovaci kola. | core, net | any | `left()`, `encode()`, `decode()`, `lower()`, `result()`, `Head`, `parseHead()`, `offered()`, `Stream`, `send()`, `more()`, `wait()`, `drain()`, `denied()` |
+| `src/apssh/transport/proxy_tunnel.h` | Tunel pres HTTP proxy: CONNECT a overeni po 407 (Basic, Negotiate, NTLM). | core, net | any | `TunnelTarget` |
 | `src/apssh/transport/relay_address.cpp` | Rozbor adresy relay, hlavicka Host, cesta datove nohy a jmena vyctu transportu. | – | any | `invalidAddress()`, `makeError()`, `hostCharacter()`, `parsePort()`, `connectFailureName()`, `linkCloseCauseName()`, `RelayAddress::parse()`, `RelayAddress::hostHeader()`, `RelayAddress::display()`, `legPath()` |
-| `src/apssh/transport/secure_socket.cpp` | Implementace SecureSocket: spojeni TCP, handshake TLS s mezi, prevod chyb na duvod selhani spojeni. | core | any | `millisecondsUntil()`, `userAgentOf()`, `std::string()`, `streamResult()`, `waitFor()`, `okStatus()`, `secure()`, `SecureSocket::writeAll()`, `SecureSocket::readSome()`, `SecureSocket::shutdown()`, `SecureSocket::description()` |
+| `src/apssh/transport/secure_socket.cpp` | Implementace SecureSocket: spojeni TCP, handshake TLS s mezi, prevod chyb na duvod selhani spojeni. | core, net | any | `millisecondsUntil()`, `userAgentOf()`, `std::string()`, `streamResult()`, `waitFor()`, `okStatus()`, `secure()`, `SecureSocket::writeAll()`, `SecureSocket::readSome()`, `SecureSocket::shutdown()`, `SecureSocket::description()` |
 | `src/apssh/transport/secure_socket.h` | Soket TCP s klientem TLS: otevreni s casovou mezi a rozlisenim duvodu selhani, neblokujici cteni a zapis, pomocne blokujici operace. | net, crypto | any | `millisecondsUntil()`, `userAgentOf()`, `SecureSocket`, `OpenResult`, `wait()`, `writeAll()`, `readSome()`, `shutdown()`, `description()`, `send()`, `receive()` |
 | `src/apssh/transport/websocket_codec.cpp` | Implementace kodeku WebSocketu: base64 a SHA-1 pro handshake, maskovani a rozbor ramcu, hlavicka HTTP. | – | any | `base64()`, `sha1()`, `message()`, `lowered()`, `out()`, `trimmed()`, `validCloseCode()`, `printable()`, `webSocketAccept()`, `webSocketClosePayload()`, `WebSocketParser::feed()`, `WebSocketParser::violation()`, `WebSocketParser::next()`, `sameHeaderName()`, `HttpHead::header()`, `HttpHead::has()`, `parseHttpHead()`, `httpListHasToken()`, `checkWebSocketResponse()`, `okStatus()` |
 | `src/apssh/transport/websocket_link.cpp` | Implementace klienta WebSocketu nad SecureSocket: handshake HTTP, odesilani maskovanych ramcu, prijem, ping/pong, zavirani s kody, keepalive. | net, crypto | any | `WebSocketLink`, `send()`, `poll()`, `close()`, `appendFrame()`, `flush()`, `readAvailable()`, `drainParser()`, `checkTimers()`, `nextTimerMs()`, `finish()`, `closedEvent()`, `failed()`, `webSocketOpener()` |

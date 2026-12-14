@@ -87,6 +87,8 @@ if(ITHACA_LIB_WITH_APSSH)
         transport/http_client.cpp
         transport/link_runner.cpp
         transport/memory_link.cpp
+        transport/proxy_auth.cpp
+        transport/proxy_tunnel.cpp
         transport/relay_address.cpp
         transport/secure_socket.cpp
         transport/websocket_codec.cpp
@@ -97,6 +99,9 @@ if(ITHACA_LIB_WITH_APSSH)
     target_link_libraries(ithaca_apssh_transport
         PUBLIC  ithaca::core ithaca::crypto
         PRIVATE ithaca::net)
+    if(WIN32)
+        target_link_libraries(ithaca_apssh_transport PRIVATE secur32)
+    endif()
 
     # --- apssh_connection: beh automatu L5 nad linkou L1 ----------------------------------------
     # Ridici spojeni (ControlConnection), relace nad datovou nohou (SessionConnection) a dotaz

@@ -56,6 +56,8 @@ public:
     void shutdown() noexcept;
     // "203.0.113.7:443, TLSv1.3".
     std::string description() const;
+    // "host:port" pouzite proxy; prazdne = napremo.
+    const std::string& proxy() const noexcept { return proxy_; }
 
 private:
     SecureSocket() = default;
@@ -64,6 +66,7 @@ private:
 
     net::TcpSocket                     socket_;
     std::unique_ptr<crypto::TlsClient> tls_;
+    std::string                        proxy_;
 };
 
 }  // namespace ithaca::apssh::transport

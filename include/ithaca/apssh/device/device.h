@@ -183,6 +183,7 @@ struct DeviceStatus {
     bool                       started = false;      // connect() probehl a spojeni bezi (nebo se navazuje)
     connection::ControlConnection::LinkPhase link = connection::ControlConnection::LinkPhase::Stopped;
     bool                       connected = false;    // `hello` je vyrizene
+    std::string                proxy;                // "host:port" proxy, pres kterou jde spojeni; prazdne = napremo
     int                        attempt = 0;
     control::CloseReason       close_reason = control::CloseReason::None;
     PendingOperation           pending = PendingOperation::None;
@@ -305,6 +306,9 @@ public:
     ~Device();
     Device(const Device&) = delete;
     Device& operator=(const Device&) = delete;
+
+    // Heslo k HTTP proxy (jen Basic, s uzivatelem v nastaveni `proxy`): jen v pameti, od pristiho spojeni.
+    void setProxyPassword(std::string password);
 
     // ---- Stav a nastaveni ----
     DeviceStatus status() const;

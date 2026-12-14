@@ -56,6 +56,9 @@ const TEXTS = {
 
     "header.no_service": "apssh service is not responding",
     "header.connected": "connected to {relay}",
+    "header.proxy": "via proxy {proxy}",
+    "settings.proxy": "HTTP proxy",
+    "settings.proxy_hint": "auto (the system setting), none, or user@host:port. A change applies from the next connection; a proxy password is asked for in the terminal at start.",
     "header.connecting": "connecting to {relay}",
     "header.attempt": " (attempt {n})",
     "header.disconnected": "disconnected from {relay}",
@@ -496,6 +499,9 @@ const TEXTS = {
 
     "header.no_service": "služba apssh neodpovídá",
     "header.connected": "připojeno k {relay}",
+    "header.proxy": "přes proxy {proxy}",
+    "settings.proxy": "HTTP proxy",
+    "settings.proxy_hint": "auto (nastavení systému), none, nebo uživatel@host:port. Změna platí od příštího připojení; na heslo k proxy se program zeptá v terminálu při startu.",
     "header.connecting": "připojuji se k {relay}",
     "header.attempt": " (pokus {n})",
     "header.disconnected": "odpojeno od {relay}",
@@ -1334,7 +1340,7 @@ function render_header() {
   const settings = status.settings;
   let dot = "bad", text;
   if (!backend.online) text = t("header.no_service");
-  else if (status.connected) { dot = "ok"; text = t("header.connected", { relay: settings.relay }); }
+  else if (status.connected) { dot = "ok"; text = t("header.connected", { relay: settings.relay }) + (status.proxy ? " · " + t("header.proxy", { proxy: status.proxy }) : ""); }
   else if (status.started) {
     dot = "warn";
     text = t("header.connecting", { relay: settings.relay }) + (status.attempt > 1 ? t("header.attempt", { n: status.attempt }) : "");
@@ -1683,6 +1689,7 @@ function render_service() {
   log.textContent = S().log.join("\n");
   if (at_bottom) log.scrollTop = log.scrollHeight;
   if (document.activeElement !== $("settings_log")) $("settings_log").value = settings["log.level"];
+  if (document.activeElement !== $("settings_proxy")) $("settings_proxy").value = settings.proxy;
   if (document.activeElement !== $("settings_language")) $("settings_language").value = language;
   $("settings_dir").textContent = status.directory;
   $("settings_version").textContent = t("settings.version", { library: status.version, service: S().app_version });
@@ -2492,6 +2499,7 @@ function wire() {
     $("access_allow").checked = !!S().access.allow_exec;        // vzdy stav sluzby, i po chybe
   });
   $("settings_log").addEventListener("change", () => act("settings", { values: { "log.level": $("settings_log").value } }));
+  $("settings_proxy").addEventListener("change", () => act("settings", { values: { proxy: $("settings_proxy").value.trim() } }));
   $("settings_language").addEventListener("change", () => choose_language($("settings_language").value));
   backend.subscribe(render);
   setInterval(() => { if (S() && S().pending_incoming.length) render_incoming(); }, 1000);

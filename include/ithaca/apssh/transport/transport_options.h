@@ -7,6 +7,7 @@
 #include <ithaca/crypto/tls.h>
 
 #include <cstddef>
+#include <functional>
 #include <string>
 
 namespace ithaca::apssh::transport {
@@ -29,6 +30,12 @@ struct TransportOptions {
     int close_timeout_ms = 3000;
     // Hlavicka User-Agent; prazdna = "apssh/<verze knihovny>".
     std::string user_agent;
+    // HTTP proxy (docs/apssh/proxy.md): "auto" (system), "none", nebo "http://[uzivatel@]host:port".
+    std::string proxy = "auto";
+    // Heslo k proxy (jen Basic, jen s uzivatelem v `proxy`); nikdy se neuklada ani neloguje.
+    std::string proxy_password;
+    // Po navazani spojeni: "host:port" pouzite proxy, nebo prazdne (napremo). Z vlakna spojeni.
+    std::function<void(const std::string&)> on_proxy;
 };
 
 }  // namespace ithaca::apssh::transport

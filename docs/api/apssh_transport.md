@@ -205,3 +205,10 @@ a macOS je třeba pustit `test_apssh_network_*` (viz [net](net.md) a [crypto](cr
 - Přímá cesta (TCP / UDP, hole punching – M1c), `Dialer`, `Listener`, `DatagramLink`.
 - Reakce na změnu sítě: `reconnectNow()` existuje, ale změnu sítě zatím nikdo nezjišťuje.
 - Komprese WebSocketu (`permessage-deflate`) se záměrně nenabízí – nese už šifrovaná data.
+
+## HTTP proxy
+
+`TransportOptions::proxy` (`auto` · `none` · `http://[uživatel@]host:port`), `proxy_password`,
+`on_proxy`. Spojení jde krokem `CONNECT`, ověření `Basic` (jen s uživatelem v nastavení) nebo
+`Negotiate` / `NTLM` účtem Windows. Selhání `ConnectFailure::Proxy`. Viz
+[`../apssh/proxy.md`](../apssh/proxy.md).

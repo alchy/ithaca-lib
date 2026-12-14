@@ -9,12 +9,14 @@ APSSH_TEST_ACCESS_PASSWORD (dostane ji jen cil "pc"). Skutecne heslo uctu se nep
 """
 from __future__ import annotations
 
+import base64
 import http.client
 import json
 import os
 import queue
 import re
 import signal
+import socket
 import subprocess
 import tempfile
 import threading
@@ -321,6 +323,95 @@ class GuiFlow(unittest.TestCase):
         for body in bodies:
             self.assertNotIn(TEST_PASSWORD, body)
             self.assertNotIn(WRONG_PASSWORD, body)
+
+
+class BasicProxy:
+    """Zkusebni HTTP proxy: jen CONNECT s uzivatelem `jan` a heslem; cil vzdy na tomto pocitaci."""
+
+    PASSWORD = "heslo proxy"
+
+    def __init__(self):
+        self.expected = "Basic " + base64.b64encode(("jan:" + self.PASSWORD).encode("utf-8")).decode("ascii")
+        self.tunnels = 0
+        self.refused = 0
+        self.server = socket.create_server(("127.0.0.1", 0))
+        self.port = self.server.getsockname()[1]
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def accept(self):
+        while True:
+            try:
+                client, _ = self.server.accept()
+            except OSError:
+                return
+            threading.Thread(target=self.serve, args=(client,), daemon=True).start()
+
+    def serve(self, client):
+        data = b""
+        try:
+            while True:
+                while b"\r\n\r\n" not in data:
+                    part = client.recv(4096)
+                    if not part:
+                        return
+                    data += part
+                head, data = data.split(b"\r\n\r\n", 1)
+                lines = head.decode("latin-1").split("\r\n")
+                if ("Proxy-Authorization: " + self.expected) in lines:
+                    break
+                self.refused += 1
+                client.sendall(b'HTTP/1.1 407 Auth\r\nProxy-Authenticate: Basic realm="t"\r\nContent-Length: 2\r\n\r\nno')
+            port = int(lines[0].split()[1].rsplit(":", 1)[1])
+            target = socket.create_connection(("127.0.0.1", port))
+            self.tunnels += 1
+            client.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
+            threading.Thread(target=self.pipe, args=(target, client), daemon=True).start()
+            self.pipe(client, target)
+        except OSError:
+            pass
+
+    @staticmethod
+    def pipe(source, sink):
+        try:
+            while True:
+                part = source.recv(65536)
+                if not part:
+                    break
+                sink.sendall(part)
+        except OSError:
+            pass
+        for one in (source, sink):
+            try:
+                one.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def close(self):
+        self.server.close()
+
+
+class GuiThroughProxy(unittest.TestCase):
+    """Cely prubeh (registrace, pridani, zkouska, prikaz) se vsemi spojenimi k relay pres proxy."""
+
+    setUp = GuiFlow.setUp
+    tearDown = GuiFlow.tearDown
+    profile = GuiFlow.profile
+
+    def gui(self, name: str, *arguments: str, **options) -> Gui:
+        options["environment"] = dict(options.get("environment") or {}, APSSH_PROXY_PASSWORD=BasicProxy.PASSWORD)
+        running = Gui(self.profile(name), "--proxy", "jan@127.0.0.1:%d" % self.proxy.port, *arguments, **options)
+        self.started.append(running)
+        self.assertNotIn(BasicProxy.PASSWORD, running.output())
+        return running
+
+    @unittest.skipUnless(apssh.access_available(), "the library is built without SSH (ITHACA_LIB_WITH_APSSH_SSH)")
+    def test_everything_goes_through_the_proxy(self):
+        self.proxy = BasicProxy()
+        self.addCleanup(self.proxy.close)
+        GuiFlow.test_register_add_test_and_exec_through_the_api(self)
+        self.assertGreater(self.proxy.tunnels, 4)   # compat, ridici spojeni obou a datove nohy
+        for gui in self.started:
+            self.assertNotIn(BasicProxy.PASSWORD, gui.output())
 
 
 if __name__ == "__main__":

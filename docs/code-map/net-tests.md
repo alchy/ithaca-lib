@@ -10,6 +10,7 @@ flowchart LR
         n_tests_net_test_punch_cpp["<b>test_punch.cpp</b><br/>meet()"]:::c55
         n_tests_net_test_route_cpp["<b>test_route.cpp</b>"]:::c55
         n_tests_net_test_socket_cpp["<b>test_socket.cpp</b><br/>sendAll()<br/>receiveExactly()<br/>data()"]:::c55
+        n_tests_net_test_system_proxy_cpp["<b>test_system_proxy.cpp</b>"]:::c55
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c37
@@ -18,6 +19,7 @@ flowchart LR
         n_include_ithaca_net_punch_h["punch.h"]:::c54
         n_include_ithaca_net_route_h["route.h"]:::c54
         n_include_ithaca_net_socket_h["socket.h"]:::c54
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c54
     end
     n_tests_net_example_net_cpp --> n_include_ithaca_net_socket_h
     n_tests_net_test_punch_cpp --> n_include_ithaca_core_result_h
@@ -25,6 +27,8 @@ flowchart LR
     n_tests_net_test_route_cpp --> n_include_ithaca_core_result_h
     n_tests_net_test_route_cpp --> n_include_ithaca_net_route_h
     n_tests_net_test_socket_cpp --> n_include_ithaca_net_socket_h
+    n_tests_net_test_system_proxy_cpp --> n_include_ithaca_core_result_h
+    n_tests_net_test_system_proxy_cpp --> n_include_ithaca_net_system_proxy_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -118,3 +122,4 @@ flowchart LR
 | `tests/net/test_punch.cpp` | Zkouska prime cesty UDP na vlastnim pocitaci: dve strany se najdou; cizi token neodpovida. | net, core | test | `meet()` |
 | `tests/net/test_route.cpp` | Mereni cesty: meze voleb, neprelozitelne jmeno, zpetna smycka (IPv4 i IPv6), zruseni a text adresy. | net, core | test | – |
 | `tests/net/test_socket.cpp` | Test soketu TCP na 127.0.0.1: spojeni, prenos obema smery, radny konec, odmitnute spojeni, budik prerusi cekani i spojovani. | net | – | `sendAll()`, `receiveExactly()`, `data()` |
+| `tests/net/test_system_proxy.cpp` | Volba proxy: nastaveni programu, seznamy ze systemu a PAC, vyjimky, promenne prostredi, smycka napremo. | net, core | test | – |

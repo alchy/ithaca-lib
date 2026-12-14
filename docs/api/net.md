@@ -125,3 +125,10 @@ podle stejného rozhraní a **zatím ověřená jen čtením kódu** – na Linu
 `UdpProbe` (jen IPv4): `open()`, `localCandidates()`, `stunMapped(host, port, timeout_ms)` a
 `punch(peers, options)`, které oslovuje adresy protějšku pakety se společným tokenem a odpovídá na
 jeho. `connected` = přišla odpověď (cesta tam i zpět), `heard` = dorazil jen paket od protějšku.
+
+## Volba proxy (`system_proxy.h`)
+
+`proxySteps(host, port, setting, timeout_ms, cancel)` vrací kroky (proxy se zdrojem nebo napřímo):
+z nastavení programu, z `HTTPS_PROXY` / `NO_PROXY`, na Windows z nastavení uživatele (ruční, PAC,
+WPAD). `parseProxySetting`, `parseProxyList`, `proxyBypassed`, `environmentProxy`, `forgetProxies`.
+Pravidla: [`../apssh/proxy.md`](../apssh/proxy.md).

@@ -174,7 +174,9 @@ Json statusJson(const device::DeviceStatus& status) {
                     {"relay", status.settings.relay},
                     {"realm", status.settings.realm},
                     {"log.level", status.settings.log_level},
-                    {"language", status.settings.language}}},
+                    {"language", status.settings.language},
+                    {"proxy", status.settings.proxy}}},
+                  {"proxy", status.proxy},
                   {"registration", profile::registrationStateName(status.registration)},
                   {"user_id", status.user_id},
                   {"device_list_version", status.device_list_version},
@@ -778,7 +780,7 @@ struct LocalService::Impl {
     }
 
     std::optional<Problem> applySettings(const Json& values) {
-        static const std::array<const char*, 6> kAllowed = {"relay", "realm", "role", "name", "log.level", "language"};
+        static const std::array<const char*, 7> kAllowed = {"relay", "realm", "role", "name", "log.level", "language", "proxy"};
         std::vector<std::string> unknown;
         bool                     all_text = true;
         for (auto it = values.begin(); it != values.end(); ++it) {

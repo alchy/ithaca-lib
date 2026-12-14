@@ -31,6 +31,7 @@
 //
 // Volby:
 //   --profile <slozka>   slozka profilu (jinak promenna ITHACA_CONFIG_DIR, jinak vychozi slozka uzivatele)
+//   --proxy <p>          HTTP proxy k relay: auto (vychozi), none, http://[uzivatel@]host:port; ulozi se
 //   --relay <jmeno>      adresa relay, napr. relay.example.org nebo relay.example.org:8443; ulozi se do profilu
 //   --realm <realm>      realm (vychozi "apssh"); ulozi se do profilu
 //   --name <jmeno>       jmeno tohoto zarizeni (jen dokud nema ucet); ulozi se do profilu
@@ -149,7 +150,7 @@ const char* T(const char* en) { return util::i18n::tr(en); }
 constexpr std::pair<const char*, const char*> kCzech[] = {
     {"error: %s\n", "chyba: %s\n"},
     {"error: %s: %s\n", "chyba: %s: %s\n"},
-    {"usage: apssh [--profile <folder>] [--relay <name>] [--realm <realm>] [--name <name>] [--lang en|cs]\n"
+    {"usage: apssh [--profile <folder>] [--relay <name>] [--realm <realm>] [--name <name>] [--lang en|cs] [--proxy <p>]\n"
      "             [--timeout <s>] [--wait <s>] <command> [arguments]\n"
      "commands:\n"
      "  status                          profile, account and connection state\n"
@@ -168,7 +169,7 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  route [host]                    routers on the way to the relay (or to the given host)\n"
      "  punch <device>                  test whether a direct path (UDP through NAT) to the device works\n"
      "  forget-service-key              forget the pinned service key of the relay\n",
-     "použití: apssh [--profile <složka>] [--relay <jméno>] [--realm <realm>] [--name <jméno>] [--lang en|cs]\n"
+     "použití: apssh [--profile <složka>] [--relay <jméno>] [--realm <realm>] [--name <jméno>] [--lang en|cs] [--proxy <p>]\n"
      "               [--timeout <s>] [--wait <s>] <příkaz> [argumenty]\n"
      "příkazy:\n"
      "  status                          profil, účet a stav spojení\n"
@@ -364,6 +365,8 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
     {", their packets arrive here, ours do not arrive there", ", jejich pakety sem chodí, naše tam nedojdou"},
     {"error: terminal on device '%s': %s\n", "chyba: terminál na zařízení '%s': %s\n"},
     {"\nDisconnected.\n", "\nOdpojeno.\n"},
+    {"Password for the HTTP proxy: ", "Heslo k HTTP proxy: "},
+    {"The connection goes through the proxy %s.\n", "Spojení jde přes proxy %s.\n"},
     {"error: the relay is not set (apssh --relay <name> ...) - give a host: apssh route <host>\n",
      "chyba: relay není nastaven (apssh --relay <jméno> ...) - zadej počítač: apssh route <počítač>\n"},
     {"measuring the route to %s, this can take a minute ...\n", "měřím cestu k %s, může to trvat i minutu ...\n"},
@@ -390,6 +393,14 @@ void useLanguage(const std::string& key) {
     else if (key == "en") util::i18n::setLang(util::i18n::Lang::En);
 }
 
+void forgetEnvironment(const char* name) {
+#if defined(_WIN32)
+    (void)_putenv_s(name, "");
+#else
+    (void)unsetenv(name);   // NOLINT(concurrency-mt-unsafe)
+#endif
+}
+
 std::string environmentValue(const char* name) {
     const char* value = std::getenv(name);   // NOLINT(concurrency-mt-unsafe)
     return value == nullptr ? std::string() : std::string(value);
@@ -400,6 +411,7 @@ std::string environmentValue(const char* name) {
 struct Arguments {
     std::string              profile;
     std::string              relay;
+    std::string              proxy;
     std::string              realm;
     std::string              name;
     std::string              language;         // --lang; prazdne = nezadano
@@ -423,7 +435,7 @@ struct Arguments {
 int usage(const std::string& problem = std::string()) {
     if (!problem.empty()) std::fprintf(stderr, T("error: %s\n"), problem.c_str());
     std::fprintf(stderr, "%s",
-                 T("usage: apssh [--profile <folder>] [--relay <name>] [--realm <realm>] [--name <name>] [--lang en|cs]\n"
+                 T("usage: apssh [--profile <folder>] [--relay <name>] [--realm <realm>] [--name <name>] [--lang en|cs] [--proxy <p>]\n"
                    "             [--timeout <s>] [--wait <s>] <command> [arguments]\n"
                    "commands:\n"
                    "  status                          profile, account and connection state\n"
@@ -493,6 +505,7 @@ bool parseArguments(int argc, char** argv, Arguments& out) {
         else if (argument == "--relay") ok = value(out.relay);
         else if (argument == "--realm") ok = value(out.realm);
         else if (argument == "--name") ok = value(out.name);
+        else if (argument == "--proxy") ok = value(out.proxy);
         else if (argument == "--lang") ok = value(out.language) && (out.language == "en" || out.language == "cs");
         else if (argument == "--send") ok = value(out.send_file);
         else if (argument == "--timeout") { ok = number(parsed) && parsed > 0 && parsed <= 86400; out.timeout_s = static_cast<int>(parsed); }
@@ -711,6 +724,10 @@ struct Program {
             options.transport.trust = trust.take();
             std::fprintf(stderr, "%s", T("WARNING: APSSH_TEST_ROOT_FILE - the relay certificate is verified with a test root, not the system store\n"));
         }
+        // Heslo k proxy z prostredi se precte a hned z nej smaze: prikazy z jinych zarizeni prostredi dedi.
+        options.transport.proxy_password = environmentValue("APSSH_PROXY_PASSWORD");
+        forgetEnvironment("APSSH_PROXY_PASSWORD");
+        const bool have_proxy_password = !options.transport.proxy_password.empty();
         Result<std::unique_ptr<device::Device>> opened = device::Device::open(std::move(options));
         if (!opened.ok()) {
             if (opened.error().code == ErrorCode::Busy) {
@@ -722,11 +739,12 @@ struct Program {
         device = opened.take();
         const device::DeviceStatus status = device->status();
         const std::pair<const char*, const std::string*> settings[] = {
-            {"relay", &arguments.relay}, {"realm", &arguments.realm}, {"name", &arguments.name}, {"language", &arguments.language}};
+            {"proxy", &arguments.proxy}, {"relay", &arguments.relay}, {"realm", &arguments.realm}, {"name", &arguments.name}, {"language", &arguments.language}};
         for (const auto& [key, value] : settings) {
             if (value->empty()) continue;
             const std::string name = key;
-            const std::string current = name == "relay"   ? status.settings.relay
+            const std::string current = name == "proxy"   ? status.settings.proxy
+                                        : name == "relay" ? status.settings.relay
                                         : name == "realm" ? status.settings.realm
                                         : name == "name"  ? status.settings.name
                                                           : status.settings.language;
@@ -737,6 +755,10 @@ struct Program {
         }
         // --lang > APSSH_LANGUAGE > nastaveni profilu (promenna prostredi uz nastaveni profilu prepisuje).
         useLanguage(arguments.language.empty() ? device->status().settings.language : arguments.language);
+        if (!have_proxy_password && device->status().settings.proxy.find('@') != std::string::npos) {
+            const std::optional<crypto::SecretBytes> password = readPassword(T("Password for the HTTP proxy: "));
+            if (password) device->setProxyPassword(std::string(reinterpret_cast<const char*>(password->data()), password->size()));
+        }
         return kExitOk;
     }
 

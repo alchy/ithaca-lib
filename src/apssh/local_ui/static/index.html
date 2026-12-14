@@ -197,6 +197,9 @@
           <option value="info">INFO</option><option value="debug">DEBUG</option><option value="warning">WARNING</option>
           <option value="error">ERROR</option><option value="off" data-i18n="settings.log_off">off</option></select>
         <span class="hint" data-i18n="settings.log_hint">The log is in the file apssh.log in the profile folder. Codes, keys and e-mail do not go into it.</span>
+        <label for="settings_proxy" data-i18n="settings.proxy">HTTP proxy</label>
+        <input id="settings_proxy" type="text" spellcheck="false" autocomplete="off">
+        <span class="hint" data-i18n="settings.proxy_hint">auto (the system setting), none, or user@host:port. A change applies from the next connection; a proxy password is asked for in the terminal at start.</span>
         <label for="settings_path" data-i18n="settings.path">Direct path</label>
         <select id="settings_path" disabled><option data-i18n="settings.path_relay">relay only</option></select>
         <span class="hint" data-i18n="settings.path_hint">A direct path between devices is not available yet – everything goes through the relay (encrypted end to end).</span>

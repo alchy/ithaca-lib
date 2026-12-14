@@ -1,8 +1,9 @@
 // @component apssh_device
 // @purpose   Fasada L6: Device a Session - vlakno sluzby nad ridicim spojenim, ukladani uctu a seznamu do profilu, fronta udalosti, relace.
-// @depends   log, apssh_secure, apssh_identity, apssh_transport, apssh_connection
+// @depends   log, apssh_secure, apssh_identity, apssh_transport, apssh_connection, net
 // @thread    any
 #include <ithaca/apssh/device/device.h>
+#include <ithaca/net/system_proxy.h>
 
 #include <ithaca/apssh/connection/compat.h>
 #include <ithaca/apssh/identity/device_list.h>
@@ -126,6 +127,12 @@ class DeviceCore {
 public:
     Device::Options                   options;
     std::unique_ptr<log::Logger>      own_logger;   // log do souboru profilu (Options::log_to_profile)
+    // Proxy posledniho spojeni s relay (piše vlakno spojeni, proto vlastni zamek a sdilene vlastnictvi).
+    struct ProxyUse {
+        std::mutex  mutex;
+        std::string proxy;
+    };
+    std::shared_ptr<ProxyUse>         proxy_use = std::make_shared<ProxyUse>();
     std::unique_ptr<profile::Profile> profile;
 
     std::mutex              mutex;      // vse niz
@@ -614,6 +621,10 @@ DeviceStatus Device::status() const {
     out.device_id = core.profile->deviceId();
     out.key_store = core.profile->keyStore();
     out.settings = core.profile->settings();
+    {
+        const std::lock_guard<std::mutex> used(core.proxy_use->mutex);
+        out.proxy = core.proxy_use->proxy;
+    }
     out.registration = core.profile->registrationState();
     const std::optional<control::ClientAccount> account = core.profile->account();
     if (account.has_value()) {
@@ -633,10 +644,19 @@ DeviceStatus Device::status() const {
     return out;
 }
 
+void Device::setProxyPassword(std::string password) {
+    const std::lock_guard<std::mutex> lock(core_->mutex);
+    core_->options.transport.proxy_password = std::move(password);
+}
+
 Status Device::setSetting(std::string_view key, std::string_view value) {
     DeviceCore& core = *core_;
     const std::lock_guard<std::mutex> lock(core.mutex);
-    if (key != "log.level" && key != "language") {
+    if (key == "proxy" && !value.empty() && value != "auto" && value != "none") {
+        const Result<net::ProxyStep> proxy = net::parseProxySetting(value);
+        if (!proxy.ok()) return makeError(ErrorCode::InvalidArgument, "setting `proxy`: " + proxy.error().message);
+    }
+    if (key != "log.level" && key != "language" && key != "proxy") {   // proxy plati od pristiho spojeni
         if (core.connection != nullptr && !core.service_done) {
             return makeError(ErrorCode::InvalidArgument, "setting `" + std::string(key) + "` cannot be changed while connected");
         }
@@ -644,7 +664,7 @@ Status Device::setSetting(std::string_view key, std::string_view value) {
             return makeError(ErrorCode::InvalidArgument, "the name of a device in an account is changed with rename()");
         }
     }
-    const Status status = core.profile->setSetting(key, value);
+    const Status status = core.profile->setSetting(key, key == "proxy" && value.empty() ? std::string_view("auto") : value);
     if (status.ok() && key == "log.level" && core.own_logger != nullptr) {
         core.own_logger->setMinSeverity(severityOf(std::string(value)));
     }
@@ -668,7 +688,14 @@ Status Device::connect() {
     const std::optional<control::ClientAccount> account = core.profile->account();
     const std::string realm = account.has_value() ? core.profile->accountRealm() : settings.realm;
 
-    const Result<connection::Compat> compat = connection::fetchCompat(relay.value(), profile::libraryVersion(), core.options.transport);
+    // Volby transportu pro toto spojeni: proxy z nastaveni (volba volajiciho ma prednost).
+    transport::TransportOptions transport_options = core.options.transport;
+    if (transport_options.proxy == "auto" && !settings.proxy.empty()) transport_options.proxy = settings.proxy;
+    transport_options.on_proxy = [use = core.proxy_use](const std::string& proxy) {
+        const std::lock_guard<std::mutex> used(use->mutex);
+        use->proxy = proxy;
+    };
+    const Result<connection::Compat> compat = connection::fetchCompat(relay.value(), profile::libraryVersion(), transport_options);
     if (!compat.ok()) return compat.error();
     if (!compat.value().compatible) {
         return makeError(ErrorCode::Unsupported, "relay " + relay.value().display() + " (version " + compat.value().relay_version +
@@ -686,7 +713,7 @@ Status Device::connect() {
     config.client.realm = realm;
     config.client.device_info = core.profile->deviceInfo();
     config.client.account = account;
-    config.transport = core.options.transport;
+    config.transport = transport_options;
     config.reconnect = core.options.reconnect;
     config.thread_hook = core.options.thread_hook;
     Result<std::unique_ptr<connection::ControlConnection>> opened = connection::ControlConnection::open(std::move(config));

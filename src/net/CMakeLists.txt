@@ -4,13 +4,14 @@ if(ITHACA_LIB_WITH_APSSH)
     add_library(ithaca_net STATIC
         punch.cpp
         route.cpp
-        socket.cpp)
+        socket.cpp
+        system_proxy.cpp)
     add_library(ithaca::net ALIAS ithaca_net)
 
     ithaca_target_defaults(ithaca_net)
     target_compile_features(ithaca_net PUBLIC cxx_std_20)
     target_link_libraries(ithaca_net PUBLIC ithaca::core)
     if(WIN32)
-        target_link_libraries(ithaca_net PUBLIC ws2_32 iphlpapi)
+        target_link_libraries(ithaca_net PUBLIC ws2_32 iphlpapi winhttp)
     endif()
 endif()

@@ -81,7 +81,14 @@ flowchart LR
         n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c26
         n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c26
         n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c26
+        n_src_apssh_transport_proxy_auth_cpp["proxy_auth.cpp"]:::c26
+        n_src_apssh_transport_proxy_auth_h["proxy_auth.h"]:::c26
+        n_src_apssh_transport_proxy_tunnel_cpp["proxy_tunnel.cpp"]:::c26
+        n_src_apssh_transport_proxy_tunnel_h["proxy_tunnel.h"]:::c26
         n_src_apssh_transport_secure_socket_cpp["secure_socket.cpp"]:::c26
+    end
+    subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
+        n_tests_apssh_transport_test_proxy_tunnel_cpp["test_proxy_tunnel.cpp"]:::c27
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c28
@@ -164,12 +171,15 @@ flowchart LR
         n_include_ithaca_net_punch_h["punch.h"]:::c54
         n_include_ithaca_net_route_h["route.h"]:::c54
         n_include_ithaca_net_socket_h["socket.h"]:::c54
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c54
         n_src_net_punch_cpp["punch.cpp"]:::c54
         n_src_net_route_cpp["route.cpp"]:::c54
+        n_src_net_system_proxy_cpp["system_proxy.cpp"]:::c54
     end
     subgraph n_sg_net_tests["net-tests"]
         n_tests_net_test_punch_cpp["test_punch.cpp"]:::c55
         n_tests_net_test_route_cpp["test_route.cpp"]:::c55
+        n_tests_net_test_system_proxy_cpp["test_system_proxy.cpp"]:::c55
     end
     subgraph n_sg_osauth["osauth"]
         n_include_ithaca_osauth_password_verifier_h["password_verifier.h"]:::c59
@@ -295,6 +305,7 @@ flowchart LR
     n_include_ithaca_net_punch_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_route_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_socket_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_net_system_proxy_h --> n_include_ithaca_core_result_h
     n_include_ithaca_osauth_password_verifier_h --> n_include_ithaca_core_result_h
     n_include_ithaca_process_process_h --> n_include_ithaca_core_result_h
     n_include_ithaca_process_pty_process_h --> n_include_ithaca_core_result_h
@@ -321,6 +332,10 @@ flowchart LR
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_core_version_h
     n_src_apssh_secure_channel_support_h --> n_include_ithaca_core_result_h
     n_src_apssh_ssh_bridge_h --> n_include_ithaca_core_result_h
+    n_src_apssh_transport_proxy_auth_cpp --> n_include_ithaca_core_result_h
+    n_src_apssh_transport_proxy_auth_h --> n_include_ithaca_core_result_h
+    n_src_apssh_transport_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
+    n_src_apssh_transport_proxy_tunnel_h --> n_include_ithaca_core_result_h
     n_src_apssh_transport_secure_socket_cpp --> n_include_ithaca_core_version_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
@@ -328,9 +343,11 @@ flowchart LR
     n_src_crypto_tls_internal_h --> n_include_ithaca_core_result_h
     n_src_net_punch_cpp --> n_include_ithaca_core_result_h
     n_src_net_route_cpp --> n_include_ithaca_core_result_h
+    n_src_net_system_proxy_cpp --> n_include_ithaca_core_result_h
     n_src_process_pty_posix_cpp --> n_include_ithaca_core_result_h
     n_src_process_pty_win_cpp --> n_include_ithaca_core_result_h
     n_src_render_gl_scene_h --> n_include_ithaca_core_result_h
+    n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_fixture_set_h --> n_include_ithaca_core_result_h
     n_tests_cmake_consumer_main_cpp --> n_include_ithaca_core_version_h
@@ -354,6 +371,7 @@ flowchart LR
     n_tests_log_example_log_cpp --> n_include_ithaca_core_result_h
     n_tests_net_test_punch_cpp --> n_include_ithaca_core_result_h
     n_tests_net_test_route_cpp --> n_include_ithaca_core_result_h
+    n_tests_net_test_system_proxy_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_process_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_process_job_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_pty_cpp --> n_include_ithaca_core_result_h

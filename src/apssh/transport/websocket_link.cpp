@@ -344,7 +344,10 @@ LinkOpenResult openWebSocketLink(const RelayAddress& relay, std::string_view pat
     const Result<HttpHead> head = parseHttpHead(std::string_view(raw).substr(0, head_end));
     if (!head.ok()) return failed(ConnectFailure::WebSocket, head.error());
     const Status checked = checkWebSocketResponse(head.value(), key);
-    if (!checked.ok()) return failed(ConnectFailure::WebSocket, checked);
+    if (!checked.ok()) {
+        if (socket.proxy().empty()) return failed(ConnectFailure::WebSocket, checked);
+        return failed(ConnectFailure::Proxy, makeError(checked.code, "the proxy " + socket.proxy() + " did not let the WebSocket through: " + checked.message));
+    }
 
     // Bajty za hlavickou uz jsou ramce WebSocketu.
     const std::string_view early = std::string_view(raw).substr(head_end + 4);

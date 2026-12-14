@@ -15,7 +15,7 @@ ERROR_CODES = [
 ENUMS = {
     "error_code": ERROR_CODES,
     "outcome": ["ok", "email_failed"] + ERROR_CODES,
-    "connect_failure": ["dns", "tcp", "tls", "certificate", "websocket", "timeout"],
+    "connect_failure": ["dns", "tcp", "tls", "certificate", "websocket", "timeout", "proxy"],
     "close_reason": [
         "local", "peer", "network", "keepalive_timeout", "bye_shutdown", "bye_replaced", "bye_revoked",
         "bye_invalid", "bye_expired", "decrypt_failed", "protocol_error", "token_invalid", "pair_timeout",

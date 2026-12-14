@@ -82,6 +82,7 @@ struct Settings {
     std::string          realm = kDefaultRealm;
     std::string          log_level = "info";
     std::string          language = "en";                                  // jazyk textu pro uzivatele: "en" | "cs"
+    std::string          proxy = "auto";                                   // HTTP proxy k relay: auto | none | http://[uzivatel@]host:port
 };
 
 // Pripnuty klic sluzby relay.
@@ -125,7 +126,7 @@ public:
     // ---- Nastaveni (apssh.json) ----
     Settings settings() const;
     // Zapise jeden klic nastaveni: "name", "device_class" (computer | phone), "role" (client |
-    // server | both), "relay", "realm", "log.level", "language" (en | cs). Chyba: InvalidArgument (neznamy klic nebo
+    // server | both), "relay", "realm", "log.level", "language" (en | cs), "proxy" (tvar overuje zarizeni). Chyba: InvalidArgument (neznamy klic nebo
     // neplatna hodnota; relay a realm registrovaneho profilu menit nejde), Io.
     Status   setSetting(std::string_view key, std::string_view value);
 

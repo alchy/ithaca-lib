@@ -30,8 +30,8 @@ flowchart LR
     n_apssh_secure_tests["<b>apssh_secure-tests</b><br/>8 souboru"]:::c23
     n_apssh_ssh["<b>apssh_ssh</b><br/>18 souboru"]:::c24
     n_apssh_ssh_tests["<b>apssh_ssh-tests</b><br/>6 souboru"]:::c25
-    n_apssh_transport["<b>apssh_transport</b><br/>16 souboru"]:::c26
-    n_apssh_transport_tests["<b>apssh_transport-tests</b><br/>5 souboru"]:::c27
+    n_apssh_transport["<b>apssh_transport</b><br/>20 souboru"]:::c26
+    n_apssh_transport_tests["<b>apssh_transport-tests</b><br/>6 souboru"]:::c27
     n_artifact["<b>artifact</b><br/>8 souboru"]:::c28
     n_artifact_python["<b>artifact-python</b><br/>11 souboru"]:::c29
     n_artifact_python_tests["<b>artifact-python-tests</b><br/>12 souboru"]:::c30
@@ -58,8 +58,8 @@ flowchart LR
     n_midi_tests["<b>midi-tests</b><br/>3 souboru"]:::c51
     n_midi_port["<b>midi_port</b><br/>6 souboru"]:::c52
     n_midi_port_tests["<b>midi_port-tests</b><br/>3 souboru"]:::c53
-    n_net["<b>net</b><br/>6 souboru"]:::c54
-    n_net_tests["<b>net-tests</b><br/>4 souboru"]:::c55
+    n_net["<b>net</b><br/>8 souboru"]:::c54
+    n_net_tests["<b>net-tests</b><br/>5 souboru"]:::c55
     n_orchestrator["<b>orchestrator</b><br/>3 souboru"]:::c56
     n_orchestrator_gui["<b>orchestrator/gui</b><br/>1 souboru"]:::c57
     n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c58
@@ -148,7 +148,7 @@ flowchart LR
     n_apssh_device -->|4| n_core
     n_apssh_device -->|1| n_crypto
     n_apssh_device -->|2| n_log
-    n_apssh_device -->|4| n_net
+    n_apssh_device -->|5| n_net
     n_apssh_device_tests -->|1| n_apssh_codec
     n_apssh_device_tests -->|2| n_apssh_device
     n_apssh_events -->|1| n_apssh_codec
@@ -214,10 +214,12 @@ flowchart LR
     n_apssh_ssh -->|1| n_util
     n_apssh_ssh_tests -->|12| n_apssh_ssh
     n_apssh_ssh_tests -->|2| n_osauth
-    n_apssh_transport -->|6| n_core
+    n_apssh_transport -->|10| n_core
     n_apssh_transport -->|4| n_crypto
-    n_apssh_transport -->|3| n_net
+    n_apssh_transport -->|8| n_net
     n_apssh_transport_tests -->|6| n_apssh_transport
+    n_apssh_transport_tests -->|1| n_core
+    n_apssh_transport_tests -->|2| n_net
     n_artifact -->|3| n_core
     n_artifact -->|7| n_io
     n_artifact -->|1| n_log
@@ -290,9 +292,9 @@ flowchart LR
     n_midi_tests -->|4| n_midi
     n_midi_tests -->|6| n_midi_port
     n_midi_port_tests -->|10| n_midi_port
-    n_net -->|5| n_core
-    n_net_tests -->|2| n_core
-    n_net_tests -->|4| n_net
+    n_net -->|7| n_core
+    n_net_tests -->|3| n_core
+    n_net_tests -->|5| n_net
     n_orchestrator_tests -->|1| n_orchestrator
     n_osauth -->|1| n_core
     n_osauth -->|1| n_crypto
@@ -483,8 +485,8 @@ flowchart LR
 | `apssh_secure-tests` | 8 | [apssh_secure-tests.md](apssh_secure-tests.md) |
 | `apssh_ssh` | 18 | [apssh_ssh.md](apssh_ssh.md) |
 | `apssh_ssh-tests` | 6 | [apssh_ssh-tests.md](apssh_ssh-tests.md) |
-| `apssh_transport` | 16 | [apssh_transport.md](apssh_transport.md) |
-| `apssh_transport-tests` | 5 | [apssh_transport-tests.md](apssh_transport-tests.md) |
+| `apssh_transport` | 20 | [apssh_transport.md](apssh_transport.md) |
+| `apssh_transport-tests` | 6 | [apssh_transport-tests.md](apssh_transport-tests.md) |
 | `artifact` | 8 | [artifact.md](artifact.md) |
 | `artifact-python` | 11 | [artifact-python.md](artifact-python.md) |
 | `artifact-python-tests` | 12 | [artifact-python-tests.md](artifact-python-tests.md) |
@@ -511,8 +513,8 @@ flowchart LR
 | `midi-tests` | 3 | [midi-tests.md](midi-tests.md) |
 | `midi_port` | 6 | [midi_port.md](midi_port.md) |
 | `midi_port-tests` | 3 | [midi_port-tests.md](midi_port-tests.md) |
-| `net` | 6 | [net.md](net.md) |
-| `net-tests` | 4 | [net-tests.md](net-tests.md) |
+| `net` | 8 | [net.md](net.md) |
+| `net-tests` | 5 | [net-tests.md](net-tests.md) |
 | `orchestrator` | 3 | [orchestrator.md](orchestrator.md) |
 | `orchestrator/gui` | 1 | [orchestrator-gui.md](orchestrator-gui.md) |
 | `orchestrator/tests` | 1 | [orchestrator-tests.md](orchestrator-tests.md) |

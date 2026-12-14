@@ -42,6 +42,7 @@ enum class ConnectFailure : uint8_t {
     Certificate,   // certifikat serveru neprosel overenim
     WebSocket,     // odpoved HTTP neni platny prechod na WebSocket (i jiny stav nez 101)
     Timeout,       // vyprsela mez otevreni
+    Proxy,         // HTTP proxy nedostupna, odmitla nebo chce udaje, ktere nemame
 };
 // "dns", "tcp", "tls", "certificate", "websocket", "timeout"; pro None prazdny text. RT-SAFE.
 const char* connectFailureName(ConnectFailure failure) noexcept;

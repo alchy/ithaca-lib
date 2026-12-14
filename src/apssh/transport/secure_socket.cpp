@@ -1,10 +1,13 @@
 // @component apssh_transport
 // @purpose   Implementace SecureSocket: spojeni TCP, handshake TLS s mezi, prevod chyb na duvod selhani spojeni.
-// @depends   core
+// @depends   core, net
 // @thread    any
 #include "secure_socket.h"
 
+#include "proxy_tunnel.h"
+
 #include <ithaca/core/version.h>
+#include <ithaca/net/system_proxy.h>
 
 #include <algorithm>
 #include <utility>
@@ -58,21 +61,60 @@ crypto::StreamResult SecureSocket::receive(std::span<uint8_t> buffer) { return s
 SecureSocket::OpenResult SecureSocket::open(const RelayAddress& address, const TransportOptions& options,
                                             SteadyClock::time_point deadline, net::Waker* cancel) {
     OpenResult result;
-    net::ConnectOptions connect;
-    connect.timeout_ms = std::max(1, std::min(options.connect_timeout_ms, millisecondsUntil(deadline)));
-    Result<net::TcpSocket> connected = net::TcpSocket::connect(address.host, address.port, connect, cancel);
-    if (!connected.ok()) {
-        result.error = connected.error();
-        switch (connected.error().code) {
-            case ErrorCode::NotFound:  result.failure = ConnectFailure::Dns; break;
+    const auto failureOf = [](const Error& error) {
+        switch (error.code) {
+            case ErrorCode::NotFound:  return ConnectFailure::Dns;
             case ErrorCode::Timeout:
-            case ErrorCode::Cancelled: result.failure = ConnectFailure::Timeout; break;
-            default:                   result.failure = ConnectFailure::Tcp; break;
+            case ErrorCode::Cancelled: return ConnectFailure::Timeout;
+            default:                   return ConnectFailure::Tcp;
         }
+    };
+    const Result<std::vector<net::ProxyStep>> steps = net::proxySteps(
+        address.host, address.port, options.proxy, std::max(1, std::min(options.connect_timeout_ms, millisecondsUntil(deadline))), cancel);
+    if (!steps.ok()) {
+        result.failure = ConnectFailure::Proxy;
+        result.error = steps.error();
         return result;
     }
+    net::TcpSocket socket;
+    std::string    via;
+    for (const net::ProxyStep& step : steps.value()) {
+        if (step.direct) {
+            net::ConnectOptions connect;
+            connect.timeout_ms = std::max(1, std::min(options.connect_timeout_ms, millisecondsUntil(deadline)));
+            Result<net::TcpSocket> connected = net::TcpSocket::connect(address.host, address.port, connect, cancel);
+            if (connected.ok()) {
+                socket = connected.take();
+                break;
+            }
+            result.error = connected.error();
+            result.failure = failureOf(connected.error());
+        } else {
+            TunnelTarget target{address.host, address.port, userAgentOf(options), options.proxy_password};
+            bool reached = false;
+            Result<net::TcpSocket> tunnel =
+                openProxyTunnel(step, target, deadline, options.connect_timeout_ms, cancel, reached);
+            if (tunnel.ok()) {
+                socket = tunnel.take();
+                via = step.text();
+                break;
+            }
+            result.error = makeError(tunnel.error().code, "proxy " + step.text() + ": " + tunnel.error().message);
+            result.failure = tunnel.error().code == ErrorCode::Cancelled ? ConnectFailure::Timeout : ConnectFailure::Proxy;
+            if (reached) break;   // dalsi polozka seznamu jen po selhani jmena nebo TCP
+        }
+        if (result.failure == ConnectFailure::Timeout && millisecondsUntil(deadline) == 0) break;
+    }
+    if (!socket.isOpen()) {
+        net::forgetProxies();   // pristi pokus zjisti nastaveni znovu
+        return result;
+    }
+    result.failure = ConnectFailure::None;
+    result.error = Error{};
+    if (options.on_proxy) options.on_proxy(via);
     std::unique_ptr<SecureSocket> secure(new SecureSocket());
-    secure->socket_ = connected.take();
+    secure->socket_ = std::move(socket);
+    secure->proxy_ = via;
 
     crypto::TlsClient::Config config;
     config.server_name = address.host;
@@ -141,7 +183,7 @@ void SecureSocket::shutdown() noexcept {
 }
 
 std::string SecureSocket::description() const {
-    std::string text = socket_.peerAddress();
+    std::string text = proxy_.empty() ? socket_.peerAddress() : "via proxy " + proxy_;
     const std::string version = tls_ != nullptr ? tls_->protocolVersion() : std::string();
     if (!version.empty()) text += ", " + version;
     return text;

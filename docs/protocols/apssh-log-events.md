@@ -259,7 +259,7 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 |---|---|
 | error_code | `version_incompatible` · `realm_unknown` · `realm_full` · `realm_locked` · `bad_code` · `throttled` · `expired` · `peer_offline` · `already_resolved` · `stale_list` · `not_allowed` · `invalid` · `unknown_type` · `unavailable` |
 | outcome | `ok` · `email_failed` · `version_incompatible` · `realm_unknown` · `realm_full` · `realm_locked` · `bad_code` · `throttled` · `expired` · `peer_offline` · `already_resolved` · `stale_list` · `not_allowed` · `invalid` · `unknown_type` · `unavailable` |
-| connect_failure | `dns` · `tcp` · `tls` · `certificate` · `websocket` · `timeout` |
+| connect_failure | `dns` · `tcp` · `tls` · `certificate` · `websocket` · `timeout` · `proxy` |
 | close_reason | `local` · `peer` · `network` · `keepalive_timeout` · `bye_shutdown` · `bye_replaced` · `bye_revoked` · `bye_invalid` · `bye_expired` · `decrypt_failed` · `protocol_error` · `token_invalid` · `pair_timeout` |
 | handshake_role | `init` · `resp` |
 | handshake_failure | `message_length` · `decrypt_failed` · `auth_frame_invalid` · `peer_is_self` · `peer_mismatch` · `signature_invalid` · `version_mismatch` · `peer_unknown` · `list_fork` · `list_rejected` · `list_state_invalid` · `closed` · `timeout` |
