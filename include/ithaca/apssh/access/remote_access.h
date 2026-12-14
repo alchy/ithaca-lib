@@ -86,6 +86,8 @@ public:
     AccessService& operator=(const AccessService&) = delete;
 
     Info info() const;
+    // Zapne / vypne spousteni prikazu. Vypnuti odvola vsechna povoleni (jako revokeAll) a zavre
+    // bezici relace - po novem zapnuti chce cil od kazdeho zarizeni znovu heslo.
     void setAllowExec(bool allow);
 
     // Prevezme prijatou relaci (Device::acceptIncoming) a obslouzi ji ve vlastnim vlakne.

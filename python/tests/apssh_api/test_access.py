@@ -221,6 +221,32 @@ class AccessFlow(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual((pc.sessions(), mac.sessions()), ([], []))
         self.assertEqual(service.info().connections, 0)
+
+        # Vypnuti spousteni ukonci i to, co uz bezi: povoleni zmizi a bezici prikaz skonci.
+        self.assertEqual(len(service.grants()), 1)
+        outcome = {}
+
+        def long_command():
+            try:
+                outcome["done"] = mac.exec(pc_id, "sleep 30")
+            except apssh.ApsshError as error:
+                outcome["error"] = error
+
+        runner = threading.Thread(target=long_command, daemon=True)
+        runner.start()
+        wait_until(lambda: service.info().connections > 0, "the long command runs on the target")
+        time.sleep(0.5)
+        started = time.monotonic()
+        service.set_allow_exec(False)
+        runner.join(20)
+        self.assertFalse(runner.is_alive())
+        self.assertLess(time.monotonic() - started, 15)
+        self.assertNotEqual(getattr(outcome.get("done"), "exit_status", None), 0)
+        self.assertEqual(service.grants(), [])
+        self.assertEqual(self.reason(lambda: mac.exec(pc_id, COMMAND)), ("Unsupported", "policy_denied"))
+        # Po novem zapnuti chce cil zase heslo.
+        service.set_allow_exec(True)
+        self.assertEqual(self.reason(lambda: mac.exec(pc_id, COMMAND)), ("VerificationFailed", "password_required"))
         # Spatne argumenty.
         self.assertEqual(self.reason(lambda: mac.exec(pc_id, ""))[0], "InvalidArgument")
         self.assertEqual(self.reason(lambda: mac.exec(pc_id[:8], COMMAND))[0], "InvalidArgument")

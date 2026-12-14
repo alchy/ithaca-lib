@@ -65,7 +65,8 @@ SSH dělá knihovna **libssh** (LGPL-2.1) – viz [third_party.md](third_party.m
 | `HostKey::generate()` / `fromPrivateText()` | nový klíč / klíč z uloženého textu (formát OpenSSH, drží se v `SecretBytes`) |
 | `AccessControl::hasGrant / grant / revoke / revokeAll / grants` | povolení volajících zařízení – **jen v paměti** |
 | `AccessControl::recordFailure / recordSuccess / blockedUntil / attemptsLeft` | pokusy dvojice zařízení × účet; čas se předává (žádné hodiny uvnitř) |
-| `AccessControl::exportState / importState / setChangeHandler` | stav pokusů jako JSON (`{"version":1,"entries":[…]}`), aby blokace přežila restart |
+| `AccessControl::beginVerification / endVerification` | ověření hesla dvojice jedno po druhém: čeká (nejdéle `wait_ms`), dokud běží jiné ověření téže dvojice, pak zkontroluje blokaci; po `started` = `true` volat `endVerification`. Server SSH je volá kolem `PasswordVerifier::verify` a započtení výsledku, takže souběžná spojení téže dvojice limit pokusů neobejdou |
+| `AccessControl::exportState / importState / setChangeHandler` | stav pokusů jako JSON (`{"version":1,"entries":[…]}`), aby blokace přežila restart; bajty jména účtu, které nejsou platné UTF-8, se ve vývozu nahradí (U+FFFD) |
 | `ServerConfig` | klíč hostitele, `AccessControl`, `PasswordVerifier`, `allow_exec` (**výchozí `false`**), `CommandRunner`, volající zařízení a id relace do logu, účet, meze, hodiny |
 | `serveConnection()` | obslouží jedno spojení: úvodní výměna → SSH → přihlášení → kanály; vrací `ServerReport` |
 | `ClientConfig::password` | zpětné volání, které knihovna zavolá, **jen když cíl heslo chce**; vrací `SecretBytes` nebo `nullopt` (zrušeno) |
@@ -78,12 +79,18 @@ SSH dělá knihovna **libssh** (LGPL-2.1) – viz [third_party.md](third_party.m
 1. Bez `allow_exec` cíl odmítne už úvodní výměnu (klient dostane `policy_denied`).
 2. Metoda `none`: má-li zařízení povolení, je přihlášeno (`ssh_authenticated`, metoda `grant`).
 3. Jinak `keyboard-interactive`: je-li dvojice blokovaná, cíl heslo **neověřuje** a pošle
-   `apssh:blocked:<s>`. Jinak jedna výzva, ověření portem `PasswordVerifier`:
+   `apssh:blocked:<s>`. Jinak jedna výzva, ověření portem `PasswordVerifier` (souběžná spojení téže
+   dvojice se ověřují jedno po druhém a čekající vidí blokaci od předchozího):
    - přijato → povolení pro zařízení (`access_granted`), počítadlo se nuluje;
    - odmítnuto → pokus se počítá, odpověď se zdrží o `failure_delay_ms` (1 s), při třetím pokusu
-     blokace (`access_blocked`);
+     blokace (`access_blocked`); důvod ověřovače `account_locked`, `password_expired` nebo
+     `account_restricted` jde do logu a volajícímu (`apssh:account:<důvod>`) – neplatí, je-li
+     zároveň blokace;
    - nedostupné → není to pokus, klient dostane `verifier_unavailable`.
 4. Šest neúspěšných žádostí o přihlášení nebo 120 s bez přihlášení spojení ukončí.
+5. Přihlášené spojení, na kterém `idle_timeout_ms` (60 s) neběží žádný příkaz – bez kanálu, nebo
+   s otevřeným kanálem bez `exec` (odmítnuté žádosti `pty-req`, `shell`, … mez neobnovují) –
+   cíl ukončí (`ServerReport::status` = `Timeout`).
 
 Heslo žije v paměti cíle jen po dobu ověření (`SecretBytes`), u klienta jen od zpětného volání po
 odeslání. Do logu jde, **že** se ověřovalo a jak to dopadlo – nikdy heslo, příkaz ani výstup.
@@ -98,6 +105,7 @@ odeslání. Do logu jde, **že** se ověřovalo a jak to dopadlo – nikdy heslo
 | `VerificationFailed` | `host_key_mismatch` | SSH se prokázalo jiným klíčem než úvodní výměna |
 | `VerificationFailed` | `password_required` | cíl chce heslo a žádné není (nebo uživatel zadání zrušil) |
 | `VerificationFailed` | `bad_password` | heslo cíl odmítl |
+| `VerificationFailed` | `account_locked` / `password_expired` / `account_restricted` | systém cíle účet odmítl z jiného důvodu než špatné heslo (zamčený účet, vypršelé heslo, omezení přihlášení); pokus se počítá |
 | `Busy` | `blocked:<sekund>` | příliš mnoho špatných hesel |
 | `Format` | | protějšek nemluví úvodní výměnou |
 | `Timeout` | | mez kroku nebo příkazu (`exec` pak spojení zavře a cíl příkaz ukončí) |

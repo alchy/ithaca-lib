@@ -214,8 +214,13 @@ AccessService::Info AccessService::info() const {
 }
 
 void AccessService::setAllowExec(bool allow) {
-    const std::lock_guard<std::mutex> lock(impl_->mutex);
-    impl_->allow_exec = allow;
+    {
+        const std::lock_guard<std::mutex> lock(impl_->mutex);
+        impl_->allow_exec = allow;
+    }
+    // Vypnuti plati i pro to, co uz bezi: povoleni zmizi (po novem zapnuti chce cil heslo) a
+    // otevrena spojeni se zavrou - jinak by bezici relace SSH pokracovala s puvodnim `allow`.
+    if (!allow) (void)revokeAll();
 }
 
 Status AccessService::serve(std::unique_ptr<device::Session> session) {

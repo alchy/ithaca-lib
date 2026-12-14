@@ -24,6 +24,15 @@ using events::EventId;
 using events::Field;
 using Clock = std::chrono::steady_clock;
 
+// Duvod odmitnuti hesla pro log a volajiciho (vycet ssh_failure). Kody overovace, ktere nejsou
+// "spatne heslo" a ktere ma volajici znat, projdou; vse ostatni je bad_password.
+const char* rejectionReason(const std::string& reason) noexcept {
+    for (const char* known : {"account_locked", "password_expired", "account_restricted"}) {
+        if (reason == known) return known;
+    }
+    return "bad_password";
+}
+
 uint64_t systemClockMs() {
     return static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count());
@@ -109,6 +118,25 @@ struct Connection {
             deny(message);
             return;
         }
+        // Overeni a zapocteni vysledku je pro dvojici jeden krok: soubezna spojeni teze dvojice cekaji,
+        // a az prijdou na radu, vidi blokaci od predchozich spatnych hesel.
+        const AccessControl::VerificationSlot slot =
+            config.access->beginVerification(config.peer_device_id, config.account, now(), config.handshake_timeout_ms);
+        if (!slot.started) {
+            if (slot.blocked_until_ms != 0) {
+                const uint64_t time = now();
+                log(EventId::SshAuthenticationFailed, {sessionField(), peerField(), Field::text("blocked"), Field::integer(0)});
+                banner("apssh:blocked:" + std::to_string((slot.blocked_until_ms > time ? slot.blocked_until_ms - time + 999 : 999) / 1000));
+            }
+            deny(message);
+            return;
+        }
+        struct SlotGuard {
+            AccessControl&          access;
+            const secure::DeviceId& device_id;
+            const std::string&      account;
+            ~SlotGuard() { access.endVerification(device_id, account); }
+        } const guard{*config.access, config.peer_device_id, config.account};
         const char* answer = ssh_userauth_kbdint_getanswer(session, 0);
         const size_t answer_size = answer != nullptr ? std::strlen(answer) : 0;
         // Heslo zije v nasi pameti jen po dobu overeni; kopii v libssh nuluje libssh pri uvolneni odpovedi.
@@ -136,12 +164,17 @@ struct Connection {
             deny(message);
             return;
         }
+        // Odmitnuti se pocita jako pokus (i zamceny nebo omezeny ucet: heslo mohlo byt spatne). Duvod
+        // od overovace jde do logu a volajicimu, aby "ucet je zamceny" nevypadal jako preklep.
+        const char* const why = rejectionReason(verified.reason);
         const AccessControl::FailureResult failure = config.access->recordFailure(config.peer_device_id, config.account, time);
         log(EventId::SshAuthenticationFailed,
-            {sessionField(), peerField(), Field::text("bad_password"), Field::integer(static_cast<uint64_t>(failure.attempts_left))});
+            {sessionField(), peerField(), Field::text(why), Field::integer(static_cast<uint64_t>(failure.attempts_left))});
         if (failure.blocked_until_ms != 0) {
             log(EventId::AccessBlocked, {peerField(), Field::integer(failure.blocked_until_ms / 1000)});
             banner("apssh:blocked:" + std::to_string((failure.blocked_until_ms - time + 999) / 1000));
+        } else if (std::strcmp(why, "bad_password") != 0) {
+            banner(std::string("apssh:account:") + why);
         }
         pause(config.failure_delay_ms);
         deny(message);
@@ -262,7 +295,9 @@ struct Connection {
             if (message == nullptr) {
                 if (!connected()) break;   // volajici odesel
                 if (channel != nullptr && ssh_channel_is_closed(channel) != 0) closeChannel();
-                if (channel == nullptr && Clock::now() - idle_since >= std::chrono::milliseconds(config.idle_timeout_ms)) {
+                // Mez plati i pro otevreny kanal bez prikazu: odmitnute zadosti (pty, shell, env, ...)
+                // ji neobnovuji, takze kanal, na kterem nic nebezi, nedrzi vlakno a misto sluzby navzdy.
+                if (Clock::now() - idle_since >= std::chrono::milliseconds(config.idle_timeout_ms)) {
                     result = makeError(ErrorCode::Timeout, "the connection was idle");
                     break;
                 }
@@ -274,6 +309,7 @@ struct Connection {
                 channel = ssh_message_channel_request_open_reply_accept(message);
                 if (channel != nullptr) {
                     number = next_channel++;
+                    idle_since = Clock::now();
                     log(EventId::ChannelOpened, {sessionField(), Field::integer(number), Field::text("session")});
                 }
             } else if (type == SSH_REQUEST_CHANNEL && subtype == SSH_CHANNEL_REQUEST_EXEC && channel != nullptr) {

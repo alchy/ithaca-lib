@@ -62,7 +62,7 @@ struct ServerConfig {
 
     int handshake_timeout_ms = 30000;     // uvodni vymena a jednotlive kroky SSH
     int authentication_timeout_ms = 120000;   // od zacatku SSH po prihlaseni (cas na zadani hesla)
-    int idle_timeout_ms = 60000;          // prihlasene spojeni bez kanalu
+    int idle_timeout_ms = 60000;          // prihlasene spojeni bez prikazu (bez kanalu, nebo s kanalem bez exec)
     int failure_delay_ms = 1000;          // zdrzeni odpovedi po spatnem hesle
     int max_failed_requests = 6;          // tolik neuspesnych zadosti o prihlaseni ukonci spojeni
 

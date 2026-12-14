@@ -196,7 +196,10 @@
       "bad_password",
       "blocked",
       "policy_denied",
-      "cancelled"
+      "cancelled",
+      "account_locked",
+      "password_expired",
+      "account_restricted"
     ],
     "access_end": [
       "caller_request",

@@ -8,8 +8,9 @@ flowchart LR
     subgraph n_sg_apssh_ssh_tests["apssh_ssh-tests"]
         n_tests_apssh_ssh_example_apssh_ssh_cpp["<b>example_apssh_ssh.cpp</b>"]:::c25
         n_tests_apssh_ssh_ssh_test_util_h["<b>ssh_test_util.h</b><br/>secretOf()<br/>ithaca::crypto::SecretBytes()<br/>patternBytes()<br/>data()<br/>FakeRunner<br/>start()<br/>Running<br/>Target<br/>… +7"]:::c25
-        n_tests_apssh_ssh_test_access_control_cpp["<b>test_access_control.cpp</b><br/>deviceId()<br/>text()"]:::c25
+        n_tests_apssh_ssh_test_access_control_cpp["<b>test_access_control.cpp</b><br/>deviceId()<br/>text()<br/>access()"]:::c25
         n_tests_apssh_ssh_test_exec_cpp["<b>test_exec.cpp</b><br/>countOf()<br/>link()<br/>KeySwappingStream<br/>receive()<br/>stream()"]:::c25
+        n_tests_apssh_ssh_test_server_limits_cpp["<b>test_server_limits.cpp</b><br/>RejectingVerifier<br/>verify()<br/>slow()<br/>results()<br/>link()<br/>hello()<br/>reader()"]:::c25
     end
     subgraph n_sg_apssh_ssh["apssh_ssh"]
         n_include_ithaca_apssh_ssh_access_control_h["access_control.h"]:::c24
@@ -38,6 +39,7 @@ flowchart LR
     n_tests_apssh_ssh_ssh_test_util_h --> n_include_ithaca_osauth_test_password_verifier_h
     n_tests_apssh_ssh_test_access_control_cpp --> n_tests_apssh_ssh_ssh_test_util_h
     n_tests_apssh_ssh_test_exec_cpp --> n_tests_apssh_ssh_ssh_test_util_h
+    n_tests_apssh_ssh_test_server_limits_cpp --> n_tests_apssh_ssh_ssh_test_util_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -129,5 +131,6 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/apssh/ssh/example_apssh_ssh.cpp` | Prekladany priklad ze stranky docs/api/apssh_ssh.md: server a klient SSH nad parem proudu v pameti, heslo overuje testovaci overovac, prikaz vykona shell uctu. | apssh_ssh, osauth | – | – |
 | `tests/apssh/ssh/ssh_test_util.h` | Pomucky testu SSH nad proudem: falesny spoustec prikazu, server ve vlakne nad parem proudu v pameti, hesla jako SecretBytes. | apssh_ssh, osauth | – | `secretOf()`, `ithaca::crypto::SecretBytes()`, `patternBytes()`, `data()`, `FakeRunner`, `start()`, `Running`, `Target`, `config()`, `Link`, `Link()`, `finish()`, `waitServer()`, `callerConfig()`, `eventNames()` |
-| `tests/apssh/ssh/test_access_control.cpp` | Test povoleni pristupu a pocitani spatnych hesel: blokace po trech pokusech, vyprseni, vyvoz a nacteni stavu, klic hostitele, par proudu v pameti. | – | – | `deviceId()`, `text()` |
+| `tests/apssh/ssh/test_access_control.cpp` | Test povoleni pristupu a pocitani spatnych hesel: blokace po trech pokusech, vyprseni, vyvoz a nacteni stavu (i ucet, ktery neni UTF-8), overovani dvojice jedno po druhem, klic hostitele, par proudu v pameti. | – | – | `deviceId()`, `text()`, `access()` |
 | `tests/apssh/ssh/test_exec.cpp` | Test SSH nad proudem v pameti: klic hostitele bez TOFU, heslo jen poprve a pak povoleni, spatna hesla a blokace, exec se stdout / stderr / kodem, zruseni povoleni, log. | – | – | `countOf()`, `link()`, `KeySwappingStream`, `receive()`, `stream()` |
+| `tests/apssh/ssh/test_server_limits.cpp` | Test mezi serveru SSH: soubezna spatna hesla teze dvojice nepreskoci limit pokusu, duvod odmitnuti od overovace (zamceny ucet) dojde volajicimu a do logu, otevreny kanal bez prikazu skonci po mezi necinnosti. | – | – | `RejectingVerifier`, `verify()`, `slow()`, `results()`, `link()`, `hello()`, `reader()` |

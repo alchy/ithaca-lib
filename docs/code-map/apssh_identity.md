@@ -23,6 +23,7 @@ flowchart LR
         n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c10
         n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c10
         n_include_ithaca_apssh_control_messages_h["messages.h"]:::c10
+        n_src_apssh_control_helpers_h["helpers.h"]:::c10
     end
     subgraph n_sg_apssh_control_tests["apssh_control-tests"]
         n_tests_apssh_control_control_test_relay_h["control_test_relay.h"]:::c11
@@ -85,6 +86,7 @@ flowchart LR
     n_include_ithaca_apssh_identity_device_list_keeper_h --> n_include_ithaca_log_log_h
     n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_src_apssh_c_api_apssh_c_device_cpp --> n_include_ithaca_apssh_identity_device_list_h
+    n_src_apssh_control_helpers_h --> n_include_ithaca_apssh_identity_device_list_h
     n_src_apssh_device_device_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_codec_cbor_h
     n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_codec_text_h

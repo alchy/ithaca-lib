@@ -1,11 +1,14 @@
 // @component apssh_ssh-tests
-// @purpose   Test povoleni pristupu a pocitani spatnych hesel: blokace po trech pokusech, vyprseni, vyvoz a nacteni stavu, klic hostitele, par proudu v pameti.
+// @purpose   Test povoleni pristupu a pocitani spatnych hesel: blokace po trech pokusech, vyprseni, vyvoz a nacteni stavu (i ucet, ktery neni UTF-8), overovani dvojice jedno po druhem, klic hostitele, par proudu v pameti.
 // @depends   -
 #include <doctest.h>
 
 #include "ssh_test_util.h"
 
+#include <atomic>
+#include <chrono>
 #include <string>
+#include <thread>
 
 using namespace ithaca;
 using namespace ithaca::apssh;
@@ -185,4 +188,55 @@ TEST_CASE("byte_stream: par v pameti - data obema smery, konec proudu, zpetny tl
     CHECK(pair.second->receive(1000).closed);
     CHECK(pair.second->send(hello).code == ErrorCode::Io);
     CHECK(pair.first->send(hello).code == ErrorCode::Io);
+}
+
+TEST_CASE("access_control: ucet, ktery neni platne UTF-8, vyvoz stavu neshodi") {
+    ssh::AccessControl access;
+    int                changes = 0;
+    access.setChangeHandler([&] {
+        ++changes;
+        (void)access.exportState(1000);   // jako fasada: uklada stav pri kazde zmene
+    });
+    const std::string account = std::string("u\xff\xfe") + "cet";
+    const secure::DeviceId first = deviceId(1);
+    // Bez nahrazeni neplatnych bajtu hazi nlohmann::json type_error.316 (a vlakno serveru konci std::terminate).
+    CHECK_NOTHROW(access.recordFailure(first, account, 1000));
+    CHECK(changes == 1);
+    const std::string state = access.exportState(1000);
+    CHECK(state.find("\"failures\":1") != std::string::npos);
+    ssh::AccessControl restored;
+    CHECK(restored.importState(state, 1000).ok());
+}
+
+TEST_CASE("access_control: overeni hesla dvojice jedno po druhem - cekajici vidi blokaci od predchoziho") {
+    ssh::AccessControl::Options options;
+    options.max_failures = 1;
+    ssh::AccessControl access(options);
+    const secure::DeviceId first = deviceId(1);
+    const secure::DeviceId second = deviceId(2);
+    const ssh::AccessControl::VerificationSlot own = access.beginVerification(first, "ucet", 1000, 0);
+    REQUIRE(own.started);
+    // Jina dvojice neceka.
+    const ssh::AccessControl::VerificationSlot other = access.beginVerification(second, "ucet", 1000, 0);
+    CHECK(other.started);
+    access.endVerification(second, "ucet");
+    // Tataz dvojice: bez cekani nedostane slot, a neni to blokace.
+    const ssh::AccessControl::VerificationSlot busy = access.beginVerification(first, "ucet", 1000, 0);
+    CHECK_FALSE(busy.started);
+    CHECK(busy.blocked_until_ms == 0);
+
+    std::atomic<bool>                  waiting_done{false};
+    ssh::AccessControl::VerificationSlot waited;
+    std::thread                        waiter([&] {
+        waited = access.beginVerification(first, "ucet", 1000, 10000);
+        waiting_done = true;
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK_FALSE(waiting_done.load());   // ceka na konec prvniho overeni
+    const ssh::AccessControl::FailureResult failure = access.recordFailure(first, "ucet", 1000);
+    CHECK(failure.blocked_until_ms != 0);
+    access.endVerification(first, "ucet");
+    waiter.join();
+    CHECK_FALSE(waited.started);
+    CHECK(waited.blocked_until_ms == failure.blocked_until_ms);
 }

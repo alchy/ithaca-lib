@@ -4,6 +4,8 @@
 // @thread    any
 #include <ithaca/apssh/control/control_server.h>
 
+#include "helpers.h"
+
 #include <ithaca/apssh/secure/auth_frame.h>
 #include <ithaca/apssh/secure/fingerprint.h>
 #include <ithaca/apssh/secure/signatures.h>
@@ -19,6 +21,9 @@ namespace {
 
 using events::EventId;
 using events::Field;
+using detail::byeCloseReason;
+using detail::emptyId;
+using detail::findDevice;
 
 constexpr size_t   kRequestQueueMax = 32;
 constexpr uint32_t kUnavailableRetrySeconds = 5;
@@ -31,19 +36,8 @@ constexpr const char* kStatusNames[] = {
 
 Error badCall(const char* what) { return makeError(ErrorCode::InvalidArgument, std::string("control server: ") + what); }
 
-Field emptyId() { return Field::bytes(std::span<const uint8_t>()); }
 Field idField(const Id16* id) { return id != nullptr ? Field::bytes(*id) : emptyId(); }
 
-CloseReason byeCloseReason(ByeReason reason) noexcept {
-    switch (reason) {
-        case ByeReason::Shutdown: return CloseReason::ByeShutdown;
-        case ByeReason::Replaced: return CloseReason::ByeReplaced;
-        case ByeReason::Revoked:  return CloseReason::ByeRevoked;
-        case ByeReason::Invalid:  return CloseReason::ByeInvalid;
-        case ByeReason::Expired:  return CloseReason::ByeExpired;
-    }
-    return CloseReason::ByeInvalid;
-}
 
 // Kod chyby odpovedi pro stav vysledku (jen stavy, ktere jsou zaroven kodem chyby).
 ProtocolError errorOf(CommandStatus status) noexcept {
@@ -71,12 +65,6 @@ uint32_t retryOf(const CommandResult& result, uint32_t fallback) noexcept {
     return result.retry_after >= 1 && result.retry_after <= kRetryAfterMax ? result.retry_after : fallback;
 }
 
-const identity::DeviceEntry* findDevice(const identity::DeviceList& list, const DeviceId& device_id) noexcept {
-    for (const identity::DeviceEntry& entry : list.devices) {
-        if (entry.device_id == device_id) return &entry;
-    }
-    return nullptr;
-}
 
 bool validAuditLimit(std::string_view limit) noexcept {
     return limit.empty() || limit == "registration_address" || limit == "registration_email" ||

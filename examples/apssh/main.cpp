@@ -301,6 +301,11 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "chyba: zařízení '%s' vzdálené příkazy nepovoluje (na cíli: apssh listen --allow-exec)\n"},
     {"error: the target wants the account password and none was entered\n", "chyba: cíl chce heslo účtu a žádné nebylo zadáno\n"},
     {"error: the password does not match\n", "chyba: heslo nesouhlasí\n"},
+    {"error: the operating system of the target says its account is locked\n", "chyba: systém cíle hlásí, že jeho účet je zamčený\n"},
+    {"error: the password or the account on the target has expired - change it at the target first\n",
+     "chyba: heslo nebo účet na cíli vypršel – nejdřív ho na cíli změňte\n"},
+    {"error: the account on the target may not sign in this way (system policy of the target)\n",
+     "chyba: účet na cíli se takto přihlásit nesmí (pravidla systému cíle)\n"},
     {"error: too many wrong passwords - this device is blocked on the target for %s more s\n",
      "chyba: příliš mnoho špatných hesel – toto zařízení je na cíli blokováno ještě %s s\n"},
     {"error: the target cannot verify the account password (the password verifier of the operating system is missing)\n",
@@ -1273,6 +1278,12 @@ int Program::exec() {
             std::fprintf(stderr, "%s", T("error: the target wants the account password and none was entered\n"));
         } else if (error.message == "bad_password") {
             std::fprintf(stderr, "%s", T("error: the password does not match\n"));
+        } else if (error.message == "account_locked") {
+            std::fprintf(stderr, "%s", T("error: the operating system of the target says its account is locked\n"));
+        } else if (error.message == "password_expired") {
+            std::fprintf(stderr, "%s", T("error: the password or the account on the target has expired - change it at the target first\n"));
+        } else if (error.message == "account_restricted") {
+            std::fprintf(stderr, "%s", T("error: the account on the target may not sign in this way (system policy of the target)\n"));
         } else if (error.message.rfind("blocked:", 0) == 0) {
             std::fprintf(stderr, T("error: too many wrong passwords - this device is blocked on the target for %s more s\n"), error.message.substr(8).c_str());
         } else if (error.message == "verifier_unavailable") {

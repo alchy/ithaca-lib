@@ -4,6 +4,8 @@
 // @thread    any
 #include <ithaca/apssh/control/control_client.h>
 
+#include "helpers.h"
+
 #include <ithaca/apssh/secure/fingerprint.h>
 #include <ithaca/apssh/secure/secret_wrap.h>
 #include <ithaca/apssh/secure/signatures.h>
@@ -18,30 +20,13 @@ namespace {
 
 using events::EventId;
 using events::Field;
+using detail::byeCloseReason;
+using detail::emptyId;
+using detail::findDevice;
 
 Error wrongState(const char* what) { return makeError(ErrorCode::InvalidArgument, std::string("control client: ") + what); }
 
 std::vector<uint8_t> idBytes(const Id16& id) { return std::vector<uint8_t>(id.begin(), id.end()); }
-
-Field emptyId() { return Field::bytes(std::span<const uint8_t>()); }
-
-CloseReason byeCloseReason(ByeReason reason) noexcept {
-    switch (reason) {
-        case ByeReason::Shutdown: return CloseReason::ByeShutdown;
-        case ByeReason::Replaced: return CloseReason::ByeReplaced;
-        case ByeReason::Revoked:  return CloseReason::ByeRevoked;
-        case ByeReason::Invalid:  return CloseReason::ByeInvalid;
-        case ByeReason::Expired:  return CloseReason::ByeExpired;
-    }
-    return CloseReason::ByeInvalid;
-}
-
-const identity::DeviceEntry* findDevice(const identity::DeviceList& list, const DeviceId& device_id) noexcept {
-    for (const identity::DeviceEntry& entry : list.devices) {
-        if (entry.device_id == device_id) return &entry;
-    }
-    return nullptr;
-}
 
 Field userKeyField(const crypto::P256PublicKey& user_public_key) {
     const Result<secure::Fingerprint> fingerprint = secure::userKeyFingerprint(user_public_key);

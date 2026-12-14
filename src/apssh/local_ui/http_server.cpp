@@ -1,9 +1,10 @@
 // @component apssh_local_ui
 // @purpose   Implementace maleho serveru HTTP/1.1 pro smycku: rozbor pozadavku s mezemi, vlakno prijimani, vlakno na spojeni, odpovedi a proud udalosti.
-// @depends   net
+// @depends   crypto, net
 // @thread    any
 #include <ithaca/apssh/local_ui/http_server.h>
 
+#include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/net/socket.h>
 
 #include <algorithm>
@@ -11,6 +12,7 @@
 #include <atomic>
 #include <chrono>
 #include <list>
+#include <memory>
 #include <thread>
 
 namespace ithaca::apssh::local_ui {
@@ -19,11 +21,8 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-// Prepise obsah nulami tak, aby to prekladac nevypustil (telo pozadavku muze nest heslo).
-void wipe(std::string& text) noexcept {
-    volatile char* data = text.data();
-    for (size_t index = 0; index < text.size(); ++index) data[index] = 0;
-}
+// Prepise obsah nulami (telo pozadavku muze nest heslo).
+void wipe(std::string& text) noexcept { crypto::secureZero(text.data(), text.size()); }
 
 char lowerChar(char c) noexcept { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 
@@ -272,7 +271,8 @@ struct HttpServer::Impl {
     struct Connection {
         std::thread                 thread;
         std::atomic<bool>           done{false};
-        std::unique_ptr<net::Waker> waker;
+        // Sdileny: budik vola i EventStream (push / close) mimo svuj zamek - i po konci spojeni.
+        std::shared_ptr<net::Waker> waker;
     };
 
     Options                     options;
@@ -355,8 +355,10 @@ struct HttpServer::Impl {
         const std::shared_ptr<EventStream> stream = response.stream;
         net::Waker* const                  waker = connection.waker.get();
         {
+            // Lambda drzi budik nazivu: push() / close() ji volaji az po uvolneni zamku proudu,
+            // kdy uz spojeni mohlo skoncit a byt sklizene.
             const std::lock_guard<std::mutex> lock(stream->mutex_);
-            stream->wake_ = [waker] { waker->wake(); };
+            stream->wake_ = [keep = connection.waker] { keep->wake(); };
         }
         bool alive = writeAll(socket, headOf(response, false));
         std::array<uint8_t, 1024> buffer{};
@@ -431,8 +433,8 @@ struct HttpServer::Impl {
                     }
                     if (state != HttpRequestParser::State::NeedMore) break;
                 }
-                volatile uint8_t* raw = buffer.data();
-                for (size_t index = 0; index < buffer.size(); ++index) raw[index] = 0;
+                crypto::secureZero(buffer.data(), buffer.size());
+
                 if (ended && state == HttpRequestParser::State::NeedMore) return;
             }
             if (state == HttpRequestParser::State::Failed) {

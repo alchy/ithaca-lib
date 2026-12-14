@@ -24,7 +24,7 @@ constexpr const char* kEnumValues_message_rejection[] = {"invalid", "unknown_typ
 constexpr const char* kEnumValues_ssh_role[] = {"client", "server"};
 constexpr const char* kEnumValues_ssh_request[] = {"none", "keyboard_interactive"};
 constexpr const char* kEnumValues_ssh_method[] = {"password", "grant"};
-constexpr const char* kEnumValues_ssh_failure[] = {"bad_password", "blocked", "policy_denied", "cancelled"};
+constexpr const char* kEnumValues_ssh_failure[] = {"bad_password", "blocked", "policy_denied", "cancelled", "account_locked", "password_expired", "account_restricted"};
 constexpr const char* kEnumValues_access_end[] = {"caller_request", "local_revoke"};
 constexpr const char* kEnumValues_throttle_limit[] = {"compat", "realms", "registration_address", "registration_email", "device_add_address", "totp"};
 constexpr const char* kEnumValues_audit_limit[] = {"", "registration_address", "registration_email", "device_add_address", "totp"};
@@ -57,7 +57,7 @@ constexpr EnumRow kEnumRows[] = {
     {"ssh_role", kEnumValues_ssh_role, 2},
     {"ssh_request", kEnumValues_ssh_request, 2},
     {"ssh_method", kEnumValues_ssh_method, 2},
-    {"ssh_failure", kEnumValues_ssh_failure, 4},
+    {"ssh_failure", kEnumValues_ssh_failure, 7},
     {"access_end", kEnumValues_access_end, 2},
     {"throttle_limit", kEnumValues_throttle_limit, 6},
     {"audit_limit", kEnumValues_audit_limit, 5},

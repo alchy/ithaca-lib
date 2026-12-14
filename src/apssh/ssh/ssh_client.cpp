@@ -40,6 +40,14 @@ Status bannerError(const std::string& banner) {
         return makeError(ErrorCode::Busy, "blocked:" + seconds);
     }
     if (banner.rfind("apssh:unavailable", 0) == 0) return makeError(ErrorCode::Unsupported, "verifier_unavailable");
+    // Ucet cile se prihlasit nesmi (zamceny, heslo vyprselo, omezeni prihlaseni): neni to preklep.
+    static const std::string kAccount = "apssh:account:";
+    if (banner.rfind(kAccount, 0) == 0) {
+        const std::string reason = banner.substr(kAccount.size());
+        for (const char* known : {"account_locked", "password_expired", "account_restricted"}) {
+            if (reason == known) return makeError(ErrorCode::VerificationFailed, reason);
+        }
+    }
     return okStatus();
 }
 

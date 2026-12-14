@@ -116,7 +116,7 @@ Akce a jejich tělo (JSON objekt):
 | `devices/revoke`, `devices/end-access`, `access/revoke` | `{"device_id"}` |
 | `devices/test` | `{"device_id", "size"}` (0 až 64 MiB; ozvěna + doba odezvy + propustnost) |
 | `access/allow` | `{"allow": true\|false}` |
-| `exec` | `{"device_id", "command", "password"?}` – jeden pokus o heslo na volání |
+| `exec` | `{"device_id", "command", "password"?}` – jeden pokus o heslo na volání; stdout i stderr se drží každý zvlášť nejvýš 256 KiB (zbytek se zahodí už při příjmu, `stdout_truncated` / `stderr_truncated`), takže zaplavený stdout nevytlačí stderr |
 | `account/reset`, `service-key/forget` | `{}` |
 
 Snímek: `status` (jako `Device::status`, navíc `settings.language`), `devices`, `pending_requests`,
@@ -147,7 +147,7 @@ anglický text; stránku do angličtiny (výchozí) a češtiny překládá `app
 - `tests[…].error` ve fázi `failed`: `not_accepted`, `no_answer`, `echo_mismatch`, `returned_short`,
   `library_error`;
 - `exec` s `ok: false`: `reason` = `password_required`, `bad_password`, `policy_denied`,
-  `verifier_unavailable`, `host_key_mismatch`, `blocked` (`params.minutes`), `offline`, `timeout`,
+  `verifier_unavailable`, `host_key_mismatch`, `account_locked`, `password_expired`, `account_restricted`, `blocked` (`params.minutes`), `offline`, `timeout`,
   `library_error`.
 
 Jazyk stránky: volba v Nastavení (uloží se v prohlížeči a pošle `settings` s `language` do profilu),

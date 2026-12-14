@@ -134,7 +134,9 @@ struct LocalUi::Impl {
     LocalService&               service;
     Options                     options;
     std::unique_ptr<HttpServer> server;
-    std::vector<std::string>    hosts;     // povolene hodnoty Host (malymi pismeny)
+    // Port, na kterem server nasloucha; 0 = jeste neni znamy. Vlakna serveru mohou volat handle()
+    // driv, nez start() port zapise - do te doby se kazdy pozadavek odmitne (421).
+    std::atomic<uint16_t>       ready_port{0};
 
     std::mutex                                 mutex;   // streams, dirty, stopping
     std::condition_variable                    wake;
@@ -175,13 +177,23 @@ struct LocalUi::Impl {
         }
     }
 
+    // Povolene hodnoty Host (malymi pismeny); prazdne, dokud start() nezna port.
+    std::vector<std::string> allowedHosts() const {
+        const uint16_t port = ready_port.load();
+        if (port == 0) return {};
+        const std::string text = std::to_string(port);
+        return {"127.0.0.1:" + text, "localhost:" + text, "[::1]:" + text};
+    }
+
     bool hostAllowed(std::string_view host) const {
         const std::string value = lowered(host);
+        const std::vector<std::string> hosts = allowedHosts();
         return std::find(hosts.begin(), hosts.end(), value) != hosts.end();
     }
 
     bool originAllowed(std::string_view origin) const {
         const std::string value = lowered(origin);
+        const std::vector<std::string> hosts = allowedHosts();
         return std::any_of(hosts.begin(), hosts.end(), [&](const std::string& host) { return value == "http://" + host; });
     }
 
@@ -269,8 +281,8 @@ Result<std::unique_ptr<LocalUi>> LocalUi::start(LocalService& service, Options o
         HttpServer::start(std::move(server_options), [raw](const HttpRequest& request) { return raw->handle(request); });
     if (!server.ok()) return server.error();
     raw->server = server.take();
-    const std::string port = std::to_string(raw->server->port());
-    raw->hosts = {"127.0.0.1:" + port, "localhost:" + port, "[::1]:" + port};
+    raw->ready_port.store(raw->server->port());
+
     raw->hub = std::thread([raw] { raw->runHub(); });
     service.setOnChange([raw] { raw->notify(); });
     return std::unique_ptr<LocalUi>(new LocalUi(std::move(impl)));

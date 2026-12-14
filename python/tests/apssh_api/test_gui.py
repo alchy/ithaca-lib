@@ -259,6 +259,17 @@ class GuiFlow(unittest.TestCase):
         self.assertTrue(result["used_password"])
         result = run({"device_id": pc_id, "command": COMMAND})
         self.assertEqual((result["ok"], result["used_password"]), (True, False))
+        # Dlouhy stdout (vic nez 16 MiB) nevytlaci stderr: kazdy proud ma vlastni mez stranky.
+        if os.name == "nt":
+            flood = "[Console]::Out.Write('x' * 17MB); [Console]::Out.Flush(); [Console]::Error.Write('apssh-end')"
+        else:
+            flood = "head -c 17825792 /dev/zero | tr '\\0' x; echo apssh-end >&2"
+        result = run({"device_id": pc_id, "command": flood})
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(result["stdout_truncated"])
+        self.assertEqual(len(result["stdout"]), 256 * 1024)
+        self.assertIn("apssh-end", result["stderr"])
+        self.assertFalse(result["stderr_truncated"])
         grants = pc.state()["access"]["grants"]
         self.assertEqual([(g["device_id"], g["name"]) for g in grants], [(mac_id, "MacBook")])
         mac.act("devices/end-access", {"device_id": pc_id})

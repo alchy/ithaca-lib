@@ -269,8 +269,7 @@ std::string clockPrefix() {
 
 // Prepise retezec nulami tak, aby to prekladac nevypustil.
 void wipe(std::string& text) noexcept {
-    volatile char* data = text.data();
-    for (size_t index = 0; index < text.size(); ++index) data[index] = 0;
+    crypto::secureZero(text.data(), text.size());
 }
 
 // Pocet znaku (kodovych bodu) textu v UTF-8.
@@ -339,6 +338,15 @@ ExecReason execReason(const Error& error) {
     }
     if (detail == "host_key_mismatch") {
         return {detail, "The SSH host key of the target does not match the key from the verified session - connection closed."};
+    }
+    if (detail == "account_locked") {
+        return {detail, "The operating system of the target says its account is locked - the password was not accepted."};
+    }
+    if (detail == "password_expired") {
+        return {detail, "The password or the account on the target has expired - change it at the target first."};
+    }
+    if (detail == "account_restricted") {
+        return {detail, "The account on the target may not sign in this way (system policy of the target)."};
     }
     if (detail.rfind("blocked:", 0) == 0) {
         long long seconds = 0;
@@ -1086,6 +1094,14 @@ struct LocalService::Impl {
         ssh::ExecRequest request;
         request.command = command;
         request.timeout_ms = kExecTimeoutMs;
+        // Vystup se sbira po proudech s mezi stranky (+1 bajt, aby bylo poznat zkraceni): knihovna by
+        // jinak drzela az 16 MiB spolecne pro stdout a stderr a dlouhy stdout by vytlacil stderr.
+        std::vector<uint8_t> collected[2];
+        request.on_output = [&collected](std::span<const uint8_t> data, bool is_stderr) {
+            std::vector<uint8_t>& target = collected[is_stderr ? 1 : 0];
+            const size_t          room = kExecOutputMax + 1 - std::min(target.size(), kExecOutputMax + 1);
+            target.insert(target.end(), data.begin(), data.begin() + static_cast<std::ptrdiff_t>(std::min(room, data.size())));
+        };
         access::ConnectOptions connect_options;
         if (password.has_value()) {
             // Jedina kopie hesla; pri prvnim dotazu cile se vyda a zahodi. Jedno volani = jeden pokus.
@@ -1105,8 +1121,8 @@ struct LocalService::Impl {
         if (done.ok()) {
             const access::ExecOutcome& finished = done.value();
             fields["granted"] = true;
-            const auto [stdout_text, stdout_clipped] = clipOutput(finished.result.output, kExecOutputMax);
-            const auto [stderr_text, stderr_clipped] = clipOutput(finished.result.error_output, kExecOutputMax);
+            const auto [stdout_text, stdout_clipped] = clipOutput(collected[0], kExecOutputMax);
+            const auto [stderr_text, stderr_clipped] = clipOutput(collected[1], kExecOutputMax);
             note("exec_finished exit=" + (finished.result.exit_status >= 0 ? std::to_string(finished.result.exit_status) : std::string("None")));
             result = {{"ok", true},
                       {"exit_status", nullptr},

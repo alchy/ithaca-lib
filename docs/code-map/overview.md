@@ -14,7 +14,7 @@ flowchart LR
     n_apssh_codec_tests["<b>apssh_codec-tests</b><br/>3 souboru"]:::c7
     n_apssh_connection["<b>apssh_connection</b><br/>7 souboru"]:::c8
     n_apssh_connection_tests["<b>apssh_connection-tests</b><br/>4 souboru"]:::c9
-    n_apssh_control["<b>apssh_control</b><br/>10 souboru"]:::c10
+    n_apssh_control["<b>apssh_control</b><br/>11 souboru"]:::c10
     n_apssh_control_tests["<b>apssh_control-tests</b><br/>7 souboru"]:::c11
     n_apssh_device["<b>apssh_device</b><br/>2 souboru"]:::c12
     n_apssh_device_tests["<b>apssh_device-tests</b><br/>1 souboru"]:::c13
@@ -29,7 +29,7 @@ flowchart LR
     n_apssh_secure["<b>apssh_secure</b><br/>22 souboru"]:::c22
     n_apssh_secure_tests["<b>apssh_secure-tests</b><br/>8 souboru"]:::c23
     n_apssh_ssh["<b>apssh_ssh</b><br/>18 souboru"]:::c24
-    n_apssh_ssh_tests["<b>apssh_ssh-tests</b><br/>4 souboru"]:::c25
+    n_apssh_ssh_tests["<b>apssh_ssh-tests</b><br/>5 souboru"]:::c25
     n_apssh_transport["<b>apssh_transport</b><br/>16 souboru"]:::c26
     n_apssh_transport_tests["<b>apssh_transport-tests</b><br/>5 souboru"]:::c27
     n_artifact["<b>artifact</b><br/>8 souboru"]:::c28
@@ -128,8 +128,8 @@ flowchart LR
     n_apssh_connection_tests -->|1| n_crypto
     n_apssh_connection_tests -->|1| n_net
     n_apssh_control -->|2| n_apssh_codec
-    n_apssh_control -->|3| n_apssh_events
-    n_apssh_control -->|3| n_apssh_identity
+    n_apssh_control -->|4| n_apssh_events
+    n_apssh_control -->|4| n_apssh_identity
     n_apssh_control -->|16| n_apssh_secure
     n_apssh_control -->|4| n_core
     n_apssh_control -->|6| n_crypto
@@ -169,7 +169,7 @@ flowchart LR
     n_apssh_local_ui -->|1| n_apssh_identity
     n_apssh_local_ui -->|1| n_apssh_secure
     n_apssh_local_ui -->|3| n_core
-    n_apssh_local_ui -->|3| n_crypto
+    n_apssh_local_ui -->|4| n_crypto
     n_apssh_local_ui -->|1| n_net
     n_apssh_local_ui -->|1| n_osauth
     n_apssh_local_ui_tests -->|1| n_apssh_device
@@ -460,7 +460,7 @@ flowchart LR
 | `apssh_codec-tests` | 3 | [apssh_codec-tests.md](apssh_codec-tests.md) |
 | `apssh_connection` | 7 | [apssh_connection.md](apssh_connection.md) |
 | `apssh_connection-tests` | 4 | [apssh_connection-tests.md](apssh_connection-tests.md) |
-| `apssh_control` | 10 | [apssh_control.md](apssh_control.md) |
+| `apssh_control` | 11 | [apssh_control.md](apssh_control.md) |
 | `apssh_control-tests` | 7 | [apssh_control-tests.md](apssh_control-tests.md) |
 | `apssh_device` | 2 | [apssh_device.md](apssh_device.md) |
 | `apssh_device-tests` | 1 | [apssh_device-tests.md](apssh_device-tests.md) |
@@ -475,7 +475,7 @@ flowchart LR
 | `apssh_secure` | 22 | [apssh_secure.md](apssh_secure.md) |
 | `apssh_secure-tests` | 8 | [apssh_secure-tests.md](apssh_secure-tests.md) |
 | `apssh_ssh` | 18 | [apssh_ssh.md](apssh_ssh.md) |
-| `apssh_ssh-tests` | 4 | [apssh_ssh-tests.md](apssh_ssh-tests.md) |
+| `apssh_ssh-tests` | 5 | [apssh_ssh-tests.md](apssh_ssh-tests.md) |
 | `apssh_transport` | 16 | [apssh_transport.md](apssh_transport.md) |
 | `apssh_transport-tests` | 5 | [apssh_transport-tests.md](apssh_transport-tests.md) |
 | `artifact` | 8 | [artifact.md](artifact.md) |

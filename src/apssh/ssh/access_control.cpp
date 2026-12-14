@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
 
 namespace ithaca::apssh::ssh {
 
@@ -108,6 +109,32 @@ void AccessControl::recordSuccess(const secure::DeviceId& device_id, std::string
     if (changed) changed();
 }
 
+AccessControl::VerificationSlot AccessControl::beginVerification(const secure::DeviceId& device_id, std::string_view account, uint64_t now_ms,
+                                                                 int wait_ms) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    const Key key(device_id, std::string(account));
+    const bool free = verified_.wait_for(lock, std::chrono::milliseconds(wait_ms < 0 ? 0 : wait_ms),
+                                         [&] { return verifying_.find(key) == verifying_.end(); });
+    VerificationSlot slot;
+    const Attempts* entry = liveEntry(key, now_ms);
+    if (entry != nullptr && entry->blocked_until_ms != 0) {
+        slot.blocked_until_ms = entry->blocked_until_ms;
+        return slot;
+    }
+    if (!free) return slot;
+    verifying_.insert(key);
+    slot.started = true;
+    return slot;
+}
+
+void AccessControl::endVerification(const secure::DeviceId& device_id, std::string_view account) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        verifying_.erase(Key(device_id, std::string(account)));
+    }
+    verified_.notify_all();
+}
+
 std::string AccessControl::exportState(uint64_t now_ms) {
     std::lock_guard<std::mutex> lock(mutex_);
     nlohmann::ordered_json entries = nlohmann::ordered_json::array();
@@ -127,7 +154,9 @@ std::string AccessControl::exportState(uint64_t now_ms) {
     nlohmann::ordered_json root;
     root["version"] = 1;
     root["entries"] = std::move(entries);
-    return root.dump();
+    // Jmeno uctu nemusi byt platne UTF-8 (Linux): neplatne bajty se nahradi, vyjimka by ukoncila
+    // vlakno serveru SSH (a s nim cely proces).
+    return root.dump(-1, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
 }
 
 Status AccessControl::importState(std::string_view json_text, uint64_t now_ms) {

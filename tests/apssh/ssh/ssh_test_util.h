@@ -133,6 +133,9 @@ struct Target {
     ithaca::apssh::secure::DeviceId           caller_id{};
     bool                                      allow_exec = true;
     ithaca::apssh::ssh::CommandRunner*        custom_runner = nullptr;
+    ithaca::osauth::PasswordVerifier*         custom_verifier = nullptr;   // jinak `verifier`
+    int                                       idle_timeout_ms = 0;          // 0 = vychozi
+    int                                       handshake_timeout_ms = 20000; // i krok cekani na zpravu SSH
 
     Target() : host_key(ithaca::apssh::ssh::HostKey::generate().take()) { caller_id.fill(0xC1); }
 
@@ -140,17 +143,18 @@ struct Target {
         ithaca::apssh::ssh::ServerConfig config;
         config.host_key = &host_key;
         config.access = &access;
-        config.verifier = &verifier;
+        config.verifier = custom_verifier != nullptr ? custom_verifier : static_cast<ithaca::osauth::PasswordVerifier*>(&verifier);
         config.allow_exec = allow_exec;
         config.runner = custom_runner != nullptr ? custom_runner : &runner;
         config.peer_device_id = caller_id;
         config.session_id.fill(0x5E);
         config.account = "ucet";
         config.logger = &log.logger;
-        config.handshake_timeout_ms = 20000;
+        config.handshake_timeout_ms = handshake_timeout_ms;
         config.failure_delay_ms = 0;   // testy necekaji
         config.clock_ms = [this] { return clock_ms.load(); };
         config.sleep_ms = [](int) {};
+        if (idle_timeout_ms > 0) config.idle_timeout_ms = idle_timeout_ms;
         return config;
     }
 };

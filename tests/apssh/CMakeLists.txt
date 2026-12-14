@@ -45,6 +45,8 @@ if(ITHACA_LIB_WITH_APSSH)
             string(REGEX REPLACE "^test_" "" _short "${_stem}")
             set_tests_properties(test_apssh_ssh_${_short} PROPERTIES TIMEOUT 120)
         endforeach()
+        # Test mezi serveru mluvi s cilem primo pres libssh a vnitrni most (src/apssh/ssh/bridge.h).
+        target_link_libraries(test_apssh_ssh_server_limits PRIVATE ithaca::3p_libssh ithaca::net)
         # Prekladany priklad ze stranky docs/api/apssh_ssh.md.
         ithaca_add_test(test_apssh_ssh_example "${CMAKE_CURRENT_SOURCE_DIR}/ssh/example_apssh_ssh.cpp" ithaca::apssh_ssh ithaca::osauth)
         set_tests_properties(test_apssh_ssh_example PROPERTIES TIMEOUT 120)

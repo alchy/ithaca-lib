@@ -19,10 +19,12 @@
 #include <ithaca/apssh/secure/types.h>
 #include <ithaca/core/result.h>
 
+#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -44,6 +46,11 @@ public:
         int      attempts_left = 0;        // kolik pokusu zbyva do blokace
         uint64_t blocked_until_ms = 0;     // 0 = dvojice blokovana neni
     };
+    // Vysledek beginVerification: started = smi se overovat (a pak MUSI prijit endVerification).
+    struct VerificationSlot {
+        bool     started = false;
+        uint64_t blocked_until_ms = 0;     // != 0: dvojice je blokovana, neoverovat
+    };
 
     AccessControl() : AccessControl(Options{}) {}
     explicit AccessControl(Options options);
@@ -64,6 +71,13 @@ public:
     FailureResult recordFailure(const secure::DeviceId& device_id, std::string_view account, uint64_t now_ms);
     // Spravne heslo: pocitadlo dvojice se nuluje.
     void          recordSuccess(const secure::DeviceId& device_id, std::string_view account);
+    // Overeni hesla dvojice jedno po druhem: overeni (pomale, system) a zapocteni vysledku musi byt
+    // jeden krok, jinak by soubezna spojeni teze dvojice prosla kontrolou blokace drive, nez se
+    // zapocte prvni spatne heslo. Ceka nejdele wait_ms, dokud bezi jine overeni teze dvojice;
+    // pak zkontroluje blokaci. Vraci started = false pri blokaci (blocked_until_ms) nebo po
+    // vyprseni cekani (blocked_until_ms == 0). Po started = true volat endVerification.
+    VerificationSlot beginVerification(const secure::DeviceId& device_id, std::string_view account, uint64_t now_ms, int wait_ms);
+    void             endVerification(const secure::DeviceId& device_id, std::string_view account);
 
     // ---- Ulozeni stavu pokusu ----
     // JSON: {"version":1,"entries":[{"device_id":"<hex>","account":"..","failures":N,
@@ -90,6 +104,8 @@ private:
     mutable std::mutex                        mutex_;
     std::map<secure::DeviceId, uint64_t>      grants_;
     std::map<Key, Attempts>                   attempts_;
+    std::set<Key>                             verifying_;    // dvojice, jejichz heslo se prave overuje
+    std::condition_variable                   verified_;
     std::function<void()>                     changed_;
 };
 

@@ -44,6 +44,7 @@ Nad komponentou stojí C API 1.4.0 ([`apssh_c`](apssh_c.md)), balíček Pythonu
 | `AccessService::open(device, options)` | načte nebo vytvoří klíč hostitele, načte stav pokusů; ověřovač a spouštěč jsou výchozí systémové (`osauth::systemPasswordVerifier`, `ssh::shellCommandRunner`) |
 | `AccessService::Options` | `allow_exec` (**`false`**), `verifier`, `runner`, `limits` (3 pokusy, 15 min), `failure_delay_ms`, `max_connections` |
 | `AccessService::serve(session)` | převezme relaci z `Device::acceptIncoming` (aplikace `apssh`) a obslouží ji; po konci spojení relaci hned uvolní (zmizí z `Device::sessions()`) |
+| `AccessService::setAllowExec(allow)` | zapne / vypne spouštění; **vypnutí odvolá všechna povolení a zavře běžící relace** (po novém zapnutí chce cíl znovu heslo) |
 | `AccessService::info()` | účet, otisk klíče hostitele, `allow_exec`, jméno ověřovače, zda je dostupný a zda je testovací, počet relací |
 | `AccessService::grants() / revoke(device) / revokeAll()` | povolení; odvolání zavře i běžící relace zařízení a zapíše `access_ended` (`local_revoke`) |
 | `RemoteConnection::open(device, target, options)` | `Device::connectTo(target, "apssh")`, ověření protějšku, SSH a přihlášení; `ssh()` dává `ssh::ClientConnection` |
@@ -65,7 +66,8 @@ ztráta znamená jen nový klíč.
 
 Chyby `Device::connectTo` a `Session::waitOpen` (cíl není online, není v seznamu zařízení) a chyby
 [`apssh_ssh`](apssh_ssh.md#chyby) s texty `policy_denied`, `password_required`, `bad_password`,
-`blocked:<s>`, `verifier_unavailable`, `host_key_mismatch`. Navíc:
+`blocked:<s>`, `verifier_unavailable`, `host_key_mismatch`, `account_locked`, `password_expired`,
+`account_restricted`. Navíc:
 
 | Kód | Kdy |
 |---|---|

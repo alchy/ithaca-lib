@@ -57,7 +57,7 @@ Pravidla:
 | Metoda `none` | uspěje, má-li volající zařízení na cíli **povolení** (už dřív zadalo heslo); jinak cíl nabídne `keyboard-interactive` |
 | Metoda `keyboard-interactive` | jedna výzva bez zobrazení (`"Password for <účet>: "`), odpověď = heslo účtu operačního systému v UTF-8 |
 | Jiné metody (`password`, `publickey`, …) | cíl odmítá |
-| Zpráva před odmítnutím (`SSH_MSG_USERAUTH_BANNER`) | `"apssh:blocked:<sekund>"` = dvojice zařízení × účet je blokovaná ještě tolik sekund; `"apssh:unavailable"` = cíl heslo neumí ověřit |
+| Zpráva před odmítnutím (`SSH_MSG_USERAUTH_BANNER`) | `"apssh:blocked:<sekund>"` = dvojice zařízení × účet je blokovaná ještě tolik sekund; `"apssh:unavailable"` = cíl heslo neumí ověřit; `"apssh:account:<důvod>"` = systém cíle účet odmítl jinak než špatným heslem – `account_locked` (účet je zamčený), `password_expired` (heslo nebo účet vypršel), `account_restricted` (účet se takto přihlásit nesmí); volající hlásí důvod, ne „špatné heslo“ |
 | Kanál `session`, žádost `exec` | příkaz je text pro shell účtu; stdout a stderr jdou odděleně (`SSH_MSG_CHANNEL_DATA` / `EXTENDED_DATA` typu 1), vstup příkazu z dat kanálu, konec vstupu `SSH_MSG_CHANNEL_EOF`; návratový kód v `exit-status` |
 | Kanál `session`, žádost `subsystem` se jménem `access-end@apssh` | cíl zruší povolení volajícího zařízení, pošle `exit-status` 0 a kanál zavře |
 | `pty-req`, `shell`, `env`, jiné subsystémy (sftp), přesměrování portů, další typy kanálů | cíl ve verzi 1 odmítá (`SSH_MSG_CHANNEL_FAILURE` / `OPEN_FAILURE`) |
@@ -74,6 +74,9 @@ Návratový kód: příkaz, který cíl neumí spustit, končí kódem `126` a h
   služby cíle.
 - Špatná hesla se počítají na dvojici **volající zařízení × účet**: třetí špatné heslo dvojici na
   15 minut zablokuje. Během blokace cíl heslo vůbec neověřuje. Počítadla přežijí restart cíle.
+  Ověření hesla a započtení výsledku je pro dvojici jeden krok: souběžná spojení téže dvojice se
+  ověřují jedno po druhém, takže limit tří pokusů platí i pro paralelní pokusy. Odmítnutí s důvodem
+  `account_*` / `password_expired` se počítá jako pokus.
 - „Heslo nejde ověřit“ (cíl nemá ověřovač) se jako pokus nepočítá.
 
 ## 5. Log

@@ -45,7 +45,7 @@ ENUMS = {
     "ssh_role": ["client", "server"],
     "ssh_request": ["none", "keyboard_interactive"],
     "ssh_method": ["password", "grant"],
-    "ssh_failure": ["bad_password", "blocked", "policy_denied", "cancelled"],
+    "ssh_failure": ["bad_password", "blocked", "policy_denied", "cancelled", "account_locked", "password_expired", "account_restricted"],
     "access_end": ["caller_request", "local_revoke"],
     "throttle_limit": ["compat", "realms", "registration_address", "registration_email", "device_add_address", "totp"],
     "audit_limit": ["", "registration_address", "registration_email", "device_add_address", "totp"],
