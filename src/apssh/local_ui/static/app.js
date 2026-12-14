@@ -116,14 +116,12 @@ const TEXTS = {
     "card.offline": "offline",
     "card.unknown": "status unknown",
     "card.this_device": "this device",
-    "card.unverified": "not signed",
-    "card.unverified_title": "Reported by the device or the relay; your account does not sign this value. It has nothing to do with passwords.",
     "traffic.label": "Data transferred in the last 60 seconds",
     "traffic.title": "Data in sessions (tests and commands) over the last 60 s; totals since apssh started.",
     "traffic.in": "to me {total}",
     "traffic.out": "from me {total}",
     "traffic.sample": "{seconds} s ago: to me {in}, from me {out}",
-    "devices.legend": "“not signed”: account, system, apssh version, role and recent addresses are what the device or the relay says; your account does not sign them, so treat them as information only. Name, type, date and fingerprint come from the signed device list of your account. The label has nothing to do with passwords.",
+    "devices.legend": "Name, type, date added and fingerprint come from the signed device list of your account. Account, system, apssh version, role and addresses are reported by the device or the relay.",
     "card.account": "Account",
     "card.system": "System",
     "card.role": "Role",
@@ -551,14 +549,12 @@ const TEXTS = {
     "card.offline": "offline",
     "card.unknown": "stav neznámý",
     "card.this_device": "toto zařízení",
-    "card.unverified": "nepodepsáno",
-    "card.unverified_title": "Hlásí to zařízení nebo relay; účet tuhle hodnotu nepodepisuje. S hesly to nesouvisí.",
     "traffic.label": "Přenesená data za posledních 60 sekund",
     "traffic.title": "Data v relacích (zkoušky a příkazy) za posledních 60 s; součty od spuštění apssh.",
     "traffic.in": "ke mně {total}",
     "traffic.out": "ode mne {total}",
     "traffic.sample": "před {seconds} s: ke mně {in}, ode mne {out}",
-    "devices.legend": "„nepodepsáno“: účet, systém, verzi apssh, roli a poslední adresy hlásí zařízení nebo relay; účet je nepodepisuje, ber je jen jako informaci. Název, druh, datum a otisk pocházejí z podepsaného seznamu zařízení tvého účtu. S hesly štítek nesouvisí.",
+    "devices.legend": "Název, druh, datum přidání a otisk pocházejí z podepsaného seznamu zařízení tvého účtu. Účet, systém, verzi apssh, roli a adresy hlásí zařízení nebo relay.",
     "card.account": "Účet",
     "card.system": "Systém",
     "card.role": "Role",
@@ -1486,17 +1482,16 @@ function render_devices() {
     ]);
     const list = element("dl");
     // Kazda karta ma stejne radky ve stejnem poradi; chybejici hodnota = "–".
-    const row = (term, value, unverified) => {
+    const row = (term, value) => {
       const dd = element("dd", {}, element("span", { className: "value", textContent: value || "–", title: value || "" }));
-      if (unverified && value) dd.append(" ", element("span", { className: "unverified", textContent: t("card.unverified"), title: t("card.unverified_title") }));
       list.append(element("dt", { textContent: term }), dd);
     };
     const roles = { client: "card.role.client", server: "card.role.server", both: "card.role.both" };
-    row(t("card.account"), info.os_account, !me);
-    row(t("card.system"), info.os_version, !me);
-    row("apssh", info.apssh_version, !me);
-    row(t("card.role"), roles[info.role] ? t(roles[info.role]) : "", !me);
-    row(t("card.addresses"), (device.recent_addresses || []).map((entry) => entry.address).join(", "), true);
+    row(t("card.account"), info.os_account);
+    row(t("card.system"), info.os_version);
+    row("apssh", info.apssh_version);
+    row(t("card.role"), roles[info.role] ? t(roles[info.role]) : "");
+    row(t("card.addresses"), (device.recent_addresses || []).map((entry) => entry.address).join(", "));
     row(t("card.class"), class_label(device.device_class));
     row(t("card.added"), device.added_at ? new Date(device.added_at * 1000).toLocaleDateString(locale()) : "");
     row(t("card.fingerprint"), short_id(device.device_id));
