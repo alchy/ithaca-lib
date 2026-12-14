@@ -6,21 +6,22 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tools["tools"]
-        n_tools_apssh_apssh_cbor_py["<b>apssh_cbor.py</b><br/>CborError<br/>_head()<br/>encode()<br/>_Reader<br/>take()<br/>head()<br/>item()<br/>decode()"]:::c71
-        n_tools_apssh_apssh_cddl_py["<b>apssh_cddl.py</b><br/>CddlError<br/>_tokens()<br/>Schema<br/>_peek()<br/>_next()<br/>_expect()<br/>_type()<br/>_type1()<br/>… +5"]:::c71
-        n_tools_apssh_apssh_flows_py["<b>apssh_flows.py</b><br/>upper()<br/>log_entry()<br/>Flow<br/>connect()<br/>_message()<br/>request()<br/>result()<br/>error()<br/>… +32"]:::c71
-        n_tools_apssh_apssh_formats_py["<b>apssh_formats.py</b><br/>sha256()<br/>p256_private()<br/>p256_public_bytes()<br/>p256_load_public()<br/>ecdsa_sign()<br/>ecdsa_verify()<br/>fingerprint()<br/>fingerprint_display()<br/>… +28"]:::c71
-        n_tools_apssh_apssh_log_catalog_py["<b>apssh_log_catalog.py</b><br/>events()<br/>markdown_tables()"]:::c71
-        n_tools_apssh_apssh_noise_py["<b>apssh_noise.py</b><br/>x25519_public()<br/>x25519()<br/>hkdf2()<br/>nonce_bytes()<br/>CipherState<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>… +12"]:::c71
-        n_tools_apssh_generate_py["<b>generate.py</b><br/>seed()<br/>p256_seed_key()<br/>hexa()<br/>Device<br/>entry()<br/>info()<br/>describe()<br/>World<br/>… +36"]:::c71
-        n_tools_apssh_generate_event_catalog_py["<b>generate_event_catalog.py</b><br/>identifier()<br/>literal()<br/>render_header()<br/>render_table()<br/>main()"]:::c71
-        n_tools_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>resolve_references()<br/>… +13"]:::c71
+        n_tools_apssh_apssh_cbor_py["<b>apssh_cbor.py</b><br/>CborError<br/>_head()<br/>encode()<br/>_Reader<br/>take()<br/>head()<br/>item()<br/>decode()"]:::c73
+        n_tools_apssh_apssh_cddl_py["<b>apssh_cddl.py</b><br/>CddlError<br/>_tokens()<br/>Schema<br/>_peek()<br/>_next()<br/>_expect()<br/>_type()<br/>_type1()<br/>… +5"]:::c73
+        n_tools_apssh_apssh_flows_py["<b>apssh_flows.py</b><br/>upper()<br/>log_entry()<br/>Flow<br/>connect()<br/>_message()<br/>request()<br/>result()<br/>error()<br/>… +32"]:::c73
+        n_tools_apssh_apssh_formats_py["<b>apssh_formats.py</b><br/>sha256()<br/>p256_private()<br/>p256_public_bytes()<br/>p256_load_public()<br/>ecdsa_sign()<br/>ecdsa_verify()<br/>fingerprint()<br/>fingerprint_display()<br/>… +28"]:::c73
+        n_tools_apssh_apssh_log_catalog_py["<b>apssh_log_catalog.py</b><br/>events()<br/>markdown_tables()"]:::c73
+        n_tools_apssh_apssh_noise_py["<b>apssh_noise.py</b><br/>x25519_public()<br/>x25519()<br/>hkdf2()<br/>nonce_bytes()<br/>CipherState<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>… +12"]:::c73
+        n_tools_apssh_generate_py["<b>generate.py</b><br/>seed()<br/>p256_seed_key()<br/>hexa()<br/>Device<br/>entry()<br/>info()<br/>describe()<br/>World<br/>… +36"]:::c73
+        n_tools_apssh_generate_chat_fixture_py["<b>generate_chat_fixture.py</b><br/>self_conversation_id()<br/>device_conversation_id()<br/>hkdf_sha256()<br/>hexed()<br/>build()<br/>main()"]:::c73
+        n_tools_apssh_generate_event_catalog_py["<b>generate_event_catalog.py</b><br/>identifier()<br/>literal()<br/>render_header()<br/>render_table()<br/>main()"]:::c73
+        n_tools_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>resolve_references()<br/>… +13"]:::c73
     end
     subgraph n_sg_tools_tests["tools/tests"]
-        n_tools_tests_test_codemap_py["test_codemap.py"]:::c72
+        n_tools_tests_test_codemap_py["test_codemap.py"]:::c74
     end
     subgraph n_sg_wrappers["wrappers"]
-        n_orchestrator_run_sh["orchestrator-run.sh"]:::c83
+        n_orchestrator_run_sh["orchestrator-run.sh"]:::c85
     end
     n_orchestrator_run_sh --> n_tools_codemap_py
     n_tools_apssh_apssh_cddl_py --> n_tools_apssh_apssh_cbor_py
@@ -34,6 +35,7 @@ flowchart LR
     n_tools_apssh_generate_py --> n_tools_apssh_apssh_formats_py
     n_tools_apssh_generate_py --> n_tools_apssh_apssh_log_catalog_py
     n_tools_apssh_generate_py --> n_tools_apssh_apssh_noise_py
+    n_tools_apssh_generate_chat_fixture_py --> n_tools_apssh_apssh_cbor_py
     n_tools_tests_test_codemap_py --> n_tools_codemap_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -119,6 +121,8 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -131,5 +135,6 @@ flowchart LR
 | `tools/apssh/apssh_log_catalog.py` | Katalog udalosti logu apssh (jmeno, uroven, kanal loggeru, pole a typy); zdroj tabulek v apssh-log-events.md. | – | – | `events()`, `markdown_tables()` |
 | `tools/apssh/apssh_noise.py` | Noise rev. 34 (NN, NK; 25519, ChaChaPoly, SHA256) psany primo podle specifikace, jen pro vektory. | – | – | `x25519_public()`, `x25519()`, `hkdf2()`, `nonce_bytes()`, `CipherState`, `encrypt()`, `decrypt()`, `rekey()`, `SymmetricState`, `mix_key()`, `mix_hash()`, `encrypt_and_hash()`, `decrypt_and_hash()`, `split()`, `HandshakeState`, `_dh()`, `write_message()`, `read_message()`, `finished()`, `handshake_hash()` |
 | `tools/apssh/generate.py` | Z pevnych seminek vyrobi zlate vektory apssh (tests/fixtures/apssh) a s --check overi ulozene soubory a schema CDDL. | – | – | `seed()`, `p256_seed_key()`, `hexa()`, `Device`, `entry()`, `info()`, `describe()`, `World`, `make_list()`, `build_fingerprints()`, `item()`, `build_key_agreement()`, `transport()`, `run_handshake()`, `build_noise_nk()`, `build_noise_nn()`, `signed()`, `check()`, `build_handshake_signatures()`, `run_public_noise()`, `build_noise_public()`, `build_secret_wrap()`, `opened()`, `readable()`, `raw_map()`, `build_device_list()`, `chain_item()`, `envelope()`, `flip()`, `response()`, `build_message_values()`, `build_invalid_values()`, `build_messages()`, `log_samples()`, `build_log()`, `maximum_message_bytes()`, `build_all()`, `render()`, `log_document_with_tables()`, `read_text()`, `self_tests()`, `cross_checks()`, `valid()`, `main()` |
+| `tools/apssh/generate_chat_fixture.py` | Vyrobi (nebo s --check overi) zlate vektory relace `chat`: id konverzaci, klice uloziste a ramce v1 i odmitnuta tela, referencnim kodekem apssh_cbor. | – | – | `self_conversation_id()`, `device_conversation_id()`, `hkdf_sha256()`, `hexed()`, `build()`, `main()` |
 | `tools/apssh/generate_event_catalog.py` | Ze strojove citelneho katalogu tests/fixtures/apssh/log-events.json vyrobi vycet EventId a tabulku katalogu pro komponentu apssh_events. | – | – | `identifier()`, `literal()`, `render_header()`, `render_table()`, `main()` |
 | `tools/codemap.py` | Generator mapy kodu (Mermaid) a lint hlavicek souboru a zavislosti. | – | – | `parse_header()`, `is_excluded()`, `git_visible_files()`, `scan_files()`, `component_of()`, `first_comment()`, `parse_file()`, `resolve_references()`, `node_id()`, `clean()`, `class_defs()`, `render_overview()`, `slug()`, `render_component()`, `analyze()`, `lint()`, `generate()`, `read_normalized()`, `stored_title()`, `stale_outputs()`, `main()` |

@@ -6,64 +6,64 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_ssh["apssh_ssh"]
-        n_include_ithaca_apssh_ssh_access_control_h["<b>access_control.h</b><br/>AccessControl<br/>Options<br/>Grant<br/>FailureResult<br/>VerificationSlot<br/>AccessControl()<br/>hasGrant()<br/>grant()<br/>… +13"]:::c24
-        n_include_ithaca_apssh_ssh_byte_stream_h["<b>byte_stream.h</b><br/>ByteStream<br/>Received<br/>send()<br/>receive()<br/>close()<br/>MemoryStreamPair<br/>memoryStreamPair()"]:::c24
-        n_include_ithaca_apssh_ssh_command_runner_h["<b>command_runner.h</b><br/>RunningCommand<br/>pump()<br/>writeInput()<br/>closeInput()<br/>terminate()<br/>exitStatus()<br/>RunningTerminal<br/>writeSome()<br/>… +6"]:::c24
-        n_include_ithaca_apssh_ssh_host_key_h["<b>host_key.h</b><br/>HostKey<br/>generate()<br/>fromPrivateText()"]:::c24
-        n_include_ithaca_apssh_ssh_ssh_client_h["<b>ssh_client.h</b><br/>PasswordRequest<br/>ClientConfig<br/>ExecRequest<br/>ExecResult<br/>ShellRequest<br/>ShellResult<br/>ClientConnection<br/>open()<br/>… +7"]:::c24
-        n_include_ithaca_apssh_ssh_ssh_server_h["<b>ssh_server.h</b><br/>ServerConfig<br/>ServerReport<br/>serveConnection()"]:::c24
-        n_src_apssh_ssh_access_control_cpp["<b>access_control.cpp</b><br/>AccessControl::hasGrant()<br/>lock()<br/>AccessControl::grant()<br/>AccessControl::revoke()<br/>AccessControl::revokeAll()<br/>AccessControl::grants()<br/>AccessControl::liveEntry()<br/>AccessControl::blockedUntil()<br/>… +9"]:::c24
-        n_src_apssh_ssh_bridge_cpp["<b>bridge.cpp</b><br/>remainingMs()<br/>ensureLibssh()<br/>limitedText()<br/>StreamReader::readExactly()<br/>okStatus()<br/>StreamBridge::start()<br/>bridge()<br/>StreamBridge::writeAll()<br/>… +5"]:::c24
-        n_src_apssh_ssh_bridge_h["<b>bridge.h</b><br/>ensureLibssh()<br/>StreamReader<br/>readExactly()<br/>StreamBridge<br/>start()<br/>finish()<br/>streamToSocket()<br/>socketToStream()<br/>… +3"]:::c24
-        n_src_apssh_ssh_byte_stream_cpp["<b>byte_stream.cpp</b><br/>Pipe<br/>MemoryStream<br/>send()<br/>receive()<br/>close()<br/>memoryStreamPair()"]:::c24
-        n_src_apssh_ssh_command_runner_cpp["<b>command_runner.cpp</b><br/>inPath()<br/>narrow()<br/>text()<br/>base64()<br/>homeDirectory()<br/>accountEntry()<br/>buffer()<br/>ProcessCommand<br/>… +7"]:::c24
-        n_src_apssh_ssh_host_key_cpp["<b>host_key.cpp</b><br/>KeyGuard<br/>describe()<br/>okStatus()<br/>HostKey::generate()<br/>HostKey::fromPrivateText()<br/>text()"]:::c24
-        n_src_apssh_ssh_libssh_config_h["<b>config.h</b><br/>mbedtls_cipher_set_padding_mode()"]:::c24
-        n_src_apssh_ssh_libssh_libssh_libssh_version_h["<b>libssh_version.h</b>"]:::c24
-        n_src_apssh_ssh_libssh_mbedtls_missing_c["<b>mbedtls_missing.c</b><br/>mbedtls_cipher_set_padding_mode()"]:::c24
-        n_src_apssh_ssh_libssh_threads_mbedtls_c["<b>threads_mbedtls.c</b><br/>crypto_thread_init()<br/>crypto_thread_finalize()"]:::c24
-        n_src_apssh_ssh_ssh_client_cpp["<b>ssh_client.cpp</b><br/>takeBanner()<br/>bannerError()<br/>okStatus()<br/>ClientConnection<br/>log()<br/>shutdown()<br/>sshError()<br/>preamble()<br/>… +12"]:::c24
-        n_src_apssh_ssh_ssh_server_cpp["<b>ssh_server.cpp</b><br/>rejectionReason()<br/>systemClockMs()<br/>Connection<br/>pause()<br/>log()<br/>banner()<br/>deny()<br/>refuseIfBlocked()<br/>… +14"]:::c24
+        n_include_ithaca_apssh_ssh_access_control_h["<b>access_control.h</b><br/>AccessControl<br/>Options<br/>Grant<br/>FailureResult<br/>VerificationSlot<br/>AccessControl()<br/>hasGrant()<br/>grant()<br/>… +13"]:::c26
+        n_include_ithaca_apssh_ssh_byte_stream_h["<b>byte_stream.h</b><br/>ByteStream<br/>Received<br/>send()<br/>receive()<br/>close()<br/>MemoryStreamPair<br/>memoryStreamPair()"]:::c26
+        n_include_ithaca_apssh_ssh_command_runner_h["<b>command_runner.h</b><br/>RunningCommand<br/>pump()<br/>writeInput()<br/>closeInput()<br/>terminate()<br/>exitStatus()<br/>RunningTerminal<br/>writeSome()<br/>… +6"]:::c26
+        n_include_ithaca_apssh_ssh_host_key_h["<b>host_key.h</b><br/>HostKey<br/>generate()<br/>fromPrivateText()"]:::c26
+        n_include_ithaca_apssh_ssh_ssh_client_h["<b>ssh_client.h</b><br/>PasswordRequest<br/>ClientConfig<br/>ExecRequest<br/>ExecResult<br/>ShellRequest<br/>ShellResult<br/>ClientConnection<br/>open()<br/>… +7"]:::c26
+        n_include_ithaca_apssh_ssh_ssh_server_h["<b>ssh_server.h</b><br/>ServerConfig<br/>ServerReport<br/>serveConnection()"]:::c26
+        n_src_apssh_ssh_access_control_cpp["<b>access_control.cpp</b><br/>AccessControl::hasGrant()<br/>lock()<br/>AccessControl::grant()<br/>AccessControl::revoke()<br/>AccessControl::revokeAll()<br/>AccessControl::grants()<br/>AccessControl::liveEntry()<br/>AccessControl::blockedUntil()<br/>… +9"]:::c26
+        n_src_apssh_ssh_bridge_cpp["<b>bridge.cpp</b><br/>remainingMs()<br/>ensureLibssh()<br/>limitedText()<br/>StreamReader::readExactly()<br/>okStatus()<br/>StreamBridge::start()<br/>bridge()<br/>StreamBridge::writeAll()<br/>… +5"]:::c26
+        n_src_apssh_ssh_bridge_h["<b>bridge.h</b><br/>ensureLibssh()<br/>StreamReader<br/>readExactly()<br/>StreamBridge<br/>start()<br/>finish()<br/>streamToSocket()<br/>socketToStream()<br/>… +3"]:::c26
+        n_src_apssh_ssh_byte_stream_cpp["<b>byte_stream.cpp</b><br/>Pipe<br/>MemoryStream<br/>send()<br/>receive()<br/>close()<br/>memoryStreamPair()"]:::c26
+        n_src_apssh_ssh_command_runner_cpp["<b>command_runner.cpp</b><br/>inPath()<br/>narrow()<br/>text()<br/>base64()<br/>homeDirectory()<br/>accountEntry()<br/>buffer()<br/>ProcessCommand<br/>… +7"]:::c26
+        n_src_apssh_ssh_host_key_cpp["<b>host_key.cpp</b><br/>KeyGuard<br/>describe()<br/>okStatus()<br/>HostKey::generate()<br/>HostKey::fromPrivateText()<br/>text()"]:::c26
+        n_src_apssh_ssh_libssh_config_h["<b>config.h</b><br/>mbedtls_cipher_set_padding_mode()"]:::c26
+        n_src_apssh_ssh_libssh_libssh_libssh_version_h["<b>libssh_version.h</b>"]:::c26
+        n_src_apssh_ssh_libssh_mbedtls_missing_c["<b>mbedtls_missing.c</b><br/>mbedtls_cipher_set_padding_mode()"]:::c26
+        n_src_apssh_ssh_libssh_threads_mbedtls_c["<b>threads_mbedtls.c</b><br/>crypto_thread_init()<br/>crypto_thread_finalize()"]:::c26
+        n_src_apssh_ssh_ssh_client_cpp["<b>ssh_client.cpp</b><br/>takeBanner()<br/>bannerError()<br/>okStatus()<br/>ClientConnection<br/>log()<br/>shutdown()<br/>sshError()<br/>preamble()<br/>… +12"]:::c26
+        n_src_apssh_ssh_ssh_server_cpp["<b>ssh_server.cpp</b><br/>rejectionReason()<br/>systemClockMs()<br/>Connection<br/>pause()<br/>log()<br/>banner()<br/>deny()<br/>refuseIfBlocked()<br/>… +14"]:::c26
     end
     subgraph n_sg_apssh_access["apssh_access"]
         n_include_ithaca_apssh_access_remote_access_h["remote_access.h"]:::c3
         n_src_apssh_access_remote_access_cpp["remote_access.cpp"]:::c3
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c6
+        n_include_ithaca_apssh_codec_text_h["text.h"]:::c8
     end
     subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["event.h"]:::c14
+        n_include_ithaca_apssh_events_event_h["event.h"]:::c16
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c22
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c24
     end
     subgraph n_sg_apssh_ssh_tests["apssh_ssh-tests"]
-        n_tests_apssh_ssh_example_apssh_ssh_cpp["example_apssh_ssh.cpp"]:::c25
-        n_tests_apssh_ssh_ssh_test_util_h["ssh_test_util.h"]:::c25
+        n_tests_apssh_ssh_example_apssh_ssh_cpp["example_apssh_ssh.cpp"]:::c27
+        n_tests_apssh_ssh_ssh_test_util_h["ssh_test_util.h"]:::c27
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c39
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c39
-        n_src_crypto_mbedtls_ithaca_mbedtls_threading_h["ithaca_mbedtls_threading.h"]:::c39
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c41
+        n_src_crypto_mbedtls_ithaca_mbedtls_threading_h["ithaca_mbedtls_threading.h"]:::c41
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c48
+        n_include_ithaca_log_log_h["log.h"]:::c50
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c54
+        n_include_ithaca_net_socket_h["socket.h"]:::c56
     end
     subgraph n_sg_osauth["osauth"]
-        n_include_ithaca_osauth_password_verifier_h["password_verifier.h"]:::c59
+        n_include_ithaca_osauth_password_verifier_h["password_verifier.h"]:::c61
     end
     subgraph n_sg_process["process"]
-        n_include_ithaca_process_process_h["process.h"]:::c61
-        n_include_ithaca_process_pty_process_h["pty_process.h"]:::c61
+        n_include_ithaca_process_process_h["process.h"]:::c63
+        n_include_ithaca_process_pty_process_h["pty_process.h"]:::c63
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c73
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c75
     end
     n_include_ithaca_apssh_access_remote_access_h --> n_include_ithaca_apssh_ssh_access_control_h
     n_include_ithaca_apssh_access_remote_access_h --> n_include_ithaca_apssh_ssh_command_runner_h
@@ -209,6 +209,8 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

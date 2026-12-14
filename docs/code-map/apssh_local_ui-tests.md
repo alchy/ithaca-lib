@@ -6,19 +6,19 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_local_ui_tests["apssh_local_ui-tests"]
-        n_tests_apssh_local_ui_test_http_server_cpp["<b>test_http_server.cpp</b><br/>Client<br/>Client()<br/>send()<br/>read()<br/>closedByPeer()<br/>startServer()<br/>echoPath()<br/>Case<br/>… +7"]:::c19
-        n_tests_apssh_local_ui_test_local_ui_cpp["<b>test_local_ui.cpp</b><br/>Fixture<br/>setHeader()<br/>hasError()<br/>html()"]:::c19
+        n_tests_apssh_local_ui_test_http_server_cpp["<b>test_http_server.cpp</b><br/>Client<br/>Client()<br/>send()<br/>read()<br/>closedByPeer()<br/>startServer()<br/>echoPath()<br/>Case<br/>… +7"]:::c21
+        n_tests_apssh_local_ui_test_local_ui_cpp["<b>test_local_ui.cpp</b><br/>Fixture<br/>setHeader()<br/>hasError()<br/>html()"]:::c21
     end
     subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["device.h"]:::c12
+        n_include_ithaca_apssh_device_device_h["device.h"]:::c14
     end
     subgraph n_sg_apssh_local_ui["apssh_local_ui"]
-        n_include_ithaca_apssh_local_ui_http_server_h["http_server.h"]:::c18
-        n_include_ithaca_apssh_local_ui_local_service_h["local_service.h"]:::c18
-        n_include_ithaca_apssh_local_ui_local_ui_h["local_ui.h"]:::c18
+        n_include_ithaca_apssh_local_ui_http_server_h["http_server.h"]:::c20
+        n_include_ithaca_apssh_local_ui_local_service_h["local_service.h"]:::c20
+        n_include_ithaca_apssh_local_ui_local_ui_h["local_ui.h"]:::c20
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c54
+        n_include_ithaca_net_socket_h["socket.h"]:::c56
     end
     n_tests_apssh_local_ui_test_http_server_cpp --> n_include_ithaca_apssh_local_ui_http_server_h
     n_tests_apssh_local_ui_test_http_server_cpp --> n_include_ithaca_net_socket_h
@@ -109,6 +109,8 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

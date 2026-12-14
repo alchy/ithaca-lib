@@ -6,33 +6,33 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
-        n_tests_apssh_transport_run_with_test_server_py["<b>run_with_test_server.py</b><br/>main()"]:::c27
-        n_tests_apssh_transport_test_link_runner_cpp["<b>test_link_runner.cpp</b><br/>RecordingHandler<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>tick()<br/>stopRequested()<br/>linkClosed()<br/>… +6"]:::c27
-        n_tests_apssh_transport_test_proxy_tunnel_cpp["<b>test_proxy_tunnel.cpp</b><br/>readRequest()<br/>reply()<br/>FakeProxy<br/>FakeProxy()<br/>step()"]:::c27
-        n_tests_apssh_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c27
-        n_tests_apssh_transport_test_udp_link_cpp["<b>test_udp_link.cpp</b><br/>socket()<br/>Lossy<br/>run()<br/>Pair<br/>Pair()<br/>pump()<br/>done()<br/>pattern()<br/>… +4"]:::c27
-        n_tests_apssh_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c27
-        n_tests_apssh_transport_tls_test_server_py["<b>tls_test_server.py</b><br/>_service_key()<br/>trace()<br/>frame()<br/>close_frame()<br/>WebSocket<br/>send()<br/>send_binary()<br/>abort()<br/>… +6"]:::c27
+        n_tests_apssh_transport_run_with_test_server_py["<b>run_with_test_server.py</b><br/>main()"]:::c29
+        n_tests_apssh_transport_test_link_runner_cpp["<b>test_link_runner.cpp</b><br/>RecordingHandler<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>tick()<br/>stopRequested()<br/>linkClosed()<br/>… +6"]:::c29
+        n_tests_apssh_transport_test_proxy_tunnel_cpp["<b>test_proxy_tunnel.cpp</b><br/>readRequest()<br/>reply()<br/>FakeProxy<br/>FakeProxy()<br/>step()"]:::c29
+        n_tests_apssh_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c29
+        n_tests_apssh_transport_test_udp_link_cpp["<b>test_udp_link.cpp</b><br/>socket()<br/>Lossy<br/>run()<br/>Pair<br/>Pair()<br/>pump()<br/>done()<br/>pattern()<br/>… +4"]:::c29
+        n_tests_apssh_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c29
+        n_tests_apssh_transport_tls_test_server_py["<b>tls_test_server.py</b><br/>_service_key()<br/>trace()<br/>frame()<br/>close_frame()<br/>WebSocket<br/>send()<br/>send_binary()<br/>abort()<br/>… +6"]:::c29
     end
     subgraph n_sg_apssh_python_tests["apssh-python-tests"]
         n_python_tests_apssh_api_device_relay_py["device_relay.py"]:::c1
         n_python_tests_apssh_api_test_network_py["test_network.py"]:::c1
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c26
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c26
-        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c26
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c26
-        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c26
-        n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c26
+        n_include_ithaca_apssh_transport_link_h["link.h"]:::c28
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c28
+        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c28
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c28
+        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c28
+        n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c28
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c39
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c54
-        n_include_ithaca_net_socket_h["socket.h"]:::c54
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c54
+        n_include_ithaca_net_punch_h["punch.h"]:::c56
+        n_include_ithaca_net_socket_h["socket.h"]:::c56
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c56
     end
     n_python_tests_apssh_api_device_relay_py --> n_tests_apssh_transport_tls_test_server_py
     n_python_tests_apssh_api_test_network_py --> n_tests_apssh_transport_tls_test_server_py
@@ -133,6 +133,8 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

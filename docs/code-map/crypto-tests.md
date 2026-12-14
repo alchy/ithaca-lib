@@ -6,27 +6,27 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_crypto_tests["crypto-tests"]
-        n_tests_crypto_crypto_test_util_h["<b>crypto_test_util.h</b><br/>fromHex()<br/>toHex()<br/>bytesOf()"]:::c40
-        n_tests_crypto_example_crypto_cpp["<b>example_crypto.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>Wrapped<br/>wrapFor()<br/>unwrap()"]:::c40
-        n_tests_crypto_test_aead_cpp["<b>test_aead.cpp</b>"]:::c40
-        n_tests_crypto_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>seededKeys()<br/>off_curve()"]:::c40
-        n_tests_crypto_test_hash_cpp["<b>test_hash.cpp</b><br/>sha256Hex()<br/>toHex()<br/>hmacHex()"]:::c40
-        n_tests_crypto_test_p256_cpp["<b>test_p256.cpp</b><br/>compressed()"]:::c40
-        n_tests_crypto_test_secret_bytes_cpp["<b>test_secret_bytes.cpp</b><br/>zeros()<br/>secret()<br/>target()<br/>large()"]:::c40
-        n_tests_crypto_test_x25519_cpp["<b>test_x25519.cpp</b>"]:::c40
+        n_tests_crypto_crypto_test_util_h["<b>crypto_test_util.h</b><br/>fromHex()<br/>toHex()<br/>bytesOf()"]:::c42
+        n_tests_crypto_example_crypto_cpp["<b>example_crypto.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>Wrapped<br/>wrapFor()<br/>unwrap()"]:::c42
+        n_tests_crypto_test_aead_cpp["<b>test_aead.cpp</b>"]:::c42
+        n_tests_crypto_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>seededKeys()<br/>off_curve()"]:::c42
+        n_tests_crypto_test_hash_cpp["<b>test_hash.cpp</b><br/>sha256Hex()<br/>toHex()<br/>hmacHex()"]:::c42
+        n_tests_crypto_test_p256_cpp["<b>test_p256.cpp</b><br/>compressed()"]:::c42
+        n_tests_crypto_test_secret_bytes_cpp["<b>test_secret_bytes.cpp</b><br/>zeros()<br/>secret()<br/>target()<br/>large()"]:::c42
+        n_tests_crypto_test_x25519_cpp["<b>test_x25519.cpp</b>"]:::c42
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c39
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_aead_h["aead.h"]:::c39
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c39
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c39
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c39
-        n_include_ithaca_crypto_random_h["random.h"]:::c39
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c39
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c39
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c39
+        n_include_ithaca_crypto_aead_h["aead.h"]:::c41
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c41
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c41
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c41
+        n_include_ithaca_crypto_random_h["random.h"]:::c41
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c41
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c41
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c41
     end
     n_tests_crypto_crypto_test_util_h --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_core_result_h
@@ -142,6 +142,8 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

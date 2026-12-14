@@ -151,6 +151,19 @@ if(ITHACA_LIB_WITH_APSSH)
                 ithaca::apssh_transport ithaca::apssh_connection ithaca::apssh_profile ithaca::net
         PRIVATE ithaca::apssh_codec ithaca::crypto)
 
+    # --- apssh_chat (L7): chat mezi zarizenimi uctu nad fasadou -----------------------------------
+    # Ramce relace `chat`, sifrovane uloziste historie v profilu, automat relace a sluzba nad Device.
+    add_library(ithaca_apssh_chat STATIC
+        chat/chat_frames.cpp
+        chat/chat_peer.cpp
+        chat/chat_store.cpp)
+    add_library(ithaca::apssh_chat ALIAS ithaca_apssh_chat)
+    ithaca_target_defaults(ithaca_apssh_chat)
+    target_compile_features(ithaca_apssh_chat PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_apssh_chat
+        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure ithaca::apssh_device
+        PRIVATE ithaca::apssh_codec ithaca::io)
+
     # --- apssh_ssh (L3): SSH nad relaci mezi zarizenimi -----------------------------------------
     # Jen s ITHACA_LIB_WITH_APSSH_SSH. Klient a server SSH (libssh) nad portem ByteStream, klic
     # hostitele z uvodni vymeny, povoleni a pocitani pokusu, `exec` pres komponentu process.

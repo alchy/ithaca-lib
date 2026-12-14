@@ -6,55 +6,55 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_local_ui["apssh_local_ui"]
-        n_include_ithaca_apssh_local_ui_http_server_h["<b>http_server.h</b><br/>HttpRequest<br/>header()<br/>HttpLimits<br/>HttpRequestParser<br/>feed()<br/>take()<br/>next()<br/>fail()<br/>… +14"]:::c18
-        n_include_ithaca_apssh_local_ui_local_service_h["<b>local_service.h</b><br/>LocalService<br/>Options<br/>Reply<br/>open()<br/>setOnChange()<br/>start()<br/>close()<br/>setAccessPassword()<br/>… +6"]:::c18
-        n_include_ithaca_apssh_local_ui_local_ui_h["<b>local_ui.h</b><br/>Asset<br/>findAsset()<br/>bearerMatches()<br/>LocalUi<br/>Options<br/>start()<br/>port()<br/>token()<br/>… +4"]:::c18
-        n_src_apssh_local_ui_http_server_cpp["<b>http_server.cpp</b><br/>tokenChar()<br/>trimmed()<br/>remainingMs()<br/>singleHeader()<br/>HttpRequest::header()<br/>HttpRequestParser::fail()<br/>HttpRequestParser::feed()<br/>parse()<br/>… +22"]:::c18
-        n_src_apssh_local_ui_local_service_cpp["<b>local_service.cpp</b><br/>relayErrorText()<br/>libraryLead()<br/>libraryText()<br/>Problem<br/>problem()<br/>libraryProblem()<br/>problemBody()<br/>dumpJson()<br/>… +69"]:::c18
-        n_src_apssh_local_ui_local_ui_cpp["<b>local_ui.cpp</b><br/>securityHeaders()<br/>lowered()<br/>out()<br/>trimmed()<br/>jsonResponse()<br/>errorText()<br/>refuse()<br/>actionName()<br/>… +17"]:::c18
-        n_src_apssh_local_ui_static_app_js["<b>app.js</b><br/>has_text()<br/>t()<br/>locale()<br/>apply_language()<br/>stored_language()<br/>init_language()<br/>follow_profile_language()<br/>choose_language()<br/>… +89"]:::c18
+        n_include_ithaca_apssh_local_ui_http_server_h["<b>http_server.h</b><br/>HttpRequest<br/>header()<br/>HttpLimits<br/>HttpRequestParser<br/>feed()<br/>take()<br/>next()<br/>fail()<br/>… +14"]:::c20
+        n_include_ithaca_apssh_local_ui_local_service_h["<b>local_service.h</b><br/>LocalService<br/>Options<br/>Reply<br/>open()<br/>setOnChange()<br/>start()<br/>close()<br/>setAccessPassword()<br/>… +6"]:::c20
+        n_include_ithaca_apssh_local_ui_local_ui_h["<b>local_ui.h</b><br/>Asset<br/>findAsset()<br/>bearerMatches()<br/>LocalUi<br/>Options<br/>start()<br/>port()<br/>token()<br/>… +4"]:::c20
+        n_src_apssh_local_ui_http_server_cpp["<b>http_server.cpp</b><br/>tokenChar()<br/>trimmed()<br/>remainingMs()<br/>singleHeader()<br/>HttpRequest::header()<br/>HttpRequestParser::fail()<br/>HttpRequestParser::feed()<br/>parse()<br/>… +22"]:::c20
+        n_src_apssh_local_ui_local_service_cpp["<b>local_service.cpp</b><br/>relayErrorText()<br/>libraryLead()<br/>libraryText()<br/>Problem<br/>problem()<br/>libraryProblem()<br/>problemBody()<br/>dumpJson()<br/>… +69"]:::c20
+        n_src_apssh_local_ui_local_ui_cpp["<b>local_ui.cpp</b><br/>securityHeaders()<br/>lowered()<br/>out()<br/>trimmed()<br/>jsonResponse()<br/>errorText()<br/>refuse()<br/>actionName()<br/>… +17"]:::c20
+        n_src_apssh_local_ui_static_app_js["<b>app.js</b><br/>has_text()<br/>t()<br/>locale()<br/>apply_language()<br/>stored_language()<br/>init_language()<br/>follow_profile_language()<br/>choose_language()<br/>… +89"]:::c20
     end
     subgraph n_sg_apssh_access["apssh_access"]
         n_include_ithaca_apssh_access_remote_access_h["remote_access.h"]:::c3
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c6
+        n_include_ithaca_apssh_codec_text_h["text.h"]:::c8
     end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_common_h["common.h"]:::c10
-        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c10
+        n_include_ithaca_apssh_control_common_h["common.h"]:::c12
+        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c12
     end
     subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["device.h"]:::c12
-        n_include_ithaca_apssh_device_punch_h["punch.h"]:::c12
-        n_include_ithaca_apssh_device_route_share_h["route_share.h"]:::c12
+        n_include_ithaca_apssh_device_device_h["device.h"]:::c14
+        n_include_ithaca_apssh_device_punch_h["punch.h"]:::c14
+        n_include_ithaca_apssh_device_route_share_h["route_share.h"]:::c14
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c16
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c18
     end
     subgraph n_sg_apssh_local_ui_tests["apssh_local_ui-tests"]
-        n_tests_apssh_local_ui_test_http_server_cpp["test_http_server.cpp"]:::c19
-        n_tests_apssh_local_ui_test_local_ui_cpp["test_local_ui.cpp"]:::c19
+        n_tests_apssh_local_ui_test_http_server_cpp["test_http_server.cpp"]:::c21
+        n_tests_apssh_local_ui_test_local_ui_cpp["test_local_ui.cpp"]:::c21
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c24
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c39
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_random_h["random.h"]:::c39
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c39
+        n_include_ithaca_crypto_random_h["random.h"]:::c41
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c41
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_main_cpp["main.cpp"]:::c41
+        n_examples_apssh_main_cpp["main.cpp"]:::c43
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_route_h["route.h"]:::c54
-        n_include_ithaca_net_socket_h["socket.h"]:::c54
+        n_include_ithaca_net_route_h["route.h"]:::c56
+        n_include_ithaca_net_socket_h["socket.h"]:::c56
     end
     subgraph n_sg_osauth["osauth"]
-        n_include_ithaca_osauth_test_password_verifier_h["test_password_verifier.h"]:::c59
+        n_include_ithaca_osauth_test_password_verifier_h["test_password_verifier.h"]:::c61
     end
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_local_ui_local_service_h
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_local_ui_local_ui_h
@@ -170,6 +170,8 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

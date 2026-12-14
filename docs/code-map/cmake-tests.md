@@ -6,20 +6,20 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_cmake_tests["cmake-tests"]
-        n_tests_cmake_consumer_consumer_h["<b>consumer.h</b><br/>Registrar<br/>Plugin<br/>installBuiltinPlugins()<br/>builtinPlugins()<br/>installBuiltinEffects()"]:::c36
-        n_tests_cmake_consumer_effects_cpp["<b>effects.cpp</b>"]:::c36
-        n_tests_cmake_consumer_main_cpp["<b>main.cpp</b><br/>main()"]:::c36
-        n_tests_cmake_consumer_plugin_piano_cpp["<b>plugin_piano.cpp</b>"]:::c36
-        n_tests_cmake_gui_app_lib_cpp["<b>gui_app_lib.cpp</b>"]:::c36
-        n_tests_cmake_gui_app_lib_h["<b>gui_app_lib.h</b><br/>guiAppLibValue()"]:::c36
-        n_tests_cmake_item_alpha_cpp["<b>item_alpha.cpp</b>"]:::c36
-        n_tests_cmake_item_beta_two_cpp["<b>item_beta_two.cpp</b>"]:::c36
-        n_tests_cmake_registry_demo_h["<b>registry_demo.h</b><br/>Entry<br/>installAll()<br/>entries()<br/>installNone()"]:::c36
-        n_tests_cmake_test_cmake_gui_app_cpp["<b>test_cmake_gui_app.cpp</b>"]:::c36
-        n_tests_cmake_test_cmake_helpers_cpp["<b>test_cmake_helpers.cpp</b><br/>check()<br/>main()"]:::c36
+        n_tests_cmake_consumer_consumer_h["<b>consumer.h</b><br/>Registrar<br/>Plugin<br/>installBuiltinPlugins()<br/>builtinPlugins()<br/>installBuiltinEffects()"]:::c38
+        n_tests_cmake_consumer_effects_cpp["<b>effects.cpp</b>"]:::c38
+        n_tests_cmake_consumer_main_cpp["<b>main.cpp</b><br/>main()"]:::c38
+        n_tests_cmake_consumer_plugin_piano_cpp["<b>plugin_piano.cpp</b>"]:::c38
+        n_tests_cmake_gui_app_lib_cpp["<b>gui_app_lib.cpp</b>"]:::c38
+        n_tests_cmake_gui_app_lib_h["<b>gui_app_lib.h</b><br/>guiAppLibValue()"]:::c38
+        n_tests_cmake_item_alpha_cpp["<b>item_alpha.cpp</b>"]:::c38
+        n_tests_cmake_item_beta_two_cpp["<b>item_beta_two.cpp</b>"]:::c38
+        n_tests_cmake_registry_demo_h["<b>registry_demo.h</b><br/>Entry<br/>installAll()<br/>entries()<br/>installNone()"]:::c38
+        n_tests_cmake_test_cmake_gui_app_cpp["<b>test_cmake_gui_app.cpp</b>"]:::c38
+        n_tests_cmake_test_cmake_helpers_cpp["<b>test_cmake_helpers.cpp</b><br/>check()<br/>main()"]:::c38
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_version_h["version.h"]:::c37
+        n_include_ithaca_core_version_h["version.h"]:::c39
     end
     n_tests_cmake_consumer_effects_cpp --> n_tests_cmake_consumer_consumer_h
     n_tests_cmake_consumer_main_cpp --> n_include_ithaca_core_version_h
@@ -116,6 +116,8 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

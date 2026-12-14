@@ -6,51 +6,51 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_process["process"]
-        n_include_ithaca_process_json_lines_h["<b>json_lines.h</b><br/>JobEventType<br/>jobEventTypeName()<br/>JobEvent<br/>parseEventLine()<br/>makeSetCommand()<br/>makeSyncCommand()<br/>makeRequestCommand()<br/>makeSimpleCommand()<br/>… +1"]:::c61
-        n_include_ithaca_process_process_h["<b>process.h</b><br/>ProcessSpec<br/>ProcessExit<br/>ILineSink<br/>onStdoutLine()<br/>onStderrLine()<br/>IByteSink<br/>onStdoutBytes()<br/>onStderrBytes()<br/>… +15"]:::c61
-        n_include_ithaca_process_process_job_h["<b>process_job.h</b><br/>ProcessJobOptions<br/>errorCodeFromProtocol()"]:::c61
-        n_include_ithaca_process_pty_process_h["<b>pty_process.h</b><br/>PtySize<br/>PtySpec<br/>PtyProcess<br/>start()<br/>pump()<br/>writeSome()<br/>resize()<br/>terminate()<br/>… +1"]:::c61
-        n_include_ithaca_process_worker_process_h["<b>worker_process.h</b><br/>WorkerOptions<br/>WorkerProcess<br/>send()<br/>poll()<br/>stop()<br/>kill()<br/>alive()<br/>handleEvent()<br/>… +1"]:::c61
-        n_src_process_json_lines_cpp["<b>json_lines.cpp</b><br/>readString()<br/>readInt()<br/>readUnsigned()<br/>readBool()<br/>readJson()<br/>jobEventTypeName()<br/>parseEventLine()<br/>makeSetCommand()<br/>… +4"]:::c61
-        n_src_process_process_common_cpp["<b>process_common.cpp</b><br/>OutputLog::open()<br/>OutputLog::line()<br/>OutputLog::close()<br/>Process::wait()<br/>exitInfo()<br/>venvPython()<br/>util::u8str()<br/>joinPathList()<br/>… +1"]:::c61
-        n_src_process_process_job_cpp["<b>process_job.cpp</b><br/>nowMs()<br/>logLine()<br/>LOG_INFO()<br/>JobSink<br/>onStdoutLine()<br/>onStderrLine()<br/>errorCodeFromProtocol()<br/>sink()"]:::c61
-        n_src_process_process_posix_cpp["<b>process_posix.cpp</b><br/>nowMs()<br/>closeFd()<br/>setCloexec()<br/>setNonBlocking()<br/>makePipe()<br/>addChdir()<br/>buildEnvironment()<br/>Process<br/>… +14"]:::c61
-        n_src_process_process_shared_h["<b>process_shared.h</b><br/>LineBuffer<br/>append()<br/>finish()<br/>flush()<br/>OutputLog<br/>open()<br/>line()<br/>close()"]:::c61
-        n_src_process_process_win_cpp["<b>process_win.cpp</b><br/>Process<br/>emit()<br/>readAvailable()<br/>finish()<br/>Process::start()<br/>okStatus()<br/>Process::pump()<br/>Process::pumpBytes()<br/>… +5"]:::c61
-        n_src_process_process_win_shared_h["<b>process_win_shared.h</b><br/>nowMs()<br/>widen()<br/>wide()<br/>narrow()<br/>utf8()<br/>appendQuoted()<br/>buildEnvironmentBlock()<br/>closeHandle()<br/>… +1"]:::c61
-        n_src_process_pty_posix_cpp["<b>pty_posix.cpp</b><br/>nowMs()<br/>windowSize()<br/>resolve()<br/>environmentWith()<br/>PtyProcess<br/>signal()<br/>readAvailable()<br/>reap()<br/>… +7"]:::c61
-        n_src_process_pty_win_cpp["<b>pty_win.cpp</b><br/>consoleSize()<br/>PtyProcess<br/>readAvailable()<br/>startClosing()<br/>finish()<br/>PtyProcess::start()<br/>okStatus()<br/>PtyProcess::pump()<br/>… +4"]:::c61
-        n_src_process_worker_process_cpp["<b>worker_process.cpp</b><br/>nowMs()<br/>WorkerProcess<br/>onStdoutLine()<br/>onStderrLine()<br/>WorkerProcess::start()<br/>okStatus()<br/>WorkerProcess::send()<br/>WorkerProcess::handleEvent()<br/>… +4"]:::c61
+        n_include_ithaca_process_json_lines_h["<b>json_lines.h</b><br/>JobEventType<br/>jobEventTypeName()<br/>JobEvent<br/>parseEventLine()<br/>makeSetCommand()<br/>makeSyncCommand()<br/>makeRequestCommand()<br/>makeSimpleCommand()<br/>… +1"]:::c63
+        n_include_ithaca_process_process_h["<b>process.h</b><br/>ProcessSpec<br/>ProcessExit<br/>ILineSink<br/>onStdoutLine()<br/>onStderrLine()<br/>IByteSink<br/>onStdoutBytes()<br/>onStderrBytes()<br/>… +15"]:::c63
+        n_include_ithaca_process_process_job_h["<b>process_job.h</b><br/>ProcessJobOptions<br/>errorCodeFromProtocol()"]:::c63
+        n_include_ithaca_process_pty_process_h["<b>pty_process.h</b><br/>PtySize<br/>PtySpec<br/>PtyProcess<br/>start()<br/>pump()<br/>writeSome()<br/>resize()<br/>terminate()<br/>… +1"]:::c63
+        n_include_ithaca_process_worker_process_h["<b>worker_process.h</b><br/>WorkerOptions<br/>WorkerProcess<br/>send()<br/>poll()<br/>stop()<br/>kill()<br/>alive()<br/>handleEvent()<br/>… +1"]:::c63
+        n_src_process_json_lines_cpp["<b>json_lines.cpp</b><br/>readString()<br/>readInt()<br/>readUnsigned()<br/>readBool()<br/>readJson()<br/>jobEventTypeName()<br/>parseEventLine()<br/>makeSetCommand()<br/>… +4"]:::c63
+        n_src_process_process_common_cpp["<b>process_common.cpp</b><br/>OutputLog::open()<br/>OutputLog::line()<br/>OutputLog::close()<br/>Process::wait()<br/>exitInfo()<br/>venvPython()<br/>util::u8str()<br/>joinPathList()<br/>… +1"]:::c63
+        n_src_process_process_job_cpp["<b>process_job.cpp</b><br/>nowMs()<br/>logLine()<br/>LOG_INFO()<br/>JobSink<br/>onStdoutLine()<br/>onStderrLine()<br/>errorCodeFromProtocol()<br/>sink()"]:::c63
+        n_src_process_process_posix_cpp["<b>process_posix.cpp</b><br/>nowMs()<br/>closeFd()<br/>setCloexec()<br/>setNonBlocking()<br/>makePipe()<br/>addChdir()<br/>buildEnvironment()<br/>Process<br/>… +14"]:::c63
+        n_src_process_process_shared_h["<b>process_shared.h</b><br/>LineBuffer<br/>append()<br/>finish()<br/>flush()<br/>OutputLog<br/>open()<br/>line()<br/>close()"]:::c63
+        n_src_process_process_win_cpp["<b>process_win.cpp</b><br/>Process<br/>emit()<br/>readAvailable()<br/>finish()<br/>Process::start()<br/>okStatus()<br/>Process::pump()<br/>Process::pumpBytes()<br/>… +5"]:::c63
+        n_src_process_process_win_shared_h["<b>process_win_shared.h</b><br/>nowMs()<br/>widen()<br/>wide()<br/>narrow()<br/>utf8()<br/>appendQuoted()<br/>buildEnvironmentBlock()<br/>closeHandle()<br/>… +1"]:::c63
+        n_src_process_pty_posix_cpp["<b>pty_posix.cpp</b><br/>nowMs()<br/>windowSize()<br/>resolve()<br/>environmentWith()<br/>PtyProcess<br/>signal()<br/>readAvailable()<br/>reap()<br/>… +7"]:::c63
+        n_src_process_pty_win_cpp["<b>pty_win.cpp</b><br/>consoleSize()<br/>PtyProcess<br/>readAvailable()<br/>startClosing()<br/>finish()<br/>PtyProcess::start()<br/>okStatus()<br/>PtyProcess::pump()<br/>… +4"]:::c63
+        n_src_process_worker_process_cpp["<b>worker_process.cpp</b><br/>nowMs()<br/>WorkerProcess<br/>onStdoutLine()<br/>onStderrLine()<br/>WorkerProcess::start()<br/>okStatus()<br/>WorkerProcess::send()<br/>WorkerProcess::handleEvent()<br/>… +4"]:::c63
     end
     subgraph n_sg_apssh_ssh["apssh_ssh"]
-        n_include_ithaca_apssh_ssh_command_runner_h["command_runner.h"]:::c24
-        n_include_ithaca_apssh_ssh_ssh_client_h["ssh_client.h"]:::c24
+        n_include_ithaca_apssh_ssh_command_runner_h["command_runner.h"]:::c26
+        n_include_ithaca_apssh_ssh_ssh_client_h["ssh_client.h"]:::c26
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c39
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_console_cpp["console.cpp"]:::c41
-        n_examples_apssh_console_h["console.h"]:::c41
+        n_examples_apssh_console_cpp["console.cpp"]:::c43
+        n_examples_apssh_console_h["console.h"]:::c43
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c48
+        n_include_ithaca_log_log_h["log.h"]:::c50
     end
     subgraph n_sg_process_tests["process-tests"]
-        n_tests_process_example_process_cpp["example_process.cpp"]:::c62
-        n_tests_process_process_test_util_h["process_test_util.h"]:::c62
-        n_tests_process_test_json_lines_cpp["test_json_lines.cpp"]:::c62
-        n_tests_process_test_process_cpp["test_process.cpp"]:::c62
-        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c62
-        n_tests_process_test_pty_cpp["test_pty.cpp"]:::c62
-        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c62
+        n_tests_process_example_process_cpp["example_process.cpp"]:::c64
+        n_tests_process_process_test_util_h["process_test_util.h"]:::c64
+        n_tests_process_test_json_lines_cpp["test_json_lines.cpp"]:::c64
+        n_tests_process_test_process_cpp["test_process.cpp"]:::c64
+        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c64
+        n_tests_process_test_pty_cpp["test_pty.cpp"]:::c64
+        n_tests_process_test_worker_cpp["test_worker.cpp"]:::c64
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c66
-        n_include_ithaca_tasks_thread_rules_h["thread_rules.h"]:::c66
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c68
+        n_include_ithaca_tasks_thread_rules_h["thread_rules.h"]:::c68
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c73
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c75
     end
     n_examples_apssh_console_cpp --> n_include_ithaca_process_pty_process_h
     n_examples_apssh_console_h --> n_include_ithaca_process_pty_process_h
@@ -186,6 +186,8 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
