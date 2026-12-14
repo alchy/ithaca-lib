@@ -348,7 +348,8 @@ class DeviceRelay:
                            if other.device_id == command.target_device_id), None)
             if target is None:
                 return done("peer_offline")
-            if self.seen[target.device_id]["role"] == "client":
+            # Jako relay/apssh_relay/connect.py: na roli client smi jen aplikace chat a direct.
+            if self.seen[target.device_id]["role"] == "client" and command.application not in ("chat", "direct"):
                 return done("not_allowed")
             self.sessions += 1
             session_id, leg_node = os.urandom(16), "leg%d" % self.sessions

@@ -100,6 +100,10 @@ if(ITHACA_LIB_WITH_APSSH)
         add_test(NAME test_apssh_events_catalog_generated
             COMMAND "${ITHACA_LIB_PYTHON}" "${ITHACA_LIB_SOURCE_DIR}/tools/apssh/generate_event_catalog.py" --check)
         set_tests_properties(test_apssh_events_catalog_generated PROPERTIES TIMEOUT 60)
+        # Zlate vektory chatu (chat-frames.json) musi odpovidat generatoru (jen standardni knihovna Pythonu).
+        add_test(NAME test_apssh_chat_fixture_generated
+            COMMAND "${ITHACA_LIB_PYTHON}" "${ITHACA_LIB_SOURCE_DIR}/tools/apssh/generate_chat_fixture.py" --check)
+        set_tests_properties(test_apssh_chat_fixture_generated PROPERTIES TIMEOUT 60)
     else()
         message(WARNING "ithaca-lib: python3 nenalezen, test_apssh_events_catalog_generated se nespusti.")
     endif()

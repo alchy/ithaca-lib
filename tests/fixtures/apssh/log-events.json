@@ -23,7 +23,8 @@
     "apssh.identity",
     "apssh.service",
     "apssh.relay",
-    "apssh.audit"
+    "apssh.audit",
+    "apssh.chat"
   ],
   "enums": {
     "error_code": [
@@ -245,6 +246,56 @@
     "write_setting": [
       "slots_total",
       "locked"
+    ],
+    "chat_direction": [
+      "incoming",
+      "outgoing"
+    ],
+    "chat_close_reason": [
+      "idle",
+      "shutdown",
+      "disabled",
+      "duplicate",
+      "invalid",
+      "version_incompatible",
+      "limit",
+      "timeout",
+      "storage",
+      "network"
+    ],
+    "chat_refusal": [
+      "frame_length",
+      "decode",
+      "unknown_type",
+      "field",
+      "text",
+      "have_order",
+      "not_member",
+      "conversation_kind",
+      "origin",
+      "hello_missing",
+      "hello_repeated",
+      "hello_identity",
+      "version",
+      "sync_repeated",
+      "time_order",
+      "rate"
+    ],
+    "chat_session_refusal": [
+      "limit",
+      "not_started"
+    ],
+    "chat_store_part": [
+      "key",
+      "state",
+      "segment"
+    ],
+    "chat_store_failure": [
+      "io",
+      "format",
+      "verification",
+      "unsupported",
+      "quota"
     ]
   },
   "events": [
@@ -2214,6 +2265,101 @@
           "type": "text"
         }
       ]
+    },
+    {
+      "event": "chat_session_opened",
+      "level": "INFO",
+      "channel": "apssh.chat",
+      "fields": [
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "direction",
+          "type": "enum:chat_direction"
+        },
+        {
+          "name": "protocol_version",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "chat_session_closed",
+      "level": "INFO",
+      "channel": "apssh.chat",
+      "fields": [
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "reason",
+          "type": "enum:chat_close_reason"
+        },
+        {
+          "name": "by_peer",
+          "type": "boolean"
+        },
+        {
+          "name": "messages_sent",
+          "type": "integer"
+        },
+        {
+          "name": "messages_received",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "chat_session_refused",
+      "level": "INFO",
+      "channel": "apssh.chat",
+      "fields": [
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "reason",
+          "type": "enum:chat_session_refusal"
+        }
+      ]
+    },
+    {
+      "event": "chat_frame_refused",
+      "level": "WARNING",
+      "channel": "apssh.chat",
+      "fields": [
+        {
+          "name": "peer_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "reason",
+          "type": "enum:chat_refusal"
+        }
+      ]
+    },
+    {
+      "event": "chat_store_failed",
+      "level": "ERROR",
+      "channel": "apssh.chat",
+      "fields": [
+        {
+          "name": "part",
+          "type": "enum:chat_store_part"
+        },
+        {
+          "name": "reason",
+          "type": "enum:chat_store_failure"
+        },
+        {
+          "name": "quarantined",
+          "type": "boolean"
+        }
+      ]
     }
   ],
   "maximum_message_bytes": 2554,
@@ -2744,6 +2890,31 @@
       "message": "{\"event\":\"write\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"target_realm\":\"firma\",\"setting\":\"slots_total\",\"value\":\"512\"}",
       "timestamp_us": 1797120000092000,
       "relay_line": "{\"time\":1797120000092,\"level\":\"info\",\"component\":\"apssh.audit\",\"event\":\"write\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"target_realm\":\"firma\",\"setting\":\"slots_total\",\"value\":\"512\"}\n"
+    },
+    {
+      "channel": "apssh.chat",
+      "level": "INFO",
+      "message": "{\"event\":\"chat_session_opened\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"direction\":\"incoming\",\"protocol_version\":1}"
+    },
+    {
+      "channel": "apssh.chat",
+      "level": "INFO",
+      "message": "{\"event\":\"chat_session_closed\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"idle\",\"by_peer\":false,\"messages_sent\":3,\"messages_received\":2}"
+    },
+    {
+      "channel": "apssh.chat",
+      "level": "INFO",
+      "message": "{\"event\":\"chat_session_refused\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"limit\"}"
+    },
+    {
+      "channel": "apssh.chat",
+      "level": "WARNING",
+      "message": "{\"event\":\"chat_frame_refused\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"frame_length\"}"
+    },
+    {
+      "channel": "apssh.chat",
+      "level": "ERROR",
+      "message": "{\"event\":\"chat_store_failed\",\"part\":\"key\",\"reason\":\"io\",\"quarantined\":false}"
     }
   ],
   "encoding_examples": [

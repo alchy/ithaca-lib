@@ -339,6 +339,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 const bool retryable = failed.error.code == control::ProtocolError::BadCode ||
                                        failed.error.code == control::ProtocolError::Throttled ||
                                        failed.error.code == control::ProtocolError::Unavailable;
+                control::DeviceId target{};   // jen u `connect`, jinak nuly
                 switch (failed.operation) {
                     case control::MessageType::RegisterConfirm:
                         pending = retryable ? PendingOperation::RegistrationWaitingCode : PendingOperation::None;
@@ -353,7 +354,6 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                         pending = PendingOperation::None;
                         break;
                     case control::MessageType::Connect: {
-                        control::DeviceId target{};
                         if (failed.id.size() == target.size()) std::copy(failed.id.begin(), failed.id.end(), target.begin());
                         const auto waiter = connects.find(target);
                         if (waiter != connects.end() && !waiter->second.done) {
@@ -374,7 +374,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                         break;
                 }
                 push(OperationFailed{control::messageTypeName(failed.operation), control::protocolErrorName(failed.error.code),
-                                     failed.error.retry_after});
+                                     failed.error.retry_after, target});
             },
             [&](const control::RegistrationCreated& created) {
                 pending = PendingOperation::RegistrationWaitingEmail;

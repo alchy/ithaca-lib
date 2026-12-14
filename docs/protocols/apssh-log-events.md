@@ -253,6 +253,18 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | `admin_logout` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | odhlášení správce |
 | `write` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `target_realm` text, `setting` výčet write_setting, `value` text | změna nastavení realmu správcem: `target_realm` = měněný realm, `setting` = položka, `value` = nová hodnota |
 
+### Chat (L7, aplikace chat)
+
+Klient. Text zpráv, poznámka ke stavu ani id konverzace se nelogují.
+
+| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
+|---|---|---|---|---|
+| `chat_session_opened` | INFO | `apssh.chat` | `peer_device_id` id32, `direction` výčet chat_direction, `protocol_version` integer | relace chatu prošla výměnou `hello` |
+| `chat_session_closed` | INFO | `apssh.chat` | `peer_device_id` id32, `reason` výčet chat_close_reason, `by_peer` boolean, `messages_sent` integer, `messages_received` integer | relace chatu skončila; `by_peer` = důvod poslal protějšek |
+| `chat_session_refused` | INFO | `apssh.chat` | `peer_device_id` id32, `reason` výčet chat_session_refusal | příchozí relace odmítnuta bez otevření (`peer_device_id` od relay, neověřeno) |
+| `chat_frame_refused` | WARNING | `apssh.chat` | `peer_device_id` id32, `reason` výčet chat_refusal | protějšek poslal rámec mimo protokol; relace končí |
+| `chat_store_failed` | ERROR | `apssh.chat` | `part` výčet chat_store_part, `reason` výčet chat_store_failure, `quarantined` boolean | čtení nebo zápis úložiště chatu selhal; `quarantined` = složka odložena stranou |
+
 ### Výčty
 
 | Výčet | Hodnoty |
@@ -288,5 +300,11 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | audit_register_step | `register` · `email_sent` · `email_confirmed` · `confirm` · `account_init` · `expired` · `cancelled` |
 | audit_device_add_step | `request` · `confirm` · `approve` · `reject` · `expired` |
 | write_setting | `slots_total` · `locked` |
+| chat_direction | `incoming` · `outgoing` |
+| chat_close_reason | `idle` · `shutdown` · `disabled` · `duplicate` · `invalid` · `version_incompatible` · `limit` · `timeout` · `storage` · `network` |
+| chat_refusal | `frame_length` · `decode` · `unknown_type` · `field` · `text` · `have_order` · `not_member` · `conversation_kind` · `origin` · `hello_missing` · `hello_repeated` · `hello_identity` · `version` · `sync_repeated` · `time_order` · `rate` |
+| chat_session_refusal | `limit` · `not_started` |
+| chat_store_part | `key` · `state` · `segment` |
+| chat_store_failure | `io` · `format` · `verification` · `unsupported` · `quota` |
 
 <!-- END katalog -->

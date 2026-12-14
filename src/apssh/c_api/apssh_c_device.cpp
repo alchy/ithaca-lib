@@ -133,7 +133,9 @@ Json eventJson(const device::Event& event) {
             [](const device::DevicesChanged& changed) { return Json{{"device_list_version", changed.device_list_version}}; },
             [](const device::IncomingSession& incoming) { return incomingJson(incoming); },
             [](const device::OperationFailed& failed) {
-                return Json{{"operation", failed.operation}, {"error", failed.error}, {"retry_after", failed.retry_after}};
+                Json value{{"operation", failed.operation}, {"error", failed.error}, {"retry_after", failed.retry_after}};
+                if (failed.operation == "connect") value["target_device_id"] = hexOf(failed.target_device_id);
+                return value;
             },
             [](const device::StorageFailed& failed) { return Json{{"what", failed.what}, {"detail", failed.detail}}; },
         },

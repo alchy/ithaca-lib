@@ -450,7 +450,7 @@ APSSH_API int32_t apssh_device_reconnect_now(apssh_device* device);
 // "pairing_code_display", volitelne "replaces_device_id"}, {"event":"device_add_resolved","pairing_id",
 // "outcome":approved|rejected|expired,"by_this_device"}, {"event":"devices_changed","device_list_version"},
 // {"event":"incoming_session","session_id","from_device_id","from_device_name","application"},
-// {"event":"operation_failed","operation","error","retry_after"}, {"event":"storage_failed","what","detail"}.
+// {"event":"operation_failed","operation","error","retry_after"[,"target_device_id" jen u "connect"]}, {"event":"storage_failed","what","detail"}.
 APSSH_API int32_t apssh_device_wait_events(apssh_device* device, int32_t timeout_ms, apssh_buffer* out_json);
 
 // Registrace (prvni zarizeni uctu). Navic APSSH_IO: spojeni neni otevrene.

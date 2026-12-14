@@ -195,6 +195,17 @@ class DeviceFlow(unittest.TestCase):
         wait_until(lambda: all(record.status_known and record.online for record in mac.devices()), "both devices online")
         self.assertEqual([record.this_device for record in sorted(mac.devices(), key=lambda record: record.name)], [True, False])
 
+        # Odmitnuty `connect` (cil je offline): udalost nese cil.
+        pc.disconnect()
+        wait_until(lambda: not any(record.online for record in mac.devices() if not record.this_device), "pc is offline")
+        with self.assertRaises(apssh.ApsshError):
+            mac.connect_to(pc_id, APPLICATION, 5000)
+        failed = mac_seen.wait("operation_failed")
+        self.assertEqual((failed.operation, failed.error, failed.target_device_id), ("connect", "peer_offline", pc_id))
+        pc.connect()
+        pc.wait_connected(20000)
+        wait_until(lambda: all(record.status_known and record.online for record in mac.devices()), "both devices online again")
+
         # --- relace: 1 MiB obema smery ---
         session = mac.connect_to(pc_id, APPLICATION)
         incoming = pc_seen.wait("incoming_session")

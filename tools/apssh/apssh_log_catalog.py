@@ -53,6 +53,15 @@ ENUMS = {
     "audit_register_step": ["register", "email_sent", "email_confirmed", "confirm", "account_init", "expired", "cancelled"],
     "audit_device_add_step": ["request", "confirm", "approve", "reject", "expired"],
     "write_setting": ["slots_total", "locked"],
+    "chat_direction": ["incoming", "outgoing"],
+    "chat_close_reason": ["idle", "shutdown", "disabled", "duplicate", "invalid", "version_incompatible",
+                          "limit", "timeout", "storage", "network"],
+    "chat_refusal": ["frame_length", "decode", "unknown_type", "field", "text", "have_order", "not_member",
+                     "conversation_kind", "origin", "hello_missing", "hello_repeated", "hello_identity", "version",
+                     "sync_repeated", "time_order", "rate"],
+    "chat_session_refusal": ["limit", "not_started"],
+    "chat_store_part": ["key", "state", "segment"],
+    "chat_store_failure": ["io", "format", "verification", "unsupported", "quota"],
 }
 
 # Typy poli: text, integer, boolean, seconds (cas, sekundy od epochy), id16 / id32 / fingerprint
@@ -310,11 +319,29 @@ SECTIONS = [
          AUDIT + [("target_realm", "text"), ("setting", "enum:write_setting"), ("value", "text")],
          "změna nastavení realmu správcem: `target_realm` = měněný realm, `setting` = položka, `value` = nová hodnota"),
     ]),
+    ("Chat (L7, aplikace chat)", "Klient. Text zpráv, poznámka ke stavu ani id konverzace se nelogují.", [
+        ("chat_session_opened", "INFO", "apssh.chat",
+         [("peer_device_id", "id32"), ("direction", "enum:chat_direction"), ("protocol_version", "integer")],
+         "relace chatu prošla výměnou `hello`"),
+        ("chat_session_closed", "INFO", "apssh.chat",
+         [("peer_device_id", "id32"), ("reason", "enum:chat_close_reason"), ("by_peer", "boolean"),
+          ("messages_sent", "integer"), ("messages_received", "integer")],
+         "relace chatu skončila; `by_peer` = důvod poslal protějšek"),
+        ("chat_session_refused", "INFO", "apssh.chat",
+         [("peer_device_id", "id32"), ("reason", "enum:chat_session_refusal")],
+         "příchozí relace odmítnuta bez otevření (`peer_device_id` od relay, neověřeno)"),
+        ("chat_frame_refused", "WARNING", "apssh.chat",
+         [("peer_device_id", "id32"), ("reason", "enum:chat_refusal")],
+         "protějšek poslal rámec mimo protokol; relace končí"),
+        ("chat_store_failed", "ERROR", "apssh.chat",
+         [("part", "enum:chat_store_part"), ("reason", "enum:chat_store_failure"), ("quarantined", "boolean")],
+         "čtení nebo zápis úložiště chatu selhal; `quarantined` = složka odložena stranou"),
+    ]),
 ]
 
 LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"]
 CHANNELS = ["apssh.transport", "apssh.secure", "apssh.session", "apssh.identity", "apssh.service",
-            "apssh.relay", "apssh.audit"]
+            "apssh.relay", "apssh.audit", "apssh.chat"]
 
 
 def events():

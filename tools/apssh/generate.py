@@ -924,6 +924,7 @@ def log_samples(w):
         "relay_version": "1.0.0", "apssh_version": "1.0.0", "os_version": "Windows 11 26100", "compatible": True,
         "channel": 0, "channel_type": "session", "exit_status": 0, "attempts_left": 2, "value": "512",
         "bytes_to_target": 18250, "bytes_to_caller": 921334, "target_realm": "firma", "clean": True,
+        "by_peer": False, "messages_sent": 3, "messages_received": 2, "quarantined": False,
     }
 
 
@@ -1213,7 +1214,9 @@ def main():
                 errors.append("chybi %s" % path.relative_to(ROOT).as_posix())
             elif read_text(path) != render(document):
                 errors.append("%s se lisi od vystupu generatoru" % path.relative_to(ROOT).as_posix())
-        extra = sorted(set(p.name for p in FIXTURES.glob("*.json")) - set(documents)) if FIXTURES.is_dir() else []
+        # Vektory jinych generatoru (kazdy si je hlida sam: generate_chat_fixture.py --check).
+        foreign = {"chat-frames.json"}
+        extra = sorted(set(p.name for p in FIXTURES.glob("*.json")) - set(documents) - foreign) if FIXTURES.is_dir() else []
         errors += ["soubor navic: tests/fixtures/apssh/%s" % name for name in extra]
         text = read_text(LOG_DOCUMENT) if LOG_DOCUMENT.is_file() else ""
         if log_document_with_tables(text) != text:

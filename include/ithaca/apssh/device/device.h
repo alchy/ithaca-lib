@@ -135,9 +135,10 @@ struct IncomingSession {
 // Operace skoncila chybou relay. `operation` = jmeno zpravy ("register", "register_confirm",
 // "device_add_confirm", "connect", ...), `error` = kod z katalogu ("bad_code", "throttled", ...).
 struct OperationFailed {
-    std::string operation;
-    std::string error;
-    uint32_t    retry_after = 0;
+    std::string       operation;
+    std::string       error;
+    uint32_t          retry_after = 0;
+    control::DeviceId target_device_id{};   // cil odmitnuteho `connect`; u ostatnich operaci nuly
 };
 // Zmenu se nepodarilo zapsat do profilu nebo ji profil odmitl (napr. rozdvojeny seznam).
 struct StorageFailed {
