@@ -2012,6 +2012,8 @@ function render() {
 // --- mapa: cesty pocitacu k relay jako graf rozlozeny silami ---
 // Pocitace drzi kotvy uprostred stejnych dilu elipsy po obvodu (tento vlevo), relay a routery volne
 // pluji. Spolecny router je jednou (slucuji se jen verejne adresy - soukrome nejsou jedinecne).
+// Skoky pred prvni verejnou adresou (vnitrni sit) drzi neviditelne vnitrni elipsy: k-ty skok od
+// pocitace na k-te elipse.
 // Kulicky podle prenosu za posledni sekundu. Vsechny texty jdou na platno nebo pres textContent.
 
 const map_view = { graph: null, signature: "", nodes: new Map(), balls: [], acc: new Map(), spots: new Map(), running: false, last: 0, colors: null, scheme: "", drag: null };
@@ -2073,10 +2075,13 @@ function map_build(canvas) {
       relay.host = last.name;
       relay.times.set(pc.device_id, last.ms);
     }
+    const internet = hops.findIndex((hop) => hop.ip && map_public(hop.ip));
+    const inner = internet < 0 ? hops.length : internet;
     const chain = [pc, ...hops.map((hop, i) => {
       const u = (i + 1) / (hops.length + 1);
       const key = hop.ip && map_public(hop.ip) ? "ip:" + hop.ip : pc.device_id + ":" + hop.ttl;
       const point = node(key, { kind: "hop", x: pc.x * (1 - u) + (i % 3 - 1) * 8, y: pc.y * (1 - u) + (i % 2 ? 9 : -9) });
+      point.ring = i < inner ? i + 1 : 0;
       point.ip = hop.ip;
       point.host = hop.name;
       if (hop.ip) point.times.set(pc.device_id, hop.ms);
@@ -2086,17 +2091,19 @@ function map_build(canvas) {
     link(chain, true);
   }
   const list = [...nodes.values()];
+  const rings = Math.max(0, ...list.map((n) => n.ring || 0));
   const adjacent = new Map(list.map((n) => [n, []]));
   for (const edge of edges.values()) { adjacent.get(edge.a).push(edge.b); adjacent.get(edge.b).push(edge.a); }
   const fresh = !map_view.graph;
-  map_view.graph = { nodes: list, edges: [...edges.values()], paths, adjacent, computers };
+  map_view.graph = { rings, nodes: list, edges: [...edges.values()], paths, adjacent, computers };
   map_view.nodes = nodes;
   map_view.balls = [];
   if (fresh) for (let i = 0; i < 400; i++) map_physics(canvas, 0.02);
 }
 
 function map_physics(canvas, dt) {
-  const { nodes, edges, paths } = map_view.graph;
+  const { nodes, edges, paths, rings } = map_view.graph;
+  const step = Math.min(0.11, 0.55 / Math.max(1, rings));   // odstup vnitrnich elips
   const [rx, ry] = map_radii(canvas);
   const longest = Math.max(2, ...[...paths.values()].map((chain) => chain.length));
   const spread = Math.max(20, Math.min(46, (rx + ry) * 0.95 / longest));
@@ -2118,10 +2125,16 @@ function map_physics(canvas, dt) {
       n.x = Math.cos(n.angle) * rx; n.y = Math.sin(n.angle) * ry; n.vx = n.vy = 0;
       continue;
     }
-    const pull = n.kind === "relay" ? 0.045 : 0.004;
-    n.vx -= n.x * pull; n.vy -= n.y * pull * 1.4;
     const out = Math.hypot(n.x / rx, n.y / ry);
-    if (out > 0.88) { n.vx -= n.x * (out - 0.88) * 0.25; n.vy -= n.y * (out - 0.88) * 0.25; }
+    if (n.ring) {
+      // k sve vnitrni elipse, ve smeru od stredu; po ni se bod pohybuje volne
+      const k = (0.86 - (n.ring - 1) * step) / (out || 1) - 1;
+      n.vx += n.x * k * 0.12; n.vy += n.y * k * 0.12;
+    } else {
+      const pull = n.kind === "relay" ? 0.045 : 0.004;
+      n.vx -= n.x * pull; n.vy -= n.y * pull * 1.4;
+      if (out > 0.88) { n.vx -= n.x * (out - 0.88) * 0.25; n.vy -= n.y * (out - 0.88) * 0.25; }
+    }
     n.vx *= 0.78; n.vy *= 0.78;
     if (n.pin || (map_view.drag && map_view.drag.node === n)) { n.vx = n.vy = 0; continue; }
     n.x += Math.max(-9, Math.min(9, n.vx)) * dt * 60;
@@ -2233,7 +2246,7 @@ function map_callouts(canvas, ctx, colors, now, still) {
     let index = old ? old.index : 0;
     let found = old && place(tries[old.index]);
     for (let k = 0; !found && k < tries.length; k++) { found = place(tries[k]); index = k; }
-    if (!found) { map_view.spots.delete(n.key); continue; }
+    if (!found) continue;   // zaznam zustava: popisek se po navratu nevypisuje znovu
     if (!old || old.index !== index) map_view.spots.set(n.key, { index, born: old ? old.born : now });   // presun popisek nevypisuje znovu
     taken.push(found.box);
     const shown = still ? 1 : Math.min(1, (now - map_view.spots.get(n.key).born) / 600);
