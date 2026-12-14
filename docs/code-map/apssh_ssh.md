@@ -18,7 +18,7 @@ flowchart LR
         n_src_apssh_ssh_byte_stream_cpp["<b>byte_stream.cpp</b><br/>Pipe<br/>MemoryStream<br/>send()<br/>receive()<br/>close()<br/>memoryStreamPair()"]:::c22
         n_src_apssh_ssh_command_runner_cpp["<b>command_runner.cpp</b><br/>inPath()<br/>narrow()<br/>text()<br/>base64()<br/>homeDirectory()<br/>accountEntry()<br/>buffer()<br/>ProcessCommand<br/>… +4"]:::c22
         n_src_apssh_ssh_host_key_cpp["<b>host_key.cpp</b><br/>KeyGuard<br/>describe()<br/>okStatus()<br/>HostKey::generate()<br/>HostKey::fromPrivateText()<br/>text()"]:::c22
-        n_src_apssh_ssh_libssh_config_h["<b>config.h</b>"]:::c22
+        n_src_apssh_ssh_libssh_config_h["<b>config.h</b><br/>mbedtls_cipher_set_padding_mode()"]:::c22
         n_src_apssh_ssh_libssh_libssh_libssh_version_h["<b>libssh_version.h</b>"]:::c22
         n_src_apssh_ssh_libssh_mbedtls_missing_c["<b>mbedtls_missing.c</b><br/>mbedtls_cipher_set_padding_mode()"]:::c22
         n_src_apssh_ssh_libssh_threads_mbedtls_c["<b>threads_mbedtls.c</b><br/>crypto_thread_init()<br/>crypto_thread_finalize()"]:::c22
@@ -221,7 +221,7 @@ flowchart LR
 | `src/apssh/ssh/byte_stream.cpp` | Par proudu bajtu v pameti (falesna implementace portu ByteStream pro testy). | – | any | `Pipe`, `MemoryStream`, `send()`, `receive()`, `close()`, `memoryStreamPair()` |
 | `src/apssh/ssh/command_runner.cpp` | Adapter portu CommandRunner: prikaz `exec` vykona shell uctu jako podproces (komponenta process), vystup jako surove bajty. | util | worker | `inPath()`, `narrow()`, `text()`, `base64()`, `homeDirectory()`, `accountEntry()`, `buffer()`, `ProcessCommand`, `start()`, `exitStatus()`, `ShellRunner`, `shellCommandLine()` |
 | `src/apssh/ssh/host_key.cpp` | Klic hostitele SSH nad libssh: vznik, import a export textu OpenSSH, verejny radek a otisk. | – | any | `KeyGuard`, `describe()`, `okStatus()`, `HostKey::generate()`, `HostKey::fromPrivateText()`, `text()` |
-| `src/apssh/ssh/libssh/config.h` | Konfigurace libssh 0.12.2 pro ithaca-lib: rucne psana nahrada generovaneho config.h (co system umi a co se z libssh stavi). | – | – | – |
+| `src/apssh/ssh/libssh/config.h` | Konfigurace libssh 0.12.2 pro ithaca-lib: rucne psana nahrada generovaneho config.h (co system umi a co se z libssh stavi). | – | – | `mbedtls_cipher_set_padding_mode()` |
 | `src/apssh/ssh/libssh/libssh/libssh_version.h` | Verze libssh pro preklad ze zdrojaku v 3rd-party/libssh (nahrazuje soubor, ktery jinak generuje CMake libssh z libssh_version.h.cmake). | – | – | – |
 | `src/apssh/ssh/libssh/mbedtls_missing.c` | Funkce mbedTLS, ktere libssh vola, ale spolecna konfigurace mbedTLS je zamerne nema (rezim CBC). | – | any | `mbedtls_cipher_set_padding_mode()` |
 | `src/apssh/ssh/libssh/threads_mbedtls.c` | Napojeni libssh na spolecnou kopii mbedTLS: nahrada souboru libssh src/threads/mbedtls.c. | crypto | any | `crypto_thread_init()`, `crypto_thread_finalize()` |
