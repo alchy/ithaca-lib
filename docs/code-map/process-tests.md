@@ -13,6 +13,7 @@ flowchart LR
         n_tests_process_test_json_lines_cpp["<b>test_json_lines.cpp</b>"]:::c62
         n_tests_process_test_process_cpp["<b>test_process.cpp</b><br/>elapsedMs()<br/>dir()<br/>big()<br/>Bytes"]:::c62
         n_tests_process_test_process_job_cpp["<b>test_process_job.cpp</b><br/>Outcome<br/>countFiles()<br/>dir()<br/>jobs()"]:::c62
+        n_tests_process_test_pty_cpp["<b>test_pty.cpp</b><br/>Screen<br/>shell()<br/>type()<br/>waitFor()<br/>finishes()"]:::c62
         n_tests_process_test_worker_cpp["<b>test_worker.cpp</b><br/>quickOptions()<br/>workerSpec()<br/>dir()"]:::c62
     end
     subgraph n_sg_core["core"]
@@ -25,6 +26,7 @@ flowchart LR
         n_include_ithaca_process_json_lines_h["json_lines.h"]:::c61
         n_include_ithaca_process_process_h["process.h"]:::c61
         n_include_ithaca_process_process_job_h["process_job.h"]:::c61
+        n_include_ithaca_process_pty_process_h["pty_process.h"]:::c61
         n_include_ithaca_process_worker_process_h["worker_process.h"]:::c61
     end
     subgraph n_sg_tasks["tasks"]
@@ -52,6 +54,8 @@ flowchart LR
     n_tests_process_test_process_job_cpp --> n_include_ithaca_process_process_job_h
     n_tests_process_test_process_job_cpp --> n_include_ithaca_tasks_job_manager_h
     n_tests_process_test_process_job_cpp --> n_tests_process_process_test_util_h
+    n_tests_process_test_pty_cpp --> n_include_ithaca_core_result_h
+    n_tests_process_test_pty_cpp --> n_include_ithaca_process_pty_process_h
     n_tests_process_test_worker_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_worker_cpp --> n_include_ithaca_process_json_lines_h
     n_tests_process_test_worker_cpp --> n_include_ithaca_process_worker_process_h
@@ -152,4 +156,5 @@ flowchart LR
 | `tests/process/test_json_lines.cpp` | Test kodeku JSON Lines: rozbor vsech udalosti protokolu, radky mimo protokol, prikazy pro worker. | process | – | – |
 | `tests/process/test_process.cpp` | Test podprocesu se skutecnym skriptem v Pythonu: radky, stdin, kody, pad, limit casu, zruseni stromu, soubeh. | process, core | – | `elapsedMs()`, `dir()`, `big()`, `Bytes` |
 | `tests/process/test_process_job.cpp` | Test jednorazove ulohy nad podprocesem: prubeh, chyba, pad, zaseknuti, zruseni, strop vlaken pro Python, navazani. | process, tasks, core, hooks | – | `Outcome`, `countFiles()`, `dir()`, `jobs()` |
+| `tests/process/test_pty.cpp` | Test PtyProcess se skutecnym shellem: vstup a vystup, velikost a jeji zmena, navratovy kod, ukonceni. | process, core | – | `Screen`, `shell()`, `type()`, `waitFor()`, `finishes()` |
 | `tests/process/test_worker.cpp` | Test trvaleho pracovniho procesu: potvrzovani prikazu, applied, sync, request, ping, pad, zaseknuti, navazani. | process, core | – | `quickOptions()`, `workerSpec()`, `dir()` |

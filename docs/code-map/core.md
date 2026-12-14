@@ -165,11 +165,15 @@ flowchart LR
     end
     subgraph n_sg_process["process"]
         n_include_ithaca_process_process_h["process.h"]:::c61
+        n_include_ithaca_process_pty_process_h["pty_process.h"]:::c61
         n_include_ithaca_process_worker_process_h["worker_process.h"]:::c61
+        n_src_process_pty_posix_cpp["pty_posix.cpp"]:::c61
+        n_src_process_pty_win_cpp["pty_win.cpp"]:::c61
     end
     subgraph n_sg_process_tests["process-tests"]
         n_tests_process_test_process_cpp["test_process.cpp"]:::c62
         n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c62
+        n_tests_process_test_pty_cpp["test_pty.cpp"]:::c62
         n_tests_process_test_worker_cpp["test_worker.cpp"]:::c62
     end
     subgraph n_sg_render["render"]
@@ -280,6 +284,7 @@ flowchart LR
     n_include_ithaca_net_socket_h --> n_include_ithaca_core_result_h
     n_include_ithaca_osauth_password_verifier_h --> n_include_ithaca_core_result_h
     n_include_ithaca_process_process_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_process_pty_process_h --> n_include_ithaca_core_result_h
     n_include_ithaca_process_worker_process_h --> n_include_ithaca_core_result_h
     n_include_ithaca_render_opengl_h --> n_include_ithaca_core_result_h
     n_include_ithaca_render_renderer_h --> n_include_ithaca_core_result_h
@@ -305,6 +310,8 @@ flowchart LR
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
     n_src_crypto_tls_internal_h --> n_include_ithaca_core_result_h
+    n_src_process_pty_posix_cpp --> n_include_ithaca_core_result_h
+    n_src_process_pty_win_cpp --> n_include_ithaca_core_result_h
     n_src_render_gl_scene_h --> n_include_ithaca_core_result_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_fixture_set_h --> n_include_ithaca_core_result_h
@@ -329,6 +336,7 @@ flowchart LR
     n_tests_log_example_log_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_process_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_process_job_cpp --> n_include_ithaca_core_result_h
+    n_tests_process_test_pty_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_worker_cpp --> n_include_ithaca_core_result_h
     n_tests_tasks_test_job_manager_cpp --> n_include_ithaca_core_result_h
     n_tests_tasks_test_locks_cpp --> n_include_ithaca_core_result_h

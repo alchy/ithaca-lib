@@ -2,9 +2,9 @@
 # protokolu ithaca-job-events/1, jednorazova uloha nad podprocesem a trvaly pracovni proces.
 # docs/architecture.md, kap. 7.5-7.6; docs/api/process.md; docs/protocols/job-events.md.
 if(WIN32)
-    set(_ithaca_process_platform process_win.cpp)
+    set(_ithaca_process_platform process_win.cpp pty_win.cpp)
 else()
-    set(_ithaca_process_platform process_posix.cpp)
+    set(_ithaca_process_platform process_posix.cpp pty_posix.cpp)
 endif()
 
 add_library(ithaca_process STATIC

@@ -65,8 +65,8 @@ flowchart LR
     n_orchestrator_tests["<b>orchestrator/tests</b><br/>1 souboru"]:::c58
     n_osauth["<b>osauth</b><br/>7 souboru"]:::c59
     n_osauth_tests["<b>osauth-tests</b><br/>2 souboru"]:::c60
-    n_process["<b>process</b><br/>11 souboru"]:::c61
-    n_process_tests["<b>process-tests</b><br/>8 souboru"]:::c62
+    n_process["<b>process</b><br/>15 souboru"]:::c61
+    n_process_tests["<b>process-tests</b><br/>9 souboru"]:::c62
     n_render["<b>render</b><br/>8 souboru"]:::c63
     n_render_tests["<b>render-tests</b><br/>2 souboru"]:::c64
     n_render_api["<b>render_api</b><br/>2 souboru"]:::c65
@@ -290,13 +290,13 @@ flowchart LR
     n_osauth -->|1| n_core
     n_osauth -->|1| n_crypto
     n_osauth_tests -->|4| n_osauth
-    n_process -->|2| n_core
+    n_process -->|5| n_core
     n_process -->|4| n_log
     n_process -->|2| n_tasks
     n_process -->|1| n_util
-    n_process_tests -->|3| n_core
+    n_process_tests -->|4| n_core
     n_process_tests -->|2| n_hooks
-    n_process_tests -->|13| n_process
+    n_process_tests -->|14| n_process
     n_process_tests -->|3| n_tasks
     n_render -->|2| n_core
     n_render -->|2| n_log
@@ -511,8 +511,8 @@ flowchart LR
 | `orchestrator/tests` | 1 | [orchestrator-tests.md](orchestrator-tests.md) |
 | `osauth` | 7 | [osauth.md](osauth.md) |
 | `osauth-tests` | 2 | [osauth-tests.md](osauth-tests.md) |
-| `process` | 11 | [process.md](process.md) |
-| `process-tests` | 8 | [process-tests.md](process-tests.md) |
+| `process` | 15 | [process.md](process.md) |
+| `process-tests` | 9 | [process-tests.md](process-tests.md) |
 | `render` | 8 | [render.md](render.md) |
 | `render-tests` | 2 | [render-tests.md](render-tests.md) |
 | `render_api` | 2 | [render_api.md](render_api.md) |

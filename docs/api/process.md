@@ -182,6 +182,23 @@ Výchozí limity (`WorkerOptions`): `hello` 10 s, `ack` 5 s, `ping` po 2 s ticha
 `NotFound` s příkazem, jak prostředí vytvořit. `joinPathList(paths)` spojí cesty pro `PYTHONPATH`
 (`:` / `;`).
 
+## Pseudoterminál (`PtyProcess`)
+
+`<ithaca/process/pty_process.h>` spustí program na pseudoterminálu (Windows ConPTY, macOS a
+Linux pty). Používá ho interaktivní shell vzdáleného přístupu; na jednotlivé příkazy zůstává
+`Process` s rourami.
+
+| Metoda | Co dělá |
+|---|---|
+| `start(spec)` | spustí `args` na terminálu velikosti `spec.size`; objekt jde použít jen jednou |
+| `pump(sink, timeout_ms)` | předá výstup (jeden proud se sekvencemi VT) do `sink->onStdoutBytes`; `false` = konec |
+| `writeSome(data)` | zapíše na vstup, co se vejde, a vrátí počet bajtů; zbytek se pošle po dalším `pump` |
+| `resize(size)` | nová velikost (1–1000 sloupců a řádků) |
+| `terminate()` | Windows ukončí strom procesu; POSIX zavěsí terminál (SIGHUP, po 2 s SIGKILL) |
+| `exitCode()` | návratový kód; na POSIX 128 + číslo signálu |
+
+Na POSIX mohou po `terminate()` přežít úlohy spuštěné přes `nohup` (stejně jako u `sshd`).
+
 ## Chyby
 
 - `Process::start`: `InvalidArgument` (prázdné `args`, proces už běží), `NotFound` (program nebo
