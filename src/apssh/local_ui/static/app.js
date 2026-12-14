@@ -1,0 +1,1880 @@
+// @component apssh_local_ui
+// @purpose   Webove rozhrani programu apssh gui: snimek stavu z proudu udalosti, akce sluzby, preklad textu (en, cs).
+// @depends   -
+// ---------------------------------------------------------------------------------------------
+// Stranka je vlozena do programu apssh (apssh gui); rozlozeni podle docs/gui/apssh-gui.html.
+// backend - jedine misto, odkud stranka bere data a kam posila akce. Zde HTTP API mistni sluzby:
+// snimek stavu z proudu /api/events, akce POST /api/<akce>. Nativni okno muze dodat jiny objekt
+// se stejnym tvarem (state, subscribe, call, exec, stream, start).
+// Sluzba neposila texty, ale kody (+ parametry + anglicky zalozni text); text sklada stranka ze
+// slovniku TEXTS v aktualnim jazyce (en vychozi, cs volbou). Neznamy kod = anglicky text sluzby.
+// Vse, co prijde ze site (jmena zarizeni, adresy, texty chyb), jde do stranky jen jako text.
+// ---------------------------------------------------------------------------------------------
+"use strict";
+
+const TOKEN_KEY = "apssh_token";
+const LANGUAGE_KEY = "apssh_language";
+const LANGUAGES = ["en", "cs"];
+const LOCALES = { en: "en-GB", cs: "cs-CZ" };
+
+// --- texty (klic -> text; {jmeno} = parametr) ---
+
+const TEXTS = {
+  en: {
+    "gate.missing_token": "The session token is missing. Open the link that apssh printed at start (it ends with #token=…).",
+    "gate.token_mismatch": "The session token does not match (did the service restart in the meantime?). Open the new link printed by the service.",
+    "gate.no_response": "The service is not responding.",
+
+    "common.close": "Close",
+    "common.cancel": "Cancel",
+    "soon": "not available yet",
+
+    "nav.label": "Application sections",
+    "nav.devices": "Devices",
+    "nav.sessions": "Connections",
+    "nav.files": "Files",
+    "nav.tunnels": "Tunnels",
+    "nav.incoming": "Incoming",
+    "nav.service": "Service",
+    "nav.settings": "Settings",
+
+    "app.test": "connection test (echo)",
+    "app.access": "commands (SSH)",
+    "class.phone": "phone",
+    "class.computer": "computer",
+
+    "header.no_service": "apssh service is not responding",
+    "header.connected": "connected to {relay}",
+    "header.connecting": "connecting to {relay}",
+    "header.attempt": " (attempt {n})",
+    "header.disconnected": "disconnected from {relay}",
+    "header.no_relay": "relay is not set",
+    "header.account": "account {id}",
+    "header.unregistered": "no account",
+    "header.lost": "account lost",
+
+    "requests.compare": "Compare code…",
+    "requests.text": "Device “{name}” asks to join the account.",
+
+    "pairing.title": "Add device",
+    "pairing.new": "New device",
+    "pairing.asks": "asks to join the account. Compare the code with what the new device shows. It must be",
+    "pairing.exactly": "exactly the same",
+    "pairing.code_label": "Pairing code",
+    "pairing.differs": "If the code differs, someone is trying to slip in another device – choose Reject.",
+    "pairing.later": "Later",
+    "pairing.reject": "Reject",
+    "pairing.approve": "Code matches – add",
+    "pairing.meta_class": "Type: {kind}",
+    "pairing.meta_address": " · address according to the relay (unverified): {address}",
+    "pairing.meta_replaces": " · replaces device {id}",
+
+    "add_info.a": "On the new device start apssh and choose",
+    "add_info.b": "Add to an existing account",
+    "add_info.c": ". Enter the account e-mail and the authenticator code.",
+    "add_info.d": "The request then appears here with a pairing code to compare. It must be approved by a computer that is already in the account and online.",
+    "add_info.ok": "Got it",
+
+    "devices.add": "Add device…",
+    "devices.intro": "Your devices in the account. You can connect only to those that accept connections and are online.",
+
+    "onboarding.register": "Create account…",
+    "onboarding.add": "Add to an existing account…",
+    "onboarding.pending_registration": "Registration in progress",
+    "onboarding.pending_add": "Adding to the account in progress",
+    "onboarding.pending_text": "Continue in the registration / adding window.",
+    "onboarding.lost_title": "Account lost",
+    "onboarding.lost_text": "The relay does not know this device in the account (it was revoked, or the account was created again). " +
+      "In Service, delete the account from the profile and add the device again.",
+    "onboarding.new_title": "This device is not in any account yet",
+    "onboarding.new_text": "The first device creates the account (e-mail + authenticator code). Further devices join the account " +
+      "and a computer from the account approves them.",
+    "onboarding.no_relay": "First set the relay in Service.",
+    "onboarding.continue": "Continue…",
+    "onboarding.open_service": "Open Service",
+    "onboarding.set_relay": "Set relay…",
+
+    "test.connecting": "Connecting…",
+    "test.waiting_peer": "Waiting for the other side to accept the session (up to 30 s)…",
+    "test.measuring": "Measuring echo and speed…",
+    "test.failed": "Failed: {reason}",
+    "test.done": "Connection verified: setup {setup} s · echo {rtt} ms",
+    "test.transfer": " · {bytes} there and back in {seconds} s",
+    "test.speed": " ({speed} MiB/s each way)",
+    "test.err.not_accepted": "The other side did not accept the session (it refused it, or did not answer within 30 s).",
+    "test.err.no_answer_suffix": " – the other side probably did not accept the session or did not answer within 30 s",
+    "test.err.echo_mismatch": "The echo did not return the same data.",
+    "test.err.returned_short": "{returned} of {size} B came back{differs}.",
+    "test.err.differs": ", the data differs",
+
+    "card.online": "online",
+    "card.offline": "offline",
+    "card.unknown": "status unknown",
+    "card.this_device": "this device",
+    "card.unverified": "unverified",
+    "card.account": "Account",
+    "card.system": "System",
+    "card.role": "Role",
+    "card.addresses": "Recent addresses",
+    "card.class": "Type",
+    "card.added": "In the account since",
+    "card.fingerprint": "Fingerprint",
+    "card.grant": "Permission",
+    "card.role.client": "connects only",
+    "card.role.server": "accepts only",
+    "card.role.both": "both",
+    "card.granted": "password already entered",
+    "card.ask_password": "the command will ask for the password",
+    "card.exec": "Run command…",
+    "card.exec_running": "Command running…",
+    "card.exec_title": "One command in the account shell on this device (SSH inside the session).",
+    "card.exec_no_ssh": "The apssh library is built without SSH – commands on another device are not possible.",
+    "card.check": "Verify connection",
+    "card.checking": "Verifying…",
+    "card.check_title": "Encrypted session with echo: round-trip time and speed. The other side must accept it.",
+    "card.terminal": "Terminal",
+    "card.files": "Files",
+    "card.screen": "Screen",
+    "card.rename": "Rename…",
+    "card.revoke": "Revoke…",
+    "card.revoke_title": "Revoke device {name}?",
+    "card.revoke_text": "The device drops out of the account and its connections end. This cannot be undone – the device would have to be added again. " +
+      "A revoked computer still knows the account key; after revoking a stolen computer, a new account is advisable.",
+    "card.revoke_ok": "Revoke",
+    "card.no_ssh_note": "Commands on another device are not possible: the apssh library is built without SSH.",
+
+    "sessions.intro": "Open sessions with other devices of the account. Encrypted end to end – the relay sees only ciphertext.",
+    "sessions.soon_title": "Terminal is not available yet.",
+    "sessions.soon_text": "Over SSH the library can so far run only single commands (Devices – Run command…); an interactive shell " +
+      "comes later. You start the connection test in Devices – Verify connection.",
+    "sessions.empty": "No open connection.",
+    "sessions.outgoing": "outgoing",
+    "sessions.close": "Disconnect",
+
+    "col.device": "Device",
+    "col.application": "Application",
+    "col.direction": "Direction",
+    "col.traffic": "Sent / received",
+    "col.since": "Since",
+    "col.left": "Remaining",
+    "col.open": "What is open",
+    "col.path": "Path",
+    "col.password_at": "Password entered",
+
+    "files.intro": "Transfer over sftp. An interrupted transfer resumes where it stopped.",
+    "files.soon_title": "Files are not available yet.",
+    "files.soon_text": "Transfer over sftp needs SSH over the session, which the library does not have yet.",
+    "tunnels.intro": "A local port leads to a service on the remote device (or the other way round). The tunnel restores itself after an outage.",
+    "tunnels.soon_title": "Tunnels are not available yet.",
+    "tunnels.soon_a": "Tunnels",
+    "tunnels.soon_b": "need SSH over the session, which the library does not have yet.",
+
+    "incoming.intro": "Who wants to connect to this device and who is connected. A request without an answer within 30 s is rejected.",
+    "incoming.requests": "Connection requests",
+    "incoming.connected": "Connected devices",
+    "incoming.grants": "Command permissions",
+    "incoming.note": "A device with permission runs commands without a password until you remove the permission, the caller ends it " +
+      "or the service restarts. The caller enters this account's password only on the first command; the password is not stored anywhere. " +
+      "You accept the connection test (echo) manually above; commands are served by the service itself according to the setting in Service.",
+    "incoming.accept": "Accept",
+    "incoming.reject": "Reject",
+    "incoming.unsupported": "Application {application} – not available yet",
+    "incoming.seconds": "{n} s",
+    "incoming.none": "No request is waiting.",
+    "incoming.nobody": "Nobody is connected.",
+    "incoming.path_relay": "relay",
+
+    "grants.no_ssh": "The apssh library is built without SSH – this service does not accept commands from other devices.",
+    "grants.access_failed": "The command service did not open: {detail}",
+    "grants.on": "Running commands from my devices is on (you turn it off in Service).",
+    "grants.off": "Running commands from my devices is off – it is turned on in Service.",
+    "grants.running": " Commands running now: {n}.",
+    "grants.remove": "Remove permission",
+    "grants.remove_title": "Remove the permission of device {name}?",
+    "grants.remove_text": "Running commands of the device end and its next command will ask for this account's password again.",
+    "grants.remove_ok": "Remove",
+    "grants.none": "No device has permission.",
+
+    "service.intro": "Connection to the intermediary (relay) and registration of this device. The relay only connects – it does not see the content.",
+    "service.relay": "Relay",
+    "service.realm": "Realm",
+    "service.role": "Device role",
+    "role.client": "I only connect",
+    "role.server": "I only accept",
+    "role.both": "both",
+    "service.name": "Device name",
+    "service.hint": "Changing the relay, realm or role while connected disconnects and connects again.",
+    "service.save": "Save",
+    "service.link": "Connection",
+    "service.connect": "Connect",
+    "service.disconnect": "Disconnect",
+    "service.pin": "Service key",
+    "service.account": "Account",
+    "service.safety": "Account fingerprint",
+    "service.device": "This device",
+    "service.fingerprint": "Device fingerprint",
+    "service.key_store": "Device key",
+    "service.list_label": "Device list",
+    "service.register": "Register…",
+    "service.join": "Add to account…",
+    "service.reset": "Delete account from profile…",
+    "service.forget": "Forget service key…",
+    "service.log": "Recent events",
+    "service.connected": "connected",
+    "service.link.open": "open",
+    "service.link.connecting": "connecting",
+    "service.link.waiting": "waiting for the next attempt",
+    "service.link.stopped": "stopped",
+    "service.last_close": " · last end: {reason}",
+    "service.pin_none": "not pinned yet (it is pinned at the first connection)",
+    "service.reg.registered": "registered",
+    "service.reg.unregistered": "no account",
+    "service.reg.lost": "lost (revoked or the account was created again)",
+    "service.key_store_software": "file in the profile (no chip)",
+    "service.list": "version {version} · {count} devices",
+    "service.reset_title": "Delete the account from the profile?",
+    "service.reset_text": "The profile loses the account (the account key and the device list); the device identity stays. Other devices " +
+      "of the account keep it in their list until they revoke it. The connection to the relay is closed.",
+    "service.reset_ok": "Delete account",
+    "service.forget_title": "Forget the service key?",
+    "service.forget_text": "At the next connection the key the relay proves itself with gets pinned. Do this only when you know the relay really changed its key.",
+    "service.forget_ok": "Forget",
+
+    "access.title": "Commands from my devices",
+    "access.label": "Running commands",
+    "access.allow": "allow running commands from my devices",
+    "access.account": "Account on this device",
+    "access.verifier": "Password check",
+    "access.host_key": "SSH host key",
+    "access.no_ssh": "The apssh library is built without SSH – commands from other devices are not possible.",
+    "access.client_role": "The role “I only connect” does not accept connections – change the role above.",
+    "access.test_verifier": "WARNING: passwords are checked by a TEST verifier (the service runs in test mode).",
+    "access.default": "Off by default; after a service restart it is off again. The calling device enters this account's password only on the first command.",
+    "verifier.windows": "Windows (account password)",
+    "verifier.pam": "PAM (account password)",
+    "verifier.none": "none – the password cannot be checked",
+    "verifier.test": "test verifier",
+    "verifier.unavailable": " · unavailable",
+
+    "settings.language": "Language",
+    "settings.language_hint": "Language of this page. The choice is remembered in this browser and in the profile.",
+    "settings.log": "Log level",
+    "settings.log_off": "off",
+    "settings.log_hint": "The log is in the file apssh.log in the profile folder. Codes, keys and e-mail do not go into it.",
+    "settings.path": "Direct path",
+    "settings.path_relay": "relay only",
+    "settings.path_hint": "A direct path between devices is not available yet – everything goes through the relay (encrypted end to end).",
+    "settings.dir": "Settings folder",
+    "settings.version_label": "Version",
+    "settings.version": "apssh library {library} · service {service}",
+
+    "account.register_title": "Create account",
+    "account.register_text": "This device will be the first in a new account. A link arrives by e-mail; then you enter the code from the authenticator on your phone.",
+    "account.email": "E-mail",
+    "account.send_email": "Send e-mail",
+    "account.add_title": "Add to an existing account",
+    "account.add_text": "Enter the account e-mail. Then the authenticator code, and finally you compare the pairing code with a computer " +
+      "that is already in the account and approves the addition.",
+    "account.account_email": "Account e-mail",
+    "account.send_request": "Send request",
+    "account.confirm_email_title": "Create account – confirm the e-mail",
+    "account.confirm_email_text": "The e-mail has been sent. Open the link in it. The relay page shows a code – it must be the same as this one:",
+    "account.code_differs": "If the code differs, do not open the link and cancel the registration.",
+    "account.cancel_registration": "Cancel registration",
+    "account.hide": "Hide",
+    "account.reg_code_title": "Create account – authenticator code",
+    "account.reg_code_text": "The e-mail is confirmed. Enter the code from the authenticator on your phone (on the first registration you set it up following the relay page).",
+    "account.code_label": "Authenticator code",
+    "account.confirm": "Confirm",
+    "account.add_code_title": "Add to account – authenticator code",
+    "account.add_code_text": "Enter the code from the account's authenticator.",
+    "account.cancel_add": "Cancel adding",
+    "account.pairing_title": "Add to account – pairing code",
+    "account.pairing_text": "The computer in the account now shows a pairing code. Compare it with this one. It must be exactly the same.",
+    "account.code_matches": "Code matches",
+    "account.approval_title": "Add to account – waiting for approval",
+    "account.approval_text": "On the computer in the account choose “Code matches – add”. The account then completes here by itself.",
+    "account.done": "Done",
+    "account.not_done": "Not completed",
+    "account.safety": "Account fingerprint (the same on all devices of the account):",
+    "account.in_progress": "In progress",
+
+    "rename.title": "Rename {name}",
+    "rename.new_name": "New name",
+    "rename.note": "The name is in the signed device list of the account; renaming works only from a computer that is online.",
+    "rename.ok": "Rename",
+
+    "exec.intro": "The command runs the account shell on the target device (Windows PowerShell, Mac zsh), without a terminal. " +
+      "The output arrives when the command ends (at most 2 min).",
+    "exec.command": "Command",
+    "exec.password_note": "The password goes encrypted all the way to the target device – the relay does not see it and it is not stored anywhere. " +
+      "The target asks for it only the first time; then this device has permission until you end it.",
+    "exec.output": "Command output",
+    "exec.end_access": "End permission",
+    "exec.end_access_title": "The target forgets this device's permission; the next command will ask for the password",
+    "exec.title": "Command on device {name}",
+    "exec.password_label": "Password of account {account} on device {name}",
+    "exec.run": "Run",
+    "exec.running": "Running…",
+    "exec.starting": "Starting…",
+    "exec.starting_password": "Starting with the password…",
+    "exec.done": "Done.",
+    "exec.failed": "Failed.",
+    "exec.ending": "Ending the permission…",
+    "exec.ended": "Permission ended – the next command will ask for the password.",
+    "exec.stdout_truncated": "\n… stdout truncated (more than 256 KiB)\n",
+    "exec.stderr_truncated": "\n… stderr truncated (more than 256 KiB)\n",
+    "exec.exit": "[exit code {code}{signal}{password}]",
+    "exec.exit_unknown": "unknown",
+    "exec.signal": ", signal {signal}",
+    "exec.password_accepted": " · password accepted, the device has permission",
+    "exec.reason.password_required": "The target wants the password of its account (first command from this device). Enter it and run again.",
+    "exec.reason.bad_password": "The password does not match. After the third wrong password the target blocks this device for 15 minutes.",
+    "exec.reason.policy_denied": "The target does not allow running commands from my devices (it is turned on at the target in Service).",
+    "exec.reason.verifier_unavailable": "The target cannot check the password (account without a password, or the system verifier is missing).",
+    "exec.reason.host_key_mismatch": "The SSH host key at the target does not match the key from the verified session – connection closed.",
+    "exec.reason.blocked": "Too many wrong passwords – the target blocks this device for about {minutes} more min. While blocked it does not check the password at all.",
+    "exec.reason.offline": "The target device is offline or not in the account's device list.",
+    "exec.reason.timeout": "Timed out (the connection to the target, or the command took too long).",
+
+    "lib.Io": "The connection to the relay is not open",
+    "lib.InvalidArgument": "Not possible now",
+    "lib.NotFound": "Not found (the device may be offline)",
+    "lib.Busy": "Busy",
+    "lib.Timeout": "Timed out",
+    "lib.VerificationFailed": "Verification failed",
+    "lib.Unsupported": "Not supported",
+    "lib.unknown": "Library error",
+
+    "relay.bad_code": "The authenticator code does not match – enter it again.",
+    "relay.expired": "The request has expired – start again.",
+    "relay.peer_offline": "No computer of the account is online. A new device must be approved by a computer that is already in the account.",
+    "relay.rate_limited": "Too many attempts – wait a moment.",
+    "relay.already_resolved": "Another device has already handled the request.",
+    "relay.stale_list": "The device list changed in the meantime – try again.",
+    "relay.not_allowed": "The relay did not allow the operation.",
+    "relay.other": "The relay refused the operation ({error}).",
+    "relay.retry_after": " Try again in {seconds} s.",
+
+    "op.connect": "connection",
+    "op.disconnect": "disconnection",
+    "op.settings": "settings",
+    "op.rename": "rename",
+    "op.registration": "registration",
+    "op.registration_cancel": "registration cancel",
+    "op.device_add": "adding device",
+    "op.pairing_code": "pairing code",
+    "op.device_add_discard": "adding cancel",
+    "op.approve": "approval",
+    "op.reject": "rejection",
+    "op.revoke": "revocation",
+    "op.account_reset": "account deletion",
+    "op.service_key_forget": "forgetting the service key",
+    "op.incoming_accept": "accepting a session",
+    "op.incoming_reject": "rejecting a session",
+    "op.allow_exec": "command permission",
+    "op.register": "registration",
+    "op.register_confirm": "registration confirmation",
+    "op.device_add_confirm": "adding confirmation",
+
+    "outcome.registration_completed": "The account is created.",
+    "outcome.registration_ended": "Registration ended without an account ({reason}).",
+    "outcome.device_add_completed": "The device is in the account.",
+    "outcome.device_add_ended": "Adding ended without a result ({reason}).",
+    "outcome.account_lost": "The relay does not know this device in the account (revoked or the account was created again).",
+
+    "err.http_status": "Error {status}",
+    "err.unknown": "Unknown error.",
+    "err.host_not_allowed": "Host not allowed.",
+    "err.origin_not_allowed": "Foreign Origin.",
+    "err.cross_site": "Request from another site.",
+    "err.token_mismatch": "The session token is missing or does not match.",
+    "err.json_required": "The action wants application/json.",
+    "err.not_json": "The body is not JSON.",
+    "err.not_object": "The body must be a JSON object.",
+    "err.unknown_action": "Unknown action.",
+    "err.not_found": "Not found.",
+    "err.method_not_allowed": "Method not allowed.",
+    "err.body_too_large": "The request body is too large.",
+    "err.headers_too_large": "The request headers are too large.",
+    "err.bad_request": "Invalid request.",
+    "err.target_too_long": "The request address is too long.",
+    "err.not_implemented": "Not implemented.",
+    "err.version_unsupported": "HTTP version not supported.",
+    "err.request_timeout": "The request did not arrive in time.",
+    "err.busy": "The service is busy – try again in a moment.",
+    "err.too_many_streams": "Too many open windows.",
+    "err.invalid_field": "The field {field} is missing or invalid.",
+    "err.invalid_code": "The authenticator code is digits (usually 6).",
+    "err.invalid_hex": "Invalid {field}.",
+    "err.invalid_command": "The command is required text of up to {max} characters.",
+    "err.invalid_password": "The password must be text of up to {max} characters.",
+    "err.unknown_setting": "Unknown setting: {keys}.",
+    "err.setting_not_text": "Setting values must be text.",
+    "err.invalid_role": "The role must be client, server or both.",
+    "err.invalid_log_level": "Unknown log level.",
+    "err.invalid_language": "The language must be en or cs.",
+    "err.empty_name": "The device name must not be empty.",
+    "err.invalid_test_size": "The test size must be 0 to {max} B.",
+    "err.invalid_allow": "The field allow must be true or false.",
+    "err.service_key_mismatch": "The relay proved itself with a different service key than the one pinned in the profile. The connection did not open.",
+    "err.server_role": "A device with the role “I only accept” does not connect.",
+    "err.test_running": "A test with this device is already running.",
+    "err.exec_running": "A command is already running on this device.",
+    "err.incoming_gone": "The request is gone (it expired or the other side cancelled it).",
+    "err.application_unsupported": "Application {application} is not available yet.",
+    "err.session_not_open": "The session is not open.",
+    "err.no_ssh": "This library cannot run commands on another device (it is built without SSH).",
+    "err.access_failed": "The command service did not open: {detail}",
+    "err.no_grant": "The device has no permission.",
+    "err.end_access_failed": "The permission could not be ended: {reason}"
+  },
+
+  cs: {
+    "gate.missing_token": "Chybí token sezení. Otevři odkaz, který apssh vypsal při startu (končí #token=…).",
+    "gate.token_mismatch": "Token sezení nesouhlasí (služba se mezitím restartovala?). Otevři nový odkaz z výpisu služby.",
+    "gate.no_response": "Služba neodpovídá.",
+
+    "common.close": "Zavřít",
+    "common.cancel": "Zrušit",
+    "soon": "zatím není",
+
+    "nav.label": "Části aplikace",
+    "nav.devices": "Zařízení",
+    "nav.sessions": "Spojení",
+    "nav.files": "Soubory",
+    "nav.tunnels": "Tunely",
+    "nav.incoming": "Příchozí",
+    "nav.service": "Služba",
+    "nav.settings": "Nastavení",
+
+    "app.test": "zkouška spojení (ozvěna)",
+    "app.access": "příkazy (SSH)",
+    "class.phone": "telefon",
+    "class.computer": "počítač",
+
+    "header.no_service": "služba apssh neodpovídá",
+    "header.connected": "připojeno k {relay}",
+    "header.connecting": "připojuji se k {relay}",
+    "header.attempt": " (pokus {n})",
+    "header.disconnected": "odpojeno od {relay}",
+    "header.no_relay": "relay není nastaven",
+    "header.account": "účet {id}",
+    "header.unregistered": "bez účtu",
+    "header.lost": "účet ztracen",
+
+    "requests.compare": "Porovnat kód…",
+    "requests.text": "Zařízení „{name}“ žádá o přidání do účtu.",
+
+    "pairing.title": "Přidat zařízení",
+    "pairing.new": "Nové zařízení",
+    "pairing.asks": "žádá o přidání do účtu. Porovnej kód s tím, co ukazuje nové zařízení. Musí být",
+    "pairing.exactly": "úplně stejný",
+    "pairing.code_label": "Párovací kód",
+    "pairing.differs": "Když se kód liší, někdo se snaží podstrčit jiné zařízení – zvol Zamítnout.",
+    "pairing.later": "Později",
+    "pairing.reject": "Zamítnout",
+    "pairing.approve": "Kód souhlasí – přidat",
+    "pairing.meta_class": "Druh: {kind}",
+    "pairing.meta_address": " · adresa podle relay (neověřeno): {address}",
+    "pairing.meta_replaces": " · nahradí zařízení {id}",
+
+    "add_info.a": "Na novém zařízení spusť apssh a zvol",
+    "add_info.b": "Přidat k existujícímu účtu",
+    "add_info.c": ". Zadej e-mail účtu a kód z autentikátoru.",
+    "add_info.d": "Žádost se pak objeví tady s párovacím kódem k porovnání. Schválit ji musí počítač, který už v účtu je a je online.",
+    "add_info.ok": "Rozumím",
+
+    "devices.add": "Přidat zařízení…",
+    "devices.intro": "Tvoje zařízení v účtu. Připojit se dá jen k těm, která přijímají spojení a jsou online.",
+
+    "onboarding.register": "Založit účet…",
+    "onboarding.add": "Přidat k existujícímu účtu…",
+    "onboarding.pending_registration": "Registrace probíhá",
+    "onboarding.pending_add": "Přidání k účtu probíhá",
+    "onboarding.pending_text": "Pokračuj v okně registrace / přidání.",
+    "onboarding.lost_title": "Účet ztracen",
+    "onboarding.lost_text": "Relay toto zařízení v účtu nezná (bylo odvoláno, nebo byl účet založen znovu). " +
+      "V části Služba smaž účet z profilu a zařízení přidej znovu.",
+    "onboarding.new_title": "Toto zařízení zatím není v žádném účtu",
+    "onboarding.new_text": "První zařízení účet založí (e-mail + kód z autentikátoru). Další zařízení se k účtu přidá a počítač z účtu ho schválí.",
+    "onboarding.no_relay": "Nejdřív v části Služba nastav relay.",
+    "onboarding.continue": "Pokračovat…",
+    "onboarding.open_service": "Otevřít Službu",
+    "onboarding.set_relay": "Nastavit relay…",
+
+    "test.connecting": "Spojuji…",
+    "test.waiting_peer": "Čekám, až druhá strana relaci přijme (do 30 s)…",
+    "test.measuring": "Měřím ozvěnu a rychlost…",
+    "test.failed": "Nepovedlo se: {reason}",
+    "test.done": "Spojení ověřeno: sestavení {setup} s · ozvěna {rtt} ms",
+    "test.transfer": " · {bytes} tam i zpět za {seconds} s",
+    "test.speed": " ({speed} MiB/s každým směrem)",
+    "test.err.not_accepted": "Druhá strana relaci nepřijala (odmítla ji, nebo neodpověděla do 30 s).",
+    "test.err.no_answer_suffix": " – druhá strana relaci nejspíš nepřijala nebo neodpověděla do 30 s",
+    "test.err.echo_mismatch": "Ozvěna nevrátila stejná data.",
+    "test.err.returned_short": "Vrátilo se {returned} z {size} B{differs}.",
+    "test.err.differs": ", data se liší",
+
+    "card.online": "online",
+    "card.offline": "offline",
+    "card.unknown": "stav neznámý",
+    "card.this_device": "toto zařízení",
+    "card.unverified": "neověřeno",
+    "card.account": "Účet",
+    "card.system": "Systém",
+    "card.role": "Role",
+    "card.addresses": "Poslední adresy",
+    "card.class": "Druh",
+    "card.added": "V účtu od",
+    "card.fingerprint": "Otisk",
+    "card.grant": "Povolení",
+    "card.role.client": "jen se připojuje",
+    "card.role.server": "jen přijímá",
+    "card.role.both": "obojí",
+    "card.granted": "heslo už zadáno",
+    "card.ask_password": "příkaz se zeptá na heslo",
+    "card.exec": "Spustit příkaz…",
+    "card.exec_running": "Příkaz běží…",
+    "card.exec_title": "Jeden příkaz v shellu účtu na tomto zařízení (SSH uvnitř relace).",
+    "card.exec_no_ssh": "Knihovna apssh je sestavená bez SSH – příkazy na jiném zařízení nejdou.",
+    "card.check": "Ověřit spojení",
+    "card.checking": "Ověřuji…",
+    "card.check_title": "Šifrovaná relace s ozvěnou: doba odezvy a rychlost. Druhá strana ji musí přijmout.",
+    "card.terminal": "Terminál",
+    "card.files": "Soubory",
+    "card.screen": "Obrazovka",
+    "card.rename": "Přejmenovat…",
+    "card.revoke": "Odvolat…",
+    "card.revoke_title": "Odvolat zařízení {name}?",
+    "card.revoke_text": "Zařízení vypadne z účtu a jeho spojení skončí. Vrátit to nejde – zařízení by se muselo přidat znovu. " +
+      "Odvolaný počítač dál zná klíč účtu; po odvolání ukradeného počítače je na místě nový účet.",
+    "card.revoke_ok": "Odvolat",
+    "card.no_ssh_note": "Příkazy na jiném zařízení nejdou: knihovna apssh je sestavená bez SSH.",
+
+    "sessions.intro": "Otevřené relace s ostatními zařízeními účtu. Šifrované od konce ke konci – relay vidí jen šifru.",
+    "sessions.soon_title": "Terminál zatím není.",
+    "sessions.soon_text": "Knihovna zatím umí přes SSH jen jednotlivé příkazy (Zařízení – Spustit příkaz…); interaktivní shell " +
+      "přijde později. Zkoušku spojení spustíš v části Zařízení – Ověřit spojení.",
+    "sessions.empty": "Žádné otevřené spojení.",
+    "sessions.outgoing": "odchozí",
+    "sessions.close": "Odpojit",
+
+    "col.device": "Zařízení",
+    "col.application": "Aplikace",
+    "col.direction": "Směr",
+    "col.traffic": "Odesláno / přijato",
+    "col.since": "Od",
+    "col.left": "Zbývá",
+    "col.open": "Co má otevřeno",
+    "col.path": "Cesta",
+    "col.password_at": "Heslo zadáno",
+
+    "files.intro": "Přenos přes sftp. Přerušený přenos naváže tam, kde skončil.",
+    "files.soon_title": "Soubory zatím nejsou.",
+    "files.soon_text": "Přenos přes sftp potřebuje SSH nad relací, které knihovna zatím nemá.",
+    "tunnels.intro": "Místní port vede na službu u vzdáleného zařízení (nebo opačně). Tunel se po výpadku sám obnoví.",
+    "tunnels.soon_title": "Tunely zatím nejsou.",
+    "tunnels.soon_a": "Tunely",
+    "tunnels.soon_b": "potřebují SSH nad relací, které knihovna zatím nemá.",
+
+    "incoming.intro": "Kdo se k tomuto zařízení chce připojit a kdo je připojen. Žádost bez odpovědi do 30 s se zamítne.",
+    "incoming.requests": "Žádosti o spojení",
+    "incoming.connected": "Připojená zařízení",
+    "incoming.grants": "Povolení příkazů",
+    "incoming.note": "Zařízení s povolením spouští příkazy bez hesla, dokud povolení neodebereš, volající ho neukončí nebo se " +
+      "služba nerestartuje. Volající zadá heslo tohoto účtu jen při prvním příkazu; heslo se nikam neukládá. " +
+      "Zkoušku spojení (ozvěna) přijímáš ručně výše; příkazy obsluhuje služba sama podle nastavení v části Služba.",
+    "incoming.accept": "Přijmout",
+    "incoming.reject": "Odmítnout",
+    "incoming.unsupported": "Aplikace {application} – zatím není",
+    "incoming.seconds": "{n} s",
+    "incoming.none": "Žádná žádost nečeká.",
+    "incoming.nobody": "Nikdo není připojen.",
+    "incoming.path_relay": "relay",
+
+    "grants.no_ssh": "Knihovna apssh je sestavená bez SSH – příkazy z jiných zařízení tato služba nepřijímá.",
+    "grants.access_failed": "Služba příkazů se neotevřela: {detail}",
+    "grants.on": "Spouštění příkazů z mých zařízení je zapnuté (vypneš ho v části Služba).",
+    "grants.off": "Spouštění příkazů z mých zařízení je vypnuté – zapíná se v části Služba.",
+    "grants.running": " Právě běží příkazů: {n}.",
+    "grants.remove": "Odebrat povolení",
+    "grants.remove_title": "Odebrat povolení zařízení {name}?",
+    "grants.remove_text": "Běžící příkazy zařízení skončí a příští příkaz bude chtít heslo tohoto účtu znovu.",
+    "grants.remove_ok": "Odebrat",
+    "grants.none": "Žádné zařízení nemá povolení.",
+
+    "service.intro": "Spojení s prostředníkem (relay) a registrace tohoto zařízení. Relay jen spojuje – obsah nevidí.",
+    "service.relay": "Relay",
+    "service.realm": "Realm",
+    "service.role": "Role zařízení",
+    "role.client": "jen se připojuji",
+    "role.server": "jen přijímám",
+    "role.both": "obojí",
+    "service.name": "Jméno zařízení",
+    "service.hint": "Změna relay, realmu nebo role za běhu spojení odpojí a znovu připojí.",
+    "service.save": "Uložit",
+    "service.link": "Spojení",
+    "service.connect": "Připojit",
+    "service.disconnect": "Odpojit",
+    "service.pin": "Klíč služby",
+    "service.account": "Účet",
+    "service.safety": "Otisk účtu",
+    "service.device": "Toto zařízení",
+    "service.fingerprint": "Otisk zařízení",
+    "service.key_store": "Klíč zařízení",
+    "service.list_label": "Seznam zařízení",
+    "service.register": "Registrovat…",
+    "service.join": "Přidat k účtu…",
+    "service.reset": "Smazat účet z profilu…",
+    "service.forget": "Zapomenout klíč služby…",
+    "service.log": "Poslední události",
+    "service.connected": "připojeno",
+    "service.link.open": "otevřené",
+    "service.link.connecting": "navazuje se",
+    "service.link.waiting": "čeká na další pokus",
+    "service.link.stopped": "zastavené",
+    "service.last_close": " · poslední konec: {reason}",
+    "service.pin_none": "zatím nepřipnut (připne se při prvním spojení)",
+    "service.reg.registered": "registrováno",
+    "service.reg.unregistered": "bez účtu",
+    "service.reg.lost": "ztracen (odvoláno nebo účet založen znovu)",
+    "service.key_store_software": "soubor v profilu (bez čipu)",
+    "service.list": "verze {version} · {count} zařízení",
+    "service.reset_title": "Smazat účet z profilu?",
+    "service.reset_text": "Profil přijde o účet (klíč účtu a seznam zařízení); identita zařízení zůstane. Ostatní zařízení účtu ho budou " +
+      "dál vést v seznamu, dokud ho neodvolají. Spojení s relay se odpojí.",
+    "service.reset_ok": "Smazat účet",
+    "service.forget_title": "Zapomenout klíč služby?",
+    "service.forget_text": "Při dalším spojení se připne klíč, kterým se relay prokáže. Dělej to jen, když víš, že relay klíč opravdu změnil.",
+    "service.forget_ok": "Zapomenout",
+
+    "access.title": "Příkazy z mých zařízení",
+    "access.label": "Spouštění příkazů",
+    "access.allow": "dovolit spouštění příkazů z mých zařízení",
+    "access.account": "Účet na tomto zařízení",
+    "access.verifier": "Ověření hesla",
+    "access.host_key": "Klíč hostitele SSH",
+    "access.no_ssh": "Knihovna apssh je sestavená bez SSH – příkazy z jiných zařízení nejdou.",
+    "access.client_role": "Role „jen se připojuji“ spojení nepřijímá – změň roli výše.",
+    "access.test_verifier": "POZOR: hesla ověřuje TESTOVACÍ ověřovač (služba běží v testovacím režimu).",
+    "access.default": "Výchozí vypnuto; po restartu služby je zase vypnuto. Volající zařízení zadá heslo tohoto účtu jen při prvním příkazu.",
+    "verifier.windows": "Windows (heslo účtu)",
+    "verifier.pam": "PAM (heslo účtu)",
+    "verifier.none": "žádné – heslo nejde ověřit",
+    "verifier.test": "testovací ověřovač",
+    "verifier.unavailable": " · nedostupné",
+
+    "settings.language": "Jazyk",
+    "settings.language_hint": "Jazyk této stránky. Volba se pamatuje v tomto prohlížeči i v profilu.",
+    "settings.log": "Úroveň logu",
+    "settings.log_off": "vypnuto",
+    "settings.log_hint": "Log je v souboru apssh.log ve složce profilu. Kódy, klíče ani e-mail do něj nejdou.",
+    "settings.path": "Přímá cesta",
+    "settings.path_relay": "jen přes relay",
+    "settings.path_hint": "Přímá cesta mezi zařízeními zatím není – vše jde přes relay (šifrované od konce ke konci).",
+    "settings.dir": "Složka nastavení",
+    "settings.version_label": "Verze",
+    "settings.version": "knihovna apssh {library} · služba {service}",
+
+    "account.register_title": "Založit účet",
+    "account.register_text": "Toto zařízení bude první v novém účtu. Na e-mail přijde odkaz; pak zadáš kód z autentikátoru v telefonu.",
+    "account.email": "E-mail",
+    "account.send_email": "Odeslat e-mail",
+    "account.add_title": "Přidat k existujícímu účtu",
+    "account.add_text": "Zadej e-mail účtu. Pak kód z autentikátoru a nakonec porovnáš párovací kód s počítačem, který je už v účtu a přidání schválí.",
+    "account.account_email": "E-mail účtu",
+    "account.send_request": "Odeslat žádost",
+    "account.confirm_email_title": "Založit účet – potvrď e-mail",
+    "account.confirm_email_text": "E-mail je odeslaný. Otevři odkaz v něm. Stránka relay ukáže kód – musí být stejný jako tento:",
+    "account.code_differs": "Když se kód liší, odkaz neotvírej a registraci zruš.",
+    "account.cancel_registration": "Zrušit registraci",
+    "account.hide": "Skrýt",
+    "account.reg_code_title": "Založit účet – kód z autentikátoru",
+    "account.reg_code_text": "E-mail je potvrzený. Zadej kód z autentikátoru v telefonu (při první registraci ho nastavíš podle stránky relay).",
+    "account.code_label": "Kód z autentikátoru",
+    "account.confirm": "Potvrdit",
+    "account.add_code_title": "Přidat k účtu – kód z autentikátoru",
+    "account.add_code_text": "Zadej kód z autentikátoru účtu.",
+    "account.cancel_add": "Zrušit přidání",
+    "account.pairing_title": "Přidat k účtu – párovací kód",
+    "account.pairing_text": "Počítač v účtu teď ukazuje párovací kód. Porovnej ho s tímto. Musí být úplně stejný.",
+    "account.code_matches": "Kód souhlasí",
+    "account.approval_title": "Přidat k účtu – čeká na schválení",
+    "account.approval_text": "Na počítači v účtu zvol „Kód souhlasí – přidat“. Tady se pak účet sám dokončí.",
+    "account.done": "Hotovo",
+    "account.not_done": "Nedokončeno",
+    "account.safety": "Otisk účtu (stejný na všech zařízeních účtu):",
+    "account.in_progress": "Probíhá",
+
+    "rename.title": "Přejmenovat {name}",
+    "rename.new_name": "Nové jméno",
+    "rename.note": "Jméno je v podepsaném seznamu zařízení účtu; přejmenovat jde jen z počítače, který je online.",
+    "rename.ok": "Přejmenovat",
+
+    "exec.intro": "Příkaz spustí shell účtu na cílovém zařízení (Windows PowerShell, Mac zsh), bez terminálu. " +
+      "Výstup přijde, až příkaz skončí (nejdéle 2 min).",
+    "exec.command": "Příkaz",
+    "exec.password_note": "Heslo jde šifrovaně až na cílové zařízení – relay ho nevidí a nikde se neukládá. Cíl ho chce jen " +
+      "poprvé; pak má toto zařízení povolení, dokud ho neukončíš.",
+    "exec.output": "Výstup příkazu",
+    "exec.end_access": "Ukončit povolení",
+    "exec.end_access_title": "Cíl zapomene povolení tohoto zařízení; příští příkaz bude chtít heslo",
+    "exec.title": "Příkaz na zařízení {name}",
+    "exec.password_label": "Heslo účtu {account} na zařízení {name}",
+    "exec.run": "Spustit",
+    "exec.running": "Běží…",
+    "exec.starting": "Spouštím…",
+    "exec.starting_password": "Spouštím s heslem…",
+    "exec.done": "Hotovo.",
+    "exec.failed": "Nepovedlo se.",
+    "exec.ending": "Ukončuji povolení…",
+    "exec.ended": "Povolení ukončeno – příští příkaz bude chtít heslo.",
+    "exec.stdout_truncated": "\n… stdout zkrácen (víc než 256 KiB)\n",
+    "exec.stderr_truncated": "\n… stderr zkrácen (víc než 256 KiB)\n",
+    "exec.exit": "[návratový kód {code}{signal}{password}]",
+    "exec.exit_unknown": "neznámý",
+    "exec.signal": ", signál {signal}",
+    "exec.password_accepted": " · heslo přijato, zařízení má povolení",
+    "exec.reason.password_required": "Cíl chce heslo svého účtu (první příkaz z tohoto zařízení). Zadej ho a spusť znovu.",
+    "exec.reason.bad_password": "Heslo nesouhlasí. Po třetím špatném hesle cíl toto zařízení na 15 minut zablokuje.",
+    "exec.reason.policy_denied": "Cíl spouštění příkazů z mých zařízení nepovoluje (zapíná se na cíli v části Služba).",
+    "exec.reason.verifier_unavailable": "Cíl neumí heslo ověřit (účet bez hesla, nebo ověřovač systému chybí).",
+    "exec.reason.host_key_mismatch": "Klíč hostitele SSH na cíli nesouhlasí s klíčem z ověřené relace – spojení ukončeno.",
+    "exec.reason.blocked": "Příliš mnoho špatných hesel – cíl toto zařízení blokuje ještě asi {minutes} min. Během blokace heslo vůbec neověřuje.",
+    "exec.reason.offline": "Cílové zařízení je offline nebo není v seznamu zařízení účtu.",
+    "exec.reason.timeout": "Vypršel čas (spojení s cílem nebo příkaz trval moc dlouho).",
+
+    "lib.Io": "Spojení s relay není otevřené",
+    "lib.InvalidArgument": "Teď to nejde",
+    "lib.NotFound": "Nenalezeno (zařízení je možná offline)",
+    "lib.Busy": "Zaneprázdněno",
+    "lib.Timeout": "Vypršel čas",
+    "lib.VerificationFailed": "Ověření selhalo",
+    "lib.Unsupported": "Nepodporováno",
+    "lib.unknown": "Chyba knihovny",
+
+    "relay.bad_code": "Kód z autentikátoru nesouhlasí – zadej ho znovu.",
+    "relay.expired": "Platnost žádosti vypršela – začni znovu.",
+    "relay.peer_offline": "Žádný počítač účtu není online. Schválit nové zařízení musí počítač, který už v účtu je.",
+    "relay.rate_limited": "Příliš mnoho pokusů – chvíli počkej.",
+    "relay.already_resolved": "Žádost už vyřídilo jiné zařízení.",
+    "relay.stale_list": "Seznam zařízení se mezitím změnil – zkus to znovu.",
+    "relay.not_allowed": "Relay operaci nepovolil.",
+    "relay.other": "Relay operaci odmítl ({error}).",
+    "relay.retry_after": " Zkus to znovu za {seconds} s.",
+
+    "op.connect": "připojení",
+    "op.disconnect": "odpojení",
+    "op.settings": "nastavení",
+    "op.rename": "přejmenování",
+    "op.registration": "registrace",
+    "op.registration_cancel": "zrušení registrace",
+    "op.device_add": "přidání zařízení",
+    "op.pairing_code": "párovací kód",
+    "op.device_add_discard": "zrušení přidání",
+    "op.approve": "schválení",
+    "op.reject": "zamítnutí",
+    "op.revoke": "odvolání",
+    "op.account_reset": "smazání účtu",
+    "op.service_key_forget": "zapomenutí klíče služby",
+    "op.incoming_accept": "přijetí relace",
+    "op.incoming_reject": "odmítnutí relace",
+    "op.allow_exec": "povolení příkazů",
+    "op.register": "registrace",
+    "op.register_confirm": "potvrzení registrace",
+    "op.device_add_confirm": "potvrzení přidání",
+
+    "outcome.registration_completed": "Účet je založen.",
+    "outcome.registration_ended": "Registrace skončila bez účtu ({reason}).",
+    "outcome.device_add_completed": "Zařízení je v účtu.",
+    "outcome.device_add_ended": "Přidání skončilo bez výsledku ({reason}).",
+    "outcome.account_lost": "Relay toto zařízení v účtu nezná (odvoláno nebo účet založen znovu).",
+
+    "err.http_status": "Chyba {status}",
+    "err.unknown": "Neznámá chyba.",
+    "err.host_not_allowed": "Nepovolený Host.",
+    "err.origin_not_allowed": "Cizí Origin.",
+    "err.cross_site": "Požadavek z cizího webu.",
+    "err.token_mismatch": "Chybí nebo nesouhlasí token sezení.",
+    "err.json_required": "Akce chce application/json.",
+    "err.not_json": "Tělo není JSON.",
+    "err.not_object": "Tělo musí být objekt JSON.",
+    "err.unknown_action": "Neznámá akce.",
+    "err.not_found": "Nenalezeno.",
+    "err.method_not_allowed": "Metoda není povolená.",
+    "err.body_too_large": "Tělo požadavku je příliš velké.",
+    "err.headers_too_large": "Hlavičky požadavku jsou příliš velké.",
+    "err.bad_request": "Neplatný požadavek.",
+    "err.target_too_long": "Adresa požadavku je příliš dlouhá.",
+    "err.not_implemented": "Není implementováno.",
+    "err.version_unsupported": "Verze HTTP není podporovaná.",
+    "err.request_timeout": "Požadavek nedorazil včas.",
+    "err.busy": "Služba je zaneprázdněná – zkus to za chvíli.",
+    "err.too_many_streams": "Příliš mnoho otevřených oken.",
+    "err.invalid_field": "Chybí nebo je neplatné pole {field}.",
+    "err.invalid_code": "Kód z autentikátoru jsou číslice (obvykle 6).",
+    "err.invalid_hex": "Neplatné {field}.",
+    "err.invalid_command": "Příkaz je povinný text do {max} znaků.",
+    "err.invalid_password": "Heslo musí být text do {max} znaků.",
+    "err.unknown_setting": "Neznámé nastavení: {keys}.",
+    "err.setting_not_text": "Hodnoty nastavení musí být text.",
+    "err.invalid_role": "Role musí být client, server nebo both.",
+    "err.invalid_log_level": "Neznámá úroveň logu.",
+    "err.invalid_language": "Jazyk musí být en nebo cs.",
+    "err.empty_name": "Jméno zařízení nesmí být prázdné.",
+    "err.invalid_test_size": "Velikost zkoušky musí být 0 až {max} B.",
+    "err.invalid_allow": "Pole allow musí být true nebo false.",
+    "err.service_key_mismatch": "Relay se prokázal jiným klíčem služby, než jaký má profil připnutý. Spojení se neotevřelo.",
+    "err.server_role": "Zařízení s rolí „jen přijímám“ se nepřipojuje.",
+    "err.test_running": "Zkouška s tímto zařízením už běží.",
+    "err.exec_running": "Na tomto zařízení už jeden příkaz běží.",
+    "err.incoming_gone": "Žádost už není (vypršela nebo ji druhá strana zrušila).",
+    "err.application_unsupported": "Aplikace {application} zatím není.",
+    "err.session_not_open": "Relace není otevřená.",
+    "err.no_ssh": "Příkazy na jiném zařízení tato knihovna neumí (je sestavená bez SSH).",
+    "err.access_failed": "Služba příkazů se neotevřela: {detail}",
+    "err.no_grant": "Zařízení povolení nemá.",
+    "err.end_access_failed": "Povolení se nepodařilo ukončit: {reason}"
+  }
+};
+
+let language = "en";
+let language_chosen = false;          // true = jazyk zvolen v tomto prohlizeci (localStorage)
+
+const has_text = (key) => Object.prototype.hasOwnProperty.call(TEXTS.en, key);
+
+// Text v aktualnim jazyce; chybi v cs -> en -> klic. {jmeno} nahradi parametr (pole -> "a, b").
+function t(key, params) {
+  const table = TEXTS[language] || TEXTS.en;
+  let text = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : (has_text(key) ? TEXTS.en[key] : key);
+  if (params) {
+    text = text.replace(/\{([a-z_]+)\}/g, (whole, name) => {
+      if (!Object.prototype.hasOwnProperty.call(params, name)) return whole;
+      const value = params[name];
+      if (value === null || value === undefined) return "";
+      return Array.isArray(value) ? value.join(", ") : String(value);
+    });
+  }
+  return text;
+}
+
+const locale = () => LOCALES[language] || LOCALES.en;
+
+// Staticke texty stranky (data-i18n*), jazyk dokumentu a text brany.
+function apply_language() {
+  document.documentElement.lang = language;
+  for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll("[data-i18n-title]")) node.title = t(node.dataset.i18nTitle);
+  for (const node of document.querySelectorAll("[data-i18n-placeholder]")) node.placeholder = t(node.dataset.i18nPlaceholder);
+  for (const node of document.querySelectorAll("[data-i18n-aria-label]")) node.setAttribute("aria-label", t(node.dataset.i18nAriaLabel));
+  if (gate_key) $("gate_text").textContent = t(gate_key);
+  const select = $("settings_language");
+  if (select && document.activeElement !== select) select.value = language;
+}
+
+function stored_language() {
+  try {
+    const value = localStorage.getItem(LANGUAGE_KEY);
+    return LANGUAGES.includes(value) ? value : "";
+  } catch (error) {
+    return "";                         // uloziste nedostupne (soukrome okno, zasady prohlizece)
+  }
+}
+
+function init_language() {
+  const stored = stored_language();
+  if (stored) { language = stored; language_chosen = true; }
+  apply_language();
+}
+
+// Jazyk profilu (snimek) plati, dokud uzivatel v tomto prohlizeci nic nezvolil. Vola se z render().
+function follow_profile_language() {
+  if (language_chosen || !S()) return;
+  const wanted = ((S().status || {}).settings || {}).language;
+  if (!LANGUAGES.includes(wanted) || wanted === language) return;
+  language = wanted;
+  apply_language();
+  refresh_dialogs();
+}
+
+function choose_language(value) {
+  if (!LANGUAGES.includes(value)) return;
+  language = value;
+  language_chosen = true;
+  try {
+    localStorage.setItem(LANGUAGE_KEY, value);
+  } catch (error) {
+    // uloziste nedostupne - volba plati do zavreni stranky (a v profilu)
+  }
+  apply_language();
+  refresh_dialogs();
+  render();
+  if (S()) act("settings", { values: { language: value } });
+}
+
+// --- texty chyb podle kodu ---
+
+const params_of = (value) => (value && typeof value === "object" && !Array.isArray(value)) ? value : {};
+
+// Chyba knihovny: uvod podle jmena chyby C API + ": " + anglicky text knihovny.
+function library_text(params) {
+  const name = typeof params.name === "string" ? params.name : "";
+  const lead = name ? (has_text("lib." + name) ? t("lib." + name) : name) : "";
+  const detail = typeof params.detail === "string" ? params.detail : "";
+  if (lead && detail) return lead + ": " + detail;
+  return lead || detail || t("lib.unknown");
+}
+
+// Duvod odmitnuti prikazu na jinem zarizeni (vysledek exec, end_access_failed).
+function exec_reason_text(reason, params, fallback) {
+  if (reason === "library_error") return library_text(params);
+  if (reason === "blocked") return t("exec.reason.blocked", { minutes: params.minutes || 15 });
+  if (typeof reason === "string" && has_text("exec.reason." + reason)) return t("exec.reason." + reason, params);
+  return fallback || t("exec.failed");
+}
+
+function relay_text(code, params) {
+  const base = has_text("relay." + code) ? t("relay." + code) : t("relay.other", { error: code });
+  return base + (params.retry_after ? t("relay.retry_after", { seconds: params.retry_after }) : "");
+}
+
+// Chyba ze sluzby (odpoved akce) podle kodu; neznamy kod -> anglicky text sluzby.
+function error_text(code, params, fallback) {
+  if (code === "library_error") return library_text(params);
+  if (code === "service_key_mismatch")
+    return t("err.service_key_mismatch") + (params.detail ? " (" + params.detail + ")" : "");
+  if (code === "end_access_failed") {
+    const inner = Object.assign({}, params);
+    delete inner.reason;
+    return t("err.end_access_failed", { reason: exec_reason_text(params.reason, inner, inner.detail || "") });
+  }
+  if (typeof code === "string" && has_text("err." + code)) return t("err." + code, params);
+  if (typeof code === "string" && has_text("relay." + code)) return relay_text(code, params);
+  return fallback || code || t("err.unknown");
+}
+
+// Jedna zprava: {key, params} = mistni text; {reason, ...} = vysledek exec; {error, ...} = chyba sluzby.
+function message(info) {
+  if (!info) return "";
+  if (info.key) return t(info.key, info.params);
+  if (info.reason !== undefined) return exec_reason_text(info.reason, params_of(info.params), info.text);
+  return error_text(info.error, params_of(info.params), info.text);
+}
+
+// failure ze snimku: kod od relay (operation_failed) nebo mistni (library_error, service_key_mismatch).
+function failure_reason(failure) {
+  const code = failure.error;
+  const params = params_of(failure.params);
+  if (typeof code !== "string" || !code) return failure.text || "";
+  if (has_text("relay." + code)) return relay_text(code, params);
+  if (code === "library_error" || code === "service_key_mismatch" || has_text("err." + code)) return error_text(code, params, failure.text);
+  return relay_text(code, params);
+}
+
+function operation_text(operation) {
+  if (!operation) return "";
+  return has_text("op." + operation) ? t("op." + operation) : String(operation);
+}
+
+function failure_text(failure) {
+  const operation = operation_text(failure.operation);
+  return (operation ? operation + ": " : "") + failure_reason(failure);
+}
+
+function outcome_text(outcome) {
+  const code = outcome.code;
+  if (typeof code === "string" && has_text("outcome." + code)) return t("outcome." + code, params_of(outcome.params));
+  return outcome.text || "";
+}
+
+function test_error_text(test) {
+  const code = test.error;
+  const params = params_of(test.params);
+  if (code === "library_error") return library_text(params);
+  if (code === "no_answer") return library_text(params) + t("test.err.no_answer_suffix");
+  if (code === "returned_short")
+    return t("test.err.returned_short", { returned: params.returned, size: params.size, differs: params.differs ? t("test.err.differs") : "" });
+  if (typeof code === "string" && has_text("test.err." + code)) return t("test.err." + code, params);
+  return test.text || code || "";
+}
+
+// --- spojeni se sluzbou ---
+
+class ServiceFailure extends Error {
+  constructor(info) {
+    super(info.text || info.key || info.error || "error");
+    this.info = info;
+  }
+}
+
+function failure_info(data, status) {
+  if (data && typeof data.error === "string")
+    return { error: data.error, text: typeof data.text === "string" ? data.text : "", params: params_of(data.params) };
+  return { key: "err.http_status", params: { status } };
+}
+
+const backend = {
+  state: null,
+  online: false,
+  listeners: [],
+  token: "",
+
+  subscribe(listener) { this.listeners.push(listener); },
+  emit() { for (const listener of this.listeners) listener(this.state); },
+
+  headers(json) {
+    const headers = { "Authorization": "Bearer " + this.token };
+    if (json) headers["Content-Type"] = "application/json";
+    return headers;
+  },
+
+  // Akce: vrati novy snimek stavu, chyba = ServiceFailure s kodem od sluzby (info).
+  async call(name, body = {}) {
+    let response;
+    try {
+      response = await fetch("/api/" + name, { method: "POST", headers: this.headers(true), body: JSON.stringify(body),
+                                               cache: "no-store", credentials: "omit" });
+    } catch (error) {
+      throw new ServiceFailure({ key: "gate.no_response" });
+    }
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) gate("gate.token_mismatch");
+    if (!response.ok) throw new ServiceFailure(failure_info(data, response.status));
+    this.state = data;
+    this.emit();
+    return data;
+  },
+
+  // Prikaz na jinem zarizeni: vraci vysledek prikazu (ne snimek stavu). Heslo (smi chybet) jde jen
+  // v tele tohoto jednoho pozadavku; nikam se neuklada a v chybe se nevraci.
+  async exec(device_id, command, password) {
+    const body = { device_id, command };
+    if (password) body.password = password;
+    let response;
+    try {
+      response = await fetch("/api/exec", { method: "POST", headers: this.headers(true), body: JSON.stringify(body),
+                                            cache: "no-store", credentials: "omit" });
+    } catch (error) {
+      throw new ServiceFailure({ key: "gate.no_response" });
+    } finally {
+      body.password = undefined;
+    }
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) gate("gate.token_mismatch");
+    if (!response.ok) throw new ServiceFailure(failure_info(data, response.status));
+    return data;
+  },
+
+  // Proud udalosti (text/event-stream pres fetch, aby token sel hlavickou, ne v adrese).
+  async stream() {
+    for (;;) {
+      try {
+        const response = await fetch("/api/events", { headers: this.headers(false), cache: "no-store", credentials: "omit" });
+        if (response.status === 401) {
+          gate("gate.token_mismatch");
+          return;
+        }
+        if (!response.ok || !response.body) throw new Error("stream");
+        this.online = true;
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let end;
+          while ((end = buffer.indexOf("\n\n")) >= 0) {
+            const chunk = buffer.slice(0, end);
+            buffer = buffer.slice(end + 2);
+            const data = chunk.split("\n").filter((line) => line.startsWith("data: ")).map((line) => line.slice(6)).join("\n");
+            if (data) { this.state = JSON.parse(data); this.emit(); }
+          }
+        }
+      } catch (error) {
+        // spojeni se sluzbou spadlo - zkusi se znovu
+      }
+      this.online = false;
+      this.emit();
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  },
+
+  start() {
+    const match = location.hash.match(/token=([A-Za-z0-9_-]+)/);
+    const view = location.hash.match(/view=([a-z]+)/);           // odkaz rovnou na cast (#view=service)
+    if (view && views.some((entry) => entry.id === view[1])) current_view = view[1];
+    if (match) {
+      sessionStorage.setItem(TOKEN_KEY, match[1]);
+      history.replaceState(null, "", location.pathname);       // token zmizi z adresy
+    }
+    this.token = sessionStorage.getItem(TOKEN_KEY) || "";
+    if (!this.token) {
+      gate("gate.missing_token");
+      return false;
+    }
+    this.stream();
+    return true;
+  }
+};
+
+// --- pomocne ---
+
+const views = [
+  { id: "devices",  title: "nav.devices",  roles: ["client", "both", "server"] },
+  { id: "sessions", title: "nav.sessions", roles: ["client", "both"], count: () => outgoing_sessions().length },
+  { id: "files",    title: "nav.files",    roles: ["client", "both"] },
+  { id: "tunnels",  title: "nav.tunnels",  roles: ["client", "both"] },
+  { id: "incoming", title: "nav.incoming", roles: ["server", "both"], count: () => S().pending_incoming.length + incoming_sessions().length },
+  { separator: true },
+  { id: "service",  title: "nav.service",  roles: ["client", "both", "server"] },
+  { id: "settings", title: "nav.settings", roles: ["client", "both", "server"] }
+];
+
+const $ = (id) => document.getElementById(id);
+const element = (tag, properties = {}, children = []) => {
+  const node = Object.assign(document.createElement(tag), properties);
+  for (const child of [].concat(children)) node.append(child);
+  return node;
+};
+const S = () => backend.state;
+let current_view = "devices";
+let local_error = null;              // zprava (viz message) z posledni nepovedene akce
+let gate_key = "";
+let account_mode = "register";
+let account_phase_shown = "";
+let service_form_dirty = false;
+let rename_target = null;
+let confirm_action = null;
+let confirm_texts = null;            // {title: [klic, parametry], text: klic, ok: klic}
+const dismissed_requests = new Set();
+const incoming_deadlines = new Map();
+
+function gate(key) {
+  sessionStorage.removeItem(TOKEN_KEY);
+  gate_key = key;
+  $("gate_text").textContent = t(key);
+  $("gate").hidden = false;
+  $("app").hidden = true;
+}
+
+function groups(hex, per_line = 4) {
+  const parts = (hex || "").toUpperCase().match(/.{1,4}/g) || [];
+  const lines = [];
+  for (let index = 0; index < parts.length; index += per_line) lines.push(parts.slice(index, index + per_line).join(" "));
+  return lines.join("\n");
+}
+const short_id = (hex) => (hex || "").slice(0, 8).toUpperCase();
+const app_label = (application) => application === S().test_application ? t("app.test")
+  : (application === S().access_application ? t("app.access") : application);
+const class_label = (device_class) => t(device_class === "phone" ? "class.phone" : "class.computer");
+const EXEC_SHOWN_MAX = 256 * 1024;     // znaku z kazdeho proudu ve vystupu (sluzba uz posila nejvys 256 KiB)
+let exec_target = null;
+const outgoing_sessions = () => S().sessions.filter((session) => !session.incoming);
+const incoming_sessions = () => S().sessions.filter((session) => session.incoming);
+const role = () => S().status.settings.role;
+
+function time_text(ms) {
+  if (!ms) return "";
+  const date = new Date(ms > 1e12 ? ms : Date.now());
+  return date.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+}
+const number = (value, digits) => Number(value).toLocaleString(locale(),
+  { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
+function bytes_text(count) {
+  if (count >= 1 << 20) return number(count / (1 << 20), 1) + " MiB";
+  if (count >= 1024) return number(count / 1024, 1) + " KiB";
+  return count + " B";
+}
+
+async function act(name, body) {
+  try {
+    local_error = null;
+    return await backend.call(name, body);
+  } catch (error) {
+    local_error = error.info || { key: "err.unknown" };
+    render();
+    return null;
+  }
+}
+
+// --- vykresleni ---
+
+function show(view_id) {
+  current_view = view_id;
+  render_nav();
+  for (const view of views) if (view.id) $("view_" + view.id).hidden = view.id !== current_view;
+}
+
+function render_nav() {
+  const visible = views.filter((view) => view.separator || view.roles.includes(role()));
+  if (!visible.some((view) => view.id === current_view)) current_view = "devices";
+  const nav = $("nav");
+  nav.replaceChildren();
+  for (const view of visible) {
+    if (view.separator) { nav.append(element("div", { className: "sep" })); continue; }
+    const button = element("button", { type: "button" }, element("span", { textContent: t(view.title) }));
+    const count = view.count ? view.count() : 0;
+    if (count) button.append(element("span", { className: "count", textContent: String(count) }));
+    if (view.id === current_view) button.setAttribute("aria-current", "page");
+    button.addEventListener("click", () => show(view.id));
+    nav.append(button);
+  }
+}
+
+function render_header() {
+  const status = S().status;
+  const settings = status.settings;
+  let dot = "bad", text;
+  if (!backend.online) text = t("header.no_service");
+  else if (status.connected) { dot = "ok"; text = t("header.connected", { relay: settings.relay }); }
+  else if (status.started) {
+    dot = "warn";
+    text = t("header.connecting", { relay: settings.relay }) + (status.attempt > 1 ? t("header.attempt", { n: status.attempt }) : "");
+  }
+  else text = settings.relay ? t("header.disconnected", { relay: settings.relay }) : t("header.no_relay");
+  $("relay_dot").className = "dot " + dot;
+  $("relay_text").textContent = text + (settings.realm ? " · " + settings.realm : "");
+  const account = { registered: t("header.account", { id: short_id(status.user_id.replace(/^u_/, "")) }),
+                    unregistered: t("header.unregistered"), lost: t("header.lost") };
+  $("account_text").textContent = (account[status.registration] || status.registration) + " · " + settings.name;
+}
+
+function render_banner() {
+  const failure = S().failure;
+  const text = local_error ? message(local_error) : (failure && !$("account_dialog").open ? failure_text(failure) : "");
+  $("banner").hidden = !text;
+  $("banner_text").textContent = text;
+}
+
+function render_requests() {
+  const requests = S().pending_requests;
+  $("requests").replaceChildren(...requests.map((request) => {
+    const open = element("button", { className: "btn primary", type: "button", textContent: t("requests.compare") });
+    open.addEventListener("click", () => { dismissed_requests.delete(request.pairing_id); open_pairing(request); });
+    return element("div", { className: "banner info" }, [
+      element("span", { textContent: t("requests.text", { name: request.device_name }) }),
+      element("span", { className: "spacer" }), open]);
+  }));
+  const next = requests.find((request) => !dismissed_requests.has(request.pairing_id));
+  const dialog = $("pairing_dialog");
+  if (dialog.open && !requests.some((request) => request.pairing_id === dialog.dataset.pairing)) dialog.close();
+  if (next && !dialog.open && !$("account_dialog").open) open_pairing(next);
+}
+
+function open_pairing(request) {
+  const dialog = $("pairing_dialog");
+  dialog.dataset.pairing = request.pairing_id;
+  $("pairing_name").textContent = request.device_name;
+  const code = request.pairing_code_display || groups(request.pairing_code);
+  $("pairing_code").replaceChildren(...code.split(/\s+/).filter(Boolean).map((group) => element("span", { textContent: group })));
+  $("pairing_meta").textContent = t("pairing.meta_class", { kind: class_label(request.device_class) }) +
+    (request.client_address ? t("pairing.meta_address", { address: request.client_address }) : "") +
+    (request.replaces_device_id ? t("pairing.meta_replaces", { id: short_id(request.replaces_device_id) }) : "");
+  if (!dialog.open) dialog.showModal();
+}
+
+function render_onboarding() {
+  const status = S().status;
+  const box = $("onboarding");
+  const pending = status.pending !== "none";
+  box.hidden = status.registration === "registered" && !pending;
+  if (box.hidden) return;
+  const relay = !!status.settings.relay;
+  if (pending) {
+    $("onboarding_title").textContent = t(status.pending.startsWith("registration") ? "onboarding.pending_registration" : "onboarding.pending_add");
+    $("onboarding_text").textContent = t("onboarding.pending_text");
+  } else if (status.registration === "lost") {
+    $("onboarding_title").textContent = t("onboarding.lost_title");
+    $("onboarding_text").textContent = t("onboarding.lost_text");
+  } else {
+    $("onboarding_title").textContent = t("onboarding.new_title");
+    $("onboarding_text").textContent = relay ? t("onboarding.new_text") : t("onboarding.no_relay");
+  }
+  $("onboarding_register").hidden = !relay || pending || status.registration !== "unregistered";
+  $("onboarding_add").hidden = !relay || pending || status.registration !== "unregistered";
+  $("onboarding_service").hidden = relay && !pending && status.registration !== "lost";
+  $("onboarding_service").textContent = pending ? t("onboarding.continue") : (relay ? t("onboarding.open_service") : t("onboarding.set_relay"));
+}
+
+function test_line(test) {
+  if (!test) return null;
+  const texts = {
+    connecting: ["", "test.connecting"],
+    waiting_peer: ["", "test.waiting_peer"],
+    measuring: ["", "test.measuring"]
+  };
+  if (test.phase === "done") {
+    let text = t("test.done", { setup: number(test.setup_s, 2), rtt: number(test.rtt_ms, 1) });
+    if (test.bytes) text += t("test.transfer", { bytes: bytes_text(test.bytes), seconds: number(test.seconds, 2) }) +
+      (test.mib_s ? t("test.speed", { speed: number(test.mib_s, 2) }) : "");
+    return element("div", { className: "test ok", textContent: text });
+  }
+  if (test.phase === "failed")
+    return element("div", { className: "test bad", textContent: t("test.failed", { reason: test_error_text(test) }), role: "status" });
+  const [kind, key] = texts[test.phase] || ["", ""];
+  return element("div", { className: "test " + kind, textContent: key ? t(key) : test.phase, role: "status" });
+}
+
+function render_devices() {
+  const status = S().status;
+  const can_connect = role() !== "server" && status.connected;
+  const registered = status.registration === "registered";
+  $("add_device_button").disabled = !registered;
+  const devices = [...S().devices].sort((a, b) => (b.this_device - a.this_device) || a.name.localeCompare(b.name, language));
+  $("device_cards").replaceChildren(...devices.map((device) => {
+    const info = device.device_info || {};
+    const me = device.this_device;
+    const online = me ? status.connected : (device.status_known && device.online);
+    const reachable = online && !me && info.role !== "client" && device.device_class === "computer";
+    const top = element("div", { className: "top" }, [
+      element("span", { className: "dot " + (online ? "ok" : ""), title: t(online ? "card.online" : "card.offline") }),
+      element("h3", { textContent: device.name }),
+      me ? element("span", { className: "tag me", textContent: t("card.this_device") })
+         : element("span", { className: "tag", textContent: device.status_known ? t(online ? "card.online" : "card.offline") : t("card.unknown") })
+    ]);
+    const list = element("dl");
+    const row = (term, value, unverified) => {
+      if (!value) return;
+      const dd = element("dd", { textContent: value });
+      if (unverified) dd.append(" ", element("span", { className: "unverified", textContent: t("card.unverified") }));
+      list.append(element("dt", { textContent: term }), dd);
+    };
+    const roles = { client: "card.role.client", server: "card.role.server", both: "card.role.both" };
+    row(t("card.account"), info.os_account, !me);
+    row(t("card.system"), info.os_version, !me);
+    row("apssh", info.apssh_version, !me);
+    row(t("card.role"), roles[info.role] ? t(roles[info.role]) : "", !me);
+    row(t("card.addresses"), (device.recent_addresses || []).map((entry) => entry.address).join(", "), true);
+    row(t("card.class"), class_label(device.device_class));
+    row(t("card.added"), device.added_at ? new Date(device.added_at * 1000).toLocaleDateString(locale()) : "");
+    row(t("card.fingerprint"), short_id(device.device_id));
+    const remote = S().remote[device.device_id] || {};
+    if (!me && S().access.available && reachable)
+      row(t("card.grant"), remote.granted ? t("card.granted") : (remote.granted === false ? t("card.ask_password") : ""));
+    const actions = element("div", { className: "actions" });
+    if (!me && device.device_class === "computer") {
+      const available = S().access.available;
+      const exec = element("button", { className: "btn", type: "button", textContent: t(remote.running ? "card.exec_running" : "card.exec"),
+                                       disabled: !available || !(reachable && can_connect),
+                                       title: t(available ? "card.exec_title" : "card.exec_no_ssh") });
+      exec.addEventListener("click", () => open_exec(device));
+      const test = S().tests[device.device_id];
+      const running = test && ["connecting", "waiting_peer", "measuring"].includes(test.phase);
+      const check = element("button", { className: "btn primary", type: "button", textContent: t(running ? "card.checking" : "card.check"),
+                                        disabled: !(reachable && can_connect) || running,
+                                        title: t("card.check_title") });
+      check.addEventListener("click", () => act("devices/test", { device_id: device.device_id, size: 1 << 20 }));
+      actions.append(check, exec);
+      for (const key of ["card.terminal", "card.files", "card.screen"]) {
+        const label = t(key);
+        actions.append(element("button", { className: "btn", type: "button", textContent: label, disabled: true, title: label + " – " + t("soon") }));
+      }
+    }
+    if (registered) {
+      const rename = element("button", { className: "btn", type: "button", textContent: t("card.rename"), disabled: !status.connected });
+      rename.addEventListener("click", () => open_rename(device));
+      actions.append(rename);
+      if (!me) {
+        const revoke = element("button", { className: "btn danger", type: "button", textContent: t("card.revoke"), disabled: !status.connected });
+        revoke.addEventListener("click", () => ask(["card.revoke_title", { name: device.name }], "card.revoke_text", "card.revoke_ok",
+          () => act("devices/revoke", { device_id: device.device_id })));
+        actions.append(revoke);
+      }
+    }
+    const result = test_line(S().tests[device.device_id]);
+    const notes = result ? [result] : [];
+    if (!me && device.device_class === "computer" && !S().access.available)
+      notes.push(element("div", { className: "test", textContent: t("card.no_ssh_note") }));
+    return element("article", { className: "card" }, [top, list, actions].concat(notes));
+  }));
+  if ($("exec_dialog").open && exec_target) {
+    const fresh = S().devices.find((device) => device.device_id === exec_target.device_id);
+    if (fresh) exec_target = fresh;
+    render_exec_buttons();
+  }
+}
+
+function render_sessions() {
+  const sessions = outgoing_sessions();
+  $("sessions_empty").hidden = sessions.length > 0;
+  $("sessions_table").hidden = sessions.length === 0;
+  $("session_rows").replaceChildren(...sessions.map((session) => session_row(session, [
+    element("td", { textContent: session.peer_name }), element("td", { textContent: app_label(session.application) }),
+    element("td", { textContent: t("sessions.outgoing") }),
+    element("td", { className: "num", textContent: bytes_text(session.bytes_sent) + " / " + bytes_text(session.bytes_received) }),
+    element("td", { className: "num", textContent: time_text(session.opened_at_ms) })])));
+}
+
+function session_row(session, cells) {
+  // Relace prikazu (SSH) drzi knihovna; ukonci je odebrani povoleni nebo konec prikazu.
+  if (!session.closable) return element("tr", {}, cells.concat([element("td", {})]));
+  const close = element("button", { className: "btn danger", type: "button", textContent: t("sessions.close") });
+  close.addEventListener("click", () => act("sessions/close", { session_id: session.session_id }));
+  return element("tr", {}, cells.concat([element("td", {}, close)]));
+}
+
+function render_grants() {
+  const access = S().access;
+  const grants = access.grants || [];
+  let text = "";
+  if (!access.available) text = t("grants.no_ssh");
+  else if (access.error) text = t("grants.access_failed", { detail: access.error });
+  else text = t(access.allow_exec ? "grants.on" : "grants.off") +
+              (access.connections ? t("grants.running", { n: access.connections }) : "");
+  $("grants_state").textContent = text;
+  $("grant_rows").replaceChildren(...(grants.length ? grants.map((grant) => {
+    const remove = element("button", { className: "btn danger", type: "button", textContent: t("grants.remove") });
+    const name = grant.name || short_id(grant.device_id);
+    remove.addEventListener("click", () => ask(["grants.remove_title", { name }], "grants.remove_text", "grants.remove_ok",
+      () => act("access/revoke", { device_id: grant.device_id })));
+    return element("tr", {}, [element("td", { textContent: name }),
+      element("td", { className: "num", textContent: time_text(grant.granted_at_ms) }), element("td", {}, remove)]);
+  }) : [element("tr", {}, element("td", { colSpan: 3, textContent: t("grants.none") }))]));
+}
+
+function render_incoming() {
+  const now = Date.now();
+  const pending = S().pending_incoming;
+  for (const entry of pending) if (!incoming_deadlines.has(entry.session_id)) incoming_deadlines.set(entry.session_id, now + entry.remaining_s * 1000);
+  for (const key of [...incoming_deadlines.keys()]) if (!pending.some((entry) => entry.session_id === key)) incoming_deadlines.delete(key);
+  const rows = pending.map((entry) => {
+    const accept = element("button", { className: "btn primary", type: "button", textContent: t("incoming.accept"), disabled: !entry.supported,
+                                       title: entry.supported ? "" : t("incoming.unsupported", { application: entry.application }) });
+    accept.addEventListener("click", () => act("incoming/accept", { session_id: entry.session_id }));
+    const reject = element("button", { className: "btn danger", type: "button", textContent: t("incoming.reject") });
+    reject.addEventListener("click", () => act("incoming/reject", { session_id: entry.session_id }));
+    const left = Math.max(0, Math.round((incoming_deadlines.get(entry.session_id) - now) / 1000));
+    return element("tr", {}, [
+      element("td", { textContent: entry.from_device_name }), element("td", { textContent: app_label(entry.application) }),
+      element("td", { className: "num", textContent: t("incoming.seconds", { n: left }) }),
+      element("td", {}, element("div", { className: "actions" }, [accept, reject]))]);
+  });
+  $("incoming_rows").replaceChildren(...(rows.length ? rows
+    : [element("tr", {}, element("td", { colSpan: 4, textContent: t("incoming.none") }))]));
+  const connected = incoming_sessions().map((session) => session_row(session, [
+    element("td", { textContent: session.peer_name }), element("td", { textContent: app_label(session.application) }),
+    element("td", { className: "num", textContent: time_text(session.opened_at_ms) }),
+    element("td", { className: "path-relay", textContent: t("incoming.path_relay") })]));
+  $("connected_rows").replaceChildren(...(connected.length ? connected
+    : [element("tr", {}, element("td", { colSpan: 5, textContent: t("incoming.nobody") }))]));
+  render_grants();
+}
+
+function render_access() {
+  const access = S().access;
+  const box = $("access_allow");
+  box.disabled = !access.available || !!access.error || role() === "client";
+  box.checked = !!access.allow_exec;
+  let hint, warn = false;
+  if (!access.available) { hint = t("access.no_ssh"); warn = true; }
+  else if (access.error) { hint = t("grants.access_failed", { detail: access.error }); warn = true; }
+  else if (role() === "client") hint = t("access.client_role");
+  else if (access.verifier_test_only) { hint = t("access.test_verifier"); warn = true; }
+  else hint = t("access.default");
+  $("access_hint").textContent = hint;
+  $("access_hint").className = "hint" + (warn ? " warn" : "");
+  $("access_account").textContent = access.account || "–";
+  // knihovna hlasi windows_logon (hlavicka C API pise windows-logon) - bere se oboji
+  const verifiers = { windows_logon: "verifier.windows", "windows-logon": "verifier.windows", pam: "verifier.pam",
+                      none: "verifier.none", test: "verifier.test" };
+  const verifier = Object.prototype.hasOwnProperty.call(verifiers, access.verifier) ? t(verifiers[access.verifier]) : access.verifier;
+  $("access_verifier").textContent = access.verifier
+    ? verifier + (access.verifier_available === false ? t("verifier.unavailable") : "") : "–";
+  $("access_host_key").textContent = access.host_key_fingerprint || "–";
+}
+
+function render_service() {
+  const status = S().status;
+  const settings = status.settings;
+  if (!service_form_dirty) {
+    $("service_relay").value = settings.relay;
+    $("service_realm").value = settings.realm;
+    $("service_name").value = settings.name;
+    for (const radio of document.querySelectorAll('input[name="role"]')) radio.checked = radio.value === settings.role;
+  }
+  const link = { open: "service.link.open", connecting: "service.link.connecting", waiting: "service.link.waiting", stopped: "service.link.stopped" };
+  $("service_link").textContent = (status.connected ? t("service.connected") : (link[status.link] ? t(link[status.link]) : status.link)) +
+    (status.close_reason && status.close_reason !== "none" ? t("service.last_close", { reason: status.close_reason }) : "");
+  $("connect_button").hidden = status.started;
+  $("connect_button").disabled = !settings.relay;
+  $("disconnect_relay_button").hidden = !status.started;
+  $("service_pin").textContent = status.service_pin ? status.service_pin.fingerprint_display : t("service.pin_none");
+  const registration = { registered: "service.reg.registered", unregistered: "service.reg.unregistered", lost: "service.reg.lost" };
+  $("service_account").textContent = (registration[status.registration] ? t(registration[status.registration]) : status.registration) +
+    (status.user_id ? " · " + status.user_id : "");
+  $("service_safety").textContent = status.safety_code_display || "–";
+  $("service_device").textContent = settings.name + " · " + class_label(settings.device_class);
+  $("service_fingerprint").textContent = groups(status.device_id);
+  $("service_key_store").textContent = status.key_store === "software" ? t("service.key_store_software") : status.key_store;
+  $("service_list").textContent = status.registration === "unregistered" ? "–"
+    : t("service.list", { version: status.device_list_version, count: status.device_count });
+  const unregistered = status.registration === "unregistered";
+  $("register_button").hidden = !unregistered;
+  $("join_button").hidden = !unregistered;
+  $("register_button").disabled = $("join_button").disabled = !status.connected || status.pending !== "none";
+  $("reset_button").hidden = unregistered;
+  $("forget_key_button").hidden = !(unregistered && status.service_pin);
+  const log = $("service_log");
+  const at_bottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  log.textContent = S().log.join("\n");
+  if (at_bottom) log.scrollTop = log.scrollHeight;
+  if (document.activeElement !== $("settings_log")) $("settings_log").value = settings["log.level"];
+  if (document.activeElement !== $("settings_language")) $("settings_language").value = language;
+  $("settings_dir").textContent = status.directory;
+  $("settings_version").textContent = t("settings.version", { library: status.version, service: S().app_version });
+}
+
+// --- registrace a pridani tohoto zarizeni (jedno okno, krok podle stavu fasady) ---
+
+function account_phase() {
+  const status = S().status;
+  if (status.pending !== "none") return status.pending;
+  const outcome = S().outcome;
+  if (outcome && (outcome.kind === "registration" || outcome.kind === "device_add")) return "outcome";
+  return account_mode === "register" ? "register_email" : "add_email";
+}
+
+function open_account(mode) {
+  account_mode = mode;
+  account_phase_shown = "";
+  local_error = null;
+  render_account();
+  if (!$("account_dialog").open) $("account_dialog").showModal();
+}
+
+function account_button(key, kind, handler, submit) {
+  const button = element("button", { className: "btn " + kind, type: submit ? "submit" : "button", textContent: t(key) });
+  if (handler) button.addEventListener("click", handler);
+  return button;
+}
+
+function code_field() {
+  return [element("label", { htmlFor: "account_code", textContent: t("account.code_label") }),
+          element("input", { type: "text", id: "account_code", className: "field", inputMode: "numeric", autocomplete: "one-time-code",
+                             maxLength: 10, required: true, spellcheck: false })];
+}
+
+function render_account() {
+  const dialog = $("account_dialog");
+  const failure = S().failure;
+  $("account_error").textContent = local_error ? message(local_error) : (failure ? failure_reason(failure) : "");
+  const phase = account_phase();
+  if (phase === account_phase_shown) return;              // pole s rozepsanym textem se neprepisuji
+  account_phase_shown = phase;
+  const status = S().status;
+  const body = $("account_body");
+  const buttons = $("account_buttons");
+  const hide = () => dialog.close();
+  const cancel_registration = () => act("register/cancel");
+  const discard = () => act("device-add/discard");
+  let title = "", content = [], actions = [];
+  switch (phase) {
+    case "register_email":
+      title = t("account.register_title");
+      content = [element("p", { textContent: t("account.register_text") }),
+                 element("label", { htmlFor: "account_email", textContent: t("account.email") }),
+                 element("input", { type: "email", id: "account_email", className: "field", autocomplete: "email", required: true, maxLength: 254 })];
+      actions = [account_button("common.cancel", "", hide), account_button("account.send_email", "primary", null, true)];
+      break;
+    case "add_email":
+      title = t("account.add_title");
+      content = [element("p", { textContent: t("account.add_text") }),
+                 element("label", { htmlFor: "account_email", textContent: t("account.account_email") }),
+                 element("input", { type: "email", id: "account_email", className: "field", autocomplete: "email", required: true, maxLength: 254 })];
+      actions = [account_button("common.cancel", "", hide), account_button("account.send_request", "primary", null, true)];
+      break;
+    case "registration_waiting_email":
+      title = t("account.confirm_email_title");
+      content = [element("p", { textContent: t("account.confirm_email_text") }),
+                 element("div", { className: "big", textContent: S().registration_code || "…" }),
+                 element("p", { className: "small", textContent: t("account.code_differs") })];
+      actions = [account_button("account.cancel_registration", "danger", cancel_registration), account_button("account.hide", "", hide)];
+      break;
+    case "registration_waiting_code":
+      title = t("account.reg_code_title");
+      content = [element("p", { textContent: t("account.reg_code_text") })].concat(code_field());
+      actions = [account_button("account.cancel_registration", "danger", cancel_registration), account_button("account.confirm", "primary", null, true)];
+      break;
+    case "device_add_waiting_code":
+      title = t("account.add_code_title");
+      content = [element("p", { textContent: t("account.add_code_text") })].concat(code_field());
+      actions = [account_button("account.cancel_add", "danger", discard), account_button("account.confirm", "primary", null, true)];
+      break;
+    case "device_add_waiting_pairing":
+      title = t("account.pairing_title");
+      content = [element("p", { textContent: t("account.pairing_text") }),
+                 element("div", { className: "code", ariaLabel: t("pairing.code_label") },
+                   (status.pairing_code_display || groups(status.pairing_code)).split(/\s+/).filter(Boolean)
+                     .map((group) => element("span", { textContent: group })))];
+      actions = [account_button("account.cancel_add", "danger", discard),
+                 account_button("account.code_matches", "primary", () => act("device-add/confirm-pairing"))];
+      break;
+    case "device_add_waiting_approval":
+    case "registration_waiting_account":
+      title = t("account.approval_title");
+      content = [element("p", { textContent: t("account.approval_text") })];
+      actions = [account_button("account.cancel_add", "danger", discard), account_button("account.hide", "", hide)];
+      break;
+    case "outcome": {
+      const outcome = S().outcome;
+      title = t(outcome.ok ? "account.done" : "account.not_done");
+      content = [element("p", { textContent: outcome_text(outcome) })];
+      if (outcome.ok && status.safety_code_display)
+        content.push(element("p", { textContent: t("account.safety") }),
+                     element("div", { className: "mono fingerprint", textContent: status.safety_code_display }));
+      actions = [account_button("common.close", "primary", () => { act("outcome/dismiss"); hide(); })];
+      break;
+    }
+    default:
+      title = t("account.in_progress");
+      content = [element("p", { textContent: phase })];
+      actions = [account_button("account.hide", "", hide)];
+  }
+  $("account_title").textContent = title;
+  body.replaceChildren(...content);
+  buttons.replaceChildren(...actions);
+  const first = body.querySelector("input");
+  if (first && dialog.open) first.focus();
+}
+
+async function submit_account(event) {
+  event.preventDefault();
+  const phase = account_phase();
+  const email = $("account_email");
+  const code = $("account_code");
+  if (phase === "register_email" && email) await act("register", { email: email.value });
+  else if (phase === "add_email" && email) await act("device-add", { email: email.value });
+  else if (phase === "registration_waiting_code" && code) { const value = code.value; code.value = ""; await act("register/code", { code: value }); }
+  else if (phase === "device_add_waiting_code" && code) { const value = code.value; code.value = ""; await act("device-add/code", { code: value }); }
+  render_account();
+}
+
+// --- dialogy ---
+
+function open_rename(device) {
+  rename_target = device;
+  $("rename_title").textContent = t("rename.title", { name: device.name });
+  $("rename_input").value = device.name;
+  $("rename_dialog").showModal();
+}
+
+// --- prikaz na jinem zarizeni ---
+
+let exec_busy = false;
+let exec_state = { info: null, kind: "" };     // stavovy radek okna prikazu (zprava, druh)
+let exec_last = null;                          // posledni vysledek {command, result} pro novy preklad
+
+function exec_labels() {
+  if (!exec_target) return;
+  $("exec_title").textContent = t("exec.title", { name: exec_target.name });
+  $("exec_password_label").textContent = t("exec.password_label",
+    { account: (exec_target.device_info || {}).os_account || "", name: exec_target.name });
+}
+
+function open_exec(device) {
+  exec_target = device;
+  exec_last = null;
+  exec_labels();
+  $("exec_password").value = "";
+  $("exec_password_box").hidden = true;
+  exec_status(null, "");
+  $("exec_output").replaceChildren();
+  $("exec_output").hidden = true;
+  render_exec_buttons();
+  $("exec_dialog").showModal();
+  $("exec_command").focus();
+}
+
+function render_exec_buttons() {
+  $("exec_run").disabled = exec_busy;
+  $("exec_end_access").disabled = exec_busy;
+  $("exec_run").textContent = t(exec_busy ? "exec.running" : "exec.run");
+}
+
+function exec_status(info, kind) {
+  exec_state = { info, kind };
+  render_exec_status();
+}
+
+function render_exec_status() {
+  $("exec_status").textContent = message(exec_state.info);
+  $("exec_status").className = "small" + (exec_state.kind ? " " + exec_state.kind : "");
+}
+
+function clipped(text) {
+  return text.length > EXEC_SHOWN_MAX ? text.slice(0, EXEC_SHOWN_MAX) : text;
+}
+
+function show_exec_result(command, result) {
+  exec_last = { command, result };
+  const output = $("exec_output");
+  const parts = [element("span", { className: "meta", textContent: "$ " + clipped(command) + "\n" })];
+  if (result.stdout) parts.push(element("span", { textContent: clipped(result.stdout) }));
+  if (result.stdout_truncated) parts.push(element("span", { className: "meta", textContent: t("exec.stdout_truncated") }));
+  if (result.stderr) parts.push(element("span", { className: "stderr", textContent: clipped(result.stderr) }));
+  if (result.stderr_truncated) parts.push(element("span", { className: "meta", textContent: t("exec.stderr_truncated") }));
+  const code = result.exit_status === null || result.exit_status === undefined ? t("exec.exit_unknown") : String(result.exit_status);
+  const tail = (result.stdout || result.stderr) && !/\n$/.test(result.stderr || result.stdout) ? "\n" : "";
+  parts.push(element("span", { className: "meta" + (result.exit_status === 0 ? " ok" : ""),
+                               textContent: tail + t("exec.exit", { code,
+                                 signal: result.exit_signal ? t("exec.signal", { signal: result.exit_signal }) : "",
+                                 password: result.used_password ? t("exec.password_accepted") : "" }) }));
+  output.replaceChildren(...parts);
+  output.hidden = false;
+  output.scrollTop = output.scrollHeight;
+}
+
+async function submit_exec(event) {
+  event.preventDefault();
+  if (exec_busy || !exec_target) return;
+  const command = $("exec_command").value;
+  if (!command.trim()) return;
+  // Heslo jen pro tento jeden pozadavek: pole se hned vyprazdni, hodnota se nikam neuklada.
+  const password_field = $("exec_password");
+  const with_password = !$("exec_password_box").hidden && password_field.value !== "";
+  exec_busy = true;
+  render_exec_buttons();
+  exec_status({ key: with_password ? "exec.starting_password" : "exec.starting" }, "");
+  let result;
+  try {
+    result = await backend.exec(exec_target.device_id, command, with_password ? password_field.value : null);
+  } catch (error) {
+    result = { ok: false, failure: error.info || { key: "err.unknown" } };
+  } finally {
+    password_field.value = "";
+    exec_busy = false;
+    render_exec_buttons();
+  }
+  if (result.ok) {
+    $("exec_password_box").hidden = true;
+    exec_status({ key: "exec.done" }, "");
+    show_exec_result(command, result);
+    return;
+  }
+  if (result.reason === "password_required" || result.reason === "bad_password") {
+    $("exec_password_box").hidden = false;
+    password_field.focus();
+  }
+  // Chyba pozadavku (ServiceFailure) nebo vysledek ok=false s duvodem (reason, params, text).
+  exec_status(result.failure || { reason: result.reason || "", params: result.params, text: result.text }, "error");
+}
+
+async function end_exec_access() {
+  if (exec_busy || !exec_target) return;
+  exec_busy = true;
+  render_exec_buttons();
+  exec_status({ key: "exec.ending" }, "");
+  const done = await act("devices/end-access", { device_id: exec_target.device_id });
+  exec_busy = false;
+  render_exec_buttons();
+  if (done) exec_status({ key: "exec.ended" }, "");
+  else { exec_status(local_error, "error"); local_error = null; render_banner(); }
+}
+
+// Potvrzeni: title = [klic, parametry], text a ok_label = klice (texty se skladaji az pri zobrazeni).
+function ask(title, text, ok_label, action) {
+  confirm_action = action;
+  confirm_texts = { title, text, ok: ok_label };
+  render_confirm();
+  $("confirm_dialog").showModal();
+}
+
+function render_confirm() {
+  if (!confirm_texts) return;
+  $("confirm_title").textContent = t(confirm_texts.title[0], confirm_texts.title[1]);
+  $("confirm_text").textContent = t(confirm_texts.text);
+  $("confirm_ok").textContent = t(confirm_texts.ok);
+}
+
+// Otevrena okna po zmene jazyka (hlavni cast prekresli render).
+function refresh_dialogs() {
+  if ($("rename_dialog").open && rename_target) $("rename_title").textContent = t("rename.title", { name: rename_target.name });
+  if ($("confirm_dialog").open) render_confirm();
+  if ($("exec_dialog").open) {
+    exec_labels();
+    render_exec_status();
+    render_exec_buttons();
+    if (exec_last) show_exec_result(exec_last.command, exec_last.result);
+  }
+  if (!S()) return;
+  const pairing = $("pairing_dialog");
+  if (pairing.open) {
+    const request = S().pending_requests.find((entry) => entry.pairing_id === pairing.dataset.pairing);
+    if (request) open_pairing(request);
+  }
+  if ($("account_dialog").open) account_phase_shown = "";    // render() okno sestavi znovu
+}
+
+function render() {
+  if (!S()) return;
+  follow_profile_language();
+  gate_key = "";
+  $("gate").hidden = true;
+  $("app").hidden = false;
+  render_header(); render_banner(); render_onboarding(); render_devices(); render_sessions(); render_incoming(); render_service();
+  render_access();
+  render_nav(); show(current_view);
+  if ($("account_dialog").open) render_account();
+  else if (S().status.pending !== "none" && account_phase_shown === "") open_account(account_mode);
+  render_requests();
+}
+
+// --- udalosti ---
+
+function wire() {
+  $("banner_close").addEventListener("click", () => { if (local_error) { local_error = null; render(); } else act("outcome/dismiss"); });
+  $("add_device_button").addEventListener("click", () => $("add_info_dialog").showModal());
+  $("add_info_close").addEventListener("click", () => $("add_info_dialog").close());
+  $("onboarding_register").addEventListener("click", () => open_account("register"));
+  $("onboarding_add").addEventListener("click", () => open_account("add"));
+  $("onboarding_service").addEventListener("click", () => S().status.pending !== "none" ? open_account(account_mode) : show("service"));
+  $("register_button").addEventListener("click", () => open_account("register"));
+  $("join_button").addEventListener("click", () => open_account("add"));
+  $("account_form").addEventListener("submit", submit_account);
+  $("account_dialog").addEventListener("close", () => { if (S().status.pending === "none") account_phase_shown = ""; local_error = null; });
+  $("pairing_later").addEventListener("click", () => { dismissed_requests.add($("pairing_dialog").dataset.pairing); $("pairing_dialog").close(); });
+  $("pairing_reject").addEventListener("click", () => { $("pairing_dialog").close(); act("requests/reject", { pairing_id: $("pairing_dialog").dataset.pairing }); });
+  $("pairing_approve").addEventListener("click", () => { $("pairing_dialog").close(); act("requests/approve", { pairing_id: $("pairing_dialog").dataset.pairing }); });
+  for (const id of ["pairing_form", "add_info_form", "confirm_form"]) $(id).addEventListener("submit", (event) => event.preventDefault());
+  $("pairing_dialog").addEventListener("cancel", () => dismissed_requests.add($("pairing_dialog").dataset.pairing));
+  $("rename_cancel").addEventListener("click", () => $("rename_dialog").close());
+  $("rename_form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    $("rename_dialog").close();
+    if (rename_target) act("devices/rename", { device_id: rename_target.device_id, name: $("rename_input").value });
+  });
+  $("confirm_cancel").addEventListener("click", () => $("confirm_dialog").close());
+  $("confirm_ok").addEventListener("click", () => { $("confirm_dialog").close(); if (confirm_action) confirm_action(); confirm_action = null; });
+  $("service_form").addEventListener("input", () => { service_form_dirty = true; });
+  $("service_form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const checked = document.querySelector('input[name="role"]:checked');
+    const values = { relay: $("service_relay").value, realm: $("service_realm").value, name: $("service_name").value };
+    if (checked) values.role = checked.value;
+    if (await act("settings", { values })) { service_form_dirty = false; render(); }
+  });
+  $("connect_button").addEventListener("click", () => act("connect"));
+  $("disconnect_relay_button").addEventListener("click", () => act("disconnect"));
+  $("reset_button").addEventListener("click", () => ask(["service.reset_title"], "service.reset_text", "service.reset_ok",
+    () => act("account/reset")));
+  $("forget_key_button").addEventListener("click", () => ask(["service.forget_title"], "service.forget_text", "service.forget_ok",
+    () => act("service-key/forget")));
+  $("exec_form").addEventListener("submit", submit_exec);
+  $("exec_close").addEventListener("click", () => $("exec_dialog").close());
+  $("exec_end_access").addEventListener("click", end_exec_access);
+  $("exec_dialog").addEventListener("close", () => { $("exec_password").value = ""; $("exec_password_box").hidden = true; });
+  $("access_allow").addEventListener("change", async () => {
+    await act("access/allow", { allow: $("access_allow").checked });
+    $("access_allow").checked = !!S().access.allow_exec;        // vzdy stav sluzby, i po chybe
+  });
+  $("settings_log").addEventListener("change", () => act("settings", { values: { "log.level": $("settings_log").value } }));
+  $("settings_language").addEventListener("change", () => choose_language($("settings_language").value));
+  backend.subscribe(render);
+  setInterval(() => { if (S() && S().pending_incoming.length) render_incoming(); }, 1000);
+}
+
+init_language();
+wire();
+backend.start();

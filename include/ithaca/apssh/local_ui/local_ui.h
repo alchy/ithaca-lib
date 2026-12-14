@@ -1,0 +1,96 @@
+// @component apssh_local_ui
+// @purpose   Webove rozhrani `apssh gui`: server HTTP na 127.0.0.1 nad LocalService - stranka vlozena do programu, JSON API, proud udalosti a ochrana (token sezeni, Host, Origin, Sec-Fetch-Site, hlavicky bezpecnosti).
+// @depends   core
+// @thread    any
+//
+//   auto service = LocalService::open(*device, {});
+//   auto ui = LocalUi::start(*service.value(), {});        // nastavi service.setOnChange
+//   service.value()->start(true);
+//   std::printf("%s\n", ui.value()->url().c_str());        // http://127.0.0.1:<port>/#token=...
+//   ...
+//   ui.value()->stop();                                    // pred service->close()
+//
+// Cesty: GET / /app.css /app.js (stranka, bez dat, bez tokenu), GET /api/state (snimek), GET
+// /api/events (text/event-stream: snimek hned a po kazde zmene, nejvys 10x za sekundu, jinak kazdych
+// 10 s), POST /api/<akce> (LocalService::action). Jine metody na znamych cestach = 405, jine cesty 404.
+//
+// Ochrana (rozhrani ovlada zarizeni, proto kazda vrstva zvlast):
+//   * naslouchani VZDY jen na 127.0.0.1 (HttpServer);
+//   * hlavicka Host musi byt 127.0.0.1:<port>, localhost:<port> nebo [::1]:<port> - jinak 421
+//     (ochrana proti DNS rebinding);
+//   * Origin, kdyz prisel, musi byt "http://" + jedna z tech hodnot - jinak 403; Sec-Fetch-Site jine
+//     nez same-origin / none = 403 (CSRF); zadne hlavicky CORS, metoda OPTIONS neni;
+//   * kazdy pozadavek /api/ nese token sezeni v hlavicce "Authorization: Bearer <token>" (porovnani
+//     v konstantnim case) - jinak 401; token v adrese neplati; do stranky ho prinese fragment
+//     odkazu #token=..., ktery prohlizec serveru neposle;
+//   * akce jen POST s Content-Type application/json, telo nejvys 64 KiB (413);
+//   * kazda odpoved: CSP bez inline skriptu a stylu a bez vnejsich zdroju, nosniff, zakaz ramu,
+//     no-referrer, no-store, COOP / CORP same-origin.
+// Pozadavky se nelogují; tela (kody z autentikatoru, heslo uctu cile) server po obsluze prepise.
+// Chybove odpovedi: {"error": kod, "text": anglicky text} (kody v docs/api/apssh_local_ui.md).
+// Vlakna: start(), stop() a dotazy smi volat libovolne vlakno. Rozhrani ma vlakno rozesilani
+// snimku a vlakna serveru HTTP. NENI RT-SAFE.
+#pragma once
+
+#include <ithaca/apssh/local_ui/http_server.h>
+#include <ithaca/apssh/local_ui/local_service.h>
+#include <ithaca/core/result.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+
+namespace ithaca::apssh::local_ui {
+
+// Vlozeny soubor stranky (index.html, app.css, app.js); data jsou v programu od prekladu.
+struct Asset {
+    const char*          path;           // "/", "/app.css", "/app.js"
+    const char*          content_type;
+    const unsigned char* data;
+    size_t               size;
+};
+// Soubor stranky podle cesty pozadavku; nullptr = neni. Vlakno: libovolne.
+const Asset* findAsset(std::string_view path) noexcept;
+
+// Porovna hodnotu hlavicky Authorization ("Bearer <token>") s tokenem v case nezavislem na obsahu.
+// Vlakno: libovolne.
+bool bearerMatches(std::string_view authorization, std::string_view token) noexcept;
+
+class LocalUi {
+public:
+    struct Options {
+        uint16_t port = 0;             // 0 = vybere system
+        std::string token;             // prazdne = nahodny (32 B z crypto::randomBytes, base64url)
+        int    refresh_ms = 10000;     // snimek do proudu i bez zmeny (odpocet, stav od relay)
+        size_t max_streams = 8;        // soubezne otevrena okna; dalsi dostane 503
+    };
+
+    // Zacne naslouchat na 127.0.0.1 a nastavi `service.setOnChange`. `service` musi rozhrani prezit.
+    // Chyba: Io (port obsazeny), InvalidArgument (token kratsi nez 16 znaku nebo s jinymi znaky nez
+    // A-Z a-z 0-9 - _), Internal (nahoda).
+    static Result<std::unique_ptr<LocalUi>> start(LocalService& service, Options options);
+    // stop().
+    ~LocalUi();
+    LocalUi(const LocalUi&) = delete;
+    LocalUi& operator=(const LocalUi&) = delete;
+
+    uint16_t           port() const noexcept;
+    const std::string& token() const noexcept;
+    // Odkaz pro prohlizec: "http://127.0.0.1:<port>/#token=<token>". Nesdilet - nese token.
+    std::string url() const;
+    // Ukonci proudy a server a zrusi odber zmen sluzby. Opakovane volani je dovolene.
+    void stop();
+
+    // Obsluha jednoho pozadavku bez soketu (pouziva server; testy). Proud udalosti v odpovedi je
+    // zaregistrovany a dostava snimky.
+    HttpResponse handle(const HttpRequest& request);
+
+private:
+    struct Impl;
+    explicit LocalUi(std::unique_ptr<Impl> impl);
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace ithaca::apssh::local_ui
