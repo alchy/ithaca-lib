@@ -41,7 +41,7 @@ je v kořenovém [`../README.md`](../README.md).
 | [ap/design.md](ap/design.md) | `ithaca::ap`: zadání protokolu ap – vrstvy L0–L6 (síť, kryptografie, identita, služba, API pro C++ i Python), řezy R1–R8; zdroj pravdy pro projekt ap |
 | [protocols/ap-protocol.md](protocols/ap-protocol.md) | bajty protokolu ap na drátě (závazně): otisky, obal relay, ap obal, rámce, podpisy, obalení tajemství |
 | [protocols/ap-registry.md](protocols/ap-registry.md) | seznam zařízení (závazně): formát, podpis, pravidla přijetí, nová verze |
-| [protocols/ap-messages.md](protocols/ap-messages.md) | katalog řídicích zpráv ap (zařízení ↔ `apssh-relay`), chybové kódy; schéma [`ap-messages.cddl`](protocols/ap-messages.cddl) |
+| [protocols/ap-messages.md](protocols/ap-messages.md) | katalog řídicích zpráv ap (zařízení ↔ `ap-relay`), chybové kódy; schéma [`ap-messages.cddl`](protocols/ap-messages.cddl) |
 | [protocols/ap-log-events.md](protocols/ap-log-events.md) | katalog událostí logu ap (závazně): jména, úrovně, kanály, pole, pravidla zápisu |
 | [protocols/artifact-header.md](protocols/artifact-header.md) | hlavička normalizovaného souboru (závazně) |
 | [protocols/job-events.md](protocols/job-events.md) | protokol `ithaca-job-events/1` mezi aplikací a podprocesem (závazně) |

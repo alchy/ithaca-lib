@@ -8,7 +8,7 @@ Cíl CMake `ithaca::ap_control` (statická knihovna). Staví se jen s volbou
 
 ## Účel
 
-**Řídicí spojení** je rozhovor zařízení s `apssh-relay`: `hello`, registrace, přidání zařízení,
+**Řídicí spojení** je rozhovor zařízení s `ap-relay`: `hello`, registrace, přidání zařízení,
 žádost o spojení a oznámení. Komponenta je bez I/O (žádné sokety, vlákna ani hodiny – čas se
 předává, náhoda jde portem `RandomSource`) a dává:
 

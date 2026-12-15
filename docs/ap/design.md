@@ -2,10 +2,10 @@
 
 Část **A** zadání projektu ap: obecný framework pro bezpečnou komunikaci mezi zařízeními
 (L0–L6), který žije v `ithaca-lib`. Je to **zadání pro stavbu** – jen platný stav. Aplikace nad
-ním (vzdálený přístup, chat), server `apssh-relay` a jeho nasazení, model hrozeb a milníky jsou
+ním (vzdálený přístup, chat), server `ap-relay` a jeho nasazení, model hrozeb a milníky jsou
 v repu [alchy/apssh](https://github.com/alchy/apssh) (`docs/spec/design.md`); co je odložené,
 je v [apssh `docs/spec/deferred.md`](https://github.com/alchy/apssh/blob/main/docs/spec/deferred.md).
-Odkazy na části **B** (aplikace), **S** (server `apssh-relay`), **D** (spiky, milníky) a **E** (hrozby) míří tam. Katalog zpráv: [`../protocols/ap-messages.md`](../protocols/ap-messages.md).
+Odkazy na části **B** (aplikace), **S** (server `ap-relay`), **D** (spiky, milníky) a **E** (hrozby) míří tam. Katalog zpráv: [`../protocols/ap-messages.md`](../protocols/ap-messages.md).
 Přehledová stránka v obrázcích: [apssh `docs/architektura.html`](https://github.com/alchy/apssh/blob/main/docs/architektura.html).
 
 Změny se dělají tady (v `ithaca-lib`) a commitují do upstreamu; ap tuto knihovnu nese jako
@@ -64,7 +64,7 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
    bez dalšího budíku nejde). Samotné spojení SSH obsluhuje vlákno, které dodá L6 (jedno na
    příchozí relaci vzdáleného přístupu).
 4. **Server = jiné složení stejných vrstev:** jádro protokolu (L2 obal relay, kodeky zpráv L5)
-   je jedno, v `ithaca-lib`. `apssh-relay` je **aplikace v Pythonu postavená na access-manageru**
+   je jedno, v `ithaca-lib`. `ap-relay` je **aplikace v Pythonu postavená na access-manageru**
   , která jádro volá přes Python vazby `ithaca-lib`. Žádná
    logika protokolu není dvakrát.
 5. **Schémata a verze:** každá vrstva má vlastní číslo verze a vyjednává ho; formáty na drátě
@@ -287,7 +287,7 @@ službě; nic neví o identitě ani obsahu.
 **Co dělá:** všechny kryptografické konstrukce protokolu na jednom místě (snadné posouzení
 a fuzzing); nic jiného.
 
-- **Obal relay** – kdo smí na službu: handshake s identitou zařízení (vůči `apssh-relay`).
+- **Obal relay** – kdo smí na službu: handshake s identitou zařízení (vůči `ap-relay`).
   **Konstrukce: Noise NK + podpis čipem.** (1) Zařízení zná
   veřejný klíč relay (X25519) z `compat` (krok 2), uložený v `ap.device.json`. (2) Handshake Noise NK:
   zařízení jen s jednorázovým klíčem (čip X25519 neumí), relay se prokáže svým klíčem. (3) Uvnitř
@@ -518,7 +518,7 @@ role téže logiky.
   „ulož seznam“) a čeká na **typovaný výsledek**; bez výsledku kroku brány žádná operace
   neskončí. Popis: [api/ap_control.md](../api/ap_control.md); pro Python
   [api/ap_python.md](../api/ap_python.md).
-- **Implementace serverové role** (`apssh-relay`: access-manager, Redis, nginx, nasazení,
+- **Implementace serverové role** (`ap-relay`: access-manager, Redis, nginx, nasazení,
   logy, administrace) je v zadání ap, část S.
 
 ## A8. L6 – fasáda a API (`ap`)
@@ -643,7 +643,7 @@ while (auto event = client->nextEvent()) {            // z vlákna aplikace, nik
     `Registration`, `DevicePairing`, `Connection`, kanály, zprávy), výjimky
     (`ap.ApprovalDenied`, `ap.NotRegistered` …), **sync i `asyncio`**, typové anotace
     (`.pyi`);
-  - **`ap.server`** – serverová strana pro `apssh-relay` a další servery: obal relay
+  - **`ap.server`** – serverová strana pro `ap-relay` a další servery: obal relay
     (handshake Noise NK + ověření podpisu čipem), kodeky a schéma zpráv L5, sans-I/O kontroly
     (seznam zařízení a pravidla přijetí, otisky); **bez sítě a vláken** –
     I/O si dělá Python (asyncio, WebSocket), knihovna jen přetváří bajty a zprávy;

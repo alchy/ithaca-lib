@@ -9,7 +9,7 @@ Složka `python/ithaca/ap/`. Tenká vrstva nad sdílenou knihovnou `ap` ([`ap_c`
   automat zařízení `ControlClient` a relace mezi zařízeními `DeviceSession` (bez sítě a hodin);
   **nad skutečnou sítí** `compat()`, `Connection` a `SessionConnection` – knihovna sama otevře
   `wss://` na relay, žádná cizí knihovna WebSocketu není potřeba.
-- **`ap.server`** – jádro protokolu pro `apssh-relay`: `ControlServer` (jedno řídicí spojení),
+- **`ap.server`** – jádro protokolu pro `ap-relay`: `ControlServer` (jedno řídicí spojení),
   tovární `create_relay_core`, pomocná `result()`.
 - Výjimky `ap.ApError` a podtřídy.
 
@@ -316,7 +316,7 @@ zpráv podle stavu zařízení. Relay testuje jen své vyřízení příkazu (`n
 - `ap.core.encode_event`: pole typu text smí chybět (zakóduje se `""`). Auditní událost
   `write` má pole `target_realm` (měněný realm), `setting` (položka) a `value` (nová hodnota).
 
-### Co z dřívějšího návrhu `relay/apssh_relay/core_api.py` odpadá
+### Co z dřívějšího návrhu `relay/apssh_relay/core_api.py` (dnes balíček `relay/ap_relay`) odpadá
 
 Relay nepotřebuje zvlášť obal (`RelayEnvelope`), kodek zpráv (`MessageCodec`), pravidla seznamu
 (`DeviceListRules`) ani kontroly podpisů (`CryptoChecks`) – to vše je uvnitř `ControlServer`.

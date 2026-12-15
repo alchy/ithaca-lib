@@ -1,6 +1,6 @@
 # ap – katalog zpráv (verze 1)
 
-Zprávy mezi zařízením a `apssh-relay` pro kroky 0 → V3 (stránka [apssh `docs/architektura.html`](https://github.com/alchy/apssh/blob/main/docs/architektura.html), část K).
+Zprávy mezi zařízením a `ap-relay` pro kroky 0 → V3 (stránka [apssh `docs/architektura.html`](https://github.com/alchy/apssh/blob/main/docs/architektura.html), část K).
 Návrh: [`../ap/design.md`](../ap/design.md) (vrstva A).
 
 **Závazné schéma je [`ap-messages.cddl`](ap-messages.cddl)** (CDDL, RFC 8610) – přesné typy,

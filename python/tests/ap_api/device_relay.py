@@ -348,7 +348,7 @@ class DeviceRelay:
                            if other.device_id == command.target_device_id), None)
             if target is None:
                 return done("peer_offline")
-            # Jako relay/apssh_relay/connect.py: na roli client smi jen aplikace chat a direct.
+            # Relay bere seznam z konfigurace connect.client_role_applications (+ pomocna direct); tady jako ukazka nasazeni chat a direct.
             if self.seen[target.device_id]["role"] == "client" and command.application not in ("chat", "direct"):
                 return done("not_allowed")
             self.sessions += 1

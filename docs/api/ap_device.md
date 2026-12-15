@@ -188,6 +188,6 @@ nadřazeného repozitáře: `apssh/app/`, popis v `apssh/docs/program.md`.
 | `test_ap_python` → `test_device.py` | **celý průběh nad skutečným TLS a WebSocketem na `127.0.0.1`** proti malému relay (`device_relay.py`: automat `ControlServer` knihovny + úložiště v paměti): dva profily ve dvou složkách, registrace (i špatný kód), přidání se schválením a shodou párovacího kódu, **nový start objektů ze stavu na disku**, relace s 1 MiB oběma směry, přejmenování, odvolání a odmítnutí odvolaného, odmítnutá žádost, zámek profilu, změna klíče služby = chyba, tajemství nejsou v logu |
 
 Celý řetěz je v Pythonu záměrně: zkouší fasádu přes C API (stejná cesta jako relay a okno) a
-relay testu je tentýž automat, který běží v `apssh-relay`. Bez `cffi` se test viditelně přeskočí
+relay testu je tentýž automat, který běží v `ap-relay`. Bez `cffi` se test viditelně přeskočí
 (kód 77), nikdy tiše. Program `apssh` nad fasádou (příkazová řádka, `apssh gui`, `exec`) a jeho
 testy jsou v aplikaci apssh nadřazeného repozitáře (`apssh/docs/program.md`).

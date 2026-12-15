@@ -308,7 +308,8 @@ public:
         std::function<void(bool)>   thread_hook;
         // Aplikace, jejichz prichozi relace prijme zarizeni s roli `client` (vychozi zadne: ap na
         // klientovi nic neprijima). Kdyz neni prazdne, fasada pridava pomocnika prime cesty "direct",
-        // aby relace tech aplikaci mohly jit primo. Relay ma vlastni seznam (relay/: CLIENT_APPLICATIONS).
+        // aby relace tech aplikaci mohly jit primo. Relay ma vlastni seznam (konfigurace relay
+        // `connect.client_role_applications`, pomocnou "direct" pridava stejne).
         std::vector<std::string>    client_role_applications;
     };
 
