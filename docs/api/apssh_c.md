@@ -58,7 +58,7 @@ Od verze **1.5.0** přibyl **chat** mezi zařízeními účtu ([`apssh_chat`](ap
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí.
 
-## Funkce (183)
+## Funkce (184)
 
 | Skupina | Funkce |
 |---|---|
@@ -82,7 +82,7 @@ Od verze **1.5.0** přibyl **chat** mezi zařízeními účtu ([`apssh_chat`](ap
 | **fasáda – relace (1.3.0)** | `apssh_device_session_free`, `apssh_device_session_wait_open`, `apssh_device_session_send`, `apssh_device_session_receive`, `apssh_device_session_state`, `apssh_device_session_close` |
 | **vzdálený přístup – cíl (1.4.0)** | `apssh_access_available`, `apssh_access_service_open`, `apssh_access_service_open_for_tests` (jen testy), `apssh_access_service_free`, `apssh_access_service_info`, `apssh_access_service_set_allow_exec`, `apssh_access_service_accept`, `apssh_access_service_grants`, `apssh_access_service_revoke`, `apssh_access_service_revoke_all` |
 | **vzdálený přístup – volající (1.4.0)** | `apssh_device_exec`, `apssh_device_end_access` |
-| **chat – služba (1.5.0)** | `apssh_chat_open`, `apssh_chat_free`, `apssh_chat_start`, `apssh_chat_close`, `apssh_chat_settings`, `apssh_chat_set_enabled`, `apssh_chat_set_visibility`, `apssh_chat_set_presence`, `apssh_chat_accept`, `apssh_chat_wake`, `apssh_chat_handle_device_event`, `apssh_chat_conversations`, `apssh_chat_history`, `apssh_chat_send`, `apssh_chat_mark_read`, `apssh_chat_set_typing`, `apssh_chat_peers`, `apssh_chat_wait_events` |
+| **chat – služba (1.5.0)** | `apssh_chat_open`, `apssh_chat_free`, `apssh_chat_start`, `apssh_chat_close`, `apssh_chat_settings`, `apssh_chat_set_enabled`, `apssh_chat_set_visibility`, `apssh_chat_set_presence`, `apssh_chat_accept`, `apssh_chat_wake`, `apssh_chat_handle_device_event`, `apssh_chat_conversations`, `apssh_chat_history`, `apssh_chat_send`, `apssh_chat_mark_read`, `apssh_chat_delete_conversation`, `apssh_chat_set_typing`, `apssh_chat_peers`, `apssh_chat_wait_events` |
 | **chat – bez sítě (1.5.0)** | `apssh_chat_conversation_id`, `apssh_chat_frame_encode`, `apssh_chat_frame_decode` |
 
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.

@@ -87,12 +87,23 @@ Verze 1 posílá `protocol_versions: [1]`; vyjednaná verze je nejvyšší spole
   Poznámek mimo seznam příjemce se zahodí. Na konci dávky jeden zápis, pak za každý dotčený proud jeden
   `ack`: `received` = nejvyšší seq z dávky, `have` = have po zápisu.
 - **Odmítnutý proud:** `ack` s `have < received` znamená, že protějšek zprávu neuložil. Odesílatel
-  proud v této relaci dál neposílá a nevrací se; příští relace začne novou `sync`.
+  proud v této relaci dál neposílá a nevrací se; příští relace začne novou `sync` (s rostoucí prodlevou,
+  kap. 8).
+- **Co protějšek tvrdí, se ořízne:** `ack.have`, `sync.have` i seq poslané zprávy zvednou kurzor a
+  `peerHave` nejvýš na to, co sám mám, a jen u proudů, které mám (cizí proudy se nepamatují). `ack` proudu,
+  který nemám, se ignoruje. Doručení (`message_delivered`) proto nikdy nepředběhne skutečně napsané zprávy.
+- **Můj aktuální proud píšu jen já:** zpráva od protějšku s `origin_device_id` = já a `stream` = můj
+  aktuální proud se neuloží (`ack` s `have < received`) a znamená „protějšek je dál“ – stejně jako
+  `sync`, která ukáže víc, než mám (kap. 10, Obnova proudu). `ack` výměnu proudu nespouští.
+- **Mez `sync`:** jedna konverzace v jedné relaci nejvýš 8192 položek `have` (128 rámců); víc = `bye
+  invalid` `have_order`.
 - **Zápis selhal:** nezapsané zprávy se vrátí z paměti, `ack` za ně nejde a relace končí `bye storage`.
 - **Živě:** nová zpráva v úložišti (moje nebo přijatá od jiného zařízení) jde všem otevřeným relacím,
   jejichž kurzor je pod ní.
 - **Čas:** zpráva se `seq ≥ 2`, jejíž `sent_at_ms` je menší než u `seq − 1` téhož proudu, je chyba
-  `time_order`. Odesílatel bere `sent_at_ms = max(hodiny, sent_at_ms předchozí zprávy proudu)`.
+  `time_order`. Odesílatel bere `sent_at_ms = max(hodiny, sent_at_ms předchozí zprávy proudu)`. Je-li
+  poslední vlastní zpráva víc než 24 h v budoucnosti (hodiny šly špatně), odesílatel nejdřív vylosuje
+  nový proud. Budoucí čas od protějšku se týká jen jeho vlastního proudu a mých zpráv se nedotkne.
 
 ## 5. Stav relace
 
@@ -155,19 +166,23 @@ zároveň): zůstane ta, jejíž volající má bajtově menší `device_id`; dr
 | druhá úplná `sync` téže konverzace | `bye invalid` | `sync_repeated` |
 | `sent_at_ms` klesá v proudu | `bye invalid` | `time_order` |
 | vědro rámců: 400 naráz, doplňuje se 100 za sekundu | `bye limit` | `rate` |
-| víc než 1024 proudů na konverzaci, kvóta textu (64 MiB konverzace, 256 MiB celkem) | neuloží, `bye storage` | `chat_store_failed` `quota` |
+| kvóta autora v konverzaci (128 proudů, 16 MiB textu, 65536 zpráv) nebo úložiště (256 MiB textu, 524288 zpráv) | neuloží, `bye storage` | `chat_store_failed` `quota` |
+| zpráva do mého aktuálního proudu | neuloží, `ack` s `have < received`, nový vlastní proud (nejvýš 1× za hodinu), relace běží | – |
+| `sync` jedné konverzace nad 8192 položek | `bye invalid` | `have_order` |
 | duplicita, díra | neuloží, `ack` s aktuálním `have`, relace běží | – |
 | zápis selhal | vrátit z paměti, bez `ack`, `bye storage` | `chat_store_failed` `io` |
 | nejstarší nezodpovězená zpráva > 60 s | `bye timeout` | `chat_session_closed` `timeout` |
 | chat vypnutý (příchozí relace) | místo `hello` pošle `bye disabled` | `chat_session_closed` `disabled` |
-| příchozí relace nad 16 naráz nebo služba nestartovala | relace se odmítne | `chat_session_refused` |
+| příchozí relace nad 16 naráz, třetí souběžná s týmž zařízením, nebo služba nestartovala | relace se odmítne | `chat_session_refused` |
 | protějšek není v seznamu, nebo je to toto zařízení | `bye invalid` | `not_member` |
 
 **Prodleva dalšího odchozího pokusu k zařízení P** (jen z výsledku vlastního pokusu a z `bye`):
 nedostupné, síť, vypršení nebo konec bez `bye` 5 s, pak dvojnásobek až 300 s; `Busy` 5 s; relay
 odmítl (`not_allowed`, …) 60 min; `bye disabled` 15 min; `bye storage` 5 min; `bye invalid`, `limit`,
-`version_incompatible` 60 min; `idle`, `duplicate`, `shutdown` prodlevu nezakládají. Vše se vynuluje,
-když P přejde offline → online.
+`version_incompatible` 60 min; `idle`, `duplicate`, `shutdown` prodlevu nezakládají. Skončila-li ale
+relace (i mou nečinností), když protějšek v ní odmítl proud nebo pro něj stále něco mám, další pokus
+čeká jako u sítě (5 s, dvojnásobek až 300 s) – jinak by se vytáčelo hned znovu. Relace bez zbytku
+prodlevu vynuluje; otevření relace samo ne. Vše se vynuluje, když P přejde offline → online.
 
 ## 9. JSON tvar rámce (C API, Python, vektory)
 
@@ -178,7 +193,8 @@ objektů. Příklad: `{"type":"bye","reason":"idle"}` ↔ rámec `0016a264747970
 ## 10. Úložiště historie (formát 1)
 
 ```
-<profil>/apssh.chat/                        zámek profilu drží jeden proces
+<profil>/apssh.chat.lock                    zámek: složku má otevřenou jediná služba (i v jednom procesu)
+<profil>/apssh.chat/                        jen pro uživatele (POSIX 0700)
   key                                       32 náhodných bajtů (hlavní klíč chatu)
   state                                     šifrovaný stav
   <conversation_id, 32 hex>/00000001.seg …  šifrované segmenty
@@ -192,7 +208,8 @@ objektů. Příklad: `{"type":"bye","reason":"idle"}` ↔ rámec `0016a264747970
 - **Segment:** `"APCH" ‖ 0x01 ‖ číslo (4 B BE) ‖ nonce (12 B) ‖ AES-256-GCM(klíč konverzace, nonce, aad, CBOR)`,
   `aad = "apssh-chat-segment/1" ‖ 0x00 ‖ conversation_id ‖ číslo`. CBOR je pole záznamů
   `{"record":"message","origin_device_id","stream","seq","sent_at_ms","received_at_ms","arrival","text"}`.
-  Segment má nejvýš 256 záznamů a 1 MiB textu; plný se už nepřepisuje. Zápis celého souboru je atomický.
+  Segment má nejvýš 64 záznamů a 64 KiB textu (starší větší segmenty se čtou dál); plný se už
+  nepřepisuje. Zápis celého souboru je atomický; dávka zapíše jen poslední, neúplný segment.
 - **Stav:** `"APCS" ‖ 0x01 ‖ nonce ‖ AES-256-GCM(klíč stavu, nonce, "apssh-chat-state/1", CBOR)`; CBOR nese
   vlastní proud, nastavení (`enabled`, `visibility`, `state`, `note`, `changed_at`), konverzace, přečtení
   a co mají protějšky. Co mají protějšky se zapisuje nejvýš jednou za sekundu – ztráta znamená jen
@@ -202,7 +219,14 @@ objektů. Příklad: `{"type":"bye","reason":"idle"}` ↔ rámec `0016a264747970
 - **Poškození:** chybná značka AEAD, chybný formát, nesouvislé seq nebo chybějící `key` / `state` při
   existujících datech = složka se přejmenuje na `apssh.chat.broken-…` a založí se nová (nový klíč, nový
   proud; nastavení se převezme, šlo-li přečíst). Historie se pak stáhne z ostatních zařízení.
-  `Io` a novější `format_version` jsou fatální: složka zůstane a chat je nedostupný.
+  Soubor nad mez (`state` 64 MiB, segment) je poškození, ne `Io`. Složky, které nejsou konverzací
+  ve stavu (cizí jméno nebo zbytek smazané konverzace), se ignorují a poškozením nejsou. `Io` (i chyba
+  zjištění, zda soubor existuje) a novější `format_version` jsou fatální: složka zůstane a chat je
+  nedostupný.
+- **Smazání konverzace** (`deleteConversation`, `apssh chat-delete`): stav přestane konverzaci znát
+  (atomický zápis), pak se smaže její složka; uvolní se kvóty. Konverzace s aktuálním protějškem nebo
+  Poznámky se hned založí znovu prázdné a zprávy autorů z aktuálního seznamu se při příští `sync` vrátí
+  z ostatních zařízení; zprávy odvolaných zařízení už ne.
 - **Obnova proudu:** nové úložiště vylosuje nový proud. Když protějšek ukáže, že od mého aktuálního proudu
   má víc, než mám já (vrácená stará záloha), vylosuje se hned nový proud. Zálohu `apssh.chat` proto
   nevracet – smazat ji a nechat historii stáhnout.

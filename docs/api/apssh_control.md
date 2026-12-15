@@ -154,7 +154,9 @@ jdou až po `SessionOpened`.
 `decrypt_failed` u zařízení mimo seznam tedy neznamená chybu knihovny, ale že relay (nebo
 útočník) spojil jiné dvojice, než ohlásil. Příchozí relaci od zařízení, které držený seznam
 nezná, odmítne už `ControlClient` (`incoming_session` se proti seznamu kontroluje) – k noze
-vůbec nedojde.
+vůbec nedojde. Zařízení s rolí `client` přijímá jen relace aplikací `chat` a `direct`
+(pomocník přímé cesty); ostatní odmítne samo (`incoming_session_refused` s důvodem `role_client`)
+bez ohledu na to, co relay pustí.
 
 Relace ověřuje vše sama (zákon 2): podpisy handshaku, verze protokolu, stav seznamu a členství
 protějšku v seznamu, který drží **po** výměně. Token se po vyzvednutí z paměti maže a do logu se

@@ -42,17 +42,18 @@ chatu v `apssh gui`. Stránka chatu v `gui` a kontakty mimo účet jsou další 
 
 | Metoda | Co dělá |
 |---|---|
-| `open(device, options)` | otevře úložiště `<profil>/apssh.chat`, pokud existuje (jinak nic nezakládá); poškozená složka se odloží stranou a ohlásí událostí `StorageFailed` |
+| `open(device, options)` | otevře úložiště `<profil>/apssh.chat`, pokud existuje (jinak nic nezakládá); poškozená složka se odloží stranou a ohlásí událostí `StorageFailed`. Jednu složku smí mít otevřenou jediná služba (zámek `<profil>/apssh.chat.lock`, jinak `Busy`). `Device` musí službu přežít; destruktor zavře a počká na volání z jiných vláken |
 | `start()` / `close()` | spustí plánovač / ukončí relace a vlákna |
 | `settings()` | `enabled`, `store_open`, `visibility`, vlastní přítomnost |
 | `setEnabled(bool)` | zapnutí založí složku (`Io` při chybě); vypnutí pošle `bye disabled` všem relacím |
 | `setVisibility(Hidden / Devices)`, `setPresence(state, note)` | přítomnost a její viditelnost pro ostatní zařízení |
-| `handleDeviceEvent(event)` | **aplikace volá jako první** pro každou událost `Device::waitEvents`; `true` = událost patřila chatu (příchozí relace `chat`, selhání vlastního `connect`) a dál se nezpracuje; ostatní (`connected`, `devices_changed`, …) jen probudí plánovač a vrací `false` |
+| `handleDeviceEvent(event)` | **aplikace volá jako první** pro každou událost `Device::waitEvents`; `true` = událost patřila chatu (příchozí relace `chat`, selhání `connect` s `application == "chat"`; selhání `connect` jiné aplikace ke stejnému zařízení patří aplikaci) a dál se nezpracuje; ostatní (`connected`, `devices_changed`, …) jen probudí plánovač a vrací `false` |
 | `accept(session_id)`, `wake()` | ruční přijetí relace / probuzení plánovače |
 | `conversations()` | Poznámky a konverzace zařízení: členové, jméno, archivace, počet zpráv, nepřečtené, poslední zpráva |
 | `history(id, limit, before)` | poslední zprávy (nejstarší první); u vlastních `delivered_to` a `recipients` |
 | `send(id, text)` | uloží zprávu (kontrola textu, kap. 6 protokolu) a pošle ji otevřeným relacím; plánovač vytočí ostatní |
 | `markRead(id)`, `setTyping(id, active)` | přečtení, „píše…“ |
+| `deleteConversation(id)` | smaže místní kopii konverzace a uvolní kvóty; otevřené relace skončí a začnou znovu. Zprávy autorů z aktuálního seznamu se znovu stáhnou z ostatních zařízení, zprávy odvolaných ne. Chyby `NotFound`, `Io`, `InvalidArgument` |
 | `peers()` | zařízení účtu: online, živá relace a cesta, přítomnost, počet nedoručených |
 | `waitEvents(timeout_ms)` | `MessageAdded`, `MessageDelivered`, `PresenceChanged`, `TypingChanged`, `PeerLinkChanged`, `ConversationChanged`, `StorageFailed`, `EventsDropped`; po `close()` zbytek fronty, pak `Io` |
 
@@ -70,7 +71,7 @@ chatu, který pak relaci přijme a odpoví `bye disabled`, takže volající ne�
 |---|---|
 | `InvalidArgument` | špatný text nebo poznámka, neznámá nebo archivovaná konverzace, chat vypnutý, složka neexistuje |
 | `Io` | zápis úložiště selhal (zpráva se neuložila), služba zavřená (`waitEvents`) |
-| `Busy` | kvóta úložiště (1024 proudů, 64 MiB konverzace, 256 MiB celkem) |
+| `Busy` | kvóta úložiště: autor v konverzaci 128 proudů / 16 MiB textu / 65536 zpráv; celé úložiště 256 MiB textu / 524288 zpráv. Místo uvolní `deleteConversation` |
 | `Unsupported` | úložiště je z novější knihovny (`format_version > 1`) |
 
 Text chyb nese cestu souboru, nikdy obsah zprávy.
@@ -101,7 +102,7 @@ for (;;) {
 | `test_apssh_chat` | rámce proti zlatým vektorům a chybové případy, úložiště (zápis, návrat po chybě, odložení stranou, klíče, kvóty), automat relace (sync, okno, odmítnutý proud, nečinnost, timeout, píše), služba nad dvěma zařízeními v paměti |
 | `test_apssh_chat_fixture_generated` | `generate_chat_fixture.py --check`: vektory odpovídají referenčnímu kodeku |
 | `test_apssh_python` → `test_chat.py` | živá zpráva a doručení, fronta pro offline zařízení, restart, smazané úložiště, Poznámky přes třetí zařízení, vypnutý chat, přítomnost, píše, háčky, asyncio, log bez obsahu |
-| `test_apssh_python` → `test_device.py` (`ProgramFlow`) | `apssh chat on/off`, doručení přes `listen`, nedoručeno = kód 5, `chat-history` |
+| `test_apssh_python` → `test_device.py` (`ProgramFlow`) | `apssh chat on/off`, doručení přes `listen`, nedoručeno = kód 5, `chat-history` (nový řádek v cizím textu je odsazený), `chat-delete` |
 
 ## Hooky
 
