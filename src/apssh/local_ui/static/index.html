@@ -66,6 +66,49 @@
         Account, system, apssh version, role and addresses are reported by the device or the relay.</p>
     </section>
 
+    <!-- CHAT (rozlozeni podle predlohy: nahore muj stav, vlevo seznam s pritomnosti, vpravo zalozky) -->
+    <section id="view_chat" class="chat-view" hidden>
+      <div class="chat-off" id="chat_off" hidden>
+        <h2 data-i18n="nav.chat">Chat</h2>
+        <p id="chat_off_text"></p>
+        <div class="actions"><button class="btn primary" type="button" id="chat_on_button" data-i18n="chat.turn_on">Turn chat on</button></div>
+      </div>
+      <div class="chat" id="chat_main" hidden>
+        <div class="chat-top">
+          <div class="chat-av" id="chat_avatar" aria-hidden="true"></div>
+          <div class="chat-me"><b id="chat_me_name"></b><span id="chat_me_sub"></span></div>
+          <label class="chat-sel"><span class="dot" id="chat_state_dot"></span>
+            <select id="chat_state" aria-label="My status" data-i18n-aria-label="chat.state_label">
+              <option value="available" data-i18n="chat.state.available">Available</option>
+              <option value="away" data-i18n="chat.state.away">Away</option>
+              <option value="busy" data-i18n="chat.state.busy">Do not disturb</option>
+              <option value="hidden" data-i18n="chat.state.hidden">Hidden</option>
+            </select></label>
+          <form class="chat-note" id="chat_note_form" autocomplete="off">
+            <input type="text" class="field" id="chat_note" spellcheck="false" placeholder="Status note" data-i18n-placeholder="chat.note_placeholder"
+              aria-label="Status note" data-i18n-aria-label="chat.note_placeholder">
+          </form>
+          <div class="chat-conn" id="chat_conn"></div>
+          <button class="btn" type="button" id="chat_off_button" data-i18n="chat.turn_off">Turn chat off</button>
+        </div>
+        <div class="chat-body">
+          <aside class="chat-roster" id="chat_roster" aria-label="Contacts" data-i18n-aria-label="chat.roster_label"></aside>
+          <section class="chat-conv" aria-label="Conversation" data-i18n-aria-label="chat.conversation_label">
+            <div class="chat-tabs" id="chat_tabs" role="tablist"></div>
+            <div class="chat-head" id="chat_head"></div>
+            <div class="chat-msgs" id="chat_msgs" role="log" aria-live="polite"></div>
+            <div class="chat-typing" id="chat_typing" aria-live="polite"></div>
+            <form class="chat-compose" id="chat_compose" autocomplete="off">
+              <textarea id="chat_text" rows="2" spellcheck="true" placeholder="Write a message… (Enter sends, Shift+Enter new line)"
+                data-i18n-placeholder="chat.compose_placeholder" aria-label="Message" data-i18n-aria-label="chat.message_label"></textarea>
+              <span class="chat-count" id="chat_count"></span>
+              <button class="btn primary" type="submit" id="chat_send" data-i18n="chat.send">Send</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </section>
+
     <!-- SPOJENI -->
     <section id="view_sessions" hidden>
       <div class="head"><h2 data-i18n="nav.sessions">Connections</h2>

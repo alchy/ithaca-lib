@@ -43,6 +43,7 @@
 #include <functional>
 #include <list>
 #include <map>
+#include <set>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -395,6 +396,11 @@ struct LocalService::Impl {
     // Chat: otevreny vzdy (i vypnuty: relace "chat" pak skonci bye disabled); nullptr = nejde otevrit.
     std::unique_ptr<chat::ChatService> chat;
     std::string                        chat_error;
+    std::thread                        chat_pump;   // udalosti chatu -> zmena snimku hned
+    // Pod `mutex`: revize konverzaci (roste s kazdou zpravou, dorucenim a zmenou; stranka podle ni
+    // znovu nacte historii otevrene zalozky) a kdo prave pise (konverzace hex -> zarizeni hex).
+    std::map<std::string, uint64_t>                 chat_revisions;
+    std::set<std::pair<std::string, std::string>>   chat_typing;
 #if defined(ITHACA_APSSH_WITH_SSH)
     std::unique_ptr<access::AccessService> access;
     // Vlastni pristupove heslo apssh; nullptr = hesla overuje testovaci overovac (jen testy).
@@ -505,32 +511,113 @@ struct LocalService::Impl {
             for (const device::Event& event : events) onEvent(event);
             const bool expired = expireIncoming();
             const bool moved = sampleTraffic();
-            const bool chatted = drainChat();
-            if (!events.empty() || expired || moved || chatted) changed();
+            if (!events.empty() || expired || moved) changed();
         }
     }
 
-    // Udalosti chatu: stranka zatim jen pocet neprectenych; odlozene uloziste jako radek v udalostech.
-    // true = snimek se zmenil.
-    bool drainChat() {
-        if (chat == nullptr) return false;
-        const Result<std::vector<chat::ChatEvent>> events = chat->waitEvents(0);
-        if (!events.ok() || events.value().empty()) return false;
-        for (const chat::ChatEvent& event : events.value()) {
-            const auto* failed = std::get_if<chat::StorageFailed>(&event);
-            if (failed == nullptr) continue;
+    // Vlakno udalosti chatu: kazda davka = novy snimek (zprava se na strance objevi hned). Text zprav
+    // se nikam nezapisuje; odlozene uloziste je radek v udalostech.
+    void pumpChat() {
+        while (!stopping.load()) {
+            const Result<std::vector<chat::ChatEvent>> events = chat->waitEvents(500);
+            if (!events.ok()) {
+                if (stopping.load()) return;
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                continue;
+            }
+            if (events.value().empty()) continue;
+            for (const chat::ChatEvent& event : events.value()) noteChat(event);
+            changed();
+        }
+    }
+
+    void noteChat(const chat::ChatEvent& event) {
+        if (const auto* failed = std::get_if<chat::StorageFailed>(&event)) {
             constexpr std::string_view kQuarantined = "quarantined: ";
             if (failed->detail.rfind(kQuarantined, 0) == 0) note("Chat store moved aside to " + failed->detail.substr(kQuarantined.size()));
             else note("chat_store_failed what=" + failed->what + " detail=" + failed->detail);
+            return;
         }
-        return true;
+        const std::lock_guard<std::mutex> lock(mutex);
+        if (const auto* added = std::get_if<chat::MessageAdded>(&event)) {
+            const std::string conversation = hexOf(added->message.conversation_id);
+            ++chat_revisions[conversation];
+            chat_typing.erase({conversation, hexOf(added->message.origin_device_id)});   // poslal: uz nepise
+        } else if (const auto* delivered = std::get_if<chat::MessageDelivered>(&event)) {
+            ++chat_revisions[hexOf(delivered->conversation_id)];
+        } else if (const auto* changed_conversation = std::get_if<chat::ConversationChanged>(&event)) {
+            ++chat_revisions[hexOf(changed_conversation->conversation_id)];
+        } else if (const auto* typing = std::get_if<chat::TypingChanged>(&event)) {
+            const std::pair<std::string, std::string> key{hexOf(typing->conversation_id), hexOf(typing->device_id)};
+            if (typing->active) chat_typing.insert(key);
+            else chat_typing.erase(key);
+        } else if (std::holds_alternative<chat::EventsDropped>(event)) {
+            for (auto& [conversation, revision] : chat_revisions) ++revision;   // neco chybi: vse znovu nacist
+        }
     }
 
+    // Stav chatu pro stranku. Texty od protejsku (jmena, poznamky) stranka vklada jen jako text;
+    // text zprav ve snimku neni (nacita ho akce chat/history).
     Json chatSnapshot() const {
         if (chat == nullptr) return Json{{"available", false}, {"enabled", false}, {"unread", 0}, {"error", chat_error}};
-        uint64_t unread = 0;
-        for (const chat::ConversationInfo& info : chat->conversations()) unread += info.unread;
-        return Json{{"available", true}, {"enabled", chat->settings().enabled}, {"unread", unread}, {"error", nullptr}};
+        const chat::ChatSettings settings = chat->settings();
+        const control::DeviceId  self = device.status().device_id;
+        uint64_t                 unread = 0;
+        Json                     conversations = Json::array();
+        std::map<std::string, uint64_t>               revisions;
+        std::set<std::pair<std::string, std::string>> typing;
+        {
+            const std::lock_guard<std::mutex> lock(mutex);
+            revisions = chat_revisions;
+            typing = chat_typing;
+        }
+        for (const chat::ConversationInfo& info : chat->conversations()) {
+            unread += info.unread;
+            const std::string id = hexOf(info.conversation_id);
+            std::string       peer;
+            for (const chat::DeviceId& member : info.members) {
+                if (member != self) peer = hexOf(member);
+            }
+            Json writing = Json::array();
+            for (const auto& [conversation, who] : typing) {
+                if (conversation == id) writing.push_back(who);
+            }
+            const auto revision = revisions.find(id);
+            conversations.push_back({{"conversation_id", id},
+                                     {"kind", chat::conversationKindName(info.kind)},
+                                     {"peer_device_id", peer},
+                                     {"title", info.title},
+                                     {"archived", info.archived},
+                                     {"message_count", info.message_count},
+                                     {"unread", info.unread},
+                                     {"last_at_ms", info.last.has_value() ? info.last->sent_at_ms : 0},
+                                     {"revision", revision == revisions.end() ? 0 : revision->second},
+                                     {"typing", std::move(writing)}});
+        }
+        Json peers = Json::array();
+        for (const chat::PeerInfo& peer : chat->peers()) {
+            peers.push_back({{"device_id", hexOf(peer.device_id)},
+                             {"name", peer.name},
+                             {"status_known", peer.status_known},
+                             {"online", peer.online},
+                             {"live", peer.live},
+                             {"path", peer.path},
+                             {"state", peer.state.has_value() ? chat::presenceStateName(*peer.state) : "unknown"},
+                             {"note", peer.note},
+                             {"pending", peer.pending}});
+        }
+        return Json{{"available", true},
+                    {"enabled", settings.enabled},
+                    {"unread", unread},
+                    {"error", nullptr},
+                    {"store_open", settings.store_open},
+                    {"visibility", chat::visibilityName(settings.visibility)},
+                    {"state", chat::presenceStateName(settings.state)},
+                    {"note", settings.note},
+                    {"max_text", chat::kMaxTextBytes},
+                    {"max_note", chat::kMaxNoteBytes},
+                    {"conversations", std::move(conversations)},
+                    {"peers", std::move(peers)}};
     }
 
     // Jednou za sekundu prida vzorek prenosu; true = graf se zmenil.
@@ -1324,6 +1411,143 @@ struct LocalService::Impl {
         return {200, dumpJson(snapshot())};
     }
 
+    // --- chat ---
+
+    static Json messageJson(const chat::HistoryEntry& entry) {
+        Json delivered = Json::array();
+        for (const chat::DeviceId& id : entry.delivered_to) delivered.push_back(hexOf(id));
+        const chat::StoredMessage& message = entry.message;
+        return {{"conversation_id", hexOf(message.conversation_id)},
+                {"origin_device_id", hexOf(message.origin_device_id)},
+                {"stream", hexOf(message.stream)},
+                {"seq", message.seq},
+                {"sent_at_ms", message.sent_at_ms},
+                {"arrival", message.arrival},
+                {"text", message.text},
+                {"own", entry.own},
+                {"delivered_to", std::move(delivered)},
+                {"recipients", entry.recipients}};
+    }
+
+    // Chyba knihovny chatu -> problem se stabilnim kodem (stranka ho preklada).
+    static Problem chatProblem(const Error& error) {
+        switch (error.code) {
+            case ErrorCode::NotFound: return problem(404, "unknown_conversation", "No such conversation.");
+            case ErrorCode::Busy: return problem(409, "chat_quota", "The chat store is full: " + error.message);
+            case ErrorCode::InvalidArgument: return problem(409, "chat_off", "The chat has never been turned on: " + error.message);
+            default: return problem(500, "chat_store", "The chat store failed: " + libraryText(error), Json{{"detail", error.message}});
+        }
+    }
+
+    LocalService::Reply data(const Json& value) { return {200, dumpJson(value)}; }
+
+    // Akce chat/*: presence (stav, poznamka, viditelnost), history (strankovani `before`), send, read,
+    // typing a delete. history, send a typing vraceji data, ne snimek. Text zpravy jde jen do knihovny
+    // a do odpovedi; do logu ani udalosti stranky nikdy.
+    LocalService::Reply chatAction(std::string_view name, const Json& body) {
+        if (chat == nullptr) return reply(problem(409, "chat_unavailable", "The chat is not available: " + chat_error));
+        if (name == "chat/presence") {
+            const auto state = body.find("state");
+            const auto note_value = body.find("note");
+            const auto visibility = body.find("visibility");
+            std::optional<chat::PresenceState> parsed_state;
+            if (state != body.end()) {
+                if (state->is_string()) parsed_state = chat::parsePresenceState(state->get_ref<const std::string&>());
+                if (!parsed_state.has_value()) return reply(invalidField("state"));
+            }
+            if (note_value != body.end() && !note_value->is_string()) return reply(invalidField("note"));
+            std::optional<chat::Visibility> parsed_visibility;
+            if (visibility != body.end()) {
+                if (visibility->is_string()) parsed_visibility = chat::parseVisibility(visibility->get_ref<const std::string&>());
+                if (!parsed_visibility.has_value()) return reply(invalidField("visibility"));
+            }
+            const chat::ChatSettings current = chat->settings();
+            if (parsed_state.has_value() || note_value != body.end()) {
+                const std::string note_text = note_value != body.end() ? note_value->get<std::string>() : current.note;
+                if (note_text.size() > chat::kMaxNoteBytes || !chat::isAllowedText(note_text, true))
+                    return reply(problem(400, "invalid_note", "The note is at most 128 bytes of text on one line.", Json{{"max", chat::kMaxNoteBytes}}));
+                const Status set = chat->setPresence(parsed_state.value_or(current.state), note_text);
+                if (!set.ok()) return reply(chatProblem(set));
+            }
+            if (parsed_visibility.has_value()) {
+                const Status set = chat->setVisibility(*parsed_visibility);
+                if (!set.ok()) return reply(chatProblem(set));
+            }
+            changed();
+            return reply(std::nullopt);
+        }
+        const auto id = hexField<16>(body, "conversation_id");
+        if (!id.has_value()) return reply(invalidHex("conversation_id"));
+        if (name == "chat/history") {
+            size_t     limit = 50;
+            const auto found = body.find("limit");
+            if (found != body.end()) {
+                if (!found->is_number_integer() || found->get<long long>() < 1 || found->get<long long>() > 200) return reply(invalidField("limit"));
+                limit = static_cast<size_t>(found->get<long long>());
+            }
+            std::optional<chat::MessagePosition> before;
+            const auto                           cursor = body.find("before");
+            if (cursor != body.end() && !cursor->is_null()) {
+                if (!cursor->is_object()) return reply(invalidField("before"));
+                const auto origin = hexField<32>(*cursor, "origin_device_id");
+                const auto stream = hexField<16>(*cursor, "stream");
+                const auto sent = cursor->find("sent_at_ms");
+                const auto seq = cursor->find("seq");
+                if (!origin.has_value() || !stream.has_value() || sent == cursor->end() || !sent->is_number_unsigned() || seq == cursor->end() ||
+                    !seq->is_number_unsigned())
+                    return reply(invalidField("before"));
+                chat::MessagePosition position;
+                position.sent_at_ms = sent->get<uint64_t>();
+                std::copy(origin->begin(), origin->end(), position.origin_device_id.begin());
+                std::copy(stream->begin(), stream->end(), position.stream.begin());
+                position.seq = seq->get<uint64_t>();
+                before = position;
+            }
+            // O jednu navic: stranka vi, jestli je jeste starsi historie.
+            const Result<std::vector<chat::HistoryEntry>> entries = chat->history(*id, limit + 1, before);
+            if (!entries.ok()) return reply(chatProblem(entries.error()));
+            const std::vector<chat::HistoryEntry>& all = entries.value();
+            const size_t start = all.size() > limit ? all.size() - limit : 0;
+            Json         messages = Json::array();
+            for (size_t i = start; i < all.size(); ++i) messages.push_back(messageJson(all[i]));
+            return data(Json{{"messages", std::move(messages)}, {"more", all.size() > limit}});
+        }
+        if (name == "chat/send") {
+            const auto text = body.find("text");
+            if (text == body.end() || !text->is_string()) return reply(invalidField("text"));
+            const Result<chat::StoredMessage> sent = chat->send(*id, text->get_ref<const std::string&>());
+            if (!sent.ok()) {
+                if (sent.error().code == ErrorCode::InvalidArgument && chat->settings().store_open)
+                    return reply(problem(400, "invalid_text", "The message must be 1 to 8192 bytes of text without control characters.",
+                                         Json{{"max", chat::kMaxTextBytes}}));
+                return reply(chatProblem(sent.error()));
+            }
+            chat::HistoryEntry entry;
+            entry.message = sent.value();
+            entry.own = true;
+            changed();
+            return data(Json{{"message", messageJson(entry)}});
+        }
+        if (name == "chat/typing") {
+            const auto active = body.find("active");
+            if (active == body.end() || !active->is_boolean()) return reply(invalidField("active"));
+            const Status set = chat->setTyping(*id, active->get<bool>());
+            if (!set.ok()) return reply(chatProblem(set));
+            return data(Json::object());
+        }
+        if (name == "chat/read" || name == "chat/delete") {
+            const Status done = name == "chat/read" ? chat->markRead(*id) : chat->deleteConversation(*id);
+            if (!done.ok()) return reply(chatProblem(done));
+            if (name == "chat/delete") {
+                const std::lock_guard<std::mutex> lock(mutex);
+                ++chat_revisions[hexOf(*id)];
+            }
+            changed();
+            return reply(std::nullopt);
+        }
+        return reply(problem(404, "unknown_action", "Unknown action."));
+    }
+
     static std::optional<std::string> textField(const Json& body, const char* key, size_t limit) {
         const auto found = body.find(key);
         if (found == body.end() || !found->is_string()) return std::nullopt;
@@ -1355,13 +1579,14 @@ struct LocalService::Impl {
     static Problem invalidCode() { return problem(400, "invalid_code", "The authenticator code is digits (usually 6)."); }
 
     LocalService::Reply action(std::string_view name, std::string_view text) {
-        static const std::array<std::string_view, 26> kActions = {
+        static const std::array<std::string_view, 32> kActions = {
             "connect",          "disconnect",       "settings",        "register",         "register/code",
             "register/cancel",  "device-add",       "device-add/code", "device-add/confirm-pairing",
             "device-add/discard", "outcome/dismiss", "requests/approve", "requests/reject", "devices/rename",
             "devices/revoke",   "devices/test",     "incoming/accept", "incoming/reject",  "sessions/close",
             "devices/end-access", "access/allow",    "access/revoke",   "account/reset",    "service-key/forget",
-            "access/password",  "chat/settings"};
+            "access/password",  "chat/settings",   "chat/presence",   "chat/history",     "chat/send",
+            "chat/read",        "chat/typing",     "chat/delete"};
         if (name != "exec" && std::find(kActions.begin(), kActions.end(), name) == kActions.end()) {
             return reply(problem(404, "unknown_action", "Unknown action."));
         }
@@ -1370,12 +1595,13 @@ struct LocalService::Impl {
         if (!body.is_object()) return reply(problem(400, "not_object", "The body must be a JSON object."));
 
         if (name == "exec") return execAction(body);
+        if (name.rfind("chat/", 0) == 0 && name != "chat/settings") return chatAction(name, body);
         if (name == "chat/settings") {
             const auto enabled = body.find("enabled");
             if (enabled == body.end() || !enabled->is_boolean()) return reply(problem(400, "invalid_enabled", "The field enabled must be true or false."));
             if (chat == nullptr) return reply(problem(409, "chat_unavailable", "The chat is not available: " + chat_error));
             const Status set = chat->setEnabled(enabled->get<bool>());
-            if (!set.ok()) return reply(problem(500, "chat_store", "The chat store cannot be changed: " + libraryText(set)));
+            if (!set.ok()) return reply(problem(500, "chat_store", "The chat store cannot be changed: " + libraryText(set), Json{{"detail", set.message}}));
             changed();
             return reply(std::nullopt);
         }
@@ -1598,7 +1824,10 @@ void LocalService::setOnChange(std::function<void()> on_change) {
 void LocalService::start(bool connect) {
     if (impl_->started.exchange(true)) return;
     Impl* const raw = impl_.get();
-    if (raw->chat != nullptr) raw->chat->start();
+    if (raw->chat != nullptr) {
+        raw->chat->start();
+        raw->chat_pump = std::thread([raw] { raw->pumpChat(); });
+    }
     raw->pump = std::thread([raw] { raw->pumpEvents(); });
     raw->routes->start();
     if (connect && !raw->device.status().settings.relay.empty()) {
@@ -1626,6 +1855,7 @@ void LocalService::close() {
         if (worker->thread.joinable()) worker->thread.join();
     }
     if (impl.pump.joinable()) impl.pump.join();
+    if (impl.chat_pump.joinable()) impl.chat_pump.join();
     if (impl.chat != nullptr) impl.chat->close();   // pred koncem zarizeni (cerpadlo uz chatu nic nepreda)
 #if defined(ITHACA_APSSH_WITH_SSH)
     if (impl.access != nullptr) {

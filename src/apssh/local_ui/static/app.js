@@ -48,6 +48,77 @@ const TEXTS = {
     "nav.incoming": "Incoming",
     "nav.service": "Service",
     "nav.settings": "Settings",
+    "nav.chat": "Chat",
+    "chat.turn_on": "Turn chat on",
+    "chat.turn_off": "Turn chat off",
+    "chat.off_text": "Chat between the devices of your account is off. Messages go straight from device to device, encrypted end to end; the relay sees only ciphertext. History is stored encrypted on this computer.",
+    "chat.unavailable": "Chat is not available: {detail}",
+    "chat.no_account": "Chat needs an account: create one or add this device to an existing account in Devices.",
+    "chat.state_label": "My status",
+    "chat.state.available": "Available",
+    "chat.state.away": "Away",
+    "chat.state.busy": "Do not disturb",
+    "chat.state.hidden": "Hidden",
+    "chat.state.unknown": "status unknown",
+    "chat.note_placeholder": "Status note",
+    "chat.note_too_long": "The note is too long (at most {max} bytes).",
+    "chat.this_device": "this device",
+    "chat.relay_connected": "{relay} · connected",
+    "chat.relay_disconnected": "{relay} · not connected",
+    "chat.no_relay": "no relay set",
+    "chat.visible": "Chat on · visibility: my devices",
+    "chat.hidden_visibility": "Chat on · hidden",
+    "chat.roster_label": "Contacts",
+    "chat.conversation_label": "Conversation",
+    "chat.notes": "Notes",
+    "chat.notes_sub": "all my devices",
+    "chat.my_devices": "My devices",
+    "chat.earlier": "Earlier devices",
+    "chat.earlier_sub": "no longer in the account",
+    "chat.friends": "Friends",
+    "chat.friends_later": "Contacts of other accounts – later",
+    "chat.legend": "Green available · yellow away · red do not disturb · ring online without status · grey offline",
+    "chat.offline": "offline",
+    "chat.online_unknown": "online · status unknown",
+    "chat.typing_short": "typing…",
+    "chat.typing": "{name} is typing…",
+    "chat.waiting_badge": "waiting {count}",
+    "chat.unread_badge": "{count} unread",
+    "chat.no_devices": "No other device in the account yet.",
+    "chat.pick": "Pick a conversation on the left.",
+    "chat.close_tab": "Close the tab",
+    "chat.path_direct": "direct path",
+    "chat.path_relay": "through the relay",
+    "chat.not_connected": "no session",
+    "chat.fingerprint": "fingerprint {value}",
+    "chat.encrypted": "encrypted between devices",
+    "chat.delete": "Delete history…",
+    "chat.delete_title": "Delete the history of “{name}”?",
+    "chat.delete_text": "The local copy of the conversation is deleted from this computer. Messages of devices in the account come back from your other devices; messages of removed devices do not.",
+    "chat.delete_ok": "Delete",
+    "chat.older": "Show older messages",
+    "chat.loading": "Loading…",
+    "chat.empty": "No messages yet.",
+    "chat.today": "Today",
+    "chat.yesterday": "Yesterday",
+    "chat.from": "from {name}",
+    "chat.me": "me",
+    "chat.delivered": "delivered",
+    "chat.pending": "waiting for delivery",
+    "chat.delivered_of": "delivered to {count} of {total}",
+    "chat.only_here": "only on this device",
+    "chat.compose_placeholder": "Write a message… (Enter sends, Shift+Enter new line)",
+    "chat.message_label": "Message",
+    "chat.send": "Send",
+    "chat.count": "{bytes} / {max} B",
+    "chat.archived": "This device is no longer in the account; you can read and delete the history.",
+    "err.unknown_conversation": "The conversation does not exist (any more).",
+    "err.chat_quota": "The chat store is full. Delete the history of a conversation to free space.",
+    "err.chat_off": "Chat has never been turned on on this device.",
+    "err.chat_unavailable": "Chat is not available on this device.",
+    "err.chat_store": "The chat store failed: {detail}",
+    "err.invalid_text": "The message must be 1 to {max} bytes of text without control characters.",
+    "err.invalid_note": "The note is at most {max} bytes of text on one line.",
 
     "app.test": "connection test (echo)",
     "app.access": "commands (SSH)",
@@ -493,6 +564,77 @@ const TEXTS = {
     "nav.incoming": "Příchozí",
     "nav.service": "Služba",
     "nav.settings": "Nastavení",
+    "nav.chat": "Chat",
+    "chat.turn_on": "Zapnout chat",
+    "chat.turn_off": "Vypnout chat",
+    "chat.off_text": "Chat mezi zařízeními tvého účtu je vypnutý. Zprávy jdou přímo ze zařízení na zařízení, šifrované od konce ke konci; relay vidí jen šifrovaná data. Historie se ukládá šifrovaně na tomto počítači.",
+    "chat.unavailable": "Chat není k dispozici: {detail}",
+    "chat.no_account": "Chat potřebuje účet: založ ho nebo přidej toto zařízení do existujícího účtu v Zařízeních.",
+    "chat.state_label": "Můj stav",
+    "chat.state.available": "Dostupný",
+    "chat.state.away": "Pryč",
+    "chat.state.busy": "Nerušit",
+    "chat.state.hidden": "Skrytý",
+    "chat.state.unknown": "stav neznámý",
+    "chat.note_placeholder": "Poznámka ke stavu",
+    "chat.note_too_long": "Poznámka je moc dlouhá (nejvýš {max} B).",
+    "chat.this_device": "toto zařízení",
+    "chat.relay_connected": "{relay} · připojeno",
+    "chat.relay_disconnected": "{relay} · nepřipojeno",
+    "chat.no_relay": "relay není nastavený",
+    "chat.visible": "Chat zapnutý · viditelnost: má zařízení",
+    "chat.hidden_visibility": "Chat zapnutý · skrytý",
+    "chat.roster_label": "Kontakty",
+    "chat.conversation_label": "Konverzace",
+    "chat.notes": "Poznámky",
+    "chat.notes_sub": "všechna má zařízení",
+    "chat.my_devices": "Moje zařízení",
+    "chat.earlier": "Dřívější zařízení",
+    "chat.earlier_sub": "už nejsou v účtu",
+    "chat.friends": "Přátelé",
+    "chat.friends_later": "Kontakty jiných účtů – později",
+    "chat.legend": "Zelená dostupný · žlutá pryč · červená nerušit · kroužek online bez stavu · šedá offline",
+    "chat.offline": "offline",
+    "chat.online_unknown": "online · stav neznámý",
+    "chat.typing_short": "píše…",
+    "chat.typing": "{name} píše…",
+    "chat.waiting_badge": "čeká {count}",
+    "chat.unread_badge": "{count} nepřečtených",
+    "chat.no_devices": "V účtu zatím není jiné zařízení.",
+    "chat.pick": "Vyber konverzaci vlevo.",
+    "chat.close_tab": "Zavřít záložku",
+    "chat.path_direct": "přímá cesta",
+    "chat.path_relay": "přes relay",
+    "chat.not_connected": "bez relace",
+    "chat.fingerprint": "otisk {value}",
+    "chat.encrypted": "šifrováno mezi zařízeními",
+    "chat.delete": "Smazat historii…",
+    "chat.delete_title": "Smazat historii „{name}“?",
+    "chat.delete_text": "Místní kopie konverzace se z tohoto počítače smaže. Zprávy zařízení v účtu se vrátí z tvých ostatních zařízení, zprávy odebraných zařízení ne.",
+    "chat.delete_ok": "Smazat",
+    "chat.older": "Zobrazit starší zprávy",
+    "chat.loading": "Načítám…",
+    "chat.empty": "Zatím žádné zprávy.",
+    "chat.today": "Dnes",
+    "chat.yesterday": "Včera",
+    "chat.from": "z {name}",
+    "chat.me": "já",
+    "chat.delivered": "doručeno",
+    "chat.pending": "čeká na doručení",
+    "chat.delivered_of": "doručeno na {count} z {total}",
+    "chat.only_here": "jen na tomto zařízení",
+    "chat.compose_placeholder": "Napiš zprávu… (Enter odešle, Shift+Enter nový řádek)",
+    "chat.message_label": "Zpráva",
+    "chat.send": "Odeslat",
+    "chat.count": "{bytes} / {max} B",
+    "chat.archived": "Toto zařízení už v účtu není; historii můžeš číst a smazat.",
+    "err.unknown_conversation": "Konverzace neexistuje (už ne).",
+    "err.chat_quota": "Úložiště chatu je plné. Smaž historii některé konverzace, uvolní se místo.",
+    "err.chat_off": "Chat na tomto zařízení nebyl nikdy zapnutý.",
+    "err.chat_unavailable": "Chat na tomto zařízení není k dispozici.",
+    "err.chat_store": "Úložiště chatu selhalo: {detail}",
+    "err.invalid_text": "Zpráva musí mít 1 až {max} B textu bez řídicích znaků.",
+    "err.invalid_note": "Poznámka má nejvýš {max} B textu na jednom řádku.",
 
     "app.test": "zkouška spojení (ozvěna)",
     "app.access": "příkazy (SSH)",
@@ -1120,6 +1262,22 @@ const backend = {
     return data;
   },
 
+  // Akce, ktera vraci data (chat/history, chat/send, chat/typing), ne snimek stavu.
+  async query(name, body = {}) {
+    let response;
+    try {
+      response = await fetch("/api/" + name, { method: "POST", headers: this.headers(true), body: JSON.stringify(body),
+                                               cache: "no-store", credentials: "omit" });
+    } catch (error) {
+      throw new ServiceFailure({ key: "gate.no_response" });
+    }
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) gate("gate.token_mismatch");
+    if (data.error === "login_required") login_gate();
+    if (!response.ok) throw new ServiceFailure(failure_info(data, response.status));
+    return data;
+  },
+
   // Prikaz na jinem zarizeni: vraci vysledek prikazu (ne snimek stavu). Heslo (smi chybet) jde jen
   // v tele tohoto jednoho pozadavku; nikam se neuklada a v chybe se nevraci.
   async exec(device_id, command, password) {
@@ -1215,6 +1373,7 @@ const backend = {
 
 const views = [
   { id: "devices",  title: "nav.devices",  roles: ["client", "both", "server"] },
+  { id: "chat",     title: "nav.chat",     roles: ["client", "both", "server"], count: () => (S().chat && S().chat.unread) || 0 },
   { id: "sessions", title: "nav.sessions", roles: ["client", "both"], count: () => outgoing_sessions().length },
   { id: "map",      title: "nav.map",      roles: ["client", "both", "server"] },
   { id: "files",    title: "nav.files",    roles: ["client", "both"] },
@@ -2020,9 +2179,489 @@ function render() {
   render_header(); render_banner(); render_onboarding(); render_devices(); render_sessions(); render_incoming(); render_service();
   render_access();
   render_nav(); show(current_view);
+  render_chat();
   if ($("account_dialog").open) render_account();
   else if (S().status.pending !== "none" && account_phase_shown === "") open_account(account_mode);
   render_requests();
+}
+
+// --- chat ---
+// Text zprav, poznamky a jmena zarizeni jsou data od protejsku: do stranky jdou jen jako text
+// (textContent v <bdi dir="auto">), odkazy se neklikaji a nic se nenacita ze site. Historie se nacita
+// akci chat/history po strankach; revize konverzace ve snimku rika, kdy otevrenou zalozku nacist znovu.
+
+const CHAT_PAGE = 50;
+const chat_ui = {
+  tabs: [],              // otevrene zalozky (conversation_id), zavreni nic nemaze
+  active: "",            // aktivni zalozka
+  cache: new Map(),      // conversation_id -> {messages, more, revision, loaded, loading, again, version}
+  drafts: new Map(),     // rozepsany text podle konverzace
+  drawn: "",             // co je prave vykreslene ve zpravach (zalozka, verze, jazyk)
+  typing_at: 0,          // kdy jsme naposled hlasili "pise"
+  typing_in: "",         // ve ktere konverzaci
+  reading: new Set(),    // probihajici chat/read
+  sending: false
+};
+const utf8_size = (text) => new TextEncoder().encode(text).length;
+const chat_state = () => (S() && S().chat) || { available: false, enabled: false };
+const chat_conversations = () => chat_state().conversations || [];
+const chat_peers = () => chat_state().peers || [];
+const conversation_of = (id) => chat_conversations().find((entry) => entry.conversation_id === id);
+const peer_of = (device_id) => chat_peers().find((peer) => peer.device_id === device_id);
+const device_of = (device_id) => (S().devices || []).find((device) => device.device_id === device_id);
+const bdi = (text, className = "") => element("bdi", { dir: "auto", textContent: text, className });
+
+function device_name(device_id) {
+  const device = device_of(device_id);
+  const peer = peer_of(device_id);
+  return (device && device.name) || (peer && peer.name) || short_id(device_id);
+}
+
+function conversation_title(conversation) {
+  if (!conversation) return "";
+  if (conversation.kind === "self") return t("chat.notes");
+  return conversation.title || device_name(conversation.peer_device_id);
+}
+
+function chat_entry(id) {
+  if (!chat_ui.cache.has(id)) chat_ui.cache.set(id, { messages: [], more: false, revision: -1, loaded: false, loading: false, again: false, version: 0 });
+  return chat_ui.cache.get(id);
+}
+
+// Tecka: dostupny / pryc / nerusit / online bez stavu (kruzek) / offline.
+function presence_class(peer) {
+  if (!peer || !peer.online) return "p-off";
+  if (peer.state === "available") return "p-ok";
+  if (peer.state === "away") return "p-away";
+  if (peer.state === "busy") return "p-busy";
+  return "p-unk";
+}
+
+function presence_text(peer) {
+  if (!peer || !peer.online) return t("chat.offline");
+  if (!["available", "away", "busy"].includes(peer.state)) return t("chat.online_unknown");
+  return t("chat.state." + peer.state);
+}
+
+const message_key = (m) => m.origin_device_id + ":" + m.stream + ":" + m.seq;
+const text_order = (a, b) => (a < b ? -1 : (a > b ? 1 : 0));
+const message_order = (a, b) => (a.sent_at_ms - b.sent_at_ms) || text_order(a.origin_device_id, b.origin_device_id) ||
+  text_order(a.stream, b.stream) || (a.seq - b.seq);
+
+function merge_messages(entry, messages) {
+  const known = new Map(entry.messages.map((m) => [message_key(m), m]));
+  for (const m of messages) known.set(message_key(m), m);
+  entry.messages = [...known.values()].sort(message_order);
+  entry.version += 1;
+}
+
+// Nacte posledni zpravy (obnovi i stav doruceni nactenych) nebo starsi stranku.
+async function load_history(id, older) {
+  const entry = chat_entry(id);
+  if (entry.loading) { if (!older) entry.again = true; return; }
+  entry.loading = true;
+  const revision = (conversation_of(id) || {}).revision;
+  const body = { conversation_id: id };
+  if (older && entry.messages.length) {
+    const first = entry.messages[0];
+    body.before = { sent_at_ms: first.sent_at_ms, origin_device_id: first.origin_device_id, stream: first.stream, seq: first.seq };
+    body.limit = CHAT_PAGE;
+  } else {
+    body.limit = Math.min(200, Math.max(CHAT_PAGE, entry.messages.length));
+  }
+  try {
+    const data = await backend.query("chat/history", body);
+    merge_messages(entry, data.messages || []);
+    if (older || entry.messages.length <= body.limit) entry.more = !!data.more;
+    if (!older) entry.revision = revision;
+    entry.loaded = true;
+  } catch (error) {
+    entry.revision = revision;          // stejna chyba se neopakuje do dalsi zmeny
+    local_error = error.info || { key: "err.unknown" };
+    render_banner();
+  }
+  entry.loading = false;
+  if (entry.again) {
+    entry.again = false;
+    load_history(id, false);
+  }
+  if (id === chat_ui.active) render_messages();
+}
+
+function open_chat(id) {
+  if (!chat_ui.tabs.includes(id)) chat_ui.tabs.push(id);
+  switch_tab(id);
+}
+
+function switch_tab(id) {
+  if (chat_ui.active) chat_ui.drafts.set(chat_ui.active, $("chat_text").value);
+  stop_typing();
+  chat_ui.active = id;
+  $("chat_text").value = chat_ui.drafts.get(id) || "";
+  render_chat();
+  $("chat_text").focus();
+}
+
+function close_tab(id) {
+  const index = chat_ui.tabs.indexOf(id);
+  if (index < 0) return;
+  chat_ui.tabs.splice(index, 1);
+  if (chat_ui.active === id) {
+    chat_ui.drafts.set(id, $("chat_text").value);
+    stop_typing();
+    chat_ui.active = chat_ui.tabs[Math.min(index, chat_ui.tabs.length - 1)] || "";
+    $("chat_text").value = chat_ui.drafts.get(chat_ui.active) || "";
+  }
+  render_chat();
+}
+
+function render_chat() {
+  if (!S()) return;
+  const chat = chat_state();
+  const ready = chat.available && chat.enabled;
+  $("chat_off").hidden = ready;
+  $("chat_main").hidden = !ready;
+  if (!ready) {
+    let text = t("chat.off_text");
+    if (!chat.available) text = t("chat.unavailable", { detail: chat.error || "" });
+    else if (S().status.registration !== "registered") text += " " + t("chat.no_account");
+    $("chat_off_text").textContent = text;
+    $("chat_on_button").hidden = !chat.available;
+    return;
+  }
+  render_chat_top();
+  if (current_view !== "chat") return;
+  render_roster();
+  chat_ui.tabs = chat_ui.tabs.filter((id) => conversation_of(id));
+  if (chat_ui.active && !conversation_of(chat_ui.active)) chat_ui.active = chat_ui.tabs[0] || "";
+  render_tabs();
+  const conversation = conversation_of(chat_ui.active);
+  render_chat_head(conversation);
+  render_typing(conversation);
+  if (conversation) {
+    const entry = chat_entry(conversation.conversation_id);
+    if (entry.revision !== conversation.revision && !entry.loading) load_history(conversation.conversation_id, false);
+    if (conversation.unread && document.visibilityState === "visible" && !chat_ui.reading.has(conversation.conversation_id)) {
+      const id = conversation.conversation_id;
+      chat_ui.reading.add(id);
+      backend.call("chat/read", { conversation_id: id }).catch(() => {}).finally(() => chat_ui.reading.delete(id));
+    }
+  }
+  render_messages();
+  render_compose();
+}
+
+function render_chat_top() {
+  const chat = chat_state();
+  const status = S().status;
+  const name = status.settings.name || t("chat.this_device");
+  $("chat_avatar").textContent = [...name.replace(/[^\p{L}\p{N}]/gu, "")].slice(0, 2).join("").toUpperCase() || "?";
+  $("chat_me_name").textContent = name;
+  $("chat_me_sub").textContent = t("chat.this_device");
+  const select = $("chat_state");
+  const value = chat.visibility === "hidden" ? "hidden" : chat.state;
+  if (document.activeElement !== select) select.value = value;
+  $("chat_state_dot").className = "dot " + (value === "hidden" ? "p-off" : presence_class({ online: true, state: value }));
+  const note = $("chat_note");
+  if (document.activeElement !== note) note.value = chat.note || "";
+  const relay = status.settings.relay;
+  const conn = $("chat_conn");
+  conn.replaceChildren(
+    relay ? element("b", { textContent: t(status.connected ? "chat.relay_connected" : "chat.relay_disconnected", { relay }) })
+          : element("b", { textContent: t("chat.no_relay") }),
+    element("br"),
+    t(chat.visibility === "hidden" ? "chat.hidden_visibility" : "chat.visible"));
+}
+
+function roster_item(conversation, dot, name, sub, badges, extra) {
+  const item = element("button", { type: "button", className: "chat-item" + (extra ? " " + extra : "") });
+  item.append(element("span", { className: "dot " + dot }),
+              element("span", { className: "who" }, [bdi(name, "name"), element("span", { className: "sub" }, sub)]));
+  for (const badge of badges) item.append(badge);
+  if (conversation) {
+    if (conversation.conversation_id === chat_ui.active) item.setAttribute("aria-current", "true");
+    item.addEventListener("click", () => open_chat(conversation.conversation_id));
+  } else {
+    item.disabled = true;
+  }
+  return item;
+}
+
+function unread_badge(conversation) {
+  if (!conversation || !conversation.unread) return [];
+  return [element("span", { className: "badge", textContent: String(conversation.unread),
+                            title: t("chat.unread_badge", { count: conversation.unread }) })];
+}
+
+function render_roster() {
+  const nodes = [];
+  const group = (label, count) => element("div", { className: "chat-group" },
+    [element("span", { textContent: label }), element("span", { textContent: count === undefined ? "" : String(count) })]);
+  const notes = chat_conversations().find((entry) => entry.kind === "self");
+  if (notes) {
+    nodes.push(group(t("chat.notes")));
+    nodes.push(roster_item(notes, "p-notes", t("chat.notes"), [t("chat.notes_sub")], unread_badge(notes)));
+  }
+  const peers = chat_peers();
+  nodes.push(group(t("chat.my_devices"), peers.length));
+  if (!peers.length) nodes.push(element("p", { className: "chat-hint", textContent: t("chat.no_devices") }));
+  for (const peer of peers) {
+    const conversation = chat_conversations().find((entry) => entry.kind === "device" && entry.peer_device_id === peer.device_id);
+    const sub = [];
+    if (conversation && conversation.typing.includes(peer.device_id)) {
+      sub.push(element("span", { className: "typing", textContent: t("chat.typing_short") }));
+    } else {
+      sub.push(presence_text(peer));
+      if (peer.online && peer.note) sub.push(" – ", bdi(peer.note));
+    }
+    const badges = unread_badge(conversation);
+    if (peer.pending) badges.push(element("span", { className: "badge wait", textContent: t("chat.waiting_badge", { count: peer.pending }) }));
+    nodes.push(roster_item(conversation, presence_class(peer), device_name(peer.device_id), sub, badges));
+  }
+  const earlier = chat_conversations().filter((entry) => entry.kind === "device" && !peer_of(entry.peer_device_id));
+  if (earlier.length) {
+    nodes.push(group(t("chat.earlier"), earlier.length));
+    for (const entry of earlier) nodes.push(roster_item(entry, "p-off", conversation_title(entry), [t("chat.earlier_sub")], unread_badge(entry), "dim"));
+  }
+  nodes.push(group(t("chat.friends")));
+  nodes.push(roster_item(null, "p-off", t("chat.friends_later"), [], [], "dim"));
+  nodes.push(element("p", { className: "chat-legend", textContent: t("chat.legend") }));
+  $("chat_roster").replaceChildren(...nodes);
+}
+
+function conversation_dot(conversation) {
+  if (conversation.kind === "self") return "p-notes";
+  return presence_class(peer_of(conversation.peer_device_id));
+}
+
+function render_tabs() {
+  const nodes = chat_ui.tabs.map((id) => {
+    const conversation = conversation_of(id);
+    const tab = element("div", { className: "chat-tab" });
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", String(id === chat_ui.active));
+    const label = element("button", { type: "button", className: "label" },
+      [element("span", { className: "dot " + conversation_dot(conversation) }), bdi(conversation_title(conversation))]);
+    if (conversation.unread && id !== chat_ui.active) label.append(element("span", { className: "badge", textContent: String(conversation.unread) }));
+    label.addEventListener("click", () => switch_tab(id));
+    const close = element("button", { type: "button", className: "x", textContent: "×", title: t("chat.close_tab") });
+    close.setAttribute("aria-label", t("chat.close_tab"));
+    close.addEventListener("click", () => close_tab(id));
+    tab.append(label, close);
+    return tab;
+  });
+  $("chat_tabs").replaceChildren(...nodes);
+}
+
+function lock_icon() {
+  return svg("svg", { width: "12", height: "14", viewBox: "0 0 12 14", "aria-hidden": "true" }, [
+    svg("rect", { x: "1", y: "6", width: "10", height: "7", rx: "1.5", fill: "currentColor" }),
+    svg("path", { d: "M3 6V4a3 3 0 0 1 6 0v2", stroke: "currentColor", "stroke-width": "1.6", fill: "none" })]);
+}
+
+function render_chat_head(conversation) {
+  const head = $("chat_head");
+  if (!conversation) { head.replaceChildren(); head.hidden = true; return; }
+  head.hidden = false;
+  const nodes = [element("span", { className: "dot " + conversation_dot(conversation) }), bdi(conversation_title(conversation), "title")];
+  const meta = element("span", { className: "meta" });
+  if (conversation.kind === "self") {
+    meta.append(t("chat.notes_sub"));
+  } else {
+    const peer = peer_of(conversation.peer_device_id);
+    meta.append(presence_text(peer));
+    if (peer && peer.online && peer.note) meta.append(" – ", bdi(peer.note));
+    meta.append(" · " + (peer && peer.live ? t((peer.path || "").startsWith("direct") ? "chat.path_direct" : "chat.path_relay") : t("chat.not_connected")));
+    const id = conversation.peer_device_id.toUpperCase();
+    meta.append(" · " + t("chat.fingerprint", { value: id.slice(0, 4) + "…" + id.slice(-4) }));
+  }
+  nodes.push(meta);
+  nodes.push(element("span", { className: "e2e" }, [lock_icon(), t("chat.encrypted")]));
+  const remove = element("button", { type: "button", className: "btn danger", textContent: t("chat.delete") });
+  remove.addEventListener("click", () => {
+    const id = conversation.conversation_id;
+    ask(["chat.delete_title", { name: conversation_title(conversation) }], "chat.delete_text", "chat.delete_ok", async () => {
+      if (await act("chat/delete", { conversation_id: id })) {
+        chat_ui.cache.delete(id);
+        chat_ui.drawn = "";
+        render_chat();
+      }
+    });
+  });
+  nodes.push(remove);
+  if (conversation.kind === "device" && !peer_of(conversation.peer_device_id))
+    nodes.push(element("span", { className: "archived", textContent: t("chat.archived") }));
+  head.replaceChildren(...nodes);
+}
+
+function render_typing(conversation) {
+  const self_id = S().status.device_id;
+  const names = conversation ? conversation.typing.filter((id) => id !== self_id).map(device_name) : [];
+  $("chat_typing").textContent = names.length ? t("chat.typing", { name: names.join(", ") }) : "";
+}
+
+function day_text(ms) {
+  const date = new Date(ms);
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return t("chat.today");
+  if (date.toDateString() === yesterday.toDateString()) return t("chat.yesterday");
+  return date.toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
+}
+
+function delivery_node(conversation, m) {
+  const ok = element("span", { className: "ok", textContent: "✓✓", title: t("chat.delivered") });
+  const waiting = (text) => element("span", { className: "wait", textContent: "· " + text });
+  if (conversation.kind === "device") return m.delivered_to.includes(conversation.peer_device_id) ? ok : waiting(t("chat.pending"));
+  if (!m.recipients) return waiting(t("chat.only_here"));
+  if (m.delivered_to.length >= m.recipients) return ok;
+  return waiting(t("chat.delivered_of", { count: m.delivered_to.length, total: m.recipients }));
+}
+
+function message_node(conversation, m) {
+  const node = element("div", { className: "msg " + (m.own ? "out" : "in") });
+  if (conversation.kind === "self" && !m.own) node.append(element("span", { className: "author", textContent: t("chat.from", { name: device_name(m.origin_device_id) }) }));
+  node.append(bdi(m.text, "text"));
+  const meta = element("span", { className: "t", textContent: time_text(m.sent_at_ms) });
+  if (m.own) meta.append(" ", delivery_node(conversation, m));
+  node.append(meta);
+  return node;
+}
+
+function render_messages() {
+  const box = $("chat_msgs");
+  const conversation = conversation_of(chat_ui.active);
+  if (!conversation) {
+    chat_ui.drawn = "";
+    box.replaceChildren(element("div", { className: "chat-empty", textContent: t("chat.pick") }));
+    return;
+  }
+  const entry = chat_entry(conversation.conversation_id);
+  const drawn = [conversation.conversation_id, entry.version, entry.loaded, entry.more, language, chat_peers().length, (S().devices || []).length].join("|");
+  if (drawn === chat_ui.drawn && !entry.stick) return;      // beze zmeny: neprekreslit (vyber textu zustane)
+  chat_ui.drawn = drawn;
+  const near_bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const old_height = box.scrollHeight;
+  const old_top = box.scrollTop;
+  const nodes = [];
+  if (entry.more) {
+    const older = element("button", { type: "button", className: "btn chat-older", textContent: t("chat.older") });
+    older.addEventListener("click", () => { entry.keep = true; load_history(conversation.conversation_id, true); });
+    nodes.push(older);
+  }
+  if (!entry.loaded) nodes.push(element("div", { className: "chat-empty", textContent: t("chat.loading") }));
+  else if (!entry.messages.length) nodes.push(element("div", { className: "chat-empty", textContent: t("chat.empty") }));
+  let day = "";
+  for (const m of entry.messages) {
+    const text = day_text(m.sent_at_ms);
+    if (text !== day) {
+      day = text;
+      nodes.push(element("div", { className: "chat-day", textContent: text }));
+    }
+    nodes.push(message_node(conversation, m));
+  }
+  box.replaceChildren(...nodes);
+  if (entry.keep) {
+    box.scrollTop = old_top + (box.scrollHeight - old_height);
+    entry.keep = false;
+  } else if (near_bottom || entry.stick || entry.first !== false) {
+    box.scrollTop = box.scrollHeight;
+    entry.stick = false;
+    if (entry.loaded) entry.first = false;
+  }
+}
+
+function render_compose() {
+  const conversation = conversation_of(chat_ui.active);
+  const text = $("chat_text");
+  text.disabled = !conversation;
+  const max = chat_state().max_text || 8192;
+  const size = utf8_size(text.value);
+  const count = $("chat_count");
+  count.textContent = conversation ? t("chat.count", { bytes: size, max }) : "";
+  count.classList.toggle("over", size > max);
+  $("chat_send").disabled = !conversation || !text.value || size > max || chat_ui.sending;
+}
+
+// "Pise": nejvys jednou za 2,5 s; knihovna sama posle konec po 5 s bez obnoveni.
+function note_typing() {
+  const id = chat_ui.active;
+  if (!id) return;
+  if (!$("chat_text").value) { stop_typing(); return; }
+  const now = Date.now();
+  if (chat_ui.typing_in === id && now - chat_ui.typing_at < 2500) return;
+  chat_ui.typing_in = id;
+  chat_ui.typing_at = now;
+  backend.query("chat/typing", { conversation_id: id, active: true }).catch(() => {});
+}
+
+function stop_typing() {
+  if (!chat_ui.typing_in) return;
+  const id = chat_ui.typing_in;
+  chat_ui.typing_in = "";
+  chat_ui.typing_at = 0;
+  backend.query("chat/typing", { conversation_id: id, active: false }).catch(() => {});
+}
+
+async function send_chat(event) {
+  if (event) event.preventDefault();
+  const id = chat_ui.active;
+  const field = $("chat_text");
+  const text = field.value;
+  if (!id || !text || chat_ui.sending || utf8_size(text) > (chat_state().max_text || 8192)) return;
+  chat_ui.sending = true;
+  render_compose();
+  try {
+    local_error = null;
+    const data = await backend.query("chat/send", { conversation_id: id, text });
+    stop_typing();
+    if (chat_ui.active === id) field.value = "";
+    chat_ui.drafts.delete(id);
+    const entry = chat_entry(id);
+    if (data.message) merge_messages(entry, [data.message]);
+    entry.stick = true;
+  } catch (error) {
+    local_error = error.info || { key: "err.unknown" };
+    render_banner();
+  }
+  chat_ui.sending = false;
+  render_chat();
+  field.focus();
+}
+
+async function set_presence() {
+  const value = $("chat_state").value;
+  const body = value === "hidden" ? { visibility: "hidden" } : { state: value, visibility: "devices" };
+  await act("chat/presence", body);
+  render_chat();
+}
+
+async function save_note() {
+  const field = $("chat_note");
+  const note = field.value.trim();
+  if (note === (chat_state().note || "")) return;
+  const max = chat_state().max_note || 128;
+  if (utf8_size(note) > max) {
+    local_error = { key: "chat.note_too_long", params: { max } };
+    render_banner();
+    return;
+  }
+  await act("chat/presence", { note });
+  render_chat();
+}
+
+function wire_chat() {
+  $("chat_on_button").addEventListener("click", () => act("chat/settings", { enabled: true }));
+  $("chat_off_button").addEventListener("click", () => act("chat/settings", { enabled: false }));
+  $("chat_state").addEventListener("change", set_presence);
+  $("chat_note_form").addEventListener("submit", (event) => { event.preventDefault(); $("chat_note").blur(); });
+  $("chat_note").addEventListener("change", save_note);
+  $("chat_compose").addEventListener("submit", send_chat);
+  $("chat_text").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) send_chat(event);
+  });
+  $("chat_text").addEventListener("input", () => { render_compose(); note_typing(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") render_chat(); });
 }
 
 // --- mapa: cesty pocitacu k relay jako graf rozlozeny silami ---
@@ -2452,6 +3091,7 @@ function wire_map() {
 
 function wire() {
   wire_map();
+  wire_chat();
   $("banner_close").addEventListener("click", () => { if (local_error) { local_error = null; render(); } else act("outcome/dismiss"); });
   $("add_device_button").addEventListener("click", () => $("add_info_dialog").showModal());
   $("add_info_close").addEventListener("click", () => $("add_info_dialog").close());
