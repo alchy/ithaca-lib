@@ -1,9 +1,10 @@
 // @component crypto
-// @purpose   Zamky vlaken pro mbedTLS na Windows (SRWLOCK) a jejich jednorazove zapnuti; jen sestaveni s SSH.
+// @purpose   Zamky vlaken pro mbedTLS na Windows (SRWLOCK) a jejich jednorazove zapnuti; jen s doplnkem konfigurace od aplikace.
 // @depends   -
 // @thread    any
 //
-// Preklada se do cile ithaca_3p_mbedtls, kdyz je zapnute ITHACA_LIB_WITH_APSSH_SSH. Zamky mbedTLS
+// Preklada se do cile ithaca_3p_mbedtls, kdyz aplikace preda doplnek konfigurace
+// (ITHACA_LIB_MBEDTLS_USER_CONFIG); bez MBEDTLS_THREADING_C nedela nic. Zamky mbedTLS
 // nejsou rekurzivni, SRWLOCK take ne. Zamek nepotrebuje uvolneni (nedrzi zadny prostredek systemu).
 #include "ithaca_mbedtls_threading.h"
 

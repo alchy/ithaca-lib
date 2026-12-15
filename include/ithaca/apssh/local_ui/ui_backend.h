@@ -1,5 +1,5 @@
 // @component apssh_local_web
-// @purpose   Rozhrani sluzby za webovym rozhranim (LocalUi): snimek stavu jako JSON, akce a odber zmen - plni ho LocalService (apssh gui) i jine aplikace nad knihovnou.
+// @purpose   Rozhrani sluzby za webovym rozhranim (LocalUi): snimek stavu jako JSON, akce a odber zmen - plni ho aplikace nad knihovnou.
 // @depends   -
 // @thread    any
 //

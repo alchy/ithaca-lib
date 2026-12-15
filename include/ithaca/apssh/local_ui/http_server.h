@@ -3,7 +3,7 @@
 // @depends   core
 // @thread    any
 //
-// Server mistniho rozhrani programu `apssh gui`. Neni to obecny webovy server: nasloucha VZDY jen
+// Server mistniho weboveho rozhrani aplikace (LocalUi). Neni to obecny webovy server: nasloucha VZDY jen
 // na 127.0.0.1, neumi TLS, kodovani po castech (Transfer-Encoding) ani nahravani souboru a kazdy
 // pozadavek ma tvrde meze (hlavicky 16 KiB, telo 64 KiB, cas na cely pozadavek).
 //

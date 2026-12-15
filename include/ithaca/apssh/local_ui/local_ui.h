@@ -1,18 +1,17 @@
 // @component apssh_local_web
-// @purpose   Mistni webove rozhrani aplikace (apssh gui, apchat): server HTTP na 127.0.0.1 nad UiBackend - stranka vlozena do programu, JSON API, proud udalosti a ochrana (token sezeni, Host, Origin, Sec-Fetch-Site, hlavicky bezpecnosti).
+// @purpose   Mistni webove rozhrani aplikace: server HTTP na 127.0.0.1 nad UiBackend - stranka vlozena do programu, JSON API, proud udalosti a ochrana (token sezeni, Host, Origin, Sec-Fetch-Site, hlavicky bezpecnosti).
 // @depends   core
 // @thread    any
 //
 // Komponenta nezavisi na protokolu ani na SSH: sluzbu za rozhranim (UiBackend) a stranku (Options::assets)
-// dava aplikace. Pro apssh gui:
-//   auto service = LocalService::open(*device, {});
+// dava aplikace (sluzba = trida aplikace odvozena od UiBackend, stranka = pole Asset):
+//   MyBackend service(...);
 //   LocalUi::Options options;
-//   options.assets = apsshPage().data(); options.asset_count = apsshPage().size();   // apssh_page.h
-//   auto ui = LocalUi::start(*service.value(), options);  // nastavi service.setOnChange
-//   service.value()->start(true);
+//   options.assets = page.data(); options.asset_count = page.size();   // cmake/ApsshLocalUiAssets.cmake
+//   auto ui = LocalUi::start(service, options);           // nastavi service.setOnChange
 //   std::printf("%s\n", ui.value()->url().c_str());        // http://127.0.0.1:<port>/#token=...
 //   ...
-//   ui.value()->stop();                                    // pred service->close()
+//   ui.value()->stop();                                    // pred koncem sluzby
 //
 // Cesty: GET / /app.css /app.js (stranka, bez dat, bez tokenu), GET /api/state (snimek), GET
 // /api/events (text/event-stream: snimek hned a po kazde zmene, nejvys 10x za sekundu, jinak kazdych
@@ -84,7 +83,7 @@ public:
         std::function<bool(std::string_view)> password_check;
         // Stranka: pole souboru (cesta "/", "/app.css", "/app.js" ...), ktere musi rozhrani prezit;
         // povinne (nullptr = InvalidArgument). Aplikace si stranku vlozi cmake/ApsshLocalUiAssets.cmake
-        // (parametr NAMESPACE); stranka apssh gui je apsshPage() z apssh_page.h.
+        // (parametr NAMESPACE).
         const Asset* assets = nullptr;
         size_t       asset_count = 0;
     };

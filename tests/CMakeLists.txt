@@ -46,8 +46,6 @@ add_subdirectory(net)
 # --- crypto: obalka nad mbedTLS a port identity zarizeni (jen s ITHACA_LIB_WITH_APSSH) -----------
 add_subdirectory(crypto)
 
-# --- osauth: overeni hesla uctu operacniho systemu (jen s ITHACA_LIB_WITH_APSSH) -----------------
-add_subdirectory(osauth)
 
 # --- apssh: jadro protokolu bez I/O (kodek, udalosti logu, bezpecny kanal, identita, rizeni), transport a spojeni nad siti (jen s ITHACA_LIB_WITH_APSSH) ---
 add_subdirectory(apssh)

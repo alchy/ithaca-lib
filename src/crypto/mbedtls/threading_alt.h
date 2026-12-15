@@ -1,5 +1,5 @@
 // @component crypto
-// @purpose   Typ zamku mbedTLS pro MBEDTLS_THREADING_ALT (Windows, jen sestaveni s SSH): misto pro jeden SRWLOCK.
+// @purpose   Typ zamku mbedTLS pro MBEDTLS_THREADING_ALT (Windows, jen s doplnkem konfigurace od aplikace): misto pro jeden SRWLOCK.
 // @depends   -
 //
 // Hlavicku vklada mbedtls/threading.h. Zamerne bez <windows.h>: SRWLOCK je jeden ukazatel

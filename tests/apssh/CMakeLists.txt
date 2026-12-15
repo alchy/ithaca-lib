@@ -32,25 +32,9 @@ if(ITHACA_LIB_WITH_APSSH)
     _apssh_tests(connection ithaca::apssh_connection ithaca::apssh_control ithaca::apssh_transport ${_apssh_all})
     _apssh_tests(profile ithaca::apssh_profile ithaca::apssh_control ithaca::apssh_transport ${_apssh_all})
     _apssh_tests(device ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_control ${_apssh_all})
-    # Webove rozhrani `apssh gui` bez relay: server HTTP na 127.0.0.1, ochrana pozadavku, sluzba.
-    _apssh_tests(local_ui ithaca::apssh_local_ui ithaca::apssh_device ithaca::net ${_apssh_all})
-
-    # SSH nad proudem v pameti (jen s ITHACA_LIB_WITH_APSSH_SSH): klient i server v jednom procesu,
-    # heslo overuje testovaci overovac.
-    if(ITHACA_LIB_WITH_APSSH_SSH)
-        _apssh_tests(ssh ithaca::apssh_ssh ithaca::osauth ithaca::process ${_apssh_all})
-        file(GLOB _ssh_sources "${CMAKE_CURRENT_SOURCE_DIR}/ssh/test_*.cpp")
-        foreach(_source IN LISTS _ssh_sources)
-            get_filename_component(_stem "${_source}" NAME_WE)
-            string(REGEX REPLACE "^test_" "" _short "${_stem}")
-            set_tests_properties(test_apssh_ssh_${_short} PROPERTIES TIMEOUT 120)
-        endforeach()
-        # Test mezi serveru mluvi s cilem primo pres libssh a vnitrni most (src/apssh/ssh/bridge.h).
-        target_link_libraries(test_apssh_ssh_server_limits PRIVATE ithaca::3p_libssh ithaca::net)
-        # Prekladany priklad ze stranky docs/api/apssh_ssh.md.
-        ithaca_add_test(test_apssh_ssh_example "${CMAKE_CURRENT_SOURCE_DIR}/ssh/example_apssh_ssh.cpp" ithaca::apssh_ssh ithaca::osauth)
-        set_tests_properties(test_apssh_ssh_example PROPERTIES TIMEOUT 120)
-    endif()
+    # Mistni webove rozhrani bez relay a bez sluzby aplikace: server HTTP na 127.0.0.1, ochrana
+    # pozadavku, vlastni sluzba a stranka testu.
+    _apssh_tests(local_ui ithaca::apssh_local_web ithaca::net ${_apssh_all})
 
     # --- sitove testy: klient proti testovacimu serveru TLS + WebSocket na 127.0.0.1 --------------
     # Program testu spousti tests/apssh/transport/run_with_test_server.py: nastartuje server (jen
@@ -127,7 +111,7 @@ elseif(ITHACA_LIB_PYTHON)
     set_tests_properties(test_apssh_python PROPERTIES
         SKIP_RETURN_CODE 77
         TIMEOUT 300
-        ENVIRONMENT "ITHACA_PYTHON_REQUIRES=cffi;ITHACA_PYTHON_INSTALL=python3 -m pip install -r python/apssh/requirements.txt;APSSH_LIBRARY=$<TARGET_FILE:ithaca_apssh_shared>;APSSH_HEADER=${ITHACA_LIB_SOURCE_DIR}/include/ithaca/apssh/apssh_c.h;ITHACA_LIB_ROOT=${ITHACA_LIB_SOURCE_DIR};APSSH_PROGRAM=$<TARGET_FILE:apssh>")
+        ENVIRONMENT "ITHACA_PYTHON_REQUIRES=cffi;ITHACA_PYTHON_INSTALL=python3 -m pip install -r python/apssh/requirements.txt;APSSH_LIBRARY=$<TARGET_FILE:ithaca_apssh_shared>;APSSH_HEADER=${ITHACA_LIB_SOURCE_DIR}/include/ithaca/apssh/apssh_c.h;ITHACA_LIB_ROOT=${ITHACA_LIB_SOURCE_DIR}")
 else()
     message(WARNING "ithaca-lib: python3 nenalezen, test Python balicku apssh (test_apssh_python) se nespusti.")
 endif()

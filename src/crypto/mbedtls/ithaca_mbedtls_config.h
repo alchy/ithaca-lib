@@ -15,8 +15,8 @@
 // sokety mbedTLS (sit dela komponenta net), uloziste klicu PSA, vlakna mbedTLS (zamyka si
 // komponenta crypto).
 //
-// Sestaveni s SSH (ITHACA_LIB_WITH_APSSH_SSH) k tomuto souboru pridava doplnek
-// ithaca_mbedtls_ssh_config.h (moduly pro libssh, hlavne zamky vlaken); tento soubor se nemeni.
+// Aplikace muze k tomuto souboru pridat vlastni doplnek (ITHACA_LIB_MBEDTLS_USER_CONFIG, napr. moduly
+// pro dalsi cizi knihovnu nad stejnou kopii mbedTLS, hlavne zamky vlaken); tento soubor se nemeni.
 //
 // Soubor je cisty C (vkladaji ho zdroje mbedTLS), bez #pragma once kvuli starsim prekladacum C.
 #ifndef ITHACA_MBEDTLS_CONFIG_H

@@ -29,8 +29,8 @@ bool g_initialized = false;
 PsaSession::PsaSession() : lock_(psaMutex()) {
     if (g_initialized) return;
 #if defined(MBEDTLS_THREADING_C)
-    // Sestaveni s SSH: mbedTLS ma vlastni zamky (sdili ji libssh) a musi je dostat pred prvnim
-    // pouzitim. Bez SSH se tato vetev neprelozi.
+    // Doplnek konfigurace od aplikace zapnul zamky mbedTLS (sdili ji dalsi cizi knihovna) a mbedTLS
+    // je musi dostat pred prvnim pouzitim. Bez doplnku se tato vetev neprelozi.
     ithaca_mbedtls_threading_setup();
 #endif
     // psa_crypto_init je idempotentni; po neuspechu se pri dalsim volani zkusi znovu.

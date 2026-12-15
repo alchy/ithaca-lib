@@ -1,9 +1,9 @@
-# Vlozeni stranky `apssh gui` do programu: z index.html, app.css a app.js udela zdroj C++ s poli
-# bajtu (detail::kAssets, include/ithaca/apssh/local_ui/local_ui.h). Spousti se pri prekladu:
+# Vlozeni stranky mistniho weboveho rozhrani do programu: z index.html, app.css a app.js udela zdroj
+# C++ s poli bajtu (vychozi detail::kAssets, include/ithaca/apssh/local_ui/local_ui.h). Spousti se pri prekladu:
 #   cmake -DASSET_DIR=<slozka static> -DOUTPUT=<soubor .cpp> -P ApsshLocalUiAssets.cmake
 # Zadna zavislost navic (ne Python, ne xxd) - jen CMake. Pole konci bajtem 0, ktery se do velikosti
 # nepocita (prazdny soubor by jinak byl prazdne pole, ktere C++ nedovoli).
-# Jina aplikace nad knihovnou (vlastni stranka pro LocalUi::Options::assets) zada
+# Aplikace nad knihovnou (vlastni stranka pro LocalUi::Options::assets) zada
 # -DNAMESPACE=<jmenny prostor>; pole jsou pak <NAMESPACE>::kAssets a <NAMESPACE>::kAssetCount.
 if(NOT ASSET_DIR OR NOT OUTPUT)
     message(FATAL_ERROR "ApsshLocalUiAssets.cmake: chybi ASSET_DIR nebo OUTPUT")

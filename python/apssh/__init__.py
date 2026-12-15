@@ -1,11 +1,10 @@
 """Protokol apssh pro Python: tenka vrstva nad sdilenou knihovnou apssh (C API, cffi).
 
 @component apssh-python
-@purpose Verejne rozhrani balicku apssh: fasada Device, sluzba vzdaleneho pristupu AccessService, moduly core (automaty, spojeni, pomocne funkce) a server (relay) a vyjimky.
+@purpose Verejne rozhrani balicku apssh: fasada Device, moduly core (automaty, spojeni, pomocne funkce) a server (relay) a vyjimky.
 @depends -
 
     import apssh                      # apssh.Device: zarizeni s profilem na disku (fasada)
-                                      # apssh.AccessService: cil vzdalenych prikazu (Device.exec)
     import apssh.core, apssh.server   # automaty, spojeni nad siti, jadro pro relay
 
 Balicek nema zadnou logiku protokolu; tu drzi kompilovane jadro (include/ithaca/apssh/apssh_c.h).
@@ -16,12 +15,12 @@ from .errors import (ApsshError, FormatError, InternalError, InvalidArgumentErro
                      VerificationFailedError)
 
 __all__ = ["ApsshError", "InvalidArgumentError", "FormatError", "VerificationFailedError", "InternalError",
-           "LibraryNotFoundError", "Device", "Session", "AccessService", "access_available"]
+           "LibraryNotFoundError", "Device", "Session"]
 
 
 def __getattr__(name):
     # Device a Session nacitaji sdilenou knihovnu; `import apssh` samo ji nepotrebuje.
-    if name in ("Device", "Session", "AccessService", "access_available"):
+    if name in ("Device", "Session"):
         from . import device
         return getattr(device, name)
     raise AttributeError("module 'apssh' has no attribute %r" % name)
