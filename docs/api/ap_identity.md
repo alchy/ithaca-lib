@@ -60,6 +60,16 @@ vázaný na SHA-256 boxu A; `label` předává aplikace a vstupuje do `info`, ta
 `inviteSecurityCode` (kód bezpečnosti dvojice z otisků obou uživatelských klíčů, symetrický). Zlaté vektory:
 `tests/fixtures/ap/contact-invite.json` (nezávislý Python v `tools/ap/ap_contacts.py`), test `test_ap_identity_contact_invite`.
 
+## Registr kontaktů (`contact_directory.h`)
+
+`ContactDirectory` je thread-safe registr kontaktů na zařízení: `pin(user_public_key, signed_device_list)`
+připne klíč kontaktu a první seznam (`user_id` a `realm` se berou z podepsaného seznamu; jiný klíč téhož
+`user_id` = `VerificationFailed`; zařízení, které už patří jinému kontaktu = `InvalidArgument`),
+`update(user_id, signed_device_list)` použije pravidla přijetí proti připnutému klíči (`ListVerdict`),
+`remove`, `find`, `findByDevice`, `list`, `changeCount`. `ContactPeerPort` je port ap obalu pro relaci s
+jedním kontaktem (`secure::ContactListPort`). Knihovna nezná jméno aplikace ani stavy kontaktu; disjunktnost
+s vlastním účtem a blokování hlídá aplikace. Nic se z registru neukládá na disk (persistence je věc aplikace).
+
 ## Klíčové typy
 
 ### Platný obsah seznamu

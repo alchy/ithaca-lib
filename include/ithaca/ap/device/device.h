@@ -1,6 +1,6 @@
 // @component ap_device
 // @purpose   Fasada L6: Device - jedno zarizeni nad profilem na disku, ridicim spojenim a relacemi; registrace, pridani zarizeni, seznam zarizeni, spojeni a prichozi relace, udalosti frontou, vse se samo uklada do profilu.
-// @depends   core, log, ap_secure, ap_control, ap_transport, ap_connection, ap_profile
+// @depends   core, log, ap_secure, ap_identity, ap_control, ap_transport, ap_connection, ap_profile
 // @thread    any
 //
 // Jedina trida, kterou potrebuje aplikace (prikazova radka, okno, sluzba na pozadi):
@@ -34,6 +34,7 @@
 #include <ithaca/ap/connection/control_connection.h>
 #include <ithaca/ap/connection/session_connection.h>
 #include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/identity/contact_directory.h>
 #include <ithaca/ap/profile/profile.h>
 #include <ithaca/ap/secure/types.h>
 #include <ithaca/ap/transport/transport_options.h>
@@ -125,12 +126,20 @@ struct DeviceAddResolved {
 struct DevicesChanged {
     uint32_t device_list_version = 0;
 };
-// Jine zarizeni uctu se chce spojit: acceptIncoming(session_id) nebo rejectIncoming(session_id).
+// Jine zarizeni uctu nebo kontaktu se chce spojit: acceptIncoming(session_id) nebo rejectIncoming(session_id).
 struct IncomingSession {
     control::Id16     session_id{};
     control::DeviceId from_device_id{};
-    std::string       from_device_name;   // jmeno ze seznamu zarizeni
+    std::string       from_device_name;   // jmeno ze seznamu zarizeni (u kontaktu prazdne: jmeno si urci aplikace)
     std::string       application;
+    std::string       peer_user_id;       // prazdne = zarizeni vlastniho uctu; jinak user_id kontaktu (z ContactDirectory)
+};
+// Relace mezi ucty prinesla novejsi podepsany seznam zarizeni kontaktu: uz je v ContactDirectory, aplikace ho
+// ulozi (prijal ho obal proti pripnutemu klici, ne relay).
+struct ContactListUpdated {
+    std::string          user_id;
+    std::vector<uint8_t> signed_device_list;
+    uint32_t             version = 0;
 };
 // Operace skoncila chybou relay. `operation` = jmeno zpravy ("register", "register_confirm",
 // "device_add_confirm", "connect", ...), `error` = kod z katalogu ("bad_code", "throttled", ...).
@@ -164,7 +173,7 @@ using InviteResultReceived = control::InviteResultReceived;
 using Event = std::variant<ConnectionChanged, Connected, AccountLost, RegistrationStarted, RegistrationEmailConfirmed,
                            RegistrationCompleted, RegistrationEnded, DeviceAddStarted, PairingCodeReady, DeviceAddCompleted,
                            DeviceAddEnded, DeviceAddRequested, DeviceAddResolved, DevicesChanged, IncomingSession,
-                           OperationFailed, StorageFailed, InviteCreated, InviteCancelDone, InviteFetched, InviteAccepted, InviteRejectDone, InviteApproved, InviteStatusReceived, ContactRemoved, ContactListReceived, InviteRequested, InviteCancelledByRelay, InviteResultReceived>;
+                           OperationFailed, StorageFailed, InviteCreated, InviteCancelDone, InviteFetched, InviteAccepted, InviteRejectDone, InviteApproved, InviteStatusReceived, ContactRemoved, ContactListReceived, InviteRequested, InviteCancelledByRelay, InviteResultReceived, ContactListUpdated>;
 // "connection_changed", "connected", "account_lost", "registration_started", ... Vlakno: libovolne, RT-SAFE.
 const char* eventName(const Event& event) noexcept;
 
@@ -229,6 +238,7 @@ struct SessionInfo {
     control::DeviceId peer_device_id{};
     std::string       peer_name;
     std::string       application;
+    std::string       peer_user_id;     // prazdne = vlastni ucet; jinak user_id kontaktu
     bool              incoming = false;
     uint64_t          opened_at_ms = 0;
     uint64_t          bytes_sent = 0;
@@ -272,6 +282,9 @@ public:
     const std::string&       peerName() const noexcept { return info_.peer_name; }
     const std::string&       application() const noexcept { return info_.application; }
     bool                     incoming() const noexcept { return info_.incoming; }
+    // Ucet protejsku: vlastni ucet, nebo kontakt (user_id a otisk jeho pripnuteho uzivatelskeho klice). Plati od
+    // vzniku relace; ze zarizeni a registru, ne z udaju relay. `own` = true u relace mezi zarizenimi uctu.
+    const control::PeerAccount& peerAccount() const noexcept { return peer_account_; }
 
     // Ceka, az je protejsek overeny a jdou data. Chyba: Timeout, Io (noha se neotevrela nebo
     // relace skoncila), VerificationFailed (protejsek neprosel overenim - text nese duvod).
@@ -297,12 +310,13 @@ public:
 private:
     friend class Device;
     Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
-            std::shared_ptr<SessionPath> path);
+            control::PeerAccount peer_account, std::shared_ptr<SessionPath> path);
     void absorb(connection::SessionConnection::Batch& batch);
 
     std::shared_ptr<DeviceCore>                    core_;
     std::unique_ptr<connection::SessionConnection> connection_;
     SessionInfo                                    info_;
+    control::PeerAccount                           peer_account_;
     std::shared_ptr<SessionPath>                   path_;
     // Vysledek cteni udalosti relace (jen vlakno, ktere vola waitOpen / receive).
     std::vector<uint8_t> buffered_;
@@ -335,6 +349,12 @@ public:
         // aby relace tech aplikaci mohly jit primo. Relay ma vlastni seznam (konfigurace relay
         // `connect.client_role_applications`, pomocnou "direct" pridava stejne).
         std::vector<std::string>    client_role_applications;
+        // Aplikace, ktere zarizeni prijme od zarizeni KONTAKTU (jineho uctu, jehoz klic a seznam aplikace vlozila do
+        // contacts()) a ktere kontaktum nabidne pres connectContact (vychozi zadne: relace od cizich uctu se
+        // odmitaji). Zarizeni s roli `client` prijme aplikaci jen kdyz je i v `client_role_applications`. Pomocne
+        // aplikace prime cesty (`direct`, `punch`, `route`) tu byt nesmi: Device::open to odmitne (InvalidArgument);
+        // relace s kontaktem jde vzdy pres relay.
+        std::vector<std::string>    contact_applications;
     };
 
     // Otevre (nebo zalozi) profil a zamkne ho; k relay se nepripojuje. Chyby jako profile::Profile::open.
@@ -390,6 +410,13 @@ public:
     Status approveDeviceAdd(const control::Id16& pairing_id); // -> DeviceAddResolved, DevicesChanged
     Status rejectDeviceAdd(const control::Id16& pairing_id);  // -> DeviceAddResolved
 
+    // ---- Kontakty (registr pro relace mezi ucty) ----
+    // Registr kontaktu tohoto zarizeni: aplikace do nej vklada pripnuty uzivatelsky klic a podepsany seznam
+    // zarizeni kazdeho kontaktu (`pin`), aktualizuje ho (`update`) a maze (`remove`). Smi ho volat libovolne
+    // vlakno. Knihovna z nej rozhoduje o prichozich relacich a overuje s nim protejsek v ap obalu. Zije stejne
+    // dlouho jako Device (nic z nej se neuklada do profilu - persistence je vec aplikace).
+    identity::ContactDirectory& contacts();
+
     // ---- Zarizeni uctu ----
     // Zarizeni z drzeneho seznamu se stavem od relay; prazdne, kdyz profil ucet nema.
     std::vector<DeviceRecord> devices() const;
@@ -421,6 +448,11 @@ public:
     // zarizeni, jmeno aplikace), NotFound (cil je offline), Busy (relay omezuje nebo je nedostupny,
     // nebo uz jedno spojovani s timto cilem bezi), Timeout.
     Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms);
+    // Spoji se se zarizenim KONTAKTU (jineho uctu): zarizeni musi byt v seznamu kontaktu v contacts(), aplikace
+    // v Options::contact_applications a mezi ucty musi byt hrana (relay; jinak NotFound / Busy podle odpovedi).
+    // Relace jde vzdy pres relay; obal overuje protejsek proti pripnutemu klici kontaktu. Chyby jako connectTo;
+    // InvalidArgument navic: zarizeni neni zarizeni zadneho kontaktu, aplikace neni pro kontakty povolena.
+    Result<std::unique_ptr<Session>> connectContact(const control::DeviceId& device_id, std::string_view application, int timeout_ms);
     // Prijme prichozi relaci z udalosti IncomingSession. Chyba: NotFound (zadost neni nebo vyprsela), Io.
     Result<std::unique_ptr<Session>> acceptIncoming(const control::Id16& session_id);
     // Odmitne ji: noha se neotevre (volajicimu skonci casovou mezi parovani nohy). Chyba: NotFound.
@@ -432,8 +464,11 @@ public:
     std::vector<PeerTraffic>     traffic() const;
 
 private:
-    // connect pres relay a cekani na odpoved (bez otevreni relace).
-    Result<control::ConnectAccepted> requestConnect(const control::DeviceId& device_id, std::string_view application, int timeout_ms);
+    // connect pres relay a cekani na odpoved (bez otevreni relace); `contact` = cil je zarizeni kontaktu.
+    Result<control::ConnectAccepted> requestConnect(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
+                                                    bool contact = false);
+    Result<std::unique_ptr<Session>> openOutgoing(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
+                                                  bool contact);
     explicit Device(std::shared_ptr<DeviceCore> core);
 
     std::shared_ptr<DeviceCore> core_;

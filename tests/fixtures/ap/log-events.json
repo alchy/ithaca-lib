@@ -194,7 +194,7 @@
     ],
     "session_refusal": [
       "role_client",
-      "unknown_device",
+      "not_contact",
       "self"
     ],
     "message_rejection": [

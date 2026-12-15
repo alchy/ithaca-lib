@@ -656,6 +656,7 @@ TEST_CASE("session_connection: relay odmitne token (4001), druha noha neprijde (
     accepted.target_device_id = hexArray<32>(world.world().at("devices").at("mac").at("device_id"));
     accepted.session_id = hexArray<16>(world.world().at("session_id"));
     accepted.session_token = hexArray<32>(world.world().at("caller_token"));
+    accepted.application = "ssh";
 
     SUBCASE("token odmitnut: zavreni kodem 4001") {
         accepted.session_token.fill(0xEE);   // token, ktery testovaci server odmita

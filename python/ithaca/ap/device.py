@@ -57,7 +57,8 @@ class Session(_Handle):
 
     def state(self) -> Record:
         """session_id, peer_device_id, peer_name, application, incoming, state (handshake | open |
-        closed), bytes_sent, bytes_received, stopped."""
+        closed), bytes_sent, bytes_received, stopped, peer_user_id ("" = vlastni ucet), peer_own_account,
+        peer_user_fp (otisk uzivatelskeho klice uctu protejsku; peer_user_fp_display text)."""
         return call_json(lib.ap_device_session_state, self.pointer)
 
     def close(self) -> None:
@@ -87,14 +88,19 @@ class Device(_Handle):
 
     def __init__(self, profile: str | None = None, *, create: bool = True, log: bool = True,
                  transport: dict | None = None, reconnect: dict | None = None,
-                 client_role_applications: list | None = None, default_realm: str | None = None):
+                 client_role_applications: list | None = None, default_realm: str | None = None,
+                 contact_applications: list | None = None):
         # client_role_applications: aplikace, ktere zarizeni s roli client prijme (napr. ["chat"] v apchat);
         # None = zadne (ap). default_realm: realm noveho profilu (voli aplikace); None = vychozi knihovny.
+        # contact_applications: aplikace, ktere zarizeni prijme od kontaktu (jineho uctu) a kontaktum nabidne;
+        # None = zadne (relace od cizich uctu se odmitaji).
         options = {"profile": None if profile is None else str(profile), "create": create, "log": log,
                    "transport": transport, "reconnect": reconnect,
                    "client_role_applications": None if client_role_applications is None else list(client_role_applications)}
         if default_realm is not None:
             options["default_realm"] = default_realm
+        if contact_applications is not None:
+            options["contact_applications"] = list(contact_applications)
         out = ffi.new("ap_device**")
         check(lib.ap_device_open(*json_argument(options), out))
         super().__init__(out[0])
@@ -221,7 +227,38 @@ class Device(_Handle):
     def forget_service_key(self) -> None:
         check(lib.ap_device_forget_service_key(self.pointer))
 
+    # --- kontakty: registr pro relace mezi ucty ---
+
+    def directory_pin(self, user_public_key: bytes, signed_device_list: bytes) -> Record:
+        """Pripne uzivatelsky klic (65 B) a podepsany seznam zarizeni kontaktu (z baliku pozvanky). `user_id` a
+        `realm` se berou z podepsaneho seznamu. Vraci zaznam: user_id, realm, user_public_key, user_fp (+ _display),
+        signed_device_list, version, devices. Chyby: VerificationFailedError (podpis, pravidla seznamu, jiny
+        pripnuty klic stejneho uctu), InvalidArgument (zarizeni uz drzi jiny kontakt)."""
+        return call_json(lib.ap_device_directory_pin, self.pointer, *data(user_public_key), *data(signed_device_list))
+
+    def directory_update(self, user_id: str, signed_device_list: bytes) -> str:
+        """Novejsi seznam kontaktu proti pripnutemu klici; vraci verdikt (accepted, unchanged, older, invalid,
+        bad_signature, wrong_account, fork, broken_chain). Jen accepted seznam zmeni."""
+        return call_json(lib.ap_device_directory_update, self.pointer, text(user_id), *data(signed_device_list))["verdict"]
+
+    def directory_remove(self, user_id: str) -> bool:
+        """Smaze kontakt z registru (pripnuty klic i seznam); vraci, zda tam byl."""
+        return call_json(lib.ap_device_directory_remove, self.pointer, text(user_id))["removed"]
+
+    def directory(self) -> list:
+        """Vsechny zaznamy registru kontaktu."""
+        return call_json(lib.ap_device_directory_list, self.pointer)
+
     # --- relace ---
+
+    def connect_contact(self, device_id: bytes, application: str, timeout_ms: int = 30000) -> Session:
+        """Spoji se se zarizenim kontaktu (aplikace musi byt v contact_applications); jako connect_to."""
+        out = ffi.new("ap_device_session**")
+        check(lib.ap_device_connect_contact(self.pointer, *data(device_id), text(application), timeout_ms, out))
+        return Session(out[0])
+
+    async def connect_contact_async(self, device_id: bytes, application: str, timeout_ms: int = 30000) -> Session:
+        return await asyncio.to_thread(self.connect_contact, device_id, application, timeout_ms)
 
     def connect_to(self, device_id: bytes, application: str, timeout_ms: int = 30000) -> Session:
         """Spoji se se zarizenim uctu; na overeni protejsku ceka Session.wait_open()."""

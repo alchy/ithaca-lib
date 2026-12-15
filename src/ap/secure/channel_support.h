@@ -31,13 +31,19 @@ inline ByteView bytesOf(std::string_view text) noexcept {
     return ByteView(reinterpret_cast<const uint8_t*>(text.data()), text.size());
 }
 
-// Prolog ap obalu: "ap/1 e2e" || 0x00 || device_id volajiciho || device_id cile (76 B).
-inline std::vector<uint8_t> endToEndPrologue(const DeviceId& initiator, const DeviceId& responder) {
+// Prolog ap obalu: "ap/1 e2e" || 0x00 || device_id volajiciho || device_id cile (76 B). Kdyz je zadana aplikace
+// (relace z fasady a automatu), prolog ji nese tez: "ap/1 e2e app" || 0x00 || id volajiciho || id cile || aplikace.
+// Relay tak nemuze relaci jedne aplikace vydat za relaci jine (handshake se pak neotevre).
+inline std::vector<uint8_t> endToEndPrologue(const DeviceId& initiator, const DeviceId& responder,
+                                             std::string_view application = {}) {
     static constexpr std::string_view kContext = "ap/1 e2e";
-    std::vector<uint8_t> prologue(kContext.begin(), kContext.end());
+    static constexpr std::string_view kContextWithApplication = "ap/1 e2e app";
+    const std::string_view context = application.empty() ? kContext : kContextWithApplication;
+    std::vector<uint8_t> prologue(context.begin(), context.end());
     prologue.push_back(0x00);
     prologue.insert(prologue.end(), initiator.begin(), initiator.end());
     prologue.insert(prologue.end(), responder.begin(), responder.end());
+    prologue.insert(prologue.end(), application.begin(), application.end());
     return prologue;
 }
 

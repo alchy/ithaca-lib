@@ -70,6 +70,7 @@ class DeviceRelay:
         self.pairings = {}        # pairing_id -> {...}
         self.seen = {}            # device_id -> device_info (posledni hello)
         self.online = set()       # device_id zarizeni s dokoncenym hello (cte i test)
+        self.edges = set()        # frozenset({user_id, user_id}): hrany mezi ucty (kontakty), plni test
         self.failures = []
         self.sessions = 0
         self.revoked = 0
@@ -344,8 +345,15 @@ class DeviceRelay:
             del self.pairings[pairing["id"]]
             return None
         if name == "open_session":
-            target = next((other for other in self._members(command.user_id)
-                           if other.device_id == command.target_device_id), None)
+            if command.in_account:
+                target = next((other for other in self._members(command.user_id)
+                               if other.device_id == command.target_device_id), None)
+            else:
+                # Spojeni po hrane: cil je zarizeni jineho uctu, mezi ucty musi byt hrana (relay ji zna; zarizeni ne).
+                target = next((other for other in self.connections
+                               if other.online and other.device_id == command.target_device_id), None)
+                if target is None or frozenset((command.user_id, target.state().user_id)) not in self.edges:
+                    return done("not_allowed")
             if target is None:
                 return done("peer_offline")
             # Relay bere seznam z konfigurace connect.client_role_applications (+ pomocna direct); tady jako ukazka nasazeni chat a direct.

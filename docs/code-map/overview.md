@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     n_ap_python["<b>ap-python</b><br/>7 souboru"]:::c0
-    n_ap_python_tests["<b>ap-python-tests</b><br/>7 souboru"]:::c1
+    n_ap_python_tests["<b>ap-python-tests</b><br/>8 souboru"]:::c1
     n_ap_tests["<b>ap-tests</b><br/>2 souboru"]:::c2
     n_ap_c["<b>ap_c</b><br/>9 souboru"]:::c3
     n_ap_c_tests["<b>ap_c-tests</b><br/>2 souboru"]:::c4
@@ -14,12 +14,12 @@ flowchart LR
     n_ap_connection["<b>ap_connection</b><br/>7 souboru"]:::c7
     n_ap_connection_tests["<b>ap_connection-tests</b><br/>4 souboru"]:::c8
     n_ap_control["<b>ap_control</b><br/>11 souboru"]:::c9
-    n_ap_control_tests["<b>ap_control-tests</b><br/>7 souboru"]:::c10
+    n_ap_control_tests["<b>ap_control-tests</b><br/>8 souboru"]:::c10
     n_ap_device["<b>ap_device</b><br/>10 souboru"]:::c11
     n_ap_device_tests["<b>ap_device-tests</b><br/>3 souboru"]:::c12
     n_ap_events["<b>ap_events</b><br/>3 souboru"]:::c13
     n_ap_events_tests["<b>ap_events-tests</b><br/>3 souboru"]:::c14
-    n_ap_identity["<b>ap_identity</b><br/>6 souboru"]:::c15
+    n_ap_identity["<b>ap_identity</b><br/>8 souboru"]:::c15
     n_ap_identity_tests["<b>ap_identity-tests</b><br/>4 souboru"]:::c16
     n_ap_local_ui_tests["<b>ap_local_ui-tests</b><br/>2 souboru"]:::c17
     n_ap_local_web["<b>ap_local_web</b><br/>5 souboru"]:::c18
@@ -83,7 +83,7 @@ flowchart LR
     n_workflow["<b>workflow</b><br/>10 souboru"]:::c76
     n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c77
     n_wrappers["<b>wrappers</b><br/>3 souboru"]:::c78
-    n_ap_python_tests -->|17| n_ap_python
+    n_ap_python_tests -->|18| n_ap_python
     n_ap_python_tests -->|2| n_ap_transport_tests
     n_ap_tests -->|1| n_ap_codec
     n_ap_tests -->|2| n_crypto
@@ -115,19 +115,19 @@ flowchart LR
     n_ap_connection_tests -->|2| n_net
     n_ap_control -->|2| n_ap_codec
     n_ap_control -->|4| n_ap_events
-    n_ap_control -->|4| n_ap_identity
-    n_ap_control -->|16| n_ap_secure
+    n_ap_control -->|6| n_ap_identity
+    n_ap_control -->|17| n_ap_secure
     n_ap_control -->|4| n_core
     n_ap_control -->|6| n_crypto
     n_ap_control -->|3| n_log
-    n_ap_control_tests -->|7| n_ap_control
-    n_ap_control_tests -->|2| n_ap_identity
-    n_ap_control_tests -->|8| n_ap_secure
-    n_ap_control_tests -->|4| n_crypto
+    n_ap_control_tests -->|8| n_ap_control
+    n_ap_control_tests -->|5| n_ap_identity
+    n_ap_control_tests -->|10| n_ap_secure
+    n_ap_control_tests -->|5| n_crypto
     n_ap_device -->|4| n_ap_codec
     n_ap_device -->|4| n_ap_connection
     n_ap_device -->|1| n_ap_control
-    n_ap_device -->|1| n_ap_identity
+    n_ap_device -->|2| n_ap_identity
     n_ap_device -->|1| n_ap_profile
     n_ap_device -->|2| n_ap_secure
     n_ap_device -->|7| n_ap_transport
@@ -144,9 +144,9 @@ flowchart LR
     n_ap_events_tests -->|1| n_log
     n_ap_identity -->|4| n_ap_codec
     n_ap_identity -->|2| n_ap_events
-    n_ap_identity -->|7| n_ap_secure
-    n_ap_identity -->|3| n_core
-    n_ap_identity -->|5| n_crypto
+    n_ap_identity -->|8| n_ap_secure
+    n_ap_identity -->|4| n_core
+    n_ap_identity -->|7| n_crypto
     n_ap_identity -->|2| n_log
     n_ap_identity_tests -->|1| n_ap_codec
     n_ap_identity_tests -->|5| n_ap_identity
@@ -412,7 +412,7 @@ flowchart LR
 | Komponenta | Souborů | Mapa |
 |---|---|---|
 | `ap-python` | 7 | [ap-python.md](ap-python.md) |
-| `ap-python-tests` | 7 | [ap-python-tests.md](ap-python-tests.md) |
+| `ap-python-tests` | 8 | [ap-python-tests.md](ap-python-tests.md) |
 | `ap-tests` | 2 | [ap-tests.md](ap-tests.md) |
 | `ap_c` | 9 | [ap_c.md](ap_c.md) |
 | `ap_c-tests` | 2 | [ap_c-tests.md](ap_c-tests.md) |
@@ -421,12 +421,12 @@ flowchart LR
 | `ap_connection` | 7 | [ap_connection.md](ap_connection.md) |
 | `ap_connection-tests` | 4 | [ap_connection-tests.md](ap_connection-tests.md) |
 | `ap_control` | 11 | [ap_control.md](ap_control.md) |
-| `ap_control-tests` | 7 | [ap_control-tests.md](ap_control-tests.md) |
+| `ap_control-tests` | 8 | [ap_control-tests.md](ap_control-tests.md) |
 | `ap_device` | 10 | [ap_device.md](ap_device.md) |
 | `ap_device-tests` | 3 | [ap_device-tests.md](ap_device-tests.md) |
 | `ap_events` | 3 | [ap_events.md](ap_events.md) |
 | `ap_events-tests` | 3 | [ap_events-tests.md](ap_events-tests.md) |
-| `ap_identity` | 6 | [ap_identity.md](ap_identity.md) |
+| `ap_identity` | 8 | [ap_identity.md](ap_identity.md) |
 | `ap_identity-tests` | 4 | [ap_identity-tests.md](ap_identity-tests.md) |
 | `ap_local_ui-tests` | 2 | [ap_local_ui-tests.md](ap_local_ui-tests.md) |
 | `ap_local_web` | 5 | [ap_local_web.md](ap_local_web.md) |

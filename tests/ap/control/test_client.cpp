@@ -1,10 +1,11 @@
 // @component ap_control-tests
 // @purpose   Test ControlClient: stavy operaci, navazani na pending po vypadku, odmitnuti vadnych zadosti a zprav, keepalive a konce spojeni.
-// @depends   crypto, ap_secure
+// @depends   ap_identity, crypto, ap_secure
 #include <doctest.h>
 
 #include "control_test_relay.h"
 
+#include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/secure/relay_channel.h>
 #include <ithaca/ap/secure/secret_wrap.h>
 #include <ithaca/ap/secure/signatures.h>
@@ -356,6 +357,76 @@ TEST_CASE("ap_control client: the result of device add waits for the pairing cod
     }
 }
 
+TEST_CASE("ap_control client: incoming_session from a contact needs the pinned list and an enabled application") {
+    Scenario s;
+    TestRelay& relay = s.relay;
+    relay.addAccount(relay.bytes("signed_list_2"));
+    // Kontakt: cizi ucet, jehoz jedine zarizeni je "notebook" ze sveta vektoru.
+    const crypto::P256KeyPair other_user = crypto::p256GenerateKeyPair().take();
+    Peer& notebook = relay.peer("notebook");
+    identity::NewDevice entry;
+    entry.name = "Notebook";
+    entry.signing_key = notebook.keys->signingPublicKey();
+    entry.key_agreement_key = notebook.keys->keyAgreementPublicKey();
+    entry.key_agreement_signature = secure::signKeyAgreementKey(*notebook.keys).value();
+    const auto contact_list = identity::createFirstDeviceList("u_0123456789abcdef0123456789abcdef", "realm", entry, 1797120000,
+                                                              other_user.private_key.view());
+    REQUIRE(contact_list.ok());
+    identity::ContactDirectory directory;
+    IncomingSession incoming;
+    incoming.session_id = relay.id16("session_id");
+    incoming.application = "chat";
+    incoming.leg_node = "1";
+    incoming.from_device_id = notebook.device_id;
+
+    SUBCASE("without a directory or enabled applications the contact is refused") {
+        Connection& mac = s.registered("mac", "signed_list_2", "wrapped_for_mac");
+        REQUIRE(directory.pin(other_user.public_key, contact_list.value().signed_device_list).ok());
+        REQUIRE(mac.server->notify(incoming).ok());
+        relay.pump();
+        CHECK(mac.last<IncomingSessionReceived>() == nullptr);
+        CHECK(s.logged("mac", "\"reason\":\"not_contact\""));
+    }
+    SUBCASE("an enabled application from a pinned contact is accepted and carries the contact account") {
+        relay.peer("mac").contacts = &directory;
+        relay.peer("mac").contact_applications = {"chat"};
+        REQUIRE(directory.pin(other_user.public_key, contact_list.value().signed_device_list).ok());
+        Connection& mac = s.registered("mac", "signed_list_2", "wrapped_for_mac");
+        REQUIRE(mac.server->notify(incoming).ok());
+        relay.pump();
+        REQUIRE(mac.last<IncomingSessionReceived>() != nullptr);
+        CHECK(mac.last<IncomingSessionReceived>()->peer_user_id == "u_0123456789abcdef0123456789abcdef");
+        // Jina aplikace, nebo kontakt smazan z registru: odmitnuto.
+        mac.events.clear();
+        incoming.application = "apssh";
+        REQUIRE(mac.server->notify(incoming).ok());
+        relay.pump();
+        CHECK(mac.last<IncomingSessionReceived>() == nullptr);
+        incoming.application = "chat";
+        CHECK(directory.remove("u_0123456789abcdef0123456789abcdef"));
+        REQUIRE(mac.server->notify(incoming).ok());
+        relay.pump();
+        CHECK(mac.last<IncomingSessionReceived>() == nullptr);
+    }
+    SUBCASE("the session config is built only for the contact of an enabled application") {
+        relay.peer("pc").contacts = &directory;
+        relay.peer("pc").contact_applications = {"chat"};
+        REQUIRE(directory.pin(other_user.public_key, contact_list.value().signed_device_list).ok());
+        Connection& pc = s.registered("pc", "signed_list_2", "wrapped_for_pc");
+        ConnectAccepted accepted;
+        accepted.target_device_id = notebook.device_id;
+        accepted.session_id = relay.id16("session_id");
+        accepted.session_token = {};
+        accepted.leg_node = "1";
+        accepted.application = "chat";
+        CHECK(pc.client->sessionConfig(accepted).ok());
+        accepted.application = "apssh";
+        CHECK_FALSE(pc.client->sessionConfig(accepted).ok());
+        accepted.application = "";
+        CHECK_FALSE(pc.client->sessionConfig(accepted).ok());
+    }
+}
+
 TEST_CASE("ap_control client: incoming_session is checked against the held list") {
     Scenario s;
     TestRelay& relay = s.relay;
@@ -370,7 +441,7 @@ TEST_CASE("ap_control client: incoming_session is checked against the held list"
         REQUIRE(mac.server->notify(incoming).ok());
         relay.pump();
         CHECK(mac.last<IncomingSessionReceived>() == nullptr);
-        CHECK(s.logged("mac", "\"reason\":\"unknown_device\""));
+        CHECK(s.logged("mac", "\"reason\":\"not_contact\""));
         incoming.from_device_id = mac.peer->device_id;
         REQUIRE(mac.server->notify(incoming).ok());
         relay.pump();

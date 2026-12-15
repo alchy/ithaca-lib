@@ -31,6 +31,7 @@
 #include <ithaca/ap/control/device_session.h>
 #include <ithaca/ap/control/messages.h>
 #include <ithaca/ap/events/event.h>
+#include <ithaca/ap/identity/contact_directory.h>
 #include <ithaca/ap/identity/device_list_keeper.h>
 #include <ithaca/ap/secure/random_source.h>
 #include <ithaca/ap/secure/relay_channel.h>
@@ -161,14 +162,16 @@ struct ConnectAccepted {
     Id16         session_id{};
     SessionToken session_token{};
     std::string  leg_node;
+    std::string  application;   // aplikace z pozadavku (jde do prologu ap obalu); prazdna jen u rucne slozene udalosti
 };
-// Jine zarizeni uctu se chce spojit (cil); zadost uz prosla kontrolami automatu.
+// Jine zarizeni uctu nebo kontaktu se chce spojit (cil); zadost uz prosla kontrolami automatu.
 struct IncomingSessionReceived {
     Id16         session_id{};
     DeviceId     from_device_id{};
     std::string  application;
     SessionToken session_token{};
     std::string  leg_node;
+    std::string  peer_user_id;   // prazdne = zarizeni vlastniho uctu; jinak user_id kontaktu (z ContactDirectory, ne od relay)
 };
 // Spojeni skoncilo; automat se dal nepouziva.
 struct ConnectionClosed {
@@ -260,6 +263,11 @@ public:
         // Aplikace, jejichz prichozi relace prijme zarizeni s roli `client` (jine automat odmitne sam
         // s duvodem role_client, at relay pusti cokoli). Prazdne = zadne. Volbu dava aplikace.
         std::vector<std::string>     client_role_applications;
+        // Kontakty (relace mezi ucty): registr pripnutych klicu a seznamu kontaktu (musi prezit automat) a
+        // aplikace, ktere smi zarizeni od kontaktu prijmout a kontaktum nabidnout. Prazdne `contact_applications`
+        // nebo chybejici registr = relace od cizich uctu se odmitaji vzdy (`not_contact`), `connectContact` nejde.
+        identity::ContactDirectory*  contacts = nullptr;
+        std::vector<std::string>     contact_applications;
     };
 
     enum class State : uint8_t {
@@ -345,8 +353,11 @@ public:
     Status connect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms);
     // Jako connect, ale cil je zarizeni JINEHO uctu (kontakt): nemusi byt v drzenem seznamu. Relay pusti
     // spojeni jen po hrane mezi ucty, jen v realmu s touto funkci a jen na zarizeni online; jinak
-    // OperationFailed `not_allowed` (stejna odpoved pro cizi, neexistujici i bez hrany). Prichozi
-    // relaci od cizi ucty ControlClient zatim odmita (viz IncomingSessionRefused "unknown_device").
+    // OperationFailed `not_allowed` (stejna odpoved pro cizi, neexistujici i bez hrany). Samotny `connect` na
+    // relay nic nekontroluje (to je vec relay); relaci z vysledku (sessionConfig / openSession) ale automat sestavi
+    // jen pro zarizeni kontaktu z Config::contacts a aplikaci z Config::contact_applications (jinak InvalidArgument).
+    // Prichozi relaci od cizi ucty automat prijme jen od zarizeni kontaktu a jen pro tyto aplikace (jinak ji odmitne
+    // s duvodem `not_contact`).
     Status connectContact(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms);
 
     // ---- Relace mezi zarizenimi (datova noha; device_session.h) ----
@@ -409,6 +420,7 @@ private:
     struct OutstandingRequest {
         MessageType          type = MessageType::Ping;
         std::vector<uint8_t> id;       // registration_id / pairing_id / target_device_id
+        std::string          application;   // jen u `connect`
     };
     enum class RegistrationStep : uint8_t { None, Requested, WaitingEmail, WaitingCode, CodeSent, InitSent, CancelSent };
     enum class DeviceAddStep : uint8_t { None, Requested, WaitingCode, CodeSent, WaitingApproval };
@@ -427,7 +439,9 @@ private:
     void     emit(ClientEvent event);
     void     log(events::EventId id, std::initializer_list<events::Field> fields);
     Status   requireReady(bool registered) const;
-    Result<uint32_t> sendRequest(RequestBody body, std::vector<uint8_t> id, uint64_t now_ms);
+    Result<uint32_t> sendRequest(RequestBody body, std::vector<uint8_t> id, uint64_t now_ms, std::string application = {});
+    Status           sendConnect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms);
+    bool             contactApplication(std::string_view application) const;
     void     sendPlain(const Result<std::vector<uint8_t>>& plaintext);
     void     collectOutput();
     void     sendErrorReply(uint32_t request_id, ProtocolError code);
@@ -436,7 +450,8 @@ private:
     Hello    makeHello() const;
     Status   doSendHello(uint64_t now_ms);
     Result<DeviceSession::Config> makeSessionConfig(SessionRole role, const Id16& session_id, const SessionToken& session_token,
-                                                    const DeviceId& peer_device_id, const std::string& leg_node) const;
+                                                    const DeviceId& peer_device_id, const std::string& leg_node,
+                                                    const std::string& application) const;
 
     void handleMessage(ByteView plaintext, uint64_t now_ms);
     void handleResponse(const Response& response, uint64_t now_ms);

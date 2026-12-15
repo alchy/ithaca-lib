@@ -57,6 +57,7 @@ if(ITHACA_LIB_WITH_AP)
 
     # --- ap_identity (L4) -------------------------------------------------------------------
     add_library(ithaca_ap_identity STATIC
+        identity/contact_directory.cpp
         identity/contact_invite.cpp
         identity/device_list.cpp
         identity/device_list_keeper.cpp)

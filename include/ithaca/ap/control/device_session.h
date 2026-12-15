@@ -14,6 +14,10 @@
 //   close()                     radne zavreni: zaviraci ramec; transport bez nej = utnuti
 //   takeEvents()                SessionOpened / SessionFailed / SessionClosed / SessionDeviceListChanged
 //
+// Relace mezi ucty (Config::contact_user_id): protejsek je zarizeni kontaktu z ContactDirectory; po
+// overovacim ramci si strany vymeni vlastni podepsane seznamy a protejsek se overuje proti seznamu
+// kontaktu (ap-protocol.md, kap. 5.4). `peerAccount()` rika, cim ucet protejsku je.
+//
 // Slozeni: secure::DeviceChannel (Noise NN, podpisy klici zarizeni, vymena stavu seznamu, kontrola
 // clenstvi, rekey) a identity::DeviceListKeeper (pravidla prijeti seznamu). Relace ma vlastniho
 // drzitele seznamu (kopie drzeneho seznamu v dobe vzniku), takze nezavisi na zivotnosti ani vlaknu
@@ -31,6 +35,7 @@
 
 #include <ithaca/ap/control/common.h>
 #include <ithaca/ap/control/messages.h>
+#include <ithaca/ap/identity/contact_directory.h>
 #include <ithaca/ap/identity/device_list_keeper.h>
 #include <ithaca/ap/secure/device_channel.h>
 #include <ithaca/ap/secure/random_source.h>
@@ -52,6 +57,13 @@ namespace ithaca::ap::control {
 // kap. 7); relay prijme nejvys 256 KiB a vetsi zpravu zavre kodem 1009.
 inline constexpr size_t kMaxLegMessageSize = 65536;
 
+// Ucet protejsku relace (overeny: z ap obalu a seznamu, ne z udaju relay).
+struct PeerAccount {
+    bool                own = true;       // protejsek je z vlastniho uctu
+    std::string         user_id;
+    secure::Fingerprint user_fp{};        // otisk uzivatelskeho klice (A4); u kontaktu klice, ktery je pripnuty
+};
+
 // Strana relace: Caller poslal `connect` (iniciator handshaku), Target dostal `incoming_session`.
 enum class SessionRole : uint8_t { Caller, Target };
 // "caller" / "target". Vlakno: libovolne, RT-SAFE.
@@ -61,7 +73,8 @@ const char* sessionRoleName(SessionRole role) noexcept;
 
 // Protejsek je overeny (podpis, id z prologu, verze, clenstvi v seznamu); jdou data aplikace.
 struct SessionOpened {
-    DeviceId peer_device_id{};
+    DeviceId    peer_device_id{};
+    std::string peer_user_id;   // ucet protejsku: u relace mezi ucty user_id kontaktu, jinak prazdne (vlastni ucet)
 };
 // Relace skoncila driv, nez byl protejsek overen. `failure` je duvod z vyctu handshake_failure;
 // u `closed` rika `transport_reason`, proc skoncil transport (Peer, Network, ProtocolViolation,
@@ -80,6 +93,9 @@ struct SessionClosed {
 struct SessionDeviceListChanged {
     std::vector<uint8_t> signed_device_list;
     uint32_t             version = 0;
+    // Prazdne = novejsi seznam VLASTNIHO uctu (ulozit a predat automatu); jinak user_id kontaktu, jehoz novejsi
+    // seznam relace prijala (uz je v ContactDirectory; aplikace ho ulozi).
+    std::string          contact_user_id;
 };
 
 using SessionEvent = std::variant<SessionOpened, SessionFailed, SessionClosed, SessionDeviceListChanged>;
@@ -102,6 +118,13 @@ public:
         std::vector<uint8_t>  signed_device_list;
         // ... nebo hotovy drzitel (ma prednost; musi prezit relaci a patrit stejnemu vlaknu).
         identity::DeviceListKeeper* device_list = nullptr;
+        // Aplikace relace: je v prologu ap obalu (obe strany ji musi znat stejne). Prazdne = prolog bez ni
+        // (zkousky obalu); ControlClient ji vzdy vyplni.
+        std::string           application;
+        // Relace mezi ucty: `contact_user_id` = kontakt, jehoz zarizeni je protejsek; `contacts` jeho pripnuty
+        // klic a seznam drzi (musi prezit relaci). `account` a `signed_device_list` jsou i tady VLASTNIHO uctu.
+        identity::ContactDirectory* contacts = nullptr;
+        std::string           contact_user_id;
         secure::RandomSource* random = nullptr;          // nullptr = system
         log::Logger*          logger = nullptr;          // nullptr = nelogovat
         std::vector<uint16_t> protocol_versions = {secure::kProtocolVersion};   // verze ap obalu
@@ -163,6 +186,8 @@ public:
     const std::string&  legNode() const noexcept { return leg_node_; }
     const DeviceId&     deviceId() const noexcept;
     const DeviceId&     peerDeviceId() const noexcept;
+    // Ucet protejsku (u relace mezi ucty kontakt z registru, jinak vlastni ucet).
+    const PeerAccount&  peerAccount() const noexcept { return peer_account_; }
     // Drzitel seznamu, se kterym relace pracuje.
     const identity::DeviceListKeeper& deviceList() const noexcept { return *keeper_; }
     // Bajty dat aplikace odeslane a prijate touto relaci.
@@ -186,6 +211,9 @@ private:
     std::unique_ptr<identity::DeviceListKeeper> own_keeper_;   // kdyz relace drzi seznam sama
     identity::DeviceListKeeper*             keeper_ = nullptr;
     uint64_t                                keeper_changes_ = 0;
+    PeerAccount                             peer_account_;
+    std::unique_ptr<identity::ContactPeerPort> contact_port_;
+    uint64_t                                contact_changes_ = 0;
     std::unique_ptr<secure::DeviceChannel>  channel_;
     std::vector<uint8_t>                    output_;
     std::vector<uint8_t>                    received_;

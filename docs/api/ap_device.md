@@ -106,6 +106,17 @@ podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`, `recent_a
 
 `application` je jméno aplikace nad relací podle schématu zpráv: `[a-z][a-z0-9]{0,31}`.
 
+### Kontakty a relace mezi účty
+
+`Device::contacts()` vrací `identity::ContactDirectory&` (pin / update / remove; aplikace ho plní
+z balíku pozvánky a drží ho persistentně). `Device::Options::contact_applications` jsou aplikace, které
+zařízení od kontaktů přijme a kontaktům nabídne (výchozí žádné; `direct`, `punch`, `route` nejsou
+povolené – `open` je odmítne). `Device::connectContact(device_id, application, timeout_ms)` jako `connectTo`;
+relace s kontaktem jde vždy přes relay (cesta `relay`, důvod `not_eligible`). `IncomingSession::peer_user_id`,
+`SessionInfo::peer_user_id` a `Session::peerAccount()` (`own`, `user_id`, `user_fp` = otisk připnutého
+uživatelského klíče) říkají, s kým se mluví. Událost `ContactListUpdated{user_id, signed_device_list, version}`
+nese novější seznam kontaktu, který přinesla relace (registr už ho má; aplikace ho uloží).
+
 ### Přejmenování a odvolání
 
 `rename` a `revoke` smí jen počítač, který drží uživatelský klíč: podepíše novou verzi seznamu a

@@ -362,7 +362,7 @@ class SessionTests(unittest.TestCase):
         with core.Connection(device_config("pc", True), device_keys("pc")) as pc:
             wait_event(pc, "hello_completed", [])
             base = {"event": "connect_accepted", "target_device_id": bytes.fromhex(WORLD["devices"]["mac"]["device_id"]),
-                    "session_id": bytes.fromhex(WORLD["session_id"])}
+                    "session_id": bytes.fromhex(WORLD["session_id"]), "application": "ssh"}
             cases = (({"session_token": b"\xEE" * 32, "leg_node": "rejected"}, 4001, "token_invalid"),
                      ({"session_token": bytes.fromhex(WORLD["caller_token"]), "leg_node": "lonely"}, 4002, "pair_timeout"))
             for fields, code, reason in cases:

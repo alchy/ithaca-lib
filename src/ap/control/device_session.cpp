@@ -1,10 +1,11 @@
 // @component ap_control
 // @purpose   Implementace DeviceSession: token nohy, ap obal nad DeviceChannel, udalosti relace, radne zavreni a log e2e_closed.
-// @depends   ap_events
+// @depends   ap_events, ap_secure
 // @thread    any
 #include <ithaca/ap/control/device_session.h>
 
 #include <ithaca/ap/events/event.h>
+#include <ithaca/ap/secure/fingerprint.h>
 
 #include <algorithm>
 #include <utility>
@@ -49,7 +50,27 @@ Result<std::unique_ptr<DeviceSession>> DeviceSession::create(const Config& confi
     }
     session->keeper_changes_ = session->keeper_->changeCount();
 
+    const bool contact = !config.contact_user_id.empty();
+    if (contact) {
+        if (config.contacts == nullptr || config.application.empty()) {
+            return makeError(ErrorCode::InvalidArgument, "session: a contact session needs the contact registry and the application");
+        }
+        const std::optional<identity::ContactRecord> record = config.contacts->find(config.contact_user_id);
+        if (!record.has_value()) return makeError(ErrorCode::NotFound, "session: no such contact");
+        const Result<secure::Fingerprint> fingerprint = secure::userKeyFingerprint(record->user_public_key);
+        if (!fingerprint.ok()) return fingerprint.error();
+        session->peer_account_ = PeerAccount{false, record->user_id, fingerprint.value()};
+        session->contact_port_ = std::make_unique<identity::ContactPeerPort>(*config.contacts, config.contact_user_id);
+    } else {
+        const identity::Account& own = session->keeper_->account();
+        const Result<secure::Fingerprint> fingerprint = secure::userKeyFingerprint(own.user_public_key);
+        if (!fingerprint.ok()) return fingerprint.error();
+        session->peer_account_ = PeerAccount{true, own.user_id, fingerprint.value()};
+    }
+
     secure::DeviceChannel::Config channel;
+    channel.application = config.application;
+    channel.contact = session->contact_port_.get();
     channel.role = config.role == SessionRole::Caller ? secure::HandshakeRole::Initiator : secure::HandshakeRole::Responder;
     channel.peer_device_id = config.peer_device_id;
     channel.session_id = config.session_id;
@@ -98,11 +119,15 @@ void DeviceSession::afterChannel() {
     if (keeper_->changeCount() != keeper_changes_) {
         // Protejsek dorucil novejsi seznam; plati, i kdyz relace hned potom selze (napr. peer_unknown).
         keeper_changes_ = keeper_->changeCount();
-        emit(SessionDeviceListChanged{keeper_->signedList(), keeper_->list().version});
+        emit(SessionDeviceListChanged{keeper_->signedList(), keeper_->list().version, {}});
+    }
+    if (contact_port_ != nullptr && contact_port_->changeCount() != contact_changes_) {
+        contact_changes_ = contact_port_->changeCount();
+        emit(SessionDeviceListChanged{contact_port_->signedList(), contact_port_->version(), contact_port_->userId()});
     }
     if (state_ == State::Handshake && channel_->wasOpen()) {
         state_ = State::Open;
-        emit(SessionOpened{channel_->peerDeviceId()});
+        emit(SessionOpened{channel_->peerDeviceId(), peer_account_.own ? std::string() : peer_account_.user_id});
     }
     if (state_ == State::Closed || channel_->state() != secure::ChannelState::Closed) return;
     if (state_ == State::Handshake) {

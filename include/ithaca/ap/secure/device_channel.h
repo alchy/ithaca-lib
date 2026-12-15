@@ -12,6 +12,10 @@
 //   oba smery, citac 1   list_state_frame {device_list_version, device_list_hash}
 //   citac 2 strany s vyssi verzi seznamu:   signed_device_list
 //   kontrola 6 (protejsek je v seznamu), pak proud bajtu aplikace (SSH)
+//
+// Relace mezi ucty (Config::contact): po overovacim ramci (citac 1) vzdy odchazi vlastni signed_device_list a
+// ocekava se seznam protejsku; ten projde pravidly prijeti proti pripnutemu klici kontaktu a kontrola 6 se
+// dela proti nemu. list_state_frame se nepouzije (verze seznamu dvou ruznych uctu spolu nesouvisi).
 //   konec: zaviraci ramec (prazdny otevreny text, zprava Noise 16 B) = radne zavreni; transport,
 //   ktery skonci bez nej, je utnuti (kap. 5.5)
 //
@@ -45,6 +49,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace ithaca::ap::secure {
@@ -61,6 +66,12 @@ public:
         log::Logger*          logger = nullptr;          // nullptr = nelogovat
         std::vector<uint16_t> protocol_versions = {kProtocolVersion};
         uint64_t              handshake_timeout_ms = kHandshakeTimeoutMs;   // od vzniku do overeni protejsku
+        // Jmeno aplikace relace: je v prologu handshaku, takze ho obe strany musi znat stejne (jinak se
+        // handshake neotevre, `decrypt_failed`). Prazdne = prolog bez aplikace (vektory, zkousky obalu).
+        std::string           application;
+        // Relace mezi ucty (kontakt): protejsek se overuje proti seznamu kontaktu (viz ContactListPort),
+        // `device_list` je tu seznam VLASTNIHO uctu a odchazi protejsku. Vyzaduje `application`.
+        ContactListPort*      contact = nullptr;
     };
 
     // Zalozi automat; volajici ma hned v takeOutput() prvni zpravu handshaku.
@@ -102,7 +113,7 @@ public:
 
 private:
     // Kde je overovani protejsku.
-    enum class Phase : uint8_t { Handshake, AuthFrame, ListState, PeerList, Data };
+    enum class Phase : uint8_t { Handshake, AuthFrame, ListState, PeerList, ContactList, Data };
 
     DeviceChannel() = default;
     Status fail(HandshakeFailure failure, ErrorCode code, const char* message);
@@ -111,6 +122,7 @@ private:
     Status handleAuthFrame(ByteView plaintext);
     Status handleListState(ByteView plaintext);
     Status handlePeerList(ByteView plaintext);
+    Status handleContactList(ByteView plaintext);
     Status completeHandshake();
     Status queueFrame(ByteView plaintext);
 
@@ -120,6 +132,7 @@ private:
     HandshakeRole                 role_ = HandshakeRole::Initiator;
     crypto::DeviceKeys*           device_keys_ = nullptr;
     DeviceListPort*               device_list_ = nullptr;
+    ContactListPort*              contact_ = nullptr;
     log::Logger*                  logger_ = nullptr;
     std::vector<uint16_t>         protocol_versions_;
     SessionId                     session_id_{};

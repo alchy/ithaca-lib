@@ -108,6 +108,7 @@ const char* eventName(const Event& event) noexcept {
                           [](const InviteRequested&) { return "invite_requested"; },
                           [](const InviteCancelledByRelay&) { return "invite_cancelled_by_relay"; },
                           [](const InviteResultReceived&) { return "invite_result_received"; },
+                          [](const ContactListUpdated&) { return "contact_list_updated"; },
                       },
                       event);
 }
@@ -157,6 +158,7 @@ public:
     std::string                       stun_relay;
     bool                              direct_enabled = true;
     std::unique_ptr<profile::Profile> profile;
+    identity::ContactDirectory        directory;   // kontakty (registr, ktery plni aplikace)
 
     std::mutex              mutex;      // vse niz
     std::condition_variable changed;
@@ -196,6 +198,26 @@ public:
     }
     void purgeIncoming(uint64_t now_ms) {
         std::erase_if(incoming, [&](const auto& entry) { return now_ms - entry.second.received_ms > kIncomingLifetimeMs; });
+    }
+    // Ucet zarizeni protejsku: vlastni (podle seznamu), nebo kontakt z registru. Vola se se zamcenym mutexem.
+    std::optional<control::PeerAccount> peerAccountOf(const control::DeviceId& device_id) const {
+        const std::optional<control::ClientAccount> account = profile->account();
+        if (account.has_value()) {
+            const std::optional<identity::DeviceList> list = listOf(account);
+            if (list.has_value()) {
+                for (const identity::DeviceEntry& entry : list->devices) {
+                    if (entry.device_id != device_id) continue;
+                    const Result<secure::Fingerprint> code = secure::userKeyFingerprint(account->user_public_key);
+                    if (!code.ok()) return std::nullopt;
+                    return control::PeerAccount{true, account->user_id, code.value()};
+                }
+            }
+        }
+        const std::optional<identity::ContactRecord> contact = directory.findByDevice(device_id);
+        if (!contact.has_value()) return std::nullopt;
+        const Result<secure::Fingerprint> code = secure::userKeyFingerprint(contact->user_public_key);
+        if (!code.ok()) return std::nullopt;
+        return control::PeerAccount{false, contact->user_id, code.value()};
     }
     std::string nameOf(const control::DeviceId& device_id) const {
         const std::optional<identity::DeviceList> list = listOf(profile->account());
@@ -499,7 +521,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 IncomingEntry entry;
                 entry.request = request;
                 entry.event = IncomingSession{request.session_id, request.from_device_id, nameOf(request.from_device_id),
-                                              request.application};
+                                              request.application, request.peer_user_id};
                 entry.received_ms = now_ms;
                 push(entry.event);
                 incoming[request.session_id] = std::move(entry);
@@ -546,8 +568,12 @@ void DeviceCore::peerDeviceList(const std::vector<uint8_t>& signed_device_list) 
 // ---- Session -----------------------------------------------------------------------------------------
 
 Session::Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
-                 std::shared_ptr<SessionPath> path)
-    : core_(std::move(core)), connection_(std::move(connection)), info_(std::move(info)), path_(std::move(path)) {
+                 control::PeerAccount peer_account, std::shared_ptr<SessionPath> path)
+    : core_(std::move(core)),
+      connection_(std::move(connection)),
+      info_(std::move(info)),
+      peer_account_(std::move(peer_account)),
+      path_(std::move(path)) {
     const std::lock_guard<std::mutex> lock(core_->mutex);
     core_->sessions.push_back(this);
 }
@@ -584,7 +610,15 @@ void Session::absorb(connection::SessionConnection::Batch& batch) {
                            reason_ = closed.reason;
                            clean_ = closed.clean;
                        },
-                       [&](const control::SessionDeviceListChanged& list) { core_->peerDeviceList(list.signed_device_list); },
+                       [&](const control::SessionDeviceListChanged& list) {
+                           if (list.contact_user_id.empty()) {
+                               core_->peerDeviceList(list.signed_device_list);
+                               return;
+                           }
+                           // Novejsi seznam kontaktu uz je v registru; aplikace ho ulozi.
+                           const std::lock_guard<std::mutex> lock(core_->mutex);
+                           core_->push(ContactListUpdated{list.contact_user_id, list.signed_device_list, list.version});
+                       },
                    },
                    *session);
     }
@@ -637,6 +671,12 @@ void Session::close() { connection_->close(); }
 Device::Device(std::shared_ptr<DeviceCore> core) : core_(std::move(core)) {}
 
 Result<std::unique_ptr<Device>> Device::open(Options options) {
+    for (const std::string& application : options.contact_applications) {
+        if (!control::validApplication(application) || application == kDirectApplication || application == kPunchApplication ||
+            application == kRouteApplication) {
+            return makeError(ErrorCode::InvalidArgument, "contact_applications: `" + application + "` is not a valid application for contacts");
+        }
+    }
     profile::Profile::Options profile_options;
     profile_options.directory = options.directory;
     profile_options.create = options.create;
@@ -785,6 +825,8 @@ Status Device::connect() {
     config.client.account = account;
     config.client.client_role_applications = core.options.client_role_applications;
     if (!config.client.client_role_applications.empty()) config.client.client_role_applications.emplace_back(kDirectApplication);
+    config.client.contacts = &core.directory;
+    config.client.contact_applications = core.options.contact_applications;
     config.transport = transport_options;
     config.reconnect = core.options.reconnect;
     config.thread_hook = core.options.thread_hook;
@@ -1010,7 +1052,7 @@ Status Device::forgetServiceKey() {
 }
 
 Result<control::ConnectAccepted> Device::requestConnect(const control::DeviceId& device_id, std::string_view application,
-                                                   int timeout_ms) {
+                                                   int timeout_ms, bool contact) {
     DeviceCore& core = *core_;
     std::shared_ptr<connection::ControlConnection> link;
     {
@@ -1027,7 +1069,7 @@ Result<control::ConnectAccepted> Device::requestConnect(const control::DeviceId&
         const std::lock_guard<std::mutex> lock(core.mutex);
         core.connects.erase(device_id);
     };
-    const Status sent = link->connect(device_id, application);
+    const Status sent = contact ? link->connectContact(device_id, application) : link->connect(device_id, application);
     if (!sent.ok()) {
         forget();
         return sent;
@@ -1070,17 +1112,39 @@ static SessionPath::Report pathReporter(DeviceCore& core, const control::Id16& s
     };
 }
 
-// Relace, ktera po prime ceste nepujde ze sveho duvodu: vypnuto v nastaveni, nebo pomocna aplikace.
-static void decideWithoutDirect(SessionPath& path, std::string_view application) {
-    if (!mayGoDirect(application)) path.decide("relay", "not_eligible", "this kind of connection always uses the relay");
+// Relace, ktera po prime ceste nepujde ze sveho duvodu: vypnuto v nastaveni, pomocna aplikace, nebo kontakt.
+static void decideWithoutDirect(SessionPath& path, std::string_view application, bool contact = false) {
+    if (contact) path.decide("relay", "not_eligible", "a session with a contact always uses the relay");
+    else if (!mayGoDirect(application)) path.decide("relay", "not_eligible", "this kind of connection always uses the relay");
     else path.decide("relay", "off", "the direct path is switched off in the settings");
 }
 
 Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& device_id, std::string_view application,
                                                    int timeout_ms) {
+    return openOutgoing(device_id, application, timeout_ms, false);
+}
+
+Result<std::unique_ptr<Session>> Device::connectContact(const control::DeviceId& device_id, std::string_view application,
+                                                        int timeout_ms) {
+    return openOutgoing(device_id, application, timeout_ms, true);
+}
+
+identity::ContactDirectory& Device::contacts() { return core_->directory; }
+
+Result<std::unique_ptr<Session>> Device::openOutgoing(const control::DeviceId& device_id, std::string_view application,
+                                                      int timeout_ms, bool contact) {
     if (application == kDirectApplication) return makeError(ErrorCode::InvalidArgument, "the application name `direct` is reserved");
     DeviceCore& core = *core_;
-    const Result<control::ConnectAccepted> accepted = requestConnect(device_id, application, timeout_ms);
+    if (contact) {
+        // Drive nez se relay vubec zepta: zarizeni kontaktu z registru a aplikace povolena pro kontakty.
+        const bool allowed = std::find(core.options.contact_applications.begin(), core.options.contact_applications.end(),
+                                       application) != core.options.contact_applications.end();
+        if (!allowed) return makeError(ErrorCode::InvalidArgument, "the application is not enabled for contacts (Options::contact_applications)");
+        if (!core.directory.findByDevice(device_id).has_value()) {
+            return makeError(ErrorCode::InvalidArgument, "the device is not a device of a contact (contacts())");
+        }
+    }
+    const Result<control::ConnectAccepted> accepted = requestConnect(device_id, application, timeout_ms, contact);
     if (!accepted.ok()) return accepted.error();
     std::shared_ptr<connection::ControlConnection> link;
     std::string                                    relay;
@@ -1089,7 +1153,7 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
         const std::lock_guard<std::mutex> lock(core.mutex);
         link = core.connection;
         relay = core.stun_relay;
-        direct = core.direct_enabled && mayGoDirect(application);
+        direct = core.direct_enabled && mayGoDirect(application) && !contact;
     }
     if (link == nullptr) return makeError(ErrorCode::Io, "the device is not connected");
 
@@ -1113,7 +1177,17 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
             path->decide("relay", failure.reason, failure.detail);
         }
     } else {
-        decideWithoutDirect(*path, application);
+        decideWithoutDirect(*path, application, contact);
+    }
+    // Ucet protejsku se zjisti pred otevrenim relace (registr se muze mezitim zmenit; relaci pak overi obal).
+    std::optional<control::PeerAccount> peer;
+    {
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        peer = core.peerAccountOf(device_id);
+    }
+    if (!peer.has_value() || peer->own == contact) {
+        return makeError(ErrorCode::InvalidArgument, contact ? "the device is not a device of a contact"
+                                                             : "the device is not a device of this account");
     }
     Result<std::unique_ptr<connection::SessionConnection>> session = link->openSession(accepted.value(), wrap);
     if (!session.ok()) return session.error();
@@ -1121,13 +1195,14 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
     info.session_id = accepted.value().session_id;
     info.peer_device_id = device_id;
     info.application = std::string(application);
+    info.peer_user_id = peer->own ? std::string() : peer->user_id;
     info.incoming = false;
     info.opened_at_ms = transport::systemNowMs();
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
         info.peer_name = core.nameOf(device_id);
     }
-    return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info), std::move(path)));
+    return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info), *peer, std::move(path)));
 }
 
 Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& session_id) {
@@ -1147,11 +1222,14 @@ Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& ses
     auto path = std::make_shared<SessionPath>(pathReporter(core, entry.event.session_id));
     std::function<transport::LinkOpener(transport::LinkOpener)> wrap;
     bool direct = false;
+    std::optional<control::PeerAccount> peer;
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
-        direct = core.direct_enabled && mayGoDirect(entry.event.application);
+        direct = core.direct_enabled && mayGoDirect(entry.event.application) && entry.event.peer_user_id.empty();
+        peer = core.peerAccountOf(entry.event.from_device_id);
     }
-    if (!direct) decideWithoutDirect(*path, entry.event.application);
+    if (!peer.has_value()) return makeError(ErrorCode::NotFound, "the peer is no longer a device of this account or of a contact");
+    if (!direct) decideWithoutDirect(*path, entry.event.application, !entry.event.peer_user_id.empty());
     if (direct) {
         wrap = [paths = core.direct, peer = entry.event.from_device_id, id = entry.event.session_id, path](transport::LinkOpener relay_leg) {
             return paths->listen(std::move(relay_leg), peer, id, path);
@@ -1164,9 +1242,10 @@ Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& ses
     info.peer_device_id = entry.event.from_device_id;
     info.peer_name = entry.event.from_device_name;
     info.application = entry.event.application;
+    info.peer_user_id = entry.event.peer_user_id;
     info.incoming = true;
     info.opened_at_ms = transport::systemNowMs();
-    return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info), std::move(path)));
+    return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info), *peer, std::move(path)));
 }
 
 Status Device::rejectIncoming(const control::Id16& session_id) {

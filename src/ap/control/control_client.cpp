@@ -143,7 +143,7 @@ void ControlClient::sendPlain(const Result<std::vector<uint8_t>>& plaintext) {
     collectOutput();
 }
 
-Result<uint32_t> ControlClient::sendRequest(RequestBody body, std::vector<uint8_t> id, uint64_t now_ms) {
+Result<uint32_t> ControlClient::sendRequest(RequestBody body, std::vector<uint8_t> id, uint64_t now_ms, std::string application) {
     (void)now_ms;
     Request request;
     request.request_id = next_request_id_;
@@ -151,7 +151,7 @@ Result<uint32_t> ControlClient::sendRequest(RequestBody body, std::vector<uint8_
     const Result<std::vector<uint8_t>> encoded = encodeRequest(request);
     if (!encoded.ok()) return encoded.error();
     ++next_request_id_;
-    requests_[request.request_id] = OutstandingRequest{requestType(request.body), std::move(id)};
+    requests_[request.request_id] = OutstandingRequest{requestType(request.body), std::move(id), std::move(application)};
     sendPlain(encoded);
     return request.request_id;
 }
@@ -431,6 +431,7 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             event.session_id = accepted.session_id;
             event.session_token = accepted.session_token;
             event.leg_node = accepted.leg_node;
+            event.application = request.application;
             log(EventId::ConnectAccepted,
                 {Field::bytes(accepted.session_id), Field::bytes(event.target_device_id), Field::text(accepted.leg_node)});
             emit(std::move(event));
@@ -652,13 +653,22 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
     } else if (const auto* session = std::get_if<IncomingSession>(&notification)) {
         if (!registered_ || keeper_ == nullptr) return;
         const char* refusal = nullptr;
+        std::string peer_user_id;
         if (session->from_device_id == deviceId()) {
             refusal = "self";
         } else if (findDevice(keeper_->list(), session->from_device_id) == nullptr) {
-            refusal = "unknown_device";
-        } else if (config_.device_info.role == DeviceRole::Client &&
-                   std::find(config_.client_role_applications.begin(), config_.client_role_applications.end(), session->application) ==
-                       config_.client_role_applications.end()) {
+            // Cizi ucet: jen zarizeni kontaktu z registru a jen aplikace, ktere aplikace pro kontakty povolila.
+            const std::optional<identity::ContactRecord> contact =
+                config_.contacts != nullptr ? config_.contacts->findByDevice(session->from_device_id) : std::nullopt;
+            if (!contact.has_value() || contact->user_id == user_id_ || !contactApplication(session->application)) {
+                refusal = "not_contact";
+            } else {
+                peer_user_id = contact->user_id;
+            }
+        }
+        if (refusal == nullptr && config_.device_info.role == DeviceRole::Client &&
+            std::find(config_.client_role_applications.begin(), config_.client_role_applications.end(), session->application) ==
+                config_.client_role_applications.end()) {
             refusal = "role_client";   // klient prijima jen aplikace, ktere mu dovolila aplikace (Config::client_role_applications)
         }
         if (refusal != nullptr) {
@@ -669,7 +679,7 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         log(EventId::IncomingSessionReceived, {Field::bytes(session->session_id), Field::bytes(session->from_device_id),
                                                Field::text(session->application), Field::text(session->leg_node)});
         emit(IncomingSessionReceived{session->session_id, session->from_device_id, session->application,
-                                     session->session_token, session->leg_node});
+                                     session->session_token, session->leg_node, std::move(peer_user_id)});
     } else if (const auto* update = std::get_if<DeviceListUpdate>(&notification)) {
         handleListUpdate(update->device_list, now_ms);
     } else if (const auto* status = std::get_if<DevicesStatus>(&notification)) {
@@ -716,8 +726,20 @@ Status ControlClient::acceptPeerDeviceList(ByteView signed_device_list, uint64_t
 Result<DeviceSession::Config> ControlClient::makeSessionConfig(SessionRole role, const Id16& session_id,
                                                                const SessionToken& session_token,
                                                                const DeviceId& peer_device_id,
-                                                               const std::string& leg_node) const {
+                                                               const std::string& leg_node,
+                                                               const std::string& application) const {
     if (!registered_ || keeper_ == nullptr || !keeper_->hasList()) return wrongState("device is not registered");
+    if (!validApplication(application)) return wrongState("session: the application name is missing or outside the schema");
+    std::string contact_user_id;
+    if (findDevice(keeper_->list(), peer_device_id) == nullptr) {
+        // Zarizeni mimo vlastni seznam: jen zarizeni kontaktu, jen pro aplikace povolene pro kontakty.
+        const std::optional<identity::ContactRecord> contact =
+            config_.contacts != nullptr ? config_.contacts->findByDevice(peer_device_id) : std::nullopt;
+        if (!contact.has_value() || contact->user_id == user_id_ || !contactApplication(application)) {
+            return wrongState("session: the peer is not a device of this account or of a contact enabled for this application");
+        }
+        contact_user_id = contact->user_id;
+    }
     DeviceSession::Config session;
     session.role = role;
     session.session_id = session_id;
@@ -730,17 +752,20 @@ Result<DeviceSession::Config> ControlClient::makeSessionConfig(SessionRole role,
     session.random = config_.random;
     session.logger = config_.logger;
     session.handshake_timeout_ms = config_.timing.handshake_timeout_ms;
+    session.application = application;
+    session.contacts = config_.contacts;
+    session.contact_user_id = std::move(contact_user_id);
     return session;
 }
 
 Result<DeviceSession::Config> ControlClient::sessionConfig(const ConnectAccepted& accepted) const {
     return makeSessionConfig(SessionRole::Caller, accepted.session_id, accepted.session_token, accepted.target_device_id,
-                             accepted.leg_node);
+                             accepted.leg_node, accepted.application);
 }
 
 Result<DeviceSession::Config> ControlClient::sessionConfig(const IncomingSessionReceived& incoming) const {
     return makeSessionConfig(SessionRole::Target, incoming.session_id, incoming.session_token, incoming.from_device_id,
-                             incoming.leg_node);
+                             incoming.leg_node, incoming.application);
 }
 
 Result<std::unique_ptr<DeviceSession>> ControlClient::openSession(const ConnectAccepted& accepted, uint64_t now_ms) const {
@@ -1135,6 +1160,12 @@ Status ControlClient::rejectDeviceAdd(const Id16& pairing_id, uint64_t now_ms) {
 
 // ---- Spojeni ---------------------------------------------------------------------------------------
 
+bool ControlClient::contactApplication(std::string_view application) const {
+    return config_.contacts != nullptr &&
+           std::find(config_.contact_applications.begin(), config_.contact_applications.end(), application) !=
+               config_.contact_applications.end();
+}
+
 Status ControlClient::connect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms) {
     const Status ready = requireReady(true);
     if (!ready.ok()) return ready;
@@ -1142,19 +1173,24 @@ Status ControlClient::connect(const DeviceId& target_device_id, std::string_view
         target_device_id != deviceId()) {
         return wrongState("target is not in the device list");
     }
-    return connectContact(target_device_id, application, now_ms);
+    return sendConnect(target_device_id, application, now_ms);
 }
 
 Status ControlClient::connectContact(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms) {
     const Status ready = requireReady(true);
     if (!ready.ok()) return ready;
+    return sendConnect(target_device_id, application, now_ms);
+}
+
+Status ControlClient::sendConnect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms) {
     if (!validApplication(application)) return wrongState("application name is outside the schema");
     if (target_device_id == deviceId()) return wrongState("target is this device");
     Connect message;
     message.target_device_id = target_device_id;
     message.application = std::string(application);
     const Result<uint32_t> sent =
-        sendRequest(std::move(message), std::vector<uint8_t>(target_device_id.begin(), target_device_id.end()), now_ms);
+        sendRequest(std::move(message), std::vector<uint8_t>(target_device_id.begin(), target_device_id.end()), now_ms,
+                    std::string(application));
     if (!sent.ok()) return sent.error();
     log(EventId::ConnectRequested, {Field::bytes(target_device_id), Field::text(application)});
     return okStatus();

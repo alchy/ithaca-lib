@@ -106,6 +106,12 @@ které poslalo `connect`; odpovídající (`resp`) je cíl.
 - **Prolog** = `"ap/1 e2e" ‖ 0x00 ‖ device_id volajícího ‖ device_id cíle` (11 + 1 + 32 + 32 = 76 B).
   Volající zná cíl z `connect`, cíl zná volajícího z `incoming_session`. Podstrčí-li relay jiné id,
   prology se liší a handshake selže na značce zprávy 2.
+- **Vazba na aplikaci.** Relace přes `ControlClient` mají v prologu navíc aplikaci z `connect` /
+  `incoming_session`: `"ap/1 e2e app" ‖ 0x00 ‖ device_id volajícího ‖ device_id cíle ‖ application`
+  (text, ASCII, `[a-z][a-z0-9]{0,31}`; délka 12 + 1 + 64 + 1..32 B). Relay, který přepíše aplikaci
+  jedné ze stran, tak způsobí rozdílný prolog a handshake selže na značce zprávy 2 (`decrypt_failed`).
+  Bez aplikace (zkoušky obalu, zlaté vektory) platí původní prolog bez ní; z prologu se pozná, který
+  tvar strana použila (jiný kontext). Obě strany relace musí tvar použít stejně.
 - Před handshakem každá strana ověří, že `device_id` protějšku ≠ vlastní; jinak spojení neotevře.
 - **Zprávy handshaku** (payload obou je prázdný):
 
@@ -175,6 +181,26 @@ zařízení, které v něm je. Odvolané zařízení tak z relace nezjistí, kdo
 
 **Rozdvojení** pozná ta strana, která dostane stav protějšku jako první; zavře bez odpovědi
 a druhá strana se o konci dozví jen od transportu (`closed`).
+
+### 5.4a Relace mezi účty (kontakt)
+
+Zařízení z jiného účtu (kontaktu) se nedá ověřit proti vlastnímu seznamu. Relace s kontaktem proto
+běží s aplikací v prologu (kap. 5.1) a místo kap. 5.4 platí:
+
+1. Po ověřovacích rámcích (kontroly 1–5 jako jinde) pošle každá strana jako **druhý rámec**
+   (čítač 1) svůj `signed_device_list` (`[list_bytes, signature]`) bez rámce stavu. Strana nepozná, jakou
+   verzi drží protějšek, takže seznam posílá vždy; seznam je veřejný údaj (relay ho zná).
+2. Příjemce seznam předloží registru kontaktů (`ContactDirectory::update`) – pravidla přijetí proti
+   **připnutému** uživatelskému klíči kontaktu z balíku pozvánky: podpis, `user_id`/`realm`, vyšší verze
+   řetězí (`accepted`), stejná verze musí být bajt po bajtu stejná (`unchanged`), nižší verze se zahodí
+   (`older`, drží se uložený seznam). Rozdvojení a zlomený řetěz = `list_rejected`.
+3. Kontrola 6 proti seznamu kontaktu **po kroku 2**: `signing_key` a `device_id` protějšku musí být
+   v něm; jinak `peer_unknown`. Seznam, který prošel (`accepted`), registr uloží a aplikace ho dostane
+   jako událost (`contact_list_updated`).
+4. Další rámce nesou data aplikace.
+
+Relay tedy nemůže podstrčit cizí zařízení: bez podpisu připnutým klíčem kontaktu zařízení v seznamu
+není. Kdo klíč kontaktu připnul (osobní párování, bezpečnostní kód), je věc aplikace.
 
 ### 5.5 Zavření relace a utnutí
 

@@ -153,8 +153,8 @@ jdou až po `SessionOpened`.
 
 `decrypt_failed` u zařízení mimo seznam tedy neznamená chybu knihovny, ale že relay (nebo
 útočník) spojil jiné dvojice, než ohlásil. Příchozí relaci od zařízení, které držený seznam
-nezná, odmítne už `ControlClient` (`incoming_session` se proti seznamu kontroluje) – k noze
-vůbec nedojde. Zařízení s rolí `client` přijímá jen relace aplikací, které mu dovolí aplikace
+nezná a které není zařízením kontaktu, odmítne už `ControlClient` (`incoming_session` se proti
+seznamu a registru kontaktů kontroluje; důvod `not_contact`) – k noze vůbec nedojde. Zařízení s rolí `client` přijímá jen relace aplikací, které mu dovolí aplikace
 (`ControlClient::Config::client_role_applications`, ve fasádě `Device::Options`; výchozí žádné –
 ap na klientovi nepřijímá nic, apchat dovolí `chat` a fasáda k tomu přidá pomocníka přímé cesty
 `direct`); ostatní odmítne samo (`incoming_session_refused` s důvodem `role_client`) bez ohledu na to,
@@ -205,6 +205,21 @@ nejsou.
 
 Čas záznamu určuje logger, který automat dostal (`config.logger`). C API a Python dávají
 záznamům čas předaný voláním (`now_ms`), viz [ap_c.md](ap_c.md).
+
+## Relace mezi účty (kontakty)
+
+`ControlClient::Config` má `contacts` (`identity::ContactDirectory*`, drží aplikace; musí přežít automat) a
+`contact_applications` (aplikace, které zařízení od kontaktů přijme a kontaktům nabídne; výchozí žádné).
+Příchozí relace od zařízení mimo vlastní seznam se přijme jen když je zařízení v seznamu některého
+kontaktu v registru, aplikace je v `contact_applications` a kontakt není vlastní účet; jinak
+`incoming_session_refused` s důvodem `not_contact`. Přijatá relace nese `IncomingSessionReceived::peer_user_id`
+(prázdné = vlastní účet). Odchozí relace: `connectContact(target, application)` pošle `connect` (hrana mezi
+účty je věc relay) a `sessionConfig` / `openSession` pro výsledek (`ConnectAccepted::application`) sestaví
+`DeviceSession::Config` jen pro zařízení kontaktu a povolenou aplikaci (`InvalidArgument` jinak).
+Aplikace patří do prologu ap obalu pro všechny relace z `ControlClient` (kap. 5.1 v `ap-protocol.md`).
+`DeviceSession::peerAccount()` vrací `PeerAccount{own, user_id, user_fp}` – účet protějšku podle seznamu
+resp. registru, ne podle relay. Nový seznam kontaktu, který přinese obal, je událost `SessionDeviceListChanged`
+s `contact_user_id`.
 
 ## Úvod do kontaktu
 

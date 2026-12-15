@@ -112,6 +112,8 @@ public:
     Status approveDeviceAdd(const control::Id16& pairing_id);
     Status rejectDeviceAdd(const control::Id16& pairing_id);
     Status connect(const control::DeviceId& target_device_id, std::string_view application);
+    // Jako connect, cil je zarizeni kontaktu (ControlClient::connectContact).
+    Status connectContact(const control::DeviceId& target_device_id, std::string_view application);
     Status sendHello();
     Status acceptPeerDeviceList(control::ByteView signed_device_list);
     // Zmena seznamu zarizeni (ControlClient::revokeDevice / renameDevice). Nove jmeno tohoto

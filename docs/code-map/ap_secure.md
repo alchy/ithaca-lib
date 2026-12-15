@@ -7,8 +7,8 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_ap_secure["ap_secure"]
         n_include_ithaca_ap_secure_auth_frame_h["<b>auth_frame.h</b><br/>AuthFrame<br/>validProtocolVersions()<br/>encodeAuthFrame()<br/>decodeAuthFrame()<br/>AuthFrameExpectation<br/>AuthFrameVerdict<br/>checkAuthFrame()<br/>ListState<br/>… +2"]:::c21
-        n_include_ithaca_ap_secure_device_channel_h["<b>device_channel.h</b><br/>DeviceChannel<br/>Config<br/>create()<br/>receive()<br/>send()<br/>takeOutput()<br/>takeReceived()<br/>checkTimeout()<br/>… +10"]:::c21
-        n_include_ithaca_ap_secure_device_list_port_h["<b>device_list_port.h</b><br/>DeviceListPort<br/>listState()<br/>signedDeviceList()<br/>acceptPeerList()<br/>isMember()"]:::c21
+        n_include_ithaca_ap_secure_device_channel_h["<b>device_channel.h</b><br/>DeviceChannel<br/>Config<br/>create()<br/>receive()<br/>send()<br/>takeOutput()<br/>takeReceived()<br/>checkTimeout()<br/>… +11"]:::c21
+        n_include_ithaca_ap_secure_device_list_port_h["<b>device_list_port.h</b><br/>DeviceListPort<br/>listState()<br/>signedDeviceList()<br/>acceptPeerList()<br/>isMember()<br/>ContactListPort<br/>acceptContactList()"]:::c21
         n_include_ithaca_ap_secure_fingerprint_h["<b>fingerprint.h</b><br/>deviceIdOf()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>fingerprintDisplay()<br/>fingerprintHex()<br/>fingerprintShort()"]:::c21
         n_include_ithaca_ap_secure_frame_h["<b>frame.h</b><br/>encodeFrame()<br/>FrameAssembler<br/>append()<br/>next()<br/>clear()<br/>FrameCipher<br/>FrameCipher()<br/>seal()<br/>… +4"]:::c21
         n_include_ithaca_ap_secure_noise_h["<b>noise.h</b><br/>NoiseCipher<br/>NoiseCipher()<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>NoiseTransport<br/>NoiseHandshake<br/>Config<br/>… +10"]:::c21
@@ -18,8 +18,8 @@ flowchart LR
         n_include_ithaca_ap_secure_signatures_h["<b>signatures.h</b><br/>handshakeSignatureInput()<br/>keyAgreementSignatureInput()<br/>signKeyAgreementKey()"]:::c21
         n_include_ithaca_ap_secure_types_h["<b>types.h</b><br/>handshakeRoleName()<br/>HandshakeFailure<br/>handshakeFailureName()<br/>ChannelState"]:::c21
         n_src_ap_secure_auth_frame_cpp["<b>auth_frame.cpp</b><br/>validProtocolVersions()<br/>encodeAuthFrame()<br/>codec::encodeCbor()<br/>decodeAuthFrame()<br/>checkAuthFrame()<br/>encodeListStateFrame()<br/>decodeListStateFrame()"]:::c21
-        n_src_ap_secure_channel_support_h["<b>channel_support.h</b><br/>bytesOf()<br/>ByteView()<br/>endToEndPrologue()<br/>prologue()<br/>ephemeralPrivateKey()<br/>key()<br/>encodeAuthFrame()"]:::c21
-        n_src_ap_secure_device_channel_cpp["<b>device_channel.cpp</b><br/>DeviceChannel::create()<br/>channel()<br/>DeviceChannel::fail()<br/>makeError()<br/>DeviceChannel::queueFrame()<br/>okStatus()<br/>DeviceChannel::startTransport()<br/>queueFrame()<br/>… +11"]:::c21
+        n_src_ap_secure_channel_support_h["<b>channel_support.h</b><br/>bytesOf()<br/>ByteView()<br/>prologue()<br/>ephemeralPrivateKey()<br/>key()<br/>encodeAuthFrame()"]:::c21
+        n_src_ap_secure_device_channel_cpp["<b>device_channel.cpp</b><br/>DeviceChannel::create()<br/>channel()<br/>DeviceChannel::fail()<br/>makeError()<br/>DeviceChannel::queueFrame()<br/>okStatus()<br/>DeviceChannel::startTransport()<br/>queueFrame()<br/>… +12"]:::c21
         n_src_ap_secure_fingerprint_cpp["<b>fingerprint.cpp</b><br/>fingerprintOf()<br/>input()<br/>crypto::sha256()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>keys()<br/>fingerprintDisplay()<br/>… +1"]:::c21
         n_src_ap_secure_frame_cpp["<b>frame.cpp</b><br/>encodeFrame()<br/>FrameAssembler::append()<br/>FrameAssembler::next()<br/>message()<br/>FrameAssembler::clear()<br/>FrameCipher::afterFrame()<br/>okStatus()<br/>FrameCipher::seal()<br/>… +4"]:::c21
         n_src_ap_secure_noise_cpp["<b>noise.cpp</b><br/>nonceBytes()<br/>HkdfPair<br/>noiseHkdf()<br/>NoiseCipher::encrypt()<br/>NoiseCipher::decrypt()<br/>NoiseCipher::rekey()<br/>okStatus()<br/>NoiseHandshake::create()<br/>… +12"]:::c21
@@ -45,11 +45,13 @@ flowchart LR
         n_include_ithaca_ap_control_messages_h["messages.h"]:::c9
         n_src_ap_control_control_client_cpp["control_client.cpp"]:::c9
         n_src_ap_control_control_server_cpp["control_server.cpp"]:::c9
+        n_src_ap_control_device_session_cpp["device_session.cpp"]:::c9
         n_src_ap_control_messages_cpp["messages.cpp"]:::c9
     end
     subgraph n_sg_ap_control_tests["ap_control-tests"]
         n_tests_ap_control_control_test_relay_h["control_test_relay.h"]:::c10
         n_tests_ap_control_test_client_cpp["test_client.cpp"]:::c10
+        n_tests_ap_control_test_contact_session_cpp["test_contact_session.cpp"]:::c10
         n_tests_ap_control_test_device_session_cpp["test_device_session.cpp"]:::c10
         n_tests_ap_control_test_flows_cpp["test_flows.cpp"]:::c10
         n_tests_ap_control_test_server_cpp["test_server.cpp"]:::c10
@@ -62,6 +64,7 @@ flowchart LR
         n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
     subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_contact_directory_h["contact_directory.h"]:::c15
         n_include_ithaca_ap_identity_contact_invite_h["contact_invite.h"]:::c15
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
         n_include_ithaca_ap_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
@@ -118,6 +121,7 @@ flowchart LR
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_secure_types_h
+    n_include_ithaca_ap_identity_contact_directory_h --> n_include_ithaca_ap_secure_device_list_port_h
     n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_ap_secure_random_source_h
     n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_ap_secure_types_h
@@ -183,6 +187,7 @@ flowchart LR
     n_src_ap_control_control_server_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_src_ap_control_control_server_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_control_control_server_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_src_ap_control_device_session_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_src_ap_device_device_cpp --> n_include_ithaca_ap_secure_fingerprint_h
@@ -231,6 +236,8 @@ flowchart LR
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_ap_secure_relay_channel_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_control_test_contact_session_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_tests_ap_control_test_contact_session_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_control_test_flows_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_relay_channel_h
@@ -352,8 +359,8 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/ap/secure/auth_frame.h` | Overovaci ramec {signing_key, signature, protocol_versions}, jeho kontroly v zavaznem poradi a ramec stavu seznamu. | core, crypto | any | `AuthFrame`, `validProtocolVersions()`, `encodeAuthFrame()`, `decodeAuthFrame()`, `AuthFrameExpectation`, `AuthFrameVerdict`, `checkAuthFrame()`, `ListState`, `encodeListStateFrame()`, `decodeListStateFrame()` |
-| `include/ithaca/ap/secure/device_channel.h` | ap obal (Noise NN + podpisy cipem obou stran): stavovy automat sifry od konce ke konci mezi dvema zarizenimi, bez I/O. | core, crypto, log | any | `DeviceChannel`, `Config`, `create()`, `receive()`, `send()`, `takeOutput()`, `takeReceived()`, `checkTimeout()`, `transportClosed()`, `close()`, `fail()`, `startTransport()`, `handleMessage()`, `handleAuthFrame()`, `handleListState()`, `handlePeerList()`, `completeHandshake()`, `queueFrame()` |
-| `include/ithaca/ap/secure/device_list_port.h` | Port DeviceListPort: co ap obal potrebuje od vrstvy identity (stav seznamu, prijeti seznamu protejsku, clenstvi). | crypto | any | `DeviceListPort`, `listState()`, `signedDeviceList()`, `acceptPeerList()`, `isMember()` |
+| `include/ithaca/ap/secure/device_channel.h` | ap obal (Noise NN + podpisy cipem obou stran): stavovy automat sifry od konce ke konci mezi dvema zarizenimi, bez I/O. | core, crypto, log | any | `DeviceChannel`, `Config`, `create()`, `receive()`, `send()`, `takeOutput()`, `takeReceived()`, `checkTimeout()`, `transportClosed()`, `close()`, `fail()`, `startTransport()`, `handleMessage()`, `handleAuthFrame()`, `handleListState()`, `handlePeerList()`, `handleContactList()`, `completeHandshake()`, `queueFrame()` |
+| `include/ithaca/ap/secure/device_list_port.h` | Port DeviceListPort: co ap obal potrebuje od vrstvy identity (stav seznamu, prijeti seznamu protejsku, clenstvi). | crypto | any | `DeviceListPort`, `listState()`, `signedDeviceList()`, `acceptPeerList()`, `isMember()`, `ContactListPort`, `acceptContactList()` |
 | `include/ithaca/ap/secure/fingerprint.h` | Otisky klicu, id zarizeni, parovaci kod a jejich zobrazeni (64 hex, 16 skupin po 4). | core, crypto | any | `deviceIdOf()`, `userKeyFingerprint()`, `serviceKeyFingerprint()`, `pairingCode()`, `fingerprintDisplay()`, `fingerprintHex()`, `fingerprintShort()` |
 | `include/ithaca/ap/secure/frame.h` | Ramce obalu: delka 2 B + zprava Noise, skladani ramcu z proudu bajtu a sifra smeru s mezemi a vymenou klice. | core | any | `encodeFrame()`, `FrameAssembler`, `append()`, `next()`, `clear()`, `FrameCipher`, `FrameCipher()`, `seal()`, `open()`, `sealClosing()`, `openClosing()`, `afterFrame()` |
 | `include/ithaca/ap/secure/noise.h` | Noise rev. 34 pro ap: handshake NN a NK (25519, ChaChaPoly, SHA256) a sifra smeru s REKEY. | core, crypto | any | `NoiseCipher`, `NoiseCipher()`, `encrypt()`, `decrypt()`, `rekey()`, `NoiseTransport`, `NoiseHandshake`, `Config`, `create()`, `isMyTurn()`, `writeMessage()`, `readMessage()`, `split()`, `mixHash()`, `mixKey()`, `encryptAndHash()`, `decryptAndHash()`, `mixDh()` |
@@ -363,8 +370,8 @@ flowchart LR
 | `include/ithaca/ap/secure/signatures.h` | Podpisy s kontextem vrstvy L2: vstup podpisu handshaku a podpis dohodoveho klice (ap-ka/1). | core, crypto | any | `handshakeSignatureInput()`, `keyAgreementSignatureInput()`, `signKeyAgreementKey()` |
 | `include/ithaca/ap/secure/types.h` | Spolecne typy vrstvy L2 protokolu ap: id zarizeni, role, obal, duvody selhani, meze ramcu. | crypto | any | `handshakeRoleName()`, `HandshakeFailure`, `handshakeFailureName()`, `ChannelState` |
 | `src/ap/secure/auth_frame.cpp` | Implementace overovaciho ramce, jeho kontrol 1-5 a ramce stavu seznamu. | ap_codec | any | `validProtocolVersions()`, `encodeAuthFrame()`, `codec::encodeCbor()`, `decodeAuthFrame()`, `checkAuthFrame()`, `encodeListStateFrame()`, `decodeListStateFrame()` |
-| `src/ap/secure/channel_support.h` | Vnitrni pomocnici obalu: prolog ap obalu, sestaveni podepsaneho overovaciho ramce, jednorazovy klic z portu nahody. | core, crypto | any | `bytesOf()`, `ByteView()`, `endToEndPrologue()`, `prologue()`, `ephemeralPrivateKey()`, `key()`, `encodeAuthFrame()` |
-| `src/ap/secure/device_channel.cpp` | Implementace ap obalu: Noise NN, overovaci ramce, vymena stavu seznamu, kontrola clenstvi a proud dat. | ap_events | any | `DeviceChannel::create()`, `channel()`, `DeviceChannel::fail()`, `makeError()`, `DeviceChannel::queueFrame()`, `okStatus()`, `DeviceChannel::startTransport()`, `queueFrame()`, `DeviceChannel::handleAuthFrame()`, `DeviceChannel::handleListState()`, `completeHandshake()`, `DeviceChannel::handlePeerList()`, `DeviceChannel::completeHandshake()`, `DeviceChannel::handleMessage()`, `DeviceChannel::receive()`, `DeviceChannel::send()`, `DeviceChannel::close()`, `DeviceChannel::checkTimeout()`, `DeviceChannel::transportClosed()` |
+| `src/ap/secure/channel_support.h` | Vnitrni pomocnici obalu: prolog ap obalu, sestaveni podepsaneho overovaciho ramce, jednorazovy klic z portu nahody. | core, crypto | any | `bytesOf()`, `ByteView()`, `prologue()`, `ephemeralPrivateKey()`, `key()`, `encodeAuthFrame()` |
+| `src/ap/secure/device_channel.cpp` | Implementace ap obalu: Noise NN, overovaci ramce, vymena stavu seznamu, kontrola clenstvi a proud dat. | ap_events | any | `DeviceChannel::create()`, `channel()`, `DeviceChannel::fail()`, `makeError()`, `DeviceChannel::queueFrame()`, `okStatus()`, `DeviceChannel::startTransport()`, `queueFrame()`, `DeviceChannel::handleAuthFrame()`, `DeviceChannel::handleListState()`, `completeHandshake()`, `DeviceChannel::handlePeerList()`, `DeviceChannel::handleContactList()`, `DeviceChannel::completeHandshake()`, `DeviceChannel::handleMessage()`, `DeviceChannel::receive()`, `DeviceChannel::send()`, `DeviceChannel::close()`, `DeviceChannel::checkTimeout()`, `DeviceChannel::transportClosed()` |
 | `src/ap/secure/fingerprint.cpp` | Implementace otisku klicu, parovaciho kodu a jejich zobrazeni. | ap_codec | any | `fingerprintOf()`, `input()`, `crypto::sha256()`, `userKeyFingerprint()`, `serviceKeyFingerprint()`, `pairingCode()`, `keys()`, `fingerprintDisplay()`, `fingerprintShort()` |
 | `src/ap/secure/frame.cpp` | Implementace ramcu obalu: skladani z proudu, meze delky a vymena klice smeru. | – | any | `encodeFrame()`, `FrameAssembler::append()`, `FrameAssembler::next()`, `message()`, `FrameAssembler::clear()`, `FrameCipher::afterFrame()`, `okStatus()`, `FrameCipher::seal()`, `FrameCipher::open()`, `FrameCipher::sealClosing()`, `FrameCipher::openClosing()`, `afterFrame()` |
 | `src/ap/secure/noise.cpp` | Implementace Noise NN a NK (25519, ChaChaPoly, SHA256) nad komponentou crypto. | crypto | any | `nonceBytes()`, `HkdfPair`, `noiseHkdf()`, `NoiseCipher::encrypt()`, `NoiseCipher::decrypt()`, `NoiseCipher::rekey()`, `okStatus()`, `NoiseHandshake::create()`, `NoiseHandshake::isMyTurn()`, `NoiseHandshake::mixHash()`, `input()`, `NoiseHandshake::mixKey()`, `NoiseHandshake::encryptAndHash()`, `NoiseHandshake::decryptAndHash()`, `NoiseHandshake::mixDh()`, `mixKey()`, `NoiseHandshake::writeMessage()`, `message()`, `NoiseHandshake::readMessage()`, `NoiseHandshake::split()` |

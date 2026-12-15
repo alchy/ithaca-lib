@@ -415,7 +415,9 @@ AP_API int32_t ap_connection_rename_device(ap_connection* connection, const uint
 // slozka uzivatele), "create": bool (vychozi true; false = profil musi existovat), "log": bool (vychozi
 // true: log do <profil>/ap.log), "transport":{...}, "reconnect":{...}, "default_realm": realm noveho profilu (vychozi realm
 // knihovny; voli aplikace), "client_role_applications":
-// [aplikace] (prichozi relace, ktere zarizeni s roli client prijme; vychozi zadne)}. K relay se nepripojuje.
+// [aplikace] (prichozi relace, ktere zarizeni s roli client prijme; vychozi zadne), "contact_applications":
+// [aplikace] (aplikace, ktere zarizeni prijme od zarizeni kontaktu a kontaktum nabidne; vychozi zadne -
+// relace od cizich uctu se odmitaji; "direct", "punch" a "route" nejsou povolene)}. K relay se nepripojuje.
 // Chyby: BUSY (profil ma otevreny jiny proces), NOT_FOUND, FORMAT (poskozeny profil - text rika, ktery
 // soubor), UNSUPPORTED (novejsi format), VERIFICATION_FAILED (ulozeny seznam neplati), IO.
 AP_API int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_device** out_device);
@@ -455,7 +457,9 @@ AP_API int32_t ap_device_reconnect_now(ap_device* device);
 // "pairing_id","device_name","device_class","new_device_id","client_address","expires_at","pairing_code",
 // "pairing_code_display", volitelne "replaces_device_id"}, {"event":"device_add_resolved","pairing_id",
 // "outcome":approved|rejected|expired,"by_this_device"}, {"event":"devices_changed","device_list_version"},
-// {"event":"incoming_session","session_id","from_device_id","from_device_name","application"},
+// {"event":"incoming_session","session_id","from_device_id","from_device_name","application","peer_user_id"
+// (prazdne = vlastni ucet, jinak user_id kontaktu)}, {"event":"contact_list_updated","user_id",
+// "signed_device_list","version"} (relace mezi ucty prinesla novejsi seznam kontaktu, uz je v registru; ulozit),
 // {"event":"operation_failed","operation","error","retry_after"[,"target_device_id","application" jen u "connect"]}, {"event":"storage_failed","what","detail"}.
 AP_API int32_t ap_device_wait_events(ap_device* device, int32_t timeout_ms, ap_buffer* out_json);
 
@@ -512,7 +516,8 @@ AP_API int32_t ap_device_session_send(ap_device_session* session, const uint8_t*
 AP_API int32_t ap_device_session_receive(ap_device_session* session, int32_t timeout_ms, ap_buffer* out_info_json,
                                                ap_buffer* out_data);
 // {"session_id","peer_device_id","peer_name","application","incoming","state":handshake|open|closed,
-// "bytes_sent","bytes_received","stopped"}.
+// "bytes_sent","bytes_received","stopped","peer_user_id" (prazdne = vlastni ucet),"peer_own_account",
+// "peer_user_fp","peer_user_fp_display" (otisk uzivatelskeho klice uctu protejsku)}.
 AP_API int32_t ap_device_session_state(const ap_device_session* session, ap_buffer* out_json);
 AP_API int32_t ap_device_session_close(ap_device_session* session);
 
@@ -550,6 +555,26 @@ AP_API int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, s
 AP_API int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);
 AP_API int32_t ap_device_contact_remove(ap_device* device, const char* user_id);
 AP_API int32_t ap_device_contact_list(ap_device* device);
+
+// ---- Kontakty: registr pro relace mezi ucty a spojeni s kontaktem (jen ap_device_*) ----
+// Registr plni aplikace po osobnim parovani (docs/api/ap_identity.md, ContactDirectory): pripnuty uzivatelsky
+// klic (65 B) a jeho podepsany seznam zarizeni; `user_id` a `realm` se berou z podepsaneho seznamu. Zaznam jako
+// JSON: {"user_id","realm","user_public_key","user_fp","user_fp_display","signed_device_list","version",
+// "devices":[{"device_id","name","device_class"}]}. Chyby: VERIFICATION_FAILED (podpis, pravidla seznamu, jiny
+// pripnuty klic stejneho uctu), INVALID_ARGUMENT (zarizeni seznamu uz drzi jiny kontakt), FORMAT, NOT_FOUND.
+AP_API int32_t ap_device_directory_pin(ap_device* device, const uint8_t* user_public_key, size_t key_size,
+                                       const uint8_t* signed_device_list, size_t list_size, ap_buffer* out_json);
+// Novejsi seznam kontaktu proti pripnutemu klici: out_json = {"verdict":"accepted"|"unchanged"|"older"|"invalid"|
+// "bad_signature"|"wrong_account"|"fork"|"broken_chain"}.
+AP_API int32_t ap_device_directory_update(ap_device* device, const char* user_id, const uint8_t* signed_device_list,
+                                          size_t list_size, ap_buffer* out_json);
+// Smaze kontakt z registru: out_json = {"removed":bool}.
+AP_API int32_t ap_device_directory_remove(ap_device* device, const char* user_id, ap_buffer* out_json);
+// Vsechny zaznamy (JSON pole zaznamu).
+AP_API int32_t ap_device_directory_list(const ap_device* device, ap_buffer* out_json);
+// Spoji se se zarizenim kontaktu (aplikace musi byt v "contact_applications"); jinak jako ap_device_connect_to.
+AP_API int32_t ap_device_connect_contact(ap_device* device, const uint8_t* device_id, size_t size, const char* application,
+                                         int32_t timeout_ms, ap_device_session** out_session);
 
 /* AP-CDEF-END */
 

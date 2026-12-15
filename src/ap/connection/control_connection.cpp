@@ -350,6 +350,9 @@ Status ControlConnection::rejectDeviceAdd(const control::Id16& pairing_id) {
 Status ControlConnection::connect(const control::DeviceId& target_device_id, std::string_view application) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.connect(target_device_id, application, now); });
 }
+Status ControlConnection::connectContact(const control::DeviceId& target_device_id, std::string_view application) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.connectContact(target_device_id, application, now); });
+}
 Status ControlConnection::sendHello() {
     return call([&](control::ControlClient& client, uint64_t now) { return client.sendHello(now); });
 }

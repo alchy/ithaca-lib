@@ -38,4 +38,21 @@ public:
     virtual bool isMember(const DeviceId& device_id, const crypto::P256PublicKey& signing_key) const = 0;
 };
 
+// Port pro relaci mezi dvema ucty (kontakt): protejsek neni v seznamu vlastniho uctu, ale v seznamu
+// uctu kontaktu, jehoz uzivatelsky klic strana zna (pripnuty). Vlastni seznam strany odchazi protejsku
+// vzdy; seznam protejsku se prijme jen pravidly prijeti proti pripnutemu klici. Implementace:
+// identity::ContactPeerPort nad identity::ContactDirectory.
+class ContactListPort {
+public:
+    virtual ~ContactListPort() = default;
+
+    // Seznam, ktery protejsek poslal v obalu: pouzij pravidla prijeti proti pripnutemu klici kontaktu.
+    // false = seznam se nepouzije a relace skonci (ListRejected). Starsi seznam, nez strana drzi, je true
+    // (o clenstvi pak rozhoduje drzeny, novejsi seznam).
+    virtual bool acceptContactList(ByteView signed_device_list) = 0;
+
+    // Kontrola 6 proti seznamu kontaktu, ktery strana drzi po vymene.
+    virtual bool isMember(const DeviceId& device_id, const crypto::P256PublicKey& signing_key) const = 0;
+};
+
 }  // namespace ithaca::ap::secure

@@ -81,7 +81,26 @@ Json incomingJson(const device::IncomingSession& incoming) {
     return {{"session_id", hexOf(incoming.session_id)},
             {"from_device_id", hexOf(incoming.from_device_id)},
             {"from_device_name", incoming.from_device_name},
-            {"application", incoming.application}};
+            {"application", incoming.application},
+            {"peer_user_id", incoming.peer_user_id}};
+}
+
+Json contactRecordJson(const identity::ContactRecord& record) {
+    Json value = {{"user_id", record.user_id},
+                  {"realm", record.realm},
+                  {"user_public_key", hexOf(record.user_public_key)},
+                  {"signed_device_list", hexOf(record.signed_device_list)},
+                  {"version", record.list.version}};
+    const Result<secure::Fingerprint> code = secure::userKeyFingerprint(record.user_public_key);
+    if (code.ok()) putCode(value, "user_fp", code.value());
+    Json devices = Json::array();
+    for (const identity::DeviceEntry& entry : record.list.devices) {
+        devices.push_back({{"device_id", hexOf(entry.device_id)},
+                           {"name", entry.name},
+                           {"device_class", identity::deviceClassName(entry.device_class)}});
+    }
+    value["devices"] = std::move(devices);
+    return value;
 }
 
 template <typename... Handlers>
@@ -162,6 +181,11 @@ Json eventJson(const device::Event& event) {
             [](const device::InviteRequested& contact) { return contactJson(contact); },
             [](const device::InviteCancelledByRelay& contact) { return contactJson(contact); },
             [](const device::InviteResultReceived& contact) { return contactJson(contact); },
+            [](const device::ContactListUpdated& updated) {
+                return Json{{"user_id", updated.user_id},
+                            {"signed_device_list", hexOf(updated.signed_device_list)},
+                            {"version", updated.version}};
+            },
         },
         event);
     value["event"] = device::eventName(event);
@@ -212,6 +236,10 @@ Json sessionInfoJson(const device::Session& session) {
             {"peer_name", session.peerName()},
             {"application", session.application()},
             {"incoming", session.incoming()},
+            {"peer_user_id", session.peerAccount().own ? std::string() : session.peerAccount().user_id},
+            {"peer_own_account", session.peerAccount().own},
+            {"peer_user_fp", hexOf(session.peerAccount().user_fp)},
+            {"peer_user_fp_display", secure::fingerprintDisplay(session.peerAccount().user_fp)},
             {"path", session.path()},
             {"path_reason", session.pathReason()},
             {"path_detail", session.pathDetail()},
@@ -256,6 +284,13 @@ int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_devi
             if (const Json* reconnect = reader.object("reconnect")) {
                 const Status status = c_api::readReconnect(*reconnect, options.reconnect);
                 if (!status.ok()) return status;
+            }
+            if (const Json* applications = reader.array("contact_applications")) {
+                for (const Json& application : *applications) {
+                    if (!application.is_string() || application.get_ref<const std::string&>().empty())
+                        return invalid("contact_applications must be non-empty texts");
+                    options.contact_applications.push_back(application.get<std::string>());
+                }
             }
             if (const Json* applications = reader.array("client_role_applications")) {
                 for (const Json& application : *applications) {
@@ -535,6 +570,64 @@ int32_t ap_device_connect_to(ap_device* device, const uint8_t* device_id, size_t
     });
 }
 
+int32_t ap_device_connect_contact(ap_device* device, const uint8_t* device_id, size_t size, const char* application,
+                                  int32_t timeout_ms, ap_device_session** out_session) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_session == nullptr) return invalid("out_session is NULL");
+        *out_session = nullptr;
+        const Result<control::DeviceId> id = fixedArray<32>(device_id, size, "device_id");
+        if (!id.ok()) return id.error();
+        if (application == nullptr) return invalid("application is NULL");
+        return giveSession(target.connectContact(id.value(), application, timeout_ms), out_session);
+    });
+}
+
+// ---- Kontakty: registr -----------------------------------------------------------------------------
+
+int32_t ap_device_directory_pin(ap_device* device, const uint8_t* user_public_key, size_t key_size,
+                                const uint8_t* signed_device_list, size_t list_size, ap_buffer* out_json) {
+    c_api::resetBuffer(out_json);
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_json == nullptr) return invalid("out_json is NULL");
+        const Result<crypto::P256PublicKey> key = fixedArray<65>(user_public_key, key_size, "user_public_key");
+        if (!key.ok()) return key.error();
+        if (signed_device_list == nullptr || list_size == 0) return invalid("signed_device_list is empty");
+        const Result<identity::ContactRecord> record = target.contacts().pin(key.value(), c_api::viewOf(signed_device_list, list_size));
+        if (!record.ok()) return record.error();
+        return c_api::giveJson(out_json, contactRecordJson(record.value()));
+    });
+}
+
+int32_t ap_device_directory_update(ap_device* device, const char* user_id, const uint8_t* signed_device_list, size_t list_size,
+                                   ap_buffer* out_json) {
+    c_api::resetBuffer(out_json);
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_json == nullptr || user_id == nullptr) return invalid("argument is NULL");
+        if (signed_device_list == nullptr || list_size == 0) return invalid("signed_device_list is empty");
+        const Result<identity::ListVerdict> verdict =
+            target.contacts().update(user_id, c_api::viewOf(signed_device_list, list_size));
+        if (!verdict.ok()) return verdict.error();
+        return c_api::giveJson(out_json, Json{{"verdict", identity::listVerdictName(verdict.value())}});
+    });
+}
+
+int32_t ap_device_directory_remove(ap_device* device, const char* user_id, ap_buffer* out_json) {
+    c_api::resetBuffer(out_json);
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_json == nullptr || user_id == nullptr) return invalid("argument is NULL");
+        return c_api::giveJson(out_json, Json{{"removed", target.contacts().remove(user_id)}});
+    });
+}
+
+int32_t ap_device_directory_list(const ap_device* device, ap_buffer* out_json) {
+    c_api::resetBuffer(out_json);
+    return onDevice(device, [&](device::Device& target) {
+        Json records = Json::array();
+        for (const identity::ContactRecord& record : target.contacts().list()) records.push_back(contactRecordJson(record));
+        return c_api::giveJson(out_json, records);
+    });
+}
+
 int32_t ap_device_accept_incoming(ap_device* device, const uint8_t* session_id, size_t size,
                                      ap_device_session** out_session) {
     return onDevice(device, [&](device::Device& target) -> Status {
@@ -572,6 +665,7 @@ int32_t ap_device_sessions(const ap_device* device, ap_buffer* out_json) {
                                 {"peer_device_id", hexOf(info.peer_device_id)},
                                 {"peer_name", info.peer_name},
                                 {"application", info.application},
+                                {"peer_user_id", info.peer_user_id},
                                 {"incoming", info.incoming},
                                 {"path", info.path},
                                 {"path_reason", info.path_reason},

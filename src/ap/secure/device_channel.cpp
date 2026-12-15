@@ -24,7 +24,11 @@ Result<std::unique_ptr<DeviceChannel>> DeviceChannel::create(const Config& confi
     if (config.device_list->listState().version == 0) {
         return makeError(ErrorCode::InvalidArgument, "ap envelope: this device holds no device list");
     }
+    if (config.contact != nullptr && config.application.empty()) {
+        return makeError(ErrorCode::InvalidArgument, "ap envelope: a contact session needs the application name");
+    }
     std::unique_ptr<DeviceChannel> channel(new DeviceChannel());
+    channel->contact_ = config.contact;
     channel->role_ = config.role;
     channel->device_keys_ = config.device_keys;
     channel->device_list_ = config.device_list;
@@ -49,8 +53,8 @@ Result<std::unique_ptr<DeviceChannel>> DeviceChannel::create(const Config& confi
 
     const bool initiator = config.role == HandshakeRole::Initiator;
     const std::vector<uint8_t> prologue = initiator
-        ? detail::endToEndPrologue(channel->own_device_id_, channel->peer_device_id_)
-        : detail::endToEndPrologue(channel->peer_device_id_, channel->own_device_id_);
+        ? detail::endToEndPrologue(channel->own_device_id_, channel->peer_device_id_, config.application)
+        : detail::endToEndPrologue(channel->peer_device_id_, channel->own_device_id_, config.application);
     NoiseHandshake::Config noise;
     noise.pattern = NoisePattern::NN;
     noise.initiator = initiator;
@@ -139,6 +143,16 @@ Status DeviceChannel::handleAuthFrame(ByteView plaintext) {
     }
     peer_signing_key_ = verdict.value().frame.signing_key;
 
+    if (contact_ != nullptr) {
+        // Mezi ucty: vlastni seznam jde protejsku vzdy, jeho seznam se ceka jako dalsi ramec.
+        const std::vector<uint8_t> own_list = device_list_->signedDeviceList();
+        if (own_list.empty() || own_list.size() > kFramePlaintextMax) {
+            return fail(HandshakeFailure::Closed, ErrorCode::Internal, "own signed device list does not fit a frame");
+        }
+        phase_ = Phase::ContactList;
+        return queueFrame(own_list);
+    }
+
     own_list_state_ = device_list_->listState();
     const Result<std::vector<uint8_t>> state = encodeListStateFrame(own_list_state_);
     if (!state.ok()) return fail(HandshakeFailure::Closed, state.error().code, "own device list state is not usable");
@@ -197,9 +211,19 @@ Status DeviceChannel::handlePeerList(ByteView plaintext) {
     return completeHandshake();
 }
 
+// Seznam kontaktu: pravidla prijeti proti pripnutemu klici, pak kontrola 6.
+Status DeviceChannel::handleContactList(ByteView plaintext) {
+    if (!contact_->acceptContactList(plaintext)) {
+        return fail(HandshakeFailure::ListRejected, ErrorCode::VerificationFailed, "contact device list was not accepted");
+    }
+    return completeHandshake();
+}
+
 // Kontrola 6 proti seznamu, ktery strana drzi po vymene; pak jdou data aplikace.
 Status DeviceChannel::completeHandshake() {
-    if (!device_list_->isMember(peer_device_id_, peer_signing_key_)) {
+    const bool member = contact_ != nullptr ? contact_->isMember(peer_device_id_, peer_signing_key_)
+                                            : device_list_->isMember(peer_device_id_, peer_signing_key_);
+    if (!member) {
         return fail(HandshakeFailure::PeerUnknown, ErrorCode::VerificationFailed, "peer is not in the device list");
     }
     phase_ = Phase::Data;
@@ -267,6 +291,7 @@ Status DeviceChannel::handleMessage(ByteView message) {
         case Phase::AuthFrame: return handleAuthFrame(plaintext.value());
         case Phase::ListState: return handleListState(plaintext.value());
         case Phase::PeerList:  return handlePeerList(plaintext.value());
+        case Phase::ContactList: return handleContactList(plaintext.value());
         default:
             detail::appendBytes(received_, plaintext.value());
             return okStatus();

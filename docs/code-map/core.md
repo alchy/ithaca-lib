@@ -43,6 +43,7 @@ flowchart LR
         n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
     subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_contact_directory_h["contact_directory.h"]:::c15
         n_include_ithaca_ap_identity_contact_invite_h["contact_invite.h"]:::c15
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
         n_include_ithaca_ap_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
@@ -239,6 +240,7 @@ flowchart LR
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_events_event_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_identity_contact_directory_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_identity_device_list_keeper_h --> n_include_ithaca_core_result_h

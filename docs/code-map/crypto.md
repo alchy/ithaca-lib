@@ -55,6 +55,7 @@ flowchart LR
     subgraph n_sg_ap_control_tests["ap_control-tests"]
         n_tests_ap_control_example_ap_control_cpp["example_ap_control.cpp"]:::c10
         n_tests_ap_control_test_client_cpp["test_client.cpp"]:::c10
+        n_tests_ap_control_test_contact_session_cpp["test_contact_session.cpp"]:::c10
         n_tests_ap_control_test_device_session_cpp["test_device_session.cpp"]:::c10
     end
     subgraph n_sg_ap_device["ap_device"]
@@ -62,6 +63,7 @@ flowchart LR
         n_src_ap_device_punch_cpp["punch.cpp"]:::c11
     end
     subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_contact_directory_h["contact_directory.h"]:::c15
         n_include_ithaca_ap_identity_contact_invite_h["contact_invite.h"]:::c15
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
         n_src_ap_identity_contact_invite_cpp["contact_invite.cpp"]:::c15
@@ -137,6 +139,8 @@ flowchart LR
     n_include_ithaca_ap_control_control_server_h --> n_include_ithaca_crypto_hash_h
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_crypto_device_keys_h
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_crypto_p256_h
+    n_include_ithaca_ap_identity_contact_directory_h --> n_include_ithaca_crypto_hash_h
+    n_include_ithaca_ap_identity_contact_directory_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_crypto_hash_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_crypto_p256_h
@@ -232,6 +236,7 @@ flowchart LR
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_crypto_x25519_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_ap_control_test_contact_session_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_software_device_keys_h

@@ -342,12 +342,14 @@ Json clientEventJson(const ClientEvent& event) {
         value["session_id"] = hexOf(accepted->session_id);
         value["session_token"] = hexOf(accepted->session_token);
         value["leg_node"] = accepted->leg_node;
+        value["application"] = accepted->application;
     } else if (const auto* incoming = std::get_if<IncomingSessionReceived>(&event)) {
         value["session_id"] = hexOf(incoming->session_id);
         value["from_device_id"] = hexOf(incoming->from_device_id);
         value["application"] = incoming->application;
         value["session_token"] = hexOf(incoming->session_token);
         value["leg_node"] = incoming->leg_node;
+        value["peer_user_id"] = incoming->peer_user_id;
     } else if (const auto* closed = std::get_if<ConnectionClosed>(&event)) {
         value["reason"] = closeReasonText(closed->reason);
     } else if (const auto* invite_created = std::get_if<InviteCreated>(&event)) {
@@ -395,6 +397,7 @@ Json sessionEventJson(const SessionEvent& event) {
     value["event"] = sessionEventName(event);
     if (const auto* opened = std::get_if<SessionOpened>(&event)) {
         value["peer_device_id"] = hexOf(opened->peer_device_id);
+        value["peer_user_id"] = opened->peer_user_id;
     } else if (const auto* failed = std::get_if<SessionFailed>(&event)) {
         value["reason"] = secure::handshakeFailureName(failed->failure);
         value["transport_reason"] = closeReasonText(failed->transport_reason);
@@ -404,6 +407,7 @@ Json sessionEventJson(const SessionEvent& event) {
     } else if (const auto* changed = std::get_if<SessionDeviceListChanged>(&event)) {
         value["signed_device_list"] = hexOf(changed->signed_device_list);
         value["version"] = changed->version;
+        value["contact_user_id"] = changed->contact_user_id;
     }
     return value;
 }
@@ -768,6 +772,7 @@ Result<SessionRequest> sessionRequestFromJson(const Json& value) {
         accepted.session_id = reader.fixed<16>("session_id");
         accepted.session_token = reader.fixed<32>("session_token");
         accepted.leg_node = reader.text("leg_node");
+        accepted.application = reader.textOr("application", "");
         request = std::move(accepted);
     } else if (name == "incoming_session_received") {
         IncomingSessionReceived incoming;
@@ -776,6 +781,7 @@ Result<SessionRequest> sessionRequestFromJson(const Json& value) {
         incoming.application = reader.text("application");
         incoming.session_token = reader.fixed<32>("session_token");
         incoming.leg_node = reader.text("leg_node");
+        incoming.peer_user_id = reader.textOr("peer_user_id", "");
         request = std::move(incoming);
     } else {
         return makeError(ErrorCode::InvalidArgument, "event must be connect_accepted or incoming_session_received");

@@ -89,6 +89,13 @@ nepošle žádnou zprávu, dokud první rámec zařízení není platný ověřo
 kontrolou 6 (je v seznamu, který strana po výměně drží), **žádná data aplikace se nepošlou ani
 nepřijmou**. `send()` dělí data do rámců po nejvýš 65 519 bajtech.
 
+### Relace mezi účty
+
+`DeviceChannel::Config::application` dává do prologu jméno aplikace (kap. 5.1 `ap-protocol.md`) a
+`Config::contact` (`ContactListPort`, vyžaduje `application`) přepíná obal na výměnu podepsaných seznamů
+bez rámce stavu: po ověřovacích rámcích si strany pošlou svůj `signed_device_list`, příchozí projde
+`acceptContactList` a kontrola 6 běží proti seznamu kontaktu (`isMember`). Viz kap. 5.4a `ap-protocol.md`.
+
 ### Kontroly ověřovacího rámce
 
 `checkAuthFrame` dělá kontroly 1–5 v závazném pořadí; první neúspěšná určuje důvod:

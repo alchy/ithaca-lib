@@ -9,6 +9,7 @@ flowchart LR
         n_tests_ap_control_control_test_relay_h["<b>control_test_relay.h</b><br/>roleOf()<br/>Peer<br/>Connection<br/>last()<br/>count()<br/>StoredAccount<br/>StoredRegistration<br/>StoredPairing<br/>… +24"]:::c10
         n_tests_ap_control_example_ap_control_cpp["<b>example_ap_control.cpp</b><br/>TinyRelay<br/>answer()<br/>pump()"]:::c10
         n_tests_ap_control_test_client_cpp["<b>test_client.cpp</b><br/>Scenario<br/>registered()<br/>logged()<br/>audited()<br/>RawRelay<br/>RawRelay()<br/>flush()<br/>send()<br/>… +5"]:::c10
+        n_tests_ap_control_test_contact_session_cpp["<b>test_contact_session.cpp</b><br/>Person<br/>entry()<br/>Person()<br/>addDevice()<br/>Party<br/>last()<br/>collect()<br/>start()<br/>… +3"]:::c10
         n_tests_ap_control_test_device_session_cpp["<b>test_device_session.cpp</b><br/>LegPipe<br/>message()<br/>deliver()<br/>legCloseReason()<br/>Side<br/>last()<br/>names()<br/>logged()<br/>… +13"]:::c10
         n_tests_ap_control_test_flows_cpp["<b>test_flows.cpp</b><br/>Scenario<br/>startRegistration()<br/>openRegistered()<br/>startDeviceAdd()<br/>registration()"]:::c10
         n_tests_ap_control_test_messages_cpp["<b>test_messages.cpp</b><br/>requestOfResult()"]:::c10
@@ -21,6 +22,7 @@ flowchart LR
         n_include_ithaca_ap_control_messages_h["messages.h"]:::c9
     end
     subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_contact_directory_h["contact_directory.h"]:::c15
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
     end
     subgraph n_sg_ap_secure["ap_secure"]
@@ -42,11 +44,19 @@ flowchart LR
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_ap_control_control_server_h
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_crypto_x25519_h
+    n_tests_ap_control_test_client_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_ap_secure_relay_channel_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_control_test_client_cpp --> n_tests_ap_control_control_test_relay_h
+    n_tests_ap_control_test_contact_session_cpp --> n_include_ithaca_ap_control_device_session_h
+    n_tests_ap_control_test_contact_session_cpp --> n_include_ithaca_ap_identity_contact_directory_h
+    n_tests_ap_control_test_contact_session_cpp --> n_include_ithaca_ap_identity_device_list_h
+    n_tests_ap_control_test_contact_session_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_tests_ap_control_test_contact_session_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_control_test_contact_session_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_ap_control_test_contact_session_cpp --> n_tests_ap_control_control_test_relay_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_ap_control_device_session_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_ap_secure_signatures_h
@@ -144,7 +154,8 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/ap/control/control_test_relay.h` | Testovaci relay v pameti: male uloziste uctu, registraci a parovani, ktere vyrizuje prikazy ControlServer a propojuje je s ControlClient bez site. | ap_control, ap_identity, ap_secure | – | `roleOf()`, `Peer`, `Connection`, `last()`, `count()`, `StoredAccount`, `StoredRegistration`, `StoredPairing`, `TestRelay`, `TestRelay()`, `addAccount()`, `clientAccount()`, `pump()`, `drop()`, `confirmEmail()`, `setRegistrationState()`, `expireRegistration()`, `expirePairing()`, `release()`, `notifyAccount()`, `snapshot()`, `logJson()`, `collect()`, `setList()`, `accountOfDevice()`, `pairingOfDevice()`, `later()`, `complete()`, `handle()`, `handleContact()`, `InviteRecord`, `checkFlow()` |
 | `tests/ap/control/example_ap_control.cpp` | Prekladany priklad ze stranky docs/api/ap_control.md: hello a zacatek registrace mezi ControlClient a ControlServer s relay, ktery odpovida na prikazy. | ap_control, crypto | – | `TinyRelay`, `answer()`, `pump()` |
-| `tests/ap/control/test_client.cpp` | Test ControlClient: stavy operaci, navazani na pending po vypadku, odmitnuti vadnych zadosti a zprav, keepalive a konce spojeni. | crypto, ap_secure | – | `Scenario`, `registered()`, `logged()`, `audited()`, `RawRelay`, `RawRelay()`, `flush()`, `send()`, `received()`, `answerHello()`, `closed()`, `box_a()`, `box_b()` |
+| `tests/ap/control/test_client.cpp` | Test ControlClient: stavy operaci, navazani na pending po vypadku, odmitnuti vadnych zadosti a zprav, keepalive a konce spojeni. | ap_identity, crypto, ap_secure | – | `Scenario`, `registered()`, `logged()`, `audited()`, `RawRelay`, `RawRelay()`, `flush()`, `send()`, `received()`, `answerHello()`, `closed()`, `box_a()`, `box_b()` |
+| `tests/ap/control/test_contact_session.cpp` | Test registru kontaktu (ContactDirectory) a relace mezi ucty (DeviceSession s kontaktem): pripnuti, aktualizace seznamu, vazba na aplikaci, zamitnuti cizince a zastaraleho seznamu. | crypto, ap_secure, ap_identity, ap_control | – | `Person`, `entry()`, `Person()`, `addDevice()`, `Party`, `last()`, `collect()`, `start()`, `pump()`, `alice()`, `bob()` |
 | `tests/ap/control/test_device_session.cpp` | Test relace mezi zarizenimi (DeviceSession): dve relace proti sobe v pameti pres hloupou rouru, prenos 1 MiB, radne zavreni a utnuti, zaporne pripady a zalozeni z ControlClient. | crypto, ap_secure, ap_identity, ap_control | – | `LegPipe`, `message()`, `deliver()`, `legCloseReason()`, `Side`, `last()`, `names()`, `logged()`, `collect()`, `World`, `setDevice()`, `setKeys()`, `entry()`, `nextList()`, `config()`, `create()`, `open()`, `pump()`, `pattern()`, `data()`, `pipe()` |
 | `tests/ap/control/test_flows.cpp` | Test toku ridiciho spojeni: ControlClient proti ControlServer v pameti; bajty zprav a posloupnost logu se porovnavaji s control-flows.json. | ap_secure | – | `Scenario`, `startRegistration()`, `openRegistered()`, `startDeviceAdd()`, `registration()` |
 | `tests/ap/control/test_messages.cpp` | Test kodeku ridicich zprav: kazdy priklad z messages.json se dekoduje a zakoduje zpet na stejne bajty; vadne priklady a meze se odmitnou. | ap_control | – | `requestOfResult()` |

@@ -41,6 +41,8 @@ struct Peer {
     std::unique_ptr<crypto::SoftwareDeviceKeys> keys;
     DeviceInfo                                  info;
     std::vector<std::string>                    client_role_applications;   // ControlClient::Config
+    identity::ContactDirectory*                 contacts = nullptr;         // ControlClient::Config (relace mezi ucty)
+    std::vector<std::string>                    contact_applications;
     std::string                                 address;
     std::vector<uint8_t>                        noise_ephemeral;
     DeviceId                                    device_id{};
@@ -189,6 +191,8 @@ public:
         client.record_messages = true;
         client.protocol_versions = client_versions;
         client.client_role_applications = connection->peer->client_role_applications;
+        client.contacts = connection->peer->contacts;
+        client.contact_applications = connection->peer->contact_applications;
         auto created_client = ControlClient::create(client, now_ms);
         REQUIRE_MESSAGE(created_client.ok(), errorText(created_client.error()));
         connection->client = created_client.take();
