@@ -752,6 +752,8 @@ Status Device::connect() {
     config.client.realm = realm;
     config.client.device_info = core.profile->deviceInfo();
     config.client.account = account;
+    config.client.client_role_applications = core.options.client_role_applications;
+    if (!config.client.client_role_applications.empty()) config.client.client_role_applications.emplace_back(kDirectApplication);
     config.transport = transport_options;
     config.reconnect = core.options.reconnect;
     config.thread_hook = core.options.thread_hook;

@@ -3,7 +3,7 @@
 # Program vznikne v build/examples/apssh/. Jen s ITHACA_LIB_WITH_APSSH. Pouziti: main.cpp, docs/api/apssh_device.md.
 if(ITHACA_LIB_WITH_APSSH)
     # apssh_local_ui = prikaz `apssh gui` (stranka je vlozena v programu, zadny soubor vedle nej).
-    ithaca_add_executable(apssh SOURCES main.cpp console.cpp DEPS ithaca::apssh_chat ithaca::apssh_device ithaca::apssh_local_ui ithaca::apssh_transport ithaca::net)
+    ithaca_add_executable(apssh SOURCES main.cpp console.cpp DEPS ithaca::apssh_device ithaca::apssh_local_ui ithaca::apssh_transport ithaca::net)
     if(WIN32)
         target_link_libraries(apssh PRIVATE shell32)   # ShellExecuteW (otevreni prohlizece)
     endif()

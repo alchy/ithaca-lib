@@ -151,20 +151,6 @@ if(ITHACA_LIB_WITH_APSSH)
                 ithaca::apssh_transport ithaca::apssh_connection ithaca::apssh_profile ithaca::net
         PRIVATE ithaca::apssh_codec ithaca::crypto)
 
-    # --- apssh_chat (L7): chat mezi zarizenimi uctu nad fasadou -----------------------------------
-    # Ramce relace `chat`, sifrovane uloziste historie v profilu, automat relace a sluzba nad Device.
-    add_library(ithaca_apssh_chat STATIC
-        chat/chat_frames.cpp
-        chat/chat_peer.cpp
-        chat/chat_service.cpp
-        chat/chat_store.cpp)
-    add_library(ithaca::apssh_chat ALIAS ithaca_apssh_chat)
-    ithaca_target_defaults(ithaca_apssh_chat)
-    target_compile_features(ithaca_apssh_chat PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_chat
-        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure ithaca::apssh_control ithaca::apssh_device
-        PRIVATE ithaca::apssh_codec ithaca::apssh_events ithaca::io)
-
     # --- apssh_ssh (L3): SSH nad relaci mezi zarizenimi -----------------------------------------
     # Jen s ITHACA_LIB_WITH_APSSH_SSH. Klient a server SSH (libssh) nad portem ByteStream, klic
     # hostitele z uvodni vymeny, povoleni a pocitani pokusu, `exec` pres komponentu process.
@@ -225,7 +211,7 @@ if(ITHACA_LIB_WITH_APSSH)
     target_compile_features(ithaca_apssh_local_ui PUBLIC cxx_std_20)
     target_link_libraries(ithaca_apssh_local_ui
         PUBLIC  ithaca::core ithaca::apssh_device
-        PRIVATE ithaca::apssh_chat ithaca::net ithaca::crypto ithaca::apssh_codec ithaca::apssh_identity ithaca::apssh_control ithaca::json)
+        PRIVATE ithaca::net ithaca::crypto ithaca::apssh_codec ithaca::apssh_identity ithaca::apssh_control ithaca::json)
     if(ITHACA_LIB_WITH_APSSH_SSH)
         target_compile_definitions(ithaca_apssh_local_ui PRIVATE ITHACA_APSSH_WITH_SSH)
         target_link_libraries(ithaca_apssh_local_ui PRIVATE ithaca::apssh_access ithaca::apssh_ssh ithaca::osauth)
@@ -238,37 +224,46 @@ if(ITHACA_LIB_WITH_APSSH)
     #   Linux    - skryta viditelnost, --exclude-libs,ALL a seznam exportu linkeru (jen apssh_*),
     #   macOS    - skryta viditelnost + seznam exportu "_apssh_*".
     # Staticke cile jsou prelozene jako kod nezavisly na umisteni (ITHACA_LIB_POSITION_INDEPENDENT_CODE).
-    add_library(ithaca_apssh_shared SHARED
+    # Zdroje C API jsou objektova knihovna `ithaca_apssh_c`: aplikace nad knihovnou si z ni muze
+    # postavit vlastni sdilenou knihovnu s dalsimi funkcemi (apssh_c_extension.h), napr. apchat.
+    add_library(ithaca_apssh_c OBJECT
         c_api/apssh_c.cpp
         c_api/apssh_c_access.cpp
-        c_api/apssh_c_chat.cpp
         c_api/apssh_c_connection.cpp
         c_api/apssh_c_device.cpp
         c_api/json_values.cpp)
+    add_library(ithaca::apssh_c ALIAS ithaca_apssh_c)
+    ithaca_target_defaults(ithaca_apssh_c)
+    target_compile_features(ithaca_apssh_c PUBLIC cxx_std_20)
+    target_compile_definitions(ithaca_apssh_c PUBLIC APSSH_BUILDING_SHARED)
+    target_include_directories(ithaca_apssh_c PUBLIC "${ITHACA_LIB_SOURCE_DIR}/include")
+    set_target_properties(ithaca_apssh_c PROPERTIES
+        C_VISIBILITY_PRESET hidden
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
+    target_link_libraries(ithaca_apssh_c
+        PUBLIC ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_connection ithaca::apssh_transport
+               ithaca::apssh_control ithaca::apssh_identity
+               ithaca::apssh_secure ithaca::apssh_events ithaca::apssh_codec ithaca::crypto ithaca::core ithaca::json)
+    if(ITHACA_LIB_WITH_APSSH_SSH)
+        # Vzdaleny pristup (C API 1.4.0). libssh je staticky uvnitr knihovny `apssh`; jeji symboly
+        # (ani symboly mbedTLS) se neexportuji - plati stejny seznam exportu jako bez SSH.
+        target_compile_definitions(ithaca_apssh_c PRIVATE ITHACA_APSSH_WITH_SSH)
+        target_link_libraries(ithaca_apssh_c PUBLIC ithaca::apssh_access ithaca::apssh_ssh ithaca::osauth)
+    endif()
+
+    add_library(ithaca_apssh_shared SHARED $<TARGET_OBJECTS:ithaca_apssh_c>)
     add_library(ithaca::apssh_shared ALIAS ithaca_apssh_shared)
     ithaca_target_defaults(ithaca_apssh_shared)
-    target_compile_features(ithaca_apssh_shared PRIVATE cxx_std_20)
-    target_compile_definitions(ithaca_apssh_shared PRIVATE APSSH_BUILDING_SHARED)
     target_include_directories(ithaca_apssh_shared PUBLIC "${ITHACA_LIB_SOURCE_DIR}/include")
     set_target_properties(ithaca_apssh_shared PROPERTIES
         OUTPUT_NAME apssh
-        C_VISIBILITY_PRESET hidden
-        CXX_VISIBILITY_PRESET hidden
-        VISIBILITY_INLINES_HIDDEN ON
         # Jedno misto pro vsechny generatory: testy Pythonu knihovnu hledaji tady.
         RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh"
         LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh"
         ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh")
-    target_link_libraries(ithaca_apssh_shared
-        PRIVATE ithaca::apssh_chat ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_connection ithaca::apssh_transport
-                ithaca::apssh_control ithaca::apssh_identity
-                ithaca::apssh_secure ithaca::apssh_events ithaca::apssh_codec ithaca::crypto ithaca::core ithaca::json)
-    if(ITHACA_LIB_WITH_APSSH_SSH)
-        # Vzdaleny pristup (C API 1.4.0). libssh je staticky uvnitr knihovny `apssh`; jeji symboly
-        # (ani symboly mbedTLS) se neexportuji - plati stejny seznam exportu jako bez SSH.
-        target_compile_definitions(ithaca_apssh_shared PRIVATE ITHACA_APSSH_WITH_SSH)
-        target_link_libraries(ithaca_apssh_shared PRIVATE ithaca::apssh_access ithaca::apssh_ssh ithaca::osauth)
-    endif()
+    # Jen zavislosti objektove knihovny (ne jeji objekty podruhe).
+    target_link_libraries(ithaca_apssh_shared PRIVATE $<TARGET_PROPERTY:ithaca_apssh_c,INTERFACE_LINK_LIBRARIES>)
     if(APPLE)
         target_link_options(ithaca_apssh_shared PRIVATE "LINKER:-exported_symbol,_apssh_*")
     elseif(UNIX)

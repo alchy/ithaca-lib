@@ -98,12 +98,10 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
-    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/apssh/c_api/header_check.c` | Overeni, ze hlavicka apssh_c.h jde prelozit cistym C a ze kody chyb maji ocekavane hodnoty. | apssh_c | – | `apssh_c_header_check()`, `apssh_api_version()` |
-| `tests/apssh/c_api/test_apssh_c.cpp` | Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu, pomucky a sluzba chatu. | apssh_c | – | `take()`, `text()`, `lastError()`, `hex()` |
+| `tests/apssh/c_api/test_apssh_c.cpp` | Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu. | apssh_c | – | `take()`, `text()`, `lastError()`, `hex()` |

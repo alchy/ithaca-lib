@@ -198,17 +198,9 @@ apssh [--profile <složka>] [--relay <jméno[:port]>] [--realm <realm>] [--name 
   gui [--port N] [--no-browser] [--no-connect]   webové rozhraní na 127.0.0.1 (otevře prohlížeč)
   reset-account [--yes]           smaže účet z profilu
   forget-service-key              zapomene připnutý klíč služby
-  chat [on | off]                 konverzace a nepřečtené / zapne nebo vypne chat (bez relay)
-  chat <cíl>                      interaktivní chat: řádek = zpráva, příchozí se vypisují; konec Ctrl+D (Windows Ctrl+Z)
-  chat <cíl> [--timeout S] -- <text>   pošle zprávu a čeká na doručení: 0 doručeno, 5 uloženo a zatím nedoručeno, 1 neuloženo
-  chat-history <cíl> [--limit N]  posledních N zpráv (výchozí 20), bez relay
-  chat-delete <cíl> [--yes]       smaže místní kopii konverzace (<cíl> smí být i id konverzace, 32 hex)
 ```
 
-`<cíl>` chatu je `notes` (Poznámky – všechna má zařízení) nebo zařízení jako u ostatních příkazů.
-Výpis cizího textu a jmen je bezpečný pro terminál: řídicí znaky (C0 kromě tabulátoru, DEL, C1), znaky směru textu a neplatné UTF-8 se nahradí `�` a nový řádek ve zprávě je odsazený, takže nepodvrhne řádek výpisu. `listen` vždy obsluhuje i relace chatu (komponenta [`apssh_chat`](apssh_chat.md)); vypnutý chat
-odpoví `bye disabled`, takže volající nečeká. `apssh gui` ukazuje stav chatu a zapíná ho (akce
-`chat/settings`); stránka chatu přijde v další etapě.
+Výpis cizích jmen je bezpečný pro terminál. Chat je samostatná aplikace apchat (repo apssh, složka `apchat/`).
 
 `<zařízení>` je jméno ze seznamu nebo začátek `device_id` (aspoň 6 hex). `--relay`, `--realm` a
 `--name` se uloží do profilu, příště nejsou potřeba. `connect --size N` pošle N náhodných bajtů,

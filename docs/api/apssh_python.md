@@ -88,9 +88,6 @@ data, info = session.receive(1000)                       # info.closed, info.cle
 | `Device` – příkaz jinde | `exec(device_id, command, password=None, input=b"", timeout_ms=0, connect_timeout_ms=30000, max_output_bytes=None)` → `Record` s `exit_status`, `exit_signal`, `stdout`, `stderr`, `used_password`, `host_key_fingerprint`, `output_truncated` (výstup se drží v paměti do meze `max_output_bytes`, výchozí 16 MiB, `0` = bez meze; zbytek se zahodí); `exec_async`; `end_access(device_id)` |
 | `AccessService` (cíl) | `AccessService(device, allow_exec=False, **options)`, `info`, `set_allow_exec`, `accept(session_id)`, `grants`, `revoke(device_id)`, `revoke_all`, `free`; **jen testy:** `AccessService.for_tests(device, test_password, …)` |
 | `access_available()` | `True` = knihovna je sestavená s SSH |
-| `ChatService` (chat, `apssh.chat`) | `ChatService(device, **options)`, `start`, `close`, `settings`, `set_enabled`, `set_visibility`, `set_presence`, `accept`, `wake`, `handle_device_event(event)` → `bool`, `conversations`, `history(id, limit=50, before=None)`, `send(id, text)`, `mark_read`, `delete_conversation(id)`, `set_typing`, `peers`, `wait_events` (+ `events_async`), háčky `on(name, callback)` → funkce pro odregistrování, `start_hooks`, `stop_hooks`, `on_error`, `free` (také `Device.free()` chat nad zařízením zavře; druhá služba nad týmž profilem = `Busy`) |
-| `run_chat(device, chat, stop, on_device_event=None)` | smyčka událostí zařízení pro skripty: chat dostane své události první, ostatní `on_device_event` |
-| `apssh.chat` – bez sítě | `conversation_id_self(user_id)`, `conversation_id_device(a, b)`, `encode_frame(dict)`, `decode_frame(bytes)` |
 
 ### Příkaz na jiném zařízení
 
@@ -118,27 +115,6 @@ Důvod chyby je v `error.detail`: `policy_denied`, `verifier_unavailable` (`Apss
 (`VerificationFailedError`), `blocked:<sekund>` (`.name == "Busy"`). Heslo nikam neukládej ani
 neloguj; knihovna ho drží jen po dobu volání (řetězec Pythonu ovšem vynulovat nejde – ber ho přímo
 ze vstupu a nedrž ho v proměnné déle, než je nutné).
-
-### Chat
-
-```python
-import threading, apssh
-
-chat = apssh.ChatService(device)
-chat.set_enabled(True)                          # založí <profil>/apssh.chat
-chat.on("message_added", lambda e: print(e.text) if not e.own else None)
-chat.start_hooks()                              # háčky běží ve vlákně služby (jediný čtenář událostí)
-chat.start()
-stop = threading.Event()
-threading.Thread(target=apssh.run_chat, args=(device, chat, stop), daemon=True).start()
-notes = apssh.chat.conversation_id_self(device.status().user_id)
-chat.send(notes, "Ahoj")
-```
-
-Události chatu čte **jediný čtenář**: buď háčky (`start_hooks`), nebo `wait_events` / `events_async`
-(při běžících háčcích `wait_events` z jiného vlákna vyhodí `RuntimeError`). Výjimka v háčku nezastaví
-ostatní; dostane ji `on_error(event, error)`, jinak se vypíše. `free()` uvnitř háčku je `RuntimeError`.
-Přesný význam polí: [`apssh_chat`](apssh_chat.md).
 
 Události a pole stavu jsou v tabulkách stránky [`apssh_device`](apssh_device.md) (jména jsou
 stejná; id a kódy jsou `bytes`, text ke čtení pod `<jméno>_display`). Chyby jsou výjimky
@@ -381,8 +357,7 @@ Test CTest **`test_apssh_python`** (`python/tests/apssh_api/`, unittest):
 | `test_network.py` | **nad skutečnou sítí na `127.0.0.1`** (TLS + WebSocket proti `tests/apssh/transport/tls_test_server.py` ve vlákně testu, za ním `apssh.server.ControlServer`): `compat` a jeho chyby, ověření certifikátu (jiné jméno, prošlý, úložiště systému testovací autoritu nezná, neexistující volba pro vypnutí), `Connection` – `hello`, registrace, stav, log, zavření; chyby konfigurace; nedostupný relay a okamžité zavření; `asyncio`; dvě zařízení: `connect` → `open_session` → data oběma směry → řádné zavření; kódy nohy `4001` a `4002`, vadný uzel nohy |
 | `test_device.py` (+ `device_relay.py`) | **fasáda `apssh.Device` a program `apssh`** nad skutečnou sítí na `127.0.0.1`: dva profily v dočasných složkách, registrace, přidání se schválením, nový start ze stavu na disku, relace 1 MiB oběma směry, přejmenování, odvolání, zámek profilu, změna klíče služby; program `apssh` jako podproces s kódy na standardním vstupu – viz [`apssh_device`](apssh_device.md#testy) |
 | `test_access.py` | **vzdálený přístup** nad skutečnou sítí na `127.0.0.1` (přeskočí se, když knihovna nemá SSH): heslo jen poprvé a pak povolení, špatné heslo, tři špatná hesla a blokace, která přežije restart služby, výchozí zákaz, zrušení povolení volajícím a odvolání cílem, log obou stran bez hesla a příkazu, program `apssh exec` (heslo rourou, návratový kód příkazu, 255 bez hesla) a `apssh listen` bez / s `--allow-exec`. Heslo ověřuje testovací ověřovač (`AccessService.for_tests`); proti ověřovači operačního systému se žádné heslo neposílá |
-| `test_chat.py` | **chat** nad skutečnou sítí na `127.0.0.1`: živá zpráva a doručení, fronta pro offline zařízení, restart služby, smazané úložiště (zprávy se vrátí, nový proud), Poznámky přes třetí zařízení, vypnutý a nikdy nezapnutý chat, přítomnost a její zapomenutí, píše, háčky (`on_error`, `free` v háčku), `asyncio`, log a soubory bez textu zpráv, rámce proti zlatým vektorům |
-| `test_api.py` | seznam funkcí `apssh_c.h` = funkce v knihovně = funkce, které balíček používá; všech 98 událostí logu a řádky relay proti `log-events.json`; chybějící textové pole; klíče, otisky, seznam zařízení, výjimky |
+| `test_api.py` | seznam funkcí `apssh_c.h` = funkce v knihovně = funkce, které balíček používá; všech 93 událostí logu a řádky relay proti `log-events.json`; chybějící textové pole; klíče, otisky, seznam zařízení, výjimky |
 
 Test spouští `python/tests/run_with_python.py`, který hledá interpret s balíčkem `cffi`
 (`ITHACA_PYTHON`, `.venv` v kořeni, interpret CTestu). **Když `cffi` chybí, test se přeskočí

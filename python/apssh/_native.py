@@ -41,7 +41,7 @@ BYTES_KEYS = frozenset({
     "key_agreement_signature", "wrapped_user_key", "device_id", "new_device_id", "target_device_id", "from_device_id",
     "replaces_device_id", "resolved_by_device_id", "finished_device_add", "removed_device_ids", "pairing_code",
     "device_signing_key", "service_key", "service_private_key", "cbor", "random", "peer_device_id", "pending_id",
-    "test_root", "safety_code", "fingerprint", "conversation_id", "origin_device_id", "stream", "members", "delivered_to",
+    "test_root", "safety_code", "fingerprint",
 })
 
 

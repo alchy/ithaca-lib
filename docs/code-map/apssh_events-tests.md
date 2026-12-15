@@ -6,15 +6,15 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_events_tests["apssh_events-tests"]
-        n_tests_apssh_events_example_apssh_events_cpp["<b>example_apssh_events.cpp</b>"]:::c17
-        n_tests_apssh_events_test_catalog_cpp["<b>test_catalog.cpp</b><br/>typeName()"]:::c17
-        n_tests_apssh_events_test_encode_cpp["<b>test_encode.cpp</b><br/>fieldsFromGolden()<br/>goldenValue()<br/>encoded()<br/>kId16()<br/>kId32()<br/>exact()<br/>quotes()"]:::c17
+        n_tests_apssh_events_example_apssh_events_cpp["<b>example_apssh_events.cpp</b>"]:::c15
+        n_tests_apssh_events_test_catalog_cpp["<b>test_catalog.cpp</b><br/>typeName()"]:::c15
+        n_tests_apssh_events_test_encode_cpp["<b>test_encode.cpp</b><br/>fieldsFromGolden()<br/>goldenValue()<br/>encoded()<br/>kId16()<br/>kId32()<br/>exact()<br/>quotes()"]:::c15
     end
     subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["event.h"]:::c16
+        n_include_ithaca_apssh_events_event_h["event.h"]:::c14
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c50
+        n_include_ithaca_log_log_h["log.h"]:::c48
     end
     n_tests_apssh_events_example_apssh_events_cpp --> n_include_ithaca_apssh_events_event_h
     n_tests_apssh_events_example_apssh_events_cpp --> n_include_ithaca_log_log_h
@@ -104,8 +104,6 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
-    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -113,4 +111,4 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/apssh/events/example_apssh_events.cpp` | Prekladany priklad ze stranky docs/api/apssh_events.md: zapis udalosti katalogu do loggeru a cteni odberatelem. | apssh_events, log | – | – |
 | `tests/apssh/events/test_catalog.cpp` | Test, ze katalog udalosti prelozeny do knihovny presne odpovida strojove citelnemu katalogu log-events.json. | apssh_events | – | `typeName()` |
-| `tests/apssh/events/test_encode.cpp` | Test koderu udalosti: vsech 98 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby. | apssh_events | – | `fieldsFromGolden()`, `goldenValue()`, `encoded()`, `kId16()`, `kId32()`, `exact()`, `quotes()` |
+| `tests/apssh/events/test_encode.cpp` | Test koderu udalosti: vsech 93 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby. | apssh_events | – | `fieldsFromGolden()`, `goldenValue()`, `encoded()`, `kId16()`, `kId32()`, `exact()`, `quotes()` |

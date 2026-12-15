@@ -106,15 +106,10 @@ enum class EventId : uint16_t {
     AdminLogin = 90,   // admin_login
     AdminLogout = 91,   // admin_logout
     Write = 92,   // write
-    ChatSessionOpened = 93,   // chat_session_opened
-    ChatSessionClosed = 94,   // chat_session_closed
-    ChatSessionRefused = 95,   // chat_session_refused
-    ChatFrameRefused = 96,   // chat_frame_refused
-    ChatStoreFailed = 97,   // chat_store_failed
 };
 
 // Pocet udalosti katalogu.
-inline constexpr size_t kEventCount = 98;
+inline constexpr size_t kEventCount = 93;
 
 // Nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach).
 inline constexpr size_t kEventMessageMaxBytes = 2554;

@@ -3,8 +3,13 @@
 #   cmake -DASSET_DIR=<slozka static> -DOUTPUT=<soubor .cpp> -P ApsshLocalUiAssets.cmake
 # Zadna zavislost navic (ne Python, ne xxd) - jen CMake. Pole konci bajtem 0, ktery se do velikosti
 # nepocita (prazdny soubor by jinak byl prazdne pole, ktere C++ nedovoli).
+# Jina aplikace nad knihovnou (vlastni stranka pro LocalUi::Options::assets) zada
+# -DNAMESPACE=<jmenny prostor>; pole jsou pak <NAMESPACE>::kAssets a <NAMESPACE>::kAssetCount.
 if(NOT ASSET_DIR OR NOT OUTPUT)
     message(FATAL_ERROR "ApsshLocalUiAssets.cmake: chybi ASSET_DIR nebo OUTPUT")
+endif()
+if(NOT NAMESPACE)
+    set(NAMESPACE "ithaca::apssh::local_ui::detail")
 endif()
 
 set(_assets
@@ -33,9 +38,9 @@ endforeach()
 
 set(_text "// Generovano souborem cmake/ApsshLocalUiAssets.cmake ze src/apssh/local_ui/static/ - neupravovat.\n")
 string(APPEND _text "#include <ithaca/apssh/local_ui/local_ui.h>\n\n#include <cstddef>\n\n")
-string(APPEND _text "namespace ithaca::apssh::local_ui::detail {\n\nnamespace {\n\n${_arrays}}  // namespace\n\n")
+string(APPEND _text "namespace ${NAMESPACE} {\n\nusing ithaca::apssh::local_ui::Asset;\n\nnamespace {\n\n${_arrays}}  // namespace\n\n")
 string(APPEND _text "extern const Asset kAssets[] = {\n${_table}};\nextern const size_t kAssetCount = ${_index};\n\n")
-string(APPEND _text "}  // namespace ithaca::apssh::local_ui::detail\n")
+string(APPEND _text "}  // namespace ${NAMESPACE}\n")
 
 # Prepsat jen pri zmene (cas souboru = zbytecny novy preklad).
 if(EXISTS "${OUTPUT}")

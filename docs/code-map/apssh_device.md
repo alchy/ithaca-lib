@@ -6,90 +6,87 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["<b>device.h</b><br/>ConnectionChanged<br/>Connected<br/>RegistrationStarted<br/>RegistrationEmailConfirmed<br/>RegistrationCompleted<br/>RegistrationEnded<br/>DeviceAddStarted<br/>PairingCodeReady<br/>… +50"]:::c14
-        n_include_ithaca_apssh_device_punch_h["<b>punch.h</b><br/>PunchReport<br/>punchDevice()"]:::c14
-        n_include_ithaca_apssh_device_route_share_h["<b>route_share.h</b><br/>RouteReport<br/>encodeRouteReport()<br/>decodeRouteReport()<br/>RouteShare<br/>Options<br/>Known<br/>start()"]:::c14
-        n_src_apssh_device_candidates_h["<b>candidates.h</b><br/>Candidates<br/>gatherCandidates()<br/>encodeCandidates()<br/>decodeCandidates()"]:::c14
-        n_src_apssh_device_device_cpp["<b>device.cpp</b><br/>Overloaded<br/>deadlineAfter()<br/>remainingMs()<br/>safetyCodeOf()<br/>listOf()<br/>severityOf()<br/>eventName()<br/>pendingOperationName()<br/>… +57"]:::c14
-        n_src_apssh_device_direct_cpp["<b>direct.cpp</b><br/>Message<br/>encode()<br/>codec::encodeCbor()<br/>decode()<br/>sendMessage()<br/>Reader<br/>step()<br/>waitOpen()<br/>… +15"]:::c14
-        n_src_apssh_device_direct_h["<b>direct.h</b><br/>SessionPath<br/>set()<br/>get()<br/>DirectPaths<br/>reject()<br/>claim()<br/>stop()<br/>resume()<br/>… +3"]:::c14
-        n_src_apssh_device_frame_h["<b>frame.h</b><br/>sendFrame()<br/>makeError()"]:::c14
-        n_src_apssh_device_punch_cpp["<b>punch.cpp</b><br/>Offer<br/>encode()<br/>codec::encodeCbor()<br/>decode()<br/>gather()<br/>punchDevice()<br/>answerPunch()"]:::c14
-        n_src_apssh_device_route_share_cpp["<b>route_share.cpp</b><br/>unixNow()<br/>readReport()<br/>decodeRouteReport()<br/>encodeRouteReport()<br/>codec::encodeCbor()<br/>RouteShare<br/>Worker<br/>changed()<br/>… +14"]:::c14
+        n_include_ithaca_apssh_device_device_h["<b>device.h</b><br/>ConnectionChanged<br/>Connected<br/>RegistrationStarted<br/>RegistrationEmailConfirmed<br/>RegistrationCompleted<br/>RegistrationEnded<br/>DeviceAddStarted<br/>PairingCodeReady<br/>… +50"]:::c12
+        n_include_ithaca_apssh_device_punch_h["<b>punch.h</b><br/>PunchReport<br/>punchDevice()"]:::c12
+        n_include_ithaca_apssh_device_route_share_h["<b>route_share.h</b><br/>RouteReport<br/>encodeRouteReport()<br/>decodeRouteReport()<br/>RouteShare<br/>Options<br/>Known<br/>start()"]:::c12
+        n_src_apssh_device_candidates_h["<b>candidates.h</b><br/>Candidates<br/>gatherCandidates()<br/>encodeCandidates()<br/>decodeCandidates()"]:::c12
+        n_src_apssh_device_device_cpp["<b>device.cpp</b><br/>Overloaded<br/>deadlineAfter()<br/>remainingMs()<br/>safetyCodeOf()<br/>listOf()<br/>severityOf()<br/>eventName()<br/>pendingOperationName()<br/>… +57"]:::c12
+        n_src_apssh_device_direct_cpp["<b>direct.cpp</b><br/>Message<br/>encode()<br/>codec::encodeCbor()<br/>decode()<br/>sendMessage()<br/>Reader<br/>step()<br/>waitOpen()<br/>… +15"]:::c12
+        n_src_apssh_device_direct_h["<b>direct.h</b><br/>SessionPath<br/>set()<br/>get()<br/>DirectPaths<br/>reject()<br/>claim()<br/>stop()<br/>resume()<br/>… +3"]:::c12
+        n_src_apssh_device_frame_h["<b>frame.h</b><br/>sendFrame()<br/>makeError()"]:::c12
+        n_src_apssh_device_punch_cpp["<b>punch.cpp</b><br/>Offer<br/>encode()<br/>codec::encodeCbor()<br/>decode()<br/>gather()<br/>punchDevice()<br/>answerPunch()"]:::c12
+        n_src_apssh_device_route_share_cpp["<b>route_share.cpp</b><br/>unixNow()<br/>readReport()<br/>decodeRouteReport()<br/>encodeRouteReport()<br/>codec::encodeCbor()<br/>RouteShare<br/>Worker<br/>changed()<br/>… +14"]:::c12
     end
     subgraph n_sg_apssh_access["apssh_access"]
         n_include_ithaca_apssh_access_remote_access_h["remote_access.h"]:::c3
     end
     subgraph n_sg_apssh_c["apssh_c"]
-        n_src_apssh_c_api_apssh_c_chat_cpp["apssh_c_chat.cpp"]:::c4
+        n_include_ithaca_apssh_apssh_c_extension_h["apssh_c_extension.h"]:::c4
         n_src_apssh_c_api_apssh_c_device_cpp["apssh_c_device.cpp"]:::c4
         n_src_apssh_c_api_device_handles_h["device_handles.h"]:::c4
     end
-    subgraph n_sg_apssh_chat["apssh_chat"]
-        n_include_ithaca_apssh_chat_chat_service_h["chat_service.h"]:::c6
-    end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c8
+        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c6
     end
     subgraph n_sg_apssh_connection["apssh_connection"]
-        n_include_ithaca_apssh_connection_compat_h["compat.h"]:::c10
-        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c10
-        n_include_ithaca_apssh_connection_session_connection_h["session_connection.h"]:::c10
+        n_include_ithaca_apssh_connection_compat_h["compat.h"]:::c8
+        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c8
+        n_include_ithaca_apssh_connection_session_connection_h["session_connection.h"]:::c8
     end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c12
+        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c10
     end
     subgraph n_sg_apssh_device_tests["apssh_device-tests"]
-        n_tests_apssh_device_test_device_cpp["test_device.cpp"]:::c15
-        n_tests_apssh_device_test_route_share_cpp["test_route_share.cpp"]:::c15
+        n_tests_apssh_device_test_device_cpp["test_device.cpp"]:::c13
+        n_tests_apssh_device_test_route_share_cpp["test_route_share.cpp"]:::c13
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c18
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c16
     end
     subgraph n_sg_apssh_local_ui["apssh_local_ui"]
-        n_include_ithaca_apssh_local_ui_local_service_h["local_service.h"]:::c20
-        n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c20
+        n_include_ithaca_apssh_local_ui_local_service_h["local_service.h"]:::c18
+        n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c18
     end
     subgraph n_sg_apssh_local_ui_tests["apssh_local_ui-tests"]
-        n_tests_apssh_local_ui_test_local_ui_cpp["test_local_ui.cpp"]:::c21
+        n_tests_apssh_local_ui_test_local_ui_cpp["test_local_ui.cpp"]:::c19
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c22
+        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c20
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c24
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c24
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c22
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c28
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c28
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c28
-        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c28
-        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c28
+        n_include_ithaca_apssh_transport_link_h["link.h"]:::c26
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c26
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c26
+        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c26
+        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c26
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c39
+        n_include_ithaca_core_result_h["result.h"]:::c37
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_random_h["random.h"]:::c41
+        n_include_ithaca_crypto_random_h["random.h"]:::c39
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_main_cpp["main.cpp"]:::c43
+        n_examples_apssh_main_cpp["main.cpp"]:::c41
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c50
-        n_include_ithaca_log_log_h["log.h"]:::c50
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c48
+        n_include_ithaca_log_log_h["log.h"]:::c48
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c56
-        n_include_ithaca_net_route_h["route.h"]:::c56
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c56
+        n_include_ithaca_net_punch_h["punch.h"]:::c54
+        n_include_ithaca_net_route_h["route.h"]:::c54
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c54
     end
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_device_h
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_punch_h
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_route_share_h
     n_include_ithaca_apssh_access_remote_access_h --> n_include_ithaca_apssh_device_device_h
-    n_include_ithaca_apssh_chat_chat_service_h --> n_include_ithaca_apssh_device_device_h
+    n_include_ithaca_apssh_apssh_c_extension_h --> n_include_ithaca_apssh_device_device_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_connection_control_connection_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_connection_session_connection_h
     n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_control_control_client_h
@@ -103,7 +100,6 @@ flowchart LR
     n_include_ithaca_apssh_device_route_share_h --> n_include_ithaca_apssh_device_device_h
     n_include_ithaca_apssh_device_route_share_h --> n_include_ithaca_net_route_h
     n_include_ithaca_apssh_local_ui_local_service_h --> n_include_ithaca_apssh_device_device_h
-    n_src_apssh_c_api_apssh_c_chat_cpp --> n_include_ithaca_apssh_device_device_h
     n_src_apssh_c_api_apssh_c_device_cpp --> n_include_ithaca_apssh_device_device_h
     n_src_apssh_c_api_device_handles_h --> n_include_ithaca_apssh_device_device_h
     n_src_apssh_device_candidates_h --> n_include_ithaca_apssh_codec_cbor_h
@@ -235,8 +231,6 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
-    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

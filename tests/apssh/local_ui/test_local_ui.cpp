@@ -1,5 +1,5 @@
 // @component apssh_local_ui-tests
-// @purpose   Test rozhrani `apssh gui` bez relay: ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, metody, typ obsahu), hlavicky bezpecnosti, vlozena stranka, snimek a kontrola vstupu akci sluzby (vcetne chat/settings).
+// @purpose   Test rozhrani `apssh gui` bez relay: ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, metody, typ obsahu), hlavicky bezpecnosti, vlozena stranka, snimek a kontrola vstupu akci sluzby.
 // @depends   apssh_local_ui, apssh_device
 //
 // Cely prubeh dvou programu `apssh gui` proti relay (registrace, pridani, zkouska spojeni, prikaz
@@ -209,12 +209,6 @@ TEST_CASE("local_ui: snimek a kontrola vstupu akci bez relay") {
     CHECK(act("devices/rename", R"({"device_id":"00","name":""})").status == 400);
     CHECK(act("incoming/accept", R"({"session_id":"0000000000000000000000000000000a"})").status == 404);
     CHECK(act("nothing", "{}").status == 404);
-    // Chat (krok 1c): vzdy dostupny, vypnuty; zapnuti zalozi slozku apssh.chat.
-    CHECK(fixture.service->snapshot().find(R"("chat":{"available":true,"enabled":false,"error":null,"unread":0})") != std::string::npos);
-    CHECK(act("chat/settings", R"({"enabled":"ano"})").body.find("invalid_enabled") != std::string::npos);
-    CHECK(act("chat/settings", R"({"enabled":true})").status == 200);
-    CHECK(fixture.service->snapshot().find(R"("chat":{"available":true,"enabled":true)") != std::string::npos);
-    CHECK(act("chat/settings", R"({"enabled":false})").body.find(R"("enabled":false)") != std::string::npos);
     if (LocalService::accessAvailable()) {
         CHECK(act("access/allow", R"({"allow":"ano"})").body.find("invalid_allow") != std::string::npos);
         // Bez pristupoveho hesla prikazy povolit nejde; kratke heslo se neprijme.
@@ -235,4 +229,62 @@ TEST_CASE("local_ui: snimek a kontrola vstupu akci bez relay") {
     } else {
         CHECK(act("access/allow", R"({"allow":true})").body.find("no_ssh") != std::string::npos);
     }
+}
+
+namespace {
+
+// Jina aplikace: vlastni sluzba za rozhranim a vlastni stranka.
+struct EchoBackend : UiBackend {
+    std::string             last;
+    std::function<void()>   on_change;
+    std::string snapshot() override { return R"({"echo":true})"; }
+    Reply action(std::string_view name, std::string_view body) override {
+        if (name != "echo") return Reply{404, errorBody("unknown_action", "Unknown action.")};
+        last = std::string(body);
+        return Reply{200, R"({"done":true})"};
+    }
+    void setOnChange(std::function<void()> callback) override { on_change = std::move(callback); }
+};
+
+const unsigned char kPage[] = "<!DOCTYPE html><title>jina</title>";
+
+}  // namespace
+
+TEST_CASE("local_ui: jina aplikace dava vlastni sluzbu a stranku, ochrana zustava") {
+    EchoBackend backend;
+    const Asset assets[] = {{"/", "text/html; charset=utf-8", kPage, sizeof(kPage) - 1}};
+    LocalUi::Options options;
+    options.token = kToken;
+    options.assets = assets;
+    options.asset_count = 1;
+    Result<std::unique_ptr<LocalUi>> started = LocalUi::start(backend, options);
+    REQUIRE_MESSAGE(started.ok(), errorText(started.error()));
+    std::unique_ptr<LocalUi> ui = started.take();
+    CHECK(backend.on_change != nullptr);
+    const std::string host = "127.0.0.1:" + std::to_string(ui->port());
+    auto request = [&](std::string method, std::string path, std::string body, bool token) {
+        HttpRequest out;
+        out.method = std::move(method);
+        out.path = std::move(path);
+        out.target = out.path;
+        out.body = std::move(body);
+        out.headers.emplace_back("host", host);
+        if (token) out.headers.emplace_back("authorization", std::string("Bearer ") + kToken);
+        if (out.method == "POST") out.headers.emplace_back("content-type", "application/json");
+        return out;
+    };
+    const HttpResponse page = ui->handle(request("GET", "/", {}, false));
+    CHECK(page.status == 200);
+    CHECK(page.body == reinterpret_cast<const char*>(kPage));
+    CHECK(ui->handle(request("GET", "/app.js", {}, false)).status == 404);   // stranka apssh tu neni
+    CHECK(ui->handle(request("GET", "/api/state", {}, true)).body == R"({"echo":true})");
+    CHECK(ui->handle(request("GET", "/api/state", {}, false)).status == 401);
+    CHECK(ui->handle(request("POST", "/api/echo", R"({"a":1})", true)).status == 200);
+    CHECK(backend.last == R"({"a":1})");
+    HttpRequest foreign = request("POST", "/api/echo", "{}", true);
+    foreign.headers.emplace_back("origin", "http://203.0.113.9");
+    CHECK(ui->handle(foreign).status == 403);
+    CHECK(ui->handle(request("POST", "/api/nothing", "{}", true)).status == 404);
+    ui->stop();
+    CHECK(backend.on_change == nullptr);
 }

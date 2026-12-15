@@ -198,6 +198,9 @@ public:
         std::vector<uint16_t>        protocol_versions = {kControlProtocolVersion};   // verze ridicich zprav
         ControlTiming                timing;
         bool                         record_messages = false; // zaznam otevrenych zprav (testy)
+        // Aplikace, jejichz prichozi relace prijme zarizeni s roli `client` (jine automat odmitne sam
+        // s duvodem role_client, at relay pusti cokoli). Prazdne = zadne. Volbu dava aplikace.
+        std::vector<std::string>     client_role_applications;
     };
 
     enum class State : uint8_t {

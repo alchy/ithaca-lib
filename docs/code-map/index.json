@@ -37,16 +37,6 @@
       "file": "apssh_c-tests.md"
     },
     {
-      "name": "apssh_chat",
-      "title": "apssh_chat",
-      "file": "apssh_chat.md"
-    },
-    {
-      "name": "apssh_chat-tests",
-      "title": "apssh_chat-tests",
-      "file": "apssh_chat-tests.md"
-    },
-    {
       "name": "apssh_codec",
       "title": "apssh_codec",
       "file": "apssh_codec.md"

@@ -306,6 +306,10 @@ public:
         transport::ReconnectPolicy  reconnect{true, 1000, 30000, 0.2};
         // Vola se na kazdem vlaknu spojeni a na vlaknu sluzby pri startu (true) a konci (false).
         std::function<void(bool)>   thread_hook;
+        // Aplikace, jejichz prichozi relace prijme zarizeni s roli `client` (vychozi zadne: apssh na
+        // klientovi nic neprijima). Kdyz neni prazdne, fasada pridava pomocnika prime cesty "direct",
+        // aby relace tech aplikaci mohly jit primo. Relay ma vlastni seznam (relay/: CLIENT_APPLICATIONS).
+        std::vector<std::string>    client_role_applications;
     };
 
     // Otevre (nebo zalozi) profil a zamkne ho; k relay se nepripojuje. Chyby jako profile::Profile::open.

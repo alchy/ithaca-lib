@@ -6,70 +6,70 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["<b>device_list.h</b><br/>deviceClassName()<br/>DeviceEntry<br/>DeviceList<br/>encodeDeviceList()<br/>parseDeviceList()<br/>deviceListHash()<br/>SignedDeviceList<br/>encodeSignedDeviceList()<br/>… +9"]:::c18
-        n_include_ithaca_apssh_identity_device_list_keeper_h["<b>device_list_keeper.h</b><br/>ListSource<br/>listSourceName()<br/>DeviceListKeeper<br/>DeviceListKeeper()<br/>accept()<br/>listState()<br/>signedDeviceList()<br/>isMember()"]:::c18
-        n_src_apssh_identity_device_list_cpp["<b>device_list.cpp</b><br/>validUserId()<br/>std::all_of()<br/>validRealm()<br/>validDeviceName()<br/>isZeroHash()<br/>arrayOf()<br/>encodeEntry()<br/>parseEntry()<br/>… +18"]:::c18
-        n_src_apssh_identity_device_list_keeper_cpp["<b>device_list_keeper.cpp</b><br/>listSourceName()<br/>DeviceListKeeper::accept()<br/>DeviceListKeeper::listState()<br/>DeviceListKeeper::acceptPeerList()<br/>DeviceListKeeper::isMember()<br/>hasList()"]:::c18
+        n_include_ithaca_apssh_identity_device_list_h["<b>device_list.h</b><br/>deviceClassName()<br/>DeviceEntry<br/>DeviceList<br/>encodeDeviceList()<br/>parseDeviceList()<br/>deviceListHash()<br/>SignedDeviceList<br/>encodeSignedDeviceList()<br/>… +9"]:::c16
+        n_include_ithaca_apssh_identity_device_list_keeper_h["<b>device_list_keeper.h</b><br/>ListSource<br/>listSourceName()<br/>DeviceListKeeper<br/>DeviceListKeeper()<br/>accept()<br/>listState()<br/>signedDeviceList()<br/>isMember()"]:::c16
+        n_src_apssh_identity_device_list_cpp["<b>device_list.cpp</b><br/>validUserId()<br/>std::all_of()<br/>validRealm()<br/>validDeviceName()<br/>isZeroHash()<br/>arrayOf()<br/>encodeEntry()<br/>parseEntry()<br/>… +18"]:::c16
+        n_src_apssh_identity_device_list_keeper_cpp["<b>device_list_keeper.cpp</b><br/>listSourceName()<br/>DeviceListKeeper::accept()<br/>DeviceListKeeper::listState()<br/>DeviceListKeeper::acceptPeerList()<br/>DeviceListKeeper::isMember()<br/>hasList()"]:::c16
     end
     subgraph n_sg_apssh_c["apssh_c"]
         n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c4
         n_src_apssh_c_api_apssh_c_device_cpp["apssh_c_device.cpp"]:::c4
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c8
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c8
+        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c6
+        n_include_ithaca_apssh_codec_text_h["text.h"]:::c6
     end
     subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c12
-        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c12
-        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c12
-        n_src_apssh_control_helpers_h["helpers.h"]:::c12
+        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c10
+        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c10
+        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c10
+        n_src_apssh_control_helpers_h["helpers.h"]:::c10
     end
     subgraph n_sg_apssh_control_tests["apssh_control-tests"]
-        n_tests_apssh_control_control_test_relay_h["control_test_relay.h"]:::c13
-        n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c13
+        n_tests_apssh_control_control_test_relay_h["control_test_relay.h"]:::c11
+        n_tests_apssh_control_test_device_session_cpp["test_device_session.cpp"]:::c11
     end
     subgraph n_sg_apssh_device["apssh_device"]
-        n_src_apssh_device_device_cpp["device.cpp"]:::c14
+        n_src_apssh_device_device_cpp["device.cpp"]:::c12
     end
     subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["event.h"]:::c16
+        n_include_ithaca_apssh_events_event_h["event.h"]:::c14
     end
     subgraph n_sg_apssh_identity_tests["apssh_identity-tests"]
-        n_tests_apssh_identity_example_apssh_identity_cpp["example_apssh_identity.cpp"]:::c19
-        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c19
-        n_tests_apssh_identity_test_device_list_keeper_cpp["test_device_list_keeper.cpp"]:::c19
+        n_tests_apssh_identity_example_apssh_identity_cpp["example_apssh_identity.cpp"]:::c17
+        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c17
+        n_tests_apssh_identity_test_device_list_keeper_cpp["test_device_list_keeper.cpp"]:::c17
     end
     subgraph n_sg_apssh_local_ui["apssh_local_ui"]
-        n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c20
+        n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c18
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c22
+        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c20
     end
     subgraph n_sg_apssh_profile_tests["apssh_profile-tests"]
-        n_tests_apssh_profile_test_profile_cpp["test_profile.cpp"]:::c23
+        n_tests_apssh_profile_test_profile_cpp["test_profile.cpp"]:::c21
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_device_list_port_h["device_list_port.h"]:::c24
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c24
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c24
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c24
+        n_include_ithaca_apssh_secure_device_list_port_h["device_list_port.h"]:::c22
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c22
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c22
     end
     subgraph n_sg_apssh_secure_tests["apssh_secure-tests"]
-        n_tests_apssh_secure_test_device_channel_cpp["test_device_channel.cpp"]:::c25
+        n_tests_apssh_secure_test_device_channel_cpp["test_device_channel.cpp"]:::c23
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c39
+        n_include_ithaca_core_result_h["result.h"]:::c37
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c41
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c41
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c39
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c39
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_main_cpp["main.cpp"]:::c43
+        n_examples_apssh_main_cpp["main.cpp"]:::c41
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c50
+        n_include_ithaca_log_log_h["log.h"]:::c48
     end
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_identity_device_list_keeper_h
@@ -190,8 +190,6 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
-    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

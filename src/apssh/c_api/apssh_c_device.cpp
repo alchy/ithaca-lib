@@ -233,6 +233,13 @@ int32_t apssh_device_open(const uint8_t* options_json, size_t options_size, apss
                 const Status status = c_api::readReconnect(*reconnect, options.reconnect);
                 if (!status.ok()) return status;
             }
+            if (const Json* applications = reader.array("client_role_applications")) {
+                for (const Json& application : *applications) {
+                    if (!application.is_string() || application.get_ref<const std::string&>().empty())
+                        return invalid("client_role_applications must be non-empty texts");
+                    options.client_role_applications.push_back(application.get<std::string>());
+                }
+            }
             const Status status = reader.finish();
             if (!status.ok()) return status;
         }
@@ -248,16 +255,17 @@ int32_t apssh_device_open(const uint8_t* options_json, size_t options_size, apss
 void apssh_device_free(apssh_device* device) {
     if (device == nullptr) return;
     {
-        // Chaty nad zarizenim zavrit drive, nez zanikne: jejich vlakna a volani na nej pak nesahnou.
+        // Zavisle objekty (rozsireni C API) zavrit drive, nez zarizeni zanikne: pak uz na nej nesahnou.
         const std::lock_guard<std::mutex> lock(device->link->mutex);
         device->link->alive = false;
-        for (apssh_chat* chat : device->link->chats) {
-            if (chat->service != nullptr) chat->service->close();
+        for (auto& [token, close] : device->link->closers) {
+            if (close) close();
         }
-        device->link->chats.clear();
+        device->link->closers.clear();
     }
     delete device;
 }
+
 
 int32_t apssh_device_status(const apssh_device* device, apssh_buffer* out_json) {
     c_api::resetBuffer(out_json);
@@ -523,3 +531,17 @@ int32_t apssh_device_session_close(apssh_device_session* session) {
 }
 
 }  // extern "C"
+
+namespace ithaca::apssh::c_extension {
+
+device::Device* deviceOf(apssh_device* device) noexcept { return device == nullptr ? nullptr : device->device.get(); }
+
+std::shared_ptr<DeviceLink> linkOf(apssh_device* device) noexcept { return device == nullptr ? nullptr : device->link; }
+
+int32_t finishCall(const Status& status) { return c_api::finishCall(status); }
+Status  giveBytes(apssh_buffer* out, const uint8_t* data, size_t size) { return c_api::giveBytes(out, c_api::viewOf(data, size)); }
+Status  giveText(apssh_buffer* out, std::string_view text) { return c_api::giveText(out, text); }
+Status  giveJson(apssh_buffer* out, const Json& value) { return c_api::giveJson(out, value); }
+void    resetBuffer(apssh_buffer* out) noexcept { c_api::resetBuffer(out); }
+
+}  // namespace ithaca::apssh::c_extension

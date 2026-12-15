@@ -47,6 +47,7 @@ v Pythonu (`app/apssh_app` nadřazeného repozitáře); rozdíly jsou v kapitole
 |---|---|
 | `ithaca/apssh/local_ui/http_server.h` | `HttpRequest`, `HttpLimits`, `HttpRequestParser`, `EventStream`, `HttpResponse`, `HttpServer` |
 | `ithaca/apssh/local_ui/local_service.h` | `LocalService` (snímek, akce, `errorBody`), `kTestApplication`, `kAccessApplication`, `kIncomingLimitMs` |
+| `ithaca/apssh/local_ui/ui_backend.h` | `UiBackend` (snímek, akce, odběr změn – co stránka vidí a smí), `errorBody()` |
 | `ithaca/apssh/local_ui/local_ui.h` | `LocalUi`, `Asset`, `findAsset()`, `bearerMatches()` |
 
 ## Příklad
@@ -65,6 +66,12 @@ service.value()->close();
 ```
 
 Celé použití je příkaz `gui` v `examples/apssh/main.cpp`.
+
+**Jiná aplikace nad stejnou ochranou** (např. apchat): `LocalUi::start` bere libovolný `UiBackend`
+(`LocalService` je jen jeden z nich) a `Options::assets` / `asset_count` dají vlastní stránku. Stránku
+vloží stejný `cmake/ApsshLocalUiAssets.cmake` s `-DNAMESPACE=<jmenný prostor>` (pole
+`<NAMESPACE>::kAssets`, `kAssetCount`). Token, `Host`, `Origin`, `Sec-Fetch-Site`, CSP, heslo stránky
+i proud událostí zůstávají v `LocalUi` beze změny.
 
 ## Bezpečnost
 

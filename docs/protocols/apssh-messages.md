@@ -110,7 +110,7 @@ Schéma: `compat_response`, `realms_response`.
   něj použije pravidla přijetí a převezme jen `accepted` (i po obnově Redisu ze zálohy).
 - `device_info` = `{device_name, device_class, role, os_account, os_version, apssh_version}`
   (`os_account` 1–128 B, `os_version` 1–64 B, `apssh_version` text verze).
-  `connect` na zařízení s rolí `client` → `not_allowed`, kromě aplikací `chat` a `direct`
+  `connect` na zařízení s rolí `client` → `not_allowed`, kromě aplikací `chat` a `direct` (zařízení samo přijme jen ty, které mu dovolí jeho aplikace)
   (ty smí na zařízení s libovolnou rolí).
 - `device_state`: `unregistered` – smí jen registraci nebo přidání (kap. 4, 5); `registered` – vše.
   `user_id` je ve výsledku právě u `registered`.

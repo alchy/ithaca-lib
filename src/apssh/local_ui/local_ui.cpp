@@ -77,7 +77,7 @@ const char* errorText(const char* code) {
 }
 
 HttpResponse refuse(int status, const char* code, const char* text) {
-    return jsonResponse(status, LocalService::errorBody(code, text));
+    return jsonResponse(status, errorBody(code, text));
 }
 
 // Jmeno akce za /api/: [a-z/-]+ (jako cesta v predloze).
@@ -133,7 +133,7 @@ bool bearerMatches(std::string_view authorization, std::string_view token) noexc
 // ---- Impl ----------------------------------------------------------------------------------------------
 
 struct LocalUi::Impl {
-    LocalService&               service;
+    UiBackend&                  service;
     Options                     options;
     std::unique_ptr<HttpServer> server;
     // Port, na kterem server nasloucha; 0 = jeste neni znamy. Vlakna serveru mohou volat handle()
@@ -154,7 +154,15 @@ struct LocalUi::Impl {
     std::thread                                hub;
     std::atomic<bool>                          stopped{false};
 
-    Impl(LocalService& target, Options chosen) : service(target), options(std::move(chosen)) {}
+    Impl(UiBackend& target, Options chosen) : service(target), options(std::move(chosen)) {}
+
+    const Asset* asset(std::string_view path) const noexcept {
+        if (options.assets == nullptr) return findAsset(path);
+        for (size_t index = 0; index < options.asset_count; ++index) {
+            if (path == options.assets[index].path) return &options.assets[index];
+        }
+        return nullptr;
+    }
 
     void notify() {
         {
@@ -216,7 +224,7 @@ struct LocalUi::Impl {
         }
         const std::string_view path = request.path;
         if (path.rfind("/api/", 0) == 0) return api(request, path.substr(5));
-        if (const Asset* asset = findAsset(path)) {
+        if (const Asset* asset = this->asset(path)) {
             if (request.method != "GET") return refuse(405, "method_not_allowed", "Method not allowed.");
             HttpResponse response;
             response.content_type = asset->content_type;
@@ -270,7 +278,7 @@ struct LocalUi::Impl {
             const std::string  media = type == nullptr ? std::string() : lowered(trimmed(std::string_view(*type).substr(0, type->find(';'))));
             if (media != "application/json") return refuse(415, "json_required", "Actions require application/json.");
             if (!actionName(name)) return refuse(404, "unknown_action", "Unknown action.");
-            LocalService::Reply reply = service.action(name, request.body);
+            UiBackend::Reply reply = service.action(name, request.body);
             return jsonResponse(reply.status, std::move(reply.body));
         }
         if (request.method == "GET" && name == "state") return jsonResponse(200, service.snapshot());
@@ -303,7 +311,7 @@ LocalUi::LocalUi(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
 LocalUi::~LocalUi() { stop(); }
 
-Result<std::unique_ptr<LocalUi>> LocalUi::start(LocalService& service, Options options) {
+Result<std::unique_ptr<LocalUi>> LocalUi::start(UiBackend& service, Options options) {
     if (options.token.empty()) {
         std::array<uint8_t, 32> bytes{};
         const Status            random = crypto::randomBytes(bytes);

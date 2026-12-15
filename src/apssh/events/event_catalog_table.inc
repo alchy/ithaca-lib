@@ -32,12 +32,6 @@ constexpr const char* kEnumValues_email_kind[] = {"registration", "account_reset
 constexpr const char* kEnumValues_audit_register_step[] = {"register", "email_sent", "email_confirmed", "confirm", "account_init", "expired", "cancelled"};
 constexpr const char* kEnumValues_audit_device_add_step[] = {"request", "confirm", "approve", "reject", "expired"};
 constexpr const char* kEnumValues_write_setting[] = {"slots_total", "locked"};
-constexpr const char* kEnumValues_chat_direction[] = {"incoming", "outgoing"};
-constexpr const char* kEnumValues_chat_close_reason[] = {"idle", "shutdown", "disabled", "duplicate", "invalid", "version_incompatible", "limit", "timeout", "storage", "network"};
-constexpr const char* kEnumValues_chat_refusal[] = {"frame_length", "decode", "unknown_type", "field", "text", "have_order", "not_member", "conversation_kind", "origin", "hello_missing", "hello_repeated", "hello_identity", "version", "sync_repeated", "time_order", "rate"};
-constexpr const char* kEnumValues_chat_session_refusal[] = {"limit", "not_started"};
-constexpr const char* kEnumValues_chat_store_part[] = {"key", "state", "segment"};
-constexpr const char* kEnumValues_chat_store_failure[] = {"io", "format", "verification", "unsupported", "quota"};
 
 constexpr EnumRow kEnumRows[] = {
     {"error_code", kEnumValues_error_code, 14},
@@ -71,12 +65,6 @@ constexpr EnumRow kEnumRows[] = {
     {"audit_register_step", kEnumValues_audit_register_step, 7},
     {"audit_device_add_step", kEnumValues_audit_device_add_step, 5},
     {"write_setting", kEnumValues_write_setting, 2},
-    {"chat_direction", kEnumValues_chat_direction, 2},
-    {"chat_close_reason", kEnumValues_chat_close_reason, 10},
-    {"chat_refusal", kEnumValues_chat_refusal, 16},
-    {"chat_session_refusal", kEnumValues_chat_session_refusal, 2},
-    {"chat_store_part", kEnumValues_chat_store_part, 3},
-    {"chat_store_failure", kEnumValues_chat_store_failure, 5},
 };
 
 constexpr FieldRow kEventFields_0[] = {{"relay", FieldType::Text, -1}, {"attempt", FieldType::Integer, -1}};
@@ -172,11 +160,6 @@ constexpr FieldRow kEventFields_89[] = {{"realm", FieldType::Text, -1}, {"node",
 constexpr FieldRow kEventFields_90[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
 constexpr FieldRow kEventFields_91[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
 constexpr FieldRow kEventFields_92[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"target_realm", FieldType::Text, -1}, {"setting", FieldType::Enum, 30}, {"value", FieldType::Text, -1}};
-constexpr FieldRow kEventFields_93[] = {{"peer_device_id", FieldType::Id32, -1}, {"direction", FieldType::Enum, 31}, {"protocol_version", FieldType::Integer, -1}};
-constexpr FieldRow kEventFields_94[] = {{"peer_device_id", FieldType::Id32, -1}, {"reason", FieldType::Enum, 32}, {"by_peer", FieldType::Boolean, -1}, {"messages_sent", FieldType::Integer, -1}, {"messages_received", FieldType::Integer, -1}};
-constexpr FieldRow kEventFields_95[] = {{"peer_device_id", FieldType::Id32, -1}, {"reason", FieldType::Enum, 34}};
-constexpr FieldRow kEventFields_96[] = {{"peer_device_id", FieldType::Id32, -1}, {"reason", FieldType::Enum, 33}};
-constexpr FieldRow kEventFields_97[] = {{"part", FieldType::Enum, 35}, {"reason", FieldType::Enum, 36}, {"quarantined", FieldType::Boolean, -1}};
 
 constexpr EventRow kEventRows[] = {
     {"control_connecting", log::Severity::Info, "apssh.transport", kEventFields_0, 2},
@@ -272,9 +255,4 @@ constexpr EventRow kEventRows[] = {
     {"admin_login", log::Severity::Info, "apssh.audit", kEventFields_90, 6},
     {"admin_logout", log::Severity::Info, "apssh.audit", kEventFields_91, 6},
     {"write", log::Severity::Info, "apssh.audit", kEventFields_92, 9},
-    {"chat_session_opened", log::Severity::Info, "apssh.chat", kEventFields_93, 3},
-    {"chat_session_closed", log::Severity::Info, "apssh.chat", kEventFields_94, 5},
-    {"chat_session_refused", log::Severity::Info, "apssh.chat", kEventFields_95, 2},
-    {"chat_frame_refused", log::Severity::Warning, "apssh.chat", kEventFields_96, 2},
-    {"chat_store_failed", log::Severity::Error, "apssh.chat", kEventFields_97, 3},
 };

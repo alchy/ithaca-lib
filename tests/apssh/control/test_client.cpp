@@ -393,7 +393,21 @@ TEST_CASE("apssh_control client: incoming_session is checked against the held li
         relay.pump();
         CHECK(mac.last<IncomingSessionReceived>() == nullptr);
         CHECK(s.logged("mac", "\"reason\":\"role_client\""));
-        // Vyjimka schvalena uzivatelem: chat a pomocnik prime cesty projdou na relay i v zarizeni.
+        // Bez volby aplikace zarizeni odmitne i aplikace, ktere relay na klienta pusti (chat, direct).
+        for (const char* application : {"chat", "direct"}) {
+            CAPTURE(application);
+            incoming.application = application;
+            REQUIRE(mac.server->notify(incoming).ok());
+            relay.pump();
+            CHECK(mac.last<IncomingSessionReceived>() == nullptr);
+        }
+    }
+    SUBCASE("a device with the role client takes the applications its application allows") {
+        relay.peer("mac").info.role = DeviceRole::Client;
+        relay.peer("mac").client_role_applications = {"chat", "direct"};
+        Connection& pc = s.registered("pc", "signed_list_2", "wrapped_for_pc");
+        Connection& mac = s.registered("mac", "signed_list_2", "wrapped_for_mac");
+        incoming.from_device_id = pc.peer->device_id;
         for (const char* application : {"chat", "direct"}) {
             CAPTURE(application);
             incoming.application = application;
@@ -402,6 +416,12 @@ TEST_CASE("apssh_control client: incoming_session is checked against the held li
             REQUIRE(mac.last<IncomingSessionReceived>() != nullptr);
             CHECK(mac.last<IncomingSessionReceived>()->application == application);
         }
+        incoming.application = "apssh";
+        mac.events.clear();
+        REQUIRE(mac.server->notify(incoming).ok());
+        relay.pump();
+        CHECK(mac.last<IncomingSessionReceived>() == nullptr);
+        CHECK(s.logged("mac", "\"reason\":\"role_client\""));
         REQUIRE(pc.client->connect(mac.peer->device_id, "chat", relay.now_ms).ok());
         relay.pump();
         CHECK(mac.last<IncomingSessionReceived>()->application == "chat");

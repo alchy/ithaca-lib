@@ -1214,9 +1214,7 @@ def main():
                 errors.append("chybi %s" % path.relative_to(ROOT).as_posix())
             elif read_text(path) != render(document):
                 errors.append("%s se lisi od vystupu generatoru" % path.relative_to(ROOT).as_posix())
-        # Vektory jinych generatoru (kazdy si je hlida sam: generate_chat_fixture.py --check).
-        foreign = {"chat-frames.json"}
-        extra = sorted(set(p.name for p in FIXTURES.glob("*.json")) - set(documents) - foreign) if FIXTURES.is_dir() else []
+        extra = sorted(set(p.name for p in FIXTURES.glob("*.json")) - set(documents)) if FIXTURES.is_dir() else []
         errors += ["soubor navic: tests/fixtures/apssh/%s" % name for name in extra]
         text = read_text(LOG_DOCUMENT) if LOG_DOCUMENT.is_file() else ""
         if log_document_with_tables(text) != text:

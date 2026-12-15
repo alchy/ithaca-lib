@@ -36,6 +36,7 @@
 
 #include <ithaca/apssh/local_ui/http_server.h>
 #include <ithaca/apssh/local_ui/local_service.h>
+#include <ithaca/apssh/local_ui/ui_backend.h>
 #include <ithaca/core/result.h>
 
 #include <cstddef>
@@ -72,12 +73,17 @@ public:
         // vrati {"session"}, ktere pak kazdy pozadavek nese v hlavicce "X-Apssh-Session"). Po 5 spatnych
         // pokusech se prihlaseni na 60 s odmita. Prazdne = jen token.
         std::function<bool(std::string_view)> password_check;
+        // Stranka: pole souboru (cesta "/", "/app.css", "/app.js" ...), ktere musi rozhrani prezit.
+        // nullptr = stranka `apssh gui` (findAsset). Jina aplikace si stranku vlozi stejnym
+        // cmake/ApsshLocalUiAssets.cmake (parametr NAMESPACE).
+        const Asset* assets = nullptr;
+        size_t       asset_count = 0;
     };
 
     // Zacne naslouchat na 127.0.0.1 a nastavi `service.setOnChange`. `service` musi rozhrani prezit.
     // Chyba: Io (port obsazeny), InvalidArgument (token kratsi nez 16 znaku nebo s jinymi znaky nez
     // A-Z a-z 0-9 - _), Internal (nahoda).
-    static Result<std::unique_ptr<LocalUi>> start(LocalService& service, Options options);
+    static Result<std::unique_ptr<LocalUi>> start(UiBackend& service, Options options);
     // stop().
     ~LocalUi();
     LocalUi(const LocalUi&) = delete;

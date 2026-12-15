@@ -31,6 +31,7 @@
 #pragma once
 
 #include <ithaca/apssh/device/device.h>
+#include <ithaca/apssh/local_ui/ui_backend.h>
 #include <ithaca/core/result.h>
 
 #include <functional>
@@ -48,7 +49,7 @@ inline constexpr const char* kAccessApplication = "apssh";
 // Prichozi zadost bez odpovedi se po teto dobe odmitne.
 inline constexpr int kIncomingLimitMs = 30000;
 
-class LocalService {
+class LocalService : public UiBackend {
 public:
     struct Options {
         // JEN TESTY: hesla prikazu z mych zarizeni overuje testovaci overovac knihovny (prijme presne
@@ -60,22 +61,19 @@ public:
         // Mez prichozi zadosti (testy ji zkracuji).
         int incoming_limit_ms = kIncomingLimitMs;
     };
-    struct Reply {
-        int         status = 200;   // stav HTTP
-        std::string body;           // JSON: snimek stavu, vysledek akce `exec`, nebo chyba
-    };
+    using Reply = UiBackend::Reply;   // JSON: snimek stavu, vysledek akce `exec`, nebo chyba
 
     // Vytvori sluzbu nad otevrenym zarizenim; nic nespousti. `device` musi sluzbu prezit.
     // Sluzba prikazu (cil) se otevre hned, se spoustenim VYPNUTYM; kdyz se neotevre, sluzba bezi dal
     // a duvod je ve snimku (`access.error`). Chyba: InvalidArgument (testovaci heslo kratsi nez 8 bajtu).
     static Result<std::unique_ptr<LocalService>> open(device::Device& device, Options options);
     // close().
-    ~LocalService();
+    ~LocalService() override;
     LocalService(const LocalService&) = delete;
     LocalService& operator=(const LocalService&) = delete;
 
     // Odberatel zmen stavu (nullptr = zadny). Nastavit pred start().
-    void setOnChange(std::function<void()> on_change);
+    void setOnChange(std::function<void()> on_change) override;
     // Spusti cerpadlo udalosti; s `connect` a zadanym relay se na pozadi pripoji (chyba spojeni je
     // ve snimku jako `failure`).
     void start(bool connect);
@@ -92,11 +90,11 @@ public:
     static bool accessAvailable() noexcept;
 
     // Snimek stavu pro rozhrani (text JSON v UTF-8).
-    std::string snapshot();
+    std::string snapshot() override;
     // Jedna akce rozhrani: `name` je cast cesty za /api/ ("connect", "devices/test", ...), `body`
     // text JSON (objekt). Vraci stav HTTP a telo odpovedi. Neznama akce = 404 `unknown_action`.
     // Akce `exec` heslo z tela vyjme a jeho kopii v rozebranem JSON prepise nulami.
-    Reply action(std::string_view name, std::string_view body);
+    Reply action(std::string_view name, std::string_view body) override;
 
     // Telo chybove odpovedi {"error": kod, "text": anglicky text} (vrstva HTTP nad sluzbou).
     static std::string errorBody(std::string_view code, std::string_view text);

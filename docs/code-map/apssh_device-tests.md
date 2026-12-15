@@ -6,15 +6,15 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_device_tests["apssh_device-tests"]
-        n_tests_apssh_device_test_device_cpp["<b>test_device.cpp</b><br/>openDevice()<br/>dir()<br/>empty()"]:::c15
-        n_tests_apssh_device_test_route_share_cpp["<b>test_route_share.cpp</b><br/>sample()"]:::c15
+        n_tests_apssh_device_test_device_cpp["<b>test_device.cpp</b><br/>openDevice()<br/>dir()<br/>empty()"]:::c13
+        n_tests_apssh_device_test_route_share_cpp["<b>test_route_share.cpp</b><br/>sample()"]:::c13
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c8
+        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c6
     end
     subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["device.h"]:::c14
-        n_include_ithaca_apssh_device_route_share_h["route_share.h"]:::c14
+        n_include_ithaca_apssh_device_device_h["device.h"]:::c12
+        n_include_ithaca_apssh_device_route_share_h["route_share.h"]:::c12
     end
     n_tests_apssh_device_test_device_cpp --> n_include_ithaca_apssh_device_device_h
     n_tests_apssh_device_test_route_share_cpp --> n_include_ithaca_apssh_codec_cbor_h
@@ -103,8 +103,6 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
-    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
