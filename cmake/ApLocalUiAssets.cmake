@@ -36,7 +36,7 @@ foreach(_entry IN LISTS _assets)
     math(EXPR _index "${_index} + 1")
 endforeach()
 
-set(_text "// Generovano souborem cmake/ApLocalUiAssets.cmake ze src/ap/local_ui/static/ - neupravovat.\n")
+set(_text "// Generovano souborem cmake/ApLocalUiAssets.cmake ze slozky ASSET_DIR - neupravovat.\n")
 string(APPEND _text "#include <ithaca/ap/local_ui/local_ui.h>\n\n#include <cstddef>\n\n")
 string(APPEND _text "namespace ${NAMESPACE} {\n\nusing ithaca::ap::local_ui::Asset;\n\nnamespace {\n\n${_arrays}}  // namespace\n\n")
 string(APPEND _text "extern const Asset kAssets[] = {\n${_table}};\nextern const size_t kAssetCount = ${_index};\n\n")
