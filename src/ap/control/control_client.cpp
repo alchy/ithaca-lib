@@ -1138,9 +1138,18 @@ Status ControlClient::rejectDeviceAdd(const Id16& pairing_id, uint64_t now_ms) {
 Status ControlClient::connect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms) {
     const Status ready = requireReady(true);
     if (!ready.ok()) return ready;
+    if (findDevice(keeper_->list(), target_device_id) == nullptr && validApplication(application) &&
+        target_device_id != deviceId()) {
+        return wrongState("target is not in the device list");
+    }
+    return connectContact(target_device_id, application, now_ms);
+}
+
+Status ControlClient::connectContact(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
     if (!validApplication(application)) return wrongState("application name is outside the schema");
     if (target_device_id == deviceId()) return wrongState("target is this device");
-    if (findDevice(keeper_->list(), target_device_id) == nullptr) return wrongState("target is not in the device list");
     Connect message;
     message.target_device_id = target_device_id;
     message.application = std::string(application);

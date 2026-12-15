@@ -842,6 +842,16 @@ int32_t ap_client_connect(ap_client* client, const uint8_t* target_device_id, si
     });
 }
 
+int32_t ap_client_connect_contact(ap_client* client, const uint8_t* target_device_id, size_t size, const char* application,
+                                  uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        if (application == nullptr) return invalid("application is NULL");
+        const auto target = fixedArray<32>(target_device_id, size, "target_device_id");
+        if (!target.ok()) return target.error();
+        return automaton.connectContact(target.value(), application, now_ms);
+    });
+}
+
 int32_t ap_client_send_hello(ap_client* client, uint64_t now_ms) {
     return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.sendHello(now_ms); });
 }

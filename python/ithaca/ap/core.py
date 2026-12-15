@@ -233,6 +233,10 @@ class ControlClient(_Handle):
     def connect(self, target_device_id: bytes, application: str, now_ms: int) -> None:
         check(lib.ap_client_connect(self.pointer, *data(target_device_id), text(application), now_ms))
 
+    def connect_contact(self, target_device_id: bytes, application: str, now_ms: int) -> None:
+        """Spojeni se zarizenim jineho uctu (kontakt); relay ho pusti jen po hrane mezi ucty."""
+        check(lib.ap_client_connect_contact(self.pointer, *data(target_device_id), text(application), now_ms))
+
     def send_hello(self, now_ms: int) -> None:
         check(lib.ap_client_send_hello(self.pointer, now_ms))
 

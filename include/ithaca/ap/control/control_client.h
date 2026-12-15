@@ -343,6 +343,11 @@ public:
     // Chyba: InvalidArgument (cil neni v seznamu, je to toto zarizeni, spatne jmeno aplikace).
     // Odpovedi relay `invalid` / `not_allowed` prichazeji jako OperationFailed (kryji testy knihovny).
     Status connect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms);
+    // Jako connect, ale cil je zarizeni JINEHO uctu (kontakt): nemusi byt v drzenem seznamu. Relay pusti
+    // spojeni jen po hrane mezi ucty, jen v realmu s touto funkci a jen na zarizeni online; jinak
+    // OperationFailed `not_allowed` (stejna odpoved pro cizi, neexistujici i bez hrany). Prichozi
+    // relaci od cizi ucty ControlClient zatim odmita (viz IncomingSessionRefused "unknown_device").
+    Status connectContact(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms);
 
     // ---- Relace mezi zarizenimi (datova noha; device_session.h) ----
     // Konfigurace relace z vysledku `connect` (volajici) nebo z oznameni `incoming_session` (cil):

@@ -204,6 +204,9 @@ AP_API int32_t ap_client_discard_device_add_at(ap_client* client, uint64_t now_m
 // Pridani zarizeni - schvalujici pocitac (R2). pairing_id ma 16 B.
 AP_API int32_t ap_client_approve_device_add(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms);
 AP_API int32_t ap_client_reject_device_add(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms);
+// Jako ap_client_connect, ale cil je zarizeni jineho uctu (kontakt; relay povoli jen po hrane mezi ucty).
+AP_API int32_t ap_client_connect_contact(ap_client* client, const uint8_t* target_device_id, size_t size,
+                                         const char* application, uint64_t now_ms);
 // Spojeni (R4). target_device_id ma 32 B.
 AP_API int32_t ap_client_connect(ap_client* client, const uint8_t* target_device_id, size_t size,
                                        const char* application, uint64_t now_ms);
