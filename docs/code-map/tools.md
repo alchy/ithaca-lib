@@ -8,6 +8,7 @@ flowchart LR
     subgraph n_sg_tools["tools"]
         n_tools_ap_ap_cbor_py["<b>ap_cbor.py</b><br/>CborError<br/>_head()<br/>encode()<br/>_Reader<br/>take()<br/>head()<br/>item()<br/>decode()"]:::c66
         n_tools_ap_ap_cddl_py["<b>ap_cddl.py</b><br/>CddlError<br/>_tokens()<br/>Schema<br/>_peek()<br/>_next()<br/>_expect()<br/>_type()<br/>_type1()<br/>… +5"]:::c66
+        n_tools_ap_ap_contacts_py["<b>ap_contacts.py</b><br/>checksum()<br/>code_bits()<br/>format_code()<br/>parse_code()<br/>direction_key()<br/>seal()<br/>bundle_cbor()<br/>security_code()<br/>… +1"]:::c66
         n_tools_ap_ap_flows_py["<b>ap_flows.py</b><br/>upper()<br/>log_entry()<br/>Flow<br/>connect()<br/>_message()<br/>request()<br/>result()<br/>error()<br/>… +32"]:::c66
         n_tools_ap_ap_formats_py["<b>ap_formats.py</b><br/>sha256()<br/>p256_private()<br/>p256_public_bytes()<br/>p256_load_public()<br/>ecdsa_sign()<br/>ecdsa_verify()<br/>fingerprint()<br/>fingerprint_display()<br/>… +28"]:::c66
         n_tools_ap_ap_log_catalog_py["<b>ap_log_catalog.py</b><br/>events()<br/>markdown_tables()"]:::c66
@@ -25,12 +26,15 @@ flowchart LR
     end
     n_orchestrator_run_sh --> n_tools_codemap_py
     n_tools_ap_ap_cddl_py --> n_tools_ap_ap_cbor_py
+    n_tools_ap_ap_contacts_py --> n_tools_ap_ap_cbor_py
+    n_tools_ap_ap_contacts_py --> n_tools_ap_ap_formats_py
     n_tools_ap_ap_flows_py --> n_tools_ap_ap_cbor_py
     n_tools_ap_ap_flows_py --> n_tools_ap_ap_formats_py
     n_tools_ap_ap_flows_py --> n_tools_ap_ap_log_catalog_py
     n_tools_ap_ap_formats_py --> n_tools_ap_ap_cbor_py
     n_tools_ap_generate_py --> n_tools_ap_ap_cbor_py
     n_tools_ap_generate_py --> n_tools_ap_ap_cddl_py
+    n_tools_ap_generate_py --> n_tools_ap_ap_contacts_py
     n_tools_ap_generate_py --> n_tools_ap_ap_flows_py
     n_tools_ap_generate_py --> n_tools_ap_ap_formats_py
     n_tools_ap_generate_py --> n_tools_ap_ap_log_catalog_py
@@ -122,6 +126,7 @@ flowchart LR
 |---|---|---|---|---|
 | `tools/ap/ap_cbor.py` | Deterministicky koder CBOR (RFC 8949, 4.2.1) a prisny dekoder pro zlate vektory ap. | – | – | `CborError`, `_head()`, `encode()`, `_Reader`, `take()`, `head()`, `item()`, `decode()` |
 | `tools/ap/ap_cddl.py` | Overi hodnotu proti pravidlu z ap-messages.cddl (podmnozina CDDL, kterou schema pouziva). | – | – | `CddlError`, `_tokens()`, `Schema`, `_peek()`, `_next()`, `_expect()`, `_type()`, `_type1()`, `_type2()`, `_entry()`, `_references()`, `valid()`, `_match()` |
+| `tools/ap/ap_contacts.py` | Nezavisle (knihovna cryptography) spocita kod pozvanky, klice K_a a K_b, boxy, balik CBOR a kod bezpecnosti dvojice pro tests/fixtures/ap/contact-invite.json. | – | – | `checksum()`, `code_bits()`, `format_code()`, `parse_code()`, `direction_key()`, `seal()`, `bundle_cbor()`, `security_code()`, `build()` |
 | `tools/ap/ap_flows.py` | Nezavisle sestavi toky ridiciho spojeni (registrace, pridani zarizeni, spojeni): otevrene zpravy kazdeho spojeni a posloupnost logu zarizeni a relay. | – | – | `upper()`, `log_entry()`, `Flow`, `connect()`, `_message()`, `request()`, `result()`, `error()`, `notify()`, `device_sends()`, `device_log()`, `audit()`, `accepted()`, `unchanged()`, `signed()`, `hello()`, `document()`, `Environment`, `sign()`, `world()`, `registration_start()`, `registration_created()`, `flow_registration()`, `flow_registration_expired()`, `flow_registration_cancelled()`, `flow_registration_throttled()`, `pending_message()`, `device_add_start()`, `registered_start()`, `approve()`, `approve_accepted()`, `result_message()`, `complete_device_add()`, `flow_device_add_approved()`, `flow_device_add_rejected()`, `flow_device_add_expired()`, `flow_two_computers()`, `flow_connect()`, `flow_pending_after_outage()`, `build()` |
 | `tools/ap/ap_formats.py` | Otisky, podpisy s kontextem, obaleni tajemstvi, seznam zarizeni a zprava logu podle docs/protocols/ap-*.md. | – | – | `sha256()`, `p256_private()`, `p256_public_bytes()`, `p256_load_public()`, `ecdsa_sign()`, `ecdsa_verify()`, `fingerprint()`, `fingerprint_display()`, `fingerprint_short()`, `pairing_code()`, `handshake_signature_input()`, `key_agreement_signature_input()`, `e2e_prologue()`, `frame()`, `auth_frame()`, `verify_auth_frame()`, `_prefixed()`, `wrap_info()`, `_wrap_key()`, `wrap_secret()`, `unwrap_secret()`, `device_entry()`, `list_bytes()`, `list_signature_input()`, `signed_list()`, `_is_uint()`, `_valid_name()`, `_valid_user_id()`, `_valid_realm()`, `parse_list()`, `accept_list()`, `_json_text()`, `_json_value()`, `log_message()`, `relay_line()`, `email_hint()` |
 | `tools/ap/ap_log_catalog.py` | Katalog udalosti logu ap (jmeno, uroven, kanal loggeru, pole a typy); zdroj tabulek v ap-log-events.md. | – | – | `events()`, `markdown_tables()` |

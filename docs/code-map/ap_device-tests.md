@@ -7,6 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_ap_device_tests["ap_device-tests"]
         n_tests_ap_device_test_device_cpp["<b>test_device.cpp</b><br/>openDevice()<br/>dir()<br/>empty()"]:::c12
+        n_tests_ap_device_test_direct_path_cpp["<b>test_direct_path.cpp</b><br/>path()"]:::c12
         n_tests_ap_device_test_route_share_cpp["<b>test_route_share.cpp</b><br/>sample()"]:::c12
     end
     subgraph n_sg_ap_codec["ap_codec"]
@@ -104,4 +105,5 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/ap/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu a chovani operaci bez spojeni. | ap_device | – | `openDevice()`, `dir()`, `empty()` |
+| `tests/ap/device/test_direct_path.cpp` | Zaznam cesty relace: prvni rozhodnuti plati, duvod relay se zapise do logu jednou a pri nedavnem neuspechu rika, kdy pujde zkusit znovu. | – | – | `path()` |
 | `tests/ap/device/test_route_share.cpp` | Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar. | ap_device, ap_codec | test | `sample()` |

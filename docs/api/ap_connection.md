@@ -12,7 +12,7 @@ relay, vede handshake a `hello`, drží se naživu a po výpadku se připojí zn
 | Co | K čemu |
 |---|---|
 | `fetchCompat` | první krok po zadání adresy relay: `GET /ap/v1/compat` – kompatibilita verzí a veřejný klíč služby |
-| `ControlConnection` | řídicí spojení zařízení (`wss://<relay>/ap/v1/control`): automat `ControlClient` na vlastním vlákně, události frontou, opakování pokusů; i `revokeDevice` / `renameDevice` (nová verze seznamu a nové `hello`) |
+| `ControlConnection` | řídicí spojení zařízení (`wss://<relay>/ap/v1/control`): automat `ControlClient` na vlastním vlákně, události frontou, opakování pokusů; i `revokeDevice` / `renameDevice` (nová verze seznamu a nové `hello`) a operace úvodu do kontaktu (`inviteCreate` … `contactList`, výsledky jako události) |
 | `SessionConnection` | relace mezi dvěma zařízeními nad datovou nohou (`wss://<relay>/ap/v1/leg/<uzel>`): automat `DeviceSession` na vlastním vlákně, data a události frontou, zpětný tlak |
 
 Automaty `ControlClient` a `DeviceSession` se nemění a dál jdou používat samostatně (testy,

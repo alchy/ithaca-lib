@@ -1,6 +1,6 @@
 // @component ap_identity
 // @purpose   Implementace osobni pozvanky: kod Crockford base32, HKDF a AES-256-GCM boxy, balik CBOR, kod bezpecnosti dvojice.
-// @depends   core, crypto, ap_codec, ap_secure
+// @depends   crypto, ap_codec, ap_secure
 // @thread    any
 #include <ithaca/ap/identity/contact_invite.h>
 

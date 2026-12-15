@@ -209,7 +209,8 @@ v auditu a v `devices_status` (A7).
 
 - `connect` na **sebe** (`target_device_id` = vlastní `device_id`) → `invalid`. `connect` na
   zařízení, které není v seznamu účtu volajícího (neznámé nebo cizí) → `not_allowed`; relay
-  tím neprozradí, zda takové zařízení existuje. Cíl v seznamu bez řídicího spojení →
+  tím neprozradí, zda takové zařízení existuje (kontakty z kap. 7.3 jsou jediná výjimka: po hraně
+  mezi účty relay takový `connect` pustí). Cíl v seznamu bez řídicího spojení →
   `peer_offline`.
 - `connect` + `incoming_session`: každá strana dostane **vlastní** `session_token`. Obě otevřou
   datovou nohu `wss://<relay>/ap/v1/leg/<leg_node>` – na host řídicího spojení, adresu od
@@ -253,6 +254,54 @@ strany pak 8 s posílají každých 200 ms na adresy protějšku UDP paket `"APP
 2 pong) | token | čas odesílatele (8 B)`; na paket bez správného tokenu se neodpovídá. Data po
 přímé cestě zatím netečou. Vnější adresu zjišťují strany u STUN svého relay (UDP 3478).
 
+### 7.3 Úvod do kontaktu (pozvánky mezi účty)
+
+Dvě osoby se osobně seznámí kódem (QR) a mezi jejich účty vznikne **hrana**. Relay zná jen
+**úchyt** pozvánky (`handle`, 8 B) a zapečetěné **boxy**; tajemství pozvánky (16 B) nezná a boxy
+nečte. Funkce je zapnutá jen v realmech s `realm.<jméno>.contacts` (jinak každá z těchto zpráv
+→ `not_allowed`). Všechny zprávy smí jen registrované zařízení. Boxy má na starosti aplikace
+(knihovna nabízí jen pomocníky `ithaca::ap::identity::contact_invite.h`, `label` předává aplikace).
+
+| Zpráva | Směr | Pole | Výsledek | Chyby |
+|---|---|---|---|---|
+| `invite_create` | zařízení → relay | `handle`, `box` (29–4096 B) | `{expires_in}` | `invite_invalid` (úchyt už je), `throttled`, `not_allowed` |
+| `invite_cancel` | zařízení → relay | `handle` | prázdný | `not_allowed` |
+| `invite_fetch` | zařízení → relay | `handle` | `{box}` | `invite_invalid`, `throttled`, `not_allowed` |
+| `invite_accept` | zařízení → relay | `handle`, `box` (box_b) | `{expires_in}` | `invite_invalid`, `peer_offline`, `contact_limit`, `throttled`, `not_allowed` |
+| `invite_reject` | zařízení → relay | `handle` | prázdný | `invite_invalid`, `invite_expired`, `not_allowed` |
+| `invite_done` | zařízení → relay | `handle` | prázdný | `invite_invalid`, `invite_expired`, `contact_limit`, `not_allowed` |
+| `invite_status` | zařízení → relay | `handle` | `{state, expires_in?}` | `invite_invalid`, `not_allowed` |
+| `contact_remove` | zařízení → relay | `user_id` | prázdný | `invalid` (vlastní účet), `not_allowed` |
+| `contact_list` | zařízení → relay | – | `{contacts: [{user_id, since}]}` (0–512) | `not_allowed` |
+| `invite_request` | relay → zařízení zakladatele (oznámení) | `handle`, `box`, `expires_in` | – | – |
+| `invite_cancelled` | relay → zařízení zakladatele (oznámení) | `handle` | – | – |
+| `invite_result` | relay → zařízení, které pozvánku přijalo (oznámení) | `handle`, `outcome` (`done` · `rejected` · `expired`) | – | – |
+
+- **Jedno živé QR na účet.** `invite_create` zruší dosud nepřijaté QR téhož účtu a jeho zařízení
+  pošle `invite_cancelled`. QR platí 5 minut (`expires_in` počítá relay). `invite_cancel` QR
+  zneplatní; cizí nebo neexistující úchyt dá také `ok` (nic se neprozradí).
+- **Spotřeba.** QR se spotřebuje první **doručenou** `invite_accept`. Není-li zakladatel online,
+  odpověď je `peer_offline` a nic se nespotřebuje. Druhý sken téhož QR → `invite_invalid`.
+  `box_b` se jen předá (`invite_request`) a neukládá; po spotřebě relay nedrží ani `box_a`.
+- **Schválení.** Od příchodu `invite_accept` má zakladatel 5 minut (`expires_in`; zařízení počítá
+  zbývající sekundy vlastními monotónními hodinami s rezervou 2 s). Hrana vznikne až potvrzením
+  `invite_done` (oba směry najednou); `invite_reject` a vypršení hranu nevytvoří.
+  Po vypršení: `invite_done` → `invite_expired`, ten, kdo pozvánku přijal, dostane
+  `invite_result` `expired`.
+- **`invite_status`** je pro toho, kdo pozvánku přijal; výsledek se drží 15 minut (`waiting` s
+  `expires_in` · `done` · `rejected` · `expired`). Ostatní účty `invite_invalid`.
+- **Jednotná odpověď.** Neexistující, prošlý, zrušený, použitý, cizí (jiný realm, vlastní účet)
+  úchyt dává týž `invite_invalid` po téže práci relay.
+- **Meze** (kód `throttled`, pole `limit`): `invite_create` 20 za den na účet; `invite_fetch` 30
+  za hodinu na zařízení i na adresu; `invite_accept` 10 za hodinu na zařízení. Hran nejvýš
+  `contacts.max_edges` (512) na účet: u `invite_accept` se kontroluje účet, který přijímá, u
+  `invite_done` oba účty → `contact_limit`.
+- **Spojení po hraně.** `connect` na zařízení, které není v seznamu účtu (`ControlClient::connectContact`),
+  relay pustí jen po hraně mezi účty, jen v realmu s touto funkcí a jen na online zařízení; jinak
+  `not_allowed` (týž výsledek i počet dotazů pro neexistující, cizí realm, bez hrany, offline).
+- `contact_remove` smaže sdílenou hranu oběma stranám a **nikomu to neoznámí**. Reset účtu smaže
+  jeho hrany a živé QR.
+
 ## 8. Chybové kódy
 
 | `code` | Význam |
@@ -270,6 +319,10 @@ přímé cestě zatím netečou. Vnější adresu zjišťují strany u STUN své
 | `not_allowed` | zpráva není v tomto stavu zařízení povolená |
 | `invalid` | chybná nebo nepodepsaná data |
 | `unknown_type` | neznámý `type` |
+| `invite_invalid` | pozvánka neexistuje, prošla, byla zrušena nebo použita, nebo není tvoje (jedna odpověď pro vše) |
+| `invite_expired` | uplynula lhůta schválení pozvánky |
+| `contact_limit` | účet má nejvyšší počet hran (`contacts.max_edges`) |
+| `device_limit` | účet v realmu má nejvyšší počet zařízení (`realm.<jméno>.max_devices`) |
 | `unavailable` | relay dočasně nemůže (Redis, přetížení); pole `retry_after` |
 
 Podrobný důvod chyby jde jen do auditu relay, ne klientovi. Zasáhne-li mez a realm je znám, nese

@@ -16,6 +16,7 @@ flowchart LR
         n_src_net_system_proxy_cpp["<b>system_proxy.cpp</b><br/>lower()<br/>result()<br/>trim()<br/>split()<br/>splitHostPort()<br/>ProxyStep::text()<br/>isProxyHostValid()<br/>isLoopbackHost()<br/>… +17"]:::c51
     end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_network_test_connections_cpp["test_connections.cpp"]:::c8
         n_tests_ap_network_test_websocket_link_cpp["test_websocket_link.cpp"]:::c8
     end
     subgraph n_sg_ap_device["ap_device"]
@@ -89,6 +90,7 @@ flowchart LR
     n_src_net_system_proxy_cpp --> n_include_ithaca_net_socket_h
     n_src_net_system_proxy_cpp --> n_include_ithaca_net_system_proxy_h
     n_tests_ap_local_ui_test_http_server_cpp --> n_include_ithaca_net_socket_h
+    n_tests_ap_network_test_connections_cpp --> n_include_ithaca_net_punch_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_net_socket_h
     n_tests_ap_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_socket_h
     n_tests_ap_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h

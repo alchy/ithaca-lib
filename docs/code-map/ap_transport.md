@@ -166,6 +166,7 @@ flowchart LR
     n_tests_ap_network_network_test_util_h --> n_include_ithaca_ap_transport_relay_address_h
     n_tests_ap_network_network_test_util_h --> n_include_ithaca_ap_transport_transport_options_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_link_runner_h
+    n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_udp_link_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_websocket_link_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_transport_http_client_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_transport_websocket_link_h

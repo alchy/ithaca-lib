@@ -16,11 +16,11 @@ flowchart LR
     n_ap_control["<b>ap_control</b><br/>11 souboru"]:::c9
     n_ap_control_tests["<b>ap_control-tests</b><br/>7 souboru"]:::c10
     n_ap_device["<b>ap_device</b><br/>10 souboru"]:::c11
-    n_ap_device_tests["<b>ap_device-tests</b><br/>2 souboru"]:::c12
+    n_ap_device_tests["<b>ap_device-tests</b><br/>3 souboru"]:::c12
     n_ap_events["<b>ap_events</b><br/>3 souboru"]:::c13
     n_ap_events_tests["<b>ap_events-tests</b><br/>3 souboru"]:::c14
-    n_ap_identity["<b>ap_identity</b><br/>4 souboru"]:::c15
-    n_ap_identity_tests["<b>ap_identity-tests</b><br/>3 souboru"]:::c16
+    n_ap_identity["<b>ap_identity</b><br/>6 souboru"]:::c15
+    n_ap_identity_tests["<b>ap_identity-tests</b><br/>4 souboru"]:::c16
     n_ap_local_ui_tests["<b>ap_local_ui-tests</b><br/>2 souboru"]:::c17
     n_ap_local_web["<b>ap_local_web</b><br/>5 souboru"]:::c18
     n_ap_profile["<b>ap_profile</b><br/>3 souboru"]:::c19
@@ -70,7 +70,7 @@ flowchart LR
     n_testkit["<b>testkit</b><br/>8 souboru"]:::c63
     n_testkit_tests["<b>testkit-tests</b><br/>4 souboru"]:::c64
     n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c65
-    n_tools["<b>tools</b><br/>10 souboru"]:::c66
+    n_tools["<b>tools</b><br/>11 souboru"]:::c66
     n_tools_tests["<b>tools/tests</b><br/>2 souboru"]:::c67
     n_util["<b>util</b><br/>20 souboru"]:::c68
     n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c69
@@ -110,9 +110,9 @@ flowchart LR
     n_ap_connection -->|1| n_crypto
     n_ap_connection_tests -->|5| n_ap_connection
     n_ap_connection_tests -->|2| n_ap_control
-    n_ap_connection_tests -->|9| n_ap_transport
+    n_ap_connection_tests -->|10| n_ap_transport
     n_ap_connection_tests -->|1| n_crypto
-    n_ap_connection_tests -->|1| n_net
+    n_ap_connection_tests -->|2| n_net
     n_ap_control -->|2| n_ap_codec
     n_ap_control -->|4| n_ap_events
     n_ap_control -->|4| n_ap_identity
@@ -142,15 +142,15 @@ flowchart LR
     n_ap_events -->|1| n_log
     n_ap_events_tests -->|3| n_ap_events
     n_ap_events_tests -->|1| n_log
-    n_ap_identity -->|2| n_ap_codec
+    n_ap_identity -->|4| n_ap_codec
     n_ap_identity -->|2| n_ap_events
-    n_ap_identity -->|4| n_ap_secure
-    n_ap_identity -->|2| n_core
-    n_ap_identity -->|2| n_crypto
+    n_ap_identity -->|7| n_ap_secure
+    n_ap_identity -->|3| n_core
+    n_ap_identity -->|5| n_crypto
     n_ap_identity -->|2| n_log
     n_ap_identity_tests -->|1| n_ap_codec
-    n_ap_identity_tests -->|4| n_ap_identity
-    n_ap_identity_tests -->|5| n_ap_secure
+    n_ap_identity_tests -->|5| n_ap_identity
+    n_ap_identity_tests -->|6| n_ap_secure
     n_ap_identity_tests -->|3| n_crypto
     n_ap_local_ui_tests -->|2| n_ap_local_web
     n_ap_local_ui_tests -->|1| n_net
@@ -186,6 +186,7 @@ flowchart LR
     n_ap_transport -->|10| n_net
     n_ap_transport_tests -->|7| n_ap_transport
     n_ap_transport_tests -->|2| n_core
+    n_ap_transport_tests -->|1| n_crypto
     n_ap_transport_tests -->|3| n_net
     n_artifact -->|3| n_core
     n_artifact -->|7| n_io
@@ -422,11 +423,11 @@ flowchart LR
 | `ap_control` | 11 | [ap_control.md](ap_control.md) |
 | `ap_control-tests` | 7 | [ap_control-tests.md](ap_control-tests.md) |
 | `ap_device` | 10 | [ap_device.md](ap_device.md) |
-| `ap_device-tests` | 2 | [ap_device-tests.md](ap_device-tests.md) |
+| `ap_device-tests` | 3 | [ap_device-tests.md](ap_device-tests.md) |
 | `ap_events` | 3 | [ap_events.md](ap_events.md) |
 | `ap_events-tests` | 3 | [ap_events-tests.md](ap_events-tests.md) |
-| `ap_identity` | 4 | [ap_identity.md](ap_identity.md) |
-| `ap_identity-tests` | 3 | [ap_identity-tests.md](ap_identity-tests.md) |
+| `ap_identity` | 6 | [ap_identity.md](ap_identity.md) |
+| `ap_identity-tests` | 4 | [ap_identity-tests.md](ap_identity-tests.md) |
 | `ap_local_ui-tests` | 2 | [ap_local_ui-tests.md](ap_local_ui-tests.md) |
 | `ap_local_web` | 5 | [ap_local_web.md](ap_local_web.md) |
 | `ap_profile` | 3 | [ap_profile.md](ap_profile.md) |
@@ -476,7 +477,7 @@ flowchart LR
 | `testkit` | 8 | [testkit.md](testkit.md) |
 | `testkit-tests` | 4 | [testkit-tests.md](testkit-tests.md) |
 | `third_party-tests` | 7 | [third_party-tests.md](third_party-tests.md) |
-| `tools` | 10 | [tools.md](tools.md) |
+| `tools` | 11 | [tools.md](tools.md) |
 | `tools/tests` | 2 | [tools-tests.md](tools-tests.md) |
 | `util` | 20 | [util.md](util.md) |
 | `util-tests` | 8 | [util-tests.md](util-tests.md) |

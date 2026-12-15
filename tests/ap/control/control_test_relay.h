@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -660,6 +661,7 @@ private:
             REQUIRE(target->server->notify(incoming).ok());
             return;
         }
+        if (handleContact(connection, command)) return;
         if (std::holds_alternative<RefreshPresence>(command.body)) {
             ++presence_refreshes;
             return;
@@ -669,6 +671,84 @@ private:
             return;
         }
         FAIL("unexpected command " << name);
+    }
+
+    // Uvod do kontaktu: nejmensi uloziste pozvanek a hran. Pravidla relay (limity, realmy, cizi ucty)
+    // jsou ve zkouskach relay; tady jde o to, ze obe strany automatu spolu mluvi.
+    bool handleContact(Connection& connection, const ServerCommand& command) {
+        CommandResult result;
+        const std::string user = connection.server->userId();
+        const auto live = [&](const InviteHandle& handle) -> InviteRecord* {
+            const auto found = invites_.find(handle);
+            return found == invites_.end() ? nullptr : &found->second;
+        };
+        if (const auto* start = std::get_if<StartInvite>(&command.body)) {
+            invites_[start->handle] = InviteRecord{&connection, user, start->box, 0, nullptr};
+            result.expires_in = 300;
+        } else if (const auto* cancel = std::get_if<CancelInvite>(&command.body)) {
+            invites_.erase(cancel->handle);
+        } else if (const auto* fetch = std::get_if<FetchInvite>(&command.body)) {
+            const InviteRecord* record = live(fetch->handle);
+            if (record == nullptr || record->state != 0) {
+                result.status = CommandStatus::InviteInvalid;
+            } else {
+                result.box = record->box_a;
+            }
+        } else if (const auto* accept = std::get_if<AcceptInvite>(&command.body)) {
+            InviteRecord* record = live(accept->handle);
+            if (record == nullptr || record->state != 0) {
+                result.status = CommandStatus::InviteInvalid;
+            } else if (!record->owner->online) {
+                result.status = CommandStatus::PeerOffline;
+            } else {
+                record->state = 1;
+                record->guest = &connection;
+                result.expires_in = 300;
+                complete(connection, command, result);
+                REQUIRE(record->owner->server->notify(InviteRequest{accept->handle, accept->box, 300}).ok());
+                return true;
+            }
+        } else if (const auto* reject = std::get_if<RejectInvite>(&command.body)) {
+            InviteRecord* record = live(reject->handle);
+            if (record == nullptr || record->state != 1) {
+                result.status = CommandStatus::InviteInvalid;
+            } else {
+                record->state = 3;
+                complete(connection, command, result);
+                REQUIRE(record->guest->server->notify(InviteResult{reject->handle, InviteOutcome::Rejected}).ok());
+                return true;
+            }
+        } else if (const auto* done = std::get_if<FinishInvite>(&command.body)) {
+            InviteRecord* record = live(done->handle);
+            if (record == nullptr || record->state != 1) {
+                result.status = CommandStatus::InviteInvalid;
+            } else {
+                record->state = 2;
+                edges_.insert(record->owner_user + "|" + record->guest->server->userId());
+                complete(connection, command, result);
+                REQUIRE(record->guest->server->notify(InviteResult{done->handle, InviteOutcome::Done}).ok());
+                return true;
+            }
+        } else if (const auto* query = std::get_if<QueryInvite>(&command.body)) {
+            const InviteRecord* record = live(query->handle);
+            if (record == nullptr || record->guest != &connection) {
+                result.status = CommandStatus::InviteInvalid;
+            } else {
+                static const char* const kStates[] = {"", "waiting", "done", "rejected"};
+                result.invite_state = kStates[record->state];
+                result.expires_in = record->state == 1 ? 120 : 0;
+            }
+        } else if (const auto* remove = std::get_if<RemoveContact>(&command.body)) {
+            edges_.erase(user + "|" + remove->contact_user_id);
+        } else if (std::holds_alternative<ListContacts>(command.body)) {
+            for (const std::string& edge : edges_) {
+                if (edge.rfind(user + "|", 0) == 0) result.contacts.push_back(ContactEntry{edge.substr(user.size() + 1), 1797120000});
+            }
+        } else {
+            return false;
+        }
+        complete(connection, command, result);
+        return true;
     }
 
 public:
@@ -685,6 +765,15 @@ private:
     std::map<DeviceId, StoredRegistration>           registrations_;
     std::map<Id16, StoredPairing>                    pairings_;
     std::deque<std::function<void()>>                held_;
+    struct InviteRecord {
+        Connection*          owner = nullptr;
+        std::string          owner_user;
+        std::vector<uint8_t> box_a;
+        int                  state = 0;       // 0 ceka, 1 prijata, 2 schvalena, 3 odmitnuta
+        Connection*          guest = nullptr;
+    };
+    std::map<InviteHandle, InviteRecord>             invites_;
+    std::set<std::string>                            edges_;
 };
 
 // Porovna zaznam toku s vektorem control-flows.json.

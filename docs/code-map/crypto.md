@@ -62,7 +62,9 @@ flowchart LR
         n_src_ap_device_punch_cpp["punch.cpp"]:::c11
     end
     subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_contact_invite_h["contact_invite.h"]:::c15
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
+        n_src_ap_identity_contact_invite_cpp["contact_invite.cpp"]:::c15
     end
     subgraph n_sg_ap_identity_tests["ap_identity-tests"]
         n_tests_ap_identity_example_ap_identity_cpp["example_ap_identity.cpp"]:::c16
@@ -108,6 +110,9 @@ flowchart LR
         n_src_ap_transport_udp_link_cpp["udp_link.cpp"]:::c23
         n_src_ap_transport_websocket_link_cpp["websocket_link.cpp"]:::c23
     end
+    subgraph n_sg_ap_transport_tests["ap_transport-tests"]
+        n_tests_ap_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c24
+    end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c34
     end
@@ -132,6 +137,7 @@ flowchart LR
     n_include_ithaca_ap_control_control_server_h --> n_include_ithaca_crypto_hash_h
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_crypto_device_keys_h
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_crypto_p256_h
+    n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_crypto_hash_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_crypto_device_keys_h
@@ -178,6 +184,8 @@ flowchart LR
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_x25519_h
     n_src_ap_device_direct_cpp --> n_include_ithaca_crypto_random_h
     n_src_ap_device_punch_cpp --> n_include_ithaca_crypto_random_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_crypto_aead_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_crypto_hash_h
     n_src_ap_local_ui_http_server_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_local_ui_local_ui_cpp --> n_include_ithaca_crypto_random_h
     n_src_ap_local_ui_local_ui_cpp --> n_include_ithaca_crypto_secret_bytes_h
@@ -237,6 +245,7 @@ flowchart LR
     n_tests_ap_secure_test_secret_wrap_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_support_ap_test_util_h --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_ap_support_ap_test_util_h --> n_include_ithaca_crypto_software_device_keys_h
+    n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_crypto_hash_h
     n_tests_crypto_crypto_test_util_h --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_crypto_aead_h
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_crypto_device_keys_h

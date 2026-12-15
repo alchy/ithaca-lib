@@ -141,6 +141,15 @@ Volání, která čas dřív nebrala – `ControlClient.transport_closed` / `clo
 má nepovinné `max_bytes` (viz [Od `connect` k datům](#od-connect-k-datům)). `ControlClient` a
 `Connection` mají `revoke_device(device_id, …)` a `rename_device(device_id, name, …)`.
 
+`ControlClient`, `Connection` a `Device` mají operace úvodu do kontaktu `invite_create(handle, box_a)`,
+`invite_cancel`, `invite_fetch`, `invite_accept(handle, box_b)`, `invite_reject`, `invite_done`,
+`invite_status`, `contact_remove(user_id)` a `contact_list()` (`ControlClient` s posledním parametrem
+`now_ms`); `ControlClient.connect_contact(target_device_id, application, now_ms)` míří na zařízení jiného
+účtu. Výsledky přicházejí jako události (`invite_created`, `invite_fetched`, `invite_requested`, …;
+`handle` a `box` jsou `bytes`), chyba relay jako `operation_failed` s `id`. V `ap.server` přibyly příkazy
+`invite_create` … `contact_list`, stavy `invite_invalid`, `invite_expired`, `contact_limit`, `device_limit`
+a pole výsledku `expires_in`, `box`, `invite_state`, `contacts`; příkaz `open_session` nese `in_account`.
+
 ### Nad sítí
 
 | Jméno | Význam |

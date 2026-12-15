@@ -86,6 +86,7 @@ session.value()->close();
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
 | schválení jiného zařízení | `pendingRequests()`, `approveDeviceAdd(pairing_id)`, `rejectDeviceAdd(pairing_id)` |
+| úvod do kontaktu | `inviteCreate(handle, box_a)`, `inviteCancel`, `inviteFetch`, `inviteAccept(handle, box_b)`, `inviteReject`, `inviteDone`, `inviteStatus`, `contactRemove(user_id)`, `contactList()` – výsledky jako události `InviteCreated`, `InviteFetched`, `InviteRequested`, … (aliasy typů `ControlClient`), chyba relay jako `OperationFailed` s `id` |
 | zařízení účtu | `devices()`, `rename(device_id, name)`, `revoke(device_id)`, `resetAccount()`, `forgetServiceKey()` |
 | relace | `connectTo(device_id, application, timeout_ms)`, `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací) |
 

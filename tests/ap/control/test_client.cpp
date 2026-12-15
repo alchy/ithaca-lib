@@ -710,3 +710,107 @@ TEST_CASE("ap_control client: hostile relay") {
         CHECK(relay.client->discardDeviceAdd(relay.now).code == ErrorCode::InvalidArgument);   // pretizeni s casem
     }
 }
+
+TEST_CASE("ap_control client: contact invitation - both automata and the logs") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_2"));
+    Connection& pc = s.registered("pc", "signed_list_2", "wrapped_for_pc");
+    Connection& mac = s.registered("mac", "signed_list_2", "wrapped_for_mac");
+    const InviteHandle handle{1, 2, 3, 4, 5, 6, 7, 8};
+    const std::vector<uint8_t> box_a(40, 0xa1);
+    const std::vector<uint8_t> box_b(50, 0xb2);
+    const uint64_t now = s.relay.now_ms;
+
+    SUBCASE("approved: request, result and the edge list") {
+        REQUIRE(pc.client->inviteCreate(handle, box_a, now).ok());
+        s.relay.pump();
+        REQUIRE(pc.last<InviteCreated>() != nullptr);
+        CHECK(pc.last<InviteCreated>()->handle == handle);
+        CHECK(pc.last<InviteCreated>()->expires_in == 300);
+
+        REQUIRE(mac.client->inviteFetch(handle, now).ok());
+        s.relay.pump();
+        REQUIRE(mac.last<InviteFetched>() != nullptr);
+        CHECK(mac.last<InviteFetched>()->box == box_a);
+
+        REQUIRE(mac.client->inviteAccept(handle, box_b, now).ok());
+        s.relay.pump();
+        REQUIRE(mac.last<InviteAccepted>() != nullptr);
+        REQUIRE(pc.last<InviteRequested>() != nullptr);
+        CHECK(pc.last<InviteRequested>()->handle == handle);
+        CHECK(pc.last<InviteRequested>()->box == box_b);
+        CHECK(pc.last<InviteRequested>()->expires_in == 300);
+
+        REQUIRE(mac.client->inviteStatus(handle, now).ok());
+        s.relay.pump();
+        REQUIRE(mac.last<InviteStatusReceived>() != nullptr);
+        CHECK(mac.last<InviteStatusReceived>()->state == InviteState::Waiting);
+        CHECK(mac.last<InviteStatusReceived>()->expires_in == 120);
+
+        REQUIRE(pc.client->inviteDone(handle, now).ok());
+        s.relay.pump();
+        CHECK(pc.last<InviteApproved>() != nullptr);
+        REQUIRE(mac.last<InviteResultReceived>() != nullptr);
+        CHECK(mac.last<InviteResultReceived>()->outcome == InviteOutcome::Done);
+
+        REQUIRE(pc.client->contactList(now).ok());
+        s.relay.pump();
+        REQUIRE(pc.last<ContactListReceived>() != nullptr);
+        CHECK(pc.last<ContactListReceived>()->contacts.size() == 1);
+        // (Both devices share one account here, so the edge points at the own account; remove another one.)
+        const std::string contact = "u_00112233445566778899aabbccddeeff";
+        REQUIRE(pc.client->contactRemove(contact, now).ok());
+        s.relay.pump();
+        REQUIRE(pc.last<ContactRemoved>() != nullptr);
+        CHECK(pc.last<ContactRemoved>()->user_id == contact);
+
+        // Logs name the operation, never the handle or the boxes.
+        CHECK(s.logged("pc", "\"event\":\"contact_request_sent\",\"operation\":\"invite_create\""));
+        CHECK(s.logged("pc", "\"event\":\"contact_notification_received\",\"notification\":\"invite_request\""));
+        CHECK(s.logged("mac", "\"notification\":\"invite_result\""));
+        for (const std::string& device : {"pc", "mac"}) {
+            CHECK_FALSE(s.logged(device, "0102030405060708"));
+            CHECK_FALSE(s.logged(device, "a1a1a1a1"));
+            CHECK_FALSE(s.logged(device, "b2b2b2b2"));
+        }
+        CHECK(s.audited("\"event\":\"invite\",") );
+        CHECK(s.audited("\"event\":\"contact\","));
+    }
+    SUBCASE("rejected") {
+        REQUIRE(pc.client->inviteCreate(handle, box_a, now).ok());
+        REQUIRE(mac.client->inviteAccept(handle, box_b, now).ok());
+        s.relay.pump();
+        REQUIRE(pc.client->inviteReject(handle, now).ok());
+        s.relay.pump();
+        CHECK(pc.last<InviteRejectDone>() != nullptr);
+        REQUIRE(mac.last<InviteResultReceived>() != nullptr);
+        CHECK(mac.last<InviteResultReceived>()->outcome == InviteOutcome::Rejected);
+    }
+    SUBCASE("failures arrive as OperationFailed with the handle, and are logged") {
+        REQUIRE(mac.client->inviteFetch(handle, now).ok());
+        s.relay.pump();
+        REQUIRE(mac.last<OperationFailed>() != nullptr);
+        const OperationFailed& failed = *mac.last<OperationFailed>();
+        CHECK(failed.operation == MessageType::InviteFetch);
+        CHECK(failed.error.code == ProtocolError::InviteInvalid);
+        CHECK(failed.id == std::vector<uint8_t>(handle.begin(), handle.end()));
+        CHECK(s.logged("mac", "\"event\":\"contact_request_failed\""));
+        CHECK(s.logged("mac", "invite_invalid"));
+    }
+    SUBCASE("cancel") {
+        REQUIRE(pc.client->inviteCreate(handle, box_a, now).ok());
+        REQUIRE(pc.client->inviteCancel(handle, now).ok());
+        s.relay.pump();
+        CHECK(pc.last<InviteCancelDone>() != nullptr);
+        REQUIRE(mac.client->inviteFetch(handle, now).ok());
+        s.relay.pump();
+        CHECK(mac.last<InviteFetched>() == nullptr);
+    }
+    SUBCASE("refused before anything is sent") {
+        Connection& fresh = s.relay.open("phone", "phone");
+        CHECK(fresh.client->inviteCreate(handle, box_a, now).code == ErrorCode::InvalidArgument);
+        CHECK(fresh.client->contactList(now).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->contactRemove("", now).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->inviteCreate(handle, std::vector<uint8_t>(3, 0), now).code == ErrorCode::InvalidArgument);
+    }
+}

@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_profile_tests["ap_profile-tests"]
-        n_tests_ap_profile_test_profile_cpp["<b>test_profile.cpp</b><br/>openProfile()<br/>openError()<br/>writeText()<br/>file()<br/>readJson()<br/>TestAccount<br/>TestAccount()<br/>renamed()<br/>… +4"]:::c20
+        n_tests_ap_profile_test_profile_cpp["<b>test_profile.cpp</b><br/>openProfile()<br/>openError()<br/>writeText()<br/>file()<br/>readJson()<br/>TestAccount<br/>TestAccount()<br/>renamed()<br/>… +5"]:::c20
     end
     subgraph n_sg_ap_identity["ap_identity"]
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
@@ -122,4 +122,4 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/ap/profile/test_profile.cpp` | Test profilu zarizeni: zalozeni a nove otevreni, prava souboru, zamek proti druhemu otevreni, poskozene soubory, ucet a seznam s pravidly prijeti, pripnuti klice sluzby a chyba pri jeho zmene. | io, crypto, ap_secure, ap_identity, ap_profile | – | `openProfile()`, `openError()`, `writeText()`, `file()`, `readJson()`, `TestAccount`, `TestAccount()`, `renamed()`, `serviceKey()`, `relay()`, `dir()`, `other()` |
+| `tests/ap/profile/test_profile.cpp` | Test profilu zarizeni: zalozeni a nove otevreni, prava souboru, zamek proti druhemu otevreni, poskozene soubory, ucet a seznam s pravidly prijeti, pripnuti klice sluzby a chyba pri jeho zmene. | io, crypto, ap_secure, ap_identity, ap_profile | – | `openProfile()`, `openError()`, `writeText()`, `file()`, `readJson()`, `TestAccount`, `TestAccount()`, `renamed()`, `serviceKey()`, `relay()`, `dir()`, `other()`, `plain()` |

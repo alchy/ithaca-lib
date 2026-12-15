@@ -206,6 +206,19 @@ nejsou.
 Čas záznamu určuje logger, který automat dostal (`config.logger`). C API a Python dávají
 záznamům čas předaný voláním (`now_ms`), viz [ap_c.md](ap_c.md).
 
+## Úvod do kontaktu
+
+`ControlClient` má operace `inviteCreate(handle, box_a)`, `inviteCancel`, `inviteFetch`, `inviteAccept(handle, box_b)`,
+`inviteReject`, `inviteDone`, `inviteStatus`, `contactRemove(user_id)`, `contactList()` a `connectContact(target, application)`
+(zpráva: [`ap-messages.md`](../protocols/ap-messages.md), kap. 7.3). Výsledek je událost (`InviteCreated`, `InviteFetched`,
+`InviteAccepted`, `InviteApproved`, `InviteStatusReceived`, `ContactRemoved`, `ContactListReceived`, …), oznámení relay jsou
+`InviteRequested`, `InviteCancelledByRelay` a `InviteResultReceived`, chyba je `OperationFailed` s `id` = úchyt (8 B) nebo `user_id`.
+`ControlServer` vydává příkazy `StartInvite`, `CancelInvite`, `FetchInvite`, `AcceptInvite`, `RejectInvite`, `FinishInvite`,
+`QueryInvite`, `RemoveContact`, `ListContacts`; `OpenSession::in_account = false` znamená cíl mimo seznam účtu (rozhoduje relay
+podle hran). Stavy výsledku navíc: `InviteInvalid`, `InviteExpired`, `ContactLimit`, `DeviceLimit`; pole výsledku `expires_in`
+(1–300), `box`, `invite_state`, `contacts`. Do logu jdou jen události `contact_request_sent`, `contact_request_failed`,
+`contact_notification_received` (jméno operace a chyba) – nikdy úchyt, box ani tajemství.
+
 ## Příklad
 
 Překládá a spouští se jako test `test_ap_control_example`

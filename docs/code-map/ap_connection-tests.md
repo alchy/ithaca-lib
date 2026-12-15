@@ -26,12 +26,14 @@ flowchart LR
         n_include_ithaca_ap_transport_memory_link_h["memory_link.h"]:::c23
         n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c23
         n_include_ithaca_ap_transport_transport_options_h["transport_options.h"]:::c23
+        n_include_ithaca_ap_transport_udp_link_h["udp_link.h"]:::c23
         n_include_ithaca_ap_transport_websocket_link_h["websocket_link.h"]:::c23
     end
     subgraph n_sg_crypto["crypto"]
         n_include_ithaca_crypto_tls_h["tls.h"]:::c36
     end
     subgraph n_sg_net["net"]
+        n_include_ithaca_net_punch_h["punch.h"]:::c51
         n_include_ithaca_net_socket_h["socket.h"]:::c51
     end
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_connection_control_connection_h
@@ -47,7 +49,9 @@ flowchart LR
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_connection_session_connection_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_control_control_server_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_link_runner_h
+    n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_udp_link_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_websocket_link_h
+    n_tests_ap_network_test_connections_cpp --> n_include_ithaca_net_punch_h
     n_tests_ap_network_test_connections_cpp --> n_tests_ap_network_network_test_util_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_connection_compat_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_transport_http_client_h
@@ -140,5 +144,5 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/ap/connection/test_state_order.cpp` | Test zaruky "stav drive nez udalost": po precteni udalosti ControlConnection i SessionConnection uz state() nese zmenu, kterou udalost hlasi - nad trubkou v pameti, protistranu krok po kroku vede vlakno testu. | ap_control, ap_transport, ap_connection | – | `onceOpener()`, `World`, `info()` |
 | `tests/ap/network/network_test_util.h` | Pomocnici sitovych testu ap: porty testovaciho serveru z promennych prostredi, duvera v testovaci korenovy certifikat, volby transportu, cekani na zpravu linky. | crypto, ap_transport | – | `environment()`, `port()`, `server()`, `readFile()`, `file()`, `Bytes()`, `testTrust()`, `testOptions()`, `pattern()`, `data()`, `nextEvent()` |
-| `tests/ap/network/test_connections.cpp` | Sitovy test ridiciho spojeni a relace: ControlConnection proti ControlServer knihovny za testovacim serverem TLS + WebSocket, vypadek a nove spojeni, konec bez opakovani, relace dvou zarizeni pres hloupou datovou nohu, kody 4001 a 4002. | ap_control, ap_transport, ap_connection | – | `BackendRelay`, `BackendRelay()`, `addSlot()`, `dropAll()`, `byeAll()`, `online()`, `failures()`, `Slot`, `call()`, `fail()`, `run()`, `handle()`, `Device`, `logged()`, `World`, `device()`, `config()`, `pick()`, `constexpr()`, `waitFor()`, `namesOf()`, `SessionLog`, `find()`, `names()`, `collectUntil()`, `relay()` |
+| `tests/ap/network/test_connections.cpp` | Sitovy test ridiciho spojeni a relace: ControlConnection proti ControlServer knihovny za testovacim serverem TLS + WebSocket, vypadek a nove spojeni, konec bez opakovani, relace dvou zarizeni pres hloupou datovou nohu, kody 4001 a 4002, propustnost relace nad primou linkou UDP. | ap_control, ap_transport, ap_connection, net | – | `BackendRelay`, `BackendRelay()`, `addSlot()`, `dropAll()`, `byeAll()`, `online()`, `failures()`, `Slot`, `call()`, `fail()`, `run()`, `handle()`, `Device`, `logged()`, `World`, `device()`, `config()`, `pick()`, `constexpr()`, `waitFor()`, `namesOf()`, `SessionLog`, `find()`, `names()`, `collectUntil()`, `relay()` |
 | `tests/ap/network/test_websocket_link.cpp` | Sitovy test klienta WebSocketu pres TLS proti testovacimu serveru na 127.0.0.1: prenos, fragmenty, ping/pong, kody zavreni, overeni certifikatu, casove meze, odpovedi HTTP, klient HTTP a compat. | net, ap_transport, ap_connection | – | `transport::openWebSocketLink()`, `std::move()`, `checkClosed()` |

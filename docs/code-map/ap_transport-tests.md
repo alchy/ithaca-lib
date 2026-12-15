@@ -10,7 +10,7 @@ flowchart LR
         n_tests_ap_transport_test_link_runner_cpp["<b>test_link_runner.cpp</b><br/>RecordingHandler<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>tick()<br/>stopRequested()<br/>linkClosed()<br/>… +6"]:::c24
         n_tests_ap_transport_test_proxy_tunnel_cpp["<b>test_proxy_tunnel.cpp</b><br/>readRequest()<br/>reply()<br/>FakeProxy<br/>FakeProxy()<br/>step()"]:::c24
         n_tests_ap_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c24
-        n_tests_ap_transport_test_udp_link_cpp["<b>test_udp_link.cpp</b><br/>socket()<br/>Lossy<br/>run()<br/>Pair<br/>Pair()<br/>pump()<br/>done()<br/>pattern()<br/>… +4"]:::c24
+        n_tests_ap_transport_test_udp_link_cpp["<b>test_udp_link.cpp</b><br/>socket()<br/>Lossy<br/>run()<br/>DelayLine<br/>Pair<br/>Pair()<br/>pump()<br/>done()<br/>… +6"]:::c24
         n_tests_ap_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c24
         n_tests_ap_transport_tls_test_server_py["<b>tls_test_server.py</b><br/>_service_key()<br/>trace()<br/>frame()<br/>close_frame()<br/>WebSocket<br/>send()<br/>send_binary()<br/>abort()<br/>… +6"]:::c24
     end
@@ -29,6 +29,9 @@ flowchart LR
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c34
     end
+    subgraph n_sg_crypto["crypto"]
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c36
+    end
     subgraph n_sg_net["net"]
         n_include_ithaca_net_punch_h["punch.h"]:::c51
         n_include_ithaca_net_socket_h["socket.h"]:::c51
@@ -46,6 +49,7 @@ flowchart LR
     n_tests_ap_transport_test_relay_address_cpp --> n_include_ithaca_ap_transport_relay_address_h
     n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_ap_transport_udp_link_h
     n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_core_result_h
+    n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_crypto_hash_h
     n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_net_punch_h
     n_tests_ap_transport_test_websocket_codec_cpp --> n_include_ithaca_ap_transport_link_h
     n_tests_ap_transport_test_websocket_codec_cpp --> n_include_ithaca_ap_transport_websocket_codec_h
@@ -137,6 +141,6 @@ flowchart LR
 | `tests/ap/transport/test_link_runner.cpp` | Test trubky v pameti a vlakna spojeni LinkRunner bez site: prenos zprav, konec linky, ulohy z jineho vlakna, casovac, opakovani pokusu s rostouci prodlevou, zastaveni. | ap_transport | – | `RecordingHandler`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `tick()`, `stopRequested()`, `linkClosed()`, `retryScheduled()`, `waitForCount()`, `log()`, `note()`, `nextEvent()`, `runner()` |
 | `tests/ap/transport/test_proxy_tunnel.cpp` | CONNECT proti zkusebni proxy v procesu: tunel, Basic, odmitnuti, prvni kolo NTLM, vadne a mlcici odpovedi. | net, core | test | `readRequest()`, `reply()`, `FakeProxy`, `FakeProxy()`, `step()` |
 | `tests/ap/transport/test_relay_address.cpp` | Test adresy relay: rozbor jmena, adresy a portu, hlavicka Host, cesta datove nohy a jmena vyctu podle katalogu logu. | ap_transport | – | – |
-| `tests/ap/transport/test_udp_link.cpp` | Linka po UDP: prenos pres ztraty, prehazeni a duplicity, cizi datagramy, zavreni z obou stran, ticho. | ap_transport, net, core | test | `socket()`, `Lossy`, `run()`, `Pair`, `Pair()`, `pump()`, `done()`, `pattern()`, `out()`, `isClosed()`, `pair()`, `junk()` |
+| `tests/ap/transport/test_udp_link.cpp` | Linka po UDP: prenos pres ztraty, prehazeni a duplicity, cizi datagramy, zavreni z obou stran, ticho, mereni propustnosti (loopback, zpozdeni, omezena linka) a ceny znacky datagramu. | ap_transport, net, core, crypto | test | `socket()`, `Lossy`, `run()`, `DelayLine`, `Pair`, `Pair()`, `pump()`, `done()`, `pattern()`, `out()`, `isClosed()`, `pair()`, `junk()`, `echoThroughput()` |
 | `tests/ap/transport/test_websocket_codec.cpp` | Test kodeku WebSocketu bez site: klic a Accept podle RFC 6455, stavba maskovanych ramcu, rozbor ramcu serveru vcetne fragmentu a vsech poruseni protokolu, hlavicka HTTP. | ap_transport | – | `serverFrame()`, `parseAll()`, `parser()`, `checkViolation()`, `two()`, `part1()`, `part2()` |
 | `tests/ap/transport/tls_test_server.py` | Testovaci server TLS + WebSocket + HTTP na 127.0.0.1 jen ze standardni knihovny Pythonu: protistrana sitovych testu transportu a spojeni ap. | – | any | `_service_key()`, `trace()`, `frame()`, `close_frame()`, `WebSocket`, `send()`, `send_binary()`, `abort()`, `_unmask()`, `Rendezvous`, `TestServer`, `start_in_thread()`, `run()`, `environment()` |

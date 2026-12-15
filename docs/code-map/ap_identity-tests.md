@@ -7,6 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_ap_identity_tests["ap_identity-tests"]
         n_tests_ap_identity_example_ap_identity_cpp["<b>example_ap_identity.cpp</b><br/>describe()<br/>computer_list()<br/>laptop_list()"]:::c16
+        n_tests_ap_identity_test_contact_invite_cpp["<b>test_contact_invite.cpp</b><br/>vectorCode()<br/>vectorBundle()"]:::c16
         n_tests_ap_identity_test_device_list_cpp["<b>test_device_list.cpp</b><br/>Fixture<br/>deviceNamed()<br/>TestDevice<br/>TestDevice()<br/>verdictOf()<br/>signRaw()<br/>signDeviceList()"]:::c16
         n_tests_ap_identity_test_device_list_keeper_cpp["<b>test_device_list_keeper.cpp</b><br/>Fixture<br/>caseList()<br/>keeper()"]:::c16
     end
@@ -14,6 +15,7 @@ flowchart LR
         n_include_ithaca_ap_codec_cbor_h["cbor.h"]:::c5
     end
     subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_contact_invite_h["contact_invite.h"]:::c15
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
         n_include_ithaca_ap_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
     end
@@ -33,6 +35,8 @@ flowchart LR
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_software_device_keys_h
+    n_tests_ap_identity_test_contact_invite_cpp --> n_include_ithaca_ap_identity_contact_invite_h
+    n_tests_ap_identity_test_contact_invite_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_secure_fingerprint_h
@@ -124,5 +128,6 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/ap/identity/example_ap_identity.cpp` | Prekladany priklad ze stranky docs/api/ap_identity.md: prvni seznam, pridani zarizeni, prijeti a ap obal mezi dvema zarizenimi. | ap_identity, ap_secure, crypto | – | `describe()`, `computer_list()`, `laptop_list()` |
+| `tests/ap/identity/test_contact_invite.cpp` | Test osobni pozvanky: kod (tvar, kontrolni soucet, preklepy), klice a boxy proti zlatym vektorum, balik, zamena box_a, kod bezpecnosti. | ap_identity, ap_secure | – | `vectorCode()`, `vectorBundle()` |
 | `tests/ap/identity/test_device_list.cpp` | Test seznamu zarizeni: zlaty retez verzi 1-3 bajt po bajtu, vsech 24 pripadu pravidel prijeti, operace podepisujiciho pocitace a clenstvi. | ap_identity, ap_secure, ap_codec, crypto | – | `Fixture`, `deviceNamed()`, `TestDevice`, `TestDevice()`, `verdictOf()`, `signRaw()`, `signDeviceList()` |
 | `tests/ap/identity/test_device_list_keeper.cpp` | Test DeviceListKeeper: drzeny seznam po pravidlech prijeti, udalosti logu proti zlatym zpravam a port pro ap obal. | ap_identity | – | `Fixture`, `caseList()`, `keeper()` |

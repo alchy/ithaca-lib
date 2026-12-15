@@ -62,12 +62,15 @@ flowchart LR
         n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
     subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_contact_invite_h["contact_invite.h"]:::c15
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
         n_include_ithaca_ap_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
+        n_src_ap_identity_contact_invite_cpp["contact_invite.cpp"]:::c15
         n_src_ap_identity_device_list_cpp["device_list.cpp"]:::c15
     end
     subgraph n_sg_ap_identity_tests["ap_identity-tests"]
         n_tests_ap_identity_example_ap_identity_cpp["example_ap_identity.cpp"]:::c16
+        n_tests_ap_identity_test_contact_invite_cpp["test_contact_invite.cpp"]:::c16
         n_tests_ap_identity_test_device_list_cpp["test_device_list.cpp"]:::c16
     end
     subgraph n_sg_ap_profile["ap_profile"]
@@ -115,6 +118,8 @@ flowchart LR
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_secure_types_h
+    n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_ap_secure_random_source_h
+    n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_identity_device_list_keeper_h --> n_include_ithaca_ap_secure_device_list_port_h
     n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_ap_secure_types_h
@@ -181,6 +186,7 @@ flowchart LR
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_src_ap_device_device_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_src_ap_profile_profile_cpp --> n_include_ithaca_ap_secure_fingerprint_h
@@ -232,6 +238,7 @@ flowchart LR
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_device_channel_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_identity_test_contact_invite_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_ap_secure_fingerprint_h

@@ -40,6 +40,7 @@ flowchart LR
         n_src_ap_events_event_cpp["event.cpp"]:::c13
     end
     subgraph n_sg_ap_identity["ap_identity"]
+        n_src_ap_identity_contact_invite_cpp["contact_invite.cpp"]:::c15
         n_src_ap_identity_device_list_cpp["device_list.cpp"]:::c15
     end
     subgraph n_sg_ap_identity_tests["ap_identity-tests"]
@@ -72,6 +73,8 @@ flowchart LR
     n_src_ap_device_punch_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_device_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_events_event_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_profile_profile_cpp --> n_include_ithaca_ap_codec_text_h

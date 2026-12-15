@@ -6,8 +6,10 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_contact_invite_h["<b>contact_invite.h</b><br/>InviteCode<br/>createInviteCode()<br/>formatInviteCode()<br/>parseInviteCode()<br/>InviteBundle<br/>encodeInviteBundle()<br/>decodeInviteBundle()<br/>openInviteBoxA()<br/>… +2"]:::c15
         n_include_ithaca_ap_identity_device_list_h["<b>device_list.h</b><br/>deviceClassName()<br/>DeviceEntry<br/>DeviceList<br/>encodeDeviceList()<br/>parseDeviceList()<br/>deviceListHash()<br/>SignedDeviceList<br/>encodeSignedDeviceList()<br/>… +9"]:::c15
         n_include_ithaca_ap_identity_device_list_keeper_h["<b>device_list_keeper.h</b><br/>ListSource<br/>listSourceName()<br/>DeviceListKeeper<br/>DeviceListKeeper()<br/>accept()<br/>listState()<br/>signedDeviceList()<br/>isMember()"]:::c15
+        n_src_ap_identity_contact_invite_cpp["<b>contact_invite.cpp</b><br/>checksum()<br/>validLabel()<br/>validName()<br/>std::all_of()<br/>info()<br/>crypto::hkdfSha256()<br/>sealBox()<br/>box()<br/>… +12"]:::c15
         n_src_ap_identity_device_list_cpp["<b>device_list.cpp</b><br/>validUserId()<br/>std::all_of()<br/>validRealm()<br/>validDeviceName()<br/>isZeroHash()<br/>arrayOf()<br/>encodeEntry()<br/>parseEntry()<br/>… +18"]:::c15
         n_src_ap_identity_device_list_keeper_cpp["<b>device_list_keeper.cpp</b><br/>listSourceName()<br/>DeviceListKeeper::accept()<br/>DeviceListKeeper::listState()<br/>DeviceListKeeper::acceptPeerList()<br/>DeviceListKeeper::isMember()<br/>hasList()"]:::c15
     end
@@ -37,6 +39,7 @@ flowchart LR
     end
     subgraph n_sg_ap_identity_tests["ap_identity-tests"]
         n_tests_ap_identity_example_ap_identity_cpp["example_ap_identity.cpp"]:::c16
+        n_tests_ap_identity_test_contact_invite_cpp["test_contact_invite.cpp"]:::c16
         n_tests_ap_identity_test_device_list_cpp["test_device_list.cpp"]:::c16
         n_tests_ap_identity_test_device_list_keeper_cpp["test_device_list_keeper.cpp"]:::c16
     end
@@ -49,6 +52,7 @@ flowchart LR
     subgraph n_sg_ap_secure["ap_secure"]
         n_include_ithaca_ap_secure_device_list_port_h["device_list_port.h"]:::c21
         n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
+        n_include_ithaca_ap_secure_random_source_h["random_source.h"]:::c21
         n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
         n_include_ithaca_ap_secure_types_h["types.h"]:::c21
     end
@@ -59,6 +63,7 @@ flowchart LR
         n_include_ithaca_core_result_h["result.h"]:::c34
     end
     subgraph n_sg_crypto["crypto"]
+        n_include_ithaca_crypto_aead_h["aead.h"]:::c36
         n_include_ithaca_crypto_hash_h["hash.h"]:::c36
         n_include_ithaca_crypto_p256_h["p256.h"]:::c36
     end
@@ -68,6 +73,10 @@ flowchart LR
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_ap_identity_device_list_keeper_h
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_ap_identity_device_list_keeper_h
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_ap_identity_device_list_h
+    n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_ap_secure_random_source_h
+    n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_ap_secure_types_h
+    n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_identity_contact_invite_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_crypto_hash_h
@@ -81,6 +90,12 @@ flowchart LR
     n_src_ap_c_api_ap_c_device_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_src_ap_control_helpers_h --> n_include_ithaca_ap_identity_device_list_h
     n_src_ap_device_device_cpp --> n_include_ithaca_ap_identity_device_list_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_ap_identity_contact_invite_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_crypto_aead_h
+    n_src_ap_identity_contact_invite_cpp --> n_include_ithaca_crypto_hash_h
     n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_events_event_h
@@ -94,6 +109,7 @@ flowchart LR
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_identity_device_list_keeper_h
+    n_tests_ap_identity_test_contact_invite_cpp --> n_include_ithaca_ap_identity_contact_invite_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_identity_test_device_list_keeper_cpp --> n_include_ithaca_ap_identity_device_list_keeper_h
     n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_ap_identity_device_list_h
@@ -182,7 +198,9 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `include/ithaca/ap/identity/contact_invite.h` | Osobni pozvanka do kontaktu: kod (uchyt, tajemstvi, kontrolni soucet), klice a boxy, balik s klicem a seznamem, kod bezpecnosti dvojice. | core, crypto, ap_secure | any | `InviteCode`, `createInviteCode()`, `formatInviteCode()`, `parseInviteCode()`, `InviteBundle`, `encodeInviteBundle()`, `decodeInviteBundle()`, `openInviteBoxA()`, `inviteSecurityCode()`, `inviteSecurityCodeDisplay()` |
 | `include/ithaca/ap/identity/device_list.h` | Seznam zarizeni podepsany uzivatelskym klicem: kodovani, prisny rozbor, podpis, pravidla prijeti a nova verze. | core, crypto, log, ap_secure | any | `deviceClassName()`, `DeviceEntry`, `DeviceList`, `encodeDeviceList()`, `parseDeviceList()`, `deviceListHash()`, `SignedDeviceList`, `encodeSignedDeviceList()`, `decodeSignedDeviceList()`, `signDeviceList()`, `listVerdictName()`, `Account`, `ListDecision`, `acceptDeviceList()`, `isDeviceInList()`, `NewDevice`, `SignedListResult` |
 | `include/ithaca/ap/identity/device_list_keeper.h` | DeviceListKeeper: drzeny seznam zarizeni uctu v pameti, pravidla prijeti s logem a port DeviceListPort pro ap obal. | core, log, ap_secure | any | `ListSource`, `listSourceName()`, `DeviceListKeeper`, `DeviceListKeeper()`, `accept()`, `listState()`, `signedDeviceList()`, `isMember()` |
+| `src/ap/identity/contact_invite.cpp` | Implementace osobni pozvanky: kod Crockford base32, HKDF a AES-256-GCM boxy, balik CBOR, kod bezpecnosti dvojice. | crypto, ap_codec, ap_secure | any | `checksum()`, `validLabel()`, `validName()`, `std::all_of()`, `info()`, `crypto::hkdfSha256()`, `sealBox()`, `box()`, `openBox()`, `nonce()`, `rest()`, `decodeInviteBundle()`, `digitOf()`, `createInviteCode()`, `formatInviteCode()`, `parseInviteCode()`, `encodeInviteBundle()`, `codec::encodeCbor()`, `openInviteBoxA()`, `inviteSecurityCode()` |
 | `src/ap/identity/device_list.cpp` | Implementace seznamu zarizeni: deterministicke kodovani, prisny rozbor, podpis, pravidla prijeti, nova verze. | ap_codec, ap_events, ap_secure | any | `validUserId()`, `std::all_of()`, `validRealm()`, `validDeviceName()`, `isZeroHash()`, `arrayOf()`, `encodeEntry()`, `parseEntry()`, `listSignatureInput()`, `input()`, `foldCase()`, `foldedName()`, `entryFor()`, `signNewList()`, `deviceClassName()`, `listVerdictName()`, `encodeDeviceList()`, `parseDeviceList()`, `encodeSignedDeviceList()`, `codec::encodeCbor()`, `decodeSignedDeviceList()`, `signDeviceList()`, `acceptDeviceList()`, `isDeviceInList()`, `std::any_of()`, `nextVersionOf()` |
 | `src/ap/identity/device_list_keeper.cpp` | Implementace DeviceListKeeper: drzeny seznam, pravidla prijeti s udalostmi logu a port pro ap obal. | ap_events | any | `listSourceName()`, `DeviceListKeeper::accept()`, `DeviceListKeeper::listState()`, `DeviceListKeeper::acceptPeerList()`, `DeviceListKeeper::isMember()`, `hasList()` |

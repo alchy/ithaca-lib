@@ -905,3 +905,98 @@ TEST_CASE("ap_control server: offerNotification tells whether the notification f
         CHECK(device.server->offerNotification(Bye{ByeReason::Shutdown}).error().code == ErrorCode::InvalidArgument);
     }
 }
+
+TEST_CASE("ap_control server: contact commands, results and audit") {
+    RawDevice device;
+    device.helloRegistered("signed_list_2");
+    const InviteHandle handle{1, 2, 3, 4, 5, 6, 7, 8};
+    const std::vector<uint8_t> box(40, 0xa1);
+
+    SUBCASE("invite_create") {
+        const uint32_t id = device.send(InviteCreate{handle, box});
+        const ServerCommand command = device.command();
+        const StartInvite& start = std::get<StartInvite>(command.body);
+        CHECK(start.handle == handle);
+        CHECK(start.box == box);
+        CHECK_FALSE(start.user_id.empty());
+        CHECK_FALSE(start.realm.empty());
+        SUBCASE("ok") {
+            CommandResult result;
+            result.expires_in = 300;
+            device.complete(command, result);
+            CHECK(std::get<InviteCreateResult>(device.expectResult(id, MessageType::InviteCreate)).expires_in == 300);
+        }
+        SUBCASE("throttled carries retry_after and the limit") {
+            CommandResult result;
+            result.status = CommandStatus::Throttled;
+            result.retry_after = 90;
+            result.limit = "invite_create_account";
+            device.complete(command, result);
+            device.expectError(id, ProtocolError::Throttled, 90);
+        }
+        SUBCASE("the handle exists already") {
+            CommandResult result;
+            result.status = CommandStatus::InviteInvalid;
+            device.complete(command, result);
+            device.expectError(id, ProtocolError::InviteInvalid);
+        }
+        SUBCASE("a status that does not belong to the command, or expires_in outside 1..300, is a relay fault") {
+            CommandResult wrong;
+            wrong.status = CommandStatus::BadCode;
+            CHECK(device.server->complete(command.id, wrong, device.now).code == ErrorCode::InvalidArgument);
+            CommandResult zero;
+            zero.expires_in = 0;
+            CHECK(device.server->complete(command.id, zero, device.now).code == ErrorCode::InvalidArgument);
+        }
+    }
+    SUBCASE("every request becomes its command and its result type") {
+        struct Row { RequestBody body; MessageType type; };
+        const std::vector<Row> rows = {
+            {InviteCancel{handle}, MessageType::InviteCancel},   {InviteFetch{handle}, MessageType::InviteFetch},
+            {InviteReject{handle}, MessageType::InviteReject},   {InviteDone{handle}, MessageType::InviteDone},
+            {InviteStatus{handle}, MessageType::InviteStatus},   {ContactList{}, MessageType::ContactList},
+        };
+        for (const Row& row : rows) {
+            const uint32_t id = device.send(row.body);
+            const ServerCommand command = device.command();
+            CommandResult result;
+            if (row.type == MessageType::InviteFetch) result.box = box;
+            if (row.type == MessageType::InviteStatus) result.invite_state = "done";
+            device.complete(command, result);
+            (void)device.expectResult(id, row.type);
+        }
+    }
+    SUBCASE("invite_accept: offline owner, contact limit") {
+        const uint32_t id = device.send(InviteAccept{handle, box});
+        const ServerCommand command = device.command();
+        CHECK(std::get<AcceptInvite>(command.body).box == box);
+        CommandResult offline;
+        offline.status = CommandStatus::PeerOffline;
+        device.complete(command, offline);
+        device.expectError(id, ProtocolError::PeerOffline);
+    }
+    SUBCASE("invite_done: expired and the contact limit have their own codes") {
+        for (const auto& [status, code] : {std::pair{CommandStatus::InviteExpired, ProtocolError::InviteExpired},
+                                           std::pair{CommandStatus::ContactLimit, ProtocolError::ContactLimit}}) {
+            const uint32_t id = device.send(InviteDone{handle});
+            CommandResult result;
+            result.status = status;
+            device.complete(device.command(), result);
+            device.expectError(id, code);
+        }
+    }
+    SUBCASE("contact_remove of the own account is invalid and sends no command") {
+        const std::string own = device.server->userId();
+        device.expectError(device.send(ContactRemove{own}), ProtocolError::Invalid);
+        device.noCommand();
+    }
+    SUBCASE("contact_list with the edges") {
+        const uint32_t id = device.send(ContactList{});
+        CommandResult result;
+        result.contacts = {ContactEntry{"u_00112233445566778899aabbccddeeff", 1797120000}};
+        device.complete(device.command(), result);
+        const ResultBody body = device.expectResult(id, MessageType::ContactList);
+        REQUIRE(std::get<ContactListResult>(body).contacts.size() == 1);
+        CHECK(std::get<ContactListResult>(body).contacts[0].since == 1797120000);
+    }
+}

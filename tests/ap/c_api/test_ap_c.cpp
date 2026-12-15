@@ -58,6 +58,16 @@ TEST_CASE("ap_c: NULL arguments are errors, free functions accept NULL") {
     CHECK(ap_server_take_commands(nullptr, &buffer) == AP_INVALID_ARGUMENT);
     CHECK(ap_client_start_registration(nullptr, "tomas@firma.cz", 0) == AP_INVALID_ARGUMENT);
     CHECK(ap_server_notify(nullptr, nullptr, 0) == AP_INVALID_ARGUMENT);
+    // Uvod do kontaktu: NULL objekt, spatne velikosti uchytu a boxu.
+    const uint8_t handle[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    CHECK(ap_client_invite_create(nullptr, handle, 8, handle, 8, 0) == AP_INVALID_ARGUMENT);
+    CHECK(ap_client_invite_fetch(nullptr, handle, 8, 0) == AP_INVALID_ARGUMENT);
+    CHECK(ap_client_contact_list(nullptr, 0) == AP_INVALID_ARGUMENT);
+    CHECK(ap_client_contact_remove(nullptr, "u_x", 0) == AP_INVALID_ARGUMENT);
+    CHECK(ap_client_connect_contact(nullptr, handle, 8, "chat", 0) == AP_INVALID_ARGUMENT);
+    CHECK(ap_connection_invite_accept(nullptr, handle, 8, handle, 8) == AP_INVALID_ARGUMENT);
+    CHECK(ap_device_invite_status(nullptr, handle, 8) == AP_INVALID_ARGUMENT);
+    CHECK(ap_device_contact_remove(nullptr, "u_x") == AP_INVALID_ARGUMENT);
     CHECK(ap_email_hint(nullptr, &buffer) == AP_INVALID_ARGUMENT);
     CHECK(ap_email_hint("tomas@firma.cz", nullptr) == AP_INVALID_ARGUMENT);
     CHECK(ap_fingerprint("device", nullptr, 0, &buffer) == AP_INVALID_ARGUMENT);

@@ -49,6 +49,17 @@ je nekódují znovu; hashují a porovnávají se jen `list_bytes`, nikdy podpis.
 
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
 
+## Pozvánka do kontaktu (`contact_invite.h`)
+
+Pomocníci pro aplikaci, která nabízí úvod do kontaktu (kap. 7.3 `ap-messages.md`): `createInviteCode` (úchyt 8 B +
+tajemství 16 B), `formatInviteCode` / `parseInviteCode` (41 znaků Crockford base32 po čtveřicích; kontrolní součet = prvních
+10 bitů SHA-256("invite-code/1" ‖ 0x00 ‖ úchyt ‖ tajemství); velikost písmen a mezery se ignorují, `O`→`0`, `I`/`L`→`1`),
+`encodeInviteBundle` / `decodeInviteBundle` (přísné CBOR `{v:1, user_public_key, signed_device_list, name}`),
+`sealInviteBoxA` / `openInviteBoxA` a `sealInviteBoxB` / `openInviteBoxB` (HKDF-SHA256, AES-256-GCM, nonce 12 B, klíč B
+vázaný na SHA-256 boxu A; `label` předává aplikace a vstupuje do `info`, takže knihovna žádné jméno aplikace nezná) a
+`inviteSecurityCode` (kód bezpečnosti dvojice z otisků obou uživatelských klíčů, symetrický). Zlaté vektory:
+`tests/fixtures/ap/contact-invite.json` (nezávislý Python v `tools/ap/ap_contacts.py`), test `test_ap_identity_contact_invite`.
+
 ## Klíčové typy
 
 ### Platný obsah seznamu
