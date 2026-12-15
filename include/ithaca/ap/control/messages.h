@@ -51,6 +51,7 @@ inline constexpr size_t kControlMessageMaxSize = secure::kFramePlaintextMax;
 inline constexpr uint32_t kRetryAfterMax = 86400;
 inline constexpr size_t kDevicesStatusMaxDevices = 64;
 inline constexpr size_t kRecentAddressesMax = 5;
+inline constexpr uint32_t kReplacementSecondsMax = 720 * 3600;   // 720 h (realm.<jmeno>.max_devices_replacement_hours)
 // Uvod do kontaktu (pozvanka, docs/protocols/ap-messages.md kap. 8): delka uchytu, meze boxu, lhuty a
 // nejvetsi pocet hran v seznamu kontaktu. Lhuty meri relay; zarizeni dostava jen zbyvajici sekundy.
 inline constexpr size_t   kInviteHandleSize = 8;
@@ -390,6 +391,9 @@ struct DeviceStatus {
     bool                       online = false;
     DeviceInfo                 device_info;
     std::vector<RecentAddress> recent_addresses;        // nejvys 5, od nejnovejsi
+    // Jen u nahrazujiciho zarizeni uctu na limitu `max_devices` (ap-messages.md kap. 7.5): kolik sekund zbyva do
+    // lhuty, po jejimz uplynuti relay zarizeni vyradi; 0 = uz vyrazeno u relay (podepsany seznam je cisti `revoke`).
+    std::optional<uint32_t>    replacement_expires_in;
     bool operator==(const DeviceStatus&) const = default;
 };
 struct DevicesStatus {

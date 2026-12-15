@@ -60,10 +60,12 @@ Json deviceStatusJson(const DeviceStatus& status) {
     for (const RecentAddress& address : status.recent_addresses) {
         addresses.push_back({{"address", address.address}, {"seen_at", address.seen_at}});
     }
-    return {{"device_id", hexOf(status.device_id)},
-            {"online", status.online},
-            {"device_info", deviceInfoJson(status.device_info)},
-            {"recent_addresses", std::move(addresses)}};
+    Json value = {{"device_id", hexOf(status.device_id)},
+                  {"online", status.online},
+                  {"device_info", deviceInfoJson(status.device_info)},
+                  {"recent_addresses", std::move(addresses)}};
+    if (status.replacement_expires_in.has_value()) value["replacement_expires_in"] = *status.replacement_expires_in;
+    return value;
 }
 
 }  // namespace
@@ -707,6 +709,9 @@ Result<Notification> notificationFromJson(const Json& value) {
                     if (!address_status.ok()) return address_status;
                     status.recent_addresses.push_back(std::move(recent));
                 }
+            }
+            if (fields.has("replacement_expires_in")) {
+                status.replacement_expires_in = static_cast<uint32_t>(fields.number("replacement_expires_in"));
             }
             const Status device_status = fields.finish();
             if (!device_status.ok()) return device_status;

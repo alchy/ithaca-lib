@@ -735,7 +735,7 @@ def build_message_values(w):
          "recent_addresses": [{"address": "198.51.100.24", "seen_at": TIME + 700},
                               {"address": "2001:db8::24", "seen_at": TIME}]},
         {"device_id": w.mac.device_id, "online": False, "device_info": w.mac.info("client"),
-         "recent_addresses": []},
+         "recent_addresses": [], "replacement_expires_in": 72000},
     ]
     return [
         ("hello_unregistered", "hello", "device_to_relay",

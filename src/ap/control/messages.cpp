@@ -776,6 +776,7 @@ CborValue notificationValue(const Notification& notification) {
                     addresses.append(std::move(entry));
                 }
                 item.set("recent_addresses", std::move(addresses));
+                if (device.replacement_expires_in.has_value()) item.set("replacement_expires_in", number(*device.replacement_expires_in));
                 devices.append(std::move(item));
             }
             map.set("devices", std::move(devices));
@@ -805,6 +806,11 @@ bool readDevicesStatus(const CborValue& value, DevicesStatus& out) {
         fields.boolean("online", device.online);
         bool ok = true;
         if (const CborValue* info = fields.take("device_info")) readDeviceInfo(*info, device.device_info, ok);
+        if (fields.has("replacement_expires_in")) {
+            uint32_t seconds = 0;
+            fields.number("replacement_expires_in", 0, kReplacementSecondsMax, seconds);
+            device.replacement_expires_in = seconds;
+        }
         const CborValue* addresses = fields.take("recent_addresses");
         if (!ok || !fields.done() || !addresses->isArray() || addresses->size() > kRecentAddressesMax) return false;
         for (size_t position = 0; position < addresses->size(); ++position) {

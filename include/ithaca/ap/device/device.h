@@ -227,6 +227,8 @@ struct DeviceRecord {
     bool                 online = false;
     control::DeviceInfo  info;
     std::vector<control::RecentAddress> recent_addresses;
+    // Nahrazujici zarizeni uctu na limitu zarizeni (od relay, neovereno): sekundy do vyrazeni u relay, 0 = uz vyrazeno.
+    std::optional<uint32_t> replacement_expires_in;
 };
 
 // Zadost o pridani zarizeni, ktera ceka na rozhodnuti tohoto pocitace.

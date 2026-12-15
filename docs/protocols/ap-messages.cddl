@@ -344,6 +344,7 @@ device_status = {
   "online": bool,
   "device_info": device_info,
   "recent_addresses": [0*5 recent_address],   ; od nejnovejsi
+  ? "replacement_expires_in": 0..2592000,     ; nahrazujici zarizeni na limitu: sekundy do vyrazeni u relay, 0 = uz vyrazeno
 }
 recent_address = {"address": client_address, "seen_at": timestamp}
 

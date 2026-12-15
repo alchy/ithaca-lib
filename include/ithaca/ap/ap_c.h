@@ -478,7 +478,7 @@ AP_API int32_t ap_device_pending_requests(const ap_device* device, ap_buffer* ou
 AP_API int32_t ap_device_approve_device_add(ap_device* device, const uint8_t* pairing_id, size_t size);
 AP_API int32_t ap_device_reject_device_add(ap_device* device, const uint8_t* pairing_id, size_t size);
 // Zarizeni uctu: JSON pole [{"device_id","name","device_class","added_at","this_device","status_known",
-// "online", a kdyz status_known: "device_info":{...},"recent_addresses":[{"address","seen_at"}]}].
+// "online", a kdyz status_known: "device_info":{...},"recent_addresses":[{"address","seen_at"}], volitelne "replacement_expires_in" (nahrazujici zarizeni na limitu: sekundy do vyrazeni u relay, 0 = uz vyrazeno)}].
 // Zaznamy jsou z podepsaneho seznamu (overeno); online, device_info a adresy jsou od relay (neovereno).
 AP_API int32_t ap_device_devices(const ap_device* device, ap_buffer* out_json);
 // Nove jmeno / odvolani zarizeni uctu (device_id 32 B); jako ap_connection_rename_device / revoke_device.

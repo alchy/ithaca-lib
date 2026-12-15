@@ -205,7 +205,7 @@ v auditu a v `devices_status` (A7).
 | `connect` | zařízení → relay | `target_device_id`, `application` | `{session_id, session_token, leg_node}` | `peer_offline` |
 | `incoming_session` | relay → cílové zařízení (oznámení) | `session_id`, `from_device_id`, `application`, `session_token`, `leg_node` | – | – |
 | `device_list_update` | relay → zařízení účtu (oznámení) | `device_list` | – | – |
-| `devices_status` | relay → zařízení účtu (oznámení) | `devices: [{device_id, online, device_info, recent_addresses}]` | – | – |
+| `devices_status` | relay → zařízení účtu (oznámení) | `devices: [{device_id, online, device_info, recent_addresses, replacement_expires_in?}]` | – | – |
 
 - `connect` na **sebe** (`target_device_id` = vlastní `device_id`) → `invalid`. `connect` na
   zařízení, které není v seznamu účtu volajícího (neznámé nebo cizí) → `not_allowed`; relay
@@ -221,7 +221,12 @@ v auditu a v `devices_status` (A7).
   [`ap-registry.md`](ap-registry.md), kap. 4.
 - `devices_status`: data pro info blok a seznam zařízení (1–64 zařízení). `recent_addresses` =
   nejvýš 5 záznamů `{address, seen_at}` od nejnovějšího. Jsou to jen metadata od relay a důvěru
-  nenesou (zásada E).
+  nenesou (zásada E). Volitelné `replacement_expires_in` (sekundy, 0 … 720 h) má jen zařízení, které
+  účet na limitu `max_devices` drží jako **nahrazující** (limit + 1): zbývá tolik času, než ho relay
+  vyřadí, `0` = relay ho už vyřadil (odpojil, nevede ho jako zařízení účtu a nepustí ho ke kontaktům).
+  Z podepsaného seznamu zařízení neodstraní nikdo, kdo nemá uživatelský klíč: čistí ho `revoke`
+  počítače účtu. Údaj je neověřený (zásada E): zařízení z něj sama nic nepodepisuje. Nahrazení se
+  dokončí odvoláním původního zařízení (na kterémkoli ze dvou), kterým je účet zase na limitu.
 
 ### 7.1 Zpráva `route` (mezi zařízeními, přes relaci aplikace `route`)
 

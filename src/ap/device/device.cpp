@@ -988,6 +988,7 @@ std::vector<DeviceRecord> Device::devices() const {
             record.online = status->second.online;
             record.info = status->second.device_info;
             record.recent_addresses = status->second.recent_addresses;
+            record.replacement_expires_in = status->second.replacement_expires_in;
         }
         if (record.this_device && core.connected) record.online = true;
         out.push_back(std::move(record));

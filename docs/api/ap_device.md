@@ -101,7 +101,7 @@ např. `bad_code` – uživatel smí kód zadat znovu).
 `link`, `connected`, `attempt`, `close_reason`, `pending` (rozpracovaná operace) a `pairing_code`.
 
 `DeviceRecord` (`devices()`): `device_id`, `name`, `device_class`, `added_at`, `this_device` – z
-podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`, `recent_addresses` – od relay,
+podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`, `recent_addresses`, `replacement_expires_in` (nahrazující zařízení na limitu `max_devices`: sekundy do vyřazení u relay, 0 = už vyřazeno; ap-messages.md kap. 7) – od relay,
 **neověřeno**.
 
 `application` je jméno aplikace nad relací podle schématu zpráv: `[a-z][a-z0-9]{0,31}`.

@@ -453,6 +453,7 @@ int32_t ap_device_devices(const ap_device* device, ap_buffer* out_json) {
                     addresses.push_back({{"address", address.address}, {"seen_at", address.seen_at}});
                 }
                 value["recent_addresses"] = std::move(addresses);
+                if (record.replacement_expires_in.has_value()) value["replacement_expires_in"] = *record.replacement_expires_in;
             }
             devices.push_back(std::move(value));
         }
