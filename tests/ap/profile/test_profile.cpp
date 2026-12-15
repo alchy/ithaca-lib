@@ -202,6 +202,22 @@ TEST_CASE("profile: create = false vyzaduje existujici profil") {
     CHECK(profile::Profile::open(options).ok());
 }
 
+TEST_CASE("profile: vychozi realm volí aplikace, uzivatel ho prepise") {
+    test_support::TempDir dir("ap-profile-realm");
+    profile::Profile::Options options;
+    options.directory = dir.str();
+    options.default_realm = "firma-app";
+    {
+        const auto opened = profile::Profile::open(options);
+        REQUIRE(opened.ok());
+        CHECK(opened.value()->settings().realm == "firma-app");
+        CHECK(opened.value()->setSetting("realm", "jiny").ok());
+    }
+    CHECK(profile::Profile::open(options).value()->settings().realm == "jiny");   // ulozena volba uzivatele ma prednost
+    test_support::TempDir plain("ap-profile-realm-plain");
+    CHECK(openProfile(plain.str())->settings().realm == "ap");                    // bez volby aplikace vychozi knihovny
+}
+
 TEST_CASE("profile: nastaveni se uklada a overuje") {
     test_support::TempDir dir("ap-profile-settings");
     {

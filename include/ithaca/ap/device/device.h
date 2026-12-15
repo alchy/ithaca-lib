@@ -307,6 +307,7 @@ public:
     struct Options {
         std::string directory;                 // slozka profilu; prazdna = ITHACA_CONFIG_DIR, jinak vychozi
         bool        create = true;             // false = profil musi existovat
+        std::string default_realm;             // realm noveho profilu (voli aplikace); prazdny = vychozi knihovny
         log::Logger* logger = nullptr;         // log udalosti protokolu; nullptr = nelogovat. Musi prezit Device i relace.
         // Bez `logger`: fasada si zalozi vlastni logger a pise do souboru <profil>/ap.log (s rotaci,
         // uroven z nastaveni `log.level`). Tajemstvi se do logu nepisi.

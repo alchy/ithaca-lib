@@ -22,7 +22,7 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 (`ap_connection_*`) a relaci nad datovou nohou (`ap_session_connection_*`). **Fasáda**
 ([`ap_device`](ap_device.md)): zařízení s profilem na disku (`ap_device_*`) a jeho relace
 (`ap_device_session_*`) – to je rozhraní pro aplikace; vše ostatní zůstává pro relay, testy a nástroje.
-Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
+Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
 **Verze.** Rozhraní `ap_*` začíná řadou **1.0.0** (`AP_API_VERSION` = `10000`). Je to nástupce

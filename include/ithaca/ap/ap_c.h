@@ -410,7 +410,8 @@ AP_API int32_t ap_connection_rename_device(ap_connection* connection, const uint
 
 // options_json (smi byt NULL): {"profile": slozka profilu (prazdna = ITHACA_CONFIG_DIR, jinak vychozi
 // slozka uzivatele), "create": bool (vychozi true; false = profil musi existovat), "log": bool (vychozi
-// true: log do <profil>/ap.log), "transport":{...}, "reconnect":{...}, "client_role_applications":
+// true: log do <profil>/ap.log), "transport":{...}, "reconnect":{...}, "default_realm": realm noveho profilu (vychozi realm
+// knihovny; voli aplikace), "client_role_applications":
 // [aplikace] (prichozi relace, ktere zarizeni s roli client prijme; vychozi zadne)}. K relay se nepripojuje.
 // Chyby: BUSY (profil ma otevreny jiny proces), NOT_FOUND, FORMAT (poskozeny profil - text rika, ktery
 // soubor), UNSUPPORTED (novejsi format), VERIFICATION_FAILED (ulozeny seznam neplati), IO.

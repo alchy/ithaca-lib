@@ -87,12 +87,14 @@ class Device(_Handle):
 
     def __init__(self, profile: str | None = None, *, create: bool = True, log: bool = True,
                  transport: dict | None = None, reconnect: dict | None = None,
-                 client_role_applications: list | None = None):
+                 client_role_applications: list | None = None, default_realm: str | None = None):
         # client_role_applications: aplikace, ktere zarizeni s roli client prijme (napr. ["chat"] v apchat);
-        # None = zadne (ap).
+        # None = zadne (ap). default_realm: realm noveho profilu (voli aplikace); None = vychozi knihovny.
         options = {"profile": None if profile is None else str(profile), "create": create, "log": log,
                    "transport": transport, "reconnect": reconnect,
                    "client_role_applications": None if client_role_applications is None else list(client_role_applications)}
+        if default_realm is not None:
+            options["default_realm"] = default_realm
         out = ffi.new("ap_device**")
         check(lib.ap_device_open(*json_argument(options), out))
         super().__init__(out[0])

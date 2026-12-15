@@ -612,6 +612,7 @@ Result<std::unique_ptr<Device>> Device::open(Options options) {
     profile::Profile::Options profile_options;
     profile_options.directory = options.directory;
     profile_options.create = options.create;
+    profile_options.default_realm = options.default_realm;
     Result<std::unique_ptr<profile::Profile>> opened = profile::Profile::open(profile_options);
     if (!opened.ok()) return opened.error();
     auto core = std::make_shared<DeviceCore>();

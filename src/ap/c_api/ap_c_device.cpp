@@ -226,6 +226,7 @@ int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_devi
             ObjectReader reader(parsed.value(), "options");
             options.directory = reader.textOr("profile", "");
             options.create = reader.booleanOr("create", true);
+            options.default_realm = reader.textOr("default_realm", "");
             options.log_to_profile = reader.booleanOr("log", true);
             if (const Json* transport_options = reader.object("transport")) {
                 const Status status = c_api::readTransport(*transport_options, options.transport);

@@ -99,6 +99,9 @@ public:
     struct Options {
         std::string directory;       // slozka profilu (voli aplikace); prazdna = ITHACA_CONFIG_DIR, jinak vychozi
         bool        create = true;   // false = profil musi existovat (jinak NotFound)
+        // Realm, ve kterem se zarizeni registruje, dokud ho uzivatel nezmeni (nastaveni `realm`).
+        // Voli aplikace; prazdny = kDefaultRealm. Knihovna jmena aplikaci nezna.
+        std::string default_realm;
     };
 
     // Otevre profil a zamkne ho; chybejici profil zalozi (nove klice zarizeni, vychozi nastaveni).
@@ -178,6 +181,7 @@ private:
     std::unique_ptr<crypto::DeviceKeys> keys_;
     control::DeviceId                  device_id_{};
     std::string                        os_account_;
+    std::string                        default_realm_;
 
     mutable std::mutex                 mutex_;          // vse niz
     std::unique_ptr<io::LayeredConfig> config_;

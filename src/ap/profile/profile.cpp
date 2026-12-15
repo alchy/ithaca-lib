@@ -212,6 +212,7 @@ std::string Profile::file(const char* suffix) const {
 
 Result<std::unique_ptr<Profile>> Profile::open(const Options& options) {
     std::unique_ptr<Profile> profile(new Profile());
+    profile->default_realm_ = options.default_realm.empty() ? std::string(kDefaultRealm) : options.default_realm;
     if (!options.create) {
         // Bez zakladani: soubor stavu uz musi existovat (appDirs nize by slozku vytvoril).
         std::string directory = options.directory;
@@ -279,7 +280,7 @@ Status Profile::loadSettings() {
     config_->setDefault("device_class", "computer");
     config_->setDefault("role", "both");
     config_->setDefault("relay", "");
-    config_->setDefault("realm", kDefaultRealm);
+    config_->setDefault("realm", default_realm_);
     config_->setDefault("log.level", "info");
     config_->setDefault("language", "en");
     config_->setDefault("proxy", "auto");
