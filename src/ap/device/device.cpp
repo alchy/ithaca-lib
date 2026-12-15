@@ -599,6 +599,8 @@ log::Logger* Device::logger() const noexcept { return core_->options.logger; }
 connection::SessionConnection::State Session::state() const { return connection_->state(); }
 
 std::string Session::path() const { return path_ ? path_->get() : std::string("relay"); }
+std::string Session::pathReason() const { return path_ ? path_->reason() : std::string(); }
+std::string Session::pathDetail() const { return path_ ? path_->detail() : std::string(); }
 
 void Session::close() { connection_->close(); }
 
@@ -996,6 +998,27 @@ static bool mayGoDirect(std::string_view application) {
     return application != kDirectApplication && application != kPunchApplication && application != kRouteApplication;
 }
 
+// Zapis do logu, jakou cestou relace jde a kdyz ne primo, proc. Pomocne relace (`not_eligible`) se nelogujou.
+static SessionPath::Report pathReporter(DeviceCore& core, const control::Id16& session_id) {
+    log::Logger* logger = core.options.logger;
+    return [logger, session_id](const std::string& path, const std::string& reason, const std::string& detail) {
+        using events::Field;
+        if (logger == nullptr || reason == "not_eligible") return;
+        if (reason.empty()) {
+            (void)events::writeEvent(*logger, events::EventId::DirectPathUsed, {Field::bytes(session_id), Field::text(path)});
+        } else {
+            (void)events::writeEvent(*logger, events::EventId::DirectPathNotUsed,
+                                     {Field::bytes(session_id), Field::text(reason), Field::text(detail)});
+        }
+    };
+}
+
+// Relace, ktera po prime ceste nepujde ze sveho duvodu: vypnuto v nastaveni, nebo pomocna aplikace.
+static void decideWithoutDirect(SessionPath& path, std::string_view application) {
+    if (!mayGoDirect(application)) path.decide("relay", "not_eligible", "this kind of connection always uses the relay");
+    else path.decide("relay", "off", "the direct path is switched off in the settings");
+}
+
 Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& device_id, std::string_view application,
                                                    int timeout_ms) {
     if (application == kDirectApplication) return makeError(ErrorCode::InvalidArgument, "the application name `direct` is reserved");
@@ -1013,21 +1036,27 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
     }
     if (link == nullptr) return makeError(ErrorCode::Io, "the device is not connected");
 
-    auto path = std::make_shared<SessionPath>();
+    auto path = std::make_shared<SessionPath>(pathReporter(core, accepted.value().session_id));
     std::function<transport::LinkOpener(transport::LinkOpener)> wrap;
     if (direct) {
+        DirectFailure failure;
         std::unique_ptr<transport::UdpLink> found = core.direct->dial(
             device_id, accepted.value().session_id, relay,
             [&](const control::DeviceId& peer) -> Result<std::unique_ptr<connection::SessionConnection>> {
-                const Result<control::ConnectAccepted> helper = requestConnect(peer, kDirectApplication, 4000);
+                const Result<control::ConnectAccepted> helper = requestConnect(peer, kDirectApplication, 8000);
                 if (!helper.ok()) return helper.error();
                 return link->openSession(helper.value());
-            });
+            },
+            failure);
         if (found) {
-            path->set(found->description());
+            path->decide(found->description(), "", "");
             auto holder = std::make_shared<std::unique_ptr<transport::UdpLink>>(std::move(found));
             wrap = [holder](transport::LinkOpener relay_leg) { return directOpener(std::move(*holder), std::move(relay_leg)); };
+        } else {
+            path->decide("relay", failure.reason, failure.detail);
         }
+    } else {
+        decideWithoutDirect(*path, application);
     }
     Result<std::unique_ptr<connection::SessionConnection>> session = link->openSession(accepted.value(), wrap);
     if (!session.ok()) return session.error();
@@ -1058,13 +1087,14 @@ Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& ses
         link = core.connection;
     }
     if (link == nullptr) return makeError(ErrorCode::Io, "the device is not connected");
-    auto path = std::make_shared<SessionPath>();
+    auto path = std::make_shared<SessionPath>(pathReporter(core, entry.event.session_id));
     std::function<transport::LinkOpener(transport::LinkOpener)> wrap;
     bool direct = false;
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
         direct = core.direct_enabled && mayGoDirect(entry.event.application);
     }
+    if (!direct) decideWithoutDirect(*path, entry.event.application);
     if (direct) {
         wrap = [paths = core.direct, peer = entry.event.from_device_id, id = entry.event.session_id, path](transport::LinkOpener relay_leg) {
             return paths->listen(std::move(relay_leg), peer, id, path);
@@ -1123,6 +1153,8 @@ std::vector<SessionInfo> Device::sessions() const {
         info.bytes_received = state.bytes_received;
         out.push_back(std::move(info));
         out.back().path = session->path();
+        out.back().path_reason = session->pathReason();
+        out.back().path_detail = session->pathDetail();
     }
     return out;
 }

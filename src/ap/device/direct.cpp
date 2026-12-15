@@ -20,9 +20,9 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-constexpr int    kAnswerMs = 3000;        // odpoved protejsku (stara verze pošle něco jineho nebo nic)
-constexpr int    kOpenMs = 4000;          // otevreni relace `direct`
-constexpr int    kPathMs = 3000;          // hledani cesty volajicim
+constexpr int    kAnswerMs = 5000;        // odpoved protejsku (stara verze pošle něco jineho nebo nic); druha strana nejdriv sbira STUN (1,5 s)
+constexpr int    kOpenMs = 8000;          // otevreni relace `direct`: dve nohy pres relay a handshake obalu, na zatizene lince vteriny
+constexpr int    kPathMs = 4000;          // hledani cesty volajicim
 constexpr int    kKeepMs = 30000;         // jak dlouho volany drzi linku pro relaci
 constexpr auto   kRetryAfter = std::chrono::minutes(5);
 constexpr size_t kMessageMax = 512;
@@ -145,34 +145,53 @@ void DirectPaths::stop() {
 void DirectPaths::resume() { stopping_.store(false); }
 
 std::unique_ptr<transport::UdpLink> DirectPaths::dial(const control::DeviceId& peer, const control::Id16& session_id,
-                                                      const std::string& relay, const OpenSession& open) {
+                                                      const std::string& relay, const OpenSession& open, DirectFailure& failure) {
     {
         const std::lock_guard<std::mutex> lock(mutex_);
         const auto failed = failed_.find(peer);
-        if (failed != failed_.end() && Clock::now() - failed->second < kRetryAfter) return nullptr;
-        if (dialing_[peer]) return nullptr;
+        if (failed != failed_.end() && Clock::now() - failed->second.when < kRetryAfter) {
+            const auto ago = std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - failed->second.when).count();
+            const auto left = std::chrono::duration_cast<std::chrono::seconds>(kRetryAfter).count() - ago;
+            failure = {"recent_failure", "the attempt " + std::to_string(ago) + " s ago failed (" + failed->second.reason + "); next try in " +
+                                             std::to_string(left) + " s"};
+            return nullptr;
+        }
+        if (dialing_[peer]) {
+            failure = {"busy", "another direct attempt to this device is running"};
+            return nullptr;
+        }
         dialing_[peer] = true;
     }
     const auto cancelled = [this] { return stopping_.load(); };
     bool       remember = true;   // neuspech si pamatovat
-    auto       attempt = [&]() -> std::unique_ptr<transport::UdpLink> {
+    const auto started = Clock::now();
+    const auto elapsed = [&] { return std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started).count()); };
+    const auto fail = [&](const char* reason, std::string detail) -> std::unique_ptr<transport::UdpLink> {
+        failure = {reason, std::move(detail)};
+        return nullptr;
+    };
+    auto attempt = [&]() -> std::unique_ptr<transport::UdpLink> {
         auto socket = std::make_shared<net::UdpProbe>();
-        if (!socket->open().ok()) return nullptr;
+        if (!socket->open().ok()) return fail("internal", "cannot open a UDP socket");
         Message offer;
         offer.type = "offer";
         offer.session_id = session_id;
         offer.key.emplace();
-        if (!crypto::randomBytes(*offer.key).ok()) return nullptr;
+        if (!crypto::randomBytes(*offer.key).ok()) return fail("internal", "no random numbers");
         offer.candidates = gatherCandidates(*socket, relay, 1500).all;
         Result<std::unique_ptr<connection::SessionConnection>> session = open(peer);
         if (!session.ok()) {
             remember = session.error().code != ErrorCode::Busy;
-            return nullptr;
+            return fail("helper_refused", "the helper request failed after " + elapsed() + " ms: " + session.error().message);
         }
         Reader reader{*session.value()};
-        if (!reader.waitOpen(kOpenMs, cancelled) || !sendMessage(*session.value(), offer)) return nullptr;
+        if (!reader.waitOpen(kOpenMs, cancelled))
+            return fail(cancelled() ? "cancelled" : "helper_not_opened", "the helper session did not open within " + std::to_string(kOpenMs) + " ms");
+        if (!sendMessage(*session.value(), offer)) return fail("helper_not_opened", "the offer could not be sent");
         const std::optional<Message> answer = reader.read(kAnswerMs, cancelled);
-        if (!answer || answer->type != "answer" || answer->candidates.empty()) return nullptr;
+        if (!answer) return fail(cancelled() ? "cancelled" : "no_answer", "no answer to the offer within " + std::to_string(kAnswerMs) + " ms");
+        if (answer->type != "answer") return fail("no_answer", "the other computer sent something else than an answer");
+        if (answer->candidates.empty()) return fail("no_address", "the other computer offered no address");
         transport::UdpLinkOptions options;
         options.socket = std::move(socket);
         options.candidates = answer->candidates;
@@ -180,19 +199,20 @@ std::unique_ptr<transport::UdpLink> DirectPaths::dial(const control::DeviceId& p
         options.initiator = true;
         options.drop_first_message = true;   // token nohy relay protejsek necte
         Result<std::unique_ptr<transport::UdpLink>> link = transport::createUdpLink(std::move(options));
-        if (!link.ok()) return nullptr;
+        if (!link.ok()) return fail("internal", "cannot start the direct link");
         const auto deadline = Clock::now() + std::chrono::milliseconds(kPathMs);
         while (!link.value()->ready() && !cancelled() && Clock::now() < deadline) {
-            if (link.value()->poll(50).kind == transport::LinkEvent::Kind::Closed) return nullptr;
+            if (link.value()->poll(50).kind == transport::LinkEvent::Kind::Closed) return fail("no_path", "the direct link closed while looking for a path");
         }
         session.value()->close();
-        return link.value()->ready() ? link.take() : nullptr;
+        if (link.value()->ready()) return link.take();
+        return fail(cancelled() ? "cancelled" : "no_path", "no probe was answered within " + std::to_string(kPathMs) + " ms");
     };
     std::unique_ptr<transport::UdpLink> link = attempt();
     const std::lock_guard<std::mutex> lock(mutex_);
     dialing_[peer] = false;
     if (link) failed_.erase(peer);
-    else if (remember) failed_[peer] = Clock::now();
+    else if (remember) failed_[peer] = {Clock::now(), failure.reason};
     return link;
 }
 
@@ -414,7 +434,12 @@ public:
 private:
     void choose(transport::Link* link) {
         chosen_ = link;
-        path_->set(link == relay_.get() ? std::string("relay") : link->description());
+        if (link == relay_.get()) {
+            if (direct_) path_->decide("relay", "relay_first", "the first data came over the relay, not the direct path");
+            else path_->decide("relay", "not_offered", "the caller offered no direct path, or it was not found in time");
+        } else {
+            path_->decide(link->description(), "", "");
+        }
         const std::lock_guard<std::mutex> lock(mutex_);
         if (chosen_ == relay_.get()) direct_.reset();
         else relay_.reset();
@@ -443,7 +468,7 @@ transport::LinkOpener DirectPaths::listen(transport::LinkOpener relay, const con
             if (std::unique_ptr<transport::UdpLink> direct = claim()) {
                 direct->setReceiving(true);
                 direct->dropNextMessage();   // tato relace posila jako prvni token nohy
-                path->set(direct->description());
+                path->decide(direct->description(), "", "");
                 opened = {};
                 opened.link = std::move(direct);
             }

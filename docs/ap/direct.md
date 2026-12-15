@@ -21,10 +21,12 @@ Strany se proto nemohou rozejít.
 2. Je-li `direct` = `auto`, aplikace není `direct` / `route` / `punch` a s B to nedávno neselhalo,
    otevře A přes relay krátkou relaci aplikace **`direct`** a pošle `offer{session_id, kandidáti,
    klíč 32 B}`. B odpoví `answer{kandidáti}`. Kandidáti: místní adresy a veřejná podle STUN
-   **vlastního relay**. Na odpověď A čeká nejvýš 3 s (stará verze pošle něco jiného nebo nic).
+   **vlastního relay**. Pomocná žádost a otevření relace `direct` mají po 8 s (dvě nohy přes relay
+   a handshake obalu, na vytížené lince vteřiny), na odpověď A čeká nejvýš 5 s (B před ní sbírá STUN
+   až 1,5 s; stará verze pošle něco jiného nebo nic).
 3. Obě strany zkoušejí cestu **přímo linkou** (datagramy se značkou, ne `APP1`): `probe` na všechny
    kandidáty, `probe_ack` zpět; A vybere první adresu s odpovědí a pošle `nominate`, B od té chvíle
-   posílá na adresu, odkud `nominate` přišlo, a odpoví `nominate_ack`. Limit 3 s.
+   posílá na adresu, odkud `nominate` přišlo, a odpoví `nominate_ack`. Limit 4 s.
 4. Uspěla-li linka, A jde s relací po ní a nohu relay neotvírá (první zpráva, token nohy, se
    zahodí). Jinak A otevře nohu relay jako dosud a selhání si 5 minut pamatuje.
 5. B otevře nohu relay jako dosud a k ní připojenou linku pro stejné `session_id`, je-li. Přijde-li
@@ -42,7 +44,12 @@ Přímý provoz relay **nevidí a nepočítá**; o relaci má jen založení (a 
 ## Přenos po UDP
 
 - Spolehlivost a pořadí: **KCP** (`3rd-party/kcp`, MIT, beze změn), proud bajtů, řízení zahlcení
-  zapnuté, okno 1024 segmentů, datagram i se značkou do 1200 B (pod MTU bez fragmentace).
+  zapnuté (práh pomalého startu nastavený na okno, výchozí 2 segmenty by okno nechal růst o segment za
+  RTT), okno 1024 segmentů, datagram i se značkou do 1200 B (pod MTU bez fragmentace).
+- Propustnost (test `throughput of the direct path ...` v `test_udp_link`, `session_connection: relace
+  nad primou linkou UDP`): na jednom počítači po loopbacku 8 MiB oběma směry jde asi 9 MiB/s linkou a
+  asi 7 MiB/s celou relací; limit je procesor, z velké části značka datagramu (HMAC-SHA-256 nad 1200 B
+  asi 15 µs, ~80 MiB/s, na straně odesílání i příjmu).
 - **Každý datagram nese značku:** `[HMAC-SHA-256 zkrácený na 16 B][typ 1 B][data]`; klíč pro každý
   směr zvlášť odvozený z klíče z `Offer` (ten znají jen dvě ověřená zařízení). Datagram s vadnou
   značkou se **zahodí bez odpovědi**. KCP tedy zpracuje jen pakety protějšku.
@@ -66,6 +73,17 @@ otevře znovu; selhání se pamatuje, takže půjde přes relay. Plynulé přepn
 `Session::path()` = `direct` (s adresou) nebo `relay`. Program a stránka to u spojení ukazují.
 Nastavení `direct` = `auto` | `off`.
 
+Když data jdou přes relay, řekne proč `Session::pathReason()` (kód) a `pathDetail()` (krátká anglická
+věta s čísly), v JSON relace `path_reason` a `path_detail`; stejné dvojice jsou v události logu
+`direct_path_not_used` (a `direct_path_used` při přímé cestě). Kódy (výčet `direct_reason`):
+`off` (nastavení), `not_eligible` (pomocné relace `direct` / `route` / `punch`; do logu nejde),
+`recent_failure` (nedávný neúspěch s tímto zařízením, píše, za kolik vteřin se zkusí znovu), `busy`
+(jiný pokus běží), `helper_refused` (pomocná žádost nedostala odpověď nebo byla odmítnuta),
+`helper_not_opened`, `no_answer` (nabídka bez odpovědi), `no_address` (odpověď bez adresy), `no_path`
+(žádný průzkum nedostal odpověď), `internal`, `cancelled`; u volaného `not_offered` (volající přímou
+cestu nenabídl nebo se nenašla včas) a `relay_first` (první data přišla po relay, i když linka byla
+připravena). Volaný se cestu dozví až s prvními bajty, do té doby je důvod prázdný.
+
 ## Rizika
 
 - Protějšek (vlastní zařízení, třeba napadené) může v kandidátech uvést cizí adresu: pošle se na ni
@@ -73,8 +91,9 @@ Nastavení `direct` = `auto` | `off`.
 - Kandidáti prozrazují místní adresy; jdou jen vlastním zařízením, šifrovaně.
 - Útočník na cestě může datagramy zahazovat nebo zdržovat → výpadek; číst ani měnit je nemůže.
 - KCP zpracovává data ověřeného protějšku; zkoušet se bude i na vadné vstupy.
-- Navázání trvá déle (relace `direct` + STUN + zkoušení); neúspěch řádově 5 s, jednou za 5 minut
-  na zařízení a běžící program.
+- Navázání trvá déle (relace `direct` + STUN + zkoušení); neúspěch řádově 5 až 20 s, jednou za
+  5 minut na zařízení a běžící program. Jeden neúspěch (třeba zpomalená linka při pomocné relaci)
+  tedy pošle dalších 5 minut spojení přes relay; `recent_failure` v `path_reason` to říká.
 
 ## Zkoušky
 

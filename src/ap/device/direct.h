@@ -30,21 +30,58 @@ namespace ithaca::ap::device {
 
 inline constexpr const char* kDirectApplication = "direct";
 
-// Po ktere ceste relace skutecne jde; pise vlakno linky, cte aplikace.
+// Po ktere ceste relace skutecne jde a proc ne po prime; pise vlakno linky (nebo volajici), cte aplikace.
+// Rozhodnuti padne jednou (decide); `report` se zavola jednou, bez zamku, a patri do logu.
 class SessionPath {
 public:
+    using Report = std::function<void(const std::string& path, const std::string& reason, const std::string& detail)>;
+
+    explicit SessionPath(Report report = {}) : report_(std::move(report)) {}
+
+    // Cesta bez rozhodnuti o prime ceste (stara volani): jen text.
     void set(std::string text) {
         const std::lock_guard<std::mutex> lock(mutex_);
         text_ = std::move(text);
+    }
+    // Rozhodnuti: `path` ("relay" nebo "direct <adresa>"), a kdyz relace nejde primo, `reason` (kod z vyctu
+    // direct_reason katalogu logu) a `detail` (kratka anglicka veta). Prvni rozhodnuti plati.
+    void decide(std::string path, std::string reason, std::string detail) {
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            if (decided_) return;
+            decided_ = true;
+            text_ = path;
+            reason_ = reason;
+            detail_ = detail;
+        }
+        if (report_) report_(path, reason, detail);
     }
     std::string get() const {
         const std::lock_guard<std::mutex> lock(mutex_);
         return text_;
     }
+    std::string reason() const {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return reason_;
+    }
+    std::string detail() const {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return detail_;
+    }
 
 private:
     mutable std::mutex mutex_;
     std::string        text_ = "relay";
+    std::string        reason_;   // prazdne = jde primo, nebo se jeste nerozhodlo
+    std::string        detail_;
+    bool               decided_ = false;
+    Report             report_;
+};
+
+// Proc se prima cesta nenasla (volajici).
+struct DirectFailure {
+    std::string reason;   // kod z vyctu direct_reason
+    std::string detail;   // kratka anglicka veta s cisly
 };
 
 class DirectPaths : public std::enable_shared_from_this<DirectPaths> {
@@ -54,9 +91,10 @@ public:
 
     ~DirectPaths();
 
-    // Volajici: nalezena linka pro relaci `session_id`, nebo nullptr (pak relay). Blokuje nekolik sekund.
+    // Volajici: nalezena linka pro relaci `session_id`, nebo nullptr (pak relay a `failure` rika proc).
+    // Blokuje nekolik sekund.
     std::unique_ptr<transport::UdpLink> dial(const control::DeviceId& peer, const control::Id16& session_id,
-                                             const std::string& relay, const OpenSession& open);
+                                             const std::string& relay, const OpenSession& open, DirectFailure& failure);
     // Volany: obslouzi prijatou relaci `direct` ve vlastnim vlakne. `enabled` = false ji jen zavre.
     void answer(std::shared_ptr<connection::ControlConnection> control, control::IncomingSessionReceived request,
                 std::string relay, bool enabled);
@@ -92,7 +130,11 @@ private:
 
     std::mutex                                        mutex_;      // vse niz
     std::map<Key, std::shared_ptr<Prepared>>          prepared_;
-    std::map<control::DeviceId, std::chrono::steady_clock::time_point> failed_;
+    struct Failed {
+        std::chrono::steady_clock::time_point when;
+        std::string                           reason;
+    };
+    std::map<control::DeviceId, Failed>               failed_;
     std::map<control::DeviceId, bool>                 dialing_;
     std::list<std::unique_ptr<Worker>>                workers_;
     std::atomic<bool>                                 stopping_{false};

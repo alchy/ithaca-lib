@@ -925,6 +925,7 @@ def log_samples(w):
         "channel": 0, "channel_type": "session", "exit_status": 0, "attempts_left": 2, "value": "512",
         "bytes_to_target": 18250, "bytes_to_caller": 921334, "target_realm": "firma", "clean": True,
         "by_peer": False, "messages_sent": 3, "messages_received": 2, "quarantined": False,
+        "address": "direct 192.0.2.7:50028", "detail": "no probe was answered within 4000 ms",
     }
 
 
@@ -944,7 +945,7 @@ LOG_ENUM_SAMPLES = {
     ("control_disconnected", "reason"): "network", ("disconnect", "reason"): "peer",
     ("leg_closed", "reason"): "local", ("session_close", "reason"): "local",
     ("control_connect_failed", "reason"): "tcp", ("leg_connect_failed", "reason"): "tcp",
-    ("e2e_closed", "reason"): "peer",
+    ("e2e_closed", "reason"): "peer", ("direct_path_not_used", "reason"): "no_path",
     ("device_list_refused", "reason"): "older", ("register", "step"): "confirm", ("device_add", "step"): "confirm",
 }
 

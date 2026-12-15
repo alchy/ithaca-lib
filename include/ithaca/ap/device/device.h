@@ -220,6 +220,8 @@ struct SessionInfo {
     uint64_t          bytes_sent = 0;
     uint64_t          bytes_received = 0;
     std::string       path = "relay";   // "relay" | "direct <adresa>:<port>"
+    std::string       path_reason;      // kdyz path = relay: kod duvodu (viz Session::pathReason), jinak prazdne
+    std::string       path_detail;      // kratka anglicka veta k duvodu
 };
 
 // Bajty prenesene s jednim zarizenim ve vsech relacich od otevreni Device (i uz skoncenych).
@@ -268,6 +270,13 @@ public:
     connection::SessionConnection::State state() const;
     // Cesta dat: "relay" nebo "direct <adresa>:<port>" (plati po otevreni relace).
     std::string path() const;
+    // Proc relace nejde primo (jen kdyz path() = "relay" a uz se rozhodlo): kod z vyctu direct_reason
+    // katalogu logu - off, not_eligible, recent_failure, busy, helper_refused, helper_not_opened,
+    // no_answer, no_address, no_path, internal, cancelled, not_offered (volany: volajici primou cestu
+    // nenabidl), relay_first (volany: prvni data prisla po relay). Prazdne = jde primo nebo se
+    // nerozhodlo (volany se dozvi cestu s prvnim bajtem). pathDetail() = kratka anglicka veta s cisly.
+    std::string pathReason() const;
+    std::string pathDetail() const;
     // Radne zavreni. Opakovane volani nic nedela.
     void     close();
 

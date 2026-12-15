@@ -20,6 +20,10 @@ ENUMS = {
         "local", "peer", "network", "keepalive_timeout", "bye_shutdown", "bye_replaced", "bye_revoked",
         "bye_invalid", "bye_expired", "decrypt_failed", "protocol_error", "token_invalid", "pair_timeout",
     ],
+    "direct_reason": [
+        "off", "not_eligible", "recent_failure", "busy", "helper_refused", "helper_not_opened", "no_answer",
+        "no_address", "no_path", "internal", "cancelled", "not_offered", "relay_first",
+    ],
     "handshake_role": ["init", "resp"],
     "handshake_failure": [
         "message_length", "decrypt_failed", "auth_frame_invalid", "peer_is_self", "peer_mismatch",
@@ -78,6 +82,11 @@ SECTIONS = [
         ("leg_connect_failed", "WARNING", "ap.transport",
          SESSION + [("leg_node", "text"), ("reason", "enum:connect_failure")], "nohu se nepodařilo otevřít"),
         ("leg_closed", "INFO", "ap.transport", SESSION + [("reason", "enum:close_reason")], "noha skončila"),
+        ("direct_path_used", "INFO", "ap.transport", SESSION + [("address", "text")],
+         "relace jde přímou cestou (`address` = `direct <adresa>:<port>` protějšku)"),
+        ("direct_path_not_used", "INFO", "ap.transport",
+         SESSION + [("reason", "enum:direct_reason"), ("detail", "text")],
+         "relace jde přes relay a `reason` říká proč: `off` (přímá cesta vypnutá), `recent_failure` (nedávný neúspěch s tímto zařízením), `busy` (jiný pokus běží), `helper_refused` / `helper_not_opened` (pomocná relace `direct` se neotevřela), `no_answer` / `no_address` (protějšek neodpověděl nebo nenabídl adresu), `no_path` (žádný průzkum nedostal odpověď), `internal`, `cancelled`; u volaného `not_offered` (volající přímou cestu nenabídl) a `relay_first` (první data přišla po relay); `detail` = krátká anglická věta s čísly"),
     ]),
     ("Obaly (L2)", "Klient. `role` je role v handshaku ap obalu (`init` = volající).", [
         ("relay_handshake_started", "INFO", "ap.secure", [("service_key_fingerprint", "fingerprint")],

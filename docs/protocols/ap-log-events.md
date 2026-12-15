@@ -102,6 +102,8 @@ Klient. `attempt` počítá pokusy od posledního úspěšného spojení (od 1).
 | `leg_connected` | INFO | `ap.transport` | `session_id` id16, `leg_node` text | noha je otevřená a `session_token` odeslán |
 | `leg_connect_failed` | WARNING | `ap.transport` | `session_id` id16, `leg_node` text, `reason` výčet connect_failure | nohu se nepodařilo otevřít |
 | `leg_closed` | INFO | `ap.transport` | `session_id` id16, `reason` výčet close_reason | noha skončila |
+| `direct_path_used` | INFO | `ap.transport` | `session_id` id16, `address` text | relace jde přímou cestou (`address` = `direct <adresa>:<port>` protějšku) |
+| `direct_path_not_used` | INFO | `ap.transport` | `session_id` id16, `reason` výčet direct_reason, `detail` text | relace jde přes relay a `reason` říká proč: `off` (přímá cesta vypnutá), `recent_failure` (nedávný neúspěch s tímto zařízením), `busy` (jiný pokus běží), `helper_refused` / `helper_not_opened` (pomocná relace `direct` se neotevřela), `no_answer` / `no_address` (protějšek neodpověděl nebo nenabídl adresu), `no_path` (žádný průzkum nedostal odpověď), `internal`, `cancelled`; u volaného `not_offered` (volající přímou cestu nenabídl) a `relay_first` (první data přišla po relay); `detail` = krátká anglická věta s čísly |
 
 ### Obaly (L2)
 
@@ -246,6 +248,7 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | outcome | `ok` · `email_failed` · `version_incompatible` · `realm_unknown` · `realm_full` · `realm_locked` · `bad_code` · `throttled` · `expired` · `peer_offline` · `already_resolved` · `stale_list` · `not_allowed` · `invalid` · `unknown_type` · `unavailable` |
 | connect_failure | `dns` · `tcp` · `tls` · `certificate` · `websocket` · `timeout` · `proxy` |
 | close_reason | `local` · `peer` · `network` · `keepalive_timeout` · `bye_shutdown` · `bye_replaced` · `bye_revoked` · `bye_invalid` · `bye_expired` · `decrypt_failed` · `protocol_error` · `token_invalid` · `pair_timeout` |
+| direct_reason | `off` · `not_eligible` · `recent_failure` · `busy` · `helper_refused` · `helper_not_opened` · `no_answer` · `no_address` · `no_path` · `internal` · `cancelled` · `not_offered` · `relay_first` |
 | handshake_role | `init` · `resp` |
 | handshake_failure | `message_length` · `decrypt_failed` · `auth_frame_invalid` · `peer_is_self` · `peer_mismatch` · `signature_invalid` · `version_mismatch` · `peer_unknown` · `list_fork` · `list_rejected` · `list_state_invalid` · `closed` · `timeout` |
 | device_class | `computer` · `phone` |

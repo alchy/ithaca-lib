@@ -192,6 +192,8 @@ Json sessionInfoJson(const device::Session& session) {
             {"application", session.application()},
             {"incoming", session.incoming()},
             {"path", session.path()},
+            {"path_reason", session.pathReason()},
+            {"path_detail", session.pathDetail()},
             {"state", c_api::sessionStateName(state.session)},
             {"bytes_sent", state.bytes_sent},
             {"bytes_received", state.bytes_received},
@@ -479,6 +481,8 @@ int32_t ap_device_sessions(const ap_device* device, ap_buffer* out_json) {
                                 {"application", info.application},
                                 {"incoming", info.incoming},
                                 {"path", info.path},
+                                {"path_reason", info.path_reason},
+                                {"path_detail", info.path_detail},
                                 {"opened_at_ms", info.opened_at_ms},
                                 {"bytes_sent", info.bytes_sent},
                                 {"bytes_received", info.bytes_received}});

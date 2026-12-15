@@ -86,8 +86,12 @@ PunchReport punchDevice(Device& device, const control::DeviceId& peer) {
         return report;
     }
     const std::unique_ptr<Session> session = opened.take();
-    if (!session->waitOpen(kOpenMs).ok() || !sendFrame(*session, encode(offer)).ok()) {
-        report.error = "the other computer did not answer";
+    const Status opened_session = session->waitOpen(kOpenMs);
+    if (!opened_session.ok() || !sendFrame(*session, encode(offer)).ok()) {
+        // Druha strana test potvrzuje rucne; pri vyprseni limitu je to nejspis cekajici dialog.
+        report.error = opened_session.code == ErrorCode::Timeout
+                           ? "the other computer did not accept the test connection within 20 s (a confirmation may be waiting there)"
+                           : "the other computer did not answer";
         session->close();
         return report;
     }
