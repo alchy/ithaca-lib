@@ -6,79 +6,79 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["<b>fake_hooks.h</b><br/>FakeParamSet<br/>SetCall<br/>add()<br/>setDefault()<br/>setHasEnable()<br/>info()<br/>indexOf()<br/>get()<br/>… +21"]:::c69
-        n_include_ithaca_testkit_fake_renderer_h["<b>fake_renderer.h</b><br/>FakeRenderer<br/>count()<br/>updateTexture()<br/>updateTextureRegion()<br/>destroyTexture()<br/>createMesh()<br/>updateMeshPositions()<br/>destroyMesh()<br/>… +12"]:::c69
-        n_include_ithaca_testkit_golden_h["<b>golden.h</b><br/>GoldenResult<br/>goldenUpdateRequested()<br/>splitLines()<br/>compareGolden()<br/>in()"]:::c69
-        n_include_ithaca_testkit_probe_canvas_h["<b>probe_canvas.h</b><br/>ProbeCanvas<br/>setSink()<br/>reset()<br/>tap()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>… +28"]:::c69
-        n_include_ithaca_testkit_recording_ui_h["<b>recording_ui.h</b><br/>RecordingUi<br/>beginFrame()<br/>endFrame()<br/>transcript()<br/>boxOf()<br/>canvasOf()<br/>tap()<br/>pressKey()<br/>… +93"]:::c69
-        n_include_ithaca_testkit_step_conformance_h["<b>step_conformance.h</b><br/>StepFixture<br/>jobs()<br/>watcher()<br/>context()"]:::c69
-        n_include_ithaca_testkit_transcript_h["<b>transcript.h</b><br/>inkName()<br/>fontName()<br/>num()<br/>quote()<br/>paintText()<br/>fontText()<br/>utf8Length()<br/>fakeLineHeight()<br/>… +1"]:::c69
-        n_tests_support_doctest_main_cpp["<b>doctest_main.cpp</b>"]:::c69
+        n_include_ithaca_testkit_fake_hooks_h["<b>fake_hooks.h</b><br/>FakeParamSet<br/>SetCall<br/>add()<br/>setDefault()<br/>setHasEnable()<br/>info()<br/>indexOf()<br/>get()<br/>… +21"]:::c63
+        n_include_ithaca_testkit_fake_renderer_h["<b>fake_renderer.h</b><br/>FakeRenderer<br/>count()<br/>updateTexture()<br/>updateTextureRegion()<br/>destroyTexture()<br/>createMesh()<br/>updateMeshPositions()<br/>destroyMesh()<br/>… +12"]:::c63
+        n_include_ithaca_testkit_golden_h["<b>golden.h</b><br/>GoldenResult<br/>goldenUpdateRequested()<br/>splitLines()<br/>compareGolden()<br/>in()"]:::c63
+        n_include_ithaca_testkit_probe_canvas_h["<b>probe_canvas.h</b><br/>ProbeCanvas<br/>setSink()<br/>reset()<br/>tap()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>… +28"]:::c63
+        n_include_ithaca_testkit_recording_ui_h["<b>recording_ui.h</b><br/>RecordingUi<br/>beginFrame()<br/>endFrame()<br/>transcript()<br/>boxOf()<br/>canvasOf()<br/>tap()<br/>pressKey()<br/>… +93"]:::c63
+        n_include_ithaca_testkit_step_conformance_h["<b>step_conformance.h</b><br/>StepFixture<br/>jobs()<br/>watcher()<br/>context()"]:::c63
+        n_include_ithaca_testkit_transcript_h["<b>transcript.h</b><br/>inkName()<br/>fontName()<br/>num()<br/>quote()<br/>paintText()<br/>fontText()<br/>utf8Length()<br/>fakeLineHeight()<br/>… +1"]:::c63
+        n_tests_support_doctest_main_cpp["<b>doctest_main.cpp</b>"]:::c63
     end
     subgraph n_sg_artifact["artifact"]
-        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c29
-        n_include_ithaca_artifact_watcher_h["watcher.h"]:::c29
+        n_include_ithaca_artifact_artifact_h["artifact.h"]:::c25
+        n_include_ithaca_artifact_watcher_h["watcher.h"]:::c25
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c38
+        n_include_ithaca_core_result_h["result.h"]:::c34
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c44
-        n_tests_gui_test_images_cpp["test_images.cpp"]:::c44
-        n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c44
-        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c44
+        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c40
+        n_tests_gui_test_images_cpp["test_images.cpp"]:::c40
+        n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c40
+        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c40
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_command_h["command.h"]:::c45
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c45
-        n_include_ithaca_hooks_params_h["params.h"]:::c45
-        n_include_ithaca_hooks_service_h["service.h"]:::c45
-        n_include_ithaca_hooks_state_h["state.h"]:::c45
+        n_include_ithaca_hooks_command_h["command.h"]:::c41
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c41
+        n_include_ithaca_hooks_params_h["params.h"]:::c41
+        n_include_ithaca_hooks_service_h["service.h"]:::c41
+        n_include_ithaca_hooks_state_h["state.h"]:::c41
     end
     subgraph n_sg_hooks_tests["hooks-tests"]
-        n_tests_hooks_example_hooks_cpp["example_hooks.cpp"]:::c46
-        n_tests_hooks_test_jobs_cpp["test_jobs.cpp"]:::c46
-        n_tests_hooks_test_params_cpp["test_params.cpp"]:::c46
-        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c46
+        n_tests_hooks_example_hooks_cpp["example_hooks.cpp"]:::c42
+        n_tests_hooks_test_jobs_cpp["test_jobs.cpp"]:::c42
+        n_tests_hooks_test_params_cpp["test_params.cpp"]:::c42
+        n_tests_hooks_test_service_state_cpp["test_service_state.cpp"]:::c42
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c47
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c43
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c66
+        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c60
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c67
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c61
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c70
-        n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c70
-        n_tests_testkit_test_golden_cpp["test_golden.cpp"]:::c70
-        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c70
+        n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c64
+        n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c64
+        n_tests_testkit_test_golden_cpp["test_golden.cpp"]:::c64
+        n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c64
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_i18n_h["i18n.h"]:::c74
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c68
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c76
-        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c76
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c76
-        n_include_ithaca_view_style_h["style.h"]:::c76
-        n_include_ithaca_view_ui_h["ui.h"]:::c76
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c70
+        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c70
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c70
+        n_include_ithaca_view_style_h["style.h"]:::c70
+        n_include_ithaca_view_ui_h["ui.h"]:::c70
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_example_view_cpp["example_view.cpp"]:::c77
-        n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c77
-        n_tests_view_test_music_widgets_cpp["test_music_widgets.cpp"]:::c77
-        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c77
+        n_tests_view_example_view_cpp["example_view.cpp"]:::c71
+        n_tests_view_test_canvas_cpp["test_canvas.cpp"]:::c71
+        n_tests_view_test_music_widgets_cpp["test_music_widgets.cpp"]:::c71
+        n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c71
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_registry_h["registry.h"]:::c82
-        n_include_ithaca_workflow_state_h["state.h"]:::c82
-        n_include_ithaca_workflow_step_h["step.h"]:::c82
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c76
+        n_include_ithaca_workflow_state_h["state.h"]:::c76
+        n_include_ithaca_workflow_step_h["step.h"]:::c76
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c83
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c77
     end
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_core_result_h
     n_include_ithaca_testkit_fake_hooks_h --> n_include_ithaca_hooks_command_h
@@ -208,12 +208,6 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
-    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
-    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
-    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
-    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
-    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

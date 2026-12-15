@@ -45,7 +45,7 @@ Komponenta nic neví o TLS, WebSocketu ani o protokolu apssh; TLS je v [`crypto`
 | `TcpSocket::send` / `receive` | neblokující; `IoStatus::Ok` (přeneseno aspoň 1 B), `WouldBlock`, `Closed` (protějšek zavřel svůj směr), `Failed` |
 | `TcpSocket::wait(want_read, want_write, timeout_ms, waker)` | čeká na čtení, zápis, budík nebo čas |
 | `TcpSocket::shutdownSend`, `close`, `peerAddress` | zavření odchozího směru (FIN), zavření, adresa protějšku pro log |
-| `TcpSocket::pair()` | dva navzájem spojené neblokující sokety v jednom procesu (most pro knihovnu, která chce popisovač soketu – libssh v [`apssh_ssh`](apssh_ssh.md)). Linux a macOS: `socketpair(AF_UNIX)`; Windows: spojení přes `127.0.0.1` na port od systému, naslouchání se hned zavře a ověří se, že přijatý soket je druhý konec našeho spojení |
+| `TcpSocket::pair()` | dva navzájem spojené neblokující sokety v jednom procesu (most pro knihovnu, která chce popisovač soketu – např. libssh v aplikaci apssh). Linux a macOS: `socketpair(AF_UNIX)`; Windows: spojení přes `127.0.0.1` na port od systému, naslouchání se hned zavře a ověří se, že přijatý soket je druhý konec našeho spojení |
 | `TcpSocket::release()` | vzdá se popisovače a vrátí ho (soket ho už nezavře – vlastníkem je volající) |
 | `Waker` | budík: `wake()` z libovolného vlákna, `wait(timeout_ms)`, `reset()` |
 | `TcpListener::listen(address, port)` / `accept(timeout_ms, waker)` | naslouchání na číselné adrese; port 0 vybere systém (`port()`) |

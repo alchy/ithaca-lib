@@ -23,11 +23,10 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 **1.3.0** přibyla **fasáda** ([`apssh_device`](apssh_device.md)): zařízení s profilem na disku
 (`apssh_device_*`) a jeho relace (`apssh_device_session_*`) – to je rozhraní pro aplikace; vše
 ostatní zůstává pro relay, testy a nástroje. Verze 1.3.0 jen přidává, nic nemění.
-Od verze **1.4.0** přibyl **vzdálený přístup** ([`apssh_access`](apssh_access.md)): příkaz na jiném
-zařízení účtu (`apssh_device_exec`) a služba cíle (`apssh_access_service_*`) – SSH uvnitř relace
-mezi zařízeními. Verze 1.4.0 jen přidává. Knihovna sestavená bez SSH
-(`ITHACA_LIB_WITH_APSSH_SSH=OFF`, výchozí – tak ji staví relay) má všechny funkce také, jen vracejí
-`APSSH_UNSUPPORTED` a `apssh_access_available()` vrací 0.
+Verze **1.4.0** přidala funkce vzdáleného přístupu (`apssh_access_*`, `apssh_device_exec`,
+`apssh_device_end_access`); ty dnes nejsou v této hlavičce ani ve sdílené knihovně knihovny –
+deklaruje je aplikace apssh (nadřazený repozitář, `apssh/include/apssh/apssh_access_c.h`) a jsou jen
+v její sdílené knihovně `apssh`, postavené jako rozšíření níže. Číslo verze se tím nezměnilo.
 Verze **1.5.0** měla chat mezi zařízeními účtu (`apssh_chat_*`); ve verzi **2.0.0** se chat
 přestěhoval do samostatné aplikace **apchat** (vlastní sdílená knihovna `apchat`, postavená nad
 objektovou knihovnou C API `ithaca::apssh_c` a hlavičkou `apssh_c_extension.h`), takže `apssh_chat_*`
@@ -39,9 +38,7 @@ aspoň svou verzí (Python `apssh` to kontroluje). Z 1.5.0 zůstává: událost 
 
 **Rozšíření v jiné sdílené knihovně** (`include/ithaca/apssh/apssh_c_extension.h`): aplikace přeloží
 zdroje C API (cíl `ithaca::apssh_c`, objektová knihovna) spolu se svými funkcemi do vlastní sdílené
-knihovny (objekty `ithaca_apssh_c` a `ithaca_apssh_c_no_access` – v té jsou `apssh_access_*` jen
-jako `APSSH_UNSUPPORTED`, takže se nepřilinkuje nic z SSH; sdílená knihovna `apssh` bere
-`ithaca_apssh_c_access`). Ta exportuje všechna `apssh_*` i funkce aplikace; rozšíření dostane `Device` za
+knihovny (objekty `ithaca_apssh_c`; nic z SSH). Ta exportuje všechna `apssh_*` i funkce aplikace; rozšíření dostane `Device` za
 `apssh_device*` (`deviceOf`), chyby a buffery stejné jako `apssh_*` (`guardedCall`, `giveJson`, …) a
 vazbu `linkOf`: zavislý objekt se v ní zaregistruje a `apssh_device_free` ho zavře dřív, než zařízení
 zanikne.
@@ -72,7 +69,7 @@ zanikne.
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí.
 
-## Funkce (184)
+## Funkce (172)
 
 | Skupina | Funkce |
 |---|---|
@@ -94,8 +91,6 @@ zanikne.
 
 | **fasáda – zařízení (1.3.0)** | `apssh_device_open`, `apssh_device_free`, `apssh_device_status`, `apssh_device_set_setting`, `apssh_device_connect`, `apssh_device_wait_connected`, `apssh_device_disconnect`, `apssh_device_reconnect_now`, `apssh_device_wait_events`, `apssh_device_register_account`, `apssh_device_complete_registration`, `apssh_device_cancel_registration`, `apssh_device_request_device_add`, `apssh_device_confirm_device_add`, `apssh_device_confirm_pairing_code`, `apssh_device_discard_device_add`, `apssh_device_pending_requests`, `apssh_device_approve_device_add`, `apssh_device_reject_device_add`, `apssh_device_devices`, `apssh_device_rename`, `apssh_device_revoke`, `apssh_device_reset_account`, `apssh_device_forget_service_key`, `apssh_device_connect_to`, `apssh_device_accept_incoming`, `apssh_device_reject_incoming`, `apssh_device_pending_incoming`, `apssh_device_sessions` |
 | **fasáda – relace (1.3.0)** | `apssh_device_session_free`, `apssh_device_session_wait_open`, `apssh_device_session_send`, `apssh_device_session_receive`, `apssh_device_session_state`, `apssh_device_session_close` |
-| **vzdálený přístup – cíl (1.4.0)** | `apssh_access_available`, `apssh_access_service_open`, `apssh_access_service_open_for_tests` (jen testy), `apssh_access_service_free`, `apssh_access_service_info`, `apssh_access_service_set_allow_exec`, `apssh_access_service_accept`, `apssh_access_service_grants`, `apssh_access_service_revoke`, `apssh_access_service_revoke_all` |
-| **vzdálený přístup – volající (1.4.0)** | `apssh_device_exec`, `apssh_device_end_access` |
 
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 
@@ -110,42 +105,6 @@ kódy k zobrazení mají navíc text ve skupinách pod klíčem `<jméno>_displa
 knihovna je nikam nezapisuje. `apssh_device_session_receive` vrací zvlášť JSON
 `{"closed","clean","reason","failure"}` a zvlášť data. Objekty fasády smí volat víc vláken;
 `*_free` ne během jiného volání nad stejným objektem.
-
-### Vzdálený přístup
-
-Cíl: `apssh_access_service_open(device, options_json)` s `{"allow_exec", "failure_delay_ms",
-"max_failures", "block_seconds", "max_connections"}` (vše volitelné; **`allow_exec` je výchozí
-`false`** – cíl pak každý příkaz odmítne). U události `incoming_session` s `"application":"apssh"`
-aplikace zavolá `apssh_access_service_accept(service, session_id)`; relaci pak obslouží vlákno
-služby. `apssh_access_service_info` → `{"account","host_key_fingerprint","allow_exec","verifier",
-"verifier_available","verifier_test_only","connections"}`, `apssh_access_service_grants` →
-`[{"device_id","granted_at_ms"}]`. Službu uvolni dřív než zařízení.
-
-Volající: `apssh_device_exec(device, device_id, request_json, input, password, …)` s
-`{"command", "timeout_ms", "connect_timeout_ms", "max_output_bytes"}` blokuje do konce příkazu
-a vrací zvlášť JSON
-`{"exit_status","exit_signal","used_password","host_key_fingerprint","output_truncated"}`
-(`exit_status` je `null`, když cíl kód neposlal), zvlášť bajty stdout a stderr. Výstup se drží
-v paměti jen do meze `max_output_bytes` (stdout a stderr dohromady; výchozí 16 MiB, `0` = bez
-meze): co se nevejde, se zahodí, `output_truncated` je `true`, příkaz doběhne a jeho kód platí.
-
-**Heslo** jde jen parametrem `password` (ukazatel + délka, smí být NULL) – nikdy v JSON. Použije se
-jen když ho cíl chce, a jen jednou: jedno volání = nejvýš jeden pokus. Knihovna ho drží v paměti,
-kterou po použití nuluje, a nikam ho nepíše. Aplikace volá nejdřív bez hesla; chybu
-`VERIFICATION_FAILED` s textem končícím `password_required` bere jako pokyn zeptat se uživatele.
-
-| Kód | Konec textu `apssh_last_error` | Význam |
-|---|---|---|
-| `APSSH_UNSUPPORTED` | `policy_denied` | cíl vzdálené příkazy nepovoluje |
-| `APSSH_UNSUPPORTED` | `verifier_unavailable` | cíl heslo neumí ověřit |
-| `APSSH_VERIFICATION_FAILED` | `password_required` | cíl chce heslo a žádné nebylo předáno |
-| `APSSH_VERIFICATION_FAILED` | `bad_password` | heslo cíl odmítl (třetí špatné = blokace) |
-| `APSSH_VERIFICATION_FAILED` | `host_key_mismatch` | SSH se prokázalo jiným klíčem než ověřená relace |
-| `APSSH_BUSY` | `blocked:<sekund>` | příliš mnoho špatných hesel |
-
-`apssh_access_service_open_for_tests` je **jen pro testy**: heslo neověřuje operační systém, přijme
-se přesně předané testovací heslo (služba hlásí `"verifier_test_only": true`). Žádný program ji
-nevolá; existuje, aby testy nikdy nepotřebovaly skutečné heslo účtu.
 
 ## Tvary JSON
 
@@ -256,11 +215,6 @@ uložit a předat `apssh_client_accept_peer_device_list`.
 - Uvnitř: `core`, `log`, [`crypto`](crypto.md), [`net`](net.md), `apssh_codec`, `apssh_events`,
   `apssh_secure`, `apssh_identity`, `apssh_control`, `apssh_transport`, `apssh_connection`,
   nlohmann/json, mbedTLS – vše přilinkované staticky a **neexportované**.
-- S `ITHACA_LIB_WITH_APSSH_SSH=ON` navíc `apssh_access`, `apssh_ssh`, `osauth` a **libssh**
-  (LGPL-2.1) – také staticky a neexportované; knihovna `apssh` zůstává jediný soubor. Kdo ji
-  takto šíří, přikládá text licence libssh a odkaz na zdroje, viz
-  [third_party](third_party.md#libssh). Systém: Windows `advapi32`, `secur32`, `iphlpapi`; Linux
-  `libpam` (je-li při sestavení).
 - Systémové knihovny: Windows `bcrypt`, `crypt32`, `ws2_32`; macOS `Security.framework`,
   `CoreFoundation`; Linux jen libc a vlákna.
 - Připojení z CMake: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_shared)`,
@@ -309,8 +263,8 @@ apssh_server_free(connection);
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_c_api` | proti sdílené knihovně: hlavička jde přeložit čistým C (`header_check.c`), verze, jména chyb, NULL argumenty, chyba nechá text a žádný objekt, funkce vzdáleného přístupu (NULL → `INVALID_ARGUMENT`, bez SSH v sestavení `UNSUPPORTED`), chat (id konverzací a rámce proti vektorům, nadbytečný klíč, služba nad profilem: zapnutí, nastavení, předání událostí), handshake a `hello` mezi oběma automaty, fronty logu a čas záznamu z volání, `offer_notification`, `pending_id`, důvod `protocol`, chyby založení relace; funkce nad sítí: NULL a špatné argumenty, volba vypínající ověření certifikátu se odmítne, spojení na zavřený port (události, log, stav, operace s `APSSH_IO`), zavření a uvolnění |
-| `test_apssh_python` | vzdálený přístup celý (viz [`apssh_access`](apssh_access.md#testy)); celé rozhraní přes Python: seznam funkcí hlavičky = funkce v knihovně = funkce použité balíčkem; na Linuxu a macOS i to, že knihovna neexportuje nic dalšího (`nm`); toky proti vektorům – viz [`apssh_python`](apssh_python.md) |
+| `test_apssh_c_api` | proti sdílené knihovně: hlavička jde přeložit čistým C (`header_check.c`), verze, jména chyb, NULL argumenty, chyba nechá text a žádný objekt, chat (id konverzací a rámce proti vektorům, nadbytečný klíč, služba nad profilem: zapnutí, nastavení, předání událostí), handshake a `hello` mezi oběma automaty, fronty logu a čas záznamu z volání, `offer_notification`, `pending_id`, důvod `protocol`, chyby založení relace; funkce nad sítí: NULL a špatné argumenty, volba vypínající ověření certifikátu se odmítne, spojení na zavřený port (události, log, stav, operace s `APSSH_IO`), zavření a uvolnění |
+| `test_apssh_python` | celé rozhraní přes Python: seznam funkcí hlavičky = funkce v knihovně = funkce použité balíčkem; na Linuxu a macOS i to, že knihovna neexportuje nic dalšího (`nm`); toky proti vektorům – viz [`apssh_python`](apssh_python.md) |
 
 ## Hooky
 
@@ -318,7 +272,7 @@ apssh_server_free(connection);
 
 ## Co zatím chybí
 
-- Shell s terminálem a přenos souborů nad SSH (dnes jen `exec`). Cesta přes HTTP proxy a přímá cesta
+- Cesta přes HTTP proxy a přímá cesta
   ([`apssh_transport`](apssh_transport.md#co-zatím-chybí)).
 - Skutečný čip (TPM, Secure Enclave): klíče zařízení jsou zatím softwarové (v profilu v souboru
   jen pro uživatele). Místní IPC ke službě na pozadí.

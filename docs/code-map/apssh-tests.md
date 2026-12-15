@@ -10,18 +10,18 @@ flowchart LR
         n_tests_fixtures_apssh_tls_make_test_certificates_sh["<b>make_test_certificates.sh</b><br/>new_key()<br/>new_root()<br/>new_leaf()"]:::c2
     end
     subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c6
+        n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c40
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c40
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c36
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c36
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c47
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c47
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c43
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c43
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c49
+        n_include_ithaca_log_log_h["log.h"]:::c45
     end
     n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_apssh_codec_text_h
     n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_crypto_secret_bytes_h
@@ -108,12 +108,6 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
-    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
-    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
-    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
-    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
-    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

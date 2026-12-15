@@ -6,104 +6,96 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_audio_thread_h["<b>audio_thread.h</b><br/>AudioThreadSetup<br/>setupAudioThreadOnce()"]:::c74
-        n_include_ithaca_util_config_dir_h["<b>config_dir.h</b><br/>ConfigDirCandidates<br/>defaultConfigDirCandidates()<br/>ConfigDirScope<br/>ConfigDir<br/>resolveConfigDir()<br/>isValidAppId()<br/>AppDirs<br/>appDirs()<br/>… +2"]:::c74
-        n_include_ithaca_util_crash_handler_h["<b>crash_handler.h</b><br/>Options<br/>PreviousRun<br/>install()<br/>markCleanExit()<br/>writeTestReport()"]:::c74
-        n_include_ithaca_util_crc32_h["<b>crc32.h</b><br/>crc32Update()"]:::c74
-        n_include_ithaca_util_denormals_h["<b>denormals.h</b><br/>enableFlushDenormals()<br/>volatile()"]:::c74
-        n_include_ithaca_util_i18n_h["<b>i18n.h</b><br/>setLang()<br/>lang()<br/>langKey()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>addScoped()<br/>tr()<br/>… +3"]:::c74
-        n_include_ithaca_util_iso_time_h["<b>iso_time.h</b><br/>nowMicros()<br/>microsToIso()<br/>nowIso()"]:::c74
-        n_include_ithaca_util_parallel_h["<b>parallel.h</b><br/>parallelFor()<br/>loaderWorkers()<br/>std::clamp()"]:::c74
-        n_include_ithaca_util_rt_priority_h["<b>rt_priority.h</b><br/>RtAudioStatus<br/>RtAudioParams<br/>enableRealtimeAudio()<br/>disableRealtimeAudio()"]:::c74
-        n_include_ithaca_util_sysinfo_h["<b>sysinfo.h</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c74
-        n_include_ithaca_util_utf8_path_h["<b>utf8_path.h</b><br/>u8path()<br/>std::filesystem::path()<br/>u8str()<br/>std::string()<br/>processIsUtf8()"]:::c74
-        n_src_util_audio_thread_cpp["<b>audio_thread.cpp</b><br/>setupAudioThreadOnce()"]:::c74
-        n_src_util_config_dir_cpp["<b>config_dir.cpp</b><br/>envValue()<br/>joinPath()<br/>u8str()<br/>tryDirectory()<br/>checkSuffix()<br/>checkDirs()<br/>defaultConfigDirCandidates()<br/>resolveConfigDir()<br/>… +4"]:::c74
-        n_src_util_crash_handler_cpp["<b>crash_handler.cpp</b><br/>Out<br/>ok()<br/>write()<br/>printf()<br/>close()<br/>makeReportBaseName()<br/>openOut()<br/>writeStack()<br/>… +14"]:::c74
-        n_src_util_crc32_cpp["<b>crc32.cpp</b><br/>tables()<br/>readLe32()<br/>crc32Update()"]:::c74
-        n_src_util_i18n_cpp["<b>i18n.cpp</b><br/>storage()<br/>commonMap()<br/>scopedMap()<br/>keepText()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>key()<br/>… +3"]:::c74
-        n_src_util_iso_time_cpp["<b>iso_time.cpp</b><br/>nowMicros()<br/>daysToCivil()<br/>microsToIso()<br/>std::string()"]:::c74
-        n_src_util_rt_priority_cpp["<b>rt_priority.cpp</b><br/>enableRealtimeAudio()<br/>disableRealtimeAudio()"]:::c74
-        n_src_util_sysinfo_cpp["<b>sysinfo.cpp</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c74
-        n_src_util_utf8_path_cpp["<b>utf8_path.cpp</b><br/>processIsUtf8()"]:::c74
+        n_include_ithaca_util_audio_thread_h["<b>audio_thread.h</b><br/>AudioThreadSetup<br/>setupAudioThreadOnce()"]:::c68
+        n_include_ithaca_util_config_dir_h["<b>config_dir.h</b><br/>ConfigDirCandidates<br/>defaultConfigDirCandidates()<br/>ConfigDirScope<br/>ConfigDir<br/>resolveConfigDir()<br/>isValidAppId()<br/>AppDirs<br/>appDirs()<br/>… +2"]:::c68
+        n_include_ithaca_util_crash_handler_h["<b>crash_handler.h</b><br/>Options<br/>PreviousRun<br/>install()<br/>markCleanExit()<br/>writeTestReport()"]:::c68
+        n_include_ithaca_util_crc32_h["<b>crc32.h</b><br/>crc32Update()"]:::c68
+        n_include_ithaca_util_denormals_h["<b>denormals.h</b><br/>enableFlushDenormals()<br/>volatile()"]:::c68
+        n_include_ithaca_util_i18n_h["<b>i18n.h</b><br/>setLang()<br/>lang()<br/>langKey()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>addScoped()<br/>tr()<br/>… +3"]:::c68
+        n_include_ithaca_util_iso_time_h["<b>iso_time.h</b><br/>nowMicros()<br/>microsToIso()<br/>nowIso()"]:::c68
+        n_include_ithaca_util_parallel_h["<b>parallel.h</b><br/>parallelFor()<br/>loaderWorkers()<br/>std::clamp()"]:::c68
+        n_include_ithaca_util_rt_priority_h["<b>rt_priority.h</b><br/>RtAudioStatus<br/>RtAudioParams<br/>enableRealtimeAudio()<br/>disableRealtimeAudio()"]:::c68
+        n_include_ithaca_util_sysinfo_h["<b>sysinfo.h</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c68
+        n_include_ithaca_util_utf8_path_h["<b>utf8_path.h</b><br/>u8path()<br/>std::filesystem::path()<br/>u8str()<br/>std::string()<br/>processIsUtf8()"]:::c68
+        n_src_util_audio_thread_cpp["<b>audio_thread.cpp</b><br/>setupAudioThreadOnce()"]:::c68
+        n_src_util_config_dir_cpp["<b>config_dir.cpp</b><br/>envValue()<br/>joinPath()<br/>u8str()<br/>tryDirectory()<br/>checkSuffix()<br/>checkDirs()<br/>defaultConfigDirCandidates()<br/>resolveConfigDir()<br/>… +4"]:::c68
+        n_src_util_crash_handler_cpp["<b>crash_handler.cpp</b><br/>Out<br/>ok()<br/>write()<br/>printf()<br/>close()<br/>makeReportBaseName()<br/>openOut()<br/>writeStack()<br/>… +14"]:::c68
+        n_src_util_crc32_cpp["<b>crc32.cpp</b><br/>tables()<br/>readLe32()<br/>crc32Update()"]:::c68
+        n_src_util_i18n_cpp["<b>i18n.cpp</b><br/>storage()<br/>commonMap()<br/>scopedMap()<br/>keepText()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>key()<br/>… +3"]:::c68
+        n_src_util_iso_time_cpp["<b>iso_time.cpp</b><br/>nowMicros()<br/>daysToCivil()<br/>microsToIso()<br/>std::string()"]:::c68
+        n_src_util_rt_priority_cpp["<b>rt_priority.cpp</b><br/>enableRealtimeAudio()<br/>disableRealtimeAudio()"]:::c68
+        n_src_util_sysinfo_cpp["<b>sysinfo.cpp</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c68
+        n_src_util_utf8_path_cpp["<b>utf8_path.cpp</b><br/>processIsUtf8()"]:::c68
     end
-    subgraph n_sg_apssh_access["apssh_access"]
-        n_src_apssh_access_remote_access_cpp["remote_access.cpp"]:::c3
+    subgraph n_sg_apssh_local_web["apssh_local_web"]
+        n_src_apssh_local_ui_local_ui_cpp["local_ui.cpp"]:::c18
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c21
-    end
-    subgraph n_sg_apssh_ssh["apssh_ssh"]
-        n_src_apssh_ssh_command_runner_cpp["command_runner.cpp"]:::c25
+        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c19
     end
     subgraph n_sg_artifact["artifact"]
-        n_src_artifact_artifact_cpp["artifact.cpp"]:::c29
+        n_src_artifact_artifact_cpp["artifact.cpp"]:::c25
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c38
-    end
-    subgraph n_sg_examples["examples"]
-        n_examples_apssh_main_cpp["main.cpp"]:::c42
+        n_include_ithaca_core_result_h["result.h"]:::c34
     end
     subgraph n_sg_gui["gui"]
-        n_src_gui_app_host_cpp["app_host.cpp"]:::c43
-        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c43
-        n_src_gui_imgui_ui_h["imgui_ui.h"]:::c43
-        n_src_gui_imgui_ui_more_cpp["imgui_ui_more.cpp"]:::c43
-        n_src_gui_imgui_ui_util_h["imgui_ui_util.h"]:::c43
-        n_src_gui_texts_cpp["texts.cpp"]:::c43
+        n_src_gui_app_host_cpp["app_host.cpp"]:::c39
+        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c39
+        n_src_gui_imgui_ui_h["imgui_ui.h"]:::c39
+        n_src_gui_imgui_ui_more_cpp["imgui_ui_more.cpp"]:::c39
+        n_src_gui_imgui_ui_util_h["imgui_ui_util.h"]:::c39
+        n_src_gui_texts_cpp["texts.cpp"]:::c39
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c44
+        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c40
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_prefs_h["prefs.h"]:::c47
-        n_src_io_file_handle_cpp["file_handle.cpp"]:::c47
-        n_src_io_file_writer_cpp["file_writer.cpp"]:::c47
-        n_src_io_hash_cpp["hash.cpp"]:::c47
-        n_src_io_native_vfs_cpp["native_vfs.cpp"]:::c47
-        n_src_io_private_file_cpp["private_file.cpp"]:::c47
+        n_include_ithaca_io_prefs_h["prefs.h"]:::c43
+        n_src_io_file_handle_cpp["file_handle.cpp"]:::c43
+        n_src_io_file_writer_cpp["file_writer.cpp"]:::c43
+        n_src_io_hash_cpp["hash.cpp"]:::c43
+        n_src_io_native_vfs_cpp["native_vfs.cpp"]:::c43
+        n_src_io_private_file_cpp["private_file.cpp"]:::c43
     end
     subgraph n_sg_io_tests["io-tests"]
-        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c48
-        n_tests_io_test_prefs_cpp["test_prefs.cpp"]:::c48
+        n_tests_io_example_settings_cpp["example_settings.cpp"]:::c44
+        n_tests_io_test_prefs_cpp["test_prefs.cpp"]:::c44
     end
     subgraph n_sg_log["log"]
-        n_src_log_app_log_cpp["app_log.cpp"]:::c49
-        n_src_log_audio_thread_log_cpp["audio_thread_log.cpp"]:::c49
-        n_src_log_log_cpp["log.cpp"]:::c49
+        n_src_log_app_log_cpp["app_log.cpp"]:::c45
+        n_src_log_audio_thread_log_cpp["audio_thread_log.cpp"]:::c45
+        n_src_log_log_cpp["log.cpp"]:::c45
     end
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c50
-        n_tests_log_test_crash_report_cpp["test_crash_report.cpp"]:::c50
-        n_tests_log_test_log_file_cpp["test_log_file.cpp"]:::c50
+        n_tests_log_crash_child_cpp["crash_child.cpp"]:::c46
+        n_tests_log_test_crash_report_cpp["test_crash_report.cpp"]:::c46
+        n_tests_log_test_log_file_cpp["test_log_file.cpp"]:::c46
     end
     subgraph n_sg_process["process"]
-        n_src_process_process_common_cpp["process_common.cpp"]:::c62
+        n_src_process_process_common_cpp["process_common.cpp"]:::c56
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c69
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c63
     end
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["example_util.cpp"]:::c75
-        n_tests_util_test_config_dir_cpp["test_config_dir.cpp"]:::c75
-        n_tests_util_test_crash_handler_cpp["test_crash_handler.cpp"]:::c75
-        n_tests_util_test_crc32_cpp["test_crc32.cpp"]:::c75
-        n_tests_util_test_i18n_cpp["test_i18n.cpp"]:::c75
-        n_tests_util_test_system_cpp["test_system.cpp"]:::c75
-        n_tests_util_test_utf8_path_cpp["test_utf8_path.cpp"]:::c75
+        n_tests_util_example_util_cpp["example_util.cpp"]:::c69
+        n_tests_util_test_config_dir_cpp["test_config_dir.cpp"]:::c69
+        n_tests_util_test_crash_handler_cpp["test_crash_handler.cpp"]:::c69
+        n_tests_util_test_crc32_cpp["test_crc32.cpp"]:::c69
+        n_tests_util_test_i18n_cpp["test_i18n.cpp"]:::c69
+        n_tests_util_test_system_cpp["test_system.cpp"]:::c69
+        n_tests_util_test_utf8_path_cpp["test_utf8_path.cpp"]:::c69
     end
-    n_examples_apssh_main_cpp --> n_include_ithaca_util_i18n_h
     n_include_ithaca_io_prefs_h --> n_include_ithaca_util_config_dir_h
     n_include_ithaca_testkit_recording_ui_h --> n_include_ithaca_util_i18n_h
     n_include_ithaca_util_audio_thread_h --> n_include_ithaca_util_rt_priority_h
     n_include_ithaca_util_config_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_crash_handler_h --> n_include_ithaca_core_result_h
-    n_src_apssh_access_remote_access_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_apssh_local_ui_local_ui_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_config_dir_h
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_crc32_h
     n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_utf8_path_h
-    n_src_apssh_ssh_command_runner_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_util_crc32_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_util_iso_time_h
     n_src_gui_app_host_cpp --> n_include_ithaca_util_config_dir_h
@@ -239,12 +231,6 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
-    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
-    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
-    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
-    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
-    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -6,27 +6,27 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_profile_tests["apssh_profile-tests"]
-        n_tests_apssh_profile_test_profile_cpp["<b>test_profile.cpp</b><br/>openProfile()<br/>openError()<br/>writeText()<br/>file()<br/>readJson()<br/>TestAccount<br/>TestAccount()<br/>renamed()<br/>… +4"]:::c22
+        n_tests_apssh_profile_test_profile_cpp["<b>test_profile.cpp</b><br/>openProfile()<br/>openError()<br/>writeText()<br/>file()<br/>readJson()<br/>TestAccount<br/>TestAccount()<br/>renamed()<br/>… +4"]:::c20
     end
     subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c16
+        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c15
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c21
+        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c19
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c23
-        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c23
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c23
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c21
+        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c21
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c21
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c40
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c36
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c47
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c47
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c47
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c47
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c43
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c43
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c43
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c43
     end
     n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_apssh_identity_device_list_h
     n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_apssh_profile_profile_h
@@ -117,12 +117,6 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
-    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
-    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
-    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
-    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
-    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

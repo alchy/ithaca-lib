@@ -6,29 +6,29 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_testkit_tests["testkit-tests"]
-        n_tests_testkit_example_testkit_cpp["<b>example_testkit.cpp</b><br/>RenameProject<br/>drawRenamePage()<br/>runRenameTest()"]:::c70
-        n_tests_testkit_test_fake_renderer_cpp["<b>test_fake_renderer.cpp</b><br/>solid()"]:::c70
-        n_tests_testkit_test_golden_cpp["<b>test_golden.cpp</b><br/>tempDir()<br/>readFile()<br/>in()"]:::c70
-        n_tests_testkit_test_recording_ui_cpp["<b>test_recording_ui.cpp</b><br/>hasLine()"]:::c70
+        n_tests_testkit_example_testkit_cpp["<b>example_testkit.cpp</b><br/>RenameProject<br/>drawRenamePage()<br/>runRenameTest()"]:::c64
+        n_tests_testkit_test_fake_renderer_cpp["<b>test_fake_renderer.cpp</b><br/>solid()"]:::c64
+        n_tests_testkit_test_golden_cpp["<b>test_golden.cpp</b><br/>tempDir()<br/>readFile()<br/>in()"]:::c64
+        n_tests_testkit_test_recording_ui_cpp["<b>test_recording_ui.cpp</b><br/>hasLine()"]:::c64
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_command_h["command.h"]:::c45
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c45
+        n_include_ithaca_hooks_command_h["command.h"]:::c41
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c41
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c47
+        n_include_ithaca_io_image_h["image.h"]:::c43
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c66
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c60
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c69
-        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c69
-        n_include_ithaca_testkit_golden_h["golden.h"]:::c69
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c69
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c63
+        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c63
+        n_include_ithaca_testkit_golden_h["golden.h"]:::c63
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c63
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_ui_h["ui.h"]:::c76
+        n_include_ithaca_view_ui_h["ui.h"]:::c70
     end
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_hooks_command_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_testkit_fake_hooks_h
@@ -121,12 +121,6 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
-    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
-    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
-    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
-    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
-    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

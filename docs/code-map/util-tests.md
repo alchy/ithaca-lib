@@ -6,30 +6,30 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_util_tests["util-tests"]
-        n_tests_util_example_util_cpp["<b>example_util.cpp</b><br/>startApplication()<br/>file()<br/>ithaca::okStatus()<br/>temp()"]:::c75
-        n_tests_util_test_config_dir_cpp["<b>test_config_dir.cpp</b><br/>blockedPath()<br/>readFile()<br/>file()<br/>writeFile()<br/>endsWith()<br/>entryCount()<br/>temp()<br/>by_parameter()<br/>… +1"]:::c75
-        n_tests_util_test_crash_handler_cpp["<b>test_crash_handler.cpp</b><br/>fakeBlackBox()<br/>readFile()<br/>file()<br/>countFiles()<br/>options()<br/>dir()"]:::c75
-        n_tests_util_test_crc32_cpp["<b>test_crc32.cpp</b><br/>referenceCrc32()<br/>data()"]:::c75
-        n_tests_util_test_i18n_cpp["<b>test_i18n.cpp</b><br/>sampler()"]:::c75
-        n_tests_util_test_system_cpp["<b>test_system.cpp</b><br/>hits()"]:::c75
-        n_tests_util_test_utf8_path_cpp["<b>test_utf8_path.cpp</b><br/>temp()<br/>in()"]:::c75
-        n_tests_util_util_test_dir_h["<b>util_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c75
+        n_tests_util_example_util_cpp["<b>example_util.cpp</b><br/>startApplication()<br/>file()<br/>ithaca::okStatus()<br/>temp()"]:::c69
+        n_tests_util_test_config_dir_cpp["<b>test_config_dir.cpp</b><br/>blockedPath()<br/>readFile()<br/>file()<br/>writeFile()<br/>endsWith()<br/>entryCount()<br/>temp()<br/>by_parameter()<br/>… +1"]:::c69
+        n_tests_util_test_crash_handler_cpp["<b>test_crash_handler.cpp</b><br/>fakeBlackBox()<br/>readFile()<br/>file()<br/>countFiles()<br/>options()<br/>dir()"]:::c69
+        n_tests_util_test_crc32_cpp["<b>test_crc32.cpp</b><br/>referenceCrc32()<br/>data()"]:::c69
+        n_tests_util_test_i18n_cpp["<b>test_i18n.cpp</b><br/>sampler()"]:::c69
+        n_tests_util_test_system_cpp["<b>test_system.cpp</b><br/>hits()"]:::c69
+        n_tests_util_test_utf8_path_cpp["<b>test_utf8_path.cpp</b><br/>temp()<br/>in()"]:::c69
+        n_tests_util_util_test_dir_h["<b>util_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c69
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c38
+        n_include_ithaca_core_result_h["result.h"]:::c34
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c74
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c74
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c74
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c74
-        n_include_ithaca_util_denormals_h["denormals.h"]:::c74
-        n_include_ithaca_util_i18n_h["i18n.h"]:::c74
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c74
-        n_include_ithaca_util_parallel_h["parallel.h"]:::c74
-        n_include_ithaca_util_rt_priority_h["rt_priority.h"]:::c74
-        n_include_ithaca_util_sysinfo_h["sysinfo.h"]:::c74
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c74
+        n_include_ithaca_util_audio_thread_h["audio_thread.h"]:::c68
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c68
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c68
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c68
+        n_include_ithaca_util_denormals_h["denormals.h"]:::c68
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c68
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c68
+        n_include_ithaca_util_parallel_h["parallel.h"]:::c68
+        n_include_ithaca_util_rt_priority_h["rt_priority.h"]:::c68
+        n_include_ithaca_util_sysinfo_h["sysinfo.h"]:::c68
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c68
     end
     n_tests_util_example_util_cpp --> n_include_ithaca_core_result_h
     n_tests_util_example_util_cpp --> n_include_ithaca_util_config_dir_h
@@ -130,12 +130,6 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
-    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
-    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
-    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
-    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
-    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

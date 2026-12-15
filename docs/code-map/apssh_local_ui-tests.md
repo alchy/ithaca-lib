@@ -6,28 +6,18 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_local_ui_tests["apssh_local_ui-tests"]
-        n_tests_apssh_local_ui_test_http_server_cpp["<b>test_http_server.cpp</b><br/>Client<br/>Client()<br/>send()<br/>read()<br/>closedByPeer()<br/>startServer()<br/>echoPath()<br/>Case<br/>… +7"]:::c19
-        n_tests_apssh_local_ui_test_local_ui_cpp["<b>test_local_ui.cpp</b><br/>Fixture<br/>setHeader()<br/>hasError()<br/>html()<br/>EchoBackend<br/>action()"]:::c19
-    end
-    subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["device.h"]:::c12
-    end
-    subgraph n_sg_apssh_local_ui["apssh_local_ui"]
-        n_include_ithaca_apssh_local_ui_apssh_page_h["apssh_page.h"]:::c18
-        n_include_ithaca_apssh_local_ui_local_service_h["local_service.h"]:::c18
+        n_tests_apssh_local_ui_test_http_server_cpp["<b>test_http_server.cpp</b><br/>Client<br/>Client()<br/>send()<br/>read()<br/>closedByPeer()<br/>startServer()<br/>echoPath()<br/>Case<br/>… +7"]:::c17
+        n_tests_apssh_local_ui_test_local_ui_cpp["<b>test_local_ui.cpp</b><br/>hasError()<br/>EchoBackend<br/>action()<br/>ThrowingBackend<br/>in()<br/>page()"]:::c17
     end
     subgraph n_sg_apssh_local_web["apssh_local_web"]
-        n_include_ithaca_apssh_local_ui_http_server_h["http_server.h"]:::c20
-        n_include_ithaca_apssh_local_ui_local_ui_h["local_ui.h"]:::c20
+        n_include_ithaca_apssh_local_ui_http_server_h["http_server.h"]:::c18
+        n_include_ithaca_apssh_local_ui_local_ui_h["local_ui.h"]:::c18
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c55
+        n_include_ithaca_net_socket_h["socket.h"]:::c51
     end
     n_tests_apssh_local_ui_test_http_server_cpp --> n_include_ithaca_apssh_local_ui_http_server_h
     n_tests_apssh_local_ui_test_http_server_cpp --> n_include_ithaca_net_socket_h
-    n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_device_device_h
-    n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_local_ui_apssh_page_h
-    n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_local_ui_local_service_h
     n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_local_ui_local_ui_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -108,16 +98,10 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
-    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
-    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
-    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
-    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
-    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/apssh/local_ui/test_http_server.cpp` | Test serveru HTTP mistniho rozhrani: rozbor pozadavku po bajtech a jeho meze, spatne pozadavky, keep-alive, proud udalosti, pomaly klient neblokuje ostatni a mez soubeznych spojeni. | apssh_local_web, net | – | `Client`, `Client()`, `send()`, `read()`, `closedByPeer()`, `startServer()`, `echoPath()`, `Case`, `client()`, `slow()`, `quick()`, `second()`, `third()`, `fourth()`, `reader()` |
-| `tests/apssh/local_ui/test_local_ui.cpp` | Test rozhrani `apssh gui` bez relay: ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, metody, typ obsahu), hlavicky bezpecnosti, vlozena stranka, snimek a kontrola vstupu akci sluzby. | apssh_local_web, apssh_local_ui, apssh_device | – | `Fixture`, `setHeader()`, `hasError()`, `html()`, `EchoBackend`, `action()` |
+| `tests/apssh/local_ui/test_local_ui.cpp` | Test mistniho weboveho rozhrani bez sluzby aplikace: bearer token, vlastni sluzba a stranka jine aplikace s ochranou pozadavku, vyjimka sluzby (500) a spoustec prohlizece. | apssh_local_web | – | `hasError()`, `EchoBackend`, `action()`, `ThrowingBackend`, `in()`, `page()` |

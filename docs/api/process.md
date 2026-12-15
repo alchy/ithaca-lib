@@ -77,7 +77,7 @@ nejpozději po 50 ms. `ProcessExit` říká kód (u zabití signálem `128 + sig
 `pumpBytes(sink, timeout_ms)` dělá totéž jako `pump`, ale výstup předá jako **surové bajty**
 (`IByteSink::onStdoutBytes` / `onStderrBytes`): nic se nedělí na řádky, konce řádků se nemění a do
 souboru logu se nezapisuje. Je pro binární výstup a pro vzdálený `exec`
-([`apssh_ssh`](apssh_ssh.md)). Jeden proces se obsluhuje buď přes `pump` / `wait`, nebo přes
+(SSH aplikace apssh). Jeden proces se obsluhuje buď přes `pump` / `wait`, nebo přes
 `pumpBytes` – nemíchat. `write(bajty)` pošle na vstup procesu bajty tak, jak jsou (`writeLine` přidá
 `\n`).
 

@@ -85,36 +85,9 @@ data, info = session.receive(1000)                       # info.closed, info.cle
 | `Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None)` (poslední: aplikace, které zařízení s rolí `client` přijme, např. `["chat"]` v apchat) | `status`, `set_setting`, `connect`, `wait_connected`, `disconnect`, `reconnect_now`, `wait_events` (+ `wait_events_async`), `register_account`, `complete_registration`, `cancel_registration`, `request_device_add`, `confirm_device_add`, `confirm_pairing_code`, `discard_device_add`, `pending_requests`, `approve_device_add`, `reject_device_add`, `devices`, `rename`, `revoke`, `reset_account`, `forget_service_key`, `connect_to` (+ `connect_to_async`), `accept_incoming`, `reject_incoming`, `pending_incoming`, `sessions`, `free` |
 | `Session` | `wait_open`, `send`, `receive` → `(data, info)`, `state`, `close`, `free` (+ `wait_open_async`, `send_async`, `receive_async`) |
 
-| `Device` – příkaz jinde | `exec(device_id, command, password=None, input=b"", timeout_ms=0, connect_timeout_ms=30000, max_output_bytes=None)` → `Record` s `exit_status`, `exit_signal`, `stdout`, `stderr`, `used_password`, `host_key_fingerprint`, `output_truncated` (výstup se drží v paměti do meze `max_output_bytes`, výchozí 16 MiB, `0` = bez meze; zbytek se zahodí); `exec_async`; `end_access(device_id)` |
-| `AccessService` (cíl) | `AccessService(device, allow_exec=False, **options)`, `info`, `set_allow_exec`, `accept(session_id)`, `grants`, `revoke(device_id)`, `revoke_all`, `free`; **jen testy:** `AccessService.for_tests(device, test_password, …)` |
-| `access_available()` | `True` = knihovna je sestavená s SSH |
 
-### Příkaz na jiném zařízení
-
-```python
-import apssh
-
-# Cíl (výchozí je zakázáno - allow_exec=True je vědomé rozhodnutí uživatele cíle):
-service = apssh.AccessService(device, allow_exec=True)
-for event in device.wait_events(1000):
-    if event.event == "incoming_session" and event.application == "apssh":
-        service.accept(event.session_id)
-
-# Volající: nejdřív bez hesla; cíl ho chce jen poprvé.
-try:
-    done = device.exec(target_id, "hostname")
-except apssh.VerificationFailedError as error:
-    if error.detail != "password_required":
-        raise
-    done = device.exec(target_id, "hostname", password=ask_user())    # heslo účtu na cíli
-print(done.exit_status, done.stdout.decode())
-```
-
-Důvod chyby je v `error.detail`: `policy_denied`, `verifier_unavailable` (`ApsshError`, `.name ==
-"Unsupported"`), `password_required`, `bad_password`, `host_key_mismatch`
-(`VerificationFailedError`), `blocked:<sekund>` (`.name == "Busy"`). Heslo nikam neukládej ani
-neloguj; knihovna ho drží jen po dobu volání (řetězec Pythonu ovšem vynulovat nejde – ber ho přímo
-ze vstupu a nedrž ho v proměnné déle, než je nutné).
+Příkaz na jiném zařízení (`Device.exec`, `AccessService`) dává balíček `apssh_app` aplikace apssh
+(nadřazený repozitář, `apssh/python/apssh_app`), který tento balíček rozšiřuje.
 
 Události a pole stavu jsou v tabulkách stránky [`apssh_device`](apssh_device.md) (jména jsou
 stejná; id a kódy jsou `bytes`, text ke čtení pod `<jméno>_display`). Chyby jsou výjimky
@@ -355,8 +328,7 @@ Test CTest **`test_apssh_python`** (`python/tests/apssh_api/`, unittest):
 | `test_flows.py` | **všech 11 toků** `control-flows.json` (registrace, reset, vypršení, zrušení, mez, přidání schválené / odmítnuté / vypršelé, dva počítače a `stale_list`, spojení, `pending` po výpadku): `ControlClient` proti `ControlServer` v paměti s malým relay v Pythonu (`flow_relay.py`); bajty každé zprávy a log zařízení i relay se rovnají vektoru; operace neskončí bez výsledku relay; čas záznamu logu, `offer_notification`, `discard_device_add(now_ms)`, důvod `protocol` |
 | `test_session.py` | celý řetěz registrace dvou zařízení → přidání druhého → `connect` → `incoming_session` → dvě `DeviceSession` přes hloupou rouru → 1 MiB každým směrem → řádné zavření; novější seznam v obalu; zařízení mimo seznam, změněný a přehraný bajt, špatný token, časová mez, utnutí |
 | `test_network.py` | **nad skutečnou sítí na `127.0.0.1`** (TLS + WebSocket proti `tests/apssh/transport/tls_test_server.py` ve vlákně testu, za ním `apssh.server.ControlServer`): `compat` a jeho chyby, ověření certifikátu (jiné jméno, prošlý, úložiště systému testovací autoritu nezná, neexistující volba pro vypnutí), `Connection` – `hello`, registrace, stav, log, zavření; chyby konfigurace; nedostupný relay a okamžité zavření; `asyncio`; dvě zařízení: `connect` → `open_session` → data oběma směry → řádné zavření; kódy nohy `4001` a `4002`, vadný uzel nohy |
-| `test_device.py` (+ `device_relay.py`) | **fasáda `apssh.Device` a program `apssh`** nad skutečnou sítí na `127.0.0.1`: dva profily v dočasných složkách, registrace, přidání se schválením, nový start ze stavu na disku, relace 1 MiB oběma směry, přejmenování, odvolání, zámek profilu, změna klíče služby; program `apssh` jako podproces s kódy na standardním vstupu – viz [`apssh_device`](apssh_device.md#testy) |
-| `test_access.py` | **vzdálený přístup** nad skutečnou sítí na `127.0.0.1` (přeskočí se, když knihovna nemá SSH): heslo jen poprvé a pak povolení, špatné heslo, tři špatná hesla a blokace, která přežije restart služby, výchozí zákaz, zrušení povolení volajícím a odvolání cílem, log obou stran bez hesla a příkazu, program `apssh exec` (heslo rourou, návratový kód příkazu, 255 bez hesla) a `apssh listen` bez / s `--allow-exec`. Heslo ověřuje testovací ověřovač (`AccessService.for_tests`); proti ověřovači operačního systému se žádné heslo neposílá |
+| `test_device.py` (+ `device_relay.py`) | **fasáda `apssh.Device`** nad skutečnou sítí na `127.0.0.1`: dva profily v dočasných složkách, registrace, přidání se schválením, nový start ze stavu na disku, relace 1 MiB oběma směry, přejmenování, odvolání, zámek profilu, změna klíče služby; malý relay `device_relay.py` používají i testy aplikací – viz [`apssh_device`](apssh_device.md#testy) |
 | `test_api.py` | seznam funkcí `apssh_c.h` = funkce v knihovně = funkce, které balíček používá; všech 93 událostí logu a řádky relay proti `log-events.json`; chybějící textové pole; klíče, otisky, seznam zařízení, výjimky |
 
 Test spouští `python/tests/run_with_python.py`, který hledá interpret s balíčkem `cffi`
@@ -368,12 +340,8 @@ Ručně:
 
 ```sh
 PYTHONPATH=python APSSH_LIBRARY=<build>/apssh/<soubor knihovny> \
-  APSSH_PROGRAM=<build>/examples/apssh/apssh \
   python3 -m unittest discover -s python/tests/apssh_api -t python/tests/apssh_api
 ```
-
-`APSSH_PROGRAM` je cesta k přeloženému programu `apssh` (CTest ji nastavuje sám); bez ní test
-programu **selže**, nepřeskočí se.
 
 ## Co zatím chybí
 

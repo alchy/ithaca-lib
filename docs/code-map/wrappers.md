@@ -6,15 +6,15 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_wrappers["wrappers"]
-        n_ithaca_lib_run_ps1["<b>ithaca-lib-run.ps1</b>"]:::c84
-        n_ithaca_lib_run_sh["<b>ithaca-lib-run.sh</b><br/>install_hint()<br/>fail()<br/>stamp()<br/>check_tools()<br/>configure_if_needed()<br/>cmd_build()<br/>cmd_test()<br/>cmd_clean()"]:::c84
-        n_orchestrator_run_sh["<b>orchestrator-run.sh</b><br/>fail()<br/>stamp()<br/>running_pid()<br/>port_owner()<br/>running_port()<br/>prepare_env()<br/>choose_port()<br/>cmd_start()<br/>… +5"]:::c84
+        n_ithaca_lib_run_ps1["<b>ithaca-lib-run.ps1</b>"]:::c78
+        n_ithaca_lib_run_sh["<b>ithaca-lib-run.sh</b><br/>install_hint()<br/>fail()<br/>stamp()<br/>check_tools()<br/>configure_if_needed()<br/>cmd_build()<br/>cmd_test()<br/>cmd_clean()"]:::c78
+        n_orchestrator_run_sh["<b>orchestrator-run.sh</b><br/>fail()<br/>stamp()<br/>running_pid()<br/>port_owner()<br/>running_port()<br/>prepare_env()<br/>choose_port()<br/>cmd_start()<br/>… +5"]:::c78
     end
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_server_py["server.py"]:::c57
+        n_orchestrator_server_py["server.py"]:::c53
     end
     subgraph n_sg_tools["tools"]
-        n_tools_codemap_py["codemap.py"]:::c72
+        n_tools_codemap_py["codemap.py"]:::c66
     end
     n_orchestrator_run_sh --> n_orchestrator_server_py
     n_orchestrator_run_sh --> n_tools_codemap_py
@@ -97,12 +97,6 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
-    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
-    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
-    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
-    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
-    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

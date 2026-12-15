@@ -81,7 +81,7 @@ session.value()->close();
 | Skupina | Metody |
 |---|---|
 | otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook` |
-| stav | `status()` → `DeviceStatus`; `logger()` – logger událostí protokolu (`Options::logger` nebo vlastní logger profilu; `nullptr` = neloguje), aby vrstvy nad fasádou ([`apssh_access`](apssh_access.md)) psaly do stejného logu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`) |
+| stav | `status()` → `DeviceStatus`; `logger()` – logger událostí protokolu (`Options::logger` nebo vlastní logger profilu; `nullptr` = neloguje), aby vrstvy nad fasádou (v aplikaci, např. vzdálený přístup apssh) psaly do stejného logu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`) |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
@@ -177,116 +177,17 @@ najednou běžet nemohou (druhý dostane chybu `Busy`).
 
 ## Program `apssh`
 
-`examples/apssh` (cíl `apssh`, vzniká v `build*/examples/apssh/`): celý průběh proti skutečnému
-relay z příkazové řádky. Texty **anglicky, česky volbou** (viz Jazyk níže); kódy z telefonu a
-potvrzení **jen z klávesnice** (standardní vstup), nikdy z argumentů.
-
-```text
-apssh [--profile <složka>] [--relay <jméno[:port]>] [--realm <realm>] [--name <jméno>]
-      [--lang en|cs] [--timeout <s>] [--wait <s>] <příkaz> [argumenty]
-
-  status                          profil, účet, připnutý klíč služby a stav spojení
-  register <e-mail>               založí účet (první zařízení)
-  device-add <e-mail>             přidá toto zařízení k účtu
-  approve                         počká na žádost jiného zařízení a schválí ji / odmítne
-  devices                         zařízení účtu (ověřený seznam + stav od relay)
-  rename <zařízení> <jméno>       nové jméno zařízení
-  revoke <zařízení> [--yes]       odvolá zařízení z účtu
-  connect <zařízení> --size N | --send <soubor> | --echo
-  listen [--once] [--allow-exec]  přijímá relace a vrací data (echo); s --allow-exec i vzdálené příkazy
-  exec <zařízení> [--end-access] -- <příkaz>   vykoná příkaz na zařízení účtu
-  gui [--port N] [--no-browser] [--no-connect]   webové rozhraní na 127.0.0.1 (otevře prohlížeč)
-  reset-account [--yes]           smaže účet z profilu
-  forget-service-key              zapomene připnutý klíč služby
-```
-
-Výpis cizích jmen je bezpečný pro terminál. Chat je samostatná aplikace apchat (repo apssh, složka `apchat/`).
-
-`<zařízení>` je jméno ze seznamu nebo začátek `device_id` (aspoň 6 hex). `--relay`, `--realm` a
-`--name` se uloží do profilu, příště nejsou potřeba. `connect --size N` pošle N náhodných bajtů,
-čeká je zpět (druhá strana běží `listen`), porovná a vypíše čas a propustnost; `--send` pošle
-soubor, `--echo` řádky z klávesnice. Párovací kód a otisky se tisknou ve skupinách jako v okně.
-
-### Jazyk
-
-Jedno pravidlo pro program i rozhraní `gui`, platí první zadané:
-
-1. volba `--lang en|cs` (uloží se do profilu jako nastavení `language`, příště platí sama),
-2. proměnná prostředí `APSSH_LANGUAGE` (`en` / `cs`; přepisuje nastavení profilu jako každá
-   proměnná `APSSH_*`),
-3. nastavení profilu `language` (`Device::setSetting("language", ...)`, v rozhraní Nastavení),
-4. jinak **angličtina**.
-
-Mění se jen texty pro člověka. Návratové kódy, jména stavů (`registered`, `unregistered`) a JSON
-rozhraní zůstávají stejné. Potvrzení přijímá `y`, `yes`, `a` i `ano` v obou jazycích. Webová
-stránka má navíc vlastní volbu jazyka v prohlížeči (Nastavení → Jazyk), která má v tom prohlížeči
-přednost před profilem.
-
-### Webové rozhraní (`gui`)
-
-```text
-apssh [--profile <složka>] [--relay ...] [--name ...] [--lang en|cs] gui [--port N] [--no-browser] [--no-connect]
-```
-
-Spustí místní službu nad profilem (komponenta [`apssh_local_ui`](apssh_local_ui.md)), vypíše
-odkaz `http://127.0.0.1:<port>/#token=<token>` a otevře výchozí prohlížeč (Windows `ShellExecute`,
-Linux `xdg-open`, macOS `open`; s `--no-browser` ne). Stránka je **vložená v programu** – vedle
-programu není žádný soubor. Naslouchá **vždy jen na 127.0.0.1** (jiná adresa nejde zadat);
-`--port 0` (výchozí) vybere systém. `--no-connect` = po startu se k relay nepřipojí (připojí se
-tlačítkem). Konec **Ctrl+C** (i Ctrl+Break / SIGTERM): služba zavře relace, službu příkazů a
-profil, návratový kód 0. Druhý program nad stejným profilem skončí kódem 4.
-
-- Odkaz nese **token sezení** (32 náhodných bajtů) ve fragmentu `#token=` – prohlížeč ho serveru
-  neposílá; stránka ho dává do hlavičky `Authorization: Bearer`. Odkaz nesdílet.
-- Spouštění příkazů z mých zařízení na tomto počítači je po startu **vypnuté**; zapíná se
-  v rozhraní (jen v paměti, restart ho vypne). Hesla ověřuje operační systém.
-- `APSSH_TEST_ACCESS_PASSWORD` je **jen pro testy**: hesla příkazů pak ověřuje testovací ověřovač
-  knihovny (přijme přesně tuto hodnotu), ne systém. Program to vypíše jako varování a proměnnou
-  z prostředí procesu smaže (příkazy ji nezdědí).
-
-### Příkaz na jiném zařízení (`exec`)
-
-Jen v sestavení s `ITHACA_LIB_WITH_APSSH_SSH=ON` (jinak program vypíše, že SSH nemá).
-
-```text
-cíl:       apssh listen --allow-exec
-volající:  apssh exec PC-pracovna -- hostname
-```
-
-- **Cíl** musí běžet s `--allow-exec`; bez něj `listen` každý vzdálený příkaz odmítne (volající
-  uvidí „vzdálené příkazy nepovoluje“). Při startu vypíše účet, pod kterým se příkazy vykonají,
-  a otisk klíče hostitele SSH.
-- Příkaz (vše za `--`, slova spojená mezerou) vykoná shell účtu, pod kterým `listen` běží: Windows
-  PowerShell (`pwsh`, jinak `powershell.exe`), jinde shell účtu. Výstup příkazu jde na stdout a
-  stderr programu beze změny, **návratový kód programu je kód příkazu**; `255` = příkaz se
-  nevykonal (spojení, heslo, zákaz), `2` = špatné použití.
-- **Heslo:** při prvním příkazu chce cíl heslo účtu, pod kterým `listen` běží. Program se zeptá
-  na chybovém výstupu a čte z klávesnice **bez zobrazení** (není-li vstup klávesnice, vezme první
-  řádek standardního vstupu). Heslo nejde zadat argumentem ani proměnnou prostředí a nikam se
-  neukládá. Po správném hesle má toto zařízení na cíli povolení, dokud tam `listen` běží;
-  `--end-access` ho po příkazu zruší. Tři špatná hesla = 15 minut blokace.
-- Vlastní hlášky programu jdou u `exec` jen na chybový výstup.
-
-| Návratový kód | Význam |
-|---|---|
-| 0 | hotovo |
-| 1 | operace selhala (odmítnutí, špatný kód, nepotvrzeno) |
-| 2 | špatné použití |
-| 3 | spojení s relay se nepovedlo |
-| 4 | profil nejde otevřít nebo zapsat (i `Busy` – profil drží jiný proces) |
-| 5 | vypršel čas |
-
-Proměnná `APSSH_TEST_ROOT_FILE` (cesta k certifikátu) je **jen pro testy**: certifikát relay se
-ověřuje tímto kořenem místo úložiště systému a program to vypíše jako varování.
+Program nad fasádou (příkazová řádka, `apssh gui`, příkaz na jiném zařízení) je aplikace apssh
+nadřazeného repozitáře: `apssh/app/`, popis v `apssh/docs/program.md`.
 
 ## Testy
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_python` → `test_gui.py` | **dva programy `apssh gui`** proti stejnému relay, jen přes HTTP API: odkaz s tokenem, ochrana (401, 421, 403, 405, 413), proud událostí, zámek profilu (kód 4), registrace se špatným kódem, přidání se schválením, zkouška spojení přijatá i odmítnutá, příkaz s testovacím ověřovačem (zákaz → heslo chybí → špatné → správné → bez hesla → konec povolení), Ctrl+C = kód 0, tajemství nejsou v logu, výstupu ani odpovědích |
 | `test_apssh_device_device` | fasáda bez sítě: otevření, snímek stavu, nastavení, zámek profilu, operace bez spojení, log do souboru |
-| `test_apssh_python` → `test_device.py` | **celý průběh nad skutečným TLS a WebSocketem na `127.0.0.1`** proti malému relay (`device_relay.py`: automat `ControlServer` knihovny + úložiště v paměti): dva profily ve dvou složkách, registrace (i špatný kód), přidání se schválením a shodou párovacího kódu, **nový start objektů ze stavu na disku**, relace s 1 MiB oběma směry, přejmenování, odvolání a odmítnutí odvolaného, odmítnutá žádost, zámek profilu, změna klíče služby = chyba, tajemství nejsou v logu; **program `apssh` jako podproces** (kódy standardním vstupem): registrace, přidání + schválení, seznam, `listen` + `connect --size 1048576`, přejmenování, odvolání |
+| `test_apssh_python` → `test_device.py` | **celý průběh nad skutečným TLS a WebSocketem na `127.0.0.1`** proti malému relay (`device_relay.py`: automat `ControlServer` knihovny + úložiště v paměti): dva profily ve dvou složkách, registrace (i špatný kód), přidání se schválením a shodou párovacího kódu, **nový start objektů ze stavu na disku**, relace s 1 MiB oběma směry, přejmenování, odvolání a odmítnutí odvolaného, odmítnutá žádost, zámek profilu, změna klíče služby = chyba, tajemství nejsou v logu |
 
 Celý řetěz je v Pythonu záměrně: zkouší fasádu přes C API (stejná cesta jako relay a okno) a
 relay testu je tentýž automat, který běží v `apssh-relay`. Bez `cffi` se test viditelně přeskočí
-(kód 77), nikdy tiše.
+(kód 77), nikdy tiše. Program `apssh` nad fasádou (příkazová řádka, `apssh gui`, `exec`) a jeho
+testy jsou v aplikaci apssh nadřazeného repozitáře (`apssh/docs/program.md`).

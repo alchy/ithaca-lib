@@ -6,30 +6,30 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["<b>opengl.h</b><br/>createOpenGlRenderer()<br/>nativeTextureHandle()"]:::c64
-        n_src_render_gl_headers_h["<b>gl_headers.h</b>"]:::c64
-        n_src_render_gl_renderer_cpp["<b>gl_renderer.cpp</b><br/>GlFormat<br/>glFormatOf()<br/>Texture<br/>Target<br/>imageBytes()<br/>GlRenderer<br/>createTexture()<br/>updateTexture()<br/>… +29"]:::c64
-        n_src_render_gl_scene_cpp["<b>gl_scene.cpp</b><br/>main()<br/>compileShader()<br/>linkProgram()<br/>uploadMatrices()<br/>GlScene::release()<br/>GlScene::createMesh()<br/>okStatus()<br/>GlScene::updatePositions()<br/>… +6"]:::c64
-        n_src_render_gl_scene_h["<b>gl_scene.h</b><br/>GlScene<br/>createMesh()<br/>updatePositions()<br/>destroyMesh()<br/>drawMesh()<br/>drawPoints()<br/>drawLines()<br/>release()<br/>… +4"]:::c64
-        n_src_render_mesh_expand_cpp["<b>mesh_expand.cpp</b><br/>buildCorners()"]:::c64
-        n_src_render_mesh_expand_h["<b>mesh_expand.h</b><br/>buildCorners()"]:::c64
-        n_src_render_native_handle_h["<b>native_handle.h</b><br/>INativeTextures<br/>nativeHandle()"]:::c64
+        n_include_ithaca_render_opengl_h["<b>opengl.h</b><br/>createOpenGlRenderer()<br/>nativeTextureHandle()"]:::c58
+        n_src_render_gl_headers_h["<b>gl_headers.h</b>"]:::c58
+        n_src_render_gl_renderer_cpp["<b>gl_renderer.cpp</b><br/>GlFormat<br/>glFormatOf()<br/>Texture<br/>Target<br/>imageBytes()<br/>GlRenderer<br/>createTexture()<br/>updateTexture()<br/>… +29"]:::c58
+        n_src_render_gl_scene_cpp["<b>gl_scene.cpp</b><br/>main()<br/>compileShader()<br/>linkProgram()<br/>uploadMatrices()<br/>GlScene::release()<br/>GlScene::createMesh()<br/>okStatus()<br/>GlScene::updatePositions()<br/>… +6"]:::c58
+        n_src_render_gl_scene_h["<b>gl_scene.h</b><br/>GlScene<br/>createMesh()<br/>updatePositions()<br/>destroyMesh()<br/>drawMesh()<br/>drawPoints()<br/>drawLines()<br/>release()<br/>… +4"]:::c58
+        n_src_render_mesh_expand_cpp["<b>mesh_expand.cpp</b><br/>buildCorners()"]:::c58
+        n_src_render_mesh_expand_h["<b>mesh_expand.h</b><br/>buildCorners()"]:::c58
+        n_src_render_native_handle_h["<b>native_handle.h</b><br/>INativeTextures<br/>nativeHandle()"]:::c58
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c38
+        n_include_ithaca_core_result_h["result.h"]:::c34
     end
     subgraph n_sg_gui["gui"]
-        n_src_gui_app_host_cpp["app_host.cpp"]:::c43
-        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c43
+        n_src_gui_app_host_cpp["app_host.cpp"]:::c39
+        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c39
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c49
+        n_include_ithaca_log_log_h["log.h"]:::c45
     end
     subgraph n_sg_render_tests["render-tests"]
-        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c65
+        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c59
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c66
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c60
     end
     n_include_ithaca_render_opengl_h --> n_include_ithaca_core_result_h
     n_include_ithaca_render_opengl_h --> n_include_ithaca_render_renderer_h
@@ -129,12 +129,6 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
-    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
-    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
-    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
-    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
-    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
-    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -34,18 +34,14 @@ je v kořenovém [`../README.md`](../README.md).
 | [api/apssh_transport.md](api/apssh_transport.md) | `ithaca::apssh_transport` (vrstva L1): port `Link`, vlastní klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner` s opakováním pokusů; místo pro proxy (spike S7) |
 | [api/apssh_connection.md](api/apssh_connection.md) | `ithaca::apssh_connection`: spojení nad skutečnou sítí – `fetchCompat`, `ControlConnection` (řídicí spojení s vláknem, frontou událostí a obnovou po výpadku), `SessionConnection` (relace nad datovou nohou); zkouška živého relay `apssh-probe` |
 | [api/apssh_profile.md](api/apssh_profile.md) | `ithaca::apssh_profile`: profil zařízení na disku – soubory a jejich práva, identita, nastavení, účet se seznamem zařízení, připnutý klíč služby, zámek proti druhému procesu, chování k poškozeným souborům |
-| [api/osauth.md](api/osauth.md) | `ithaca::osauth` (jen s `ITHACA_LIB_WITH_APSSH`): ověření hesla účtu operačního systému – port `PasswordVerifier`, adaptéry Windows `LogonUserW` a PAM, testovací ověřovač; co funguje na kterém systému bez práv správce |
-| [api/apssh_ssh.md](api/apssh_ssh.md) | `ithaca::apssh_ssh` (jen s `ITHACA_LIB_WITH_APSSH_SSH`): SSH nad relací mezi zařízeními (L3) – server a klient nad libssh, klíč hostitele bez „důvěřuj při prvním použití“, heslo jen poprvé a pak povolení, limity pokusů, `exec` |
-| [api/apssh_access.md](api/apssh_access.md) | `ithaca::apssh_access` (jen s `ITHACA_LIB_WITH_APSSH_SSH`): vzdálený přístup nad fasádou – služba cíle `AccessService`, příkaz na jiném zařízení (`exec`), soubory v profilu |
-| [api/apssh_device.md](api/apssh_device.md) | `ithaca::apssh_device` (**fasáda L6**): třída `Device` – zařízení s profilem, řídicím spojením a relacemi; registrace, přidání zařízení, seznam, přejmenování a odvolání, události; řádkový program `apssh` (příkazy, návratové kódy) |
-| [api/apssh_local_ui.md](api/apssh_local_ui.md) | `ithaca::apssh_local_web` (server HTTP a ochrana pro libovolnou aplikaci – `UiBackend`, `LocalUi`; bez protokolu a bez SSH) a `ithaca::apssh_local_ui`: webové rozhraní `apssh gui` – server HTTP jen na `127.0.0.1`, služba nad fasádou (`LocalService`: snímek, akce, kódy chyb), ochrana a token sezení (`LocalUi`), stránka vložená v programu, jazyk en/cs |
+| [api/apssh_device.md](api/apssh_device.md) | `ithaca::apssh_device` (**fasáda L6**): třída `Device` – zařízení s profilem, řídicím spojením a relacemi; registrace, přidání zařízení, seznam, přejmenování a odvolání, události |
+| [api/apssh_local_ui.md](api/apssh_local_ui.md) | `ithaca::apssh_local_web`: místní webové rozhraní pro libovolnou aplikaci – server HTTP jen na `127.0.0.1`, `UiBackend`, ochrana a token sezení (`LocalUi`), stránka vložená v programu; bez protokolu a bez SSH |
 | [api/apssh_c.md](api/apssh_c.md) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`): pravidla rozhraní, seznam funkcí (`apssh_client_*`, `apssh_server_*`, `apssh_session_*`), tvary JSON, čas záznamů logu, sestavení a instalace |
 | [api/apssh_python.md](api/apssh_python.md) | balíček Pythonu `apssh` (cffi nad C API): `apssh.core` (včetně `DeviceSession` a příkladu od `connect` k datům), `apssh.server` – rozhraní pro relay (příkazy a výsledky), kde se hledá sdílená knihovna |
 | [apssh/design.md](apssh/design.md) | `ithaca::apssh`: zadání protokolu apssh – vrstvy L0–L6 (síť, kryptografie, identita, služba, API pro C++ i Python), řezy R1–R8; zdroj pravdy pro projekt apssh |
 | [protocols/apssh-protocol.md](protocols/apssh-protocol.md) | bajty protokolu apssh na drátě (závazně): otisky, obal relay, apssh obal, rámce, podpisy, obalení tajemství |
 | [protocols/apssh-registry.md](protocols/apssh-registry.md) | seznam zařízení (závazně): formát, podpis, pravidla přijetí, nová verze |
 | [protocols/apssh-messages.md](protocols/apssh-messages.md) | katalog řídicích zpráv apssh (zařízení ↔ `apssh-relay`), chybové kódy; schéma [`apssh-messages.cddl`](protocols/apssh-messages.cddl) |
-| [protocols/apssh-ssh.md](protocols/apssh-ssh.md) | SSH uvnitř relace (závazně): úvodní výměna s klíčem hostitele, přihlášení heslem a povolením, `exec`, `access-end@apssh` |
 | [protocols/apssh-log-events.md](protocols/apssh-log-events.md) | katalog událostí logu apssh (závazně): jména, úrovně, kanály, pole, pravidla zápisu |
 | [protocols/artifact-header.md](protocols/artifact-header.md) | hlavička normalizovaného souboru (závazně) |
 | [protocols/job-events.md](protocols/job-events.md) | protokol `ithaca-job-events/1` mezi aplikací a podprocesem (závazně) |
@@ -72,24 +68,17 @@ s ověřením certifikátu úložištěm systému, transport `apssh_transport` (
 vlákno spojení) a `apssh_connection` (řídicí spojení a relace nad datovou nohou, které se na relay
 připojí samy), vše i v C API 1.2.0 a v balíčku Pythonu. Naposledy přibyla **fasáda L6**:
 profil zařízení na disku (`apssh_profile`), třída `Device` (`apssh_device`, C API 1.3.0
-`apssh_device_*`, Python `apssh.Device`) a řádkový program `apssh` (`examples/apssh`), který proti
-skutečnému relay provede celý průběh od registrace po relaci. Naposledy přibyl **první krok
-vzdáleného přístupu** (volba `ITHACA_LIB_WITH_APSSH_SSH`, výchozí vypnuto): ověření hesla účtu
-operačního systému (`osauth`), SSH nad relací (`apssh_ssh`, libssh pod LGPL-2.1 přilinkovaná
-staticky), služba cíle a příkaz na jiném zařízení (`apssh_access`, C API 1.4.0
-`apssh_device_exec` a `apssh_access_service_*`, Python `Device.exec` a `apssh.AccessService`)
-a příkazy `apssh exec` a `apssh listen --allow-exec`. Naposledy přibylo **webové rozhraní**
-`apssh gui` (`apssh_local_ui`: server HTTP jen na `127.0.0.1`, služba nad fasádou, stránka
-vložená v programu) a jazyk programu i rozhraní (anglicky, česky volbou). Cesta přes proxy, přímá cesta, shell
-s terminálem, přenos souborů a služba na pozadí zatím nejsou.
+`apssh_device_*`, Python `apssh.Device`) a místní webové rozhraní `apssh_local_web` pro aplikace.
+Aplikace nad knihovnou – program `apssh` (příkazová řádka, `apssh gui`, vzdálený přístup přes SSH
+s `osauth` a libssh) a apchat – jsou v nadřazeném repozitáři.
 
 Kde je sestavení ověřené:
 
 | Systém | Překladač | Sestavení | Stav |
 |---|---|---|---|
 | macOS | Apple clang | vše zapnuté (okno, zvuk, MIDI, 3D) | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
-| Windows 11 | MSVC 19.44 (Visual Studio 2022), Ninja | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno: 148 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení, fasáda s profilem a program `apssh`); s `ITHACA_LIB_WITH_APSSH_SSH=ON` 151 testů (navíc SSH nad relací a `apssh exec`) |
-| Linux (Rocky Linux 10) | GCC 14.4.1, CMake 3.31, Makefiles | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno před přidáním relace mezi zařízeními (`DeviceSession`): 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí). **Síťové komponenty (`net`, TLS, `apssh_transport`, `apssh_connection`), `osauth` (PAM) ani SSH (`ITHACA_LIB_WITH_APSSH_SSH`, libssh) na Linuxu ani macOS zatím nikdo nepřekládal** – pustit `ctest -R "test_net_|test_apssh_transport|test_apssh_network"` |
+| Windows 11 | MSVC 19.44 (Visual Studio 2022), Ninja | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno: 155 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení, fasáda s profilem) |
+| Linux (Rocky Linux 10) | GCC 14.4.1, CMake 3.31, Makefiles | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_APSSH=ON` | ověřeno před přidáním relace mezi zařízeními (`DeviceSession`): 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí). **Síťové komponenty (`net`, TLS, `apssh_transport`, `apssh_connection`) na Linuxu ani macOS zatím nikdo nepřekládal** – pustit `ctest -R "test_net_|test_apssh_transport|test_apssh_network"` |
 
 Okno, zvuk, MIDI a 3D na Windows a na Linuxu ověřené nejsou.
 
@@ -206,7 +195,6 @@ Volby CMake:
 | `ITHACA_LIB_WITH_MIDI` | `ON` | MIDI adaptér (RtMidi) |
 | `ITHACA_LIB_WITH_VIEW3D` | `ON` | 3D pohled (vyžaduje GUI) |
 | `ITHACA_LIB_WITH_APSSH` | `OFF` | protokol apssh: `ithaca::crypto` nad mbedTLS, sokety `ithaca::net`, jádro protokolu `ithaca::apssh_codec`, `apssh_events`, `apssh_secure`, `apssh_identity`, `apssh_control`, síť `apssh_transport` a `apssh_connection` a sdílená knihovna `apssh` (`ithaca::apssh_shared`) |
-| `ITHACA_LIB_WITH_APSSH_SSH` | `OFF` | SSH nad relací (vyžaduje `ITHACA_LIB_WITH_APSSH`): `ithaca::apssh_ssh`, `ithaca::apssh_access`, vzdálený přístup v C API a v programu `apssh`. Staticky přilinkuje libssh (**LGPL-2.1**, [api/third_party.md](api/third_party.md#libssh)) a přidá do konfigurace mbedTLS moduly, které libssh potřebuje; bez volby má C API funkce vzdáleného přístupu také, jen vracejí `APSSH_UNSUPPORTED` |
 | `ITHACA_LIB_POSITION_INDEPENDENT_CODE` | `ON` | překlad cílů knihovny s `-fPIC` (na Windows bez účinku) |
 | `ITHACA_LIB_BUILD_TESTS` | `ON` jen když je knihovna kořenový projekt | testy knihovny |
 
@@ -246,10 +234,8 @@ co který ověřuje, říká stránka komponenty v `api/`. Výběr:
 | `test_apssh_transport_*` | transport bez sítě: kodek WebSocketu (RFC 6455), adresa relay, trubka v paměti, vlákno spojení a opakování pokusů |
 | `test_apssh_network_*` | **skutečné TLS a WebSocket na `127.0.0.1`** proti testovacímu serveru `tests/apssh/transport/tls_test_server.py` (jen standardní knihovna Pythonu; bez `python3` testy **selžou**, nepřeskakují se): ověření certifikátu, kódy zavření, meze, řídicí spojení s výpadkem a obnovou, relace dvou zařízení přes datovou nohu; viz [api/apssh_transport.md](api/apssh_transport.md), [api/apssh_connection.md](api/apssh_connection.md) |
 | `test_apssh_connection_*` | spojení nad trubkou v paměti: záruka „stav dřív než událost“ u `ControlConnection` a `SessionConnection` |
-| `test_apssh_profile_*`, `test_apssh_device_*` | profil zařízení (soubory, práva, zámek, poškození, pravidla přijetí seznamu, připnutí klíče služby) a fasáda bez sítě; píší jen do dočasných složek. Celý průběh dvou zařízení a program `apssh` zkouší `test_apssh_python` (`test_device.py`) |
-| `test_apssh_local_ui_*` | webové rozhraní bez relay: rozbor HTTP a meze, pomalý klient, mez spojení, proud událostí, ochrana (token, Host, Origin, Sec-Fetch-Site, metody, typ obsahu), vložená stránka, kontrola vstupu akcí. Dva programy `apssh gui` proti relay zkouší `test_apssh_python` (`test_gui.py`) |
-| `test_osauth_*` | jen s `ITHACA_LIB_WITH_APSSH`: účet procesu a ověřovače hesla; skutečné heslo se nepoužívá a proti systému se žádné nezkouší, viz [api/osauth.md](api/osauth.md) |
-| `test_apssh_ssh_*` | jen s `ITHACA_LIB_WITH_APSSH_SSH`: SSH nad proudem v paměti – klíč hostitele, heslo a povolení, blokace, `exec`, podvržený klíč, viz [api/apssh_ssh.md](api/apssh_ssh.md) |
+| `test_apssh_profile_*`, `test_apssh_device_*` | profil zařízení (soubory, práva, zámek, poškození, pravidla přijetí seznamu, připnutí klíče služby) a fasáda bez sítě; píší jen do dočasných složek. Celý průběh dvou zařízení zkouší `test_apssh_python` (`test_device.py`) |
+| `test_apssh_local_ui_*` | místní webové rozhraní: rozbor HTTP a meze, pomalý klient, mez spojení, proud událostí, ochrana (token, Origin) nad vlastní službou, výjimka služby, spouštěč prohlížeče |
 | `test_apssh_c_api` | ploché C API proti sdílené knihovně `apssh`: hlavička v čistém C, chyby místo výjimek, NULL, paměť, viz [api/apssh_c.md](api/apssh_c.md) |
 | `test_apssh_python` | balíček Pythonu `apssh` (potřebuje `cffi`, jinak se přeskočí): toky registrace, přidání zařízení a spojení přes API Pythonu proti vektorům, shoda seznamu funkcí C API a Pythonu, události logu, viz [api/apssh_python.md](api/apssh_python.md) |
 | `test_codemap` | generátor mapy kódu a lint (`tools/tests/test_codemap.py`): stejné pořadí a oddělovače cest na všech systémech, kontrola `--check` nezávislá na koncích řádků a jménu složky |

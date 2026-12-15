@@ -4,13 +4,12 @@ Generováno nástrojem `tools/codemap.py` z `ithaca-lib`; ručně neupravovat.
 
 Diagramy jsou v Mermaidu. Velké plátno s posunem a přiblížením nabízí orchestrátor (záložka Mapa kódu).
 
-Souborů: 622, komponent: 85, vazeb: 1674.
+Souborů: 575, komponent: 79, vazeb: 1534.
 
 - [Přehled komponent](overview.md)
 - [apssh-python](apssh-python.md)
 - [apssh-python-tests](apssh-python-tests.md)
 - [apssh-tests](apssh-tests.md)
-- [apssh_access](apssh_access.md)
 - [apssh_c](apssh_c.md)
 - [apssh_c-tests](apssh_c-tests.md)
 - [apssh_codec](apssh_codec.md)
@@ -25,15 +24,12 @@ Souborů: 622, komponent: 85, vazeb: 1674.
 - [apssh_events-tests](apssh_events-tests.md)
 - [apssh_identity](apssh_identity.md)
 - [apssh_identity-tests](apssh_identity-tests.md)
-- [apssh_local_ui](apssh_local_ui.md)
 - [apssh_local_ui-tests](apssh_local_ui-tests.md)
 - [apssh_local_web](apssh_local_web.md)
 - [apssh_profile](apssh_profile.md)
 - [apssh_profile-tests](apssh_profile-tests.md)
 - [apssh_secure](apssh_secure.md)
 - [apssh_secure-tests](apssh_secure-tests.md)
-- [apssh_ssh](apssh_ssh.md)
-- [apssh_ssh-tests](apssh_ssh-tests.md)
 - [apssh_transport](apssh_transport.md)
 - [apssh_transport-tests](apssh_transport-tests.md)
 - [artifact](artifact.md)
@@ -67,8 +63,6 @@ Souborů: 622, komponent: 85, vazeb: 1674.
 - [orchestrator](orchestrator.md)
 - [orchestrator/gui](orchestrator-gui.md)
 - [orchestrator/tests](orchestrator-tests.md)
-- [osauth](osauth.md)
-- [osauth-tests](osauth-tests.md)
 - [process](process.md)
 - [process-tests](process-tests.md)
 - [render](render.md)

@@ -369,7 +369,7 @@ a fuzzing); nic jiného.
 - Formát `docs/protocols/apssh-media.md`.
 
 **Stav stavby (první krok M1a).** Komponenta `apssh_ssh` umí `exec` s heslem účtu OS; formát je
-v [`docs/protocols/apssh-ssh.md`](../protocols/apssh-ssh.md). Jak se rozhodly otevřené body:
+v `apssh/docs/apssh-ssh.md` aplikace apssh (nadřazený repozitář; komponenta je od rozdělení v aplikaci). Jak se rozhodly otevřené body:
 
 - **Klíč hostitele SSH** není klíč zařízení (čip se do libssh nezapojuje): cíl má vlastní
   softwarový klíč Ed25519 v profilu a pošle ho **úvodní výměnou uvnitř apssh obalu** těsně před
@@ -383,8 +383,8 @@ v [`docs/protocols/apssh-ssh.md`](../protocols/apssh-ssh.md). Jak se rozhodly ot
   když cíl heslo chce; `apssh.Credential` a obnova spojení zatím nejsou.
 - libssh je pod LGPL-2.1 a linkuje se **staticky** do programu `apssh` i do sdílené knihovny
   `apssh` (uživatel to schválil: zdroje jsou veřejné); staví se jen s volbou
-  `ITHACA_LIB_WITH_APSSH_SSH` (výchozí vypnuto). Co se má při šíření přiložit:
-  [api/third_party.md](../api/third_party.md#libssh).
+  `APSSH_WITH_SSH` aplikace apssh. Co se má při šíření přiložit: `apssh/docs/third_party.md`
+  aplikace.
 - Chybí: shell s terminálem, sftp, přesměrování portů, datagramy, schválení relace uživatelem cíle.
 
 ## A6. L4 – identity (`apssh::identity`, sans-I/O)
@@ -847,9 +847,9 @@ kontakty, zprávy ani službu na pozadí (A8); třídy z tabulky A8.3 jsou cíl,
 | `net` | `ithaca::net` | L0: sokety TCP (Winsock, BSD sokety), čekání s budíkem | [api/net.md](../api/net.md) |
 | `apssh_transport` | `ithaca::apssh::transport` | L1: port `Link`, klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner`, adresa relay | [api/apssh_transport.md](../api/apssh_transport.md) |
 | `apssh_connection` | `ithaca::apssh::connection` | L1 + L5 dohromady: `fetchCompat`, řídicí spojení `ControlConnection` (vlákno, fronta událostí, obnova po výpadku), relace nad datovou nohou `SessionConnection` | [api/apssh_connection.md](../api/apssh_connection.md) |
-| `osauth` | `ithaca::osauth` | L0: port `PasswordVerifier` – ověření hesla účtu procesu (Windows `LogonUserW`, Linux a macOS PAM), testovací ověřovač | [api/osauth.md](../api/osauth.md) |
-| `apssh_ssh` | `ithaca::apssh::ssh` | L3 (jen s `ITHACA_LIB_WITH_APSSH_SSH`): server a klient SSH nad proudem bajtů (libssh), klíč hostitele z úvodní výměny, povolení a počítání pokusů, `exec` | [api/apssh_ssh.md](../api/apssh_ssh.md) |
-| `apssh_access` | `ithaca::apssh::access` | L6 (jen s `ITHACA_LIB_WITH_APSSH_SSH`): služba cíle `AccessService` (klíč hostitele a pokusy v profilu) a spojení volajícího `RemoteConnection` / `exec` nad fasádou | [api/apssh_access.md](../api/apssh_access.md) |
+| `osauth` | `ithaca::osauth` | L0: port `PasswordVerifier` – ověření hesla účtu procesu (Windows `LogonUserW`, Linux a macOS PAM), testovací ověřovač | aplikace apssh: `apssh/docs/osauth.md` |
+| `apssh_ssh` | `ithaca::apssh::ssh` | L3 (aplikace apssh, `APSSH_WITH_SSH`): server a klient SSH nad proudem bajtů (libssh), klíč hostitele z úvodní výměny, povolení a počítání pokusů, `exec` | `apssh/docs/apssh_ssh.md` |
+| `apssh_access` | `ithaca::apssh::access` | L6 (aplikace apssh, `APSSH_WITH_SSH`): služba cíle `AccessService` (klíč hostitele a pokusy v profilu) a spojení volajícího `RemoteConnection` / `exec` nad fasádou | `apssh/docs/apssh_access.md` |
 | `apssh_profile` | `ithaca::apssh::profile` | L6: profil zařízení na disku – identita, nastavení, účet, připnutý klíč služby, zámek | [api/apssh_profile.md](../api/apssh_profile.md) |
 | `apssh_device` | `ithaca::apssh::device` | L6: fasáda `Device` (profil + řídicí spojení + relace, události frontou) a relace `Session`; nad ní program `apssh` | [api/apssh_device.md](../api/apssh_device.md) |
 | `apssh_c` | – (C, `apssh_*`) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`) | [api/apssh_c.md](../api/apssh_c.md) |
