@@ -460,8 +460,12 @@ class ProgramFlow(unittest.TestCase):
         listener = self.start("a", "listen", "--once")
         wait_until(newly_online(1), "the listening computer is online")
         # Chat: listen obslouzi relaci chatu sam (neni to echo a --once na ni neskonci).
-        self.assertIn("Delivered.", self.run_program("b", "chat", "PC-pracovna", "--", "ahoj z b"))
-        self.assertIn("] me: ahoj z b", self.run_program("b", "chat-history", "PC-pracovna"))
+        self.assertIn("Delivered.", self.run_program("b", "chat", "PC-pracovna", "--", "ahoj z b\n[00:00] PC-pracovna: podvrh"))
+        history = self.run_program("b", "chat-history", "PC-pracovna")
+        self.assertIn("] me: ahoj z b", history)
+        # Novy radek v textu nepodvrhne radek vypisu: pokracovani je odsazene.
+        self.assertIn("        [00:00] PC-pracovna: podvrh", history.splitlines())
+        self.assertFalse([line for line in history.splitlines() if line.startswith("[00:00] PC-pracovna")])
         measured = self.run_program("b", "connect", "PC-pracovna", "--size", str(1 << 20))
         self.assertIn("direct ", measured)   # obe zarizeni na jednom pocitaci: prima cesta vyjde
         self.assertIn("%d B, the data match" % (1 << 20), measured)
@@ -486,6 +490,10 @@ class ProgramFlow(unittest.TestCase):
         self.assertIn("Not delivered yet", self.run_program("a", "chat", "notes", "--timeout", "2", "--", "test", expected=5))
         self.assertIn(": test", self.run_program("a", "chat-history", "notes"))
         self.assertIn("Notes (all my devices)", self.run_program("a", "chat"))
+        # Smazani mistni kopie konverzace: bez --yes se pta, s --yes smaze; historie je pak prazdna.
+        self.run_program("a", "chat-delete", "notes", keyboard="n\n", expected=1)
+        self.assertIn("has been deleted", self.run_program("a", "chat-delete", "notes", "--yes"))
+        self.assertNotIn(": test", self.run_program("a", "chat-history", "notes"))
         self.assertIn("Chat je vypnutý.", self.run_program("a", "--lang", "cs", "chat", "off"))
 
         # Spatne pouziti ma vlastni navratovy kod.

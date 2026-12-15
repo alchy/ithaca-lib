@@ -309,6 +309,68 @@ class ChatFlow(unittest.TestCase):
         names = asyncio.run(asyncio.wait_for(collect(), LIMIT))
         self.assertIn("message_added", names)
 
+    def test_delete_conversation_frees_it_and_peers_fill_it_again(self):
+        pc, mac = self.account("pc", "mac")
+        cid = self.pair_id(pc, mac)
+        pc_node, mac_node = self.node(pc), self.node(mac)
+        mac_node.chat.send(cid, "jedna")
+        pc_node.chat.send(cid, "dva")
+        wait_until(lambda: len(pc_node.chat.history(cid)) == 2 and len(mac_node.chat.history(cid)) == 2, "both have both")
+        pc_node.chat.delete_conversation(cid)
+        # Konverzace s aktualnim protejskem se hned znovu zalozi a jeho i vlastni zpravy se vrati od nej.
+        wait_until(lambda: sorted(m.text for m in pc_node.chat.history(cid)) == ["dva", "jedna"], "pc got the history back")
+        with self.assertRaises(apssh.ApsshError):
+            pc_node.chat.delete_conversation(bytes(16))
+
+    def test_second_service_on_one_profile_is_busy(self):
+        pc = self.open("pc", "PC")
+        node = self.node(pc)
+        with self.assertRaises(apssh.ApsshError) as raised:
+            apssh.ChatService(pc, **OPTIONS)
+        self.assertEqual(raised.exception.name, "Busy")
+        node.halt()
+        apssh.ChatService(pc, **OPTIONS).free()
+
+    def test_device_free_closes_the_chat_waiting_in_another_thread(self):
+        pc = self.open("pc", "PC")
+        service = apssh.ChatService(pc, **OPTIONS)
+        service.set_enabled(True)
+        outcome = []
+
+        def wait():
+            try:
+                service.wait_events(10000)
+                outcome.append("events")
+            except apssh.ApsshError as error:
+                outcome.append(error.name)
+        waiter = threading.Thread(target=wait)
+        waiter.start()
+        wait_until(lambda: waiter.is_alive(), "the waiter runs")
+        self.cleanups.remove(pc.free)
+        pc.free()
+        waiter.join(LIMIT)
+        self.assertEqual(outcome, ["Io"])
+        with self.assertRaises(apssh.ApsshError):
+            service.wait_events(0)
+        service.free()
+
+    def test_one_device_does_not_take_all_session_slots(self):
+        pc, mac = self.account("pc", "mac")
+        pc_id = pc.status().device_id
+        self.node(pc)
+        opened, refused = [], 0
+        for _ in range(4):
+            try:
+                session = mac.connect_to(pc_id, "chat", 5000)
+                session.wait_open(5000)
+                opened.append(session)
+            except apssh.ApsshError:
+                refused += 1
+        for session in opened:
+            session.free()
+        self.assertLessEqual(len(opened), 2)
+        self.assertGreaterEqual(refused, 2)
+
 
 class ChatFrames(unittest.TestCase):
     def test_frames_match_the_golden_vectors(self):

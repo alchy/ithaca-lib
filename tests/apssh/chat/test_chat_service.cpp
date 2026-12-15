@@ -1,5 +1,5 @@
 // @component apssh_chat-tests
-// @purpose   Sluzba chatu bez relay: otevreni bez slozky, zapnuti zalozi slozku, nastaveni pres nove otevreni, chyby odeslani, zavreni a jmena udalosti.
+// @purpose   Sluzba chatu bez relay: otevreni bez slozky, zapnuti zalozi slozku, nastaveni pres nove otevreni, chyby odeslani, zavreni, zamek slozky, cekani destruktoru na volani, odmitnute connect a jmena udalosti.
 // @depends   apssh_chat
 // @thread    test
 #include <ithaca/apssh/chat/chat_service.h>
@@ -8,7 +8,9 @@
 
 #include <doctest.h>
 
+#include <chrono>
 #include <filesystem>
+#include <thread>
 
 namespace chat = ithaca::apssh::chat;
 namespace device = ithaca::apssh::device;
@@ -91,6 +93,39 @@ TEST_CASE("chat service accept without start refuses the session") {
     failed.operation = "connect";
     CHECK_FALSE(service->handleDeviceEvent(failed));
     CHECK_FALSE(service->handleDeviceEvent(device::Connected{true}));
+    // Odmitnuty connect jine aplikace (uzivatel sam vytaci, i k zarizeni, se kterym chat prave mluvi) patri
+    // aplikaci, ne chatu; vytaceni chatu chat spolkne.
+    failed.application = "apssh";
+    CHECK_FALSE(service->handleDeviceEvent(failed));
+    failed.application = chat::kApplication;
+    CHECK(service->handleDeviceEvent(failed));
+}
+
+TEST_CASE("chat service holds its folder alone") {
+    test_support::TempDir dir("chat-service-lock");
+    auto device = openDevice(dir.str());
+    auto first = openService(*device);
+    ithaca::Result<std::unique_ptr<chat::ChatService>> second = chat::ChatService::open(*device, {});
+    REQUIRE_FALSE(second.ok());
+    CHECK(second.error().code == ErrorCode::Busy);
+    first.reset();
+    CHECK(chat::ChatService::open(*device, {}).ok());
+}
+
+TEST_CASE("chat service destruction waits for a call in another thread") {
+    test_support::TempDir dir("chat-service-wait");
+    auto       device = openDevice(dir.str());
+    auto       service = openService(*device);
+    ErrorCode  code = ErrorCode::Ok;
+    std::thread waiter([&] {
+        ithaca::Result<std::vector<chat::ChatEvent>> events = service->waitEvents(10000);
+        code = events.ok() ? ErrorCode::Ok : events.error().code;
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    chat::ChatService* raw = service.release();
+    delete raw;   // close() vzbudi cekajiciho; destruktor pocka, az volani skonci
+    waiter.join();
+    CHECK(code == ErrorCode::Io);
 }
 
 TEST_CASE("chat event names") {
