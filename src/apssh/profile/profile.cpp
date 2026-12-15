@@ -138,12 +138,37 @@ bool validName(std::string_view value) {
     });
 }
 
+// Delka znaku C1 (U+0080-U+009F) nebo ridiciho znaku smeru textu (U+061C, U+200E-F, U+202A-E,
+// U+2066-9) na pozici `at` platneho UTF-8; 0 = neni. Takove znaky by v seznamu zarizeni nebo v okne
+// prevratily nebo skryly okolni text.
+size_t hiddenControlAt(std::string_view value, size_t at) {
+    const auto byte = [&](size_t index) { return index < value.size() ? static_cast<unsigned char>(value[index]) : 0; };
+    if (byte(at) == 0xC2 && byte(at + 1) >= 0x80 && byte(at + 1) <= 0x9F) return 2;
+    if (byte(at) == 0xD8 && byte(at + 1) == 0x9C) return 2;
+    if (byte(at) == 0xE2 && byte(at + 1) == 0x80 && (byte(at + 2) == 0x8E || byte(at + 2) == 0x8F || (byte(at + 2) >= 0xAA && byte(at + 2) <= 0xAE))) return 3;
+    if (byte(at) == 0xE2 && byte(at + 1) == 0x81 && byte(at + 2) >= 0xA6 && byte(at + 2) <= 0xA9) return 3;
+    return 0;
+}
+
+// Nove jmeno (nastaveni): navic bez C1 a ridicich znaku smeru. Pri nacteni profilu plati mirnejsi
+// validName (starsi profily), seznam od relay se kontroluje podle protokolu.
+bool validNewName(std::string_view value) {
+    if (!validName(value)) return false;
+    for (size_t at = 0; at < value.size(); ++at) {
+        if (hiddenControlAt(value, at) != 0) return false;
+    }
+    return true;
+}
+
 // Text z prostredi (jmeno pocitace, ucet) jako platne jmeno: bez ridicich znaku, nejvys 64 B.
 std::string limitedName(std::string name) {
     for (char& c : name) {
         if (static_cast<unsigned char>(c) < 0x20 || c == 0x7f) c = ' ';
     }
     if (!codec::isValidUtf8(name)) name = "apssh";
+    for (size_t at = 0; at < name.size(); ++at) {
+        if (const size_t length = hiddenControlAt(name, at)) name.replace(at, length, " ");
+    }
     while (name.size() > identity::kDeviceNameMaxBytes) {
         // orez po celych znacich UTF-8
         size_t cut = name.size() - 1;
@@ -443,7 +468,7 @@ Status Profile::setSetting(std::string_view key, std::string_view value) {
     const std::lock_guard<std::mutex> lock(mutex_);
     const bool has_account = state_ != RegistrationState::Unregistered;
     if (key == "name") {
-        if (!validName(value)) return invalid("device name must be 1-64 bytes of UTF-8 without control characters");
+        if (!validNewName(value)) return invalid("device name must be 1-64 bytes of UTF-8 without control characters");
     } else if (key == "device_class") {
         if (!validDeviceClass(value)) return invalid("must be computer or phone");
         if (has_account) return invalid("cannot be changed while the profile holds an account");

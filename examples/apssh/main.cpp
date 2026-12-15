@@ -79,6 +79,7 @@
 #include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/crypto/tls.h>
 #include <ithaca/util/i18n.h>
+#include <ithaca/util/utf8_path.h>
 #include <ithaca/net/route.h>
 #include <ithaca/apssh/device/punch.h>
 #include <ithaca/apssh/device/route_share.h>
@@ -98,6 +99,7 @@
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <cstdlib>
 #include <ctime>
 #include <deque>
@@ -1644,10 +1646,20 @@ int Program::gui() {
     std::printf(T("apssh: profile %s\n"), device->status().directory.c_str());
     std::printf(T("apssh: interface running at %s\n"), url.c_str());
     std::printf("%s", T("apssh: the link carries the session token - do not share it. Quit: Ctrl+C.\n"));
-    if (!arguments.no_browser && !openBrowser(url)) std::fprintf(stderr, "%s", T("warning: the browser could not be opened - open the link yourself\n"));
+    // Prohlizec dostane cestu ke spousteci (soubor jen pro vlastnika), ne odkaz s tokenem: argumenty
+    // procesu (xdg-open / open / prohlizec) vidi na Linuxu a macOS i ostatni uzivatele pocitace.
+    const std::filesystem::path launcher = util::u8path(device->status().directory) / "apssh.launch.html";
+    if (!arguments.no_browser) {
+        const Status written = local_ui::writeLauncher(util::u8str(launcher), url);
+        if (!written.ok() || !openBrowser(util::u8str(launcher))) {
+            std::fprintf(stderr, "%s", T("warning: the browser could not be opened - open the link yourself\n"));
+        }
+    }
     while (!g_interrupted.load()) std::this_thread::sleep_for(std::chrono::milliseconds(200));
     ui.value()->stop();
     service.value()->close();
+    std::error_code ignored;
+    std::filesystem::remove(launcher, ignored);
     std::printf("%s", T("apssh: end\n"));
     return kExitOk;
 }

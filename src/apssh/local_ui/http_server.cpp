@@ -443,7 +443,12 @@ struct HttpServer::Impl {
             }
             // --- obsluha ---
             HttpRequest  request = parser.take();
-            HttpResponse response = handler(request);
+            HttpResponse response;
+            try {
+                response = handler(request);
+            } catch (...) {
+                response = errorResponse(500, "internal");   // obsluha nesmi shodit vlakno spojeni
+            }
             wipe(request.body);
             if (response.stream != nullptr) {
                 serveStream(socket, connection, response);

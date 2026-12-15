@@ -1,11 +1,17 @@
 // @component apssh_local_web
 // @purpose   Implementace weboveho rozhrani: ochrana pozadavku (Host, Origin, Sec-Fetch-Site, token), smerovani na stranku / snimek / proud / akce, rozesilani snimku do proudu udalosti.
-// @depends   crypto
+// @depends   crypto, util
 // @thread    any
 #include <ithaca/apssh/local_ui/local_ui.h>
 
 #include <ithaca/crypto/random.h>
 #include <ithaca/crypto/secret_bytes.h>
+#include <ithaca/util/utf8_path.h>
+
+#if !defined(_WIN32)
+#  include <fcntl.h>
+#  include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -14,6 +20,9 @@
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
+#include <filesystem>
+#include <fstream>
+#include <optional>
 #include <span>
 #include <thread>
 #include <utility>
@@ -109,6 +118,43 @@ std::string errorBody(std::string_view code, std::string_view text) {
     return nlohmann::json{{"error", std::string(code)}, {"text", std::string(text)}}.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
+Status writeLauncher(const std::string& path, std::string_view url) {
+    constexpr std::string_view kPrefix = "http://127.0.0.1:";
+    const bool safe = url.substr(0, kPrefix.size()) == kPrefix && url.find("/#token=") != std::string_view::npos &&
+                      std::all_of(url.begin(), url.end(), [](char c) {
+                          return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ':' || c == '/' ||
+                                 c == '.' || c == '#' || c == '=' || c == '_' || c == '-';
+                      });
+    if (!safe) return makeError(ErrorCode::InvalidArgument, "the launcher takes only a LocalUi link");
+    const std::string page = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\">"
+                             "<meta http-equiv=\"refresh\" content=\"0;url=" + std::string(url) + "\"><title>…</title></head>"
+                             "<body><a href=\"" + std::string(url) + "\">open</a></body></html>\n";
+    const std::filesystem::path file = util::u8path(path);
+    std::error_code             ignored;
+    std::filesystem::remove(file, ignored);   // stary soubor (i odkaz) pryc; novy jen pro vlastnika
+#if defined(_WIN32)
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    if (!out) return makeError(ErrorCode::Io, "the launcher cannot be written");
+    out.write(page.data(), static_cast<std::streamsize>(page.size()));
+    out.close();
+    if (!out) return makeError(ErrorCode::Io, "the launcher cannot be written");
+#else
+    const int fd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return makeError(ErrorCode::Io, "the launcher cannot be created");
+    size_t written = 0;
+    while (written < page.size()) {
+        const ssize_t count = ::write(fd, page.data() + written, page.size() - written);
+        if (count <= 0) {
+            ::close(fd);
+            return makeError(ErrorCode::Io, "the launcher cannot be written");
+        }
+        written += static_cast<size_t>(count);
+    }
+    if (::close(fd) != 0) return makeError(ErrorCode::Io, "the launcher cannot be written");
+#endif
+    return okStatus();
+}
+
 bool bearerMatches(std::string_view authorization, std::string_view token) noexcept {
     constexpr std::string_view kPrefix = "Bearer ";
     if (token.empty() || authorization.substr(0, kPrefix.size()) != kPrefix) return false;
@@ -177,8 +223,10 @@ struct LocalUi::Impl {
             if (streams.empty() || stopping) continue;
             const std::vector<std::shared_ptr<EventStream>> targets = streams;
             lock.unlock();
-            const std::string state = service.snapshot();
-            for (const std::shared_ptr<EventStream>& stream : targets) stream->push(state);
+            const std::optional<std::string> state = snapshotOf();
+            if (state.has_value()) {
+                for (const std::shared_ptr<EventStream>& stream : targets) stream->push(*state);
+            }
             lock.lock();
         }
     }
@@ -203,13 +251,24 @@ struct LocalUi::Impl {
         return std::any_of(hosts.begin(), hosts.end(), [&](const std::string& host) { return value == "http://" + host; });
     }
 
+    // Prechod prohlizece na stranku (GET "/", Sec-Fetch-Mode navigate, Sec-Fetch-Dest document): smi prijit
+    // odjinud - spoustec (writeLauncher) je soubor file://. Stranka je staticka a bez tokenu nic neukaze;
+    // ramec (frame-ancestors 'none'), podzdroje a /api/ zustavaji jen same-origin.
+    static bool pageNavigation(const HttpRequest& request) {
+        const std::string* mode = request.header("sec-fetch-mode");
+        const std::string* dest = request.header("sec-fetch-dest");
+        return request.method == "GET" && request.path == "/" && mode != nullptr && *mode == "navigate" && dest != nullptr &&
+               *dest == "document";
+    }
+
     HttpResponse handle(const HttpRequest& request) {
         const std::string* host = request.header("host");
         if (host == nullptr || !hostAllowed(*host)) return refuse(421, "host_not_allowed", "Host not allowed.");
         if (const std::string* origin = request.header("origin"); origin != nullptr && !originAllowed(*origin)) {
             return refuse(403, "origin_not_allowed", "Foreign Origin.");
         }
-        if (const std::string* site = request.header("sec-fetch-site"); site != nullptr && *site != "same-origin" && *site != "none") {
+        if (const std::string* site = request.header("sec-fetch-site"); site != nullptr && *site != "same-origin" && *site != "none" &&
+                                                                         !pageNavigation(request)) {
             return refuse(403, "cross_site", "Request from a foreign site.");
         }
         const std::string_view path = request.path;
@@ -268,13 +327,30 @@ struct LocalUi::Impl {
             const std::string  media = type == nullptr ? std::string() : lowered(trimmed(std::string_view(*type).substr(0, type->find(';'))));
             if (media != "application/json") return refuse(415, "json_required", "Actions require application/json.");
             if (!actionName(name)) return refuse(404, "unknown_action", "Unknown action.");
-            UiBackend::Reply reply = service.action(name, request.body);
-            return jsonResponse(reply.status, std::move(reply.body));
+            // Vyjimka sluzby (napr. neplatne UTF-8 pri skladani JSON) nesmi shodit vlakno serveru.
+            try {
+                UiBackend::Reply reply = service.action(name, request.body);
+                return jsonResponse(reply.status, std::move(reply.body));
+            } catch (...) {
+                return refuse(500, "internal", "The action failed inside the service.");
+            }
         }
-        if (request.method == "GET" && name == "state") return jsonResponse(200, service.snapshot());
+        if (request.method == "GET" && name == "state") {
+            std::optional<std::string> state = snapshotOf();
+            return state.has_value() ? jsonResponse(200, std::move(*state)) : refuse(500, "internal", "The state cannot be read.");
+        }
         if (request.method == "GET" && name == "events") return events();
         if (actionName(name)) return refuse(405, "method_not_allowed", "Method not allowed.");
         return refuse(404, "not_found", "Not found.");
+    }
+
+    // Snimek sluzby; nullopt = sluzba vyhodila vyjimku.
+    std::optional<std::string> snapshotOf() {
+        try {
+            return service.snapshot();
+        } catch (...) {
+            return std::nullopt;
+        }
     }
 
     HttpResponse events() {
@@ -287,7 +363,7 @@ struct LocalUi::Impl {
             if (streams.size() >= options.max_streams) return refuse(503, "too_many_streams", "Too many open windows.");
             streams.push_back(stream);
         }
-        stream->push(service.snapshot());
+        if (std::optional<std::string> state = snapshotOf()) stream->push(*state);
         HttpResponse response;
         response.content_type = "text/event-stream; charset=utf-8";
         response.stream = stream;

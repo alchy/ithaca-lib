@@ -111,7 +111,8 @@ def _load():
     except OSError as error:
         raise LibraryNotFoundError("apssh: knihovnu %s nejde nacist: %s" % (path, error)) from error
     built, expected = lib.apssh_api_version(), lib.APSSH_API_VERSION
-    if built // 10000 != expected // 10000:
+    # Stejne hlavni cislo a knihovna aspon tak nova jako hlavicka (hlavicka smi deklarovat jen to, co knihovna ma).
+    if built // 10000 != expected // 10000 or built < expected:
         raise LibraryNotFoundError("apssh: knihovna %s ma verzi rozhrani %d, hlavicka %s verzi %d"
                                    % (path, built, header, expected))
     return ffi, lib, path, header

@@ -13,7 +13,12 @@
 #include <ithaca/apssh/local_ui/local_service.h>
 #include <ithaca/apssh/local_ui/local_ui.h>
 
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iterator>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -162,6 +167,24 @@ TEST_CASE("local_ui: Host, Origin, Sec-Fetch-Site, token, metody a typ obsahu") 
     CHECK(hasError(fixture.send(request), "cross_site"));
     setHeader(request, "sec-fetch-site", "same-site");
     CHECK(fixture.send(request).status == 403);
+    // Prechod na stranku odjinud (spoustec file://) ano; podzdroj, ramec a /api/ odjinud ne.
+    request = fixture.request("GET", "/", {}, false);
+    setHeader(request, "sec-fetch-site", "cross-site");
+    setHeader(request, "sec-fetch-mode", "navigate");
+    setHeader(request, "sec-fetch-dest", "document");
+    CHECK(fixture.send(request).status == 200);
+    setHeader(request, "sec-fetch-dest", "iframe");
+    CHECK(hasError(fixture.send(request), "cross_site"));
+    request = fixture.request("GET", "/app.js", {}, false);
+    setHeader(request, "sec-fetch-site", "cross-site");
+    setHeader(request, "sec-fetch-mode", "navigate");
+    setHeader(request, "sec-fetch-dest", "document");
+    CHECK(hasError(fixture.send(request), "cross_site"));
+    request = fixture.request("GET", "/api/state");
+    setHeader(request, "sec-fetch-site", "cross-site");
+    setHeader(request, "sec-fetch-mode", "navigate");
+    setHeader(request, "sec-fetch-dest", "document");
+    CHECK(hasError(fixture.send(request), "cross_site"));
 
     CHECK(hasError(fixture.send(fixture.request("GET", "/api/state", {}, false)), "token_mismatch"));
     request = fixture.request("GET", "/api/state");
@@ -292,4 +315,68 @@ TEST_CASE("local_ui: jina aplikace dava vlastni sluzbu a stranku, ochrana zustav
     CHECK(ui->handle(request("POST", "/api/nothing", "{}", true)).status == 404);
     ui->stop();
     CHECK(backend.on_change == nullptr);
+}
+
+namespace {
+
+// Sluzba, ktera vyhazuje (napr. neplatne UTF-8 pri skladani JSON).
+struct ThrowingBackend : UiBackend {
+    std::string snapshot() override { throw std::runtime_error("snapshot"); }
+    Reply       action(std::string_view, std::string_view) override { throw std::runtime_error("action"); }
+    void        setOnChange(std::function<void()>) override {}
+};
+
+}  // namespace
+
+TEST_CASE("local_ui: vyjimka sluzby da 500, ne pad serveru") {
+    ThrowingBackend backend;
+    const Asset assets[] = {{"/", "text/html; charset=utf-8", kPage, sizeof(kPage) - 1}};
+    LocalUi::Options options;
+    options.token = kToken;
+    options.assets = assets;
+    options.asset_count = 1;
+    Result<std::unique_ptr<LocalUi>> started = LocalUi::start(backend, options);
+    REQUIRE_MESSAGE(started.ok(), errorText(started.error()));
+    std::unique_ptr<LocalUi> ui = started.take();
+    auto request = [&](std::string method, std::string path, std::string body) {
+        HttpRequest out;
+        out.method = std::move(method);
+        out.path = std::move(path);
+        out.target = out.path;
+        out.body = std::move(body);
+        out.headers.emplace_back("host", "127.0.0.1:" + std::to_string(ui->port()));
+        out.headers.emplace_back("authorization", std::string("Bearer ") + kToken);
+        if (out.method == "POST") out.headers.emplace_back("content-type", "application/json");
+        return out;
+    };
+    const HttpResponse state = ui->handle(request("GET", "/api/state", {}));
+    CHECK(state.status == 500);
+    CHECK(hasError(state, "internal"));
+    const HttpResponse action = ui->handle(request("POST", "/api/echo", "{}"));
+    CHECK(action.status == 500);
+    CHECK(hasError(action, "internal"));
+    CHECK(ui->handle(request("GET", "/api/events", {})).stream != nullptr);   // proud bez prvniho snimku
+    ui->stop();
+}
+
+TEST_CASE("local_ui: spoustec prohlizece nese odkaz jen v souboru vlastnika") {
+    test_support::TempDir dir{"apssh-launcher"};
+    const std::string     path = (dir.path / "apssh.launch.html").string();
+    const std::string     url = "http://127.0.0.1:8123/#token=" + std::string(kToken);
+    REQUIRE(writeLauncher(path, url).ok());
+    std::ifstream in(dir.path / "apssh.launch.html", std::ios::binary);
+    const std::string page((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    CHECK(page.find("http-equiv=\"refresh\" content=\"0;url=" + url + "\"") != std::string::npos);
+    CHECK(page.find("no-referrer") != std::string::npos);
+#if !defined(_WIN32)
+    CHECK((std::filesystem::status(dir.path / "apssh.launch.html").permissions() & std::filesystem::perms::all) ==
+          (std::filesystem::perms::owner_read | std::filesystem::perms::owner_write));
+#endif
+    REQUIRE(writeLauncher(path, url).ok());   // znovu: stary soubor se nahradi
+    // Jen odkaz LocalUi: nic, co by v HTML vybehlo z atributu, a nic mimo 127.0.0.1.
+    CHECK(writeLauncher(path, "http://127.0.0.1:8123/#token=a\"><script>").code == ErrorCode::InvalidArgument);
+    CHECK(writeLauncher(path, "http://203.0.113.9/#token=abc").code == ErrorCode::InvalidArgument);
+    CHECK(writeLauncher(path, "http://127.0.0.1:8123/").code == ErrorCode::InvalidArgument);
+    CHECK_FALSE(writeLauncher((dir.path / "missing" / "x.html").string(), url).ok());
 }

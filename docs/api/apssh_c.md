@@ -28,11 +28,13 @@ zařízení účtu (`apssh_device_exec`) a služba cíle (`apssh_access_service_
 mezi zařízeními. Verze 1.4.0 jen přidává. Knihovna sestavená bez SSH
 (`ITHACA_LIB_WITH_APSSH_SSH=OFF`, výchozí – tak ji staví relay) má všechny funkce také, jen vracejí
 `APSSH_UNSUPPORTED` a `apssh_access_available()` vrací 0.
-Verze **1.5.0** měla chat mezi zařízeními účtu (`apssh_chat_*`); ve verzi **1.6.0** se chat
+Verze **1.5.0** měla chat mezi zařízeními účtu (`apssh_chat_*`); ve verzi **2.0.0** se chat
 přestěhoval do samostatné aplikace **apchat** (vlastní sdílená knihovna `apchat`, postavená nad
 objektovou knihovnou C API `ithaca::apssh_c` a hlavičkou `apssh_c_extension.h`), takže `apssh_chat_*`
-z `apssh_c.h` zmizely. Z 1.5.0 zůstává: událost `operation_failed` u operace `connect` nese navíc
-`target_device_id` a `application`. Nové v 1.6.0: volba `client_role_applications` v
+z `apssh_c.h` zmizely – proto nové hlavní číslo (odebrání rozbíjí stávající volání; mimo tento
+repozitář `apssh_chat_*` nikdo nepoužíval). Volající přijme knihovnu se stejným hlavním číslem a
+aspoň svou verzí (Python `apssh` to kontroluje). Z 1.5.0 zůstává: událost `operation_failed` u operace `connect` nese navíc
+`target_device_id` a `application`. Nové v 2.0.0: volba `client_role_applications` v
 `apssh_device_open` (aplikace, jejichž příchozí relace zařízení s rolí `client` přijme; výchozí žádné).
 
 **Rozšíření v jiné sdílené knihovně** (`include/ithaca/apssh/apssh_c_extension.h`): aplikace přeloží
@@ -65,7 +67,7 @@ zanikne.
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `APSSH_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10200`);
+- **Verze:** `APSSH_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `20000`);
   `apssh_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí.

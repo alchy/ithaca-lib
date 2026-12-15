@@ -60,8 +60,10 @@ extern "C" {
 /* APSSH-CDEF-BEGIN */
 
 // Verze rozhrani: hlavni * 10000 + mensi * 100 + oprava. Hlavni cislo roste pri zmene, ktera
-// rozbije stavajici volani; mensi pri pridani funkce.
-#define APSSH_API_VERSION 10600
+// rozbije stavajici volani (2.0.0: funkce apssh_chat_* odebrany, chat je v aplikaci apchat); mensi pri
+// pridani funkce. Volajici prijme knihovnu se stejnym hlavnim cislem a aspon takovou verzi, s jakou
+// byl prelozen (balicek Pythonu apssh to kontroluje pri nacteni).
+#define APSSH_API_VERSION 20000
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define APSSH_OK 0
@@ -410,7 +412,7 @@ APSSH_API int32_t apssh_connection_rename_device(apssh_connection* connection, c
 // options_json (smi byt NULL): {"profile": slozka profilu (prazdna = ITHACA_CONFIG_DIR, jinak vychozi
 // slozka uzivatele), "create": bool (vychozi true; false = profil musi existovat), "log": bool (vychozi
 // true: log do <profil>/apssh.log), "transport":{...}, "reconnect":{...}, "client_role_applications":
-// [aplikace] (od 1.6.0: prichozi relace, ktere zarizeni s roli client prijme; vychozi zadne)}. K relay se nepripojuje.
+// [aplikace] (od 2.0.0: prichozi relace, ktere zarizeni s roli client prijme; vychozi zadne)}. K relay se nepripojuje.
 // Chyby: BUSY (profil ma otevreny jiny proces), NOT_FOUND, FORMAT (poskozeny profil - text rika, ktery
 // soubor), UNSUPPORTED (novejsi format), VERIFICATION_FAILED (ulozeny seznam neplati), IO.
 APSSH_API int32_t apssh_device_open(const uint8_t* options_json, size_t options_size, apssh_device** out_device);

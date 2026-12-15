@@ -207,6 +207,13 @@ TEST_CASE("profile: nastaveni se uklada a overuje") {
     {
         const std::unique_ptr<profile::Profile> opened = openProfile(dir.str());
         CHECK(opened->setSetting("name", "PC-pracovna").ok());
+        // Znaky C1 a ridici znaky smeru textu jmeno odmitne (v okne by otocily nebo skryly text).
+        for (const char* hidden : {"PC\xC2\x85x", "PC\xE2\x80\xAEx", "PC\xE2\x81\xA6x", "PC\xE2\x80\x8Fx", "PC\xD8\x9Cx"}) {
+            CAPTURE(hidden);
+            CHECK(opened->setSetting("name", hidden).code == ErrorCode::InvalidArgument);
+        }
+        CHECK(opened->setSetting("name", "Počítač – kancelář").ok());   // bezne znaky mimo ASCII ano
+        CHECK(opened->setSetting("name", "PC-pracovna").ok());
         CHECK(opened->setSetting("relay", "relay.example.org:8443").ok());
         CHECK(opened->setSetting("role", "server").ok());
         CHECK(opened->setSetting("device_class", "phone").ok());

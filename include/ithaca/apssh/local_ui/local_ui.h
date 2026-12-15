@@ -63,6 +63,14 @@ struct Asset {
 // Vlakno: libovolne.
 bool bearerMatches(std::string_view authorization, std::string_view token) noexcept;
 
+// Spoustec prohlizece: soubor HTML `path`, ktery prohlizec hned presmeruje na `url` (odkaz s tokenem
+// z LocalUi::url()). Program pak otevre prohlizec na CESTU K SOUBORU, ne na odkaz: token tak neni
+// v argumentech procesu (xdg-open / open / prohlizec), ktere na Linuxu a macOS vidi i ostatni
+// uzivatele pocitace. Soubor se pokazde zalozi znovu jen pro vlastnika (POSIX 0600, O_EXCL, bez
+// nasledovani odkazu; na Windows ho chrani prava slozky profilu); program ho smaze pri konci.
+// Vlakno: libovolne (I/O). Chyba: InvalidArgument (url neni odkaz na 127.0.0.1 s tokenem), Io.
+Status writeLauncher(const std::string& path, std::string_view url);
+
 class LocalUi {
 public:
     struct Options {
