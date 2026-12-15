@@ -1,8 +1,8 @@
 // GENEROVANO nastrojem tools/ap/generate_event_catalog.py z tests/fixtures/ap/log-events.json - NEUPRAVOVAT RUCNE.
 // Vklada ho jen src/ap/events/event.cpp (typy EnumRow, FieldRow a EventRow jsou definovane tam).
 
-constexpr const char* kEnumValues_error_code[] = {"version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable"};
-constexpr const char* kEnumValues_outcome[] = {"ok", "email_failed", "version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable"};
+constexpr const char* kEnumValues_error_code[] = {"version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable", "invite_invalid", "invite_expired", "contact_limit", "device_limit"};
+constexpr const char* kEnumValues_outcome[] = {"ok", "email_failed", "version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable", "invite_invalid", "invite_expired", "contact_limit", "device_limit"};
 constexpr const char* kEnumValues_connect_failure[] = {"dns", "tcp", "tls", "certificate", "websocket", "timeout", "proxy"};
 constexpr const char* kEnumValues_close_reason[] = {"local", "peer", "network", "keepalive_timeout", "bye_shutdown", "bye_replaced", "bye_revoked", "bye_invalid", "bye_expired", "decrypt_failed", "protocol_error", "token_invalid", "pair_timeout"};
 constexpr const char* kEnumValues_direct_reason[] = {"off", "not_eligible", "recent_failure", "busy", "helper_refused", "helper_not_opened", "no_answer", "no_address", "no_path", "internal", "cancelled", "not_offered", "relay_first"};
@@ -23,15 +23,19 @@ constexpr const char* kEnumValues_device_add_rejection[] = {"user_rejected", "de
 constexpr const char* kEnumValues_session_refusal[] = {"role_client", "unknown_device", "self"};
 constexpr const char* kEnumValues_message_rejection[] = {"invalid", "unknown_type", "too_large", "unexpected_reply"};
 constexpr const char* kEnumValues_throttle_limit[] = {"compat", "realms", "registration_address", "registration_email", "device_add_address", "totp"};
-constexpr const char* kEnumValues_audit_limit[] = {"", "registration_address", "registration_email", "device_add_address", "totp"};
+constexpr const char* kEnumValues_audit_limit[] = {"", "registration_address", "registration_email", "device_add_address", "totp", "invite_create_account", "invite_fetch_device", "invite_fetch_address", "invite_accept_device"};
 constexpr const char* kEnumValues_email_kind[] = {"registration", "account_reset", "device_added"};
 constexpr const char* kEnumValues_audit_register_step[] = {"register", "email_sent", "email_confirmed", "confirm", "account_init", "expired", "cancelled"};
 constexpr const char* kEnumValues_audit_device_add_step[] = {"request", "confirm", "approve", "reject", "expired"};
+constexpr const char* kEnumValues_contact_operation[] = {"invite_create", "invite_cancel", "invite_fetch", "invite_accept", "invite_reject", "invite_done", "invite_status", "contact_remove", "contact_list"};
+constexpr const char* kEnumValues_contact_notification[] = {"invite_request", "invite_cancelled", "invite_result"};
+constexpr const char* kEnumValues_audit_invite_step[] = {"create", "cancel", "fetch", "accept", "reject", "done", "status", "expired"};
+constexpr const char* kEnumValues_audit_contact_step[] = {"created", "removed", "listed"};
 constexpr const char* kEnumValues_write_setting[] = {"slots_total", "locked"};
 
 constexpr EnumRow kEnumRows[] = {
-    {"error_code", kEnumValues_error_code, 14},
-    {"outcome", kEnumValues_outcome, 16},
+    {"error_code", kEnumValues_error_code, 18},
+    {"outcome", kEnumValues_outcome, 20},
     {"connect_failure", kEnumValues_connect_failure, 7},
     {"close_reason", kEnumValues_close_reason, 13},
     {"direct_reason", kEnumValues_direct_reason, 13},
@@ -52,10 +56,14 @@ constexpr EnumRow kEnumRows[] = {
     {"session_refusal", kEnumValues_session_refusal, 3},
     {"message_rejection", kEnumValues_message_rejection, 4},
     {"throttle_limit", kEnumValues_throttle_limit, 6},
-    {"audit_limit", kEnumValues_audit_limit, 5},
+    {"audit_limit", kEnumValues_audit_limit, 9},
     {"email_kind", kEnumValues_email_kind, 3},
     {"audit_register_step", kEnumValues_audit_register_step, 7},
     {"audit_device_add_step", kEnumValues_audit_device_add_step, 5},
+    {"contact_operation", kEnumValues_contact_operation, 9},
+    {"contact_notification", kEnumValues_contact_notification, 3},
+    {"audit_invite_step", kEnumValues_audit_invite_step, 8},
+    {"audit_contact_step", kEnumValues_audit_contact_step, 3},
     {"write_setting", kEnumValues_write_setting, 2},
 };
 
@@ -118,30 +126,35 @@ constexpr FieldRow kEventFields_55[] = {{"session_id", FieldType::Id16, -1}, {"t
 constexpr FieldRow kEventFields_56[] = {{"target_device_id", FieldType::Id32, -1}, {"error_code", FieldType::Enum, 0}, {"retry_after", FieldType::Integer, -1}};
 constexpr FieldRow kEventFields_57[] = {{"session_id", FieldType::Id16, -1}, {"from_device_id", FieldType::Id32, -1}, {"application", FieldType::Text, -1}, {"leg_node", FieldType::Text, -1}};
 constexpr FieldRow kEventFields_58[] = {{"session_id", FieldType::Id16, -1}, {"from_device_id", FieldType::Id32, -1}, {"reason", FieldType::Enum, 19}};
-constexpr FieldRow kEventFields_59[] = {{"node", FieldType::Text, -1}, {"relay_version", FieldType::Text, -1}};
-constexpr FieldRow kEventFields_60[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"client_version", FieldType::Text, -1}, {"compatible", FieldType::Boolean, -1}};
-constexpr FieldRow kEventFields_61[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}};
-constexpr FieldRow kEventFields_62[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"limit", FieldType::Enum, 21}};
-constexpr FieldRow kEventFields_63[] = {{"node", FieldType::Text, -1}};
-constexpr FieldRow kEventFields_64[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"reason", FieldType::Enum, 6}};
-constexpr FieldRow kEventFields_65[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"error_code", FieldType::Enum, 0}};
-constexpr FieldRow kEventFields_66[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"reason", FieldType::Enum, 3}};
-constexpr FieldRow kEventFields_67[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"device_state", FieldType::Enum, 8}, {"ap_version", FieldType::Text, -1}, {"os_version", FieldType::Text, -1}};
-constexpr FieldRow kEventFields_68[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"reason", FieldType::Enum, 3}};
-constexpr FieldRow kEventFields_69[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"registration_id", FieldType::Id16, -1}, {"step", FieldType::Enum, 24}, {"email_hint", FieldType::Text, -1}, {"limit", FieldType::Enum, 22}};
-constexpr FieldRow kEventFields_70[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"registration_id", FieldType::Id16, -1}};
-constexpr FieldRow kEventFields_71[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"registration_id", FieldType::Id16, -1}};
-constexpr FieldRow kEventFields_72[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"pairing_id", FieldType::Id16, -1}, {"step", FieldType::Enum, 25}, {"email_hint", FieldType::Text, -1}, {"limit", FieldType::Enum, 22}};
-constexpr FieldRow kEventFields_73[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"pairing_id", FieldType::Id16, -1}, {"new_device_id", FieldType::Id32, -1}, {"replaced_device_id", FieldType::Id32, -1}, {"device_list_version", FieldType::Integer, -1}};
-constexpr FieldRow kEventFields_74[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"version", FieldType::Integer, -1}, {"list_hash", FieldType::Fingerprint, -1}};
-constexpr FieldRow kEventFields_75[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"version", FieldType::Integer, -1}, {"list_hash", FieldType::Fingerprint, -1}, {"reason", FieldType::Enum, 12}};
-constexpr FieldRow kEventFields_76[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"session_id", FieldType::Id16, -1}, {"target_device_id", FieldType::Id32, -1}, {"application", FieldType::Text, -1}};
-constexpr FieldRow kEventFields_77[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"session_id", FieldType::Id16, -1}, {"reason", FieldType::Enum, 3}, {"bytes_to_target", FieldType::Integer, -1}, {"bytes_to_caller", FieldType::Integer, -1}};
-constexpr FieldRow kEventFields_78[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"email_kind", FieldType::Enum, 23}, {"email_hint", FieldType::Text, -1}};
-constexpr FieldRow kEventFields_79[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
-constexpr FieldRow kEventFields_80[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
-constexpr FieldRow kEventFields_81[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
-constexpr FieldRow kEventFields_82[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"target_realm", FieldType::Text, -1}, {"setting", FieldType::Enum, 26}, {"value", FieldType::Text, -1}};
+constexpr FieldRow kEventFields_59[] = {{"operation", FieldType::Enum, 26}};
+constexpr FieldRow kEventFields_60[] = {{"operation", FieldType::Enum, 26}, {"error_code", FieldType::Enum, 0}, {"retry_after", FieldType::Integer, -1}};
+constexpr FieldRow kEventFields_61[] = {{"notification", FieldType::Enum, 27}};
+constexpr FieldRow kEventFields_62[] = {{"node", FieldType::Text, -1}, {"relay_version", FieldType::Text, -1}};
+constexpr FieldRow kEventFields_63[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"client_version", FieldType::Text, -1}, {"compatible", FieldType::Boolean, -1}};
+constexpr FieldRow kEventFields_64[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}};
+constexpr FieldRow kEventFields_65[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"limit", FieldType::Enum, 21}};
+constexpr FieldRow kEventFields_66[] = {{"node", FieldType::Text, -1}};
+constexpr FieldRow kEventFields_67[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"reason", FieldType::Enum, 6}};
+constexpr FieldRow kEventFields_68[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"error_code", FieldType::Enum, 0}};
+constexpr FieldRow kEventFields_69[] = {{"node", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"reason", FieldType::Enum, 3}};
+constexpr FieldRow kEventFields_70[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"device_state", FieldType::Enum, 8}, {"ap_version", FieldType::Text, -1}, {"os_version", FieldType::Text, -1}};
+constexpr FieldRow kEventFields_71[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"reason", FieldType::Enum, 3}};
+constexpr FieldRow kEventFields_72[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"registration_id", FieldType::Id16, -1}, {"step", FieldType::Enum, 24}, {"email_hint", FieldType::Text, -1}, {"limit", FieldType::Enum, 22}};
+constexpr FieldRow kEventFields_73[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"registration_id", FieldType::Id16, -1}};
+constexpr FieldRow kEventFields_74[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"registration_id", FieldType::Id16, -1}};
+constexpr FieldRow kEventFields_75[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"pairing_id", FieldType::Id16, -1}, {"step", FieldType::Enum, 25}, {"email_hint", FieldType::Text, -1}, {"limit", FieldType::Enum, 22}};
+constexpr FieldRow kEventFields_76[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"pairing_id", FieldType::Id16, -1}, {"new_device_id", FieldType::Id32, -1}, {"replaced_device_id", FieldType::Id32, -1}, {"device_list_version", FieldType::Integer, -1}};
+constexpr FieldRow kEventFields_77[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"version", FieldType::Integer, -1}, {"list_hash", FieldType::Fingerprint, -1}};
+constexpr FieldRow kEventFields_78[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"version", FieldType::Integer, -1}, {"list_hash", FieldType::Fingerprint, -1}, {"reason", FieldType::Enum, 12}};
+constexpr FieldRow kEventFields_79[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"step", FieldType::Enum, 28}, {"limit", FieldType::Enum, 22}};
+constexpr FieldRow kEventFields_80[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"step", FieldType::Enum, 29}};
+constexpr FieldRow kEventFields_81[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"session_id", FieldType::Id16, -1}, {"target_device_id", FieldType::Id32, -1}, {"application", FieldType::Text, -1}};
+constexpr FieldRow kEventFields_82[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"session_id", FieldType::Id16, -1}, {"reason", FieldType::Enum, 3}, {"bytes_to_target", FieldType::Integer, -1}, {"bytes_to_caller", FieldType::Integer, -1}};
+constexpr FieldRow kEventFields_83[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"email_kind", FieldType::Enum, 23}, {"email_hint", FieldType::Text, -1}};
+constexpr FieldRow kEventFields_84[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
+constexpr FieldRow kEventFields_85[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
+constexpr FieldRow kEventFields_86[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
+constexpr FieldRow kEventFields_87[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"target_realm", FieldType::Text, -1}, {"setting", FieldType::Enum, 30}, {"value", FieldType::Text, -1}};
 
 constexpr EventRow kEventRows[] = {
     {"control_connecting", log::Severity::Info, "ap.transport", kEventFields_0, 2},
@@ -203,28 +216,33 @@ constexpr EventRow kEventRows[] = {
     {"connect_failed", log::Severity::Warning, "ap.service", kEventFields_56, 3},
     {"incoming_session_received", log::Severity::Info, "ap.service", kEventFields_57, 4},
     {"incoming_session_refused", log::Severity::Warning, "ap.service", kEventFields_58, 3},
-    {"relay_started", log::Severity::Info, "ap.relay", kEventFields_59, 2},
-    {"compat_requested", log::Severity::Info, "ap.relay", kEventFields_60, 4},
-    {"realms_requested", log::Severity::Info, "ap.relay", kEventFields_61, 2},
-    {"request_throttled", log::Severity::Warning, "ap.relay", kEventFields_62, 3},
-    {"proxy_header_rejected", log::Severity::Error, "ap.relay", kEventFields_63, 1},
-    {"relay_handshake_rejected", log::Severity::Warning, "ap.relay", kEventFields_64, 3},
-    {"hello_rejected", log::Severity::Warning, "ap.relay", kEventFields_65, 4},
-    {"leg_rejected", log::Severity::Warning, "ap.relay", kEventFields_66, 3},
-    {"connect", log::Severity::Info, "ap.audit", kEventFields_67, 9},
-    {"disconnect", log::Severity::Info, "ap.audit", kEventFields_68, 7},
-    {"register", log::Severity::Info, "ap.audit", kEventFields_69, 10},
-    {"account_created", log::Severity::Info, "ap.audit", kEventFields_70, 7},
-    {"account_reset", log::Severity::Warning, "ap.audit", kEventFields_71, 7},
-    {"device_add", log::Severity::Info, "ap.audit", kEventFields_72, 10},
-    {"device_added", log::Severity::Info, "ap.audit", kEventFields_73, 10},
-    {"device_list_stored", log::Severity::Info, "ap.audit", kEventFields_74, 8},
-    {"device_list_refused", log::Severity::Warning, "ap.audit", kEventFields_75, 9},
-    {"session_open", log::Severity::Info, "ap.audit", kEventFields_76, 9},
-    {"session_close", log::Severity::Info, "ap.audit", kEventFields_77, 10},
-    {"email_failed", log::Severity::Warning, "ap.audit", kEventFields_78, 8},
-    {"admin_created", log::Severity::Info, "ap.audit", kEventFields_79, 6},
-    {"admin_login", log::Severity::Info, "ap.audit", kEventFields_80, 6},
-    {"admin_logout", log::Severity::Info, "ap.audit", kEventFields_81, 6},
-    {"write", log::Severity::Info, "ap.audit", kEventFields_82, 9},
+    {"contact_request_sent", log::Severity::Info, "ap.service", kEventFields_59, 1},
+    {"contact_request_failed", log::Severity::Warning, "ap.service", kEventFields_60, 3},
+    {"contact_notification_received", log::Severity::Info, "ap.service", kEventFields_61, 1},
+    {"relay_started", log::Severity::Info, "ap.relay", kEventFields_62, 2},
+    {"compat_requested", log::Severity::Info, "ap.relay", kEventFields_63, 4},
+    {"realms_requested", log::Severity::Info, "ap.relay", kEventFields_64, 2},
+    {"request_throttled", log::Severity::Warning, "ap.relay", kEventFields_65, 3},
+    {"proxy_header_rejected", log::Severity::Error, "ap.relay", kEventFields_66, 1},
+    {"relay_handshake_rejected", log::Severity::Warning, "ap.relay", kEventFields_67, 3},
+    {"hello_rejected", log::Severity::Warning, "ap.relay", kEventFields_68, 4},
+    {"leg_rejected", log::Severity::Warning, "ap.relay", kEventFields_69, 3},
+    {"connect", log::Severity::Info, "ap.audit", kEventFields_70, 9},
+    {"disconnect", log::Severity::Info, "ap.audit", kEventFields_71, 7},
+    {"register", log::Severity::Info, "ap.audit", kEventFields_72, 10},
+    {"account_created", log::Severity::Info, "ap.audit", kEventFields_73, 7},
+    {"account_reset", log::Severity::Warning, "ap.audit", kEventFields_74, 7},
+    {"device_add", log::Severity::Info, "ap.audit", kEventFields_75, 10},
+    {"device_added", log::Severity::Info, "ap.audit", kEventFields_76, 10},
+    {"device_list_stored", log::Severity::Info, "ap.audit", kEventFields_77, 8},
+    {"device_list_refused", log::Severity::Warning, "ap.audit", kEventFields_78, 9},
+    {"invite", log::Severity::Info, "ap.audit", kEventFields_79, 8},
+    {"contact", log::Severity::Info, "ap.audit", kEventFields_80, 7},
+    {"session_open", log::Severity::Info, "ap.audit", kEventFields_81, 9},
+    {"session_close", log::Severity::Info, "ap.audit", kEventFields_82, 10},
+    {"email_failed", log::Severity::Warning, "ap.audit", kEventFields_83, 8},
+    {"admin_created", log::Severity::Info, "ap.audit", kEventFields_84, 6},
+    {"admin_login", log::Severity::Info, "ap.audit", kEventFields_85, 6},
+    {"admin_logout", log::Severity::Info, "ap.audit", kEventFields_86, 6},
+    {"write", log::Severity::Info, "ap.audit", kEventFields_87, 9},
 };

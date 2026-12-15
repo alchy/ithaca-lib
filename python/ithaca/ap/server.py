@@ -27,19 +27,21 @@ from .core import _Handle, service_public_key
 COMMANDS = (
     "lookup_device", "store_device_list", "session_ready", "start_registration", "verify_registration_code",
     "create_account", "cancel_registration", "start_device_add", "verify_device_add_code", "approve_device_add",
-    "reject_device_add", "open_session", "refresh_presence", "close_transport",
+    "reject_device_add", "open_session", "refresh_presence", "close_transport", "invite_create", "invite_cancel",
+    "invite_fetch", "invite_accept", "invite_reject", "invite_done", "invite_status", "contact_remove", "contact_list",
 )
 
 # Stavy vysledku (hodnota `status`).
 STATUSES = (
     "ok", "invalid", "not_allowed", "expired", "bad_code", "throttled", "realm_unknown", "realm_full", "realm_locked",
-    "peer_offline", "already_resolved", "stale_list", "email_failed", "unavailable",
+    "peer_offline", "already_resolved", "stale_list", "email_failed", "unavailable", "invite_invalid", "invite_expired",
+    "contact_limit", "device_limit",
 )
 
 # Pole vysledku, ktera jadro prijima.
 RESULT_FIELDS = frozenset({
     "retry_after", "limit", "user_id", "email", "id", "registration_code", "expires_at", "account", "pending",
-    "user_public_key", "account_reset", "session_token", "leg_node",
+    "user_public_key", "account_reset", "session_token", "leg_node", "expires_in", "box", "invite_state", "contacts",
 })
 
 

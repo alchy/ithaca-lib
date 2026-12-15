@@ -140,6 +140,7 @@ struct OperationFailed {
     uint32_t          retry_after = 0;
     control::DeviceId target_device_id{};   // cil odmitnuteho `connect`; u ostatnich operaci nuly
     std::string       application;          // aplikace odmitnuteho `connect` (z connectTo); jinak ""
+    std::vector<uint8_t> id;                // uchyt pozvanky (8 B) nebo user_id (text) u operaci uvodu do kontaktu; jinak prazdne
 };
 // Zmenu se nepodarilo zapsat do profilu nebo ji profil odmitl (napr. rozdvojeny seznam).
 struct StorageFailed {
@@ -147,10 +148,23 @@ struct StorageFailed {
     std::string detail;   // anglicky pro log
 };
 
+// Uvod do kontaktu: udalosti jsou stejne jako u ControlClient (docs/protocols/ap-messages.md, kap. 8).
+using InviteCreated = control::InviteCreated;
+using InviteCancelDone = control::InviteCancelDone;
+using InviteFetched = control::InviteFetched;
+using InviteAccepted = control::InviteAccepted;
+using InviteRejectDone = control::InviteRejectDone;
+using InviteApproved = control::InviteApproved;
+using InviteStatusReceived = control::InviteStatusReceived;
+using ContactRemoved = control::ContactRemoved;
+using ContactListReceived = control::ContactListReceived;
+using InviteRequested = control::InviteRequested;
+using InviteCancelledByRelay = control::InviteCancelledByRelay;
+using InviteResultReceived = control::InviteResultReceived;
 using Event = std::variant<ConnectionChanged, Connected, AccountLost, RegistrationStarted, RegistrationEmailConfirmed,
                            RegistrationCompleted, RegistrationEnded, DeviceAddStarted, PairingCodeReady, DeviceAddCompleted,
                            DeviceAddEnded, DeviceAddRequested, DeviceAddResolved, DevicesChanged, IncomingSession,
-                           OperationFailed, StorageFailed>;
+                           OperationFailed, StorageFailed, InviteCreated, InviteCancelDone, InviteFetched, InviteAccepted, InviteRejectDone, InviteApproved, InviteStatusReceived, ContactRemoved, ContactListReceived, InviteRequested, InviteCancelledByRelay, InviteResultReceived>;
 // "connection_changed", "connected", "account_lost", "registration_started", ... Vlakno: libovolne, RT-SAFE.
 const char* eventName(const Event& event) noexcept;
 
@@ -384,6 +398,18 @@ public:
     Status rename(const control::DeviceId& device_id, std::string_view name);
     Status revoke(const control::DeviceId& device_id);
     // Smaze ucet z profilu (identita zarizeni zustava). Jen kdyz spojeni nebezi. Chyba: InvalidArgument, Io.
+    // ---- Uvod do kontaktu (osobne predana pozvanka; jen registrovane zarizeni, relay realmu musi funkci nabizet) ----
+    // Vysledek prijde jako udalost (InviteCreated, InviteFetched, ...), chyba relay jako OperationFailed s `id`
+    // = uchyt (8 B) nebo user_id. Chyby: Io (neni spojeni), InvalidArgument.
+    Status inviteCreate(const control::InviteHandle& handle, control::ByteView box_a);
+    Status inviteCancel(const control::InviteHandle& handle);
+    Status inviteFetch(const control::InviteHandle& handle);
+    Status inviteAccept(const control::InviteHandle& handle, control::ByteView box_b);
+    Status inviteReject(const control::InviteHandle& handle);
+    Status inviteDone(const control::InviteHandle& handle);
+    Status inviteStatus(const control::InviteHandle& handle);
+    Status contactRemove(std::string_view user_id);
+    Status contactList();
     Status resetAccount();
     // Zapomene pripnuty klic sluzby (profil bez uctu, spojeni nebezi). Chyba: InvalidArgument, Io.
     Status forgetServiceKey();

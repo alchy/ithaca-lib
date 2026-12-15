@@ -117,14 +117,14 @@ struct StartDeviceAdd {
 };
 // `device_add_confirm`: overit kod TOTP uctu. Po Ok relay rozesle device_add_pending pocitacum.
 // Vysledek: Ok (user_id, user_public_key, email) · BadCode · Expired · NotAllowed · Throttled ·
-// PeerOffline · Unavailable.
+// PeerOffline · DeviceLimit (realm uz drzi nejvyssi pocet zarizeni uctu) · Unavailable.
 struct VerifyDeviceAddCode {
     Id16        pairing_id{};
     std::string totp_code;
 };
 // `device_add_approve` proslo kontrolami spojeni: atomicky rozhodnout parovani a ulozit seznam
 // (jen kdyz relay stale drzi seznam s `held_list_hash`). Vysledek: Ok (email) · Expired ·
-// AlreadyResolved · StaleList · NotAllowed · Invalid · Unavailable.
+// AlreadyResolved · StaleList · NotAllowed · Invalid · DeviceLimit · Unavailable.
 struct ApproveDeviceAdd {
     Id16                  pairing_id{};
     std::string           user_id;
@@ -142,14 +142,82 @@ struct RejectDeviceAdd {
     Id16        pairing_id{};
     std::string user_id;
 };
-// `connect` (cil je v seznamu uctu a neni to volajici). Relay overi roli a pritomnost cile, vyda
-// tokeny a cili posle incoming_session. Vysledek: Ok (id = session_id, session_token, leg_node) ·
-// NotAllowed · PeerOffline · Unavailable.
+// `connect` (cil neni volajici). Relay overi roli a pritomnost cile, vyda tokeny a cili posle
+// incoming_session. `in_account` = cil je v seznamu uctu volajiciho; jinak (`false`) relay pusti spojeni
+// jen po hrane mezi ucty (kontakty) a jen pro realm, ktery funkci nabizi, a na cizi nebo neexistujici
+// cil odpovi NotAllowed stejne jako na cil bez hrany. Vysledek: Ok (id = session_id, session_token,
+// leg_node) · NotAllowed · PeerOffline · Unavailable.
 struct OpenSession {
     std::string user_id;
     std::string realm;
     DeviceId    target_device_id{};
     std::string application;
+    bool        in_account = true;
+};
+// ---- Uvod do kontaktu (jen registrovane zarizeni; relay realmu bez teto funkce odpovi NotAllowed) ----
+// Relay vidi jen uchyt a boxy; tajemstvi pozvanky nezna. Vsechny: `user_id` a `realm` jsou z tohoto spojeni.
+// `invite_create`: zalozit pozvanku, starsi zivou stejneho uctu zrusit (jejimu zarizeni poslat
+// invite_cancelled), spocitat lhutu. Vysledek: Ok (expires_in) · InviteInvalid (uchyt uz existuje) ·
+// Throttled (retry_after, limit) · NotAllowed · Unavailable.
+struct StartInvite {
+    std::string          user_id;
+    std::string          realm;
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;
+};
+// `invite_cancel`: zrusit vlastni pozvanku. Vysledek: Ok (i kdyz uz neni) · NotAllowed · Unavailable.
+struct CancelInvite {
+    std::string  user_id;
+    std::string  realm;
+    InviteHandle handle{};
+};
+// `invite_fetch`: vydat box_a (pozvanku nespotrebuje). Vysledek: Ok (box) · InviteInvalid · Throttled ·
+// NotAllowed · Unavailable.
+struct FetchInvite {
+    std::string  user_id;
+    std::string  realm;
+    InviteHandle handle{};
+};
+// `invite_accept`: atomicky overit zivy uchyt a online zakladatele, spotrebovat ho a predat box_b.
+// Vysledek: Ok (expires_in) · InviteInvalid · PeerOffline (nic se nespotrebovalo) · ContactLimit ·
+// Throttled · NotAllowed · Unavailable.
+struct AcceptInvite {
+    std::string          user_id;
+    std::string          realm;
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;
+};
+// `invite_reject`. Vysledek: Ok · InviteInvalid · InviteExpired · NotAllowed · Unavailable.
+struct RejectInvite {
+    std::string  user_id;
+    std::string  realm;
+    InviteHandle handle{};
+};
+// `invite_done`: schvaleni zakladatelem; relay vytvori hranu. Vysledek: Ok · InviteInvalid ·
+// InviteExpired (po lhute) · ContactLimit · NotAllowed · Unavailable.
+struct FinishInvite {
+    std::string  user_id;
+    std::string  realm;
+    InviteHandle handle{};
+};
+// `invite_status`: osud pozvanky pro toho, kdo ji prijal. Vysledek: Ok (invite_state, expires_in u
+// "waiting") · InviteInvalid · NotAllowed · Unavailable.
+struct QueryInvite {
+    std::string  user_id;
+    std::string  realm;
+    InviteHandle handle{};
+};
+// `contact_remove`: smazat hranu mezi `user_id` a `contact_user_id` (obema stranam, bez oznameni).
+// Vysledek: Ok (i kdyz hrana neni) · NotAllowed · Unavailable.
+struct RemoveContact {
+    std::string user_id;
+    std::string realm;
+    std::string contact_user_id;
+};
+// `contact_list`. Vysledek: Ok (contacts) · NotAllowed · Unavailable.
+struct ListContacts {
+    std::string user_id;
+    std::string realm;
 };
 // Zarizeni zije (`ping` nebo odpoved na `ping`): obnovit pritomnost. Bez vysledku.
 struct RefreshPresence {};
@@ -160,7 +228,9 @@ struct CloseTransport {
 
 using CommandBody = std::variant<LookupDevice, StoreDeviceList, SessionReady, StartRegistration, VerifyRegistrationCode,
                                  CreateAccount, CancelRegistration, StartDeviceAdd, VerifyDeviceAddCode, ApproveDeviceAdd,
-                                 RejectDeviceAdd, OpenSession, RefreshPresence, CloseTransport>;
+                                 RejectDeviceAdd, OpenSession, RefreshPresence, CloseTransport, StartInvite,
+                                 CancelInvite, FetchInvite, AcceptInvite, RejectInvite, FinishInvite, QueryInvite,
+                                 RemoveContact, ListContacts>;
 
 struct ServerCommand {
     uint64_t    id = 0;                  // cislo prikazu na tomto spojeni (od 1)
@@ -174,7 +244,7 @@ const char* commandName(const CommandBody& body) noexcept;
 
 enum class CommandStatus : uint8_t {
     Ok, Invalid, NotAllowed, Expired, BadCode, Throttled, RealmUnknown, RealmFull, RealmLocked, PeerOffline,
-    AlreadyResolved, StaleList, EmailFailed, Unavailable,
+    AlreadyResolved, StaleList, EmailFailed, Unavailable, InviteInvalid, InviteExpired, ContactLimit, DeviceLimit,
 };
 // "ok", "invalid", ... Vlakno: libovolne, RT-SAFE.
 const char* commandStatusName(CommandStatus status) noexcept;
@@ -203,6 +273,12 @@ struct CommandResult {
     bool          account_reset = false;
     SessionToken  session_token{};
     std::string   leg_node;
+    // Uvod do kontaktu: `expires_in` (zbyvajici sekundy, 1 .. 300), `box` (box_a u fetch), `invite_state`
+    // ("waiting" / "done" / "rejected" / "expired" u query), `contacts` (u list).
+    uint32_t      expires_in = 0;
+    std::vector<uint8_t> box;
+    std::string   invite_state;
+    std::vector<ContactEntry> contacts;
 };
 
 // ---- Automat ---------------------------------------------------------------------------------------
@@ -329,6 +405,11 @@ private:
                        std::string_view user_id = {}, std::string_view limit = {});
     void auditDeviceAdd(std::string_view step, std::string_view outcome, const Id16* pairing_id, std::string_view email,
                         std::string_view user_id = {}, std::string_view limit = {});
+
+    void auditInvite(std::string_view step, std::string_view outcome, std::string_view limit = {});
+    void auditContact(std::string_view step, std::string_view outcome);
+    void startContactRequest(const Request& request);
+    Status completeContact(const CommandBody& command, const CommandResult& result);
 
     void handleMessage(ByteView plaintext, uint64_t now_ms);
     void drainQueue(uint64_t now_ms);

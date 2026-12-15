@@ -1233,6 +1233,77 @@ int32_t ap_client_rename_device(ap_client* client, const uint8_t* device_id, siz
     });
 }
 
+int32_t ap_client_invite_create(ap_client* client, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        if (box == nullptr && box_size != 0) return invalid("box is NULL");
+        return automaton.inviteCreate(id.value(), control::ByteView(box, box_size), now_ms);
+    });
+}
+
+int32_t ap_client_invite_cancel(ap_client* client, const uint8_t* handle, size_t handle_size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return automaton.inviteCancel(id.value(), now_ms);
+    });
+}
+
+int32_t ap_client_invite_fetch(ap_client* client, const uint8_t* handle, size_t handle_size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return automaton.inviteFetch(id.value(), now_ms);
+    });
+}
+
+int32_t ap_client_invite_accept(ap_client* client, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        if (box == nullptr && box_size != 0) return invalid("box is NULL");
+        return automaton.inviteAccept(id.value(), control::ByteView(box, box_size), now_ms);
+    });
+}
+
+int32_t ap_client_invite_reject(ap_client* client, const uint8_t* handle, size_t handle_size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return automaton.inviteReject(id.value(), now_ms);
+    });
+}
+
+int32_t ap_client_invite_done(ap_client* client, const uint8_t* handle, size_t handle_size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return automaton.inviteDone(id.value(), now_ms);
+    });
+}
+
+int32_t ap_client_invite_status(ap_client* client, const uint8_t* handle, size_t handle_size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return automaton.inviteStatus(id.value(), now_ms);
+    });
+}
+
+int32_t ap_client_contact_remove(ap_client* client, const char* user_id, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        if (user_id == nullptr) return invalid("user_id is NULL");
+        return automaton.contactRemove(user_id, now_ms);
+    });
+}
+
+int32_t ap_client_contact_list(ap_client* client, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        return automaton.contactList(now_ms);
+    });
+}
+
 int32_t ap_session_transport_closed_at(ap_session* session, const char* reason, uint64_t now_ms) {
     return onSessionAt(session, now_ms, [&](control::DeviceSession& automaton) -> Status {
         const Result<control::CloseReason> parsed = c_api::legCloseReason(reason == nullptr ? "" : reason);

@@ -179,6 +179,42 @@ class Device(_Handle):
     def revoke(self, device_id: bytes) -> None:
         check(lib.ap_device_revoke(self.pointer, *data(device_id)))
 
+    def invite_create(self, handle: bytes, box_a: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteCreate); vysledek prijde jako udalost."""
+        check(lib.ap_device_invite_create(self.pointer, *data(handle), *data(box_a)))
+
+    def invite_cancel(self, handle: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteCancel); vysledek prijde jako udalost."""
+        check(lib.ap_device_invite_cancel(self.pointer, *data(handle)))
+
+    def invite_fetch(self, handle: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteFetch); vysledek prijde jako udalost."""
+        check(lib.ap_device_invite_fetch(self.pointer, *data(handle)))
+
+    def invite_accept(self, handle: bytes, box_b: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteAccept); vysledek prijde jako udalost."""
+        check(lib.ap_device_invite_accept(self.pointer, *data(handle), *data(box_b)))
+
+    def invite_reject(self, handle: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteReject); vysledek prijde jako udalost."""
+        check(lib.ap_device_invite_reject(self.pointer, *data(handle)))
+
+    def invite_done(self, handle: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteDone); vysledek prijde jako udalost."""
+        check(lib.ap_device_invite_done(self.pointer, *data(handle)))
+
+    def invite_status(self, handle: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteStatus); vysledek prijde jako udalost."""
+        check(lib.ap_device_invite_status(self.pointer, *data(handle)))
+
+    def contact_remove(self, user_id: str) -> None:
+        """Uvod do kontaktu (ControlClient.contactRemove); vysledek prijde jako udalost."""
+        check(lib.ap_device_contact_remove(self.pointer, text(user_id)))
+
+    def contact_list(self) -> None:
+        """Uvod do kontaktu (ControlClient.contactList); vysledek prijde jako udalost."""
+        check(lib.ap_device_contact_list(self.pointer))
+
     def reset_account(self) -> None:
         check(lib.ap_device_reset_account(self.pointer))
 

@@ -561,8 +561,14 @@ TEST_CASE("ap_control server: connect to self is invalid, outside the account no
     RawDevice device;
     device.helloRegistered("signed_list_2");
     device.expectError(device.send(Connect{device.server->deviceId(), "apssh"}), ProtocolError::Invalid);
-    device.expectError(device.send(Connect{hexArray<32>(device.world.at("devices").at("notebook").at("device_id")), "apssh"}),
-                       ProtocolError::NotAllowed);
+    // Cil mimo seznam uctu: knihovna sama neodmita, relay rozhodne podle hran mezi ucty (kontakty).
+    const uint32_t foreign_id = device.send(Connect{hexArray<32>(device.world.at("devices").at("notebook").at("device_id")), "apssh"});
+    const ServerCommand foreign = device.command();
+    CHECK_FALSE(std::get<OpenSession>(foreign.body).in_account);
+    CommandResult no_edge;
+    no_edge.status = CommandStatus::NotAllowed;
+    device.complete(foreign, no_edge);
+    device.expectError(foreign_id, ProtocolError::NotAllowed);
     device.noCommand();
     const uint32_t id = device.send(Connect{hexArray<32>(device.world.at("devices").at("mac").at("device_id")), "apssh"});
     const ServerCommand open = device.command();

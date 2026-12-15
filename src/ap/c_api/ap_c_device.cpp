@@ -91,6 +91,14 @@ struct Overloaded : Handlers... {
 template <typename... Handlers>
 Overloaded(Handlers...) -> Overloaded<Handlers...>;
 
+// Udalosti uvodu do kontaktu jsou stejne jako u ControlClient: pole vyrobi jeho prevod.
+template <typename Contact>
+Json contactJson(const Contact& contact) {
+    Json value = c_api::clientEventJson(control::ClientEvent{contact});
+    value.erase("event");
+    return value;
+}
+
 Json eventJson(const device::Event& event) {
     Json value = std::visit(
         Overloaded{
@@ -138,9 +146,22 @@ Json eventJson(const device::Event& event) {
                     value["target_device_id"] = hexOf(failed.target_device_id);
                     value["application"] = failed.application;
                 }
+                if (!failed.id.empty()) value["id"] = hexOf(failed.id);
                 return value;
             },
             [](const device::StorageFailed& failed) { return Json{{"what", failed.what}, {"detail", failed.detail}}; },
+            [](const device::InviteCreated& contact) { return contactJson(contact); },
+            [](const device::InviteCancelDone& contact) { return contactJson(contact); },
+            [](const device::InviteFetched& contact) { return contactJson(contact); },
+            [](const device::InviteAccepted& contact) { return contactJson(contact); },
+            [](const device::InviteRejectDone& contact) { return contactJson(contact); },
+            [](const device::InviteApproved& contact) { return contactJson(contact); },
+            [](const device::InviteStatusReceived& contact) { return contactJson(contact); },
+            [](const device::ContactRemoved& contact) { return contactJson(contact); },
+            [](const device::ContactListReceived& contact) { return contactJson(contact); },
+            [](const device::InviteRequested& contact) { return contactJson(contact); },
+            [](const device::InviteCancelledByRelay& contact) { return contactJson(contact); },
+            [](const device::InviteResultReceived& contact) { return contactJson(contact); },
         },
         event);
     value["event"] = device::eventName(event);
@@ -418,6 +439,77 @@ int32_t ap_device_revoke(ap_device* device, const uint8_t* device_id, size_t siz
         const Result<control::DeviceId> id = fixedArray<32>(device_id, size, "device_id");
         if (!id.ok()) return id.error();
         return target.revoke(id.value());
+    });
+}
+
+int32_t ap_device_invite_create(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        if (box == nullptr && box_size != 0) return invalid("box is NULL");
+        return target.inviteCreate(id.value(), control::ByteView(box, box_size));
+    });
+}
+
+int32_t ap_device_invite_cancel(ap_device* device, const uint8_t* handle, size_t handle_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return target.inviteCancel(id.value());
+    });
+}
+
+int32_t ap_device_invite_fetch(ap_device* device, const uint8_t* handle, size_t handle_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return target.inviteFetch(id.value());
+    });
+}
+
+int32_t ap_device_invite_accept(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        if (box == nullptr && box_size != 0) return invalid("box is NULL");
+        return target.inviteAccept(id.value(), control::ByteView(box, box_size));
+    });
+}
+
+int32_t ap_device_invite_reject(ap_device* device, const uint8_t* handle, size_t handle_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return target.inviteReject(id.value());
+    });
+}
+
+int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return target.inviteDone(id.value());
+    });
+}
+
+int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return target.inviteStatus(id.value());
+    });
+}
+
+int32_t ap_device_contact_remove(ap_device* device, const char* user_id) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (user_id == nullptr) return invalid("user_id is NULL");
+        return target.contactRemove(user_id);
+    });
+}
+
+int32_t ap_device_contact_list(ap_device* device) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        return target.contactList();
     });
 }
 

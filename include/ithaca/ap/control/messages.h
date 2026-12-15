@@ -51,15 +51,24 @@ inline constexpr size_t kControlMessageMaxSize = secure::kFramePlaintextMax;
 inline constexpr uint32_t kRetryAfterMax = 86400;
 inline constexpr size_t kDevicesStatusMaxDevices = 64;
 inline constexpr size_t kRecentAddressesMax = 5;
+// Uvod do kontaktu (pozvanka, docs/protocols/ap-messages.md kap. 8): delka uchytu, meze boxu, lhuty a
+// nejvetsi pocet hran v seznamu kontaktu. Lhuty meri relay; zarizeni dostava jen zbyvajici sekundy.
+inline constexpr size_t   kInviteHandleSize = 8;
+inline constexpr size_t   kInviteBoxMin = 29;
+inline constexpr size_t   kInviteBoxMax = 4096;
+inline constexpr uint32_t kInviteWindowSeconds = 300;
+inline constexpr size_t   kContactsMax = 512;
 
 // ---- Vycty ---------------------------------------------------------------------------------------
 
 // Typ zpravy (pole `type`). Pozadavky: Hello .. Ping; oznameni: RegisterEmailConfirmed .. Bye.
 enum class MessageType : uint8_t {
     Hello, Register, RegisterConfirm, AccountInit, RegisterCancel,
-    DeviceAddRequest, DeviceAddConfirm, DeviceAddApprove, DeviceAddReject, Connect, Ping,
+    DeviceAddRequest, DeviceAddConfirm, DeviceAddApprove, DeviceAddReject, Connect,
+    InviteCreate, InviteCancel, InviteFetch, InviteAccept, InviteReject, InviteDone, InviteStatus,
+    ContactRemove, ContactList, Ping,
     RegisterEmailConfirmed, RegisterExpired, DeviceAddPending, DeviceAddResult, DeviceAddResolved,
-    IncomingSession, DeviceListUpdate, DevicesStatus, Bye,
+    IncomingSession, DeviceListUpdate, DevicesStatus, InviteRequest, InviteCancelled, InviteResult, Bye,
 };
 // "hello", "register", ... Vlakno: libovolne, RT-SAFE.
 const char* messageTypeName(MessageType type) noexcept;
@@ -72,6 +81,7 @@ std::optional<MessageType> messageTypeFromName(std::string_view name) noexcept;
 enum class ProtocolError : uint8_t {
     VersionIncompatible, RealmUnknown, RealmFull, RealmLocked, BadCode, Throttled, Expired, PeerOffline,
     AlreadyResolved, StaleList, NotAllowed, Invalid, UnknownType, Unavailable,
+    InviteInvalid, InviteExpired, ContactLimit, DeviceLimit,
 };
 // "version_incompatible", ... Vlakno: libovolne, RT-SAFE.
 const char* protocolErrorName(ProtocolError error) noexcept;
@@ -101,6 +111,13 @@ const char* pendingStateName(PendingState state) noexcept;
 
 enum class DeviceAddOutcome : uint8_t { Approved, Rejected, Expired };
 const char* deviceAddOutcomeName(DeviceAddOutcome outcome) noexcept;
+
+// Stav pozvanky pro toho, kdo ji prijal (`invite_status`): Waiting = ceka se na schvaleni (s `expires_in`).
+enum class InviteState : uint8_t { Waiting, Done, Rejected, Expired };
+const char* inviteStateName(InviteState state) noexcept;
+// Konec pozvanky (`invite_result`).
+enum class InviteOutcome : uint8_t { Done, Rejected, Expired };
+const char* inviteOutcomeName(InviteOutcome outcome) noexcept;
 
 // ---- Spolecne casti ------------------------------------------------------------------------------
 
@@ -185,12 +202,58 @@ struct Connect {
     std::string application;
     bool operator==(const Connect&) const = default;
 };
+
+// ---- Uvod do kontaktu (osobni jednorazova pozvanka; relay nezna tajemstvi, vidi jen uchyt a boxy) ----
+using InviteHandle = std::array<uint8_t, kInviteHandleSize>;
+
+// Zalozi pozvanku: `box` je box_a (uzivatelsky klic a seznam zakladatele zasifrovane tajemstvim, ktere relay nema).
+struct InviteCreate {
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;                           // kInviteBoxMin .. kInviteBoxMax
+    bool operator==(const InviteCreate&) const = default;
+};
+struct InviteCancel {
+    InviteHandle handle{};
+    bool operator==(const InviteCancel&) const = default;
+};
+struct InviteFetch {
+    InviteHandle handle{};
+    bool operator==(const InviteFetch&) const = default;
+};
+// Prijeti pozvanky: `box` je box_b pro zakladatele (relay ho jen preda, neuklada).
+struct InviteAccept {
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;
+    bool operator==(const InviteAccept&) const = default;
+};
+struct InviteReject {
+    InviteHandle handle{};
+    bool operator==(const InviteReject&) const = default;
+};
+struct InviteDone {
+    InviteHandle handle{};
+    bool operator==(const InviteDone&) const = default;
+};
+struct InviteStatus {
+    InviteHandle handle{};
+    bool operator==(const InviteStatus&) const = default;
+};
+// Smaze spolecnou hranu s uctem `user_id` (obema stranam, nikomu se to neoznamuje).
+struct ContactRemove {
+    std::string user_id;
+    bool operator==(const ContactRemove&) const = default;
+};
+struct ContactList {
+    bool operator==(const ContactList&) const = default;
+};
 struct Ping {
     bool operator==(const Ping&) const = default;
 };
 
 using RequestBody = std::variant<Hello, Register, RegisterConfirm, AccountInit, RegisterCancel, DeviceAddRequest,
-                                 DeviceAddConfirm, DeviceAddApprove, DeviceAddReject, Connect, Ping>;
+                                 DeviceAddConfirm, DeviceAddApprove, DeviceAddReject, Connect, InviteCreate,
+                                 InviteCancel, InviteFetch, InviteAccept, InviteReject, InviteDone, InviteStatus,
+                                 ContactRemove, ContactList, Ping>;
 
 struct Request {
     uint32_t    request_id = 0;
@@ -237,9 +300,36 @@ struct ConnectResult {
     std::string  leg_node;
     bool operator==(const ConnectResult&) const = default;
 };
+struct InviteCreateResult {
+    uint32_t expires_in = 0;                            // 1 .. 300 s od doruceni na relay
+    bool operator==(const InviteCreateResult&) const = default;
+};
+struct InviteFetchResult {
+    std::vector<uint8_t> box;                           // box_a
+    bool operator==(const InviteFetchResult&) const = default;
+};
+struct InviteAcceptResult {
+    uint32_t expires_in = 0;                            // zbyva zakladateli na schvaleni (1 .. 300 s)
+    bool operator==(const InviteAcceptResult&) const = default;
+};
+struct InviteStatusResult {
+    InviteState state = InviteState::Waiting;
+    uint32_t    expires_in = 0;                         // jen u Waiting (1 .. 300 s)
+    bool operator==(const InviteStatusResult&) const = default;
+};
+struct ContactEntry {
+    std::string user_id;
+    uint64_t    since = 0;                              // kdy hrana vznikla
+    bool operator==(const ContactEntry&) const = default;
+};
+struct ContactListResult {
+    std::vector<ContactEntry> contacts;                 // 0 .. 512
+    bool operator==(const ContactListResult&) const = default;
+};
 
 using ResultBody = std::variant<EmptyResult, HelloResult, RegisterResult, RegisterConfirmResult, DeviceAddRequestResult,
-                                DeviceAddConfirmResult, ConnectResult>;
+                                DeviceAddConfirmResult, ConnectResult, InviteCreateResult, InviteFetchResult,
+                                InviteAcceptResult, InviteStatusResult, ContactListResult>;
 
 // ---- Oznameni (relay -> zarizeni; Bye obema smery) --------------------------------------------------
 
@@ -306,13 +396,32 @@ struct DevicesStatus {
     std::vector<DeviceStatus> devices;                  // 1-64
     bool operator==(const DevicesStatus&) const = default;
 };
+// Zakladateli: nekdo pozvanku prijal; `box` je box_b, `expires_in` zbyva na schvaleni.
+struct InviteRequest {
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;
+    uint32_t             expires_in = 0;
+    bool operator==(const InviteRequest&) const = default;
+};
+// Zarizeni zakladatele: pozvanka zanikla (nove QR stejneho uctu ji nahradilo).
+struct InviteCancelled {
+    InviteHandle handle{};
+    bool operator==(const InviteCancelled&) const = default;
+};
+// Tomu, kdo pozvanku prijal: jak skoncila.
+struct InviteResult {
+    InviteHandle  handle{};
+    InviteOutcome outcome = InviteOutcome::Done;
+    bool operator==(const InviteResult&) const = default;
+};
 struct Bye {
     ByeReason reason = ByeReason::Shutdown;
     bool operator==(const Bye&) const = default;
 };
 
 using Notification = std::variant<RegisterEmailConfirmed, RegisterExpired, DeviceAddPending, DeviceAddResult,
-                                  DeviceAddResolved, IncomingSession, DeviceListUpdate, DevicesStatus, Bye>;
+                                  DeviceAddResolved, IncomingSession, DeviceListUpdate, DevicesStatus, InviteRequest,
+                                  InviteCancelled, InviteResult, Bye>;
 MessageType notificationType(const Notification& notification) noexcept;
 
 // ---- Kodovani --------------------------------------------------------------------------------------

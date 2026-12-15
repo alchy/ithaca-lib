@@ -8,7 +8,7 @@
 ERROR_CODES = [
     "version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled",
     "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid",
-    "unknown_type", "unavailable",
+    "unknown_type", "unavailable", "invite_invalid", "invite_expired", "contact_limit", "device_limit",
 ]
 
 # Vycty: jmeno -> povolene hodnoty. Hodnota "" znamena "neni znamo / netyka se".
@@ -47,10 +47,16 @@ ENUMS = {
     "session_refusal": ["role_client", "unknown_device", "self"],
     "message_rejection": ["invalid", "unknown_type", "too_large", "unexpected_reply"],
     "throttle_limit": ["compat", "realms", "registration_address", "registration_email", "device_add_address", "totp"],
-    "audit_limit": ["", "registration_address", "registration_email", "device_add_address", "totp"],
+    "audit_limit": ["", "registration_address", "registration_email", "device_add_address", "totp",
+                    "invite_create_account", "invite_fetch_device", "invite_fetch_address", "invite_accept_device"],
     "email_kind": ["registration", "account_reset", "device_added"],
     "audit_register_step": ["register", "email_sent", "email_confirmed", "confirm", "account_init", "expired", "cancelled"],
     "audit_device_add_step": ["request", "confirm", "approve", "reject", "expired"],
+    "contact_operation": ["invite_create", "invite_cancel", "invite_fetch", "invite_accept", "invite_reject",
+                          "invite_done", "invite_status", "contact_remove", "contact_list"],
+    "contact_notification": ["invite_request", "invite_cancelled", "invite_result"],
+    "audit_invite_step": ["create", "cancel", "fetch", "accept", "reject", "done", "status", "expired"],
+    "audit_contact_step": ["created", "removed", "listed"],
     "write_setting": ["slots_total", "locked"],
 }
 
@@ -227,6 +233,15 @@ SECTIONS = [
          SESSION + [("from_device_id", "id32"), ("reason", "enum:session_refusal")],
          "cíl nohu neotevře"),
     ]),
+    ("Uvod do kontaktu (osobní jednorázová pozvánka)", "Klient. Úchyt, boxy ani tajemství pozvánky se nelogují.", [
+        ("contact_request_sent", "INFO", "ap.service", [("operation", "enum:contact_operation")],
+         "odesláno `invite_*`, `contact_remove` nebo `contact_list`"),
+        ("contact_request_failed", "WARNING", "ap.service",
+         [("operation", "enum:contact_operation"), ("error_code", "enum:error_code"), ("retry_after", "integer")],
+         "relay požadavek odmítl (`retry_after` 0, když ho chyba nenese)"),
+        ("contact_notification_received", "INFO", "ap.service", [("notification", "enum:contact_notification")],
+         "přišlo `invite_request`, `invite_cancelled` nebo `invite_result`"),
+    ]),
     ("Relay – provozní log", "Jen to, co nastane dřív, než je znám realm (část S).", [
         ("relay_started", "INFO", "ap.relay", [("node", "text"), ("relay_version", "text")], "uzel běží"),
         ("compat_requested", "INFO", "ap.relay",
@@ -273,6 +288,11 @@ SECTIONS = [
         ("device_list_refused", "WARNING", "ap.audit",
          AUDIT + [("version", "integer"), ("list_hash", "fingerprint"), ("reason", "enum:list_rejection")],
          "relay seznam odmítl"),
+        ("invite", "INFO", "ap.audit",
+         AUDIT + [("step", "enum:audit_invite_step"), ("limit", "enum:audit_limit")],
+         "krok osobní pozvánky (`outcome` je `invite_invalid` u neplatné, prošlé, zrušené, použité i cizí pozvánky – bez rozlišení; úchyt, boxy ani tajemství se nelogují)"),
+        ("contact", "INFO", "ap.audit", AUDIT + [("step", "enum:audit_contact_step")],
+         "hrana kontaktu vznikla (`created`), byla smazána (`removed`) nebo zařízení vyžádalo seznam (`listed`); `outcome` `contact_limit` při dosažení stropu hran"),
         ("session_open", "INFO", "ap.audit",
          AUDIT + [("session_id", "id16"), ("target_device_id", "id32"), ("application", "text")],
          "`connect` vyřízeno"),

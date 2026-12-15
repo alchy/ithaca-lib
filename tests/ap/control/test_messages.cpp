@@ -28,6 +28,11 @@ MessageType requestOfResult(const std::string& rule) {
         {"device_add_request_result", MessageType::DeviceAddRequest},
         {"device_add_confirm_result", MessageType::DeviceAddConfirm},
         {"connect_result", MessageType::Connect},
+        {"invite_create_result", MessageType::InviteCreate},
+        {"invite_fetch_result", MessageType::InviteFetch},
+        {"invite_accept_result", MessageType::InviteAccept},
+        {"invite_status_result", MessageType::InviteStatus},
+        {"contact_list_result", MessageType::ContactList},
     };
     for (const auto& [name, type] : kRules) {
         if (rule.find("result: " + name + "}") != std::string::npos) return type;
@@ -77,18 +82,27 @@ TEST_CASE("ap_control messages: every example decodes and encodes back to the sa
         REQUIRE_MESSAGE(encoded.ok(), errorText(encoded.error()));
         CHECK(toHex(encoded.value()) == toHex(bytes));
     }
-    CHECK(requests == 12);
-    CHECK(notifications == 12);
-    CHECK(results == 11);
-    CHECK(errors == 3);
+    CHECK(requests == 21);
+    CHECK(notifications == 16);
+    CHECK(results == 18);
+    CHECK(errors == 7);
 }
 
 TEST_CASE("ap_control messages: examples outside the schema are refused") {
     const io::Json fixture = ap_test::loadFixture("messages.json");
-    REQUIRE(fixture.at("invalid").size() == 14);
+    REQUIRE(fixture.at("invalid").size() == 24);
     for (const io::Json& example : fixture.at("invalid")) {
         CAPTURE(example.at("description").get<std::string>());
         const DecodedMessage message = decodeMessage(hexBytes(example.at("cbor")));
+        if (message.failure == DecodeFailure::None && message.kind == MessageKind::Response && !message.response.is_error) {
+            // Vysledek nenese typ: o schema rozhoduje az to, na co odpovida. Spatny vysledek nesmi projit u zadneho
+            // pozadavku, ktery nevraci prazdny vysledek.
+            const MessageType typed[] = {MessageType::InviteCreate, MessageType::InviteAccept, MessageType::InviteStatus};
+            bool refused = false;
+            for (const MessageType type : typed) refused = refused || !decodeResult(type, message.response.result).ok();
+            CHECK(refused);
+            continue;
+        }
         CHECK(message.failure != DecodeFailure::None);
     }
 }
@@ -163,6 +177,35 @@ TEST_CASE("ap_control messages: the encoder refuses values outside the schema") 
         resolved.resolved_by_device_id.reset();
         CHECK_FALSE(encodeNotification(resolved).ok());
     }
+    SUBCASE("invitation: box and expires_in limits") {
+        InviteCreate create;
+        create.box.assign(kInviteBoxMin - 1, 0);
+        request.body = create;
+        CHECK_FALSE(encodeRequest(request).ok());
+        create.box.assign(kInviteBoxMin, 0);
+        request.body = create;
+        CHECK(encodeRequest(request).ok());
+        create.box.assign(kInviteBoxMax + 1, 0);
+        request.body = create;
+        CHECK_FALSE(encodeRequest(request).ok());
+        CHECK_FALSE(encodeResult(1, InviteCreateResult{0}).ok());
+        CHECK_FALSE(encodeResult(1, InviteCreateResult{kInviteWindowSeconds + 1}).ok());
+        CHECK(encodeResult(1, InviteCreateResult{kInviteWindowSeconds}).ok());
+        CHECK_FALSE(encodeNotification(InviteRequest{InviteHandle{}, std::vector<uint8_t>(kInviteBoxMin, 1), 0}).ok());
+    }
+    SUBCASE("invitation: status result carries expires_in exactly when waiting") {
+        CHECK_FALSE(encodeResult(1, InviteStatusResult{InviteState::Waiting, 0}).ok());
+        CHECK(encodeResult(1, InviteStatusResult{InviteState::Waiting, 5}).ok());
+        // expires_in u ukonceneho stavu se nekoduje (hodnota se ignoruje), vysledek je platny a kratky
+        CHECK(encodeResult(1, InviteStatusResult{InviteState::Done, 0}).ok());
+    }
+    SUBCASE("invitation: contact list is limited to 512 entries") {
+        ContactListResult list;
+        for (size_t index = 0; index < kContactsMax; ++index) list.contacts.push_back({"u_0123456789abcdef0123456789abcdef", 1});
+        CHECK(encodeResult(1, list).ok());
+        list.contacts.push_back({"u_0123456789abcdef0123456789abcdef", 1});
+        CHECK_FALSE(encodeResult(1, list).ok());
+    }
     SUBCASE("text checks") {
         CHECK(validRealm("ap"));
         CHECK_FALSE(validRealm("Ap"));
@@ -194,4 +237,10 @@ TEST_CASE("ap_control messages: names of enumerations") {
     CHECK(protocolErrorFromName("peer_offline") == ProtocolError::PeerOffline);
     CHECK(std::string(byeReasonName(ByeReason::Revoked)) == "revoked");
     CHECK(std::string(pendingStateName(PendingState::WaitingAccountInit)) == "waiting_account_init");
+    CHECK(std::string(messageTypeName(MessageType::InviteAccept)) == "invite_accept");
+    CHECK(messageTypeFromName("invite_result") == MessageType::InviteResult);
+    CHECK(isRequestType(MessageType::ContactList));
+    CHECK_FALSE(isRequestType(MessageType::InviteRequest));
+    CHECK(protocolErrorFromName("contact_limit") == ProtocolError::ContactLimit);
+    CHECK(std::string(protocolErrorName(ProtocolError::DeviceLimit)) == "device_limit");
 }

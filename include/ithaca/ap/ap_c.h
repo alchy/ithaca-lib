@@ -513,6 +513,41 @@ AP_API int32_t ap_device_session_receive(ap_device_session* session, int32_t tim
 AP_API int32_t ap_device_session_state(const ap_device_session* session, ap_buffer* out_json);
 AP_API int32_t ap_device_session_close(ap_device_session* session);
 
+// ---- Uvod do kontaktu (osobni pozvanka mezi ucty; docs/protocols/ap-messages.md, kap. 8) ----
+// Jen registrovane zarizeni; vysledek prijde jako udalost (invite_created, invite_fetched, invite_accepted,
+// invite_approved, invite_status_received, contact_removed, contact_list_received, ...), chyba relay jako
+// operation_failed s `id` (uchyt 8 B hex, u contact_remove user_id). Uchyt je 8 B, box 29 az 4096 B,
+// user_id text. Chyby: INVALID_ARGUMENT (stav, velikosti), IO (jen ap_device_*: spojeni neni).
+AP_API int32_t ap_client_invite_create(ap_client* client, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size, uint64_t now_ms);
+AP_API int32_t ap_client_invite_cancel(ap_client* client, const uint8_t* handle, size_t handle_size, uint64_t now_ms);
+AP_API int32_t ap_client_invite_fetch(ap_client* client, const uint8_t* handle, size_t handle_size, uint64_t now_ms);
+AP_API int32_t ap_client_invite_accept(ap_client* client, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size, uint64_t now_ms);
+AP_API int32_t ap_client_invite_reject(ap_client* client, const uint8_t* handle, size_t handle_size, uint64_t now_ms);
+AP_API int32_t ap_client_invite_done(ap_client* client, const uint8_t* handle, size_t handle_size, uint64_t now_ms);
+AP_API int32_t ap_client_invite_status(ap_client* client, const uint8_t* handle, size_t handle_size, uint64_t now_ms);
+AP_API int32_t ap_client_contact_remove(ap_client* client, const char* user_id, uint64_t now_ms);
+AP_API int32_t ap_client_contact_list(ap_client* client, uint64_t now_ms);
+
+AP_API int32_t ap_connection_invite_create(ap_connection* connection, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);
+AP_API int32_t ap_connection_invite_cancel(ap_connection* connection, const uint8_t* handle, size_t handle_size);
+AP_API int32_t ap_connection_invite_fetch(ap_connection* connection, const uint8_t* handle, size_t handle_size);
+AP_API int32_t ap_connection_invite_accept(ap_connection* connection, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);
+AP_API int32_t ap_connection_invite_reject(ap_connection* connection, const uint8_t* handle, size_t handle_size);
+AP_API int32_t ap_connection_invite_done(ap_connection* connection, const uint8_t* handle, size_t handle_size);
+AP_API int32_t ap_connection_invite_status(ap_connection* connection, const uint8_t* handle, size_t handle_size);
+AP_API int32_t ap_connection_contact_remove(ap_connection* connection, const char* user_id);
+AP_API int32_t ap_connection_contact_list(ap_connection* connection);
+
+AP_API int32_t ap_device_invite_create(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);
+AP_API int32_t ap_device_invite_cancel(ap_device* device, const uint8_t* handle, size_t handle_size);
+AP_API int32_t ap_device_invite_fetch(ap_device* device, const uint8_t* handle, size_t handle_size);
+AP_API int32_t ap_device_invite_accept(ap_device* device, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size);
+AP_API int32_t ap_device_invite_reject(ap_device* device, const uint8_t* handle, size_t handle_size);
+AP_API int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size);
+AP_API int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);
+AP_API int32_t ap_device_contact_remove(ap_device* device, const char* user_id);
+AP_API int32_t ap_device_contact_list(ap_device* device);
+
 /* AP-CDEF-END */
 
 #ifdef __cplusplus

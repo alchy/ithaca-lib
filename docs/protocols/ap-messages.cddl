@@ -8,13 +8,17 @@ message = request / response / notification
 
 request = hello / register / register_confirm / account_init / register_cancel
         / device_add_request / device_add_confirm / device_add_approve / device_add_reject
-        / connect / ping
+        / connect
+        / invite_create / invite_cancel / invite_fetch / invite_accept / invite_reject / invite_done
+        / invite_status / contact_remove / contact_list
+        / ping
 
 response = response_success / response_error
 
 notification = register_email_confirmed / register_expired
              / device_add_pending / device_add_result / device_add_resolved
-             / incoming_session / device_list_update / devices_status / bye
+             / incoming_session / device_list_update / devices_status
+             / invite_request / invite_cancelled / invite_result / bye
 
 ; ---------------------------------------------------------------------------------------------
 ; Zakladni typy
@@ -50,6 +54,9 @@ session_token = bstr .size 32             ; nahodne, 256 bitu, jednorazove, plat
 leg_node = tstr .regexp "[a-z0-9]{1,16}"  ; uzel v ceste /ap/v1/leg/<leg_node>
 wrapped_secret = bstr .size (82..4096)    ; ap-protocol.md, Obaleni tajemstvi
 wrapped_user_key = bstr .size 113         ; obaleny skalar P-256 (32 B), ucel "user-key"
+invite_handle = bstr .size 8              ; nahodny uchyt pozvanky (64 bitu), vybira zakladatel
+invite_box = bstr .size (29..4096)        ; nonce 12 B || AES-256-GCM (kryptotext || znacka 16 B); relay ho neotevre
+invite_seconds = 1..300                   ; zbyvajici sekundy lhuty; meri relay
 
 device_info = {
   "device_name": device_name,
@@ -109,6 +116,8 @@ response_error = {"reply_to": request_id, "error": error}
 
 result = empty_result / hello_result / register_result / register_confirm_result
        / device_add_request_result / device_add_confirm_result / connect_result
+       / invite_create_result / invite_fetch_result / invite_accept_result / invite_status_result
+       / contact_list_result
 empty_result = {}
 
 error = {"code": error_code_with_retry, "retry_after": 1..86400}
@@ -118,6 +127,7 @@ error_code_with_retry = "throttled" / "unavailable"
 error_code_plain = "version_incompatible" / "realm_unknown" / "realm_full" / "realm_locked"
                  / "bad_code" / "expired" / "peer_offline" / "already_resolved" / "stale_list"
                  / "not_allowed" / "invalid" / "unknown_type"
+                 / "invite_invalid" / "invite_expired" / "contact_limit" / "device_limit"
 
 ping = {"type": "ping", "request_id": request_id}                       ; vysledek empty_result
 
@@ -336,6 +346,38 @@ device_status = {
   "recent_addresses": [0*5 recent_address],   ; od nejnovejsi
 }
 recent_address = {"address": client_address, "seen_at": timestamp}
+
+; ---------------------------------------------------------------------------------------------
+; Uvod do kontaktu (osobni jednorazova pozvanka, ap-messages.md kap. 8)
+; ---------------------------------------------------------------------------------------------
+
+invite_create = {"type": "invite_create", "request_id": request_id, "handle": invite_handle, "box": invite_box}
+invite_create_result = {"expires_in": invite_seconds}
+
+invite_cancel = {"type": "invite_cancel", "request_id": request_id, "handle": invite_handle}   ; vysledek empty_result
+
+invite_fetch = {"type": "invite_fetch", "request_id": request_id, "handle": invite_handle}
+invite_fetch_result = {"box": invite_box}
+
+invite_accept = {"type": "invite_accept", "request_id": request_id, "handle": invite_handle, "box": invite_box}
+invite_accept_result = {"expires_in": invite_seconds}
+
+invite_reject = {"type": "invite_reject", "request_id": request_id, "handle": invite_handle}   ; vysledek empty_result
+invite_done = {"type": "invite_done", "request_id": request_id, "handle": invite_handle}       ; vysledek empty_result
+
+invite_status = {"type": "invite_status", "request_id": request_id, "handle": invite_handle}
+invite_status_result = {"state": "waiting", "expires_in": invite_seconds}
+                     / {"state": "done" / "rejected" / "expired"}
+
+contact_remove = {"type": "contact_remove", "request_id": request_id, "user_id": user_id}      ; vysledek empty_result
+
+contact_list = {"type": "contact_list", "request_id": request_id}
+contact_list_result = {"contacts": [0*512 contact_entry]}
+contact_entry = {"user_id": user_id, "since": timestamp}
+
+invite_request = {"type": "invite_request", "handle": invite_handle, "box": invite_box, "expires_in": invite_seconds}
+invite_cancelled = {"type": "invite_cancelled", "handle": invite_handle}
+invite_result = {"type": "invite_result", "handle": invite_handle, "outcome": "done" / "rejected" / "expired"}
 
 ; ---------------------------------------------------------------------------------------------
 ; Verejne API (JSON pres HTTPS; stejne schema nad datovym modelem JSON)

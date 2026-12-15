@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE))
 
 import ap_cbor as cbor  # noqa: E402
 import ap_cddl as cddl  # noqa: E402
+import ap_contacts as contacts  # noqa: E402
 import ap_flows as flows  # noqa: E402
 import ap_formats as fmt  # noqa: E402
 import ap_log_catalog as catalog  # noqa: E402
@@ -721,6 +722,9 @@ def build_message_values(w):
     """Priklady zprav: (jmeno, pravidlo CDDL, smer, hodnota)."""
     registration = w.registration_id
     pairing = w.pairing_id
+    document = contacts.build(w, seed)
+    invite = {"handle": bytes.fromhex(document["handle"]), "box_a": bytes.fromhex(document["box_a"]),
+              "box_b": bytes.fromhex(document["box_b"])}
     pending_key = {"type": "device_add_pending", "pairing_id": pairing, "device_name": w.mac.name,
                    "device_class": "computer", "signing_key": w.mac.signing_key,
                    "key_agreement_key": w.mac.key_agreement_key,
@@ -807,6 +811,53 @@ def build_message_values(w):
          {"type": "connect", "request_id": 7, "target_device_id": w.mac.device_id, "application": "apssh"}),
         ("connect_result", response("connect_result"), "relay_to_device",
          {"reply_to": 7, "result": {"session_id": w.session_id, "session_token": w.caller_token, "leg_node": "1"}}),
+        ("invite_create", "invite_create", "device_to_relay",
+         {"type": "invite_create", "request_id": 9, "handle": invite["handle"], "box": invite["box_a"]}),
+        ("invite_create_result", response("invite_create_result"), "relay_to_device",
+         {"reply_to": 9, "result": {"expires_in": 300}}),
+        ("invite_cancel", "invite_cancel", "device_to_relay",
+         {"type": "invite_cancel", "request_id": 10, "handle": invite["handle"]}),
+        ("invite_fetch", "invite_fetch", "device_to_relay",
+         {"type": "invite_fetch", "request_id": 4, "handle": invite["handle"]}),
+        ("invite_fetch_result", response("invite_fetch_result"), "relay_to_device",
+         {"reply_to": 4, "result": {"box": invite["box_a"]}}),
+        ("invite_accept", "invite_accept", "device_to_relay",
+         {"type": "invite_accept", "request_id": 5, "handle": invite["handle"], "box": invite["box_b"]}),
+        ("invite_accept_result", response("invite_accept_result"), "relay_to_device",
+         {"reply_to": 5, "result": {"expires_in": 300}}),
+        ("invite_reject", "invite_reject", "device_to_relay",
+         {"type": "invite_reject", "request_id": 11, "handle": invite["handle"]}),
+        ("invite_done", "invite_done", "device_to_relay",
+         {"type": "invite_done", "request_id": 12, "handle": invite["handle"]}),
+        ("invite_status", "invite_status", "device_to_relay",
+         {"type": "invite_status", "request_id": 6, "handle": invite["handle"]}),
+        ("invite_status_result_waiting", response("invite_status_result"), "relay_to_device",
+         {"reply_to": 6, "result": {"state": "waiting", "expires_in": 121}}),
+        ("invite_status_result_done", response("invite_status_result"), "relay_to_device",
+         {"reply_to": 6, "result": {"state": "done"}}),
+        ("contact_remove", "contact_remove", "device_to_relay",
+         {"type": "contact_remove", "request_id": 13, "user_id": w.other_user_id}),
+        ("contact_list", "contact_list", "device_to_relay", {"type": "contact_list", "request_id": 14}),
+        ("contact_list_result", response("contact_list_result"), "relay_to_device",
+         {"reply_to": 14, "result": {"contacts": [{"user_id": w.other_user_id, "since": TIME + 900}]}}),
+        ("contact_list_result_empty", response("contact_list_result"), "relay_to_device",
+         {"reply_to": 14, "result": {"contacts": []}}),
+        ("invite_request", "invite_request", "relay_to_device",
+         {"type": "invite_request", "handle": invite["handle"], "box": invite["box_b"], "expires_in": 287}),
+        ("invite_cancelled", "invite_cancelled", "relay_to_device",
+         {"type": "invite_cancelled", "handle": invite["handle"]}),
+        ("invite_result_done", "invite_result", "relay_to_device",
+         {"type": "invite_result", "handle": invite["handle"], "outcome": "done"}),
+        ("invite_result_expired", "invite_result", "relay_to_device",
+         {"type": "invite_result", "handle": invite["handle"], "outcome": "expired"}),
+        ("error_invite_invalid", "response_error", "relay_to_device",
+         {"reply_to": 4, "error": {"code": "invite_invalid"}}),
+        ("error_invite_expired", "response_error", "relay_to_device",
+         {"reply_to": 12, "error": {"code": "invite_expired"}}),
+        ("error_contact_limit", "response_error", "relay_to_device",
+         {"reply_to": 5, "error": {"code": "contact_limit"}}),
+        ("error_device_limit", "response_error", "relay_to_device",
+         {"reply_to": 3, "error": {"code": "device_limit"}}),
         ("incoming_session", "incoming_session", "relay_to_device",
          {"type": "incoming_session", "session_id": w.session_id, "from_device_id": w.pc.device_id,
           "application": "apssh", "session_token": w.target_token, "leg_node": "1"}),
@@ -826,6 +877,9 @@ def build_message_values(w):
 def build_invalid_values(w):
     """Priklady, ktere schema musi odmitnout: (popis, pravidlo, hodnota)."""
     hello = {"type": "hello", "request_id": 1, "realm": REALM, "protocol_versions": [1], "device_info": w.pc.info()}
+    document = contacts.build(w, seed)
+    invite = {"handle": bytes.fromhex(document["handle"]), "box_a": bytes.fromhex(document["box_a"]),
+              "box_b": bytes.fromhex(document["box_b"])}
     return [
         ("nezname pole", "message", dict(hello, comment="x")),
         ("chybi povinne pole device_info", "message",
@@ -852,6 +906,26 @@ def build_invalid_values(w):
          {"type": "device_add_resolved", "pairing_id": w.pairing_id, "outcome": "approved"}),
         ("prazdne protocol_versions", "message", dict(hello, protocol_versions=[])),
         ("device_class mimo vycet", "message", dict(hello, device_info=dict(w.pc.info(), device_class="tablet"))),
+        ("uchyt pozvanky kratsi nez 8 bajtu", "message",
+         {"type": "invite_cancel", "request_id": 10, "handle": invite["handle"][:7]}),
+        ("box pozvanky kratsi nez 29 bajtu", "message",
+         {"type": "invite_create", "request_id": 9, "handle": invite["handle"], "box": bytes(28)}),
+        ("box pozvanky delsi nez 4096 bajtu", "message",
+         {"type": "invite_accept", "request_id": 5, "handle": invite["handle"], "box": bytes(4097)}),
+        ("invite_create_result s nulovym expires_in", "message",
+         {"reply_to": 9, "result": {"expires_in": 0}}),
+        ("invite_request s expires_in 301", "message",
+         {"type": "invite_request", "handle": invite["handle"], "box": invite["box_b"], "expires_in": 301}),
+        ("invite_result s neznamym vysledkem", "message",
+         {"type": "invite_result", "handle": invite["handle"], "outcome": "approved"}),
+        ("contact_remove s neplatnym user_id", "message",
+         {"type": "contact_remove", "request_id": 13, "user_id": "u_XYZ"}),
+        ("invite_fetch s dalsim polem", "message",
+         {"type": "invite_fetch", "request_id": 4, "handle": invite["handle"], "box": invite["box_a"]}),
+        ("invite_accept bez boxu", "message",
+         {"type": "invite_accept", "request_id": 5, "handle": invite["handle"]}),
+        ("chyba invite_invalid s retry_after", "message",
+         {"reply_to": 4, "error": {"code": "invite_invalid", "retry_after": 5}}),
     ]
 
 
@@ -1042,6 +1116,7 @@ def build_all():
         "device-list.json": build_device_list(w),
         "messages.json": messages,
         "log-events.json": build_log(w),
+        "contact-invite.json": contacts.build(w, seed),
         "control-flows.json": flows.build(w, sys.modules[__name__]),
     }
 

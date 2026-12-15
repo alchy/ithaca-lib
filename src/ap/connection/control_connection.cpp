@@ -368,6 +368,34 @@ Status ControlConnection::renameDevice(const control::DeviceId& device_id, std::
     });
 }
 
+Status ControlConnection::inviteCreate(const control::InviteHandle& handle, control::ByteView box_a) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.inviteCreate(handle, box_a, now); });
+}
+Status ControlConnection::inviteCancel(const control::InviteHandle& handle) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.inviteCancel(handle, now); });
+}
+Status ControlConnection::inviteFetch(const control::InviteHandle& handle) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.inviteFetch(handle, now); });
+}
+Status ControlConnection::inviteAccept(const control::InviteHandle& handle, control::ByteView box_b) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.inviteAccept(handle, box_b, now); });
+}
+Status ControlConnection::inviteReject(const control::InviteHandle& handle) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.inviteReject(handle, now); });
+}
+Status ControlConnection::inviteDone(const control::InviteHandle& handle) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.inviteDone(handle, now); });
+}
+Status ControlConnection::inviteStatus(const control::InviteHandle& handle) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.inviteStatus(handle, now); });
+}
+Status ControlConnection::contactRemove(std::string_view user_id) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.contactRemove(user_id, now); });
+}
+Status ControlConnection::contactList() {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.contactList(now); });
+}
+
 template <typename Event>
 Result<SessionConnection::Config> ControlConnection::sessionConfigFrom(const Event& event) {
     SessionConnection::Config session;

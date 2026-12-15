@@ -72,34 +72,39 @@ enum class EventId : uint16_t {
     ConnectFailed = 56,   // connect_failed
     IncomingSessionReceived = 57,   // incoming_session_received
     IncomingSessionRefused = 58,   // incoming_session_refused
-    RelayStarted = 59,   // relay_started
-    CompatRequested = 60,   // compat_requested
-    RealmsRequested = 61,   // realms_requested
-    RequestThrottled = 62,   // request_throttled
-    ProxyHeaderRejected = 63,   // proxy_header_rejected
-    RelayHandshakeRejected = 64,   // relay_handshake_rejected
-    HelloRejected = 65,   // hello_rejected
-    LegRejected = 66,   // leg_rejected
-    Connect = 67,   // connect
-    Disconnect = 68,   // disconnect
-    Register = 69,   // register
-    AccountCreated = 70,   // account_created
-    AccountReset = 71,   // account_reset
-    DeviceAdd = 72,   // device_add
-    DeviceAdded = 73,   // device_added
-    DeviceListStored = 74,   // device_list_stored
-    DeviceListRefused = 75,   // device_list_refused
-    SessionOpen = 76,   // session_open
-    SessionClose = 77,   // session_close
-    EmailFailed = 78,   // email_failed
-    AdminCreated = 79,   // admin_created
-    AdminLogin = 80,   // admin_login
-    AdminLogout = 81,   // admin_logout
-    Write = 82,   // write
+    ContactRequestSent = 59,   // contact_request_sent
+    ContactRequestFailed = 60,   // contact_request_failed
+    ContactNotificationReceived = 61,   // contact_notification_received
+    RelayStarted = 62,   // relay_started
+    CompatRequested = 63,   // compat_requested
+    RealmsRequested = 64,   // realms_requested
+    RequestThrottled = 65,   // request_throttled
+    ProxyHeaderRejected = 66,   // proxy_header_rejected
+    RelayHandshakeRejected = 67,   // relay_handshake_rejected
+    HelloRejected = 68,   // hello_rejected
+    LegRejected = 69,   // leg_rejected
+    Connect = 70,   // connect
+    Disconnect = 71,   // disconnect
+    Register = 72,   // register
+    AccountCreated = 73,   // account_created
+    AccountReset = 74,   // account_reset
+    DeviceAdd = 75,   // device_add
+    DeviceAdded = 76,   // device_added
+    DeviceListStored = 77,   // device_list_stored
+    DeviceListRefused = 78,   // device_list_refused
+    Invite = 79,   // invite
+    Contact = 80,   // contact
+    SessionOpen = 81,   // session_open
+    SessionClose = 82,   // session_close
+    EmailFailed = 83,   // email_failed
+    AdminCreated = 84,   // admin_created
+    AdminLogin = 85,   // admin_login
+    AdminLogout = 86,   // admin_logout
+    Write = 87,   // write
 };
 
 // Pocet udalosti katalogu.
-inline constexpr size_t kEventCount = 83;
+inline constexpr size_t kEventCount = 88;
 
 // Nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach).
 inline constexpr size_t kEventMessageMaxBytes = 2551;

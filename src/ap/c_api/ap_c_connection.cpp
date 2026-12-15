@@ -469,6 +469,77 @@ int32_t ap_connection_revoke_device(ap_connection* connection, const uint8_t* de
     });
 }
 
+int32_t ap_connection_invite_create(ap_connection* connection, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        if (box == nullptr && box_size != 0) return invalid("box is NULL");
+        return control.inviteCreate(id.value(), control::ByteView(box, box_size));
+    });
+}
+
+int32_t ap_connection_invite_cancel(ap_connection* connection, const uint8_t* handle, size_t handle_size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return control.inviteCancel(id.value());
+    });
+}
+
+int32_t ap_connection_invite_fetch(ap_connection* connection, const uint8_t* handle, size_t handle_size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return control.inviteFetch(id.value());
+    });
+}
+
+int32_t ap_connection_invite_accept(ap_connection* connection, const uint8_t* handle, size_t handle_size, const uint8_t* box, size_t box_size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        if (box == nullptr && box_size != 0) return invalid("box is NULL");
+        return control.inviteAccept(id.value(), control::ByteView(box, box_size));
+    });
+}
+
+int32_t ap_connection_invite_reject(ap_connection* connection, const uint8_t* handle, size_t handle_size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return control.inviteReject(id.value());
+    });
+}
+
+int32_t ap_connection_invite_done(ap_connection* connection, const uint8_t* handle, size_t handle_size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return control.inviteDone(id.value());
+    });
+}
+
+int32_t ap_connection_invite_status(ap_connection* connection, const uint8_t* handle, size_t handle_size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::InviteHandle> id = fixedArray<8>(handle, handle_size, "handle");
+        if (!id.ok()) return id.error();
+        return control.inviteStatus(id.value());
+    });
+}
+
+int32_t ap_connection_contact_remove(ap_connection* connection, const char* user_id) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        if (user_id == nullptr) return invalid("user_id is NULL");
+        return control.contactRemove(user_id);
+    });
+}
+
+int32_t ap_connection_contact_list(ap_connection* connection) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        return control.contactList();
+    });
+}
+
 int32_t ap_connection_rename_device(ap_connection* connection, const uint8_t* device_id, size_t size, const char* name) {
     return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
         const Result<control::DeviceId> target = fixedArray<32>(device_id, size, "device_id");

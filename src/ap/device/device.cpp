@@ -96,6 +96,18 @@ const char* eventName(const Event& event) noexcept {
                           [](const IncomingSession&) { return "incoming_session"; },
                           [](const OperationFailed&) { return "operation_failed"; },
                           [](const StorageFailed&) { return "storage_failed"; },
+                          [](const InviteCreated&) { return "invite_created"; },
+                          [](const InviteCancelDone&) { return "invite_cancel_done"; },
+                          [](const InviteFetched&) { return "invite_fetched"; },
+                          [](const InviteAccepted&) { return "invite_accepted"; },
+                          [](const InviteRejectDone&) { return "invite_reject_done"; },
+                          [](const InviteApproved&) { return "invite_approved"; },
+                          [](const InviteStatusReceived&) { return "invite_status_received"; },
+                          [](const ContactRemoved&) { return "contact_removed"; },
+                          [](const ContactListReceived&) { return "contact_list_received"; },
+                          [](const InviteRequested&) { return "invite_requested"; },
+                          [](const InviteCancelledByRelay&) { return "invite_cancelled_by_relay"; },
+                          [](const InviteResultReceived&) { return "invite_result_received"; },
                       },
                       event);
 }
@@ -376,8 +388,12 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                     default:
                         break;
                 }
+                std::vector<uint8_t> id;   // jen u operaci uvodu do kontaktu
+                if (failed.operation >= control::MessageType::InviteCreate && failed.operation <= control::MessageType::ContactList) {
+                    id = failed.id;
+                }
                 push(OperationFailed{control::messageTypeName(failed.operation), control::protocolErrorName(failed.error.code),
-                                     failed.error.retry_after, target, application});
+                                     failed.error.retry_after, target, application, std::move(id)});
             },
             [&](const control::RegistrationCreated& created) {
                 pending = PendingOperation::RegistrationWaitingEmail;
@@ -488,6 +504,18 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 push(entry.event);
                 incoming[request.session_id] = std::move(entry);
             },
+            [&](const control::InviteCreated& contact) { push(contact); },
+            [&](const control::InviteCancelDone& contact) { push(contact); },
+            [&](const control::InviteFetched& contact) { push(contact); },
+            [&](const control::InviteAccepted& contact) { push(contact); },
+            [&](const control::InviteRejectDone& contact) { push(contact); },
+            [&](const control::InviteApproved& contact) { push(contact); },
+            [&](const control::InviteStatusReceived& contact) { push(contact); },
+            [&](const control::ContactRemoved& contact) { push(contact); },
+            [&](const control::ContactListReceived& contact) { push(contact); },
+            [&](const control::InviteRequested& contact) { push(contact); },
+            [&](const control::InviteCancelledByRelay& contact) { push(contact); },
+            [&](const control::InviteResultReceived& contact) { push(contact); },
             [&](const control::ConnectionClosed& closed) {
                 connected = false;
                 close_reason = closed.reason;
@@ -932,6 +960,34 @@ Status Device::revoke(const control::DeviceId& device_id) {
     DeviceCore& core = *core_;
     return operate(core, [&](connection::ControlConnection& link) { return link.revokeDevice(device_id); },
                    [&] { core.statuses.erase(device_id); });
+}
+
+Status Device::inviteCreate(const control::InviteHandle& handle, control::ByteView box_a) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.inviteCreate(handle, box_a); });
+}
+Status Device::inviteCancel(const control::InviteHandle& handle) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.inviteCancel(handle); });
+}
+Status Device::inviteFetch(const control::InviteHandle& handle) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.inviteFetch(handle); });
+}
+Status Device::inviteAccept(const control::InviteHandle& handle, control::ByteView box_b) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.inviteAccept(handle, box_b); });
+}
+Status Device::inviteReject(const control::InviteHandle& handle) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.inviteReject(handle); });
+}
+Status Device::inviteDone(const control::InviteHandle& handle) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.inviteDone(handle); });
+}
+Status Device::inviteStatus(const control::InviteHandle& handle) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.inviteStatus(handle); });
+}
+Status Device::contactRemove(std::string_view user_id) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.contactRemove(user_id); });
+}
+Status Device::contactList() {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.contactList(); });
 }
 
 Status Device::resetAccount() {

@@ -202,6 +202,16 @@ Klient; `connect_*` na volajícím, `incoming_session_*` na cíli.
 | `incoming_session_received` | INFO | `ap.service` | `session_id` id16, `from_device_id` id32, `application` text, `leg_node` text | přišlo `incoming_session` |
 | `incoming_session_refused` | WARNING | `ap.service` | `session_id` id16, `from_device_id` id32, `reason` výčet session_refusal | cíl nohu neotevře |
 
+### Uvod do kontaktu (osobní jednorázová pozvánka)
+
+Klient. Úchyt, boxy ani tajemství pozvánky se nelogují.
+
+| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
+|---|---|---|---|---|
+| `contact_request_sent` | INFO | `ap.service` | `operation` výčet contact_operation | odesláno `invite_*`, `contact_remove` nebo `contact_list` |
+| `contact_request_failed` | WARNING | `ap.service` | `operation` výčet contact_operation, `error_code` výčet error_code, `retry_after` integer | relay požadavek odmítl (`retry_after` 0, když ho chyba nenese) |
+| `contact_notification_received` | INFO | `ap.service` | `notification` výčet contact_notification | přišlo `invite_request`, `invite_cancelled` nebo `invite_result` |
+
 ### Relay – provozní log
 
 Jen to, co nastane dřív, než je znám realm (část S).
@@ -232,6 +242,8 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | `device_added` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `new_device_id` id32, `replaced_device_id` id32, `device_list_version` integer | zařízení přidáno do účtu |
 | `device_list_stored` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint | relay převzal novější seznam |
 | `device_list_refused` | WARNING | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint, `reason` výčet list_rejection | relay seznam odmítl |
+| `invite` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `step` výčet audit_invite_step, `limit` výčet audit_limit | krok osobní pozvánky (`outcome` je `invite_invalid` u neplatné, prošlé, zrušené, použité i cizí pozvánky – bez rozlišení; úchyt, boxy ani tajemství se nelogují) |
+| `contact` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `step` výčet audit_contact_step | hrana kontaktu vznikla (`created`), byla smazána (`removed`) nebo zařízení vyžádalo seznam (`listed`); `outcome` `contact_limit` při dosažení stropu hran |
 | `session_open` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `session_id` id16, `target_device_id` id32, `application` text | `connect` vyřízeno |
 | `session_close` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `session_id` id16, `reason` výčet close_reason, `bytes_to_target` integer, `bytes_to_caller` integer | datové nohy skončily; `bytes_to_target` a `bytes_to_caller` jsou bajty přenesené datovou nohou k cíli a k volajícímu; `reason` je i `pair_timeout` (druhá noha nepřišla do 30 s) |
 | `email_failed` | WARNING | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `email_kind` výčet email_kind, `email_hint` text | e-mail se nepodařilo odeslat (u registrace dostane zařízení `unavailable` s `retry_after`) |
@@ -244,8 +256,8 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 
 | Výčet | Hodnoty |
 |---|---|
-| error_code | `version_incompatible` · `realm_unknown` · `realm_full` · `realm_locked` · `bad_code` · `throttled` · `expired` · `peer_offline` · `already_resolved` · `stale_list` · `not_allowed` · `invalid` · `unknown_type` · `unavailable` |
-| outcome | `ok` · `email_failed` · `version_incompatible` · `realm_unknown` · `realm_full` · `realm_locked` · `bad_code` · `throttled` · `expired` · `peer_offline` · `already_resolved` · `stale_list` · `not_allowed` · `invalid` · `unknown_type` · `unavailable` |
+| error_code | `version_incompatible` · `realm_unknown` · `realm_full` · `realm_locked` · `bad_code` · `throttled` · `expired` · `peer_offline` · `already_resolved` · `stale_list` · `not_allowed` · `invalid` · `unknown_type` · `unavailable` · `invite_invalid` · `invite_expired` · `contact_limit` · `device_limit` |
+| outcome | `ok` · `email_failed` · `version_incompatible` · `realm_unknown` · `realm_full` · `realm_locked` · `bad_code` · `throttled` · `expired` · `peer_offline` · `already_resolved` · `stale_list` · `not_allowed` · `invalid` · `unknown_type` · `unavailable` · `invite_invalid` · `invite_expired` · `contact_limit` · `device_limit` |
 | connect_failure | `dns` · `tcp` · `tls` · `certificate` · `websocket` · `timeout` · `proxy` |
 | close_reason | `local` · `peer` · `network` · `keepalive_timeout` · `bye_shutdown` · `bye_replaced` · `bye_revoked` · `bye_invalid` · `bye_expired` · `decrypt_failed` · `protocol_error` · `token_invalid` · `pair_timeout` |
 | direct_reason | `off` · `not_eligible` · `recent_failure` · `busy` · `helper_refused` · `helper_not_opened` · `no_answer` · `no_address` · `no_path` · `internal` · `cancelled` · `not_offered` · `relay_first` |
@@ -266,10 +278,14 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | session_refusal | `role_client` · `unknown_device` · `self` |
 | message_rejection | `invalid` · `unknown_type` · `too_large` · `unexpected_reply` |
 | throttle_limit | `compat` · `realms` · `registration_address` · `registration_email` · `device_add_address` · `totp` |
-| audit_limit | `""` · `registration_address` · `registration_email` · `device_add_address` · `totp` |
+| audit_limit | `""` · `registration_address` · `registration_email` · `device_add_address` · `totp` · `invite_create_account` · `invite_fetch_device` · `invite_fetch_address` · `invite_accept_device` |
 | email_kind | `registration` · `account_reset` · `device_added` |
 | audit_register_step | `register` · `email_sent` · `email_confirmed` · `confirm` · `account_init` · `expired` · `cancelled` |
 | audit_device_add_step | `request` · `confirm` · `approve` · `reject` · `expired` |
+| contact_operation | `invite_create` · `invite_cancel` · `invite_fetch` · `invite_accept` · `invite_reject` · `invite_done` · `invite_status` · `contact_remove` · `contact_list` |
+| contact_notification | `invite_request` · `invite_cancelled` · `invite_result` |
+| audit_invite_step | `create` · `cancel` · `fetch` · `accept` · `reject` · `done` · `status` · `expired` |
+| audit_contact_step | `created` · `removed` · `listed` |
 | write_setting | `slots_total` · `locked` |
 
 <!-- END katalog -->

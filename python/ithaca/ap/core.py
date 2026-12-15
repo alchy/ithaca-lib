@@ -248,6 +248,42 @@ class ControlClient(_Handle):
         Jen pocitac, ktery drzi uzivatelsky klic; odvolany pocitac klic dal zna (design R3)."""
         check(lib.ap_client_revoke_device(self.pointer, *data(device_id), now_ms))
 
+    def invite_create(self, handle: bytes, box_a: bytes, now_ms: int) -> None:
+        """Uvod do kontaktu (ControlClient.inviteCreate); vysledek prijde jako udalost."""
+        check(lib.ap_client_invite_create(self.pointer, *data(handle), *data(box_a), now_ms))
+
+    def invite_cancel(self, handle: bytes, now_ms: int) -> None:
+        """Uvod do kontaktu (ControlClient.inviteCancel); vysledek prijde jako udalost."""
+        check(lib.ap_client_invite_cancel(self.pointer, *data(handle), now_ms))
+
+    def invite_fetch(self, handle: bytes, now_ms: int) -> None:
+        """Uvod do kontaktu (ControlClient.inviteFetch); vysledek prijde jako udalost."""
+        check(lib.ap_client_invite_fetch(self.pointer, *data(handle), now_ms))
+
+    def invite_accept(self, handle: bytes, box_b: bytes, now_ms: int) -> None:
+        """Uvod do kontaktu (ControlClient.inviteAccept); vysledek prijde jako udalost."""
+        check(lib.ap_client_invite_accept(self.pointer, *data(handle), *data(box_b), now_ms))
+
+    def invite_reject(self, handle: bytes, now_ms: int) -> None:
+        """Uvod do kontaktu (ControlClient.inviteReject); vysledek prijde jako udalost."""
+        check(lib.ap_client_invite_reject(self.pointer, *data(handle), now_ms))
+
+    def invite_done(self, handle: bytes, now_ms: int) -> None:
+        """Uvod do kontaktu (ControlClient.inviteDone); vysledek prijde jako udalost."""
+        check(lib.ap_client_invite_done(self.pointer, *data(handle), now_ms))
+
+    def invite_status(self, handle: bytes, now_ms: int) -> None:
+        """Uvod do kontaktu (ControlClient.inviteStatus); vysledek prijde jako udalost."""
+        check(lib.ap_client_invite_status(self.pointer, *data(handle), now_ms))
+
+    def contact_remove(self, user_id: str, now_ms: int) -> None:
+        """Uvod do kontaktu (ControlClient.contactRemove); vysledek prijde jako udalost."""
+        check(lib.ap_client_contact_remove(self.pointer, text(user_id), now_ms))
+
+    def contact_list(self, now_ms: int) -> None:
+        """Uvod do kontaktu (ControlClient.contactList); vysledek prijde jako udalost."""
+        check(lib.ap_client_contact_list(self.pointer, now_ms))
+
     def rename_device(self, device_id: bytes, name: str, now_ms: int) -> None:
         """Nove jmeno zarizeni v seznamu (nova verze seznamu a nove hello)."""
         check(lib.ap_client_rename_device(self.pointer, *data(device_id), text(name), now_ms))
@@ -433,6 +469,42 @@ class Connection(_Handle):
     def revoke_device(self, device_id: bytes) -> None:
         """Odvola zarizeni uctu (ControlClient.revoke_device)."""
         check(lib.ap_connection_revoke_device(self.pointer, *data(device_id)))
+
+    def invite_create(self, handle: bytes, box_a: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteCreate); vysledek prijde jako udalost."""
+        check(lib.ap_connection_invite_create(self.pointer, *data(handle), *data(box_a)))
+
+    def invite_cancel(self, handle: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteCancel); vysledek prijde jako udalost."""
+        check(lib.ap_connection_invite_cancel(self.pointer, *data(handle)))
+
+    def invite_fetch(self, handle: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteFetch); vysledek prijde jako udalost."""
+        check(lib.ap_connection_invite_fetch(self.pointer, *data(handle)))
+
+    def invite_accept(self, handle: bytes, box_b: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteAccept); vysledek prijde jako udalost."""
+        check(lib.ap_connection_invite_accept(self.pointer, *data(handle), *data(box_b)))
+
+    def invite_reject(self, handle: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteReject); vysledek prijde jako udalost."""
+        check(lib.ap_connection_invite_reject(self.pointer, *data(handle)))
+
+    def invite_done(self, handle: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteDone); vysledek prijde jako udalost."""
+        check(lib.ap_connection_invite_done(self.pointer, *data(handle)))
+
+    def invite_status(self, handle: bytes) -> None:
+        """Uvod do kontaktu (ControlClient.inviteStatus); vysledek prijde jako udalost."""
+        check(lib.ap_connection_invite_status(self.pointer, *data(handle)))
+
+    def contact_remove(self, user_id: str) -> None:
+        """Uvod do kontaktu (ControlClient.contactRemove); vysledek prijde jako udalost."""
+        check(lib.ap_connection_contact_remove(self.pointer, text(user_id)))
+
+    def contact_list(self) -> None:
+        """Uvod do kontaktu (ControlClient.contactList); vysledek prijde jako udalost."""
+        check(lib.ap_connection_contact_list(self.pointer))
 
     def rename_device(self, device_id: bytes, name: str) -> None:
         """Nove jmeno zarizeni v seznamu (ControlClient.rename_device)."""

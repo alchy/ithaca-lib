@@ -175,11 +175,70 @@ struct ConnectionClosed {
     CloseReason reason = CloseReason::None;
 };
 
+// ---- Uvod do kontaktu (osobni pozvanka; docs/protocols/ap-messages.md, kap. 8) ----
+// Pozvanka vznikla; `expires_in` = zbyvajici sekundy platnosti QR podle hodin relay.
+struct InviteCreated {
+    InviteHandle handle{};
+    uint32_t     expires_in = 0;
+};
+// Relay pozvanku zrusil na zadost tohoto zarizeni.
+struct InviteCancelDone {
+    InviteHandle handle{};
+};
+// Box zakladatele (box_a) z relay; pozvanka zustava platna (fetch ji nespotrebuje).
+struct InviteFetched {
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;
+};
+// Relay predal box_b zakladateli; `expires_in` = zbyvajici sekundy na schvaleni.
+struct InviteAccepted {
+    InviteHandle handle{};
+    uint32_t     expires_in = 0;
+};
+// Odmitnuti zakladatelem je potvrzeno.
+struct InviteRejectDone {
+    InviteHandle handle{};
+};
+// Schvaleni je potvrzene a relay vytvoril hranu mezi ucty.
+struct InviteApproved {
+    InviteHandle handle{};
+};
+struct InviteStatusReceived {
+    InviteHandle handle{};
+    InviteState  state = InviteState::Waiting;
+    uint32_t     expires_in = 0;   // jen Waiting
+};
+// Hrana s uctem `user_id` je smazana (obema stranam, nikomu se to neoznamuje).
+struct ContactRemoved {
+    std::string user_id;
+};
+struct ContactListReceived {
+    std::vector<ContactEntry> contacts;
+};
+// Zakladatel: nekdo pozvanku prijal (`box` = box_b, `expires_in` = sekundy na schvaleni).
+struct InviteRequested {
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;
+    uint32_t             expires_in = 0;
+};
+// Zakladatel: relay pozvanku zrusil (nove QR stejneho uctu ji nahradilo).
+struct InviteCancelledByRelay {
+    InviteHandle handle{};
+};
+// Ten, kdo pozvanku prijal: jak skoncila.
+struct InviteResultReceived {
+    InviteHandle  handle{};
+    InviteOutcome outcome = InviteOutcome::Done;
+};
+
 using ClientEvent = std::variant<HelloCompleted, OperationFailed, RegistrationCreated, RegistrationEmailConfirmed,
                                  RegistrationExpired, RegistrationCancelled, RegistrationCompleted, DeviceAddCreated,
                                  DeviceAddCodeReady, DeviceAddCompleted, DeviceAddEnded, DeviceAddRequested,
                                  DeviceAddDecided, DeviceAddResolvedElsewhere, DeviceListChanged, DevicesStatusReceived,
-                                 ConnectAccepted, IncomingSessionReceived, ConnectionClosed>;
+                                 ConnectAccepted, IncomingSessionReceived, ConnectionClosed, InviteCreated,
+                                 InviteCancelDone, InviteFetched, InviteAccepted, InviteRejectDone, InviteApproved,
+                                 InviteStatusReceived, ContactRemoved, ContactListReceived, InviteRequested,
+                                 InviteCancelledByRelay, InviteResultReceived>;
 // Jmeno udalosti ("hello_completed", "operation_failed", ...). Vlakno: libovolne, RT-SAFE.
 const char* clientEventName(const ClientEvent& event) noexcept;
 
@@ -301,6 +360,29 @@ public:
     // `hello`. Chyba: InvalidArgument (zarizeni neni registrovane).
     Status acceptPeerDeviceList(ByteView signed_device_list, uint64_t now_ms);
 
+    // ---- Uvod do kontaktu (jen registrovane zarizeni; relay je povoli jen v realmech s touto funkci) ----
+    // Vsechny jen odeslou pozadavek a vysledek prijde jako udalost; chyby relay jako OperationFailed s
+    // `id` = uchyt (8 B) nebo `user_id` (text). `invite_invalid` je jedina odpoved na neexistujici,
+    // prosly, zruseny, pouzity i cizi uchyt. Uchyt, box ani tajemstvi se nelogujou.
+    // Zalozi pozvanku (nove QR stejneho uctu starou zrusi). Vysledek: InviteCreated.
+    Status inviteCreate(const InviteHandle& handle, ByteView box_a, uint64_t now_ms);
+    // Zrusi pozvanku. Vysledek: InviteCancelDone.
+    Status inviteCancel(const InviteHandle& handle, uint64_t now_ms);
+    // Stahne box_a (pozvanku nespotrebuje). Vysledek: InviteFetched.
+    Status inviteFetch(const InviteHandle& handle, uint64_t now_ms);
+    // Prijme pozvanku a preda box_b zakladateli (prvni doruceny accept pozvanku spotrebuje). Vysledek: InviteAccepted.
+    Status inviteAccept(const InviteHandle& handle, ByteView box_b, uint64_t now_ms);
+    // Zakladatel odmitne zadost. Vysledek: InviteRejectDone.
+    Status inviteReject(const InviteHandle& handle, uint64_t now_ms);
+    // Zakladatel schvali; relay vytvori hranu. Vysledek: InviteApproved (az po potvrzeni relay).
+    Status inviteDone(const InviteHandle& handle, uint64_t now_ms);
+    // Ten, kdo pozvanku prijal, se ptá na jeji osud. Vysledek: InviteStatusReceived.
+    Status inviteStatus(const InviteHandle& handle, uint64_t now_ms);
+    // Smaze hranu s uctem. Vysledek: ContactRemoved.
+    Status contactRemove(std::string_view user_id, uint64_t now_ms);
+    // Seznam hran tohoto uctu. Vysledek: ContactListReceived.
+    Status contactList(uint64_t now_ms);
+
     // Posle `hello` znovu (stav zarizeni se vyhodnoti znovu). Vysledek: HelloCompleted.
     Status sendHello(uint64_t now_ms);
 
@@ -359,6 +441,9 @@ private:
     void handleHelloResult(const HelloResult& result, uint64_t now_ms);
     void handleDeviceAddResult(const DeviceAddResult& result, uint64_t now_ms);
     void handleDeviceAddPending(const DeviceAddPending& pending, uint64_t now_ms);
+    void handleContactResult(const OutstandingRequest& request, const ResultBody& result);
+    void handleContactNotification(const Notification& notification);
+    Status sendContactRequest(RequestBody body, std::vector<uint8_t> id, const char* operation, uint64_t now_ms);
     void handleListUpdate(const std::vector<uint8_t>& signed_device_list, uint64_t now_ms);
     void handleListUpdate(const std::vector<uint8_t>& signed_device_list, identity::ListSource source, uint64_t now_ms);
 

@@ -37,6 +37,15 @@ constexpr TypeName kTypeNames[] = {
     {MessageType::DeviceAddApprove, "device_add_approve"},
     {MessageType::DeviceAddReject, "device_add_reject"},
     {MessageType::Connect, "connect"},
+    {MessageType::InviteCreate, "invite_create"},
+    {MessageType::InviteCancel, "invite_cancel"},
+    {MessageType::InviteFetch, "invite_fetch"},
+    {MessageType::InviteAccept, "invite_accept"},
+    {MessageType::InviteReject, "invite_reject"},
+    {MessageType::InviteDone, "invite_done"},
+    {MessageType::InviteStatus, "invite_status"},
+    {MessageType::ContactRemove, "contact_remove"},
+    {MessageType::ContactList, "contact_list"},
     {MessageType::Ping, "ping"},
     {MessageType::RegisterEmailConfirmed, "register_email_confirmed"},
     {MessageType::RegisterExpired, "register_expired"},
@@ -46,12 +55,16 @@ constexpr TypeName kTypeNames[] = {
     {MessageType::IncomingSession, "incoming_session"},
     {MessageType::DeviceListUpdate, "device_list_update"},
     {MessageType::DevicesStatus, "devices_status"},
+    {MessageType::InviteRequest, "invite_request"},
+    {MessageType::InviteCancelled, "invite_cancelled"},
+    {MessageType::InviteResult, "invite_result"},
     {MessageType::Bye, "bye"},
 };
 
 constexpr const char* kErrorNames[] = {
     "version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired",
     "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable",
+    "invite_invalid", "invite_expired", "contact_limit", "device_limit",
 };
 constexpr const char* kByeNames[] = {"shutdown", "replaced", "revoked", "invalid", "expired"};
 constexpr const char* kRoleNames[] = {"client", "server", "both"};
@@ -60,6 +73,8 @@ constexpr const char* kPendingKindNames[] = {"registration", "device_add"};
 constexpr const char* kPendingStateNames[] = {"waiting_email", "waiting_code", "waiting_account_init",
                                               "waiting_approval", "approved", "rejected"};
 constexpr const char* kOutcomeNames[] = {"approved", "rejected", "expired"};
+constexpr const char* kInviteStateNames[] = {"waiting", "done", "rejected", "expired"};
+constexpr const char* kInviteOutcomeNames[] = {"done", "rejected", "expired"};
 
 // Hodnota vyctu podle jmena v tabulce jmen (poradi tabulky = poradi vyctu).
 template <class Enum, size_t N>
@@ -178,6 +193,14 @@ public:
         const CborValue* value = take(key);
         if (value == nullptr) return;
         if (!value->isBytesOfSize(secure::kWrappedUserKeySize)) return fail();
+        out = value->asBytes();
+    }
+
+    // Bajty promenne delky `minimum` .. `maximum` (box pozvanky).
+    void blob(std::string_view key, size_t minimum, size_t maximum, std::vector<uint8_t>& out) {
+        const CborValue* value = take(key);
+        if (value == nullptr) return;
+        if (!value->isBytes() || value->asBytes().size() < minimum || value->asBytes().size() > maximum) return fail();
         out = value->asBytes();
     }
 
@@ -338,6 +361,21 @@ CborValue requestValue(const Request& request) {
             map.set("target_device_id", bytes(m.target_device_id));
             map.set("application", text(m.application));
         }
+        void operator()(const InviteCreate& m) const {
+            map.set("handle", bytes(m.handle));
+            map.set("box", CborValue::bytes(m.box));
+        }
+        void operator()(const InviteCancel& m) const { map.set("handle", bytes(m.handle)); }
+        void operator()(const InviteFetch& m) const { map.set("handle", bytes(m.handle)); }
+        void operator()(const InviteAccept& m) const {
+            map.set("handle", bytes(m.handle));
+            map.set("box", CborValue::bytes(m.box));
+        }
+        void operator()(const InviteReject& m) const { map.set("handle", bytes(m.handle)); }
+        void operator()(const InviteDone& m) const { map.set("handle", bytes(m.handle)); }
+        void operator()(const InviteStatus& m) const { map.set("handle", bytes(m.handle)); }
+        void operator()(const ContactRemove& m) const { map.set("user_id", text(m.user_id)); }
+        void operator()(const ContactList&) const {}
         void operator()(const Ping&) const {}
     };
     std::visit(Visitor{map}, request.body);
@@ -425,6 +463,59 @@ bool readRequestBody(MessageType type, Fields& fields, RequestBody& out) {
             out = std::move(m);
             break;
         }
+        case MessageType::InviteCreate: {
+            InviteCreate m;
+            fields.bytes("handle", m.handle);
+            fields.blob("box", kInviteBoxMin, kInviteBoxMax, m.box);
+            out = std::move(m);
+            break;
+        }
+        case MessageType::InviteCancel: {
+            InviteCancel m;
+            fields.bytes("handle", m.handle);
+            out = m;
+            break;
+        }
+        case MessageType::InviteFetch: {
+            InviteFetch m;
+            fields.bytes("handle", m.handle);
+            out = m;
+            break;
+        }
+        case MessageType::InviteAccept: {
+            InviteAccept m;
+            fields.bytes("handle", m.handle);
+            fields.blob("box", kInviteBoxMin, kInviteBoxMax, m.box);
+            out = std::move(m);
+            break;
+        }
+        case MessageType::InviteReject: {
+            InviteReject m;
+            fields.bytes("handle", m.handle);
+            out = m;
+            break;
+        }
+        case MessageType::InviteDone: {
+            InviteDone m;
+            fields.bytes("handle", m.handle);
+            out = m;
+            break;
+        }
+        case MessageType::InviteStatus: {
+            InviteStatus m;
+            fields.bytes("handle", m.handle);
+            out = m;
+            break;
+        }
+        case MessageType::ContactRemove: {
+            ContactRemove m;
+            fields.text("user_id", m.user_id, validUserId);
+            out = std::move(m);
+            break;
+        }
+        case MessageType::ContactList:
+            out = ContactList{};
+            break;
         case MessageType::Ping:
             out = Ping{};
             break;
@@ -462,6 +553,23 @@ CborValue resultValue(const ResultBody& result) {
             map.set("session_id", bytes(m.session_id));
             map.set("session_token", bytes(m.session_token));
             map.set("leg_node", text(m.leg_node));
+        }
+        void operator()(const InviteCreateResult& m) const { map.set("expires_in", number(m.expires_in)); }
+        void operator()(const InviteFetchResult& m) const { map.set("box", CborValue::bytes(m.box)); }
+        void operator()(const InviteAcceptResult& m) const { map.set("expires_in", number(m.expires_in)); }
+        void operator()(const InviteStatusResult& m) const {
+            map.set("state", text(inviteStateName(m.state)));
+            if (m.state == InviteState::Waiting) map.set("expires_in", number(m.expires_in));
+        }
+        void operator()(const ContactListResult& m) const {
+            CborValue contacts = CborValue::array();
+            for (const ContactEntry& entry : m.contacts) {
+                CborValue item = CborValue::map();
+                item.set("user_id", text(entry.user_id));
+                item.set("since", number(entry.since));
+                contacts.append(std::move(item));
+            }
+            map.set("contacts", std::move(contacts));
         }
     };
     std::visit(Visitor{map}, result);
@@ -521,10 +629,60 @@ bool readResult(MessageType request_type, const CborValue& value, ResultBody& ou
             out = std::move(m);
             break;
         }
+        case MessageType::InviteCreate: {
+            InviteCreateResult m;
+            fields.number("expires_in", 1, kInviteWindowSeconds, m.expires_in);
+            out = m;
+            break;
+        }
+        case MessageType::InviteFetch: {
+            InviteFetchResult m;
+            fields.blob("box", kInviteBoxMin, kInviteBoxMax, m.box);
+            out = std::move(m);
+            break;
+        }
+        case MessageType::InviteAccept: {
+            InviteAcceptResult m;
+            fields.number("expires_in", 1, kInviteWindowSeconds, m.expires_in);
+            out = m;
+            break;
+        }
+        case MessageType::InviteStatus: {
+            InviteStatusResult m;
+            fields.enumeration("state", kInviteStateNames, m.state);
+            if (fields.ok() && m.state == InviteState::Waiting) fields.number("expires_in", 1, kInviteWindowSeconds, m.expires_in);
+            out = m;
+            break;
+        }
+        case MessageType::ContactList: {
+            ContactListResult m;
+            const CborValue* contacts = fields.take("contacts");
+            if (contacts == nullptr || !contacts->isArray() || contacts->size() > kContactsMax) {
+                fields.fail();
+            } else {
+                for (size_t index = 0; index < contacts->size(); ++index) {
+                    ContactEntry entry;
+                    Fields item(contacts->at(index));
+                    item.text("user_id", entry.user_id, validUserId);
+                    item.timestamp("since", entry.since);
+                    if (!item.done()) {
+                        fields.fail();
+                        break;
+                    }
+                    m.contacts.push_back(std::move(entry));
+                }
+            }
+            out = std::move(m);
+            break;
+        }
         case MessageType::AccountInit:
         case MessageType::RegisterCancel:
         case MessageType::DeviceAddApprove:
         case MessageType::DeviceAddReject:
+        case MessageType::InviteCancel:
+        case MessageType::InviteReject:
+        case MessageType::InviteDone:
+        case MessageType::ContactRemove:
         case MessageType::Ping:
             out = EmptyResult{};
             break;
@@ -540,7 +698,9 @@ MessageType requestTypeOfResult(const ResultBody& result) noexcept {
     constexpr MessageType kTypes[] = {MessageType::Ping,           MessageType::Hello,
                                       MessageType::Register,       MessageType::RegisterConfirm,
                                       MessageType::DeviceAddRequest, MessageType::DeviceAddConfirm,
-                                      MessageType::Connect};
+                                      MessageType::Connect,        MessageType::InviteCreate,
+                                      MessageType::InviteFetch,    MessageType::InviteAccept,
+                                      MessageType::InviteStatus,   MessageType::ContactList};
     return kTypes[result.index()];
 }
 
@@ -619,6 +779,16 @@ CborValue notificationValue(const Notification& notification) {
                 devices.append(std::move(item));
             }
             map.set("devices", std::move(devices));
+        }
+        void operator()(const InviteRequest& m) const {
+            map.set("handle", bytes(m.handle));
+            map.set("box", CborValue::bytes(m.box));
+            map.set("expires_in", number(m.expires_in));
+        }
+        void operator()(const InviteCancelled& m) const { map.set("handle", bytes(m.handle)); }
+        void operator()(const InviteResult& m) const {
+            map.set("handle", bytes(m.handle));
+            map.set("outcome", text(inviteOutcomeName(m.outcome)));
         }
         void operator()(const Bye& m) const { map.set("reason", text(byeReasonName(m.reason))); }
     };
@@ -731,6 +901,27 @@ bool readNotification(MessageType type, Fields& fields, Notification& out) {
             out = std::move(m);
             break;
         }
+        case MessageType::InviteRequest: {
+            InviteRequest m;
+            fields.bytes("handle", m.handle);
+            fields.blob("box", kInviteBoxMin, kInviteBoxMax, m.box);
+            fields.number("expires_in", 1, kInviteWindowSeconds, m.expires_in);
+            out = std::move(m);
+            break;
+        }
+        case MessageType::InviteCancelled: {
+            InviteCancelled m;
+            fields.bytes("handle", m.handle);
+            out = m;
+            break;
+        }
+        case MessageType::InviteResult: {
+            InviteResult m;
+            fields.bytes("handle", m.handle);
+            fields.enumeration("outcome", kInviteOutcomeNames, m.outcome);
+            out = m;
+            break;
+        }
         case MessageType::Bye: {
             Bye m;
             fields.enumeration("reason", kByeNames, m.reason);
@@ -798,6 +989,12 @@ const char* pendingStateName(PendingState state) noexcept {
 }
 const char* deviceAddOutcomeName(DeviceAddOutcome outcome) noexcept {
     return kOutcomeNames[static_cast<size_t>(outcome) % std::size(kOutcomeNames)];
+}
+const char* inviteStateName(InviteState state) noexcept {
+    return kInviteStateNames[static_cast<size_t>(state) % std::size(kInviteStateNames)];
+}
+const char* inviteOutcomeName(InviteOutcome outcome) noexcept {
+    return kInviteOutcomeNames[static_cast<size_t>(outcome) % std::size(kInviteOutcomeNames)];
 }
 
 MessageType requestType(const RequestBody& body) noexcept { return static_cast<MessageType>(body.index()); }
