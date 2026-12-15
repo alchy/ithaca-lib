@@ -1,6 +1,6 @@
 // @component apssh_local_ui
 // @purpose   Sluzba mistniho rozhrani nad fasadou Device: snimek stavu jako JSON, akce rozhrani (registrace, pridani zarizeni, zkouska spojeni, prichozi relace, prikaz na jinem zarizeni), cerpadlo udalosti a mez 30 s prichozich zadosti.
-// @depends   core, apssh_device
+// @depends   core, apssh_device, apssh_local_web
 // @thread    any
 //
 // Vse, co rozhrani `apssh gui` potrebuje nad fasadou: jeden objekt drzi zarizeni (Device patri

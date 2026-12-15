@@ -6,63 +6,63 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["<b>job_manager.h</b><br/>JobContext<br/>JobContext()<br/>setTotal()<br/>setDone()<br/>step()<br/>setPhase()<br/>setMessage()<br/>setValue()<br/>… +28"]:::c66
-        n_include_ithaca_tasks_mailbox_h["<b>mailbox.h</b><br/>Mailbox<br/>post()<br/>take()<br/>waitFor()<br/>pending()<br/>lastPosted()"]:::c66
-        n_include_ithaca_tasks_published_h["<b>published.h</b><br/>Published<br/>publish()<br/>latest()"]:::c66
-        n_include_ithaca_tasks_service_h["<b>service.h</b><br/>StepResult<br/>ServiceOptions<br/>ServiceCore<br/>start()<br/>pause()<br/>resume()<br/>stop()<br/>status()<br/>… +14"]:::c66
-        n_include_ithaca_tasks_thread_rules_h["<b>thread_rules.h</b><br/>threadLimitFrom()<br/>defaultThreadLimit()<br/>markGuiThread()<br/>clearGuiThread()<br/>isGuiThread()"]:::c66
-        n_src_tasks_job_manager_cpp["<b>job_manager.cpp</b><br/>Record<br/>isActive()<br/>JobManager<br/>infoLocked()<br/>lockHolderLocked()<br/>runningOfKindLocked()<br/>takeThreadsLocked()<br/>cancelQueuedLocked()<br/>… +38"]:::c66
-        n_src_tasks_service_cpp["<b>service.cpp</b><br/>ServiceCore<br/>wake()<br/>jobs_()<br/>ServiceCore::start()<br/>lock()<br/>okStatus()<br/>ServiceCore::pause()<br/>ServiceCore::resume()<br/>… +7"]:::c66
-        n_src_tasks_thread_rules_cpp["<b>thread_rules.cpp</b><br/>threadLimitFrom()<br/>defaultThreadLimit()<br/>isGuiThread()"]:::c66
+        n_include_ithaca_tasks_job_manager_h["<b>job_manager.h</b><br/>JobContext<br/>JobContext()<br/>setTotal()<br/>setDone()<br/>step()<br/>setPhase()<br/>setMessage()<br/>setValue()<br/>… +28"]:::c67
+        n_include_ithaca_tasks_mailbox_h["<b>mailbox.h</b><br/>Mailbox<br/>post()<br/>take()<br/>waitFor()<br/>pending()<br/>lastPosted()"]:::c67
+        n_include_ithaca_tasks_published_h["<b>published.h</b><br/>Published<br/>publish()<br/>latest()"]:::c67
+        n_include_ithaca_tasks_service_h["<b>service.h</b><br/>StepResult<br/>ServiceOptions<br/>ServiceCore<br/>start()<br/>pause()<br/>resume()<br/>stop()<br/>status()<br/>… +14"]:::c67
+        n_include_ithaca_tasks_thread_rules_h["<b>thread_rules.h</b><br/>threadLimitFrom()<br/>defaultThreadLimit()<br/>markGuiThread()<br/>clearGuiThread()<br/>isGuiThread()"]:::c67
+        n_src_tasks_job_manager_cpp["<b>job_manager.cpp</b><br/>Record<br/>isActive()<br/>JobManager<br/>infoLocked()<br/>lockHolderLocked()<br/>runningOfKindLocked()<br/>takeThreadsLocked()<br/>cancelQueuedLocked()<br/>… +38"]:::c67
+        n_src_tasks_service_cpp["<b>service.cpp</b><br/>ServiceCore<br/>wake()<br/>jobs_()<br/>ServiceCore::start()<br/>lock()<br/>okStatus()<br/>ServiceCore::pause()<br/>ServiceCore::resume()<br/>… +7"]:::c67
+        n_src_tasks_thread_rules_cpp["<b>thread_rules.cpp</b><br/>threadLimitFrom()<br/>defaultThreadLimit()<br/>isGuiThread()"]:::c67
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c38
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_gui_main_cpp["main.cpp"]:::c41
-        n_examples_hello_steps_count_step_cpp["count_step.cpp"]:::c41
-        n_examples_hello_steps_main_cpp["main.cpp"]:::c41
+        n_examples_hello_gui_main_cpp["main.cpp"]:::c42
+        n_examples_hello_steps_count_step_cpp["count_step.cpp"]:::c42
+        n_examples_hello_steps_main_cpp["main.cpp"]:::c42
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_command_h["command.h"]:::c44
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c44
-        n_include_ithaca_hooks_progress_h["progress.h"]:::c44
-        n_include_ithaca_hooks_service_h["service.h"]:::c44
-        n_include_ithaca_hooks_state_h["state.h"]:::c44
+        n_include_ithaca_hooks_command_h["command.h"]:::c45
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c45
+        n_include_ithaca_hooks_progress_h["progress.h"]:::c45
+        n_include_ithaca_hooks_service_h["service.h"]:::c45
+        n_include_ithaca_hooks_state_h["state.h"]:::c45
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c48
+        n_include_ithaca_log_log_h["log.h"]:::c49
     end
     subgraph n_sg_process["process"]
-        n_include_ithaca_process_process_job_h["process_job.h"]:::c61
-        n_src_process_process_common_cpp["process_common.cpp"]:::c61
+        n_include_ithaca_process_process_job_h["process_job.h"]:::c62
+        n_src_process_process_common_cpp["process_common.cpp"]:::c62
     end
     subgraph n_sg_process_tests["process-tests"]
-        n_tests_process_example_process_cpp["example_process.cpp"]:::c62
-        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c62
+        n_tests_process_example_process_cpp["example_process.cpp"]:::c63
+        n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c63
     end
     subgraph n_sg_tasks_tests["tasks-tests"]
-        n_tests_tasks_example_tasks_cpp["example_tasks.cpp"]:::c67
-        n_tests_tasks_tasks_test_util_h["tasks_test_util.h"]:::c67
-        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c67
-        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c67
-        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c67
+        n_tests_tasks_example_tasks_cpp["example_tasks.cpp"]:::c68
+        n_tests_tasks_tasks_test_util_h["tasks_test_util.h"]:::c68
+        n_tests_tasks_test_job_manager_cpp["test_job_manager.cpp"]:::c68
+        n_tests_tasks_test_locks_cpp["test_locks.cpp"]:::c68
+        n_tests_tasks_test_service_cpp["test_service.cpp"]:::c68
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c68
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c69
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c81
-        n_include_ithaca_workflow_cli_h["cli.h"]:::c81
-        n_include_ithaca_workflow_session_h["session.h"]:::c81
-        n_include_ithaca_workflow_step_h["step.h"]:::c81
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c82
+        n_include_ithaca_workflow_cli_h["cli.h"]:::c82
+        n_include_ithaca_workflow_session_h["session.h"]:::c82
+        n_include_ithaca_workflow_step_h["step.h"]:::c82
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c82
-        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c82
-        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c82
-        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c82
-        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c82
+        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c83
+        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c83
+        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c83
+        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c83
+        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c83
     end
     n_examples_hello_gui_main_cpp --> n_include_ithaca_tasks_job_manager_h
     n_examples_hello_steps_count_step_cpp --> n_include_ithaca_tasks_service_h
@@ -194,6 +194,7 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

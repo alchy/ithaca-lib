@@ -1593,8 +1593,5 @@ LocalService::Reply LocalService::action(std::string_view name, std::string_view
 
 std::string LocalService::errorBody(std::string_view code, std::string_view text) { return local_ui::errorBody(code, text); }
 
-std::string errorBody(std::string_view code, std::string_view text) {
-    return dumpJson(Json{{"error", std::string(code)}, {"text", std::string(text)}});
-}
 
 }  // namespace ithaca::apssh::local_ui

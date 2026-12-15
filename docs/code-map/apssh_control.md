@@ -57,30 +57,30 @@ flowchart LR
         n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c18
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c20
+        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c21
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c22
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c22
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
-        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c22
-        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c22
-        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c22
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c22
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c22
+        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c23
+        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c23
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c23
+        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c23
+        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c23
+        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c23
+        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c23
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c23
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c38
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c39
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c39
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c39
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c39
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c39
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c40
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c40
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c40
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c40
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c40
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c48
+        n_include_ithaca_log_log_h["log.h"]:::c49
     end
     n_include_ithaca_apssh_connection_control_connection_h --> n_include_ithaca_apssh_control_control_client_h
     n_include_ithaca_apssh_connection_link_events_h --> n_include_ithaca_apssh_control_common_h
@@ -243,6 +243,7 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

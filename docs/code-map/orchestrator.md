@@ -6,15 +6,15 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_client_py["<b>client.py</b><br/>http()<br/>base_url()<br/>parse_pairs()<br/>finish()<br/>command_wait()<br/>main()"]:::c56
-        n_orchestrator_db_py["<b>db.py</b><br/>ValidationError<br/>now_iso()<br/>connect()<br/>init_db()<br/>_coerce()<br/>_add_event()<br/>get_row()<br/>create_row()<br/>… +6"]:::c56
-        n_orchestrator_server_py["<b>server.py</b><br/>OrchestratorHandler<br/>log_message()<br/>send_json()<br/>send_error_json()<br/>read_json_body()<br/>is_local_request()<br/>actor()<br/>do_GET()<br/>… +14"]:::c56
+        n_orchestrator_client_py["<b>client.py</b><br/>http()<br/>base_url()<br/>parse_pairs()<br/>finish()<br/>command_wait()<br/>main()"]:::c57
+        n_orchestrator_db_py["<b>db.py</b><br/>ValidationError<br/>now_iso()<br/>connect()<br/>init_db()<br/>_coerce()<br/>_add_event()<br/>get_row()<br/>create_row()<br/>… +6"]:::c57
+        n_orchestrator_server_py["<b>server.py</b><br/>OrchestratorHandler<br/>log_message()<br/>send_json()<br/>send_error_json()<br/>read_json_body()<br/>is_local_request()<br/>actor()<br/>do_GET()<br/>… +14"]:::c57
     end
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
-        n_orchestrator_tests_test_api_py["test_api.py"]:::c58
+        n_orchestrator_tests_test_api_py["test_api.py"]:::c59
     end
     subgraph n_sg_wrappers["wrappers"]
-        n_orchestrator_run_sh["orchestrator-run.sh"]:::c83
+        n_orchestrator_run_sh["orchestrator-run.sh"]:::c84
     end
     n_orchestrator_run_sh --> n_orchestrator_server_py
     n_orchestrator_server_py --> n_orchestrator_db_py
@@ -103,6 +103,7 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

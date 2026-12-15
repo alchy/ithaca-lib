@@ -51,36 +51,36 @@ flowchart LR
         n_tests_apssh_local_ui_test_local_ui_cpp["test_local_ui.cpp"]:::c19
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
-        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c20
+        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c21
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c22
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c22
+        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c23
+        n_include_ithaca_apssh_secure_types_h["types.h"]:::c23
     end
     subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c26
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c26
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c26
-        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c26
-        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c26
+        n_include_ithaca_apssh_transport_link_h["link.h"]:::c27
+        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c27
+        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c27
+        n_include_ithaca_apssh_transport_transport_options_h["transport_options.h"]:::c27
+        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c27
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c38
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_random_h["random.h"]:::c39
+        n_include_ithaca_crypto_random_h["random.h"]:::c40
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_main_cpp["main.cpp"]:::c41
+        n_examples_apssh_main_cpp["main.cpp"]:::c42
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c48
-        n_include_ithaca_log_log_h["log.h"]:::c48
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c49
+        n_include_ithaca_log_log_h["log.h"]:::c49
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c54
-        n_include_ithaca_net_route_h["route.h"]:::c54
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c54
+        n_include_ithaca_net_punch_h["punch.h"]:::c55
+        n_include_ithaca_net_route_h["route.h"]:::c55
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c55
     end
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_device_h
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_device_punch_h
@@ -231,6 +231,7 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -22,29 +22,29 @@ flowchart LR
         n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c18
     end
     subgraph n_sg_apssh_ssh["apssh_ssh"]
-        n_include_ithaca_apssh_ssh_access_control_h["access_control.h"]:::c24
-        n_include_ithaca_apssh_ssh_byte_stream_h["byte_stream.h"]:::c24
-        n_include_ithaca_apssh_ssh_command_runner_h["command_runner.h"]:::c24
-        n_include_ithaca_apssh_ssh_host_key_h["host_key.h"]:::c24
-        n_include_ithaca_apssh_ssh_ssh_client_h["ssh_client.h"]:::c24
-        n_include_ithaca_apssh_ssh_ssh_server_h["ssh_server.h"]:::c24
+        n_include_ithaca_apssh_ssh_access_control_h["access_control.h"]:::c25
+        n_include_ithaca_apssh_ssh_byte_stream_h["byte_stream.h"]:::c25
+        n_include_ithaca_apssh_ssh_command_runner_h["command_runner.h"]:::c25
+        n_include_ithaca_apssh_ssh_host_key_h["host_key.h"]:::c25
+        n_include_ithaca_apssh_ssh_ssh_client_h["ssh_client.h"]:::c25
+        n_include_ithaca_apssh_ssh_ssh_server_h["ssh_server.h"]:::c25
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c38
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_main_cpp["main.cpp"]:::c41
+        n_examples_apssh_main_cpp["main.cpp"]:::c42
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c46
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c46
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c46
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c47
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c47
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c47
     end
     subgraph n_sg_osauth["osauth"]
-        n_include_ithaca_osauth_password_verifier_h["password_verifier.h"]:::c59
+        n_include_ithaca_osauth_password_verifier_h["password_verifier.h"]:::c60
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c73
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c74
     end
     n_examples_apssh_main_cpp --> n_include_ithaca_apssh_access_remote_access_h
     n_include_ithaca_apssh_access_remote_access_h --> n_include_ithaca_apssh_device_device_h
@@ -148,6 +148,7 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

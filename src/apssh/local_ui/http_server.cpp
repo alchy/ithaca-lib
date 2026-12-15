@@ -1,4 +1,4 @@
-// @component apssh_local_ui
+// @component apssh_local_web
 // @purpose   Implementace maleho serveru HTTP/1.1 pro smycku: rozbor pozadavku s mezemi, vlakno prijimani, vlakno na spojeni, odpovedi a proud udalosti.
 // @depends   crypto, net
 // @thread    any

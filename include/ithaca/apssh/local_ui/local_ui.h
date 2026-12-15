@@ -1,10 +1,14 @@
-// @component apssh_local_ui
-// @purpose   Webove rozhrani `apssh gui`: server HTTP na 127.0.0.1 nad LocalService - stranka vlozena do programu, JSON API, proud udalosti a ochrana (token sezeni, Host, Origin, Sec-Fetch-Site, hlavicky bezpecnosti).
+// @component apssh_local_web
+// @purpose   Mistni webove rozhrani aplikace (apssh gui, apchat): server HTTP na 127.0.0.1 nad UiBackend - stranka vlozena do programu, JSON API, proud udalosti a ochrana (token sezeni, Host, Origin, Sec-Fetch-Site, hlavicky bezpecnosti).
 // @depends   core
 // @thread    any
 //
+// Komponenta nezavisi na protokolu ani na SSH: sluzbu za rozhranim (UiBackend) a stranku (Options::assets)
+// dava aplikace. Pro apssh gui:
 //   auto service = LocalService::open(*device, {});
-//   auto ui = LocalUi::start(*service.value(), {});        // nastavi service.setOnChange
+//   LocalUi::Options options;
+//   options.assets = apsshPage().data(); options.asset_count = apsshPage().size();   // apssh_page.h
+//   auto ui = LocalUi::start(*service.value(), options);  // nastavi service.setOnChange
 //   service.value()->start(true);
 //   std::printf("%s\n", ui.value()->url().c_str());        // http://127.0.0.1:<port>/#token=...
 //   ...
@@ -12,7 +16,7 @@
 //
 // Cesty: GET / /app.css /app.js (stranka, bez dat, bez tokenu), GET /api/state (snimek), GET
 // /api/events (text/event-stream: snimek hned a po kazde zmene, nejvys 10x za sekundu, jinak kazdych
-// 10 s), POST /api/<akce> (LocalService::action). Jine metody na znamych cestach = 405, jine cesty 404.
+// 10 s), POST /api/<akce> (UiBackend::action). Jine metody na znamych cestach = 405, jine cesty 404.
 //
 // Ochrana (rozhrani ovlada zarizeni, proto kazda vrstva zvlast):
 //   * naslouchani VZDY jen na 127.0.0.1 (HttpServer);
@@ -35,7 +39,6 @@
 #pragma once
 
 #include <ithaca/apssh/local_ui/http_server.h>
-#include <ithaca/apssh/local_ui/local_service.h>
 #include <ithaca/apssh/local_ui/ui_backend.h>
 #include <ithaca/core/result.h>
 
@@ -55,8 +58,6 @@ struct Asset {
     const unsigned char* data;
     size_t               size;
 };
-// Soubor stranky podle cesty pozadavku; nullptr = neni. Vlakno: libovolne.
-const Asset* findAsset(std::string_view path) noexcept;
 
 // Porovna hodnotu hlavicky Authorization ("Bearer <token>") s tokenem v case nezavislem na obsahu.
 // Vlakno: libovolne.
@@ -73,16 +74,16 @@ public:
         // vrati {"session"}, ktere pak kazdy pozadavek nese v hlavicce "X-Apssh-Session"). Po 5 spatnych
         // pokusech se prihlaseni na 60 s odmita. Prazdne = jen token.
         std::function<bool(std::string_view)> password_check;
-        // Stranka: pole souboru (cesta "/", "/app.css", "/app.js" ...), ktere musi rozhrani prezit.
-        // nullptr = stranka `apssh gui` (findAsset). Jina aplikace si stranku vlozi stejnym
-        // cmake/ApsshLocalUiAssets.cmake (parametr NAMESPACE).
+        // Stranka: pole souboru (cesta "/", "/app.css", "/app.js" ...), ktere musi rozhrani prezit;
+        // povinne (nullptr = InvalidArgument). Aplikace si stranku vlozi cmake/ApsshLocalUiAssets.cmake
+        // (parametr NAMESPACE); stranka apssh gui je apsshPage() z apssh_page.h.
         const Asset* assets = nullptr;
         size_t       asset_count = 0;
     };
 
     // Zacne naslouchat na 127.0.0.1 a nastavi `service.setOnChange`. `service` musi rozhrani prezit.
     // Chyba: Io (port obsazeny), InvalidArgument (token kratsi nez 16 znaku nebo s jinymi znaky nez
-    // A-Z a-z 0-9 - _), Internal (nahoda).
+    // A-Z a-z 0-9 - _, chybi stranka Options::assets), Internal (nahoda).
     static Result<std::unique_ptr<LocalUi>> start(UiBackend& service, Options options);
     // stop().
     ~LocalUi();

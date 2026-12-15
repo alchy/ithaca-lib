@@ -37,7 +37,9 @@ z `apssh_c.h` zmizely. Z 1.5.0 zůstává: událost `operation_failed` u operace
 
 **Rozšíření v jiné sdílené knihovně** (`include/ithaca/apssh/apssh_c_extension.h`): aplikace přeloží
 zdroje C API (cíl `ithaca::apssh_c`, objektová knihovna) spolu se svými funkcemi do vlastní sdílené
-knihovny. Ta exportuje všechna `apssh_*` i funkce aplikace; rozšíření dostane `Device` za
+knihovny (objekty `ithaca_apssh_c` a `ithaca_apssh_c_no_access` – v té jsou `apssh_access_*` jen
+jako `APSSH_UNSUPPORTED`, takže se nepřilinkuje nic z SSH; sdílená knihovna `apssh` bere
+`ithaca_apssh_c_access`). Ta exportuje všechna `apssh_*` i funkce aplikace; rozšíření dostane `Device` za
 `apssh_device*` (`deviceOf`), chyby a buffery stejné jako `apssh_*` (`guardedCall`, `giveJson`, …) a
 vazbu `linkOf`: zavislý objekt se v ní zaregistruje a `apssh_device_free` ho zavře dřív, než zařízení
 zanikne.

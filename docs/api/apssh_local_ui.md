@@ -1,6 +1,11 @@
-# `ithaca::apssh_local_ui` – webové rozhraní `apssh gui` (komponenta `apssh_local_ui`)
+# `ithaca::apssh_local_ui` – webové rozhraní `apssh gui` (komponenty `apssh_local_web` a `apssh_local_ui`)
 
-Cíl CMake `ithaca::apssh_local_ui` (statická knihovna). Staví se s `ITHACA_LIB_WITH_APSSH=ON`;
+Dvě komponenty: **`apssh_local_web`** (cíl `ithaca::apssh_local_web`) = `HttpServer`, `UiBackend`,
+`LocalUi` – server jen na 127.0.0.1 a všechna ochrana, **bez protokolu, bez fasády a bez SSH**
+(závisí jen na `core`, `crypto`, `net`); používá ji `apssh gui` i apchat. **`apssh_local_ui`** = služba
+`LocalService` nad fasádou a stránka `apssh gui` (`apssh_page.h`: `apsshPage()`, `findAsset()`).
+
+Cíl CMake `ithaca::apssh_local_ui` (statická knihovna, veřejně připojuje `apssh_local_web`). Staví se s `ITHACA_LIB_WITH_APSSH=ON`;
 s `ITHACA_LIB_WITH_APSSH_SSH=ON` umí navíc příkazy na jiném zařízení. Vrstva L6 nad fasádou
 [`apssh_device`](apssh_device.md) (a volitelně [`apssh_access`](apssh_access.md)).
 
@@ -68,7 +73,8 @@ service.value()->close();
 Celé použití je příkaz `gui` v `examples/apssh/main.cpp`.
 
 **Jiná aplikace nad stejnou ochranou** (např. apchat): `LocalUi::start` bere libovolný `UiBackend`
-(`LocalService` je jen jeden z nich) a `Options::assets` / `asset_count` dají vlastní stránku. Stránku
+(`LocalService` je jen jeden z nich) a `Options::assets` / `asset_count` dají stránku (povinně;
+`apssh gui` dává `apsshPage()`). Aplikace připojí jen `ithaca::apssh_local_web`. Stránku
 vloží stejný `cmake/ApsshLocalUiAssets.cmake` s `-DNAMESPACE=<jmenný prostor>` (pole
 `<NAMESPACE>::kAssets`, `kAssetCount`). Token, `Host`, `Origin`, `Sec-Fetch-Site`, CSP, heslo stránky
 i proud událostí zůstávají v `LocalUi` beze změny.

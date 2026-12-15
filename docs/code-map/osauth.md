@@ -6,13 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_osauth["osauth"]
-        n_include_ithaca_osauth_password_verifier_h["<b>password_verifier.h</b><br/>Account<br/>qualifiedName()<br/>currentAccount()<br/>Verdict<br/>verdictName()<br/>VerifyResult<br/>PasswordVerifier<br/>adapterName()<br/>… +3"]:::c59
-        n_include_ithaca_osauth_test_password_verifier_h["<b>test_password_verifier.h</b><br/>TestPasswordVerifier<br/>TestPasswordVerifier()<br/>verify()"]:::c59
-        n_src_osauth_password_verifier_cpp["<b>password_verifier.cpp</b><br/>verdictName()<br/>TestPasswordVerifier::verify()"]:::c59
-        n_src_osauth_posix_account_h["<b>posix_account.h</b><br/>posixAccountName()<br/>buffer()<br/>posixCurrentAccount()"]:::c59
-        n_src_osauth_verifier_none_cpp["<b>verifier_none.cpp</b><br/>NoVerifier<br/>verify()"]:::c59
-        n_src_osauth_verifier_pam_cpp["<b>verifier_pam.cpp</b><br/>Conversation<br/>duplicate()<br/>freeResponses()<br/>converse()<br/>resultOf()<br/>PamVerifier<br/>verify()<br/>systemPasswordVerifier()"]:::c59
-        n_src_osauth_verifier_windows_cpp["<b>verifier_windows.cpp</b><br/>narrow()<br/>text()<br/>samName()<br/>splitSam()<br/>WindowsVerifier<br/>verify()<br/>currentAccount()"]:::c59
+        n_include_ithaca_osauth_password_verifier_h["<b>password_verifier.h</b><br/>Account<br/>qualifiedName()<br/>currentAccount()<br/>Verdict<br/>verdictName()<br/>VerifyResult<br/>PasswordVerifier<br/>adapterName()<br/>… +3"]:::c60
+        n_include_ithaca_osauth_test_password_verifier_h["<b>test_password_verifier.h</b><br/>TestPasswordVerifier<br/>TestPasswordVerifier()<br/>verify()"]:::c60
+        n_src_osauth_password_verifier_cpp["<b>password_verifier.cpp</b><br/>verdictName()<br/>TestPasswordVerifier::verify()"]:::c60
+        n_src_osauth_posix_account_h["<b>posix_account.h</b><br/>posixAccountName()<br/>buffer()<br/>posixCurrentAccount()"]:::c60
+        n_src_osauth_verifier_none_cpp["<b>verifier_none.cpp</b><br/>NoVerifier<br/>verify()"]:::c60
+        n_src_osauth_verifier_pam_cpp["<b>verifier_pam.cpp</b><br/>Conversation<br/>duplicate()<br/>freeResponses()<br/>converse()<br/>resultOf()<br/>PamVerifier<br/>verify()<br/>systemPasswordVerifier()"]:::c60
+        n_src_osauth_verifier_windows_cpp["<b>verifier_windows.cpp</b><br/>narrow()<br/>text()<br/>samName()<br/>splitSam()<br/>WindowsVerifier<br/>verify()<br/>currentAccount()"]:::c60
     end
     subgraph n_sg_apssh_access["apssh_access"]
         n_include_ithaca_apssh_access_remote_access_h["remote_access.h"]:::c3
@@ -24,21 +24,21 @@ flowchart LR
         n_src_apssh_local_ui_local_service_cpp["local_service.cpp"]:::c18
     end
     subgraph n_sg_apssh_ssh["apssh_ssh"]
-        n_include_ithaca_apssh_ssh_ssh_server_h["ssh_server.h"]:::c24
+        n_include_ithaca_apssh_ssh_ssh_server_h["ssh_server.h"]:::c25
     end
     subgraph n_sg_apssh_ssh_tests["apssh_ssh-tests"]
-        n_tests_apssh_ssh_example_apssh_ssh_cpp["example_apssh_ssh.cpp"]:::c25
-        n_tests_apssh_ssh_ssh_test_util_h["ssh_test_util.h"]:::c25
+        n_tests_apssh_ssh_example_apssh_ssh_cpp["example_apssh_ssh.cpp"]:::c26
+        n_tests_apssh_ssh_ssh_test_util_h["ssh_test_util.h"]:::c26
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c38
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c39
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c40
     end
     subgraph n_sg_osauth_tests["osauth-tests"]
-        n_tests_osauth_example_osauth_cpp["example_osauth.cpp"]:::c60
-        n_tests_osauth_test_password_verifier_cpp["test_password_verifier.cpp"]:::c60
+        n_tests_osauth_example_osauth_cpp["example_osauth.cpp"]:::c61
+        n_tests_osauth_test_password_verifier_cpp["test_password_verifier.cpp"]:::c61
     end
     n_include_ithaca_apssh_access_remote_access_h --> n_include_ithaca_osauth_password_verifier_h
     n_include_ithaca_apssh_ssh_ssh_server_h --> n_include_ithaca_osauth_password_verifier_h
@@ -145,6 +145,7 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

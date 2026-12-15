@@ -13,16 +13,20 @@ flowchart LR
         n_include_ithaca_apssh_device_device_h["device.h"]:::c12
     end
     subgraph n_sg_apssh_local_ui["apssh_local_ui"]
-        n_include_ithaca_apssh_local_ui_http_server_h["http_server.h"]:::c18
+        n_include_ithaca_apssh_local_ui_apssh_page_h["apssh_page.h"]:::c18
         n_include_ithaca_apssh_local_ui_local_service_h["local_service.h"]:::c18
-        n_include_ithaca_apssh_local_ui_local_ui_h["local_ui.h"]:::c18
+    end
+    subgraph n_sg_apssh_local_web["apssh_local_web"]
+        n_include_ithaca_apssh_local_ui_http_server_h["http_server.h"]:::c20
+        n_include_ithaca_apssh_local_ui_local_ui_h["local_ui.h"]:::c20
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c54
+        n_include_ithaca_net_socket_h["socket.h"]:::c55
     end
     n_tests_apssh_local_ui_test_http_server_cpp --> n_include_ithaca_apssh_local_ui_http_server_h
     n_tests_apssh_local_ui_test_http_server_cpp --> n_include_ithaca_net_socket_h
     n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_device_device_h
+    n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_local_ui_apssh_page_h
     n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_local_ui_local_service_h
     n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_local_ui_local_ui_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -109,10 +113,11 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/apssh/local_ui/test_http_server.cpp` | Test serveru HTTP mistniho rozhrani: rozbor pozadavku po bajtech a jeho meze, spatne pozadavky, keep-alive, proud udalosti, pomaly klient neblokuje ostatni a mez soubeznych spojeni. | apssh_local_ui, net | – | `Client`, `Client()`, `send()`, `read()`, `closedByPeer()`, `startServer()`, `echoPath()`, `Case`, `client()`, `slow()`, `quick()`, `second()`, `third()`, `fourth()`, `reader()` |
-| `tests/apssh/local_ui/test_local_ui.cpp` | Test rozhrani `apssh gui` bez relay: ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, metody, typ obsahu), hlavicky bezpecnosti, vlozena stranka, snimek a kontrola vstupu akci sluzby. | apssh_local_ui, apssh_device | – | `Fixture`, `setHeader()`, `hasError()`, `html()`, `EchoBackend`, `action()` |
+| `tests/apssh/local_ui/test_http_server.cpp` | Test serveru HTTP mistniho rozhrani: rozbor pozadavku po bajtech a jeho meze, spatne pozadavky, keep-alive, proud udalosti, pomaly klient neblokuje ostatni a mez soubeznych spojeni. | apssh_local_web, net | – | `Client`, `Client()`, `send()`, `read()`, `closedByPeer()`, `startServer()`, `echoPath()`, `Case`, `client()`, `slow()`, `quick()`, `second()`, `third()`, `fourth()`, `reader()` |
+| `tests/apssh/local_ui/test_local_ui.cpp` | Test rozhrani `apssh gui` bez relay: ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, metody, typ obsahu), hlavicky bezpecnosti, vlozena stranka, snimek a kontrola vstupu akci sluzby. | apssh_local_web, apssh_local_ui, apssh_device | – | `Fixture`, `setHeader()`, `hasError()`, `html()`, `EchoBackend`, `action()` |

@@ -107,6 +107,11 @@
       "file": "apssh_local_ui-tests.md"
     },
     {
+      "name": "apssh_local_web",
+      "title": "apssh_local_web",
+      "file": "apssh_local_web.md"
+    },
+    {
       "name": "apssh_profile",
       "title": "apssh_profile",
       "file": "apssh_profile.md"

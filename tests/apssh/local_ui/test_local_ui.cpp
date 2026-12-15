@@ -1,6 +1,6 @@
 // @component apssh_local_ui-tests
 // @purpose   Test rozhrani `apssh gui` bez relay: ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, metody, typ obsahu), hlavicky bezpecnosti, vlozena stranka, snimek a kontrola vstupu akci sluzby.
-// @depends   apssh_local_ui, apssh_device
+// @depends   apssh_local_web, apssh_local_ui, apssh_device
 //
 // Cely prubeh dvou programu `apssh gui` proti relay (registrace, pridani, zkouska spojeni, prikaz
 // s testovacim overovacem) zkousi python/tests/apssh_api/test_gui.py.
@@ -9,6 +9,7 @@
 #include "../../io/io_test_dir.h"
 
 #include <ithaca/apssh/device/device.h>
+#include <ithaca/apssh/local_ui/apssh_page.h>
 #include <ithaca/apssh/local_ui/local_service.h>
 #include <ithaca/apssh/local_ui/local_ui.h>
 
@@ -44,6 +45,8 @@ struct Fixture {
         service = created.take();
         LocalUi::Options ui_options;
         ui_options.token = kToken;
+        ui_options.assets = apsshPage().data();
+        ui_options.asset_count = apsshPage().size();
         Result<std::unique_ptr<LocalUi>> started = LocalUi::start(*service, ui_options);
         REQUIRE_MESSAGE(started.ok(), errorText(started.error()));
         ui = started.take();
@@ -261,6 +264,8 @@ TEST_CASE("local_ui: jina aplikace dava vlastni sluzbu a stranku, ochrana zustav
     REQUIRE_MESSAGE(started.ok(), errorText(started.error()));
     std::unique_ptr<LocalUi> ui = started.take();
     CHECK(backend.on_change != nullptr);
+    LocalUi::Options no_page;
+    CHECK(LocalUi::start(backend, no_page).error().code == ErrorCode::InvalidArgument);   // stranka je povinna
     const std::string host = "127.0.0.1:" + std::to_string(ui->port());
     auto request = [&](std::string method, std::string path, std::string body, bool token) {
         HttpRequest out;

@@ -6,23 +6,23 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_apssh_ssh_tests["apssh_ssh-tests"]
-        n_tests_apssh_ssh_example_apssh_ssh_cpp["<b>example_apssh_ssh.cpp</b>"]:::c25
-        n_tests_apssh_ssh_ssh_test_util_h["<b>ssh_test_util.h</b><br/>secretOf()<br/>ithaca::crypto::SecretBytes()<br/>patternBytes()<br/>data()<br/>FakeRunner<br/>start()<br/>Running<br/>Target<br/>… +7"]:::c25
-        n_tests_apssh_ssh_test_access_control_cpp["<b>test_access_control.cpp</b><br/>deviceId()<br/>text()<br/>access()"]:::c25
-        n_tests_apssh_ssh_test_exec_cpp["<b>test_exec.cpp</b><br/>countOf()<br/>link()<br/>KeySwappingStream<br/>receive()<br/>stream()"]:::c25
-        n_tests_apssh_ssh_test_server_limits_cpp["<b>test_server_limits.cpp</b><br/>RejectingVerifier<br/>verify()<br/>slow()<br/>results()<br/>link()<br/>hello()<br/>reader()"]:::c25
-        n_tests_apssh_ssh_test_shell_cpp["<b>test_shell.cpp</b><br/>User<br/>request()<br/>Shell<br/>link()"]:::c25
+        n_tests_apssh_ssh_example_apssh_ssh_cpp["<b>example_apssh_ssh.cpp</b>"]:::c26
+        n_tests_apssh_ssh_ssh_test_util_h["<b>ssh_test_util.h</b><br/>secretOf()<br/>ithaca::crypto::SecretBytes()<br/>patternBytes()<br/>data()<br/>FakeRunner<br/>start()<br/>Running<br/>Target<br/>… +7"]:::c26
+        n_tests_apssh_ssh_test_access_control_cpp["<b>test_access_control.cpp</b><br/>deviceId()<br/>text()<br/>access()"]:::c26
+        n_tests_apssh_ssh_test_exec_cpp["<b>test_exec.cpp</b><br/>countOf()<br/>link()<br/>KeySwappingStream<br/>receive()<br/>stream()"]:::c26
+        n_tests_apssh_ssh_test_server_limits_cpp["<b>test_server_limits.cpp</b><br/>RejectingVerifier<br/>verify()<br/>slow()<br/>results()<br/>link()<br/>hello()<br/>reader()"]:::c26
+        n_tests_apssh_ssh_test_shell_cpp["<b>test_shell.cpp</b><br/>User<br/>request()<br/>Shell<br/>link()"]:::c26
     end
     subgraph n_sg_apssh_ssh["apssh_ssh"]
-        n_include_ithaca_apssh_ssh_access_control_h["access_control.h"]:::c24
-        n_include_ithaca_apssh_ssh_byte_stream_h["byte_stream.h"]:::c24
-        n_include_ithaca_apssh_ssh_command_runner_h["command_runner.h"]:::c24
-        n_include_ithaca_apssh_ssh_host_key_h["host_key.h"]:::c24
-        n_include_ithaca_apssh_ssh_ssh_client_h["ssh_client.h"]:::c24
-        n_include_ithaca_apssh_ssh_ssh_server_h["ssh_server.h"]:::c24
+        n_include_ithaca_apssh_ssh_access_control_h["access_control.h"]:::c25
+        n_include_ithaca_apssh_ssh_byte_stream_h["byte_stream.h"]:::c25
+        n_include_ithaca_apssh_ssh_command_runner_h["command_runner.h"]:::c25
+        n_include_ithaca_apssh_ssh_host_key_h["host_key.h"]:::c25
+        n_include_ithaca_apssh_ssh_ssh_client_h["ssh_client.h"]:::c25
+        n_include_ithaca_apssh_ssh_ssh_server_h["ssh_server.h"]:::c25
     end
     subgraph n_sg_osauth["osauth"]
-        n_include_ithaca_osauth_test_password_verifier_h["test_password_verifier.h"]:::c59
+        n_include_ithaca_osauth_test_password_verifier_h["test_password_verifier.h"]:::c60
     end
     n_tests_apssh_ssh_example_apssh_ssh_cpp --> n_include_ithaca_apssh_ssh_access_control_h
     n_tests_apssh_ssh_example_apssh_ssh_cpp --> n_include_ithaca_apssh_ssh_byte_stream_h
@@ -126,6 +126,7 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

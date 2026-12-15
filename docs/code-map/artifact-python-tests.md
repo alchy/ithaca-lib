@@ -6,21 +6,21 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_artifact_python_tests["artifact-python-tests"]
-        n_python_tests_cross_peer_py["<b>cross_peer.py</b><br/>length_a()<br/>raw_text()<br/>write_round()<br/>run_writer()<br/>check_snapshot()<br/>run_reader()<br/>main()"]:::c30
-        n_python_tests_cross_run_py["<b>cross_run.py</b><br/>peer_command()<br/>main()"]:::c30
-        n_python_tests_fixture_set_py["<b>fixture_set.py</b><br/>producer()<br/>array2x3()<br/>fix_updated()<br/>write_scalars()<br/>arrays_body()<br/>write_arrays()<br/>write_multi()<br/>write_derived()<br/>… +1"]:::c30
-        n_python_tests_make_fixtures_py["<b>make_fixtures.py</b><br/>differences()<br/>main()"]:::c30
-        n_python_tests_run_with_python_py["<b>run_with_python.py</b><br/>candidates()<br/>required_packages()<br/>missing_packages()<br/>main()"]:::c30
-        n_python_tests_test_arrays_msgpack_py["<b>test_arrays_msgpack.py</b><br/>ArraysTest<br/>test_every_dtype_round_trips()<br/>test_data_is_row_major_little_endian()<br/>test_empty_array_and_scalar()<br/>test_copy_gives_a_writable_array()<br/>test_errors()<br/>test_decode_arrays_walks_the_document()<br/>MsgpackTest<br/>… +8"]:::c30
-        n_python_tests_test_canonical_py["<b>test_canonical.py</b><br/>CanonicalTest<br/>test_number_table()<br/>test_number_reads_back_to_the_same_value()<br/>test_json_one_line_and_sorted_by_utf8_bytes()<br/>test_json_string_escapes()<br/>test_json_indented()<br/>test_integers_at_64_bit_limits()<br/>test_numpy_scalars_become_plain_numbers()<br/>… +4"]:::c30
-        n_python_tests_test_docs_example_py["<b>test_docs_example.py</b><br/>example_source()<br/>DocsExampleTest<br/>test_example_from_the_api_page_runs()"]:::c30
-        n_python_tests_test_fixtures_py["<b>test_fixtures.py</b><br/>lf()<br/>run_python_cli()<br/>FixturesTest<br/>assert_same_folders()<br/>test_python_set_in_the_repository_matches_what_the_module_writes_today()<br/>test_cpp_set_is_byte_identical_to_the_python_set()<br/>test_python_validates_every_artifact_of_both_sets()<br/>test_header_values_written_by_cpp()<br/>… +6"]:::c30
-        n_python_tests_test_header_py["<b>test_header.py</b><br/>text_of()<br/>HeaderTest<br/>assert_format_error()<br/>test_minimal_header()<br/>test_full_header_and_unknown_fields_are_ignored()<br/>test_unknown_header_schema_version_is_a_clear_error()<br/>test_missing_and_wrong_fields()<br/>test_every_truncation_is_a_format_error()<br/>… +7"]:::c30
-        n_python_tests_test_store_py["<b>test_store.py</b><br/>step_header()<br/>points()<br/>StoreTest<br/>setUp()<br/>tearDown()<br/>names()<br/>test_round_trip_with_attachments()<br/>test_input_header_is_not_modified_and_can_be_reused()<br/>… +14"]:::c30
-        n_python_tests_test_throttled_watcher_py["<b>test_throttled_watcher.py</b><br/>FakeClock<br/>make_counter()<br/>make()<br/>ThrottledWriterTest<br/>setUp()<br/>tearDown()<br/>test_default_interval_is_two_seconds()<br/>test_first_offer_writes_then_waits_for_the_interval()<br/>… +11"]:::c30
+        n_python_tests_cross_peer_py["<b>cross_peer.py</b><br/>length_a()<br/>raw_text()<br/>write_round()<br/>run_writer()<br/>check_snapshot()<br/>run_reader()<br/>main()"]:::c31
+        n_python_tests_cross_run_py["<b>cross_run.py</b><br/>peer_command()<br/>main()"]:::c31
+        n_python_tests_fixture_set_py["<b>fixture_set.py</b><br/>producer()<br/>array2x3()<br/>fix_updated()<br/>write_scalars()<br/>arrays_body()<br/>write_arrays()<br/>write_multi()<br/>write_derived()<br/>… +1"]:::c31
+        n_python_tests_make_fixtures_py["<b>make_fixtures.py</b><br/>differences()<br/>main()"]:::c31
+        n_python_tests_run_with_python_py["<b>run_with_python.py</b><br/>candidates()<br/>required_packages()<br/>missing_packages()<br/>main()"]:::c31
+        n_python_tests_test_arrays_msgpack_py["<b>test_arrays_msgpack.py</b><br/>ArraysTest<br/>test_every_dtype_round_trips()<br/>test_data_is_row_major_little_endian()<br/>test_empty_array_and_scalar()<br/>test_copy_gives_a_writable_array()<br/>test_errors()<br/>test_decode_arrays_walks_the_document()<br/>MsgpackTest<br/>… +8"]:::c31
+        n_python_tests_test_canonical_py["<b>test_canonical.py</b><br/>CanonicalTest<br/>test_number_table()<br/>test_number_reads_back_to_the_same_value()<br/>test_json_one_line_and_sorted_by_utf8_bytes()<br/>test_json_string_escapes()<br/>test_json_indented()<br/>test_integers_at_64_bit_limits()<br/>test_numpy_scalars_become_plain_numbers()<br/>… +4"]:::c31
+        n_python_tests_test_docs_example_py["<b>test_docs_example.py</b><br/>example_source()<br/>DocsExampleTest<br/>test_example_from_the_api_page_runs()"]:::c31
+        n_python_tests_test_fixtures_py["<b>test_fixtures.py</b><br/>lf()<br/>run_python_cli()<br/>FixturesTest<br/>assert_same_folders()<br/>test_python_set_in_the_repository_matches_what_the_module_writes_today()<br/>test_cpp_set_is_byte_identical_to_the_python_set()<br/>test_python_validates_every_artifact_of_both_sets()<br/>test_header_values_written_by_cpp()<br/>… +6"]:::c31
+        n_python_tests_test_header_py["<b>test_header.py</b><br/>text_of()<br/>HeaderTest<br/>assert_format_error()<br/>test_minimal_header()<br/>test_full_header_and_unknown_fields_are_ignored()<br/>test_unknown_header_schema_version_is_a_clear_error()<br/>test_missing_and_wrong_fields()<br/>test_every_truncation_is_a_format_error()<br/>… +7"]:::c31
+        n_python_tests_test_store_py["<b>test_store.py</b><br/>step_header()<br/>points()<br/>StoreTest<br/>setUp()<br/>tearDown()<br/>names()<br/>test_round_trip_with_attachments()<br/>test_input_header_is_not_modified_and_can_be_reused()<br/>… +14"]:::c31
+        n_python_tests_test_throttled_watcher_py["<b>test_throttled_watcher.py</b><br/>FakeClock<br/>make_counter()<br/>make()<br/>ThrottledWriterTest<br/>setUp()<br/>tearDown()<br/>test_default_interval_is_two_seconds()<br/>test_first_offer_writes_then_waits_for_the_interval()<br/>… +11"]:::c31
     end
     subgraph n_sg_artifact_python["artifact-python"]
-        n_python_ithaca_artifact___init___py["__init__.py"]:::c29
+        n_python_ithaca_artifact___init___py["__init__.py"]:::c30
     end
     n_python_tests_cross_peer_py --> n_python_ithaca_artifact___init___py
     n_python_tests_fixture_set_py --> n_python_ithaca_artifact___init___py
@@ -117,6 +117,7 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -1,4 +1,4 @@
-// @component apssh_local_ui
+// @component apssh_local_web
 // @purpose   Implementace weboveho rozhrani: ochrana pozadavku (Host, Origin, Sec-Fetch-Site, token), smerovani na stranku / snimek / proud / akce, rozesilani snimku do proudu udalosti.
 // @depends   crypto
 // @thread    any
@@ -20,12 +20,6 @@
 #include <vector>
 
 namespace ithaca::apssh::local_ui {
-
-namespace detail {
-// Generovany zdroj (cmake/apssh_local_ui_assets.cmake) ze souboru src/apssh/local_ui/static/.
-extern const Asset  kAssets[];
-extern const size_t kAssetCount;
-}  // namespace detail
 
 namespace {
 
@@ -111,11 +105,8 @@ std::string base64Url(std::span<const uint8_t> bytes) {
 
 }  // namespace
 
-const Asset* findAsset(std::string_view path) noexcept {
-    for (size_t index = 0; index < detail::kAssetCount; ++index) {
-        if (path == detail::kAssets[index].path) return &detail::kAssets[index];
-    }
-    return nullptr;
+std::string errorBody(std::string_view code, std::string_view text) {
+    return nlohmann::json{{"error", std::string(code)}, {"text", std::string(text)}}.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
 bool bearerMatches(std::string_view authorization, std::string_view token) noexcept {
@@ -157,7 +148,6 @@ struct LocalUi::Impl {
     Impl(UiBackend& target, Options chosen) : service(target), options(std::move(chosen)) {}
 
     const Asset* asset(std::string_view path) const noexcept {
-        if (options.assets == nullptr) return findAsset(path);
         for (size_t index = 0; index < options.asset_count; ++index) {
             if (path == options.assets[index].path) return &options.assets[index];
         }
@@ -318,6 +308,7 @@ Result<std::unique_ptr<LocalUi>> LocalUi::start(UiBackend& service, Options opti
         if (!random.ok()) return makeError(ErrorCode::Internal, "no random bytes for the session token: " + random.message);
         options.token = base64Url(bytes);
     }
+    if (options.assets == nullptr || options.asset_count == 0) return makeError(ErrorCode::InvalidArgument, "the page (Options::assets) is missing");
     if (!tokenText(options.token)) return makeError(ErrorCode::InvalidArgument, "the token must have 16 to 256 characters A-Z a-z 0-9 - _");
     if (options.refresh_ms <= 0 || options.max_streams == 0) return makeError(ErrorCode::InvalidArgument, "refresh_ms and max_streams must be positive");
     auto       impl = std::make_unique<Impl>(service, std::move(options));

@@ -1,6 +1,6 @@
 // @component examples
 // @purpose   Radkovy program apssh: cely prubeh zarizeni proti skutecnemu relay nad fasadou apssh_device - stav, registrace, pridani a schvaleni zarizeni, seznam, prejmenovani, odvolani, spojeni s merenim, naslouchani (echo), prikaz na jinem zarizeni (exec) a webove rozhrani (gui).
-// @depends   core, util, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access, apssh_local_ui, net, apssh_transport
+// @depends   core, util, crypto, apssh_secure, apssh_device, apssh_identity, apssh_access, apssh_local_web, apssh_local_ui, net, apssh_transport
 // @thread    main
 //
 // Pouziti:
@@ -71,6 +71,7 @@
 // overuje testovaci overovac knihovny, ne system. Program na obe upozorni na chybovem vystupu.
 #include <ithaca/apssh/device/device.h>
 #include <ithaca/apssh/identity/device_list.h>
+#include <ithaca/apssh/local_ui/apssh_page.h>
 #include <ithaca/apssh/local_ui/local_service.h>
 #include <ithaca/apssh/local_ui/local_ui.h>
 #include <ithaca/apssh/secure/fingerprint.h>
@@ -1613,6 +1614,8 @@ int Program::gui() {
     if (!service.ok()) return report(T("the interface service"), service.error(), kExitUsage);
     local_ui::LocalUi::Options ui_options;
     ui_options.port = static_cast<uint16_t>(arguments.port);
+    ui_options.assets = local_ui::apsshPage().data();
+    ui_options.asset_count = local_ui::apsshPage().size();
     // Pristupove heslo: zada se v terminalu po kazdem startu a chce ho stranka i ostatni zarizeni.
     if (!service_options_test && local_ui::LocalService::accessAvailable()) {
         std::optional<crypto::SecretBytes> first = readPassword(

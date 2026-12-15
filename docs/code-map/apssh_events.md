@@ -39,18 +39,18 @@ flowchart LR
         n_src_apssh_identity_device_list_keeper_cpp["device_list_keeper.cpp"]:::c16
     end
     subgraph n_sg_apssh_secure["apssh_secure"]
-        n_src_apssh_secure_device_channel_cpp["device_channel.cpp"]:::c22
-        n_src_apssh_secure_relay_channel_cpp["relay_channel.cpp"]:::c22
+        n_src_apssh_secure_device_channel_cpp["device_channel.cpp"]:::c23
+        n_src_apssh_secure_relay_channel_cpp["relay_channel.cpp"]:::c23
     end
     subgraph n_sg_apssh_ssh["apssh_ssh"]
-        n_src_apssh_ssh_ssh_client_cpp["ssh_client.cpp"]:::c24
-        n_src_apssh_ssh_ssh_server_cpp["ssh_server.cpp"]:::c24
+        n_src_apssh_ssh_ssh_client_cpp["ssh_client.cpp"]:::c25
+        n_src_apssh_ssh_ssh_server_cpp["ssh_server.cpp"]:::c25
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c37
+        n_include_ithaca_core_result_h["result.h"]:::c38
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c48
+        n_include_ithaca_log_log_h["log.h"]:::c49
     end
     n_include_ithaca_apssh_connection_control_connection_h --> n_include_ithaca_apssh_events_event_h
     n_include_ithaca_apssh_connection_session_connection_h --> n_include_ithaca_apssh_events_event_h
@@ -158,6 +158,7 @@ flowchart LR
     classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
     classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
     classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
