@@ -32,7 +32,7 @@ std::unique_ptr<crypto::DeviceKeys> seededKeys(const char* seed) {
 
 TEST_CASE("DeviceKeys: podpis podpisovym klicem overi verejny klic z portu; dva podpisy jsou shodne") {
     const std::unique_ptr<crypto::DeviceKeys> keys = seededKeys("device-a");
-    const std::vector<uint8_t> message = bytesOf("apssh/1 e2e" "init" "handshake hash");
+    const std::vector<uint8_t> message = bytesOf("ap/1 e2e" "init" "handshake hash");
 
     const auto first = keys->sign(message);
     const auto second = keys->sign(message);

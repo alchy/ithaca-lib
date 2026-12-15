@@ -23,20 +23,20 @@ Result<Fingerprint> fingerprintOf(std::string_view role, ByteView key) {
 
 }  // namespace
 
-Result<DeviceId> deviceIdOf(const crypto::P256PublicKey& signing_key) { return fingerprintOf("apssh-device/1", signing_key); }
+Result<DeviceId> deviceIdOf(const crypto::P256PublicKey& signing_key) { return fingerprintOf("ap-device/1", signing_key); }
 
 Result<Fingerprint> userKeyFingerprint(const crypto::P256PublicKey& user_public_key) {
-    return fingerprintOf("apssh-user/1", user_public_key);
+    return fingerprintOf("ap-user/1", user_public_key);
 }
 
 Result<Fingerprint> serviceKeyFingerprint(const crypto::X25519PublicKey& service_key) {
-    return fingerprintOf("apssh-service/1", service_key);
+    return fingerprintOf("ap-service/1", service_key);
 }
 
 Result<Fingerprint> pairingCode(const crypto::P256PublicKey& signing_key, const crypto::P256PublicKey& user_public_key) {
     std::vector<uint8_t> keys(signing_key.begin(), signing_key.end());
     keys.insert(keys.end(), user_public_key.begin(), user_public_key.end());
-    return fingerprintOf("apssh-pair/1", keys);
+    return fingerprintOf("ap-pair/1", keys);
 }
 
 std::string fingerprintHex(const Fingerprint& fingerprint) { return codec::toHexUpper(fingerprint); }

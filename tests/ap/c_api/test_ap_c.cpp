@@ -72,7 +72,7 @@ TEST_CASE("ap_c: NULL arguments are errors, free functions accept NULL") {
 }
 
 TEST_CASE("ap_c: an error leaves the text of the thread and no object") {
-    const std::string config = R"({"realm":"apssh","colour":"red"})";
+    const std::string config = R"({"realm":"ap","colour":"red"})";
     ap_device_keys* keys = nullptr;
     REQUIRE(ap_device_keys_generate(&keys) == AP_OK);
     ap_client* client = reinterpret_cast<ap_client*>(&keys);
@@ -101,8 +101,8 @@ TEST_CASE("ap_c: handshake and hello between the two automata") {
     REQUIRE(ap_device_keys_generate(&keys) == AP_OK);
 
     const std::string client_config =
-        R"({"service_key":")" + hex(service_public) + R"(","realm":"apssh","device_info":{"device_name":"PC-pracovna",)"
-        R"("device_class":"computer","role":"both","os_account":"tomas","os_version":"Windows 11","apssh_version":"1.0.0"}})";
+        R"({"service_key":")" + hex(service_public) + R"(","realm":"ap","device_info":{"device_name":"PC-pracovna",)"
+        R"("device_class":"computer","role":"both","os_account":"tomas","os_version":"Windows 11","ap_version":"1.0.0"}})";
     const std::string server_config = R"({"service_private_key":")" + hex(service_private) +
                                       R"(","node":"1","client_address":"198.51.100.24"})";
     ap_buffer_free(&service_private);
@@ -269,8 +269,8 @@ TEST_CASE("ap_c: network functions - arguments, a connection to a closed port, c
     ap_device_keys* keys = nullptr;
     REQUIRE(ap_device_keys_generate(&keys) == AP_OK);
     const std::string device =
-        R"("service_key":")" + hex(service_public) + R"(","realm":"apssh","device_info":{"device_name":"PC-pracovna",)"
-        R"("device_class":"computer","role":"both","os_account":"tomas","os_version":"Windows 11","apssh_version":"1.0.0"})";
+        R"("service_key":")" + hex(service_public) + R"(","realm":"ap","device_info":{"device_name":"PC-pracovna",)"
+        R"("device_class":"computer","role":"both","os_account":"tomas","os_version":"Windows 11","ap_version":"1.0.0"})";
     ap_buffer_free(&service_public);
 
     // Chybi relay; fronta nahody ke spojeni nepatri.

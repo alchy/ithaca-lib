@@ -31,14 +31,14 @@ Cesty (na vsech portech s TLS):
       /bad-accept           101 se spatnou hlavickou Sec-WebSocket-Accept
       /with-extension       101 s rozsirenim, o ktere klient nezadal
       /early                prvni zpravu "early" posle v tomtez zapisu jako odpoved 101
-      /apssh/v1/control     trubka: sparuje se s /backend/control a preposila bajty; je-li
+      /ap/v1/control     trubka: sparuje se s /backend/control a preposila bajty; je-li
                             serveru predan `control_backend` (test v Pythonu), obslouzi spojeni on
       /backend/control      druha strana trubky (test za ni drzi ControlServer)
-      /apssh/v1/leg/<uzel>  datova noha: prvni zprava = 32 B token; dve nohy tehoz uzlu se
+      /ap/v1/leg/<uzel>  datova noha: prvni zprava = 32 B token; dve nohy tehoz uzlu se
                             propoji; token ze samych 0xEE -> 4001; druha noha neprijde -> 4002;
                             vic nez 4 KiB dat pred sparovanim -> 1009 (jako skutecny relay)
     HTTP GET
-      /apssh/v1/compat?client_version=x.y.z   odpoved relay (9.9.9 -> 429, 0.0.1 -> nekompatibilni)
+      /ap/v1/compat?client_version=x.y.z   odpoved relay (9.9.9 -> 429, 0.0.1 -> nekompatibilni)
       /http/<stav>          odpoved s danym stavem (i pro zadost o WebSocket)
       /http-chunked         telo po castech
       /http-close           telo bez delky, do konce spojeni
@@ -286,7 +286,7 @@ class TestServer:
         await writer.drain()
 
     async def http_route(self, writer, path, query):
-        if path == "/apssh/v1/compat":
+        if path == "/ap/v1/compat":
             version = dict(part.partition("=")[::2] for part in query.split("&")).get("client_version", "")
             parts = version.split(".")
             if len(parts) != 3 or not all(part.isdigit() for part in parts):
@@ -359,13 +359,13 @@ class TestServer:
             size = int(path.split("/")[2])
             websocket.send_binary(bytes(index % 251 for index in range(size)))
             await self.echo(websocket, fragmented=False)
-        elif path == "/apssh/v1/control" and self.control_backend is not None:
+        elif path == "/ap/v1/control" and self.control_backend is not None:
             await self.control_backend(websocket)
-        elif path == "/apssh/v1/control":
+        elif path == "/ap/v1/control":
             await self.pipe(websocket, "control:client", "control:backend")
         elif path == "/backend/control":
             await self.pipe(websocket, "control:backend", "control:client")
-        elif path.startswith("/apssh/v1/leg/"):
+        elif path.startswith("/ap/v1/leg/"):
             await self.leg(websocket, path.split("/")[4])
         else:
             await websocket.close(1008)
@@ -467,7 +467,7 @@ def start_in_thread(control_backend=None):
     """Spusti server ve vlakne na pozadi a vrati slovnik portu.
 
     control_backend: volitelna korutina(websocket), ktera obslouzi kazde spojeni na
-    /apssh/v1/control (bezi ve vlakne serveru; zpravy cte websocket.receive(), posila send_binary())."""
+    /ap/v1/control (bezi ve vlakne serveru; zpravy cte websocket.receive(), posila send_binary())."""
     ready = threading.Event()
     server = TestServer(control_backend)
     failure = []

@@ -133,10 +133,10 @@ TEST_CASE("zlaty retez: rozbor, hash, podpis a obal verzi 1-3 bajt po bajtu") {
         CHECK(toHex(envelope.value().signature) == golden.at("signature").get<std::string>());
         CHECK(toHex(encodeSignedDeviceList(list_bytes, envelope.value().signature)) ==
               golden.at("signed_device_list").get<std::string>());
-        // Podepisuji se presne bajty "apssh-list/1" || list_bytes.
+        // Podepisuji se presne bajty "ap-list/1" || list_bytes.
         CHECK(crypto::p256Verify(fixture.account.user_public_key, hexBytes(golden.at("signature_input")), envelope.value().signature)
                   .ok());
-        CHECK(golden.at("signature_input").get<std::string>() == toHex(ap_test::bytesOf("apssh-list/1")) + toHex(list_bytes));
+        CHECK(golden.at("signature_input").get<std::string>() == toHex(ap_test::bytesOf("ap-list/1")) + toHex(list_bytes));
         if (version > 1) {
             CHECK(toHex(list.previous_list_hash) == fixture.chain.at(version - 2).at("list_hash").get<std::string>());
         }

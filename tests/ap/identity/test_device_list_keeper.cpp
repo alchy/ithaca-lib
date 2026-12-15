@@ -77,7 +77,7 @@ TEST_CASE("keeper: prijeti, beze zmeny a odmitnuti - stav i zlate udalosti logu"
     CHECK(keeper.list().version == 2);
     CHECK(keeper.signedList() == fixture.signedList(2));
     CHECK(keeper.changeCount() == 2);
-    CHECK(fixture.log.events.back().channel == "apssh.identity");
+    CHECK(fixture.log.events.back().channel == "ap.identity");
     CHECK(fixture.log.events.back().level == "WARNING");
     CHECK(fixture.log.events.back().message.find("\"event\":\"device_list_rejected\",\"source\":\"relay\",\"version\":2,") !=
           std::string::npos);

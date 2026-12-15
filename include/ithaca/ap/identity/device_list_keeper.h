@@ -41,7 +41,7 @@ public:
     void setLogger(log::Logger* logger) noexcept { logger_ = logger; }
 
     // Pouzije pravidla prijeti na prijaty signed_device_list. Pri Accepted se seznam stane
-    // drzenym. Zapise udalost device_list_accepted / _unchanged / _rejected (kanal apssh.identity).
+    // drzenym. Zapise udalost device_list_accepted / _unchanged / _rejected (kanal ap.identity).
     // Chyba (Result): Internal; vysledek pravidel je navratova hodnota.
     Result<ListVerdict> accept(ByteView signed_device_list, ListSource source);
 

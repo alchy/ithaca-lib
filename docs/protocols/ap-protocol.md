@@ -33,12 +33,12 @@ otisk = SHA-256(role ‖ 0x00 ‖ klíč)
 
 | Role (ASCII) | Klíč | Použití |
 |---|---|---|
-| `apssh-device/1` | podpisový klíč zařízení, P-256, 65 B | `device_id`, otisk zařízení |
-| `apssh-user/1` | uživatelský klíč, P-256, 65 B | kód bezpečnosti |
-| `apssh-service/1` | `service_key` relay, X25519, 32 B | otisk klíče služby |
+| `ap-device/1` | podpisový klíč zařízení, P-256, 65 B | `device_id`, otisk zařízení |
+| `ap-user/1` | uživatelský klíč, P-256, 65 B | kód bezpečnosti |
+| `ap-service/1` | `service_key` relay, X25519, 32 B | otisk klíče služby |
 
 ```
-párovací kód = SHA-256("apssh-pair/1" ‖ 0x00 ‖ signing_key ‖ user_public_key)
+párovací kód = SHA-256("ap-pair/1" ‖ 0x00 ‖ signing_key ‖ user_public_key)
 ```
 
 `signing_key` je podpisový klíč nového zařízení, `user_public_key` veřejný uživatelský klíč účtu
@@ -58,10 +58,10 @@ Každý podpis začíná kontextem, takže stejný klíč nikdy nepodepíše ste
 
 | Podpis | Klíč | Podepisované bajty |
 |---|---|---|
-| handshake obalu relay | podpisový klíč zařízení | `"apssh/1 relay" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
-| handshake ap obalu | podpisový klíč zařízení | `"apssh/1 e2e" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
-| `key_agreement_signature` | podpisový klíč zařízení | `"apssh-ka/1" ‖ device_id ‖ key_agreement_key` (10 + 32 + 65 B) |
-| seznam zařízení | uživatelský klíč | `"apssh-list/1" ‖ list_bytes` ([registry](ap-registry.md)) |
+| handshake obalu relay | podpisový klíč zařízení | `"ap/1 relay" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
+| handshake ap obalu | podpisový klíč zařízení | `"ap/1 e2e" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
+| `key_agreement_signature` | podpisový klíč zařízení | `"ap-ka/1" ‖ device_id ‖ key_agreement_key` (10 + 32 + 65 B) |
+| seznam zařízení | uživatelský klíč | `"ap-list/1" ‖ list_bytes` ([registry](ap-registry.md)) |
 
 - `role` = `init` (kdo handshake začal) nebo `resp`; `h` = **konečný** hash handshaku Noise (32 B,
   po poslední zprávě handshaku). Vstup podpisu handshaku má tedy 51 B (relay) nebo 49 B (e2e).
@@ -76,8 +76,8 @@ Vektory: `handshake-signatures.json`, `key-agreement-signature.json`.
 Mezi zařízením (iniciátor) a relay (odpovídající) na řídicím spojení. Noise podle specifikace
 rev. 34, bez úprav.
 
-- **Statický klíč odpovídajícího** `rs` = `service_key` z `compat` (uložený v `apssh.device.json`).
-- **Prolog** = `"apssh/1 relay"` (13 B).
+- **Statický klíč odpovídajícího** `rs` = `service_key` z `compat` (uložený v `ap.device.json`).
+- **Prolog** = `"ap/1 relay"` (13 B).
 - **Zprávy handshaku** (payload obou je prázdný):
 
   | # | Směr | Vzor | Obsah | Délka |
@@ -88,7 +88,7 @@ rev. 34, bez úprav.
 - Po zprávě 2 obě strany spočítají `h` a klíče směrů (`Split`: první klíč zařízení → relay, druhý
   relay → zařízení).
 - **Ověřovací rámec:** první šifrovaný rámec zařízení (čítač 0) je `auth_frame` (kap. 5.2)
-  s podpisem pro kontext `apssh/1 relay` a roli `init`. Relay provede kontroly 1, 4 a 5 z kap. 5.3
+  s podpisem pro kontext `ap/1 relay` a roli `init`. Relay provede kontroly 1, 4 a 5 z kap. 5.3
   a tím zná `device_id` = otisk `signing_key`. Do ověření relay žádnou jinou zprávu nepřijme
   ani nepošle. Relay ověřovací rámec neposílá – prokázal se klíčem `rs`.
 - Hned za ověřovacím rámcem posílá zařízení `hello` (čítač 1); každý další rámec nese právě jednu
@@ -103,7 +103,7 @@ které poslalo `connect`; odpovídající (`resp`) je cíl.
 
 ### 5.1 Handshake
 
-- **Prolog** = `"apssh/1 e2e" ‖ 0x00 ‖ device_id volajícího ‖ device_id cíle` (11 + 1 + 32 + 32 = 76 B).
+- **Prolog** = `"ap/1 e2e" ‖ 0x00 ‖ device_id volajícího ‖ device_id cíle` (11 + 1 + 32 + 32 = 76 B).
   Volající zná cíl z `connect`, cíl zná volajícího z `incoming_session`. Podstrčí-li relay jiné id,
   prology se liší a handshake selže na značce zprávy 2.
 - Před handshakem každá strana ověří, že `device_id` protějšku ≠ vlastní; jinak spojení neotevře.
@@ -146,7 +146,7 @@ jen do logu):
 Kontroly 2, 3 a 6 se týkají jen ap obalu. Dokud protějšek neprojde kontrolou 6, strana
 neodešle ani nepřijme žádná data aplikace (SSH); smí poslat jen rámce z kap. 5.4.
 
-**Vyjednání verze:** handshake běží ve verzi z prologu a kontextu (`apssh/1`). Seznamy
+**Vyjednání verze:** handshake běží ve verzi z prologu a kontextu (`ap/1`). Seznamy
 `protocol_versions` jdou až uvnitř obalu, takže je prostředník nezmění; kontrola 5 odhalí, že obě
 strany uměly vyšší verzi, než ve které handshake proběhl. Jiná verze než 1 zatím neexistuje.
 
@@ -232,7 +232,7 @@ rámec = délka (2 B, big-endian) ‖ zpráva Noise (délka bajtů)
 ## 7. Datová noha
 
 1. Po `connect` / `incoming_session` obě strany otevřou WebSocket
-   `wss://<relay>/apssh/v1/leg/<leg_node>` – **na stejný host a port jako řídicí spojení**; adresu
+   `wss://<relay>/ap/v1/leg/<leg_node>` – **na stejný host a port jako řídicí spojení**; adresu
    od relay klient nepřebírá, jen `leg_node`.
 2. **První binární zpráva WebSocketu** každé strany je přesně 32 B: její `session_token` – sám,
    bez dalších bajtů ve stejné zprávě. Token není v URL ani v hlavičkách a do logu se nepíše.
@@ -262,7 +262,7 @@ Tajemství pro jedno zařízení (v MVP uživatelský klíč). Obaluje se **jen*
 ```
 e, E          jednorázový pár P-256 odesílatele (pro každé obalení nový)
 Z           = ECDH(e, key_agreement_key příjemce)          souřadnice X, 32 B
-info        = "apssh-wrap/1" ‖ L(user_id) ‖ L(device_id příjemce) ‖ L(účel) ‖ L(E) ‖ L(key_agreement_key)
+info        = "ap-wrap/1" ‖ L(user_id) ‖ L(device_id příjemce) ‖ L(účel) ‖ L(E) ‖ L(key_agreement_key)
 klíč        = HKDF-SHA256(sůl prázdná, IKM = Z, info, délka 32 B)
 výstup      = E (65 B) ‖ AES-256-GCM(klíč, nonce = 12 nul, AAD prázdná, tajemství) ‖ značka (16 B)
 ```
@@ -284,7 +284,7 @@ Vektory: `secret-wrap.json`.
 
 Vektory jsou v `tests/fixtures/ap/*.json` (bajty jako hex malými písmeny, každý soubor má
 `description` a popis polí `fields`). Vyrábí je referenční generátor `tools/ap/generate.py`
-z pevných semínek `SHA-256("apssh-test-vector/1 " ‖ popisek)`; je to nezávislá kontrola formátu
+z pevných semínek `SHA-256("ap-test-vector/1 " ‖ popisek)`; je to nezávislá kontrola formátu
 v Pythonu, ne implementace protokolu.
 
 | Soubor | Obsah |
@@ -295,7 +295,7 @@ v Pythonu, ne implementace protokolu.
 | `noise-public.json` | veřejné vektory Noise NN a NK (cacophony) |
 | `noise-nk.json` | obal relay: handshake, ověřovací rámec, řídicí zprávy, výměna klíče |
 | `noise-nn.json` | ap obal: handshake, ověřovací rámce, výměna stavu seznamu, data, zavírací rámec, negativní případy |
-| `secret-wrap.json` | obalení tajemství, `apssh.user_key.wrapped`, negativní případy |
+| `secret-wrap.json` | obalení tajemství, `ap.user_key.wrapped`, negativní případy |
 | `device-list.json` | seznam zařízení verze 1–3 a pravidla přijetí |
 | `messages.json` | příklad každé řídicí zprávy, rámců L2 a veřejného API |
 | `log-events.json` | katalog událostí logu a zlaté zprávy |

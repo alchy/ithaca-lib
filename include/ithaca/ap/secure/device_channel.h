@@ -6,9 +6,9 @@
 // ap obal bezi uvnitr datove nohy mezi volajicim (iniciator, "init") a cilem (odpovidajici,
 // "resp"); ap-protocol.md, kap. 5 a 6. Tady vznika duvera mezi zarizenimi - relay ji nepodvrhne.
 //
-//   volajici -> cil   e                       32 B     prolog "apssh/1 e2e" || 0x00 || id volajiciho || id cile
+//   volajici -> cil   e                       32 B     prolog "ap/1 e2e" || 0x00 || id volajiciho || id cile
 //   cil -> volajici   e, ee                   48 B
-//   oba smery, citac 0   overovaci ramec (podpis "apssh/1 e2e", vlastni role)   kontroly 1-5
+//   oba smery, citac 0   overovaci ramec (podpis "ap/1 e2e", vlastni role)   kontroly 1-5
 //   oba smery, citac 1   list_state_frame {device_list_version, device_list_hash}
 //   citac 2 strany s vyssi verzi seznamu:   signed_device_list
 //   kontrola 6 (protejsek je v seznamu), pak proud bajtu aplikace (SSH)
@@ -27,8 +27,8 @@
 // chybu. Kody chyb: Format (delka), VerificationFailed (znacka, podpis, kontroly, seznam),
 // Timeout, InvalidArgument (volani ve spatnem stavu), Internal.
 //
-// Log (je-li zadan logger): e2e_handshake_started / _completed / _failed (apssh.secure) a
-// device_list_state_exchanged (apssh.identity). Prijeti seznamu loguje vrstva identity.
+// Log (je-li zadan logger): e2e_handshake_started / _completed / _failed (ap.secure) a
+// device_list_state_exchanged (ap.identity). Prijeti seznamu loguje vrstva identity.
 // Vlakno: jedna instance patri jednomu vlaknu; mimo RT (podpis cipem smi blokovat).
 #pragma once
 

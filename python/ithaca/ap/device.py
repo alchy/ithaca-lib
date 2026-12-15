@@ -79,7 +79,7 @@ class Device(_Handle):
 
     profile: slozka profilu (None = promenna ITHACA_CONFIG_DIR, jinak vychozi slozka uzivatele);
     kazda slozka je samostatne zarizeni a smi ji mit otevrenou jediny proces (jinak vyjimka Busy).
-    create=False: profil musi existovat. log=True: log do <profil>/apssh.log.
+    create=False: profil musi existovat. log=True: log do <profil>/ap.log.
     transport / reconnect: jako u ap.core.Connection (testy: {"test_root": ...}).
     Metody smi volat vice vlaken; free() ne behem jineho volani."""
 

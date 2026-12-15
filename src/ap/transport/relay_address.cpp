@@ -120,7 +120,7 @@ Result<std::string> legPath(std::string_view leg_node) {
                            return (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9');
                        });
     if (!valid) return makeError(ErrorCode::InvalidArgument, "leg node must be 1-16 characters a-z, 0-9");
-    return "/apssh/v1/leg/" + std::string(leg_node);
+    return "/ap/v1/leg/" + std::string(leg_node);
 }
 
 }  // namespace ithaca::ap::transport

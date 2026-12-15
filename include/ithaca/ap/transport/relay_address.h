@@ -3,8 +3,8 @@
 // @depends   core
 // @thread    any
 //
-// Zarizeni zna jen adresu relay z konfigurace; cesty (`/apssh/v1/control`, `/apssh/v1/leg/<uzel>`,
-// `/apssh/v1/compat`) si sklada samo. Relay posila jen cislo uzlu nohy - s tokenem tak zarizeni
+// Zarizeni zna jen adresu relay z konfigurace; cesty (`/ap/v1/control`, `/ap/v1/leg/<uzel>`,
+// `/ap/v1/compat`) si sklada samo. Relay posila jen cislo uzlu nohy - s tokenem tak zarizeni
 // nejde poslat jinam (docs/ap/design.md, A7).
 #pragma once
 
@@ -34,8 +34,8 @@ struct RelayAddress {
     bool operator==(const RelayAddress&) const = default;
 };
 
-inline constexpr const char* kControlPath = "/apssh/v1/control";
-inline constexpr const char* kCompatPath = "/apssh/v1/compat";
+inline constexpr const char* kControlPath = "/ap/v1/control";
+inline constexpr const char* kCompatPath = "/ap/v1/compat";
 // Cesta datove nohy pro uzel od relay. Chyba: InvalidArgument (uzel neni 1-16 znaku a-z, 0-9 -
 // stejne pravidlo jako `map` v nginx; uzel prichazi od neduveryhodneho relay).
 Result<std::string> legPath(std::string_view leg_node);

@@ -9,20 +9,20 @@
 // (Windows %LOCALAPPDATA%\.ithaca-config, macOS ~/Library/Application Support/.ithaca-config,
 // Linux ~/.config/.ithaca-config).
 //
-//   apssh.lock              zamek profilu: profil smi mit otevreny jediny objekt (i mezi procesy)
-//   apssh.json              nastaveni, ktere voli uzivatel (plochy JSON, io::LayeredConfig): name,
+//   ap.lock              zamek profilu: profil smi mit otevreny jediny objekt (i mezi procesy)
+//   ap.json              nastaveni, ktere voli uzivatel (plochy JSON, io::LayeredConfig): name,
 //                           device_class, role, relay, realm, log.level, language; kazdy klic jde prepsat
 //                           promennou prostredi AP_<KLIC>. Zadne tajemstvi.
-//   apssh.device.json       stav, ktery pise jen knihovna (plochy JSON): format_version, device_id,
+//   ap.device.json       stav, ktery pise jen knihovna (plochy JSON): format_version, device_id,
 //                           signing_key_ref, key_agreement_key_ref, os_account, relay, service_key,
 //                           service_key_fingerprint, realm, registration_state, user_id,
 //                           user_public_key, highest_device_list_version
-//   apssh.device_keys       softwarove uloziste klicu zarizeni (M1a, zarizeni bez cipu): soukrome
+//   ap.device_keys       softwarove uloziste klicu zarizeni (M1a, zarizeni bez cipu): soukrome
 //                           klice; soubor jen pro uzivatele (0600 / ACL)
-//   apssh.user_key.wrapped  uzivatelsky klic obaleny pro dohodovy klic tohoto zarizeni (113 B)
-//   apssh.device_list.cbor  posledni prijaty podepsany seznam zarizeni (signed_device_list)
+//   ap.user_key.wrapped  uzivatelsky klic obaleny pro dohodovy klic tohoto zarizeni (113 B)
+//   ap.device_list.cbor  posledni prijaty podepsany seznam zarizeni (signed_device_list)
 //
-// Vsechny soubory krome apssh.json se pisou atomicky s pravy jen pro uzivatele
+// Vsechny soubory krome ap.json se pisou atomicky s pravy jen pro uzivatele
 // (io::writePrivateFile). Format ma verzi (format_version); novejsi verzi knihovna odmitne,
 // poskozeny soubor hlasi chybou se jmenem souboru - nikdy ho mlcky nenahradi novym.
 //
@@ -57,12 +57,13 @@ class LayeredConfig;
 
 namespace ithaca::ap::profile {
 
-// Identifikator aplikace ve spolecne slozce konfigurace (predpona vsech souboru profilu).
-inline constexpr const char* kAppId = "apssh";
+// Predpona vsech souboru profilu (ap.device.json, ap.json, ap.lock, ap.log, ...). Slozku profilu
+// voli aplikace (Options::directory); knihovna jmeno aplikace nezna.
+inline constexpr const char* kFilePrefix = "ap";
 // Verze formatu souboru profilu, kterou tato knihovna pise a nejvyssi, kterou cte.
 inline constexpr uint32_t kFormatVersion = 1;
 // Vychozi realm noveho profilu.
-inline constexpr const char* kDefaultRealm = "apssh";
+inline constexpr const char* kDefaultRealm = "ap";
 
 // Vztah zarizeni k uctu, jak ho drzi profil.
 enum class RegistrationState : uint8_t {
@@ -73,7 +74,7 @@ enum class RegistrationState : uint8_t {
 // "unregistered", "registered", "lost". Vlakno: libovolne, RT-SAFE.
 const char* registrationStateName(RegistrationState state) noexcept;
 
-// Nastaveni, ktere voli uzivatel (apssh.json po prepsani z prostredi).
+// Nastaveni, ktere voli uzivatel (ap.json po prepsani z prostredi).
 struct Settings {
     std::string          name;                                             // jmeno zarizeni (1-64 B UTF-8)
     control::DeviceClass device_class = control::DeviceClass::Computer;
@@ -96,7 +97,7 @@ struct ServicePin {
 class Profile {
 public:
     struct Options {
-        std::string directory;       // slozka profilu; prazdna = ITHACA_CONFIG_DIR, jinak vychozi
+        std::string directory;       // slozka profilu (voli aplikace); prazdna = ITHACA_CONFIG_DIR, jinak vychozi
         bool        create = true;   // false = profil musi existovat (jinak NotFound)
     };
 
@@ -124,7 +125,7 @@ public:
     // Udaje zarizeni pro `hello` (jmeno, trida a role z nastaveni; ucet a verze OS, verze knihovny).
     control::DeviceInfo      deviceInfo() const;
 
-    // ---- Nastaveni (apssh.json) ----
+    // ---- Nastaveni (ap.json) ----
     Settings settings() const;
     // Zapise jeden klic nastaveni: "name", "device_class" (computer | phone), "role" (client |
     // server | both), "relay", "realm", "log.level", "language" (en | cs), "proxy" (tvar overuje zarizeni), "direct" (auto | off). Chyba: InvalidArgument (neznamy klic nebo
@@ -193,7 +194,7 @@ private:
 std::string hostName();
 std::string osAccountName();
 std::string osVersion();
-// Verze knihovny "hlavni.mensi.oprava" (device_info.apssh_version a dotaz compat).
+// Verze knihovny "hlavni.mensi.oprava" (device_info.ap_version a dotaz compat).
 std::string libraryVersion();
 
 }  // namespace ithaca::ap::profile

@@ -11,9 +11,9 @@ relay, vede handshake a `hello`, drží se naživu a po výpadku se připojí zn
 
 | Co | K čemu |
 |---|---|
-| `fetchCompat` | první krok po zadání adresy relay: `GET /apssh/v1/compat` – kompatibilita verzí a veřejný klíč služby |
-| `ControlConnection` | řídicí spojení zařízení (`wss://<relay>/apssh/v1/control`): automat `ControlClient` na vlastním vlákně, události frontou, opakování pokusů; i `revokeDevice` / `renameDevice` (nová verze seznamu a nové `hello`) |
-| `SessionConnection` | relace mezi dvěma zařízeními nad datovou nohou (`wss://<relay>/apssh/v1/leg/<uzel>`): automat `DeviceSession` na vlastním vlákně, data a události frontou, zpětný tlak |
+| `fetchCompat` | první krok po zadání adresy relay: `GET /ap/v1/compat` – kompatibilita verzí a veřejný klíč služby |
+| `ControlConnection` | řídicí spojení zařízení (`wss://<relay>/ap/v1/control`): automat `ControlClient` na vlastním vlákně, události frontou, opakování pokusů; i `revokeDevice` / `renameDevice` (nová verze seznamu a nové `hello`) |
+| `SessionConnection` | relace mezi dvěma zařízeními nad datovou nohou (`wss://<relay>/ap/v1/leg/<uzel>`): automat `DeviceSession` na vlastním vlákně, data a události frontou, zpětný tlak |
 
 Automaty `ControlClient` a `DeviceSession` se nemění a dál jdou používat samostatně (testy,
 relay); tato komponenta jim jen nosí bajty a čas.
@@ -160,7 +160,7 @@ session.value()->close();
 
 ## Log
 
-Je-li v konfiguraci automatu logger, píší spojení na kanál `apssh.transport` události katalogu
+Je-li v konfiguraci automatu logger, píší spojení na kanál `ap.transport` události katalogu
 ([protocols/ap-log-events.md](../protocols/ap-log-events.md)): `control_connecting`,
 `control_connected`, `control_connect_failed`, `control_retry_scheduled`, `control_disconnected`,
 `leg_connecting`, `leg_connected`, `leg_connect_failed`, `leg_closed` – a dál vše, co píší

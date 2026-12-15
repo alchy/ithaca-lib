@@ -229,7 +229,7 @@ const char* closeReasonText(CloseReason reason) noexcept {
 Json deviceInfoJson(const DeviceInfo& info) {
     return {{"device_name", info.device_name},   {"device_class", identity::deviceClassName(info.device_class)},
             {"role", deviceRoleName(info.role)}, {"os_account", info.os_account},
-            {"os_version", info.os_version},     {"apssh_version", info.apssh_version}};
+            {"os_version", info.os_version},     {"ap_version", info.ap_version}};
 }
 
 Json pendingJson(const Pending& pending) {
@@ -448,7 +448,7 @@ Result<DeviceInfo> deviceInfoFromJson(const Json& value) {
     info.role = readEnum<DeviceRole>(reader, "role", deviceRoleName, 3);
     info.os_account = reader.text("os_account");
     info.os_version = reader.text("os_version");
-    info.apssh_version = reader.text("apssh_version");
+    info.ap_version = reader.text("ap_version");
     const Status status = reader.finish();
     if (!status.ok()) return status;
     return info;

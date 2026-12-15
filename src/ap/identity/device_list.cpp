@@ -21,7 +21,7 @@ namespace {
 
 using codec::CborValue;
 
-constexpr std::string_view kListContext = "apssh-list/1";
+constexpr std::string_view kListContext = "ap-list/1";
 
 Error invalidList(const char* what) { return makeError(ErrorCode::Format, std::string("device list: ") + what); }
 

@@ -10,7 +10,7 @@
   },
   "signatures": [
     {
-      "context": "apssh/1 relay",
+      "context": "ap/1 relay",
       "role": "init",
       "note": "zarizeni v obalu relay",
       "signing_key": "04e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
@@ -20,7 +20,7 @@
       "signature": "38ed867b135fd6b6809ffcf59a7daf6df3e56ab47fe6e1b409f4036a5811256a4c388a1c4deca662a22a3693a2904a69327a5201df56f946d0a40ba5f993a02a"
     },
     {
-      "context": "apssh/1 relay",
+      "context": "ap/1 relay",
       "role": "resp",
       "note": "v protokolu se neposila (relay nepodepisuje); jen vektor formatu",
       "signing_key": "04e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
@@ -30,7 +30,7 @@
       "signature": "e2b43ef68eca586c0fe81fd71769a2fc924e36d19df13968126d4a395a84c5a04f34ea41d7b09420faf0279c4266c32c2b1a34d566ff5ff9ec726f0dd869a4ee"
     },
     {
-      "context": "apssh/1 e2e",
+      "context": "ap/1 e2e",
       "role": "init",
       "note": "volajici v ap obalu",
       "signing_key": "04e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
@@ -40,7 +40,7 @@
       "signature": "f95a11e92616fca5479b7983337a67962d5dc0398b0c760be2493cf0ee9010608c1dc37ead4a606a78807b8bb3d6692979c8dc6ea90e3e8259665bce0da82f64"
     },
     {
-      "context": "apssh/1 e2e",
+      "context": "ap/1 e2e",
       "role": "resp",
       "note": "cil v ap obalu",
       "signing_key": "042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b09245342",

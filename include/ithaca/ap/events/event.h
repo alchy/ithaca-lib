@@ -56,7 +56,7 @@ struct EventInfo {
     EventId       id = EventId{};
     const char*   name = "";                      // napr. "relay_handshake_started"
     log::Severity severity = log::Severity::Info;
-    const char*   channel = "";                   // napr. "apssh.secure"
+    const char*   channel = "";                   // napr. "ap.secure"
     size_t        field_count = 0;
 };
 

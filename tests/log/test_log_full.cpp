@@ -51,12 +51,12 @@ TEST_CASE("logFull doruci odberateli celou zpravu, log() ji dal orezava") {
 
     const std::string message = longMessage(3000);
     REQUIRE(message.size() == 3000);
-    lg.logFull("apssh.secure", log::Severity::Warning, message);
-    lg.log("apssh.secure", log::Severity::Warning, "%s", message.c_str());
+    lg.logFull("ap.secure", log::Severity::Warning, message);
+    lg.log("ap.secure", log::Severity::Warning, "%s", message.c_str());
 
     REQUIRE(entries.size() == 2);
     CHECK(entries[0].message == message);
-    CHECK(entries[0].topic == "apssh.secure");
+    CHECK(entries[0].topic == "ap.secure");
     CHECK(entries[0].sev == log::Severity::Warning);
     CHECK(entries[0].timestamp_us > 0);
     // Stavajici cesta se nezmenila: nejvys kMessageMax - 1 bajtu.
@@ -69,13 +69,13 @@ TEST_CASE("logFull: kratka a prazdna zprava, filtr urovne a kanalu") {
     std::vector<std::string> messages;
     lg.addSubscriber([&](const log::LogEntry& entry) { messages.push_back(entry.message); });
 
-    lg.logFull("apssh.identity", log::Severity::Info, "{\"event\":\"x\"}");
-    lg.logFull("apssh.identity", log::Severity::Info, "");
-    lg.logFull("apssh.identity", log::Severity::Debug, "pod globalni urovni");
+    lg.logFull("ap.identity", log::Severity::Info, "{\"event\":\"x\"}");
+    lg.logFull("ap.identity", log::Severity::Info, "");
+    lg.logFull("ap.identity", log::Severity::Debug, "pod globalni urovni");
     lg.setChannelLevel("proto", log::Severity::Debug);
-    lg.logFull("apssh.identity", log::Severity::Debug, "kanal povolil debug");
+    lg.logFull("ap.identity", log::Severity::Debug, "kanal povolil debug");
     lg.setChannelLevel("proto", log::Severity::Off);
-    lg.logFull("apssh.identity", log::Severity::Error, "kanal je umlceny");
+    lg.logFull("ap.identity", log::Severity::Error, "kanal je umlceny");
 
     REQUIRE(messages.size() == 3);
     CHECK(messages[0] == "{\"event\":\"x\"}");
@@ -91,17 +91,17 @@ TEST_CASE("logFull zapise do souboru cely radek ve stejnem formatu jako log()") 
         log::Logger lg;
         lg.setConsole(false);
         REQUIRE(lg.openFile(path.string()).ok());
-        lg.log("apssh.secure", log::Severity::Info, "kratka");
-        lg.logFull("apssh.secure", log::Severity::Error, message);
-        lg.logFull("apssh.secure", log::Severity::Info, "za dlouhou");
+        lg.log("ap.secure", log::Severity::Info, "kratka");
+        lg.logFull("ap.secure", log::Severity::Error, message);
+        lg.logFull("ap.secure", log::Severity::Info, "za dlouhou");
     }
     const std::vector<std::string> lines = readLines(path);
     REQUIRE(lines.size() == 3);
     // "[HH:MM:SS.mmm] " ma 15 znaku; zbytek radku je dany.
     REQUIRE(lines[0].size() > 15);
-    CHECK(lines[0].substr(15) == "[apssh.secure] [INFO]: kratka");
-    CHECK(lines[1].substr(15) == "[apssh.secure] [ERROR]: " + message);
-    CHECK(lines[2].substr(15) == "[apssh.secure] [INFO]: za dlouhou");
+    CHECK(lines[0].substr(15) == "[ap.secure] [INFO]: kratka");
+    CHECK(lines[1].substr(15) == "[ap.secure] [ERROR]: " + message);
+    CHECK(lines[2].substr(15) == "[ap.secure] [INFO]: za dlouhou");
 }
 
 TEST_CASE("logFull pocita bajty pro rotaci souboru") {
@@ -128,14 +128,14 @@ TEST_CASE("logFull: cerna skrinka drzi zacatek zpravy a kanal se eviduje") {
     lg.setConsole(false);
     lg.setMinSeverity(log::Severity::Off);   // do skrinky jde zaznam i pod urovni
     const std::string message = longMessage(900);
-    lg.logFull("apssh.service", log::Severity::Info, message);
+    lg.logFull("ap.service", log::Severity::Info, message);
 
     BlackBoxText dump;
     lg.dumpBlackBox(&BlackBoxText::sink, &dump);
-    CHECK(dump.text.find("[apssh.service] [INFO]: " + message.substr(0, log::Logger::kMessageMax - 1) + "\n") !=
+    CHECK(dump.text.find("[ap.service] [INFO]: " + message.substr(0, log::Logger::kMessageMax - 1) + "\n") !=
           std::string::npos);
     CHECK(dump.text.find(message.substr(0, log::Logger::kMessageMax)) == std::string::npos);
     const std::vector<std::string> channels = lg.channels();
     REQUIRE(channels.size() == 1);
-    CHECK(channels[0] == "apssh.service");
+    CHECK(channels[0] == "ap.service");
 }

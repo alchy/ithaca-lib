@@ -300,7 +300,7 @@ TEST_CASE("http_client: GET s delkou, po castech, do konce spojeni a meze") {
     CHECK(transport::httpGet(server(), "/with space", options).error().code == ErrorCode::InvalidArgument);
 
     // Stejne overeni certifikatu jako u WebSocketu.
-    const Result<transport::HttpResponse> wrong = transport::httpGet(server("wrong_name"), "/apssh/v1/compat", options, &failure);
+    const Result<transport::HttpResponse> wrong = transport::httpGet(server("wrong_name"), "/ap/v1/compat", options, &failure);
     REQUIRE_FALSE(wrong.ok());
     CHECK(wrong.error().code == ErrorCode::VerificationFailed);
     CHECK(failure == ConnectFailure::Certificate);
@@ -341,7 +341,7 @@ TEST_CASE("compat: odpoved relay, nekompatibilni verze, omezeni dotazu, spatna v
 }
 
 TEST_CASE("datova noha testovaciho serveru: vic nez 4 KiB dat pred sparovanim = zavreni kodem 1009") {
-    transport::LinkOpenResult opened = transport::openWebSocketLink(server(), "/apssh/v1/leg/held", testOptions());
+    transport::LinkOpenResult opened = transport::openWebSocketLink(server(), "/ap/v1/leg/held", testOptions());
     REQUIRE_MESSAGE(opened.link != nullptr, errorText(opened.error));
     REQUIRE(opened.link->send(Bytes(32, 0x11)).ok());        // token
     REQUIRE(opened.link->send(pattern(4096)).ok());          // presne mez: server data drzi

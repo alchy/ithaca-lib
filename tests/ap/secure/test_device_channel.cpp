@@ -233,7 +233,7 @@ TEST_CASE("vektor noise-nn.json: handshake, overovaci ramce, vymena seznamu a da
     CHECK(scenario.responder_log.events[1].message.find("\"own_version\":2,\"peer_version\":3,\"action\":\"receive\"") !=
           std::string::npos);
     CHECK(scenario.responder_log.events[2].message.find("\"source\":\"peer\",\"version\":3") != std::string::npos);
-    CHECK(scenario.responder_log.events[2].channel == "apssh.identity");
+    CHECK(scenario.responder_log.events[2].channel == "ap.identity");
 }
 
 TEST_CASE("uplny handshake v pameti: nahodne jednorazove klice, shodne seznamy, velka data po kouscich") {

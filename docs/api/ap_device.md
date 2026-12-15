@@ -50,7 +50,7 @@ using namespace ithaca::ap;
 
 device::Device::Options options;
 options.directory = "C:/profily/a";          // prázdné = ITHACA_CONFIG_DIR / výchozí složka
-options.log_to_profile = true;               // log do <profil>/apssh.log
+options.log_to_profile = true;               // log do <profil>/ap.log
 auto opened = device::Device::open(std::move(options));
 device::Device& me = *opened.value();
 
@@ -163,7 +163,7 @@ Příkaz `apssh punch <zařízení>`. Vnější adresu zjišťuje u STUN svého 
 
 ## Log
 
-S `Options::log_to_profile` píše fasáda události protokolu do `<profil>/apssh.log`
+S `Options::log_to_profile` píše fasáda události protokolu do `<profil>/ap.log`
 (`log::openAppLog`, rotace, úroveň z nastavení `log.level`). Bez něj použije `Options::logger`,
 nebo neloguje. **Do logu nejdou** kódy z telefonu, tokeny, klíče ani celý e-mail.
 

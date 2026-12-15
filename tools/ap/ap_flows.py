@@ -138,7 +138,7 @@ class Flow:
             result["user_id"] = user_id
         if pending is not None:
             result["pending"] = pending
-        self.audit(connection, "connect", user_id, "ok", device_state=state, apssh_version=info["apssh_version"],
+        self.audit(connection, "connect", user_id, "ok", device_state=state, ap_version=info["ap_version"],
                    os_version=info["os_version"])
         self.result(connection, request_id, result)
         self.device_log(connection, "hello_completed", realm=env.realm, device_state=state, user_id=user_id,
@@ -167,7 +167,7 @@ class Environment:
         self.info = {
             "pc": w.pc.info(), "mac": w.mac.info(), "notebook": w.notebook.info(),
             "phone": {"device_name": "Telefon", "device_class": "phone", "role": "client", "os_account": "tomas",
-                      "os_version": "Android 16", "apssh_version": "1.0.0"},
+                      "os_version": "Android 16", "ap_version": "1.0.0"},
         }
         self.hint = fmt.email_hint(self.email)
         self.user_fingerprint = fmt.fingerprint(fmt.ROLE_USER, w.user_public_key)

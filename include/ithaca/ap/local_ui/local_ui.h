@@ -78,7 +78,7 @@ public:
         int    refresh_ms = 10000;     // snimek do proudu i bez zmeny (odpocet, stav od relay)
         size_t max_streams = 8;        // soubezne otevrena okna; dalsi dostane 503
         // Heslo stranky: kdyz je zadane, API krome tokenu chce prihlaseni (POST /api/login {"password"}
-        // vrati {"session"}, ktere pak kazdy pozadavek nese v hlavicce "X-Apssh-Session"). Po 5 spatnych
+        // vrati {"session"}, ktere pak kazdy pozadavek nese v hlavicce "X-Ap-Session"). Po 5 spatnych
         // pokusech se prihlaseni na 60 s odmita. Prazdne = jen token.
         std::function<bool(std::string_view)> password_check;
         // Stranka: pole souboru (cesta "/", "/app.css", "/app.js" ...), ktere musi rozhrani prezit;

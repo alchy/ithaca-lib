@@ -4,11 +4,11 @@
 // @thread    any
 //
 // Pro aplikace, ktere staveji vlastni sdilenou knihovnu z C API knihovny (cil ithaca::ap_c,
-// objektova knihovna) a pridavaji do ni sve funkce - napr. apchat (chat nad protokolem ap): jeho
+// objektova knihovna) a pridavaji do ni sve funkce - napr. chat nad protokolem ap: jeho
 // funkce berou ap_device* a vraceji chyby a buffery stejne jako ap_* (ap_last_error,
 // ap_buffer_free), takze nad nimi funguje i balicek Pythonu ap.
 //
-//   int32_t apchat_open(ap_device* device, apchat** out) {
+//   int32_t app_open(ap_device* device, app_handle** out) {
 //       return ithaca::ap::c_extension::guardedCall([&]() -> ithaca::Status {
 //           ithaca::ap::device::Device* target = ithaca::ap::c_extension::deviceOf(device);
 //           ...

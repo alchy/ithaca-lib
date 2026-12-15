@@ -14,8 +14,8 @@ Profil nic nevymýšlí znovu; skládá to, co knihovna už má:
 
 | Potřeba | Čím |
 |---|---|
-| složka a jména souborů | `util::appDirs("apssh", …, ConfigDirScope::Local)` – společná složka `.ithaca-config`, proměnná `ITHACA_CONFIG_DIR`, místní (nesynchronizovaná) složka na Windows |
-| nastavení | `io::LayeredConfig` (soubor `apssh.json`, přepsání proměnnými `AP_<KLÍČ>`) |
+| složka a jména souborů | `util::appDirs("ap", …, ConfigDirScope::Local)` – společná složka `.ithaca-config`, proměnná `ITHACA_CONFIG_DIR`, místní (nesynchronizovaná) složka na Windows |
+| nastavení | `io::LayeredConfig` (soubor `ap.json`, přepsání proměnnými `AP_<KLÍČ>`) |
 | zápis souborů | `io::replaceFile` (atomicky) a nové `io::writePrivateFile` (atomicky + práva jen pro uživatele) |
 | zámek profilu | nové `io::FileLock` |
 | klíče | `crypto::SoftwareDeviceKeys` za portem `crypto::DeviceKeys` |
@@ -42,36 +42,36 @@ uživatele (`%LOCALAPPDATA%\.ithaca-config`, `~/Library/Application Support/.ith
 
 | Soubor | Obsah | Práva |
 |---|---|---|
-| `apssh.lock` | zámek: profil smí mít otevřený jediný proces (a v něm jediný objekt) | běžná |
-| `apssh.json` | nastavení, která mění uživatel: `name`, `device_class`, `role`, `relay`, `realm`, `log.level` | běžná |
-| `apssh.device.json` | stav zařízení (JSON, tabulka níže) – nic tajného, ale jen pro uživatele | **jen uživatel** |
-| `apssh.device_keys` | soukromé klíče zařízení (úložiště `software`): `"APSSHKEY"`, verze `1`, 32 B podpisový + 32 B dohodový skalár, CRC-32 (77 B) | **jen uživatel** |
-| `apssh.user_key.wrapped` | uživatelský klíč zamčený dohodovým klíčem zařízení (113 B, `secure::wrapUserKey`) | **jen uživatel** |
-| `apssh.device_list.cbor` | poslední přijatý podepsaný seznam zařízení (`signed_device_list`) | **jen uživatel** |
-| `apssh.log` | log (píše fasáda přes `log::openAppLog`, s rotací) | běžná |
+| `ap.lock` | zámek: profil smí mít otevřený jediný proces (a v něm jediný objekt) | běžná |
+| `ap.json` | nastavení, která mění uživatel: `name`, `device_class`, `role`, `relay`, `realm`, `log.level` | běžná |
+| `ap.device.json` | stav zařízení (JSON, tabulka níže) – nic tajného, ale jen pro uživatele | **jen uživatel** |
+| `ap.device_keys` | soukromé klíče zařízení (úložiště `software`): `"APDEVKEY"`, verze `1`, 32 B podpisový + 32 B dohodový skalár, CRC-32 (77 B) | **jen uživatel** |
+| `ap.user_key.wrapped` | uživatelský klíč zamčený dohodovým klíčem zařízení (113 B, `secure::wrapUserKey`) | **jen uživatel** |
+| `ap.device_list.cbor` | poslední přijatý podepsaný seznam zařízení (`signed_device_list`) | **jen uživatel** |
+| `ap.log` | log (píše fasáda přes `log::openAppLog`, s rotací) | běžná |
 
 „Jen uživatel“ = POSIX režim `0600`; na Windows chráněný seznam ACL bez dědění s jediným záznamem
 (plný přístup pro uživatele procesu). Kontroluje `io::isPrivateFile`. Je to pojistka proti jiným
 účtům stroje – před správcem ani před programem pod stejným účtem soubor nechrání.
 
-Pole `apssh.device.json`:
+Pole `ap.device.json`:
 
 | Pole | Význam |
 |---|---|
 | `format_version` | `1`; vyšší číslo = profil novější verze, otevření je chyba `Unsupported` |
 | `device_id` | otisk podpisového klíče (64 hex); při otevření se porovná s klíči |
-| `signing_key_ref`, `key_agreement_key_ref` | odkaz na úložiště klíčů: `"software:apssh.device_keys"` |
+| `signing_key_ref`, `key_agreement_key_ref` | odkaz na úložiště klíčů: `"software:ap.device_keys"` |
 | `os_account` | účet OS, pod kterým profil vznikl |
 | `relay`, `service_key`, `service_key_fingerprint` | připnutý klíč služby a relay, ke kterému patří (`host:port`) |
 | `registration_state` | `unregistered` · `registered` · `lost` (relay zařízení přestal znát nebo ho odvolal) |
 | `realm`, `user_id`, `user_public_key` | účet: realm, ve kterém vznikl, a veřejný uživatelský klíč |
 | `highest_device_list_version` | nejvyšší viděná verze seznamu – ochrana proti podstrčení staršího |
 
-Jméno, třída a role zařízení jsou v `apssh.json` (mění je uživatel), ne ve stavu.
+Jméno, třída a role zařízení jsou v `ap.json` (mění je uživatel), ne ve stavu.
 
 ### Úložiště klíčů – rozhodnutí
 
-Soukromé klíče zařízení jsou zatím **v souboru** `apssh.device_keys` chráněném jen právy souboru
+Soukromé klíče zařízení jsou zatím **v souboru** `ap.device_keys` chráněném jen právy souboru
 (úložiště `software`). Čip (TPM / CNG, Secure Enclave) je další adaptér portu
 `crypto::DeviceKeys`: stav už nese jen **odkaz** na úložiště (`signing_key_ref`), takže přechod
 nemění formát profilu – `software:` se nahradí jiným schématem a soubor klíčů zmizí. Dokud klíče
@@ -107,12 +107,12 @@ Pomocné funkce: `hostName()`, `osAccountName()`, `osVersion()`, `libraryVersion
 
 ## Chování k poškození
 
-- Chybí jen jeden ze souborů `apssh.device.json` / `apssh.device_keys` → `Format` („missing“);
+- Chybí jen jeden ze souborů `ap.device.json` / `ap.device_keys` → `Format` („missing“);
   druhý soubor se nepřepíše.
 - Soubor klíčů se špatnou délkou, hlavičkou nebo kontrolním součtem → `Format`.
 - `device_id` ve stavu neodpovídá klíčům → `Format`.
 - Seznam na disku starší než `highest_device_list_version` → `VerificationFailed` („rollback“).
-- Neplatná hodnota v `apssh.json` → `Format` se jménem klíče.
+- Neplatná hodnota v `ap.json` → `Format` se jménem klíče.
 
 Texty chyb jsou anglicky, nesou jméno souboru a nikdy obsah klíčů.
 

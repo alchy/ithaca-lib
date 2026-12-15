@@ -18,15 +18,15 @@ import ap_cbor
 
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
-ROLE_DEVICE = b"apssh-device/1"
-ROLE_USER = b"apssh-user/1"
-ROLE_SERVICE = b"apssh-service/1"
-CONTEXT_PAIR = b"apssh-pair/1"
-CONTEXT_RELAY = b"apssh/1 relay"
-CONTEXT_E2E = b"apssh/1 e2e"
-CONTEXT_KEY_AGREEMENT = b"apssh-ka/1"
-CONTEXT_LIST = b"apssh-list/1"
-CONTEXT_WRAP = b"apssh-wrap/1"
+ROLE_DEVICE = b"ap-device/1"
+ROLE_USER = b"ap-user/1"
+ROLE_SERVICE = b"ap-service/1"
+CONTEXT_PAIR = b"ap-pair/1"
+CONTEXT_RELAY = b"ap/1 relay"
+CONTEXT_E2E = b"ap/1 e2e"
+CONTEXT_KEY_AGREEMENT = b"ap-ka/1"
+CONTEXT_LIST = b"ap-list/1"
+CONTEXT_WRAP = b"ap-wrap/1"
 
 PROTOCOL_VERSION = 1
 MAXIMUM_FRAME_PLAINTEXT = 65519

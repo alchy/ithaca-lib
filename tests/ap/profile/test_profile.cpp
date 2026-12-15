@@ -64,7 +64,7 @@ io::Json readJson(const std::string& path) {
 struct TestAccount {
     crypto::P256KeyPair    user;
     control::ClientAccount account;
-    std::string            realm = "apssh";
+    std::string            realm = "ap";
 
     explicit TestAccount(profile::Profile& device, const std::string& name = "PC-pracovna") {
         Result<crypto::P256KeyPair> pair = crypto::p256GenerateKeyPair();
@@ -133,7 +133,7 @@ TEST_CASE("profile: zalozeni vytvori identitu a soubory; nove otevreni nacte tot
         const profile::Settings settings = created->settings();
         name = settings.name;
         CHECK_FALSE(name.empty());
-        CHECK(settings.realm == "apssh");
+        CHECK(settings.realm == "ap");
         CHECK(settings.relay.empty());
         CHECK(settings.device_class == control::DeviceClass::Computer);
         CHECK(settings.role == control::DeviceRole::Both);
@@ -141,7 +141,7 @@ TEST_CASE("profile: zalozeni vytvori identitu a soubory; nove otevreni nacte tot
         CHECK(info.device_name == name);
         CHECK_FALSE(info.os_account.empty());
         CHECK_FALSE(info.os_version.empty());
-        CHECK(info.apssh_version == profile::libraryVersion());
+        CHECK(info.ap_version == profile::libraryVersion());
 
         // Klice podepisuji a podpis plati.
         const std::vector<uint8_t> message = {1, 2, 3};
@@ -150,20 +150,20 @@ TEST_CASE("profile: zalozeni vytvori identitu a soubory; nove otevreni nacte tot
         CHECK(crypto::p256Verify(signing_key, message, signature.value()).ok());
     }
     // Soubory: stav, klice, nastaveni, zamek; soukrome soubory jsou jen pro uzivatele.
-    for (const char* file : {"apssh.device.json", "apssh.device_keys", "apssh.json", "apssh.lock"}) {
+    for (const char* file : {"ap.device.json", "ap.device_keys", "ap.json", "ap.lock"}) {
         CAPTURE(file);
         CHECK(std::filesystem::is_regular_file(dir.path / file));
     }
-    CHECK(io::isPrivateFile(dir.file("apssh.device_keys")).valueOr(false));
-    CHECK(io::isPrivateFile(dir.file("apssh.device.json")).valueOr(false));
-    CHECK(std::filesystem::file_size(dir.path / "apssh.device_keys") == 8 + 1 + 64 + 4);
+    CHECK(io::isPrivateFile(dir.file("ap.device_keys")).valueOr(false));
+    CHECK(io::isPrivateFile(dir.file("ap.device.json")).valueOr(false));
+    CHECK(std::filesystem::file_size(dir.path / "ap.device_keys") == 8 + 1 + 64 + 4);
 
     // Citelne soubory nenesou soukromy klic: stav ma jen odkaz na uloziste.
-    const io::Json state = readJson(dir.file("apssh.device.json"));
+    const io::Json state = readJson(dir.file("ap.device.json"));
     CHECK(state.at("format_version") == 1);
-    CHECK(state.at("signing_key_ref") == "software:apssh.device_keys");
+    CHECK(state.at("signing_key_ref") == "software:ap.device_keys");
     CHECK(state.at("registration_state") == "unregistered");
-    const io::Json settings = readJson(dir.file("apssh.json"));
+    const io::Json settings = readJson(dir.file("ap.json"));
     CHECK(settings.at("name") == name);
 
     const std::unique_ptr<profile::Profile> reopened = openProfile(dir.str());
@@ -193,7 +193,7 @@ TEST_CASE("profile: create = false vyzaduje existujici profil") {
     test_support::TempDir dir("ap-profile-nocreate");
     const Error missing = openError(dir.str(), false);
     CHECK(missing.code == ErrorCode::NotFound);
-    CHECK_FALSE(std::filesystem::exists(dir.path / "apssh.device.json"));
+    CHECK_FALSE(std::filesystem::exists(dir.path / "ap.device.json"));
 
     { openProfile(dir.str()); }
     profile::Profile::Options options;
@@ -248,9 +248,9 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
         const std::unique_ptr<profile::Profile> created = openProfile(dir.str());
         device_id = created->deviceId();
     }
-    const std::string state_path = dir.file("apssh.device.json");
-    const std::string keys_path = dir.file("apssh.device_keys");
-    const std::string settings_path = dir.file("apssh.json");
+    const std::string state_path = dir.file("ap.device.json");
+    const std::string keys_path = dir.file("ap.device_keys");
+    const std::string settings_path = dir.file("ap.json");
     const std::string state_text = io::readText(io::nativeVfs(), state_path).valueOr("");
     const std::vector<uint8_t> keys_bytes = io::readAll(io::nativeVfs(), keys_path).valueOr({});
     const std::string settings_text = io::readText(io::nativeVfs(), settings_path).valueOr("");
@@ -267,7 +267,7 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
         writeText(state_path, "{ this is not json");
         const Error error = openError(dir.str());
         CHECK(error.code == ErrorCode::Format);
-        CHECK(error.message.find("apssh.device.json") != std::string::npos);
+        CHECK(error.message.find("ap.device.json") != std::string::npos);
     }
     SUBCASE("stav ma novejsi verzi formatu") {
         io::Json state = io::parseJson(state_text).take();
@@ -289,7 +289,7 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
         writeText(keys_path, std::string(damaged.begin(), damaged.end()));
         const Error error = openError(dir.str());
         CHECK(error.code == ErrorCode::Format);
-        CHECK(error.message.find("apssh.device_keys") != std::string::npos);
+        CHECK(error.message.find("ap.device_keys") != std::string::npos);
     }
     SUBCASE("soubor klicu je zkraceny nebo cizi") {
         writeText(keys_path, std::string(keys_bytes.begin(), keys_bytes.begin() + 40));
@@ -336,15 +336,15 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
         // Ucet s cizim klicem (seznam nesedi k uzivatelskemu klici) se neulozi.
         control::ClientAccount foreign = world.account;
         foreign.user_public_key = crypto::p256GenerateKeyPair().take().public_key;
-        CHECK(opened->storeAccount(foreign, "apssh").code == ErrorCode::VerificationFailed);
+        CHECK(opened->storeAccount(foreign, "ap").code == ErrorCode::VerificationFailed);
         CHECK(opened->registrationState() == profile::RegistrationState::Unregistered);
         // Seznam jineho realmu take ne.
         CHECK(opened->storeAccount(world.account, "jiny").code == ErrorCode::VerificationFailed);
 
-        REQUIRE_MESSAGE(opened->storeAccount(world.account, "apssh").ok(), "storeAccount");
+        REQUIRE_MESSAGE(opened->storeAccount(world.account, "ap").ok(), "storeAccount");
         CHECK(opened->registrationState() == profile::RegistrationState::Registered);
         CHECK(opened->highestDeviceListVersion() == 1);
-        CHECK(opened->accountRealm() == "apssh");
+        CHECK(opened->accountRealm() == "ap");
 
         // Ucet zamyka relay, realm a tridu zarizeni.
         CHECK(opened->setSetting("relay", "relay.example.org").code == ErrorCode::InvalidArgument);
@@ -368,9 +368,9 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
         CHECK(opened->storeDeviceList(tampered).code == ErrorCode::VerificationFailed);
         CHECK(opened->account()->signed_device_list == version_2);
     }
-    CHECK(io::isPrivateFile(dir.file("apssh.user_key.wrapped")).valueOr(false));
-    CHECK(std::filesystem::file_size(dir.path / "apssh.user_key.wrapped") == 113);
-    CHECK(io::isPrivateFile(dir.file("apssh.device_list.cbor")).valueOr(false));
+    CHECK(io::isPrivateFile(dir.file("ap.user_key.wrapped")).valueOr(false));
+    CHECK(std::filesystem::file_size(dir.path / "ap.user_key.wrapped") == 113);
+    CHECK(io::isPrivateFile(dir.file("ap.device_list.cbor")).valueOr(false));
 
     {
         const std::unique_ptr<profile::Profile> reopened = openProfile(dir.str());
@@ -393,22 +393,22 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
     }
 
     SUBCASE("podstrceny starsi seznam na disku (navrat zpet) je chyba") {
-        std::ofstream(dir.file("apssh.device_list.cbor"), std::ios::binary | std::ios::trunc)
+        std::ofstream(dir.file("ap.device_list.cbor"), std::ios::binary | std::ios::trunc)
             .write(reinterpret_cast<const char*>(version_1.data()), static_cast<std::streamsize>(version_1.size()));
         const Error error = openError(dir.str());
         CHECK(error.code == ErrorCode::VerificationFailed);
         CHECK(error.message.find("rollback") != std::string::npos);
     }
     SUBCASE("poskozeny seznam na disku je chyba") {
-        writeText(dir.file("apssh.device_list.cbor"), "garbage");
+        writeText(dir.file("ap.device_list.cbor"), "garbage");
         CHECK(openError(dir.str()).code == ErrorCode::VerificationFailed);
     }
     SUBCASE("chybejici seznam na disku je chyba") {
-        std::filesystem::remove(dir.path / "apssh.device_list.cbor");
+        std::filesystem::remove(dir.path / "ap.device_list.cbor");
         CHECK(openError(dir.str()).code == ErrorCode::Format);
     }
     SUBCASE("obaleny klic spatne delky je chyba") {
-        writeText(dir.file("apssh.user_key.wrapped"), "short");
+        writeText(dir.file("ap.user_key.wrapped"), "short");
         CHECK(openError(dir.str()).code == ErrorCode::Format);
     }
     SUBCASE("smazani uctu necha identitu a pripnuty klic") {
@@ -418,8 +418,8 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
         CHECK(opened->registrationState() == profile::RegistrationState::Unregistered);
         CHECK_FALSE(opened->account().has_value());
         CHECK(opened->deviceId() == device_id);
-        CHECK_FALSE(std::filesystem::exists(dir.path / "apssh.device_list.cbor"));
-        CHECK_FALSE(std::filesystem::exists(dir.path / "apssh.user_key.wrapped"));
+        CHECK_FALSE(std::filesystem::exists(dir.path / "ap.device_list.cbor"));
+        CHECK_FALSE(std::filesystem::exists(dir.path / "ap.user_key.wrapped"));
         CHECK(opened->setSetting("realm", "jiny").ok());
     }
 }
@@ -458,7 +458,7 @@ TEST_CASE("profile: klic sluzby se pripne pri prvnim pouziti a jeho zmena je chy
 
         // S uctem uz ne: ucet patri relay, jehoz klic je pripnuty.
         TestAccount world(*reopened);
-        REQUIRE(reopened->storeAccount(world.account, "apssh").ok());
+        REQUIRE(reopened->storeAccount(world.account, "ap").ok());
         CHECK(reopened->pinServiceKey(relay("jiny.example.org"), key_b).code == ErrorCode::InvalidArgument);
         CHECK(reopened->pinServiceKey(relay("relay.example.org"), key_b).code == ErrorCode::VerificationFailed);
         CHECK(reopened->forgetServicePin().code == ErrorCode::InvalidArgument);
@@ -478,7 +478,7 @@ TEST_CASE("profile: promenna ITHACA_CONFIG_DIR urcuje slozku, kdyz neni zadana")
         REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
         CHECK(std::filesystem::equivalent(opened.value()->directory(), dir.path));
     }
-    CHECK(std::filesystem::is_regular_file(dir.path / "apssh.device.json"));
+    CHECK(std::filesystem::is_regular_file(dir.path / "ap.device.json"));
 #if defined(_WIN32)
     _putenv_s("ITHACA_CONFIG_DIR", "");
 #else

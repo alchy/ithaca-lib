@@ -36,10 +36,10 @@ constexpr const char* kStateSuffix = ".device.json";
 constexpr const char* kKeysSuffix = ".device_keys";
 constexpr const char* kUserKeySuffix = ".user_key.wrapped";
 constexpr const char* kListSuffix = ".device_list.cbor";
-constexpr const char* kSoftwareKeyRef = "software:apssh.device_keys";
+constexpr const char* kSoftwareKeyRef = "software:ap.device_keys";
 constexpr const char* kEnvPrefix = "AP";
 
-// Soubor klicu: "APSSHKEY" || verze (1 B) || podpisovy a dohodovy soukromy klic (64 B) || CRC-32 (4 B, LE).
+// Soubor klicu: "APDEVKEY" || verze (1 B) || podpisovy a dohodovy soukromy klic (64 B) || CRC-32 (4 B, LE).
 constexpr std::array<uint8_t, 8> kKeysMagic = {'A', 'P', 'S', 'S', 'H', 'K', 'E', 'Y'};
 constexpr uint8_t kKeysVersion = 1;
 constexpr size_t  kKeysFileSize = kKeysMagic.size() + 1 + crypto::kSoftwareDeviceKeysSerializedSize + 4;
@@ -165,7 +165,7 @@ std::string limitedName(std::string name) {
     for (char& c : name) {
         if (static_cast<unsigned char>(c) < 0x20 || c == 0x7f) c = ' ';
     }
-    if (!codec::isValidUtf8(name)) name = "apssh";
+    if (!codec::isValidUtf8(name)) name = "device";
     for (size_t at = 0; at < name.size(); ++at) {
         if (const size_t length = hiddenControlAt(name, at)) name.replace(at, length, " ");
     }
@@ -175,7 +175,7 @@ std::string limitedName(std::string name) {
         while (cut > 0 && (static_cast<unsigned char>(name[cut]) & 0xC0) == 0x80) --cut;
         name.erase(cut);
     }
-    return name.empty() ? std::string("apssh") : name;
+    return name.empty() ? std::string("device") : name;
 }
 
 Result<identity::ListDecision> checkList(control::ByteView signed_list, const control::ClientAccount& account,
@@ -207,7 +207,7 @@ Profile::Profile() = default;
 Profile::~Profile() = default;
 
 std::string Profile::file(const char* suffix) const {
-    return util::u8str(util::u8path(directory_) / (std::string(kAppId) + suffix));
+    return util::u8str(util::u8path(directory_) / (std::string(kFilePrefix) + suffix));
 }
 
 Result<std::unique_ptr<Profile>> Profile::open(const Options& options) {
@@ -225,7 +225,7 @@ Result<std::unique_ptr<Profile>> Profile::open(const Options& options) {
             return fail(ErrorCode::NotFound, "no ap profile in " + (directory.empty() ? std::string("(unknown folder)") : directory));
         }
     }
-    const Result<util::AppDirs> dirs = util::appDirs(kAppId, options.directory, util::ConfigDirScope::Local);
+    const Result<util::AppDirs> dirs = util::appDirs(kFilePrefix, options.directory, util::ConfigDirScope::Local);
     if (!dirs.ok()) return dirs.error();
     profile->directory_ = dirs.value().config_dir;
 
@@ -415,7 +415,7 @@ Status Profile::loadAccount() {
     return okStatus();
 }
 
-// Zapise apssh.device.json podle stavu v pameti. Vola se se zamcenym mutex_ (nebo pri otevirani).
+// Zapise ap.device.json podle stavu v pameti. Vola se se zamcenym mutex_ (nebo pri otevirani).
 Status Profile::writeState() {
     io::Json state = io::Json::object();
     state["format_version"] = kFormatVersion;
@@ -443,7 +443,7 @@ control::DeviceInfo Profile::deviceInfo() const {
     info.role = current.role;
     info.os_account = os_account_;
     info.os_version = limitedName(osVersion());
-    info.apssh_version = libraryVersion();
+    info.ap_version = libraryVersion();
     return info;
 }
 

@@ -618,7 +618,7 @@ Status ControlServer::completeLookup(const CommandResult& result) {
     if (work.protocol_version == 0) {
         audit(EventId::Connect, hello.realm, user_id, "version_incompatible",
               {Field::text(deviceStateName(work.registered ? DeviceState::Registered : DeviceState::Unregistered)),
-               Field::text(hello.device_info.apssh_version), Field::text(hello.device_info.os_version)});
+               Field::text(hello.device_info.ap_version), Field::text(hello.device_info.os_version)});
         replyError(ProtocolError::VersionIncompatible);
         return okStatus();
     }
@@ -739,7 +739,7 @@ Status ControlServer::completeCommand(const CommandResult& result) {
         }
         const DeviceState state = deviceState();
         audit(EventId::Connect, realm_, user_id_, "ok",
-              {Field::text(deviceStateName(state)), Field::text(device_info_.apssh_version), Field::text(device_info_.os_version)});
+              {Field::text(deviceStateName(state)), Field::text(device_info_.ap_version), Field::text(device_info_.os_version)});
         HelloResult reply;
         reply.device_state = state;
         reply.user_id = user_id_;

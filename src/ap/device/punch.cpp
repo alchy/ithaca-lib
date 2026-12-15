@@ -95,7 +95,7 @@ PunchReport punchDevice(Device& device, const control::DeviceId& peer) {
     const std::optional<Offer>         theirs = body.ok() ? decode(body.value()) : std::nullopt;
     // Odpoved token nenese; s tokenem je to nase nabidka, kterou starsi verze jen vratila (ozvena).
     if (!theirs || theirs->token) {
-        report.error = "the other computer did not answer (is it running a new enough ap?)";
+        report.error = "the other computer did not answer (is it running a new enough version?)";
         session->close();
         return report;
     }

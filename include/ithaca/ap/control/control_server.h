@@ -20,10 +20,10 @@
 // cekaji ve fronte (`ping` se vyrizuje hned). Automat nema sokety, vlakna ani hodiny; cas se
 // predava (milisekundy od epochy UTC).
 //
-// Log: provozni udalosti (relay_handshake_rejected, hello_rejected; kanal apssh.relay) a auditni
+// Log: provozni udalosti (relay_handshake_rejected, hello_rejected; kanal ap.relay) a auditni
 // stopa spojeni (connect, disconnect, register, device_add, device_added, device_list_stored,
 // device_list_refused, account_created, account_reset, session_open, email_failed; kanal
-// apssh.audit) do Config::logger. Udalosti, ktere nevznikaji na spojeni (potvrzeni e-mailu na
+// ap.audit) do Config::logger. Udalosti, ktere nevznikaji na spojeni (potvrzeni e-mailu na
 // strance, vyprseni, datova noha, sprava), pise relay koderem ap_events sam.
 // Vlakno: jedna instance patri jednomu vlaknu; mimo RT.
 #pragma once

@@ -59,11 +59,11 @@ struct RawRelay {
         config.device_keys = keys.get();
         config.random = &random;
         config.logger = &log.logger;
-        config.realm = "apssh";
+        config.realm = "ap";
         config.device_info.device_name = "PC-pracovna";
         config.device_info.os_account = "tomas";
         config.device_info.os_version = "Windows 11 26100";
-        config.device_info.apssh_version = "1.0.0";
+        config.device_info.ap_version = "1.0.0";
         auto created = ControlClient::create(config, now);
         REQUIRE_MESSAGE(created.ok(), errorText(created.error()));
         client = created.take();
@@ -160,7 +160,7 @@ TEST_CASE("ap_control client: configuration is checked") {
     ControlClient::Config config;
     config.service_key = hexArray<32>(s.relay.world.at("service_key"));
     config.device_keys = pc.keys.get();
-    config.realm = "apssh";
+    config.realm = "ap";
     config.device_info = pc.info;
     CHECK(ControlClient::create(config, 0).ok());
     SUBCASE("no identity") {
@@ -172,7 +172,7 @@ TEST_CASE("ap_control client: configuration is checked") {
         CHECK_FALSE(ControlClient::create(config, 0).ok());
     }
     SUBCASE("device_info") {
-        config.device_info.apssh_version = "1.0";
+        config.device_info.ap_version = "1.0";
         CHECK_FALSE(ControlClient::create(config, 0).ok());
     }
     SUBCASE("held list of another account") {

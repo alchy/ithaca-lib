@@ -10,9 +10,9 @@
 //   [realm]   realm zarizeni (vychozi "test")
 //
 // Co udela (totez co tools/live/hello_probe.py v repozitari ap, ale bez cizi knihovny):
-//   1. GET https://<relay>/apssh/v1/compat - vypise verze a otisk klice sluzby,
+//   1. GET https://<relay>/ap/v1/compat - vypise verze a otisk klice sluzby,
 //   2. vygeneruje jednorazove klice zarizeni (nic neuklada),
-//   3. otevre wss://<relay>/apssh/v1/control: TCP, TLS (certifikat overuje uloziste systemu),
+//   3. otevre wss://<relay>/ap/v1/control: TCP, TLS (certifikat overuje uloziste systemu),
 //      WebSocket, handshake obalu relay a `hello`,
 //   4. vypise udalosti spojeni a zaznamy logu a skonci.
 // Navratovy kod: 0 = `hello` vyrizeno, 1 = nepovedlo se, 2 = spatne argumenty.
@@ -129,7 +129,7 @@ int main(int argc, char** argv) {
     config.client.device_info.role = control::DeviceRole::Client;
     config.client.device_info.os_account = "zkouska";
     config.client.device_info.os_version = "zkouska";
-    config.client.device_info.apssh_version = client_version;
+    config.client.device_info.ap_version = client_version;
 
     const auto started = std::chrono::steady_clock::now();
     Result<std::unique_ptr<connection::ControlConnection>> opened = connection::ControlConnection::open(std::move(config));

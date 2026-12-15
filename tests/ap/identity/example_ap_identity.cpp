@@ -39,7 +39,7 @@ TEST_CASE("priklad: seznam zarizeni a ap obal mezi dvema zarizenimi uctu") {
     identity::Account account;
     account.user_public_key = user_key.public_key;
     account.user_id = "u_0123456789abcdef0123456789abcdef";
-    account.realm = "apssh";
+    account.realm = "ap";
     const uint64_t now_seconds = 1797120000;
 
     // Registrace: pocitac podepise prvni seznam; pridani: nova verze s notebookem.

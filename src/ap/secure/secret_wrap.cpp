@@ -15,7 +15,7 @@ namespace ithaca::ap::secure {
 
 namespace {
 
-constexpr std::string_view kWrapContext = "apssh-wrap/1";
+constexpr std::string_view kWrapContext = "ap-wrap/1";
 constexpr size_t kPurposeMaxSize = 64;
 constexpr size_t kUserIdMaxSize = 255;
 constexpr int kEphemeralAttempts = 8;   // nahodnych 32 B je platny skalar P-256 prakticky vzdy napoprve

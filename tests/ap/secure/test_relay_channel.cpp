@@ -72,7 +72,7 @@ struct ManualClient {
     HandshakeHash hash{};
 
     ManualClient(Scenario& scenario) {
-        const std::vector<uint8_t> prologue = ap_test::bytesOf("apssh/1 relay");
+        const std::vector<uint8_t> prologue = ap_test::bytesOf("ap/1 relay");
         const std::vector<uint8_t> ephemeral = hexBytes(scenario.fixture.at("initiator_ephemeral_private_key"));
         const std::vector<uint8_t> service_key = hexBytes(scenario.fixture.at("service_key"));
         NoiseHandshake::Config config;

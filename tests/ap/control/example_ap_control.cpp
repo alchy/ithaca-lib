@@ -63,7 +63,7 @@ TEST_CASE("priklad: hello a zacatek registrace pres ridici spojeni") {
     ControlClient::Config device_config;
     device_config.service_key = service_key.public_key;       // zarizeni ho zna z `compat`
     device_config.device_keys = device_keys.get();
-    device_config.realm = "apssh";
+    device_config.realm = "ap";
     device_config.device_info = {"PC-pracovna", DeviceClass::Computer, DeviceRole::Both, "tomas", "Windows 11", "1.0.0"};
     auto device = ControlClient::create(device_config, now_ms).take();
 

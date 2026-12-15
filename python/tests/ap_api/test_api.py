@@ -166,7 +166,7 @@ class HelperTests(unittest.TestCase):
 
     def test_errors_carry_code_name_and_text(self):
         with self.assertRaises(ap.InvalidArgumentError) as raised:
-            core.ControlClient({"realm": "apssh"}, core.DeviceKeys.generate(), 0)
+            core.ControlClient({"realm": "ap"}, core.DeviceKeys.generate(), 0)
         self.assertEqual((raised.exception.code, raised.exception.name), (1, "InvalidArgument"))
         self.assertIn("service_key", str(raised.exception))
         with self.assertRaises(ap.InvalidArgumentError) as raised:
@@ -187,7 +187,7 @@ class HelperTests(unittest.TestCase):
         self.assertTrue(state.closed)
         self.assertFalse(state.authenticated)
         self.assertEqual(state.device_id, b"")
-        self.assertEqual([(entry.channel, entry.level) for entry in connection.take_log()], [("apssh.relay", "WARNING")])
+        self.assertEqual([(entry.channel, entry.level) for entry in connection.take_log()], [("ap.relay", "WARNING")])
         self.assertEqual(connection.take_log(), [])
 
 

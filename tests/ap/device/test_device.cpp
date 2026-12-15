@@ -130,8 +130,8 @@ TEST_CASE("device: log do souboru profilu") {
         CHECK(opened->setSetting("log.level", "debug").ok());
         CHECK(opened->setSetting("log.level", "loud").code == ErrorCode::InvalidArgument);
     }
-    CHECK(std::filesystem::is_regular_file(dir.path / "apssh.log"));
-    CHECK(std::filesystem::file_size(dir.path / "apssh.log") > 0);
+    CHECK(std::filesystem::is_regular_file(dir.path / "ap.log"));
+    CHECK(std::filesystem::file_size(dir.path / "ap.log") > 0);
 }
 
 TEST_CASE("device: jmena udalosti a rozpracovanych operaci") {

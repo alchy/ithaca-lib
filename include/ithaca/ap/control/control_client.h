@@ -21,7 +21,7 @@
 // uzivatelskym klicem a uzivatelsky klic prijme jen kdyz jeho verejna cast sedi s klicem, ze
 // ktereho pocital potvrzeny parovaci kod.
 //
-// Log: udalosti katalogu (kanaly apssh.secure, apssh.identity, apssh.service) do Config::logger.
+// Log: udalosti katalogu (kanaly ap.secure, ap.identity, ap.service) do Config::logger.
 // Vlakno: jedna instance patri jednomu vlaknu; mimo RT (podpis cipem smi blokovat).
 // Chyby operaci: InvalidArgument (spatny stav automatu nebo parametr), Device / Internal (cip,
 // kryptografie). Chyby protokolu prichazeji jako udalost OperationFailed.
@@ -55,7 +55,7 @@ struct ClientAccount {
     std::string           user_id;
     crypto::P256PublicKey user_public_key{};
     std::vector<uint8_t>  signed_device_list;   // drzeny seznam (signed_device_list)
-    std::vector<uint8_t>  wrapped_user_key;     // apssh.user_key.wrapped (113 B); prazdne = zarizeni klic nema (telefon)
+    std::vector<uint8_t>  wrapped_user_key;     // ap.user_key.wrapped (113 B); prazdne = zarizeni klic nema (telefon)
 };
 
 // ---- Udalosti automatu ----------------------------------------------------------------------------

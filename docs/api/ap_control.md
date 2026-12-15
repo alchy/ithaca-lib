@@ -193,7 +193,7 @@ v auditu hlásí jako `totp` u kódů, jinak jako mez podle adresy.
 
 ### Log
 
-`ControlClient` píše události kanálů `apssh.secure`, `apssh.identity` a `apssh.service`.
+`ControlClient` píše události kanálů `ap.secure`, `ap.identity` a `ap.service`.
 `ControlServer` píše provozní události (`relay_handshake_rejected`, `hello_rejected`) a auditní
 stopu spojení (`connect`, `disconnect`, `register`, `device_add`, `device_added`,
 `device_list_stored`, `device_list_refused`, `account_created`, `account_reset`, `session_open`,

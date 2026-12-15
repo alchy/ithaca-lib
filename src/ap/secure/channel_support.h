@@ -21,7 +21,7 @@
 namespace ithaca::ap::secure::detail {
 
 // Prolog obalu relay.
-inline constexpr std::string_view kRelayPrologue = "apssh/1 relay";
+inline constexpr std::string_view kRelayPrologue = "ap/1 relay";
 
 // Delky zprav handshaku na drate (bez delkoveho prefixu).
 inline constexpr size_t kHandshakeKeyOnlySize = crypto::kX25519KeySize;                    // "e"
@@ -31,9 +31,9 @@ inline ByteView bytesOf(std::string_view text) noexcept {
     return ByteView(reinterpret_cast<const uint8_t*>(text.data()), text.size());
 }
 
-// Prolog ap obalu: "apssh/1 e2e" || 0x00 || device_id volajiciho || device_id cile (76 B).
+// Prolog ap obalu: "ap/1 e2e" || 0x00 || device_id volajiciho || device_id cile (76 B).
 inline std::vector<uint8_t> endToEndPrologue(const DeviceId& initiator, const DeviceId& responder) {
-    static constexpr std::string_view kContext = "apssh/1 e2e";
+    static constexpr std::string_view kContext = "ap/1 e2e";
     std::vector<uint8_t> prologue(kContext.begin(), kContext.end());
     prologue.push_back(0x00);
     prologue.insert(prologue.end(), initiator.begin(), initiator.end());

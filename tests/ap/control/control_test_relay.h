@@ -131,7 +131,7 @@ public:
             peer->info.role = roleOf(info.at("role").get<std::string>());
             peer->info.os_account = info.at("os_account").get<std::string>();
             peer->info.os_version = info.at("os_version").get<std::string>();
-            peer->info.apssh_version = info.at("apssh_version").get<std::string>();
+            peer->info.ap_version = info.at("ap_version").get<std::string>();
             peer->address = device.at("client_address").get<std::string>();
             peer->noise_ephemeral = hexBytes(device.at("noise_ephemeral_private_key"));
             peer->device_id = hexArray<32>(device.at("device_id"));

@@ -60,8 +60,8 @@ extern "C" {
 /* AP-CDEF-BEGIN */
 
 // Verze rozhrani: hlavni * 10000 + mensi * 100 + oprava. Hlavni cislo roste pri zmene, ktera
-// rozbije stavajici volani (2.0.0: funkce apssh_chat_* odebrany, chat je v aplikaci apchat); mensi pri
-// pridani funkce. Volajici prijme knihovnu se stejnym hlavnim cislem a aspon takovou verzi, s jakou
+// rozbije stavajici volani; mensi pri pridani funkce. Rozhrani ap_* zacina na 1.0.0 (nastupce
+// rozhrani apssh_* 2.0.0 se stejnymi funkcemi pod novym jmenem; zpetna kompatibilita neni). Volajici prijme knihovnu se stejnym hlavnim cislem a aspon takovou verzi, s jakou
 // byl prelozen (balicek Pythonu ap to kontroluje pri nacteni).
 #define AP_API_VERSION 10000
 
@@ -300,14 +300,14 @@ AP_API int32_t ap_server_state(const ap_server* server, ap_buffer* out_json);
 // "test_root": hex}. "test_root" (certifikat PEM nebo DER) je JEN PRO TESTY: misto uloziste systemu
 // se veri tomuto korenu. Overeni certifikatu vypnout nejde.
 
-// GET https://<relay>/apssh/v1/compat?client_version=<x.y.z>. Blokuje nejdele open_timeout_ms.
+// GET https://<relay>/ap/v1/compat?client_version=<x.y.z>. Blokuje nejdele open_timeout_ms.
 // out_json: {"compatible":bool,"relay_version","minimum_client_version","service_key":hex}.
 // transport_json smi byt NULL (vychozi volby). Chyby: NOT_FOUND (jmeno relay), IO, TIMEOUT,
 // VERIFICATION_FAILED (certifikat), BUSY (relay omezuje dotazy), FORMAT, INVALID_ARGUMENT.
 AP_API int32_t ap_relay_compat(const char* relay, const char* client_version, const uint8_t* transport_json,
                                      size_t transport_size, ap_buffer* out_json);
 
-// Otevre ridici spojeni: spusti vlakno, ktere se pripojuje k wss://<relay>/apssh/v1/control, vede
+// Otevre ridici spojeni: spusti vlakno, ktere se pripojuje k wss://<relay>/ap/v1/control, vede
 // handshake a hello a po vypadku se pripojuje znovu (1, 2, 4 ... 30 s). Vraci se hned.
 // config_json: klice ap_client_create bez "random" a "record_messages", navic "relay" (povinne),
 // "transport":{...} a "reconnect":{"enabled":bool,"first_delay_ms","max_delay_ms"}.
@@ -351,7 +351,7 @@ AP_API int32_t ap_connection_accept_peer_device_list(ap_connection* connection, 
                                                            size_t size);
 
 // Otevre relaci nad datovou nohou z udalosti "connect_accepted" / "incoming_session_received":
-// vlastni vlakno se pripoji k wss://<relay>/apssh/v1/leg/<leg_node>, posle token a vede ap obal.
+// vlastni vlakno se pripoji k wss://<relay>/ap/v1/leg/<leg_node>, posle token a vede ap obal.
 // Vraci se hned; relace je pak na ridicim spojeni nezavisla a neopakuje se (spadla noha = konec).
 AP_API int32_t ap_connection_open_session(ap_connection* connection, const uint8_t* event_json, size_t event_size,
                                                 ap_session_connection** out_session);
@@ -410,7 +410,7 @@ AP_API int32_t ap_connection_rename_device(ap_connection* connection, const uint
 
 // options_json (smi byt NULL): {"profile": slozka profilu (prazdna = ITHACA_CONFIG_DIR, jinak vychozi
 // slozka uzivatele), "create": bool (vychozi true; false = profil musi existovat), "log": bool (vychozi
-// true: log do <profil>/apssh.log), "transport":{...}, "reconnect":{...}, "client_role_applications":
+// true: log do <profil>/ap.log), "transport":{...}, "reconnect":{...}, "client_role_applications":
 // [aplikace] (prichozi relace, ktere zarizeni s roli client prijme; vychozi zadne)}. K relay se nepripojuje.
 // Chyby: BUSY (profil ma otevreny jiny proces), NOT_FOUND, FORMAT (poskozeny profil - text rika, ktery
 // soubor), UNSUPPORTED (novejsi format), VERIFICATION_FAILED (ulozeny seznam neplati), IO.

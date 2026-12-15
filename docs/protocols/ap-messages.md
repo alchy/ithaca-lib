@@ -24,7 +24,7 @@ v CBOR: `tests/fixtures/ap/messages.json`; celé toky (zprávy v pořadí a log 
 
 | Pole | Typ na drátě | Poznámka |
 |---|---|---|
-| `device_id`, `target_device_id`, `from_device_id`, … | bajty, 32 | otisk podpisového klíče (`apssh-device/1`) |
+| `device_id`, `target_device_id`, `from_device_id`, … | bajty, 32 | otisk podpisového klíče (`ap-device/1`) |
 | `signing_key`, `key_agreement_key`, `user_public_key` | bajty, 65 | P-256, nekomprimovaný bod |
 | `key_agreement_signature` | bajty, 64 | `r ‖ s` |
 | `user_id` | text | `u_` + 32 hex znaků malými písmeny (přiděluje relay) |
@@ -88,11 +88,11 @@ operaci založilo (identitu zná z obalu relay), takže nejsou tajemstvím.
 
 | Volání | Odpověď | Krok |
 |---|---|---|
-| `GET /apssh/v1/compat?client_version=1.4.2` | `{compatible, relay_version, minimum_client_version, service_key}` | 2 |
-| `GET /apssh/v1/realms` | `[{name, slots_total, slots_free, locked}]` | 3 |
+| `GET /ap/v1/compat?client_version=1.4.2` | `{compatible, relay_version, minimum_client_version, service_key}` | 2 |
+| `GET /ap/v1/realms` | `[{name, slots_total, slots_free, locked}]` | 3 |
 
 Verze jsou texty `hlavní.menší.oprava`. `service_key` = veřejný klíč relay pro obal relay (X25519,
-32 B) v base64 s výplní (44 znaků); zařízení ho uloží do `apssh.device.json`. Relay nic
+32 B) v base64 s výplní (44 znaků); zařízení ho uloží do `ap.device.json`. Relay nic
 nepodepisuje (žádný klíč pro tokeny). Limit podle IP → HTTP 429 s `Retry-After`.
 Schéma: `compat_response`, `realms_response`.
 
@@ -108,8 +108,8 @@ Schéma: `compat_response`, `realms_response`.
   nejvyšší společnou, jinak `version_incompatible`. Verze obalu se vyjednává zvlášť v obalu.
 - `device_list` = podepsaný seznam, který zařízení drží (registrované zařízení vždy); relay na
   něj použije pravidla přijetí a převezme jen `accepted` (i po obnově Redisu ze zálohy).
-- `device_info` = `{device_name, device_class, role, os_account, os_version, apssh_version}`
-  (`os_account` 1–128 B, `os_version` 1–64 B, `apssh_version` text verze).
+- `device_info` = `{device_name, device_class, role, os_account, os_version, ap_version}`
+  (`os_account` 1–128 B, `os_version` 1–64 B, `ap_version` text verze).
   `connect` na zařízení s rolí `client` → `not_allowed`, kromě aplikací `chat` a `direct` (zařízení samo přijme jen ty, které mu dovolí jeho aplikace)
   (ty smí na zařízení s libovolnou rolí).
 - `device_state`: `unregistered` – smí jen registraci nebo přidání (kap. 4, 5); `registered` – vše.
@@ -168,7 +168,7 @@ Schéma: `compat_response`, `realms_response`.
   kap. 3); relay podpis ověří klíčem `signing_key` z obalu relay (neplatný → `invalid`) a oba
   předá v `device_add_pending`. Odpověď je stejná, ať účet existuje, nebo ne. Neexistující účet se
   projeví až jako `bad_code` u `device_add_confirm`.
-- **Párovací kód** (R2) = `SHA-256("apssh-pair/1" ‖ 0x00 ‖ signing_key ‖ user_public_key)`. Nové
+- **Párovací kód** (R2) = `SHA-256("ap-pair/1" ‖ 0x00 ‖ signing_key ‖ user_public_key)`. Nové
   zařízení ho počítá z `user_public_key` z `device_add_confirm`, počítač ze `signing_key`
   v `device_add_pending` a ze svého uživatelského klíče. Uživatel ho porovná jednou a potvrdí
   na obou.
@@ -212,7 +212,7 @@ v auditu a v `devices_status` (A7).
   tím neprozradí, zda takové zařízení existuje. Cíl v seznamu bez řídicího spojení →
   `peer_offline`.
 - `connect` + `incoming_session`: každá strana dostane **vlastní** `session_token`. Obě otevřou
-  datovou nohu `wss://<relay>/apssh/v1/leg/<leg_node>` – na host řídicího spojení, adresu od
+  datovou nohu `wss://<relay>/ap/v1/leg/<leg_node>` – na host řídicího spojení, adresu od
   relay nepřebírají – a v první zprávě pošlou token ([`ap-protocol.md`](ap-protocol.md),
   kap. 7). Pak už žádné řídicí zprávy – rovnou ap obal, který prokáže zařízení; volající
   ověří, že protějšek = `target_device_id`.

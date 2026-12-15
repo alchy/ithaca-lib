@@ -85,8 +85,8 @@ TEST_CASE("priklad: obaleni tajemstvi pro zarizeni a podpis identitou zarizeni")
     CHECK(unwrap(*device, tampered).error().code == ErrorCode::VerificationFailed);
 
     // Podpis identitou zarizeni; overuje kdokoli s verejnym klicem.
-    const auto signature = device->sign(bytesOf("apssh/1 e2e" "init" "handshake hash"));
+    const auto signature = device->sign(bytesOf("ap/1 e2e" "init" "handshake hash"));
     REQUIRE(signature.ok());
-    CHECK(crypto::p256Verify(device->signingPublicKey(), bytesOf("apssh/1 e2e" "init" "handshake hash"),
+    CHECK(crypto::p256Verify(device->signingPublicKey(), bytesOf("ap/1 e2e" "init" "handshake hash"),
                              signature.value()).ok());
 }

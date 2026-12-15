@@ -5,7 +5,7 @@
 //
 // Funkce smi volat libovolne vlakno; cekaci funkce (wait_connected, wait_events, connect_to,
 // session_wait_open, session_receive) blokuji nejdele zadany cas. Log pise fasada do souboru
-// <profil>/apssh.log (volba "log"); pres API zadny log nejde.
+// <profil>/ap.log (volba "log"); pres API zadny log nejde.
 #include <ithaca/ap/ap_c.h>
 
 #include "c_api_support.h"

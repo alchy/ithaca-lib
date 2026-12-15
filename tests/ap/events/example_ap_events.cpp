@@ -23,7 +23,7 @@ TEST_CASE("priklad: udalost katalogu v logu") {
                                              {events::Field::text("relay.example.com:443"), events::Field::integer(1)});
     REQUIRE(status.ok());
     REQUIRE(entries.size() == 1);
-    CHECK(entries[0].topic == "apssh.transport");
+    CHECK(entries[0].topic == "ap.transport");
     CHECK(entries[0].sev == log::Severity::Info);
     CHECK(entries[0].message == "{\"event\":\"control_connecting\",\"relay\":\"relay.example.com:443\",\"attempt\":1}");
 

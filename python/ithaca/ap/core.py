@@ -336,7 +336,7 @@ class DeviceSession(_Handle):
 # --- nad siti: compat, ridici spojeni, relace nad datovou nohou ----------------------------------------
 
 def compat(relay: str, client_version: str, transport: dict | None = None) -> Record:
-    """GET https://<relay>/apssh/v1/compat: compatible, relay_version, minimum_client_version,
+    """GET https://<relay>/ap/v1/compat: compatible, relay_version, minimum_client_version,
     service_key (bytes; klic sluzby do konfigurace spojeni).
 
     relay: "relay.example.org" nebo "relay.example.org:8443". transport: volby transportu
@@ -350,7 +350,7 @@ def _optional_json(value) -> tuple:
 
 
 class Connection(_Handle):
-    """Ridici spojeni zarizeni nad skutecnou siti (wss://<relay>/apssh/v1/control).
+    """Ridici spojeni zarizeni nad skutecnou siti (wss://<relay>/ap/v1/control).
 
     Knihovna vede spojeni ve vlastnim vlakne: TLS s overenim certifikatu, WebSocket, handshake,
     hello, ping a po vypadku nove spojeni s prodlevou 1, 2, 4 ... 30 s. Konstruktor se vraci hned;
@@ -447,7 +447,7 @@ class Connection(_Handle):
 
 
 class SessionConnection(_Handle):
-    """Relace mezi dvema zarizenimi nad skutecnou datovou nohou (wss://<relay>/apssh/v1/leg/<uzel>).
+    """Relace mezi dvema zarizenimi nad skutecnou datovou nohou (wss://<relay>/ap/v1/leg/<uzel>).
 
     Vznika z Connection.open_session(); ma vlastni vlakno a na ridicim spojeni uz nezavisi.
     wait() vraci dvojici (udalosti, prijata data); po udalosti `session_opened` jde send().

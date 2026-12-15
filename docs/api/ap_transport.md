@@ -7,13 +7,13 @@ Staví se jen s volbou `ITHACA_LIB_WITH_AP=ON`. Je to vrstva **L1** protokolu ap
 ## Účel
 
 Spolehlivá trubka binárních zpráv k relay a vlákno, které ji obsluhuje. Zařízení se díky ní
-připojí na `wss://<relay>/apssh/v1/…` **samo, bez cizí knihovny**:
+připojí na `wss://<relay>/ap/v1/…` **samo, bez cizí knihovny**:
 
 - port **`Link`** (pošli zprávu, počkej na událost, zavři s kódem) a jeho adaptéry:
   - **WebSocket přes TLS** – vlastní malý přísný klient RFC 6455 nad sokety [`net`](net.md)
     a klientem TLS z [`crypto`](crypto.md) (certifikát ověřuje úložiště systému),
   - **trubka v paměti** pro testy celého spojení v jednom procesu,
-- malý klient **HTTP GET** přes TLS pro veřejné API relay (`/apssh/v1/compat`),
+- malý klient **HTTP GET** přes TLS pro veřejné API relay (`/ap/v1/compat`),
 - **`LinkRunner`** – vlákno spojení: otevření linky, čekání na síť a na příkazy aplikace,
   časovač automatu, zpětný tlak, opakování pokusů s rostoucí prodlevou,
 - adresa relay a cesty služby (`RelayAddress`, `legPath`).

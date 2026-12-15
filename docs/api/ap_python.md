@@ -141,7 +141,7 @@ má nepovinné `max_bytes` (viz [Od `connect` k datům](#od-connect-k-datům)). 
 
 | Jméno | Význam |
 |---|---|
-| `compat(relay, client_version, transport=None)` | `GET https://<relay>/apssh/v1/compat` → `compatible`, `relay_version`, `minimum_client_version`, `service_key` (`bytes`) |
+| `compat(relay, client_version, transport=None)` | `GET https://<relay>/ap/v1/compat` → `compatible`, `relay_version`, `minimum_client_version`, `service_key` (`bytes`) |
 | `Connection(config, keys)` | řídicí spojení: `wait_events(timeout_ms)`, `wait_events_async(timeout_ms)`, `state()`, `take_log()`, `reconnect_now()`, `close()`, operace jako `ControlClient` bez času (`start_registration`, `confirm_registration`, `cancel_registration`, `start_device_add`, `confirm_device_add`, `confirm_pairing_code`, `discard_device_add`, `approve_device_add`, `reject_device_add`, `connect`, `send_hello`, `accept_peer_device_list`), `open_session(event)` |
 | `SessionConnection` (z `Connection.open_session`) | relace nad datovou nohou: `wait(timeout_ms)` → `(události, data)`, `wait_async`, `send(data)`, `send_async`, `state()`, `take_log()`, `close()` |
 
@@ -181,7 +181,7 @@ with core.Connection(config, keys) as connection:   # hned se vrátí; spojuje v
 ### Od `connect` k datům
 
 Obě strany dělají totéž, liší se jen událostí, ze které relaci založí. Síť (WebSocket nohy
-`wss://<relay>/apssh/v1/leg/<leg_node>`) patří volajícímu; `leg` níže je jeho objekt.
+`wss://<relay>/ap/v1/leg/<leg_node>`) patří volajícímu; `leg` níže je jeho objekt.
 
 ```python
 import ithaca.ap.core as core

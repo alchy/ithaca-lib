@@ -18,7 +18,7 @@ void appendText(std::vector<uint8_t>& out, std::string_view text) { out.insert(o
 
 std::vector<uint8_t> handshakeSignatureInput(Envelope envelope, HandshakeRole role, const HandshakeHash& handshake_hash) {
     std::vector<uint8_t> input;
-    appendText(input, envelope == Envelope::Relay ? "apssh/1 relay" : "apssh/1 e2e");
+    appendText(input, envelope == Envelope::Relay ? "ap/1 relay" : "ap/1 e2e");
     input.push_back(0x00);
     appendText(input, handshakeRoleName(role));
     input.push_back(0x00);
@@ -28,7 +28,7 @@ std::vector<uint8_t> handshakeSignatureInput(Envelope envelope, HandshakeRole ro
 
 std::vector<uint8_t> keyAgreementSignatureInput(const DeviceId& device_id, const crypto::P256PublicKey& key_agreement_key) {
     std::vector<uint8_t> input;
-    appendText(input, "apssh-ka/1");
+    appendText(input, "ap-ka/1");
     input.insert(input.end(), device_id.begin(), device_id.end());
     input.insert(input.end(), key_agreement_key.begin(), key_agreement_key.end());
     return input;

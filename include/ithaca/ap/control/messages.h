@@ -110,7 +110,7 @@ struct DeviceInfo {
     DeviceRole  role = DeviceRole::Both;
     std::string os_account;                             // 1-128 B
     std::string os_version;                             // 1-64 B
-    std::string apssh_version;                          // "hlavni.mensi.oprava"
+    std::string ap_version;                          // "hlavni.mensi.oprava"
     bool operator==(const DeviceInfo&) const = default;
 };
 

@@ -299,7 +299,7 @@ public:
         std::string directory;                 // slozka profilu; prazdna = ITHACA_CONFIG_DIR, jinak vychozi
         bool        create = true;             // false = profil musi existovat
         log::Logger* logger = nullptr;         // log udalosti protokolu; nullptr = nelogovat. Musi prezit Device i relace.
-        // Bez `logger`: fasada si zalozi vlastni logger a pise do souboru <profil>/apssh.log (s rotaci,
+        // Bez `logger`: fasada si zalozi vlastni logger a pise do souboru <profil>/ap.log (s rotaci,
         // uroven z nastaveni `log.level`). Tajemstvi se do logu nepisi.
         bool        log_to_profile = false;
         transport::TransportOptions transport; // duvera TLS a casove meze (testy: TlsTrust::testRoot)

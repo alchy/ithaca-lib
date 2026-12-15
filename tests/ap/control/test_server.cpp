@@ -43,7 +43,7 @@ struct RawDevice {
         info.device_name = described.at("device_info").at("device_name").get<std::string>();
         info.os_account = described.at("device_info").at("os_account").get<std::string>();
         info.os_version = described.at("device_info").at("os_version").get<std::string>();
-        info.apssh_version = "1.0.0";
+        info.ap_version = "1.0.0";
         random.push(hexBytes(described.at("noise_ephemeral_private_key")));
 
         secure::RelayChannelClient::Config client;
@@ -135,7 +135,7 @@ struct RawDevice {
         flush();
     }
 
-    Hello helloMessage(std::string realm = "apssh") const {
+    Hello helloMessage(std::string realm = "ap") const {
         Hello hello;
         hello.realm = std::move(realm);
         hello.device_info = info;
@@ -194,7 +194,7 @@ struct RawDevice {
 };
 
 Register registerMessage(const RawDevice& device) {
-    return Register{"tomas@firma.cz", device.info.device_name, DeviceClass::Computer, "apssh"};
+    return Register{"tomas@firma.cz", device.info.device_name, DeviceClass::Computer, "ap"};
 }
 
 }  // namespace

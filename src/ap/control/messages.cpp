@@ -223,7 +223,7 @@ CborValue deviceInfoValue(const DeviceInfo& info) {
     map.set("role", text(deviceRoleName(info.role)));
     map.set("os_account", text(info.os_account));
     map.set("os_version", text(info.os_version));
-    map.set("apssh_version", text(info.apssh_version));
+    map.set("ap_version", text(info.ap_version));
     return map;
 }
 
@@ -237,7 +237,7 @@ void readDeviceInfo(const CborValue& value, DeviceInfo& out, bool& ok) {
     fields.enumeration("role", kRoleNames, out.role);
     fields.text("os_account", out.os_account, validOsAccount);
     fields.text("os_version", out.os_version, validOsVersion);
-    fields.text("apssh_version", out.apssh_version, validVersionText);
+    fields.text("ap_version", out.ap_version, validVersionText);
     ok = ok && fields.done();
 }
 
@@ -878,7 +878,7 @@ bool validRegistrationCode(std::string_view code) noexcept { return allDigits(co
 
 bool validDeviceInfo(const DeviceInfo& info) noexcept {
     return validDeviceName(info.device_name) && validOsAccount(info.os_account) && validOsVersion(info.os_version) &&
-           validVersionText(info.apssh_version);
+           validVersionText(info.ap_version);
 }
 
 std::string lowercaseEmail(std::string_view email) {

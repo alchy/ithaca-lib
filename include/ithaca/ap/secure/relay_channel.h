@@ -8,7 +8,7 @@
 //
 //   zarizeni -> relay   e, es                 48 B
 //   relay -> zarizeni   e, ee                 48 B
-//   zarizeni -> relay   overovaci ramec (citac 0): podpis "apssh/1 relay", role init
+//   zarizeni -> relay   overovaci ramec (citac 0): podpis "ap/1 relay", role init
 //   dal: kazdy ramec = prave jedna ridici zprava (1 .. 65 519 B)
 //
 // Automat je bez I/O: bajty prijate ze site se predaji do receive(), bajty k odeslani se
@@ -40,7 +40,7 @@
 namespace ithaca::ap::secure {
 
 // Strana zarizeni. Loguje udalosti relay_handshake_started / _completed / _failed (kanal
-// apssh.secure), je-li zadan logger.
+// ap.secure), je-li zadan logger.
 class RelayChannelClient {
 public:
     struct Config {

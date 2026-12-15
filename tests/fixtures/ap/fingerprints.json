@@ -1,5 +1,5 @@
 {
-  "description": "Otisky klicu SHA-256(role || 0x00 || klic) a parovaci kod SHA-256(\"apssh-pair/1\" || 0x00 || signing_key || user_public_key). ap-protocol.md, kap. 2.",
+  "description": "Otisky klicu SHA-256(role || 0x00 || klic) a parovaci kod SHA-256(\"ap-pair/1\" || 0x00 || signing_key || user_public_key). ap-protocol.md, kap. 2.",
   "fields": {
     "role": "predpona druhu klice (ASCII)",
     "key": "verejny klic: P-256 nekomprimovany SEC1 (65 B), X25519 surovy (32 B)",
@@ -12,7 +12,7 @@
   "fingerprints": [
     {
       "name": "device PC-pracovna",
-      "role": "apssh-device/1",
+      "role": "ap-device/1",
       "key": "04e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
       "hash_input": "61707373682d6465766963652f310004e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
       "fingerprint": "206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c",
@@ -21,7 +21,7 @@
     },
     {
       "name": "device MacBook",
-      "role": "apssh-device/1",
+      "role": "ap-device/1",
       "key": "042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b09245342",
       "hash_input": "61707373682d6465766963652f3100042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b09245342",
       "fingerprint": "8ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a03",
@@ -30,7 +30,7 @@
     },
     {
       "name": "user (kod bezpecnosti)",
-      "role": "apssh-user/1",
+      "role": "ap-user/1",
       "key": "04ac35d7745b0008335ad4b8dcb01b5b44bf093e6729ce891eb6a1767bc349ce7755e21cbd8d42ed3458f287969f823cf2d262f4cc5ffc5bb14bd313cc5b104690",
       "hash_input": "61707373682d757365722f310004ac35d7745b0008335ad4b8dcb01b5b44bf093e6729ce891eb6a1767bc349ce7755e21cbd8d42ed3458f287969f823cf2d262f4cc5ffc5bb14bd313cc5b104690",
       "fingerprint": "a471de12d214a2fd2ff3d80239f15f07c169241ecabe7e808e2d0497fa4e37ad",
@@ -39,7 +39,7 @@
     },
     {
       "name": "service",
-      "role": "apssh-service/1",
+      "role": "ap-service/1",
       "key": "7c7f6821c71da3afce68cbb0378c0c0762a91c5edf9ae43603a095303b1eef39",
       "hash_input": "61707373682d736572766963652f31007c7f6821c71da3afce68cbb0378c0c0762a91c5edf9ae43603a095303b1eef39",
       "fingerprint": "6110c610b7fa79809e9d5a0b1eef378bb755168313c94590bd5c7626842c12b1",
@@ -49,7 +49,7 @@
   ],
   "same_key_other_role": {
     "name": "klic PC-pracovna jako uzivatelsky",
-    "role": "apssh-user/1",
+    "role": "ap-user/1",
     "key": "04e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
     "hash_input": "61707373682d757365722f310004e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
     "fingerprint": "45d9b64f5d99773de378cbabf48c4e28fb951f82722e010e09b1572cac24b4fb",

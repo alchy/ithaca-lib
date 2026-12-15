@@ -311,7 +311,7 @@ Found fromSystem(const std::string& host, uint16_t port) {
     WINHTTP_CURRENT_USER_IE_PROXY_CONFIG config{};
     const bool have = WinHttpGetIEProxyConfigForCurrentUser(&config) != FALSE;
     const std::wstring url = L"https://" + widen(host.find(':') != std::string::npos ? "[" + host + "]" : host) + L":" + std::to_wstring(port) + L"/";
-    HINTERNET session = WinHttpOpen(L"apssh", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET session = WinHttpOpen(L"ap", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     bool decided = false;
     if (session != nullptr) {
         WinHttpSetTimeouts(session, 3000, 3000, 3000, 3000);

@@ -263,7 +263,7 @@ struct World {
                                              : (role == "server" ? control::DeviceRole::Server : control::DeviceRole::Both);
         device->info.os_account = info.at("os_account").get<std::string>();
         device->info.os_version = info.at("os_version").get<std::string>();
-        device->info.apssh_version = info.at("apssh_version").get<std::string>();
+        device->info.ap_version = info.at("ap_version").get<std::string>();
         device->device_id = hexArray<32>(described.at("device_id"));
         return device;
     }

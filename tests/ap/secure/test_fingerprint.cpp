@@ -22,9 +22,9 @@ namespace {
 
 Result<Fingerprint> fingerprintFor(const io::Json& item) {
     const std::string role = item.at("role").get<std::string>();
-    if (role == "apssh-device/1") return deviceIdOf(hexArray<65>(item.at("key")));
-    if (role == "apssh-user/1") return userKeyFingerprint(hexArray<65>(item.at("key")));
-    REQUIRE(role == "apssh-service/1");
+    if (role == "ap-device/1") return deviceIdOf(hexArray<65>(item.at("key")));
+    if (role == "ap-user/1") return userKeyFingerprint(hexArray<65>(item.at("key")));
+    REQUIRE(role == "ap-service/1");
     return serviceKeyFingerprint(hexArray<32>(item.at("key")));
 }
 
@@ -70,8 +70,8 @@ TEST_CASE("zlate vektory handshake-signatures.json: podepisovane bajty, podpis a
         const std::string role_name = item.at("role").get<std::string>();
         CAPTURE(context);
         CAPTURE(role_name);
-        const Envelope envelope = context == "apssh/1 relay" ? Envelope::Relay : Envelope::EndToEnd;
-        REQUIRE((envelope == Envelope::Relay || context == "apssh/1 e2e"));
+        const Envelope envelope = context == "ap/1 relay" ? Envelope::Relay : Envelope::EndToEnd;
+        REQUIRE((envelope == Envelope::Relay || context == "ap/1 e2e"));
         const HandshakeRole role = role_name == "init" ? HandshakeRole::Initiator : HandshakeRole::Responder;
         CHECK(std::string(handshakeRoleName(role)) == role_name);
 

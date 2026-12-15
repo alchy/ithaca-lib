@@ -10,7 +10,7 @@ Událost je běžný záznam `ithaca::log::Logger` (`LogEntry`):
 
 | Část záznamu | Hodnota |
 |---|---|
-| kanál (`topic`) | z katalogu: `apssh.transport`, `apssh.secure`, `apssh.session`, `apssh.identity`, `apssh.service`; relay `apssh.relay` (provozní log) a `apssh.audit` (auditní stopa) |
+| kanál (`topic`) | z katalogu: `ap.transport`, `ap.secure`, `ap.session`, `ap.identity`, `ap.service`; relay `ap.relay` (provozní log) a `ap.audit` (auditní stopa) |
 | úroveň (`sev`) | z katalogu: `DEBUG`, `INFO`, `WARNING`, `ERROR` (`FATAL` se nepoužívá) |
 | zpráva (`message`) | kompaktní JSON objekt `{"event":"<jméno>",<pole v pořadí z katalogu>}` |
 | čas (`timestamp_us`) | přidává logger; do zprávy nepatří |
@@ -73,7 +73,7 @@ Relay si připojí odběratele a z každého záznamu složí jeden řádek JSON
   písmeny (`debug`, `info`, `warning`, `error`); `component` = kanál.
 - Za tyto tři klíče se vloží zpráva tak, jak je (od `"event"` dál) – nic se nekóduje znovu.
   Řádek končí `LF`.
-- Kanál `apssh.audit` jde do auditní stopy realmu a nikam jinam; `apssh.relay` do provozního logu.
+- Kanál `ap.audit` jde do auditní stopy realmu a nikam jinam; `ap.relay` do provozního logu.
   Jméno auditní události (`connect`, `register`, …) je v klíči `event`.
 
 ## 5. Katalog
@@ -89,15 +89,15 @@ Klient. `attempt` počítá pokusy od posledního úspěšného spojení (od 1).
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `control_connecting` | INFO | `apssh.transport` | `relay` text, `attempt` integer | začíná pokus o řídicí spojení (`relay` = `host:port`) |
-| `control_connected` | INFO | `apssh.transport` | `relay` text, `attempt` integer, `proxy` text | WebSocket řídicího spojení je otevřený (`proxy` = `host:port` použité proxy, `none` = napřímo) |
-| `control_connect_failed` | WARNING | `apssh.transport` | `relay` text, `attempt` integer, `reason` výčet connect_failure | pokus o řídicí spojení selhal |
-| `control_retry_scheduled` | INFO | `apssh.transport` | `attempt` integer, `delay_seconds` integer | naplánován další pokus; `delay_seconds` je základ 1, 2, 4 … 30 bez náhodné odchylky |
-| `control_disconnected` | WARNING | `apssh.transport` | `relay` text, `reason` výčet close_reason | řídicí spojení skončilo |
-| `leg_connecting` | INFO | `apssh.transport` | `session_id` id16, `leg_node` text | otevírá se datová noha |
-| `leg_connected` | INFO | `apssh.transport` | `session_id` id16, `leg_node` text | noha je otevřená a `session_token` odeslán |
-| `leg_connect_failed` | WARNING | `apssh.transport` | `session_id` id16, `leg_node` text, `reason` výčet connect_failure | nohu se nepodařilo otevřít |
-| `leg_closed` | INFO | `apssh.transport` | `session_id` id16, `reason` výčet close_reason | noha skončila |
+| `control_connecting` | INFO | `ap.transport` | `relay` text, `attempt` integer | začíná pokus o řídicí spojení (`relay` = `host:port`) |
+| `control_connected` | INFO | `ap.transport` | `relay` text, `attempt` integer, `proxy` text | WebSocket řídicího spojení je otevřený (`proxy` = `host:port` použité proxy, `none` = napřímo) |
+| `control_connect_failed` | WARNING | `ap.transport` | `relay` text, `attempt` integer, `reason` výčet connect_failure | pokus o řídicí spojení selhal |
+| `control_retry_scheduled` | INFO | `ap.transport` | `attempt` integer, `delay_seconds` integer | naplánován další pokus; `delay_seconds` je základ 1, 2, 4 … 30 bez náhodné odchylky |
+| `control_disconnected` | WARNING | `ap.transport` | `relay` text, `reason` výčet close_reason | řídicí spojení skončilo |
+| `leg_connecting` | INFO | `ap.transport` | `session_id` id16, `leg_node` text | otevírá se datová noha |
+| `leg_connected` | INFO | `ap.transport` | `session_id` id16, `leg_node` text | noha je otevřená a `session_token` odeslán |
+| `leg_connect_failed` | WARNING | `ap.transport` | `session_id` id16, `leg_node` text, `reason` výčet connect_failure | nohu se nepodařilo otevřít |
+| `leg_closed` | INFO | `ap.transport` | `session_id` id16, `reason` výčet close_reason | noha skončila |
 
 ### Obaly (L2)
 
@@ -105,13 +105,13 @@ Klient. `role` je role v handshaku ap obalu (`init` = volající).
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `relay_handshake_started` | INFO | `apssh.secure` | `service_key_fingerprint` fingerprint | odeslána první zpráva obalu relay |
-| `relay_handshake_completed` | INFO | `apssh.secure` | `service_key_fingerprint` fingerprint, `device_id` id32 | obal relay stojí, ověřovací rámec odeslán |
-| `relay_handshake_failed` | ERROR | `apssh.secure` | `service_key_fingerprint` fingerprint, `reason` výčet handshake_failure | obal relay selhal |
-| `e2e_handshake_started` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32 | začíná handshake ap obalu (`peer_device_id` = očekávaný protějšek) |
-| `e2e_handshake_completed` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `protocol_version` integer | protějšek je ověřený (podpis, id, verze, seznam zařízení) |
-| `e2e_handshake_failed` | WARNING | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet handshake_failure | ap obal selhal, spojení se zavírá bez odpovědi |
-| `e2e_closed` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet close_reason, `clean` boolean | ověřený ap obal skončil; `clean` = řádné zavření zavíracím rámcem (`local` = poslala ho tato strana, `peer` = protějšek), jinak utnutí nebo chyba (`peer` / `network` / `protocol_error` = konec transportu bez zavíracího rámce, `decrypt_failed`) |
+| `relay_handshake_started` | INFO | `ap.secure` | `service_key_fingerprint` fingerprint | odeslána první zpráva obalu relay |
+| `relay_handshake_completed` | INFO | `ap.secure` | `service_key_fingerprint` fingerprint, `device_id` id32 | obal relay stojí, ověřovací rámec odeslán |
+| `relay_handshake_failed` | ERROR | `ap.secure` | `service_key_fingerprint` fingerprint, `reason` výčet handshake_failure | obal relay selhal |
+| `e2e_handshake_started` | INFO | `ap.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32 | začíná handshake ap obalu (`peer_device_id` = očekávaný protějšek) |
+| `e2e_handshake_completed` | INFO | `ap.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `protocol_version` integer | protějšek je ověřený (podpis, id, verze, seznam zařízení) |
+| `e2e_handshake_failed` | WARNING | `ap.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet handshake_failure | ap obal selhal, spojení se zavírá bez odpovědi |
+| `e2e_closed` | INFO | `ap.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet close_reason, `clean` boolean | ověřený ap obal skončil; `clean` = řádné zavření zavíracím rámcem (`local` = poslala ho tato strana, `peer` = protějšek), jinak utnutí nebo chyba (`peer` / `network` / `protocol_error` = konec transportu bez zavíracího rámce, `decrypt_failed`) |
 
 ### Identita a seznam zařízení (L4)
 
@@ -119,14 +119,14 @@ Klient. `list_hash` = SHA-256 nad `list_bytes`; neznámá hodnota je `0` nebo `"
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `device_identity_created` | INFO | `apssh.identity` | `device_id` id32, `device_class` výčet device_class | po instalaci vznikla identita zařízení |
-| `user_key_created` | INFO | `apssh.identity` | `user_key_fingerprint` fingerprint | vznikl uživatelský klíč (registrace) |
-| `user_key_stored` | INFO | `apssh.identity` | `user_key_fingerprint` fingerprint | uživatelský klíč je zamčený dohodovým klíčem čipu a uložený (`apssh.user_key.wrapped`) |
-| `device_list_signed` | INFO | `apssh.identity` | `version` integer, `list_hash` fingerprint, `device_count` integer | zařízení podepsalo novou verzi seznamu |
-| `device_list_accepted` | INFO | `apssh.identity` | `source` výčet list_source, `version` integer, `list_hash` fingerprint, `device_count` integer | přijat a uložen novější seznam |
-| `device_list_unchanged` | DEBUG | `apssh.identity` | `source` výčet list_source, `version` integer, `list_hash` fingerprint | přišel seznam shodný s uloženým |
-| `device_list_rejected` | WARNING | `apssh.identity` | `source` výčet list_source, `version` integer, `list_hash` fingerprint, `reason` výčet list_rejection | seznam odmítnut; nic se nemění |
-| `device_list_state_exchanged` | INFO | `apssh.identity` | `session_id` id16, `own_version` integer, `peer_version` integer, `action` výčet list_action | výměna stavu seznamu uvnitř ap obalu |
+| `device_identity_created` | INFO | `ap.identity` | `device_id` id32, `device_class` výčet device_class | po instalaci vznikla identita zařízení |
+| `user_key_created` | INFO | `ap.identity` | `user_key_fingerprint` fingerprint | vznikl uživatelský klíč (registrace) |
+| `user_key_stored` | INFO | `ap.identity` | `user_key_fingerprint` fingerprint | uživatelský klíč je zamčený dohodovým klíčem čipu a uložený (`ap.user_key.wrapped`) |
+| `device_list_signed` | INFO | `ap.identity` | `version` integer, `list_hash` fingerprint, `device_count` integer | zařízení podepsalo novou verzi seznamu |
+| `device_list_accepted` | INFO | `ap.identity` | `source` výčet list_source, `version` integer, `list_hash` fingerprint, `device_count` integer | přijat a uložen novější seznam |
+| `device_list_unchanged` | DEBUG | `ap.identity` | `source` výčet list_source, `version` integer, `list_hash` fingerprint | přišel seznam shodný s uloženým |
+| `device_list_rejected` | WARNING | `ap.identity` | `source` výčet list_source, `version` integer, `list_hash` fingerprint, `reason` výčet list_rejection | seznam odmítnut; nic se nemění |
+| `device_list_state_exchanged` | INFO | `ap.identity` | `session_id` id16, `own_version` integer, `peer_version` integer, `action` výčet list_action | výměna stavu seznamu uvnitř ap obalu |
 
 ### Řídicí zprávy: hello (L5)
 
@@ -134,11 +134,11 @@ Klient.
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `hello_completed` | INFO | `apssh.service` | `realm` text, `device_state` výčet device_state, `user_id` text, `protocol_version` integer, `pending_kind` výčet pending_kind, `pending_state` výčet pending_state | relay odpověděl na `hello` |
-| `hello_failed` | ERROR | `apssh.service` | `realm` text, `error_code` výčet error_code | `hello` skončilo chybou |
-| `registration_lost` | WARNING | `apssh.service` | `realm` text, `user_id` text | zařízení je místně registrované, ale relay hlásí `unregistered` (účet byl založen znovu) |
-| `control_message_rejected` | WARNING | `apssh.service` | `reason` výčet message_rejection | přijatá řídicí zpráva je chybná; spojení se zavírá |
-| `devices_status_received` | DEBUG | `apssh.service` | `device_count` integer, `online_count` integer | přišel `devices_status` |
+| `hello_completed` | INFO | `ap.service` | `realm` text, `device_state` výčet device_state, `user_id` text, `protocol_version` integer, `pending_kind` výčet pending_kind, `pending_state` výčet pending_state | relay odpověděl na `hello` |
+| `hello_failed` | ERROR | `ap.service` | `realm` text, `error_code` výčet error_code | `hello` skončilo chybou |
+| `registration_lost` | WARNING | `ap.service` | `realm` text, `user_id` text | zařízení je místně registrované, ale relay hlásí `unregistered` (účet byl založen znovu) |
+| `control_message_rejected` | WARNING | `ap.service` | `reason` výčet message_rejection | přijatá řídicí zpráva je chybná; spojení se zavírá |
+| `devices_status_received` | DEBUG | `ap.service` | `device_count` integer, `online_count` integer | přišel `devices_status` |
 
 ### Registrace (R1, včetně resetu účtu)
 
@@ -146,15 +146,15 @@ Klient. Reset účtu klient od registrace nerozliší; pozná ho jen relay (audi
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `registration_started` | INFO | `apssh.service` | `realm` text, `email_hint` text | odesláno `register` |
-| `registration_created` | INFO | `apssh.service` | `registration_id` id16, `expires_at` seconds | relay registraci založil a poslal e-mail |
-| `registration_email_confirmed` | INFO | `apssh.service` | `registration_id` id16, `expires_at` seconds | e-mail potvrzen na stránce; běží 5 minut na kód |
-| `registration_code_submitted` | INFO | `apssh.service` | `registration_id` id16 | odesláno `register_confirm` |
-| `registration_code_accepted` | INFO | `apssh.service` | `registration_id` id16, `user_id` text | kód z telefonu přijat |
-| `registration_completed` | INFO | `apssh.service` | `registration_id` id16, `user_id` text, `user_key_fingerprint` fingerprint, `device_list_version` integer | `account_init` přijat, účet je aktivní |
-| `registration_failed` | WARNING | `apssh.service` | `registration_id` id16, `step` výčet registration_step, `error_code` výčet error_code, `retry_after` integer | krok registrace skončil chybou (`registration_id` u kroku `register` prázdné; `retry_after` 0, když ho chyba nenese) |
-| `registration_expired` | WARNING | `apssh.service` | `registration_id` id16 | přišlo `register_expired` |
-| `registration_cancelled` | INFO | `apssh.service` | `registration_id` id16 | uživatel registraci zrušil |
+| `registration_started` | INFO | `ap.service` | `realm` text, `email_hint` text | odesláno `register` |
+| `registration_created` | INFO | `ap.service` | `registration_id` id16, `expires_at` seconds | relay registraci založil a poslal e-mail |
+| `registration_email_confirmed` | INFO | `ap.service` | `registration_id` id16, `expires_at` seconds | e-mail potvrzen na stránce; běží 5 minut na kód |
+| `registration_code_submitted` | INFO | `ap.service` | `registration_id` id16 | odesláno `register_confirm` |
+| `registration_code_accepted` | INFO | `ap.service` | `registration_id` id16, `user_id` text | kód z telefonu přijat |
+| `registration_completed` | INFO | `ap.service` | `registration_id` id16, `user_id` text, `user_key_fingerprint` fingerprint, `device_list_version` integer | `account_init` přijat, účet je aktivní |
+| `registration_failed` | WARNING | `ap.service` | `registration_id` id16, `step` výčet registration_step, `error_code` výčet error_code, `retry_after` integer | krok registrace skončil chybou (`registration_id` u kroku `register` prázdné; `retry_after` 0, když ho chyba nenese) |
+| `registration_expired` | WARNING | `ap.service` | `registration_id` id16 | přišlo `register_expired` |
+| `registration_cancelled` | INFO | `ap.service` | `registration_id` id16 | uživatel registraci zrušil |
 
 ### Přidání zařízení – nové zařízení (R2)
 
@@ -162,15 +162,15 @@ Klient na novém zařízení.
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `device_add_started` | INFO | `apssh.service` | `realm` text, `email_hint` text | odesláno `device_add_request` |
-| `device_add_created` | INFO | `apssh.service` | `pairing_id` id16, `expires_at` seconds | relay párování založil |
-| `device_add_code_submitted` | INFO | `apssh.service` | `pairing_id` id16 | odesláno `device_add_confirm` |
-| `device_add_code_accepted` | INFO | `apssh.service` | `pairing_id` id16, `user_key_fingerprint` fingerprint | kód z telefonu přijat; z klíče účtu je spočítaný párovací kód |
-| `device_add_confirmed` | INFO | `apssh.service` | `pairing_id` id16, `user_key_fingerprint` fingerprint | uživatel potvrdil párovací kód na tomto zařízení |
-| `device_add_result_received` | INFO | `apssh.service` | `pairing_id` id16, `outcome` výčet device_add_outcome | přišlo `device_add_result` |
-| `device_add_completed` | INFO | `apssh.service` | `pairing_id` id16, `user_id` text, `device_list_version` integer | seznam a uživatelský klíč jsou ověřené a uložené |
-| `device_add_discarded` | ERROR | `apssh.service` | `pairing_id` id16, `reason` výčet device_add_discard | výsledek přidání zahozen (R2) |
-| `device_add_failed` | WARNING | `apssh.service` | `pairing_id` id16, `step` výčet device_add_step, `error_code` výčet error_code, `retry_after` integer | krok přidání skončil chybou (`pairing_id` u kroku `request` prázdné) |
+| `device_add_started` | INFO | `ap.service` | `realm` text, `email_hint` text | odesláno `device_add_request` |
+| `device_add_created` | INFO | `ap.service` | `pairing_id` id16, `expires_at` seconds | relay párování založil |
+| `device_add_code_submitted` | INFO | `ap.service` | `pairing_id` id16 | odesláno `device_add_confirm` |
+| `device_add_code_accepted` | INFO | `ap.service` | `pairing_id` id16, `user_key_fingerprint` fingerprint | kód z telefonu přijat; z klíče účtu je spočítaný párovací kód |
+| `device_add_confirmed` | INFO | `ap.service` | `pairing_id` id16, `user_key_fingerprint` fingerprint | uživatel potvrdil párovací kód na tomto zařízení |
+| `device_add_result_received` | INFO | `ap.service` | `pairing_id` id16, `outcome` výčet device_add_outcome | přišlo `device_add_result` |
+| `device_add_completed` | INFO | `ap.service` | `pairing_id` id16, `user_id` text, `device_list_version` integer | seznam a uživatelský klíč jsou ověřené a uložené |
+| `device_add_discarded` | ERROR | `ap.service` | `pairing_id` id16, `reason` výčet device_add_discard | výsledek přidání zahozen (R2) |
+| `device_add_failed` | WARNING | `ap.service` | `pairing_id` id16, `step` výčet device_add_step, `error_code` výčet error_code, `retry_after` integer | krok přidání skončil chybou (`pairing_id` u kroku `request` prázdné) |
 
 ### Přidání zařízení – schvalující počítač (R2)
 
@@ -178,11 +178,11 @@ Klient na počítači účtu.
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `device_add_pending_received` | INFO | `apssh.service` | `pairing_id` id16, `new_device_id` id32, `device_class` výčet device_class, `client_address` text | přišlo `device_add_pending` |
-| `device_add_approved` | INFO | `apssh.service` | `pairing_id` id16, `new_device_id` id32, `replaced_device_id` id32, `device_list_version` integer | uživatel potvrdil kód; odesláno `device_add_approve` (`replaced_device_id` prázdné, když se nic nenahrazuje) |
-| `device_add_rejected` | WARNING | `apssh.service` | `pairing_id` id16, `new_device_id` id32, `reason` výčet device_add_rejection | odesláno `device_add_reject` |
-| `device_add_approve_failed` | WARNING | `apssh.service` | `pairing_id` id16, `error_code` výčet error_code | relay `device_add_approve` nebo `device_add_reject` odmítl |
-| `device_add_resolved_received` | INFO | `apssh.service` | `pairing_id` id16, `outcome` výčet device_add_outcome, `resolved_by_device_id` id32 | o přidání rozhodl jiný počítač |
+| `device_add_pending_received` | INFO | `ap.service` | `pairing_id` id16, `new_device_id` id32, `device_class` výčet device_class, `client_address` text | přišlo `device_add_pending` |
+| `device_add_approved` | INFO | `ap.service` | `pairing_id` id16, `new_device_id` id32, `replaced_device_id` id32, `device_list_version` integer | uživatel potvrdil kód; odesláno `device_add_approve` (`replaced_device_id` prázdné, když se nic nenahrazuje) |
+| `device_add_rejected` | WARNING | `ap.service` | `pairing_id` id16, `new_device_id` id32, `reason` výčet device_add_rejection | odesláno `device_add_reject` |
+| `device_add_approve_failed` | WARNING | `ap.service` | `pairing_id` id16, `error_code` výčet error_code | relay `device_add_approve` nebo `device_add_reject` odmítl |
+| `device_add_resolved_received` | INFO | `ap.service` | `pairing_id` id16, `outcome` výčet device_add_outcome, `resolved_by_device_id` id32 | o přidání rozhodl jiný počítač |
 
 ### Spojení (R4)
 
@@ -190,11 +190,11 @@ Klient; `connect_*` na volajícím, `incoming_session_*` na cíli.
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `connect_requested` | INFO | `apssh.service` | `target_device_id` id32, `application` text | odesláno `connect` |
-| `connect_accepted` | INFO | `apssh.service` | `session_id` id16, `target_device_id` id32, `leg_node` text | relay vydal token nohy |
-| `connect_failed` | WARNING | `apssh.service` | `target_device_id` id32, `error_code` výčet error_code, `retry_after` integer | `connect` skončilo chybou |
-| `incoming_session_received` | INFO | `apssh.service` | `session_id` id16, `from_device_id` id32, `application` text, `leg_node` text | přišlo `incoming_session` |
-| `incoming_session_refused` | WARNING | `apssh.service` | `session_id` id16, `from_device_id` id32, `reason` výčet session_refusal | cíl nohu neotevře |
+| `connect_requested` | INFO | `ap.service` | `target_device_id` id32, `application` text | odesláno `connect` |
+| `connect_accepted` | INFO | `ap.service` | `session_id` id16, `target_device_id` id32, `leg_node` text | relay vydal token nohy |
+| `connect_failed` | WARNING | `ap.service` | `target_device_id` id32, `error_code` výčet error_code, `retry_after` integer | `connect` skončilo chybou |
+| `incoming_session_received` | INFO | `ap.service` | `session_id` id16, `from_device_id` id32, `application` text, `leg_node` text | přišlo `incoming_session` |
+| `incoming_session_refused` | WARNING | `ap.service` | `session_id` id16, `from_device_id` id32, `reason` výčet session_refusal | cíl nohu neotevře |
 
 ### SSH, přihlášení a kanály (L3)
 
@@ -202,18 +202,18 @@ Klient. `channel` je číslo kanálu SSH na této straně. Příkaz ani jeho vý
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `ssh_started` | INFO | `apssh.session` | `session_id` id16, `role` výčet ssh_role | uvnitř ap obalu začíná SSH |
-| `ssh_authentication_requested` | INFO | `apssh.session` | `session_id` id16, `peer_device_id` id32, `request` výčet ssh_request | cíl rozhodl, co chce: `none` (zařízení má povolení) nebo heslo účtu OS |
-| `ssh_authenticated` | INFO | `apssh.session` | `session_id` id16, `peer_device_id` id32, `method` výčet ssh_method | přihlášení uspělo heslem (`password`) nebo povolením (`grant`) |
-| `ssh_authentication_failed` | WARNING | `apssh.session` | `session_id` id16, `peer_device_id` id32, `reason` výčet ssh_failure, `attempts_left` integer | přihlášení selhalo |
-| `access_granted` | INFO | `apssh.session` | `peer_device_id` id32 | cíl zapsal povolení pro volající zařízení |
-| `access_ended` | INFO | `apssh.session` | `peer_device_id` id32, `reason` výčet access_end | povolení skončilo (`access-end@ap` nebo odvolání na cíli) |
-| `access_blocked` | WARNING | `apssh.session` | `peer_device_id` id32, `blocked_until` seconds | tři špatná hesla – blokace 15 minut |
-| `channel_opened` | INFO | `apssh.session` | `session_id` id16, `channel` integer, `channel_type` text | otevřen kanál |
-| `exec_started` | INFO | `apssh.session` | `session_id` id16, `channel` integer | na kanálu spuštěn příkaz |
-| `exec_finished` | INFO | `apssh.session` | `session_id` id16, `channel` integer, `exit_status` integer | příkaz skončil |
-| `channel_closed` | INFO | `apssh.session` | `session_id` id16, `channel` integer | kanál zavřen |
-| `session_closed` | INFO | `apssh.session` | `session_id` id16, `reason` výčet close_reason | spojení skončilo |
+| `ssh_started` | INFO | `ap.session` | `session_id` id16, `role` výčet ssh_role | uvnitř ap obalu začíná SSH |
+| `ssh_authentication_requested` | INFO | `ap.session` | `session_id` id16, `peer_device_id` id32, `request` výčet ssh_request | cíl rozhodl, co chce: `none` (zařízení má povolení) nebo heslo účtu OS |
+| `ssh_authenticated` | INFO | `ap.session` | `session_id` id16, `peer_device_id` id32, `method` výčet ssh_method | přihlášení uspělo heslem (`password`) nebo povolením (`grant`) |
+| `ssh_authentication_failed` | WARNING | `ap.session` | `session_id` id16, `peer_device_id` id32, `reason` výčet ssh_failure, `attempts_left` integer | přihlášení selhalo |
+| `access_granted` | INFO | `ap.session` | `peer_device_id` id32 | cíl zapsal povolení pro volající zařízení |
+| `access_ended` | INFO | `ap.session` | `peer_device_id` id32, `reason` výčet access_end | povolení skončilo (`access-end@ap` nebo odvolání na cíli) |
+| `access_blocked` | WARNING | `ap.session` | `peer_device_id` id32, `blocked_until` seconds | tři špatná hesla – blokace 15 minut |
+| `channel_opened` | INFO | `ap.session` | `session_id` id16, `channel` integer, `channel_type` text | otevřen kanál |
+| `exec_started` | INFO | `ap.session` | `session_id` id16, `channel` integer | na kanálu spuštěn příkaz |
+| `exec_finished` | INFO | `ap.session` | `session_id` id16, `channel` integer, `exit_status` integer | příkaz skončil |
+| `channel_closed` | INFO | `ap.session` | `session_id` id16, `channel` integer | kanál zavřen |
+| `session_closed` | INFO | `ap.session` | `session_id` id16, `reason` výčet close_reason | spojení skončilo |
 
 ### Relay – provozní log
 
@@ -221,14 +221,14 @@ Jen to, co nastane dřív, než je znám realm (část S).
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `relay_started` | INFO | `apssh.relay` | `node` text, `relay_version` text | uzel běží |
-| `compat_requested` | INFO | `apssh.relay` | `node` text, `client_address` text, `client_version` text, `compatible` boolean | dotaz `compat` |
-| `realms_requested` | INFO | `apssh.relay` | `node` text, `client_address` text | dotaz `realms` |
-| `request_throttled` | WARNING | `apssh.relay` | `node` text, `client_address` text, `limit` výčet throttle_limit | zasáhl limit dřív, než je znám realm (`compat`, `realms`); je-li realm znám, jde omezení do auditu (pole `limit` událostí `register` a `device_add`) |
-| `proxy_header_rejected` | ERROR | `apssh.relay` | `node` text | požadavek bez platné hlavičky `X-Apssh-Proxy` |
-| `relay_handshake_rejected` | WARNING | `apssh.relay` | `node` text, `client_address` text, `reason` výčet handshake_failure | handshake obalu relay selhal |
-| `hello_rejected` | WARNING | `apssh.relay` | `node` text, `client_address` text, `device_id` id32, `error_code` výčet error_code | `hello` odmítnuto dřív, než je znám realm |
-| `leg_rejected` | WARNING | `apssh.relay` | `node` text, `client_address` text, `reason` výčet close_reason | datová noha odmítnuta (`token_invalid`, `pair_timeout`) |
+| `relay_started` | INFO | `ap.relay` | `node` text, `relay_version` text | uzel běží |
+| `compat_requested` | INFO | `ap.relay` | `node` text, `client_address` text, `client_version` text, `compatible` boolean | dotaz `compat` |
+| `realms_requested` | INFO | `ap.relay` | `node` text, `client_address` text | dotaz `realms` |
+| `request_throttled` | WARNING | `ap.relay` | `node` text, `client_address` text, `limit` výčet throttle_limit | zasáhl limit dřív, než je znám realm (`compat`, `realms`); je-li realm znám, jde omezení do auditu (pole `limit` událostí `register` a `device_add`) |
+| `proxy_header_rejected` | ERROR | `ap.relay` | `node` text | požadavek bez platné tajné hlavičky od proxy (nginx) |
+| `relay_handshake_rejected` | WARNING | `ap.relay` | `node` text, `client_address` text, `reason` výčet handshake_failure | handshake obalu relay selhal |
+| `hello_rejected` | WARNING | `ap.relay` | `node` text, `client_address` text, `device_id` id32, `error_code` výčet error_code | `hello` odmítnuto dřív, než je znám realm |
+| `leg_rejected` | WARNING | `ap.relay` | `node` text, `client_address` text, `reason` výčet close_reason | datová noha odmítnuta (`token_invalid`, `pair_timeout`) |
 
 ### Relay – auditní stopa realmu
 
@@ -236,22 +236,22 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `connect` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `device_state` výčet device_state, `apssh_version` text, `os_version` text | `hello` vyřízeno |
-| `disconnect` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `reason` výčet close_reason | řídicí spojení skončilo |
-| `register` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16, `step` výčet audit_register_step, `email_hint` text, `limit` výčet audit_limit | krok registrace |
-| `account_created` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16 | účet je aktivní (nový) |
-| `account_reset` | WARNING | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16 | účet založen znovu pod stejným e-mailem; starý registr smazán |
-| `device_add` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `step` výčet audit_device_add_step, `email_hint` text, `limit` výčet audit_limit | krok přidání zařízení |
-| `device_added` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `new_device_id` id32, `replaced_device_id` id32, `device_list_version` integer | zařízení přidáno do účtu |
-| `device_list_stored` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint | relay převzal novější seznam |
-| `device_list_refused` | WARNING | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint, `reason` výčet list_rejection | relay seznam odmítl |
-| `session_open` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `session_id` id16, `target_device_id` id32, `application` text | `connect` vyřízeno |
-| `session_close` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `session_id` id16, `reason` výčet close_reason, `bytes_to_target` integer, `bytes_to_caller` integer | datové nohy skončily; `bytes_to_target` a `bytes_to_caller` jsou bajty přenesené datovou nohou k cíli a k volajícímu; `reason` je i `pair_timeout` (druhá noha nepřišla do 30 s) |
-| `email_failed` | WARNING | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `email_kind` výčet email_kind, `email_hint` text | e-mail se nepodařilo odeslat (u registrace dostane zařízení `unavailable` s `retry_after`) |
-| `admin_created` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | účet správce založen z příkazové řádky relay |
-| `admin_login` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | přihlášení správce do konzole |
-| `admin_logout` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | odhlášení správce |
-| `write` | INFO | `apssh.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `target_realm` text, `setting` výčet write_setting, `value` text | změna nastavení realmu správcem: `target_realm` = měněný realm, `setting` = položka, `value` = nová hodnota |
+| `connect` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `device_state` výčet device_state, `ap_version` text, `os_version` text | `hello` vyřízeno |
+| `disconnect` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `reason` výčet close_reason | řídicí spojení skončilo |
+| `register` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16, `step` výčet audit_register_step, `email_hint` text, `limit` výčet audit_limit | krok registrace |
+| `account_created` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16 | účet je aktivní (nový) |
+| `account_reset` | WARNING | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `registration_id` id16 | účet založen znovu pod stejným e-mailem; starý registr smazán |
+| `device_add` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `step` výčet audit_device_add_step, `email_hint` text, `limit` výčet audit_limit | krok přidání zařízení |
+| `device_added` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `pairing_id` id16, `new_device_id` id32, `replaced_device_id` id32, `device_list_version` integer | zařízení přidáno do účtu |
+| `device_list_stored` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint | relay převzal novější seznam |
+| `device_list_refused` | WARNING | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `version` integer, `list_hash` fingerprint, `reason` výčet list_rejection | relay seznam odmítl |
+| `session_open` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `session_id` id16, `target_device_id` id32, `application` text | `connect` vyřízeno |
+| `session_close` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `session_id` id16, `reason` výčet close_reason, `bytes_to_target` integer, `bytes_to_caller` integer | datové nohy skončily; `bytes_to_target` a `bytes_to_caller` jsou bajty přenesené datovou nohou k cíli a k volajícímu; `reason` je i `pair_timeout` (druhá noha nepřišla do 30 s) |
+| `email_failed` | WARNING | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `email_kind` výčet email_kind, `email_hint` text | e-mail se nepodařilo odeslat (u registrace dostane zařízení `unavailable` s `retry_after`) |
+| `admin_created` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | účet správce založen z příkazové řádky relay |
+| `admin_login` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | přihlášení správce do konzole |
+| `admin_logout` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome | odhlášení správce |
+| `write` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `target_realm` text, `setting` výčet write_setting, `value` text | změna nastavení realmu správcem: `target_realm` = měněný realm, `setting` = položka, `value` = nová hodnota |
 
 ### Výčty
 

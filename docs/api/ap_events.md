@@ -72,8 +72,8 @@ Hodnoty polí se předávají **v pořadí katalogu** jako `Field`:
 | `id16`, `id32`, `fingerprint` | `Field::bytes(...)` – 16 / 32 / 32 bajtů | hex velkými písmeny; prázdné bajty = neznámé → `""` |
 | `enum:<jméno>` | `Field::text(...)` | jen hodnota z výčtu katalogu, jinak chyba |
 
-Kanály: `apssh.transport`, `apssh.secure`, `apssh.session`, `apssh.identity`, `apssh.service`,
-`apssh.relay`, `apssh.audit`. Nejdelší možná zpráva má `kEventMessageMaxBytes` = 2 554 bajtů –
+Kanály: `ap.transport`, `ap.secure`, `ap.session`, `ap.identity`, `ap.service`,
+`ap.relay`, `ap.audit`. Nejdelší možná zpráva má `kEventMessageMaxBytes` = 2 554 bajtů –
 proto zápis nesmí jít přes `Logger::log()` (ořez na 255 bajtů) a `ithaca::log` dostal cestu bez
 ořezu.
 
@@ -101,7 +101,7 @@ ithaca::log::Logger logger;
 const ithaca::Status status = events::writeEvent(
     logger, events::EventId::ControlConnecting,
     {events::Field::text("relay.example.com:443"), events::Field::integer(1)});
-// kanál apssh.transport, úroveň INFO, zpráva:
+// kanál ap.transport, úroveň INFO, zpráva:
 // {"event":"control_connecting","relay":"relay.example.com:443","attempt":1}
 
 const std::string hint = events::emailHint("tomas@example.com");   // "t***@example.com"

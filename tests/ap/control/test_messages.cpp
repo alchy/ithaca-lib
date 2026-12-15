@@ -134,9 +134,9 @@ TEST_CASE("ap_control messages: the encoder refuses values outside the schema") 
     Request request;
     request.request_id = 1;
     SUBCASE("e-mail with a capital letter") {
-        request.body = Register{"Tomas@firma.cz", "PC-pracovna", DeviceClass::Computer, "apssh"};
+        request.body = Register{"Tomas@firma.cz", "PC-pracovna", DeviceClass::Computer, "ap"};
         CHECK_FALSE(encodeRequest(request).ok());
-        request.body = Register{lowercaseEmail("Tomas@firma.cz"), "PC-pracovna", DeviceClass::Computer, "apssh"};
+        request.body = Register{lowercaseEmail("Tomas@firma.cz"), "PC-pracovna", DeviceClass::Computer, "ap"};
         CHECK(encodeRequest(request).ok());
     }
     SUBCASE("totp code") {
@@ -164,7 +164,7 @@ TEST_CASE("ap_control messages: the encoder refuses values outside the schema") 
         CHECK_FALSE(encodeNotification(resolved).ok());
     }
     SUBCASE("text checks") {
-        CHECK(validRealm("apssh"));
+        CHECK(validRealm("ap"));
         CHECK_FALSE(validRealm("Ap"));
         CHECK_FALSE(validRealm(""));
         CHECK(validEmail("tomas@firma.cz"));

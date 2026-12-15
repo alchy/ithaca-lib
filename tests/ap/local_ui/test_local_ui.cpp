@@ -148,16 +148,16 @@ TEST_CASE("local_ui: vyjimka sluzby da 500, ne pad serveru") {
 
 TEST_CASE("local_ui: spoustec prohlizece nese odkaz jen v souboru vlastnika") {
     test_support::TempDir dir{"ap-launcher"};
-    const std::string     path = (dir.path / "apssh.launch.html").string();
+    const std::string     path = (dir.path / "ap.launch.html").string();
     const std::string     url = "http://127.0.0.1:8123/#token=" + std::string(kToken);
     REQUIRE(writeLauncher(path, url).ok());
-    std::ifstream in(dir.path / "apssh.launch.html", std::ios::binary);
+    std::ifstream in(dir.path / "ap.launch.html", std::ios::binary);
     const std::string page((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     in.close();
     CHECK(page.find("http-equiv=\"refresh\" content=\"0;url=" + url + "\"") != std::string::npos);
     CHECK(page.find("no-referrer") != std::string::npos);
 #if !defined(_WIN32)
-    CHECK((std::filesystem::status(dir.path / "apssh.launch.html").permissions() & std::filesystem::perms::all) ==
+    CHECK((std::filesystem::status(dir.path / "ap.launch.html").permissions() & std::filesystem::perms::all) ==
           (std::filesystem::perms::owner_read | std::filesystem::perms::owner_write));
 #endif
     REQUIRE(writeLauncher(path, url).ok());   // znovu: stary soubor se nahradi

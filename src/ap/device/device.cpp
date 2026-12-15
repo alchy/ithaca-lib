@@ -621,7 +621,7 @@ Result<std::unique_ptr<Device>> Device::open(Options options) {
         core->own_logger->setConsole(false);
         core->own_logger->setMinSeverity(severityOf(core->profile->settings().log_level));
         log::AppLogOptions log_options;
-        log_options.app = profile::kAppId;
+        log_options.app = profile::kFilePrefix;
         log_options.log_dir = core->profile->directory();
         log_options.logger = core->own_logger.get();
         log_options.start_rt_flush = false;

@@ -22,8 +22,8 @@ proto běží v klientu, v testech nad pamětí i (později přes C API) v relay
   (`encodeFrame`, `FrameAssembler`, `FrameCipher` s výměnou klíče po 65 536 rámcích), ověřovací
   rámec a jeho kontroly v závazném pořadí (`checkAuthFrame`), rámec stavu seznamu.
 - **Otisky** klíčů, `device_id`, párovací kód a jejich zobrazení (64 hex, 16 skupin po 4).
-- **Podpisy s kontextem**: podpis handshaku (`apssh/1 relay`, `apssh/1 e2e`) a podpis dohodového
-  klíče (`apssh-ka/1`).
+- **Podpisy s kontextem**: podpis handshaku (`ap/1 relay`, `ap/1 e2e`) a podpis dohodového
+  klíče (`ap-ka/1`).
 - **Obalení tajemství** pro jedno zařízení (jednorázový P-256 + ECDH, HKDF-SHA256, AES-256-GCM)
   a obalený uživatelský klíč s **povinnou kontrolou** `user_public_key`.
 
@@ -142,10 +142,10 @@ systému. `QueuedRandomSource` vydává předem vložené bajty – jen pro test
 
 S nastaveným `logger` píší automaty události katalogu ([ap_events.md](ap_events.md)):
 
-| Automat | Události (kanál `apssh.secure`) |
+| Automat | Události (kanál `ap.secure`) |
 |---|---|
 | `RelayChannelClient` | `relay_handshake_started`, `relay_handshake_completed`, `relay_handshake_failed` |
-| `DeviceChannel` | `e2e_handshake_started`, `e2e_handshake_completed`, `e2e_handshake_failed`; `device_list_state_exchanged` (kanál `apssh.identity`) |
+| `DeviceChannel` | `e2e_handshake_started`, `e2e_handshake_completed`, `e2e_handshake_failed`; `device_list_state_exchanged` (kanál `ap.identity`) |
 | `RelayChannelServer` | žádné – relay píše `relay_handshake_rejected` (s uzlem a adresou klienta) sama podle `failure()` |
 
 ## Chyby

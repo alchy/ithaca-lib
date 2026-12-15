@@ -74,7 +74,7 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
    a nezávislým generátorem `tools/ap/` (křížová kontrola, ne implementace). **Tento dokument
    je přehled; při rozporu platí formát.** Změna L5 nesahá na L2. **Názvy polí vždy
    celými slovy, žádné zkratky** (`version`, ne `v`) – platí pro CBOR na
-   drátě, `apssh.device.json`, JSON API i klíče v Redisu.
+   drátě, `ap.device.json`, JSON API i klíče v Redisu.
    Katalog řídicích zpráv a chyb: [`docs/protocols/ap-messages.md`](../protocols/ap-messages.md).
 6. **Aplikace mimo protokol:** most, obrazovka, vstup, schránka, disky jsou platformní komponenty
    `ithaca-lib`, ale **nepatří do `ithaca::ap`**; aplikace (vzdálený přístup, chat) žijí v repu
@@ -116,13 +116,13 @@ závislostech – nepřidává vlastní konfiguraci, JSON ani logger:
 | podprocesy (shell, `exec`) | `process` |
 
 **Konfigurace v JSON (`io::LayeredConfig`):** nastavení klienta i **služby bez obsluhy** je plochý
-JSON (klíč → hodnota, hierarchie tečkou) `apssh.json`; každý klíč jde přepsat proměnnou prostředí
+JSON (klíč → hodnota, hierarchie tečkou) `ap.json`; každý klíč jde přepsat proměnnou prostředí
 `AP_<KLÍČ>` nebo `--klíč=hodnota`. Příklad služby s tunelem:
 
 ```json
 {
   "relay": "relay.example.org",
-  "realm": "apssh",
+  "realm": "ap",
   "role": "client",
   "log.level": "info",
   "tunnel.web.target_device": "PC-doma",
@@ -138,8 +138,8 @@ konfiguraci přes knihovnu (`ap.Config`), ne vlastním kódem.
 **Deterministický log událostí (zákon 9) – nad `ithaca::log`:** všechno, co protokol loguje, je
 **událost z katalogu** `docs/protocols/ap-log-events.md` – žádný volný text.
 
-- Událost jde do `ithaca::log::Logger` jako běžný záznam: **kanál** = komponenta (`apssh.secure`,
-  `apssh.service`, …), **úroveň** z katalogu, **zpráva** = kompaktní JSON objekt `{"event":…,
+- Událost jde do `ithaca::log::Logger` jako běžný záznam: **kanál** = komponenta (`ap.secure`,
+  `ap.service`, …), **úroveň** z katalogu, **zpráva** = kompaktní JSON objekt `{"event":…,
   pole v pořadí z katalogu}`. Jména událostí a polí celými slovy, hodnoty jen z výčtů, čísla, id
   a otisky; chybový kód z katalogu zpráv. Soubor s rotací, černou skříňku a úrovně kanálů dává
   logger – nic se nestaví znovu.
@@ -150,7 +150,7 @@ konfiguraci přes knihovnu (`ap.Config`), ne vlastním kódem.
   souborem. Pořadí událostí je dané pořadím kroků protokolu, ne souběhem vláken (události píše
   jen vlákno služby L6).
 - **Jeden tvar všude:** C++ i Python, klient i relay píšou stejnou zprávu stejným kodérem
-  z knihovny. Python si připojí odběratele (`apssh.log.add_sink`); relay z něj skládá řádky JSON
+  z knihovny. Python si připojí odběratele (`ap.log.add_sink`); relay z něj skládá řádky JSON
   na `stdout` a auditní stopu (část S): `{"time", "level", "component", …pole zprávy}`.
 - Nikdy tajemství, hesla, kódy, tokeny ani klíče; e-mail zkráceně.
 
@@ -165,13 +165,13 @@ aplikace `apssh`** – pravidlo knihovny):
 
 | Windows | macOS | Linux | Co tam je |
 |---|---|---|---|
-| `%LOCALAPPDATA%\.ithaca-config\` | `~/Library/Application Support/.ithaca-config/` | `~/.config/.ithaca-config/` | `apssh.device.json` (profil zařízení), `apssh.json` (konfigurace), `apssh.user_key.wrapped`, `apssh.device_list.cbor`, `apssh.prefs.json` (nastavení okna), `apssh.log` |
+| `%LOCALAPPDATA%\.ithaca-config\` | `~/Library/Application Support/.ithaca-config/` | `~/.config/.ithaca-config/` | `ap.device.json` (profil zařízení), `ap.json` (konfigurace), `ap.user_key.wrapped`, `ap.device_list.cbor`, `apssh.prefs.json` (nastavení okna), `ap.log` |
 
 - **Windows `%LOCALAPPDATA%`, ne `%APPDATA%`** (jediná odchylka od ithaca-legacy): `%APPDATA%`
   (Roaming) se v doménách synchronizuje mezi počítači – identita zařízení musí zůstat na jednom
   stroji. Registrace ani nic jiného nepotřebuje práva správce. `util::config_dir` dnes na Windows vrací
   `%APPDATA%` – dostane volbu „místní, nesynchronizovaná složka“ (malé rozšíření komponenty).
-- **`apssh.device.json` má na všech systémech stejný formát** (plochý JSON jako `state.json`
+- **`ap.device.json` má na všech systémech stejný formát** (plochý JSON jako `state.json`
   v ithaca-legacy): `device_id`, `name`, `device_class`, `signing_key_ref` (podpisový klíč),
   `key_agreement_key_ref` (dohodový klíč), `os_account`, `relay`, `realm` (vybraný v kroku 3),
   `service_key` (veřejný klíč relay z `compat`), `role` (`client` ·
@@ -184,18 +184,18 @@ aplikace `apssh`** – pravidlo knihovny):
   v souboru nikdy není.
 - **`os_account`** = účet OS, pod kterým ap běží; každý uživatel OS na počítači má vlastní
   profil a vlastní identitu zařízení.
-- `apssh.user_key.wrapped` = uživatelský klíč zamčený dohodovým klíčem čipu; `apssh.device_list.cbor` =
+- `ap.user_key.wrapped` = uživatelský klíč zamčený dohodovým klíčem čipu; `ap.device_list.cbor` =
   poslední podepsaný seznam zařízení.
 - **Stav stavby (profil ve verzi formátu 1, [api/ap_profile.md](../api/ap_profile.md)):**
-  `name`, `device_class`, `role`, `relay` a `realm` mění uživatel, proto jsou v `apssh.json`
-  (nastavení), ne v `apssh.device.json`; ten nese `format_version`, identitu, připnutý klíč
+  `name`, `device_class`, `role`, `relay` a `realm` mění uživatel, proto jsou v `ap.json`
+  (nastavení), ne v `ap.device.json`; ten nese `format_version`, identitu, připnutý klíč
   služby (`relay`, `service_key`, `service_key_fingerprint`) a účet. `registration_state` má
   hodnoty `unregistered` · `registered` · `lost` – rozpracovanou registraci a přidání drží relay
   a zařízení je po startu zjistí z `hello`, do profilu se nepíšou. **Dokud není čip**, leží
-  soukromé klíče zařízení v souboru `apssh.device_keys` (jen pro uživatele: `0600` / ACL)
-  a `signing_key_ref` / `key_agreement_key_ref` mají hodnotu `software:apssh.device_keys`.
+  soukromé klíče zařízení v souboru `ap.device_keys` (jen pro uživatele: `0600` / ACL)
+  a `signing_key_ref` / `key_agreement_key_ref` mají hodnotu `software:ap.device_keys`.
   Soubory s klíči, účtem a stavem jsou jen pro uživatele; složku profilu chrání zámek
-  `apssh.lock` (jeden proces). Parametr `config_dir` se ve fasádě jmenuje `directory`
+  `ap.lock` (jeden proces). Parametr `config_dir` se ve fasádě jmenuje `directory`
   (`Device::open`), v Pythonu `profile`, v programu `apssh` `--profile`.
 - **Víc zařízení na jednom stroji (zkoušky):** složku jde přesměrovat tak, jak to knihovna už
   umí – proměnnou `ITHACA_CONFIG_DIR` nebo parametrem `Client.open(config_dir=…)`; každý adresář = samostatné
@@ -289,22 +289,22 @@ a fuzzing); nic jiného.
 
 - **Obal relay** – kdo smí na službu: handshake s identitou zařízení (vůči `apssh-relay`).
   **Konstrukce: Noise NK + podpis čipem.** (1) Zařízení zná
-  veřejný klíč relay (X25519) z `compat` (krok 2), uložený v `apssh.device.json`. (2) Handshake Noise NK:
+  veřejný klíč relay (X25519) z `compat` (krok 2), uložený v `ap.device.json`. (2) Handshake Noise NK:
   zařízení jen s jednorázovým klíčem (čip X25519 neumí), relay se prokáže svým klíčem. (3) Uvnitř
   zařízení pošle veřejný klíč a **podpis hashe handshaku klíčem v čipu** (ECDSA P-256); relay
   ověří → ví, které zařízení to je. Obal relay je jen brána (zásada E), důvěru mezi zařízeními
   nenese. Sada: `Noise_NK_25519_ChaChaPoly_SHA256`.
-- **ap obal** – šifra od konce ke konci mezi dvěma zařízeními; prolog `apssh/1` + id zařízení;
+- **ap obal** – šifra od konce ke konci mezi dvěma zařízeními; prolog `ap/1` + id zařízení;
   neznámá / odvolaná identita (rozhodne L4) → zavřít bez odpovědi.
   **Konstrukce: Noise NN + podpisy čipem na obou stranách.**
   (1) Handshake Noise NN – obě strany jen s jednorázovými klíči (čip X25519 neumí). (2) Každá
   strana pošle veřejný klíč a **podpis hashe handshaku klíčem v čipu** (ECDSA P-256). (3) Každá
   ověří, že klíč protějšku je v **seznamu zařízení podepsaném uživatelským klíčem** (L4) – tady
-  vzniká důvěra, relay ji nepodvrhne. (4) Prolog `apssh/1` + obě id zařízení. Stejný kód jako
+  vzniká důvěra, relay ji nepodvrhne. (4) Prolog `ap/1` + obě id zařízení. Stejný kód jako
   obal relay (liší se, kdo podepisuje). Sada: `Noise_NN_25519_ChaChaPoly_SHA256`. Spike S20 jen
   ověří podpis čipem na obou platformách.
 - **Přesné podpisy handshaku (oba obaly):** `podpis = ECDSA-P256-SHA256(kontext ‖ role ‖ h)`,
-  kde `kontext` = `apssh/1 relay` nebo `apssh/1 e2e` (ASCII), `role` = `init` nebo `resp`,
+  kde `kontext` = `ap/1 relay` nebo `ap/1 e2e` (ASCII), `role` = `init` nebo `resp`,
   `h` = hash handshaku Noise; podpis **surový r‖s, 64 B**. Stejný klíč čipu tak nikdy nepodepíše
   totéž pro dva účely. **Kontroly:** protějšek ≠ já (jinak zavřít – obrana proti odrazu vlastního
   podpisu); volající ověří, že protějšek = požadované `target_device_id`; obě id jsou v prologu.
@@ -312,7 +312,7 @@ a fuzzing); nic jiného.
   která podepisuje, pošle jako **první šifrovaný rámec** svým směrem CBOR `{signing_key,
   signature, protocol_versions}`; dokud protějšek rámec neověří, žádná jiná data nepřijme.
   V obalu relay podepisuje jen zařízení.
-- **Verze protokolu od konce ke konci:** verze je součástí prologu (`apssh/1`); protějšky si
+- **Verze protokolu od konce ke konci:** verze je součástí prologu (`ap/1`); protějšky si
   podporované verze vymění **uvnitř** ap obalu a obě ověří, že vyjednaná = nejvyšší společná
   (vyjednání přes relay se nedá snížit).
 - **Párování v LAN krátkým kódem – standardní PAKE**: **CPace** (doporučení
@@ -328,8 +328,8 @@ a fuzzing); nic jiného.
   kryptografie pro mlspp nad portem `crypto` (PSA, bez OpenSSL) a OpenMLS (Rust, MIT, vazba přes C).
   Identita v MLS = identita zařízení podepsaná uživatelským klíčem (L4).
 - **Otisky klíčů (vždy aspoň 64 znaků ASCII):** otisk = **SHA-256** nad
-  kanonickým tvarem veřejného klíče s předponou podle druhu (`apssh-device/1`, `apssh-user/1`,
-  `apssh-service/1`) – stejné bajty klíče tak nedají stejný otisk v jiné roli. Zobrazení:
+  kanonickým tvarem veřejného klíče s předponou podle druhu (`ap-device/1`, `ap-user/1`,
+  `ap-service/1`) – stejné bajty klíče tak nedají stejný otisk v jiné roli. Zobrazení:
   **64 hex znaků** (0–9, A–F), ve **16 skupinách po 4**, 4 řádky po 4 skupinách; porovnává se
   vždy celý. Platí pro otisk zařízení (= id zařízení), **kód bezpečnosti** (otisk uživatelského
   klíče), **párovací kód** (R2) i otisk klíče služby. Zkrácený tvar (`3F9A…0C21`) jen jako popisek v seznamech, nikdy
@@ -337,7 +337,7 @@ a fuzzing); nic jiného.
   role ASCII bez ukončení; klíč: P-256 (čipu i uživatelský) nekomprimovaný SEC1 (65 B), X25519 surový
   (32 B). Zlaté vektory v `docs/protocols/`.
 - **Obalení tajemství** – pro identitu zařízení: jednorázový klíč P-256 odesílatele + **dohodový
-  klíč** příjemce (ECDH), HKDF-SHA256 s `info` = `"apssh-wrap/1"` a pěti složkami s délkou: `user_id`, `device_id`
+  klíč** příjemce (ECDH), HKDF-SHA256 s `info` = `"ap-wrap/1"` a pěti složkami s délkou: `user_id`, `device_id`
   příjemce, účel, **jednorázový veřejný klíč a dohodový klíč příjemce** (oba klíče jsou tak
   svázané s výsledkem), AES-256-GCM. Příjemce po rozbalení ověří, že veřejná část rozbaleného
   uživatelského klíče = `user_public_key`, ze kterého počítal párovací kód (relay nepodstrčí
@@ -405,12 +405,12 @@ v `apssh/docs/apssh-ssh.md` aplikace apssh (nadřazený repozitář; komponenta 
   nekanonický tvar = `invalid`) `{version,
   previous_list_hash, user_id, realm, issued_at, devices: [{device_id,
   name, device_class, signing_key, key_agreement_key, key_agreement_signature, added_at}]}`
-  + podpis ECDSA P-256 uživatelským klíčem nad těmito bajty (kontext `apssh-list/1`:
-  `ECDSA-P256-SHA256("apssh-list/1" ‖ list_bytes)`). Podpis ECDSA je tvárný, proto se **porovnává
+  + podpis ECDSA P-256 uživatelským klíčem nad těmito bajty (kontext `ap-list/1`:
+  `ECDSA-P256-SHA256("ap-list/1" ‖ list_bytes)`). Podpis ECDSA je tvárný, proto se **porovnává
   a hashuje jen `list_bytes`**, nikdy podpis; zlaté vektory a test, že dva podpisy téhož seznamu
   jsou bajtově shodné. `version` = verze seznamu (jen roste),
   `previous_list_hash` = SHA-256 bajtů předchozí verze (řetěz, první seznam 32 nul),
-  `key_agreement_signature` = `ECDSA-P256-SHA256("apssh-ka/1" ‖ device_id ‖ key_agreement_key)`
+  `key_agreement_signature` = `ECDSA-P256-SHA256("ap-ka/1" ‖ device_id ‖ key_agreement_key)`
   podpisovým klíčem čipu. **Obal:** CBOR pole `[list_bytes, signature]` – podpis se ověřuje nad
   přijatými bajty, **nikdy se nekóduje znovu**; pole `devices` seřazené podle `device_id`.
 - **Pravidla přijetí seznamu:** podpis se ověřuje vždy a jako první, proti `user_public_key`
@@ -448,13 +448,13 @@ role téže logiky.
   1. zadá se **adresa relay** (FQDN nebo IP, volitelně port, výchozí 443; předvyplněná, MSI / pkg ji
      umí převzít jako parametr instalace);
   2. **„Použít“ = test:** spojení na relay a dotaz na verzi – **veřejné API** bez přihlášení
-     `GET /apssh/v1/compat?client_version=<verze>`; **o kompatibilitě rozhoduje relay** (pravidlo:
+     `GET /ap/v1/compat?client_version=<verze>`; **o kompatibilitě rozhoduje relay** (pravidlo:
      verze vydání klienta ≥ `minimum_client_version` z konfigurace relay, výchozí = hlavní a menší
      verze relay); odpověď nese verzi relay, minimální verzi klienta a **celý veřejný klíč
      služby** `service_key` (X25519, handshake obalu relay) – z konfigurace relay, v MVP bez rotace; klient ukáže **otisk
-     `service_key`** (`apssh-service/1`) a MSI / pkg ho umí převzít jako parametr instalace –
+     `service_key`** (`ap-service/1`) a MSI / pkg ho umí převzít jako parametr instalace –
      pak ho jen porovná (proxy s inspekcí TLS ho nepodstrčí);
-  3. když verze projde, klient požádá o **seznam realmů**: `GET /apssh/v1/realms` → které realmy
+  3. když verze projde, klient požádá o **seznam realmů**: `GET /ap/v1/realms` → které realmy
      relay nese, **jaká je v nich kapacita** (sloty: celkem / volné) a zda jsou zamčené; uživatel realm vybere
      (instalace ho umí předvybrat). Spolu s realmem uživatel volí **Zaregistrovat** nebo **Přidat
      k mému účtu**. **Registrace jen do volného slotu:** pro registraci jdou vybrat jen nezamčené
@@ -490,8 +490,8 @@ role téže logiky.
   registraci / žádost a na dvojici účet × žádající zařízení (resp. IP u registrace) – **nikdy jen
   na e-mail**, aby cizí člověk se znalostí e-mailu nezablokoval vlastníka. TOTP **nic nešifruje** – otevírá bránu; tajemství TOTP se na
   zařízení nekopíruje. Záložní kódy a obnova jsou odložené (deferred).
-- **Cesty (URL):** `/apssh/v1/compat`, `/apssh/v1/realms`, `/apssh/v1/control` (řídicí spojení,
-  WebSocket), `/apssh/v1/leg/<uzel>` (datová noha; relay posílá jen číslo uzlu `leg_node`, adresu si
+- **Cesty (URL):** `/ap/v1/compat`, `/ap/v1/realms`, `/ap/v1/control` (řídicí spojení,
+  WebSocket), `/ap/v1/leg/<uzel>` (datová noha; relay posílá jen číslo uzlu `leg_node`, adresu si
   klient složí sám z adresy relay, kterou zná – relay ho s tokenem nepošle jinam; `session_token`
   jde **v prvním rámci**, ne v URL; `<uzel>` jen z pevného seznamu `map` v nginx), `/reg/<token>` (registrační stránka;
   nginx pro `/reg` loguje bez cesty – tokeny nikdy v logu); konzole správce na vlastním portu jen na `127.0.0.1` hostu (správce přes SSH tunel).
@@ -691,7 +691,7 @@ podepsaného **uživatelským klíčem** a v odpovědi (`device_add_approve` →
 doručí zamčená tajemství (počítači i uživatelský klíč, telefonu jen tajemství jeho aplikací).
 Telefon se přidá jen přes počítač. Po přidání relay pošle na **e-mail účtu upozornění „bylo
 přidáno nové zařízení“** (jméno, třída, kdy, odkud).
-**Párovací kód** = `SHA-256("apssh-pair/1" ‖ 0x00 ‖ signing_key nového zařízení ‖ veřejný
+**Párovací kód** = `SHA-256("ap-pair/1" ‖ 0x00 ‖ signing_key nového zařízení ‖ veřejný
 uživatelský klíč)`, zobrazený jako otisk (64 hex, A4) – **nikdy se nezkracuje** (útočník může
 zkoušet klíče na obou stranách zároveň, rezerva je 2¹²⁸). Jedno porovnání chrání oba směry
 (zákon 2): podstrčí-li relay počítači cizí zařízení, vyjde jiný kód na počítači; podstrčí-li

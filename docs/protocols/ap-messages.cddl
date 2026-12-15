@@ -25,7 +25,7 @@ timestamp = uint .le 1099511627775        ; sekundy od epochy (UTC)
 protocol_version = 1..65535
 protocol_versions = [1*8 protocol_version] ; vzestupne, bez opakovani
 
-device_id = bstr .size 32                 ; SHA-256("apssh-device/1" || 0x00 || signing_key)
+device_id = bstr .size 32                 ; SHA-256("ap-device/1" || 0x00 || signing_key)
 p256_public_key = bstr .size 65           ; nekomprimovany bod SEC1 (0x04 || X || Y)
 ecdsa_signature = bstr .size 64           ; r || s
 sha256_hash = bstr .size 32
@@ -47,7 +47,7 @@ totp_code = tstr .regexp "[0-9]{6}"
 pairing_id = bstr .size 16                ; nahodne, 128 bitu
 session_id = bstr .size 16                ; nahodne
 session_token = bstr .size 32             ; nahodne, 256 bitu, jednorazove, plati 30 s
-leg_node = tstr .regexp "[a-z0-9]{1,16}"  ; uzel v ceste /apssh/v1/leg/<leg_node>
+leg_node = tstr .regexp "[a-z0-9]{1,16}"  ; uzel v ceste /ap/v1/leg/<leg_node>
 wrapped_secret = bstr .size (82..4096)    ; ap-protocol.md, Obaleni tajemstvi
 wrapped_user_key = bstr .size 113         ; obaleny skalar P-256 (32 B), ucel "user-key"
 
@@ -57,7 +57,7 @@ device_info = {
   "role": role,
   "os_account": tstr .size (1..128),
   "os_version": tstr .size (1..64),
-  "apssh_version": version_text,
+  "ap_version": version_text,
 }
 
 ; ---------------------------------------------------------------------------------------------

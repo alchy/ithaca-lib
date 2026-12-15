@@ -4,7 +4,7 @@
 // @thread    any
 //
 // otisk         = SHA-256(role || 0x00 || klic)          ap-protocol.md, kap. 2
-// parovaci kod  = SHA-256("apssh-pair/1" || 0x00 || signing_key || user_public_key)
+// parovaci kod  = SHA-256("ap-pair/1" || 0x00 || signing_key || user_public_key)
 // Stejne bajty klice v jine roli daji jiny otisk. Porovnava se vzdy celych 64 znaku; zkraceny
 // popisek je jen do seznamu. Vlakno: libovolne mimo RT (alokace, zamek komponenty crypto).
 // Chyba Internal u vsech funkci s Result = selhani kryptograficke knihovny.
@@ -19,11 +19,11 @@
 
 namespace ithaca::ap::secure {
 
-// Otisk podpisoveho klice zarizeni (role "apssh-device/1") = device_id.
+// Otisk podpisoveho klice zarizeni (role "ap-device/1") = device_id.
 Result<DeviceId> deviceIdOf(const crypto::P256PublicKey& signing_key);
-// Otisk uzivatelskeho klice (role "apssh-user/1") = kod bezpecnosti.
+// Otisk uzivatelskeho klice (role "ap-user/1") = kod bezpecnosti.
 Result<Fingerprint> userKeyFingerprint(const crypto::P256PublicKey& user_public_key);
-// Otisk klice sluzby relay (role "apssh-service/1").
+// Otisk klice sluzby relay (role "ap-service/1").
 Result<Fingerprint> serviceKeyFingerprint(const crypto::X25519PublicKey& service_key);
 
 // Parovaci kod noveho zarizeni a uctu (R2). Nikdy se nezkracuje.

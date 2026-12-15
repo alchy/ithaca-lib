@@ -295,7 +295,7 @@ class DeviceFlow(unittest.TestCase):
 
         # Log profilu nenese zadne tajemstvi (kody z telefonu) ani e-mail.
         for name in ("pc", "mac"):
-            with open(os.path.join(self.profile(name), "apssh.log"), encoding="utf-8", errors="replace") as log:
+            with open(os.path.join(self.profile(name), "ap.log"), encoding="utf-8", errors="replace") as log:
                 text = log.read()
             self.assertIn("hello_completed", text)
             for secret in (REGISTRATION_TOTP, DEVICE_ADD_TOTP, EMAIL):

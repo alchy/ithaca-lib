@@ -8,7 +8,7 @@
   },
   "world": {
     "time": 1797120000,
-    "realm": "apssh",
+    "realm": "ap",
     "email": "tomas@firma.cz",
     "node": "1",
     "service_private_key": "8549eb61eb92e702cff696313aa635e5357f8fbc43f837ef75153dcafabc5580",
@@ -50,7 +50,7 @@
           "role": "both",
           "os_account": ".\\tomas",
           "os_version": "Windows 11 26100",
-          "apssh_version": "1.0.0"
+          "ap_version": "1.0.0"
         },
         "client_address": "198.51.100.24",
         "noise_ephemeral_private_key": "6a62215cebc39829064cd4148be330404f1aa1d82351073e69da8e85d04ebb8f"
@@ -70,7 +70,7 @@
           "role": "both",
           "os_account": "tomas",
           "os_version": "macOS 26.1",
-          "apssh_version": "1.0.0"
+          "ap_version": "1.0.0"
         },
         "client_address": "203.0.113.7",
         "noise_ephemeral_private_key": "f1e6c6b423b772e4438810976c05fd4e84decb4965581853ac90c75df508fe43"
@@ -90,7 +90,7 @@
           "role": "both",
           "os_account": "MicrosoftAccount\\tomas@firma.cz",
           "os_version": "Windows 11 26100",
-          "apssh_version": "1.0.0"
+          "ap_version": "1.0.0"
         },
         "client_address": "203.0.113.8",
         "noise_ephemeral_private_key": "389844a95432d9d1b88b8a54f1341070dd5287c00beda25492b19130d2d1f048"
@@ -110,7 +110,7 @@
           "role": "client",
           "os_account": "tomas",
           "os_version": "Android 16",
-          "apssh_version": "1.0.0"
+          "ap_version": "1.0.0"
         },
         "client_address": "203.0.113.9",
         "noise_ephemeral_private_key": "d69f969bb58a6af094ff8686c20dffa4a9113dd139eec4df3327776601636c54"
@@ -127,7 +127,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -137,7 +137,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -161,7 +161,7 @@
               "email": "tomas@firma.cz",
               "device_name": "PC-pracovna",
               "device_class": "computer",
-              "realm": "apssh",
+              "realm": "ap",
               "request_id": 2
             },
             "cbor": "a6647479706568726567697374657265656d61696c6e746f6d6173406669726d612e637a657265616c6d6561707373686a726571756573745f6964026b6465766963655f6e616d656b50432d707261636f766e616c6465766963655f636c61737368636f6d7075746572"
@@ -253,114 +253,114 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"email_sent\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"email_sent\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"bad_code\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"bad_code\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"account_init\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"account_init\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\"}"
+            "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"account_created\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
+            "message": "{\"event\":\"account_created\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"registration_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"registration_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_created\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"expires_at\":1797121800}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_email_confirmed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"expires_at\":1797120300}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_code_submitted\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "WARNING",
             "message": "{\"event\":\"registration_failed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"error_code\":\"bad_code\",\"retry_after\":0}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_code_submitted\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_code_accepted\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"user_key_created\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_signed\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\",\"device_count\":1}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\",\"device_count\":1}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_completed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\",\"device_list_version\":1}"
           }
@@ -379,7 +379,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -389,7 +389,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -413,7 +413,7 @@
               "email": "tomas@firma.cz",
               "device_name": "PC-pracovna",
               "device_class": "computer",
-              "realm": "apssh",
+              "realm": "ap",
               "request_id": 2
             },
             "cbor": "a6647479706568726567697374657265656d61696c6e746f6d6173406669726d612e637a657265616c6d6561707373686a726571756573745f6964026b6465766963655f6e616d656b50432d707261636f766e616c6465766963655f636c61737368636f6d7075746572"
@@ -485,99 +485,99 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"email_sent\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"email_sent\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"account_init\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"account_init\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\"}"
+            "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "WARNING",
-            "message": "{\"event\":\"account_reset\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
+            "message": "{\"event\":\"account_reset\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"registration_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"registration_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_created\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"expires_at\":1797121800}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_email_confirmed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"expires_at\":1797120300}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_code_submitted\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_code_accepted\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"user_key_created\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_signed\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\",\"device_count\":1}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\",\"device_count\":1}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_completed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\",\"device_list_version\":1}"
           }
@@ -596,7 +596,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -606,7 +606,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -630,7 +630,7 @@
               "email": "tomas@firma.cz",
               "device_name": "PC-pracovna",
               "device_class": "computer",
-              "realm": "apssh",
+              "realm": "ap",
               "request_id": 2
             },
             "cbor": "a6647479706568726567697374657265656d61696c6e746f6d6173406669726d612e637a657265616c6d6561707373686a726571756573745f6964026b6465766963655f6e616d656b50432d707261636f766e616c6465766963655f636c61737368636f6d7075746572"
@@ -660,49 +660,49 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"email_sent\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"email_sent\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"registration_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"registration_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_created\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"expires_at\":1797121800}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "WARNING",
             "message": "{\"event\":\"registration_expired\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
           }
@@ -718,7 +718,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -728,7 +728,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -752,7 +752,7 @@
               "email": "tomas@firma.cz",
               "device_name": "PC-pracovna",
               "device_class": "computer",
-              "realm": "apssh",
+              "realm": "ap",
               "request_id": 2
             },
             "cbor": "a6647479706568726567697374657265656d61696c6e746f6d6173406669726d612e637a657265616c6d6561707373686a726571756573745f6964026b6465766963655f6e616d656b50432d707261636f766e616c6465766963655f636c61737368636f6d7075746572"
@@ -791,54 +791,54 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"email_sent\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"email_sent\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"cancelled\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"cancelled\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"registration_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"registration_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_created\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"expires_at\":1797121800}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"registration_cancelled\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
           }
@@ -854,7 +854,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -864,7 +864,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -888,7 +888,7 @@
               "email": "tomas@firma.cz",
               "device_name": "PC-pracovna",
               "device_class": "computer",
-              "realm": "apssh",
+              "realm": "ap",
               "request_id": 2
             },
             "cbor": "a6647479706568726567697374657265656d61696c6e746f6d6173406669726d612e637a657265616c6d6561707373686a726571756573745f6964026b6465766963655f6e616d656b50432d707261636f766e616c6465766963655f636c61737368636f6d7075746572"
@@ -909,39 +909,39 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"register\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"throttled\",\"registration_id\":\"\",\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"registration_email\"}"
+            "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"\",\"client_address\":\"198.51.100.24\",\"outcome\":\"throttled\",\"registration_id\":\"\",\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"registration_email\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"registration_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"registration_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "WARNING",
             "message": "{\"event\":\"registration_failed\",\"registration_id\":\"\",\"step\":\"register\",\"error_code\":\"throttled\",\"retry_after\":900}"
           }
@@ -957,7 +957,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -967,7 +967,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657381a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fb67757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e01696973737565645f61741a6b1de0007270726576696f75735f6c6973745f6861736858200000000000000000000000000000000000000000000000000000000000000000",
@@ -1044,7 +1044,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -1054,7 +1054,7 @@
                 "role": "both",
                 "os_account": "tomas",
                 "os_version": "macOS 26.1",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -1133,7 +1133,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -1143,7 +1143,7 @@
                 "role": "both",
                 "os_account": "tomas",
                 "os_version": "macOS 26.1",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657382a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fba7646e616d65674d6163426f6f6b6861646465645f61741a6b1de258696465766963655f696458208ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a036b7369676e696e675f6b65795841042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b092453426c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef776b65795f61677265656d656e745f7369676e61747572655840b497d26c6ec7b6f6d11e836737c26fe3c3977c0f3a2fc6adfef90875b50fe8b00287c2625239220f9e9b2288b8c64a54a4b64e171d5d4bcd51d6e85f06ca245167757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e02696973737565645f61741a6b1de2587270726576696f75735f6c6973745f686173685820c21a625ba90b075bd1c851ebd6a3def0cd45484c5ec40a84e16be87a09eeac75",
@@ -1181,156 +1181,156 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
+            "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_added\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}"
+            "message": "{\"event\":\"device_added\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\",\"device_count\":1}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"device_class\":\"computer\",\"client_address\":\"203.0.113.7\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_signed\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_approved\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
           }
         ],
         "mac": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"device_add_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"device_add_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_created\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"expires_at\":1797120840}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_submitted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_accepted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_confirmed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_result_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"outcome\":\"approved\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_completed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"device_list_version\":2}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
           }
@@ -1346,7 +1346,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -1356,7 +1356,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657381a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fb67757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e01696973737565645f61741a6b1de0007270726576696f75735f6c6973745f6861736858200000000000000000000000000000000000000000000000000000000000000000",
@@ -1428,7 +1428,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -1438,7 +1438,7 @@
                 "role": "both",
                 "os_account": "tomas",
                 "os_version": "macOS 26.1",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -1513,106 +1513,106 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"reject\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"reject\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\",\"device_count\":1}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"device_class\":\"computer\",\"client_address\":\"203.0.113.7\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "WARNING",
             "message": "{\"event\":\"device_add_rejected\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"user_rejected\"}"
           }
         ],
         "mac": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"device_add_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"device_add_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_created\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"expires_at\":1797120840}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_submitted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_accepted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_result_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"outcome\":\"rejected\"}"
           }
@@ -1628,7 +1628,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -1638,7 +1638,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657381a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fb67757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e01696973737565645f61741a6b1de0007270726576696f75735f6c6973745f6861736858200000000000000000000000000000000000000000000000000000000000000000",
@@ -1702,7 +1702,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -1712,7 +1712,7 @@
                 "role": "both",
                 "os_account": "tomas",
                 "os_version": "macOS 26.1",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -1787,101 +1787,101 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\",\"device_count\":1}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"device_class\":\"computer\",\"client_address\":\"203.0.113.7\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_resolved_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"outcome\":\"expired\",\"resolved_by_device_id\":\"\"}"
           }
         ],
         "mac": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"device_add_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"device_add_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_created\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"expires_at\":1797120840}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_submitted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_accepted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_result_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"outcome\":\"expired\"}"
           }
@@ -1897,7 +1897,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -1907,7 +1907,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657382a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fba7646e616d65674d6163426f6f6b6861646465645f61741a6b1de258696465766963655f696458208ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a036b7369676e696e675f6b65795841042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b092453426c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef776b65795f61677265656d656e745f7369676e61747572655840b497d26c6ec7b6f6d11e836737c26fe3c3977c0f3a2fc6adfef90875b50fe8b00287c2625239220f9e9b2288b8c64a54a4b64e171d5d4bcd51d6e85f06ca245167757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e02696973737565645f61741a6b1de2587270726576696f75735f6c6973745f686173685820c21a625ba90b075bd1c851ebd6a3def0cd45484c5ec40a84e16be87a09eeac75",
@@ -2021,7 +2021,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -2031,7 +2031,7 @@
                 "role": "both",
                 "os_account": "tomas",
                 "os_version": "macOS 26.1",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657382a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fba7646e616d65674d6163426f6f6b6861646465645f61741a6b1de258696465766963655f696458208ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a036b7369676e696e675f6b65795841042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b092453426c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef776b65795f61677265656d656e745f7369676e61747572655840b497d26c6ec7b6f6d11e836737c26fe3c3977c0f3a2fc6adfef90875b50fe8b00287c2625239220f9e9b2288b8c64a54a4b64e171d5d4bcd51d6e85f06ca245167757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e02696973737565645f61741a6b1de2587270726576696f75735f6c6973745f686173685820c21a625ba90b075bd1c851ebd6a3def0cd45484c5ec40a84e16be87a09eeac75",
@@ -2167,7 +2167,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -2177,7 +2177,7 @@
                 "role": "both",
                 "os_account": "MicrosoftAccount\\tomas@firma.cz",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -2256,7 +2256,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -2266,7 +2266,7 @@
                 "role": "both",
                 "os_account": "MicrosoftAccount\\tomas@firma.cz",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657383a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fba7646e616d65674d6163426f6f6b6861646465645f61741a6b1de258696465766963655f696458208ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a036b7369676e696e675f6b65795841042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b092453426c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef776b65795f61677265656d656e745f7369676e61747572655840b497d26c6ec7b6f6d11e836737c26fe3c3977c0f3a2fc6adfef90875b50fe8b00287c2625239220f9e9b2288b8c64a54a4b64e171d5d4bcd51d6e85f06ca2451a7646e616d65684e6f7465626f6f6b6861646465645f61741a6b1f3180696465766963655f69645820b35c841596ae142fbfa0400862009bc6c7a6cce0078cd24ea036537f9e571b596b7369676e696e675f6b6579584104c3e092ff0657603f11943ee05d4ba534f142ac1de72d816527f0267c913a0c91a900359e573274e9bb96c1f2c3328deb217283f82a893a4f491738f35fbdd6366c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104a145d5fbc55658088245d9eecca2050fa203cbd9a3b410df721c1be0c4c2c62e27d79f0d6f01077591b8cc1d1658fdfe5e6ecfbb79a5abe598cbdc2e12a79749776b65795f61677265656d656e745f7369676e61747572655840a32adcd4531ee370b912795162c3db4a0bf26ba2cebe7f540df98bea22a7d1bf67e26204bab05212ed4544d8262777dfded37a00186a35aeb7cee72c59d1697567757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e03696973737565645f61741a6b1f31807270726576696f75735f6c6973745f686173685820b562b04461d41fbb7fc8c5783e8caf43a4c6f81f283dbcbcc3861d209e26dc4e",
@@ -2305,7 +2305,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -2315,7 +2315,7 @@
                 "role": "client",
                 "os_account": "tomas",
                 "os_version": "Android 16",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -2393,7 +2393,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -2403,7 +2403,7 @@
                 "role": "client",
                 "os_account": "tomas",
                 "os_version": "Android 16",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657384a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fba7646e616d65674d6163426f6f6b6861646465645f61741a6b1de258696465766963655f696458208ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a036b7369676e696e675f6b65795841042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b092453426c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef776b65795f61677265656d656e745f7369676e61747572655840b497d26c6ec7b6f6d11e836737c26fe3c3977c0f3a2fc6adfef90875b50fe8b00287c2625239220f9e9b2288b8c64a54a4b64e171d5d4bcd51d6e85f06ca2451a7646e616d65684e6f7465626f6f6b6861646465645f61741a6b1f3180696465766963655f69645820b35c841596ae142fbfa0400862009bc6c7a6cce0078cd24ea036537f9e571b596b7369676e696e675f6b6579584104c3e092ff0657603f11943ee05d4ba534f142ac1de72d816527f0267c913a0c91a900359e573274e9bb96c1f2c3328deb217283f82a893a4f491738f35fbdd6366c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104a145d5fbc55658088245d9eecca2050fa203cbd9a3b410df721c1be0c4c2c62e27d79f0d6f01077591b8cc1d1658fdfe5e6ecfbb79a5abe598cbdc2e12a79749776b65795f61677265656d656e745f7369676e61747572655840a32adcd4531ee370b912795162c3db4a0bf26ba2cebe7f540df98bea22a7d1bf67e26204bab05212ed4544d8262777dfded37a00186a35aeb7cee72c59d16975a7646e616d656754656c65666f6e6861646465645f61741a6b1f3194696465766963655f69645820f072b7b8e9c1dec0367eb89d49cc5549246825e6770e90158e202823aa3f07cb6b7369676e696e675f6b6579584104aef05d2fdc825924e3f78ffd66e6c8acf2df3035e68ead511a6cd8ad119f97a2212dd077ee22f0b72cd3be40c2f6a025d81bc24f0575f8d1d23eab8d4aa8238e6c6465766963655f636c6173736570686f6e65716b65795f61677265656d656e745f6b6579584104e8f35082f0e9caa5326aa0dd7d51552800ad3b8bdb2cad0cdbf1afb83eab4c7fc63cd1e535c6d6cbecff5bc30f35f2b1058ed52b37db2892094b9c9b3f96a7cc776b65795f61677265656d656e745f7369676e617475726558400405e48053519cfa12a41472f267ae8e92af202c00fcf0332d36c34ac20da2eef4e362720850a825a975aced70a2a254217acf6489f9b99a2e8baf9aa94b5b5867757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e04696973737565645f61741a6b1f31947270726576696f75735f6c6973745f686173685820bd09dd3ac24251bd586a37ac0eedebfba37e8fcc79c794c4169dc563830e4bc6",
@@ -2441,365 +2441,365 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"user_id\":\"\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"user_id\":\"\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"user_id\":\"\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"user_id\":\"\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"user_id\":\"\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Android 16\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"user_id\":\"\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Android 16\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"user_id\":\"\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"user_id\":\"\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"version\":3,\"list_hash\":\"BD09DD3AC24251BD586A37AC0EEDEBFBA37E8FCC79C794C4169DC563830E4BC6\"}"
+            "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"version\":3,\"list_hash\":\"BD09DD3AC24251BD586A37AC0EEDEBFBA37E8FCC79C794C4169DC563830E4BC6\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_added\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"replaced_device_id\":\"\",\"device_list_version\":3}"
+            "message": "{\"event\":\"device_added\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"replaced_device_id\":\"\",\"device_list_version\":3}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"stale_list\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"stale_list\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":4,\"list_hash\":\"77F9287F4C2A1E35613BBF5B9305D34D550D4B8EA6C18118513E78A3DDD53DEF\"}"
+            "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":4,\"list_hash\":\"77F9287F4C2A1E35613BBF5B9305D34D550D4B8EA6C18118513E78A3DDD53DEF\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_added\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"new_device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"replaced_device_id\":\"\",\"device_list_version\":4}"
+            "message": "{\"event\":\"device_added\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"new_device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"replaced_device_id\":\"\",\"device_list_version\":4}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "WARNING",
-            "message": "{\"event\":\"device_list_refused\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"version\":3,\"list_hash\":\"BD09DD3AC24251BD586A37AC0EEDEBFBA37E8FCC79C794C4169DC563830E4BC6\",\"reason\":\"older\"}"
+            "message": "{\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"version\":3,\"list_hash\":\"BD09DD3AC24251BD586A37AC0EEDEBFBA37E8FCC79C794C4169DC563830E4BC6\",\"reason\":\"older\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.8\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Android 16\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.9\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Android 16\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"device_class\":\"computer\",\"client_address\":\"203.0.113.8\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"new_device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"device_class\":\"phone\",\"client_address\":\"203.0.113.9\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_signed\",\"version\":3,\"list_hash\":\"BD09DD3AC24251BD586A37AC0EEDEBFBA37E8FCC79C794C4169DC563830E4BC6\",\"device_count\":3}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_approved\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"replaced_device_id\":\"\",\"device_list_version\":3}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":3,\"list_hash\":\"BD09DD3AC24251BD586A37AC0EEDEBFBA37E8FCC79C794C4169DC563830E4BC6\",\"device_count\":3}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_resolved_received\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"outcome\":\"approved\",\"resolved_by_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":4,\"list_hash\":\"77F9287F4C2A1E35613BBF5B9305D34D550D4B8EA6C18118513E78A3DDD53DEF\",\"device_count\":4}"
           }
         ],
         "mac": [
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\",\"device_class\":\"computer\",\"client_address\":\"203.0.113.8\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"new_device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"device_class\":\"phone\",\"client_address\":\"203.0.113.9\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_signed\",\"version\":3,\"list_hash\":\"D151ED5251F7864B061B389ADD9002B9AD05014168B382C060D408A1945DAA6F\",\"device_count\":3}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_approved\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"new_device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"replaced_device_id\":\"\",\"device_list_version\":3}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "WARNING",
             "message": "{\"event\":\"device_add_approve_failed\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"error_code\":\"stale_list\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_resolved_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"outcome\":\"approved\",\"resolved_by_device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":3,\"list_hash\":\"BD09DD3AC24251BD586A37AC0EEDEBFBA37E8FCC79C794C4169DC563830E4BC6\",\"device_count\":3}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_signed\",\"version\":4,\"list_hash\":\"77F9287F4C2A1E35613BBF5B9305D34D550D4B8EA6C18118513E78A3DDD53DEF\",\"device_count\":4}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_approved\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"new_device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\",\"replaced_device_id\":\"\",\"device_list_version\":4}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":4,\"list_hash\":\"77F9287F4C2A1E35613BBF5B9305D34D550D4B8EA6C18118513E78A3DDD53DEF\",\"device_count\":4}"
           }
         ],
         "notebook": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"B35C841596AE142FBFA0400862009BC6C7A6CCE0078CD24EA036537F9E571B59\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"device_add_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"device_add_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_created\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"expires_at\":1797206640}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_submitted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_accepted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_result_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"outcome\":\"approved\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_confirmed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":3,\"list_hash\":\"BD09DD3AC24251BD586A37AC0EEDEBFBA37E8FCC79C794C4169DC563830E4BC6\",\"device_count\":3}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_completed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"device_list_version\":3}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":4,\"list_hash\":\"77F9287F4C2A1E35613BBF5B9305D34D550D4B8EA6C18118513E78A3DDD53DEF\",\"device_count\":4}"
           }
         ],
         "phone": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"F072B7B8E9C1DEC0367EB89D49CC5549246825E6770E90158E202823AA3F07CB\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"device_add_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"device_add_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_created\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"expires_at\":1797206650}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_submitted\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_accepted\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_result_received\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"outcome\":\"approved\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_confirmed\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":4,\"list_hash\":\"77F9287F4C2A1E35613BBF5B9305D34D550D4B8EA6C18118513E78A3DDD53DEF\",\"device_count\":4}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_completed\",\"pairing_id\":\"A590E7C25020C273DE31ED014A13CCDF\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"device_list_version\":4}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":4,\"list_hash\":\"77F9287F4C2A1E35613BBF5B9305D34D550D4B8EA6C18118513E78A3DDD53DEF\"}"
           }
@@ -2815,7 +2815,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -2825,7 +2825,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657382a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fba7646e616d65674d6163426f6f6b6861646465645f61741a6b1de258696465766963655f696458208ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a036b7369676e696e675f6b65795841042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b092453426c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef776b65795f61677265656d656e745f7369676e61747572655840b497d26c6ec7b6f6d11e836737c26fe3c3977c0f3a2fc6adfef90875b50fe8b00287c2625239220f9e9b2288b8c64a54a4b64e171d5d4bcd51d6e85f06ca245167757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e02696973737565645f61741a6b1de2587270726576696f75735f6c6973745f686173685820c21a625ba90b075bd1c851ebd6a3def0cd45484c5ec40a84e16be87a09eeac75",
@@ -2906,7 +2906,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -2916,7 +2916,7 @@
                 "role": "both",
                 "os_account": "tomas",
                 "os_version": "macOS 26.1",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657382a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fba7646e616d65674d6163426f6f6b6861646465645f61741a6b1de258696465766963655f696458208ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a036b7369676e696e675f6b65795841042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b092453426c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef776b65795f61677265656d656e745f7369676e61747572655840b497d26c6ec7b6f6d11e836737c26fe3c3977c0f3a2fc6adfef90875b50fe8b00287c2625239220f9e9b2288b8c64a54a4b64e171d5d4bcd51d6e85f06ca245167757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e02696973737565645f61741a6b1de2587270726576696f75735f6c6973745f686173685820c21a625ba90b075bd1c851ebd6a3def0cd45484c5ec40a84e16be87a09eeac75",
@@ -2974,106 +2974,106 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"session_open\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}"
+            "message": "{\"event\":\"session_open\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"disconnect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"bye_shutdown\"}"
+            "message": "{\"event\":\"disconnect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"bye_shutdown\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"session_open\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"peer_offline\",\"session_id\":\"\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}"
+            "message": "{\"event\":\"session_open\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"peer_offline\",\"session_id\":\"\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"connect_requested\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"connect_accepted\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"leg_node\":\"1\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"connect_requested\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "WARNING",
             "message": "{\"event\":\"connect_failed\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"error_code\":\"peer_offline\",\"retry_after\":0}"
           }
         ],
         "mac": [
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"incoming_session_received\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"from_device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"application\":\"apssh\",\"leg_node\":\"1\"}"
           }
@@ -3089,7 +3089,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -3099,7 +3099,7 @@
                 "role": "both",
                 "os_account": ".\\tomas",
                 "os_version": "Windows 11 26100",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657381a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fb67757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e01696973737565645f61741a6b1de0007270726576696f75735f6c6973745f6861736858200000000000000000000000000000000000000000000000000000000000000000",
@@ -3176,7 +3176,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -3186,7 +3186,7 @@
                 "role": "both",
                 "os_account": "tomas",
                 "os_version": "macOS 26.1",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -3253,7 +3253,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -3263,7 +3263,7 @@
                 "role": "both",
                 "os_account": "tomas",
                 "os_version": "macOS 26.1",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "request_id": 1
             },
@@ -3296,7 +3296,7 @@
             "from": "device",
             "value": {
               "type": "hello",
-              "realm": "apssh",
+              "realm": "ap",
               "protocol_versions": [
                 1
               ],
@@ -3306,7 +3306,7 @@
                 "role": "both",
                 "os_account": "tomas",
                 "os_version": "macOS 26.1",
-                "apssh_version": "1.0.0"
+                "ap_version": "1.0.0"
               },
               "device_list": [
                 "a6657265616c6d656170737368676465766963657382a7646e616d656b50432d707261636f766e616861646465645f61741a6b1de000696465766963655f69645820206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c6b7369676e696e675f6b6579584104e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e8976c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7776b65795f61677265656d656e745f7369676e6174757265584020141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fba7646e616d65674d6163426f6f6b6861646465645f61741a6b1de258696465766963655f696458208ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a036b7369676e696e675f6b65795841042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b092453426c6465766963655f636c61737368636f6d7075746572716b65795f61677265656d656e745f6b6579584104084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef776b65795f61677265656d656e745f7369676e61747572655840b497d26c6ec7b6f6d11e836737c26fe3c3977c0f3a2fc6adfef90875b50fe8b00287c2625239220f9e9b2288b8c64a54a4b64e171d5d4bcd51d6e85f06ca245167757365725f69647822755f61313936356266363730383266613764323161336665646363333930376537376776657273696f6e02696973737565645f61741a6b1de2587270726576696f75735f6c6973745f686173685820c21a625ba90b075bd1c851ebd6a3def0cd45484c5ec40a84e16be87a09eeac75",
@@ -3344,181 +3344,181 @@
       "log": {
         "relay": [
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"request\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"disconnect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"network\"}"
+            "message": "{\"event\":\"disconnect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"network\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_add\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
+            "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"approve\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_list_stored\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
+            "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"device_added\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}"
+            "message": "{\"event\":\"device_added\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"198.51.100.24\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"unregistered\",\"ap_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
           },
           {
-            "channel": "apssh.audit",
+            "channel": "ap.audit",
             "level": "INFO",
-            "message": "{\"event\":\"connect\",\"realm\":\"apssh\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"apssh_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
+            "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"macOS 26.1\"}"
           }
         ],
         "pc": [
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\",\"device_count\":1}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":1,\"list_hash\":\"C21A625BA90B075BD1C851EBD6A3DEF0CD45484C5EC40A84E16BE87A09EEAC75\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"device_class\":\"computer\",\"client_address\":\"203.0.113.7\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_signed\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_approved\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"local\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
           }
         ],
         "mac": [
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"device_add_started\",\"realm\":\"apssh\",\"email_hint\":\"t***@firma.cz\"}"
+            "message": "{\"event\":\"device_add_started\",\"realm\":\"ap\",\"email_hint\":\"t***@firma.cz\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_created\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"expires_at\":1797120840}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_submitted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_accepted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
           },
           {
-            "channel": "apssh.secure",
+            "channel": "ap.secure",
             "level": "INFO",
             "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"device_add\",\"pending_state\":\"approved\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\",\"protocol_version\":1,\"pending_kind\":\"device_add\",\"pending_state\":\"approved\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_code_accepted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_confirmed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "INFO",
             "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
             "message": "{\"event\":\"device_add_completed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"device_list_version\":2}"
           },
           {
-            "channel": "apssh.service",
+            "channel": "ap.service",
             "level": "INFO",
-            "message": "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+            "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
           },
           {
-            "channel": "apssh.identity",
+            "channel": "ap.identity",
             "level": "DEBUG",
             "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
           }

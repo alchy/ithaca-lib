@@ -51,8 +51,8 @@ TEST_CASE("relay_address: neplatne tvary") {
 }
 
 TEST_CASE("relay_address: cesta datove nohy prijme jen uzel z a-z, 0-9") {
-    CHECK(legPath("n1").value() == "/apssh/v1/leg/n1");
-    CHECK(legPath("abcdefgh12345678").value() == "/apssh/v1/leg/abcdefgh12345678");
+    CHECK(legPath("n1").value() == "/ap/v1/leg/n1");
+    CHECK(legPath("abcdefgh12345678").value() == "/ap/v1/leg/abcdefgh12345678");
     for (const char* node : {"", "N1", "a/b", "../x", "a b", "abcdefgh123456789", "a?b", "a%2f"}) {
         CAPTURE(node);
         CHECK(legPath(node).error().code == ErrorCode::InvalidArgument);

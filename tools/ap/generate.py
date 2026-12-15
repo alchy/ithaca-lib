@@ -35,15 +35,15 @@ LOG_DOCUMENT = ROOT / "docs" / "protocols" / "ap-log-events.md"
 BEGIN_MARK = "<!-- BEGIN katalog (generuje tools/ap/generate.py) -->"
 END_MARK = "<!-- END katalog -->"
 
-SEED_PREFIX = b"apssh-test-vector/1 "
+SEED_PREFIX = b"ap-test-vector/1 "
 TIME = 1797120000  # 2026-12-13 00:00:00 UTC
-REALM = "apssh"
+REALM = "ap"
 EMAIL = "tomas@firma.cz"
 RELAY = "relay.example.org:443"
 
 
 def seed(label):
-    """Pevne seminko: SHA-256("apssh-test-vector/1 " || popisek)."""
+    """Pevne seminko: SHA-256("ap-test-vector/1 " || popisek)."""
     return fmt.sha256(SEED_PREFIX + label.encode("ascii"))
 
 
@@ -77,7 +77,7 @@ class Device:
         account = {"PC-pracovna": ".\\tomas", "MacBook": "tomas", "Notebook": "MicrosoftAccount\\tomas@firma.cz"}
         system = {"PC-pracovna": "Windows 11 26100", "MacBook": "macOS 26.1", "Notebook": "Windows 11 26100"}
         return {"device_name": self.name, "device_class": self.device_class, "role": role,
-                "os_account": account[self.name], "os_version": system[self.name], "apssh_version": "1.0.0"}
+                "os_account": account[self.name], "os_version": system[self.name], "ap_version": "1.0.0"}
 
     def describe(self):
         return {
@@ -144,7 +144,7 @@ def build_fingerprints(w):
     code = fmt.pairing_code(w.mac.signing_key, w.user_public_key)
     return {
         "description": "Otisky klicu SHA-256(role || 0x00 || klic) a parovaci kod "
-                       "SHA-256(\"apssh-pair/1\" || 0x00 || signing_key || user_public_key). ap-protocol.md, kap. 2.",
+                       "SHA-256(\"ap-pair/1\" || 0x00 || signing_key || user_public_key). ap-protocol.md, kap. 2.",
         "fields": {
             "role": "predpona druhu klice (ASCII)",
             "key": "verejny klic: P-256 nekomprimovany SEC1 (65 B), X25519 surovy (32 B)",
@@ -182,7 +182,7 @@ def build_key_agreement(w):
     swapped = fmt.ecdsa_sign(w.mac.signing_private,
                              fmt.key_agreement_signature_input(w.mac.device_id, w.stranger.key_agreement_key))
     return {
-        "description": "key_agreement_signature = ECDSA-P256-SHA256(\"apssh-ka/1\" || device_id || key_agreement_key) "
+        "description": "key_agreement_signature = ECDSA-P256-SHA256(\"ap-ka/1\" || device_id || key_agreement_key) "
                        "podpisovym klicem zarizeni. ap-protocol.md, kap. 3.",
         "fields": {
             "device": "klice zarizeni (soukrome skalary jen pro test; v provozu jsou v cipu)",
@@ -560,11 +560,11 @@ def build_secret_wrap(w):
             "purpose": "ucel (ASCII)",
             "ephemeral_private_scalar": "jednorazovy soukromy klic odesilatele (pevny jen ve vektoru)",
             "shared_secret": "ECDH: souradnice X spolecneho bodu (32 B)",
-            "info": "info pro HKDF: \"apssh-wrap/1\" a pet slozek, kazda s delkou 2 B big-endian",
+            "info": "info pro HKDF: \"ap-wrap/1\" a pet slozek, kazda s delkou 2 B big-endian",
             "key": "klic AES-256-GCM = HKDF-SHA256(sul prazdna, IKM = shared_secret, info, 32 B)",
             "wrapped": "vystup: efemerni verejny klic (65 B) || sifrovy text || znacka (16 B); nonce 12 nul, AAD prazdna",
             "opens": "zda prijemce obal otevre",
-            "user_key_wrapped_file": "obsah souboru apssh.user_key.wrapped na PC-pracovna (obal pro vlastni dohodovy klic)",
+            "user_key_wrapped_file": "obsah souboru ap.user_key.wrapped na PC-pracovna (obal pro vlastni dohodovy klic)",
         },
         "wrap": {
             "secret": hexa(w.user_secret),
@@ -688,7 +688,7 @@ def build_device_list(w):
                        "verdict": verdict})
     return {
         "description": "Seznam zarizeni: deterministicke CBOR, podpis uzivatelskym klicem (ECDSA P-256, RFC 6979) nad "
-                       "\"apssh-list/1\" || list_bytes, retez previous_list_hash a pravidla prijeti. ap-registry.md.",
+                       "\"ap-list/1\" || list_bytes, retez previous_list_hash a pravidla prijeti. ap-registry.md.",
         "fields": {
             "user_private_scalar": "soukromy uzivatelsky klic (jen pro test)",
             "list": "obsah seznamu citelne (bajty jako hex); zavazne jsou list_bytes",
@@ -877,11 +877,11 @@ def build_messages(w):
     frames[0]["note"] = "jen tvar; platny podpis je v noise-nk.json a noise-nn.json"
     public = [
         {"name": "compat_response", "rule": "compat_response",
-         "request": "GET /apssh/v1/compat?client_version=1.0.0",
+         "request": "GET /ap/v1/compat?client_version=1.0.0",
          "json": {"compatible": True, "relay_version": "1.0.0", "minimum_client_version": "1.0.0",
                   "service_key": base64.b64encode(w.service_key).decode("ascii")}},
-        {"name": "realms_response", "rule": "realms_response", "request": "GET /apssh/v1/realms",
-         "json": [{"name": "apssh", "slots_total": 256, "slots_free": 255, "locked": False}]},
+        {"name": "realms_response", "rule": "realms_response", "request": "GET /ap/v1/realms",
+         "json": [{"name": "ap", "slots_total": 256, "slots_free": 255, "locked": False}]},
     ]
     invalid = [{"description": description, "rule": rule, "value": readable(value), "cbor": hexa(cbor.encode(value))}
                for description, rule, value in build_invalid_values(w)]
@@ -921,7 +921,7 @@ def log_samples(w):
         "online_count": 1, "own_version": 3, "peer_version": 2, "protocol_version": 1, "user_id": w.user_id,
         "email_hint": fmt.email_hint(EMAIL), "expires_at": TIME + 300, "blocked_until": TIME + 900,
         "retry_after": 0, "application": "apssh", "client_address": "203.0.113.7", "client_version": "1.0.0",
-        "relay_version": "1.0.0", "apssh_version": "1.0.0", "os_version": "Windows 11 26100", "compatible": True,
+        "relay_version": "1.0.0", "ap_version": "1.0.0", "os_version": "Windows 11 26100", "compatible": True,
         "channel": 0, "channel_type": "session", "exit_status": 0, "attempts_left": 2, "value": "512",
         "bytes_to_target": 18250, "bytes_to_caller": 921334, "target_realm": "firma", "clean": True,
         "by_peer": False, "messages_sent": 3, "messages_received": 2, "quarantined": False,
@@ -964,7 +964,7 @@ def build_log(w):
             fields.append((name, value))
         message = fmt.log_message(event["event"], fields)
         item = {"channel": event["channel"], "level": event["level"], "message": message}
-        if event["channel"] in ("apssh.relay", "apssh.audit"):
+        if event["channel"] in ("ap.relay", "ap.audit"):
             item["timestamp_us"] = timestamp + index * 1000
             item["relay_line"] = fmt.relay_line(item["timestamp_us"], event["level"], event["channel"], message)
         examples.append(item)

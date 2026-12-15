@@ -189,9 +189,9 @@ TEST_CASE("id a otisky: bajty jako hex velkymi pismeny, prazdne = nezname") {
           "{\"event\":\"access_granted\",\"peer_device_id\":\"" + std::string(64, 'C').replace(1, 0, "").substr(0, 0) +
               "CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD\"}");
     // Vycet, ktery povoluje prazdnou hodnotu (pending_kind, pending_state).
-    CHECK(encoded(EventId::HelloCompleted, {Field::text("apssh"), Field::text("unregistered"), Field::text(""),
+    CHECK(encoded(EventId::HelloCompleted, {Field::text("ap"), Field::text("unregistered"), Field::text(""),
                                             Field::integer(1), Field::text(""), Field::text("")}) ==
-          "{\"event\":\"hello_completed\",\"realm\":\"apssh\",\"device_state\":\"unregistered\",\"user_id\":\"\","
+          "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"unregistered\",\"user_id\":\"\","
           "\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}");
 }
 

@@ -1,5 +1,5 @@
 // @component ap_connection
-// @purpose   Dotaz na verejne API relay `GET /apssh/v1/compat`: kompatibilita verzi a verejny klic sluzby pro obal relay.
+// @purpose   Dotaz na verejne API relay `GET /ap/v1/compat`: kompatibilita verzi a verejny klic sluzby pro obal relay.
 // @depends   core, crypto, ap_transport
 // @thread    any
 //

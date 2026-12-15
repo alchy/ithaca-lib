@@ -94,7 +94,7 @@ Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 
 `ap_device_open(options_json)` bere `{"profile", "create", "log", "transport", "reconnect"}`
 (vše volitelné; `profile` = složka, jinak `ITHACA_CONFIG_DIR` / výchozí; `log` = log do
-`<profil>/apssh.log`). Stav, zařízení, žádosti a události jsou JSON podle
+`<profil>/ap.log`). Stav, zařízení, žádosti a události jsou JSON podle
 [`ap_device`](ap_device.md): události `{"event": "<jméno>", …pole}`; id a kódy jako hex,
 kódy k zobrazení mají navíc text ve skupinách pod klíčem `<jméno>_display` (`pairing_code_display`,
 `safety_code_display`, `fingerprint_display`). Kódy z telefonu jdou parametrem `const char*` a
@@ -109,7 +109,7 @@ Jména polí jsou stejná jako v katalogu zpráv a v typech [`ap_control`](ap_co
 | Hodnota | Tvar |
 |---|---|
 | konfigurace zařízení | `{service_key, realm, device_info, account?, protocol_versions?, timing?, record_messages?, random?}` |
-| `device_info` | `{device_name, device_class, role, os_account, os_version, apssh_version}` |
+| `device_info` | `{device_name, device_class, role, os_account, os_version, ap_version}` |
 | `account` (zařízení) | `{user_id, user_public_key, signed_device_list, wrapped_user_key?}` |
 | konfigurace relay | `{service_private_key, node, client_address, protocol_versions?, timing?, record_messages?, random?}` |
 | `timing` | `{ping_interval_ms?, keepalive_timeout_ms?, unregistered_limit_ms?, handshake_timeout_ms?}` (výchozí 25 000 / 60 000 / 2 100 000 / 30 000) |

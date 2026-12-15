@@ -1,5 +1,5 @@
 {
-  "description": "Seznam zarizeni: deterministicke CBOR, podpis uzivatelskym klicem (ECDSA P-256, RFC 6979) nad \"apssh-list/1\" || list_bytes, retez previous_list_hash a pravidla prijeti. ap-registry.md.",
+  "description": "Seznam zarizeni: deterministicke CBOR, podpis uzivatelskym klicem (ECDSA P-256, RFC 6979) nad \"ap-list/1\" || list_bytes, retez previous_list_hash a pravidla prijeti. ap-registry.md.",
   "fields": {
     "user_private_scalar": "soukromy uzivatelsky klic (jen pro test)",
     "list": "obsah seznamu citelne (bajty jako hex); zavazne jsou list_bytes",
@@ -12,14 +12,14 @@
     "verdict": "vysledek pravidel prijeti: accepted, unchanged, invalid, bad_signature, wrong_account, older, fork, broken_chain"
   },
   "user_id": "u_a1965bf67082fa7d21a3fedcc3907e77",
-  "realm": "apssh",
+  "realm": "ap",
   "user_private_scalar": "4a75c9bb7cb8df2bb95d75ccae1f189fe0a1bf89ca66494c9883ecc6627b2759",
   "user_public_key": "04ac35d7745b0008335ad4b8dcb01b5b44bf093e6729ce891eb6a1767bc349ce7755e21cbd8d42ed3458f287969f823cf2d262f4cc5ffc5bb14bd313cc5b104690",
   "chain": [
     {
       "name": "version_1",
       "list": {
-        "realm": "apssh",
+        "realm": "ap",
         "devices": [
           {
             "name": "PC-pracovna",
@@ -45,7 +45,7 @@
     {
       "name": "version_2",
       "list": {
-        "realm": "apssh",
+        "realm": "ap",
         "devices": [
           {
             "name": "PC-pracovna",
@@ -80,7 +80,7 @@
     {
       "name": "version_3",
       "list": {
-        "realm": "apssh",
+        "realm": "ap",
         "devices": [
           {
             "name": "PC-pracovna",

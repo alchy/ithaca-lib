@@ -12,7 +12,7 @@ klíč, který relay nemá; relay seznam jen přenáší a ukládá. Komponenta 
 síť ani hodiny – čas `issued_at` se předává) a dává:
 
 - **formát**: deterministické kódování `list_bytes`, přísný rozbor s ověřením obsahu, hash,
-  podpis (`apssh-list/1`), obal `signed_device_list = [list_bytes, signature]`,
+  podpis (`ap-list/1`), obal `signed_device_list = [list_bytes, signature]`,
 - **pravidla přijetí** `acceptDeviceList` v závazném pořadí s osmi verdikty,
 - **operace podepisujícího počítače**: první seznam (`createFirstDeviceList`) a nová verze
   s přidaným zařízením (`addDeviceToList`),
@@ -118,7 +118,7 @@ událost. Nic neukládá: po `accepted` si volající vezme `signedList()` a ulo
 `Relay`, `Peer` (protějšek v ap obalu), `Device` (pohled relay). `setLogger(logger)` nastaví
 nebo vypne logger dodatečně (např. po tichém načtení seznamu z disku).
 
-Události (kanál `apssh.identity`, [ap_events.md](ap_events.md)): `device_list_accepted`,
+Události (kanál `ap.identity`, [ap_events.md](ap_events.md)): `device_list_accepted`,
 `device_list_unchanged`, `device_list_rejected` (s verdiktem jako důvodem) a `device_list_signed`
 (z `createFirstDeviceList` / `addDeviceToList`, je-li zadán logger). U seznamu, který nejde přečíst
 nebo ověřit, je v logu verze 0 a případně prázdný hash.
@@ -152,7 +152,7 @@ using namespace ithaca::ap;
 identity::Account account;
 account.user_public_key = user_key.public_key;
 account.user_id = "u_0123456789abcdef0123456789abcdef";
-account.realm = "apssh";
+account.realm = "ap";
 
 // Registrace: počítač podepíše první seznam; přidání: nová verze s notebookem.
 // `computer` a `laptop` jsou identity::NewDevice (jméno, klíče, key_agreement_signature).
@@ -185,7 +185,7 @@ if (verdict == identity::ListVerdict::Accepted) {
 
 ## Co zatím chybí
 
-- **Ukládání**: soubory zařízení (`apssh.device_list`, `apssh.user_key.wrapped`, …) a jejich
+- **Ukládání**: soubory zařízení (`ap.device_list`, `ap.user_key.wrapped`, …) a jejich
   atomický zápis patří vrstvě L6. S tím souvisí ochrana proti vrácení starší verze při načtení
   z disku (`highest_device_list_version`) – `DeviceListKeeper` začíná prázdný a nejvyšší viděnou
   verzi přes restart nedrží.

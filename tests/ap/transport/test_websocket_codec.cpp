@@ -68,8 +68,8 @@ TEST_CASE("websocket: klic a Accept podle prikladu z RFC 6455") {
 
 TEST_CASE("websocket: zadost o prechod a kontrola odpovedi") {
     const std::string key = "dGhlIHNhbXBsZSBub25jZQ==";
-    const std::string request = webSocketRequest("relay.example.org", "/apssh/v1/control", key, "ap/0.1.0");
-    CHECK(request.find("GET /apssh/v1/control HTTP/1.1\r\n") == 0);
+    const std::string request = webSocketRequest("relay.example.org", "/ap/v1/control", key, "ap/0.1.0");
+    CHECK(request.find("GET /ap/v1/control HTTP/1.1\r\n") == 0);
     CHECK(request.find("Host: relay.example.org\r\n") != std::string::npos);
     CHECK(request.find("Upgrade: websocket\r\n") != std::string::npos);
     CHECK(request.find("Sec-WebSocket-Key: " + key + "\r\n") != std::string::npos);

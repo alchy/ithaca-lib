@@ -62,7 +62,7 @@ struct World {
         info.device_name = described.at("device_name").get<std::string>();
         info.os_account = described.at("os_account").get<std::string>();
         info.os_version = described.at("os_version").get<std::string>();
-        info.apssh_version = described.at("apssh_version").get<std::string>();
+        info.ap_version = described.at("ap_version").get<std::string>();
         return info;
     }
     control::DeviceId deviceId(const char* name) const { return hexArray<32>(world.at("devices").at(name).at("device_id")); }
@@ -95,7 +95,7 @@ TEST_CASE("control_connection: stav cteny po udalosti uz nese jeji zmenu (otevre
         config.relay.host = "relay.example.org";
         config.client.service_key = hexArray<32>(world.world.at("service_key"));
         config.client.device_keys = keys.get();
-        config.client.realm = "apssh";
+        config.client.realm = "ap";
         config.client.device_info = world.info("pc");
         config.opener = onceOpener(std::move(pipe.first));
         config.reconnect.enabled = false;
@@ -207,7 +207,7 @@ TEST_CASE("session_connection: stav cteny po udalosti uz nese jeji zmenu (otevre
             config.session.device_keys = keys;
             config.session.account.user_public_key = hexArray<65>(world.world.at("user_public_key"));
             config.session.account.user_id = world.world.at("user_id").get<std::string>();
-            config.session.account.realm = "apssh";
+            config.session.account.realm = "ap";
             config.session.signed_device_list = hexBytes(world.world.at("signed_list_2"));
             config.opener = onceOpener(std::move(link));
             return config;

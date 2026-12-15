@@ -61,7 +61,7 @@ TEST_CASE("p256Sign: deterministicky ECDSA-SHA256, RFC 6979 A.2.5 (zpravy \"samp
 TEST_CASE("p256Sign: dva podpisy teze zpravy jsou bajtove shodne; jina zprava da jiny podpis") {
     const auto pair = crypto::p256GenerateKeyPair();
     REQUIRE(pair.ok());
-    const std::vector<uint8_t> message = bytesOf("apssh-list/1 example bytes");
+    const std::vector<uint8_t> message = bytesOf("ap-list/1 example bytes");
 
     const auto first = crypto::p256Sign(pair.value().private_key.view(), message);
     const auto second = crypto::p256Sign(pair.value().private_key.view(), message);
@@ -70,7 +70,7 @@ TEST_CASE("p256Sign: dva podpisy teze zpravy jsou bajtove shodne; jina zprava da
     CHECK(first.value() == second.value());
     CHECK(crypto::p256Verify(pair.value().public_key, message, first.value()).ok());
 
-    const auto other = crypto::p256Sign(pair.value().private_key.view(), bytesOf("apssh-list/1 example byteS"));
+    const auto other = crypto::p256Sign(pair.value().private_key.view(), bytesOf("ap-list/1 example byteS"));
     REQUIRE(other.ok());
     CHECK(other.value() != first.value());
 

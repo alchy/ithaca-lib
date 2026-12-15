@@ -22,7 +22,7 @@
 // Vlakna: metody smi volat libovolne vlakno (i soubezne); operace automatu se provadeji na vlaknu
 // spojeni a volajici ceka na jejich navratovy stav. Udalosti se ctou frontou - z vlakna spojeni se
 // do aplikace nic nevola. NENI RT-SAFE.
-// Log (je-li v ControlClient::Config logger): udalosti katalogu na kanalu apssh.transport
+// Log (je-li v ControlClient::Config logger): udalosti katalogu na kanalu ap.transport
 // (control_connecting, control_connected, control_connect_failed, control_retry_scheduled,
 // control_disconnected) a vse, co pise automat.
 #pragma once

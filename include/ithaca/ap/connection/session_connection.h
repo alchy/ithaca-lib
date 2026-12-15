@@ -3,7 +3,7 @@
 // @depends   core, ap_control, ap_events, ap_transport
 // @thread    any
 //
-// Datova noha (docs/protocols/ap-protocol.md, kap. 7): WebSocket `/apssh/v1/leg/<uzel>` na
+// Datova noha (docs/protocols/ap-protocol.md, kap. 7): WebSocket `/ap/v1/leg/<uzel>` na
 // adrese relay, kterou zarizeni zna; prvni binarni zprava je presne 32 B `session_token`, dal
 // proud bajtu ap obalu (zpravy po nejvys 64 KiB, hranice nenesou vyznam). Kod zavreni 4001 =
 // token odmitnut, 4002 = druha noha neprisla. Noha ma keepalive WebSocketu (ping po 30 s ticha).
@@ -20,7 +20,7 @@
 // Vlakna: metody smi volat libovolne vlakno; send() z vice vlaken zaroven zachova poradi jen v
 // ramci jednoho vlakna. Z vlakna spojeni se do aplikace nic nevola. NENI RT-SAFE.
 // Log (je-li v DeviceSession::Config logger): leg_connecting, leg_connected, leg_connect_failed,
-// leg_closed na kanalu apssh.transport a vse, co pise relace. Token se neloguje.
+// leg_closed na kanalu ap.transport a vse, co pise relace. Token se neloguje.
 #pragma once
 
 #include <ithaca/ap/connection/link_events.h>

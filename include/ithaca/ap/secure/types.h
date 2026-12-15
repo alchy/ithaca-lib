@@ -21,14 +21,14 @@ using crypto::ByteView;
 
 // Otisk klice nebo parovaci kod: SHA-256, 32 bajtu.
 using Fingerprint = crypto::Sha256Digest;
-// Id zarizeni = otisk podpisoveho klice zarizeni (role "apssh-device/1").
+// Id zarizeni = otisk podpisoveho klice zarizeni (role "ap-device/1").
 using DeviceId = Fingerprint;
 // Konecny hash handshaku Noise (h), 32 bajtu.
 using HandshakeHash = crypto::Sha256Digest;
 // Id spojeni (session_id z ridicich zprav), 16 bajtu; L2 ho jen uvadi v logu.
 using SessionId = std::array<uint8_t, 16>;
 
-// Verze obalu, ve ktere bezi handshake (prolog a kontext "apssh/1").
+// Verze obalu, ve ktere bezi handshake (prolog a kontext "ap/1").
 inline constexpr uint16_t kProtocolVersion = 1;
 
 // Ktery obal: obal relay (zarizeni <-> relay) nebo ap obal (zarizeni <-> zarizeni).

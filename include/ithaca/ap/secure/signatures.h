@@ -1,13 +1,13 @@
 // @component ap_secure
-// @purpose   Podpisy s kontextem vrstvy L2: vstup podpisu handshaku a podpis dohodoveho klice (apssh-ka/1).
+// @purpose   Podpisy s kontextem vrstvy L2: vstup podpisu handshaku a podpis dohodoveho klice (ap-ka/1).
 // @depends   core, crypto
 // @thread    any
 //
 // Kazdy podpis zacina kontextem, takze stejny klic nikdy nepodepise stejne bajty pro dva ucely
 // (ap-protocol.md, kap. 3):
-//   handshake obalu relay   "apssh/1 relay" || 0x00 || role || 0x00 || h      (51 B)
-//   handshake ap obalu   "apssh/1 e2e"   || 0x00 || role || 0x00 || h      (49 B)
-//   key_agreement_signature "apssh-ka/1" || device_id || key_agreement_key    (107 B)
+//   handshake obalu relay   "ap/1 relay" || 0x00 || role || 0x00 || h      (51 B)
+//   handshake ap obalu   "ap/1 e2e"   || 0x00 || role || 0x00 || h      (49 B)
+//   key_agreement_signature "ap-ka/1" || device_id || key_agreement_key    (107 B)
 // Podpisy se jen overuji, nikdy neporovnavaji ani nehashuji (cip podepisuje nahodne).
 // Vlakno: libovolne mimo RT.
 #pragma once

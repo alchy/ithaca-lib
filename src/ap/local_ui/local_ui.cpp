@@ -308,7 +308,7 @@ struct LocalUi::Impl {
     }
 
     bool loggedIn(const HttpRequest& request) const {
-        const std::string* given = request.header("x-apssh-session");
+        const std::string* given = request.header("x-ap-session");
         return given != nullptr && crypto::constantTimeEqual(crypto::ByteView(reinterpret_cast<const uint8_t*>(given->data()), given->size()),
                                                              crypto::ByteView(reinterpret_cast<const uint8_t*>(session_key.data()), session_key.size()));
     }

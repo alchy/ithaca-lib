@@ -28,11 +28,11 @@ Záznam zařízení (mapa):
 |---|---|---|
 | `name` | text 1–64 B UTF-8, bez řídicích znaků | jméno zařízení |
 | `added_at` | číslo 0 … 2⁴⁰−1 | kdy bylo zařízení přidáno, sekundy od epochy |
-| `device_id` | bajty, 32 | otisk `signing_key` (`apssh-device/1`) |
+| `device_id` | bajty, 32 | otisk `signing_key` (`ap-device/1`) |
 | `signing_key` | bajty, 65 | podpisový klíč zařízení (P-256) |
 | `device_class` | `computer` · `phone` | třída zařízení |
 | `key_agreement_key` | bajty, 65 | dohodový klíč zařízení (P-256) |
-| `key_agreement_signature` | bajty, 64 | `ECDSA("apssh-ka/1" ‖ device_id ‖ key_agreement_key)` klíčem `signing_key` |
+| `key_agreement_signature` | bajty, 64 | `ECDSA("ap-ka/1" ‖ device_id ‖ key_agreement_key)` klíčem `signing_key` |
 
 Žádná další pole. `list_bytes` kóduje **jen ten, kdo podepisuje** (jádro knihovny); všichni ostatní
 pracují s přijatými bajty a nikdy je nekódují znovu.
@@ -46,13 +46,13 @@ Hashují a porovnávají se jen `list_bytes`, nikdy podpis ani obal.
 ## 2. Podpis a obal
 
 ```
-signature          = ECDSA-P256-SHA256("apssh-list/1" ‖ list_bytes)     uživatelským klíčem, RFC 6979, r ‖ s
+signature          = ECDSA-P256-SHA256("ap-list/1" ‖ list_bytes)     uživatelským klíčem, RFC 6979, r ‖ s
 signed_device_list = CBOR pole [list_bytes, signature]                  2 prvky: bajty, bajty (64)
 ```
 
 - Podpis je deterministický: dva podpisy téže verze jsou bajtově shodné.
 - `signed_device_list` je tvar, ve kterém seznam cestuje ve zprávách (`device_list`), v ap
-  obalu a ve kterém je uložený v **`apssh.device_list.cbor`** (soubor = přesně tyto bajty).
+  obalu a ve kterém je uložený v **`ap.device_list.cbor`** (soubor = přesně tyto bajty).
 - Podpis se ověřuje nad přijatými `list_bytes`.
 
 ## 3. Platnost seznamu
@@ -60,7 +60,7 @@ signed_device_list = CBOR pole [list_bytes, signature]                  2 prvky:
 Seznam je **platný**, když projde vše:
 
 1. obal je deterministické CBOR pole o dvou prvcích (bajty; bajty délky 64), nic za ním;
-2. podpis platí pro `"apssh-list/1" ‖ list_bytes` a **uživatelský klíč, který příjemce zná**
+2. podpis platí pro `"ap-list/1" ‖ list_bytes` a **uživatelský klíč, který příjemce zná**
    (kap. 6);
 3. `list_bytes` je deterministické CBOR přesně podle kap. 1 – neznámý nebo chybějící klíč,
    opakovaný klíč, nekanonický tvar, špatný typ nebo délka = neplatný;
@@ -89,8 +89,8 @@ který příjemce drží (nebo žádný). Kroky v tomto pořadí; první, který
 | 9 | `version` = držená + 1 a `previous_list_hash` ≠ `list_hash` drženého | `broken_chain` |
 | 10 | jinak (`version` = držená + 1 s navazujícím hashem, nebo vyšší) | `accepted` |
 
-- **`accepted`** → seznam se uloží (`apssh.device_list.cbor`) a `highest_device_list_version`
-  v `apssh.device.json` se zvýší. Vše ostatní nic nemění.
+- **`accepted`** → seznam se uloží (`ap.device_list.cbor`) a `highest_device_list_version`
+  v `ap.device.json` se zvýší. Vše ostatní nic nemění.
 - **`fork`** a **`broken_chain`** = rozdvojení: varování v UI, nic se nemění.
 - **Mezera ve verzích** (krok 10, `version` > držená + 1): zařízení, které bylo při víc změnách
   offline, dostane od relay jen poslední verzi; řetěz ověřit nemůže a rozhoduje podpis. Řetěz
@@ -123,12 +123,12 @@ Podepisuje počítač účtu, který drží uživatelský klíč:
 ## 6. Uživatelský klíč
 
 - **Klíč:** ECDSA P-256; soukromý klíč je skalár 32 B, veřejný `user_public_key` 65 B. Jeho otisk
-  (`apssh-user/1`) je kód bezpečnosti.
+  (`ap-user/1`) je kód bezpečnosti.
 - **Známý uživatelský klíč** zařízení = `user_public_key`, který zařízení samo vytvořilo
   (registrace) nebo ze kterého spočítalo párovací kód potvrzený uživatelem (přidání zařízení).
-  Je uložený v `apssh.device.json` jako `user_public_key` (130 hex znaků). Od relay se nikdy
+  Je uložený v `ap.device.json` jako `user_public_key` (130 hex znaků). Od relay se nikdy
   nepřebírá bez párovacího kódu.
-- **`apssh.user_key.wrapped`** = soukromý uživatelský klíč obalený pro dohodový klíč čipu tohoto
+- **`ap.user_key.wrapped`** = soukromý uživatelský klíč obalený pro dohodový klíč čipu tohoto
   zařízení: výstup obalení tajemství ([protocol](ap-protocol.md), kap. 8) s účelem `user-key`,
   `user_id` účtu a `device_id` tohoto zařízení; soubor = přesně těchto 113 B.
 - **Doručení novému počítači** (`wrapped_user_key` v `device_add_approve` / `device_add_result`):

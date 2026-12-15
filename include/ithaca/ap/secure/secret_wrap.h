@@ -5,7 +5,7 @@
 //
 // ap-protocol.md, kap. 8:
 //   Z      = ECDH(e, key_agreement_key prijemce)
-//   info   = "apssh-wrap/1" || L(user_id) || L(device_id prijemce) || L(ucel) || L(E) || L(key_agreement_key)
+//   info   = "ap-wrap/1" || L(user_id) || L(device_id prijemce) || L(ucel) || L(E) || L(key_agreement_key)
 //   klic   = HKDF-SHA256(sul prazdna, Z, info, 32 B)
 //   vystup = E (65 B) || AES-256-GCM(klic, nonce = 12 nul, AAD prazdna, tajemstvi) || znacka (16 B)
 // Klic se pouzije prave jednou (novy jednorazovy par pro kazde obaleni), proto je nonce pevny.
@@ -34,7 +34,7 @@ namespace ithaca::ap::secure {
 // Meze obalu (schema wrapped_secret): 82 .. 4096 B, tj. tajemstvi 1 .. 4015 B.
 inline constexpr size_t kWrapOverhead = crypto::kP256PublicKeySize + 16;
 inline constexpr size_t kWrappedSecretMaxSize = 4096;
-// Obaleny uzivatelsky klic (skalar 32 B): 113 B. Tvar souboru apssh.user_key.wrapped i pole wrapped_user_key.
+// Obaleny uzivatelsky klic (skalar 32 B): 113 B. Tvar souboru ap.user_key.wrapped i pole wrapped_user_key.
 inline constexpr size_t kWrappedUserKeySize = kWrapOverhead + crypto::kP256PrivateKeySize;
 // Ucel obaleni uzivatelskeho klice.
 inline constexpr std::string_view kWrapPurposeUserKey = "user-key";
