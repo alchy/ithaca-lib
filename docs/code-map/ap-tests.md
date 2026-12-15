@@ -1,81 +1,34 @@
-# Mapa kódu – ithaca-lib: `apssh_profile`
+# Mapa kódu – ithaca-lib: `ap-tests`
 
 Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
 Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 
 ```mermaid
 flowchart LR
-    subgraph n_sg_apssh_profile["apssh_profile"]
-        n_include_ithaca_apssh_profile_profile_h["<b>profile.h</b><br/>RegistrationState<br/>registrationStateName()<br/>Settings<br/>ServicePin<br/>Profile<br/>Options<br/>open()<br/>deviceInfo()<br/>… +23"]:::c19
-        n_src_apssh_profile_profile_cpp["<b>profile.cpp</b><br/>fileExists()<br/>std::filesystem::is_regular_file()<br/>removeFile()<br/>LockedDeviceKeys<br/>sign()<br/>agree()<br/>writeKeys()<br/>content()<br/>… +40"]:::c19
-        n_src_apssh_profile_system_info_cpp["<b>system_info.cpp</b><br/>environmentOr()<br/>osVersion()<br/>hostName()<br/>osAccountName()"]:::c19
+    subgraph n_sg_ap_tests["ap-tests"]
+        n_tests_ap_support_ap_test_util_h["<b>ap_test_util.h</b><br/>loadFixture()<br/>hexBytes()<br/>hexArray()<br/>deviceKeys()<br/>LoggedEvent<br/>EventLog<br/>goldenEvent()"]:::c2
+        n_tests_fixtures_ap_tls_make_test_certificates_sh["<b>make_test_certificates.sh</b><br/>new_key()<br/>new_root()<br/>new_leaf()"]:::c2
     end
-    subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
-    end
-    subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c9
-        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c9
-    end
-    subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["device.h"]:::c11
-    end
-    subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c15
-    end
-    subgraph n_sg_apssh_profile_tests["apssh_profile-tests"]
-        n_tests_apssh_profile_test_profile_cpp["test_profile.cpp"]:::c20
-    end
-    subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c21
-        n_include_ithaca_apssh_secure_types_h["types.h"]:::c21
-    end
-    subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c23
-    end
-    subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
-        n_include_ithaca_core_version_h["version.h"]:::c34
+    subgraph n_sg_ap_codec["ap_codec"]
+        n_include_ithaca_ap_codec_text_h["text.h"]:::c5
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c36
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c36
         n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c36
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c36
     end
     subgraph n_sg_io["io"]
         n_include_ithaca_io_json_file_h["json_file.h"]:::c43
-        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c43
         n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c43
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c43
     end
-    subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c68
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c68
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c68
+    subgraph n_sg_log["log"]
+        n_include_ithaca_log_log_h["log.h"]:::c45
     end
-    n_include_ithaca_apssh_device_device_h --> n_include_ithaca_apssh_profile_profile_h
-    n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_apssh_control_control_client_h
-    n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_apssh_control_messages_h
-    n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_apssh_secure_types_h
-    n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_apssh_transport_relay_address_h
-    n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_crypto_device_keys_h
-    n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_crypto_x25519_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_apssh_identity_device_list_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_apssh_profile_profile_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_core_version_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_crypto_software_device_keys_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_json_file_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_layered_config_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_native_vfs_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_private_file_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_config_dir_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_crc32_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_utf8_path_h
-    n_src_apssh_profile_system_info_cpp --> n_include_ithaca_apssh_profile_profile_h
-    n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_apssh_profile_profile_h
+    n_tests_ap_support_ap_test_util_h --> n_include_ithaca_ap_codec_text_h
+    n_tests_ap_support_ap_test_util_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_tests_ap_support_ap_test_util_h --> n_include_ithaca_crypto_software_device_keys_h
+    n_tests_ap_support_ap_test_util_h --> n_include_ithaca_io_json_file_h
+    n_tests_ap_support_ap_test_util_h --> n_include_ithaca_io_native_vfs_h
+    n_tests_ap_support_ap_test_util_h --> n_include_ithaca_log_log_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -160,6 +113,5 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/apssh/profile/profile.h` | Profil zarizeni na disku: klice zarizeni (softwarove uloziste), nastaveni, ucet, podepsany seznam zarizeni a pripnuty klic sluzby relay; atomicke zapisy, zamek proti druhemu procesu. | core, crypto, apssh_secure, apssh_control, apssh_transport | any | `RegistrationState`, `registrationStateName()`, `Settings`, `ServicePin`, `Profile`, `Options`, `open()`, `deviceInfo()`, `settings()`, `setSetting()`, `registrationState()`, `account()`, `accountRealm()`, `highestDeviceListVersion()`, `storeAccount()`, `storeDeviceList()`, `setAccountLost()`, `clearAccount()`, `servicePin()`, `pinServiceKey()`, `forgetServicePin()`, `create()`, `load()`, `loadSettings()`, `loadAccount()`, `writeState()`, `file()`, `hostName()`, `osAccountName()`, `osVersion()`, `libraryVersion()` |
-| `src/apssh/profile/profile.cpp` | Profil zarizeni na disku: zalozeni a nacteni slozky profilu, softwarove uloziste klicu, ucet a seznam zarizeni s pravidly prijeti, pripnuti klice sluzby. | core, util, io, crypto, apssh_codec, apssh_secure, apssh_identity | any | `fileExists()`, `std::filesystem::is_regular_file()`, `removeFile()`, `LockedDeviceKeys`, `sign()`, `agree()`, `writeKeys()`, `content()`, `io::writePrivateFile()`, `readKeys()`, `validLogLevel()`, `validRealm()`, `validName()`, `std::none_of()`, `hiddenControlAt()`, `validNewName()`, `limitedName()`, `identity::acceptDeviceList()`, `registrationStateName()`, `libraryVersion()`, `Profile::file()`, `util::u8str()`, `Profile::open()`, `profile()`, `Profile::create()`, `writeState()`, `Profile::loadSettings()`, `okStatus()`, `Profile::load()`, `loadAccount()`, `Profile::loadAccount()`, `Profile::writeState()`, `Profile::deviceInfo()`, `Profile::settings()`, `lock()`, `Profile::setSetting()`, `name()`, `Profile::registrationState()`, `Profile::account()`, `Profile::accountRealm()`, `Profile::highestDeviceListVersion()`, `Profile::storeAccount()`, `Profile::storeDeviceList()`, `Profile::setAccountLost()`, `Profile::clearAccount()`, `Profile::servicePin()`, `Profile::pinServiceKey()`, `Profile::forgetServicePin()` |
-| `src/apssh/profile/system_info.cpp` | Udaje o pocitaci pro profil a device_info: jmeno pocitace, ucet OS a verze OS (Windows, POSIX). | – | any | `environmentOr()`, `osVersion()`, `hostName()`, `osAccountName()` |
+| `tests/ap/support/ap_test_util.h` | Pomocnici testu ap: nacteni zlatych vektoru z tests/fixtures/ap, hex, klice zarizeni z vektoru, sberac zaznamu logu. | io, crypto, log, ap_codec | – | `loadFixture()`, `hexBytes()`, `hexArray()`, `deviceKeys()`, `LoggedEvent`, `EventLog`, `goldenEvent()` |
+| `tests/fixtures/ap/tls/make_test_certificates.sh` | Vyrobi TESTOVACI certifikaty TLS pro testy transportu ap (koren, list pro localhost, spatne jmeno, prosly, cizi koren). | – | – | `new_key()`, `new_root()`, `new_leaf()` |

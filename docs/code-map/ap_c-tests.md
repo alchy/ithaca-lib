@@ -1,54 +1,19 @@
-# Mapa kódu – ithaca-lib: `apssh_transport-tests`
+# Mapa kódu – ithaca-lib: `ap_c-tests`
 
 Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
 Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 
 ```mermaid
 flowchart LR
-    subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
-        n_tests_apssh_transport_run_with_test_server_py["<b>run_with_test_server.py</b><br/>main()"]:::c24
-        n_tests_apssh_transport_test_link_runner_cpp["<b>test_link_runner.cpp</b><br/>RecordingHandler<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>tick()<br/>stopRequested()<br/>linkClosed()<br/>… +6"]:::c24
-        n_tests_apssh_transport_test_proxy_tunnel_cpp["<b>test_proxy_tunnel.cpp</b><br/>readRequest()<br/>reply()<br/>FakeProxy<br/>FakeProxy()<br/>step()"]:::c24
-        n_tests_apssh_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c24
-        n_tests_apssh_transport_test_udp_link_cpp["<b>test_udp_link.cpp</b><br/>socket()<br/>Lossy<br/>run()<br/>Pair<br/>Pair()<br/>pump()<br/>done()<br/>pattern()<br/>… +4"]:::c24
-        n_tests_apssh_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c24
-        n_tests_apssh_transport_tls_test_server_py["<b>tls_test_server.py</b><br/>_service_key()<br/>trace()<br/>frame()<br/>close_frame()<br/>WebSocket<br/>send()<br/>send_binary()<br/>abort()<br/>… +6"]:::c24
+    subgraph n_sg_ap_c_tests["ap_c-tests"]
+        n_tests_ap_c_api_header_check_c["<b>header_check.c</b><br/>ap_c_header_check()<br/>ap_api_version()"]:::c4
+        n_tests_ap_c_api_test_ap_c_cpp["<b>test_ap_c.cpp</b><br/>take()<br/>text()<br/>lastError()<br/>hex()"]:::c4
     end
-    subgraph n_sg_apssh_python_tests["apssh-python-tests"]
-        n_python_tests_apssh_api_device_relay_py["device_relay.py"]:::c1
-        n_python_tests_apssh_api_test_network_py["test_network.py"]:::c1
+    subgraph n_sg_ap_c["ap_c"]
+        n_include_ithaca_ap_ap_c_h["ap_c.h"]:::c3
     end
-    subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c23
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c23
-        n_include_ithaca_apssh_transport_memory_link_h["memory_link.h"]:::c23
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c23
-        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c23
-        n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c23
-    end
-    subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
-    end
-    subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c51
-        n_include_ithaca_net_socket_h["socket.h"]:::c51
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c51
-    end
-    n_python_tests_apssh_api_device_relay_py --> n_tests_apssh_transport_tls_test_server_py
-    n_python_tests_apssh_api_test_network_py --> n_tests_apssh_transport_tls_test_server_py
-    n_tests_apssh_transport_run_with_test_server_py --> n_tests_apssh_transport_tls_test_server_py
-    n_tests_apssh_transport_test_link_runner_cpp --> n_include_ithaca_apssh_transport_link_runner_h
-    n_tests_apssh_transport_test_link_runner_cpp --> n_include_ithaca_apssh_transport_memory_link_h
-    n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
-    n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_socket_h
-    n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
-    n_tests_apssh_transport_test_relay_address_cpp --> n_include_ithaca_apssh_transport_link_h
-    n_tests_apssh_transport_test_relay_address_cpp --> n_include_ithaca_apssh_transport_relay_address_h
-    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_apssh_transport_udp_link_h
-    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_core_result_h
-    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_net_punch_h
-    n_tests_apssh_transport_test_websocket_codec_cpp --> n_include_ithaca_apssh_transport_link_h
-    n_tests_apssh_transport_test_websocket_codec_cpp --> n_include_ithaca_apssh_transport_websocket_codec_h
+    n_tests_ap_c_api_header_check_c --> n_include_ithaca_ap_ap_c_h
+    n_tests_ap_c_api_test_ap_c_cpp --> n_include_ithaca_ap_ap_c_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -133,10 +98,5 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/apssh/transport/run_with_test_server.py` | Spusti testovaci server TLS + WebSocket a pod nim zadany testovaci program; porty mu preda v promennych prostredi. | – | main | `main()` |
-| `tests/apssh/transport/test_link_runner.cpp` | Test trubky v pameti a vlakna spojeni LinkRunner bez site: prenos zprav, konec linky, ulohy z jineho vlakna, casovac, opakovani pokusu s rostouci prodlevou, zastaveni. | apssh_transport | – | `RecordingHandler`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `tick()`, `stopRequested()`, `linkClosed()`, `retryScheduled()`, `waitForCount()`, `log()`, `note()`, `nextEvent()`, `runner()` |
-| `tests/apssh/transport/test_proxy_tunnel.cpp` | CONNECT proti zkusebni proxy v procesu: tunel, Basic, odmitnuti, prvni kolo NTLM, vadne a mlcici odpovedi. | net, core | test | `readRequest()`, `reply()`, `FakeProxy`, `FakeProxy()`, `step()` |
-| `tests/apssh/transport/test_relay_address.cpp` | Test adresy relay: rozbor jmena, adresy a portu, hlavicka Host, cesta datove nohy a jmena vyctu podle katalogu logu. | apssh_transport | – | – |
-| `tests/apssh/transport/test_udp_link.cpp` | Linka po UDP: prenos pres ztraty, prehazeni a duplicity, cizi datagramy, zavreni z obou stran, ticho. | apssh_transport, net, core | test | `socket()`, `Lossy`, `run()`, `Pair`, `Pair()`, `pump()`, `done()`, `pattern()`, `out()`, `isClosed()`, `pair()`, `junk()` |
-| `tests/apssh/transport/test_websocket_codec.cpp` | Test kodeku WebSocketu bez site: klic a Accept podle RFC 6455, stavba maskovanych ramcu, rozbor ramcu serveru vcetne fragmentu a vsech poruseni protokolu, hlavicka HTTP. | apssh_transport | – | `serverFrame()`, `parseAll()`, `parser()`, `checkViolation()`, `two()`, `part1()`, `part2()` |
-| `tests/apssh/transport/tls_test_server.py` | Testovaci server TLS + WebSocket + HTTP na 127.0.0.1 jen ze standardni knihovny Pythonu: protistrana sitovych testu transportu a spojeni apssh. | – | any | `_service_key()`, `trace()`, `frame()`, `close_frame()`, `WebSocket`, `send()`, `send_binary()`, `abort()`, `_unmask()`, `Rendezvous`, `TestServer`, `start_in_thread()`, `run()`, `environment()` |
+| `tests/ap/c_api/header_check.c` | Overeni, ze hlavicka ap_c.h jde prelozit cistym C a ze kody chyb maji ocekavane hodnoty. | ap_c | – | `ap_c_header_check()`, `ap_api_version()` |
+| `tests/ap/c_api/test_ap_c.cpp` | Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu. | ap_c | – | `take()`, `text()`, `lastError()`, `hex()` |

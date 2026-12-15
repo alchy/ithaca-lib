@@ -10,79 +10,79 @@ flowchart LR
         n_include_ithaca_core_version_h["<b>version.h</b><br/>versionString()<br/>versionMajor()<br/>versionMinor()<br/>versionPatch()"]:::c34
         n_src_core_version_cpp["<b>version.cpp</b><br/>versionString()"]:::c34
     end
-    subgraph n_sg_apssh_c["apssh_c"]
-        n_include_ithaca_apssh_apssh_c_extension_h["apssh_c_extension.h"]:::c3
-        n_src_apssh_c_api_c_api_support_h["c_api_support.h"]:::c3
-        n_src_apssh_c_api_json_values_h["json_values.h"]:::c3
+    subgraph n_sg_ap_c["ap_c"]
+        n_include_ithaca_ap_ap_c_extension_h["ap_c_extension.h"]:::c3
+        n_src_ap_c_api_c_api_support_h["c_api_support.h"]:::c3
+        n_src_ap_c_api_json_values_h["json_values.h"]:::c3
     end
-    subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c5
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
+    subgraph n_sg_ap_codec["ap_codec"]
+        n_include_ithaca_ap_codec_cbor_h["cbor.h"]:::c5
+        n_include_ithaca_ap_codec_text_h["text.h"]:::c5
     end
-    subgraph n_sg_apssh_connection["apssh_connection"]
-        n_include_ithaca_apssh_connection_compat_h["compat.h"]:::c7
-        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c7
-        n_include_ithaca_apssh_connection_session_connection_h["session_connection.h"]:::c7
+    subgraph n_sg_ap_connection["ap_connection"]
+        n_include_ithaca_ap_connection_compat_h["compat.h"]:::c7
+        n_include_ithaca_ap_connection_control_connection_h["control_connection.h"]:::c7
+        n_include_ithaca_ap_connection_session_connection_h["session_connection.h"]:::c7
     end
-    subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c9
-        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c9
-        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c9
-        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c9
+    subgraph n_sg_ap_control["ap_control"]
+        n_include_ithaca_ap_control_control_client_h["control_client.h"]:::c9
+        n_include_ithaca_ap_control_control_server_h["control_server.h"]:::c9
+        n_include_ithaca_ap_control_device_session_h["device_session.h"]:::c9
+        n_include_ithaca_ap_control_messages_h["messages.h"]:::c9
     end
-    subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["device.h"]:::c11
-        n_src_apssh_device_candidates_h["candidates.h"]:::c11
-        n_src_apssh_device_direct_cpp["direct.cpp"]:::c11
-        n_src_apssh_device_direct_h["direct.h"]:::c11
-        n_src_apssh_device_frame_h["frame.h"]:::c11
-        n_src_apssh_device_punch_cpp["punch.cpp"]:::c11
-        n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c11
+    subgraph n_sg_ap_device["ap_device"]
+        n_include_ithaca_ap_device_device_h["device.h"]:::c11
+        n_src_ap_device_candidates_h["candidates.h"]:::c11
+        n_src_ap_device_direct_cpp["direct.cpp"]:::c11
+        n_src_ap_device_direct_h["direct.h"]:::c11
+        n_src_ap_device_frame_h["frame.h"]:::c11
+        n_src_ap_device_punch_cpp["punch.cpp"]:::c11
+        n_src_ap_device_route_share_cpp["route_share.cpp"]:::c11
     end
-    subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["event.h"]:::c13
+    subgraph n_sg_ap_events["ap_events"]
+        n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
-    subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c15
-        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
+    subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
+        n_include_ithaca_ap_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
     end
-    subgraph n_sg_apssh_local_web["apssh_local_web"]
-        n_include_ithaca_apssh_local_ui_http_server_h["http_server.h"]:::c18
-        n_include_ithaca_apssh_local_ui_local_ui_h["local_ui.h"]:::c18
+    subgraph n_sg_ap_local_web["ap_local_web"]
+        n_include_ithaca_ap_local_ui_http_server_h["http_server.h"]:::c18
+        n_include_ithaca_ap_local_ui_local_ui_h["local_ui.h"]:::c18
     end
-    subgraph n_sg_apssh_profile["apssh_profile"]
-        n_include_ithaca_apssh_profile_profile_h["profile.h"]:::c19
-        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c19
+    subgraph n_sg_ap_profile["ap_profile"]
+        n_include_ithaca_ap_profile_profile_h["profile.h"]:::c19
+        n_src_ap_profile_profile_cpp["profile.cpp"]:::c19
     end
-    subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_auth_frame_h["auth_frame.h"]:::c21
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c21
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c21
-        n_include_ithaca_apssh_secure_frame_h["frame.h"]:::c21
-        n_include_ithaca_apssh_secure_noise_h["noise.h"]:::c21
-        n_include_ithaca_apssh_secure_random_source_h["random_source.h"]:::c21
-        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c21
-        n_include_ithaca_apssh_secure_secret_wrap_h["secret_wrap.h"]:::c21
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c21
-        n_src_apssh_secure_channel_support_h["channel_support.h"]:::c21
+    subgraph n_sg_ap_secure["ap_secure"]
+        n_include_ithaca_ap_secure_auth_frame_h["auth_frame.h"]:::c21
+        n_include_ithaca_ap_secure_device_channel_h["device_channel.h"]:::c21
+        n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
+        n_include_ithaca_ap_secure_frame_h["frame.h"]:::c21
+        n_include_ithaca_ap_secure_noise_h["noise.h"]:::c21
+        n_include_ithaca_ap_secure_random_source_h["random_source.h"]:::c21
+        n_include_ithaca_ap_secure_relay_channel_h["relay_channel.h"]:::c21
+        n_include_ithaca_ap_secure_secret_wrap_h["secret_wrap.h"]:::c21
+        n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
+        n_src_ap_secure_channel_support_h["channel_support.h"]:::c21
     end
-    subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_http_client_h["http_client.h"]:::c23
-        n_include_ithaca_apssh_transport_link_h["link.h"]:::c23
-        n_include_ithaca_apssh_transport_link_runner_h["link_runner.h"]:::c23
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c23
-        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c23
-        n_include_ithaca_apssh_transport_websocket_codec_h["websocket_codec.h"]:::c23
-        n_src_apssh_transport_proxy_auth_cpp["proxy_auth.cpp"]:::c23
-        n_src_apssh_transport_proxy_auth_h["proxy_auth.h"]:::c23
-        n_src_apssh_transport_proxy_tunnel_cpp["proxy_tunnel.cpp"]:::c23
-        n_src_apssh_transport_proxy_tunnel_h["proxy_tunnel.h"]:::c23
-        n_src_apssh_transport_secure_socket_cpp["secure_socket.cpp"]:::c23
-        n_src_apssh_transport_udp_link_cpp["udp_link.cpp"]:::c23
+    subgraph n_sg_ap_transport["ap_transport"]
+        n_include_ithaca_ap_transport_http_client_h["http_client.h"]:::c23
+        n_include_ithaca_ap_transport_link_h["link.h"]:::c23
+        n_include_ithaca_ap_transport_link_runner_h["link_runner.h"]:::c23
+        n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c23
+        n_include_ithaca_ap_transport_udp_link_h["udp_link.h"]:::c23
+        n_include_ithaca_ap_transport_websocket_codec_h["websocket_codec.h"]:::c23
+        n_src_ap_transport_proxy_auth_cpp["proxy_auth.cpp"]:::c23
+        n_src_ap_transport_proxy_auth_h["proxy_auth.h"]:::c23
+        n_src_ap_transport_proxy_tunnel_cpp["proxy_tunnel.cpp"]:::c23
+        n_src_ap_transport_proxy_tunnel_h["proxy_tunnel.h"]:::c23
+        n_src_ap_transport_secure_socket_cpp["secure_socket.cpp"]:::c23
+        n_src_ap_transport_udp_link_cpp["udp_link.cpp"]:::c23
     end
-    subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
-        n_tests_apssh_transport_test_proxy_tunnel_cpp["test_proxy_tunnel.cpp"]:::c24
-        n_tests_apssh_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c24
+    subgraph n_sg_ap_transport_tests["ap_transport-tests"]
+        n_tests_ap_transport_test_proxy_tunnel_cpp["test_proxy_tunnel.cpp"]:::c24
+        n_tests_ap_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c24
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c25
@@ -226,38 +226,38 @@ flowchart LR
         n_tests_workflow_test_registry_cpp["test_registry.cpp"]:::c77
         n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c77
     end
-    n_include_ithaca_apssh_apssh_c_extension_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_codec_cbor_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_codec_text_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_connection_compat_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_connection_control_connection_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_connection_session_connection_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_control_device_session_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_control_messages_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_device_device_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_events_event_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_identity_device_list_keeper_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_local_ui_http_server_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_local_ui_local_ui_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_profile_profile_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_secure_auth_frame_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_secure_device_channel_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_secure_fingerprint_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_secure_frame_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_secure_noise_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_secure_random_source_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_secure_relay_channel_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_secure_secret_wrap_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_secure_signatures_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_transport_http_client_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_transport_link_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_transport_link_runner_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_transport_relay_address_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_transport_udp_link_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_transport_websocket_codec_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_ap_c_extension_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_codec_cbor_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_codec_text_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_connection_compat_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_control_control_server_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_control_messages_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_device_device_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_events_event_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_identity_device_list_keeper_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_local_ui_http_server_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_local_ui_local_ui_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_auth_frame_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_device_channel_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_fingerprint_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_frame_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_noise_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_random_source_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_relay_channel_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_secret_wrap_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_signatures_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_transport_http_client_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_transport_link_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_transport_link_runner_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_transport_relay_address_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_transport_udp_link_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_transport_websocket_codec_h --> n_include_ithaca_core_result_h
     n_include_ithaca_artifact_artifact_h --> n_include_ithaca_core_result_h
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_aead_h --> n_include_ithaca_core_result_h
@@ -304,22 +304,22 @@ flowchart LR
     n_include_ithaca_workflow_session_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_state_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_step_h --> n_include_ithaca_core_result_h
-    n_src_apssh_c_api_c_api_support_h --> n_include_ithaca_core_result_h
-    n_src_apssh_c_api_json_values_h --> n_include_ithaca_core_result_h
-    n_src_apssh_device_candidates_h --> n_include_ithaca_core_result_h
-    n_src_apssh_device_direct_cpp --> n_include_ithaca_core_result_h
-    n_src_apssh_device_direct_h --> n_include_ithaca_core_result_h
-    n_src_apssh_device_frame_h --> n_include_ithaca_core_result_h
-    n_src_apssh_device_punch_cpp --> n_include_ithaca_core_result_h
-    n_src_apssh_device_route_share_cpp --> n_include_ithaca_core_result_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_core_version_h
-    n_src_apssh_secure_channel_support_h --> n_include_ithaca_core_result_h
-    n_src_apssh_transport_proxy_auth_cpp --> n_include_ithaca_core_result_h
-    n_src_apssh_transport_proxy_auth_h --> n_include_ithaca_core_result_h
-    n_src_apssh_transport_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
-    n_src_apssh_transport_proxy_tunnel_h --> n_include_ithaca_core_result_h
-    n_src_apssh_transport_secure_socket_cpp --> n_include_ithaca_core_version_h
-    n_src_apssh_transport_udp_link_cpp --> n_include_ithaca_core_result_h
+    n_src_ap_c_api_c_api_support_h --> n_include_ithaca_core_result_h
+    n_src_ap_c_api_json_values_h --> n_include_ithaca_core_result_h
+    n_src_ap_device_candidates_h --> n_include_ithaca_core_result_h
+    n_src_ap_device_direct_cpp --> n_include_ithaca_core_result_h
+    n_src_ap_device_direct_h --> n_include_ithaca_core_result_h
+    n_src_ap_device_frame_h --> n_include_ithaca_core_result_h
+    n_src_ap_device_punch_cpp --> n_include_ithaca_core_result_h
+    n_src_ap_device_route_share_cpp --> n_include_ithaca_core_result_h
+    n_src_ap_profile_profile_cpp --> n_include_ithaca_core_version_h
+    n_src_ap_secure_channel_support_h --> n_include_ithaca_core_result_h
+    n_src_ap_transport_proxy_auth_cpp --> n_include_ithaca_core_result_h
+    n_src_ap_transport_proxy_auth_h --> n_include_ithaca_core_result_h
+    n_src_ap_transport_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
+    n_src_ap_transport_proxy_tunnel_h --> n_include_ithaca_core_result_h
+    n_src_ap_transport_secure_socket_cpp --> n_include_ithaca_core_version_h
+    n_src_ap_transport_udp_link_cpp --> n_include_ithaca_core_result_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
@@ -330,8 +330,8 @@ flowchart LR
     n_src_process_pty_posix_cpp --> n_include_ithaca_core_result_h
     n_src_process_pty_win_cpp --> n_include_ithaca_core_result_h
     n_src_render_gl_scene_h --> n_include_ithaca_core_result_h
-    n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
-    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_core_result_h
+    n_tests_ap_transport_test_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
+    n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_example_artifact_cpp --> n_include_ithaca_core_result_h
     n_tests_artifact_fixture_set_h --> n_include_ithaca_core_result_h
     n_tests_cmake_consumer_main_cpp --> n_include_ithaca_core_version_h

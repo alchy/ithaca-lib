@@ -66,7 +66,7 @@ struct Scenario {
     std::unique_ptr<crypto::SoftwareDeviceKeys> responder_keys = ap_test::deviceKeys(nn.at("responder"));
     DeviceId             initiator_id = hexArray<32>(nn.at("initiator").at("device_id"));
     DeviceId             responder_id = hexArray<32>(nn.at("responder").at("device_id"));
-    SessionId            session_id = hexArray<16>(io::Json("d743905d740529f0666f8af0d2a8435f"));
+    SessionId            session_id = hexArray<16>(io::Json("dcb1df6fcae8f54c7daaefb37f6ee895"));
     ap_test::EventLog initiator_log;
     ap_test::EventLog responder_log;
     DeviceListKeeper     initiator_list{account(), nullptr};

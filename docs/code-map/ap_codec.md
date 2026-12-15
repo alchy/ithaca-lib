@@ -1,24 +1,90 @@
-# Mapa kódu – ithaca-lib: `apssh_local_ui-tests`
+# Mapa kódu – ithaca-lib: `ap_codec`
 
 Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
 Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 
 ```mermaid
 flowchart LR
-    subgraph n_sg_apssh_local_ui_tests["apssh_local_ui-tests"]
-        n_tests_apssh_local_ui_test_http_server_cpp["<b>test_http_server.cpp</b><br/>Client<br/>Client()<br/>send()<br/>read()<br/>closedByPeer()<br/>startServer()<br/>echoPath()<br/>Case<br/>… +7"]:::c17
-        n_tests_apssh_local_ui_test_local_ui_cpp["<b>test_local_ui.cpp</b><br/>hasError()<br/>EchoBackend<br/>action()<br/>ThrowingBackend<br/>in()<br/>page()"]:::c17
+    subgraph n_sg_ap_codec["ap_codec"]
+        n_include_ithaca_ap_codec_cbor_h["<b>cbor.h</b><br/>CborValue<br/>unsignedInteger()<br/>bytes()<br/>text()<br/>boolean()<br/>array()<br/>map()<br/>asText()<br/>… +8"]:::c5
+        n_include_ithaca_ap_codec_text_h["<b>text.h</b><br/>toHexLower()<br/>toHexUpper()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c5
+        n_src_ap_codec_cbor_cpp["<b>cbor.cpp</b><br/>CborAccess<br/>appendEntry()<br/>writeHead()<br/>encodeText()<br/>encodeItem()<br/>Reader<br/>fail()<br/>take()<br/>… +19"]:::c5
+        n_src_ap_codec_text_cpp["<b>text.cpp</b><br/>toHex()<br/>hexDigit()<br/>utf8CharSize()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c5
     end
-    subgraph n_sg_apssh_local_web["apssh_local_web"]
-        n_include_ithaca_apssh_local_ui_http_server_h["http_server.h"]:::c18
-        n_include_ithaca_apssh_local_ui_local_ui_h["local_ui.h"]:::c18
+    subgraph n_sg_ap_tests["ap-tests"]
+        n_tests_ap_support_ap_test_util_h["ap_test_util.h"]:::c2
     end
-    subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c51
+    subgraph n_sg_ap_c["ap_c"]
+        n_src_ap_c_api_ap_c_cpp["ap_c.cpp"]:::c3
+        n_src_ap_c_api_json_values_cpp["json_values.cpp"]:::c3
     end
-    n_tests_apssh_local_ui_test_http_server_cpp --> n_include_ithaca_apssh_local_ui_http_server_h
-    n_tests_apssh_local_ui_test_http_server_cpp --> n_include_ithaca_net_socket_h
-    n_tests_apssh_local_ui_test_local_ui_cpp --> n_include_ithaca_apssh_local_ui_local_ui_h
+    subgraph n_sg_ap_codec_tests["ap_codec-tests"]
+        n_tests_ap_codec_example_ap_codec_cpp["example_ap_codec.cpp"]:::c6
+        n_tests_ap_codec_test_cbor_cpp["test_cbor.cpp"]:::c6
+        n_tests_ap_codec_test_text_cpp["test_text.cpp"]:::c6
+    end
+    subgraph n_sg_ap_control["ap_control"]
+        n_include_ithaca_ap_control_messages_h["messages.h"]:::c9
+        n_src_ap_control_messages_cpp["messages.cpp"]:::c9
+    end
+    subgraph n_sg_ap_device["ap_device"]
+        n_src_ap_device_candidates_h["candidates.h"]:::c11
+        n_src_ap_device_direct_cpp["direct.cpp"]:::c11
+        n_src_ap_device_punch_cpp["punch.cpp"]:::c11
+        n_src_ap_device_route_share_cpp["route_share.cpp"]:::c11
+    end
+    subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_device_test_route_share_cpp["test_route_share.cpp"]:::c12
+    end
+    subgraph n_sg_ap_events["ap_events"]
+        n_src_ap_events_event_cpp["event.cpp"]:::c13
+    end
+    subgraph n_sg_ap_identity["ap_identity"]
+        n_src_ap_identity_device_list_cpp["device_list.cpp"]:::c15
+    end
+    subgraph n_sg_ap_identity_tests["ap_identity-tests"]
+        n_tests_ap_identity_test_device_list_cpp["test_device_list.cpp"]:::c16
+    end
+    subgraph n_sg_ap_profile["ap_profile"]
+        n_src_ap_profile_profile_cpp["profile.cpp"]:::c19
+    end
+    subgraph n_sg_ap_secure["ap_secure"]
+        n_src_ap_secure_auth_frame_cpp["auth_frame.cpp"]:::c21
+        n_src_ap_secure_fingerprint_cpp["fingerprint.cpp"]:::c21
+    end
+    subgraph n_sg_ap_secure_tests["ap_secure-tests"]
+        n_tests_ap_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c22
+    end
+    subgraph n_sg_core["core"]
+        n_include_ithaca_core_result_h["result.h"]:::c34
+    end
+    n_include_ithaca_ap_codec_cbor_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_codec_text_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_control_messages_h --> n_include_ithaca_ap_codec_cbor_h
+    n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_c_api_json_values_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_codec_cbor_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_src_ap_codec_cbor_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_codec_text_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_control_messages_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_device_candidates_h --> n_include_ithaca_ap_codec_cbor_h
+    n_src_ap_device_direct_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_src_ap_device_punch_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_src_ap_device_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_src_ap_events_event_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_profile_profile_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_secure_auth_frame_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_src_ap_secure_fingerprint_cpp --> n_include_ithaca_ap_codec_text_h
+    n_tests_ap_codec_example_ap_codec_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_tests_ap_codec_example_ap_codec_cpp --> n_include_ithaca_ap_codec_text_h
+    n_tests_ap_codec_test_cbor_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_tests_ap_codec_test_text_cpp --> n_include_ithaca_ap_codec_text_h
+    n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_tests_ap_secure_test_auth_frame_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_tests_ap_support_ap_test_util_h --> n_include_ithaca_ap_codec_text_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -103,5 +169,7 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/apssh/local_ui/test_http_server.cpp` | Test serveru HTTP mistniho rozhrani: rozbor pozadavku po bajtech a jeho meze, spatne pozadavky, keep-alive, proud udalosti, pomaly klient neblokuje ostatni a mez soubeznych spojeni. | apssh_local_web, net | – | `Client`, `Client()`, `send()`, `read()`, `closedByPeer()`, `startServer()`, `echoPath()`, `Case`, `client()`, `slow()`, `quick()`, `second()`, `third()`, `fourth()`, `reader()` |
-| `tests/apssh/local_ui/test_local_ui.cpp` | Test mistniho weboveho rozhrani bez sluzby aplikace: bearer token, vlastni sluzba a stranka jine aplikace s ochranou pozadavku, vyjimka sluzby (500) a spoustec prohlizece. | apssh_local_web | – | `hasError()`, `EchoBackend`, `action()`, `ThrowingBackend`, `in()`, `page()` |
+| `include/ithaca/ap/codec/cbor.h` | Deterministicke CBOR protokolu ap (RFC 8949, 4.2.1): hodnota, koder a prisny dekoder. | core | any | `CborValue`, `unsignedInteger()`, `bytes()`, `text()`, `boolean()`, `array()`, `map()`, `asText()`, `at()`, `keyAt()`, `append()`, `set()`, `find()`, `hasExactKeys()`, `encodeCbor()`, `decodeCbor()` |
+| `include/ithaca/ap/codec/text.h` | Drobne prevody textu pro protokol ap: hex <-> bajty a kontrola a kraceni UTF-8. | core | any | `toHexLower()`, `toHexUpper()`, `fromHex()`, `isValidUtf8()`, `utf8PrefixSize()` |
+| `src/ap/codec/cbor.cpp` | Implementace deterministickeho koderu CBOR a prisneho dekoderu pro protokol ap. | – | any | `CborAccess`, `appendEntry()`, `writeHead()`, `encodeText()`, `encodeItem()`, `Reader`, `fail()`, `take()`, `head()`, `item()`, `CborValue::unsignedInteger()`, `CborValue::bytes()`, `CborValue::text()`, `CborValue::boolean()`, `CborValue::array()`, `CborValue::map()`, `CborValue::asText()`, `std::string_view()`, `CborValue::at()`, `CborValue::keyAt()`, `CborValue::append()`, `CborValue::set()`, `CborValue::find()`, `CborValue::hasExactKeys()`, `encodeCbor()`, `decodeCbor()`, `reader()` |
+| `src/ap/codec/text.cpp` | Implementace prevodu hex <-> bajty a kontroly a kraceni UTF-8. | – | any | `toHex()`, `hexDigit()`, `utf8CharSize()`, `fromHex()`, `isValidUtf8()`, `utf8PrefixSize()` |

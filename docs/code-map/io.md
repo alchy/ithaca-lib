@@ -35,14 +35,14 @@ flowchart LR
         n_src_io_vfs_cpp["<b>vfs.cpp</b><br/>stem()<br/>lowerExt()<br/>readAll()<br/>bytes()<br/>readText()<br/>std::string()<br/>writeAll()<br/>okStatus()<br/>… +1"]:::c43
         n_src_io_work_dir_cpp["<b>work_dir.cpp</b><br/>clearFolder()<br/>isValidWorkName()<br/>workDirPath()<br/>prepareWorkDir()<br/>isWorkDir()<br/>clearWorkDir()"]:::c43
     end
-    subgraph n_sg_apssh_tests["apssh-tests"]
-        n_tests_apssh_support_apssh_test_util_h["apssh_test_util.h"]:::c2
+    subgraph n_sg_ap_tests["ap-tests"]
+        n_tests_ap_support_ap_test_util_h["ap_test_util.h"]:::c2
     end
-    subgraph n_sg_apssh_profile["apssh_profile"]
-        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c19
+    subgraph n_sg_ap_profile["ap_profile"]
+        n_src_ap_profile_profile_cpp["profile.cpp"]:::c19
     end
-    subgraph n_sg_apssh_profile_tests["apssh_profile-tests"]
-        n_tests_apssh_profile_test_profile_cpp["test_profile.cpp"]:::c20
+    subgraph n_sg_ap_profile_tests["ap_profile-tests"]
+        n_tests_ap_profile_test_profile_cpp["test_profile.cpp"]:::c20
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c25
@@ -188,10 +188,10 @@ flowchart LR
     n_include_ithaca_workflow_session_h --> n_include_ithaca_io_vfs_h
     n_include_ithaca_workflow_state_h --> n_include_ithaca_io_vfs_h
     n_include_ithaca_workflow_step_h --> n_include_ithaca_io_vfs_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_json_file_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_layered_config_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_native_vfs_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_io_private_file_h
+    n_src_ap_profile_profile_cpp --> n_include_ithaca_io_json_file_h
+    n_src_ap_profile_profile_cpp --> n_include_ithaca_io_layered_config_h
+    n_src_ap_profile_profile_cpp --> n_include_ithaca_io_native_vfs_h
+    n_src_ap_profile_profile_cpp --> n_include_ithaca_io_private_file_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_io_hash_h
     n_src_artifact_inspect_cpp --> n_include_ithaca_io_hash_h
     n_src_artifact_inspect_cpp --> n_include_ithaca_io_ndarray_h
@@ -222,12 +222,12 @@ flowchart LR
     n_src_io_vfs_cpp --> n_include_ithaca_io_vfs_h
     n_src_io_work_dir_cpp --> n_include_ithaca_io_work_dir_h
     n_src_workflow_cli_cpp --> n_include_ithaca_io_native_vfs_h
-    n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_io_json_file_h
-    n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_io_native_vfs_h
-    n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_io_private_file_h
-    n_tests_apssh_profile_test_profile_cpp --> n_include_ithaca_io_vfs_h
-    n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_io_json_file_h
-    n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_io_native_vfs_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_json_file_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_private_file_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_vfs_h
+    n_tests_ap_support_ap_test_util_h --> n_include_ithaca_io_json_file_h
+    n_tests_ap_support_ap_test_util_h --> n_include_ithaca_io_native_vfs_h
     n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_json_file_h
     n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_native_vfs_h
     n_tests_artifact_bench_codecs_cpp --> n_include_ithaca_io_ndarray_h

@@ -4,31 +4,31 @@
 
 ```mermaid
 flowchart LR
-    n_apssh_python["<b>apssh-python</b><br/>6 souboru"]:::c0
-    n_apssh_python_tests["<b>apssh-python-tests</b><br/>7 souboru"]:::c1
-    n_apssh_tests["<b>apssh-tests</b><br/>2 souboru"]:::c2
-    n_apssh_c["<b>apssh_c</b><br/>9 souboru"]:::c3
-    n_apssh_c_tests["<b>apssh_c-tests</b><br/>2 souboru"]:::c4
-    n_apssh_codec["<b>apssh_codec</b><br/>4 souboru"]:::c5
-    n_apssh_codec_tests["<b>apssh_codec-tests</b><br/>3 souboru"]:::c6
-    n_apssh_connection["<b>apssh_connection</b><br/>7 souboru"]:::c7
-    n_apssh_connection_tests["<b>apssh_connection-tests</b><br/>4 souboru"]:::c8
-    n_apssh_control["<b>apssh_control</b><br/>11 souboru"]:::c9
-    n_apssh_control_tests["<b>apssh_control-tests</b><br/>7 souboru"]:::c10
-    n_apssh_device["<b>apssh_device</b><br/>10 souboru"]:::c11
-    n_apssh_device_tests["<b>apssh_device-tests</b><br/>2 souboru"]:::c12
-    n_apssh_events["<b>apssh_events</b><br/>3 souboru"]:::c13
-    n_apssh_events_tests["<b>apssh_events-tests</b><br/>3 souboru"]:::c14
-    n_apssh_identity["<b>apssh_identity</b><br/>4 souboru"]:::c15
-    n_apssh_identity_tests["<b>apssh_identity-tests</b><br/>3 souboru"]:::c16
-    n_apssh_local_ui_tests["<b>apssh_local_ui-tests</b><br/>2 souboru"]:::c17
-    n_apssh_local_web["<b>apssh_local_web</b><br/>5 souboru"]:::c18
-    n_apssh_profile["<b>apssh_profile</b><br/>3 souboru"]:::c19
-    n_apssh_profile_tests["<b>apssh_profile-tests</b><br/>1 souboru"]:::c20
-    n_apssh_secure["<b>apssh_secure</b><br/>22 souboru"]:::c21
-    n_apssh_secure_tests["<b>apssh_secure-tests</b><br/>8 souboru"]:::c22
-    n_apssh_transport["<b>apssh_transport</b><br/>22 souboru"]:::c23
-    n_apssh_transport_tests["<b>apssh_transport-tests</b><br/>7 souboru"]:::c24
+    n_ap_python["<b>ap-python</b><br/>7 souboru"]:::c0
+    n_ap_python_tests["<b>ap-python-tests</b><br/>7 souboru"]:::c1
+    n_ap_tests["<b>ap-tests</b><br/>2 souboru"]:::c2
+    n_ap_c["<b>ap_c</b><br/>9 souboru"]:::c3
+    n_ap_c_tests["<b>ap_c-tests</b><br/>2 souboru"]:::c4
+    n_ap_codec["<b>ap_codec</b><br/>4 souboru"]:::c5
+    n_ap_codec_tests["<b>ap_codec-tests</b><br/>3 souboru"]:::c6
+    n_ap_connection["<b>ap_connection</b><br/>7 souboru"]:::c7
+    n_ap_connection_tests["<b>ap_connection-tests</b><br/>4 souboru"]:::c8
+    n_ap_control["<b>ap_control</b><br/>11 souboru"]:::c9
+    n_ap_control_tests["<b>ap_control-tests</b><br/>7 souboru"]:::c10
+    n_ap_device["<b>ap_device</b><br/>10 souboru"]:::c11
+    n_ap_device_tests["<b>ap_device-tests</b><br/>2 souboru"]:::c12
+    n_ap_events["<b>ap_events</b><br/>3 souboru"]:::c13
+    n_ap_events_tests["<b>ap_events-tests</b><br/>3 souboru"]:::c14
+    n_ap_identity["<b>ap_identity</b><br/>4 souboru"]:::c15
+    n_ap_identity_tests["<b>ap_identity-tests</b><br/>3 souboru"]:::c16
+    n_ap_local_ui_tests["<b>ap_local_ui-tests</b><br/>2 souboru"]:::c17
+    n_ap_local_web["<b>ap_local_web</b><br/>5 souboru"]:::c18
+    n_ap_profile["<b>ap_profile</b><br/>3 souboru"]:::c19
+    n_ap_profile_tests["<b>ap_profile-tests</b><br/>1 souboru"]:::c20
+    n_ap_secure["<b>ap_secure</b><br/>22 souboru"]:::c21
+    n_ap_secure_tests["<b>ap_secure-tests</b><br/>8 souboru"]:::c22
+    n_ap_transport["<b>ap_transport</b><br/>22 souboru"]:::c23
+    n_ap_transport_tests["<b>ap_transport-tests</b><br/>7 souboru"]:::c24
     n_artifact["<b>artifact</b><br/>8 souboru"]:::c25
     n_artifact_python["<b>artifact-python</b><br/>11 souboru"]:::c26
     n_artifact_python_tests["<b>artifact-python-tests</b><br/>12 souboru"]:::c27
@@ -70,7 +70,7 @@ flowchart LR
     n_testkit["<b>testkit</b><br/>8 souboru"]:::c63
     n_testkit_tests["<b>testkit-tests</b><br/>4 souboru"]:::c64
     n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c65
-    n_tools["<b>tools</b><br/>9 souboru"]:::c66
+    n_tools["<b>tools</b><br/>10 souboru"]:::c66
     n_tools_tests["<b>tools/tests</b><br/>2 souboru"]:::c67
     n_util["<b>util</b><br/>20 souboru"]:::c68
     n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c69
@@ -83,110 +83,110 @@ flowchart LR
     n_workflow["<b>workflow</b><br/>10 souboru"]:::c76
     n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c77
     n_wrappers["<b>wrappers</b><br/>3 souboru"]:::c78
-    n_apssh_python_tests -->|16| n_apssh_python
-    n_apssh_python_tests -->|2| n_apssh_transport_tests
-    n_apssh_tests -->|1| n_apssh_codec
-    n_apssh_tests -->|2| n_crypto
-    n_apssh_tests -->|2| n_io
-    n_apssh_tests -->|1| n_log
-    n_apssh_c -->|2| n_apssh_codec
-    n_apssh_c -->|4| n_apssh_connection
-    n_apssh_c -->|5| n_apssh_control
-    n_apssh_c -->|3| n_apssh_device
-    n_apssh_c -->|1| n_apssh_events
-    n_apssh_c -->|2| n_apssh_identity
-    n_apssh_c -->|5| n_apssh_secure
-    n_apssh_c -->|1| n_apssh_transport
-    n_apssh_c -->|3| n_core
-    n_apssh_c -->|2| n_crypto
-    n_apssh_c -->|2| n_log
-    n_apssh_c_tests -->|2| n_apssh_c
-    n_apssh_codec -->|2| n_core
-    n_apssh_codec_tests -->|4| n_apssh_codec
-    n_apssh_connection -->|3| n_apssh_control
-    n_apssh_connection -->|2| n_apssh_events
-    n_apssh_connection -->|13| n_apssh_transport
-    n_apssh_connection -->|3| n_core
-    n_apssh_connection -->|1| n_crypto
-    n_apssh_connection_tests -->|5| n_apssh_connection
-    n_apssh_connection_tests -->|2| n_apssh_control
-    n_apssh_connection_tests -->|9| n_apssh_transport
-    n_apssh_connection_tests -->|1| n_crypto
-    n_apssh_connection_tests -->|1| n_net
-    n_apssh_control -->|2| n_apssh_codec
-    n_apssh_control -->|4| n_apssh_events
-    n_apssh_control -->|4| n_apssh_identity
-    n_apssh_control -->|16| n_apssh_secure
-    n_apssh_control -->|4| n_core
-    n_apssh_control -->|6| n_crypto
-    n_apssh_control -->|3| n_log
-    n_apssh_control_tests -->|7| n_apssh_control
-    n_apssh_control_tests -->|2| n_apssh_identity
-    n_apssh_control_tests -->|8| n_apssh_secure
-    n_apssh_control_tests -->|4| n_crypto
-    n_apssh_device -->|4| n_apssh_codec
-    n_apssh_device -->|4| n_apssh_connection
-    n_apssh_device -->|1| n_apssh_control
-    n_apssh_device -->|1| n_apssh_identity
-    n_apssh_device -->|1| n_apssh_profile
-    n_apssh_device -->|2| n_apssh_secure
-    n_apssh_device -->|7| n_apssh_transport
-    n_apssh_device -->|7| n_core
-    n_apssh_device -->|2| n_crypto
-    n_apssh_device -->|2| n_log
-    n_apssh_device -->|7| n_net
-    n_apssh_device_tests -->|1| n_apssh_codec
-    n_apssh_device_tests -->|2| n_apssh_device
-    n_apssh_events -->|1| n_apssh_codec
-    n_apssh_events -->|1| n_core
-    n_apssh_events -->|1| n_log
-    n_apssh_events_tests -->|3| n_apssh_events
-    n_apssh_events_tests -->|1| n_log
-    n_apssh_identity -->|2| n_apssh_codec
-    n_apssh_identity -->|2| n_apssh_events
-    n_apssh_identity -->|4| n_apssh_secure
-    n_apssh_identity -->|2| n_core
-    n_apssh_identity -->|2| n_crypto
-    n_apssh_identity -->|2| n_log
-    n_apssh_identity_tests -->|1| n_apssh_codec
-    n_apssh_identity_tests -->|4| n_apssh_identity
-    n_apssh_identity_tests -->|5| n_apssh_secure
-    n_apssh_identity_tests -->|3| n_crypto
-    n_apssh_local_ui_tests -->|2| n_apssh_local_web
-    n_apssh_local_ui_tests -->|1| n_net
-    n_apssh_local_web -->|2| n_core
-    n_apssh_local_web -->|3| n_crypto
-    n_apssh_local_web -->|1| n_net
-    n_apssh_local_web -->|1| n_util
-    n_apssh_profile -->|1| n_apssh_codec
-    n_apssh_profile -->|2| n_apssh_control
-    n_apssh_profile -->|1| n_apssh_identity
-    n_apssh_profile -->|2| n_apssh_secure
-    n_apssh_profile -->|1| n_apssh_transport
-    n_apssh_profile -->|2| n_core
-    n_apssh_profile -->|3| n_crypto
-    n_apssh_profile -->|4| n_io
-    n_apssh_profile -->|3| n_util
-    n_apssh_profile_tests -->|1| n_apssh_identity
-    n_apssh_profile_tests -->|1| n_apssh_profile
-    n_apssh_profile_tests -->|3| n_apssh_secure
-    n_apssh_profile_tests -->|1| n_crypto
-    n_apssh_profile_tests -->|4| n_io
-    n_apssh_secure -->|2| n_apssh_codec
-    n_apssh_secure -->|2| n_apssh_events
-    n_apssh_secure -->|10| n_core
-    n_apssh_secure -->|26| n_crypto
-    n_apssh_secure -->|2| n_log
-    n_apssh_secure_tests -->|1| n_apssh_codec
-    n_apssh_secure_tests -->|1| n_apssh_identity
-    n_apssh_secure_tests -->|23| n_apssh_secure
-    n_apssh_secure_tests -->|5| n_crypto
-    n_apssh_transport -->|12| n_core
-    n_apssh_transport -->|5| n_crypto
-    n_apssh_transport -->|10| n_net
-    n_apssh_transport_tests -->|7| n_apssh_transport
-    n_apssh_transport_tests -->|2| n_core
-    n_apssh_transport_tests -->|3| n_net
+    n_ap_python_tests -->|17| n_ap_python
+    n_ap_python_tests -->|2| n_ap_transport_tests
+    n_ap_tests -->|1| n_ap_codec
+    n_ap_tests -->|2| n_crypto
+    n_ap_tests -->|2| n_io
+    n_ap_tests -->|1| n_log
+    n_ap_c -->|2| n_ap_codec
+    n_ap_c -->|4| n_ap_connection
+    n_ap_c -->|5| n_ap_control
+    n_ap_c -->|3| n_ap_device
+    n_ap_c -->|1| n_ap_events
+    n_ap_c -->|2| n_ap_identity
+    n_ap_c -->|5| n_ap_secure
+    n_ap_c -->|1| n_ap_transport
+    n_ap_c -->|3| n_core
+    n_ap_c -->|2| n_crypto
+    n_ap_c -->|2| n_log
+    n_ap_c_tests -->|2| n_ap_c
+    n_ap_codec -->|2| n_core
+    n_ap_codec_tests -->|4| n_ap_codec
+    n_ap_connection -->|3| n_ap_control
+    n_ap_connection -->|2| n_ap_events
+    n_ap_connection -->|13| n_ap_transport
+    n_ap_connection -->|3| n_core
+    n_ap_connection -->|1| n_crypto
+    n_ap_connection_tests -->|5| n_ap_connection
+    n_ap_connection_tests -->|2| n_ap_control
+    n_ap_connection_tests -->|9| n_ap_transport
+    n_ap_connection_tests -->|1| n_crypto
+    n_ap_connection_tests -->|1| n_net
+    n_ap_control -->|2| n_ap_codec
+    n_ap_control -->|4| n_ap_events
+    n_ap_control -->|4| n_ap_identity
+    n_ap_control -->|16| n_ap_secure
+    n_ap_control -->|4| n_core
+    n_ap_control -->|6| n_crypto
+    n_ap_control -->|3| n_log
+    n_ap_control_tests -->|7| n_ap_control
+    n_ap_control_tests -->|2| n_ap_identity
+    n_ap_control_tests -->|8| n_ap_secure
+    n_ap_control_tests -->|4| n_crypto
+    n_ap_device -->|4| n_ap_codec
+    n_ap_device -->|4| n_ap_connection
+    n_ap_device -->|1| n_ap_control
+    n_ap_device -->|1| n_ap_identity
+    n_ap_device -->|1| n_ap_profile
+    n_ap_device -->|2| n_ap_secure
+    n_ap_device -->|7| n_ap_transport
+    n_ap_device -->|7| n_core
+    n_ap_device -->|2| n_crypto
+    n_ap_device -->|2| n_log
+    n_ap_device -->|7| n_net
+    n_ap_device_tests -->|1| n_ap_codec
+    n_ap_device_tests -->|2| n_ap_device
+    n_ap_events -->|1| n_ap_codec
+    n_ap_events -->|1| n_core
+    n_ap_events -->|1| n_log
+    n_ap_events_tests -->|3| n_ap_events
+    n_ap_events_tests -->|1| n_log
+    n_ap_identity -->|2| n_ap_codec
+    n_ap_identity -->|2| n_ap_events
+    n_ap_identity -->|4| n_ap_secure
+    n_ap_identity -->|2| n_core
+    n_ap_identity -->|2| n_crypto
+    n_ap_identity -->|2| n_log
+    n_ap_identity_tests -->|1| n_ap_codec
+    n_ap_identity_tests -->|4| n_ap_identity
+    n_ap_identity_tests -->|5| n_ap_secure
+    n_ap_identity_tests -->|3| n_crypto
+    n_ap_local_ui_tests -->|2| n_ap_local_web
+    n_ap_local_ui_tests -->|1| n_net
+    n_ap_local_web -->|2| n_core
+    n_ap_local_web -->|3| n_crypto
+    n_ap_local_web -->|1| n_net
+    n_ap_local_web -->|1| n_util
+    n_ap_profile -->|1| n_ap_codec
+    n_ap_profile -->|2| n_ap_control
+    n_ap_profile -->|1| n_ap_identity
+    n_ap_profile -->|2| n_ap_secure
+    n_ap_profile -->|1| n_ap_transport
+    n_ap_profile -->|2| n_core
+    n_ap_profile -->|3| n_crypto
+    n_ap_profile -->|4| n_io
+    n_ap_profile -->|3| n_util
+    n_ap_profile_tests -->|1| n_ap_identity
+    n_ap_profile_tests -->|1| n_ap_profile
+    n_ap_profile_tests -->|3| n_ap_secure
+    n_ap_profile_tests -->|1| n_crypto
+    n_ap_profile_tests -->|4| n_io
+    n_ap_secure -->|2| n_ap_codec
+    n_ap_secure -->|2| n_ap_events
+    n_ap_secure -->|10| n_core
+    n_ap_secure -->|26| n_crypto
+    n_ap_secure -->|2| n_log
+    n_ap_secure_tests -->|1| n_ap_codec
+    n_ap_secure_tests -->|1| n_ap_identity
+    n_ap_secure_tests -->|23| n_ap_secure
+    n_ap_secure_tests -->|5| n_crypto
+    n_ap_transport -->|12| n_core
+    n_ap_transport -->|5| n_crypto
+    n_ap_transport -->|10| n_net
+    n_ap_transport_tests -->|7| n_ap_transport
+    n_ap_transport_tests -->|2| n_core
+    n_ap_transport_tests -->|3| n_net
     n_artifact -->|3| n_core
     n_artifact -->|7| n_io
     n_artifact -->|1| n_log
@@ -204,9 +204,9 @@ flowchart LR
     n_crypto -->|10| n_core
     n_crypto_tests -->|7| n_core
     n_crypto_tests -->|17| n_crypto
-    n_examples -->|2| n_apssh_connection
-    n_examples -->|1| n_apssh_secure
-    n_examples -->|1| n_apssh_transport
+    n_examples -->|2| n_ap_connection
+    n_examples -->|1| n_ap_secure
+    n_examples -->|1| n_ap_transport
     n_examples -->|4| n_artifact
     n_examples -->|1| n_crypto
     n_examples -->|3| n_gui
@@ -410,31 +410,31 @@ flowchart LR
 
 | Komponenta | Souborů | Mapa |
 |---|---|---|
-| `apssh-python` | 6 | [apssh-python.md](apssh-python.md) |
-| `apssh-python-tests` | 7 | [apssh-python-tests.md](apssh-python-tests.md) |
-| `apssh-tests` | 2 | [apssh-tests.md](apssh-tests.md) |
-| `apssh_c` | 9 | [apssh_c.md](apssh_c.md) |
-| `apssh_c-tests` | 2 | [apssh_c-tests.md](apssh_c-tests.md) |
-| `apssh_codec` | 4 | [apssh_codec.md](apssh_codec.md) |
-| `apssh_codec-tests` | 3 | [apssh_codec-tests.md](apssh_codec-tests.md) |
-| `apssh_connection` | 7 | [apssh_connection.md](apssh_connection.md) |
-| `apssh_connection-tests` | 4 | [apssh_connection-tests.md](apssh_connection-tests.md) |
-| `apssh_control` | 11 | [apssh_control.md](apssh_control.md) |
-| `apssh_control-tests` | 7 | [apssh_control-tests.md](apssh_control-tests.md) |
-| `apssh_device` | 10 | [apssh_device.md](apssh_device.md) |
-| `apssh_device-tests` | 2 | [apssh_device-tests.md](apssh_device-tests.md) |
-| `apssh_events` | 3 | [apssh_events.md](apssh_events.md) |
-| `apssh_events-tests` | 3 | [apssh_events-tests.md](apssh_events-tests.md) |
-| `apssh_identity` | 4 | [apssh_identity.md](apssh_identity.md) |
-| `apssh_identity-tests` | 3 | [apssh_identity-tests.md](apssh_identity-tests.md) |
-| `apssh_local_ui-tests` | 2 | [apssh_local_ui-tests.md](apssh_local_ui-tests.md) |
-| `apssh_local_web` | 5 | [apssh_local_web.md](apssh_local_web.md) |
-| `apssh_profile` | 3 | [apssh_profile.md](apssh_profile.md) |
-| `apssh_profile-tests` | 1 | [apssh_profile-tests.md](apssh_profile-tests.md) |
-| `apssh_secure` | 22 | [apssh_secure.md](apssh_secure.md) |
-| `apssh_secure-tests` | 8 | [apssh_secure-tests.md](apssh_secure-tests.md) |
-| `apssh_transport` | 22 | [apssh_transport.md](apssh_transport.md) |
-| `apssh_transport-tests` | 7 | [apssh_transport-tests.md](apssh_transport-tests.md) |
+| `ap-python` | 7 | [ap-python.md](ap-python.md) |
+| `ap-python-tests` | 7 | [ap-python-tests.md](ap-python-tests.md) |
+| `ap-tests` | 2 | [ap-tests.md](ap-tests.md) |
+| `ap_c` | 9 | [ap_c.md](ap_c.md) |
+| `ap_c-tests` | 2 | [ap_c-tests.md](ap_c-tests.md) |
+| `ap_codec` | 4 | [ap_codec.md](ap_codec.md) |
+| `ap_codec-tests` | 3 | [ap_codec-tests.md](ap_codec-tests.md) |
+| `ap_connection` | 7 | [ap_connection.md](ap_connection.md) |
+| `ap_connection-tests` | 4 | [ap_connection-tests.md](ap_connection-tests.md) |
+| `ap_control` | 11 | [ap_control.md](ap_control.md) |
+| `ap_control-tests` | 7 | [ap_control-tests.md](ap_control-tests.md) |
+| `ap_device` | 10 | [ap_device.md](ap_device.md) |
+| `ap_device-tests` | 2 | [ap_device-tests.md](ap_device-tests.md) |
+| `ap_events` | 3 | [ap_events.md](ap_events.md) |
+| `ap_events-tests` | 3 | [ap_events-tests.md](ap_events-tests.md) |
+| `ap_identity` | 4 | [ap_identity.md](ap_identity.md) |
+| `ap_identity-tests` | 3 | [ap_identity-tests.md](ap_identity-tests.md) |
+| `ap_local_ui-tests` | 2 | [ap_local_ui-tests.md](ap_local_ui-tests.md) |
+| `ap_local_web` | 5 | [ap_local_web.md](ap_local_web.md) |
+| `ap_profile` | 3 | [ap_profile.md](ap_profile.md) |
+| `ap_profile-tests` | 1 | [ap_profile-tests.md](ap_profile-tests.md) |
+| `ap_secure` | 22 | [ap_secure.md](ap_secure.md) |
+| `ap_secure-tests` | 8 | [ap_secure-tests.md](ap_secure-tests.md) |
+| `ap_transport` | 22 | [ap_transport.md](ap_transport.md) |
+| `ap_transport-tests` | 7 | [ap_transport-tests.md](ap_transport-tests.md) |
 | `artifact` | 8 | [artifact.md](artifact.md) |
 | `artifact-python` | 11 | [artifact-python.md](artifact-python.md) |
 | `artifact-python-tests` | 12 | [artifact-python-tests.md](artifact-python-tests.md) |
@@ -476,7 +476,7 @@ flowchart LR
 | `testkit` | 8 | [testkit.md](testkit.md) |
 | `testkit-tests` | 4 | [testkit-tests.md](testkit-tests.md) |
 | `third_party-tests` | 7 | [third_party-tests.md](third_party-tests.md) |
-| `tools` | 9 | [tools.md](tools.md) |
+| `tools` | 10 | [tools.md](tools.md) |
 | `tools/tests` | 2 | [tools-tests.md](tools-tests.md) |
 | `util` | 20 | [util.md](util.md) |
 | `util-tests` | 8 | [util-tests.md](util-tests.md) |

@@ -1,19 +1,44 @@
-# Mapa kódu – ithaca-lib: `apssh_c-tests`
+# Mapa kódu – ithaca-lib: `ap_identity-tests`
 
 Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
 Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 
 ```mermaid
 flowchart LR
-    subgraph n_sg_apssh_c_tests["apssh_c-tests"]
-        n_tests_apssh_c_api_header_check_c["<b>header_check.c</b><br/>apssh_c_header_check()<br/>apssh_api_version()"]:::c4
-        n_tests_apssh_c_api_test_apssh_c_cpp["<b>test_apssh_c.cpp</b><br/>take()<br/>text()<br/>lastError()<br/>hex()"]:::c4
+    subgraph n_sg_ap_identity_tests["ap_identity-tests"]
+        n_tests_ap_identity_example_ap_identity_cpp["<b>example_ap_identity.cpp</b><br/>describe()<br/>computer_list()<br/>laptop_list()"]:::c16
+        n_tests_ap_identity_test_device_list_cpp["<b>test_device_list.cpp</b><br/>Fixture<br/>deviceNamed()<br/>TestDevice<br/>TestDevice()<br/>verdictOf()<br/>signRaw()<br/>signDeviceList()"]:::c16
+        n_tests_ap_identity_test_device_list_keeper_cpp["<b>test_device_list_keeper.cpp</b><br/>Fixture<br/>caseList()<br/>keeper()"]:::c16
     end
-    subgraph n_sg_apssh_c["apssh_c"]
-        n_include_ithaca_apssh_apssh_c_h["apssh_c.h"]:::c3
+    subgraph n_sg_ap_codec["ap_codec"]
+        n_include_ithaca_ap_codec_cbor_h["cbor.h"]:::c5
     end
-    n_tests_apssh_c_api_header_check_c --> n_include_ithaca_apssh_apssh_c_h
-    n_tests_apssh_c_api_test_apssh_c_cpp --> n_include_ithaca_apssh_apssh_c_h
+    subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
+        n_include_ithaca_ap_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
+    end
+    subgraph n_sg_ap_secure["ap_secure"]
+        n_include_ithaca_ap_secure_device_channel_h["device_channel.h"]:::c21
+        n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
+        n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
+    end
+    subgraph n_sg_crypto["crypto"]
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c36
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c36
+    end
+    n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_identity_device_list_h
+    n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_identity_device_list_keeper_h
+    n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_device_channel_h
+    n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_software_device_keys_h
+    n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_identity_device_list_h
+    n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_ap_identity_test_device_list_keeper_cpp --> n_include_ithaca_ap_identity_device_list_keeper_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -98,5 +123,6 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/apssh/c_api/header_check.c` | Overeni, ze hlavicka apssh_c.h jde prelozit cistym C a ze kody chyb maji ocekavane hodnoty. | apssh_c | – | `apssh_c_header_check()`, `apssh_api_version()` |
-| `tests/apssh/c_api/test_apssh_c.cpp` | Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu. | apssh_c | – | `take()`, `text()`, `lastError()`, `hex()` |
+| `tests/ap/identity/example_ap_identity.cpp` | Prekladany priklad ze stranky docs/api/ap_identity.md: prvni seznam, pridani zarizeni, prijeti a ap obal mezi dvema zarizenimi. | ap_identity, ap_secure, crypto | – | `describe()`, `computer_list()`, `laptop_list()` |
+| `tests/ap/identity/test_device_list.cpp` | Test seznamu zarizeni: zlaty retez verzi 1-3 bajt po bajtu, vsech 24 pripadu pravidel prijeti, operace podepisujiciho pocitace a clenstvi. | ap_identity, ap_secure, ap_codec, crypto | – | `Fixture`, `deviceNamed()`, `TestDevice`, `TestDevice()`, `verdictOf()`, `signRaw()`, `signDeviceList()` |
+| `tests/ap/identity/test_device_list_keeper.cpp` | Test DeviceListKeeper: drzeny seznam po pravidlech prijeti, udalosti logu proti zlatym zpravam a port pro ap obal. | ap_identity | – | `Fixture`, `caseList()`, `keeper()` |

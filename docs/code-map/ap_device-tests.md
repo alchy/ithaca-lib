@@ -1,90 +1,24 @@
-# Mapa kódu – ithaca-lib: `apssh_codec`
+# Mapa kódu – ithaca-lib: `ap_device-tests`
 
 Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
 Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 
 ```mermaid
 flowchart LR
-    subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["<b>cbor.h</b><br/>CborValue<br/>unsignedInteger()<br/>bytes()<br/>text()<br/>boolean()<br/>array()<br/>map()<br/>asText()<br/>… +8"]:::c5
-        n_include_ithaca_apssh_codec_text_h["<b>text.h</b><br/>toHexLower()<br/>toHexUpper()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c5
-        n_src_apssh_codec_cbor_cpp["<b>cbor.cpp</b><br/>CborAccess<br/>appendEntry()<br/>writeHead()<br/>encodeText()<br/>encodeItem()<br/>Reader<br/>fail()<br/>take()<br/>… +19"]:::c5
-        n_src_apssh_codec_text_cpp["<b>text.cpp</b><br/>toHex()<br/>hexDigit()<br/>utf8CharSize()<br/>fromHex()<br/>isValidUtf8()<br/>utf8PrefixSize()"]:::c5
+    subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_device_test_device_cpp["<b>test_device.cpp</b><br/>openDevice()<br/>dir()<br/>empty()"]:::c12
+        n_tests_ap_device_test_route_share_cpp["<b>test_route_share.cpp</b><br/>sample()"]:::c12
     end
-    subgraph n_sg_apssh_tests["apssh-tests"]
-        n_tests_apssh_support_apssh_test_util_h["apssh_test_util.h"]:::c2
+    subgraph n_sg_ap_codec["ap_codec"]
+        n_include_ithaca_ap_codec_cbor_h["cbor.h"]:::c5
     end
-    subgraph n_sg_apssh_c["apssh_c"]
-        n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c3
-        n_src_apssh_c_api_json_values_cpp["json_values.cpp"]:::c3
+    subgraph n_sg_ap_device["ap_device"]
+        n_include_ithaca_ap_device_device_h["device.h"]:::c11
+        n_include_ithaca_ap_device_route_share_h["route_share.h"]:::c11
     end
-    subgraph n_sg_apssh_codec_tests["apssh_codec-tests"]
-        n_tests_apssh_codec_example_apssh_codec_cpp["example_apssh_codec.cpp"]:::c6
-        n_tests_apssh_codec_test_cbor_cpp["test_cbor.cpp"]:::c6
-        n_tests_apssh_codec_test_text_cpp["test_text.cpp"]:::c6
-    end
-    subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_messages_h["messages.h"]:::c9
-        n_src_apssh_control_messages_cpp["messages.cpp"]:::c9
-    end
-    subgraph n_sg_apssh_device["apssh_device"]
-        n_src_apssh_device_candidates_h["candidates.h"]:::c11
-        n_src_apssh_device_direct_cpp["direct.cpp"]:::c11
-        n_src_apssh_device_punch_cpp["punch.cpp"]:::c11
-        n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c11
-    end
-    subgraph n_sg_apssh_device_tests["apssh_device-tests"]
-        n_tests_apssh_device_test_route_share_cpp["test_route_share.cpp"]:::c12
-    end
-    subgraph n_sg_apssh_events["apssh_events"]
-        n_src_apssh_events_event_cpp["event.cpp"]:::c13
-    end
-    subgraph n_sg_apssh_identity["apssh_identity"]
-        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c15
-    end
-    subgraph n_sg_apssh_identity_tests["apssh_identity-tests"]
-        n_tests_apssh_identity_test_device_list_cpp["test_device_list.cpp"]:::c16
-    end
-    subgraph n_sg_apssh_profile["apssh_profile"]
-        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c19
-    end
-    subgraph n_sg_apssh_secure["apssh_secure"]
-        n_src_apssh_secure_auth_frame_cpp["auth_frame.cpp"]:::c21
-        n_src_apssh_secure_fingerprint_cpp["fingerprint.cpp"]:::c21
-    end
-    subgraph n_sg_apssh_secure_tests["apssh_secure-tests"]
-        n_tests_apssh_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c22
-    end
-    subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
-    end
-    n_include_ithaca_apssh_codec_cbor_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_codec_text_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_control_messages_h --> n_include_ithaca_apssh_codec_cbor_h
-    n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_src_apssh_c_api_json_values_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_src_apssh_codec_cbor_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_src_apssh_codec_cbor_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_src_apssh_codec_text_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_src_apssh_control_messages_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_src_apssh_device_candidates_h --> n_include_ithaca_apssh_codec_cbor_h
-    n_src_apssh_device_direct_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_src_apssh_device_punch_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_src_apssh_device_route_share_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_src_apssh_events_event_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_src_apssh_secure_auth_frame_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_src_apssh_secure_fingerprint_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_tests_apssh_codec_example_apssh_codec_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_tests_apssh_codec_example_apssh_codec_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_tests_apssh_codec_test_cbor_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_tests_apssh_codec_test_text_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_tests_apssh_device_test_route_share_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_tests_apssh_identity_test_device_list_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_tests_apssh_secure_test_auth_frame_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_apssh_codec_text_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_device_device_h
+    n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_device_route_share_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -169,7 +103,5 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/apssh/codec/cbor.h` | Deterministicke CBOR protokolu apssh (RFC 8949, 4.2.1): hodnota, koder a prisny dekoder. | core | any | `CborValue`, `unsignedInteger()`, `bytes()`, `text()`, `boolean()`, `array()`, `map()`, `asText()`, `at()`, `keyAt()`, `append()`, `set()`, `find()`, `hasExactKeys()`, `encodeCbor()`, `decodeCbor()` |
-| `include/ithaca/apssh/codec/text.h` | Drobne prevody textu pro protokol apssh: hex <-> bajty a kontrola a kraceni UTF-8. | core | any | `toHexLower()`, `toHexUpper()`, `fromHex()`, `isValidUtf8()`, `utf8PrefixSize()` |
-| `src/apssh/codec/cbor.cpp` | Implementace deterministickeho koderu CBOR a prisneho dekoderu pro protokol apssh. | – | any | `CborAccess`, `appendEntry()`, `writeHead()`, `encodeText()`, `encodeItem()`, `Reader`, `fail()`, `take()`, `head()`, `item()`, `CborValue::unsignedInteger()`, `CborValue::bytes()`, `CborValue::text()`, `CborValue::boolean()`, `CborValue::array()`, `CborValue::map()`, `CborValue::asText()`, `std::string_view()`, `CborValue::at()`, `CborValue::keyAt()`, `CborValue::append()`, `CborValue::set()`, `CborValue::find()`, `CborValue::hasExactKeys()`, `encodeCbor()`, `decodeCbor()`, `reader()` |
-| `src/apssh/codec/text.cpp` | Implementace prevodu hex <-> bajty a kontroly a kraceni UTF-8. | – | any | `toHex()`, `hexDigit()`, `utf8CharSize()`, `fromHex()`, `isValidUtf8()`, `utf8PrefixSize()` |
+| `tests/ap/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu a chovani operaci bez spojeni. | ap_device | – | `openDevice()`, `dir()`, `empty()` |
+| `tests/ap/device/test_route_share.cpp` | Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar. | ap_device, ap_codec | test | `sample()` |

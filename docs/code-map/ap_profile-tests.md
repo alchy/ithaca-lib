@@ -1,25 +1,43 @@
-# Mapa kódu – ithaca-lib: `apssh_events-tests`
+# Mapa kódu – ithaca-lib: `ap_profile-tests`
 
 Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
 Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 
 ```mermaid
 flowchart LR
-    subgraph n_sg_apssh_events_tests["apssh_events-tests"]
-        n_tests_apssh_events_example_apssh_events_cpp["<b>example_apssh_events.cpp</b>"]:::c14
-        n_tests_apssh_events_test_catalog_cpp["<b>test_catalog.cpp</b><br/>typeName()"]:::c14
-        n_tests_apssh_events_test_encode_cpp["<b>test_encode.cpp</b><br/>fieldsFromGolden()<br/>goldenValue()<br/>encoded()<br/>kId16()<br/>kId32()<br/>exact()<br/>quotes()"]:::c14
+    subgraph n_sg_ap_profile_tests["ap_profile-tests"]
+        n_tests_ap_profile_test_profile_cpp["<b>test_profile.cpp</b><br/>openProfile()<br/>openError()<br/>writeText()<br/>file()<br/>readJson()<br/>TestAccount<br/>TestAccount()<br/>renamed()<br/>… +4"]:::c20
     end
-    subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["event.h"]:::c13
+    subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
     end
-    subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c45
+    subgraph n_sg_ap_profile["ap_profile"]
+        n_include_ithaca_ap_profile_profile_h["profile.h"]:::c19
     end
-    n_tests_apssh_events_example_apssh_events_cpp --> n_include_ithaca_apssh_events_event_h
-    n_tests_apssh_events_example_apssh_events_cpp --> n_include_ithaca_log_log_h
-    n_tests_apssh_events_test_catalog_cpp --> n_include_ithaca_apssh_events_event_h
-    n_tests_apssh_events_test_encode_cpp --> n_include_ithaca_apssh_events_event_h
+    subgraph n_sg_ap_secure["ap_secure"]
+        n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
+        n_include_ithaca_ap_secure_secret_wrap_h["secret_wrap.h"]:::c21
+        n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
+    end
+    subgraph n_sg_crypto["crypto"]
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c36
+    end
+    subgraph n_sg_io["io"]
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c43
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c43
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c43
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c43
+    end
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_ap_identity_device_list_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_ap_profile_profile_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_json_file_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_native_vfs_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_private_file_h
+    n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_io_vfs_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -104,6 +122,4 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/apssh/events/example_apssh_events.cpp` | Prekladany priklad ze stranky docs/api/apssh_events.md: zapis udalosti katalogu do loggeru a cteni odberatelem. | apssh_events, log | – | – |
-| `tests/apssh/events/test_catalog.cpp` | Test, ze katalog udalosti prelozeny do knihovny presne odpovida strojove citelnemu katalogu log-events.json. | apssh_events | – | `typeName()` |
-| `tests/apssh/events/test_encode.cpp` | Test koderu udalosti: vsech 93 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby. | apssh_events | – | `fieldsFromGolden()`, `goldenValue()`, `encoded()`, `kId16()`, `kId32()`, `exact()`, `quotes()` |
+| `tests/ap/profile/test_profile.cpp` | Test profilu zarizeni: zalozeni a nove otevreni, prava souboru, zamek proti druhemu otevreni, poskozene soubory, ucet a seznam s pravidly prijeti, pripnuti klice sluzby a chyba pri jeho zmene. | io, crypto, ap_secure, ap_identity, ap_profile | – | `openProfile()`, `openError()`, `writeText()`, `file()`, `readJson()`, `TestAccount`, `TestAccount()`, `renamed()`, `serviceKey()`, `relay()`, `dir()`, `other()` |

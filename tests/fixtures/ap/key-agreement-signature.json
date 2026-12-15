@@ -12,14 +12,14 @@
         "name": "PC-pracovna",
         "seed_signing_key": "device PC-pracovna signing key",
         "seed_key_agreement_key": "device PC-pracovna key agreement key",
-        "signing_private_scalar": "3ca00d8c6f8b163c736320d8cf29082fcd45ec396fef614160bcdd5f36dd754a",
-        "key_agreement_private_scalar": "14d49865b56ca3a80b88314b37cfea37af4fdee052a99ada579e70aaf2e597ea",
-        "signing_key": "04e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
-        "key_agreement_key": "04811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7",
-        "device_id": "206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c"
+        "signing_private_scalar": "5d42883be42957cfd480a49e09bbf67bd4df3ab313ad278978fa5bb6115d37c4",
+        "key_agreement_private_scalar": "155f3eaa75dc35958207fe9094b3359206d1b3e2db727586646fabb00eccef94",
+        "signing_key": "0413f1a4a1919cdd87e6e5200959ee61c083b526ced7be29378144d4a1b3a7e92a57344e6f2475a1e937c8688c4a6405bd83512cc4ef6a6bfd07fc610fcb14f4b2",
+        "key_agreement_key": "04e24b6d6244d5d5457d8621d2ac59088b2ec49e8bfd2203a8b4079a98a31aef528efc7dc60961c5c27983b8c6f895336466458234bb35a6770965f67e04b50560",
+        "device_id": "25be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f80"
       },
-      "message": "61707373682d6b612f31206f76eb95995c01c9f9dc3a70cd9e00368d6bb1fd53138868a027cc446b506c04811d58fcf91dbbe8335d73859ceb4e910cae7e8e6eca6c4d1bca8728ca84371836f792e15ca9b5b910481efc6c848d9f905c06a113a9d50dd1d00610a8a764b7",
-      "key_agreement_signature": "20141e4a2f12819edab533ce3d1e76865475b5598901f0a24087b38445196c0a984a2d32dc0b0a4055cbacc45157e03a84a8e26ce537adad81a4e1c0d6dcc8fb",
+      "message": "61702d6b612f3125be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f8004e24b6d6244d5d5457d8621d2ac59088b2ec49e8bfd2203a8b4079a98a31aef528efc7dc60961c5c27983b8c6f895336466458234bb35a6770965f67e04b50560",
+      "key_agreement_signature": "380b4f11b8b710e9c29d0387d92adc6da7b639a2dba5c383ce657ff4b821fea3bfe01ffc9b038615a857d2dcef173827fbe7b9903fdbfd539add6d2fc6c220c5",
       "valid": true
     },
     {
@@ -27,32 +27,32 @@
         "name": "MacBook",
         "seed_signing_key": "device MacBook signing key",
         "seed_key_agreement_key": "device MacBook key agreement key",
-        "signing_private_scalar": "41084e8fdc4a297c18f12796945db651064ebe13e397f27e894ee8a6268d1fd6",
-        "key_agreement_private_scalar": "2adf053b23dfa1461c19887e64a2d9924b22852aae21064772c54e25bb509bcc",
-        "signing_key": "042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b09245342",
-        "key_agreement_key": "04084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef",
-        "device_id": "8ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a03"
+        "signing_private_scalar": "bfa16f4141b5740d6428e1ee1fa6dea8ee7d587220a6ca2f3149826fa9a61b2e",
+        "key_agreement_private_scalar": "373e27bd61c2bdcbe61331d2d02d91ce6c1f2a73d18d7048d67e04bf03b9bbd9",
+        "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+        "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+        "device_id": "0c33ff65503060d5fae4da49754021d342e0799a911254a52dcda3b94aad528e"
       },
-      "message": "61707373682d6b612f318ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a0304084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef",
-      "key_agreement_signature": "b497d26c6ec7b6f6d11e836737c26fe3c3977c0f3a2fc6adfef90875b50fe8b00287c2625239220f9e9b2288b8c64a54a4b64e171d5d4bcd51d6e85f06ca2451",
+      "message": "61702d6b612f310c33ff65503060d5fae4da49754021d342e0799a911254a52dcda3b94aad528e04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+      "key_agreement_signature": "1bdfd7e31a48363d7bb8664f739fad4fd3e5c1d41c9a772dd220261837fd2579945f04d173c8196aa248abde7cc1819a0c057ce9421192a5cf609711d00243de",
       "valid": true
     }
   ],
   "negative": [
     {
       "description": "podpis ciziho klice nad dohodovym klicem MacBooku",
-      "signing_key": "042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b09245342",
-      "device_id": "8ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a03",
-      "key_agreement_key": "04084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef",
-      "key_agreement_signature": "844c4de63218d947ec138e7c6a4f9572b8ed428abc05b90f2a2dd3824f964733346a568df33fd7fbe5b0ee48af13d092abb3ddc35f6a225a31fd9f29d21d73e6",
+      "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+      "device_id": "0c33ff65503060d5fae4da49754021d342e0799a911254a52dcda3b94aad528e",
+      "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+      "key_agreement_signature": "6ade90ef13d1d89dd57bed7a9d9328395565b005095571a39e57d53f89c994efb762116f1166c6575140ebe0eee520887534375448de21a2fd495d0a049836af",
       "valid": false
     },
     {
       "description": "platny podpis MacBooku, ale nad jinym dohodovym klicem",
-      "signing_key": "042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b09245342",
-      "device_id": "8ac16ebdd249e7d51ab9e7f098fbd80c7eb501dc8cf185e004cf329033415a03",
-      "key_agreement_key": "04084d346e8138c78adea05659c3ed9ec2c2e71cded8adeb1190a4893f093377f944af534240b3790260b4c6c156e53bbabd7277c3f51e39b46bd4acaf75d4c1ef",
-      "key_agreement_signature": "cee97e5370878c1989b921e678b2a0073b3226b4f4b9ed642f48c0744d2000f613356d78d74a55003e45cc63a777ee3f7c38e86c3a127998fe4eb2e02cfb8cfd",
+      "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+      "device_id": "0c33ff65503060d5fae4da49754021d342e0799a911254a52dcda3b94aad528e",
+      "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+      "key_agreement_signature": "47573a30c811ba22687bd99e0e52bf8a68187f9ccb0671abc7b271b95e542ed76406d0f6e79ff6486765e5fdcec95893bb0d490ed53d47e029bdbb1cbf46d45e",
       "valid": false
     }
   ]

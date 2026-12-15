@@ -15,36 +15,36 @@ flowchart LR
         n_src_net_socket_cpp["<b>socket.cpp</b><br/>platformReady()<br/>setNonBlocking()<br/>handleOf()<br/>errorNumberText()<br/>setOption()<br/>prepareSocket()<br/>addressText()<br/>remainingMs()<br/>… +21"]:::c51
         n_src_net_system_proxy_cpp["<b>system_proxy.cpp</b><br/>lower()<br/>result()<br/>trim()<br/>split()<br/>splitHostPort()<br/>ProxyStep::text()<br/>isProxyHostValid()<br/>isLoopbackHost()<br/>… +17"]:::c51
     end
-    subgraph n_sg_apssh_connection_tests["apssh_connection-tests"]
-        n_tests_apssh_network_test_websocket_link_cpp["test_websocket_link.cpp"]:::c8
+    subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_network_test_websocket_link_cpp["test_websocket_link.cpp"]:::c8
     end
-    subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_punch_h["punch.h"]:::c11
-        n_include_ithaca_apssh_device_route_share_h["route_share.h"]:::c11
-        n_src_apssh_device_candidates_h["candidates.h"]:::c11
-        n_src_apssh_device_device_cpp["device.cpp"]:::c11
-        n_src_apssh_device_punch_cpp["punch.cpp"]:::c11
-        n_src_apssh_device_route_share_cpp["route_share.cpp"]:::c11
+    subgraph n_sg_ap_device["ap_device"]
+        n_include_ithaca_ap_device_punch_h["punch.h"]:::c11
+        n_include_ithaca_ap_device_route_share_h["route_share.h"]:::c11
+        n_src_ap_device_candidates_h["candidates.h"]:::c11
+        n_src_ap_device_device_cpp["device.cpp"]:::c11
+        n_src_ap_device_punch_cpp["punch.cpp"]:::c11
+        n_src_ap_device_route_share_cpp["route_share.cpp"]:::c11
     end
-    subgraph n_sg_apssh_local_ui_tests["apssh_local_ui-tests"]
-        n_tests_apssh_local_ui_test_http_server_cpp["test_http_server.cpp"]:::c17
+    subgraph n_sg_ap_local_ui_tests["ap_local_ui-tests"]
+        n_tests_ap_local_ui_test_http_server_cpp["test_http_server.cpp"]:::c17
     end
-    subgraph n_sg_apssh_local_web["apssh_local_web"]
-        n_src_apssh_local_ui_http_server_cpp["http_server.cpp"]:::c18
+    subgraph n_sg_ap_local_web["ap_local_web"]
+        n_src_ap_local_ui_http_server_cpp["http_server.cpp"]:::c18
     end
-    subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_udp_link_h["udp_link.h"]:::c23
-        n_src_apssh_transport_link_runner_cpp["link_runner.cpp"]:::c23
-        n_src_apssh_transport_proxy_tunnel_cpp["proxy_tunnel.cpp"]:::c23
-        n_src_apssh_transport_proxy_tunnel_h["proxy_tunnel.h"]:::c23
-        n_src_apssh_transport_secure_socket_cpp["secure_socket.cpp"]:::c23
-        n_src_apssh_transport_secure_socket_h["secure_socket.h"]:::c23
-        n_src_apssh_transport_udp_link_cpp["udp_link.cpp"]:::c23
-        n_src_apssh_transport_websocket_link_cpp["websocket_link.cpp"]:::c23
+    subgraph n_sg_ap_transport["ap_transport"]
+        n_include_ithaca_ap_transport_udp_link_h["udp_link.h"]:::c23
+        n_src_ap_transport_link_runner_cpp["link_runner.cpp"]:::c23
+        n_src_ap_transport_proxy_tunnel_cpp["proxy_tunnel.cpp"]:::c23
+        n_src_ap_transport_proxy_tunnel_h["proxy_tunnel.h"]:::c23
+        n_src_ap_transport_secure_socket_cpp["secure_socket.cpp"]:::c23
+        n_src_ap_transport_secure_socket_h["secure_socket.h"]:::c23
+        n_src_ap_transport_udp_link_cpp["udp_link.cpp"]:::c23
+        n_src_ap_transport_websocket_link_cpp["websocket_link.cpp"]:::c23
     end
-    subgraph n_sg_apssh_transport_tests["apssh_transport-tests"]
-        n_tests_apssh_transport_test_proxy_tunnel_cpp["test_proxy_tunnel.cpp"]:::c24
-        n_tests_apssh_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c24
+    subgraph n_sg_ap_transport_tests["ap_transport-tests"]
+        n_tests_ap_transport_test_proxy_tunnel_cpp["test_proxy_tunnel.cpp"]:::c24
+        n_tests_ap_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c24
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c34
@@ -56,29 +56,29 @@ flowchart LR
         n_tests_net_test_socket_cpp["test_socket.cpp"]:::c52
         n_tests_net_test_system_proxy_cpp["test_system_proxy.cpp"]:::c52
     end
-    n_include_ithaca_apssh_device_punch_h --> n_include_ithaca_net_punch_h
-    n_include_ithaca_apssh_device_route_share_h --> n_include_ithaca_net_route_h
-    n_include_ithaca_apssh_transport_udp_link_h --> n_include_ithaca_net_punch_h
+    n_include_ithaca_ap_device_punch_h --> n_include_ithaca_net_punch_h
+    n_include_ithaca_ap_device_route_share_h --> n_include_ithaca_net_route_h
+    n_include_ithaca_ap_transport_udp_link_h --> n_include_ithaca_net_punch_h
     n_include_ithaca_net_punch_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_route_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_socket_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_system_proxy_h --> n_include_ithaca_core_result_h
     n_include_ithaca_net_system_proxy_h --> n_include_ithaca_net_socket_h
-    n_src_apssh_device_candidates_h --> n_include_ithaca_net_punch_h
-    n_src_apssh_device_candidates_h --> n_include_ithaca_net_system_proxy_h
-    n_src_apssh_device_device_cpp --> n_include_ithaca_net_system_proxy_h
-    n_src_apssh_device_punch_cpp --> n_include_ithaca_net_punch_h
-    n_src_apssh_device_route_share_cpp --> n_include_ithaca_net_route_h
-    n_src_apssh_local_ui_http_server_cpp --> n_include_ithaca_net_socket_h
-    n_src_apssh_transport_link_runner_cpp --> n_include_ithaca_net_socket_h
-    n_src_apssh_transport_proxy_tunnel_cpp --> n_include_ithaca_net_socket_h
-    n_src_apssh_transport_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
-    n_src_apssh_transport_proxy_tunnel_h --> n_include_ithaca_net_socket_h
-    n_src_apssh_transport_proxy_tunnel_h --> n_include_ithaca_net_system_proxy_h
-    n_src_apssh_transport_secure_socket_cpp --> n_include_ithaca_net_system_proxy_h
-    n_src_apssh_transport_secure_socket_h --> n_include_ithaca_net_socket_h
-    n_src_apssh_transport_udp_link_cpp --> n_include_ithaca_net_socket_h
-    n_src_apssh_transport_websocket_link_cpp --> n_include_ithaca_net_socket_h
+    n_src_ap_device_candidates_h --> n_include_ithaca_net_punch_h
+    n_src_ap_device_candidates_h --> n_include_ithaca_net_system_proxy_h
+    n_src_ap_device_device_cpp --> n_include_ithaca_net_system_proxy_h
+    n_src_ap_device_punch_cpp --> n_include_ithaca_net_punch_h
+    n_src_ap_device_route_share_cpp --> n_include_ithaca_net_route_h
+    n_src_ap_local_ui_http_server_cpp --> n_include_ithaca_net_socket_h
+    n_src_ap_transport_link_runner_cpp --> n_include_ithaca_net_socket_h
+    n_src_ap_transport_proxy_tunnel_cpp --> n_include_ithaca_net_socket_h
+    n_src_ap_transport_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
+    n_src_ap_transport_proxy_tunnel_h --> n_include_ithaca_net_socket_h
+    n_src_ap_transport_proxy_tunnel_h --> n_include_ithaca_net_system_proxy_h
+    n_src_ap_transport_secure_socket_cpp --> n_include_ithaca_net_system_proxy_h
+    n_src_ap_transport_secure_socket_h --> n_include_ithaca_net_socket_h
+    n_src_ap_transport_udp_link_cpp --> n_include_ithaca_net_socket_h
+    n_src_ap_transport_websocket_link_cpp --> n_include_ithaca_net_socket_h
     n_src_net_punch_cpp --> n_include_ithaca_core_result_h
     n_src_net_punch_cpp --> n_include_ithaca_net_punch_h
     n_src_net_punch_cpp --> n_include_ithaca_net_socket_h
@@ -88,11 +88,11 @@ flowchart LR
     n_src_net_system_proxy_cpp --> n_include_ithaca_core_result_h
     n_src_net_system_proxy_cpp --> n_include_ithaca_net_socket_h
     n_src_net_system_proxy_cpp --> n_include_ithaca_net_system_proxy_h
-    n_tests_apssh_local_ui_test_http_server_cpp --> n_include_ithaca_net_socket_h
-    n_tests_apssh_network_test_websocket_link_cpp --> n_include_ithaca_net_socket_h
-    n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_socket_h
-    n_tests_apssh_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
-    n_tests_apssh_transport_test_udp_link_cpp --> n_include_ithaca_net_punch_h
+    n_tests_ap_local_ui_test_http_server_cpp --> n_include_ithaca_net_socket_h
+    n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_net_socket_h
+    n_tests_ap_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_socket_h
+    n_tests_ap_transport_test_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
+    n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_net_punch_h
     n_tests_net_example_net_cpp --> n_include_ithaca_net_socket_h
     n_tests_net_test_punch_cpp --> n_include_ithaca_net_punch_h
     n_tests_net_test_route_cpp --> n_include_ithaca_net_route_h

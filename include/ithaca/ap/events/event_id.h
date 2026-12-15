@@ -70,48 +70,36 @@ enum class EventId : uint16_t {
     ConnectFailed = 54,   // connect_failed
     IncomingSessionReceived = 55,   // incoming_session_received
     IncomingSessionRefused = 56,   // incoming_session_refused
-    SshStarted = 57,   // ssh_started
-    SshAuthenticationRequested = 58,   // ssh_authentication_requested
-    SshAuthenticated = 59,   // ssh_authenticated
-    SshAuthenticationFailed = 60,   // ssh_authentication_failed
-    AccessGranted = 61,   // access_granted
-    AccessEnded = 62,   // access_ended
-    AccessBlocked = 63,   // access_blocked
-    ChannelOpened = 64,   // channel_opened
-    ExecStarted = 65,   // exec_started
-    ExecFinished = 66,   // exec_finished
-    ChannelClosed = 67,   // channel_closed
-    SessionClosed = 68,   // session_closed
-    RelayStarted = 69,   // relay_started
-    CompatRequested = 70,   // compat_requested
-    RealmsRequested = 71,   // realms_requested
-    RequestThrottled = 72,   // request_throttled
-    ProxyHeaderRejected = 73,   // proxy_header_rejected
-    RelayHandshakeRejected = 74,   // relay_handshake_rejected
-    HelloRejected = 75,   // hello_rejected
-    LegRejected = 76,   // leg_rejected
-    Connect = 77,   // connect
-    Disconnect = 78,   // disconnect
-    Register = 79,   // register
-    AccountCreated = 80,   // account_created
-    AccountReset = 81,   // account_reset
-    DeviceAdd = 82,   // device_add
-    DeviceAdded = 83,   // device_added
-    DeviceListStored = 84,   // device_list_stored
-    DeviceListRefused = 85,   // device_list_refused
-    SessionOpen = 86,   // session_open
-    SessionClose = 87,   // session_close
-    EmailFailed = 88,   // email_failed
-    AdminCreated = 89,   // admin_created
-    AdminLogin = 90,   // admin_login
-    AdminLogout = 91,   // admin_logout
-    Write = 92,   // write
+    RelayStarted = 57,   // relay_started
+    CompatRequested = 58,   // compat_requested
+    RealmsRequested = 59,   // realms_requested
+    RequestThrottled = 60,   // request_throttled
+    ProxyHeaderRejected = 61,   // proxy_header_rejected
+    RelayHandshakeRejected = 62,   // relay_handshake_rejected
+    HelloRejected = 63,   // hello_rejected
+    LegRejected = 64,   // leg_rejected
+    Connect = 65,   // connect
+    Disconnect = 66,   // disconnect
+    Register = 67,   // register
+    AccountCreated = 68,   // account_created
+    AccountReset = 69,   // account_reset
+    DeviceAdd = 70,   // device_add
+    DeviceAdded = 71,   // device_added
+    DeviceListStored = 72,   // device_list_stored
+    DeviceListRefused = 73,   // device_list_refused
+    SessionOpen = 74,   // session_open
+    SessionClose = 75,   // session_close
+    EmailFailed = 76,   // email_failed
+    AdminCreated = 77,   // admin_created
+    AdminLogin = 78,   // admin_login
+    AdminLogout = 79,   // admin_logout
+    Write = 80,   // write
 };
 
 // Pocet udalosti katalogu.
-inline constexpr size_t kEventCount = 93;
+inline constexpr size_t kEventCount = 81;
 
 // Nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach).
-inline constexpr size_t kEventMessageMaxBytes = 2554;
+inline constexpr size_t kEventMessageMaxBytes = 2551;
 
 }  // namespace ithaca::ap::events

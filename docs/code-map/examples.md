@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_probe_main_cpp["<b>main.cpp</b><br/>usage()<br/>printEvent()<br/>main()"]:::c38
+        n_examples_ap_probe_main_cpp["<b>main.cpp</b><br/>usage()<br/>printEvent()<br/>main()"]:::c38
         n_examples_hello_3d_main_cpp["<b>main.cpp</b><br/>HeadMesh<br/>surface()<br/>build()<br/>deform()<br/>checkerTexture()<br/>Anchor<br/>stereoPath()<br/>Hello3dApp<br/>… +7"]:::c38
         n_examples_hello_gui_main_cpp["<b>main.cpp</b><br/>RunReport<br/>SimpleParamSet<br/>indexOf()<br/>set()<br/>valueName()<br/>add()<br/>makeStepImage()<br/>HelloHooks<br/>… +14"]:::c38
         n_examples_hello_steps_count_step_cpp["<b>count_step.cpp</b><br/>CountService<br/>onStart()<br/>step()<br/>makeArtifact()<br/>CountStep<br/>open()<br/>close()<br/>runHeadless()<br/>… +1"]:::c38
@@ -15,15 +15,15 @@ flowchart LR
         n_examples_hello_steps_steps_h["<b>steps.h</b><br/>install_count()<br/>install_report()"]:::c38
         n_examples_ithaca_artifact_main_cpp["<b>main.cpp</b><br/>main()<br/>args()"]:::c38
     end
-    subgraph n_sg_apssh_connection["apssh_connection"]
-        n_include_ithaca_apssh_connection_compat_h["compat.h"]:::c7
-        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c7
+    subgraph n_sg_ap_connection["ap_connection"]
+        n_include_ithaca_ap_connection_compat_h["compat.h"]:::c7
+        n_include_ithaca_ap_connection_control_connection_h["control_connection.h"]:::c7
     end
-    subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c21
+    subgraph n_sg_ap_secure["ap_secure"]
+        n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
     end
-    subgraph n_sg_apssh_transport["apssh_transport"]
-        n_include_ithaca_apssh_transport_relay_address_h["relay_address.h"]:::c23
+    subgraph n_sg_ap_transport["ap_transport"]
+        n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c23
     end
     subgraph n_sg_artifact["artifact"]
         n_include_ithaca_artifact_artifact_h["artifact.h"]:::c25
@@ -77,12 +77,12 @@ flowchart LR
         n_include_ithaca_workflow_state_h["state.h"]:::c76
         n_include_ithaca_workflow_step_h["step.h"]:::c76
     end
-    n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_connection_compat_h
-    n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_connection_control_connection_h
-    n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
-    n_examples_apssh_probe_main_cpp --> n_include_ithaca_apssh_transport_relay_address_h
-    n_examples_apssh_probe_main_cpp --> n_include_ithaca_crypto_software_device_keys_h
-    n_examples_apssh_probe_main_cpp --> n_include_ithaca_log_log_h
+    n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_connection_compat_h
+    n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_connection_control_connection_h
+    n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_transport_relay_address_h
+    n_examples_ap_probe_main_cpp --> n_include_ithaca_crypto_software_device_keys_h
+    n_examples_ap_probe_main_cpp --> n_include_ithaca_log_log_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_app_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_images_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_io_image_h
@@ -207,7 +207,7 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `examples/apssh-probe/main.cpp` | Ukazka apssh-probe: zkouska ziveho relay - dotaz compat a ridici spojeni noveho (neregistrovaneho) zarizeni az po vyrizene hello, cele pres zasobnik knihovny. | log, crypto, apssh_secure, apssh_transport, apssh_connection | main | `usage()`, `printEvent()`, `main()` |
+| `examples/ap-probe/main.cpp` | Ukazka ap-probe: zkouska ziveho relay - dotaz compat a ridici spojeni noveho (neregistrovaneho) zarizeni az po vyrizene hello, cele pres zasobnik knihovny. | log, crypto, ap_secure, ap_transport, ap_connection | main | `usage()`, `printEvent()`, `main()` |
 | `examples/hello-3d/main.cpp` | Ukazka hello-3d: procedurni "hlava" (elipsoid s UV sachovnici po rozich), dratovy prekryv, kotvy tazene po povrchu, po ose a v rovine, jedno oko nebo split-screen stereo s parametry. | gui, view, view3d, view3d_core, io | gui | `HeadMesh`, `surface()`, `build()`, `deform()`, `checkerTexture()`, `Anchor`, `stereoPath()`, `Hello3dApp`, `Hello3dApp()`, `onFrameBegin()`, `draw()`, `style()`, `drawControls()`, `drawScene()`, `main()` |
 | `examples/hello-gui/main.cpp` | Ukazka hello-gui: ukazkova stranka (view::Ui) ve skutecnem okne, uloha na pozadi a obrazek menici se z pracovniho vlakna. | gui, view, hooks, tasks, io, view-tests | gui | `RunReport`, `SimpleParamSet`, `indexOf()`, `set()`, `valueName()`, `add()`, `makeStepImage()`, `HelloHooks`, `advance()`, `startExport()`, `HelloApp`, `onFrameBegin()`, `draw()`, `addLog()`, `drawMenu()`, `drawLog()`, `drawKeys()`, `drawList()`, `quitRequested()`, `onShutdown()`, `LogEntry`, `main()` |
 | `examples/hello-steps/count_step.cpp` | Ukazka hello-steps, modul "count": sluzba pocita na pozadi, prubezne zapisuje artefakt a po preruseni navaze. | workflow, tasks, artifact | any | `CountService`, `onStart()`, `step()`, `makeArtifact()`, `CountStep`, `open()`, `close()`, `runHeadless()`, `install_count()` |

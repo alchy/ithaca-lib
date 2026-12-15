@@ -1,24 +1,23 @@
-# Mapa kódu – ithaca-lib: `apssh_device-tests`
+# Mapa kódu – ithaca-lib: `ap_codec-tests`
 
 Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
 Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 
 ```mermaid
 flowchart LR
-    subgraph n_sg_apssh_device_tests["apssh_device-tests"]
-        n_tests_apssh_device_test_device_cpp["<b>test_device.cpp</b><br/>openDevice()<br/>dir()<br/>empty()"]:::c12
-        n_tests_apssh_device_test_route_share_cpp["<b>test_route_share.cpp</b><br/>sample()"]:::c12
+    subgraph n_sg_ap_codec_tests["ap_codec-tests"]
+        n_tests_ap_codec_example_ap_codec_cpp["<b>example_ap_codec.cpp</b>"]:::c6
+        n_tests_ap_codec_test_cbor_cpp["<b>test_cbor.cpp</b><br/>rejects()<br/>checkMatchesJson()<br/>checkRoundTrip()"]:::c6
+        n_tests_ap_codec_test_text_cpp["<b>test_text.cpp</b>"]:::c6
     end
-    subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c5
+    subgraph n_sg_ap_codec["ap_codec"]
+        n_include_ithaca_ap_codec_cbor_h["cbor.h"]:::c5
+        n_include_ithaca_ap_codec_text_h["text.h"]:::c5
     end
-    subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["device.h"]:::c11
-        n_include_ithaca_apssh_device_route_share_h["route_share.h"]:::c11
-    end
-    n_tests_apssh_device_test_device_cpp --> n_include_ithaca_apssh_device_device_h
-    n_tests_apssh_device_test_route_share_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_tests_apssh_device_test_route_share_cpp --> n_include_ithaca_apssh_device_route_share_h
+    n_tests_ap_codec_example_ap_codec_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_tests_ap_codec_example_ap_codec_cpp --> n_include_ithaca_ap_codec_text_h
+    n_tests_ap_codec_test_cbor_cpp --> n_include_ithaca_ap_codec_cbor_h
+    n_tests_ap_codec_test_text_cpp --> n_include_ithaca_ap_codec_text_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -103,5 +102,6 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/apssh/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu a chovani operaci bez spojeni. | apssh_device | – | `openDevice()`, `dir()`, `empty()` |
-| `tests/apssh/device/test_route_share.cpp` | Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar. | apssh_device, apssh_codec | test | `sample()` |
+| `tests/ap/codec/example_ap_codec.cpp` | Prekladany priklad ze stranky docs/api/ap_codec.md: slozeni, zakodovani a prisne dekodovani hodnoty CBOR. | ap_codec | – | – |
+| `tests/ap/codec/test_cbor.cpp` | Test kodeku CBOR: deterministicke kodovani, prisne odmitani nekanonickych tvaru a shoda se vsemi zlatymi vektory ap. | ap_codec | – | `rejects()`, `checkMatchesJson()`, `checkRoundTrip()` |
+| `tests/ap/codec/test_text.cpp` | Test prevodu hex <-> bajty a kontroly a kraceni UTF-8. | ap_codec | – | – |

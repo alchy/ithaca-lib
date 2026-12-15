@@ -19,7 +19,6 @@
   "channels": [
     "ap.transport",
     "ap.secure",
-    "ap.session",
     "ap.identity",
     "ap.service",
     "ap.relay",
@@ -180,31 +179,6 @@
       "unknown_type",
       "too_large",
       "unexpected_reply"
-    ],
-    "ssh_role": [
-      "client",
-      "server"
-    ],
-    "ssh_request": [
-      "none",
-      "keyboard_interactive"
-    ],
-    "ssh_method": [
-      "password",
-      "grant"
-    ],
-    "ssh_failure": [
-      "bad_password",
-      "blocked",
-      "policy_denied",
-      "cancelled",
-      "account_locked",
-      "password_expired",
-      "account_restricted"
-    ],
-    "access_end": [
-      "caller_request",
-      "local_revoke"
     ],
     "throttle_limit": [
       "compat",
@@ -1236,206 +1210,6 @@
       ]
     },
     {
-      "event": "ssh_started",
-      "level": "INFO",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "session_id",
-          "type": "id16"
-        },
-        {
-          "name": "role",
-          "type": "enum:ssh_role"
-        }
-      ]
-    },
-    {
-      "event": "ssh_authentication_requested",
-      "level": "INFO",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "session_id",
-          "type": "id16"
-        },
-        {
-          "name": "peer_device_id",
-          "type": "id32"
-        },
-        {
-          "name": "request",
-          "type": "enum:ssh_request"
-        }
-      ]
-    },
-    {
-      "event": "ssh_authenticated",
-      "level": "INFO",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "session_id",
-          "type": "id16"
-        },
-        {
-          "name": "peer_device_id",
-          "type": "id32"
-        },
-        {
-          "name": "method",
-          "type": "enum:ssh_method"
-        }
-      ]
-    },
-    {
-      "event": "ssh_authentication_failed",
-      "level": "WARNING",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "session_id",
-          "type": "id16"
-        },
-        {
-          "name": "peer_device_id",
-          "type": "id32"
-        },
-        {
-          "name": "reason",
-          "type": "enum:ssh_failure"
-        },
-        {
-          "name": "attempts_left",
-          "type": "integer"
-        }
-      ]
-    },
-    {
-      "event": "access_granted",
-      "level": "INFO",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "peer_device_id",
-          "type": "id32"
-        }
-      ]
-    },
-    {
-      "event": "access_ended",
-      "level": "INFO",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "peer_device_id",
-          "type": "id32"
-        },
-        {
-          "name": "reason",
-          "type": "enum:access_end"
-        }
-      ]
-    },
-    {
-      "event": "access_blocked",
-      "level": "WARNING",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "peer_device_id",
-          "type": "id32"
-        },
-        {
-          "name": "blocked_until",
-          "type": "seconds"
-        }
-      ]
-    },
-    {
-      "event": "channel_opened",
-      "level": "INFO",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "session_id",
-          "type": "id16"
-        },
-        {
-          "name": "channel",
-          "type": "integer"
-        },
-        {
-          "name": "channel_type",
-          "type": "text"
-        }
-      ]
-    },
-    {
-      "event": "exec_started",
-      "level": "INFO",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "session_id",
-          "type": "id16"
-        },
-        {
-          "name": "channel",
-          "type": "integer"
-        }
-      ]
-    },
-    {
-      "event": "exec_finished",
-      "level": "INFO",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "session_id",
-          "type": "id16"
-        },
-        {
-          "name": "channel",
-          "type": "integer"
-        },
-        {
-          "name": "exit_status",
-          "type": "integer"
-        }
-      ]
-    },
-    {
-      "event": "channel_closed",
-      "level": "INFO",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "session_id",
-          "type": "id16"
-        },
-        {
-          "name": "channel",
-          "type": "integer"
-        }
-      ]
-    },
-    {
-      "event": "session_closed",
-      "level": "INFO",
-      "channel": "ap.session",
-      "fields": [
-        {
-          "name": "session_id",
-          "type": "id16"
-        },
-        {
-          "name": "reason",
-          "type": "enum:close_reason"
-        }
-      ]
-    },
-    {
       "event": "relay_started",
       "level": "INFO",
       "channel": "ap.relay",
@@ -2216,7 +1990,7 @@
       ]
     }
   ],
-  "maximum_message_bytes": 2554,
+  "maximum_message_bytes": 2551,
   "email_hint": [
     {
       "email": "tomas@firma.cz",
@@ -2260,102 +2034,102 @@
     {
       "channel": "ap.transport",
       "level": "INFO",
-      "message": "{\"event\":\"leg_connecting\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"leg_node\":\"1\"}"
+      "message": "{\"event\":\"leg_connecting\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"leg_node\":\"1\"}"
     },
     {
       "channel": "ap.transport",
       "level": "INFO",
-      "message": "{\"event\":\"leg_connected\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"leg_node\":\"1\"}"
+      "message": "{\"event\":\"leg_connected\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"leg_node\":\"1\"}"
     },
     {
       "channel": "ap.transport",
       "level": "WARNING",
-      "message": "{\"event\":\"leg_connect_failed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"leg_node\":\"1\",\"reason\":\"tcp\"}"
+      "message": "{\"event\":\"leg_connect_failed\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"leg_node\":\"1\",\"reason\":\"tcp\"}"
     },
     {
       "channel": "ap.transport",
       "level": "INFO",
-      "message": "{\"event\":\"leg_closed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\"}"
+      "message": "{\"event\":\"leg_closed\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"reason\":\"local\"}"
     },
     {
       "channel": "ap.secure",
       "level": "INFO",
-      "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\"}"
+      "message": "{\"event\":\"relay_handshake_started\",\"service_key_fingerprint\":\"5204347FB9132235CD31CEAD5D9B2DDDCCD13F169A5BFDE52C10D0E7B8F0F627\"}"
     },
     {
       "channel": "ap.secure",
       "level": "INFO",
-      "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
+      "message": "{\"event\":\"relay_handshake_completed\",\"service_key_fingerprint\":\"5204347FB9132235CD31CEAD5D9B2DDDCCD13F169A5BFDE52C10D0E7B8F0F627\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\"}"
     },
     {
       "channel": "ap.secure",
       "level": "ERROR",
-      "message": "{\"event\":\"relay_handshake_failed\",\"service_key_fingerprint\":\"6110C610B7FA79809E9D5A0B1EEF378BB755168313C94590BD5C7626842C12B1\",\"reason\":\"decrypt_failed\"}"
+      "message": "{\"event\":\"relay_handshake_failed\",\"service_key_fingerprint\":\"5204347FB9132235CD31CEAD5D9B2DDDCCD13F169A5BFDE52C10D0E7B8F0F627\",\"reason\":\"decrypt_failed\"}"
     },
     {
       "channel": "ap.secure",
       "level": "INFO",
-      "message": "{\"event\":\"e2e_handshake_started\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"init\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
+      "message": "{\"event\":\"e2e_handshake_started\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"role\":\"init\",\"peer_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\"}"
     },
     {
       "channel": "ap.secure",
       "level": "INFO",
-      "message": "{\"event\":\"e2e_handshake_completed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"init\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"protocol_version\":1}"
+      "message": "{\"event\":\"e2e_handshake_completed\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"role\":\"init\",\"peer_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"protocol_version\":1}"
     },
     {
       "channel": "ap.secure",
       "level": "WARNING",
-      "message": "{\"event\":\"e2e_handshake_failed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"init\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"signature_invalid\"}"
+      "message": "{\"event\":\"e2e_handshake_failed\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"role\":\"init\",\"peer_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"reason\":\"signature_invalid\"}"
     },
     {
       "channel": "ap.secure",
       "level": "INFO",
-      "message": "{\"event\":\"e2e_closed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"init\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"peer\",\"clean\":true}"
+      "message": "{\"event\":\"e2e_closed\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"role\":\"init\",\"peer_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"reason\":\"peer\",\"clean\":true}"
     },
     {
       "channel": "ap.identity",
       "level": "INFO",
-      "message": "{\"event\":\"device_identity_created\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"device_class\":\"computer\"}"
+      "message": "{\"event\":\"device_identity_created\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"device_class\":\"computer\"}"
     },
     {
       "channel": "ap.identity",
       "level": "INFO",
-      "message": "{\"event\":\"user_key_created\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
+      "message": "{\"event\":\"user_key_created\",\"user_key_fingerprint\":\"7FA5863DB810A127E3DD98E2288AB891AFD003745E5E031F90A2355DC6B7EF6E\"}"
     },
     {
       "channel": "ap.identity",
       "level": "INFO",
-      "message": "{\"event\":\"user_key_stored\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
+      "message": "{\"event\":\"user_key_stored\",\"user_key_fingerprint\":\"7FA5863DB810A127E3DD98E2288AB891AFD003745E5E031F90A2355DC6B7EF6E\"}"
     },
     {
       "channel": "ap.identity",
       "level": "INFO",
-      "message": "{\"event\":\"device_list_signed\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
+      "message": "{\"event\":\"device_list_signed\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\",\"device_count\":2}"
     },
     {
       "channel": "ap.identity",
       "level": "INFO",
-      "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"device_count\":2}"
+      "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\",\"device_count\":2}"
     },
     {
       "channel": "ap.identity",
       "level": "DEBUG",
-      "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}"
+      "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\"}"
     },
     {
       "channel": "ap.identity",
       "level": "WARNING",
-      "message": "{\"event\":\"device_list_rejected\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"reason\":\"fork\"}"
+      "message": "{\"event\":\"device_list_rejected\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\",\"reason\":\"fork\"}"
     },
     {
       "channel": "ap.identity",
       "level": "INFO",
-      "message": "{\"event\":\"device_list_state_exchanged\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"own_version\":3,\"peer_version\":2,\"action\":\"send\"}"
+      "message": "{\"event\":\"device_list_state_exchanged\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"own_version\":3,\"peer_version\":2,\"action\":\"send\"}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
+      "message": "{\"event\":\"hello_completed\",\"realm\":\"ap\",\"device_state\":\"registered\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"protocol_version\":1,\"pending_kind\":\"\",\"pending_state\":\"\"}"
     },
     {
       "channel": "ap.service",
@@ -2365,7 +2139,7 @@
     {
       "channel": "ap.service",
       "level": "WARNING",
-      "message": "{\"event\":\"registration_lost\",\"realm\":\"ap\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\"}"
+      "message": "{\"event\":\"registration_lost\",\"realm\":\"ap\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\"}"
     },
     {
       "channel": "ap.service",
@@ -2385,42 +2159,42 @@
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"registration_created\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"expires_at\":1797120300}"
+      "message": "{\"event\":\"registration_created\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\",\"expires_at\":1797120300}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"registration_email_confirmed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"expires_at\":1797120300}"
+      "message": "{\"event\":\"registration_email_confirmed\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\",\"expires_at\":1797120300}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"registration_code_submitted\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
+      "message": "{\"event\":\"registration_code_submitted\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\"}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"registration_code_accepted\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\"}"
+      "message": "{\"event\":\"registration_code_accepted\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\"}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"registration_completed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\",\"device_list_version\":2}"
+      "message": "{\"event\":\"registration_completed\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"user_key_fingerprint\":\"7FA5863DB810A127E3DD98E2288AB891AFD003745E5E031F90A2355DC6B7EF6E\",\"device_list_version\":2}"
     },
     {
       "channel": "ap.service",
       "level": "WARNING",
-      "message": "{\"event\":\"registration_failed\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"error_code\":\"bad_code\",\"retry_after\":0}"
+      "message": "{\"event\":\"registration_failed\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\",\"step\":\"confirm\",\"error_code\":\"bad_code\",\"retry_after\":0}"
     },
     {
       "channel": "ap.service",
       "level": "WARNING",
-      "message": "{\"event\":\"registration_expired\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
+      "message": "{\"event\":\"registration_expired\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\"}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"registration_cancelled\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}"
+      "message": "{\"event\":\"registration_cancelled\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\"}"
     },
     {
       "channel": "ap.service",
@@ -2430,320 +2204,260 @@
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"device_add_created\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"expires_at\":1797120300}"
+      "message": "{\"event\":\"device_add_created\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"expires_at\":1797120300}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"device_add_code_submitted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\"}"
+      "message": "{\"event\":\"device_add_code_submitted\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\"}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"device_add_code_accepted\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
+      "message": "{\"event\":\"device_add_code_accepted\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"user_key_fingerprint\":\"7FA5863DB810A127E3DD98E2288AB891AFD003745E5E031F90A2355DC6B7EF6E\"}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"device_add_confirmed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_key_fingerprint\":\"A471DE12D214A2FD2FF3D80239F15F07C169241ECABE7E808E2D0497FA4E37AD\"}"
+      "message": "{\"event\":\"device_add_confirmed\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"user_key_fingerprint\":\"7FA5863DB810A127E3DD98E2288AB891AFD003745E5E031F90A2355DC6B7EF6E\"}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"device_add_result_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"outcome\":\"approved\"}"
+      "message": "{\"event\":\"device_add_result_received\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"outcome\":\"approved\"}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"device_add_completed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"device_list_version\":2}"
+      "message": "{\"event\":\"device_add_completed\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"device_list_version\":2}"
     },
     {
       "channel": "ap.service",
       "level": "ERROR",
-      "message": "{\"event\":\"device_add_discarded\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"reason\":\"not_confirmed\"}"
+      "message": "{\"event\":\"device_add_discarded\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"reason\":\"not_confirmed\"}"
     },
     {
       "channel": "ap.service",
       "level": "WARNING",
-      "message": "{\"event\":\"device_add_failed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"error_code\":\"bad_code\",\"retry_after\":0}"
+      "message": "{\"event\":\"device_add_failed\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"error_code\":\"bad_code\",\"retry_after\":0}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"device_class\":\"computer\",\"client_address\":\"203.0.113.7\"}"
+      "message": "{\"event\":\"device_add_pending_received\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"device_class\":\"computer\",\"client_address\":\"203.0.113.7\"}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"device_add_approved\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}"
-    },
-    {
-      "channel": "ap.service",
-      "level": "WARNING",
-      "message": "{\"event\":\"device_add_rejected\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"user_rejected\"}"
+      "message": "{\"event\":\"device_add_approved\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"replaced_device_id\":\"\",\"device_list_version\":2}"
     },
     {
       "channel": "ap.service",
       "level": "WARNING",
-      "message": "{\"event\":\"device_add_approve_failed\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"error_code\":\"stale_list\"}"
-    },
-    {
-      "channel": "ap.service",
-      "level": "INFO",
-      "message": "{\"event\":\"device_add_resolved_received\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"outcome\":\"approved\",\"resolved_by_device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\"}"
-    },
-    {
-      "channel": "ap.service",
-      "level": "INFO",
-      "message": "{\"event\":\"connect_requested\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}"
-    },
-    {
-      "channel": "ap.service",
-      "level": "INFO",
-      "message": "{\"event\":\"connect_accepted\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"leg_node\":\"1\"}"
+      "message": "{\"event\":\"device_add_rejected\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"reason\":\"user_rejected\"}"
     },
     {
       "channel": "ap.service",
       "level": "WARNING",
-      "message": "{\"event\":\"connect_failed\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"error_code\":\"peer_offline\",\"retry_after\":0}"
+      "message": "{\"event\":\"device_add_approve_failed\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"error_code\":\"stale_list\"}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"incoming_session_received\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"from_device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"application\":\"apssh\",\"leg_node\":\"1\"}"
+      "message": "{\"event\":\"device_add_resolved_received\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"outcome\":\"approved\",\"resolved_by_device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"connect_requested\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"application\":\"apssh\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"connect_accepted\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"leg_node\":\"1\"}"
     },
     {
       "channel": "ap.service",
       "level": "WARNING",
-      "message": "{\"event\":\"incoming_session_refused\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"from_device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"reason\":\"role_client\"}"
+      "message": "{\"event\":\"connect_failed\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"error_code\":\"peer_offline\",\"retry_after\":0}"
     },
     {
-      "channel": "ap.session",
+      "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"ssh_started\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"client\"}"
+      "message": "{\"event\":\"incoming_session_received\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"from_device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"application\":\"apssh\",\"leg_node\":\"1\"}"
     },
     {
-      "channel": "ap.session",
-      "level": "INFO",
-      "message": "{\"event\":\"ssh_authentication_requested\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"request\":\"keyboard_interactive\"}"
-    },
-    {
-      "channel": "ap.session",
-      "level": "INFO",
-      "message": "{\"event\":\"ssh_authenticated\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"method\":\"password\"}"
-    },
-    {
-      "channel": "ap.session",
+      "channel": "ap.service",
       "level": "WARNING",
-      "message": "{\"event\":\"ssh_authentication_failed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"bad_password\",\"attempts_left\":2}"
-    },
-    {
-      "channel": "ap.session",
-      "level": "INFO",
-      "message": "{\"event\":\"access_granted\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\"}"
-    },
-    {
-      "channel": "ap.session",
-      "level": "INFO",
-      "message": "{\"event\":\"access_ended\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"reason\":\"caller_request\"}"
-    },
-    {
-      "channel": "ap.session",
-      "level": "WARNING",
-      "message": "{\"event\":\"access_blocked\",\"peer_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"blocked_until\":1797120900}"
-    },
-    {
-      "channel": "ap.session",
-      "level": "INFO",
-      "message": "{\"event\":\"channel_opened\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"channel\":0,\"channel_type\":\"session\"}"
-    },
-    {
-      "channel": "ap.session",
-      "level": "INFO",
-      "message": "{\"event\":\"exec_started\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"channel\":0}"
-    },
-    {
-      "channel": "ap.session",
-      "level": "INFO",
-      "message": "{\"event\":\"exec_finished\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"channel\":0,\"exit_status\":0}"
-    },
-    {
-      "channel": "ap.session",
-      "level": "INFO",
-      "message": "{\"event\":\"channel_closed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"channel\":0}"
-    },
-    {
-      "channel": "ap.session",
-      "level": "INFO",
-      "message": "{\"event\":\"session_closed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\"}"
+      "message": "{\"event\":\"incoming_session_refused\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"from_device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"reason\":\"role_client\"}"
     },
     {
       "channel": "ap.relay",
       "level": "INFO",
       "message": "{\"event\":\"relay_started\",\"node\":\"1\",\"relay_version\":\"1.0.0\"}",
-      "timestamp_us": 1797120000069000,
-      "relay_line": "{\"time\":1797120000069,\"level\":\"info\",\"component\":\"ap.relay\",\"event\":\"relay_started\",\"node\":\"1\",\"relay_version\":\"1.0.0\"}\n"
+      "timestamp_us": 1797120000057000,
+      "relay_line": "{\"time\":1797120000057,\"level\":\"info\",\"component\":\"ap.relay\",\"event\":\"relay_started\",\"node\":\"1\",\"relay_version\":\"1.0.0\"}\n"
     },
     {
       "channel": "ap.relay",
       "level": "INFO",
       "message": "{\"event\":\"compat_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"client_version\":\"1.0.0\",\"compatible\":true}",
-      "timestamp_us": 1797120000070000,
-      "relay_line": "{\"time\":1797120000070,\"level\":\"info\",\"component\":\"ap.relay\",\"event\":\"compat_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"client_version\":\"1.0.0\",\"compatible\":true}\n"
+      "timestamp_us": 1797120000058000,
+      "relay_line": "{\"time\":1797120000058,\"level\":\"info\",\"component\":\"ap.relay\",\"event\":\"compat_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"client_version\":\"1.0.0\",\"compatible\":true}\n"
     },
     {
       "channel": "ap.relay",
       "level": "INFO",
       "message": "{\"event\":\"realms_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\"}",
-      "timestamp_us": 1797120000071000,
-      "relay_line": "{\"time\":1797120000071,\"level\":\"info\",\"component\":\"ap.relay\",\"event\":\"realms_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\"}\n"
+      "timestamp_us": 1797120000059000,
+      "relay_line": "{\"time\":1797120000059,\"level\":\"info\",\"component\":\"ap.relay\",\"event\":\"realms_requested\",\"node\":\"1\",\"client_address\":\"203.0.113.7\"}\n"
     },
     {
       "channel": "ap.relay",
       "level": "WARNING",
       "message": "{\"event\":\"request_throttled\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"limit\":\"compat\"}",
-      "timestamp_us": 1797120000072000,
-      "relay_line": "{\"time\":1797120000072,\"level\":\"warning\",\"component\":\"ap.relay\",\"event\":\"request_throttled\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"limit\":\"compat\"}\n"
+      "timestamp_us": 1797120000060000,
+      "relay_line": "{\"time\":1797120000060,\"level\":\"warning\",\"component\":\"ap.relay\",\"event\":\"request_throttled\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"limit\":\"compat\"}\n"
     },
     {
       "channel": "ap.relay",
       "level": "ERROR",
       "message": "{\"event\":\"proxy_header_rejected\",\"node\":\"1\"}",
-      "timestamp_us": 1797120000073000,
-      "relay_line": "{\"time\":1797120000073,\"level\":\"error\",\"component\":\"ap.relay\",\"event\":\"proxy_header_rejected\",\"node\":\"1\"}\n"
+      "timestamp_us": 1797120000061000,
+      "relay_line": "{\"time\":1797120000061,\"level\":\"error\",\"component\":\"ap.relay\",\"event\":\"proxy_header_rejected\",\"node\":\"1\"}\n"
     },
     {
       "channel": "ap.relay",
       "level": "WARNING",
       "message": "{\"event\":\"relay_handshake_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"decrypt_failed\"}",
-      "timestamp_us": 1797120000074000,
-      "relay_line": "{\"time\":1797120000074,\"level\":\"warning\",\"component\":\"ap.relay\",\"event\":\"relay_handshake_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"decrypt_failed\"}\n"
+      "timestamp_us": 1797120000062000,
+      "relay_line": "{\"time\":1797120000062,\"level\":\"warning\",\"component\":\"ap.relay\",\"event\":\"relay_handshake_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"decrypt_failed\"}\n"
     },
     {
       "channel": "ap.relay",
       "level": "WARNING",
-      "message": "{\"event\":\"hello_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"error_code\":\"realm_unknown\"}",
-      "timestamp_us": 1797120000075000,
-      "relay_line": "{\"time\":1797120000075,\"level\":\"warning\",\"component\":\"ap.relay\",\"event\":\"hello_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"error_code\":\"realm_unknown\"}\n"
+      "message": "{\"event\":\"hello_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"error_code\":\"realm_unknown\"}",
+      "timestamp_us": 1797120000063000,
+      "relay_line": "{\"time\":1797120000063,\"level\":\"warning\",\"component\":\"ap.relay\",\"event\":\"hello_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"error_code\":\"realm_unknown\"}\n"
     },
     {
       "channel": "ap.relay",
       "level": "WARNING",
       "message": "{\"event\":\"leg_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"token_invalid\"}",
+      "timestamp_us": 1797120000064000,
+      "relay_line": "{\"time\":1797120000064,\"level\":\"warning\",\"component\":\"ap.relay\",\"event\":\"leg_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"token_invalid\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}",
+      "timestamp_us": 1797120000065000,
+      "relay_line": "{\"time\":1797120000065,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"disconnect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"peer\"}",
+      "timestamp_us": 1797120000066000,
+      "relay_line": "{\"time\":1797120000066,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"disconnect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"peer\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}",
+      "timestamp_us": 1797120000067000,
+      "relay_line": "{\"time\":1797120000067,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"account_created\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\"}",
+      "timestamp_us": 1797120000068000,
+      "relay_line": "{\"time\":1797120000068,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"account_created\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "WARNING",
+      "message": "{\"event\":\"account_reset\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\"}",
+      "timestamp_us": 1797120000069000,
+      "relay_line": "{\"time\":1797120000069,\"level\":\"warning\",\"component\":\"ap.audit\",\"event\":\"account_reset\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"364E8E87B403D28678060EC9481D68D0\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}",
+      "timestamp_us": 1797120000070000,
+      "relay_line": "{\"time\":1797120000070,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"device_added\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"replaced_device_id\":\"\",\"device_list_version\":2}",
+      "timestamp_us": 1797120000071000,
+      "relay_line": "{\"time\":1797120000071,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_added\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"replaced_device_id\":\"\",\"device_list_version\":2}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\"}",
+      "timestamp_us": 1797120000072000,
+      "relay_line": "{\"time\":1797120000072,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "WARNING",
+      "message": "{\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\",\"reason\":\"older\"}",
+      "timestamp_us": 1797120000073000,
+      "relay_line": "{\"time\":1797120000073,\"level\":\"warning\",\"component\":\"ap.audit\",\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\",\"reason\":\"older\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"session_open\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"application\":\"apssh\"}",
+      "timestamp_us": 1797120000074000,
+      "relay_line": "{\"time\":1797120000074,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"session_open\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"application\":\"apssh\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"session_close\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"reason\":\"local\",\"bytes_to_target\":18250,\"bytes_to_caller\":921334}",
+      "timestamp_us": 1797120000075000,
+      "relay_line": "{\"time\":1797120000075,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"session_close\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"reason\":\"local\",\"bytes_to_target\":18250,\"bytes_to_caller\":921334}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "WARNING",
+      "message": "{\"event\":\"email_failed\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"email_kind\":\"registration\",\"email_hint\":\"t***@firma.cz\"}",
       "timestamp_us": 1797120000076000,
-      "relay_line": "{\"time\":1797120000076,\"level\":\"warning\",\"component\":\"ap.relay\",\"event\":\"leg_rejected\",\"node\":\"1\",\"client_address\":\"203.0.113.7\",\"reason\":\"token_invalid\"}\n"
+      "relay_line": "{\"time\":1797120000076,\"level\":\"warning\",\"component\":\"ap.audit\",\"event\":\"email_failed\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"email_kind\":\"registration\",\"email_hint\":\"t***@firma.cz\"}\n"
     },
     {
       "channel": "ap.audit",
       "level": "INFO",
-      "message": "{\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}",
+      "message": "{\"event\":\"admin_created\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
       "timestamp_us": 1797120000077000,
-      "relay_line": "{\"time\":1797120000077,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"connect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"device_state\":\"registered\",\"ap_version\":\"1.0.0\",\"os_version\":\"Windows 11 26100\"}\n"
+      "relay_line": "{\"time\":1797120000077,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"admin_created\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
     },
     {
       "channel": "ap.audit",
       "level": "INFO",
-      "message": "{\"event\":\"disconnect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"peer\"}",
+      "message": "{\"event\":\"admin_login\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
       "timestamp_us": 1797120000078000,
-      "relay_line": "{\"time\":1797120000078,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"disconnect\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"reason\":\"peer\"}\n"
+      "relay_line": "{\"time\":1797120000078,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"admin_login\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
     },
     {
       "channel": "ap.audit",
       "level": "INFO",
-      "message": "{\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}",
+      "message": "{\"event\":\"admin_logout\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
       "timestamp_us": 1797120000079000,
-      "relay_line": "{\"time\":1797120000079,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}\n"
+      "relay_line": "{\"time\":1797120000079,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"admin_logout\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
     },
     {
       "channel": "ap.audit",
       "level": "INFO",
-      "message": "{\"event\":\"account_created\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}",
+      "message": "{\"event\":\"write\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"target_realm\":\"firma\",\"setting\":\"slots_total\",\"value\":\"512\"}",
       "timestamp_us": 1797120000080000,
-      "relay_line": "{\"time\":1797120000080,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"account_created\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "WARNING",
-      "message": "{\"event\":\"account_reset\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}",
-      "timestamp_us": 1797120000081000,
-      "relay_line": "{\"time\":1797120000081,\"level\":\"warning\",\"component\":\"ap.audit\",\"event\":\"account_reset\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"registration_id\":\"E9462DBB698DE7D481F6C61C5C6803D3\"}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "INFO",
-      "message": "{\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}",
-      "timestamp_us": 1797120000082000,
-      "relay_line": "{\"time\":1797120000082,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_add\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"\"}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "INFO",
-      "message": "{\"event\":\"device_added\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}",
-      "timestamp_us": 1797120000083000,
-      "relay_line": "{\"time\":1797120000083,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_added\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"pairing_id\":\"04F48725C65534E6B76B5F725C8404F8\",\"new_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"replaced_device_id\":\"\",\"device_list_version\":2}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "INFO",
-      "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}",
-      "timestamp_us": 1797120000084000,
-      "relay_line": "{\"time\":1797120000084,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\"}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "WARNING",
-      "message": "{\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"reason\":\"older\"}",
-      "timestamp_us": 1797120000085000,
-      "relay_line": "{\"time\":1797120000085,\"level\":\"warning\",\"component\":\"ap.audit\",\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"B562B04461D41FBB7FC8C5783E8CAF43A4C6F81F283DBCBCC3861D209E26DC4E\",\"reason\":\"older\"}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "INFO",
-      "message": "{\"event\":\"session_open\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}",
-      "timestamp_us": 1797120000086000,
-      "relay_line": "{\"time\":1797120000086,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"session_open\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"target_device_id\":\"8AC16EBDD249E7D51AB9E7F098FBD80C7EB501DC8CF185E004CF329033415A03\",\"application\":\"apssh\"}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "INFO",
-      "message": "{\"event\":\"session_close\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\",\"bytes_to_target\":18250,\"bytes_to_caller\":921334}",
-      "timestamp_us": 1797120000087000,
-      "relay_line": "{\"time\":1797120000087,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"session_close\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"reason\":\"local\",\"bytes_to_target\":18250,\"bytes_to_caller\":921334}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "WARNING",
-      "message": "{\"event\":\"email_failed\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"email_kind\":\"registration\",\"email_hint\":\"t***@firma.cz\"}",
-      "timestamp_us": 1797120000088000,
-      "relay_line": "{\"time\":1797120000088,\"level\":\"warning\",\"component\":\"ap.audit\",\"event\":\"email_failed\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"email_kind\":\"registration\",\"email_hint\":\"t***@firma.cz\"}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "INFO",
-      "message": "{\"event\":\"admin_created\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
-      "timestamp_us": 1797120000089000,
-      "relay_line": "{\"time\":1797120000089,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"admin_created\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "INFO",
-      "message": "{\"event\":\"admin_login\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
-      "timestamp_us": 1797120000090000,
-      "relay_line": "{\"time\":1797120000090,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"admin_login\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "INFO",
-      "message": "{\"event\":\"admin_logout\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
-      "timestamp_us": 1797120000091000,
-      "relay_line": "{\"time\":1797120000091,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"admin_logout\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
-    },
-    {
-      "channel": "ap.audit",
-      "level": "INFO",
-      "message": "{\"event\":\"write\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"target_realm\":\"firma\",\"setting\":\"slots_total\",\"value\":\"512\"}",
-      "timestamp_us": 1797120000092000,
-      "relay_line": "{\"time\":1797120000092,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"write\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"206F76EB95995C01C9F9DC3A70CD9E00368D6BB1FD53138868A027CC446B506C\",\"user_id\":\"u_a1965bf67082fa7d21a3fedcc3907e77\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"target_realm\":\"firma\",\"setting\":\"slots_total\",\"value\":\"512\"}\n"
+      "relay_line": "{\"time\":1797120000080,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"write\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"target_realm\":\"firma\",\"setting\":\"slots_total\",\"value\":\"512\"}\n"
     }
   ],
   "encoding_examples": [

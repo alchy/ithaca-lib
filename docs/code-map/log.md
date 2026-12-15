@@ -15,35 +15,35 @@ flowchart LR
         n_src_log_log_cpp["<b>log.cpp</b><br/>SubscriberScope<br/>copyText()<br/>toLower()<br/>severity_to_string()<br/>severity_from_string()<br/>Logger::instance()<br/>dumpProcessBlackBox()<br/>Logger::openFile()<br/>… +35"]:::c45
         n_src_log_log_ring_cpp["<b>log_ring.cpp</b><br/>LogRing::attach()<br/>LogRing::detach()<br/>LogRing::push()<br/>lock()<br/>LogRing::snapshot()<br/>LogRing::size()<br/>LogRing::clear()"]:::c45
     end
-    subgraph n_sg_apssh_tests["apssh-tests"]
-        n_tests_apssh_support_apssh_test_util_h["apssh_test_util.h"]:::c2
+    subgraph n_sg_ap_tests["ap-tests"]
+        n_tests_ap_support_ap_test_util_h["ap_test_util.h"]:::c2
     end
-    subgraph n_sg_apssh_c["apssh_c"]
-        n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c3
-        n_src_apssh_c_api_c_api_support_h["c_api_support.h"]:::c3
+    subgraph n_sg_ap_c["ap_c"]
+        n_src_ap_c_api_ap_c_cpp["ap_c.cpp"]:::c3
+        n_src_ap_c_api_c_api_support_h["c_api_support.h"]:::c3
     end
-    subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c9
-        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c9
-        n_include_ithaca_apssh_control_device_session_h["device_session.h"]:::c9
+    subgraph n_sg_ap_control["ap_control"]
+        n_include_ithaca_ap_control_control_client_h["control_client.h"]:::c9
+        n_include_ithaca_ap_control_control_server_h["control_server.h"]:::c9
+        n_include_ithaca_ap_control_device_session_h["device_session.h"]:::c9
     end
-    subgraph n_sg_apssh_device["apssh_device"]
-        n_include_ithaca_apssh_device_device_h["device.h"]:::c11
-        n_src_apssh_device_device_cpp["device.cpp"]:::c11
+    subgraph n_sg_ap_device["ap_device"]
+        n_include_ithaca_ap_device_device_h["device.h"]:::c11
+        n_src_ap_device_device_cpp["device.cpp"]:::c11
     end
-    subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["event.h"]:::c13
+    subgraph n_sg_ap_events["ap_events"]
+        n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
-    subgraph n_sg_apssh_events_tests["apssh_events-tests"]
-        n_tests_apssh_events_example_apssh_events_cpp["example_apssh_events.cpp"]:::c14
+    subgraph n_sg_ap_events_tests["ap_events-tests"]
+        n_tests_ap_events_example_ap_events_cpp["example_ap_events.cpp"]:::c14
     end
-    subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c15
-        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
+    subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
+        n_include_ithaca_ap_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
     end
-    subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c21
-        n_include_ithaca_apssh_secure_relay_channel_h["relay_channel.h"]:::c21
+    subgraph n_sg_ap_secure["ap_secure"]
+        n_include_ithaca_ap_secure_device_channel_h["device_channel.h"]:::c21
+        n_include_ithaca_ap_secure_relay_channel_h["relay_channel.h"]:::c21
     end
     subgraph n_sg_artifact["artifact"]
         n_src_artifact_throttled_writer_cpp["throttled_writer.cpp"]:::c25
@@ -52,7 +52,7 @@ flowchart LR
         n_include_ithaca_core_result_h["result.h"]:::c34
     end
     subgraph n_sg_examples["examples"]
-        n_examples_apssh_probe_main_cpp["main.cpp"]:::c38
+        n_examples_ap_probe_main_cpp["main.cpp"]:::c38
     end
     subgraph n_sg_gui["gui"]
         n_src_gui_app_host_cpp["app_host.cpp"]:::c39
@@ -93,24 +93,24 @@ flowchart LR
     subgraph n_sg_view3d["view3d"]
         n_src_view3d_viewport_cpp["viewport.cpp"]:::c72
     end
-    n_examples_apssh_probe_main_cpp --> n_include_ithaca_log_log_h
-    n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_log_log_h
-    n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_log_log_h
-    n_include_ithaca_apssh_control_device_session_h --> n_include_ithaca_log_log_h
-    n_include_ithaca_apssh_device_device_h --> n_include_ithaca_log_log_h
-    n_include_ithaca_apssh_events_event_h --> n_include_ithaca_log_log_h
-    n_include_ithaca_apssh_identity_device_list_h --> n_include_ithaca_log_log_h
-    n_include_ithaca_apssh_identity_device_list_keeper_h --> n_include_ithaca_log_log_h
-    n_include_ithaca_apssh_secure_device_channel_h --> n_include_ithaca_log_log_h
-    n_include_ithaca_apssh_secure_relay_channel_h --> n_include_ithaca_log_log_h
+    n_examples_ap_probe_main_cpp --> n_include_ithaca_log_log_h
+    n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_ap_control_control_server_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_ap_device_device_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_ap_events_event_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_ap_identity_device_list_keeper_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_ap_secure_device_channel_h --> n_include_ithaca_log_log_h
+    n_include_ithaca_ap_secure_relay_channel_h --> n_include_ithaca_log_log_h
     n_include_ithaca_log_app_log_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_app_log_h --> n_include_ithaca_log_log_h
     n_include_ithaca_log_audio_thread_log_h --> n_include_ithaca_log_log_h
     n_include_ithaca_log_log_h --> n_include_ithaca_core_result_h
     n_include_ithaca_log_log_ring_h --> n_include_ithaca_log_log_h
-    n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_log_log_h
-    n_src_apssh_c_api_c_api_support_h --> n_include_ithaca_log_log_h
-    n_src_apssh_device_device_cpp --> n_include_ithaca_log_app_log_h
+    n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_log_log_h
+    n_src_ap_c_api_c_api_support_h --> n_include_ithaca_log_log_h
+    n_src_ap_device_device_cpp --> n_include_ithaca_log_app_log_h
     n_src_artifact_throttled_writer_cpp --> n_include_ithaca_log_log_h
     n_src_gui_app_host_cpp --> n_include_ithaca_log_app_log_h
     n_src_gui_app_host_cpp --> n_include_ithaca_log_log_h
@@ -134,8 +134,8 @@ flowchart LR
     n_src_render_gl_scene_cpp --> n_include_ithaca_log_log_h
     n_src_tasks_job_manager_cpp --> n_include_ithaca_log_log_h
     n_src_view3d_viewport_cpp --> n_include_ithaca_log_log_h
-    n_tests_apssh_events_example_apssh_events_cpp --> n_include_ithaca_log_log_h
-    n_tests_apssh_support_apssh_test_util_h --> n_include_ithaca_log_log_h
+    n_tests_ap_events_example_ap_events_cpp --> n_include_ithaca_log_log_h
+    n_tests_ap_support_ap_test_util_h --> n_include_ithaca_log_log_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_log_log_h
     n_tests_log_example_log_cpp --> n_include_ithaca_log_app_log_h
     n_tests_log_example_log_cpp --> n_include_ithaca_log_log_h

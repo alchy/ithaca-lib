@@ -108,7 +108,7 @@ TEST_CASE("zlate vektory key-agreement-signature.json: zprava, podpis cipem a ov
 
         const std::vector<uint8_t> message =
             keyAgreementSignatureInput(hexArray<32>(device.at("device_id")), hexArray<65>(device.at("key_agreement_key")));
-        CHECK(message.size() == 10 + 32 + 65);
+        CHECK(message.size() == 7 + 32 + 65);
         CHECK(toHex(message) == item.at("message").get<std::string>());
 
         const Result<crypto::P256Signature> signature = signKeyAgreementKey(*keys);

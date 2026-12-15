@@ -1,44 +1,25 @@
-# Mapa kódu – ithaca-lib: `apssh_identity-tests`
+# Mapa kódu – ithaca-lib: `ap_events-tests`
 
 Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
 Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 
 ```mermaid
 flowchart LR
-    subgraph n_sg_apssh_identity_tests["apssh_identity-tests"]
-        n_tests_apssh_identity_example_apssh_identity_cpp["<b>example_apssh_identity.cpp</b><br/>describe()<br/>computer_list()<br/>laptop_list()"]:::c16
-        n_tests_apssh_identity_test_device_list_cpp["<b>test_device_list.cpp</b><br/>Fixture<br/>deviceNamed()<br/>TestDevice<br/>TestDevice()<br/>verdictOf()<br/>signRaw()<br/>signDeviceList()"]:::c16
-        n_tests_apssh_identity_test_device_list_keeper_cpp["<b>test_device_list_keeper.cpp</b><br/>Fixture<br/>caseList()<br/>keeper()"]:::c16
+    subgraph n_sg_ap_events_tests["ap_events-tests"]
+        n_tests_ap_events_example_ap_events_cpp["<b>example_ap_events.cpp</b>"]:::c14
+        n_tests_ap_events_test_catalog_cpp["<b>test_catalog.cpp</b><br/>typeName()"]:::c14
+        n_tests_ap_events_test_encode_cpp["<b>test_encode.cpp</b><br/>fieldsFromGolden()<br/>goldenValue()<br/>encoded()<br/>kId16()<br/>kId32()<br/>exact()<br/>quotes()"]:::c14
     end
-    subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_cbor_h["cbor.h"]:::c5
+    subgraph n_sg_ap_events["ap_events"]
+        n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
-    subgraph n_sg_apssh_identity["apssh_identity"]
-        n_include_ithaca_apssh_identity_device_list_h["device_list.h"]:::c15
-        n_include_ithaca_apssh_identity_device_list_keeper_h["device_list_keeper.h"]:::c15
+    subgraph n_sg_log["log"]
+        n_include_ithaca_log_log_h["log.h"]:::c45
     end
-    subgraph n_sg_apssh_secure["apssh_secure"]
-        n_include_ithaca_apssh_secure_device_channel_h["device_channel.h"]:::c21
-        n_include_ithaca_apssh_secure_fingerprint_h["fingerprint.h"]:::c21
-        n_include_ithaca_apssh_secure_signatures_h["signatures.h"]:::c21
-    end
-    subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c36
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c36
-    end
-    n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_identity_device_list_h
-    n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_identity_device_list_keeper_h
-    n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_secure_device_channel_h
-    n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
-    n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_apssh_secure_signatures_h
-    n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_crypto_p256_h
-    n_tests_apssh_identity_example_apssh_identity_cpp --> n_include_ithaca_crypto_software_device_keys_h
-    n_tests_apssh_identity_test_device_list_cpp --> n_include_ithaca_apssh_codec_cbor_h
-    n_tests_apssh_identity_test_device_list_cpp --> n_include_ithaca_apssh_identity_device_list_h
-    n_tests_apssh_identity_test_device_list_cpp --> n_include_ithaca_apssh_secure_fingerprint_h
-    n_tests_apssh_identity_test_device_list_cpp --> n_include_ithaca_apssh_secure_signatures_h
-    n_tests_apssh_identity_test_device_list_cpp --> n_include_ithaca_crypto_p256_h
-    n_tests_apssh_identity_test_device_list_keeper_cpp --> n_include_ithaca_apssh_identity_device_list_keeper_h
+    n_tests_ap_events_example_ap_events_cpp --> n_include_ithaca_ap_events_event_h
+    n_tests_ap_events_example_ap_events_cpp --> n_include_ithaca_log_log_h
+    n_tests_ap_events_test_catalog_cpp --> n_include_ithaca_ap_events_event_h
+    n_tests_ap_events_test_encode_cpp --> n_include_ithaca_ap_events_event_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -123,6 +104,6 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/apssh/identity/example_apssh_identity.cpp` | Prekladany priklad ze stranky docs/api/apssh_identity.md: prvni seznam, pridani zarizeni, prijeti a apssh obal mezi dvema zarizenimi. | apssh_identity, apssh_secure, crypto | – | `describe()`, `computer_list()`, `laptop_list()` |
-| `tests/apssh/identity/test_device_list.cpp` | Test seznamu zarizeni: zlaty retez verzi 1-3 bajt po bajtu, vsech 24 pripadu pravidel prijeti, operace podepisujiciho pocitace a clenstvi. | apssh_identity, apssh_secure, apssh_codec, crypto | – | `Fixture`, `deviceNamed()`, `TestDevice`, `TestDevice()`, `verdictOf()`, `signRaw()`, `signDeviceList()` |
-| `tests/apssh/identity/test_device_list_keeper.cpp` | Test DeviceListKeeper: drzeny seznam po pravidlech prijeti, udalosti logu proti zlatym zpravam a port pro apssh obal. | apssh_identity | – | `Fixture`, `caseList()`, `keeper()` |
+| `tests/ap/events/example_ap_events.cpp` | Prekladany priklad ze stranky docs/api/ap_events.md: zapis udalosti katalogu do loggeru a cteni odberatelem. | ap_events, log | – | – |
+| `tests/ap/events/test_catalog.cpp` | Test, ze katalog udalosti prelozeny do knihovny presne odpovida strojove citelnemu katalogu log-events.json. | ap_events | – | `typeName()` |
+| `tests/ap/events/test_encode.cpp` | Test koderu udalosti: vsech 81 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby. | ap_events | – | `fieldsFromGolden()`, `goldenValue()`, `encoded()`, `kId16()`, `kId32()`, `exact()`, `quotes()` |

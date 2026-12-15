@@ -289,7 +289,7 @@ TEST_CASE("ap session: token goes first, the peer is verified, 1 MiB flows both 
     CHECK(w.target.last<SessionClosed>()->reason == CloseReason::Peer);
     CHECK(w.target.last<SessionClosed>()->clean);
     CHECK(w.target.session->state() == DeviceSession::State::Closed);
-    CHECK(w.target.logged("{\"event\":\"e2e_closed\",\"session_id\":\"D743905D740529F0666F8AF0D2A8435F\",\"role\":\"resp\""));
+    CHECK(w.target.logged("{\"event\":\"e2e_closed\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"role\":\"resp\""));
     CHECK(w.target.logged("\"reason\":\"peer\",\"clean\":true}"));
     CHECK(w.caller.logged("\"reason\":\"local\",\"clean\":true}"));
     // Po konci: bajty se zahazuji, konec transportu uz nic nemeni, data nejdou.

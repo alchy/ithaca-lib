@@ -27,11 +27,11 @@ flowchart LR
         n_src_util_sysinfo_cpp["<b>sysinfo.cpp</b><br/>systemTotalRamBytes()<br/>systemAvailableRamBytes()"]:::c68
         n_src_util_utf8_path_cpp["<b>utf8_path.cpp</b><br/>processIsUtf8()"]:::c68
     end
-    subgraph n_sg_apssh_local_web["apssh_local_web"]
-        n_src_apssh_local_ui_local_ui_cpp["local_ui.cpp"]:::c18
+    subgraph n_sg_ap_local_web["ap_local_web"]
+        n_src_ap_local_ui_local_ui_cpp["local_ui.cpp"]:::c18
     end
-    subgraph n_sg_apssh_profile["apssh_profile"]
-        n_src_apssh_profile_profile_cpp["profile.cpp"]:::c19
+    subgraph n_sg_ap_profile["ap_profile"]
+        n_src_ap_profile_profile_cpp["profile.cpp"]:::c19
     end
     subgraph n_sg_artifact["artifact"]
         n_src_artifact_artifact_cpp["artifact.cpp"]:::c25
@@ -92,10 +92,10 @@ flowchart LR
     n_include_ithaca_util_audio_thread_h --> n_include_ithaca_util_rt_priority_h
     n_include_ithaca_util_config_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_crash_handler_h --> n_include_ithaca_core_result_h
-    n_src_apssh_local_ui_local_ui_cpp --> n_include_ithaca_util_utf8_path_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_config_dir_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_crc32_h
-    n_src_apssh_profile_profile_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_ap_local_ui_local_ui_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_ap_profile_profile_cpp --> n_include_ithaca_util_config_dir_h
+    n_src_ap_profile_profile_cpp --> n_include_ithaca_util_crc32_h
+    n_src_ap_profile_profile_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_util_crc32_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_util_iso_time_h
     n_src_gui_app_host_cpp --> n_include_ithaca_util_config_dir_h

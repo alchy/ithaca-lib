@@ -1,69 +1,47 @@
-# Mapa kódu – ithaca-lib: `apssh_events`
+# Mapa kódu – ithaca-lib: `ap_local_web`
 
 Uzel je soubor s výčtem funkcí a typů; šipka vede od souboru, který používá, k souboru, který používá.
 Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 
 ```mermaid
 flowchart LR
-    subgraph n_sg_apssh_events["apssh_events"]
-        n_include_ithaca_apssh_events_event_h["<b>event.h</b><br/>FieldInfo<br/>EventInfo<br/>eventInfo()<br/>findEvent()<br/>eventField()<br/>Field<br/>text()<br/>integer()<br/>… +6"]:::c13
-        n_include_ithaca_apssh_events_event_id_h["<b>event_id.h</b><br/>EventId"]:::c13
-        n_src_apssh_events_event_cpp["<b>event.cpp</b><br/>EnumRow<br/>FieldRow<br/>EventRow<br/>InfoTable<br/>InfoTable()<br/>eventRow()<br/>appendJsonText()<br/>fieldError()<br/>… +13"]:::c13
+    subgraph n_sg_ap_local_web["ap_local_web"]
+        n_include_ithaca_ap_local_ui_http_server_h["<b>http_server.h</b><br/>HttpRequest<br/>header()<br/>HttpLimits<br/>HttpRequestParser<br/>feed()<br/>take()<br/>next()<br/>fail()<br/>… +14"]:::c18
+        n_include_ithaca_ap_local_ui_local_ui_h["<b>local_ui.h</b><br/>Asset<br/>bearerMatches()<br/>writeLauncher()<br/>LocalUi<br/>Options<br/>start()<br/>port()<br/>token()<br/>… +4"]:::c18
+        n_include_ithaca_ap_local_ui_ui_backend_h["<b>ui_backend.h</b><br/>UiBackend<br/>Reply<br/>snapshot()<br/>action()<br/>setOnChange()<br/>errorBody()"]:::c18
+        n_src_ap_local_ui_http_server_cpp["<b>http_server.cpp</b><br/>tokenChar()<br/>trimmed()<br/>remainingMs()<br/>singleHeader()<br/>HttpRequest::header()<br/>HttpRequestParser::fail()<br/>HttpRequestParser::feed()<br/>parse()<br/>… +22"]:::c18
+        n_src_ap_local_ui_local_ui_cpp["<b>local_ui.cpp</b><br/>securityHeaders()<br/>lowered()<br/>out()<br/>trimmed()<br/>jsonResponse()<br/>errorText()<br/>refuse()<br/>actionName()<br/>… +22"]:::c18
     end
-    subgraph n_sg_apssh_c["apssh_c"]
-        n_src_apssh_c_api_apssh_c_cpp["apssh_c.cpp"]:::c3
-    end
-    subgraph n_sg_apssh_codec["apssh_codec"]
-        n_include_ithaca_apssh_codec_text_h["text.h"]:::c5
-    end
-    subgraph n_sg_apssh_connection["apssh_connection"]
-        n_include_ithaca_apssh_connection_control_connection_h["control_connection.h"]:::c7
-        n_include_ithaca_apssh_connection_session_connection_h["session_connection.h"]:::c7
-    end
-    subgraph n_sg_apssh_control["apssh_control"]
-        n_include_ithaca_apssh_control_control_client_h["control_client.h"]:::c9
-        n_include_ithaca_apssh_control_control_server_h["control_server.h"]:::c9
-        n_src_apssh_control_device_session_cpp["device_session.cpp"]:::c9
-        n_src_apssh_control_helpers_h["helpers.h"]:::c9
-    end
-    subgraph n_sg_apssh_events_tests["apssh_events-tests"]
-        n_tests_apssh_events_example_apssh_events_cpp["example_apssh_events.cpp"]:::c14
-        n_tests_apssh_events_test_catalog_cpp["test_catalog.cpp"]:::c14
-        n_tests_apssh_events_test_encode_cpp["test_encode.cpp"]:::c14
-    end
-    subgraph n_sg_apssh_identity["apssh_identity"]
-        n_src_apssh_identity_device_list_cpp["device_list.cpp"]:::c15
-        n_src_apssh_identity_device_list_keeper_cpp["device_list_keeper.cpp"]:::c15
-    end
-    subgraph n_sg_apssh_secure["apssh_secure"]
-        n_src_apssh_secure_device_channel_cpp["device_channel.cpp"]:::c21
-        n_src_apssh_secure_relay_channel_cpp["relay_channel.cpp"]:::c21
+    subgraph n_sg_ap_local_ui_tests["ap_local_ui-tests"]
+        n_tests_ap_local_ui_test_http_server_cpp["test_http_server.cpp"]:::c17
+        n_tests_ap_local_ui_test_local_ui_cpp["test_local_ui.cpp"]:::c17
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c34
     end
-    subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c45
+    subgraph n_sg_crypto["crypto"]
+        n_include_ithaca_crypto_random_h["random.h"]:::c36
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c36
     end
-    n_include_ithaca_apssh_connection_control_connection_h --> n_include_ithaca_apssh_events_event_h
-    n_include_ithaca_apssh_connection_session_connection_h --> n_include_ithaca_apssh_events_event_h
-    n_include_ithaca_apssh_control_control_client_h --> n_include_ithaca_apssh_events_event_h
-    n_include_ithaca_apssh_control_control_server_h --> n_include_ithaca_apssh_events_event_h
-    n_include_ithaca_apssh_events_event_h --> n_include_ithaca_apssh_events_event_id_h
-    n_include_ithaca_apssh_events_event_h --> n_include_ithaca_core_result_h
-    n_include_ithaca_apssh_events_event_h --> n_include_ithaca_log_log_h
-    n_src_apssh_c_api_apssh_c_cpp --> n_include_ithaca_apssh_events_event_h
-    n_src_apssh_control_device_session_cpp --> n_include_ithaca_apssh_events_event_h
-    n_src_apssh_control_helpers_h --> n_include_ithaca_apssh_events_event_h
-    n_src_apssh_events_event_cpp --> n_include_ithaca_apssh_codec_text_h
-    n_src_apssh_events_event_cpp --> n_include_ithaca_apssh_events_event_h
-    n_src_apssh_identity_device_list_cpp --> n_include_ithaca_apssh_events_event_h
-    n_src_apssh_identity_device_list_keeper_cpp --> n_include_ithaca_apssh_events_event_h
-    n_src_apssh_secure_device_channel_cpp --> n_include_ithaca_apssh_events_event_h
-    n_src_apssh_secure_relay_channel_cpp --> n_include_ithaca_apssh_events_event_h
-    n_tests_apssh_events_example_apssh_events_cpp --> n_include_ithaca_apssh_events_event_h
-    n_tests_apssh_events_test_catalog_cpp --> n_include_ithaca_apssh_events_event_h
-    n_tests_apssh_events_test_encode_cpp --> n_include_ithaca_apssh_events_event_h
+    subgraph n_sg_net["net"]
+        n_include_ithaca_net_socket_h["socket.h"]:::c51
+    end
+    subgraph n_sg_util["util"]
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c68
+    end
+    n_include_ithaca_ap_local_ui_http_server_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_local_ui_local_ui_h --> n_include_ithaca_ap_local_ui_http_server_h
+    n_include_ithaca_ap_local_ui_local_ui_h --> n_include_ithaca_ap_local_ui_ui_backend_h
+    n_include_ithaca_ap_local_ui_local_ui_h --> n_include_ithaca_core_result_h
+    n_src_ap_local_ui_http_server_cpp --> n_include_ithaca_ap_local_ui_http_server_h
+    n_src_ap_local_ui_http_server_cpp --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_ap_local_ui_http_server_cpp --> n_include_ithaca_net_socket_h
+    n_src_ap_local_ui_local_ui_cpp --> n_include_ithaca_ap_local_ui_local_ui_h
+    n_src_ap_local_ui_local_ui_cpp --> n_include_ithaca_crypto_random_h
+    n_src_ap_local_ui_local_ui_cpp --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_ap_local_ui_local_ui_cpp --> n_include_ithaca_util_utf8_path_h
+    n_tests_ap_local_ui_test_http_server_cpp --> n_include_ithaca_ap_local_ui_http_server_h
+    n_tests_ap_local_ui_test_local_ui_cpp --> n_include_ithaca_ap_local_ui_local_ui_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -148,6 +126,8 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/apssh/events/event.h` | Deterministicky log udalosti protokolu apssh: katalog, koder zpravy {"event":...} a zapis do ithaca::log. | core, log | any | `FieldInfo`, `EventInfo`, `eventInfo()`, `findEvent()`, `eventField()`, `Field`, `text()`, `integer()`, `boolean()`, `bytes()`, `encodeEvent()`, `writeEvent()`, `emailHint()`, `relayLine()` |
-| `include/ithaca/apssh/events/event_id.h` | Vycet udalosti logu apssh (EventId) v poradi katalogu docs/protocols/apssh-log-events.md. | – | any | `EventId` |
-| `src/apssh/events/event.cpp` | Implementace koderu udalosti logu apssh nad generovanou tabulkou katalogu. | apssh_codec | any | `EnumRow`, `FieldRow`, `EventRow`, `InfoTable`, `InfoTable()`, `eventRow()`, `appendJsonText()`, `fieldError()`, `appendFieldValue()`, `eventInfo()`, `findEvent()`, `eventField()`, `Field::text()`, `Field::integer()`, `Field::boolean()`, `Field::bytes()`, `encodeEvent()`, `writeEvent()`, `okStatus()`, `emailHint()`, `relayLine()` |
+| `include/ithaca/ap/local_ui/http_server.h` | Maly server HTTP/1.1 jen pro smycku 127.0.0.1: prisny rozbor pozadavku s mezemi (HttpRequestParser, bez I/O), odpovedi, proud udalosti (EventStream) a vlakno na spojeni (HttpServer). | core | any | `HttpRequest`, `header()`, `HttpLimits`, `HttpRequestParser`, `feed()`, `take()`, `next()`, `fail()`, `parse()`, `parseHead()`, `EventStream`, `push()`, `close()`, `closed()`, `HttpResponse`, `httpStatusText()`, `HttpServer`, `Options`, `start()`, `port()`, `stop()`, `HttpServer()` |
+| `include/ithaca/ap/local_ui/local_ui.h` | Mistni webove rozhrani aplikace: server HTTP na 127.0.0.1 nad UiBackend - stranka vlozena do programu, JSON API, proud udalosti a ochrana (token sezeni, Host, Origin, Sec-Fetch-Site, hlavicky bezpecnosti). | core | any | `Asset`, `bearerMatches()`, `writeLauncher()`, `LocalUi`, `Options`, `start()`, `port()`, `token()`, `url()`, `stop()`, `handle()`, `LocalUi()` |
+| `include/ithaca/ap/local_ui/ui_backend.h` | Rozhrani sluzby za webovym rozhranim (LocalUi): snimek stavu jako JSON, akce a odber zmen - plni ho aplikace nad knihovnou. | – | any | `UiBackend`, `Reply`, `snapshot()`, `action()`, `setOnChange()`, `errorBody()` |
+| `src/ap/local_ui/http_server.cpp` | Implementace maleho serveru HTTP/1.1 pro smycku: rozbor pozadavku s mezemi, vlakno prijimani, vlakno na spojeni, odpovedi a proud udalosti. | crypto, net | any | `tokenChar()`, `trimmed()`, `remainingMs()`, `singleHeader()`, `HttpRequest::header()`, `HttpRequestParser::fail()`, `HttpRequestParser::feed()`, `parse()`, `HttpRequestParser::next()`, `HttpRequestParser::parse()`, `HttpRequestParser::parseHead()`, `HttpRequestParser::take()`, `EventStream::push()`, `EventStream::close()`, `EventStream::closed()`, `lock()`, `httpStatusText()`, `HttpServer`, `Connection`, `errorResponse()`, `headOf()`, `writeAll()`, `finish()`, `sendAndClose()`, `serveStream()`, `serve()`, `reap()`, `acceptLoop()`, `HttpServer::start()`, `HttpServer::stop()` |
+| `src/ap/local_ui/local_ui.cpp` | Implementace weboveho rozhrani: ochrana pozadavku (Host, Origin, Sec-Fetch-Site, token), smerovani na stranku / snimek / proud / akce, rozesilani snimku do proudu udalosti. | crypto, util | any | `securityHeaders()`, `lowered()`, `out()`, `trimmed()`, `jsonResponse()`, `errorText()`, `refuse()`, `actionName()`, `tokenText()`, `base64Url()`, `errorBody()`, `writeLauncher()`, `okStatus()`, `bearerMatches()`, `LocalUi`, `asset()`, `notify()`, `runHub()`, `allowedHosts()`, `hostAllowed()`, `originAllowed()`, `pageNavigation()`, `handle()`, `login()`, `loggedIn()`, `api()`, `snapshotOf()`, `events()`, `LocalUi::start()`, `LocalUi::stop()` |
