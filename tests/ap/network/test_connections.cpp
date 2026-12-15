@@ -1,6 +1,6 @@
 // @component ap_connection-tests
-// @purpose   Sitovy test ridiciho spojeni a relace: ControlConnection proti ControlServer knihovny za testovacim serverem TLS + WebSocket, vypadek a nove spojeni, konec bez opakovani, relace dvou zarizeni pres hloupou datovou nohu, kody 4001 a 4002.
-// @depends   ap_control, ap_transport, ap_connection
+// @purpose   Sitovy test ridiciho spojeni a relace: ControlConnection proti ControlServer knihovny za testovacim serverem TLS + WebSocket, vypadek a nove spojeni, konec bez opakovani, relace dvou zarizeni pres hloupou datovou nohu, kody 4001 a 4002, propustnost relace nad primou linkou UDP.
+// @depends   ap_control, ap_transport, ap_connection, net
 //
 // "Relay" testu ma dve casti: testovaci server v Pythonu (TLS, WebSocket, trubka a datova noha -
 // bajty jen preposila) a BackendRelay v tomto souboru, ktery se k trubce pripoji z druhe strany a
@@ -15,11 +15,14 @@
 #include <ithaca/ap/connection/session_connection.h>
 #include <ithaca/ap/control/control_server.h>
 #include <ithaca/ap/transport/link_runner.h>
+#include <ithaca/ap/transport/udp_link.h>
+#include <ithaca/net/punch.h>
 #include <ithaca/ap/transport/websocket_link.h>
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <functional>
 #include <future>
 #include <memory>
@@ -701,4 +704,99 @@ TEST_CASE("session_connection: relay odmitne token (4001), druha noha neprijde (
     control_connection.close();
     CHECK(control_connection.openSession(accepted).error().code == ErrorCode::Io);
     CHECK(relay.failures().empty());
+}
+
+// Cela vrstva relace (Noise, ramce, zpetny tlak, vlakno spojeni) nad primou linkou UDP na loopbacku:
+// kolik MiB/s dava cely zasobnik bez site, aby se omezeni nehledalo jen v KCP.
+TEST_CASE("session_connection: relace nad primou linkou UDP - propustnost 8 MiB obema smery") {
+    const World world;
+    BackendRelay relay(world.world());
+    std::unique_ptr<Device> pc = world.device("pc");
+    std::unique_ptr<Device> mac = world.device("mac");
+
+    relay.addSlot();
+    auto pc_opened = ControlConnection::open(world.config(*pc, true, "wrapped_for_pc"));
+    REQUIRE_MESSAGE(pc_opened.ok(), errorText(pc_opened.error()));
+    ControlConnection& pc_control = *pc_opened.value();
+    std::vector<ControlConnectionEvent> pc_seen;
+    REQUIRE(waitFor<control::HelloCompleted>(pc_control, pc_seen).has_value());
+    relay.addSlot();
+    auto mac_opened = ControlConnection::open(world.config(*mac, true, "wrapped_for_mac"));
+    REQUIRE_MESSAGE(mac_opened.ok(), errorText(mac_opened.error()));
+    ControlConnection& mac_control = *mac_opened.value();
+    std::vector<ControlConnectionEvent> mac_seen;
+    REQUIRE(waitFor<control::HelloCompleted>(mac_control, mac_seen).has_value());
+
+    REQUIRE(pc_control.connect(mac->device_id, "ssh").ok());
+    const std::optional<control::ConnectAccepted> accepted = waitFor<control::ConnectAccepted>(pc_control, pc_seen);
+    REQUIRE(accepted.has_value());
+    const std::optional<control::IncomingSessionReceived> incoming = waitFor<control::IncomingSessionReceived>(mac_control, mac_seen);
+    REQUIRE(incoming.has_value());
+
+    // Dve linky UDP na 127.0.0.1; prvni zprava (token nohy pro relay) se zahodi jako v Device.
+    auto one = std::make_shared<net::UdpProbe>();
+    auto two = std::make_shared<net::UdpProbe>();
+    REQUIRE(one->open().ok());
+    REQUIRE(two->open().ok());
+    const auto make = [](std::shared_ptr<net::UdpProbe> own, uint16_t peer, bool initiator) {
+        transport::UdpLinkOptions options;
+        options.socket = std::move(own);
+        options.candidates = {net::Endpoint{{127, 0, 0, 1}, peer}};
+        options.key.fill(7);
+        options.initiator = initiator;
+        options.drop_first_message = true;
+        auto link = transport::createUdpLink(std::move(options));
+        REQUIRE(link.ok());
+        return std::shared_ptr<std::unique_ptr<transport::Link>>(
+            std::make_shared<std::unique_ptr<transport::Link>>(std::unique_ptr<transport::Link>(link.take())));
+    };
+    const auto wrap = [](std::shared_ptr<std::unique_ptr<transport::Link>> link) {
+        return [link](transport::LinkOpener) -> transport::LinkOpener {
+            return [link](net::Waker*) {
+                transport::LinkOpenResult result;
+                result.link = std::move(*link);
+                return result;
+            };
+        };
+    };
+    auto caller_opened = pc_control.openSession(*accepted, wrap(make(one, two->localPort(), true)));
+    REQUIRE_MESSAGE(caller_opened.ok(), errorText(caller_opened.error()));
+    auto target_opened = mac_control.openSession(*incoming, wrap(make(two, one->localPort(), false)));
+    REQUIRE_MESSAGE(target_opened.ok(), errorText(target_opened.error()));
+    SessionConnection& caller = *caller_opened.value();
+    SessionConnection& target = *target_opened.value();
+    SessionLog         caller_log;
+    SessionLog         target_log;
+    REQUIRE(collectUntil(caller, caller_log, [&] { return caller_log.find<control::SessionOpened>() != nullptr; }));
+    REQUIRE(collectUntil(target, target_log, [&] { return target_log.find<control::SessionOpened>() != nullptr; }));
+
+    // Jako `connect --size`: volajici posila a zaroven prijima; cil vraci, co dostal.
+    constexpr size_t  kTotal = 8u << 20;
+    const Bytes       payload = pattern(kTotal, 3);
+    std::atomic<bool> stop_echo{false};
+    std::thread       echo([&] {
+        while (!stop_echo.load()) {
+            const SessionConnection::Batch batch = target.wait(50);
+            if (!batch.data.empty() && !target.send(batch.data).ok()) break;
+            if (batch.stopped) break;
+        }
+    });
+    const auto started = std::chrono::steady_clock::now();
+    std::thread writer([&] {
+        for (size_t at = 0; at < kTotal; at += 65536) (void)caller.send(control::ByteView(payload.data() + at, std::min<size_t>(65536, kTotal - at)));
+    });
+    const bool got = collectUntil(caller, caller_log, [&] { return caller_log.data.size() >= kTotal; }, 60000);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    writer.join();
+    stop_echo.store(true);
+    echo.join();
+    REQUIRE(got);
+    CHECK(caller_log.data == payload);
+    const double rate = static_cast<double>(kTotal) / (1024.0 * 1024.0) / seconds;
+    std::printf("session over the direct path (loopback), echo of 8 MiB: %.2f s, %.2f MiB/s in each direction\n", seconds, rate);
+    CHECK(rate > 1.0);
+    caller.close();
+    target.close();
+    pc_control.close();
+    mac_control.close();
 }

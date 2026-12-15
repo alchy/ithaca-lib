@@ -1,15 +1,19 @@
 // @component ap_transport-tests
-// @purpose   Linka po UDP: prenos pres ztraty, prehazeni a duplicity, cizi datagramy, zavreni z obou stran, ticho.
-// @depends   ap_transport, net, core
+// @purpose   Linka po UDP: prenos pres ztraty, prehazeni a duplicity, cizi datagramy, zavreni z obou stran, ticho, mereni propustnosti (loopback, zpozdeni, omezena linka) a ceny znacky datagramu.
+// @depends   ap_transport, net, core, crypto
 // @thread    test
 #include <ithaca/ap/transport/udp_link.h>
 
 #include <ithaca/core/result.h>
+#include <ithaca/crypto/hash.h>
 #include <ithaca/net/punch.h>
 
 #include <doctest.h>
 
 #include <atomic>
+#include <deque>
+#include <chrono>
+#include <cstdio>
 #include <memory>
 #include <random>
 #include <string>
@@ -71,13 +75,61 @@ struct Lossy {
     }
 };
 
+// Prostrednik se zpozdenim (jednosmerne `delay_ms`) a nepovinnym omezenim rychlosti (bajty za sekundu, 0 = bez).
+struct DelayLine {
+    std::shared_ptr<net::UdpProbe> middle = socket();
+    uint16_t                       a = 0;
+    uint16_t                       b = 0;
+    int                            delay_ms = 0;
+    double                         rate = 0;          // bajtu za sekundu (0 = bez omezeni); za mezi fronty se zahazuje
+    size_t                         queue_limit = 64u << 10;
+    std::atomic<bool>              stop{false};
+    std::thread                    thread;
+
+    void run() {
+        thread = std::thread([this] {
+            struct Held {
+                std::chrono::steady_clock::time_point at;
+                uint16_t                              to;
+                std::vector<uint8_t>                  data;
+            };
+            std::deque<Held>          queue;
+            auto                      free_at = std::chrono::steady_clock::now();
+            std::array<uint8_t, 2048> buffer{};
+            while (!stop.load()) {
+                net::Endpoint from;
+                const int     got = middle->receiveDatagram(buffer, from, queue.empty() ? 5 : 0, nullptr, nullptr);
+                const auto    now = std::chrono::steady_clock::now();
+                if (got > 0) {
+                    auto at = now;
+                    if (rate > 0) {
+                        const auto start = std::max(now, free_at);
+                        if (std::chrono::duration<double>(start - now).count() * rate > static_cast<double>(queue_limit)) continue;   // fronta plna
+                        free_at = start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(got / rate));
+                        at = free_at;
+                    }
+                    queue.push_back({at + std::chrono::milliseconds(delay_ms), from.port == a ? b : a, {buffer.begin(), buffer.begin() + got}});
+                }
+                while (!queue.empty() && queue.front().at <= now) {
+                    middle->sendDatagram(loopback(queue.front().to), queue.front().data);
+                    queue.pop_front();
+                }
+            }
+        });
+    }
+    ~DelayLine() {
+        stop.store(true);
+        if (thread.joinable()) thread.join();
+    }
+};
+
 struct Pair {
     std::shared_ptr<net::UdpProbe>   one = socket();
     std::shared_ptr<net::UdpProbe>   two = socket();
     std::unique_ptr<transport::Link> caller;
     std::unique_ptr<transport::Link> callee;   // skutecny typ UdpLink
 
-    explicit Pair(const Lossy* lossy = nullptr, int dead_after_ms = 20000, uint8_t other_key = 0) {
+    explicit Pair(const Lossy* lossy = nullptr, int dead_after_ms = 20000, uint8_t other_key = 0, const DelayLine* delayed = nullptr) {
         const auto make = [&](std::shared_ptr<net::UdpProbe> own, uint16_t peer, bool initiator, uint8_t key) {
             transport::UdpLinkOptions options;
             options.socket = std::move(own);
@@ -91,8 +143,8 @@ struct Pair {
             REQUIRE(link.ok());
             return std::unique_ptr<transport::Link>(link.take());
         };
-        const uint16_t to_two = lossy != nullptr ? lossy->middle->localPort() : two->localPort();
-        const uint16_t to_one = lossy != nullptr ? lossy->middle->localPort() : one->localPort();
+        const uint16_t to_two = lossy != nullptr ? lossy->middle->localPort() : delayed != nullptr ? delayed->middle->localPort() : two->localPort();
+        const uint16_t to_one = lossy != nullptr ? lossy->middle->localPort() : delayed != nullptr ? delayed->middle->localPort() : one->localPort();
         caller = make(one, to_two, true, 1);
         callee = make(two, to_one, false, static_cast<uint8_t>(1 + other_key));
     }
@@ -248,4 +300,77 @@ TEST_CASE("a wake-up interrupts the wait and the first message can be dropped") 
     REQUIRE(link.ok());
     REQUIRE(link.value()->send(bytes("token of the relay leg")).ok());
     CHECK(link.value()->pendingBytes() == 0);
+}
+
+// Mereni propustnosti: stejny vzor jako `connect --size` (jedna strana posila 64 KiB zpravy, druha je vraci)
+// a jedno vlakno na stranu jako vlakno spojeni (odeslani a poll v jedne smycce, zpetny tlak 4 MiB).
+// `delay_ms` = jednosmerne zpozdeni site mezi stranami. Vraci MiB/s v jednom smeru.
+double echoThroughput(int delay_ms, size_t total, double line_rate = 0) {
+    constexpr size_t kMessage = 64u << 10;
+    constexpr size_t kBacklog = 4u << 20;
+    DelayLine        line;
+    line.delay_ms = delay_ms;
+    line.rate = line_rate;
+    line.a = 0;
+    Pair pair(nullptr, 20000, 0, delay_ms > 0 || line_rate > 0 ? &line : nullptr);
+    if (delay_ms > 0 || line_rate > 0) {
+        line.a = pair.one->localPort();
+        line.b = pair.two->localPort();
+        line.run();
+    }
+    std::atomic<bool> stop{false};
+    const std::string data = pattern(total, 'a');
+    std::string       back;
+    back.reserve(total);
+    std::thread callee([&] {
+        while (!stop.load()) {
+            const transport::LinkEvent event = pair.callee->poll(20);
+            if (event.kind == transport::LinkEvent::Kind::Message) (void)pair.callee->send(event.message);
+            else if (event.kind == transport::LinkEvent::Kind::Closed) break;
+        }
+    });
+    while (!static_cast<transport::UdpLink&>(*pair.caller).ready()) (void)pair.caller->poll(5);
+    const auto started = std::chrono::steady_clock::now();
+    size_t     sent = 0;
+    const auto limit = started + std::chrono::seconds(120);
+    while (back.size() < total && std::chrono::steady_clock::now() < limit) {
+        while (sent < total && pair.caller->pendingBytes() < kBacklog) {
+            const size_t size = std::min(kMessage, total - sent);
+            REQUIRE(pair.caller->send({reinterpret_cast<const uint8_t*>(data.data()) + sent, size}).ok());
+            sent += size;
+        }
+        const transport::LinkEvent event = pair.caller->poll(20);
+        if (event.kind == transport::LinkEvent::Kind::Message) back.append(event.message.begin(), event.message.end());
+    }
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    stop.store(true);
+    callee.join();
+    REQUIRE(back == data);
+    const double rate = static_cast<double>(total) / (1024.0 * 1024.0) / seconds;
+    std::printf("udp_link echo of %zu MiB, one-way delay %d ms, link %.1f MiB/s: %.2f s, %.2f MiB/s in each direction\n", total >> 20, delay_ms, line_rate / 1048576.0, seconds, rate);
+    return rate;
+}
+
+TEST_CASE("throughput of the direct path over loopback (echo of 8 MiB in 64 KiB messages)") {
+    CHECK(echoThroughput(0, 8u << 20) > 3.0);   // dolni mez proti regresi (zmereno mnohem vic)
+}
+
+TEST_CASE("throughput of the direct path over a limited line (Wi-Fi like: 3 ms, 4 MiB/s each way, short queue)") {
+    CHECK(echoThroughput(3, 8u << 20, 4.0 * 1048576) > 0.5);
+}
+
+TEST_CASE("throughput of the direct path with a 3 ms one-way delay") {
+    CHECK(echoThroughput(3, 8u << 20) > 1.5);
+}
+
+// Cena znacky datagramu (HMAC-SHA256 nad 1200 B), ktera se pocita pri kazdem odeslani i prijmu.
+TEST_CASE("cost of the datagram tag") {
+    std::array<uint8_t, 32>   key{};
+    std::array<uint8_t, 1200> packet{};
+    const auto                started = std::chrono::steady_clock::now();
+    constexpr int             kRounds = 20000;
+    for (int i = 0; i < kRounds; ++i) REQUIRE(ithaca::crypto::hmacSha256(key, packet).ok());
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    std::printf("datagram tag: %.2f us per 1200 B datagram, %.1f MiB/s\n", seconds * 1e6 / kRounds,
+                kRounds * 1200.0 / (1024.0 * 1024.0) / seconds);
 }

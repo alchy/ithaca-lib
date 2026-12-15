@@ -46,6 +46,7 @@ public:
         ikcp_setmtu(kcp_, kSegmentMtu);
         ikcp_wndsize(kcp_, kWindow, kWindow);
         ikcp_nodelay(kcp_, 1, 10, 2, 0);   // rychle opakovani, rizeni zahlceni zapnute
+        kcp_->ssthresh = kWindow;          // KCP zacina s prahem 2: bez toho by okno rostlo jen o segment za RTT
         kcp_->stream = 1;                  // proud bajtu, hranice zprav protokol nepotrebuje
         last_heard_ = last_sent_ = now();
         drop_ = options_.drop_first_message;
