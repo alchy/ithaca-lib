@@ -1,5 +1,5 @@
 // @component ap_c
-// @purpose   Rozsireni C API v jine sdilene knihovne nad stejnymi objekty: prevod chyb a bufferu jako u ap_*, zarizeni za ap_device a vazba zavislych objektu (zavrou se pred ap_device_free).
+// @purpose   Rozsireni C API v jine sdilene knihovne nad stejnymi objekty: prevod chyb a bufferu jako u ap_*, cteni parametru JSON (ObjectReader), zarizeni za ap_device a vazba zavislych objektu (zavrou se pred ap_device_free).
 // @depends   core, ap_device
 // @thread    any
 //
@@ -26,14 +26,18 @@
 
 #include <nlohmann/json.hpp>
 
+#include <array>
 #include <cstdint>
 #include <exception>
 #include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace ithaca::ap::c_extension {
 
@@ -63,6 +67,56 @@ Status giveBytes(ap_buffer* out, const uint8_t* data, size_t size);
 Status giveText(ap_buffer* out, std::string_view text);
 Status giveJson(ap_buffer* out, const Json& value);   // UTF-8, neplatne bajty nahrazene
 void   resetBuffer(ap_buffer* out) noexcept;
+
+// ---- Cteni parametru JSON (stejna pravidla jako ap_*) ----
+
+// Hex malymi pismeny.
+std::string hexOf(std::span<const uint8_t> bytes);
+
+// Rozebere text JSON na objekt. Chyba: InvalidArgument (neni to JSON objekt v UTF-8).
+Result<Json> parseObject(std::span<const uint8_t> text, const char* what);
+
+// Cteni objektu JSON s kontrolou typu a neznamych klicu. Prvni chyba se zapamatuje, dalsi cteni
+// pak vraci vychozi hodnoty; vysledek da finish(). Bajty jsou v JSON hex malymi pismeny.
+class ObjectReader {
+public:
+    ObjectReader(const Json& value, std::string what);
+
+    bool has(const char* key) const;
+    std::string text(const char* key);
+    std::string textOr(const char* key, std::string fallback);
+    uint64_t    number(const char* key);
+    uint64_t    numberOr(const char* key, uint64_t fallback);
+    bool        booleanOr(const char* key, bool fallback);
+    std::vector<uint8_t> bytes(const char* key);
+    std::vector<uint8_t> bytesOr(const char* key);              // chybi nebo null = prazdne
+    template <size_t N>
+    std::array<uint8_t, N> fixed(const char* key) {
+        std::array<uint8_t, N> out{};
+        copyFixed(key, out.data(), N, true);
+        return out;
+    }
+    // Chybi nebo null = false (out se nemeni).
+    template <size_t N>
+    bool optionalFixed(const char* key, std::array<uint8_t, N>& out) { return copyFixed(key, out.data(), N, false); }
+    // Vnoreny objekt nebo pole; nullptr = chybi nebo null.
+    const Json* object(const char* key);
+    const Json* array(const char* key);
+
+    void   fail(const std::string& message);
+    bool   failed() const noexcept { return !error_.empty(); }
+    // Chyba: InvalidArgument (spatny typ, chybejici klic, klic navic).
+    Status finish();
+
+private:
+    const Json* take(const char* key, bool required);
+    bool        copyFixed(const char* key, uint8_t* out, size_t size, bool required);
+
+    const Json*           value_ = nullptr;
+    std::string           what_;
+    std::set<std::string> seen_;
+    std::string           error_;
+};
 
 // Vazba zarizeni na zavisle objekty.
 struct DeviceLink {

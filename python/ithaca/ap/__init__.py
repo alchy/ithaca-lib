@@ -8,14 +8,36 @@
     import ithaca.ap.core, ithaca.ap.server  # automaty, spojeni nad siti, jadro pro relay
 
 Balicek nema zadnou logiku protokolu; tu drzi kompilovane jadro (include/ithaca/ap/ap_c.h).
-Sdilenou knihovnu hleda ap._native (promenna AP_LIBRARY, slozka balicku, build*/ap).
+Sdilenou knihovnu hleda ap._native (use_library(), promenna AP_LIBRARY, slozka balicku, build*/ap).
 Pouziti: docs/api/ap_python.md.
 """
 from .errors import (ApError, FormatError, InternalError, InvalidArgumentError, LibraryNotFoundError,
                      VerificationFailedError)
 
 __all__ = ["ApError", "InvalidArgumentError", "FormatError", "VerificationFailedError", "InternalError",
-           "LibraryNotFoundError", "Device", "Session"]
+           "LibraryNotFoundError", "Device", "Session", "use_library"]
+
+_chosen_library = None   # cesta z use_library(); cte ji ap._native pri nacteni
+
+
+def use_library(path) -> None:
+    """Zvoli sdilenou knihovnu s rozhranim ap_* (napr. knihovnu aplikace, ktera ap_* obsahuje).
+
+    Plati pred prvnim nactenim knihovny a ma prednost pred AP_LIBRARY. Kdyz uz je nactena jina
+    knihovna, vyhodi LibraryNotFoundError (dve knihovny v jednom procesu nejdou); stejna cesta
+    znovu nevadi.
+    """
+    import sys
+    from pathlib import Path
+    global _chosen_library
+    chosen = Path(path).resolve()
+    native = sys.modules.get(__name__ + "._native")
+    if native is not None:
+        if Path(native.LIBRARY_PATH).resolve() != chosen:
+            raise LibraryNotFoundError("ap: knihovna uz je nactena z %s, use_library(%s) prisel pozde"
+                                       % (native.LIBRARY_PATH, chosen))
+        return
+    _chosen_library = chosen
 
 
 def __getattr__(name):

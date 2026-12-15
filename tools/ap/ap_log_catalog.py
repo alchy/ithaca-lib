@@ -42,11 +42,6 @@ ENUMS = {
     "device_add_rejection": ["user_rejected", "device_id_mismatch", "key_agreement_signature_invalid"],
     "session_refusal": ["role_client", "unknown_device", "self"],
     "message_rejection": ["invalid", "unknown_type", "too_large", "unexpected_reply"],
-    "ssh_role": ["client", "server"],
-    "ssh_request": ["none", "keyboard_interactive"],
-    "ssh_method": ["password", "grant"],
-    "ssh_failure": ["bad_password", "blocked", "policy_denied", "cancelled", "account_locked", "password_expired", "account_restricted"],
-    "access_end": ["caller_request", "local_revoke"],
     "throttle_limit": ["compat", "realms", "registration_address", "registration_email", "device_add_address", "totp"],
     "audit_limit": ["", "registration_address", "registration_email", "device_add_address", "totp"],
     "email_kind": ["registration", "account_reset", "device_added"],
@@ -223,31 +218,6 @@ SECTIONS = [
          SESSION + [("from_device_id", "id32"), ("reason", "enum:session_refusal")],
          "cíl nohu neotevře"),
     ]),
-    ("SSH, přihlášení a kanály (L3)", "Klient. `channel` je číslo kanálu SSH na této straně. Příkaz ani jeho výstup se nelogují.", [
-        ("ssh_started", "INFO", "ap.session", SESSION + [("role", "enum:ssh_role")], "uvnitř ap obalu začíná SSH"),
-        ("ssh_authentication_requested", "INFO", "ap.session",
-         SESSION + [("peer_device_id", "id32"), ("request", "enum:ssh_request")],
-         "cíl rozhodl, co chce: `none` (zařízení má povolení) nebo heslo účtu OS"),
-        ("ssh_authenticated", "INFO", "ap.session",
-         SESSION + [("peer_device_id", "id32"), ("method", "enum:ssh_method")],
-         "přihlášení uspělo heslem (`password`) nebo povolením (`grant`)"),
-        ("ssh_authentication_failed", "WARNING", "ap.session",
-         SESSION + [("peer_device_id", "id32"), ("reason", "enum:ssh_failure"), ("attempts_left", "integer")],
-         "přihlášení selhalo"),
-        ("access_granted", "INFO", "ap.session", [("peer_device_id", "id32")],
-         "cíl zapsal povolení pro volající zařízení"),
-        ("access_ended", "INFO", "ap.session", [("peer_device_id", "id32"), ("reason", "enum:access_end")],
-         "povolení skončilo (`access-end@ap` nebo odvolání na cíli)"),
-        ("access_blocked", "WARNING", "ap.session", [("peer_device_id", "id32"), ("blocked_until", "seconds")],
-         "tři špatná hesla – blokace 15 minut"),
-        ("channel_opened", "INFO", "ap.session", SESSION + [("channel", "integer"), ("channel_type", "text")],
-         "otevřen kanál"),
-        ("exec_started", "INFO", "ap.session", SESSION + [("channel", "integer")], "na kanálu spuštěn příkaz"),
-        ("exec_finished", "INFO", "ap.session", SESSION + [("channel", "integer"), ("exit_status", "integer")],
-         "příkaz skončil"),
-        ("channel_closed", "INFO", "ap.session", SESSION + [("channel", "integer")], "kanál zavřen"),
-        ("session_closed", "INFO", "ap.session", SESSION + [("reason", "enum:close_reason")], "spojení skončilo"),
-    ]),
     ("Relay – provozní log", "Jen to, co nastane dřív, než je znám realm (část S).", [
         ("relay_started", "INFO", "ap.relay", [("node", "text"), ("relay_version", "text")], "uzel běží"),
         ("compat_requested", "INFO", "ap.relay",
@@ -313,7 +283,7 @@ SECTIONS = [
 ]
 
 LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"]
-CHANNELS = ["ap.transport", "ap.secure", "ap.session", "ap.identity", "ap.service",
+CHANNELS = ["ap.transport", "ap.secure", "ap.identity", "ap.service",
             "ap.relay", "ap.audit"]
 
 

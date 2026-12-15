@@ -100,6 +100,24 @@ Result<std::string> encodeEvent(EventId id, std::initializer_list<Field> fields)
 Status writeEvent(log::Logger& logger, EventId id, std::span<const Field> fields);
 Status writeEvent(log::Logger& logger, EventId id, std::initializer_list<Field> fields);
 
+// Udalost mimo katalog protokolu: katalog aplikace nad knihovnou (napr. udalosti jejiho SSH).
+// Zprava, typy poli, vycty a zapis do loggeru maji stejna pravidla jako udalosti katalogu; nazev,
+// uroven, kanal a pole dava aplikace (staticka tabulka, ukazatele musi zit, dokud se pise).
+// Kanal ma byt jmenny prostor aplikace (ne "ap.*").
+struct EventSpec {
+    const char*      name = "";
+    log::Severity    severity = log::Severity::Info;
+    const char*      channel = "";
+    const FieldInfo* fields = nullptr;
+    size_t           field_count = 0;
+};
+
+// Jako encodeEvent / writeEvent pro udalost katalogu. Chyby stejne (InvalidArgument).
+Result<std::string> encodeEvent(const EventSpec& spec, std::span<const Field> fields);
+Result<std::string> encodeEvent(const EventSpec& spec, std::initializer_list<Field> fields);
+Status writeEvent(log::Logger& logger, const EventSpec& spec, std::span<const Field> fields);
+Status writeEvent(log::Logger& logger, const EventSpec& spec, std::initializer_list<Field> fields);
+
 // Zkraceny e-mail do logu: prvni znak casti pred "@", "***", "@" a cela domena, malymi pismeny
 // ASCII ("tomas@firma.cz" -> "t***@firma.cz"). Chybu nehlasi.
 std::string emailHint(std::string_view email);

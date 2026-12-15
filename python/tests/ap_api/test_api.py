@@ -1,7 +1,7 @@
 """Rozhrani balicku ap proti hlavicce C API a vektorum.
 
 @component ap-python-tests
-@purpose Test shody seznamu funkci ap_c.h s balickem ap, udalosti logu proti log-events.json, otisku, klicu a prevodu chyb na vyjimky.
+@purpose Test shody seznamu funkci ap_c.h s balickem ap, volby knihovny (use_library), udalosti logu proti log-events.json, otisku, klicu a prevodu chyb na vyjimky.
 @depends ap-python
 """
 from __future__ import annotations
@@ -18,6 +18,21 @@ import ithaca.ap.core as core
 import ithaca.ap.server as server
 from ithaca.ap import _native
 from flow_relay import load_fixture
+
+
+class UseLibraryTests(unittest.TestCase):
+    def test_same_library_again_is_fine_other_library_is_refused(self):
+        ap.use_library(_native.LIBRARY_PATH)
+        with self.assertRaises(ap.LibraryNotFoundError):
+            ap.use_library(Path(_native.LIBRARY_PATH).parent / "jina-knihovna")
+
+    def test_chosen_library_wins_in_a_fresh_process(self):
+        code = ("import os, sys; os.environ['AP_LIBRARY'] = 'neexistuje'; from ithaca import ap; "
+                "ap.use_library(sys.argv[1]); from ithaca.ap import _native; print(_native.LIBRARY_PATH)")
+        result = subprocess.run([sys.executable, "-c", code, str(_native.LIBRARY_PATH)], capture_output=True,
+                                text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(Path(result.stdout.strip()).resolve(), Path(_native.LIBRARY_PATH).resolve())
 
 
 class ApiSurfaceTests(unittest.TestCase):
@@ -156,8 +171,11 @@ class HelperTests(unittest.TestCase):
     def test_device_list(self):
         described = core.describe_device_list(bytes.fromhex(self.world["signed_list_2"]))
         self.assertEqual((described.version, described.user_id, described.realm), (2, self.world["user_id"], self.world["realm"]))
-        self.assertEqual([device.name for device in described.devices], ["PC-pracovna", "MacBook"])
-        self.assertEqual(described.devices[0].device_id.hex(), self.world["devices"]["pc"]["device_id"])
+        # Seznam je serazeny podle device_id.
+        self.assertEqual(sorted(device.name for device in described.devices), ["MacBook", "PC-pracovna"])
+        ids = [device.device_id.hex() for device in described.devices]
+        self.assertEqual(ids, sorted(ids))
+        self.assertIn(self.world["devices"]["pc"]["device_id"], ids)
         first = core.describe_device_list(bytes.fromhex(self.world["signed_list_1"]))
         self.assertEqual(described.previous_list_hash, first.list_hash)
         with self.assertRaises(ap.ApError) as raised:

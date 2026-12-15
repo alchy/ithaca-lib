@@ -72,10 +72,16 @@ Hodnoty polí se předávají **v pořadí katalogu** jako `Field`:
 | `id16`, `id32`, `fingerprint` | `Field::bytes(...)` – 16 / 32 / 32 bajtů | hex velkými písmeny; prázdné bajty = neznámé → `""` |
 | `enum:<jméno>` | `Field::text(...)` | jen hodnota z výčtu katalogu, jinak chyba |
 
-Kanály: `ap.transport`, `ap.secure`, `ap.session`, `ap.identity`, `ap.service`,
+Kanály: `ap.transport`, `ap.secure`, `ap.identity`, `ap.service`,
 `ap.relay`, `ap.audit`. Nejdelší možná zpráva má `kEventMessageMaxBytes` = 2 554 bajtů –
 proto zápis nesmí jít přes `Logger::log()` (ořez na 255 bajtů) a `ithaca::log` dostal cestu bez
 ořezu.
+
+**Katalog aplikace.** Události, které patří aplikaci nad knihovnou (např. SSH a vzdálený přístup
+aplikace apssh), v katalogu protokolu nejsou. Aplikace si je popíše vlastní statickou tabulkou
+`EventSpec` (jméno, úroveň, kanál ve svém jmenném prostoru, pole `FieldInfo` včetně výčtů) a zapisuje
+je `writeEvent(logger, spec, {…})` – zpráva, typy polí a chyby mají stejná pravidla jako katalog
+protokolu. Knihovna jména aplikací ani jejich události nezná.
 
 ## Chyby
 

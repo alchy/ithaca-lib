@@ -8,6 +8,7 @@ Rezim ABI (ffi.dlopen): deklarace se ctou primo z ap_c.h (cast mezi znackami AP-
 zadny prekladac pri instalaci a jeden balicek pro vsechny verze Pythonu na dane platforme.
 
 Kde se hleda sdilena knihovna (prvni nalezena):
+  0. cesta dana ithaca.ap.use_library() pred prvnim nactenim (aplikace s vlastni knihovnou),
   1. promenna prostredi AP_LIBRARY (cela cesta k souboru),
   2. slozka balicku (python/ithaca/ap/) - tam ji da budouci wheel,
   3. slozky build*/ap v koreni repozitare ithaca-lib (vystup ithaca-lib-run).
@@ -69,6 +70,11 @@ def header_path() -> Path:
 def library_path() -> Path:
     """Cesta ke sdilene knihovne. Vyjimka LibraryNotFoundError, kdyz neni."""
     name = library_file_name()
+    chosen = getattr(sys.modules.get(__package__), "_chosen_library", None)
+    if chosen is not None:
+        if not chosen.is_file():
+            raise LibraryNotFoundError("ap: knihovna dana use_library() neexistuje: %s" % chosen)
+        return chosen
     candidates = []
     if os.environ.get("AP_LIBRARY"):
         candidates.append(Path(os.environ["AP_LIBRARY"]))

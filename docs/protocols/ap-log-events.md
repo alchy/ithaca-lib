@@ -10,7 +10,7 @@ Událost je běžný záznam `ithaca::log::Logger` (`LogEntry`):
 
 | Část záznamu | Hodnota |
 |---|---|
-| kanál (`topic`) | z katalogu: `ap.transport`, `ap.secure`, `ap.session`, `ap.identity`, `ap.service`; relay `ap.relay` (provozní log) a `ap.audit` (auditní stopa) |
+| kanál (`topic`) | z katalogu: `ap.transport`, `ap.secure`, `ap.identity`, `ap.service`; relay `ap.relay` (provozní log) a `ap.audit` (auditní stopa) |
 | úroveň (`sev`) | z katalogu: `DEBUG`, `INFO`, `WARNING`, `ERROR` (`FATAL` se nepoužívá) |
 | zpráva (`message`) | kompaktní JSON objekt `{"event":"<jméno>",<pole v pořadí z katalogu>}` |
 | čas (`timestamp_us`) | přidává logger; do zprávy nepatří |
@@ -80,6 +80,10 @@ Relay si připojí odběratele a z každého záznamu složí jeden řádek JSON
 
 Sloupec „Pole“ udává pořadí a typy polí zprávy (za klíčem `event`). Tabulky generuje
 `tools/ap/generate.py` z `tools/ap/ap_log_catalog.py`; `--check` hlídá shodu.
+
+Události aplikací nad protokolem (např. SSH a vzdálený přístup aplikace apssh) tento katalog
+neobsahuje; aplikace je popisuje vlastním katalogem (`events::EventSpec`, [ap_events](../api/ap_events.md))
+se stejnými pravidly zápisu a vlastním kanálem.
 
 <!-- BEGIN katalog (generuje tools/ap/generate.py) -->
 
@@ -196,25 +200,6 @@ Klient; `connect_*` na volajícím, `incoming_session_*` na cíli.
 | `incoming_session_received` | INFO | `ap.service` | `session_id` id16, `from_device_id` id32, `application` text, `leg_node` text | přišlo `incoming_session` |
 | `incoming_session_refused` | WARNING | `ap.service` | `session_id` id16, `from_device_id` id32, `reason` výčet session_refusal | cíl nohu neotevře |
 
-### SSH, přihlášení a kanály (L3)
-
-Klient. `channel` je číslo kanálu SSH na této straně. Příkaz ani jeho výstup se nelogují.
-
-| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
-|---|---|---|---|---|
-| `ssh_started` | INFO | `ap.session` | `session_id` id16, `role` výčet ssh_role | uvnitř ap obalu začíná SSH |
-| `ssh_authentication_requested` | INFO | `ap.session` | `session_id` id16, `peer_device_id` id32, `request` výčet ssh_request | cíl rozhodl, co chce: `none` (zařízení má povolení) nebo heslo účtu OS |
-| `ssh_authenticated` | INFO | `ap.session` | `session_id` id16, `peer_device_id` id32, `method` výčet ssh_method | přihlášení uspělo heslem (`password`) nebo povolením (`grant`) |
-| `ssh_authentication_failed` | WARNING | `ap.session` | `session_id` id16, `peer_device_id` id32, `reason` výčet ssh_failure, `attempts_left` integer | přihlášení selhalo |
-| `access_granted` | INFO | `ap.session` | `peer_device_id` id32 | cíl zapsal povolení pro volající zařízení |
-| `access_ended` | INFO | `ap.session` | `peer_device_id` id32, `reason` výčet access_end | povolení skončilo (`access-end@ap` nebo odvolání na cíli) |
-| `access_blocked` | WARNING | `ap.session` | `peer_device_id` id32, `blocked_until` seconds | tři špatná hesla – blokace 15 minut |
-| `channel_opened` | INFO | `ap.session` | `session_id` id16, `channel` integer, `channel_type` text | otevřen kanál |
-| `exec_started` | INFO | `ap.session` | `session_id` id16, `channel` integer | na kanálu spuštěn příkaz |
-| `exec_finished` | INFO | `ap.session` | `session_id` id16, `channel` integer, `exit_status` integer | příkaz skončil |
-| `channel_closed` | INFO | `ap.session` | `session_id` id16, `channel` integer | kanál zavřen |
-| `session_closed` | INFO | `ap.session` | `session_id` id16, `reason` výčet close_reason | spojení skončilo |
-
 ### Relay – provozní log
 
 Jen to, co nastane dřív, než je znám realm (část S).
@@ -277,11 +262,6 @@ Společná pole v tomto pořadí: `realm`, `node`, `device_id`, `user_id`, `clie
 | device_add_rejection | `user_rejected` · `device_id_mismatch` · `key_agreement_signature_invalid` |
 | session_refusal | `role_client` · `unknown_device` · `self` |
 | message_rejection | `invalid` · `unknown_type` · `too_large` · `unexpected_reply` |
-| ssh_role | `client` · `server` |
-| ssh_request | `none` · `keyboard_interactive` |
-| ssh_method | `password` · `grant` |
-| ssh_failure | `bad_password` · `blocked` · `policy_denied` · `cancelled` · `account_locked` · `password_expired` · `account_restricted` |
-| access_end | `caller_request` · `local_revoke` |
 | throttle_limit | `compat` · `realms` · `registration_address` · `registration_email` · `device_add_address` · `totp` |
 | audit_limit | `""` · `registration_address` · `registration_email` · `device_add_address` · `totp` |
 | email_kind | `registration` · `account_reset` · `device_added` |

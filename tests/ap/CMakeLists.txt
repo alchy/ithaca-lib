@@ -82,6 +82,10 @@ if(ITHACA_LIB_WITH_AP)
         add_test(NAME test_ap_events_catalog_generated
             COMMAND "${ITHACA_LIB_PYTHON}" "${ITHACA_LIB_SOURCE_DIR}/tools/ap/generate_event_catalog.py" --check)
         set_tests_properties(test_ap_events_catalog_generated PROPERTIES TIMEOUT 60)
+        # Knihovna nezna jmena aplikaci (apssh, apchat) - jen v src/ a include/.
+        add_test(NAME test_ap_no_app_names
+            COMMAND "${ITHACA_LIB_PYTHON}" "${ITHACA_LIB_SOURCE_DIR}/tools/ap/check_app_names.py")
+        set_tests_properties(test_ap_no_app_names PROPERTIES TIMEOUT 60)
     else()
         message(WARNING "ithaca-lib: python3 nenalezen, test_ap_events_catalog_generated se nespusti.")
     endif()

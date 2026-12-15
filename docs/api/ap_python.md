@@ -26,9 +26,13 @@ relay (jednotky volání na zprávu) to nehraje roli.
 
 **Kde se hledá sdílená knihovna** (první nalezená):
 
-1. proměnná prostředí `AP_LIBRARY` – celá cesta k souboru,
-2. složka balíčku (`python/ithaca/ap/`) – tam ji dá budoucí wheel,
-3. `build*/ap/` v kořeni repozitáře knihovny (výstup `ithaca-lib-run build`).
+1. cesta daná `ap.use_library(cesta)` – aplikace, jejíž vlastní sdílená knihovna obsahuje i
+   `ap_*`, ji zavolá dřív, než se knihovna poprvé načte (po načtení jiné knihovny vyhodí
+   `ap.LibraryNotFoundError`, stejná cesta znovu nevadí); nezávisí tak na pořadí importů ani na
+   proměnných prostředí,
+2. proměnná prostředí `AP_LIBRARY` – celá cesta k souboru,
+3. složka balíčku (`python/ithaca/ap/`) – tam ji dá budoucí wheel,
+4. `build*/ap/` v kořeni repozitáře knihovny (výstup `ithaca-lib-run build`).
 
 Hlavička: proměnná `AP_HEADER`, složka balíčku, jinak `include/ithaca/ap/ap_c.h`
 v repozitáři. Když se knihovna nebo hlavička nenajde, nesouhlasí hlavní číslo verze rozhraní nebo

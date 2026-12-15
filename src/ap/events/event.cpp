@@ -81,13 +81,27 @@ void appendJsonText(std::string& out, std::string_view text) {
     out.push_back('"');
 }
 
-Error fieldError(const EventRow& event, const FieldRow& field, const char* what) {
-    return makeError(ErrorCode::InvalidArgument,
-                     std::string("log event ") + event.name + ", field " + field.name + ": " + what);
+// Pole udalosti pro koder (z tabulky katalogu nebo z tabulky aplikace).
+FieldInfo fieldInfoOf(const FieldRow& row) noexcept {
+    FieldInfo info;
+    info.name = row.name;
+    info.type = row.type;
+    if (row.enum_index >= 0) {
+        const EnumRow& values = kEnumRows[static_cast<size_t>(row.enum_index)];
+        info.enum_name = values.name;
+        info.enum_values = values.values;
+        info.enum_value_count = values.value_count;
+    }
+    return info;
 }
 
-// Prida hodnotu pole; vraci chybu, kdyz hodnota nesedi s katalogem.
-Status appendFieldValue(std::string& out, const EventRow& event, const FieldRow& row, const Field& field) {
+Error fieldError(const char* event, const FieldInfo& field, const char* what) {
+    return makeError(ErrorCode::InvalidArgument,
+                     std::string("log event ") + event + ", field " + field.name + ": " + what);
+}
+
+// Prida hodnotu pole; vraci chybu, kdyz hodnota nesedi s popisem pole.
+Status appendFieldValue(std::string& out, const char* event, const FieldInfo& row, const Field& field) {
     switch (row.type) {
         case FieldType::Text: {
             if (field.kind() != Field::Kind::Text) return fieldError(event, row, "expected text");
@@ -98,9 +112,8 @@ Status appendFieldValue(std::string& out, const EventRow& event, const FieldRow&
         }
         case FieldType::Enum: {
             if (field.kind() != Field::Kind::Text) return fieldError(event, row, "expected an enum value (text)");
-            const EnumRow& values = kEnumRows[static_cast<size_t>(row.enum_index)];
-            for (size_t i = 0; i < values.value_count; ++i) {
-                if (field.textValue() == values.values[i]) {
+            for (size_t i = 0; i < row.enum_value_count; ++i) {
+                if (field.textValue() == row.enum_values[i]) {
                     appendJsonText(out, field.textValue());
                     return okStatus();
                 }
@@ -153,17 +166,7 @@ Result<FieldInfo> eventField(EventId id, size_t index) {
     if (event == nullptr || index >= event->field_count) {
         return makeError(ErrorCode::InvalidArgument, "log event or field index is outside the catalog");
     }
-    const FieldRow& row = event->fields[index];
-    FieldInfo info;
-    info.name = row.name;
-    info.type = row.type;
-    if (row.enum_index >= 0) {
-        const EnumRow& values = kEnumRows[static_cast<size_t>(row.enum_index)];
-        info.enum_name = values.name;
-        info.enum_values = values.values;
-        info.enum_value_count = values.value_count;
-    }
-    return info;
+    return fieldInfoOf(event->fields[index]);
 }
 
 Field Field::text(std::string_view value) {
@@ -194,25 +197,58 @@ Field Field::bytes(std::span<const uint8_t> value) {
     return field;
 }
 
-Result<std::string> encodeEvent(EventId id, std::span<const Field> fields) {
-    const EventRow* event = eventRow(id);
-    if (event == nullptr) return makeError(ErrorCode::InvalidArgument, "log event is outside the catalog");
-    if (fields.size() != event->field_count) {
-        return makeError(ErrorCode::InvalidArgument, std::string("log event ") + event->name + ": expected " +
-                                                         std::to_string(event->field_count) + " fields, got " +
+namespace {
+
+// Spolecny koder: `field_at(i)` vraci popis i-teho pole.
+template <typename FieldAt>
+Result<std::string> encodeWith(const char* name, size_t field_count, FieldAt&& field_at, std::span<const Field> fields) {
+    if (fields.size() != field_count) {
+        return makeError(ErrorCode::InvalidArgument, std::string("log event ") + name + ": expected " +
+                                                         std::to_string(field_count) + " fields, got " +
                                                          std::to_string(fields.size()));
     }
     std::string message = "{\"event\":";
-    appendJsonText(message, event->name);
+    appendJsonText(message, name);
     for (size_t i = 0; i < fields.size(); ++i) {
+        const FieldInfo info = field_at(i);
         message.push_back(',');
-        appendJsonText(message, event->fields[i].name);
+        appendJsonText(message, info.name);
         message.push_back(':');
-        const Status status = appendFieldValue(message, *event, event->fields[i], fields[i]);
+        const Status status = appendFieldValue(message, name, info, fields[i]);
         if (!status.ok()) return status;
     }
     message.push_back('}');
     return message;
+}
+
+}  // namespace
+
+Result<std::string> encodeEvent(EventId id, std::span<const Field> fields) {
+    const EventRow* event = eventRow(id);
+    if (event == nullptr) return makeError(ErrorCode::InvalidArgument, "log event is outside the catalog");
+    return encodeWith(event->name, event->field_count, [&](size_t i) { return fieldInfoOf(event->fields[i]); }, fields);
+}
+
+Result<std::string> encodeEvent(const EventSpec& spec, std::span<const Field> fields) {
+    if (spec.name == nullptr || spec.name[0] == '\0' || spec.channel == nullptr || (spec.fields == nullptr && spec.field_count != 0)) {
+        return makeError(ErrorCode::InvalidArgument, "log event specification is incomplete");
+    }
+    return encodeWith(spec.name, spec.field_count, [&](size_t i) { return spec.fields[i]; }, fields);
+}
+
+Result<std::string> encodeEvent(const EventSpec& spec, std::initializer_list<Field> fields) {
+    return encodeEvent(spec, std::span<const Field>(fields.begin(), fields.size()));
+}
+
+Status writeEvent(log::Logger& logger, const EventSpec& spec, std::span<const Field> fields) {
+    const Result<std::string> message = encodeEvent(spec, fields);
+    if (!message.ok()) return message.error();
+    logger.logFull(spec.channel, spec.severity, message.value());
+    return okStatus();
+}
+
+Status writeEvent(log::Logger& logger, const EventSpec& spec, std::initializer_list<Field> fields) {
+    return writeEvent(logger, spec, std::span<const Field>(fields.begin(), fields.size()));
 }
 
 Result<std::string> encodeEvent(EventId id, std::initializer_list<Field> fields) {

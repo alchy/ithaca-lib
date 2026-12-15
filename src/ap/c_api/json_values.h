@@ -7,6 +7,7 @@
 // ve vstupnim objektu je chyba. Zadna funkce nevyhazuje vyjimku.
 #pragma once
 
+#include <ithaca/ap/ap_c_extension.h>
 #include <ithaca/ap/control/control_client.h>
 #include <ithaca/ap/control/control_server.h>
 #include <ithaca/core/result.h>
@@ -25,53 +26,10 @@ namespace ithaca::ap::c_api {
 
 using Json = nlohmann::json;
 
-// Hex malymi pismeny.
-std::string hexOf(crypto::ByteView bytes);
-
-// Rozebere text JSON na objekt. Chyba: InvalidArgument (neni to JSON objekt v UTF-8).
-Result<Json> parseObject(crypto::ByteView text, const char* what);
-
-// Cteni objektu JSON s kontrolou typu a neznamych klicu. Prvni chyba se zapamatuje, dalsi cteni
-// pak vraci vychozi hodnoty; vysledek da finish().
-class ObjectReader {
-public:
-    ObjectReader(const Json& value, std::string what);
-
-    bool has(const char* key) const;
-    std::string text(const char* key);
-    std::string textOr(const char* key, std::string fallback);
-    uint64_t    number(const char* key);
-    uint64_t    numberOr(const char* key, uint64_t fallback);
-    bool        booleanOr(const char* key, bool fallback);
-    std::vector<uint8_t> bytes(const char* key);
-    std::vector<uint8_t> bytesOr(const char* key);              // chybi nebo null = prazdne
-    template <size_t N>
-    std::array<uint8_t, N> fixed(const char* key) {
-        std::array<uint8_t, N> out{};
-        copyFixed(key, out.data(), N, true);
-        return out;
-    }
-    // Chybi nebo null = false (out se nemeni).
-    template <size_t N>
-    bool optionalFixed(const char* key, std::array<uint8_t, N>& out) { return copyFixed(key, out.data(), N, false); }
-    // Vnoreny objekt nebo pole; nullptr = chybi nebo null.
-    const Json* object(const char* key);
-    const Json* array(const char* key);
-
-    void   fail(const std::string& message);
-    bool   failed() const noexcept { return !error_.empty(); }
-    // Chyba: InvalidArgument (spatny typ, chybejici klic, klic navic).
-    Status finish();
-
-private:
-    const Json* take(const char* key, bool required);
-    bool        copyFixed(const char* key, uint8_t* out, size_t size, bool required);
-
-    const Json*           value_ = nullptr;
-    std::string           what_;
-    std::set<std::string> seen_;
-    std::string           error_;
-};
+// Cteni JSON (hexOf, parseObject, ObjectReader) je verejna cast rozsireni (ap_c_extension.h).
+using c_extension::hexOf;
+using c_extension::ObjectReader;
+using c_extension::parseObject;
 
 // ---- Hodnoty -> JSON ----
 Json deviceInfoJson(const control::DeviceInfo& info);

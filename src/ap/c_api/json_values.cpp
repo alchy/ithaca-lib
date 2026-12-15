@@ -68,9 +68,21 @@ Json deviceStatusJson(const DeviceStatus& status) {
 
 }  // namespace
 
-std::string hexOf(crypto::ByteView bytes) { return codec::toHexLower(bytes); }
+}  // namespace ithaca::ap::c_api
 
-Result<Json> parseObject(crypto::ByteView text, const char* what) {
+// ---- Verejna cast pro rozsireni C API (ap_c_extension.h) --------------------------------------------
+
+namespace ithaca::ap::c_extension {
+
+namespace {
+
+Error invalid(const std::string& message) { return makeError(ErrorCode::InvalidArgument, message); }
+
+}  // namespace
+
+std::string hexOf(std::span<const uint8_t> bytes) { return codec::toHexLower(bytes); }
+
+Result<Json> parseObject(std::span<const uint8_t> text, const char* what) {
     Json value = Json::parse(text.begin(), text.end(), nullptr, false);
     if (value.is_discarded() || !value.is_object()) return invalid(std::string(what) + " is not a JSON object");
     return value;
@@ -217,6 +229,12 @@ Status ObjectReader::finish() {
     }
     return failed() ? invalid(error_) : okStatus();
 }
+
+}  // namespace ithaca::ap::c_extension
+
+namespace ithaca::ap::c_api {
+
+using namespace control;
 
 // ---- Hodnoty -> JSON -------------------------------------------------------------------------------
 

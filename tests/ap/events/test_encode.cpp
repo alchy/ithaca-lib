@@ -1,5 +1,5 @@
 // @component ap_events-tests
-// @purpose   Test koderu udalosti: vsech 93 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby.
+// @purpose   Test koderu udalosti: vsech 81 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby.
 // @depends   ap_events
 #include <doctest.h>
 
@@ -80,11 +80,11 @@ const std::vector<uint8_t> kId32(32, 0xCD);
 
 }  // namespace
 
-TEST_CASE("zlate zpravy: kazda z 93 udalosti katalogu da bajtove shodnou zpravu, kanal a uroven") {
+TEST_CASE("zlate zpravy: kazda z 81 udalosti katalogu da bajtove shodnou zpravu, kanal a uroven") {
     const io::Json fixture = ap_test::loadFixture("log-events.json");
     const io::Json& examples = fixture.at("examples");
     REQUIRE(examples.size() == events::kEventCount);
-    REQUIRE(examples.size() == 93);
+    REQUIRE(examples.size() == 81);
 
     ap_test::EventLog log;
     for (size_t index = 0; index < examples.size(); ++index) {
@@ -185,9 +185,7 @@ TEST_CASE("id a otisky: bajty jako hex velkymi pismeny, prazdne = nezname") {
           "{\"event\":\"leg_closed\",\"session_id\":\"ABABABABABABABABABABABABABABABAB\",\"reason\":\"local\"}");
     CHECK(encoded(EventId::LegClosed, {Field::bytes({}), Field::text("local")}) ==
           "{\"event\":\"leg_closed\",\"session_id\":\"\",\"reason\":\"local\"}");
-    CHECK(encoded(EventId::AccessGranted, {Field::bytes(kId32)}) ==
-          "{\"event\":\"access_granted\",\"peer_device_id\":\"" + std::string(64, 'C').replace(1, 0, "").substr(0, 0) +
-              "CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD\"}");
+
     // Vycet, ktery povoluje prazdnou hodnotu (pending_kind, pending_state).
     CHECK(encoded(EventId::HelloCompleted, {Field::text("ap"), Field::text("unregistered"), Field::text(""),
                                             Field::integer(1), Field::text(""), Field::text("")}) ==
@@ -211,7 +209,6 @@ TEST_CASE("chyby koderu: pocet poli, typ, vycet, delka id, neplatne UTF-8, udalo
     // Id spatne delky nebo jako text.
     CHECK(encodeError(EventId::LegClosed, {Field::bytes(kId32), Field::text("local")}) == ErrorCode::InvalidArgument);
     CHECK(encodeError(EventId::LegClosed, {Field::text("ABAB"), Field::text("local")}) == ErrorCode::InvalidArgument);
-    CHECK(encodeError(EventId::AccessGranted, {Field::bytes(kId16)}) == ErrorCode::InvalidArgument);
     CHECK(encodeError(static_cast<EventId>(events::kEventCount), {}) == ErrorCode::InvalidArgument);
 
     // Pri chybe se do loggeru nic nezapise.
@@ -246,4 +243,23 @@ TEST_CASE("emailHint: prvni znak, tri hvezdicky a domena malymi pismeny") {
     CHECK(events::emailHint("Tomas@Firma.CZ") == "t***@firma.cz");
     CHECK(events::emailHint("bez-zavinace") == "b***@");
     CHECK(events::emailHint("") == "***@");
+}
+
+TEST_CASE("udalost katalogu aplikace (EventSpec): stejna pravidla zapisu jako katalog protokolu") {
+    static constexpr const char* kSides[] = {"left", "right"};
+    const events::FieldInfo kFields[] = {{"peer_device_id", events::FieldType::Id32},
+                                         {"side", events::FieldType::Enum, "side", kSides, 2}};
+    const events::EventSpec kGranted{"app_granted", log::Severity::Warning, "app.test", kFields, 2};
+    const Result<std::string> message = events::encodeEvent(kGranted, {Field::bytes(kId32), Field::text("left")});
+    REQUIRE(message.ok());
+    CHECK(message.value() == "{\"event\":\"app_granted\",\"peer_device_id\":\""
+                                 "CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD\",\"side\":\"left\"}");
+    CHECK(events::encodeEvent(kGranted, {Field::bytes(kId16), Field::text("left")}).error().code == ErrorCode::InvalidArgument);
+    CHECK(events::encodeEvent(kGranted, {Field::bytes(kId32), Field::text("middle")}).error().code == ErrorCode::InvalidArgument);
+    CHECK(events::encodeEvent(kGranted, {Field::bytes(kId32)}).error().code == ErrorCode::InvalidArgument);
+
+    ap_test::EventLog log;
+    REQUIRE(events::writeEvent(log.logger, kGranted, {Field::bytes(kId32), Field::text("right")}).ok());
+    REQUIRE(log.events.size() == 1);
+    CHECK(log.events[0].channel == "app.test");
 }

@@ -72,9 +72,9 @@ TEST_CASE("logFull: kratka a prazdna zprava, filtr urovne a kanalu") {
     lg.logFull("ap.identity", log::Severity::Info, "{\"event\":\"x\"}");
     lg.logFull("ap.identity", log::Severity::Info, "");
     lg.logFull("ap.identity", log::Severity::Debug, "pod globalni urovni");
-    lg.setChannelLevel("proto", log::Severity::Debug);
+    lg.setChannelLevel("ap", log::Severity::Debug);
     lg.logFull("ap.identity", log::Severity::Debug, "kanal povolil debug");
-    lg.setChannelLevel("proto", log::Severity::Off);
+    lg.setChannelLevel("ap", log::Severity::Off);
     lg.logFull("ap.identity", log::Severity::Error, "kanal je umlceny");
 
     REQUIRE(messages.size() == 3);
@@ -110,8 +110,8 @@ TEST_CASE("logFull pocita bajty pro rotaci souboru") {
     log::Logger lg;
     lg.setConsole(false);
     REQUIRE(lg.openFile(path.string(), 1000).ok());
-    lg.logFull("proto", log::Severity::Info, longMessage(1500));   // prekroci mez -> rotace
-    lg.logFull("proto", log::Severity::Info, "po rotaci");
+    lg.logFull("ap", log::Severity::Info, longMessage(1500));   // prekroci mez -> rotace
+    lg.logFull("ap", log::Severity::Info, "po rotaci");
     lg.closeFile();
 
     fs::path rotated = path;

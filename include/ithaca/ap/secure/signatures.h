@@ -7,7 +7,7 @@
 // (ap-protocol.md, kap. 3):
 //   handshake obalu relay   "ap/1 relay" || 0x00 || role || 0x00 || h      (51 B)
 //   handshake ap obalu   "ap/1 e2e"   || 0x00 || role || 0x00 || h      (49 B)
-//   key_agreement_signature "ap-ka/1" || device_id || key_agreement_key    (107 B)
+//   key_agreement_signature "ap-ka/1" || device_id || key_agreement_key    (104 B)
 // Podpisy se jen overuji, nikdy neporovnavaji ani nehashuji (cip podepisuje nahodne).
 // Vlakno: libovolne mimo RT.
 #pragma once
