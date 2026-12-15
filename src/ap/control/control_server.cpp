@@ -505,27 +505,27 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
 }
 
 void ControlServer::startContactRequest(const Request& request) {
-    if (const auto* m = std::get_if<InviteCreate>(&request.body)) {
-        issue(StartInvite{user_id_, realm_, m->handle, m->box}, true);
-    } else if (const auto* m = std::get_if<InviteCancel>(&request.body)) {
-        issue(CancelInvite{user_id_, realm_, m->handle}, true);
-    } else if (const auto* m = std::get_if<InviteFetch>(&request.body)) {
-        issue(FetchInvite{user_id_, realm_, m->handle}, true);
-    } else if (const auto* m = std::get_if<InviteAccept>(&request.body)) {
-        issue(AcceptInvite{user_id_, realm_, m->handle, m->box}, true);
-    } else if (const auto* m = std::get_if<InviteReject>(&request.body)) {
-        issue(RejectInvite{user_id_, realm_, m->handle}, true);
-    } else if (const auto* m = std::get_if<InviteDone>(&request.body)) {
-        issue(FinishInvite{user_id_, realm_, m->handle}, true);
-    } else if (const auto* m = std::get_if<InviteStatus>(&request.body)) {
-        issue(QueryInvite{user_id_, realm_, m->handle}, true);
-    } else if (const auto* m = std::get_if<ContactRemove>(&request.body)) {
+    if (const auto* create = std::get_if<InviteCreate>(&request.body)) {
+        issue(StartInvite{user_id_, realm_, create->handle, create->box}, true);
+    } else if (const auto* cancel = std::get_if<InviteCancel>(&request.body)) {
+        issue(CancelInvite{user_id_, realm_, cancel->handle}, true);
+    } else if (const auto* fetch = std::get_if<InviteFetch>(&request.body)) {
+        issue(FetchInvite{user_id_, realm_, fetch->handle}, true);
+    } else if (const auto* accept = std::get_if<InviteAccept>(&request.body)) {
+        issue(AcceptInvite{user_id_, realm_, accept->handle, accept->box}, true);
+    } else if (const auto* reject = std::get_if<InviteReject>(&request.body)) {
+        issue(RejectInvite{user_id_, realm_, reject->handle}, true);
+    } else if (const auto* done = std::get_if<InviteDone>(&request.body)) {
+        issue(FinishInvite{user_id_, realm_, done->handle}, true);
+    } else if (const auto* status = std::get_if<InviteStatus>(&request.body)) {
+        issue(QueryInvite{user_id_, realm_, status->handle}, true);
+    } else if (const auto* remove = std::get_if<ContactRemove>(&request.body)) {
         // Hrana s vlastnim uctem nevznika, mazat ji nema smysl.
-        if (m->user_id == user_id_) {
+        if (remove->user_id == user_id_) {
             auditContact("removed", "invalid");
             return replyError(ProtocolError::Invalid);
         }
-        issue(RemoveContact{user_id_, realm_, m->user_id}, true);
+        issue(RemoveContact{user_id_, realm_, remove->user_id}, true);
     } else {
         issue(ListContacts{user_id_, realm_}, true);
     }

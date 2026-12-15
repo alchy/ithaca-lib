@@ -350,9 +350,9 @@ Json clientEventJson(const ClientEvent& event) {
         value["leg_node"] = incoming->leg_node;
     } else if (const auto* closed = std::get_if<ConnectionClosed>(&event)) {
         value["reason"] = closeReasonText(closed->reason);
-    } else if (const auto* created = std::get_if<InviteCreated>(&event)) {
-        value["handle"] = hexOf(created->handle);
-        value["expires_in"] = created->expires_in;
+    } else if (const auto* invite_created = std::get_if<InviteCreated>(&event)) {
+        value["handle"] = hexOf(invite_created->handle);
+        value["expires_in"] = invite_created->expires_in;
     } else if (const auto* cancel_done = std::get_if<InviteCancelDone>(&event)) {
         value["handle"] = hexOf(cancel_done->handle);
     } else if (const auto* fetched = std::get_if<InviteFetched>(&event)) {
@@ -377,12 +377,12 @@ Json clientEventJson(const ClientEvent& event) {
             contacts.push_back({{"user_id", contact.user_id}, {"since", contact.since}});
         }
         value["contacts"] = std::move(contacts);
-    } else if (const auto* requested = std::get_if<InviteRequested>(&event)) {
-        value["handle"] = hexOf(requested->handle);
-        value["box"] = hexOf(requested->box);
-        value["expires_in"] = requested->expires_in;
-    } else if (const auto* cancelled = std::get_if<InviteCancelledByRelay>(&event)) {
-        value["handle"] = hexOf(cancelled->handle);
+    } else if (const auto* invite_request = std::get_if<InviteRequested>(&event)) {
+        value["handle"] = hexOf(invite_request->handle);
+        value["box"] = hexOf(invite_request->box);
+        value["expires_in"] = invite_request->expires_in;
+    } else if (const auto* relay_cancelled = std::get_if<InviteCancelledByRelay>(&event)) {
+        value["handle"] = hexOf(relay_cancelled->handle);
     } else if (const auto* invite_result = std::get_if<InviteResultReceived>(&event)) {
         value["handle"] = hexOf(invite_result->handle);
         value["outcome"] = inviteOutcomeName(invite_result->outcome);
