@@ -201,7 +201,7 @@ class DeviceFlow(unittest.TestCase):
         with self.assertRaises(apssh.ApsshError):
             mac.connect_to(pc_id, APPLICATION, 5000)
         failed = mac_seen.wait("operation_failed")
-        self.assertEqual((failed.operation, failed.error, failed.target_device_id), ("connect", "peer_offline", pc_id))
+        self.assertEqual((failed.operation, failed.error, failed.target_device_id, failed.application), ("connect", "peer_offline", pc_id, APPLICATION))
         pc.connect()
         pc.wait_connected(20000)
         wait_until(lambda: all(record.status_known and record.online for record in mac.devices()), "both devices online again")

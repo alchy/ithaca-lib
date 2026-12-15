@@ -34,6 +34,7 @@
 //   chat <cil> [--timeout S] -- <text>   posle jednu zpravu a ceka na doruceni: 0 = doruceno,
 //                                  5 = ulozeno, ale zatim nedoruceno, 1 = neulozeno
 //   chat-history <cil> [--limit N] poslednich N zprav (vychozi 20), bez relay
+//   chat-delete <cil> [--yes]      smaze mistni kopii konverzace (uvolni misto); <cil> smi byt i id konverzace (32 hex)
 //                                  <cil> = "notes" (Poznamky) nebo zarizeni jako u ostatnich prikazu
 //
 // Volby:
@@ -100,6 +101,7 @@
 #  include <ithaca/apssh/access/remote_access.h>
 #endif
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -186,7 +188,8 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  forget-service-key              forget the pinned service key of the relay\n"
      "  chat [on | off]                 conversations and unread counts / turn the chat on or off\n"
      "  chat <target> [-- <text>]       chat interactively, or send one message and wait for delivery\n"
-     "  chat-history <target> [--limit N]   last messages (<target> = notes or a device)\n",
+     "  chat-history <target> [--limit N]   last messages (<target> = notes or a device)\n"
+     "  chat-delete <target> [--yes]    delete the local copy of a conversation (<target> may be a conversation id)\n",
      "použití: apssh [--profile <složka>] [--relay <jméno>] [--realm <realm>] [--name <jméno>] [--lang en|cs] [--proxy <p>] [--direct auto|off]\n"
      "               [--timeout <s>] [--wait <s>] <příkaz> [argumenty]\n"
      "příkazy:\n"
@@ -208,7 +211,8 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
      "  forget-service-key              zapomene připnutý klíč služby relay\n"
      "  chat [on | off]                 konverzace a počty nepřečtených / zapne nebo vypne chat\n"
      "  chat <cíl> [-- <text>]          interaktivní chat, nebo pošle jednu zprávu a čeká na doručení\n"
-     "  chat-history <cíl> [--limit N]  poslední zprávy (<cíl> = notes nebo zařízení)\n"},
+     "  chat-history <cíl> [--limit N]  poslední zprávy (<cíl> = notes nebo zařízení)\n"
+     "  chat-delete <cíl> [--yes]       smaže místní kopii konverzace (<cíl> smí být i id konverzace)\n"},
     {"Chat is on.\n", "Chat je zapnutý.\n"},
     {"Chat is off.\n", "Chat je vypnutý.\n"},
     {"Chat is off. Turn it on with: apssh chat on\n", "Chat je vypnutý. Zapni ho: apssh chat on\n"},
@@ -231,6 +235,11 @@ constexpr std::pair<const char*, const char*> kCzech[] = {
     {"error: the chat cannot send: %s\n", "chyba: chat nemůže poslat: %s\n"},
     {"error: the chat store: %s (%s)\n", "chyba: úložiště chatu: %s (%s)\n"},
     {"chat history", "historie chatu"},
+    {"The local copy of the conversation will be deleted; messages of devices in the account come back from your other devices.\n",
+     "Místní kopie konverzace se smaže; zprávy zařízení účtu se znovu stáhnou z tvých ostatních zařízení.\n"},
+    {"Really delete it? [y/N]: ", "Opravdu smazat? [a/N]: "},
+    {"deleting the conversation", "mazání konverzace"},
+    {"The conversation has been deleted.\n", "Konverzace je smazaná.\n"},
     {"wrong option or its value: %s", "špatná volba nebo její hodnota: %s"},
     {"unknown command: %s", "neznámý příkaz: %s"},
     {"--lang must be en or cs", "--lang musí být en nebo cs"},
@@ -512,7 +521,8 @@ int usage(const std::string& problem = std::string()) {
                    "  forget-service-key              forget the pinned service key of the relay\n"
                    "  chat [on | off]                 conversations and unread counts / turn the chat on or off\n"
                    "  chat <target> [-- <text>]       chat interactively, or send one message and wait for delivery\n"
-                   "  chat-history <target> [--limit N]   last messages (<target> = notes or a device)\n"));
+                   "  chat-history <target> [--limit N]   last messages (<target> = notes or a device)\n"
+                   "  chat-delete <target> [--yes]    delete the local copy of a conversation (<target> may be a conversation id)\n"));
     return kExitUsage;
 }
 
@@ -780,6 +790,44 @@ std::string clockOf(uint64_t ms) {
     return text;
 }
 
+// Text od protejsku pro terminal: ridici znaky C0 (krom tabulatoru), DEL, C1, znaky smeru textu a neplatne
+// UTF-8 se nahradi U+FFFD; kazdy novy radek dostane odsazeni `indent`, takze cizi text nepodvrhne vlastni
+// radek vypisu (napr. "[12:00] ja: ...").
+std::string safeText(std::string_view text, std::string_view indent) {
+    static const std::string kReplacement = "\xEF\xBF\xBD";
+    std::string              out;
+    size_t                   i = 0;
+    while (i < text.size()) {
+        const auto     byte = static_cast<unsigned char>(text[i]);
+        size_t         length = byte < 0x80 ? 1 : (byte >> 5) == 0x6 ? 2 : (byte >> 4) == 0xE ? 3 : (byte >> 3) == 0x1E ? 4 : 0;
+        uint32_t       code = length == 1 ? byte : length == 2 ? (byte & 0x1F) : length == 3 ? (byte & 0x0F) : (byte & 0x07);
+        bool           valid = length != 0 && i + length <= text.size();
+        for (size_t k = 1; valid && k < length; ++k) {
+            const auto next = static_cast<unsigned char>(text[i + k]);
+            valid = (next & 0xC0) == 0x80;
+            code = (code << 6) | (next & 0x3F);
+        }
+        if (!valid) {
+            out += kReplacement;
+            ++i;
+            continue;
+        }
+        if (code == '\n') {
+            out += '\n';
+            out += indent;
+        } else if (code == '\t') {
+            out += '\t';
+        } else if (code < 0x20 || code == 0x7F || (code >= 0x80 && code <= 0x9F) || (code >= 0x202A && code <= 0x202E) ||
+                   (code >= 0x2066 && code <= 0x2069)) {
+            out += kReplacement;
+        } else {
+            out.append(text.substr(i, length));
+        }
+        i += length;
+    }
+    return out;
+}
+
 // Chyby uloziste chatu z udalosti (ostatni udalosti nevypisuje).
 void printChatProblems(const Result<std::vector<chat::ChatEvent>>& events) {
     if (!events.ok()) return;
@@ -968,6 +1016,7 @@ struct Program {
     std::unique_ptr<chat::ChatService> openChat();
     // <cil> -> id konverzace; chybu vypise.
     std::optional<chat::ConversationId> conversationOf(const std::string& target);
+    int chatDelete();
     int chatInteractive(const chat::ConversationId& id, const std::string& target);
     int chatSend(const chat::ConversationId& id);
     int resetAccount();
@@ -1760,6 +1809,12 @@ std::optional<chat::ConversationId> Program::conversationOf(const std::string& t
         std::fprintf(stderr, T("error: unknown conversation '%s'\n"), target.c_str());
         return std::nullopt;
     }
+    if (target.size() == 32 && std::all_of(target.begin(), target.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); })) {
+        // id konverzace (32 hex), napr. konverzace s jiz odvolanym zarizenim z vypisu `apssh chat`
+        chat::ConversationId id{};
+        for (size_t i = 0; i < id.size(); ++i) id[i] = static_cast<uint8_t>(std::stoi(target.substr(i * 2, 2), nullptr, 16));
+        return id;
+    }
     const std::optional<device::DeviceRecord> record = findDevice(target);
     if (!record.has_value()) return std::nullopt;
     const Result<chat::ConversationId> id = record->this_device ? Result<chat::ConversationId>(makeError(ErrorCode::InvalidArgument, "this device"))
@@ -1775,13 +1830,14 @@ namespace {
 std::string authorOf(device::Device& device, const chat::DeviceId& origin) {
     if (origin == device.status().device_id) return T("me");
     for (const device::DeviceRecord& record : device.devices()) {
-        if (record.device_id == origin) return record.name;
+        if (record.device_id == origin) return safeText(record.name, " ");
     }
     return hexOf(origin).substr(0, 12);
 }
 
 void printMessage(device::Device& device, const chat::StoredMessage& message) {
-    std::printf("[%s] %s: %s\n", clockOf(message.sent_at_ms).c_str(), authorOf(device, message.origin_device_id).c_str(), message.text.c_str());
+    std::printf("[%s] %s: %s\n", clockOf(message.sent_at_ms).c_str(), authorOf(device, message.origin_device_id).c_str(),
+                safeText(message.text, "        ").c_str());
 }
 
 }  // namespace
@@ -1806,8 +1862,8 @@ int Program::chatCommand() {
         for (const chat::ConversationInfo& info : service->conversations()) {
             const std::string title = info.kind == chat::ConversationKind::Self ? std::string(T("Notes (all my devices)"))
                                       : info.title.empty()                       ? hexOf(info.conversation_id)
-                                                                                 : info.title;
-            if (info.archived) std::printf(T("%s – archived\n"), title.c_str());
+                                                                                 : safeText(info.title, " ");
+            if (info.archived) std::printf(T("%s – archived\n"), (title + " (" + hexOf(info.conversation_id) + ")").c_str());
             else std::printf(T("%s – unread %llu\n"), title.c_str(), static_cast<unsigned long long>(info.unread));
         }
         return kExitOk;
@@ -1944,6 +2000,24 @@ int Program::chatInteractive(const chat::ConversationId& id, const std::string& 
     return result;
 }
 
+int Program::chatDelete() {
+    if (arguments.positional.size() != 1) return usage();
+    const int account = requireAccount();
+    if (account != kExitOk) return account;
+    const std::optional<chat::ConversationId> id = conversationOf(arguments.positional[0]);
+    if (!id.has_value()) return kExitFailed;
+    std::unique_ptr<chat::ChatService> service = openChat();
+    if (service == nullptr) return kExitProfile;
+    if (!arguments.yes) {
+        std::printf("%s", T("The local copy of the conversation will be deleted; messages of devices in the account come back from your other devices.\n"));
+        if (!confirm(T("Really delete it? [y/N]: "))) return kExitFailed;
+    }
+    const Status deleted = service->deleteConversation(*id);
+    if (!deleted.ok()) return report(T("deleting the conversation"), deleted, deleted.code == ErrorCode::NotFound ? kExitFailed : kExitProfile);
+    std::printf("%s", T("The conversation has been deleted.\n"));
+    return kExitOk;
+}
+
 int Program::chatHistory() {
     if (arguments.positional.size() != 1) return usage();
     const int account = requireAccount();
@@ -2018,7 +2092,7 @@ int main(int argc, char** argv) {
                        command == "devices" || command == "rename" || command == "revoke" || command == "connect" ||
                        command == "listen" || command == "exec" || command == "shell" || command == "gui" || command == "reset-account" ||
                        command == "forget-service-key" || command == "route" || command == "punch" || command == "chat" ||
-                       command == "chat-history";
+                       command == "chat-history" || command == "chat-delete";
     if (!known) return usage(formatted(T("unknown command: %s"), command));
     // `route <pocitac>` nepotrebuje profil, takze jde pustit i vedle bezici `apssh gui`.
     if (command == "route" && program.arguments.positional.size() == 1) return printRoute(program.arguments.positional[0]);
@@ -2042,6 +2116,7 @@ int main(int argc, char** argv) {
     else if (command == "gui") result = program.gui();
     else if (command == "chat") result = program.chatCommand();
     else if (command == "chat-history") result = program.chatHistory();
+    else if (command == "chat-delete") result = program.chatDelete();
     else if (command == "reset-account") result = program.resetAccount();
     else if (command == "forget-service-key") result = program.forgetServiceKey();
     program.device.reset();   // radne bye a zapis logu pred koncem

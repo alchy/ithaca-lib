@@ -92,9 +92,13 @@ public:
         bool        memory_store = false;          // JEN TESTY
     };
 
-    // Otevre uloziste, jen kdyz slozka existuje (nezaklada ji). Chyby: Io, Unsupported. Nic nespousti.
+    // Otevre uloziste, jen kdyz slozka existuje (nezaklada ji). Chyby: Io, Unsupported, Busy (slozku uz ma
+    // otevrenou jina sluzba - v tomto i jinem procesu; zamek <slozka>.lock). Nic nespousti.
+    // `device` musi sluzbu prezit; po close() sluzba na zarizeni nesahne.
     static Result<std::unique_ptr<ChatService>> open(device::Device& device, Options options);
-    ~ChatService();                                // close()
+    // close() a pocka, az skonci vsechna volani z jinych vlaken (napr. waitEvents). Nove volani po
+    // zacatku destrukce je chyba volajiciho.
+    ~ChatService();
     ChatService(const ChatService&) = delete;
     ChatService& operator=(const ChatService&) = delete;
 
@@ -107,8 +111,8 @@ public:
     Status setPresence(PresenceState state, std::string_view note);   // InvalidArgument: poznamka, slozka neni
 
     // IncomingSession s application == kApplication -> accept() a true.
-    // OperationFailed{"connect"} s target_device_id, ke kteremu sluzba v poslednich 10 s neuspesne vytacela
-    // (nebo prave vytaci) -> true. Connected, ConnectionChanged, DevicesChanged -> wake() a false. Ostatni -> false.
+    // OperationFailed{"connect"} s application == "chat" (vytaceni sluzby) -> true; selhani vlastnich
+    // connect / exec aplikace ke stejnemu zarizeni se nespolknou. Connected, ConnectionChanged, DevicesChanged -> wake() a false. Ostatni -> false.
     bool   handleDeviceEvent(const device::Event& event);
     // Prijme a obslouzi prichozi relaci. Nenecha relaci viset:
     //  - neni start() nebo close() probehl: rejectIncoming, log not_started, vrati Io;
@@ -124,6 +128,10 @@ public:
     // Chyby: InvalidArgument (chat vypnuty, text, archivovana), NotFound (konverzace), Busy "quota", Io (zprava NENI ulozena).
     Result<StoredMessage>             send(const ConversationId& id, std::string_view text);
     Status                            markRead(const ConversationId& id);
+    // Smaze mistni kopii konverzace a uvolni misto (kvoty). Otevrene relace skonci a zacnou znovu: zpravy
+    // autoru z aktualniho seznamu se znovu stahnou z ostatnich zarizeni, zpravy odvolanych zarizeni ne.
+    // Chyby: NotFound, Io, InvalidArgument (chat nikdy nezapnut).
+    Status                            deleteConversation(const ConversationId& id);
     Status                            setTyping(const ConversationId& id, bool active);
     std::vector<PeerInfo>             peers() const;
 

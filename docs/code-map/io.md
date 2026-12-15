@@ -42,6 +42,7 @@ flowchart LR
         n_src_apssh_access_remote_access_cpp["remote_access.cpp"]:::c3
     end
     subgraph n_sg_apssh_chat["apssh_chat"]
+        n_src_apssh_chat_chat_service_cpp["chat_service.cpp"]:::c6
         n_src_apssh_chat_chat_store_cpp["chat_store.cpp"]:::c6
     end
     subgraph n_sg_apssh_profile["apssh_profile"]
@@ -197,6 +198,7 @@ flowchart LR
     n_src_apssh_access_remote_access_cpp --> n_include_ithaca_io_native_vfs_h
     n_src_apssh_access_remote_access_cpp --> n_include_ithaca_io_private_file_h
     n_src_apssh_access_remote_access_cpp --> n_include_ithaca_io_vfs_h
+    n_src_apssh_chat_chat_service_cpp --> n_include_ithaca_io_private_file_h
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_io_native_vfs_h
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_io_private_file_h
     n_src_apssh_chat_chat_store_cpp --> n_include_ithaca_io_vfs_h

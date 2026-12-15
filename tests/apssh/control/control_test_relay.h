@@ -641,7 +641,7 @@ private:
             }
             if (target == nullptr) {
                 result.status = CommandStatus::PeerOffline;
-            } else if (target->peer->info.role == DeviceRole::Client) {
+            } else if (target->peer->info.role == DeviceRole::Client && open->application != "chat" && open->application != "direct") {
                 result.status = CommandStatus::NotAllowed;
             }
             if (result.status != CommandStatus::Ok) return complete(connection, command, result);

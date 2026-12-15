@@ -19,12 +19,19 @@
 
 namespace ithaca::apssh::chat {
 
-inline constexpr const char* kStoreFolder              = "apssh.chat";
-inline constexpr size_t      kSegmentRecords           = 256;
-inline constexpr size_t      kSegmentTextBytes         = 1048576;
-inline constexpr size_t      kMaxStreamsPerConversation = 1024;
-inline constexpr uint64_t    kConversationQuota        = 64ull << 20;    // bajty textu v konverzaci
-inline constexpr uint64_t    kStoreQuota               = 256ull << 20;   // bajty textu celkem
+inline constexpr const char* kStoreFolder        = "apssh.chat";
+inline constexpr const char* kStoreLockSuffix    = ".lock";          // <profil>/apssh.chat.lock: jedna sluzba na slozku
+// Segment: zapisuje se cely pri kazdem commit, proto maly (nacteni starsich, vetsich segmentu funguje dal).
+inline constexpr size_t      kSegmentRecords     = 64;
+inline constexpr size_t      kSegmentTextBytes   = 65536;
+// Kvoty podle autora a konverzace: jedno (treba napadene) zarizeni nezablokuje ostatni.
+inline constexpr size_t      kMaxStreamsPerAuthor = 128;
+inline constexpr uint64_t    kAuthorTextQuota    = 16ull << 20;     // bajty textu jednoho autora v konverzaci
+inline constexpr uint64_t    kAuthorRecordQuota  = 65536;           // zprav jednoho autora v konverzaci
+// Celkove meze (pamet: historie se drzi cela v pameti).
+inline constexpr uint64_t    kStoreQuota         = 256ull << 20;    // bajty textu celkem
+inline constexpr uint64_t    kStoreRecordQuota   = 524288;          // zprav celkem
+inline constexpr size_t      kMaxPeerEntries     = 262144;          // zaznamu "co ma protejsek" ve stavu
 
 struct StoredMessage {
     ConversationId conversation_id{};
@@ -105,6 +112,9 @@ public:
 
     // ---- konverzace ----
     Status                          ensureConversation(const ConversationMeta& meta);   // nova: zapise stav. InvalidArgument: jiny druh / clenove
+    // Smaze konverzaci i jeji segmenty a co o ni vi protejsky (uvolni misto). Stav zapise hned.
+    // NotFound: konverzace neni; Io: stav nejde zapsat (konverzace pak zustava).
+    Status                          deleteConversation(const ConversationId& id);
     std::vector<ConversationMeta>   conversations() const;
     std::optional<ConversationMeta> conversation(const ConversationId& id) const;
 
@@ -112,7 +122,8 @@ public:
     uint64_t               have(const ConversationId& id, const DeviceId& origin, const StreamId& stream) const;
     std::vector<StreamSeq> haveAll(const ConversationId& id) const;   // serazene, jen seq > 0
     // Pripravi zpravu (vyplni arrival). true = nova, false = duplicita (seq <= have vcetne pripravenych).
-    // Chyba: InvalidArgument (seq > have + 1, neznama konverzace, prazdny text), Busy "quota" (proudy, kvoty).
+    // Chyba: InvalidArgument (seq > have + 1, neznama konverzace, prazdny text), Busy "quota" (proudy autora,
+    // kvoty autora a celkove).
     Result<bool>           append(StoredMessage message);
     // Zapise pripravene zpravy (segmenty vzestupne). Co se nezapsalo, vrati z pameti.
     CommitResult           commit();
@@ -131,7 +142,9 @@ public:
 
     // ---- co maji protejsky ----
     uint64_t peerHave(const DeviceId& peer, const ConversationId& id, const DeviceId& origin, const StreamId& stream) const;
-    void     setPeerHave(const DeviceId& peer, const ConversationId& id, const DeviceId& origin, const StreamId& stream, uint64_t seq);   // jen roste
+    // Jen roste. Zapise se jen pro proud, ktery mam (have > 0), a nejvys do mého have: protejsek nemuze
+    // tvrdit vic, nez existuje, a stav neroste o cizi proudy. Nad kMaxPeerEntries se nove zaznamy nepridavaji.
+    void     setPeerHave(const DeviceId& peer, const ConversationId& id, const DeviceId& origin, const StreamId& stream, uint64_t seq);
 
     // ---- nastaveni a stav ----
     StoredSettings settings() const;

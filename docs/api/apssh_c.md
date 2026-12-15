@@ -30,7 +30,7 @@ mezi zařízeními. Verze 1.4.0 jen přidává. Knihovna sestavená bez SSH
 `APSSH_UNSUPPORTED` a `apssh_access_available()` vrací 0.
 Od verze **1.5.0** přibyl **chat** mezi zařízeními účtu ([`apssh_chat`](apssh_chat.md)):
 `apssh_chat_*`. Verze 1.5.0 jen přidává; událost `operation_failed` u operace `connect` nese navíc
-`target_device_id`.
+`target_device_id` a `application`.
 
 ## Pravidla rozhraní
 

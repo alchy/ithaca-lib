@@ -451,7 +451,7 @@ APSSH_API int32_t apssh_device_reconnect_now(apssh_device* device);
 // "pairing_code_display", volitelne "replaces_device_id"}, {"event":"device_add_resolved","pairing_id",
 // "outcome":approved|rejected|expired,"by_this_device"}, {"event":"devices_changed","device_list_version"},
 // {"event":"incoming_session","session_id","from_device_id","from_device_name","application"},
-// {"event":"operation_failed","operation","error","retry_after"[,"target_device_id" jen u "connect"]}, {"event":"storage_failed","what","detail"}.
+// {"event":"operation_failed","operation","error","retry_after"[,"target_device_id","application" jen u "connect"]}, {"event":"storage_failed","what","detail"}.
 APSSH_API int32_t apssh_device_wait_events(apssh_device* device, int32_t timeout_ms, apssh_buffer* out_json);
 
 // Registrace (prvni zarizeni uctu). Navic APSSH_IO: spojeni neni otevrene.
@@ -578,13 +578,16 @@ APSSH_API int32_t apssh_device_exec(apssh_device* device, const uint8_t* device_
 APSSH_API int32_t apssh_device_end_access(apssh_device* device, const uint8_t* device_id, size_t size, int32_t timeout_ms);
 
 // ---- Chat mezi zarizenimi uctu (od verze 1.5.0) ----
-// Sluzba nad apssh_device; vlastni vlakna; vysledky frontou (apssh_chat_wait_events). Uvolnit DRIV nez zarizeni.
+// Sluzba nad apssh_device; vlastni vlakna; vysledky frontou (apssh_chat_wait_events). apssh_device_free chat nad
+// zarizenim nejdriv zavre (dalsi volani vraci APSSH_IO); objekt chatu je pak stale potreba uvolnit apssh_chat_free.
+// apssh_chat_free pocka na volani z jinych vlaken (napr. apssh_chat_wait_events, ktere hned skonci).
 // Bajty v JSON jsou hex malymi: conversation_id, origin_device_id, stream, device_id, members[], delivered_to[].
 // Zprava v JSON: {"conversation_id","origin_device_id","stream","seq","sent_at_ms","received_at_ms","arrival","text","own"};
 // v historii navic "delivered_to":[hex] a "recipients":n (u cizich [] a 0). Text zprav knihovna neloguje.
 
 // options_json (smi byt NULL): {"idle_close_ms","poll_ms","connect_timeout_ms","retry_first_ms","retry_max_ms",
-// "max_sessions","max_queued_events","store_directory","memory_store"}. Slozku nezaklada. Chyby: IO, UNSUPPORTED, INVALID_ARGUMENT.
+// "max_sessions","max_queued_events","store_directory","memory_store"}. Slozku nezaklada. Chyby: IO, UNSUPPORTED, INVALID_ARGUMENT,
+// BUSY (slozku chatu uz ma otevrenou jina sluzba).
 APSSH_API int32_t apssh_chat_open(apssh_device* device, const uint8_t* options_json, size_t options_size, apssh_chat** out_chat);
 // Zavre a uvolni; NULL nic nedela.
 APSSH_API void    apssh_chat_free(apssh_chat* chat);
@@ -613,6 +616,9 @@ APSSH_API int32_t apssh_chat_history(const apssh_chat* chat, const uint8_t* conv
 APSSH_API int32_t apssh_chat_send(apssh_chat* chat, const uint8_t* conversation_id, size_t size, const char* text,
                                   apssh_buffer* out_json);
 APSSH_API int32_t apssh_chat_mark_read(apssh_chat* chat, const uint8_t* conversation_id, size_t size);
+// Smaze mistni kopii konverzace (uvolni misto); relace zacnou znovu a zpravy autoru z aktualniho seznamu se
+// znovu stahnou. Chyby: NOT_FOUND, IO, INVALID_ARGUMENT.
+APSSH_API int32_t apssh_chat_delete_conversation(apssh_chat* chat, const uint8_t* conversation_id, size_t size);
 APSSH_API int32_t apssh_chat_set_typing(apssh_chat* chat, const uint8_t* conversation_id, size_t size, int32_t active);
 // [{"device_id","name","status_known","online","live","path","state":"unknown"|"available"|"away"|"busy","note","changed_at","pending"}]
 APSSH_API int32_t apssh_chat_peers(const apssh_chat* chat, apssh_buffer* out_json);

@@ -19,6 +19,7 @@ using FullKey = std::tuple<ConversationId, DeviceId, StreamId>;
 struct ConvState {
     ConversationMeta              meta;
     bool                          peer_synced = false;   // prisla posledni cast sync protejsku
+    size_t                        sync_entries = 0;      // polozek have v sync teto relace
     std::map<StreamKey, uint64_t> next;                  // prvni seq, ktery protejsek mozna nema (chybi = 1)
 };
 
@@ -134,13 +135,20 @@ struct ChatPeer::Impl {
         return &found->second;
     }
 
-    void raiseNext(ConvState& conv, const StreamKey& key, uint64_t proven) {
+    // Kurzor jen pro proudy, ktere mam, a nejvys za muj konec: mapa neroste o cizi proudy.
+    void raiseNext(ConvState& conv, const ConversationId& id, const StreamKey& key, uint64_t proven) {
+        const uint64_t mine = store.have(id, key.first, key.second);
+        if (mine == 0) return;
         uint64_t& next = conv.next.try_emplace(key, 1).first->second;
-        next = std::max(next, proven + 1);
+        next = std::max(next, std::min(proven, mine) + 1);
+    }
+
+    bool ownCurrentStream(const DeviceId& origin, const StreamId& stream) const {
+        return origin == context.self_device_id && stream == store.ownStream();
     }
 
     bool checkBehind(const ConversationId& id, const DeviceId& origin, const StreamId& stream, uint64_t peer_has) const {
-        return origin == context.self_device_id && stream == store.ownStream() && peer_has > store.have(id, origin, stream);
+        return ownCurrentStream(origin, stream) && peer_has > store.have(id, origin, stream);
     }
 
     void queueAck(const AckFrame& ack) {
@@ -179,8 +187,10 @@ struct ChatPeer::Impl {
             if (conv == nullptr) return;
             if (conv->meta.kind != sync->kind) return refuse(out, Refusal::ConversationKind);
             if (conv->peer_synced) return refuse(out, Refusal::SyncRepeated);
+            conv->sync_entries += sync->have.size();
+            if (conv->sync_entries > limits.max_sync_entries) return refuse(out, Refusal::HaveOrder);
             for (const StreamSeq& item : sync->have) {
-                raiseNext(*conv, {item.origin_device_id, item.stream}, item.seq);
+                raiseNext(*conv, sync->conversation_id, {item.origin_device_id, item.stream}, item.seq);
                 store.setPeerHave(context.peer_device_id, sync->conversation_id, item.origin_device_id, item.stream, item.seq);
                 if (checkBehind(sync->conversation_id, item.origin_device_id, item.stream, item.seq)) behind.insert(sync->conversation_id);
             }
@@ -195,7 +205,15 @@ struct ChatPeer::Impl {
                 return refuse(out, Refusal::Origin);
             uint64_t& top = received[key];
             top = std::max(top, message->seq);
-            raiseNext(*conv, {message->origin_device_id, message->stream}, message->seq);
+            if (ownCurrentStream(message->origin_device_id, message->stream)) {
+                // Do meho aktualniho proudu pise jen toto zarizeni. Neulozit (ack s have < received) a
+                // proud vymenit: bud je moje kopie stara (vracena zaloha), nebo protejsek lze.
+                ++counters.messages_ignored;
+                behind.insert(message->conversation_id);
+                return;
+            }
+            // Protejsek ma prefix proudu do seq; zapamatovat (oriznute na to, co mam) i u duplicity.
+            raiseNext(*conv, message->conversation_id, {message->origin_device_id, message->stream}, message->seq);
             store.setPeerHave(context.peer_device_id, message->conversation_id, message->origin_device_id, message->stream, message->seq);
             if (!authorAllowed(*conv, message->origin_device_id)) {
                 ++counters.messages_ignored;   // self: autor mimo muj seznam
@@ -219,7 +237,10 @@ struct ChatPeer::Impl {
             stored.received_at_ms = now.wall_ms;
             stored.text = std::move(message->text);
             Result<bool> appended = store.append(std::move(stored));
-            if (!appended.ok()) {
+            if (appended.ok()) {
+                raiseNext(*conv, message->conversation_id, {message->origin_device_id, message->stream}, message->seq);
+                store.setPeerHave(context.peer_device_id, message->conversation_id, message->origin_device_id, message->stream, message->seq);
+            } else {
                 if (appended.error().code == ErrorCode::Busy) {
                     out.push_back(PeerStorage{"segment", "quota", appended.error().message});
                     closeWith(out, ByeReason::Storage);
@@ -233,8 +254,10 @@ struct ChatPeer::Impl {
             ConvState* conv = sharedConversation(out, ack->conversation_id);
             if (conv == nullptr) return;
             const FullKey key{ack->conversation_id, ack->origin_device_id, ack->stream};
-            const bool    stream_refused = ack->have < ack->received;
-            if (stream_refused) refused.insert(key);
+            const uint64_t mine = store.have(ack->conversation_id, ack->origin_device_id, ack->stream);
+            if (mine == 0) return;   // proud, ktery nemam: nic jsem z nej neposlal
+            const bool stream_refused = ack->have < ack->received;
+            if (stream_refused && refused.insert(key).second) ++counters.streams_refused;
             for (auto it = unacked.begin(); it != unacked.end();) {
                 if (it->key == key && (stream_refused || it->seq <= ack->received)) {
                     window_used -= it->size;
@@ -243,12 +266,14 @@ struct ChatPeer::Impl {
                     ++it;
                 }
             }
-            if (ack->have > 0) {
-                raiseNext(*conv, {ack->origin_device_id, ack->stream}, ack->have);
+            // Protejsek nemuze mit vic, nez mam ja (u meho proudu: nez jsem kdy napsal). Vymenu proudu
+            // spousti jen sync - ack s prilis velkym have se jen orizne.
+            const uint64_t proven = std::min(ack->have, mine);
+            if (proven > 0) {
+                raiseNext(*conv, ack->conversation_id, {ack->origin_device_id, ack->stream}, proven);
                 const uint64_t before = store.peerHave(context.peer_device_id, ack->conversation_id, ack->origin_device_id, ack->stream);
-                store.setPeerHave(context.peer_device_id, ack->conversation_id, ack->origin_device_id, ack->stream, ack->have);
-                if (ack->have > before) out.push_back(PeerAcked{ack->conversation_id, ack->origin_device_id, ack->stream, ack->have});
-                if (checkBehind(ack->conversation_id, ack->origin_device_id, ack->stream, ack->have)) behind.insert(ack->conversation_id);
+                store.setPeerHave(context.peer_device_id, ack->conversation_id, ack->origin_device_id, ack->stream, proven);
+                if (proven > before) out.push_back(PeerAcked{ack->conversation_id, ack->origin_device_id, ack->stream, proven});
             }
             return;
         }
@@ -447,7 +472,7 @@ std::vector<uint8_t> ChatPeer::takeOutput(size_t max_bytes, PeerTime now) {
         ++s.counters.messages_sent;
         s.window_used += bytes.size();
         s.unacked.push_back(Unacked{key, frame.seq, bytes.size(), now.steady_ms});
-        s.raiseNext(s.conversations.at(frame.conversation_id), {frame.origin_device_id, frame.stream}, frame.seq);
+        s.raiseNext(s.conversations.at(frame.conversation_id), frame.conversation_id, {frame.origin_device_id, frame.stream}, frame.seq);
     }
     return out;
 }

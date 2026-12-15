@@ -116,6 +116,7 @@ const char* pendingOperationName(PendingOperation operation) noexcept {
 
 // Vysledek cekani connectTo() na odpoved relay.
 struct ConnectWaiter {
+    std::string                            application;   // pro OperationFailed (kdo vytacel)
     bool                                   done = false;
     std::optional<control::ConnectAccepted> accepted;
     Error                                  error;
@@ -340,6 +341,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                                        failed.error.code == control::ProtocolError::Throttled ||
                                        failed.error.code == control::ProtocolError::Unavailable;
                 control::DeviceId target{};   // jen u `connect`, jinak nuly
+                std::string       application;
                 switch (failed.operation) {
                     case control::MessageType::RegisterConfirm:
                         pending = retryable ? PendingOperation::RegistrationWaitingCode : PendingOperation::None;
@@ -356,6 +358,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                     case control::MessageType::Connect: {
                         if (failed.id.size() == target.size()) std::copy(failed.id.begin(), failed.id.end(), target.begin());
                         const auto waiter = connects.find(target);
+                        if (waiter != connects.end()) application = waiter->second.application;
                         if (waiter != connects.end() && !waiter->second.done) {
                             const control::ProtocolError code = failed.error.code;
                             const ErrorCode mapped = code == control::ProtocolError::PeerOffline ? ErrorCode::NotFound
@@ -374,7 +377,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                         break;
                 }
                 push(OperationFailed{control::messageTypeName(failed.operation), control::protocolErrorName(failed.error.code),
-                                     failed.error.retry_after, target});
+                                     failed.error.retry_after, target, application});
             },
             [&](const control::RegistrationCreated& created) {
                 pending = PendingOperation::RegistrationWaitingEmail;
@@ -957,6 +960,7 @@ Result<control::ConnectAccepted> Device::requestConnect(const control::DeviceId&
             return makeError(ErrorCode::Busy, "another connection attempt to this device is in progress");
         }
         core.connects[device_id] = ConnectWaiter{};
+        core.connects[device_id].application = std::string(application);
     }
     const auto forget = [&] {
         const std::lock_guard<std::mutex> lock(core.mutex);

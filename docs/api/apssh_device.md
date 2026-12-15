@@ -133,7 +133,7 @@ počítače je na místě nový účet.
 | `device_add_resolved` | žádost je vyřízená | `pairing_id`, `outcome`, `by_this_device` |
 | `devices_changed` | seznam nebo stav zařízení se změnil – přečíst `devices()` | `device_list_version` |
 | `incoming_session` | jiné zařízení účtu se chce spojit; do 30 s `acceptIncoming` / `rejectIncoming` | `session_id`, `from_device_id`, `from_device_name`, `application` |
-| `operation_failed` | relay operaci odmítl | `operation`, `error`, `retry_after`; u `connect` i `target_device_id` (komu bylo spojení určeno) |
+| `operation_failed` | relay operaci odmítl | `operation`, `error`, `retry_after`; u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
 | `storage_failed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |
 
 ## `Session`

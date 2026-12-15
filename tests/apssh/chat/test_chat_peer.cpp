@@ -269,7 +269,85 @@ TEST_CASE("chat peer notices a restored old copy of its own stream") {
     b.connect(kA, {meta}, {kA, kB});
     pump(a, b);
     CHECK_FALSE(a.all<chat::PeerBehind>().empty());
+    // Do aktualniho proudu se zpravy od protejsku nepisou (jinak by protejsek mohl psat za mne).
+    CHECK(a.store->have(meta.conversation_id, kA, stream) == 2);
+    CHECK(b.peer->counters().streams_refused == 1);
+    // Po vymene proudu je stary proud obycejna historie a dorovna se.
+    REQUIRE(a.store->rotateOwnStream().ok());
+    a.connect(kB, {meta}, {kA, kB});
+    b.connect(kA, {meta}, {kA, kB});
+    pump(a, b);
     CHECK(a.store->have(meta.conversation_id, kA, stream) == 5);
+}
+
+TEST_CASE("chat peer does not let the other side write into its current stream") {
+    const chat::ConversationMeta meta = pairMeta(kA, kB);
+    Side a;
+    a.id = kA;
+    const chat::StreamId own = a.store->ownStream();
+    addMessages(*a.store, meta, kA, own, 1, 1);
+    a.connect(kB, {meta}, {kA, kB});
+    (void)a.peer->takeOutput(1u << 20, {});
+    // Podvrzena zprava "ode mne" s casem v roce 9999 by jinak zamkla cas vsech mych dalsich zprav.
+    feed(a, join({helloFrom(kB), wire(messageFrame(meta.conversation_id, kA, own, 2, 253402300799000ull))}));
+    CHECK(a.store->have(meta.conversation_id, kA, own) == 1);
+    CHECK(a.store->lastSentAt(meta.conversation_id, kA, own) == 1000);
+    CHECK_FALSE(a.all<chat::PeerBehind>().empty());
+    const std::vector<chat::AckFrame> acks = framesOfType<chat::AckFrame>(a.peer->takeOutput(1u << 20, {}));
+    REQUIRE(acks.size() == 1);
+    CHECK(acks[0].have == 1);
+    CHECK(acks[0].received == 2);
+    CHECK(a.peer->state() == chat::ChatPeer::State::Open);
+}
+
+TEST_CASE("chat peer clamps what the other side claims to have") {
+    const chat::ConversationMeta meta = pairMeta(kA, kB);
+    const chat::ConversationId   cid = meta.conversation_id;
+    Side a;
+    a.id = kA;
+    const chat::StreamId own = a.store->ownStream();
+    addMessages(*a.store, meta, kA, own, 1, 2);
+    a.connect(kB, {meta}, {kA, kB});
+    (void)a.peer->takeOutput(1u << 20, {});
+    feed(a, join({helloFrom(kB), emptySync(meta)}));
+    (void)a.peer->takeOutput(1u << 20, {});
+
+    SUBCASE("ack beyond what was written: no false delivery, no new stream") {
+        feed(a, wire(chat::AckFrame{cid, kA, own, 1000000, 1000000}));
+        const std::vector<chat::PeerAcked> acked = a.all<chat::PeerAcked>();
+        REQUIRE(acked.size() == 1);
+        CHECK(acked[0].have == 2);
+        CHECK(a.store->peerHave(kB, cid, kA, own) == 2);
+        CHECK(a.all<chat::PeerBehind>().empty());
+        // Dalsi zpravu protejsek nema: neni "dorucena".
+        addMessages(*a.store, meta, kA, own, 3, 3);
+        CHECK(a.store->peerHave(kB, cid, kA, own) == 2);
+    }
+    SUBCASE("ack for streams that do not exist is not remembered") {
+        for (uint8_t i = 1; i <= 50; ++i) feed(a, wire(chat::AckFrame{cid, kB, streamOf(i), 5, 5}));
+        for (uint8_t i = 1; i <= 50; ++i) CHECK(a.store->peerHave(kB, cid, kB, streamOf(i)) == 0);
+        CHECK(a.all<chat::PeerAcked>().empty());
+    }
+}
+
+TEST_CASE("chat peer limits the sync of one conversation") {
+    const chat::ConversationMeta meta = pairMeta(kA, kB);
+    Side a;
+    a.id = kA;
+    a.connect(kB, {meta}, {kA, kB});
+    (void)a.peer->takeOutput(1u << 20, {});
+    feed(a, helloFrom(kB));
+    std::vector<chat::StreamSeq> part;
+    for (uint32_t i = 0; i < chat::kMaxHaveEntries; ++i) {
+        chat::StreamId stream{};
+        stream[0] = static_cast<uint8_t>(i >> 8);
+        stream[1] = static_cast<uint8_t>(i);
+        part.push_back({kB, stream, 1});
+    }
+    std::sort(part.begin(), part.end(), [](const chat::StreamSeq& x, const chat::StreamSeq& y) { return x.stream < y.stream; });
+    for (int round = 0; round < 200 && a.all<chat::PeerClosed>().empty(); ++round) feed(a, wire(chat::SyncFrame{meta.conversation_id, meta.kind, part, true}));
+    CHECK(refusalOf(a) == chat::Refusal::HaveOrder);
+    CHECK(a.store->peerHave(kB, meta.conversation_id, kB, part[0].stream) == 0);
 }
 
 TEST_CASE("chat peer versions and echo") {

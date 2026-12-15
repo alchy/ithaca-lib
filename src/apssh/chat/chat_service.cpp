@@ -1,11 +1,12 @@
 // @component apssh_chat
 // @purpose   Sluzba chatu: planovac odchozich relaci a prodlev, vlakno na relaci (Session <-> ChatPeer), odeslani a cteni historie, pritomnost, fronta udalosti a log.
-// @depends   util, apssh_codec, apssh_events
+// @depends   util, io, apssh_codec, apssh_events
 // @thread    any
 #include <ithaca/apssh/chat/chat_service.h>
 
 #include <ithaca/apssh/codec/text.h>
 #include <ithaca/apssh/events/event.h>
+#include <ithaca/io/private_file.h>
 #include <ithaca/util/utf8_path.h>
 
 #include <algorithm>
@@ -23,8 +24,10 @@ namespace {
 using events::EventId;
 using events::Field;
 
-constexpr uint64_t kRecentFailureMs = 10000;
 constexpr uint64_t kPresenceDialMs = 60000;
+constexpr uint64_t kRotateEveryMs = 3600000;        // vymena proudu na popud protejsku nejvys jednou za hodinu
+constexpr uint64_t kFutureSkewMs = 86400000;         // posledni vlastni zprava vic nez den v budoucnosti: novy proud
+constexpr size_t   kSessionsPerPeer = 2;             // soucasnych relaci s jednim zarizenim (obe strany vytoci)
 constexpr uint64_t kStateFlushMs = 1000;
 constexpr uint64_t kMinute = 60000;
 constexpr size_t   kSessionChunk = 65536;
@@ -92,6 +95,12 @@ struct ChatService::Impl {
     Options         options;
     log::Logger*    logger = nullptr;
     std::string     directory;   // slozka apssh.chat
+    std::unique_ptr<io::FileLock> folder_lock;   // jedna sluzba na slozku
+
+    // Volani verejnych metod prave probihajici (destruktor na ne pocka).
+    std::mutex              calls_mutex;
+    std::condition_variable calls_done;
+    size_t                  calls = 0;
 
     mutable std::mutex              mutex;
     std::condition_variable         events_changed;
@@ -103,7 +112,8 @@ struct ChatService::Impl {
     std::map<uint64_t, std::shared_ptr<Entry>> sessions;
     uint64_t                        next_entry = 1;
     std::map<DeviceId, PeerRuntime> runtime;
-    std::deque<std::pair<DeviceId, uint64_t>> failed_connects;
+    uint64_t                        last_rotation_ms = 0;
+    bool                            rotated_once = false;
     std::deque<ChatEvent>           queue;
     uint64_t                        dropped = 0;
     uint64_t                        presence_version = 1;
@@ -216,8 +226,11 @@ struct ChatService::Impl {
         }
     }
 
-    bool sessionWith(const DeviceId& peer) const {
-        return std::any_of(sessions.begin(), sessions.end(), [&](const auto& item) { return item.second->peer_id == peer && !item.second->finished; });
+    bool sessionWith(const DeviceId& peer) const { return sessionsWith(peer) > 0; }
+
+    size_t sessionsWith(const DeviceId& peer) const {
+        return static_cast<size_t>(
+            std::count_if(sessions.begin(), sessions.end(), [&](const auto& item) { return item.second->peer_id == peer && !item.second->finished; }));
     }
 
     uint64_t retryLater(PeerRuntime& peer, uint64_t now, uint64_t fixed_ms) {
@@ -243,11 +256,17 @@ struct ChatService::Impl {
         }
     }
 
-    void retryAfterBye(const DeviceId& id, ByeReason reason, bool by_peer, bool network) {
+    void retryAfterBye(const DeviceId& id, ByeReason reason, bool by_peer, bool network, uint64_t streams_refused) {
         PeerRuntime&   peer = runtime[id];
         const uint64_t now = steadyMs();
         if (network) return retryDoubling(peer, now);
-        if (!by_peer) return;
+        if (!by_peer) {
+            // Relace skoncila, ale protejsek neco odmitl nebo stale neco nema: znovu az po prodleve, ktera
+            // roste (jinak by se vytacelo hned znovu). Relace bez zbytku prodlevu nuluje.
+            if (store != nullptr && (streams_refused > 0 || somethingFor(id))) return retryDoubling(peer, now);
+            if (reason == ByeReason::Idle) peer.backoff_ms = 0;
+            return;
+        }
         switch (reason) {
             case ByeReason::Disabled:            retryLater(peer, now, 15 * kMinute); break;
             case ByeReason::Storage:             retryLater(peer, now, 5 * kMinute); break;
@@ -266,7 +285,6 @@ struct ChatService::Impl {
                 entry.opened = true;
                 entry.live = true;
                 PeerRuntime& peer = runtime[entry.peer_id];
-                peer.backoff_ms = 0;
                 peer.presence_seen = presence_version;
                 log(EventId::ChatSessionOpened, {Field::bytes(entry.peer_id), Field::text(entry.outgoing ? "outgoing" : "incoming"),
                                                  Field::integer(opened->protocol_version)});
@@ -280,10 +298,7 @@ struct ChatService::Impl {
                 if (acked->origin_device_id == self_id)
                     push(MessageDelivered{acked->conversation_id, entry.peer_id, acked->stream, acked->have});
             } else if (std::holds_alternative<PeerBehind>(output)) {
-                if (store != nullptr) {
-                    Status rotated = store->rotateOwnStream();
-                    if (!rotated.ok()) storeFailed("state", "io", false, rotated.message);
-                }
+                rotateOwnStream();
             } else if (PeerPresence* presence = std::get_if<PeerPresence>(&output)) {
                 runtime[entry.peer_id].presence = std::move(presence->presence);
                 push(PresenceChanged{entry.peer_id});
@@ -304,6 +319,18 @@ struct ChatService::Impl {
             for (const ConversationId& id : touched) push(ConversationChanged{id});
         }
         if (entry.peer && entry.peer->synced()) runtime[entry.peer_id].synced = true;
+    }
+
+    // Novy vlastni proud na popud protejsku: nejvys jednou za hodinu (lhajici protejsek jinak vynuti
+    // stale nove proudy a zaplni jimi kvoty ostatnich).
+    void rotateOwnStream() {
+        if (store == nullptr) return;
+        const uint64_t now = steadyMs();
+        if (rotated_once && now < last_rotation_ms + kRotateEveryMs) return;
+        Status rotated = store->rotateOwnStream();
+        if (!rotated.ok()) return storeFailed("state", "io", false, rotated.message);
+        rotated_once = true;
+        last_rotation_ms = now;
     }
 
     // Dve otevrene relace se stejnym zarizenim: zustane ta, jejiz volajici ma mensi device_id.
@@ -377,7 +404,6 @@ void ChatService::Impl::runSession(std::shared_ptr<Entry> entry, std::optional<c
         Result<std::unique_ptr<device::Session>> dialed = device.connectTo(entry->peer_id, kApplication, options.connect_timeout_ms);
         if (!dialed.ok()) {
             const std::lock_guard<std::mutex> lock(mutex);
-            failed_connects.emplace_back(entry->peer_id, steadyMs());
             retryAfterError(entry->peer_id, dialed.error().code);
             entry->finished = true;
             scheduler_wake.notify_all();
@@ -412,6 +438,7 @@ void ChatService::Impl::runSession(std::shared_ptr<Entry> entry, std::optional<c
     const std::string path = session.path();
 
     // 3. Automat relace.
+    bool refuse_member = false;
     {
         const std::lock_guard<std::mutex> lock(mutex);
         entry->peer_id = peer_id;
@@ -453,8 +480,9 @@ void ChatService::Impl::runSession(std::shared_ptr<Entry> entry, std::optional<c
             entry->reason = ByeReason::Disabled;
         }
         if (context.enabled) entry->peer->setPresence(ownPresence());
+        refuse_member = on && !member;
     }
-    if (entry->reason == ByeReason::Invalid) {
+    if (refuse_member) {
         Result<std::vector<uint8_t>> bye = encodeFrame(ByeFrame{ByeReason::Invalid});
         if (bye.ok()) (void)session.send(withLength(bye.value()));
         {
@@ -465,9 +493,14 @@ void ChatService::Impl::runSession(std::shared_ptr<Entry> entry, std::optional<c
         }
     }
 
-    // 4. Cyklus relace.
+    // 4. Cyklus relace. Stav automatu se cte jen pod zamkem (jina vlakna ho zaviraji).
+    bool peer_closed = false;
+    {
+        const std::lock_guard<std::mutex> lock(mutex);
+        peer_closed = entry->peer->closed();
+    }
     while (true) {
-        device::Session::Received received = entry->peer->closed() ? device::Session::Received{} : session.receive(50);
+        device::Session::Received received = peer_closed ? device::Session::Received{} : session.receive(50);
         std::vector<uint8_t>      out;
         bool                      done = false;
         {
@@ -484,7 +517,8 @@ void ChatService::Impl::runSession(std::shared_ptr<Entry> entry, std::optional<c
                 outputs.insert(outputs.end(), ended.begin(), ended.end());
             }
             handleOutputs(*entry, outputs);
-            done = entry->peer->closed() && out.empty();
+            peer_closed = entry->peer->closed();
+            done = peer_closed && out.empty();
         }
         if (!out.empty() && !session.send(out).ok()) {
             const std::lock_guard<std::mutex> lock(mutex);
@@ -505,7 +539,7 @@ void ChatService::Impl::runSession(std::shared_ptr<Entry> entry, std::optional<c
                                              Field::boolean(entry->by_peer), Field::integer(counters.messages_sent),
                                              Field::integer(counters.messages_received)});
         }
-        if (!closed) retryAfterBye(peer_id, entry->reason, entry->by_peer, entry->network);
+        if (!closed) retryAfterBye(peer_id, entry->reason, entry->by_peer, entry->network, counters.streams_refused);
         entry->live = false;
         const bool other_live = std::any_of(sessions.begin(), sessions.end(), [&](const auto& item) {
             return item.second.get() != entry.get() && item.second->peer_id == peer_id && item.second->live;
@@ -536,7 +570,6 @@ void ChatService::Impl::runScheduler() {
             user_id = status.registration == profile::RegistrationState::Registered ? status.user_id : std::string();
             devices = records;
             const uint64_t now = steadyMs();
-            while (!failed_connects.empty() && failed_connects.front().second + kRecentFailureMs < now) failed_connects.pop_front();
             ensureConversations();
             const std::vector<DeviceId> account = accountIds();
             for (auto& [token, entry] : sessions) {
@@ -575,9 +608,39 @@ void ChatService::Impl::runScheduler() {
     }
 }
 
+namespace {
+
+// Pocita probihajici volani verejnych metod; destruktor na ne pocka.
+class CallGuard {
+public:
+    template <typename Impl>
+    explicit CallGuard(Impl& impl) : mutex_(impl.calls_mutex), done_(impl.calls_done), calls_(impl.calls) {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        ++calls_;
+    }
+    ~CallGuard() {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        --calls_;
+        done_.notify_all();
+    }
+    CallGuard(const CallGuard&) = delete;
+    CallGuard& operator=(const CallGuard&) = delete;
+
+private:
+    std::mutex&              mutex_;
+    std::condition_variable& done_;
+    size_t&                  calls_;
+};
+
+}  // namespace
+
 ChatService::ChatService(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
-ChatService::~ChatService() { close(); }
+ChatService::~ChatService() {
+    close();
+    std::unique_lock<std::mutex> lock(impl_->calls_mutex);
+    impl_->calls_done.wait(lock, [&] { return impl_->calls == 0; });
+}
 
 Result<std::unique_ptr<ChatService>> ChatService::open(device::Device& device, Options options) {
     auto                       impl = std::make_unique<Impl>(device, std::move(options));
@@ -588,6 +651,16 @@ Result<std::unique_ptr<ChatService>> ChatService::open(device::Device& device, O
     impl->directory = impl->options.store_directory.empty()
                           ? util::u8str(util::u8path(status.directory) / kStoreFolder)
                           : impl->options.store_directory;
+    if (!impl->options.memory_store) {
+        // Jedna sluzba na slozku: dve by si navzajem prepisovaly stav a segmenty.
+        Result<std::unique_ptr<io::FileLock>> locked = io::FileLock::acquire(impl->directory + kStoreLockSuffix);
+        if (!locked.ok()) {
+            if (locked.error().code == ErrorCode::Busy)
+                return makeError(ErrorCode::Busy, "the chat store is already open by another chat service: " + impl->directory);
+            return locked.error();
+        }
+        impl->folder_lock = locked.take();
+    }
     std::optional<OpenReport> report;
     if (impl->options.memory_store) {
         Result<std::unique_ptr<ChatStore>> store = ChatStore::open({"", true, true});
@@ -610,6 +683,7 @@ Result<std::unique_ptr<ChatService>> ChatService::open(device::Device& device, O
 
 void ChatService::start() {
     Impl&                             s = *impl_;
+    const CallGuard guard(*impl_);
     const std::lock_guard<std::mutex> lock(s.mutex);
     if (s.started || s.closed) return;
     s.started = true;
@@ -619,6 +693,7 @@ void ChatService::start() {
 
 void ChatService::close() {
     Impl& s = *impl_;
+    const CallGuard guard(*impl_);
     std::vector<std::shared_ptr<Impl::Entry>> entries;
     {
         const std::lock_guard<std::mutex> lock(s.mutex);
@@ -655,6 +730,7 @@ void ChatService::close() {
 
 ChatSettings ChatService::settings() const {
     const Impl&                       s = *impl_;
+    const CallGuard guard(*impl_);
     const std::lock_guard<std::mutex> lock(s.mutex);
     ChatSettings                      result;
     if (s.store == nullptr) return result;
@@ -670,6 +746,7 @@ ChatSettings ChatService::settings() const {
 
 Status ChatService::setEnabled(bool enabled) {
     Impl&                             s = *impl_;
+    const CallGuard guard(*impl_);
     const std::lock_guard<std::mutex> lock(s.mutex);
     if (s.closed) return closedError();
     if (s.store == nullptr) {
@@ -700,6 +777,7 @@ Status ChatService::setEnabled(bool enabled) {
 
 Status ChatService::setVisibility(Visibility visibility) {
     Impl&                             s = *impl_;
+    const CallGuard guard(*impl_);
     const std::lock_guard<std::mutex> lock(s.mutex);
     if (s.closed) return closedError();
     if (s.store == nullptr) return makeError(ErrorCode::InvalidArgument, "chat has never been enabled on this device");
@@ -718,6 +796,7 @@ Status ChatService::setVisibility(Visibility visibility) {
 
 Status ChatService::setPresence(PresenceState state, std::string_view note) {
     Impl& s = *impl_;
+    const CallGuard guard(*impl_);
     if (note.size() > kMaxNoteBytes || !codec::isValidUtf8(note) || !isAllowedText(note, true))
         return makeError(ErrorCode::InvalidArgument, "the note must be valid UTF-8 without control characters, at most 128 bytes");
     const std::lock_guard<std::mutex> lock(s.mutex);
@@ -746,22 +825,15 @@ Status ChatService::setPresence(PresenceState state, std::string_view note) {
 
 bool ChatService::handleDeviceEvent(const device::Event& event) {
     Impl& s = *impl_;
+    const CallGuard guard(*impl_);
     if (const device::IncomingSession* incoming = std::get_if<device::IncomingSession>(&event)) {
         if (incoming->application != kApplication) return false;
         (void)accept(incoming->session_id);
         return true;
     }
     if (const device::OperationFailed* failed = std::get_if<device::OperationFailed>(&event)) {
-        if (failed->operation != "connect") return false;
-        const std::lock_guard<std::mutex> lock(s.mutex);
-        const uint64_t                    now = steadyMs();
-        for (const auto& [id, at] : s.failed_connects) {
-            if (id == failed->target_device_id && at + kRecentFailureMs >= now) return true;
-        }
-        for (const auto& [token, entry] : s.sessions) {
-            if (entry->outgoing && !entry->session && entry->peer_id == failed->target_device_id) return true;   // prave vytaci
-        }
-        return false;
+        (void)s;
+        return failed->operation == "connect" && failed->application == kApplication;
     }
     if (std::holds_alternative<device::Connected>(event) || std::holds_alternative<device::ConnectionChanged>(event) ||
         std::holds_alternative<device::DevicesChanged>(event)) {
@@ -772,6 +844,12 @@ bool ChatService::handleDeviceEvent(const device::Event& event) {
 
 Status ChatService::accept(const control::Id16& session_id) {
     Impl&    s = *impl_;
+    const CallGuard guard(*impl_);
+    {
+        // Po close() uz na zarizeni nesahat (smi byt uvolnene).
+        const std::lock_guard<std::mutex> lock(s.mutex);
+        if (s.closed) return closedError();
+    }
     DeviceId from{};
     for (const device::IncomingSession& waiting : s.device.pendingIncoming()) {
         if (waiting.session_id == session_id) from = waiting.from_device_id;
@@ -784,7 +862,8 @@ Status ChatService::accept(const control::Id16& session_id) {
         } else {
             size_t running = 0;
             for (const auto& [token, entry] : s.sessions) running += entry->finished ? 0 : 1;
-            if (running >= s.options.max_sessions) refusal = "limit";
+            // Jedno zarizeni nesmi obsadit vsechna mista (nejvys dve relace: kazda strana vytoci jednu).
+            if (running >= s.options.max_sessions || s.sessionsWith(from) >= kSessionsPerPeer) refusal = "limit";
         }
         if (refusal.has_value()) s.log(EventId::ChatSessionRefused, {Field::bytes(from), Field::text(*refusal)});
     }
@@ -806,6 +885,7 @@ Status ChatService::accept(const control::Id16& session_id) {
 
 void ChatService::wake() {
     Impl&                             s = *impl_;
+    const CallGuard guard(*impl_);
     const std::lock_guard<std::mutex> lock(s.mutex);
     s.woken = true;
     s.scheduler_wake.notify_all();
@@ -813,6 +893,7 @@ void ChatService::wake() {
 
 std::vector<ConversationInfo> ChatService::conversations() const {
     const Impl&                       s = *impl_;
+    const CallGuard guard(*impl_);
     const std::lock_guard<std::mutex> lock(s.mutex);
     std::vector<ConversationInfo>     result;
     if (s.store == nullptr) return result;
@@ -838,6 +919,7 @@ std::vector<ConversationInfo> ChatService::conversations() const {
 
 Result<std::vector<HistoryEntry>> ChatService::history(const ConversationId& id, size_t limit, const std::optional<MessagePosition>& before) const {
     const Impl& s = *impl_;
+    const CallGuard guard(*impl_);
     if (limit < 1 || limit > 500) return makeError(ErrorCode::InvalidArgument, "limit must be 1..500");
     const std::lock_guard<std::mutex> lock(s.mutex);
     if (s.store == nullptr) return makeError(ErrorCode::NotFound, "no such conversation");
@@ -871,6 +953,7 @@ Result<std::vector<HistoryEntry>> ChatService::history(const ConversationId& id,
 
 Result<StoredMessage> ChatService::send(const ConversationId& id, std::string_view text) {
     Impl& s = *impl_;
+    const CallGuard guard(*impl_);
     if (!codec::isValidUtf8(text)) return makeError(ErrorCode::InvalidArgument, "the text is not valid UTF-8");
     const std::string normalized = normalizeNewlines(text);
     if (!isAllowedText(normalized, false)) return makeError(ErrorCode::InvalidArgument, "the text contains control characters");
@@ -881,6 +964,12 @@ Result<StoredMessage> ChatService::send(const ConversationId& id, std::string_vi
     const std::optional<ConversationMeta> meta = s.store->conversation(id);
     if (!meta.has_value()) return makeError(ErrorCode::NotFound, "no such conversation");
     if (s.archived(*meta)) return makeError(ErrorCode::InvalidArgument, "the conversation is archived");
+    if (s.store->lastSentAt(id, s.self_id, s.store->ownStream()) > wallMs() + kFutureSkewMs) {
+        // Posledni vlastni zprava ma cas daleko v budoucnosti (hodiny byly spatne): novy proud, jinak by
+        // vsechny dalsi zpravy dostaly tentyz budouci cas.
+        Status rotated = s.store->rotateOwnStream();
+        if (!rotated.ok()) return makeError(ErrorCode::Io, "the message was not stored: " + rotated.message);
+    }
     StoredMessage message;
     message.conversation_id = id;
     message.origin_device_id = s.self_id;
@@ -907,6 +996,7 @@ Result<StoredMessage> ChatService::send(const ConversationId& id, std::string_vi
 
 Status ChatService::markRead(const ConversationId& id) {
     Impl&                             s = *impl_;
+    const CallGuard guard(*impl_);
     const std::lock_guard<std::mutex> lock(s.mutex);
     if (s.closed) return closedError();
     if (s.store == nullptr || !s.store->conversation(id).has_value()) return makeError(ErrorCode::NotFound, "no such conversation");
@@ -917,8 +1007,30 @@ Status ChatService::markRead(const ConversationId& id) {
     return okStatus();
 }
 
+Status ChatService::deleteConversation(const ConversationId& id) {
+    Impl&                             s = *impl_;
+    const CallGuard                   guard(*impl_);
+    const std::lock_guard<std::mutex> lock(s.mutex);
+    if (s.closed) return closedError();
+    if (s.store == nullptr) return makeError(ErrorCode::InvalidArgument, "chat has never been enabled on this device");
+    if (!s.store->conversation(id).has_value()) return makeError(ErrorCode::NotFound, "no such conversation");
+    // Relace drzi kurzory do konverzace: ukoncit, planovac je otevre znovu s cistou synchronizaci.
+    for (auto& [token, entry] : s.sessions) {
+        if (entry->peer && entry->peer->state() != ChatPeer::State::Closed) entry->peer->close(ByeReason::Shutdown);
+    }
+    Status deleted = s.store->deleteConversation(id);
+    if (!deleted.ok()) return deleted;
+    for (auto& [device_id, peer] : s.runtime) peer.synced = false;
+    s.ensureConversations();
+    s.push(ConversationChanged{id});
+    s.woken = true;
+    s.scheduler_wake.notify_all();
+    return okStatus();
+}
+
 Status ChatService::setTyping(const ConversationId& id, bool active) {
     Impl&                             s = *impl_;
+    const CallGuard guard(*impl_);
     const std::lock_guard<std::mutex> lock(s.mutex);
     if (s.closed) return closedError();
     if (s.store == nullptr || !s.store->conversation(id).has_value()) return makeError(ErrorCode::NotFound, "no such conversation");
@@ -931,6 +1043,7 @@ Status ChatService::setTyping(const ConversationId& id, bool active) {
 
 std::vector<PeerInfo> ChatService::peers() const {
     const Impl&                       s = *impl_;
+    const CallGuard guard(*impl_);
     const std::lock_guard<std::mutex> lock(s.mutex);
     std::vector<PeerInfo>             result;
     for (const device::DeviceRecord& item : s.devices) {
@@ -968,6 +1081,7 @@ std::vector<PeerInfo> ChatService::peers() const {
 
 Result<std::vector<ChatEvent>> ChatService::waitEvents(int timeout_ms) {
     Impl&                        s = *impl_;
+    const CallGuard guard(*impl_);
     std::unique_lock<std::mutex> lock(s.mutex);
     const auto                   ready = [&] { return !s.queue.empty() || s.dropped > 0 || s.closed; };
     if (timeout_ms < 0) {

@@ -102,6 +102,22 @@ std::vector<uint8_t> segmentAad(const ConversationId& id, uint32_t number) {
     return aad;
 }
 
+bool isLowerHexName(const std::string& name, size_t size) {
+    return name.size() == size && std::all_of(name.begin(), name.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+}
+
+// Slozka jen pro uzivatele (POSIX 0700; na Windows dedi ACL slozky profilu). Chyba: Io.
+Status makePrivateDirectories(const std::string& directory) {
+    std::error_code ec;
+    fs::create_directories(util::u8path(directory), ec);
+    if (ec) return makeError(ErrorCode::Io, directory + ": " + ec.message());
+#if !defined(_WIN32)
+    fs::permissions(util::u8path(directory), fs::perms::owner_all, fs::perm_options::replace, ec);
+    if (ec) return makeError(ErrorCode::Io, directory + ": " + ec.message());
+#endif
+    return okStatus();
+}
+
 CborValue messageRecord(const StoredMessage& message) {
     CborValue map = CborValue::map();
     map.set("record", CborValue::text("message"));
@@ -145,11 +161,18 @@ struct ChatStore::Impl {
         std::vector<Segment> segments;
         uint64_t             text_bytes = 0;
     };
+    struct AuthorUse {
+        size_t   streams = 0;
+        uint64_t text_bytes = 0;
+        uint64_t records = 0;
+    };
     struct Conv {
         ConversationMeta                          meta;
         std::vector<StoredMessage>                records;     // poradi prijmu (arrival = index + 1)
         std::vector<Segment>                      segments;
         std::map<StreamKey, std::vector<size_t>>  by_stream;   // index zaznamu podle seq - 1
+        std::set<MessagePosition>                 order;       // poradi zobrazeni (history, last)
+        std::map<DeviceId, AuthorUse>             authors;     // kvoty podle autora
         uint64_t                                  text_bytes = 0;
         uint64_t                                  read_arrival = 0;
         std::optional<Snapshot>                   staged;      // pred prvnim append davky
@@ -164,6 +187,7 @@ struct ChatStore::Impl {
     std::map<ConversationId, Conv> conversations;
     std::map<PeerKey, uint64_t>    peers;
     uint64_t                       total_text = 0;
+    uint64_t                       total_records = 0;
     bool                           state_dirty = false;
     bool                           fail_writes = false;
     OpenReport                     report;
@@ -209,7 +233,14 @@ struct ChatStore::Impl {
         conv.segments.back().text_bytes += size;
         conv.text_bytes += size;
         total_text += size;
-        conv.by_stream[{message.origin_device_id, message.stream}].push_back(conv.records.size());
+        total_records += 1;
+        AuthorUse&           author = conv.authors[message.origin_device_id];
+        std::vector<size_t>& indices = conv.by_stream[{message.origin_device_id, message.stream}];
+        if (indices.empty()) ++author.streams;
+        author.text_bytes += size;
+        author.records += 1;
+        indices.push_back(conv.records.size());
+        conv.order.insert(positionOf(message));
         conv.records.push_back(std::move(message));
     }
 
@@ -218,10 +249,19 @@ struct ChatStore::Impl {
             const StoredMessage& message = conv.records.back();
             const StreamKey      key{message.origin_device_id, message.stream};
             auto                 found = conv.by_stream.find(key);
+            AuthorUse&           author = conv.authors[message.origin_device_id];
             found->second.pop_back();
-            if (found->second.empty()) conv.by_stream.erase(found);
+            if (found->second.empty()) {
+                conv.by_stream.erase(found);
+                --author.streams;
+            }
+            author.text_bytes -= message.text.size();
+            author.records -= 1;
+            if (author.records == 0) conv.authors.erase(message.origin_device_id);
+            conv.order.erase(positionOf(message));
             conv.text_bytes -= message.text.size();
             total_text -= message.text.size();
+            total_records -= 1;
             conv.records.pop_back();
         }
     }
@@ -245,9 +285,9 @@ struct ChatStore::Impl {
         putU32(file, segment.number);
         file.insert(file.end(), nonce.begin(), nonce.end());
         file.insert(file.end(), sealed.value().begin(), sealed.value().end());
-        if (!memory) {
-            std::error_code ec;
-            fs::create_directories(util::u8path(conversationDir(conv.meta.conversation_id)), ec);
+        if (!memory && !fail_writes) {
+            Status made = makePrivateDirectories(conversationDir(conv.meta.conversation_id));
+            if (!made.ok()) return made;
         }
         return writeFile(util::u8str(util::u8path(conversationDir(conv.meta.conversation_id)) / segmentName(segment.number)), file);
     }
@@ -415,7 +455,7 @@ struct ChatStore::Impl {
                 if (!have->at(h).hasExactKeys({"origin_device_id", "stream", "seq"}) || !readArray(have->at(h).find("origin_device_id"), origin) ||
                     !readArray(have->at(h).find("stream"), stream) || !readUnsigned(have->at(h).find("seq"), seq))
                     return damaged("format", "peer have");
-                peers[{device, id, origin, stream}] = seq;
+                if (peers.size() < kMaxPeerEntries) peers[{device, id, origin, stream}] = seq;
             }
         }
         return std::nullopt;
@@ -442,7 +482,7 @@ struct ChatStore::Impl {
             if (number != expected) return damaged("format", "missing segment " + std::to_string(expected));
             ++expected;
             Result<std::vector<uint8_t>> file = io::readAll(io::nativeVfs(), file_path, kMaxSegmentFile);
-            if (!file.ok()) return LoadError{LoadFailure::Io, "segment", "io", file_path + ": " + errorText(file.error())};
+            if (!file.ok()) return LoadError{readFailure(file.error()), "segment", "io", file_path + ": " + errorText(file.error())};
             const std::vector<uint8_t>& bytes = file.value();
             if (bytes.size() < 9 + kNonceSize + crypto::kAeadTagSize || std::memcmp(bytes.data(), "APCH", 4) != 0)
                 return damaged("format", "bad header");
@@ -480,21 +520,60 @@ struct ChatStore::Impl {
     }
 
     // Nacte celou slozku (klic uz musi existovat nebo slozka je prazdna).
-    std::optional<LoadError> load(std::optional<StoredSettings>& settings_out) {
-        std::error_code ec;
-        const bool      has_key = fs::is_regular_file(util::u8path(path(kKeyFile)), ec);
-        const bool      has_state = fs::is_regular_file(util::u8path(path(kStateFile)), ec);
-        bool            has_segments = false;
-        for (const fs::directory_entry& entry : fs::directory_iterator(util::u8path(directory), ec)) {
-            if (entry.is_directory(ec) && util::u8str(entry.path().filename()).size() == 32) has_segments = true;
+    // Slozky konverzaci (32 hex malymi); cizi slozky a soubory se ignoruji. nullopt + chyba = Io.
+    std::optional<std::vector<ConversationId>> conversationFolders(std::string& error) const {
+        std::vector<ConversationId> found;
+        std::error_code             ec;
+        fs::directory_iterator      it(util::u8path(directory), ec);
+        for (; !ec && it != fs::directory_iterator(); it.increment(ec)) {
+            std::error_code   kind_ec;
+            const bool        folder = it->is_directory(kind_ec);
+            const std::string name = util::u8str(it->path().filename());
+            if (kind_ec) {
+                error = util::u8str(it->path()) + ": " + kind_ec.message();
+                return std::nullopt;
+            }
+            if (!folder || !isLowerHexName(name, 32)) continue;
+            const Result<std::vector<uint8_t>> bytes = codec::fromHex(name);
+            ConversationId                     id{};
+            if (!bytes.ok() || bytes.value().size() != id.size()) continue;
+            std::memcpy(id.data(), bytes.value().data(), id.size());
+            found.push_back(id);
         }
-        if (ec) return LoadError{LoadFailure::Io, "state", "io", directory + ": " + ec.message()};
+        if (ec) {
+            error = directory + ": " + ec.message();
+            return std::nullopt;
+        }
+        return found;
+    }
+
+    // Je soubor? Chyba pristupu (ne "neexistuje") vraci Io, aby docasna chyba neodlozila zdravou slozku.
+    std::optional<LoadError> fileExists(const char* name, bool& out) const {
+        std::error_code ec;
+        const fs::file_status status = fs::status(util::u8path(path(name)), ec);
+        if (ec && status.type() != fs::file_type::not_found) return LoadError{LoadFailure::Io, name, "io", path(name) + ": " + ec.message()};
+        out = status.type() == fs::file_type::regular;
+        return std::nullopt;
+    }
+
+    // Soubor nad mez = poskozeni (ne Io): jinak by chat uz nikdy nesel otevrit.
+    static LoadFailure readFailure(const Error& error) { return error.code == ErrorCode::InvalidArgument ? LoadFailure::Damaged : LoadFailure::Io; }
+
+    std::optional<LoadError> load(std::optional<StoredSettings>& settings_out) {
+        bool has_key = false;
+        bool has_state = false;
+        if (std::optional<LoadError> failed = fileExists(kKeyFile, has_key)) return failed;
+        if (std::optional<LoadError> failed = fileExists(kStateFile, has_state)) return failed;
+        std::string                                folders_error;
+        const std::optional<std::vector<ConversationId>> folders = conversationFolders(folders_error);
+        if (!folders.has_value()) return LoadError{LoadFailure::Io, "state", "io", folders_error};
+        const bool has_segments = !folders->empty();
         if (!has_key) {
             if (has_state || has_segments) return LoadError{LoadFailure::Damaged, "key", "format", path(kKeyFile) + ": missing"};
             return createFresh();
         }
         Result<std::vector<uint8_t>> key = io::readAll(io::nativeVfs(), path(kKeyFile), 1024);
-        if (!key.ok()) return LoadError{LoadFailure::Io, "key", "io", path(kKeyFile) + ": " + errorText(key.error())};
+        if (!key.ok()) return LoadError{readFailure(key.error()), "key", "io", path(kKeyFile) + ": " + errorText(key.error())};
         if (key.value().size() != kKeySize) return LoadError{LoadFailure::Damaged, "key", "format", path(kKeyFile) + ": wrong size"};
         master = crypto::SecretBytes(ByteView(key.value()));
         crypto::secureZero(key.value().data(), key.value().size());
@@ -503,18 +582,10 @@ struct ChatStore::Impl {
             return createState();
         }
         Result<std::vector<uint8_t>> state = io::readAll(io::nativeVfs(), path(kStateFile), kMaxStateFile);
-        if (!state.ok()) return LoadError{LoadFailure::Io, "state", "io", path(kStateFile) + ": " + errorText(state.error())};
+        if (!state.ok()) return LoadError{readFailure(state.error()), "state", "io", path(kStateFile) + ": " + errorText(state.error())};
         if (std::optional<LoadError> failed = parseState(state.value(), settings_out)) return failed;
-        // Slozky konverzaci, ktere stav nezna, jsou poskozeni (konverzace se zapisuje do stavu driv nez zpravy).
-        for (const fs::directory_entry& entry : fs::directory_iterator(util::u8path(directory), ec)) {
-            const std::string name = util::u8str(entry.path().filename());
-            if (!entry.is_directory(ec) || name.size() != 32) continue;
-            const Result<std::vector<uint8_t>> id = codec::fromHex(name);
-            ConversationId                     conversation{};
-            if (id.ok() && id.value().size() == conversation.size()) std::memcpy(conversation.data(), id.value().data(), conversation.size());
-            if (!id.ok() || conversations.count(conversation) == 0)
-                return LoadError{LoadFailure::Damaged, "segment", "format", util::u8str(entry.path()) + ": unknown conversation"};
-        }
+        // Slozky konverzaci, ktere stav nezna (napr. nedokoncene smazani), se nenacitaji; ensureConversation je
+        // pred pouzitim smaze.
         for (auto& [id, conv] : conversations) {
             if (std::optional<LoadError> failed = loadSegments(conv)) return failed;
         }
@@ -534,9 +605,8 @@ struct ChatStore::Impl {
         if (!key.ok()) return LoadError{LoadFailure::Io, "key", "io", errorText(key.error())};
         master = key.take();
         if (!memory) {
-            std::error_code ec;
-            fs::create_directories(util::u8path(directory), ec);
-            if (ec) return LoadError{LoadFailure::Io, "key", "io", directory + ": " + ec.message()};
+            Status made = makePrivateDirectories(directory);
+            if (!made.ok()) return LoadError{LoadFailure::Io, "key", "io", made.message};
         }
         Status written = writeFile(path(kKeyFile), master.view());
         if (!written.ok()) return LoadError{LoadFailure::Io, "key", "io", errorText(written)};
@@ -614,12 +684,49 @@ Status ChatStore::ensureConversation(const ConversationMeta& meta) {
             return makeError(ErrorCode::InvalidArgument, "the conversation exists with another kind or members");
         return okStatus();
     }
+    if (!impl_->memory) {
+        // Zbytek drive smazane konverzace se stejnym id: stare segmenty by se pomichaly s novymi.
+        std::error_code ec;
+        fs::remove_all(util::u8path(impl_->conversationDir(meta.conversation_id)), ec);
+        if (ec) return makeError(ErrorCode::Io, impl_->conversationDir(meta.conversation_id) + ": " + ec.message());
+    }
     Impl::Conv conv;
     conv.meta = meta;
     impl_->conversations.emplace(meta.conversation_id, std::move(conv));
     Status written = impl_->writeState();
     if (!written.ok()) impl_->conversations.erase(meta.conversation_id);
     return written;
+}
+
+Status ChatStore::deleteConversation(const ConversationId& id) {
+    const auto found = impl_->conversations.find(id);
+    if (found == impl_->conversations.end()) return makeError(ErrorCode::NotFound, "unknown conversation");
+    if (found->second.staged.has_value()) return makeError(ErrorCode::Busy, "the conversation has uncommitted messages");
+    Impl::Conv removed = std::move(found->second);
+    impl_->conversations.erase(found);
+    std::map<PeerKey, uint64_t> removed_peers;
+    for (auto it = impl_->peers.begin(); it != impl_->peers.end();) {
+        if (std::get<1>(it->first) == id) {
+            removed_peers.insert(*it);
+            it = impl_->peers.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    Status written = impl_->writeState();
+    if (!written.ok()) {
+        impl_->conversations.emplace(id, std::move(removed));
+        impl_->peers.insert(removed_peers.begin(), removed_peers.end());
+        return written;
+    }
+    impl_->total_text -= removed.text_bytes;
+    impl_->total_records -= removed.records.size();
+    if (!impl_->memory) {
+        // Stav uz konverzaci nezna: zbytek slozky (selze-li mazani) se pri otevreni ignoruje.
+        std::error_code ec;
+        fs::remove_all(util::u8path(impl_->conversationDir(id)), ec);
+    }
+    return okStatus();
 }
 
 std::vector<ConversationMeta> ChatStore::conversations() const {
@@ -656,9 +763,14 @@ Result<bool> ChatStore::append(StoredMessage message) {
     if (message.seq <= have) return false;
     if (message.seq != have + 1) return makeError(ErrorCode::InvalidArgument, "the message leaves a gap in its stream");
     if (message.text.empty()) return makeError(ErrorCode::InvalidArgument, "empty message");
-    if (have == 0 && conv.by_stream.size() >= kMaxStreamsPerConversation) return makeError(ErrorCode::Busy, "quota");
-    if (conv.text_bytes + message.text.size() > kConversationQuota || impl_->total_text + message.text.size() > kStoreQuota)
-        return makeError(ErrorCode::Busy, "quota");
+    const auto                  used = conv.authors.find(message.origin_device_id);
+    const Impl::AuthorUse       none;
+    const Impl::AuthorUse&      author = used == conv.authors.end() ? none : used->second;
+    if (have == 0 && author.streams >= kMaxStreamsPerAuthor) return makeError(ErrorCode::Busy, "quota: streams of the author");
+    if (author.text_bytes + message.text.size() > kAuthorTextQuota || author.records + 1 > kAuthorRecordQuota)
+        return makeError(ErrorCode::Busy, "quota: messages of the author");
+    if (impl_->total_text + message.text.size() > kStoreQuota || impl_->total_records + 1 > kStoreRecordQuota)
+        return makeError(ErrorCode::Busy, "quota: chat store");
     if (!conv.staged.has_value()) conv.staged = Impl::Snapshot{conv.records.size(), conv.segments, conv.text_bytes};
     message.arrival = conv.records.size() + 1;
     impl_->addRecord(conv, std::move(message), std::nullopt);
@@ -714,13 +826,13 @@ std::vector<StoredMessage> ChatStore::history(const ConversationId& id, size_t l
     std::vector<StoredMessage> result;
     const auto                 found = impl_->conversations.find(id);
     if (found == impl_->conversations.end() || limit == 0) return result;
-    std::vector<const StoredMessage*> sorted;
-    for (const StoredMessage& message : found->second.records) {
-        if (!before.has_value() || positionOf(message) < *before) sorted.push_back(&message);
+    const Impl::Conv& conv = found->second;
+    auto              end = before.has_value() ? conv.order.lower_bound(*before) : conv.order.end();
+    while (end != conv.order.begin() && result.size() < limit) {
+        --end;
+        result.push_back(*find(id, end->origin_device_id, end->stream, end->seq));
     }
-    std::sort(sorted.begin(), sorted.end(), [](const StoredMessage* a, const StoredMessage* b) { return positionOf(*a) < positionOf(*b); });
-    const size_t start = sorted.size() > limit ? sorted.size() - limit : 0;
-    for (size_t i = start; i < sorted.size(); ++i) result.push_back(*sorted[i]);
+    std::reverse(result.begin(), result.end());
     return result;
 }
 
@@ -731,12 +843,9 @@ uint64_t ChatStore::count(const ConversationId& id) const {
 
 std::optional<StoredMessage> ChatStore::last(const ConversationId& id) const {
     const auto found = impl_->conversations.find(id);
-    if (found == impl_->conversations.end() || found->second.records.empty()) return std::nullopt;
-    const StoredMessage* best = nullptr;
-    for (const StoredMessage& message : found->second.records) {
-        if (best == nullptr || positionOf(*best) < positionOf(message)) best = &message;
-    }
-    return *best;
+    if (found == impl_->conversations.end() || found->second.order.empty()) return std::nullopt;
+    const MessagePosition& top = *found->second.order.rbegin();
+    return *find(id, top.origin_device_id, top.stream, top.seq);
 }
 
 uint64_t ChatStore::lastSentAt(const ConversationId& id, const DeviceId& origin, const StreamId& stream) const {
@@ -750,9 +859,11 @@ uint64_t ChatStore::lastSentAt(const ConversationId& id, const DeviceId& origin,
 uint64_t ChatStore::unread(const ConversationId& id, const DeviceId& self) const {
     const auto found = impl_->conversations.find(id);
     if (found == impl_->conversations.end()) return 0;
-    uint64_t count = 0;
-    for (const StoredMessage& message : found->second.records) {
-        if (message.arrival > found->second.read_arrival && message.origin_device_id != self) ++count;
+    // Zaznamy jsou v poradi prijmu: staci projit ty za znackou precteni.
+    const std::vector<StoredMessage>& records = found->second.records;
+    uint64_t                          count = 0;
+    for (size_t i = static_cast<size_t>(std::min<uint64_t>(found->second.read_arrival, records.size())); i < records.size(); ++i) {
+        if (records[i].origin_device_id != self) ++count;
     }
     return count;
 }
@@ -775,10 +886,17 @@ uint64_t ChatStore::peerHave(const DeviceId& peer, const ConversationId& id, con
 }
 
 void ChatStore::setPeerHave(const DeviceId& peer, const ConversationId& id, const DeviceId& origin, const StreamId& stream, uint64_t seq) {
+    const uint64_t mine = have(id, origin, stream);
+    seq = std::min(seq, mine);   // protejsek nema vic, nez existuje (a cizi proudy si nepamatuji)
     if (seq == 0) return;
-    uint64_t& current = impl_->peers[{peer, id, origin, stream}];
-    if (seq > current) {
-        current = seq;
+    const PeerKey key{peer, id, origin, stream};
+    auto          found = impl_->peers.find(key);
+    if (found == impl_->peers.end()) {
+        if (impl_->peers.size() >= kMaxPeerEntries) return;
+        found = impl_->peers.emplace(key, 0).first;
+    }
+    if (seq > found->second) {
+        found->second = seq;
         impl_->state_dirty = true;
     }
 }

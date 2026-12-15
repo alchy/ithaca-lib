@@ -23,7 +23,7 @@ EVENT_NAMES = ("message_added", "message_delivered", "presence_changed", "typing
 
 
 class ChatService(_Handle):
-    """Chat tohoto zarizeni. Device musi sluzbu prezit; free() ji zavre."""
+    """Chat tohoto zarizeni. free() ji zavre; Device.free() ji zavre take (dalsi volani pak vyhodi ApsshError)."""
 
     _free = staticmethod(lib.apssh_chat_free)
 
@@ -89,6 +89,10 @@ class ChatService(_Handle):
 
     def mark_read(self, conversation_id: bytes) -> None:
         check(lib.apssh_chat_mark_read(self.pointer, *data(conversation_id)))
+
+    def delete_conversation(self, conversation_id: bytes) -> None:
+        """Smaze mistni kopii konverzace (uvolni misto); zpravy autoru z aktualniho seznamu se znovu stahnou."""
+        check(lib.apssh_chat_delete_conversation(self.pointer, *data(conversation_id)))
 
     def set_typing(self, conversation_id: bytes, active: bool) -> None:
         check(lib.apssh_chat_set_typing(self.pointer, *data(conversation_id), 1 if active else 0))

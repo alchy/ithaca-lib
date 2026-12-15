@@ -1,5 +1,5 @@
 // @component apssh_chat-tests
-// @purpose   Uloziste chatu: klice z vektoru, souvisle rady, navrat pri selhani zapisu, trvalost a segmenty, sifra, odlozeni poskozene slozky, razeni, precteni a kvoty.
+// @purpose   Uloziste chatu: klice z vektoru, souvisle rady, navrat pri selhani zapisu, trvalost a segmenty, sifra, odlozeni poskozene slozky, razeni, precteni, kvoty podle autora, mazani konverzace, orez tvrzeni protejsku, cizi slozky a soukroma prava.
 // @depends   apssh_chat
 // @thread    test
 #include <ithaca/apssh/chat/chat_store.h>
@@ -159,14 +159,15 @@ TEST_CASE("chat store survives reopening and splits segments") {
         {
             auto store = openStore(path);
             addConversation(*store);
-            for (uint64_t seq = 1; seq <= 300; ++seq) appendCommit(*store, message(kA, kStreamA, seq, seq, "0123456789"));
+            for (uint64_t seq = 1; seq <= 130; ++seq) appendCommit(*store, message(kA, kStreamA, seq, seq, "0123456789"));
         }
+        // 64 zaznamu na segment: 64 + 64 + 2.
         CHECK(fs::exists(segmentPath(path, 1)));
-        CHECK(fs::exists(segmentPath(path, 2)));
-        CHECK_FALSE(fs::exists(segmentPath(path, 3)));
+        CHECK(fs::exists(segmentPath(path, 3)));
+        CHECK_FALSE(fs::exists(segmentPath(path, 4)));
         auto store = openStore(path, false);
-        CHECK(store->have(kC, kA, kStreamA) == 300);
-        CHECK(recordsIn(*store, 1000) == 300);
+        CHECK(store->have(kC, kA, kStreamA) == 130);
+        CHECK(recordsIn(*store, 1000) == 130);
     }
     SUBCASE("by text size") {
         test_support::TempDir other("chat-size");
@@ -174,17 +175,17 @@ TEST_CASE("chat store survives reopening and splits segments") {
         {
             auto store = openStore(path);
             addConversation(*store);
-            for (uint64_t seq = 1; seq <= 130; ++seq) REQUIRE(store->append(message(kA, kStreamA, seq, seq, std::string(8192, 'a'))).ok());
+            for (uint64_t seq = 1; seq <= 18; ++seq) REQUIRE(store->append(message(kA, kStreamA, seq, seq, std::string(8192, 'a'))).ok());
             REQUIRE(store->commit().status.ok());
         }
-        CHECK(fs::exists(segmentPath(path, 2)));
-        CHECK_FALSE(fs::exists(segmentPath(path, 3)));
-        // Segment 2 nese 2 zpravy: o neco vic nez 2 x 8192 B.
-        const uintmax_t second = fs::file_size(segmentPath(path, 2));
-        CHECK(second > 2 * 8192);
-        CHECK(second < 3 * 8192);
+        // 64 KiB textu na segment = 8 zprav po 8192 B: 8 + 8 + 2.
+        CHECK(fs::exists(segmentPath(path, 3)));
+        CHECK_FALSE(fs::exists(segmentPath(path, 4)));
+        const uintmax_t third = fs::file_size(segmentPath(path, 3));
+        CHECK(third > 2 * 8192);
+        CHECK(third < 3 * 8192);
         auto store = openStore(path, false);
-        CHECK(store->have(kC, kA, kStreamA) == 130);
+        CHECK(store->have(kC, kA, kStreamA) == 18);
     }
 }
 
@@ -314,31 +315,123 @@ TEST_CASE("chat store counts unread by arrival") {
     CHECK(store->unread(kC, kA) == 1);
 }
 
-TEST_CASE("chat store quotas") {
+TEST_CASE("chat store quotas are per author, so one device cannot lock the others out") {
     auto store = memoryStore();
     addConversation(*store);
-    for (size_t i = 0; i < chat::kMaxStreamsPerConversation; ++i) {
+    // Proudy: B jich zalozi nejvys kMaxStreamsPerAuthor, A tim neni dotcen.
+    for (size_t i = 0; i < chat::kMaxStreamsPerAuthor; ++i) {
         chat::StreamId stream{};
         stream[0] = static_cast<uint8_t>(i >> 8);
         stream[1] = static_cast<uint8_t>(i & 0xff);
-        REQUIRE(store->append(message(kA, stream, 1, 1)).ok());
+        REQUIRE(store->append(message(kB, stream, 1, 1)).ok());
     }
     REQUIRE(store->commit().status.ok());
     chat::StreamId extra{};
     extra.fill(0xff);
-    ithaca::Result<bool> over = store->append(message(kA, extra, 1, 1));
+    ithaca::Result<bool> over = store->append(message(kB, extra, 1, 1));
     REQUIRE_FALSE(over.ok());
     CHECK(over.error().code == ithaca::ErrorCode::Busy);
+    REQUIRE(store->append(message(kA, kStreamA, 1, 1)).ok());
+    REQUIRE(store->commit().status.ok());
 
-    auto big = memoryStore();
-    addConversation(*big);
-    const uint64_t count = chat::kConversationQuota / chat::kMaxTextBytes;
-    for (uint64_t seq = 1; seq <= count; ++seq) REQUIRE(big->append(message(kA, kStreamA, seq, seq, std::string(chat::kMaxTextBytes, 'q'))).ok());
-    REQUIRE(big->commit().status.ok());
-    ithaca::Result<bool> full = big->append(message(kA, kStreamA, count + 1, count + 1, "q"));
-    REQUIRE_FALSE(full.ok());
-    CHECK(full.error().code == ithaca::ErrorCode::Busy);
+    SUBCASE("text of one author") {
+        auto big = memoryStore();
+        addConversation(*big);
+        const uint64_t count = chat::kAuthorTextQuota / chat::kMaxTextBytes;
+        for (uint64_t seq = 1; seq <= count; ++seq) REQUIRE(big->append(message(kB, kStreamB, seq, seq, std::string(chat::kMaxTextBytes, 'q'))).ok());
+        REQUIRE(big->commit().status.ok());
+        ithaca::Result<bool> full = big->append(message(kB, kStreamB, count + 1, count + 1, "q"));
+        REQUIRE_FALSE(full.ok());
+        CHECK(full.error().code == ithaca::ErrorCode::Busy);
+        CHECK(big->append(message(kA, kStreamA, 1, 1, "moje")).ok());
+    }
+    SUBCASE("message count of one author") {
+        auto many = memoryStore();
+        addConversation(*many);
+        for (uint64_t seq = 1; seq <= chat::kAuthorRecordQuota; ++seq) REQUIRE(many->append(message(kB, kStreamB, seq, seq)).ok());
+        REQUIRE(many->commit().status.ok());
+        ithaca::Result<bool> full = many->append(message(kB, kStreamB, chat::kAuthorRecordQuota + 1, 1));
+        REQUIRE_FALSE(full.ok());
+        CHECK(full.error().code == ithaca::ErrorCode::Busy);
+        CHECK(many->append(message(kA, kStreamA, 1, 1)).ok());
+        // Historie i posledni zprava jdou pres index (ne razeni vseho pri kazdem volani).
+        CHECK(many->history(kC, 3, std::nullopt).size() == 3);
+        CHECK(many->last(kC).has_value());
+    }
 }
+
+TEST_CASE("chat store keeps peer claims within what exists") {
+    auto store = memoryStore();
+    addConversation(*store);
+    appendCommit(*store, message(kA, kStreamA, 1, 1));
+    appendCommit(*store, message(kA, kStreamA, 2, 2));
+    store->setPeerHave(kB, kC, kA, kStreamA, 1000000);
+    CHECK(store->peerHave(kB, kC, kA, kStreamA) == 2);   // ne vic, nez existuje
+    chat::StreamId unknown{};
+    unknown.fill(0x77);
+    store->setPeerHave(kB, kC, kA, unknown, 5);           // cizi proud se nepamatuje
+    CHECK(store->peerHave(kB, kC, kA, unknown) == 0);
+}
+
+TEST_CASE("chat store deletes a conversation and frees its space") {
+    test_support::TempDir dir("chat-delete");
+    const std::string     folder = dir.file("apssh.chat");
+    {
+        auto store = openStore(folder);
+        addConversation(*store);
+        appendCommit(*store, message(kB, kStreamB, 1, 1, "pryc"));
+        appendCommit(*store, message(kA, kStreamA, 1, 1));
+        store->setPeerHave(kB, kC, kA, kStreamA, 1);
+        REQUIRE(fs::exists(segmentPath(folder, 1)));
+        REQUIRE(store->deleteConversation(kC).ok());
+        CHECK(store->conversations().empty());
+        CHECK(store->have(kC, kB, kStreamB) == 0);
+        CHECK_FALSE(fs::exists(fs::path(segmentPath(folder, 1)).parent_path()));
+        CHECK(store->deleteConversation(kC).code == ithaca::ErrorCode::NotFound);
+    }
+    auto store = openStore(folder, false);
+    CHECK_FALSE(store->report().quarantined);
+    CHECK(store->conversations().empty());
+    addConversation(*store);                                   // znovu prazdna
+    CHECK(store->count(kC) == 0);
+    CHECK(store->peerHave(kB, kC, kA, kStreamA) == 0);
+}
+
+TEST_CASE("chat store ignores foreign folders and treats an oversized state as damage") {
+    test_support::TempDir dir("chat-foreign");
+    const std::string     folder = dir.file("apssh.chat");
+    {
+        auto store = openStore(folder);
+        addConversation(*store);
+        appendCommit(*store, message(kA, kStreamA, 1, 1));
+    }
+    // Cizi slozky (i 32 hex bez konverzace ve stavu, napr. zbytek po smazani) zdravou slozku neodlozi.
+    fs::create_directories(fs::path(folder) / "zaloha");
+    fs::create_directories(fs::path(folder) / std::string(32, 'e'));
+    {
+        auto store = openStore(folder, false);
+        CHECK_FALSE(store->report().quarantined);
+        CHECK(store->have(kC, kA, kStreamA) == 1);
+    }
+    // Stav nad mez: poskozeni (odlozit stranou), ne trvala chyba Io.
+    fs::resize_file(fs::path(folder) / "state", (64ull << 20) + 1);
+    auto store = openStore(folder, false);
+    CHECK(store->report().quarantined);
+    CHECK(store->report().part == "state");
+}
+
+#if !defined(_WIN32)
+TEST_CASE("chat store folders are private") {
+    test_support::TempDir dir("chat-private");
+    const std::string     folder = dir.file("apssh.chat");
+    auto                  store = openStore(folder);
+    addConversation(*store);
+    appendCommit(*store, message(kA, kStreamA, 1, 1));
+    const auto others = fs::perms::group_all | fs::perms::others_all;
+    CHECK((fs::status(folder).permissions() & others) == fs::perms::none);
+    CHECK((fs::status(fs::path(segmentPath(folder, 1)).parent_path()).permissions() & others) == fs::perms::none);
+}
+#endif
 
 TEST_CASE("chat store remembers what peers have and the read mark") {
     test_support::TempDir dir("chat-peers");
@@ -347,6 +440,7 @@ TEST_CASE("chat store remembers what peers have and the read mark") {
         auto store = openStore(folder);
         addConversation(*store);
         appendCommit(*store, message(kB, kStreamB, 1, 1));
+        for (uint64_t seq = 1; seq <= 4; ++seq) appendCommit(*store, message(kA, kStreamA, seq, 1));
         REQUIRE(store->markRead(kC).ok());
         store->setPeerHave(kB, kC, kA, kStreamA, 4);
         store->setPeerHave(kB, kC, kA, kStreamA, 2);   // jen roste

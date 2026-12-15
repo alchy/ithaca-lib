@@ -134,7 +134,10 @@ Json eventJson(const device::Event& event) {
             [](const device::IncomingSession& incoming) { return incomingJson(incoming); },
             [](const device::OperationFailed& failed) {
                 Json value{{"operation", failed.operation}, {"error", failed.error}, {"retry_after", failed.retry_after}};
-                if (failed.operation == "connect") value["target_device_id"] = hexOf(failed.target_device_id);
+                if (failed.operation == "connect") {
+                    value["target_device_id"] = hexOf(failed.target_device_id);
+                    value["application"] = failed.application;
+                }
                 return value;
             },
             [](const device::StorageFailed& failed) { return Json{{"what", failed.what}, {"detail", failed.detail}}; },
@@ -242,7 +245,19 @@ int32_t apssh_device_open(const uint8_t* options_json, size_t options_size, apss
     });
 }
 
-void apssh_device_free(apssh_device* device) { delete device; }
+void apssh_device_free(apssh_device* device) {
+    if (device == nullptr) return;
+    {
+        // Chaty nad zarizenim zavrit drive, nez zanikne: jejich vlakna a volani na nej pak nesahnou.
+        const std::lock_guard<std::mutex> lock(device->link->mutex);
+        device->link->alive = false;
+        for (apssh_chat* chat : device->link->chats) {
+            if (chat->service != nullptr) chat->service->close();
+        }
+        device->link->chats.clear();
+    }
+    delete device;
+}
 
 int32_t apssh_device_status(const apssh_device* device, apssh_buffer* out_json) {
     c_api::resetBuffer(out_json);

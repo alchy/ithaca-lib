@@ -42,12 +42,14 @@ struct PeerLimits {
     uint64_t typing_send_every_ms = 3000;
     uint64_t typing_local_idle_ms = 5000;
     uint64_t typing_expire_ms = 6000;
+    size_t   max_sync_entries = 8192;   // polozek have v sync jedne konverzace za relaci (vic = bye invalid have_order)
 };
 
 struct PeerOpened   { uint16_t protocol_version = 0; };
 struct PeerStored   { StoredMessage message; };   // nova zprava trvale zapsana
 struct PeerAcked    { ConversationId conversation_id{}; DeviceId origin_device_id{}; StreamId stream{}; uint64_t have = 0; };   // peerHave vzrostl
-struct PeerBehind   { ConversationId conversation_id{}; };   // protejsek ma z meho proudu vic nez ja
+// Protejsek tvrdi, ze ma z meho aktualniho proudu vic nez ja (sync), nebo mi do nej posila zpravy.
+struct PeerBehind   { ConversationId conversation_id{}; };
 struct PeerPresence { PresenceFrame presence; };
 struct PeerTyping   { ConversationId conversation_id{}; bool active = false; };
 struct PeerRefused  { Refusal refusal = Refusal::Field; };   // pred PeerClosed
@@ -60,6 +62,7 @@ public:
     enum class State : uint8_t { AwaitHello, Open, Closing, Closed };
     struct Counters {
         uint64_t frames_sent = 0, frames_received = 0, messages_sent = 0, messages_received = 0, messages_ignored = 0;
+        uint64_t streams_refused = 0;   // proudy, ktere protejsek v teto relaci odmitl (ack s have < received)
     };
 
     // Do vystupu zaradi hello (nebo bye disabled). `store` musi automat prezit.

@@ -124,7 +124,7 @@ flowchart LR
     n_apssh_chat -->|1| n_apssh_secure
     n_apssh_chat -->|1| n_core
     n_apssh_chat -->|5| n_crypto
-    n_apssh_chat -->|3| n_io
+    n_apssh_chat -->|4| n_io
     n_apssh_chat -->|2| n_util
     n_apssh_chat_tests -->|4| n_apssh_chat
     n_apssh_codec -->|2| n_core

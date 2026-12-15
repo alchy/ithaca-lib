@@ -18,6 +18,9 @@ namespace ithaca::apssh::control {
 
 namespace {
 
+// Zarizeni s roli client prijima jen relace techto aplikaci (stejne jako relay: docs/protocols/apssh-messages.md).
+bool clientRoleAccepts(const std::string& application) { return application == "chat" || application == "direct"; }
+
 using events::EventId;
 using events::Field;
 using detail::byeCloseReason;
@@ -576,8 +579,8 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
             refusal = "self";
         } else if (findDevice(keeper_->list(), session->from_device_id) == nullptr) {
             refusal = "unknown_device";
-        } else if (config_.device_info.role == DeviceRole::Client) {
-            refusal = "role_client";
+        } else if (config_.device_info.role == DeviceRole::Client && !clientRoleAccepts(session->application)) {
+            refusal = "role_client";   // stejne pravidlo jako relay: klient prijima jen chat a pomocnika prime cesty
         }
         if (refusal != nullptr) {
             log(EventId::IncomingSessionRefused,

@@ -393,6 +393,18 @@ TEST_CASE("apssh_control client: incoming_session is checked against the held li
         relay.pump();
         CHECK(mac.last<IncomingSessionReceived>() == nullptr);
         CHECK(s.logged("mac", "\"reason\":\"role_client\""));
+        // Vyjimka schvalena uzivatelem: chat a pomocnik prime cesty projdou na relay i v zarizeni.
+        for (const char* application : {"chat", "direct"}) {
+            CAPTURE(application);
+            incoming.application = application;
+            REQUIRE(mac.server->notify(incoming).ok());
+            relay.pump();
+            REQUIRE(mac.last<IncomingSessionReceived>() != nullptr);
+            CHECK(mac.last<IncomingSessionReceived>()->application == application);
+        }
+        REQUIRE(pc.client->connect(mac.peer->device_id, "chat", relay.now_ms).ok());
+        relay.pump();
+        CHECK(mac.last<IncomingSessionReceived>()->application == "chat");
     }
 }
 

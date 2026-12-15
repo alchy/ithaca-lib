@@ -139,6 +139,7 @@ struct OperationFailed {
     std::string       error;
     uint32_t          retry_after = 0;
     control::DeviceId target_device_id{};   // cil odmitnuteho `connect`; u ostatnich operaci nuly
+    std::string       application;          // aplikace odmitnuteho `connect` (z connectTo); jinak ""
 };
 // Zmenu se nepodarilo zapsat do profilu nebo ji profil odmitl (napr. rozdvojeny seznam).
 struct StorageFailed {

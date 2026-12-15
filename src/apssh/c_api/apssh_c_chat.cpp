@@ -250,6 +250,7 @@ Result<std::optional<device::Event>> deviceEventFromJson(const Json& value) {
         failed.operation = text("operation");
         failed.error = text("error");
         if (value.contains("target_device_id")) (void)bytes("target_device_id", failed.target_device_id.data(), failed.target_device_id.size());
+        failed.application = text("application");
         return std::optional<device::Event>(failed);
     }
     if (name == "connected") return std::optional<device::Event>(device::Connected{value.value("registered", false)});
@@ -295,13 +296,26 @@ int32_t apssh_chat_open(apssh_device* device, const uint8_t* options_json, size_
         if (!opened.ok()) return opened.error();
         auto handle = std::make_unique<apssh_chat>();
         handle->service = opened.take();
+        handle->link = device->link;
+        {
+            const std::lock_guard<std::mutex> lock(handle->link->mutex);
+            handle->link->chats.insert(handle.get());
+        }
         *out_chat = handle.release();
         return okStatus();
     });
 }
 
 void apssh_chat_free(apssh_chat* chat) {
+    if (chat == nullptr) return;
     try {
+        if (chat->link != nullptr) {
+            // Pod zamkem vazby: apssh_device_free mezitim zarizeni neuvolni. Destruktor sluzby pocka na
+            // volani z jinych vlaken (napr. apssh_chat_wait_events).
+            const std::lock_guard<std::mutex> lock(chat->link->mutex);
+            chat->link->chats.erase(chat);
+            chat->service.reset();
+        }
         delete chat;
     } catch (...) {
     }
@@ -458,6 +472,14 @@ int32_t apssh_chat_mark_read(apssh_chat* chat, const uint8_t* conversation_id, s
         const Result<chat::ConversationId> id = conversationArg(conversation_id, size);
         if (!id.ok()) return id.error();
         return service.markRead(id.value());
+    });
+}
+
+int32_t apssh_chat_delete_conversation(apssh_chat* chat, const uint8_t* conversation_id, size_t size) {
+    return onChat(chat, [&](chat::ChatService& service) -> Status {
+        const Result<chat::ConversationId> id = conversationArg(conversation_id, size);
+        if (!id.ok()) return id.error();
+        return service.deleteConversation(id.value());
     });
 }
 
