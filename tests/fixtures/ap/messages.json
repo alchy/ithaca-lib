@@ -1,5 +1,5 @@
 {
-  "description": "Priklad kazde ridici zpravy v deterministickem CBOR, overeny proti docs/protocols/apssh-messages.cddl; priklady ramcu L2, verejneho API (JSON) a zprav, ktere schema musi odmitnout.",
+  "description": "Priklad kazde ridici zpravy v deterministickem CBOR, overeny proti docs/protocols/ap-messages.cddl; priklady ramcu L2, verejneho API (JSON) a zprav, ktere schema musi odmitnout.",
   "fields": {
     "rule": "pravidlo CDDL, proti kteremu se priklad overuje (a vzdy i proti pravidlu message)",
     "direction": "kdo zpravu posila",

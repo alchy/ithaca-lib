@@ -1,4 +1,4 @@
-// @component apssh_control
+// @component ap_control
 // @purpose   Spolecne typy automatu ridiciho spojeni: duvod konce spojeni, casove meze a zaznam zpravy pro testy.
 // @depends   -
 // @thread    any
@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace ithaca::apssh::control {
+namespace ithaca::ap::control {
 
 // Proc ridici spojeni skoncilo (vycet close_reason katalogu logu).
 enum class CloseReason : uint8_t {
@@ -34,7 +34,7 @@ enum class CloseReason : uint8_t {
 // Vlakno: libovolne, RT-SAFE.
 const char* closeReasonName(CloseReason reason) noexcept;
 
-// Casove meze ridiciho spojeni (apssh-messages.md, uvod). Testy je smi zkratit.
+// Casove meze ridiciho spojeni (ap-messages.md, uvod). Testy je smi zkratit.
 struct ControlTiming {
     uint64_t ping_interval_ms = 25000;                    // `ping` kazdych 25 s
     uint64_t keepalive_timeout_ms = 60000;                // 60 s bez prijate zpravy = spojeni je mrtve
@@ -49,4 +49,4 @@ struct WireMessage {
     std::vector<uint8_t> plaintext;          // deterministicke CBOR zpravy
 };
 
-}  // namespace ithaca::apssh::control
+}  // namespace ithaca::ap::control

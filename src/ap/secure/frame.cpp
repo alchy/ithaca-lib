@@ -1,12 +1,12 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Implementace ramcu obalu: skladani z proudu, meze delky a vymena klice smeru.
 // @depends   -
 // @thread    any
-#include <ithaca/apssh/secure/frame.h>
+#include <ithaca/ap/secure/frame.h>
 
 #include <utility>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 Result<std::vector<uint8_t>> encodeFrame(ByteView noise_message) {
     if (noise_message.size() > kFrameMessageMax) {
@@ -95,4 +95,4 @@ Status FrameCipher::openClosing(ByteView noise_message) {
     return afterFrame();
 }
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

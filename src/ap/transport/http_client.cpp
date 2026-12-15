@@ -1,8 +1,8 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Implementace GET pres TLS: zadost, hlavicka odpovedi, telo podle Content-Length, po castech nebo do konce spojeni.
 // @depends   -
 // @thread    any
-#include <ithaca/apssh/transport/http_client.h>
+#include <ithaca/ap/transport/http_client.h>
 
 #include "secure_socket.h"
 
@@ -10,7 +10,7 @@
 #include <array>
 #include <optional>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 namespace {
 
@@ -152,4 +152,4 @@ Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_an
     return response;
 }
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

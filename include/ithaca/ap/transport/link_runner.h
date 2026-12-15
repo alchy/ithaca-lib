@@ -1,9 +1,9 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   LinkRunner: vlakno jednoho spojeni - otevira linku, preleva bajty mezi ni a automatem bez I/O, vola casovace, opakuje pokusy s rostouci prodlevou.
 // @depends   core
 // @thread    any
 //
-// Jedine misto pod L6, kde protokol apssh vytvari vlakno (docs/apssh/design.md, A1 bod 3: sit a
+// Jedine misto pod L6, kde protokol ap vytvari vlakno (docs/ap/design.md, A1 bod 3: sit a
 // vlakna jen L1 a L6). Automaty nad nim (ControlClient, DeviceSession) zustavaji bez I/O: runner
 // je obsluhuje pres rozhrani LinkHandler - vsechna jeho volani prichazeji z vlakna runneru, takze
 // automat nepotrebuje zamky. Aplikace do vlakna posila ulohy (post) a vysledky cte z front, ktere
@@ -22,7 +22,7 @@
 //           jinak retryScheduled a cekani: 1, 2, 4 ... nejvys 30 s, s nahodnou odchylkou
 #pragma once
 
-#include <ithaca/apssh/transport/link.h>
+#include <ithaca/ap/transport/link.h>
 #include <ithaca/core/result.h>
 
 #include <atomic>
@@ -34,12 +34,12 @@
 #include <thread>
 #include <vector>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 // Milisekundy od 1. 1. 1970 UTC z hodin systemu - cas, ktery runner predava automatum.
 uint64_t systemNowMs() noexcept;
 
-// Opakovani pokusu o spojeni (docs/apssh/design.md, A3: 1 -> 2 -> 4 ... nejvys 30 s).
+// Opakovani pokusu o spojeni (docs/ap/design.md, A3: 1 -> 2 -> 4 ... nejvys 30 s).
 struct ReconnectPolicy {
     bool   enabled = false;        // false = jediny pokus, po konci linky runner skonci
     int    first_delay_ms = 1000;
@@ -130,4 +130,4 @@ private:
     Link*           link_ = nullptr;
 };
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

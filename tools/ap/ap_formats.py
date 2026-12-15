@@ -1,7 +1,7 @@
-"""Formaty vrstev L2 a L4 protokolu apssh pro referencni generator vektoru.
+"""Formaty vrstev L2 a L4 protokolu ap pro referencni generator vektoru.
 
 @component tools
-@purpose Otisky, podpisy s kontextem, obaleni tajemstvi, seznam zarizeni a zprava logu podle docs/protocols/apssh-*.md.
+@purpose Otisky, podpisy s kontextem, obaleni tajemstvi, seznam zarizeni a zprava logu podle docs/protocols/ap-*.md.
 @depends -
 """
 
@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-import apssh_cbor
+import ap_cbor
 
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
@@ -126,16 +126,16 @@ def frame(ciphertext):
 
 
 def auth_frame(signing_key, signature, protocol_versions):
-    return apssh_cbor.encode({
+    return ap_cbor.encode({
         "signing_key": signing_key, "signature": signature, "protocol_versions": protocol_versions})
 
 
 def verify_auth_frame(plaintext, context, peer_role, handshake_hash, own_signing_key,
                       own_protocol_versions, expected_peer_device_id=None):
-    """Kontroly overovaciho ramce v poradi z apssh-protocol.md. Vraci (verdikt, device_id protejsku)."""
+    """Kontroly overovaciho ramce v poradi z ap-protocol.md. Vraci (verdikt, device_id protejsku)."""
     try:
-        value = apssh_cbor.decode(plaintext)
-    except apssh_cbor.CborError:
+        value = ap_cbor.decode(plaintext)
+    except ap_cbor.CborError:
         return "auth_frame_invalid", None
     if not isinstance(value, dict) or set(value) != {"signing_key", "signature", "protocol_versions"}:
         return "auth_frame_invalid", None
@@ -225,7 +225,7 @@ def device_entry(name, device_class, signing_private, key_agreement_private, add
 
 
 def list_bytes(version, previous_list_hash, user_id, realm, issued_at, devices):
-    return apssh_cbor.encode({
+    return ap_cbor.encode({
         "version": version, "previous_list_hash": previous_list_hash, "user_id": user_id,
         "realm": realm, "issued_at": issued_at,
         "devices": sorted(devices, key=lambda device: device["device_id"]),
@@ -238,7 +238,7 @@ def list_signature_input(encoded_list):
 
 def signed_list(encoded_list, user_private):
     """Obal [list_bytes, signature]."""
-    return apssh_cbor.encode([encoded_list, ecdsa_sign(user_private, list_signature_input(encoded_list))])
+    return ap_cbor.encode([encoded_list, ecdsa_sign(user_private, list_signature_input(encoded_list))])
 
 
 def _is_uint(value, maximum=(1 << 64) - 1):
@@ -264,8 +264,8 @@ def _valid_realm(value):
 def parse_list(encoded_list):
     """Prisne dekoduje a zkontroluje list_bytes; vraci mapu, nebo None (verdikt invalid)."""
     try:
-        value = apssh_cbor.decode(encoded_list)
-    except apssh_cbor.CborError:
+        value = ap_cbor.decode(encoded_list)
+    except ap_cbor.CborError:
         return None
     if not isinstance(value, dict) or set(value) != LIST_KEYS:
         return None
@@ -309,13 +309,13 @@ def parse_list(encoded_list):
 
 
 def accept_list(envelope, user_public_key, user_id, realm, current_list_bytes):
-    """Pravidla prijeti seznamu (apssh-registry.md). Vraci verdikt.
+    """Pravidla prijeti seznamu (ap-registry.md). Vraci verdikt.
 
     accepted | unchanged | invalid | bad_signature | wrong_account | older | fork | broken_chain
     """
     try:
-        value = apssh_cbor.decode(envelope)
-    except apssh_cbor.CborError:
+        value = ap_cbor.decode(envelope)
+    except ap_cbor.CborError:
         return "invalid"
     if not isinstance(value, list) or len(value) != 2:
         return "invalid"
@@ -331,7 +331,7 @@ def accept_list(envelope, user_public_key, user_id, realm, current_list_bytes):
         return "wrong_account"
     if current_list_bytes is None:
         return "accepted"
-    current = apssh_cbor.decode(current_list_bytes)
+    current = ap_cbor.decode(current_list_bytes)
     if new["version"] < current["version"]:
         return "older"
     if new["version"] == current["version"]:

@@ -1,10 +1,10 @@
-// @component apssh_c
+// @component ap_c
 // @purpose   Implementace prevodu hodnot ridiciho spojeni mezi typy C++ a JSON pro C API.
-// @depends   apssh_codec
+// @depends   ap_codec
 // @thread    any
 #include "json_values.h"
 
-#include <ithaca/apssh/codec/text.h>
+#include <ithaca/ap/codec/text.h>
 
 #include <algorithm>
 #include <cstring>
@@ -12,7 +12,7 @@
 #include <string>
 #include <utility>
 
-namespace ithaca::apssh::c_api {
+namespace ithaca::ap::c_api {
 
 using namespace control;
 
@@ -666,4 +666,4 @@ Result<SessionRequest> sessionRequestFromJson(const Json& value) {
     return request;
 }
 
-}  // namespace ithaca::apssh::c_api
+}  // namespace ithaca::ap::c_api

@@ -1,4 +1,4 @@
-"""Noise NN a NK pro referencni generator vektoru apssh.
+"""Noise NN a NK pro referencni generator vektoru ap.
 
 @component tools
 @purpose Noise rev. 34 (NN, NK; 25519, ChaChaPoly, SHA256) psany primo podle specifikace, jen pro vektory.

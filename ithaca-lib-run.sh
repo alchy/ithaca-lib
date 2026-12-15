@@ -13,7 +13,7 @@
 #   clean          smaze slozku sestaveni a vse prelozi a otestuje znovu
 #   help           tato napoveda
 #
-# Volby CMake (napr. -DITHACA_LIB_WITH_APSSH=ON) se predaji konfiguraci. Bez nich plati vychozi
+# Volby CMake (napr. -DITHACA_LIB_WITH_AP=ON) se predaji konfiguraci. Bez nich plati vychozi
 # sestaveni podle systemu:
 #   macOS   vse zapnute (okno, zvuk, MIDI, 3D) - vychozi hodnoty CMake
 #   Linux   bez okna, zvuku, MIDI a 3D (server bez grafiky); zapnout lze volbou, napr.

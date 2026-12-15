@@ -51,7 +51,7 @@ NTLM). Jiný kód → selhání „proxy“ s číslem. Vše v mezi `open_timeou
 | Schéma | Kde | Odkud údaje |
 |---|---|---|
 | `Negotiate`, `NTLM` | Windows (SSPI) | přihlášený uživatel Windows, SPN `HTTP/<proxy>`, bez delegování |
-| `Basic` | všude | **jen s výslovným `proxy=http://uživatel@host:port`**; heslo z `APSSH_PROXY_PASSWORD` (po přečtení se z prostředí smaže) nebo dotazem v terminálu |
+| `Basic` | všude | **jen s výslovným `proxy=http://uživatel@host:port`**; heslo z `AP_PROXY_PASSWORD` (po přečtení se z prostředí smaže) nebo dotazem v terminálu |
 | `Digest` | – | není v rozsahu |
 
 - Účet Windows dostane jen proxy z výslovného nastavení, z ruční proxy systému nebo ze skriptu
@@ -72,7 +72,7 @@ Přímá cesta UDP (M1c) za proxy nevzniká; zůstává relay.
 ## Jak je to postaveno
 
 1. `net`: `system_proxy.h` – výběr proxy pro `host:port` (proměnné, WinHTTP).
-2. `apssh_transport`: `CONNECT`, ověření (SSPI ve zvláštním souboru jen pro Windows), volby
+2. `ap_transport`: `CONNECT`, ověření (SSPI ve zvláštním souboru jen pro Windows), volby
    v `TransportOptions`, `ConnectFailure::Proxy`.
 3. Nastavení v profilu a v programu (`--proxy`, stránka Nastavení).
 4. Testy: zkušební proxy v C++ (bez ověření, Basic, špatné heslo, `407` s tělem a zavřením, víc výzev,

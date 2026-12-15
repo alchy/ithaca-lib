@@ -1,18 +1,18 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Port Link: spolehliva trubka binarnich zprav k protejsku (posli, pockej na udalost, zavri s kodem) a typy jejich udalosti.
 // @depends   core
 // @thread    any
 //
-// L1 protokolu apssh (docs/apssh/design.md, A3). Link nic nevi o identite ani obsahu; nese
+// L1 protokolu ap (docs/ap/design.md, A3). Link nic nevi o identite ani obsahu; nese
 // binarni zpravy tam i zpet a rekne, proc skoncil. Adaptery:
 //   WebSocket pres TLS   websocket_link.h (provoz: relay na portu 443)
 //   trubka v pameti      memory_link.h (testy celeho spojeni v procesu)
-//   WebSocket pres proxy prijde v M1b (spike S7) - dalsi adapter tehoz portu, viz docs/api/apssh_transport.md
+//   WebSocket pres proxy prijde v M1b (spike S7) - dalsi adapter tehoz portu, viz docs/api/ap_transport.md
 //
 // Model vlaken: Link patri JEDNOMU vlaknu, ktere na nem ceka v poll(); nema vlastni vlakno ani
 // zpetna volani. Jedina metoda pro cizi vlakna je wake() - prerusi poll(), aby vlakno spojeni
 // obslouzilo prikaz aplikace. Vlakno spojeni dava LinkRunner (link_runner.h).
-// Hranice zprav protokol apssh nepouziva (nese proud bajtu), krome prvni zpravy datove nohy.
+// Hranice zprav protokol ap nepouziva (nese proud bajtu), krome prvni zpravy datove nohy.
 #pragma once
 
 #include <ithaca/core/result.h>
@@ -29,7 +29,7 @@ namespace ithaca::net {
 class Waker;
 }
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 using ByteView = std::span<const uint8_t>;
 
@@ -57,7 +57,7 @@ enum class LinkCloseCause : uint8_t {
 // "local", "peer", "network", "protocol". RT-SAFE.
 const char* linkCloseCauseName(LinkCloseCause cause) noexcept;
 
-// Kody zavreni WebSocketu, ktere protokol apssh pouziva (RFC 6455, 7.4; 4xxx = relay).
+// Kody zavreni WebSocketu, ktere protokol ap pouziva (RFC 6455, 7.4; 4xxx = relay).
 inline constexpr uint16_t kCloseNormal = 1000;
 inline constexpr uint16_t kCloseProtocolError = 1002;
 inline constexpr uint16_t kCloseUnsupportedData = 1003;
@@ -119,4 +119,4 @@ struct LinkOpenResult {
 // kazdy pokus znovu.
 using LinkOpener = std::function<LinkOpenResult(net::Waker* cancel)>;
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

@@ -1,4 +1,4 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Jedno ověření u proxy uctem prihlaseneho uzivatele (Negotiate, NTLM) po kolech.
 // @depends   core
 // @thread    any
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 class ProxyAuth {
 public:
@@ -26,4 +26,4 @@ public:
 // `scheme`: "Negotiate" nebo "NTLM". nullptr = system to neumi nebo ucet nema udaje.
 std::unique_ptr<ProxyAuth> createSystemProxyAuth(const std::string& scheme, const std::string& proxy_host);
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

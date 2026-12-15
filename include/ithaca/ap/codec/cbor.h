@@ -1,5 +1,5 @@
-// @component apssh_codec
-// @purpose   Deterministicke CBOR protokolu apssh (RFC 8949, 4.2.1): hodnota, koder a prisny dekoder.
+// @component ap_codec
+// @purpose   Deterministicke CBOR protokolu ap (RFC 8949, 4.2.1): hodnota, koder a prisny dekoder.
 // @depends   core
 // @thread    any
 //
@@ -15,7 +15,7 @@
 //
 // Proc vlastni kodek a ne nlohmann/json (io/json_file.h): jeho dekoder CBOR prijme i nekanonicke
 // tvary, neurcite delky, tagy a opakovane klice a neda se zprisnit; koder neradi klice podle
-// zakodovanych bajtu. Protokol prisnost potrebuje kvuli podpisum (docs/protocols/apssh-protocol.md).
+// zakodovanych bajtu. Protokol prisnost potrebuje kvuli podpisum (docs/protocols/ap-protocol.md).
 //
 // Vlakno: libovolne mimo RT (alokace). Bez I/O.
 #pragma once
@@ -30,7 +30,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ithaca::apssh::codec {
+namespace ithaca::ap::codec {
 
 // Pohled na bajty jen pro cteni. Stejny typ jako crypto::ByteView.
 using ByteView = std::span<const uint8_t>;
@@ -105,4 +105,4 @@ std::vector<uint8_t> encodeCbor(const CborValue& value);
 // Prisne dekoduje prave jednu polozku. Chyba: Format (viz uvod souboru).
 Result<CborValue> decodeCbor(ByteView data);
 
-}  // namespace ithaca::apssh::codec
+}  // namespace ithaca::ap::codec

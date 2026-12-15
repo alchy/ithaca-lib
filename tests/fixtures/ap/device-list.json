@@ -1,5 +1,5 @@
 {
-  "description": "Seznam zarizeni: deterministicke CBOR, podpis uzivatelskym klicem (ECDSA P-256, RFC 6979) nad \"apssh-list/1\" || list_bytes, retez previous_list_hash a pravidla prijeti. apssh-registry.md.",
+  "description": "Seznam zarizeni: deterministicke CBOR, podpis uzivatelskym klicem (ECDSA P-256, RFC 6979) nad \"apssh-list/1\" || list_bytes, retez previous_list_hash a pravidla prijeti. ap-registry.md.",
   "fields": {
     "user_private_scalar": "soukromy uzivatelsky klic (jen pro test)",
     "list": "obsah seznamu citelne (bajty jako hex); zavazne jsou list_bytes",

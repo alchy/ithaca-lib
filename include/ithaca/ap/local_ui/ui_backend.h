@@ -1,4 +1,4 @@
-// @component apssh_local_web
+// @component ap_local_web
 // @purpose   Rozhrani sluzby za webovym rozhranim (LocalUi): snimek stavu jako JSON, akce a odber zmen - plni ho aplikace nad knihovnou.
 // @depends   -
 // @thread    any
@@ -12,7 +12,7 @@
 #include <string>
 #include <string_view>
 
-namespace ithaca::apssh::local_ui {
+namespace ithaca::ap::local_ui {
 
 class UiBackend {
 public:
@@ -33,4 +33,4 @@ public:
 // Telo chybove odpovedi {"error": kod, "text": anglicky text}.
 std::string errorBody(std::string_view code, std::string_view text);
 
-}  // namespace ithaca::apssh::local_ui
+}  // namespace ithaca::ap::local_ui

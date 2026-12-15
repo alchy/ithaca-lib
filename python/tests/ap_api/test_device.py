@@ -1,8 +1,8 @@
-"""Fasada apssh.Device: cely prubeh dvou zarizeni nad skutecnou siti.
+"""Fasada ap.Device: cely prubeh dvou zarizeni nad skutecnou siti.
 
-@component apssh-python-tests
+@component ap-python-tests
 @purpose Test fasady Device proti malemu relay na 127.0.0.1: dva profily na disku, registrace, pridani zarizeni se schvalenim, novy start ze stavu na disku, relace s 1 MiB obema smery, prejmenovani, odvolani, zamek profilu a zmena klice sluzby.
-@depends apssh-python
+@depends ap-python
 
 Protistrana: device_relay.DeviceRelay (automat relay knihovny + uloziste v pameti) za testovacim
 serverem TLS + WebSocket. Profily jsou docasne slozky; kody z telefonu jsou pevne hodnoty relay
@@ -17,7 +17,7 @@ import threading
 import time
 import unittest
 
-import apssh
+from ithaca import ap
 import device_relay
 from device_relay import DEVICE_ADD_TOTP, REGISTRATION_TOTP, TEST_ROOT_FILE, tls_test_server
 
@@ -25,12 +25,12 @@ RELAY, ADDRESS = device_relay.start()
 TRANSPORT = {"test_root": TEST_ROOT_FILE.read_bytes(), "connect_timeout_ms": 5000, "open_timeout_ms": 8000}
 RECONNECT = {"first_delay_ms": 100, "max_delay_ms": 400}
 EMAIL = "tomas@firma.cz"
-APPLICATION = "apsshtest"
+APPLICATION = "aptest"
 LIMIT = 30.0   # mez jednoho cekani na udalost (bezne desitky milisekund)
 
 
-def open_device(profile: str, name: str | None = None, **options) -> apssh.Device:
-    device = apssh.Device(profile, transport=TRANSPORT, reconnect=RECONNECT, **options)
+def open_device(profile: str, name: str | None = None, **options) -> ap.Device:
+    device = ap.Device(profile, transport=TRANSPORT, reconnect=RECONNECT, **options)
     if name is not None:
         device.set_setting("name", name)
         device.set_setting("relay", ADDRESS)
@@ -92,7 +92,7 @@ def register(device, watch: Watch) -> None:
 
 class DeviceFlow(unittest.TestCase):
     def setUp(self):
-        self.folder = tempfile.TemporaryDirectory(prefix="apssh-device-", ignore_cleanup_errors=True)
+        self.folder = tempfile.TemporaryDirectory(prefix="ap-device-", ignore_cleanup_errors=True)
         self.addCleanup(self.folder.cleanup)
         self.opened = []
 
@@ -104,7 +104,7 @@ class DeviceFlow(unittest.TestCase):
     def profile(self, name: str) -> str:
         return os.path.join(self.folder.name, name)
 
-    def device(self, profile: str, name: str | None = None, **options) -> apssh.Device:
+    def device(self, profile: str, name: str | None = None, **options) -> ap.Device:
         device = open_device(self.profile(profile), name, **options)
         self.opened.append(device)
         return device
@@ -197,7 +197,7 @@ class DeviceFlow(unittest.TestCase):
         # Odmitnuty `connect` (cil je offline): udalost nese cil.
         pc.disconnect()
         wait_until(lambda: not any(record.online for record in mac.devices() if not record.this_device), "pc is offline")
-        with self.assertRaises(apssh.ApsshError):
+        with self.assertRaises(ap.ApError):
             mac.connect_to(pc_id, APPLICATION, 5000)
         failed = mac_seen.wait("operation_failed")
         self.assertEqual((failed.operation, failed.error, failed.target_device_id, failed.application), ("connect", "peer_offline", pc_id, APPLICATION))
@@ -262,11 +262,11 @@ class DeviceFlow(unittest.TestCase):
         wait_until(lambda: "Mac-novy" in [record.name for record in mac.devices()], "the renamed device in the other list")
         self.assertEqual(mac.status().settings.name, "Mac-novy")     # vlastni jmeno jde za seznamem
         self.assertEqual(pc.status().device_list_version, 3)
-        with self.assertRaises(apssh.ApsshError):
+        with self.assertRaises(ap.ApError):
             pc.rename(mac_id, "PC-pracovna")                          # jmeno uz nese jine zarizeni
 
         # --- odvolani ---
-        with self.assertRaises(apssh.ApsshError):
+        with self.assertRaises(ap.ApError):
             pc.revoke(pc_id)                                          # samo sebe odvolat nejde
         wait_until(lambda: pc.status().connected, "pc is connected after the rename")
         pc.revoke(mac_id)
@@ -275,7 +275,7 @@ class DeviceFlow(unittest.TestCase):
         wait_until(lambda: [record.name for record in pc.devices()] == ["PC-pracovna"], "the revoked device left the list")
         self.assertEqual(pc.status().device_list_version, 4)
         self.assertGreaterEqual(RELAY.revoked, 1)
-        with self.assertRaises(apssh.ApsshError):
+        with self.assertRaises(ap.ApError):
             mac.connect_to(pc_id, APPLICATION, 5000)
         # Ani po novem startu: profil si ztratu uctu pamatuje a relay zarizeni nezna.
         self.close(mac)
@@ -284,10 +284,10 @@ class DeviceFlow(unittest.TestCase):
         mac.connect()
         mac.wait_connected(20000)
         self.assertFalse(Watch(mac).wait("connected").registered)
-        with self.assertRaises(apssh.ApsshError):
+        with self.assertRaises(ap.ApError):
             mac.connect_to(pc_id, APPLICATION, 5000)
         # Uklid profilu: bez uctu muze zarizeni znovu zadat o pridani.
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             mac.reset_account()                                       # jen bez spojeni
         mac.disconnect()
         mac.reset_account()
@@ -328,11 +328,11 @@ class DeviceFlow(unittest.TestCase):
 
     def test_profile_lock_and_missing_profile(self):
         first = self.device("pc", "PC-pracovna")
-        with self.assertRaises(apssh.ApsshError) as raised:
-            apssh.Device(self.profile("pc"))
+        with self.assertRaises(ap.ApError) as raised:
+            ap.Device(self.profile("pc"))
         self.assertEqual(raised.exception.name, "Busy")
-        with self.assertRaises(apssh.ApsshError) as raised:
-            apssh.Device(self.profile("missing"), create=False)
+        with self.assertRaises(ap.ApError) as raised:
+            ap.Device(self.profile("missing"), create=False)
         self.assertEqual(raised.exception.name, "NotFound")
         self.close(first)
         self.device("pc")
@@ -347,7 +347,7 @@ class DeviceFlow(unittest.TestCase):
         original = tls_test_server.SERVICE_KEY
         tls_test_server.SERVICE_KEY = bytes(reversed(original))
         try:
-            with self.assertRaises(apssh.VerificationFailedError) as raised:
+            with self.assertRaises(ap.VerificationFailedError) as raised:
                 device.connect()
             self.assertIn("service key", raised.exception.message)
             self.assertFalse(device.status().started)
@@ -359,14 +359,14 @@ class DeviceFlow(unittest.TestCase):
 
     def test_settings_and_operations_without_connection(self):
         device = self.device("pc")
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             device.connect()                       # relay neni nastaven
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             device.set_setting("role", "admin")
         device.set_setting("role", "server")
         device.set_setting("log.level", "debug")
         self.assertEqual(device.status().settings.role, "server")
-        with self.assertRaises(apssh.ApsshError):
+        with self.assertRaises(ap.ApError):
             device.register_account(EMAIL)
         self.assertEqual(device.wait_events(0), [])
         self.assertEqual(device.devices(), [])

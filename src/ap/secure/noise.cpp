@@ -1,8 +1,8 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Implementace Noise NN a NK (25519, ChaChaPoly, SHA256) nad komponentou crypto.
 // @depends   crypto
 // @thread    any
-#include <ithaca/apssh/secure/noise.h>
+#include <ithaca/ap/secure/noise.h>
 
 #include <ithaca/crypto/aead.h>
 #include <ithaca/crypto/hash.h>
@@ -13,7 +13,7 @@
 #include <string_view>
 #include <utility>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 namespace {
 
@@ -247,4 +247,4 @@ Result<NoiseTransport> NoiseHandshake::split() {
     return transport;
 }
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

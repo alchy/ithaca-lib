@@ -1,16 +1,16 @@
 """Toky ridiciho spojeni pres API Pythonu.
 
-@component apssh-python-tests
-@purpose Test vsech jedenacti toku z control-flows.json (registrace, pridani zarizeni, spojeni, vypadek): apssh.core.ControlClient proti apssh.server.ControlServer v pameti, bajty zprav a log proti vektoru.
-@depends apssh-python
+@component ap-python-tests
+@purpose Test vsech jedenacti toku z control-flows.json (registrace, pridani zarizeni, spojeni, vypadek): ap.core.ControlClient proti ap.server.ControlServer v pameti, bajty zprav a log proti vektoru.
+@depends ap-python
 """
 from __future__ import annotations
 
 import unittest
 
-import apssh
-import apssh.core as core
-import apssh.server as server
+from ithaca import ap
+import ithaca.ap.core as core
+import ithaca.ap.server as server
 from flow_relay import TestRelay, expected_flow, load_fixture
 
 
@@ -74,7 +74,7 @@ class FlowTests(unittest.TestCase):
         pc = self.start_registration()
         relay.expire_registration(pc)
         self.assertIsNotNone(pc.last("registration_expired"))
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             pc.client.confirm_registration(self.world["registration_totp"], relay.now_ms)
         self.check_flow("registration_expired")
 
@@ -123,7 +123,7 @@ class FlowTests(unittest.TestCase):
         resolved = pc.last("device_add_resolved_elsewhere")
         self.assertEqual(resolved.outcome, "expired")
         self.assertFalse(resolved.resolved_by_device_id)
-        with self.assertRaises(apssh.InvalidArgumentError):   # zadost uz automat nezna
+        with self.assertRaises(ap.InvalidArgumentError):   # zadost uz automat nezna
             pc.client.approve_device_add(relay.bytes("pairing_id"), relay.now_ms)
         self.check_flow("device_add_expired")
 
@@ -286,8 +286,8 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(incoming.session_token.hex(), world["target_token"])
         # Cil mimo seznam a vlastni zarizeni automat odmitne bez zpravy.
         for target, application in ((relay.peers["notebook"].device_id, "apssh"), (pc.peer.device_id, "apssh"),
-                                    (mac.peer.device_id, "Apssh")):
-            with self.assertRaises(apssh.InvalidArgumentError):
+                                    (mac.peer.device_id, "Ap")):
+            with self.assertRaises(ap.InvalidArgumentError):
                 pc.client.connect(target, application, relay.now_ms)
         mac.client.close()
         relay.pump()
@@ -309,7 +309,7 @@ class FlowTests(unittest.TestCase):
         self.assertTrue(commands[0].awaits_result)
         self.assertEqual(commands[0].email, self.world["email"])
         self.assertEqual(pc.server.take_output(), b"")   # bez vysledku relay zarizeni nic nedostane
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             pc.server.complete(commands[0].id + 1000, server.result("ok"), relay.now_ms)
         pc.server.complete(commands[0].id, server.result("throttled", retry_after=900, limit="registration_email"),
                            relay.now_ms)
@@ -386,9 +386,9 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(relay.accounts[self.world["user_id"]]["signed_list"], changed.signed_device_list)
         described = core.describe_device_list(mac.last("device_list_changed").signed_device_list)
         self.assertIn("Mac-novy", [device.name for device in described.devices])
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             pc.client.revoke_device(pc.peer.device_id, relay.now_ms)        # samo sebe ne
-        with self.assertRaises(apssh.ApsshError):
+        with self.assertRaises(ap.ApError):
             pc.client.rename_device(bytes(32), "X", relay.now_ms)           # nezname zarizeni
         pc.client.revoke_device(mac.peer.device_id, relay.now_ms)
         relay.pump()
@@ -404,11 +404,11 @@ class FlowTests(unittest.TestCase):
         resolved = {"type": "device_add_resolved", "pairing_id": relay.bytes("pairing_id"), "outcome": "expired"}
         # Neregistrovanemu zarizeni oznameni pro registrovana nepatri: False bez vyjimky; notify() ji hlasi dal.
         self.assertIs(pc.server.offer_notification(resolved), False)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             pc.server.notify(resolved)
         self.assertIs(pc.server.offer_notification(expired), True)
         self.assertTrue(pc.server.take_output())
-        with self.assertRaises(apssh.ApsshError):          # vadne oznameni zustava chybou
+        with self.assertRaises(ap.ApError):          # vadne oznameni zustava chybou
             pc.server.offer_notification({"type": "nonsense"})
         pc.server.transport_closed("protocol")
         self.assertEqual(pc.server.state().close_reason, "protocol_error")
@@ -432,7 +432,7 @@ class FlowTests(unittest.TestCase):
         self.assertIn('"reason":"not_confirmed"', log[-1].message)
         self.assertEqual(log[-1].timestamp_us, relay.now_ms * 1000)
         self.assertEqual(mac.client.take_events()[-1].end, "discarded")
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             mac.client.discard_device_add()
 
 

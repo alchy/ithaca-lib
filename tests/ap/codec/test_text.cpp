@@ -1,15 +1,15 @@
-// @component apssh_codec-tests
+// @component ap_codec-tests
 // @purpose   Test prevodu hex <-> bajty a kontroly a kraceni UTF-8.
-// @depends   apssh_codec
+// @depends   ap_codec
 #include <doctest.h>
 
-#include <ithaca/apssh/codec/text.h>
+#include <ithaca/ap/codec/text.h>
 
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::codec;
+using namespace ithaca::ap::codec;
 
 TEST_CASE("hex: mala a velka pismena, prevod zpet") {
     const std::vector<uint8_t> bytes = {0x00, 0x1F, 0xA0, 0xFF};

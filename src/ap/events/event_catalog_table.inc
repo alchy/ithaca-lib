@@ -1,5 +1,5 @@
-// GENEROVANO nastrojem tools/apssh/generate_event_catalog.py z tests/fixtures/apssh/log-events.json - NEUPRAVOVAT RUCNE.
-// Vklada ho jen src/apssh/events/event.cpp (typy EnumRow, FieldRow a EventRow jsou definovane tam).
+// GENEROVANO nastrojem tools/ap/generate_event_catalog.py z tests/fixtures/ap/log-events.json - NEUPRAVOVAT RUCNE.
+// Vklada ho jen src/ap/events/event.cpp (typy EnumRow, FieldRow a EventRow jsou definovane tam).
 
 constexpr const char* kEnumValues_error_code[] = {"version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable"};
 constexpr const char* kEnumValues_outcome[] = {"ok", "email_failed", "version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable"};

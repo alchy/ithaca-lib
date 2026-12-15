@@ -1,10 +1,10 @@
-// @component apssh_control-tests
-// @purpose   Prekladany priklad ze stranky docs/api/apssh_control.md: hello a zacatek registrace mezi ControlClient a ControlServer s relay, ktery odpovida na prikazy.
-// @depends   apssh_control, crypto
+// @component ap_control-tests
+// @purpose   Prekladany priklad ze stranky docs/api/ap_control.md: hello a zacatek registrace mezi ControlClient a ControlServer s relay, ktery odpovida na prikazy.
+// @depends   ap_control, crypto
 #include <doctest.h>
 
-#include <ithaca/apssh/control/control_client.h>
-#include <ithaca/apssh/control/control_server.h>
+#include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/control/control_server.h>
 #include <ithaca/crypto/software_device_keys.h>
 #include <ithaca/crypto/x25519.h>
 
@@ -13,8 +13,8 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
-using namespace ithaca::apssh::control;
+using namespace ithaca::ap;
+using namespace ithaca::ap::control;
 
 namespace {
 

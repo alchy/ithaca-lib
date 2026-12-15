@@ -1,9 +1,9 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Kodek WebSocketu (RFC 6455) pro klienta bez I/O: klic a odpoved handshaku, skladani maskovanych ramcu, prisny rozbor prijatych ramcu.
 // @depends   core
 // @thread    any
 //
-// Maly a prisny: jen to, co protokol apssh potrebuje. Zadna rozsireni (permessage-deflate se
+// Maly a prisny: jen to, co protokol ap potrebuje. Zadna rozsireni (permessage-deflate se
 // nenabizi, bity RSV musi byt nula), zadne podprotokoly. Klient posila jen binarni zpravy v jednom
 // ramci; prijima binarni zpravy i po fragmentech, ping, pong a zaviraci ramec. Textova zprava je
 // poruseni protokolu (kod 1003). Bez soketu: bajty dovnitr feed(), udalosti ven next().
@@ -19,7 +19,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 enum class WebSocketOpcode : uint8_t { Continuation = 0x0, Text = 0x1, Binary = 0x2, Close = 0x8, Ping = 0x9, Pong = 0xA };
 
@@ -95,4 +95,4 @@ std::string webSocketRequest(std::string_view host_header, std::string_view path
 // Chyba: Format (text rika, co nesedi; u jineho stavu "HTTP status <n>").
 Status checkWebSocketResponse(const HttpHead& head, std::string_view key);
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

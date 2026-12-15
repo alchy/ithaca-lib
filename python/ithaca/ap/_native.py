@@ -1,17 +1,17 @@
-"""Nacteni sdilene knihovny apssh pres cffi.
+"""Nacteni sdilene knihovny ap pres cffi.
 
-@component apssh-python
-@purpose Najde hlavicku apssh_c.h a sdilenou knihovnu apssh, nacte ji pres cffi (rezim ABI) a prevadi buffery, JSON a kody chyb.
+@component ap-python
+@purpose Najde hlavicku ap_c.h a sdilenou knihovnu ap, nacte ji pres cffi (rezim ABI) a prevadi buffery, JSON a kody chyb.
 @depends -
 
-Rezim ABI (ffi.dlopen): deklarace se ctou primo z apssh_c.h (cast mezi znackami APSSH-CDEF),
+Rezim ABI (ffi.dlopen): deklarace se ctou primo z ap_c.h (cast mezi znackami AP-CDEF),
 zadny prekladac pri instalaci a jeden balicek pro vsechny verze Pythonu na dane platforme.
 
 Kde se hleda sdilena knihovna (prvni nalezena):
-  1. promenna prostredi APSSH_LIBRARY (cela cesta k souboru),
-  2. slozka balicku (python/apssh/) - tam ji da budouci wheel,
-  3. slozky build*/apssh v koreni repozitare ithaca-lib (vystup ithaca-lib-run).
-Hlavicka: promenna APSSH_HEADER, slozka balicku, jinak include/ithaca/apssh/apssh_c.h v repozitari.
+  1. promenna prostredi AP_LIBRARY (cela cesta k souboru),
+  2. slozka balicku (python/ithaca/ap/) - tam ji da budouci wheel,
+  3. slozky build*/ap v koreni repozitare ithaca-lib (vystup ithaca-lib-run).
+Hlavicka: promenna AP_HEADER, slozka balicku, jinak include/ithaca/ap/ap_c.h v repozitari.
 """
 from __future__ import annotations
 
@@ -21,18 +21,18 @@ import re
 import sys
 from pathlib import Path
 
-from .errors import ERROR_CLASSES, ApsshError, LibraryNotFoundError
+from .errors import ERROR_CLASSES, ApError, LibraryNotFoundError
 
 try:
     import cffi
 except ImportError as error:  # pragma: no cover - zalezi na prostredi
     raise LibraryNotFoundError(
-        "apssh: chybi balicek cffi. Instalace: python3 -m pip install -r python/apssh/requirements.txt") from error
+        "ap: chybi balicek cffi. Instalace: python3 -m pip install -r python/ithaca/ap/requirements.txt") from error
 
 PACKAGE_DIR = Path(__file__).resolve().parent
-REPO_ROOT = PACKAGE_DIR.parent.parent
-CDEF_BEGIN = "/* APSSH-CDEF-BEGIN */"
-CDEF_END = "/* APSSH-CDEF-END */"
+REPO_ROOT = PACKAGE_DIR.parent.parent.parent
+CDEF_BEGIN = "/* AP-CDEF-BEGIN */"
+CDEF_END = "/* AP-CDEF-END */"
 
 # Klice JSON, jejichz hodnota jsou bajty (v JSON hex malymi pismeny).
 BYTES_KEYS = frozenset({
@@ -47,22 +47,22 @@ BYTES_KEYS = frozenset({
 
 def library_file_name() -> str:
     if sys.platform == "win32":
-        return "apssh.dll"
+        return "ap.dll"
     if sys.platform == "darwin":
-        return "libapssh.dylib"
-    return "libapssh.so"
+        return "libap.dylib"
+    return "libap.so"
 
 
 def header_path() -> Path:
-    """Cesta k apssh_c.h. Vyjimka LibraryNotFoundError, kdyz neni."""
+    """Cesta k ap_c.h. Vyjimka LibraryNotFoundError, kdyz neni."""
     candidates = []
-    if os.environ.get("APSSH_HEADER"):
-        candidates.append(Path(os.environ["APSSH_HEADER"]))
-    candidates += [PACKAGE_DIR / "apssh_c.h", REPO_ROOT / "include" / "ithaca" / "apssh" / "apssh_c.h"]
+    if os.environ.get("AP_HEADER"):
+        candidates.append(Path(os.environ["AP_HEADER"]))
+    candidates += [PACKAGE_DIR / "ap_c.h", REPO_ROOT / "include" / "ithaca" / "ap" / "ap_c.h"]
     for candidate in candidates:
         if candidate.is_file():
             return candidate
-    raise LibraryNotFoundError("apssh: hlavicka apssh_c.h nenalezena (hledano: %s); nastav APSSH_HEADER"
+    raise LibraryNotFoundError("ap: hlavicka ap_c.h nenalezena (hledano: %s); nastav AP_HEADER"
                                % ", ".join(str(c) for c in candidates))
 
 
@@ -70,31 +70,31 @@ def library_path() -> Path:
     """Cesta ke sdilene knihovne. Vyjimka LibraryNotFoundError, kdyz neni."""
     name = library_file_name()
     candidates = []
-    if os.environ.get("APSSH_LIBRARY"):
-        candidates.append(Path(os.environ["APSSH_LIBRARY"]))
+    if os.environ.get("AP_LIBRARY"):
+        candidates.append(Path(os.environ["AP_LIBRARY"]))
     candidates.append(PACKAGE_DIR / name)
     if REPO_ROOT.is_dir():
-        candidates += sorted(REPO_ROOT.glob("build*/apssh/" + name))
+        candidates += sorted(REPO_ROOT.glob("build*/ap/" + name))
     for candidate in candidates:
         if candidate.is_file():
             return candidate
     raise LibraryNotFoundError(
-        "apssh: sdilena knihovna %s nenalezena (hledano: %s). Preloz ji (ithaca-lib-run build, volba "
-        "ITHACA_LIB_WITH_APSSH=ON) nebo nastav APSSH_LIBRARY na cestu k souboru."
+        "ap: sdilena knihovna %s nenalezena (hledano: %s). Preloz ji (ithaca-lib-run build, volba "
+        "ITHACA_LIB_WITH_AP=ON) nebo nastav AP_LIBRARY na cestu k souboru."
         % (name, ", ".join(str(c) for c in candidates) or "-"))
 
 
 def declarations(header_text: str) -> str:
-    """Deklarace pro cffi: cast hlavicky mezi znackami bez makra APSSH_API."""
+    """Deklarace pro cffi: cast hlavicky mezi znackami bez makra AP_API."""
     start, end = header_text.find(CDEF_BEGIN), header_text.find(CDEF_END)
     if start < 0 or end < 0:
-        raise LibraryNotFoundError("apssh: v hlavicce apssh_c.h chybi znacky APSSH-CDEF")
-    return re.sub(r"\bAPSSH_API\b", "", header_text[start + len(CDEF_BEGIN):end])
+        raise LibraryNotFoundError("ap: v hlavicce ap_c.h chybi znacky AP-CDEF")
+    return re.sub(r"\bAP_API\b", "", header_text[start + len(CDEF_BEGIN):end])
 
 
 def function_names(header_text: str) -> list:
     """Jmena funkci C API v poradi hlavicky."""
-    return re.findall(r"\bAPSSH_API\b[^;(]*?\b(apssh_\w+)\s*\(", header_text)
+    return re.findall(r"\bAP_API\b[^;(]*?\b(ap_\w+)\s*\(", header_text)
 
 
 _companions = []   # predem nactene knihovny, ktere musi zit stejne dlouho jako `lib`
@@ -109,11 +109,11 @@ def _load():
     try:
         lib = ffi.dlopen(str(path))
     except OSError as error:
-        raise LibraryNotFoundError("apssh: knihovnu %s nejde nacist: %s" % (path, error)) from error
-    built, expected = lib.apssh_api_version(), lib.APSSH_API_VERSION
+        raise LibraryNotFoundError("ap: knihovnu %s nejde nacist: %s" % (path, error)) from error
+    built, expected = lib.ap_api_version(), lib.AP_API_VERSION
     # Stejne hlavni cislo a knihovna aspon tak nova jako hlavicka (hlavicka smi deklarovat jen to, co knihovna ma).
     if built // 10000 != expected // 10000 or built < expected:
-        raise LibraryNotFoundError("apssh: knihovna %s ma verzi rozhrani %d, hlavicka %s verzi %d"
+        raise LibraryNotFoundError("ap: knihovna %s ma verzi rozhrani %d, hlavicka %s verzi %d"
                                    % (path, built, header, expected))
     return ffi, lib, path, header
 
@@ -124,8 +124,8 @@ ffi, lib, LIBRARY_PATH, HEADER_PATH = _load()
 # --- chyby, buffery, JSON ---------------------------------------------------------------------------
 
 def last_error() -> str:
-    buffer = ffi.new("apssh_buffer*")
-    if lib.apssh_last_error(buffer) != 0:
+    buffer = ffi.new("ap_buffer*")
+    if lib.ap_last_error(buffer) != 0:
         return ""
     return take(buffer).decode("utf-8", "replace")
 
@@ -133,8 +133,8 @@ def last_error() -> str:
 def check(code: int) -> None:
     """Kod chyby C API -> vyjimka."""
     if code != 0:
-        name = ffi.string(lib.apssh_error_name(code)).decode("ascii")
-        raise ERROR_CLASSES.get(code, ApsshError)(code, name, last_error())
+        name = ffi.string(lib.ap_error_name(code)).decode("ascii")
+        raise ERROR_CLASSES.get(code, ApError)(code, name, last_error())
 
 
 def take(buffer) -> bytes:
@@ -142,12 +142,12 @@ def take(buffer) -> bytes:
     try:
         return bytes(ffi.buffer(buffer.data, buffer.size)) if buffer.size else b""
     finally:
-        lib.apssh_buffer_free(buffer)
+        lib.ap_buffer_free(buffer)
 
 
 def call_bytes(function, *arguments) -> bytes:
-    """Zavola funkci, ktera jako posledni parametr plni apssh_buffer."""
-    buffer = ffi.new("apssh_buffer*")
+    """Zavola funkci, ktera jako posledni parametr plni ap_buffer."""
+    buffer = ffi.new("ap_buffer*")
     check(function(*arguments, buffer))
     return take(buffer)
 

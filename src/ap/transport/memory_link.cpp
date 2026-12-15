@@ -1,8 +1,8 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Implementace trubky v pameti: dve fronty zprav pod jednim zamkem, cekani na podminkove promenne.
 // @depends   -
 // @thread    any
-#include <ithaca/apssh/transport/memory_link.h>
+#include <ithaca/ap/transport/memory_link.h>
 
 #include <chrono>
 #include <condition_variable>
@@ -11,7 +11,7 @@
 #include <optional>
 #include <vector>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 namespace {
 
@@ -114,4 +114,4 @@ std::pair<std::unique_ptr<Link>, std::unique_ptr<Link>> createMemoryLinkPair() {
     return {std::make_unique<MemoryLink>(pipe, 0), std::make_unique<MemoryLink>(pipe, 1)};
 }
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

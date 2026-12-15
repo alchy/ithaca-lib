@@ -1,18 +1,18 @@
-// @component apssh_control-tests
+// @component ap_control-tests
 // @purpose   Testovaci relay v pameti: male uloziste uctu, registraci a parovani, ktere vyrizuje prikazy ControlServer a propojuje je s ControlClient bez site.
-// @depends   apssh_control, apssh_identity, apssh_secure
+// @depends   ap_control, ap_identity, ap_secure
 //
 // Uloziste dela jen to, co v provozu patri relay (stav sdileny mezi spojenimi): ucty, kody,
 // pritomnost a rozeslani oznameni ostatnim spojenim. Vse ostatni dela knihovna. Hodnoty, ktere
 // relay vydava (identifikatory, kody, tokeny), jsou pevne ze sveta vektoru control-flows.json.
 #pragma once
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/control/control_client.h>
-#include <ithaca/apssh/control/control_server.h>
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/secure/fingerprint.h>
+#include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/control/control_server.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/secure/fingerprint.h>
 
 #include <deque>
 #include <functional>
@@ -25,10 +25,10 @@
 namespace control_test {
 
 using namespace ithaca;
-using namespace ithaca::apssh;
-using namespace ithaca::apssh::control;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
+using namespace ithaca::ap;
+using namespace ithaca::ap::control;
+using ap_test::hexArray;
+using ap_test::hexBytes;
 
 inline DeviceRole roleOf(const std::string& name) {
     return name == "client" ? DeviceRole::Client : (name == "server" ? DeviceRole::Server : DeviceRole::Both);
@@ -43,7 +43,7 @@ struct Peer {
     std::string                                 address;
     std::vector<uint8_t>                        noise_ephemeral;
     DeviceId                                    device_id{};
-    apssh_test::EventLog                        log;
+    ap_test::EventLog                        log;
 };
 
 struct Connection {
@@ -112,7 +112,7 @@ class TestRelay {
 public:
     io::Json             world;
     uint64_t             now_ms = 0;
-    apssh_test::EventLog log;                       // log relay (auditni stopa vsech spojeni)
+    ap_test::EventLog log;                       // log relay (auditni stopa vsech spojeni)
     bool                 account_reset = false;     // create_account hlasi reset uctu
     bool                 hold = false;              // zdrzet oznameni ostatnim spojenim (release())
     std::map<std::string, CommandResult> override_next;   // vysledek pristiho prikazu daneho jmena
@@ -124,7 +124,7 @@ public:
         for (const auto& [name, device] : world.at("devices").items()) {
             auto peer = std::make_unique<Peer>();
             peer->name = name;
-            peer->keys = apssh_test::deviceKeys(device);
+            peer->keys = ap_test::deviceKeys(device);
             const io::Json& info = device.at("device_info");
             peer->info.device_name = info.at("device_name").get<std::string>();
             peer->info.device_class = info.at("device_class").get<std::string>() == "phone" ? DeviceClass::Phone : DeviceClass::Computer;
@@ -318,7 +318,7 @@ public:
             collect(*connection);
             io::Json messages = io::Json::array();
             for (const WireMessage& message : connection->wire) {
-                messages.push_back({{"from", message.outgoing ? "device" : "relay"}, {"cbor", apssh_test::toHex(message.plaintext)}});
+                messages.push_back({{"from", message.outgoing ? "device" : "relay"}, {"cbor", ap_test::toHex(message.plaintext)}});
             }
             flow["connections"][connection->name] = std::move(messages);
             flow["log"][connection->peer->name] = logJson(connection->peer->log);
@@ -328,9 +328,9 @@ public:
     }
 
 private:
-    static io::Json logJson(const apssh_test::EventLog& log) {
+    static io::Json logJson(const ap_test::EventLog& log) {
         io::Json entries = io::Json::array();
-        for (const apssh_test::LoggedEvent& event : log.events) {
+        for (const ap_test::LoggedEvent& event : log.events) {
             entries.push_back({{"channel", event.channel}, {"level", event.level}, {"message", event.message}});
         }
         return entries;

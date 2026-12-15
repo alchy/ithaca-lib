@@ -1,26 +1,26 @@
-"""Protokol apssh pro Python: tenka vrstva nad sdilenou knihovnou apssh (C API, cffi).
+"""Protokol ap pro Python: tenka vrstva nad sdilenou knihovnou ap (C API, cffi).
 
-@component apssh-python
-@purpose Verejne rozhrani balicku apssh: fasada Device, moduly core (automaty, spojeni, pomocne funkce) a server (relay) a vyjimky.
+@component ap-python
+@purpose Verejne rozhrani balicku ap: fasada Device, moduly core (automaty, spojeni, pomocne funkce) a server (relay) a vyjimky.
 @depends -
 
-    import apssh                      # apssh.Device: zarizeni s profilem na disku (fasada)
-    import apssh.core, apssh.server   # automaty, spojeni nad siti, jadro pro relay
+    from ithaca import ap                    # ap.Device: zarizeni s profilem na disku (fasada)
+    import ithaca.ap.core, ithaca.ap.server  # automaty, spojeni nad siti, jadro pro relay
 
-Balicek nema zadnou logiku protokolu; tu drzi kompilovane jadro (include/ithaca/apssh/apssh_c.h).
-Sdilenou knihovnu hleda apssh._native (promenna APSSH_LIBRARY, slozka balicku, build*/apssh).
-Pouziti: docs/api/apssh_python.md.
+Balicek nema zadnou logiku protokolu; tu drzi kompilovane jadro (include/ithaca/ap/ap_c.h).
+Sdilenou knihovnu hleda ap._native (promenna AP_LIBRARY, slozka balicku, build*/ap).
+Pouziti: docs/api/ap_python.md.
 """
-from .errors import (ApsshError, FormatError, InternalError, InvalidArgumentError, LibraryNotFoundError,
+from .errors import (ApError, FormatError, InternalError, InvalidArgumentError, LibraryNotFoundError,
                      VerificationFailedError)
 
-__all__ = ["ApsshError", "InvalidArgumentError", "FormatError", "VerificationFailedError", "InternalError",
+__all__ = ["ApError", "InvalidArgumentError", "FormatError", "VerificationFailedError", "InternalError",
            "LibraryNotFoundError", "Device", "Session"]
 
 
 def __getattr__(name):
-    # Device a Session nacitaji sdilenou knihovnu; `import apssh` samo ji nepotrebuje.
+    # Device a Session nacitaji sdilenou knihovnu; `from ithaca import ap` samo ji nepotrebuje.
     if name in ("Device", "Session"):
         from . import device
         return getattr(device, name)
-    raise AttributeError("module 'apssh' has no attribute %r" % name)
+    raise AttributeError("module 'ithaca.ap' has no attribute %r" % name)

@@ -1,13 +1,13 @@
-// @component apssh_control-tests
+// @component ap_control-tests
 // @purpose   Test ControlClient: stavy operaci, navazani na pending po vypadku, odmitnuti vadnych zadosti a zprav, keepalive a konce spojeni.
-// @depends   crypto, apssh_secure
+// @depends   crypto, ap_secure
 #include <doctest.h>
 
 #include "control_test_relay.h"
 
-#include <ithaca/apssh/secure/relay_channel.h>
-#include <ithaca/apssh/secure/secret_wrap.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/secure/relay_channel.h>
+#include <ithaca/ap/secure/secret_wrap.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
 
 #include <string>
@@ -18,7 +18,7 @@ using namespace control_test;
 namespace {
 
 struct Scenario {
-    io::Json  fixture = apssh_test::loadFixture("control-flows.json");
+    io::Json  fixture = ap_test::loadFixture("control-flows.json");
     TestRelay relay{fixture};
 
     Connection& registered(const std::string& name, const char* list, const char* wrapped) {
@@ -27,13 +27,13 @@ struct Scenario {
         return relay.open(name, peer, relay.clientAccount(relay.bytes(list), relay.bytes(wrapped)));
     }
     bool logged(const std::string& device, const std::string& part) {
-        for (const apssh_test::LoggedEvent& event : relay.peer(device).log.events) {
+        for (const ap_test::LoggedEvent& event : relay.peer(device).log.events) {
             if (event.message.find(part) != std::string::npos) return true;
         }
         return false;
     }
     bool audited(const std::string& part) {
-        for (const apssh_test::LoggedEvent& event : relay.log.events) {
+        for (const ap_test::LoggedEvent& event : relay.log.events) {
             if (event.message.find(part) != std::string::npos) return true;
         }
         return false;
@@ -42,10 +42,10 @@ struct Scenario {
 
 // Rucni relay: obal relay z knihovny, ridici zpravy posila test sam.
 struct RawRelay {
-    io::Json                                    fixture = apssh_test::loadFixture("control-flows.json");
+    io::Json                                    fixture = ap_test::loadFixture("control-flows.json");
     const io::Json&                             world = fixture.at("world");
-    apssh_test::EventLog                        log;
-    std::unique_ptr<crypto::SoftwareDeviceKeys> keys = apssh_test::deviceKeys(world.at("devices").at("pc"));
+    ap_test::EventLog                        log;
+    std::unique_ptr<crypto::SoftwareDeviceKeys> keys = ap_test::deviceKeys(world.at("devices").at("pc"));
     secure::QueuedRandomSource                  random;
     std::vector<uint8_t>                        service_private_key = hexBytes(world.at("service_private_key"));
     std::unique_ptr<secure::RelayChannelServer> channel;
@@ -103,7 +103,7 @@ struct RawRelay {
         (void)client->takeEvents();
     }
     bool logged(const std::string& part) const {
-        for (const apssh_test::LoggedEvent& event : log.events) {
+        for (const ap_test::LoggedEvent& event : log.events) {
             if (event.message.find(part) != std::string::npos) return true;
         }
         return false;
@@ -118,7 +118,7 @@ struct RawRelay {
 
 }  // namespace
 
-TEST_CASE("apssh_control client: operations need the right state") {
+TEST_CASE("ap_control client: operations need the right state") {
     Scenario s;
     SUBCASE("before hello completes") {
         Connection& pc = s.relay.open("pc", "pc", std::nullopt, false);
@@ -154,7 +154,7 @@ TEST_CASE("apssh_control client: operations need the right state") {
     }
 }
 
-TEST_CASE("apssh_control client: configuration is checked") {
+TEST_CASE("ap_control client: configuration is checked") {
     Scenario s;
     Peer& pc = s.relay.peer("pc");
     ControlClient::Config config;
@@ -168,7 +168,7 @@ TEST_CASE("apssh_control client: configuration is checked") {
         CHECK(ControlClient::create(config, 0).error().code == ErrorCode::InvalidArgument);
     }
     SUBCASE("realm") {
-        config.realm = "Apssh";
+        config.realm = "Ap";
         CHECK_FALSE(ControlClient::create(config, 0).ok());
     }
     SUBCASE("device_info") {
@@ -183,7 +183,7 @@ TEST_CASE("apssh_control client: configuration is checked") {
     }
 }
 
-TEST_CASE("apssh_control client: hello failures") {
+TEST_CASE("ap_control client: hello failures") {
     Scenario s;
     SUBCASE("unknown realm") {
         s.relay.client_realm = "jinde";
@@ -204,14 +204,14 @@ TEST_CASE("apssh_control client: hello failures") {
     }
 }
 
-TEST_CASE("apssh_control client: lists at hello") {
+TEST_CASE("ap_control client: lists at hello") {
     Scenario s;
     SUBCASE("the relay holds a newer list") {
         s.relay.addAccount(s.relay.bytes("signed_list_2"));
         Connection& pc = s.registered("pc", "signed_list_1", "wrapped_for_pc");
         REQUIRE(pc.last<DeviceListChanged>() != nullptr);
         CHECK(pc.last<DeviceListChanged>()->version == 2);
-        CHECK(apssh_test::toHex(pc.last<DeviceListChanged>()->signed_device_list) == s.relay.text("signed_list_2"));
+        CHECK(ap_test::toHex(pc.last<DeviceListChanged>()->signed_device_list) == s.relay.text("signed_list_2"));
         CHECK(pc.client->deviceList()->list().version == 2);
     }
     SUBCASE("the device holds a newer list: the relay stores it and tells the others") {
@@ -237,7 +237,7 @@ TEST_CASE("apssh_control client: lists at hello") {
     }
 }
 
-TEST_CASE("apssh_control client: registration continues after an outage") {
+TEST_CASE("ap_control client: registration continues after an outage") {
     Scenario s;
     Connection& pc = s.relay.open("pc", "pc");
     REQUIRE(pc.client->startRegistration(s.relay.text("email"), s.relay.now_ms).ok());
@@ -259,7 +259,7 @@ TEST_CASE("apssh_control client: registration continues after an outage") {
         REQUIRE(again.client->confirmRegistration(s.relay.text("registration_totp"), s.relay.now_ms).ok());
         s.relay.pump();
         REQUIRE(again.last<RegistrationCompleted>() != nullptr);
-        CHECK(apssh_test::toHex(again.last<RegistrationCompleted>()->signed_device_list) == s.relay.text("signed_list_1"));
+        CHECK(ap_test::toHex(again.last<RegistrationCompleted>()->signed_device_list) == s.relay.text("signed_list_1"));
     }
     SUBCASE("the code was accepted, the reply got lost: account_init goes by itself") {
         s.relay.setRegistrationState(pc.peer->device_id, PendingState::WaitingAccountInit);
@@ -282,7 +282,7 @@ TEST_CASE("apssh_control client: registration continues after an outage") {
     }
 }
 
-TEST_CASE("apssh_control client: the result of device add waits for the pairing code") {
+TEST_CASE("ap_control client: the result of device add waits for the pairing code") {
     Scenario s;
     TestRelay& relay = s.relay;
     relay.addAccount(relay.bytes("signed_list_1"));
@@ -356,7 +356,7 @@ TEST_CASE("apssh_control client: the result of device add waits for the pairing 
     }
 }
 
-TEST_CASE("apssh_control client: incoming_session is checked against the held list") {
+TEST_CASE("ap_control client: incoming_session is checked against the held list") {
     Scenario s;
     TestRelay& relay = s.relay;
     relay.addAccount(relay.bytes("signed_list_2"));
@@ -428,11 +428,11 @@ TEST_CASE("apssh_control client: incoming_session is checked against the held li
     }
 }
 
-TEST_CASE("apssh_control client: devices_status") {
+TEST_CASE("ap_control client: devices_status") {
     Scenario s;
     s.relay.addAccount(s.relay.bytes("signed_list_2"));
     Connection& pc = s.registered("pc", "signed_list_2", "wrapped_for_pc");
-    const io::Json messages = apssh_test::loadFixture("messages.json");
+    const io::Json messages = ap_test::loadFixture("messages.json");
     for (const io::Json& example : messages.at("messages")) {
         if (example.at("name").get<std::string>() != "devices_status") continue;
         const DecodedMessage decoded = decodeMessage(hexBytes(example.at("cbor")));
@@ -449,7 +449,7 @@ TEST_CASE("apssh_control client: devices_status") {
     CHECK(s.logged("pc", "{\"event\":\"devices_status_received\",\"device_count\":2,\"online_count\":1}"));
 }
 
-TEST_CASE("apssh_control client: rename and revoke a device of the account") {
+TEST_CASE("ap_control client: rename and revoke a device of the account") {
     Scenario s;
     s.relay.addAccount(s.relay.bytes("signed_list_2"));
     Connection& pc = s.registered("pc", "signed_list_2", "wrapped_for_pc");
@@ -496,7 +496,7 @@ TEST_CASE("apssh_control client: rename and revoke a device of the account") {
         CHECK(list.devices[0].device_id == pc_id);
         CHECK(s.relay.account()->signed_list == pc.last<DeviceListChanged>()->signed_device_list);
         // The revoked device is no longer a target.
-        CHECK(pc.client->connect(mac_id, "apsshtest", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->connect(mac_id, "aptest", s.relay.now_ms).code == ErrorCode::InvalidArgument);
     }
     SUBCASE("refused: itself, an unknown device, a taken or invalid name") {
         CHECK(pc.client->revokeDevice(pc_id, s.relay.now_ms).code == ErrorCode::InvalidArgument);
@@ -516,7 +516,7 @@ TEST_CASE("apssh_control client: rename and revoke a device of the account") {
     }
 }
 
-TEST_CASE("apssh_control client: ends of the connection") {
+TEST_CASE("ap_control client: ends of the connection") {
     Scenario s;
     TestRelay& relay = s.relay;
     relay.addAccount(relay.bytes("signed_list_1"));
@@ -559,7 +559,7 @@ TEST_CASE("apssh_control client: ends of the connection") {
     }
 }
 
-TEST_CASE("apssh_control client: hostile relay") {
+TEST_CASE("ap_control client: hostile relay") {
     SUBCASE("handshake limit") {
         RawRelay relay(false);
         relay.client->tick(relay.now + 30001);

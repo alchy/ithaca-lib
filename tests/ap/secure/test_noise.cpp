@@ -1,20 +1,20 @@
-// @component apssh_secure-tests
-// @purpose   Test Noise NN / NK proti verejnym vektorum (cacophony) a proti vektorum apssh: zpravy handshaku, hash, klice smeru, rekey.
-// @depends   apssh_secure
+// @component ap_secure-tests
+// @purpose   Test Noise NN / NK proti verejnym vektorum (cacophony) a proti vektorum ap: zpravy handshaku, hash, klice smeru, rekey.
+// @depends   ap_secure
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/secure/frame.h>
-#include <ithaca/apssh/secure/noise.h>
+#include <ithaca/ap/secure/frame.h>
+#include <ithaca/ap/secure/noise.h>
 
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::secure;
-using apssh_test::hexBytes;
-using apssh_test::toHex;
+using namespace ithaca::ap::secure;
+using ap_test::hexBytes;
+using ap_test::toHex;
 
 namespace {
 
@@ -54,7 +54,7 @@ Pair makePair(NoisePattern pattern, const std::vector<uint8_t>& prologue, const 
 }  // namespace
 
 TEST_CASE("verejne vektory Noise (cacophony): NN a NK, handshake s payloadem i transportni zpravy") {
-    const io::Json fixture = apssh_test::loadFixture("noise-public.json");
+    const io::Json fixture = ap_test::loadFixture("noise-public.json");
     REQUIRE(fixture.at("vectors").size() == 2);
     for (const io::Json& vector : fixture.at("vectors")) {
         const std::string name = vector.at("protocol_name").get<std::string>();
@@ -112,10 +112,10 @@ TEST_CASE("verejne vektory Noise (cacophony): NN a NK, handshake s payloadem i t
     }
 }
 
-TEST_CASE("vektory apssh: zpravy handshaku, hash a klice smeru obalu relay (NK) i apssh obalu (NN)") {
+TEST_CASE("vektory ap: zpravy handshaku, hash a klice smeru obalu relay (NK) i ap obalu (NN)") {
     for (const char* file : {"noise-nk.json", "noise-nn.json"}) {
         CAPTURE(file);
-        const io::Json fixture = apssh_test::loadFixture(file);
+        const io::Json fixture = ap_test::loadFixture(file);
         const bool nk = std::string(file) == "noise-nk.json";
         Pair pair = makePair(nk ? NoisePattern::NK : NoisePattern::NN, hexBytes(fixture.at("prologue")),
                              hexBytes(fixture.at("initiator_ephemeral_private_key")),
@@ -166,7 +166,7 @@ TEST_CASE("vektory apssh: zpravy handshaku, hash a klice smeru obalu relay (NK) 
 }
 
 TEST_CASE("vektor rekey: po 65 536 ramcich se klic smeru vymeni a citac bezi dal") {
-    const io::Json fixture = apssh_test::loadFixture("noise-nk.json");
+    const io::Json fixture = ap_test::loadFixture("noise-nk.json");
     const io::Json& rekey = fixture.at("rekey");
     REQUIRE(rekey.at("key_before").get<std::string>() == fixture.at("key_initiator_to_responder").get<std::string>());
 
@@ -201,7 +201,7 @@ TEST_CASE("vektor rekey: po 65 536 ramcich se klic smeru vymeni a citac bezi dal
 }
 
 TEST_CASE("handshake: spatne poradi, delky a pozmenene zpravy") {
-    const io::Json fixture = apssh_test::loadFixture("noise-nk.json");
+    const io::Json fixture = ap_test::loadFixture("noise-nk.json");
     const std::vector<uint8_t> prologue = hexBytes(fixture.at("prologue"));
     const std::vector<uint8_t> initiator_key = hexBytes(fixture.at("initiator_ephemeral_private_key"));
     const std::vector<uint8_t> responder_key = hexBytes(fixture.at("responder_ephemeral_private_key"));
@@ -263,8 +263,8 @@ TEST_CASE("sifra smeru: znacka, poradi a prehrani") {
     const std::vector<uint8_t> key(32, 0x42);
     NoiseCipher sender{crypto::SecretBytes(key)};
     NoiseCipher receiver{crypto::SecretBytes(key)};
-    const std::vector<uint8_t> first = sender.encrypt({}, apssh_test::bytesOf("prvni")).value();
-    const std::vector<uint8_t> second = sender.encrypt({}, apssh_test::bytesOf("druhy")).value();
+    const std::vector<uint8_t> first = sender.encrypt({}, ap_test::bytesOf("prvni")).value();
+    const std::vector<uint8_t> second = sender.encrypt({}, ap_test::bytesOf("druhy")).value();
     CHECK(sender.nonce() == 2);
 
     // Zprava mimo poradi (druha pred prvni) se neotevre a citac prijemce se neposune.

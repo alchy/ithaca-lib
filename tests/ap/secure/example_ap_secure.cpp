@@ -1,10 +1,10 @@
-// @component apssh_secure-tests
-// @purpose   Prekladany priklad ze stranky docs/api/apssh_secure.md: obal relay v pameti - handshake, overeni zarizeni a ridici zprava.
-// @depends   apssh_secure, crypto
+// @component ap_secure-tests
+// @purpose   Prekladany priklad ze stranky docs/api/ap_secure.md: obal relay v pameti - handshake, overeni zarizeni a ridici zprava.
+// @depends   ap_secure, crypto
 #include <doctest.h>
 
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/relay_channel.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/relay_channel.h>
 #include <ithaca/crypto/software_device_keys.h>
 #include <ithaca/crypto/x25519.h>
 
@@ -12,7 +12,7 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::secure;
+using namespace ithaca::ap::secure;
 
 TEST_CASE("priklad: obal relay mezi zarizenim a relay bez site") {
     // Identita zarizeni (v provozu cip; v testu softwarove klice) a staticky klic sluzby.

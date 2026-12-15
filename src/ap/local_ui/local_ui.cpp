@@ -1,8 +1,8 @@
-// @component apssh_local_web
+// @component ap_local_web
 // @purpose   Implementace weboveho rozhrani: ochrana pozadavku (Host, Origin, Sec-Fetch-Site, token), smerovani na stranku / snimek / proud / akce, rozesilani snimku do proudu udalosti.
 // @depends   crypto, util
 // @thread    any
-#include <ithaca/apssh/local_ui/local_ui.h>
+#include <ithaca/ap/local_ui/local_ui.h>
 
 #include <ithaca/crypto/random.h>
 #include <ithaca/crypto/secret_bytes.h>
@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace ithaca::apssh::local_ui {
+namespace ithaca::ap::local_ui {
 
 namespace {
 
@@ -435,4 +435,4 @@ void LocalUi::stop() {
     impl.server->stop();
 }
 
-}  // namespace ithaca::apssh::local_ui
+}  // namespace ithaca::ap::local_ui

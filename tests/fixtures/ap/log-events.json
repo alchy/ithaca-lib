@@ -1,5 +1,5 @@
 {
-  "description": "Deterministicky log udalosti nad ithaca::log: katalog (strojove citelny) a zlata posloupnost (kanal, uroven, zprava) s jednou zpravou pro kazdou udalost. apssh-log-events.md.",
+  "description": "Deterministicky log udalosti nad ithaca::log: katalog (strojove citelny) a zlata posloupnost (kanal, uroven, zprava) s jednou zpravou pro kazdou udalost. ap-log-events.md.",
   "fields": {
     "levels": "pouzite urovne loggeru (severity_to_string)",
     "channels": "kanaly loggeru (LogEntry.topic)",

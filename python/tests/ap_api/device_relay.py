@@ -1,10 +1,10 @@
 """Male relay pro testy fasady: ucty, registrace, pridani zarizeni a relace nad skutecnou siti.
 
-@component apssh-python-tests
-@purpose Obsluha ridicich spojeni za testovacim serverem TLS + WebSocket: automat relay z apssh.server a uloziste v pameti (ucty, registrace, parovani, pritomnost, odvolani) pro testy apssh.Device a programu apssh.
-@depends apssh-python, apssh_transport-tests
+@component ap-python-tests
+@purpose Obsluha ridicich spojeni za testovacim serverem TLS + WebSocket: automat relay z ap.server a uloziste v pameti (ucty, registrace, parovani, pritomnost, odvolani) pro testy ap.Device a programu apssh.
+@depends ap-python, ap_transport-tests
 
-Relay testu ma dve casti: tests/apssh/transport/tls_test_server.py (TLS, WebSocket, compat, datova
+Relay testu ma dve casti: tests/ap/transport/tls_test_server.py (TLS, WebSocket, compat, datova
 noha - bajty jen preposila) a tridu DeviceRelay, ktera obslouzi kazde ridici spojeni automatem
 knihovny. Chova se jako relay ze specifikace v rozsahu, ktery testy potrebuji:
 
@@ -22,11 +22,11 @@ import sys
 import time
 import traceback
 
-import apssh.core as core
-import apssh.server as server
+import ithaca.ap.core as core
+import ithaca.ap.server as server
 from flow_relay import FIXTURE_DIR, load_fixture
 
-sys.path.insert(0, str(FIXTURE_DIR.parent.parent / "apssh" / "transport"))
+sys.path.insert(0, str(FIXTURE_DIR.parent.parent / "ap" / "transport"))
 import tls_test_server  # noqa: E402
 
 WORLD = load_fixture("control-flows.json")["world"]

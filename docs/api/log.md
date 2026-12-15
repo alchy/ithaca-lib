@@ -99,7 +99,7 @@ Přejmenování proti `ithaca-legacy`:
 - Zpráva delší než 255 znaků a jméno kanálu delší než 31 znaků se oříznou. Výjimkou je
   `Logger::logFull(kanál, úroveň, zpráva)`: hotovou zprávu libovolné délky zapíše **bez ořezu a bez
   formátování** (žádné značky `printf`) na konzoli, do souboru i odběratelům – pro strojové záznamy,
-  které se oříznout nesmějí (JSON událostí protokolu apssh, [apssh_events.md](apssh_events.md)). Zpráva
+  které se oříznout nesmějí (JSON událostí protokolu ap, [ap_events.md](ap_events.md)). Zpráva
   má být jeden řádek. Černá skříňka má záznamy pevné délky a uloží jen prvních 255 bajtů. `logFull`
   alokuje a zamyká, na RT cestu nepatří; `log`, `vlog` a `logRT` se nezměnily.
 - Tabulka kanálů s vlastní úrovní má 32 míst; další kanály se tiše ignorují.

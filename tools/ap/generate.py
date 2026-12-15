@@ -1,12 +1,12 @@
-"""Referencni generator zlatych vektoru protokolu apssh.
+"""Referencni generator zlatych vektoru protokolu ap.
 
 @component tools
-@purpose Z pevnych seminek vyrobi zlate vektory apssh (tests/fixtures/apssh) a s --check overi ulozene soubory a schema CDDL.
+@purpose Z pevnych seminek vyrobi zlate vektory ap (tests/fixtures/ap) a s --check overi ulozene soubory a schema CDDL.
 @depends -
 
-Pouziti (z korene ithaca-lib, Python s balicky z tools/apssh/requirements.txt):
-    python tools/apssh/generate.py            zapise vektory a tabulky katalogu logu
-    python tools/apssh/generate.py --check    nic nezapisuje; overi vlastni testy, ulozene soubory a CDDL
+Pouziti (z korene ithaca-lib, Python s balicky z tools/ap/requirements.txt):
+    python tools/ap/generate.py            zapise vektory a tabulky katalogu logu
+    python tools/ap/generate.py --check    nic nezapisuje; overi vlastni testy, ulozene soubory a CDDL
 
 Neni to implementace protokolu pro provoz - jen nezavisla krizova kontrola formatu.
 """
@@ -21,18 +21,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import apssh_cbor as cbor  # noqa: E402
-import apssh_cddl as cddl  # noqa: E402
-import apssh_flows as flows  # noqa: E402
-import apssh_formats as fmt  # noqa: E402
-import apssh_log_catalog as catalog  # noqa: E402
-import apssh_noise as noise  # noqa: E402
+import ap_cbor as cbor  # noqa: E402
+import ap_cddl as cddl  # noqa: E402
+import ap_flows as flows  # noqa: E402
+import ap_formats as fmt  # noqa: E402
+import ap_log_catalog as catalog  # noqa: E402
+import ap_noise as noise  # noqa: E402
 
 ROOT = HERE.parent.parent
-FIXTURES = ROOT / "tests" / "fixtures" / "apssh"
-CDDL_FILE = ROOT / "docs" / "protocols" / "apssh-messages.cddl"
-LOG_DOCUMENT = ROOT / "docs" / "protocols" / "apssh-log-events.md"
-BEGIN_MARK = "<!-- BEGIN katalog (generuje tools/apssh/generate.py) -->"
+FIXTURES = ROOT / "tests" / "fixtures" / "ap"
+CDDL_FILE = ROOT / "docs" / "protocols" / "ap-messages.cddl"
+LOG_DOCUMENT = ROOT / "docs" / "protocols" / "ap-log-events.md"
+BEGIN_MARK = "<!-- BEGIN katalog (generuje tools/ap/generate.py) -->"
 END_MARK = "<!-- END katalog -->"
 
 SEED_PREFIX = b"apssh-test-vector/1 "
@@ -144,7 +144,7 @@ def build_fingerprints(w):
     code = fmt.pairing_code(w.mac.signing_key, w.user_public_key)
     return {
         "description": "Otisky klicu SHA-256(role || 0x00 || klic) a parovaci kod "
-                       "SHA-256(\"apssh-pair/1\" || 0x00 || signing_key || user_public_key). apssh-protocol.md, kap. 2.",
+                       "SHA-256(\"apssh-pair/1\" || 0x00 || signing_key || user_public_key). ap-protocol.md, kap. 2.",
         "fields": {
             "role": "predpona druhu klice (ASCII)",
             "key": "verejny klic: P-256 nekomprimovany SEC1 (65 B), X25519 surovy (32 B)",
@@ -183,7 +183,7 @@ def build_key_agreement(w):
                              fmt.key_agreement_signature_input(w.mac.device_id, w.stranger.key_agreement_key))
     return {
         "description": "key_agreement_signature = ECDSA-P256-SHA256(\"apssh-ka/1\" || device_id || key_agreement_key) "
-                       "podpisovym klicem zarizeni. apssh-protocol.md, kap. 3.",
+                       "podpisovym klicem zarizeni. ap-protocol.md, kap. 3.",
         "fields": {
             "device": "klice zarizeni (soukrome skalary jen pro test; v provozu jsou v cipu)",
             "message": "presne podepisovane bajty (10 + 32 + 65 B)",
@@ -271,7 +271,7 @@ def build_noise_nk(w, messages):
     rekeyed.nonce = fmt.REKEY_INTERVAL
     return {
         "description": "Obal relay: Noise_NK_25519_ChaChaPoly_SHA256, zarizeni PC-pracovna -> relay; overovaci "
-                       "ramec, ridici zpravy a vymena klice. apssh-protocol.md, kap. 4 a 6.",
+                       "ramec, ridici zpravy a vymena klice. ap-protocol.md, kap. 4 a 6.",
         "fields": dict(NOISE_FIELDS, rekey="vymena klice smeru zarizeni -> relay po 65 536 ramcich: REKEY podle "
                                            "Noise, citac bezi dal"),
         "protocol_name": state.protocol_name,
@@ -310,8 +310,8 @@ def build_noise_nk(w, messages):
 def build_noise_nn(w):
     caller, target = w.pc, w.mac
     prologue = fmt.e2e_prologue(caller.device_id, target.device_id)
-    initiator_ephemeral = seed("apssh envelope initiator ephemeral")
-    responder_ephemeral = seed("apssh envelope responder ephemeral")
+    initiator_ephemeral = seed("ap envelope initiator ephemeral")
+    responder_ephemeral = seed("ap envelope responder ephemeral")
     state, message1, message2 = run_handshake("NN", prologue, initiator_ephemeral, responder_ephemeral)
     handshake_hash = state.handshake_hash
     to_target, to_caller = state.split()
@@ -379,11 +379,11 @@ def build_noise_nn(w):
     assert check(resp_auth, caller, b"resp", target) == "ok"
     sync = fmt.accept_list(w.signed3, w.user_public_key, w.user_id, REALM, w.list2)
     return {
-        "description": "apssh obal: Noise_NN_25519_ChaChaPoly_SHA256, PC-pracovna (volajici, init) -> MacBook "
-                       "(cil, resp); overovaci ramce, vymena stavu seznamu, data. apssh-protocol.md, kap. 5 a 6.",
+        "description": "ap obal: Noise_NN_25519_ChaChaPoly_SHA256, PC-pracovna (volajici, init) -> MacBook "
+                       "(cil, resp); overovaci ramce, vymena stavu seznamu, data. ap-protocol.md, kap. 5 a 6.",
         "fields": dict(NOISE_FIELDS,
                        auth_frame_checks="kontroly overovaciho ramce na cili (MacBook): ceka roli init a zarizeni "
-                                         "PC-pracovna; verdict v poradi kontrol z apssh-protocol.md",
+                                         "PC-pracovna; verdict v poradi kontrol z ap-protocol.md",
                        list_sync_verdict="vysledek pravidel prijeti seznamu verze 3 na cili, ktery drzi verzi 2",
                        closing_frame="zaviraci ramec cile po ramcich z `frames` (kap. 5.5): prazdny otevreny text, "
                                      "zprava Noise je jen znacka 16 B; citac pokracuje"),
@@ -426,7 +426,7 @@ def build_handshake_signatures(w, nk, nn):
     e2e_hash = bytes.fromhex(nn["handshake_hash"])
     return {
         "description": "Podpisy handshaku: ECDSA-P256-SHA256(kontext || 0x00 || role || 0x00 || h), r || s 64 B. "
-                       "apssh-protocol.md, kap. 3.",
+                       "ap-protocol.md, kap. 3.",
         "fields": {
             "context": "ASCII kontext obalu",
             "role": "role podepisujiciho v handshaku (ASCII)",
@@ -440,8 +440,8 @@ def build_handshake_signatures(w, nk, nn):
             item(fmt.CONTEXT_RELAY, b"init", w.pc, relay_hash, "zarizeni v obalu relay"),
             item(fmt.CONTEXT_RELAY, b"resp", w.pc, relay_hash,
                  "v protokolu se neposila (relay nepodepisuje); jen vektor formatu"),
-            item(fmt.CONTEXT_E2E, b"init", w.pc, e2e_hash, "volajici v apssh obalu"),
-            item(fmt.CONTEXT_E2E, b"resp", w.mac, e2e_hash, "cil v apssh obalu"),
+            item(fmt.CONTEXT_E2E, b"init", w.pc, e2e_hash, "volajici v ap obalu"),
+            item(fmt.CONTEXT_E2E, b"resp", w.mac, e2e_hash, "cil v ap obalu"),
         ],
     }
 
@@ -515,10 +515,10 @@ def build_noise_public():
     return {
         "description": "Verejne testovaci vektory Noise pro NN a NK (25519, ChaChaPoly, SHA256) z projektu cacophony "
                        "(https://github.com/haskell-cryptography/cacophony, vectors/cacophony.txt) - kontrola "
-                       "samotneho Noise bez formatu apssh. Na rozdil od apssh nesou payload i zpravy handshaku.",
+                       "samotneho Noise bez formatu ap. Na rozdil od ap nesou payload i zpravy handshaku.",
         "fields": {
             "payloads": "otevrene texty zprav v poradi: 2 zpravy handshaku, pak ramce stridave od iniciatora",
-            "ciphertexts": "zpravy Noise (bez delkoveho prefixu apssh)",
+            "ciphertexts": "zpravy Noise (bez delkoveho prefixu ap)",
             "handshake_hash": "h po handshaku",
         },
         "vectors": vectors,
@@ -553,7 +553,7 @@ def build_secret_wrap(w):
                          "key_agreement_private_scalar": "%064x" % device.agreement_scalar, "opens": False})
     return {
         "description": "Obaleni tajemstvi: jednorazovy P-256 + dohodovy klic prijemce (ECDH), HKDF-SHA256, "
-                       "AES-256-GCM. apssh-protocol.md, kap. 8. Tajemstvim je uzivatelsky klic (skalar 32 B).",
+                       "AES-256-GCM. ap-protocol.md, kap. 8. Tajemstvim je uzivatelsky klic (skalar 32 B).",
         "fields": {
             "secret": "otevrene tajemstvi",
             "user_id": "ASCII",
@@ -688,7 +688,7 @@ def build_device_list(w):
                        "verdict": verdict})
     return {
         "description": "Seznam zarizeni: deterministicke CBOR, podpis uzivatelskym klicem (ECDSA P-256, RFC 6979) nad "
-                       "\"apssh-list/1\" || list_bytes, retez previous_list_hash a pravidla prijeti. apssh-registry.md.",
+                       "\"apssh-list/1\" || list_bytes, retez previous_list_hash a pravidla prijeti. ap-registry.md.",
         "fields": {
             "user_private_scalar": "soukromy uzivatelsky klic (jen pro test)",
             "list": "obsah seznamu citelne (bajty jako hex); zavazne jsou list_bytes",
@@ -887,7 +887,7 @@ def build_messages(w):
                for description, rule, value in build_invalid_values(w)]
     document = {
         "description": "Priklad kazde ridici zpravy v deterministickem CBOR, overeny proti "
-                       "docs/protocols/apssh-messages.cddl; priklady ramcu L2, verejneho API (JSON) a zprav, ktere "
+                       "docs/protocols/ap-messages.cddl; priklady ramcu L2, verejneho API (JSON) a zprav, ktere "
                        "schema musi odmitnout.",
         "fields": {
             "rule": "pravidlo CDDL, proti kteremu se priklad overuje (a vzdy i proti pravidlu message)",
@@ -984,7 +984,7 @@ def build_log(w):
             "message": fmt.log_message("encoding_example", fields)})
     return {
         "description": "Deterministicky log udalosti nad ithaca::log: katalog (strojove citelny) a zlata posloupnost "
-                       "(kanal, uroven, zprava) s jednou zpravou pro kazdou udalost. apssh-log-events.md.",
+                       "(kanal, uroven, zprava) s jednou zpravou pro kazdou udalost. ap-log-events.md.",
         "fields": {
             "levels": "pouzite urovne loggeru (severity_to_string)",
             "channels": "kanaly loggeru (LogEntry.topic)",
@@ -1099,7 +1099,7 @@ def cross_checks(documents):
         if cbor2.dumps(cbor2.loads(data), canonical=True) != data:
             errors.append("seznam %s neni v kanonickem tvaru podle cbor2" % item["name"])
 
-    # Schema CDDL: vlastni prisny validator podmnoziny (apssh_cddl) a nezavisle knihovna cddl (pycddl).
+    # Schema CDDL: vlastni prisny validator podmnoziny (ap_cddl) a nezavisle knihovna cddl (pycddl).
     # pycddl 0.6 neumi .cbor uvnitr pole, .regexp bere jako hledani a u voleb map prehlizi klice navic;
     # proto dostava schema s ukotvenymi vyrazy a bez .cbor a slouzi jen pro kladne priklady.
     schema_text = read_text(CDDL_FILE)
@@ -1199,7 +1199,7 @@ def cross_checks(documents):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Zlate vektory protokolu apssh.")
+    parser = argparse.ArgumentParser(description="Zlate vektory protokolu ap.")
     parser.add_argument("--check", action="store_true", help="nic nezapisuje; overi ulozene vektory a schema")
     arguments = parser.parse_args()
 
@@ -1215,10 +1215,10 @@ def main():
             elif read_text(path) != render(document):
                 errors.append("%s se lisi od vystupu generatoru" % path.relative_to(ROOT).as_posix())
         extra = sorted(set(p.name for p in FIXTURES.glob("*.json")) - set(documents)) if FIXTURES.is_dir() else []
-        errors += ["soubor navic: tests/fixtures/apssh/%s" % name for name in extra]
+        errors += ["soubor navic: tests/fixtures/ap/%s" % name for name in extra]
         text = read_text(LOG_DOCUMENT) if LOG_DOCUMENT.is_file() else ""
         if log_document_with_tables(text) != text:
-            errors.append("tabulky v docs/protocols/apssh-log-events.md neodpovidaji katalogu")
+            errors.append("tabulky v docs/protocols/ap-log-events.md neodpovidaji katalogu")
     elif not errors:
         FIXTURES.mkdir(parents=True, exist_ok=True)
         for name, document in documents.items():
@@ -1226,7 +1226,7 @@ def main():
         if LOG_DOCUMENT.is_file():
             updated = log_document_with_tables(read_text(LOG_DOCUMENT))
             if updated is None:
-                errors.append("v docs/protocols/apssh-log-events.md chybi znacky katalogu")
+                errors.append("v docs/protocols/ap-log-events.md chybi znacky katalogu")
             else:
                 LOG_DOCUMENT.write_text(updated, encoding="utf-8", newline="\n")
 

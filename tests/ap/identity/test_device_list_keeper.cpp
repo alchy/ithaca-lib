@@ -1,30 +1,30 @@
-// @component apssh_identity-tests
-// @purpose   Test DeviceListKeeper: drzeny seznam po pravidlech prijeti, udalosti logu proti zlatym zpravam a port pro apssh obal.
-// @depends   apssh_identity
+// @component ap_identity-tests
+// @purpose   Test DeviceListKeeper: drzeny seznam po pravidlech prijeti, udalosti logu proti zlatym zpravam a port pro ap obal.
+// @depends   ap_identity
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/identity/device_list_keeper.h>
+#include <ithaca/ap/identity/device_list_keeper.h>
 
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::identity;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
-using apssh_test::toHex;
+using namespace ithaca::ap::identity;
+using ap_test::hexArray;
+using ap_test::hexBytes;
+using ap_test::toHex;
 
 namespace {
 
 const char* const kOtherVersion2 = "verze 2 s previous_list_hash, ktery nenavazuje na drzenou verzi 1";
 
 struct Fixture {
-    io::Json             json = apssh_test::loadFixture("device-list.json");
-    io::Json             catalog = apssh_test::loadFixture("log-events.json");
+    io::Json             json = ap_test::loadFixture("device-list.json");
+    io::Json             catalog = ap_test::loadFixture("log-events.json");
     Account              account;
-    apssh_test::EventLog log;
+    ap_test::EventLog log;
 
     Fixture() {
         account.user_public_key = hexArray<65>(json.at("user_public_key"));
@@ -65,12 +65,12 @@ TEST_CASE("keeper: prijeti, beze zmeny a odmitnuti - stav i zlate udalosti logu"
     CHECK(keeper.signedDeviceList() == fixture.signedList(2));
     REQUIRE(fixture.log.events.size() == 2);
     CHECK(fixture.log.events[0].message.find("\"source\":\"local\",\"version\":1,") != std::string::npos);
-    CHECK(fixture.log.events[1] == apssh_test::goldenEvent(fixture.catalog, "device_list_accepted"));
+    CHECK(fixture.log.events[1] == ap_test::goldenEvent(fixture.catalog, "device_list_accepted"));
 
     // Stejny seznam znovu: nic se nemeni.
     CHECK(keeper.accept(fixture.signedList(2), ListSource::Relay).value() == ListVerdict::Unchanged);
     CHECK(keeper.changeCount() == 2);
-    CHECK(fixture.log.events.back() == apssh_test::goldenEvent(fixture.catalog, "device_list_unchanged"));
+    CHECK(fixture.log.events.back() == ap_test::goldenEvent(fixture.catalog, "device_list_unchanged"));
 
     // Rozdvojeni: stejna verze, jine bajty (jina podepsana verze 2).
     CHECK(keeper.accept(fixture.caseList(kOtherVersion2), ListSource::Relay).value() == ListVerdict::Fork);
@@ -96,7 +96,7 @@ TEST_CASE("keeper: zlata udalost device_list_rejected (fork verze 2 od relay)") 
     DeviceListKeeper keeper(fixture.account, &fixture.log.logger);
     REQUIRE(keeper.accept(fixture.caseList(kOtherVersion2), ListSource::Local).value() == ListVerdict::Accepted);
     CHECK(keeper.accept(fixture.signedList(2), ListSource::Relay).value() == ListVerdict::Fork);
-    CHECK(fixture.log.events.back() == apssh_test::goldenEvent(fixture.catalog, "device_list_rejected"));
+    CHECK(fixture.log.events.back() == ap_test::goldenEvent(fixture.catalog, "device_list_rejected"));
 }
 
 TEST_CASE("keeper: neznama verze a hash v logu u seznamu, ktery nejde precist nebo overit") {
@@ -114,10 +114,10 @@ TEST_CASE("keeper: neznama verze a hash v logu u seznamu, ktery nejde precist ne
     CHECK(keeper.changeCount() == 0);
 }
 
-TEST_CASE("keeper jako port apssh obalu: prijeti seznamu protejsku a clenstvi") {
+TEST_CASE("keeper jako port ap obalu: prijeti seznamu protejsku a clenstvi") {
     Fixture fixture;
     DeviceListKeeper keeper(fixture.account, nullptr);   // bez loggeru
-    apssh::secure::DeviceListPort& port = keeper;
+    ap::secure::DeviceListPort& port = keeper;
     const io::Json& devices = fixture.json.at("chain").at(2).at("list").at("devices");
     const auto idOf = [&](size_t index) { return hexArray<32>(devices.at(index).at("device_id")); };
     const auto keyOf = [&](size_t index) { return hexArray<65>(devices.at(index).at("signing_key")); };

@@ -1,13 +1,13 @@
-// @component apssh_local_ui-tests
+// @component ap_local_ui-tests
 // @purpose   Test mistniho weboveho rozhrani bez sluzby aplikace: bearer token, vlastni sluzba a stranka jine aplikace s ochranou pozadavku, vyjimka sluzby (500) a spoustec prohlizece.
-// @depends   apssh_local_web
+// @depends   ap_local_web
 //
 // Sluzbu a stranku `apssh gui` (LocalService, apsshPage) zkousi aplikace apssh (apssh/tests/local_ui).
 #include <doctest.h>
 
 #include "../../io/io_test_dir.h"
 
-#include <ithaca/apssh/local_ui/local_ui.h>
+#include <ithaca/ap/local_ui/local_ui.h>
 
 #include <filesystem>
 #include <fstream>
@@ -20,8 +20,8 @@
 #include <utility>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
-using namespace ithaca::apssh::local_ui;
+using namespace ithaca::ap;
+using namespace ithaca::ap::local_ui;
 
 namespace {
 
@@ -91,7 +91,7 @@ TEST_CASE("local_ui: jina aplikace dava vlastni sluzbu a stranku, ochrana zustav
     const HttpResponse page = ui->handle(request("GET", "/", {}, false));
     CHECK(page.status == 200);
     CHECK(page.body == reinterpret_cast<const char*>(kPage));
-    CHECK(ui->handle(request("GET", "/app.js", {}, false)).status == 404);   // stranka apssh tu neni
+    CHECK(ui->handle(request("GET", "/app.js", {}, false)).status == 404);   // stranka ap tu neni
     CHECK(ui->handle(request("GET", "/api/state", {}, true)).body == R"({"echo":true})");
     CHECK(ui->handle(request("GET", "/api/state", {}, false)).status == 401);
     CHECK(ui->handle(request("POST", "/api/echo", R"({"a":1})", true)).status == 200);
@@ -147,7 +147,7 @@ TEST_CASE("local_ui: vyjimka sluzby da 500, ne pad serveru") {
 }
 
 TEST_CASE("local_ui: spoustec prohlizece nese odkaz jen v souboru vlastnika") {
-    test_support::TempDir dir{"apssh-launcher"};
+    test_support::TempDir dir{"ap-launcher"};
     const std::string     path = (dir.path / "apssh.launch.html").string();
     const std::string     url = "http://127.0.0.1:8123/#token=" + std::string(kToken);
     REQUIRE(writeLauncher(path, url).ok());

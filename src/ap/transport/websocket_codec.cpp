@@ -1,17 +1,17 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Implementace kodeku WebSocketu: base64 a SHA-1 pro handshake, maskovani a rozbor ramcu, hlavicka HTTP.
 // @depends   -
 // @thread    any
 //
 // SHA-1 je tu jen kvuli Sec-WebSocket-Accept (RFC 6455, 4.2.2) - je to kontrola, ze odpovida
 // server WebSocketu, ne kryptografie; proto neni v komponente crypto a mbedTLS ho nema zapnuty.
-#include <ithaca/apssh/transport/websocket_codec.h>
+#include <ithaca/ap/transport/websocket_codec.h>
 
 #include <algorithm>
 #include <cctype>
 #include <cstring>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 namespace {
 
@@ -368,4 +368,4 @@ Status checkWebSocketResponse(const HttpHead& head, std::string_view key) {
     return okStatus();
 }
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

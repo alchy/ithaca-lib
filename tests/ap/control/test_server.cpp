@@ -1,32 +1,32 @@
-// @component apssh_control-tests
+// @component ap_control-tests
 // @purpose   Test ControlServer proti rucnimu zarizeni: ktera zprava je kdy dovolena, kroky brany, kontrola vysledku prikazu, casovace, fronta a vadne zpravy.
-// @depends   apssh_control, apssh_secure
+// @depends   ap_control, ap_secure
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/control/control_server.h>
-#include <ithaca/apssh/secure/relay_channel.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/control/control_server.h>
+#include <ithaca/ap/secure/relay_channel.h>
+#include <ithaca/ap/secure/signatures.h>
 
 #include <memory>
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
-using namespace ithaca::apssh::control;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
+using namespace ithaca::ap;
+using namespace ithaca::ap::control;
+using ap_test::hexArray;
+using ap_test::hexBytes;
 
 namespace {
 
 // Rucni zarizeni: obal relay z knihovny, ridici zpravy posila test sam (i ty, ktere by
 // ControlClient nikdy neposlal).
 struct RawDevice {
-    io::Json                                    fixture = apssh_test::loadFixture("control-flows.json");
+    io::Json                                    fixture = ap_test::loadFixture("control-flows.json");
     const io::Json&                             world = fixture.at("world");
-    apssh_test::EventLog                        log;
+    ap_test::EventLog                        log;
     std::unique_ptr<crypto::SoftwareDeviceKeys> keys;
     secure::QueuedRandomSource                  random;
     std::vector<uint8_t>                        service_private_key = hexBytes(world.at("service_private_key"));
@@ -39,7 +39,7 @@ struct RawDevice {
     explicit RawDevice(const char* device = "pc", ControlTiming timing = {}, bool handshake = true) {
         now = world.at("time").get<uint64_t>() * 1000;
         const io::Json& described = world.at("devices").at(device);
-        keys = apssh_test::deviceKeys(described);
+        keys = ap_test::deviceKeys(described);
         info.device_name = described.at("device_info").at("device_name").get<std::string>();
         info.os_account = described.at("device_info").at("os_account").get<std::string>();
         info.os_version = described.at("device_info").at("os_version").get<std::string>();
@@ -170,14 +170,14 @@ struct RawDevice {
 
     Id16 id16(const char* key) const { return hexArray<16>(world.at(key)); }
     bool logged(const std::string& part) const {
-        for (const apssh_test::LoggedEvent& event : log.events) {
+        for (const ap_test::LoggedEvent& event : log.events) {
             if (event.message.find(part) != std::string::npos) return true;
         }
         return false;
     }
     DeviceAddPending pendingFor(const char* device, const Id16& pairing_id) const {
         const io::Json& described = world.at("devices").at(device);
-        auto other = apssh_test::deviceKeys(described);
+        auto other = ap_test::deviceKeys(described);
         DeviceAddPending pending;
         pending.pairing_id = pairing_id;
         pending.device_name = described.at("device_info").at("device_name").get<std::string>();
@@ -199,7 +199,7 @@ Register registerMessage(const RawDevice& device) {
 
 }  // namespace
 
-TEST_CASE("apssh_control server: nothing but hello is allowed before hello") {
+TEST_CASE("ap_control server: nothing but hello is allowed before hello") {
     RawDevice device;
     device.expectError(device.send(registerMessage(device)), ProtocolError::NotAllowed);
     device.expectError(device.send(Connect{DeviceId{}, "apssh"}), ProtocolError::NotAllowed);
@@ -209,7 +209,7 @@ TEST_CASE("apssh_control server: nothing but hello is allowed before hello") {
     CHECK_FALSE(device.server->notify(RegisterExpired{}).ok());
 }
 
-TEST_CASE("apssh_control server: hello - unknown realm, version, repeated hello") {
+TEST_CASE("ap_control server: hello - unknown realm, version, repeated hello") {
     RawDevice device;
     SUBCASE("unknown realm") {
         const uint32_t id = device.send(device.helloMessage("jinde"));
@@ -249,7 +249,7 @@ TEST_CASE("apssh_control server: hello - unknown realm, version, repeated hello"
     }
 }
 
-TEST_CASE("apssh_control server: which request is allowed in which state") {
+TEST_CASE("ap_control server: which request is allowed in which state") {
     SUBCASE("unregistered device") {
         RawDevice device;
         device.helloUnregistered();
@@ -285,7 +285,7 @@ TEST_CASE("apssh_control server: which request is allowed in which state") {
     }
 }
 
-TEST_CASE("apssh_control server: an account cannot be created without the confirmed code") {
+TEST_CASE("ap_control server: an account cannot be created without the confirmed code") {
     RawDevice device;
     device.helloUnregistered();
     AccountInit init;
@@ -383,7 +383,7 @@ TEST_CASE("apssh_control server: an account cannot be created without the confir
     }
 }
 
-TEST_CASE("apssh_control server: results of commands are checked") {
+TEST_CASE("ap_control server: results of commands are checked") {
     RawDevice device;
     device.helloUnregistered();
     const uint32_t id = device.send(registerMessage(device));
@@ -433,7 +433,7 @@ TEST_CASE("apssh_control server: results of commands are checked") {
     }
 }
 
-TEST_CASE("apssh_control server: device add request must be signed by the device") {
+TEST_CASE("ap_control server: device add request must be signed by the device") {
     RawDevice device("mac");
     device.helloUnregistered();
     DeviceAddRequest add;
@@ -492,7 +492,7 @@ TEST_CASE("apssh_control server: device add request must be signed by the device
     }
 }
 
-TEST_CASE("apssh_control server: approval is checked on the connection") {
+TEST_CASE("ap_control server: approval is checked on the connection") {
     RawDevice device;
     device.helloRegistered("signed_list_1");
     const Id16 pairing_id = device.id16("pairing_id");
@@ -557,7 +557,7 @@ TEST_CASE("apssh_control server: approval is checked on the connection") {
     }
 }
 
-TEST_CASE("apssh_control server: connect to self is invalid, outside the account not allowed") {
+TEST_CASE("ap_control server: connect to self is invalid, outside the account not allowed") {
     RawDevice device;
     device.helloRegistered("signed_list_2");
     device.expectError(device.send(Connect{device.server->deviceId(), "apssh"}), ProtocolError::Invalid);
@@ -588,7 +588,7 @@ TEST_CASE("apssh_control server: connect to self is invalid, outside the account
     }
 }
 
-TEST_CASE("apssh_control server: hello with a newer list stores it") {
+TEST_CASE("ap_control server: hello with a newer list stores it") {
     RawDevice device;
     Hello hello = device.helloMessage();
     hello.device_list = hexBytes(device.world.at("signed_list_2"));
@@ -623,7 +623,7 @@ TEST_CASE("apssh_control server: hello with a newer list stores it") {
     }
 }
 
-TEST_CASE("apssh_control server: a device the account no longer lists is unregistered") {
+TEST_CASE("ap_control server: a device the account no longer lists is unregistered") {
     RawDevice device("notebook");
     Hello hello = device.helloMessage();
     hello.device_list = hexBytes(device.world.at("signed_list_2"));
@@ -640,7 +640,7 @@ TEST_CASE("apssh_control server: a device the account no longer lists is unregis
     CHECK(messages[0].response.reply_to == id);
 }
 
-TEST_CASE("apssh_control server: timers") {
+TEST_CASE("ap_control server: timers") {
     SUBCASE("handshake limit of 30 s") {
         RawDevice device("pc", {}, false);
         device.server->tick(device.now + 29000);
@@ -716,7 +716,7 @@ TEST_CASE("apssh_control server: timers") {
     }
 }
 
-TEST_CASE("apssh_control server: requests are handled one at a time") {
+TEST_CASE("ap_control server: requests are handled one at a time") {
     RawDevice device;
     device.helloUnregistered();
     const uint32_t first = device.send(registerMessage(device));
@@ -741,7 +741,7 @@ TEST_CASE("apssh_control server: requests are handled one at a time") {
     (void)device.expectResult(second, MessageType::RegisterCancel);
 }
 
-TEST_CASE("apssh_control server: too many waiting requests end the connection") {
+TEST_CASE("ap_control server: too many waiting requests end the connection") {
     RawDevice device;
     device.helloUnregistered();
     (void)device.send(registerMessage(device));
@@ -752,10 +752,10 @@ TEST_CASE("apssh_control server: too many waiting requests end the connection") 
     CHECK(device.server->closeReason() == CloseReason::ProtocolViolation);
 }
 
-TEST_CASE("apssh_control server: messages outside the schema") {
+TEST_CASE("ap_control server: messages outside the schema") {
     RawDevice device;
     device.helloUnregistered();
-    const io::Json messages = apssh_test::loadFixture("messages.json");
+    const io::Json messages = ap_test::loadFixture("messages.json");
     const auto invalid = [&](const char* description) {
         for (const io::Json& example : messages.at("invalid")) {
             if (example.at("description").get<std::string>() == description) return hexBytes(example.at("cbor"));
@@ -797,7 +797,7 @@ TEST_CASE("apssh_control server: messages outside the schema") {
     }
 }
 
-TEST_CASE("apssh_control server: close sends bye") {
+TEST_CASE("ap_control server: close sends bye") {
     RawDevice device;
     device.helloRegistered("signed_list_1");
     device.server->close(ByeReason::Revoked);
@@ -812,7 +812,7 @@ TEST_CASE("apssh_control server: close sends bye") {
     CHECK_FALSE(commandStatusFromName("nic").has_value());
 }
 
-TEST_CASE("apssh_control server: configuration is checked") {
+TEST_CASE("ap_control server: configuration is checked") {
     ControlServer::Config config;
     const std::vector<uint8_t> key(32, 0x11);
     config.service_private_key = key;
@@ -832,7 +832,7 @@ TEST_CASE("apssh_control server: configuration is checked") {
     CHECK_FALSE(ControlServer::create(config, 0).ok());
 }
 
-TEST_CASE("apssh_control server: handshake limit comes from timing") {
+TEST_CASE("ap_control server: handshake limit comes from timing") {
     ControlTiming timing;
     timing.handshake_timeout_ms = 5000;
     RawDevice device("pc", timing, false);
@@ -847,7 +847,7 @@ TEST_CASE("apssh_control server: handshake limit comes from timing") {
     CHECK(ControlTiming{}.handshake_timeout_ms == 30000);
 }
 
-TEST_CASE("apssh_control server: transport closed for a protocol violation is audited as protocol_error") {
+TEST_CASE("ap_control server: transport closed for a protocol violation is audited as protocol_error") {
     RawDevice device;
     device.helloRegistered("signed_list_1");
     device.server->transportClosed(CloseReason::ProtocolViolation);
@@ -857,7 +857,7 @@ TEST_CASE("apssh_control server: transport closed for a protocol violation is au
     CHECK(device.logged("\"reason\":\"protocol_error\""));
 }
 
-TEST_CASE("apssh_control server: offerNotification tells whether the notification fits the connection") {
+TEST_CASE("ap_control server: offerNotification tells whether the notification fits the connection") {
     DeviceListUpdate update;
     SUBCASE("before hello and after the end: not sent, no error") {
         RawDevice device;

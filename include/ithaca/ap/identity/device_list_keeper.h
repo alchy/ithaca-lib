@@ -1,30 +1,30 @@
-// @component apssh_identity
-// @purpose   DeviceListKeeper: drzeny seznam zarizeni uctu v pameti, pravidla prijeti s logem a port DeviceListPort pro apssh obal.
-// @depends   core, log, apssh_secure
+// @component ap_identity
+// @purpose   DeviceListKeeper: drzeny seznam zarizeni uctu v pameti, pravidla prijeti s logem a port DeviceListPort pro ap obal.
+// @depends   core, log, ap_secure
 // @thread    any
 //
 // Jedno misto, ktere na zarizeni (i na relay) rozhoduje, ktery seznam plati. Kazdy seznam -
-// z disku, od relay, od protejsku v apssh obalu, vlastni novy podpis - jde pres accept() a tim
-// pres pravidla prijeti (apssh-registry.md, kap. 4). Trida nic neuklada: po Accepted si volajici
+// z disku, od relay, od protejsku v ap obalu, vlastni novy podpis - jde pres accept() a tim
+// pres pravidla prijeti (ap-registry.md, kap. 4). Trida nic neuklada: po Accepted si volajici
 // (L6 pres sve uloziste) vezme signedList() a zapise ho; changeCount() rika, ze je co ukladat.
 // Bez I/O. Vlakno: jedna instance patri jednomu vlaknu; mimo RT.
 #pragma once
 
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/secure/device_list_port.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/secure/device_list_port.h>
 #include <ithaca/core/result.h>
 #include <ithaca/log/log.h>
 
 #include <cstdint>
 #include <vector>
 
-namespace ithaca::apssh::identity {
+namespace ithaca::ap::identity {
 
 // Odkud seznam prisel (vycet list_source katalogu logu).
 enum class ListSource : uint8_t {
     Local,    // nacteny z disku nebo prave podepsany timto zarizenim
     Relay,    // od relay (hello, device_list_update, device_add_result)
-    Peer,     // od protejsku uvnitr apssh obalu
+    Peer,     // od protejsku uvnitr ap obalu
     Device,   // od zarizeni (pohled relay: hello, account_init, device_add_approve)
 };
 
@@ -55,7 +55,7 @@ public:
     // Kolikrat se drzeny seznam zmenil (kazde Accepted); volajici podle toho uklada.
     uint64_t changeCount() const noexcept { return change_count_; }
 
-    // ---- secure::DeviceListPort (vola apssh obal) ----
+    // ---- secure::DeviceListPort (vola ap obal) ----
     secure::ListState    listState() const override;
     std::vector<uint8_t> signedDeviceList() const override;
     bool                 acceptPeerList(ByteView signed_device_list) override;   // accept(..., ListSource::Peer)
@@ -71,4 +71,4 @@ private:
     uint64_t             change_count_ = 0;
 };
 
-}  // namespace ithaca::apssh::identity
+}  // namespace ithaca::ap::identity

@@ -1,17 +1,17 @@
-# apssh protokol – vrstva sítě, kryptografie a API (`ithaca::apssh`)
+# ap protokol – vrstva sítě, kryptografie a API (`ithaca::ap`)
 
-Část **A** zadání projektu apssh: obecný framework pro bezpečnou komunikaci mezi zařízeními
+Část **A** zadání projektu ap: obecný framework pro bezpečnou komunikaci mezi zařízeními
 (L0–L6), který žije v `ithaca-lib`. Je to **zadání pro stavbu** – jen platný stav. Aplikace nad
 ním (vzdálený přístup, chat), server `apssh-relay` a jeho nasazení, model hrozeb a milníky jsou
 v repu [alchy/apssh](https://github.com/alchy/apssh) (`docs/spec/design.md`); co je odložené,
 je v [apssh `docs/spec/deferred.md`](https://github.com/alchy/apssh/blob/main/docs/spec/deferred.md).
-Odkazy na části **B** (aplikace), **S** (server `apssh-relay`), **D** (spiky, milníky) a **E** (hrozby) míří tam. Katalog zpráv: [`../protocols/apssh-messages.md`](../protocols/apssh-messages.md).
+Odkazy na části **B** (aplikace), **S** (server `apssh-relay`), **D** (spiky, milníky) a **E** (hrozby) míří tam. Katalog zpráv: [`../protocols/ap-messages.md`](../protocols/ap-messages.md).
 Přehledová stránka v obrázcích: [apssh `docs/architektura.html`](https://github.com/alchy/apssh/blob/main/docs/architektura.html).
 
-Změny se dělají tady (v `ithaca-lib`) a commitují do upstreamu; apssh tuto knihovnu nese jako
+Změny se dělají tady (v `ithaca-lib`) a commitují do upstreamu; ap tuto knihovnu nese jako
 submodul `deps/ithaca-lib`.
 
-# Část A – apssh protokol (framework)
+# Část A – ap protokol (framework)
 
 ## A0. Principy a jak číst tuto část
 
@@ -42,8 +42,8 @@ submodul `deps/ithaca-lib`.
  ──────────────────────────────────────────────────────────────────────────────────────────────
  L5  service          rozhovor se službou: registrace, 2FA, přítomnost, schránka, pozvánky, registr
  L4  identity         zařízení, uživatelský klíč, podepsané seznamy, kontakty, kódy, tajemství
- L3  session          SSH kanály (libssh), schválení v přihlášení, datagramy (apssh media)
- L2  secure           obal relay, apssh obal, PAKE, MLS, obalení, klíče médií – jen kryptografie
+ L3  session          SSH kanály (libssh), schválení v přihlášení, datagramy (ap media)
+ L2  secure           obal relay, ap obal, PAKE, MLS, obalení, klíče médií – jen kryptografie
  L1  transport        trubka bajtů: napřímo, WebSocket 443, CONNECT; rámce, keepalive
  ──────────────────────────────────────────────────────────────────────────────────────────────
  L0  platforma        net · crypto (čip, offload) · discovery · config · log · osauth · systémová proxy
@@ -51,7 +51,7 @@ submodul `deps/ithaca-lib`.
 
 Pravidla (podmínka „hotovo“ každé vrstvy):
 
-1. **Každá vrstva = samostatná komponenta** `ithaca::apssh::<vrstva>` s vlastním portem, falešnou
+1. **Každá vrstva = samostatná komponenta** `ithaca::ap::<vrstva>` s vlastním portem, falešnou
    implementací, testy a stránkou `docs/api/`. Závislost **jen směrem dolů** (na nižší vrstvy podle tabulky A11, nikdy nahoru ani do strany), hlídá lint
    `layers.json`. Aplikace smí používat **jen L6**.
 2. **L2, L4 a kodeky L5 jsou bez I/O** („sans-I/O“): čisté stavové automaty – dostanou bajty
@@ -59,7 +59,7 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
    v klientu i na serveru, testy bez sítě, snadný fuzzing, volatelné z Pythonu v testech.
 3. **Síť a vlákna mají jen L1 a L6.** L6 má jedno vlákno služby se smyčkou (`tasks::Service`);
    pod ní nikdo nevytváří vlastní vlákna. **Jediná výjimka:** L3 smí mít na spojení **most** –
-   dvě vlákna (pro každý směr jedno), která přelévají bajty mezi apssh obalem a libssh (libssh
+   dvě vlákna (pro každý směr jedno), která přelévají bajty mezi ap obalem a libssh (libssh
    chce soket, ne náš proud; jedno vlákno by muselo čekat zároveň na soket i na náš proud, což
    bez dalšího budíku nejde). Samotné spojení SSH obsluhuje vlákno, které dodá L6 (jedno na
    příchozí relaci vzdáleného přístupu).
@@ -68,18 +68,18 @@ Pravidla (podmínka „hotovo“ každé vrstvy):
   , která jádro volá přes Python vazby `ithaca-lib`. Žádná
    logika protokolu není dvakrát.
 5. **Schémata a verze:** každá vrstva má vlastní číslo verze a vyjednává ho; formáty na drátě
-   v `docs/protocols/` – **závazné, bajt po bajtu**: `apssh-messages.cddl` (schéma zpráv),
-   `apssh-protocol.md` (obaly, rámce, otisky, obalení), `apssh-registry.md` (seznam zařízení),
-   `apssh-log-events.md` (katalog logu), se zlatými vektory v `tests/fixtures/apssh/`
-   a nezávislým generátorem `tools/apssh/` (křížová kontrola, ne implementace). **Tento dokument
+   v `docs/protocols/` – **závazné, bajt po bajtu**: `ap-messages.cddl` (schéma zpráv),
+   `ap-protocol.md` (obaly, rámce, otisky, obalení), `ap-registry.md` (seznam zařízení),
+   `ap-log-events.md` (katalog logu), se zlatými vektory v `tests/fixtures/ap/`
+   a nezávislým generátorem `tools/ap/` (křížová kontrola, ne implementace). **Tento dokument
    je přehled; při rozporu platí formát.** Změna L5 nesahá na L2. **Názvy polí vždy
    celými slovy, žádné zkratky** (`version`, ne `v`) – platí pro CBOR na
    drátě, `apssh.device.json`, JSON API i klíče v Redisu.
-   Katalog řídicích zpráv a chyb: [`docs/protocols/apssh-messages.md`](../protocols/apssh-messages.md).
+   Katalog řídicích zpráv a chyb: [`docs/protocols/ap-messages.md`](../protocols/ap-messages.md).
 6. **Aplikace mimo protokol:** most, obrazovka, vstup, schránka, disky jsou platformní komponenty
-   `ithaca-lib`, ale **nepatří do `ithaca::apssh`**; aplikace (vzdálený přístup, chat) žijí v repu
+   `ithaca-lib`, ale **nepatří do `ithaca::ap`**; aplikace (vzdálený přístup, chat) žijí v repu
    aplikace.
-7. **Volby sestavení:** `ITHACA_LIB_WITH_APSSH` (celé), server bez GUI a médií, chat bez mostu
+7. **Volby sestavení:** `ITHACA_LIB_WITH_AP` (celé), server bez GUI a médií, chat bez mostu
    a disků.
 8. **Rozpočet velikosti:** vrstva do ~5 000 řádků; když přeroste, dělá dvě věci.
 9. **Testy ve třech patrech:** jednotkové (sans-I/O jádra, zlaté vektory), shodové (C++ = Python),
@@ -117,7 +117,7 @@ závislostech – nepřidává vlastní konfiguraci, JSON ani logger:
 
 **Konfigurace v JSON (`io::LayeredConfig`):** nastavení klienta i **služby bez obsluhy** je plochý
 JSON (klíč → hodnota, hierarchie tečkou) `apssh.json`; každý klíč jde přepsat proměnnou prostředí
-`APSSH_<KLÍČ>` nebo `--klíč=hodnota`. Příklad služby s tunelem:
+`AP_<KLÍČ>` nebo `--klíč=hodnota`. Příklad služby s tunelem:
 
 ```json
 {
@@ -133,10 +133,10 @@ JSON (klíč → hodnota, hierarchie tečkou) `apssh.json`; každý klíč jde p
 ```
 
 Heslo ani jiné tajemství v konfiguraci **nikdy není** (zadává se při startu, B2). Python čte tutéž
-konfiguraci přes knihovnu (`apssh.Config`), ne vlastním kódem.
+konfiguraci přes knihovnu (`ap.Config`), ne vlastním kódem.
 
 **Deterministický log událostí (zákon 9) – nad `ithaca::log`:** všechno, co protokol loguje, je
-**událost z katalogu** `docs/protocols/apssh-log-events.md` – žádný volný text.
+**událost z katalogu** `docs/protocols/ap-log-events.md` – žádný volný text.
 
 - Událost jde do `ithaca::log::Logger` jako běžný záznam: **kanál** = komponenta (`apssh.secure`,
   `apssh.service`, …), **úroveň** z katalogu, **zpráva** = kompaktní JSON objekt `{"event":…,
@@ -155,11 +155,11 @@ konfiguraci přes knihovnu (`apssh.Config`), ne vlastním kódem.
 - Nikdy tajemství, hesla, kódy, tokeny ani klíče; e-mail zkráceně.
 
 **Kam se co ukládá (`config`, jednotně na macOS, Windows i Linuxu):** jedno pravidlo – **společná
-složka `.ithaca-config`** a v ní soubory s předponou `apssh.`; liší se jen kořen podle OS (dává
+složka `.ithaca-config`** a v ní soubory s předponou `ap.`; liší se jen kořen podle OS (dává
 ho `util::config_dir`: vytvořit, ověřit zápisem; zápis atomicky přes `io::FileWriter`, odchylku
 hlásit v logu a UI).
 
-Vše je v **rozsahu uživatele** – apssh běží pod účtem přihlášeného uživatele (B4). Složku dává
+Vše je v **rozsahu uživatele** – ap běží pod účtem přihlášeného uživatele (B4). Složku dává
 `util::config_dir` (společná složka `.ithaca-config`, **každý soubor začíná identifikátorem
 aplikace `apssh`** – pravidlo knihovny):
 
@@ -182,11 +182,11 @@ aplikace `apssh`** – pravidlo knihovny):
   jsou hodnoty `signing_key_ref` a `key_agreement_key_ref` (název klíče v CNG / TPM; na macOS
   `dataRepresentation` klíče Secure Enclave uložená v profilu – ověří S11); soukromý klíč
   v souboru nikdy není.
-- **`os_account`** = účet OS, pod kterým apssh běží; každý uživatel OS na počítači má vlastní
+- **`os_account`** = účet OS, pod kterým ap běží; každý uživatel OS na počítači má vlastní
   profil a vlastní identitu zařízení.
 - `apssh.user_key.wrapped` = uživatelský klíč zamčený dohodovým klíčem čipu; `apssh.device_list.cbor` =
   poslední podepsaný seznam zařízení.
-- **Stav stavby (profil ve verzi formátu 1, [api/apssh_profile.md](../api/apssh_profile.md)):**
+- **Stav stavby (profil ve verzi formátu 1, [api/ap_profile.md](../api/ap_profile.md)):**
   `name`, `device_class`, `role`, `relay` a `realm` mění uživatel, proto jsou v `apssh.json`
   (nastavení), ne v `apssh.device.json`; ten nese `format_version`, identitu, připnutý klíč
   služby (`relay`, `service_key`, `service_key_fingerprint`) a účet. `registration_state` má
@@ -201,13 +201,13 @@ aplikace `apssh`** – pravidlo knihovny):
   umí – proměnnou `ITHACA_CONFIG_DIR` nebo parametrem `Client.open(config_dir=…)`; každý adresář = samostatné
   zařízení s vlastní identitou. Tak jde na jednom počítači pustit dvě zařízení proti sobě
   (místní IPC a případné porty se odvozují od adresáře profilu, takže se nepotkají).
-- Záložní umístění `~/.ithaca-config` jako v ithaca-legacy; když nejde zapsat, apssh to ohlásí
+- Záložní umístění `~/.ithaca-config` jako v ithaca-legacy; když nejde zapsat, ap to ohlásí
   v logu a v UI.
 
 `ithaca-lib` je overlay nad HW a OS – kryptografie a síť se mohou přesunout do čipu / systému bez
 změny vrstev nad ní.
 
-## A3. L1 – transport (`apssh::transport`)
+## A3. L1 – transport (`ap::transport`)
 
 **Co dělá:** spolehlivou trubku bajtů (`Link`) a nespolehlivou (`DatagramLink`) k protějšku nebo ke
 službě; nic neví o identitě ani obsahu.
@@ -227,10 +227,10 @@ službě; nic neví o identitě ani obsahu.
     protějšku (místní adresy zařízení a veřejnou adresu, jak ji relay vidí na svém portu UDP).
     Kandidáti od relay jsou **neověřený údaj** (zákon 2): relay tím umí jen spojení zdržet nebo
     poslat sondy jinam, proto je sond málo a jsou malé.
-  - Po přímé cestě jde **tentýž apssh obal** (Noise NN + podpisy čipem, kontrola seznamu
+  - Po přímé cestě jde **tentýž ap obal** (Noise NN + podpisy čipem, kontrola seznamu
     zařízení) a v něm SSH s heslem – důvěra je stejná jako přes relay, jen relay už nevidí ani
     objem a časy.
-  - UDP je nespolehlivé, SSH chce proud: mezi UDP a apssh obalem je **spolehlivá vrstva**
+  - UDP je nespolehlivé, SSH chce proud: mezi UDP a ap obalem je **spolehlivá vrstva**
     (hotová knihovna, ne vlastní; výběr ve spiku S8). `Link` nad ní vypadá pro vyšší vrstvy stejně.
   - **Přímá cesta má přednost** – přenos přes relay je pomalejší a **stojí peníze za každý GB**
     (placený server). Při `connect` startují relay noha a sondy zároveň; spojení se naváže po
@@ -276,13 +276,13 @@ službě; nic neví o identitě ani obsahu.
 - **Postaveno (M1a):** `net` (sokety), `crypto::TlsClient`, `transport::Link` s adaptéry WebSocket
   přes TLS a trubka v paměti, `transport::LinkRunner` (vlákno spojení, opakování pokusů)
   a nad nimi `connection::ControlConnection` a `connection::SessionConnection`
-  ([api/apssh_transport.md](../api/apssh_transport.md), [api/apssh_connection.md](../api/apssh_connection.md)).
+  ([api/ap_transport.md](../api/ap_transport.md), [api/ap_connection.md](../api/ap_connection.md)).
   Místo pro proxy je v kódu připravené dvojí – další adaptér portu `Link`, nebo krok `CONNECT`
   mezi TCP a TLS – a vybírá se funkcí `LinkOpener`; vrstvy nad transportem se nezmění.
   Zjištění změny sítě zatím chybí (`reconnectNow()` volá vrstva nad tím).
-- Formát `docs/protocols/apssh-tunnel.md`.
+- Formát `docs/protocols/ap-tunnel.md`.
 
-## A4. L2 – secure (`apssh::secure`, sans-I/O)
+## A4. L2 – secure (`ap::secure`, sans-I/O)
 
 **Co dělá:** všechny kryptografické konstrukce protokolu na jednom místě (snadné posouzení
 a fuzzing); nic jiného.
@@ -294,7 +294,7 @@ a fuzzing); nic jiného.
   zařízení pošle veřejný klíč a **podpis hashe handshaku klíčem v čipu** (ECDSA P-256); relay
   ověří → ví, které zařízení to je. Obal relay je jen brána (zásada E), důvěru mezi zařízeními
   nenese. Sada: `Noise_NK_25519_ChaChaPoly_SHA256`.
-- **apssh obal** – šifra od konce ke konci mezi dvěma zařízeními; prolog `apssh/1` + id zařízení;
+- **ap obal** – šifra od konce ke konci mezi dvěma zařízeními; prolog `apssh/1` + id zařízení;
   neznámá / odvolaná identita (rozhodne L4) → zavřít bez odpovědi.
   **Konstrukce: Noise NN + podpisy čipem na obou stranách.**
   (1) Handshake Noise NN – obě strany jen s jednorázovými klíči (čip X25519 neumí). (2) Každá
@@ -313,7 +313,7 @@ a fuzzing); nic jiného.
   signature, protocol_versions}`; dokud protějšek rámec neověří, žádná jiná data nepřijme.
   V obalu relay podepisuje jen zařízení.
 - **Verze protokolu od konce ke konci:** verze je součástí prologu (`apssh/1`); protějšky si
-  podporované verze vymění **uvnitř** apssh obalu a obě ověří, že vyjednaná = nejvyšší společná
+  podporované verze vymění **uvnitř** ap obalu a obě ověří, že vyjednaná = nejvyšší společná
   (vyjednání přes relay se nedá snížit).
 - **Párování v LAN krátkým kódem – standardní PAKE**: **CPace** (doporučení
   CFRG), záloha **SPAKE2** (RFC 9382) – protokoly navržené pro „dvě zařízení + krátký kód“, s důkazy
@@ -343,51 +343,51 @@ a fuzzing); nic jiného.
   uživatelského klíče = `user_public_key`, ze kterého počítal párovací kód (relay nepodstrčí
   cizí obal). Obaluje se **jen** na dohodový klíč, jehož `key_agreement_signature`
   odesílatel ověřil podpisovým klíčem příjemce (L4).
-- **Klíče médií** – HKDF z apssh obalu pro datagramy L3 (explicitní nonce, okno proti přehrání).
-- Formát `docs/protocols/apssh-protocol.md`; zlaté vektory; **fuzzing je podmínka vydání**.
+- **Klíče médií** – HKDF z ap obalu pro datagramy L3 (explicitní nonce, okno proti přehrání).
+- Formát `docs/protocols/ap-protocol.md`; zlaté vektory; **fuzzing je podmínka vydání**.
 
-## A5. L3 – session (`apssh::session`)
+## A5. L3 – session (`ap::session`)
 
 **Co dělá:** kanály nad zabezpečenou trubkou.
 
-- **SSH** (libssh nad mbedTLS) uvnitř apssh obalu: identitu volajícího už prokázal apssh obal
+- **SSH** (libssh nad mbedTLS) uvnitř ap obalu: identitu volajícího už prokázal ap obal
   (L2), SSH ji převezme; v SSH je jen **keyboard-interactive – heslo účtu OS na cíli** (háček,
   ověří `osauth`). Čip se do libssh nezapojuje. Multiplex kanálů.
 - **Háček schválení v přihlášení SSH:** L6 doručí aplikaci `Request` s id volajícího zařízení
-  (z apssh obalu); politika aplikace rozhodne, zda SSH server přijme ověření `none` (zařízení už
-  má povolení), nebo chce heslo. Požadavek SSH `access-end@apssh` od volajícího povolení ruší.
-  apssh: heslo při prvním spojení zařízení, povolení trvá do odvolání (B2).
+  (z ap obalu); politika aplikace rozhodne, zda SSH server přijme ověření `none` (zařízení už
+  má povolení), nebo chce heslo. Požadavek SSH `access-end@ap` od volajícího povolení ruší.
+  ap: heslo při prvním spojení zařízení, povolení trvá do odvolání (B2).
 - **Heslo dodává volající přes API:** `connect(cíl, password=…)` nebo zpětný dotaz
   (`PasswordRequired` → `connection.provide_password(…)`). Knihovna heslo **neukládá**; pro
-  služby bez obsluhy nabízí `apssh.Credential` – tajná hodnota držená jen v paměti (nulovaná při
+  služby bez obsluhy nabízí `ap.Credential` – tajná hodnota držená jen v paměti (nulovaná při
   zániku, nikdy v logu ani ve výpisu objektu), kterou `connect(…, reconnect=True)` použije při
   každém obnovení spojení.
-- **Kanály:** proud (SSH kanál), požadavek/odpověď, **datagram** (apssh media: tenký UDP protokol
+- **Kanály:** proud (SSH kanál), požadavek/odpověď, **datagram** (ap media: tenký UDP protokol
   – FEC Reed-Solomon, bez opakování, řízení toku podle zpoždění; záloha proud). Typ kanálu je ve
   jmenném prostoru aplikace (`apssh.shell`, `chat.messages`, …); standardní SSH kanály
   (`session`, `direct-tcpip`, sftp) zůstávají pro aplikace, které je chtějí.
-- Formát `docs/protocols/apssh-media.md`.
+- Formát `docs/protocols/ap-media.md`.
 
 **Stav stavby (první krok M1a).** Komponenta `apssh_ssh` umí `exec` s heslem účtu OS; formát je
 v `apssh/docs/apssh-ssh.md` aplikace apssh (nadřazený repozitář; komponenta je od rozdělení v aplikaci). Jak se rozhodly otevřené body:
 
 - **Klíč hostitele SSH** není klíč zařízení (čip se do libssh nezapojuje): cíl má vlastní
-  softwarový klíč Ed25519 v profilu a pošle ho **úvodní výměnou uvnitř apssh obalu** těsně před
-  SSH; volající v SSH přijme jen tento klíč. Důvěru tak dál nese apssh obal, SSH nemá žádné
+  softwarový klíč Ed25519 v profilu a pošle ho **úvodní výměnou uvnitř ap obalu** těsně před
+  SSH; volající v SSH přijme jen tento klíč. Důvěru tak dál nese ap obal, SSH nemá žádné
   „důvěřuj při prvním použití“ ani `known_hosts`.
-- **`access-end@apssh`** je žádost `subsystem` na kanálu `session` (libssh neumí poslat vlastní
+- **`access-end@ap`** je žádost `subsystem` na kanálu `session` (libssh neumí poslat vlastní
   globální požadavek), ne globální požadavek SSH.
 - **Povolení** drží cíl jen v paměti (`ssh::AccessControl`); počítadla špatných hesel a blokace
   ukládá do profilu, aby přežily restart.
 - **Heslo od volajícího** je zpětné volání (`ssh::PasswordProvider`), které knihovna zavolá, jen
-  když cíl heslo chce; `apssh.Credential` a obnova spojení zatím nejsou.
+  když cíl heslo chce; `ap.Credential` a obnova spojení zatím nejsou.
 - libssh je pod LGPL-2.1 a linkuje se **staticky** do programu `apssh` i do sdílené knihovny
   `apssh` (uživatel to schválil: zdroje jsou veřejné); staví se jen s volbou
   `APSSH_WITH_SSH` aplikace apssh. Co se má při šíření přiložit: `apssh/docs/third_party.md`
   aplikace.
 - Chybí: shell s terminálem, sftp, přesměrování portů, datagramy, schválení relace uživatelem cíle.
 
-## A6. L4 – identity (`apssh::identity`, sans-I/O)
+## A6. L4 – identity (`ap::identity`, sans-I/O)
 
 **Co dělá:** komu se věří. Žádná síť – úložiště přes port `IdentityStore`.
 
@@ -418,7 +418,7 @@ v `apssh/docs/apssh-ssh.md` aplikace apssh (nadřazený repozitář; komponenta 
   `previous_list_hash` (zařízení, které bylo offline přes víc změn, má mezeru – tam rozhoduje
   podpis); **stejná `version` jen se shodnými bajty** (jinak rozdvojení →
   varování v UI, nic se nemění); nižší → odmítnout. Proti zadržení a vrácení seznamu relayem:
-  zařízení si **uvnitř apssh obalu vymění `(version, hash)`** a novější seznam si předají přímo;
+  zařízení si **uvnitř ap obalu vymění `(version, hash)`** a novější seznam si předají přímo;
   `hello` nese aktuální seznam zařízení a relay převezme vyšší platný (i po obnově Redisu ze
   zálohy). Při schválení přidání schvalující počítač **ověří `key_agreement_signature`**
   podpisovým klíčem, jehož otisk uživatel porovnal, a **sám** ze svého seznamu určí, které
@@ -434,14 +434,14 @@ v `apssh/docs/apssh-ssh.md` aplikace apssh (nadřazený repozitář; komponenta 
   odložený (deferred).
 - **Místní identity** (místní režim bez služby): kontakt platí místně; povýšení na účet = vazba
   podepsaná oběma zařízeními.
-- Formát `docs/protocols/apssh-registry.md` (seznamy, obalená tajemství).
+- Formát `docs/protocols/ap-registry.md` (seznamy, obalená tajemství).
 
-## A7. L5 – service (`apssh::service`)
+## A7. L5 – service (`ap::service`)
 
 **Co dělá:** rozhovor zařízení se službou po **řídicím spojení** (jedno na zařízení) a serverová
 role téže logiky.
 
-- **Služba a adresy:** relay nese jeden nebo více **realmů** (po instalaci realm `apssh`), adresy
+- **Služba a adresy:** relay nese jeden nebo více **realmů** (po instalaci realm `ap`), adresy
   – **adresa uživatele = jeho e-mail**: pod ním se registruje, podle něj
   ho přítel najde a v chatu ho vidí; uvnitř systému je účet vedený pod neměnným `u_…` (změna
   e-mailu = přepis jedné vazby v relay). Federace později. Konfigurace po instalaci jde **po krocích**:
@@ -499,7 +499,7 @@ role téže logiky.
   a ukazuje poslední adresy vlastním zařízením účtu v info bloku (označené **neověřeno**).
   **Na adrese žádné rozhodnutí nestojí** – zařízení se smí připojit odkudkoli a změna adresy nic
   neznamená. Pravidlo vymáhané jen relayem by důvěru nepřidalo (zákon 2) a TOTP patří k párování
-  (zákon 5); cíl chrání identita zařízení v apssh obalu a heslo v SSH.
+  (zákon 5); cíl chrání identita zařízení v ap obalu a heslo v SSH.
 - **Přítomnost (soukromá):** online jen tomu, komu uživatel dovolil, pro každou aplikaci zvlášť;
   „offline“ a „skrytý“ vypadají stejně.
 - **Schránka zpráv** (delivery service MLS): TTL 30 dní, strop velikosti, potvrzení doručení,
@@ -507,21 +507,21 @@ role téže logiky.
 - **Registr:** podepsané seznamy zařízení, obalená tajemství (vydání až po 2FA podle profilu),
   pozvánky a kontakty.
 - **Datová noha:** bez obalu relay – stačí **jednorázový `session_token`** (platnost 30 s,
-  vázaný na spojení); uvnitř nohy rovnou apssh obal, který teprve prokáže zařízení. Noha má
+  vázaný na spojení); uvnitř nohy rovnou ap obal, který teprve prokáže zařízení. Noha má
   keepalive (kratší než `proxy_read_timeout`).
-- Formát `docs/protocols/apssh-messages.md`, `apssh-registry.md`.
-- **Dělení práce knihovna × relay:** knihovna (`apssh_control`) drží **vše, co je vidět na jednom
+- Formát `docs/protocols/ap-messages.md`, `ap-registry.md`.
+- **Dělení práce knihovna × relay:** knihovna (`ap_control`) drží **vše, co je vidět na jednom
   spojení** – obal relay, kodek zpráv, pořadí kroků, oprávnění podle stavu zařízení, ověření
   podpisů a seznamu zařízení, zápis událostí do logu. Relay drží **jen stav sdílený mezi
   spojeními** (účty, seznamy, rozpracované registrace a žádosti, meze, e-maily, TOTP, přítomnost).
   Automat relay (`ControlServer`) vydává **typované příkazy** („založ registraci“, „ověř kód“,
   „ulož seznam“) a čeká na **typovaný výsledek**; bez výsledku kroku brány žádná operace
-  neskončí. Popis: [api/apssh_control.md](../api/apssh_control.md); pro Python
-  [api/apssh_python.md](../api/apssh_python.md).
+  neskončí. Popis: [api/ap_control.md](../api/ap_control.md); pro Python
+  [api/ap_python.md](../api/ap_python.md).
 - **Implementace serverové role** (`apssh-relay`: access-manager, Redis, nginx, nasazení,
-  logy, administrace) je v zadání apssh, část S.
+  logy, administrace) je v zadání ap, část S.
 
-## A8. L6 – fasáda a API (`apssh`)
+## A8. L6 – fasáda a API (`ap`)
 
 **Co dělá:** jediné, co vidí aplikace. Skládá L1–L5, drží vlákno služby, frontu událostí, politiku
 aplikace.
@@ -540,7 +540,7 @@ konci, podepsaný seznam zařízení, server nevidí obsah.
 | 2FA při spojení | ne – zařízení + heslo; TOTP jen při registraci a přidání zařízení | ne | ne |
 | 2FA pro sdílená tajemství | ano, offline 12 h | ano, offline 30 dní | ne |
 | místní režim bez služby | ne | ano | ano |
-| typické použití | apssh – vzdálený přístup | chat | testy, uzavřená LAN |
+| typické použití | ap – vzdálený přístup | chat | testy, uzavřená LAN |
 
 Profil jde poskládat i po vrstvách (`Security.custom(...)`); služba může vyžadovat minimum;
 uživatel smí profil jen zpřísnit.
@@ -563,7 +563,7 @@ v L5) je v protokolu, rozhodnutí v aplikaci. Fáze 2: passkey (WebAuthn) v tele
 | `Client` | vstupní bod | `Client.open(app=…, security=…)`, `.registered`, `.register(email)`, `.add_to_account(email)` → `DevicePairing`, `.devices`, `.contacts`, `.nearby`, `.connect(cíl)`, `.listen()`, `.events()`, `.secret(název)`, `.close()` |
 | `Registration` | registrace uživatele | `.code`, `.expires_at`, `.complete(totp)`, `.safety_code`, `.cancel()` |
 | `DevicePairing` | přidání zařízení | nové zařízení: `.expires_at`, `.submit_code(totp)`, `.pairing_code`, `.confirm()`, `.wait_for_approval()`, `.cancel()`; na počítači jako `Request` (`purpose = "add_device"`): `.pairing_code`, `.approve()`, `.deny()` |
-| `Device` | zařízení uživatele | `.name`, `.kind` (počítač / telefon), `.fingerprint`, `.online`, `.info` (účet OS, verze apssh, verze OS, poslední adresy – neověřeno), `.remove()` |
+| `Device` | zařízení uživatele | `.name`, `.kind` (počítač / telefon), `.fingerprint`, `.online`, `.info` (účet OS, verze ap, verze OS, poslední adresy – neověřeno), `.remove()` |
 | `Nearby` | hledání a párování v LAN | `.start()`, `.found`, `.pair(zařízení)` → `NearbyPairing` (`.code`, `.confirm()`, `.reject()`), `.stop()` |
 | `Contact` | přítel | `.address` (e-mail), `.alias` (lokální, volitelný), `.safety_code`, `.verify()`, `.send(…)`, `.connect()`, `.remove()` |
 | `Request` | příchozí žádost | `.code`, `.who`, `.purpose`, `.approve()`, `.deny()`, `.require_2fa()`, `.ask_user()` |
@@ -581,10 +581,10 @@ Události: `NearbyFound`, `MessageReceived`, `RequestReceived`, `ConnectionOpene
 Python (chat):
 
 ```python
-import apssh
+from ithaca import ap
 
-client = apssh.Client.open(app="chat",
-                           security=apssh.Security.standard())   # vrstvy bezpečnosti volí vývojář
+client = ap.Client.open(app="chat",
+                           security=ap.Security.standard())   # vrstvy bezpečnosti volí vývojář
 
 if not client.registered:
     reg = client.register(email="tomas@firma.cz")
@@ -597,20 +597,20 @@ petr.send("Ahoj!")                                    # doručí se, i když Pet
 
 for event in client.events():                         # nebo: async for event in client.events_async()
     match event:
-        case apssh.MessageReceived(message=m):
+        case ap.MessageReceived(message=m):
             print(m.sender, m.text)
             m.ack()
-        case apssh.RequestReceived(request=r):
+        case ap.RequestReceived(request=r):
             r.ask_user()                              # nebo r.approve() / r.deny() / r.require_2fa()
 ```
 
 C++ (vzdálený shell):
 
 ```cpp
-#include <ithaca/apssh/client.h>
+#include <ithaca/ap/client.h>
 
-auto client = apssh::Client::open({.app = "apssh",
-                                  .security = apssh::Security::strict()});
+auto client = ap::Client::open({.app = "apssh",
+                                  .security = ap::Security::strict()});
 if (!client) { log(client.error()); return; }        // chyby hodnotou (Result), žádné výjimky
 
 auto conn = client->connect("mac@tomas");          // schválení a 2FA řeší framework
@@ -618,13 +618,13 @@ auto shell = conn->openStream("apssh.shell");
 shell->write("ls\n");
 
 while (auto event = client->nextEvent()) {            // z vlákna aplikace, nikdy neblokuje GUI
-    if (auto* data = event->as<apssh::StreamData>()) print(data->bytes);
+    if (auto* data = event->as<ap::StreamData>()) print(data->bytes);
 }
 ```
 
 ### A8.5 Jazyky a pravidla API
 
-- **Jádro C++** (`ithaca::apssh`), pod ním **ploché C API** `apssh_c.h` (C11, neprůhledné ukazatele,
+- **Jádro C++** (`ithaca::ap`), pod ním **ploché C API** `ap_c.h` (C11, neprůhledné ukazatele,
   kódy chyb).
 - **Verzování:** do 1.0 se API smí měnit; **od 1.0 semver** – menší verze jen
   přidávají, nekompatibilní změna = nová hlavní verze; **C API se stabilním ABI** (jen přibývají
@@ -632,31 +632,31 @@ while (auto event = client->nextEvent()) {            // z vlákna aplikace, nik
   s varováním aspoň jednu hlavní verzi. Protokol na drátě se verzuje zvlášť (vyjednávání po
   vrstvách, A1).
 - **Python – plnohodnotné API vrstvy sítě** (požadavek 2026-12-13): celý protokol jde používat
-  z Pythonu přes **kompilovaná rozhraní – cffi nad plochým C API** (`apssh_c.h`; tvar funkcí si
+  z Pythonu přes **kompilovaná rozhraní – cffi nad plochým C API** (`ap_c.h`; tvar funkcí si
   Python čte přímo z hlavičky, takže se s knihovnou nerozejde; **jedno kolo na platformu** pro
   všechny verze Pythonu; stejné C API později pro Swift a Kotlin). Třídy, výjimky, `asyncio`
   a typové anotace jsou čistý Python nad ním; události čte Python ve vedlejším vlákně a předává
   je smyčce `asyncio` (C API do Pythonu nevolá). Test hlídá, že C++, C API a Python mají stejný
   seznam metod. Klientské API v Pythonu vzniká **spolu s C++ od M1a** (zákon 8) – nejen v relay, ale v jakémkoli
-  pythonovém programu (nástroje, skripty, testy, další aplikace). Balíček `apssh`:
-  - **`apssh`** – klientské API L6 se stejnými třídami jako C++ v `snake_case` (`Client`,
+  pythonovém programu (nástroje, skripty, testy, další aplikace). Balíček `ithaca.ap`:
+  - **`ap`** – klientské API L6 se stejnými třídami jako C++ v `snake_case` (`Client`,
     `Registration`, `DevicePairing`, `Connection`, kanály, zprávy), výjimky
-    (`apssh.ApprovalDenied`, `apssh.NotRegistered` …), **sync i `asyncio`**, typové anotace
+    (`ap.ApprovalDenied`, `ap.NotRegistered` …), **sync i `asyncio`**, typové anotace
     (`.pyi`);
-  - **`apssh.server`** – serverová strana pro `apssh-relay` a další servery: obal relay
+  - **`ap.server`** – serverová strana pro `apssh-relay` a další servery: obal relay
     (handshake Noise NK + ověření podpisu čipem), kodeky a schéma zpráv L5, sans-I/O kontroly
     (seznam zařízení a pravidla přijetí, otisky); **bez sítě a vláken** –
     I/O si dělá Python (asyncio, WebSocket), knihovna jen přetváří bajty a zprávy;
-  - **`apssh.crypto`** – otisky, ověření podpisů, obalení / rozbalení tajemství (zlaté vektory
+  - **`ap.crypto`** – otisky, ověření podpisů, obalení / rozbalení tajemství (zlaté vektory
     z C++ platí i v Pythonu);
-  - **`apssh.testing`** – falešná služba v procesu (`FakeService`), falešný čip;
+  - **`ap.testing`** – falešná služba v procesu (`FakeService`), falešný čip;
   - **kola (wheels)** pro macOS, Windows a **Linux** (relay), jedna verze s knihovnou; logika
     protokolu se v Pythonu **nikdy nepíše podruhé** – testy shody C++ = Python (A1 bod 9).
 - **C++:** `Result<T>`, události frontou, žádná zpětná volání ze služby do aplikace, nic neblokuje GUI.
 - **Jména:** anglicky, celá slova, sloveso pro akci, podstatné jméno pro třídu; jedna třída = jedna
   věc nebo operace.
-- **Pro začátečníky:** návod „za 10 minut“ (`docs/api/apssh.md`, Python i C++), ukázky jako testy,
-  **falešná služba v procesu** (`apssh.testing.FakeService`), chybové hlášky s radou.
+- **Pro začátečníky:** návod „za 10 minut“ (`docs/api/ap.md`, Python i C++), ukázky jako testy,
+  **falešná služba v procesu** (`ap.testing.FakeService`), chybové hlášky s radou.
 
 ---
 
@@ -731,7 +731,7 @@ zařízení, podpis seznamu, výběr tajemství · L2 obálky a obalení tajemst
 - **Ztráta čipu** (vymazání TPM, reset firmware, přeinstalace macOS) = ztráta identity
   i uživatelského klíče na tom počítači; s jediným počítačem = ztráta účtu (obnova je odložená).
   Proto GUI po registraci **důrazně doporučí přidat druhý počítač**. Virtuální stroj bez vTPM
-  apssh nespustí.
+  ap nespustí.
 - **Odebrání** z počítače (seznam bez něj, smazání jeho kopií tajemství, rotace) je **po MVP**
   (deferred).
 - **Reset účtu – založení znovu pod stejným e-mailem** (ztráta všech počítačů, vymazaný čip):
@@ -752,12 +752,12 @@ Vrstvy: L6 přidání (R2) · L5 rozeslání · L4 seznam (odebrání a rotace p
 
 ### R4 – Spojení a schválení
 
-`connect(peer, app)` → L1 vybere cestu → L2 apssh obal (identita z L4) → L3 SSH přihlášení →
-**háček schválení**: L6 doručí aplikaci `Request` → podle politiky aplikace (apssh: heslo účtu OS
+`connect(peer, app)` → L1 vybere cestu → L2 ap obal (identita z L4) → L3 SSH přihlášení →
+**háček schválení**: L6 doručí aplikaci `Request` → podle politiky aplikace (ap: heslo účtu OS
 na cíli, B2; jiné aplikace: panel / 2FA) → kanály.
 
 Vrstvy: L6 politika, `Request`, `Connection` · L5 `connect`, token nohy · L4 je volající registrovaný
-a neodvolaný? · L3 SSH, háček · L2 apssh obal · L1 cesta (443 / proxy; napřímo po MVP).
+a neodvolaný? · L3 SSH, háček · L2 ap obal · L1 cesta (443 / proxy; napřímo po MVP).
 
 ### R5 – Zprávy (i offline)
 
@@ -807,7 +807,7 @@ v LAN · L0 `discovery`.
 | **L5 service** | e-mail, QR, 5 min, 2FA | 2FA, doručení | rozeslání | `connect`, noha | schránka | vydání po 2FA | pozvánky | – |
 | **L4 identity** | uživatelský klíč | podpis seznamu, třída | nahrazení (rotace po MVP) | registrován? | komu | výběr, offline | pravidla důvěry | místní identity |
 | **L3 session** | – | – | – | SSH, háček | živý kanál | – | – | – |
-| **L2 secure** | obal relay | MLS, obalení | – | apssh obal | MLS | obalení | – | PAKE |
+| **L2 secure** | obal relay | MLS, obalení | – | ap obal | MLS | obalení | – | PAKE |
 | **L1 transport** | ke službě | ke službě | ke službě | 443 / proxy | řídicí spojení | ke službě | ke službě | napřímo v LAN |
 | **L0 platforma** | čip | čip | – | čip | – | čip | – | discovery |
 
@@ -818,55 +818,55 @@ v LAN · L0 `discovery`.
 
 | Vrstva | Komponenta | Co dá | Pod ní |
 |---|---|---|---|
-| L7 | aplikace nad knihovnou | apssh (vzdálený přístup, program `apssh`) a apchat (chat; repo apssh, složka `apchat/`, vlastní sdílená knihovna nad `ithaca::apssh_c`) | L6 |
-| L6 | `ithaca::apssh` (fasáda) | jednoduché API, profily, politika, vlákno služby, C API, Python | L1–L5 |
-| L5 | `ithaca::apssh::service` | klientská role: registrace, přidání zařízení, spojení, rozeslání seznamu, schránka; kodeky zpráv (`docs/protocols/apssh-messages.md`) a sans-I/O kontroly (token, seznam) i pro relay přes Python vazby | L4, L2, L1 |
-| L4 | `ithaca::apssh::identity` (sans-I/O) | zařízení, uživatelský klíč, podepsané seznamy (verze), kontakty a aliasy, tajemství, místní identity | L2, `crypto` |
-| L3 | `ithaca::apssh::session` | SSH kanály, přihlášení klíčem zařízení + heslem účtu OS (háček), datagramy (apssh media) | `ssh` (libssh), `osauth`, L2, L1 |
-| L2 | `ithaca::apssh::secure` (sans-I/O) | obal relay, apssh obal, otisky (SHA-256, 64 hex), obálky, obalení, klíče médií | `crypto` |
-| L1 | `ithaca::apssh::transport` | žebříček cest, WebSocket přes TLS 443 (platný certifikát), řídicí spojení a datové nohy, rámce, keepalive, obnova | `net`, `crypto` (TLS), systémová proxy |
+| L7 | aplikace nad knihovnou | apssh (vzdálený přístup, program `apssh`) a apchat (chat; repo apssh, složka `apchat/`, vlastní sdílená knihovna nad `ithaca::ap_c`) | L6 |
+| L6 | `ithaca::ap` (fasáda) | jednoduché API, profily, politika, vlákno služby, C API, Python | L1–L5 |
+| L5 | `ithaca::ap::service` | klientská role: registrace, přidání zařízení, spojení, rozeslání seznamu, schránka; kodeky zpráv (`docs/protocols/ap-messages.md`) a sans-I/O kontroly (token, seznam) i pro relay přes Python vazby | L4, L2, L1 |
+| L4 | `ithaca::ap::identity` (sans-I/O) | zařízení, uživatelský klíč, podepsané seznamy (verze), kontakty a aliasy, tajemství, místní identity | L2, `crypto` |
+| L3 | `ithaca::ap::session` | SSH kanály, přihlášení klíčem zařízení + heslem účtu OS (háček), datagramy (ap media) | `ssh` (libssh), `osauth`, L2, L1 |
+| L2 | `ithaca::ap::secure` (sans-I/O) | obal relay, ap obal, otisky (SHA-256, 64 hex), obálky, obalení, klíče médií | `crypto` |
+| L1 | `ithaca::ap::transport` | žebříček cest, WebSocket přes TLS 443 (platný certifikát), řídicí spojení a datové nohy, rámce, keepalive, obnova | `net`, `crypto` (TLS), systémová proxy |
 | L0 | `net`, `crypto`, `discovery`, `ssh`, `config`, `log`, `osauth` | platforma a cizí knihovny za adaptéry; `config` (rozsah uživatele), `log` (`ithaca::log`), `osauth` (ověření hesla účtu OS: Windows `LogonUser`, macOS PAM / Open Directory; info o účtu a verzi OS) | OS, HW, 3rd-party |
 
 **Stav stavby a jména v kódu.** Postavené jsou `crypto` a `net` (L0), transport L1 (WebSocket
 přes TLS, bez proxy), jádro L2, jádro L4 a řídicí spojení L5 (obě role) – jádro L2–L5 bez I/O,
-ověřené proti zlatým vektorům – spojení nad sítí (`apssh_connection`), **první podoba fasády L6**
-(`apssh_profile`, `apssh_device`: profil na disku, registrace, přidání zařízení, seznam,
+ověřené proti zlatým vektorům – spojení nad sítí (`ap_connection`), **první podoba fasády L6**
+(`ap_profile`, `ap_device`: profil na disku, registrace, přidání zařízení, seznam,
 přejmenování a odvolání, relace jako proud bajtů) a nad tím vším ploché C API se sdílenou
 knihovnou a balíčkem Pythonu. Fasáda zatím nemá bezpečnostní profily, žádosti s politikou,
 kontakty, zprávy ani službu na pozadí (A8); třídy z tabulky A8.3 jsou cíl, dnešní rozhraní je
-`device::Device` / `apssh.Device`. Jmenný prostor odpovídá tabulce (`ithaca::apssh::secure`,
-`ithaca::apssh::identity`); komponenty a cíle CMake mají kvůli lintu vrstev plochá jména:
+`device::Device` / `ap.Device`. Jmenný prostor odpovídá tabulce (`ithaca::ap::secure`,
+`ithaca::ap::identity`); komponenty a cíle CMake mají kvůli lintu vrstev plochá jména:
 
 | Komponenta (lint, cíl `ithaca::…`) | Jmenný prostor | Co obsahuje | Stránka |
 |---|---|---|---|
-| `apssh_codec` | `ithaca::apssh::codec` | přísné deterministické CBOR, hex, UTF-8 (společné pro L2, L4, L5) | [api/apssh_codec.md](../api/apssh_codec.md) |
-| `apssh_events` | `ithaca::apssh::events` | katalog a kodér událostí logu, zápis do `ithaca::log` | [api/apssh_events.md](../api/apssh_events.md) |
-| `apssh_secure` | `ithaca::apssh::secure` | L2: obal relay, apssh obal, rámce, otisky, obalení tajemství | [api/apssh_secure.md](../api/apssh_secure.md) |
-| `apssh_identity` | `ithaca::apssh::identity` | L4: seznam zařízení, pravidla přijetí, nová verze seznamu | [api/apssh_identity.md](../api/apssh_identity.md) |
-| `apssh_control` | `ithaca::apssh::control` | L5: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky), relace mezi zařízeními `DeviceSession` | [api/apssh_control.md](../api/apssh_control.md) |
+| `ap_codec` | `ithaca::ap::codec` | přísné deterministické CBOR, hex, UTF-8 (společné pro L2, L4, L5) | [api/ap_codec.md](../api/ap_codec.md) |
+| `ap_events` | `ithaca::ap::events` | katalog a kodér událostí logu, zápis do `ithaca::log` | [api/ap_events.md](../api/ap_events.md) |
+| `ap_secure` | `ithaca::ap::secure` | L2: obal relay, ap obal, rámce, otisky, obalení tajemství | [api/ap_secure.md](../api/ap_secure.md) |
+| `ap_identity` | `ithaca::ap::identity` | L4: seznam zařízení, pravidla přijetí, nová verze seznamu | [api/ap_identity.md](../api/ap_identity.md) |
+| `ap_control` | `ithaca::ap::control` | L5: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky), relace mezi zařízeními `DeviceSession` | [api/ap_control.md](../api/ap_control.md) |
 | `net` | `ithaca::net` | L0: sokety TCP (Winsock, BSD sokety), čekání s budíkem | [api/net.md](../api/net.md) |
-| `apssh_transport` | `ithaca::apssh::transport` | L1: port `Link`, klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner`, adresa relay | [api/apssh_transport.md](../api/apssh_transport.md) |
-| `apssh_connection` | `ithaca::apssh::connection` | L1 + L5 dohromady: `fetchCompat`, řídicí spojení `ControlConnection` (vlákno, fronta událostí, obnova po výpadku), relace nad datovou nohou `SessionConnection` | [api/apssh_connection.md](../api/apssh_connection.md) |
+| `ap_transport` | `ithaca::ap::transport` | L1: port `Link`, klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner`, adresa relay | [api/ap_transport.md](../api/ap_transport.md) |
+| `ap_connection` | `ithaca::ap::connection` | L1 + L5 dohromady: `fetchCompat`, řídicí spojení `ControlConnection` (vlákno, fronta událostí, obnova po výpadku), relace nad datovou nohou `SessionConnection` | [api/ap_connection.md](../api/ap_connection.md) |
 | `osauth` | `ithaca::osauth` | L0: port `PasswordVerifier` – ověření hesla účtu procesu (Windows `LogonUserW`, Linux a macOS PAM), testovací ověřovač | aplikace apssh: `apssh/docs/osauth.md` |
 | `apssh_ssh` | `ithaca::apssh::ssh` | L3 (aplikace apssh, `APSSH_WITH_SSH`): server a klient SSH nad proudem bajtů (libssh), klíč hostitele z úvodní výměny, povolení a počítání pokusů, `exec` | `apssh/docs/apssh_ssh.md` |
 | `apssh_access` | `ithaca::apssh::access` | L6 (aplikace apssh, `APSSH_WITH_SSH`): služba cíle `AccessService` (klíč hostitele a pokusy v profilu) a spojení volajícího `RemoteConnection` / `exec` nad fasádou | `apssh/docs/apssh_access.md` |
-| `apssh_profile` | `ithaca::apssh::profile` | L6: profil zařízení na disku – identita, nastavení, účet, připnutý klíč služby, zámek | [api/apssh_profile.md](../api/apssh_profile.md) |
-| `apssh_device` | `ithaca::apssh::device` | L6: fasáda `Device` (profil + řídicí spojení + relace, události frontou) a relace `Session`; nad ní program `apssh` | [api/apssh_device.md](../api/apssh_device.md) |
-| `apssh_c` | – (C, `apssh_*`) | ploché C API `apssh_c.h` a sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`) | [api/apssh_c.md](../api/apssh_c.md) |
-| `apssh-python` | balíček `apssh` | Python nad C API (cffi): `apssh.Device` (fasáda), `apssh.core`, `apssh.server` | [api/apssh_python.md](../api/apssh_python.md) |
+| `ap_profile` | `ithaca::ap::profile` | L6: profil zařízení na disku – identita, nastavení, účet, připnutý klíč služby, zámek | [api/ap_profile.md](../api/ap_profile.md) |
+| `ap_device` | `ithaca::ap::device` | L6: fasáda `Device` (profil + řídicí spojení + relace, události frontou) a relace `Session`; nad ní program `apssh` | [api/ap_device.md](../api/ap_device.md) |
+| `ap_c` | – (C, `ap_*`) | ploché C API `ap_c.h` a sdílená knihovna `ap` (cíl `ithaca::ap_shared`) | [api/ap_c.md](../api/ap_c.md) |
+| `ap-python` | balíček `ap` | Python nad C API (cffi): `ap.Device` (fasáda), `ap.core`, `ap.server` | [api/ap_python.md](../api/ap_python.md) |
 
-L2 na L4 nezávisí: co apssh obal potřebuje od seznamu zařízení, říká port `secure::DeviceListPort`,
+L2 na L4 nezávisí: co ap obal potřebuje od seznamu zařízení, říká port `secure::DeviceListPort`,
 který implementuje `identity::DeviceListKeeper`. Z L2 zatím chybí obálky zpráv a klíče médií, z L4
 kontakty, tajemství a místní identity (ukládání účtu a seznamu dělá profil L6), z L5 schránka
 zpráv.
-Relaci mezi zařízeními nad datovou nohou (token nohy, apssh obal, šifrovaný proud, zavírací rámec)
-dává `control::DeviceSession`, v C API `apssh_session_*` a v Pythonu `apssh.core.DeviceSession`;
-nad skutečnou nohou ji vede `connection::SessionConnection` (`apssh_session_connection_*`,
-`apssh.core.SessionConnection`). Z L1 chybí cesta přes proxy (M1b) a přímá cesta (M1c). Z L3 je
+Relaci mezi zařízeními nad datovou nohou (token nohy, ap obal, šifrovaný proud, zavírací rámec)
+dává `control::DeviceSession`, v C API `ap_session_*` a v Pythonu `ap.core.DeviceSession`;
+nad skutečnou nohou ji vede `connection::SessionConnection` (`ap_session_connection_*`,
+`ap.core.SessionConnection`). Z L1 chybí cesta přes proxy (M1b) a přímá cesta (M1c). Z L3 je
 postavený první krok M1a – `exec` s heslem účtu OS a povolením (A5, „Stav stavby“); shell, přenos
 souborů a datagramy chybí.
 
-Aplikační komponenty (`ithaca-lib`, ale **mimo** `ithaca::apssh`): `bridge`, `screen`, `video`,
+Aplikační komponenty (`ithaca-lib`, ale **mimo** `ithaca::ap`): `bridge`, `screen`, `video`,
 `input`, `clipboard`, `audio` (most, B3); `term`, `process`, `desktop`, `fsmount`, `clouddrive`,
 `gui` (přepis, shell, lišta a služba, disky, okno; dialogy Nastavení · Služba, Registrace, Přidat zařízení, info blok; B4–B6).
 

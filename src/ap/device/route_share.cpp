@@ -1,13 +1,13 @@
-// @component apssh_device
+// @component ap_device
 // @purpose   Mereni a vymena cest: kodek zpravy `route`, vlakno casovace a obsluha prichozich relaci.
-// @depends   core, net, apssh_codec, apssh_transport
+// @depends   core, net, ap_codec, ap_transport
 // @thread    any
-#include <ithaca/apssh/device/route_share.h>
+#include <ithaca/ap/device/route_share.h>
 
 #include "frame.h"
 
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/transport/relay_address.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/transport/relay_address.h>
 #include <ithaca/core/result.h>
 #include <ithaca/net/route.h>
 
@@ -18,7 +18,7 @@
 #include <mutex>
 #include <thread>
 
-namespace ithaca::apssh::device {
+namespace ithaca::ap::device {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -303,4 +303,4 @@ std::string RouteShare::name(std::span<const uint8_t> address) const {
     return found == impl_->names.end() ? std::string() : found->second;
 }
 
-}  // namespace ithaca::apssh::device
+}  // namespace ithaca::ap::device

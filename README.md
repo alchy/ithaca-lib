@@ -33,31 +33,31 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 | `ithaca::testkit` | testy stránek bez okna, soubory v paměti, falešný renderer | [testkit](docs/api/testkit.md) |
 | `ithaca::crypto` | obálka nad mbedTLS (SHA-256, HKDF, AEAD, X25519, P-256), port identity zařízení `DeviceKeys`, klient TLS s ověřením certifikátu úložištěm systému | [crypto](docs/api/crypto.md) |
 | `ithaca::net` | sokety TCP (Winsock, BSD sokety): spojení podle jména, neblokující čtení a zápis, čekání s budíkem | [net](docs/api/net.md) |
-| `ithaca::apssh_codec` | přísné deterministické CBOR, hex, UTF-8 | [apssh_codec](docs/api/apssh_codec.md) |
-| `ithaca::apssh_events` | deterministický log protokolu apssh (katalog událostí, kodér) | [apssh_events](docs/api/apssh_events.md) |
-| `ithaca::apssh_secure` | bezpečný kanál apssh bez I/O: Noise NK a NN, rámce, otisky, obalení tajemství | [apssh_secure](docs/api/apssh_secure.md) |
-| `ithaca::apssh_identity` | seznam zařízení účtu bez I/O: formát, podpis, pravidla přijetí | [apssh_identity](docs/api/apssh_identity.md) |
-| `ithaca::apssh_control` | řídicí spojení bez I/O: typované zprávy, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky); relace mezi zařízeními nad datovou nohou `DeviceSession` | [apssh_control](docs/api/apssh_control.md) |
-| `ithaca::apssh_transport` | transport k relay (L1): port `Link`, vlastní klient WebSocketu přes TLS, HTTP GET, vlákno spojení s opakováním pokusů | [apssh_transport](docs/api/apssh_transport.md) |
-| `ithaca::apssh_connection` | spojení nad skutečnou sítí: `fetchCompat`, řídicí spojení `ControlConnection`, relace nad datovou nohou `SessionConnection` | [apssh_connection](docs/api/apssh_connection.md) |
-| `ithaca::apssh_profile` | profil zařízení na disku: identita, nastavení, účet, připnutý klíč služby, zámek | [apssh_profile](docs/api/apssh_profile.md) |
-| `ithaca::apssh_device` | **fasáda L6**: `Device` – zařízení s profilem, spojením a relacemi; registrace, přidání zařízení, seznam, odvolání; nad ní aplikace (program `apssh`, apchat) | [apssh_device](docs/api/apssh_device.md) |
-| `ithaca::apssh_shared` | sdílená knihovna `apssh` s plochým C API (`apssh_c.h`); nad ní balíček Pythonu `apssh` | [apssh_c](docs/api/apssh_c.md), [apssh_python](docs/api/apssh_python.md) |
+| `ithaca::ap_codec` | přísné deterministické CBOR, hex, UTF-8 | [ap_codec](docs/api/ap_codec.md) |
+| `ithaca::ap_events` | deterministický log protokolu ap (katalog událostí, kodér) | [ap_events](docs/api/ap_events.md) |
+| `ithaca::ap_secure` | bezpečný kanál ap bez I/O: Noise NK a NN, rámce, otisky, obalení tajemství | [ap_secure](docs/api/ap_secure.md) |
+| `ithaca::ap_identity` | seznam zařízení účtu bez I/O: formát, podpis, pravidla přijetí | [ap_identity](docs/api/ap_identity.md) |
+| `ithaca::ap_control` | řídicí spojení bez I/O: typované zprávy, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky); relace mezi zařízeními nad datovou nohou `DeviceSession` | [ap_control](docs/api/ap_control.md) |
+| `ithaca::ap_transport` | transport k relay (L1): port `Link`, vlastní klient WebSocketu přes TLS, HTTP GET, vlákno spojení s opakováním pokusů | [ap_transport](docs/api/ap_transport.md) |
+| `ithaca::ap_connection` | spojení nad skutečnou sítí: `fetchCompat`, řídicí spojení `ControlConnection`, relace nad datovou nohou `SessionConnection` | [ap_connection](docs/api/ap_connection.md) |
+| `ithaca::ap_profile` | profil zařízení na disku: identita, nastavení, účet, připnutý klíč služby, zámek | [ap_profile](docs/api/ap_profile.md) |
+| `ithaca::ap_device` | **fasáda L6**: `Device` – zařízení s profilem, spojením a relacemi; registrace, přidání zařízení, seznam, odvolání; nad ní aplikace (program `apssh`, apchat) | [ap_device](docs/api/ap_device.md) |
+| `ithaca::ap_shared` | sdílená knihovna `ap` s plochým C API (`ap_c.h`); nad ní balíček Pythonu `ithaca.ap` | [ap_c](docs/api/ap_c.md), [ap_python](docs/api/ap_python.md) |
 
-Poslední skupina (`crypto`, `net` a `apssh_*`) je **protokol apssh** – staví se jen s volbou
-`ITHACA_LIB_WITH_APSSH=ON`. Zadání protokolu je v [`docs/apssh/design.md`](docs/apssh/design.md),
-závazné formáty v [`docs/protocols/`](docs/protocols), zlaté vektory v `tests/fixtures/apssh/`.
+Poslední skupina (`crypto`, `net` a `ap_*`) je **protokol ap** – staví se jen s volbou
+`ITHACA_LIB_WITH_AP=ON`. Zadání protokolu je v [`docs/ap/design.md`](docs/ap/design.md),
+závazné formáty v [`docs/protocols/`](docs/protocols), zlaté vektory v `tests/fixtures/ap/`.
 Jádro (L2–L5) je bez soketů, vláken a hodin a je ověřené proti vektorům bajt po bajtu. Síť je
-až nad ním: `net`, klient TLS v `crypto`, `apssh_transport` (WebSocket) a `apssh_connection` –
+až nad ním: `net`, klient TLS v `crypto`, `ap_transport` (WebSocket) a `ap_connection` –
 zařízení se na relay připojí samo, bez cizí knihovny, a certifikát relay ověřuje úložiště důvěry
-systému. Z jiných jazyků se vše používá přes ploché C API ve sdílené knihovně `apssh`; balíček
-Pythonu `apssh` (`python/apssh`, cffi) nad ním dává `apssh.core` (automat zařízení, relace mezi
-zařízeními, spojení nad sítí `Connection`) a `apssh.server` (jádro protokolu pro relay).
-**Aplikace používá fasádu** `apssh_device` (`device::Device`, v Pythonu `apssh.Device`): zařízení
+systému. Z jiných jazyků se vše používá přes ploché C API ve sdílené knihovně `ap`; balíček
+Pythonu `ap` (`python/ithaca/ap`, cffi) nad ním dává `ap.core` (automat zařízení, relace mezi
+zařízeními, spojení nad sítí `Connection`) a `ap.server` (jádro protokolu pro relay).
+**Aplikace používá fasádu** `ap_device` (`device::Device`, v Pythonu `ap.Device`): zařízení
 s profilem na disku, které se samo připojí, uloží účet a seznam zařízení a otevírá relace. Místní
-webové rozhraní aplikace dává `apssh_local_web` (server HTTP jen na `127.0.0.1`, token sezení,
+webové rozhraní aplikace dává `ap_local_web` (server HTTP jen na `127.0.0.1`, token sezení,
 ochrana požadavků; službu a stránku dodá aplikace). Zkouška živého relay bez profilu je ukázka
-`examples/apssh-probe`. Aplikace nad knihovnou (program `apssh` s webovým rozhraním a vzdáleným
+`examples/ap-probe`. Aplikace nad knihovnou (program `apssh` s webovým rozhraním a vzdáleným
 přístupem přes SSH, apchat) jsou v nadřazeném repozitáři.
 
 ## Sestavení a testy
@@ -70,7 +70,7 @@ Potřebujete CMake 3.22 nebo novější, překladač C++20, Ninja nebo make a pr
 ./ithaca-lib-run.sh            # přeloží, co je potřeba, a pustí testy
 ./ithaca-lib-run.sh build      # jen překlad
 ./ithaca-lib-run.sh test       # překlad a testy
-./ithaca-lib-run.sh clean -DITHACA_LIB_WITH_APSSH=ON   # od nuly, s volbami CMake
+./ithaca-lib-run.sh clean -DITHACA_LIB_WITH_AP=ON   # od nuly, s volbami CMake
 ```
 
 Na macOS skript staví vše. **Na Linuxu staví bez okna, zvuku, MIDI a 3D** (server bez grafiky);
@@ -91,13 +91,13 @@ Visual Studio 2022 nebo Build Tools s C++, CMake a Ninja. Prostředí MSVC si sk
 
 ```
 .\ithaca-lib-run.ps1                                   # přeloží a pustí testy (bez okna, zvuku, MIDI a 3D)
-.\ithaca-lib-run.ps1 clean -DITHACA_LIB_WITH_APSSH=ON
+.\ithaca-lib-run.ps1 clean -DITHACA_LIB_WITH_AP=ON
 ```
 
 ### Ručně
 
 ```
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DITHACA_LIB_WITH_APSSH=ON \
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DITHACA_LIB_WITH_AP=ON \
       -DITHACA_LIB_WITH_GUI=OFF -DITHACA_LIB_WITH_AUDIO=OFF -DITHACA_LIB_WITH_MIDI=OFF -DITHACA_LIB_WITH_VIEW3D=OFF
 cmake --build build -j 8
 ctest --test-dir build --output-on-failure
@@ -111,7 +111,7 @@ ctest --test-dir build --output-on-failure
 | `ITHACA_LIB_WITH_AUDIO` | `ON` | zvukový adaptér (miniaudio) |
 | `ITHACA_LIB_WITH_MIDI` | `ON` | MIDI adaptér (RtMidi) |
 | `ITHACA_LIB_WITH_VIEW3D` | `ON` | 3D pohled (vyžaduje GUI) |
-| `ITHACA_LIB_WITH_APSSH` | `OFF` | protokol apssh: `crypto` nad mbedTLS, komponenty `apssh_*` a sdílená knihovna `apssh` |
+| `ITHACA_LIB_WITH_AP` | `OFF` | protokol ap: `crypto` nad mbedTLS, komponenty `ap_*` a sdílená knihovna `ap` |
 | `ITHACA_LIB_POSITION_INDEPENDENT_CODE` | `ON` | překlad s `-fPIC`, aby šly knihovny přilinkovat do sdílené knihovny |
 | `ITHACA_LIB_BUILD_TESTS` | `ON`, když je knihovna kořenový projekt | testy knihovny |
 
@@ -122,9 +122,9 @@ Proměnné prostředí skriptů: `ITHACA_JOBS` (počet vláken, výchozí polovi
 
 | Systém | Sestavení | Stav |
 |---|---|---|
-| macOS (Apple clang) | vše zapnuté | původní vývojová platforma; komponenty apssh na macOS zatím nikdo nepřekládal |
-| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno: 155 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení, fasáda s profilem) |
-| Linux (Rocky Linux 10, GCC 14.4.1, Makefiles) | bez okna, zvuku, MIDI a 3D, s apssh | ověřeno před přidáním relace mezi zařízeními (`DeviceSession`): 134 testů ze 134 včetně `apssh_control`, C API, sdílené knihovny `libapssh.so` a balíčku Pythonu `apssh` (s balíčky z `python/requirements.txt` a `python/apssh/requirements.txt`; bez nich se 4 testy přeskočí). **Síťové komponenty (`net`, TLS, `apssh_transport`, `apssh_connection`) na Linuxu ani macOS zatím nikdo nepřekládal** – pustit `ctest -R "test_net_|test_apssh_transport|test_apssh_network"` |
+| macOS (Apple clang) | vše zapnuté | původní vývojová platforma; komponenty ap na macOS zatím nikdo nepřekládal |
+| Windows 11 (MSVC 19.44, Ninja) | bez okna, zvuku, MIDI a 3D, s ap | ověřeno: 155 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení, fasáda s profilem) |
+| Linux (Rocky Linux 10, GCC 14.4.1, Makefiles) | bez okna, zvuku, MIDI a 3D, s ap | ověřeno před přidáním relace mezi zařízeními (`DeviceSession`): 134 testů ze 134 včetně `ap_control`, C API, sdílené knihovny `libap.so` a balíčku Pythonu `ap` (s balíčky z `python/requirements.txt` a `python/ithaca/ap/requirements.txt`; bez nich se 4 testy přeskočí). **Síťové komponenty (`net`, TLS, `ap_transport`, `ap_connection`) na Linuxu ani macOS zatím nikdo nepřekládal** – pustit `ctest -R "test_net_|test_ap_transport|test_ap_network"` |
 
 **Testy s Pythonem.** Čtyři testy potřebují balíčky Pythonu; bez nich se **přeskočí** (CTest je
 ukáže jako `Skipped`, důvod a příkaz k doinstalování jsou ve výpisu testu a CMake na chybějící
@@ -133,7 +133,7 @@ ukáže jako `Skipped`, důvod a příkaz k doinstalování jsou ve výpisu test
 | Test | Balíčky | Instalace |
 |---|---|---|
 | `test_artifact_python`, `test_artifact_cross_python_writer`, `test_artifact_cross_cpp_writer` | `msgpack`, `numpy` | `python3 -m pip install -r python/requirements.txt` |
-| `test_apssh_python` (jen s apssh) | `cffi` | `python3 -m pip install -r python/apssh/requirements.txt` |
+| `test_ap_python` (jen s ap) | `cffi` | `python3 -m pip install -r python/ithaca/ap/requirements.txt` |
 
 Balíčky jdou dát i do vlastního prostředí (`python3 -m venv .venv` v kořeni repozitáře, nebo
 jinam a nastavit `ITHACA_PYTHON=<cesta k interpretu>`). S `ITHACA_PYTHON_STRICT=1` je chybějící
@@ -162,8 +162,8 @@ Pomocné funkce CMake pro aplikace popisuje
 | `3rd-party/` | zkopírované cizí knihovny; verze a licence ve [`3rd-party/VERSIONS.md`](3rd-party/VERSIONS.md) |
 | `cmake/` | volby, cíle cizích knihoven, pomocné funkce |
 | `docs/` | návrh, stránky API, závazné formáty a protokoly, mapa kódu |
-| `tools/` | mapa kódu a lint vrstev (`codemap.py`), referenční generátor formátů apssh (`tools/apssh/`) |
-| `python/`, `orchestrator/`, `examples/` | moduly Pythonu (`ithaca_artifact` pro artefakty, `apssh` nad C API protokolu), orchestrátor agentů (není součástí knihovny), ukázky |
+| `tools/` | mapa kódu a lint vrstev (`codemap.py`), referenční generátor formátů ap (`tools/ap/`) |
+| `python/`, `orchestrator/`, `examples/` | moduly Pythonu (`ithaca_artifact` pro artefakty, `ap` nad C API protokolu), orchestrátor agentů (není součástí knihovny), ukázky |
 
 ## Pro toho, kdo knihovnu mění
 
@@ -173,5 +173,5 @@ Pomocné funkce CMake pro aplikace popisuje
   `python tools/codemap.py --root . --lint --layers docs/layers.json` bez chyb.
 - Mapa kódu v `docs/code-map/` se generuje: `python tools/codemap.py --root .`
   (kontrola `--check`).
-- Formáty apssh: `tools/apssh/generate.py --check` (zlaté vektory) a
-  `tools/apssh/generate_event_catalog.py --check` (katalog událostí v C++).
+- Formáty ap: `tools/ap/generate.py --check` (zlaté vektory) a
+  `tools/ap/generate_event_catalog.py --check` (katalog událostí v C++).

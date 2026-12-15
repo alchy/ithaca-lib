@@ -1,31 +1,31 @@
-// @component apssh_secure-tests
+// @component ap_secure-tests
 // @purpose   Test overovaciho ramce a ramce stavu seznamu: zlate bajty, kontroly 1-5 v zavaznem poradi (auth_frame_checks) a odmitani vadnych tvaru.
-// @depends   apssh_secure, apssh_codec
+// @depends   ap_secure, ap_codec
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/secure/auth_frame.h>
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/secure/auth_frame.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/signatures.h>
 
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::secure;
-using apssh::codec::CborValue;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
-using apssh_test::toHex;
+using namespace ithaca::ap::secure;
+using ap::codec::CborValue;
+using ap_test::hexArray;
+using ap_test::hexBytes;
+using ap_test::toHex;
 
 namespace {
 
 const std::vector<uint16_t> kOwnVersions = {kProtocolVersion};
 
 struct Scenario {
-    io::Json              fixture = apssh_test::loadFixture("noise-nn.json");
+    io::Json              fixture = ap_test::loadFixture("noise-nn.json");
     HandshakeHash         hash = hexArray<32>(fixture.at("handshake_hash"));
     crypto::P256PublicKey initiator_key = hexArray<65>(fixture.at("initiator").at("signing_key"));
     crypto::P256PublicKey responder_key = hexArray<65>(fixture.at("responder").at("signing_key"));
@@ -48,7 +48,7 @@ struct Scenario {
 // Podepsany ramec volajiciho s danymi verzemi (platny podpis, role init).
 std::vector<uint8_t> signedFrame(const Scenario& scenario, std::vector<uint16_t> versions, Envelope envelope = Envelope::EndToEnd,
                                  HandshakeRole role = HandshakeRole::Initiator) {
-    auto keys = apssh_test::deviceKeys(scenario.fixture.at("initiator"));
+    auto keys = ap_test::deviceKeys(scenario.fixture.at("initiator"));
     AuthFrame frame;
     frame.signing_key = keys->signingPublicKey();
     frame.signature = keys->sign(handshakeSignatureInput(envelope, role, scenario.hash)).value();
@@ -58,12 +58,12 @@ std::vector<uint8_t> signedFrame(const Scenario& scenario, std::vector<uint16_t>
 
 }  // namespace
 
-TEST_CASE("overovaci ramec: zlate bajty obou stran apssh obalu i obalu relay") {
+TEST_CASE("overovaci ramec: zlate bajty obou stran ap obalu i obalu relay") {
     const Scenario scenario;
     for (const char* side : {"initiator", "responder"}) {
         CAPTURE(side);
         const io::Json& golden = scenario.fixture.at(std::string(side) + "_auth_frame");
-        auto keys = apssh_test::deviceKeys(scenario.fixture.at(side));
+        auto keys = ap_test::deviceKeys(scenario.fixture.at(side));
         const HandshakeRole role = std::string(side) == "initiator" ? HandshakeRole::Initiator : HandshakeRole::Responder;
         const std::vector<uint8_t> input = handshakeSignatureInput(Envelope::EndToEnd, role, scenario.hash);
         CHECK(toHex(input) == golden.at("signature_input").get<std::string>());
@@ -83,9 +83,9 @@ TEST_CASE("overovaci ramec: zlate bajty obou stran apssh obalu i obalu relay") {
         CHECK(decoded.value().protocol_versions == std::vector<uint16_t>{1});
     }
 
-    const io::Json relay = apssh_test::loadFixture("noise-nk.json");
+    const io::Json relay = ap_test::loadFixture("noise-nk.json");
     const io::Json& golden = relay.at("auth_frame");
-    auto keys = apssh_test::deviceKeys(golden.at("device"));
+    auto keys = ap_test::deviceKeys(golden.at("device"));
     const HandshakeHash hash = hexArray<32>(relay.at("handshake_hash"));
     const std::vector<uint8_t> input = handshakeSignatureInput(Envelope::Relay, HandshakeRole::Initiator, hash);
     CHECK(toHex(input) == golden.at("signature_input").get<std::string>());
@@ -173,7 +173,7 @@ TEST_CASE("kontrola 1: ramec mimo schema je auth_frame_invalid") {
     const Scenario scenario;
     const AuthFrameExpectation expectation = scenario.responderExpectation();
     const auto failureOf = [&](const CborValue& value) {
-        return checkAuthFrame(apssh::codec::encodeCbor(value), expectation).value().failure;
+        return checkAuthFrame(ap::codec::encodeCbor(value), expectation).value().failure;
     };
     const auto frameWith = [&](const CborValue& key, const CborValue& signature, const CborValue& versions) {
         CborValue map = CborValue::map();
@@ -228,7 +228,7 @@ TEST_CASE("kontrola 1: ramec mimo schema je auth_frame_invalid") {
 }
 
 TEST_CASE("list_state_frame: zlate bajty a odmitani vadnych tvaru") {
-    const io::Json messages = apssh_test::loadFixture("messages.json");
+    const io::Json messages = ap_test::loadFixture("messages.json");
     bool found = false;
     for (const io::Json& frame : messages.at("frames")) {
         if (frame.at("name").get<std::string>() != "list_state_frame") continue;
@@ -245,9 +245,9 @@ TEST_CASE("list_state_frame: zlate bajty a odmitani vadnych tvaru") {
     }
     CHECK(found);
 
-    // Ramce stavu ze scenare apssh obalu: volajici drzi verzi 3, cil verzi 2.
-    const io::Json nn = apssh_test::loadFixture("noise-nn.json");
-    const io::Json lists = apssh_test::loadFixture("device-list.json");
+    // Ramce stavu ze scenare ap obalu: volajici drzi verzi 3, cil verzi 2.
+    const io::Json nn = ap_test::loadFixture("noise-nn.json");
+    const io::Json lists = ap_test::loadFixture("device-list.json");
     const Result<ListState> initiator_state = decodeListStateFrame(hexBytes(nn.at("frames").at(2).at("plaintext")));
     const Result<ListState> responder_state = decodeListStateFrame(hexBytes(nn.at("frames").at(3).at("plaintext")));
     REQUIRE(initiator_state.ok());
@@ -258,7 +258,7 @@ TEST_CASE("list_state_frame: zlate bajty a odmitani vadnych tvaru") {
     CHECK(toHex(responder_state.value().hash) == lists.at("chain").at(1).at("list_hash").get<std::string>());
 
     CHECK(encodeListStateFrame(ListState{}).error().code == ErrorCode::InvalidArgument);   // verze 0 neexistuje
-    const auto decodeError = [](const CborValue& value) { return decodeListStateFrame(apssh::codec::encodeCbor(value)).error().code; };
+    const auto decodeError = [](const CborValue& value) { return decodeListStateFrame(ap::codec::encodeCbor(value)).error().code; };
     CborValue zero = CborValue::map();
     zero.set("device_list_version", CborValue::unsignedInteger(0));
     zero.set("device_list_hash", CborValue::bytes(std::vector<uint8_t>(32, 1)));

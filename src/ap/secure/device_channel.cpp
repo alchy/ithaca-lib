@@ -1,28 +1,28 @@
-// @component apssh_secure
-// @purpose   Implementace apssh obalu: Noise NN, overovaci ramce, vymena stavu seznamu, kontrola clenstvi a proud dat.
-// @depends   apssh_events
+// @component ap_secure
+// @purpose   Implementace ap obalu: Noise NN, overovaci ramce, vymena stavu seznamu, kontrola clenstvi a proud dat.
+// @depends   ap_events
 // @thread    any
-#include <ithaca/apssh/secure/device_channel.h>
+#include <ithaca/ap/secure/device_channel.h>
 
 #include "channel_support.h"
 
-#include <ithaca/apssh/events/event.h>
-#include <ithaca/apssh/secure/fingerprint.h>
+#include <ithaca/ap/events/event.h>
+#include <ithaca/ap/secure/fingerprint.h>
 
 #include <algorithm>
 #include <utility>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 Result<std::unique_ptr<DeviceChannel>> DeviceChannel::create(const Config& config, uint64_t now_ms) {
     if (config.device_keys == nullptr || config.device_list == nullptr) {
-        return makeError(ErrorCode::InvalidArgument, "apssh envelope: device_keys or device_list is missing");
+        return makeError(ErrorCode::InvalidArgument, "ap envelope: device_keys or device_list is missing");
     }
     if (!validProtocolVersions(config.protocol_versions)) {
-        return makeError(ErrorCode::InvalidArgument, "apssh envelope: protocol_versions do not match the schema");
+        return makeError(ErrorCode::InvalidArgument, "ap envelope: protocol_versions do not match the schema");
     }
     if (config.device_list->listState().version == 0) {
-        return makeError(ErrorCode::InvalidArgument, "apssh envelope: this device holds no device list");
+        return makeError(ErrorCode::InvalidArgument, "ap envelope: this device holds no device list");
     }
     std::unique_ptr<DeviceChannel> channel(new DeviceChannel());
     channel->role_ = config.role;
@@ -40,7 +40,7 @@ Result<std::unique_ptr<DeviceChannel>> DeviceChannel::create(const Config& confi
     channel->own_device_id_ = own_device_id.value();
     // Pred handshakem: protejsek nesmi byt toto zarizeni; jinak se spojeni neotevre.
     if (channel->own_device_id_ == channel->peer_device_id_) {
-        return makeError(ErrorCode::VerificationFailed, "apssh envelope: peer device id is this device");
+        return makeError(ErrorCode::VerificationFailed, "ap envelope: peer device id is this device");
     }
 
     RandomSource& random = config.random != nullptr ? *config.random : systemRandomSource();
@@ -92,7 +92,7 @@ Status DeviceChannel::fail(HandshakeFailure failure, ErrorCode code, const char*
                                  {events::Field::bytes(session_id_), events::Field::text(handshakeRoleName(role_)),
                                   events::Field::bytes(peer_device_id_), events::Field::text(handshakeFailureName(failure))});
     }
-    return makeError(code, std::string("apssh envelope: ") + message);
+    return makeError(code, std::string("ap envelope: ") + message);
 }
 
 Status DeviceChannel::queueFrame(ByteView plaintext) {
@@ -274,7 +274,7 @@ Status DeviceChannel::handleMessage(ByteView message) {
 }
 
 Status DeviceChannel::receive(ByteView bytes, uint64_t now_ms) {
-    if (state_ == ChannelState::Closed) return makeError(ErrorCode::InvalidArgument, "apssh envelope is closed");
+    if (state_ == ChannelState::Closed) return makeError(ErrorCode::InvalidArgument, "ap envelope is closed");
     const Status timeout = checkTimeout(now_ms);
     if (!timeout.ok()) return timeout;
     assembler_.append(bytes);
@@ -288,7 +288,7 @@ Status DeviceChannel::receive(ByteView bytes, uint64_t now_ms) {
 }
 
 Status DeviceChannel::send(ByteView data) {
-    if (state_ != ChannelState::Open) return makeError(ErrorCode::InvalidArgument, "apssh envelope is not open");
+    if (state_ != ChannelState::Open) return makeError(ErrorCode::InvalidArgument, "ap envelope is not open");
     size_t position = 0;
     while (position < data.size()) {
         const size_t size = (std::min)(data.size() - position, kFramePlaintextMax);
@@ -300,7 +300,7 @@ Status DeviceChannel::send(ByteView data) {
 }
 
 Status DeviceChannel::close() {
-    if (state_ != ChannelState::Open) return makeError(ErrorCode::InvalidArgument, "apssh envelope is not open");
+    if (state_ != ChannelState::Open) return makeError(ErrorCode::InvalidArgument, "ap envelope is not open");
     const Result<std::vector<uint8_t>> frame = outgoing_.sealClosing();
     if (!frame.ok()) return fail(HandshakeFailure::Closed, frame.error().code, "closing frame could not be sealed");
     detail::appendBytes(output_, frame.value());   // zaviraci ramec jde za vsim, co ceka na odeslani
@@ -334,4 +334,4 @@ void DeviceChannel::transportClosed() {
     }
 }
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

@@ -1,20 +1,20 @@
-// @component apssh_c
-// @purpose   C API fasady L6: zarizeni nad profilem na disku (apssh_device_*) a jeho relace (apssh_device_session_*) jako nepruhledne objekty; stav, seznamy a udalosti jako JSON.
-// @depends   apssh_device, apssh_identity, apssh_secure
+// @component ap_c
+// @purpose   C API fasady L6: zarizeni nad profilem na disku (ap_device_*) a jeho relace (ap_device_session_*) jako nepruhledne objekty; stav, seznamy a udalosti jako JSON.
+// @depends   ap_device, ap_identity, ap_secure
 // @thread    any
 //
 // Funkce smi volat libovolne vlakno; cekaci funkce (wait_connected, wait_events, connect_to,
 // session_wait_open, session_receive) blokuji nejdele zadany cas. Log pise fasada do souboru
 // <profil>/apssh.log (volba "log"); pres API zadny log nejde.
-#include <ithaca/apssh/apssh_c.h>
+#include <ithaca/ap/ap_c.h>
 
 #include "c_api_support.h"
 #include "device_handles.h"
 #include "json_values.h"
 
-#include <ithaca/apssh/device/device.h>
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/secure/fingerprint.h>
+#include <ithaca/ap/device/device.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/secure/fingerprint.h>
 
 #include <array>
 #include <cstring>
@@ -25,7 +25,7 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
+using namespace ithaca::ap;
 using c_api::Json;
 using c_api::ObjectReader;
 using c_api::guardedCall;
@@ -36,7 +36,7 @@ namespace {
 Error invalid(const char* message) { return makeError(ErrorCode::InvalidArgument, message); }
 
 template <typename Body>
-int32_t onDevice(const apssh_device* handle, Body&& body) noexcept {
+int32_t onDevice(const ap_device* handle, Body&& body) noexcept {
     return guardedCall([&]() -> Status {
         if (handle == nullptr) return invalid("device is NULL");
         return body(*handle->device);
@@ -44,7 +44,7 @@ int32_t onDevice(const apssh_device* handle, Body&& body) noexcept {
 }
 
 template <typename Body>
-int32_t onSession(const apssh_device_session* handle, Body&& body) noexcept {
+int32_t onSession(const ap_device_session* handle, Body&& body) noexcept {
     return guardedCall([&]() -> Status {
         if (handle == nullptr) return invalid("session is NULL");
         return body(*handle->session);
@@ -198,9 +198,9 @@ Json sessionInfoJson(const device::Session& session) {
             {"stopped", state.stopped}};
 }
 
-Status giveSession(Result<std::unique_ptr<device::Session>> session, apssh_device_session** out_session) {
+Status giveSession(Result<std::unique_ptr<device::Session>> session, ap_device_session** out_session) {
     if (!session.ok()) return session.error();
-    auto handle = std::make_unique<apssh_device_session>();
+    auto handle = std::make_unique<ap_device_session>();
     handle->session = session.take();
     *out_session = handle.release();
     return okStatus();
@@ -212,7 +212,7 @@ extern "C" {
 
 // ---- Zarizeni --------------------------------------------------------------------------------------
 
-int32_t apssh_device_open(const uint8_t* options_json, size_t options_size, apssh_device** out_device) {
+int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_device** out_device) {
     return guardedCall([&]() -> Status {
         if (out_device == nullptr) return invalid("out_device is NULL");
         *out_device = nullptr;
@@ -245,14 +245,14 @@ int32_t apssh_device_open(const uint8_t* options_json, size_t options_size, apss
         }
         Result<std::unique_ptr<device::Device>> opened = device::Device::open(std::move(options));
         if (!opened.ok()) return opened.error();
-        auto handle = std::make_unique<apssh_device>();
+        auto handle = std::make_unique<ap_device>();
         handle->device = opened.take();
         *out_device = handle.release();
         return okStatus();
     });
 }
 
-void apssh_device_free(apssh_device* device) {
+void ap_device_free(ap_device* device) {
     if (device == nullptr) return;
     {
         // Zavisle objekty (rozsireni C API) zavrit drive, nez zarizeni zanikne: pak uz na nej nesahnou.
@@ -267,41 +267,41 @@ void apssh_device_free(apssh_device* device) {
 }
 
 
-int32_t apssh_device_status(const apssh_device* device, apssh_buffer* out_json) {
+int32_t ap_device_status(const ap_device* device, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return onDevice(device, [&](device::Device& target) { return c_api::giveJson(out_json, statusJson(target.status())); });
 }
 
-int32_t apssh_device_set_setting(apssh_device* device, const char* key, const char* value) {
+int32_t ap_device_set_setting(ap_device* device, const char* key, const char* value) {
     return onDevice(device, [&](device::Device& target) -> Status {
         if (key == nullptr || value == nullptr) return invalid("key and value are required");
         return target.setSetting(key, value);
     });
 }
 
-int32_t apssh_device_connect(apssh_device* device) {
+int32_t ap_device_connect(ap_device* device) {
     return onDevice(device, [](device::Device& target) { return target.connect(); });
 }
 
-int32_t apssh_device_wait_connected(apssh_device* device, int32_t timeout_ms) {
+int32_t ap_device_wait_connected(ap_device* device, int32_t timeout_ms) {
     return onDevice(device, [&](device::Device& target) { return target.waitConnected(timeout_ms); });
 }
 
-int32_t apssh_device_disconnect(apssh_device* device) {
+int32_t ap_device_disconnect(ap_device* device) {
     return onDevice(device, [](device::Device& target) {
         target.disconnect();
         return okStatus();
     });
 }
 
-int32_t apssh_device_reconnect_now(apssh_device* device) {
+int32_t ap_device_reconnect_now(ap_device* device) {
     return onDevice(device, [](device::Device& target) {
         target.reconnectNow();
         return okStatus();
     });
 }
 
-int32_t apssh_device_wait_events(apssh_device* device, int32_t timeout_ms, apssh_buffer* out_json) {
+int32_t ap_device_wait_events(ap_device* device, int32_t timeout_ms, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return onDevice(device, [&](device::Device& target) {
         Json events = Json::array();
@@ -310,47 +310,47 @@ int32_t apssh_device_wait_events(apssh_device* device, int32_t timeout_ms, apssh
     });
 }
 
-int32_t apssh_device_register_account(apssh_device* device, const char* email) {
+int32_t ap_device_register_account(ap_device* device, const char* email) {
     return onDevice(device, [&](device::Device& target) -> Status {
         if (email == nullptr) return invalid("email is NULL");
         return target.registerAccount(email);
     });
 }
 
-int32_t apssh_device_complete_registration(apssh_device* device, const char* totp_code) {
+int32_t ap_device_complete_registration(ap_device* device, const char* totp_code) {
     return onDevice(device, [&](device::Device& target) -> Status {
         if (totp_code == nullptr) return invalid("totp_code is NULL");
         return target.completeRegistration(totp_code);
     });
 }
 
-int32_t apssh_device_cancel_registration(apssh_device* device) {
+int32_t ap_device_cancel_registration(ap_device* device) {
     return onDevice(device, [](device::Device& target) { return target.cancelRegistration(); });
 }
 
-int32_t apssh_device_request_device_add(apssh_device* device, const char* email) {
+int32_t ap_device_request_device_add(ap_device* device, const char* email) {
     return onDevice(device, [&](device::Device& target) -> Status {
         if (email == nullptr) return invalid("email is NULL");
         return target.requestDeviceAdd(email);
     });
 }
 
-int32_t apssh_device_confirm_device_add(apssh_device* device, const char* totp_code) {
+int32_t ap_device_confirm_device_add(ap_device* device, const char* totp_code) {
     return onDevice(device, [&](device::Device& target) -> Status {
         if (totp_code == nullptr) return invalid("totp_code is NULL");
         return target.confirmDeviceAdd(totp_code);
     });
 }
 
-int32_t apssh_device_confirm_pairing_code(apssh_device* device) {
+int32_t ap_device_confirm_pairing_code(ap_device* device) {
     return onDevice(device, [](device::Device& target) { return target.confirmPairingCode(); });
 }
 
-int32_t apssh_device_discard_device_add(apssh_device* device) {
+int32_t ap_device_discard_device_add(ap_device* device) {
     return onDevice(device, [](device::Device& target) { return target.discardDeviceAdd(); });
 }
 
-int32_t apssh_device_pending_requests(const apssh_device* device, apssh_buffer* out_json) {
+int32_t ap_device_pending_requests(const ap_device* device, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return onDevice(device, [&](device::Device& target) {
         Json requests = Json::array();
@@ -359,7 +359,7 @@ int32_t apssh_device_pending_requests(const apssh_device* device, apssh_buffer* 
     });
 }
 
-int32_t apssh_device_approve_device_add(apssh_device* device, const uint8_t* pairing_id, size_t size) {
+int32_t ap_device_approve_device_add(ap_device* device, const uint8_t* pairing_id, size_t size) {
     return onDevice(device, [&](device::Device& target) -> Status {
         const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
         if (!id.ok()) return id.error();
@@ -367,7 +367,7 @@ int32_t apssh_device_approve_device_add(apssh_device* device, const uint8_t* pai
     });
 }
 
-int32_t apssh_device_reject_device_add(apssh_device* device, const uint8_t* pairing_id, size_t size) {
+int32_t ap_device_reject_device_add(ap_device* device, const uint8_t* pairing_id, size_t size) {
     return onDevice(device, [&](device::Device& target) -> Status {
         const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
         if (!id.ok()) return id.error();
@@ -375,7 +375,7 @@ int32_t apssh_device_reject_device_add(apssh_device* device, const uint8_t* pair
     });
 }
 
-int32_t apssh_device_devices(const apssh_device* device, apssh_buffer* out_json) {
+int32_t ap_device_devices(const ap_device* device, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return onDevice(device, [&](device::Device& target) {
         Json devices = Json::array();
@@ -401,7 +401,7 @@ int32_t apssh_device_devices(const apssh_device* device, apssh_buffer* out_json)
     });
 }
 
-int32_t apssh_device_rename(apssh_device* device, const uint8_t* device_id, size_t size, const char* name) {
+int32_t ap_device_rename(ap_device* device, const uint8_t* device_id, size_t size, const char* name) {
     return onDevice(device, [&](device::Device& target) -> Status {
         const Result<control::DeviceId> id = fixedArray<32>(device_id, size, "device_id");
         if (!id.ok()) return id.error();
@@ -410,7 +410,7 @@ int32_t apssh_device_rename(apssh_device* device, const uint8_t* device_id, size
     });
 }
 
-int32_t apssh_device_revoke(apssh_device* device, const uint8_t* device_id, size_t size) {
+int32_t ap_device_revoke(ap_device* device, const uint8_t* device_id, size_t size) {
     return onDevice(device, [&](device::Device& target) -> Status {
         const Result<control::DeviceId> id = fixedArray<32>(device_id, size, "device_id");
         if (!id.ok()) return id.error();
@@ -418,18 +418,18 @@ int32_t apssh_device_revoke(apssh_device* device, const uint8_t* device_id, size
     });
 }
 
-int32_t apssh_device_reset_account(apssh_device* device) {
+int32_t ap_device_reset_account(ap_device* device) {
     return onDevice(device, [](device::Device& target) { return target.resetAccount(); });
 }
 
-int32_t apssh_device_forget_service_key(apssh_device* device) {
+int32_t ap_device_forget_service_key(ap_device* device) {
     return onDevice(device, [](device::Device& target) { return target.forgetServiceKey(); });
 }
 
 // ---- Relace ----------------------------------------------------------------------------------------
 
-int32_t apssh_device_connect_to(apssh_device* device, const uint8_t* device_id, size_t size, const char* application,
-                                int32_t timeout_ms, apssh_device_session** out_session) {
+int32_t ap_device_connect_to(ap_device* device, const uint8_t* device_id, size_t size, const char* application,
+                                int32_t timeout_ms, ap_device_session** out_session) {
     return onDevice(device, [&](device::Device& target) -> Status {
         if (out_session == nullptr) return invalid("out_session is NULL");
         *out_session = nullptr;
@@ -440,8 +440,8 @@ int32_t apssh_device_connect_to(apssh_device* device, const uint8_t* device_id, 
     });
 }
 
-int32_t apssh_device_accept_incoming(apssh_device* device, const uint8_t* session_id, size_t size,
-                                     apssh_device_session** out_session) {
+int32_t ap_device_accept_incoming(ap_device* device, const uint8_t* session_id, size_t size,
+                                     ap_device_session** out_session) {
     return onDevice(device, [&](device::Device& target) -> Status {
         if (out_session == nullptr) return invalid("out_session is NULL");
         *out_session = nullptr;
@@ -451,7 +451,7 @@ int32_t apssh_device_accept_incoming(apssh_device* device, const uint8_t* sessio
     });
 }
 
-int32_t apssh_device_reject_incoming(apssh_device* device, const uint8_t* session_id, size_t size) {
+int32_t ap_device_reject_incoming(ap_device* device, const uint8_t* session_id, size_t size) {
     return onDevice(device, [&](device::Device& target) -> Status {
         const Result<control::Id16> id = fixedArray<16>(session_id, size, "session_id");
         if (!id.ok()) return id.error();
@@ -459,7 +459,7 @@ int32_t apssh_device_reject_incoming(apssh_device* device, const uint8_t* sessio
     });
 }
 
-int32_t apssh_device_pending_incoming(const apssh_device* device, apssh_buffer* out_json) {
+int32_t ap_device_pending_incoming(const ap_device* device, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return onDevice(device, [&](device::Device& target) {
         Json incoming = Json::array();
@@ -468,7 +468,7 @@ int32_t apssh_device_pending_incoming(const apssh_device* device, apssh_buffer* 
     });
 }
 
-int32_t apssh_device_sessions(const apssh_device* device, apssh_buffer* out_json) {
+int32_t ap_device_sessions(const ap_device* device, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return onDevice(device, [&](device::Device& target) {
         Json sessions = Json::array();
@@ -487,21 +487,21 @@ int32_t apssh_device_sessions(const apssh_device* device, apssh_buffer* out_json
     });
 }
 
-void apssh_device_session_free(apssh_device_session* session) { delete session; }
+void ap_device_session_free(ap_device_session* session) { delete session; }
 
-int32_t apssh_device_session_wait_open(apssh_device_session* session, int32_t timeout_ms) {
+int32_t ap_device_session_wait_open(ap_device_session* session, int32_t timeout_ms) {
     return onSession(session, [&](device::Session& target) { return target.waitOpen(timeout_ms); });
 }
 
-int32_t apssh_device_session_send(apssh_device_session* session, const uint8_t* data, size_t size) {
+int32_t ap_device_session_send(ap_device_session* session, const uint8_t* data, size_t size) {
     return onSession(session, [&](device::Session& target) -> Status {
         if (data == nullptr && size != 0) return invalid("data is NULL");
         return target.send(c_api::viewOf(data, size));
     });
 }
 
-int32_t apssh_device_session_receive(apssh_device_session* session, int32_t timeout_ms, apssh_buffer* out_info_json,
-                                     apssh_buffer* out_data) {
+int32_t ap_device_session_receive(ap_device_session* session, int32_t timeout_ms, ap_buffer* out_info_json,
+                                     ap_buffer* out_data) {
     c_api::resetBuffer(out_info_json);
     c_api::resetBuffer(out_data);
     return onSession(session, [&](device::Session& target) -> Status {
@@ -513,17 +513,17 @@ int32_t apssh_device_session_receive(apssh_device_session* session, int32_t time
                                                                 {"failure", received.failure}});
         if (!info.ok()) return info;
         const Status data = c_api::giveBytes(out_data, received.data);
-        if (!data.ok()) apssh_buffer_free(out_info_json);
+        if (!data.ok()) ap_buffer_free(out_info_json);
         return data;
     });
 }
 
-int32_t apssh_device_session_state(const apssh_device_session* session, apssh_buffer* out_json) {
+int32_t ap_device_session_state(const ap_device_session* session, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return onSession(session, [&](device::Session& target) { return c_api::giveJson(out_json, sessionInfoJson(target)); });
 }
 
-int32_t apssh_device_session_close(apssh_device_session* session) {
+int32_t ap_device_session_close(ap_device_session* session) {
     return onSession(session, [](device::Session& target) {
         target.close();
         return okStatus();
@@ -532,16 +532,16 @@ int32_t apssh_device_session_close(apssh_device_session* session) {
 
 }  // extern "C"
 
-namespace ithaca::apssh::c_extension {
+namespace ithaca::ap::c_extension {
 
-device::Device* deviceOf(apssh_device* device) noexcept { return device == nullptr ? nullptr : device->device.get(); }
+device::Device* deviceOf(ap_device* device) noexcept { return device == nullptr ? nullptr : device->device.get(); }
 
-std::shared_ptr<DeviceLink> linkOf(apssh_device* device) noexcept { return device == nullptr ? nullptr : device->link; }
+std::shared_ptr<DeviceLink> linkOf(ap_device* device) noexcept { return device == nullptr ? nullptr : device->link; }
 
 int32_t finishCall(const Status& status) { return c_api::finishCall(status); }
-Status  giveBytes(apssh_buffer* out, const uint8_t* data, size_t size) { return c_api::giveBytes(out, c_api::viewOf(data, size)); }
-Status  giveText(apssh_buffer* out, std::string_view text) { return c_api::giveText(out, text); }
-Status  giveJson(apssh_buffer* out, const Json& value) { return c_api::giveJson(out, value); }
-void    resetBuffer(apssh_buffer* out) noexcept { c_api::resetBuffer(out); }
+Status  giveBytes(ap_buffer* out, const uint8_t* data, size_t size) { return c_api::giveBytes(out, c_api::viewOf(data, size)); }
+Status  giveText(ap_buffer* out, std::string_view text) { return c_api::giveText(out, text); }
+Status  giveJson(ap_buffer* out, const Json& value) { return c_api::giveJson(out, value); }
+void    resetBuffer(ap_buffer* out) noexcept { c_api::resetBuffer(out); }
 
-}  // namespace ithaca::apssh::c_extension
+}  // namespace ithaca::ap::c_extension

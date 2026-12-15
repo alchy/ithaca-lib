@@ -1,20 +1,20 @@
-// @component apssh_c
+// @component ap_c
 // @purpose   C API nad siti: dotaz compat, ridici spojeni (ControlConnection) a relace nad datovou nohou (SessionConnection) jako nepruhledne objekty s frontou udalosti a logu.
-// @depends   apssh_transport, apssh_connection
+// @depends   ap_transport, ap_connection
 // @thread    any
 //
 // Kazdy objekt ma vlastni vlakno spojeni (uvnitr knihovny). Funkce smi volat libovolne vlakno;
-// cekaci funkce (apssh_connection_wait_events, apssh_session_connection_wait) blokuji nejdele
+// cekaci funkce (ap_connection_wait_events, ap_session_connection_wait) blokuji nejdele
 // zadany cas. Log: vlakno spojeni pise do fronty objektu (c_api::ThreadLog) s casem systemu.
-#include <ithaca/apssh/apssh_c.h>
+#include <ithaca/ap/ap_c.h>
 
 #include "c_api_support.h"
 #include "json_values.h"
 
-#include <ithaca/apssh/connection/compat.h>
-#include <ithaca/apssh/connection/control_connection.h>
-#include <ithaca/apssh/connection/session_connection.h>
-#include <ithaca/apssh/transport/relay_address.h>
+#include <ithaca/ap/connection/compat.h>
+#include <ithaca/ap/connection/control_connection.h>
+#include <ithaca/ap/connection/session_connection.h>
+#include <ithaca/ap/transport/relay_address.h>
 
 #include <algorithm>
 #include <array>
@@ -26,18 +26,18 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
+using namespace ithaca::ap;
 using c_api::Json;
 using c_api::ObjectReader;
 using c_api::guardedCall;
 using c_api::hexOf;
 
-struct apssh_connection {
+struct ap_connection {
     c_api::ThreadLog                               log;
     std::unique_ptr<connection::ControlConnection> connection;   // posledni clen: zanika prvni (vlakno pise do log)
 };
 
-struct apssh_session_connection {
+struct ap_session_connection {
     c_api::ThreadLog                               log;
     std::unique_ptr<connection::SessionConnection> session;
 };
@@ -116,7 +116,7 @@ Json takeThreadLog(c_api::ThreadLog& log) {
 }
 
 template <typename Body>
-int32_t onConnection(apssh_connection* handle, Body&& body) noexcept {
+int32_t onConnection(ap_connection* handle, Body&& body) noexcept {
     return guardedCall([&]() -> Status {
         if (handle == nullptr) return invalid("connection is NULL");
         return body(*handle->connection);
@@ -184,8 +184,8 @@ extern "C" {
 
 // ---- compat ----------------------------------------------------------------------------------------
 
-int32_t apssh_relay_compat(const char* relay, const char* client_version, const uint8_t* transport_json, size_t transport_size,
-                           apssh_buffer* out_json) {
+int32_t ap_relay_compat(const char* relay, const char* client_version, const uint8_t* transport_json, size_t transport_size,
+                           ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return guardedCall([&]() -> Status {
         if (relay == nullptr || client_version == nullptr) return invalid("relay and client_version are required");
@@ -205,8 +205,8 @@ int32_t apssh_relay_compat(const char* relay, const char* client_version, const 
 
 // ---- Ridici spojeni --------------------------------------------------------------------------------
 
-int32_t apssh_connection_open(const uint8_t* config_json, size_t config_size, const apssh_device_keys* keys,
-                              apssh_connection** out_connection) {
+int32_t ap_connection_open(const uint8_t* config_json, size_t config_size, const ap_device_keys* keys,
+                              ap_connection** out_connection) {
     return guardedCall([&]() -> Status {
         if (out_connection == nullptr) return invalid("out_connection is NULL");
         *out_connection = nullptr;
@@ -238,7 +238,7 @@ int32_t apssh_connection_open(const uint8_t* config_json, size_t config_size, co
         }
         config.relay = relay.value();
 
-        auto handle = std::make_unique<apssh_connection>();
+        auto handle = std::make_unique<ap_connection>();
         c_api::ThreadLog* log = &handle->log;
         config.thread_hook = [log](bool started) { c_api::setThreadLog(started ? log : nullptr); };
         Result<std::unique_ptr<connection::ControlConnection>> opened = connection::ControlConnection::open(std::move(config));
@@ -249,16 +249,16 @@ int32_t apssh_connection_open(const uint8_t* config_json, size_t config_size, co
     });
 }
 
-void apssh_connection_free(apssh_connection* connection) { delete connection; }
+void ap_connection_free(ap_connection* connection) { delete connection; }
 
-int32_t apssh_connection_close(apssh_connection* connection) {
+int32_t ap_connection_close(ap_connection* connection) {
     return onConnection(connection, [](connection::ControlConnection& control) {
         control.close();
         return okStatus();
     });
 }
 
-int32_t apssh_connection_wait_events(apssh_connection* connection, int32_t timeout_ms, apssh_buffer* out_json) {
+int32_t ap_connection_wait_events(ap_connection* connection, int32_t timeout_ms, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return onConnection(connection, [&](connection::ControlConnection& control) {
         Json events = Json::array();
@@ -269,7 +269,7 @@ int32_t apssh_connection_wait_events(apssh_connection* connection, int32_t timeo
     });
 }
 
-int32_t apssh_connection_take_log(apssh_connection* connection, apssh_buffer* out_json) {
+int32_t ap_connection_take_log(ap_connection* connection, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return guardedCall([&]() -> Status {
         if (connection == nullptr) return invalid("connection is NULL");
@@ -277,7 +277,7 @@ int32_t apssh_connection_take_log(apssh_connection* connection, apssh_buffer* ou
     });
 }
 
-int32_t apssh_connection_state(const apssh_connection* connection, apssh_buffer* out_json) {
+int32_t ap_connection_state(const ap_connection* connection, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return guardedCall([&]() -> Status {
         if (connection == nullptr) return invalid("connection is NULL");
@@ -295,50 +295,50 @@ int32_t apssh_connection_state(const apssh_connection* connection, apssh_buffer*
     });
 }
 
-int32_t apssh_connection_reconnect_now(apssh_connection* connection) {
+int32_t ap_connection_reconnect_now(ap_connection* connection) {
     return onConnection(connection, [](connection::ControlConnection& control) {
         control.reconnectNow();
         return okStatus();
     });
 }
 
-int32_t apssh_connection_start_registration(apssh_connection* connection, const char* email) {
+int32_t ap_connection_start_registration(ap_connection* connection, const char* email) {
     return onConnection(connection, [&](connection::ControlConnection& control) {
         return email == nullptr ? invalid("email is NULL") : control.startRegistration(email);
     });
 }
 
-int32_t apssh_connection_confirm_registration(apssh_connection* connection, const char* totp_code) {
+int32_t ap_connection_confirm_registration(ap_connection* connection, const char* totp_code) {
     return onConnection(connection, [&](connection::ControlConnection& control) {
         return totp_code == nullptr ? invalid("totp_code is NULL") : control.confirmRegistration(totp_code);
     });
 }
 
-int32_t apssh_connection_cancel_registration(apssh_connection* connection) {
+int32_t ap_connection_cancel_registration(ap_connection* connection) {
     return onConnection(connection, [](connection::ControlConnection& control) { return control.cancelRegistration(); });
 }
 
-int32_t apssh_connection_start_device_add(apssh_connection* connection, const char* email) {
+int32_t ap_connection_start_device_add(ap_connection* connection, const char* email) {
     return onConnection(connection, [&](connection::ControlConnection& control) {
         return email == nullptr ? invalid("email is NULL") : control.startDeviceAdd(email);
     });
 }
 
-int32_t apssh_connection_confirm_device_add(apssh_connection* connection, const char* totp_code) {
+int32_t ap_connection_confirm_device_add(ap_connection* connection, const char* totp_code) {
     return onConnection(connection, [&](connection::ControlConnection& control) {
         return totp_code == nullptr ? invalid("totp_code is NULL") : control.confirmDeviceAdd(totp_code);
     });
 }
 
-int32_t apssh_connection_confirm_pairing_code(apssh_connection* connection) {
+int32_t ap_connection_confirm_pairing_code(ap_connection* connection) {
     return onConnection(connection, [](connection::ControlConnection& control) { return control.confirmPairingCode(); });
 }
 
-int32_t apssh_connection_discard_device_add(apssh_connection* connection) {
+int32_t ap_connection_discard_device_add(ap_connection* connection) {
     return onConnection(connection, [](connection::ControlConnection& control) { return control.discardDeviceAdd(); });
 }
 
-int32_t apssh_connection_approve_device_add(apssh_connection* connection, const uint8_t* pairing_id, size_t size) {
+int32_t ap_connection_approve_device_add(ap_connection* connection, const uint8_t* pairing_id, size_t size) {
     return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
         const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
         if (!id.ok()) return id.error();
@@ -346,7 +346,7 @@ int32_t apssh_connection_approve_device_add(apssh_connection* connection, const 
     });
 }
 
-int32_t apssh_connection_reject_device_add(apssh_connection* connection, const uint8_t* pairing_id, size_t size) {
+int32_t ap_connection_reject_device_add(ap_connection* connection, const uint8_t* pairing_id, size_t size) {
     return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
         const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
         if (!id.ok()) return id.error();
@@ -354,7 +354,7 @@ int32_t apssh_connection_reject_device_add(apssh_connection* connection, const u
     });
 }
 
-int32_t apssh_connection_connect(apssh_connection* connection, const uint8_t* target_device_id, size_t size, const char* application) {
+int32_t ap_connection_connect(ap_connection* connection, const uint8_t* target_device_id, size_t size, const char* application) {
     return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
         if (application == nullptr) return invalid("application is NULL");
         const Result<control::DeviceId> target = fixedArray<32>(target_device_id, size, "target_device_id");
@@ -363,18 +363,18 @@ int32_t apssh_connection_connect(apssh_connection* connection, const uint8_t* ta
     });
 }
 
-int32_t apssh_connection_send_hello(apssh_connection* connection) {
+int32_t ap_connection_send_hello(ap_connection* connection) {
     return onConnection(connection, [](connection::ControlConnection& control) { return control.sendHello(); });
 }
 
-int32_t apssh_connection_accept_peer_device_list(apssh_connection* connection, const uint8_t* signed_device_list, size_t size) {
+int32_t ap_connection_accept_peer_device_list(ap_connection* connection, const uint8_t* signed_device_list, size_t size) {
     return onConnection(connection, [&](connection::ControlConnection& control) {
         return control.acceptPeerDeviceList(c_api::viewOf(signed_device_list, size));
     });
 }
 
-int32_t apssh_connection_open_session(apssh_connection* connection, const uint8_t* event_json, size_t event_size,
-                                      apssh_session_connection** out_session) {
+int32_t ap_connection_open_session(ap_connection* connection, const uint8_t* event_json, size_t event_size,
+                                      ap_session_connection** out_session) {
     return guardedCall([&]() -> Status {
         if (out_session == nullptr) return invalid("out_session is NULL");
         *out_session = nullptr;
@@ -388,7 +388,7 @@ int32_t apssh_connection_open_session(apssh_connection* connection, const uint8_
         if (!config.ok()) return config.error();
 
         // Relace ma vlastni vlakno a vlastni frontu logu.
-        auto handle = std::make_unique<apssh_session_connection>();
+        auto handle = std::make_unique<ap_session_connection>();
         c_api::ThreadLog* log = &handle->log;
         config.value().thread_hook = [log](bool started) { c_api::setThreadLog(started ? log : nullptr); };
         Result<std::unique_ptr<connection::SessionConnection>> opened = connection::SessionConnection::open(config.take());
@@ -401,10 +401,10 @@ int32_t apssh_connection_open_session(apssh_connection* connection, const uint8_
 
 // ---- Relace nad datovou nohou ----------------------------------------------------------------------
 
-void apssh_session_connection_free(apssh_session_connection* session) { delete session; }
+void ap_session_connection_free(ap_session_connection* session) { delete session; }
 
-int32_t apssh_session_connection_wait(apssh_session_connection* session, int32_t timeout_ms, apssh_buffer* out_events_json,
-                                      apssh_buffer* out_data) {
+int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeout_ms, ap_buffer* out_events_json,
+                                      ap_buffer* out_data) {
     c_api::resetBuffer(out_events_json);
     c_api::resetBuffer(out_data);
     return guardedCall([&]() -> Status {
@@ -416,19 +416,19 @@ int32_t apssh_session_connection_wait(apssh_session_connection* session, int32_t
         const Status given = c_api::giveJson(out_events_json, events);
         if (!given.ok()) return given;
         const Status data = c_api::giveBytes(out_data, batch.data);
-        if (!data.ok()) apssh_buffer_free(out_events_json);
+        if (!data.ok()) ap_buffer_free(out_events_json);
         return data;
     });
 }
 
-int32_t apssh_session_connection_send(apssh_session_connection* session, const uint8_t* data, size_t size) {
+int32_t ap_session_connection_send(ap_session_connection* session, const uint8_t* data, size_t size) {
     return guardedCall([&]() -> Status {
         if (session == nullptr) return invalid("session is NULL");
         return session->session->send(c_api::viewOf(data, size));
     });
 }
 
-int32_t apssh_session_connection_state(const apssh_session_connection* session, apssh_buffer* out_json) {
+int32_t ap_session_connection_state(const ap_session_connection* session, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return guardedCall([&]() -> Status {
         if (session == nullptr) return invalid("session is NULL");
@@ -445,7 +445,7 @@ int32_t apssh_session_connection_state(const apssh_session_connection* session, 
     });
 }
 
-int32_t apssh_session_connection_take_log(apssh_session_connection* session, apssh_buffer* out_json) {
+int32_t ap_session_connection_take_log(ap_session_connection* session, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return guardedCall([&]() -> Status {
         if (session == nullptr) return invalid("session is NULL");
@@ -453,7 +453,7 @@ int32_t apssh_session_connection_take_log(apssh_session_connection* session, aps
     });
 }
 
-int32_t apssh_session_connection_close(apssh_session_connection* session) {
+int32_t ap_session_connection_close(ap_session_connection* session) {
     return guardedCall([&]() -> Status {
         if (session == nullptr) return invalid("session is NULL");
         session->session->close();
@@ -461,7 +461,7 @@ int32_t apssh_session_connection_close(apssh_session_connection* session) {
     });
 }
 
-int32_t apssh_connection_revoke_device(apssh_connection* connection, const uint8_t* device_id, size_t size) {
+int32_t ap_connection_revoke_device(ap_connection* connection, const uint8_t* device_id, size_t size) {
     return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
         const Result<control::DeviceId> target = fixedArray<32>(device_id, size, "device_id");
         if (!target.ok()) return target.error();
@@ -469,7 +469,7 @@ int32_t apssh_connection_revoke_device(apssh_connection* connection, const uint8
     });
 }
 
-int32_t apssh_connection_rename_device(apssh_connection* connection, const uint8_t* device_id, size_t size, const char* name) {
+int32_t ap_connection_rename_device(ap_connection* connection, const uint8_t* device_id, size_t size, const char* name) {
     return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
         const Result<control::DeviceId> target = fixedArray<32>(device_id, size, "device_id");
         if (!target.ok()) return target.error();

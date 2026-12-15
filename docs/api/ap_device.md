@@ -1,14 +1,14 @@
-# `ithaca::apssh_device` – fasáda: zařízení s profilem na disku (komponenta `apssh_device`)
+# `ithaca::ap_device` – fasáda: zařízení s profilem na disku (komponenta `ap_device`)
 
-Cíl CMake `ithaca::apssh_device` (statická knihovna), jmenný prostor `ithaca::apssh::device`.
-Staví se jen s volbou `ITHACA_LIB_WITH_APSSH=ON`. V C API `apssh_device_*`, v Pythonu
-`apssh.Device`; nad fasádou stojí řádkový program [`apssh`](#program-apssh).
+Cíl CMake `ithaca::ap_device` (statická knihovna), jmenný prostor `ithaca::ap::device`.
+Staví se jen s volbou `ITHACA_LIB_WITH_AP=ON`. V C API `ap_device_*`, v Pythonu
+`ap.Device`; nad fasádou stojí řádkový program [`apssh`](#program-apssh).
 
 ## Účel
 
 Vrstva L6: **jediná třída, kterou potřebuje aplikace** (příkazová řádka, okno, služba na pozadí).
-`Device` skládá profil na disku ([`apssh_profile`](apssh_profile.md)), řídicí spojení a relace
-([`apssh_connection`](apssh_connection.md)) a sama dělá to, co by jinak psala každá aplikace znovu:
+`Device` skládá profil na disku ([`ap_profile`](ap_profile.md)), řídicí spojení a relace
+([`ap_connection`](ap_connection.md)) a sama dělá to, co by jinak psala každá aplikace znovu:
 
 - při `connect()` se zeptá relay na `compat`, **připne klíč služby** do profilu a spustí řídicí
   spojení (to se po výpadku navazuje samo); **změna připnutého klíče je chyba**
@@ -25,10 +25,10 @@ na podpisech uživatelského klíče a klíčů zařízení. Co je jen tvrzení 
 
 ## Závislosti
 
-- Komponenty `core`, `log`, `apssh_secure`, `apssh_control`, `apssh_transport`,
-  `apssh_connection`, `apssh_profile` (a pod nimi `io`, `util`, `crypto`, `net`).
-- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_device)`,
-  `#include <ithaca/apssh/device/device.h>`.
+- Komponenty `core`, `log`, `ap_secure`, `ap_control`, `ap_transport`,
+  `ap_connection`, `ap_profile` (a pod nimi `io`, `util`, `crypto`, `net`).
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_device)`,
+  `#include <ithaca/ap/device/device.h>`.
 
 ## Vlákna a real-time
 
@@ -45,8 +45,8 @@ na podpisech uživatelského klíče a klíčů zařízení. Co je jen tvrzení 
 ## Příklad
 
 ```cpp
-#include <ithaca/apssh/device/device.h>
-using namespace ithaca::apssh;
+#include <ithaca/ap/device/device.h>
+using namespace ithaca::ap;
 
 device::Device::Options options;
 options.directory = "C:/profily/a";          // prázdné = ITHACA_CONFIG_DIR / výchozí složka
@@ -69,7 +69,7 @@ for (;;) {
     }
 }
 
-auto session = me.connectTo(peer_device_id, "apsshtest", 30000);
+auto session = me.connectTo(peer_device_id, "aptest", 30000);
 session.value()->waitOpen(30000);            // protějšek ověřen proti seznamu zařízení
 session.value()->send(data);
 device::Session::Received got = session.value()->receive(1000);
@@ -81,7 +81,7 @@ session.value()->close();
 | Skupina | Metody |
 |---|---|
 | otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook` |
-| stav | `status()` → `DeviceStatus`; `logger()` – logger událostí protokolu (`Options::logger` nebo vlastní logger profilu; `nullptr` = neloguje), aby vrstvy nad fasádou (v aplikaci, např. vzdálený přístup apssh) psaly do stejného logu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`) |
+| stav | `status()` → `DeviceStatus`; `logger()` – logger událostí protokolu (`Options::logger` nebo vlastní logger profilu; `nullptr` = neloguje), aby vrstvy nad fasádou (v aplikaci, např. vzdálený přístup ap) psaly do stejného logu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`) |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
@@ -138,7 +138,7 @@ počítače je na místě nový účet.
 
 ## `Session`
 
-Šifrovaný proud bajtů mezi dvěma zařízeními účtu (apssh obal od konce ke konci; relay vidí jen
+Šifrovaný proud bajtů mezi dvěma zařízeními účtu (ap obal od konce ke konci; relay vidí jen
 šifru). Vzniká z `connectTo` / `acceptIncoming`.
 
 | Metoda | Co dělá |
@@ -151,7 +151,7 @@ počítače je na místě nový účet.
 ## Cesty k relay (`route_share.h`)
 
 `RouteShare` měří cestu k relay (`ithaca::net::traceRoute`) a vyměňuje ji s ostatními počítači účtu
-aplikací `route` ([zpráva](../protocols/apssh-messages.md), kap. 7.1). `start()` spustí vlákno
+aplikací `route` ([zpráva](../protocols/ap-messages.md), kap. 7.1). `start()` spustí vlákno
 (po 5 minutách), `serve(session_id)` obslouží příchozí relaci aplikace `route`, `routes()` vrátí
 poslední známé cesty a `name(address)` jméno z DNS. Používá ji služba GUI i `apssh listen`.
 
@@ -184,8 +184,8 @@ nadřazeného repozitáře: `apssh/app/`, popis v `apssh/docs/program.md`.
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_device_device` | fasáda bez sítě: otevření, snímek stavu, nastavení, zámek profilu, operace bez spojení, log do souboru |
-| `test_apssh_python` → `test_device.py` | **celý průběh nad skutečným TLS a WebSocketem na `127.0.0.1`** proti malému relay (`device_relay.py`: automat `ControlServer` knihovny + úložiště v paměti): dva profily ve dvou složkách, registrace (i špatný kód), přidání se schválením a shodou párovacího kódu, **nový start objektů ze stavu na disku**, relace s 1 MiB oběma směry, přejmenování, odvolání a odmítnutí odvolaného, odmítnutá žádost, zámek profilu, změna klíče služby = chyba, tajemství nejsou v logu |
+| `test_ap_device_device` | fasáda bez sítě: otevření, snímek stavu, nastavení, zámek profilu, operace bez spojení, log do souboru |
+| `test_ap_python` → `test_device.py` | **celý průběh nad skutečným TLS a WebSocketem na `127.0.0.1`** proti malému relay (`device_relay.py`: automat `ControlServer` knihovny + úložiště v paměti): dva profily ve dvou složkách, registrace (i špatný kód), přidání se schválením a shodou párovacího kódu, **nový start objektů ze stavu na disku**, relace s 1 MiB oběma směry, přejmenování, odvolání a odmítnutí odvolaného, odmítnutá žádost, zámek profilu, změna klíče služby = chyba, tajemství nejsou v logu |
 
 Celý řetěz je v Pythonu záměrně: zkouší fasádu přes C API (stejná cesta jako relay a okno) a
 relay testu je tentýž automat, který běží v `apssh-relay`. Bez `cffi` se test viditelně přeskočí

@@ -1,18 +1,18 @@
-// @component apssh_control
+// @component ap_control
 // @purpose   Vnitrni: pomocne funkce spolecne klientu i serveru ridiciho spojeni (duvod konce z `bye`, hledani zarizeni v seznamu, prazdne ID do logu).
-// @depends   apssh_events, apssh_identity
+// @depends   ap_events, ap_identity
 // @thread    any
 #pragma once
 
-#include <ithaca/apssh/control/common.h>
-#include <ithaca/apssh/control/messages.h>
-#include <ithaca/apssh/events/event.h>
-#include <ithaca/apssh/identity/device_list.h>
+#include <ithaca/ap/control/common.h>
+#include <ithaca/ap/control/messages.h>
+#include <ithaca/ap/events/event.h>
+#include <ithaca/ap/identity/device_list.h>
 
 #include <cstdint>
 #include <span>
 
-namespace ithaca::apssh::control::detail {
+namespace ithaca::ap::control::detail {
 
 // Duvod `bye` -> duvod konce spojeni (vycet close_reason katalogu logu).
 inline CloseReason byeCloseReason(ByeReason reason) noexcept {
@@ -37,4 +37,4 @@ inline const identity::DeviceEntry* findDevice(const identity::DeviceList& list,
 // Prazdne pole bajtu misto ID, ktere v udalosti logu neni.
 inline events::Field emptyId() { return events::Field::bytes(std::span<const uint8_t>()); }
 
-}  // namespace ithaca::apssh::control::detail
+}  // namespace ithaca::ap::control::detail

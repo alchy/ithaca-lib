@@ -1,16 +1,16 @@
-// @component apssh_codec-tests
-// @purpose   Prekladany priklad ze stranky docs/api/apssh_codec.md: slozeni, zakodovani a prisne dekodovani hodnoty CBOR.
-// @depends   apssh_codec
+// @component ap_codec-tests
+// @purpose   Prekladany priklad ze stranky docs/api/ap_codec.md: slozeni, zakodovani a prisne dekodovani hodnoty CBOR.
+// @depends   ap_codec
 #include <doctest.h>
 
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/codec/text.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/codec/text.h>
 
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::codec;
+using namespace ithaca::ap::codec;
 
 TEST_CASE("priklad: zprava jako deterministicke CBOR a zpet") {
     // Slozeni: poradi vkladani nehraje roli, koder klice seradi.

@@ -17,8 +17,8 @@ vně (CMake, obaly v knihovně).
 | stb | stb_image v2.34, stb_image_write v1.19 | github.com/nothings/stb (master, 2026-12-06) | MIT / public domain (`stb/LICENSE`) | `stb_image.h` (čtení PNG/JPG do textur), `stb_image_write.h` (zápis PNG, jen 8 bitů na kanál) |
 | glad | generováno glad2 2.0.8, `--api gl:core=3.3`, generátor C | glad.sh | (WTFPL OR CC0-1.0) AND Apache-2.0 (v hlavičkách) | `include/glad/gl.h`, `include/KHR/khrplatform.h`, `src/gl.c` – zavaděč OpenGL 3.3 core (potřeba na Windows) |
 | Mermaid | 11.4.1 | cdn.jsdelivr.net/npm/mermaid (dist) | MIT (`mermaid/LICENSE`) | `mermaid.min.js` – kreslí mapu kódu ve webGUI orchestrátoru (lokálně, bez CDN) |
-| Mbed TLS | 3.6.8 (řada 3.6 LTS) | github.com/Mbed-TLS/mbedtls (release `mbedtls-3.6.8`, archiv `mbedtls-3.6.8.tar.bz2`, SHA-256 `bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b`) | Apache-2.0 OR GPL-2.0-or-later; používáme Apache-2.0 (`mbedtls/LICENSE`) | `include/` (`mbedtls/`, `psa/`), `library/*.c` a `*.h` (včetně generovaných souborů z archivu), `LICENSE`, `README.md`; bez testů, programů, dokumentace, skriptů, `3rdparty/` (everest, p256-m – vypnuté) a vlastního CMake. Staví se jen s `ITHACA_LIB_WITH_APSSH` |
-| KCP | 1.7.1 | github.com/skywind3000/kcp (tag; SHA-256 `ikcp.c` b476f4ae41b555f28e819f3a6f34b7e2307c93e17875b4864a8f5fc217f67f60, `ikcp.h` f04f978a0893a8209d7b82095d19c38cefcf8f30bc932a85bb7fa53b33f9e76c) | MIT (`kcp/LICENSE`) | `ikcp.c`, `ikcp.h`, `LICENSE` - spolehliva vrstva nad UDP pro primou cestu. Stavi se jen s `ITHACA_LIB_WITH_APSSH` |
+| Mbed TLS | 3.6.8 (řada 3.6 LTS) | github.com/Mbed-TLS/mbedtls (release `mbedtls-3.6.8`, archiv `mbedtls-3.6.8.tar.bz2`, SHA-256 `bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b`) | Apache-2.0 OR GPL-2.0-or-later; používáme Apache-2.0 (`mbedtls/LICENSE`) | `include/` (`mbedtls/`, `psa/`), `library/*.c` a `*.h` (včetně generovaných souborů z archivu), `LICENSE`, `README.md`; bez testů, programů, dokumentace, skriptů, `3rdparty/` (everest, p256-m – vypnuté) a vlastního CMake. Staví se jen s `ITHACA_LIB_WITH_AP` |
+| KCP | 1.7.1 | github.com/skywind3000/kcp (tag; SHA-256 `ikcp.c` b476f4ae41b555f28e819f3a6f34b7e2307c93e17875b4864a8f5fc217f67f60, `ikcp.h` f04f978a0893a8209d7b82095d19c38cefcf8f30bc932a85bb7fa53b33f9e76c) | MIT (`kcp/LICENSE`) | `ikcp.c`, `ikcp.h`, `LICENSE` - spolehliva vrstva nad UDP pro primou cestu. Stavi se jen s `ITHACA_LIB_WITH_AP` |
 | Inter | (legacy cc676b7) | rsms.me/inter | OFL 1.1 (`fonts/OFL-Inter.txt`) | Regular, Medium, Light |
 | JetBrains Mono | (legacy cc676b7) | jetbrains.com/mono | OFL 1.1 (`fonts/OFL-JetBrainsMono.txt`) | Regular |
 | Barlow Condensed | (legacy cc676b7) | github.com/jpt/barlow | OFL 1.1 (`fonts/OFL-BarlowCondensed.txt`) | Bold, Light |
@@ -34,7 +34,7 @@ vně (CMake, obaly v knihovně).
 - Mbed TLS: 3.6.8 stažen 2026-12-13 z oficiálního vydání na GitHubu (kontrolní součet ověřen proti
   `mbedtls-3.6.8-sha256sum.txt`). Záměrně řada **3.6 LTS**, ne 4.x: libssh aplikace apssh (nad stejnou kopií)
   potřebuje řadu 3. Konfigurace je mimo `3rd-party/` v `src/crypto/mbedtls/ithaca_mbedtls_config.h`:
-  PSA Crypto a od transportu apssh i **klient TLS 1.3 / 1.2** se čtením certifikátů X.509 (jen
+  PSA Crypto a od transportu ap i **klient TLS 1.3 / 1.2** se čtením certifikátů X.509 (jen
   zapnuté moduly v konfiguraci; soubory v `3rd-party/mbedtls/` se nezměnily). Co je zapnuté a co
   ne, popisuje `docs/api/third_party.md`.
 - Eigen: 3.4.0 stažen 2026-12-06 z oficiálního tagu. Starý legacy připínal 3.3.7, ten se ale

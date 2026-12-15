@@ -1,17 +1,17 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Implementace obaleni tajemstvi (ECDH P-256, HKDF-SHA256, AES-256-GCM) a obaleneho uzivatelskeho klice.
 // @depends   crypto
 // @thread    any
-#include <ithaca/apssh/secure/secret_wrap.h>
+#include <ithaca/ap/secure/secret_wrap.h>
 
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/aead.h>
 #include <ithaca/crypto/hash.h>
 
 #include <array>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 namespace {
 
@@ -174,4 +174,4 @@ Result<crypto::SecretBytes> unwrapUserKey(ByteView wrapped_user_key, std::string
     return secret;
 }
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

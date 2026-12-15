@@ -1,8 +1,8 @@
-"""Rozhrani balicku apssh proti hlavicce C API a vektorum.
+"""Rozhrani balicku ap proti hlavicce C API a vektorum.
 
-@component apssh-python-tests
-@purpose Test shody seznamu funkci apssh_c.h s balickem apssh, udalosti logu proti log-events.json, otisku, klicu a prevodu chyb na vyjimky.
-@depends apssh-python
+@component ap-python-tests
+@purpose Test shody seznamu funkci ap_c.h s balickem ap, udalosti logu proti log-events.json, otisku, klicu a prevodu chyb na vyjimky.
+@depends ap-python
 """
 from __future__ import annotations
 
@@ -13,10 +13,10 @@ import sys
 import unittest
 from pathlib import Path
 
-import apssh
-import apssh.core as core
-import apssh.server as server
-from apssh import _native
+from ithaca import ap
+import ithaca.ap.core as core
+import ithaca.ap.server as server
+from ithaca.ap import _native
 from flow_relay import load_fixture
 
 
@@ -30,17 +30,17 @@ class ApiSurfaceTests(unittest.TestCase):
         self.assertEqual(len(self.declared), len(set(self.declared)))
         # Kazda deklarace funkce v casti pro cffi nese makro exportu.
         body = _native.declarations(self.header)
-        self.assertEqual(sorted(set(re.findall(r"\b(apssh_\w+)\s*\(", body))), sorted(self.declared))
+        self.assertEqual(sorted(set(re.findall(r"\b(ap_\w+)\s*\(", body))), sorted(self.declared))
 
     def test_library_exports_every_declared_function(self):
         for name in self.declared:
             self.assertTrue(callable(getattr(_native.lib, name)), name)
-        self.assertEqual(core.API_VERSION, _native.lib.APSSH_API_VERSION)
+        self.assertEqual(core.API_VERSION, _native.lib.AP_API_VERSION)
 
     def test_python_package_uses_exactly_the_declared_functions(self):
         used = set()
-        for source in sorted(Path(apssh.__file__).resolve().parent.glob("*.py")):
-            used |= set(re.findall(r"\blib\.(apssh_\w+)", source.read_text(encoding="utf-8")))
+        for source in sorted(Path(ap.__file__).resolve().parent.glob("*.py")):
+            used |= set(re.findall(r"\blib\.(ap_\w+)", source.read_text(encoding="utf-8")))
         self.assertEqual(sorted(used), sorted(self.declared))
 
     def test_library_exports_nothing_else(self):
@@ -61,10 +61,10 @@ class ApiSurfaceTests(unittest.TestCase):
         # Jadro prijme kazdy stav vysledku, ktery balicek nabizi (neznamy prikaz -> InvalidArgument s jinym textem).
         connection = server.create_relay_core(core.generate_service_key()).create_connection("198.51.100.24", 0)
         for status in server.STATUSES:
-            with self.assertRaises(apssh.InvalidArgumentError) as raised:
+            with self.assertRaises(ap.InvalidArgumentError) as raised:
                 connection.complete(999, server.result(status), 0)
             self.assertNotIn("status", str(raised.exception), status)
-        with self.assertRaises(apssh.InvalidArgumentError) as raised:
+        with self.assertRaises(ap.InvalidArgumentError) as raised:
             connection.complete(999, {"status": "done"}, 0)
         self.assertIn("status", str(raised.exception))
 
@@ -104,15 +104,15 @@ class LogEventTests(unittest.TestCase):
         for missing in ("setting", "device_id"):   # vycet a id chybet nesmeji
             fields = dict(common)
             del fields[missing]
-            with self.assertRaises(apssh.InvalidArgumentError):
+            with self.assertRaises(ap.InvalidArgumentError):
                 core.encode_event("write", fields)
 
     def test_wrong_fields_are_errors(self):
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.encode_event("no_such_event", {})
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.encode_event("control_connecting", {"relay": "relay.example.org:443"})   # chybi cislo `attempt`
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.encode_event("control_connecting", {"relay": "relay.example.org:443", "attempt": 1, "password": "x"})
 
 
@@ -134,7 +134,7 @@ class HelperTests(unittest.TestCase):
             keys.describe()   # po uvolneni
         fresh = core.DeviceKeys.generate()
         self.assertNotEqual(fresh.describe().device_id, public.device_id)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.DeviceKeys.from_serialized(b"short")
 
     def test_service_key_and_fingerprints(self):
@@ -148,9 +148,9 @@ class HelperTests(unittest.TestCase):
         self.assertTrue(value.hex().upper().startswith(core.fingerprint_text(value, "short").replace("-", "").replace(" ", "")[:4]))
         self.assertNotEqual(core.fingerprint_text(value, "display"), "")
         self.assertEqual(len(core.fingerprint("user", bytes.fromhex(self.world["user_public_key"]))), 32)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.fingerprint("relay", public_key)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.fingerprint_text(b"\x00" * 31)
 
     def test_device_list(self):
@@ -160,16 +160,16 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(described.devices[0].device_id.hex(), self.world["devices"]["pc"]["device_id"])
         first = core.describe_device_list(bytes.fromhex(self.world["signed_list_1"]))
         self.assertEqual(described.previous_list_hash, first.list_hash)
-        with self.assertRaises(apssh.ApsshError) as raised:
+        with self.assertRaises(ap.ApError) as raised:
             core.describe_device_list(b"\x00\x01")
         self.assertEqual(raised.exception.name, "Format")
 
     def test_errors_carry_code_name_and_text(self):
-        with self.assertRaises(apssh.InvalidArgumentError) as raised:
+        with self.assertRaises(ap.InvalidArgumentError) as raised:
             core.ControlClient({"realm": "apssh"}, core.DeviceKeys.generate(), 0)
         self.assertEqual((raised.exception.code, raised.exception.name), (1, "InvalidArgument"))
         self.assertIn("service_key", str(raised.exception))
-        with self.assertRaises(apssh.InvalidArgumentError) as raised:
+        with self.assertRaises(ap.InvalidArgumentError) as raised:
             server.ControlServer({"service_private_key": b"\x01" * 32, "node": "1", "client_address": "198.51.100.24",
                                   "color": "red"}, 0)
         self.assertIn("color", str(raised.exception))
@@ -179,7 +179,7 @@ class HelperTests(unittest.TestCase):
     def test_garbage_from_the_network_closes_the_connection(self):
         connection = server.create_relay_core(bytes.fromhex(self.world["service_private_key"])).create_connection(
             "198.51.100.24", 1000)
-        with self.assertRaises(apssh.FormatError):
+        with self.assertRaises(ap.FormatError):
             connection.receive(b"\x00" * 200, 1000)
         self.assertEqual([(command.command, command.reason) for command in connection.take_commands()],
                          [("close_transport", "handshake_failed")])

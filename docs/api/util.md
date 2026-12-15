@@ -63,7 +63,7 @@ záložní `~/.ithaca-config`). Jméno **každého** souboru začíná povinným
   jinak platí výchozí umístění. Testy vždy předávají dočasnou složku.
 - **`util::ConfigDirScope`** – `Roaming` (výchozí) nebo `Local`: místní, nesynchronizovaná složka. Liší se
   jen na Windows (`%LOCALAPPDATA%\.ithaca-config` místo `%APPDATA%`); je pro data, která nesmějí cestovat
-  s profilem uživatele na jiný stroj (identita zařízení apssh). Předává se do `appDirs(app, override_dir,
+  s profilem uživatele na jiný stroj (identita zařízení ap). Předává se do `appDirs(app, override_dir,
   scope)` a `defaultConfigDirCandidates(scope)`; přesměrování složky má přednost.
 - **`util::ConfigDir`**, `resolveConfigDir(primary, fallback)` – vytvoření složky a zkouška zápisu;
   `defaultConfigDirCandidates()` jen spočítá výchozí cesty a nic nevytváří.

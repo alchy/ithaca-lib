@@ -1,6 +1,6 @@
-// @component apssh_control
+// @component ap_control
 // @purpose   ControlClient: stavovy automat ridiciho spojeni na strane zarizeni (hello, registrace, pridani zarizeni, spojeni) bez I/O.
-// @depends   core, crypto, log, apssh_events, apssh_secure, apssh_identity
+// @depends   core, crypto, log, ap_events, ap_secure, ap_identity
 // @thread    any
 //
 // Sklada obal relay (secure::RelayChannelClient), kodek ridicich zprav a pravidla seznamu zarizeni
@@ -27,13 +27,13 @@
 // kryptografie). Chyby protokolu prichazeji jako udalost OperationFailed.
 #pragma once
 
-#include <ithaca/apssh/control/common.h>
-#include <ithaca/apssh/control/device_session.h>
-#include <ithaca/apssh/control/messages.h>
-#include <ithaca/apssh/events/event.h>
-#include <ithaca/apssh/identity/device_list_keeper.h>
-#include <ithaca/apssh/secure/random_source.h>
-#include <ithaca/apssh/secure/relay_channel.h>
+#include <ithaca/ap/control/common.h>
+#include <ithaca/ap/control/device_session.h>
+#include <ithaca/ap/control/messages.h>
+#include <ithaca/ap/events/event.h>
+#include <ithaca/ap/identity/device_list_keeper.h>
+#include <ithaca/ap/secure/random_source.h>
+#include <ithaca/ap/secure/relay_channel.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/device_keys.h>
 #include <ithaca/crypto/secret_bytes.h>
@@ -48,7 +48,7 @@
 #include <variant>
 #include <vector>
 
-namespace ithaca::apssh::control {
+namespace ithaca::ap::control {
 
 // Ucet, ktery zarizeni drzi z drivejska (nactene vrstvou nad automatem z disku).
 struct ClientAccount {
@@ -308,7 +308,7 @@ public:
     // Podepise novou verzi seznamu bez zarizeni `device_id` (odvolani), prijme ji jako drzenou
     // (DeviceListChanged) a posle ji relay v novem `hello` (HelloCompleted); relay ji rozesle
     // ostatnim zarizenim a spojeni odvolaneho ukonci `bye` s duvodem `revoked`.
-    // POZOR: odvolany pocitac dal zna uzivatelsky klic (docs/apssh/design.md, R3); soubezna zmena
+    // POZOR: odvolany pocitac dal zna uzivatelsky klic (docs/ap/design.md, R3); soubezna zmena
     // seznamu ze dvou pocitacu skonci rozdvojenim (relay prevezme jen prvni).
     // Chyba: InvalidArgument (stav automatu, `hello` je na ceste, zarizeni nedrzi uzivatelsky
     // klic, cil je toto zarizeni), NotFound (zarizeni v seznamu neni), Device / Internal.
@@ -414,4 +414,4 @@ private:
     std::map<Id16, Approval> approvals_;
 };
 
-}  // namespace ithaca::apssh::control
+}  // namespace ithaca::ap::control

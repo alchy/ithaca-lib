@@ -1,21 +1,21 @@
-// @component apssh_control
+// @component ap_control
 // @purpose   Implementace ControlServer: stavy spojeni, povolene zpravy, kontroly, prikazy pro relay a jejich vysledky, audit, keepalive a meze.
-// @depends   apssh_secure
+// @depends   ap_secure
 // @thread    any
-#include <ithaca/apssh/control/control_server.h>
+#include <ithaca/ap/control/control_server.h>
 
 #include "helpers.h"
 
-#include <ithaca/apssh/secure/auth_frame.h>
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/secure/auth_frame.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/signatures.h>
 
 #include <algorithm>
 #include <iterator>
 #include <span>
 #include <utility>
 
-namespace ithaca::apssh::control {
+namespace ithaca::ap::control {
 
 namespace {
 
@@ -382,7 +382,7 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
     active_->request = request;
     const MessageType type = requestType(request.body);
 
-    // Ktera zprava je kdy dovolena (apssh-messages.md, kap. 1).
+    // Ktera zprava je kdy dovolena (ap-messages.md, kap. 1).
     const bool registered = !user_id_.empty();
     const bool for_registered = type == MessageType::DeviceAddApprove || type == MessageType::DeviceAddReject ||
                                 type == MessageType::Connect;
@@ -1030,4 +1030,4 @@ Status ControlServer::notify(const Notification& notification) {
     return okStatus();
 }
 
-}  // namespace ithaca::apssh::control
+}  // namespace ithaca::ap::control

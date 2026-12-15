@@ -1,10 +1,10 @@
-// @component apssh_codec
+// @component ap_codec
 // @purpose   Implementace prevodu hex <-> bajty a kontroly a kraceni UTF-8.
 // @depends   -
 // @thread    any
-#include <ithaca/apssh/codec/text.h>
+#include <ithaca/ap/codec/text.h>
 
-namespace ithaca::apssh::codec {
+namespace ithaca::ap::codec {
 
 namespace {
 
@@ -89,4 +89,4 @@ size_t utf8PrefixSize(std::string_view text, size_t max_code_points) noexcept {
     return position;
 }
 
-}  // namespace ithaca::apssh::codec
+}  // namespace ithaca::ap::codec

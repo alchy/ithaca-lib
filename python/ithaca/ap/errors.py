@@ -1,14 +1,14 @@
-"""Vyjimky balicku apssh.
+"""Vyjimky balicku ap.
 
-@component apssh-python
-@purpose Vyjimka ApsshError a jeji podtridy podle kodu chyby C API (stejne kody jako ithaca::ErrorCode).
+@component ap-python
+@purpose Vyjimka ApError a jeji podtridy podle kodu chyby C API (stejne kody jako ithaca::ErrorCode).
 @depends -
 """
 from __future__ import annotations
 
 
-class ApsshError(Exception):
-    """Chyba vracena jadrem apssh. `code` je kod C API, `name` jeho jmeno ("InvalidArgument"),
+class ApError(Exception):
+    """Chyba vracena jadrem ap. `code` je kod C API, `name` jeho jmeno ("InvalidArgument"),
     `message` anglicky text bez tajemstvi."""
 
     def __init__(self, code: int, name: str, message: str):
@@ -29,25 +29,25 @@ class ApsshError(Exception):
         return self.message[len(prefix):] if self.message.startswith(prefix) else self.message
 
 
-class InvalidArgumentError(ApsshError):
+class InvalidArgumentError(ApError):
     """Volajici predal spatny parametr nebo zavolal operaci ve stavu, kdy nejde."""
 
 
-class FormatError(ApsshError):
+class FormatError(ApError):
     """Data maji spatny format (zprava, seznam zarizeni, ramec)."""
 
 
-class VerificationFailedError(ApsshError):
+class VerificationFailedError(ApError):
     """Podpis nebo overovaci znacka nesouhlasi - data nejsou prava."""
 
 
-class InternalError(ApsshError):
+class InternalError(ApError):
     """Chyba uvnitr knihovny."""
 
 
 class LibraryNotFoundError(ImportError):
-    """Sdilena knihovna apssh nebo hlavicka apssh_c.h nejde najit nebo nacist."""
+    """Sdilena knihovna ap nebo hlavicka ap_c.h nejde najit nebo nacist."""
 
 
-# Kod chyby C API -> trida vyjimky (ostatni kody davaji ApsshError).
+# Kod chyby C API -> trida vyjimky (ostatni kody davaji ApError).
 ERROR_CLASSES = {1: InvalidArgumentError, 4: FormatError, 10: InternalError, 11: VerificationFailedError}

@@ -1,16 +1,16 @@
-"""Generator tabulky katalogu udalosti logu apssh pro C++.
+"""Generator tabulky katalogu udalosti logu ap pro C++.
 
 @component tools
-@purpose Ze strojove citelneho katalogu tests/fixtures/apssh/log-events.json vyrobi vycet EventId a tabulku katalogu pro komponentu apssh_events.
+@purpose Ze strojove citelneho katalogu tests/fixtures/ap/log-events.json vyrobi vycet EventId a tabulku katalogu pro komponentu ap_events.
 @depends -
 
 Pouziti (z korene ithaca-lib, staci standardni knihovna Pythonu):
-    python tools/apssh/generate_event_catalog.py            zapise oba soubory
-    python tools/apssh/generate_event_catalog.py --check    nic nezapisuje; overi, ze ulozene soubory odpovidaji katalogu
+    python tools/ap/generate_event_catalog.py            zapise oba soubory
+    python tools/ap/generate_event_catalog.py --check    nic nezapisuje; overi, ze ulozene soubory odpovidaji katalogu
 
-Zdroj pravdy je katalog (docs/protocols/apssh-log-events.md, strojove log-events.json, ktery vyrabi
-tools/apssh/generate.py). Tento skript se pousti po kazde zmene katalogu; vystup se commituje.
-Shodu hlida test test_apssh_events_catalog_generated (--check) a test_apssh_events_catalog (tabulka
+Zdroj pravdy je katalog (docs/protocols/ap-log-events.md, strojove log-events.json, ktery vyrabi
+tools/ap/generate.py). Tento skript se pousti po kazde zmene katalogu; vystup se commituje.
+Shodu hlida test test_ap_events_catalog_generated (--check) a test_ap_events_catalog (tabulka
 prelozena do knihovny proti log-events.json).
 """
 
@@ -20,16 +20,16 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-CATALOG = ROOT / "tests" / "fixtures" / "apssh" / "log-events.json"
-HEADER = ROOT / "include" / "ithaca" / "apssh" / "events" / "event_id.h"
-TABLE = ROOT / "src" / "apssh" / "events" / "event_catalog_table.inc"
+CATALOG = ROOT / "tests" / "fixtures" / "ap" / "log-events.json"
+HEADER = ROOT / "include" / "ithaca" / "ap" / "events" / "event_id.h"
+TABLE = ROOT / "src" / "ap" / "events" / "event_catalog_table.inc"
 
 SEVERITIES = {"DEBUG": "Debug", "INFO": "Info", "WARNING": "Warning", "ERROR": "Error"}
 FIELD_TYPES = {
     "text": "Text", "integer": "Integer", "boolean": "Boolean", "seconds": "Seconds",
     "id16": "Id16", "id32": "Id32", "fingerprint": "Fingerprint",
 }
-NOTICE = "GENEROVANO nastrojem tools/apssh/generate_event_catalog.py z tests/fixtures/apssh/log-events.json - NEUPRAVOVAT RUCNE."
+NOTICE = "GENEROVANO nastrojem tools/ap/generate_event_catalog.py z tests/fixtures/ap/log-events.json - NEUPRAVOVAT RUCNE."
 
 
 def identifier(name):
@@ -46,8 +46,8 @@ def literal(text):
 def render_header(catalog):
     events = catalog["events"]
     lines = [
-        "// @component apssh_events",
-        "// @purpose   Vycet udalosti logu apssh (EventId) v poradi katalogu docs/protocols/apssh-log-events.md.",
+        "// @component ap_events",
+        "// @purpose   Vycet udalosti logu ap (EventId) v poradi katalogu docs/protocols/ap-log-events.md.",
         "// @depends   -",
         "// @thread    any",
         "//",
@@ -57,7 +57,7 @@ def render_header(catalog):
         "#include <cstddef>",
         "#include <cstdint>",
         "",
-        "namespace ithaca::apssh::events {",
+        "namespace ithaca::ap::events {",
         "",
         "// Udalost katalogu. Hodnota = poradi v katalogu (od 0).",
         "enum class EventId : uint16_t {",
@@ -73,7 +73,7 @@ def render_header(catalog):
         "// Nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach).",
         "inline constexpr size_t kEventMessageMaxBytes = %d;" % catalog["maximum_message_bytes"],
         "",
-        "}  // namespace ithaca::apssh::events",
+        "}  // namespace ithaca::ap::events",
         "",
     ]
     return "\n".join(lines)
@@ -84,7 +84,7 @@ def render_table(catalog):
     enum_names = list(enums)
     lines = [
         "// " + NOTICE,
-        "// Vklada ho jen src/apssh/events/event.cpp (typy EnumRow, FieldRow a EventRow jsou definovane tam).",
+        "// Vklada ho jen src/ap/events/event.cpp (typy EnumRow, FieldRow a EventRow jsou definovane tam).",
         "",
     ]
     for name in enum_names:
@@ -130,7 +130,7 @@ def main():
         if arguments.check:
             stored = path.read_text(encoding="utf-8").replace("\r\n", "\n") if path.exists() else None
             if stored != text:
-                print("CHYBA: %s neodpovida katalogu; spust tools/apssh/generate_event_catalog.py" % relative,
+                print("CHYBA: %s neodpovida katalogu; spust tools/ap/generate_event_catalog.py" % relative,
                       file=sys.stderr)
                 failed = True
         else:

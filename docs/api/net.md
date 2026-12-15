@@ -1,7 +1,7 @@
 # `ithaca::net` – sokety TCP (komponenta `net`)
 
-Cíl CMake `ithaca::net` (statická knihovna). Staví se jen s volbou `ITHACA_LIB_WITH_APSSH=ON`.
-Je to nejnižší síťová vrstva knihovny (L0 protokolu apssh, [apssh/design.md](../apssh/design.md),
+Cíl CMake `ithaca::net` (statická knihovna). Staví se jen s volbou `ITHACA_LIB_WITH_AP=ON`.
+Je to nejnižší síťová vrstva knihovny (L0 protokolu ap, [ap/design.md](../ap/design.md),
 kap. A2 a A3) – první kód knihovny, který sahá na síť.
 
 ## Účel
@@ -15,8 +15,8 @@ Jedno malé rozhraní nad sokety systému se stejným chováním na Windows (Win
   aplikace bez dotazování v krátkých intervalech,
 - naslouchání (`TcpListener`) pro testy a pozdější přímou cestu.
 
-Komponenta nic neví o TLS, WebSocketu ani o protokolu apssh; TLS je v [`crypto`](crypto.md)
-(`TlsClient` nad portem `ByteStream`), WebSocket v [`apssh_transport`](apssh_transport.md).
+Komponenta nic neví o TLS, WebSocketu ani o protokolu ap; TLS je v [`crypto`](crypto.md)
+(`TlsClient` nad portem `ByteStream`), WebSocket v [`ap_transport`](ap_transport.md).
 
 ## Závislosti
 
@@ -102,7 +102,7 @@ if (ready.readable) {
 `tests/net/` (`test_net_socket`, `test_net_example`), vše na `127.0.0.1`: přenos oběma směry
 a řádný konec (`Closed`), pár spojených soketů (`pair`, `release`), port, na kterém nikdo neposlouchá (`Io`), špatné parametry, budík při
 čekání na soket i při spojování (`Cancelled`). Meze otevření a jméno s více adresami (`localhost`)
-zkoušejí testy transportu (`test_apssh_network_websocket_link`). Nepřeložitelné jméno test nemá –
+zkoušejí testy transportu (`test_ap_network_websocket_link`). Nepřeložitelné jméno test nemá –
 dotaz na DNS by šel mimo `127.0.0.1`.
 
 ## Přenositelnost
@@ -131,4 +131,4 @@ jeho. `connected` = přišla odpověď (cesta tam i zpět), `heard` = dorazil je
 `proxySteps(host, port, setting, timeout_ms, cancel)` vrací kroky (proxy se zdrojem nebo napřímo):
 z nastavení programu, z `HTTPS_PROXY` / `NO_PROXY`, na Windows z nastavení uživatele (ruční, PAC,
 WPAD). `parseProxySetting`, `parseProxyList`, `proxyBypassed`, `environmentProxy`, `forgetProxies`.
-Pravidla: [`../apssh/proxy.md`](../apssh/proxy.md).
+Pravidla: [`../ap/proxy.md`](../ap/proxy.md).

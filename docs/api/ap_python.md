@@ -1,50 +1,50 @@
-# Balíček Pythonu `apssh` (komponenta `apssh-python`)
+# Balíček Pythonu `ithaca.ap` (komponenta `ap-python`)
 
-Složka `python/apssh/`. Tenká vrstva nad sdílenou knihovnou `apssh` ([`apssh_c`](apssh_c.md)):
-**žádná logika protokolu v Pythonu**, každá metoda je jedno volání funkce z `apssh_c.h`.
+Složka `python/ithaca/ap/`. Tenká vrstva nad sdílenou knihovnou `ap` ([`ap_c`](ap_c.md)):
+**žádná logika protokolu v Pythonu**, každá metoda je jedno volání funkce z `ap_c.h`.
 
 ## Účel
 
-- **`apssh.core`** – klíče zařízení, otisky, párovací kód, čtení seznamu zařízení, kodér logu,
+- **`ap.core`** – klíče zařízení, otisky, párovací kód, čtení seznamu zařízení, kodér logu,
   automat zařízení `ControlClient` a relace mezi zařízeními `DeviceSession` (bez sítě a hodin);
   **nad skutečnou sítí** `compat()`, `Connection` a `SessionConnection` – knihovna sama otevře
   `wss://` na relay, žádná cizí knihovna WebSocketu není potřeba.
-- **`apssh.server`** – jádro protokolu pro `apssh-relay`: `ControlServer` (jedno řídicí spojení),
+- **`ap.server`** – jádro protokolu pro `apssh-relay`: `ControlServer` (jedno řídicí spojení),
   tovární `create_relay_core`, pomocná `result()`.
-- Výjimky `apssh.ApsshError` a podtřídy.
+- Výjimky `ap.ApError` a podtřídy.
 
 ## Závislosti a instalace
 
-- Python 3.9+, balíček **`cffi`**: `python3 -m pip install -r python/apssh/requirements.txt`.
-- Sdílená knihovna `apssh` (cíl `ithaca::apssh_shared`, volba `ITHACA_LIB_WITH_APSSH=ON`).
+- Python 3.9+, balíček **`cffi`**: `python3 -m pip install -r python/ithaca/ap/requirements.txt`.
+- Sdílená knihovna `ap` (cíl `ithaca::ap_shared`, volba `ITHACA_LIB_WITH_AP=ON`).
 
-**Proč cffi v režimu ABI** (`ffi.cdef` + `ffi.dlopen`): deklarace se čtou **přímo z `apssh_c.h`**
-(část mezi značkami `APSSH-CDEF-BEGIN` a `APSSH-CDEF-END`), takže hlavička je jediný zdroj
+**Proč cffi v režimu ABI** (`ffi.cdef` + `ffi.dlopen`): deklarace se čtou **přímo z `ap_c.h`**
+(část mezi značkami `AP-CDEF-BEGIN` a `AP-CDEF-END`), takže hlavička je jediný zdroj
 signatur; při instalaci není potřeba překladač ani hlavičky Pythonu a jedna sdílená knihovna
 slouží všem verzím Pythonu na dané platformě. Režim API by byl rychlejší na volání, ale pro
 relay (jednotky volání na zprávu) to nehraje roli.
 
 **Kde se hledá sdílená knihovna** (první nalezená):
 
-1. proměnná prostředí `APSSH_LIBRARY` – celá cesta k souboru,
-2. složka balíčku (`python/apssh/`) – tam ji dá budoucí wheel,
-3. `build*/apssh/` v kořeni repozitáře knihovny (výstup `ithaca-lib-run build`).
+1. proměnná prostředí `AP_LIBRARY` – celá cesta k souboru,
+2. složka balíčku (`python/ithaca/ap/`) – tam ji dá budoucí wheel,
+3. `build*/ap/` v kořeni repozitáře knihovny (výstup `ithaca-lib-run build`).
 
-Hlavička: proměnná `APSSH_HEADER`, složka balíčku, jinak `include/ithaca/apssh/apssh_c.h`
+Hlavička: proměnná `AP_HEADER`, složka balíčku, jinak `include/ithaca/ap/ap_c.h`
 v repozitáři. Když se knihovna nebo hlavička nenajde, nesouhlasí hlavní číslo verze rozhraní nebo
-chybí `cffi`, import skončí výjimkou `apssh.LibraryNotFoundError` s popisem, co udělat.
+chybí `cffi`, import skončí výjimkou `ap.LibraryNotFoundError` s popisem, co udělat.
 
 Spuštění ze zdrojového stromu:
 
 ```sh
-PYTHONPATH=python APSSH_LIBRARY=build-linux/apssh/libapssh.so python3 -c "import apssh.core as c; print(c.API_VERSION)"
+PYTHONPATH=python AP_LIBRARY=build-linux/ap/libap.so python3 -c "import ithaca.ap.core as c; print(c.API_VERSION)"
 ```
 
 ## Hodnoty
 
 - Složené hodnoty jsou slovníky `Record` (pole i jako atributy: `command.pairing_id`); bajty
   jsou `bytes` (převod z hex dělá balíček podle jména pole).
-- Chyba jádra = výjimka `ApsshError` s poli `code`, `name` (`"InvalidArgument"`), `message`;
+- Chyba jádra = výjimka `ApError` s poli `code`, `name` (`"InvalidArgument"`), `message`;
   podtřídy `InvalidArgumentError`, `FormatError`, `VerificationFailedError`, `InternalError`.
 - Automatům se čas předává (`now_ms`); nemají hodiny, síť ani vlákna. Výjimka jsou `compat`,
   `Connection` a `SessionConnection` (viz [Nad sítí](#nad-sítí)).
@@ -55,16 +55,16 @@ PYTHONPATH=python APSSH_LIBRARY=build-linux/apssh/libapssh.so python3 -c "import
   `hello_completed` je id rozpracované operace v poli **`pending_id`** (`bytes`, `b""` = žádná);
   starší `pending.id` zůstává hex text.
 
-## `apssh.Device` – fasáda pro aplikace
+## `ap.Device` – fasáda pro aplikace
 
-`apssh.Device` je totéž co C++ [`device::Device`](apssh_device.md): zařízení s profilem na disku.
-Aplikace nepotřebuje nic dalšího z balíčku; `apssh.core` a `apssh.server` jsou pro relay, testy
+`ap.Device` je totéž co C++ [`device::Device`](ap_device.md): zařízení s profilem na disku.
+Aplikace nepotřebuje nic dalšího z balíčku; `ap.core` a `ap.server` jsou pro relay, testy
 a nástroje.
 
 ```python
-import apssh
+from ithaca import ap
 
-device = apssh.Device(profile="C:/profily/a")          # profil se založí nebo načte a zamkne
+device = ap.Device(profile="C:/profily/a")          # profil se založí nebo načte a zamkne
 device.set_setting("relay", "relay.example.org")
 device.connect()                                         # compat, připnutí klíče služby, řídicí spojení
 device.wait_connected(20000)
@@ -74,7 +74,7 @@ while device.status().registration != "registered":
         if event.event == "registration_email_confirmed":
             device.complete_registration(input("Kód z telefonu: "))
 
-session = device.connect_to(peer_id, "apsshtest")      # relace s jiným zařízením účtu
+session = device.connect_to(peer_id, "aptest")      # relace s jiným zařízením účtu
 session.wait_open(30000)                                 # protějšek ověřen
 session.send(b"...")
 data, info = session.receive(1000)                       # info.closed, info.clean, info.reason
@@ -89,13 +89,13 @@ data, info = session.receive(1000)                       # info.closed, info.cle
 Příkaz na jiném zařízení (`Device.exec`, `AccessService`) dává balíček `apssh_app` aplikace apssh
 (nadřazený repozitář, `apssh/python/apssh_app`), který tento balíček rozšiřuje.
 
-Události a pole stavu jsou v tabulkách stránky [`apssh_device`](apssh_device.md) (jména jsou
+Události a pole stavu jsou v tabulkách stránky [`ap_device`](ap_device.md) (jména jsou
 stejná; id a kódy jsou `bytes`, text ke čtení pod `<jméno>_display`). Chyby jsou výjimky
-`ApsshError` (`.name`: `Busy` = profil drží jiný proces, `VerificationFailed` = relay ukazuje jiný
-klíč služby, …). `import apssh` samo sdílenou knihovnu nenačítá – načte ji až první použití
-`apssh.Device`.
+`ApError` (`.name`: `Busy` = profil drží jiný proces, `VerificationFailed` = relay ukazuje jiný
+klíč služby, …). `from ithaca import ap` samo sdílenou knihovnu nenačítá – načte ji až první použití
+`ap.Device`.
 
-## `apssh.core`
+## `ap.core`
 
 | Jméno | Význam |
 |---|---|
@@ -131,7 +131,7 @@ Události automatu zařízení (`ControlClient.take_events()`, `Connection.wait_
 | `connection_closed` | `reason` |
 
 Volání, která čas dřív nebrala – `ControlClient.transport_closed` / `close`,
-`DeviceSession.transport_closed` / `close` a v `apssh.server` `transport_closed`, `notify`,
+`DeviceSession.transport_closed` / `close` a v `ap.server` `transport_closed`, `notify`,
 `offer_notification`, `close` – mají **nepovinný parametr `now_ms`**: s ním nesou záznamy logu
 čas tohoto volání, bez něj čas posledního volání, které čas předalo. `DeviceSession.take_output`
 má nepovinné `max_bytes` (viz [Od `connect` k datům](#od-connect-k-datům)). `ControlClient` a
@@ -146,7 +146,7 @@ má nepovinné `max_bytes` (viz [Od `connect` k datům](#od-connect-k-datům)). 
 | `SessionConnection` (z `Connection.open_session`) | relace nad datovou nohou: `wait(timeout_ms)` → `(události, data)`, `wait_async`, `send(data)`, `send_async`, `state()`, `take_log()`, `close()` |
 
 ```python
-import apssh.core as core
+import ithaca.ap.core as core
 
 compat = core.compat("relay.example.org", "0.1.0")
 keys = core.DeviceKeys.generate()
@@ -163,14 +163,14 @@ with core.Connection(config, keys) as connection:   # hned se vrátí; spojuje v
 
 - Knihovna vede spojení ve **vlastním vlákně**: TLS s ověřením certifikátu úložištěm systému,
   WebSocket, handshake, `hello`, `ping` a po výpadku nové spojení s prodlevou 1, 2, 4 … 30 s.
-  Chování popisuje [`apssh_connection`](apssh_connection.md).
+  Chování popisuje [`ap_connection`](ap_connection.md).
 - **Události se čtou s čekáním** – `wait_events(timeout_ms)` (0 = nečeká, záporné = bez meze).
   Vedle událostí automatu přicházejí události linky `link_connecting`, `link_opened`,
   `link_connect_failed`, `link_closed`, `retry_scheduled` a poslední `connection_stopped`.
 - **asyncio:** `wait_events_async`, `wait_async` a `send_async` pustí čekání v pomocném vlákně
   (`asyncio.to_thread`), smyčka událostí zůstává volná. Během čekání knihovna nedrží zámek
   interpretu (cffi ho při volání uvolňuje).
-- Operace selžou hned výjimkou `ApsshError` se jménem `Io`, když linka právě není otevřená.
+- Operace selžou hned výjimkou `ApError` se jménem `Io`, když linka právě není otevřená.
 - Konfigurace: pole `ControlClient` a navíc `relay`, volitelně `reconnect`
   (`enabled`, `first_delay_ms`, `max_delay_ms`) a `transport` (`connect_timeout_ms`,
   `open_timeout_ms`, `test_root`). **`test_root` je jen pro testy** (certifikát PEM nebo DER,
@@ -184,7 +184,7 @@ Obě strany dělají totéž, liší se jen událostí, ze které relaci založ�
 `wss://<relay>/apssh/v1/leg/<leg_node>`) patří volajícímu; `leg` níže je jeho objekt.
 
 ```python
-import apssh.core as core
+import ithaca.ap.core as core
 
 # Volající: žádost o spojení na řídicím spojení.
 client.connect(target_device_id, "apssh", now_ms)
@@ -222,16 +222,16 @@ leg.close()
 - `session.send` jde až po `session_opened`; dřív je to `InvalidArgumentError`.
 - Relace na `ControlClient` nezávisí (vlastní kopie seznamu) a smí běžet na jiném vlákně.
 
-## `apssh.server` – rozhraní pro relay
+## `ap.server` – rozhraní pro relay
 
 Relay drží **jen stav sdílený mezi spojeními**; vše, co je vidět na jednom spojení, drží jádro
-([`apssh_control`](apssh_control.md)). Pro každé přijaté řídicí spojení relay založí jeden
+([`ap_control`](ap_control.md)). Pro každé přijaté řídicí spojení relay založí jeden
 `ControlServer` a točí kolem něj smyčku:
 
 ```python
-import apssh.server
+import ithaca.ap.server
 
-core = apssh.server.create_relay_core(service_private_key, node="1")
+core = ap.server.create_relay_core(service_private_key, node="1")
 core.service_public_key()                                # do odpovědi `compat`
 connection = core.create_connection(client_address, now_ms)
 
@@ -243,14 +243,14 @@ for command in connection.take_commands():
         connection.complete(command.id, outcome, now_ms)
 websocket.send(connection.take_output())
 for entry in connection.take_log():                      # události už zakódovalo jádro
-    log.write(apssh.core.relay_line(entry.timestamp_us, entry.level, entry.channel, entry.message))
+    log.write(ap.core.relay_line(entry.timestamp_us, entry.level, entry.channel, entry.message))
 ```
 
 | Metoda `ControlServer` | Význam |
 |---|---|
 | `receive(data, now_ms)` / `take_output()` | bajty ze sítě a do sítě |
 | `take_commands()` | seznam `Command` (`id`, `awaits_result`, `command`, pole příkazu) |
-| `complete(command_id, result, now_ms)` | výsledek příkazu; `apssh.server.result(status, **pole)` |
+| `complete(command_id, result, now_ms)` | výsledek příkazu; `ap.server.result(status, **pole)` |
 | `notify(notification)` | oznámení zařízení: `{"type": …, pole zprávy}`; spojení, kterému oznámení nepatří, je výjimka |
 | `offer_notification(notification)` | totéž, ale vrací `True` / `False` (odesláno / spojení ho teď nepřijímá: před `hello`, po konci, jiný stav zařízení); výjimkou zůstává jen vadné oznámení. Pro rozesílání více spojením |
 | `close(reason)` | `bye` (`shutdown` · `replaced` · `revoked`) a konec |
@@ -261,8 +261,8 @@ for entry in connection.take_log():                      # události už zakódo
 
 ### Příkazy a co na ně relay vrací
 
-`command.command` je jedno z `apssh.server.COMMANDS`, stav výsledku jedno z
-`apssh.server.STATUSES`. `unavailable` (s `retry_after`) smí relay vrátit na každý příkaz
+`command.command` je jedno z `ap.server.COMMANDS`, stav výsledku jedno z
+`ap.server.STATUSES`. `unavailable` (s `retry_after`) smí relay vrátit na každý příkaz
 s výsledkem.
 
 | Příkaz (pole) | Relay udělá | Výsledek |
@@ -291,7 +291,7 @@ v seznamu účtu a není to volající.
 ### Oznámení
 
 `connection.notify({"type": "device_add_pending", "pairing_id": …, …})` – pole podle
-[katalogu zpráv](../protocols/apssh-messages.md), bajty jako `bytes`, seznam jako bajty
+[katalogu zpráv](../protocols/ap-messages.md), bajty jako `bytes`, seznam jako bajty
 `signed_device_list`. Typy: `register_email_confirmed`, `register_expired`, `device_add_pending`,
 `device_add_result`, `device_add_resolved`, `incoming_session`, `device_list_update`,
 `devices_status`. Jádro odmítne oznámení před `hello` a oznámení, které stavu zařízení nepatří
@@ -301,7 +301,7 @@ v seznamu účtu a není to volající.
 
 Odpovědi `invalid` a `not_allowed` na `connect` (cíl je volající sám, cíl mimo seznam účtu)
 vyrábí jádro dřív, než vydá příkaz `open_session`; kryjí je testy knihovny
-(`test_apssh_control_server`, tok `connect` v `test_flows.py`). Stejně tak tabulku oprávnění
+(`test_ap_control_server`, tok `connect` v `test_flows.py`). Stejně tak tabulku oprávnění
 zpráv podle stavu zařízení. Relay testuje jen své vyřízení příkazu (`not_allowed` pro roli
 `client`, `peer_offline`).
 
@@ -309,7 +309,7 @@ zpráv podle stavu zařízení. Relay testuje jen své vyřízení příkazu (`n
 
 - `config["timing"]` (`ControlServer` i `ControlClient`): `ping_interval_ms`,
   `keepalive_timeout_ms`, `unregistered_limit_ms`, `handshake_timeout_ms` (výchozí 30 000).
-- `apssh.core.encode_event`: pole typu text smí chybět (zakóduje se `""`). Auditní událost
+- `ap.core.encode_event`: pole typu text smí chybět (zakóduje se `""`). Auditní událost
   `write` má pole `target_realm` (měněný realm), `setting` (položka) a `value` (nová hodnota).
 
 ### Co z dřívějšího návrhu `relay/apssh_relay/core_api.py` odpadá
@@ -317,19 +317,19 @@ zpráv podle stavu zařízení. Relay testuje jen své vyřízení příkazu (`n
 Relay nepotřebuje zvlášť obal (`RelayEnvelope`), kodek zpráv (`MessageCodec`), pravidla seznamu
 (`DeviceListRules`) ani kontroly podpisů (`CryptoChecks`) – to vše je uvnitř `ControlServer`.
 Zůstává tovární `create_relay_core(service_private_key)` s `service_public_key()` a kodér logu
-(`apssh.core.encode_event`, `email_hint`, `relay_line`) pro události mimo spojení.
+(`ap.core.encode_event`, `email_hint`, `relay_line`) pro události mimo spojení.
 
 ## Testy
 
-Test CTest **`test_apssh_python`** (`python/tests/apssh_api/`, unittest):
+Test CTest **`test_ap_python`** (`python/tests/ap_api/`, unittest):
 
 | Soubor | Co ověřuje |
 |---|---|
 | `test_flows.py` | **všech 11 toků** `control-flows.json` (registrace, reset, vypršení, zrušení, mez, přidání schválené / odmítnuté / vypršelé, dva počítače a `stale_list`, spojení, `pending` po výpadku): `ControlClient` proti `ControlServer` v paměti s malým relay v Pythonu (`flow_relay.py`); bajty každé zprávy a log zařízení i relay se rovnají vektoru; operace neskončí bez výsledku relay; čas záznamu logu, `offer_notification`, `discard_device_add(now_ms)`, důvod `protocol` |
 | `test_session.py` | celý řetěz registrace dvou zařízení → přidání druhého → `connect` → `incoming_session` → dvě `DeviceSession` přes hloupou rouru → 1 MiB každým směrem → řádné zavření; novější seznam v obalu; zařízení mimo seznam, změněný a přehraný bajt, špatný token, časová mez, utnutí |
-| `test_network.py` | **nad skutečnou sítí na `127.0.0.1`** (TLS + WebSocket proti `tests/apssh/transport/tls_test_server.py` ve vlákně testu, za ním `apssh.server.ControlServer`): `compat` a jeho chyby, ověření certifikátu (jiné jméno, prošlý, úložiště systému testovací autoritu nezná, neexistující volba pro vypnutí), `Connection` – `hello`, registrace, stav, log, zavření; chyby konfigurace; nedostupný relay a okamžité zavření; `asyncio`; dvě zařízení: `connect` → `open_session` → data oběma směry → řádné zavření; kódy nohy `4001` a `4002`, vadný uzel nohy |
-| `test_device.py` (+ `device_relay.py`) | **fasáda `apssh.Device`** nad skutečnou sítí na `127.0.0.1`: dva profily v dočasných složkách, registrace, přidání se schválením, nový start ze stavu na disku, relace 1 MiB oběma směry, přejmenování, odvolání, zámek profilu, změna klíče služby; malý relay `device_relay.py` používají i testy aplikací – viz [`apssh_device`](apssh_device.md#testy) |
-| `test_api.py` | seznam funkcí `apssh_c.h` = funkce v knihovně = funkce, které balíček používá; všech 93 událostí logu a řádky relay proti `log-events.json`; chybějící textové pole; klíče, otisky, seznam zařízení, výjimky |
+| `test_network.py` | **nad skutečnou sítí na `127.0.0.1`** (TLS + WebSocket proti `tests/ap/transport/tls_test_server.py` ve vlákně testu, za ním `ap.server.ControlServer`): `compat` a jeho chyby, ověření certifikátu (jiné jméno, prošlý, úložiště systému testovací autoritu nezná, neexistující volba pro vypnutí), `Connection` – `hello`, registrace, stav, log, zavření; chyby konfigurace; nedostupný relay a okamžité zavření; `asyncio`; dvě zařízení: `connect` → `open_session` → data oběma směry → řádné zavření; kódy nohy `4001` a `4002`, vadný uzel nohy |
+| `test_device.py` (+ `device_relay.py`) | **fasáda `ap.Device`** nad skutečnou sítí na `127.0.0.1`: dva profily v dočasných složkách, registrace, přidání se schválením, nový start ze stavu na disku, relace 1 MiB oběma směry, přejmenování, odvolání, zámek profilu, změna klíče služby; malý relay `device_relay.py` používají i testy aplikací – viz [`ap_device`](ap_device.md#testy) |
+| `test_api.py` | seznam funkcí `ap_c.h` = funkce v knihovně = funkce, které balíček používá; všech 93 událostí logu a řádky relay proti `log-events.json`; chybějící textové pole; klíče, otisky, seznam zařízení, výjimky |
 
 Test spouští `python/tests/run_with_python.py`, který hledá interpret s balíčkem `cffi`
 (`ITHACA_PYTHON`, `.venv` v kořeni, interpret CTestu). **Když `cffi` chybí, test se přeskočí
@@ -339,8 +339,8 @@ a vypíše proč a co nainstalovat**; CMake na to upozorní už při konfiguraci
 Ručně:
 
 ```sh
-PYTHONPATH=python APSSH_LIBRARY=<build>/apssh/<soubor knihovny> \
-  python3 -m unittest discover -s python/tests/apssh_api -t python/tests/apssh_api
+PYTHONPATH=python AP_LIBRARY=<build>/ap/<soubor knihovny> \
+  python3 -m unittest discover -s python/tests/ap_api -t python/tests/ap_api
 ```
 
 ## Co zatím chybí

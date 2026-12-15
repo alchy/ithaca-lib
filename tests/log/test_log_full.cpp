@@ -72,9 +72,9 @@ TEST_CASE("logFull: kratka a prazdna zprava, filtr urovne a kanalu") {
     lg.logFull("apssh.identity", log::Severity::Info, "{\"event\":\"x\"}");
     lg.logFull("apssh.identity", log::Severity::Info, "");
     lg.logFull("apssh.identity", log::Severity::Debug, "pod globalni urovni");
-    lg.setChannelLevel("apssh", log::Severity::Debug);
+    lg.setChannelLevel("proto", log::Severity::Debug);
     lg.logFull("apssh.identity", log::Severity::Debug, "kanal povolil debug");
-    lg.setChannelLevel("apssh", log::Severity::Off);
+    lg.setChannelLevel("proto", log::Severity::Off);
     lg.logFull("apssh.identity", log::Severity::Error, "kanal je umlceny");
 
     REQUIRE(messages.size() == 3);
@@ -110,8 +110,8 @@ TEST_CASE("logFull pocita bajty pro rotaci souboru") {
     log::Logger lg;
     lg.setConsole(false);
     REQUIRE(lg.openFile(path.string(), 1000).ok());
-    lg.logFull("apssh", log::Severity::Info, longMessage(1500));   // prekroci mez -> rotace
-    lg.logFull("apssh", log::Severity::Info, "po rotaci");
+    lg.logFull("proto", log::Severity::Info, longMessage(1500));   // prekroci mez -> rotace
+    lg.logFull("proto", log::Severity::Info, "po rotaci");
     lg.closeFile();
 
     fs::path rotated = path;
@@ -120,7 +120,7 @@ TEST_CASE("logFull pocita bajty pro rotaci souboru") {
     CHECK(fs::file_size(rotated) > 1500);
     const std::vector<std::string> lines = readLines(path);
     REQUIRE(lines.size() == 1);
-    CHECK(lines[0].substr(15) == "[apssh] [INFO]: po rotaci");
+    CHECK(lines[0].substr(15) == "[ap] [INFO]: po rotaci");
 }
 
 TEST_CASE("logFull: cerna skrinka drzi zacatek zpravy a kanal se eviduje") {

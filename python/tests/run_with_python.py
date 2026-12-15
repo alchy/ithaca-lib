@@ -17,7 +17,7 @@ balicky chybi a jak je doinstalovat, a skonci kodem 77 - CTest to ukaze jako pre
 (SKIP_RETURN_CODE), ne jako chybu.
 
 Promenne prostredi:
-  ITHACA_PYTHON_REQUIRES  balicky oddelene carkou (vychozi "msgpack,numpy"; testy apssh: "cffi")
+  ITHACA_PYTHON_REQUIRES  balicky oddelene carkou (vychozi "msgpack,numpy"; testy ap: "cffi")
   ITHACA_PYTHON_INSTALL   text prikazu k doinstalovani pro zpravu (vychozi requirements.txt)
   ITHACA_PYTHON_STRICT    "1" = chybejici balicek je chyba (kod 1), ne preskoceni
 """

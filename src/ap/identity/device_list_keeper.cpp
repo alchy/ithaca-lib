@@ -1,15 +1,15 @@
-// @component apssh_identity
-// @purpose   Implementace DeviceListKeeper: drzeny seznam, pravidla prijeti s udalostmi logu a port pro apssh obal.
-// @depends   apssh_events
+// @component ap_identity
+// @purpose   Implementace DeviceListKeeper: drzeny seznam, pravidla prijeti s udalostmi logu a port pro ap obal.
+// @depends   ap_events
 // @thread    any
-#include <ithaca/apssh/identity/device_list_keeper.h>
+#include <ithaca/ap/identity/device_list_keeper.h>
 
-#include <ithaca/apssh/events/event.h>
+#include <ithaca/ap/events/event.h>
 
 #include <span>
 #include <utility>
 
-namespace ithaca::apssh::identity {
+namespace ithaca::ap::identity {
 
 const char* listSourceName(ListSource source) noexcept {
     switch (source) {
@@ -75,4 +75,4 @@ bool DeviceListKeeper::isMember(const DeviceId& device_id, const crypto::P256Pub
     return hasList() && isDeviceInList(list_, device_id, signing_key);
 }
 
-}  // namespace ithaca::apssh::identity
+}  // namespace ithaca::ap::identity

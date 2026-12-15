@@ -1,9 +1,9 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Obaleni tajemstvi pro jedno zarizeni (jednorazovy P-256 + dohodovy klic, HKDF-SHA256, AES-256-GCM) a obaleny uzivatelsky klic.
 // @depends   core, crypto
 // @thread    any
 //
-// apssh-protocol.md, kap. 8:
+// ap-protocol.md, kap. 8:
 //   Z      = ECDH(e, key_agreement_key prijemce)
 //   info   = "apssh-wrap/1" || L(user_id) || L(device_id prijemce) || L(ucel) || L(E) || L(key_agreement_key)
 //   klic   = HKDF-SHA256(sul prazdna, Z, info, 32 B)
@@ -17,8 +17,8 @@
 // Vlakno: libovolne mimo RT (ECDH v cipu smi blokovat).
 #pragma once
 
-#include <ithaca/apssh/secure/random_source.h>
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/secure/random_source.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/device_keys.h>
 #include <ithaca/crypto/p256.h>
@@ -29,7 +29,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 // Meze obalu (schema wrapped_secret): 82 .. 4096 B, tj. tajemstvi 1 .. 4015 B.
 inline constexpr size_t kWrapOverhead = crypto::kP256PublicKeySize + 16;
@@ -70,4 +70,4 @@ Result<crypto::SecretBytes> unwrapUserKey(ByteView wrapped_user_key, std::string
                                           crypto::DeviceKeys& device_keys,
                                           const crypto::P256PublicKey& expected_user_public_key);
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

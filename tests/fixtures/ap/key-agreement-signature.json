@@ -1,5 +1,5 @@
 {
-  "description": "key_agreement_signature = ECDSA-P256-SHA256(\"apssh-ka/1\" || device_id || key_agreement_key) podpisovym klicem zarizeni. apssh-protocol.md, kap. 3.",
+  "description": "key_agreement_signature = ECDSA-P256-SHA256(\"apssh-ka/1\" || device_id || key_agreement_key) podpisovym klicem zarizeni. ap-protocol.md, kap. 3.",
   "fields": {
     "device": "klice zarizeni (soukrome skalary jen pro test; v provozu jsou v cipu)",
     "message": "presne podepisovane bajty (10 + 32 + 65 B)",

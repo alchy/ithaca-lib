@@ -105,7 +105,7 @@ public:
     static Result<TcpSocket> connect(const std::string& host, uint16_t port, const ConnectOptions& options,
                                      Waker* cancel = nullptr);
     // Dva navzajem spojene sokety v jednom procesu (proud bajtu obema smery), oba neblokujici. Pro
-    // knihovny, ktere chteji popisovac soketu misto vlastniho proudu (SSH nad relaci apssh).
+    // knihovny, ktere chteji popisovac soketu misto vlastniho proudu (SSH nad relaci ap).
     // POSIX: socketpair(AF_UNIX) - zadna adresa, nikdo cizi se pripojit nemuze. Windows: spojeni TCP
     // pres 127.0.0.1 na port vybrany systemem; naslouchani trva jen po dobu vzniku paru a prijaty
     // protejsek se overi proti adrese vlastniho konce (cizi proces, ktery by se stihl pripojit, je

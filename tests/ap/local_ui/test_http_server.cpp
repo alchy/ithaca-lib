@@ -1,9 +1,9 @@
-// @component apssh_local_ui-tests
+// @component ap_local_ui-tests
 // @purpose   Test serveru HTTP mistniho rozhrani: rozbor pozadavku po bajtech a jeho meze, spatne pozadavky, keep-alive, proud udalosti, pomaly klient neblokuje ostatni a mez soubeznych spojeni.
-// @depends   apssh_local_web, net
+// @depends   ap_local_web, net
 #include <doctest.h>
 
-#include <ithaca/apssh/local_ui/http_server.h>
+#include <ithaca/ap/local_ui/http_server.h>
 #include <ithaca/net/socket.h>
 
 #include <chrono>
@@ -16,7 +16,7 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::local_ui;
+using namespace ithaca::ap::local_ui;
 
 namespace {
 

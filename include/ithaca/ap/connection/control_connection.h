@@ -1,6 +1,6 @@
-// @component apssh_connection
+// @component ap_connection
 // @purpose   ControlConnection: ridici spojeni zarizeni nad skutecnou linkou - automat ControlClient obsluhovany vlaknem spojeni, udalosti frontou, opakovani pokusu.
-// @depends   core, apssh_control, apssh_events, apssh_transport
+// @depends   core, ap_control, ap_events, ap_transport
 // @thread    any
 //
 // Sklada L1 (Link, vlakno LinkRunner) a automat L5 bez I/O (control::ControlClient):
@@ -14,7 +14,7 @@
 // behem zivota spojeni ziskalo nebo zmenilo (registrace, pridani, novy seznam), si spojeni pamatuje
 // a dalsi `hello` uz ho nese. Ukladani na disk zustava na vrstve nad tim (udalosti nesou, co ulozit).
 //
-// Opakovani (docs/apssh/design.md, A3): po vypadku se spojeni navazuje stale znovu s prodlevou
+// Opakovani (docs/ap/design.md, A3): po vypadku se spojeni navazuje stale znovu s prodlevou
 // 1, 2, 4 ... nejvys 30 s (nahodna odchylka +-20 %); po navazanem spojeni (`hello` vyrizeno) zacina
 // rada znovu od 1 s. Znovu se NEzkousi po zavreni aplikaci a po `bye` s duvodem `replaced` nebo
 // `revoked` (jine spojeni tehoz zarizeni ma prednost, resp. zarizeni bylo odebrano).
@@ -27,13 +27,13 @@
 // control_disconnected) a vse, co pise automat.
 #pragma once
 
-#include <ithaca/apssh/connection/link_events.h>
-#include <ithaca/apssh/connection/session_connection.h>
-#include <ithaca/apssh/control/control_client.h>
-#include <ithaca/apssh/events/event.h>
-#include <ithaca/apssh/transport/link_runner.h>
-#include <ithaca/apssh/transport/relay_address.h>
-#include <ithaca/apssh/transport/transport_options.h>
+#include <ithaca/ap/connection/link_events.h>
+#include <ithaca/ap/connection/session_connection.h>
+#include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/events/event.h>
+#include <ithaca/ap/transport/link_runner.h>
+#include <ithaca/ap/transport/relay_address.h>
+#include <ithaca/ap/transport/transport_options.h>
 #include <ithaca/core/result.h>
 
 #include <atomic>
@@ -48,7 +48,7 @@
 #include <variant>
 #include <vector>
 
-namespace ithaca::apssh::connection {
+namespace ithaca::ap::connection {
 
 using ControlConnectionEvent = std::variant<LinkConnecting, LinkOpened, LinkConnectFailed, LinkDisconnected, RetryScheduled,
                                             ConnectionStopped, control::ClientEvent>;
@@ -184,4 +184,4 @@ private:
     std::unique_ptr<transport::LinkRunner>  runner_;        // posledni clen: zanika prvni
 };
 
-}  // namespace ithaca::apssh::connection
+}  // namespace ithaca::ap::connection

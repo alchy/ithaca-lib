@@ -1,7 +1,7 @@
-"""Katalog udalosti deterministickeho logu apssh jako data.
+"""Katalog udalosti deterministickeho logu ap jako data.
 
 @component tools
-@purpose Katalog udalosti logu apssh (jmeno, uroven, kanal loggeru, pole a typy); zdroj tabulek v apssh-log-events.md.
+@purpose Katalog udalosti logu ap (jmeno, uroven, kanal loggeru, pole a typy); zdroj tabulek v ap-log-events.md.
 @depends -
 """
 
@@ -84,7 +84,7 @@ SECTIONS = [
          SESSION + [("leg_node", "text"), ("reason", "enum:connect_failure")], "nohu se nepodařilo otevřít"),
         ("leg_closed", "INFO", "apssh.transport", SESSION + [("reason", "enum:close_reason")], "noha skončila"),
     ]),
-    ("Obaly (L2)", "Klient. `role` je role v handshaku apssh obalu (`init` = volající).", [
+    ("Obaly (L2)", "Klient. `role` je role v handshaku ap obalu (`init` = volající).", [
         ("relay_handshake_started", "INFO", "apssh.secure", [("service_key_fingerprint", "fingerprint")],
          "odeslána první zpráva obalu relay"),
         ("relay_handshake_completed", "INFO", "apssh.secure",
@@ -95,18 +95,18 @@ SECTIONS = [
          "obal relay selhal"),
         ("e2e_handshake_started", "INFO", "apssh.secure",
          SESSION + [("role", "enum:handshake_role"), ("peer_device_id", "id32")],
-         "začíná handshake apssh obalu (`peer_device_id` = očekávaný protějšek)"),
+         "začíná handshake ap obalu (`peer_device_id` = očekávaný protějšek)"),
         ("e2e_handshake_completed", "INFO", "apssh.secure",
          SESSION + [("role", "enum:handshake_role"), ("peer_device_id", "id32"), ("protocol_version", "integer")],
          "protějšek je ověřený (podpis, id, verze, seznam zařízení)"),
         ("e2e_handshake_failed", "WARNING", "apssh.secure",
          SESSION + [("role", "enum:handshake_role"), ("peer_device_id", "id32"),
                     ("reason", "enum:handshake_failure")],
-         "apssh obal selhal, spojení se zavírá bez odpovědi"),
+         "ap obal selhal, spojení se zavírá bez odpovědi"),
         ("e2e_closed", "INFO", "apssh.secure",
          SESSION + [("role", "enum:handshake_role"), ("peer_device_id", "id32"), ("reason", "enum:close_reason"),
                     ("clean", "boolean")],
-         "ověřený apssh obal skončil; `clean` = řádné zavření zavíracím rámcem (`local` = poslala ho tato strana, `peer` = protějšek), jinak utnutí nebo chyba (`peer` / `network` / `protocol_error` = konec transportu bez zavíracího rámce, `decrypt_failed`)"),
+         "ověřený ap obal skončil; `clean` = řádné zavření zavíracím rámcem (`local` = poslala ho tato strana, `peer` = protějšek), jinak utnutí nebo chyba (`peer` / `network` / `protocol_error` = konec transportu bez zavíracího rámce, `decrypt_failed`)"),
     ]),
     ("Identita a seznam zařízení (L4)", "Klient. `list_hash` = SHA-256 nad `list_bytes`; neznámá hodnota je `0` nebo `\"\"`.", [
         ("device_identity_created", "INFO", "apssh.identity", [("device_id", "id32"), ("device_class", "enum:device_class")],
@@ -131,7 +131,7 @@ SECTIONS = [
          "seznam odmítnut; nic se nemění"),
         ("device_list_state_exchanged", "INFO", "apssh.identity",
          SESSION + [("own_version", "integer"), ("peer_version", "integer"), ("action", "enum:list_action")],
-         "výměna stavu seznamu uvnitř apssh obalu"),
+         "výměna stavu seznamu uvnitř ap obalu"),
     ]),
     ("Řídicí zprávy: hello (L5)", "Klient.", [
         ("hello_completed", "INFO", "apssh.service",
@@ -224,7 +224,7 @@ SECTIONS = [
          "cíl nohu neotevře"),
     ]),
     ("SSH, přihlášení a kanály (L3)", "Klient. `channel` je číslo kanálu SSH na této straně. Příkaz ani jeho výstup se nelogují.", [
-        ("ssh_started", "INFO", "apssh.session", SESSION + [("role", "enum:ssh_role")], "uvnitř apssh obalu začíná SSH"),
+        ("ssh_started", "INFO", "apssh.session", SESSION + [("role", "enum:ssh_role")], "uvnitř ap obalu začíná SSH"),
         ("ssh_authentication_requested", "INFO", "apssh.session",
          SESSION + [("peer_device_id", "id32"), ("request", "enum:ssh_request")],
          "cíl rozhodl, co chce: `none` (zařízení má povolení) nebo heslo účtu OS"),
@@ -237,7 +237,7 @@ SECTIONS = [
         ("access_granted", "INFO", "apssh.session", [("peer_device_id", "id32")],
          "cíl zapsal povolení pro volající zařízení"),
         ("access_ended", "INFO", "apssh.session", [("peer_device_id", "id32"), ("reason", "enum:access_end")],
-         "povolení skončilo (`access-end@apssh` nebo odvolání na cíli)"),
+         "povolení skončilo (`access-end@ap` nebo odvolání na cíli)"),
         ("access_blocked", "WARNING", "apssh.session", [("peer_device_id", "id32"), ("blocked_until", "seconds")],
          "tři špatná hesla – blokace 15 minut"),
         ("channel_opened", "INFO", "apssh.session", SESSION + [("channel", "integer"), ("channel_type", "text")],
@@ -328,7 +328,7 @@ def events():
 
 
 def markdown_tables():
-    """Tabulky udalosti pro apssh-log-events.md (mezi znackami BEGIN/END)."""
+    """Tabulky udalosti pro ap-log-events.md (mezi znackami BEGIN/END)."""
     lines = []
     for title, intro, rows in SECTIONS:
         lines += ["### " + title, "", intro, "", "| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |",

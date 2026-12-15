@@ -1,15 +1,15 @@
-// @component apssh_profile-tests
+// @component ap_profile-tests
 // @purpose   Test profilu zarizeni: zalozeni a nove otevreni, prava souboru, zamek proti druhemu otevreni, poskozene soubory, ucet a seznam s pravidly prijeti, pripnuti klice sluzby a chyba pri jeho zmene.
-// @depends   io, crypto, apssh_secure, apssh_identity, apssh_profile
+// @depends   io, crypto, ap_secure, ap_identity, ap_profile
 #include <doctest.h>
 
 #include "../../io/io_test_dir.h"
 
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/profile/profile.h>
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/secret_wrap.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/profile/profile.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/secret_wrap.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
 #include <ithaca/io/json_file.h>
 #include <ithaca/io/native_vfs.h>
@@ -23,7 +23,7 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
+using namespace ithaca::ap;
 
 namespace {
 
@@ -115,7 +115,7 @@ transport::RelayAddress relay(const std::string& text) {
 }  // namespace
 
 TEST_CASE("profile: zalozeni vytvori identitu a soubory; nove otevreni nacte totez") {
-    test_support::TempDir dir("apssh-profile");
+    test_support::TempDir dir("ap-profile");
     control::DeviceId device_id{};
     crypto::P256PublicKey signing_key{};
     std::string name;
@@ -174,8 +174,8 @@ TEST_CASE("profile: zalozeni vytvori identitu a soubory; nove otevreni nacte tot
 }
 
 TEST_CASE("profile: zamek - druhe otevreni teze slozky selze, jina slozka je jine zarizeni") {
-    test_support::TempDir dir("apssh-profile-lock");
-    test_support::TempDir other("apssh-profile-lock-other");
+    test_support::TempDir dir("ap-profile-lock");
+    test_support::TempDir other("ap-profile-lock-other");
     std::unique_ptr<profile::Profile> first = openProfile(dir.str());
 
     const Error busy = openError(dir.str());
@@ -190,7 +190,7 @@ TEST_CASE("profile: zamek - druhe otevreni teze slozky selze, jina slozka je jin
 }
 
 TEST_CASE("profile: create = false vyzaduje existujici profil") {
-    test_support::TempDir dir("apssh-profile-nocreate");
+    test_support::TempDir dir("ap-profile-nocreate");
     const Error missing = openError(dir.str(), false);
     CHECK(missing.code == ErrorCode::NotFound);
     CHECK_FALSE(std::filesystem::exists(dir.path / "apssh.device.json"));
@@ -203,7 +203,7 @@ TEST_CASE("profile: create = false vyzaduje existujici profil") {
 }
 
 TEST_CASE("profile: nastaveni se uklada a overuje") {
-    test_support::TempDir dir("apssh-profile-settings");
+    test_support::TempDir dir("ap-profile-settings");
     {
         const std::unique_ptr<profile::Profile> opened = openProfile(dir.str());
         CHECK(opened->setSetting("name", "PC-pracovna").ok());
@@ -242,7 +242,7 @@ TEST_CASE("profile: nastaveni se uklada a overuje") {
 }
 
 TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") {
-    test_support::TempDir dir("apssh-profile-damage");
+    test_support::TempDir dir("ap-profile-damage");
     control::DeviceId device_id{};
     {
         const std::unique_ptr<profile::Profile> created = openProfile(dir.str());
@@ -321,7 +321,7 @@ TEST_CASE("profile: poskozene soubory jsou citelna chyba, nikdy nova identita") 
 }
 
 TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel prijeti") {
-    test_support::TempDir dir("apssh-profile-account");
+    test_support::TempDir dir("ap-profile-account");
     std::vector<uint8_t> version_1;
     std::vector<uint8_t> version_2;
     std::vector<uint8_t> version_3;
@@ -425,7 +425,7 @@ TEST_CASE("profile: ucet se ulozi, nacte a seznam se meni jen podle pravidel pri
 }
 
 TEST_CASE("profile: klic sluzby se pripne pri prvnim pouziti a jeho zmena je chyba") {
-    test_support::TempDir dir("apssh-profile-pin");
+    test_support::TempDir dir("ap-profile-pin");
     const crypto::X25519PublicKey key_a = serviceKey(1);
     const crypto::X25519PublicKey key_b = serviceKey(2);
     {
@@ -467,7 +467,7 @@ TEST_CASE("profile: klic sluzby se pripne pri prvnim pouziti a jeho zmena je chy
 }
 
 TEST_CASE("profile: promenna ITHACA_CONFIG_DIR urcuje slozku, kdyz neni zadana") {
-    test_support::TempDir dir("apssh-profile-env");
+    test_support::TempDir dir("ap-profile-env");
 #if defined(_WIN32)
     REQUIRE(_putenv_s("ITHACA_CONFIG_DIR", dir.str().c_str()) == 0);
 #else

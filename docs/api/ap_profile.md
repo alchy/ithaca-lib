@@ -1,21 +1,21 @@
-# `ithaca::apssh_profile` – profil zařízení na disku (komponenta `apssh_profile`)
+# `ithaca::ap_profile` – profil zařízení na disku (komponenta `ap_profile`)
 
-Cíl CMake `ithaca::apssh_profile` (statická knihovna), jmenný prostor `ithaca::apssh::profile`.
-Staví se jen s volbou `ITHACA_LIB_WITH_APSSH=ON`.
+Cíl CMake `ithaca::ap_profile` (statická knihovna), jmenný prostor `ithaca::ap::profile`.
+Staví se jen s volbou `ITHACA_LIB_WITH_AP=ON`.
 
 ## Účel
 
 Jedna složka na disku = jedno zařízení. `Profile` v ní drží vše, co musí přežít restart: identitu
 zařízení (dva klíče P-256), nastavení, účet (uživatelský klíč zamčený klíčem zařízení a poslední
 podepsaný seznam zařízení) a připnutý klíč služby relay. Aplikace profil běžně nepoužívá přímo –
-drží ho fasáda [`apssh_device`](apssh_device.md).
+drží ho fasáda [`ap_device`](ap_device.md).
 
 Profil nic nevymýšlí znovu; skládá to, co knihovna už má:
 
 | Potřeba | Čím |
 |---|---|
 | složka a jména souborů | `util::appDirs("apssh", …, ConfigDirScope::Local)` – společná složka `.ithaca-config`, proměnná `ITHACA_CONFIG_DIR`, místní (nesynchronizovaná) složka na Windows |
-| nastavení | `io::LayeredConfig` (soubor `apssh.json`, přepsání proměnnými `APSSH_<KLÍČ>`) |
+| nastavení | `io::LayeredConfig` (soubor `apssh.json`, přepsání proměnnými `AP_<KLÍČ>`) |
 | zápis souborů | `io::replaceFile` (atomicky) a nové `io::writePrivateFile` (atomicky + práva jen pro uživatele) |
 | zámek profilu | nové `io::FileLock` |
 | klíče | `crypto::SoftwareDeviceKeys` za portem `crypto::DeviceKeys` |
@@ -23,10 +23,10 @@ Profil nic nevymýšlí znovu; skládá to, co knihovna už má:
 
 ## Závislosti
 
-- Komponenty `core`, `util`, `io`, `crypto`, `apssh_codec`, `apssh_secure`, `apssh_identity`,
-  `apssh_control`, `apssh_transport` (jen typ `RelayAddress`).
-- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_profile)`,
-  `#include <ithaca/apssh/profile/profile.h>`.
+- Komponenty `core`, `util`, `io`, `crypto`, `ap_codec`, `ap_secure`, `ap_identity`,
+  `ap_control`, `ap_transport` (jen typ `RelayAddress`).
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_profile)`,
+  `#include <ithaca/ap/profile/profile.h>`.
 
 ## Vlákna a real-time
 
@@ -120,5 +120,5 @@ Texty chyb jsou anglicky, nesou jméno souboru a nikdy obsah klíčů.
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_profile_profile` | založení a nové otevření, práva souborů, zámek, `create = false`, nastavení a jeho meze, poškození každého souboru, účet a pravidla přijetí seznamu (starší, rozdvojený, podvržený, návrat zpět na disku), připnutí klíče služby a chyba při jeho změně, `ITHACA_CONFIG_DIR` |
+| `test_ap_profile_profile` | založení a nové otevření, práva souborů, zámek, `create = false`, nastavení a jeho meze, poškození každého souboru, účet a pravidla přijetí seznamu (starší, rozdvojený, podvržený, návrat zpět na disku), připnutí klíče služby a chyba při jeho změně, `ITHACA_CONFIG_DIR` |
 | `test_io_private_file` | `io::writePrivateFile`, `io::isPrivateFile`, `io::FileLock` |

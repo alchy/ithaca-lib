@@ -1,13 +1,13 @@
-// @component apssh-tests
-// @purpose   Pomocnici testu apssh: nacteni zlatych vektoru z tests/fixtures/apssh, hex, klice zarizeni z vektoru, sberac zaznamu logu.
-// @depends   io, crypto, log, apssh_codec
+// @component ap-tests
+// @purpose   Pomocnici testu ap: nacteni zlatych vektoru z tests/fixtures/ap, hex, klice zarizeni z vektoru, sberac zaznamu logu.
+// @depends   io, crypto, log, ap_codec
 //
 // Vektory se jen ctou; testy do slozky s vektory nikdy nepisou.
 #pragma once
 
 #include <doctest.h>
 
-#include <ithaca/apssh/codec/text.h>
+#include <ithaca/ap/codec/text.h>
 #include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/crypto/software_device_keys.h>
 #include <ithaca/io/json_file.h>
@@ -24,14 +24,14 @@
 #include <string_view>
 #include <vector>
 
-namespace apssh_test {
+namespace ap_test {
 
 using ithaca::crypto::ByteView;
 
 // Nacte soubor zlatych vektoru (napr. "noise-nn.json"). Chybejici nebo vadny soubor test ukonci.
 inline ithaca::io::Json loadFixture(const std::string& name) {
     ithaca::io::Vfs& vfs = ithaca::io::nativeVfs();
-    ithaca::Result<ithaca::io::Json> json = ithaca::io::readJson(vfs, vfs.join(APSSH_TEST_FIXTURE_DIR, name));
+    ithaca::Result<ithaca::io::Json> json = ithaca::io::readJson(vfs, vfs.join(AP_TEST_FIXTURE_DIR, name));
     REQUIRE_MESSAGE(json.ok(), "fixture " << name << ": " << ithaca::errorText(json.error()));
     return json.take();
 }
@@ -39,7 +39,7 @@ inline ithaca::io::Json loadFixture(const std::string& name) {
 // Bajty z hex textu; neplatny text test ukonci. (Pretizeni jsou presna: io::Json se umi
 // potichu prevest z textu i na text, obecny parametr by byl nejednoznacny.)
 inline std::vector<uint8_t> hexBytes(const std::string& hex) {
-    ithaca::Result<std::vector<uint8_t>> bytes = ithaca::apssh::codec::fromHex(hex);
+    ithaca::Result<std::vector<uint8_t>> bytes = ithaca::ap::codec::fromHex(hex);
     REQUIRE(bytes.ok());
     return bytes.take();
 }
@@ -62,7 +62,7 @@ std::array<uint8_t, N> hexArray(const ithaca::io::Json& value) {
     return out;
 }
 
-inline std::string toHex(ByteView bytes) { return ithaca::apssh::codec::toHexLower(bytes); }
+inline std::string toHex(ByteView bytes) { return ithaca::ap::codec::toHexLower(bytes); }
 
 inline std::vector<uint8_t> bytesOf(std::string_view text) { return std::vector<uint8_t>(text.begin(), text.end()); }
 
@@ -117,4 +117,4 @@ inline LoggedEvent goldenEvent(const ithaca::io::Json& log_events, std::string_v
     return {};
 }
 
-}  // namespace apssh_test
+}  // namespace ap_test

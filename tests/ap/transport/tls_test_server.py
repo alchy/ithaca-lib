@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# @component apssh_transport-tests
-# @purpose   Testovaci server TLS + WebSocket + HTTP na 127.0.0.1 jen ze standardni knihovny Pythonu: protistrana sitovych testu transportu a spojeni apssh.
+# @component ap_transport-tests
+# @purpose   Testovaci server TLS + WebSocket + HTTP na 127.0.0.1 jen ze standardni knihovny Pythonu: protistrana sitovych testu transportu a spojeni ap.
 # @depends   -
 # @thread    any
-"""Testovaci server pro sitove testy apssh (jen pro testy, nikdy ne do provozu).
+"""Testovaci server pro sitove testy ap (jen pro testy, nikdy ne do provozu).
 
 Posloucha na nahodnych portech 127.0.0.1, kazdy port s jinym certifikatem z
-tests/fixtures/apssh/tls (TESTOVACI klice):
+tests/fixtures/ap/tls (TESTOVACI klice):
 
     good        platny certifikat pro localhost / 127.0.0.1, TLS 1.2 i 1.3
     tls12       tentyz certifikat, nejvys TLS 1.2
@@ -60,7 +60,7 @@ import struct
 import sys
 import threading
 
-FIXTURES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "fixtures", "apssh", "tls"))
+FIXTURES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "fixtures", "ap", "tls"))
 WEBSOCKET_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 HELD_LIMIT_BYTES = 4096                 # data nohy drzena do sparovani; vic = zavreni kodem 1009
 CLOSE_MESSAGE_TOO_BIG = 1009
@@ -82,8 +82,8 @@ OP_CONTINUATION, OP_TEXT, OP_BINARY, OP_CLOSE, OP_PING, OP_PONG = 0x0, 0x1, 0x2,
 
 
 def trace(*parts):
-    """Ladici vypis na stderr (jen s APSSH_TEST_SERVER_TRACE=1)."""
-    if os.environ.get("APSSH_TEST_SERVER_TRACE") == "1":
+    """Ladici vypis na stderr (jen s AP_TEST_SERVER_TRACE=1)."""
+    if os.environ.get("AP_TEST_SERVER_TRACE") == "1":
         print("[test-server]", *parts, file=sys.stderr, flush=True)
 
 
@@ -488,7 +488,7 @@ def start_in_thread(control_backend=None):
         ready.set()
         loop.run_forever()
 
-    threading.Thread(target=run, name="apssh-test-server", daemon=True).start()
+    threading.Thread(target=run, name="ap-test-server", daemon=True).start()
     if not ready.wait(20) or failure:
         raise RuntimeError("test server did not start: %r" % (failure,))
     return dict(server.ports)
@@ -496,9 +496,9 @@ def start_in_thread(control_backend=None):
 
 def environment(ports):
     """Promenne prostredi pro testy: porty, adresar s certifikaty, klic sluzby."""
-    variables = {"APSSH_TEST_PORT_" + name.upper(): str(port) for name, port in ports.items()}
-    variables["APSSH_TEST_TLS_DIR"] = FIXTURES
-    variables["APSSH_TEST_SERVICE_KEY"] = SERVICE_KEY.hex()
+    variables = {"AP_TEST_PORT_" + name.upper(): str(port) for name, port in ports.items()}
+    variables["AP_TEST_TLS_DIR"] = FIXTURES
+    variables["AP_TEST_SERVICE_KEY"] = SERVICE_KEY.hex()
     return variables
 
 

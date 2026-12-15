@@ -1,10 +1,10 @@
-// @component apssh_secure
-// @purpose   apssh obal (Noise NN + podpisy cipem obou stran): stavovy automat sifry od konce ke konci mezi dvema zarizenimi, bez I/O.
+// @component ap_secure
+// @purpose   ap obal (Noise NN + podpisy cipem obou stran): stavovy automat sifry od konce ke konci mezi dvema zarizenimi, bez I/O.
 // @depends   core, crypto, log
 // @thread    any
 //
-// apssh obal bezi uvnitr datove nohy mezi volajicim (iniciator, "init") a cilem (odpovidajici,
-// "resp"); apssh-protocol.md, kap. 5 a 6. Tady vznika duvera mezi zarizenimi - relay ji nepodvrhne.
+// ap obal bezi uvnitr datove nohy mezi volajicim (iniciator, "init") a cilem (odpovidajici,
+// "resp"); ap-protocol.md, kap. 5 a 6. Tady vznika duvera mezi zarizenimi - relay ji nepodvrhne.
 //
 //   volajici -> cil   e                       32 B     prolog "apssh/1 e2e" || 0x00 || id volajiciho || id cile
 //   cil -> volajici   e, ee                   48 B
@@ -32,12 +32,12 @@
 // Vlakno: jedna instance patri jednomu vlaknu; mimo RT (podpis cipem smi blokovat).
 #pragma once
 
-#include <ithaca/apssh/secure/auth_frame.h>
-#include <ithaca/apssh/secure/device_list_port.h>
-#include <ithaca/apssh/secure/frame.h>
-#include <ithaca/apssh/secure/noise.h>
-#include <ithaca/apssh/secure/random_source.h>
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/secure/auth_frame.h>
+#include <ithaca/ap/secure/device_list_port.h>
+#include <ithaca/ap/secure/frame.h>
+#include <ithaca/ap/secure/noise.h>
+#include <ithaca/ap/secure/random_source.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/device_keys.h>
 #include <ithaca/log/log.h>
@@ -47,7 +47,7 @@
 #include <optional>
 #include <vector>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 class DeviceChannel {
 public:
@@ -142,4 +142,4 @@ private:
     bool                          was_open_ = false;
 };
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

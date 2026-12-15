@@ -1,12 +1,12 @@
-// @component apssh_device
+// @component ap_device
 // @purpose   Cesty zarizeni k relay: pravidelne mereni vlastni cesty a jeji symetricka vymena s ostatnimi pocitaci uctu (aplikace `route`).
 // @depends   net
 // @thread    any
 //
-// Kazdy bezici apssh (gui i listen) po `interval_ms` zmeri svou cestu k relay a s kazdym online
+// Kazdy bezici ap (gui i listen) po `interval_ms` zmeri svou cestu k relay a s kazdym online
 // pocitacem uctu otevre relaci aplikace `route`. Obe strany poslou STEJNOU zpravu (svou posledni
 // cestu), prijmou jednu, zkontroluji ji, ulozi a relaci zavrou. Zadny dotaz neexistuje: prichozi
-// zprava nic nespousti, jen se ulozi. Obsah chrani apssh obal (jen overena zarizeni uctu); relay
+// zprava nic nespousti, jen se ulozi. Obsah chrani ap obal (jen overena zarizeni uctu); relay
 // vidi jen sifru. Hodnoty od protejsku jsou jeho tvrzeni - jen k zobrazeni.
 //
 // Ramec v relaci: delka (2 B, big-endian) || deterministicke CBOR
@@ -14,7 +14,7 @@
 //    "hops": [ {"ttl": 1..64, ? "address": bytes 4 / 16, ? "rtt_ms": uint} ]}
 #pragma once
 
-#include <ithaca/apssh/device/device.h>
+#include <ithaca/ap/device/device.h>
 #include <ithaca/net/route.h>
 
 #include <functional>
@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-namespace ithaca::apssh::device {
+namespace ithaca::ap::device {
 
 inline constexpr const char* kRouteApplication = "route";
 inline constexpr size_t      kRouteMessageMax = 4096;
@@ -72,4 +72,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace ithaca::apssh::device
+}  // namespace ithaca::ap::device

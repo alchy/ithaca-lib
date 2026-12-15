@@ -1,9 +1,9 @@
-# `ithaca::apssh_identity` – seznam zařízení účtu, vrstva L4 (komponenta `apssh_identity`)
+# `ithaca::ap_identity` – seznam zařízení účtu, vrstva L4 (komponenta `ap_identity`)
 
-Cíl CMake `ithaca::apssh_identity` (statická knihovna). Staví se jen s volbou
-`ITHACA_LIB_WITH_APSSH=ON` (výchozí `OFF`). Je to vrstva L4 protokolu apssh
-([apssh/design.md](../apssh/design.md), kap. A6). Závazný formát a pravidla:
-[protocols/apssh-registry.md](../protocols/apssh-registry.md).
+Cíl CMake `ithaca::ap_identity` (statická knihovna). Staví se jen s volbou
+`ITHACA_LIB_WITH_AP=ON` (výchozí `OFF`). Je to vrstva L4 protokolu ap
+([ap/design.md](../ap/design.md), kap. A6). Závazný formát a pravidla:
+[protocols/ap-registry.md](../protocols/ap-registry.md).
 
 ## Účel
 
@@ -19,24 +19,24 @@ síť ani hodiny – čas `issued_at` se předává) a dává:
 - **členství** `isDeviceInList`,
 - **`DeviceListKeeper`** – držený seznam jednoho účtu v paměti: každý seznam (z disku, od relay,
   od protějšku, vlastní nový podpis) jde přes pravidla přijetí, výsledek se zapíše do logu.
-  Implementuje port `secure::DeviceListPort`, takže ho apssh obal používá přímo.
+  Implementuje port `secure::DeviceListPort`, takže ho ap obal používá přímo.
 
 `list_bytes` kóduje **jen ten, kdo podepisuje**. Všichni ostatní pracují s přijatými bajty a nikdy
 je nekódují znovu; hashují a porovnávají se jen `list_bytes`, nikdy podpis.
 
 ## Závislosti
 
-- Komponenty `core`, [`crypto`](crypto.md), `log`, [`apssh_secure`](apssh_secure.md) (veřejně:
-  `DeviceId`, port `DeviceListPort`), [`apssh_codec`](apssh_codec.md) a
-  [`apssh_events`](apssh_events.md) (linkované `PRIVATE`).
-- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_identity)`,
-  vkládání `#include <ithaca/apssh/identity/device_list.h>`.
+- Komponenty `core`, [`crypto`](crypto.md), `log`, [`ap_secure`](ap_secure.md) (veřejně:
+  `DeviceId`, port `DeviceListPort`), [`ap_codec`](ap_codec.md) a
+  [`ap_events`](ap_events.md) (linkované `PRIVATE`).
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_identity)`,
+  vkládání `#include <ithaca/ap/identity/device_list.h>`.
 
 ## Vlákna a real-time
 
 - Volné funkce jsou čisté (data dovnitř, výsledek ven): libovolné vlákno mimo real-time.
 - Instance `DeviceListKeeper` patří **jednomu vláknu** – tomu, které obsluhuje spojení účtu
-  (stejné vlákno jako automaty [`apssh_secure`](apssh_secure.md), které ji volají přes port).
+  (stejné vlákno jako automaty [`ap_secure`](ap_secure.md), které ji volají přes port).
 - **Nic není `RT-SAFE`** kromě `listVerdictName`, `deviceClassName`, `listSourceName`. Ověření
   seznamu se 64 zařízeními znamená desítky ověření podpisu – nevolat z GUI vlákna.
 
@@ -44,8 +44,8 @@ je nekódují znovu; hashují a porovnávají se jen `list_bytes`, nikdy podpis.
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/apssh/identity/device_list.h` | `DeviceEntry`, `DeviceList`, `encodeDeviceList`, `parseDeviceList`, `deviceListHash`, `signDeviceList`, `encodeSignedDeviceList`, `decodeSignedDeviceList`, `Account`, `ListVerdict`, `ListDecision`, `acceptDeviceList`, `isDeviceInList`, `NewDevice`, `SignedListResult`, `createFirstDeviceList`, `addDeviceToList` |
-| `ithaca/apssh/identity/device_list_keeper.h` | `DeviceListKeeper`, `ListSource` |
+| `ithaca/ap/identity/device_list.h` | `DeviceEntry`, `DeviceList`, `encodeDeviceList`, `parseDeviceList`, `deviceListHash`, `signDeviceList`, `encodeSignedDeviceList`, `decodeSignedDeviceList`, `Account`, `ListVerdict`, `ListDecision`, `acceptDeviceList`, `isDeviceInList`, `NewDevice`, `SignedListResult`, `createFirstDeviceList`, `addDeviceToList` |
+| `ithaca/ap/identity/device_list_keeper.h` | `DeviceListKeeper`, `ListSource` |
 
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
 
@@ -115,10 +115,10 @@ většina evropských jazyků); ostatní znaky se porovnávají přesně. Jméno
 `accept(signed_device_list, source)` použije pravidla přijetí proti drženému seznamu a zapíše
 událost. Nic neukládá: po `accepted` si volající vezme `signedList()` a uloží ho;
 `changeCount()` říká, že je co ukládat. Zdroj (`ListSource`): `Local` (disk, vlastní podpis),
-`Relay`, `Peer` (protějšek v apssh obalu), `Device` (pohled relay). `setLogger(logger)` nastaví
+`Relay`, `Peer` (protějšek v ap obalu), `Device` (pohled relay). `setLogger(logger)` nastaví
 nebo vypne logger dodatečně (např. po tichém načtení seznamu z disku).
 
-Události (kanál `apssh.identity`, [apssh_events.md](apssh_events.md)): `device_list_accepted`,
+Události (kanál `apssh.identity`, [ap_events.md](ap_events.md)): `device_list_accepted`,
 `device_list_unchanged`, `device_list_rejected` (s verdiktem jako důvodem) a `device_list_signed`
 (z `createFirstDeviceList` / `addDeviceToList`, je-li zadán logger). U seznamu, který nejde přečíst
 nebo ověřit, je v logu verze 0 a případně prázdný hash.
@@ -139,15 +139,15 @@ Výsledek pravidel přijetí **není chyba**: je v `ListDecision::verdict` (resp
 
 ## Příklad
 
-Překládaný příklad: `tests/apssh/identity/example_apssh_identity.cpp` (včetně apssh obalu mezi
+Překládaný příklad: `tests/ap/identity/example_ap_identity.cpp` (včetně ap obalu mezi
 dvěma zařízeními, kde si strany seznam vymění).
 
 ```cpp
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/identity/device_list_keeper.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/identity/device_list_keeper.h>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
+using namespace ithaca::ap;
 
 identity::Account account;
 account.user_public_key = user_key.public_key;
@@ -174,10 +174,10 @@ if (verdict == identity::ListVerdict::Accepted) {
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_identity_device_list` | zlatý řetěz verzí 1–3 z `device-list.json` bajt po bajtu (rozbor, kodér, hash, podpis, obal); **všech 24 případů pravidel přijetí**; pořadí pravidel; meze obsahu; `createFirstDeviceList` a `addDeviceToList` reprodukují zlatý řetěz v1 → v2 → v3 a píší zlatou událost `device_list_signed`; ověření podpisu dohodového klíče, nahrazení podle jména, mez 64 zařízení |
-| `test_apssh_identity_device_list_keeper` | stav po přijetí, beze změny a odmítnutí; zlaté události `device_list_accepted`, `_unchanged`, `_rejected`; port pro apssh obal a členství |
-| `test_apssh_secure_device_channel` | `DeviceListKeeper` v apssh obalu: výměna seznamu oběma směry podle `noise-nn.json` |
-| `test_apssh_identity_example` | příklad z této stránky |
+| `test_ap_identity_device_list` | zlatý řetěz verzí 1–3 z `device-list.json` bajt po bajtu (rozbor, kodér, hash, podpis, obal); **všech 24 případů pravidel přijetí**; pořadí pravidel; meze obsahu; `createFirstDeviceList` a `addDeviceToList` reprodukují zlatý řetěz v1 → v2 → v3 a píší zlatou událost `device_list_signed`; ověření podpisu dohodového klíče, nahrazení podle jména, mez 64 zařízení |
+| `test_ap_identity_device_list_keeper` | stav po přijetí, beze změny a odmítnutí; zlaté události `device_list_accepted`, `_unchanged`, `_rejected`; port pro ap obal a členství |
+| `test_ap_secure_device_channel` | `DeviceListKeeper` v ap obalu: výměna seznamu oběma směry podle `noise-nn.json` |
+| `test_ap_identity_example` | příklad z této stránky |
 
 ## Hooky
 
@@ -192,5 +192,5 @@ if (verdict == identity::ListVerdict::Accepted) {
 - Odebrání zařízení bez náhrady, ztráta a obnova účtu (řez R3) – zatím jen nahrazení podle jména.
 - Kontakty, aliasy, sdílená tajemství a místní identity (řezy R6–R8).
 - Tvorba a úschova uživatelského klíče; obalení pro nové zařízení je ve vrstvě
-  [`apssh_secure`](apssh_secure.md) (`wrapUserKey`, `unwrapUserKey`).
+  [`ap_secure`](ap_secure.md) (`wrapUserKey`, `unwrapUserKey`).
 - Normalizace jmen zařízení (NFC) a úplné porovnání bez rozdílu velikosti písmen podle Unicode.

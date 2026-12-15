@@ -1,15 +1,15 @@
-// @component apssh_events
-// @purpose   Vycet udalosti logu apssh (EventId) v poradi katalogu docs/protocols/apssh-log-events.md.
+// @component ap_events
+// @purpose   Vycet udalosti logu ap (EventId) v poradi katalogu docs/protocols/ap-log-events.md.
 // @depends   -
 // @thread    any
 //
-// GENEROVANO nastrojem tools/apssh/generate_event_catalog.py z tests/fixtures/apssh/log-events.json - NEUPRAVOVAT RUCNE.
+// GENEROVANO nastrojem tools/ap/generate_event_catalog.py z tests/fixtures/ap/log-events.json - NEUPRAVOVAT RUCNE.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 
-namespace ithaca::apssh::events {
+namespace ithaca::ap::events {
 
 // Udalost katalogu. Hodnota = poradi v katalogu (od 0).
 enum class EventId : uint16_t {
@@ -114,4 +114,4 @@ inline constexpr size_t kEventCount = 93;
 // Nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach).
 inline constexpr size_t kEventMessageMaxBytes = 2554;
 
-}  // namespace ithaca::apssh::events
+}  // namespace ithaca::ap::events

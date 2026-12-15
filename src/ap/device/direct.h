@@ -1,6 +1,6 @@
-// @component apssh_device
-// @purpose   Dojednani prime cesty pro jednu relaci a volba mezi ni a nohou relay (docs/apssh/direct.md).
-// @depends   core, apssh_connection, apssh_transport
+// @component ap_device
+// @purpose   Dojednani prime cesty pro jednu relaci a volba mezi ni a nohou relay (docs/ap/direct.md).
+// @depends   core, ap_connection, ap_transport
 // @thread    any
 //
 // Volajici (dial) posle protejsku pres kratkou relaci aplikace `direct` kandidaty a klic a zkusi
@@ -9,9 +9,9 @@
 // prvni bajty. Objekt drzi Device pres shared_ptr, otviraky linek ho drzi taky.
 #pragma once
 
-#include <ithaca/apssh/connection/control_connection.h>
-#include <ithaca/apssh/transport/link.h>
-#include <ithaca/apssh/transport/udp_link.h>
+#include <ithaca/ap/connection/control_connection.h>
+#include <ithaca/ap/transport/link.h>
+#include <ithaca/ap/transport/udp_link.h>
 #include <ithaca/core/result.h>
 
 #include <atomic>
@@ -26,7 +26,7 @@
 #include <thread>
 #include <utility>
 
-namespace ithaca::apssh::device {
+namespace ithaca::ap::device {
 
 inline constexpr const char* kDirectApplication = "direct";
 
@@ -101,4 +101,4 @@ private:
 // Otvirak volajiciho: jednou vrati nalezenou linku.
 transport::LinkOpener directOpener(std::unique_ptr<transport::UdpLink> link, transport::LinkOpener relay);
 
-}  // namespace ithaca::apssh::device
+}  // namespace ithaca::ap::device

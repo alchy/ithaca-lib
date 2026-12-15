@@ -1,8 +1,8 @@
-# apssh – katalog událostí logu, verze 1
+# ap – katalog událostí logu, verze 1
 
-Všechno, co protokol apssh loguje, je **událost z tohoto katalogu** (zákon 9; [`../apssh/design.md`](../apssh/design.md),
+Všechno, co protokol ap loguje, je **událost z tohoto katalogu** (zákon 9; [`../ap/design.md`](../ap/design.md),
 A2). Žádný volný text. Stejný katalog a stejný kodér používá klient i relay, C++ i Python.
-Strojově čitelný katalog a zlaté zprávy: `tests/fixtures/apssh/log-events.json`.
+Strojově čitelný katalog a zlaté zprávy: `tests/fixtures/ap/log-events.json`.
 
 ## 1. Událost v loggeru
 
@@ -79,9 +79,9 @@ Relay si připojí odběratele a z každého záznamu složí jeden řádek JSON
 ## 5. Katalog
 
 Sloupec „Pole“ udává pořadí a typy polí zprávy (za klíčem `event`). Tabulky generuje
-`tools/apssh/generate.py` z `tools/apssh/apssh_log_catalog.py`; `--check` hlídá shodu.
+`tools/ap/generate.py` z `tools/ap/ap_log_catalog.py`; `--check` hlídá shodu.
 
-<!-- BEGIN katalog (generuje tools/apssh/generate.py) -->
+<!-- BEGIN katalog (generuje tools/ap/generate.py) -->
 
 ### Řídicí spojení a datová noha (L1)
 
@@ -101,17 +101,17 @@ Klient. `attempt` počítá pokusy od posledního úspěšného spojení (od 1).
 
 ### Obaly (L2)
 
-Klient. `role` je role v handshaku apssh obalu (`init` = volající).
+Klient. `role` je role v handshaku ap obalu (`init` = volající).
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
 | `relay_handshake_started` | INFO | `apssh.secure` | `service_key_fingerprint` fingerprint | odeslána první zpráva obalu relay |
 | `relay_handshake_completed` | INFO | `apssh.secure` | `service_key_fingerprint` fingerprint, `device_id` id32 | obal relay stojí, ověřovací rámec odeslán |
 | `relay_handshake_failed` | ERROR | `apssh.secure` | `service_key_fingerprint` fingerprint, `reason` výčet handshake_failure | obal relay selhal |
-| `e2e_handshake_started` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32 | začíná handshake apssh obalu (`peer_device_id` = očekávaný protějšek) |
+| `e2e_handshake_started` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32 | začíná handshake ap obalu (`peer_device_id` = očekávaný protějšek) |
 | `e2e_handshake_completed` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `protocol_version` integer | protějšek je ověřený (podpis, id, verze, seznam zařízení) |
-| `e2e_handshake_failed` | WARNING | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet handshake_failure | apssh obal selhal, spojení se zavírá bez odpovědi |
-| `e2e_closed` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet close_reason, `clean` boolean | ověřený apssh obal skončil; `clean` = řádné zavření zavíracím rámcem (`local` = poslala ho tato strana, `peer` = protějšek), jinak utnutí nebo chyba (`peer` / `network` / `protocol_error` = konec transportu bez zavíracího rámce, `decrypt_failed`) |
+| `e2e_handshake_failed` | WARNING | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet handshake_failure | ap obal selhal, spojení se zavírá bez odpovědi |
+| `e2e_closed` | INFO | `apssh.secure` | `session_id` id16, `role` výčet handshake_role, `peer_device_id` id32, `reason` výčet close_reason, `clean` boolean | ověřený ap obal skončil; `clean` = řádné zavření zavíracím rámcem (`local` = poslala ho tato strana, `peer` = protějšek), jinak utnutí nebo chyba (`peer` / `network` / `protocol_error` = konec transportu bez zavíracího rámce, `decrypt_failed`) |
 
 ### Identita a seznam zařízení (L4)
 
@@ -126,7 +126,7 @@ Klient. `list_hash` = SHA-256 nad `list_bytes`; neznámá hodnota je `0` nebo `"
 | `device_list_accepted` | INFO | `apssh.identity` | `source` výčet list_source, `version` integer, `list_hash` fingerprint, `device_count` integer | přijat a uložen novější seznam |
 | `device_list_unchanged` | DEBUG | `apssh.identity` | `source` výčet list_source, `version` integer, `list_hash` fingerprint | přišel seznam shodný s uloženým |
 | `device_list_rejected` | WARNING | `apssh.identity` | `source` výčet list_source, `version` integer, `list_hash` fingerprint, `reason` výčet list_rejection | seznam odmítnut; nic se nemění |
-| `device_list_state_exchanged` | INFO | `apssh.identity` | `session_id` id16, `own_version` integer, `peer_version` integer, `action` výčet list_action | výměna stavu seznamu uvnitř apssh obalu |
+| `device_list_state_exchanged` | INFO | `apssh.identity` | `session_id` id16, `own_version` integer, `peer_version` integer, `action` výčet list_action | výměna stavu seznamu uvnitř ap obalu |
 
 ### Řídicí zprávy: hello (L5)
 
@@ -202,12 +202,12 @@ Klient. `channel` je číslo kanálu SSH na této straně. Příkaz ani jeho vý
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `ssh_started` | INFO | `apssh.session` | `session_id` id16, `role` výčet ssh_role | uvnitř apssh obalu začíná SSH |
+| `ssh_started` | INFO | `apssh.session` | `session_id` id16, `role` výčet ssh_role | uvnitř ap obalu začíná SSH |
 | `ssh_authentication_requested` | INFO | `apssh.session` | `session_id` id16, `peer_device_id` id32, `request` výčet ssh_request | cíl rozhodl, co chce: `none` (zařízení má povolení) nebo heslo účtu OS |
 | `ssh_authenticated` | INFO | `apssh.session` | `session_id` id16, `peer_device_id` id32, `method` výčet ssh_method | přihlášení uspělo heslem (`password`) nebo povolením (`grant`) |
 | `ssh_authentication_failed` | WARNING | `apssh.session` | `session_id` id16, `peer_device_id` id32, `reason` výčet ssh_failure, `attempts_left` integer | přihlášení selhalo |
 | `access_granted` | INFO | `apssh.session` | `peer_device_id` id32 | cíl zapsal povolení pro volající zařízení |
-| `access_ended` | INFO | `apssh.session` | `peer_device_id` id32, `reason` výčet access_end | povolení skončilo (`access-end@apssh` nebo odvolání na cíli) |
+| `access_ended` | INFO | `apssh.session` | `peer_device_id` id32, `reason` výčet access_end | povolení skončilo (`access-end@ap` nebo odvolání na cíli) |
 | `access_blocked` | WARNING | `apssh.session` | `peer_device_id` id32, `blocked_until` seconds | tři špatná hesla – blokace 15 minut |
 | `channel_opened` | INFO | `apssh.session` | `session_id` id16, `channel` integer, `channel_type` text | otevřen kanál |
 | `exec_started` | INFO | `apssh.session` | `session_id` id16, `channel` integer | na kanálu spuštěn příkaz |

@@ -1,21 +1,21 @@
-// @component apssh_codec-tests
-// @purpose   Test kodeku CBOR: deterministicke kodovani, prisne odmitani nekanonickych tvaru a shoda se vsemi zlatymi vektory apssh.
-// @depends   apssh_codec
+// @component ap_codec-tests
+// @purpose   Test kodeku CBOR: deterministicke kodovani, prisne odmitani nekanonickych tvaru a shoda se vsemi zlatymi vektory ap.
+// @depends   ap_codec
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/codec/cbor.h>
+#include <ithaca/ap/codec/cbor.h>
 
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-using apssh::codec::CborValue;
-using apssh::codec::decodeCbor;
-using apssh::codec::encodeCbor;
-using apssh_test::hexBytes;
-using apssh_test::toHex;
+using ap::codec::CborValue;
+using ap::codec::decodeCbor;
+using ap::codec::encodeCbor;
+using ap_test::hexBytes;
+using ap_test::toHex;
 
 namespace {
 
@@ -209,14 +209,14 @@ TEST_CASE("dekoder odmita vse mimo deterministicky tvar") {
 TEST_CASE("dekoder: hloubka vnoreni je omezena") {
     // 8 poli v sobe (hloubky 0-7) a cislo na dne (hloubka 8) je jeste v mezi; o jedno pole vic uz ne.
     std::string allowed;
-    for (int i = 0; i < apssh::codec::kCborMaxDepth; ++i) allowed += "81";
+    for (int i = 0; i < ap::codec::kCborMaxDepth; ++i) allowed += "81";
     CHECK(decodeCbor(hexBytes(allowed + "00")).ok());
     CHECK(decodeCbor(hexBytes(allowed + "8100")).ok() == false);
 }
 
 TEST_CASE("zlate vektory: kazde CBOR z fixtures se dekoduje a znovu zakoduje na stejne bajty") {
     SUBCASE("messages.json - ridici zpravy a ramce L2 proti citelne podobe") {
-        const io::Json fixture = apssh_test::loadFixture("messages.json");
+        const io::Json fixture = ap_test::loadFixture("messages.json");
         size_t count = 0;
         for (const char* group : {"messages", "frames"}) {
             for (const io::Json& item : fixture.at(group)) {
@@ -229,7 +229,7 @@ TEST_CASE("zlate vektory: kazde CBOR z fixtures se dekoduje a znovu zakoduje na 
         CHECK(count >= 39);
     }
     SUBCASE("device-list.json - list_bytes a obaly") {
-        const io::Json fixture = apssh_test::loadFixture("device-list.json");
+        const io::Json fixture = ap_test::loadFixture("device-list.json");
         for (const io::Json& version : fixture.at("chain")) {
             const CborValue list = checkRoundTrip(hexBytes(version.at("list_bytes")));
             checkMatchesJson(list, version.at("list"));
@@ -241,9 +241,9 @@ TEST_CASE("zlate vektory: kazde CBOR z fixtures se dekoduje a znovu zakoduje na 
         }
     }
     SUBCASE("noise-nk.json a noise-nn.json - otevrene texty ramcu s CBOR") {
-        const io::Json nk = apssh_test::loadFixture("noise-nk.json");
+        const io::Json nk = ap_test::loadFixture("noise-nk.json");
         for (const io::Json& frame : nk.at("frames")) checkRoundTrip(hexBytes(frame.at("plaintext")));
-        const io::Json nn = apssh_test::loadFixture("noise-nn.json");
+        const io::Json nn = ap_test::loadFixture("noise-nn.json");
         for (const io::Json& frame : nn.at("frames")) {
             if (frame.at("content").get<std::string>().rfind("data", 0) == 0) continue;   // proud SSH neni CBOR
             checkRoundTrip(hexBytes(frame.at("plaintext")));
@@ -253,7 +253,7 @@ TEST_CASE("zlate vektory: kazde CBOR z fixtures se dekoduje a znovu zakoduje na 
 
 TEST_CASE("zlate vektory: nekanonicke tvary z fixtures dekoder odmitne") {
     // Overovaci ramec s klici mapy v nekanonickem poradi (noise-nn.json).
-    const io::Json nn = apssh_test::loadFixture("noise-nn.json");
+    const io::Json nn = ap_test::loadFixture("noise-nn.json");
     bool found = false;
     for (const io::Json& check : nn.at("auth_frame_checks")) {
         if (check.at("description").get<std::string>() != "klice mapy v nekanonickem poradi") continue;
@@ -263,7 +263,7 @@ TEST_CASE("zlate vektory: nekanonicke tvary z fixtures dekoder odmitne") {
     CHECK(found);
 
     // Seznamy s nekanonickym obsahem (device-list.json): obal je platny, list_bytes uvnitr ne.
-    const io::Json lists = apssh_test::loadFixture("device-list.json");
+    const io::Json lists = ap_test::loadFixture("device-list.json");
     int rejected = 0;
     for (const io::Json& item : lists.at("cases")) {
         const std::string description = item.at("description").get<std::string>();

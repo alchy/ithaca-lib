@@ -1,21 +1,21 @@
-// @component apssh_device-tests
+// @component ap_device-tests
 // @purpose   Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu a chovani operaci bez spojeni.
-// @depends   apssh_device
+// @depends   ap_device
 //
 // Cely prubeh dvou zarizeni proti relay (registrace, pridani, relace, odvolani) zkousi test
-// balicku Pythonu python/tests/apssh_api/test_device.py nad stejnou fasadou pres C API.
+// balicku Pythonu python/tests/ap_api/test_device.py nad stejnou fasadou pres C API.
 #include <doctest.h>
 
 #include "../../io/io_test_dir.h"
 
-#include <ithaca/apssh/device/device.h>
+#include <ithaca/ap/device/device.h>
 
 #include <filesystem>
 #include <memory>
 #include <string>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
+using namespace ithaca::ap;
 
 namespace {
 
@@ -31,7 +31,7 @@ std::unique_ptr<device::Device> openDevice(const std::string& directory, bool lo
 }  // namespace
 
 TEST_CASE("device: otevreni zalozi profil; stav, nastaveni a nove otevreni") {
-    test_support::TempDir dir("apssh-device");
+    test_support::TempDir dir("ap-device");
     control::DeviceId device_id{};
     {
         const std::unique_ptr<device::Device> opened = openDevice(dir.str());
@@ -67,7 +67,7 @@ TEST_CASE("device: otevreni zalozi profil; stav, nastaveni a nove otevreni") {
 }
 
 TEST_CASE("device: profil smi mit otevreny jediny objekt; create = false profil nezaklada") {
-    test_support::TempDir dir("apssh-device-lock");
+    test_support::TempDir dir("ap-device-lock");
     std::unique_ptr<device::Device> first = openDevice(dir.str());
     {
         device::Device::Options options;
@@ -79,7 +79,7 @@ TEST_CASE("device: profil smi mit otevreny jediny objekt; create = false profil 
     first.reset();
     CHECK(openDevice(dir.str()) != nullptr);
 
-    test_support::TempDir empty("apssh-device-nocreate");
+    test_support::TempDir empty("ap-device-nocreate");
     device::Device::Options options;
     options.directory = empty.str();
     options.create = false;
@@ -89,7 +89,7 @@ TEST_CASE("device: profil smi mit otevreny jediny objekt; create = false profil 
 }
 
 TEST_CASE("device: bez spojeni operace selzou hned a nic neblokuje") {
-    test_support::TempDir dir("apssh-device-offline");
+    test_support::TempDir dir("ap-device-offline");
     const std::unique_ptr<device::Device> opened = openDevice(dir.str());
 
     // Bez adresy relay se spojeni nezacne.
@@ -109,7 +109,7 @@ TEST_CASE("device: bez spojeni operace selzou hned a nic neblokuje") {
     CHECK(opened->rejectDeviceAdd(control::Id16{}).code == ErrorCode::Io);
     CHECK(opened->rename(control::DeviceId{}, "PC").code == ErrorCode::Io);
     CHECK(opened->revoke(control::DeviceId{}).code == ErrorCode::Io);
-    const Result<std::unique_ptr<device::Session>> session = opened->connectTo(control::DeviceId{}, "apsshtest", 0);
+    const Result<std::unique_ptr<device::Session>> session = opened->connectTo(control::DeviceId{}, "aptest", 0);
     REQUIRE_FALSE(session.ok());
     CHECK(session.error().code == ErrorCode::Io);
     CHECK(opened->acceptIncoming(control::Id16{}).error().code == ErrorCode::NotFound);
@@ -124,7 +124,7 @@ TEST_CASE("device: bez spojeni operace selzou hned a nic neblokuje") {
 }
 
 TEST_CASE("device: log do souboru profilu") {
-    test_support::TempDir dir("apssh-device-log");
+    test_support::TempDir dir("ap-device-log");
     {
         const std::unique_ptr<device::Device> opened = openDevice(dir.str(), true);
         CHECK(opened->setSetting("log.level", "debug").ok());

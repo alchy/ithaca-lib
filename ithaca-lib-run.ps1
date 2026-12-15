@@ -12,7 +12,7 @@
 #   clean          smaze slozku sestaveni a vse prelozi a otestuje znovu
 #   help           tato napoveda
 #
-# Volby CMake (napr. -DITHACA_LIB_WITH_APSSH=ON) se predaji konfiguraci. Bez nich plati vychozi
+# Volby CMake (napr. -DITHACA_LIB_WITH_AP=ON) se predaji konfiguraci. Bez nich plati vychozi
 # sestaveni pro Windows: bez okna, zvuku, MIDI a 3D (jedine sestaveni overene na Windows).
 # Volby se pouziji jen pri prvni konfiguraci slozky; zmena se projevi po "clean".
 #

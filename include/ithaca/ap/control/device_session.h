@@ -1,14 +1,14 @@
-// @component apssh_control
-// @purpose   DeviceSession: relace mezi dvema zarizenimi nad datovou nohou (token nohy, apssh obal, proud sifrovanych dat, radne zavreni) bez I/O.
-// @depends   core, crypto, log, apssh_secure, apssh_identity
+// @component ap_control
+// @purpose   DeviceSession: relace mezi dvema zarizenimi nad datovou nohou (token nohy, ap obal, proud sifrovanych dat, radne zavreni) bez I/O.
+// @depends   core, crypto, log, ap_secure, ap_identity
 // @thread    any
 //
 // Dve zarizeni, ktera od relay dostala `session_id`, `session_token` a `leg_node` (vysledek
-// `connect` u volajiciho, oznameni `incoming_session` u cile), si nad datovou nohou otevrou apssh
-// obal a posilaji si sifrovana data. Relay vidi jen token a sifru (apssh-protocol.md, kap. 5 - 7).
+// `connect` u volajiciho, oznameni `incoming_session` u cile), si nad datovou nohou otevrou ap
+// obal a posilaji si sifrovana data. Relay vidi jen token a sifru (ap-protocol.md, kap. 5 - 7).
 //
 //   prvni vystup (takeOutput)   presne 32 B: session_token - prvni binarni zprava WebSocketu nohy
-//   dalsi vystupy               proud bajtu apssh obalu (handshake, overeni, ramce dat)
+//   dalsi vystupy               proud bajtu ap obalu (handshake, overeni, ramce dat)
 //   receive()                   bajty prijate z nohy (hranice zprav nenesou vyznam)
 //   send() / takeReceived()     data aplikace po overeni protejsku (delena do ramcu po 65 519 B)
 //   close()                     radne zavreni: zaviraci ramec; transport bez nej = utnuti
@@ -29,12 +29,12 @@
 // Vlakno: jedna instance patri jednomu vlaknu; mimo RT (podpis cipem smi blokovat).
 #pragma once
 
-#include <ithaca/apssh/control/common.h>
-#include <ithaca/apssh/control/messages.h>
-#include <ithaca/apssh/identity/device_list_keeper.h>
-#include <ithaca/apssh/secure/device_channel.h>
-#include <ithaca/apssh/secure/random_source.h>
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/control/common.h>
+#include <ithaca/ap/control/messages.h>
+#include <ithaca/ap/identity/device_list_keeper.h>
+#include <ithaca/ap/secure/device_channel.h>
+#include <ithaca/ap/secure/random_source.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/device_keys.h>
 #include <ithaca/log/log.h>
@@ -46,9 +46,9 @@
 #include <variant>
 #include <vector>
 
-namespace ithaca::apssh::control {
+namespace ithaca::ap::control {
 
-// Nejvetsi binarni zprava WebSocketu, kterou zarizeni na datovou nohu posila (apssh-protocol.md,
+// Nejvetsi binarni zprava WebSocketu, kterou zarizeni na datovou nohu posila (ap-protocol.md,
 // kap. 7); relay prijme nejvys 256 KiB a vetsi zpravu zavre kodem 1009.
 inline constexpr size_t kMaxLegMessageSize = 65536;
 
@@ -104,7 +104,7 @@ public:
         identity::DeviceListKeeper* device_list = nullptr;
         secure::RandomSource* random = nullptr;          // nullptr = system
         log::Logger*          logger = nullptr;          // nullptr = nelogovat
-        std::vector<uint16_t> protocol_versions = {secure::kProtocolVersion};   // verze apssh obalu
+        std::vector<uint16_t> protocol_versions = {secure::kProtocolVersion};   // verze ap obalu
         uint64_t              handshake_timeout_ms = secure::kHandshakeTimeoutMs;
     };
 
@@ -194,4 +194,4 @@ private:
     uint64_t                                bytes_received_ = 0;
 };
 
-}  // namespace ithaca::apssh::control
+}  // namespace ithaca::ap::control

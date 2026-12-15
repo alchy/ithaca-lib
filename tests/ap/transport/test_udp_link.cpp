@@ -1,8 +1,8 @@
-// @component apssh_transport-tests
+// @component ap_transport-tests
 // @purpose   Linka po UDP: prenos pres ztraty, prehazeni a duplicity, cizi datagramy, zavreni z obou stran, ticho.
-// @depends   apssh_transport, net, core
+// @depends   ap_transport, net, core
 // @thread    test
-#include <ithaca/apssh/transport/udp_link.h>
+#include <ithaca/ap/transport/udp_link.h>
 
 #include <ithaca/core/result.h>
 #include <ithaca/net/punch.h>
@@ -16,7 +16,7 @@
 #include <thread>
 #include <vector>
 
-namespace transport = ithaca::apssh::transport;
+namespace transport = ithaca::ap::transport;
 namespace net = ithaca::net;
 
 namespace {

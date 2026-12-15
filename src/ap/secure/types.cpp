@@ -1,10 +1,10 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Jmena roli a duvodu selhani obalu podle katalogu logu.
 // @depends   -
 // @thread    any
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/secure/types.h>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 const char* handshakeRoleName(HandshakeRole role) noexcept {
     return role == HandshakeRole::Initiator ? "init" : "resp";
@@ -30,4 +30,4 @@ const char* handshakeFailureName(HandshakeFailure failure) noexcept {
     return "";
 }
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

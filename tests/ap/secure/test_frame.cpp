@@ -1,15 +1,15 @@
-// @component apssh_secure-tests
+// @component ap_secure-tests
 // @purpose   Test ramcu obalu: delkovy prefix, skladani z proudu po kouscich, meze delky otevreneho textu a sifroveho ramce.
-// @depends   apssh_secure
+// @depends   ap_secure
 #include <doctest.h>
 
-#include <ithaca/apssh/secure/frame.h>
+#include <ithaca/ap/secure/frame.h>
 
 #include <algorithm>
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::secure;
+using namespace ithaca::ap::secure;
 
 namespace {
 

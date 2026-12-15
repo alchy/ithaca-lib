@@ -1,13 +1,13 @@
-// @component apssh_identity-tests
-// @purpose   Prekladany priklad ze stranky docs/api/apssh_identity.md: prvni seznam, pridani zarizeni, prijeti a apssh obal mezi dvema zarizenimi.
-// @depends   apssh_identity, apssh_secure, crypto
+// @component ap_identity-tests
+// @purpose   Prekladany priklad ze stranky docs/api/ap_identity.md: prvni seznam, pridani zarizeni, prijeti a ap obal mezi dvema zarizenimi.
+// @depends   ap_identity, ap_secure, crypto
 #include <doctest.h>
 
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/identity/device_list_keeper.h>
-#include <ithaca/apssh/secure/device_channel.h>
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/identity/device_list_keeper.h>
+#include <ithaca/ap/secure/device_channel.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
 #include <ithaca/crypto/software_device_keys.h>
 
@@ -16,7 +16,7 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
+using namespace ithaca::ap;
 
 namespace {
 
@@ -31,7 +31,7 @@ identity::NewDevice describe(crypto::DeviceKeys& keys, const std::string& name) 
 
 }  // namespace
 
-TEST_CASE("priklad: seznam zarizeni a apssh obal mezi dvema zarizenimi uctu") {
+TEST_CASE("priklad: seznam zarizeni a ap obal mezi dvema zarizenimi uctu") {
     auto computer_keys = crypto::SoftwareDeviceKeys::generate().take();
     auto laptop_keys = crypto::SoftwareDeviceKeys::generate().take();
     const crypto::P256KeyPair user_key = crypto::p256GenerateKeyPair().take();   // uzivatelsky klic drzi jen pocitac
@@ -57,7 +57,7 @@ TEST_CASE("priklad: seznam zarizeni a apssh obal mezi dvema zarizenimi uctu") {
     REQUIRE(computer_list.accept(second.signed_device_list, identity::ListSource::Local).value() == identity::ListVerdict::Accepted);
     REQUIRE(laptop_list.accept(first.signed_device_list, identity::ListSource::Relay).value() == identity::ListVerdict::Accepted);
 
-    // apssh obal: notebook vola pocitac. Notebook drzi starsi seznam - novy dostane uvnitr obalu.
+    // ap obal: notebook vola pocitac. Notebook drzi starsi seznam - novy dostane uvnitr obalu.
     secure::DeviceChannel::Config caller;
     caller.role = secure::HandshakeRole::Initiator;
     caller.peer_device_id = secure::deviceIdOf(computer_keys->signingPublicKey()).value();

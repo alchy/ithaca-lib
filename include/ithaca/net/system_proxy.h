@@ -4,7 +4,7 @@
 // @thread    any
 //
 // Vysledek je seznam kroku v poradi, ve kterem se maji zkusit (proxy nebo napremo). Kazda proxy
-// nese zdroj - podle nej se rozhoduje, smi-li dostat ucet Windows (viz docs/apssh/proxy.md).
+// nese zdroj - podle nej se rozhoduje, smi-li dostat ucet Windows (viz docs/ap/proxy.md).
 // Zjisteni (PAC, WPAD) bezi ve vlastnim vlakne, da se prerusit a vysledek se pamatuje.
 #pragma once
 

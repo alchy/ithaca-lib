@@ -1,8 +1,8 @@
 {
-  "description": "Verejne testovaci vektory Noise pro NN a NK (25519, ChaChaPoly, SHA256) z projektu cacophony (https://github.com/haskell-cryptography/cacophony, vectors/cacophony.txt) - kontrola samotneho Noise bez formatu apssh. Na rozdil od apssh nesou payload i zpravy handshaku.",
+  "description": "Verejne testovaci vektory Noise pro NN a NK (25519, ChaChaPoly, SHA256) z projektu cacophony (https://github.com/haskell-cryptography/cacophony, vectors/cacophony.txt) - kontrola samotneho Noise bez formatu ap. Na rozdil od ap nesou payload i zpravy handshaku.",
   "fields": {
     "payloads": "otevrene texty zprav v poradi: 2 zpravy handshaku, pak ramce stridave od iniciatora",
-    "ciphertexts": "zpravy Noise (bez delkoveho prefixu apssh)",
+    "ciphertexts": "zpravy Noise (bez delkoveho prefixu ap)",
     "handshake_hash": "h po handshaku"
   },
   "vectors": [

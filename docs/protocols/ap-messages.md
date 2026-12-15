@@ -1,15 +1,15 @@
-# apssh – katalog zpráv (verze 1)
+# ap – katalog zpráv (verze 1)
 
 Zprávy mezi zařízením a `apssh-relay` pro kroky 0 → V3 (stránka [apssh `docs/architektura.html`](https://github.com/alchy/apssh/blob/main/docs/architektura.html), část K).
-Návrh: [`../apssh/design.md`](../apssh/design.md) (vrstva A).
+Návrh: [`../ap/design.md`](../ap/design.md) (vrstva A).
 
-**Závazné schéma je [`apssh-messages.cddl`](apssh-messages.cddl)** (CDDL, RFC 8610) – přesné typy,
+**Závazné schéma je [`ap-messages.cddl`](ap-messages.cddl)** (CDDL, RFC 8610) – přesné typy,
 délky a výčty; tento soubor je přehled a pravidla, která schéma nevyjádří. Příklad každé zprávy
-v CBOR: `tests/fixtures/apssh/messages.json`; celé toky (zprávy v pořadí a log obou stran):
-`tests/fixtures/apssh/control-flows.json`.
+v CBOR: `tests/fixtures/ap/messages.json`; celé toky (zprávy v pořadí a log obou stran):
+`tests/fixtures/ap/control-flows.json`.
 
 - Řídicí zprávy jsou **deterministické CBOR** (RFC 8949, §4.2.1), posílané uvnitř **obalu relay**
-  ([`apssh-protocol.md`](apssh-protocol.md), kap. 4 a 6) po řídicím spojení (WebSocket přes TLS 443).
+  ([`ap-protocol.md`](ap-protocol.md), kap. 4 a 6) po řídicím spojení (WebSocket přes TLS 443).
   Jedna zpráva = jeden rámec obalu, **nejvýš 65 519 B**.
 - **Přísné dekódování:** neznámý nebo opakovaný klíč, nekanonický tvar nebo hodnota mimo schéma
   = `invalid`.
@@ -42,8 +42,8 @@ v CBOR: `tests/fixtures/apssh/messages.json`; celé toky (zprávy v pořadí a l
 | `session_token` | bajty, 32 | náhodný (256 bitů), jednorázový |
 | `leg_node` | text `[a-z0-9]{1,16}` | uzel datové nohy (MVP `1`) |
 | `client_address`, `address` | text | IPv4 tečkami nebo IPv6 podle RFC 5952 |
-| `device_list` | pole `[list_bytes, signature]` | podepsaný seznam zařízení ([`apssh-registry.md`](apssh-registry.md)) |
-| `wrapped_user_key` | bajty, 113 | obalený uživatelský klíč ([`apssh-protocol.md`](apssh-protocol.md), kap. 8) |
+| `device_list` | pole `[list_bytes, signature]` | podepsaný seznam zařízení ([`ap-registry.md`](ap-registry.md)) |
+| `wrapped_user_key` | bajty, 113 | obalený uživatelský klíč ([`ap-protocol.md`](ap-protocol.md), kap. 8) |
 
 `registration_id` a `pairing_id` jsou jen jména operace: relay je přijme pouze od zařízení, které
 operaci založilo (identitu zná z obalu relay), takže nejsou tajemstvím.
@@ -164,7 +164,7 @@ Schéma: `compat_response`, `realms_response`.
 | `device_add_resolved` | relay → ostatní počítače účtu (oznámení) | `pairing_id`, `outcome`, `resolved_by_device_id?` | – | – |
 
 - `device_add_request`: `device_name` a `device_class` shodné s `hello`. Nové zařízení tu posílá
-  svůj dohodový klíč a jeho podpis (`key_agreement_signature`, [`apssh-protocol.md`](apssh-protocol.md),
+  svůj dohodový klíč a jeho podpis (`key_agreement_signature`, [`ap-protocol.md`](ap-protocol.md),
   kap. 3); relay podpis ověří klíčem `signing_key` z obalu relay (neplatný → `invalid`) a oba
   předá v `device_add_pending`. Odpověď je stejná, ať účet existuje, nebo ne. Neexistující účet se
   projeví až jako `bad_code` u `device_add_confirm`.
@@ -174,7 +174,7 @@ Schéma: `compat_response`, `realms_response`.
   na obou.
 - **Schvalující počítač před `device_add_approve`:** po potvrzení kódu ověří
   `key_agreement_signature` klíčem `signing_key`; `wrapped_user_key` obalí **jen** na tento dohodový
-  klíč (A4); nahrazované zařízení určí sám ze svého seznamu ([registry](apssh-registry.md), kap. 5).
+  klíč (A4); nahrazované zařízení určí sám ze svého seznamu ([registry](ap-registry.md), kap. 5).
 - `wrapped_user_key` je povinný pro nové zařízení třídy `computer`; u `phone` chybí.
 - `stale_list`: relay mezitím přijal jinou verzi seznamu; počítač podepíše novou nad seznamem
   z `device_list_update` a pošle `device_add_approve` znovu.
@@ -191,7 +191,7 @@ Schéma: `compat_response`, `realms_response`.
   Mez jen podle e-mailu tu není – cizí člověk by jí uměl zablokovat přidání majiteli účtu.
 - `outcome` = `approved` · `rejected` · `expired`. Při `approved` nese `device_add_result` seznam
   a (počítači) zamčený uživatelský klíč; u ostatních výsledků žádné pole navíc. Nové zařízení je
-  uloží jen po potvrzení párovacího kódu a po kontrolách v [registry](apssh-registry.md), kap. 6.
+  uloží jen po potvrzení párovacího kódu a po kontrolách v [registry](ap-registry.md), kap. 6.
 
 ## 6. (zrušeno)
 
@@ -213,18 +213,18 @@ v auditu a v `devices_status` (A7).
   `peer_offline`.
 - `connect` + `incoming_session`: každá strana dostane **vlastní** `session_token`. Obě otevřou
   datovou nohu `wss://<relay>/apssh/v1/leg/<leg_node>` – na host řídicího spojení, adresu od
-  relay nepřebírají – a v první zprávě pošlou token ([`apssh-protocol.md`](apssh-protocol.md),
-  kap. 7). Pak už žádné řídicí zprávy – rovnou apssh obal, který prokáže zařízení; volající
+  relay nepřebírají – a v první zprávě pošlou token ([`ap-protocol.md`](ap-protocol.md),
+  kap. 7). Pak už žádné řídicí zprávy – rovnou ap obal, který prokáže zařízení; volající
   ověří, že protějšek = `target_device_id`.
 - `device_list_update`: po každém `hello` a po každé změně seznamu. Pravidla přijetí:
-  [`apssh-registry.md`](apssh-registry.md), kap. 4.
+  [`ap-registry.md`](ap-registry.md), kap. 4.
 - `devices_status`: data pro info blok a seznam zařízení (1–64 zařízení). `recent_addresses` =
   nejvýš 5 záznamů `{address, seen_at}` od nejnovějšího. Jsou to jen metadata od relay a důvěru
   nenesou (zásada E).
 
 ### 7.1 Zpráva `route` (mezi zařízeními, přes relaci aplikace `route`)
 
-Relay ji nevidí: jde uvnitř apssh obalu mezi dvěma ověřenými počítači téhož účtu. Každý počítač
+Relay ji nevidí: jde uvnitř ap obalu mezi dvěma ověřenými počítači téhož účtu. Každý počítač
 jednou za 5 minut změří svou cestu k relay a otevře relaci s každým online počítačem účtu. Obě
 strany pošlou **stejnou** zprávu se svou poslední cestou, přijmou jednu a relaci zavřou. Dotaz
 neexistuje – příchozí zpráva nic nespouští. Heslo pro vzdálený přístup se tu nevyžaduje.
@@ -274,4 +274,4 @@ přímé cestě zatím netečou. Vnější adresu zjišťují strany u STUN své
 
 Podrobný důvod chyby jde jen do auditu relay, ne klientovi. Zasáhne-li mez a realm je znám, nese
 auditní událost (`register`, `device_add`) pole `limit` = která mez to byla; bez známého realmu
-jde omezení do provozního logu (`request_throttled`). Viz [`apssh-log-events.md`](apssh-log-events.md).
+jde omezení do provozního logu (`request_throttled`). Viz [`ap-log-events.md`](ap-log-events.md).

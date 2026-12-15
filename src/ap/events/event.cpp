@@ -1,14 +1,14 @@
-// @component apssh_events
-// @purpose   Implementace koderu udalosti logu apssh nad generovanou tabulkou katalogu.
-// @depends   apssh_codec
+// @component ap_events
+// @purpose   Implementace koderu udalosti logu ap nad generovanou tabulkou katalogu.
+// @depends   ap_codec
 // @thread    any
-#include <ithaca/apssh/events/event.h>
+#include <ithaca/ap/events/event.h>
 
-#include <ithaca/apssh/codec/text.h>
+#include <ithaca/ap/codec/text.h>
 
 #include <cstdio>
 
-namespace ithaca::apssh::events {
+namespace ithaca::ap::events {
 
 namespace {
 
@@ -247,7 +247,7 @@ std::string emailHint(std::string_view email) {
 Result<std::string> relayLine(const log::LogEntry& entry) {
     static constexpr std::string_view kMessageStart = "{\"event\":";
     if (entry.message.compare(0, kMessageStart.size(), kMessageStart) != 0) {
-        return makeError(ErrorCode::InvalidArgument, "log entry is not an apssh event message");
+        return makeError(ErrorCode::InvalidArgument, "log entry is not an ap event message");
     }
     std::string level = log::severity_to_string(entry.sev);
     for (char& c : level) c = lowerAscii(c);
@@ -263,4 +263,4 @@ Result<std::string> relayLine(const log::LogEntry& entry) {
     return line;
 }
 
-}  // namespace ithaca::apssh::events
+}  // namespace ithaca::ap::events

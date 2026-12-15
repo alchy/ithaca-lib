@@ -1,14 +1,14 @@
-# `ithaca::apssh_codec` – přísné CBOR, hex a UTF-8 (komponenta `apssh_codec`)
+# `ithaca::ap_codec` – přísné CBOR, hex a UTF-8 (komponenta `ap_codec`)
 
-Cíl CMake `ithaca::apssh_codec` (statická knihovna). Staví se jen s volbou
-`ITHACA_LIB_WITH_APSSH=ON` (výchozí `OFF`). Nejnižší komponenta jádra protokolu apssh
-([apssh/design.md](../apssh/design.md), kap. A1 a A11); nad ní stojí
-[`apssh_events`](apssh_events.md), [`apssh_secure`](apssh_secure.md) a
-[`apssh_identity`](apssh_identity.md).
+Cíl CMake `ithaca::ap_codec` (statická knihovna). Staví se jen s volbou
+`ITHACA_LIB_WITH_AP=ON` (výchozí `OFF`). Nejnižší komponenta jádra protokolu ap
+([ap/design.md](../ap/design.md), kap. A1 a A11); nad ní stojí
+[`ap_events`](ap_events.md), [`ap_secure`](ap_secure.md) a
+[`ap_identity`](ap_identity.md).
 
 ## Účel
 
-Protokol apssh podepisuje, hashuje a porovnává **bajty** zpráv, proto musí každá hodnota mít
+Protokol ap podepisuje, hashuje a porovnává **bajty** zpráv, proto musí každá hodnota mít
 právě jeden zápis. Komponenta dává:
 
 - **kodér deterministického CBOR** (RFC 8949, kap. 4.2.1): nejkratší zápis čísel a délek, klíče map
@@ -19,8 +19,8 @@ právě jeden zápis. Komponenta dává:
   než `kCborMaxDepth` (8),
 - převod hex ↔ bajty, kontrolu UTF-8 a délku prvních N znaků Unicode (pro krácení textu v logu).
 
-Podmnožina typů je přesně ta, kterou používají formáty apssh
-([protocols/apssh-messages.cddl](../protocols/apssh-messages.cddl)): nezáporné celé číslo, bajty,
+Podmnožina typů je přesně ta, kterou používají formáty ap
+([protocols/ap-messages.cddl](../protocols/ap-messages.cddl)): nezáporné celé číslo, bajty,
 text, pole, mapa s textovými klíči, `true` / `false`.
 
 Proč vlastní kodek a ne `nlohmann::json::from_cbor`: ten nekanonické tvary přijímá (delší zápis
@@ -30,8 +30,8 @@ podepsaných dat by to znamenalo dvě různé posloupnosti bajtů se stejným v�
 ## Závislosti
 
 - Komponenta `core` (`Result<T>`, `ErrorCode`). Žádná cizí knihovna, žádné I/O, žádná vlákna.
-- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_codec)`,
-  vkládání `#include <ithaca/apssh/codec/cbor.h>`.
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_codec)`,
+  vkládání `#include <ithaca/ap/codec/cbor.h>`.
 
 ## Vlákna a real-time
 
@@ -42,8 +42,8 @@ podepsaných dat by to znamenalo dvě různé posloupnosti bajtů se stejným v�
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/apssh/codec/cbor.h` | `CborValue`, `encodeCbor`, `decodeCbor`, `kCborMaxDepth` |
-| `ithaca/apssh/codec/text.h` | `toHexLower`, `toHexUpper`, `fromHex`, `isValidUtf8`, `utf8PrefixSize` |
+| `ithaca/ap/codec/cbor.h` | `CborValue`, `encodeCbor`, `decodeCbor`, `kCborMaxDepth` |
+| `ithaca/ap/codec/text.h` | `toHexLower`, `toHexUpper`, `fromHex`, `isValidUtf8`, `utf8PrefixSize` |
 
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
 
@@ -56,7 +56,7 @@ hodnotu přepíše). Čtení: `isMap()`, `asUnsigned()`, `asText()`, `asBytes()`
 `keyAt(i)`, `find("klíč")`, `isBytesOfSize(n)`.
 
 Kontrolu schématu dělá volající; pomáhá mu `hasExactKeys({...})` – mapa má právě tyto klíče a žádný
-jiný. Neznámé pole ve zprávě je v apssh chyba, ne rozšíření.
+jiný. Neznámé pole ve zprávě je v ap chyba, ne rozšíření.
 
 Pořadí vkládání do mapy nehraje roli: `encodeCbor` klíče seřadí. `decodeCbor` vrací mapu v pořadí
 na drátě (které je po kontrole totožné s kanonickým).
@@ -72,13 +72,13 @@ na drátě (které je po kontrole totožné s kanonickým).
 
 ## Příklad
 
-Překládaný příklad: `tests/apssh/codec/example_apssh_codec.cpp`.
+Překládaný příklad: `tests/ap/codec/example_ap_codec.cpp`.
 
 ```cpp
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/codec/text.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/codec/text.h>
 
-using namespace ithaca::apssh::codec;
+using namespace ithaca::ap::codec;
 
 CborValue message = CborValue::map();
 message.set("type", CborValue::text("ping"));
@@ -96,9 +96,9 @@ if (decoded.ok() && decoded.value().hasExactKeys({"type", "request_id"})) {
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_codec_cbor` | příklady z RFC 8949, řazení klíčů, každý druh odmítnutí, mez hloubky; **všechna CBOR ze zlatých vektorů** (`messages.json`, `device-list.json`, `noise-nk.json`, `noise-nn.json`) se dekódují a znovu zakódují na stejné bajty a odpovídají čitelné podobě; nekanonické případy z vektorů se odmítnou |
-| `test_apssh_codec_text` | hex oběma směry, platné a neplatné UTF-8, délka prvních N znaků |
-| `test_apssh_codec_example` | příklad z této stránky |
+| `test_ap_codec_cbor` | příklady z RFC 8949, řazení klíčů, každý druh odmítnutí, mez hloubky; **všechna CBOR ze zlatých vektorů** (`messages.json`, `device-list.json`, `noise-nk.json`, `noise-nn.json`) se dekódují a znovu zakódují na stejné bajty a odpovídají čitelné podobě; nekanonické případy z vektorů se odmítnou |
+| `test_ap_codec_text` | hex oběma směry, platné a neplatné UTF-8, délka prvních N znaků |
+| `test_ap_codec_example` | příklad z této stránky |
 
 ## Hooky
 

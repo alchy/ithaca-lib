@@ -1,9 +1,9 @@
-// @component apssh_connection
+// @component ap_connection
 // @purpose   Dotaz na verejne API relay `GET /apssh/v1/compat`: kompatibilita verzi a verejny klic sluzby pro obal relay.
-// @depends   core, crypto, apssh_transport
+// @depends   core, crypto, ap_transport
 // @thread    any
 //
-// Prvni krok zarizeni po zadani adresy relay (docs/apssh/design.md, A7 krok 2): o kompatibilite
+// Prvni krok zarizeni po zadani adresy relay (docs/ap/design.md, A7 krok 2): o kompatibilite
 // rozhoduje relay; odpoved nese jeho verzi, nejnizsi prijimanou verzi klienta a `service_key`
 // (X25519), ktery zarizeni ulozi do profilu a pouzije v ControlClient::Config. Otisk klice
 // (secure::fingerprintOf, role sluzby) je to, co se ukazuje uzivateli a porovnava s hodnotou z
@@ -12,16 +12,16 @@
 // Blokuje nejdele TransportOptions::open_timeout_ms (+ preklad jmena). NENI RT-SAFE.
 #pragma once
 
-#include <ithaca/apssh/transport/link.h>
-#include <ithaca/apssh/transport/relay_address.h>
-#include <ithaca/apssh/transport/transport_options.h>
+#include <ithaca/ap/transport/link.h>
+#include <ithaca/ap/transport/relay_address.h>
+#include <ithaca/ap/transport/transport_options.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/x25519.h>
 
 #include <string>
 #include <string_view>
 
-namespace ithaca::apssh::connection {
+namespace ithaca::ap::connection {
 
 struct Compat {
     bool                    compatible = false;        // rozhodnuti relay pro danou verzi klienta
@@ -38,4 +38,4 @@ struct Compat {
 Result<Compat> fetchCompat(const transport::RelayAddress& relay, std::string_view client_version,
                            const transport::TransportOptions& options = {}, transport::ConnectFailure* failure = nullptr);
 
-}  // namespace ithaca::apssh::connection
+}  // namespace ithaca::ap::connection

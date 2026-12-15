@@ -1,5 +1,5 @@
 {
-  "description": "Otisky klicu SHA-256(role || 0x00 || klic) a parovaci kod SHA-256(\"apssh-pair/1\" || 0x00 || signing_key || user_public_key). apssh-protocol.md, kap. 2.",
+  "description": "Otisky klicu SHA-256(role || 0x00 || klic) a parovaci kod SHA-256(\"apssh-pair/1\" || 0x00 || signing_key || user_public_key). ap-protocol.md, kap. 2.",
   "fields": {
     "role": "predpona druhu klice (ASCII)",
     "key": "verejny klic: P-256 nekomprimovany SEC1 (65 B), X25519 surovy (32 B)",

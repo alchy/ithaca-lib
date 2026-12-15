@@ -1,11 +1,11 @@
 """Spojeni nad skutecnou siti pres API Pythonu.
 
-@component apssh-python-tests
-@purpose Test funkci nad siti: compat, apssh.core.Connection proti automatu relay za testovacim serverem TLS + WebSocket na 127.0.0.1, relace dvou zarizeni pres datovou nohu, asyncio, overeni certifikatu.
-@depends apssh-python, apssh_transport-tests
+@component ap-python-tests
+@purpose Test funkci nad siti: compat, ap.core.Connection proti automatu relay za testovacim serverem TLS + WebSocket na 127.0.0.1, relace dvou zarizeni pres datovou nohu, asyncio, overeni certifikatu.
+@depends ap-python, ap_transport-tests
 
-Protistrana: tests/apssh/transport/tls_test_server.py (jen standardni knihovna) bezi ve vlakne
-tohoto procesu; ridici spojeni za nim obsluhuje automat relay z apssh.server (trida Backend).
+Protistrana: tests/ap/transport/tls_test_server.py (jen standardni knihovna) bezi ve vlakne
+tohoto procesu; ridici spojeni za nim obsluhuje automat relay z ap.server (trida Backend).
 Zarizeni mluvi skutecnym WebSocketem pres TLS; testovacimu korenovemu certifikatu veri volbou
 transportu `test_root` (jen pro testy). Nic nejde mimo 127.0.0.1.
 """
@@ -18,12 +18,12 @@ import time
 import unittest
 from pathlib import Path
 
-import apssh
-import apssh.core as core
-import apssh.server as server
+from ithaca import ap
+import ithaca.ap.core as core
+import ithaca.ap.server as server
 from flow_relay import FIXTURE_DIR, load_fixture
 
-sys.path.insert(0, str(FIXTURE_DIR.parent.parent / "apssh" / "transport"))
+sys.path.insert(0, str(FIXTURE_DIR.parent.parent / "ap" / "transport"))
 import tls_test_server  # noqa: E402
 
 TEST_ROOT = (FIXTURE_DIR / "tls" / "test-root.pem").read_bytes()
@@ -35,7 +35,7 @@ def now_ms() -> int:
 
 
 class Backend:
-    """Automat relay za testovacim serverem: jedno spojeni = jeden apssh.server.ControlServer.
+    """Automat relay za testovacim serverem: jedno spojeni = jeden ap.server.ControlServer.
 
     Bezi cely ve vlakne testovaciho serveru (asyncio); test z nej cte jen pocitadla."""
 
@@ -188,29 +188,29 @@ class CompatTests(unittest.TestCase):
         self.assertFalse(core.compat(relay(), "0.0.1", TRANSPORT).compatible)
 
     def test_certificate_is_verified(self):
-        with self.assertRaises(apssh.VerificationFailedError):
+        with self.assertRaises(ap.VerificationFailedError):
             core.compat(relay("wrong_name"), "0.1.0", TRANSPORT)
-        with self.assertRaises(apssh.VerificationFailedError):
+        with self.assertRaises(ap.VerificationFailedError):
             core.compat(relay("expired"), "0.1.0", TRANSPORT)
         # Bez `test_root` plati uloziste systemu: testovaci autoritu nezna.
-        with self.assertRaises(apssh.VerificationFailedError):
+        with self.assertRaises(ap.VerificationFailedError):
             core.compat(relay(), "0.1.0", {"open_timeout_ms": 8000})
-        with self.assertRaises(apssh.VerificationFailedError):
+        with self.assertRaises(ap.VerificationFailedError):
             core.compat(relay(), "0.1.0")
 
     def test_errors(self):
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.compat(relay(), "1.2", TRANSPORT)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.compat("https://relay.example.org", "0.1.0", TRANSPORT)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.compat(relay(), "0.1.0", {"no_verify": True})          # vypnout overeni nejde - klic neexistuje
-        with self.assertRaises(apssh.FormatError):
+        with self.assertRaises(ap.FormatError):
             core.compat(relay(), "0.1.0", {"test_root": b"not a certificate"})
-        with self.assertRaises(apssh.ApsshError) as raised:
+        with self.assertRaises(ap.ApError) as raised:
             core.compat(relay(), "9.9.9", TRANSPORT)
         self.assertEqual(raised.exception.name, "Busy")
-        with self.assertRaises(apssh.ApsshError) as raised:
+        with self.assertRaises(ap.ApError) as raised:
             core.compat(relay("refused"), "0.1.0", TRANSPORT)
         self.assertEqual(raised.exception.name, "Io")
 
@@ -236,7 +236,7 @@ class ConnectionTests(unittest.TestCase):
             created = wait_event(connection, "registration_created", seen)
             self.assertEqual(created.registration_code, WORLD["registration_code"])
             self.assertEqual(created.registration_id, bytes.fromhex(WORLD["registration_id"]))
-            with self.assertRaises(apssh.ApsshError):
+            with self.assertRaises(ap.ApError):
                 connection.connect(bytes(32), "ssh")          # neregistrovane zarizeni se spojit nemuze
 
             connection.close()
@@ -244,7 +244,7 @@ class ConnectionTests(unittest.TestCase):
             closed = [event for event in seen if event.event == "connection_closed"]
             self.assertEqual(closed[-1].reason, "local")
             self.assertEqual(connection.state().link, "stopped")
-            with self.assertRaises(apssh.ApsshError) as raised:
+            with self.assertRaises(ap.ApError) as raised:
                 connection.send_hello()
             self.assertEqual(raised.exception.name, "Io")
 
@@ -252,7 +252,7 @@ class ConnectionTests(unittest.TestCase):
             messages = [record.message for record in log]
             for event in ("control_connecting", "control_connected", "hello_completed", "control_disconnected"):
                 self.assertTrue(any(message.startswith('{"event":"%s"' % event) for message in messages), event)
-            self.assertTrue(all(record.channel.startswith("apssh.") for record in log))
+            self.assertTrue(all(record.channel.startswith("ap.") for record in log))
             self.assertGreater(log[0].timestamp_us, 1_600_000_000_000_000)      # systemove hodiny
             self.assertEqual(connection.take_log(), [])
         self.assertEqual(BACKEND.failures, [])
@@ -263,7 +263,7 @@ class ConnectionTests(unittest.TestCase):
         for change in ({"relay": None}, {"relay": "wss://relay.example.org"}, {"random": b"\x00" * 32},
                        {"record_messages": True}, {"transport": {"verify": False}}, {"unknown": 1},
                        {"reconnect": {"first_delay_ms": 0}}):
-            with self.subTest(change=change), self.assertRaises(apssh.InvalidArgumentError):
+            with self.subTest(change=change), self.assertRaises(ap.InvalidArgumentError):
                 core.Connection({**config, **change}, keys)
 
     def test_unreachable_relay_retries_and_closes_at_once(self):
@@ -315,7 +315,7 @@ class SessionTests(unittest.TestCase):
             with pc.open_session(accepted) as caller, mac.open_session(incoming) as target:
                 caller_log = {"events": [], "data": b""}
                 target_log = {"events": [], "data": b""}
-                with self.assertRaises(apssh.InvalidArgumentError):
+                with self.assertRaises(ap.InvalidArgumentError):
                     caller.send(b"too early")
                 collect(caller, caller_log, lambda: has_event(caller_log, "session_opened"))
                 collect(target, target_log, lambda: has_event(target_log, "session_opened"))
@@ -351,7 +351,7 @@ class SessionTests(unittest.TestCase):
                 self.assertTrue(closed.clean)
                 self.assertEqual(closed.reason, "peer")
                 self.assertTrue(target.state().stopped)
-                with self.assertRaises(apssh.ApsshError):
+                with self.assertRaises(ap.ApError):
                     caller.send(b"after close")
                 messages = [record.message for record in caller.take_log()]
                 for event in ("leg_connecting", "leg_connected", "e2e_handshake_completed", "leg_closed"):
@@ -375,7 +375,7 @@ class SessionTests(unittest.TestCase):
                     failed = [event for event in log["events"] if event.event == "session_failed"][0]
                     self.assertEqual(failed.transport_reason, reason)
             # Uzel nohy od relay se overuje driv, nez se pouzije v adrese.
-            with self.assertRaises(apssh.InvalidArgumentError):
+            with self.assertRaises(ap.InvalidArgumentError):
                 pc.open_session({**base, "session_token": bytes(32), "leg_node": "../control"})
 
 

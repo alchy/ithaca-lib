@@ -3,7 +3,7 @@
 // @depends   core
 // @thread    any
 //
-// Zarizeni ma dva klice P-256 (docs/apssh/design.md, A6):
+// Zarizeni ma dva klice P-256 (docs/ap/design.md, A6):
 //   podpisovy  = identita zarizeni (id a otisk, podpisy handshaku),
 //   dohodovy   = jen k odemceni tajemstvi zamcenych pro toto zarizeni (ECDH).
 // Port je vse, co vrstvy nad nim o cipu vedi. Implementace: SoftwareDeviceKeys (klice v pameti,

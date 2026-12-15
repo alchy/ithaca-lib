@@ -1,6 +1,6 @@
-# Cil ithaca::net (STATIC, jen s ITHACA_LIB_WITH_APSSH): sokety TCP nad Winsock a BSD sokety -
+# Cil ithaca::net (STATIC, jen s ITHACA_LIB_WITH_AP): sokety TCP nad Winsock a BSD sokety -
 # spojeni podle jmena, neblokujici cteni a zapis, cekani s budikem, naslouchani, mereni cesty. Viz docs/api/net.md.
-if(ITHACA_LIB_WITH_APSSH)
+if(ITHACA_LIB_WITH_AP)
     add_library(ithaca_net STATIC
         punch.cpp
         route.cpp

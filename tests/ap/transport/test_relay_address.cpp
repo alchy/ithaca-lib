@@ -1,17 +1,17 @@
-// @component apssh_transport-tests
+// @component ap_transport-tests
 // @purpose   Test adresy relay: rozbor jmena, adresy a portu, hlavicka Host, cesta datove nohy a jmena vyctu podle katalogu logu.
-// @depends   apssh_transport
+// @depends   ap_transport
 #include <doctest.h>
 
-#include <ithaca/apssh/transport/link.h>
-#include <ithaca/apssh/transport/relay_address.h>
+#include <ithaca/ap/transport/link.h>
+#include <ithaca/ap/transport/relay_address.h>
 
 #include <ostream>
 #include <string>
 #include <string_view>
 
 using namespace ithaca;
-using namespace ithaca::apssh::transport;
+using namespace ithaca::ap::transport;
 
 TEST_CASE("relay_address: platne tvary") {
     const Result<RelayAddress> name = RelayAddress::parse("relay.example.org");

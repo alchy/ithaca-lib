@@ -1,14 +1,14 @@
-// @component apssh_c
+// @component ap_c
 // @purpose   Prevod hodnot ridiciho spojeni (udalosti, prikazy, vysledky, oznameni, konfigurace) mezi typy C++ a JSON pro C API.
-// @depends   core, apssh_control
+// @depends   core, ap_control
 // @thread    any
 //
 // Vnitrni hlavicka C API (neinstaluje se). Bajty jsou v JSON hex malymi pismeny; neznamy klic
 // ve vstupnim objektu je chyba. Zadna funkce nevyhazuje vyjimku.
 #pragma once
 
-#include <ithaca/apssh/control/control_client.h>
-#include <ithaca/apssh/control/control_server.h>
+#include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/control/control_server.h>
 #include <ithaca/core/result.h>
 
 #include <nlohmann/json.hpp>
@@ -21,7 +21,7 @@
 #include <variant>
 #include <vector>
 
-namespace ithaca::apssh::c_api {
+namespace ithaca::ap::c_api {
 
 using Json = nlohmann::json;
 
@@ -101,4 +101,4 @@ Result<control::ByeReason>     byeReasonFromName(std::string_view name);
 using SessionRequest = std::variant<control::ConnectAccepted, control::IncomingSessionReceived>;
 Result<SessionRequest>         sessionRequestFromJson(const Json& value);
 
-}  // namespace ithaca::apssh::c_api
+}  // namespace ithaca::ap::c_api

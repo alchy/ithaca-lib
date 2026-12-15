@@ -1,16 +1,16 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Ramce obalu: delka 2 B + zprava Noise, skladani ramcu z proudu bajtu a sifra smeru s mezemi a vymenou klice.
 // @depends   core
 // @thread    any
 //
-// ramec = delka (2 B, big-endian) || zprava Noise           apssh-protocol.md, kap. 6
+// ramec = delka (2 B, big-endian) || zprava Noise           ap-protocol.md, kap. 6
 // Sifrovany ramec: otevreny text 1 .. 65 519 B, pridana data prazdna, citac se neprenasi.
 // Po ramci s citacem n, pro ktery (n + 1) mod 65536 = 0, odesilatel i prijemce vymeni klic
 // smeru (REKEY); citac bezi dal. Vlakno: jedna instance patri jednomu vlaknu; mimo RT.
 #pragma once
 
-#include <ithaca/apssh/secure/noise.h>
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/secure/noise.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 
 #include <cstddef>
@@ -18,7 +18,7 @@
 #include <optional>
 #include <vector>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 // Bajty ramce na drate: delka || zprava. Chyba: InvalidArgument (zprava delsi nez 65 535 B).
 Result<std::vector<uint8_t>> encodeFrame(ByteView noise_message);
@@ -58,7 +58,7 @@ public:
     // Chyba: Format (delka mimo meze), VerificationFailed (neplatna znacka - sifru uz nepouzivat), Internal.
     Result<std::vector<uint8_t>> open(ByteView noise_message);
 
-    // Zaviraci ramec apssh obalu (apssh-protocol.md, kap. 5.5): sifrovany ramec s prazdnym
+    // Zaviraci ramec ap obalu (ap-protocol.md, kap. 5.5): sifrovany ramec s prazdnym
     // otevrenym textem - zprava Noise je jen znacka (16 B), citac jako u kazdeho jineho ramce.
     // Vraci cely ramec na drat (18 B). Chyba: InvalidArgument (sifra bez klice), Internal.
     Result<std::vector<uint8_t>> sealClosing();
@@ -72,4 +72,4 @@ private:
     NoiseCipher cipher_;
 };
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

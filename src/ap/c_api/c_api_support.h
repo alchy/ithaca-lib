@@ -1,19 +1,19 @@
-// @component apssh_c
+// @component ap_c
 // @purpose   Spolecne pomucky zdrojovych souboru C API: zaznam logu a jeho fronty, sdileny logger, prevod chyb a bufferu, cteni konfigurace automatu zarizeni.
-// @depends   core, log, apssh_secure, apssh_control, apssh_connection
+// @depends   core, log, ap_secure, ap_control, ap_connection
 // @thread    any
 //
-// Vnitrni hlavicka (neni v include/). Implementace je v apssh_c.cpp; pouziva ji i
-// apssh_c_connection.cpp (funkce nad siti).
+// Vnitrni hlavicka (neni v include/). Implementace je v ap_c.cpp; pouziva ji i
+// ap_c_connection.cpp (funkce nad siti).
 #pragma once
 
-#include <ithaca/apssh/apssh_c.h>
+#include <ithaca/ap/ap_c.h>
 
 #include "json_values.h"
 
-#include <ithaca/apssh/connection/control_connection.h>
-#include <ithaca/apssh/control/control_client.h>
-#include <ithaca/apssh/secure/random_source.h>
+#include <ithaca/ap/connection/control_connection.h>
+#include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/secure/random_source.h>
 #include <ithaca/core/result.h>
 #include <ithaca/log/log.h>
 
@@ -24,7 +24,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ithaca::apssh::c_api {
+namespace ithaca::ap::c_api {
 
 struct LogRecord {
     long long   timestamp_us = 0;
@@ -47,7 +47,7 @@ void setThreadLog(ThreadLog* log) noexcept;
 // Zaznamy jako JSON pole [{"timestamp_us","channel","level","message"}]; frontu vyprazdni.
 Json takeLogJson(std::vector<LogRecord>& records);
 
-// Zapamatuje text chyby pro apssh_last_error a vrati kod.
+// Zapamatuje text chyby pro ap_last_error a vrati kod.
 int32_t finishCall(const Status& status);
 // Spusti telo funkce C API; zadna vyjimka neprojde pres hranici.
 template <typename Body>
@@ -58,26 +58,26 @@ int32_t guardedCall(Body&& body) noexcept {
         try {
             return finishCall(makeError(ErrorCode::Internal, std::string("unexpected exception: ") + error.what()));
         } catch (...) {
-            return APSSH_INTERNAL;
+            return AP_INTERNAL;
         }
     } catch (...) {
-        return APSSH_INTERNAL;
+        return AP_INTERNAL;
     }
 }
 
-// Naplni buffer kopii dat (uvolnuje apssh_buffer_free). Chyba: InvalidArgument (NULL), Internal.
-Status giveBytes(apssh_buffer* out, crypto::ByteView bytes);
-Status giveText(apssh_buffer* out, std::string_view text);
-Status giveJson(apssh_buffer* out, const Json& value);
-void   resetBuffer(apssh_buffer* out) noexcept;
+// Naplni buffer kopii dat (uvolnuje ap_buffer_free). Chyba: InvalidArgument (NULL), Internal.
+Status giveBytes(ap_buffer* out, crypto::ByteView bytes);
+Status giveText(ap_buffer* out, std::string_view text);
+Status giveJson(ap_buffer* out, const Json& value);
+void   resetBuffer(ap_buffer* out) noexcept;
 crypto::ByteView viewOf(const uint8_t* data, size_t size) noexcept;
 
-// Konfigurace automatu zarizeni z JSON (klice jako u apssh_client_create); `random` dostane frontu
+// Konfigurace automatu zarizeni z JSON (klice jako u ap_client_create); `random` dostane frontu
 // nahody, je-li v konfiguraci. Logger = coreLogger(). reader.finish() vola volajici.
-Status readClientConfig(ObjectReader& reader, const apssh_device_keys* keys, control::ControlClient::Config& config,
+Status readClientConfig(ObjectReader& reader, const ap_device_keys* keys, control::ControlClient::Config& config,
                         std::unique_ptr<secure::QueuedRandomSource>& random);
 
-// ---- Spolecne funkcim nad siti (implementace v apssh_c_connection.cpp) ----
+// ---- Spolecne funkcim nad siti (implementace v ap_c_connection.cpp) ----
 // Volby transportu z JSON: {"test_root": hex (jen testy), "connect_timeout_ms", "open_timeout_ms"}.
 Status readTransport(const Json& value, transport::TransportOptions& options);
 // Opakovani pokusu z JSON: {"enabled","first_delay_ms","max_delay_ms"}.
@@ -85,4 +85,4 @@ Status readReconnect(const Json& value, transport::ReconnectPolicy& policy);
 const char* linkPhaseName(connection::ControlConnection::LinkPhase phase) noexcept;
 const char* sessionStateName(control::DeviceSession::State state) noexcept;
 
-}  // namespace ithaca::apssh::c_api
+}  // namespace ithaca::ap::c_api

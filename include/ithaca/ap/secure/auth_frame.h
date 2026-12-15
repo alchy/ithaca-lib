@@ -1,20 +1,20 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Overovaci ramec {signing_key, signature, protocol_versions}, jeho kontroly v zavaznem poradi a ramec stavu seznamu.
 // @depends   core, crypto
 // @thread    any
 //
-// Overovaci ramec je prvni sifrovany ramec kazdym smerem (apssh-protocol.md, kap. 5.2). Kontroly
+// Overovaci ramec je prvni sifrovany ramec kazdym smerem (ap-protocol.md, kap. 5.2). Kontroly
 // prijemce (kap. 5.3) v tomto poradi; prvni neuspech = zavrit bez odpovedi:
 //   1 platne deterministicke CBOR podle schematu, signing_key je platny bod   auth_frame_invalid
-//   2 signing_key != vlastni podpisovy klic (jen apssh obal)                  peer_is_self
-//   3 otisk signing_key = device_id protejsku z prologu (jen apssh obal)      peer_mismatch
+//   2 signing_key != vlastni podpisovy klic (jen ap obal)                  peer_is_self
+//   3 otisk signing_key = device_id protejsku z prologu (jen ap obal)      peer_mismatch
 //   4 podpis plati pro kontext obalu, roli protejsku a vlastni h              signature_invalid
 //   5 verze z prologu (1) = nejvyssi spolecna verze obou stran                version_mismatch
 // Kontrolu 6 (protejsek je v seznamu zarizeni) dela DeviceChannel po vymene stavu seznamu.
 // Vlakno: libovolne mimo RT.
 #pragma once
 
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/p256.h>
 
@@ -22,7 +22,7 @@
 #include <span>
 #include <vector>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 struct AuthFrame {
     crypto::P256PublicKey signing_key{};       // podpisovy klic odesilatele
@@ -47,7 +47,7 @@ struct AuthFrameExpectation {
     HandshakeRole                peer_role = HandshakeRole::Initiator;   // role odesilatele ramce
     HandshakeHash                handshake_hash{};                        // vlastni h
     std::span<const uint16_t>    own_protocol_versions;                   // verze, ktere umi prijemce
-    // Jen apssh obal (u obalu relay nullptr - kontroly 2 a 3 se nedelaji):
+    // Jen ap obal (u obalu relay nullptr - kontroly 2 a 3 se nedelaji):
     const crypto::P256PublicKey* own_signing_key = nullptr;
     const DeviceId*              expected_peer_device_id = nullptr;
 };
@@ -77,4 +77,4 @@ Result<std::vector<uint8_t>> encodeListStateFrame(const ListState& state);
 // Prisne dekoduje list_state_frame. Chyba: Format.
 Result<ListState> decodeListStateFrame(ByteView plaintext);
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

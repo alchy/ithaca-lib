@@ -1,12 +1,12 @@
-# `ithaca::apssh_connection` – spojení nad skutečnou sítí (komponenta `apssh_connection`)
+# `ithaca::ap_connection` – spojení nad skutečnou sítí (komponenta `ap_connection`)
 
-Cíl CMake `ithaca::apssh_connection` (statická knihovna), jmenný prostor
-`ithaca::apssh::connection`. Staví se jen s volbou `ITHACA_LIB_WITH_APSSH=ON`.
+Cíl CMake `ithaca::ap_connection` (statická knihovna), jmenný prostor
+`ithaca::ap::connection`. Staví se jen s volbou `ITHACA_LIB_WITH_AP=ON`.
 
 ## Účel
 
-Skládá transport L1 ([`apssh_transport`](apssh_transport.md)) s automaty bez I/O
-([`apssh_control`](apssh_control.md)). Aplikace dostane spojení, které se **samo** připojí na
+Skládá transport L1 ([`ap_transport`](ap_transport.md)) s automaty bez I/O
+([`ap_control`](ap_control.md)). Aplikace dostane spojení, které se **samo** připojí na
 relay, vede handshake a `hello`, drží se naživu a po výpadku se připojí znovu:
 
 | Co | K čemu |
@@ -20,10 +20,10 @@ relay); tato komponenta jim jen nosí bajty a čas.
 
 ## Závislosti
 
-- Komponenty `core`, `log`, `crypto`, `apssh_events`, `apssh_control` (a pod ním `apssh_secure`,
-  `apssh_identity`, `apssh_codec`), `apssh_transport`, `net`.
-- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_connection)`,
-  `#include <ithaca/apssh/connection/control_connection.h>`.
+- Komponenty `core`, `log`, `crypto`, `ap_events`, `ap_control` (a pod ním `ap_secure`,
+  `ap_identity`, `ap_codec`), `ap_transport`, `net`.
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_connection)`,
+  `#include <ithaca/ap/connection/control_connection.h>`.
 
 ## Vlákna a real-time
 
@@ -148,7 +148,7 @@ session.value()->send(data);                            // po události SessionO
 session.value()->close();
 ```
 
-- První zpráva nohy je přesně 32 B tokenu, dál proud apssh obalu; to dělá `DeviceSession`.
+- První zpráva nohy je přesně 32 B tokenu, dál proud ap obalu; to dělá `DeviceSession`.
 - **Zpětný tlak:** `send()` čeká, dokud v lince čeká na odeslání víc než `send_limit` (4 MiB);
   příjem ze sítě se pozastaví, když aplikace nevybrala víc než `receive_limit` (4 MiB) – pomalý
   příjemce tak zpomalí odesílatele přes TCP a paměť neroste.
@@ -161,7 +161,7 @@ session.value()->close();
 ## Log
 
 Je-li v konfiguraci automatu logger, píší spojení na kanál `apssh.transport` události katalogu
-([protocols/apssh-log-events.md](../protocols/apssh-log-events.md)): `control_connecting`,
+([protocols/ap-log-events.md](../protocols/ap-log-events.md)): `control_connecting`,
 `control_connected`, `control_connect_failed`, `control_retry_scheduled`, `control_disconnected`,
 `leg_connecting`, `leg_connected`, `leg_connect_failed`, `leg_closed` – a dál vše, co píší
 automaty. Token nohy ani klíče se nelogují.
@@ -177,14 +177,14 @@ automaty. Token nohy ani klíče se nelogují.
 
 ## Příklad
 
-Celý průběh proti živému relay je ukázka `examples/apssh-probe` (níže). Zkráceně:
+Celý průběh proti živému relay je ukázka `examples/ap-probe` (níže). Zkráceně:
 
 ```cpp
-#include <ithaca/apssh/connection/compat.h>
-#include <ithaca/apssh/connection/control_connection.h>
+#include <ithaca/ap/connection/compat.h>
+#include <ithaca/ap/connection/control_connection.h>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
+using namespace ithaca::ap;
 
 auto relay = transport::RelayAddress::parse("relay.example.org");
 auto compat = connection::fetchCompat(relay.value(), "0.1.0");
@@ -209,13 +209,13 @@ while (!done) {
 opened.value()->close();
 ```
 
-### Zkouška živého relay: `apssh-probe`
+### Zkouška živého relay: `ap-probe`
 
 ```
-apssh-probe <relay> [realm] [--client-version x.y.z] [--timeout sekundy]
+ap-probe <relay> [realm] [--client-version x.y.z] [--timeout sekundy]
 ```
 
-Program (`examples/apssh-probe`, vzniká v `<build>/examples/apssh-probe/`) udělá `compat`,
+Program (`examples/ap-probe`, vzniká v `<build>/examples/ap-probe/`) udělá `compat`,
 vygeneruje jednorázové klíče, otevře řídicí spojení **nového (neregistrovaného) zařízení**
 a počká na vyřízené `hello`; vypisuje události a log. Nic neukládá. Návratový kód 0 = `hello`
 vyřízeno. Adresa relay se zadává na řádce a do repozitáře nepatří. Je to zároveň nejkratší
@@ -225,12 +225,12 @@ ověření celého zásobníku na novém systému (sokety, TLS s úložištěm s
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_network_connections` | řídicí spojení přes skutečný WebSocket a TLS proti automatu `ControlServer` za testovacím serverem: handshake, `hello`, registrace, řádné zavření; **výpadek sítě → nové spojení s prodlevou a novým handshakem**, `bye replaced` bez dalšího pokusu; nedostupný relay (pokusy se opakují, zavření je okamžité); špatná konfigurace; **relace dvou zařízení přes datovou nohu** – 1 MiB oběma směry a řádné zavření; kódy `4001` a `4002`, vadný uzel nohy, relace sama se sebou |
-| `test_apssh_connection_state_order` | **záruka „stav dřív než událost“** bez sítě a bez čekání na čas: `ControlConnection` proti automatu `ControlServer` a dvě `SessionConnection` proti sobě nad trubkou v paměti (`createMemoryLinkPair`, `Config::opener`); protistranu vede krok po kroku vlákno testu a po každé události se čte stav (otevření linky, `hello`, konec linky, zastavení; otevření a zavření relace, konec vlákna) |
-| `test_apssh_network_websocket_link` | `fetchCompat` (odpověď, nekompatibilní verze, `429`, špatná verze) – viz [apssh_transport](apssh_transport.md#testy) |
-| `test_apssh_c_api`, `test_apssh_python` | totéž přes C API a balíček Pythonu |
+| `test_ap_network_connections` | řídicí spojení přes skutečný WebSocket a TLS proti automatu `ControlServer` za testovacím serverem: handshake, `hello`, registrace, řádné zavření; **výpadek sítě → nové spojení s prodlevou a novým handshakem**, `bye replaced` bez dalšího pokusu; nedostupný relay (pokusy se opakují, zavření je okamžité); špatná konfigurace; **relace dvou zařízení přes datovou nohu** – 1 MiB oběma směry a řádné zavření; kódy `4001` a `4002`, vadný uzel nohy, relace sama se sebou |
+| `test_ap_connection_state_order` | **záruka „stav dřív než událost“** bez sítě a bez čekání na čas: `ControlConnection` proti automatu `ControlServer` a dvě `SessionConnection` proti sobě nad trubkou v paměti (`createMemoryLinkPair`, `Config::opener`); protistranu vede krok po kroku vlákno testu a po každé události se čte stav (otevření linky, `hello`, konec linky, zastavení; otevření a zavření relace, konec vlákna) |
+| `test_ap_network_websocket_link` | `fetchCompat` (odpověď, nekompatibilní verze, `429`, špatná verze) – viz [ap_transport](ap_transport.md#testy) |
+| `test_ap_c_api`, `test_ap_python` | totéž přes C API a balíček Pythonu |
 
-Vše běží na `127.0.0.1` proti `tests/apssh/transport/tls_test_server.py`.
+Vše běží na `127.0.0.1` proti `tests/ap/transport/tls_test_server.py`.
 
 ## Hooky
 
@@ -239,7 +239,7 @@ Vše běží na `127.0.0.1` proti `tests/apssh/transport/tls_test_server.py`.
 ## Co zatím chybí
 
 - Uložení účtu a klíčů na disk a připnutí klíče služby dělá fasáda L6
-  ([`apssh_device`](apssh_device.md)), ne tato komponenta.
+  ([`ap_device`](ap_device.md)), ne tato komponenta.
 - Zjištění změny sítě (volat `reconnectNow()`), cesta přes proxy a přímá cesta (viz
-  [apssh_transport](apssh_transport.md#co-zatím-chybí)).
+  [ap_transport](ap_transport.md#co-zatím-chybí)).
 - SSH nad relací (L3).

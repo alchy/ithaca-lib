@@ -1,4 +1,4 @@
-"""Zlate vektory toku ridiciho spojeni apssh (L5).
+"""Zlate vektory toku ridiciho spojeni ap (L5).
 
 @component tools
 @purpose Nezavisle sestavi toky ridiciho spojeni (registrace, pridani zarizeni, spojeni): otevrene zpravy kazdeho spojeni a posloupnost logu zarizeni a relay.
@@ -10,9 +10,9 @@ ControlServer v pameti) musi dat presne tytez bajty a tytez zaznamy. Modul nevol
 zpravy sklada z hodnot a koderu CBOR, log z katalogu udalosti.
 """
 
-import apssh_cbor as cbor
-import apssh_formats as fmt
-import apssh_log_catalog as catalog
+import ap_cbor as cbor
+import ap_formats as fmt
+import ap_log_catalog as catalog
 
 NODE = "1"
 ADDRESS = {"pc": "198.51.100.24", "mac": "203.0.113.7", "notebook": "203.0.113.8", "phone": "203.0.113.9"}
@@ -578,7 +578,7 @@ def build(w, g):
     return {
         "description": "Toky ridiciho spojeni (L5): pro kazdy scenar zpravy kazdeho spojeni v poradi na drate "
                        "(otevreny text ramcu obalu relay) a zaznamy logu kazdeho zarizeni a relay. "
-                       "apssh-messages.md, apssh-registry.md.",
+                       "ap-messages.md, ap-registry.md.",
         "fields": {
             "world": "pevne hodnoty scenaru: cas (sekundy od epochy), klice, identifikatory a kody, ktere v toku "
                      "vydava relay, jednorazove klice obaleni a zarizeni (klice, device_info, adresa)",

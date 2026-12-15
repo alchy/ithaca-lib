@@ -1,6 +1,6 @@
 """Jadro protokolu pro relay: jedno ridici spojeni = jeden ControlServer.
 
-@component apssh-python
+@component ap-python
 @purpose Trida ControlServer (prikazy pro relay a jejich vysledky), typy Command a result() a tovarna create_relay_core nad C API.
 @depends -
 
@@ -16,7 +16,7 @@ spojenimi (ucty, seznamy, cekajici operace, meze, e-maily) a odpovida na prikazy
     write(server.take_log())                # zaznamy logu (jadro je uz zakodovalo)
 
 Zadna operace neskonci bez vysledku prikazu: dokud relay nezavola complete(), zarizeni odpoved
-nedostane. Popis prikazu a vysledku: docs/api/apssh_python.md.
+nedostane. Popis prikazu a vysledku: docs/api/ap_python.md.
 """
 from __future__ import annotations
 
@@ -62,25 +62,25 @@ def result(status: str = "ok", **fields) -> dict:
 class ControlServer(_Handle):
     """Ridici spojeni na strane relay (L2 + L4 + L5) bez site a hodin."""
 
-    _free = staticmethod(lib.apssh_server_free)
+    _free = staticmethod(lib.ap_server_free)
 
     def __init__(self, config: dict, now_ms: int):
-        out = ffi.new("apssh_server**")
-        check(lib.apssh_server_create(*json_argument(config), now_ms, out))
+        out = ffi.new("ap_server**")
+        check(lib.ap_server_create(*json_argument(config), now_ms, out))
         super().__init__(out[0])
 
     def receive(self, received: bytes, now_ms: int) -> None:
-        check(lib.apssh_server_receive(self.pointer, *data(received), now_ms))
+        check(lib.ap_server_receive(self.pointer, *data(received), now_ms))
 
     def take_output(self) -> bytes:
-        return call_bytes(lib.apssh_server_take_output, self.pointer)
+        return call_bytes(lib.ap_server_take_output, self.pointer)
 
     def tick(self, now_ms: int) -> None:
-        check(lib.apssh_server_tick(self.pointer, now_ms))
+        check(lib.ap_server_tick(self.pointer, now_ms))
 
     def next_wake_ms(self) -> int:
         out = ffi.new("uint64_t*")
-        check(lib.apssh_server_next_wake_ms(self.pointer, out))
+        check(lib.ap_server_next_wake_ms(self.pointer, out))
         return int(out[0])
 
     def transport_closed(self, reason: str = "network", now_ms: int | None = None) -> None:
@@ -89,22 +89,22 @@ class ControlServer(_Handle):
         `now_ms` (nepovinny, i u notify / offer_notification / close) da zaznamum logu cas tohoto
         volani; bez nej nesou cas posledniho volani, ktere cas predalo."""
         if now_ms is None:
-            check(lib.apssh_server_transport_closed(self.pointer, text(reason)))
+            check(lib.ap_server_transport_closed(self.pointer, text(reason)))
         else:
-            check(lib.apssh_server_transport_closed_at(self.pointer, text(reason), now_ms))
+            check(lib.ap_server_transport_closed_at(self.pointer, text(reason), now_ms))
 
     def take_commands(self) -> list:
-        return [Command(command) for command in call_json(lib.apssh_server_take_commands, self.pointer)]
+        return [Command(command) for command in call_json(lib.ap_server_take_commands, self.pointer)]
 
     def complete(self, command_id: int, command_result: dict, now_ms: int) -> None:
-        check(lib.apssh_server_complete(self.pointer, command_id, *json_argument(command_result), now_ms))
+        check(lib.ap_server_complete(self.pointer, command_id, *json_argument(command_result), now_ms))
 
     def notify(self, notification: dict, now_ms: int | None = None) -> None:
         """Oznameni zarizeni (`type` + pole zpravy podle CDDL); jde jen po dokoncenem hello."""
         if now_ms is None:
-            check(lib.apssh_server_notify(self.pointer, *json_argument(notification)))
+            check(lib.ap_server_notify(self.pointer, *json_argument(notification)))
         else:
-            check(lib.apssh_server_notify_at(self.pointer, *json_argument(notification), now_ms))
+            check(lib.ap_server_notify_at(self.pointer, *json_argument(notification), now_ms))
 
     def offer_notification(self, notification: dict, now_ms: int | None = None) -> bool:
         """Jako notify(), ale oznameni, ktere se pro stav spojeni nehodi (zavreno, pred hello,
@@ -112,27 +112,27 @@ class ControlServer(_Handle):
         Vyjimka jen pro vadne oznameni."""
         out = ffi.new("int32_t*")
         if now_ms is None:
-            check(lib.apssh_server_offer_notification(self.pointer, *json_argument(notification), out))
+            check(lib.ap_server_offer_notification(self.pointer, *json_argument(notification), out))
         else:
-            check(lib.apssh_server_offer_notification_at(self.pointer, *json_argument(notification), now_ms, out))
+            check(lib.ap_server_offer_notification_at(self.pointer, *json_argument(notification), now_ms, out))
         return bool(out[0])
 
     def close(self, reason: str = "shutdown", now_ms: int | None = None) -> None:
         """Posle `bye` a ukonci spojeni. reason: "shutdown" | "replaced" | "revoked"."""
         if now_ms is None:
-            check(lib.apssh_server_close(self.pointer, text(reason)))
+            check(lib.ap_server_close(self.pointer, text(reason)))
         else:
-            check(lib.apssh_server_close_at(self.pointer, text(reason), now_ms))
+            check(lib.ap_server_close_at(self.pointer, text(reason), now_ms))
 
     def take_log(self) -> list:
         """Zaznamy logu relay a auditu; `timestamp_us` je cas predany volanim (now_ms * 1000)."""
-        return call_json(lib.apssh_server_take_log, self.pointer)
+        return call_json(lib.ap_server_take_log, self.pointer)
 
     def take_wire_messages(self) -> list:
-        return call_json(lib.apssh_server_take_wire_messages, self.pointer)
+        return call_json(lib.ap_server_take_wire_messages, self.pointer)
 
     def state(self) -> Record:
-        return call_json(lib.apssh_server_state, self.pointer)
+        return call_json(lib.ap_server_state, self.pointer)
 
 
 class RelayCore:

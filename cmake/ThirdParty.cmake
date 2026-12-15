@@ -16,7 +16,7 @@
 #   ithaca::3p_glad       STATIC     zavadec OpenGL 3.3 core                      [WITH_GUI]
 #   SDL3::SDL3-static     STATIC     SDL3 (vlastni CMakeLists v 3rd-party/sdl3)   [WITH_GUI]
 #   ithaca::3p_imgui      STATIC     Dear ImGui + backendy sdl3 a opengl3         [WITH_GUI]
-#   ithaca::3p_mbedtls    STATIC     mbedTLS 3.6 (PSA Crypto, bez TLS)            [WITH_APSSH]
+#   ithaca::3p_mbedtls    STATIC     mbedTLS 3.6 (PSA Crypto, bez TLS)            [WITH_AP]
 #
 # Varovani z ciziho kodu: hlavicky se pridavaji jako SYSTEM (prekladac v nich nevaruje ani
 # pri prekladu naseho kodu) a prekladane cizi cile maji varovani vypnuta (-w, MSVC /w).
@@ -171,11 +171,11 @@ if(ITHACA_LIB_WITH_GUI)
     endif()
 endif()
 
-# --- mbedTLS (kryptografie protokolu apssh) --------------------------------------------------
+# --- mbedTLS (kryptografie protokolu ap) --------------------------------------------------
 # Jedna staticka knihovna ze vsech souboru library/*.c; co se preklada, urcuje konfiguracni
 # soubor src/crypto/mbedtls/ithaca_mbedtls_config.h (soubory vypnutych modulu jsou prazdne).
 # Vlastni CMakeLists mbedTLS se nepouziva (neni zkopirovan) - cil je definovany tady.
-if(ITHACA_LIB_WITH_APSSH)
+if(ITHACA_LIB_WITH_AP)
     ithaca_3p_require(mbedtls/library/psa_crypto.c)
     set(_mbedtls_dir "${ITHACA_LIB_3RD_PARTY_DIR}/mbedtls")
     file(GLOB _mbedtls_sources CONFIGURE_DEPENDS "${_mbedtls_dir}/library/*.c")

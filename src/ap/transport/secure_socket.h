@@ -1,4 +1,4 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Soket TCP s klientem TLS: otevreni s casovou mezi a rozlisenim duvodu selhani, neblokujici cteni a zapis, pomocne blokujici operace.
 // @depends   net, crypto
 // @thread    any
@@ -6,9 +6,9 @@
 // Vnitrni hlavicka transportu (neni v include/). Spolecny zaklad klienta HTTP i WebSocketu.
 #pragma once
 
-#include <ithaca/apssh/transport/link.h>
-#include <ithaca/apssh/transport/relay_address.h>
-#include <ithaca/apssh/transport/transport_options.h>
+#include <ithaca/ap/transport/link.h>
+#include <ithaca/ap/transport/relay_address.h>
+#include <ithaca/ap/transport/transport_options.h>
 #include <ithaca/crypto/tls.h>
 #include <ithaca/net/socket.h>
 
@@ -17,7 +17,7 @@
 #include <span>
 #include <string>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 using SteadyClock = std::chrono::steady_clock;
 
@@ -69,4 +69,4 @@ private:
     std::string                        proxy_;
 };
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

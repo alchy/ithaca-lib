@@ -1,16 +1,16 @@
-// @component apssh_events-tests
-// @purpose   Prekladany priklad ze stranky docs/api/apssh_events.md: zapis udalosti katalogu do loggeru a cteni odberatelem.
-// @depends   apssh_events, log
+// @component ap_events-tests
+// @purpose   Prekladany priklad ze stranky docs/api/ap_events.md: zapis udalosti katalogu do loggeru a cteni odberatelem.
+// @depends   ap_events, log
 #include <doctest.h>
 
-#include <ithaca/apssh/events/event.h>
+#include <ithaca/ap/events/event.h>
 #include <ithaca/log/log.h>
 
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-namespace events = ithaca::apssh::events;
+namespace events = ithaca::ap::events;
 
 TEST_CASE("priklad: udalost katalogu v logu") {
     log::Logger logger;

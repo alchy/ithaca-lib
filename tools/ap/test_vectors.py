@@ -1,7 +1,7 @@
-"""Test zlatych vektoru apssh.
+"""Test zlatych vektoru ap.
 
 @component tools/tests
-@purpose Overi, ze generator dava presne ulozene vektory apssh a ze priklady zprav projdou schematem CDDL.
+@purpose Overi, ze generator dava presne ulozene vektory ap a ze priklady zprav projdou schematem CDDL.
 @depends -
 """
 
@@ -16,8 +16,8 @@ REQUIRED = ("cryptography", "cbor2", "pycddl")
 
 
 @unittest.skipUnless(all(importlib.util.find_spec(name) for name in REQUIRED),
-                     "chybi balicky z tools/apssh/requirements.txt")
-class ApsshVectorsTest(unittest.TestCase):
+                     "chybi balicky z tools/ap/requirements.txt")
+class ApVectorsTest(unittest.TestCase):
     def test_generator_matches_stored_vectors(self):
         # Vola generate.py --check: vlastni testy generatoru, ulozene soubory, CDDL a katalog logu.
         result = subprocess.run([sys.executable, str(HERE / "generate.py"), "--check"],

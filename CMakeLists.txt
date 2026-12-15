@@ -54,14 +54,14 @@ add_subdirectory(src/gui)
 add_subdirectory(src/view3d)
 add_subdirectory(src/net)
 add_subdirectory(src/crypto)
-add_subdirectory(src/apssh)
+add_subdirectory(src/ap)
 
 # --- Nastroje prikazove radky a ukazky --------------------------------------------------------
 add_subdirectory(examples/ithaca-artifact)
 add_subdirectory(examples/hello-steps)
 add_subdirectory(examples/hello-gui)
 add_subdirectory(examples/hello-3d)
-add_subdirectory(examples/apssh-probe)
+add_subdirectory(examples/ap-probe)
 
 # --- Testy -----------------------------------------------------------------------------------
 # Spolecny main() pro doctest je k dispozici vzdy (stavi se jen na vyzadani), aby funkci
@@ -73,5 +73,5 @@ if(ITHACA_LIB_BUILD_TESTS)
 endif()
 
 message(STATUS "ithaca-lib ${PROJECT_VERSION}: GUI=${ITHACA_LIB_WITH_GUI} AUDIO=${ITHACA_LIB_WITH_AUDIO} "
-               "MIDI=${ITHACA_LIB_WITH_MIDI} VIEW3D=${ITHACA_LIB_WITH_VIEW3D} APSSH=${ITHACA_LIB_WITH_APSSH} "
+               "MIDI=${ITHACA_LIB_WITH_MIDI} VIEW3D=${ITHACA_LIB_WITH_VIEW3D} AP=${ITHACA_LIB_WITH_AP} "
                "TESTS=${ITHACA_LIB_BUILD_TESTS}")

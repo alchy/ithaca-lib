@@ -1,10 +1,10 @@
-# apssh – seznam zařízení a uživatelský klíč (vrstva L4), verze 1
+# ap – seznam zařízení a uživatelský klíč (vrstva L4), verze 1
 
 Závazný formát **seznamu zařízení** podepsaného uživatelským klíčem, pravidla jeho přijetí
-a tvar uloženého uživatelského klíče. Návrh a důvody: [`../apssh/design.md`](../apssh/design.md), A6.
-Společná pravidla (klíče, podpisy, CBOR): [`apssh-protocol.md`](apssh-protocol.md), kap. 1.
-Schéma: `device_list`, `device_entry` a `signed_device_list` v [`apssh-messages.cddl`](apssh-messages.cddl).
-Vektory: `tests/fixtures/apssh/device-list.json`, `secret-wrap.json`.
+a tvar uloženého uživatelského klíče. Návrh a důvody: [`../ap/design.md`](../ap/design.md), A6.
+Společná pravidla (klíče, podpisy, CBOR): [`ap-protocol.md`](ap-protocol.md), kap. 1.
+Schéma: `device_list`, `device_entry` a `signed_device_list` v [`ap-messages.cddl`](ap-messages.cddl).
+Vektory: `tests/fixtures/ap/device-list.json`, `secret-wrap.json`.
 
 Seznam je jediné, co říká, která zařízení patří k účtu. Relay ho jen přenáší a ukládá; důvěru
 nese podpis uživatelským klíčem, který relay nemá.
@@ -51,7 +51,7 @@ signed_device_list = CBOR pole [list_bytes, signature]                  2 prvky:
 ```
 
 - Podpis je deterministický: dva podpisy téže verze jsou bajtově shodné.
-- `signed_device_list` je tvar, ve kterém seznam cestuje ve zprávách (`device_list`), v apssh
+- `signed_device_list` je tvar, ve kterém seznam cestuje ve zprávách (`device_list`), v ap
   obalu a ve kterém je uložený v **`apssh.device_list.cbor`** (soubor = přesně tyto bajty).
 - Podpis se ověřuje nad přijatými `list_bytes`.
 
@@ -98,8 +98,8 @@ který příjemce drží (nebo žádný). Kroky v tomto pořadí; první, který
 - Stejná pravidla používá **relay** (uživatelský klíč zná z `account_init`): převezme jen
   `accepted`, zařízením posílá to, co drží. Jeho rozhodnutí důvěru nenese – každé zařízení
   pravidla použije samo.
-- Zařízení si `(version, list_hash)` vymění i přímo v apssh obalu
-  ([protocol](apssh-protocol.md), kap. 5.4).
+- Zařízení si `(version, list_hash)` vymění i přímo v ap obalu
+  ([protocol](ap-protocol.md), kap. 5.4).
 
 Vektory pro každý výsledek včetně negativních: `device-list.json`, pole `cases`.
 
@@ -129,7 +129,7 @@ Podepisuje počítač účtu, který drží uživatelský klíč:
   Je uložený v `apssh.device.json` jako `user_public_key` (130 hex znaků). Od relay se nikdy
   nepřebírá bez párovacího kódu.
 - **`apssh.user_key.wrapped`** = soukromý uživatelský klíč obalený pro dohodový klíč čipu tohoto
-  zařízení: výstup obalení tajemství ([protocol](apssh-protocol.md), kap. 8) s účelem `user-key`,
+  zařízení: výstup obalení tajemství ([protocol](ap-protocol.md), kap. 8) s účelem `user-key`,
   `user_id` účtu a `device_id` tohoto zařízení; soubor = přesně těchto 113 B.
 - **Doručení novému počítači** (`wrapped_user_key` v `device_add_approve` / `device_add_result`):
   stejný tvar, obalený pro dohodový klíč nového zařízení. Nové zařízení:

@@ -1,11 +1,11 @@
-// @component apssh_events-tests
+// @component ap_events-tests
 // @purpose   Test koderu udalosti: vsech 93 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby.
-// @depends   apssh_events
+// @depends   ap_events
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/events/event.h>
+#include <ithaca/ap/events/event.h>
 
 #include <nlohmann/json.hpp>
 
@@ -13,7 +13,7 @@
 #include <vector>
 
 using namespace ithaca;
-namespace events = ithaca::apssh::events;
+namespace events = ithaca::ap::events;
 using events::EventId;
 using events::Field;
 
@@ -49,7 +49,7 @@ std::vector<Field> fieldsFromGolden(const events::EventInfo& info, const std::st
             case events::FieldType::Id16:
             case events::FieldType::Id32:
             case events::FieldType::Fingerprint:
-                fields.push_back(Field::bytes(apssh_test::hexBytes(item.value().get<std::string>())));
+                fields.push_back(Field::bytes(ap_test::hexBytes(item.value().get<std::string>())));
                 break;
         }
     }
@@ -81,12 +81,12 @@ const std::vector<uint8_t> kId32(32, 0xCD);
 }  // namespace
 
 TEST_CASE("zlate zpravy: kazda z 93 udalosti katalogu da bajtove shodnou zpravu, kanal a uroven") {
-    const io::Json fixture = apssh_test::loadFixture("log-events.json");
+    const io::Json fixture = ap_test::loadFixture("log-events.json");
     const io::Json& examples = fixture.at("examples");
     REQUIRE(examples.size() == events::kEventCount);
     REQUIRE(examples.size() == 93);
 
-    apssh_test::EventLog log;
+    ap_test::EventLog log;
     for (size_t index = 0; index < examples.size(); ++index) {
         const io::Json& example = examples.at(index);
         const std::string golden = example.at("message").get<std::string>();
@@ -110,7 +110,7 @@ TEST_CASE("zlate zpravy: kazda z 93 udalosti katalogu da bajtove shodnou zpravu,
 }
 
 TEST_CASE("zlate zpravy: radek relay se slozi ze zaznamu loggeru bez noveho kodovani") {
-    const io::Json fixture = apssh_test::loadFixture("log-events.json");
+    const io::Json fixture = ap_test::loadFixture("log-events.json");
     int checked = 0;
     for (const io::Json& example : fixture.at("examples")) {
         if (!example.contains("relay_line")) continue;
@@ -132,7 +132,7 @@ TEST_CASE("zlate zpravy: radek relay se slozi ze zaznamu loggeru bez noveho kodo
 }
 
 TEST_CASE("pravidla serializace: priklady encoding_examples z log-events.json") {
-    const io::Json fixture = apssh_test::loadFixture("log-events.json");
+    const io::Json fixture = ap_test::loadFixture("log-events.json");
     int texts = 0;
     for (const io::Json& example : fixture.at("encoding_examples")) {
         CAPTURE(example.at("description").get<std::string>());
@@ -215,7 +215,7 @@ TEST_CASE("chyby koderu: pocet poli, typ, vycet, delka id, neplatne UTF-8, udalo
     CHECK(encodeError(static_cast<EventId>(events::kEventCount), {}) == ErrorCode::InvalidArgument);
 
     // Pri chybe se do loggeru nic nezapise.
-    apssh_test::EventLog log;
+    ap_test::EventLog log;
     CHECK(events::writeEvent(log.logger, EventId::LegClosed, {Field::bytes(kId16), Field::text("because")}).code ==
           ErrorCode::InvalidArgument);
     CHECK(log.events.empty());
@@ -225,7 +225,7 @@ TEST_CASE("nejdelsi zprava katalogu projde loggerem cela (delsi nez 255 B)") {
     // Auditni udalost s poli na mezich: texty po 64 znacich o 4 bajtech.
     std::string wide;
     for (int i = 0; i < 64; ++i) wide += "\xF0\x9F\x98\x80";
-    apssh_test::EventLog log;
+    ap_test::EventLog log;
     REQUIRE(events::writeEvent(log.logger, EventId::Connect,
                                {Field::text(wide), Field::text(wide), Field::bytes(kId32), Field::text(wide), Field::text(wide),
                                 Field::text("ok"), Field::text("registered"), Field::text(wide), Field::text(wide)})
@@ -239,7 +239,7 @@ TEST_CASE("nejdelsi zprava katalogu projde loggerem cela (delsi nez 255 B)") {
 }
 
 TEST_CASE("emailHint: prvni znak, tri hvezdicky a domena malymi pismeny") {
-    const io::Json fixture = apssh_test::loadFixture("log-events.json");
+    const io::Json fixture = ap_test::loadFixture("log-events.json");
     for (const io::Json& example : fixture.at("email_hint")) {
         CHECK(events::emailHint(example.at("email").get<std::string>()) == example.at("email_hint").get<std::string>());
     }

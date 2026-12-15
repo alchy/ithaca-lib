@@ -1,4 +1,4 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Negotiate / NTLM pres SSPI s uctem prihlaseneho uzivatele Windows; bez delegovani.
 // @depends   core
 // @thread    any
@@ -18,7 +18,7 @@
 #  include <security.h>
 #endif
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 #if defined(_WIN32)
 namespace {
@@ -84,4 +84,4 @@ std::unique_ptr<ProxyAuth> createSystemProxyAuth(const std::string&, const std::
 
 #endif
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

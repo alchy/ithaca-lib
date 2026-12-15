@@ -1,13 +1,13 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Rozbor adresy relay, hlavicka Host, cesta datove nohy a jmena vyctu transportu.
 // @depends   -
 // @thread    any
-#include <ithaca/apssh/transport/link.h>
-#include <ithaca/apssh/transport/relay_address.h>
+#include <ithaca/ap/transport/link.h>
+#include <ithaca/ap/transport/relay_address.h>
 
 #include <algorithm>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 namespace {
 
@@ -123,4 +123,4 @@ Result<std::string> legPath(std::string_view leg_node) {
     return "/apssh/v1/leg/" + std::string(leg_node);
 }
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

@@ -1,10 +1,10 @@
-"""Testovaci relay v pameti pro testy balicku apssh.
+"""Testovaci relay v pameti pro testy balicku ap.
 
-@component apssh-python-tests
+@component ap-python-tests
 @purpose Male uloziste relay a propojeni ControlClient s ControlServer v pameti pres API Pythonu; zaznam toku ve tvaru control-flows.json.
-@depends apssh-python
+@depends ap-python
 
-Stejna role jako tests/apssh/control/control_test_relay.h v C++: relay tu drzi jen stav sdileny
+Stejna role jako tests/ap/control/control_test_relay.h v C++: relay tu drzi jen stav sdileny
 mezi spojenimi (ucty, registrace, zadosti o pridani) a odpovida na prikazy jadra. Hodnoty, ktere
 by skutecny relay losoval, bere ze sveta vektoru (control-flows.json, klic `world`).
 """
@@ -14,10 +14,10 @@ import json
 import os
 from pathlib import Path
 
-import apssh.core as core
-import apssh.server as server
+import ithaca.ap.core as core
+import ithaca.ap.server as server
 
-FIXTURE_DIR = Path(os.environ.get("ITHACA_LIB_ROOT", Path(__file__).resolve().parents[3])) / "tests" / "fixtures" / "apssh"
+FIXTURE_DIR = Path(os.environ.get("ITHACA_LIB_ROOT", Path(__file__).resolve().parents[3])) / "tests" / "fixtures" / "ap"
 
 
 def load_fixture(name: str):
@@ -127,7 +127,7 @@ class TestRelay:
                 if to_relay and not relay_side.state().closed:
                     try:
                         relay_side.receive(to_relay, self.now_ms)
-                    except core._native.ApsshError:
+                    except core._native.ApError:
                         pass   # chybu vstupu automat sam zapsal do logu a spojeni zavrel
                     progress = True
                 self.collect(connection)
@@ -138,7 +138,7 @@ class TestRelay:
                 if to_device and client.state().state != "closed":
                     try:
                         client.receive(to_device, self.now_ms)
-                    except core._native.ApsshError:
+                    except core._native.ApError:
                         pass
                     progress = True
                 self.collect(connection)

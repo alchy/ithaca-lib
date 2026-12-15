@@ -1,4 +1,4 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Maly klient HTTP/1.1 pres TLS: jedno GET na relay s casovou mezi a mezi velikosti tela (verejne API relay, napr. compat).
 // @depends   core
 // @thread    any
@@ -9,16 +9,16 @@
 // Blokuje nejdele TransportOptions::open_timeout_ms (+ preklad jmena). NENI RT-SAFE.
 #pragma once
 
-#include <ithaca/apssh/transport/link.h>
-#include <ithaca/apssh/transport/relay_address.h>
-#include <ithaca/apssh/transport/transport_options.h>
-#include <ithaca/apssh/transport/websocket_codec.h>
+#include <ithaca/ap/transport/link.h>
+#include <ithaca/ap/transport/relay_address.h>
+#include <ithaca/ap/transport/transport_options.h>
+#include <ithaca/ap/transport/websocket_codec.h>
 #include <ithaca/core/result.h>
 
 #include <string>
 #include <string_view>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 struct HttpResponse {
     HttpHead    head;   // stav a hlavicky
@@ -32,4 +32,4 @@ struct HttpResponse {
 Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, const TransportOptions& options,
                              ConnectFailure* failure = nullptr);
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

@@ -1,20 +1,20 @@
-// @component apssh_control-tests
+// @component ap_control-tests
 // @purpose   Test kodeku ridicich zprav: kazdy priklad z messages.json se dekoduje a zakoduje zpet na stejne bajty; vadne priklady a meze se odmitnou.
-// @depends   apssh_control
+// @depends   ap_control
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/control/messages.h>
+#include <ithaca/ap/control/messages.h>
 
 #include <map>
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::control;
-using apssh_test::hexBytes;
-using apssh_test::toHex;
+using namespace ithaca::ap::control;
+using ap_test::hexBytes;
+using ap_test::toHex;
 
 namespace {
 
@@ -38,8 +38,8 @@ MessageType requestOfResult(const std::string& rule) {
 
 }  // namespace
 
-TEST_CASE("apssh_control messages: every example decodes and encodes back to the same bytes") {
-    const io::Json fixture = apssh_test::loadFixture("messages.json");
+TEST_CASE("ap_control messages: every example decodes and encodes back to the same bytes") {
+    const io::Json fixture = ap_test::loadFixture("messages.json");
     size_t requests = 0, results = 0, errors = 0, notifications = 0;
     for (const io::Json& example : fixture.at("messages")) {
         const std::string name = example.at("name").get<std::string>();
@@ -83,8 +83,8 @@ TEST_CASE("apssh_control messages: every example decodes and encodes back to the
     CHECK(errors == 3);
 }
 
-TEST_CASE("apssh_control messages: examples outside the schema are refused") {
-    const io::Json fixture = apssh_test::loadFixture("messages.json");
+TEST_CASE("ap_control messages: examples outside the schema are refused") {
+    const io::Json fixture = ap_test::loadFixture("messages.json");
     REQUIRE(fixture.at("invalid").size() == 14);
     for (const io::Json& example : fixture.at("invalid")) {
         CAPTURE(example.at("description").get<std::string>());
@@ -93,8 +93,8 @@ TEST_CASE("apssh_control messages: examples outside the schema are refused") {
     }
 }
 
-TEST_CASE("apssh_control messages: failures keep what is needed for the reply") {
-    const io::Json fixture = apssh_test::loadFixture("messages.json");
+TEST_CASE("ap_control messages: failures keep what is needed for the reply") {
+    const io::Json fixture = ap_test::loadFixture("messages.json");
     const auto invalid = [&](const char* description) {
         for (const io::Json& example : fixture.at("invalid")) {
             if (example.at("description").get<std::string>() == description) return decodeMessage(hexBytes(example.at("cbor")));
@@ -130,7 +130,7 @@ TEST_CASE("apssh_control messages: failures keep what is needed for the reply") 
     }
 }
 
-TEST_CASE("apssh_control messages: the encoder refuses values outside the schema") {
+TEST_CASE("ap_control messages: the encoder refuses values outside the schema") {
     Request request;
     request.request_id = 1;
     SUBCASE("e-mail with a capital letter") {
@@ -165,7 +165,7 @@ TEST_CASE("apssh_control messages: the encoder refuses values outside the schema
     }
     SUBCASE("text checks") {
         CHECK(validRealm("apssh"));
-        CHECK_FALSE(validRealm("Apssh"));
+        CHECK_FALSE(validRealm("Ap"));
         CHECK_FALSE(validRealm(""));
         CHECK(validEmail("tomas@firma.cz"));
         CHECK_FALSE(validEmail("tomas"));
@@ -184,7 +184,7 @@ TEST_CASE("apssh_control messages: the encoder refuses values outside the schema
     }
 }
 
-TEST_CASE("apssh_control messages: names of enumerations") {
+TEST_CASE("ap_control messages: names of enumerations") {
     CHECK(std::string(messageTypeName(MessageType::DeviceAddApprove)) == "device_add_approve");
     CHECK(messageTypeFromName("incoming_session") == MessageType::IncomingSession);
     CHECK_FALSE(messageTypeFromName("hallo").has_value());

@@ -1,10 +1,10 @@
-// @component apssh_transport-tests
+// @component ap_transport-tests
 // @purpose   Test trubky v pameti a vlakna spojeni LinkRunner bez site: prenos zprav, konec linky, ulohy z jineho vlakna, casovac, opakovani pokusu s rostouci prodlevou, zastaveni.
-// @depends   apssh_transport
+// @depends   ap_transport
 #include <doctest.h>
 
-#include <ithaca/apssh/transport/link_runner.h>
-#include <ithaca/apssh/transport/memory_link.h>
+#include <ithaca/ap/transport/link_runner.h>
+#include <ithaca/ap/transport/memory_link.h>
 
 #include <atomic>
 #include <chrono>
@@ -17,7 +17,7 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::transport;
+using namespace ithaca::ap::transport;
 
 namespace {
 

@@ -1,4 +1,4 @@
-; apssh – schema ridicich zprav, verze 1 (CDDL, RFC 8610). Zavazne; prehled je v apssh-messages.md.
+; ap – schema ridicich zprav, verze 1 (CDDL, RFC 8610). Zavazne; prehled je v ap-messages.md.
 ;
 ; Vsechny zpravy jsou deterministicke CBOR (RFC 8949, 4.2.1). Prijemce dekoduje prisne:
 ; Klice map jsou vzdy text (v uvozovkach). Neznamy klic, opakovany klic, nekanonicky tvar nebo hodnota mimo toto schema = chyba `invalid`.
@@ -48,7 +48,7 @@ pairing_id = bstr .size 16                ; nahodne, 128 bitu
 session_id = bstr .size 16                ; nahodne
 session_token = bstr .size 32             ; nahodne, 256 bitu, jednorazove, plati 30 s
 leg_node = tstr .regexp "[a-z0-9]{1,16}"  ; uzel v ceste /apssh/v1/leg/<leg_node>
-wrapped_secret = bstr .size (82..4096)    ; apssh-protocol.md, Obaleni tajemstvi
+wrapped_secret = bstr .size (82..4096)    ; ap-protocol.md, Obaleni tajemstvi
 wrapped_user_key = bstr .size 113         ; obaleny skalar P-256 (32 B), ucel "user-key"
 
 device_info = {
@@ -61,7 +61,7 @@ device_info = {
 }
 
 ; ---------------------------------------------------------------------------------------------
-; Seznam zarizeni (apssh-registry.md)
+; Seznam zarizeni (ap-registry.md)
 ; ---------------------------------------------------------------------------------------------
 
 signed_device_list = ["list_bytes": bstr .cbor device_list, "signature": ecdsa_signature]
@@ -86,7 +86,7 @@ device_entry = {
 }
 
 ; ---------------------------------------------------------------------------------------------
-; Ramce vrstvy L2 (apssh-protocol.md)
+; Ramce vrstvy L2 (ap-protocol.md)
 ; ---------------------------------------------------------------------------------------------
 
 auth_frame = {

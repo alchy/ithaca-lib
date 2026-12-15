@@ -1,6 +1,6 @@
-// @component apssh_device
+// @component ap_device
 // @purpose   Fasada L6: Device - jedno zarizeni nad profilem na disku, ridicim spojenim a relacemi; registrace, pridani zarizeni, seznam zarizeni, spojeni a prichozi relace, udalosti frontou, vse se samo uklada do profilu.
-// @depends   core, log, apssh_secure, apssh_control, apssh_transport, apssh_connection, apssh_profile
+// @depends   core, log, ap_secure, ap_control, ap_transport, ap_connection, ap_profile
 // @thread    any
 //
 // Jedina trida, kterou potrebuje aplikace (prikazova radka, okno, sluzba na pozadi):
@@ -11,7 +11,7 @@
 //   device.value()->registerAccount("tomas@firma.cz");              // -> udalost RegistrationStarted (kod k porovnani)
 //   for (auto& event : device.value()->waitEvents(1000)) ...        // RegistrationEmailConfirmed -> zeptat se na kod
 //   device.value()->completeRegistration("123456");                 // -> RegistrationCompleted (ucet je v profilu)
-//   auto session = device.value()->connectTo(peer_id, "apsshtest", 30000);   // relace mezi zarizenimi
+//   auto session = device.value()->connectTo(peer_id, "aptest", 30000);   // relace mezi zarizenimi
 //   session.value()->send(data);  session.value()->receive(1000);  session.value()->close();
 //
 // Co fasada dela sama: pri connect() se zepta relay na `compat` a klic sluzby pripne do profilu
@@ -31,12 +31,12 @@
 // prikazy, fronta udalosti); IPC samo zatim neni.
 #pragma once
 
-#include <ithaca/apssh/connection/control_connection.h>
-#include <ithaca/apssh/connection/session_connection.h>
-#include <ithaca/apssh/control/control_client.h>
-#include <ithaca/apssh/profile/profile.h>
-#include <ithaca/apssh/secure/types.h>
-#include <ithaca/apssh/transport/transport_options.h>
+#include <ithaca/ap/connection/control_connection.h>
+#include <ithaca/ap/connection/session_connection.h>
+#include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/profile/profile.h>
+#include <ithaca/ap/secure/types.h>
+#include <ithaca/ap/transport/transport_options.h>
 #include <ithaca/core/result.h>
 #include <ithaca/log/log.h>
 
@@ -49,7 +49,7 @@
 #include <variant>
 #include <vector>
 
-namespace ithaca::apssh::device {
+namespace ithaca::ap::device {
 
 // ---- Udalosti fasady ---------------------------------------------------------------------------------
 
@@ -306,7 +306,7 @@ public:
         transport::ReconnectPolicy  reconnect{true, 1000, 30000, 0.2};
         // Vola se na kazdem vlaknu spojeni a na vlaknu sluzby pri startu (true) a konci (false).
         std::function<void(bool)>   thread_hook;
-        // Aplikace, jejichz prichozi relace prijme zarizeni s roli `client` (vychozi zadne: apssh na
+        // Aplikace, jejichz prichozi relace prijme zarizeni s roli `client` (vychozi zadne: ap na
         // klientovi nic neprijima). Kdyz neni prazdne, fasada pridava pomocnika prime cesty "direct",
         // aby relace tech aplikaci mohly jit primo. Relay ma vlastni seznam (relay/: CLIENT_APPLICATIONS).
         std::vector<std::string>    client_role_applications;
@@ -378,7 +378,7 @@ public:
     Status forgetServiceKey();
 
     // ---- Relace ----
-    // Spoji se se zarizenim uctu: `connect` na relay, datova noha, apssh obal. Ceka nejdele
+    // Spoji se se zarizenim uctu: `connect` na relay, datova noha, ap obal. Ceka nejdele
     // `timeout_ms` na token nohy od relay; overeni protejsku pak hlida Session::waitOpen().
     // Chyba: Io (spojeni neni otevrene nebo spadlo), InvalidArgument (cil neni v seznamu, je to toto
     // zarizeni, jmeno aplikace), NotFound (cil je offline), Busy (relay omezuje nebo je nedostupny,
@@ -402,4 +402,4 @@ private:
     std::shared_ptr<DeviceCore> core_;
 };
 
-}  // namespace ithaca::apssh::device
+}  // namespace ithaca::ap::device

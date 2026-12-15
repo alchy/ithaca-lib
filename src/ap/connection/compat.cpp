@@ -1,10 +1,10 @@
-// @component apssh_connection
+// @component ap_connection
 // @purpose   Implementace dotazu compat: GET pres transport, kontrola stavu a rozbor odpovedi JSON.
-// @depends   apssh_transport
+// @depends   ap_transport
 // @thread    any
-#include <ithaca/apssh/connection/compat.h>
+#include <ithaca/ap/connection/compat.h>
 
-#include <ithaca/apssh/transport/http_client.h>
+#include <ithaca/ap/transport/http_client.h>
 
 #include <nlohmann/json.hpp>
 
@@ -13,7 +13,7 @@
 #include <optional>
 #include <vector>
 
-namespace ithaca::apssh::connection {
+namespace ithaca::ap::connection {
 
 namespace {
 
@@ -104,4 +104,4 @@ Result<Compat> fetchCompat(const transport::RelayAddress& relay, std::string_vie
     return compat;
 }
 
-}  // namespace ithaca::apssh::connection
+}  // namespace ithaca::ap::connection

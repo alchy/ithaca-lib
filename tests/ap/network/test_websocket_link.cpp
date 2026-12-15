@@ -1,13 +1,13 @@
-// @component apssh_connection-tests
+// @component ap_connection-tests
 // @purpose   Sitovy test klienta WebSocketu pres TLS proti testovacimu serveru na 127.0.0.1: prenos, fragmenty, ping/pong, kody zavreni, overeni certifikatu, casove meze, odpovedi HTTP, klient HTTP a compat.
-// @depends   net, apssh_transport, apssh_connection
+// @depends   net, ap_transport, ap_connection
 #include <doctest.h>
 
 #include "network_test_util.h"
 
-#include <ithaca/apssh/connection/compat.h>
-#include <ithaca/apssh/transport/http_client.h>
-#include <ithaca/apssh/transport/websocket_link.h>
+#include <ithaca/ap/connection/compat.h>
+#include <ithaca/ap/transport/http_client.h>
+#include <ithaca/ap/transport/websocket_link.h>
 #include <ithaca/net/socket.h>
 
 #include <chrono>
@@ -320,7 +320,7 @@ TEST_CASE("compat: odpoved relay, nekompatibilni verze, omezeni dotazu, spatna v
         service_key += kDigits[byte >> 4];
         service_key += kDigits[byte & 15];
     }
-    CHECK(service_key == environment("APSSH_TEST_SERVICE_KEY"));
+    CHECK(service_key == environment("AP_TEST_SERVICE_KEY"));
 
     const Result<connection::Compat> old = connection::fetchCompat(server(), "0.0.1", options);
     REQUIRE(old.ok());

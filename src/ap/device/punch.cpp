@@ -1,14 +1,14 @@
-// @component apssh_device
+// @component ap_device
 // @purpose   Zkouska prime cesty: kodek zpravy `punch`, sber adres a obe strany vymeny.
-// @depends   core, net, crypto, apssh_codec, apssh_transport
+// @depends   core, net, crypto, ap_codec, ap_transport
 // @thread    any
-#include <ithaca/apssh/device/punch.h>
+#include <ithaca/ap/device/punch.h>
 
 #include "candidates.h"
 #include "frame.h"
 
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/transport/relay_address.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/transport/relay_address.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/random.h>
 #include <ithaca/net/punch.h>
@@ -17,7 +17,7 @@
 #include <chrono>
 #include <optional>
 
-namespace ithaca::apssh::device {
+namespace ithaca::ap::device {
 namespace {
 
 constexpr int    kOpenMs = 20000;      // druha strana se mezitim pta STUN
@@ -95,7 +95,7 @@ PunchReport punchDevice(Device& device, const control::DeviceId& peer) {
     const std::optional<Offer>         theirs = body.ok() ? decode(body.value()) : std::nullopt;
     // Odpoved token nenese; s tokenem je to nase nabidka, kterou starsi verze jen vratila (ozvena).
     if (!theirs || theirs->token) {
-        report.error = "the other computer did not answer (is it running a new enough apssh?)";
+        report.error = "the other computer did not answer (is it running a new enough ap?)";
         session->close();
         return report;
     }
@@ -139,4 +139,4 @@ void answerPunch(Device& device, Session& session, const std::function<bool()>& 
     session.close();
 }
 
-}  // namespace ithaca::apssh::device
+}  // namespace ithaca::ap::device

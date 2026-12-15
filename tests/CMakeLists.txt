@@ -40,15 +40,15 @@ add_subdirectory(gui)
 add_subdirectory(view3d_core)
 add_subdirectory(view3d)
 
-# --- net: sokety TCP (jen s ITHACA_LIB_WITH_APSSH) ---------------------------------------------
+# --- net: sokety TCP (jen s ITHACA_LIB_WITH_AP) ---------------------------------------------
 add_subdirectory(net)
 
-# --- crypto: obalka nad mbedTLS a port identity zarizeni (jen s ITHACA_LIB_WITH_APSSH) -----------
+# --- crypto: obalka nad mbedTLS a port identity zarizeni (jen s ITHACA_LIB_WITH_AP) -----------
 add_subdirectory(crypto)
 
 
-# --- apssh: jadro protokolu bez I/O (kodek, udalosti logu, bezpecny kanal, identita, rizeni), transport a spojeni nad siti (jen s ITHACA_LIB_WITH_APSSH) ---
-add_subdirectory(apssh)
+# --- ap: jadro protokolu bez I/O (kodek, udalosti logu, bezpecny kanal, identita, rizeni), transport a spojeni nad siti (jen s ITHACA_LIB_WITH_AP) ---
+add_subdirectory(ap)
 
 # --- pomocne funkce CMake pro aplikace (registr, spustitelny program, kontrola verze) ----------
 add_subdirectory(cmake)

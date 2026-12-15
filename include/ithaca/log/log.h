@@ -152,7 +152,7 @@ public:
 
     // Zaloguje HOTOVOU zpravu libovolne delky BEZ orezu a bez formatovani (zadne znacky printf):
     // konzole, soubor i odberatele dostanou zpravu celou. Pro strojove zaznamy, ktere se oriznout
-    // nesmeji (napr. JSON udalosti protokolu apssh). Zprava ma byt jeden radek bez znaku konce
+    // nesmeji (napr. JSON udalosti protokolu ap). Zprava ma byt jeden radek bez znaku konce
     // radku a bez nuloveho bajtu (jinak se rozbije format radku; logger to nekontroluje).
     // Cerna skrinka ma zaznamy pevne delky: ulozi jen prvnich kMessageMax - 1 bajtu.
     // Vlakno: libovolne KROME real-time (zamyka, zapisuje, alokuje). Chybu nehlasi.

@@ -1,14 +1,14 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Implementace zdroju nahody: system (crypto::randomBytes) a pevna fronta pro testy.
 // @depends   crypto
 // @thread    any
-#include <ithaca/apssh/secure/random_source.h>
+#include <ithaca/ap/secure/random_source.h>
 
 #include <ithaca/crypto/random.h>
 
 #include <algorithm>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 namespace {
 
@@ -33,4 +33,4 @@ Status QueuedRandomSource::fill(std::span<uint8_t> output) {
     return okStatus();
 }
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

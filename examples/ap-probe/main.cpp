@@ -1,25 +1,25 @@
 // @component examples
-// @purpose   Ukazka apssh-probe: zkouska ziveho relay - dotaz compat a ridici spojeni noveho (neregistrovaneho) zarizeni az po vyrizene hello, cele pres zasobnik knihovny.
-// @depends   log, crypto, apssh_secure, apssh_transport, apssh_connection
+// @purpose   Ukazka ap-probe: zkouska ziveho relay - dotaz compat a ridici spojeni noveho (neregistrovaneho) zarizeni az po vyrizene hello, cele pres zasobnik knihovny.
+// @depends   log, crypto, ap_secure, ap_transport, ap_connection
 // @thread    main
 //
 // Pouziti:
-//   apssh-probe <relay> [realm] [--client-version x.y.z] [--timeout sekundy]
+//   ap-probe <relay> [realm] [--client-version x.y.z] [--timeout sekundy]
 //
 //   <relay>   jmeno relay, napr. relay.example.org nebo relay.example.org:8443 (bez https://)
 //   [realm]   realm zarizeni (vychozi "test")
 //
-// Co udela (totez co tools/live/hello_probe.py v repozitari apssh, ale bez cizi knihovny):
+// Co udela (totez co tools/live/hello_probe.py v repozitari ap, ale bez cizi knihovny):
 //   1. GET https://<relay>/apssh/v1/compat - vypise verze a otisk klice sluzby,
 //   2. vygeneruje jednorazove klice zarizeni (nic neuklada),
 //   3. otevre wss://<relay>/apssh/v1/control: TCP, TLS (certifikat overuje uloziste systemu),
 //      WebSocket, handshake obalu relay a `hello`,
 //   4. vypise udalosti spojeni a zaznamy logu a skonci.
 // Navratovy kod: 0 = `hello` vyrizeno, 1 = nepovedlo se, 2 = spatne argumenty.
-#include <ithaca/apssh/connection/compat.h>
-#include <ithaca/apssh/connection/control_connection.h>
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/transport/relay_address.h>
+#include <ithaca/ap/connection/compat.h>
+#include <ithaca/ap/connection/control_connection.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/transport/relay_address.h>
 #include <ithaca/crypto/software_device_keys.h>
 #include <ithaca/log/log.h>
 
@@ -31,12 +31,12 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
+using namespace ithaca::ap;
 
 namespace {
 
 int usage() {
-    std::fprintf(stderr, "pouziti: apssh-probe <relay> [realm] [--client-version x.y.z] [--timeout sekundy]\n"
+    std::fprintf(stderr, "pouziti: ap-probe <relay> [realm] [--client-version x.y.z] [--timeout sekundy]\n"
                          "  <relay>  jmeno relay, napr. relay.example.org nebo relay.example.org:8443\n");
     return 2;
 }
@@ -110,7 +110,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // Log jadra na konzoli (kanaly apssh.*).
+    // Log jadra na konzoli (kanaly ap.*).
     log::Logger logger;
     logger.setConsole(false);
     logger.setMinSeverity(log::Severity::Info);

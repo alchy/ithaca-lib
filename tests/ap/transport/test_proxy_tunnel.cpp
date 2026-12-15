@@ -1,8 +1,8 @@
-// @component apssh_transport-tests
+// @component ap_transport-tests
 // @purpose   CONNECT proti zkusebni proxy v procesu: tunel, Basic, odmitnuti, prvni kolo NTLM, vadne a mlcici odpovedi.
 // @depends   net, core
 // @thread    test
-#include "../../../src/apssh/transport/proxy_tunnel.h"
+#include "../../../src/ap/transport/proxy_tunnel.h"
 
 #include <ithaca/core/result.h>
 #include <ithaca/net/socket.h>
@@ -14,7 +14,7 @@
 #include <thread>
 #include <vector>
 
-namespace transport = ithaca::apssh::transport;
+namespace transport = ithaca::ap::transport;
 namespace net = ithaca::net;
 using ithaca::ErrorCode;
 
@@ -80,7 +80,7 @@ net::ProxyStep step(uint16_t port, const std::string& user = "", net::ProxySourc
 ithaca::Result<net::TcpSocket> open(const net::ProxyStep& proxy, const std::string& password = "", int timeout_ms = 5000,
                                     net::Waker* cancel = nullptr) {
     bool reached = false;
-    const transport::TunnelTarget target{"relay.example.org", 443, "apssh/test", password};
+    const transport::TunnelTarget target{"relay.example.org", 443, "ap/test", password};
     return transport::openProxyTunnel(proxy, target, std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms), 2000,
                                       cancel, reached);
 }

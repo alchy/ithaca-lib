@@ -1,14 +1,14 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Implementace podpisu s kontextem: vstup podpisu handshaku a podpis dohodoveho klice.
 // @depends   -
 // @thread    any
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/secure/signatures.h>
 
-#include <ithaca/apssh/secure/fingerprint.h>
+#include <ithaca/ap/secure/fingerprint.h>
 
 #include <string_view>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 namespace {
 
@@ -52,4 +52,4 @@ Status verifyKeyAgreementSignature(const crypto::P256PublicKey& signing_key,
                               key_agreement_signature);
 }
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

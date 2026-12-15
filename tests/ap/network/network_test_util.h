@@ -1,18 +1,18 @@
-// @component apssh_connection-tests
-// @purpose   Pomocnici sitovych testu apssh: porty testovaciho serveru z promennych prostredi, duvera v testovaci korenovy certifikat, volby transportu, cekani na zpravu linky.
-// @depends   crypto, apssh_transport
+// @component ap_connection-tests
+// @purpose   Pomocnici sitovych testu ap: porty testovaciho serveru z promennych prostredi, duvera v testovaci korenovy certifikat, volby transportu, cekani na zpravu linky.
+// @depends   crypto, ap_transport
 //
-// Sitove testy bezi pod tests/apssh/transport/run_with_test_server.py, ktery spusti testovaci
-// server TLS + WebSocket na 127.0.0.1 a porty preda v promennych APSSH_TEST_PORT_*. Bez nich
+// Sitove testy bezi pod tests/ap/transport/run_with_test_server.py, ktery spusti testovaci
+// server TLS + WebSocket na 127.0.0.1 a porty preda v promennych AP_TEST_PORT_*. Bez nich
 // testy SELZOU (nepreskakuji se).
 #pragma once
 
 #include <chrono>
 #include <doctest.h>
 
-#include <ithaca/apssh/transport/link.h>
-#include <ithaca/apssh/transport/relay_address.h>
-#include <ithaca/apssh/transport/transport_options.h>
+#include <ithaca/ap/transport/link.h>
+#include <ithaca/ap/transport/relay_address.h>
+#include <ithaca/ap/transport/transport_options.h>
 #include <ithaca/crypto/tls.h>
 
 #include <cstdlib>
@@ -26,19 +26,19 @@
 namespace network_test {
 
 using namespace ithaca;
-using namespace ithaca::apssh;
+using namespace ithaca::ap;
 using Bytes = std::vector<uint8_t>;
 
 inline std::string environment(const char* name) {
     const char* value = std::getenv(name);   // NOLINT(concurrency-mt-unsafe) - test cte prostredi pred startem vlaken
     REQUIRE_MESSAGE(value != nullptr, "missing environment variable " << name
-                                          << " - run the test through tests/apssh/transport/run_with_test_server.py");
+                                          << " - run the test through tests/ap/transport/run_with_test_server.py");
     return value;
 }
 
 // Port testovaciho serveru: "good", "tls12", "wrong_name", "expired", "other_root", "silent", "refused".
 inline uint16_t port(const std::string& name) {
-    std::string variable = "APSSH_TEST_PORT_";
+    std::string variable = "AP_TEST_PORT_";
     for (const char character : name) variable += static_cast<char>(character >= 'a' && character <= 'z' ? character - 32 : character);
     return static_cast<uint16_t>(std::stoi(environment(variable.c_str())));
 }
@@ -51,13 +51,13 @@ inline transport::RelayAddress server(const std::string& port_name = "good", con
 }
 
 inline Bytes readFile(const std::string& name) {
-    const std::string path = environment("APSSH_TEST_TLS_DIR") + "/" + name;
+    const std::string path = environment("AP_TEST_TLS_DIR") + "/" + name;
     std::ifstream file(path, std::ios::binary);
     REQUIRE_MESSAGE(file.good(), "cannot read " << path);
     return Bytes(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 }
 
-// Duvera v TESTOVACI korenovy certifikat (tests/fixtures/apssh/tls).
+// Duvera v TESTOVACI korenovy certifikat (tests/fixtures/ap/tls).
 inline crypto::TlsTrust testTrust(const std::string& file = "test-root.pem") {
     Result<crypto::TlsTrust> trust = crypto::TlsTrust::testRoot(readFile(file));
     REQUIRE_MESSAGE(trust.ok(), errorText(trust.error()));

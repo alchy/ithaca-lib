@@ -1,29 +1,29 @@
-// @component apssh_secure-tests
-// @purpose   Test apssh obalu (Noise NN): bajty na drate podle vektoru vcetne vymeny seznamu, posloupnost logu a zaporne pripady kontrol 1-6.
-// @depends   apssh_secure, apssh_identity
+// @component ap_secure-tests
+// @purpose   Test ap obalu (Noise NN): bajty na drate podle vektoru vcetne vymeny seznamu, posloupnost logu a zaporne pripady kontrol 1-6.
+// @depends   ap_secure, ap_identity
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/identity/device_list_keeper.h>
-#include <ithaca/apssh/secure/auth_frame.h>
-#include <ithaca/apssh/secure/device_channel.h>
-#include <ithaca/apssh/secure/frame.h>
-#include <ithaca/apssh/secure/noise.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/identity/device_list_keeper.h>
+#include <ithaca/ap/secure/auth_frame.h>
+#include <ithaca/ap/secure/device_channel.h>
+#include <ithaca/ap/secure/frame.h>
+#include <ithaca/ap/secure/noise.h>
+#include <ithaca/ap/secure/signatures.h>
 
 #include <memory>
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::secure;
-using apssh::identity::DeviceListKeeper;
-using apssh::identity::ListSource;
-using apssh::identity::ListVerdict;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
-using apssh_test::toHex;
+using namespace ithaca::ap::secure;
+using ap::identity::DeviceListKeeper;
+using ap::identity::ListSource;
+using ap::identity::ListVerdict;
+using ap_test::hexArray;
+using ap_test::hexBytes;
+using ap_test::toHex;
 
 namespace {
 
@@ -59,16 +59,16 @@ public:
 
 // Scenar z noise-nn.json: PC-pracovna (volajici) -> MacBook (cil), ucet a seznamy z device-list.json.
 struct Scenario {
-    io::Json nn = apssh_test::loadFixture("noise-nn.json");
-    io::Json lists = apssh_test::loadFixture("device-list.json");
-    io::Json catalog = apssh_test::loadFixture("log-events.json");
-    std::unique_ptr<crypto::SoftwareDeviceKeys> initiator_keys = apssh_test::deviceKeys(nn.at("initiator"));
-    std::unique_ptr<crypto::SoftwareDeviceKeys> responder_keys = apssh_test::deviceKeys(nn.at("responder"));
+    io::Json nn = ap_test::loadFixture("noise-nn.json");
+    io::Json lists = ap_test::loadFixture("device-list.json");
+    io::Json catalog = ap_test::loadFixture("log-events.json");
+    std::unique_ptr<crypto::SoftwareDeviceKeys> initiator_keys = ap_test::deviceKeys(nn.at("initiator"));
+    std::unique_ptr<crypto::SoftwareDeviceKeys> responder_keys = ap_test::deviceKeys(nn.at("responder"));
     DeviceId             initiator_id = hexArray<32>(nn.at("initiator").at("device_id"));
     DeviceId             responder_id = hexArray<32>(nn.at("responder").at("device_id"));
     SessionId            session_id = hexArray<16>(io::Json("d743905d740529f0666f8af0d2a8435f"));
-    apssh_test::EventLog initiator_log;
-    apssh_test::EventLog responder_log;
+    ap_test::EventLog initiator_log;
+    ap_test::EventLog responder_log;
     DeviceListKeeper     initiator_list{account(), nullptr};
     DeviceListKeeper     responder_list{account(), &responder_log.logger};
     QueuedRandomSource   initiator_random;
@@ -76,8 +76,8 @@ struct Scenario {
     std::unique_ptr<DeviceChannel> initiator;
     std::unique_ptr<DeviceChannel> responder;
 
-    apssh::identity::Account account() const {
-        apssh::identity::Account result;
+    ap::identity::Account account() const {
+        ap::identity::Account result;
         result.user_public_key = hexArray<65>(lists.at("user_public_key"));
         result.user_id = lists.at("user_id").get<std::string>();
         result.realm = lists.at("realm").get<std::string>();
@@ -148,9 +148,9 @@ struct Scenario {
     }
 
     std::string wire(const char* group, size_t index) const { return nn.at(group).at(index).at("wire").get<std::string>(); }
-    std::string eventNames(const apssh_test::EventLog& log) const {
+    std::string eventNames(const ap_test::EventLog& log) const {
         std::string names;
-        for (const apssh_test::LoggedEvent& event : log.events) {
+        for (const ap_test::LoggedEvent& event : log.events) {
             const size_t end = event.message.find('"', 10);
             names += event.message.substr(10, end - 10) + " ";
         }
@@ -224,9 +224,9 @@ TEST_CASE("vektor noise-nn.json: handshake, overovaci ramce, vymena seznamu a da
 
     // Log volajiciho = zlate zpravy katalogu (stejny scenar).
     REQUIRE(scenario.initiator_log.events.size() == 3);
-    CHECK(scenario.initiator_log.events[0] == apssh_test::goldenEvent(scenario.catalog, "e2e_handshake_started"));
-    CHECK(scenario.initiator_log.events[1] == apssh_test::goldenEvent(scenario.catalog, "device_list_state_exchanged"));
-    CHECK(scenario.initiator_log.events[2] == apssh_test::goldenEvent(scenario.catalog, "e2e_handshake_completed"));
+    CHECK(scenario.initiator_log.events[0] == ap_test::goldenEvent(scenario.catalog, "e2e_handshake_started"));
+    CHECK(scenario.initiator_log.events[1] == ap_test::goldenEvent(scenario.catalog, "device_list_state_exchanged"));
+    CHECK(scenario.initiator_log.events[2] == ap_test::goldenEvent(scenario.catalog, "e2e_handshake_completed"));
     // Log cile: prijeti seznamu od protejsku pise vrstva identity mezi vymenou stavu a dokoncenim.
     CHECK(scenario.eventNames(scenario.responder_log) ==
           "e2e_handshake_started device_list_state_exchanged device_list_accepted e2e_handshake_completed ");
@@ -403,7 +403,7 @@ TEST_CASE("podpis handshaku: vadny podpis protejsku je signature_invalid (zlata 
     CHECK(scenario.initiator->state() == ChannelState::Closed);
     CHECK(scenario.initiator->failure() == HandshakeFailure::SignatureInvalid);
     REQUIRE(scenario.initiator_log.events.size() == 2);
-    CHECK(scenario.initiator_log.events[1] == apssh_test::goldenEvent(scenario.catalog, "e2e_handshake_failed"));
+    CHECK(scenario.initiator_log.events[1] == ap_test::goldenEvent(scenario.catalog, "e2e_handshake_failed"));
     // Cil se od volajiciho uz nic nedozvi (zavrit bez odpovedi): zustava v handshaku do casove meze.
     CHECK(scenario.responder->state() == ChannelState::Handshake);
     CHECK(scenario.responder->checkTimeout(1000 + kHandshakeTimeoutMs + 1).code == ErrorCode::Timeout);
@@ -442,7 +442,7 @@ TEST_CASE("identita protejsku: jine zarizeni, nez se cekalo, a spojeni se sebou"
         const HandshakeHash hash = handshake.handshakeHash();
         FrameCipher outgoing(std::move(handshake.split().value().responder_to_initiator));
 
-        const std::vector<uint8_t> seed = apssh_test::bytesOf("another device");
+        const std::vector<uint8_t> seed = ap_test::bytesOf("another device");
         auto other_keys = crypto::SoftwareDeviceKeys::fromSeed(seed).take();
         AuthFrame frame;
         frame.signing_key = other_keys->signingPublicKey();

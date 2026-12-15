@@ -1,22 +1,22 @@
-// @component apssh_secure-tests
+// @component ap_secure-tests
 // @purpose   Test otisku, parovaciho kodu, podpisu handshaku a podpisu dohodoveho klice proti zlatym vektorum.
-// @depends   apssh_secure, crypto
+// @depends   ap_secure, crypto
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
 
 #include <string>
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::secure;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
-using apssh_test::toHex;
+using namespace ithaca::ap::secure;
+using ap_test::hexArray;
+using ap_test::hexBytes;
+using ap_test::toHex;
 
 namespace {
 
@@ -31,7 +31,7 @@ Result<Fingerprint> fingerprintFor(const io::Json& item) {
 }  // namespace
 
 TEST_CASE("zlate vektory fingerprints.json: otisky, zobrazeni, zkraceny popisek, parovaci kod") {
-    const io::Json fixture = apssh_test::loadFixture("fingerprints.json");
+    const io::Json fixture = ap_test::loadFixture("fingerprints.json");
     REQUIRE(fixture.at("fingerprints").size() == 4);
     std::vector<io::Json> items(fixture.at("fingerprints").begin(), fixture.at("fingerprints").end());
     items.push_back(fixture.at("same_key_other_role"));
@@ -63,7 +63,7 @@ TEST_CASE("zlate vektory fingerprints.json: otisky, zobrazeni, zkraceny popisek,
 }
 
 TEST_CASE("zlate vektory handshake-signatures.json: podepisovane bajty, podpis a overeni") {
-    const io::Json fixture = apssh_test::loadFixture("handshake-signatures.json");
+    const io::Json fixture = ap_test::loadFixture("handshake-signatures.json");
     REQUIRE(fixture.at("signatures").size() == 4);
     for (const io::Json& item : fixture.at("signatures")) {
         const std::string context = item.at("context").get<std::string>();
@@ -97,12 +97,12 @@ TEST_CASE("zlate vektory handshake-signatures.json: podepisovane bajty, podpis a
 }
 
 TEST_CASE("zlate vektory key-agreement-signature.json: zprava, podpis cipem a overeni") {
-    const io::Json fixture = apssh_test::loadFixture("key-agreement-signature.json");
+    const io::Json fixture = ap_test::loadFixture("key-agreement-signature.json");
     REQUIRE(fixture.at("signatures").size() == 2);
     for (const io::Json& item : fixture.at("signatures")) {
         const io::Json& device = item.at("device");
         CAPTURE(device.at("name").get<std::string>());
-        auto keys = apssh_test::deviceKeys(device);
+        auto keys = ap_test::deviceKeys(device);
         CHECK(toHex(keys->signingPublicKey()) == device.at("signing_key").get<std::string>());
         CHECK(toHex(keys->keyAgreementPublicKey()) == device.at("key_agreement_key").get<std::string>());
 

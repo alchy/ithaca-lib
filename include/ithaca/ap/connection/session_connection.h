@@ -1,11 +1,11 @@
-// @component apssh_connection
+// @component ap_connection
 // @purpose   SessionConnection: relace mezi dvema zarizenimi nad skutecnou datovou nohou - automat DeviceSession obsluhovany vlastnim vlaknem, data a udalosti frontou, zpetny tlak.
-// @depends   core, apssh_control, apssh_events, apssh_transport
+// @depends   core, ap_control, ap_events, ap_transport
 // @thread    any
 //
-// Datova noha (docs/protocols/apssh-protocol.md, kap. 7): WebSocket `/apssh/v1/leg/<uzel>` na
+// Datova noha (docs/protocols/ap-protocol.md, kap. 7): WebSocket `/apssh/v1/leg/<uzel>` na
 // adrese relay, kterou zarizeni zna; prvni binarni zprava je presne 32 B `session_token`, dal
-// proud bajtu apssh obalu (zpravy po nejvys 64 KiB, hranice nenesou vyznam). Kod zavreni 4001 =
+// proud bajtu ap obalu (zpravy po nejvys 64 KiB, hranice nenesou vyznam). Kod zavreni 4001 =
 // token odmitnut, 4002 = druha noha neprisla. Noha ma keepalive WebSocketu (ping po 30 s ticha).
 //
 //   auto session = control_connection->openSession(accepted);   // nebo SessionConnection::open(config)
@@ -23,12 +23,12 @@
 // leg_closed na kanalu apssh.transport a vse, co pise relace. Token se neloguje.
 #pragma once
 
-#include <ithaca/apssh/connection/link_events.h>
-#include <ithaca/apssh/control/device_session.h>
-#include <ithaca/apssh/events/event.h>
-#include <ithaca/apssh/transport/link_runner.h>
-#include <ithaca/apssh/transport/relay_address.h>
-#include <ithaca/apssh/transport/transport_options.h>
+#include <ithaca/ap/connection/link_events.h>
+#include <ithaca/ap/control/device_session.h>
+#include <ithaca/ap/events/event.h>
+#include <ithaca/ap/transport/link_runner.h>
+#include <ithaca/ap/transport/relay_address.h>
+#include <ithaca/ap/transport/transport_options.h>
 #include <ithaca/core/result.h>
 
 #include <atomic>
@@ -42,7 +42,7 @@
 #include <variant>
 #include <vector>
 
-namespace ithaca::apssh::connection {
+namespace ithaca::ap::connection {
 
 using SessionConnectionEvent = std::variant<LinkConnecting, LinkOpened, LinkConnectFailed, LinkDisconnected, ConnectionStopped,
                                             control::SessionEvent>;
@@ -143,4 +143,4 @@ private:
     std::unique_ptr<transport::LinkRunner>  runner_;        // posledni clen: zanika prvni
 };
 
-}  // namespace ithaca::apssh::connection
+}  // namespace ithaca::ap::connection

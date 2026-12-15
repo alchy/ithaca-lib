@@ -1,13 +1,13 @@
-// @component apssh_secure
-// @purpose   Vnitrni pomocnici obalu: prolog apssh obalu, sestaveni podepsaneho overovaciho ramce, jednorazovy klic z portu nahody.
+// @component ap_secure
+// @purpose   Vnitrni pomocnici obalu: prolog ap obalu, sestaveni podepsaneho overovaciho ramce, jednorazovy klic z portu nahody.
 // @depends   core, crypto
 // @thread    any
 #pragma once
 
-#include <ithaca/apssh/secure/auth_frame.h>
-#include <ithaca/apssh/secure/random_source.h>
-#include <ithaca/apssh/secure/signatures.h>
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/secure/auth_frame.h>
+#include <ithaca/ap/secure/random_source.h>
+#include <ithaca/ap/secure/signatures.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/device_keys.h>
 #include <ithaca/crypto/secret_bytes.h>
@@ -18,7 +18,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ithaca::apssh::secure::detail {
+namespace ithaca::ap::secure::detail {
 
 // Prolog obalu relay.
 inline constexpr std::string_view kRelayPrologue = "apssh/1 relay";
@@ -31,7 +31,7 @@ inline ByteView bytesOf(std::string_view text) noexcept {
     return ByteView(reinterpret_cast<const uint8_t*>(text.data()), text.size());
 }
 
-// Prolog apssh obalu: "apssh/1 e2e" || 0x00 || device_id volajiciho || device_id cile (76 B).
+// Prolog ap obalu: "apssh/1 e2e" || 0x00 || device_id volajiciho || device_id cile (76 B).
 inline std::vector<uint8_t> endToEndPrologue(const DeviceId& initiator, const DeviceId& responder) {
     static constexpr std::string_view kContext = "apssh/1 e2e";
     std::vector<uint8_t> prologue(kContext.begin(), kContext.end());
@@ -64,4 +64,4 @@ inline Result<std::vector<uint8_t>> signedAuthFrame(crypto::DeviceKeys& device_k
 
 inline void appendBytes(std::vector<uint8_t>& out, ByteView bytes) { out.insert(out.end(), bytes.begin(), bytes.end()); }
 
-}  // namespace ithaca::apssh::secure::detail
+}  // namespace ithaca::ap::secure::detail

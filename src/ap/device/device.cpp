@@ -1,18 +1,18 @@
-// @component apssh_device
+// @component ap_device
 // @purpose   Fasada L6: Device a Session - vlakno sluzby nad ridicim spojenim, ukladani uctu a seznamu do profilu, fronta udalosti, relace.
-// @depends   log, apssh_secure, apssh_identity, apssh_transport, apssh_connection, net
+// @depends   log, ap_secure, ap_identity, ap_transport, ap_connection, net
 // @thread    any
-#include <ithaca/apssh/device/device.h>
+#include <ithaca/ap/device/device.h>
 
 #include "direct.h"
-#include <ithaca/apssh/device/punch.h>
-#include <ithaca/apssh/device/route_share.h>
+#include <ithaca/ap/device/punch.h>
+#include <ithaca/ap/device/route_share.h>
 #include <ithaca/net/system_proxy.h>
 
-#include <ithaca/apssh/connection/compat.h>
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/transport/link_runner.h>
+#include <ithaca/ap/connection/compat.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/transport/link_runner.h>
 #include <ithaca/log/app_log.h>
 
 #include <algorithm>
@@ -24,7 +24,7 @@
 #include <thread>
 #include <utility>
 
-namespace ithaca::apssh::device {
+namespace ithaca::ap::device {
 
 namespace {
 
@@ -1127,4 +1127,4 @@ std::vector<SessionInfo> Device::sessions() const {
     return out;
 }
 
-}  // namespace ithaca::apssh::device
+}  // namespace ithaca::ap::device

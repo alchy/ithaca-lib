@@ -1,16 +1,16 @@
-// @component apssh_connection
+// @component ap_connection
 // @purpose   Implementace ridiciho spojeni: handler vlakna spojeni nad automatem ControlClient, fronta udalosti, sledovani uctu mezi spojenimi, log transportu.
-// @depends   apssh_transport
+// @depends   ap_transport
 // @thread    any
-#include <ithaca/apssh/connection/control_connection.h>
+#include <ithaca/ap/connection/control_connection.h>
 
-#include <ithaca/apssh/transport/websocket_link.h>
+#include <ithaca/ap/transport/websocket_link.h>
 
 #include <chrono>
 #include <future>
 #include <utility>
 
-namespace ithaca::apssh::connection {
+namespace ithaca::ap::connection {
 
 namespace {
 
@@ -415,4 +415,4 @@ Result<std::unique_ptr<SessionConnection>> ControlConnection::openSession(const 
     return SessionConnection::open(std::move(config));
 }
 
-}  // namespace ithaca::apssh::connection
+}  // namespace ithaca::ap::connection

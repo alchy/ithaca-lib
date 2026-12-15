@@ -1,6 +1,6 @@
-// @component apssh_connection-tests
+// @component ap_connection-tests
 // @purpose   Sitovy test ridiciho spojeni a relace: ControlConnection proti ControlServer knihovny za testovacim serverem TLS + WebSocket, vypadek a nove spojeni, konec bez opakovani, relace dvou zarizeni pres hloupou datovou nohu, kody 4001 a 4002.
-// @depends   apssh_control, apssh_transport, apssh_connection
+// @depends   ap_control, ap_transport, ap_connection
 //
 // "Relay" testu ma dve casti: testovaci server v Pythonu (TLS, WebSocket, trubka a datova noha -
 // bajty jen preposila) a BackendRelay v tomto souboru, ktery se k trubce pripoji z druhe strany a
@@ -8,14 +8,14 @@
 // knihovny, jako by to byl relay.
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 #include "network_test_util.h"
 
-#include <ithaca/apssh/connection/control_connection.h>
-#include <ithaca/apssh/connection/session_connection.h>
-#include <ithaca/apssh/control/control_server.h>
-#include <ithaca/apssh/transport/link_runner.h>
-#include <ithaca/apssh/transport/websocket_link.h>
+#include <ithaca/ap/connection/control_connection.h>
+#include <ithaca/ap/connection/session_connection.h>
+#include <ithaca/ap/control/control_server.h>
+#include <ithaca/ap/transport/link_runner.h>
+#include <ithaca/ap/transport/websocket_link.h>
 
 #include <algorithm>
 #include <atomic>
@@ -32,8 +32,8 @@
 #include <vector>
 
 using namespace network_test;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
+using ap_test::hexArray;
+using ap_test::hexBytes;
 using connection::ControlConnection;
 using connection::ControlConnectionEvent;
 using connection::SessionConnection;
@@ -237,23 +237,23 @@ struct Device {
     control::DeviceInfo                         info;
     control::DeviceId                           device_id{};
     // Log zarizeni; pisi do nej vlakna spojeni, cte se az po jejich konci (close()).
-    apssh_test::EventLog                        log;
+    ap_test::EventLog                        log;
 
     bool logged(const std::string& event_name) {
         const std::string needle = "{\"event\":\"" + event_name + "\"";
         return std::any_of(log.events.begin(), log.events.end(),
-                           [&](const apssh_test::LoggedEvent& event) { return event.message.find(needle) == 0; });
+                           [&](const ap_test::LoggedEvent& event) { return event.message.find(needle) == 0; });
     }
 };
 
 struct World {
-    io::Json fixture = apssh_test::loadFixture("control-flows.json");
+    io::Json fixture = ap_test::loadFixture("control-flows.json");
     const io::Json& world() const { return fixture.at("world"); }
 
     std::unique_ptr<Device> device(const std::string& name) const {
         const io::Json& described = world().at("devices").at(name);
         auto device = std::make_unique<Device>();
-        device->keys = apssh_test::deviceKeys(described);
+        device->keys = ap_test::deviceKeys(described);
         const io::Json& info = described.at("device_info");
         device->info.device_name = info.at("device_name").get<std::string>();
         device->info.device_class =

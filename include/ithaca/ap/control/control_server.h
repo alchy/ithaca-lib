@@ -1,9 +1,9 @@
-// @component apssh_control
+// @component ap_control
 // @purpose   ControlServer: stavovy automat jednoho ridiciho spojeni na strane relay - stavy, povolene zpravy, validace, typovane prikazy pro uloziste a politiku relay.
-// @depends   core, crypto, log, apssh_events, apssh_secure
+// @depends   core, crypto, log, ap_events, ap_secure
 // @thread    any
 //
-// Deleni prace (docs/apssh/design.md, A7): knihovna drzi vse, co je videt na JEDNOM spojeni -
+// Deleni prace (docs/ap/design.md, A7): knihovna drzi vse, co je videt na JEDNOM spojeni -
 // obal relay, stav zarizeni (pred hello / unregistered / registered), ktera zprava je kdy dovolena,
 // kontroly zprav a seznamu, parovani odpovedi, meze a casy, tvary vysledku, kody chyb, duvody `bye`
 // a auditni zaznamy spojeni. Relay drzi jen stav sdileny mezi spojenimi (ucty, TOTP, e-mail,
@@ -24,15 +24,15 @@
 // stopa spojeni (connect, disconnect, register, device_add, device_added, device_list_stored,
 // device_list_refused, account_created, account_reset, session_open, email_failed; kanal
 // apssh.audit) do Config::logger. Udalosti, ktere nevznikaji na spojeni (potvrzeni e-mailu na
-// strance, vyprseni, datova noha, sprava), pise relay koderem apssh_events sam.
+// strance, vyprseni, datova noha, sprava), pise relay koderem ap_events sam.
 // Vlakno: jedna instance patri jednomu vlaknu; mimo RT.
 #pragma once
 
-#include <ithaca/apssh/control/common.h>
-#include <ithaca/apssh/control/messages.h>
-#include <ithaca/apssh/events/event.h>
-#include <ithaca/apssh/secure/random_source.h>
-#include <ithaca/apssh/secure/relay_channel.h>
+#include <ithaca/ap/control/common.h>
+#include <ithaca/ap/control/messages.h>
+#include <ithaca/ap/events/event.h>
+#include <ithaca/ap/secure/random_source.h>
+#include <ithaca/ap/secure/relay_channel.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/hash.h>
 #include <ithaca/log/log.h>
@@ -47,7 +47,7 @@
 #include <variant>
 #include <vector>
 
-namespace ithaca::apssh::control {
+namespace ithaca::ap::control {
 
 // ---- Prikazy pro relay ------------------------------------------------------------------------------
 
@@ -374,4 +374,4 @@ private:
     std::map<Id16, KnownPairing> known_pairings_;       // zadosti dorucene tomuto pocitaci (device_add_pending)
 };
 
-}  // namespace ithaca::apssh::control
+}  // namespace ithaca::ap::control

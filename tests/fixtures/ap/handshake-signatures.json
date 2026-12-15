@@ -1,5 +1,5 @@
 {
-  "description": "Podpisy handshaku: ECDSA-P256-SHA256(kontext || 0x00 || role || 0x00 || h), r || s 64 B. apssh-protocol.md, kap. 3.",
+  "description": "Podpisy handshaku: ECDSA-P256-SHA256(kontext || 0x00 || role || 0x00 || h), r || s 64 B. ap-protocol.md, kap. 3.",
   "fields": {
     "context": "ASCII kontext obalu",
     "role": "role podepisujiciho v handshaku (ASCII)",
@@ -32,7 +32,7 @@
     {
       "context": "apssh/1 e2e",
       "role": "init",
-      "note": "volajici v apssh obalu",
+      "note": "volajici v ap obalu",
       "signing_key": "04e2f1c7def7d36debca9e64f2163a3c4491f9017113f684a30d35795722d6309e00bbe02f886b045868657a67817cc16aa092b95ae1692b513c3424d9ad41e897",
       "signing_private_scalar": "3ca00d8c6f8b163c736320d8cf29082fcd45ec396fef614160bcdd5f36dd754a",
       "handshake_hash": "19f222f12b39b36b9dccc174b9919fb94b66c000e2a9e345c6fda2ec1ccd5326",
@@ -42,7 +42,7 @@
     {
       "context": "apssh/1 e2e",
       "role": "resp",
-      "note": "cil v apssh obalu",
+      "note": "cil v ap obalu",
       "signing_key": "042f4a31270321fe60a15934d355fb415553bcfc640e01b872448bc10b33ab18179cc2539255b82ed296d8261a14172a6ad58237e02c9a0d3ed30a464b09245342",
       "signing_private_scalar": "41084e8fdc4a297c18f12796945db651064ebe13e397f27e894ee8a6268d1fd6",
       "handshake_hash": "19f222f12b39b36b9dccc174b9919fb94b66c000e2a9e345c6fda2ec1ccd5326",

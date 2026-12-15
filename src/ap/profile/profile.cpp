@@ -1,12 +1,12 @@
-// @component apssh_profile
+// @component ap_profile
 // @purpose   Profil zarizeni na disku: zalozeni a nacteni slozky profilu, softwarove uloziste klicu, ucet a seznam zarizeni s pravidly prijeti, pripnuti klice sluzby.
-// @depends   core, util, io, crypto, apssh_codec, apssh_secure, apssh_identity
+// @depends   core, util, io, crypto, ap_codec, ap_secure, ap_identity
 // @thread    any
-#include <ithaca/apssh/profile/profile.h>
+#include <ithaca/ap/profile/profile.h>
 
-#include <ithaca/apssh/codec/text.h>
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/secure/fingerprint.h>
+#include <ithaca/ap/codec/text.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/secure/fingerprint.h>
 #include <ithaca/core/version.h>
 #include <ithaca/crypto/software_device_keys.h>
 #include <ithaca/io/json_file.h>
@@ -26,7 +26,7 @@
 #include <tuple>
 #include <utility>
 
-namespace ithaca::apssh::profile {
+namespace ithaca::ap::profile {
 
 namespace {
 
@@ -37,7 +37,7 @@ constexpr const char* kKeysSuffix = ".device_keys";
 constexpr const char* kUserKeySuffix = ".user_key.wrapped";
 constexpr const char* kListSuffix = ".device_list.cbor";
 constexpr const char* kSoftwareKeyRef = "software:apssh.device_keys";
-constexpr const char* kEnvPrefix = "APSSH";
+constexpr const char* kEnvPrefix = "AP";
 
 // Soubor klicu: "APSSHKEY" || verze (1 B) || podpisovy a dohodovy soukromy klic (64 B) || CRC-32 (4 B, LE).
 constexpr std::array<uint8_t, 8> kKeysMagic = {'A', 'P', 'S', 'S', 'H', 'K', 'E', 'Y'};
@@ -123,7 +123,7 @@ bool validLogLevel(std::string_view value) {
     return value == "debug" || value == "info" || value == "warning" || value == "error" || value == "off";
 }
 bool validLanguage(std::string_view value) { return value == "en" || value == "cs"; }
-// Realm: [a-z][a-z0-9-]{0,31} (apssh-registry.md).
+// Realm: [a-z][a-z0-9-]{0,31} (ap-registry.md).
 bool validRealm(std::string_view value) {
     if (value.empty() || value.size() > 32 || value[0] < 'a' || value[0] > 'z') return false;
     return std::all_of(value.begin(), value.end(),
@@ -222,7 +222,7 @@ Result<std::unique_ptr<Profile>> Profile::open(const Options& options) {
         }
         profile->directory_ = directory;
         if (directory.empty() || !fileExists(profile->file(kStateSuffix))) {
-            return fail(ErrorCode::NotFound, "no apssh profile in " + (directory.empty() ? std::string("(unknown folder)") : directory));
+            return fail(ErrorCode::NotFound, "no ap profile in " + (directory.empty() ? std::string("(unknown folder)") : directory));
         }
     }
     const Result<util::AppDirs> dirs = util::appDirs(kAppId, options.directory, util::ConfigDirScope::Local);
@@ -232,7 +232,7 @@ Result<std::unique_ptr<Profile>> Profile::open(const Options& options) {
     Result<std::unique_ptr<io::FileLock>> lock = io::FileLock::acquire(profile->file(kLockSuffix));
     if (!lock.ok()) {
         if (lock.error().code == ErrorCode::Busy) {
-            return fail(ErrorCode::Busy, "profile " + profile->directory_ + " is in use by another apssh process");
+            return fail(ErrorCode::Busy, "profile " + profile->directory_ + " is in use by another ap process");
         }
         return lock.error();
     }
@@ -287,7 +287,7 @@ Status Profile::loadSettings() {
     const Status loaded = config_->loadUser(io::nativeVfs(), file(kSettingsSuffix));
     if (!loaded.ok()) return fail(ErrorCode::Format, "profile is damaged: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
     config_->applyEnvironment(kEnvPrefix);
-    // `proxy` z APSSH_PROXY by se tvarilo jako volba uzivatele (dostalo by ucet Windows a heslo):
+    // `proxy` z AP_PROXY by se tvarilo jako volba uzivatele (dostalo by ucet Windows a heslo):
     // z prostredi se cte jen HTTPS_PROXY, a to jako zdroj prostredi.
     if (config_->layerOf("proxy") == io::ConfigLayer::Override) {
         io::LayeredConfig stored;
@@ -297,7 +297,7 @@ Status Profile::loadSettings() {
     }
     const auto invalid = [&](const char* key) {
         return fail(ErrorCode::Format,
-                    "setting `" + std::string(key) + "` in " + file(kSettingsSuffix) + " (or its APSSH_* variable) is not valid");
+                    "setting `" + std::string(key) + "` in " + file(kSettingsSuffix) + " (or its AP_* variable) is not valid");
     };
     const std::string relay = config_->getString("relay");
     if (!validName(config_->getString("name"))) return invalid("name");
@@ -642,4 +642,4 @@ Status Profile::forgetServicePin() {
     return written;
 }
 
-}  // namespace ithaca::apssh::profile
+}  // namespace ithaca::ap::profile

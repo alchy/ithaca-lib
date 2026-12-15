@@ -1,11 +1,11 @@
-// @component apssh_control-tests
+// @component ap_control-tests
 // @purpose   Test toku ridiciho spojeni: ControlClient proti ControlServer v pameti; bajty zprav a posloupnost logu se porovnavaji s control-flows.json.
-// @depends   apssh_secure
+// @depends   ap_secure
 #include <doctest.h>
 
 #include "control_test_relay.h"
 
-#include <ithaca/apssh/secure/secret_wrap.h>
+#include <ithaca/ap/secure/secret_wrap.h>
 
 #include <string>
 #include <vector>
@@ -15,7 +15,7 @@ using namespace control_test;
 namespace {
 
 struct Scenario {
-    io::Json  fixture = apssh_test::loadFixture("control-flows.json");
+    io::Json  fixture = ap_test::loadFixture("control-flows.json");
     TestRelay relay{fixture};
 
     std::string email() const { return relay.text("email"); }
@@ -76,31 +76,31 @@ struct Scenario {
         const RegistrationCompleted* completed = pc.last<RegistrationCompleted>();
         REQUIRE(completed != nullptr);
         CHECK(completed->user_id == relay.text("user_id"));
-        CHECK(apssh_test::toHex(completed->signed_device_list) == relay.text("signed_list_1"));
-        CHECK(apssh_test::toHex(completed->wrapped_user_key) == relay.text("wrapped_for_pc"));
-        CHECK(apssh_test::toHex(completed->user_public_key) == relay.text("user_public_key"));
+        CHECK(ap_test::toHex(completed->signed_device_list) == relay.text("signed_list_1"));
+        CHECK(ap_test::toHex(completed->wrapped_user_key) == relay.text("wrapped_for_pc"));
+        CHECK(ap_test::toHex(completed->user_public_key) == relay.text("user_public_key"));
         CHECK(pc.client->isRegistered());
         CHECK(pc.server->deviceState() == DeviceState::Registered);
         CHECK(pc.random.remaining() == 0);
         REQUIRE(relay.account() != nullptr);
-        CHECK(apssh_test::toHex(relay.account()->signed_list) == relay.text("signed_list_1"));
+        CHECK(ap_test::toHex(relay.account()->signed_list) == relay.text("signed_list_1"));
         checkFlow(fixture, reset ? "registration_reset" : "registration", relay.snapshot());
     }
 };
 
 }  // namespace
 
-TEST_CASE("apssh_control flow: registration (R1) with a wrong and a right code") {
+TEST_CASE("ap_control flow: registration (R1) with a wrong and a right code") {
     Scenario scenario;
     scenario.registration(false);
 }
 
-TEST_CASE("apssh_control flow: registration that resets the account") {
+TEST_CASE("ap_control flow: registration that resets the account") {
     Scenario scenario;
     scenario.registration(true);
 }
 
-TEST_CASE("apssh_control flow: registration expires") {
+TEST_CASE("ap_control flow: registration expires") {
     Scenario s;
     Connection& pc = s.startRegistration();
     s.relay.expireRegistration(pc);
@@ -109,7 +109,7 @@ TEST_CASE("apssh_control flow: registration expires") {
     checkFlow(s.fixture, "registration_expired", s.relay.snapshot());
 }
 
-TEST_CASE("apssh_control flow: registration cancelled") {
+TEST_CASE("ap_control flow: registration cancelled") {
     Scenario s;
     Connection& pc = s.startRegistration();
     REQUIRE(pc.client->cancelRegistration(s.relay.now_ms).ok());
@@ -119,7 +119,7 @@ TEST_CASE("apssh_control flow: registration cancelled") {
     checkFlow(s.fixture, "registration_cancelled", s.relay.snapshot());
 }
 
-TEST_CASE("apssh_control flow: registration throttled") {
+TEST_CASE("ap_control flow: registration throttled") {
     Scenario s;
     CommandResult throttled;
     throttled.status = CommandStatus::Throttled;
@@ -134,7 +134,7 @@ TEST_CASE("apssh_control flow: registration throttled") {
     checkFlow(s.fixture, "registration_throttled", s.relay.snapshot());
 }
 
-TEST_CASE("apssh_control flow: device add approved (R2)") {
+TEST_CASE("ap_control flow: device add approved (R2)") {
     Scenario s;
     s.relay.addAccount(s.relay.bytes("signed_list_1"));
     s.relay.at(500);
@@ -162,15 +162,15 @@ TEST_CASE("apssh_control flow: device add approved (R2)") {
     CHECK(pc.last<DeviceListChanged>()->version == 2);
     const DeviceAddCompleted* completed = mac.last<DeviceAddCompleted>();
     REQUIRE(completed != nullptr);
-    CHECK(apssh_test::toHex(completed->signed_device_list) == s.relay.text("signed_list_2"));
-    CHECK(apssh_test::toHex(completed->wrapped_user_key) == s.relay.text("wrapped_for_mac"));
+    CHECK(ap_test::toHex(completed->signed_device_list) == s.relay.text("signed_list_2"));
+    CHECK(ap_test::toHex(completed->wrapped_user_key) == s.relay.text("wrapped_for_mac"));
     CHECK(mac.client->isRegistered());
     CHECK(mac.server->deviceState() == DeviceState::Registered);
     CHECK_FALSE(s.relay.hasPairing(s.pairing()));
     checkFlow(s.fixture, "device_add_approved", s.relay.snapshot());
 }
 
-TEST_CASE("apssh_control flow: device add rejected") {
+TEST_CASE("ap_control flow: device add rejected") {
     Scenario s;
     s.relay.addAccount(s.relay.bytes("signed_list_1"));
     s.relay.at(500);
@@ -189,7 +189,7 @@ TEST_CASE("apssh_control flow: device add rejected") {
     checkFlow(s.fixture, "device_add_rejected", s.relay.snapshot());
 }
 
-TEST_CASE("apssh_control flow: device add expires") {
+TEST_CASE("ap_control flow: device add expires") {
     Scenario s;
     s.relay.addAccount(s.relay.bytes("signed_list_1"));
     s.relay.at(500);
@@ -209,7 +209,7 @@ TEST_CASE("apssh_control flow: device add expires") {
     checkFlow(s.fixture, "device_add_expired", s.relay.snapshot());
 }
 
-TEST_CASE("apssh_control flow: two computers, stale_list and signing again") {
+TEST_CASE("ap_control flow: two computers, stale_list and signing again") {
     Scenario s;
     TestRelay& relay = s.relay;
     relay.addAccount(relay.bytes("signed_list_2"));
@@ -263,7 +263,7 @@ TEST_CASE("apssh_control flow: two computers, stale_list and signing again") {
     checkFlow(s.fixture, "device_add_two_computers_stale_list", relay.snapshot());
 }
 
-TEST_CASE("apssh_control flow: connect and incoming_session, then peer_offline") {
+TEST_CASE("ap_control flow: connect and incoming_session, then peer_offline") {
     Scenario s;
     TestRelay& relay = s.relay;
     relay.addAccount(relay.bytes("signed_list_2"));
@@ -275,17 +275,17 @@ TEST_CASE("apssh_control flow: connect and incoming_session, then peer_offline")
     const ConnectAccepted* accepted = pc.last<ConnectAccepted>();
     REQUIRE(accepted != nullptr);
     CHECK(accepted->session_id == relay.id16("session_id"));
-    CHECK(apssh_test::toHex(accepted->session_token) == relay.text("caller_token"));
+    CHECK(ap_test::toHex(accepted->session_token) == relay.text("caller_token"));
     CHECK(accepted->target_device_id == mac.peer->device_id);
     const IncomingSessionReceived* incoming = mac.last<IncomingSessionReceived>();
     REQUIRE(incoming != nullptr);
     CHECK(incoming->from_device_id == pc.peer->device_id);
-    CHECK(apssh_test::toHex(incoming->session_token) == relay.text("target_token"));
+    CHECK(ap_test::toHex(incoming->session_token) == relay.text("target_token"));
 
     // Cil mimo seznam a vlastni zarizeni automat odmitne bez zpravy.
     CHECK(pc.client->connect(relay.peer("notebook").device_id, "apssh", relay.now_ms).code == ErrorCode::InvalidArgument);
     CHECK(pc.client->connect(pc.peer->device_id, "apssh", relay.now_ms).code == ErrorCode::InvalidArgument);
-    CHECK_FALSE(pc.client->connect(mac.peer->device_id, "Apssh", relay.now_ms).ok());
+    CHECK_FALSE(pc.client->connect(mac.peer->device_id, "Ap", relay.now_ms).ok());
 
     mac.client->close();
     relay.pump();
@@ -300,7 +300,7 @@ TEST_CASE("apssh_control flow: connect and incoming_session, then peer_offline")
     checkFlow(s.fixture, "connect", relay.snapshot());
 }
 
-TEST_CASE("apssh_control flow: pending after an outage") {
+TEST_CASE("ap_control flow: pending after an outage") {
     Scenario s;
     TestRelay& relay = s.relay;
     relay.addAccount(relay.bytes("signed_list_1"));

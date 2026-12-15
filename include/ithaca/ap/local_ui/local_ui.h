@@ -1,4 +1,4 @@
-// @component apssh_local_web
+// @component ap_local_web
 // @purpose   Mistni webove rozhrani aplikace: server HTTP na 127.0.0.1 nad UiBackend - stranka vlozena do programu, JSON API, proud udalosti a ochrana (token sezeni, Host, Origin, Sec-Fetch-Site, hlavicky bezpecnosti).
 // @depends   core
 // @thread    any
@@ -7,7 +7,7 @@
 // dava aplikace (sluzba = trida aplikace odvozena od UiBackend, stranka = pole Asset):
 //   MyBackend service(...);
 //   LocalUi::Options options;
-//   options.assets = page.data(); options.asset_count = page.size();   // cmake/ApsshLocalUiAssets.cmake
+//   options.assets = page.data(); options.asset_count = page.size();   // cmake/ApLocalUiAssets.cmake
 //   auto ui = LocalUi::start(service, options);           // nastavi service.setOnChange
 //   std::printf("%s\n", ui.value()->url().c_str());        // http://127.0.0.1:<port>/#token=...
 //   ...
@@ -32,13 +32,13 @@
 //   * kazda odpoved: CSP bez inline skriptu a stylu a bez vnejsich zdroju, nosniff, zakaz ramu,
 //     no-referrer, no-store, COOP / CORP same-origin.
 // Pozadavky se nelogují; tela (kody z autentikatoru, heslo uctu cile) server po obsluze prepise.
-// Chybove odpovedi: {"error": kod, "text": anglicky text} (kody v docs/api/apssh_local_ui.md).
+// Chybove odpovedi: {"error": kod, "text": anglicky text} (kody v docs/api/ap_local_ui.md).
 // Vlakna: start(), stop() a dotazy smi volat libovolne vlakno. Rozhrani ma vlakno rozesilani
 // snimku a vlakna serveru HTTP. NENI RT-SAFE.
 #pragma once
 
-#include <ithaca/apssh/local_ui/http_server.h>
-#include <ithaca/apssh/local_ui/ui_backend.h>
+#include <ithaca/ap/local_ui/http_server.h>
+#include <ithaca/ap/local_ui/ui_backend.h>
 #include <ithaca/core/result.h>
 
 #include <cstddef>
@@ -48,7 +48,7 @@
 #include <string>
 #include <string_view>
 
-namespace ithaca::apssh::local_ui {
+namespace ithaca::ap::local_ui {
 
 // Vlozeny soubor stranky (index.html, app.css, app.js); data jsou v programu od prekladu.
 struct Asset {
@@ -82,7 +82,7 @@ public:
         // pokusech se prihlaseni na 60 s odmita. Prazdne = jen token.
         std::function<bool(std::string_view)> password_check;
         // Stranka: pole souboru (cesta "/", "/app.css", "/app.js" ...), ktere musi rozhrani prezit;
-        // povinne (nullptr = InvalidArgument). Aplikace si stranku vlozi cmake/ApsshLocalUiAssets.cmake
+        // povinne (nullptr = InvalidArgument). Aplikace si stranku vlozi cmake/ApLocalUiAssets.cmake
         // (parametr NAMESPACE).
         const Asset* assets = nullptr;
         size_t       asset_count = 0;
@@ -114,4 +114,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace ithaca::apssh::local_ui
+}  // namespace ithaca::ap::local_ui

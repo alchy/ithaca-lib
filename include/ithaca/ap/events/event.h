@@ -1,14 +1,14 @@
-// @component apssh_events
-// @purpose   Deterministicky log udalosti protokolu apssh: katalog, koder zpravy {"event":...} a zapis do ithaca::log.
+// @component ap_events
+// @purpose   Deterministicky log udalosti protokolu ap: katalog, koder zpravy {"event":...} a zapis do ithaca::log.
 // @depends   core, log
 // @thread    any
 //
-// Vsechno, co protokol loguje, je udalost z katalogu docs/protocols/apssh-log-events.md. Udalost
+// Vsechno, co protokol loguje, je udalost z katalogu docs/protocols/ap-log-events.md. Udalost
 // ma pevne jmeno, uroven, kanal a pole v pevnem poradi; stejna udalost da vzdy stejnou zpravu
 // (kompaktni JSON, zadny volny text). Koder je jeden pro klienta i relay, C++ i Python.
 //
-// Katalog v C++ (EventId v event_id.h a tabulka v src/apssh/events/event_catalog_table.inc) se
-// negeneruje rucne: vyrabi ho tools/apssh/generate_event_catalog.py z log-events.json.
+// Katalog v C++ (EventId v event_id.h a tabulka v src/ap/events/event_catalog_table.inc) se
+// negeneruje rucne: vyrabi ho tools/ap/generate_event_catalog.py z log-events.json.
 //
 // Hodnoty poli se predavaji v poradi katalogu. Typ hodnoty musi sedet s typem pole:
 //   text                    Field::text      (delsi nez 64 znaku Unicode se zkrati)
@@ -23,7 +23,7 @@
 // jedno vlakno (poradi zaznamu = poradi kroku protokolu).
 #pragma once
 
-#include <ithaca/apssh/events/event_id.h>
+#include <ithaca/ap/events/event_id.h>
 #include <ithaca/core/result.h>
 #include <ithaca/log/log.h>
 
@@ -34,7 +34,7 @@
 #include <string>
 #include <string_view>
 
-namespace ithaca::apssh::events {
+namespace ithaca::ap::events {
 
 // Typ pole v katalogu.
 enum class FieldType : uint8_t { Text, Integer, Boolean, Seconds, Id16, Id32, Fingerprint, Enum };
@@ -110,4 +110,4 @@ std::string emailHint(std::string_view email);
 // {"event":).
 Result<std::string> relayLine(const log::LogEntry& entry);
 
-}  // namespace ithaca::apssh::events
+}  // namespace ithaca::ap::events

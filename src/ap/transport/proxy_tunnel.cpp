@@ -1,4 +1,4 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   CONNECT pres HTTP proxy: zadost, cteni hlavicek s mezi, dopiti tela 407 a overovaci kola.
 // @depends   core, net
 // @thread    any
@@ -14,7 +14,7 @@
 #include <array>
 #include <vector>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -327,4 +327,4 @@ Result<net::TcpSocket> openProxyTunnel(const net::ProxyStep& proxy, const Tunnel
     return denied("the proxy login did not finish");
 }
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

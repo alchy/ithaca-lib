@@ -1,7 +1,7 @@
-"""Deterministicke CBOR pro referencni generator vektoru apssh.
+"""Deterministicke CBOR pro referencni generator vektoru ap.
 
 @component tools
-@purpose Deterministicky koder CBOR (RFC 8949, 4.2.1) a prisny dekoder pro zlate vektory apssh.
+@purpose Deterministicky koder CBOR (RFC 8949, 4.2.1) a prisny dekoder pro zlate vektory ap.
 @depends -
 """
 
@@ -9,7 +9,7 @@ import struct
 
 
 class CborError(ValueError):
-    """Vstup neni platne deterministicke CBOR v podmnozine apssh."""
+    """Vstup neni platne deterministicke CBOR v podmnozine ap."""
 
 
 def _head(major, value):

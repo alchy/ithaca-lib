@@ -1,10 +1,10 @@
-// @component apssh_profile
+// @component ap_profile
 // @purpose   Profil zarizeni na disku: klice zarizeni (softwarove uloziste), nastaveni, ucet, podepsany seznam zarizeni a pripnuty klic sluzby relay; atomicke zapisy, zamek proti druhemu procesu.
-// @depends   core, crypto, apssh_secure, apssh_control, apssh_transport
+// @depends   core, crypto, ap_secure, ap_control, ap_transport
 // @thread    any
 //
 // Profil = jedna slozka (spolecna slozka konfigurace z util/config_dir.h, soubory s predponou
-// `apssh.`); kazda slozka je samostatne zarizeni s vlastni identitou. Slozku urcuje, v tomto
+// `ap.`); kazda slozka je samostatne zarizeni s vlastni identitou. Slozku urcuje, v tomto
 // poradi: Options::directory, promenna ITHACA_CONFIG_DIR, vychozi mistni slozka uzivatele
 // (Windows %LOCALAPPDATA%\.ithaca-config, macOS ~/Library/Application Support/.ithaca-config,
 // Linux ~/.config/.ithaca-config).
@@ -12,7 +12,7 @@
 //   apssh.lock              zamek profilu: profil smi mit otevreny jediny objekt (i mezi procesy)
 //   apssh.json              nastaveni, ktere voli uzivatel (plochy JSON, io::LayeredConfig): name,
 //                           device_class, role, relay, realm, log.level, language; kazdy klic jde prepsat
-//                           promennou prostredi APSSH_<KLIC>. Zadne tajemstvi.
+//                           promennou prostredi AP_<KLIC>. Zadne tajemstvi.
 //   apssh.device.json       stav, ktery pise jen knihovna (plochy JSON): format_version, device_id,
 //                           signing_key_ref, key_agreement_key_ref, os_account, relay, service_key,
 //                           service_key_fingerprint, realm, registration_state, user_id,
@@ -27,17 +27,17 @@
 // poskozeny soubor hlasi chybou se jmenem souboru - nikdy ho mlcky nenahradi novym.
 //
 // Duvera: klic sluzby relay se pripne pri prvnim pouziti (pinServiceKey) a jeho zmena je tvrda
-// chyba; seznam zarizeni se uklada jen pres pravidla prijeti (apssh-registry.md, kap. 4) proti
+// chyba; seznam zarizeni se uklada jen pres pravidla prijeti (ap-registry.md, kap. 4) proti
 // drzenemu seznamu a profil odmitne seznam starsi, nez jaky uz videl (highest_device_list_version).
 //
 // Vlakna: metody smi volat libovolne vlakno (vnitrni zamek); deviceKeys() vraci klice bezpecne
 // pro soubezna volani. Mimo RT (I/O).
 #pragma once
 
-#include <ithaca/apssh/control/control_client.h>
-#include <ithaca/apssh/control/messages.h>
-#include <ithaca/apssh/secure/types.h>
-#include <ithaca/apssh/transport/relay_address.h>
+#include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/control/messages.h>
+#include <ithaca/ap/secure/types.h>
+#include <ithaca/ap/transport/relay_address.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/device_keys.h>
 #include <ithaca/crypto/x25519.h>
@@ -55,7 +55,7 @@ class FileLock;
 class LayeredConfig;
 }  // namespace ithaca::io
 
-namespace ithaca::apssh::profile {
+namespace ithaca::ap::profile {
 
 // Identifikator aplikace ve spolecne slozce konfigurace (predpona vsech souboru profilu).
 inline constexpr const char* kAppId = "apssh";
@@ -196,4 +196,4 @@ std::string osVersion();
 // Verze knihovny "hlavni.mensi.oprava" (device_info.apssh_version a dotaz compat).
 std::string libraryVersion();
 
-}  // namespace ithaca::apssh::profile
+}  // namespace ithaca::ap::profile

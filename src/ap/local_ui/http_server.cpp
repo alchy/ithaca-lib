@@ -1,8 +1,8 @@
-// @component apssh_local_web
+// @component ap_local_web
 // @purpose   Implementace maleho serveru HTTP/1.1 pro smycku: rozbor pozadavku s mezemi, vlakno prijimani, vlakno na spojeni, odpovedi a proud udalosti.
 // @depends   crypto, net
 // @thread    any
-#include <ithaca/apssh/local_ui/http_server.h>
+#include <ithaca/ap/local_ui/http_server.h>
 
 #include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/net/socket.h>
@@ -15,7 +15,7 @@
 #include <memory>
 #include <thread>
 
-namespace ithaca::apssh::local_ui {
+namespace ithaca::ap::local_ui {
 
 namespace {
 
@@ -559,4 +559,4 @@ void HttpServer::stop() {
     impl_->reap(true);
 }
 
-}  // namespace ithaca::apssh::local_ui
+}  // namespace ithaca::ap::local_ui

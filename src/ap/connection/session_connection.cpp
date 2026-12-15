@@ -1,17 +1,17 @@
-// @component apssh_connection
+// @component ap_connection
 // @purpose   Implementace relace nad datovou nohou: handler vlakna spojeni nad automatem DeviceSession, fronty dat a udalosti, zpetny tlak, log transportu.
-// @depends   apssh_transport
+// @depends   ap_transport
 // @thread    any
-#include <ithaca/apssh/connection/session_connection.h>
+#include <ithaca/ap/connection/session_connection.h>
 
-#include <ithaca/apssh/transport/websocket_link.h>
+#include <ithaca/ap/transport/websocket_link.h>
 
 #include <algorithm>
 #include <chrono>
 #include <future>
 #include <utility>
 
-namespace ithaca::apssh::connection {
+namespace ithaca::ap::connection {
 
 namespace {
 
@@ -305,4 +305,4 @@ void SessionConnection::outputBacklog(size_t pending_bytes) {
     if (was_over && backlog_bytes_ <= config_.send_limit) drained_.notify_all();
 }
 
-}  // namespace ithaca::apssh::connection
+}  // namespace ithaca::ap::connection

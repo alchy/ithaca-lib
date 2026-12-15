@@ -1,5 +1,5 @@
 {
-  "description": "Toky ridiciho spojeni (L5): pro kazdy scenar zpravy kazdeho spojeni v poradi na drate (otevreny text ramcu obalu relay) a zaznamy logu kazdeho zarizeni a relay. apssh-messages.md, apssh-registry.md.",
+  "description": "Toky ridiciho spojeni (L5): pro kazdy scenar zpravy kazdeho spojeni v poradi na drate (otevreny text ramcu obalu relay) a zaznamy logu kazdeho zarizeni a relay. ap-messages.md, ap-registry.md.",
   "fields": {
     "world": "pevne hodnoty scenaru: cas (sekundy od epochy), klice, identifikatory a kody, ktere v toku vydava relay, jednorazove klice obaleni a zarizeni (klice, device_info, adresa)",
     "connections": "zpravy spojeni v poradi: from = device nebo relay, value = obsah citelne, cbor = bajty zpravy",

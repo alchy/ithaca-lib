@@ -1,8 +1,8 @@
-# `ithaca::apssh_transport` – transport k relay (komponenta `apssh_transport`)
+# `ithaca::ap_transport` – transport k relay (komponenta `ap_transport`)
 
-Cíl CMake `ithaca::apssh_transport` (statická knihovna), jmenný prostor `ithaca::apssh::transport`.
-Staví se jen s volbou `ITHACA_LIB_WITH_APSSH=ON`. Je to vrstva **L1** protokolu apssh
-([apssh/design.md](../apssh/design.md), kap. A3).
+Cíl CMake `ithaca::ap_transport` (statická knihovna), jmenný prostor `ithaca::ap::transport`.
+Staví se jen s volbou `ITHACA_LIB_WITH_AP=ON`. Je to vrstva **L1** protokolu ap
+([ap/design.md](../ap/design.md), kap. A3).
 
 ## Účel
 
@@ -19,15 +19,15 @@ připojí na `wss://<relay>/apssh/v1/…` **samo, bez cizí knihovny**:
 - adresa relay a cesty služby (`RelayAddress`, `legPath`).
 
 Vrstva nic neví o identitě ani o obsahu zpráv; automaty protokolu (L2–L5) zůstávají bez I/O
-a s transportem je spojuje komponenta [`apssh_connection`](apssh_connection.md).
+a s transportem je spojuje komponenta [`ap_connection`](ap_connection.md).
 
 ## Závislosti
 
 - Komponenty `core`, `net` (sokety), `crypto` (TLS, náhoda pro klíč a masku rámců). SHA-1 pro
   `Sec-WebSocket-Accept` je malá vlastní funkce v kodeku – není to kryptografie, jen kontrola,
   že odpovídá server WebSocketu.
-- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_transport)`,
-  `#include <ithaca/apssh/transport/websocket_link.h>`.
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_transport)`,
+  `#include <ithaca/ap/transport/websocket_link.h>`.
 
 ## Vlákna a real-time
 
@@ -103,12 +103,12 @@ zadanému kořeni a ničemu jinému. Jméno a platnost se ověřují i s ním.
 ### Proxy (cesta 3, milník M1b)
 
 Tento adaptér proxy **neumí a nehledá** – M1a je bez proxy (rozhodnutí v
-[design.md](../apssh/design.md), A3). Místo pro ni je připravené dvojí a vybere ho spike **S7**:
+[design.md](../ap/design.md), A3). Místo pro ni je připravené dvojí a vybere ho spike **S7**:
 
 | Varianta | Kam patří | Kdy |
 |---|---|---|
 | WebSocket přes zásobník systému (WinHTTP, na macOS `NSURLSession`) | **další adaptér portu `Link`** vedle `WebSocketLink`; proxy, PAC a přihlášení řeší systém | projde-li S7 (zpoždění malých rámců, propustnost, výpadek) |
-| vlastní `CONNECT` | krok vložený do `SecureSocket::open` (`src/apssh/transport/secure_socket.cpp`) **mezi TCP a TLS**; přihlášení přes SSPI / GSS | neprojde-li S7 |
+| vlastní `CONNECT` | krok vložený do `SecureSocket::open` (`src/ap/transport/secure_socket.cpp`) **mezi TCP a TLS**; přihlášení přes SSPI / GSS | neprojde-li S7 |
 
 Vrstvy nad transportem se nezmění: adaptér vybírá funkce typu `LinkOpener`, kterou spojení
 dostává v konfiguraci (`ControlConnection::Config::opener`).
@@ -156,9 +156,9 @@ přeskočí (změna sítě). Výchozí je bez opakování; zapíná ho řídicí
 ## Příklad
 
 ```cpp
-#include <ithaca/apssh/transport/websocket_link.h>
+#include <ithaca/ap/transport/websocket_link.h>
 
-using namespace ithaca::apssh;
+using namespace ithaca::ap;
 
 auto relay = transport::RelayAddress::parse("relay.example.org");
 transport::LinkOpenResult opened =
@@ -173,27 +173,27 @@ if (event.kind == transport::LinkEvent::Kind::Message) { /* event.message */ }
 opened.link->close();
 ```
 
-Běžná aplikace `Link` přímo nepoužívá – bere [`ControlConnection`](apssh_connection.md).
+Běžná aplikace `Link` přímo nepoužívá – bere [`ControlConnection`](ap_connection.md).
 
 ## Testy
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_transport_websocket_codec` | klíč a `Accept` podle RFC 6455, žádost a kontrola odpovědi, hlavička HTTP, maskování a délky rámců, fragmenty, řídicí rámce, porušení protokolu |
-| `test_apssh_transport_relay_address` | tvary adresy relay, uzel nohy jen `a-z0-9`, jména výčtů proti katalogu logu |
-| `test_apssh_transport_link_runner` | trubka v paměti; smyčka vlákna: zprávy, úlohy z jiného vlákna, časovač, zastavení, opakování s rostoucí prodlevou a nový začátek, `reconnectNow` |
-| `test_apssh_network_websocket_link` | **skutečné TLS a WebSocket na `127.0.0.1`**: echo přes TLS 1.3 i 1.2, 1 MiB, fragmenty s pingem, ping/pong, keepalive, kódy zavření, porušení protokolu serverem, utnuté spojení, **certifikát** (jiné jméno, prošlý, cizí autorita, úložiště systému testovací autoritu nezná, vadný kořen), odmítnutý port, mlčící server (mez), přerušení otevírání, jiná odpověď než `101`, HTTP GET (délka, chunked, do konce, meze), `compat` |
+| `test_ap_transport_websocket_codec` | klíč a `Accept` podle RFC 6455, žádost a kontrola odpovědi, hlavička HTTP, maskování a délky rámců, fragmenty, řídicí rámce, porušení protokolu |
+| `test_ap_transport_relay_address` | tvary adresy relay, uzel nohy jen `a-z0-9`, jména výčtů proti katalogu logu |
+| `test_ap_transport_link_runner` | trubka v paměti; smyčka vlákna: zprávy, úlohy z jiného vlákna, časovač, zastavení, opakování s rostoucí prodlevou a nový začátek, `reconnectNow` |
+| `test_ap_network_websocket_link` | **skutečné TLS a WebSocket na `127.0.0.1`**: echo přes TLS 1.3 i 1.2, 1 MiB, fragmenty s pingem, ping/pong, keepalive, kódy zavření, porušení protokolu serverem, utnuté spojení, **certifikát** (jiné jméno, prošlý, cizí autorita, úložiště systému testovací autoritu nezná, vadný kořen), odmítnutý port, mlčící server (mez), přerušení otevírání, jiná odpověď než `101`, HTTP GET (délka, chunked, do konce, meze), `compat` |
 
-Protistrana síťových testů je `tests/apssh/transport/tls_test_server.py` (jen standardní
+Protistrana síťových testů je `tests/ap/transport/tls_test_server.py` (jen standardní
 knihovna Pythonu: TLS, WebSocket a HTTP nad `asyncio`). CTest ji pouští obalem
 `run_with_test_server.py`, který testu předá porty v proměnných prostředí. Testovací
-certifikáty jsou v `tests/fixtures/apssh/tls/` (**jen pro testy**, viz tamní `README.md`).
+certifikáty jsou v `tests/fixtures/ap/tls/` (**jen pro testy**, viz tamní `README.md`).
 Síťové testy potřebují `python3`; bez něj **selžou** (nepřeskakují se).
 
 ## Přenositelnost
 
 Ověřeno na Windows 11 (MSVC). Kód nad `net` a `crypto` je bez větví podle systému; na Linuxu
-a macOS je třeba pustit `test_apssh_network_*` (viz [net](net.md) a [crypto](crypto.md#tls-klient)).
+a macOS je třeba pustit `test_ap_network_*` (viz [net](net.md) a [crypto](crypto.md#tls-klient)).
 
 ## Hooky
 
@@ -211,4 +211,4 @@ a macOS je třeba pustit `test_apssh_network_*` (viz [net](net.md) a [crypto](cr
 `TransportOptions::proxy` (`auto` · `none` · `http://[uživatel@]host:port`), `proxy_password`,
 `on_proxy`. Spojení jde krokem `CONNECT`, ověření `Basic` (jen s uživatelem v nastavení) nebo
 `Negotiate` / `NTLM` účtem Windows. Selhání `ConnectFailure::Proxy`. Viz
-[`../apssh/proxy.md`](../apssh/proxy.md).
+[`../ap/proxy.md`](../ap/proxy.md).

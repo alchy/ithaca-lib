@@ -1,10 +1,10 @@
-// @component apssh_transport-tests
+// @component ap_transport-tests
 // @purpose   Test kodeku WebSocketu bez site: klic a Accept podle RFC 6455, stavba maskovanych ramcu, rozbor ramcu serveru vcetne fragmentu a vsech poruseni protokolu, hlavicka HTTP.
-// @depends   apssh_transport
+// @depends   ap_transport
 #include <doctest.h>
 
-#include <ithaca/apssh/transport/link.h>
-#include <ithaca/apssh/transport/websocket_codec.h>
+#include <ithaca/ap/transport/link.h>
+#include <ithaca/ap/transport/websocket_codec.h>
 
 #include <array>
 #include <ostream>
@@ -13,7 +13,7 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::transport;
+using namespace ithaca::ap::transport;
 
 namespace {
 
@@ -68,7 +68,7 @@ TEST_CASE("websocket: klic a Accept podle prikladu z RFC 6455") {
 
 TEST_CASE("websocket: zadost o prechod a kontrola odpovedi") {
     const std::string key = "dGhlIHNhbXBsZSBub25jZQ==";
-    const std::string request = webSocketRequest("relay.example.org", "/apssh/v1/control", key, "apssh/0.1.0");
+    const std::string request = webSocketRequest("relay.example.org", "/apssh/v1/control", key, "ap/0.1.0");
     CHECK(request.find("GET /apssh/v1/control HTTP/1.1\r\n") == 0);
     CHECK(request.find("Host: relay.example.org\r\n") != std::string::npos);
     CHECK(request.find("Upgrade: websocket\r\n") != std::string::npos);

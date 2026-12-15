@@ -1,16 +1,16 @@
-// @component apssh_connection
+// @component ap_connection
 // @purpose   Udalosti o stavu linky spolecne ridicimu spojeni i relaci: pokus o spojeni, otevreni, selhani, konec, dalsi pokus, konec vlakna.
-// @depends   apssh_transport, apssh_control
+// @depends   ap_transport, ap_control
 // @thread    any
 #pragma once
 
-#include <ithaca/apssh/control/common.h>
-#include <ithaca/apssh/transport/link.h>
+#include <ithaca/ap/control/common.h>
+#include <ithaca/ap/transport/link.h>
 
 #include <cstdint>
 #include <string>
 
-namespace ithaca::apssh::connection {
+namespace ithaca::ap::connection {
 
 // Zacina pokus o spojeni (cislo od 1; po navazanem spojeni znovu od 1).
 struct LinkConnecting {
@@ -42,4 +42,4 @@ struct RetryScheduled {
 // Vlakno spojeni skoncilo; dalsi udalosti uz neprijdou.
 struct ConnectionStopped {};
 
-}  // namespace ithaca::apssh::connection
+}  // namespace ithaca::ap::connection

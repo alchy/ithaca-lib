@@ -1,17 +1,17 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Implementace overovaciho ramce, jeho kontrol 1-5 a ramce stavu seznamu.
-// @depends   apssh_codec
+// @depends   ap_codec
 // @thread    any
-#include <ithaca/apssh/secure/auth_frame.h>
+#include <ithaca/ap/secure/auth_frame.h>
 
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/signatures.h>
 
 #include <algorithm>
 #include <cstring>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 namespace {
 
@@ -156,4 +156,4 @@ Result<ListState> decodeListStateFrame(ByteView plaintext) {
     return state;
 }
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

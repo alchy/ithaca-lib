@@ -1,6 +1,6 @@
-# `ithaca::apssh_local_web` – místní webové rozhraní aplikace (komponenta `apssh_local_web`)
+# `ithaca::ap_local_web` – místní webové rozhraní aplikace (komponenta `ap_local_web`)
 
-Cíl CMake `ithaca::apssh_local_web` (statická knihovna; staví se s `ITHACA_LIB_WITH_APSSH=ON`):
+Cíl CMake `ithaca::ap_local_web` (statická knihovna; staví se s `ITHACA_LIB_WITH_AP=ON`):
 `HttpServer`, `UiBackend`, `LocalUi` – server jen na 127.0.0.1 a všechna ochrana, **bez protokolu,
 bez fasády a bez SSH** (závisí jen na `core`, `crypto`, `net`). Službu za rozhraním (`UiBackend`)
 a stránku dává aplikace nad knihovnou.
@@ -12,7 +12,7 @@ Služba a stránka programu `apssh` (`apssh gui`, komponenta `apssh_local_ui`: `
 
 Okno aplikace bez souborů vedle programu: aplikace spustí malý server HTTP **jen na 127.0.0.1**
 a otevře stránku v prohlížeči. Stránka (`index.html`, `app.css`, `app.js`) je **vložená do programu
-při překladu** (`cmake/ApsshLocalUiAssets.cmake`).
+při překladu** (`cmake/ApLocalUiAssets.cmake`).
 
 Dvě části, každá samostatně použitelná a zkoušená:
 
@@ -25,8 +25,8 @@ Dvě části, každá samostatně použitelná a zkoušená:
 
 - Komponenty `core`, `net` (soket, naslouchání), `crypto` (náhoda tokenu, mazání tajemství). JSON:
   vložená `nlohmann/json` (jen uvnitř zdrojů).
-- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_local_web)`.
-- Vložení stránky: `cmake/ApsshLocalUiAssets.cmake` (spouští se při překladu přes `cmake -P`,
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_local_web)`.
+- Vložení stránky: `cmake/ApLocalUiAssets.cmake` (spouští se při překladu přes `cmake -P`,
   žádný jiný nástroj) s `-DNAMESPACE=<jmenný prostor>` (pole `<NAMESPACE>::kAssets`, `kAssetCount`).
 
 ## Vlákna a real-time
@@ -40,20 +40,20 @@ Dvě části, každá samostatně použitelná a zkoušená:
 
 | Hlavička | Obsah |
 |---|---|
-| `ithaca/apssh/local_ui/http_server.h` | `HttpRequest`, `HttpLimits`, `HttpRequestParser`, `EventStream`, `HttpResponse`, `HttpServer` |
-| `ithaca/apssh/local_ui/ui_backend.h` | `UiBackend` (snímek, akce, odběr změn – co stránka vidí a smí), `errorBody()` |
-| `ithaca/apssh/local_ui/local_ui.h` | `LocalUi`, `Asset`, `findAsset()`, `bearerMatches()`, `writeLauncher()` |
+| `ithaca/ap/local_ui/http_server.h` | `HttpRequest`, `HttpLimits`, `HttpRequestParser`, `EventStream`, `HttpResponse`, `HttpServer` |
+| `ithaca/ap/local_ui/ui_backend.h` | `UiBackend` (snímek, akce, odběr změn – co stránka vidí a smí), `errorBody()` |
+| `ithaca/ap/local_ui/local_ui.h` | `LocalUi`, `Asset`, `findAsset()`, `bearerMatches()`, `writeLauncher()` |
 
 ## Příklad
 
 ```cpp
-#include <ithaca/apssh/local_ui/local_ui.h>
+#include <ithaca/ap/local_ui/local_ui.h>
 
 MyBackend service(...);                                  // aplikace: class MyBackend : UiBackend
-ithaca::apssh::local_ui::LocalUi::Options options;
-options.assets = page.data();                            // stránka z ApsshLocalUiAssets.cmake (povinná)
+ithaca::ap::local_ui::LocalUi::Options options;
+options.assets = page.data();                            // stránka z ApLocalUiAssets.cmake (povinná)
 options.asset_count = page.size();
-auto ui = ithaca::apssh::local_ui::LocalUi::start(service, options);   // port 0, náhodný token
+auto ui = ithaca::ap::local_ui::LocalUi::start(service, options);   // port 0, náhodný token
 std::printf("%s\n", ui.value()->url().c_str());         // http://127.0.0.1:<port>/#token=...
 // ... do Ctrl+C ...
 ui.value()->stop();
@@ -103,5 +103,5 @@ a `not_json`, `not_object`, `unknown_action`, `internal` (výjimka služby = 500
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_local_ui_http_server` | rozbor po bajtech, hlavičky, tělo, dva požadavky v jednom bloku; špatné požadavky a meze (400, 413, 414, 431, 501, 505, jen LF); keep-alive a společné hlavičky; **pomalý klient nezdrží ostatní** a skončí 408; mez spojení 503; proud událostí, přetečení fronty, konec s `close()` i se zastavením serveru |
-| `test_apssh_local_ui_local_ui` | bearer token; vlastní služba a stránka aplikace s ochranou požadavků (token, Origin); výjimka služby = 500; spouštěč prohlížeče jen pro vlastníka a jen s odkazem na 127.0.0.1 |
+| `test_ap_local_ui_http_server` | rozbor po bajtech, hlavičky, tělo, dva požadavky v jednom bloku; špatné požadavky a meze (400, 413, 414, 431, 501, 505, jen LF); keep-alive a společné hlavičky; **pomalý klient nezdrží ostatní** a skončí 408; mez spojení 503; proud událostí, přetečení fronty, konec s `close()` i se zastavením serveru |
+| `test_ap_local_ui_local_ui` | bearer token; vlastní služba a stránka aplikace s ochranou požadavků (token, Origin); výjimka služby = 500; spouštěč prohlížeče jen pro vlastníka a jen s odkazem na 127.0.0.1 |

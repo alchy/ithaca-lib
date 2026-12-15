@@ -1,11 +1,11 @@
-// @component apssh_device
+// @component ap_device
 // @purpose   Adresy pro primou cestu: sber (mistni a podle STUN vlastniho relay) a jejich kodek.
-// @depends   core, net, apssh_codec, apssh_transport
+// @depends   core, net, ap_codec, ap_transport
 // @thread    any
 #pragma once
 
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/transport/relay_address.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/transport/relay_address.h>
 #include <ithaca/core/result.h>
 #include <ithaca/net/punch.h>
 #include <ithaca/net/system_proxy.h>
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace ithaca::apssh::device {
+namespace ithaca::ap::device {
 
 inline constexpr uint16_t kStunPort = 3478;
 
@@ -68,4 +68,4 @@ inline bool decodeCandidates(const codec::CborValue& list, std::vector<net::Endp
     return true;
 }
 
-}  // namespace ithaca::apssh::device
+}  // namespace ithaca::ap::device

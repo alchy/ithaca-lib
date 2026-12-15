@@ -1,9 +1,9 @@
-// @component apssh_control
-// @purpose   Typovane ridici zpravy protokolu apssh (pozadavky, vysledky, chyby, oznameni) a jejich prisny kodek nad deterministickym CBOR.
-// @depends   core, crypto, apssh_codec, apssh_secure, apssh_identity
+// @component ap_control
+// @purpose   Typovane ridici zpravy protokolu ap (pozadavky, vysledky, chyby, oznameni) a jejich prisny kodek nad deterministickym CBOR.
+// @depends   core, crypto, ap_codec, ap_secure, ap_identity
 // @thread    any
 //
-// Zavazne schema: docs/protocols/apssh-messages.cddl; prehled a pravidla: apssh-messages.md.
+// Zavazne schema: docs/protocols/ap-messages.cddl; prehled a pravidla: ap-messages.md.
 // Jedna zprava = otevreny text jednoho ramce obalu relay (nejvys 65 519 B).
 //
 // Kodovani zpravu pred vracenim overi stejnymi pravidly jako dekodovani - zpravu mimo schema
@@ -11,16 +11,16 @@
 // nekanonicky tvar a hodnota mimo schema = Invalid.
 //
 // Podepsany seznam zarizeni (`device_list`) se drzi jako bajty obalu signed_device_list
-// ([list_bytes, signature], apssh-registry.md) - presne jak prisly, nikdy znovu kodovane. Kodek
+// ([list_bytes, signature], ap-registry.md) - presne jak prisly, nikdy znovu kodovane. Kodek
 // overuje jen tvar obalu (pole dvou retezcu bajtu, podpis 64 B); obsah a podpis seznamu posuzuji
 // pravidla prijeti vrstvy identity (identity::acceptDeviceList).
 //
 // Vlakno: libovolne mimo RT (alokace). Bez I/O.
 #pragma once
 
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/p256.h>
 
@@ -33,7 +33,7 @@
 #include <variant>
 #include <vector>
 
-namespace ithaca::apssh::control {
+namespace ithaca::ap::control {
 
 using crypto::ByteView;
 using identity::DeviceClass;
@@ -68,7 +68,7 @@ bool isRequestType(MessageType type) noexcept;
 // Typ podle jmena; nullopt pro nezname jmeno.
 std::optional<MessageType> messageTypeFromName(std::string_view name) noexcept;
 
-// Kod chyby v odpovedi (apssh-messages.md, kap. 8).
+// Kod chyby v odpovedi (ap-messages.md, kap. 8).
 enum class ProtocolError : uint8_t {
     VersionIncompatible, RealmUnknown, RealmFull, RealmLocked, BadCode, Throttled, Expired, PeerOffline,
     AlreadyResolved, StaleList, NotAllowed, Invalid, UnknownType, Unavailable,
@@ -328,7 +328,7 @@ Result<std::vector<uint8_t>> encodeNotification(const Notification& notification
 
 enum class MessageKind : uint8_t { Request, Response, Notification };
 
-// Proc zpravu nejde prijmout (apssh-messages.md, kap. 1).
+// Proc zpravu nejde prijmout (ap-messages.md, kap. 1).
 enum class DecodeFailure : uint8_t {
     None,
     Invalid,       // nejde dekodovat, nekanonicka, klic nebo hodnota mimo schema
@@ -382,4 +382,4 @@ bool validDeviceInfo(const DeviceInfo& info) noexcept;
 // E-mail malymi pismeny ASCII (prevadi odesilatel pred `register` a `device_add_request`).
 std::string lowercaseEmail(std::string_view email);
 
-}  // namespace ithaca::apssh::control
+}  // namespace ithaca::ap::control

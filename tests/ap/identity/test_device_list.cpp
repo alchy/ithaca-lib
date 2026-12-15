@@ -1,14 +1,14 @@
-// @component apssh_identity-tests
+// @component ap_identity-tests
 // @purpose   Test seznamu zarizeni: zlaty retez verzi 1-3 bajt po bajtu, vsech 24 pripadu pravidel prijeti, operace podepisujiciho pocitace a clenstvi.
-// @depends   apssh_identity, apssh_secure, apssh_codec, crypto
+// @depends   ap_identity, ap_secure, ap_codec, crypto
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
 
 #include <algorithm>
@@ -18,16 +18,16 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::identity;
-using apssh::codec::CborValue;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
-using apssh_test::toHex;
+using namespace ithaca::ap::identity;
+using ap::codec::CborValue;
+using ap_test::hexArray;
+using ap_test::hexBytes;
+using ap_test::toHex;
 
 namespace {
 
 struct Fixture {
-    io::Json             json = apssh_test::loadFixture("device-list.json");
+    io::Json             json = ap_test::loadFixture("device-list.json");
     const io::Json&      chain = json.at("chain");
     std::vector<uint8_t> user_private_key = hexBytes(json.at("user_private_scalar"));
     Account              account;
@@ -62,12 +62,12 @@ struct TestDevice {
     NewDevice                                   device;
 
     explicit TestDevice(const std::string& name) {
-        const std::vector<uint8_t> seed = apssh_test::bytesOf("test device " + name);
+        const std::vector<uint8_t> seed = ap_test::bytesOf("test device " + name);
         keys = crypto::SoftwareDeviceKeys::fromSeed(seed).take();
         device.name = name;
         device.signing_key = keys->signingPublicKey();
         device.key_agreement_key = keys->keyAgreementPublicKey();
-        device.key_agreement_signature = apssh::secure::signKeyAgreementKey(*keys).value();
+        device.key_agreement_signature = ap::secure::signKeyAgreementKey(*keys).value();
     }
 };
 
@@ -136,7 +136,7 @@ TEST_CASE("zlaty retez: rozbor, hash, podpis a obal verzi 1-3 bajt po bajtu") {
         // Podepisuji se presne bajty "apssh-list/1" || list_bytes.
         CHECK(crypto::p256Verify(fixture.account.user_public_key, hexBytes(golden.at("signature_input")), envelope.value().signature)
                   .ok());
-        CHECK(golden.at("signature_input").get<std::string>() == toHex(apssh_test::bytesOf("apssh-list/1")) + toHex(list_bytes));
+        CHECK(golden.at("signature_input").get<std::string>() == toHex(ap_test::bytesOf("apssh-list/1")) + toHex(list_bytes));
         if (version > 1) {
             CHECK(toHex(list.previous_list_hash) == fixture.chain.at(version - 2).at("list_hash").get<std::string>());
         }
@@ -185,7 +185,7 @@ TEST_CASE("poradi pravidel: podpis pred obsahem, obsah pred uctem, ucet pred drz
     const std::vector<uint8_t> held = fixture.listBytes(2);
 
     // Neplatny obsah s neplatnym podpisem je bad_signature (obsah se pred overenim podpisu necte).
-    const std::vector<uint8_t> garbage = apssh::codec::encodeCbor(CborValue::text("neni seznam"));
+    const std::vector<uint8_t> garbage = ap::codec::encodeCbor(CborValue::text("neni seznam"));
     CHECK(verdictOf(fixture, encodeSignedDeviceList(garbage, crypto::P256Signature{}), held) == ListVerdict::BadSignature);
     // Tentyz obsah s platnym podpisem je invalid.
     CHECK(verdictOf(fixture, signRaw(fixture, garbage), held) == ListVerdict::Invalid);
@@ -193,7 +193,7 @@ TEST_CASE("poradi pravidel: podpis pred obsahem, obsah pred uctem, ucet pred drz
     CHECK(verdictOf(fixture, signRaw(fixture, std::vector<uint8_t>{0xFF, 0x00}), held) == ListVerdict::Invalid);
     // Prazdny vstup a vstup, ktery neni pole.
     CHECK(verdictOf(fixture, {}, held) == ListVerdict::Invalid);
-    CHECK(verdictOf(fixture, apssh::codec::encodeCbor(CborValue::map()), held) == ListVerdict::Invalid);
+    CHECK(verdictOf(fixture, ap::codec::encodeCbor(CborValue::map()), held) == ListVerdict::Invalid);
 
     // Cizi ucet s nizsi verzi je wrong_account, ne older.
     Account other = fixture.account;
@@ -238,9 +238,9 @@ TEST_CASE("platnost obsahu: pole mimo schema a meze") {
     list = base;
     list.realm = "";
     CHECK(rejected(list));
-    list.realm = "Apssh";
+    list.realm = "Ap";
     CHECK(rejected(list));
-    list.realm = "1apssh";
+    list.realm = "1ap";
     CHECK(rejected(list));
     list.realm = std::string(33, 'a');
     CHECK(rejected(list));
@@ -285,13 +285,13 @@ TEST_CASE("platnost obsahu: pole mimo schema a meze") {
     }
     SUBCASE("rozbor: pole zaznamu mimo schema (primo v CBOR)") {
         const auto withEntryField = [&](const char* key, CborValue value) {
-            CborValue root = apssh::codec::decodeCbor(fixture.listBytes(1)).value();
+            CborValue root = ap::codec::decodeCbor(fixture.listBytes(1)).value();
             CborValue entry = root.find("devices")->at(0);
             entry.set(key, std::move(value));
             CborValue devices = CborValue::array();
             devices.append(std::move(entry));
             root.set("devices", std::move(devices));
-            return apssh::codec::encodeCbor(root);
+            return ap::codec::encodeCbor(root);
         };
         CHECK(parseDeviceList(withEntryField("device_class", CborValue::text("computer"))).ok());
         CHECK(parseDeviceList(withEntryField("device_class", CborValue::text("tablet"))).error().code == ErrorCode::Format);
@@ -306,8 +306,8 @@ TEST_CASE("platnost obsahu: pole mimo schema a meze") {
 
 TEST_CASE("operace podepisujiciho pocitace reprodukuji zlaty retez v1 -> v2 -> v3") {
     const Fixture fixture;
-    apssh_test::EventLog log;
-    const io::Json catalog = apssh_test::loadFixture("log-events.json");
+    ap_test::EventLog log;
+    const io::Json catalog = ap_test::loadFixture("log-events.json");
     const auto issuedAt = [&](size_t version) { return fixture.chain.at(version - 1).at("list").at("issued_at").get<uint64_t>(); };
 
     const Result<SignedListResult> first = createFirstDeviceList(fixture.account.user_id, fixture.account.realm,
@@ -340,7 +340,7 @@ TEST_CASE("operace podepisujiciho pocitace reprodukuji zlaty retez v1 -> v2 -> v
 
     // Log: tri udalosti device_list_signed; druha je zlata zprava katalogu (verze 2).
     REQUIRE(log.events.size() == 3);
-    CHECK(log.events[1] == apssh_test::goldenEvent(catalog, "device_list_signed"));
+    CHECK(log.events[1] == ap_test::goldenEvent(catalog, "device_list_signed"));
     CHECK(log.events[0].message.find("\"version\":1,") != std::string::npos);
     CHECK(log.events[2].message.find("\"device_count\":3") != std::string::npos);
 }
@@ -387,7 +387,7 @@ TEST_CASE("pridani zarizeni: overeni podpisu dohodoveho klice, nahrazeni podle j
             }
             CHECK(found);
         }
-        const DeviceId new_id = apssh::secure::deviceIdOf(device.device.signing_key).value();
+        const DeviceId new_id = ap::secure::deviceIdOf(device.device.signing_key).value();
         CHECK(isDeviceInList(list, new_id, device.device.signing_key));
         for (const DeviceEntry& entry : list.devices) {
             if (entry.device_id != new_id) continue;
@@ -450,7 +450,7 @@ TEST_CASE("pridani zarizeni: overeni podpisu dohodoveho klice, nahrazeni podle j
             DeviceEntry entry;
             entry.name = device.device.name;
             entry.added_at = now;
-            entry.device_id = apssh::secure::deviceIdOf(device.device.signing_key).value();
+            entry.device_id = ap::secure::deviceIdOf(device.device.signing_key).value();
             entry.signing_key = device.device.signing_key;
             entry.key_agreement_key = device.device.key_agreement_key;
             entry.key_agreement_signature = device.device.key_agreement_signature;
@@ -505,7 +505,7 @@ TEST_CASE("odvolani a prejmenovani zarizeni: nova verze navazuje na drzenou a pr
         DeviceId unknown{};
         unknown.fill(0x5a);
         CHECK(removeDeviceFromList(held, unknown, now, fixture.user_private_key).error().code == ErrorCode::NotFound);
-        CHECK(removeDeviceFromList(apssh_test::bytesOf("not a list"), other.device_id, now, fixture.user_private_key).error().code ==
+        CHECK(removeDeviceFromList(ap_test::bytesOf("not a list"), other.device_id, now, fixture.user_private_key).error().code ==
               ErrorCode::InvalidArgument);
     }
     SUBCASE("prejmenovani: meni se jen jmeno jednoho zaznamu") {

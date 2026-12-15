@@ -1,4 +1,4 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Volby spojeni k relay spolecne pro WebSocket i HTTP: duvera TLS, casove meze, meze velikosti, keepalive.
 // @depends   crypto
 // @thread    any
@@ -10,7 +10,7 @@
 #include <functional>
 #include <string>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 struct TransportOptions {
     // Komu klient TLS veri. Vychozi = uloziste systemu; testy: crypto::TlsTrust::testRoot().
@@ -28,9 +28,9 @@ struct TransportOptions {
     int ping_interval_ms = 0;
     // Jak dlouho se po close() ceka na zaviraci ramec protejsku.
     int close_timeout_ms = 3000;
-    // Hlavicka User-Agent; prazdna = "apssh/<verze knihovny>".
+    // Hlavicka User-Agent; prazdna = "ap/<verze knihovny>".
     std::string user_agent;
-    // HTTP proxy (docs/apssh/proxy.md): "auto" (system), "none", nebo "http://[uzivatel@]host:port".
+    // HTTP proxy (docs/ap/proxy.md): "auto" (system), "none", nebo "http://[uzivatel@]host:port".
     std::string proxy = "auto";
     // Heslo k proxy (jen Basic, jen s uzivatelem v `proxy`); nikdy se neuklada ani neloguje.
     std::string proxy_password;
@@ -38,4 +38,4 @@ struct TransportOptions {
     std::function<void(const std::string&)> on_proxy;
 };
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

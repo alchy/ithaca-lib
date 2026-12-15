@@ -1,10 +1,10 @@
-# `ithaca::apssh_control` – řídicí spojení, vrstva L5 (komponenta `apssh_control`)
+# `ithaca::ap_control` – řídicí spojení, vrstva L5 (komponenta `ap_control`)
 
-Cíl CMake `ithaca::apssh_control` (statická knihovna). Staví se jen s volbou
-`ITHACA_LIB_WITH_APSSH=ON` (výchozí `OFF`). Je to vrstva L5 protokolu apssh
-([apssh/design.md](../apssh/design.md), kap. A7). Závazný formát:
-[protocols/apssh-messages.cddl](../protocols/apssh-messages.cddl) a
-[protocols/apssh-messages.md](../protocols/apssh-messages.md).
+Cíl CMake `ithaca::ap_control` (statická knihovna). Staví se jen s volbou
+`ITHACA_LIB_WITH_AP=ON` (výchozí `OFF`). Je to vrstva L5 protokolu ap
+([ap/design.md](../ap/design.md), kap. A7). Závazný formát:
+[protocols/ap-messages.cddl](../protocols/ap-messages.cddl) a
+[protocols/ap-messages.md](../protocols/ap-messages.md).
 
 ## Účel
 
@@ -19,7 +19,7 @@ předává, náhoda jde portem `RandomSource`) a dává:
 - **`ControlServer`** – automat jednoho spojení na straně relay nad `secure::RelayChannelServer`:
   vydává **typované příkazy** a přijímá **typované výsledky**,
 - **`DeviceSession`** – relace mezi dvěma zařízeními nad datovou nohou po `connect` /
-  `incoming_session`: token nohy, apssh obal (`secure::DeviceChannel`), proud šifrovaných dat
+  `incoming_session`: token nohy, ap obal (`secure::DeviceChannel`), proud šifrovaných dat
   a řádné zavření. Relay z ní vidí jen šifru.
 
 ### Dělení práce knihovna × relay
@@ -40,13 +40,13 @@ ve stavu `waiting_account_init` od relay). Výsledek, který k příkazu nepatř
 
 ## Závislosti
 
-- Komponenty `core`, [`crypto`](crypto.md), `log`, [`apssh_codec`](apssh_codec.md),
-  [`apssh_events`](apssh_events.md), [`apssh_secure`](apssh_secure.md),
-  [`apssh_identity`](apssh_identity.md) – jen směrem dolů.
-- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_control)`,
-  vkládání `#include <ithaca/apssh/control/control_client.h>`.
-- Z jiných jazyků: ploché C API [`apssh_c`](apssh_c.md) a balíček Pythonu
-  [`apssh`](apssh_python.md).
+- Komponenty `core`, [`crypto`](crypto.md), `log`, [`ap_codec`](ap_codec.md),
+  [`ap_events`](ap_events.md), [`ap_secure`](ap_secure.md),
+  [`ap_identity`](ap_identity.md) – jen směrem dolů.
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_control)`,
+  vkládání `#include <ithaca/ap/control/control_client.h>`.
+- Z jiných jazyků: ploché C API [`ap_c`](ap_c.md) a balíček Pythonu
+  [`ap`](ap_python.md).
 
 ## Vlákna a real-time
 
@@ -58,11 +58,11 @@ ve stavu `waiting_account_init` od relay). Výsledek, který k příkazu nepatř
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/apssh/control/common.h` | `CloseReason` (včetně `ProtocolViolation`, `TokenInvalid`, `PairTimeout`), `closeReasonName`, `ControlTiming` (ping 25 s, mrtvé spojení 60 s, neregistrované nejvýš 35 min, handshake 30 s – `handshake_timeout_ms`), `WireMessage` |
-| `ithaca/apssh/control/messages.h` | typy všech zpráv (`Hello`, `Register`, `DeviceAddPending`, `Connect`, …), `DeviceInfo`, `Pending`, `ProtocolError`, kodéry a dekodéry požadavků, výsledků, chyb a oznámení, jména výčtů |
-| `ithaca/apssh/control/control_client.h` | `ControlClient`, `ClientAccount`, události `ClientEvent` |
-| `ithaca/apssh/control/control_server.h` | `ControlServer`, příkazy `ServerCommand`, `CommandStatus`, `CommandResult`, `ServerAccount` |
-| `ithaca/apssh/control/device_session.h` | `DeviceSession`, `SessionRole`, události `SessionEvent` |
+| `ithaca/ap/control/common.h` | `CloseReason` (včetně `ProtocolViolation`, `TokenInvalid`, `PairTimeout`), `closeReasonName`, `ControlTiming` (ping 25 s, mrtvé spojení 60 s, neregistrované nejvýš 35 min, handshake 30 s – `handshake_timeout_ms`), `WireMessage` |
+| `ithaca/ap/control/messages.h` | typy všech zpráv (`Hello`, `Register`, `DeviceAddPending`, `Connect`, …), `DeviceInfo`, `Pending`, `ProtocolError`, kodéry a dekodéry požadavků, výsledků, chyb a oznámení, jména výčtů |
+| `ithaca/ap/control/control_client.h` | `ControlClient`, `ClientAccount`, události `ClientEvent` |
+| `ithaca/ap/control/control_server.h` | `ControlServer`, příkazy `ServerCommand`, `CommandStatus`, `CommandResult`, `ServerAccount` |
+| `ithaca/ap/control/device_session.h` | `DeviceSession`, `SessionRole`, události `SessionEvent` |
 
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
 
@@ -98,7 +98,7 @@ uživatelským klíčem a uživatelský klíč přijme jen tehdy, když jeho ve�
 ze kterého počítal potvrzený párovací kód. Automat nic neukládá – co zapsat na disk, nese událost.
 
 Odpovědi relay `invalid` a `not_allowed` na `connect` (cíl je volající sám, cíl mimo účet, cíl
-s rolí `client`) vyrábí `ControlServer`, ne kód relay; kryje je `test_apssh_control_server`
+s rolí `client`) vyrábí `ControlServer`, ne kód relay; kryje je `test_ap_control_server`
 („connect to self is invalid, outside the account not allowed“) a tok `connect`. Relay je testovat
 znovu nemusí – stačí mu test, že příkaz `OpenSession` vyřizuje správně.
 
@@ -118,7 +118,7 @@ znovu nemusí – stačí mu test, že příkaz `OpenSession` vyřizuje správn�
 
 ### `DeviceSession` (relace mezi zařízeními)
 
-Jedna relace = jedna datová noha jednoho zařízení ([apssh-protocol.md](../protocols/apssh-protocol.md),
+Jedna relace = jedna datová noha jednoho zařízení ([ap-protocol.md](../protocols/ap-protocol.md),
 kap. 5–7). Bez I/O: vrstva nad ní otevře WebSocket nohy a přelévá bajty.
 
 | Volání | Význam |
@@ -135,11 +135,11 @@ kap. 5–7). Bez I/O: vrstva nad ní otevře WebSocket nohy a přelévá bajty.
 | `state()`, `role()`, `peerDeviceId()`, `deviceList()`, `bytesSent()`, `bytesReceived()`, … | co relace ví |
 
 **Zprávy nohy nejvýš 64 KiB.** Relay zavře nohu, která pošle zprávu WebSocketu delší než
-64 KiB, kódem 1009 ([apssh-protocol.md](../protocols/apssh-protocol.md), kap. 7). Výstup relace
+64 KiB, kódem 1009 ([ap-protocol.md](../protocols/ap-protocol.md), kap. 7). Výstup relace
 po velkém `send()` je delší (1 MiB dat = přes 1 MiB výstupu najednou). `SessionConnection`
 dělí sama; **kdo vede `DeviceSession` vlastním WebSocketem** (relay v testech, jiný jazyk), musí
 dělit také – nejsnáz `takeOutput(kMaxLegMessageSize)` v cyklu, dokud nevrátí prázdno (C API
-`apssh_session_take_output_limited`, Python `take_output(core.MAX_LEG_MESSAGE_SIZE)`). Stejně tak
+`ap_session_take_output_limited`, Python `take_output(core.MAX_LEG_MESSAGE_SIZE)`). Stejně tak
 do spárování noh smí odejít nejvýš 4 KiB: token a první zpráva handshaku se vejdou, data aplikace
 jdou až po `SessionOpened`.
 
@@ -148,7 +148,7 @@ jdou až po `SessionOpened`.
 | Situace | Kdo co vidí |
 |---|---|
 | protějšek je ten, koho relay ohlásil, ale **není v seznamu zařízení** (ani po výměně seznamů v obalu) | strana, která ho ověřuje: `SessionFailed{peer_unknown}` a zavře bez odpovědi; odmítnuté zařízení vidí jen konec nohy (`closed`) |
-| na noze odpovídá **jiné zařízení, než jaké relay ohlásil** (`target_device_id` / `from_device_id`) | `SessionFailed{decrypt_failed}` už u handshaku: obě `device_id` jsou v prologu apssh obalu, takže se strany neshodnou na klíči dřív, než dojde na seznam |
+| na noze odpovídá **jiné zařízení, než jaké relay ohlásil** (`target_device_id` / `from_device_id`) | `SessionFailed{decrypt_failed}` už u handshaku: obě `device_id` jsou v prologu ap obalu, takže se strany neshodnou na klíči dřív, než dojde na seznam |
 | seznam protějšku neprojde pravidly přijetí (cizí účet, rozdvojení) | `list_rejected` / `list_fork` |
 
 `decrypt_failed` u zařízení mimo seznam tedy neznamená chybu knihovny, ale že relay (nebo
@@ -156,7 +156,7 @@ jdou až po `SessionOpened`.
 nezná, odmítne už `ControlClient` (`incoming_session` se proti seznamu kontroluje) – k noze
 vůbec nedojde. Zařízení s rolí `client` přijímá jen relace aplikací, které mu dovolí aplikace
 (`ControlClient::Config::client_role_applications`, ve fasádě `Device::Options`; výchozí žádné –
-apssh na klientovi nepřijímá nic, apchat dovolí `chat` a fasáda k tomu přidá pomocníka přímé cesty
+ap na klientovi nepřijímá nic, apchat dovolí `chat` a fasáda k tomu přidá pomocníka přímé cesty
 `direct`); ostatní odmítne samo (`incoming_session_refused` s důvodem `role_client`) bez ohledu na to,
 co relay pustí.
 
@@ -198,18 +198,18 @@ v auditu hlásí jako `totp` u kódů, jinak jako mez podle adresy.
 stopu spojení (`connect`, `disconnect`, `register`, `device_add`, `device_added`,
 `device_list_stored`, `device_list_refused`, `account_created`, `account_reset`, `session_open`,
 `email_failed`). Události, které nevznikají na spojení, píše relay sám kodérem
-[`apssh_events`](apssh_events.md). `DeviceSession` píše `e2e_handshake_started`,
+[`ap_events`](ap_events.md). `DeviceSession` píše `e2e_handshake_started`,
 `e2e_handshake_completed` / `e2e_handshake_failed`, `device_list_state_exchanged`,
 `device_list_accepted` / `device_list_rejected` a `e2e_closed`. Tajemství, kódy ani tokeny v logu
 nejsou.
 
 Čas záznamu určuje logger, který automat dostal (`config.logger`). C API a Python dávají
-záznamům čas předaný voláním (`now_ms`), viz [apssh_c.md](apssh_c.md).
+záznamům čas předaný voláním (`now_ms`), viz [ap_c.md](ap_c.md).
 
 ## Příklad
 
-Překládá a spouští se jako test `test_apssh_control_example`
-(`tests/apssh/control/example_apssh_control.cpp`).
+Překládá a spouští se jako test `test_ap_control_example`
+(`tests/ap/control/example_ap_control.cpp`).
 
 ```cpp
 // Relay: jen stav sdílený mezi spojeními.
@@ -239,15 +239,15 @@ device->startRegistration("tomas@firma.cz", now_ms);
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_control_messages` | kodek proti `messages.json` bajt po bajtu oběma směry (12 požadavků, 11 výsledků, 12 oznámení, 3 chyby); přísnost: klíč navíc, chybějící pole, meze, nekanonický tvar |
-| `test_apssh_control_flows` | `ControlClient` proti `ControlServer` v paměti s malým úložištěm; **11 toků** z `control-flows.json`: bajty každé zprávy a posloupnost logu zařízení i relay (registrace, reset, vypršení, zrušení, mez, přidání schválené / odmítnuté / vypršelé, dva počítače a `stale_list`, spojení, `pending` po výpadku) |
-| `test_apssh_control_server` | automat relay proti „surovému“ zařízení: tabulka oprávnění, `account_init` bez kódu, `connect` na sebe a mimo seznam, výsledek, který k příkazu nepatří, fronta požadavků, časové meze (i nastavená mez handshaku), `bye`, `offerNotification`, konec transportu `protocol_error` |
-| `test_apssh_control_client` | automat zařízení proti nepoctivému relay: podvržený dohodový klíč, cizí seznam, obalený klíč, který není klíčem účtu (`unwrap_failed`, `user_key_mismatch`), odpověď bez požadavku, neznámé oznámení, keepalive |
-| `test_apssh_control_device_session` | dvě relace proti sobě přes „hloupou rouru“: token jako první zpráva, 1 MiB oběma směry, roura vidí jen šifru, výměna klíče, řádné zavření × utnutí; zařízení mimo seznam, cizí účet, odvolané zařízení (nedostane nový seznam), novější seznam v obalu, rozdvojení, změněný a přehraný bajt, špatný token, kódy 4001 / 4002, časová mez; založení z `ControlClient` |
-| `test_apssh_control_example` | příklad z této stránky |
+| `test_ap_control_messages` | kodek proti `messages.json` bajt po bajtu oběma směry (12 požadavků, 11 výsledků, 12 oznámení, 3 chyby); přísnost: klíč navíc, chybějící pole, meze, nekanonický tvar |
+| `test_ap_control_flows` | `ControlClient` proti `ControlServer` v paměti s malým úložištěm; **11 toků** z `control-flows.json`: bajty každé zprávy a posloupnost logu zařízení i relay (registrace, reset, vypršení, zrušení, mez, přidání schválené / odmítnuté / vypršelé, dva počítače a `stale_list`, spojení, `pending` po výpadku) |
+| `test_ap_control_server` | automat relay proti „surovému“ zařízení: tabulka oprávnění, `account_init` bez kódu, `connect` na sebe a mimo seznam, výsledek, který k příkazu nepatří, fronta požadavků, časové meze (i nastavená mez handshaku), `bye`, `offerNotification`, konec transportu `protocol_error` |
+| `test_ap_control_client` | automat zařízení proti nepoctivému relay: podvržený dohodový klíč, cizí seznam, obalený klíč, který není klíčem účtu (`unwrap_failed`, `user_key_mismatch`), odpověď bez požadavku, neznámé oznámení, keepalive |
+| `test_ap_control_device_session` | dvě relace proti sobě přes „hloupou rouru“: token jako první zpráva, 1 MiB oběma směry, roura vidí jen šifru, výměna klíče, řádné zavření × utnutí; zařízení mimo seznam, cizí účet, odvolané zařízení (nedostane nový seznam), novější seznam v obalu, rozdvojení, změněný a přehraný bajt, špatný token, kódy 4001 / 4002, časová mez; založení z `ControlClient` |
+| `test_ap_control_example` | příklad z této stránky |
 
-Vektory toků generuje nezávislá implementace v Pythonu (`tools/apssh/apssh_flows.py`, součást
-`tools/apssh/generate.py`); každou zprávu toku generátor ověří proti CDDL.
+Vektory toků generuje nezávislá implementace v Pythonu (`tools/ap/ap_flows.py`, součást
+`tools/ap/generate.py`); každou zprávu toku generátor ověří proti CDDL.
 
 ## Hooky
 

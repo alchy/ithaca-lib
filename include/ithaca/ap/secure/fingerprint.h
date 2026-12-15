@@ -1,23 +1,23 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Otisky klicu, id zarizeni, parovaci kod a jejich zobrazeni (64 hex, 16 skupin po 4).
 // @depends   core, crypto
 // @thread    any
 //
-// otisk         = SHA-256(role || 0x00 || klic)          apssh-protocol.md, kap. 2
+// otisk         = SHA-256(role || 0x00 || klic)          ap-protocol.md, kap. 2
 // parovaci kod  = SHA-256("apssh-pair/1" || 0x00 || signing_key || user_public_key)
 // Stejne bajty klice v jine roli daji jiny otisk. Porovnava se vzdy celych 64 znaku; zkraceny
 // popisek je jen do seznamu. Vlakno: libovolne mimo RT (alokace, zamek komponenty crypto).
 // Chyba Internal u vsech funkci s Result = selhani kryptograficke knihovny.
 #pragma once
 
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/p256.h>
 #include <ithaca/crypto/x25519.h>
 
 #include <string>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 // Otisk podpisoveho klice zarizeni (role "apssh-device/1") = device_id.
 Result<DeviceId> deviceIdOf(const crypto::P256PublicKey& signing_key);
@@ -38,4 +38,4 @@ std::string fingerprintHex(const Fingerprint& fingerprint);
 // Nikdy k porovnani. Chybu nehlasi.
 std::string fingerprintShort(const Fingerprint& fingerprint);
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

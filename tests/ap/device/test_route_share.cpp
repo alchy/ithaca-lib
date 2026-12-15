@@ -1,14 +1,14 @@
-// @component apssh_device-tests
+// @component ap_device-tests
 // @purpose   Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar.
-// @depends   apssh_device, apssh_codec
+// @depends   ap_device, ap_codec
 // @thread    test
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/device/route_share.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/device/route_share.h>
 
 #include <doctest.h>
 
-namespace device = ithaca::apssh::device;
-namespace codec = ithaca::apssh::codec;
+namespace device = ithaca::ap::device;
+namespace codec = ithaca::ap::codec;
 using ithaca::net::RouteHop;
 
 namespace {

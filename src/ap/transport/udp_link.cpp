@@ -1,8 +1,8 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Implementace linky po UDP: hledani cesty, obal datagramu, smycka KCP, zpetny tlak, udrzovani a zavreni.
 // @depends   core, crypto, net
 // @thread    any
-#include <ithaca/apssh/transport/udp_link.h>
+#include <ithaca/ap/transport/udp_link.h>
 
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/hash.h>
@@ -16,7 +16,7 @@
 #include <deque>
 #include <string>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 namespace {
 
@@ -298,4 +298,4 @@ Result<std::unique_ptr<UdpLink>> createUdpLink(UdpLinkOptions options) {
     return std::unique_ptr<UdpLink>(std::move(link));
 }
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

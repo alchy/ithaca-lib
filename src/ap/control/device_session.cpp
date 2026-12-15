@@ -1,15 +1,15 @@
-// @component apssh_control
-// @purpose   Implementace DeviceSession: token nohy, apssh obal nad DeviceChannel, udalosti relace, radne zavreni a log e2e_closed.
-// @depends   apssh_events
+// @component ap_control
+// @purpose   Implementace DeviceSession: token nohy, ap obal nad DeviceChannel, udalosti relace, radne zavreni a log e2e_closed.
+// @depends   ap_events
 // @thread    any
-#include <ithaca/apssh/control/device_session.h>
+#include <ithaca/ap/control/device_session.h>
 
-#include <ithaca/apssh/events/event.h>
+#include <ithaca/ap/events/event.h>
 
 #include <algorithm>
 #include <utility>
 
-namespace ithaca::apssh::control {
+namespace ithaca::ap::control {
 
 using events::EventId;
 using events::Field;
@@ -202,4 +202,4 @@ void DeviceSession::close() {
 
 std::vector<SessionEvent> DeviceSession::takeEvents() { return std::exchange(events_, {}); }
 
-}  // namespace ithaca::apssh::control
+}  // namespace ithaca::ap::control

@@ -1,5 +1,5 @@
 {
-  "description": "Obal relay: Noise_NK_25519_ChaChaPoly_SHA256, zarizeni PC-pracovna -> relay; overovaci ramec, ridici zpravy a vymena klice. apssh-protocol.md, kap. 4 a 6.",
+  "description": "Obal relay: Noise_NK_25519_ChaChaPoly_SHA256, zarizeni PC-pracovna -> relay; overovaci ramec, ridici zpravy a vymena klice. ap-protocol.md, kap. 4 a 6.",
   "fields": {
     "protocol_name": "jmeno sady Noise (32 B ASCII = pocatecni h)",
     "prologue": "presne bajty prologu",

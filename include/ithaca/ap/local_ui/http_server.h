@@ -1,4 +1,4 @@
-// @component apssh_local_web
+// @component ap_local_web
 // @purpose   Maly server HTTP/1.1 jen pro smycku 127.0.0.1: prisny rozbor pozadavku s mezemi (HttpRequestParser, bez I/O), odpovedi, proud udalosti (EventStream) a vlakno na spojeni (HttpServer).
 // @depends   core
 // @thread    any
@@ -43,7 +43,7 @@
 #include <utility>
 #include <vector>
 
-namespace ithaca::apssh::local_ui {
+namespace ithaca::ap::local_ui {
 
 // ---- Pozadavek -----------------------------------------------------------------------------------------
 
@@ -178,4 +178,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace ithaca::apssh::local_ui
+}  // namespace ithaca::ap::local_ui

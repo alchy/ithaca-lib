@@ -1,5 +1,5 @@
-// @component apssh_secure
-// @purpose   Noise rev. 34 pro apssh: handshake NN a NK (25519, ChaChaPoly, SHA256) a sifra smeru s REKEY.
+// @component ap_secure
+// @purpose   Noise rev. 34 pro ap: handshake NN a NK (25519, ChaChaPoly, SHA256) a sifra smeru s REKEY.
 // @depends   core, crypto
 // @thread    any
 //
@@ -9,7 +9,7 @@
 // Vlakno: jedna instance patri jednomu vlaknu; mimo RT.
 #pragma once
 
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/crypto/x25519.h>
@@ -17,7 +17,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 // Vzor handshaku. NN: oba jen s jednorazovymi klici. NK: iniciator zna staticky klic odpovidajiciho.
 enum class NoisePattern : uint8_t { NN, NK };
@@ -80,7 +80,7 @@ public:
     // Probehly obe zpravy handshaku?
     bool finished() const noexcept { return step_ == 2; }
 
-    // Dalsi zprava handshaku s danym payloadem (v apssh prazdny).
+    // Dalsi zprava handshaku s danym payloadem (v ap prazdny).
     // Chyba: InvalidArgument (neni na rade nebo handshake skoncil), Internal.
     Result<std::vector<uint8_t>> writeMessage(ByteView payload);
     // Precte zpravu protejsku a vrati payload. Chyba: VerificationFailed (neplatna znacka nebo
@@ -114,4 +114,4 @@ private:
     crypto::X25519PublicKey remote_ephemeral_{};
 };
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

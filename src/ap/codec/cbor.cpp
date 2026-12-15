@@ -1,16 +1,16 @@
-// @component apssh_codec
-// @purpose   Implementace deterministickeho koderu CBOR a prisneho dekoderu pro protokol apssh.
+// @component ap_codec
+// @purpose   Implementace deterministickeho koderu CBOR a prisneho dekoderu pro protokol ap.
 // @depends   -
 // @thread    any
-#include <ithaca/apssh/codec/cbor.h>
+#include <ithaca/ap/codec/cbor.h>
 
-#include <ithaca/apssh/codec/text.h>
+#include <ithaca/ap/codec/text.h>
 
 #include <algorithm>
 #include <cassert>
 #include <utility>
 
-namespace ithaca::apssh::codec {
+namespace ithaca::ap::codec {
 
 // Pristup dekoderu k vnitrku hodnoty: prida dvojici mapy bez hledani klice. Dekoder uz overil,
 // ze klice striktne rostou, takze se neopakuji (a hledani by u velke mapy bylo kvadraticke).
@@ -340,4 +340,4 @@ Result<CborValue> decodeCbor(ByteView data) {
     return value;
 }
 
-}  // namespace ithaca::apssh::codec
+}  // namespace ithaca::ap::codec

@@ -1,21 +1,21 @@
-// @component apssh_identity
+// @component ap_identity
 // @purpose   Implementace seznamu zarizeni: deterministicke kodovani, prisny rozbor, podpis, pravidla prijeti, nova verze.
-// @depends   apssh_codec, apssh_events, apssh_secure
+// @depends   ap_codec, ap_events, ap_secure
 // @thread    any
-#include <ithaca/apssh/identity/device_list.h>
+#include <ithaca/ap/identity/device_list.h>
 
-#include <ithaca/apssh/codec/cbor.h>
-#include <ithaca/apssh/codec/text.h>
-#include <ithaca/apssh/events/event.h>
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/codec/cbor.h>
+#include <ithaca/ap/codec/text.h>
+#include <ithaca/ap/events/event.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/signatures.h>
 
 #include <algorithm>
 #include <array>
 #include <cstring>
 #include <utility>
 
-namespace ithaca::apssh::identity {
+namespace ithaca::ap::identity {
 
 namespace {
 
@@ -515,4 +515,4 @@ Result<SignedListResult> renameDeviceInList(ByteView held_list_bytes, const Devi
     return signNewList(list.value(), user_private_key, logger);
 }
 
-}  // namespace ithaca::apssh::identity
+}  // namespace ithaca::ap::identity

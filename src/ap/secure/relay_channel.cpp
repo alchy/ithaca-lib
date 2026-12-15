@@ -1,18 +1,18 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Implementace obalu relay: automat zarizeni (Noise NK, overovaci ramec) a automat relay (kontroly 1, 4 a 5).
-// @depends   apssh_events
+// @depends   ap_events
 // @thread    any
-#include <ithaca/apssh/secure/relay_channel.h>
+#include <ithaca/ap/secure/relay_channel.h>
 
 #include "channel_support.h"
 
-#include <ithaca/apssh/events/event.h>
-#include <ithaca/apssh/secure/auth_frame.h>
-#include <ithaca/apssh/secure/fingerprint.h>
+#include <ithaca/ap/events/event.h>
+#include <ithaca/ap/secure/auth_frame.h>
+#include <ithaca/ap/secure/fingerprint.h>
 
 #include <utility>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 namespace {
 
@@ -319,4 +319,4 @@ void RelayChannelServer::transportClosed() {
     }
 }
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

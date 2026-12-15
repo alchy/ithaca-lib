@@ -1,8 +1,8 @@
-// @component apssh_profile
+// @component ap_profile
 // @purpose   Udaje o pocitaci pro profil a device_info: jmeno pocitace, ucet OS a verze OS (Windows, POSIX).
 // @depends   -
 // @thread    any
-#include <ithaca/apssh/profile/profile.h>
+#include <ithaca/ap/profile/profile.h>
 
 #include <cstdlib>
 
@@ -14,7 +14,7 @@
 #  include <unistd.h>
 #endif
 
-namespace ithaca::apssh::profile {
+namespace ithaca::ap::profile {
 
 namespace {
 
@@ -67,4 +67,4 @@ std::string osVersion() {
 
 #endif
 
-}  // namespace ithaca::apssh::profile
+}  // namespace ithaca::ap::profile

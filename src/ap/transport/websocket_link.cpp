@@ -1,12 +1,12 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Implementace klienta WebSocketu nad SecureSocket: handshake HTTP, odesilani maskovanych ramcu, prijem, ping/pong, zavirani s kody, keepalive.
 // @depends   net, crypto
 // @thread    any
-#include <ithaca/apssh/transport/websocket_link.h>
+#include <ithaca/ap/transport/websocket_link.h>
 
 #include "secure_socket.h"
 
-#include <ithaca/apssh/transport/websocket_codec.h>
+#include <ithaca/ap/transport/websocket_codec.h>
 #include <ithaca/crypto/random.h>
 #include <ithaca/net/socket.h>
 
@@ -15,7 +15,7 @@
 #include <deque>
 #include <utility>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 namespace {
 
@@ -363,4 +363,4 @@ LinkOpener webSocketOpener(RelayAddress relay, std::string path, TransportOption
     };
 }
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

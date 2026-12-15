@@ -27,17 +27,17 @@ process::PtySpec shell() {
 #else
     spec.args = {"/bin/sh"};
 #endif
-    spec.env = {{"APSSH_PTY", "hodnota"}};
+    spec.env = {{"AP_PTY", "hodnota"}};
     spec.size = {100, 30};
     return spec;
 }
 
 #if defined(_WIN32)
 const std::string kEnter = "\r";
-const std::string kEcho = "echo apssh-%APSSH_PTY%\r";
+const std::string kEcho = "echo ap-%AP_PTY%\r";
 #else
 const std::string kEnter = "\n";
-const std::string kEcho = "echo apssh-$APSSH_PTY\n";
+const std::string kEcho = "echo ap-$AP_PTY\n";
 #endif
 
 void type(process::PtyProcess& terminal, const std::string& text) {
@@ -74,7 +74,7 @@ TEST_CASE("prikaz do terminalu, vystup zpet a navratovy kod") {
     Screen              screen;
     REQUIRE(terminal.start(shell()).ok());
     type(terminal, kEcho);
-    CHECK(waitFor(terminal, screen, "apssh-hodnota"));
+    CHECK(waitFor(terminal, screen, "ap-hodnota"));
     type(terminal, "exit 7" + kEnter);
     REQUIRE(finishes(terminal, screen));
     CHECK(terminal.exitCode() == 7);
@@ -108,7 +108,7 @@ TEST_CASE("ukonceni beziciho shellu a chyby") {
     process::PtyProcess missing;
     CHECK_FALSE(missing.writeSome({}).ok());
     process::PtySpec nothing;
-    nothing.args = {"neexistujici-program-apssh"};
+    nothing.args = {"neexistujici-program-ap"};
     CHECK_FALSE(missing.start(nothing).ok());
 
     process::PtyProcess running;

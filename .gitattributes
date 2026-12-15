@@ -1,8 +1,8 @@
 
-# apssh: zlate vektory a formaty se porovnavaji bajt po bajtu - vzdy LF
-tests/fixtures/apssh/** text eol=lf
-tools/apssh/** text eol=lf
-docs/protocols/apssh-* text eol=lf
+# ap: zlate vektory a formaty se porovnavaji bajt po bajtu - vzdy LF
+tests/fixtures/ap/** text eol=lf
+tools/ap/** text eol=lf
+docs/protocols/ap-* text eol=lf
 
 # skripty pro shell musi mit LF i v pracovni kopii na Windows (kopie na Linux, WSL)
 *.sh text eol=lf
@@ -11,4 +11,4 @@ docs/protocols/apssh-* text eol=lf
 docs/code-map/** text eol=lf
 
 # testovaci koren TLS ve tvaru DER je binarni
-tests/fixtures/apssh/tls/*.der binary
+tests/fixtures/ap/tls/*.der binary

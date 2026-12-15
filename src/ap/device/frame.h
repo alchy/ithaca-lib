@@ -1,10 +1,10 @@
-// @component apssh_device
+// @component ap_device
 // @purpose   Jedna zprava v relaci mezi zarizenimi: delka (2 B, big-endian) a obsah.
 // @depends   core
 // @thread    any
 #pragma once
 
-#include <ithaca/apssh/device/device.h>
+#include <ithaca/ap/device/device.h>
 #include <ithaca/core/result.h>
 
 #include <chrono>
@@ -12,7 +12,7 @@
 #include <span>
 #include <vector>
 
-namespace ithaca::apssh::device {
+namespace ithaca::ap::device {
 
 inline Status sendFrame(Session& session, std::span<const uint8_t> body) {
     std::vector<uint8_t> frame = {static_cast<uint8_t>(body.size() >> 8), static_cast<uint8_t>(body.size() & 0xff)};
@@ -37,4 +37,4 @@ inline Result<std::vector<uint8_t>> readFrame(Session& session, size_t max, int 
     return makeError(ErrorCode::Timeout, "no message");
 }
 
-}  // namespace ithaca::apssh::device
+}  // namespace ithaca::ap::device

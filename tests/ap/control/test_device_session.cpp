@@ -1,13 +1,13 @@
-// @component apssh_control-tests
+// @component ap_control-tests
 // @purpose   Test relace mezi zarizenimi (DeviceSession): dve relace proti sobe v pameti pres hloupou rouru, prenos 1 MiB, radne zavreni a utnuti, zaporne pripady a zalozeni z ControlClient.
-// @depends   crypto, apssh_secure, apssh_identity, apssh_control
+// @depends   crypto, ap_secure, ap_identity, ap_control
 #include <doctest.h>
 
 #include "control_test_relay.h"
 
-#include <ithaca/apssh/control/device_session.h>
-#include <ithaca/apssh/identity/device_list.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/control/device_session.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
 
 #include <algorithm>
@@ -24,7 +24,7 @@ namespace {
 
 constexpr uint64_t kStart = 1797120000000;
 
-// Hloupa roura misto relay (apssh-protocol.md, kap. 7): prvni zprava kazde nohy musi byt presne
+// Hloupa roura misto relay (ap-protocol.md, kap. 7): prvni zprava kazde nohy musi byt presne
 // 32 B tokenu; roura tokeny sparuje a dal jen preleva bajty. Do sparovani drzi nejvys 4 KiB.
 // Neplatny token = zavreni kodem 4001, druha noha neprisla = 4002 (vola test), vic nez 4 KiB dat
 // pred sparovanim = 1009 (zprava je prilis velka; stejne jako skutecny relay).
@@ -78,7 +78,7 @@ CloseReason legCloseReason(int code) {
 struct Side {
     std::unique_ptr<crypto::SoftwareDeviceKeys> keys;
     DeviceId                                    device_id{};
-    apssh_test::EventLog                        log;
+    ap_test::EventLog                        log;
     std::unique_ptr<DeviceSession>              session;
     std::vector<SessionEvent>                   events;
     std::vector<uint8_t>                        received;
@@ -96,7 +96,7 @@ struct Side {
         return text;
     }
     bool logged(const std::string& part) const {
-        for (const apssh_test::LoggedEvent& event : log.events) {
+        for (const ap_test::LoggedEvent& event : log.events) {
             if (event.message.find(part) != std::string::npos) return true;
         }
         return false;
@@ -111,7 +111,7 @@ struct Side {
 // Svet testu: ucet a zarizeni z control-flows.json; seznamy verze 2 (PC, MacBook) a dalsi verze
 // podepsane v testu uzivatelskym klicem ze sveta vektoru.
 struct World {
-    io::Json          fixture = apssh_test::loadFixture("control-flows.json");
+    io::Json          fixture = ap_test::loadFixture("control-flows.json");
     const io::Json&   world = fixture.at("world");
     identity::Account account;
     std::vector<uint8_t> user_private_key = hexBytes(world.at("user_private_scalar"));
@@ -136,7 +136,7 @@ struct World {
     }
 
     void setDevice(Side& side, const std::string& name) {
-        side.keys = apssh_test::deviceKeys(world.at("devices").at(name));
+        side.keys = ap_test::deviceKeys(world.at("devices").at(name));
         side.device_id = hexArray<32>(world.at("devices").at(name).at("device_id"));
     }
     void setKeys(Side& side, std::unique_ptr<crypto::SoftwareDeviceKeys> keys) {
@@ -227,7 +227,7 @@ std::vector<uint8_t> pattern(size_t size, uint8_t salt) {
 
 }  // namespace
 
-TEST_CASE("apssh session: token goes first, the peer is verified, 1 MiB flows both ways and the close is clean") {
+TEST_CASE("ap session: token goes first, the peer is verified, 1 MiB flows both ways and the close is clean") {
     World w;
     w.open();
     CHECK(w.caller.session->state() == DeviceSession::State::Handshake);
@@ -298,10 +298,10 @@ TEST_CASE("apssh session: token goes first, the peer is verified, 1 MiB flows bo
     CHECK(w.target.session->takeEvents().empty());
     CHECK_FALSE(w.target.session->send(std::vector<uint8_t>{1}).ok());
     // Token ani otevreny text se v logu neobjevi.
-    CHECK_FALSE(w.caller.logged(apssh_test::toHex(w.caller_token)));
+    CHECK_FALSE(w.caller.logged(ap_test::toHex(w.caller_token)));
 }
 
-TEST_CASE("apssh session: output in pieces of at most 64 KiB for whoever drives the leg alone") {
+TEST_CASE("ap session: output in pieces of at most 64 KiB for whoever drives the leg alone") {
     World w;
     w.open();
     CHECK(kMaxLegMessageSize == 65536);
@@ -345,20 +345,20 @@ TEST_CASE("apssh session: output in pieces of at most 64 KiB for whoever drives 
     CHECK(w.caller.session->takeOutput(kMaxLegMessageSize).empty());
 }
 
-TEST_CASE("apssh session: the relay sees only the token and ciphertext") {
+TEST_CASE("ap session: the relay sees only the token and ciphertext") {
     World w;
     w.open();
     std::vector<uint8_t> seen;
     w.tamper = [&](int, std::vector<uint8_t>& bytes) { seen.insert(seen.end(), bytes.begin(), bytes.end()); };
     w.pump();
-    const std::vector<uint8_t> secret = apssh_test::bytesOf("tajna zprava mezi zarizenimi, kterou relay nesmi videt");
+    const std::vector<uint8_t> secret = ap_test::bytesOf("tajna zprava mezi zarizenimi, kterou relay nesmi videt");
     REQUIRE(w.caller.session->send(secret).ok());
     w.pump();
     CHECK(w.target.received == secret);
     CHECK(std::search(seen.begin(), seen.end(), secret.begin(), secret.end()) == seen.end());
 }
 
-TEST_CASE("apssh session: rekey after 65 536 frames keeps both directions readable") {
+TEST_CASE("ap session: rekey after 65 536 frames keeps both directions readable") {
     World w;
     w.open();
     w.pump();
@@ -383,7 +383,7 @@ TEST_CASE("apssh session: rekey after 65 536 frames keeps both directions readab
     CHECK(w.caller.received == w.target.received);
 }
 
-TEST_CASE("apssh session: a device outside the list") {
+TEST_CASE("ap session: a device outside the list") {
     SUBCASE("it holds the account list but is not in it: peer_unknown") {
         World w;
         w.setDevice(w.caller, "notebook");   // seznam verze 2 zna jen PC a MacBook
@@ -451,7 +451,7 @@ TEST_CASE("apssh session: a device outside the list") {
     }
 }
 
-TEST_CASE("apssh session: a newer list travels inside the envelope") {
+TEST_CASE("ap session: a newer list travels inside the envelope") {
     World w;
     // Verze 3: novy MacBook (jine klice) nahradi puvodni zaznam - puvodni MacBook je tim odvolany.
     const auto new_mac = crypto::SoftwareDeviceKeys::generate().take();
@@ -515,7 +515,7 @@ TEST_CASE("apssh session: a newer list travels inside the envelope") {
     }
 }
 
-TEST_CASE("apssh session: changed and replayed bytes") {
+TEST_CASE("ap session: changed and replayed bytes") {
     SUBCASE("a changed byte during the handshake") {
         World w;
         w.open();
@@ -594,7 +594,7 @@ TEST_CASE("apssh session: changed and replayed bytes") {
     }
 }
 
-TEST_CASE("apssh session: token, time limit and truncation") {
+TEST_CASE("ap session: token, time limit and truncation") {
     SUBCASE("a wrong token: the pipe closes the leg with 4001") {
         World w;
         DeviceSession::Config wrong = w.config(w.caller, SessionRole::Caller, w.target.device_id, w.list_2);
@@ -694,8 +694,8 @@ TEST_CASE("apssh session: token, time limit and truncation") {
     }
 }
 
-TEST_CASE("apssh session: ControlClient opens both sessions from connect and incoming_session") {
-    io::Json  fixture = apssh_test::loadFixture("control-flows.json");
+TEST_CASE("ap session: ControlClient opens both sessions from connect and incoming_session") {
+    io::Json  fixture = ap_test::loadFixture("control-flows.json");
     TestRelay relay{fixture};
     relay.addAccount(relay.bytes("signed_list_2"));
     relay.at(700);
@@ -750,18 +750,18 @@ TEST_CASE("apssh session: ControlClient opens both sessions from connect and inc
     pump();
     REQUIRE(caller->state() == DeviceSession::State::Open);
     REQUIRE(target->state() == DeviceSession::State::Open);
-    REQUIRE(caller->send(apssh_test::bytesOf("ahoj z PC")).ok());
-    REQUIRE(target->send(apssh_test::bytesOf("ahoj z MacBooku")).ok());
+    REQUIRE(caller->send(ap_test::bytesOf("ahoj z PC")).ok());
+    REQUIRE(target->send(ap_test::bytesOf("ahoj z MacBooku")).ok());
     pump();
-    CHECK(target->takeReceived() == apssh_test::bytesOf("ahoj z PC"));
-    CHECK(caller->takeReceived() == apssh_test::bytesOf("ahoj z MacBooku"));
+    CHECK(target->takeReceived() == ap_test::bytesOf("ahoj z PC"));
+    CHECK(caller->takeReceived() == ap_test::bytesOf("ahoj z MacBooku"));
 
     // Relace prezije automat ridiciho spojeni (vlastni drzitel seznamu).
     pc.client->close();
     relay.pump();
-    REQUIRE(caller->send(apssh_test::bytesOf("po konci ridiciho spojeni")).ok());
+    REQUIRE(caller->send(ap_test::bytesOf("po konci ridiciho spojeni")).ok());
     pump();
-    CHECK(target->takeReceived() == apssh_test::bytesOf("po konci ridiciho spojeni"));
+    CHECK(target->takeReceived() == ap_test::bytesOf("po konci ridiciho spojeni"));
 
     // Jednim krokem; neregistrovane zarizeni relaci nezalozi.
     // (Relace bere nahodu ze zdroje automatu; v testu je to fronta.)
@@ -773,14 +773,14 @@ TEST_CASE("apssh session: ControlClient opens both sessions from connect and inc
     CHECK(fresh.client->acceptPeerDeviceList(relay.bytes("signed_list_2"), relay.now_ms).code == ErrorCode::InvalidArgument);
 }
 
-TEST_CASE("apssh session: a list received from the peer is handed to the control automaton") {
-    io::Json  fixture = apssh_test::loadFixture("control-flows.json");
+TEST_CASE("ap session: a list received from the peer is handed to the control automaton") {
+    io::Json  fixture = ap_test::loadFixture("control-flows.json");
     TestRelay relay{fixture};
     relay.addAccount(relay.bytes("signed_list_2"));
     relay.at(700);
     Connection& pc = relay.open("pc", "pc", relay.clientAccount(relay.bytes("signed_list_2"), relay.bytes("wrapped_for_pc")));
     World w;
-    const auto notebook = apssh_test::deviceKeys(w.world.at("devices").at("notebook"));
+    const auto notebook = ap_test::deviceKeys(w.world.at("devices").at("notebook"));
     const std::vector<uint8_t> list_3 = w.nextList(w.list_2, *notebook, "Notebook");
     pc.events.clear();
     REQUIRE(pc.client->acceptPeerDeviceList(list_3, relay.now_ms).ok());

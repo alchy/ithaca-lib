@@ -1,8 +1,8 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Implementace vlakna spojeni: smycka nad linkou a handlerem, fronta uloh, opakovani pokusu s rostouci prodlevou.
 // @depends   net, crypto
 // @thread    any
-#include <ithaca/apssh/transport/link_runner.h>
+#include <ithaca/ap/transport/link_runner.h>
 
 #include <ithaca/crypto/random.h>
 #include <ithaca/net/socket.h>
@@ -13,7 +13,7 @@
 #include <system_error>
 #include <utility>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 namespace {
 
@@ -208,4 +208,4 @@ void LinkRunner::serve(Link& link, int attempt) {
     link_ = nullptr;
 }
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

@@ -1,11 +1,11 @@
-// @component apssh_identity
+// @component ap_identity
 // @purpose   Seznam zarizeni podepsany uzivatelskym klicem: kodovani, prisny rozbor, podpis, pravidla prijeti a nova verze.
-// @depends   core, crypto, log, apssh_secure
+// @depends   core, crypto, log, ap_secure
 // @thread    any
 //
 // Seznam je jedine, co rika, ktera zarizeni patri k uctu. Relay ho jen prenasi; duveru nese
 // podpis uzivatelskym klicem (ECDSA P-256, RFC 6979), ktery relay nema.
-// Zavazny format: docs/protocols/apssh-registry.md.
+// Zavazny format: docs/protocols/ap-registry.md.
 //
 //   list_bytes          deterministicke CBOR {realm, devices, user_id, version, issued_at, previous_list_hash}
 //   list_hash           SHA-256(list_bytes)
@@ -19,7 +19,7 @@
 // Vlakno: libovolne mimo RT. Chyba Internal u vsech funkci = selhani kryptograficke knihovny.
 #pragma once
 
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/hash.h>
 #include <ithaca/crypto/p256.h>
@@ -31,7 +31,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ithaca::apssh::identity {
+namespace ithaca::ap::identity {
 
 using crypto::ByteView;
 using secure::DeviceId;
@@ -174,7 +174,7 @@ Result<SignedListResult> addDeviceToList(ByteView held_list_bytes, const NewDevi
 
 // Nova verze bez zarizeni `device_id` (odvolani): verze = drzena + 1, predchozi hash = hash
 // drzeneho seznamu, ostatni zaznamy beze zmeny; odvolane id je v replaced_device_ids.
-// POZOR (docs/apssh/design.md, R3): odvolany pocitac dal zna uzivatelsky klic - odvolani ho
+// POZOR (docs/ap/design.md, R3): odvolany pocitac dal zna uzivatelsky klic - odvolani ho
 // odpoji od relay a ostatnich zarizeni, ale ucet pred nim plne ochrani az vymena klice.
 // Je-li zadan logger, zapise udalost device_list_signed.
 // Chyba: InvalidArgument (drzeny seznam neni platny, verze je vycerpana, zarizeni je jedine v
@@ -190,4 +190,4 @@ Result<SignedListResult> removeDeviceFromList(ByteView held_list_bytes, const De
 Result<SignedListResult> renameDeviceInList(ByteView held_list_bytes, const DeviceId& device_id, std::string_view name,
                                             uint64_t issued_at, ByteView user_private_key, log::Logger* logger = nullptr);
 
-}  // namespace ithaca::apssh::identity
+}  // namespace ithaca::ap::identity

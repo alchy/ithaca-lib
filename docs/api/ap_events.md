@@ -1,13 +1,13 @@
-# `ithaca::apssh_events` – deterministický log protokolu apssh (komponenta `apssh_events`)
+# `ithaca::ap_events` – deterministický log protokolu ap (komponenta `ap_events`)
 
-Cíl CMake `ithaca::apssh_events` (statická knihovna). Staví se jen s volbou
-`ITHACA_LIB_WITH_APSSH=ON` (výchozí `OFF`). Závazný katalog událostí je
-[protocols/apssh-log-events.md](../protocols/apssh-log-events.md), jeho strojová podoba
-`tests/fixtures/apssh/log-events.json`.
+Cíl CMake `ithaca::ap_events` (statická knihovna). Staví se jen s volbou
+`ITHACA_LIB_WITH_AP=ON` (výchozí `OFF`). Závazný katalog událostí je
+[protocols/ap-log-events.md](../protocols/ap-log-events.md), jeho strojová podoba
+`tests/fixtures/ap/log-events.json`.
 
 ## Účel
 
-Všechno, co protokol apssh loguje, je **událost z katalogu**: má pevné jméno, úroveň, kanál a pole
+Všechno, co protokol ap loguje, je **událost z katalogu**: má pevné jméno, úroveň, kanál a pole
 v pevném pořadí. Stejná událost dá vždy bajtově stejnou zprávu – kompaktní JSON
 `{"event":"jméno","pole":hodnota,…}`, žádný volný text. Podle posloupnosti zpráv v logu tak jde
 krok po kroku porovnat, co protokol udělal (klient i relay, C++ i Python).
@@ -27,24 +27,24 @@ nemá pole; volný text, kam by šla vepsat, kodér nenabízí.
 
 ### Katalog se generuje
 
-`include/ithaca/apssh/events/event_id.h` a `src/apssh/events/event_catalog_table.inc` vyrábí
-`tools/apssh/generate_event_catalog.py` z `log-events.json`. Ručně se neupravují.
+`include/ithaca/ap/events/event_id.h` a `src/ap/events/event_catalog_table.inc` vyrábí
+`tools/ap/generate_event_catalog.py` z `log-events.json`. Ručně se neupravují.
 
 ```
-python tools/apssh/generate_event_catalog.py           # přepíše oba soubory
-python tools/apssh/generate_event_catalog.py --check   # nic nezapisuje; ověří, že soubory odpovídají katalogu
+python tools/ap/generate_event_catalog.py           # přepíše oba soubory
+python tools/ap/generate_event_catalog.py --check   # nic nezapisuje; ověří, že soubory odpovídají katalogu
 ```
 
-Po změně katalogu (`tools/apssh/generate.py` → `log-events.json`) se generátor spustí znovu a
-výstup se commitne. Shodu hlídají dva testy: `test_apssh_events_catalog_generated` (`--check`) a
-`test_apssh_events_catalog` (tabulka přeložená v knihovně proti JSON).
+Po změně katalogu (`tools/ap/generate.py` → `log-events.json`) se generátor spustí znovu a
+výstup se commitne. Shodu hlídají dva testy: `test_ap_events_catalog_generated` (`--check`) a
+`test_ap_events_catalog` (tabulka přeložená v knihovně proti JSON).
 
 ## Závislosti
 
 - Komponenty `core` (`Result`, `Status`), `log` (`Logger`, `LogEntry`, `Severity`) a
-  [`apssh_codec`](apssh_codec.md) (hex, UTF-8; linkovaná `PRIVATE`).
-- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_events)`,
-  vkládání `#include <ithaca/apssh/events/event.h>`.
+  [`ap_codec`](ap_codec.md) (hex, UTF-8; linkovaná `PRIVATE`).
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_events)`,
+  vkládání `#include <ithaca/ap/events/event.h>`.
 
 ## Vlákna a real-time
 
@@ -57,8 +57,8 @@ výstup se commitne. Shodu hlídají dva testy: `test_apssh_events_catalog_gener
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/apssh/events/event_id.h` | generovaný výčet `EventId`, `kEventCount`, `kEventMessageMaxBytes` |
-| `ithaca/apssh/events/event.h` | `EventInfo`, `FieldInfo`, `FieldType`, `Field`, `eventInfo`, `findEvent`, `eventField`, `encodeEvent`, `writeEvent`, `emailHint`, `relayLine` |
+| `ithaca/ap/events/event_id.h` | generovaný výčet `EventId`, `kEventCount`, `kEventMessageMaxBytes` |
+| `ithaca/ap/events/event.h` | `EventInfo`, `FieldInfo`, `FieldType`, `Field`, `eventInfo`, `findEvent`, `eventField`, `encodeEvent`, `writeEvent`, `emailHint`, `relayLine` |
 
 ## Klíčové typy
 
@@ -90,12 +90,12 @@ protistrany; komponenty protokolu ji proto u vlastních událostí zahazují (`(
 
 ## Příklad
 
-Překládaný příklad: `tests/apssh/events/example_apssh_events.cpp`.
+Překládaný příklad: `tests/ap/events/example_ap_events.cpp`.
 
 ```cpp
-#include <ithaca/apssh/events/event.h>
+#include <ithaca/ap/events/event.h>
 
-namespace events = ithaca::apssh::events;
+namespace events = ithaca::ap::events;
 
 ithaca::log::Logger logger;
 const ithaca::Status status = events::writeEvent(
@@ -111,10 +111,10 @@ const std::string hint = events::emailHint("tomas@example.com");   // "t***@exam
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_events_catalog` | tabulka v knihovně = `log-events.json`: 93 událostí, úrovně, kanály, pole, typy, hodnoty výčtů |
-| `test_apssh_events_catalog_generated` | generované soubory odpovídají katalogu (`generate_event_catalog.py --check`) |
-| `test_apssh_events_encode` | **všech 93 zlatých zpráv** bajt po bajtu včetně kanálu a úrovně přes odběratele loggeru; `encoding_examples` (escapování, krácení, čísla); `email_hint`; `relay_line`; nejdelší zpráva projde loggerem celá; chyby kodéru |
-| `test_apssh_events_example` | příklad z této stránky |
+| `test_ap_events_catalog` | tabulka v knihovně = `log-events.json`: 93 událostí, úrovně, kanály, pole, typy, hodnoty výčtů |
+| `test_ap_events_catalog_generated` | generované soubory odpovídají katalogu (`generate_event_catalog.py --check`) |
+| `test_ap_events_encode` | **všech 93 zlatých zpráv** bajt po bajtu včetně kanálu a úrovně přes odběratele loggeru; `encoding_examples` (escapování, krácení, čísla); `email_hint`; `relay_line`; nejdelší zpráva projde loggerem celá; chyby kodéru |
+| `test_ap_events_example` | příklad z této stránky |
 
 ## Hooky
 
@@ -123,6 +123,6 @@ const std::string hint = events::emailHint("tomas@example.com");   // "t***@exam
 ## Co zatím chybí
 
 - Události vrstev L1, L3, L5 a relay zatím nikdo nepíše (vrstvy nejsou postavené); katalog a kodér
-  je už pokrývají. Vrstvy L2 a L4 své události píší, viz [apssh_secure.md](apssh_secure.md) a
-  [apssh_identity.md](apssh_identity.md).
+  je už pokrývají. Vrstvy L2 a L4 své události píší, viz [ap_secure.md](ap_secure.md) a
+  [ap_identity.md](ap_identity.md).
 - Vazba pro Python (relay) – přijde s plochým C API.

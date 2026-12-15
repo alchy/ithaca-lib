@@ -11,7 +11,7 @@
 //   auto tls = crypto::TlsClient::create(config);
 //   while (tls.value()->handshake() == crypto::TlsStatus::WantRead) { /* pockej na soket */ }
 //
-// Duvera (docs/apssh/design.md, A3): certifikat serveru se VZDY overuje - jmeno, platnost a retez.
+// Duvera (docs/ap/design.md, A3): certifikat serveru se VZDY overuje - jmeno, platnost a retez.
 //   Windows  retez posoudi system (CertGetCertificateChain + CertVerifyCertificateChainPolicy,
 //            politika SSL) - plati tedy i firemni CA pro inspekci TLS z uloziste systemu;
 //   macOS    Security.framework (SecTrustEvaluateWithError s politikou SSL);

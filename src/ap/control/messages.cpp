@@ -1,19 +1,19 @@
-// @component apssh_control
+// @component ap_control
 // @purpose   Implementace kodeku ridicich zprav: prevod typovanych zprav na deterministicke CBOR a prisne dekodovani podle schematu.
-// @depends   apssh_codec, apssh_secure
+// @depends   ap_codec, ap_secure
 // @thread    any
-#include <ithaca/apssh/control/messages.h>
+#include <ithaca/ap/control/messages.h>
 
-#include <ithaca/apssh/codec/text.h>
-#include <ithaca/apssh/secure/auth_frame.h>
-#include <ithaca/apssh/secure/secret_wrap.h>
+#include <ithaca/ap/codec/text.h>
+#include <ithaca/ap/secure/auth_frame.h>
+#include <ithaca/ap/secure/secret_wrap.h>
 
 #include <algorithm>
 #include <cstring>
 #include <iterator>
 #include <utility>
 
-namespace ithaca::apssh::control {
+namespace ithaca::ap::control {
 
 namespace {
 
@@ -1007,4 +1007,4 @@ Result<ResultBody> decodeResult(MessageType request_type, const codec::CborValue
     return out;
 }
 
-}  // namespace ithaca::apssh::control
+}  // namespace ithaca::ap::control

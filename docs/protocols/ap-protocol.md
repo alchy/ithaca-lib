@@ -1,9 +1,9 @@
-# apssh – formáty vrstvy L2 (`apssh::secure`), verze 1
+# ap – formáty vrstvy L2 (`ap::secure`), verze 1
 
-Závazný popis bajt po bajtu: otisky, podpisy s kontextem, obal relay, apssh obal, rámce, datová
-noha a obalení tajemství. Návrh a důvody: [`../apssh/design.md`](../apssh/design.md), A4. Zprávy
-uvnitř obalu relay: [`apssh-messages.md`](apssh-messages.md) a [`apssh-messages.cddl`](apssh-messages.cddl).
-Seznam zařízení: [`apssh-registry.md`](apssh-registry.md). Zlaté vektory: `tests/fixtures/apssh/`
+Závazný popis bajt po bajtu: otisky, podpisy s kontextem, obal relay, ap obal, rámce, datová
+noha a obalení tajemství. Návrh a důvody: [`../ap/design.md`](../ap/design.md), A4. Zprávy
+uvnitř obalu relay: [`ap-messages.md`](ap-messages.md) a [`ap-messages.cddl`](ap-messages.cddl).
+Seznam zařízení: [`ap-registry.md`](ap-registry.md). Zlaté vektory: `tests/fixtures/ap/`
 (kap. 9).
 
 ## 1. Značení a společná pravidla
@@ -59,9 +59,9 @@ Každý podpis začíná kontextem, takže stejný klíč nikdy nepodepíše ste
 | Podpis | Klíč | Podepisované bajty |
 |---|---|---|
 | handshake obalu relay | podpisový klíč zařízení | `"apssh/1 relay" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
-| handshake apssh obalu | podpisový klíč zařízení | `"apssh/1 e2e" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
+| handshake ap obalu | podpisový klíč zařízení | `"apssh/1 e2e" ‖ 0x00 ‖ role ‖ 0x00 ‖ h` |
 | `key_agreement_signature` | podpisový klíč zařízení | `"apssh-ka/1" ‖ device_id ‖ key_agreement_key` (10 + 32 + 65 B) |
-| seznam zařízení | uživatelský klíč | `"apssh-list/1" ‖ list_bytes` ([registry](apssh-registry.md)) |
+| seznam zařízení | uživatelský klíč | `"apssh-list/1" ‖ list_bytes` ([registry](ap-registry.md)) |
 
 - `role` = `init` (kdo handshake začal) nebo `resp`; `h` = **konečný** hash handshaku Noise (32 B,
   po poslední zprávě handshaku). Vstup podpisu handshaku má tedy 51 B (relay) nebo 49 B (e2e).
@@ -96,7 +96,7 @@ rev. 34, bez úprav.
 
 Vektory: `noise-nk.json`.
 
-## 5. apssh obal – `Noise_NN_25519_ChaChaPoly_SHA256`
+## 5. ap obal – `Noise_NN_25519_ChaChaPoly_SHA256`
 
 Mezi dvěma zařízeními uvnitř datové nohy (kap. 7). Iniciátor (`init`) je **volající** – zařízení,
 které poslalo `connect`; odpovídající (`resp`) je cíl.
@@ -143,7 +143,7 @@ jen do logu):
 | 5 | verze z prologu (`1`) = nejvyšší společná verze z `protocol_versions` obou stran | `version_mismatch` |
 | 6 | zařízení protějšku je v seznamu zařízení podepsaném uživatelským klíčem (po kap. 5.4) | `peer_unknown` |
 
-Kontroly 2, 3 a 6 se týkají jen apssh obalu. Dokud protějšek neprojde kontrolou 6, strana
+Kontroly 2, 3 a 6 se týkají jen ap obalu. Dokud protějšek neprojde kontrolou 6, strana
 neodešle ani nepřijme žádná data aplikace (SSH); smí poslat jen rámce z kap. 5.4.
 
 **Vyjednání verze:** handshake běží ve verzi z prologu a kontextu (`apssh/1`). Seznamy
@@ -160,7 +160,7 @@ Chrání před relayem, který zadrží nový seznam (A6). Po úspěšných kont
    - stejná verze a stejný hash → nic;
    - stejná verze a jiný hash → rozdvojení, zavřít (`list_fork`), varování v UI;
    - protějšek má vyšší verzi → jeho **třetí rámec** (čítač 2) je `signed_device_list`
-     (`[list_bytes, signature]`); příjemce na něj použije pravidla přijetí ([registry](apssh-registry.md),
+     (`[list_bytes, signature]`); příjemce na něj použije pravidla přijetí ([registry](ap-registry.md),
      kap. 4) a ověří, že verze a hash odpovídají ohlášeným. Výsledek jiný než `accepted` → zavřít
      (`list_rejected`);
    - rámec stavu seznamu není platné CBOR podle schématu → zavřít (`list_state_invalid`);
@@ -187,7 +187,7 @@ zavírací rámec = 0x0010 ‖ značka (16 B)        šifrovaný rámec s prázd
 
 - Šifruje se jako každý jiný rámec směru (čítač `n` +1, výměna klíče podle kap. 6); je to jediný
   rámec s délkou 16.
-- Platí **jen v apssh obalu a až po ověření protějšku** (po kroku 3 kap. 5.4). Dřív, a v obalu
+- Platí **jen v ap obalu a až po ověření protějšku** (po kroku 3 kap. 5.4). Dřív, a v obalu
   relay vždy, je rámec délky 16 chyba (`message_length`).
 - Odesílatel po něm v tomto směru **nic dalšího nepošle** a zavře transport. Data, která mu v tu
   chvíli jdou naproti, se zahodí – aplikace, která potřebuje potvrzení, si ho nese ve svém proudu
@@ -213,7 +213,7 @@ rámec = délka (2 B, big-endian) ‖ zpráva Noise (délka bajtů)
 - **Handshake:** délka musí být přesně podle tabulek v kap. 4 a 5.1; jiná → zavřít (`message_length`).
 - **Šifrovaný rámec:** zpráva Noise = šifrový text ‖ značka (16 B), přidaná data prázdná.
   Otevřený text má **1 až 65 519 B**, délka v rámci tedy 17 až 65 535; jiná → zavřít. Jedinou
-  výjimkou je zavírací rámec apssh obalu (prázdný otevřený text, délka 16; kap. 5.5).
+  výjimkou je zavírací rámec ap obalu (prázdný otevřený text, délka 16; kap. 5.5).
 - **Nonce:** čítač Noise `n` (64 bitů), pro každý směr zvlášť od 0, +1 za každý rámec; nonce
   ChaCha20-Poly1305 = 4 nulové bajty ‖ `n` jako 8 B little-endian. Čítač se nepřenáší.
 - **Chyba dešifrování** (neplatná značka) = okamžitě zavřít spojení, bez odpovědi a bez dalšího
@@ -225,7 +225,7 @@ rámec = délka (2 B, big-endian) ‖ zpráva Noise (délka bajtů)
   (`timeout`). U datové nohy běží od založení relace, zahrnuje tedy i čekání na druhou nohu
   (kap. 7). Mez je vlastnost strany, ne formátu: implementace ji smí nastavit jinak (výchozí 30 s).
 - **Řídicí zpráva** (obal relay) = právě jeden rámec, proto má nejvýš 65 519 B. **Proud SSH**
-  (apssh obal) se dělí do rámců libovolně.
+  (ap obal) se dělí do rámců libovolně.
 - **WebSocket:** bajty proudu jdou v binárních zprávách WebSocketu; hranice zpráv nenesou význam
   (příjemce je skládá do proudu). Výjimkou je první zpráva datové nohy (kap. 7).
 
@@ -243,7 +243,7 @@ rámec = délka (2 B, big-endian) ‖ zpráva Noise (délka bajtů)
    auditu zapíše `protocol_error`. Stejným kódem **1009** končí noha, která pošle zprávu
    WebSocketu delší než **64 KiB** – odesílatel proto proud dělí do zpráv nejvýš 65 536 B
    (hranice zpráv nenesou význam, kap. 6).
-4. Hned za tokenem jde handshake apssh obalu (kap. 5), už jako proud (kap. 6): volající pošle
+4. Hned za tokenem jde handshake ap obalu (kap. 5), už jako proud (kap. 6): volající pošle
    zprávu 1 **další zprávou WebSocketu** a na nic nečeká (ani na druhou nohu – relay ji podrží);
    cíl po tokenu čeká na zprávu 1.
 5. Zavření jedné nohy zavře druhou. Řádný konec relace od utnutí odliší zavírací rámec (kap. 5.5),
@@ -252,7 +252,7 @@ rámec = délka (2 B, big-endian) ‖ zpráva Noise (délka bajtů)
    relay znamená konec z důvodu `token_invalid`, kód **4002** `pair_timeout`; jiný konec před
    ověřením protějšku (i kód **1009**) je `closed`.
 
-Datová noha nemá obal relay; `session_token` je jen brána, zařízení prokáže až apssh obal.
+Datová noha nemá obal relay; `session_token` je jen brána, zařízení prokáže až ap obal.
 
 ## 8. Obalení tajemství
 
@@ -282,8 +282,8 @@ Vektory: `secret-wrap.json`.
 
 ## 9. Zlaté vektory a kontrola
 
-Vektory jsou v `tests/fixtures/apssh/*.json` (bajty jako hex malými písmeny, každý soubor má
-`description` a popis polí `fields`). Vyrábí je referenční generátor `tools/apssh/generate.py`
+Vektory jsou v `tests/fixtures/ap/*.json` (bajty jako hex malými písmeny, každý soubor má
+`description` a popis polí `fields`). Vyrábí je referenční generátor `tools/ap/generate.py`
 z pevných semínek `SHA-256("apssh-test-vector/1 " ‖ popisek)`; je to nezávislá kontrola formátu
 v Pythonu, ne implementace protokolu.
 
@@ -294,17 +294,17 @@ v Pythonu, ne implementace protokolu.
 | `key-agreement-signature.json` | `key_agreement_signature`, i neplatné |
 | `noise-public.json` | veřejné vektory Noise NN a NK (cacophony) |
 | `noise-nk.json` | obal relay: handshake, ověřovací rámec, řídicí zprávy, výměna klíče |
-| `noise-nn.json` | apssh obal: handshake, ověřovací rámce, výměna stavu seznamu, data, zavírací rámec, negativní případy |
+| `noise-nn.json` | ap obal: handshake, ověřovací rámce, výměna stavu seznamu, data, zavírací rámec, negativní případy |
 | `secret-wrap.json` | obalení tajemství, `apssh.user_key.wrapped`, negativní případy |
 | `device-list.json` | seznam zařízení verze 1–3 a pravidla přijetí |
 | `messages.json` | příklad každé řídicí zprávy, rámců L2 a veřejného API |
 | `log-events.json` | katalog událostí logu a zlaté zprávy |
-| `control-flows.json` | toky řídicího spojení (registrace, přidání zařízení, spojení, výpadek): zprávy každého spojení v pořadí a log zařízení i relay; vyrábí `tools/apssh/apssh_flows.py`, každou zprávu ověří proti CDDL |
+| `control-flows.json` | toky řídicího spojení (registrace, přidání zařízení, spojení, výpadek): zprávy každého spojení v pořadí a log zařízení i relay; vyrábí `tools/ap/ap_flows.py`, každou zprávu ověří proti CDDL |
 
 ```
-python -m venv .venv && .venv/bin/pip install -r tools/apssh/requirements.txt    (Windows: .venv\Scripts\pip)
-.venv/bin/python tools/apssh/generate.py            # vyrobí vektory znovu
-.venv/bin/python tools/apssh/generate.py --check    # ověří uložené vektory, příklady proti CDDL a katalog logu
+python -m venv .venv && .venv/bin/pip install -r tools/ap/requirements.txt    (Windows: .venv\Scripts\pip)
+.venv/bin/python tools/ap/generate.py            # vyrobí vektory znovu
+.venv/bin/python tools/ap/generate.py --check    # ověří uložené vektory, příklady proti CDDL a katalog logu
 ```
 
 `--check` navíc ověří generátor sám: podpis proti vektoru RFC 6979 (A.2.5), Noise proti veřejným

@@ -1,7 +1,7 @@
 # `ithaca::crypto` – kryptografie a identita zařízení (komponenta `crypto`)
 
-Cíl CMake `ithaca::crypto` (statická knihovna). Staví se jen s volbou `ITHACA_LIB_WITH_APSSH=ON`
-(výchozí `OFF`). Je to vrstva L0 protokolu apssh ([apssh/design.md](../apssh/design.md), kap. A2).
+Cíl CMake `ithaca::crypto` (statická knihovna). Staví se jen s volbou `ITHACA_LIB_WITH_AP=ON`
+(výchozí `OFF`). Je to vrstva L0 protokolu ap ([ap/design.md](../ap/design.md), kap. A2).
 
 ## Účel
 
@@ -108,7 +108,7 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 ### `SoftwareDeviceKeys` – jen testy a milník M1a
 
 Soukromé klíče leží v paměti procesu a dají se vypsat (`serialize`); **není to ochrana
-identity zařízení**. Profil zařízení ([apssh_profile](apssh_profile.md)) je tak ukládá do souboru
+identity zařízení**. Profil zařízení ([ap_profile](ap_profile.md)) je tak ukládá do souboru
 jen pro uživatele, dokud nepřibude čip. Skutečný čip (Windows TPM / CNG, macOS Secure Enclave) přijde později jako
 další implementace téhož portu; kód nad portem se nezmění.
 
@@ -122,7 +122,7 @@ podpisový soukromý klíč `‖` dohodový soukromý klíč.
 ## TLS klient
 
 `TlsClient` je motor TLS **bez soketu**: bajty pod sebou čte a píše portem `ByteStream`, který
-dodá vrstva nad ním ([`apssh_transport`](apssh_transport.md) nad sokety [`net`](net.md)). Všechny
+dodá vrstva nad ním ([`ap_transport`](ap_transport.md) nad sokety [`net`](net.md)). Všechny
 operace jsou neblokující – když proud nemá data nebo nepřijímá, vrátí `WantRead` / `WantWrite`
 a volající počká na soketu.
 
@@ -211,7 +211,7 @@ Result<crypto::SecretBytes> unwrap(crypto::DeviceKeys& device, const Wrapped& wr
 }
 ```
 
-(Příklad jen ukazuje použití API; přesnou konstrukci obalení tajemství protokolu apssh – `info`,
+(Příklad jen ukazuje použití API; přesnou konstrukci obalení tajemství protokolu ap – `info`,
 přidružená data – určuje vrstva L2 a `docs/protocols/`.)
 
 ## Testy
@@ -229,11 +229,11 @@ přidružená data – určuje vrstva L2 a `docs/protocols/`.)
 | `test_crypto_example` | příklad z této stránky |
 
 Klient TLS se zkouší se skutečným serverem na `127.0.0.1` v testech transportu
-(`test_apssh_network_websocket_link`, [apssh_transport](apssh_transport.md#testy)): TLS 1.3 i 1.2,
+(`test_ap_network_websocket_link`, [ap_transport](ap_transport.md#testy)): TLS 1.3 i 1.2,
 jiné jméno, prošlý certifikát, cizí autorita, kořen v PEM i DER, vadný kořen a to, že úložiště
 systému testovací autoritu nezná. **Kladné ověření úložištěm systému** (skutečný veřejný
 certifikát) v testech být nemůže – nesmějí na internet; ověřuje ho zkouška živého relay
-`apssh-probe` ([apssh_connection](apssh_connection.md#zkouška-živého-relay-apssh-probe)).
+`ap-probe` ([ap_connection](ap_connection.md#zkouška-živého-relay-ap-probe)).
 Větve pro macOS a Linux jsou zatím ověřené jen čtením kódu.
 
 ## Hooky

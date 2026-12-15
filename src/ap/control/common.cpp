@@ -1,10 +1,10 @@
-// @component apssh_control
+// @component ap_control
 // @purpose   Jmena duvodu konce ridiciho spojeni podle katalogu logu.
 // @depends   -
 // @thread    any
-#include <ithaca/apssh/control/common.h>
+#include <ithaca/ap/control/common.h>
 
-namespace ithaca::apssh::control {
+namespace ithaca::ap::control {
 
 const char* closeReasonName(CloseReason reason) noexcept {
     switch (reason) {
@@ -27,4 +27,4 @@ const char* closeReasonName(CloseReason reason) noexcept {
     return "";
 }
 
-}  // namespace ithaca::apssh::control
+}  // namespace ithaca::ap::control

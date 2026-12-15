@@ -6,7 +6,7 @@ to sítě dovolí; jinak přes relay. Uživatel nic nenastavuje.
 ## Zásady
 
 - **Relay zůstává nedůvěryhodný** a neví o přímé cestě víc než dnes. Protokol služby se nemění.
-- **Stejné ověření jako přes relay:** po přímé cestě jde celý apssh obal (Noise + podpisy, kontrola
+- **Stejné ověření jako přes relay:** po přímé cestě jde celý ap obal (Noise + podpisy, kontrola
   seznamu zařízení). Přímá cesta je jen jiná `transport::Link` pod `SessionConnection`.
 - **Čím méně logiky, tím bezpečněji:** jedna přímá cesta pro jednu relaci, žádný trvalý stav mezi
   zařízeními, žádné přepínání cesty za běhu.
@@ -49,7 +49,7 @@ Přímý provoz relay **nevidí a nepočítá**; o relaci má jen založení (a 
 - Adresu protějšku určí `nominate`; za běhu se nemění.
 - Typy: `probe`, `probe_ack`, `nominate`, `nominate_ack`, `data` (segment KCP), `ping` (každých 5 s
   ticha), `close` (kód; opakuje se 3×, až po potvrzení všech dat). Nic neplatného 20 s → linka skončí jako výpadek sítě.
-- Šifrování dělá apssh obal uvnitř; značka je jen ochrana proti cizím paketům a utnutí.
+- Šifrování dělá ap obal uvnitř; značka je jen ochrana proti cizím paketům a utnutí.
 - Zpětný tlak: `pendingBytes` = neodeslaná data v KCP (v bajtech); pozastavený příjem = KCP se
   nevybírá, okno se zavře, soket se čte dál (potvrzení, ping).
 - Windows: `SIO_UDP_CONNRESET` vypnuté (odmítnutý port mrtvého kandidáta nesmí nic shodit), velké

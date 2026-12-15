@@ -1,19 +1,19 @@
-// @component apssh_connection-tests
+// @component ap_connection-tests
 // @purpose   Test zaruky "stav drive nez udalost": po precteni udalosti ControlConnection i SessionConnection uz state() nese zmenu, kterou udalost hlasi - nad trubkou v pameti, protistranu krok po kroku vede vlakno testu.
-// @depends   apssh_control, apssh_transport, apssh_connection
+// @depends   ap_control, ap_transport, ap_connection
 //
 // Bez site a bez cekani na cas: jedinou zmenu stavu spojeni vzdy vyvola vlakno testu (posle bajty,
 // zavre trubku) a pak ceka na udalost s vlastni mezi. Mezi udalosti a dotazem na stav se tedy nic
 // dalsiho nedeje; stav cteny PO udalosti ji musi odpovidat.
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/connection/control_connection.h>
-#include <ithaca/apssh/connection/session_connection.h>
-#include <ithaca/apssh/control/control_server.h>
-#include <ithaca/apssh/transport/link_runner.h>
-#include <ithaca/apssh/transport/memory_link.h>
+#include <ithaca/ap/connection/control_connection.h>
+#include <ithaca/ap/connection/session_connection.h>
+#include <ithaca/ap/control/control_server.h>
+#include <ithaca/ap/transport/link_runner.h>
+#include <ithaca/ap/transport/memory_link.h>
 
 #include <chrono>
 #include <memory>
@@ -23,9 +23,9 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
+using namespace ithaca::ap;
+using ap_test::hexArray;
+using ap_test::hexBytes;
 using connection::ControlConnection;
 using connection::ControlConnectionEvent;
 using connection::SessionConnection;
@@ -53,7 +53,7 @@ transport::LinkOpener onceOpener(std::unique_ptr<transport::Link> link) {
 }
 
 struct World {
-    io::Json        fixture = apssh_test::loadFixture("control-flows.json");
+    io::Json        fixture = ap_test::loadFixture("control-flows.json");
     const io::Json& world = fixture.at("world");
 
     control::DeviceInfo info(const char* name) const {
@@ -77,13 +77,13 @@ TEST_CASE("control_connection: stav cteny po udalosti uz nese jeji zmenu (otevre
         CAPTURE(round);
         auto pipe = transport::createMemoryLinkPair();
         std::unique_ptr<transport::Link> relay_end = std::move(pipe.second);
-        const std::unique_ptr<crypto::SoftwareDeviceKeys> keys = apssh_test::deviceKeys(world.world.at("devices").at("pc"));
+        const std::unique_ptr<crypto::SoftwareDeviceKeys> keys = ap_test::deviceKeys(world.world.at("devices").at("pc"));
 
         // Konfigurace relay drzi klic jen jako pohled: vektor musi prezit create().
         const std::vector<uint8_t> service_private_key = hexBytes(world.world.at("service_private_key"));
         control::ControlServer::Config server_config;
         server_config.service_private_key = service_private_key;
-        apssh_test::EventLog relay_log;
+        ap_test::EventLog relay_log;
         server_config.logger = &relay_log.logger;
         server_config.node = "1";
         server_config.client_address = "127.0.0.1";
@@ -131,7 +131,7 @@ TEST_CASE("control_connection: stav cteny po udalosti uz nese jeji zmenu (otevre
                 if (next >= queue.size() && Clock::now() >= deadline) {
                     std::string names;
                     for (const ControlConnectionEvent& event : queue) names += std::string(connection::controlConnectionEventName(event)) + " ";
-                    for (const apssh_test::LoggedEvent& logged : relay_log.events) names += "\n  relay: " + logged.message;
+                    for (const ap_test::LoggedEvent& logged : relay_log.events) names += "\n  relay: " + logged.message;
                     MESSAGE("events so far: " << names << "\n  relay closed: " << server.isClosed());
                     return false;
                 }
@@ -186,8 +186,8 @@ TEST_CASE("session_connection: stav cteny po udalosti uz nese jeji zmenu (otevre
     const World world;
     for (int round = 0; round < 5; ++round) {
         CAPTURE(round);
-        const std::unique_ptr<crypto::SoftwareDeviceKeys> pc_keys = apssh_test::deviceKeys(world.world.at("devices").at("pc"));
-        const std::unique_ptr<crypto::SoftwareDeviceKeys> mac_keys = apssh_test::deviceKeys(world.world.at("devices").at("mac"));
+        const std::unique_ptr<crypto::SoftwareDeviceKeys> pc_keys = ap_test::deviceKeys(world.world.at("devices").at("pc"));
+        const std::unique_ptr<crypto::SoftwareDeviceKeys> mac_keys = ap_test::deviceKeys(world.world.at("devices").at("mac"));
         auto pc_pipe = transport::createMemoryLinkPair();
         auto mac_pipe = transport::createMemoryLinkPair();
         // "Relay" = vlakno testu: z kazde nohy zahodi prvni zpravu (token) a dal preleva bajty.

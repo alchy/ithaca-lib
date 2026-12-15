@@ -1,11 +1,11 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Link po prime ceste UDP: nalezeni cesty, KCP pro spolehlivost, kazdy datagram se znackou HMAC.
 // @depends   core, net
 // @thread    any
 //
 // Datagram: [znacka 16 B][typ 1 B][obsah]. Znacka = HMAC-SHA-256 (zkraceny) nad typem a obsahem
 // klicem smeru odvozenym z klice, ktery znaji jen obe overena zarizeni; vadny datagram se zahodi
-// bez odpovedi, takze KCP zpracuje jen pakety protejsku. Sifrovani dela apssh obal uvnitr linky.
+// bez odpovedi, takze KCP zpracuje jen pakety protejsku. Sifrovani dela ap obal uvnitr linky.
 //
 // Nalezeni cesty (obe strany se obsluhuji pres poll()): `probe` na vsechny kandidaty, zpet
 // `probe_ack`; volajici vybere prvni adresu s odpovedi a posle `nominate`, volany od te chvile
@@ -14,7 +14,7 @@
 // Vlakno: jako kazda Link.
 #pragma once
 
-#include <ithaca/apssh/transport/link.h>
+#include <ithaca/ap/transport/link.h>
 #include <ithaca/core/result.h>
 #include <ithaca/net/punch.h>
 
@@ -22,7 +22,7 @@
 #include <memory>
 #include <vector>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 struct UdpLinkOptions {
     std::shared_ptr<net::UdpProbe> socket;               // otevreny; z nej byly sebrany kandidati
@@ -47,4 +47,4 @@ public:
 // Chyba: InvalidArgument (bez soketu nebo kandidatu), Io (budik).
 Result<std::unique_ptr<UdpLink>> createUdpLink(UdpLinkOptions options);
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

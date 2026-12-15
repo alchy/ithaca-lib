@@ -1,5 +1,5 @@
 {
-  "description": "apssh obal: Noise_NN_25519_ChaChaPoly_SHA256, PC-pracovna (volajici, init) -> MacBook (cil, resp); overovaci ramce, vymena stavu seznamu, data. apssh-protocol.md, kap. 5 a 6.",
+  "description": "ap obal: Noise_NN_25519_ChaChaPoly_SHA256, PC-pracovna (volajici, init) -> MacBook (cil, resp); overovaci ramce, vymena stavu seznamu, data. ap-protocol.md, kap. 5 a 6.",
   "fields": {
     "protocol_name": "jmeno sady Noise (32 B ASCII = pocatecni h)",
     "prologue": "presne bajty prologu",
@@ -13,7 +13,7 @@
     "wire": "bajty na drate: delka sifroveho textu 2 B big-endian || sifrovy text",
     "signature_input": "presne podepisovane bajty: kontext || 0x00 || role || 0x00 || h",
     "verdict": "ocekavany vysledek kontrol overovaciho ramce",
-    "auth_frame_checks": "kontroly overovaciho ramce na cili (MacBook): ceka roli init a zarizeni PC-pracovna; verdict v poradi kontrol z apssh-protocol.md",
+    "auth_frame_checks": "kontroly overovaciho ramce na cili (MacBook): ceka roli init a zarizeni PC-pracovna; verdict v poradi kontrol z ap-protocol.md",
     "list_sync_verdict": "vysledek pravidel prijeti seznamu verze 3 na cili, ktery drzi verzi 2",
     "closing_frame": "zaviraci ramec cile po ramcich z `frames` (kap. 5.5): prazdny otevreny text, zprava Noise je jen znacka 16 B; citac pokracuje"
   },

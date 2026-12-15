@@ -3,7 +3,7 @@
 // @depends   core
 // @thread    any
 //
-// Tvary na drate (stejne jako v protokolu apssh):
+// Tvary na drate (stejne jako v protokolu ap):
 //   verejny klic  nekomprimovany SEC1, 65 bajtu: 0x04 || X || Y
 //   soukromy klic skalar, 32 bajtu big-endian
 //   podpis        surovy r || s, 64 bajtu (zadne DER)

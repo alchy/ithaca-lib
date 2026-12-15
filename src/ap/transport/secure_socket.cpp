@@ -1,4 +1,4 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Implementace SecureSocket: spojeni TCP, handshake TLS s mezi, prevod chyb na duvod selhani spojeni.
 // @depends   core, net
 // @thread    any
@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 int millisecondsUntil(SteadyClock::time_point deadline) noexcept {
     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - SteadyClock::now()).count();
@@ -21,7 +21,7 @@ int millisecondsUntil(SteadyClock::time_point deadline) noexcept {
 
 std::string userAgentOf(const TransportOptions& options) {
     if (!options.user_agent.empty()) return options.user_agent;
-    return std::string("apssh/") + core::versionString();
+    return std::string("ap/") + core::versionString();
 }
 
 namespace {
@@ -189,4 +189,4 @@ std::string SecureSocket::description() const {
     return text;
 }
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

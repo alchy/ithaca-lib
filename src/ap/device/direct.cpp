@@ -1,12 +1,12 @@
-// @component apssh_device
+// @component ap_device
 // @purpose   Implementace dojednani prime cesty: zpravy offer / answer, vlakno volaneho a linka, ktera vybere cestu.
-// @depends   core, crypto, apssh_codec
+// @depends   core, crypto, ap_codec
 // @thread    any
 #include "direct.h"
 
 #include "candidates.h"
 
-#include <ithaca/apssh/codec/cbor.h>
+#include <ithaca/ap/codec/cbor.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/random.h>
 
@@ -14,7 +14,7 @@
 #include <optional>
 #include <vector>
 
-namespace ithaca::apssh::device {
+namespace ithaca::ap::device {
 
 namespace {
 
@@ -465,4 +465,4 @@ transport::LinkOpener directOpener(std::unique_ptr<transport::UdpLink> link, tra
     };
 }
 
-}  // namespace ithaca::apssh::device
+}  // namespace ithaca::ap::device

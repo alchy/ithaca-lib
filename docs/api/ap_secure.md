@@ -1,9 +1,9 @@
-# `ithaca::apssh_secure` – bezpečný kanál apssh, vrstva L2 (komponenta `apssh_secure`)
+# `ithaca::ap_secure` – bezpečný kanál ap, vrstva L2 (komponenta `ap_secure`)
 
-Cíl CMake `ithaca::apssh_secure` (statická knihovna). Staví se jen s volbou
-`ITHACA_LIB_WITH_APSSH=ON` (výchozí `OFF`). Je to vrstva L2 protokolu apssh
-([apssh/design.md](../apssh/design.md), kap. A4). Závazný popis bajtů na drátě:
-[protocols/apssh-protocol.md](../protocols/apssh-protocol.md).
+Cíl CMake `ithaca::ap_secure` (statická knihovna). Staví se jen s volbou
+`ITHACA_LIB_WITH_AP=ON` (výchozí `OFF`). Je to vrstva L2 protokolu ap
+([ap/design.md](../ap/design.md), kap. A4). Závazný popis bajtů na drátě:
+[protocols/ap-protocol.md](../protocols/ap-protocol.md).
 
 ## Účel
 
@@ -15,7 +15,7 @@ proto běží v klientu, v testech nad pamětí i (později přes C API) v relay
   (`RelayChannelClient`, `RelayChannelServer`). Relay se prokazuje statickým klíčem služby,
   zařízení podpisem handshaku klíčem čipu. Je to jen brána ke službě: **důvěru mezi zařízeními
   nenese** (relay je nedůvěryhodné).
-- **apssh obal** – Noise `NN_25519_ChaChaPoly_SHA256` mezi dvěma zařízeními uvnitř datové nohy
+- **ap obal** – Noise `NN_25519_ChaChaPoly_SHA256` mezi dvěma zařízeními uvnitř datové nohy
   (`DeviceChannel`). Obě strany podepíší handshake klíčem čipu, vymění si stav seznamu zařízení a
   ověří, že protějšek do seznamu patří. Teprve potom jdou data aplikace (SSH).
 - **Stavební kameny** použitelné samostatně: Noise (`NoiseHandshake`, `NoiseCipher`), rámce
@@ -30,12 +30,12 @@ proto běží v klientu, v testech nad pamětí i (později přes C API) v relay
 ## Závislosti
 
 - Komponenty `core`, [`crypto`](crypto.md) (veřejně: typy klíčů, port `DeviceKeys`), `log`
-  (volitelný `Logger*`), [`apssh_codec`](apssh_codec.md) a [`apssh_events`](apssh_events.md)
+  (volitelný `Logger*`), [`ap_codec`](ap_codec.md) a [`ap_events`](ap_events.md)
   (linkované `PRIVATE`).
-- Na vrstvu identity (L4) **nezávisí**: co od ní apssh obal potřebuje, říká port
-  `DeviceListPort`; implementuje ho [`apssh_identity`](apssh_identity.md) (`DeviceListKeeper`).
-- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::apssh_secure)`,
-  vkládání `#include <ithaca/apssh/secure/relay_channel.h>`.
+- Na vrstvu identity (L4) **nezávisí**: co od ní ap obal potřebuje, říká port
+  `DeviceListPort`; implementuje ho [`ap_identity`](ap_identity.md) (`DeviceListKeeper`).
+- Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_secure)`,
+  vkládání `#include <ithaca/ap/secure/relay_channel.h>`.
 
 ## Vlákna a real-time
 
@@ -50,17 +50,17 @@ proto běží v klientu, v testech nad pamětí i (později přes C API) v relay
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/apssh/secure/types.h` | `Fingerprint`, `DeviceId`, `HandshakeHash`, `SessionId`, `Envelope`, `HandshakeRole`, `HandshakeFailure`, `ChannelState`, meze rámců, `kHandshakeTimeoutMs` |
-| `ithaca/apssh/secure/random_source.h` | port `RandomSource`, `systemRandomSource()`, `QueuedRandomSource` (jen testy a vektory) |
-| `ithaca/apssh/secure/fingerprint.h` | `deviceIdOf`, `userKeyFingerprint`, `serviceKeyFingerprint`, `pairingCode`, `fingerprintDisplay`, `fingerprintHex`, `fingerprintShort` |
-| `ithaca/apssh/secure/signatures.h` | `handshakeSignatureInput`, `keyAgreementSignatureInput`, `signKeyAgreementKey`, `verifyKeyAgreementSignature` |
-| `ithaca/apssh/secure/noise.h` | `NoisePattern`, `NoiseCipher`, `NoiseTransport`, `NoiseHandshake` |
-| `ithaca/apssh/secure/frame.h` | `encodeFrame`, `FrameAssembler`, `FrameCipher` |
-| `ithaca/apssh/secure/auth_frame.h` | `AuthFrame`, `encodeAuthFrame`, `decodeAuthFrame`, `checkAuthFrame`, `ListState`, `encodeListStateFrame`, `decodeListStateFrame` |
-| `ithaca/apssh/secure/device_list_port.h` | port `DeviceListPort` (seznam zařízení pro apssh obal) |
-| `ithaca/apssh/secure/relay_channel.h` | `RelayChannelClient`, `RelayChannelServer` |
-| `ithaca/apssh/secure/device_channel.h` | `DeviceChannel` |
-| `ithaca/apssh/secure/secret_wrap.h` | `wrapSecret`, `unwrapSecret`, `wrapUserKey`, `unwrapUserKey` |
+| `ithaca/ap/secure/types.h` | `Fingerprint`, `DeviceId`, `HandshakeHash`, `SessionId`, `Envelope`, `HandshakeRole`, `HandshakeFailure`, `ChannelState`, meze rámců, `kHandshakeTimeoutMs` |
+| `ithaca/ap/secure/random_source.h` | port `RandomSource`, `systemRandomSource()`, `QueuedRandomSource` (jen testy a vektory) |
+| `ithaca/ap/secure/fingerprint.h` | `deviceIdOf`, `userKeyFingerprint`, `serviceKeyFingerprint`, `pairingCode`, `fingerprintDisplay`, `fingerprintHex`, `fingerprintShort` |
+| `ithaca/ap/secure/signatures.h` | `handshakeSignatureInput`, `keyAgreementSignatureInput`, `signKeyAgreementKey`, `verifyKeyAgreementSignature` |
+| `ithaca/ap/secure/noise.h` | `NoisePattern`, `NoiseCipher`, `NoiseTransport`, `NoiseHandshake` |
+| `ithaca/ap/secure/frame.h` | `encodeFrame`, `FrameAssembler`, `FrameCipher` |
+| `ithaca/ap/secure/auth_frame.h` | `AuthFrame`, `encodeAuthFrame`, `decodeAuthFrame`, `checkAuthFrame`, `ListState`, `encodeListStateFrame`, `decodeListStateFrame` |
+| `ithaca/ap/secure/device_list_port.h` | port `DeviceListPort` (seznam zařízení pro ap obal) |
+| `ithaca/ap/secure/relay_channel.h` | `RelayChannelClient`, `RelayChannelServer` |
+| `ithaca/ap/secure/device_channel.h` | `DeviceChannel` |
+| `ithaca/ap/secure/secret_wrap.h` | `wrapSecret`, `unwrapSecret`, `wrapUserKey`, `unwrapUserKey` |
 
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
 
@@ -84,7 +84,7 @@ Všechny tři mají stejný tvar:
 **Obal relay**: každý rámec nese právě jednu řídicí zprávu (1 až 65 519 bajtů). Relay nepřijme ani
 nepošle žádnou zprávu, dokud první rámec zařízení není platný ověřovací rámec.
 
-**apssh obal**: po handshaku jde v každém směru ověřovací rámec (čítač 0), rámec stavu seznamu
+**ap obal**: po handshaku jde v každém směru ověřovací rámec (čítač 0), rámec stavu seznamu
 (čítač 1) a od strany s vyšší verzí seznamu podepsaný seznam (čítač 2). Dokud protějšek neprojde
 kontrolou 6 (je v seznamu, který strana po výměně drží), **žádná data aplikace se nepošlou ani
 nepřijmou**. `send()` dělí data do rámců po nejvýš 65 519 bajtech.
@@ -108,16 +108,16 @@ hash), `list_rejected` (seznam protějšku neprošel pravidly přijetí nebo neo
 stavu), `list_state_invalid` (rámec stavu seznamu není platné CBOR podle schématu), `timeout`
 (protějšek nebyl ověřen do 30 s od otevření spojení), `closed` (zavření transportu před ověřením).
 
-### Zavření apssh obalu
+### Zavření ap obalu
 
 `DeviceChannel::close()` pošle **zavírací rámec** (šifrovaný rámec s prázdným otevřeným textem,
-[apssh-protocol.md](../protocols/apssh-protocol.md), kap. 5.5) a kanál zavře; jde jen ve stavu
+[ap-protocol.md](../protocols/ap-protocol.md), kap. 5.5) a kanál zavře; jde jen ve stavu
 `Open`. Příjemce ho pozná (`closedByPeer()`), zavře bez odpovědi a další bajty zahodí. Konec
 transportu bez zavíracího rámce je utnutí: `closedByPeer()` i `closedLocally()` zůstanou `false`.
 `wasOpen()` říká, zda byl protějšek někdy ověřen, `deadlineMs()` dává čas meze handshaku. Stavební
 kameny: `FrameCipher::sealClosing()` / `openClosing()`, `kClosingMessageSize` (16). Obal relay
 zavírací rámec nemá. Vrstva s tokenem nohy a událostmi je
-[`control::DeviceSession`](apssh_control.md).
+[`control::DeviceSession`](ap_control.md).
 
 ### Po selhání
 
@@ -140,7 +140,7 @@ systému. `QueuedRandomSource` vydává předem vložené bajty – jen pro test
 
 ### Log
 
-S nastaveným `logger` píší automaty události katalogu ([apssh_events.md](apssh_events.md)):
+S nastaveným `logger` píší automaty události katalogu ([ap_events.md](ap_events.md)):
 
 | Automat | Události (kanál `apssh.secure`) |
 |---|---|
@@ -161,16 +161,16 @@ S nastaveným `logger` píší automaty události katalogu ([apssh_events.md](ap
 
 ## Příklad
 
-Překládaný příklad: `tests/apssh/secure/example_apssh_secure.cpp` (apssh obal mezi dvěma
+Překládaný příklad: `tests/ap/secure/example_ap_secure.cpp` (ap obal mezi dvěma
 zařízeními je v příkladu vrstvy identity).
 
 ```cpp
-#include <ithaca/apssh/secure/relay_channel.h>
+#include <ithaca/ap/secure/relay_channel.h>
 #include <ithaca/crypto/software_device_keys.h>
 #include <ithaca/crypto/x25519.h>
 
 using namespace ithaca;
-using namespace ithaca::apssh::secure;
+using namespace ithaca::ap::secure;
 
 auto device_keys = crypto::SoftwareDeviceKeys::generate().take();   // v provozu čip
 const crypto::X25519KeyPair service = crypto::x25519GenerateKeyPair().take();
@@ -198,18 +198,18 @@ const std::vector<std::vector<uint8_t>> received = server->takeMessages();
 
 ## Testy
 
-Všechny testy porovnávají se zlatými vektory z `tests/fixtures/apssh/` **bajt po bajtu**.
+Všechny testy porovnávají se zlatými vektory z `tests/fixtures/ap/` **bajt po bajtu**.
 
 | Test | Co ověřuje |
 |---|---|
-| `test_apssh_secure_noise` | veřejné vektory Noise NN a NK (`noise-public.json`); zprávy handshaku, hash, klíče směrů a všechny rámce z `noise-nk.json` a `noise-nn.json`; vektor výměny klíče po 65 536 rámcích; pozměněné zprávy, jiný prolog, jiný klíč služby, přehrání |
-| `test_apssh_secure_frame` | délkový prefix, skládání z proudu po kouscích, meze 1–65 519 a 17–65 535 bajtů |
-| `test_apssh_secure_auth_frame` | zlaté bajty ověřovacích rámců, všech 8 případů `auth_frame_checks`, přednost dřívější kontroly, vadné tvary, rámec stavu seznamu |
-| `test_apssh_secure_fingerprint` | `fingerprints.json` (otisky, zobrazení, párovací kód), `handshake-signatures.json`, `key-agreement-signature.json` včetně záporných |
-| `test_apssh_secure_secret_wrap` | `secret-wrap.json` (obal, soubor s uživatelským klíčem, záporné případy), kontrola `user_public_key`, kontrola podpisu dohodového klíče, meze, port náhody |
-| `test_apssh_secure_relay_channel` | automaty obou stran dají přesně bajty z `noise-nk.json`; úplný handshake s náhodnými klíči po bajtech; posloupnost logu proti zlatým zprávám; záporné případy obou stran (pozměněný bajt, přehrání, délky, časová mez, vadný podpis, verze) |
-| `test_apssh_secure_device_channel` | automaty obou stran dají přesně bajty z `noise-nn.json` včetně výměny seznamu; posloupnost logu; `peer_unknown`, `list_fork`, `list_rejected`, `signature_invalid`, `peer_mismatch`, `peer_is_self`, `decrypt_failed`, `message_length`, časová mez (`timeout`) |
-| `test_apssh_secure_example` | příklad z této stránky |
+| `test_ap_secure_noise` | veřejné vektory Noise NN a NK (`noise-public.json`); zprávy handshaku, hash, klíče směrů a všechny rámce z `noise-nk.json` a `noise-nn.json`; vektor výměny klíče po 65 536 rámcích; pozměněné zprávy, jiný prolog, jiný klíč služby, přehrání |
+| `test_ap_secure_frame` | délkový prefix, skládání z proudu po kouscích, meze 1–65 519 a 17–65 535 bajtů |
+| `test_ap_secure_auth_frame` | zlaté bajty ověřovacích rámců, všech 8 případů `auth_frame_checks`, přednost dřívější kontroly, vadné tvary, rámec stavu seznamu |
+| `test_ap_secure_fingerprint` | `fingerprints.json` (otisky, zobrazení, párovací kód), `handshake-signatures.json`, `key-agreement-signature.json` včetně záporných |
+| `test_ap_secure_secret_wrap` | `secret-wrap.json` (obal, soubor s uživatelským klíčem, záporné případy), kontrola `user_public_key`, kontrola podpisu dohodového klíče, meze, port náhody |
+| `test_ap_secure_relay_channel` | automaty obou stran dají přesně bajty z `noise-nk.json`; úplný handshake s náhodnými klíči po bajtech; posloupnost logu proti zlatým zprávám; záporné případy obou stran (pozměněný bajt, přehrání, délky, časová mez, vadný podpis, verze) |
+| `test_ap_secure_device_channel` | automaty obou stran dají přesně bajty z `noise-nn.json` včetně výměny seznamu; posloupnost logu; `peer_unknown`, `list_fork`, `list_rejected`, `signature_invalid`, `peer_mismatch`, `peer_is_self`, `decrypt_failed`, `message_length`, časová mez (`timeout`) |
+| `test_ap_secure_example` | příklad z této stránky |
 
 ## Hooky
 
@@ -219,5 +219,5 @@ Všechny testy porovnávají se zlatými vektory z `tests/fixtures/apssh/` **baj
 
 - Rozvrh obnovy spojení, keepalive a skutečná síť – vrstva L1 (`transport`).
 - Klíče médií a obálky zpráv – přijdou s řezy R5 a R6.
-- Polouzavření apssh obalu (zavírací rámec končí oba směry).
+- Polouzavření ap obalu (zavírací rámec končí oba směry).
 - Skutečný čip: port `DeviceKeys` má zatím jen softwarovou implementaci.

@@ -1,15 +1,15 @@
 """Relace mezi dvema zarizenimi pres API Pythonu.
 
-@component apssh-python-tests
-@purpose Test relace mezi zarizenimi: cely retez registrace -> pridani zarizeni -> connect -> incoming_session -> dve apssh.core.DeviceSession pres hloupou rouru -> vymena dat; zaporne pripady.
-@depends apssh-python
+@component ap-python-tests
+@purpose Test relace mezi zarizenimi: cely retez registrace -> pridani zarizeni -> connect -> incoming_session -> dve ap.core.DeviceSession pres hloupou rouru -> vymena dat; zaporne pripady.
+@depends ap-python
 """
 from __future__ import annotations
 
 import unittest
 
-import apssh
-import apssh.core as core
+from ithaca import ap
+import ithaca.ap.core as core
 from flow_relay import TestRelay, load_fixture
 
 MEBIBYTE = 1024 * 1024
@@ -18,7 +18,7 @@ CLOSE_REASONS = {TOKEN_INVALID: "token_invalid", PAIR_TIMEOUT: "pair_timeout"}
 
 
 class LegPipe:
-    """Hloupa roura misto relay (apssh-protocol.md, kap. 7): prvni zprava kazde nohy je presne
+    """Hloupa roura misto relay (ap-protocol.md, kap. 7): prvni zprava kazde nohy je presne
     32 B tokenu; roura tokeny sparuje a dal jen preleva bajty. Do sparovani drzi nejvys 4 KiB;
     vic = zavreni kodem 1009 (jako skutecny relay; zarizeni to vidi jako konec nohy "peer")."""
 
@@ -103,7 +103,7 @@ def pump(pipe: LegPipe, sides: list, now_ms: int, tamper=None) -> None:
                 data = tamper(index, data)
             try:
                 side.session.receive(data, now_ms)
-            except apssh.ApsshError:
+            except ap.ApError:
                 pass   # relace chybu sama zapsala a zavrela se; test se pta na udalosti
             side.collect()
 
@@ -189,7 +189,7 @@ class SessionTests(unittest.TestCase):
         first = caller.session.take_output()
         self.assertEqual(first, accepted.session_token)
         self.assertEqual(pipe.message(0, first), 0)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             caller.session.send(b"drive nez je protejsek overeny")
         pump(pipe, [caller, target], now)
         self.assertEqual(caller.names(), ["session_opened"])
@@ -262,15 +262,15 @@ class SessionTests(unittest.TestCase):
 
     def test_session_with_itself_and_bad_configuration(self):
         now = self.relay.now_ms
-        with self.assertRaises(apssh.VerificationFailedError):
+        with self.assertRaises(ap.VerificationFailedError):
             core.DeviceSession(*self.config("caller", "pc", "pc"), now)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.DeviceSession(*self.config("observer", "pc", "mac"), now)
         config, keys = self.config("caller", "pc", "mac")
         config["account"]["signed_device_list"] = b"\x01\x02"
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.DeviceSession(config, keys, now)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             core.DeviceSession(*self.config("caller", "pc", "mac", password="x"), now)
 
     def test_changed_byte(self):
@@ -316,7 +316,7 @@ class SessionTests(unittest.TestCase):
         sides[0].session.send(b"jednou")
         pump(pipe, sides, now, tamper=record)
         self.assertEqual(sides[1].received, b"jednou")
-        with self.assertRaises(apssh.VerificationFailedError):
+        with self.assertRaises(ap.VerificationFailedError):
             sides[1].session.receive(frames[0], now)
         sides[1].collect()
         self.assertEqual(sides[1].last("session_closed").reason, "decrypt_failed")
@@ -356,7 +356,7 @@ class SessionTests(unittest.TestCase):
         # Mez jde zkratit stejnou cestou jako ostatni casy.
         quick = core.DeviceSession(*self.config("caller", "pc", "mac", timing={"handshake_timeout_ms": 500}), now)
         self.assertEqual(quick.next_wake_ms(), now + 501)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             other.session.transport_closed("nonsense")
 
     def test_truncation_is_not_a_clean_close(self):
@@ -431,11 +431,11 @@ class SessionTests(unittest.TestCase):
         pc = relay.open("pc", "pc")
         event = {"event": "connect_accepted", "target_device_id": relay.peers["mac"].device_id,
                  "session_id": relay.bytes("session_id"), "session_token": relay.bytes("caller_token"), "leg_node": "1"}
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             pc.client.open_session(event, relay.now_ms)          # neregistrovane zarizeni
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             pc.client.open_session(pc.last("hello_completed"), relay.now_ms)
-        with self.assertRaises(apssh.InvalidArgumentError):
+        with self.assertRaises(ap.InvalidArgumentError):
             pc.client.accept_peer_device_list(relay.bytes("signed_list_2"), relay.now_ms)
 
 

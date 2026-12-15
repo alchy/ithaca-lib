@@ -1,4 +1,4 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Port nahody pro jadro protokolu (jednorazove klice) a jeho dve implementace: system a pevna fronta.
 // @depends   core, crypto
 // @thread    any
@@ -15,7 +15,7 @@
 #include <span>
 #include <vector>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 // Zdroj nahodnych bajtu. Vlakno: jedna instance se vola z jednoho vlakna.
 class RandomSource {
@@ -46,4 +46,4 @@ private:
     size_t               position_ = 0;
 };
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

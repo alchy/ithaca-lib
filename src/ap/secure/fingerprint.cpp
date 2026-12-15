@@ -1,15 +1,15 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Implementace otisku klicu, parovaciho kodu a jejich zobrazeni.
-// @depends   apssh_codec
+// @depends   ap_codec
 // @thread    any
-#include <ithaca/apssh/secure/fingerprint.h>
+#include <ithaca/ap/secure/fingerprint.h>
 
-#include <ithaca/apssh/codec/text.h>
+#include <ithaca/ap/codec/text.h>
 
 #include <string_view>
 #include <vector>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 namespace {
 
@@ -57,4 +57,4 @@ std::string fingerprintShort(const Fingerprint& fingerprint) {
     return hex.substr(0, 4) + "\xE2\x80\xA6" + hex.substr(hex.size() - 4);   // U+2026 v UTF-8
 }
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

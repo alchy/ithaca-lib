@@ -1,7 +1,7 @@
-"""Prisny validator podmnoziny CDDL pro schema zprav apssh.
+"""Prisny validator podmnoziny CDDL pro schema zprav ap.
 
 @component tools
-@purpose Overi hodnotu proti pravidlu z apssh-messages.cddl (podmnozina CDDL, kterou schema pouziva).
+@purpose Overi hodnotu proti pravidlu z ap-messages.cddl (podmnozina CDDL, kterou schema pouziva).
 @depends -
 
 Podmnozina: pravidla jmeno = typ, volby "/", mapy s textovymi klici a "?", pole s vyskytem n*m,
@@ -11,7 +11,7 @@ jak chce RFC 8610) a .cbor. Mapa je uzavrena: klic mimo schema je chyba.
 
 import re
 
-import apssh_cbor
+import ap_cbor
 
 _TOKEN = re.compile(r'\s+|;[^\n]*|"([^"]*)"|(\d+)|([a-z_][a-z_0-9]*)|(\.\.)|(\.[a-z]+)|([={}\[\](),:?*/])')
 
@@ -170,8 +170,8 @@ class Schema:
             if control == ".regexp":
                 return re.fullmatch(argument[1], value) is not None
             try:
-                return self._match(argument, apssh_cbor.decode(value))
-            except apssh_cbor.CborError:
+                return self._match(argument, ap_cbor.decode(value))
+            except ap_cbor.CborError:
                 return False
         if kind == "map":
             if not isinstance(value, dict):

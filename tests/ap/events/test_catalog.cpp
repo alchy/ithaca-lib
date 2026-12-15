@@ -1,16 +1,16 @@
-// @component apssh_events-tests
+// @component ap_events-tests
 // @purpose   Test, ze katalog udalosti prelozeny do knihovny presne odpovida strojove citelnemu katalogu log-events.json.
-// @depends   apssh_events
+// @depends   ap_events
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/events/event.h>
+#include <ithaca/ap/events/event.h>
 
 #include <string>
 
 using namespace ithaca;
-namespace events = ithaca::apssh::events;
+namespace events = ithaca::ap::events;
 
 namespace {
 
@@ -32,7 +32,7 @@ std::string typeName(const events::FieldInfo& field) {
 }  // namespace
 
 TEST_CASE("katalog v knihovne = log-events.json: udalosti, urovne, kanaly, pole, typy a vycty") {
-    const io::Json fixture = apssh_test::loadFixture("log-events.json");
+    const io::Json fixture = ap_test::loadFixture("log-events.json");
     const io::Json& catalog = fixture.at("events");
     REQUIRE(catalog.size() == events::kEventCount);
     CHECK(fixture.at("maximum_message_bytes").get<size_t>() == events::kEventMessageMaxBytes);
@@ -72,7 +72,7 @@ TEST_CASE("katalog v knihovne = log-events.json: udalosti, urovne, kanaly, pole,
 }
 
 TEST_CASE("katalog: kanaly a urovne jsou jen ty z log-events.json a kanal se vejde do loggeru") {
-    const io::Json fixture = apssh_test::loadFixture("log-events.json");
+    const io::Json fixture = ap_test::loadFixture("log-events.json");
     for (size_t index = 0; index < events::kEventCount; ++index) {
         const events::EventInfo* info = events::eventInfo(static_cast<events::EventId>(index));
         REQUIRE(info != nullptr);

@@ -1,13 +1,13 @@
-// @component apssh_secure-tests
+// @component ap_secure-tests
 // @purpose   Test obaleni tajemstvi: zlate bajty obalu, soubor s obalenym uzivatelskym klicem, zaporne vektory a povinna kontrola user_public_key.
-// @depends   apssh_secure, crypto
+// @depends   ap_secure, crypto
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/secret_wrap.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/secret_wrap.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
 
 #include <memory>
@@ -15,15 +15,15 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::secure;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
-using apssh_test::toHex;
+using namespace ithaca::ap::secure;
+using ap_test::hexArray;
+using ap_test::hexBytes;
+using ap_test::toHex;
 
 namespace {
 
 struct Fixture {
-    io::Json    json = apssh_test::loadFixture("secret-wrap.json");
+    io::Json    json = ap_test::loadFixture("secret-wrap.json");
     const io::Json& wrap = json.at("wrap");
     const io::Json& file = json.at("user_key_wrapped_file");
     std::string user_id = wrap.at("user_id").get<std::string>();
@@ -39,7 +39,7 @@ QueuedRandomSource randomWith(const io::Json& scalar) {
 // Klice zarizeni podle device_id ze zaporneho vektoru (MacBook nebo PC-pracovna).
 std::unique_ptr<crypto::SoftwareDeviceKeys> keysFor(const Fixture& fixture, const std::string& device_id) {
     for (const io::Json* device : {&fixture.wrap.at("recipient"), &fixture.file.at("recipient")}) {
-        if (device->at("device_id").get<std::string>() == device_id) return apssh_test::deviceKeys(*device);
+        if (device->at("device_id").get<std::string>() == device_id) return ap_test::deviceKeys(*device);
     }
     FAIL("unknown device in the vector");
     return nullptr;
@@ -62,7 +62,7 @@ TEST_CASE("zlaty vektor: obal pro MacBook je bajtove shodny a prijemce ho otevre
     CHECK(toHex(ByteView(wrapped.value()).first(65)) == fixture.wrap.at("ephemeral_public_key").get<std::string>());
     CHECK(random.remaining() == 0);
 
-    auto keys = apssh_test::deviceKeys(recipient);
+    auto keys = ap_test::deviceKeys(recipient);
     const Result<crypto::SecretBytes> opened = unwrapSecret(wrapped.value(), fixture.user_id, "user-key", *keys);
     REQUIRE(opened.ok());
     CHECK(toHex(opened.value().view()) == fixture.wrap.at("secret").get<std::string>());
@@ -71,7 +71,7 @@ TEST_CASE("zlaty vektor: obal pro MacBook je bajtove shodny a prijemce ho otevre
 TEST_CASE("zlaty vektor: soubor s obalenym uzivatelskym klicem (obal pro vlastni dohodovy klic)") {
     const Fixture fixture;
     const io::Json& recipient = fixture.file.at("recipient");
-    auto keys = apssh_test::deviceKeys(recipient);
+    auto keys = ap_test::deviceKeys(recipient);
     const crypto::P256PublicKey user_public_key = hexArray<65>(fixture.file.at("user_public_key"));
     const Result<crypto::P256Signature> signature = signKeyAgreementKey(*keys);
     REQUIRE(signature.ok());
@@ -104,7 +104,7 @@ TEST_CASE("zaporne vektory: obal se neotevre (znacka, ucel, user_id, jine zarize
 
 TEST_CASE("unwrapUserKey: klic se prijme jen pri shode s user_public_key, ktery zarizeni zna") {
     const Fixture fixture;
-    auto keys = apssh_test::deviceKeys(fixture.wrap.at("recipient"));
+    auto keys = ap_test::deviceKeys(fixture.wrap.at("recipient"));
     const std::vector<uint8_t> golden = hexBytes(fixture.wrap.at("wrapped"));
     const crypto::P256PublicKey user_public_key = hexArray<65>(fixture.file.at("user_public_key"));
     REQUIRE(unwrapUserKey(golden, fixture.user_id, *keys, user_public_key).ok());
@@ -135,8 +135,8 @@ TEST_CASE("unwrapUserKey: klic se prijme jen pri shode s user_public_key, ktery 
 
 TEST_CASE("wrapUserKey: obaluje se jen na dohodovy klic s platnym podpisem prijemce") {
     const Fixture fixture;
-    auto recipient = apssh_test::deviceKeys(fixture.wrap.at("recipient"));
-    auto other = apssh_test::deviceKeys(fixture.file.at("recipient"));
+    auto recipient = ap_test::deviceKeys(fixture.wrap.at("recipient"));
+    auto other = ap_test::deviceKeys(fixture.file.at("recipient"));
     const std::vector<uint8_t> secret = hexBytes(fixture.wrap.at("secret"));
     const crypto::P256Signature valid = signKeyAgreementKey(*recipient).value();
 
@@ -156,7 +156,7 @@ TEST_CASE("wrapUserKey: obaluje se jen na dohodovy klic s platnym podpisem prije
 
 TEST_CASE("wrapSecret / unwrapSecret: meze, ucel a nahoda") {
     const Fixture fixture;
-    auto keys = apssh_test::deviceKeys(fixture.wrap.at("recipient"));
+    auto keys = ap_test::deviceKeys(fixture.wrap.at("recipient"));
     const DeviceId device_id = hexArray<32>(fixture.wrap.at("recipient").at("device_id"));
     const crypto::P256PublicKey key = keys->keyAgreementPublicKey();
     const std::vector<uint8_t> secret = {1, 2, 3};

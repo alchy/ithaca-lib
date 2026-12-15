@@ -1,5 +1,5 @@
-// @component apssh_codec
-// @purpose   Drobne prevody textu pro protokol apssh: hex <-> bajty a kontrola a kraceni UTF-8.
+// @component ap_codec
+// @purpose   Drobne prevody textu pro protokol ap: hex <-> bajty a kontrola a kraceni UTF-8.
 // @depends   core
 // @thread    any
 //
@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ithaca::apssh::codec {
+namespace ithaca::ap::codec {
 
 // Hex malymi pismeny (tvar zlatych vektoru). Chybu nehlasi.
 std::string toHexLower(std::span<const uint8_t> bytes);
@@ -33,4 +33,4 @@ bool isValidUtf8(std::string_view text) noexcept;
 // Text musi byt platne UTF-8. Vlakno: libovolne, RT-SAFE. Chybu nehlasi.
 size_t utf8PrefixSize(std::string_view text, size_t max_code_points) noexcept;
 
-}  // namespace ithaca::apssh::codec
+}  // namespace ithaca::ap::codec

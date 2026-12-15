@@ -1,4 +1,4 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Tunel pres HTTP proxy: CONNECT a overeni po 407 (Basic, Negotiate, NTLM).
 // @depends   core, net
 // @thread    any
@@ -13,7 +13,7 @@
 #include <chrono>
 #include <string>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 struct TunnelTarget {
     std::string host;
@@ -28,4 +28,4 @@ Result<net::TcpSocket> openProxyTunnel(const net::ProxyStep& proxy, const Tunnel
                                        std::chrono::steady_clock::time_point deadline, int connect_timeout_ms, net::Waker* cancel,
                                        bool& connected);
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

@@ -1,20 +1,20 @@
-// @component apssh_control
+// @component ap_control
 // @purpose   Implementace ControlClient: hello a pending, parovani odpovedi, registrace, pridani zarizeni z obou stran, spojeni, keepalive.
-// @depends   apssh_secure
+// @depends   ap_secure
 // @thread    any
-#include <ithaca/apssh/control/control_client.h>
+#include <ithaca/ap/control/control_client.h>
 
 #include "helpers.h"
 
-#include <ithaca/apssh/secure/fingerprint.h>
-#include <ithaca/apssh/secure/secret_wrap.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/secret_wrap.h>
+#include <ithaca/ap/secure/signatures.h>
 
 #include <algorithm>
 #include <span>
 #include <utility>
 
-namespace ithaca::apssh::control {
+namespace ithaca::ap::control {
 
 namespace {
 
@@ -894,7 +894,7 @@ void ControlClient::handleDeviceAddResult(const DeviceAddResult& result, uint64_
 }
 
 // Prijme seznam a klic z `device_add_result` - az po potvrzeni parovaciho kodu na tomto zarizeni
-// (apssh-registry.md, kap. 6).
+// (ap-registry.md, kap. 6).
 void ControlClient::tryCompleteDeviceAdd(uint64_t now_ms) {
     if (!pairing_result_.has_value() || !pairing_code_confirmed_) return;
     const DeviceAddResult result = std::move(*pairing_result_);
@@ -1070,4 +1070,4 @@ Status ControlClient::connect(const DeviceId& target_device_id, std::string_view
     return okStatus();
 }
 
-}  // namespace ithaca::apssh::control
+}  // namespace ithaca::ap::control

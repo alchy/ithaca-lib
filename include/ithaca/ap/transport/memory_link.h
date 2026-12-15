@@ -1,4 +1,4 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Adapter portu Link v pameti: dvojice spojenych koncu pro testy celeho spojeni v procesu bez site.
 // @depends   -
 // @thread    any
@@ -8,13 +8,13 @@
 // spojeni. Kazdy konec patri jednomu vlaknu (smeji to byt ruzna vlakna); wake() odkudkoli.
 #pragma once
 
-#include <ithaca/apssh/transport/link.h>
+#include <ithaca/ap/transport/link.h>
 
 #include <memory>
 #include <utility>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 std::pair<std::unique_ptr<Link>, std::unique_ptr<Link>> createMemoryLinkPair();
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

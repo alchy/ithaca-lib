@@ -1,4 +1,4 @@
-// @component apssh_device
+// @component ap_device
 // @purpose   Zkouska prime cesty mezi dvema pocitaci uctu: vymena adres sifrovanou relaci a oslovovani UDP.
 // @depends   net
 // @thread    any
@@ -10,14 +10,14 @@
 // Vnejsi adresu zjistuje kazda strana u STUN sveho relay (port UDP 3478).
 #pragma once
 
-#include <ithaca/apssh/device/device.h>
+#include <ithaca/ap/device/device.h>
 #include <ithaca/net/punch.h>
 
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace ithaca::apssh::device {
+namespace ithaca::ap::device {
 
 inline constexpr const char* kPunchApplication = "punch";
 
@@ -34,4 +34,4 @@ PunchReport punchDevice(Device& device, const control::DeviceId& peer);
 // Volana strana: obslouzi prijatou relaci a zavre ji.
 void answerPunch(Device& device, Session& session, const std::function<bool()>& cancelled = {});   // `cancelled` = program konci
 
-}  // namespace ithaca::apssh::device
+}  // namespace ithaca::ap::device

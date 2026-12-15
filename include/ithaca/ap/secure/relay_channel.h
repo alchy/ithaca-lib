@@ -1,10 +1,10 @@
-// @component apssh_secure
+// @component ap_secure
 // @purpose   Obal relay (Noise NK + podpis cipem): stavove automaty zarizeni (RelayChannelClient) a relay (RelayChannelServer) bez I/O.
 // @depends   core, crypto, log
 // @thread    any
 //
 // Obal relay bezi na ridicim spojeni mezi zarizenim (iniciator) a relay (odpovidajici);
-// apssh-protocol.md, kap. 4 a 6. Je to jen brana ke sluzbe - duveru mezi zarizenimi nenese.
+// ap-protocol.md, kap. 4 a 6. Je to jen brana ke sluzbe - duveru mezi zarizenimi nenese.
 //
 //   zarizeni -> relay   e, es                 48 B
 //   relay -> zarizeni   e, ee                 48 B
@@ -22,10 +22,10 @@
 // Vlakno: jedna instance patri jednomu vlaknu; mimo RT (podpis cipem smi blokovat).
 #pragma once
 
-#include <ithaca/apssh/secure/frame.h>
-#include <ithaca/apssh/secure/noise.h>
-#include <ithaca/apssh/secure/random_source.h>
-#include <ithaca/apssh/secure/types.h>
+#include <ithaca/ap/secure/frame.h>
+#include <ithaca/ap/secure/noise.h>
+#include <ithaca/ap/secure/random_source.h>
+#include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/device_keys.h>
 #include <ithaca/crypto/secret_bytes.h>
@@ -37,7 +37,7 @@
 #include <optional>
 #include <vector>
 
-namespace ithaca::apssh::secure {
+namespace ithaca::ap::secure {
 
 // Strana zarizeni. Loguje udalosti relay_handshake_started / _completed / _failed (kanal
 // apssh.secure), je-li zadan logger.
@@ -155,4 +155,4 @@ private:
     std::vector<std::vector<uint8_t>> messages_;
 };
 
-}  // namespace ithaca::apssh::secure
+}  // namespace ithaca::ap::secure

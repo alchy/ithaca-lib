@@ -1,43 +1,43 @@
-# Protokol apssh (jen s ITHACA_LIB_WITH_APSSH): pet komponent jadra bez I/O, transport (L1) a beh
+# Protokol ap (jen s ITHACA_LIB_WITH_AP): pet komponent jadra bez I/O, transport (L1) a beh
 # automatu nad siti; kazda komponenta ma vlastni cil.
-# Zavislosti vedou jen dolu (docs/layers.json, docs/apssh/design.md A1 a A11):
+# Zavislosti vedou jen dolu (docs/layers.json, docs/ap/design.md A1 a A11):
 #
-#   ithaca::apssh_codec     prisne deterministicke CBOR, hex, UTF-8          <- core
-#   ithaca::apssh_events    katalog a koder udalosti logu                    <- core (log), apssh_codec
-#   ithaca::apssh_secure    L2: Noise NK / NN, ramce, obaly, otisky, obaleni <- crypto, apssh_codec, apssh_events
-#   ithaca::apssh_identity  L4: seznam zarizeni, pravidla prijeti            <- apssh_secure a vse pod nim
-#   ithaca::apssh_control   L5: ridici zpravy, automaty zarizeni a relay     <- apssh_identity a vse pod nim
-#   ithaca::apssh_transport L1: Link, WebSocket pres TLS, HTTP, vlakno spojeni <- core, net, crypto
-#   ithaca::apssh_connection  ridici spojeni a relace nad siti                <- apssh_control, apssh_transport
-#   ithaca::apssh_profile   L6: profil zarizeni na disku                     <- io, apssh_control, apssh_transport
-#   ithaca::apssh_device    L6: fasada Device (profil + spojeni + relace)    <- apssh_connection, apssh_profile
+#   ithaca::ap_codec     prisne deterministicke CBOR, hex, UTF-8          <- core
+#   ithaca::ap_events    katalog a koder udalosti logu                    <- core (log), ap_codec
+#   ithaca::ap_secure    L2: Noise NK / NN, ramce, obaly, otisky, obaleni <- crypto, ap_codec, ap_events
+#   ithaca::ap_identity  L4: seznam zarizeni, pravidla prijeti            <- ap_secure a vse pod nim
+#   ithaca::ap_control   L5: ridici zpravy, automaty zarizeni a relay     <- ap_identity a vse pod nim
+#   ithaca::ap_transport L1: Link, WebSocket pres TLS, HTTP, vlakno spojeni <- core, net, crypto
+#   ithaca::ap_connection  ridici spojeni a relace nad siti                <- ap_control, ap_transport
+#   ithaca::ap_profile   L6: profil zarizeni na disku                     <- io, ap_control, ap_transport
+#   ithaca::ap_device    L6: fasada Device (profil + spojeni + relace)    <- ap_connection, ap_profile
 #
-# Prvnich pet komponent nema sokety, vlakna ani hodiny; sit a vlakno spojeni ma jen apssh_transport
-# (a nad nim apssh_connection a apssh_device), disk jen apssh_profile. Stranky: docs/api/apssh_*.md.
-if(ITHACA_LIB_WITH_APSSH)
-    # --- apssh_codec ---------------------------------------------------------------------------
-    add_library(ithaca_apssh_codec STATIC
+# Prvnich pet komponent nema sokety, vlakna ani hodiny; sit a vlakno spojeni ma jen ap_transport
+# (a nad nim ap_connection a ap_device), disk jen ap_profile. Stranky: docs/api/ap_*.md.
+if(ITHACA_LIB_WITH_AP)
+    # --- ap_codec ---------------------------------------------------------------------------
+    add_library(ithaca_ap_codec STATIC
         codec/cbor.cpp
         codec/text.cpp)
-    add_library(ithaca::apssh_codec ALIAS ithaca_apssh_codec)
-    ithaca_target_defaults(ithaca_apssh_codec)
-    target_compile_features(ithaca_apssh_codec PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_codec PUBLIC ithaca::core)
+    add_library(ithaca::ap_codec ALIAS ithaca_ap_codec)
+    ithaca_target_defaults(ithaca_ap_codec)
+    target_compile_features(ithaca_ap_codec PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_codec PUBLIC ithaca::core)
 
-    # --- apssh_events --------------------------------------------------------------------------
-    # event_catalog_table.inc a include/ithaca/apssh/events/event_id.h generuje
-    # tools/apssh/generate_event_catalog.py z tests/fixtures/apssh/log-events.json.
-    add_library(ithaca_apssh_events STATIC
+    # --- ap_events --------------------------------------------------------------------------
+    # event_catalog_table.inc a include/ithaca/ap/events/event_id.h generuje
+    # tools/ap/generate_event_catalog.py z tests/fixtures/ap/log-events.json.
+    add_library(ithaca_ap_events STATIC
         events/event.cpp)
-    add_library(ithaca::apssh_events ALIAS ithaca_apssh_events)
-    ithaca_target_defaults(ithaca_apssh_events)
-    target_compile_features(ithaca_apssh_events PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_events
+    add_library(ithaca::ap_events ALIAS ithaca_ap_events)
+    ithaca_target_defaults(ithaca_ap_events)
+    target_compile_features(ithaca_ap_events PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_events
         PUBLIC  ithaca::core
-        PRIVATE ithaca::apssh_codec)
+        PRIVATE ithaca::ap_codec)
 
-    # --- apssh_secure (L2) ---------------------------------------------------------------------
-    add_library(ithaca_apssh_secure STATIC
+    # --- ap_secure (L2) ---------------------------------------------------------------------
+    add_library(ithaca_ap_secure STATIC
         secure/auth_frame.cpp
         secure/device_channel.cpp
         secure/fingerprint.cpp
@@ -48,42 +48,42 @@ if(ITHACA_LIB_WITH_APSSH)
         secure/secret_wrap.cpp
         secure/signatures.cpp
         secure/types.cpp)
-    add_library(ithaca::apssh_secure ALIAS ithaca_apssh_secure)
-    ithaca_target_defaults(ithaca_apssh_secure)
-    target_compile_features(ithaca_apssh_secure PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_secure
+    add_library(ithaca::ap_secure ALIAS ithaca_ap_secure)
+    ithaca_target_defaults(ithaca_ap_secure)
+    target_compile_features(ithaca_ap_secure PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_secure
         PUBLIC  ithaca::core ithaca::crypto
-        PRIVATE ithaca::apssh_codec ithaca::apssh_events)
+        PRIVATE ithaca::ap_codec ithaca::ap_events)
 
-    # --- apssh_identity (L4) -------------------------------------------------------------------
-    add_library(ithaca_apssh_identity STATIC
+    # --- ap_identity (L4) -------------------------------------------------------------------
+    add_library(ithaca_ap_identity STATIC
         identity/device_list.cpp
         identity/device_list_keeper.cpp)
-    add_library(ithaca::apssh_identity ALIAS ithaca_apssh_identity)
-    ithaca_target_defaults(ithaca_apssh_identity)
-    target_compile_features(ithaca_apssh_identity PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_identity
-        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure
-        PRIVATE ithaca::apssh_codec ithaca::apssh_events)
+    add_library(ithaca::ap_identity ALIAS ithaca_ap_identity)
+    ithaca_target_defaults(ithaca_ap_identity)
+    target_compile_features(ithaca_ap_identity PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_identity
+        PUBLIC  ithaca::core ithaca::crypto ithaca::ap_secure
+        PRIVATE ithaca::ap_codec ithaca::ap_events)
 
-    # --- apssh_control (L5, ridici spojeni bez I/O) ---------------------------------------------
-    add_library(ithaca_apssh_control STATIC
+    # --- ap_control (L5, ridici spojeni bez I/O) ---------------------------------------------
+    add_library(ithaca_ap_control STATIC
         control/common.cpp
         control/control_client.cpp
         control/control_server.cpp
         control/device_session.cpp
         control/messages.cpp)
-    add_library(ithaca::apssh_control ALIAS ithaca_apssh_control)
-    ithaca_target_defaults(ithaca_apssh_control)
-    target_compile_features(ithaca_apssh_control PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_control
-        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_codec ithaca::apssh_events ithaca::apssh_secure
-                ithaca::apssh_identity)
+    add_library(ithaca::ap_control ALIAS ithaca_ap_control)
+    ithaca_target_defaults(ithaca_ap_control)
+    target_compile_features(ithaca_ap_control PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_control
+        PUBLIC  ithaca::core ithaca::crypto ithaca::ap_codec ithaca::ap_events ithaca::ap_secure
+                ithaca::ap_identity)
 
-    # --- apssh_transport (L1): prvni sitovy kod protokolu ---------------------------------------
+    # --- ap_transport (L1): prvni sitovy kod protokolu ---------------------------------------
     # Port Link, klient WebSocketu pres TLS (vlastni, nad ithaca::net a TLS z ithaca::crypto), maly
     # klient HTTP, trubka v pameti a vlakno spojeni LinkRunner. Na vrstvach L2 - L5 nezavisi.
-    add_library(ithaca_apssh_transport STATIC
+    add_library(ithaca_ap_transport STATIC
         transport/http_client.cpp
         transport/link_runner.cpp
         transport/memory_link.cpp
@@ -95,133 +95,133 @@ if(ITHACA_LIB_WITH_APSSH)
         transport/secure_socket.cpp
         transport/websocket_codec.cpp
         transport/websocket_link.cpp)
-    add_library(ithaca::apssh_transport ALIAS ithaca_apssh_transport)
-    ithaca_target_defaults(ithaca_apssh_transport)
-    target_compile_features(ithaca_apssh_transport PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_transport
+    add_library(ithaca::ap_transport ALIAS ithaca_ap_transport)
+    ithaca_target_defaults(ithaca_ap_transport)
+    target_compile_features(ithaca_ap_transport PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_transport
         PUBLIC  ithaca::core ithaca::crypto
         PRIVATE ithaca::net)
-    target_include_directories(ithaca_apssh_transport PRIVATE "${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp")
+    target_include_directories(ithaca_ap_transport PRIVATE "${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp")
     # Cizi kod se preklada bez nasich varovani.
     set_source_files_properties("${ITHACA_LIB_SOURCE_DIR}/3rd-party/kcp/ikcp.c" PROPERTIES COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/w,-w>")
     if(WIN32)
-        target_link_libraries(ithaca_apssh_transport PRIVATE secur32)
+        target_link_libraries(ithaca_ap_transport PRIVATE secur32)
     endif()
 
-    # --- apssh_connection: beh automatu L5 nad linkou L1 ----------------------------------------
+    # --- ap_connection: beh automatu L5 nad linkou L1 ----------------------------------------
     # Ridici spojeni (ControlConnection), relace nad datovou nohou (SessionConnection) a dotaz
-    # `compat` - automaty bez I/O z apssh_control obsluhovane vlaknem spojeni z apssh_transport.
-    add_library(ithaca_apssh_connection STATIC
+    # `compat` - automaty bez I/O z ap_control obsluhovane vlaknem spojeni z ap_transport.
+    add_library(ithaca_ap_connection STATIC
         connection/compat.cpp
         connection/control_connection.cpp
         connection/session_connection.cpp)
-    add_library(ithaca::apssh_connection ALIAS ithaca_apssh_connection)
-    ithaca_target_defaults(ithaca_apssh_connection)
-    target_compile_features(ithaca_apssh_connection PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_connection
-        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_control ithaca::apssh_transport
-        PRIVATE ithaca::apssh_events ithaca::apssh_codec ithaca::json)
+    add_library(ithaca::ap_connection ALIAS ithaca_ap_connection)
+    ithaca_target_defaults(ithaca_ap_connection)
+    target_compile_features(ithaca_ap_connection PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_connection
+        PUBLIC  ithaca::core ithaca::crypto ithaca::ap_control ithaca::ap_transport
+        PRIVATE ithaca::ap_events ithaca::ap_codec ithaca::json)
 
-    # --- apssh_profile: profil zarizeni na disku -------------------------------------------------
+    # --- ap_profile: profil zarizeni na disku -------------------------------------------------
     # Klice zarizeni (softwarove uloziste), nastaveni, ucet, seznam zarizeni a pripnuty klic sluzby
     # ve slozce profilu; atomicke zapisy, zamek proti druhemu procesu.
-    add_library(ithaca_apssh_profile STATIC
+    add_library(ithaca_ap_profile STATIC
         profile/profile.cpp
         profile/system_info.cpp)
-    add_library(ithaca::apssh_profile ALIAS ithaca_apssh_profile)
-    ithaca_target_defaults(ithaca_apssh_profile)
-    target_compile_features(ithaca_apssh_profile PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_profile
-        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure ithaca::apssh_identity ithaca::apssh_control
-                ithaca::apssh_transport
-        PRIVATE ithaca::io ithaca::apssh_codec ithaca::json)
+    add_library(ithaca::ap_profile ALIAS ithaca_ap_profile)
+    ithaca_target_defaults(ithaca_ap_profile)
+    target_compile_features(ithaca_ap_profile PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_profile
+        PUBLIC  ithaca::core ithaca::crypto ithaca::ap_secure ithaca::ap_identity ithaca::ap_control
+                ithaca::ap_transport
+        PRIVATE ithaca::io ithaca::ap_codec ithaca::json)
 
-    # --- apssh_device (L6): fasada ---------------------------------------------------------------
+    # --- ap_device (L6): fasada ---------------------------------------------------------------
     # Device: profil + ridici spojeni + relace za jednim objektem; vse se samo uklada do profilu.
-    add_library(ithaca_apssh_device STATIC
+    add_library(ithaca_ap_device STATIC
         device/device.cpp
         device/direct.cpp
         device/punch.cpp
         device/route_share.cpp)
-    add_library(ithaca::apssh_device ALIAS ithaca_apssh_device)
-    ithaca_target_defaults(ithaca_apssh_device)
-    target_compile_features(ithaca_apssh_device PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_device
-        PUBLIC  ithaca::core ithaca::crypto ithaca::apssh_secure ithaca::apssh_identity ithaca::apssh_control
-                ithaca::apssh_transport ithaca::apssh_connection ithaca::apssh_profile ithaca::net
-        PRIVATE ithaca::apssh_codec ithaca::crypto)
+    add_library(ithaca::ap_device ALIAS ithaca_ap_device)
+    ithaca_target_defaults(ithaca_ap_device)
+    target_compile_features(ithaca_ap_device PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_device
+        PUBLIC  ithaca::core ithaca::crypto ithaca::ap_secure ithaca::ap_identity ithaca::ap_control
+                ithaca::ap_transport ithaca::ap_connection ithaca::ap_profile ithaca::net
+        PRIVATE ithaca::ap_codec ithaca::crypto)
 
-    # --- apssh_local_web (L6): mistni webove rozhrani bez protokolu a bez SSH --------------------------
+    # --- ap_local_web (L6): mistni webove rozhrani bez protokolu a bez SSH --------------------------
     # Server HTTP jen na 127.0.0.1, ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, CSP, heslo),
     # proud udalosti; sluzbu (UiBackend) a stranku dava aplikace.
-    add_library(ithaca_apssh_local_web STATIC
+    add_library(ithaca_ap_local_web STATIC
         local_ui/http_server.cpp
         local_ui/local_ui.cpp)
-    add_library(ithaca::apssh_local_web ALIAS ithaca_apssh_local_web)
-    ithaca_target_defaults(ithaca_apssh_local_web)
-    target_compile_features(ithaca_apssh_local_web PUBLIC cxx_std_20)
-    target_link_libraries(ithaca_apssh_local_web
+    add_library(ithaca::ap_local_web ALIAS ithaca_ap_local_web)
+    ithaca_target_defaults(ithaca_ap_local_web)
+    target_compile_features(ithaca_ap_local_web PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_local_web
         PUBLIC  ithaca::core
         PRIVATE ithaca::net ithaca::crypto ithaca::json)
 
-    # --- apssh_c: ploche C API a sdilena knihovna `apssh` ---------------------------------------
-    # Jediny sdileny cil knihovny (apssh.dll / libapssh.so / libapssh.dylib); nad nim stoji balicek
-    # Pythonu python/apssh (cffi). Exportuji se jen funkce z include/ithaca/apssh/apssh_c.h:
-    #   Windows  - __declspec(dllexport) z makra APSSH_API (zadny soubor .def),
-    #   Linux    - skryta viditelnost, --exclude-libs,ALL a seznam exportu linkeru (jen apssh_*),
-    #   macOS    - skryta viditelnost + seznam exportu "_apssh_*".
+    # --- ap_c: ploche C API a sdilena knihovna `ap` ---------------------------------------
+    # Jediny sdileny cil knihovny (ap.dll / libap.so / libap.dylib); nad nim stoji balicek
+    # Pythonu python/ithaca/ap (cffi). Exportuji se jen funkce z include/ithaca/ap/ap_c.h:
+    #   Windows  - __declspec(dllexport) z makra AP_API (zadny soubor .def),
+    #   Linux    - skryta viditelnost, --exclude-libs,ALL a seznam exportu linkeru (jen ap_*),
+    #   macOS    - skryta viditelnost + seznam exportu "_ap_*".
     # Staticke cile jsou prelozene jako kod nezavisly na umisteni (ITHACA_LIB_POSITION_INDEPENDENT_CODE).
-    # Zdroje C API jsou objektova knihovna `ithaca_apssh_c`: aplikace nad knihovnou si z ni muze
-    # postavit vlastni sdilenou knihovnu s dalsimi funkcemi (apssh_c_extension.h).
-    add_library(ithaca_apssh_c OBJECT
-        c_api/apssh_c.cpp
-        c_api/apssh_c_connection.cpp
-        c_api/apssh_c_device.cpp
+    # Zdroje C API jsou objektova knihovna `ithaca_ap_c`: aplikace nad knihovnou si z ni muze
+    # postavit vlastni sdilenou knihovnu s dalsimi funkcemi (ap_c_extension.h).
+    add_library(ithaca_ap_c OBJECT
+        c_api/ap_c.cpp
+        c_api/ap_c_connection.cpp
+        c_api/ap_c_device.cpp
         c_api/json_values.cpp)
-    add_library(ithaca::apssh_c ALIAS ithaca_apssh_c)
-    ithaca_target_defaults(ithaca_apssh_c)
-    target_compile_features(ithaca_apssh_c PUBLIC cxx_std_20)
-    target_compile_definitions(ithaca_apssh_c PUBLIC APSSH_BUILDING_SHARED)
-    target_include_directories(ithaca_apssh_c PUBLIC "${ITHACA_LIB_SOURCE_DIR}/include")
-    set_target_properties(ithaca_apssh_c PROPERTIES
+    add_library(ithaca::ap_c ALIAS ithaca_ap_c)
+    ithaca_target_defaults(ithaca_ap_c)
+    target_compile_features(ithaca_ap_c PUBLIC cxx_std_20)
+    target_compile_definitions(ithaca_ap_c PUBLIC AP_BUILDING_SHARED)
+    target_include_directories(ithaca_ap_c PUBLIC "${ITHACA_LIB_SOURCE_DIR}/include")
+    set_target_properties(ithaca_ap_c PROPERTIES
         C_VISIBILITY_PRESET hidden
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON)
-    target_link_libraries(ithaca_apssh_c
-        PUBLIC ithaca::apssh_device ithaca::apssh_profile ithaca::apssh_connection ithaca::apssh_transport
-               ithaca::apssh_control ithaca::apssh_identity
-               ithaca::apssh_secure ithaca::apssh_events ithaca::apssh_codec ithaca::crypto ithaca::core ithaca::json)
+    target_link_libraries(ithaca_ap_c
+        PUBLIC ithaca::ap_device ithaca::ap_profile ithaca::ap_connection ithaca::ap_transport
+               ithaca::ap_control ithaca::ap_identity
+               ithaca::ap_secure ithaca::ap_events ithaca::ap_codec ithaca::crypto ithaca::core ithaca::json)
 
-    add_library(ithaca_apssh_shared SHARED)
-    add_library(ithaca::apssh_shared ALIAS ithaca_apssh_shared)
-    ithaca_target_defaults(ithaca_apssh_shared)
-    target_include_directories(ithaca_apssh_shared PUBLIC "${ITHACA_LIB_SOURCE_DIR}/include")
-    set_target_properties(ithaca_apssh_shared PROPERTIES
-        OUTPUT_NAME apssh
+    add_library(ithaca_ap_shared SHARED)
+    add_library(ithaca::ap_shared ALIAS ithaca_ap_shared)
+    ithaca_target_defaults(ithaca_ap_shared)
+    target_include_directories(ithaca_ap_shared PUBLIC "${ITHACA_LIB_SOURCE_DIR}/include")
+    set_target_properties(ithaca_ap_shared PROPERTIES
+        OUTPUT_NAME ap
         # Jedno misto pro vsechny generatory: testy Pythonu knihovnu hledaji tady.
-        RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh"
-        LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh"
-        ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/apssh")
+        RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/ap"
+        LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/ap"
+        ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/ap")
     # Objekty primo pripojenych objektovych knihoven jdou do knihovny prave jednou (CMake >= 3.12).
-    target_link_libraries(ithaca_apssh_shared PRIVATE ithaca_apssh_c)
+    target_link_libraries(ithaca_ap_shared PRIVATE ithaca_ap_c)
     if(APPLE)
-        target_link_options(ithaca_apssh_shared PRIVATE "LINKER:-exported_symbol,_apssh_*")
+        target_link_options(ithaca_ap_shared PRIVATE "LINKER:-exported_symbol,_ap_*")
     elseif(UNIX)
-        # Seznam exportu pro linker: ven jdou jen apssh_* (i slabe symboly sablon std zustanou uvnitr).
-        set(_apssh_exports "${CMAKE_CURRENT_BINARY_DIR}/apssh_exports.map")
-        file(WRITE "${_apssh_exports}" "{ global: apssh_*; local: *; };\n")
-        target_link_options(ithaca_apssh_shared PRIVATE
-            "LINKER:--exclude-libs,ALL" "LINKER:--version-script=${_apssh_exports}")
-        set_property(TARGET ithaca_apssh_shared APPEND PROPERTY LINK_DEPENDS "${_apssh_exports}")
+        # Seznam exportu pro linker: ven jdou jen ap_* (i slabe symboly sablon std zustanou uvnitr).
+        set(_ap_exports "${CMAKE_CURRENT_BINARY_DIR}/ap_exports.map")
+        file(WRITE "${_ap_exports}" "{ global: ap_*; local: *; };\n")
+        target_link_options(ithaca_ap_shared PRIVATE
+            "LINKER:--exclude-libs,ALL" "LINKER:--version-script=${_ap_exports}")
+        set_property(TARGET ithaca_ap_shared APPEND PROPERTY LINK_DEPENDS "${_ap_exports}")
     endif()
 
-    # Instalace sdilene knihovny a hlavicky C API: cmake --install <build> --component apssh
+    # Instalace sdilene knihovny a hlavicky C API: cmake --install <build> --component ap
     # (mimo vychozi instalaci, aby se nepridavala do instalace aplikace nad knihovnou).
     include(GNUInstallDirs)
-    install(TARGETS ithaca_apssh_shared EXCLUDE_FROM_ALL COMPONENT apssh
+    install(TARGETS ithaca_ap_shared EXCLUDE_FROM_ALL COMPONENT ap
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
         LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
-    install(FILES "${ITHACA_LIB_SOURCE_DIR}/include/ithaca/apssh/apssh_c.h" EXCLUDE_FROM_ALL COMPONENT apssh
-        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/ithaca/apssh")
+    install(FILES "${ITHACA_LIB_SOURCE_DIR}/include/ithaca/ap/ap_c.h" EXCLUDE_FROM_ALL COMPONENT ap
+        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/ithaca/ap")
 endif()

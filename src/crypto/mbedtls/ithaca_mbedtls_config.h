@@ -8,7 +8,7 @@
 // Zapnuto: PSA Crypto (bez uloziste klicu), SHA-256, HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM,
 // krivky secp256r1 a Curve25519, ECDSA vcetne deterministickeho (RFC 6979), ECDH, generator
 // CTR-DRBG se zdrojem entropie operacniho systemu.
-// Klient TLS (crypto::TlsClient, transport apssh): TLS 1.3 a 1.2 jen jako klient, jen vymena klice
+// Klient TLS (crypto::TlsClient, transport ap): TLS 1.3 a 1.2 jen jako klient, jen vymena klice
 // ECDHE (X25519, P-256, P-384) s AEAD, cteni certifikatu X.509 (RSA i ECDSA, SHA-256/384/512),
 // SNI. Kvuli TLS 1.3 je zapnute MBEDTLS_USE_PSA_CRYPTO.
 // Vypnuto: server TLS, DTLS, obnova relace (tickets), renegociace, CBC, PSK, zapis certifikatu,

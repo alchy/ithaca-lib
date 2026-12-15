@@ -1,11 +1,11 @@
-// @component apssh_transport
+// @component ap_transport
 // @purpose   Adresa relay (jmeno nebo adresa IP a port) a cesty sluzby, ktere si zarizeni sklada samo.
 // @depends   core
 // @thread    any
 //
 // Zarizeni zna jen adresu relay z konfigurace; cesty (`/apssh/v1/control`, `/apssh/v1/leg/<uzel>`,
 // `/apssh/v1/compat`) si sklada samo. Relay posila jen cislo uzlu nohy - s tokenem tak zarizeni
-// nejde poslat jinam (docs/apssh/design.md, A7).
+// nejde poslat jinam (docs/ap/design.md, A7).
 #pragma once
 
 #include <ithaca/core/result.h>
@@ -14,7 +14,7 @@
 #include <string>
 #include <string_view>
 
-namespace ithaca::apssh::transport {
+namespace ithaca::ap::transport {
 
 inline constexpr uint16_t kDefaultRelayPort = 443;
 
@@ -40,4 +40,4 @@ inline constexpr const char* kCompatPath = "/apssh/v1/compat";
 // stejne pravidlo jako `map` v nginx; uzel prichazi od neduveryhodneho relay).
 Result<std::string> legPath(std::string_view leg_node);
 
-}  // namespace ithaca::apssh::transport
+}  // namespace ithaca::ap::transport

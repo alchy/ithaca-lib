@@ -1,8 +1,8 @@
-# Cil ithaca::crypto (STATIC, jen s ITHACA_LIB_WITH_APSSH): tenka obalka nad mbedTLS (PSA Crypto),
+# Cil ithaca::crypto (STATIC, jen s ITHACA_LIB_WITH_AP): tenka obalka nad mbedTLS (PSA Crypto),
 # port identity zarizeni DeviceKeys se softwarovou implementaci a klient TLS (motor bez soketu,
 # overeni certifikatu ulozistem duvery systemu). Bez soketu a bez vlaken.
-# Viz docs/apssh/design.md (A2, radek crypto) a docs/api/crypto.md.
-if(ITHACA_LIB_WITH_APSSH)
+# Viz docs/ap/design.md (A2, radek crypto) a docs/api/crypto.md.
+if(ITHACA_LIB_WITH_AP)
     add_library(ithaca_crypto STATIC
         aead.cpp
         hash.cpp

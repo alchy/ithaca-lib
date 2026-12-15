@@ -23,7 +23,7 @@ se aliasy z tabulky.
 | `ithaca::3p_glad` | STATIC | glad, OpenGL 3.3 core | `ITHACA_LIB_WITH_GUI` | jen vrstva `render` |
 | `SDL3::SDL3-static` | STATIC | SDL3 (vlastní `CMakeLists.txt`) | `ITHACA_LIB_WITH_GUI` | jen vrstva `gui` |
 | `ithaca::3p_imgui` | STATIC | Dear ImGui + backendy `sdl3` a `opengl3` | `ITHACA_LIB_WITH_GUI` | jen vrstva `gui` |
-| `ithaca::3p_mbedtls` | STATIC | Mbed TLS 3.6 (PSA Crypto a klient TLS) | `ITHACA_LIB_WITH_APSSH` | jen komponenta `crypto` |
+| `ithaca::3p_mbedtls` | STATIC | Mbed TLS 3.6 (PSA Crypto a klient TLS) | `ITHACA_LIB_WITH_AP` | jen komponenta `crypto` |
 
 Cíle s `3p_` v názvu jsou vnitřní detail knihovny: vrstvy je linkují jako `PRIVATE` a žádná veřejná
 hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 0.2 bod 3).
@@ -46,7 +46,7 @@ hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 
   (bez úložiště klíčů), SHA-256, HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM (s AES-NI / ARMv8 CE),
   křivky secp256r1 a Curve25519, ECDSA včetně deterministického (RFC 6979), ECDH, CTR-DRBG nad
   entropií systému.
-- **Klient TLS** (`crypto::TlsClient`, transport apssh): TLS 1.3 a 1.2 jen jako klient
+- **Klient TLS** (`crypto::TlsClient`, transport ap): TLS 1.3 a 1.2 jen jako klient
   (`MBEDTLS_SSL_CLI_C`), výměna klíče jen ECDHE (X25519, P-256, P-384) s AEAD, SNI, čtení
   certifikátů X.509 (RSA včetně PSS, ECDSA, SHA-256/384/512, PEM), zpětné volání pro důvěru
   (`MBEDTLS_X509_TRUSTED_CERTIFICATE_CALLBACK` – na Windows a macOS řetěz posuzuje systém),

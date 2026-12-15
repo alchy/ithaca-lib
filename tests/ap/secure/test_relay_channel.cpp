@@ -1,15 +1,15 @@
-// @component apssh_secure-tests
+// @component ap_secure-tests
 // @purpose   Test obalu relay (Noise NK): bajty na drate podle vektoru, uplny handshake v pameti, posloupnost logu a zaporne pripady.
-// @depends   apssh_secure, crypto
+// @depends   ap_secure, crypto
 #include <doctest.h>
 
-#include "../support/apssh_test_util.h"
+#include "../support/ap_test_util.h"
 
-#include <ithaca/apssh/secure/auth_frame.h>
-#include <ithaca/apssh/secure/frame.h>
-#include <ithaca/apssh/secure/noise.h>
-#include <ithaca/apssh/secure/relay_channel.h>
-#include <ithaca/apssh/secure/signatures.h>
+#include <ithaca/ap/secure/auth_frame.h>
+#include <ithaca/ap/secure/frame.h>
+#include <ithaca/ap/secure/noise.h>
+#include <ithaca/ap/secure/relay_channel.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/x25519.h>
 
 #include <memory>
@@ -17,21 +17,21 @@
 #include <vector>
 
 using namespace ithaca;
-using namespace ithaca::apssh::secure;
-using apssh_test::hexArray;
-using apssh_test::hexBytes;
-using apssh_test::toHex;
+using namespace ithaca::ap::secure;
+using ap_test::hexArray;
+using ap_test::hexBytes;
+using ap_test::toHex;
 
 namespace {
 
 // Scenar z noise-nk.json: PC-pracovna -> relay, jednorazove klice z vektoru.
 struct Scenario {
-    io::Json                                    fixture = apssh_test::loadFixture("noise-nk.json");
-    std::unique_ptr<crypto::SoftwareDeviceKeys> device = apssh_test::deviceKeys(fixture.at("auth_frame").at("device"));
+    io::Json                                    fixture = ap_test::loadFixture("noise-nk.json");
+    std::unique_ptr<crypto::SoftwareDeviceKeys> device = ap_test::deviceKeys(fixture.at("auth_frame").at("device"));
     QueuedRandomSource                          client_random;
     QueuedRandomSource                          server_random;
     std::vector<uint8_t>                        service_private_key = hexBytes(fixture.at("service_private_key"));
-    apssh_test::EventLog                        log;
+    ap_test::EventLog                        log;
     std::unique_ptr<RelayChannelClient>         client;
     std::unique_ptr<RelayChannelServer>         server;
 
@@ -72,7 +72,7 @@ struct ManualClient {
     HandshakeHash hash{};
 
     ManualClient(Scenario& scenario) {
-        const std::vector<uint8_t> prologue = apssh_test::bytesOf("apssh/1 relay");
+        const std::vector<uint8_t> prologue = ap_test::bytesOf("apssh/1 relay");
         const std::vector<uint8_t> ephemeral = hexBytes(scenario.fixture.at("initiator_ephemeral_private_key"));
         const std::vector<uint8_t> service_key = hexBytes(scenario.fixture.at("service_key"));
         NoiseHandshake::Config config;
@@ -146,14 +146,14 @@ TEST_CASE("vektor noise-nk.json: automaty obou stran daji presne bajty na drate"
     }
 
     // Posloupnost logu zarizeni = zlate zpravy katalogu.
-    const io::Json catalog = apssh_test::loadFixture("log-events.json");
+    const io::Json catalog = ap_test::loadFixture("log-events.json");
     REQUIRE(scenario.log.events.size() == 2);
-    CHECK(scenario.log.events[0] == apssh_test::goldenEvent(catalog, "relay_handshake_started"));
-    CHECK(scenario.log.events[1] == apssh_test::goldenEvent(catalog, "relay_handshake_completed"));
+    CHECK(scenario.log.events[0] == ap_test::goldenEvent(catalog, "relay_handshake_started"));
+    CHECK(scenario.log.events[1] == ap_test::goldenEvent(catalog, "relay_handshake_completed"));
 }
 
 TEST_CASE("uplny handshake v pameti s nahodnymi klici a proud po bajtech") {
-    const std::vector<uint8_t> seed = apssh_test::bytesOf("test device seed");
+    const std::vector<uint8_t> seed = ap_test::bytesOf("test device seed");
     auto device = crypto::SoftwareDeviceKeys::fromSeed(seed).take();
     const auto service = crypto::x25519GenerateKeyPair();
     REQUIRE(service.ok());
@@ -200,7 +200,7 @@ TEST_CASE("uplny handshake v pameti s nahodnymi klici a proud po bajtech") {
 }
 
 TEST_CASE("zaporne pripady na strane zarizeni") {
-    const io::Json catalog = apssh_test::loadFixture("log-events.json");
+    const io::Json catalog = ap_test::loadFixture("log-events.json");
 
     SUBCASE("pozmeneny bajt zpravy 2: decrypt_failed, zadna odpoved, udalost relay_handshake_failed") {
         Scenario scenario;
@@ -212,7 +212,7 @@ TEST_CASE("zaporne pripady na strane zarizeni") {
         CHECK(scenario.client->failure() == HandshakeFailure::DecryptFailed);
         CHECK(scenario.client->takeOutput().empty());
         REQUIRE(scenario.log.events.size() == 2);
-        CHECK(scenario.log.events[1] == apssh_test::goldenEvent(catalog, "relay_handshake_failed"));
+        CHECK(scenario.log.events[1] == ap_test::goldenEvent(catalog, "relay_handshake_failed"));
         // Zavreny automat uz nic neprijme ani neposle.
         CHECK(scenario.client->receive(second, 1000).code == ErrorCode::InvalidArgument);
         CHECK(scenario.client->sendMessage(std::vector<uint8_t>{1}).code == ErrorCode::InvalidArgument);
@@ -328,7 +328,7 @@ TEST_CASE("zaporne pripady na strane relay: prvni ramec musi byt platny overovac
         CHECK(scenario.server->takeMessages().empty());
         CHECK(scenario.server->takeOutput().empty());
     }
-    SUBCASE("podpis s kontextem apssh obalu nebo roli resp: signature_invalid") {
+    SUBCASE("podpis s kontextem ap obalu nebo roli resp: signature_invalid") {
         for (const bool wrong_context : {true, false}) {
             Scenario scenario;
             ManualClient manual(scenario);

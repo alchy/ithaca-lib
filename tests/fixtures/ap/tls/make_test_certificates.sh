@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# @component apssh-tests
-# @purpose Vyrobi TESTOVACI certifikaty TLS pro testy transportu apssh (koren, list pro localhost, spatne jmeno, prosly, cizi koren).
+# @component ap-tests
+# @purpose Vyrobi TESTOVACI certifikaty TLS pro testy transportu ap (koren, list pro localhost, spatne jmeno, prosly, cizi koren).
 # @depends -
 #
 # POZOR: vse, co tento skript vyrobi, je JEN PRO TESTY. Soukrome klice jsou v repozitari verejne,
@@ -8,7 +8,7 @@
 # padat casem; "prosly" list ma platnost v minulosti schvalne.
 #
 # Pouziti (jen kdyz je treba certifikaty vyrobit znovu; vysledek se commituje):
-#   cd tests/fixtures/apssh/tls && ./make_test_certificates.sh
+#   cd tests/fixtures/ap/tls && ./make_test_certificates.sh
 # Potrebuje openssl 3 (na Windows je v Git for Windows: "C:\Program Files\Git\usr\bin\openssl.exe").
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -21,13 +21,13 @@ new_key() { openssl ecparam -name prime256v1 -genkey -noout -out "$1"; }
 
 new_root() {   # jmeno souboru, CN
     new_key "$1.key.pem"
-    openssl req -x509 -new -key "$1.key.pem" -sha256 -days 36500 -subj "/O=apssh TEST ONLY/CN=$2" \
+    openssl req -x509 -new -key "$1.key.pem" -sha256 -days 36500 -subj "/O=ap TEST ONLY/CN=$2" \
         -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -out "$1.pem"
 }
 
 new_leaf() {   # jmeno souboru, koren, SAN, zacatek, konec (YYYYMMDDHHMMSSZ)
     new_key "$1.key.pem"
-    openssl req -new -key "$1.key.pem" -subj "/O=apssh TEST ONLY/CN=apssh test server" -out "$work/$1.csr"
+    openssl req -new -key "$1.key.pem" -subj "/O=ap TEST ONLY/CN=ap test server" -out "$work/$1.csr"
     mkdir -p "$work/ca-$1"
     : > "$work/ca-$1/index.txt"
     cat > "$work/ca-$1/ca.conf" <<EOF
@@ -55,8 +55,8 @@ EOF
         -extensions leaf_extensions -startdate "$4" -enddate "$5" -notext -out "$1.pem" 2>/dev/null
 }
 
-new_root test-root "apssh TEST root - NOT FOR PRODUCTION"
-new_root other-root "apssh TEST other root - NOT FOR PRODUCTION"
+new_root test-root "ap TEST root - NOT FOR PRODUCTION"
+new_root other-root "ap TEST other root - NOT FOR PRODUCTION"
 
 local_names="DNS:localhost,IP:127.0.0.1,IP:::1"
 new_leaf server-localhost  test-root  "$local_names"            20260101000000Z 21260101000000Z

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# @component apssh_transport-tests
+# @component ap_transport-tests
 # @purpose   Spusti testovaci server TLS + WebSocket a pod nim zadany testovaci program; porty mu preda v promennych prostredi.
 # @depends   -
 # @thread    main
