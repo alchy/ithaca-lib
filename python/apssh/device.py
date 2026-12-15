@@ -101,9 +101,13 @@ class Device(_Handle):
     _free = staticmethod(lib.apssh_device_free)
 
     def __init__(self, profile: str | None = None, *, create: bool = True, log: bool = True,
-                 transport: dict | None = None, reconnect: dict | None = None):
+                 transport: dict | None = None, reconnect: dict | None = None,
+                 client_role_applications: list | None = None):
+        # client_role_applications: aplikace, ktere zarizeni s roli client prijme (napr. ["chat"] v apchat);
+        # None = zadne (apssh).
         options = {"profile": None if profile is None else str(profile), "create": create, "log": log,
-                   "transport": transport, "reconnect": reconnect}
+                   "transport": transport, "reconnect": reconnect,
+                   "client_role_applications": None if client_role_applications is None else list(client_role_applications)}
         out = ffi.new("apssh_device**")
         check(lib.apssh_device_open(*json_argument(options), out))
         super().__init__(out[0])
