@@ -1132,6 +1132,12 @@ Result<std::unique_ptr<Session>> Device::connectContact(const control::DeviceId&
 
 identity::ContactDirectory& Device::contacts() { return core_->directory; }
 
+std::optional<control::ClientAccount> Device::account() const {
+    DeviceCore& core = *core_;
+    const std::lock_guard<std::mutex> lock(core.mutex);
+    return core.profile->account();
+}
+
 Result<std::unique_ptr<Session>> Device::openOutgoing(const control::DeviceId& device_id, std::string_view application,
                                                       int timeout_ms, bool contact) {
     if (application == kDirectApplication) return makeError(ErrorCode::InvalidArgument, "the application name `direct` is reserved");

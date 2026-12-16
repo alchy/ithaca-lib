@@ -108,6 +108,9 @@ podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`, `recent_a
 
 ### Kontakty a relace mezi účty
 
+`Device::account()` vrací účet držený profilem (`control::ClientAccount`: `user_id`, `user_public_key`, poslední
+podepsaný seznam zařízení) nebo `nullopt`, když zařízení účet nemá; aplikace z něj skládá balík pozvánky.
+
 `Device::contacts()` vrací `identity::ContactDirectory&` (pin / update / remove; aplikace ho plní
 z balíku pozvánky a drží ho persistentně). `Device::Options::contact_applications` jsou aplikace, které
 zařízení od kontaktů přijme a kontaktům nabídne (výchozí žádné; `direct`, `punch`, `route` nejsou

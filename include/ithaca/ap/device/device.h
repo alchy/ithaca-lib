@@ -418,6 +418,9 @@ public:
     // vlakno. Knihovna z nej rozhoduje o prichozich relacich a overuje s nim protejsek v ap obalu. Zije stejne
     // dlouho jako Device (nic z nej se neuklada do profilu - persistence je vec aplikace).
     identity::ContactDirectory& contacts();
+    // Ucet drzeny profilem (user_id, uzivatelsky verejny klic a posledni podepsany seznam zarizeni) - to, co aplikace
+    // vklada do baliku pozvanky. nullopt = zarizeni ucet nema.
+    std::optional<control::ClientAccount> account() const;
 
     // ---- Zarizeni uctu ----
     // Zarizeni z drzeneho seznamu se stavem od relay; prazdne, kdyz profil ucet nema.
