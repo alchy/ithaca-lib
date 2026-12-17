@@ -62,7 +62,8 @@ function renderTabs() {
     if (tab.resource && state.counts[tab.resource] !== undefined) {
       button.append(el("span", "count", state.counts[tab.resource]));
     }
-    button.onclick = () => { state.tab = key; state.extra = ""; $("add-form").hidden = true; refresh(); };
+    button.onclick = () => { state.tab = key; state.extra = ""; $("add-form").hidden = true; if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
+refresh(); };
     nav.append(button);
   }
 }
@@ -144,7 +145,8 @@ function renderAddForm() {
     try {
       await api("POST", tab.resource, body);
       form.hidden = true;
-      refresh();
+      if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
+refresh();
     } catch (error) {
       alertInline(form, error.message);
     }
@@ -201,7 +203,8 @@ function renderCard(resource, row) {
 
   const actions = el("div", "actions");
   const patch = async (body) => {
-    try { await api("PATCH", resource + "/" + row.id, body); refresh(); }
+    try { await api("PATCH", resource + "/" + row.id, body); if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
+refresh(); }
     catch (error) { alertInline(actions, error.message); }
   };
   const action = (label, body, primary) => {
@@ -288,6 +291,8 @@ async function renderOverview(summary) {
 
   content.append(el("h2", "", "Poslední záznamy deníku"));
   const journal = await api("GET", "journal?limit=8");
+  const previews = await api("GET", "previews?limit=6");
+  if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.updateData(summary, journal, previews);
   if (!journal.length) content.append(el("div", "empty", "Deník je prázdný."));
   for (const row of journal) content.append(renderCard("journal", row));
 }
@@ -347,7 +352,8 @@ async function renderStreams() {
         if (value === stream.status) continue;
         const button = el("button", "", label);
         button.type = "button";
-        button.onclick = async () => { await api("PATCH", "streams/" + stream.id, { status: value }); refresh(); };
+        button.onclick = async () => { await api("PATCH", "streams/" + stream.id, { status: value }); if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
+refresh(); };
         actions.append(button);
       }
       card.append(actions);
@@ -491,8 +497,10 @@ async function refresh() {
   }
 }
 
-$("filter-section").onchange = (event) => { state.section = event.target.value; refresh(); };
-$("filter-extra").onchange = (event) => { state.extra = event.target.value; refresh(); };
+$("filter-section").onchange = (event) => { state.section = event.target.value; if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
+refresh(); };
+$("filter-extra").onchange = (event) => { state.extra = event.target.value; if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
+refresh(); };
 $("add-button").onclick = () => {
   const form = $("add-form");
   form.hidden = !form.hidden;
@@ -503,7 +511,9 @@ $("add-button").onclick = () => {
 setInterval(() => {
   const active = document.activeElement;
   const typing = active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName);
-  if (!typing && $("add-form").hidden && state.tab !== "docs" && state.tab !== "codemap") refresh();
+  if (!typing && $("add-form").hidden && state.tab !== "docs" && state.tab !== "codemap") if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
+refresh();
 }, 5000);
 
+if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
 refresh();

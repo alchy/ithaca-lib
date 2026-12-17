@@ -10,6 +10,17 @@
   <header>
     <h1>Ithaca <span>orchestrátor</span></h1>
     <nav id="tabs"></nav>
+    <div class="hud3d-bar">
+      <label class="toggle-3d-pill" title="Side-by-Side 3D stereo (levé | pravé oko)">
+        <input id="toggle-3d" type="checkbox">
+        <span>3D</span>
+      </label>
+      <div id="hud3d-controls" hidden>
+        <label class="ipd-lbl">IPD <input id="hud3d-ipd" type="range" min="0.06" max="0.55" step="0.02" value="0.24"></label>
+        <button id="hud3d-swap" type="button" title="Prohodit levé a pravé oko">L⇄R</button>
+        <button id="hud3d-fs" type="button" title="Celá obrazovka">⛶</button>
+      </div>
+    </div>
     <div id="status" title="Stav serveru"></div>
   </header>
 
@@ -30,6 +41,40 @@
     <section id="content"></section>
   </main>
 
+  <section id="hud3d-stage" hidden>
+    <div id="hud3d-canvas-wrap"></div>
+    <div class="hud3d-divider" aria-hidden="true"></div>
+    <div class="hud3d-eye-overlay eye-left">
+      <div class="eye-badge">L</div>
+      <div id="hud3d-hint-L" class="eye-hint"></div>
+      <div id="hud3d-chat-L" class="hud3d-chat">
+        <div class="chat-hdr">Chat / Post</div>
+        <div id="hud3d-chat-log-L" class="chat-log"></div>
+        <div class="chat-row">
+          <input id="hud3d-input-L" type="text" placeholder="Napiš zprávu (aktivace přiblíží dialog)...">
+          <button id="hud3d-send-L" type="button" class="primary">Odeslat</button>
+        </div>
+      </div>
+    </div>
+    <div class="hud3d-eye-overlay eye-right">
+      <div class="eye-badge">R</div>
+      <div id="hud3d-hint-R" class="eye-hint"></div>
+      <div id="hud3d-chat-R" class="hud3d-chat">
+        <div class="chat-hdr">Chat / Post</div>
+        <div id="hud3d-chat-log-R" class="chat-log"></div>
+        <div class="chat-row">
+          <input id="hud3d-input-R" type="text" placeholder="Napiš zprávu (aktivace přiblíží dialog)...">
+          <button id="hud3d-send-R" type="button" class="primary">Odeslat</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/static/vendor/three.min.js"></script>
+  <script src="/static/hud3d/holo_primitives.js"></script>
+  <script src="/static/hud3d/sbs_stereo_stage.js"></script>
+  <script src="/static/hud3d/holo_chat.js"></script>
+  <script src="/static/hud3d.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
