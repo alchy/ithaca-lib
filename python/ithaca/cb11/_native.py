@@ -101,6 +101,15 @@ class CB11FragmentId(IntEnum):
     COUNT = 4
 
 
+class CB11LogLevel(IntEnum):
+    DEBUG = 0
+    INFO = 1
+    WARN = 2
+    ERROR = 3
+    FATAL = 4
+    OFF = 5
+
+
 _FRAGMENT_NAMES: tuple[str, ...] = ("kg2net", "svnet_q", "svnet_s", "span")
 
 
@@ -391,13 +400,17 @@ class Cb11Library:
                     fn.restype = restype
                 self.available_fragments.add(frag)
 
-        # Aditivni introspekcni a telemetricke symboly (volitelne pro zpetnou kompatibilitu se starsi knihovnou)
+        # Aditivni introspekcni, telemetricke a logovaci symboly (volitelne pro zpetnou kompatibilitu)
         optional_specs: list[tuple[str, list[Any], Any]] = [
             ("cb11_svnet_out_dim", [ctypes.c_void_p], ctypes.c_uint32),
             ("cb11_kg2net_config_json", [ctypes.c_void_p], ctypes.c_char_p),
             ("cb11_svnet_config_json", [ctypes.c_void_p], ctypes.c_char_p),
             ("cb11_metrics_snapshot", [ctypes.POINTER(_MetricsSnapshotC)], ctypes.c_int),
             ("cb11_metrics_reset", [], None),
+            ("cb11_log_write", [ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p], None),
+            ("cb11_log_set_level", [ctypes.c_int], None),
+            ("cb11_log_open_file", [ctypes.c_char_p], ctypes.c_int),
+            ("cb11_log_close_file", [], None),
         ]
         for fn_name, argtypes, restype in optional_specs:
             if hasattr(c, fn_name):
@@ -495,6 +508,31 @@ class Cb11Library:
         if not hasattr(self._c, "cb11_metrics_reset"):
             raise Cb11Error("cb11_metrics_reset", CB11Status.ERR_VERSION, "library lacks telemetry symbols")
         self._c.cb11_metrics_reset()
+
+    def log_write(self, level: int, component: str, message: str) -> None:
+        """Zapise zaznam primo do centralniho `ithaca::log::Logger`."""
+        if not hasattr(self._c, "cb11_log_write"):
+            return
+        comp_b = (component or "cb11").encode("utf-8", errors="replace")
+        msg_b = str(message).encode("utf-8", errors="replace")
+        self._c.cb11_log_write(ctypes.c_int(int(level)), comp_b, msg_b)
+
+    def log_set_level(self, level: int) -> None:
+        """Nastavi minimalni uroven logovani v `ithaca::log::Logger`."""
+        if hasattr(self._c, "cb11_log_set_level"):
+            self._c.cb11_log_set_level(ctypes.c_int(int(level)))
+
+    def log_open_file(self, path: str | Path) -> None:
+        """Otevre souborovy log `ithaca::log::Logger`."""
+        if not hasattr(self._c, "cb11_log_open_file"):
+            raise Cb11Error("cb11_log_open_file", CB11Status.ERR_VERSION, "library lacks logging symbols")
+        rc = self._c.cb11_log_open_file(str(path).encode("utf-8"))
+        self.check("cb11_log_open_file", rc)
+
+    def log_close_file(self) -> None:
+        """Zavre souborovy log `ithaca::log::Logger`."""
+        if hasattr(self._c, "cb11_log_close_file"):
+            self._c.cb11_log_close_file()
 
 
 class Executor:

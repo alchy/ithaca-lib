@@ -18,6 +18,7 @@ Priklad:
 from __future__ import annotations
 
 import threading
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from ._native import (
     CB11_ABI_VERSION,
     ArrayLike,
     CB11FragmentId,
+    CB11LogLevel,
     CB11Status,
     Cb11Error,
     Cb11Library,
@@ -119,10 +121,68 @@ def reset_metrics(lib_path: str | Path | None = None) -> None:
     _default_lib(lib_path).reset_metrics()
 
 
+def log(
+    level: CB11LogLevel | int,
+    component: str,
+    message: str,
+    *,
+    lib_path: str | Path | None = None,
+) -> None:
+    """Zapise zpravu do jednotneho `ithaca::log::Logger`."""
+    _default_lib(lib_path).log_write(int(level), component, message)
+
+
+def log_info(component: str, message: str, *, lib_path: str | Path | None = None) -> None:
+    """Zapise INFO zpravu do `ithaca::log::Logger`."""
+    log(CB11LogLevel.INFO, component, message, lib_path=lib_path)
+
+
+def log_warning(component: str, message: str, *, lib_path: str | Path | None = None) -> None:
+    """Zapise WARNING zpravu do `ithaca::log::Logger`."""
+    log(CB11LogLevel.WARN, component, message, lib_path=lib_path)
+
+
+def log_error(
+    component: str,
+    message: str,
+    exc: BaseException | None = None,
+    *,
+    lib_path: str | Path | None = None,
+) -> None:
+    """Zapise ERROR (volitelne vcetne vyjimky a lokace tracebacku) do `ithaca::log::Logger`."""
+    text = message
+    if exc is not None:
+        tb_frames = traceback.extract_tb(exc.__traceback__) if exc.__traceback__ is not None else []
+        where = ""
+        if tb_frames:
+            last = tb_frames[-1]
+            where = f" at {Path(last.filename).name}:{last.lineno} in {last.name}"
+        text = f"{message} [{type(exc).__name__}: {exc}{where}]"
+    log(CB11LogLevel.ERROR, component, text, lib_path=lib_path)
+
+
+def configure_logging(
+    *,
+    level: CB11LogLevel | int | None = None,
+    file: str | Path | None = None,
+    close_file: bool = False,
+    lib_path: str | Path | None = None,
+) -> None:
+    """Nastavi uroven a/nebo souborovy vystup jednotneho `ithaca::log::Logger`."""
+    lib = _default_lib(lib_path)
+    if level is not None:
+        lib.log_set_level(int(level))
+    if close_file:
+        lib.log_close_file()
+    if file is not None:
+        lib.log_open_file(file)
+
+
 __all__ = [
     "ArrayLike",
     "CB11_ABI_VERSION",
     "CB11FragmentId",
+    "CB11LogLevel",
     "CB11Status",
     "Cb11Error",
     "Cb11Library",
@@ -134,11 +194,16 @@ __all__ = [
     "SearchViewQBatch",
     "SearchViewSBatch",
     "SentView",
+    "configure_logging",
     "discover_library",
     "extract_span",
     "info",
     "load_reader",
     "load_searchview",
+    "log",
+    "log_error",
+    "log_info",
+    "log_warning",
     "metrics",
     "reset_metrics",
 ]

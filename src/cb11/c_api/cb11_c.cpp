@@ -1,6 +1,6 @@
 // @component cb11_c
 // @purpose   Implementace plocheho C11 API (libithaca_cb11) nad modularnimi fragmenty cb11_*.
-// @depends   cb11_blas, cb11_graph, cb11_net_kg2, cb11_net_sv, cb11_runtime
+// @depends   cb11_blas, cb11_graph, cb11_net_kg2, cb11_net_sv, cb11_runtime, log
 // @thread    any
 #include <ithaca/cb11/cb11_c.h>
 
@@ -15,6 +15,7 @@
 #include <ithaca/cb11/net_kg2.h>
 #include <ithaca/cb11/net_sv.h>
 #include <ithaca/cb11/runtime.h>
+#include <ithaca/log/log.h>
 
 struct cb11_exec {
     std::unique_ptr<ithaca::cb11::ExecutorPort> impl;
@@ -36,7 +37,33 @@ namespace {
 
 thread_local std::string gLastError;
 
-void setLastError(const std::string& msg) { gLastError = msg; }
+ithaca::log::Severity mapLogLevel(cb11_log_level_t level) noexcept {
+    switch (level) {
+        case CB11_LOG_DEBUG: return ithaca::log::Severity::Debug;
+        case CB11_LOG_INFO:  return ithaca::log::Severity::Info;
+        case CB11_LOG_WARN:  return ithaca::log::Severity::Warning;
+        case CB11_LOG_ERROR: return ithaca::log::Severity::Error;
+        case CB11_LOG_FATAL: return ithaca::log::Severity::Fatal;
+        case CB11_LOG_OFF:   return ithaca::log::Severity::Off;
+        default:             return ithaca::log::Severity::Info;
+    }
+}
+
+std::string sanitizeLogLine(const char* raw) {
+    if (raw == nullptr) return {};
+    std::string out(raw);
+    for (char& ch : out) {
+        if (ch == '\r' || ch == '\n') ch = ' ';
+    }
+    return out;
+}
+
+void setLastError(const std::string& msg) {
+    gLastError = msg;
+    if (!msg.empty()) {
+        ithaca::log::Logger::instance().logFull("cb11.native", ithaca::log::Severity::Error, sanitizeLogLine(msg.c_str()));
+    }
+}
 void clearLastError() { gLastError.clear(); }
 
 cb11_status_t mapError(const ithaca::Error& err) {
@@ -481,6 +508,34 @@ cb11_status_t cb11_set_trace_callback(cb11_trace_fn fn, void* user_data) {
         st.traceFn.store(fn, std::memory_order_release);
     }
     return CB11_OK;
+}
+
+void cb11_log_write(cb11_log_level_t level, const char* component, const char* message) {
+    if (level == CB11_LOG_OFF || message == nullptr) return;
+    const char* comp = (component != nullptr && component[0] != '\0') ? component : "cb11";
+    const std::string line = sanitizeLogLine(message);
+    if (!line.empty()) {
+        ithaca::log::Logger::instance().logFull(comp, mapLogLevel(level), line);
+    }
+}
+
+void cb11_log_set_level(cb11_log_level_t level) {
+    ithaca::log::Logger::instance().setMinSeverity(mapLogLevel(level));
+}
+
+cb11_status_t cb11_log_open_file(const char* path) {
+    if (path == nullptr || path[0] == '\0') {
+        setLastError("cb11_log_open_file: path is empty");
+        return CB11_ERR_ARG;
+    }
+    clearLastError();
+    const ithaca::Status st = ithaca::log::Logger::instance().openFile(path);
+    if (!st.ok()) return mapError(st);
+    return CB11_OK;
+}
+
+void cb11_log_close_file(void) {
+    ithaca::log::Logger::instance().closeFile();
 }
 
 }  // extern "C"

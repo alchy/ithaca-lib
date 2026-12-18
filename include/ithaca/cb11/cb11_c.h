@@ -200,6 +200,21 @@ CB11_API cb11_status_t cb11_metrics_snapshot(cb11_metrics_snapshot_t* out);
 CB11_API void          cb11_metrics_reset(void);
 CB11_API cb11_status_t cb11_set_trace_callback(cb11_trace_fn fn, void* user_data);
 
+/* Jednotne logovani pres ithaca::log (stejny format, kanaly, soubor i cerna skrinka) */
+typedef enum cb11_log_level_t {
+    CB11_LOG_DEBUG = 0,
+    CB11_LOG_INFO  = 1,
+    CB11_LOG_WARN  = 2,
+    CB11_LOG_ERROR = 3,
+    CB11_LOG_FATAL = 4,
+    CB11_LOG_OFF   = 5
+} cb11_log_level_t;
+
+CB11_API void          cb11_log_write(cb11_log_level_t level, const char* component, const char* message);
+CB11_API void          cb11_log_set_level(cb11_log_level_t level);
+CB11_API cb11_status_t cb11_log_open_file(const char* path);
+CB11_API void          cb11_log_close_file(void);
+
 /* CB11-CDEF-END */
 
 #ifdef __cplusplus

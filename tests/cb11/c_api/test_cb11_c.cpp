@@ -6,6 +6,9 @@
 
 #include <atomic>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -155,4 +158,28 @@ TEST_CASE("cb11_c: telemetry snapshot, reset, and trace callback lifecycle") {
     CHECK(snap.fragments[CB11_FRAG_SPAN].errors == 0u);
     CHECK(snap.fragments[CB11_FRAG_SPAN].total_ns == 0u);
     CHECK(snap.fragments[CB11_FRAG_SPAN].max_ns == 0u);
+}
+
+TEST_CASE("cb11_c: unified ithaca::log bridge writes to file and logs native errors") {
+    const auto tmpPath = std::filesystem::temp_directory_path() / "ithaca_cb11_c_log_test.log";
+    std::filesystem::remove(tmpPath);
+
+    CHECK(cb11_log_open_file(nullptr) == CB11_ERR_ARG);
+    REQUIRE(cb11_log_open_file(tmpPath.string().c_str()) == CB11_OK);
+    cb11_log_set_level(CB11_LOG_INFO);
+    cb11_log_write(CB11_LOG_ERROR, "cb11.test", "line1\nline2");
+
+    // Triggering a native C ABI error must also be logged automatically on channel cb11.native
+    cb11_kg2net_t* net = nullptr;
+    CHECK(cb11_kg2net_open("/nonexistent/cb11_log_probe.cb11bin", &net) == CB11_ERR_IO);
+    cb11_log_close_file();
+
+    std::ifstream in(tmpPath);
+    REQUIRE(in.good());
+    const std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::filesystem::remove(tmpPath);
+
+    CHECK(content.find("[cb11.test]") != std::string::npos);
+    CHECK(content.find("line1 line2") != std::string::npos);
+    CHECK(content.find("[cb11.native]") != std::string::npos);
 }
