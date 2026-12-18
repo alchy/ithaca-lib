@@ -157,6 +157,49 @@ CB11_API uint32_t    cb11_svnet_out_dim(const cb11_svnet_t* net);
 CB11_API const char* cb11_kg2net_config_json(const cb11_kg2net_t* net);
 CB11_API const char* cb11_svnet_config_json(const cb11_svnet_t* net);
 
+/* Telemetrie a zero-overhead tracing (lock-free atomicke citace, RT-safe) */
+typedef enum cb11_fragment_id_t {
+    CB11_FRAG_KG2NET  = 0,
+    CB11_FRAG_SVNET_Q = 1,
+    CB11_FRAG_SVNET_S = 2,
+    CB11_FRAG_SPAN    = 3,
+    CB11_FRAG_COUNT   = 4
+} cb11_fragment_id_t;
+
+typedef struct cb11_fragment_metrics_t {
+    uint64_t calls;
+    uint64_t errors;
+    uint64_t total_ns;
+    uint64_t max_ns;
+    uint32_t active_now;
+    uint32_t reserved;
+} cb11_fragment_metrics_t;
+
+typedef struct cb11_metrics_snapshot_t {
+    uint32_t                abi_version;
+    uint32_t                active_threads;
+    uint64_t                uptime_ns;
+    cb11_fragment_metrics_t fragments[4];
+    uint32_t                last_fragment_id;
+    uint32_t                reserved;
+} cb11_metrics_snapshot_t;
+
+typedef struct cb11_trace_event_t {
+    uint32_t fragment_id;
+    uint32_t phase;
+    int32_t  status;
+    uint32_t batch_size;
+    uint64_t duration_ns;
+    uint32_t candidates;
+    uint32_t threads;
+} cb11_trace_event_t;
+
+typedef void (*cb11_trace_fn)(const cb11_trace_event_t* ev, void* user_data);
+
+CB11_API cb11_status_t cb11_metrics_snapshot(cb11_metrics_snapshot_t* out);
+CB11_API void          cb11_metrics_reset(void);
+CB11_API cb11_status_t cb11_set_trace_callback(cb11_trace_fn fn, void* user_data);
+
 /* CB11-CDEF-END */
 
 #ifdef __cplusplus

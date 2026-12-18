@@ -81,3 +81,78 @@ TEST_CASE("cb11_runtime: MemoryIndexStorage and ThreadPoolExecutor work cleanly"
     pool.parallelFor(16, [&](std::size_t i) { sum.fetch_add(static_cast<int>(i), std::memory_order_relaxed); });
     CHECK(sum.load() == 120);
 }
+
+TEST_CASE("cb11_c: telemetry snapshot, reset, and trace callback lifecycle") {
+    cb11_metrics_reset();
+
+    cb11_metrics_snapshot_t snap{};
+    CHECK(cb11_metrics_snapshot(nullptr) == CB11_ERR_ARG);
+    REQUIRE(cb11_metrics_snapshot(&snap) == CB11_OK);
+    CHECK(snap.abi_version == CB11_ABI_VERSION);
+    CHECK(snap.active_threads == 0u);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].calls == 0u);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].errors == 0u);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].active_now == 0u);
+
+    const int32_t upos[3] = {1, 2, 1};
+    const int32_t dep[3]  = {1, 0, 2};
+    const int32_t sub[3]  = {0, 0, 0};
+    const int32_t head[3] = {2, 0, 2};
+    const uint8_t sa[3]   = {1, 1, 0};
+    const uint8_t anch[3] = {1, 0, 0};
+
+    cb11_sent_view_t sent{};
+    sent.n_tokens    = 3;
+    sent.upos        = upos;
+    sent.dep         = dep;
+    sent.sub         = sub;
+    sent.head        = head;
+    sent.space_after = sa;
+
+    int32_t outIdx[8] = {};
+    uint32_t outLen = 8;
+    CHECK(cb11_extract_span(&sent, 0, anch, outIdx, &outLen) == CB11_OK);
+    CHECK(cb11_extract_span(nullptr, 0, anch, outIdx, &outLen) == CB11_ERR_ARG);
+
+    REQUIRE(cb11_metrics_snapshot(&snap) == CB11_OK);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].calls == 2u);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].errors == 1u);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].active_now == 0u);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].total_ns >= snap.fragments[CB11_FRAG_SPAN].max_ns);
+    CHECK(snap.last_fragment_id == static_cast<uint32_t>(CB11_FRAG_SPAN));
+
+    // Trace callback receives begin/end events and unregisters cleanly with nullptr
+    struct TraceLog {
+        std::vector<cb11_trace_event_t> events;
+    } log;
+
+    auto cb = [](const cb11_trace_event_t* ev, void* user) {
+        if (ev == nullptr || user == nullptr) return;
+        static_cast<TraceLog*>(user)->events.push_back(*ev);
+    };
+
+    REQUIRE(cb11_set_trace_callback(cb, &log) == CB11_OK);
+    outLen = 8;
+    CHECK(cb11_extract_span(&sent, 0, anch, outIdx, &outLen) == CB11_OK);
+    REQUIRE(log.events.size() == 2u);
+    CHECK(log.events[0].fragment_id == static_cast<uint32_t>(CB11_FRAG_SPAN));
+    CHECK(log.events[0].phase == 0u);
+    CHECK(log.events[0].batch_size == 3u);
+    CHECK(log.events[1].fragment_id == static_cast<uint32_t>(CB11_FRAG_SPAN));
+    CHECK(log.events[1].phase == 1u);
+    CHECK(log.events[1].status == static_cast<int32_t>(CB11_OK));
+
+    // Unregister callback: further calls must not append events
+    REQUIRE(cb11_set_trace_callback(nullptr, nullptr) == CB11_OK);
+    outLen = 8;
+    CHECK(cb11_extract_span(&sent, 0, anch, outIdx, &outLen) == CB11_OK);
+    CHECK(log.events.size() == 2u);
+
+    // Reset clears cumulative counters
+    cb11_metrics_reset();
+    REQUIRE(cb11_metrics_snapshot(&snap) == CB11_OK);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].calls == 0u);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].errors == 0u);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].total_ns == 0u);
+    CHECK(snap.fragments[CB11_FRAG_SPAN].max_ns == 0u);
+}

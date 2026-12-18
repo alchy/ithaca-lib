@@ -93,6 +93,17 @@ class CB11Status(IntEnum):
     ERR_STATE = 6
 
 
+class CB11FragmentId(IntEnum):
+    KG2NET = 0
+    SVNET_Q = 1
+    SVNET_S = 2
+    SPAN = 3
+    COUNT = 4
+
+
+_FRAGMENT_NAMES: tuple[str, ...] = ("kg2net", "svnet_q", "svnet_s", "span")
+
+
 class Cb11Error(RuntimeError):
     """Chyba vracena nativni knihovnou `libithaca_cb11`."""
 
@@ -266,6 +277,28 @@ class _SentViewC(ctypes.Structure):
     ]
 
 
+class _FragmentMetricsC(ctypes.Structure):
+    _fields_ = [
+        ("calls", ctypes.c_uint64),
+        ("errors", ctypes.c_uint64),
+        ("total_ns", ctypes.c_uint64),
+        ("max_ns", ctypes.c_uint64),
+        ("active_now", ctypes.c_uint32),
+        ("reserved", ctypes.c_uint32),
+    ]
+
+
+class _MetricsSnapshotC(ctypes.Structure):
+    _fields_ = [
+        ("abi_version", ctypes.c_uint32),
+        ("active_threads", ctypes.c_uint32),
+        ("uptime_ns", ctypes.c_uint64),
+        ("fragments", _FragmentMetricsC * CB11FragmentId.COUNT),
+        ("last_fragment_id", ctypes.c_uint32),
+        ("reserved", ctypes.c_uint32),
+    ]
+
+
 class Cb11Library:
     """Vstupni bod do nativni knihovny `libithaca_cb11`."""
 
@@ -358,11 +391,13 @@ class Cb11Library:
                     fn.restype = restype
                 self.available_fragments.add(frag)
 
-        # Aditivni introspekcni symboly (volitelne pro zpetnou kompatibilitu se starsi zkompilovanou knihovnou)
+        # Aditivni introspekcni a telemetricke symboly (volitelne pro zpetnou kompatibilitu se starsi knihovnou)
         optional_specs: list[tuple[str, list[Any], Any]] = [
             ("cb11_svnet_out_dim", [ctypes.c_void_p], ctypes.c_uint32),
             ("cb11_kg2net_config_json", [ctypes.c_void_p], ctypes.c_char_p),
             ("cb11_svnet_config_json", [ctypes.c_void_p], ctypes.c_char_p),
+            ("cb11_metrics_snapshot", [ctypes.POINTER(_MetricsSnapshotC)], ctypes.c_int),
+            ("cb11_metrics_reset", [], None),
         ]
         for fn_name, argtypes, restype in optional_specs:
             if hasattr(c, fn_name):
@@ -404,6 +439,61 @@ class Cb11Library:
 
     def extract_span(self, sent: SentView, hole: int, anchor_mask: ArrayLike) -> list[int]:
         return _extract_span_with_lib(self, sent, hole, anchor_mask)
+
+    def metrics(self) -> dict[str, Any]:
+        """Vrati lock-free snimek nativnich telemetrickych citacu `libithaca_cb11`."""
+        if not hasattr(self._c, "cb11_metrics_snapshot"):
+            raise Cb11Error("cb11_metrics_snapshot", CB11Status.ERR_VERSION, "library lacks telemetry symbols")
+        snap = _MetricsSnapshotC()
+        rc = self._c.cb11_metrics_snapshot(ctypes.byref(snap))
+        self.check("cb11_metrics_snapshot", rc)
+
+        fragments: dict[str, dict[str, Any]] = {}
+        total_calls = 0
+        total_errors = 0
+        total_ns = 0
+        for idx, name in enumerate(_FRAGMENT_NAMES):
+            fm = snap.fragments[idx]
+            calls = int(fm.calls)
+            errors = int(fm.errors)
+            frag_total_ns = int(fm.total_ns)
+            max_ns = int(fm.max_ns)
+            active_now = int(fm.active_now)
+            total_calls += calls
+            total_errors += errors
+            total_ns += frag_total_ns
+            avg_ms = (frag_total_ns / calls / 1_000_000.0) if calls > 0 else 0.0
+            fragments[name] = {
+                "calls": calls,
+                "errors": errors,
+                "total_ns": frag_total_ns,
+                "max_ns": max_ns,
+                "avg_ms": round(avg_ms, 4),
+                "max_ms": round(max_ns / 1_000_000.0, 4),
+                "active_now": active_now,
+            }
+
+        last_id = int(snap.last_fragment_id)
+        last_fragment = _FRAGMENT_NAMES[last_id] if 0 <= last_id < len(_FRAGMENT_NAMES) else None
+        return {
+            "abi_version": int(snap.abi_version),
+            "blas": self.blas_name(),
+            "active_threads": int(snap.active_threads),
+            "uptime_ns": int(snap.uptime_ns),
+            "uptime_s": round(int(snap.uptime_ns) / 1_000_000_000.0, 4),
+            "total_calls": total_calls,
+            "total_errors": total_errors,
+            "total_ns": total_ns,
+            "last_fragment_id": last_id,
+            "last_fragment": last_fragment,
+            "fragments": fragments,
+        }
+
+    def reset_metrics(self) -> None:
+        """Vynuluje kumulativni telemetricke citace `libithaca_cb11`."""
+        if not hasattr(self._c, "cb11_metrics_reset"):
+            raise Cb11Error("cb11_metrics_reset", CB11Status.ERR_VERSION, "library lacks telemetry symbols")
+        self._c.cb11_metrics_reset()
 
 
 class Executor:

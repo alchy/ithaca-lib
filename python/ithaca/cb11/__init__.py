@@ -19,10 +19,12 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
+from typing import Any
 
 from ._native import (
     CB11_ABI_VERSION,
     ArrayLike,
+    CB11FragmentId,
     CB11Status,
     Cb11Error,
     Cb11Library,
@@ -107,9 +109,20 @@ def extract_span(
     return _default_lib(lib_path).extract_span(sent, hole, anchor_mask)
 
 
+def metrics(lib_path: str | Path | None = None) -> dict[str, Any]:
+    """Vrati lock-free snimek nativnich telemetrickych citacu `libithaca_cb11`."""
+    return _default_lib(lib_path).metrics()
+
+
+def reset_metrics(lib_path: str | Path | None = None) -> None:
+    """Vynuluje kumulativni telemetricke citace `libithaca_cb11`."""
+    _default_lib(lib_path).reset_metrics()
+
+
 __all__ = [
     "ArrayLike",
     "CB11_ABI_VERSION",
+    "CB11FragmentId",
     "CB11Status",
     "Cb11Error",
     "Cb11Library",
@@ -126,4 +139,6 @@ __all__ = [
     "info",
     "load_reader",
     "load_searchview",
+    "metrics",
+    "reset_metrics",
 ]

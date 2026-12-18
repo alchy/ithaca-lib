@@ -4,6 +4,8 @@
 // @thread    any
 #include <ithaca/cb11/cb11_c.h>
 
+#include <atomic>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -50,6 +52,117 @@ cb11_status_t mapError(const ithaca::Error& err) {
         default:                                    return CB11_ERR_STATE;
     }
 }
+
+struct FragmentCounters {
+    std::atomic<uint64_t> calls{0};
+    std::atomic<uint64_t> errors{0};
+    std::atomic<uint64_t> totalNs{0};
+    std::atomic<uint64_t> maxNs{0};
+    std::atomic<uint32_t> activeNow{0};
+};
+
+struct TelemetryState {
+    const std::chrono::steady_clock::time_point startTime = std::chrono::steady_clock::now();
+    FragmentCounters                            fragments[CB11_FRAG_COUNT];
+    std::atomic<uint32_t>                       activeThreads{0};
+    std::atomic<uint32_t>                       lastFragmentId{static_cast<uint32_t>(CB11_FRAG_COUNT)};
+    std::atomic<cb11_trace_fn>                  traceFn{nullptr};
+    std::atomic<void*>                          traceUser{nullptr};
+};
+
+TelemetryState& telemetry() noexcept {
+    static TelemetryState state;
+    return state;
+}
+
+void atomicUpdateMax(std::atomic<uint64_t>& target, uint64_t value) noexcept {
+    uint64_t prev = target.load(std::memory_order_relaxed);
+    while (value > prev &&
+           !target.compare_exchange_weak(prev, value, std::memory_order_relaxed, std::memory_order_relaxed)) {
+    }
+}
+
+class ScopedFragmentMetric {
+public:
+    ScopedFragmentMetric(cb11_fragment_id_t id,
+                         uint32_t batchSize,
+                         uint32_t candidates,
+                         uint32_t threads) noexcept
+        : id_(id),
+          batchSize_(batchSize),
+          candidates_(candidates),
+          threads_(threads > 0u ? threads : 1u),
+          start_(std::chrono::steady_clock::now()) {
+        auto& st = telemetry();
+        auto& frag = st.fragments[id_];
+        frag.activeNow.fetch_add(1u, std::memory_order_relaxed);
+        st.activeThreads.fetch_add(threads_, std::memory_order_relaxed);
+        st.lastFragmentId.store(static_cast<uint32_t>(id_), std::memory_order_relaxed);
+
+        // Vypnuty callback = jediny relaxed atomic load (nullptr -> nulova rezie).
+        traceFn_ = st.traceFn.load(std::memory_order_relaxed);
+        if (traceFn_ != nullptr) {
+            std::atomic_thread_fence(std::memory_order_acquire);
+            traceUser_ = st.traceUser.load(std::memory_order_relaxed);
+            cb11_trace_event_t ev{};
+            ev.fragment_id = static_cast<uint32_t>(id_);
+            ev.phase       = 0u;
+            ev.status      = static_cast<int32_t>(CB11_OK);
+            ev.batch_size  = batchSize_;
+            ev.duration_ns = 0u;
+            ev.candidates  = candidates_;
+            ev.threads     = threads_;
+            traceFn_(&ev, traceUser_);
+        }
+    }
+
+    ~ScopedFragmentMetric() noexcept {
+        const auto end = std::chrono::steady_clock::now();
+        const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start_).count();
+        const uint64_t dtNs = elapsed > 0 ? static_cast<uint64_t>(elapsed) : 0u;
+
+        auto& st = telemetry();
+        auto& frag = st.fragments[id_];
+        frag.activeNow.fetch_sub(1u, std::memory_order_relaxed);
+        st.activeThreads.fetch_sub(threads_, std::memory_order_relaxed);
+        frag.calls.fetch_add(1u, std::memory_order_relaxed);
+        frag.totalNs.fetch_add(dtNs, std::memory_order_relaxed);
+        atomicUpdateMax(frag.maxNs, dtNs);
+        if (status_ != CB11_OK) {
+            frag.errors.fetch_add(1u, std::memory_order_relaxed);
+        }
+
+        if (traceFn_ != nullptr) {
+            cb11_trace_event_t ev{};
+            ev.fragment_id = static_cast<uint32_t>(id_);
+            ev.phase       = 1u;
+            ev.status      = static_cast<int32_t>(status_);
+            ev.batch_size  = batchSize_;
+            ev.duration_ns = dtNs;
+            ev.candidates  = candidates_;
+            ev.threads     = threads_;
+            traceFn_(&ev, traceUser_);
+        }
+    }
+
+    ScopedFragmentMetric(const ScopedFragmentMetric&) = delete;
+    ScopedFragmentMetric& operator=(const ScopedFragmentMetric&) = delete;
+
+    cb11_status_t finish(cb11_status_t status) noexcept {
+        status_ = status;
+        return status;
+    }
+
+private:
+    cb11_fragment_id_t                    id_;
+    uint32_t                              batchSize_;
+    uint32_t                              candidates_;
+    uint32_t                              threads_;
+    std::chrono::steady_clock::time_point start_;
+    cb11_trace_fn                         traceFn_   = nullptr;
+    void*                                 traceUser_ = nullptr;
+    cb11_status_t                         status_    = CB11_OK;
+};
 
 }  // namespace
 
@@ -124,9 +237,16 @@ cb11_status_t cb11_kg2net_forward(const cb11_kg2net_t* net,
                                   const cb11_kg2_batch_t* batch,
                                   float* out_node_logits,
                                   float* out_none_logits) {
+    const uint32_t threads = (exec != nullptr && exec->impl != nullptr)
+                                 ? static_cast<uint32_t>(exec->impl->workerCount())
+                                 : 1u;
+    ScopedFragmentMetric metric(CB11_FRAG_KG2NET,
+                                batch != nullptr ? batch->B : 0u,
+                                batch != nullptr ? batch->S : 0u,
+                                threads);
     if (net == nullptr || batch == nullptr || out_node_logits == nullptr || out_none_logits == nullptr) {
         setLastError("cb11_kg2net_forward: null argument");
-        return CB11_ERR_ARG;
+        return metric.finish(CB11_ERR_ARG);
     }
     clearLastError();
     ithaca::cb11::Kg2BatchView view{};
@@ -162,8 +282,8 @@ cb11_status_t cb11_kg2net_forward(const cb11_kg2net_t* net,
 
     const ithaca::cb11::ExecutorPort* ex = (exec != nullptr) ? exec->impl.get() : nullptr;
     const auto st = net->net->forward(view, out_node_logits, out_none_logits, ex);
-    if (!st.ok()) return mapError(st);
-    return CB11_OK;
+    if (!st.ok()) return metric.finish(mapError(st));
+    return metric.finish(CB11_OK);
 }
 
 cb11_status_t cb11_svnet_open(const char* cb11bin_path, cb11_svnet_t** out) {
@@ -197,9 +317,13 @@ void cb11_svnet_destroy(cb11_svnet_t* net) {
 cb11_status_t cb11_svnet_encode_q(const cb11_svnet_t* net,
                                   const cb11_sv_q_batch_t* batch,
                                   float* out_embeddings) {
+    ScopedFragmentMetric metric(CB11_FRAG_SVNET_Q,
+                                batch != nullptr ? batch->B : 0u,
+                                0u,
+                                1u);
     if (net == nullptr || batch == nullptr || out_embeddings == nullptr) {
         setLastError("cb11_svnet_encode_q: null argument");
-        return CB11_ERR_ARG;
+        return metric.finish(CB11_ERR_ARG);
     }
     clearLastError();
     ithaca::cb11::SearchViewQBatch view{};
@@ -214,17 +338,24 @@ cb11_status_t cb11_svnet_encode_q(const cb11_svnet_t* net,
     view.mask = batch->mask;
 
     const auto st = net->net->encodeQ(view, out_embeddings, nullptr);
-    if (!st.ok()) return mapError(st);
-    return CB11_OK;
+    if (!st.ok()) return metric.finish(mapError(st));
+    return metric.finish(CB11_OK);
 }
 
 cb11_status_t cb11_svnet_encode_s(const cb11_svnet_t* net,
                                   const cb11_exec_t* exec,
                                   const cb11_sv_s_batch_t* batch,
                                   float* out_embeddings) {
+    const uint32_t threads = (exec != nullptr && exec->impl != nullptr)
+                                 ? static_cast<uint32_t>(exec->impl->workerCount())
+                                 : 1u;
+    ScopedFragmentMetric metric(CB11_FRAG_SVNET_S,
+                                batch != nullptr ? batch->B : 0u,
+                                0u,
+                                threads);
     if (net == nullptr || batch == nullptr || out_embeddings == nullptr) {
         setLastError("cb11_svnet_encode_s: null argument");
-        return CB11_ERR_ARG;
+        return metric.finish(CB11_ERR_ARG);
     }
     clearLastError();
     ithaca::cb11::SearchViewSBatch view{};
@@ -240,8 +371,8 @@ cb11_status_t cb11_svnet_encode_s(const cb11_svnet_t* net,
 
     const ithaca::cb11::ExecutorPort* ex = (exec != nullptr) ? exec->impl.get() : nullptr;
     const auto st = net->net->encodeS(view, out_embeddings, ex);
-    if (!st.ok()) return mapError(st);
-    return CB11_OK;
+    if (!st.ok()) return metric.finish(mapError(st));
+    return metric.finish(CB11_OK);
 }
 
 cb11_status_t cb11_extract_span(const cb11_sent_view_t* sent,
@@ -249,9 +380,13 @@ cb11_status_t cb11_extract_span(const cb11_sent_view_t* sent,
                                 const uint8_t* anchor_mask,
                                 int32_t* out_indices,
                                 uint32_t* inout_len) {
+    ScopedFragmentMetric metric(CB11_FRAG_SPAN,
+                                sent != nullptr ? sent->n_tokens : 0u,
+                                0u,
+                                1u);
     if (sent == nullptr || out_indices == nullptr || inout_len == nullptr) {
         setLastError("cb11_extract_span: null argument");
-        return CB11_ERR_ARG;
+        return metric.finish(CB11_ERR_ARG);
     }
     clearLastError();
     const std::size_t n = sent->n_tokens;
@@ -262,7 +397,7 @@ cb11_status_t cb11_extract_span(const cb11_sent_view_t* sent,
         std::span<const int32_t>(sent->head, n),
         sent->space_after != nullptr ? std::span<const uint8_t>(sent->space_after, n)
                                      : std::span<const uint8_t>{});
-    if (!gRes.ok()) return mapError(gRes.error());
+    if (!gRes.ok()) return metric.finish(mapError(gRes.error()));
 
     std::vector<int32_t> anchors;
     if (anchor_mask != nullptr) {
@@ -275,11 +410,11 @@ cb11_status_t cb11_extract_span(const cb11_sent_view_t* sent,
     if (spanIdx.size() > *inout_len) {
         *inout_len = static_cast<uint32_t>(spanIdx.size());
         setLastError("cb11_extract_span: output buffer too small");
-        return CB11_ERR_ARG;
+        return metric.finish(CB11_ERR_ARG);
     }
     for (std::size_t i = 0; i < spanIdx.size(); ++i) out_indices[i] = spanIdx[i];
     *inout_len = static_cast<uint32_t>(spanIdx.size());
-    return CB11_OK;
+    return metric.finish(CB11_OK);
 }
 
 uint32_t cb11_svnet_out_dim(const cb11_svnet_t* net) {
@@ -295,6 +430,57 @@ const char* cb11_kg2net_config_json(const cb11_kg2net_t* net) {
 const char* cb11_svnet_config_json(const cb11_svnet_t* net) {
     if (net == nullptr) return "";
     return net->configJson.c_str();
+}
+
+cb11_status_t cb11_metrics_snapshot(cb11_metrics_snapshot_t* out) {
+    if (out == nullptr) {
+        setLastError("cb11_metrics_snapshot: out is null");
+        return CB11_ERR_ARG;
+    }
+    auto& st = telemetry();
+    const auto now = std::chrono::steady_clock::now();
+    const auto uptime = std::chrono::duration_cast<std::chrono::nanoseconds>(now - st.startTime).count();
+
+    out->abi_version    = CB11_ABI_VERSION;
+    out->active_threads = st.activeThreads.load(std::memory_order_relaxed);
+    out->uptime_ns      = uptime > 0 ? static_cast<uint64_t>(uptime) : 0u;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(CB11_FRAG_COUNT); ++i) {
+        const auto& src = st.fragments[i];
+        auto& dst = out->fragments[i];
+        dst.calls      = src.calls.load(std::memory_order_relaxed);
+        dst.errors     = src.errors.load(std::memory_order_relaxed);
+        dst.total_ns   = src.totalNs.load(std::memory_order_relaxed);
+        dst.max_ns     = src.maxNs.load(std::memory_order_relaxed);
+        dst.active_now = src.activeNow.load(std::memory_order_relaxed);
+        dst.reserved   = 0u;
+    }
+    out->last_fragment_id = st.lastFragmentId.load(std::memory_order_relaxed);
+    out->reserved         = 0u;
+    return CB11_OK;
+}
+
+void cb11_metrics_reset(void) {
+    auto& st = telemetry();
+    for (uint32_t i = 0; i < static_cast<uint32_t>(CB11_FRAG_COUNT); ++i) {
+        auto& frag = st.fragments[i];
+        frag.calls.store(0u, std::memory_order_relaxed);
+        frag.errors.store(0u, std::memory_order_relaxed);
+        frag.totalNs.store(0u, std::memory_order_relaxed);
+        frag.maxNs.store(0u, std::memory_order_relaxed);
+    }
+    st.lastFragmentId.store(static_cast<uint32_t>(CB11_FRAG_COUNT), std::memory_order_relaxed);
+}
+
+cb11_status_t cb11_set_trace_callback(cb11_trace_fn fn, void* user_data) {
+    auto& st = telemetry();
+    if (fn == nullptr) {
+        st.traceFn.store(nullptr, std::memory_order_release);
+        st.traceUser.store(nullptr, std::memory_order_release);
+    } else {
+        st.traceUser.store(user_data, std::memory_order_release);
+        st.traceFn.store(fn, std::memory_order_release);
+    }
+    return CB11_OK;
 }
 
 }  // extern "C"

@@ -40,7 +40,12 @@ Python balíček `ithaca-cb11` je definován v `python/pyproject.toml` a lze jej
 pip install --no-deps -e python/
 ```
 
-Sdílená knihovna `build/cb11/libithaca_cb11.{dylib,so}` exportuje výhradně symboly `cb11_*`, včetně introspekčních funkcí `cb11_svnet_out_dim`, `cb11_kg2net_config_json` a `cb11_svnet_config_json`.
+Sdílená knihovna `build/cb11/libithaca_cb11.{dylib,so}` exportuje výhradně symboly `cb11_*`, včetně introspekčních funkcí `cb11_svnet_out_dim`, `cb11_kg2net_config_json`, `cb11_svnet_config_json` a lock-free telemetrie:
+
+- `cb11_metrics_snapshot(cb11_metrics_snapshot_t* out)` — RT-safe snímek kumulativních atomických čítačů pro fragmenty `kg2net`, `svnet_q`, `svnet_s` a `span` (`calls`, `errors`, `total_ns`, `max_ns`, `active_now`, `active_threads`, `uptime_ns`, `last_fragment_id`).
+- `cb11_metrics_reset(void)` — vynulování kumulativních čítačů pro testy a benchmarky.
+- `cb11_set_trace_callback(cb11_trace_fn fn, void* user_data)` — volitelný callback pro `begin`/`end` události (`fn == NULL` → nulová režie, jediný relaxed atomic load).
+- V Pythonu vystaveno přes `Cb11Library.metrics()` / `Cb11Library.reset_metrics()` i top-level `ithaca.cb11.metrics()` / `ithaca.cb11.reset_metrics()`.
 
 Priorita vyhledávání knihovny v `ithaca.cb11.discover_library`:
 1. `explicit_path` (bez tichého fallbacku, pokud neexistuje),
