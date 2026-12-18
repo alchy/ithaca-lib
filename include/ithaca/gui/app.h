@@ -41,6 +41,17 @@
 
 namespace ithaca::gui {
 
+// Informace o pripojenem displeji (pro vyber druhe obrazovky, napr. XREAL Pro).
+struct DisplayInfo {
+    int         index = 0;
+    std::string name;
+    int         x = 0;
+    int         y = 0;
+    int         width = 0;
+    int         height = 0;
+    bool        primary = false;
+};
+
 // Popis aplikace a jejiho okna.
 struct AppSpec {
     std::string app_id;                  // identifikator aplikace (util::isValidAppId): jmeno souboru
@@ -55,6 +66,8 @@ struct AppSpec {
     bool hidden = false;                 // okno existuje, ale neni videt (testy, snimky bez obsluhy)
     bool headless = false;               // zadne okno ani grafika (jen runHeadless / AppHost)
     bool remember_window = true;         // ukladat polohu a velikost okna do slozky konfigurace
+    int  display_index = -1;             // -1 = vychozi/ulozeny; >= 0 = konkretni displej (1 = druhy monitor / XREAL)
+    bool fullscreen = false;             // otevrit okno rovnou na celou obrazovku ciloveho displeje
     std::string config_dir;              // presmerovani slozky konfigurace (testy: docasna slozka);
                                          // prazdne = ITHACA_CONFIG_DIR nebo vychozi (util/config_dir.h)
     ThemeId theme = ThemeId::N1;         // motiv pri startu
@@ -107,6 +120,15 @@ public:
     // Renderer okna (pri behu bez okna render::MemoryRenderer). Pro vrstvy nad rendererem
     // (view3d::Viewport); stranky aplikaci ho nepotrebuji. Vlakno: GUI. Chybu nehlasi.
     virtual render::IRenderer& renderer() = 0;
+    // Seznam pripojenych displeju (pro vyber druhe obrazovky, napr. XREAL Pro). Vlakno: GUI.
+    virtual std::vector<DisplayInfo> displays() const { return {}; }
+    // Zda je okno na cele obrazovce. Vlakno: GUI.
+    virtual bool isFullscreen() const { return false; }
+    // Prepne fullscreen; je-li display_index >= 0, presune okno nejdrive na dany displej. Vlakno: GUI.
+    virtual void setFullscreen(bool enabled, int display_index = -1) {
+        (void)enabled;
+        (void)display_index;
+    }
 };
 
 // Tovarna aplikace: knihovna ji zavola jednou, az je okno pripravene.

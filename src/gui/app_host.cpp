@@ -241,6 +241,53 @@ struct AppHost::Impl final : AppServices {
     float pixelScale() const override { return pixel_scale; }
     render::IRenderer& renderer() override { return *renderer_owned; }
 
+    std::vector<DisplayInfo> displays() const override {
+        std::vector<DisplayInfo> out;
+        if (!sdl_ready) return out;
+        int count = 0;
+        SDL_DisplayID* ids = SDL_GetDisplays(&count);
+        const SDL_DisplayID primary_id = SDL_GetPrimaryDisplay();
+        for (int i = 0; ids != nullptr && i < count; ++i) {
+            SDL_Rect bounds{};
+            if (!SDL_GetDisplayBounds(ids[i], &bounds)) continue;
+            DisplayInfo info;
+            info.index = i;
+            const char* raw_name = SDL_GetDisplayName(ids[i]);
+            info.name = raw_name ? raw_name : ("Display " + std::to_string(i));
+            info.x = bounds.x;
+            info.y = bounds.y;
+            info.width = bounds.w;
+            info.height = bounds.h;
+            info.primary = (ids[i] == primary_id);
+            out.push_back(std::move(info));
+        }
+        SDL_free(ids);
+        return out;
+    }
+
+    bool isFullscreen() const override {
+        if (!windowed || window == nullptr) return false;
+        return (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+    }
+
+    void setFullscreen(bool enabled, int display_index = -1) override {
+        if (!windowed || window == nullptr) return;
+        if (display_index >= 0) {
+            const auto list = displays();
+            if (display_index < static_cast<int>(list.size())) {
+                const auto& d = list[static_cast<size_t>(display_index)];
+                if (isFullscreen()) SDL_SetWindowFullscreen(window, false);
+                SDL_SetWindowPosition(window, d.x + 20, d.y + 20);
+                if (!enabled) {
+                    SDL_SetWindowSize(window, std::min(spec.width, d.width), std::min(spec.height, d.height));
+                }
+            }
+        }
+        SDL_SetWindowFullscreen(window, enabled);
+        pixel_scale = SDL_GetWindowPixelDensity(window);
+        if (pixel_scale <= 0.f) pixel_scale = 1.f;
+    }
+
     // ---- stavba a uklid ------------------------------------------------------------------------------
     Status openWindow();
     Status openHeadless();
@@ -312,10 +359,19 @@ Status AppHost::Impl::openWindow() {
     window = SDL_CreateWindow(spec.title.c_str(), width, height, flags);
     if (window == nullptr) return makeError(ErrorCode::Unsupported, std::string("SDL_CreateWindow: ") + SDL_GetError());
     if (spec.min_width > 0 && spec.min_height > 0) SDL_SetWindowMinimumSize(window, spec.min_width, spec.min_height);
-    if (state.has_position) {
+    if (spec.display_index >= 0) {
+        const auto list = displays();
+        if (spec.display_index < static_cast<int>(list.size())) {
+            const auto& d = list[static_cast<size_t>(spec.display_index)];
+            SDL_SetWindowPosition(window, d.x + 20, d.y + 20);
+        }
+    } else if (state.has_position) {
         state.width = width;
         state.height = height;
         if (positionVisible(state)) SDL_SetWindowPosition(window, state.x, state.y);
+    }
+    if (spec.fullscreen && !spec.hidden) {
+        SDL_SetWindowFullscreen(window, true);
     }
 
     gl_context = SDL_GL_CreateContext(window);
