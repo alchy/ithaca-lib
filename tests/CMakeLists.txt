@@ -50,6 +50,9 @@ add_subdirectory(crypto)
 # --- ap: jadro protokolu bez I/O (kodek, udalosti logu, bezpecny kanal, identita, rizeni), transport a spojeni nad siti (jen s ITHACA_LIB_WITH_AP) ---
 add_subdirectory(ap)
 
+# --- cb11: modularni neuro-symbolicke jadro a ploche C11 API (jen s ITHACA_LIB_WITH_CB11) ---
+add_subdirectory(cb11)
+
 # --- pomocne funkce CMake pro aplikace (registr, spustitelny program, kontrola verze) ----------
 add_subdirectory(cmake)
 

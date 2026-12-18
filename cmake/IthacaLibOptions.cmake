@@ -12,6 +12,10 @@ option(ITHACA_LIB_WITH_VIEW3D "3D viewport a stereo mockup (vyzaduje GUI)" ON)
 # vrstvy protokolu pribudou pod stejnou volbou. Vychozi OFF - kdo protokol nepouziva, nic nepreklada.
 # Sestaveni pro relay (Linux): WITH_AP=ON a GUI, AUDIO, MIDI, VIEW3D na OFF.
 option(ITHACA_LIB_WITH_AP  "Protokol ap: kryptografie (mbedTLS) a vrstvy protokolu" OFF)
+# Neuro-symbolicke jadro CB11 (docs/cb11/design.md): modularni fragmenty cb11_* (BLAS, vahy,
+# CoNLL-U, graf, site Kg2Net a SearchViewNet, runtime adaptery a plocha sdilena knihovna cb11_c).
+# Vychozi OFF - kdo CB11 nepouziva, nic nepreklada.
+option(ITHACA_LIB_WITH_CB11 "CB11 neuro-symbolicke jadro (fragmenty cb11_* a sdilena knihovna ithaca_cb11)" OFF)
 # Doplnek konfigurace mbedTLS od aplikace (cela cesta k hlavicce, vychozi prazdne = zadny). Pro aplikaci,
 # ktera do programu linkuje dalsi cizi knihovnu nad stejnou kopii mbedTLS (dve kopie by se pri
 # statickem linkovani stretly) a potrebuje v ni moduly navic. Hlavicka se preda jako

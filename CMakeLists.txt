@@ -55,6 +55,7 @@ add_subdirectory(src/view3d)
 add_subdirectory(src/net)
 add_subdirectory(src/crypto)
 add_subdirectory(src/ap)
+add_subdirectory(src/cb11)
 
 # --- Nastroje prikazove radky a ukazky --------------------------------------------------------
 add_subdirectory(examples/ithaca-artifact)
@@ -74,4 +75,4 @@ endif()
 
 message(STATUS "ithaca-lib ${PROJECT_VERSION}: GUI=${ITHACA_LIB_WITH_GUI} AUDIO=${ITHACA_LIB_WITH_AUDIO} "
                "MIDI=${ITHACA_LIB_WITH_MIDI} VIEW3D=${ITHACA_LIB_WITH_VIEW3D} AP=${ITHACA_LIB_WITH_AP} "
-               "TESTS=${ITHACA_LIB_BUILD_TESTS}")
+               "CB11=${ITHACA_LIB_WITH_CB11} TESTS=${ITHACA_LIB_BUILD_TESTS}")

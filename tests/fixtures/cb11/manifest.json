@@ -1,0 +1,27 @@
+{
+  "format_version": 1,
+  "fixtures": {
+    "span": {
+      "file": "span_golden.json",
+      "sha256": "7e08bf0473f1a4104a4261406f1b072be6247e40ed328f4566fdea8b5acc1e7d"
+    },
+    "kg2net": {
+      "file": "kg2net_golden.npz",
+      "sha256": "c0a0f5234190dd88eae4b581a8cbe9787c105741651693ddec1303386af3bbd8",
+      "shape_logits": [
+        2,
+        24
+      ],
+      "tol_f32": 1e-06
+    },
+    "searchview": {
+      "file": "svnet_golden.npz",
+      "sha256": "4336f01d90f2153902be42921508982ac414a84618e958ecbd22c75425d00e19",
+      "shape_vq": [
+        2,
+        192
+      ],
+      "tol_f32": 1e-06
+    }
+  }
+}
