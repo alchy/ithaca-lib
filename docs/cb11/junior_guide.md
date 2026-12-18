@@ -4,7 +4,7 @@
 > Tento průvodce tě krok za krokem provede stavbou **vlastního neuro-symbolického systému na vlastních datech** pomocí knihoven `ithaca.cb11` (nativní C++20/C11 jádro v `ithaca-lib`) a `cb11` (vysokoúrovňové Python fasády).
 > Současně otevřeně uvádí, **co už funguje ihned out-of-the-box** a **kde dnes stále existují mezery nebo skrytá vazba na výchozí datasety CB11** (viz sekce [Gap Matrix](#chybějící-komponenty-a-metody-pro-100-nezávislost-na-výchozích-datech-gap-matrix)).
 
-**Celkové skóre připravenosti pro 100% standalone systém na vlastních datech (dnes): `6 / 10`**
+**Celkové skóre připravenosti pro 100% standalone systém na vlastních datech (dnes): `8.5 / 10`**
 
 ---
 
@@ -16,20 +16,18 @@ Systém tvoří dvě čistě oddělené vrstvy:
    - Závisí **pouze na `stdlib` + `numpy`** (nulová závislost na PyTorch za běhu!).
    - Poskytuje `load_reader()`, `load_searchview()`, `extract_span()`, `Executor` a `info()`.
 2. **Vysokoúrovňové Python fasády `cb11`** (`cb11/`):
-   - Líné top-level moduly (`cb11/__init__.py`): `cb11.blocks`, `cb11.dna`, `cb11.datasets`, `cb11.native` + pomocné moduly `cb11.sdk.udpipe`, `cb11.sdk.textindex`, `cb11.telemetry`.
+   - Líné top-level moduly (`cb11/__init__.py`): `cb11.blocks`, `cb11.dna`, `cb11.datasets`, `cb11.engine` (`cb11.Engine`, `cb11.open_engine`, `cb11.ask`), `cb11.train`, `cb11.native`, `cb11.telemetry`.
 
 ```mermaid
 flowchart TD
-    RAW["1. Vlastní syrový text (.txt / .conllu)"] --> PARSE["cb11.sdk.udpipe<br/>parse_conllu() / UDPipeOracle"]
-    PARSE --> BLOCKS["2. Znalostní bloky<br/>cb11.blocks.put(..., data_dir=...)"]
-    BLOCKS --> IDX["DiskIndex / WordLayer<br/>cb11.sdk.textindex"]
-    DNA["4-5. Jazyková DNA & Relace<br/>cb11/dna/&lt;lang&gt;/*.json + relations.json"] --> BLOCKS
-    DNA --> TRAIN["3. Trénink vah (.pt)<br/>Kg2Net (train.py) / SearchViewNet [GAP]"]
-    BLOCKS --> TRAIN
-    TRAIN --> EXP["Export .pt -> .cb11bin<br/>cb11.datasets.export_weights()"]
-    EXP --> NATIVE["6. Nativní C++ inference (0 PyTorch)<br/>ithaca.cb11.load_reader() / load_searchview()"]
-    IDX --> NATIVE
-    NATIVE --> TEL["7. Live Telemetrie<br/>cb11.telemetry.bus (Layer 0) / v1.0 [GAP]"]
+    RAW["1. Vlastní syrový text (.txt / .conllu)"] --> INGEST["2. Offline ingest & bloky<br/>cb11.blocks.import_conllu() / put()"]
+    INGEST --> IDX["Synchronizace DiskIndex<br/>cb11.blocks.sync_index()"]
+    DNA["4-5. Jazyková DNA & Relace<br/>cb11.dna.init_language() / validate()"] --> INGEST
+    DNA --> TRAIN["3. Trénink & Fine-Tuning (.pt + .cb11bin)<br/>cb11.train.train_reader() / train_searchview()"]
+    INGEST --> TRAIN
+    TRAIN --> ENGINE["6. Vysokoúrovňové dotazy & Nativní C++<br/>cb11.open_engine() / ithaca.cb11.load_reader()"]
+    IDX --> ENGINE
+    ENGINE --> TEL["7. Live Telemetrie<br/>cb11.telemetry.snapshot() / ithaca.cb11.metrics()"]
 ```
 
 ---
@@ -46,8 +44,9 @@ cmake -S /Users/j/Projects/ithaca-lib -B /Users/j/Projects/ithaca-lib/build \
   -DITHACA_LIB_WITH_MIDI=OFF -DITHACA_LIB_WITH_VIEW3D=OFF
 cmake --build /Users/j/Projects/ithaca-lib/build --target ithaca_cb11
 
-# Instalace Python balíčku ithaca-cb11 (pouze numpy, bez PyTorch):
+# Instalace Python balíčků ithaca-cb11 (pouze numpy, bez PyTorch) a cb11 (editable):
 pip install --no-deps -e /Users/j/Projects/ithaca-lib/python
+pip install --no-deps -e /Users/j/Projects/cb11
 ```
 
 Ověření v Pythonu:
@@ -56,7 +55,7 @@ Ověření v Pythonu:
 from ithaca import cb11 as native_cb11
 
 print(native_cb11.info())
-# {'abi_version': 1, 'blas': 'Accelerate', 'library': '.../libithaca_cb11.dylib',
+# {'abi_version': 1, 'blas': 'accelerate', 'library': '.../libithaca_cb11.dylib',
 #  'fragments': ['exec', 'graph', 'net_kg2', 'net_sv']}
 ```
 
@@ -74,6 +73,8 @@ paths:
     kg: /abs/path/to/my_data/kg
     kg2: /abs/path/to/my_data/kg2
     var: /abs/path/to/my_data/var
+    # Volitelně vlastní DNA adresář (např. pro nový jazyk `de` z Kroku 5):
+    # dna: /abs/path/to/my_data/dna
 core:
   backend: cpp
   strict_native: true
@@ -107,13 +108,16 @@ from pathlib import Path
 from cb11.sdk.udpipe import parse_conllu, CachedOracle
 
 conllu_text = """
-# text = Apollo 11 přistálo na Měsíci.
+# text = Apollo 11 přistálo na Měsíci v roce 1969.
 1\tApollo\tApollo\tPROPN\t_\tCase=Nom|Gender=Neut|Number=Sing\t3\tnsubj\t_\t_
 2\t11\t11\tNUM\t_\tNumForm=Digit\t1\tnummod\t_\t_
 3\tpřistálo\tpřistát\tVERB\t_\tGender=Neut|Number=Sing|Tense=Past\t0\troot\t_\t_
 4\tna\tna\tADP\t_\tCase=Loc\t5\tcase\t_\t_
-5\tMěsíci\tMěsíc\tPROPN\t_\tCase=Loc|Gender=Masc|Number=Sing\t3\tobl\t_\tSpaceAfter=No
-6\t.\t.\tPUNCT\t_\t_\t3\tpunct\t_\t_
+5\tMěsíci\tMěsíc\tPROPN\t_\tCase=Loc|Gender=Masc|Number=Sing\t3\tobl\t_\t_
+6\tv\tv\tADP\t_\tCase=Loc\t7\tcase\t_\t_
+7\troce\trok\tNOUN\t_\tCase=Loc|Gender=Masc|Number=Sing\t3\tobl\t_\t_
+8\t1969\t1969\tNUM\t_\tNumForm=Digit\t7\tnummod\t_\tSpaceAfter=No
+9\t.\t.\tPUNCT\t_\t_\t3\tpunct\t_\t_
 """
 
 parses = parse_conllu(conllu_text, provenance="custom:conllu")
@@ -147,11 +151,11 @@ oracle.flush()
 
 ---
 
-## 3. Krok 2: Vlastní znalostní bloky a vlastní úložiště
+## 3. Krok 2: Vlastní znalostní bloky, CoNLL-U ingest, `DiskIndex` a `cb11.open_engine`
 
-**Stav:** CRUD bloků (`cb11.blocks`) a segmentovaný diskový index (`cb11.sdk.textindex`) fungují nad vlastním `data_dir`. Chybí automatická synchronizace `blocks -> DiskIndex` a vlastní Python storage port pro `cb11.kg.store`.
+**Stav:** Funguje 100% standalone nad vlastním `data_dir` (offline CoNLL-U ingest, CRUD bloků, synchronizace `DiskIndex` i vysokoúrovňové dotazování přes `cb11.open_engine` / `cb11.ask`).
 
-### 3.1 Správa vlastních bloků přes `cb11.blocks` (`cb11/blocks.py`)
+### 3.1 Jednořádkový offline CoNLL-U ingest a synchronizace indexu (`cb11.blocks`)
 
 ```python
 from pathlib import Path
@@ -159,33 +163,58 @@ import cb11
 
 MY_KG = Path("my_data/kg")
 
-# 1. Vložení bloku 100% offline s předparsovanými větami (bez UDPipe):
-rec = cb11.blocks.put(
+# 1. Přímý 100% offline ingest z CoNLL-U řetězce nebo .conllu souboru (bez UDPipe):
+rec = cb11.blocks.import_conllu(
+    conllu_text,                 # nebo Path("my_data/apollo.conllu")
     title="Apollo 11",
-    text="Apollo 11 přistálo na Měsíci.",
     lang="cs",
-    world="work:space",          # povolený formát: reality | work:<slug> | fiction:<slug>
-    source="user:junior",
-    parse=list(parses),          # z Kroku 1 (cb11.sdk.parse.Parse)
+    world="reality",             # povolený formát: reality | work:<slug> | fiction:<slug>
+    source="user:conllu",
     data_dir=MY_KG,
 )
 print("Uloženo:", rec.stem, rec.path, rec.n_sentences, rec.n_statements)
 
-# 2. Výpis, čtení a validace vlastního úložiště:
-print(cb11.blocks.list("cs", world="work:space", data_dir=MY_KG))
+# 2. Alternativně ruční vložení předparsovaných vět (cb11.blocks.put automaticky zapíše i parses.json):
+# rec = cb11.blocks.put(title="Apollo 11", text="...", lang="cs", parse=list(parses), data_dir=MY_KG)
+
+# 3. Výpis, čtení, validace a synchronizace DiskIndex nad vlastním data_dir:
+print(cb11.blocks.list("cs", world="reality", data_dir=MY_KG))
 detail = cb11.blocks.get(rec.stem, lang="cs", data_dir=MY_KG)
 report = cb11.blocks.validate("cs", data_dir=MY_KG)
 assert report.ok, report.issues
 
-# 3. Smazání:
-# cb11.blocks.delete(rec.stem, lang="cs", data_dir=MY_KG)
+sync = cb11.blocks.sync_index("cs", data_dir=MY_KG)
+print("DiskIndex připraven:", sync["index_dir"], "vět:", sync["sentences"])
 ```
 
-> [!WARNING]
-> **Časté úskalí (`blocks` vs. `DiskIndex`):**
-> `cb11.blocks.put()` zapíše `<data_dir>/<lang>/blocks/<stem>.json` a `index.json` (`cb11/blocks.py:250-270`), ale **neaktualizuje** `DiskIndex` (`cb11/sdk/textindex.py`) ani matici vektorů `svecs.npy` pro `SearchView`. Pokud stavíš vyhledávání nad `DiskIndex`, musíš segment připojit nebo index přestavět přes `cb11.sdk.textindex`.
+### 3.2 Vysokoúrovňový standalone engine (`cb11.open_engine` / `cb11.Engine` / `cb11.ask`)
 
-### 3.2 Vlastní úložiště v C++ (`ithaca::cb11::IndexStoragePort` & `WeightStorePort`)
+Fasáda `cb11.Engine` má ergonomii po vzoru `requests.Session` a při předání `data_dir` pracuje **100% izolovaně bez načítání výchozích datasetů CB11**:
+
+```python
+from pathlib import Path
+import cb11
+
+MY_KG = Path("my_data/kg")
+
+with cb11.open_engine(lang="cs", data_dir=MY_KG, world="reality") as eng:
+    eng.import_conllu(conllu_text, title="Apollo 11")
+    res = eng.ask("Kdy přistálo Apollo 11 na Měsíci?")
+    print("Odpověď:", res.answer)
+    print("Jistota:", res.confidence, "Zdroj:", res.source, "Trace:", res.trace_id)
+
+# Dotaz nad izolovaným světem (např. `world="work:orion"`):
+# res_w = eng.ask("Kde leží Kvantová stanice?", world="work:orion")
+
+# Nebo jednorázové volání bez ručního kontextu:
+one = cb11.ask("Kdy přistálo Apollo 11 na Měsíci?", lang="cs", data_dir=MY_KG, world="reality")
+print(one.text)
+```
+
+> [!TIP]
+> Když předáš `model="my_data/models/my_reader.pt"` do `cb11.open_engine(..., data_dir=MY_KG, model=...)`, použije se tvůj natrénovaný `Kg2Net`. Bez `model` běží engine v symbolickém režimu bez vah (`baseline`). Parametr `world=` (výchozí `"reality"`) izoluje dotaz na konkrétní svět (`open_engine(..., world="work:orion")` nebo per-dotaz `eng.ask(..., world="work:orion")`). Pokud neběží lokální UDPipe, můžeš předat předparsovaný dotaz přes `eng.ask(..., parse=q_parse)` nebo se spolehnout na vestavěný offline fallback parser.
+
+### 3.3 Vlastní úložiště v C++ (`ithaca::cb11::IndexStoragePort` & `WeightStorePort`)
 
 V C++ jádru `ithaca-lib` můžeš bez zásahu do L1–L3 vyměnit úložiště indexu nebo vah (např. za SQLite, LMDB nebo šifrovaný VFS) zděděním portů v `include/ithaca/cb11/ports/`:
 - `IndexStoragePort` (`index_storage_port.h`) — stačí implementovat `backendName`, `get`, `put`, `remove`, `count`, `sync`.
@@ -195,15 +224,64 @@ V Python vrstvě `cb11/kg/store.py` zatím ekvivalentní abstraktní `StoragePor
 
 ---
 
-## 4. Krok 3: Trénink `Kg2Net` & `SearchViewNet` na vlastních datech a export `.cb11bin`
+## 4. Krok 3: Trénink & Fine-Tuning `Kg2Net` a `SearchViewNet` na vlastních datech (`cb11.train`)
 
 **Stav:**
-- Export `.pt -> .cb11bin` (`cb11.datasets.export_weights`): **Funguje ihned (10/10)**.
-- Trénink vlastních slovních vektorů (`cb11.kg2.vectors.train`): **Funguje**.
-- Trénink `Kg2Net` (`cb11/kg2/train.py`): **Částečně — blokováno hardcoded `CORPUS` v `train()`**.
-- Trénink `SearchViewNet`: **Chybí úplně (P0 gap)**.
+- Standalone trénink & fine-tuning `Kg2Net`: **Funguje ihned (`cb11.train.train_reader`)**.
+- Standalone trénink & fine-tuning `SearchViewNet` (InfoNCE): **Funguje ihned (`cb11.train.train_searchview`)**.
+- Export `.pt -> .cb11bin` + SHA-256 verifikace: **Automaticky součástí `train_reader` / `train_searchview` i samostatně přes `cb11.datasets.export_weights`**.
 
-### 4.1 Co dnes funguje: Registrace datasetu a export `.pt -> .cb11bin`
+### 4.1 Trénink od nuly i fine-tuning `Kg2Net` + přímý export `.cb11bin`
+
+```python
+from pathlib import Path
+import cb11
+
+MY_KG = Path("my_data/kg")
+
+# 1. Trénink Kg2Net od nuly čistě nad vlastním data_dir (bez UDPipe, bez výchozího korpusu):
+rep = cb11.train.train_reader(
+    corpus_dirs=[MY_KG],                         # přijme <dir> i <dir>/<lang>
+    out_pt="my_data/models/my_reader.pt",
+    lang="cs",
+    out_cb11bin="my_data/cb11bin/my_reader.cb11bin",
+    epochs=4,
+    lr=1e-3,
+    seed=42,
+)
+print(rep)  # TrainReport(model_kind='kg2', examples=..., final_loss=..., ...)
+
+# 2. Fine-tuning existujícího checkpointu na nová doménová data:
+rep_ft = cb11.train.train_reader(
+    corpus_dirs=[MY_KG],
+    out_pt="my_data/models/my_reader_ft.pt",
+    lang="cs",
+    out_cb11bin="my_data/cb11bin/my_reader_ft.cb11bin",
+    epochs=2,
+    lr=5e-4,
+    init_from="my_data/models/my_reader.pt",
+)
+```
+
+### 4.2 Trénink & fine-tuning `SearchViewNet` (InfoNCE) + export `.cb11bin`
+
+```python
+import cb11
+
+sv_rep = cb11.train.train_searchview(
+    corpus_dirs=["my_data/kg"],
+    out_pt="my_data/models/my_searchview.pt",
+    lang="cs",
+    out_cb11bin="my_data/cb11bin/my_searchview.cb11bin",
+    epochs=4,
+    lr=1e-3,
+    seed=42,
+    init_from=None,  # nebo cesta k předchozímu .pt pro fine-tuning
+)
+print("SearchView loss:", sv_rep.final_loss, "bin:", sv_rep.out_cb11bin)
+```
+
+### 4.3 Registrace datasetu a samostatný export `.pt -> .cb11bin`
 
 ```python
 from pathlib import Path
@@ -224,27 +302,6 @@ rep = cb11.datasets.export_weights(
 )
 print(f"Exportováno {rep.n_tensors} tenzorů, SHA-256: {rep.data_sha256[:12]}...")
 ```
-
-### 4.2 Úskalí při tréninku `Kg2Net` na vlastních datech (`cb11/kg2/train.py`)
-
-Funkce `cb11.kg2.train.train(...)` má na řádku `812` **natvrdo přepsaný korpus**:
-
-```python
-# cb11/kg2/train.py:812
-ACTIVE["corpus"] = CORPUS_R6 if corpus_name == "r6" else CORPUS
-```
-
-Navíc:
-- `TUTOR = paths.kg2("tutor")` (`train.py:155`) a `qparses` (`train.py:249`) ukazují na globální `data/kg2/`.
-- `train_context()` (`train.py:733`) má natvrdo `for lang in ("en", "cs"):`.
-
-**Dnešní workaround pro vlastní trénink `Kg2Net`:**
-1. Ulož vlastní bloky do struktury `<my_kg2>/corpus/<lang>/blocks/*.json` + `parses.json` a nastav `CB11_CONFIG` s `paths.dirs.kg2: /abs/path/to/my_kg2`.
-2. Nebo volej `cb11.kg2.graph.load_memories([Path("my_data/kg/cs")])` a sestav vlastní trénovací smyčku nad `cb11.kg2.model.Kg2Net` + `cb11.kg2.train.loss_of()`.
-
-### 4.3 Úskalí u `SearchViewNet`
-
-V celém `cb11/` ani `scripts/` **neexistuje funkce ani skript pro trénink `SearchViewNet`** — `cb11/kg2/searchview.py` obsahuje pouze definici sítě `SearchViewNet` a inferenční wrapper `SearchView`. Pro vlastní data si dnes junior musí napsat vlastní kontrastivní (InfoNCE / cosine) trénovací smyčku nad `SearchViewNet(out_dim=...)` a uložit checkpoint ve tvaru `{"config": net.config, "state": net.state_dict()}` před exportem přes `cb11.datasets.export_weights(..., model_kind="searchview")`.
 
 ---
 
@@ -291,30 +348,28 @@ if not rep.ok:
 
 **Stav:** Částečně funguje (jádro UD + `cb11.dna.validate` jsou jazykově nezávislé), ale vyšší dialogové vrstvy a část tréninku mají natvrdo předpoklad `cs`/`en`.
 
-### Co musíš vytvořit pro nový jazyk `<lang>` (např. `sk` nebo `de`)
-
-1. **Vytvoř adresář `cb11/dna/<lang>/`** se 4 povinnými JSON soubory (schéma hlídá `cb11/dna/schema.py:41-78`):
-   - `grammar.json` (`question_marks`, `content`, `nameable`, `pro_drop`, `subject_roles`, `class_pred`, `class_roles`, `kinds`, `interrogatives`, `interrogative_modifiers`, `modified_kinds`, `modified_default`, `topic_link`, `udpipe`)
-   - `lexicon.json` (`units`, `unit_abbrev`, `word_bridges`, `lexicon_files`, `class_roots`, `case_kinds`)
-   - `surface.json` (`markers`, `seed_forms`, `surface_rules`)
-   - `utterances.json` (`say`, `reply`, `greetings`, `commands`, `speech_acts`)
-2. **Přidej sekci `<lang>` do `cb11/dna/relations.json`** (`predicate_map`, `alias_cues`, `causal_cues`, `locative_preps`, ...).
-3. **Zaregistruj UDPipe model v `cb11.yaml`** pod `services.udpipe.<lang>` a `languages.<lang>`.
-4. **Ověř schéma přes `cb11.dna.validate("<lang>")`:**
+### Rychlé vygenerování kostry nového jazyka (`cb11.dna.init_language`)
 
 ```python
+from pathlib import Path
 import cb11
 
-cb11.dna.reload()
-rep = cb11.dna.validate("de")
+# Vygeneruje validní kostru pro 'de' (včetně ud/roles.json a ud/genes.json v prázdném rootu):
+dna_root = Path("my_data/dna")
+lang_dir = cb11.dna.init_language("de", root=dna_root, base_lang="en")
+print("Vytvořeno:", lang_dir)
+
+# Okamžitá validace schématu (vrací ok=True):
+rep = cb11.dna.validate("de", root=dna_root)
 assert rep.ok, rep.issues
 ```
 
+Po vygenerování kostry aktivuj vlastní DNA adresář v `my_project.yaml` přes `paths.dirs.dna: /abs/path/to/my_data/dna` (nastav `CB11_CONFIG` před prvním `import cb11`), uprav tázací slova v `grammar.json`, jednotky/mosty v `lexicon.json`, hlášky v `utterances.json` a zaregistruj UDPipe model v `cb11.yaml` pod `services.udpipe.<lang>`.
+
 > [!CAUTION]
-> **Skrytá úskalí pro 3. jazyk (např. `de` / `sk`):**
-> - V `cb11/dialog/handlers/` (`infobox.py`, `multi_entity.py`, `relations.py`, `fallbacks.py`, `synthesis.py`), `cb11/tui/app.py` a `cb11/solvers/ast_nn.py:451` jsou desítky binárních větví `if lang == "cs" ... else ...` (které pro `de`/`sk` tiše spadnou do anglických řetězců nebo na anglický UDPipe port `42301`).
-> - `cb11/sdk/ud.py:157` (`router_shape(langs=("en", "cs"))`) a `cb11/kg2/train.py:733` (`train_context`) mají jazyky natvrdo omezené na `("en", "cs")`.
-> - Neexistuje generátor kostry (`cb11.dna.init_language("de")`), musíš zkopírovat `cb11/dna/cs/` nebo `en/` a ručně upravit.
+> **Zbývající úskalí pro 3. jazyk (např. `de` / `sk`):**
+> - V `cb11/dialog/handlers/` (`infobox.py`, `multi_entity.py`, `relations.py`, `fallbacks.py`, `synthesis.py`), `cb11/tui/app.py` a `cb11/solvers/ast_nn.py:451` zůstávají binární větve `if lang == "cs" ... else ...` (pro `de`/`sk` tiše spadnou do anglických řetězců).
+> - `cb11/sdk/ud.py:157` (`router_shape(langs=("en", "cs"))`) má výchozí jazyky nastavené na `("en", "cs")`.
 
 ---
 
@@ -376,55 +431,62 @@ with cb11.native.open_reader("my_data/cb11bin/my_reader.cb11bin", threads=4) as 
 
 ---
 
-## 8. Krok 7: Živé sledování telemetrie pipeline
+## 8. Krok 7: Živé sledování telemetrie pipeline (`cb11.telemetry` & `ithaca.cb11.metrics`)
 
-**Stav:** Funguje základní Layer 0 sběrnice (`cb11.telemetry.bus`). Plné pipeline tracing API (`snapshot()`, `trace()`, `subscribe()`, SSE `/v1/metrics/stream` a C11 `cb11_metrics_snapshot()`) je zatím pouze ve specifikaci (`docs/CB11_TELEMETRY_SPEC.md`).
+**Stav:** Plné strukturované telemetrické API funguje v obou vrstvách — Python Layer 0 (`cb11.telemetry.{snapshot,trace,stage,subscribe,stream_events}`) i nativní lock-free C11 čítače (`ithaca.cb11.metrics()`).
 
-### Co funguje dnes (`cb11/telemetry/bus.py`)
+### 8.1 Strukturovaný tracing dotazu a snapshot metrik (`cb11.telemetry`)
 
 ```python
-from cb11.telemetry import (
-    emit_state,
-    emit_event,
-    get_recent_events,
-    emit_system_load,
-    flush_live_bus,
-)
+import cb11
+from ithaca import cb11 as native_cb11
 
-# Publikace stavu a události (O(1) v paměti, asynchronní zápis do cb11/web/live/*.json):
-emit_state("my_pipeline", {"stage": "kg2_forward", "backend": "cpp", "latency_ms": 2.1})
-emit_event("queries", {"q": "Kde přistálo Apollo 11?", "top_prob": 0.97})
-emit_system_load({"active_requests": 1})
+# 1. Tracing vlastních fází pipeline (funguje jak `cb11.telemetry.stage(...)`, tak `tr.stage(...)`):
+with cb11.telemetry.trace() as tr:
+    with tr.stage("kg2_forward", backend="cpp", active_component="ithaca::cb11_net_kg2", n_candidates=12):
+        pass
+print("Trace ID:", tr.request_id, "Trvání (ms):", tr.duration_ms)
 
-# Čtení posledních událostí z in-memory ring-bufferu:
-for ev in get_recent_events(since_seq=0, limit=10):
-    print(ev["seq"], ev["channel"], ev["payload"])
+# 2. Kompletní snapshot telemetrie (Python pipeline + C++ backend + posledních N dotazů):
+snap = cb11.telemetry.snapshot()
+print("Recent requests:", len(snap.get("requests", [])))
 
-# Před ukončením skriptu/testu:
-flush_live_bus()
+# 3. Lock-free nativní C11 čítače z libithaca_cb11:
+c_metrics = native_cb11.metrics()
+print("C++ metrics:", c_metrics)
+
+# 4. In-memory odběr událostí z TelemetryHub (funguje i při CB11_LIVE_BUS=0):
+with cb11.telemetry.subscribe(lambda eid, ev_type, payload: print(eid, ev_type, payload)):
+    with cb11.telemetry.trace() as tr2:
+        with tr2.stage("udpipe_parse", active_component="udpipe.cs"):
+            pass
+
+# 5. Volitelný diskový live-bus do `cb11/web/live/*.json` (vypínatelný přes CB11_LIVE_BUS=0):
+cb11.telemetry.emit_event("queries", {"q": "Kdy přistálo Apollo 11 na Měsíci?", "top_prob": 0.97})
+cb11.telemetry.flush_live_bus()
 ```
 
 > [!TIP]
-> V unit testech nebo CI můžeš diskový zápis vypnout proměnnou prostředí `CB11_LIVE_BUS=0`.
+> V unit testech nebo CI můžeš **diskový** zápis live-busu (`emit_event` / `emit_state` do `LIVE_DIR`) vypnout proměnnou prostředí `CB11_LIVE_BUS=0` — in-memory `cb11.telemetry.subscribe()`, `trace()`, `stage()` a `snapshot()` fungují nezávisle i při `CB11_LIVE_BUS=0`. Pro čistý stav mezi testy zavolej `cb11.telemetry.reset()` a `native_cb11.reset_metrics()`.
 
 ---
 
 ## Chybějící komponenty a metody pro 100% nezávislost na výchozích datech (Gap Matrix)
 
-Následující tabulka shrnuje všechny reálné blokátory zjištěné auditem kódu, které dnes brání juniorovi postavit 100% standalone systém bez ručních workaroundů nebo bez PyTorch:
+Následující tabulka poctivě shrnuje aktuální stav původních blokátorů i zbývajících mezer:
 
-| Priorita | Oblast | Chybějící komponenta / metoda | Přesný důkaz v kódu | Dopad na juniora |
-| :-: | :--- | :--- | :--- | :--- |
-| **P0** | Trénink `SearchViewNet` | Veřejná funkce a CLI `cb11.kg2.searchview.train_searchview(corpus_dirs, out_pt, ...)` | Chybí v celém `cb11/` i `scripts/` (existuje jen architektura `SearchViewNet` v `cb11/kg2/searchview.py:202`) | Junior nemůže natrénovat `SearchViewNet` na vlastních datech bez psaní vlastní kontrastivní trénovací smyčky. |
-| **P0** | Trénink `Kg2Net` | Parametry `corpus_dirs`, `tutor_dir`, `qparses_dir` v `cb11.kg2.train.train()` | `cb11/kg2/train.py:812` natvrdo přepisuje `ACTIVE["corpus"] = CORPUS_R6 if corpus_name == "r6" else CORPUS`; ř. 155 a 249 napevno používají `paths.kg2(...)` | Nelze zavolat `train()` nad libovolným vlastním korpusem bez přepisování globálního `CB11_CONFIG` nebo monkey-patchingu. |
-| **P0** | Zero-PyTorch inference v `cb11` | `.cb11bin`-only konstruktor pro `Answerer` a `SearchView` (bez `import torch`) | `cb11/kg2/infer.py:102-104` a `cb11/kg2/searchview.py:263-276` bezpodmínečně volají `import torch; torch.load(.pt)` | Plná `cb11` pipeline nejde nasadit bez nainstalovaného PyTorch ani při `core.backend: cpp` (čistě bez PyTorch běží jen nízkoúrovňové `ithaca.cb11`). |
-| **P1** | Živá telemetrie (v1.0) | `cb11.telemetry.snapshot()`, `trace()`, `subscribe()`, `stream_events()`, `/v1/metrics/{snapshot,stream}` + C11 `cb11_metrics_snapshot()` | V `cb11/telemetry/` existuje jen `bus.py`; specifikace `CB11_TELEMETRY_SPEC.md` (Fáze T1–T3) není implementována | Nelze měřit 10-fázový pipeline graf dotazu ani číst kumulativní C++ čítače a `verify_parity` v živém GUI/CLI. |
-| **P1** | Nový jazyk (3.+ jazyk) | Odstranění hardcoded `if lang == "cs" ... else ...` + generátor `cb11.dna.init_language(lang)` | `cb11/kg2/train.py:733`, `cb11/sdk/ud.py:157`, `cb11/solvers/ast_nn.py:451`, `cb11/dialog/handlers/*.py`, `cb11/tui/app.py` | Přidání `de` nebo `sk` funguje v jádru UD/DNA, ale dialogové handlery a TUI tiše padají do anglických řetězců/portů. |
-| **P1** | Vlastní `dna` root & `paths` | Dynamické čtení `paths.dir("dna")` místo import-time konstant a `ROOT / "cb11" / "dna"` | `cb11/sdk/ud.py:18` (`DNA_ROOT`), `cb11/knowledge/graph.py:25`, `cb11/solvers/ast_nn.py:891`, `cb11/telemetry/bus.py:223` | `cb11.paths.use_config()` po importu nefunguje spolehlivě a `relations.json` se bere vždy z repozitáře `cb11`. |
-| **P1** | Synchronizace `blocks -> DiskIndex` | `cb11.blocks.put(..., sync_index=True)` nebo fasáda `cb11.index.sync(data_dir)` | `cb11/blocks.py:153-283` zapisuje jen `blocks/*.json` + `index.json`, nevolá `cb11.sdk.textindex` | Nově vložené bloky přes `cb11.blocks.put()` nejsou automaticky viditelné v `DiskIndex` pro `kg2` vyhledávání. |
-| **P2** | Programová editace DNA/relací | `cb11.dna.add_relation()`, `add_word_bridge()`, `add_rule()` + hlubší validace schématu `relations.json` | `cb11/dna/__init__.py` nabízí jen read/validate/reload (`relations.json` kontroluje pouze `isinstance(data, dict)`) | Úprava relací a mostů vyžaduje ruční editaci JSON bez typové ochrany. |
-| **P2** | Pluggable Python Storage | Python abstrakce `BlockStoragePort` (např. SQLite / InMemory) v `cb11/kg/store.py` | `cb11/kg/store.py` a `cb11/blocks.py` pracují výhradně se soubory na disku (na rozdíl od C++ `IndexStoragePort`) | Vlastní databázové úložiště v Pythonu vyžaduje vlastní obal mimo `cb11.blocks`. |
-| **P2** | Vysokoúrovňový ingest z CoNLL-U | `cb11.blocks.import_conllu(path, data_dir=...)` | Existuje jen nízkoúrovňové `parse_conllu()` v `cb11/sdk/udpipe.py:63` | Junior musí ručně lepit čtení CoNLL-U souborů s `cb11.blocks.put()`. |
+| Priorita | Oblast | Stav / komponenta | Poznámka / důkaz v kódu |
+| :-: | :--- | :--- | :--- |
+| ~~**P0**~~ | Trénink `SearchViewNet` | **VYŘEŠENO** (`cb11.train.train_searchview`) | Plný InfoNCE trénink (od nuly i fine-tuning přes `init_from`) + SHA-256 export `.cb11bin` v `cb11/train.py`. |
+| ~~**P0**~~ | Trénink `Kg2Net` na vlastních datech | **VYŘEŠENO** (`cb11.train.train_reader`) | Standalone i fine-tuning trenér čistě nad `corpus_dirs` + export `.cb11bin` v `cb11/train.py`. |
+| ~~**P1**~~ | Živá telemetrie (v1.0) | **VYŘEŠENO** (`cb11.telemetry` + `ithaca.cb11.metrics`) | `snapshot()`, `trace()`, `stage()`, `subscribe()`, `stream_events()` v `cb11/telemetry/metrics.py` + C11 `metrics()`. |
+| ~~**P1**~~ | Synchronizace `blocks -> DiskIndex` | **VYŘEŠENO** (`cb11.blocks.sync_index`) | Standalone synchronizace `DiskIndex` nad libovolným `data_dir` v `cb11/blocks.py`. |
+| ~~**P2**~~ | Vysokoúrovňový CoNLL-U ingest & Engine | **VYŘEŠENO** (`cb11.blocks.import_conllu`, `cb11.open_engine`, `cb11.ask`) | Offline CoNLL-U ingest + `requests.Session`-like `cb11.Engine` nad vlastním `data_dir`. |
+| ~~**P1**~~ | Generátor kostry nového jazyka | **VYŘEŠENO** (`cb11.dna.init_language`) | Layer 0 generátor validní DNA kostry pro libovolný nový jazyk (`de`, `sk`, ...) v `cb11/dna/__init__.py`. |
+| **P1** | Zero-PyTorch inference v `cb11.kg2` | **OTEVŘENO:** `.cb11bin`-only konstruktor pro `Answerer` a `SearchView` | `cb11/kg2/infer.py` a `cb11/kg2/searchview.py` při načítání `.pt` stále volají `import torch` (čistě bez PyTorch běží přímé `ithaca.cb11`). |
+| **P1** | Nový jazyk v dialogu & `paths` | **OTEVŘENO:** Odstranění `if lang == "cs"` v dialogu a import-time `DNA_ROOT` | `cb11/dialog/handlers/*.py`, `cb11/tui/app.py`, `cb11/sdk/ud.py:18`, `cb11/knowledge/graph.py:25`. |
+| **P2** | Programová editace DNA/relací | **OTEVŘENO:** `cb11.dna.add_relation()`, `add_word_bridge()`, `add_rule()` | Úprava relací a mostů zatím vyžaduje editaci JSON + `cb11.dna.reload()` + `validate()`. |
+| **P2** | Pluggable Python Storage | **OTEVŘENO:** Python abstrakce `BlockStoragePort` (SQLite / InMemory) | `cb11/kg/store.py` a `cb11/blocks.py` pracují se soubory na disku (na rozdíl od C++ `IndexStoragePort`). |
 
 ---
 

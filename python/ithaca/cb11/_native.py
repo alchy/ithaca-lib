@@ -473,8 +473,9 @@ class Cb11Library:
                 "active_now": active_now,
             }
 
-        last_id = int(snap.last_fragment_id)
-        last_fragment = _FRAGMENT_NAMES[last_id] if 0 <= last_id < len(_FRAGMENT_NAMES) else None
+        raw_last_id = int(snap.last_fragment_id)
+        last_id = raw_last_id if 0 <= raw_last_id < len(_FRAGMENT_NAMES) else None
+        last_fragment = _FRAGMENT_NAMES[last_id] if last_id is not None else None
         return {
             "abi_version": int(snap.abi_version),
             "blas": self.blas_name(),
