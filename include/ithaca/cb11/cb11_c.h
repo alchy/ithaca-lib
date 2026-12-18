@@ -152,6 +152,11 @@ CB11_API cb11_status_t cb11_extract_span(const cb11_sent_view_t* sent,
                                          int32_t* out_indices,
                                          uint32_t* inout_len);
 
+/* Introspekce modelu (vystupni dimenze a metadata konfigurace z .cb11bin) */
+CB11_API uint32_t    cb11_svnet_out_dim(const cb11_svnet_t* net);
+CB11_API const char* cb11_kg2net_config_json(const cb11_kg2net_t* net);
+CB11_API const char* cb11_svnet_config_json(const cb11_svnet_t* net);
+
 /* CB11-CDEF-END */
 
 #ifdef __cplusplus

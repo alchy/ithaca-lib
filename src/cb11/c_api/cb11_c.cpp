@@ -21,11 +21,13 @@ struct cb11_exec {
 struct cb11_kg2net {
     std::unique_ptr<ithaca::cb11::WeightStorePort> weights;
     std::unique_ptr<ithaca::cb11::Kg2Net>          net;
+    std::string                                    configJson;
 };
 
 struct cb11_svnet {
     std::unique_ptr<ithaca::cb11::WeightStorePort> weights;
     std::unique_ptr<ithaca::cb11::SearchViewNet>   net;
+    std::string                                    configJson;
 };
 
 namespace {
@@ -107,6 +109,7 @@ cb11_status_t cb11_kg2net_open(const char* cb11bin_path, cb11_kg2net_t** out) {
         return CB11_ERR_OOM;
     }
     handle->weights = storeRes.take();
+    handle->configJson = std::string(handle->weights->configJson());
     handle->net = std::make_unique<ithaca::cb11::Kg2Net>(netRes.take());
     *out = handle;
     return CB11_OK;
@@ -181,6 +184,7 @@ cb11_status_t cb11_svnet_open(const char* cb11bin_path, cb11_svnet_t** out) {
         return CB11_ERR_OOM;
     }
     handle->weights = storeRes.take();
+    handle->configJson = std::string(handle->weights->configJson());
     handle->net = std::make_unique<ithaca::cb11::SearchViewNet>(netRes.take());
     *out = handle;
     return CB11_OK;
@@ -276,6 +280,21 @@ cb11_status_t cb11_extract_span(const cb11_sent_view_t* sent,
     for (std::size_t i = 0; i < spanIdx.size(); ++i) out_indices[i] = spanIdx[i];
     *inout_len = static_cast<uint32_t>(spanIdx.size());
     return CB11_OK;
+}
+
+uint32_t cb11_svnet_out_dim(const cb11_svnet_t* net) {
+    if (net == nullptr || net->net == nullptr) return 0u;
+    return static_cast<uint32_t>(net->net->config().outDim);
+}
+
+const char* cb11_kg2net_config_json(const cb11_kg2net_t* net) {
+    if (net == nullptr) return "";
+    return net->configJson.c_str();
+}
+
+const char* cb11_svnet_config_json(const cb11_svnet_t* net) {
+    if (net == nullptr) return "";
+    return net->configJson.c_str();
 }
 
 }  // extern "C"

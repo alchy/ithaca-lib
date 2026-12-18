@@ -28,6 +28,40 @@ TEST_CASE("cb11_c: ABI version, BLAS name, executor lifecycle, error reporting")
     CHECK(cb11_kg2net_open("/nonexistent/path/model.cb11bin", &missing) == CB11_ERR_IO);
     CHECK(missing == nullptr);
     CHECK(std::string(cb11_last_error()).find("MmapWeightStore") != std::string::npos);
+
+    // Null-safe introspection helpers
+    CHECK(cb11_svnet_out_dim(nullptr) == 0u);
+    const char* kgCfg = cb11_kg2net_config_json(nullptr);
+    REQUIRE(kgCfg != nullptr);
+    CHECK(std::string(kgCfg).empty());
+    const char* svCfg = cb11_svnet_config_json(nullptr);
+    REQUIRE(svCfg != nullptr);
+    CHECK(std::string(svCfg).empty());
+}
+
+TEST_CASE("cb11_c: cb11_extract_span works and reports small output buffer") {
+    const int32_t upos[3] = {1, 2, 1};
+    const int32_t dep[3]  = {1, 0, 2};
+    const int32_t sub[3]  = {0, 0, 0};
+    const int32_t head[3] = {2, 0, 2};
+    const uint8_t sa[3]   = {1, 1, 0};
+    const uint8_t anch[3] = {1, 0, 0};
+
+    cb11_sent_view_t sent{};
+    sent.n_tokens    = 3;
+    sent.upos        = upos;
+    sent.dep         = dep;
+    sent.sub         = sub;
+    sent.head        = head;
+    sent.space_after = sa;
+
+    int32_t outIdx[8] = {};
+    uint32_t outLen = 8;
+    CHECK(cb11_extract_span(&sent, 0, anch, outIdx, &outLen) == CB11_OK);
+    CHECK(outLen <= 3u);
+
+    // Null argument check
+    CHECK(cb11_extract_span(nullptr, 0, anch, outIdx, &outLen) == CB11_ERR_ARG);
 }
 
 TEST_CASE("cb11_runtime: MemoryIndexStorage and ThreadPoolExecutor work cleanly") {

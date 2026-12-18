@@ -32,6 +32,20 @@ add_subdirectory(path/to/ithaca-lib ithaca-lib-build EXCLUDE_FROM_ALL)
 target_link_libraries(moje-app PRIVATE ithaca::cb11_runtime)
 ```
 
-## Použití z Pythonu (`ctypes`)
+## Použití z Pythonu (`ithaca.cb11` / `ctypes`)
 
-Sdílená knihovna `build/cb11/libithaca_cb11.{dylib,so}` exportuje výhradně symboly `cb11_*`. V repozitáři `cb11` ji automaticky načítá `cb11/_native/c_api.py` (přepínač `CB11_CORE_BACKEND=cpp` nebo `core.backend: cpp` v `cb11.yaml`).
+Python balíček `ithaca-cb11` je definován v `python/pyproject.toml` a lze jej nainstalovat v editable režimu:
+
+```bash
+pip install --no-deps -e python/
+```
+
+Sdílená knihovna `build/cb11/libithaca_cb11.{dylib,so}` exportuje výhradně symboly `cb11_*`, včetně introspekčních funkcí `cb11_svnet_out_dim`, `cb11_kg2net_config_json` a `cb11_svnet_config_json`.
+
+Priorita vyhledávání knihovny v `ithaca.cb11.discover_library`:
+1. `explicit_path` (bez tichého fallbacku, pokud neexistuje),
+2. `CB11_LIBRARY`,
+3. `CB11_CORE_LIB_PATH`,
+4. `build/cb11`, `build/lib`, `build`.
+
+V repozitáři `cb11` na `ithaca.cb11` deleguje tenký shim `cb11/_native/c_api.py` a vysokoúrovňová fasáda `cb11.native` (přepínač `CB11_CORE_BACKEND=cpp` nebo `core.backend: cpp` v `cb11.yaml`).

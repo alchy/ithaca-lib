@@ -48,7 +48,26 @@ Stačí zdědit `ithaca::cb11::IndexStoragePort` a implementovat 5 metod (`backe
   -DITHACA_LIB_WITH_MIDI=OFF -DITHACA_LIB_WITH_VIEW3D=OFF
 ```
 
-Výsledná sdílená knihovna pro Python (`cb11/_native/c_api.py`) leží v `build/cb11/libithaca_cb11.{dylib,so}`.
+Výsledná sdílená knihovna pro Python (`ithaca.cb11`) leží v `build/cb11/libithaca_cb11.{dylib,so}`.
+
+### Instalace Python balíčku `ithaca-cb11`
+
+```bash
+pip install --no-deps -e python/
+```
+
+Vyhledávání sdílené knihovny (`ithaca.cb11.discover_library`) dodržuje prioritu:
+1. `explicit_path` (pokud je předána — bez tichého fallbacku),
+2. proměnná prostředí `CB11_LIBRARY`,
+3. proměnná prostředí `CB11_CORE_LIB_PATH`,
+4. standardní build adresáře `build/cb11`, `build/lib`, `build`.
+
+### Introspekce C11 ABI (`cb11_c.h`)
+
+Kromě životního cyklu `cb11_exec_*`, `cb11_kg2net_*`, `cb11_svnet_*` a `cb11_extract_span` poskytuje ABI také aditivní introspekční funkce (null-safe):
+- `cb11_svnet_out_dim(net)` — vrací `outDim` načteného modelu `SearchViewNet` (`0` pro `nullptr`),
+- `cb11_kg2net_config_json(net)` — vrací NUL-terminovaný JSON konfigurace z hlavičky `.cb11bin` (`""` pro `nullptr`),
+- `cb11_svnet_config_json(net)` — vrací NUL-terminovaný JSON konfigurace z hlavičky `.cb11bin` (`""` pro `nullptr`).
 
 ## 5. Kontrakt kvality (0 % ztráta kvality)
 

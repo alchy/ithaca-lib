@@ -1,16 +1,14 @@
 """Python balicek `ithaca.cb11` nad sdilenou knihovnou `libithaca_cb11`.
 
 Navrzeny po vzoru `requests`: pro bezne pouziti staci jedno zavolani bez rucni
-spravy knihovny nebo ukazatelu; pro pokrocile rizeni je k dispozici `Cb11Library`.
+spravy knihovny nebo ukazatelu; pro pokrocile rizeni je k dispozici `Cb11Library`
+a `Executor`.
 
 Priklad:
-    from ithaca import cb11
-
-    reader = cb11.load_reader("var/cb11bin/reader.cb11bin")
-    node_logits, none_logits = reader(batch)
-
-    sv = cb11.load_searchview("var/cb11bin/searchview.cb11bin")
-    q_vec = sv.encode_query(q_batch)
+    >>> import ithaca.cb11 as cb11
+    >>> with cb11.load_searchview("var/cb11bin/searchview.cb11bin", threads=4) as sv:
+    ...     print("Embedding dim:", sv.out_dim)
+    ...     q_vec = sv.encode_query(q_batch)
 
 @component cb11-python
 @purpose   Jednoduche, transparentni Python API pro jadro CB11 po vzoru knihovny requests.
@@ -21,15 +19,21 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
-from typing import Any
 
 from ._native import (
     CB11_ABI_VERSION,
+    ArrayLike,
     CB11Status,
     Cb11Error,
     Cb11Library,
+    Executor,
+    Kg2Batch,
     Kg2Net,
+    LibraryInfo,
     SearchViewNet,
+    SearchViewQBatch,
+    SearchViewSBatch,
+    SentView,
     discover_library,
 )
 
@@ -48,39 +52,77 @@ def _default_lib(lib_path: str | Path | None = None) -> Cb11Library:
         return _DEFAULT_LIB
 
 
-def info(lib_path: str | Path | None = None) -> dict[str, Any]:
-    """Vrati zakladni diagnostiku nativni knihovny (ABI, BLAS backend, cesta)."""
+def info(lib_path: str | Path | None = None) -> LibraryInfo:
+    """Vrati zakladni diagnostiku nativni knihovny (ABI, BLAS backend, cesta, fragmenty)."""
     lib = _default_lib(lib_path)
     return {
         "abi_version": lib.abi_version,
         "blas": lib.blas_name(),
         "library": str(lib.path),
+        "fragments": sorted(lib.available_fragments),
     }
 
 
-def load_reader(weights: str | Path, *, lib_path: str | Path | None = None) -> Kg2Net:
+def load_reader(
+    weights: str | Path,
+    *,
+    threads: int | None = None,
+    executor: Executor | None = None,
+    lib_path: str | Path | None = None,
+) -> Kg2Net:
     """Nacte nativni `Kg2Net` ze souboru `.cb11bin` (overi SHA-256, zero-copy mmap)."""
-    return _default_lib(lib_path).open_kg2net(weights)
+    lib = _default_lib(lib_path)
+    owns_exec = False
+    if executor is None and threads is not None:
+        executor = Executor(threads=threads, lib=lib)
+        owns_exec = True
+    return Kg2Net(lib, Path(weights), executor=executor, _owns_executor=owns_exec)
 
 
 def load_searchview(
     weights: str | Path,
     *,
-    out_dim: int = 192,
+    out_dim: int | None = None,
+    threads: int | None = None,
+    executor: Executor | None = None,
     lib_path: str | Path | None = None,
 ) -> SearchViewNet:
-    """Nacte nativni `SearchViewNet` ze souboru `.cb11bin` (overi SHA-256, zero-copy mmap)."""
-    return _default_lib(lib_path).open_svnet(weights, out_dim=out_dim)
+    """Nacte nativni `SearchViewNet` ze souboru `.cb11bin` s automatickym `out_dim` z C ABI."""
+    lib = _default_lib(lib_path)
+    owns_exec = False
+    if executor is None and threads is not None:
+        executor = Executor(threads=threads, lib=lib)
+        owns_exec = True
+    return SearchViewNet(lib, Path(weights), out_dim=out_dim, executor=executor, _owns_executor=owns_exec)
+
+
+def extract_span(
+    sent: SentView,
+    hole: int,
+    anchor_mask: ArrayLike,
+    *,
+    lib_path: str | Path | None = None,
+) -> list[int]:
+    """Extrahuje indexy tokenu odpovedniho spanu nad grafem vety."""
+    return _default_lib(lib_path).extract_span(sent, hole, anchor_mask)
 
 
 __all__ = [
+    "ArrayLike",
     "CB11_ABI_VERSION",
     "CB11Status",
     "Cb11Error",
     "Cb11Library",
+    "Executor",
+    "Kg2Batch",
     "Kg2Net",
+    "LibraryInfo",
     "SearchViewNet",
+    "SearchViewQBatch",
+    "SearchViewSBatch",
+    "SentView",
     "discover_library",
+    "extract_span",
     "info",
     "load_reader",
     "load_searchview",
