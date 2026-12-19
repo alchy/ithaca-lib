@@ -51,7 +51,8 @@ a s transportem je spojuje komponenta [`ap_connection`](ap_connection.md).
 | `transport/transport_options.h` | `TransportOptions` – důvěra TLS, meze, keepalive |
 | `transport/relay_address.h` | `RelayAddress::parse`, `hostHeader`, `display`, cesty `kControlPath`, `kCompatPath`, `legPath` |
 | `transport/link_runner.h` | `LinkRunner`, `LinkHandler`, `ReconnectPolicy`, `systemNowMs` |
-| `transport/websocket_codec.h` | čisté funkce bez I/O: žádost o přechod, kontrola odpovědi, hlavička HTTP, kodér a parser rámců |
+| `transport/websocket_codec.h` | čisté funkce bez I/O: žádost o přechod (odmítá řídicí znaky v `user_agent`), kontrola odpovědi, hlavička HTTP, kodér a parser rámců (limit `WebSocketParser::kMaxFragments = 256` fragmentů na zprávu) |
+| `transport/udp_link.h` | `UdpLink`, `UdpLinkOptions` – přímá linka UDP/KCP s 8 B sekvenčním číslem zahrnutým do HMAC (`[HMAC 16 B][seq 8 B][typ 1 B][data]`), 64paketovým anti-replay oknem, kontrolou `from == peer_` po nominaci, filtrací nebezpečných kandidátů (`allow_loopback = false`) a nulováním klíčů přes `crypto::secureZero` |
 
 ## Port `Link`
 
@@ -87,7 +88,8 @@ katalogu logu: `dns`, `tcp`, `tls`, `certificate`, `websocket`, `timeout`.
 Linka pak:
 
 - posílá **binární** zprávy, vždy maskované čerstvou náhodou (RFC 6455, 5.3);
-- přijímá binární zprávy i ve fragmentech; **textová zpráva je porušení protokolu** (zavření
+- přijímá binární zprávy i ve fragmentech (nejvýš `WebSocketParser::kMaxFragments = 256` fragmentů
+  na zprávu, překročení je 1009); **textová zpráva je porušení protokolu** (zavření
   kódem 1003), stejně jako maskovaný rámec od serveru, rezervované bity, neznámý kód rámce
   (1002) a zpráva nad `max_message_size` (1009);
 - na `ping` serveru odpoví `pong` se stejným obsahem; zavírací rámec vrátí a ohlásí jeho kód;
@@ -116,9 +118,12 @@ dostává v konfiguraci (`ControlConnection::Config::opener`).
 ## HTTP GET
 
 `httpGet(relay, path, options, failure)` pošle jedno `GET` přes TLS a vrátí hlavičku a tělo.
-Umí odpověď s `Content-Length`, po částech (`chunked`) i do konce spojení; tělo nad
-`max_http_body_size` (64 KiB) je chyba `Format`. Žádná přesměrování, cookies ani opakované
-použití spojení – jen to, co zařízení potřebuje pro `compat`.
+Odmítá řídicí znaky (`< 0x20` nebo `0x7F`) v cestě i v `User-Agent` (`InvalidArgument`).
+Umí odpověď s `Content-Length`, po částech (`chunked`, s ochranou proti přetečení délky) i do
+konce spojení; tělo nad `max_http_body_size` (64 KiB) je chyba `Format`. Žádná přesměrování,
+cookies ani opakované použití spojení – jen to, co zařízení potřebuje pro `compat`. Dočasné
+řetězce proxy autentizace (`Authorization`, přihlašovací pár, `CONNECT` požadavek) se v
+`proxy_tunnel.cpp` bezpečně nulují přes `crypto::secureZero`.
 
 ## `LinkRunner` a `LinkHandler`
 

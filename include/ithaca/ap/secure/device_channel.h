@@ -6,7 +6,7 @@
 // ap obal bezi uvnitr datove nohy mezi volajicim (iniciator, "init") a cilem (odpovidajici,
 // "resp"); ap-protocol.md, kap. 5 a 6. Tady vznika duvera mezi zarizenimi - relay ji nepodvrhne.
 //
-//   volajici -> cil   e                       32 B     prolog "ap/1 e2e" || 0x00 || id volajiciho || id cile
+//   volajici -> cil   e                       32 B     prolog "ap/1 e2e" || 0x00 || id volajiciho || id cile || 0x00 || u16_be(delka) || application
 //   cil -> volajici   e, ee                   48 B
 //   oba smery, citac 0   overovaci ramec (podpis "ap/1 e2e", vlastni role)   kontroly 1-5
 //   oba smery, citac 1   list_state_frame {device_list_version, device_list_hash}
@@ -45,6 +45,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace ithaca::ap::secure {
@@ -55,6 +56,7 @@ public:
         HandshakeRole         role = HandshakeRole::Initiator;   // Initiator = volajici (poslal connect)
         DeviceId              peer_device_id{};          // ocekavany protejsek (z connect / incoming_session)
         SessionId             session_id{};              // jen do logu
+        std::string           application;               // jmeno aplikace svazane do prologu handshaku
         crypto::DeviceKeys*   device_keys = nullptr;     // identita tohoto zarizeni; musi prezit automat
         DeviceListPort*       device_list = nullptr;     // vrstva identity; musi prezit automat
         RandomSource*         random = nullptr;          // nullptr = system

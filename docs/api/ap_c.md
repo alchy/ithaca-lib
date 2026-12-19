@@ -47,8 +47,11 @@ zanikne.
   `ap_device_keys`, `ap_connection`, `ap_session_connection`);
   uvolňuje je `*_free` (NULL je dovolený).
 - **Paměť vrácená knihovnou** je vždy `ap_buffer {data, size}`; uvolňuje ji
-  `ap_buffer_free`. Při chybě zůstane buffer `{NULL, 0}`.
-- Bajty se předávají jako (ukazatel, délka), texty jako UTF-8 ukončené nulou.
+  `ap_buffer_free`, která obsah před uvolněním bezpečně vynuluje (`crypto::secureZero`). Při chybě
+  zůstane buffer `{NULL, 0}`.
+- Bajty se předávají jako (ukazatel, délka), texty jako UTF-8 ukončené nulou. Předání
+  `(NULL, size > 0)` je vždy chyba `AP_INVALID_ARGUMENT` (prázdný vstup je `(NULL, 0)` nebo
+  `(ptr, 0)`).
 - **Složené hodnoty jdou jako JSON** v UTF-8; bajty jsou v něm **hex malými písmeny**. Neznámý
   klíč ve vstupním JSON je chyba (`AP_INVALID_ARGUMENT`).
 - **Čas se předává** (`now_ms` = milisekundy od epochy UTC). Automaty (`ap_client_*`,

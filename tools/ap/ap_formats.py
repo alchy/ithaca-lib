@@ -116,8 +116,10 @@ def key_agreement_signature_input(device_id, key_agreement_key):
     return CONTEXT_KEY_AGREEMENT + device_id + key_agreement_key
 
 
-def e2e_prologue(initiator_device_id, responder_device_id):
-    return CONTEXT_E2E + b"\x00" + initiator_device_id + responder_device_id
+def e2e_prologue(initiator_device_id, responder_device_id, application=""):
+    app_bytes = application.encode("utf-8") if isinstance(application, str) else application
+    return (CONTEXT_E2E + b"\x00" + initiator_device_id + responder_device_id
+            + b"\x00" + len(app_bytes).to_bytes(2, "big") + app_bytes)
 
 
 def frame(ciphertext):

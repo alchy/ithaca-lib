@@ -60,7 +60,7 @@ Pole `ap.device.json`:
 |---|---|
 | `format_version` | `1`; vyšší číslo = profil novější verze, otevření je chyba `Unsupported` |
 | `device_id` | otisk podpisového klíče (64 hex); při otevření se porovná s klíči |
-| `signing_key_ref`, `key_agreement_key_ref` | odkaz na úložiště klíčů: `"software:ap.device_keys"` |
+| `signing_key_ref`, `key_agreement_key_ref` | odkaz na úložiště klíčů: `"software:ap.device_keys"` nebo `"external"` (při injektovaných `DeviceKeys`) |
 | `os_account` | účet OS, pod kterým profil vznikl |
 | `relay`, `service_key`, `service_key_fingerprint` | připnutý klíč služby a relay, ke kterému patří (`host:port`) |
 | `registration_state` | `unregistered` · `registered` · `lost` (relay zařízení přestal znát nebo ho odvolal) |
@@ -71,12 +71,12 @@ Jméno, třída a role zařízení jsou v `ap.json` (mění je uživatel), ne ve
 
 ### Úložiště klíčů – rozhodnutí
 
-Soukromé klíče zařízení jsou zatím **v souboru** `ap.device_keys` chráněném jen právy souboru
-(úložiště `software`). Čip (TPM / CNG, Secure Enclave) je další adaptér portu
-`crypto::DeviceKeys`: stav už nese jen **odkaz** na úložiště (`signing_key_ref`), takže přechod
-nemění formát profilu – `software:` se nahradí jiným schématem a soubor klíčů zmizí. Dokud klíče
-leží v souboru, kdo přečte profil uživatele, má identitu zařízení; ukazuje to `keyStore()` a stav
-fasády (`key_store`).
+Výchozí úložiště drží soukromé klíče zařízení **v souboru** `ap.device_keys` chráněném právy souboru
+(úložiště `"software"`; pracovní buffer se při čtení nuluje přes `crypto::secureZero`). Aplikace
+může přes `Profile::Options::device_keys` (i `Device::Options::device_keys`) injektovat vlastní
+`std::shared_ptr<crypto::DeviceKeys>` (např. Secure Enclave / Keystore / TPM): profil pak soubor
+`ap.device_keys` nevytváří ani nečte, hlásí `keyStore() == "external"` a při znovuotevření ověřuje,
+že `device_id` v `ap.device.json` odpovídá injektovanému podpisovému klíči.
 
 ## Rozhraní
 
@@ -90,7 +90,7 @@ device.setSetting("relay", "relay.example.org");
 
 | Metoda | Co dělá |
 |---|---|
-| `Profile::open(options)` | načte profil, nebo ho založí (`create = true`): vygeneruje klíče, zapíše soubory. Chyby: `Busy` (profil má otevřený jiný proces), `NotFound` (`create = false` a profil není), `Format` (poškozený nebo neúplný soubor – **nikdy** nezaloží novou identitu přes starou), `Unsupported` (novější formát), `VerificationFailed` (seznam nesedí k účtu nebo je starší než `highest_device_list_version`), `Io` |
+| `Profile::open(options)` | načte profil, nebo ho založí (`create = true`): vygeneruje klíče (nebo použije volitelné `options.device_keys` bez zápisu `ap.device_keys`), zapíše soubory. Chyby: `Busy` (profil má otevřený jiný proces), `NotFound` (`create = false` a profil není), `Format` (poškozený nebo neúplný soubor, případně nesedící `device_id` – **nikdy** nezaloží novou identitu přes starou), `Unsupported` (novější formát), `VerificationFailed` (seznam nesedí k účtu nebo je starší než `highest_device_list_version`), `Io` |
 | `directory()`, `created()`, `deviceId()`, `keyStore()`, `osAccount()` | základní údaje |
 | `deviceKeys()` | klíče zařízení (port `crypto::DeviceKeys`) |
 | `deviceInfo()` | `control::DeviceInfo` pro `hello`: jméno a role z nastavení, účet a verze OS, verze knihovny |

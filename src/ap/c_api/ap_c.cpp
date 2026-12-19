@@ -154,7 +154,10 @@ void reset(ap_buffer* out) {
     }
 }
 
-ByteView view(const uint8_t* data, size_t size) { return data == nullptr ? ByteView() : ByteView(data, size); }
+Result<ByteView> view(const uint8_t* data, size_t size) {
+    if (data == nullptr && size != 0) return invalid("data is NULL with non-zero size");
+    return data == nullptr ? ByteView() : ByteView(data, size);
+}
 
 template <size_t N>
 Result<std::array<uint8_t, N>> fixedArray(const uint8_t* data, size_t size, const char* what) {
@@ -261,7 +264,7 @@ Status giveBytes(ap_buffer* out, crypto::ByteView bytes) { return give(out, byte
 Status giveText(ap_buffer* out, std::string_view text) { return give(out, text); }
 Status giveJson(ap_buffer* out, const Json& value) { return give(out, value); }
 void   resetBuffer(ap_buffer* out) noexcept { reset(out); }
-crypto::ByteView viewOf(const uint8_t* data, size_t size) noexcept { return view(data, size); }
+Result<crypto::ByteView> viewOf(const uint8_t* data, size_t size) { return view(data, size); }
 
 Status readClientConfig(ObjectReader& reader, const ap_device_keys* keys, control::ControlClient::Config& config,
                         std::unique_ptr<secure::QueuedRandomSource>& random) {
@@ -380,6 +383,7 @@ uint32_t ap_api_version(void) { return AP_API_VERSION; }
 
 void ap_buffer_free(ap_buffer* buffer) {
     if (buffer == nullptr) return;
+    if (buffer->data != nullptr && buffer->size != 0) crypto::secureZero(buffer->data, buffer->size);
     std::free(buffer->data);
     buffer->data = nullptr;
     buffer->size = 0;
@@ -418,7 +422,9 @@ int32_t ap_device_keys_from_serialized(const uint8_t* data, size_t size, ap_devi
     return guarded([&]() -> Status {
         if (out_keys == nullptr) return invalid("out_keys is NULL");
         *out_keys = nullptr;
-        auto keys = crypto::SoftwareDeviceKeys::fromSerialized(view(data, size));
+        const Result<ByteView> bytes = view(data, size);
+        if (!bytes.ok()) return bytes.error();
+        auto keys = crypto::SoftwareDeviceKeys::fromSerialized(bytes.value());
         if (!keys.ok()) return keys.error();
         *out_keys = new ap_device_keys{keys.take()};
         return okStatus();
@@ -465,7 +471,9 @@ int32_t ap_service_key_generate(ap_buffer* out_private_key) {
 int32_t ap_service_public_key(const uint8_t* private_key, size_t size, ap_buffer* out_public_key) {
     reset(out_public_key);
     return guarded([&]() -> Status {
-        const Result<crypto::X25519KeyPair> pair = crypto::x25519KeyPairFromPrivateKey(view(private_key, size));
+        const Result<ByteView> bytes = view(private_key, size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<crypto::X25519KeyPair> pair = crypto::x25519KeyPairFromPrivateKey(bytes.value());
         if (!pair.ok()) return pair.error();
         return give(out_public_key, ByteView(pair.value().public_key));
     });
@@ -524,7 +532,9 @@ int32_t ap_pairing_code(const uint8_t* signing_key, size_t signing_key_size, con
 int32_t ap_device_list_describe(const uint8_t* signed_device_list, size_t size, ap_buffer* out_json) {
     reset(out_json);
     return guarded([&]() -> Status {
-        const Result<identity::SignedDeviceList> envelope = identity::decodeSignedDeviceList(view(signed_device_list, size));
+        const Result<ByteView> bytes = view(signed_device_list, size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<identity::SignedDeviceList> envelope = identity::decodeSignedDeviceList(bytes.value());
         if (!envelope.ok()) return envelope.error();
         const Result<identity::DeviceList> list = identity::parseDeviceList(envelope.value().list_bytes);
         if (!list.ok()) return list.error();
@@ -557,7 +567,9 @@ int32_t ap_event_encode(const char* event_name, const uint8_t* fields_json, size
         if (event_name == nullptr) return invalid("event_name is NULL");
         const events::EventInfo* info = events::findEvent(event_name);
         if (info == nullptr) return invalid("event is not in the catalog");
-        const Result<Json> parsed = c_api::parseObject(view(fields_json, fields_size), "fields");
+        const Result<ByteView> bytes = view(fields_json, fields_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "fields");
         if (!parsed.ok()) return parsed.error();
         ObjectReader reader(parsed.value(), "fields");
         std::vector<events::Field> fields;
@@ -652,7 +664,9 @@ int32_t ap_client_create(const uint8_t* config_json, size_t config_size, const a
         if (out_client == nullptr) return invalid("out_client is NULL");
         *out_client = nullptr;
         if (keys == nullptr) return invalid("keys is NULL");
-        const Result<Json> parsed = c_api::parseObject(view(config_json, config_size), "config");
+        const Result<ByteView> bytes = view(config_json, config_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "config");
         if (!parsed.ok()) return parsed.error();
         ObjectReader reader(parsed.value(), "config");
 
@@ -676,7 +690,11 @@ int32_t ap_client_create(const uint8_t* config_json, size_t config_size, const a
 void ap_client_free(ap_client* client) { delete client; }
 
 int32_t ap_client_receive(ap_client* client, const uint8_t* data, size_t size, uint64_t now_ms) {
-    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.receive(view(data, size), now_ms); });
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<ByteView> bytes = view(data, size);
+        if (!bytes.ok()) return bytes.error();
+        return automaton.receive(bytes.value(), now_ms);
+    });
 }
 
 int32_t ap_client_take_output(ap_client* client, ap_buffer* out_data) {
@@ -767,7 +785,9 @@ int32_t ap_client_push_random(ap_client* client, const uint8_t* data, size_t siz
     return guarded([&]() -> Status {
         if (client == nullptr) return invalid("client is NULL");
         if (client->random == nullptr) return invalid("client was not created with the random queue");
-        client->random->push(view(data, size));
+        const Result<ByteView> bytes = view(data, size);
+        if (!bytes.ok()) return bytes.error();
+        client->random->push(bytes.value());
         return okStatus();
     });
 }
@@ -852,7 +872,9 @@ int32_t ap_client_open_session(ap_client* client, const uint8_t* event_json, siz
         if (out_session == nullptr) return invalid("out_session is NULL");
         *out_session = nullptr;
         if (client == nullptr) return invalid("client is NULL");
-        const Result<Json> parsed = c_api::parseObject(view(event_json, event_size), "event");
+        const Result<ByteView> bytes = view(event_json, event_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "event");
         if (!parsed.ok()) return parsed.error();
         const Result<c_api::SessionRequest> request = c_api::sessionRequestFromJson(parsed.value());
         if (!request.ok()) return request.error();
@@ -876,8 +898,10 @@ int32_t ap_client_open_session(ap_client* client, const uint8_t* event_json, siz
 
 int32_t ap_client_accept_peer_device_list(ap_client* client, const uint8_t* signed_device_list, size_t size,
                                              uint64_t now_ms) {
-    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) {
-        return automaton.acceptPeerDeviceList(view(signed_device_list, size), now_ms);
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<ByteView> bytes = view(signed_device_list, size);
+        if (!bytes.ok()) return bytes.error();
+        return automaton.acceptPeerDeviceList(bytes.value(), now_ms);
     });
 }
 
@@ -889,7 +913,9 @@ int32_t ap_session_create(const uint8_t* config_json, size_t config_size, const 
         if (out_session == nullptr) return invalid("out_session is NULL");
         *out_session = nullptr;
         if (keys == nullptr) return invalid("keys is NULL");
-        const Result<Json> parsed = c_api::parseObject(view(config_json, config_size), "config");
+        const Result<ByteView> bytes = view(config_json, config_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "config");
         if (!parsed.ok()) return parsed.error();
         ObjectReader reader(parsed.value(), "config");
 
@@ -906,6 +932,7 @@ int32_t ap_session_create(const uint8_t* config_json, size_t config_size, const 
         config.session_id = reader.fixed<16>("session_id");
         config.session_token = reader.fixed<32>("session_token");
         config.peer_device_id = reader.fixed<32>("peer_device_id");
+        config.application = reader.textOr("application", "");
         config.leg_node = reader.textOr("leg_node", "");
         config.device_keys = keys->keys.get();
         config.logger = &sharedLogger();
@@ -951,8 +978,11 @@ int32_t ap_session_create(const uint8_t* config_json, size_t config_size, const 
 void ap_session_free(ap_session* session) { delete session; }
 
 int32_t ap_session_receive(ap_session* session, const uint8_t* data, size_t size, uint64_t now_ms) {
-    return onSessionAt(session, now_ms,
-                       [&](control::DeviceSession& automaton) { return automaton.receive(view(data, size), now_ms); });
+    return onSessionAt(session, now_ms, [&](control::DeviceSession& automaton) -> Status {
+        const Result<ByteView> bytes = view(data, size);
+        if (!bytes.ok()) return bytes.error();
+        return automaton.receive(bytes.value(), now_ms);
+    });
 }
 
 int32_t ap_session_take_output(ap_session* session, ap_buffer* out_data) {
@@ -985,7 +1015,11 @@ int32_t ap_session_transport_closed(ap_session* session, const char* reason) {
 }
 
 int32_t ap_session_send(ap_session* session, const uint8_t* data, size_t size) {
-    return onSession(session, [&](control::DeviceSession& automaton) { return automaton.send(view(data, size)); });
+    return onSession(session, [&](control::DeviceSession& automaton) -> Status {
+        const Result<ByteView> bytes = view(data, size);
+        if (!bytes.ok()) return bytes.error();
+        return automaton.send(bytes.value());
+    });
 }
 
 int32_t ap_session_take_received(ap_session* session, ap_buffer* out_data) {
@@ -1030,7 +1064,9 @@ int32_t ap_session_push_random(ap_session* session, const uint8_t* data, size_t 
     return guarded([&]() -> Status {
         if (session == nullptr) return invalid("session is NULL");
         if (session->random == nullptr) return invalid("session was not created with the random queue");
-        session->random->push(view(data, size));
+        const Result<ByteView> bytes = view(data, size);
+        if (!bytes.ok()) return bytes.error();
+        session->random->push(bytes.value());
         return okStatus();
     });
 }
@@ -1041,7 +1077,9 @@ int32_t ap_server_create(const uint8_t* config_json, size_t config_size, uint64_
     return guarded([&]() -> Status {
         if (out_server == nullptr) return invalid("out_server is NULL");
         *out_server = nullptr;
-        const Result<Json> parsed = c_api::parseObject(view(config_json, config_size), "config");
+        const Result<ByteView> bytes = view(config_json, config_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "config");
         if (!parsed.ok()) return parsed.error();
         ObjectReader reader(parsed.value(), "config");
 
@@ -1076,7 +1114,11 @@ int32_t ap_server_create(const uint8_t* config_json, size_t config_size, uint64_
 void ap_server_free(ap_server* server) { delete server; }
 
 int32_t ap_server_receive(ap_server* server, const uint8_t* data, size_t size, uint64_t now_ms) {
-    return onServerAt(server, now_ms, [&](control::ControlServer& automaton) { return automaton.receive(view(data, size), now_ms); });
+    return onServerAt(server, now_ms, [&](control::ControlServer& automaton) -> Status {
+        const Result<ByteView> bytes = view(data, size);
+        if (!bytes.ok()) return bytes.error();
+        return automaton.receive(bytes.value(), now_ms);
+    });
 }
 
 int32_t ap_server_take_output(ap_server* server, ap_buffer* out_data) {
@@ -1120,7 +1162,9 @@ int32_t ap_server_take_commands(ap_server* server, ap_buffer* out_json) {
 int32_t ap_server_complete(ap_server* server, uint64_t command_id, const uint8_t* result_json, size_t result_size,
                               uint64_t now_ms) {
     return onServerAt(server, now_ms, [&](control::ControlServer& automaton) -> Status {
-        const Result<Json> parsed = c_api::parseObject(view(result_json, result_size), "result");
+        const Result<ByteView> bytes = view(result_json, result_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "result");
         if (!parsed.ok()) return parsed.error();
         const Result<control::CommandResult> result = c_api::commandResultFromJson(parsed.value());
         if (!result.ok()) return result.error();
@@ -1130,7 +1174,9 @@ int32_t ap_server_complete(ap_server* server, uint64_t command_id, const uint8_t
 
 int32_t ap_server_notify(ap_server* server, const uint8_t* notification_json, size_t notification_size) {
     return onServer(server, [&](control::ControlServer& automaton) -> Status {
-        const Result<Json> parsed = c_api::parseObject(view(notification_json, notification_size), "notification");
+        const Result<ByteView> bytes = view(notification_json, notification_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "notification");
         if (!parsed.ok()) return parsed.error();
         const Result<control::Notification> notification = c_api::notificationFromJson(parsed.value());
         if (!notification.ok()) return notification.error();
@@ -1143,7 +1189,9 @@ int32_t ap_server_offer_notification(ap_server* server, const uint8_t* notificat
     return onServer(server, [&](control::ControlServer& automaton) -> Status {
         if (out_sent == nullptr) return invalid("out_sent is NULL");
         *out_sent = 0;
-        const Result<Json> parsed = c_api::parseObject(view(notification_json, notification_size), "notification");
+        const Result<ByteView> bytes = view(notification_json, notification_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "notification");
         if (!parsed.ok()) return parsed.error();
         const Result<control::Notification> notification = c_api::notificationFromJson(parsed.value());
         if (!notification.ok()) return notification.error();
@@ -1265,7 +1313,9 @@ int32_t ap_server_transport_closed_at(ap_server* server, const char* reason, uin
 
 int32_t ap_server_notify_at(ap_server* server, const uint8_t* notification_json, size_t notification_size, uint64_t now_ms) {
     return onServerAt(server, now_ms, [&](control::ControlServer& automaton) -> Status {
-        const Result<Json> parsed = c_api::parseObject(view(notification_json, notification_size), "notification");
+        const Result<ByteView> bytes = view(notification_json, notification_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "notification");
         if (!parsed.ok()) return parsed.error();
         const Result<control::Notification> notification = c_api::notificationFromJson(parsed.value());
         if (!notification.ok()) return notification.error();
@@ -1278,7 +1328,9 @@ int32_t ap_server_offer_notification_at(ap_server* server, const uint8_t* notifi
     return onServerAt(server, now_ms, [&](control::ControlServer& automaton) -> Status {
         if (out_sent == nullptr) return invalid("out_sent is NULL");
         *out_sent = 0;
-        const Result<Json> parsed = c_api::parseObject(view(notification_json, notification_size), "notification");
+        const Result<ByteView> bytes = view(notification_json, notification_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "notification");
         if (!parsed.ok()) return parsed.error();
         const Result<control::Notification> notification = c_api::notificationFromJson(parsed.value());
         if (!notification.ok()) return notification.error();

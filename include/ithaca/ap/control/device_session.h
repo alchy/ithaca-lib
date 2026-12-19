@@ -95,6 +95,7 @@ public:
         Id16                  session_id{};              // do logu
         SessionToken          session_token{};           // brana nohy u relay (tajemstvi do sparovani)
         DeviceId              peer_device_id{};          // target_device_id (volajici) / from_device_id (cil)
+        std::string           application;               // jmeno aplikace svazane do prologu ap obalu
         std::string           leg_node;                  // uzel nohy; relace ho jen vraci (legNode())
         crypto::DeviceKeys*   device_keys = nullptr;     // identita tohoto zarizeni; musi prezit relaci
         // Seznam zarizeni: bud ucet a drzeny seznam (relace si zalozi vlastniho drzitele), ...

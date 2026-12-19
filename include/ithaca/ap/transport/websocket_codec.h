@@ -57,6 +57,8 @@ public:
     explicit WebSocketParser(size_t max_message_size) : max_message_size_(max_message_size) {}
 
     void feed(std::span<const uint8_t> bytes);
+    static constexpr size_t kMaxFragments = 256;
+
     // Dalsi udalost; false = je treba vic bajtu (nebo rozbor skoncil).
     bool next(WebSocketEvent& event);
     bool finished() const noexcept { return finished_; }
@@ -68,6 +70,7 @@ private:
     std::vector<uint8_t> buffer_;
     size_t               offset_ = 0;
     std::vector<uint8_t> message_;          // rozpracovana fragmentovana zprava
+    size_t               fragment_count_ = 0;
     bool                 in_message_ = false;
     bool                 finished_ = false;
 };
@@ -88,6 +91,7 @@ Result<HttpHead> parseHttpHead(std::string_view text);
 bool httpListHasToken(std::string_view list, std::string_view token) noexcept;
 
 // Zadost klienta o prechod na WebSocket (cela hlavicka vcetne prazdneho radku).
+// Prazdny retezec, pokud `user_agent` obsahuje ridici znaky (< 0x20 nebo 0x7F).
 std::string webSocketRequest(std::string_view host_header, std::string_view path, std::string_view key,
                              std::string_view user_agent);
 // Zkontroluje odpoved serveru na zadost s danym klicem: stav 101, Upgrade: websocket,

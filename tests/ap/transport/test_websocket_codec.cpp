@@ -231,4 +231,34 @@ TEST_CASE("websocket: poruseni protokolu") {
         CHECK(parser.finished());
         CHECK_FALSE(parser.next(event));
     }
+    SUBCASE("limit fragmentu jedne zpravy (kMaxFragments = 256): 256 projde, 257 je 1009") {
+        // 256 fragmentu (1 prvni + 255 pokracovacich, posledni FIN) projde.
+        WebSocketParser ok_parser(1024);
+        ok_parser.feed(serverFrame(0x02, Bytes{1}));
+        for (size_t i = 1; i + 1 < WebSocketParser::kMaxFragments; ++i) ok_parser.feed(serverFrame(0x00, {}));
+        ok_parser.feed(serverFrame(0x80, Bytes{2}));
+        WebSocketEvent ok_event;
+        REQUIRE(ok_parser.next(ok_event));
+        CHECK(ok_event.kind == WebSocketEvent::Kind::Binary);
+        CHECK(ok_event.payload == Bytes{1, 2});
+
+        // 257 fragmentu prekroci limit -> poruseni 1009.
+        WebSocketParser fail_parser(1024);
+        fail_parser.feed(serverFrame(0x02, {}));
+        for (size_t i = 1; i < WebSocketParser::kMaxFragments; ++i) fail_parser.feed(serverFrame(0x00, {}));
+        fail_parser.feed(serverFrame(0x80, {}));
+        WebSocketEvent fail_event;
+        REQUIRE(fail_parser.next(fail_event));
+        CHECK(fail_event.kind == WebSocketEvent::Kind::Violation);
+        CHECK(fail_event.code == kCloseMessageTooBig);
+    }
+}
+
+TEST_CASE("websocket: webSocketRequest odmita ridici znaky v User-Agent") {
+    const std::string key = webSocketKey(std::array<uint8_t, 16>{1});
+    CHECK_FALSE(webSocketRequest("relay.example.org", "/ap/v1/control", key, "ap/1.0").empty());
+    CHECK(webSocketRequest("relay.example.org", "/ap/v1/control", key, "bad\r\nX-Injected: 1").empty());
+    CHECK(webSocketRequest("relay.example.org", "/ap/v1/control", key, "bad\nline").empty());
+    CHECK(webSocketRequest("relay.example.org", "/ap/v1/control", key, std::string_view("bad\0nul", 7)).empty());
+    CHECK(webSocketRequest("relay.example.org", "/ap/v1/control", key, "bad\x7f" "del").empty());
 }

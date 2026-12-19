@@ -32,6 +32,17 @@ uint64_t unixNow() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count());
 }
 
+// Host / IP z "<ip>:<port>" nebo "[<ipv6>]:<port>".
+std::string endpointHost(const std::string& endpoint) {
+    if (endpoint.empty()) return {};
+    if (endpoint.front() == '[') {
+        const size_t close = endpoint.find(']');
+        return close == std::string::npos ? std::string() : endpoint.substr(1, close - 1);
+    }
+    const size_t colon = endpoint.rfind(':');
+    return colon == std::string::npos ? endpoint : endpoint.substr(0, colon);
+}
+
 // Jedna zprava z relace. Chyba: Format / Timeout.
 Result<RouteReport> readReport(Session& session, const std::atomic<bool>& stopping) {
     const Result<std::vector<uint8_t>> body = readFrame(session, kRouteMessageMax, kOpenMs, [&] { return stopping.load(); });
@@ -115,9 +126,15 @@ struct RouteShare::Impl {
     std::atomic<bool> stopping{false};
     std::thread       timer;
 
+    struct MeasuredDirect {
+        std::string host;
+        RouteReport report;
+    };
+
     mutable std::mutex                             mutex;   // vse pod nim
     RouteReport                                    own;
     std::map<control::DeviceId, RouteReport>       peers;
+    std::map<control::DeviceId, MeasuredDirect>    direct_routes;
     std::map<std::vector<uint8_t>, std::string>    names;
     std::list<std::unique_ptr<Worker>>             workers;
 
@@ -153,6 +170,27 @@ struct RouteShare::Impl {
             own.measured_at = unixNow();
             own.reached = route.value().reached;
             own.hops = std::move(route.value().hops);
+        }
+        changed();
+        return true;
+    }
+
+    bool measureDirect(const control::DeviceId& peer, const std::string& host) {
+        if (host.empty()) return false;
+        net::RouteOptions route_options;
+        route_options.max_silent = 4;
+        route_options.total_timeout_ms = 20000;
+        route_options.cancelled = [this] { return stopping.load(); };
+        Result<net::Route> route = net::traceRoute(host, route_options);
+        if (!route.ok()) return false;
+        {
+            const std::lock_guard<std::mutex> lock(mutex);
+            MeasuredDirect measured;
+            measured.host = host;
+            measured.report.measured_at = unixNow();
+            measured.report.reached = route.value().reached;
+            measured.report.hops = std::move(route.value().hops);
+            direct_routes[peer] = std::move(measured);
         }
         changed();
         return true;
@@ -194,6 +232,7 @@ struct RouteShare::Impl {
             };
             look(own);
             for (const auto& entry : peers) look(entry.second);
+            for (const auto& entry : direct_routes) look(entry.second.report);
         }
         for (const std::vector<uint8_t>& address : unknown) {
             if (stopping.load()) return;
@@ -209,6 +248,8 @@ struct RouteShare::Impl {
     void run() {
         Clock::time_point                              next_measure{};
         std::map<control::DeviceId, Clock::time_point> next_exchange;
+        std::map<control::DeviceId, Clock::time_point> next_direct;
+        std::map<control::DeviceId, std::string>       last_direct_host;
         while (!stopping.load()) {
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
             const DeviceStatus status = device.status();
@@ -224,6 +265,17 @@ struct RouteShare::Impl {
                 if (Clock::now() < next_exchange[record.device_id]) continue;
                 exchange(record.device_id);   // po nezdaru az pri dalsim kole
                 next_exchange[record.device_id] = Clock::now() + std::chrono::milliseconds(options.interval_ms);
+            }
+            for (const DirectPathInfo& info : device.directPaths()) {
+                if (stopping.load()) break;
+                if (info.path != "direct" || info.endpoint.empty()) continue;
+                const std::string host = endpointHost(info.endpoint);
+                if (host.empty()) continue;
+                const bool host_changed = last_direct_host[info.peer_device_id] != host;
+                if (!host_changed && Clock::now() < next_direct[info.peer_device_id]) continue;
+                const bool ok = measureDirect(info.peer_device_id, host);
+                last_direct_host[info.peer_device_id] = host;
+                next_direct[info.peer_device_id] = Clock::now() + std::chrono::milliseconds(ok ? options.interval_ms : options.retry_ms);
             }
             resolveNames();
         }
@@ -283,16 +335,36 @@ void RouteShare::serve(const control::Id16& session_id, std::function<void(Sessi
 }
 
 std::vector<RouteShare::Known> RouteShare::routes() const {
-    std::vector<Known> result;
-    const std::vector<DeviceRecord> devices = impl_->device.devices();
+    std::vector<Known>               result;
+    const std::vector<DeviceRecord>  devices = impl_->device.devices();
+    std::map<control::DeviceId, DirectPathInfo> direct_map;
+    for (DirectPathInfo& info : impl_->device.directPaths()) direct_map[info.peer_device_id] = std::move(info);
     const std::lock_guard<std::mutex> lock(impl_->mutex);
     for (const DeviceRecord& record : devices) {
         if (record.this_device) {
-            if (impl_->own.measured_at != 0) result.push_back({record.device_id, impl_->own});
+            if (impl_->own.measured_at != 0) result.push_back({record.device_id, impl_->own, DirectRoute{}});
             continue;
         }
         const auto found = impl_->peers.find(record.device_id);
-        if (found != impl_->peers.end()) result.push_back({record.device_id, found->second});
+        if (found == impl_->peers.end()) continue;
+        DirectRoute direct;
+        if (const auto d = direct_map.find(record.device_id); d != direct_map.end()) {
+            direct.path = d->second.path;
+            direct.endpoint = d->second.endpoint;
+            direct.reason = d->second.reason;
+            direct.detail = d->second.detail;
+            direct.active = d->second.active;
+            direct.updated_at = d->second.updated_at;
+            if (direct.path == "direct") {
+                const auto m = impl_->direct_routes.find(record.device_id);
+                if (m != impl_->direct_routes.end() && m->second.host == endpointHost(direct.endpoint)) {
+                    direct.measured_at = m->second.report.measured_at;
+                    direct.reached = m->second.report.reached;
+                    direct.hops = m->second.report.hops;
+                }
+            }
+        }
+        result.push_back({record.device_id, found->second, std::move(direct)});
     }
     return result;
 }

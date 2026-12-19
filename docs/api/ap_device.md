@@ -80,14 +80,14 @@ session.value()->close();
 
 | Skupina | Metody |
 |---|---|
-| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook` |
+| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook` |
 | stav | `status()` → `DeviceStatus`; `logger()` – logger událostí protokolu (`Options::logger` nebo vlastní logger profilu; `nullptr` = neloguje), aby vrstvy nad fasádou (v aplikaci, např. vzdálený přístup ap) psaly do stejného logu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`) |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
 | schválení jiného zařízení | `pendingRequests()`, `approveDeviceAdd(pairing_id)`, `rejectDeviceAdd(pairing_id)` |
 | zařízení účtu | `devices()`, `rename(device_id, name)`, `revoke(device_id)`, `resetAccount()`, `forgetServiceKey()` |
-| relace | `connectTo(device_id, application, timeout_ms)`, `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací) |
+| relace | `connectTo(device_id, application, timeout_ms)`, `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací), `directPath(device_id)` / `directPaths()` (poslední známý stav přímé cesty P2P vs. relay k zařízením) |
 
 Chyby operací: `Io` = řídicí spojení není otevřené, `InvalidArgument` = stav nebo parametr,
 `NotFound` = neznámé zařízení / žádost / cíl je offline, `Busy`, `Timeout`. Výsledek, který
@@ -148,12 +148,16 @@ počítače je na místě nový účet.
 | `receive(timeout_ms)` | `Received{data, closed, clean, reason, failure}`; `closed` až po přečtení všech dat, `clean` = řádné zavření protějškem |
 | `state()`, `close()` | stav a počitadla bajtů; řádné zavření |
 
-## Cesty k relay (`route_share.h`)
+## Cesty k relay i napřímo (`route_share.h`)
 
-`RouteShare` měří cestu k relay (`ithaca::net::traceRoute`) a vyměňuje ji s ostatními počítači účtu
-aplikací `route` ([zpráva](../protocols/ap-messages.md), kap. 7.1). `start()` spustí vlákno
-(po 5 minutách), `serve(session_id)` obslouží příchozí relaci aplikace `route`, `routes()` vrátí
-poslední známé cesty a `name(address)` jméno z DNS. Používá ji služba GUI i `apssh listen`.
+`RouteShare` měří cestu k relay (`ithaca::net::traceRoute`), vyměňuje ji s ostatními počítači účtu
+aplikací `route` ([zpráva](../protocols/ap-messages.md), kap. 7.1) a spojuje ji se stavem přímé
+cesty (P2P) z `Device::directPaths()`. `start()` spustí vlákno (po 5 minutách), `serve(session_id)`
+obslouží příchozí relaci aplikace `route`, `routes()` vrátí pro každé známé zařízení `Known`: cestu
+k relay (`report`: `measured_at`, `reached`, `hops`) i sjednocenou informaci o přímé cestě
+(`direct`: `path` = `"direct"` / `"relay"` / `"none"`, `endpoint`, `reason`, `detail`, `active`,
+`updated_at`, a při známé přímé adrese také `traceRoute` skoky `measured_at`, `reached`, `hops`).
+`name(address)` vrací jméno z DNS. Používá ji služba GUI i `apssh listen`.
 
 ## Zkouška přímé cesty (`punch.h`)
 

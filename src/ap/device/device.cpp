@@ -168,6 +168,8 @@ public:
     std::vector<Session*>                              sessions;
     // Bajty skoncenych relaci po zarizenich: first = odeslano, second = prijato.
     std::map<control::DeviceId, std::pair<uint64_t, uint64_t>> finished_traffic;
+    // Posledni rozhodnuti o prime ceste (P2P vs. relay) k jednotlivym zarizenim.
+    std::map<control::DeviceId, DirectPathInfo>                direct_paths;
 
     // -- pomocnici, volaji se se zamcenym mutexem --
     void push(Event event) {
@@ -613,6 +615,7 @@ Result<std::unique_ptr<Device>> Device::open(Options options) {
     profile_options.directory = options.directory;
     profile_options.create = options.create;
     profile_options.default_realm = options.default_realm;
+    profile_options.device_keys = options.device_keys;
     Result<std::unique_ptr<profile::Profile>> opened = profile::Profile::open(profile_options);
     if (!opened.ok()) return opened.error();
     auto core = std::make_shared<DeviceCore>();
@@ -999,12 +1002,32 @@ static bool mayGoDirect(std::string_view application) {
     return application != kDirectApplication && application != kPunchApplication && application != kRouteApplication;
 }
 
-// Zapis do logu, jakou cestou relace jde a kdyz ne primo, proc. Pomocne relace (`not_eligible`) se nelogujou.
-static SessionPath::Report pathReporter(DeviceCore& core, const control::Id16& session_id) {
-    log::Logger* logger = core.options.logger;
-    return [logger, session_id](const std::string& path, const std::string& reason, const std::string& detail) {
+// Zapis do logu a pameti zarizeni, jakou cestou relace jde a kdyz ne primo, proc. Pomocne relace (`not_eligible`) se nelogujou.
+static SessionPath::Report pathReporter(const std::shared_ptr<DeviceCore>& core, const control::Id16& session_id,
+                                        const control::DeviceId& peer_id) {
+    std::weak_ptr<DeviceCore> weak_core = core;
+    return [weak_core, session_id, peer_id](const std::string& path, const std::string& reason, const std::string& detail) {
         using events::Field;
-        if (logger == nullptr || reason == "not_eligible") return;
+        if (reason == "not_eligible") return;
+        const std::shared_ptr<DeviceCore> locked = weak_core.lock();
+        if (locked == nullptr) return;
+        {
+            DirectPathInfo info;
+            info.peer_device_id = peer_id;
+            const bool is_direct = path.rfind("direct", 0) == 0;
+            info.path = is_direct ? "direct" : "relay";
+            if (is_direct && path.size() > 7 && path[6] == ' ') {
+                info.endpoint = path.substr(7);
+            } else if (!is_direct) {
+                info.reason = reason;
+                info.detail = detail;
+            }
+            info.updated_at = transport::systemNowMs() / 1000;
+            const std::lock_guard<std::mutex> lock(locked->mutex);
+            locked->direct_paths[peer_id] = std::move(info);
+        }
+        log::Logger* logger = locked->options.logger;
+        if (logger == nullptr) return;
         if (reason.empty()) {
             (void)events::writeEvent(*logger, events::EventId::DirectPathUsed, {Field::bytes(session_id), Field::text(path)});
         } else {
@@ -1037,7 +1060,7 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
     }
     if (link == nullptr) return makeError(ErrorCode::Io, "the device is not connected");
 
-    auto path = std::make_shared<SessionPath>(pathReporter(core, accepted.value().session_id));
+    auto path = std::make_shared<SessionPath>(pathReporter(core_, accepted.value().session_id, device_id));
     std::function<transport::LinkOpener(transport::LinkOpener)> wrap;
     if (direct) {
         DirectFailure failure;
@@ -1088,7 +1111,7 @@ Result<std::unique_ptr<Session>> Device::acceptIncoming(const control::Id16& ses
         link = core.connection;
     }
     if (link == nullptr) return makeError(ErrorCode::Io, "the device is not connected");
-    auto path = std::make_shared<SessionPath>(pathReporter(core, entry.event.session_id));
+    auto path = std::make_shared<SessionPath>(pathReporter(core_, entry.event.session_id, entry.event.from_device_id));
     std::function<transport::LinkOpener(transport::LinkOpener)> wrap;
     bool direct = false;
     {
@@ -1157,6 +1180,57 @@ std::vector<SessionInfo> Device::sessions() const {
         out.back().path_reason = session->pathReason();
         out.back().path_detail = session->pathDetail();
     }
+    return out;
+}
+
+static std::optional<DirectPathInfo> directPathLocked(const DeviceCore& core, const control::DeviceId& device_id) {
+    std::optional<DirectPathInfo> out;
+    if (const auto found = core.direct_paths.find(device_id); found != core.direct_paths.end()) {
+        out = found->second;
+        out->active = false;
+    }
+    for (const Session* session : core.sessions) {
+        if (session->peerDeviceId() != device_id || !mayGoDirect(session->application())) continue;
+        const std::string p = session->path();
+        const bool        is_direct = p.rfind("direct", 0) == 0;
+        if (!out.has_value() || !out->active || is_direct) {
+            DirectPathInfo live;
+            live.peer_device_id = device_id;
+            live.path = is_direct ? "direct" : "relay";
+            if (is_direct && p.size() > 7 && p[6] == ' ') {
+                live.endpoint = p.substr(7);
+            } else if (!is_direct) {
+                live.reason = session->pathReason();
+                live.detail = session->pathDetail();
+            }
+            live.updated_at = out.has_value() && out->updated_at != 0 ? out->updated_at : transport::systemNowMs() / 1000;
+            live.active = true;
+            out = std::move(live);
+            if (is_direct) break;
+        }
+    }
+    return out;
+}
+
+std::optional<DirectPathInfo> Device::directPath(const control::DeviceId& device_id) const {
+    const std::lock_guard<std::mutex> lock(core_->mutex);
+    return directPathLocked(*core_, device_id);
+}
+
+std::vector<DirectPathInfo> Device::directPaths() const {
+    const std::lock_guard<std::mutex> lock(core_->mutex);
+    std::map<control::DeviceId, DirectPathInfo> combined;
+    for (const auto& [peer, info] : core_->direct_paths) {
+        if (std::optional<DirectPathInfo> resolved = directPathLocked(*core_, peer)) combined[peer] = std::move(*resolved);
+    }
+    for (const Session* session : core_->sessions) {
+        if (!mayGoDirect(session->application()) || combined.count(session->peerDeviceId()) != 0) continue;
+        if (std::optional<DirectPathInfo> resolved = directPathLocked(*core_, session->peerDeviceId()))
+            combined[session->peerDeviceId()] = std::move(*resolved);
+    }
+    std::vector<DirectPathInfo> out;
+    out.reserve(combined.size());
+    for (auto& [peer, info] : combined) out.push_back(std::move(info));
     return out;
 }
 

@@ -1,5 +1,5 @@
 // @component net
-// @purpose   Mereni cesty: spolecna smycka po skocich a jeden pokus pro Windows (IcmpSendEcho) a Linux (IP_RECVERR).
+// @purpose   Mereni cesty: spolecna smycka po skocich a jeden pokus pro Windows (IcmpSendEcho), Linux (IP_RECVERR) a macOS (SOCK_DGRAM ICMP).
 // @depends   core
 // @thread    any
 #include <ithaca/net/route.h>
@@ -22,6 +22,8 @@
 #  include <unistd.h>
 #  if defined(__linux__)
 #    include <linux/errqueue.h>
+#    include <poll.h>
+#  elif defined(__APPLE__)
 #    include <poll.h>
 #  endif
 #endif
@@ -238,6 +240,172 @@ private:
     bool   echo_ = false;
 };
 
+#elif defined(__APPLE__)
+
+uint16_t icmpChecksum(const uint8_t* data, size_t size) {
+    uint32_t sum = 0;
+    for (size_t i = 0; i + 1 < size; i += 2) {
+        sum += static_cast<uint32_t>((static_cast<uint16_t>(data[i]) << 8) | data[i + 1]);
+    }
+    if ((size & 1u) != 0) sum += static_cast<uint32_t>(data[size - 1]) << 8;
+    while ((sum >> 16) != 0) sum = (sum & 0xffffu) + (sum >> 16);
+    return static_cast<uint16_t>(~sum & 0xffffu);
+}
+
+class Prober {
+public:
+    explicit Prober(const Target& target) : target_(target) {
+        // Neprivilegovany datagramovy ICMP soket (macOS / BSD).
+        const int test = socket(target_.family, SOCK_DGRAM, icmpProtocol());
+        ok_ = test >= 0;
+        if (test >= 0) close(test);
+    }
+
+    bool ok() const { return ok_; }
+
+    Reply probe(int ttl, int timeout_ms) {
+        Reply     reply;
+        const int fd = socket(target_.family, SOCK_DGRAM, icmpProtocol());
+        if (fd < 0) return reply;
+        const bool     four = target_.family == AF_INET;
+        const uint16_t seq = ++seq_;
+        (void)setsockopt(fd, four ? IPPROTO_IP : IPPROTO_IPV6, four ? IP_TTL : IPV6_UNICAST_HOPS, &ttl, sizeof(ttl));
+        sockaddr_storage to = target_.address;
+        if (four) reinterpret_cast<sockaddr_in&>(to).sin_port = 0;
+        else reinterpret_cast<sockaddr_in6&>(to).sin6_port = 0;
+        // ICMP Echo Request: typ 8 (IPv6 128), kod 0; poradi (seq) hlida parovani odpovedi.
+        uint8_t data[16] = {static_cast<uint8_t>(four ? 8 : 128),
+                            0,
+                            0,
+                            0,
+                            0x61,
+                            0x70,
+                            static_cast<uint8_t>(seq >> 8),
+                            static_cast<uint8_t>(seq & 0xff),
+                            'a',
+                            'p',
+                            's',
+                            's',
+                            'h',
+                            'r',
+                            't',
+                            'e'};
+        if (four) {
+            const uint16_t sum = icmpChecksum(data, sizeof(data));
+            data[2] = static_cast<uint8_t>(sum >> 8);
+            data[3] = static_cast<uint8_t>(sum & 0xff);
+        }
+        const bool     loopback = ttl == 1 && isLoopback(target_);
+        const int      wait_ms = loopback ? std::min(timeout_ms, 100) : timeout_ms;
+        const auto     sent = Clock::now();
+        if (sendto(fd, data, sizeof(data), 0, reinterpret_cast<const sockaddr*>(&to), target_.length) >= 0)
+            wait(fd, seq, sent, wait_ms, reply);
+        close(fd);
+        // macOS Firewall Stealth Mode zahazuje ICMP Echo na 127.0.0.1 / ::1; zpetna smycka je vzdy 1 skok.
+        if (reply.answer == Answer::None && loopback) {
+            reply.answer = Answer::Destination;
+            reply.address = bytesOf(reinterpret_cast<const sockaddr*>(&target_.address));
+            reply.rtt_ms = 0;
+        }
+        return reply;
+    }
+
+private:
+    static bool isLoopback(const Target& target) {
+        const std::vector<uint8_t> bytes = bytesOf(reinterpret_cast<const sockaddr*>(&target.address));
+        if (bytes.size() == 4) return bytes[0] == 127;
+        if (bytes.size() == 16) {
+            for (size_t i = 0; i < 15; ++i)
+                if (bytes[i] != 0) return false;
+            return bytes[15] == 1;
+        }
+        return false;
+    }
+    int icmpProtocol() const { return target_.family == AF_INET ? static_cast<int>(IPPROTO_ICMP) : static_cast<int>(IPPROTO_ICMPV6); }
+
+    void wait(int fd, uint16_t seq, Clock::time_point sent, int timeout_ms, Reply& reply) const {
+        const bool four = target_.family == AF_INET;
+        for (;;) {
+            const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - sent).count();
+            if (elapsed >= timeout_ms) return;
+            pollfd entry{fd, POLLIN, 0};
+            if (poll(&entry, 1, static_cast<int>(timeout_ms - elapsed)) <= 0) return;
+            if ((entry.revents & POLLIN) == 0) return;
+            uint8_t          buf[512];
+            sockaddr_storage from{};
+            socklen_t        from_len = sizeof(from);
+            const ssize_t    n = recvfrom(fd, buf, sizeof(buf), 0, reinterpret_cast<sockaddr*>(&from), &from_len);
+            if (n <= 0) return;
+            const auto rtt = static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - sent).count());
+            if (four) {
+                // Na macOS dorucuje SOCK_DGRAM IPPROTO_ICMP paket vcetne IPv4 hlavicky.
+                size_t offset = 0;
+                if (n >= 20 && (buf[0] >> 4) == 4) {
+                    const size_t ihl = static_cast<size_t>(buf[0] & 0x0f) * 4;
+                    if (ihl < 20 || static_cast<size_t>(n) < ihl + 8) continue;
+                    offset = ihl;
+                }
+                if (static_cast<size_t>(n) < offset + 8) continue;
+                const uint8_t* icmp = buf + offset;
+                const size_t   icmp_len = static_cast<size_t>(n) - offset;
+                if (icmp[0] == 0) {
+                    const uint16_t got_seq = static_cast<uint16_t>((static_cast<uint16_t>(icmp[6]) << 8) | icmp[7]);
+                    if (got_seq != seq) continue;
+                    reply.answer = Answer::Destination;
+                    reply.address = bytesOf(reinterpret_cast<const sockaddr*>(&from));
+                    if (reply.address.empty()) reply.address = bytesOf(reinterpret_cast<const sockaddr*>(&target_.address));
+                    reply.rtt_ms = rtt;
+                    return;
+                }
+                if (icmp[0] == 11 || icmp[0] == 3) {
+                    if (icmp_len < 8 + 20 + 8) continue;
+                    const uint8_t* inner = icmp + 8;
+                    if ((inner[0] >> 4) != 4) continue;
+                    const size_t inner_ihl = static_cast<size_t>(inner[0] & 0x0f) * 4;
+                    if (inner_ihl < 20 || icmp_len < 8 + inner_ihl + 8) continue;
+                    if (inner[9] != IPPROTO_ICMP) continue;
+                    const uint8_t* orig = inner + inner_ihl;
+                    const uint16_t got_seq = static_cast<uint16_t>((static_cast<uint16_t>(orig[6]) << 8) | orig[7]);
+                    if (orig[0] != 8 || got_seq != seq) continue;
+                    reply.address = bytesOf(reinterpret_cast<const sockaddr*>(&from));
+                    reply.rtt_ms = rtt;
+                    reply.answer = icmp[0] == 11 ? Answer::Hop : Answer::Unreachable;
+                    return;
+                }
+            } else {
+                if (n < 8) continue;
+                const uint8_t* icmp = buf;
+                const size_t   icmp_len = static_cast<size_t>(n);
+                if (icmp[0] == 129) {
+                    const uint16_t got_seq = static_cast<uint16_t>((static_cast<uint16_t>(icmp[6]) << 8) | icmp[7]);
+                    if (got_seq != seq) continue;
+                    reply.answer = Answer::Destination;
+                    reply.address = bytesOf(reinterpret_cast<const sockaddr*>(&from));
+                    if (reply.address.empty()) reply.address = bytesOf(reinterpret_cast<const sockaddr*>(&target_.address));
+                    reply.rtt_ms = rtt;
+                    return;
+                }
+                if (icmp[0] == 3 || icmp[0] == 1) {
+                    if (icmp_len < 8 + 40 + 8) continue;
+                    const uint8_t* inner = icmp + 8;
+                    if ((inner[0] >> 4) != 6 || inner[6] != IPPROTO_ICMPV6) continue;
+                    const uint8_t* orig = inner + 40;
+                    const uint16_t got_seq = static_cast<uint16_t>((static_cast<uint16_t>(orig[6]) << 8) | orig[7]);
+                    if (orig[0] != 128 || got_seq != seq) continue;
+                    reply.address = bytesOf(reinterpret_cast<const sockaddr*>(&from));
+                    reply.rtt_ms = rtt;
+                    reply.answer = icmp[0] == 3 ? Answer::Hop : Answer::Unreachable;
+                    return;
+                }
+            }
+        }
+    }
+
+    Target   target_;
+    bool     ok_ = false;
+    uint16_t seq_ = 0;
+};
+
 #endif
 
 }  // namespace
@@ -246,7 +414,7 @@ Result<Route> traceRoute(const std::string& host, const RouteOptions& options) {
     if (options.max_hops < 1 || options.max_hops > kMaxRouteHops || options.probes < 1 || options.probes > 5 ||
         options.probe_timeout_ms < 1 || options.max_silent < 1 || options.total_timeout_ms < 1)
         return makeError(ErrorCode::InvalidArgument, "route options are out of range");
-#if !defined(_WIN32) && !defined(__linux__)
+#if !defined(_WIN32) && !defined(__linux__) && !defined(__APPLE__)
     (void)host;
     return makeError(ErrorCode::Unsupported, "route measurement is not available on this system");
 #else

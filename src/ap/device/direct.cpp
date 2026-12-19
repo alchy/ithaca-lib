@@ -9,6 +9,7 @@
 #include <ithaca/ap/codec/cbor.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/random.h>
+#include <ithaca/crypto/secret_bytes.h>
 
 #include <algorithm>
 #include <optional>
@@ -34,6 +35,13 @@ struct Message {
     std::vector<net::Endpoint>             candidates;
     std::optional<control::Id16>           session_id;
     std::optional<std::array<uint8_t, 32>> key;
+
+    Message() = default;
+    Message(Message&&) noexcept = default;
+    Message& operator=(Message&&) noexcept = default;
+    ~Message() {
+        if (key) crypto::secureZero(key->data(), key->size());
+    }
 };
 
 std::vector<uint8_t> encode(const Message& message) {
@@ -71,14 +79,21 @@ std::optional<Message> decode(std::span<const uint8_t> data) {
 
 // Jedna zprava v relaci: delka (2 B) a obsah.
 bool sendMessage(connection::SessionConnection& session, const Message& message) {
-    const std::vector<uint8_t> body = encode(message);
-    std::vector<uint8_t>       frame = {static_cast<uint8_t>(body.size() >> 8), static_cast<uint8_t>(body.size() & 0xff)};
+    std::vector<uint8_t> body = encode(message);
+    std::vector<uint8_t> frame = {static_cast<uint8_t>(body.size() >> 8), static_cast<uint8_t>(body.size() & 0xff)};
     frame.insert(frame.end(), body.begin(), body.end());
-    return session.send(frame).ok();
+    const bool sent = session.send(frame).ok();
+    if (!body.empty()) crypto::secureZero(body.data(), body.size());
+    if (!frame.empty()) crypto::secureZero(frame.data(), frame.size());
+    return sent;
 }
 
 // Ceka na otevreni relace a pripadne na zpravu; posbirana data drzi `data`.
 struct Reader {
+    explicit Reader(connection::SessionConnection& target) : session(target) {}
+    ~Reader() {
+        if (!data.empty()) crypto::secureZero(data.data(), data.size());
+    }
     connection::SessionConnection& session;
     std::vector<uint8_t>           data;
     bool                           open = false;
@@ -88,6 +103,7 @@ struct Reader {
         const connection::SessionConnection::Batch batch = session.wait(timeout_ms);
         data.insert(data.end(), batch.data.begin(), batch.data.end());
         if (data.size() > kMessageMax + 2) {   // jedina zprava; cokoli navic je chyba protejsku
+            crypto::secureZero(data.data(), data.size());
             data.clear();
             ended = true;
         }

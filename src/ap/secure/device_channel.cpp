@@ -24,6 +24,9 @@ Result<std::unique_ptr<DeviceChannel>> DeviceChannel::create(const Config& confi
     if (config.device_list->listState().version == 0) {
         return makeError(ErrorCode::InvalidArgument, "ap envelope: this device holds no device list");
     }
+    if (config.application.size() > 0xFFFFu) {
+        return makeError(ErrorCode::InvalidArgument, "ap envelope: application name is too long");
+    }
     std::unique_ptr<DeviceChannel> channel(new DeviceChannel());
     channel->role_ = config.role;
     channel->device_keys_ = config.device_keys;
@@ -49,8 +52,8 @@ Result<std::unique_ptr<DeviceChannel>> DeviceChannel::create(const Config& confi
 
     const bool initiator = config.role == HandshakeRole::Initiator;
     const std::vector<uint8_t> prologue = initiator
-        ? detail::endToEndPrologue(channel->own_device_id_, channel->peer_device_id_)
-        : detail::endToEndPrologue(channel->peer_device_id_, channel->own_device_id_);
+        ? detail::endToEndPrologue(channel->own_device_id_, channel->peer_device_id_, config.application)
+        : detail::endToEndPrologue(channel->peer_device_id_, channel->own_device_id_, config.application);
     NoiseHandshake::Config noise;
     noise.pattern = NoisePattern::NN;
     noise.initiator = initiator;

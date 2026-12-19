@@ -312,3 +312,24 @@ TEST_CASE("ap_c: network functions - arguments, a connection to a closed port, c
     ap_connection_free(connection);
     ap_device_keys_free(keys);
 }
+
+TEST_CASE("c_api: NULL buffer s nenulovou delkou vraci AP_INVALID_ARGUMENT") {
+    ap_device_keys* keys = nullptr;
+    ap_buffer       buffer{};
+    CHECK(ap_device_keys_from_serialized(nullptr, 16, &keys) == AP_INVALID_ARGUMENT);
+    CHECK(keys == nullptr);
+    CHECK(ap_service_public_key(nullptr, 32, &buffer) == AP_INVALID_ARGUMENT);
+    CHECK(ap_device_list_describe(nullptr, 10, &buffer) == AP_INVALID_ARGUMENT);
+    CHECK(ap_event_encode("e2e_closed", nullptr, 5, &buffer) == AP_INVALID_ARGUMENT);
+
+    REQUIRE(ap_device_keys_generate(&keys) == AP_OK);
+    ap_client* client = nullptr;
+    CHECK(ap_client_create(nullptr, 10, keys, 0, &client) == AP_INVALID_ARGUMENT);
+    ap_session* session = nullptr;
+    CHECK(ap_session_create(nullptr, 10, keys, 0, &session) == AP_INVALID_ARGUMENT);
+    ap_server* server = nullptr;
+    CHECK(ap_server_create(nullptr, 10, 0, &server) == AP_INVALID_ARGUMENT);
+    ap_connection* connection = nullptr;
+    CHECK(ap_connection_open(nullptr, 10, keys, &connection) == AP_INVALID_ARGUMENT);
+    ap_device_keys_free(keys);
+}

@@ -125,7 +125,7 @@ Result<uint32_t> ControlClient::sendRequest(RequestBody body, std::vector<uint8_
     const Result<std::vector<uint8_t>> encoded = encodeRequest(request);
     if (!encoded.ok()) return encoded.error();
     ++next_request_id_;
-    requests_[request.request_id] = OutstandingRequest{requestType(request.body), std::move(id)};
+    requests_[request.request_id] = OutstandingRequest{requestType(request.body), std::move(id), {}};
     sendPlain(encoded);
     return request.request_id;
 }
@@ -405,6 +405,7 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             event.session_id = accepted.session_id;
             event.session_token = accepted.session_token;
             event.leg_node = accepted.leg_node;
+            event.application = request.application;
             log(EventId::ConnectAccepted,
                 {Field::bytes(accepted.session_id), Field::bytes(event.target_device_id), Field::text(accepted.leg_node)});
             emit(std::move(event));
@@ -635,13 +636,15 @@ Status ControlClient::acceptPeerDeviceList(ByteView signed_device_list, uint64_t
 Result<DeviceSession::Config> ControlClient::makeSessionConfig(SessionRole role, const Id16& session_id,
                                                                const SessionToken& session_token,
                                                                const DeviceId& peer_device_id,
-                                                               const std::string& leg_node) const {
+                                                               const std::string& leg_node,
+                                                               const std::string& application) const {
     if (!registered_ || keeper_ == nullptr || !keeper_->hasList()) return wrongState("device is not registered");
     DeviceSession::Config session;
     session.role = role;
     session.session_id = session_id;
     session.session_token = session_token;
     session.peer_device_id = peer_device_id;
+    session.application = application;
     session.leg_node = leg_node;
     session.device_keys = config_.device_keys;
     session.account = keeper_->account();
@@ -654,12 +657,12 @@ Result<DeviceSession::Config> ControlClient::makeSessionConfig(SessionRole role,
 
 Result<DeviceSession::Config> ControlClient::sessionConfig(const ConnectAccepted& accepted) const {
     return makeSessionConfig(SessionRole::Caller, accepted.session_id, accepted.session_token, accepted.target_device_id,
-                             accepted.leg_node);
+                             accepted.leg_node, accepted.application);
 }
 
 Result<DeviceSession::Config> ControlClient::sessionConfig(const IncomingSessionReceived& incoming) const {
     return makeSessionConfig(SessionRole::Target, incoming.session_id, incoming.session_token, incoming.from_device_id,
-                             incoming.leg_node);
+                             incoming.leg_node, incoming.application);
 }
 
 Result<std::unique_ptr<DeviceSession>> ControlClient::openSession(const ConnectAccepted& accepted, uint64_t now_ms) const {
@@ -1066,6 +1069,7 @@ Status ControlClient::connect(const DeviceId& target_device_id, std::string_view
     const Result<uint32_t> sent =
         sendRequest(std::move(message), std::vector<uint8_t>(target_device_id.begin(), target_device_id.end()), now_ms);
     if (!sent.ok()) return sent.error();
+    requests_[sent.value()].application = std::string(application);
     log(EventId::ConnectRequested, {Field::bytes(target_device_id), Field::text(application)});
     return okStatus();
 }

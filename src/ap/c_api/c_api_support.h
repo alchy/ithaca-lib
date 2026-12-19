@@ -70,7 +70,7 @@ Status giveBytes(ap_buffer* out, crypto::ByteView bytes);
 Status giveText(ap_buffer* out, std::string_view text);
 Status giveJson(ap_buffer* out, const Json& value);
 void   resetBuffer(ap_buffer* out) noexcept;
-crypto::ByteView viewOf(const uint8_t* data, size_t size) noexcept;
+Result<crypto::ByteView> viewOf(const uint8_t* data, size_t size);
 
 // Konfigurace automatu zarizeni z JSON (klice jako u ap_client_create); `random` dostane frontu
 // nahody, je-li v konfiguraci. Logger = coreLogger(). reader.finish() vola volajici.

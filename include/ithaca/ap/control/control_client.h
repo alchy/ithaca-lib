@@ -161,6 +161,7 @@ struct ConnectAccepted {
     Id16         session_id{};
     SessionToken session_token{};
     std::string  leg_node;
+    std::string  application;
 };
 // Jine zarizeni uctu se chce spojit (cil); zadost uz prosla kontrolami automatu.
 struct IncomingSessionReceived {
@@ -322,6 +323,7 @@ private:
     struct OutstandingRequest {
         MessageType          type = MessageType::Ping;
         std::vector<uint8_t> id;       // registration_id / pairing_id / target_device_id
+        std::string          application;   // jen pro Connect
     };
     enum class RegistrationStep : uint8_t { None, Requested, WaitingEmail, WaitingCode, CodeSent, InitSent, CancelSent };
     enum class DeviceAddStep : uint8_t { None, Requested, WaitingCode, CodeSent, WaitingApproval };
@@ -349,7 +351,8 @@ private:
     Hello    makeHello() const;
     Status   doSendHello(uint64_t now_ms);
     Result<DeviceSession::Config> makeSessionConfig(SessionRole role, const Id16& session_id, const SessionToken& session_token,
-                                                    const DeviceId& peer_device_id, const std::string& leg_node) const;
+                                                    const DeviceId& peer_device_id, const std::string& leg_node,
+                                                    const std::string& application) const;
 
     void handleMessage(ByteView plaintext, uint64_t now_ms);
     void handleResponse(const Response& response, uint64_t now_ms);

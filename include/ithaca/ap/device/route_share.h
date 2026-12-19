@@ -1,5 +1,5 @@
 // @component ap_device
-// @purpose   Cesty zarizeni k relay: pravidelne mereni vlastni cesty a jeji symetricka vymena s ostatnimi pocitaci uctu (aplikace `route`).
+// @purpose   Cesty zarizeni (k relay i prima cesta P2P): pravidelne mereni vlastni cesty, vymena s ostatnimi pocitaci uctu (aplikace `route`) a sjednoceny stav prime cesty.
 // @depends   net
 // @thread    any
 //
@@ -34,6 +34,19 @@ struct RouteReport {
     std::vector<net::RouteHop> hops;
 };
 
+// Prima cesta (P2P) mezi timto zarizenim a jinym pocitacem uctu (stav z Device + volitelne traceRoute).
+struct DirectRoute {
+    std::string                path = "none";     // "direct" | "relay" | "none"
+    std::string                endpoint;          // "<adresa>:<port>" kdyz je prima adresa znama
+    std::string                reason;            // kdyz path = "relay": kod duvodu (viz Session::pathReason)
+    std::string                detail;            // kratka anglicka veta k duvodu
+    bool                       active = false;    // prave bezi otevrena relace s timto zarizenim
+    uint64_t                   updated_at = 0;    // unix s posledniho rozhodnuti o prime ceste
+    uint64_t                   measured_at = 0;   // unix s posledniho traceRoute k prime adrese (0 = nezmereno)
+    bool                       reached = false;   // posledni skok je primo adresa protejsku
+    std::vector<net::RouteHop> hops;              // skoky k prime adrese (pokud zmereno)
+};
+
 std::vector<uint8_t> encodeRouteReport(const RouteReport& report);
 // Prisna kontrola (jen tento tvar, nejvys 64 skoku, ttl vzestupne, adresa 4 / 16 B, odezva do 60 s).
 // Chyba: Format.
@@ -48,7 +61,8 @@ public:
     };
     struct Known {
         control::DeviceId device_id{};
-        RouteReport       report;
+        RouteReport       report;     // cesta k relay
+        DirectRoute       direct;     // prima cesta (P2P) mezi timto zarizenim a `device_id`
     };
 
     // `device` musi objekt prezit. Nic nespousti.

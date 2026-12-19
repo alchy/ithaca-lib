@@ -6,7 +6,7 @@
 // Posila pakety s rostouci zivotnosti (TTL 1, 2, ...). Router, na kterem zivotnost skonci, odpovi a
 // tim prozradi svou adresu; kdyz neodpovi, ma skok prazdnou adresu. Windows: ICMP pres iphlpapi.
 // Linux: datagramovy ICMP soket, kdyz ho system nedovoli, UDP; odpovedi z fronty chyb soketu
-// (IP_RECVERR). Na ostatnich systemech vraci Unsupported.
+// (IP_RECVERR). macOS: neprivilegovany datagramovy ICMP / ICMPv6 soket. Na ostatnich systemech vraci Unsupported.
 //
 //   auto route = net::traceRoute("relay.example.org", {});        // blokuje i desitky sekund
 //   for (const net::RouteHop& hop : route.value().hops)           // hop.address: 4 / 16 B, nebo nic

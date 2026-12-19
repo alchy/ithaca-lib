@@ -32,10 +32,15 @@ struct Endpoint {
     std::string text() const;   // "192.0.2.1:4000"
 };
 
+// Overi, ze cizi kandidat neni port 0 ani nebezpecna IPv4 adresa (0/8, 127/8, 169.254/16, 224/4, 240/4).
+// `allow_loopback` je urceno jen pro lokalni testy. Vlakno: libovolne, RT-SAFE.
+bool isAllowedPeerCandidate(const Endpoint& endpoint, bool allow_loopback = false) noexcept;
+
 struct PunchOptions {
     std::array<uint8_t, 16> token{};
     int                     duration_ms = 8000;
     int                     interval_ms = 200;
+    bool                    allow_loopback = false;   // jen pro mistni testy (jinak se 127.0.0.0/8 odmita)
     std::function<bool()>   cancelled;
 };
 

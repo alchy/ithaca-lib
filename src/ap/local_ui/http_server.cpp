@@ -450,6 +450,9 @@ struct HttpServer::Impl {
                 response = errorResponse(500, "internal");   // obsluha nesmi shodit vlakno spojeni
             }
             wipe(request.body);
+            for (auto& [name, value] : request.headers) {
+                if (name == "authorization" || name == "x-ap-session") wipe(value);
+            }
             if (response.stream != nullptr) {
                 serveStream(socket, connection, response);
                 return;

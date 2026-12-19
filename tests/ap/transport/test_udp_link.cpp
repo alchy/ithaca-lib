@@ -137,6 +137,7 @@ struct Pair {
             options.key.fill(key);
             options.initiator = initiator;
             options.drop_first_message = false;
+            options.allow_loopback = true;
             options.ping_interval_ms = 100;
             options.dead_after_ms = dead_after_ms;
             auto link = transport::createUdpLink(std::move(options));
@@ -296,6 +297,7 @@ TEST_CASE("a wake-up interrupts the wait and the first message can be dropped") 
     options.socket = socket();
     options.candidates = {loopback(pair.two->localPort())};
     options.drop_first_message = true;
+    options.allow_loopback = true;
     auto link = transport::createUdpLink(std::move(options));
     REQUIRE(link.ok());
     REQUIRE(link.value()->send(bytes("token of the relay leg")).ok());
@@ -373,4 +375,75 @@ TEST_CASE("cost of the datagram tag") {
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     std::printf("datagram tag: %.2f us per 1200 B datagram, %.1f MiB/s\n", seconds * 1e6 / kRounds,
                 kRounds * 1200.0 / (1024.0 * 1024.0) / seconds);
+}
+
+TEST_CASE("replayed datagrams and foreign source packets after nomination are rejected") {
+    Pair        pair;
+    std::string up, down;
+    REQUIRE(pump(pair, up, down, [&] {
+        return static_cast<transport::UdpLink&>(*pair.caller).ready() && static_cast<transport::UdpLink&>(*pair.callee).ready();
+    }));
+
+    // Odvodime smerovy klic caller -> callee stejne jako UdpLink (klic vyplneny 1, smer 'i').
+    std::array<uint8_t, 32> master_key{};
+    master_key.fill(1);
+    const std::array<uint8_t, 9> label = {'a', 'p', 's', 's', 'h', 'u', 'd', 'p', 'i'};
+    const auto derived = ithaca::crypto::hmacSha256(master_key, label);
+    REQUIRE(derived.ok());
+    const auto& send_key = derived.value();
+
+    const auto makePacket = [&](uint64_t seq, uint8_t type, std::span<const uint8_t> body) {
+        std::vector<uint8_t> packet(16 + 8 + 1 + body.size(), 0);
+        for (size_t i = 0; i < 8; ++i) packet[16 + i] = static_cast<uint8_t>(seq >> (56 - 8 * i));
+        packet[24] = type;
+        if (!body.empty()) std::memcpy(packet.data() + 25, body.data(), body.size());
+        const auto tag = ithaca::crypto::hmacSha256(send_key, std::span<const uint8_t>(packet).subspan(16));
+        REQUIRE(tag.ok());
+        std::memcpy(packet.data(), tag.value().data(), 16);
+        return packet;
+    };
+    const std::array<uint8_t, 2> close_body = {static_cast<uint8_t>(transport::kCloseNormal >> 8),
+                                               static_cast<uint8_t>(transport::kCloseNormal & 0xFF)};
+
+    const net::Endpoint callee_ep = loopback(pair.two->localPort());
+
+    // 1) Paket s platnym HMAC a novym sekvencnim cislem, ale z cizi zdrojove adresy po nominaci -> musi se zahodit
+    //    a nesmi posunout anti-replay okno.
+    const auto stranger = socket();
+    stranger->sendDatagram(callee_ep, makePacket(50000, 3 /* kClose */, close_body));
+    for (int i = 0; i < 20; ++i) CHECK(pair.callee->poll(2).kind != transport::LinkEvent::Kind::Closed);
+
+    // 2) Nejdriv dorucime platny kPing se seq=10 ze spravne adresy (oznaci se v okne), pak zkusime
+    //    prehrat seq=10 jako kClose -> anti-replay musi paket zahodit.
+    pair.one->sendDatagram(callee_ep, makePacket(10, 2 /* kPing */, {}));
+    for (int i = 0; i < 10; ++i) CHECK(pair.callee->poll(2).kind != transport::LinkEvent::Kind::Closed);
+    pair.one->sendDatagram(callee_ep, makePacket(10, 3 /* kClose */, close_body));
+    for (int i = 0; i < 20; ++i) CHECK(pair.callee->poll(2).kind != transport::LinkEvent::Kind::Closed);
+
+    // Linka dal funguje a prenasi data.
+    REQUIRE(pair.caller->send(bytes("still-alive")).ok());
+    std::string got_up, got_down;
+    CHECK(pump(pair, got_up, got_down, [&] { return got_up == "still-alive"; }, 500));
+}
+
+TEST_CASE("unsafe peer candidates are filtered when allow_loopback is false") {
+    auto one = socket();
+    auto two = socket();
+    transport::UdpLinkOptions opts_a;
+    opts_a.socket = one;
+    opts_a.candidates = {loopback(two->localPort()), net::Endpoint{{0, 0, 0, 0}, 4000},
+                         net::Endpoint{{169, 254, 1, 1}, 4000}, net::Endpoint{{224, 0, 0, 1}, 4000},
+                         net::Endpoint{{255, 255, 255, 255}, 4000}, net::Endpoint{{192, 0, 2, 1}, 0}};
+    opts_a.key.fill(2);
+    opts_a.initiator = true;
+    opts_a.allow_loopback = false;
+    opts_a.probe_interval_ms = 20;
+    auto link_a = transport::createUdpLink(std::move(opts_a));
+    REQUIRE(link_a.ok());
+
+    for (int i = 0; i < 10; ++i) (void)link_a.value()->poll(10);
+    std::array<uint8_t, 128> buf{};
+    net::Endpoint from;
+    CHECK(two->receiveDatagram(buf, from, 20, nullptr, nullptr) == 0);
+    CHECK_FALSE(link_a.value()->ready());
 }

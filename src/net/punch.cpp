@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
-#include <random>
 
 #if defined(_WIN32)
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -21,13 +20,16 @@
 #  endif
 #  include <winsock2.h>
 #  include <ws2tcpip.h>
+#  include <bcrypt.h>
 #  include <iphlpapi.h>
 #else
+#  include <fcntl.h>
 #  include <ifaddrs.h>
 #  include <net/if.h>
 #  include <netdb.h>
 #  include <netinet/in.h>
 #  include <poll.h>
+#  include <stdlib.h>
 #  include <sys/socket.h>
 #  include <unistd.h>
 #endif
@@ -98,7 +100,51 @@ int receiveFrom(intptr_t socket, int timeout_ms, std::span<uint8_t> buffer, Endp
     return static_cast<int>(got);
 }
 
+// Porovnani bajtu v konstantnim case (net nesmi zaviset na crypto).
+bool constantTimeEqualBytes(const uint8_t* left, const uint8_t* right, size_t size) noexcept {
+    uint8_t diff = 0;
+    for (size_t i = 0; i < size; ++i) diff = static_cast<uint8_t>(diff | (left[i] ^ right[i]));
+    return diff == 0;
+}
+
+// Kryptograficky nahodne bajty ze systemu (net nesmi zaviset na crypto).
+bool fillSystemRandom(std::span<uint8_t> out) noexcept {
+#if defined(_WIN32)
+    return BCryptGenRandom(nullptr, out.data(), static_cast<ULONG>(out.size()), BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
+#elif defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+    arc4random_buf(out.data(), out.size());
+    return true;
+#else
+    const int fd = ::open("/dev/urandom", O_RDONLY);
+    if (fd < 0) return false;
+    size_t done = 0;
+    while (done < out.size()) {
+        const ssize_t got = ::read(fd, out.data() + done, out.size() - done);
+        if (got < 0 && errno == EINTR) continue;
+        if (got <= 0) {
+            ::close(fd);
+            return false;
+        }
+        done += static_cast<size_t>(got);
+    }
+    ::close(fd);
+    return true;
+#endif
+}
+
 }  // namespace
+
+bool isAllowedPeerCandidate(const Endpoint& endpoint, bool allow_loopback) noexcept {
+    if (endpoint.port == 0) return false;
+    const uint8_t a0 = endpoint.address[0];
+    const uint8_t a1 = endpoint.address[1];
+    if (a0 == 0) return false;                                 // 0.0.0.0/8
+    if (a0 == 127 && !allow_loopback) return false;            // 127.0.0.0/8
+    if (a0 == 169 && a1 == 254) return false;                  // 169.254.0.0/16 (link-local)
+    if ((a0 & 0xF0u) == 224u) return false;                    // 224.0.0.0/4 (multicast)
+    if ((a0 & 0xF0u) == 240u) return false;                    // 240.0.0.0/4 (rezervovane + 255.255.255.255)
+    return true;
+}
 
 std::string Endpoint::text() const {
     return std::to_string(address[0]) + "." + std::to_string(address[1]) + "." + std::to_string(address[2]) + "." +
@@ -204,8 +250,9 @@ Result<Endpoint> UdpProbe::stunMapped(const std::string& host, uint16_t port, in
 
     // Binding Request: typ 0x0001, delka 0, magicke cislo, 12 nahodnych bajtu transakce.
     std::array<uint8_t, 20> request = {0x00, 0x01, 0x00, 0x00, 0x21, 0x12, 0xa4, 0x42};
-    std::random_device      random;
-    for (size_t i = 8; i < request.size(); ++i) request[i] = static_cast<uint8_t>(random());
+    if (!fillSystemRandom(std::span<uint8_t>(request).subspan(8))) {
+        return makeError(ErrorCode::Internal, "cannot read random bytes for STUN");
+    }
 
     const auto deadline = Clock::now() + std::chrono::milliseconds(timeout_ms);
     auto       resend = Clock::now();
@@ -218,7 +265,7 @@ Result<Endpoint> UdpProbe::stunMapped(const std::string& host, uint16_t port, in
         Endpoint                 from;
         const int                got = receiveFrom(socket_, 100, answer, from);
         if (got < 20 || from != server || answer[0] != 0x01 || answer[1] != 0x01 ||
-            std::memcmp(answer.data() + 4, request.data() + 4, 16) != 0)
+            !constantTimeEqualBytes(answer.data() + 4, request.data() + 4, 16))
             continue;
         const size_t end = std::min<size_t>(static_cast<size_t>(got), 20 + ((answer[2] << 8) | answer[3]));
         for (size_t at = 20; at + 4 <= end;) {
@@ -254,6 +301,7 @@ PunchResult UdpProbe::punch(std::span<const Endpoint> peers, const PunchOptions&
             const uint64_t now = stamp();
             for (size_t i = 0; i < 8; ++i) packet[21 + i] = static_cast<uint8_t>(now >> (8 * i));
             for (size_t i = 0; i < peers.size() && i < kPunchCandidateMax; ++i) {
+                if (!isAllowedPeerCandidate(peers[i], options.allow_loopback)) continue;
                 sendTo(socket_, peers[i], packet);
                 ++result.sent;
             }
@@ -262,7 +310,7 @@ PunchResult UdpProbe::punch(std::span<const Endpoint> peers, const PunchOptions&
         std::array<uint8_t, 64> got{};
         Endpoint                from;
         if (receiveFrom(socket_, 20, got, from) != static_cast<int>(kPacket) || std::memcmp(got.data(), "APP1", 4) != 0 ||
-            std::memcmp(got.data() + 5, options.token.data(), options.token.size()) != 0)
+            !constantTimeEqualBytes(got.data() + 5, options.token.data(), options.token.size()))
             continue;
         ++result.received;
         if (got[4] == kPing) {

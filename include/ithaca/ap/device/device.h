@@ -231,6 +231,17 @@ struct PeerTraffic {
     uint64_t          bytes_received = 0;
 };
 
+// Posledni znamy stav prime cesty (P2P) k jinemu zarizeni (z aktivnich i nedavnych relaci).
+struct DirectPathInfo {
+    control::DeviceId peer_device_id{};
+    std::string       path = "none";   // "direct" | "relay" | "none"
+    std::string       endpoint;        // "<adresa>:<port>" kdyz je prima adresa znama
+    std::string       reason;          // kdyz path = "relay": kod duvodu (viz Session::pathReason)
+    std::string       detail;          // kratka anglicka veta k duvodu
+    uint64_t          updated_at = 0;  // unix s; 0 = jeste nezkouseno
+    bool              active = false;  // true = prave bezi otevrena relace s timto zarizenim
+};
+
 // ---- Relace -------------------------------------------------------------------------------------------
 
 class DeviceCore;
@@ -308,6 +319,9 @@ public:
         std::string directory;                 // slozka profilu; prazdna = ITHACA_CONFIG_DIR, jinak vychozi
         bool        create = true;             // false = profil musi existovat
         std::string default_realm;             // realm noveho profilu (voli aplikace); prazdny = vychozi knihovny
+        // Volitelne vnejsi klice zarizeni (HW uloziste / Secure Enclave / TPM / Keystore).
+        // nullptr = vychozi softwarove uloziste v souboru ap.device_keys.
+        std::shared_ptr<crypto::DeviceKeys> device_keys;
         log::Logger* logger = nullptr;         // log udalosti protokolu; nullptr = nelogovat. Musi prezit Device i relace.
         // Bez `logger`: fasada si zalozi vlastni logger a pise do souboru <profil>/ap.log (s rotaci,
         // uroven z nastaveni `log.level`). Tajemstvi se do logu nepisi.
@@ -404,6 +418,9 @@ public:
     std::vector<SessionInfo>     sessions() const;
     // Prenesena data po zarizenich (jen obsah relaci, ne ridici spojeni s relay).
     std::vector<PeerTraffic>     traffic() const;
+    // Stav prime cesty (P2P vs. relay) k jednomu nebo vsem znamym zarizenim (z aktivnich i nedavnych relaci).
+    std::optional<DirectPathInfo> directPath(const control::DeviceId& device_id) const;
+    std::vector<DirectPathInfo>   directPaths() const;
 
 private:
     // connect pres relay a cekani na odpoved (bez otevreni relace).

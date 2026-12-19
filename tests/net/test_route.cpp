@@ -29,7 +29,7 @@ TEST_CASE("an unknown host name is reported as not found") {
     CHECK((route.error().code == ErrorCode::NotFound || route.error().code == ErrorCode::Unsupported));
 }
 
-#if defined(_WIN32) || defined(__linux__)
+#if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
 TEST_CASE("the route to the loopback address is one hop") {
     const auto route = net::traceRoute("127.0.0.1", {});
     REQUIRE(route.ok());
@@ -38,6 +38,32 @@ TEST_CASE("the route to the loopback address is one hop") {
     CHECK(route.value().hops[0].ttl == 1);
     CHECK(net::addressText(route.value().hops[0].address) == "127.0.0.1");
     CHECK(net::addressText(route.value().destination) == "127.0.0.1");
+}
+
+TEST_CASE("short timeout loopback measurement succeeds") {
+    net::RouteOptions options;
+    options.max_hops = 2;
+    options.probes = 1;
+    options.probe_timeout_ms = 200;
+    options.total_timeout_ms = 1000;
+    const auto route = net::traceRoute("127.0.0.1", options);
+    REQUIRE(route.ok());
+    CHECK(route.value().reached);
+    REQUIRE(route.value().hops.size() == 1);
+}
+
+TEST_CASE("the route to the IPv6 loopback address is one hop") {
+    net::RouteOptions options;
+    options.max_hops = 2;
+    options.probes = 1;
+    options.probe_timeout_ms = 200;
+    options.total_timeout_ms = 1000;
+    const auto route = net::traceRoute("::1", options);
+    REQUIRE(route.ok());
+    CHECK(route.value().reached);
+    REQUIRE(route.value().hops.size() == 1);
+    CHECK(net::addressText(route.value().hops[0].address) == "::1");
+    CHECK(net::addressText(route.value().destination) == "::1");
 }
 
 TEST_CASE("a cancelled measurement ends at once") {

@@ -688,3 +688,45 @@ TEST_CASE("drzeny seznam se zmeni behem handshaku: obal se zavre a spojeni se ot
     CHECK(scenario.initiator->state() == ChannelState::Closed);
     CHECK(scenario.initiator->failure() == HandshakeFailure::Closed);
 }
+
+TEST_CASE("svazani application v prologu: shodne aplikace projdou, rozdilne selzou v handshaku") {
+    SUBCASE("shodne jmeno aplikace na obou stranach se otevre") {
+        Scenario scenario;
+        scenario.hold(3, 3);
+        DeviceChannel::Config init_cfg = scenario.initiatorConfig();
+        DeviceChannel::Config resp_cfg = scenario.responderConfig();
+        init_cfg.application = "ssh";
+        resp_cfg.application = "ssh";
+        scenario.create(init_cfg, resp_cfg);
+        scenario.pump();
+        CHECK(scenario.initiator->state() == ChannelState::Open);
+        CHECK(scenario.responder->state() == ChannelState::Open);
+        CHECK(scenario.initiator->handshakeHash() == scenario.responder->handshakeHash());
+    }
+    SUBCASE("rozdilne jmeno aplikace na obou stranach selze (decrypt_failed)") {
+        Scenario scenario;
+        scenario.hold(3, 3);
+        DeviceChannel::Config init_cfg = scenario.initiatorConfig();
+        DeviceChannel::Config resp_cfg = scenario.responderConfig();
+        init_cfg.application = "ssh";
+        resp_cfg.application = "chat";
+        scenario.create(init_cfg, resp_cfg);
+        scenario.pump();
+        CHECK(scenario.initiator->state() == ChannelState::Closed);
+        CHECK(scenario.initiator->failure() == HandshakeFailure::DecryptFailed);
+        CHECK(scenario.responder->state() != ChannelState::Open);
+    }
+    SUBCASE("jedna strana ma aplikaci a druha prazdnou: handshake selze") {
+        Scenario scenario;
+        scenario.hold(3, 3);
+        DeviceChannel::Config init_cfg = scenario.initiatorConfig();
+        DeviceChannel::Config resp_cfg = scenario.responderConfig();
+        init_cfg.application = "ssh";
+        resp_cfg.application = "";
+        scenario.create(init_cfg, resp_cfg);
+        scenario.pump();
+        CHECK(scenario.initiator->state() == ChannelState::Closed);
+        CHECK(scenario.initiator->failure() == HandshakeFailure::DecryptFailed);
+        CHECK(scenario.responder->state() != ChannelState::Open);
+    }
+}

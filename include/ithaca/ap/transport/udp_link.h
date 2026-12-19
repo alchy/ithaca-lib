@@ -1,11 +1,11 @@
 // @component ap_transport
 // @purpose   Link po prime ceste UDP: nalezeni cesty, KCP pro spolehlivost, kazdy datagram se znackou HMAC.
-// @depends   core, net
+// @depends   core, crypto, net
 // @thread    any
 //
-// Datagram: [znacka 16 B][typ 1 B][obsah]. Znacka = HMAC-SHA-256 (zkraceny) nad typem a obsahem
-// klicem smeru odvozenym z klice, ktery znaji jen obe overena zarizeni; vadny datagram se zahodi
-// bez odpovedi, takze KCP zpracuje jen pakety protejsku. Sifrovani dela ap obal uvnitr linky.
+// Datagram: [znacka 16 B][poradi 8 B big-endian][typ 1 B][obsah]. Znacka = HMAC-SHA-256 (zkraceny)
+// nad poradim, typem a obsahem klicem smeru odvozenym z klice, ktery znaji jen obe overena zarizeni;
+// vadny nebo prehrany datagram se zahodi bez odpovedi, takze KCP zpracuje jen pakety protejsku.
 //
 // Nalezeni cesty (obe strany se obsluhuji pres poll()): `probe` na vsechny kandidaty, zpet
 // `probe_ack`; volajici vybere prvni adresu s odpovedi a posle `nominate`, volany od te chvile
@@ -16,6 +16,7 @@
 
 #include <ithaca/ap/transport/link.h>
 #include <ithaca/core/result.h>
+#include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/net/punch.h>
 
 #include <array>
@@ -30,9 +31,17 @@ struct UdpLinkOptions {
     std::array<uint8_t, 32>        key{};                // spolecny, z overene relace `direct`
     bool                           initiator = false;    // volajici: vybira cestu
     bool                           drop_first_message = false;   // prvni zprava relace je token nohy relay
+    bool                           allow_loopback = false;       // jen pro mistni testy (jinak se 127.0.0.0/8 odmita)
     int                            probe_interval_ms = 100;
     int                            ping_interval_ms = 5000;
     int                            dead_after_ms = 20000;
+
+    UdpLinkOptions() = default;
+    UdpLinkOptions(const UdpLinkOptions&) = default;
+    UdpLinkOptions& operator=(const UdpLinkOptions&) = default;
+    UdpLinkOptions(UdpLinkOptions&&) noexcept = default;
+    UdpLinkOptions& operator=(UdpLinkOptions&&) noexcept = default;
+    ~UdpLinkOptions() { crypto::secureZero(key.data(), key.size()); }
 };
 
 class UdpLink : public Link {
