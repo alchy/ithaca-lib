@@ -1,10 +1,11 @@
 // @component ap_control
 // @purpose   Implementace DeviceSession: token nohy, ap obal nad DeviceChannel, udalosti relace, radne zavreni a log e2e_closed.
-// @depends   ap_events
+// @depends   crypto, ap_events
 // @thread    any
 #include <ithaca/ap/control/device_session.h>
 
 #include <ithaca/ap/events/event.h>
+#include <ithaca/crypto/secret_bytes.h>
 
 #include <algorithm>
 #include <utility>
@@ -21,7 +22,7 @@ const char* sessionEventName(const SessionEvent& event) noexcept {
     return kNames[event.index()];
 }
 
-DeviceSession::~DeviceSession() { session_token_.fill(0); }
+DeviceSession::~DeviceSession() { crypto::secureZero(session_token_.data(), session_token_.size()); }
 
 Result<std::unique_ptr<DeviceSession>> DeviceSession::create(const Config& config, uint64_t now_ms) {
     if (config.device_keys == nullptr) return makeError(ErrorCode::InvalidArgument, "session: device_keys are required");
@@ -53,6 +54,7 @@ Result<std::unique_ptr<DeviceSession>> DeviceSession::create(const Config& confi
     channel.role = config.role == SessionRole::Caller ? secure::HandshakeRole::Initiator : secure::HandshakeRole::Responder;
     channel.peer_device_id = config.peer_device_id;
     channel.session_id = config.session_id;
+    channel.application = config.application;
     channel.device_keys = config.device_keys;
     channel.device_list = session->keeper_;
     channel.random = config.random;
@@ -128,7 +130,7 @@ std::vector<uint8_t> DeviceSession::takeOutput() {
         // Token jde sam: prvni binarni zprava WebSocketu nohy ma presne 32 B.
         token_taken_ = true;
         std::vector<uint8_t> token(session_token_.begin(), session_token_.end());
-        session_token_.fill(0);
+        crypto::secureZero(session_token_.data(), session_token_.size());
         return token;
     }
     return std::exchange(output_, {});

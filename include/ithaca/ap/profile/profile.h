@@ -102,6 +102,9 @@ public:
         // Realm, ve kterem se zarizeni registruje, dokud ho uzivatel nezmeni (nastaveni `realm`).
         // Voli aplikace; prazdny = kDefaultRealm. Knihovna jmena aplikaci nezna.
         std::string default_realm;
+        // Volitelne vnejsi klice zarizeni (HW uloziste / Secure Enclave / TPM / Keystore).
+        // nullptr = vychozi softwarove uloziste v souboru ap.device_keys.
+        std::shared_ptr<crypto::DeviceKeys> device_keys;
     };
 
     // Otevre profil a zamkne ho; chybejici profil zalozi (nove klice zarizeni, vychozi nastaveni).
@@ -122,8 +125,8 @@ public:
     // Klice zarizeni; ziji s profilem a snesou soubezna volani z vice vlaken.
     crypto::DeviceKeys&      deviceKeys() noexcept { return *keys_; }
     const control::DeviceId& deviceId() const noexcept { return device_id_; }
-    // Kde lezi soukrome klice: "software" (soubor v profilu). Cip prijde jako dalsi hodnota.
-    const char*              keyStore() const noexcept { return "software"; }
+    // Kde lezi soukrome klice: "software" (soubor v profilu) nebo "external" (injektovane HW klice).
+    const char*              keyStore() const noexcept { return external_keys_ != nullptr ? "external" : "software"; }
     const std::string&       osAccount() const noexcept { return os_account_; }
     // Udaje zarizeni pro `hello` (jmeno, trida a role z nastaveni; ucet a verze OS, verze knihovny).
     control::DeviceInfo      deviceInfo() const;
@@ -178,6 +181,7 @@ private:
     std::string                        directory_;
     bool                               created_ = false;
     std::unique_ptr<io::FileLock>      lock_;
+    std::shared_ptr<crypto::DeviceKeys> external_keys_;
     std::unique_ptr<crypto::DeviceKeys> keys_;
     control::DeviceId                  device_id_{};
     std::string                        os_account_;

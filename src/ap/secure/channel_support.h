@@ -31,13 +31,20 @@ inline ByteView bytesOf(std::string_view text) noexcept {
     return ByteView(reinterpret_cast<const uint8_t*>(text.data()), text.size());
 }
 
-// Prolog ap obalu: "ap/1 e2e" || 0x00 || device_id volajiciho || device_id cile (76 B).
-inline std::vector<uint8_t> endToEndPrologue(const DeviceId& initiator, const DeviceId& responder) {
+// Prolog ap obalu: "ap/1 e2e" || 0x00 || device_id volajiciho || device_id cile
+//                  || 0x00 || u16_be(delka application) || application.
+inline std::vector<uint8_t> endToEndPrologue(const DeviceId& initiator, const DeviceId& responder,
+                                             std::string_view application = {}) {
     static constexpr std::string_view kContext = "ap/1 e2e";
     std::vector<uint8_t> prologue(kContext.begin(), kContext.end());
     prologue.push_back(0x00);
     prologue.insert(prologue.end(), initiator.begin(), initiator.end());
     prologue.insert(prologue.end(), responder.begin(), responder.end());
+    prologue.push_back(0x00);
+    const uint16_t app_len = static_cast<uint16_t>(application.size());
+    prologue.push_back(static_cast<uint8_t>(app_len >> 8));
+    prologue.push_back(static_cast<uint8_t>(app_len & 0xFF));
+    prologue.insert(prologue.end(), application.begin(), application.end());
     return prologue;
 }
 

@@ -745,6 +745,7 @@ TEST_CASE("session_connection: relace nad primou linkou UDP - propustnost 8 MiB 
         options.key.fill(7);
         options.initiator = initiator;
         options.drop_first_message = true;
+        options.allow_loopback = true;
         auto link = transport::createUdpLink(std::move(options));
         REQUIRE(link.ok());
         return std::shared_ptr<std::unique_ptr<transport::Link>>(

@@ -21,6 +21,7 @@ std::pair<net::PunchResult, net::PunchResult> meet(uint8_t first_token, uint8_t 
     net::PunchOptions one, two;
     one.duration_ms = two.duration_ms = 800;
     one.interval_ms = two.interval_ms = 50;
+    one.allow_loopback = two.allow_loopback = true;
     one.token[0] = first_token;
     two.token[0] = second_token;
     const net::Endpoint to_second = loopback(second.localPort()), to_first = loopback(first.localPort());
@@ -57,4 +58,39 @@ TEST_CASE("endpoint text and local candidates") {
         CHECK(candidate.address[0] != 127);
         CHECK(candidate.port == probe.localPort());
     }
+}
+
+TEST_CASE("unsafe peer candidates are rejected by default") {
+    CHECK_FALSE(net::isAllowedPeerCandidate(net::Endpoint{{192, 0, 2, 1}, 0}));
+    CHECK_FALSE(net::isAllowedPeerCandidate(net::Endpoint{{0, 0, 0, 0}, 4000}));
+    CHECK_FALSE(net::isAllowedPeerCandidate(net::Endpoint{{0, 1, 2, 3}, 4000}));
+    CHECK_FALSE(net::isAllowedPeerCandidate(net::Endpoint{{127, 0, 0, 1}, 4000}));
+    CHECK(net::isAllowedPeerCandidate(net::Endpoint{{127, 0, 0, 1}, 4000}, true));
+    CHECK_FALSE(net::isAllowedPeerCandidate(net::Endpoint{{169, 254, 10, 20}, 4000}));
+    CHECK_FALSE(net::isAllowedPeerCandidate(net::Endpoint{{224, 0, 0, 1}, 4000}));
+    CHECK_FALSE(net::isAllowedPeerCandidate(net::Endpoint{{239, 255, 255, 250}, 4000}));
+    CHECK_FALSE(net::isAllowedPeerCandidate(net::Endpoint{{240, 0, 0, 1}, 4000}));
+    CHECK_FALSE(net::isAllowedPeerCandidate(net::Endpoint{{255, 255, 255, 255}, 4000}));
+    CHECK(net::isAllowedPeerCandidate(net::Endpoint{{192, 0, 2, 1}, 4000}));
+    CHECK(net::isAllowedPeerCandidate(net::Endpoint{{10, 0, 0, 5}, 4000}));
+
+    // Ve vychozim rezimu (allow_loopback = false) punch na 127.0.0.1 nic neposle.
+    net::UdpProbe first, second;
+    REQUIRE(first.open().ok());
+    REQUIRE(second.open().ok());
+    net::PunchOptions options;
+    options.duration_ms = 120;
+    options.interval_ms = 20;
+    const net::Endpoint bad[] = {
+        loopback(second.localPort()),
+        net::Endpoint{{0, 0, 0, 0}, 4000},
+        net::Endpoint{{169, 254, 1, 1}, 4000},
+        net::Endpoint{{224, 0, 0, 1}, 4000},
+        net::Endpoint{{255, 255, 255, 255}, 4000},
+        net::Endpoint{{192, 0, 2, 1}, 0},
+    };
+    const net::PunchResult result = first.punch(bad, options);
+    CHECK(result.sent == 0);
+    CHECK_FALSE(result.connected);
+    CHECK_FALSE(result.heard);
 }

@@ -322,6 +322,7 @@ LinkOpenResult openWebSocketLink(const RelayAddress& relay, std::string_view pat
     if (!random.ok()) return failed(ConnectFailure::WebSocket, random);
     const std::string key = webSocketKey(nonce);
     const std::string request = webSocketRequest(relay.hostHeader(), path, key, userAgentOf(options));
+    if (request.empty()) return failed(ConnectFailure::WebSocket, makeError(ErrorCode::InvalidArgument, "HTTP User-Agent contains control characters"));
     const auto transportFailure = [](const Error& error) {
         return error.code == ErrorCode::Timeout || error.code == ErrorCode::Cancelled ? ConnectFailure::Timeout : ConnectFailure::WebSocket;
     };

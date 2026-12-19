@@ -50,10 +50,18 @@ Přímý provoz relay **nevidí a nepočítá**; o relaci má jen založení (a 
   nad primou linkou UDP`): na jednom počítači po loopbacku 8 MiB oběma směry jde asi 9 MiB/s linkou a
   asi 7 MiB/s celou relací; limit je procesor, z velké části značka datagramu (HMAC-SHA-256 nad 1200 B
   asi 15 µs, ~80 MiB/s, na straně odesílání i příjmu).
-- **Každý datagram nese značku:** `[HMAC-SHA-256 zkrácený na 16 B][typ 1 B][data]`; klíč pro každý
-  směr zvlášť odvozený z klíče z `Offer` (ten znají jen dvě ověřená zařízení). Datagram s vadnou
-  značkou se **zahodí bez odpovědi**. KCP tedy zpracuje jen pakety protějšku.
-- Adresu protějšku určí `nominate`; za běhu se nemění.
+- **Každý datagram nese značku a sekvenční číslo:**
+  `[HMAC-SHA-256 zkrácený na 16 B][sekvenční číslo 8 B big-endian][typ 1 B][data]`; klíč pro každý
+  směr zvlášť odvozený z klíče z `Offer` (ten znají jen dvě ověřená zařízení; klíče se při zániku
+  mažou přes `crypto::secureZero`). Datagram s vadnou značkou se **zahodí bez odpovědi**. Příjemce
+  drží **64paketové posuvné anti-replay okno** nad sekvenčními čísly (duplicitní nebo příliš staré
+  pakety se zahodí dřív, než ovlivní časovač či KCP). KCP tedy zpracuje jen čerstvé pakety protějšku.
+- Adresu protějšku určí `nominate`; za běhu se nemění. Po nominaci (`ready() == true`) se pakety z
+  jiné zdrojové adresy (`from != peer_`) zahazují ještě před kontrolou anti-replay okna.
+- **Filtrace cizích kandidátů:** při průzkumu (`UdpLinkImpl::probe` i `net::UdpProbe::punch`) se
+  odmítají kandidáti s portem `0` a v rozsazích `0.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`,
+  `224.0.0.0/4`, `240.0.0.0/4` (včetně `255.255.255.255`). Lokální testy mohou `127.0.0.0/8`
+  výslovně povolit volbou `allow_loopback = true` (v produkci vždy `false`).
 - Typy: `probe`, `probe_ack`, `nominate`, `nominate_ack`, `data` (segment KCP), `ping` (každých 5 s
   ticha), `close` (kód; opakuje se 3×, až po potvrzení všech dat). Nic neplatného 20 s → linka skončí jako výpadek sítě.
 - Šifrování dělá ap obal uvnitř; značka je jen ochrana proti cizím paketům a utnutí.

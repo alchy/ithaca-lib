@@ -6,6 +6,7 @@
 
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/hash.h>
+#include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/net/socket.h>
 
 #include <ikcp.h>
@@ -23,8 +24,9 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 constexpr size_t   kTag = 16;
-constexpr size_t   kHeader = kTag + 1;
-constexpr int      kSegmentMtu = 1200 - 17;      // segment KCP; datagram i se znackou a typem ma nejvys 1200 B
+constexpr size_t   kSeq = 8;
+constexpr size_t   kHeader = kTag + kSeq + 1;
+constexpr int      kSegmentMtu = 1200 - 25;      // segment KCP; datagram i se znackou, poradim a typem ma nejvys 1200 B
 constexpr uint32_t kConversation = 1;            // kazda linka ma vlastni klice i soket
 constexpr int      kWindow = 1024;
 constexpr size_t   kSendPiece = 32u << 10;       // KCP bere najednou mene nez 128 segmentu
@@ -52,7 +54,12 @@ public:
         drop_ = options_.drop_first_message;
     }
 
-    ~UdpLinkImpl() override { ikcp_release(kcp_); }
+    ~UdpLinkImpl() override {
+        ikcp_release(kcp_);
+        crypto::secureZero(send_key_.data(), send_key_.size());
+        crypto::secureZero(receive_key_.data(), receive_key_.size());
+        crypto::secureZero(options_.key.data(), options_.key.size());
+    }
 
     bool          ready() const noexcept override { return ready_; }
     net::Endpoint peer() const noexcept override { return peer_; }
@@ -61,11 +68,15 @@ public:
     bool derive() {
         const auto one = [&](uint8_t direction, crypto::Sha256Digest& out) {
             const std::array<uint8_t, 9> label = {'a', 'p', 's', 's', 'h', 'u', 'd', 'p', direction};
-            const Result<crypto::Sha256Digest> digest = crypto::hmacSha256(options_.key, label);
-            if (digest.ok()) out = digest.value();
-            return digest.ok();
+            Result<crypto::Sha256Digest> digest = crypto::hmacSha256(options_.key, label);
+            if (!digest.ok()) return false;
+            out = digest.value();
+            crypto::secureZero(digest.value().data(), digest.value().size());
+            return true;
         };
-        return one(options_.initiator ? 'i' : 'r', send_key_) && one(options_.initiator ? 'r' : 'i', receive_key_);
+        const bool ok = one(options_.initiator ? 'i' : 'r', send_key_) && one(options_.initiator ? 'r' : 'i', receive_key_);
+        crypto::secureZero(options_.key.data(), options_.key.size());
+        return ok;
     }
 
     Status send(ByteView message) override {
@@ -177,10 +188,13 @@ private:
     void sendPacket(uint8_t type, ByteView body, const net::Endpoint& to) {
         std::array<uint8_t, kHeader + 1500> packet{};
         if (body.size() > packet.size() - kHeader) return;
-        packet[kTag] = type;
+        if (send_seq_ == UINT64_MAX) return;
+        const uint64_t seq = ++send_seq_;
+        for (size_t i = 0; i < kSeq; ++i) packet[kTag + i] = static_cast<uint8_t>(seq >> (56 - 8 * i));
+        packet[kTag + kSeq] = type;
         if (!body.empty()) std::memcpy(packet.data() + kHeader, body.data(), body.size());
         const Result<crypto::Sha256Digest> tag =
-            crypto::hmacSha256(send_key_, std::span<const uint8_t>(packet).subspan(kTag, 1 + body.size()));
+            crypto::hmacSha256(send_key_, std::span<const uint8_t>(packet).subspan(kTag, kSeq + 1 + body.size()));
         if (!tag.ok()) return;
         std::memcpy(packet.data(), tag.value().data(), kTag);
         options_.socket->sendDatagram(to, std::span<const uint8_t>(packet).first(kHeader + body.size()));
@@ -192,19 +206,45 @@ private:
         transmit(kClose, body);
     }
 
+    // Posuvne okno 64 paketu proti prehrani; prijima jen nevidena sekvencni cisla >= 1.
+    bool acceptSequence(uint64_t seq) noexcept {
+        if (seq == 0) return false;
+        if (!replay_initialized_) {
+            replay_initialized_ = true;
+            replay_max_ = seq;
+            replay_window_ = 1;
+            return true;
+        }
+        if (seq > replay_max_) {
+            const uint64_t shift = seq - replay_max_;
+            replay_window_ = shift >= 64 ? uint64_t{1} : ((replay_window_ << shift) | uint64_t{1});
+            replay_max_ = seq;
+            return true;
+        }
+        const uint64_t diff = replay_max_ - seq;
+        if (diff >= 64) return false;
+        const uint64_t bit = uint64_t{1} << diff;
+        if ((replay_window_ & bit) != 0) return false;
+        replay_window_ |= bit;
+        return true;
+    }
+
     void accept(std::span<const uint8_t> packet, const net::Endpoint& from) {
         if (packet.size() < kHeader) return;
         const Result<crypto::Sha256Digest> tag = crypto::hmacSha256(receive_key_, packet.subspan(kTag));
         if (!tag.ok()) return;
-        uint8_t different = 0;
-        for (size_t i = 0; i < kTag; ++i) different = static_cast<uint8_t>(different | (tag.value()[i] ^ packet[i]));
-        if (different != 0) return;
+        if (!crypto::constantTimeEqual(ByteView(tag.value().data(), kTag), packet.first(kTag))) return;
+        const uint8_t type = packet[kTag + kSeq];
+        if (ready_ && !(from == peer_)) return;
+        uint64_t seq = 0;
+        for (size_t i = 0; i < kSeq; ++i) seq = (seq << 8) | packet[kTag + i];
+        if (!acceptSequence(seq)) return;
         last_heard_ = now();
         const std::span<const uint8_t> body = packet.subspan(kHeader);
-        if (path(packet[kTag], from)) return;
-        if (packet[kTag] == kData) {
+        if (path(type, from)) return;
+        if (type == kData) {
             (void)ikcp_input(kcp_, reinterpret_cast<const char*>(body.data()), static_cast<long>(body.size()));
-        } else if (packet[kTag] == kClose && body.size() == 2) {
+        } else if (type == kClose && body.size() == 2) {
             peer_closed_ = true;
             peer_code_ = static_cast<uint16_t>((body[0] << 8) | body[1]);
         }
@@ -245,7 +285,10 @@ private:
             return;
         }
         if (peer_.port != 0) return;
-        for (size_t i = 0; i < options_.candidates.size() && i < net::kPunchCandidateMax; ++i) sendPacket(kProbe, {}, options_.candidates[i]);
+        for (size_t i = 0; i < options_.candidates.size() && i < net::kPunchCandidateMax; ++i) {
+            if (!net::isAllowedPeerCandidate(options_.candidates[i], options_.allow_loopback)) continue;
+            sendPacket(kProbe, {}, options_.candidates[i]);
+        }
     }
 
     bool deliver(LinkEvent& event) {
@@ -272,6 +315,10 @@ private:
     Clock::time_point           start_;
     crypto::Sha256Digest        send_key_{};
     crypto::Sha256Digest        receive_key_{};
+    uint64_t                    send_seq_ = 0;
+    bool                        replay_initialized_ = false;
+    uint64_t                    replay_max_ = 0;
+    uint64_t                    replay_window_ = 0;
     uint32_t                    last_heard_ = 0;
     uint32_t                    last_sent_ = 0;
     uint32_t                    closing_since_ = 0;

@@ -1,10 +1,12 @@
 // @component ap_transport
 // @purpose   CONNECT pres HTTP proxy: zadost, cteni hlavicek s mezi, dopiti tela 407 a overovaci kola.
-// @depends   core, net
+// @depends   core, crypto, net
 // @thread    any
 #include "proxy_tunnel.h"
 
 #include "proxy_auth.h"
+
+#include <ithaca/crypto/secret_bytes.h>
 
 #include <ithaca/core/result.h>
 #include <ithaca/net/socket.h>
@@ -255,12 +257,31 @@ Result<net::TcpSocket> openProxyTunnel(const net::ProxyStep& proxy, const Tunnel
     std::unique_ptr<ProxyAuth> auth;
     std::string                scheme;          // zvolene schema po prvni 407
     std::string                authorization;   // hodnota pro dalsi zadost
+    struct WipeGuard {
+        std::string& value;
+        ~WipeGuard() {
+            if (!value.empty()) crypto::secureZero(value.data(), value.size());
+        }
+    };
+    const WipeGuard wipe_authorization{authorization};
     bool                       sent_token = false;
     for (int round = 0; round < kRounds; ++round) {
-        Stream stream(socket, deadline, cancel);
-        std::string request = "CONNECT " + authority + " HTTP/1.1\r\nHost: " + authority + "\r\nUser-Agent: " + target.user_agent +
-                              "\r\nProxy-Connection: keep-alive\r\n";
-        if (!authorization.empty()) request += "Proxy-Authorization: " + authorization + "\r\n";
+        Stream      stream(socket, deadline, cancel);
+        std::string request;
+        const WipeGuard wipe_request{request};
+        request.reserve(128 + authority.size() * 2 + target.user_agent.size() + authorization.size());
+        request += "CONNECT ";
+        request += authority;
+        request += " HTTP/1.1\r\nHost: ";
+        request += authority;
+        request += "\r\nUser-Agent: ";
+        request += target.user_agent;
+        request += "\r\nProxy-Connection: keep-alive\r\n";
+        if (!authorization.empty()) {
+            request += "Proxy-Authorization: ";
+            request += authorization;
+            request += "\r\n";
+        }
         request += "\r\n";
         if (const Status sent = stream.send(request); !sent.ok()) return Error{sent.code, sent.message};
         size_t end = std::string::npos;
@@ -315,12 +336,30 @@ Result<net::TcpSocket> openProxyTunnel(const net::ProxyStep& proxy, const Tunnel
             socket = again.take();
         }
         if (scheme == "Basic") {
-            const std::string pair = proxy.user + ":" + target.password;
-            authorization = "Basic " + encode({reinterpret_cast<const uint8_t*>(pair.data()), pair.size()});
+            std::string pair;
+            const WipeGuard wipe_pair{pair};
+            pair.reserve(proxy.user.size() + 1 + target.password.size());
+            pair += proxy.user;
+            pair += ':';
+            pair += target.password;
+            std::string encoded = encode({reinterpret_cast<const uint8_t*>(pair.data()), pair.size()});
+            const WipeGuard wipe_encoded{encoded};
+            if (!authorization.empty()) crypto::secureZero(authorization.data(), authorization.size());
+            authorization.clear();
+            authorization.reserve(6 + encoded.size());
+            authorization += "Basic ";
+            authorization += encoded;
         } else {
             const Result<std::vector<uint8_t>> token = auth->next(decode(challenge));
             if (!token.ok()) return token.error();
-            authorization = scheme + " " + encode(token.value());
+            std::string encoded = encode(token.value());
+            const WipeGuard wipe_encoded{encoded};
+            if (!authorization.empty()) crypto::secureZero(authorization.data(), authorization.size());
+            authorization.clear();
+            authorization.reserve(scheme.size() + 1 + encoded.size());
+            authorization += scheme;
+            authorization += ' ';
+            authorization += encoded;
         }
         sent_token = true;
     }

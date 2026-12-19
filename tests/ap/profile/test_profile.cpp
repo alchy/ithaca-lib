@@ -11,6 +11,7 @@
 #include <ithaca/ap/secure/secret_wrap.h>
 #include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
+#include <ithaca/crypto/software_device_keys.h>
 #include <ithaca/io/json_file.h>
 #include <ithaca/io/native_vfs.h>
 #include <ithaca/io/private_file.h>
@@ -500,4 +501,52 @@ TEST_CASE("profile: promenna ITHACA_CONFIG_DIR urcuje slozku, kdyz neni zadana")
 #else
     unsetenv("ITHACA_CONFIG_DIR");
 #endif
+}
+
+TEST_CASE("profile: injektovane HW DeviceKeys nevytvari ap.device_keys a overuji device_id pri znovuotevreni") {
+    test_support::TempDir dir("ap-profile-hw-keys");
+    auto generated = crypto::SoftwareDeviceKeys::generate();
+    REQUIRE(generated.ok());
+    std::shared_ptr<crypto::DeviceKeys> injected = generated.take();
+    const Result<control::DeviceId> expected_id = secure::deviceIdOf(injected->signingPublicKey());
+    REQUIRE(expected_id.ok());
+
+    {
+        profile::Profile::Options options;
+        options.directory = dir.str();
+        options.device_keys = injected;
+        Result<std::unique_ptr<profile::Profile>> opened = profile::Profile::open(options);
+        REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+        CHECK(opened.value()->created());
+        CHECK(opened.value()->deviceId() == expected_id.value());
+        CHECK(std::string(opened.value()->keyStore()) == "external");
+        CHECK_FALSE(std::filesystem::exists(dir.path / "ap.device_keys"));
+        CHECK(std::filesystem::is_regular_file(dir.path / "ap.device.json"));
+    }
+
+    // Znovuotevreni se stejnymi klici projde.
+    {
+        profile::Profile::Options options;
+        options.directory = dir.str();
+        options.create = false;
+        options.device_keys = injected;
+        Result<std::unique_ptr<profile::Profile>> reopened = profile::Profile::open(options);
+        REQUIRE_MESSAGE(reopened.ok(), errorText(reopened.error()));
+        CHECK_FALSE(reopened.value()->created());
+        CHECK(reopened.value()->deviceId() == expected_id.value());
+        CHECK(std::string(reopened.value()->keyStore()) == "external");
+    }
+
+    // Znovuotevreni s jinymi klici musi selhat.
+    {
+        auto other_gen = crypto::SoftwareDeviceKeys::generate();
+        REQUIRE(other_gen.ok());
+        profile::Profile::Options options;
+        options.directory = dir.str();
+        options.create = false;
+        options.device_keys = other_gen.take();
+        Result<std::unique_ptr<profile::Profile>> wrong = profile::Profile::open(options);
+        REQUIRE_FALSE(wrong.ok());
+        CHECK(wrong.error().code == ErrorCode::Format);
+    }
 }

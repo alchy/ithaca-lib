@@ -220,8 +220,11 @@ int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_devi
         *out_device = nullptr;
         device::Device::Options options;
         options.log_to_profile = true;
+        if (options_json == nullptr && options_size != 0) return invalid("options_json is NULL with non-zero size");
         if (options_json != nullptr && options_size != 0) {
-            const Result<Json> parsed = c_api::parseObject(c_api::viewOf(options_json, options_size), "options");
+            const Result<crypto::ByteView> bytes = c_api::viewOf(options_json, options_size);
+            if (!bytes.ok()) return bytes.error();
+            const Result<Json> parsed = c_api::parseObject(bytes.value(), "options");
             if (!parsed.ok()) return parsed.error();
             ObjectReader reader(parsed.value(), "options");
             options.directory = reader.textOr("profile", "");
@@ -500,8 +503,9 @@ int32_t ap_device_session_wait_open(ap_device_session* session, int32_t timeout_
 
 int32_t ap_device_session_send(ap_device_session* session, const uint8_t* data, size_t size) {
     return onSession(session, [&](device::Session& target) -> Status {
-        if (data == nullptr && size != 0) return invalid("data is NULL");
-        return target.send(c_api::viewOf(data, size));
+        const Result<crypto::ByteView> bytes = c_api::viewOf(data, size);
+        if (!bytes.ok()) return bytes.error();
+        return target.send(bytes.value());
     });
 }
 
@@ -544,7 +548,11 @@ device::Device* deviceOf(ap_device* device) noexcept { return device == nullptr 
 std::shared_ptr<DeviceLink> linkOf(ap_device* device) noexcept { return device == nullptr ? nullptr : device->link; }
 
 int32_t finishCall(const Status& status) { return c_api::finishCall(status); }
-Status  giveBytes(ap_buffer* out, const uint8_t* data, size_t size) { return c_api::giveBytes(out, c_api::viewOf(data, size)); }
+Status giveBytes(ap_buffer* out, const uint8_t* data, size_t size) {
+    const Result<crypto::ByteView> bytes = c_api::viewOf(data, size);
+    if (!bytes.ok()) return bytes.error();
+    return c_api::giveBytes(out, bytes.value());
+}
 Status  giveText(ap_buffer* out, std::string_view text) { return c_api::giveText(out, text); }
 Status  giveJson(ap_buffer* out, const Json& value) { return c_api::giveJson(out, value); }
 void    resetBuffer(ap_buffer* out) noexcept { c_api::resetBuffer(out); }

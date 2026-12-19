@@ -84,10 +84,12 @@ Všechny tři mají stejný tvar:
 **Obal relay**: každý rámec nese právě jednu řídicí zprávu (1 až 65 519 bajtů). Relay nepřijme ani
 nepošle žádnou zprávu, dokud první rámec zařízení není platný ověřovací rámec.
 
-**ap obal**: po handshaku jde v každém směru ověřovací rámec (čítač 0), rámec stavu seznamu
-(čítač 1) a od strany s vyšší verzí seznamu podepsaný seznam (čítač 2). Dokud protějšek neprojde
-kontrolou 6 (je v seznamu, který strana po výměně drží), **žádná data aplikace se nepošlou ani
-nepřijmou**. `send()` dělí data do rámců po nejvýš 65 519 bajtech.
+**ap obal**: prolog Noise NN svazuje obě `device_id` i jméno aplikace (`DeviceChannel::Config::application`,
+délkově prefixované `|| 0x00 || u16_be(len) || application`), takže rozdílná aplikace na obou stranách
+shodí handshake (`decrypt_failed`). Po handshaku jde v každém směru ověřovací rámec (čítač 0), rámec
+stavu seznamu (čítač 1) a od strany s vyšší verzí seznamu podepsaný seznam (čítač 2). Dokud
+protějšek neprojde kontrolou 6 (je v seznamu, který strana po výměně drží), **žádná data aplikace
+se nepošlou ani nepřijmou**. `send()` dělí data do rámců po nejvýš 65 519 bajtech.
 
 ### Kontroly ověřovacího rámce
 

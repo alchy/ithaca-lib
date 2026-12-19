@@ -36,6 +36,7 @@ Komponenta nic neví o TLS, WebSocketu ani o protokolu ap; TLS je v [`crypto`](c
 | Hlavička | Obsah |
 |---|---|
 | `ithaca/net/socket.h` | `TcpSocket`, `TcpListener`, `Waker`, `ConnectOptions`, `IoStatus` / `IoResult`, `WaitResult` |
+| `ithaca/net/punch.h` | `UdpProbe`, `Endpoint`, `PunchOptions`, `PunchResult`, `isAllowedPeerCandidate` – UDP průzkum a STUN s OS CSPRNG, porovnáním tokenu v konstantním čase a filtrací nebezpečných cizích kandidátů (port `0`, `0.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `224.0.0.0/4`, `240.0.0.0/4`; `allow_loopback = false` ve výchozím nastavení) |
 
 ## Klíčové typy
 

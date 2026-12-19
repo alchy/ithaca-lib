@@ -342,6 +342,7 @@ Json clientEventJson(const ClientEvent& event) {
         value["session_id"] = hexOf(accepted->session_id);
         value["session_token"] = hexOf(accepted->session_token);
         value["leg_node"] = accepted->leg_node;
+        value["application"] = accepted->application;
     } else if (const auto* incoming = std::get_if<IncomingSessionReceived>(&event)) {
         value["session_id"] = hexOf(incoming->session_id);
         value["from_device_id"] = hexOf(incoming->from_device_id);
@@ -667,6 +668,7 @@ Result<SessionRequest> sessionRequestFromJson(const Json& value) {
         accepted.session_id = reader.fixed<16>("session_id");
         accepted.session_token = reader.fixed<32>("session_token");
         accepted.leg_node = reader.text("leg_node");
+        accepted.application = reader.textOr("application", "");
         request = std::move(accepted);
     } else if (name == "incoming_session_received") {
         IncomingSessionReceived incoming;

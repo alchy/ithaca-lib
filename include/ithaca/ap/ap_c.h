@@ -98,7 +98,7 @@ typedef struct ap_device_session ap_device_session;
 
 // Verze rozhrani sdilene knihovny (AP_API_VERSION v dobe prekladu knihovny).
 AP_API uint32_t ap_api_version(void);
-// Uvolni pamet bufferu a vynuluje ho. NULL i prazdny buffer jsou dovolene.
+// Uvolni pamet bufferu a bezpecne vynuluje jeho obsah (secureZero) i ukazatel. NULL i prazdny buffer jsou dovolene.
 AP_API void ap_buffer_free(ap_buffer* buffer);
 // Text posledni chyby tohoto vlakna (UTF-8, anglicky, bez tajemstvi); prazdny, kdyz posledni
 // volani uspelo.
@@ -223,9 +223,11 @@ AP_API int32_t ap_client_accept_peer_device_list(ap_client* client, const uint8_
 // ---- Relace mezi zarizenimi (datova noha + ap obal) ----
 
 // config_json: {"role":"caller"|"target","session_id","session_token","peer_device_id",
-// "account":{"user_id","user_public_key","realm","signed_device_list"}, volitelne "leg_node",
-// "protocol_versions":[..] (verze ap obalu), "timing":{"handshake_timeout_ms"}, "random":hex
-// (jen testy)}. `keys` musi prezit relaci. Bezne relaci zaklada ap_client_open_session.
+// "account":{"user_id","user_public_key","realm","signed_device_list"}, volitelne "application"
+// (vychozi "", svazane do prologu ap obalu), "leg_node", "protocol_versions":[..] (verze ap obalu),
+// "timing":{"handshake_timeout_ms"}, "random":hex (jen testy)}. `keys` musi prezit relaci. Bezne
+// relaci zaklada ap_client_open_session. Predani (NULL, size > 0) pro libovolny bajtovy vstup
+// vraci AP_INVALID_ARGUMENT.
 AP_API int32_t ap_session_create(const uint8_t* config_json, size_t config_size, const ap_device_keys* keys,
                                        uint64_t now_ms, ap_session** out_session);
 AP_API void ap_session_free(ap_session* session);

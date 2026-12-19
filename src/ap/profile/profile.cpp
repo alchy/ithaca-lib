@@ -60,7 +60,7 @@ void removeFile(const std::string& path) {
 // Klice zarizeni bezpecne pro soubezna volani (ridici spojeni a relace maji kazde sve vlakno).
 class LockedDeviceKeys final : public crypto::DeviceKeys {
 public:
-    explicit LockedDeviceKeys(std::unique_ptr<crypto::DeviceKeys> keys) : keys_(std::move(keys)) {}
+    explicit LockedDeviceKeys(std::shared_ptr<crypto::DeviceKeys> keys) : keys_(std::move(keys)) {}
 
     Result<crypto::P256Signature> sign(crypto::ByteView message) override {
         const std::lock_guard<std::mutex> lock(mutex_);
@@ -75,7 +75,7 @@ public:
 
 private:
     std::mutex                          mutex_;
-    std::unique_ptr<crypto::DeviceKeys> keys_;
+    std::shared_ptr<crypto::DeviceKeys> keys_;
 };
 
 Status writeKeys(const std::string& path, const crypto::SoftwareDeviceKeys& keys) {
@@ -94,7 +94,7 @@ Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> readKeys(const std::string& 
     Result<std::vector<uint8_t>> content = io::readAll(io::nativeVfs(), path, 4096);
     if (!content.ok()) return fail(ErrorCode::Format, "profile is damaged: cannot read " + path + " (" + content.error().message + ")");
     std::vector<uint8_t>& bytes = content.value();
-    const auto wipe = [&] { std::fill(bytes.begin(), bytes.end(), uint8_t{0}); };
+    const auto wipe = [&] { crypto::secureZero(bytes.data(), bytes.size()); };
     const auto damaged = [&](const char* what) {
         wipe();
         return fail(ErrorCode::Format, "profile is damaged: " + path + " " + what);
@@ -213,6 +213,7 @@ std::string Profile::file(const char* suffix) const {
 Result<std::unique_ptr<Profile>> Profile::open(const Options& options) {
     std::unique_ptr<Profile> profile(new Profile());
     profile->default_realm_ = options.default_realm.empty() ? std::string(kDefaultRealm) : options.default_realm;
+    profile->external_keys_ = options.device_keys;
     if (!options.create) {
         // Bez zakladani: soubor stavu uz musi existovat (appDirs nize by slozku vytvoril).
         std::string directory = options.directory;
@@ -242,12 +243,23 @@ Result<std::unique_ptr<Profile>> Profile::open(const Options& options) {
 
     const bool has_state = fileExists(profile->file(kStateSuffix));
     const bool has_keys = fileExists(profile->file(kKeysSuffix));
-    if (!has_state && !has_keys) {
-        const Status created = profile->create();
-        if (!created.ok()) return created;
-    } else if (!has_state || !has_keys) {
-        // Polovina identity: nikdy mlcky nezakladat novou (ucet by zustal viset na ztracenem klici).
-        return fail(ErrorCode::Format, "profile is damaged: " + profile->file(has_state ? kKeysSuffix : kStateSuffix) + " is missing");
+    if (profile->external_keys_ != nullptr) {
+        if (!has_state && has_keys) {
+            // Osirely soubor softwarovych klicu bez stavu: nikdy mlcky nezakladat novy profil.
+            return fail(ErrorCode::Format, "profile is damaged: " + profile->file(kStateSuffix) + " is missing");
+        }
+        if (!has_state) {
+            const Status created = profile->create();
+            if (!created.ok()) return created;
+        }
+    } else {
+        if (!has_state && !has_keys) {
+            const Status created = profile->create();
+            if (!created.ok()) return created;
+        } else if (!has_state || !has_keys) {
+            // Polovina identity: nikdy mlcky nezakladat novou (ucet by zustal viset na ztracenem klici).
+            return fail(ErrorCode::Format, "profile is damaged: " + profile->file(has_state ? kKeysSuffix : kStateSuffix) + " is missing");
+        }
     }
     const Status loaded = profile->load();
     if (!loaded.ok()) return loaded;
@@ -255,9 +267,17 @@ Result<std::unique_ptr<Profile>> Profile::open(const Options& options) {
 }
 
 Status Profile::create() {
-    Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> keys = crypto::SoftwareDeviceKeys::generate();
-    if (!keys.ok()) return keys.error();
-    const Result<control::DeviceId> device_id = secure::deviceIdOf(keys.value()->signingPublicKey());
+    std::unique_ptr<crypto::SoftwareDeviceKeys> software_keys;
+    crypto::P256PublicKey signing_key{};
+    if (external_keys_ != nullptr) {
+        signing_key = external_keys_->signingPublicKey();
+    } else {
+        Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> keys = crypto::SoftwareDeviceKeys::generate();
+        if (!keys.ok()) return keys.error();
+        software_keys = keys.take();
+        signing_key = software_keys->signingPublicKey();
+    }
+    const Result<control::DeviceId> device_id = secure::deviceIdOf(signing_key);
     if (!device_id.ok()) return device_id.error();
     device_id_ = device_id.value();
     // Vychozi jmeno se zapise hned: zmena jmena pocitace nesmi zmenit jmeno registrovaneho zarizeni.
@@ -268,8 +288,10 @@ Status Profile::create() {
         if (!named.ok()) return named;
     }
     // Poradi: klice, nakonec stav - profil bez souboru stavu se pri dalsim otevreni hlasi jako poskozeny.
-    const Status written = writeKeys(file(kKeysSuffix), *keys.value());
-    if (!written.ok()) return written;
+    if (software_keys != nullptr) {
+        const Status written = writeKeys(file(kKeysSuffix), *software_keys);
+        if (!written.ok()) return written;
+    }
     created_ = true;
     return writeState();
 }
@@ -338,13 +360,19 @@ Status Profile::load() {
     }
 
     // Klice a identita.
-    Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> keys = readKeys(file(kKeysSuffix));
-    if (!keys.ok()) return keys.error();
-    const Result<control::DeviceId> device_id = secure::deviceIdOf(keys.value()->signingPublicKey());
+    std::shared_ptr<crypto::DeviceKeys> loaded_keys;
+    if (external_keys_ != nullptr) {
+        loaded_keys = external_keys_;
+    } else {
+        Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> keys = readKeys(file(kKeysSuffix));
+        if (!keys.ok()) return keys.error();
+        loaded_keys = keys.take();
+    }
+    const Result<control::DeviceId> device_id = secure::deviceIdOf(loaded_keys->signingPublicKey());
     if (!device_id.ok()) return device_id.error();
     if (textOf("device_id") != codec::toHexLower(device_id.value())) return damaged("does not belong to the device keys of this profile");
     device_id_ = device_id.value();
-    keys_ = std::make_unique<LockedDeviceKeys>(keys.take());
+    keys_ = std::make_unique<LockedDeviceKeys>(std::move(loaded_keys));
 
     // Pripnuty klic sluzby.
     const std::string service_key = textOf("service_key");
@@ -421,8 +449,9 @@ Status Profile::writeState() {
     io::Json state = io::Json::object();
     state["format_version"] = kFormatVersion;
     state["device_id"] = codec::toHexLower(device_id_);
-    state["signing_key_ref"] = kSoftwareKeyRef;
-    state["key_agreement_key_ref"] = kSoftwareKeyRef;
+    const char* key_ref = external_keys_ != nullptr ? "external" : kSoftwareKeyRef;
+    state["signing_key_ref"] = key_ref;
+    state["key_agreement_key_ref"] = key_ref;
     state["os_account"] = os_account_;
     state["relay"] = pin_.has_value() ? pin_->relay : std::string();
     state["service_key"] = pin_.has_value() ? codec::toHexLower(pin_->service_key) : std::string();

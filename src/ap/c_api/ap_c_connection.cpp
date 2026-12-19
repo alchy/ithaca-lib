@@ -49,8 +49,12 @@ Error invalid(const char* message) { return makeError(ErrorCode::InvalidArgument
 int limitedInt(uint64_t value) { return static_cast<int>(std::min<uint64_t>(value, 0x7fffffff)); }
 
 Status readTransportText(const uint8_t* json, size_t size, transport::TransportOptions& options) {
-    if (json == nullptr || size == 0) return okStatus();
-    const Result<Json> parsed = c_api::parseObject(c_api::viewOf(json, size), "transport");
+    if (json == nullptr && size == 0) return okStatus();
+    if (json == nullptr) return invalid("transport is NULL with non-zero size");
+    if (size == 0) return okStatus();
+    const Result<crypto::ByteView> bytes = c_api::viewOf(json, size);
+    if (!bytes.ok()) return bytes.error();
+    const Result<Json> parsed = c_api::parseObject(bytes.value(), "transport");
     if (!parsed.ok()) return parsed.error();
     return c_api::readTransport(parsed.value(), options);
 }
@@ -211,7 +215,9 @@ int32_t ap_connection_open(const uint8_t* config_json, size_t config_size, const
         if (out_connection == nullptr) return invalid("out_connection is NULL");
         *out_connection = nullptr;
         if (keys == nullptr) return invalid("keys is NULL");
-        const Result<Json> parsed = c_api::parseObject(c_api::viewOf(config_json, config_size), "config");
+        const Result<crypto::ByteView> bytes = c_api::viewOf(config_json, config_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "config");
         if (!parsed.ok()) return parsed.error();
         ObjectReader reader(parsed.value(), "config");
 
@@ -368,8 +374,10 @@ int32_t ap_connection_send_hello(ap_connection* connection) {
 }
 
 int32_t ap_connection_accept_peer_device_list(ap_connection* connection, const uint8_t* signed_device_list, size_t size) {
-    return onConnection(connection, [&](connection::ControlConnection& control) {
-        return control.acceptPeerDeviceList(c_api::viewOf(signed_device_list, size));
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<crypto::ByteView> bytes = c_api::viewOf(signed_device_list, size);
+        if (!bytes.ok()) return bytes.error();
+        return control.acceptPeerDeviceList(bytes.value());
     });
 }
 
@@ -379,7 +387,9 @@ int32_t ap_connection_open_session(ap_connection* connection, const uint8_t* eve
         if (out_session == nullptr) return invalid("out_session is NULL");
         *out_session = nullptr;
         if (connection == nullptr) return invalid("connection is NULL");
-        const Result<Json> parsed = c_api::parseObject(c_api::viewOf(event_json, event_size), "event");
+        const Result<crypto::ByteView> bytes = c_api::viewOf(event_json, event_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "event");
         if (!parsed.ok()) return parsed.error();
         const Result<c_api::SessionRequest> request = c_api::sessionRequestFromJson(parsed.value());
         if (!request.ok()) return request.error();
@@ -424,7 +434,9 @@ int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeo
 int32_t ap_session_connection_send(ap_session_connection* session, const uint8_t* data, size_t size) {
     return guardedCall([&]() -> Status {
         if (session == nullptr) return invalid("session is NULL");
-        return session->session->send(c_api::viewOf(data, size));
+        const Result<crypto::ByteView> bytes = c_api::viewOf(data, size);
+        if (!bytes.ok()) return bytes.error();
+        return session->session->send(bytes.value());
     });
 }
 

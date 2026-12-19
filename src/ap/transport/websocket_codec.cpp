@@ -253,9 +253,16 @@ bool WebSocketParser::next(WebSocketEvent& event) {
             event.payload.assign(payload.begin(), payload.end());
             return true;
         }
+        if (!in_message_) {
+            fragment_count_ = 1;
+        } else {
+            ++fragment_count_;
+            if (fragment_count_ > kMaxFragments) return violation(event, 1009, "too many message fragments");
+        }
         message_.insert(message_.end(), payload.begin(), payload.end());
         in_message_ = !fin;
         if (fin) {
+            fragment_count_ = 0;
             event.kind = WebSocketEvent::Kind::Binary;
             event.payload = std::move(message_);
             message_.clear();
@@ -339,6 +346,10 @@ bool httpListHasToken(std::string_view list, std::string_view token) noexcept {
 
 std::string webSocketRequest(std::string_view host_header, std::string_view path, std::string_view key,
                              std::string_view user_agent) {
+    for (const char character : user_agent) {
+        const auto byte = static_cast<unsigned char>(character);
+        if (byte < 0x20 || byte == 0x7F) return {};
+    }
     std::string request;
     request += "GET ";
     request += path;

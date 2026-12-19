@@ -103,9 +103,11 @@ které poslalo `connect`; odpovídající (`resp`) je cíl.
 
 ### 5.1 Handshake
 
-- **Prolog** = `"ap/1 e2e" ‖ 0x00 ‖ device_id volajícího ‖ device_id cíle` (11 + 1 + 32 + 32 = 76 B).
-  Volající zná cíl z `connect`, cíl zná volajícího z `incoming_session`. Podstrčí-li relay jiné id,
-  prology se liší a handshake selže na značce zprávy 2.
+- **Prolog** = `"ap/1 e2e" ‖ 0x00 ‖ device_id volajícího ‖ device_id cíle ‖ 0x00 ‖ u16_be(délka application) ‖ application`
+  (nejméně 8 + 1 + 32 + 32 + 1 + 2 = 76 B při prázdné `application`).
+  Volající zná cíl i `application` z `connect`, cíl zná volajícího i `application` z
+  `incoming_session`. Podstrčí-li relay jiné id nebo zamění aplikaci, prology se liší a handshake
+  selže na značce zprávy 2.
 - Před handshakem každá strana ověří, že `device_id` protějšku ≠ vlastní; jinak spojení neotevře.
 - **Zprávy handshaku** (payload obou je prázdný):
 
