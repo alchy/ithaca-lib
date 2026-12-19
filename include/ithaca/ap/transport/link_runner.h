@@ -24,12 +24,14 @@
 
 #include <ithaca/ap/transport/link.h>
 #include <ithaca/core/result.h>
+#include <ithaca/crypto/x25519.h>
 
 #include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -45,6 +47,55 @@ struct ReconnectPolicy {
     int    first_delay_ms = 1000;
     int    max_delay_ms = 30000;
     double jitter = 0.2;           // skutecna prodleva = zaklad * (1 +- jitter), nahodne
+};
+
+// Aktivni role relay uzlu v Active-Passive rezimu.
+enum class RelayRole : uint8_t { Primary, Secondary };
+// "primary" / "secondary". Vlakno: libovolne, RT-SAFE.
+const char* relayRoleName(RelayRole role) noexcept;
+
+// Koncovy bod jednoho relay serveru s vlastnim pripnutym klicem sluzby (nikdy nesdilenym).
+struct RelayEndpoint {
+    std::string                            host;
+    std::optional<crypto::X25519PublicKey> service_key;
+};
+
+// Politika Active-Passive prepinani mezi primarnim a volitelnym sekundarnim relayem.
+// Primarni relay ma vzdy prioritu; po `failover_after_failures` selhanich primaru v rade
+// prepne na sekundar a po `primary_probe_ms` na sekundaru oznaci navrat na primarni uzel.
+struct RelayFailoverPolicy {
+    int      failover_after_failures = 3;   // pocet selhani primaru v rade pred prepnutim
+    uint64_t primary_probe_ms = 300000;     // interval navratove sondy na primar (5 min)
+};
+
+// Stavovy automat Active-Passive failoveru bez I/O (sdileny LinkRunnerem i unit testy).
+class RelayFailover {
+public:
+    explicit RelayFailover(RelayEndpoint primary = {}, std::optional<RelayEndpoint> secondary = std::nullopt,
+                           RelayFailoverPolicy policy = {});
+
+    bool                                hasSecondary() const noexcept { return secondary_.has_value(); }
+    RelayRole                           activeRole() const noexcept { return active_; }
+    const RelayEndpoint&                activeEndpoint() const noexcept;
+    const RelayEndpoint&                primary() const noexcept { return primary_; }
+    const std::optional<RelayEndpoint>& secondary() const noexcept { return secondary_; }
+    const RelayFailoverPolicy&          policy() const noexcept { return policy_; }
+    int                                 consecutivePrimaryFailures() const noexcept { return consecutive_primary_failures_; }
+    uint64_t                            secondarySinceMs() const noexcept { return secondary_since_ms_; }
+
+    void     onConnectSuccess(uint64_t now_ms) noexcept;
+    void     onConnectFailure(uint64_t now_ms) noexcept;
+    bool     shouldProbePrimary(uint64_t now_ms) const noexcept;
+    uint64_t nextPrimaryProbeMs() const noexcept;
+    void     beginPrimaryProbe() noexcept;
+
+private:
+    RelayEndpoint                primary_;
+    std::optional<RelayEndpoint> secondary_;
+    RelayFailoverPolicy          policy_;
+    RelayRole                    active_ = RelayRole::Primary;
+    int                          consecutive_primary_failures_ = 0;
+    uint64_t                     secondary_since_ms_ = 0;
 };
 
 // Co runner potrebuje od automatu nad linkou. Vsechna volani z vlakna runneru.
@@ -83,12 +134,17 @@ public:
     virtual bool acceptsInput() { return true; }
     // Kolik bajtu ceka v lince na odeslani (po kazdem kroku smycky).
     virtual void outputBacklog(size_t pending_bytes) { (void)pending_bytes; }
+    // Zmena aktivniho relay uzlu (Primary / Secondary) pri Active-Passive failoveru.
+    virtual void relayRoleChanged(RelayRole role) { (void)role; }
 };
 
 class LinkRunner {
 public:
     // `handler` musi runner prezit. Nic nespousti.
     LinkRunner(LinkOpener opener, LinkHandler& handler, ReconnectPolicy policy);
+    // Varianta s Active-Passive sekundarnim relayem (vlastni otvirak a politika failoveru).
+    LinkRunner(LinkOpener primary_opener, LinkOpener secondary_opener, LinkHandler& handler, ReconnectPolicy policy,
+               RelayFailoverPolicy failover = {});
     // Pozada o konec a pocka na vlakno.
     ~LinkRunner();
     LinkRunner(const LinkRunner&) = delete;
@@ -108,6 +164,8 @@ public:
     // Preskoci cekani na dalsi pokus (zmena site); bezici pokus ukonci a zacne novy.
     void reconnectNow() noexcept;
     bool isRunnerThread() const noexcept;
+    // Aktualne aktivni uzel (Primary nebo Secondary). Vlakno: libovolne.
+    RelayRole activeRelayRole() const noexcept { return active_role_.load(); }
 
 private:
     void run();
@@ -116,8 +174,12 @@ private:
     bool waitForRetry(int delay_ms);
 
     LinkOpener      opener_;
+    LinkOpener      secondary_opener_;
     LinkHandler&    handler_;
     ReconnectPolicy policy_;
+    RelayFailover   failover_;
+    std::atomic<RelayRole> active_role_{RelayRole::Primary};
+    bool            probing_primary_ = false;
     std::thread     thread_;
     std::unique_ptr<net::Waker> cancel_;   // ukonci otevirani linky a cekani na dalsi pokus
     std::atomic<bool> stop_requested_{false};

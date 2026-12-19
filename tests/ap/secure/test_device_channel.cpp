@@ -730,3 +730,156 @@ TEST_CASE("svazani application v prologu: shodne aplikace projdou, rozdilne selz
         CHECK(scenario.responder->state() != ChannelState::Open);
     }
 }
+
+TEST_CASE("same_account = false: meziuctova relace neposila ListState ani PeerList a vymeni data") {
+    class ContactOnlyPort final : public DeviceListPort {
+    public:
+        DeviceId              expected_id{};
+        crypto::P256PublicKey expected_key{};
+        bool                  allow = true;
+        mutable int           list_state_calls = 0;
+        mutable int           signed_list_calls = 0;
+        int                   accept_peer_list_calls = 0;
+        mutable int           is_member_calls = 0;
+
+        ListState listState() const override {
+            ++list_state_calls;
+            return ListState{};   // verze 0 - vlastni seznam se u ciziho kontaktu nepouziva
+        }
+        std::vector<uint8_t> signedDeviceList() const override {
+            ++signed_list_calls;
+            return {};
+        }
+        bool acceptPeerList(ByteView) override {
+            ++accept_peer_list_calls;
+            return false;
+        }
+        bool isMember(const DeviceId& id, const crypto::P256PublicKey& key) const override {
+            ++is_member_calls;
+            return allow && id == expected_id && key == expected_key;
+        }
+    };
+
+    SUBCASE("uspesny handshake bez vymeny device_list a obousmerny prenos dat") {
+        Scenario scenario;
+        scenario.initiator_random.push(hexBytes(scenario.nn.at("initiator_ephemeral_private_key")));
+        scenario.responder_random.push(hexBytes(scenario.nn.at("responder_ephemeral_private_key")));
+
+        ContactOnlyPort init_port;
+        init_port.expected_id = scenario.responder_id;
+        init_port.expected_key = scenario.responder_keys->signingPublicKey();
+
+        ContactOnlyPort resp_port;
+        resp_port.expected_id = scenario.initiator_id;
+        resp_port.expected_key = scenario.initiator_keys->signingPublicKey();
+
+        DeviceChannel::Config init_cfg = scenario.initiatorConfig();
+        DeviceChannel::Config resp_cfg = scenario.responderConfig();
+        init_cfg.application = "chat";
+        resp_cfg.application = "chat";
+        init_cfg.same_account = false;
+        resp_cfg.same_account = false;
+        init_cfg.device_list = &init_port;
+        resp_cfg.device_list = &resp_port;
+
+        scenario.create(init_cfg, resp_cfg);
+        DeviceChannel& initiator = *scenario.initiator;
+        DeviceChannel& responder = *scenario.responder;
+
+        // Zprava 1 (Noise e) -> cil vrati zpravu 2 (e, ee) + auth_frame.
+        const std::vector<uint8_t> m1 = initiator.takeOutput();
+        REQUIRE(responder.receive(m1, 1001).ok());
+        const std::vector<uint8_t> m2_and_auth = responder.takeOutput();
+        CHECK(responder.state() == ChannelState::Handshake);
+
+        // Volajici overi auth_frame cile a bez ListState rovnou prejde do Open; odesle jen svuj auth_frame.
+        REQUIRE(initiator.receive(m2_and_auth, 1002).ok());
+        CHECK(initiator.state() == ChannelState::Open);
+        const std::vector<uint8_t> init_auth = initiator.takeOutput();
+        REQUIRE_FALSE(init_auth.empty());
+
+        // Cil overi auth_frame volajiciho a bez ListState rovnou prejde do Open; nic dalsiho neposila.
+        REQUIRE(responder.receive(init_auth, 1003).ok());
+        CHECK(responder.state() == ChannelState::Open);
+        CHECK(responder.takeOutput().empty());
+
+        // Zadny ListState ani PeerList nebyl cten, poslan ani prijat.
+        CHECK(init_port.list_state_calls == 0);
+        CHECK(init_port.signed_list_calls == 0);
+        CHECK(init_port.accept_peer_list_calls == 0);
+        CHECK(init_port.is_member_calls == 1);
+        CHECK(resp_port.list_state_calls == 0);
+        CHECK(resp_port.signed_list_calls == 0);
+        CHECK(resp_port.accept_peer_list_calls == 0);
+        CHECK(resp_port.is_member_calls == 1);
+
+        // Log neobsahuje device_list_state_exchanged.
+        CHECK(scenario.eventNames(scenario.initiator_log) == "e2e_handshake_started e2e_handshake_completed ");
+        CHECK(scenario.eventNames(scenario.responder_log) == "e2e_handshake_started e2e_handshake_completed ");
+
+        // Obousmerna vymena aplikacnich dat.
+        const std::vector<uint8_t> ping = {'h', 'e', 'l', 'l', 'o'};
+        const std::vector<uint8_t> pong = {'w', 'o', 'r', 'l', 'd'};
+        REQUIRE(initiator.send(ping).ok());
+        REQUIRE(responder.receive(initiator.takeOutput(), 2000).ok());
+        CHECK(responder.takeReceived() == ping);
+
+        REQUIRE(responder.send(pong).ok());
+        REQUIRE(initiator.receive(responder.takeOutput(), 2001).ok());
+        CHECK(initiator.takeReceived() == pong);
+    }
+
+    SUBCASE("neznamy kontakt (isMember = false) selze jako PeerUnknown") {
+        Scenario scenario;
+        scenario.initiator_random.push(hexBytes(scenario.nn.at("initiator_ephemeral_private_key")));
+        scenario.responder_random.push(hexBytes(scenario.nn.at("responder_ephemeral_private_key")));
+
+        ContactOnlyPort init_port;
+        init_port.expected_id = scenario.responder_id;
+        init_port.expected_key = scenario.responder_keys->signingPublicKey();
+
+        ContactOnlyPort resp_port;
+        resp_port.allow = false;
+
+        DeviceChannel::Config init_cfg = scenario.initiatorConfig();
+        DeviceChannel::Config resp_cfg = scenario.responderConfig();
+        init_cfg.application = "chat";
+        resp_cfg.application = "chat";
+        init_cfg.same_account = false;
+        resp_cfg.same_account = false;
+        init_cfg.device_list = &init_port;
+        resp_cfg.device_list = &resp_port;
+
+        scenario.create(init_cfg, resp_cfg);
+        scenario.pump();
+        CHECK(scenario.responder->state() == ChannelState::Closed);
+        CHECK(scenario.responder->failure() == HandshakeFailure::PeerUnknown);
+        CHECK(resp_port.list_state_calls == 0);
+        CHECK(resp_port.signed_list_calls == 0);
+    }
+
+    SUBCASE("neshoda rezimu same_account (true vs false) selze v handshaku a nedoruci ListState jako data") {
+        Scenario scenario;
+        scenario.hold(3, 3);
+
+        ContactOnlyPort resp_port;
+        resp_port.expected_id = scenario.initiator_id;
+        resp_port.expected_key = scenario.initiator_keys->signingPublicKey();
+
+        DeviceChannel::Config init_cfg = scenario.initiatorConfig();
+        DeviceChannel::Config resp_cfg = scenario.responderConfig();
+        init_cfg.application = "chat";
+        resp_cfg.application = "chat";
+        init_cfg.same_account = true;
+        resp_cfg.same_account = false;
+        resp_cfg.device_list = &resp_port;
+
+        scenario.create(init_cfg, resp_cfg);
+        scenario.pump();
+        CHECK(scenario.initiator->state() == ChannelState::Closed);
+        CHECK(scenario.initiator->failure() == HandshakeFailure::DecryptFailed);
+        CHECK(scenario.responder->state() != ChannelState::Open);
+        CHECK(scenario.initiator->takeReceived().empty());
+        CHECK(scenario.responder->takeReceived().empty());
+    }
+}

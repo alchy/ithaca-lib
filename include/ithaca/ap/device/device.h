@@ -36,10 +36,12 @@
 #include <ithaca/ap/control/control_client.h>
 #include <ithaca/ap/profile/profile.h>
 #include <ithaca/ap/secure/types.h>
+#include <ithaca/ap/transport/link_runner.h>
 #include <ithaca/ap/transport/transport_options.h>
 #include <ithaca/core/result.h>
 #include <ithaca/log/log.h>
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -188,6 +190,7 @@ struct DeviceStatus {
     std::string                proxy;                // "host:port" proxy, pres kterou jde spojeni; prazdne = napremo
     int                        attempt = 0;
     control::CloseReason       close_reason = control::CloseReason::None;
+    transport::RelayRole       active_relay = transport::RelayRole::Primary;
     PendingOperation           pending = PendingOperation::None;
     std::optional<secure::Fingerprint> pairing_code; // u DeviceAddWaitingPairing a WaitingApproval
 };
@@ -209,6 +212,9 @@ struct DeviceRecord {
 // Zadost o pridani zarizeni, ktera ceka na rozhodnuti tohoto pocitace.
 using PendingRequest = DeviceAddRequested;
 
+// Zaznam overeneho zarizeni ciziho kontaktu pro meziuctove relace.
+using ContactPeer = control::ContactPeer;
+
 // Otevrena relace (pro kartu Spojeni a Prichozi).
 struct SessionInfo {
     control::Id16     session_id{};
@@ -222,6 +228,8 @@ struct SessionInfo {
     std::string       path = "relay";   // "relay" | "direct <adresa>:<port>"
     std::string       path_reason;      // kdyz path = relay: kod duvodu (viz Session::pathReason), jinak prazdne
     std::string       path_detail;      // kratka anglicka veta k duvodu
+    // std::nullopt = vlastni ucet; hodnota = overeny user_fp ciziho kontaktu z ContactPeers.
+    std::optional<std::array<uint8_t, 32>> peer_account_fp;
 };
 
 // Bajty prenesene s jednim zarizenim ve vsech relacich od otevreni Device (i uz skoncenych).
@@ -269,6 +277,8 @@ public:
     const std::string&       peerName() const noexcept { return info_.peer_name; }
     const std::string&       application() const noexcept { return info_.application; }
     bool                     incoming() const noexcept { return info_.incoming; }
+    // std::nullopt = vlastni ucet; hodnota = overeny user_fp ciziho kontaktu z ContactPeers.
+    std::optional<std::array<uint8_t, 32>> peerAccountFp() const noexcept { return info_.peer_account_fp; }
 
     // Ceka, az je protejsek overeny a jdou data. Chyba: Timeout, Io (noha se neotevrela nebo
     // relace skoncila), VerificationFailed (protejsek neprosel overenim - text nese duvod).
@@ -335,6 +345,12 @@ public:
         // aby relace tech aplikaci mohly jit primo. Relay ma vlastni seznam (konfigurace relay
         // `connect.client_role_applications`, pomocnou "direct" pridava stejne).
         std::vector<std::string>    client_role_applications;
+        // Aplikace povolene pro meziuctove relace s cizimi kontakty (vychozi prazdne = apssh vzdy
+        // odmitne cizi ucty; apchat nastavi napr. {"chat"}).
+        std::vector<std::string>    contact_applications;
+        // Volitelny sekundarni relay pro Active-Passive failover (vlastni pripnuty klic, nikdy nesdileny).
+        std::optional<transport::RelayEndpoint> secondary_relay;
+        transport::RelayFailoverPolicy          failover;
     };
 
     // Otevre (nebo zalozi) profil a zamkne ho; k relay se nepripojuje. Chyby jako profile::Profile::open.
@@ -346,6 +362,13 @@ public:
 
     // Heslo k HTTP proxy (jen Basic, s uzivatelem v nastaveni `proxy`): jen v pameti, od pristiho spojeni.
     void setProxyPassword(std::string password);
+    // Registr overenych zarizeni cizich kontaktu (thread-safe; plati okamzite i pro dalsi spojeni).
+    void                     setContactPeers(std::vector<ContactPeer> peers);
+    std::vector<ContactPeer> contactPeers() const;
+    // Volitelny sekundarni relay pro Active-Passive failover (od pristiho connect()).
+    // Vyzaduje vlastni pripnuty nenulovy X25519 service_key (nikdy nesdileny s primarnim relayem).
+    Status                                  setSecondaryRelay(std::optional<transport::RelayEndpoint> endpoint);
+    std::optional<transport::RelayEndpoint> secondaryRelay() const;
 
     // ---- Stav a nastaveni ----
     DeviceStatus status() const;

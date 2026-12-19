@@ -210,6 +210,11 @@ struct RouteShare::Impl {
     }
 
     void answer(Session& session) {
+        // Aplikace `route` je vyhradne pro vlastni ucet; cizi kontakty se vzdy odmitnou.
+        if (session.peerAccountFp().has_value()) {
+            session.close();
+            return;
+        }
         if (session.waitOpen(kOpenMs).ok()) {
             Result<RouteReport> theirs = readReport(session, stopping);
             if (theirs.ok() && sendReport(session, current()).ok()) {
@@ -309,6 +314,10 @@ void RouteShare::serve(const control::Id16& session_id, std::function<void(Sessi
     Result<std::unique_ptr<Session>> accepted = impl_->device.acceptIncoming(session_id);
     if (!accepted.ok()) return;
     std::shared_ptr<Session>                 session(accepted.take().release());
+    if (!handler && session->peerAccountFp().has_value()) {
+        session->close();
+        return;
+    }
     std::list<std::unique_ptr<Impl::Worker>> finished;
     {
         const std::lock_guard<std::mutex> lock(impl_->mutex);

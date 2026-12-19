@@ -72,6 +72,11 @@ public:
         // Vola se na vlaknu spojeni pri jeho startu (true) a konci (false); smi byt prazdne.
         // Dostanou ho i relace zalozene pres openSession (kazda ma vlastni vlakno).
         std::function<void(bool)>      thread_hook;
+        // Volitelny sekundarni relay pro Active-Passive failover (vlastni klic sluzby, nikdy nesdileny).
+        std::optional<transport::RelayAddress>  secondary_relay;
+        std::optional<crypto::X25519PublicKey>  secondary_service_key;
+        transport::LinkOpener                   secondary_opener;
+        transport::RelayFailoverPolicy          failover;
     };
 
     enum class LinkPhase : uint8_t { Connecting, Open, Waiting, Stopped };
@@ -86,6 +91,7 @@ public:
         std::string                  user_id;
         uint32_t                     device_list_version = 0;
         std::vector<uint8_t>         signed_device_list;
+        transport::RelayRole         active_relay = transport::RelayRole::Primary;
     };
 
     // Overi konfiguraci a spusti vlakno spojeni; na spojeni neceka.
@@ -112,6 +118,8 @@ public:
     Status approveDeviceAdd(const control::Id16& pairing_id);
     Status rejectDeviceAdd(const control::Id16& pairing_id);
     Status connect(const control::DeviceId& target_device_id, std::string_view application);
+    // Aktualizuje seznam overenych zarizeni cizich kontaktu (plati okamzite i pro dalsi spojeni).
+    void   setContactPeers(std::vector<control::ContactPeer> peers);
     Status sendHello();
     Status acceptPeerDeviceList(control::ByteView signed_device_list);
     // Zmena seznamu zarizeni (ControlClient::revokeDevice / renameDevice). Nove jmeno tohoto
@@ -156,10 +164,12 @@ private:
     bool     wantsReconnect() override;
     void     retryScheduled(int attempt, int base_delay_ms, int delay_ms) override;
     void     runnerStopped() override;
+    void     relayRoleChanged(transport::RelayRole role) override;
 
     Status call(const std::function<Status(control::ControlClient&, uint64_t)>& operation);
     template <typename Event>
     Result<SessionConnection::Config> sessionConfigFrom(const Event& event);
+    const transport::RelayAddress& activeRelay() const noexcept;
     void collect();
     void push(ControlConnectionEvent event);
     void publish(LinkPhase phase);
@@ -169,6 +179,7 @@ private:
     Config                                  config_;
     std::unique_ptr<control::ControlClient> client_;        // jen vlakno spojeni
     std::optional<control::ClientAccount>   account_;       // ucet pro dalsi `hello` (jen vlakno spojeni)
+    transport::RelayRole                    active_role_ = transport::RelayRole::Primary;   // jen vlakno spojeni
     bool                                    established_ = false;
     bool                                    wants_reconnect_ = true;
     bool                                    thread_announced_ = false;
@@ -177,9 +188,10 @@ private:
 
     std::atomic<bool>                       open_{false};   // linka je otevrena a automat existuje
     std::atomic<bool>                       closed_{false};
-    mutable std::mutex                      mutex_;         // events_, state_
+    mutable std::mutex                      mutex_;         // events_, state_, contact_peers_
     std::condition_variable                 changed_;
     std::vector<ControlConnectionEvent>     events_;
+    std::vector<control::ContactPeer>       contact_peers_;
     State                                   state_;
     std::unique_ptr<transport::LinkRunner>  runner_;        // posledni clen: zanika prvni
 };

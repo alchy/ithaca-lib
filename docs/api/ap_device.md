@@ -80,8 +80,8 @@ session.value()->close();
 
 | Skupina | Metody |
 |---|---|
-| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook` |
-| stav | `status()` → `DeviceStatus`; `logger()` – logger událostí protokolu (`Options::logger` nebo vlastní logger profilu; `nullptr` = neloguje), aby vrstvy nad fasádou (v aplikaci, např. vzdálený přístup ap) psaly do stejného logu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`) |
+| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → `apssh` vždy odmítá cizí účty), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay; **vyžaduje** explicitně připnutý nenulový `service_key` odlišný od primárního klíče – žádné TOFU) |
+| stav | `status()` → `DeviceStatus` (včetně `active_relay`); `logger()` – logger událostí protokolu (`Options::logger` nebo vlastní logger profilu; `nullptr` = neloguje), aby vrstvy nad fasádou (v aplikaci, např. vzdálený přístup ap) psaly do stejného logu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()` |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
@@ -146,13 +146,14 @@ počítače je na místě nový účet.
 | `waitOpen(timeout_ms)` | čeká na ověření protějšku. `VerificationFailed` = protějšek neprošel (text nese důvod, např. `peer_unknown`), `Io` = noha se neotevřela, `Timeout` |
 | `send(data)` | data protějšku; při zahlcené lince čeká (zpětný tlak). Dělení na zprávy WebSocketu do 64 KiB dělá knihovna |
 | `receive(timeout_ms)` | `Received{data, closed, clean, reason, failure}`; `closed` až po přečtení všech dat, `clean` = řádné zavření protějškem |
-| `state()`, `close()` | stav a počitadla bajtů; řádné zavření |
+| `state()`, `peerAccountFp()`, `close()` | stav a počitadla bajtů; `peerAccountFp()` vrací `std::nullopt` pro vlastní účet nebo ověřený `user_fp` cizího kontaktu z `ContactPeers`; řádné zavření |
 
 ## Cesty k relay i napřímo (`route_share.h`)
 
 `RouteShare` měří cestu k relay (`ithaca::net::traceRoute`), vyměňuje ji s ostatními počítači účtu
 aplikací `route` ([zpráva](../protocols/ap-messages.md), kap. 7.1) a spojuje ji se stavem přímé
-cesty (P2P) z `Device::directPaths()`. `start()` spustí vlákno (po 5 minutách), `serve(session_id)`
+cesty (P2P) z `Device::directPaths()`. Relace od cizích kontaktů (`Session::peerAccountFp().has_value()`)
+`RouteShare`, `DirectPaths` i `answerPunch` vždy odmítají (`route` i pomocná `direct` patří jen vlastnímu účtu). `start()` spustí vlákno (po 5 minutách), `serve(session_id)`
 obslouží příchozí relaci aplikace `route`, `routes()` vrátí pro každé známé zařízení `Known`: cestu
 k relay (`report`: `measured_at`, `reached`, `hops`) i sjednocenou informaci o přímé cestě
 (`direct`: `path` = `"direct"` / `"relay"` / `"none"`, `endpoint`, `reason`, `detail`, `active`,

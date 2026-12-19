@@ -63,6 +63,8 @@ public:
         log::Logger*          logger = nullptr;          // nullptr = nelogovat
         std::vector<uint16_t> protocol_versions = {kProtocolVersion};
         uint64_t              handshake_timeout_ms = kHandshakeTimeoutMs;   // od vzniku do overeni protejsku
+        // false = meziuctova relace (cizi kontakt / clen skupiny): nikdy neposila vlastni ListState ani PeerList.
+        bool                  same_account = true;
     };
 
     // Zalozi automat; volajici ma hned v takeOutput() prvni zpravu handshaku.
@@ -142,6 +144,7 @@ private:
     bool                          closed_by_peer_ = false;
     bool                          closed_locally_ = false;
     bool                          was_open_ = false;
+    bool                          same_account_ = true;
 };
 
 }  // namespace ithaca::ap::secure

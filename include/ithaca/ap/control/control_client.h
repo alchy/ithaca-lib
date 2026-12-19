@@ -186,6 +186,13 @@ const char* clientEventName(const ClientEvent& event) noexcept;
 
 // ---- Automat ---------------------------------------------------------------------------------------
 
+// Zaznam jednoho overeneho zarizeni ciziho kontaktu (meziuctova relace).
+struct ContactPeer {
+    secure::DeviceId        device_id{};
+    crypto::P256PublicKey   signing_public_key{};
+    std::array<uint8_t, 32> user_fp{};
+};
+
 class ControlClient {
 public:
     struct Config {
@@ -202,6 +209,10 @@ public:
         // Aplikace, jejichz prichozi relace prijme zarizeni s roli `client` (jine automat odmitne sam
         // s duvodem role_client, at relay pusti cokoli). Prazdne = zadne. Volbu dava aplikace.
         std::vector<std::string>     client_role_applications;
+        // Aplikace povolene pro cizi kontakty (vychozi prazdne = cizi ucty se vzdy odmitnou).
+        std::vector<std::string>     contact_applications;
+        // Registr overenych zarizeni cizich kontaktu.
+        std::vector<ContactPeer>     contact_peers;
     };
 
     enum class State : uint8_t {
@@ -281,7 +292,9 @@ public:
     Status rejectDeviceAdd(const Id16& pairing_id, uint64_t now_ms);
 
     // ---- Spojeni (R4) ----
-    // Posle `connect` na zarizeni z drzeneho seznamu. Vysledek: ConnectAccepted.
+    // Aktualizuje seznam overenych zarizeni cizich kontaktu pro meziuctove relace.
+    void setContactPeers(std::vector<ContactPeer> peers);
+    // Posle `connect` na zarizeni z drzeneho seznamu (nebo kontaktu pro povolenou aplikaci). Vysledek: ConnectAccepted.
     // Chyba: InvalidArgument (cil neni v seznamu, je to toto zarizeni, spatne jmeno aplikace).
     // Odpovedi relay `invalid` / `not_allowed` prichazeji jako OperationFailed (kryji testy knihovny).
     Status connect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms);
@@ -375,6 +388,9 @@ private:
     Result<crypto::SecretBytes> userPrivateKey();
     Status publishList(const Result<identity::SignedListResult>& list, uint64_t now_ms);
     bool   adoptList(const std::vector<uint8_t>& signed_device_list, identity::ListSource source);
+
+    const ContactPeer* findContactPeer(const DeviceId& device_id) const noexcept;
+    bool               isContactApplication(std::string_view application) const noexcept;
 
     State                                   state_ = State::Handshake;
     CloseReason                             close_reason_ = CloseReason::None;

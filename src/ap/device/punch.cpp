@@ -112,6 +112,11 @@ PunchReport punchDevice(Device& device, const control::DeviceId& peer) {
 }
 
 void answerPunch(Device& device, Session& session, const std::function<bool()>& cancelled) {
+    // Zkouska prime cesty `punch` je vyhradne pro vlastni ucet; cizi kontakty se vzdy odmitnou.
+    if (session.peerAccountFp().has_value()) {
+        session.close();
+        return;
+    }
     const auto stop = [&] { return cancelled && cancelled(); };
     // Cekani po castech, at konec programu neceka na cely limit.
     bool open = false;

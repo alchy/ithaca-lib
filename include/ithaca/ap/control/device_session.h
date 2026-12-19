@@ -107,6 +107,11 @@ public:
         log::Logger*          logger = nullptr;          // nullptr = nelogovat
         std::vector<uint16_t> protocol_versions = {secure::kProtocolVersion};   // verze ap obalu
         uint64_t              handshake_timeout_ms = secure::kHandshakeTimeoutMs;
+        // false = meziuctova relace (cizi kontakt / skupina): neposila vlastni device_list
+        // a overuje protejsek proti `peer_signing_key`; `peer_account_fp` nese overeny user_fp kontaktu.
+        bool                                   same_account = true;
+        std::optional<crypto::P256PublicKey>   peer_signing_key;
+        std::optional<std::array<uint8_t, 32>> peer_account_fp;
     };
 
     enum class State : uint8_t {
@@ -164,7 +169,10 @@ public:
     const std::string&  legNode() const noexcept { return leg_node_; }
     const DeviceId&     deviceId() const noexcept;
     const DeviceId&     peerDeviceId() const noexcept;
-    // Drzitel seznamu, se kterym relace pracuje.
+    // Drzitel seznamu, se kterym relace pracuje. Pred volanim deviceList() zkontroluj hasDeviceList()
+    // (u meziuctove relace bez predaneho vlastniho seznamu muze byt nullptr).
+    bool                              hasDeviceList() const noexcept { return keeper_ != nullptr; }
+    const identity::DeviceListKeeper* deviceListPtr() const noexcept { return keeper_; }
     const identity::DeviceListKeeper& deviceList() const noexcept { return *keeper_; }
     // Bajty dat aplikace odeslane a prijate touto relaci.
     uint64_t            bytesSent() const noexcept { return bytes_sent_; }
@@ -187,6 +195,7 @@ private:
     std::unique_ptr<identity::DeviceListKeeper> own_keeper_;   // kdyz relace drzi seznam sama
     identity::DeviceListKeeper*             keeper_ = nullptr;
     uint64_t                                keeper_changes_ = 0;
+    std::unique_ptr<secure::DeviceListPort> peer_port_;        // overeni ciziho kontaktu pri same_account = false
     std::unique_ptr<secure::DeviceChannel>  channel_;
     std::vector<uint8_t>                    output_;
     std::vector<uint8_t>                    received_;

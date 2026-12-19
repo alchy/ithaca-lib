@@ -31,12 +31,15 @@ inline ByteView bytesOf(std::string_view text) noexcept {
     return ByteView(reinterpret_cast<const uint8_t*>(text.data()), text.size());
 }
 
-// Prolog ap obalu: "ap/1 e2e" || 0x00 || device_id volajiciho || device_id cile
+// Prolog ap obalu: "ap/1 e2e" (nebo "ap/1 e2e-contact" pro same_account = false)
+//                  || 0x00 || device_id volajiciho || device_id cile
 //                  || 0x00 || u16_be(delka application) || application.
 inline std::vector<uint8_t> endToEndPrologue(const DeviceId& initiator, const DeviceId& responder,
-                                             std::string_view application = {}) {
+                                             std::string_view application = {}, bool same_account = true) {
     static constexpr std::string_view kContext = "ap/1 e2e";
-    std::vector<uint8_t> prologue(kContext.begin(), kContext.end());
+    static constexpr std::string_view kContactContext = "ap/1 e2e-contact";
+    const std::string_view context = same_account ? kContext : kContactContext;
+    std::vector<uint8_t> prologue(context.begin(), context.end());
     prologue.push_back(0x00);
     prologue.insert(prologue.end(), initiator.begin(), initiator.end());
     prologue.insert(prologue.end(), responder.begin(), responder.end());

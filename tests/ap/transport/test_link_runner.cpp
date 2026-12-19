@@ -75,6 +75,7 @@ public:
         note("retry " + std::to_string(attempt) + " base " + std::to_string(base_delay_ms));
     }
     void runnerStopped() override { note("stopped"); }
+    void relayRoleChanged(RelayRole role) override { note(std::string("role ") + relayRoleName(role)); }
 
     // Vola jen vlakno runneru (z ulohy).
     void queueOutput(Bytes message) { output_.push_back(std::move(message)); }
@@ -334,4 +335,227 @@ TEST_CASE("link_runner: handler nechce dalsi pokus; zastaveni prerusi cekani; re
         CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(10));
         CHECK(handler.log().back() == "stopped");
     }
+}
+
+TEST_CASE("relay_failover: Active-Passive politika s oddelenymi klici a navratovou sondou") {
+    crypto::X25519PublicKey primary_key{};
+    primary_key.fill(0x11);
+    crypto::X25519PublicKey secondary_key{};
+    secondary_key.fill(0x22);
+
+    RelayEndpoint primary{"primary.relay.example", primary_key};
+    RelayEndpoint secondary{"secondary.relay.example", secondary_key};
+    RelayFailoverPolicy policy;
+    policy.failover_after_failures = 3;
+    policy.primary_probe_ms = 300000;
+
+    RelayFailover failover(primary, secondary, policy);
+    CHECK(failover.hasSecondary());
+    CHECK(failover.activeRole() == RelayRole::Primary);
+    CHECK(failover.activeEndpoint().host == "primary.relay.example");
+    REQUIRE(failover.activeEndpoint().service_key.has_value());
+    CHECK(*failover.activeEndpoint().service_key == primary_key);
+
+    // 1. a 2. selhani primaru jeste neprepina.
+    failover.onConnectFailure(1000);
+    CHECK(failover.activeRole() == RelayRole::Primary);
+    CHECK(failover.consecutivePrimaryFailures() == 1);
+    failover.onConnectFailure(2000);
+    CHECK(failover.activeRole() == RelayRole::Primary);
+    CHECK(failover.consecutivePrimaryFailures() == 2);
+
+    // 3. selhani primaru v rade prepne na sekundar s jeho vlastnim pripnutym klicem.
+    failover.onConnectFailure(3000);
+    CHECK(failover.activeRole() == RelayRole::Secondary);
+    CHECK(failover.activeEndpoint().host == "secondary.relay.example");
+    REQUIRE(failover.activeEndpoint().service_key.has_value());
+    CHECK(*failover.activeEndpoint().service_key == secondary_key);
+    CHECK(*failover.activeEndpoint().service_key != primary_key);
+
+    // Po pripojeni na sekundar bezi casovac navratove sondy (300 000 ms).
+    failover.onConnectSuccess(3100);
+    CHECK_FALSE(failover.shouldProbePrimary(302999));
+    CHECK(failover.shouldProbePrimary(303000));
+
+    // Navratova sonda na primar; pri selhani se okamzite vrati na sekundar (1 selhani staci).
+    failover.beginPrimaryProbe();
+    CHECK(failover.activeRole() == RelayRole::Primary);
+    failover.onConnectFailure(303100);
+    CHECK(failover.activeRole() == RelayRole::Secondary);
+    CHECK_FALSE(failover.shouldProbePrimary(603099));
+    CHECK(failover.shouldProbePrimary(603100));
+
+    // Dalsi navratova sonda uspesna -> zustava na primaru a nuluje pocitadlo.
+    failover.beginPrimaryProbe();
+    CHECK(failover.activeRole() == RelayRole::Primary);
+    failover.onConnectSuccess(603200);
+    CHECK(failover.activeRole() == RelayRole::Primary);
+    CHECK(failover.consecutivePrimaryFailures() == 0);
+    CHECK_FALSE(failover.shouldProbePrimary(1000000));
+}
+
+TEST_CASE("link_runner: Active-Passive failover vypadek primaru -> sekundar s vlastnim klicem -> navrat na primar") {
+    crypto::X25519PublicKey primary_key{};
+    primary_key.fill(0xAA);
+    crypto::X25519PublicKey secondary_key{};
+    secondary_key.fill(0xBB);
+
+    RecordingHandler handler;
+    handler.established = true;
+    std::atomic<bool> primary_up{false};
+    std::atomic<int>  primary_attempts{0};
+    std::atomic<int>  secondary_attempts{0};
+    std::mutex        far_mutex;
+    std::unique_ptr<Link> active_far;
+    crypto::X25519PublicKey last_opened_key{};
+
+    ReconnectPolicy reconnect;
+    reconnect.enabled = true;
+    reconnect.first_delay_ms = 10;
+    reconnect.max_delay_ms = 20;
+    reconnect.jitter = 0.0;
+
+    RelayFailoverPolicy failover;
+    failover.failover_after_failures = 3;
+    failover.primary_probe_ms = 80;
+
+    LinkOpener primary_opener = [&](ithaca::net::Waker*) {
+        LinkOpenResult result;
+        ++primary_attempts;
+        if (!primary_up.load()) {
+            result.failure = ConnectFailure::Tcp;
+            result.error = makeError(ErrorCode::Io, "primary down");
+            return result;
+        }
+        auto [near, far] = createMemoryLinkPair();
+        {
+            std::lock_guard<std::mutex> lock(far_mutex);
+            active_far = std::move(far);
+            last_opened_key = primary_key;
+        }
+        result.link = std::move(near);
+        return result;
+    };
+
+    LinkOpener secondary_opener = [&](ithaca::net::Waker*) {
+        LinkOpenResult result;
+        ++secondary_attempts;
+        auto [near, far] = createMemoryLinkPair();
+        {
+            std::lock_guard<std::mutex> lock(far_mutex);
+            active_far = std::move(far);
+            last_opened_key = secondary_key;
+        }
+        result.link = std::move(near);
+        return result;
+    };
+
+    LinkRunner runner(std::move(primary_opener), std::move(secondary_opener), handler, reconnect, failover);
+    REQUIRE(runner.start().ok());
+
+    // Po 3 selhanich primaru prepne na sekundar a otevre spojeni s klicem sekundaru.
+    REQUIRE(handler.waitFor("role secondary"));
+    REQUIRE(handler.waitFor("opened 4 memory"));
+    CHECK(primary_attempts.load() == 3);
+    CHECK(secondary_attempts.load() == 1);
+    CHECK(runner.activeRelayRole() == RelayRole::Secondary);
+    {
+        std::lock_guard<std::mutex> lock(far_mutex);
+        CHECK(last_opened_key == secondary_key);
+        REQUIRE(active_far != nullptr);
+        REQUIRE(active_far->send(bytesOf("on-secondary")).ok());
+        CHECK(textOf(nextEvent(*active_far)) == "re:on-secondary");
+    }
+
+    // Obnovime primar: po uplynuti primary_probe_ms se runner automaticky vrati na primar.
+    primary_up.store(true);
+    REQUIRE(handler.waitFor("role primary"));
+    REQUIRE(handler.waitFor("opened 1 memory"));
+    CHECK(runner.activeRelayRole() == RelayRole::Primary);
+    {
+        std::lock_guard<std::mutex> lock(far_mutex);
+        CHECK(last_opened_key == primary_key);
+        REQUIRE(active_far != nullptr);
+        REQUIRE(active_far->send(bytesOf("back-on-primary")).ok());
+        CHECK(textOf(nextEvent(*active_far)) == "re:back-on-primary");
+    }
+
+    runner.requestStop();
+    runner.join();
+    CHECK(handler.waitFor("stopped"));
+}
+
+TEST_CASE("link_runner: failover pri selhani Noise/hello (linkOpened uspeje, wasEstablished = false)") {
+    RecordingHandler handler;
+    std::atomic<bool> primary_handshake_ok{false};
+    std::atomic<int>  primary_opens{0};
+    std::atomic<int>  secondary_opens{0};
+    std::mutex        far_mutex;
+    std::unique_ptr<Link> active_far;
+
+    ReconnectPolicy reconnect;
+    reconnect.enabled = true;
+    reconnect.first_delay_ms = 10;
+    reconnect.max_delay_ms = 20;
+    reconnect.jitter = 0.0;
+
+    RelayFailoverPolicy failover;
+    failover.failover_after_failures = 3;
+    failover.primary_probe_ms = 60;
+
+    LinkOpener primary_opener = [&](ithaca::net::Waker*) {
+        LinkOpenResult result;
+        ++primary_opens;
+        auto [near, far] = createMemoryLinkPair();
+        if (!primary_handshake_ok.load()) {
+            // Linka se otevre, ale handshake/hello selze (wasEstablished zustane false) a protejsek zavre.
+            handler.established = false;
+            far->close(kCloseAbnormal);
+        } else {
+            handler.established = true;
+            std::lock_guard<std::mutex> lock(far_mutex);
+            active_far = std::move(far);
+        }
+        result.link = std::move(near);
+        return result;
+    };
+
+    LinkOpener secondary_opener = [&](ithaca::net::Waker*) {
+        LinkOpenResult result;
+        ++secondary_opens;
+        handler.established = true;
+        auto [near, far] = createMemoryLinkPair();
+        {
+            std::lock_guard<std::mutex> lock(far_mutex);
+            active_far = std::move(far);
+        }
+        result.link = std::move(near);
+        return result;
+    };
+
+    LinkRunner runner(std::move(primary_opener), std::move(secondary_opener), handler, reconnect, failover);
+    REQUIRE(runner.start().ok());
+
+    // 3x otevrena linka primaru s wasEstablished = false -> musi prepnout na sekundar.
+    REQUIRE(handler.waitFor("role secondary"));
+    REQUIRE(handler.waitFor("opened 4 memory"));
+    CHECK(primary_opens.load() == 3);
+    CHECK(secondary_opens.load() == 1);
+    CHECK(runner.activeRelayRole() == RelayRole::Secondary);
+
+    // Navratova sonda na primar s neuspesnym handshakem (wasEstablished = false) se musi okamzite vratit na sekundar.
+    REQUIRE(handler.waitFor("role primary"));
+    REQUIRE(handler.waitForCount("role secondary", 2));
+    CHECK(primary_opens.load() == 4);
+    CHECK(secondary_opens.load() >= 2);
+
+    // Obnovime handshake na primaru -> dalsi sonda se vrati na primar a zustane na nem.
+    primary_handshake_ok.store(true);
+    REQUIRE(handler.waitForCount("role primary", 2));
+    REQUIRE(handler.waitForCount("opened 1 memory", 2));
+    CHECK(runner.activeRelayRole() == RelayRole::Primary);
+
+    runner.requestStop();
+    runner.join();
+    CHECK(handler.waitFor("stopped"));
 }

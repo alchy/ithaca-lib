@@ -34,8 +34,81 @@ uint64_t systemNowMs() noexcept {
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count());
 }
 
+const char* relayRoleName(RelayRole role) noexcept {
+    return role == RelayRole::Secondary ? "secondary" : "primary";
+}
+
+RelayFailover::RelayFailover(RelayEndpoint primary, std::optional<RelayEndpoint> secondary, RelayFailoverPolicy policy)
+    : primary_(std::move(primary)), secondary_(std::move(secondary)), policy_(policy) {}
+
+const RelayEndpoint& RelayFailover::activeEndpoint() const noexcept {
+    if (active_ == RelayRole::Secondary && secondary_.has_value()) return *secondary_;
+    return primary_;
+}
+
+void RelayFailover::onConnectSuccess(uint64_t now_ms) noexcept {
+    if (active_ == RelayRole::Primary) {
+        consecutive_primary_failures_ = 0;
+        secondary_since_ms_ = 0;
+    } else if (secondary_since_ms_ == 0) {
+        secondary_since_ms_ = now_ms;
+    }
+}
+
+void RelayFailover::onConnectFailure(uint64_t now_ms) noexcept {
+    if (!secondary_.has_value()) {
+        ++consecutive_primary_failures_;
+        return;
+    }
+    const int threshold = std::max(1, policy_.failover_after_failures);
+    if (active_ == RelayRole::Primary) {
+        ++consecutive_primary_failures_;
+        if (consecutive_primary_failures_ >= threshold) {
+            active_ = RelayRole::Secondary;
+            secondary_since_ms_ = now_ms;
+        }
+    } else {
+        // Sekundar selhal: zkusit navrat na primarni uzel.
+        active_ = RelayRole::Primary;
+        consecutive_primary_failures_ = 0;
+        secondary_since_ms_ = 0;
+    }
+}
+
+bool RelayFailover::shouldProbePrimary(uint64_t now_ms) const noexcept {
+    if (active_ != RelayRole::Secondary || !secondary_.has_value() || policy_.primary_probe_ms == 0 || secondary_since_ms_ == 0) {
+        return false;
+    }
+    return now_ms >= secondary_since_ms_ && (now_ms - secondary_since_ms_) >= policy_.primary_probe_ms;
+}
+
+uint64_t RelayFailover::nextPrimaryProbeMs() const noexcept {
+    if (active_ != RelayRole::Secondary || !secondary_.has_value() || policy_.primary_probe_ms == 0 || secondary_since_ms_ == 0) {
+        return 0;
+    }
+    return secondary_since_ms_ + policy_.primary_probe_ms;
+}
+
+void RelayFailover::beginPrimaryProbe() noexcept {
+    if (!secondary_.has_value()) return;
+    active_ = RelayRole::Primary;
+    // Pri selhani navratove sondy staci jediny neuspech k okamzitemu navratu na sekundar.
+    consecutive_primary_failures_ = std::max(0, std::max(1, policy_.failover_after_failures) - 1);
+    secondary_since_ms_ = 0;
+}
+
 LinkRunner::LinkRunner(LinkOpener opener, LinkHandler& handler, ReconnectPolicy policy)
     : opener_(std::move(opener)), handler_(handler), policy_(policy) {}
+
+LinkRunner::LinkRunner(LinkOpener primary_opener, LinkOpener secondary_opener, LinkHandler& handler, ReconnectPolicy policy,
+                       RelayFailoverPolicy failover)
+    : opener_(std::move(primary_opener)),
+      secondary_opener_(std::move(secondary_opener)),
+      handler_(handler),
+      policy_(policy),
+      failover_(RelayEndpoint{"primary", std::nullopt},
+                secondary_opener_ ? std::optional<RelayEndpoint>(RelayEndpoint{"secondary", std::nullopt}) : std::nullopt,
+                failover) {}
 
 LinkRunner::~LinkRunner() {
     requestStop();
@@ -121,23 +194,44 @@ bool LinkRunner::waitForRetry(int delay_ms) {
 
 void LinkRunner::run() {
     int failures = 0;   // pokusy v rade od posledniho navazaneho spojeni
+    RelayRole announced_role = RelayRole::Primary;
     while (!stop_requested_.load()) {
         runTasks();
+        const RelayRole role = failover_.activeRole();
+        active_role_.store(role);
+        if (role != announced_role) {
+            announced_role = role;
+            handler_.relayRoleChanged(role);
+        }
         const int attempt = failures + 1;
         reconnect_now_.store(false);
         handler_.linkConnecting(attempt);
-        LinkOpenResult opened = opener_(cancel_.get());
+        LinkOpener& opener = (role == RelayRole::Secondary && secondary_opener_) ? secondary_opener_ : opener_;
+        LinkOpenResult opened = opener(cancel_.get());
         cancel_->reset();
         if (stop_requested_.load()) break;   // linka (je-li) se zavre zanikem
         bool established = false;
         if (opened.link == nullptr) {
             if (reconnect_now_.load()) continue;   // pokus ukoncila zadost o novy pokus
             handler_.linkConnectFailed(attempt, opened.failure, opened.error);
+            failover_.onConnectFailure(systemNowMs());
         } else {
+            probing_primary_ = false;
             serve(*opened.link, attempt);
             opened.link.reset();
             established = handler_.wasEstablished();
+            if (probing_primary_) {
+                probing_primary_ = false;
+                if (!policy_.enabled || stop_requested_.load()) break;
+                failures = 0;
+                continue;   // okamzita navratova sonda na primarni relay
+            }
             if (!handler_.wantsReconnect()) break;
+            if (!established) {
+                failover_.onConnectFailure(systemNowMs());
+            } else if (failover_.shouldProbePrimary(systemNowMs())) {
+                failover_.beginPrimaryProbe();
+            }
         }
         if (!policy_.enabled || stop_requested_.load()) break;
         failures = established ? 1 : failures + 1;
@@ -165,9 +259,19 @@ void LinkRunner::serve(Link& link, int attempt) {
     }
     bool closing = false;
     bool stop_delivered = false;
-    if (!handler_.linkOpened(attempt, link.description(), systemNowMs()).ok()) {
+    bool established_recorded = false;
+    const auto recordEstablished = [&](uint64_t now_ms) {
+        if (!established_recorded && handler_.wasEstablished()) {
+            failover_.onConnectSuccess(now_ms);
+            established_recorded = true;
+        }
+    };
+    const uint64_t opened_ms = systemNowMs();
+    if (!handler_.linkOpened(attempt, link.description(), opened_ms).ok()) {
         link.close(kCloseNormal);
         closing = true;
+    } else {
+        recordEstablished(opened_ms);
     }
     std::vector<std::vector<uint8_t>> output;
     for (;;) {
@@ -176,7 +280,10 @@ void LinkRunner::serve(Link& link, int attempt) {
         if (!closing) {
             uint64_t now = systemNowMs();
             uint64_t wake = handler_.nextWakeMs();
-            if (wake != 0 && wake <= now) handler_.tick(now);
+            if (wake != 0 && wake <= now) {
+                handler_.tick(now);
+                recordEstablished(now);
+            }
             if (stop_requested_.load() && !stop_delivered) {
                 handler_.stopRequested(now);
                 stop_delivered = true;
@@ -187,17 +294,31 @@ void LinkRunner::serve(Link& link, int attempt) {
             if (stop_delivered || handler_.finished()) {
                 link.close(kCloseNormal);
                 closing = true;
+            } else if (failover_.shouldProbePrimary(now)) {
+                failover_.beginPrimaryProbe();
+                probing_primary_ = true;
+                link.close(kCloseNormal);
+                closing = true;
             } else {
                 now = systemNowMs();
                 wake = handler_.nextWakeMs();
                 if (wake != 0) timeout_ms = static_cast<int>(std::clamp<uint64_t>(wake > now ? wake - now : 0, 1, kIdlePollMs));
+                const uint64_t probe_at = failover_.nextPrimaryProbeMs();
+                if (probe_at != 0) {
+                    const int probe_wait = static_cast<int>(std::clamp<uint64_t>(probe_at > now ? probe_at - now : 0, 1, kIdlePollMs));
+                    timeout_ms = std::min(timeout_ms, probe_wait);
+                }
             }
         }
         handler_.outputBacklog(link.pendingBytes());
         link.setReceiving(closing || handler_.acceptsInput());
         LinkEvent event = link.poll(timeout_ms);
         if (event.kind == LinkEvent::Kind::Message) {
-            if (!closing) handler_.linkMessage(event.message, systemNowMs());
+            if (!closing) {
+                const uint64_t msg_ms = systemNowMs();
+                handler_.linkMessage(event.message, msg_ms);
+                recordEstablished(msg_ms);
+            }
         } else if (event.kind == LinkEvent::Kind::Closed) {
             handler_.outputBacklog(0);
             handler_.linkClosed(event.closed, systemNowMs());

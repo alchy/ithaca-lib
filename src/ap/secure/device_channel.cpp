@@ -21,7 +21,7 @@ Result<std::unique_ptr<DeviceChannel>> DeviceChannel::create(const Config& confi
     if (!validProtocolVersions(config.protocol_versions)) {
         return makeError(ErrorCode::InvalidArgument, "ap envelope: protocol_versions do not match the schema");
     }
-    if (config.device_list->listState().version == 0) {
+    if (config.same_account && config.device_list->listState().version == 0) {
         return makeError(ErrorCode::InvalidArgument, "ap envelope: this device holds no device list");
     }
     if (config.application.size() > 0xFFFFu) {
@@ -29,6 +29,7 @@ Result<std::unique_ptr<DeviceChannel>> DeviceChannel::create(const Config& confi
     }
     std::unique_ptr<DeviceChannel> channel(new DeviceChannel());
     channel->role_ = config.role;
+    channel->same_account_ = config.same_account;
     channel->device_keys_ = config.device_keys;
     channel->device_list_ = config.device_list;
     channel->logger_ = config.logger;
@@ -52,8 +53,8 @@ Result<std::unique_ptr<DeviceChannel>> DeviceChannel::create(const Config& confi
 
     const bool initiator = config.role == HandshakeRole::Initiator;
     const std::vector<uint8_t> prologue = initiator
-        ? detail::endToEndPrologue(channel->own_device_id_, channel->peer_device_id_, config.application)
-        : detail::endToEndPrologue(channel->peer_device_id_, channel->own_device_id_, config.application);
+        ? detail::endToEndPrologue(channel->own_device_id_, channel->peer_device_id_, config.application, config.same_account)
+        : detail::endToEndPrologue(channel->peer_device_id_, channel->own_device_id_, config.application, config.same_account);
     NoiseHandshake::Config noise;
     noise.pattern = NoisePattern::NN;
     noise.initiator = initiator;
@@ -141,6 +142,10 @@ Status DeviceChannel::handleAuthFrame(ByteView plaintext) {
         return fail(verdict.value().failure, ErrorCode::VerificationFailed, handshakeFailureName(verdict.value().failure));
     }
     peer_signing_key_ = verdict.value().frame.signing_key;
+    if (!same_account_) {
+        // Meziuctova relace (cizi kontakt / skupina): vlastni seznam zarizeni se nikdy neposila.
+        return completeHandshake();
+    }
 
     own_list_state_ = device_list_->listState();
     const Result<std::vector<uint8_t>> state = encodeListStateFrame(own_list_state_);

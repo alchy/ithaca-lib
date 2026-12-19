@@ -60,7 +60,7 @@ ve stavu `waiting_account_init` od relay). Výsledek, který k příkazu nepatř
 |---|---|
 | `ithaca/ap/control/common.h` | `CloseReason` (včetně `ProtocolViolation`, `TokenInvalid`, `PairTimeout`), `closeReasonName`, `ControlTiming` (ping 25 s, mrtvé spojení 60 s, neregistrované nejvýš 35 min, handshake 30 s – `handshake_timeout_ms`), `WireMessage` |
 | `ithaca/ap/control/messages.h` | typy všech zpráv (`Hello`, `Register`, `DeviceAddPending`, `Connect`, …), `DeviceInfo`, `Pending`, `ProtocolError`, kodéry a dekodéry požadavků, výsledků, chyb a oznámení, jména výčtů |
-| `ithaca/ap/control/control_client.h` | `ControlClient`, `ClientAccount`, události `ClientEvent` |
+| `ithaca/ap/control/control_client.h` | `ControlClient`, `ClientAccount`, `ContactPeer`, události `ClientEvent` |
 | `ithaca/ap/control/control_server.h` | `ControlServer`, příkazy `ServerCommand`, `CommandStatus`, `CommandResult`, `ServerAccount` |
 | `ithaca/ap/control/device_session.h` | `DeviceSession`, `SessionRole`, události `SessionEvent` |
 
@@ -79,8 +79,9 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 | `startRegistration`, `confirmRegistration`, `cancelRegistration` | registrace (R1); po správném kódu automat sám vyrobí uživatelský klíč, první seznam a obalí klíč pro toto zařízení |
 | `startDeviceAdd`, `confirmDeviceAdd`, `confirmPairingCode`, `discardDeviceAdd` | nové zařízení (R2); výsledek přijme až po potvrzení párovacího kódu. `discardDeviceAdd(now_ms)` je přetížení s časem volání (pro časové meze a log); varianta bez času zůstává |
 | `approveDeviceAdd`, `rejectDeviceAdd` | počítač účtu rozhoduje o žádosti; podpis nové verze seznamu a obalení klíče dělá automat |
-| `connect(target, application)` | žádost o spojení; cíl musí být v drženém seznamu a nesmí to být toto zařízení |
-| `sessionConfig(event)`, `openSession(event, now_ms)` | z `ConnectAccepted` nebo `IncomingSessionReceived` dá konfiguraci relace, resp. rovnou `DeviceSession` (role, token, protějšek, účet a držený seznam) |
+| `connect(target, application)` | žádost o spojení; cíl musí být v drženém seznamu (nebo v `contact_peers` pro aplikaci z `contact_applications`) a nesmí to být toto zařízení |
+| `setContactPeers(peers)` | aktualizace seznamu ověřených zařízení cizích kontaktů (`ContactPeer`) pro meziúčtové relace |
+| `sessionConfig(event)`, `openSession(event, now_ms)` | z `ConnectAccepted` nebo `IncomingSessionReceived` dá konfiguraci relace, resp. rovnou `DeviceSession` (role, token, protějšek, účet a držený seznam; u cizího kontaktu nastaví atomicky `same_account = false`, `peer_signing_key` a `peer_account_fp`) |
 | `acceptPeerDeviceList(list, now_ms)` | novější seznam, který relace dostala od protějšku (`SessionDeviceListChanged`); projde pravidly přijetí jako každý jiný a ohlásí se `DeviceListChanged` |
 | `sendHello` | nové `hello` na stejném spojení (po dokončeném přidání) |
 | `takeEvents()` | co se stalo a co má vrstva nad automatem uložit |
@@ -123,7 +124,7 @@ kap. 5–7). Bez I/O: vrstva nad ní otevře WebSocket nohy a přelévá bajty.
 
 | Volání | Význam |
 |---|---|
-| `create(config, now_ms)` | role (`Caller` / `Target`), `session_id`, `session_token`, `peer_device_id`, `application` (svázané do prologu ap obalu), `leg_node`, klíče zařízení, účet a podepsaný seznam (relace si z něj založí **vlastního** držitele seznamu), nebo ukazatel na cizího `DeviceListKeeper`; `handshake_timeout_ms` (výchozí 30 s). Obvykle přes `ControlClient::openSession` (která předá `application` z `ConnectAccepted` / `IncomingSessionReceived`) |
+| `create(config, now_ms)` | role (`Caller` / `Target`), `session_id`, `session_token`, `peer_device_id`, `application` (svázané do prologu ap obalu), `leg_node`, klíče zařízení, účet a podepsaný seznam (relace si z něj založí **vlastního** držitele seznamu), nebo ukazatel na cizího `DeviceListKeeper`; pro meziúčtovou relaci `same_account = false` + `peer_signing_key` + `peer_account_fp`; `handshake_timeout_ms` (výchozí 30 s). Obvykle přes `ControlClient::openSession` (která předá `application` z `ConnectAccepted` / `IncomingSessionReceived`) |
 | `takeOutput()` | **první volání vrátí přesně 32 B tokenu** (první binární zpráva WebSocketu nohy), další už proud (hranice nenesou význam) |
 | `takeOutput(max_bytes)` | totéž po kusech nejvýš `max_bytes` (0 = bez meze); token jde vždy celý a sám. **Kdo vede nohu sám, volá s `kMaxLegMessageSize` (65 536)** – viz níže |
 | `receive(bytes, now_ms)` | bajty z nohy; po konci relace se zahazují bez chyby |
@@ -132,7 +133,7 @@ kap. 5–7). Bez I/O: vrstva nad ní otevře WebSocket nohy a přelévá bajty.
 | `send(bytes)` / `takeReceived()` | data aplikace; `send` až ve stavu `Open`, dělení do rámců po 65 519 B a výměnu klíče po 65 536 rámcích dělá relace |
 | `close()` | řádný konec: zavírací rámec (kap. 5.5), pak už jen `takeOutput()` a zavřít transport |
 | `takeEvents()` | `SessionOpened{peer_device_id}` – protějšek je ověřený člen seznamu; `SessionFailed{failure, transport_reason}` – obal se neotevřel (`handshake_failure` z katalogu); `SessionClosed{reason, clean}` – konec otevřené relace, `clean = false` je utnutí nebo chyba; `SessionDeviceListChanged{signed_device_list, version}` – protějšek doručil novější seznam |
-| `state()`, `role()`, `peerDeviceId()`, `deviceList()`, `bytesSent()`, `bytesReceived()`, … | co relace ví |
+| `state()`, `role()`, `peerDeviceId()`, `hasDeviceList()`, `deviceListPtr()`, `deviceList()`, `bytesSent()`, `bytesReceived()`, … | co relace ví (`deviceList()` vyžaduje `hasDeviceList() == true`; u meziúčtové relace bez vlastního seznamu může být `deviceListPtr() == nullptr`) |
 
 **Zprávy nohy nejvýš 64 KiB.** Relay zavře nohu, která pošle zprávu WebSocketu delší než
 64 KiB, kódem 1009 ([ap-protocol.md](../protocols/ap-protocol.md), kap. 7). Výstup relace

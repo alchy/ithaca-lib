@@ -50,7 +50,7 @@ a s transportem je spojuje komponenta [`ap_connection`](ap_connection.md).
 | `transport/http_client.h` | `httpGet` – jedno GET přes TLS s mezí času a velikosti těla |
 | `transport/transport_options.h` | `TransportOptions` – důvěra TLS, meze, keepalive |
 | `transport/relay_address.h` | `RelayAddress::parse`, `hostHeader`, `display`, cesty `kControlPath`, `kCompatPath`, `legPath` |
-| `transport/link_runner.h` | `LinkRunner`, `LinkHandler`, `ReconnectPolicy`, `systemNowMs` |
+| `transport/link_runner.h` | `LinkRunner`, `LinkHandler`, `ReconnectPolicy`, `RelayRole`, `RelayEndpoint`, `RelayFailoverPolicy`, `RelayFailover`, `systemNowMs` |
 | `transport/websocket_codec.h` | čisté funkce bez I/O: žádost o přechod (odmítá řídicí znaky v `user_agent`), kontrola odpovědi, hlavička HTTP, kodér a parser rámců (limit `WebSocketParser::kMaxFragments = 256` fragmentů na zprávu) |
 | `transport/udp_link.h` | `UdpLink`, `UdpLinkOptions` – přímá linka UDP/KCP s 8 B sekvenčním číslem zahrnutým do HMAC (`[HMAC 16 B][seq 8 B][typ 1 B][data]`), 64paketovým anti-replay oknem, kontrolou `from == peer_` po nominaci, filtrací nebezpečných kandidátů (`allow_loopback = false`) a nulováním klíčů přes `crypto::secureZero` |
 
@@ -139,13 +139,23 @@ rozhraním `LinkHandler` (všechny metody běží na vlákně spojení):
 | `finished`, `stopRequested`, `linkClosed`, `runnerStopped` | konec |
 | `wasEstablished`, `wantsReconnect`, `retryScheduled` | opakování pokusů |
 | `acceptsInput`, `outputBacklog` | zpětný tlak oběma směry |
+| `relayRoleChanged` | změna aktivního relay uzlu (`RelayRole::Primary` / `Secondary`) při failoveru |
 
 Z jiných vláken: `post(úloha)` (úloha se provede na vlákně spojení), `wake()`, `requestStop()`,
-`reconnectNow()`, `join()`.
+`reconnectNow()`, `join()`, `activeRelayRole()`.
 
 **Opakování** (`ReconnectPolicy`): prodleva 1, 2, 4 … nejvýš 30 s s náhodnou odchylkou ±20 %;
 po navázaném spojení (`wasEstablished`) začíná řada znovu od 1 s. `reconnectNow()` čekání
 přeskočí (změna sítě). Výchozí je bez opakování; zapíná ho řídicí spojení.
+
+**Active-Passive failover** (`RelayEndpoint`, `RelayFailoverPolicy`, `RelayFailover`, dvouotvírákový
+konstruktor `LinkRunner(primary_opener, secondary_opener, handler, policy, failover)`): volitelný
+sekundární relay s vlastním připnutým klíčem služby (`service_key` se nikdy nesdílí mezi servery).
+Primární relay má vždy prioritu; za úspěšné spojení se považuje až stav `wasEstablished() == true`
+(selhání Noise/`hello` se počítá jako výpadek). Po `failover_after_failures` (výchozí 3) po sobě
+jdoucích selháních primáru přepne `LinkRunner` na sekundární uzel (`LinkHandler::relayRoleChanged`)
+a každých `primary_probe_ms` (výchozí 300 000 ms) provede návratovou sondu na primární uzel, aby
+nevznikl split-brain.
 
 ## Chyby
 
@@ -186,7 +196,7 @@ Běžná aplikace `Link` přímo nepoužívá – bere [`ControlConnection`](ap_
 |---|---|
 | `test_ap_transport_websocket_codec` | klíč a `Accept` podle RFC 6455, žádost a kontrola odpovědi, hlavička HTTP, maskování a délky rámců, fragmenty, řídicí rámce, porušení protokolu |
 | `test_ap_transport_relay_address` | tvary adresy relay, uzel nohy jen `a-z0-9`, jména výčtů proti katalogu logu |
-| `test_ap_transport_link_runner` | trubka v paměti; smyčka vlákna: zprávy, úlohy z jiného vlákna, časovač, zastavení, opakování s rostoucí prodlevou a nový začátek, `reconnectNow` |
+| `test_ap_transport_link_runner` | trubka v paměti; smyčka vlákna: zprávy, úlohy z jiného vlákna, časovač, zastavení, opakování s rostoucí prodlevou a nový začátek, `reconnectNow`, Active-Passive failover primár → sekundár s vlastním klíčem → návrat na primár |
 | `test_ap_network_websocket_link` | **skutečné TLS a WebSocket na `127.0.0.1`**: echo přes TLS 1.3 i 1.2, 1 MiB, fragmenty s pingem, ping/pong, keepalive, kódy zavření, porušení protokolu serverem, utnuté spojení, **certifikát** (jiné jméno, prošlý, cizí autorita, úložiště systému testovací autoritu nezná, vadný kořen), odmítnutý port, mlčící server (mez), přerušení otevírání, jiná odpověď než `101`, HTTP GET (délka, chunked, do konce, meze), `compat` |
 
 Protistrana síťových testů je `tests/ap/transport/tls_test_server.py` (jen standardní

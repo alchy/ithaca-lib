@@ -49,7 +49,10 @@ const char* controlConnectionEventName(const ControlConnectionEvent& event) noex
                       event);
 }
 
-ControlConnection::ControlConnection(Config config) : config_(std::move(config)) { account_ = config_.client.account; }
+ControlConnection::ControlConnection(Config config) : config_(std::move(config)) {
+    account_ = config_.client.account;
+    contact_peers_ = config_.client.contact_peers;
+}
 
 Result<std::unique_ptr<ControlConnection>> ControlConnection::open(Config config) {
     // Konfiguraci automatu overi zkusebni zalozeni - chyba se ma vratit hned, ne az z vlakna.
@@ -63,6 +66,32 @@ Result<std::unique_ptr<ControlConnection>> ControlConnection::open(Config config
         if (config.relay.host.empty()) return makeError(ErrorCode::InvalidArgument, "relay address is empty");
         config.opener = transport::webSocketOpener(config.relay, std::string(transport::kControlPath), config.transport);
     }
+    if (config.secondary_relay.has_value() || config.secondary_opener) {
+        if (!config.secondary_service_key.has_value()) {
+            return makeError(ErrorCode::InvalidArgument, "secondary relay requires its own pinned service key");
+        }
+        if (*config.secondary_service_key == crypto::X25519PublicKey{}) {
+            return makeError(ErrorCode::InvalidArgument, "secondary relay service key must not be all zeros");
+        }
+        if (*config.secondary_service_key == config.client.service_key) {
+            return makeError(ErrorCode::VerificationFailed, "secondary relay must not share the primary service key");
+        }
+        // Zkusebni zalozeni automatu i se sekundarnim klicem.
+        const Result<std::unique_ptr<control::ControlClient>> secondary_probe = [&] {
+            control::ControlClient::Config quiet = config.client;
+            quiet.service_key = *config.secondary_service_key;
+            quiet.logger = nullptr;
+            return control::ControlClient::create(quiet, transport::systemNowMs());
+        }();
+        if (!secondary_probe.ok()) return secondary_probe.error();
+        if (!config.secondary_opener) {
+            if (config.secondary_relay->host.empty()) {
+                return makeError(ErrorCode::InvalidArgument, "secondary relay address is empty");
+            }
+            config.secondary_opener =
+                transport::webSocketOpener(*config.secondary_relay, std::string(transport::kControlPath), config.transport);
+        }
+    }
     std::unique_ptr<ControlConnection> connection(new ControlConnection(std::move(config)));
     if (connection->account_.has_value()) {
         connection->state_.user_id = connection->account_->user_id;
@@ -70,7 +99,13 @@ Result<std::unique_ptr<ControlConnection>> ControlConnection::open(Config config
     }
     connection->state_.device_id = probe.value()->deviceId();
     transport::LinkHandler& handler = *connection;   // soukroma dedicnost: prevod jen uvnitr tridy
-    connection->runner_ = std::make_unique<transport::LinkRunner>(connection->config_.opener, handler, connection->config_.reconnect);
+    if (connection->config_.secondary_opener) {
+        connection->runner_ = std::make_unique<transport::LinkRunner>(
+            connection->config_.opener, connection->config_.secondary_opener, handler, connection->config_.reconnect,
+            connection->config_.failover);
+    } else {
+        connection->runner_ = std::make_unique<transport::LinkRunner>(connection->config_.opener, handler, connection->config_.reconnect);
+    }
     const Status started = connection->runner_->start();
     if (!started.ok()) return started;
     return connection;
@@ -128,6 +163,7 @@ void ControlConnection::publish(LinkPhase phase) {
 void ControlConnection::refreshStateLocked() {
     state_.attempt = attempt_;
     state_.close_reason = last_close_reason_;
+    state_.active_relay = active_role_;
     if (client_ != nullptr) {
         state_.client = client_->state();
         state_.registered = client_->isRegistered();
@@ -181,6 +217,19 @@ void ControlConnection::collect() {
 
 // ---- transport::LinkHandler (vlakno spojeni) ---------------------------------------------------------
 
+const transport::RelayAddress& ControlConnection::activeRelay() const noexcept {
+    if (active_role_ == transport::RelayRole::Secondary && config_.secondary_relay.has_value()) {
+        return *config_.secondary_relay;
+    }
+    return config_.relay;
+}
+
+void ControlConnection::relayRoleChanged(transport::RelayRole role) {
+    active_role_ = role;
+    std::lock_guard<std::mutex> lock(mutex_);
+    state_.active_relay = role;
+}
+
 void ControlConnection::linkConnecting(int attempt) {
     if (!thread_announced_) {
         thread_announced_ = true;
@@ -188,13 +237,13 @@ void ControlConnection::linkConnecting(int attempt) {
     }
     attempt_ = attempt;
     established_ = false;
-    logEvent(EventId::ControlConnecting, {Field::text(config_.relay.display()), Field::integer(static_cast<uint64_t>(attempt))});
+    logEvent(EventId::ControlConnecting, {Field::text(activeRelay().display()), Field::integer(static_cast<uint64_t>(attempt))});
     publish(LinkPhase::Connecting);
     push(LinkConnecting{attempt});
 }
 
 void ControlConnection::linkConnectFailed(int attempt, transport::ConnectFailure failure, const Error& error) {
-    logEvent(EventId::ControlConnectFailed, {Field::text(config_.relay.display()), Field::integer(static_cast<uint64_t>(attempt)),
+    logEvent(EventId::ControlConnectFailed, {Field::text(activeRelay().display()), Field::integer(static_cast<uint64_t>(attempt)),
                                              Field::text(transport::connectFailureName(failure))});
     push(LinkConnectFailed{attempt, failure, errorText(error)});
 }
@@ -203,9 +252,21 @@ Status ControlConnection::linkOpened(int attempt, const std::string& description
     // Popis linky nese pouzitou proxy ("via proxy host:port, TLSv1.3").
     std::string proxy = "none";
     if (description.rfind("via proxy ", 0) == 0) proxy = description.substr(10, description.find(',') == std::string::npos ? std::string::npos : description.find(',') - 10);
-    logEvent(EventId::ControlConnected, {Field::text(config_.relay.display()), Field::integer(static_cast<uint64_t>(attempt)), Field::text(proxy)});
+    logEvent(EventId::ControlConnected, {Field::text(activeRelay().display()), Field::integer(static_cast<uint64_t>(attempt)), Field::text(proxy)});
     control::ControlClient::Config client = config_.client;
+    if (active_role_ == transport::RelayRole::Secondary) {
+        if (!config_.secondary_service_key.has_value()) {
+            last_close_reason_ = control::CloseReason::Local;
+            push(LinkOpened{attempt, description});
+            return makeError(ErrorCode::VerificationFailed, "secondary relay has no pinned service key");
+        }
+        client.service_key = *config_.secondary_service_key;
+    }
     client.account = account_;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        client.contact_peers = contact_peers_;
+    }
     Result<std::unique_ptr<control::ControlClient>> created = control::ControlClient::create(client, now_ms);
     if (!created.ok()) {
         // Ucet z minuleho spojeni automat neprijal - bez neho by zarizeni vypadalo neregistrovane;
@@ -273,7 +334,7 @@ void ControlConnection::linkClosed(const transport::LinkClosed& closed, uint64_t
     // HandshakeFailed nema v katalogu hodnotu close_reason - do logu jde duvod konce linky.
     const char* name = control::closeReasonName(reason);
     if (name[0] == '\0') name = control::closeReasonName(reasonOf(closed.cause));
-    logEvent(EventId::ControlDisconnected, {Field::text(config_.relay.display()), Field::text(name)});
+    logEvent(EventId::ControlDisconnected, {Field::text(activeRelay().display()), Field::text(name)});
     publish(LinkPhase::Waiting);
     push(LinkDisconnected{closed.cause, closed.code, reason, closed.detail});
 }
@@ -350,6 +411,24 @@ Status ControlConnection::rejectDeviceAdd(const control::Id16& pairing_id) {
 Status ControlConnection::connect(const control::DeviceId& target_device_id, std::string_view application) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.connect(target_device_id, application, now); });
 }
+void ControlConnection::setContactPeers(std::vector<control::ContactPeer> peers) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        contact_peers_ = std::move(peers);
+    }
+    if (runner_ != nullptr) {
+        // Na vlaknu runneru cteme vzdy aktualni stav pod mutexem (ochrana proti soubeznemu prohozeni poradi).
+        (void)runner_->post([this] {
+            if (client_ == nullptr) return;
+            std::vector<control::ContactPeer> snapshot;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                snapshot = contact_peers_;
+            }
+            client_->setContactPeers(std::move(snapshot));
+        });
+    }
+}
 Status ControlConnection::sendHello() {
     return call([&](control::ControlClient& client, uint64_t now) { return client.sendHello(now); });
 }
@@ -375,13 +454,14 @@ Result<SessionConnection::Config> ControlConnection::sessionConfigFrom(const Eve
         Result<control::DeviceSession::Config> made = client.sessionConfig(event);
         if (!made.ok()) return made.error();
         session.session = made.take();
+        // Aktivni relay cte atomicky vlakno spojeni spolu s konfiguraci relace (zadny data race na active_role_).
+        session.relay = activeRelay();
         return okStatus();
     });
     if (!prepared.ok()) return prepared;
     // Uzel nohy prisel od relay: overit driv, nez se z nej slozi adresa.
     const Result<std::string> path = transport::legPath(session.session.leg_node);
     if (!path.ok()) return path.error();
-    session.relay = config_.relay;
     session.transport = config_.transport;
     session.transport.ping_interval_ms = 0;   // noha si nastavi vlastni keepalive
     session.thread_hook = config_.thread_hook;

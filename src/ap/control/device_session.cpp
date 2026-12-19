@@ -12,6 +12,29 @@
 
 namespace ithaca::ap::control {
 
+namespace {
+
+// Minimalni port pro meziuctovou relaci (same_account = false): overi jen konkretni
+// (device_id, signing_public_key) z registru kontaktu a nikdy neposila vlastni seznam.
+class ContactPeerPort final : public secure::DeviceListPort {
+public:
+    ContactPeerPort(DeviceId peer_device_id, crypto::P256PublicKey peer_signing_key)
+        : peer_device_id_(peer_device_id), peer_signing_key_(peer_signing_key) {}
+
+    secure::ListState    listState() const override { return secure::ListState{}; }
+    std::vector<uint8_t> signedDeviceList() const override { return {}; }
+    bool                 acceptPeerList(ByteView) override { return false; }
+    bool                 isMember(const DeviceId& device_id, const crypto::P256PublicKey& signing_key) const override {
+        return device_id == peer_device_id_ && signing_key == peer_signing_key_;
+    }
+
+private:
+    DeviceId              peer_device_id_{};
+    crypto::P256PublicKey peer_signing_key_{};
+};
+
+}  // namespace
+
 using events::EventId;
 using events::Field;
 
@@ -36,7 +59,7 @@ Result<std::unique_ptr<DeviceSession>> DeviceSession::create(const Config& confi
 
     if (config.device_list != nullptr) {
         session->keeper_ = config.device_list;
-    } else {
+    } else if (!config.signed_device_list.empty() || config.same_account) {
         // Seznam z konfigurace je driv prijaty seznam tohoto zarizeni: znovu projde pravidly, bez logu.
         session->own_keeper_ = std::make_unique<identity::DeviceListKeeper>(config.account, nullptr);
         const Result<identity::ListVerdict> verdict =
@@ -48,7 +71,16 @@ Result<std::unique_ptr<DeviceSession>> DeviceSession::create(const Config& confi
         session->own_keeper_->setLogger(config.logger);
         session->keeper_ = session->own_keeper_.get();
     }
-    session->keeper_changes_ = session->keeper_->changeCount();
+    if (session->keeper_ != nullptr) session->keeper_changes_ = session->keeper_->changeCount();
+
+    secure::DeviceListPort* channel_port = session->keeper_;
+    if (!config.same_account) {
+        if (!config.peer_signing_key.has_value()) {
+            return makeError(ErrorCode::InvalidArgument, "session: peer_signing_key is required when same_account is false");
+        }
+        session->peer_port_ = std::make_unique<ContactPeerPort>(config.peer_device_id, *config.peer_signing_key);
+        channel_port = session->peer_port_.get();
+    }
 
     secure::DeviceChannel::Config channel;
     channel.role = config.role == SessionRole::Caller ? secure::HandshakeRole::Initiator : secure::HandshakeRole::Responder;
@@ -56,11 +88,12 @@ Result<std::unique_ptr<DeviceSession>> DeviceSession::create(const Config& confi
     channel.session_id = config.session_id;
     channel.application = config.application;
     channel.device_keys = config.device_keys;
-    channel.device_list = session->keeper_;
+    channel.device_list = channel_port;
     channel.random = config.random;
     channel.logger = config.logger;
     channel.protocol_versions = config.protocol_versions;
     channel.handshake_timeout_ms = config.handshake_timeout_ms;
+    channel.same_account = config.same_account;
     Result<std::unique_ptr<secure::DeviceChannel>> created = secure::DeviceChannel::create(channel, now_ms);
     if (!created.ok()) return created.error();
     session->channel_ = created.take();
@@ -97,7 +130,7 @@ void DeviceSession::finishOpen(CloseReason reason, bool clean) {
 // Po kazdem kroku obalu: vystup, prijaty seznam, prechody stavu (v poradi, v jakem nastaly).
 void DeviceSession::afterChannel() {
     collect();
-    if (keeper_->changeCount() != keeper_changes_) {
+    if (keeper_ != nullptr && keeper_->changeCount() != keeper_changes_) {
         // Protejsek dorucil novejsi seznam; plati, i kdyz relace hned potom selze (napr. peer_unknown).
         keeper_changes_ = keeper_->changeCount();
         emit(SessionDeviceListChanged{keeper_->signedList(), keeper_->list().version});

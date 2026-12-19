@@ -104,7 +104,9 @@ for (;;) {
 
 - **Konfigurace:** `relay`, `client` (stejná jako `ControlClient::Config`; čas dodává
   spojení), `transport` (důvěra TLS, meze), `reconnect`, volitelně `opener` / `leg_opener`
-  (jiné otevření linky – testy s trubkou v paměti, později proxy) a `thread_hook`.
+  (jiné otevření linky – testy s trubkou v paměti, později proxy), `thread_hook` a volitelný
+  Active-Passive sekundární relay (`secondary_relay`, povinně vlastní nenulový `secondary_service_key`
+  odlišný od primárního klíče, volitelný `secondary_opener` a `failover`).
 - **Události** (`ControlConnectionEvent`) v pořadí vzniku: `LinkConnecting{attempt}` →
   `LinkOpened{attempt, description}` → události automatu (`HelloCompleted` …) →
   `LinkDisconnected{cause, code, reason, detail}` → `RetryScheduled{attempt, delay_ms}` → …;
@@ -113,11 +115,12 @@ for (;;) {
 - **Operace** jsou stejné jako u `ControlClient`, jen bez času: `startRegistration`,
   `confirmRegistration`, `cancelRegistration`, `startDeviceAdd`, `confirmDeviceAdd`,
   `confirmPairingCode`, `discardDeviceAdd`, `approveDeviceAdd`, `rejectDeviceAdd`, `connect`,
-  `sendHello`, `acceptPeerDeviceList`. Když linka právě není otevřená, selžou hned chybou `Io`
-  – **neukládají se do fronty na později** (uživatel by se dočkal akce, na kterou už zapomněl).
+  `setContactPeers`, `sendHello`, `acceptPeerDeviceList`. Když linka právě není otevřená, selžou hned chybou `Io`
+  – **neukládají se do fronty na později** (uživatel by se dočkal akce, na kterou už zapomněl;
+  výjimkou je `setContactPeers`, které uloží stav i pro další spojení).
 - **`state()`** – snímek: fáze linky (`Connecting`, `Open`, `Waiting`, `Stopped`), číslo pokusu,
   stav automatu, důvod posledního konce, zda je zařízení registrované, `device_id`, `user_id`,
-  verze a bajty seznamu zařízení.
+  verze a bajty seznamu zařízení, a aktivní uzel `active_relay` (`Primary` / `Secondary`).
 - **`openSession(událost)`** – z `ConnectAccepted` (volající) nebo `IncomingSessionReceived`
   (cíl) založí `SessionConnection`; `sessionConfig(událost)` vrátí jen její konfiguraci (pro
   úpravu mezí před otevřením). Uzel nohy od relay se ověřuje (`a-z0-9`, nejvýš 16 znaků) dřív,

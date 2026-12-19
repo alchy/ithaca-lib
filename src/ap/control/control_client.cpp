@@ -576,12 +576,17 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         const char* refusal = nullptr;
         if (session->from_device_id == deviceId()) {
             refusal = "self";
-        } else if (findDevice(keeper_->list(), session->from_device_id) == nullptr) {
-            refusal = "unknown_device";
-        } else if (config_.device_info.role == DeviceRole::Client &&
-                   std::find(config_.client_role_applications.begin(), config_.client_role_applications.end(), session->application) ==
-                       config_.client_role_applications.end()) {
-            refusal = "role_client";   // klient prijima jen aplikace, ktere mu dovolila aplikace (Config::client_role_applications)
+        } else {
+            const bool own_device = findDevice(keeper_->list(), session->from_device_id) != nullptr;
+            const bool allowed_contact =
+                !own_device && findContactPeer(session->from_device_id) != nullptr && isContactApplication(session->application);
+            if (!own_device && !allowed_contact) {
+                refusal = "unknown_device";
+            } else if (config_.device_info.role == DeviceRole::Client &&
+                       std::find(config_.client_role_applications.begin(), config_.client_role_applications.end(),
+                                 session->application) == config_.client_role_applications.end()) {
+                refusal = "role_client";   // klient prijima jen aplikace, ktere mu dovolila aplikace (Config::client_role_applications)
+            }
         }
         if (refusal != nullptr) {
             log(EventId::IncomingSessionRefused,
@@ -652,6 +657,15 @@ Result<DeviceSession::Config> ControlClient::makeSessionConfig(SessionRole role,
     session.random = config_.random;
     session.logger = config_.logger;
     session.handshake_timeout_ms = config_.timing.handshake_timeout_ms;
+    if (findDevice(keeper_->list(), peer_device_id) == nullptr) {
+        const ContactPeer* contact = findContactPeer(peer_device_id);
+        if (contact == nullptr || !isContactApplication(application)) {
+            return wrongState("peer is not in the device list or contacts");
+        }
+        session.same_account = false;
+        session.peer_signing_key = contact->signing_public_key;
+        session.peer_account_fp = contact->user_fp;
+    }
     return session;
 }
 
@@ -1057,12 +1071,29 @@ Status ControlClient::rejectDeviceAdd(const Id16& pairing_id, uint64_t now_ms) {
 
 // ---- Spojeni ---------------------------------------------------------------------------------------
 
+void ControlClient::setContactPeers(std::vector<ContactPeer> peers) { config_.contact_peers = std::move(peers); }
+
+const ContactPeer* ControlClient::findContactPeer(const DeviceId& device_id) const noexcept {
+    for (const ContactPeer& peer : config_.contact_peers) {
+        if (peer.device_id == device_id) return &peer;
+    }
+    return nullptr;
+}
+
+bool ControlClient::isContactApplication(std::string_view application) const noexcept {
+    return std::find(config_.contact_applications.begin(), config_.contact_applications.end(), application) !=
+           config_.contact_applications.end();
+}
+
 Status ControlClient::connect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms) {
     const Status ready = requireReady(true);
     if (!ready.ok()) return ready;
     if (!validApplication(application)) return wrongState("application name is outside the schema");
     if (target_device_id == deviceId()) return wrongState("target is this device");
-    if (findDevice(keeper_->list(), target_device_id) == nullptr) return wrongState("target is not in the device list");
+    const bool own_device = findDevice(keeper_->list(), target_device_id) != nullptr;
+    if (!own_device && (findContactPeer(target_device_id) == nullptr || !isContactApplication(application))) {
+        return wrongState("target is not in the device list");
+    }
     Connect message;
     message.target_device_id = target_device_id;
     message.application = std::string(application);

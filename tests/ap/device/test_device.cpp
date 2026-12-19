@@ -141,3 +141,56 @@ TEST_CASE("device: jmena udalosti a rozpracovanych operaci") {
     CHECK(std::string(device::pendingOperationName(device::PendingOperation::None)) == "none");
     CHECK(std::string(device::pendingOperationName(device::PendingOperation::DeviceAddWaitingApproval)) == "device_add_waiting_approval");
 }
+
+TEST_CASE("device: registr kontaktu a volitelny sekundarni relay") {
+    test_support::TempDir dir("ap-device-contacts-failover");
+    device::Device::Options options;
+    options.directory = dir.str();
+    options.contact_applications = {"chat"};
+    crypto::X25519PublicKey sec_key{};
+    sec_key.fill(0x55);
+    options.secondary_relay = transport::RelayEndpoint{"secondary.example.org", sec_key};
+    options.failover.failover_after_failures = 3;
+    options.failover.primary_probe_ms = 300000;
+
+    auto opened = device::Device::open(std::move(options));
+    REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+    std::unique_ptr<device::Device> dev = opened.take();
+
+    CHECK(dev->status().active_relay == transport::RelayRole::Primary);
+    REQUIRE(dev->secondaryRelay().has_value());
+    CHECK(dev->secondaryRelay()->host == "secondary.example.org");
+    REQUIRE(dev->secondaryRelay()->service_key.has_value());
+    CHECK(*dev->secondaryRelay()->service_key == sec_key);
+
+    device::ContactPeer peer;
+    peer.device_id.fill(0x12);
+    peer.signing_public_key.fill(0x34);
+    peer.user_fp.fill(0x56);
+    dev->setContactPeers({peer});
+    const std::vector<device::ContactPeer> stored = dev->contactPeers();
+    REQUIRE(stored.size() == 1);
+    CHECK(stored[0].device_id == peer.device_id);
+    CHECK(stored[0].signing_public_key == peer.signing_public_key);
+    CHECK(stored[0].user_fp == peer.user_fp);
+
+    CHECK(dev->setSecondaryRelay(std::nullopt).ok());
+    CHECK_FALSE(dev->secondaryRelay().has_value());
+
+    // Sekundarni relay bez pripnuteho klice nebo s nulovym klicem se musi odmitnout (zadne TOFU).
+    CHECK(dev->setSecondaryRelay(transport::RelayEndpoint{"secondary.example.org", std::nullopt}).code ==
+          ErrorCode::InvalidArgument);
+    CHECK(dev->setSecondaryRelay(transport::RelayEndpoint{"secondary.example.org", crypto::X25519PublicKey{}}).code ==
+          ErrorCode::InvalidArgument);
+    CHECK_FALSE(dev->secondaryRelay().has_value());
+
+    // Device::open() rovnez odmitne sekundarni relay bez pripnuteho klice nebo s nulovym klicem.
+    test_support::TempDir dir2("ap-device-bad-secondary");
+    device::Device::Options bad_opts;
+    bad_opts.directory = dir2.str();
+    bad_opts.secondary_relay = transport::RelayEndpoint{"secondary.example.org", std::nullopt};
+    CHECK(device::Device::open(bad_opts).error().code == ErrorCode::InvalidArgument);
+
+    bad_opts.secondary_relay = transport::RelayEndpoint{"secondary.example.org", crypto::X25519PublicKey{}};
+    CHECK(device::Device::open(bad_opts).error().code == ErrorCode::InvalidArgument);
+}
