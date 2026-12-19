@@ -97,6 +97,8 @@ public:
     // Chyba: InvalidArgument (relace neni otevrena), Io (relace skoncila).
     Status send(control::ByteView data);
     State state() const;
+    // Pocet bajtu cekajicich na odeslani v podkladove lince (pro anti-HoL watermark).
+    size_t sendBacklogBytes() const noexcept { return backlog_bytes_.load(std::memory_order_relaxed); }
     // Radne zavreni (zaviraci ramec obalu, zavreni nohy, konec vlakna). Opakovane volani nic nedela.
     void close();
 
@@ -138,7 +140,7 @@ private:
     std::vector<SessionConnectionEvent>     events_;
     std::vector<uint8_t>                    data_;
     State                                   state_;
-    size_t                                  backlog_bytes_ = 0;   // ceka v lince na odeslani
+    std::atomic<size_t>                     backlog_bytes_{0};    // ceka v lince na odeslani
     bool                                    input_paused_ = false;
     std::unique_ptr<transport::LinkRunner>  runner_;        // posledni clen: zanika prvni
 };

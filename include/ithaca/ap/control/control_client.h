@@ -175,12 +175,58 @@ struct IncomingSessionReceived {
 struct ConnectionClosed {
     CloseReason reason = CloseReason::None;
 };
+// Pozvanky kontaktu a odebrani hrany kontaktu.
+struct InviteCreated {
+    InviteHandle handle{};
+    uint32_t     expires_in = 0;
+};
+struct InviteCancelCompleted {
+    InviteHandle handle{};
+};
+struct InviteFetched {
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;
+    uint32_t             expires_in = 0;
+};
+struct InviteAccepted {
+    InviteHandle handle{};
+    uint32_t     expires_in = 0;
+};
+struct InviteCompleted {
+    InviteHandle handle{};
+};
+struct InviteRejected {
+    InviteHandle handle{};
+};
+struct InviteStatusReceived {
+    InviteHandle  handle{};
+    InviteOutcome outcome = InviteOutcome::Pending;
+    uint32_t      expires_in = 0;
+};
+struct InviteRequestReceived {
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;
+    uint32_t             expires_in = 0;
+};
+struct InviteResultReceived {
+    InviteHandle  handle{};
+    InviteOutcome outcome = InviteOutcome::Done;
+};
+struct InviteCancelledReceived {
+    InviteHandle handle{};
+};
+struct ContactRemoved {
+    std::string peer_user_id;
+};
 
 using ClientEvent = std::variant<HelloCompleted, OperationFailed, RegistrationCreated, RegistrationEmailConfirmed,
                                  RegistrationExpired, RegistrationCancelled, RegistrationCompleted, DeviceAddCreated,
                                  DeviceAddCodeReady, DeviceAddCompleted, DeviceAddEnded, DeviceAddRequested,
                                  DeviceAddDecided, DeviceAddResolvedElsewhere, DeviceListChanged, DevicesStatusReceived,
-                                 ConnectAccepted, IncomingSessionReceived, ConnectionClosed>;
+                                 ConnectAccepted, IncomingSessionReceived, ConnectionClosed,
+                                 InviteCreated, InviteCancelCompleted, InviteFetched, InviteAccepted, InviteCompleted,
+                                 InviteRejected, InviteStatusReceived, InviteRequestReceived, InviteResultReceived,
+                                 InviteCancelledReceived, ContactRemoved>;
 // Jmeno udalosti ("hello_completed", "operation_failed", ...). Vlakno: libovolne, RT-SAFE.
 const char* clientEventName(const ClientEvent& event) noexcept;
 
@@ -213,6 +259,9 @@ public:
         std::vector<std::string>     contact_applications;
         // Registr overenych zarizeni cizich kontaktu.
         std::vector<ContactPeer>     contact_peers;
+        // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?
+        // Vychozi false (jen Computer); realmy, ktere to vyzaduji, nastavi true.
+        bool                         allow_phone_user_key = false;
     };
 
     enum class State : uint8_t {
@@ -298,6 +347,17 @@ public:
     // Chyba: InvalidArgument (cil neni v seznamu, je to toto zarizeni, spatne jmeno aplikace).
     // Odpovedi relay `invalid` / `not_allowed` prichazeji jako OperationFailed (kryji testy knihovny).
     Status connect(const DeviceId& target_device_id, std::string_view application, uint64_t now_ms);
+
+    // ---- Pozvanky kontaktu a sprava hran (registrovane zarizeni ve stavu Ready) ----
+    // Velikost boxu musi byt 1..kInviteBoxMaxBytes (16 KiB).
+    Status createInvite(const InviteHandle& handle, ByteView box, uint64_t now_ms);
+    Status cancelInvite(const InviteHandle& handle, uint64_t now_ms);
+    Status fetchInvite(const InviteHandle& handle, uint64_t now_ms);
+    Status acceptInvite(const InviteHandle& handle, ByteView box, uint64_t now_ms);
+    Status completeInvite(const InviteHandle& handle, uint64_t now_ms);
+    Status rejectInvite(const InviteHandle& handle, uint64_t now_ms);
+    Status queryInviteStatus(const InviteHandle& handle, uint64_t now_ms);
+    Status removeContact(std::string_view peer_user_id, uint64_t now_ms);
 
     // ---- Relace mezi zarizenimi (datova noha; device_session.h) ----
     // Konfigurace relace z vysledku `connect` (volajici) nebo z oznameni `incoming_session` (cil):

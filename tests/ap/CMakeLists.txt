@@ -60,7 +60,7 @@ if(ITHACA_LIB_WITH_AP)
         set_tests_properties(${_name} PROPERTIES TIMEOUT 60)
     endfunction()
     _ap_network_test(websocket_link ithaca::ap_connection ithaca::ap_transport ithaca::net ithaca::crypto)
-    _ap_network_test(connections ithaca::ap_connection ithaca::ap_control ithaca::ap_transport ithaca::net ${_ap_all})
+    _ap_network_test(connections ithaca::ap_device ithaca::ap_connection ithaca::ap_control ithaca::ap_transport ithaca::net ${_ap_all})
 
     # Prekladane priklady ze stranek docs/api/ap_*.md.
     ithaca_add_test(test_ap_codec_example "${CMAKE_CURRENT_SOURCE_DIR}/codec/example_ap_codec.cpp" ithaca::ap_codec)

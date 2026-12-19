@@ -78,6 +78,13 @@ class DeviceKeys(_Handle):
         check(lib.ap_device_keys_from_serialized(*data(serialized), out))
         return cls(out[0])
 
+    @classmethod
+    def from_callbacks(cls, callbacks) -> "DeviceKeys":
+        """Vnejsi / hardwarove klice zarizeni pres C vtable ap_device_keys_callbacks."""
+        out = ffi.new("ap_device_keys**")
+        check(lib.ap_device_keys_from_callbacks(callbacks, out))
+        return cls(out[0])
+
     def serialize_for_tests(self) -> bytes:
         """Soukrome klice v bajtech - jen pro testy a vektory."""
         return call_bytes(lib.ap_device_keys_serialize_for_tests, self.pointer)

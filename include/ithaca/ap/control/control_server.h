@@ -39,11 +39,13 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -52,8 +54,10 @@ namespace ithaca::ap::control {
 // ---- Prikazy pro relay ------------------------------------------------------------------------------
 
 // `hello`: co relay o zarizeni vi. Vysledek: Ok (+ account, pending) · RealmUnknown · Unavailable.
+// `hint_user_id` je neovereny user_id z `hello.device_list` (prazdne bez seznamu) pro atomickou migraci A -> B.
 struct LookupDevice {
     std::string realm;
+    std::string hint_user_id;
 };
 // Zarizeni poslalo novejsi platny seznam: ulozit, je-li drzeny seznam stale ten s `held_list_hash`.
 // Vysledek: Ok · StaleList (relay uz drzi jiny - nic se nemeni) · Unavailable.
@@ -157,10 +161,55 @@ struct RefreshPresence {};
 struct CloseTransport {
     CloseReason reason = CloseReason::None;
 };
+// Pozvanky kontaktu a odebrani hrany kontaktu (registrovane zarizeni).
+struct InviteCreateCmd {
+    std::string          realm;
+    std::string          user_id;
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;
+};
+struct InviteCancelCmd {
+    std::string  realm;
+    std::string  user_id;
+    InviteHandle handle{};
+};
+struct InviteFetchCmd {
+    std::string  realm;
+    std::string  user_id;
+    InviteHandle handle{};
+};
+struct InviteAcceptCmd {
+    std::string          realm;
+    std::string          user_id;
+    InviteHandle         handle{};
+    std::vector<uint8_t> box;
+};
+struct InviteDoneCmd {
+    std::string  realm;
+    std::string  user_id;
+    InviteHandle handle{};
+};
+struct InviteRejectCmd {
+    std::string  realm;
+    std::string  user_id;
+    InviteHandle handle{};
+};
+struct InviteStatusCmd {
+    std::string  realm;
+    std::string  user_id;
+    InviteHandle handle{};
+};
+struct ContactRemoveCmd {
+    std::string realm;
+    std::string user_id;
+    std::string peer_user_id;
+};
 
 using CommandBody = std::variant<LookupDevice, StoreDeviceList, SessionReady, StartRegistration, VerifyRegistrationCode,
                                  CreateAccount, CancelRegistration, StartDeviceAdd, VerifyDeviceAddCode, ApproveDeviceAdd,
-                                 RejectDeviceAdd, OpenSession, RefreshPresence, CloseTransport>;
+                                 RejectDeviceAdd, OpenSession, RefreshPresence, CloseTransport,
+                                 InviteCreateCmd, InviteCancelCmd, InviteFetchCmd, InviteAcceptCmd, InviteDoneCmd,
+                                 InviteRejectCmd, InviteStatusCmd, ContactRemoveCmd>;
 
 struct ServerCommand {
     uint64_t    id = 0;                  // cislo prikazu na tomto spojeni (od 1)
@@ -175,6 +224,7 @@ const char* commandName(const CommandBody& body) noexcept;
 enum class CommandStatus : uint8_t {
     Ok, Invalid, NotAllowed, Expired, BadCode, Throttled, RealmUnknown, RealmFull, RealmLocked, PeerOffline,
     AlreadyResolved, StaleList, EmailFailed, Unavailable,
+    InviteInvalid, InviteExpired, ContactLimit,
 };
 // "ok", "invalid", ... Vlakno: libovolne, RT-SAFE.
 const char* commandStatusName(CommandStatus status) noexcept;
@@ -203,6 +253,11 @@ struct CommandResult {
     bool          account_reset = false;
     SessionToken  session_token{};
     std::string   leg_node;
+    // Pole pro vysledky prikazu invite_*.
+    InviteHandle         invite_handle{};
+    std::vector<uint8_t> invite_box;
+    uint32_t             expires_in = 0;
+    InviteOutcome        invite_outcome = InviteOutcome::Pending;
 };
 
 // ---- Automat ---------------------------------------------------------------------------------------
@@ -218,6 +273,12 @@ public:
         std::vector<uint16_t> protocol_versions = {kControlProtocolVersion};   // verze ridicich zprav
         ControlTiming         timing;
         bool                  record_messages = false;  // zaznam otevrenych zprav (testy)
+        // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?
+        bool                  allow_phone_user_key = false;
+        // Volitelne vyhledani uctu podle user_id pri atomicke migraci zarizeni A -> B v completeLookup,
+        // kdyz relay nenasel nove device_id, ale `hello` nese podepsany `device_list` (verze N+1).
+        std::function<std::optional<ServerAccount>(std::string_view realm, std::string_view user_id)>
+                              lookup_account_by_user_id;
     };
 
     // Chyba: InvalidArgument (klic sluzby, verze, node nebo adresa), Internal.

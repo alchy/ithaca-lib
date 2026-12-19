@@ -214,6 +214,7 @@ Result<std::unique_ptr<Profile>> Profile::open(const Options& options) {
     std::unique_ptr<Profile> profile(new Profile());
     profile->default_realm_ = options.default_realm.empty() ? std::string(kDefaultRealm) : options.default_realm;
     profile->external_keys_ = options.device_keys;
+    profile->external_key_store_name_ = options.external_key_store_name;
     if (!options.create) {
         // Bez zakladani: soubor stavu uz musi existovat (appDirs nize by slozku vytvoril).
         std::string directory = options.directory;

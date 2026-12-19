@@ -126,6 +126,15 @@ public:
     // zarizeni si spojeni pamatuje i pro dalsi `hello` po vypadku.
     Status revokeDevice(const control::DeviceId& device_id);
     Status renameDevice(const control::DeviceId& device_id, std::string_view name);
+    // Pozvanky kontaktu a odebrani hrany kontaktu.
+    Status createInvite(const control::InviteHandle& handle, control::ByteView box);
+    Status cancelInvite(const control::InviteHandle& handle);
+    Status fetchInvite(const control::InviteHandle& handle);
+    Status acceptInvite(const control::InviteHandle& handle, control::ByteView box);
+    Status completeInvite(const control::InviteHandle& handle);
+    Status rejectInvite(const control::InviteHandle& handle);
+    Status queryInviteStatus(const control::InviteHandle& handle);
+    Status removeContact(std::string_view peer_user_id);
 
     // Relace nad datovou nohou z udalosti ConnectAccepted (volajici) / IncomingSessionReceived
     // (cil): slozi adresu nohy z adresy relay a uzlu a otevre ji vlastnim vlaknem. Relace je pak

@@ -94,6 +94,17 @@ Status validateSecondaryRelay(const transport::RelayEndpoint& endpoint,
     return okStatus();
 }
 
+Status validatePrimaryPin(const crypto::X25519PublicKey& pin,
+                          const std::optional<transport::RelayEndpoint>& secondary) {
+    if (pin == crypto::X25519PublicKey{}) {
+        return makeError(ErrorCode::InvalidArgument, "primary_service_key_pin must not be all zeros");
+    }
+    if (secondary.has_value() && secondary->service_key.has_value() && *secondary->service_key == pin) {
+        return makeError(ErrorCode::VerificationFailed, "primary_service_key_pin must not match secondary relay key");
+    }
+    return okStatus();
+}
+
 }  // namespace
 
 const char* eventName(const Event& event) noexcept {
@@ -115,6 +126,17 @@ const char* eventName(const Event& event) noexcept {
                           [](const IncomingSession&) { return "incoming_session"; },
                           [](const OperationFailed&) { return "operation_failed"; },
                           [](const StorageFailed&) { return "storage_failed"; },
+                          [](const InviteCreated&) { return "invite_created"; },
+                          [](const InviteCancelCompleted&) { return "invite_cancel_completed"; },
+                          [](const InviteFetched&) { return "invite_fetched"; },
+                          [](const InviteAccepted&) { return "invite_accepted"; },
+                          [](const InviteCompleted&) { return "invite_completed"; },
+                          [](const InviteRejected&) { return "invite_rejected"; },
+                          [](const InviteStatusReceived&) { return "invite_status_received"; },
+                          [](const InviteRequestReceived&) { return "invite_request_received"; },
+                          [](const InviteResultReceived&) { return "invite_result_received"; },
+                          [](const InviteCancelledReceived&) { return "invite_cancelled_received"; },
+                          [](const ContactRemoved&) { return "contact_removed"; },
                       },
                       event);
 }
@@ -193,6 +215,8 @@ public:
     std::vector<ContactPeer>                                   contact_peers;
     // Volitelny sekundarni relay pro Active-Passive failover.
     std::optional<transport::RelayEndpoint>                    secondary_relay;
+    // Volitelny Zero-TOFU pin verejneho klice primarniho relay.
+    std::optional<crypto::X25519PublicKey>                     primary_service_key_pin;
 
     // -- pomocnici, volaji se se zamcenym mutexem --
     bool isOwnDevice(const control::DeviceId& device_id) const {
@@ -544,6 +568,17 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                     push(AccountLost{});
                 }
             },
+            [&](const control::InviteCreated& ev) { push(ev); },
+            [&](const control::InviteCancelCompleted& ev) { push(ev); },
+            [&](const control::InviteFetched& ev) { push(ev); },
+            [&](const control::InviteAccepted& ev) { push(ev); },
+            [&](const control::InviteCompleted& ev) { push(ev); },
+            [&](const control::InviteRejected& ev) { push(ev); },
+            [&](const control::InviteStatusReceived& ev) { push(ev); },
+            [&](const control::InviteRequestReceived& ev) { push(ev); },
+            [&](const control::InviteResultReceived& ev) { push(ev); },
+            [&](const control::InviteCancelledReceived& ev) { push(ev); },
+            [&](const control::ContactRemoved& ev) { push(ev); },
         },
         event);
 }
@@ -644,6 +679,10 @@ log::Logger* Device::logger() const noexcept { return core_->options.logger; }
 
 connection::SessionConnection::State Session::state() const { return connection_->state(); }
 
+size_t Session::sendBacklogBytes() const noexcept {
+    return connection_ ? connection_->sendBacklogBytes() : 0;
+}
+
 std::string Session::path() const { return path_ ? path_->get() : std::string("relay"); }
 std::string Session::pathReason() const { return path_ ? path_->reason() : std::string(); }
 std::string Session::pathDetail() const { return path_ ? path_->detail() : std::string(); }
@@ -660,17 +699,25 @@ Result<std::unique_ptr<Device>> Device::open(Options options) {
     profile_options.create = options.create;
     profile_options.default_realm = options.default_realm;
     profile_options.device_keys = options.device_keys;
+    profile_options.external_key_store_name = options.external_key_store_name;
     Result<std::unique_ptr<profile::Profile>> opened = profile::Profile::open(profile_options);
     if (!opened.ok()) return opened.error();
+    if (options.primary_service_key_pin.has_value()) {
+        const Status valid = validatePrimaryPin(*options.primary_service_key_pin, options.secondary_relay);
+        if (!valid.ok()) return valid;
+    }
     if (options.secondary_relay.has_value()) {
         const std::optional<profile::ServicePin> pin = opened.value()->servicePin();
         const std::optional<crypto::X25519PublicKey> primary_key =
-            pin.has_value() ? std::optional<crypto::X25519PublicKey>(pin->service_key) : std::nullopt;
+            options.primary_service_key_pin.has_value()
+                ? options.primary_service_key_pin
+                : (pin.has_value() ? std::optional<crypto::X25519PublicKey>(pin->service_key) : std::nullopt);
         const Status valid = validateSecondaryRelay(*options.secondary_relay, primary_key);
         if (!valid.ok()) return valid;
     }
     auto core = std::make_shared<DeviceCore>();
     core->secondary_relay = options.secondary_relay;
+    core->primary_service_key_pin = options.primary_service_key_pin;
     core->options = std::move(options);
     core->proxy_password_for = opened.value()->settings().proxy;
     core->profile = opened.take();
@@ -748,7 +795,9 @@ Status Device::setSecondaryRelay(std::optional<transport::RelayEndpoint> endpoin
     if (endpoint.has_value()) {
         const std::optional<profile::ServicePin> pin = core_->profile->servicePin();
         const std::optional<crypto::X25519PublicKey> primary_key =
-            pin.has_value() ? std::optional<crypto::X25519PublicKey>(pin->service_key) : std::nullopt;
+            core_->primary_service_key_pin.has_value()
+                ? core_->primary_service_key_pin
+                : (pin.has_value() ? std::optional<crypto::X25519PublicKey>(pin->service_key) : std::nullopt);
         const Status valid = validateSecondaryRelay(*endpoint, primary_key);
         if (!valid.ok()) return valid;
     }
@@ -759,6 +808,21 @@ Status Device::setSecondaryRelay(std::optional<transport::RelayEndpoint> endpoin
 std::optional<transport::RelayEndpoint> Device::secondaryRelay() const {
     const std::lock_guard<std::mutex> lock(core_->mutex);
     return core_->secondary_relay;
+}
+
+Status Device::setPrimaryServiceKeyPin(std::optional<crypto::X25519PublicKey> pin) {
+    const std::lock_guard<std::mutex> lock(core_->mutex);
+    if (pin.has_value()) {
+        const Status valid = validatePrimaryPin(*pin, core_->secondary_relay);
+        if (!valid.ok()) return valid;
+    }
+    core_->primary_service_key_pin = std::move(pin);
+    return okStatus();
+}
+
+std::optional<crypto::X25519PublicKey> Device::primaryServiceKeyPin() const {
+    const std::lock_guard<std::mutex> lock(core_->mutex);
+    return core_->primary_service_key_pin;
 }
 
 Status Device::setSetting(std::string_view key, std::string_view value) {
@@ -830,6 +894,15 @@ Status Device::connect() {
                                                      ") requires client version " + compat.value().minimum_client_version +
                                                      " or newer, this is " + profile::libraryVersion());
     }
+    std::optional<crypto::X25519PublicKey> primary_pin;
+    {
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        primary_pin = core.primary_service_key_pin;
+    }
+    if (primary_pin.has_value() && compat.value().service_key != *primary_pin) {
+        return makeError(ErrorCode::VerificationFailed,
+                         "relay " + relay.value().display() + " service key does not match primary_service_key_pin");
+    }
     const Status pinned = core.profile->pinServiceKey(relay.value(), compat.value().service_key);
     if (!pinned.ok()) return pinned;
 
@@ -844,6 +917,7 @@ Status Device::connect() {
     config.client.client_role_applications = core.options.client_role_applications;
     if (!config.client.client_role_applications.empty()) config.client.client_role_applications.emplace_back(kDirectApplication);
     config.client.contact_applications = core.options.contact_applications;
+    config.client.allow_phone_user_key = core.options.allow_phone_user_key;
     std::optional<transport::RelayEndpoint> secondary;
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
@@ -1044,6 +1118,31 @@ Status Device::resetAccount() {
     }
     core.statuses.clear();
     return core.profile->clearAccount();
+}
+
+Status Device::createInvite(const control::InviteHandle& handle, control::ByteView box) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.createInvite(handle, box); });
+}
+Status Device::cancelInvite(const control::InviteHandle& handle) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.cancelInvite(handle); });
+}
+Status Device::fetchInvite(const control::InviteHandle& handle) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.fetchInvite(handle); });
+}
+Status Device::acceptInvite(const control::InviteHandle& handle, control::ByteView box) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.acceptInvite(handle, box); });
+}
+Status Device::completeInvite(const control::InviteHandle& handle) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.completeInvite(handle); });
+}
+Status Device::rejectInvite(const control::InviteHandle& handle) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.rejectInvite(handle); });
+}
+Status Device::queryInviteStatus(const control::InviteHandle& handle) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.queryInviteStatus(handle); });
+}
+Status Device::removeContact(std::string_view peer_user_id) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.removeContact(peer_user_id); });
 }
 
 Status Device::forgetServiceKey() {

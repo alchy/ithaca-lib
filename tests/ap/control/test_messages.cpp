@@ -194,4 +194,110 @@ TEST_CASE("ap_control messages: names of enumerations") {
     CHECK(protocolErrorFromName("peer_offline") == ProtocolError::PeerOffline);
     CHECK(std::string(byeReasonName(ByeReason::Revoked)) == "revoked");
     CHECK(std::string(pendingStateName(PendingState::WaitingAccountInit)) == "waiting_account_init");
+    CHECK(std::string(messageTypeName(MessageType::InviteCreate)) == "invite_create");
+    CHECK(std::string(messageTypeName(MessageType::ContactRemove)) == "contact_remove");
+    CHECK(std::string(messageTypeName(MessageType::InviteRequest)) == "invite_request");
+    CHECK(std::string(messageTypeName(MessageType::InviteResult)) == "invite_result");
+    CHECK(std::string(messageTypeName(MessageType::InviteCancelled)) == "invite_cancelled");
+    CHECK(isRequestType(MessageType::InviteCreate));
+    CHECK(isRequestType(MessageType::ContactRemove));
+    CHECK_FALSE(isRequestType(MessageType::InviteRequest));
+    CHECK(protocolErrorFromName("invite_invalid") == ProtocolError::InviteInvalid);
+    CHECK(protocolErrorFromName("invite_expired") == ProtocolError::InviteExpired);
+    CHECK(protocolErrorFromName("contact_limit") == ProtocolError::ContactLimit);
+    CHECK(inviteOutcomeFromName("pending") == InviteOutcome::Pending);
+    CHECK(inviteOutcomeFromName("done") == InviteOutcome::Done);
+}
+
+TEST_CASE("ap_control messages: invite_* and contact_remove roundtrip and 16 KiB box limit") {
+    const InviteHandle handle = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
+    const std::vector<uint8_t> small_box = {0xAA, 0xBB, 0xCC, 0xDD};
+    const std::vector<uint8_t> max_box(kInviteBoxMaxBytes, 0x42);
+    const std::vector<uint8_t> oversized_box(kInviteBoxMaxBytes + 1, 0x42);
+    const std::string peer_user = "u_0123456789abcdef0123456789abcdef";
+
+    auto roundtripRequest = [](const Request& req) {
+        const Result<std::vector<uint8_t>> encoded = encodeRequest(req);
+        REQUIRE_MESSAGE(encoded.ok(), errorText(encoded.error()));
+        const DecodedMessage decoded = decodeMessage(encoded.value());
+        REQUIRE(decoded.failure == DecodeFailure::None);
+        REQUIRE(decoded.kind == MessageKind::Request);
+        CHECK(decoded.request == req);
+    };
+    auto roundtripResult = [](MessageType req_type, const ResultBody& body) {
+        const Result<std::vector<uint8_t>> encoded = encodeResult(7, body);
+        REQUIRE_MESSAGE(encoded.ok(), errorText(encoded.error()));
+        const DecodedMessage decoded = decodeMessage(encoded.value());
+        REQUIRE(decoded.failure == DecodeFailure::None);
+        REQUIRE(decoded.kind == MessageKind::Response);
+        REQUIRE_FALSE(decoded.response.is_error);
+        const Result<ResultBody> parsed = decodeResult(req_type, decoded.response.result);
+        REQUIRE_MESSAGE(parsed.ok(), errorText(parsed.error()));
+        CHECK(parsed.value() == body);
+    };
+    auto roundtripNotification = [](const Notification& notif) {
+        const Result<std::vector<uint8_t>> encoded = encodeNotification(notif);
+        REQUIRE_MESSAGE(encoded.ok(), errorText(encoded.error()));
+        const DecodedMessage decoded = decodeMessage(encoded.value());
+        REQUIRE(decoded.failure == DecodeFailure::None);
+        REQUIRE(decoded.kind == MessageKind::Notification);
+        CHECK(decoded.notification == notif);
+    };
+
+    SUBCASE("all 8 requests and their results roundtrip") {
+        roundtripRequest(Request{1, InviteCreate{handle, small_box}});
+        roundtripRequest(Request{2, InviteCreate{handle, max_box}});
+        roundtripRequest(Request{3, InviteCancel{handle}});
+        roundtripRequest(Request{4, InviteFetch{handle}});
+        roundtripRequest(Request{5, InviteAccept{handle, small_box}});
+        roundtripRequest(Request{6, InviteAccept{handle, max_box}});
+        roundtripRequest(Request{7, InviteDone{handle}});
+        roundtripRequest(Request{8, InviteReject{handle}});
+        roundtripRequest(Request{9, InviteStatus{handle}});
+        roundtripRequest(Request{10, ContactRemove{peer_user}});
+
+        roundtripResult(MessageType::InviteCreate, InviteCreateResult{handle, 300});
+        roundtripResult(MessageType::InviteCancel, EmptyResult{});
+        roundtripResult(MessageType::InviteFetch, InviteFetchResult{max_box, 299});
+        roundtripResult(MessageType::InviteAccept, InviteAcceptResult{300});
+        roundtripResult(MessageType::InviteDone, EmptyResult{});
+        roundtripResult(MessageType::InviteReject, EmptyResult{});
+        roundtripResult(MessageType::InviteStatus, InviteStatusResult{InviteOutcome::Pending, 120});
+        roundtripResult(MessageType::InviteStatus, InviteStatusResult{InviteOutcome::Done, 0});
+        roundtripResult(MessageType::InviteStatus, InviteStatusResult{InviteOutcome::Rejected, 0});
+        roundtripResult(MessageType::InviteStatus, InviteStatusResult{InviteOutcome::Expired, 0});
+        roundtripResult(MessageType::ContactRemove, EmptyResult{});
+    }
+
+    SUBCASE("all 3 notifications roundtrip") {
+        roundtripNotification(InviteRequest{handle, max_box, 300});
+        roundtripNotification(InviteResult{handle, InviteOutcome::Done});
+        roundtripNotification(InviteResult{handle, InviteOutcome::Rejected});
+        roundtripNotification(InviteResult{handle, InviteOutcome::Expired});
+        roundtripNotification(InviteCancelled{handle});
+    }
+
+    SUBCASE("box size bounds (0 and > 16384 B) and schema violations are rejected") {
+        CHECK_FALSE(encodeRequest(Request{1, InviteCreate{handle, {}}}).ok());
+        CHECK_FALSE(encodeRequest(Request{1, InviteCreate{handle, oversized_box}}).ok());
+        CHECK_FALSE(encodeRequest(Request{1, InviteAccept{handle, {}}}).ok());
+        CHECK_FALSE(encodeRequest(Request{1, InviteAccept{handle, oversized_box}}).ok());
+        CHECK_FALSE(encodeRequest(Request{1, ContactRemove{"not_a_user"}}).ok());
+
+        CHECK_FALSE(encodeResult(1, InviteFetchResult{{}, 300}).ok());
+        CHECK_FALSE(encodeResult(1, InviteFetchResult{oversized_box, 300}).ok());
+        CHECK_FALSE(encodeResult(1, InviteCreateResult{handle, 0}).ok());
+        CHECK_FALSE(encodeResult(1, InviteStatusResult{InviteOutcome::Pending, 0}).ok());
+        CHECK_FALSE(encodeNotification(InviteRequest{handle, oversized_box, 300}).ok());
+        CHECK_FALSE(encodeNotification(InviteResult{handle, InviteOutcome::Pending}).ok());
+
+        // Overeni prisneho dekodovani z raw CBOR s boxem > 16384 B.
+        ap::codec::CborValue raw = ap::codec::CborValue::map();
+        raw.set("type", ap::codec::CborValue::text("invite_create"));
+        raw.set("request_id", ap::codec::CborValue::unsignedInteger(1));
+        raw.set("handle", ap::codec::CborValue::bytes(handle));
+        raw.set("box", ap::codec::CborValue::bytes(oversized_box));
+        const DecodedMessage decoded = decodeMessage(ap::codec::encodeCbor(raw));
+        CHECK(decoded.failure == DecodeFailure::Invalid);
+    }
 }

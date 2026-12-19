@@ -149,10 +149,25 @@ struct StorageFailed {
     std::string detail;   // anglicky pro log
 };
 
+// Udalosti pozvanek kontaktu a spravy hran (stejne struktury jako v control::).
+using InviteCreated = control::InviteCreated;
+using InviteCancelCompleted = control::InviteCancelCompleted;
+using InviteFetched = control::InviteFetched;
+using InviteAccepted = control::InviteAccepted;
+using InviteCompleted = control::InviteCompleted;
+using InviteRejected = control::InviteRejected;
+using InviteStatusReceived = control::InviteStatusReceived;
+using InviteRequestReceived = control::InviteRequestReceived;
+using InviteResultReceived = control::InviteResultReceived;
+using InviteCancelledReceived = control::InviteCancelledReceived;
+using ContactRemoved = control::ContactRemoved;
+
 using Event = std::variant<ConnectionChanged, Connected, AccountLost, RegistrationStarted, RegistrationEmailConfirmed,
                            RegistrationCompleted, RegistrationEnded, DeviceAddStarted, PairingCodeReady, DeviceAddCompleted,
                            DeviceAddEnded, DeviceAddRequested, DeviceAddResolved, DevicesChanged, IncomingSession,
-                           OperationFailed, StorageFailed>;
+                           OperationFailed, StorageFailed, InviteCreated, InviteCancelCompleted, InviteFetched,
+                           InviteAccepted, InviteCompleted, InviteRejected, InviteStatusReceived, InviteRequestReceived,
+                           InviteResultReceived, InviteCancelledReceived, ContactRemoved>;
 // "connection_changed", "connected", "account_lost", "registration_started", ... Vlakno: libovolne, RT-SAFE.
 const char* eventName(const Event& event) noexcept;
 
@@ -289,6 +304,8 @@ public:
     Received receive(int timeout_ms);
     // Stav a pocitadla bajtu.
     connection::SessionConnection::State state() const;
+    // Pocet bajtu cekajicich na odeslani v podkladove lince (pro anti-HoL watermark).
+    size_t   sendBacklogBytes() const noexcept;
     // Cesta dat: "relay" nebo "direct <adresa>:<port>" (plati po otevreni relace).
     std::string path() const;
     // Proc relace nejde primo (jen kdyz path() = "relay" a uz se rozhodlo): kod z vyctu direct_reason
@@ -332,6 +349,8 @@ public:
         // Volitelne vnejsi klice zarizeni (HW uloziste / Secure Enclave / TPM / Keystore).
         // nullptr = vychozi softwarove uloziste v souboru ap.device_keys.
         std::shared_ptr<crypto::DeviceKeys> device_keys;
+        // Volitelne jmeno vnejsiho uloziste klicu (prazdne = "external" pri device_keys != nullptr).
+        std::string external_key_store_name;
         log::Logger* logger = nullptr;         // log udalosti protokolu; nullptr = nelogovat. Musi prezit Device i relace.
         // Bez `logger`: fasada si zalozi vlastni logger a pise do souboru <profil>/ap.log (s rotaci,
         // uroven z nastaveni `log.level`). Tajemstvi se do logu nepisi.
@@ -345,9 +364,14 @@ public:
         // aby relace tech aplikaci mohly jit primo. Relay ma vlastni seznam (konfigurace relay
         // `connect.client_role_applications`, pomocnou "direct" pridava stejne).
         std::vector<std::string>    client_role_applications;
-        // Aplikace povolene pro meziuctove relace s cizimi kontakty (vychozi prazdne = apssh vzdy
-        // odmitne cizi ucty; apchat nastavi napr. {"chat"}).
+        // Aplikace povolene pro meziuctove relace s cizimi kontakty (vychozi prazdne = cizi ucty se
+        // vzdy odmitnou; aplikace vyzadujici meziuctovy chat nastavi napr. {"chat"}).
         std::vector<std::string>    contact_applications;
+        // Zero-TOFU pin verejneho X25519 klice primarniho relay. Je-li nastaven, connect()
+        // okamzite selze s VerificationFailed pri jakemkoli nesouladu (zadny TOFU fallback).
+        std::optional<std::array<uint8_t, 32>> primary_service_key_pin;
+        // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?
+        bool                        allow_phone_user_key = false;
         // Volitelny sekundarni relay pro Active-Passive failover (vlastni pripnuty klic, nikdy nesdileny).
         std::optional<transport::RelayEndpoint> secondary_relay;
         transport::RelayFailoverPolicy          failover;
@@ -369,6 +393,10 @@ public:
     // Vyzaduje vlastni pripnuty nenulovy X25519 service_key (nikdy nesdileny s primarnim relayem).
     Status                                  setSecondaryRelay(std::optional<transport::RelayEndpoint> endpoint);
     std::optional<transport::RelayEndpoint> secondaryRelay() const;
+    // Zero-TOFU pin primarniho relay (od pristiho connect(); nullopt = vypnout).
+    // Pin nesmi byt nulovy ani shodny se sekundarnim relayem.
+    Status                                  setPrimaryServiceKeyPin(std::optional<crypto::X25519PublicKey> pin);
+    std::optional<crypto::X25519PublicKey>  primaryServiceKeyPin() const;
 
     // ---- Stav a nastaveni ----
     DeviceStatus status() const;
@@ -424,6 +452,16 @@ public:
     Status resetAccount();
     // Zapomene pripnuty klic sluzby (profil bez uctu, spojeni nebezi). Chyba: InvalidArgument, Io.
     Status forgetServiceKey();
+
+    // ---- Pozvanky kontaktu a sprava hran ----
+    Status createInvite(const control::InviteHandle& handle, control::ByteView box);
+    Status cancelInvite(const control::InviteHandle& handle);
+    Status fetchInvite(const control::InviteHandle& handle);
+    Status acceptInvite(const control::InviteHandle& handle, control::ByteView box);
+    Status completeInvite(const control::InviteHandle& handle);
+    Status rejectInvite(const control::InviteHandle& handle);
+    Status queryInviteStatus(const control::InviteHandle& handle);
+    Status removeContact(std::string_view peer_user_id);
 
     // ---- Relace ----
     // Spoji se se zarizenim uctu: `connect` na relay, datova noha, ap obal. Ceka nejdele

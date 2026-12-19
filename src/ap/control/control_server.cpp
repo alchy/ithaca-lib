@@ -32,6 +32,7 @@ constexpr uint32_t kEmailRetrySeconds = 60;
 constexpr const char* kStatusNames[] = {
     "ok", "invalid", "not_allowed", "expired", "bad_code", "throttled", "realm_unknown", "realm_full", "realm_locked",
     "peer_offline", "already_resolved", "stale_list", "email_failed", "unavailable",
+    "invite_invalid", "invite_expired", "contact_limit",
 };
 
 Error badCall(const char* what) { return makeError(ErrorCode::InvalidArgument, std::string("control server: ") + what); }
@@ -53,6 +54,9 @@ ProtocolError errorOf(CommandStatus status) noexcept {
         case CommandStatus::PeerOffline:     return ProtocolError::PeerOffline;
         case CommandStatus::AlreadyResolved: return ProtocolError::AlreadyResolved;
         case CommandStatus::StaleList:       return ProtocolError::StaleList;
+        case CommandStatus::InviteInvalid:   return ProtocolError::InviteInvalid;
+        case CommandStatus::InviteExpired:   return ProtocolError::InviteExpired;
+        case CommandStatus::ContactLimit:    return ProtocolError::ContactLimit;
         default:                             return ProtocolError::Unavailable;
     }
 }
@@ -78,6 +82,8 @@ const char* commandName(const CommandBody& body) noexcept {
         "lookup_device", "store_device_list", "session_ready", "start_registration", "verify_registration_code",
         "create_account", "cancel_registration", "start_device_add", "verify_device_add_code", "approve_device_add",
         "reject_device_add", "open_session", "refresh_presence", "close_transport",
+        "invite_create", "invite_cancel", "invite_fetch", "invite_accept", "invite_done", "invite_reject",
+        "invite_status", "contact_remove",
     };
     return kNames[body.index()];
 }
@@ -385,7 +391,11 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
     // Ktera zprava je kdy dovolena (ap-messages.md, kap. 1).
     const bool registered = !user_id_.empty();
     const bool for_registered = type == MessageType::DeviceAddApprove || type == MessageType::DeviceAddReject ||
-                                type == MessageType::Connect;
+                                type == MessageType::Connect || type == MessageType::InviteCreate ||
+                                type == MessageType::InviteCancel || type == MessageType::InviteFetch ||
+                                type == MessageType::InviteAccept || type == MessageType::InviteDone ||
+                                type == MessageType::InviteReject || type == MessageType::InviteStatus ||
+                                type == MessageType::ContactRemove;
     if (type != MessageType::Hello && (!hello_done_ || registered != for_registered)) {
         return replyError(ProtocolError::NotAllowed);
     }
@@ -482,6 +492,23 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
             return replyError(ProtocolError::NotAllowed);
         }
         issue(OpenSession{user_id_, realm_, connect->target_device_id, connect->application}, true);
+    } else if (const auto* inv_create = std::get_if<InviteCreate>(&request.body)) {
+        issue(InviteCreateCmd{realm_, user_id_, inv_create->handle, inv_create->box}, true);
+    } else if (const auto* inv_cancel = std::get_if<InviteCancel>(&request.body)) {
+        issue(InviteCancelCmd{realm_, user_id_, inv_cancel->handle}, true);
+    } else if (const auto* inv_fetch = std::get_if<InviteFetch>(&request.body)) {
+        issue(InviteFetchCmd{realm_, user_id_, inv_fetch->handle}, true);
+    } else if (const auto* inv_accept = std::get_if<InviteAccept>(&request.body)) {
+        issue(InviteAcceptCmd{realm_, user_id_, inv_accept->handle, inv_accept->box}, true);
+    } else if (const auto* inv_done = std::get_if<InviteDone>(&request.body)) {
+        issue(InviteDoneCmd{realm_, user_id_, inv_done->handle}, true);
+    } else if (const auto* inv_reject = std::get_if<InviteReject>(&request.body)) {
+        issue(InviteRejectCmd{realm_, user_id_, inv_reject->handle}, true);
+    } else if (const auto* inv_status = std::get_if<InviteStatus>(&request.body)) {
+        issue(InviteStatusCmd{realm_, user_id_, inv_status->handle}, true);
+    } else if (const auto* contact_rm = std::get_if<ContactRemove>(&request.body)) {
+        if (contact_rm->peer_user_id == user_id_) return replyError(ProtocolError::Invalid);
+        issue(ContactRemoveCmd{realm_, user_id_, contact_rm->peer_user_id}, true);
     } else {
         replyError(ProtocolError::NotAllowed);
     }
@@ -490,7 +517,16 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
 void ControlServer::startHello(const Hello& hello) {
     // Opakovane `hello` smi prijit kdykoli, ale ne s jinym realmem.
     if (hello_done_ && hello.realm != realm_) return replyError(ProtocolError::Invalid);
-    issue(LookupDevice{hello.realm}, true);
+    LookupDevice command;
+    command.realm = hello.realm;
+    if (!hello.device_list.empty()) {
+        HeldList candidate;
+        if (parseHeld(hello.device_list, candidate) && candidate.list.realm == hello.realm &&
+            validUserId(candidate.list.user_id)) {
+            command.hint_user_id = candidate.list.user_id;
+        }
+    }
+    issue(std::move(command), true);
 }
 
 // Spolecne kontroly `device_add_approve` / `device_add_reject`: zadost znama tomuto pocitaci,
@@ -509,7 +545,7 @@ const ControlServer::KnownPairing* ControlServer::decisionPairing(const Id16& pa
         return nullptr;
     }
     const identity::DeviceEntry* own = held_.has_value() ? findDevice(held_->list, deviceId()) : nullptr;
-    if (own == nullptr || own->device_class != DeviceClass::Computer) {
+    if (own == nullptr || (own->device_class != DeviceClass::Computer && !config_.allow_phone_user_key)) {
         auditDeviceAdd(step, "not_allowed", &pairing_id, {}, user_id_);
         replyError(ProtocolError::NotAllowed);
         return nullptr;
@@ -524,8 +560,9 @@ void ControlServer::startApprove(const DeviceAddApprove& approve, uint64_t now_m
         auditDeviceAdd("approve", protocolErrorName(code), &approve.pairing_id, {}, user_id_);
         replyError(code);
     };
-    // Pocitac dostava obaleny uzivatelsky klic, telefon ne.
-    if ((pairing->device_class == DeviceClass::Computer) != !approve.wrapped_user_key.empty()) {
+    // Pocitac (a telefon pri allow_phone_user_key) dostava obaleny uzivatelsky klic.
+    const bool expects_wrapped = pairing->device_class == DeviceClass::Computer || config_.allow_phone_user_key;
+    if (expects_wrapped != !approve.wrapped_user_key.empty()) {
         return refuse(ProtocolError::Invalid);
     }
     identity::Account account;
@@ -599,6 +636,22 @@ Status ControlServer::completeLookup(const CommandResult& result) {
         work.account = result.account;
         work.held_signed = result.account->signed_device_list;
         work.registered = identity::isDeviceInList(held.list, deviceId(), deviceSigningKey());
+    } else if (!hello.device_list.empty() && config_.lookup_account_by_user_id) {
+        // Atomicka migrace zarizeni A -> B: device_id jeste neni v ulozenem seznamu (verze N),
+        // ale hello nese podepsany device_list (verze N+1) s user_id uctu.
+        HeldList candidate;
+        if (parseHeld(hello.device_list, candidate) && candidate.list.realm == hello.realm &&
+            validUserId(candidate.list.user_id)) {
+            if (std::optional<ServerAccount> looked_up = config_.lookup_account_by_user_id(hello.realm, candidate.list.user_id)) {
+                HeldList stored_held;
+                if (looked_up->user_id == candidate.list.user_id && parseHeld(looked_up->signed_device_list, stored_held)) {
+                    held = std::move(stored_held);
+                    work.account = std::move(*looked_up);
+                    work.held_signed = work.account->signed_device_list;
+                    work.registered = identity::isDeviceInList(held.list, deviceId(), deviceSigningKey());
+                }
+            }
+        }
     }
     if (result.pending.has_value()) {
         // Tvar pending overi kodek pri odpovedi; tady jen to, co by rozbilo stav spojeni.
@@ -625,15 +678,19 @@ Status ControlServer::completeLookup(const CommandResult& result) {
 
     active_->hello = std::move(work);
     HelloWork& stored = active_->hello;
-    if (stored.registered && !hello.device_list.empty()) {
+    if (stored.account.has_value() && !hello.device_list.empty()) {
         // Seznam od zarizeni: pravidla prijeti proti drzenemu; prevezme se jen `accepted`.
+        // Pro migraci A -> B (nove device_id mimo drzeny seznam N) musi byt toto zarizeni
+        // zaroven clenem noveho podepsaneho seznamu (verze N+1).
         identity::Account account;
         account.user_public_key = stored.account->user_public_key;
         account.user_id = stored.account->user_id;
         account.realm = hello.realm;
         const Result<identity::ListDecision> decision = identity::acceptDeviceList(hello.device_list, account, held.list_bytes);
         const identity::ListVerdict verdict = decision.ok() ? decision.value().verdict : identity::ListVerdict::Invalid;
-        if (verdict == identity::ListVerdict::Accepted) {
+        const bool allowed_sender =
+            stored.registered || (decision.ok() && identity::isDeviceInList(decision.value().list, deviceId(), deviceSigningKey()));
+        if (verdict == identity::ListVerdict::Accepted && allowed_sender) {
             stored.new_signed = hello.device_list;
             stored.new_version = decision.value().list.version;
             stored.new_hash = decision.value().list_hash;
@@ -965,6 +1022,98 @@ Status ControlServer::completeCommand(const CommandResult& result) {
         audit(EventId::SessionOpen, realm_, user_id_, outcome,
               {emptyId(), Field::bytes(open->target_device_id), Field::text(open->application)});
         replyError(errorOf(status));
+        return okStatus();
+    }
+
+    if (const auto* inv_create = std::get_if<InviteCreateCmd>(&command)) {
+        if (!statusIn(status, {S::Ok, S::NotAllowed, S::InviteInvalid, S::Throttled, S::Unavailable})) {
+            return badCall("status does not belong to invite_create");
+        }
+        if (status == S::Ok) {
+            const InviteCreateResult reply{inv_create->handle, result.expires_in};
+            if (!encodeResult(0, reply).ok()) return badCall("invite_create result is outside the schema");
+            replyResult(reply);
+            return okStatus();
+        }
+        replyError(errorOf(status), status == S::Throttled ? retryOf(result, 1) : (status == S::Unavailable ? retryOf(result, 0) : 0));
+        return okStatus();
+    }
+
+    if (std::holds_alternative<InviteCancelCmd>(command)) {
+        if (!statusIn(status, {S::Ok, S::NotAllowed, S::InviteInvalid, S::Unavailable})) {
+            return badCall("status does not belong to invite_cancel");
+        }
+        if (status == S::Ok) {
+            replyResult(EmptyResult{});
+            return okStatus();
+        }
+        replyError(errorOf(status), status == S::Unavailable ? retryOf(result, 0) : 0);
+        return okStatus();
+    }
+
+    if (std::holds_alternative<InviteFetchCmd>(command)) {
+        if (!statusIn(status, {S::Ok, S::NotAllowed, S::InviteInvalid, S::Throttled, S::Unavailable})) {
+            return badCall("status does not belong to invite_fetch");
+        }
+        if (status == S::Ok) {
+            const InviteFetchResult reply{result.invite_box, result.expires_in};
+            if (!encodeResult(0, reply).ok()) return badCall("invite_fetch result is outside the schema");
+            replyResult(reply);
+            return okStatus();
+        }
+        replyError(errorOf(status), status == S::Throttled ? retryOf(result, 1) : (status == S::Unavailable ? retryOf(result, 0) : 0));
+        return okStatus();
+    }
+
+    if (std::holds_alternative<InviteAcceptCmd>(command)) {
+        if (!statusIn(status, {S::Ok, S::NotAllowed, S::InviteInvalid, S::PeerOffline, S::ContactLimit, S::Throttled, S::Unavailable})) {
+            return badCall("status does not belong to invite_accept");
+        }
+        if (status == S::Ok) {
+            const InviteAcceptResult reply{result.expires_in};
+            if (!encodeResult(0, reply).ok()) return badCall("invite_accept result is outside the schema");
+            replyResult(reply);
+            return okStatus();
+        }
+        replyError(errorOf(status), status == S::Throttled ? retryOf(result, 1) : (status == S::Unavailable ? retryOf(result, 0) : 0));
+        return okStatus();
+    }
+
+    if (std::holds_alternative<InviteDoneCmd>(command) || std::holds_alternative<InviteRejectCmd>(command)) {
+        if (!statusIn(status, {S::Ok, S::NotAllowed, S::InviteInvalid, S::InviteExpired, S::ContactLimit, S::Unavailable})) {
+            return badCall("status does not belong to invite_done/invite_reject");
+        }
+        if (status == S::Ok) {
+            replyResult(EmptyResult{});
+            return okStatus();
+        }
+        replyError(errorOf(status), status == S::Unavailable ? retryOf(result, 0) : 0);
+        return okStatus();
+    }
+
+    if (std::holds_alternative<InviteStatusCmd>(command)) {
+        if (!statusIn(status, {S::Ok, S::NotAllowed, S::InviteInvalid, S::Unavailable})) {
+            return badCall("status does not belong to invite_status");
+        }
+        if (status == S::Ok) {
+            const InviteStatusResult reply{result.invite_outcome, result.expires_in};
+            if (!encodeResult(0, reply).ok()) return badCall("invite_status result is outside the schema");
+            replyResult(reply);
+            return okStatus();
+        }
+        replyError(errorOf(status), status == S::Unavailable ? retryOf(result, 0) : 0);
+        return okStatus();
+    }
+
+    if (std::holds_alternative<ContactRemoveCmd>(command)) {
+        if (!statusIn(status, {S::Ok, S::NotAllowed, S::Invalid, S::Unavailable})) {
+            return badCall("status does not belong to contact_remove");
+        }
+        if (status == S::Ok) {
+            replyResult(EmptyResult{});
+            return okStatus();
+        }
+        replyError(errorOf(status), status == S::Unavailable ? retryOf(result, 0) : 0);
         return okStatus();
     }
     return badCall("command does not await a result");

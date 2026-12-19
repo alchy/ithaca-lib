@@ -105,6 +105,8 @@ public:
         // Volitelne vnejsi klice zarizeni (HW uloziste / Secure Enclave / TPM / Keystore).
         // nullptr = vychozi softwarove uloziste v souboru ap.device_keys.
         std::shared_ptr<crypto::DeviceKeys> device_keys;
+        // Volitelne jmeno vnejsiho uloziste klicu (prazdne = "external" pri device_keys != nullptr).
+        std::string external_key_store_name;
     };
 
     // Otevre profil a zamkne ho; chybejici profil zalozi (nove klice zarizeni, vychozi nastaveni).
@@ -125,8 +127,11 @@ public:
     // Klice zarizeni; ziji s profilem a snesou soubezna volani z vice vlaken.
     crypto::DeviceKeys&      deviceKeys() noexcept { return *keys_; }
     const control::DeviceId& deviceId() const noexcept { return device_id_; }
-    // Kde lezi soukrome klice: "software" (soubor v profilu) nebo "external" (injektovane HW klice).
-    const char*              keyStore() const noexcept { return external_keys_ != nullptr ? "external" : "software"; }
+    // Kde lezi soukrome klice: "software" (soubor v profilu), "external" nebo jmeno vnejsiho uloziste.
+    const char*              keyStore() const noexcept {
+        if (external_keys_ == nullptr) return "software";
+        return external_key_store_name_.empty() ? "external" : external_key_store_name_.c_str();
+    }
     const std::string&       osAccount() const noexcept { return os_account_; }
     // Udaje zarizeni pro `hello` (jmeno, trida a role z nastaveni; ucet a verze OS, verze knihovny).
     control::DeviceInfo      deviceInfo() const;
@@ -182,6 +187,7 @@ private:
     bool                               created_ = false;
     std::unique_ptr<io::FileLock>      lock_;
     std::shared_ptr<crypto::DeviceKeys> external_keys_;
+    std::string                         external_key_store_name_;
     std::unique_ptr<crypto::DeviceKeys> keys_;
     control::DeviceId                  device_id_{};
     std::string                        os_account_;

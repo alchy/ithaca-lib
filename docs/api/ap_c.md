@@ -73,7 +73,7 @@ zanikne.
 | Skupina | Funkce |
 |---|---|
 | obecné | `ap_api_version`, `ap_buffer_free`, `ap_last_error`, `ap_error_name` |
-| klíče zařízení (softwarové) | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_free` |
+| klíče zařízení (SW i HW callbacky) | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_from_callbacks` (vtable `ap_device_keys_callbacks` pro Android Keystore / Secure Enclave / TPM 2.0), `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_free` |
 | klíč služby | `ap_service_key_generate`, `ap_service_public_key` |
 | otisky a seznam | `ap_fingerprint`, `ap_fingerprint_text`, `ap_pairing_code`, `ap_device_list_describe` |
 | log | `ap_event_encode`, `ap_relay_line`, `ap_email_hint`, `ap_event_catalog` |
@@ -88,14 +88,15 @@ zanikne.
 | nad sítí – řídicí spojení | `ap_connection_open`, `ap_connection_free`, `ap_connection_close`, `ap_connection_wait_events`, `ap_connection_take_log`, `ap_connection_state`, `ap_connection_reconnect_now`, `ap_connection_start_registration`, `ap_connection_confirm_registration`, `ap_connection_cancel_registration`, `ap_connection_start_device_add`, `ap_connection_confirm_device_add`, `ap_connection_confirm_pairing_code`, `ap_connection_discard_device_add`, `ap_connection_approve_device_add`, `ap_connection_reject_device_add`, `ap_connection_connect`, `ap_connection_send_hello`, `ap_connection_accept_peer_device_list`, `ap_connection_open_session` |
 | nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait`, `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close` |
 
-| **fasáda – zařízení (1.3.0)** | `ap_device_open`, `ap_device_free`, `ap_device_status`, `ap_device_set_setting`, `ap_device_connect`, `ap_device_wait_connected`, `ap_device_disconnect`, `ap_device_reconnect_now`, `ap_device_wait_events`, `ap_device_register_account`, `ap_device_complete_registration`, `ap_device_cancel_registration`, `ap_device_request_device_add`, `ap_device_confirm_device_add`, `ap_device_confirm_pairing_code`, `ap_device_discard_device_add`, `ap_device_pending_requests`, `ap_device_approve_device_add`, `ap_device_reject_device_add`, `ap_device_devices`, `ap_device_rename`, `ap_device_revoke`, `ap_device_reset_account`, `ap_device_forget_service_key`, `ap_device_connect_to`, `ap_device_accept_incoming`, `ap_device_reject_incoming`, `ap_device_pending_incoming`, `ap_device_sessions` |
+| **fasáda – zařízení (1.3.0)** | `ap_device_open`, `ap_device_open_with_keys` (s HW `ap_device_keys_callbacks`), `ap_device_set_primary_pin` (Zero-TOFU pin primárního relay), `ap_device_free`, `ap_device_status`, `ap_device_set_setting`, `ap_device_connect`, `ap_device_wait_connected`, `ap_device_disconnect`, `ap_device_reconnect_now`, `ap_device_wait_events`, `ap_device_register_account`, `ap_device_complete_registration`, `ap_device_cancel_registration`, `ap_device_request_device_add`, `ap_device_confirm_device_add`, `ap_device_confirm_pairing_code`, `ap_device_discard_device_add`, `ap_device_pending_requests`, `ap_device_approve_device_add`, `ap_device_reject_device_add`, `ap_device_devices`, `ap_device_rename`, `ap_device_revoke`, `ap_device_reset_account`, `ap_device_forget_service_key`, `ap_device_invite_create`, `ap_device_invite_cancel`, `ap_device_invite_fetch`, `ap_device_invite_accept`, `ap_device_invite_done`, `ap_device_invite_reject`, `ap_device_invite_status`, `ap_device_contact_remove`, `ap_device_connect_to`, `ap_device_accept_incoming`, `ap_device_reject_incoming`, `ap_device_pending_incoming`, `ap_device_sessions` |
 | **fasáda – relace (1.3.0)** | `ap_device_session_free`, `ap_device_session_wait_open`, `ap_device_session_send`, `ap_device_session_receive`, `ap_device_session_state`, `ap_device_session_close` |
 
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 
 ### Fasáda
 
-`ap_device_open(options_json)` bere `{"profile", "create", "log", "transport", "reconnect"}`
+`ap_device_open(options_json)` (a `ap_device_open_with_keys(options_json, callbacks)`) bere
+`{"profile", "create", "log", "transport", "reconnect", "default_realm", "client_role_applications", "primary_service_key_pin", "allow_phone_user_key"}`
 (vše volitelné; `profile` = složka, jinak `ITHACA_CONFIG_DIR` / výchozí; `log` = log do
 `<profil>/ap.log`). Stav, zařízení, žádosti a události jsou JSON podle
 [`ap_device`](ap_device.md): události `{"event": "<jméno>", …pole}`; id a kódy jako hex,

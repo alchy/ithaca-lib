@@ -446,6 +446,30 @@ Status ControlConnection::renameDevice(const control::DeviceId& device_id, std::
         return status;
     });
 }
+Status ControlConnection::createInvite(const control::InviteHandle& handle, control::ByteView box) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.createInvite(handle, box, now); });
+}
+Status ControlConnection::cancelInvite(const control::InviteHandle& handle) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.cancelInvite(handle, now); });
+}
+Status ControlConnection::fetchInvite(const control::InviteHandle& handle) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.fetchInvite(handle, now); });
+}
+Status ControlConnection::acceptInvite(const control::InviteHandle& handle, control::ByteView box) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.acceptInvite(handle, box, now); });
+}
+Status ControlConnection::completeInvite(const control::InviteHandle& handle) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.completeInvite(handle, now); });
+}
+Status ControlConnection::rejectInvite(const control::InviteHandle& handle) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.rejectInvite(handle, now); });
+}
+Status ControlConnection::queryInviteStatus(const control::InviteHandle& handle) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.queryInviteStatus(handle, now); });
+}
+Status ControlConnection::removeContact(std::string_view peer_user_id) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.removeContact(peer_user_id, now); });
+}
 
 template <typename Event>
 Result<SessionConnection::Config> ControlConnection::sessionConfigFrom(const Event& event) {

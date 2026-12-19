@@ -72,6 +72,10 @@ Status giveJson(ap_buffer* out, const Json& value);
 void   resetBuffer(ap_buffer* out) noexcept;
 Result<crypto::ByteView> viewOf(const uint8_t* data, size_t size);
 
+// Vytvori C++ adapter crypto::DeviceKeys nad C callback vtable; pri uspechu vyplni out_key_store_name.
+Result<std::shared_ptr<crypto::DeviceKeys>> makeCallbackDeviceKeys(const ap_device_keys_callbacks* callbacks,
+                                                                   std::string& out_key_store_name);
+
 // Konfigurace automatu zarizeni z JSON (klice jako u ap_client_create); `random` dostane frontu
 // nahody, je-li v konfiguraci. Logger = coreLogger(). reader.finish() vola volajici.
 Status readClientConfig(ObjectReader& reader, const ap_device_keys* keys, control::ControlClient::Config& config,

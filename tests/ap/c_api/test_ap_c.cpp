@@ -333,3 +333,141 @@ TEST_CASE("c_api: NULL buffer s nenulovou delkou vraci AP_INVALID_ARGUMENT") {
     CHECK(ap_connection_open(nullptr, 10, keys, &connection) == AP_INVALID_ARGUMENT);
     ap_device_keys_free(keys);
 }
+
+TEST_CASE("c_api: ap_device_keys_callbacks, ap_device_open_with_keys and ap_device_set_primary_pin") {
+    auto fromHex = [](const std::string& s) {
+        std::vector<uint8_t> out;
+        auto nib = [](char c) -> uint8_t {
+            if (c >= '0' && c <= '9') return static_cast<uint8_t>(c - '0');
+            return static_cast<uint8_t>(c - 'a' + 10);
+        };
+        for (size_t i = 0; i + 1 < s.size(); i += 2) {
+            out.push_back(static_cast<uint8_t>((nib(s[i]) << 4) | nib(s[i + 1])));
+        }
+        return out;
+    };
+    auto extractField = [](const std::string& json, const std::string& key) {
+        const std::string needle = "\"" + key + "\":\"";
+        const size_t pos = json.find(needle);
+        REQUIRE(pos != std::string::npos);
+        const size_t start = pos + needle.size();
+        const size_t end = json.find('"', start);
+        REQUIRE(end != std::string::npos);
+        return json.substr(start, end - start);
+    };
+
+    // Obtain valid P-256 uncompressed public keys (65 B SEC1) via ap_device_keys_generate.
+    ap_device_keys* sw_keys = nullptr;
+    REQUIRE(ap_device_keys_generate(&sw_keys) == AP_OK);
+    ap_buffer sw_desc{};
+    REQUIRE(ap_device_keys_describe(sw_keys, &sw_desc) == AP_OK);
+    const std::string desc_json = take(sw_desc);
+    const std::vector<uint8_t> pub_sign = fromHex(extractField(desc_json, "signing_key"));
+    const std::vector<uint8_t> pub_agree = fromHex(extractField(desc_json, "key_agreement_key"));
+    const std::string expected_device_id = extractField(desc_json, "device_id");
+    REQUIRE(pub_sign.size() == 65);
+    REQUIRE(pub_agree.size() == 65);
+    ap_device_keys_free(sw_keys);
+
+    struct MockHsm {
+        std::vector<uint8_t> sign_pub;
+        std::vector<uint8_t> agree_pub;
+        int                  sign_calls = 0;
+        int                  agree_calls = 0;
+        int*                 destroy_counter = nullptr;
+        bool                 fail_sign = false;
+    };
+
+    auto makeCallbacks = [&](MockHsm* ctx) {
+        ap_device_keys_callbacks cb{};
+        cb.signing_public_key = [](void* ud, uint8_t* out, size_t cap) -> int32_t {
+            auto* m = static_cast<MockHsm*>(ud);
+            if (out == nullptr || cap < 65) return AP_INVALID_ARGUMENT;
+            std::memcpy(out, m->sign_pub.data(), 65);
+            return AP_OK;
+        };
+        cb.agreement_public_key = [](void* ud, uint8_t* out, size_t cap) -> int32_t {
+            auto* m = static_cast<MockHsm*>(ud);
+            if (out == nullptr || cap < 65) return AP_INVALID_ARGUMENT;
+            std::memcpy(out, m->agree_pub.data(), 65);
+            return AP_OK;
+        };
+        cb.sign = [](void* ud, const uint8_t* msg, size_t msg_len, uint8_t* out, size_t cap) -> int32_t {
+            auto* m = static_cast<MockHsm*>(ud);
+            if (msg == nullptr || out == nullptr || cap < 64) return AP_INVALID_ARGUMENT;
+            (void)msg_len;
+            ++m->sign_calls;
+            if (m->fail_sign) return AP_DEVICE;
+            std::memset(out, 0x5A, 64);
+            return AP_OK;
+        };
+        cb.agree = [](void* ud, const uint8_t* peer, size_t peer_len, uint8_t* out, size_t cap) -> int32_t {
+            auto* m = static_cast<MockHsm*>(ud);
+            if (peer == nullptr || peer_len != 65 || out == nullptr || cap < 32) return AP_INVALID_ARGUMENT;
+            ++m->agree_calls;
+            std::memset(out, 0x7B, 32);
+            return AP_OK;
+        };
+        cb.key_store_name = [](void*) -> const char* { return "mock_hsm"; };
+        cb.user_data = ctx;
+        cb.destroy = [](void* ud) {
+            auto* m = static_cast<MockHsm*>(ud);
+            if (m->destroy_counter != nullptr) ++(*m->destroy_counter);
+            delete m;
+        };
+        return cb;
+    };
+
+    // Null / invalid callbacks are rejected cleanly without invoking destroy.
+    ap_device_keys* hw_keys = nullptr;
+    CHECK(ap_device_keys_from_callbacks(nullptr, &hw_keys) == AP_INVALID_ARGUMENT);
+    ap_device_keys_callbacks incomplete{};
+    CHECK(ap_device_keys_from_callbacks(&incomplete, &hw_keys) == AP_INVALID_ARGUMENT);
+
+    // Valid HW callbacks: describe works, serialize_for_tests returns AP_UNSUPPORTED, free calls destroy.
+    int destroyed = 0;
+    auto* ctx1 = new MockHsm{pub_sign, pub_agree, 0, 0, &destroyed, false};
+    ap_device_keys_callbacks cb1 = makeCallbacks(ctx1);
+    REQUIRE_MESSAGE(ap_device_keys_from_callbacks(&cb1, &hw_keys) == AP_OK, lastError());
+    REQUIRE(hw_keys != nullptr);
+
+    ap_buffer buf{};
+    CHECK(ap_device_keys_serialize_for_tests(hw_keys, &buf) == AP_UNSUPPORTED);
+    REQUIRE_MESSAGE(ap_device_keys_describe(hw_keys, &buf) == AP_OK, lastError());
+    const std::string hw_desc = take(buf);
+    CHECK(extractField(hw_desc, "device_id") == expected_device_id);
+    CHECK(ctx1->sign_calls == 1);
+    ap_device_keys_free(hw_keys);
+    CHECK(destroyed == 1);
+
+    // ap_device_open_with_keys + ap_device_set_primary_pin.
+    const std::filesystem::path tmp = std::filesystem::temp_directory_path() / "ithaca_test_ap_c_hw_keys";
+    std::error_code ec;
+    std::filesystem::remove_all(tmp, ec);
+    const std::string opts = std::string(R"({"profile":")") + tmp.generic_string() + R"(","log":false})";
+
+    int dev_destroyed = 0;
+    auto* ctx2 = new MockHsm{pub_sign, pub_agree, 0, 0, &dev_destroyed, false};
+    ap_device_keys_callbacks cb2 = makeCallbacks(ctx2);
+    ap_device* dev = nullptr;
+    REQUIRE_MESSAGE(ap_device_open_with_keys(bytes(opts), opts.size(), &cb2, &dev) == AP_OK, lastError());
+    REQUIRE(dev != nullptr);
+
+    REQUIRE_MESSAGE(ap_device_status(dev, &buf) == AP_OK, lastError());
+    const std::string status_json = take(buf);
+    CHECK(extractField(status_json, "key_store") == "mock_hsm");
+    CHECK(extractField(status_json, "device_id") == expected_device_id);
+
+    // Zero-TOFU primary pin C API checks.
+    uint8_t zero_pin[32]{};
+    uint8_t good_pin[32]{};
+    std::memset(good_pin, 0x3C, sizeof(good_pin));
+    CHECK(ap_device_set_primary_pin(dev, zero_pin, 32) == AP_INVALID_ARGUMENT);
+    CHECK(ap_device_set_primary_pin(dev, good_pin, 16) == AP_INVALID_ARGUMENT);
+    CHECK(ap_device_set_primary_pin(dev, good_pin, 32) == AP_OK);
+    CHECK(ap_device_set_primary_pin(dev, nullptr, 0) == AP_OK);
+
+    ap_device_free(dev);
+    CHECK(dev_destroyed == 1);
+    std::filesystem::remove_all(tmp, ec);
+}

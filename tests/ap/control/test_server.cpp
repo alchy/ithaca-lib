@@ -7,6 +7,7 @@
 
 #include <ithaca/ap/control/control_server.h>
 #include <ithaca/ap/secure/relay_channel.h>
+#include <ithaca/ap/secure/secret_wrap.h>
 #include <ithaca/ap/secure/signatures.h>
 
 #include <memory>
@@ -898,4 +899,296 @@ TEST_CASE("ap_control server: offerNotification tells whether the notification f
         device.server->transportClosed(CloseReason::Peer);
         CHECK(device.server->offerNotification(Bye{ByeReason::Shutdown}).error().code == ErrorCode::InvalidArgument);
     }
+}
+
+TEST_CASE("ap_control server: invite_* and contact_remove commands, results and notifications") {
+    const InviteHandle handle = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80};
+    const std::vector<uint8_t> box = {0x01, 0x02, 0x03, 0x04};
+    const std::string peer_user = "u_abcdef0123456789abcdef0123456789";
+
+    SUBCASE("unregistered device cannot send invite or contact_remove") {
+        RawDevice device;
+        device.helloUnregistered();
+        device.expectError(device.send(InviteCreate{handle, box}), ProtocolError::NotAllowed);
+        device.expectError(device.send(ContactRemove{peer_user}), ProtocolError::NotAllowed);
+        device.noCommand();
+    }
+
+    SUBCASE("registered device roundtrips all invite_* and contact_remove commands") {
+        RawDevice device;
+        device.helloRegistered("signed_list_1");
+
+        // invite_create
+        {
+            const uint32_t id = device.send(InviteCreate{handle, box});
+            const ServerCommand cmd = device.command();
+            const auto& body = std::get<InviteCreateCmd>(cmd.body);
+            CHECK(body.handle == handle);
+            CHECK(body.box == box);
+            CommandResult res;
+            res.invite_handle = handle;
+            res.expires_in = 300;
+            device.complete(cmd, res);
+            const auto reply = std::get<InviteCreateResult>(device.expectResult(id, MessageType::InviteCreate));
+            CHECK(reply.handle == handle);
+            CHECK(reply.expires_in == 300);
+        }
+        // invite_fetch
+        {
+            const uint32_t id = device.send(InviteFetch{handle});
+            const ServerCommand cmd = device.command();
+            CHECK(std::get<InviteFetchCmd>(cmd.body).handle == handle);
+            CommandResult res;
+            res.invite_box = box;
+            res.expires_in = 250;
+            device.complete(cmd, res);
+            const auto reply = std::get<InviteFetchResult>(device.expectResult(id, MessageType::InviteFetch));
+            CHECK(reply.box == box);
+            CHECK(reply.expires_in == 250);
+        }
+        // invite_accept
+        {
+            const uint32_t id = device.send(InviteAccept{handle, box});
+            const ServerCommand cmd = device.command();
+            CHECK(std::get<InviteAcceptCmd>(cmd.body).box == box);
+            CommandResult res;
+            res.expires_in = 300;
+            device.complete(cmd, res);
+            CHECK(std::get<InviteAcceptResult>(device.expectResult(id, MessageType::InviteAccept)).expires_in == 300);
+        }
+        // invite_done, invite_reject, invite_cancel, invite_status
+        {
+            const uint32_t id = device.send(InviteDone{handle});
+            device.complete(device.command());
+            (void)device.expectResult(id, MessageType::InviteDone);
+        }
+        {
+            const uint32_t id = device.send(InviteReject{handle});
+            CommandResult expired;
+            expired.status = CommandStatus::InviteExpired;
+            device.complete(device.command(), expired);
+            device.expectError(id, ProtocolError::InviteExpired);
+        }
+        {
+            const uint32_t id = device.send(InviteCancel{handle});
+            device.complete(device.command());
+            (void)device.expectResult(id, MessageType::InviteCancel);
+        }
+        {
+            const uint32_t id = device.send(InviteStatus{handle});
+            CommandResult res;
+            res.invite_outcome = InviteOutcome::Done;
+            device.complete(device.command(), res);
+            const auto reply = std::get<InviteStatusResult>(device.expectResult(id, MessageType::InviteStatus));
+            CHECK(reply.outcome == InviteOutcome::Done);
+        }
+        // contact_remove (self is rejected locally with Invalid)
+        {
+            device.expectError(device.send(ContactRemove{device.server->userId()}), ProtocolError::Invalid);
+            device.noCommand();
+            const uint32_t id = device.send(ContactRemove{peer_user});
+            const ServerCommand cmd = device.command();
+            CHECK(std::get<ContactRemoveCmd>(cmd.body).peer_user_id == peer_user);
+            device.complete(cmd);
+            (void)device.expectResult(id, MessageType::ContactRemove);
+        }
+        // Server notifications
+        REQUIRE(device.server->notify(InviteRequest{handle, box, 300}).ok());
+        REQUIRE(device.server->notify(InviteResult{handle, InviteOutcome::Done}).ok());
+        REQUIRE(device.server->notify(InviteCancelled{handle}).ok());
+        const std::vector<DecodedMessage> notifs = device.received();
+        REQUIRE(notifs.size() == 3);
+        CHECK(std::holds_alternative<InviteRequest>(notifs[0].notification));
+        CHECK(std::holds_alternative<InviteResult>(notifs[1].notification));
+        CHECK(std::holds_alternative<InviteCancelled>(notifs[2].notification));
+    }
+}
+
+TEST_CASE("ap_control server: atomic device migration A -> B in completeLookup") {
+    // Device "mac" is NOT in signed_list_1 (only "pc" is in signed_list_1),
+    // but "mac" IS in signed_list_2 (signed by user_private_key, version 2, chained to v1).
+    RawDevice device("mac", {}, false);
+    const std::string realm = device.world.at("realm").get<std::string>();
+    const std::string user_id = device.world.at("user_id").get<std::string>();
+    const ServerAccount stored_account{user_id, hexArray<65>(device.world.at("user_public_key")),
+                                       hexBytes(device.world.at("signed_list_1"))};
+
+    auto makeServer = [&](bool with_lookup) {
+        ControlServer::Config cfg;
+        cfg.service_private_key = device.service_private_key;
+        cfg.logger = &device.log.logger;
+        cfg.node = "1";
+        cfg.client_address = device.world.at("devices").at("mac").at("client_address").get<std::string>();
+        if (with_lookup) {
+            cfg.lookup_account_by_user_id = [&](std::string_view req_realm,
+                                                std::string_view req_user_id) -> std::optional<ServerAccount> {
+                if (req_realm == realm && req_user_id == user_id) return stored_account;
+                return std::nullopt;
+            };
+        }
+        auto created = ControlServer::create(cfg, device.now);
+        REQUIRE_MESSAGE(created.ok(), errorText(created.error()));
+        device.server = created.take();
+        device.flush();
+        device.flush();
+        REQUIRE(device.server->isAuthenticated());
+    };
+
+    SUBCASE("valid signed_list_2 migrates device B atomically to registered") {
+        makeServer(true);
+        Hello hello = device.helloMessage();
+        hello.device_list = hexBytes(device.world.at("signed_list_2"));
+        const uint32_t id = device.send(hello);
+
+        // Relay LookupDevice does not find device B yet (account = nullopt), carries hint_user_id.
+        const ServerCommand lookup = device.command();
+        CHECK(std::get<LookupDevice>(lookup.body).hint_user_id == user_id);
+        device.complete(lookup, CommandResult{});
+
+        // ControlServer verifies signed_list_2 via lookup_account_by_user_id and issues StoreDeviceList with held_list_hash(v1).
+        const ServerCommand store = device.command();
+        const auto& store_cmd = std::get<StoreDeviceList>(store.body);
+        CHECK(store_cmd.user_id == user_id);
+        CHECK(store_cmd.version == 2);
+        device.complete(store);
+
+        const ServerCommand ready = device.command();
+        const auto& ready_cmd = std::get<SessionReady>(ready.body);
+        CHECK(ready_cmd.user_id == user_id);
+        CHECK(ready_cmd.list_changed);
+        device.complete(ready);
+
+        const auto res = std::get<HelloResult>(device.expectResult(id, MessageType::Hello));
+        CHECK(res.device_state == DeviceState::Registered);
+        CHECK(res.user_id == user_id);
+    }
+
+    SUBCASE("stale_list from store_device_list keeps device B unregistered") {
+        makeServer(true);
+        Hello hello = device.helloMessage();
+        hello.device_list = hexBytes(device.world.at("signed_list_2"));
+        const uint32_t id = device.send(hello);
+        device.complete(device.command(), CommandResult{});
+        const ServerCommand store = device.command();
+        REQUIRE(std::holds_alternative<StoreDeviceList>(store.body));
+        CommandResult stale;
+        stale.status = CommandStatus::StaleList;
+        device.complete(store, stale);
+
+        const ServerCommand ready = device.command();
+        CHECK(std::get<SessionReady>(ready.body).user_id.empty());
+        device.complete(ready);
+        const auto res = std::get<HelloResult>(device.expectResult(id, MessageType::Hello));
+        CHECK(res.device_state == DeviceState::Unregistered);
+    }
+
+    SUBCASE("forged signature on signed_list_2 is refused and keeps device B unregistered") {
+        makeServer(true);
+        Hello hello = device.helloMessage();
+        hello.device_list = hexBytes(device.world.at("signed_list_2"));
+        // Corrupt the last byte of the 64-byte signature.
+        hello.device_list.back() ^= 0xFF;
+        const uint32_t id = device.send(hello);
+        device.complete(device.command(), CommandResult{});
+
+        const ServerCommand ready = device.command();
+        REQUIRE(std::holds_alternative<SessionReady>(ready.body));
+        CHECK(std::get<SessionReady>(ready.body).user_id.empty());
+        device.complete(ready);
+        const auto res = std::get<HelloResult>(device.expectResult(id, MessageType::Hello));
+        CHECK(res.device_state == DeviceState::Unregistered);
+    }
+}
+
+TEST_CASE("ap_control server: allow_phone_user_key realm policy flag") {
+    // Create a user key and a v1 list where the approving device has DeviceClass::Phone.
+    auto user_kp = crypto::p256GenerateKeyPair();
+    REQUIRE(user_kp.ok());
+    RawDevice approver("pc", {}, false);
+    const std::string realm = approver.world.at("realm").get<std::string>();
+    const std::string user_id = approver.world.at("user_id").get<std::string>();
+
+    const auto sig_approver = secure::signKeyAgreementKey(*approver.keys);
+    REQUIRE(sig_approver.ok());
+    identity::NewDevice phone_dev;
+    phone_dev.name = "Phone-1";
+    phone_dev.device_class = DeviceClass::Phone;
+    phone_dev.signing_key = approver.keys->signingPublicKey();
+    phone_dev.key_agreement_key = approver.keys->keyAgreementPublicKey();
+    phone_dev.key_agreement_signature = sig_approver.value();
+    const auto list1 = identity::createFirstDeviceList(user_id, realm, phone_dev, approver.now / 1000,
+                                                       user_kp.value().private_key.view());
+    REQUIRE(list1.ok());
+
+    auto new_keys = crypto::SoftwareDeviceKeys::generate();
+    REQUIRE(new_keys.ok());
+    const auto sig_new = secure::signKeyAgreementKey(*new_keys.value());
+    REQUIRE(sig_new.ok());
+    identity::NewDevice new_phone;
+    new_phone.name = "Phone-2";
+    new_phone.device_class = DeviceClass::Phone;
+    new_phone.signing_key = new_keys.value()->signingPublicKey();
+    new_phone.key_agreement_key = new_keys.value()->keyAgreementPublicKey();
+    new_phone.key_agreement_signature = sig_new.value();
+    const auto list2 = identity::addDeviceToList(list1.value().list_bytes, new_phone, approver.now / 1000 + 1,
+                                                 user_kp.value().private_key.view());
+    REQUIRE(list2.ok());
+    const auto wrapped = secure::wrapUserKey(user_kp.value().private_key.view(), user_id, new_phone.signing_key,
+                                             new_phone.key_agreement_key, new_phone.key_agreement_signature);
+    REQUIRE(wrapped.ok());
+
+    auto runWithPolicy = [&](bool allow_phone) {
+        ControlServer::Config cfg;
+        cfg.service_private_key = approver.service_private_key;
+        cfg.logger = &approver.log.logger;
+        cfg.node = "1";
+        cfg.client_address = "198.51.100.10";
+        cfg.allow_phone_user_key = allow_phone;
+        approver.server = ControlServer::create(cfg, approver.now).take();
+        approver.flush();
+        approver.flush();
+
+        Hello hello = approver.helloMessage();
+        hello.device_info.device_name = "Phone-1";
+        hello.device_info.device_class = DeviceClass::Phone;
+        const uint32_t hid = approver.send(hello);
+        CommandResult found;
+        found.account = ServerAccount{user_id, user_kp.value().public_key, list1.value().signed_device_list};
+        approver.complete(approver.command(), found);
+        approver.complete(approver.command());
+        (void)approver.expectResult(hid, MessageType::Hello);
+
+        const Id16 pairing_id = approver.id16("pairing_id");
+        DeviceAddPending pending;
+        pending.pairing_id = pairing_id;
+        pending.device_name = "Phone-2";
+        pending.device_class = DeviceClass::Phone;
+        pending.signing_key = new_phone.signing_key;
+        pending.key_agreement_key = new_phone.key_agreement_key;
+        pending.key_agreement_signature = new_phone.key_agreement_signature;
+        pending.requested_at = approver.now / 1000;
+        pending.expires_at = approver.now / 1000 + 300;
+        pending.client_address = "198.51.100.11";
+        REQUIRE(approver.server->notify(pending).ok());
+        (void)approver.received();
+
+        DeviceAddApprove approve;
+        approve.pairing_id = pairing_id;
+        approve.device_list = list2.value().signed_device_list;
+        approve.wrapped_user_key = wrapped.value();
+        const uint32_t aid = approver.send(approve);
+        if (!allow_phone) {
+            approver.expectError(aid, ProtocolError::NotAllowed);
+            approver.noCommand();
+        } else {
+            const ServerCommand cmd = approver.command();
+            CHECK(std::holds_alternative<ApproveDeviceAdd>(cmd.body));
+            CHECK(std::get<ApproveDeviceAdd>(cmd.body).wrapped_user_key == wrapped.value());
+            approver.complete(cmd);
+            (void)approver.expectResult(aid, MessageType::DeviceAddApprove);
+        }
+    };
+
+    SUBCASE("default policy (allow_phone_user_key = false) rejects Phone approver") { runWithPolicy(false); }
+    SUBCASE("allow_phone_user_key = true permits Phone approver with wrapped user key") { runWithPolicy(true); }
 }

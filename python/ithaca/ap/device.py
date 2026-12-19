@@ -87,17 +87,29 @@ class Device(_Handle):
 
     def __init__(self, profile: str | None = None, *, create: bool = True, log: bool = True,
                  transport: dict | None = None, reconnect: dict | None = None,
-                 client_role_applications: list | None = None, default_realm: str | None = None):
-        # client_role_applications: aplikace, ktere zarizeni s roli client prijme (napr. ["chat"] v apchat);
-        # None = zadne (ap). default_realm: realm noveho profilu (voli aplikace); None = vychozi knihovny.
+                 client_role_applications: list | None = None, default_realm: str | None = None,
+                 primary_service_key_pin: bytes | None = None, allow_phone_user_key: bool = False,
+                 callbacks=None):
         options = {"profile": None if profile is None else str(profile), "create": create, "log": log,
                    "transport": transport, "reconnect": reconnect,
-                   "client_role_applications": None if client_role_applications is None else list(client_role_applications)}
+                   "client_role_applications": None if client_role_applications is None else list(client_role_applications),
+                   "allow_phone_user_key": bool(allow_phone_user_key)}
         if default_realm is not None:
             options["default_realm"] = default_realm
+        if primary_service_key_pin is not None:
+            options["primary_service_key_pin"] = primary_service_key_pin
         out = ffi.new("ap_device**")
-        check(lib.ap_device_open(*json_argument(options), out))
+        if callbacks is None:
+            check(lib.ap_device_open(*json_argument(options), out))
+        else:
+            check(lib.ap_device_open_with_keys(*json_argument(options), callbacks, out))
         super().__init__(out[0])
+
+    def set_primary_pin(self, service_key: bytes | None) -> None:
+        if service_key is None:
+            check(lib.ap_device_set_primary_pin(self.pointer, ffi.NULL, 0))
+        else:
+            check(lib.ap_device_set_primary_pin(self.pointer, *data(service_key)))
 
     # --- stav a nastaveni ---
 
@@ -184,6 +196,32 @@ class Device(_Handle):
 
     def forget_service_key(self) -> None:
         check(lib.ap_device_forget_service_key(self.pointer))
+
+    # --- pozvanky kontaktu a sprava hran ---
+
+    def invite_create(self, handle: bytes, box: bytes) -> None:
+        check(lib.ap_device_invite_create(self.pointer, *data(handle), *data(box)))
+
+    def invite_cancel(self, handle: bytes) -> None:
+        check(lib.ap_device_invite_cancel(self.pointer, *data(handle)))
+
+    def invite_fetch(self, handle: bytes) -> None:
+        check(lib.ap_device_invite_fetch(self.pointer, *data(handle)))
+
+    def invite_accept(self, handle: bytes, box: bytes) -> None:
+        check(lib.ap_device_invite_accept(self.pointer, *data(handle), *data(box)))
+
+    def invite_done(self, handle: bytes) -> None:
+        check(lib.ap_device_invite_done(self.pointer, *data(handle)))
+
+    def invite_reject(self, handle: bytes) -> None:
+        check(lib.ap_device_invite_reject(self.pointer, *data(handle)))
+
+    def invite_status(self, handle: bytes) -> None:
+        check(lib.ap_device_invite_status(self.pointer, *data(handle)))
+
+    def contact_remove(self, peer_user_id: str) -> None:
+        check(lib.ap_device_contact_remove(self.pointer, text(peer_user_id)))
 
     # --- relace ---
 

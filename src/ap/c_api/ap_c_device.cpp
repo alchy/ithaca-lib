@@ -141,6 +141,31 @@ Json eventJson(const device::Event& event) {
                 return value;
             },
             [](const device::StorageFailed& failed) { return Json{{"what", failed.what}, {"detail", failed.detail}}; },
+            [](const device::InviteCreated& ev) {
+                return Json{{"handle", hexOf(ev.handle)}, {"expires_in", ev.expires_in}};
+            },
+            [](const device::InviteCancelCompleted& ev) { return Json{{"handle", hexOf(ev.handle)}}; },
+            [](const device::InviteFetched& ev) {
+                return Json{{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
+            },
+            [](const device::InviteAccepted& ev) {
+                return Json{{"handle", hexOf(ev.handle)}, {"expires_in", ev.expires_in}};
+            },
+            [](const device::InviteCompleted& ev) { return Json{{"handle", hexOf(ev.handle)}}; },
+            [](const device::InviteRejected& ev) { return Json{{"handle", hexOf(ev.handle)}}; },
+            [](const device::InviteStatusReceived& ev) {
+                Json out = {{"handle", hexOf(ev.handle)}, {"outcome", control::inviteOutcomeName(ev.outcome)}};
+                if (ev.outcome == control::InviteOutcome::Pending) out["expires_in"] = ev.expires_in;
+                return out;
+            },
+            [](const device::InviteRequestReceived& ev) {
+                return Json{{"handle", hexOf(ev.handle)}, {"box", hexOf(ev.box)}, {"expires_in", ev.expires_in}};
+            },
+            [](const device::InviteResultReceived& ev) {
+                return Json{{"handle", hexOf(ev.handle)}, {"outcome", control::inviteOutcomeName(ev.outcome)}};
+            },
+            [](const device::InviteCancelledReceived& ev) { return Json{{"handle", hexOf(ev.handle)}}; },
+            [](const device::ContactRemoved& ev) { return Json{{"peer_user_id", ev.peer_user_id}}; },
         },
         event);
     value["event"] = device::eventName(event);
@@ -214,7 +239,8 @@ extern "C" {
 
 // ---- Zarizeni --------------------------------------------------------------------------------------
 
-int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_device** out_device) {
+int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_size,
+                                 const ap_device_keys_callbacks* callbacks, ap_device** out_device) {
     return guardedCall([&]() -> Status {
         if (out_device == nullptr) return invalid("out_device is NULL");
         *out_device = nullptr;
@@ -231,6 +257,11 @@ int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_devi
             options.create = reader.booleanOr("create", true);
             options.default_realm = reader.textOr("default_realm", "");
             options.log_to_profile = reader.booleanOr("log", true);
+            options.allow_phone_user_key = reader.booleanOr("allow_phone_user_key", false);
+            crypto::X25519PublicKey primary_pin{};
+            if (reader.optionalFixed("primary_service_key_pin", primary_pin)) {
+                options.primary_service_key_pin = primary_pin;
+            }
             if (const Json* transport_options = reader.object("transport")) {
                 const Status status = c_api::readTransport(*transport_options, options.transport);
                 if (!status.ok()) return status;
@@ -249,12 +280,34 @@ int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_devi
             const Status status = reader.finish();
             if (!status.ok()) return status;
         }
+        if (callbacks != nullptr) {
+            std::string store_name;
+            auto external_keys = c_api::makeCallbackDeviceKeys(callbacks, store_name);
+            if (!external_keys.ok()) return external_keys.error();
+            options.device_keys = external_keys.take();
+            options.external_key_store_name = std::move(store_name);
+        }
         Result<std::unique_ptr<device::Device>> opened = device::Device::open(std::move(options));
         if (!opened.ok()) return opened.error();
         auto handle = std::make_unique<ap_device>();
         handle->device = opened.take();
         *out_device = handle.release();
         return okStatus();
+    });
+}
+
+int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_device** out_device) {
+    return ap_device_open_with_keys(options_json, options_size, nullptr, out_device);
+}
+
+int32_t ap_device_set_primary_pin(ap_device* device, const uint8_t* service_key, size_t size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (service_key == nullptr && size == 0) {
+            return target.setPrimaryServiceKeyPin(std::nullopt);
+        }
+        const auto pin = fixedArray<32>(service_key, size, "service_key");
+        if (!pin.ok()) return pin.error();
+        return target.setPrimaryServiceKeyPin(pin.value());
     });
 }
 
@@ -536,6 +589,75 @@ int32_t ap_device_session_close(ap_device_session* session) {
     return onSession(session, [](device::Session& target) {
         target.close();
         return okStatus();
+    });
+}
+
+int32_t ap_device_invite_create(ap_device* device, const uint8_t* handle, size_t handle_size,
+                                const uint8_t* box, size_t box_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const auto h = fixedArray<8>(handle, handle_size, "handle");
+        if (!h.ok()) return h.error();
+        const Result<crypto::ByteView> b = c_api::viewOf(box, box_size);
+        if (!b.ok()) return b.error();
+        return target.createInvite(h.value(), b.value());
+    });
+}
+
+int32_t ap_device_invite_cancel(ap_device* device, const uint8_t* handle, size_t handle_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const auto h = fixedArray<8>(handle, handle_size, "handle");
+        if (!h.ok()) return h.error();
+        return target.cancelInvite(h.value());
+    });
+}
+
+int32_t ap_device_invite_fetch(ap_device* device, const uint8_t* handle, size_t handle_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const auto h = fixedArray<8>(handle, handle_size, "handle");
+        if (!h.ok()) return h.error();
+        return target.fetchInvite(h.value());
+    });
+}
+
+int32_t ap_device_invite_accept(ap_device* device, const uint8_t* handle, size_t handle_size,
+                                const uint8_t* box, size_t box_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const auto h = fixedArray<8>(handle, handle_size, "handle");
+        if (!h.ok()) return h.error();
+        const Result<crypto::ByteView> b = c_api::viewOf(box, box_size);
+        if (!b.ok()) return b.error();
+        return target.acceptInvite(h.value(), b.value());
+    });
+}
+
+int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, size_t handle_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const auto h = fixedArray<8>(handle, handle_size, "handle");
+        if (!h.ok()) return h.error();
+        return target.completeInvite(h.value());
+    });
+}
+
+int32_t ap_device_invite_reject(ap_device* device, const uint8_t* handle, size_t handle_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const auto h = fixedArray<8>(handle, handle_size, "handle");
+        if (!h.ok()) return h.error();
+        return target.rejectInvite(h.value());
+    });
+}
+
+int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const auto h = fixedArray<8>(handle, handle_size, "handle");
+        if (!h.ok()) return h.error();
+        return target.queryInviteStatus(h.value());
+    });
+}
+
+int32_t ap_device_contact_remove(ap_device* device, const char* peer_user_id) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (peer_user_id == nullptr) return invalid("peer_user_id is NULL");
+        return target.removeContact(peer_user_id);
     });
 }
 

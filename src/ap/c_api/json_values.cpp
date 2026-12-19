@@ -351,6 +351,37 @@ Json clientEventJson(const ClientEvent& event) {
         value["leg_node"] = incoming->leg_node;
     } else if (const auto* closed = std::get_if<ConnectionClosed>(&event)) {
         value["reason"] = closeReasonText(closed->reason);
+    } else if (const auto* inv_created = std::get_if<InviteCreated>(&event)) {
+        value["handle"] = hexOf(inv_created->handle);
+        value["expires_in"] = inv_created->expires_in;
+    } else if (const auto* inv_cancel = std::get_if<InviteCancelCompleted>(&event)) {
+        value["handle"] = hexOf(inv_cancel->handle);
+    } else if (const auto* inv_fetch = std::get_if<InviteFetched>(&event)) {
+        value["handle"] = hexOf(inv_fetch->handle);
+        value["box"] = hexOf(inv_fetch->box);
+        value["expires_in"] = inv_fetch->expires_in;
+    } else if (const auto* inv_accept = std::get_if<InviteAccepted>(&event)) {
+        value["handle"] = hexOf(inv_accept->handle);
+        value["expires_in"] = inv_accept->expires_in;
+    } else if (const auto* inv_done = std::get_if<InviteCompleted>(&event)) {
+        value["handle"] = hexOf(inv_done->handle);
+    } else if (const auto* inv_rej = std::get_if<InviteRejected>(&event)) {
+        value["handle"] = hexOf(inv_rej->handle);
+    } else if (const auto* inv_status = std::get_if<InviteStatusReceived>(&event)) {
+        value["handle"] = hexOf(inv_status->handle);
+        value["outcome"] = inviteOutcomeName(inv_status->outcome);
+        if (inv_status->outcome == InviteOutcome::Pending) value["expires_in"] = inv_status->expires_in;
+    } else if (const auto* inv_req = std::get_if<InviteRequestReceived>(&event)) {
+        value["handle"] = hexOf(inv_req->handle);
+        value["box"] = hexOf(inv_req->box);
+        value["expires_in"] = inv_req->expires_in;
+    } else if (const auto* inv_res = std::get_if<InviteResultReceived>(&event)) {
+        value["handle"] = hexOf(inv_res->handle);
+        value["outcome"] = inviteOutcomeName(inv_res->outcome);
+    } else if (const auto* inv_cancelled = std::get_if<InviteCancelledReceived>(&event)) {
+        value["handle"] = hexOf(inv_cancelled->handle);
+    } else if (const auto* contact_rm = std::get_if<ContactRemoved>(&event)) {
+        value["peer_user_id"] = contact_rm->peer_user_id;
     }
     return value;
 }
@@ -380,6 +411,7 @@ Json commandJson(const ServerCommand& command) {
     value["command"] = commandName(command.body);
     if (const auto* lookup = std::get_if<LookupDevice>(&command.body)) {
         value["realm"] = lookup->realm;
+        if (!lookup->hint_user_id.empty()) value["hint_user_id"] = lookup->hint_user_id;
     } else if (const auto* store = std::get_if<StoreDeviceList>(&command.body)) {
         value["user_id"] = store->user_id;
         value["realm"] = store->realm;
@@ -445,6 +477,40 @@ Json commandJson(const ServerCommand& command) {
         value["application"] = open->application;
     } else if (const auto* close = std::get_if<CloseTransport>(&command.body)) {
         value["reason"] = closeReasonText(close->reason);
+    } else if (const auto* inv_create = std::get_if<InviteCreateCmd>(&command.body)) {
+        value["realm"] = inv_create->realm;
+        value["user_id"] = inv_create->user_id;
+        value["handle"] = hexOf(inv_create->handle);
+        value["box"] = hexOf(inv_create->box);
+    } else if (const auto* inv_cancel = std::get_if<InviteCancelCmd>(&command.body)) {
+        value["realm"] = inv_cancel->realm;
+        value["user_id"] = inv_cancel->user_id;
+        value["handle"] = hexOf(inv_cancel->handle);
+    } else if (const auto* inv_fetch = std::get_if<InviteFetchCmd>(&command.body)) {
+        value["realm"] = inv_fetch->realm;
+        value["user_id"] = inv_fetch->user_id;
+        value["handle"] = hexOf(inv_fetch->handle);
+    } else if (const auto* inv_accept = std::get_if<InviteAcceptCmd>(&command.body)) {
+        value["realm"] = inv_accept->realm;
+        value["user_id"] = inv_accept->user_id;
+        value["handle"] = hexOf(inv_accept->handle);
+        value["box"] = hexOf(inv_accept->box);
+    } else if (const auto* inv_done = std::get_if<InviteDoneCmd>(&command.body)) {
+        value["realm"] = inv_done->realm;
+        value["user_id"] = inv_done->user_id;
+        value["handle"] = hexOf(inv_done->handle);
+    } else if (const auto* inv_rej = std::get_if<InviteRejectCmd>(&command.body)) {
+        value["realm"] = inv_rej->realm;
+        value["user_id"] = inv_rej->user_id;
+        value["handle"] = hexOf(inv_rej->handle);
+    } else if (const auto* inv_status = std::get_if<InviteStatusCmd>(&command.body)) {
+        value["realm"] = inv_status->realm;
+        value["user_id"] = inv_status->user_id;
+        value["handle"] = hexOf(inv_status->handle);
+    } else if (const auto* contact_rm = std::get_if<ContactRemoveCmd>(&command.body)) {
+        value["realm"] = contact_rm->realm;
+        value["user_id"] = contact_rm->user_id;
+        value["peer_user_id"] = contact_rm->peer_user_id;
     }
     return value;
 }
@@ -523,6 +589,15 @@ Result<CommandResult> commandResultFromJson(const Json& value) {
     result.account_reset = reader.booleanOr("account_reset", false);
     (void)reader.optionalFixed("session_token", result.session_token);
     result.leg_node = reader.textOr("leg_node", "");
+    (void)reader.optionalFixed("handle", result.invite_handle);
+    result.invite_box = reader.bytesOr("box");
+    result.expires_in = static_cast<uint32_t>(std::min<uint64_t>(reader.numberOr("expires_in", 0), UINT32_MAX));
+    const std::string outcome_name = reader.textOr("outcome", "");
+    if (!outcome_name.empty()) {
+        const std::optional<InviteOutcome> parsed_outcome = inviteOutcomeFromName(outcome_name);
+        if (!parsed_outcome.has_value()) reader.fail("unknown invite outcome");
+        else result.invite_outcome = *parsed_outcome;
+    }
     const Status finished = reader.finish();
     if (!finished.ok()) return finished;
     return result;
@@ -609,6 +684,25 @@ Result<Notification> notificationFromJson(const Json& value) {
             message.devices.push_back(std::move(status));
         }
         notification = std::move(message);
+    } else if (type == "invite_request") {
+        InviteRequest message;
+        message.handle = reader.fixed<8>("handle");
+        message.box = reader.bytes("box");
+        message.expires_in = static_cast<uint32_t>(std::min<uint64_t>(reader.number("expires_in"), UINT32_MAX));
+        notification = std::move(message);
+    } else if (type == "invite_result") {
+        InviteResult message;
+        message.handle = reader.fixed<8>("handle");
+        const std::string outcome_name = reader.text("outcome");
+        const std::optional<InviteOutcome> parsed_outcome = inviteOutcomeFromName(outcome_name);
+        if (!reader.failed() && (!parsed_outcome.has_value() || *parsed_outcome == InviteOutcome::Pending)) {
+            reader.fail("invalid invite_result outcome");
+        } else if (parsed_outcome.has_value()) {
+            message.outcome = *parsed_outcome;
+        }
+        notification = message;
+    } else if (type == "invite_cancelled") {
+        notification = InviteCancelled{reader.fixed<8>("handle")};
     } else if (!reader.failed()) {
         reader.fail("unknown type (bye is sent by close)");
     }

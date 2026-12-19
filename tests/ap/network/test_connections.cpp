@@ -9,9 +9,11 @@
 #include <doctest.h>
 
 #include "../support/ap_test_util.h"
+#include "../../io/io_test_dir.h"
 #include "network_test_util.h"
 
 #include <ithaca/ap/connection/control_connection.h>
+#include <ithaca/ap/device/device.h>
 #include <ithaca/ap/connection/session_connection.h>
 #include <ithaca/ap/control/control_server.h>
 #include <ithaca/ap/transport/link_runner.h>
@@ -800,4 +802,34 @@ TEST_CASE("session_connection: relace nad primou linkou UDP - propustnost 8 MiB 
     target.close();
     pc_control.close();
     mac_control.close();
+}
+
+TEST_CASE("device: Zero-TOFU primary_service_key_pin mismatch fails with VerificationFailed without TOFU") {
+    test_support::TempDir dir("ap-device-zero-tofu");
+    World                 world;
+    crypto::X25519PublicKey real_key = hexArray<32>(world.world().at("service_key"));
+    crypto::X25519PublicKey wrong_key = real_key;
+    wrong_key[0] ^= 0xFF;
+
+    device::Device::Options opts;
+    opts.directory = dir.str();
+    opts.transport = testOptions();
+    opts.primary_service_key_pin = wrong_key;
+    auto opened = device::Device::open(std::move(opts));
+    REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+    std::unique_ptr<device::Device> dev = opened.take();
+
+    REQUIRE(dev->setSetting("relay", server().display()).ok());
+    // Mismatched primary pin must fail immediately with VerificationFailed and NOT pin anything on disk.
+    const Status mismatch = dev->connect();
+    CHECK(mismatch.code == ErrorCode::VerificationFailed);
+    CHECK_FALSE(dev->status().service_pin.has_value());
+
+    // Setting the exact matching pin allows connect() to pass compat + pin check.
+    REQUIRE(dev->setPrimaryServiceKeyPin(real_key).ok());
+    const Status matched = dev->connect();
+    REQUIRE_MESSAGE(matched.ok(), errorText(matched));
+    CHECK(dev->status().service_pin.has_value());
+    CHECK(dev->status().service_pin->service_key == real_key);
+    dev->disconnect();
 }

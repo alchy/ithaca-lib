@@ -75,7 +75,7 @@ Výchozí úložiště drží soukromé klíče zařízení **v souboru** `ap.de
 (úložiště `"software"`; pracovní buffer se při čtení nuluje přes `crypto::secureZero`). Aplikace
 může přes `Profile::Options::device_keys` (i `Device::Options::device_keys`) injektovat vlastní
 `std::shared_ptr<crypto::DeviceKeys>` (např. Secure Enclave / Keystore / TPM): profil pak soubor
-`ap.device_keys` nevytváří ani nečte, hlásí `keyStore() == "external"` a při znovuotevření ověřuje,
+`ap.device_keys` nevytváří ani nečte, hlásí `keyStore() == "external"` (nebo `Options::external_key_store_name`, je-li zadáno) a při znovuotevření ověřuje,
 že `device_id` v `ap.device.json` odpovídá injektovanému podpisovému klíči.
 
 ## Rozhraní

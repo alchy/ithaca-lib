@@ -72,7 +72,7 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 
 | Volání | Význam |
 |---|---|
-| `create(config, now_ms)` | klíč služby, klíče zařízení, realm, `device_info`, případně účet z disku (`ClientAccount`) |
+| `create(config, now_ms)` | klíč služby, klíče zařízení, realm, `device_info`, případně účet z disku (`ClientAccount`), volitelně `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`) |
 | `receive` / `takeOutput` | bajty ze sítě a do sítě |
 | `tick(now_ms)`, `nextWakeMs()` | `ping` každých 25 s, 60 s bez zprávy = konec; mez handshaku 30 s (`timing.handshake_timeout_ms`) |
 | `transportClosed(reason)`, `close()` | konec transportu (`Peer`, `Network`, nebo `ProtocolViolation` = transport porušil protokol, např. textová zpráva WebSocketu; v logu `protocol_error`); `close()` pošle `bye` |
@@ -84,6 +84,7 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 | `sessionConfig(event)`, `openSession(event, now_ms)` | z `ConnectAccepted` nebo `IncomingSessionReceived` dá konfiguraci relace, resp. rovnou `DeviceSession` (role, token, protějšek, účet a držený seznam; u cizího kontaktu nastaví atomicky `same_account = false`, `peer_signing_key` a `peer_account_fp`) |
 | `acceptPeerDeviceList(list, now_ms)` | novější seznam, který relace dostala od protějšku (`SessionDeviceListChanged`); projde pravidly přijetí jako každý jiný a ohlásí se `DeviceListChanged` |
 | `sendHello` | nové `hello` na stejném spojení (po dokončeném přidání) |
+| `createInvite`, `cancelInvite`, `fetchInvite`, `acceptInvite`, `completeInvite`, `rejectInvite`, `queryInviteStatus`, `removeContact` | pozvánky kontaktů (`invite_*`, strop boxu `kInviteBoxMaxBytes = 16384` B) a odebrání hrany kontaktu (`contact_remove`) pro registrované zařízení |
 | `takeEvents()` | co se stalo a co má vrstva nad automatem uložit |
 
 Události: `HelloCompleted`, `OperationFailed` (chyba protokolu s kódem a `retry_after`),
@@ -107,7 +108,7 @@ znovu nemusí – stačí mu test, že příkaz `OpenSession` vyřizuje správn�
 
 | Volání | Význam |
 |---|---|
-| `create(config, now_ms)` | soukromý klíč služby, `node`, `client_address` (do logu) |
+| `create(config, now_ms)` | soukromý klíč služby, `node`, `client_address` (do logu), volitelně `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`) a `lookup_account_by_user_id` (volitelný callback pro atomickou migraci zařízení A → B v `completeLookup`, když `hello` nese podepsaný `device_list` verze N+1) |
 | `receive` / `takeOutput` | bajty ze sítě a do sítě |
 | `takeCommands()` | příkazy pro relay |
 | `complete(id, result, now_ms)` | výsledek příkazu s `awaits_result` |

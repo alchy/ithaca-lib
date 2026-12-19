@@ -146,7 +146,7 @@ Status SessionConnection::sendChunk(control::ByteView chunk) {
         }
         // Zpetny tlak: dokud linka neodesle, co uz ma.
         drained_.wait(lock, [&] {
-            return backlog_bytes_ <= config_.send_limit || state_.stopped || closed_.load() ||
+            return backlog_bytes_.load(std::memory_order_relaxed) <= config_.send_limit || state_.stopped || closed_.load() ||
                    state_.session == control::DeviceSession::State::Closed;
         });
         if (state_.stopped || closed_.load() || state_.session == control::DeviceSession::State::Closed) return ended();
@@ -283,7 +283,7 @@ void SessionConnection::runnerStopped() {
         events_.push_back(ConnectionStopped{});
         state_.stopped = true;
         state_.session = control::DeviceSession::State::Closed;
-        backlog_bytes_ = 0;
+        backlog_bytes_.store(0, std::memory_order_relaxed);
         changed_.notify_all();
         drained_.notify_all();
     }
@@ -300,9 +300,9 @@ bool SessionConnection::acceptsInput() {
 
 void SessionConnection::outputBacklog(size_t pending_bytes) {
     std::lock_guard<std::mutex> lock(mutex_);
-    const bool was_over = backlog_bytes_ > config_.send_limit;
-    backlog_bytes_ = pending_bytes;
-    if (was_over && backlog_bytes_ <= config_.send_limit) drained_.notify_all();
+    const bool was_over = backlog_bytes_.load(std::memory_order_relaxed) > config_.send_limit;
+    backlog_bytes_.store(pending_bytes, std::memory_order_relaxed);
+    if (was_over && pending_bytes <= config_.send_limit) drained_.notify_all();
 }
 
 }  // namespace ithaca::ap::connection

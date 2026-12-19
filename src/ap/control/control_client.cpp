@@ -28,6 +28,12 @@ using detail::findDevice;
 Error wrongState(const char* what) { return makeError(ErrorCode::InvalidArgument, std::string("control client: ") + what); }
 
 std::vector<uint8_t> idBytes(const Id16& id) { return std::vector<uint8_t>(id.begin(), id.end()); }
+std::vector<uint8_t> handleBytes(const InviteHandle& handle) { return std::vector<uint8_t>(handle.begin(), handle.end()); }
+InviteHandle handleFromBytes(const std::vector<uint8_t>& bytes) {
+    InviteHandle out{};
+    if (bytes.size() == out.size()) std::copy(bytes.begin(), bytes.end(), out.begin());
+    return out;
+}
 
 Field userKeyField(const crypto::P256PublicKey& user_public_key) {
     const Result<secure::Fingerprint> fingerprint = secure::userKeyFingerprint(user_public_key);
@@ -43,6 +49,9 @@ const char* clientEventName(const ClientEvent& event) noexcept {
         "device_add_code_ready", "device_add_completed", "device_add_ended", "device_add_requested",
         "device_add_decided", "device_add_resolved_elsewhere", "device_list_changed", "devices_status_received",
         "connect_accepted", "incoming_session_received", "connection_closed",
+        "invite_created", "invite_cancel_completed", "invite_fetched", "invite_accepted", "invite_completed",
+        "invite_rejected", "invite_status_received", "invite_request_received", "invite_result_received",
+        "invite_cancelled_received", "contact_removed",
     };
     return kNames[event.index()];
 }
@@ -411,6 +420,38 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
             emit(std::move(event));
             break;
         }
+        case MessageType::InviteCreate: {
+            const InviteCreateResult& created = std::get<InviteCreateResult>(result);
+            emit(InviteCreated{created.handle, created.expires_in});
+            break;
+        }
+        case MessageType::InviteCancel:
+            emit(InviteCancelCompleted{handleFromBytes(request.id)});
+            break;
+        case MessageType::InviteFetch: {
+            const InviteFetchResult& fetched = std::get<InviteFetchResult>(result);
+            emit(InviteFetched{handleFromBytes(request.id), fetched.box, fetched.expires_in});
+            break;
+        }
+        case MessageType::InviteAccept: {
+            const InviteAcceptResult& accepted = std::get<InviteAcceptResult>(result);
+            emit(InviteAccepted{handleFromBytes(request.id), accepted.expires_in});
+            break;
+        }
+        case MessageType::InviteDone:
+            emit(InviteCompleted{handleFromBytes(request.id)});
+            break;
+        case MessageType::InviteReject:
+            emit(InviteRejected{handleFromBytes(request.id)});
+            break;
+        case MessageType::InviteStatus: {
+            const InviteStatusResult& status = std::get<InviteStatusResult>(result);
+            emit(InviteStatusReceived{handleFromBytes(request.id), status.outcome, status.expires_in});
+            break;
+        }
+        case MessageType::ContactRemove:
+            emit(ContactRemoved{std::string(request.id.begin(), request.id.end())});
+            break;
         default:
             break;   // ping
     }
@@ -476,6 +517,15 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
         }
         case MessageType::Connect:
             log(EventId::ConnectFailed, {Field::bytes(id), code, retry});
+            break;
+        case MessageType::InviteCreate:
+        case MessageType::InviteCancel:
+        case MessageType::InviteFetch:
+        case MessageType::InviteAccept:
+        case MessageType::InviteDone:
+        case MessageType::InviteReject:
+        case MessageType::InviteStatus:
+        case MessageType::ContactRemove:
             break;
         default:
             return;   // ping
@@ -606,6 +656,15 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
         emit(DevicesStatusReceived{status->devices});
     } else if (const auto* bye = std::get_if<Bye>(&notification)) {
         finish(byeCloseReason(bye->reason), std::nullopt);
+    } else if (const auto* invite_req = std::get_if<InviteRequest>(&notification)) {
+        if (!registered_) return;
+        emit(InviteRequestReceived{invite_req->handle, invite_req->box, invite_req->expires_in});
+    } else if (const auto* invite_res = std::get_if<InviteResult>(&notification)) {
+        if (!registered_) return;
+        emit(InviteResultReceived{invite_res->handle, invite_res->outcome});
+    } else if (const auto* invite_cancel = std::get_if<InviteCancelled>(&notification)) {
+        if (!registered_) return;
+        emit(InviteCancelledReceived{invite_cancel->handle});
     }
 }
 
@@ -934,7 +993,7 @@ void ControlClient::tryCompleteDeviceAdd(uint64_t now_ms) {
     }
 
     std::vector<uint8_t> wrapped;
-    if (config_.device_info.device_class == DeviceClass::Computer) {
+    if (config_.device_info.device_class == DeviceClass::Computer || config_.allow_phone_user_key) {
         if (result.wrapped_user_key.empty()) return discardResult("unwrap_failed");
         const Result<crypto::SecretBytes> secret =
             secure::unwrapSecret(result.wrapped_user_key, account.user_id, secure::kWrapPurposeUserKey, *config_.device_keys);
@@ -1023,7 +1082,7 @@ Status ControlClient::signAndSendApproval(Approval& approval, uint64_t now_ms) {
     DeviceAddApprove message;
     message.pairing_id = request.pairing_id;
     message.device_list = list.value().signed_device_list;
-    if (request.device_class == DeviceClass::Computer) {
+    if (request.device_class == DeviceClass::Computer || config_.allow_phone_user_key) {
         // Obaluje se jen na dohodovy klic s overenym podpisem (wrapUserKey ho overi znovu).
         Result<std::vector<uint8_t>> wrapped =
             secure::wrapUserKey(user_key.value().view(), user_id_, request.signing_key, request.key_agreement_key,
@@ -1103,6 +1162,77 @@ Status ControlClient::connect(const DeviceId& target_device_id, std::string_view
     requests_[sent.value()].application = std::string(application);
     log(EventId::ConnectRequested, {Field::bytes(target_device_id), Field::text(application)});
     return okStatus();
+}
+
+// ---- Pozvanky kontaktu a sprava hran ---------------------------------------------------------------
+
+Status ControlClient::createInvite(const InviteHandle& handle, ByteView box, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    if (box.empty() || box.size() > kInviteBoxMaxBytes) return wrongState("invite box size is outside 1..16384");
+    InviteCreate message;
+    message.handle = handle;
+    message.box.assign(box.begin(), box.end());
+    const Result<uint32_t> sent = sendRequest(std::move(message), handleBytes(handle), now_ms);
+    return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::cancelInvite(const InviteHandle& handle, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    const Result<uint32_t> sent = sendRequest(InviteCancel{handle}, handleBytes(handle), now_ms);
+    return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::fetchInvite(const InviteHandle& handle, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    const Result<uint32_t> sent = sendRequest(InviteFetch{handle}, handleBytes(handle), now_ms);
+    return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::acceptInvite(const InviteHandle& handle, ByteView box, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    if (box.empty() || box.size() > kInviteBoxMaxBytes) return wrongState("invite box size is outside 1..16384");
+    InviteAccept message;
+    message.handle = handle;
+    message.box.assign(box.begin(), box.end());
+    const Result<uint32_t> sent = sendRequest(std::move(message), handleBytes(handle), now_ms);
+    return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::completeInvite(const InviteHandle& handle, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    const Result<uint32_t> sent = sendRequest(InviteDone{handle}, handleBytes(handle), now_ms);
+    return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::rejectInvite(const InviteHandle& handle, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    const Result<uint32_t> sent = sendRequest(InviteReject{handle}, handleBytes(handle), now_ms);
+    return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::queryInviteStatus(const InviteHandle& handle, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    const Result<uint32_t> sent = sendRequest(InviteStatus{handle}, handleBytes(handle), now_ms);
+    return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::removeContact(std::string_view peer_user_id, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    if (!validUserId(peer_user_id) || peer_user_id == user_id_) {
+        return wrongState("peer_user_id is invalid or matches own user_id");
+    }
+    ContactRemove message{std::string(peer_user_id)};
+    std::vector<uint8_t> id(peer_user_id.begin(), peer_user_id.end());
+    const Result<uint32_t> sent = sendRequest(std::move(message), std::move(id), now_ms);
+    return sent.ok() ? okStatus() : sent.error();
 }
 
 }  // namespace ithaca::ap::control

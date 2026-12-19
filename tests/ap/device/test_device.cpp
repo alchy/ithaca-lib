@@ -194,3 +194,34 @@ TEST_CASE("device: registr kontaktu a volitelny sekundarni relay") {
     bad_opts.secondary_relay = transport::RelayEndpoint{"secondary.example.org", crypto::X25519PublicKey{}};
     CHECK(device::Device::open(bad_opts).error().code == ErrorCode::InvalidArgument);
 }
+
+TEST_CASE("device: Zero-TOFU primary_service_key_pin validation") {
+    test_support::TempDir dir("ap-device-primary-pin");
+    crypto::X25519PublicKey pin{};
+    pin.fill(0x22);
+    crypto::X25519PublicKey sec{};
+    sec.fill(0x33);
+
+    device::Device::Options opts;
+    opts.directory = dir.str();
+    opts.primary_service_key_pin = pin;
+    opts.secondary_relay = transport::RelayEndpoint{"secondary.example.org", sec};
+    auto opened = device::Device::open(opts);
+    REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+    std::unique_ptr<device::Device> dev = opened.take();
+
+    REQUIRE(dev->primaryServiceKeyPin().has_value());
+    CHECK(*dev->primaryServiceKeyPin() == pin);
+    // All-zero pin is rejected.
+    CHECK(dev->setPrimaryServiceKeyPin(crypto::X25519PublicKey{}).code == ErrorCode::InvalidArgument);
+    // Pin matching secondary relay key is rejected.
+    CHECK(dev->setPrimaryServiceKeyPin(sec).code == ErrorCode::VerificationFailed);
+    // Clearing pin works.
+    CHECK(dev->setPrimaryServiceKeyPin(std::nullopt).ok());
+    CHECK_FALSE(dev->primaryServiceKeyPin().has_value());
+
+    // Event names for invite_* and contact_remove.
+    CHECK(std::string(device::eventName(device::Event{device::InviteCreated{}})) == "invite_created");
+    CHECK(std::string(device::eventName(device::Event{device::InviteRequestReceived{}})) == "invite_request_received");
+    CHECK(std::string(device::eventName(device::Event{device::ContactRemoved{}})) == "contact_removed");
+}
