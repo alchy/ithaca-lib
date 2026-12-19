@@ -53,6 +53,7 @@ a s transportem je spojuje komponenta [`ap_connection`](ap_connection.md).
 | `transport/link_runner.h` | `LinkRunner`, `LinkHandler`, `ReconnectPolicy`, `RelayRole`, `RelayEndpoint`, `RelayFailoverPolicy`, `RelayFailover`, `systemNowMs` |
 | `transport/websocket_codec.h` | čisté funkce bez I/O: žádost o přechod (odmítá řídicí znaky v `user_agent`), kontrola odpovědi, hlavička HTTP, kodér a parser rámců (limit `WebSocketParser::kMaxFragments = 256` fragmentů na zprávu) |
 | `transport/udp_link.h` | `UdpLink`, `UdpLinkOptions` – přímá linka UDP/KCP s 8 B sekvenčním číslem zahrnutým do HMAC (`[HMAC 16 B][seq 8 B][typ 1 B][data]`), 64paketovým anti-replay oknem, kontrolou `from == peer_` po nominaci, filtrací nebezpečných kandidátů (`allow_loopback = false`) a nulováním klíčů přes `crypto::secureZero` |
+| `transport/noise_datagram_link.h` | `DatagramCipher`, `NoiseDatagramLink`, `NoiseDatagramLinkOptions`, `DatagramKeys`, `DatagramStats`, `deriveDatagramKeys` – nespolehlivé šifrované UDP datagramy bez KCP pro nízkolatenční média (AEAD ChaCha20-Poly1305 / AES-256-GCM, 0-RTT HKDF `"ap/1 call-dgram"`, 64paketové anti-replay okno, limit `kMaxDatagramPayload = 1180` B, kontrola `from == peer_` / autentizovaná migrace) |
 
 ## Port `Link`
 
@@ -190,10 +191,44 @@ opened.link->close();
 
 Běžná aplikace `Link` přímo nepoužívá – bere [`ControlConnection`](ap_connection.md).
 
+## `DatagramCipher` a `NoiseDatagramLink`
+
+Nízkolatenční přímý datagramový kanál nad `net::UdpProbe` pro hlas a video **bez KCP** (žádné
+retransmise ani head-of-line blocking – ztracený paket se zahodí):
+
+- **0-RTT klíče** (`deriveDatagramKeys`): deterministické odvození směrových 32 B klíčů
+  `send_key` / `recv_key` přes HKDF-SHA256 ze sdíleného tajemství (např. exportu E2E relace)
+  se solí `session_id` (16 B) a doménovým separátorem `"ap/1 call-dgram"` (iniciátor a respondér
+  dostanou zrcadlové klíče), případně přímé předání `DatagramKeys`. Nulové tajemství, nulové
+  klíče i shodné směrové klíče (`send_key == recv_key`) se v konstantním čase odmítají.
+- **Formát na drátě** (max `kMaxDatagramPayload = 1180` B payload, celkem max `1208` B ≤ `1232` B
+  bez IP fragmentace):
+  `[verze 1 B = 0x01][příznaky 1 B = 0x00][stream_tag 2 B BE][seq 8 B BE][ciphertext][AEAD tag 16 B]`.
+- **AEAD a anti-replay** (`DatagramCipher`, čistě bez I/O): ChaCha20-Poly1305 (výchozí) nebo
+  AES-256-GCM, 12 B nonce `[0,0,0,0] || le64(seq)`, explicitní AAD
+  `"ap/1 call-dgram" || session_id || hlavička (12 B)`. Sekvenční číslo `seq` začíná na 1,
+  striktně roste (ochrana proti `UINT64_MAX`) a příjemce drží 64paketové klouzavé anti-replay
+  okno, jehož stav se mění až po úspěšném ověření AEAD.
+- **Kontrola zdroje, přenos a telemetrie** (`NoiseDatagramLink`): `send()` je best-effort
+  (zahození v jádře či síti se nehlásí jako chyba); `createNoiseDatagramLink` vyžaduje otevřený
+  `UdpProbe` (`localPort() != 0`) a povolenou cílovou adresu (`allow_loopback = false` odmítá
+  `127.0.0.0/8` mimo lokální testy). Výchozí přísná kontrola `from == peer_` zahodí pakety
+  z cizí adresy bez ovlivnění stavu okna; volitelné `allow_peer_migration = true` (výchozí
+  `false`) povolí migraci `peer_` po úspěšném AEAD ověření paketu se striktně vyšším `seq`
+  z povolené adresy – pozor, při zapnutí může on-path útočník přeposláním pravého paketu
+  z jiné zdrojové adresy přesměrovat odchozí provoz (bez porušení důvěrnosti a autenticity).
+  Statistiky (`DatagramStats`: `packets_sent`, `packets_received`, `packets_dropped_replay`,
+  `packets_dropped_auth`, `bytes_sent`, `bytes_received`) a bezpečné nulování klíčového
+  materiálu v `close()` i destruktoru přes `crypto::secureZero`.
+- **Vláknový model**: jedna instance `DatagramCipher` i `NoiseDatagramLink` patří **jednomu
+  vlastnickému vláknu** (včetně `close()`). Jediná metoda bezpečná z jiného vlákna je `wake()`
+  (přeruší blokující `receive()`, načež vlastnické vlákno zavolá `close()`). Nic není `RT-SAFE`.
+
 ## Testy
 
 | Test | Co ověřuje |
 |---|---|
+| `test_ap_transport_noise_datagram_link` | `deriveDatagramKeys`, obousměrný `DatagramCipher` (ChaCha20-Poly1305 i AES-256-GCM), limit MTU (`kMaxDatagramPayload`), 64paketové anti-replay okno (duplicity, staré pakety, out-of-order), zfalšovaný tag/ciphertext/hlavička/cizí `session_id`, přenos přes loopback `UdpProbe`, přísná kontrola `from == peer_` i autentizovaná migrace |
 | `test_ap_transport_websocket_codec` | klíč a `Accept` podle RFC 6455, žádost a kontrola odpovědi, hlavička HTTP, maskování a délky rámců, fragmenty, řídicí rámce, porušení protokolu |
 | `test_ap_transport_relay_address` | tvary adresy relay, uzel nohy jen `a-z0-9`, jména výčtů proti katalogu logu |
 | `test_ap_transport_link_runner` | trubka v paměti; smyčka vlákna: zprávy, úlohy z jiného vlákna, časovač, zastavení, opakování s rostoucí prodlevou a nový začátek, `reconnectNow`, Active-Passive failover primár → sekundár s vlastním klíčem → návrat na primár |
@@ -217,7 +252,7 @@ a macOS je třeba pustit `test_ap_network_*` (viz [net](net.md) a [crypto](crypt
 ## Co zatím chybí
 
 - Cesta přes HTTP proxy (M1b, po spiku S7) – viz výše.
-- Přímá cesta (TCP / UDP, hole punching – M1c), `Dialer`, `Listener`, `DatagramLink`.
+- Přímá cesta přes TCP (`Dialer`, `Listener`; přímá cesta přes UDP už existuje v `UdpLink` a `NoiseDatagramLink`).
 - Reakce na změnu sítě: `reconnectNow()` existuje, ale změnu sítě zatím nikdo nezjišťuje.
 - Komprese WebSocketu (`permessage-deflate`) se záměrně nenabízí – nese už šifrovaná data.
 

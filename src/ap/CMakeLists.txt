@@ -87,6 +87,7 @@ if(ITHACA_LIB_WITH_AP)
         transport/http_client.cpp
         transport/link_runner.cpp
         transport/memory_link.cpp
+        transport/noise_datagram_link.cpp
         transport/proxy_auth.cpp
         transport/proxy_tunnel.cpp
         transport/relay_address.cpp
