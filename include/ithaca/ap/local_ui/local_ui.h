@@ -86,6 +86,8 @@ public:
         // (parametr NAMESPACE).
         const Asset* assets = nullptr;
         size_t       asset_count = 0;
+        // Vola se jednou pri prvnim nacteni "/" (napr. okamzite smazani spousteciho souboru HTML).
+        std::function<void()> on_first_visit;
     };
 
     // Zacne naslouchat na 127.0.0.1 a nastavi `service.setOnChange`. `service` musi rozhrani prezit.

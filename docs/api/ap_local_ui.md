@@ -23,8 +23,8 @@ Dvě části, každá samostatně použitelná a zkoušená:
 
 ## Závislosti
 
-- Komponenty `core`, `net` (soket, naslouchání), `crypto` (náhoda tokenu, mazání tajemství). JSON:
-  vložená `nlohmann/json` (jen uvnitř zdrojů).
+- Komponenty `core`, `net` (soket, naslouchání), `crypto` (náhoda tokenu, mazání tajemství), `io`
+  (`writePrivateFile` pro spouštěč prohlížeče). JSON: vložená `nlohmann/json` (jen uvnitř zdrojů).
 - Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_local_web)`.
 - Vložení stránky: `cmake/ApLocalUiAssets.cmake` (spouští se při překladu přes `cmake -P`,
   žádný jiný nástroj) s `-DNAMESPACE=<jmenný prostor>` (pole `<NAMESPACE>::kAssets`, `kAssetCount`).
@@ -72,7 +72,7 @@ Rozhraní ovládá zařízení aplikace, proto se každá vrstva hlídá zvláš
 | `Host` musí být `127.0.0.1:<port>`, `localhost:<port>` nebo `[::1]:<port>` (DNS rebinding) | 421 `host_not_allowed` |
 | `Origin`, když přišel, musí být `http://` + jedna z těchto hodnot | 403 `origin_not_allowed` |
 | `Sec-Fetch-Site` jiné než `same-origin` / `none` (výjimka: přechod na stránku – `GET /` s `Sec-Fetch-Mode: navigate` a `Sec-Fetch-Dest: document`, např. ze spouštěče `file://`) | 403 `cross_site` |
-| program otevře prohlížeč na **spouštěč** (`writeLauncher`: soubor HTML jen pro vlastníka v profilu, přesměruje na odkaz s tokenem), ne na odkaz – token tak není v argumentech procesů `xdg-open` / `open` / prohlížeče | – |
+| program otevře prohlížeč na **spouštěč** (`writeLauncher`: soubor HTML zapsaný přes `io::writePrivateFile` jen pro vlastníka v profilu, přesměruje na odkaz s tokenem; po prvním načtení `/` ho `on_first_visit` ihned smaže), ne na odkaz – token tak není v argumentech procesů `xdg-open` / `open` / prohlížeče ani nezůstává na disku | – |
 | každé `/api/…` nese `Authorization: Bearer <token>`; porovnání v konstantním čase; token v adrese neplatí | 401 `token_mismatch` |
 | akce jen `POST` s `Content-Type: application/json`; jiné metody 405, žádné CORS ani `OPTIONS` | 415 `json_required`, 405 |
 | tělo nejvýš 64 KiB, hlavičky 16 KiB / 64 hlaviček, cíl 2 KiB, `Transfer-Encoding` ne | 413, 431, 414, 501 |

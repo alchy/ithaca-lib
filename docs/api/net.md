@@ -59,11 +59,14 @@ nedědí do potomků (`CLOEXEC`).
 ## Měření cesty
 
 `route.h`: `traceRoute(host, options)` vrátí skoky po routerech k počítači (`ttl`, adresa 4 / 16 B
-nebo nic, prostřední odezva v ms) a zda odpověděl sám cíl. Nepotřebuje práva správce: Windows
-`IcmpSendEcho`, Linux datagramový ICMP soket (nebo UDP) s frontou chyb soketu. Na macOS zatím
-vrací `Unsupported`. Volání blokuje; mlčící routery ho prodlužují, meze jsou v `RouteOptions`
-(nejvýš 64 skoků, po 8 mlčících za sebou konec, celkem 90 s). `addressText` a `reverseName`
-převedou adresu na text a na jméno z DNS. Z příkazové řádky: `apssh route [počítač]`.
+nebo nic, prostřední odezva v ms) a zda odpověděl sám cíl. Nepotřebuje práva správce na všech třech
+platformách: Windows `IcmpSendEcho` / `Icmp6SendEcho2`, Linux datagramový ICMP soket (nebo UDP) s
+frontou chyb soketu (`IP_RECVERR`), macOS / BSD neprivilegovaný datagramový `SOCK_DGRAM` +
+`IPPROTO_ICMP` / `IPPROTO_ICMPV6` s `IP_TTL` / `IPV6_UNICAST_HOPS` a `poll()` + `recvfrom()`. Na
+ostatních systémech vrací `Unsupported`. Volání blokuje; mlčící routery ho prodlužují, meze jsou v
+`RouteOptions` (nejvýš 64 skoků, po 8 mlčících za sebou konec, celkem 90 s). `addressText` a
+`reverseName` převedou adresu na text a na jméno z DNS. Z příkazové řádky: `apssh route [počítač]`
+nebo `apssh route --device <zařízení>`.
 
 ## Chyby
 

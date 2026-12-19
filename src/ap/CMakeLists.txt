@@ -162,7 +162,7 @@ if(ITHACA_LIB_WITH_AP)
     target_compile_features(ithaca_ap_local_web PUBLIC cxx_std_20)
     target_link_libraries(ithaca_ap_local_web
         PUBLIC  ithaca::core
-        PRIVATE ithaca::net ithaca::crypto ithaca::json)
+        PRIVATE ithaca::net ithaca::crypto ithaca::io ithaca::json)
 
     # --- ap_c: ploche C API a sdilena knihovna `ap` ---------------------------------------
     # Jediny sdileny cil knihovny (ap.dll / libap.so / libap.dylib); nad nim stoji balicek

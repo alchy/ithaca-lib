@@ -1,17 +1,13 @@
 // @component ap_local_web
 // @purpose   Implementace weboveho rozhrani: ochrana pozadavku (Host, Origin, Sec-Fetch-Site, token), smerovani na stranku / snimek / proud / akce, rozesilani snimku do proudu udalosti.
-// @depends   crypto, util
+// @depends   crypto, io, util
 // @thread    any
 #include <ithaca/ap/local_ui/local_ui.h>
 
 #include <ithaca/crypto/random.h>
 #include <ithaca/crypto/secret_bytes.h>
+#include <ithaca/io/private_file.h>
 #include <ithaca/util/utf8_path.h>
-
-#if !defined(_WIN32)
-#  include <fcntl.h>
-#  include <unistd.h>
-#endif
 
 #include <algorithm>
 #include <array>
@@ -21,7 +17,6 @@
 #include <condition_variable>
 #include <mutex>
 #include <filesystem>
-#include <fstream>
 #include <optional>
 #include <span>
 #include <thread>
@@ -126,33 +121,16 @@ Status writeLauncher(const std::string& path, std::string_view url) {
                                  c == '.' || c == '#' || c == '=' || c == '_' || c == '-';
                       });
     if (!safe) return makeError(ErrorCode::InvalidArgument, "the launcher takes only a LocalUi link");
-    const std::string page = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\">"
-                             "<meta http-equiv=\"refresh\" content=\"0;url=" + std::string(url) + "\"><title>…</title></head>"
-                             "<body><a href=\"" + std::string(url) + "\">open</a></body></html>\n";
+    std::string page = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\">"
+                       "<meta http-equiv=\"refresh\" content=\"0;url=" + std::string(url) + "\"><title>…</title></head>"
+                       "<body><a href=\"" + std::string(url) + "\">open</a></body></html>\n";
     const std::filesystem::path file = util::u8path(path);
     std::error_code             ignored;
     std::filesystem::remove(file, ignored);   // stary soubor (i odkaz) pryc; novy jen pro vlastnika
-#if defined(_WIN32)
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    if (!out) return makeError(ErrorCode::Io, "the launcher cannot be written");
-    out.write(page.data(), static_cast<std::streamsize>(page.size()));
-    out.close();
-    if (!out) return makeError(ErrorCode::Io, "the launcher cannot be written");
-#else
-    const int fd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
-    if (fd < 0) return makeError(ErrorCode::Io, "the launcher cannot be created");
-    size_t written = 0;
-    while (written < page.size()) {
-        const ssize_t count = ::write(fd, page.data() + written, page.size() - written);
-        if (count <= 0) {
-            ::close(fd);
-            return makeError(ErrorCode::Io, "the launcher cannot be written");
-        }
-        written += static_cast<size_t>(count);
-    }
-    if (::close(fd) != 0) return makeError(ErrorCode::Io, "the launcher cannot be written");
-#endif
-    return okStatus();
+    const Status written = io::writePrivateFile(
+        path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(page.data()), page.size()));
+    crypto::secureZero(page.data(), page.size());
+    return written;
 }
 
 bool bearerMatches(std::string_view authorization, std::string_view token) noexcept {
@@ -190,6 +168,7 @@ struct LocalUi::Impl {
     bool                                       stopping = false;
     std::thread                                hub;
     std::atomic<bool>                          stopped{false};
+    std::atomic<bool>                          first_visit_fired{false};
 
     Impl(UiBackend& target, Options chosen) : service(target), options(std::move(chosen)) {}
 
@@ -275,6 +254,12 @@ struct LocalUi::Impl {
         if (path.rfind("/api/", 0) == 0) return api(request, path.substr(5));
         if (const Asset* asset = this->asset(path)) {
             if (request.method != "GET") return refuse(405, "method_not_allowed", "Method not allowed.");
+            if (path == "/" && options.on_first_visit && !first_visit_fired.exchange(true)) {
+                try {
+                    options.on_first_visit();
+                } catch (...) {
+                }
+            }
             HttpResponse response;
             response.content_type = asset->content_type;
             response.body.assign(reinterpret_cast<const char*>(asset->data), asset->size);
@@ -433,6 +418,8 @@ void LocalUi::stop() {
     for (const std::shared_ptr<EventStream>& stream : streams) stream->close();
     if (impl.hub.joinable()) impl.hub.join();
     impl.server->stop();
+    crypto::secureZero(impl.session_key.data(), impl.session_key.size());
+    crypto::secureZero(impl.options.token.data(), impl.options.token.size());
 }
 
 }  // namespace ithaca::ap::local_ui

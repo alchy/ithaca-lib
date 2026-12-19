@@ -231,6 +231,17 @@ struct PeerTraffic {
     uint64_t          bytes_received = 0;
 };
 
+// Posledni znamy stav prime cesty (P2P) k jinemu zarizeni (z aktivnich i nedavnych relaci).
+struct DirectPathInfo {
+    control::DeviceId peer_device_id{};
+    std::string       path = "none";   // "direct" | "relay" | "none"
+    std::string       endpoint;        // "<adresa>:<port>" kdyz je prima adresa znama
+    std::string       reason;          // kdyz path = "relay": kod duvodu (viz Session::pathReason)
+    std::string       detail;          // kratka anglicka veta k duvodu
+    uint64_t          updated_at = 0;  // unix s; 0 = jeste nezkouseno
+    bool              active = false;  // true = prave bezi otevrena relace s timto zarizenim
+};
+
 // ---- Relace -------------------------------------------------------------------------------------------
 
 class DeviceCore;
@@ -407,6 +418,9 @@ public:
     std::vector<SessionInfo>     sessions() const;
     // Prenesena data po zarizenich (jen obsah relaci, ne ridici spojeni s relay).
     std::vector<PeerTraffic>     traffic() const;
+    // Stav prime cesty (P2P vs. relay) k jednomu nebo vsem znamym zarizenim (z aktivnich i nedavnych relaci).
+    std::optional<DirectPathInfo> directPath(const control::DeviceId& device_id) const;
+    std::vector<DirectPathInfo>   directPaths() const;
 
 private:
     // connect pres relay a cekani na odpoved (bez otevreni relace).

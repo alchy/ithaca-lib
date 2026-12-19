@@ -53,3 +53,14 @@ TEST_CASE("anything outside the shape is refused") {
     CHECK_FALSE(device::decodeRouteReport(std::vector<uint8_t>{0xff, 0x00}).ok());
     CHECK_FALSE(device::decodeRouteReport(std::vector<uint8_t>(device::kRouteMessageMax + 1, 0)).ok());
 }
+
+TEST_CASE("direct route defaults to none and attaches to Known") {
+    device::RouteShare::Known known;
+    CHECK(known.direct.path == "none");
+    CHECK(known.direct.endpoint.empty());
+    CHECK(known.direct.reason.empty());
+    CHECK_FALSE(known.direct.active);
+    CHECK(known.direct.measured_at == 0);
+    CHECK_FALSE(known.direct.reached);
+    CHECK(known.direct.hops.empty());
+}
