@@ -510,7 +510,7 @@ používat víc vláken najednou.
 | `argon2id(password, salt, *, memory_kib, iterations, parallelism, output_size=32, secret=b"", associated_data=b"")` | `bytes` | RFC 9106; meze v [crypto](crypto.md#argon2id-argon2idwithsecret); blokuje (desítky až stovky ms) – ne z GUI vlákna, v `asyncio` přes `asyncio.to_thread` |
 | `SEAL_TO_DEVICE_OVERHEAD_BYTES` | `int` = 82 | |
 | `seal_to_device(plaintext, associated_data, recipient_device_id, key_agreement_key)` | `bytes` | `recipient_device_id` 32 B, `key_agreement_key` 65 B; `len = len(plaintext) + 82` ([ap_secure](ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice)) |
-| `verify_key_agreement_signature(signing_key, key_agreement_key, signature)` | `None` | ověří dohodový klíč příjemce před `seal_to_device`; jinak `VerificationFailedError` |
+| `verify_key_agreement_signature(signing_key, key_agreement_key, signature)` | `None` | ověří dohodový klíč příjemce před `seal_to_device`; neplatný podpis `VerificationFailedError`, klíč není bod nebo špatná délka `InvalidArgumentError` |
 | `open_from_device(keys, sealed, associated_data)` | `bytes` | `keys` = `ithaca.ap.core.DeviceKeys` |
 | `read_private_file(path, max_size)` / `shred_file(path)` | `bytes` / `None` | `path` = `str` nebo `pathlib.Path`; fail-closed čtení a skartace ([io](io.md#soukromý-soubor-čtení-a-skartace)) |
 

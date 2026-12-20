@@ -80,7 +80,8 @@ nulovými bity. Z `n` znaků vznikne `floor(5n / 8)` bajtů. Příklad: bajt `f`
 **čísel**; tady se používá na bajty se stejným pořadím bitů jako RFC 4648 (`"foobar"` →
 RFC 4648 `MZXW6YTBOI`, Crockford `CSQPYRK1E8`). Kontrolní znak (mod 37) ze specifikace se
 nepoužívá – kontrolu si dělá aplikace. Výstup je kompatibilní s jinými knihovnami „Crockford Base32
-pro bajty“ (např. Go `encoding/base32` s Crockfordovou abecedou), ne s převodem celého čísla. Kód, který nemá celé bajty (např. 202 bitů ve 41 znacích),
+pro bajty“ (např. Go `encoding/base32` s Crockfordovou abecedou), ne s převodem celého čísla. Kód, jehož délka v bitech není násobkem 8 (např. 202 bitů dat → 41 znaků
+po 5 bitech, poslední znak doplněný 3 nulovými bity),
 si aplikace poskládá po znacích funkcemi `crockfordSymbol` a `crockfordValue` – bez vlastní abecedy:
 
 ```cpp
@@ -108,9 +109,8 @@ kanonický zápis; režim `Human` navíc toleruje přesně vyjmenované varianty
 mezery ani konce řádků knihovna neořezává – text od uživatele si aplikace před dekódováním ořízne
 (`strip()`), jinak dostane `Format`:
 
-- Base32: jen velká písmena A–Z a číslice 2–7; délka, která mohla vzniknout zakódováním (počet znaků
-  bez výplně mod 8 je 0, 2, 4, 5 nebo 7 – tolik znaků dá posledních 0, 1, 2, 3 nebo 4 bajtů, které
-  nevyplní celou pětici; např. 3 znaky nevzniknou z žádného počtu bajtů); nulové doplňkové bity; výplň `=` přesně podle volby:
+- Base32: jen velká písmena A–Z a číslice 2–7; délka, která mohla vzniknout zakódováním (znaků bez výplně
+  mod 8 = 0, 2, 4, 5, 7 dá 0, 1, 2, 3, 4 bajtů za celými pěticemi; mod 8 = 1, 3, 6 je `Format`); nulové doplňkové bity; výplň `=` přesně podle volby:
   `Required` = délka násobkem 8 a výplň jen na konci, `None` = žádné `=`. Mezery a konce řádků jsou chyba.
 - Crockford `Canonical`: jen znaky `0–9 A–Z` bez `I L O U` (přesně výstup kódování). `Human`: malá
   písmena = velká, `I` a `L` = 1, `O` = 0, pomlčky `-` se přeskočí; `U`, mezera a jiné znaky jsou
@@ -120,6 +120,10 @@ mezery ani konce řádků knihovna neořezává – text od uživatele si aplika
 
 **Chyby:** `Format` (Python `ap.FormatError`, C `AP_FORMAT`) – neplatný znak, délka, doplňkové bity
 nebo výplň; `InvalidArgument` (Python `ap.InvalidArgumentError`) – u `…Into` je výstup menší než potřeba. Text chyby **nikdy neobsahuje** dekódovaná data.
+
+**Recept – seed TOTP:** seed z `otpauth://…&secret=…` nebo opsaný uživatelem: aplikace odstraní mezery
+a převede na velká písmena, pak `base32DecodeInto(…, Base32Padding::None, …)` (Python
+`base32_decode(seed.replace(" ", "").upper(), padding=False)`).
 
 **Tajemství:** dekódovaný text bývá tajný (seed TOTP, fráze zálohy). Varianty `…Into` zapisují do
 paměti volajícího, typicky `crypto::SecretBytes::mutableView()` – klíč tak nevznikne v dočasném
@@ -188,6 +192,16 @@ except ap.FormatError as error:
 ```c
 /* print_ap_error: pomocná funkce volajícího, viz crypto.md (společné konvence C) */
 #include <ithaca/ap/ap_c.h>
+
+/* int32_t ap_base32_encode(const uint8_t* data, size_t size, int32_t padding, ap_buffer* out_text);
+   int32_t ap_base32_decode(const char* text, size_t text_size, int32_t padding, ap_buffer* out_data);
+           padding: 1 = s výplní '=', 0 = bez výplně
+   int32_t ap_crockford_encode(const uint8_t* data, size_t size, ap_buffer* out_text);
+   int32_t ap_crockford_decode(const char* text, size_t text_size, int32_t human, ap_buffer* out_data);
+           human: 0 = kanonický text, 1 = text od člověka
+   int32_t ap_base45_encode(const uint8_t* data, size_t size, ap_buffer* out_text);
+   int32_t ap_base45_decode(const char* text, size_t text_size, ap_buffer* out_data);
+   Text na výstupu je bez koncové nuly; mezery na okrajích C neořezává – ořízne volající. */
 #include <stdio.h>
 #include <string.h>
 

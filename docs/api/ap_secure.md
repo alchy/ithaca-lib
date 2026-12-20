@@ -191,8 +191,11 @@ dává seznam zařízení účtu; vlastní `device_id` a klíče zařízení dá
 (C++ `secure::deviceIdOf(keys.signingPublicKey())`, Python `keys.describe().device_id`,
 C `ap_device_keys_describe`). V C je `keys` typu `ap_device_keys*` z `ap_device_keys_generate`,
 `ap_device_keys_from_serialized` nebo `ap_device_keys_from_callbacks` (hardware), viz [ap_c](ap_c.md).
-Odesílatele dovnitř dat podepíše aplikace sama (např. `crypto::DeviceKeys::sign` / `p256Verify`) – seal
-to nedělá.
+Odesílatele dovnitř dat podepíše aplikace sama – seal to nedělá: odesílatel
+`Result<P256Signature> crypto::DeviceKeys::sign(ByteView message)`, příjemce
+`Status crypto::p256Verify(ByteView public_key, ByteView message, ByteView signature)` (`ithaca/crypto/p256.h`)
+se `signing_key` odesílatele z jeho záznamu zařízení. Ochranu proti opakování (pořadové číslo nebo
+čas a doba platnosti) nese obsah dat nebo AAD; formát i uložení „co už jsem viděl“ určuje aplikace.
 
 - **Velikost:** `sealToDevice(x).size() == x.size() + kSealToDeviceOverheadBytes` vždy (i pro 0 B);
   z toho aplikace počítá limity schránky. Tvar je zmrazený (`static_assert`).
@@ -298,8 +301,8 @@ assert len(box) == len(frame) + primitives.SEAL_TO_DEVICE_OVERHEAD_BYTES
 try:
     plain = primitives.open_from_device(keys, box, LABEL + sender_device_id)
 except ap.ApError as error:
-    if error.name == "Device":
-        raise                                         # čip neodpověděl – zkusit později
+    if error.name in ("Device", "Internal"):
+        raise                                         # čip neodpověděl / paměť – zkusit později
     plain = None                                      # vadný nebo cizí box: zahodit
 
 # Vyzkoušení na jednom počítači:
@@ -313,10 +316,26 @@ assert primitives.open_from_device(keys, box, b"aad") == b"ahoj"
 ```c
 /* print_ap_error: pomocná funkce volajícího, viz crypto.md (společné konvence C) */
 #include <ithaca/ap/ap_c.h>
+
+/* Vše deklaruje ap_c.h:
+   typedef struct ap_device_keys ap_device_keys;   neprůhledný klíč zařízení (ap_device_keys_generate…)
+   int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
+           const uint8_t* key_agreement_key, size_t key_agreement_key_size,
+           const uint8_t* signature, size_t signature_size);
+   int32_t ap_fingerprint(const char* role, const uint8_t* key, size_t key_size, ap_buffer* out_fingerprint);
+   int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size,
+           const uint8_t* associated_data, size_t associated_data_size,
+           const uint8_t* recipient_device_id, size_t device_id_size,
+           const uint8_t* key_agreement_key, size_t key_agreement_key_size, ap_buffer* out_sealed);
+   int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* sealed, size_t sealed_size,
+           const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext);
+   size_t  ap_seal_to_device_overhead_bytes(void);
+   Vlastní chyby (neshoda device_id) ap_last_error nenese – text vypíše volající sám. */
 #include <stdio.h>
 #include <string.h>
 
-/* odesílatel: rec_* z ověřeného seznamu zařízení */
+/* odesílatel: rec_* z ověřeného seznamu zařízení; aad sestaví obě strany stejně,
+   např. "moje-schranka/1" || device_id odesílatele (32 B) */
 ap_buffer owner = {0}, box = {0}, plain = {0};
 int32_t rc = ap_verify_key_agreement_signature(rec_signing_key, 65, rec_key, 65, rec_signature, 64);
 if (rc == AP_OK) rc = ap_fingerprint("device", rec_signing_key, 65, &owner);

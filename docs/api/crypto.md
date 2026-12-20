@@ -203,7 +203,7 @@ const crypto::Sha256Digest& bytes = digest.value();
 
 **Bajty a tajemství (`ithaca/crypto/secret_bytes.h`, jmenný prostor `ithaca::crypto`).**
 
-- `ByteView` = `std::span<const uint8_t>`; vznikne implicitně z `std::vector<uint8_t>`, `std::array<uint8_t, N>`
+- `crypto::ByteView` = `std::span<const uint8_t>` (jen v `ithaca::crypto`, ne `ithaca::ByteView`); vznikne implicitně z `std::vector<uint8_t>`, `std::array<uint8_t, N>`
   i `SecretBytes::view()`. Z textu: `ByteView(reinterpret_cast<const uint8_t*>(s.data()), s.size())`.
 - `SecretBytes()` – prázdný; `SecretBytes(size_t size)` – nulami vyplněný buffer; `SecretBytes(ByteView data)`
   – kopie dat (původní paměť si volající vynuluje sám); `view()` → `ByteView`, `mutableView()` →
@@ -246,7 +246,7 @@ ukončený nulou (UTF-8). Vstupní ukazatel smí být `NULL`, když je délka 0.
 chybě zůstane `{NULL, 0}`, takže `ap_buffer_free` je bezpečné volat vždy (typ:
 `typedef struct ap_buffer { uint8_t* data; size_t size; } ap_buffer;`, `ap_c.h` vkládá `<stdint.h>`
 i `<stddef.h>`). `int32_t ap_last_error(ap_buffer* out_text)` vyplní text poslední chyby **tohoto
-vlákna** (UTF-8, **bez** koncové nuly – tiskněte `%.*s`; po úspěšném volání prázdný), kterou nastavila knihovna (vlastní chyby volajícího, např.
+vlákna** (UTF-8, **bez** koncové nuly – tiskněte `%.*s`; po úspěšném volání kterékoli funkce knihovny je prázdný), kterou nastavila knihovna (vlastní chyby volajícího, např.
 `fopen`, do něj nejdou). Tajné vstupy ve vlastní paměti (heslo, seed) si volající v C po použití
 vynuluje sám: macOS `memset_s` (`#define __STDC_WANT_LIB_EXT1__ 1` před `<string.h>`), Linux/glibc
 a BSD `explicit_bzero` (`<string.h>`), Windows `SecureZeroMemory` (`<windows.h>`); obyčejný `memset`
@@ -463,6 +463,8 @@ ap_sha256_stream_free(stream);                 /* NULL je dovolený */
 
 ### `blake2b`, `blake2bKeyed`
 
+Hlavička `ithaca/crypto/blake2b.h`, jmenný prostor `ithaca::crypto`:
+
 ```cpp
 Result<std::vector<uint8_t>> blake2b(ByteView data, size_t output_size = 64);
 Result<std::vector<uint8_t>> blake2bKeyed(ByteView key, ByteView data, size_t output_size = 64);
@@ -471,9 +473,13 @@ Result<std::vector<uint8_t>> blake2bKeyed(ByteView key, ByteView data, size_t ou
 - **Účel:** BLAKE2b podle RFC 7693 – hash s volitelnou délkou výstupu, s klíčem jako MAC.
 - **Parametry:** `output_size` 1–64 B; `key` 0–64 B (prázdný klíč = totéž jako `blake2b`).
   Délka výstupu je součástí parametrů: 32 B výstup **není** prvních 32 B ze 64 B výstupu.
-- **Chyby:** `InvalidArgument` (délka výstupu nebo klíče mimo meze), `Internal`.
+- **Chyby:** `InvalidArgument` (délka výstupu nebo klíče mimo meze; v C i `NULL` s nenulovou délkou),
+  `Internal` (chyba převzatého kódu nebo nedostatek paměti – nemá nastat; zalogovat a nepokračovat).
+  Python: data jiného typu než bajty → `TypeError`.
 - **Vlákna:** libovolné mimo RT; neběží pod zámkem komponenty.
 
+- **Kontrolní vektor s klíčem:** `blake2bKeyed(b"k" × 32, "abc", 32)` =
+  `0a9b1f4f633832a535f3e4539d906998c3814fbcd4cc136e57e8ea742ac36b61` (shodné s `hashlib.blake2b`).
 - **Kontrolní vektor:** `blake2b("abc")` (64 B) začíná `ba80a53f981c4d0d6a2797b69f12f6e9`
   (RFC 7693, příloha A); stejné hodnoty dá Python `hashlib.blake2b`.
 
@@ -541,8 +547,9 @@ Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView sal
     horní mez prakticky není; není tajná, ukládá se vedle výsledku.
   - `params.memory_kib` – paměť v KiB, nejméně `8 * parallelism`, nejvýš 4 194 304 (= 4 GiB,
     `kArgon2MaxMemoryKib`);
-    `params.iterations` 1–1024; `params.parallelism` 1–255. Hodnoty volí aplikace (RFC 9106,
-    kap. 4: např. 65536 / 3 / 4, nebo pro slabší zařízení 19456 / 2 / 1).
+    `params.iterations` 1–1024; `params.parallelism` 1–255. Hodnoty volí aplikace: RFC 9106,
+    kap. 4 doporučuje 2 GiB / 1 / 4, nebo při omezené paměti 65536 / 3 / 4; pro slabá zařízení
+    (telefon) se používá minimum podle OWASP Password Storage Cheat Sheet 19456 / 2 / 1.
   - `output_size` – délka klíče 4–1024 B.
   - `secret` a `associated_data` (jen `argon2idWithSecret`) – tajný „pepř“ (např. klíč z čipu)
     a veřejná přidružená data; prázdné hodnoty dají totéž co `argon2id`.
@@ -553,8 +560,10 @@ Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView sal
   (např. `{"kdf": "argon2id", "v": 19, "m": 65536, "t": 3, "p": 4, "len": 32, "salt": …}`).
   **Neukládá se** heslo, výsledný klíč ani `secret` – ten zůstává tam, odkud přišel (čip), jinak by
   ztratil smysl.
-- **Krátký PIN:** Argon2 hádání jen zpomalí; 6místný PIN se dá vyzkoušet celý. U PINu proto
-  `argon2idWithSecret` s tajemstvím, které útočník nemá (klíč z čipu), a omezení počtu pokusů v aplikaci.
+- **Krátký PIN:** Argon2 hádání jen zpomalí; 6místný PIN se dá vyzkoušet celý. Pravidlo:
+  když zařízení má čip s tajemstvím (Keystore/Secure Enclave), použijte `argon2idWithSecret`
+  s tímto tajemstvím; bez čipu `argon2id` – a vždy omezení počtu pokusů v aplikaci (např. po 5
+  chybách prodleva nebo smazání). Příklady níže ukazují variantu bez čipu.
 - **Chyby:** `InvalidArgument` (Python `ap.InvalidArgumentError`) – parametry mimo meze, krátká sůl,
   délka výstupu (kontroluje se **před** alokací, takže parametry z poškozeného souboru nezaberou paměť);
   `Internal` (Python `ap.InternalError`) – nedostatek paměti pro `memory_kib` nebo selhání cizího kódu.
@@ -611,11 +620,24 @@ except ap.InternalError:
 ```
 
 ```c
+#define __STDC_WANT_LIB_EXT1__ 1           /* memset_s na macOS */
 #include <ithaca/ap/ap_c.h>
-ap_buffer key = {0};
-if (ap_argon2id(pin, pin_size, salt, 16, NULL, 0, NULL, 0, 19456, 2, 1, 32, &key) == AP_OK) {
+#include <stdio.h>
+#include <string.h>
+/* int32_t ap_argon2id(const uint8_t* password, size_t password_size, const uint8_t* salt, size_t salt_size,
+           const uint8_t* secret, size_t secret_size, const uint8_t* associated_data, size_t associated_data_size,
+           uint32_t memory_kib, uint32_t iterations, uint32_t parallelism, size_t output_size, ap_buffer* out_key); */
+int32_t derive(uint8_t* pin, size_t pin_size, const uint8_t salt[16]) {
+    ap_buffer key = {0};
+    int32_t rc = ap_argon2id(pin, pin_size, salt, 16, NULL, 0, NULL, 0, 19456, 2, 1, 32, &key);
+    memset_s(pin, pin_size, 0, pin_size);  /* PIN volajícího vynulovat hned (i po chybě) */
+    if (rc != AP_OK) {
+        print_ap_error("argon2id");        /* pomocná funkce výše */
+        return rc;
+    }
     /* key.data, key.size == 32 */
     ap_buffer_free(&key);                  /* vynuluje a uvolní */
+    return AP_OK;
 }
 ```
 
