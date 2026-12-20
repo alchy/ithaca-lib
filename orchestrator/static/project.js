@@ -1287,6 +1287,13 @@ async function renderRules() {
   const article = el("article", "doc-article");
   renderMarkdown(data.markdown, article, null);
   content.append(article);
+  // Poznatky ze samostatneho souboru (project.json lessons).
+  if (data.lessons_markdown) {
+    content.append(el("div", "hint", "Poznatky: " + data.lessons_path));
+    const lessons = el("article", "doc-article");
+    renderMarkdown(data.lessons_markdown, lessons, null);
+    content.append(lessons);
+  }
 }
 
 // Odkaz na prehledu: pocet poznatku a posledni tri.
@@ -1299,7 +1306,7 @@ async function rulesBlock() {
   link.onclick = (event) => { event.preventDefault(); openGlobal("rules"); };
   block.append(link);
   const list = el("ul");
-  for (const lesson of data.lessons.slice(-3).reverse()) list.append(el("li", "", lesson.date + " · " + lesson.lesson + " → " + lesson.consequence));
+  for (const lesson of data.lessons.slice(-3).reverse()) list.append(el("li", "", lesson.date + " · " + lesson.lesson.replace(/\*\*/g, "") + " → " + lesson.consequence));
   block.append(list);
   return block;
 }

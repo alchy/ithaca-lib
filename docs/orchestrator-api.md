@@ -238,6 +238,7 @@ neexistují (`404`).
 | `screens` | Markdown katalogu obrazovek GUI (brána `gui-conformance`) |
 | `mockups` | seznam `{section, variant, file, binding}`: HTML mockup GUI pro úsek; `binding: true` = závazná varianta |
 | `rules` | Markdown pravidel a poznatků projektu (záložka Pravidla) |
+| `lessons` | samostatný Markdown poznatků (tabulka pod nadpisem „Poznatky“, sloupce podle záhlaví ID, Datum, Poznatek, Důsledek); bez klíče se poznatky berou z tabulky v `rules` |
 | `gui` | `{documents: [{title, path}], applications: [{id, title, section, mockup: "varianta/stránka.html", documents: [{title, path}]}]}` – záložka GUI design |
 
 Relativní cesty se berou od složky souboru `project.json`. Neznámý klíč nebo chybná hodnota
@@ -270,6 +271,14 @@ Mazání není; formulář proto varuje „Sem nepatří hesla, klíče ani toke
 (`target=_blank`, `rel="noopener noreferrer"`), jiné schéma (`javascript:`, `file:` …) se ukáže jako text; text
 poznámky se vkládá přes `textContent` (žádné HTML). Formulář se při automatickém obnovení nepřekresluje
 (rozepsaný text, fokus i pozice zůstanou).
+
+**Kontrola odkazů (projektový režim):** zápis (`POST`, `PATCH`) s `module_id`, které není v žádném zdroji
+architektury, nebo s `feature_id`, které není v katalogu `features`, skončí `400` s popisem chyby. Kontrola
+proběhne jen, když je s čím porovnat (architektura má moduly, katalog je nastavený a čitelný).
+
+**Varování vlastníka úseku:** když zapisuje vlastník jednoho úseku (`owners`) do jiného úseku, zápis projde,
+ale do deníku úseku se přidá záznam `agent=orchestrator`, `task=vlastnik-useku`, text `VAROVANI: …`. Koordinátor,
+`user` a generátory (jména mimo `owners`) se nehlásí.
 
 **Koordinátor:** stav kontraktu (`frozen`, `draft`) a rozhodnutí o zpětné vazbě (`decision` ≠ `pending`,
 `reason`) smí zapsat jen `X-Actor` rovný vlastníkovi `default_section` nebo `user` (webGUI); jinak `403`.
@@ -436,6 +445,9 @@ Zdroj pravdy jsou soubory v repozitáři projektu (Markdown čitelný člověkem
 **Slovníček** (`glossary`): `## Pojem`, definice, volitelně `Viz: modul, Pojem` a `Úsek: <úsek>`. Stránka
 modulu ukazuje pojmy, které na modul odkazují (`Viz`) nebo patří do jeho úseku.
 
+ID funkce i obrazovky je z velkých písmen a číslic oddělených `-` (např. `APCHAT-ONB-01`); jakýkoli jiný
+nadpis `#`/`##` (např. „Otevřené otázky“) položku ukončí a text pod ním se k ní nepřičte.
+
 **Cíle a funkce** (`features`): `## <ID> · <název>` a řádky `Aplikace`, `Oblast`, `Verze`, `Platformy`, `Moduly`,
 `Stav` (ručně jen `planned`, `in_progress`, `blocked`; `Stav: ios=blocked` nebo pro všechny `Stav: blocked`),
 `Kritérium`; zbytek je popis. Buňka funkce × platforma (`cells`) = `{state, sources}`:
@@ -464,7 +476,7 @@ snímek), `match`, `deviation`. GUI ukáže vlevo mockup, vpravo snímek a formu
 
 | Operace | Cesta | Popis |
 |---|---|---|
-| `GET` | `/api/rules` | `{path, markdown, lessons: [{date, lesson, consequence}], warnings}` ze souboru `rules`; poznatky = první tabulka v sekci s nadpisem obsahujícím „Poznat“. |
+| `GET` | `/api/rules` | `{path, markdown, lessons: [{id, date, lesson, consequence}], lessons_path, lessons_markdown, warnings}` ze souboru `rules` (a `lessons`); poznatky = první tabulka v sekci s nadpisem obsahujícím „Poznat“; `id` ze sloupce ID nebo z tučného `**P-01**` na začátku poznatku. |
 | `GET` | `/api/sails` | Index plachet `{generated_at, source, segments: [{name, title, file, modules}], nodes: [{id, section, layer, boundary, depends_on, used_by, library}], violations: {cycles, forbidden, drift}, reduced_edges}`. |
 
 **Pravidla** se zobrazují jako globální záložka hned za Přehledem (stejný bezpečný renderer Markdownu, tabulky

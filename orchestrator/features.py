@@ -27,7 +27,9 @@ from pathlib import Path
 
 MAX_FILE = 4 * 1024 * 1024
 MANUAL_STATES = ("planned", "in_progress", "blocked")
-RE_FEATURE = re.compile(r"^##\s+([A-Za-z0-9][A-Za-z0-9_.-]*)\s*(?:·|-|:)\s*(.+?)\s*$")
+# Nadpis funkce: "## APCHAT-ONB-01 · Nazev"; jiny nadpis (napr. "## Otevrene otazky") funkci ukonci.
+RE_FEATURE = re.compile(r"^##\s+([A-Z0-9]+(?:[-_.][A-Z0-9]+)+)\s*(?:·|-|:)\s*(.+?)\s*$")
+RE_HEADING = re.compile(r"^#{1,2}\s")
 FIELDS = {
     "aplikace": "application", "oblast": "area", "verze": "version", "platformy": "platforms",
     "moduly": "modules", "stav": "manual", "kritérium": "criterion", "kriterium": "criterion",
@@ -65,6 +67,10 @@ def parse(text):
             current, body = {"id": heading.group(1), "title": heading.group(2), "application": "", "area": "",
                              "version": "", "platforms": [], "modules": [], "manual": {}, "criterion": "",
                              "description": ""}, []
+            continue
+        if RE_HEADING.match(line):
+            close()
+            current, body = None, []
             continue
         if current is None:
             continue

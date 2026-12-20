@@ -15,7 +15,7 @@ from pathlib import Path
 
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 KNOWN_KEYS = {"title", "sections", "default_section", "owners", "port", "codemap_roots", "document_roots",
-              "repository_root", "glossary", "features", "screens", "data_dir", "mockups", "rules", "gui"}
+              "repository_root", "glossary", "features", "screens", "data_dir", "mockups", "rules", "gui", "lessons"}
 
 
 class ProjectError(Exception):
@@ -159,6 +159,7 @@ def load_project(path):
         "features": _single_path(raw, "features", base),
         "screens": _single_path(raw, "screens", base),
         "rules": _single_path(raw, "rules", base),
+        "lessons": _single_path(raw, "lessons", base),
         "gui": _gui(raw.get("gui"), sections, base),
         "data_dir": _single_path(raw, "data_dir", base),
         "mockups": _mockups(raw.get("mockups", []), sections, base),
