@@ -127,6 +127,25 @@ cookies ani opakované použití spojení – jen to, co zařízení potřebuje 
 řetězce proxy autentizace (`Authorization`, přihlašovací pár, `CONNECT` požadavek) se v
 `proxy_tunnel.cpp` bezpečně nulují přes `crypto::secureZero`.
 
+Hlavička `Accept` je ve výchozí verzi `application/json`. Přetížení
+`httpGet(relay, path, accept, options, failure)` pošle vlastní hodnotu (DoH JSON u Cloudflare
+vyžaduje `application/dns-json`, jinak vrací stav 400); prázdná hodnota nebo řídicí znaky = `InvalidArgument`.
+
+```cpp
+#include <ithaca/ap/transport/http_client.h>
+
+ithaca::Result<std::string> fetchDohJson(const ithaca::ap::transport::TransportOptions& options) {
+    using namespace ithaca::ap::transport;
+    const ithaca::Result<HttpResponse> response =
+        httpGet(RelayAddress{"cloudflare-dns.com", 443}, "/dns-query?name=example.org&type=TXT", "application/dns-json", options);
+    if (!response.ok()) return response.error();
+    if (response.value().head.status != 200) {
+        return ithaca::makeError(ithaca::ErrorCode::Io, "HTTP status " + std::to_string(response.value().head.status));
+    }
+    return response.value().body;
+}
+```
+
 ## `LinkRunner` a `LinkHandler`
 
 `LinkRunner` je smyčka vlákna spojení nad libovolným automatem bez I/O. Automat se připojuje

@@ -304,6 +304,13 @@ TEST_CASE("http_client: GET s delkou, po castech, do konce spojeni a meze") {
     bad_ua.user_agent = "ap/1.0\x7f";
     CHECK(transport::httpGet(server(), "/ap/v1/compat", bad_ua).error().code == ErrorCode::InvalidArgument);
 
+    // Vlastni Accept (DoH u Cloudflare zada application/dns-json): projde; CR/LF nebo prazdna = InvalidArgument.
+    const Result<transport::HttpResponse> dns_json = transport::httpGet(server(), "/http-chunked", "application/dns-json", options);
+    REQUIRE_MESSAGE(dns_json.ok(), errorText(dns_json.error()));
+    CHECK(dns_json.value().body == "{\"chunked\": true}");
+    CHECK(transport::httpGet(server(), "/http-chunked", "a\r\nX-Injected: 1", options).error().code == ErrorCode::InvalidArgument);
+    CHECK(transport::httpGet(server(), "/http-chunked", "", options).error().code == ErrorCode::InvalidArgument);
+
     // Stejne overeni certifikatu jako u WebSocketu.
     const Result<transport::HttpResponse> wrong = transport::httpGet(server("wrong_name"), "/ap/v1/compat", options, &failure);
     REQUIRE_FALSE(wrong.ok());

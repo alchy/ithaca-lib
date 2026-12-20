@@ -4,8 +4,9 @@
 // @thread    any
 //
 // Prevzato z WIP (audit-fixes, src/ap/connection/dns_pin.cpp) temer beze zmeny: rozbor a dotaz jsou
-// stejne; zmena jen v tom, ze dotaz pouziva dnesni transport::httpGet (hlavicka Accept: application/json,
-// kterou Cloudflare i Google prijimaji), WIP kvuli tomu menil signaturu httpGet. Zaloha (Google) se
+// stejne; dotaz pouziva transport::httpGet s hlavickou Accept: application/dns-json (Cloudflare jinou
+// odmita stavem 400, Google ji prijima); WIP kvuli tomu menil signaturu httpGet, tady je to nova pretizena
+// verze (add-only). Zaloha (Google) se
 // zkousi jen pri Unavailable: NotFound i InvalidRecord od prvniho poskytovatele jsou konecne.
 #include <ithaca/ap/connection/dns_pin.h>
 
@@ -466,7 +467,7 @@ DnsPinLookup lookupDnsServiceKeyPin(std::string_view host, const transport::Tran
     for (const Endpoint& ep : endpoints) {
         last_source = ep.host;
         const transport::RelayAddress relay{ep.host, 443};
-        const Result<transport::HttpResponse> response = transport::httpGet(relay, ep.path, doh_options);
+        const Result<transport::HttpResponse> response = transport::httpGet(relay, ep.path, "application/dns-json", doh_options);
         if (!response.ok()) {
             last_error += (last_error.empty() ? "" : "; ") + std::string(ep.host) + ": " + response.error().message;
             continue;

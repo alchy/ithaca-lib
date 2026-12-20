@@ -57,6 +57,11 @@ Result<std::optional<std::string>> decodeChunked(std::string_view raw, size_t li
 
 Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, const TransportOptions& options,
                              ConnectFailure* failure) {
+    return httpGet(relay, path_and_query, "application/json", options, failure);
+}
+
+Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, std::string_view accept,
+                             const TransportOptions& options, ConnectFailure* failure) {
     ConnectFailure ignored = ConnectFailure::None;
     ConnectFailure& reason = failure != nullptr ? *failure : ignored;
     reason = ConnectFailure::None;
@@ -64,6 +69,10 @@ Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_an
                             std::all_of(path_and_query.begin(), path_and_query.end(),
                                         [](char character) { return character > 0x20 && character < 0x7F; });
     if (!path_valid) return makeError(ErrorCode::InvalidArgument, "HTTP path must start with '/' and be printable ASCII");
+    // Accept jde do hlavicky: jen tisknutelne ASCII bez CR/LF (jinak by slo podvrhnout dalsi hlavicky).
+    const bool accept_valid = !accept.empty() && std::all_of(accept.begin(), accept.end(),
+                                                             [](char character) { return character >= 0x20 && character < 0x7F; });
+    if (!accept_valid) return makeError(ErrorCode::InvalidArgument, "HTTP Accept must be non-empty printable ASCII");
     const std::string user_agent = userAgentOf(options);
     const bool ua_valid = std::all_of(user_agent.begin(), user_agent.end(), [](char character) {
         const auto byte = static_cast<unsigned char>(character);
@@ -82,7 +91,7 @@ Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_an
     std::string request;
     request += "GET ";
     request += path_and_query;
-    request += " HTTP/1.1\r\nHost: " + relay.hostHeader() + "\r\nAccept: application/json\r\nConnection: close\r\nUser-Agent: " +
+    request += " HTTP/1.1\r\nHost: " + relay.hostHeader() + "\r\nAccept: " + std::string(accept) + "\r\nConnection: close\r\nUser-Agent: " +
                user_agent + "\r\n\r\n";
     const auto fail = [&](const Error& error) -> Error {
         reason = error.code == ErrorCode::Timeout ? ConnectFailure::Timeout

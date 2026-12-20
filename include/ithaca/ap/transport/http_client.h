@@ -32,4 +32,9 @@ struct HttpResponse {
 Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, const TransportOptions& options,
                              ConnectFailure* failure = nullptr);
 
+// Totez s vlastni hlavickou Accept (vychozi verze posila application/json). Napr. DoH JSON u Cloudflare
+// zada "application/dns-json". `accept` = neprazdne tisknutelne ASCII, jinak InvalidArgument.
+Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, std::string_view accept,
+                             const TransportOptions& options, ConnectFailure* failure = nullptr);
+
 }  // namespace ithaca::ap::transport
