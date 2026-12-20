@@ -171,6 +171,7 @@ python3 orchestrator/client.py post previews section=avatar step=kotvy-brada \
 | `GET` | `/api/events` | Kdo co zapsal: `since_id`, `actor`, `limit`. Každý `POST` a `PATCH` vytvoří událost `{resource, row_id, action, actor}`. |
 | `GET` | `/api/meta` | Popis zdrojů (pole, výčtové hodnoty, měnitelná pole) – z něj se skládá webGUI. |
 | `GET` | `/api/docs` | Tento dokument jako `{"markdown": "..."}`. |
+| `GET` | `/api/check-runs` | Historie běhů kontrol (viz „Výsledek kontroly a historie“): `kind`, `limit` (výchozí 20, max. 500). |
 
 ## Klient pro příkazovou řádku
 
@@ -429,6 +430,47 @@ odkazy na `.md` (otevřou se v prohlížeči dokumentace). Bloky ` ```mermaid ` 
 v režimu `strict`. Plachty se vkládají jako `<img>`, takže skripty v SVG neběží ani v GUI, ani
 při otevření v samostatné kartě (CSP `sandbox`). Soubory do `diagrams/` kopíruje importní skript
 projektu; server nic mimo datovou složku neservíruje.
+
+### Výsledek kontroly a historie
+
+Architektura (každý zdroj zvlášť), funkce, slovníček a obrazovky se při každém `GET` znovu kontrolují.
+Odpověď kromě dosavadního `warnings` (tvar beze změny) nese výsledek kontroly: `check` u `/api/glossary`,
+`/api/features`, `/api/screens` a `checks: {design?, code?}` u `/api/modules`. Bez nastaveného souboru je `check: null`.
+
+```json
+{"kind": "architecture:design", "status": "ok", "count": 52,
+ "checked_at": "2026-12-21T00:31:05Z", "evaluated_at": "2026-12-21T09:12:40Z", "stale": false,
+ "branch": "main", "commit": "b34b5db", "run_id": 7, "warnings": [],
+ "sources": [{"path": "/…/architecture/design/app-apchat.json", "mtime": "2026-12-20T22:10:00Z", "size": 18233}]}
+```
+
+| Pole | Význam |
+|---|---|
+| `kind` | `architecture:design`, `architecture:code`, `features`, `glossary`, `screens` |
+| `status` | `ok` (bez varování), `warnings`, `error` (soubor nejde přečíst nebo má chybný tvar) |
+| `count` | počet modulů, funkcí, pojmů nebo obrazovek |
+| `checked_at` | UTC, kdy byl **tento** výsledek poprvé zjištěn (řádek v `check_runs`); dokud se nezmění výsledek ani zdroje, nemění se |
+| `evaluated_at` | UTC, kdy kontrola proběhla v tomto požadavku |
+| `stale` | `checked_at` je starší než 24 h (GUI ukáže „staré“) |
+| `sources` | zdrojové soubory s `mtime` (UTC) a velikostí |
+| `branch`, `commit` | větev a krátký commit repozitáře s daty; `.git` se hledá směrem nahoru od zdrojového souboru, pak od data-dir a nakonec od `project.json`. Bez gitu `null`; odpojený HEAD = `branch: null` s commitem. Git se nespouští, čte se `.git` (i soubor `gitdir:` worktree/submodulu, `packed-refs`). |
+
+Funkce: `check.warnings` obsahuje jen varování katalogu funkcí; varování obrazovek, která `/api/features`
+připojuje do `warnings`, patří do kontroly `screens`.
+
+Historie: tabulka SQLite `check_runs` (`kind, checked_at, status, count, branch, commit, warnings_json`,
+navíc `sources_json` a otisk). Nový řádek se zapíše **jen při změně** otisku (stav, počet, varování, cesty,
+`mtime` a velikost zdrojů); změna gitu sama nový řádek nezapíše. `GET /api/check-runs?kind=&limit=` →
+`{runs: [{id, kind, checked_at, status, count, branch, commit, warnings, sources, stale}]}`, nejnovější první.
+(`/api/checks` je checklist invariantů, jiný zdroj.)
+
+GUI: úspěch zeleně „✓ design: kontrola OK (52 modulů) — 2026-12-21 00:31 UTC, main @ b34b5db“, varování
+„⚠ design: … — <čas>, <větev> @ <commit>“, chyba „✗ …“; starší než 24 h se štítkem „staré“. Pod tím rozbalovací
+„Historie kontrol“ (posledních 10 běhů).
+
+**Externí závislosti**: `depends_on` ve tvaru `<knihovna>:<modul>` (např. `ithaca:core`), který není id modulu
+projektu, je externí: nevaruje, modul ho má navíc v `external_depends_on` a stránka modulu ho ukáže zvlášť
+(„Externí závislosti“, v grafu vrstva „externí“). Neznámé interní id dál varuje.
 
 ### Slovníček, cíle a funkce, mockupy a shoda GUI
 
