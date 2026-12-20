@@ -16,11 +16,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -125,6 +127,7 @@ Result<bool> storeSecretIfAbsent(const SecretSlot& slot, ByteView secret) {
     const std::wstring wide_target = util::u8path(envelopePath(slot)).wstring();
     if (MoveFileExW(wide_temp.c_str(), wide_target.c_str(), MOVEFILE_WRITE_THROUGH)) return true;
     const DWORD code = GetLastError();
+    // Docasna obalka se musi smazat: kdyz to nejde, je to Io i pri soubehu (soubor by na disku zustal).
     if (!DeleteFileW(wide_temp.c_str())) {
         return makeError(ErrorCode::Io, "windows_dpapi: cannot remove temporary envelope (" + windowsError(GetLastError()) + ")");
     }
@@ -338,6 +341,7 @@ Result<Key> createKey(NCRYPT_PROV_HANDLE provider, LPCWSTR algorithm, const std:
     if (status != ERROR_SUCCESS) {
         return makeError(ErrorCode::Device, std::string(kind) + ": cannot set non-exportable policy (" + ncryptStatus(status) + ")");
     }
+    // Klic se trvale ulozi az v NCryptFinalizeKey: chyba pred ni ani v ni nic trvaleho nezanecha.
     status = NCryptFinalizeKey(key.get(), NCRYPT_SILENT_FLAG);
     if (status != ERROR_SUCCESS) {
         if (providerUnavailable(status)) return makeError(ErrorCode::Unsupported, std::string(kind) + ": key finalize unavailable (" + ncryptStatus(status) + ")");
@@ -412,7 +416,14 @@ Result<std::unique_ptr<NativeKeyPair>> createNative(std::string_view kind, std::
         }
         return failure;
     }
-    return pairOf(provider.take(), sign_key.take(), agree_key.take());
+    Result<std::unique_ptr<NativeKeyPair>> pair = pairOf(provider.take(), sign_key.take(), agree_key.take());
+    if (!pair.ok()) {
+        // Oba klice zalozilo toto volani: smazat je (deleteNative otevre poskytovatele znovu), jinak by
+        // dalsi createNative narazil na NTE_EXISTS. Chyba uklidu se pripoji.
+        const Status cleanup = deleteNative(kind, slot_hex);
+        if (!cleanup.ok()) return makeError(pair.error().code, pair.error().message + "; cleanup failed: " + cleanup.message);
+    }
+    return pair;
 }
 
 Status deleteNative(std::string_view kind, std::string_view slot_hex) {
