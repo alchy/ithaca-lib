@@ -189,6 +189,8 @@ argument fungují dál; hlídá to `test_view_canvas` pohledem napsaným původn
   - `bool takeFiles(DialogId id, std::vector<PickedFileInfo>& files)` – `true` = vydáno (právě
     jednou), prázdné `files` = zrušeno; `false` = výsledek ještě není, číslo je neznámé, nebo už byl
     vydán. Tyto tři případy se nerozlišují, proto si volající po `true` číslo dialogu vynuluje.
+    Na číslo z `openFile*` výsledek vždy přijde (i chyba platformy se hlásí jako zrušení), takže
+    stránka nečeká donekonečna, dokud se sama nezeptá na číslo, které nevydal dialog.
 
   | Typ | Pole |
   |---|---|
@@ -202,11 +204,13 @@ argument fungují dál; hlídá to `test_view_canvas` pohledem napsaným původn
   `mimeTypeForPath` podle přípony, ne podle obsahu souboru: png `image/png`, jpg/jpeg `image/jpeg`,
   gif, webp, heic, bmp `image/<přípona>`, mp3 `audio/mpeg`, m4a `audio/mp4`, aac `audio/aac`,
   wav `audio/wav`, ogg a opus `audio/ogg`, flac `audio/flac`, pdf `application/pdf`, txt
-  `text/plain`, zip `application/zip`, jinak `application/octet-stream`. Je to tedy jen odhad a
+  `text/plain`, zip `application/zip`, jinak `application/octet-stream`. Přípona se porovnává bez
+  ohledu na velikost písmen (`FOTO.JPG` = `image/jpeg`). Je to tedy jen odhad a
   obsah musí ověřit ten, kdo soubor čte. Velikost se čte ze souborového systému v okamžiku
   vyzvednutí. Hodnota `0` znamená prázdný soubor, nebo soubor, který nejde přečíst; nerozlišují se.
   Soubor se navíc mezi vyzvednutím a čtením může změnit nebo zmizet. Volající proto soubor otevře
-  (např. `io`), chybu otevření ošetří a velikost ověří znovu při čtení.
+  (např. `io::openFileHandle` nebo `io::loadImage`, viz [io.md](io.md)), chybu otevření ošetří a
+  velikost ověří znovu při čtení. Pořadí kontrol (typ, velikost) u více souborů volí volající.
   Dialogy v Pythonu (`ithaca.gui`) vystavené nejsou.
 - **`IPage`**: `id`, `title`, `draw(Ui&, Box)`, `onShow`, `onHide`, `onDrop`. **`IApp`**:
   `onFrameBegin(FrameInfo)`, `draw(Ui&)`, `onDrop`, `allowClose`, `quitRequested`, `onShutdown`.

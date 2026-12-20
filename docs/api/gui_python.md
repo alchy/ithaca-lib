@@ -235,7 +235,14 @@ Pojmy:
   zařízeními;
 - *zamčení relace OS* znamená, že uživatel zamkl obrazovku a systém čeká na heslo;
 - *nečinnost* je doba od posledního pohybu myši nebo stisku klávesy v celém systému, ne jen v okně;
-- *běh bez okna* je `headless=True`.
+- *běh bez okna* je `headless=True`; v něm `user_idle_ms()` a `session_locked()` vracejí `None`
+  (dokud nepřijde podstrčená událost zamčení) a notifikace končí `Unsupported`;
+- *titulek aplikace* je parametr `title` konstruktoru `AppHost`;
+- *zámek aplikace* je stav „zamčeno“, který si vede aplikace sama (knihovna ho nemá; limit
+  nečinnosti, např. 2 nebo 5 minut, volí aplikace);
+- *balíček `.app`* je složka aplikace pro macOS s identifikátorem; program spuštěný mimo ni
+  (skript, terminál) notifikace ukázat nemůže;
+- chyba `Device` znamená, že operační systém požadavek odmítl.
 
 | Metoda `AppHost` | Vrací | Chyba (`gui.GuiError`, pole `error_name`) |
 |---|---|---|
@@ -244,14 +251,16 @@ Pojmy:
 | `session_locked()` | `bool` nebo `None` = systém nehlásí | – |
 | `set_window_visible(visible)` | `None` | – |
 | `next_system_event()` | `gui.SystemEvent` s poli `kind` (`gui.SystemEventKind`) a `id` (`str`), nebo `None` = žádná událost | – |
-| `inject_system_event(kind, id="")` | `None` (test: událost dojde v dalším `frame()`) | `ValueError` pro neznámý druh |
+| `inject_system_event(kind, id="")` | `None` (test: podstrčí jakýkoli druh včetně `NOTIFICATION_CLICKED` s `id`; dojde v dalším `frame()`) | `ValueError` pro neznámý druh |
+| `close()` (volá i `with` na konci bloku) | `None`; ukončí aplikaci a uvolní nativní zdroje. Opakované volání nic nedělá | – |
 
-Každá metoda vyhodí `gui.GuiError` s `error_name == "InvalidArgument"`, když je hostitel už zavřený.
-Jiné chyby než ty v tabulce nevracejí.
+Každá metoda kromě `close()` vyhodí `gui.GuiError` s `error_name == "InvalidArgument"`, když je
+hostitel už zavřený. Jiné chyby než ty v tabulce nevracejí. Chybějící sdílená knihovna nebo `cffi`
+vyhodí už při importu nebo konstrukci `gui.LibraryNotFoundError` (podtřída `GuiError`).
 
-`None` u `user_idle_ms()` a `session_locked()` neznamená „aktivní“ ani „odemčeno“. Zámek aplikace
-pak musí měřit nečinnost sám (např. čas od posledního `frame()` s vlastním vstupem), nebo se zachovat
-bezpečně, tedy zamknout. U `NOTIFICATION_CLICKED` je `id` totéž, co dostala `show_notification`;
+`None` u `user_idle_ms()` a `session_locked()` neznamená „aktivní“ ani „odemčeno“. Závazné
+doporučení knihovny: zámek aplikace se při `None` zamkne (fail-closed). Kdo chce jinak, musí
+nečinnost měřit sám z vlastního vstupu okna. U `NOTIFICATION_CLICKED` je `id` totéž, co dostala `show_notification`;
 u ostatních událostí kromě `TRAY_ITEM_SELECTED` je prázdné.
 
 `gui.NotificationPrivacy`: `FULL` (titulek i text), `TITLE_ONLY` (místo textu `generic_body`, prázdné = bez textu),
@@ -264,7 +273,7 @@ Události doručí `frame()`. Hostitel jich drží nejvýš 256 a starší zahod
 je po každém `frame()` vyberte celé:
 
 ```python
-import ithaca.gui as gui
+from ithaca import gui
 
 def draw(ui: gui.Ui) -> None:
     ui.label("Ukazka")

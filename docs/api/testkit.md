@@ -109,7 +109,7 @@ CHECK(ui.unusedActions().empty());  // skript, který netrefil žádný widget, 
 | `FakeStateStream<State>` | `publish(state)` zvýší verzi | – |
 | `FakeCommandQueue<Command>` | – | `posted` (všechny příkazy v pořadí) |
 | `FakeServiceControl` | veřejné `state`, `start_result` | `start_calls`, `pause_calls`, `resume_calls`, `stop_calls` |
-| `FakeDialogs` (implementuje `view::Dialogs`, předává se stránce místo `AppServices::dialogs()`) | `finish(id, paths)` = „uživatel dialog zavřel“; `finishFiles(id, std::vector<view::PickedFileInfo>)` = totéž pro `takeFiles` s hotovým typem a velikostí (bez souborů na disku). `id` je číslo, které vrátilo `openFile*`; čísla jdou od 1 a nikdy nejsou 0. Bez `finishFiles` vydá `takeFiles` výsledek z `finish` doplněný jako ve `view::Dialogs` | `requests` (druh včetně `openFileTyped`, výchozí cesta, filtry, `category`) |
+| `FakeDialogs` (implementuje `view::Dialogs`, předává se stránce místo `AppServices::dialogs()`) | `finish(view::DialogId id, std::vector<std::string> paths)` = „uživatel dialog zavřel“ (prázdné = zrušil); `finishFiles(view::DialogId id, std::vector<view::PickedFileInfo> files)` = totéž pro `takeFiles` s hotovým typem a velikostí (bez souborů na disku). `id` je číslo, které vrátilo `openFile*`; čísla jdou od 1 a nikdy nejsou 0. Bez `finishFiles` vydá `takeFiles` výsledek z `finish` doplněný jako ve `view::Dialogs` (typ podle přípony, velikost ze skutečného souboru, neexistující = 0). `FakeDialogs` dialog vždy otevře; selhání otevření (`0`) vyzkoušejte vlastním dvojníkem `view::Dialogs` (čistě virtuální jsou `openFile`, `openFolder`, `saveFile`, `take`) | `requests` (druh včetně `openFileTyped`, výchozí cesta, filtry, `category`) |
 
 ### Golden testy
 

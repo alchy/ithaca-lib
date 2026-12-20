@@ -125,6 +125,9 @@ aplikací ho nepoužívají.
 ### `AppHost` – krokování a testy
 
 `runApp` i `runHeadless` jsou jen smyčka nad `AppHost`: `open(spec, make)` → `frame()` → `close()`.
+Signatury: `static Result<std::unique_ptr<AppHost>> AppHost::open(const AppSpec&, const AppFactory&)`
+(`AppFactory` = `std::function<std::unique_ptr<view::IApp>(AppServices&)>`), `bool frame()` (`false` =
+aplikace končí), `render::RendererStats close()`, `AppServices& services()`.
 Test si snímky krokuje sám a vstup vstřikuje (`injectMouseMove`, `injectMouseButton`, `injectKey`,
 `injectModifiers`, `injectText`, `injectMouseWheel`, `injectCloseRequest`, `injectDrop`). ImGui zpracuje nejvýš jednu
 událost tlačítka za snímek, proto má klik čtyři kroky: pohyb, stisk, puštění, snímek navíc.
@@ -274,7 +277,7 @@ jednu bublinu).
 nečinnosti delší než limit také. `session_locked == nullopt` a `userIdleMilliseconds() == nullopt`
 znamenají „systém to nehlásí“, ne „odemčeno“ nebo „aktivní“. Zámek pak musí počítat nečinnost sám
 z vlastního vstupu (např. čas posledního snímku, ve kterém `view::Input` hlásil myš nebo klávesu),
-nebo selhat bezpečně (zamknout). Na začátku běhu adaptéry hlásí relaci jako odemčenou, protože
+nebo selhat bezpečně (zamknout). Doporučené pravidlo knihovny je zamknout (ukázka níže to tak dělá). Na začátku běhu adaptéry hlásí relaci jako odemčenou, protože
 aplikaci spustil přihlášený uživatel. Odemčení aplikace (PIN, heslo) knihovna neřeší; je to věc
 aplikace a na stavu relace OS nezávisí.
 
@@ -295,12 +298,14 @@ Testy: `FakeSystemPort` (`ithaca/gui/fake_system_port.h`, výchozí konstruktor,
 `std::make_shared`) zaznamená `std::optional<TrayIcon> tray`, `int tray_shows` a
 `std::vector<SystemNotification> notifications` (to, co by viděl OS). Vrátí podstrčené
 `Status tray_result`, `Status notification_result`, `std::optional<uint64_t> idle_ms` (výchozí
-`nullopt`) a `std::optional<bool> locked` (výchozí `false`). `setLocked(bool)` změní zamčení a přidá událost, `pending` vydá další
+`nullopt`) a `std::optional<bool> locked` (výchozí `false`) a `std::vector<SystemEvent> pending` (události, které vydá
+další snímek: `port->pending.push_back({SystemEventKind::TrayItemSelected, "open"})`). `setLocked(bool)` změní zamčení a přidá událost, `pending` vydá další
 události. `AppHost::injectSystemEvent(event)` doručí událost v dalším snímku i bez portu.
 
 Ukázka (stejný kód přeloží a spustí test `test_gui_system`; hostitele otevírá `AppHost::open`
 z oddílu výše, logovací makra `LOG_WARN` a funkce `errorText` jsou z `ithaca/log/log.h` a
-`ithaca/core/result.h`, viz [log.md](log.md) a [core.md](core.md)):
+`ithaca/core/result.h`, viz [log.md](log.md) a [core.md](core.md); ikonu `io::Image` dodá např.
+`io::loadImage(vfs, cesta)` nebo `io::decodeImage(data, size)` z [io.md](io.md)):
 
 ```cpp
 #include <ithaca/gui/app.h>
@@ -334,7 +339,8 @@ public:
 
     void onFrameBegin(const ithaca::view::FrameInfo&) override {
         const std::optional<uint64_t> idle = services_.userIdleMilliseconds();
-        if (idle && *idle >= 60000) locked_ = true;    // nullopt = system necinnost nehlasi
+        // nullopt = system necinnost nehlasi: zamknout bezpecne (fail-closed).
+        if (!idle || *idle >= 60000) locked_ = true;
     }
     void draw(ithaca::view::Ui& ui) override { ui.text(locked_ ? "Zamceno" : "Odemceno"); }
 

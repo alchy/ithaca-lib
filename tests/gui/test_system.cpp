@@ -327,7 +327,8 @@ public:
 
     void onFrameBegin(const ithaca::view::FrameInfo&) override {
         const std::optional<uint64_t> idle = services_.userIdleMilliseconds();
-        if (idle && *idle >= 60000) locked_ = true;    // nullopt = system necinnost nehlasi
+        // nullopt = system necinnost nehlasi: zamknout bezpecne (fail-closed).
+        if (!idle || *idle >= 60000) locked_ = true;
     }
     void draw(ithaca::view::Ui& ui) override { ui.text(locked_ ? "Zamceno" : "Odemceno"); }
 
@@ -365,6 +366,7 @@ TEST_CASE("system: ukazka TrayApp z dokumentace") {
     gui_test::TempDir dir;
     auto port = std::make_shared<gui::FakeSystemPort>();
     gui::AppSpec spec = gui_test::testSpec(dir, true);
+    port->idle_ms = 0;                                  // jinak ukazka zamkne hned (nullopt = fail-closed)
     spec.system_port = port;
     TrayApp* app = nullptr;
     Result<std::unique_ptr<gui::AppHost>> opened = gui::AppHost::open(spec, [&](gui::AppServices& services) {
