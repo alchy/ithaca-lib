@@ -280,7 +280,10 @@ device::Device& me = *opened.value();
 me.setSetting("relay", "relay.example.org");
 if (!me.connect().ok() || !me.waitConnected(20000).ok()) return;
 // Id cíle: vlastní zařízení z me.devices() (DeviceRecord::device_id), kontakt z me.contactPeers().
-const control::DeviceId peer_device_id = me.devices().front().device_id;   // ukázka: první zařízení účtu
+control::DeviceId peer_device_id{};                       // ukázka: první jiné zařízení účtu
+for (const device::DeviceRecord& record : me.devices()) {
+    if (!record.this_device) { peer_device_id = record.device_id; break; }
+}
 
 // Odesílatel: cíl je offline -> nechat zapečetěnou zprávu ve schránce.
 device::ConnectFailure failure = device::ConnectFailure::None;
