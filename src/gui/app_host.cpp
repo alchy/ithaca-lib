@@ -1,10 +1,12 @@
 // @component gui
-// @purpose   Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna, snimek okna.
+// @purpose   Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna vcetne systemove integrace, snimek okna.
 // @depends   log, util, io, render_api, render
 // @thread    gui
 //
 // Jedine misto vrstvy gui, ktere mluvi se SDL. Kresleni widgetu jde pres backend ImGui pro
-// OpenGL 3; textury obrazku a cile mimo obrazovku pres render::IRenderer.
+// OpenGL 3; textury obrazku a cile mimo obrazovku pres render::IRenderer. Ikonu v oznamovaci
+// oblasti, notifikace, zamceni relace a necinnost obstarava SystemPort (system_ports.h); tady se
+// jen overuje vstup, skryva text notifikace a udalosti se dorucuji obsluze na zacatku snimku.
 //
 // Beh bez okna (AppSpec::headless): kontext ImGui s postavenym atlasem pisem a rucne nastavenou
 // velikosti plochy, zadne SDL ani OpenGL; renderer je render::MemoryRenderer.
@@ -12,6 +14,7 @@
 #include "fonts.h"
 #include "imgui_ui.h"
 #include "input_map.h"
+#include "system_ports.h"
 #include "theme_internal.h"
 
 #include <ithaca/gui/app.h>
@@ -70,6 +73,8 @@ struct DialogCall {
 void SDLCALL onDialogDone(void* userdata, const char* const* files, int) {
     DialogCall* call = static_cast<DialogCall*>(userdata);
     std::vector<std::string> paths;
+    // NULL (ne ukazatel na NULL) = chyba platformy; stranka ji uvidi jako zruseni, proto aspon log.
+    if (files == nullptr) LOG_WARN("gui", "system dialog failed: %s", SDL_GetError());
     if (files != nullptr) {
         for (int i = 0; files[i] != nullptr; ++i) paths.emplace_back(files[i]);
     }
@@ -262,6 +267,11 @@ struct AppHost::Impl final : AppServices {
     bool              screen_capture_protected_requested = false;
     bool              screen_capture_protected_active = false;
 
+    std::shared_ptr<SystemPort>  system_port;          // nikdy nullptr po open()
+    SystemEventHandler           system_handler;
+    std::vector<SystemEvent>     system_events;        // z SDL a injectSystemEvent; port se pridava v frame()
+    SystemState                  system_state;
+
     // ---- AppServices ------------------------------------------------------------------------------
     void setTitle(const std::string& title) override {
         if (window) SDL_SetWindowTitle(window, title.c_str());
@@ -358,6 +368,40 @@ struct AppHost::Impl final : AppServices {
         return screen_capture_protected_active;
     }
     view::Dialogs& dialogs() override { return system_dialogs; }
+
+    Status setTrayIcon(const TrayIcon& tray) override {
+        Status status = validateTrayIcon(tray);
+        if (status.ok()) status = system_port->showTray(tray);
+        if (status.ok()) LOG_INFO("gui", "tray icon shown, %d menu items", static_cast<int>(tray.menu.size()));
+        else LOG_WARN("gui", "tray icon not shown: %s", errorText(status).c_str());
+        return status;
+    }
+    void removeTrayIcon() override { system_port->hideTray(); }
+    Status showNotification(const Notification& notification) override {
+        // Do logu jen uroven soukromi a vysledek: titulek, text i id mohou byt soukrome.
+        const int privacy = static_cast<int>(notification.privacy);
+        Result<SystemNotification> visible = applyNotificationPrivacy(notification, spec.title);
+        const Status status = visible.ok() ? system_port->showNotification(visible.value()) : Status(visible.error());
+        if (status.ok()) LOG_DEBUG("gui", "notification shown, privacy %d", privacy);
+        else LOG_WARN("gui", "notification not shown, privacy %d: %s", privacy, errorText(status).c_str());
+        return status;
+    }
+    void setSystemEventHandler(SystemEventHandler handler) override { system_handler = std::move(handler); }
+    SystemState systemState() const override { return system_state; }
+    std::optional<uint64_t> userIdleMilliseconds() const override { return system_port->userIdleMilliseconds(); }
+    void setWindowVisible(bool visible) override {
+        if (windowed && window != nullptr) {
+            if (visible) {
+                SDL_ShowWindow(window);
+                SDL_RestoreWindow(window);
+                SDL_RaiseWindow(window);
+            } else {
+                SDL_HideWindow(window);
+            }
+        }
+        system_state.window_visible = visible;      // SDL potvrdi udalosti SHOWN/HIDDEN
+        if (visible) system_state.window_minimized = false;
+    }
     Images& images() override { return *image_store; }
     void defer(std::function<void()> fn) override {
         if (fn) deferred.push_back(std::move(fn));
@@ -423,6 +467,7 @@ struct AppHost::Impl final : AppServices {
     void   loadWindowState(WindowState& state);
     void   saveWindowState();
     void   pollEvents();
+    void   dispatchSystemEvents();
     Result<io::Image> capture();
     render::RendererStats close();
 };
@@ -578,8 +623,58 @@ void AppHost::Impl::pollEvents() {
                 if (!drop_paths.empty()) drops_ready.push_back(std::move(drop_paths));
                 drop_paths.clear();
                 break;
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+            case SDL_EVENT_WINDOW_MINIMIZED:
+            case SDL_EVENT_WINDOW_RESTORED:
+            case SDL_EVENT_WINDOW_SHOWN:
+            case SDL_EVENT_WINDOW_HIDDEN:
+                if (event.window.windowID != SDL_GetWindowID(window)) break;
+                if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) system_events.push_back({SystemEventKind::WindowFocusGained, {}});
+                if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) system_events.push_back({SystemEventKind::WindowFocusLost, {}});
+                if (event.type == SDL_EVENT_WINDOW_MINIMIZED) system_events.push_back({SystemEventKind::WindowMinimized, {}});
+                // RESTORED prichazi i po zmenseni z maximalizace: udalost jen po minimalizaci.
+                if (event.type == SDL_EVENT_WINDOW_RESTORED && system_state.window_minimized) {
+                    system_events.push_back({SystemEventKind::WindowRestored, {}});
+                }
+                if (event.type == SDL_EVENT_WINDOW_SHOWN) system_state.window_visible = true;
+                if (event.type == SDL_EVENT_WINDOW_HIDDEN) system_state.window_visible = false;
+                break;
             default:
                 break;
+        }
+    }
+}
+
+// Prevezme udalosti portu, promitne vsechny do system_state a preda je obsluze (vlakno GUI).
+void AppHost::Impl::dispatchSystemEvents() {
+    system_port->takeEvents(system_events);
+    if (system_events.empty()) return;
+    std::vector<SystemEvent> events;
+    events.swap(system_events);                      // obsluha muze volat sluzby, ktere pridaji dalsi
+    for (const SystemEvent& event : events) {
+        switch (event.kind) {
+            case SystemEventKind::WindowFocusGained: system_state.window_focused = true; break;
+            case SystemEventKind::WindowFocusLost: system_state.window_focused = false; break;
+            case SystemEventKind::WindowMinimized: system_state.window_minimized = true; break;
+            case SystemEventKind::WindowRestored: system_state.window_minimized = false; break;
+            case SystemEventKind::SessionLocked:
+                system_state.session_locked = true;
+                LOG_INFO("gui", "OS session locked");
+                break;
+            case SystemEventKind::SessionUnlocked:
+                system_state.session_locked = false;
+                LOG_INFO("gui", "OS session unlocked");
+                break;
+            case SystemEventKind::NotificationClicked:
+                setWindowVisible(true);              // klik na notifikaci vraci uzivatele do okna
+                break;
+            case SystemEventKind::TrayItemSelected:
+                break;
+        }
+        if (system_handler) {
+            const SystemEventHandler handler = system_handler;   // obsluha se smi sama vymenit
+            handler(event);
         }
     }
 }
@@ -616,7 +711,9 @@ render::RendererStats AppHost::Impl::close() {
     closed = true;
     if (app) app->onShutdown();
     if (windowed) saveWindowState();
+    system_handler = nullptr;                        // obsluha drzi odkazy do aplikace
     app.reset();
+    system_port.reset();                             // adapter OS odebere ikonu a odhlasi se (pred SDL_Quit)
     ui.reset();
     shared.releaseBrushTextures();                   // textury stetce (zrno, skvrny)
     image_store.reset();                             // uvolni textury obrazku
@@ -674,6 +771,14 @@ Result<std::unique_ptr<AppHost>> AppHost::open(const AppSpec& spec, const AppFac
     impl.shared.images = impl.image_store.get();
     impl.shared.renderer = impl.renderer_owned.get();
     impl.ui = std::make_unique<ImGuiUi>(impl.shared);
+    // Adapter OS jen u viditelneho okna: skryte okno a beh bez okna (testy) nic neukazuji.
+    if (spec.system_port) impl.system_port = spec.system_port;
+    else if (impl.windowed && !spec.hidden) impl.system_port = makeNativeSystemPort();
+    else impl.system_port = makeNullSystemPort();
+    impl.system_state.window_visible = impl.windowed && !spec.hidden;
+    impl.system_state.window_focused =
+        impl.window != nullptr && (SDL_GetWindowFlags(impl.window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    impl.system_state.session_locked = impl.system_port->sessionLocked();
     impl.app = make(impl);
     if (!impl.app) return makeError(ErrorCode::Internal, "application factory returned nullptr");
     return host;
@@ -692,6 +797,7 @@ bool AppHost::frame() {
     }
     for (std::vector<std::string>& paths : impl.drops_ready) impl.app->onDrop(paths);
     impl.drops_ready.clear();
+    impl.dispatchSystemEvents();
 
     // 2. Odlozene funkce z minuleho snimku (zmeny struktury mimo kresleni).
     std::vector<std::function<void()>> deferred;
@@ -808,6 +914,8 @@ void AppHost::injectCloseRequest() { impl_->close_requested = true; }
 void AppHost::injectDrop(const std::vector<std::string>& paths) {
     if (!paths.empty()) impl_->drops_ready.push_back(paths);
 }
+
+void AppHost::injectSystemEvent(const SystemEvent& event) { impl_->system_events.push_back(event); }
 
 // ====== runApp, runHeadless =============================================================================
 

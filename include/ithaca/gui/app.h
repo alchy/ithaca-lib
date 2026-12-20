@@ -1,5 +1,5 @@
 // @component gui
-// @purpose   Spusteni aplikace v okne: AppSpec, AppServices, runApp, runHeadless a krokovatelny hostitel AppHost.
+// @purpose   Spusteni aplikace v okne: AppSpec, AppServices (vcetne ikony v oznamovaci oblasti, notifikaci a udalosti relace OS), runApp, runHeadless a krokovatelny hostitel AppHost.
 // @depends   core, io, view, render_api
 // @thread    gui
 //
@@ -25,6 +25,7 @@
 
 #include <ithaca/core/result.h>
 #include <ithaca/gui/images.h>
+#include <ithaca/gui/system.h>
 #include <ithaca/gui/theme.h>
 #include <ithaca/io/image.h>
 #include <ithaca/render/renderer.h>
@@ -72,6 +73,10 @@ struct AppSpec {
     std::string config_dir;              // presmerovani slozky konfigurace (testy: docasna slozka);
                                          // prazdne = ITHACA_CONFIG_DIR nebo vychozi (util/config_dir.h)
     ThemeId theme = ThemeId::N1;         // motiv pri startu
+    // Port systemove integrace (ikona v oznamovaci oblasti, notifikace, zamceni relace, necinnost).
+    // nullptr = adapter OS jen u viditelneho okna; skryte okno a beh bez okna dostanou prazdny port
+    // (vse Unsupported), aby testy nic neukazovaly. Testy sem davaji FakeSystemPort.
+    std::shared_ptr<SystemPort> system_port;
 };
 
 // Tempo snimku. Smycka okna na vypocet neceka nikdy; tempo jen omezuje, jak casto se kresli.
@@ -152,6 +157,41 @@ public:
         (void)enabled;
         (void)display_index;
     }
+
+    // ---- systemova integrace (gui/system.h) ------------------------------------------------------
+    // Ukaze nebo zmeni ikonu v oznamovaci oblasti s menu; vyber polozky prijde jako
+    // SystemEvent::TrayItemSelected. Vlakno: GUI. Chyba: InvalidArgument (ikona neni RGBA8
+    // 16..256 bodu, prazdne nebo zdvojene id polozky, prilis dlouhy text, prilis mnoho polozek),
+    // Unsupported (system ani port ikonu nemaji), Device.
+    virtual Status setTrayIcon(const TrayIcon& tray) {
+        (void)tray;
+        return makeError(ErrorCode::Unsupported, "setTrayIcon: not supported");
+    }
+    // Odebere ikonu z oznamovaci oblasti. Vlakno: GUI. Chybu nehlasi.
+    virtual void removeTrayIcon() {}
+    // Ukaze lokalni notifikaci. Text skryje podle notification.privacy DRIV, nez ho preda OS.
+    // Klik na notifikaci obnovi a vyzvedne okno (i skryte) a prijde jako NotificationClicked.
+    // Do logu jde jen uroven soukromi a vysledek, nikdy titulek, text ani id.
+    // Vlakno: GUI. Chyba: InvalidArgument (prazdny titulek po skryti, prilis dlouhe id/titulek/text),
+    // Unsupported (macOS mimo balicek .app, Linux, skryte okno, beh bez okna), Device.
+    virtual Status showNotification(const Notification& notification) {
+        (void)notification;
+        return makeError(ErrorCode::Unsupported, "showNotification: not supported");
+    }
+    // Nastavi obsluhu systemovych udalosti (fokus, minimalizace, zamceni relace, ikona, notifikace);
+    // nova obsluha nahradi starou, prazdna funkce obsluhu zrusi. Udalosti bez obsluhy se zahodi.
+    // Vlakno: GUI. Chybu nehlasi.
+    virtual void setSystemEventHandler(SystemEventHandler handler) { (void)handler; }
+    // Okamzity stav okna a relace OS (pro rozhodnuti hned po startu nebo po propasnute udalosti).
+    // Vlakno: GUI. Chybu nehlasi.
+    virtual SystemState systemState() const { return {}; }
+    // Doba od posledniho vstupu uzivatele v celem systemu (macOS CGEventSource, Windows
+    // GetLastInputInfo). nullopt = nepodporovano - zamek aplikace pak musi pocitat necinnost sam
+    // nebo selhat bezpecne. Vlakno: GUI. Chybu nehlasi.
+    virtual std::optional<uint64_t> userIdleMilliseconds() const { return std::nullopt; }
+    // Skryje nebo ukaze okno (napr. zavreni do oznamovaci oblasti). Ukazani okno i obnovi z
+    // minimalizace a vyzvedne. Smycka snimku bezi dal i se skrytym oknem. Vlakno: GUI. Chybu nehlasi.
+    virtual void setWindowVisible(bool visible) { (void)visible; }
 };
 
 // Tovarna aplikace: knihovna ji zavola jednou, az je okno pripravene.
@@ -236,6 +276,10 @@ public:
     void injectCloseRequest();
     // Soubory pretazene na okno: zavola IApp::onDrop v dalsim snimku. Vlakno: GUI. Chybu nehlasi.
     void injectDrop(const std::vector<std::string>& paths);
+    // Systemova udalost (fokus, minimalizace, zamceni relace, ikona, notifikace): v dalsim snimku ji
+    // dostane obsluha ze setSystemEventHandler a promitne se do systemState(). Vlakno: GUI.
+    // Chybu nehlasi.
+    void injectSystemEvent(const SystemEvent& event);
 
 private:
     AppHost();

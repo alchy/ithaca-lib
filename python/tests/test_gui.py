@@ -1,7 +1,7 @@
 """Testy Python balicku `ithaca.gui` nad sdilenou knihovnou `libithaca_gui`.
 
 @component gui-python-tests
-@purpose Overuje Python vazbu ithaca.gui v bezokennim rezimu (headless=True): motivy, klikani, vstup textu, QR kod, diagnosticky banner, citlivou schranku a cistotu C ABI.
+@purpose Overuje Python vazbu ithaca.gui v bezokennim rezimu (headless=True): motivy, klikani, vstup textu, QR kod, diagnosticky banner, citlivou schranku, systemovou integraci (notifikace, necinnost, udalosti) a cistotu C ABI.
 @depends gui-python
 """
 from __future__ import annotations
@@ -269,6 +269,32 @@ class HeadlessAppHostTests(unittest.TestCase):
         with gui.AppHost(broken_draw, app_id="python-err-test", headless=True) as host:
             with self.assertRaisesRegex(ValueError, "expected error from draw callback"):
                 host.frame()
+
+
+class SystemIntegrationTests(unittest.TestCase):
+    """Notifikace, necinnost, zamceni relace a udalosti pres C ABI (beh bez okna = prazdny port)."""
+
+    def test_headless_unsupported_and_injected_events(self) -> None:
+        with gui.AppHost(lambda ui: ui.label("x"), app_id="python-system-test", headless=True) as host:
+            # Bez okna se nic neukaze: notifikace UNSUPPORTED, necinnost a zamceni nehlaseny.
+            with self.assertRaises(gui.GuiError) as caught:
+                host.show_notification("Titulek", "text", id="n1", privacy=gui.NotificationPrivacy.GENERIC)
+            self.assertEqual(caught.exception.error_name, "Unsupported")
+            with self.assertRaises(ValueError):
+                host.show_notification("Titulek", privacy=9)
+            self.assertIsNone(host.user_idle_ms())
+            self.assertIsNone(host.session_locked())
+            self.assertIsNone(host.next_system_event())
+
+            host.inject_system_event(gui.SystemEventKind.SESSION_LOCKED)
+            host.inject_system_event(gui.SystemEventKind.NOTIFICATION_CLICKED, "chat-7")
+            host.frame()
+            self.assertEqual(host.next_system_event(), gui.SystemEvent(gui.SystemEventKind.SESSION_LOCKED, ""))
+            self.assertEqual(host.next_system_event(), gui.SystemEvent(gui.SystemEventKind.NOTIFICATION_CLICKED, "chat-7"))
+            self.assertIsNone(host.next_system_event())
+            self.assertTrue(host.session_locked())
+            host.set_window_visible(False)
+            host.set_window_visible(True)
 
 
 if __name__ == "__main__":

@@ -83,6 +83,7 @@ flowchart LR
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c55
         n_include_ithaca_gui_images_h["images.h"]:::c55
+        n_include_ithaca_gui_system_h["system.h"]:::c55
         n_src_gui_app_host_cpp["app_host.cpp"]:::c55
         n_src_gui_images_cpp["images.cpp"]:::c55
         n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c55
@@ -166,6 +167,7 @@ flowchart LR
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_io_vfs_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_io_image_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_io_image_h
+    n_include_ithaca_gui_system_h --> n_include_ithaca_io_image_h
     n_include_ithaca_io_file_writer_h --> n_include_ithaca_io_file_handle_h
     n_include_ithaca_io_flat_json_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_flat_json_h --> n_include_ithaca_io_vfs_h

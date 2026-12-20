@@ -223,6 +223,77 @@ poznámku, knihovna mu ji nesmaže).
 
 ---
 
+### Notifikace, nečinnost a zamčení relace OS
+
+`gui.AppHost` předává systémovou integraci knihovny (popis v [gui.md](gui.md), oddíl Systémová
+integrace). Ikona v oznamovací oblasti se do Pythonu nevystavuje: potřebuje obrázek a menu přes
+hranici C a nástroje v Pythonu ji zatím nepotřebují. Událost `TRAY_ITEM_SELECTED` proto v Pythonu
+přijde jen podstrčená přes `inject_system_event`.
+
+Pojmy:
+- *relace OS* je přihlášení uživatele do operačního systému; nejde o šifrovanou relaci mezi
+  zařízeními;
+- *zamčení relace OS* znamená, že uživatel zamkl obrazovku a systém čeká na heslo;
+- *nečinnost* je doba od posledního pohybu myši nebo stisku klávesy v celém systému, ne jen v okně;
+- *běh bez okna* je `headless=True`; v něm `user_idle_ms()` a `session_locked()` vracejí `None`
+  (dokud nepřijde podstrčená událost zamčení) a notifikace končí `Unsupported`;
+- *titulek aplikace* je parametr `title` konstruktoru `AppHost`;
+- *zámek aplikace* je stav „zamčeno“, který si vede aplikace sama (knihovna ho nemá; limit
+  nečinnosti, např. 2 nebo 5 minut, volí aplikace);
+- *balíček `.app`* je složka aplikace pro macOS s identifikátorem; program spuštěný mimo ni
+  (skript, terminál) notifikace ukázat nemůže;
+- chyba `Device` znamená, že operační systém požadavek odmítl.
+
+| Metoda `AppHost` | Vrací | Chyba (`gui.GuiError`, pole `error_name`) |
+|---|---|---|
+| `show_notification(title, body="", *, id="", privacy=gui.NotificationPrivacy.FULL, generic_title="", generic_body="")` | `None`; lze volat i před prvním `frame()` | `Unsupported` (běh bez okna, skryté okno, macOS mimo `.app`, Linux), `InvalidArgument` (`id` nad 128 B, titulek nad 256 B, text nad 2048 B), `Device`; neznámá úroveň = `ValueError` |
+| `user_idle_ms()` | `int` (ms od posledního vstupu v celém systému) nebo `None` = systém nehlásí | – |
+| `session_locked()` | `bool` nebo `None` = systém nehlásí | – |
+| `set_window_visible(visible)` | `None` | – |
+| `next_system_event()` | `gui.SystemEvent` s poli `kind` (`gui.SystemEventKind`) a `id` (`str`), nebo `None` = žádná událost | – |
+| `inject_system_event(kind, id="")` | `None` (test: podstrčí jakýkoli druh včetně `NOTIFICATION_CLICKED` s `id`; dojde v dalším `frame()`) | `ValueError` pro neznámý druh |
+| `close()` (volá i `with` na konci bloku) | `None`; ukončí aplikaci a uvolní nativní zdroje. Opakované volání nic nedělá | – |
+
+Každá metoda kromě `close()` vyhodí `gui.GuiError` s `error_name == "InvalidArgument"`, když je
+hostitel už zavřený. Jiné chyby než ty v tabulce nevracejí. Chybějící sdílená knihovna nebo `cffi`
+vyhodí už při importu nebo konstrukci `gui.LibraryNotFoundError` (podtřída `GuiError`).
+
+`None` u `user_idle_ms()` a `session_locked()` neznamená „aktivní“ ani „odemčeno“. Závazné
+doporučení knihovny: zámek aplikace se při `None` zamkne (fail-closed). Kdo chce jinak, musí
+nečinnost měřit sám z vlastního vstupu okna. U `NOTIFICATION_CLICKED` je `id` totéž, co dostala `show_notification`;
+u ostatních událostí kromě `TRAY_ITEM_SELECTED` je prázdné.
+
+`gui.NotificationPrivacy`: `FULL` (titulek i text), `TITLE_ONLY` (místo textu `generic_body`, prázdné = bez textu),
+`GENERIC` (místo titulku `generic_title`, prázdné = titulek aplikace; místo textu `generic_body`).
+Skrytý text se k operačnímu systému nedostane. `gui.SystemEventKind`: `WINDOW_FOCUS_GAINED`,
+`WINDOW_FOCUS_LOST`, `WINDOW_MINIMIZED`, `WINDOW_RESTORED`, `SESSION_LOCKED`, `SESSION_UNLOCKED`,
+`TRAY_ITEM_SELECTED`, `NOTIFICATION_CLICKED`.
+
+Události doručí `frame()`. Hostitel jich drží nejvýš 256 a starší zahodí (s varováním v logu), proto
+je po každém `frame()` vyberte celé:
+
+```python
+from ithaca import gui
+
+def draw(ui: gui.Ui) -> None:
+    ui.label("Ukazka")
+
+with gui.AppHost(draw, app_id="python-notify", headless=True) as host:
+    try:
+        host.show_notification("Alice", "tajna zprava", id="chat-7",
+                               privacy=gui.NotificationPrivacy.GENERIC,
+                               generic_title="Nova zprava", generic_body="Otevrete aplikaci")
+    except gui.GuiError as error:
+        if error.error_name != "Unsupported":   # bez okna se notifikace neukaze
+            raise
+    idle = host.user_idle_ms()                  # None = system necinnost nehlasi
+    host.inject_system_event(gui.SystemEventKind.SESSION_LOCKED)
+    host.frame()
+    while (event := host.next_system_event()) is not None:
+        if event.kind == gui.SystemEventKind.SESSION_LOCKED:
+            print("zamknout aplikaci")
+```
+
 ## Napojení na úlohy na pozadí bez zamrznutí okna
 
 **Hlavní pravidlo:** Funkce `draw(ui)` běží na vlákně okna 60× za sekundu. **Nikdy** v ní nevolejte

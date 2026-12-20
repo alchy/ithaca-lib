@@ -7,6 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_testkit_tests["testkit-tests"]
         n_tests_testkit_example_testkit_cpp["<b>example_testkit.cpp</b><br/>RenameProject<br/>drawRenamePage()<br/>runRenameTest()"]:::c88
+        n_tests_testkit_test_fake_dialogs_cpp["<b>test_fake_dialogs.cpp</b><br/>path()<br/>OldDialogs<br/>AvatarPicker<br/>open()<br/>poll()"]:::c88
         n_tests_testkit_test_fake_renderer_cpp["<b>test_fake_renderer.cpp</b><br/>solid()"]:::c88
         n_tests_testkit_test_golden_cpp["<b>test_golden.cpp</b><br/>tempDir()<br/>readFile()<br/>in()"]:::c88
         n_tests_testkit_test_recording_ui_cpp["<b>test_recording_ui.cpp</b><br/>hasLine()"]:::c88
@@ -28,12 +29,15 @@ flowchart LR
         n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c87
     end
     subgraph n_sg_view["view"]
+        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c94
         n_include_ithaca_view_ui_h["ui.h"]:::c94
     end
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_hooks_command_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_testkit_recording_ui_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_view_ui_h
+    n_tests_testkit_test_fake_dialogs_cpp --> n_include_ithaca_testkit_fake_hooks_h
+    n_tests_testkit_test_fake_dialogs_cpp --> n_include_ithaca_view_dialogs_h
     n_tests_testkit_test_fake_renderer_cpp --> n_include_ithaca_io_image_h
     n_tests_testkit_test_fake_renderer_cpp --> n_include_ithaca_render_renderer_h
     n_tests_testkit_test_fake_renderer_cpp --> n_include_ithaca_testkit_fake_renderer_h
@@ -151,6 +155,7 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/testkit/example_testkit.cpp` | Prekladany priklad ze stranky docs/api/testkit.md (kod mezi znackami je v dokumentaci). | testkit, view, hooks | – | `RenameProject`, `drawRenamePage()`, `runRenameTest()` |
+| `tests/testkit/test_fake_dialogs.cpp` | Test vyberu souboru s druhem, typem MIME a velikosti (view::Dialogs::openFileTyped / takeFiles, S19-15) nad testkit::FakeDialogs. | testkit, view | gui | `path()`, `OldDialogs`, `AvatarPicker`, `open()`, `poll()` |
 | `tests/testkit/test_fake_renderer.cpp` | Test falesneho rendereru: textury, oblasti, cile, chyby, pocitadla zdroju a zaznam volani. | testkit, render_api, io | gui | `solid()` |
 | `tests/testkit/test_golden.cpp` | Test golden pomocniku: shoda, prvni rozdilny radek, chybejici soubor a pregenerovani. | testkit | – | `tempDir()`, `readFile()`, `in()` |
 | `tests/testkit/test_recording_ui.cpp` | Test zapisujiciho Ui: rozvrzeni, uplna id, prepis, skriptovany vstup, zakazane a zamcene widgety, kontejnery. | testkit, view, hooks | – | `hasLine()` |
