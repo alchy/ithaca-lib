@@ -13,8 +13,9 @@ import sqlite3
 import time
 from pathlib import Path
 
-# Useky projektu: kazdy agent pracuje jen ve svem.
-SECTIONS = ["general", "lib", "legacy", "avatar"]
+# Useky projektu: kazdy agent pracuje jen ve svem. Projektova konfigurace je meni pres configure().
+DEFAULT_SECTIONS = ["general", "lib", "legacy", "avatar"]
+SECTIONS = list(DEFAULT_SECTIONS)
 
 # Popis zdroju. "fields": jmeno -> (typ, vychozi hodnota); None = povinne pole.
 # "enums": povolene hodnoty; "patch": pole, ktera smi zmenit PATCH.
@@ -158,6 +159,166 @@ RESOURCES = {
         "patch": ["section", "title", "text", "status", "agent", "position"],
     },
 }
+
+
+# Zdroje jen pro projekt s konfiguraci (project.json); bez ni se nezaregistruji,
+# takze vychozi schema, /api/meta i /api/summary zustavaji beze zmeny.
+PROJECT_RESOURCES = {
+    # Nalezy auditu a jejich oprava: kod (napr. C-01), priorita, stav, misto v kodu.
+    "findings": {
+        "table": "findings",
+        "fields": {
+            "code": ("text", None),
+            "section": ("text", "general"),
+            "priority": ("text", "medium"),
+            "status": ("text", "open"),
+            "title": ("text", None),
+            "location": ("text", ""),
+            "text": ("text", ""),
+            "evidence": ("text", ""),
+            "remaining": ("text", ""),
+            "source": ("text", ""),
+            "author": ("text", "agent"),
+        },
+        "enums": {
+            "section": SECTIONS,
+            "priority": ["critical", "high", "medium", "low", "info", "unrated"],
+            "status": ["open", "in_progress", "partial", "fixed", "verified", "regressed", "refuted", "wontfix"],
+        },
+        "patch": ["section", "priority", "status", "title", "location", "text", "evidence", "remaining", "source"],
+    },
+    # Vysledky testu a sestaveni: jeden radek = jeden cil v jednom behu.
+    "test-results": {
+        "table": "test_results",
+        "fields": {
+            "run": ("text", None),
+            "section": ("text", "general"),
+            "target": ("text", None),
+            "command": ("text", ""),
+            "status": ("text", "pass"),
+            "metrics": ("text", ""),
+            "text": ("text", ""),
+            "source": ("text", ""),
+            "author": ("text", "agent"),
+        },
+        "enums": {
+            "section": SECTIONS,
+            "status": ["pass", "fail", "partial", "skip", "error"],
+        },
+        "patch": ["section", "command", "status", "metrics", "text", "source"],
+    },
+    # Kontrakty (rozhrani) mezi vrstvami; zmrazeni a zmenu stavu schvaluje koordinator (viz server).
+    "contracts": {
+        "table": "contracts",
+        "fields": {
+            "section": ("text", "general"),
+            "module_id": ("text", ""),
+            "title": ("text", None),
+            "text": ("text", ""),
+            "status": ("text", "draft"),
+            "author": ("text", "agent"),
+        },
+        "enums": {
+            "section": SECTIONS,
+            "status": ["draft", "frozen", "change_requested"],
+        },
+        "patch": ["section", "module_id", "title", "text", "status"],
+    },
+    # Zpetna vazba agentu ke modulu, kontraktu nebo planu; rozhoduje koordinator.
+    "feedback": {
+        "table": "feedback",
+        "fields": {
+            "section": ("text", "general"),
+            "author": ("text", "agent"),
+            "target_kind": ("text", "plan"),
+            "target": ("text", ""),
+            "title": ("text", None),
+            "text": ("text", ""),
+            "severity": ("text", "medium"),
+            "decision": ("text", "pending"),
+            "reason": ("text", ""),
+        },
+        "enums": {
+            "section": SECTIONS,
+            "target_kind": ["module", "contract", "plan", "other"],
+            "severity": ["low", "medium", "high", "critical"],
+            "decision": ["pending", "accepted", "rejected", "deferred"],
+        },
+        "patch": ["title", "text", "severity", "decision", "reason"],
+    },
+    # Brany kvality: scope = id modulu, nebo "project" pro projektove brany (G1-G9).
+    # Stav plni generator z vystupu nastroje; source = soubor a cas, ze ktereho stav vznikl.
+    "gates": {
+        "table": "gates",
+        "fields": {
+            "section": ("text", "general"),
+            "scope": ("text", "project"),
+            "gate": ("text", None),
+            "status": ("text", "unknown"),
+            "text": ("text", ""),
+            "source": ("text", ""),
+            "author": ("text", "agent"),
+        },
+        "enums": {
+            "section": SECTIONS,
+            "status": ["pass", "fail", "partial", "not_run", "unknown"],
+        },
+        "patch": ["section", "status", "text", "source"],
+    },
+    # Checklist primarniho invariantu u modulu, ktere ho nesou; odskrtava revizni agent.
+    "checks": {
+        "table": "checks",
+        "fields": {
+            "section": ("text", "general"),
+            "module_id": ("text", None),
+            "title": ("text", None),
+            "status": ("text", "open"),
+            "reviewer": ("text", ""),
+            "text": ("text", ""),
+            "author": ("text", "agent"),
+        },
+        "enums": {
+            "section": SECTIONS,
+            "status": ["open", "ok", "fail"],
+        },
+        "patch": ["status", "reviewer", "text"],
+    },
+}
+
+
+# Pole navic u vychozich zdroju, jen s projektovou konfiguraci (vychozi schema se nemeni).
+PROJECT_FIELDS = {
+    # Postup faze roadmapy v procentech 0..100 (monitoring stavu projektu).
+    "streams": {"progress": ("int", 0)},
+}
+
+
+def configure(sections=None, project_resources=False, default_section="general"):
+    """Nastavi useky, vychozi usek a projektove zdroje; bez argumentu vrati vychozi stav.
+
+    Useky se meni na miste: enums vsech zdroju drzi odkaz na tentyz seznam SECTIONS.
+    Stav je globalni pro proces (jeden server = jeden projekt); volat pred init_db().
+    """
+    SECTIONS[:] = list(sections) if sections else DEFAULT_SECTIONS
+    for name, spec in PROJECT_RESOURCES.items():
+        if project_resources:
+            RESOURCES[name] = spec
+        else:
+            RESOURCES.pop(name, None)
+    for resource, fields in PROJECT_FIELDS.items():
+        spec = RESOURCES[resource]
+        for name, field in fields.items():
+            if project_resources:
+                spec["fields"][name] = field
+                if name not in spec["patch"]:
+                    spec["patch"].append(name)
+            else:
+                spec["fields"].pop(name, None)
+                if name in spec["patch"]:
+                    spec["patch"].remove(name)
+    for spec in list(RESOURCES.values()) + list(PROJECT_RESOURCES.values()):
+        if "section" in spec["fields"]:
+            spec["fields"]["section"] = ("text", default_section)
 
 
 class ValidationError(Exception):

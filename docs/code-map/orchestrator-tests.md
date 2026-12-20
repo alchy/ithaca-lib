@@ -7,11 +7,21 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
         n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>setUp()<br/>tearDown()<br/>start_server()<br/>stop_server()<br/>call()<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>… +10"]:::c78
+        n_orchestrator_tests_test_project_py["<b>test_project.py</b><br/>ServerCase<br/>setUp()<br/>tearDown()<br/>prepare()<br/>raw()<br/>call()<br/>DefaultBehaviorTest<br/>test_meta_shape_unchanged()<br/>… +29"]:::c78
     end
     subgraph n_sg_orchestrator["orchestrator"]
+        n_orchestrator_architecture_py["architecture.py"]:::c75
+        n_orchestrator_db_py["db.py"]:::c75
+        n_orchestrator_library_usage_py["library_usage.py"]:::c75
+        n_orchestrator_project_py["project.py"]:::c75
         n_orchestrator_server_py["server.py"]:::c75
     end
     n_orchestrator_tests_test_api_py --> n_orchestrator_server_py
+    n_orchestrator_tests_test_project_py --> n_orchestrator_architecture_py
+    n_orchestrator_tests_test_project_py --> n_orchestrator_db_py
+    n_orchestrator_tests_test_project_py --> n_orchestrator_library_usage_py
+    n_orchestrator_tests_test_project_py --> n_orchestrator_project_py
+    n_orchestrator_tests_test_project_py --> n_orchestrator_server_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -120,3 +130,4 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `orchestrator/tests/test_api.py` | Testy REST API nad docasnou databazi. | orchestrator | – | `ApiTest`, `setUp()`, `tearDown()`, `start_server()`, `stop_server()`, `call()`, `test_journal_create_and_filter()`, `test_validation_errors()`, `test_question_answer_sets_status_and_user_event()`, `test_links()`, `test_previews_copy_and_serve_image()`, `test_streams_link_journal_and_backlog()`, `test_migration_adds_new_columns()`, `test_since_id_and_order()`, `test_state_and_persistence_across_restart()`, `test_foreign_host_and_origin_are_rejected()`, `test_static_page_and_traversal()`, `test_concurrent_writes()` |
+| `orchestrator/tests/test_project.py` | Testy projektove konfigurace orchestratoru (project.json). | orchestrator | – | `ServerCase`, `setUp()`, `tearDown()`, `prepare()`, `raw()`, `call()`, `DefaultBehaviorTest`, `test_meta_shape_unchanged()`, `test_project_routes_absent()`, `test_codemap_roots_default()`, `test_streams_without_progress()`, `test_default_section_general()`, `ProjectTest`, `test_meta_and_sections()`, `test_findings_crud()`, `test_test_results()`, `test_documents_listing()`, `test_document_read_returns_raw_markdown()`, `test_document_traversal_rejected()`, `test_diagrams_listing_and_headers()`, `test_diagrams_traversal_rejected()`, `test_modules_listing()`, `test_module_detail()`, `test_broken_architecture_reported()`, `test_progress_field()`, `call_as()`, `test_coordinator_only_changes()`, `test_gates_and_checks()`, `test_repository_scan()`, `test_library_usage()`, `ArchitectureParseTest`, `test_invalid()`, `test_layers_order_from_modules()`, `LoadProjectTest`, `write()`, `test_invalid_configs()`, `test_relative_paths()` |

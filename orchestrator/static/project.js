@@ -1,0 +1,979 @@
+// @component orchestrator/gui
+// @purpose Projektove zalozky webGUI: moduly, nalezy, testy, dokumentace (Markdown) a plachty (SVG).
+// @depends -
+//
+// Nacita se pred app.js a pouziva jeho pomocne funkce ($, el, api, loadMermaid, TABS).
+// Zalozky se zapnou jen tehdy, kdyz server bezi s projektovou konfiguraci (meta.project).
+// Markdown se sklada z DOM uzlu pres textContent: zadne surove HTML, zadne vzdalene zdroje.
+
+"use strict";
+
+const PROJECT_TABS = {
+  modules: { label: "Moduly" },
+  findings: {
+    label: "Nálezy", resource: "findings", title: "title", extraFilter: "status", order: "asc", limit: 1000,
+    add: ["code", "section", "priority", "status", "title", "location", "text"],
+  },
+  "test-results": {
+    label: "Testy", resource: "test-results", title: "target", extraFilter: "status", limit: 1000,
+    add: ["run", "section", "target", "status", "command", "text"],
+  },
+  // Brany maji vlastni pohled (semafor); resource jen kvuli filtru useku a formulari.
+  gates: { label: "Brány", resource: "gates", title: "gate", extraFilter: null, add: ["section", "scope", "gate", "status", "text", "source"] },
+  contracts: {
+    label: "Kontrakty", resource: "contracts", title: "title", extraFilter: "status", limit: 1000,
+    add: ["section", "module_id", "title", "text"],
+  },
+  feedback: {
+    label: "Zpětná vazba", resource: "feedback", title: "title", extraFilter: "decision", limit: 1000,
+    add: ["section", "target_kind", "target", "severity", "title", "text"],
+  },
+  checks: {
+    label: "Invarianty", resource: "checks", title: "title", extraFilter: "status", order: "asc", limit: 1000,
+    add: ["section", "module_id", "title", "text"],
+  },
+  repository: { label: "Struktura repa" },
+  library: { label: "Knihovna" },
+  documents: { label: "Dokumentace" },
+  diagrams: { label: "Plachty" },
+};
+
+const PROJECT_LABELS = {
+  code: "Kód (např. C-01)", location: "Místo v kódu", evidence: "Důkaz", remaining: "Zbývá",
+  source: "Zdroj", run: "Běh (např. baseline 2026-12-20)", target: "Cíl", command: "Příkaz",
+  module_id: "Modul (id)", target_kind: "K čemu", severity: "Závažnost", reviewer: "Revizor", decision: "Rozhodnutí",
+  progress: "Postup (%)", scope: "Rozsah (id modulu nebo project)", gate: "Brána",
+};
+
+// Zapne projektove zalozky a nazev projektu; bez meta.project nedela nic.
+function applyProject(meta) {
+  if (!meta.project) return;
+  document.title = meta.project.title;
+  document.querySelector("header h1").textContent = meta.project.title;
+  Object.assign(LABELS, PROJECT_LABELS);
+  TABS.streams.label = "Roadmapa";
+  TABS.streams.add = TABS.streams.add.concat(["progress"]);
+  // Projektove zalozky pred "Mapa kodu" a "Dokumentace API".
+  const tail = { codemap: TABS.codemap, docs: TABS.docs };
+  delete TABS.codemap;
+  delete TABS.docs;
+  Object.assign(TABS, PROJECT_TABS, tail);
+}
+
+// --- Karty nalezu a vysledku testu -------------------------------------------
+
+const FINDING_ACTIONS = [
+  ["in_progress", "V práci"], ["fixed", "Opraveno"], ["verified", "Ověřeno"],
+  ["regressed", "Regrese"], ["wontfix", "Neopravovat"], ["open", "Znovu otevřít"],
+];
+
+// Doplni do karty pole specificka pro projektove zdroje; vraci seznam akci [popis, telo].
+function projectCardDetails(resource, row, card, head) {
+  if (resource === "findings") {
+    head.insertBefore(el("span", "tag p-" + row.priority, row.priority), head.children[1] || null);
+    head.insertBefore(el("span", "tag code", row.code), head.firstChild);
+    if (row.location) card.append(el("code", "location", row.location));
+    if (row.evidence) card.append(labeledBlock("Důkaz", row.evidence));
+    if (row.remaining) card.append(labeledBlock("Zbývá", row.remaining));
+    if (row.source) card.append(el("div", "source", "Zdroj: " + row.source));
+    return FINDING_ACTIONS.filter(([status]) => status !== row.status).map(([status, label]) => [label, { status }]);
+  }
+  if (resource === "test-results") {
+    head.insertBefore(el("span", "tag", row.run), head.children[1] || null);
+    if (row.command) card.append(el("code", "location", row.command));
+    if (row.metrics) card.append(el("div", "answer", row.metrics));
+    if (row.source) card.append(el("div", "source", "Zdroj: " + row.source));
+  }
+  if (resource === "gates") {
+    head.insertBefore(el("span", "tag", row.scope), head.children[1] || null);
+    card.append(el("div", "source", "Zdroj: " + (row.source || "neuveden – ruční zápis není zdroj pravdy")));
+  }
+  if (resource === "contracts") {
+    if (row.module_id) head.insertBefore(el("span", "tag", row.module_id), head.children[1] || null);
+    // Zmrazeni a navrat do navrhu schvaluje koordinator (server overi X-Actor).
+    return [["Zmrazit", { status: "frozen" }], ["Požádat o změnu", { status: "change_requested" }], ["Zpět do návrhu", { status: "draft" }]]
+      .filter(([, body]) => body.status !== row.status);
+  }
+  if (resource === "feedback") {
+    head.insertBefore(el("span", "tag s-" + row.decision, row.decision), head.children[1] || null);
+    head.insertBefore(el("span", "tag p-" + row.severity, row.severity), head.children[1] || null);
+    if (row.target) head.insertBefore(el("span", "tag", row.target_kind + ": " + row.target), head.children[1] || null);
+    if (row.reason) card.append(el("div", "answer", "Důvod: " + row.reason));
+    card.append(inputActions(resource, row, "reason", "Důvod rozhodnutí…",
+      [["Přijmout", "accepted"], ["Zamítnout", "rejected"], ["Odložit", "deferred"]], "decision"));
+  }
+  if (resource === "checks") {
+    head.insertBefore(el("span", "tag", row.module_id), head.children[1] || null);
+    if (row.reviewer) card.append(el("div", "source", "Revizor: " + row.reviewer));
+    card.append(inputActions(resource, row, "reviewer", "Jméno revizora…", [["V pořádku", "ok"], ["Selhalo", "fail"], ["Znovu otevřít", "open"]], "status"));
+  }
+  return [];
+}
+
+// Akce s textovym polem (duvod rozhodnuti, jmeno revizora): pole se posle spolu se stavem.
+function inputActions(resource, row, field, placeholder, choices, statusField) {
+  const holder = el("div", "actions");
+  const input = document.createElement("input");
+  input.placeholder = placeholder;
+  input.value = row[field] || "";
+  holder.append(input);
+  for (const [label, value] of choices) {
+    if (value === row[statusField]) continue;
+    const button = el("button", "", label);
+    button.type = "button";
+    button.onclick = async () => {
+      try {
+        await api("PATCH", resource + "/" + row.id, { [statusField]: value, [field]: input.value.trim() });
+        refresh();
+      } catch (error) {
+        holder.append(el("span", "tag s-error", error.message));
+      }
+    };
+    holder.append(button);
+  }
+  return holder;
+}
+
+// --- Prehled: monitoring stavu projektu ----------------------------------------
+
+function progressBar(percent) {
+  const bar = el("div", "progress");
+  const fill = el("div", "progress-fill");
+  fill.style.width = Math.max(0, Math.min(100, percent)) + "%";
+  bar.append(fill, el("span", "progress-label", percent + " %"));
+  return bar;
+}
+
+async function renderProjectStatus(content) {
+  const main = state.meta.project.default_section;
+  const [phases, journal, feedback, contracts, questions] = await Promise.all([
+    api("GET", "streams?order=asc&limit=1000&section=" + encodeURIComponent(main)),
+    api("GET", "journal?limit=300"),
+    api("GET", "feedback?decision=pending&limit=1000"),
+    api("GET", "contracts?status=change_requested&limit=1000"),
+    api("GET", "backlog?kind=question&limit=1000"),
+  ]);
+  const open = questions.filter((q) => ["open", "in_progress"].includes(q.status));
+  if (open.length) {
+    const banner = el("div", "attention", "Otázky na uživatele: " + open.length + " (" + open.filter((q) => q.blocking).length + " blokujících) – viz níže");
+    content.append(banner);
+  }
+  if (feedback.length || contracts.length) {
+    content.append(el("div", "attention soft", "Čeká na koordinátora: " + feedback.length + " zpětných vazeb, " + contracts.length + " žádostí o změnu kontraktu"));
+  }
+  phases.sort((a, b) => a.position - b.position || a.id - b.id);
+  const total = phases.length ? Math.round(phases.reduce((sum, p) => sum + (p.progress || 0), 0) / phases.length) : 0;
+  const last = phases.reduce((latest, p) => (p.updated_at > latest ? p.updated_at : latest), "");
+  content.append(el("h2", "", "Stav projektu · celkem " + total + " % · poslední změna " + (last || "–")));
+  const table = el("div", "phases");
+  for (const phase of phases) {
+    const row = el("div", "phase st-" + phase.status);
+    row.append(el("span", "phase-title", phase.title), progressBar(phase.progress || 0),
+      el("span", "phase-note", phase.text || ""), el("span", "meta", phase.updated_at));
+    table.append(row);
+  }
+  content.append(table);
+  // Bezici agenti: posledni zaznam deniku kazdeho agenta je started/progress.
+  const latest = new Map();
+  for (const entry of journal) if (!latest.has(entry.agent)) latest.set(entry.agent, entry);
+  const running = [...latest.values()].filter((e) => ["started", "progress"].includes(e.status));
+  content.append(el("h2", "", "Běžící agenti (" + running.length + ")"));
+  if (!running.length) content.append(el("div", "empty", "Nikdo nehlásí rozpracovanou práci."));
+  for (const entry of running) content.append(renderCard("journal", entry));
+}
+
+function labeledBlock(label, text) {
+  const block = el("details", "labeled");
+  block.append(el("summary", "", label), el("div", "text", text));
+  return block;
+}
+
+// --- Markdown: bezpecny prevod na DOM -----------------------------------------
+
+const INLINE_PATTERN = /(`+)([\s\S]*?)\1|\*\*([^*]+?)\*\*|!\[([^\]]*)\]\(([^)]*)\)|\[([^\]]+)\]\(([^)\s]*)[^)]*\)|\*([^*\s][^*]*?)\*/g;
+
+// Inline prvky: kod, tucne, kurziva, odkazy. Obrazky se nenacitaji (jen popisek).
+function appendInline(parent, text, context) {
+  let last = 0;
+  for (const match of text.matchAll(INLINE_PATTERN)) {
+    if (match.index > last) parent.append(text.slice(last, match.index));
+    last = match.index + match[0].length;
+    if (match[1]) parent.append(el("code", "", match[2]));
+    else if (match[3] !== undefined) { const strong = el("strong"); appendInline(strong, match[3], context); parent.append(strong); }
+    else if (match[5] !== undefined) parent.append(el("span", "md-image", "[obrázek: " + (match[4] || match[5]) + "]"));
+    else if (match[6] !== undefined) parent.append(markdownLink(match[6], match[7], context));
+    else if (match[8] !== undefined) { const em = el("em"); appendInline(em, match[8], context); parent.append(em); }
+  }
+  if (last < text.length) parent.append(text.slice(last));
+}
+
+// Odkaz: http(s) do nove karty, relativni .md uvnitr prohlizece, ostatni jen jako text.
+function markdownLink(label, target, context) {
+  if (/^https?:\/\//i.test(target)) {
+    const link = el("a", "", label);
+    link.href = target;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    return link;
+  }
+  const file = target.split("#")[0];
+  if (context && context.open && /\.md$/i.test(file) && !/^[a-z]+:/i.test(file)) {
+    const link = el("a", "", label);
+    link.href = "#";
+    link.title = file;
+    link.onclick = (event) => { event.preventDefault(); context.open(file); };
+    return link;
+  }
+  const span = el("span", "md-dead-link", label);
+  span.title = target;
+  return span;
+}
+
+const BLOCK_START = /^(#{1,6}\s|```|>|\s*([-*+]|\d+[.)])\s|\|)/;
+
+function renderMarkdown(text, container, context) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    if (!line.trim()) { index += 1; continue; }
+    const fence = line.match(/^\s*```\s*([\w-]*)/);
+    if (fence) {
+      const code = [];
+      index += 1;
+      while (index < lines.length && !/^\s*```\s*$/.test(lines[index])) { code.push(lines[index]); index += 1; }
+      index += 1;
+      container.append(codeBlock(code.join("\n"), fence[1]));
+      continue;
+    }
+    const heading = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
+    if (heading) {
+      const node = el("h" + heading[1].length, "md-heading");
+      appendInline(node, heading[2], context);
+      container.append(node);
+      index += 1;
+      continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { container.append(el("hr")); index += 1; continue; }
+    if (line.trim().startsWith("|") && index + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[index + 1])) {
+      const rows = [];
+      while (index < lines.length && lines[index].trim().startsWith("|")) { rows.push(lines[index]); index += 1; }
+      container.append(markdownTable(rows, context));
+      continue;
+    }
+    if (line.startsWith(">")) {
+      const quoted = [];
+      while (index < lines.length && lines[index].startsWith(">")) { quoted.push(lines[index].replace(/^>\s?/, "")); index += 1; }
+      const quote = el("blockquote");
+      renderMarkdown(quoted.join("\n"), quote, context);
+      container.append(quote);
+      continue;
+    }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
+      const items = [];
+      while (index < lines.length && lines[index].trim()) {
+        const item = lines[index].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+        if (item) items.push({ indent: item[1].length, ordered: /\d/.test(item[2]), text: item[3] });
+        else if (items.length) items[items.length - 1].text += " " + lines[index].trim();
+        index += 1;
+      }
+      container.append(markdownList(items, context));
+      continue;
+    }
+    const paragraph = [];
+    while (index < lines.length && lines[index].trim() && (!paragraph.length || !BLOCK_START.test(lines[index]))) {
+      paragraph.push(lines[index].trim());
+      index += 1;
+    }
+    const node = el("p");
+    appendInline(node, paragraph.join(" "), context);
+    container.append(node);
+  }
+}
+
+// Seznam s vnorenim podle odsazeni.
+function markdownList(items, context) {
+  const root = el(items[0].ordered ? "ol" : "ul");
+  const stack = [{ indent: items[0].indent, list: root }];
+  for (const item of items) {
+    while (stack.length > 1 && item.indent < stack[stack.length - 1].indent) stack.pop();
+    let top = stack[stack.length - 1];
+    if (item.indent > top.indent && top.list.lastChild) {
+      const nested = el(item.ordered ? "ol" : "ul");
+      top.list.lastChild.append(nested);
+      stack.push({ indent: item.indent, list: nested });
+      top = stack[stack.length - 1];
+    }
+    const entry = el("li");
+    appendInline(entry, item.text, context);
+    top.list.append(entry);
+  }
+  return root;
+}
+
+function splitRow(row) {
+  return row.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|"));
+}
+
+function markdownTable(rows, context) {
+  const table = el("table", "md-table");
+  const head = el("tr");
+  for (const cell of splitRow(rows[0])) { const th = el("th"); appendInline(th, cell, context); head.append(th); }
+  table.append(head);
+  for (const row of rows.slice(2)) {
+    const tr = el("tr");
+    for (const cell of splitRow(row)) { const td = el("td"); appendInline(td, cell, context); tr.append(td); }
+    table.append(tr);
+  }
+  const wrap = el("div", "md-table-wrap");
+  wrap.append(table);
+  return wrap;
+}
+
+// Blok kodu; Mermaid se vykresli lokalni knihovnou v rezimu strict (velke diagramy az na klik).
+function codeBlock(code, language) {
+  const pre = el("pre", "md-code");
+  pre.append(el("code", "", code));
+  if (language !== "mermaid") return pre;
+  const holder = el("div", "md-mermaid");
+  const draw = async () => {
+    try {
+      await loadMermaid();
+      codemap.counter += 1;
+      const result = await window.mermaid.render("md-mermaid-" + codemap.counter, code);
+      // Vyjimka z pravidla "zadne innerHTML" jako u mapy kodu: SVG vyrabi Mermaid v rezimu strict.
+      holder.innerHTML = result.svg;
+    } catch (error) {
+      holder.replaceChildren(el("div", "empty", "Diagram nelze vykreslit: " + error.message), pre);
+    }
+  };
+  if (code.length < 20000) draw();
+  else {
+    const button = el("button", "", "Vykreslit velký diagram (" + Math.round(code.length / 1024) + " kB)");
+    button.type = "button";
+    button.onclick = draw;
+    holder.append(button, pre);
+  }
+  return holder;
+}
+
+// --- Zalozka Moduly: topologie, typy a metody (navrh vs. kod) -------------------
+
+const modules = { data: null, id: "", source: "" };
+const SOURCE_LABELS = { design: "návrh", code: "kód" };
+
+function mermaidName(prefix, value) {
+  return prefix + "_" + value.replace(/[^A-Za-z0-9_]/g, "_");
+}
+
+function mermaidLabel(value) {
+  return value.replace(/["<>{}\[\]|]/g, " ");
+}
+
+// Graf z dat: moduly ve vrstvach (subgraph), hrany = depends_on. focus = zvyrazneny modul.
+// library = [[modul, komponenta, vrstva]]: zavislosti na knihovne carkovane v podgrafu knihovny.
+function topologySource(layers, nodes, edges, focus, library) {
+  const lines = ["flowchart TB"];
+  const libraryNodes = [...new Map((library || []).map(([, component, layer]) => [component, layer])).entries()];
+  if (libraryNodes.length) {
+    lines.push("  subgraph LIBRARY [\"ithaca-lib\"]");
+    for (const [component, layer] of libraryNodes) {
+      lines.push("    " + mermaidName("C", component) + "([\"" + mermaidLabel(component + (layer ? " " + layer : "")) + "\"])");
+    }
+    lines.push("  end");
+  }
+  for (const layer of layers) {
+    const inLayer = nodes.filter((n) => n.layer === layer);
+    if (!inLayer.length) continue;
+    lines.push("  subgraph " + mermaidName("L", layer) + " [\"" + mermaidLabel(layer) + "\"]");
+    for (const node of inLayer) lines.push("    " + mermaidName("M", node.id) + "[\"" + mermaidLabel(node.id) + "\"]");
+    lines.push("  end");
+  }
+  for (const [from, to] of edges) lines.push("  " + mermaidName("M", from) + " --> " + mermaidName("M", to));
+  for (const [from, component] of library || []) lines.push("  " + mermaidName("M", from) + " -.-> " + mermaidName("C", component));
+  if (focus) lines.push("  style " + mermaidName("M", focus) + " stroke-width:3px");
+  return lines.join("\n");
+}
+
+async function drawMermaid(holder, source) {
+  try {
+    await loadMermaid();
+    codemap.counter += 1;
+    const result = await window.mermaid.render("module-graph-" + codemap.counter, source);
+    // Vyjimka z pravidla "zadne innerHTML": SVG vyrabi Mermaid v rezimu strict z ocistenych jmen.
+    holder.innerHTML = result.svg;
+  } catch (error) {
+    const pre = el("pre", "md-code");
+    pre.append(el("code", "", source));
+    holder.replaceChildren(el("div", "empty", "Graf nelze vykreslit: " + error.message), pre);
+  }
+}
+
+function methodName(signature) {
+  const match = signature.match(/([A-Za-z_~][\w~]*)\s*\(/);
+  return match ? match[1] : signature;
+}
+
+function sourceBadges(present) {
+  const holder = el("span");
+  for (const source of present) holder.append(el("span", "tag src-" + source, SOURCE_LABELS[source] || source));
+  return holder;
+}
+
+function sectionTag(section) {
+  const owner = state.meta.project && state.meta.project.owners[section];
+  return el("span", "tag section", section + (owner ? " · " + owner : ""));
+}
+
+async function renderModules() {
+  const content = $("content");
+  content.replaceChildren();
+  modules.data = await api("GET", "modules");
+  const data = modules.data;
+  for (const [source, message] of Object.entries(data.errors)) content.append(el("div", "tag s-error", source + ": " + message));
+  for (const [source, list] of Object.entries(data.warnings)) for (const text of list) content.append(el("div", "empty", "⚠ " + source + ": " + text));
+  if (!data.modules.length) {
+    content.append(el("div", "empty", "Žádná architektura. Import: tools/project-web/run.sh architecture <soubor.json> [design|code]"));
+    return;
+  }
+  if (modules.id && data.modules.some((m) => m.id === modules.id)) { await renderModule(content); return; }
+  modules.id = "";
+  // Filtr useku z horni listy plati i tady.
+  const bar = el("div", "codemap-bar");
+  const select = document.createElement("select");
+  fillSelect(select, state.meta.sections, state.section, "všechny úseky");
+  select.onchange = () => { state.section = select.value; renderModules(); };
+  bar.append(el("span", "", "Úsek"), select);
+  if (state.section) bar.append(el("span", "hint", "vlastník: " + (state.meta.project.owners[state.section] || "neurčen")));
+  content.append(bar);
+  const visible = data.modules.filter((m) => !state.section || m.section === state.section);
+  const visibleIds = new Set(visible.map((m) => m.id));
+  content.append(el("h2", "", "Topologie (" + data.sources.map((s) => SOURCE_LABELS[s] || s).join(" + ") + ")"));
+  const graph = el("div", "md-mermaid module-graph");
+  content.append(graph);
+  const edges = visible.flatMap((m) => m.depends_on.filter((d) => visibleIds.has(d)).map((d) => [m.id, d]));
+  if (visible.length) drawMermaid(graph, topologySource(data.layers, visible, edges, ""));
+  for (const layer of data.layers) {
+    const inLayer = visible.filter((m) => m.layer === layer);
+    if (!inLayer.length) continue;
+    content.append(el("h2", "", "Vrstva " + layer));
+    for (const module of inLayer) {
+      const card = el("article", "card module-card");
+      const head = el("div", "head");
+      head.append(el("span", "title", module.id));
+      if (module.language) head.append(el("span", "tag", module.language));
+      head.append(module.section ? sectionTag(module.section) : el("span", "tag s-open", "bez úseku"));
+      head.append(sourceBadges(Object.keys(module.sources)));
+      const counts = Object.entries(module.sources).map(([s, c]) => (SOURCE_LABELS[s] || s) + ": " + c.types + " typů, " + c.methods + " metod");
+      head.append(el("span", "meta", counts.join(" · ")));
+      card.append(head);
+      if (module.responsibility) card.append(el("div", "text", module.responsibility));
+      card.onclick = () => { modules.id = module.id; modules.source = ""; renderModules(); };
+      content.append(card);
+    }
+  }
+}
+
+async function renderModule(content) {
+  const [detail, library] = await Promise.all([api("GET", "modules/" + encodeURIComponent(modules.id)), api("GET", "library")]);
+  const usage = library.modules[modules.id];
+  const present = Object.keys(detail.versions);
+  if (!present.includes(modules.source)) modules.source = present[0];
+  const module = detail.versions[modules.source];
+  const bar = el("div", "codemap-bar");
+  const back = el("button", "", "← Všechny moduly");
+  back.type = "button";
+  back.onclick = () => { modules.id = ""; renderModules(); };
+  bar.append(back);
+  for (const source of present) {
+    const button = el("button", source === modules.source ? "primary" : "", "Zdroj: " + (SOURCE_LABELS[source] || source));
+    button.type = "button";
+    button.onclick = () => { modules.source = source; renderModules(); };
+    bar.append(button);
+  }
+  content.append(bar);
+  const head = el("div", "card");
+  const line = el("div", "head");
+  line.append(el("span", "title", module.id), el("span", "tag", "vrstva " + module.layer));
+  if (module.language) line.append(el("span", "tag", module.language));
+  if (module.section) line.append(sectionTag(module.section));
+  line.append(sourceBadges(present));
+  head.append(line);
+  if (module.responsibility) head.append(el("div", "text", module.responsibility));
+  head.append(el("div", "source", "Závisí na: " + (module.depends_on.join(", ") || "nic") + " · Používají ho: " + (module.dependents.join(", ") || "nikdo")));
+  content.append(head);
+
+  // Plachta modulu: jeho zavislosti ven a dovnitr, ve vrstvach.
+  content.append(el("h2", "", "Topologie modulu"));
+  const all = modules.data.modules;
+  const ids = new Set([module.id, ...module.depends_on, ...module.dependents]);
+  const nodes = [...ids].map((id) => all.find((m) => m.id === id) || { id, layer: "neznámá" });
+  const edges = module.depends_on.map((d) => [module.id, d]).concat(module.dependents.map((d) => [d, module.id]));
+  const layers = modules.data.layers.concat(nodes.some((n) => n.layer === "neznámá") ? ["neznámá"] : []);
+  const graph = el("div", "md-mermaid module-graph");
+  content.append(graph);
+  const libraryEdges = usage ? Object.keys(usage.components).map((c) => [module.id, c, (library.components[c] || {}).layer || ""]) : [];
+  drawMermaid(graph, topologySource(layers, nodes, edges, module.id, libraryEdges));
+  if (usage) content.append(libraryBlock(usage, library.components));
+  else content.append(el("div", "empty", library.generated_at ? "Modul v kódu nepoužívá ithaca-lib (nebo zatím nemá kód)." : "Závislosti na ithaca-lib: sken ještě neběžel (run.sh libscan)."));
+
+  // Mapa typu a metod; pri dvou zdrojich porovnani podle jmena typu a metody.
+  const other = present.find((s) => s !== modules.source);
+  const otherTypes = other ? detail.versions[other].types : null;
+  content.append(el("h2", "", "Typy a metody (" + (SOURCE_LABELS[modules.source] || modules.source) + ")"));
+  if (!module.types.length) content.append(el("div", "empty", "Žádné typy."));
+  for (const type of module.types) {
+    const counterpart = otherTypes ? otherTypes.find((t) => t.name === type.name) : null;
+    const box = el("details", "card type-card");
+    box.open = module.types.length <= 8;
+    const summary = el("summary", "head");
+    summary.append(el("span", "title", type.name));
+    if (type.kind) summary.append(el("span", "tag", type.kind));
+    if (otherTypes) summary.append(el("span", "tag " + (counterpart ? "s-done" : "s-open"), counterpart ? "i v " + SOURCE_LABELS[other] : "chybí v " + SOURCE_LABELS[other]));
+    summary.append(el("span", "meta", type.file));
+    box.append(summary);
+    if (type.responsibility) box.append(el("div", "text", type.responsibility));
+    const otherNames = counterpart ? new Set(counterpart.methods.map((m) => methodName(m.signature))) : null;
+    const list = el("ul", "method-list");
+    for (const methodItem of type.methods) {
+      const entry = el("li");
+      entry.append(el("code", "", methodItem.signature));
+      if (otherNames && !otherNames.has(methodName(methodItem.signature))) entry.append(el("span", "tag s-open", "chybí v " + SOURCE_LABELS[other]));
+      const notes = [methodItem.purpose, methodItem.errors && "Chyby: " + methodItem.errors, methodItem.thread && "Vlákno: " + methodItem.thread].filter(Boolean);
+      if (notes.length) entry.append(el("div", "source", notes.join(" · ")));
+      list.append(entry);
+    }
+    if (counterpart) {
+      const names = new Set(type.methods.map((m) => methodName(m.signature)));
+      for (const missing of counterpart.methods.filter((m) => !names.has(methodName(m.signature)))) {
+        const entry = el("li", "missing");
+        entry.append(el("code", "", missing.signature), el("span", "tag s-open", "jen v " + SOURCE_LABELS[other]));
+        list.append(entry);
+      }
+    }
+    box.append(list);
+    if (type.invariants) box.append(labeledBlock("Invarianty", type.invariants));
+    if (type.replaces_old) box.append(labeledBlock("Nahrazuje starý kód", type.replaces_old));
+    content.append(box);
+  }
+  if (otherTypes) {
+    for (const missing of otherTypes.filter((t) => !module.types.some((x) => x.name === t.name))) {
+      const card = el("article", "card missing");
+      const missingHead = el("div", "head");
+      missingHead.append(el("span", "title", missing.name), el("span", "tag s-open", "jen v " + SOURCE_LABELS[other]), el("span", "meta", missing.file));
+      card.append(missingHead);
+      content.append(card);
+    }
+  }
+  if (module.tests.length) {
+    content.append(el("h2", "", "Testy modulu"));
+    const list = el("ul", "method-list");
+    for (const test of module.tests) {
+      const entry = el("li");
+      entry.append(el("code", "", test.name));
+      if (test.text) entry.append(el("div", "source", test.text));
+      list.append(entry);
+    }
+    content.append(list);
+  }
+
+  // Zaznamy vazane primo na modul: kontrakty, invarianty, brany, zpetna vazba.
+  const byModule = "?limit=1000&module_id=" + encodeURIComponent(module.id);
+  const [contractRows, checkRows, gateRows, feedbackRows] = await Promise.all([
+    api("GET", "contracts" + byModule), api("GET", "checks" + byModule),
+    api("GET", "gates?limit=1000&scope=" + encodeURIComponent(module.id)),
+    api("GET", "feedback?limit=1000&target=" + encodeURIComponent(module.id)),
+  ]);
+  for (const [label, resource, rows] of [["Kontrakty", "contracts", contractRows], ["Invarianty (checklist)", "checks", checkRows],
+    ["Brány kvality", "gates", gateRows], ["Zpětná vazba", "feedback", feedbackRows]]) {
+    const block = el("details", "related");
+    block.open = rows.length > 0 && resource !== "feedback";
+    block.append(el("summary", "", label + " (" + rows.length + ")"));
+    for (const row of rows) block.append(renderCard(resource, row));
+    content.append(block);
+  }
+
+  // Souvisejici zaznamy podle useku modulu a dokumentace podle jmena modulu.
+  if (module.section) {
+    const query = "?limit=1000&section=" + encodeURIComponent(module.section);
+    const [streamRows, backlogRows, findingRows, testRows] = await Promise.all([
+      api("GET", "streams" + query), api("GET", "backlog" + query),
+      api("GET", "findings" + query), api("GET", "test-results" + query),
+    ]);
+    const groups = [["Roadmapa", "streams", streamRows], ["Úkoly", "backlog", backlogRows],
+      ["Nálezy a opravy", "findings", findingRows], ["Výsledky testů", "test-results", testRows]];
+    content.append(el("h2", "", "Úsek " + module.section + " (sdílí všechny moduly úseku)"));
+    for (const [label, resource, rows] of groups) {
+      const block = el("details", "related");
+      block.append(el("summary", "", label + " (" + rows.length + ")"));
+      for (const row of rows) block.append(renderCard(resource, row));
+      content.append(block);
+    }
+  } else {
+    content.append(el("div", "empty", "Modul nemá úsek (pole 'section'), proto nejsou připojeny úkoly, nálezy, testy a roadmapa."));
+  }
+  if (!documents.list) documents.list = await api("GET", "documents");
+  const needle = module.id.toLowerCase();
+  const related = documents.list.filter((d) => d.path.toLowerCase().includes(needle) || d.title.toLowerCase().includes(needle));
+  const docBlock = el("details", "related");
+  docBlock.append(el("summary", "", "Dokumentace (" + related.length + ")"));
+  for (const item of related) {
+    const button = el("button", "", item.root + " / " + item.path);
+    button.type = "button";
+    button.onclick = () => { documents.root = item.root; documents.path = item.path; state.tab = "documents"; refresh(); };
+    docBlock.append(button);
+  }
+  content.append(docBlock);
+}
+
+// --- Zalozka Brany: semafor modulu a projektovych bran --------------------------
+
+const GATE_LABELS = { pass: "●", fail: "●", partial: "◐", not_run: "○", unknown: "?" };
+
+async function renderGates() {
+  const content = $("content");
+  content.replaceChildren();
+  const params = new URLSearchParams({ limit: "1000", order: "asc" });
+  if (state.section) params.set("section", state.section);
+  const rows = await api("GET", "gates?" + params.toString());
+  if (!rows.length) {
+    content.append(el("div", "empty", "Žádné brány. Plní je generátory (import výstupů nástrojů), ne ruční zápis."));
+    return;
+  }
+  // Posledni zaznam pro dvojici (scope, gate) vyhrava.
+  const latest = new Map();
+  for (const row of rows) latest.set(row.scope + "\u0000" + row.gate, row);
+  const scopes = [...new Set(rows.map((r) => r.scope))].sort((a, b) => (a === "project" ? -1 : b === "project" ? 1 : a.localeCompare(b)));
+  for (const group of [["project"], scopes.filter((s) => s !== "project")]) {
+    if (!group.some((s) => scopes.includes(s))) continue;
+    const gates = [...new Set(rows.filter((r) => group.includes(r.scope)).map((r) => r.gate))];
+    content.append(el("h2", "", group[0] === "project" ? "Projektové brány" : "Brány modulů"));
+    const table = el("table", "md-table gate-table");
+    const head = el("tr");
+    head.append(el("th", "", "Rozsah"));
+    for (const gate of gates) head.append(el("th", "", gate));
+    table.append(head);
+    for (const scope of group.filter((s) => scopes.includes(s))) {
+      const line = el("tr");
+      line.append(el("th", "", scope));
+      for (const gate of gates) {
+        const row = latest.get(scope + "\u0000" + gate);
+        const cell = el("td", row ? "gate g-" + row.status : "gate");
+        if (row) {
+          cell.append(el("span", "gate-dot", GATE_LABELS[row.status] || "?"), el("span", "", " " + row.status));
+          cell.title = row.text + "\nZdroj: " + (row.source || "neuveden") + "\nZapsáno: " + row.updated_at;
+          cell.onclick = () => { detail.replaceChildren(renderCard("gates", row)); };
+        }
+        line.append(cell);
+      }
+      table.append(line);
+    }
+    const wrap = el("div", "md-table-wrap");
+    wrap.append(table);
+    content.append(wrap);
+  }
+  const detail = el("div", "");
+  content.append(el("div", "hint", "Klik na buňku ukáže podrobnosti a zdroj (soubor a čas)."), detail);
+}
+
+// --- Zalozka Struktura repa: zamer proti skutecnosti -----------------------------
+
+const REPOSITORY_STATUS = { ok: "", missing: "chybí", unexpected: "nečekané", inside: "" };
+
+async function renderRepository() {
+  const content = $("content");
+  content.replaceChildren(el("div", "empty", "Skenuji pracovní strom…"));
+  let data;
+  try {
+    data = await api("GET", "repository");
+  } catch (error) {
+    content.replaceChildren(el("div", "empty", "Strukturu nelze načíst: " + error.message));
+    return;
+  }
+  content.replaceChildren();
+  const bar = el("div", "codemap-bar");
+  const again = el("button", "", "Znovu skenovat");
+  again.type = "button";
+  again.onclick = renderRepository;
+  bar.append(again, el("span", "hint", data.root + " · " + data.files + " souborů · sken " + data.scanned_at +
+    " · záměr: " + (data.plan_source ? SOURCE_LABELS[data.plan_source] || data.plan_source : "zatím žádný (repo_tree v architektuře)")));
+  content.append(bar);
+  for (const message of data.errors) content.append(el("div", "tag s-error", message));
+  const table = el("table", "md-table repo-table");
+  const head = el("tr");
+  for (const label of ["Adresář", "Účel (záměr)", "Úsek", "Modul", "Soubory", "Jazyky", "Stav"]) head.append(el("th", "", label));
+  table.append(head);
+  for (const item of data.directories) {
+    if (state.section && item.section && item.section !== state.section) continue;
+    const line = el("tr", "repo-" + item.status);
+    const name = el("td", "repo-path", item.path.split("/").pop());
+    name.style.paddingLeft = 8 + item.depth * 18 + "px";
+    name.title = item.path;
+    const moduleCell = el("td");
+    if (item.module_id) {
+      const link = el("a", "", item.module_id);
+      link.href = "#";
+      link.onclick = (event) => { event.preventDefault(); modules.id = item.module_id; state.tab = "modules"; refresh(); };
+      moduleCell.append(link);
+    }
+    const languages = Object.entries(item.languages).slice(0, 4).map(([language, count]) => language + " " + count).join(", ");
+    line.append(name, el("td", "", item.purpose), el("td", "", item.section ? item.section + ((state.meta.project.owners[item.section] && " · " + state.meta.project.owners[item.section]) || "") : ""),
+      moduleCell, el("td", "", item.exists ? String(item.files) : "–"), el("td", "", languages), el("td", "", REPOSITORY_STATUS[item.status]));
+    table.append(line);
+  }
+  const wrap = el("div", "md-table-wrap");
+  wrap.append(table);
+  content.append(wrap);
+}
+
+// --- Zalozka Knihovna: ktere casti ithaca-lib kdo pouziva (dopad zmeny) ----------
+
+async function renderLibrary() {
+  const content = $("content");
+  content.replaceChildren();
+  const data = await api("GET", "library");
+  if (!data.generated_at) {
+    content.append(el("div", "empty", "Sken použití knihovny ještě neběžel: tools/project-web/run.sh libscan"));
+    return;
+  }
+  content.append(el("div", "hint", "Vygenerováno " + data.generated_at + " ze skutečných #include (" + data.project_root + ")"));
+  for (const message of data.errors || []) content.append(el("div", "source", "⚠ " + message));
+  const components = Object.entries(data.components).sort((a, b) => a[1].order - b[1].order);
+  content.append(el("h2", "", "Komponenty knihovny a jejich uživatelé"));
+  for (const [component, info] of components) {
+    const users = data.reverse[component] || {};
+    const box = el("details", "card");
+    const summary = el("summary", "head");
+    summary.append(el("span", "title", component));
+    if (info.layer) summary.append(el("span", "tag", info.layer));
+    summary.append(el("span", "meta", Object.keys(users).length + " modulů · " + info.headers + " hlaviček"));
+    box.append(summary);
+    for (const [moduleId, headers] of Object.entries(users)) {
+      const line = el("div", "stream-line");
+      const link = el("a", "", moduleId);
+      link.href = "#";
+      link.onclick = (event) => { event.preventDefault(); modules.id = moduleId; state.tab = "modules"; refresh(); };
+      line.append(link, el("span", "", headers.join(", ")));
+      box.append(line);
+    }
+    content.append(box);
+  }
+  const mismatches = Object.entries(data.modules).filter(([, m]) => m.depends_mismatch.length);
+  content.append(el("h2", "", "Rozdíl skutečných #include proti @depends (" + mismatches.reduce((n, [, m]) => n + m.depends_mismatch.length, 0) + " souborů)"));
+  for (const [moduleId, info] of mismatches) {
+    const box = el("details", "card");
+    box.append(el("summary", "title", moduleId + " (" + info.depends_mismatch.length + ")"));
+    for (const item of info.depends_mismatch) {
+      const parts = [];
+      if (item.missing.length) parts.push("chybí v @depends: " + item.missing.join(", "));
+      if (item.extra.length) parts.push("v @depends navíc: " + item.extra.join(", "));
+      box.append(el("div", "source", item.file + " — " + parts.join("; ")));
+    }
+    content.append(box);
+  }
+}
+
+// Zavislosti modulu na knihovne (komponenta -> hlavicka -> symboly) do stranky modulu.
+function libraryBlock(usage, components) {
+  const block = el("details", "related");
+  const entries = Object.entries(usage.components).sort((a, b) => (components[a[0]] || {}).order - (components[b[0]] || {}).order);
+  block.open = true;
+  block.append(el("summary", "", "Závislosti na ithaca-lib (" + entries.length + " komponent, ze skutečných #include)"));
+  for (const [component, headers] of entries) {
+    const info = components[component] || {};
+    block.append(el("div", "title", component + (info.layer ? " · " + info.layer : "")));
+    const list = el("ul", "method-list");
+    for (const [header, symbols] of Object.entries(headers)) {
+      const entry = el("li");
+      entry.append(el("code", "", header));
+      if (symbols.length) entry.append(el("div", "source", symbols.join(", ")));
+      list.append(entry);
+    }
+    block.append(list);
+  }
+  for (const item of usage.depends_mismatch) {
+    block.append(el("div", "source", "⚠ " + item.file + ": chybí v @depends " + (item.missing.join(", ") || "–") + "; navíc " + (item.extra.join(", ") || "–")));
+  }
+  return block;
+}
+
+// --- Zalozka Dokumentace ------------------------------------------------------
+
+const documents = { list: null, root: "", path: "", filter: "" };
+
+function joinRelative(base, relative) {
+  const parts = base.split("/").slice(0, -1);
+  for (const part of relative.split("/")) {
+    if (part === "..") parts.pop();
+    else if (part && part !== ".") parts.push(part);
+  }
+  return parts.join("/");
+}
+
+async function showDocument(article) {
+  article.replaceChildren(el("div", "empty", "Načítám…"));
+  try {
+    const params = new URLSearchParams({ path: documents.path });
+    const data = await api("GET", "documents/" + encodeURIComponent(documents.root) + "?" + params.toString());
+    article.replaceChildren(el("div", "md-source", documents.root + " / " + data.path));
+    const context = {
+      open: (relative) => {
+        documents.path = joinRelative(documents.path, relative);
+        showDocument(article);
+        markActiveDocument();
+      },
+    };
+    renderMarkdown(data.markdown, article, context);
+  } catch (error) {
+    article.replaceChildren(el("div", "empty", "Dokument nelze otevřít: " + error.message));
+  }
+}
+
+function markActiveDocument() {
+  for (const node of document.querySelectorAll(".doc-list button")) {
+    node.classList.toggle("active", node.dataset.root === documents.root && node.dataset.path === documents.path);
+  }
+}
+
+async function renderDocuments() {
+  const content = $("content");
+  content.replaceChildren();
+  documents.list = await api("GET", "documents");
+  if (!documents.list.length) {
+    content.append(el("div", "empty", "Žádná dokumentace (zkontroluj document_roots v project.json)."));
+    return;
+  }
+  if (!documents.list.some((d) => d.root === documents.root && d.path === documents.path)) {
+    documents.root = documents.list[0].root;
+    documents.path = documents.list[0].path;
+  }
+  const layout = el("div", "doc-layout");
+  const side = el("aside", "doc-list");
+  const filter = document.createElement("input");
+  filter.placeholder = "Hledat v názvech…";
+  filter.value = documents.filter;
+  const holder = el("div");
+  const article = el("article", "doc-article");
+  const fillList = () => {
+    holder.replaceChildren();
+    const needle = documents.filter.toLowerCase();
+    let root = null;
+    for (const item of documents.list) {
+      const label = item.title + " " + item.path;
+      if (needle && !label.toLowerCase().includes(needle)) continue;
+      if (item.root !== root) { root = item.root; holder.append(el("h2", "", root)); }
+      const button = el("button", "", item.title);
+      button.type = "button";
+      button.title = item.path;
+      button.dataset.root = item.root;
+      button.dataset.path = item.path;
+      button.onclick = () => { documents.root = item.root; documents.path = item.path; markActiveDocument(); showDocument(article); };
+      holder.append(button);
+    }
+    markActiveDocument();
+  };
+  filter.oninput = () => { documents.filter = filter.value; fillList(); };
+  side.append(filter, holder);
+  layout.append(side, article);
+  content.append(layout);
+  fillList();
+  await showDocument(article);
+}
+
+// --- Zalozka Plachty: velke SVG mapy s posunem a zoomem ------------------------
+
+const diagrams = { list: null, path: "", zoom: 1, x: 0, y: 0 };
+
+function applyDiagramView(image, label) {
+  image.style.transform = "translate(" + diagrams.x + "px, " + diagrams.y + "px) scale(" + diagrams.zoom + ")";
+  label.textContent = Math.round(diagrams.zoom * 100) + " %";
+}
+
+async function renderDiagrams() {
+  const content = $("content");
+  content.replaceChildren();
+  diagrams.list = await api("GET", "diagrams");
+  if (!diagrams.list.length) {
+    content.append(el("div", "empty", "Žádná plachta. SVG mapy patří do <data-dir>/diagrams/ (viz import projektu)."));
+    return;
+  }
+  if (!diagrams.list.some((d) => d.path === diagrams.path)) diagrams.path = diagrams.list[0].path;
+  const bar = el("div", "codemap-bar");
+  const select = document.createElement("select");
+  let group = null;
+  let groupName = null;
+  for (const item of diagrams.list) {
+    const folder = item.path.includes("/") ? item.path.split("/")[0] : "přehled";
+    if (folder !== groupName) {
+      groupName = folder;
+      group = document.createElement("optgroup");
+      group.label = folder;
+      select.append(group);
+    }
+    const option = el("option", "", item.path + " (" + Math.round(item.size / 1024) + " kB)");
+    option.value = item.path;
+    group.append(option);
+  }
+  select.value = diagrams.path;
+  const viewport = el("div", "diagram-viewport");
+  const image = document.createElement("img");
+  image.alt = diagrams.path;
+  image.draggable = false;
+  viewport.append(image);
+  const zoomLabel = el("span", "", "100 %");
+  const fileUrl = () => "/api/diagrams/file?" + new URLSearchParams({ path: diagrams.path }).toString();
+  const fit = () => {
+    const width = image.naturalWidth || 1;
+    const height = image.naturalHeight || 1;
+    diagrams.zoom = Math.min(viewport.clientWidth / width, viewport.clientHeight / height, 1);
+    diagrams.x = (viewport.clientWidth - width * diagrams.zoom) / 2;
+    diagrams.y = (viewport.clientHeight - height * diagrams.zoom) / 2;
+    applyDiagramView(image, zoomLabel);
+  };
+  const zoomAt = (factor, pointX, pointY) => {
+    const next = Math.min(8, Math.max(0.05, diagrams.zoom * factor));
+    diagrams.x = pointX - (pointX - diagrams.x) * (next / diagrams.zoom);
+    diagrams.y = pointY - (pointY - diagrams.y) * (next / diagrams.zoom);
+    diagrams.zoom = next;
+    applyDiagramView(image, zoomLabel);
+  };
+  const load = () => {
+    image.onload = fit;
+    image.onerror = () => viewport.replaceChildren(el("div", "empty", "Plachtu nelze načíst: " + diagrams.path));
+    image.src = fileUrl();
+    open.href = fileUrl();
+  };
+  const button = (label, handler) => {
+    const node = el("button", "", label);
+    node.type = "button";
+    node.onclick = handler;
+    return node;
+  };
+  const open = el("a", "", "Otevřít samostatně");
+  open.target = "_blank";
+  open.rel = "noopener noreferrer";
+  select.onchange = () => { diagrams.path = select.value; load(); };
+  const center = () => [viewport.clientWidth / 2, viewport.clientHeight / 2];
+  bar.append(select, button("−", () => zoomAt(1 / 1.25, ...center())), zoomLabel,
+    button("+", () => zoomAt(1.25, ...center())), button("Celá", fit),
+    button("1:1", () => zoomAt(1 / diagrams.zoom, ...center())), open,
+    el("span", "hint", "Kolečko = zoom, tažení = posun."));
+  viewport.onwheel = (event) => {
+    event.preventDefault();
+    const box = viewport.getBoundingClientRect();
+    zoomAt(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX - box.left, event.clientY - box.top);
+  };
+  viewport.onpointerdown = (event) => {
+    const startX = event.clientX - diagrams.x;
+    const startY = event.clientY - diagrams.y;
+    viewport.setPointerCapture(event.pointerId);
+    viewport.onpointermove = (move) => {
+      diagrams.x = move.clientX - startX;
+      diagrams.y = move.clientY - startY;
+      applyDiagramView(image, zoomLabel);
+    };
+  };
+  viewport.onpointerup = () => { viewport.onpointermove = null; };
+  content.append(bar, viewport);
+  load();
+}

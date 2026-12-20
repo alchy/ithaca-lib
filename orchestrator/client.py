@@ -27,7 +27,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INT_FIELDS = {"blocking", "priority", "source_post_id", "stream", "position"}
+INT_FIELDS = {"blocking", "priority", "source_post_id", "stream", "position", "progress"}
 
 
 def http(method, url, payload=None, actor="agent"):
@@ -76,7 +76,9 @@ def parse_pairs(pairs):
         key, value = pair.split("=", 1)
         if value.startswith("@"):
             value = Path(value[1:]).read_text(encoding="utf-8")
-        result[key] = int(value) if key in INT_FIELDS else value
+        # Cislo jen kdyz hodnota cislem je: findings.priority je text (high), backlog.priority cislo.
+        is_number = value.lstrip("-").isdigit()
+        result[key] = int(value) if key in INT_FIELDS and is_number else value
     return result
 
 
