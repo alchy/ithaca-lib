@@ -63,6 +63,7 @@ a ne „hned po volání“; test, který čeká na stav, má čekat na událost
 | Hlavička | Obsah |
 |---|---|
 | `connection/compat.h` | `fetchCompat`, `Compat` |
+| `connection/dns_pin.h` | pin klíče relay z DNS TXT: `parseDnsTxtPinRecord`, `isPublicDnsHostname`, `parseDohPinResponse`, `lookupDnsServiceKeyPin`, `DnsPinLookup`, `DnsPinResolver` |
 | `connection/control_connection.h` | `ControlConnection`, `ControlConnectionEvent`, `controlConnectionEventName` |
 | `connection/session_connection.h` | `SessionConnection`, `SessionConnectionEvent`, `sessionConnectionEventName`, `kLegPingIntervalMs` |
 | `connection/link_events.h` | události linky: `LinkConnecting`, `LinkOpened`, `LinkConnectFailed`, `LinkDisconnected`, `RetryScheduled`, `ConnectionStopped` |
@@ -171,19 +172,58 @@ _ap.relay.example.org. TXT "v=ap1; key=<64 hex service_key>; fp=<64 hex otisk>"
 ```
 
 `fp` je volitelný; když je, musí být roven `secure::serviceKeyFingerprint(key)`. Jiné záznamy TXT
-na jménu se ignorují. Funkce:
+na jménu se ignorují. Bez pinu by zařízení při prvním spojení přijalo klíč, který relay pošle (TOFU);
+záznam v DNS dovolí klíč ověřit už napoprvé (Zero-TOFU).
+
+Pojmy: **DoH** = DNS přes HTTPS (dotaz na veřejný resolver po šifrovaném spojení, `cloudflare-dns.com`
+nebo `dns.google`); **DNSSEC** = podpisy záznamů DNS – pole `AD` odpovědi DoH říká, že je resolver
+ověřil; **NXDOMAIN** / **SERVFAIL** = odpověď „jméno neexistuje“ / „resolver selhal“; **testovací kořen
+TLS** = `TransportOptions::trust` nastavený na `TlsTrust::testRoot` (jen testy).
+
+```cpp
+namespace ithaca::ap::connection {
+struct DnsTxtPinRecord { crypto::X25519PublicKey service_key; std::optional<secure::Fingerprint> fingerprint; };
+Result<std::optional<DnsTxtPinRecord>> parseDnsTxtPinRecord(std::string_view txt_data);
+bool         isPublicDnsHostname(std::string_view host) noexcept;
+enum class   DnsPinStatus : uint8_t { Found, NotFound, SkippedLocal, Unavailable, InvalidRecord };
+const char*  dnsPinStatusName(DnsPinStatus status) noexcept;   // "found", "not_found", "skipped_local", "unavailable", "invalid_record"
+struct DnsPinLookup {
+    DnsPinStatus status; std::string fqdn;          // "_ap." + jméno malými písmeny
+    crypto::X25519PublicKey service_key; secure::Fingerprint fingerprint;   // jen u Found
+    bool dnssec_authenticated; std::string source;  // "cloudflare-dns.com", "dns.google" nebo "local"
+    std::string detail;                             // anglický důvod pro log, bez tajemství
+};
+using DnsPinResolver = std::function<DnsPinLookup(std::string_view host)>;
+DnsPinLookup parseDohPinResponse(std::string_view json_body, std::string_view fqdn, std::string_view source);
+DnsPinLookup lookupDnsServiceKeyPin(std::string_view host, const transport::TransportOptions& options = {});
+}
+```
+
+Funkce:
 
 | Funkce | Co dělá |
 |---|---|
 | `parseDnsTxtPinRecord(text)` | rozbor jednoho záznamu (holý text, v uvozovkách i více segmentů). `Ok(nullopt)` = cizí záznam; porušený `v=ap1` = `Format`; `fp` nesedí = `VerificationFailed` |
-| `isPublicDnsHostname(jméno)` | `false` pro IP literály, jména bez tečky, `localhost`, `.local`, `.test`, `.invalid`, `.example` |
-| `parseDohPinResponse(json, fqdn, zdroj)` | rozbor odpovědi DoH (`Status`, `AD`, `Answer`) → `DnsPinLookup` |
-| `lookupDnsServiceKeyPin(jméno, volby)` | dotaz přes DoH (Cloudflare, při nedostupnosti Google), důvěra TLS vždy systémová; blokuje nejvýš ~10 s |
+| `isPublicDnsHostname(jméno)` | `false` pro IP literály, jména bez tečky, `localhost` a `.localhost`, `.local`, `.test`, `.invalid`, `.example`, jméno s portem nebo chybným tvarem |
+| `parseDohPinResponse(json, fqdn, zdroj)` | rozbor odpovědi DoH (`Status`, `AD`, `Answer`) → `DnsPinLookup`; `zdroj` se jen zkopíruje do `source` |
+| `lookupDnsServiceKeyPin(jméno, volby)` | dotaz přes DoH (Cloudflare, při nedostupnosti Google); z `volby` (`TransportOptions`) bere proxy, User-Agent a meze času, důvěra TLS je vždy systémová. Blokuje nejvýš ~10 s – volat z pracovního vlákna, nikdy z GUI. Chybu nehází: vše je ve `status` a `detail` (u nedostupnosti obou resolverů oba důvody) |
 
 `DnsPinLookup::status`: `Found` (klíč a otisk vyplněné; `dnssec_authenticated` = DoH vrátil `AD`),
 `NotFound` (jméno nebo záznam není), `SkippedLocal` (jméno není veřejné nebo volby nesou testovací
 kořen TLS – dotaz se neposlal), `Unavailable` (DoH neodpověděl), `InvalidRecord` (porušený záznam
 nebo dva záznamy s různým klíčem – vždy odmítnout). Na DoH odchází jen jméno `_ap.<host>`.
+
+Doporučené chování aplikace (tak to dělá `Device` s `verify_dns_pin`): `Found` → klíč z DNS je pin;
+`InvalidRecord` → odmítnout spojení; `NotFound`, `SkippedLocal`, `Unavailable` → použít dříve uložený
+pin, a když žádný není, spojení odmítnout (nikdy nepřijmout klíč naslepo). Komponenta sama neloguje;
+stav a `detail` loguje volající.
+
+Python (`from ithaca.ap import platform`): `parse_dns_txt_pin(text)` → `None` (cizí záznam) nebo záznam
+s `service_key` a `fingerprint` (`bytes` nebo `None`); porušený záznam = `ap.FormatError`, `fp` nesedí =
+`ap.VerificationFailedError`. `is_public_dns_hostname(jméno) -> bool`. `parse_doh_pin_response(body: bytes,
+fqdn, source)` a `lookup_dns_pin(host, transport=None)` vracejí záznam s poli `status` (`"found"`,
+`"not_found"`, `"skipped_local"`, `"unavailable"`, `"invalid_record"`), `fqdn`, `service_key`, `fingerprint`
+(`bytes` nebo `None`), `dnssec_authenticated`, `source`, `detail`; výjimku nevyhazují.
 
 Použití ve fasádě: `Device::Options::verify_dns_pin` ([ap_device](ap_device.md)).
 

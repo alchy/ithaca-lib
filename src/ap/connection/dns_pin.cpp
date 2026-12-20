@@ -463,16 +463,16 @@ DnsPinLookup lookupDnsServiceKeyPin(std::string_view host, const transport::Tran
         const transport::RelayAddress relay{ep.host, 443};
         const Result<transport::HttpResponse> response = transport::httpGet(relay, ep.path, doh_options);
         if (!response.ok()) {
-            last_error = std::string(ep.host) + ": " + response.error().message;
+            last_error += (last_error.empty() ? "" : "; ") + std::string(ep.host) + ": " + response.error().message;
             continue;
         }
         if (response.value().head.status != 200) {
-            last_error = std::string(ep.host) + ": HTTP status " + std::to_string(response.value().head.status);
+            last_error += (last_error.empty() ? "" : "; ") + std::string(ep.host) + ": HTTP status " + std::to_string(response.value().head.status);
             continue;
         }
         DnsPinLookup parsed = parseDohPinResponse(response.value().body, fqdn, ep.host);
         if (parsed.status == DnsPinStatus::Unavailable) {
-            last_error = std::string(ep.host) + ": " + parsed.detail;
+            last_error += (last_error.empty() ? "" : "; ") + std::string(ep.host) + ": " + parsed.detail;
             continue;
         }
         return parsed;

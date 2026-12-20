@@ -4,6 +4,16 @@ Cíl CMake `ithaca::crypto_platform` (statická knihovna). Staví se jen s volbo
 `ITHACA_LIB_WITH_AP=ON`. Doplněk S19 body 17 a 18 (nález auditu C-07: klíče zařízení na desktopu
 ležely v souboru).
 
+## Pojmy
+
+| Pojem | Význam |
+|---|---|
+| S19, bod 17–20 | Položky seznamu doplňků ithaca-lib („S19“) z plánu převzetí; tato stránka popisuje body 17 (klíče zařízení) a 18 (tajemství). Audit C-07 = nález, že klíče zařízení ležely v souboru. |
+| profil | Složka s daty jednoho zařízení (`metadata_dir`); u fasády [ap_device](ap_device.md) je to složka profilu. |
+| úložiště OS | Místo pro klíče a tajemství, které spravuje systém: macOS klíčenka (Keychain) a čip Secure Enclave, Windows DPAPI (šifrování vázané na přihlášeného uživatele), CNG/KSP (poskytovatel klíčů Windows) a čip TPM 2.0. |
+| značka | Soubor `.ithaca_pdk_<id>.bin` ve složce profilu s druhem úložiště a **veřejnými** klíči; tajemství v něm není. |
+| `ap` (Python) | Balíček `ithaca.ap` – Python nad C API knihovny ([ap_python](ap_python.md)); chyby jsou výjimky `ap.ApError` s atributy `name` (jméno kódu, např. `"Unsupported"`), `code` a `message`. |
+
 ## Účel
 
 Dvě věci, obě v úložišti, které spravuje operační systém, ne v souboru aplikace:
@@ -42,6 +52,7 @@ v OS chybí, **nikdy nezaloží novou identitu potichu**.
 - Metody `PlatformDeviceKeys` smí volat víc vláken – objekt je řadí vlastním zámkem.
 - `open()` drží zámek souborem `<metadata_dir>/.ithaca_pdk_<id>.lock` po celou dobu života objektu:
   druhý proces (nebo druhý objekt) se stejným profilem dostane hned `Busy`.
+- `open()` a `deleteKeys()` blokují (úložiště OS, zámek souborem); volat z pracovního vlákna, ne z GUI.
 - Funkce `PlatformSecretStore` lze volat z libovolného vlákna; souběžné `loadOrCreateSecret` téhož
   tajemství vrátí všem stejnou hodnotu (zápis jen „když ještě není“).
 
@@ -51,6 +62,54 @@ v OS chybí, **nikdy nezaloží novou identitu potichu**.
 |---|---|
 | `ithaca/crypto/platform_device_keys.h` | `PlatformDeviceKeys`, `PlatformDeviceKeys::Options` |
 | `ithaca/crypto/platform_secret_store.h` | `PlatformSecretStore`, `kDefaultPlatformSecretSize` (32), `kMaxPlatformSecretSize` (4096) |
+
+## Signatury
+
+```cpp
+namespace ithaca::crypto {
+inline constexpr size_t kDefaultPlatformSecretSize = 32;
+inline constexpr size_t kMaxPlatformSecretSize = 4096;
+
+class PlatformDeviceKeys final : public DeviceKeys {
+public:
+    struct Options { std::string service_name, account_or_profile_id, metadata_dir;
+                     bool create_if_missing = true; bool use_hardware = true; };
+    static Result<std::unique_ptr<PlatformDeviceKeys>> open(const Options& options);
+    static Result<std::string> profileIdFromDirectory(std::string_view profile_dir);
+    static Status deleteKeys(const Options& options);
+    Result<P256Signature> sign(ByteView message) override;          // r||s 64 B, Low-S
+    P256PublicKey signingPublicKey() const override;                 // 65 B SEC1
+    Result<SecretBytes> agree(ByteView peer_public_key) override;    // 32 B (X souradnice)
+    P256PublicKey keyAgreementPublicKey() const override;
+    Status deleteStoredKeys() override;
+    std::string storeKind() const;
+    bool created() const;
+};
+
+class PlatformSecretStore {   // jen staticke funkce
+public:
+    static Result<SecretBytes> loadOrCreateSecret(std::string_view service, std::string_view account,
+                                                  std::string_view metadata_dir, size_t size = kDefaultPlatformSecretSize);
+    static Status storeSecret(std::string_view service, std::string_view account, std::string_view metadata_dir, ByteView secret);
+    static Result<SecretBytes> loadSecret(std::string_view service, std::string_view account, std::string_view metadata_dir);
+    static Status deleteSecret(std::string_view service, std::string_view account, std::string_view metadata_dir);
+    static const char* backendName() noexcept;
+};
+}
+```
+
+`SecretBytes` a `ByteView` jsou z [crypto](crypto.md): bajty tajemství čte `secret.view()` (nebo
+`data()` a `size()`); `ByteView` vznikne z `std::vector<uint8_t>` i z pole. Chyba ve `Status` i
+`Result` je `error().code` (`ErrorCode`) a `error().message` (u `Status` přímo `code` a `message`).
+
+Python (`from ithaca.ap import platform`): `ensure_private_directory(cesta)`, `is_private_directory(cesta) -> bool`,
+`secret_backend() -> str`, `load_or_create_secret(service, account, metadata_dir, size=32) -> bytes`,
+`store_secret(service, account, metadata_dir, secret: bytes)`, `load_secret(...) -> bytes`, `delete_secret(...)`,
+`PlatformDeviceKeys.open(service, metadata_dir, *, account=None, create=True, use_hardware=True)` (objekt
+`DeviceKeys` s atributy `store_kind`, `created` a metodou `describe()`; `account=None` = id odvozené
+z `metadata_dir` jako `profileIdFromDirectory`), `PlatformDeviceKeys.delete(service, metadata_dir, *, account=None)`.
+Chyby jsou výjimky `ap.ApError` (podtřídy `InvalidArgumentError`, `FormatError`, `VerificationFailedError`,
+`InternalError`; ostatní kódy jako `ap.ApError` s `name` = `"NotFound"`, `"Busy"`, `"Device"`, `"Unsupported"`, `"Io"`).
 
 ## `PlatformDeviceKeys`
 
@@ -62,12 +121,13 @@ v OS chybí, **nikdy nezaloží novou identitu potichu**.
 | `account_or_profile_id` | rozliší profily; obvykle `profileIdFromDirectory(složka_profilu)` (povinné) |
 | `metadata_dir` | složka pro značku a zámek; založí se jen pro uživatele (`io::ensurePrivateDirectory`) (povinná) |
 | `create_if_missing` | `true` (výchozí): když klíče nejsou, založí je; `false`: `NotFound` |
-| `use_hardware` | `true` (výchozí): nejdřív čip (Secure Enclave, TPM); `false`: rovnou `macos_keychain` / `windows_cng` |
+| `use_hardware` | `true` (výchozí): nejdřív čip (Secure Enclave, TPM). Když čip na stroji není nebo k němu aplikace nemá oprávnění (`Unsupported` od čipu), `open()` **sám pokračuje** dalším druhem (`macos_keychain`, `windows_cng`); `Unsupported` vrátí, až když není žádný druh. Jiná chyba čipu (`Device`) se vrátí hned. `false`: čip se přeskočí |
 
 Metody:
 
 - `open(options)` → `Result<std::unique_ptr<PlatformDeviceKeys>>` – otevře, nebo založí. Nové klíče
-  před zápisem značky projdou zkouškou (podpis + ověření, ECDH proti dočasnému klíči).
+  před zápisem značky projdou zkouškou: klíče v čipu / CNG podpis + ověření a ECDH proti dočasnému klíči,
+  u `macos_keychain` zpětné načtení uložených klíčů z klíčenky.
 - `profileIdFromDirectory(cesta)` → 64 hex znaků (SHA-256 normalizované absolutní cesty).
 - `deleteKeys(options)` → smaže klíče všech druhů, tajemství i značku (i bez otevření). Nic smazat = OK.
 - `sign`, `signingPublicKey`, `agree`, `keyAgreementPublicKey` – port `DeviceKeys`.
@@ -96,7 +156,11 @@ v `metadata_dir` drží obálku DPAPI `.ithaca_pss_<id>.bin`, macOS složku jen 
 | `backendName()` | `"macos_keychain"`, `"windows_dpapi"`, `"unsupported"` |
 
 Tajemství se vrací jako `crypto::SecretBytes` (při zániku se vynuluje) a nikdy se neobjeví v textu
-chyby ani v logu.
+chyby ani v logu. Omezení: mezikopie, které vytváří systém (macOS `CFData`, Windows výstup DPAPI
+před zkopírováním), knihovna vynulovat neumí u `CFData`; výstup DPAPI vynuluje.
+
+**Log:** komponenta sama neloguje (jako [crypto](crypto.md)); každý nestandardní stav vrací jako chybu
+s anglickým textem bez tajemství a loguje ho volající (fasáda, aplikace) svým katalogem událostí.
 
 ## Chyby
 
@@ -110,6 +174,7 @@ chyby ani v logu.
 | `VerificationFailed` | značka s cizími právy; veřejné klíče se neshodují |
 | `Unsupported` | systém bez úložiště (Linux); čip bez oprávnění, když není náhradní druh |
 | `Io` | složku nebo značku nejde vytvořit či přečíst |
+| `Internal` | nedostatek paměti nebo neočekávaná odpověď systému (např. jiná délka výsledku ECDH); výsledek se nesmí použít |
 
 ## Příklad
 

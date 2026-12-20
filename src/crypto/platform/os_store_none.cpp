@@ -3,7 +3,7 @@
 // @depends   -
 // @thread    any
 //
-// WIP (audit-fixes) mel na Linuxu klic KEK v jadernem keyringu uzivatele (@u). Ten neni trvaly: po
+// WIP (audit-fixes) mel na Linuxu klic sifrujici klic (KEK) v jadernem keyringu uzivatele (@u). Ten neni trvaly: po
 // restartu nebo odhlaseni zmizi a s nim i tajemstvi a identita zarizeni. Proto se neprevzal; trvale
 // uloziste pro Linux (Secret Service nebo TPM2) je otevrena polozka (docs/api/crypto_platform.md).
 #include "os_store.h"

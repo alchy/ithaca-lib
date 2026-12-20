@@ -13,6 +13,7 @@
 
 #if !defined(_WIN32)
 #  include <sys/stat.h>
+#  include <unistd.h>
 #endif
 
 using namespace ithaca;
@@ -94,3 +95,22 @@ TEST_CASE("private_directory: soubor misto slozky a prazdna cesta selzou") {
     CHECK(io::isPrivateDirectory((dir.path / "missing").string()).error().code == ErrorCode::NotFound);
     CHECK(io::isPrivateDirectory("").error().code == ErrorCode::NotFound);
 }
+
+#if !defined(_WIN32)
+TEST_CASE("private_directory: odkaz na soubor i visici odkaz -> false (ne NotFound)") {
+    const std::filesystem::path root = std::filesystem::temp_directory_path() / ("ithaca-pdir-link-" + std::to_string(::getpid()));
+    std::filesystem::remove_all(root);
+    REQUIRE(ithaca::io::ensurePrivateDirectory(root.string()).ok());
+    const std::filesystem::path file = root / "file";
+    { std::ofstream(file) << "x"; }
+    std::filesystem::create_symlink(file, root / "to-file");
+    std::filesystem::create_symlink(root / "missing", root / "dangling");
+    for (const char* name : {"to-file", "dangling"}) {
+        CAPTURE(name);
+        const ithaca::Result<bool> result = ithaca::io::isPrivateDirectory((root / name).string());
+        REQUIRE(result.ok());
+        CHECK_FALSE(result.value());
+    }
+    std::filesystem::remove_all(root);
+}
+#endif

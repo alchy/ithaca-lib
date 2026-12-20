@@ -57,6 +57,7 @@ flowchart LR
     n_src_crypto_platform_os_store_h --> n_include_ithaca_core_result_h
     n_src_crypto_platform_os_store_h --> n_include_ithaca_crypto_p256_h
     n_src_crypto_platform_os_store_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_crypto_platform_os_store_macos_cpp --> n_include_ithaca_crypto_platform_secret_store_h
     n_src_crypto_platform_os_store_macos_cpp --> n_src_crypto_platform_os_store_h
     n_src_crypto_platform_os_store_none_cpp --> n_src_crypto_platform_os_store_h
     n_src_crypto_platform_os_store_windows_cpp --> n_include_ithaca_crypto_hash_h

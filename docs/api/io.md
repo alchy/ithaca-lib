@@ -58,21 +58,47 @@ se nevolají ani z GUI vlákna (pravidlo „GUI nikdy nečeká“); volá je pra
 | `ithaca/io/private_file.h` | `writePrivateFile` (atomický zápis souboru jen pro uživatele: POSIX `0600`, Windows chráněný ACL), `isPrivateFile`, `FileLock` (výhradní zámek souborem proti druhému procesu; druhý pokus dostane hned `Busy`, zámek zaniká s objektem i s procesem) |
 | `ithaca/io/work_dir.h` | `workDirPath`, `prepareWorkDir`, `isWorkDir`, `clearWorkDir`, `isValidWorkName` – smazatelná pracovní složka nástroje |
 
-**Soukromá složka (doplněk S19 bod 19, `ithaca/io/private_file.h`).** `ensurePrivateDirectory(cesta)`
-složku (i rodiče) založí a nastaví jí práva jen pro uživatele: POSIX `0700` (otevřená bez sledování
-odkazu, vlastník musí být uživatel procesu; volnější práva i bity setgid/sticky se zúží), Windows
-chráněná DACL s jediným záznamem pro uživatele. Opakované volání nevadí. Symbolický odkaz, soubor
-nebo cizí vlastník = `Io`, prázdná cesta = `InvalidArgument`; rodiče dostanou výchozí práva.
-`isPrivateDirectory(cesta)` → `true` jen pro složku uživatele bez přístupu dalších; odkaz = `false`,
-chybí = `NotFound`. Používá ji [crypto_platform](crypto_platform.md) a profil zařízení.
+**Soukromá složka (`ithaca/io/private_file.h`; doplněk ithaca-lib č. 19 ze seznamu S19).** Složka,
+do které smí jen přihlášený uživatel (klíče, profil zařízení). Funkce pracují přímo s diskem, ne
+přes port `Vfs`: práva a vlastník souboru `Vfs` nepopisuje (stejně jako `writePrivateFile`).
+
+```cpp
+namespace ithaca::io {
+Status       ensurePrivateDirectory(const std::string& path);   // cesta v UTF-8
+Result<bool> isPrivateDirectory(const std::string& path);
+}
+```
+
+- `ensurePrivateDirectory` složku (i chybějící rodiče) založí a nastaví jí práva jen pro uživatele.
+  POSIX: práva `0700` (s bity setgid/sticky se odeberou); složka se otevře bez sledování odkazu a práva
+  se mění přes otevřený popisovač, vlastník musí být uživatel procesu (efektivní UID). Windows: chráněný
+  seznam přístupu (DACL – seznam, kdo smí ke složce) s jediným záznamem pro uživatele; složka se otevře
+  bez sledování odkazu (junction, symlink) a vlastník musí být uživatel nebo skupina Administrators.
+  Opakované volání nevadí. Rodiče, kteří už existují, se nemění; nově založení rodiče dostanou výchozí práva.
+- Chyby `ensurePrivateDirectory`: prázdná cesta = `InvalidArgument`; symbolický odkaz, soubor, cizí
+  vlastník nebo selhání systému = `Io` (text říká proč).
+- `isPrivateDirectory` → `true` jen pro složku uživatele, ke které nikdo další nemá přístup; každý
+  odkaz (i na soubor nebo visící) = `false`; cesta neexistuje nebo je to soubor = `NotFound`; jiná chyba
+  systému = `Io`.
+- Vlákna: obě funkce sahají na disk – volat z pracovního vlákna, ne z GUI ani audio vlákna.
+- Python (`ithaca.ap.platform`, nad C API): `ensure_private_directory(cesta)` (nic nevrací) a
+  `is_private_directory(cesta) -> bool`; chyba je výjimka `ap.ApError` (`InvalidArgumentError` pro
+  prázdnou cestu, jinak `ApError` s `name` = `"Io"` nebo `"NotFound"`).
+- Ověřeno testy na macOS a Linuxu; na Windows jen přeložitelnost (testy poběží v CI).
+
+Používá ji [crypto_platform](crypto_platform.md) a profil zařízení.
 
 ```cpp
 if (const ithaca::Status dir = ithaca::io::ensurePrivateDirectory(profile_dir); !dir.ok()) return dir;
 ```
 
 ```python
+from ithaca import ap
 from ithaca.ap import platform            # Python: nad C API ap (ap_ensure_private_directory)
-platform.ensure_private_directory(profile_dir)
+try:
+    platform.ensure_private_directory(profile_dir)
+except ap.ApError as error:               # error.name: "InvalidArgument" | "Io"
+    raise SystemExit("profil: %s" % error.message)
 assert platform.is_private_directory(profile_dir)
 ```
 

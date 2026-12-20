@@ -327,6 +327,8 @@ Result<Key> createKey(NCRYPT_PROV_HANDLE provider, LPCWSTR algorithm, const std:
     SECURITY_STATUS status = NCryptCreatePersistedKey(provider, key.out(), algorithm, name.c_str(), 0, 0);
     if (status != ERROR_SUCCESS) {
         if (providerUnavailable(status)) return makeError(ErrorCode::Unsupported, std::string(kind) + ": P-256 not supported (" + ncryptStatus(status) + ")");
+        // Klic se stejnym jmenem uz je: nikdy ho neprepisovat ani nemazat (volajici rozhodne).
+        if (status == NTE_EXISTS) return makeError(ErrorCode::Device, std::string(kind) + ": a key with this name already exists");
         return makeError(ErrorCode::Device, std::string(kind) + ": NCryptCreatePersistedKey failed (" + ncryptStatus(status) + ")");
     }
     DWORD export_policy = 0;   // bez NCRYPT_ALLOW_EXPORT_FLAG: soukromy klic nejde vyvezt
@@ -339,6 +341,15 @@ Result<Key> createKey(NCRYPT_PROV_HANDLE provider, LPCWSTR algorithm, const std:
     if (status != ERROR_SUCCESS) {
         if (providerUnavailable(status)) return makeError(ErrorCode::Unsupported, std::string(kind) + ": key finalize unavailable (" + ncryptStatus(status) + ")");
         return makeError(ErrorCode::Device, std::string(kind) + ": NCryptFinalizeKey failed (" + ncryptStatus(status) + ")");
+    }
+    // Zakaz vyvozu overit zpetnym ctenim (poskytovatel mohl vlastnost tise ignorovat).
+    DWORD read_policy = 0;
+    DWORD read_size = 0;
+    status = NCryptGetProperty(key.get(), NCRYPT_EXPORT_POLICY_PROPERTY, reinterpret_cast<PBYTE>(&read_policy), sizeof(read_policy),
+                               &read_size, NCRYPT_SILENT_FLAG);
+    if (status != ERROR_SUCCESS || read_size != sizeof(read_policy) ||
+        (read_policy & (NCRYPT_ALLOW_EXPORT_FLAG | NCRYPT_ALLOW_PLAINTEXT_EXPORT_FLAG)) != 0) {
+        return makeError(ErrorCode::Device, std::string(kind) + ": the new key is exportable or its policy cannot be read");
     }
     return key;
 }
@@ -387,10 +398,11 @@ Result<std::unique_ptr<NativeKeyPair>> createNative(std::string_view kind, std::
                                           : Result<Key>(sign_key.error());
     if (!sign_key.ok() || !agree_key.ok()) {
         Error failure = !sign_key.ok() ? sign_key.error() : agree_key.error();
-        if (sign_key.ok()) sign_key.value().reset();
-        // Uklid napul zalozeneho paru; jeho chyba se pripoji, nezahodi.
-        for (const char* role : {"sign", "agree"}) {
-            const Status cleanup = deleteKeyIfPresent(provider.value().get(), keyName(role, slot_hex), kind);
+        // Uklid jen klicu, ktere toto volani samo zalozilo (cizi klic stejneho jmena zustava);
+        // chyba uklidu se pripoji, nezahodi.
+        if (sign_key.ok()) {
+            sign_key.value().reset();
+            const Status cleanup = deleteKeyIfPresent(provider.value().get(), keyName("sign", slot_hex), kind);
             if (!cleanup.ok()) failure.message += "; cleanup failed: " + cleanup.message;
         }
         return failure;
@@ -408,7 +420,9 @@ Status deleteNative(std::string_view kind, std::string_view slot_hex) {
     }
     const Status sign = deleteKeyIfPresent(provider.value().get(), keyName("sign", slot_hex), kind);
     const Status agree = deleteKeyIfPresent(provider.value().get(), keyName("agree", slot_hex), kind);
-    return sign.ok() ? agree : sign;
+    if (sign.ok()) return agree;
+    if (agree.ok()) return sign;
+    return makeError(sign.code, sign.message + "; " + agree.message);   // obe chyby, zadna se nezahodi
 }
 
 }  // namespace ithaca::crypto::platform

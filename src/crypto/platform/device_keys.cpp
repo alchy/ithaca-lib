@@ -6,7 +6,7 @@
 // Prevzato z WIP (audit-fixes, src/crypto/platform_device_keys.cpp) a upraveno: OS cast v adapterech
 // os_store_*.cpp, softwarovy rezim odstranen (WIP sifroval skalary klicem odvozenym z konstanty a
 // nonce na disku - zadna ochrana; testy maji SoftwareDeviceKeys), na macOS bez Secure Enclave drzi
-// skalary primo polozka Keychain (WIP: KEK v Keychain + obalka na disku), Linux bez podpory (keyring
+// skalary primo polozka Keychain (WIP: klic sifrujici klic (KEK) v Keychain + obalka na disku), Linux bez podpory (keyring
 // @u neni trvaly), soubezne open chrani zamek souboru.
 #include <ithaca/crypto/platform_device_keys.h>
 
@@ -135,7 +135,7 @@ Status selfTest(const P256PublicKey& sign_public, const P256PublicKey& agree_pub
     const Result<P256Signature> signature = sign(probe);
     if (!signature.ok()) return signature.error();
     if (const Status verified = p256Verify(sign_public, probe, signature.value()); !verified.ok()) {
-        return makeError(ErrorCode::Device, "PlatformDeviceKeys: self-test signature does not verify");
+        return makeError(ErrorCode::Device, "PlatformDeviceKeys: self-test signature does not verify (" + verified.message + ")");
     }
     const Result<P256KeyPair> ephemeral = p256GenerateKeyPair();
     if (!ephemeral.ok()) return ephemeral.error();
@@ -306,6 +306,14 @@ Result<std::unique_ptr<PlatformDeviceKeys>> PlatformDeviceKeys::open(const Optio
     const Result<bool>         added = platform::storeSecretIfAbsent(secret_slot, scalars.view());
     if (!added.ok()) return added.error();
     if (!added.value()) return makeError(ErrorCode::Busy, std::string(secret_kind) + ": keys were created concurrently");
+    // Zkouska noveho klice pro tento druh: skalary jsou softwarove, riziko je v ulozisti. Proto se
+    // pred zapisem znacky ulozene skalary nactou zpet a porovnaji.
+    const Result<SecretBytes> read_back = platform::loadSecret(secret_slot);
+    if (!read_back.ok() || !constantTimeEqual(read_back.value().view(), scalars.view())) {
+        const Status failed = read_back.ok() ? makeError(ErrorCode::Device, std::string(secret_kind) + ": stored keys do not read back")
+                                          : Status(read_back.error());
+        return withCleanup(failed, platform::deleteSecret(secret_slot));
+    }
     const Result<std::vector<uint8_t>> marker =
         encodeMarker(options, Marker{secret_kind, sign_pair.value().public_key, agree_pair.value().public_key});
     const Status written = marker.ok() ? io::writePrivateFile(slot.value().marker_path, marker.value()) : Status(marker.error());

@@ -103,13 +103,16 @@ např. `bad_code` – uživatel smí kód zadat znovu).
 **Zero-TOFU přes DNS (doplněk S19 bod 20).** `Options::verify_dns_pin = true` (výchozí `false` =
 chování beze změny): bez `primary_service_key_pin` zjistí `connect()` klíč relay ze záznamu TXT
 `_ap.<doména relay>` ([ap_connection](ap_connection.md#pin-klíče-relay-z-dns-txt-dns_pinh)).
-`Options::dns_pin_resolver` dotaz nahradí (testy, vlastní resolver).
+`Options::dns_pin_resolver` (typ `connection::DnsPinResolver` = `std::function<DnsPinLookup(std::string_view host)>`)
+dotaz nahradí (testy, vlastní resolver); volá se z vlákna, které volá `connect()`. Pin = připnutý
+klíč služby relay; primární relay = relay z nastavení `relay` (ne záložní `secondary_relay`).
 
 | Výsledek DNS | Pin v profilu | `connect()` |
 |---|---|---|
-| `Found` | – | klíč z DNS je pin; neshoda s `compat` = `VerificationFailed`, nic se neuloží |
+| `Found` | není | klíč z DNS je pin; neshoda s `compat` = `VerificationFailed`, nic se neuloží; shoda = klíč se uloží |
+| `Found` | je, jiný než v DNS | `VerificationFailed` (uložený pin se nepřepíše; změnu klíče potvrdí uživatel `forgetServiceKey()`) |
 | `NotFound`, `SkippedLocal` | není | `NotFound` (žádné TOFU) |
-| `Unavailable` | není | `Io` |
+| `Unavailable` | není | `Io` (zde znamená: dotaz DNS se nepodařil) |
 | `NotFound`, `SkippedLocal`, `Unavailable` | je | použije uložený pin |
 | `InvalidRecord` | je i není | `VerificationFailed` (záznam může být podvržený) |
 
@@ -126,11 +129,22 @@ options.verify_dns_pin = true;
 auto opened = device::Device::open(std::move(options));
 ```
 
+Chybu `connect()` v C++ čtěte z vráceného `Status`: `status.code` (`ErrorCode::NotFound`, `Io`,
+`VerificationFailed`) a `status.message`.
+
 ```python
+from ithaca import ap
+
 with ap.Device(profile_dir, verify_dns_pin=True) as dev:
     dev.set_setting("relay", "relay.example.org")
-    dev.connect()                      # NotFound / VerificationFailedError místo TOFU
-    print(dev.status().pin_source)     # "dns_txt" nebo "dns_txt_dnssec"
+    try:
+        dev.connect()
+    except ap.VerificationFailedError:  # klíč relay nesouhlasí se záznamem DNS
+        print("podvržený relay?", dev.status().primary_pin_mismatch)
+    except ap.ApError as error:         # error.name == "NotFound" (záznam není) nebo "Io" (DNS nedostupné)
+        print("pin nelze ověřit:", error.name, dev.status().dns_pin)
+    else:
+        print(dev.status().pin_source)  # "dns_txt" nebo "dns_txt_dnssec"
 ```
 
 Klíče zařízení v úložišti OS místo souboru `ap.device_keys`: `Options::device_keys` =

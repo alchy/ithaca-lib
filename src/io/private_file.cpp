@@ -313,13 +313,41 @@ Status ensurePrivateDirectory(const std::string& path) {
         // symlink, junction, soubor: soukromou slozku z nich nedelame
         return ioError("path is not a directory (or is a link): " + path);
     }
-    // Existujici (i prave zalozenou soubezne jinym procesem) slozku prepise na chraneny ACL.
-    std::wstring mutable_path = wide;   // SetNamedSecurityInfoW chce nekonstantni retezec
-    const DWORD  status = SetNamedSecurityInfoW(mutable_path.data(), SE_FILE_OBJECT,
-                                                DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
-                                                nullptr, nullptr, acl, nullptr);
-    if (status != ERROR_SUCCESS) return ioError("cannot set the access list of " + path + ": " + systemError(status));
-    return okStatus();
+    // Prava se meni pres popisovac otevreny bez nasledovani reparse pointu (junction, symlink): mezi
+    // kontrolou typu a zmenou ACL nikdo nepodstrci jinou slozku (obdoba O_NOFOLLOW na POSIX).
+    const HANDLE handle = CreateFileW(wide.c_str(), READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) return ioError("cannot open the directory " + path + ": " + systemError(GetLastError()));
+    Status                     result = okStatus();
+    BY_HANDLE_FILE_INFORMATION info{};
+    PSID                       owner = nullptr;
+    PSECURITY_DESCRIPTOR       owner_descriptor = nullptr;
+    if (!GetFileInformationByHandle(handle, &info)) {
+        result = ioError("cannot read the type of " + path + ": " + systemError(GetLastError()));
+    } else if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 || (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+        result = ioError("path is not a directory (or is a link): " + path);
+    } else if (const DWORD read = GetSecurityInfo(handle, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner, nullptr, nullptr, nullptr,
+                                                  &owner_descriptor);
+               read != ERROR_SUCCESS) {
+        result = ioError("cannot read the owner of " + path + ": " + systemError(read));
+    } else {
+        // Vlastnik musi byt uzivatel procesu; u spravce se zvysenymi pravy zaklada Windows slozky se
+        // skupinou Administrators jako vlastnikem - i ta se prijme (clen skupiny je tentyz uzivatel).
+        std::vector<uint8_t> admins(SECURITY_MAX_SID_SIZE);
+        DWORD                admins_size = static_cast<DWORD>(admins.size());
+        const bool is_admins = CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, admins.data(), &admins_size) &&
+                               EqualSid(owner, admins.data());
+        if (!EqualSid(owner, reinterpret_cast<TOKEN_USER*>(sid_storage.data())->User.Sid) && !is_admins) {
+            result = ioError("directory belongs to another user: " + path);
+        } else if (const DWORD set = SetSecurityInfo(handle, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                                                     nullptr, nullptr, acl, nullptr);
+                   set != ERROR_SUCCESS) {
+            result = ioError("cannot set the access list of " + path + ": " + systemError(set));
+        }
+    }
+    if (owner_descriptor != nullptr) LocalFree(owner_descriptor);
+    CloseHandle(handle);
+    return result;
 #else
     if (::mkdir(clean.c_str(), 0700) != 0 && errno != EEXIST) {
         return ioError("cannot create the directory " + path + ": " + std::strerror(errno));
@@ -357,10 +385,8 @@ Result<bool> isPrivateDirectory(const std::string& path) {
     const std::filesystem::path        fs_path = util::u8path(clean);
     const std::filesystem::file_status st = std::filesystem::symlink_status(fs_path, ec);
     if (ec || st.type() == std::filesystem::file_type::not_found) return makeError(ErrorCode::NotFound, "no such directory: " + path);
-    if (st.type() != std::filesystem::file_type::directory) {
-        if (std::filesystem::is_directory(fs_path, ec)) return false;   // odkaz na slozku
-        return makeError(ErrorCode::NotFound, "no such directory: " + path);
-    }
+    if (st.type() == std::filesystem::file_type::symlink) return false;   // kazdy odkaz (i na soubor nebo visici)
+    if (st.type() != std::filesystem::file_type::directory) return makeError(ErrorCode::NotFound, "no such directory: " + path);
     return hasUserOnlyProtectedAcl(fs_path.wstring(), path);
 #else
     struct stat info {};
@@ -369,11 +395,7 @@ Result<bool> isPrivateDirectory(const std::string& path) {
         if (code == ENOENT || code == ENOTDIR) return makeError(ErrorCode::NotFound, "no such directory: " + path);
         return ioError("cannot read the mode of " + path + ": " + std::strerror(code));
     }
-    if (S_ISLNK(info.st_mode)) {
-        struct stat target {};
-        if (::stat(clean.c_str(), &target) == 0 && S_ISDIR(target.st_mode)) return false;   // odkaz na slozku
-        return makeError(ErrorCode::NotFound, "no such directory: " + path);
-    }
+    if (S_ISLNK(info.st_mode)) return false;   // kazdy odkaz (i na soubor nebo visici) neni soukroma slozka
     if (!S_ISDIR(info.st_mode)) return makeError(ErrorCode::NotFound, "no such directory: " + path);
     return (info.st_mode & 077) == 0 && info.st_uid == ::geteuid();
 #endif

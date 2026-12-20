@@ -5,9 +5,11 @@
 //
 // Prevzato z WIP (audit-fixes, src/crypto/platform_store_internal.cpp a platform_device_keys.cpp, casti
 // __APPLE__) a upraveno: zapis "jen kdyz chybi" (SecItemAdd bez prepisu), mazani hlasi chybu, kdyz
-// polozky po opakovani zustanou, KEK + obalka na disku nahrazeny primo polozkou Keychain.
+// polozky po opakovani zustanou, klic sifrujici klic (KEK) + obalka na disku nahrazeny primo polozkou Keychain.
 // Vsechna volani Keychain (generic password) v procesu radi jeden mutex (viz loadSecret).
 #include "os_store.h"
+
+#include <ithaca/crypto/platform_secret_store.h>
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
@@ -318,7 +320,7 @@ Result<SecretBytes> loadSecret(const SecretSlot& slot) {
     if (!owned || CFGetTypeID(owned.get()) != CFDataGetTypeID()) return makeError(ErrorCode::Format, "macos_keychain: stored item is not data");
     const CFDataRef data = static_cast<CFDataRef>(owned.get());
     const CFIndex   length = CFDataGetLength(data);
-    if (length <= 0 || length > 65536) return makeError(ErrorCode::Format, "macos_keychain: stored secret has invalid length");
+    if (length <= 0 || static_cast<size_t>(length) > kMaxPlatformSecretSize) return makeError(ErrorCode::Format, "macos_keychain: stored secret has invalid length");
     return SecretBytes(ByteView(CFDataGetBytePtr(data), static_cast<size_t>(length)));
 }
 
@@ -362,14 +364,22 @@ Result<std::unique_ptr<NativeKeyPair>> createNative(std::string_view kind, std::
         }
         return agree_key.error();
     }
-    return pairOf(sign_key.take(), agree_key.take());
+    Result<std::unique_ptr<NativeKeyPair>> pair = pairOf(sign_key.take(), agree_key.take());
+    if (!pair.ok()) {
+        // Oba klice v cipu uz jsou: uklidit, chyba uklidu se pripoji.
+        const Status cleanup = deleteNative(kind, slot_hex);
+        if (!cleanup.ok()) return makeError(pair.error().code, pair.error().message + "; cleanup failed: " + cleanup.message);
+    }
+    return pair;
 }
 
 Status deleteNative(std::string_view kind, std::string_view slot_hex) {
     if (kind != kEnclaveKind) return makeError(ErrorCode::Unsupported, "unknown native key kind on macOS");
     const Status sign = deleteEnclaveKey(signTag(slot_hex));
     const Status agree = deleteEnclaveKey(agreeTag(slot_hex));
-    return sign.ok() ? agree : sign;
+    if (sign.ok()) return agree;
+    if (agree.ok()) return sign;
+    return makeError(sign.code, sign.message + "; " + agree.message);   // obe chyby, zadna se nezahodi
 }
 
 }  // namespace ithaca::crypto::platform
