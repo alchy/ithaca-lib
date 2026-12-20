@@ -82,7 +82,13 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
   Žádost se závazkem je vázaná na spojení B, které ji založilo: **skončí-li toto spojení, relay
   žádost ukončí jako vypršelou** (A dostane `device_add_resolved`, `outcome == "expired"`), protože
   B bez `nonce_b` žádné nové `device_add_challenged` nedokončí. `commitment_lost` vydá knihovna B hned po novém připojení (relay v odpovědi na `hello` hlásí
-  rozpracovanou žádost, kterou B bez `nonce_b` nedokončí). Výpadek spojení A uprostřed otevřené
+  rozpracovanou žádost, kterou B bez `nonce_b` nedokončí). **Platí i pro žádost už schválenou**
+  (relay ji v `hello` hlásí jako `approved`): výsledek schválení B po výpadku nepřijme, protože
+  potvrzení SAS se neukládá. Relay proto po konci spojení B schválení nepřijme (`expired`, viz
+  kap. 8) a zbývá jen úzké okno „relay schválení přijal, B spadlo dřív, než dostalo
+  `device_add_result`“. Pak je B v seznamu zařízení účtu bez uživatelského klíče: A ho uvidí
+  v `devices()`, nikdy se nepřipojí jako člen účtu; aplikace A ho odvolá (`revoke`) a B začne
+  znovu. Zahození na B (`discardDeviceAdd`) po schválení dopadne stejně. Výpadek spojení A uprostřed otevřené
   žádosti: bez spojení nejde nic poslat (`Io`); po novém připojení A žádost zamítne
   (`rejectDeviceAdd`), nebo ji nechá vypršet (5 min). Uživatel pak na B začne znovu.
 
@@ -128,10 +134,20 @@ zamítla); při neshodě QR jen návratová hodnota `verifyPairingQr` = `Verific
 **žádost knihovna sama nezamítá**, aplikace zavolá `rejectDeviceAdd` (schválit ji už nepůjde).
 V kontextu párování znamená `VerificationFailed` / `VerificationFailedError` vždy podvrh QR.
 
+Kdo ověřuje `nonce_b`: **obojí**. Relay postavený na knihovně (`ControlServer`) odmítne reveal,
+který nesedí se závazkem (`invalid`; B dostane `operation_failed` s `operation ==
+"device_add_reveal"` – UI B: „Párování selhalo, začněte znovu“ a `discardDeviceAdd()`). A ověřuje
+znovu sám; `pairing_commit_mismatch` tedy uvidí jen tehdy, když relay kontrolu vynechal
+(starý nebo podvržený relay). Bezpečnost na relay nestojí: bez sedícího reveal A nedostane
+`pairing_sas_ready` a schválit nejde.
+
 ### Odmítnutí od relay
 
 `operation_failed` nenese `pairing_id`. A má proto mít **nejvýš jedno nevyřízené otevření**
-(`claimDeviceAdd`) najednou – výsledek patří poslední otevírané žádosti. `already_resolved` u
+(`claimDeviceAdd`) najednou – výsledek patří poslední otevírané žádosti; druhé `claimDeviceAdd`
+před výsledkem prvního knihovna nezakazuje, ale chyby by nešly přiřadit (hlídá aplikace).
+`not_allowed` u `device_add_challenge` = tato žádost je už otevřená tímto zařízením nebo jde
+o žádost verze 1. `already_resolved` u
 `device_add_challenge` = žádost otevřelo jiné zařízení (přijde i `device_add_claimed_elsewhere`
 s `pairing_id`); `expired` = žádost vypršela; `peer_offline` = B nemá spojení.
 
@@ -513,7 +529,8 @@ spojení). Uživatel drží obě zařízení v ruce a vidí obě obrazovky. Úto
 - `device_add_confirm` žádosti se závazkem: není-li online žádný počítač účtu s verzí 2 →
   `peer_offline` (B to hned ukáže; žádosti verze 1 se to netýká).
 - Skončí-li spojení B, které žádost se závazkem založilo, žádost ukončit jako `expired`
-  (`device_add_resolved` ostatním počítačům).
+  (`device_add_resolved` ostatním počítačům); `device_add_approve` přišlé potom odmítnout
+  `expired` (zabrání zařízení v seznamu bez klíče).
 - Audit `device_add` s kroky `challenge` a `reveal`; `protocol_versions` nabízet `[1, 2]`.
 
 Knihovna (`ControlServer`) to na jednom spojení hlídá sama – viz [`../api/ap_control.md`](../api/ap_control.md).
