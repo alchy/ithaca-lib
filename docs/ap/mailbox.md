@@ -52,8 +52,10 @@ Zásady:
   zpracovat** (box nejde otevřít – podvrh, poškození), se **také potvrdí** (a zapíše se do logu
   aplikace); jinak by ji `fetch` vracel stále dokola. Nepotvrzovat má smysl jen dočasnou chybu
   (plný disk) – pak `fetch` znovu až později, ne hned v cyklu.
-- **Odesílatel a výpadek:** spadne-li spojení před `mailbox_stored`, výsledek není jistý (relay
-  mohl box uložit). Poslat znovu je bezpečné, jen když příjemce duplicity rozpozná podle obsahu
+- **Odesílatel a výpadek:** spadne-li spojení před `mailbox_stored`, knihovna nevydá
+  `operation_failed` – nevyřízené požadavky spojení zanikají a přijde jen změna spojení
+  (`connection_changed`, `connected == false`). Výsledek pak není jistý (relay mohl box uložit);
+  po příštím `connected` smí aplikace poslat další put. Poslat znovu je bezpečné, jen když příjemce duplicity rozpozná podle obsahu
   (např. id zprávy uvnitř zapečetěného boxu) – `item_id` nového vložení bude jiné.
 - **`mailbox_full`** platí pro všechny tři meze (512 položek, 4 MiB, 128 od odesílatele); odesílatel
   to pozná jen jako tuto chybu. Má smysl zkusit to znovu později (cíl si mezitím vyzvedne), ne hned.
@@ -121,7 +123,7 @@ int32_t ap_device_unregister_push(ap_device* device);
 int32_t ap_device_mailbox_put(ap_device* device, const uint8_t* target_device_id, size_t target_size,
                               const uint8_t* box, size_t box_size, uint32_t expires_in);   /* id jako 32 bajtů */
 int32_t ap_device_mailbox_fetch(ap_device* device, uint32_t max_items);
-int32_t ap_device_mailbox_ack(ap_device* device, const uint8_t* item_ids, size_t size);  /* n x 16 B za sebou */
+int32_t ap_device_mailbox_ack(ap_device* device, const uint8_t* item_ids, size_t size);  /* n x 16 B za sebou, size v bajtech (16 * n) */
 int32_t ap_device_connect_to_failure(ap_device* device, const uint8_t* device_id, size_t size, const char* application,
                                      int32_t timeout_ms, ap_device_session** out_session, int32_t* out_failure);
 ```
@@ -162,6 +164,9 @@ neopakovat. Selhání operací schránky i push zapíše knihovna do logu jako `
    otevřené). Pak ověřit, že zařízení je v účtu: `status().registration == "registered"` (C++
    `DeviceStatus::registration`). Stejnou informaci nese událost `connected` (`registered == true`),
    která přijde po každém (i automatickém) novém připojení – na ni je vhodné registraci navázat.
+   Zařízení, které se do účtu dostalo **teprve teď**, zavolá `registerPush` také hned po
+   `registration_completed` nebo `device_add_completed` (vrátí-li `InvalidArgument`, zopakuje ho
+   po příštím `connected`).
    Bez spojení vrací `registerPush` `Io`, bez účtu `InvalidArgument`.
 2. `registerPush(platform, token)` s aktuálním tokenem z FCM / APNs SDK. **Nová registrace
    nahradí předchozí token** tohoto zařízení (jedno zařízení = jeden token); volat ji znovu je
@@ -172,7 +177,8 @@ neopakovat. Selhání operací schránky i push zapíše knihovna do logu jako `
 4. Odhlášení uživatele / vypnutí upozornění = `unregisterPush()` (pak teprve `disconnect()`).
    Vrátí-li `Io` (offline), poznamenejte si to a zavolejte `unregisterPush()` hned po příštím
    `connected` dřív než cokoli jiného; do té doby může na zařízení přijít push (bez obsahu – jen
-   ho ignorujte). Při `Io` u `registerPush` se nic neděje – registrace proběhne po příštím `connected`.
+   ho ignorujte). `Io` u `registerPush` znamená „nic se neodeslalo“ – knihovna volání **neopakuje**;
+   aplikace zavolá `registerPush` znovu po příštím `connected` (viz bod 1).
 5. Push nenese obsah ani odesílatele – jen signál „připoj se“. Probuzená aplikace zavolá
    `connect()`, po `connected` rovnou `fetchMailbox()` (nečeká na `mailbox_available`) a
    položky zpracuje. Omezení běhu na pozadí (iOS / Android) řeší aplikace.
@@ -233,7 +239,9 @@ for (const device::Event& event : me.waitEvents(1000)) {
         std::vector<control::MailboxItemId> done;
         for (const control::MailboxItem& item : fetched->items) {
             if (!already_seen(item.item_id)) {
-                open_and_handle(item.from_device_id, item.box);   // ověřit původ! nejde otevřít = zalogovat
+                if (!open_and_handle(item.from_device_id, item.box)) {   // bool; výjimky aplikace zachytit uvnitř
+                    log_warning("mailbox item rejected");                // ověřit původ; nejde otevřít = zalogovat
+                }
                 remember(item.item_id, item.expires_at);
             }
             done.push_back(item.item_id);                         // potvrdit i nezpracovatelnou položku
@@ -305,7 +313,10 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
                 done = []
                 for item in event["items"]:      # POZOR: event.items je metoda dict, pole čtěte event["items"]
                     if item.item_id not in seen:                  # seen: id -> expires_at (idempotence)
-                        open_and_handle(item.from_device_id, item.box)   # ověřit původ; chybu zalogovat
+                        try:
+                            open_and_handle(item.from_device_id, item.box)   # ověřit původ
+                        except Exception as err:                  # poškozený / podvržený box
+                            log.warning("mailbox item rejected: %s", type(err).__name__)
                         seen[item.item_id] = item.expires_at
                     done.append(item.item_id)                     # potvrdit i nezpracovatelnou položku
                 if done:
@@ -409,7 +420,9 @@ def wake(store, device_id, reason):
     audit_log.write(record.message)                 # pevné jméno a pole z katalogu; token se nezapisuje
 ```
 
-Funkce `handle` se volá pro každý příkaz z `conn.take_commands()` ve smyčce obsluhy spojení
+Konec spojení zná relay sám – drží soket: když ho zavře nebo spadne, zavolá
+`conn.transport_closed(...)` a spojení odebere z `connections`; totéž po příkazu `close_transport`
+(automat chce spojení zavřít). Funkce `handle` se volá pro každý příkaz z `conn.take_commands()` ve smyčce obsluhy spojení
 (viz [`../api/ap_python.md`](../api/ap_python.md), kap. 7); `connections` je jeden registr
 sdílený všemi spojeními procesu relay. Neplatné parametry (`expires_in`, `max_items` mimo
 rozsah) k relay nedojdou – automat je odmítne sám (`invalid`). Hodnoty `reason` u `push_wake`:

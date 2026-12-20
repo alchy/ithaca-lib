@@ -60,7 +60,7 @@ Protějšek, který verzi 2 nezná, nikdy nedostane zprávu verze 2 (relay mu ne
  SAS = H(…, nonce_a, nonce_b)                                  ───► device_add_revealed{nonce_b}
  PairingSasReady{approver=false}                                    ověří commit; nesedí → sám zamítne
                                                                     PairingSasReady{approver=true}
- uživatel porovná SAS (nebo už ověřil QR)
+ uživatel porovná SAS (na QR cestě stačí, že A ukázal „QR ověřeno“)
  confirmPairingCode()                                               approveDeviceAdd(pairing_id)
  ◄── device_add_result{approved, …}                                 ───► device_add_approve
  DeviceAddCompleted
@@ -79,7 +79,9 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
 - Po výpadku spojení **i po restartu aplikace** B ztratí `nonce_b` (drží se jen v paměti, nikdy na
   disku) – rozpracovanou žádost se závazkem zahodí (`device_add_ended`, důvod `commitment_lost`)
   a uživatel začne znovu (`requestDeviceAdd`). Žádost verze 1 se po restartu naváže jako dřív.
-  `commitment_lost` vydá knihovna B hned po novém připojení (relay v odpovědi na `hello` hlásí
+  Žádost se závazkem je vázaná na spojení B, které ji založilo: **skončí-li toto spojení, relay
+  žádost ukončí jako vypršelou** (A dostane `device_add_resolved`, `outcome == "expired"`), protože
+  B bez `nonce_b` žádné nové `device_add_challenged` nedokončí. `commitment_lost` vydá knihovna B hned po novém připojení (relay v odpovědi na `hello` hlásí
   rozpracovanou žádost, kterou B bez `nonce_b` nedokončí). Výpadek spojení A uprostřed otevřené
   žádosti: bez spojení nejde nic poslat (`Io`); po novém připojení A žádost zamítne
   (`rejectDeviceAdd`), nebo ji nechá vypršet (5 min). Uživatel pak na B začne znovu.
@@ -108,7 +110,11 @@ Platnost žádosti: **5 minut** od `device_add_request` (`expires_at` v `device_
 |---|---|---|---|
 | v2 | v1 | libovolné | vyjedná se verze 1: B ukáže `pairing_code` (bez QR), párování verze 1 |
 | v1 | v2 | v2 | žádost bez závazku: A vidí `commitment == false`, porovná `pairing_code` |
-| v2 | v2 | v1 | relay žádost se závazkem zařízení verze 1 **nepošle** – B ukazuje QR a nic nepřijde; po 5 min `device_add_ended` (`expired`). UI B má po ~1 min napsat „Žádné zařízení žádost neotevřelo – je schvalující aplikace aktuální?“ |
+| v2 | v2 | jen v1 | relay žádost se závazkem zařízení verze 1 **nepošle**; je-li online jen schvalující zařízení verze 1, odpoví relay na `device_add_confirm` chybou **`peer_offline`** (B ji dostane hned jako `operation_failed`, `error == "peer_offline"`). UI B: „Žádný počítač, který umí párování QR, není online – aktualizujte schvalující aplikaci.“ |
+
+Pravidlo nasazení: verzi 2 zapínejte na nových zařízeních až poté, co ji umí schvalující počítače
+účtu (nejdřív aktualizovat počítače). Vědomě **není** přechod zpět na verzi 1 u téže žádosti –
+relay by jím mohl vynutit slabší cestu (downgrade).
 
 Verzi poznáte: `DeviceStatus::protocol_version` (`0` = ještě nevyjednáno, `1`, `2`) – rozhodujte
 až po události `connected`. B pozná verzi 2 také podle neprázdného `pairing_qr`.
@@ -248,7 +254,8 @@ Bez kamery (záložní cesta) A `verifyPairingQr` vynechá: po `claimDeviceAdd` 
 ho porovná s B a teprve pak A volá `approveDeviceAdd` a B `confirmPairingCode`.
 
 Hlavičky a typy C++: `<ithaca/ap/device/device.h>` (vkládá `control/messages.h`, `core/result.h`),
-pro `secure::pairingSasDisplay` navíc `<ithaca/ap/secure/pairing.h>`. `Device::open` vrací
+pro `secure::pairingSasDisplay` navíc `<ithaca/ap/secure/pairing.h>` a pro
+`secure::fingerprintDisplay(const secure::Fingerprint&) -> std::string` `<ithaca/ap/secure/fingerprint.h>`. `Device::open` vrací
 `Result<std::unique_ptr<Device>>`; metody `Status` (`ok()`, `code` = `ErrorCode`, `message`).
 Události jsou struktury ve `std::variant` `device::Event`: `PairingCodeReady{pairing_code
 (`secure::Fingerprint`, 32 B), pairing_qr, pairing_sas (std::string)}`, `PairingSasReady{pairing_id (16 B),
@@ -329,6 +336,9 @@ for event in pocitac.wait_events(timeout_ms=1000):
                 continue
             except (ap.InvalidArgumentError, ap.FormatError):
                 continue                                   # jiný / nečitelný QR: skenovat znovu
+            except ap.ApError as err:                      # "Unsupported" = jiná verze QR, "Io" = bez spojení
+                print("QR nejde ověřit:", err.name)
+                continue
         pocitac.claim_device_add(event.pairing_id)         # i bez kamery
     elif event.event == "pairing_sas_ready" and event.approver:
         print("Kód:", event.pairing_sas)                   # bez kamery: porovnat s B
@@ -342,6 +352,8 @@ for event in pocitac.wait_events(timeout_ms=1000):
         print("Žádost řeší jiné zařízení:", event.claimed_by_device_id.hex())
     elif event.event == "operation_failed" and event.operation == "device_add_challenge":
         print("Žádost nejde otevřít:", event.error)        # already_resolved | expired | peer_offline
+    elif event.event == "operation_failed" and event.operation in ("device_add_approve", "device_add_reject"):
+        print("Rozhodnutí relay nepřijal:", event.error)   # already_resolved | expired | stale_list
 ```
 
 V Pythonu jsou události `Record` (slovník čitelný i atributy), `pairing_id` a další id jsou `bytes`,
@@ -455,6 +467,10 @@ spojení). Uživatel drží obě zařízení v ruce a vidí obě obrazovky. Úto
   `device_add_claimed`.
 - `device_add_reveal`: přeposlat `nonce_b` vázanému zařízení jako `device_add_revealed`.
 - `device_add_approve` u žádosti se závazkem přijmout jen od vázaného zařízení a jen po reveal.
+- `device_add_confirm` žádosti se závazkem: není-li online žádný počítač účtu s verzí 2 →
+  `peer_offline` (B to hned ukáže; žádosti verze 1 se to netýká).
+- Skončí-li spojení B, které žádost se závazkem založilo, žádost ukončit jako `expired`
+  (`device_add_resolved` ostatním počítačům).
 - Audit `device_add` s kroky `challenge` a `reveal`; `protocol_versions` nabízet `[1, 2]`.
 
 Knihovna (`ControlServer`) to na jednom spojení hlídá sama – viz [`../api/ap_control.md`](../api/ap_control.md).

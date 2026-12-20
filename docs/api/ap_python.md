@@ -210,7 +210,11 @@ for event in pocitac.wait_events(timeout_ms=1000):
             continue
         pocitac.claim_device_add(event.pairing_id)
     elif event.event == "pairing_sas_ready" and event.approver:
-        pocitac.approve_device_add(event.pairing_id)
+        # QR ověřené -> schválit; bez kamery uživatel nejdřív porovná 6 číslic s novým zařízením
+        if qr_overeno or input(f"Kód {event.pairing_sas} souhlasí? [a/n] ") == "a":
+            pocitac.approve_device_add(event.pairing_id)
+        else:
+            pocitac.reject_device_add(event.pairing_id)
 # nové zařízení: po "pairing_sas_ready" (approver False) a porovnání kódu novy.confirm_pairing_code()
 ```
 
@@ -443,14 +447,18 @@ def on_ws_frame(frame_bytes: bytes, now_ms: int) -> bytes:
   `verify_device_add_code`, `approve_device_add`, `reject_device_add`, `open_session`,
   `refresh_presence`, `close_transport`, `invite_create`, `invite_cancel`, `invite_fetch`,
   `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`,
-  `group_edges_sync`.
+  `group_edges_sync`; verze 2: `device_add_challenge`, `device_add_reveal`, `push_register`,
+  `push_unregister`, `mailbox_put`, `mailbox_fetch`, `mailbox_ack`
+  ([`../ap/pairing.md`](../ap/pairing.md), [`../ap/mailbox.md`](../ap/mailbox.md)).
 - **Stavy výsledku (`STATUSES`):** `ok`, `invalid`, `not_allowed`, `expired`, `bad_code`,
   `throttled`, `realm_unknown`, `realm_full`, `realm_locked`, `peer_offline`, `already_resolved`,
-  `stale_list`, `email_failed`, `unavailable`, `invite_invalid`, `invite_expired`, `contact_limit`.
+  `stale_list`, `email_failed`, `unavailable`, `invite_invalid`, `invite_expired`, `contact_limit`;
+  verze 2: `mailbox_full`, `group_limit`, `group_member_limit`.
 - **Pole výsledku (`RESULT_FIELDS`):** `retry_after`, `limit`, `user_id`, `email`, `id`,
   `registration_code`, `expires_at`, `account` (toleruje i volitelné `device_list_hash`),
   `realm_policy`, `pending`, `user_public_key`, `account_reset`, `session_token`, `leg_node`,
-  `handle`, `box`, `expires_in`, `outcome`.
+  `handle`, `box`, `expires_in`, `outcome`; verze 2: `item_id` (výsledek `mailbox_put`),
+  `items` a `more` (výsledek `mailbox_fetch`; položka = `{item_id, from_device_id, box, stored_at, expires_at}`).
 - **Bezpečnostní kontroly v `ControlServer`:** jádro samo blokuje podvržení cizích `device_id`
   v `hello` i `device_add_approve` (Cross-Account Device Hijack), hlídá `max_devices`, odmítá
   `connect` na sebe sama (`not_allowed`) a pustí meziúčtový `open_session` pouze pro aplikace
