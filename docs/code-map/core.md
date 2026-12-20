@@ -213,6 +213,7 @@ flowchart LR
         n_src_process_pty_win_cpp["pty_win.cpp"]:::c81
     end
     subgraph n_sg_process_tests["process-tests"]
+        n_tests_process_test_executable_path_cpp["test_executable_path.cpp"]:::c82
         n_tests_process_test_process_cpp["test_process.cpp"]:::c82
         n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c82
         n_tests_process_test_pty_cpp["test_pty.cpp"]:::c82
@@ -247,6 +248,10 @@ flowchart LR
     end
     subgraph n_sg_view["view"]
         n_include_ithaca_view_qr_code_h["qr_code.h"]:::c95
+        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c95
+    end
+    subgraph n_sg_view_tests["view-tests"]
+        n_tests_view_test_qr_decode_cpp["test_qr_decode.cpp"]:::c96
     end
     subgraph n_sg_view3d["view3d"]
         n_include_ithaca_view3d_viewport_h["viewport.h"]:::c97
@@ -347,6 +352,7 @@ flowchart LR
     n_include_ithaca_util_config_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_crash_handler_h --> n_include_ithaca_core_result_h
     n_include_ithaca_view_qr_code_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_view_qr_decode_h --> n_include_ithaca_core_result_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_artifact_service_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_registry_h --> n_include_ithaca_core_result_h
@@ -408,6 +414,7 @@ flowchart LR
     n_tests_net_test_punch_cpp --> n_include_ithaca_core_result_h
     n_tests_net_test_route_cpp --> n_include_ithaca_core_result_h
     n_tests_net_test_system_proxy_cpp --> n_include_ithaca_core_result_h
+    n_tests_process_test_executable_path_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_process_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_process_job_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_pty_cpp --> n_include_ithaca_core_result_h
@@ -416,6 +423,7 @@ flowchart LR
     n_tests_tasks_test_locks_cpp --> n_include_ithaca_core_result_h
     n_tests_tasks_test_service_cpp --> n_include_ithaca_core_result_h
     n_tests_util_example_util_cpp --> n_include_ithaca_core_result_h
+    n_tests_view_test_qr_decode_cpp --> n_include_ithaca_core_result_h
     n_tests_workflow_test_registry_cpp --> n_include_ithaca_core_result_h
     n_tests_workflow_workflow_test_steps_h --> n_include_ithaca_core_result_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;

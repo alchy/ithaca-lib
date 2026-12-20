@@ -85,8 +85,8 @@ flowchart LR
     n_orchestrator_gui["<b>orchestrator/gui</b><br/>2 souboru"]:::c78
     n_orchestrator_gui3d["<b>orchestrator/gui3d</b><br/>1 souboru"]:::c79
     n_orchestrator_tests["<b>orchestrator/tests</b><br/>2 souboru"]:::c80
-    n_process["<b>process</b><br/>15 souboru"]:::c81
-    n_process_tests["<b>process-tests</b><br/>9 souboru"]:::c82
+    n_process["<b>process</b><br/>16 souboru"]:::c81
+    n_process_tests["<b>process-tests</b><br/>10 souboru"]:::c82
     n_render["<b>render</b><br/>8 souboru"]:::c83
     n_render_tests["<b>render-tests</b><br/>2 souboru"]:::c84
     n_render_api["<b>render_api</b><br/>2 souboru"]:::c85
@@ -99,8 +99,8 @@ flowchart LR
     n_tools_tests["<b>tools/tests</b><br/>2 souboru"]:::c92
     n_util["<b>util</b><br/>20 souboru"]:::c93
     n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c94
-    n_view["<b>view</b><br/>14 souboru"]:::c95
-    n_view_tests["<b>view-tests</b><br/>9 souboru"]:::c96
+    n_view["<b>view</b><br/>15 souboru"]:::c95
+    n_view_tests["<b>view-tests</b><br/>12 souboru"]:::c96
     n_view3d["<b>view3d</b><br/>2 souboru"]:::c97
     n_view3d_tests["<b>view3d-tests</b><br/>3 souboru"]:::c98
     n_view3d_core["<b>view3d_core</b><br/>5 souboru"]:::c99
@@ -305,7 +305,7 @@ flowchart LR
     n_gui_c -->|1| n_core
     n_gui_c -->|2| n_gui
     n_gui_c -->|2| n_io
-    n_gui_c -->|2| n_view
+    n_gui_c -->|3| n_view
     n_gui_c_tests -->|2| n_gui_c
     n_hooks -->|1| n_core
     n_hooks_tests -->|1| n_core
@@ -332,10 +332,10 @@ flowchart LR
     n_process -->|5| n_core
     n_process -->|4| n_log
     n_process -->|2| n_tasks
-    n_process -->|1| n_util
-    n_process_tests -->|4| n_core
+    n_process -->|2| n_util
+    n_process_tests -->|5| n_core
     n_process_tests -->|2| n_hooks
-    n_process_tests -->|14| n_process
+    n_process_tests -->|15| n_process
     n_process_tests -->|3| n_tasks
     n_render -->|2| n_core
     n_render -->|2| n_log
@@ -369,11 +369,12 @@ flowchart LR
     n_util -->|2| n_core
     n_util_tests -->|1| n_core
     n_util_tests -->|15| n_util
-    n_view -->|1| n_core
+    n_view -->|2| n_core
     n_view -->|3| n_hooks
+    n_view_tests -->|1| n_core
     n_view_tests -->|6| n_hooks
     n_view_tests -->|10| n_testkit
-    n_view_tests -->|22| n_view
+    n_view_tests -->|24| n_view
     n_view3d -->|1| n_core
     n_view3d -->|2| n_gui
     n_view3d -->|1| n_io
@@ -591,8 +592,8 @@ flowchart LR
 | `orchestrator/gui` | 2 | [orchestrator-gui.md](orchestrator-gui.md) |
 | `orchestrator/gui3d` | 1 | [orchestrator-gui3d.md](orchestrator-gui3d.md) |
 | `orchestrator/tests` | 2 | [orchestrator-tests.md](orchestrator-tests.md) |
-| `process` | 15 | [process.md](process.md) |
-| `process-tests` | 9 | [process-tests.md](process-tests.md) |
+| `process` | 16 | [process.md](process.md) |
+| `process-tests` | 10 | [process-tests.md](process-tests.md) |
 | `render` | 8 | [render.md](render.md) |
 | `render-tests` | 2 | [render-tests.md](render-tests.md) |
 | `render_api` | 2 | [render_api.md](render_api.md) |
@@ -605,8 +606,8 @@ flowchart LR
 | `tools/tests` | 2 | [tools-tests.md](tools-tests.md) |
 | `util` | 20 | [util.md](util.md) |
 | `util-tests` | 8 | [util-tests.md](util-tests.md) |
-| `view` | 14 | [view.md](view.md) |
-| `view-tests` | 9 | [view-tests.md](view-tests.md) |
+| `view` | 15 | [view.md](view.md) |
+| `view-tests` | 12 | [view-tests.md](view-tests.md) |
 | `view3d` | 2 | [view3d.md](view3d.md) |
 | `view3d-tests` | 3 | [view3d-tests.md](view3d-tests.md) |
 | `view3d_core` | 5 | [view3d_core.md](view3d_core.md) |

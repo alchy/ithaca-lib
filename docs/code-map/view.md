@@ -16,6 +16,7 @@ flowchart LR
         n_include_ithaca_view_keyboard_h["<b>keyboard.h</b><br/>KeyboardOptions<br/>KeyboardState<br/>KeyboardEvent<br/>isBlackKey()<br/>whiteIndex()<br/>whiteWidth()"]:::c95
         n_include_ithaca_view_level_meter_h["<b>level_meter.h</b><br/>LevelMeterOptions<br/>LevelMeterState"]:::c95
         n_include_ithaca_view_qr_code_h["<b>qr_code.h</b><br/>QrEcc<br/>QrMatrix<br/>module()<br/>qrEccPerBlock()<br/>qrNumBlocks()<br/>qrRawDataModules()<br/>qrTotalCodewords()<br/>qrDataCodewords()<br/>… +28"]:::c95
+        n_include_ithaca_view_qr_decode_h["<b>qr_decode.h</b><br/>QrFullEcc<br/>qrFullEccPerBlock()<br/>qrFullNumBlocks()<br/>QrGfTables<br/>QrGfTables()<br/>mul()<br/>inv()<br/>pow2()<br/>… +23"]:::c95
         n_include_ithaca_view_spacing_h["<b>spacing.h</b><br/>Inset<br/>padFor()"]:::c95
         n_include_ithaca_view_style_h["<b>style.h</b><br/>Ink<br/>Rgba<br/>rgba8()<br/>Paint<br/>data()<br/>Font<br/>FontSpec<br/>FontSpec()<br/>… +1"]:::c95
         n_include_ithaca_view_ui_h["<b>ui.h</b><br/>Response<br/>Metrics<br/>TextStyle<br/>ButtonStyle<br/>PanelStyle<br/>CardStyle<br/>ScrollOptions<br/>ModalOptions<br/>… +119"]:::c95
@@ -79,6 +80,7 @@ flowchart LR
         n_tests_view_test_input_style_cpp["test_input_style.cpp"]:::c96
         n_tests_view_test_music_widgets_cpp["test_music_widgets.cpp"]:::c96
         n_tests_view_test_qr_and_widgets_cpp["test_qr_and_widgets.cpp"]:::c96
+        n_tests_view_test_qr_decode_cpp["test_qr_decode.cpp"]:::c96
         n_tests_view_test_sample_page_cpp["test_sample_page.cpp"]:::c96
     end
     subgraph n_sg_view3d["view3d"]
@@ -132,6 +134,8 @@ flowchart LR
     n_include_ithaca_view_qr_code_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_view_qr_code_h --> n_include_ithaca_view_style_h
     n_include_ithaca_view_qr_code_h --> n_include_ithaca_view_ui_h
+    n_include_ithaca_view_qr_decode_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_view_qr_decode_h --> n_include_ithaca_view_qr_code_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_jobs_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_params_h
     n_include_ithaca_view_ui_h --> n_include_ithaca_hooks_service_h
@@ -156,6 +160,7 @@ flowchart LR
     n_include_ithaca_workflow_step_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_workflow_step_h --> n_include_ithaca_view_ui_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_view_qr_code_h
+    n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_view_qr_decode_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_view_widgets_ext_h
     n_src_gui_dialog_results_h --> n_include_ithaca_view_dialogs_h
     n_src_gui_fonts_h --> n_include_ithaca_view_style_h
@@ -213,6 +218,8 @@ flowchart LR
     n_tests_view_test_music_widgets_cpp --> n_include_ithaca_view_ui_h
     n_tests_view_test_qr_and_widgets_cpp --> n_include_ithaca_view_qr_code_h
     n_tests_view_test_qr_and_widgets_cpp --> n_include_ithaca_view_widgets_ext_h
+    n_tests_view_test_qr_decode_cpp --> n_include_ithaca_view_qr_code_h
+    n_tests_view_test_qr_decode_cpp --> n_include_ithaca_view_qr_decode_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_view_geometry_h
     n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view_app_h
     n_tests_view3d_view3d_test_app_h --> n_include_ithaca_view_ui_h
@@ -335,6 +342,7 @@ flowchart LR
 | `include/ithaca/view/keyboard.h` | Klaviatura na platne: rozvrzeni klaves (keyBox, keyAt), zvyrazneni hranych not, klik a tah mysi jako noty se silou podle mista stisku. | – | gui | `KeyboardOptions`, `KeyboardState`, `KeyboardEvent`, `isBlackKey()`, `whiteIndex()`, `whiteWidth()` |
 | `include/ithaca/view/level_meter.h` | Stereo meric hladiny na platne: stupnice dB, pad zobrazene hodnoty, drzeni spicky a znacka prebuzeni; stav mezi snimky (LevelMeterState). | – | gui | `LevelMeterOptions`, `LevelMeterState` |
 | `include/ithaca/view/qr_code.h` | Deterministicky ISO/IEC 18004 QR Code generator (Byte mode, verze 1..20, Reed-Solomon ECC M/L, masky 0..7) a vykresleni na Canvas / Ui. | core | any | `QrEcc`, `QrMatrix`, `module()`, `qrEccPerBlock()`, `qrNumBlocks()`, `qrRawDataModules()`, `qrTotalCodewords()`, `qrDataCodewords()`, `qrByteCountBits()`, `qrByteCapacity()`, `qrGfMul()`, `qrRsDivisor()`, `result()`, `qrRsRemainder()`, `qrAlignmentPositions()`, `out()`, `QrBuilder`, `setFunctionModule()`, `get()`, `drawFinderPattern()`, `drawAlignmentPattern()`, `drawFormatBits()`, `drawVersionBits()`, `drawFunctionPatterns()`, `drawCodewords()`, `applyMask()`, `penaltyScore()`, `qrBuildAllCodewords()`, `blocks_data()`, `blocks_ecc()`, `encodeQrCode()`, `base()`, `drawQrCode()`, `qrCodeWidget()`, `id_str()`, `okStatus()` |
+| `include/ithaca/view/qr_decode.h` | Bez-zavislostni ISO/IEC 18004 QR dekoder (verze 1..20, ECC L/M/Q/H, Reed-Solomon oprava chyb, Numeric / Alphanumeric / Byte mode) z matice modulu i z rastroveho snimku kamery. | core | any | `QrFullEcc`, `qrFullEccPerBlock()`, `qrFullNumBlocks()`, `QrGfTables`, `QrGfTables()`, `mul()`, `inv()`, `pow2()`, `qrRsCorrectBlock()`, `synd()`, `C()`, `B()`, `omega()`, `qrDecodeFormatWord()`, `qrDecodeDataStream()`, `decodeQrModules()`, `fn_map()`, `raw_cw()`, `blocks()`, `detail::qrDecodeDataStream()`, `decodeQrMatrix()`, `QrFinderCenter`, `qrRatio11311()`, `QrHomography`, `map()`, `decodeQrImageGrayscale()`, `integral()`, `bin()`, `TriadCandidate`, `decodeQrImageRgba()`, `luma()` |
 | `include/ithaca/view/spacing.h` | Typograficka rezerva: vnitrni okraj textu v ramecku podle zaobleni rohu (padFor). | – | any | `Inset`, `padFor()` |
 | `include/ithaca/view/style.h` | Role barev a pisem (Ink, Font), barva z dat (Rgba, Paint), zarovnani, rohy, kurzor, ikony. | – | any | `Ink`, `Rgba`, `rgba8()`, `Paint`, `data()`, `Font`, `FontSpec`, `FontSpec()`, `Corners` |
 | `include/ithaca/view/ui.h` | Kontrakt ovladacich prvku (Ui): okamzity rezim, retezcova id, rozvrzeni, widgety, tabulky, platno, hotove celky. | hooks | gui | `Response`, `Metrics`, `TextStyle`, `ButtonStyle`, `PanelStyle`, `CardStyle`, `ScrollOptions`, `ModalOptions`, `SliderSpec`, `ParamSliderStyle`, `InputTextOptions`, `TableOptions`, `TableColumn`, `SelectableOptions`, `ItemRow`, `ListRange`, `LogLine`, `StepTab`, `ImageStyle`, `PrefsChoice`, `FolderItemInfo`, `FolderBrowserState`, `FolderBrowserEvent`, `ParamPanelOptions`, `ParamPanelEvent`, `JobListAction`, `Ui`, `area()`, `scale()`, `frame()`, `input()`, `metrics()`, `setMouseCursor()`, `place()`, `cursorPos()`, `setCursorPos()`, `sameLine()`, `sameLineAt()`, `newLine()`, `spacing()`, `indent()`, `unindent()`, `setNextWidth()`, `available()`, `textWidth()`, `lineHeight()`, `alignTextToFrame()`, `beginGroup()`, `endGroup()`, `pushId()`, `popId()`, `pushTextScope()`, `popTextScope()`, `focusNext()`, `beginDisabled()`, `endDisabled()`, `beginLocked()`, `endLocked()`, `lastBox()`, `lastHovered()`, `endPanel()`, `endScroll()`, `scrollY()`, `setScrollY()`, `scrollMaxY()`, `setContentHeight()`, `openPopup()`, `beginPopup()`, `endPopup()`, `closePopup()`, `endModal()`, `menuItem()`, `splitter()`, `text()`, `textStyled()`, `textWrapped()`, `eyebrow()`, `hint()`, `bullet()`, `separator()`, `separatorText()`, `hairline()`, `tooltip()`, `brand()`, `textInk()`, `textFont()`, `smallButton()`, `arrowButton()`, `toggle()`, `checkbox()`, `radio()`, `chipRow()`, `chipRowMask()`, `tabBar()`, `segmented()`, `stepTabs()`, `pager()`, `sliderFloat()`, `sliderInt()`, `inputInt()`, `inputFloat()`, `combo()`, `progressBar()`, `lamp()`, `meter()`, `valueField()`, `tableHeader()`, `tableNextRow()`, `tableNextColumn()`, `endTable()`, `itemRow()`, `listClip()`, `logView()`, `canvas()`, `backgroundCanvas()`, `pointer()`, `image()`, `imageButton()`, `prefsSwitch()`, `statusBar()`, `jobList()`, `jobBadge()`, `serviceControls()`, `Ui::paramPanel()`, `Ui::jobList()`, `Ui::jobBadge()`, `Ui::serviceControls()` |

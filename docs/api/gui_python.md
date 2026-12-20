@@ -181,6 +181,20 @@ matice = gui.encode_qr("https://example.org/overeni")
 # matice je list[list[bool]] rozmeru N x N (True = tmavy modul, False = svetly)
 ```
 
+Opačný směr – přečtení QR kódu (`view/qr_decode.h`, popis v [view](view.md)):
+
+```python
+obsah = gui.decode_qr_matrix(matice)               # bytes; b"https://example.org/overeni"
+try:
+    obsah = gui.decode_qr(rgba, sirka, vyska)      # rgba: bytes, 4 bajty na pixel; stride=0 = bez vyplne
+except gui.GuiError as chyba:                      # chyba.error_name: "NotFound", "InvalidArgument", ...
+    print("QR nenalezen:", chyba.error_name)
+```
+
+Obě funkce vracejí `bytes` (text dekódujte `.decode("utf-8")`). Obsah může být tajemství
+(`otpauth://`): nelogujte ho. Krátký buffer (méně bajtů, než žádá šířka, výška a `stride`) je
+`InvalidArgument`, nikdy čtení mimo paměť. C funkce: `ithaca_gui_decode_qr_modules`, `ithaca_gui_decode_qr_rgba`.
+
 ### Ochrana okna proti snímání obrazovky
 
 Zobrazuje-li okno citlivé údaje (párovací QR kód, jednorázový klíč, důvěrnou komunikaci), zapněte

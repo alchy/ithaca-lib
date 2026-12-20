@@ -94,6 +94,32 @@ class QrAndThemesTests(unittest.TestCase):
         with self.assertRaises(gui.GuiError):
             gui.encode_qr("Y" * 900)
 
+    def test_decode_qr_matrix_and_rgba_round_trip_and_errors(self) -> None:
+        uri = "otpauth://totp/Example:bob?secret=GEZDGNBVGY3TQOJQ&issuer=Example"
+        matrix = gui.encode_qr(uri)
+        self.assertEqual(gui.decode_qr_matrix(matrix), uri.encode("utf-8"))
+
+        # RGBA obraz: 4 moduly tiche zony, 5 px na modul.
+        scale, quiet = 5, 4
+        side = (len(matrix) + 2 * quiet) * scale
+        rgba = bytearray(b"\xeb" * (side * side * 4))
+        for y in range(side):
+            for x in range(side):
+                mx, my = x // scale - quiet, y // scale - quiet
+                if 0 <= mx < len(matrix) and 0 <= my < len(matrix) and matrix[my][mx]:
+                    offset = (y * side + x) * 4
+                    rgba[offset:offset + 3] = b"\x19\x19\x19"
+        self.assertEqual(gui.decode_qr(bytes(rgba), side, side), uri.encode("utf-8"))
+
+        with self.assertRaises(gui.GuiError) as short_buffer:
+            gui.decode_qr(bytes(rgba[:-1]), side, side)   # buffer o bajt kratsi: odmitnout, necist mimo
+        self.assertEqual(short_buffer.exception.error_name, "InvalidArgument")
+        with self.assertRaises(gui.GuiError) as blank:
+            gui.decode_qr(b"\xff" * (100 * 100 * 4), 100, 100)
+        self.assertEqual(blank.exception.error_name, "NotFound")
+        with self.assertRaises(gui.GuiError):
+            gui.decode_qr_matrix([[False] * 20] * 20)
+
     def test_production_themes_and_switching(self) -> None:
         available = dict(gui.themes())
         for key in (

@@ -179,6 +179,34 @@ def encode_qr(payload: str | bytes, *, ecc: str = "auto") -> list[list[bool]]:
     ]
 
 
+def decode_qr_matrix(matrix: Sequence[Sequence[bool]]) -> bytes:
+    """Precte obsah QR z matice modulu (`True` = tmavy), napr. z `encode_qr`. Vraci bajty obsahu.
+
+    Matice musi byt ctvercova, strana 17 + 4 * verze (verze 1..20). Chyba = `GuiError`
+    (InvalidArgument, Format, VerificationFailed, Unsupported).
+    """
+    ffi_inst, lib_inst, _, _ = get_native()
+    side = len(matrix)
+    flat = bytes(1 if cell else 0 for row in matrix for cell in row)
+    out_buf = ffi_inst.new("ithaca_gui_buffer*")
+    check(lib_inst.ithaca_gui_decode_qr_modules(flat, len(flat), side, out_buf))
+    return take_buffer(ffi_inst, lib_inst, out_buf)
+
+
+def decode_qr(rgba: bytes, width: int, height: int, *, stride: int = 0) -> bytes:
+    """Najde a precte QR kod v obrazu RGBA8 (napr. snimek kamery nebo nacteny soubor).
+
+    `stride` = bajtu na radek (0 = `width * 4`). Strana obrazu 21..8192 px. Vraci bajty obsahu;
+    chyba = `GuiError` (NotFound: v obraze QR neni; InvalidArgument, Format, VerificationFailed).
+    Obsah muze byt tajemstvi (otpauth://): nelogovat.
+    """
+    ffi_inst, lib_inst, _, _ = get_native()
+    data = bytes(rgba)
+    out_buf = ffi_inst.new("ithaca_gui_buffer*")
+    check(lib_inst.ithaca_gui_decode_qr_rgba(data, len(data), width, height, stride, out_buf))
+    return take_buffer(ffi_inst, lib_inst, out_buf)
+
+
 # ---- Kontext kresleni jednoho snimku (Ui) ---------------------------------------------------------
 
 
@@ -1010,6 +1038,8 @@ __all__ = [
     "Ui",
     "WidgetNotFoundError",
     "current_theme",
+    "decode_qr",
+    "decode_qr_matrix",
     "encode_qr",
     "is_dark_theme",
     "run_app",

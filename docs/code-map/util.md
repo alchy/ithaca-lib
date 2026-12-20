@@ -78,6 +78,7 @@ flowchart LR
         n_tests_log_test_log_file_cpp["test_log_file.cpp"]:::c70
     end
     subgraph n_sg_process["process"]
+        n_src_process_executable_path_cpp["executable_path.cpp"]:::c81
         n_src_process_process_common_cpp["process_common.cpp"]:::c81
     end
     subgraph n_sg_testkit["testkit"]
@@ -124,6 +125,7 @@ flowchart LR
     n_src_log_audio_thread_log_cpp --> n_include_ithaca_util_audio_thread_h
     n_src_log_log_cpp --> n_include_ithaca_util_iso_time_h
     n_src_log_log_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_process_executable_path_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_process_process_common_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_util_audio_thread_cpp --> n_include_ithaca_util_audio_thread_h
     n_src_util_audio_thread_cpp --> n_include_ithaca_util_denormals_h

@@ -48,6 +48,7 @@ platí do konce snímku.
 | `ithaca/view/canvas.h` | `Canvas`, `CanvasLayer` |
 | `ithaca/view/ui.h` | `Ui`, `Response`, `Metrics` a struktury voleb widgetů |
 | `ithaca/view/qr_code.h` | bez-závislostní ISO/IEC 18004 QR kodér (`encodeQrCode`, verze 1..20, ECC M/L, masky 0..7) a vykreslení (`drawQrCode`, `qrCodeWidget`) |
+| `ithaca/view/qr_decode.h` | dekodér QR z matice (`decodeQrModules`, `decodeQrMatrix`) a z obrazu (`decodeQrImageRgba`, `decodeQrImageGrayscale`) |
 | `ithaca/view/widgets_ext.h` | sdílené vysokoúrovňové widgety `diagnosticBanner` (včetně nezavíratelného `DangerLocked`) a `stepHeader` |
 | `ithaca/view/dialogs.h` | `Dialogs` – asynchronní systémové dialogy (rozhraní), `FileFilter`, `DialogId` |
 | `ithaca/view/app.h` | `IPage` (stránka), `IApp` (hooky aplikace) v rozsahu bez okna |
@@ -117,6 +118,36 @@ Generické sdílené komponenty nad `Ui` a `Canvas` (`view/qr_code.h`, `view/wid
   chyb a výběrem optimální masky 0..7. Kreslení na plátno vykreslí vždy klidné světlé pozadí `#EEEEEE`
   se 4modulovou quiet zónou a ostré tmavé moduly `#121316` zarovnané na celé body, takže je kód
   čitelný fotoaparátem v tmavém i světlém motivu.
+- **Čtení QR kódu** (`view/qr_decode.h`; doplněk S19 bod 21 – seznam doplňků ithaca-lib v kanonu,
+  audit LIB-1; test `test_view_qr_decode`): desktop tak přečte párovací nebo TOTP QR z obrázku či
+  snímku kamery bez cizí knihovny.
+
+  ```cpp
+  namespace ithaca::view {
+  inline constexpr int kQrMaxImageSide = 8192;
+  Result<std::string> decodeQrModules(const uint8_t* modules, int size);   // size*size bajtů, 0 = světlý
+  Result<std::string> decodeQrMatrix(const QrMatrix& matrix);              // např. z encodeQrCode
+  Result<std::string> decodeQrImageRgba(const uint8_t* rgba, int width, int height, int stride_bytes = 0);
+  Result<std::string> decodeQrImageGrayscale(const uint8_t* luma, int width, int height, int stride = 0);
+  }
+  ```
+
+  Umí verze 1..20, všechny úrovně opravy chyb (ECC – kolik poškozených modulů kód snese: L, M, Q, H),
+  režimy Numeric, Alphanumeric, Byte a značku ECI (přeskočí ji). Vrací **bajty obsahu** v `std::string`
+  (u textu UTF-8). Obraz: RGBA8 (4 bajty na pixel) nebo šedotónový (1 bajt), `stride` = bajtů na řádek
+  (0 = bez výplně), strana 21..`kQrMaxImageSide` px; buffer musí mít aspoň `stride*(height-1)` + řádek –
+  délku funkce nezná (C API a Python ji kontrolují). Najde kód i natočený a mírně šikmý (perspektiva)
+  při nerovnoměrném osvětlení. Chyby: `InvalidArgument` (rozměry, ukazatel), `NotFound` (v obraze QR
+  není), `Format` (poškozená data), `VerificationFailed` (oprava chyb nestačí), `Unsupported` (režim
+  Kanji, spojované kódy). Text chyby nikdy neobsahuje obsah kódu – může to být tajemství TOTP; obsah nelogovat.
+  Vlákno: libovolné, čistá funkce bez stavu; čas roste s velikostí obrazu, proto snímky kamery
+  dekódujte v pracovní úloze, ne v GUI vlákně. Python: `gui.decode_qr(rgba, w, h)` a
+  `gui.decode_qr_matrix(matice)` ([gui_python](gui_python.md)).
+
+  ```cpp
+  const Result<std::string> text = view::decodeQrImageRgba(image.pixels.data(), image.width, image.height);
+  if (!text.ok()) return text.error();        // NotFound: uživatel ať kód přiblíží
+  ```
 - **`diagnosticBanner`** (`DiagnosticKind::Info`, `Success`, `Warning`, `DangerLocked`): stavový pruh
   s volitelným nadpisem, akčním tlačítkem (`<id>/action`) a zavíracím tlačítkem (`<id>/close`). Varianta
   `DangerLocked` je určena pro kritická bezpečnostní varování a **nikdy** nevykresluje zavírací

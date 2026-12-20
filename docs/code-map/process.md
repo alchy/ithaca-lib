@@ -7,10 +7,11 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_process["process"]
         n_include_ithaca_process_json_lines_h["<b>json_lines.h</b><br/>JobEventType<br/>jobEventTypeName()<br/>JobEvent<br/>parseEventLine()<br/>makeSetCommand()<br/>makeSyncCommand()<br/>makeRequestCommand()<br/>makeSimpleCommand()<br/>… +1"]:::c81
-        n_include_ithaca_process_process_h["<b>process.h</b><br/>ProcessSpec<br/>ProcessExit<br/>ILineSink<br/>onStdoutLine()<br/>onStderrLine()<br/>IByteSink<br/>onStdoutBytes()<br/>onStderrBytes()<br/>… +15"]:::c81
+        n_include_ithaca_process_process_h["<b>process.h</b><br/>ProcessSpec<br/>ProcessExit<br/>ILineSink<br/>onStdoutLine()<br/>onStderrLine()<br/>IByteSink<br/>onStdoutBytes()<br/>onStderrBytes()<br/>… +17"]:::c81
         n_include_ithaca_process_process_job_h["<b>process_job.h</b><br/>ProcessJobOptions<br/>errorCodeFromProtocol()"]:::c81
         n_include_ithaca_process_pty_process_h["<b>pty_process.h</b><br/>PtySize<br/>PtySpec<br/>PtyProcess<br/>start()<br/>pump()<br/>writeSome()<br/>resize()<br/>terminate()<br/>… +1"]:::c81
         n_include_ithaca_process_worker_process_h["<b>worker_process.h</b><br/>WorkerOptions<br/>WorkerProcess<br/>send()<br/>poll()<br/>stop()<br/>kill()<br/>alive()<br/>handleEvent()<br/>… +1"]:::c81
+        n_src_process_executable_path_cpp["<b>executable_path.cpp</b><br/>rawExecutablePath()<br/>buffer()<br/>util::u8path()<br/>currentExecutablePath()<br/>util::u8str()<br/>resolveSiblingExecutable()<br/>file_name()"]:::c81
         n_src_process_json_lines_cpp["<b>json_lines.cpp</b><br/>readString()<br/>readInt()<br/>readUnsigned()<br/>readBool()<br/>readJson()<br/>jobEventTypeName()<br/>parseEventLine()<br/>makeSetCommand()<br/>… +4"]:::c81
         n_src_process_process_common_cpp["<b>process_common.cpp</b><br/>OutputLog::open()<br/>OutputLog::line()<br/>OutputLog::close()<br/>Process::wait()<br/>exitInfo()<br/>venvPython()<br/>util::u8str()<br/>joinPathList()<br/>… +1"]:::c81
         n_src_process_process_job_cpp["<b>process_job.cpp</b><br/>nowMs()<br/>logLine()<br/>LOG_INFO()<br/>JobSink<br/>onStdoutLine()<br/>onStderrLine()<br/>errorCodeFromProtocol()<br/>sink()"]:::c81
@@ -31,6 +32,7 @@ flowchart LR
     subgraph n_sg_process_tests["process-tests"]
         n_tests_process_example_process_cpp["example_process.cpp"]:::c82
         n_tests_process_process_test_util_h["process_test_util.h"]:::c82
+        n_tests_process_test_executable_path_cpp["test_executable_path.cpp"]:::c82
         n_tests_process_test_json_lines_cpp["test_json_lines.cpp"]:::c82
         n_tests_process_test_process_cpp["test_process.cpp"]:::c82
         n_tests_process_test_process_job_cpp["test_process_job.cpp"]:::c82
@@ -54,6 +56,8 @@ flowchart LR
     n_include_ithaca_process_worker_process_h --> n_include_ithaca_core_result_h
     n_include_ithaca_process_worker_process_h --> n_include_ithaca_process_json_lines_h
     n_include_ithaca_process_worker_process_h --> n_include_ithaca_process_process_h
+    n_src_process_executable_path_cpp --> n_include_ithaca_process_process_h
+    n_src_process_executable_path_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_process_json_lines_cpp --> n_include_ithaca_process_json_lines_h
     n_src_process_process_common_cpp --> n_include_ithaca_process_process_h
     n_src_process_process_common_cpp --> n_include_ithaca_tasks_thread_rules_h
@@ -81,6 +85,7 @@ flowchart LR
     n_tests_process_process_test_util_h --> n_include_ithaca_process_json_lines_h
     n_tests_process_process_test_util_h --> n_include_ithaca_process_process_h
     n_tests_process_process_test_util_h --> n_include_ithaca_process_worker_process_h
+    n_tests_process_test_executable_path_cpp --> n_include_ithaca_process_process_h
     n_tests_process_test_json_lines_cpp --> n_include_ithaca_process_json_lines_h
     n_tests_process_test_process_cpp --> n_include_ithaca_process_json_lines_h
     n_tests_process_test_process_cpp --> n_include_ithaca_process_process_h
@@ -199,10 +204,11 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/process/json_lines.h` | Kodek protokolu ithaca-job-events/1 (JSON Lines): udalosti podprocesu a prikazy pro trvaly pracovni proces. | – | any | `JobEventType`, `jobEventTypeName()`, `JobEvent`, `parseEventLine()`, `makeSetCommand()`, `makeSyncCommand()`, `makeRequestCommand()`, `makeSimpleCommand()`, `encodeLine()` |
-| `include/ithaca/process/process.h` | Podproces: spusteni bez shellu, stdout/stderr po radcich nebo jako surove bajty bez blokovani, stdin, ukonceni stromu, casovy limit. | core | worker | `ProcessSpec`, `ProcessExit`, `ILineSink`, `onStdoutLine()`, `onStderrLine()`, `IByteSink`, `onStdoutBytes()`, `onStderrBytes()`, `Process`, `start()`, `pump()`, `pumpBytes()`, `wait()`, `writeLine()`, `write()`, `closeStdin()`, `terminate()`, `running()`, `exitInfo()`, `pid()`, `venvPython()`, `joinPathList()`, `threadLimitEnv()` |
+| `include/ithaca/process/process.h` | Podproces: spusteni bez shellu, stdout/stderr po radcich nebo jako surove bajty bez blokovani, stdin, ukonceni stromu, casovy limit. | core | worker | `ProcessSpec`, `ProcessExit`, `ILineSink`, `onStdoutLine()`, `onStderrLine()`, `IByteSink`, `onStdoutBytes()`, `onStderrBytes()`, `Process`, `start()`, `pump()`, `pumpBytes()`, `wait()`, `writeLine()`, `write()`, `closeStdin()`, `terminate()`, `running()`, `exitInfo()`, `pid()`, `venvPython()`, `currentExecutablePath()`, `resolveSiblingExecutable()`, `joinPathList()`, `threadLimitEnv()` |
 | `include/ithaca/process/process_job.h` | Jednorazova uloha nad podprocesem: radky protokolu preklada na prubeh ulohy a vrati JobResult. | tasks | worker | `ProcessJobOptions`, `errorCodeFromProtocol()` |
 | `include/ithaca/process/pty_process.h` | Podproces na pseudoterminalu (Windows ConPTY, POSIX pty): surove bajty obema smery, zmena velikosti, ukonceni, navratovy kod. | core | worker | `PtySize`, `PtySpec`, `PtyProcess`, `start()`, `pump()`, `writeSome()`, `resize()`, `terminate()`, `exitCode()` |
 | `include/ithaca/process/worker_process.h` | Trvaly pracovni proces pro sluzbu: prikazy s potvrzenim dovnitr, udalosti ven, detekce padu a zaseknuti. | core | worker | `WorkerOptions`, `WorkerProcess`, `send()`, `poll()`, `stop()`, `kill()`, `alive()`, `handleEvent()`, `service()` |
+| `src/process/executable_path.cpp` | Cesta k vlastnimu programu od OS a k pomocnemu programu ve stejne slozce (bez PATH a CWD). | util | worker | `rawExecutablePath()`, `buffer()`, `util::u8path()`, `currentExecutablePath()`, `util::u8str()`, `resolveSiblingExecutable()`, `file_name()` |
 | `src/process/json_lines.cpp` | Rozbor radku protokolu ithaca-job-events/1 na udalosti a stavba prikazu, bez vyjimek. | – | any | `readString()`, `readInt()`, `readUnsigned()`, `readBool()`, `readJson()`, `jobEventTypeName()`, `parseEventLine()`, `makeSetCommand()`, `makeSyncCommand()`, `makeRequestCommand()`, `makeSimpleCommand()`, `encodeLine()` |
 | `src/process/process_common.cpp` | Cast podprocesu spolecna pro vsechny platformy: wait(), cesta k Pythonu, seznam cest, strop vlaken, log. | tasks, util | worker | `OutputLog::open()`, `OutputLog::line()`, `OutputLog::close()`, `Process::wait()`, `exitInfo()`, `venvPython()`, `util::u8str()`, `joinPathList()`, `threadLimitEnv()` |
 | `src/process/process_job.cpp` | Implementace jednorazove ulohy nad podprocesem: preklad udalosti, hlidani hello a ticha, zruseni. | log | worker | `nowMs()`, `logLine()`, `LOG_INFO()`, `JobSink`, `onStdoutLine()`, `onStderrLine()`, `errorCodeFromProtocol()`, `sink()` |

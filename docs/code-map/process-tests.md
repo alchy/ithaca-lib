@@ -10,6 +10,7 @@ flowchart LR
         n_tests_process_process_test_util_h["<b>process_test_util.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>inlineSpec()<br/>CollectSink<br/>onStdoutLine()<br/>waitUntil()<br/>… +2"]:::c82
         n_tests_process_scripts_oneshot_py["<b>oneshot.py</b><br/>emit()<br/>hello()<br/>exit_on_sigterm()<br/>mode_ok()<br/>mode_error()<br/>mode_crash()<br/>mode_exit_code()<br/>mode_no_result()<br/>… +11"]:::c82
         n_tests_process_scripts_worker_py["<b>worker.py</b><br/>emit()<br/>read_commands()<br/>save_checkpoint()<br/>main()"]:::c82
+        n_tests_process_test_executable_path_cpp["<b>test_executable_path.cpp</b><br/>SiblingFile<br/>SiblingFile()<br/>path()<br/>with_nul()<br/>link()<br/>file()"]:::c82
         n_tests_process_test_json_lines_cpp["<b>test_json_lines.cpp</b>"]:::c82
         n_tests_process_test_process_cpp["<b>test_process.cpp</b><br/>elapsedMs()<br/>dir()<br/>big()<br/>Bytes"]:::c82
         n_tests_process_test_process_job_cpp["<b>test_process_job.cpp</b><br/>Outcome<br/>countFiles()<br/>dir()<br/>jobs()"]:::c82
@@ -43,6 +44,8 @@ flowchart LR
     n_tests_process_process_test_util_h --> n_include_ithaca_process_json_lines_h
     n_tests_process_process_test_util_h --> n_include_ithaca_process_process_h
     n_tests_process_process_test_util_h --> n_include_ithaca_process_worker_process_h
+    n_tests_process_test_executable_path_cpp --> n_include_ithaca_core_result_h
+    n_tests_process_test_executable_path_cpp --> n_include_ithaca_process_process_h
     n_tests_process_test_json_lines_cpp --> n_include_ithaca_process_json_lines_h
     n_tests_process_test_process_cpp --> n_include_ithaca_core_result_h
     n_tests_process_test_process_cpp --> n_include_ithaca_process_json_lines_h
@@ -173,6 +176,7 @@ flowchart LR
 | `tests/process/process_test_util.h` | Pomucky testu process: docasna slozka, cesta k Pythonu a testovacim skriptum, sberac radku a udalosti. | process | – | `processId()`, `_getpid()`, `TempDir`, `TempDir()`, `inlineSpec()`, `CollectSink`, `onStdoutLine()`, `waitUntil()`, `readTextFile()`, `file()` |
 | `tests/process/scripts/oneshot.py` | Jednorazova uloha mluvici protokolem ithaca-job-events/1: prubeh, chyba, pad, zaseknuti, zruseni, navazani. | – | – | `emit()`, `hello()`, `exit_on_sigterm()`, `mode_ok()`, `mode_error()`, `mode_crash()`, `mode_exit_code()`, `mode_no_result()`, `mode_hang()`, `mode_no_hello()`, `mode_mismatch()`, `mode_slow()`, `mode_tree()`, `mode_orphan_pipe()`, `mode_env()`, `mode_hold()`, `mode_chunks()`, `mode_resume()`, `main()` |
 | `tests/process/scripts/worker.py` | Trvaly worker protokolu ithaca-job-events/1: potvrzuje prikazy, vydava stavy, umi se zaseknout, spadnout a navazat. | – | – | `emit()`, `read_commands()`, `save_checkpoint()`, `main()` |
+| `tests/process/test_executable_path.cpp` | Test currentExecutablePath a resolveSiblingExecutable: cesta od OS, chybne jmeno, chybejici soubor, odkaz, pravo spusteni. | process, core | – | `SiblingFile`, `SiblingFile()`, `path()`, `with_nul()`, `link()`, `file()` |
 | `tests/process/test_json_lines.cpp` | Test kodeku JSON Lines: rozbor vsech udalosti protokolu, radky mimo protokol, prikazy pro worker. | process | – | – |
 | `tests/process/test_process.cpp` | Test podprocesu se skutecnym skriptem v Pythonu: radky, stdin, kody, pad, limit casu, zruseni stromu, soubeh. | process, core | – | `elapsedMs()`, `dir()`, `big()`, `Bytes` |
 | `tests/process/test_process_job.cpp` | Test jednorazove ulohy nad podprocesem: prubeh, chyba, pad, zaseknuti, zruseni, strop vlaken pro Python, navazani. | process, tasks, core, hooks | – | `Outcome`, `countFiles()`, `dir()`, `jobs()` |

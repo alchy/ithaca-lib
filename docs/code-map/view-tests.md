@@ -7,6 +7,8 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_view_tests["view-tests"]
         n_tests_view_example_view_cpp["<b>example_view.cpp</b><br/>drawMasterPage()"]:::c96
+        n_tests_view_make_qr_decode_fixtures_py["<b>make_qr_decode_fixtures.py</b><br/>add()<br/>cpp_string()"]:::c96
+        n_tests_view_qr_decode_fixtures_h["<b>qr_decode_fixtures.h</b><br/>Case"]:::c96
         n_tests_view_sample_page_h["<b>sample_page.h</b><br/>SampleState<br/>SampleHooks<br/>state()<br/>params()<br/>listJobs()<br/>cancelJob()<br/>dismissJob()<br/>SamplePage<br/>… +6"]:::c96
         n_tests_view_test_canvas_cpp["<b>test_canvas.cpp</b><br/>legacyModuleView()<br/>background()<br/>points()"]:::c96
         n_tests_view_test_grid_cpp["<b>test_grid.cpp</b><br/>a()<br/>b()"]:::c96
@@ -14,7 +16,11 @@ flowchart LR
         n_tests_view_test_music_widgets_cpp["<b>test_music_widgets.cpp</b><br/>pressAt()<br/>canvas()"]:::c96
         n_tests_view_test_public_headers_cpp["<b>test_public_headers.cpp</b><br/>includeLines()<br/>in()<br/>lower()"]:::c96
         n_tests_view_test_qr_and_widgets_cpp["<b>test_qr_and_widgets.cpp</b><br/>checkFinderAt()<br/>readFormatCopies()<br/>fn()<br/>extracted()<br/>payload_v7()<br/>payload_666()<br/>payload_800()<br/>payload_858()<br/>… +1"]:::c96
+        n_tests_view_test_qr_decode_cpp["<b>test_qr_decode.cpp</b><br/>modulesOf()<br/>modules()<br/>renderRgba()<br/>rgba()<br/>buffer()<br/>blank()<br/>rng()<br/>noise()<br/>… +2"]:::c96
         n_tests_view_test_sample_page_cpp["<b>test_sample_page.cpp</b><br/>FakeSampleHooks<br/>drawFrame()<br/>transcriptHas()<br/>sampleJobs()<br/>page()"]:::c96
+    end
+    subgraph n_sg_core["core"]
+        n_include_ithaca_core_result_h["result.h"]:::c49
     end
     subgraph n_sg_examples["examples"]
         n_examples_hello_gui_main_cpp["main.cpp"]:::c55
@@ -43,6 +49,7 @@ flowchart LR
         n_include_ithaca_view_keyboard_h["keyboard.h"]:::c95
         n_include_ithaca_view_level_meter_h["level_meter.h"]:::c95
         n_include_ithaca_view_qr_code_h["qr_code.h"]:::c95
+        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c95
         n_include_ithaca_view_spacing_h["spacing.h"]:::c95
         n_include_ithaca_view_style_h["style.h"]:::c95
         n_include_ithaca_view_ui_h["ui.h"]:::c95
@@ -82,6 +89,10 @@ flowchart LR
     n_tests_view_test_qr_and_widgets_cpp --> n_include_ithaca_testkit_recording_ui_h
     n_tests_view_test_qr_and_widgets_cpp --> n_include_ithaca_view_qr_code_h
     n_tests_view_test_qr_and_widgets_cpp --> n_include_ithaca_view_widgets_ext_h
+    n_tests_view_test_qr_decode_cpp --> n_include_ithaca_core_result_h
+    n_tests_view_test_qr_decode_cpp --> n_include_ithaca_view_qr_code_h
+    n_tests_view_test_qr_decode_cpp --> n_include_ithaca_view_qr_decode_h
+    n_tests_view_test_qr_decode_cpp --> n_tests_view_qr_decode_fixtures_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_hooks_params_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_testkit_fake_hooks_h
@@ -199,6 +210,8 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/view/example_view.cpp` | Prekladany priklad ze stranky docs/api/view.md (kod mezi znackami je v dokumentaci). | view, hooks, testkit | – | `drawMasterPage()` |
+| `tests/view/make_qr_decode_fixtures.py` | Generator nezavislych QR matic pro test_qr_decode.cpp (knihovna segno, ne vlastni koder ithaca). | – | – | `add()`, `cpp_string()` |
+| `tests/view/qr_decode_fixtures.h` | Nezavisle QR matice (segno 1.6.6) pro test_qr_decode.cpp; generuje make_qr_decode_fixtures.py. | – | – | `Case` |
 | `tests/view/sample_page.h` | Ukazkova stranka napsana jen proti view::Ui a hooks: panel parametru, platno s grafem, seznam uloh. | view, hooks | gui | `SampleState`, `SampleHooks`, `state()`, `params()`, `listJobs()`, `cancelJob()`, `dismissJob()`, `SamplePage`, `draw()`, `drawStatusBar()`, `drawParams()`, `drawGraph()`, `drawJobs()`, `drawStatus()` |
 | `tests/view/test_canvas.cpp` | Test kontraktu platna: pohled modulu v puvodnim zapisu legacy, nove tvary, davkove kresleni, barvy z dat, ukazatel. | view, testkit | – | `legacyModuleView()`, `background()`, `points()` |
 | `tests/view/test_grid.cpp` | Test mrizky GUI (view/grid.h): stopy, bunky, ukrajovani pasu, zalamovani a pojmenovane oblasti. | view | – | `a()`, `b()` |
@@ -206,4 +219,5 @@ flowchart LR
 | `tests/view/test_music_widgets.cpp` | Test klaviatury a mericu hladiny bez okna: geometrie klaves, stisk / tah / pusteni jako noty se silou, Ui::keyboard pres RecordingUi; pad, drzeni spicky a prebuzeni mericu, Ui::levelMeter. | view, testkit | gui | `pressAt()`, `canvas()` |
 | `tests/view/test_public_headers.cpp` | Test verejnych hlavicek view, hooks, testkit, render, gui a view3d: zadne vlozeni ImGui, SDL, OpenGL ani jineho ciziho kodu. | – | – | `includeLines()`, `in()`, `lower()` |
 | `tests/view/test_qr_and_widgets.cpp` | Unit testy ISO/IEC 18004 QR koderu (findery, timing, format/version BCH, Reed-Solomon syndromy, limity az ~800 B), vykresleni QR, DiagnosticBanner a StepHeader. | testkit, view | – | `checkFinderAt()`, `readFormatCopies()`, `fn()`, `extracted()`, `payload_v7()`, `payload_666()`, `payload_800()`, `payload_858()`, `payload_859()` |
+| `tests/view/test_qr_decode.cpp` | Test dekoderu QR: nezavisle matice (vsechny ECC, rezimy, masky, verze 1..20), oprava chyb, cizi a poskozeny vstup, snimek kamery. | view, core | – | `modulesOf()`, `modules()`, `renderRgba()`, `rgba()`, `buffer()`, `blank()`, `rng()`, `noise()`, `board()`, `padded()` |
 | `tests/view/test_sample_page.cpp` | Headless test ukazkove stranky: golden prepis, klik posle prikaz, zamek zamkne jen panel parametru. | view, hooks, testkit | – | `FakeSampleHooks`, `drawFrame()`, `transcriptHas()`, `sampleJobs()`, `page()` |

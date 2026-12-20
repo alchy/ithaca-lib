@@ -10,6 +10,7 @@
 #include <ithaca/io/image.h>
 #include <ithaca/io/native_vfs.h>
 #include <ithaca/view/qr_code.h>
+#include <ithaca/view/qr_decode.h>
 #include <ithaca/view/widgets_ext.h>
 
 #include <algorithm>
@@ -968,6 +969,36 @@ int32_t ithaca_gui_encode_qr(const char* payload,
 
     *out_size = static_cast<int32_t>(qr.value().size);
     return fillBuffer(qr.value().modules.data(), qr.value().modules.size(), out_modules);
+}
+
+int32_t ithaca_gui_decode_qr_modules(const uint8_t* modules, size_t modules_len, int32_t size, ithaca_gui_buffer* out_text) {
+    if (modules == nullptr || out_text == nullptr) return fail(ITHACA_GUI_INVALID_ARGUMENT, "null pointer in ithaca_gui_decode_qr_modules");
+    out_text->data = nullptr;
+    out_text->size = 0;
+    if (size <= 0 || modules_len != static_cast<size_t>(size) * static_cast<size_t>(size)) {
+        return fail(ITHACA_GUI_INVALID_ARGUMENT, "modules_len does not match size * size");
+    }
+    const Result<std::string> text = view::decodeQrModules(modules, size);
+    if (!text.ok()) return failStatus(text.error());
+    return fillBuffer(text.value().data(), text.value().size(), out_text);
+}
+
+int32_t ithaca_gui_decode_qr_rgba(const uint8_t* rgba, size_t rgba_len, int32_t width, int32_t height, int32_t stride_bytes,
+                                  ithaca_gui_buffer* out_text) {
+    if (rgba == nullptr || out_text == nullptr) return fail(ITHACA_GUI_INVALID_ARGUMENT, "null pointer in ithaca_gui_decode_qr_rgba");
+    out_text->data = nullptr;
+    out_text->size = 0;
+    if (width < 21 || height < 21 || width > view::kQrMaxImageSide || height > view::kQrMaxImageSide || stride_bytes < 0) {
+        return fail(ITHACA_GUI_INVALID_ARGUMENT, "invalid image dimensions");
+    }
+    // Delka bufferu se overi tady: C++ funkce delku nezna a cetla by mimo.
+    const size_t row = static_cast<size_t>(stride_bytes == 0 ? width * 4 : stride_bytes);
+    if (row < static_cast<size_t>(width) * 4u || rgba_len < row * static_cast<size_t>(height - 1) + static_cast<size_t>(width) * 4u) {
+        return fail(ITHACA_GUI_INVALID_ARGUMENT, "rgba buffer is shorter than width, height and stride require");
+    }
+    const Result<std::string> text = view::decodeQrImageRgba(rgba, width, height, stride_bytes);
+    if (!text.ok()) return failStatus(text.error());
+    return fillBuffer(text.value().data(), text.value().size(), out_text);
 }
 
 }  // extern "C"

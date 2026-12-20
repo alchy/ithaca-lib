@@ -308,6 +308,20 @@ ITHACA_GUI_API int32_t ithaca_gui_encode_qr(const char* payload,
                                             int32_t ecc,
                                             int32_t* out_size,
                                             ithaca_gui_buffer* out_modules);
+/* Dekodovani QR (view::decodeQrModules / decodeQrImageRgba). Vysledek = bajty obsahu v out_text
+   (uvolnit ithaca_gui_buffer_free). modules: size*size bajtu (0 = svetly), size = 17 + 4*verze (1..20).
+   rgba: RGBA8, stride_bytes 0 = width*4; rgba_len musi pokryt stride_bytes*(height-1) + width*4.
+   Chyby: INVALID_ARGUMENT, NOT_FOUND (QR v obraze neni), FORMAT, VERIFICATION_FAILED, UNSUPPORTED. */
+ITHACA_GUI_API int32_t ithaca_gui_decode_qr_modules(const uint8_t* modules,
+                                                    size_t modules_len,
+                                                    int32_t size,
+                                                    ithaca_gui_buffer* out_text);
+ITHACA_GUI_API int32_t ithaca_gui_decode_qr_rgba(const uint8_t* rgba,
+                                                 size_t rgba_len,
+                                                 int32_t width,
+                                                 int32_t height,
+                                                 int32_t stride_bytes,
+                                                 ithaca_gui_buffer* out_text);
 
 /* ITHACA-GUI-CDEF-END */
 

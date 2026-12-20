@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui_python_tests["gui-python-tests"]
-        n_python_tests_test_gui_py["<b>test_gui.py</b><br/>GuiAbiSurfaceTests<br/>test_header_declares_each_function_once_and_all_exist_in_library()<br/>test_library_exports_only_ithaca_gui_symbols()<br/>test_auto_discovery_without_env_vars()<br/>QrAndThemesTests<br/>tearDown()<br/>test_encode_qr_short_and_800b_payload()<br/>test_production_themes_and_switching()<br/>… +3"]:::c58
+        n_python_tests_test_gui_py["<b>test_gui.py</b><br/>GuiAbiSurfaceTests<br/>test_header_declares_each_function_once_and_all_exist_in_library()<br/>test_library_exports_only_ithaca_gui_symbols()<br/>test_auto_discovery_without_env_vars()<br/>QrAndThemesTests<br/>tearDown()<br/>test_encode_qr_short_and_800b_payload()<br/>test_decode_qr_matrix_and_rgba_round_trip_and_errors()<br/>… +4"]:::c58
     end
     subgraph n_sg_gui_python["gui-python"]
         n_python_ithaca_gui___init___py["__init__.py"]:::c57
@@ -121,4 +121,4 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `python/tests/test_gui.py` | Overuje Python vazbu ithaca.gui v bezokennim rezimu (headless=True): motivy, klikani, vstup textu, QR kod, diagnosticky banner, citlivou schranku a cistotu C ABI. | gui-python | – | `GuiAbiSurfaceTests`, `test_header_declares_each_function_once_and_all_exist_in_library()`, `test_library_exports_only_ithaca_gui_symbols()`, `test_auto_discovery_without_env_vars()`, `QrAndThemesTests`, `tearDown()`, `test_encode_qr_short_and_800b_payload()`, `test_production_themes_and_switching()`, `HeadlessAppHostTests`, `test_headless_window_widgets_click_input_qr_and_banners()`, `test_python_exception_inside_draw_is_propagated()` |
+| `python/tests/test_gui.py` | Overuje Python vazbu ithaca.gui v bezokennim rezimu (headless=True): motivy, klikani, vstup textu, QR kod, diagnosticky banner, citlivou schranku a cistotu C ABI. | gui-python | – | `GuiAbiSurfaceTests`, `test_header_declares_each_function_once_and_all_exist_in_library()`, `test_library_exports_only_ithaca_gui_symbols()`, `test_auto_discovery_without_env_vars()`, `QrAndThemesTests`, `tearDown()`, `test_encode_qr_short_and_800b_payload()`, `test_decode_qr_matrix_and_rgba_round_trip_and_errors()`, `test_production_themes_and_switching()`, `HeadlessAppHostTests`, `test_headless_window_widgets_click_input_qr_and_banners()`, `test_python_exception_inside_draw_is_propagated()` |
