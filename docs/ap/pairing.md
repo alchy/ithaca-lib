@@ -90,7 +90,7 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
 
 | Kdo | Stav | Smí volat | Čeká na | Jinak |
 |---|---|---|---|---|
-| B | po `device_add_started` | `confirmDeviceAdd(totp)`, `discardDeviceAdd()` | `pairing_code_ready` | `operation_failed` `bad_code` → zeptat se na TOTP znovu; `throttled` → `retry_after` s |
+| B | po `device_add_started` | `confirmDeviceAdd(totp)`, `discardDeviceAdd()` | `pairing_code_ready` | `operation_failed` `bad_code` → zeptat se na TOTP znovu; `throttled` / `unavailable` → `retry_after` s; `peer_offline` → žádný vhodný počítač online, zkusit `confirmDeviceAdd` znovu později (nový TOTP) |
 | B (v2) | po `pairing_code_ready` s `pairing_qr` | `discardDeviceAdd()` | `pairing_sas_ready` | `confirmPairingCode()` = `InvalidArgument` |
 | B (v1) | po `pairing_code_ready` bez `pairing_qr` | `confirmPairingCode()`, `discardDeviceAdd()` | `device_add_completed` | – |
 | B (v2) | po `pairing_sas_ready` | `confirmPairingCode()`, `discardDeviceAdd()` | `device_add_completed` | – |
@@ -110,7 +110,7 @@ Platnost žádosti: **5 minut** od `device_add_request` (`expires_at` v `device_
 |---|---|---|---|
 | v2 | v1 | libovolné | vyjedná se verze 1: B ukáže `pairing_code` (bez QR), párování verze 1 |
 | v1 | v2 | v2 | žádost bez závazku: A vidí `commitment == false`, porovná `pairing_code` |
-| v2 | v2 | jen v1 | relay žádost se závazkem zařízení verze 1 **nepošle**; je-li online jen schvalující zařízení verze 1, odpoví relay na `device_add_confirm` chybou **`peer_offline`** (B ji dostane hned jako `operation_failed`, `error == "peer_offline"`). UI B: „Žádný počítač, který umí párování QR, není online – aktualizujte schvalující aplikaci.“ |
+| v2 | v2 | jen v1 | relay žádost se závazkem zařízení verze 1 **nepošle**; je-li online jen schvalující zařízení verze 1, odpoví relay na `device_add_confirm` chybou **`peer_offline`** (B ji dostane hned jako `operation_failed`, `error == "peer_offline"`). UI B: „Žádný počítač, který umí párování QR, není online – aktualizujte schvalující aplikaci.“ Žádost zůstává (do 5 min): až je počítač verze 2 online, B zavolá znovu `confirmDeviceAdd` s novým TOTP; jinak `discardDeviceAdd()`. Totéž platí pro `peer_offline` u verze 1 (žádný počítač účtu online). |
 
 Pravidlo nasazení: verzi 2 zapínejte na nových zařízeních až poté, co ji umí schvalující počítače
 účtu (nejdřív aktualizovat počítače). Vědomě **není** přechod zpět na verzi 1 u téže žádosti –

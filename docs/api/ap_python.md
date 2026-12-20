@@ -198,20 +198,26 @@ ukáže **QR** (`event.pairing_qr` v `pairing_code_ready`), schvalující počí
 [`../ap/pairing.md`](../ap/pairing.md), kap. 5.1.
 
 ```python
-# schvalující počítač
+# schvalující počítač; naskenovany_text = text z kamery, nebo None
+overene = set()                                         # pairing_id s ověřeným QR
 for event in pocitac.wait_events(timeout_ms=1000):
     if event.event == "device_add_requested" and event.commitment:
-        try:
-            pocitac.verify_pairing_qr(event.pairing_id, naskenovany_text.strip())
-        except ap.VerificationFailedError:                  # podvrh: klíče nesedí
-            pocitac.reject_device_add(event.pairing_id)
-            continue
-        except (ap.InvalidArgumentError, ap.FormatError):   # QR jiné žádosti / nečitelný: skenovat znovu
-            continue
+        if naskenovany_text is not None:                    # None = bez kamery, porovná se SAS
+            try:
+                pocitac.verify_pairing_qr(event.pairing_id, naskenovany_text.strip())
+                overene.add(event.pairing_id)       # QR sedí
+            except ap.VerificationFailedError:              # podvrh: klíče nesedí
+                pocitac.reject_device_add(event.pairing_id)
+                continue
+            except (ap.InvalidArgumentError, ap.FormatError):   # QR jiné žádosti / nečitelný: skenovat znovu
+                continue
+            except ap.ApError as err:                       # "Unsupported" (jiná verze QR), "Io" (bez spojení)
+                print("QR nejde ověřit:", err.name)
+                continue
         pocitac.claim_device_add(event.pairing_id)
     elif event.event == "pairing_sas_ready" and event.approver:
         # QR ověřené -> schválit; bez kamery uživatel nejdřív porovná 6 číslic s novým zařízením
-        if qr_overeno or input(f"Kód {event.pairing_sas} souhlasí? [a/n] ") == "a":
+        if event.pairing_id in overene or input(f"Kód {event.pairing_sas} souhlasí? [a/n] ") == "a":
             pocitac.approve_device_add(event.pairing_id)
         else:
             pocitac.reject_device_add(event.pairing_id)
