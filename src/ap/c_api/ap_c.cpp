@@ -780,6 +780,127 @@ int32_t ap_fingerprint_text(const uint8_t* fingerprint, size_t size, const char*
     });
 }
 
+int32_t ap_pairing_commit(const uint8_t* signing_key, size_t signing_key_size, const uint8_t* key_agreement_key,
+                          size_t key_agreement_key_size, const uint8_t* nonce_b, size_t nonce_b_size, ap_buffer* out_commit) {
+    reset(out_commit);
+    return guarded([&]() -> Status {
+        const auto signing = fixedArray<65>(signing_key, signing_key_size, "signing_key");
+        if (!signing.ok()) return signing.error();
+        const auto agreement = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+        if (!agreement.ok()) return agreement.error();
+        const auto nonce = fixedArray<32>(nonce_b, nonce_b_size, "nonce_b");
+        if (!nonce.ok()) return nonce.error();
+        const Result<secure::PairingCommit> commit = secure::pairingCommit(signing.value(), agreement.value(), nonce.value());
+        if (!commit.ok()) return commit.error();
+        return give(out_commit, crypto::ByteView(commit.value()));
+    });
+}
+
+int32_t ap_pairing_verify_commit(const uint8_t* commit, size_t commit_size, const uint8_t* signing_key, size_t signing_key_size,
+                                 const uint8_t* key_agreement_key, size_t key_agreement_key_size, const uint8_t* nonce_b,
+                                 size_t nonce_b_size) {
+    return guarded([&]() -> Status {
+        const auto expected = fixedArray<32>(commit, commit_size, "commit");
+        if (!expected.ok()) return expected.error();
+        const auto signing = fixedArray<65>(signing_key, signing_key_size, "signing_key");
+        if (!signing.ok()) return signing.error();
+        const auto agreement = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+        if (!agreement.ok()) return agreement.error();
+        const auto nonce = fixedArray<32>(nonce_b, nonce_b_size, "nonce_b");
+        if (!nonce.ok()) return nonce.error();
+        return secure::verifyPairingCommit(expected.value(), signing.value(), agreement.value(), nonce.value());
+    });
+}
+
+}  // extern "C" (pomocne funkce nize nesmi mit C vazbu)
+
+namespace {
+
+// Spolecne vstupy ap_pairing_sas / qr_*: JSON s hex poli; `with_nonces` = sas, jinak QR (commit).
+struct PairingParams {
+    secure::PairingId     pairing_id{};
+    crypto::P256PublicKey signing_key{};
+    crypto::P256PublicKey key_agreement_key{};
+    crypto::P256PublicKey user_public_key{};
+    secure::PairingNonce  nonce_a{};
+    secure::PairingNonce  nonce_b{};
+    secure::PairingCommit commit{};
+};
+
+Result<PairingParams> pairingParams(const uint8_t* params_json, size_t params_size, bool with_nonces) {
+    const Result<crypto::ByteView> bytes = c_api::viewOf(params_json, params_size);
+    if (!bytes.ok()) return bytes.error();
+    const Result<c_api::Json> parsed = c_api::parseObject(bytes.value(), "params");
+    if (!parsed.ok()) return parsed.error();
+    c_api::ObjectReader reader(parsed.value(), "params");
+    PairingParams params;
+    params.pairing_id = reader.fixed<16>("pairing_id");
+    params.signing_key = reader.fixed<65>("signing_key");
+    params.key_agreement_key = reader.fixed<65>("key_agreement_key");
+    params.user_public_key = reader.fixed<65>("user_public_key");
+    if (with_nonces) {
+        params.nonce_a = reader.fixed<32>("nonce_a");
+        params.nonce_b = reader.fixed<32>("nonce_b");
+    } else {
+        params.commit = reader.fixed<32>("commit");
+    }
+    const Status status = reader.finish();
+    if (!status.ok()) return status;
+    return params;
+}
+
+}  // namespace
+
+extern "C" {
+
+int32_t ap_pairing_sas(const uint8_t* params_json, size_t params_size, ap_buffer* out_text) {
+    reset(out_text);
+    return guarded([&]() -> Status {
+        const Result<PairingParams> params = pairingParams(params_json, params_size, true);
+        if (!params.ok()) return params.error();
+        const PairingParams& p = params.value();
+        const Result<std::string> sas =
+            secure::pairingSas(p.pairing_id, p.signing_key, p.key_agreement_key, p.user_public_key, p.nonce_a, p.nonce_b);
+        if (!sas.ok()) return sas.error();
+        return give(out_text, std::string_view(sas.value()));
+    });
+}
+
+int32_t ap_pairing_qr_text(const uint8_t* params_json, size_t params_size, ap_buffer* out_text) {
+    reset(out_text);
+    return guarded([&]() -> Status {
+        const Result<PairingParams> params = pairingParams(params_json, params_size, false);
+        if (!params.ok()) return params.error();
+        const PairingParams& p = params.value();
+        const Result<std::string> qr =
+            secure::pairingQrText(p.pairing_id, p.signing_key, p.key_agreement_key, p.user_public_key, p.commit);
+        if (!qr.ok()) return qr.error();
+        return give(out_text, std::string_view(qr.value()));
+    });
+}
+
+int32_t ap_pairing_qr_parse(const char* qr_text, ap_buffer* out_json) {
+    reset(out_json);
+    return guarded([&]() -> Status {
+        if (qr_text == nullptr) return invalid("qr_text is NULL");
+        const Result<secure::PairingQr> qr = secure::parsePairingQr(qr_text);
+        if (!qr.ok()) return qr.error();
+        return c_api::giveJson(out_json, c_api::Json{{"version", qr.value().version},
+                                                     {"pairing_id", c_api::hexOf(qr.value().pairing_id)},
+                                                     {"tag", c_api::hexOf(qr.value().tag)}});
+    });
+}
+
+int32_t ap_pairing_qr_verify(const char* qr_text, const uint8_t* params_json, size_t params_size) {
+    return guarded([&]() -> Status {
+        if (qr_text == nullptr) return invalid("qr_text is NULL");
+        const Result<PairingParams> params = pairingParams(params_json, params_size, false);
+        if (!params.ok()) return params.error();
+        const PairingParams& p = params.value();
+        return secure::verifyPairingQr(qr_text, p.pairing_id, p.signing_key, p.key_agreement_key, p.user_public_key, p.commit);
+    });
+}
+
 int32_t ap_pairing_code(const uint8_t* signing_key, size_t signing_key_size, const uint8_t* user_public_key,
                            size_t user_public_key_size, ap_buffer* out_code) {
     reset(out_code);
@@ -1124,6 +1245,60 @@ int32_t ap_client_connect(ap_client* client, const uint8_t* target_device_id, si
         const auto target = fixedArray<32>(target_device_id, size, "target_device_id");
         if (!target.ok()) return target.error();
         return automaton.connect(target.value(), application, now_ms);
+    });
+}
+
+int32_t ap_client_claim_device_add(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const auto id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return automaton.claimDeviceAdd(id.value(), now_ms);
+    });
+}
+
+int32_t ap_client_verify_pairing_qr(ap_client* client, const uint8_t* pairing_id, size_t size, const char* qr_text,
+                                    uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        if (qr_text == nullptr) return invalid("qr_text is NULL");
+        const auto id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return automaton.verifyPairingQr(id.value(), qr_text, now_ms);
+    });
+}
+
+int32_t ap_client_register_push(ap_client* client, const char* platform, const char* token, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::PushPlatform> parsed = c_api::pushPlatformArg(platform);
+        if (!parsed.ok()) return parsed.error();
+        if (token == nullptr) return invalid("token is NULL");
+        return automaton.registerPush(parsed.value(), token, now_ms);
+    });
+}
+
+int32_t ap_client_unregister_push(ap_client* client, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.unregisterPush(now_ms); });
+}
+
+int32_t ap_client_mailbox_put(ap_client* client, const uint8_t* target_device_id, size_t target_size, const uint8_t* box,
+                              size_t box_size, uint32_t expires_in, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const auto target = fixedArray<32>(target_device_id, target_size, "target_device_id");
+        if (!target.ok()) return target.error();
+        const Result<crypto::ByteView> bytes = c_api::viewOf(box, box_size);
+        if (!bytes.ok()) return bytes.error();
+        return automaton.putMailbox(target.value(), bytes.value(), expires_in, now_ms);
+    });
+}
+
+int32_t ap_client_mailbox_fetch(ap_client* client, uint32_t max_items, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.fetchMailbox(max_items, now_ms); });
+}
+
+int32_t ap_client_mailbox_ack(ap_client* client, const uint8_t* item_ids, size_t size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<std::vector<control::MailboxItemId>> ids = c_api::mailboxItemIds(item_ids, size);
+        if (!ids.ok()) return ids.error();
+        return automaton.ackMailbox(ids.value(), now_ms);
     });
 }
 
