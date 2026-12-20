@@ -238,11 +238,13 @@ neexistují (`404`).
 | `screens` | Markdown katalogu obrazovek GUI (brána `gui-conformance`) |
 | `mockups` | seznam `{section, variant, file, binding}`: HTML mockup GUI pro úsek; `binding: true` = závazná varianta |
 | `rules` | Markdown pravidel a poznatků projektu (záložka Pravidla) |
+| `gui` | `{documents: [{title, path}], applications: [{id, title, section, mockup: "varianta/stránka.html", documents: [{title, path}]}]}` – záložka GUI design |
 
 Relativní cesty se berou od složky souboru `project.json`. Neznámý klíč nebo chybná hodnota
 = server se nespustí a vypíše chybu.
 
-S konfigurací má webGUI globálně jen **Přehled**, **Pravidla**, **Poznámky**, **Cíle a funkce**, **Úseky**, **Slovníček**, **Plachty**,
+S konfigurací má webGUI globálně jen **Přehled**, **Pravidla**, **Poznámky**, **Cíle a funkce**, **GUI design**
+(jen s klíčem `gui`, zvýrazněná), **Úseky**, **Slovníček**, **Plachty**,
 **Dokumentace**, **Struktura repa** a **Knihovna**. Ostatní záložky jsou uvnitř **stránky úseku** (karta úseku
 v Úsecích): Moduly, Kontrakty, Nálezy, Testy, Brány, Invarianty, Deník, Úkoly a otázky, Roadmapa; úsek
 `default_section` navíc Zpětná vazba, Rozhodnutí, Posty, Odkazy, API a Náhledy; úsek s mockupy navíc Mockupy,
@@ -478,6 +480,21 @@ odkaz zpět na přehled v každém obrázku, písmo 14 px. Porušení: cykly, za
 vrstvě podle pořadí `layers`) a drift `@depends` (libscan) nebo návrh vs. kód. Záložka Plachty ukazuje standard
 nahoře a staré plachty jako „Archiv – starý kód“; pod plátnem jsou segmenty, Porušení s odkazy do segmentů a
 prohledávatelná tabulka „závisí na / používají ho“.
+
+### GUI design
+
+| Operace | Cesta | Popis |
+|---|---|---|
+| `GET` | `/api/gui` | `{documents: [{title, path, exists, markdown}], applications: [{id, title, section, mockup, documents}], warnings}`; chybějící dokument má `exists=false` (GUI ukáže „připravuje se“, ne chybu). |
+
+Záložka **GUI design**: přepínač aplikace, souhrn shody GUI per platforma (shoda / odchylka / chybí snímek /
+čeká na revizi) z obrazovek aplikace, vlevo závazný mockup (`mockup`, stejný sandbox jako Mockupy), vpravo
+obrazovky z katalogu `screens` (funkce, moduly, stav per platforma). Klik na obrazovku pošle mockupu zprávu
+`ithaca-mockup-open {view, mode, theme}`; vložený skript kopie klikne na ovládací prvek s přesně tímto textem
+(režim, téma, pohled) a vrátí, co našel – co nenašel, GUI vypíše („přepněte ručně“). Pod tím dokumenty designu
+(sdílené + aplikace) vykreslené bezpečným rendererem Markdownu. Odkazy vedou na archiv variant (Mockupy úseku)
+a stránky úseků Mockupy a Shoda GUI odkazují zpět na záložku. `meta.project` má navíc `gui` (bool) a
+`gui_applications: [{id, section}]`.
 
 ### `screen-reviews` – revize shody GUI s mockupem
 

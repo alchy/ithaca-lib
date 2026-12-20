@@ -60,7 +60,7 @@ function renderTabs() {
   for (const key of state.nav || Object.keys(TABS)) {
     const tab = TABS[key];
     const active = state.nav ? (key === "sections" ? Boolean(state.pageSection) || state.tab === "sections" : !state.pageSection && (key === state.tab || (key === "diagrams" && state.tab === "codemap"))) : key === state.tab;
-    const button = el("button", active ? "active" : "", tab.label);
+    const button = el("button", (active ? "active" : "") + (tab.highlight ? " nav-highlight" : ""), tab.label);
     button.type = "button";
     if (tab.resource && state.counts[tab.resource] !== undefined) {
       button.append(el("span", "count", state.counts[tab.resource]));
@@ -525,6 +525,7 @@ async function refresh() {
     else if (state.tab === "features") await renderFeatures();
     else if (state.tab === "rules") await renderRules();
     else if (state.tab === "notes") await renderNotes();
+    else if (state.tab === "gui") await renderGui();
     else if (state.tab === "mockups") await renderMockups();
     else if (state.tab === "screens") await renderScreens();
     else if (state.tab === "modules") await renderModules();
@@ -577,7 +578,7 @@ async function redrawPreserving() {
 // Automaticke obnoveni po 5 s: jen pri zmene dat a jen kdyz uzivatel nepise.
 // Dokumenty a platna (mapa kodu, plachty, mockupy) se neobnovuji: prekresleni by zahodilo zoom a posun.
 const STILL_TABS = ["docs", "codemap", "documents", "diagrams", "modules", "repository", "library", "glossary", "features",
-  "mockups", "screens", "rules"];
+  "mockups", "screens", "rules", "gui"];
 let polling = false;
 setInterval(async () => {
   if (polling || STILL_TABS.includes(state.tab) || !state.meta) return;

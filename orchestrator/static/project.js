@@ -43,10 +43,11 @@ const PROJECT_TABS = {
   screens: { label: "Shoda GUI" },
   rules: { label: "Pravidla" },
   notes: { label: "Poznámky" },
+  gui: { label: "GUI design", highlight: true },
 };
 
 // Globalni navigace projektu; ostatni zalozky jsou uvnitr stranky useku.
-const GLOBAL_NAV = ["overview", "rules", "notes", "features", "sections", "glossary", "diagrams", "documents", "repository", "library"];
+const GLOBAL_NAV = ["overview", "rules", "notes", "features", "gui", "sections", "glossary", "diagrams", "documents", "repository", "library"];
 const SECTION_PAGE_TABS = ["modules", "contracts", "findings", "test-results", "gates", "checks", "journal", "backlog", "streams"];
 // Usek koordinatora (default_section) ma navic rozhodovani a komunikaci s uzivatelem.
 const MAIN_PAGE_TABS = ["streams", "backlog", "feedback", "decisions", "contracts", "findings", "test-results", "gates",
@@ -67,7 +68,8 @@ function applyProject(meta) {
   Object.assign(LABELS, PROJECT_LABELS);
   TABS.streams.label = "Roadmapa";
   TABS.backlog.label = "Úkoly a otázky";
-  state.nav = GLOBAL_NAV;
+  // Zalozka GUI design jen kdyz je v project.json klic gui.
+  state.nav = meta.project.gui ? GLOBAL_NAV : GLOBAL_NAV.filter((key) => key !== "gui");
   TABS.streams.add = TABS.streams.add.concat(["progress"]);
   // Projektove zalozky pred "Mapa kodu" a "Dokumentace API".
   const tail = { codemap: TABS.codemap, docs: TABS.docs };
@@ -1078,6 +1080,14 @@ function mockupFrame(variant, page) {
 window.addEventListener("message", (event) => {
   if (!mockupState.frame || event.source !== mockupState.frame.contentWindow || !event.data) return;
   const payload = event.data.payload || {};
+  if (event.data.type === "ithaca-mockup-opened") {
+    const status = $("gui-open-status");
+    const found = payload.found || {};
+    const missing = ["view", "mode", "theme"].filter((key) => found[key] === false);
+    if (status) status.textContent = missing.length ? "V mockupu se nenašel ovládací prvek pro: " + missing.join(", ") + " – přepněte ručně."
+      : "Pohled otevřen: " + [payload.meta && payload.meta.view, payload.meta && payload.meta.mode, payload.meta && payload.meta.theme].filter(Boolean).join(" · ");
+    return;
+  }
   if (event.data.type === "ithaca-mockup-meta" || event.data.type === "ithaca-mockup-feedback") {
     mockupState.meta = payload;
     const form = $("mockup-feedback");
@@ -1130,6 +1140,20 @@ function mockupFeedbackForm(section, variant) {
   return form;
 }
 
+// Odkaz ze stranky useku na globalni zalozku GUI design.
+function guiLink() {
+  const link = el("a", "gui-link", "GUI design aplikace (dokumenty, závazný mockup, obrazovky) →");
+  link.href = "#";
+  link.hidden = !state.meta.project.gui;
+  link.onclick = (event) => {
+    event.preventDefault();
+    const known = (state.meta.project.gui_applications || []).find((a) => a.section === state.pageSection);
+    if (known) guiState.app = known.id;
+    openGlobal("gui");
+  };
+  return link;
+}
+
 async function renderMockups() {
   const content = $("content");
   content.replaceChildren();
@@ -1159,6 +1183,7 @@ async function renderMockups() {
     return;
   }
   if (!current.binding) content.append(el("div", "attention", "Archivní varianta – nezávazná. Závazná specifikace GUI je označena „závazná“."));
+  content.append(guiLink());
   mockupState.frame = mockupFrame(current.variant, current.page);
   content.append(mockupState.frame, mockupFeedbackForm(state.pageSection, current.variant));
 }
@@ -1222,6 +1247,7 @@ async function renderScreens() {
   const [data, mockupData] = await Promise.all([api("GET", "screens"), api("GET", "mockups")]);
   const binding = new Set(mockupData.mockups.filter((m) => m.binding && m.copied).map((m) => m.variant + "/" + m.page));
   for (const warning of data.warnings) content.append(el("div", "source", "⚠ " + warning));
+  content.append(guiLink());
   const items = data.screens.filter((s) => !state.pageSection || s.section === state.pageSection);
   if (!items.length) { content.append(el("div", "empty", "Žádné obrazovky v katalogu (screens v project.json).")); return; }
   const platforms = [...new Set(items.flatMap((s) => s.platforms))];
@@ -1511,6 +1537,121 @@ async function renderNotes() {
   const cards = items.map(noteCard);
   if (!cards.length) cards.push(el("div", "empty", "Žádné poznámky."));
   list.replaceChildren(...cards);
+}
+
+// --- Zalozka GUI design: dokumenty designu, zavazny mockup, obrazovky a shoda GUI ---
+
+const guiState = { app: "", screen: "" };
+
+function guiDocument(document_) {
+  const block = el("details", "related");
+  block.open = document_.exists;
+  block.append(el("summary", "", document_.title + (document_.exists ? "" : " – připravuje se")));
+  if (!document_.exists) {
+    block.append(el("div", "empty", "Dokument se připravuje (" + document_.path + ")."));
+    return block;
+  }
+  const article = el("article", "doc-article");
+  renderMarkdown(document_.markdown, article, null);
+  block.append(el("div", "md-source", document_.path), article);
+  return block;
+}
+
+function guiConformance(screens) {
+  const totals = {};
+  for (const screen of screens) {
+    for (const [platform, cell] of Object.entries(screen.cells)) {
+      const bucket = totals[platform] || (totals[platform] = { match: 0, deviation: 0, missing: 0, pending: 0, stale: 0 });
+      bucket[cell.state] = (bucket[cell.state] || 0) + 1;
+    }
+  }
+  const line = el("div", "goal-line", "Shoda GUI: ");
+  const parts = Object.entries(totals).map(([platform, b]) =>
+    platform + " – shoda " + b.match + ", odchylka " + b.deviation + ", chybí snímek " + b.missing + ", čeká na revizi " + (b.pending + b.stale));
+  line.append(parts.length ? parts.join(" · ") : "žádné obrazovky v katalogu");
+  return line;
+}
+
+async function renderGui() {
+  const content = $("content");
+  content.replaceChildren();
+  const [data, screenData, mockupData] = await Promise.all([api("GET", "gui"), api("GET", "screens"), api("GET", "mockups")]);
+  for (const warning of data.warnings) content.append(el("div", "source", "⚠ " + warning));
+  if (!data.applications.length) { content.append(el("div", "empty", "Žádná aplikace v gui.applications (project.json).")); return; }
+  if (!data.applications.some((a) => a.id === guiState.app)) guiState.app = data.applications[0].id;
+  const app = data.applications.find((a) => a.id === guiState.app);
+  const bar = el("div", "codemap-bar");
+  for (const item of data.applications) {
+    const button = el("button", item.id === app.id ? "primary" : "", item.title);
+    button.type = "button";
+    button.onclick = () => { guiState.app = item.id; guiState.screen = ""; renderGui(); };
+    bar.append(button);
+  }
+  const archive = el("a", "", "Archiv variant (nezávazné) →");
+  archive.href = "#";
+  archive.onclick = (event) => { event.preventDefault(); openSection(app.section, "mockups"); };
+  const page = el("a", "", "Úsek " + app.section + " →");
+  page.href = "#";
+  page.onclick = (event) => { event.preventDefault(); openSection(app.section); };
+  bar.append(archive, page);
+  content.append(bar);
+  const screens = screenData.screens.filter((s) => s.section === app.section || s.application === app.id);
+  content.append(guiConformance(screens));
+
+  const layout = el("div", "gui-layout");
+  const left = el("div", "gui-mockup");
+  const copied = mockupData.mockups.find((m) => m.variant + "/" + m.page === app.mockup && m.copied);
+  if (app.mockup && copied) {
+    left.append(el("div", "source", "Závazný mockup " + app.mockup + (copied.binding ? "" : " (POZOR: v mockups není označen jako závazný)")));
+    const [variant, file] = app.mockup.split("/");
+    mockupState.frame = mockupFrame(variant, file);
+    left.append(mockupState.frame);
+  } else {
+    left.append(el("div", "empty", "Mockup " + (app.mockup || "–") + " není zkopírován (run.sh mockups)."));
+  }
+  const right = el("div", "gui-screens");
+  right.append(el("h2", "", "Obrazovky (" + screens.length + ")"));
+  const openStatus = el("div", "hint", "");
+  openStatus.id = "gui-open-status";
+  right.append(openStatus);
+  if (!screens.length) right.append(el("div", "empty", "Katalog obrazovek je prázdný (docs/screens.md)."));
+  for (const screen of screens) {
+    const card = el("article", "card" + (screen.id === guiState.screen ? " selected" : ""));
+    const head = el("div", "head");
+    head.append(el("span", "title", screen.id + " · " + screen.title));
+    for (const [platform, cell] of Object.entries(screen.cells)) head.append(el("span", "tag feature g-" + cell.state, platform + ": " + (SCREEN_STATES[cell.state] || cell.state)));
+    card.append(head);
+    card.append(el("div", "source", "Pohled: " + [screen.view, screen.mode, screen.theme].filter(Boolean).join(" · ") +
+      " · mockup " + screen.mockup));
+    if (screen.features.length) card.append(el("div", "source", "Funkce: " + screen.features.join(", ")));
+    if (screen.modules.length) {
+      const line = el("div", "source", "Moduly: ");
+      screen.modules.forEach((id, index) => {
+        if (index) line.append(", ");
+        const link = el("a", "", id);
+        link.href = "#";
+        link.onclick = (event) => { event.preventDefault(); event.stopPropagation(); openModule(id, app.section); };
+        line.append(link);
+      });
+      card.append(line);
+    }
+    card.onclick = () => {
+      guiState.screen = screen.id;
+      for (const other of right.querySelectorAll(".card")) other.classList.remove("selected");
+      card.classList.add("selected");
+      openStatus.textContent = "Otevírám pohled „" + screen.view + "“ v mockupu…";
+      if (mockupState.frame && screen.mockup === app.mockup) {
+        mockupState.frame.contentWindow.postMessage({ type: "ithaca-mockup-open", payload: { view: screen.view, mode: screen.mode, theme: screen.theme } }, "*");
+      } else {
+        openStatus.textContent = "Obrazovka je v jiném mockupu (" + screen.mockup + "); otevřete ho v archivu variant.";
+      }
+    };
+    right.append(card);
+  }
+  layout.append(left, right);
+  content.append(layout);
+  content.append(el("h2", "", "Dokumenty designu"));
+  for (const document_ of data.documents.concat(app.documents)) content.append(guiDocument(document_));
 }
 
 // --- Zalozka Dokumentace ------------------------------------------------------
