@@ -171,6 +171,39 @@ def build_fingerprints(w):
     }
 
 
+def build_pairing_sas(w):
+    nonce_a = seed("pairing nonce a")
+    nonce_b = seed("pairing nonce b")
+    b = w.mac
+    commit = fmt.pairing_commit(b.signing_key, b.key_agreement_key, nonce_b)
+    digest = fmt.pairing_sas_digest(w.pairing_id, b.signing_key, b.key_agreement_key, w.user_public_key, nonce_a, nonce_b)
+    tag = fmt.pairing_qr_tag(w.pairing_id, b.signing_key, b.key_agreement_key, w.user_public_key, commit)
+    return {
+        "description": "Parovaci kod se zavazkem (S05 bod 9): zavazek noveho zarizeni, SAS (6 cislic) a text QR. "
+                       "ap-messages.md, kap. 5.1; rozbor hrozeb docs/ap/pairing.md.",
+        "fields": {
+            "commit": "SHA-256(\"ap-pair-commit/1\" || signing_key || key_agreement_key || nonce_b)",
+            "sas_digest": "SHA-256(\"ap-pair-sas/1\" || pairing_id || signing_key || key_agreement_key || "
+                          "user_public_key || nonce_a || nonce_b)",
+            "pairing_sas": "prvnich 8 B sas_digest jako u64 big-endian mod 1 000 000, 6 cislic s nulami",
+            "qr_tag": "SHA-256(\"ap-pair-qr/1\" || pairing_id || signing_key || key_agreement_key || "
+                      "user_public_key || commit)",
+            "qr_text": "\"AP-PAIR:1:\" + hex(pairing_id) + \":\" + hex(qr_tag), hex velkymi pismeny",
+        },
+        "pairing_id": hexa(w.pairing_id),
+        "signing_key": hexa(b.signing_key),
+        "key_agreement_key": hexa(b.key_agreement_key),
+        "user_public_key": hexa(w.user_public_key),
+        "nonce_a": hexa(nonce_a),
+        "nonce_b": hexa(nonce_b),
+        "commit": hexa(commit),
+        "sas_digest": hexa(digest),
+        "pairing_sas": fmt.pairing_sas_from_digest(digest),
+        "qr_tag": hexa(tag),
+        "qr_text": fmt.pairing_qr_text(w.pairing_id, tag),
+    }
+
+
 def build_key_agreement(w):
     def item(device):
         message = fmt.key_agreement_signature_input(device.device_id, device.key_agreement_key)
@@ -926,6 +959,8 @@ def log_samples(w):
         "bytes_to_target": 18250, "bytes_to_caller": 921334, "target_realm": "firma", "clean": True,
         "by_peer": False, "messages_sent": 3, "messages_received": 2, "quarantined": False,
         "address": "direct 192.0.2.7:50028", "detail": "no probe was answered within 4000 ms",
+        "claimed_by_device_id": upper(w.pc.device_id), "item_id": upper(seed("mailbox item")[:16]), "size": 812,
+        "count": 3, "more": False, "pending_items": 3,
     }
 
 
@@ -947,6 +982,8 @@ LOG_ENUM_SAMPLES = {
     ("control_connect_failed", "reason"): "tcp", ("leg_connect_failed", "reason"): "tcp",
     ("e2e_closed", "reason"): "peer", ("direct_path_not_used", "reason"): "no_path",
     ("device_list_refused", "reason"): "older", ("register", "step"): "confirm", ("device_add", "step"): "confirm",
+    ("mailbox_failed", "error_code"): "mailbox_full", ("mailbox_failed", "operation"): "mailbox_put",
+    ("push_wake", "reason"): "mailbox",
 }
 
 
@@ -1034,6 +1071,7 @@ def build_all():
     return {
         "fingerprints.json": build_fingerprints(w),
         "key-agreement-signature.json": build_key_agreement(w),
+        "pairing-sas.json": build_pairing_sas(w),
         "handshake-signatures.json": build_handshake_signatures(w, nk, nn),
         "noise-public.json": build_noise_public(),
         "noise-nk.json": nk,

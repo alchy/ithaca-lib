@@ -12,6 +12,7 @@ flowchart LR
         n_tests_ap_secure_test_fingerprint_cpp["<b>test_fingerprint.cpp</b><br/>fingerprintFor()<br/>serviceKeyFingerprint()<br/>items()"]:::c22
         n_tests_ap_secure_test_frame_cpp["<b>test_frame.cpp</b><br/>cipherWithKey()<br/>FrameCipher()<br/>message()"]:::c22
         n_tests_ap_secure_test_noise_cpp["<b>test_noise.cpp</b><br/>Pair<br/>key()"]:::c22
+        n_tests_ap_secure_test_pairing_cpp["<b>test_pairing.cpp</b><br/>Vector<br/>loadVector()"]:::c22
         n_tests_ap_secure_test_relay_channel_cpp["<b>test_relay_channel.cpp</b><br/>Scenario<br/>open()<br/>ManualClient<br/>large()"]:::c22
         n_tests_ap_secure_test_secret_wrap_cpp["<b>test_secret_wrap.cpp</b><br/>Fixture<br/>randomWith()<br/>keysFor()"]:::c22
     end
@@ -27,6 +28,7 @@ flowchart LR
         n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
         n_include_ithaca_ap_secure_frame_h["frame.h"]:::c21
         n_include_ithaca_ap_secure_noise_h["noise.h"]:::c21
+        n_include_ithaca_ap_secure_pairing_h["pairing.h"]:::c21
         n_include_ithaca_ap_secure_relay_channel_h["relay_channel.h"]:::c21
         n_include_ithaca_ap_secure_secret_wrap_h["secret_wrap.h"]:::c21
         n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
@@ -56,6 +58,7 @@ flowchart LR
     n_tests_ap_secure_test_frame_cpp --> n_include_ithaca_ap_secure_frame_h
     n_tests_ap_secure_test_noise_cpp --> n_include_ithaca_ap_secure_frame_h
     n_tests_ap_secure_test_noise_cpp --> n_include_ithaca_ap_secure_noise_h
+    n_tests_ap_secure_test_pairing_cpp --> n_include_ithaca_ap_secure_pairing_h
     n_tests_ap_secure_test_relay_channel_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_tests_ap_secure_test_relay_channel_cpp --> n_include_ithaca_ap_secure_frame_h
     n_tests_ap_secure_test_relay_channel_cpp --> n_include_ithaca_ap_secure_noise_h
@@ -179,5 +182,6 @@ flowchart LR
 | `tests/ap/secure/test_fingerprint.cpp` | Test otisku, parovaciho kodu, podpisu handshaku a podpisu dohodoveho klice proti zlatym vektorum. | ap_secure, crypto | – | `fingerprintFor()`, `serviceKeyFingerprint()`, `items()` |
 | `tests/ap/secure/test_frame.cpp` | Test ramcu obalu: delkovy prefix, skladani z proudu po kouscich, meze delky otevreneho textu a sifroveho ramce. | ap_secure | – | `cipherWithKey()`, `FrameCipher()`, `message()` |
 | `tests/ap/secure/test_noise.cpp` | Test Noise NN / NK proti verejnym vektorum (cacophony) a proti vektorum ap: zpravy handshaku, hash, klice smeru, rekey. | ap_secure | – | `Pair`, `key()` |
+| `tests/ap/secure/test_pairing.cpp` | Test parovaciho kodu se zavazkem: zavazek, SAS (6 cislic), text QR a jeho overeni proti zlatemu vektoru pairing-sas.json. | ap_secure | – | `Vector`, `loadVector()` |
 | `tests/ap/secure/test_relay_channel.cpp` | Test obalu relay (Noise NK): bajty na drate podle vektoru, uplny handshake v pameti, posloupnost logu a zaporne pripady. | ap_secure, crypto | – | `Scenario`, `open()`, `ManualClient`, `large()` |
 | `tests/ap/secure/test_secret_wrap.cpp` | Test obaleni tajemstvi: zlate bajty obalu, soubor s obalenym uzivatelskym klicem, zaporne vektory a povinna kontrola user_public_key. | ap_secure, crypto | – | `Fixture`, `randomWith()`, `keysFor()` |

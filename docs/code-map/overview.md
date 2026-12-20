@@ -14,7 +14,7 @@ flowchart LR
     n_ap_connection["<b>ap_connection</b><br/>7 souboru"]:::c7
     n_ap_connection_tests["<b>ap_connection-tests</b><br/>4 souboru"]:::c8
     n_ap_control["<b>ap_control</b><br/>11 souboru"]:::c9
-    n_ap_control_tests["<b>ap_control-tests</b><br/>7 souboru"]:::c10
+    n_ap_control_tests["<b>ap_control-tests</b><br/>8 souboru"]:::c10
     n_ap_device["<b>ap_device</b><br/>10 souboru"]:::c11
     n_ap_device_tests["<b>ap_device-tests</b><br/>4 souboru"]:::c12
     n_ap_events["<b>ap_events</b><br/>3 souboru"]:::c13
@@ -25,8 +25,8 @@ flowchart LR
     n_ap_local_web["<b>ap_local_web</b><br/>5 souboru"]:::c18
     n_ap_profile["<b>ap_profile</b><br/>3 souboru"]:::c19
     n_ap_profile_tests["<b>ap_profile-tests</b><br/>1 souboru"]:::c20
-    n_ap_secure["<b>ap_secure</b><br/>22 souboru"]:::c21
-    n_ap_secure_tests["<b>ap_secure-tests</b><br/>8 souboru"]:::c22
+    n_ap_secure["<b>ap_secure</b><br/>24 souboru"]:::c21
+    n_ap_secure_tests["<b>ap_secure-tests</b><br/>9 souboru"]:::c22
     n_ap_transport["<b>ap_transport</b><br/>24 souboru"]:::c23
     n_ap_transport_tests["<b>ap_transport-tests</b><br/>8 souboru"]:::c24
     n_artifact["<b>artifact</b><br/>8 souboru"]:::c25
@@ -139,11 +139,11 @@ flowchart LR
     n_ap_control -->|2| n_ap_codec
     n_ap_control -->|4| n_ap_events
     n_ap_control -->|4| n_ap_identity
-    n_ap_control -->|16| n_ap_secure
+    n_ap_control -->|17| n_ap_secure
     n_ap_control -->|4| n_core
     n_ap_control -->|7| n_crypto
     n_ap_control -->|3| n_log
-    n_ap_control_tests -->|7| n_ap_control
+    n_ap_control_tests -->|8| n_ap_control
     n_ap_control_tests -->|2| n_ap_identity
     n_ap_control_tests -->|9| n_ap_secure
     n_ap_control_tests -->|4| n_crypto
@@ -197,14 +197,14 @@ flowchart LR
     n_ap_profile_tests -->|3| n_ap_secure
     n_ap_profile_tests -->|2| n_crypto
     n_ap_profile_tests -->|4| n_io
-    n_ap_secure -->|2| n_ap_codec
+    n_ap_secure -->|3| n_ap_codec
     n_ap_secure -->|2| n_ap_events
-    n_ap_secure -->|10| n_core
-    n_ap_secure -->|26| n_crypto
+    n_ap_secure -->|11| n_core
+    n_ap_secure -->|27| n_crypto
     n_ap_secure -->|2| n_log
     n_ap_secure_tests -->|1| n_ap_codec
     n_ap_secure_tests -->|1| n_ap_identity
-    n_ap_secure_tests -->|23| n_ap_secure
+    n_ap_secure_tests -->|24| n_ap_secure
     n_ap_secure_tests -->|5| n_crypto
     n_ap_transport -->|13| n_core
     n_ap_transport -->|12| n_crypto
@@ -503,7 +503,7 @@ flowchart LR
 | `ap_connection` | 7 | [ap_connection.md](ap_connection.md) |
 | `ap_connection-tests` | 4 | [ap_connection-tests.md](ap_connection-tests.md) |
 | `ap_control` | 11 | [ap_control.md](ap_control.md) |
-| `ap_control-tests` | 7 | [ap_control-tests.md](ap_control-tests.md) |
+| `ap_control-tests` | 8 | [ap_control-tests.md](ap_control-tests.md) |
 | `ap_device` | 10 | [ap_device.md](ap_device.md) |
 | `ap_device-tests` | 4 | [ap_device-tests.md](ap_device-tests.md) |
 | `ap_events` | 3 | [ap_events.md](ap_events.md) |
@@ -514,8 +514,8 @@ flowchart LR
 | `ap_local_web` | 5 | [ap_local_web.md](ap_local_web.md) |
 | `ap_profile` | 3 | [ap_profile.md](ap_profile.md) |
 | `ap_profile-tests` | 1 | [ap_profile-tests.md](ap_profile-tests.md) |
-| `ap_secure` | 22 | [ap_secure.md](ap_secure.md) |
-| `ap_secure-tests` | 8 | [ap_secure-tests.md](ap_secure-tests.md) |
+| `ap_secure` | 24 | [ap_secure.md](ap_secure.md) |
+| `ap_secure-tests` | 9 | [ap_secure-tests.md](ap_secure-tests.md) |
 | `ap_transport` | 24 | [ap_transport.md](ap_transport.md) |
 | `ap_transport-tests` | 8 | [ap_transport-tests.md](ap_transport-tests.md) |
 | `artifact` | 8 | [artifact.md](artifact.md) |

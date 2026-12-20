@@ -39,7 +39,13 @@
       "not_allowed",
       "invalid",
       "unknown_type",
-      "unavailable"
+      "unavailable",
+      "invite_invalid",
+      "invite_expired",
+      "contact_limit",
+      "mailbox_full",
+      "group_limit",
+      "group_member_limit"
     ],
     "outcome": [
       "ok",
@@ -57,7 +63,13 @@
       "not_allowed",
       "invalid",
       "unknown_type",
-      "unavailable"
+      "unavailable",
+      "invite_invalid",
+      "invite_expired",
+      "contact_limit",
+      "mailbox_full",
+      "group_limit",
+      "group_member_limit"
     ],
     "connect_failure": [
       "dns",
@@ -229,11 +241,36 @@
       "confirm",
       "approve",
       "reject",
-      "expired"
+      "expired",
+      "challenge",
+      "reveal"
     ],
     "write_setting": [
       "slots_total",
       "locked"
+    ],
+    "pairing_qr_outcome": [
+      "match",
+      "mismatch",
+      "other_request",
+      "malformed",
+      "unsupported"
+    ],
+    "push_platform": [
+      "fcm",
+      "apns"
+    ],
+    "push_wake_reason": [
+      "mailbox",
+      "device_add",
+      "incoming_session"
+    ],
+    "mailbox_operation": [
+      "push_register",
+      "push_unregister",
+      "mailbox_put",
+      "mailbox_fetch",
+      "mailbox_ack"
     ]
   },
   "events": [
@@ -2037,6 +2074,437 @@
           "type": "text"
         }
       ]
+    },
+    {
+      "event": "pairing_challenge_sent",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        }
+      ]
+    },
+    {
+      "event": "pairing_challenge_received",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "pairing_sas_ready",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "pairing_commit_mismatch",
+      "level": "ERROR",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        }
+      ]
+    },
+    {
+      "event": "pairing_qr_checked",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:pairing_qr_outcome"
+        }
+      ]
+    },
+    {
+      "event": "device_add_claimed_received",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "claimed_by_device_id",
+          "type": "id32"
+        }
+      ]
+    },
+    {
+      "event": "push_registered",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "platform",
+          "type": "enum:push_platform"
+        }
+      ]
+    },
+    {
+      "event": "push_unregistered",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": []
+    },
+    {
+      "event": "mailbox_put_accepted",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "item_id",
+          "type": "id16"
+        },
+        {
+          "name": "target_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "size",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "mailbox_fetched",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "count",
+          "type": "integer"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "event": "mailbox_acked",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "count",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "mailbox_available_received",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pending_items",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "mailbox_failed",
+      "level": "WARNING",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "operation",
+          "type": "enum:mailbox_operation"
+        },
+        {
+          "name": "error_code",
+          "type": "enum:error_code"
+        },
+        {
+          "name": "retry_after",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "push_register",
+      "level": "INFO",
+      "channel": "ap.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "platform",
+          "type": "enum:push_platform"
+        }
+      ]
+    },
+    {
+      "event": "push_unregister",
+      "level": "INFO",
+      "channel": "ap.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        }
+      ]
+    },
+    {
+      "event": "push_wake",
+      "level": "INFO",
+      "channel": "ap.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "platform",
+          "type": "enum:push_platform"
+        },
+        {
+          "name": "reason",
+          "type": "enum:push_wake_reason"
+        }
+      ]
+    },
+    {
+      "event": "mailbox_put",
+      "level": "INFO",
+      "channel": "ap.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "item_id",
+          "type": "id16"
+        },
+        {
+          "name": "target_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "size",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "mailbox_fetch",
+      "level": "INFO",
+      "channel": "ap.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "count",
+          "type": "integer"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "event": "mailbox_ack",
+      "level": "INFO",
+      "channel": "ap.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "count",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "mailbox_expired",
+      "level": "INFO",
+      "channel": "ap.audit",
+      "fields": [
+        {
+          "name": "realm",
+          "type": "text"
+        },
+        {
+          "name": "node",
+          "type": "text"
+        },
+        {
+          "name": "device_id",
+          "type": "id32"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "client_address",
+          "type": "text"
+        },
+        {
+          "name": "outcome",
+          "type": "enum:outcome"
+        },
+        {
+          "name": "count",
+          "type": "integer"
+        }
+      ]
     }
   ],
   "maximum_message_bytes": 2551,
@@ -2517,6 +2985,120 @@
       "message": "{\"event\":\"write\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"target_realm\":\"firma\",\"setting\":\"slots_total\",\"value\":\"512\"}",
       "timestamp_us": 1797120000082000,
       "relay_line": "{\"time\":1797120000082,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"write\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"target_realm\":\"firma\",\"setting\":\"slots_total\",\"value\":\"512\"}\n"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"pairing_challenge_sent\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"pairing_challenge_received\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"pairing_sas_ready\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "ERROR",
+      "message": "{\"event\":\"pairing_commit_mismatch\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"pairing_qr_checked\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"outcome\":\"match\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"device_add_claimed_received\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"claimed_by_device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"push_registered\",\"platform\":\"fcm\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"push_unregistered\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"mailbox_put_accepted\",\"item_id\":\"20EFB46CCCB746AA2070C927807E47E8\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"size\":812}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"mailbox_fetched\",\"count\":3,\"more\":false}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"mailbox_acked\",\"count\":3}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"mailbox_available_received\",\"pending_items\":3}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"mailbox_failed\",\"operation\":\"mailbox_put\",\"error_code\":\"mailbox_full\",\"retry_after\":0}"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"push_register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"platform\":\"fcm\"}",
+      "timestamp_us": 1797120000096000,
+      "relay_line": "{\"time\":1797120000096,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"push_register\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"platform\":\"fcm\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"push_unregister\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}",
+      "timestamp_us": 1797120000097000,
+      "relay_line": "{\"time\":1797120000097,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"push_unregister\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"push_wake\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"platform\":\"fcm\",\"reason\":\"mailbox\"}",
+      "timestamp_us": 1797120000098000,
+      "relay_line": "{\"time\":1797120000098,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"push_wake\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"platform\":\"fcm\",\"reason\":\"mailbox\"}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"mailbox_put\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"item_id\":\"20EFB46CCCB746AA2070C927807E47E8\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"size\":812}",
+      "timestamp_us": 1797120000099000,
+      "relay_line": "{\"time\":1797120000099,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"mailbox_put\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"item_id\":\"20EFB46CCCB746AA2070C927807E47E8\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"size\":812}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"mailbox_fetch\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"count\":3,\"more\":false}",
+      "timestamp_us": 1797120000100000,
+      "relay_line": "{\"time\":1797120000100,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"mailbox_fetch\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"count\":3,\"more\":false}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"mailbox_ack\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"count\":3}",
+      "timestamp_us": 1797120000101000,
+      "relay_line": "{\"time\":1797120000101,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"mailbox_ack\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"count\":3}\n"
+    },
+    {
+      "channel": "ap.audit",
+      "level": "INFO",
+      "message": "{\"event\":\"mailbox_expired\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"count\":3}",
+      "timestamp_us": 1797120000102000,
+      "relay_line": "{\"time\":1797120000102,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"mailbox_expired\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"count\":3}\n"
     }
   ],
   "encoding_examples": [

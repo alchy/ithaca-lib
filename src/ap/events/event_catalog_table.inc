@@ -1,8 +1,8 @@
 // GENEROVANO nastrojem tools/ap/generate_event_catalog.py z tests/fixtures/ap/log-events.json - NEUPRAVOVAT RUCNE.
 // Vklada ho jen src/ap/events/event.cpp (typy EnumRow, FieldRow a EventRow jsou definovane tam).
 
-constexpr const char* kEnumValues_error_code[] = {"version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable"};
-constexpr const char* kEnumValues_outcome[] = {"ok", "email_failed", "version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable"};
+constexpr const char* kEnumValues_error_code[] = {"version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable", "invite_invalid", "invite_expired", "contact_limit", "mailbox_full", "group_limit", "group_member_limit"};
+constexpr const char* kEnumValues_outcome[] = {"ok", "email_failed", "version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable", "invite_invalid", "invite_expired", "contact_limit", "mailbox_full", "group_limit", "group_member_limit"};
 constexpr const char* kEnumValues_connect_failure[] = {"dns", "tcp", "tls", "certificate", "websocket", "timeout", "proxy"};
 constexpr const char* kEnumValues_close_reason[] = {"local", "peer", "network", "keepalive_timeout", "bye_shutdown", "bye_replaced", "bye_revoked", "bye_invalid", "bye_expired", "decrypt_failed", "protocol_error", "token_invalid", "pair_timeout"};
 constexpr const char* kEnumValues_direct_reason[] = {"off", "not_eligible", "recent_failure", "busy", "helper_refused", "helper_not_opened", "no_answer", "no_address", "no_path", "internal", "cancelled", "not_offered", "relay_first"};
@@ -26,12 +26,16 @@ constexpr const char* kEnumValues_throttle_limit[] = {"compat", "realms", "regis
 constexpr const char* kEnumValues_audit_limit[] = {"", "registration_address", "registration_email", "device_add_address", "totp"};
 constexpr const char* kEnumValues_email_kind[] = {"registration", "account_reset", "device_added"};
 constexpr const char* kEnumValues_audit_register_step[] = {"register", "email_sent", "email_confirmed", "confirm", "account_init", "expired", "cancelled"};
-constexpr const char* kEnumValues_audit_device_add_step[] = {"request", "confirm", "approve", "reject", "expired"};
+constexpr const char* kEnumValues_audit_device_add_step[] = {"request", "confirm", "approve", "reject", "expired", "challenge", "reveal"};
 constexpr const char* kEnumValues_write_setting[] = {"slots_total", "locked"};
+constexpr const char* kEnumValues_pairing_qr_outcome[] = {"match", "mismatch", "other_request", "malformed", "unsupported"};
+constexpr const char* kEnumValues_push_platform[] = {"fcm", "apns"};
+constexpr const char* kEnumValues_push_wake_reason[] = {"mailbox", "device_add", "incoming_session"};
+constexpr const char* kEnumValues_mailbox_operation[] = {"push_register", "push_unregister", "mailbox_put", "mailbox_fetch", "mailbox_ack"};
 
 constexpr EnumRow kEnumRows[] = {
-    {"error_code", kEnumValues_error_code, 14},
-    {"outcome", kEnumValues_outcome, 16},
+    {"error_code", kEnumValues_error_code, 20},
+    {"outcome", kEnumValues_outcome, 22},
     {"connect_failure", kEnumValues_connect_failure, 7},
     {"close_reason", kEnumValues_close_reason, 13},
     {"direct_reason", kEnumValues_direct_reason, 13},
@@ -55,8 +59,12 @@ constexpr EnumRow kEnumRows[] = {
     {"audit_limit", kEnumValues_audit_limit, 5},
     {"email_kind", kEnumValues_email_kind, 3},
     {"audit_register_step", kEnumValues_audit_register_step, 7},
-    {"audit_device_add_step", kEnumValues_audit_device_add_step, 5},
+    {"audit_device_add_step", kEnumValues_audit_device_add_step, 7},
     {"write_setting", kEnumValues_write_setting, 2},
+    {"pairing_qr_outcome", kEnumValues_pairing_qr_outcome, 5},
+    {"push_platform", kEnumValues_push_platform, 2},
+    {"push_wake_reason", kEnumValues_push_wake_reason, 3},
+    {"mailbox_operation", kEnumValues_mailbox_operation, 5},
 };
 
 constexpr FieldRow kEventFields_0[] = {{"relay", FieldType::Text, -1}, {"attempt", FieldType::Integer, -1}};
@@ -142,6 +150,26 @@ constexpr FieldRow kEventFields_79[] = {{"realm", FieldType::Text, -1}, {"node",
 constexpr FieldRow kEventFields_80[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
 constexpr FieldRow kEventFields_81[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
 constexpr FieldRow kEventFields_82[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"target_realm", FieldType::Text, -1}, {"setting", FieldType::Enum, 26}, {"value", FieldType::Text, -1}};
+constexpr FieldRow kEventFields_83[] = {{"pairing_id", FieldType::Id16, -1}, {"new_device_id", FieldType::Id32, -1}};
+constexpr FieldRow kEventFields_84[] = {{"pairing_id", FieldType::Id16, -1}};
+constexpr FieldRow kEventFields_85[] = {{"pairing_id", FieldType::Id16, -1}};
+constexpr FieldRow kEventFields_86[] = {{"pairing_id", FieldType::Id16, -1}, {"new_device_id", FieldType::Id32, -1}};
+constexpr FieldRow kEventFields_87[] = {{"pairing_id", FieldType::Id16, -1}, {"outcome", FieldType::Enum, 27}};
+constexpr FieldRow kEventFields_88[] = {{"pairing_id", FieldType::Id16, -1}, {"claimed_by_device_id", FieldType::Id32, -1}};
+constexpr FieldRow kEventFields_89[] = {{"platform", FieldType::Enum, 28}};
+constexpr FieldRow kEventFields_90[] = {};
+constexpr FieldRow kEventFields_91[] = {{"item_id", FieldType::Id16, -1}, {"target_device_id", FieldType::Id32, -1}, {"size", FieldType::Integer, -1}};
+constexpr FieldRow kEventFields_92[] = {{"count", FieldType::Integer, -1}, {"more", FieldType::Boolean, -1}};
+constexpr FieldRow kEventFields_93[] = {{"count", FieldType::Integer, -1}};
+constexpr FieldRow kEventFields_94[] = {{"pending_items", FieldType::Integer, -1}};
+constexpr FieldRow kEventFields_95[] = {{"operation", FieldType::Enum, 30}, {"error_code", FieldType::Enum, 0}, {"retry_after", FieldType::Integer, -1}};
+constexpr FieldRow kEventFields_96[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"platform", FieldType::Enum, 28}};
+constexpr FieldRow kEventFields_97[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}};
+constexpr FieldRow kEventFields_98[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"platform", FieldType::Enum, 28}, {"reason", FieldType::Enum, 29}};
+constexpr FieldRow kEventFields_99[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"item_id", FieldType::Id16, -1}, {"target_device_id", FieldType::Id32, -1}, {"size", FieldType::Integer, -1}};
+constexpr FieldRow kEventFields_100[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"count", FieldType::Integer, -1}, {"more", FieldType::Boolean, -1}};
+constexpr FieldRow kEventFields_101[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"count", FieldType::Integer, -1}};
+constexpr FieldRow kEventFields_102[] = {{"realm", FieldType::Text, -1}, {"node", FieldType::Text, -1}, {"device_id", FieldType::Id32, -1}, {"user_id", FieldType::Text, -1}, {"client_address", FieldType::Text, -1}, {"outcome", FieldType::Enum, 1}, {"count", FieldType::Integer, -1}};
 
 constexpr EventRow kEventRows[] = {
     {"control_connecting", log::Severity::Info, "ap.transport", kEventFields_0, 2},
@@ -227,4 +255,24 @@ constexpr EventRow kEventRows[] = {
     {"admin_login", log::Severity::Info, "ap.audit", kEventFields_80, 6},
     {"admin_logout", log::Severity::Info, "ap.audit", kEventFields_81, 6},
     {"write", log::Severity::Info, "ap.audit", kEventFields_82, 9},
+    {"pairing_challenge_sent", log::Severity::Info, "ap.service", kEventFields_83, 2},
+    {"pairing_challenge_received", log::Severity::Info, "ap.service", kEventFields_84, 1},
+    {"pairing_sas_ready", log::Severity::Info, "ap.service", kEventFields_85, 1},
+    {"pairing_commit_mismatch", log::Severity::Error, "ap.service", kEventFields_86, 2},
+    {"pairing_qr_checked", log::Severity::Info, "ap.service", kEventFields_87, 2},
+    {"device_add_claimed_received", log::Severity::Info, "ap.service", kEventFields_88, 2},
+    {"push_registered", log::Severity::Info, "ap.service", kEventFields_89, 1},
+    {"push_unregistered", log::Severity::Info, "ap.service", kEventFields_90, 0},
+    {"mailbox_put_accepted", log::Severity::Info, "ap.service", kEventFields_91, 3},
+    {"mailbox_fetched", log::Severity::Info, "ap.service", kEventFields_92, 2},
+    {"mailbox_acked", log::Severity::Info, "ap.service", kEventFields_93, 1},
+    {"mailbox_available_received", log::Severity::Info, "ap.service", kEventFields_94, 1},
+    {"mailbox_failed", log::Severity::Warning, "ap.service", kEventFields_95, 3},
+    {"push_register", log::Severity::Info, "ap.audit", kEventFields_96, 7},
+    {"push_unregister", log::Severity::Info, "ap.audit", kEventFields_97, 6},
+    {"push_wake", log::Severity::Info, "ap.audit", kEventFields_98, 8},
+    {"mailbox_put", log::Severity::Info, "ap.audit", kEventFields_99, 9},
+    {"mailbox_fetch", log::Severity::Info, "ap.audit", kEventFields_100, 8},
+    {"mailbox_ack", log::Severity::Info, "ap.audit", kEventFields_101, 7},
+    {"mailbox_expired", log::Severity::Info, "ap.audit", kEventFields_102, 7},
 };

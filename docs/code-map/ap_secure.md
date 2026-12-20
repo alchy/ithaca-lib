@@ -12,6 +12,7 @@ flowchart LR
         n_include_ithaca_ap_secure_fingerprint_h["<b>fingerprint.h</b><br/>deviceIdOf()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>fingerprintDisplay()<br/>fingerprintHex()<br/>fingerprintShort()"]:::c21
         n_include_ithaca_ap_secure_frame_h["<b>frame.h</b><br/>encodeFrame()<br/>FrameAssembler<br/>append()<br/>next()<br/>clear()<br/>FrameCipher<br/>FrameCipher()<br/>seal()<br/>… +4"]:::c21
         n_include_ithaca_ap_secure_noise_h["<b>noise.h</b><br/>NoiseCipher<br/>NoiseCipher()<br/>encrypt()<br/>decrypt()<br/>rekey()<br/>NoiseTransport<br/>NoiseHandshake<br/>Config<br/>… +10"]:::c21
+        n_include_ithaca_ap_secure_pairing_h["<b>pairing.h</b><br/>pairingSasFromDigest()<br/>pairingSasDisplay()<br/>validPairingSas()<br/>PairingQr<br/>pairingQrTextFromTag()<br/>parsePairingQr()"]:::c21
         n_include_ithaca_ap_secure_random_source_h["<b>random_source.h</b><br/>RandomSource<br/>fill()<br/>systemRandomSource()<br/>QueuedRandomSource<br/>push()"]:::c21
         n_include_ithaca_ap_secure_relay_channel_h["<b>relay_channel.h</b><br/>RelayChannelClient<br/>Config<br/>create()<br/>receive()<br/>sendMessage()<br/>takeOutput()<br/>takeMessages()<br/>checkTimeout()<br/>… +6"]:::c21
         n_include_ithaca_ap_secure_secret_wrap_h["<b>secret_wrap.h</b>"]:::c21
@@ -23,6 +24,7 @@ flowchart LR
         n_src_ap_secure_fingerprint_cpp["<b>fingerprint.cpp</b><br/>fingerprintOf()<br/>input()<br/>crypto::sha256()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>keys()<br/>fingerprintDisplay()<br/>… +1"]:::c21
         n_src_ap_secure_frame_cpp["<b>frame.cpp</b><br/>encodeFrame()<br/>FrameAssembler::append()<br/>FrameAssembler::next()<br/>message()<br/>FrameAssembler::clear()<br/>FrameCipher::afterFrame()<br/>okStatus()<br/>FrameCipher::seal()<br/>… +4"]:::c21
         n_src_ap_secure_noise_cpp["<b>noise.cpp</b><br/>nonceBytes()<br/>HkdfPair<br/>noiseHkdf()<br/>NoiseCipher::encrypt()<br/>NoiseCipher::decrypt()<br/>NoiseCipher::rekey()<br/>okStatus()<br/>NoiseHandshake::create()<br/>… +12"]:::c21
+        n_src_ap_secure_pairing_cpp["<b>pairing.cpp</b><br/>Transcript<br/>add()<br/>upperHexBytes()<br/>Transcript()<br/>okStatus()<br/>pairingSasFromDigest()<br/>out()<br/>validPairingSas()<br/>… +5"]:::c21
         n_src_ap_secure_random_source_cpp["<b>random_source.cpp</b><br/>SystemRandomSource<br/>systemRandomSource()<br/>QueuedRandomSource::fill()<br/>okStatus()"]:::c21
         n_src_ap_secure_relay_channel_cpp["<b>relay_channel.cpp</b><br/>RelayChannelClient::create()<br/>channel()<br/>RelayChannelClient::fail()<br/>makeError()<br/>RelayChannelClient::finishHandshake()<br/>okStatus()<br/>RelayChannelClient::receive()<br/>RelayChannelClient::sendMessage()<br/>… +10"]:::c21
         n_src_ap_secure_secret_wrap_cpp["<b>secret_wrap.cpp</b><br/>validPurpose()<br/>validUserId()<br/>appendPrefixed()<br/>bytesOf()<br/>ByteView()<br/>info()<br/>wrapKey()<br/>crypto::hkdfSha256()<br/>… +4"]:::c21
@@ -84,6 +86,7 @@ flowchart LR
         n_tests_ap_secure_test_fingerprint_cpp["test_fingerprint.cpp"]:::c22
         n_tests_ap_secure_test_frame_cpp["test_frame.cpp"]:::c22
         n_tests_ap_secure_test_noise_cpp["test_noise.cpp"]:::c22
+        n_tests_ap_secure_test_pairing_cpp["test_pairing.cpp"]:::c22
         n_tests_ap_secure_test_relay_channel_cpp["test_relay_channel.cpp"]:::c22
         n_tests_ap_secure_test_secret_wrap_cpp["test_secret_wrap.cpp"]:::c22
     end
@@ -113,6 +116,7 @@ flowchart LR
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_ap_secure_device_channel_h
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_ap_secure_random_source_h
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_ap_secure_types_h
+    n_include_ithaca_ap_control_messages_h --> n_include_ithaca_ap_secure_pairing_h
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_ap_secure_types_h
@@ -144,6 +148,9 @@ flowchart LR
     n_include_ithaca_ap_secure_noise_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_noise_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_ap_secure_noise_h --> n_include_ithaca_crypto_x25519_h
+    n_include_ithaca_ap_secure_pairing_h --> n_include_ithaca_ap_secure_types_h
+    n_include_ithaca_ap_secure_pairing_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_pairing_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_ap_secure_random_source_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_random_source_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_ap_secure_relay_channel_h --> n_include_ithaca_ap_secure_frame_h
@@ -206,6 +213,8 @@ flowchart LR
     n_src_ap_secure_noise_cpp --> n_include_ithaca_ap_secure_noise_h
     n_src_ap_secure_noise_cpp --> n_include_ithaca_crypto_aead_h
     n_src_ap_secure_noise_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_ap_secure_pairing_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_secure_pairing_cpp --> n_include_ithaca_ap_secure_pairing_h
     n_src_ap_secure_random_source_cpp --> n_include_ithaca_ap_secure_random_source_h
     n_src_ap_secure_random_source_cpp --> n_include_ithaca_crypto_random_h
     n_src_ap_secure_relay_channel_cpp --> n_include_ithaca_ap_events_event_h
@@ -253,6 +262,7 @@ flowchart LR
     n_tests_ap_secure_test_frame_cpp --> n_include_ithaca_ap_secure_frame_h
     n_tests_ap_secure_test_noise_cpp --> n_include_ithaca_ap_secure_frame_h
     n_tests_ap_secure_test_noise_cpp --> n_include_ithaca_ap_secure_noise_h
+    n_tests_ap_secure_test_pairing_cpp --> n_include_ithaca_ap_secure_pairing_h
     n_tests_ap_secure_test_relay_channel_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_tests_ap_secure_test_relay_channel_cpp --> n_include_ithaca_ap_secure_frame_h
     n_tests_ap_secure_test_relay_channel_cpp --> n_include_ithaca_ap_secure_noise_h
@@ -374,6 +384,7 @@ flowchart LR
 | `include/ithaca/ap/secure/fingerprint.h` | Otisky klicu, id zarizeni, parovaci kod a jejich zobrazeni (64 hex, 16 skupin po 4). | core, crypto | any | `deviceIdOf()`, `userKeyFingerprint()`, `serviceKeyFingerprint()`, `pairingCode()`, `fingerprintDisplay()`, `fingerprintHex()`, `fingerprintShort()` |
 | `include/ithaca/ap/secure/frame.h` | Ramce obalu: delka 2 B + zprava Noise, skladani ramcu z proudu bajtu a sifra smeru s mezemi a vymenou klice. | core | any | `encodeFrame()`, `FrameAssembler`, `append()`, `next()`, `clear()`, `FrameCipher`, `FrameCipher()`, `seal()`, `open()`, `sealClosing()`, `openClosing()`, `afterFrame()` |
 | `include/ithaca/ap/secure/noise.h` | Noise rev. 34 pro ap: handshake NN a NK (25519, ChaChaPoly, SHA256) a sifra smeru s REKEY. | core, crypto | any | `NoiseCipher`, `NoiseCipher()`, `encrypt()`, `decrypt()`, `rekey()`, `NoiseTransport`, `NoiseHandshake`, `Config`, `create()`, `isMyTurn()`, `writeMessage()`, `readMessage()`, `split()`, `mixHash()`, `mixKey()`, `encryptAndHash()`, `decryptAndHash()`, `mixDh()` |
+| `include/ithaca/ap/secure/pairing.h` | Parovaci kod se zavazkem: zavazek noveho zarizeni, kratky overovaci kod (SAS, 6 cislic) a obsah QR pro overeni skenem. | core, crypto | any | `pairingSasFromDigest()`, `pairingSasDisplay()`, `validPairingSas()`, `PairingQr`, `pairingQrTextFromTag()`, `parsePairingQr()` |
 | `include/ithaca/ap/secure/random_source.h` | Port nahody pro jadro protokolu (jednorazove klice) a jeho dve implementace: system a pevna fronta. | core, crypto | any | `RandomSource`, `fill()`, `systemRandomSource()`, `QueuedRandomSource`, `push()` |
 | `include/ithaca/ap/secure/relay_channel.h` | Obal relay (Noise NK + podpis cipem): stavove automaty zarizeni (RelayChannelClient) a relay (RelayChannelServer) bez I/O. | core, crypto, log | any | `RelayChannelClient`, `Config`, `create()`, `receive()`, `sendMessage()`, `takeOutput()`, `takeMessages()`, `checkTimeout()`, `transportClosed()`, `fail()`, `finishHandshake()`, `RelayChannelServer`, `readFirstMessage()`, `readAuthFrame()` |
 | `include/ithaca/ap/secure/secret_wrap.h` | Obaleni tajemstvi pro jedno zarizeni (jednorazovy P-256 + dohodovy klic, HKDF-SHA256, AES-256-GCM) a obaleny uzivatelsky klic. | core, crypto | any | – |
@@ -385,6 +396,7 @@ flowchart LR
 | `src/ap/secure/fingerprint.cpp` | Implementace otisku klicu, parovaciho kodu a jejich zobrazeni. | ap_codec | any | `fingerprintOf()`, `input()`, `crypto::sha256()`, `userKeyFingerprint()`, `serviceKeyFingerprint()`, `pairingCode()`, `keys()`, `fingerprintDisplay()`, `fingerprintShort()` |
 | `src/ap/secure/frame.cpp` | Implementace ramcu obalu: skladani z proudu, meze delky a vymena klice smeru. | – | any | `encodeFrame()`, `FrameAssembler::append()`, `FrameAssembler::next()`, `message()`, `FrameAssembler::clear()`, `FrameCipher::afterFrame()`, `okStatus()`, `FrameCipher::seal()`, `FrameCipher::open()`, `FrameCipher::sealClosing()`, `FrameCipher::openClosing()`, `afterFrame()` |
 | `src/ap/secure/noise.cpp` | Implementace Noise NN a NK (25519, ChaChaPoly, SHA256) nad komponentou crypto. | crypto | any | `nonceBytes()`, `HkdfPair`, `noiseHkdf()`, `NoiseCipher::encrypt()`, `NoiseCipher::decrypt()`, `NoiseCipher::rekey()`, `okStatus()`, `NoiseHandshake::create()`, `NoiseHandshake::isMyTurn()`, `NoiseHandshake::mixHash()`, `input()`, `NoiseHandshake::mixKey()`, `NoiseHandshake::encryptAndHash()`, `NoiseHandshake::decryptAndHash()`, `NoiseHandshake::mixDh()`, `mixKey()`, `NoiseHandshake::writeMessage()`, `message()`, `NoiseHandshake::readMessage()`, `NoiseHandshake::split()` |
+| `src/ap/secure/pairing.cpp` | Implementace zavazku, kratkeho overovaciho kodu (SAS) a textu QR pro pridani zarizeni. | ap_codec | any | `Transcript`, `add()`, `upperHexBytes()`, `Transcript()`, `okStatus()`, `pairingSasFromDigest()`, `out()`, `validPairingSas()`, `pairingSasDisplay()`, `std::string()`, `pairingQrTextFromTag()`, `text()`, `parsePairingQr()` |
 | `src/ap/secure/random_source.cpp` | Implementace zdroju nahody: system (crypto::randomBytes) a pevna fronta pro testy. | crypto | any | `SystemRandomSource`, `systemRandomSource()`, `QueuedRandomSource::fill()`, `okStatus()` |
 | `src/ap/secure/relay_channel.cpp` | Implementace obalu relay: automat zarizeni (Noise NK, overovaci ramec) a automat relay (kontroly 1, 4 a 5). | ap_events | any | `RelayChannelClient::create()`, `channel()`, `RelayChannelClient::fail()`, `makeError()`, `RelayChannelClient::finishHandshake()`, `okStatus()`, `RelayChannelClient::receive()`, `RelayChannelClient::sendMessage()`, `RelayChannelClient::checkTimeout()`, `RelayChannelClient::transportClosed()`, `RelayChannelServer::create()`, `RelayChannelServer::fail()`, `RelayChannelServer::readFirstMessage()`, `RelayChannelServer::readAuthFrame()`, `RelayChannelServer::receive()`, `RelayChannelServer::sendMessage()`, `RelayChannelServer::checkTimeout()`, `RelayChannelServer::transportClosed()` |
 | `src/ap/secure/secret_wrap.cpp` | Implementace obaleni tajemstvi (ECDH P-256, HKDF-SHA256, AES-256-GCM) a obaleneho uzivatelskeho klice. | crypto | any | `validPurpose()`, `validUserId()`, `appendPrefixed()`, `bytesOf()`, `ByteView()`, `info()`, `wrapKey()`, `crypto::hkdfSha256()`, `ephemeralKeyPair()`, `makeError()`, `wrapped()`, `wrapSecret()` |

@@ -51,6 +51,7 @@ flowchart LR
     subgraph n_sg_ap_secure["ap_secure"]
         n_src_ap_secure_auth_frame_cpp["auth_frame.cpp"]:::c21
         n_src_ap_secure_fingerprint_cpp["fingerprint.cpp"]:::c21
+        n_src_ap_secure_pairing_cpp["pairing.cpp"]:::c21
     end
     subgraph n_sg_ap_secure_tests["ap_secure-tests"]
         n_tests_ap_secure_test_auth_frame_cpp["test_auth_frame.cpp"]:::c22
@@ -77,6 +78,7 @@ flowchart LR
     n_src_ap_profile_profile_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_secure_auth_frame_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_secure_fingerprint_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_secure_pairing_cpp --> n_include_ithaca_ap_codec_text_h
     n_tests_ap_codec_example_ap_codec_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_codec_example_ap_codec_cpp --> n_include_ithaca_ap_codec_text_h
     n_tests_ap_codec_test_cbor_cpp --> n_include_ithaca_ap_codec_cbor_h
