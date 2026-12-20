@@ -69,6 +69,7 @@ def server_origin(host_header, bind_host, port):
 SHIM_MARK = "ithaca-mockup-shim"
 ACK_TIMEOUT_MS = 10000
 LIST_WAIT_MS = 3000
+SIZE_DELAY_MS = 80
 SHIM = """<script id="%s">
 (function () {
   // Iframe bez allow-same-origin nema localStorage: nahrada v pameti, aby mockup fungoval.
@@ -141,11 +142,29 @@ SHIM = """<script id="%s">
       var want = event.data.payload || {};
       var found = { mode: press(want.mode), theme: press(want.theme), view: press(want.view) };
       parent.postMessage({ type: "ithaca-mockup-opened", payload: { found: found, meta: meta() } }, "*");
+      reportSize();
     }
   });
+  // Vyska obsahu pro rodice (ramec bez vlastniho posuvniku): po nacteni, pri zmene velikosti obsahu
+  // a po kliknuti (prepnuti pohledu, rezimu, tematu). Odesila se se zpozdenim, vice zmen = jedna zprava.
+  var sizeTimer = null;
+  function reportSize() {
+    clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(function () {
+      var root = document.documentElement;
+      var info = typeof window.getFbMeta === "function" ? window.getFbMeta() : {};
+      parent.postMessage({ type: "ithaca-mockup-size", payload: { height: root ? root.scrollHeight : 0, mode: info.mode || "" } }, "*");
+    }, %d);
+  }
+  window.addEventListener("load", reportSize);
+  if (typeof document.addEventListener === "function") document.addEventListener("click", function () { setTimeout(reportSize, 150); }, true);
+  if (typeof ResizeObserver === "function") {
+    var observe = function () { if (document.body) new ResizeObserver(reportSize).observe(document.body); };
+    if (document.body) observe(); else document.addEventListener("DOMContentLoaded", observe);
+  }
 })();
 </script>
-""" % (SHIM_MARK, LIST_WAIT_MS, LIST_WAIT_MS, ACK_TIMEOUT_MS)
+""" % (SHIM_MARK, LIST_WAIT_MS, LIST_WAIT_MS, ACK_TIMEOUT_MS, SIZE_DELAY_MS)
 
 
 class MockupError(Exception):

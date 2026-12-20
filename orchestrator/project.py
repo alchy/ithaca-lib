@@ -48,23 +48,28 @@ def _single_path(raw, key, base):
 
 
 def _mockups(raw, sections, base):
-    """Mockupy GUI: [{section, variant, file, binding}]; soubory se kopiruji do datove slozky."""
+    """Mockupy GUI: [{section, variant, file, binding, previous}]; soubory se kopiruji do datove slozky."""
     if not isinstance(raw, list):
         raise ProjectError("'mockups' musi byt seznam {section, variant, file, binding}")
     result = []
     for index, item in enumerate(raw):
-        if not isinstance(item, dict) or set(item) - {"section", "variant", "file", "binding"}:
-            raise ProjectError(f"'mockups[{index}]' musi byt objekt s klici section, variant, file, binding")
+        if not isinstance(item, dict) or set(item) - {"section", "variant", "file", "binding", "previous"}:
+            raise ProjectError(f"'mockups[{index}]' musi byt objekt s klici section, variant, file, binding (previous)")
         if item.get("section") not in sections:
             raise ProjectError(f"'mockups[{index}].section' musi byt jeden z 'sections'")
         _check_name(item.get("variant"), f"'mockups[{index}].variant'")
+        # previous = predchozi revize (varianta): jeji pripominky se ukazuji se stitkem, nove se k ni neukladaji.
+        if "previous" in item:
+            _check_name(item["previous"], f"'mockups[{index}].previous'")
+            if item["previous"] == item.get("variant"):
+                raise ProjectError(f"'mockups[{index}].previous' se musi lisit od variant")
         file = item.get("file")
         if not isinstance(file, str) or not file.lower().endswith((".html", ".htm")):
             raise ProjectError(f"'mockups[{index}].file' musi byt cesta k HTML souboru")
         candidate = Path(file).expanduser()
         result.append({"section": item["section"], "variant": item["variant"],
                        "file": (candidate if candidate.is_absolute() else base / candidate).resolve(),
-                       "binding": bool(item.get("binding", False))})
+                       "binding": bool(item.get("binding", False)), "previous": item.get("previous", "")})
     return result
 
 

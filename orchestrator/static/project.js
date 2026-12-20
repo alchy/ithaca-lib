@@ -166,7 +166,17 @@ const FINDING_ACTIONS = [
 ];
 
 // Doplni do karty pole specificka pro projektove zdroje; vraci seznam akci [popis, telo].
+// Pripominka k predchozi revizi mockupu (mockups[].previous): stitek ve fronte zpetne vazby.
+function previousRevision(row) {
+  const target = String(row.target || "");
+  return (state.meta.project.mockup_previous || []).find((m) => m.section === row.section && target.startsWith(m.previous + "/" + m.page + "#"));
+}
+
 function projectCardDetails(resource, row, card, head) {
+  if (resource === "feedback" && previousRevision(row)) {
+    const known = previousRevision(row);
+    head.insertBefore(el("span", "tag", "předchozí revize (" + known.previous + " → " + known.variant + ")"), head.children[1] || null);
+  }
   if (resource === "findings") {
     head.insertBefore(el("span", "tag p-" + row.priority, row.priority), head.children[1] || null);
     head.insertBefore(el("span", "tag code", row.code), head.firstChild);
@@ -1107,19 +1117,31 @@ async function sendMockupFeedbackList(frame) {
   try {
     const params = new URLSearchParams({ section: frame.dataset.section, target_kind: "other", limit: "1000", order: "asc" });
     const rows = await api("GET", "feedback?" + params.toString());
-    const prefix = frame.dataset.variant + "/" + frame.dataset.page + "#";
-    const entries = (Array.isArray(rows) ? rows : rows.items || []).filter((row) => String(row.target || "").startsWith(prefix)).map((row) => ({
-      id: row.id,
-      text: String(row.text || "").split("\n\nPohled: ")[0],
-      view: String(row.target).slice(prefix.length),
-      mode: "",
-      status: row.decision === "pending" ? "pending" : row.decision === "deferred" ? "in_progress" : "done",
-      reply: row.decision !== "pending" ? [MOCKUP_DECISIONS[row.decision] || row.decision, row.reason].filter(Boolean).join(": ") : "",
-    }));
+    // Pripominky predchozi revize (mockups[].previous) se ukazi se stitkem; nove se ukladaji jen k aktualni variante.
+    const known = (state.meta.project.mockup_previous || []).find((m) => m.variant === frame.dataset.variant && m.page === frame.dataset.page);
+    const prefixes = [[frame.dataset.variant + "/" + frame.dataset.page + "#", ""]];
+    if (known) prefixes.unshift([known.previous + "/" + known.page + "#", "předchozí revize (" + known.previous + ")"]);
+    const entries = [];
+    for (const row of Array.isArray(rows) ? rows : rows.items || []) {
+      const match = prefixes.find(([prefix]) => String(row.target || "").startsWith(prefix));
+      if (match) entries.push(mockupEntry(row, match[0], match[1]));
+    }
     frame.contentWindow.postMessage({ type: "ithaca-mockup-feedback-list", payload: entries }, "*");
   } catch (error) {
     console.error("seznam pripominek k mockupu:", error);
   }
+}
+
+// Zaznam fronty zpetne vazby ve tvaru pro agent-chat.js; label = stitek (napr. predchozi revize) v miste rezimu.
+function mockupEntry(row, prefix, label) {
+  return {
+    id: row.id,
+    text: String(row.text || "").split("\n\nPohled: ")[0],
+    view: String(row.target).slice(prefix.length),
+    mode: label,
+    status: row.decision === "pending" ? "pending" : row.decision === "deferred" ? "in_progress" : "done",
+    reply: row.decision !== "pending" ? [MOCKUP_DECISIONS[row.decision] || row.decision, row.reason].filter(Boolean).join(": ") : "",
+  };
 }
 
 // Zpravy jen z iframe aktualniho mockupu (ne z jinych oken).
@@ -1132,6 +1154,14 @@ window.addEventListener("message", (event) => {
     const missing = ["view", "mode", "theme"].filter((key) => found[key] === false);
     if (status) status.textContent = missing.length ? "V mockupu se nenašel ovládací prvek pro: " + missing.join(", ") + " – přepněte ručně."
       : "Pohled otevřen: " + [payload.meta && payload.meta.view, payload.meta && payload.meta.mode, payload.meta && payload.meta.theme].filter(Boolean).join(" · ");
+    return;
+  }
+  // Vyska ramce podle obsahu mockupu (bez vlastniho posuvniku); limity a ochrana proti cyklu v MockupSize.
+  if (event.data.type === "ithaca-mockup-size") {
+    const frame = mockupState.frame;
+    const result = MockupSize.next(frame.mockupSize, payload, Date.now());
+    frame.mockupSize = result.state;
+    if (result.height !== null) frame.style.height = result.height + "px";
     return;
   }
   // Mockup se po nacteni pta na seznam svych pripominek.
@@ -1685,9 +1715,13 @@ async function renderGui() {
 
   const layout = el("div", "gui-layout");
   const left = el("div", "gui-mockup");
+  // Stav otevreni pohledu nad mockupem (po kliknuti na obrazovku se stranka posune k mockupu).
+  const openStatus = el("div", "hint", "");
+  openStatus.id = "gui-open-status";
   const copied = mockupData.mockups.find((m) => m.variant + "/" + m.page === app.mockup && m.copied);
   if (app.mockup && copied) {
     left.append(el("div", "source", "Závazný mockup " + app.mockup + (copied.binding ? "" : " (POZOR: v mockups není označen jako závazný)")));
+    left.append(openStatus);
     const [variant, file] = app.mockup.split("/");
     mockupState.frame = mockupFrame(variant, file, app.section);
     left.append(mockupState.frame);
@@ -1696,10 +1730,10 @@ async function renderGui() {
   }
   const right = el("div", "gui-screens");
   right.append(el("h2", "", "Obrazovky (" + screens.length + ")"));
-  const openStatus = el("div", "hint", "");
-  openStatus.id = "gui-open-status";
-  right.append(openStatus);
   if (!screens.length) right.append(el("div", "empty", "Katalog obrazovek je prázdný (docs/screens.md)."));
+  // Karty obrazovek pod mockupem v mrizce (mockup ma celou sirku).
+  const cards = el("div", "gui-screen-cards");
+  right.append(cards);
   for (const screen of screens) {
     const card = el("article", "card" + (screen.id === guiState.screen ? " selected" : ""));
     const head = el("div", "head");
@@ -1727,11 +1761,12 @@ async function renderGui() {
       openStatus.textContent = "Otevírám pohled „" + screen.view + "“ v mockupu…";
       if (mockupState.frame && screen.mockup === app.mockup) {
         mockupState.frame.contentWindow.postMessage({ type: "ithaca-mockup-open", payload: { view: screen.view, mode: screen.mode, theme: screen.theme } }, "*");
+        left.scrollIntoView({ behavior: "smooth", block: "start" });
       } else {
         openStatus.textContent = "Obrazovka je v jiném mockupu (" + screen.mockup + "); otevřete ho v archivu variant.";
       }
     };
-    right.append(card);
+    cards.append(card);
   }
   layout.append(left, right);
   content.append(layout);

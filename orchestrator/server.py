@@ -218,6 +218,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                     "owners": self.project["owners"],
                     "document_roots": list(self.project["document_roots"]),
                     "mockup_sections": sorted({m["section"] for m in self.project["mockups"]}),
+                    "mockup_previous": [{"section": m["section"], "variant": m["variant"], "page": m["file"].name, "previous": m["previous"]}
+                                        for m in self.project["mockups"] if m.get("previous")],
                     "gui": bool(self.project["gui"]),
                     "gui_applications": [{"id": a["id"], "section": a["section"]} for a in (self.project["gui"] or {}).get("applications", [])],
                 }
@@ -667,6 +669,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             index = {"copied_at": "", "variants": {}, "errors": [str(exc)]}
         if not rest:
             listing = [{"section": e["section"], "variant": e["variant"], "page": e["file"].name, "binding": e["binding"],
+                        "previous": e.get("previous", ""),
                         "copied": e["file"].name in index["variants"].get(e["variant"], {}).get("files", [])}
                        for e in self.project["mockups"]]
             self.send_json(200, {"copied_at": index["copied_at"], "mockups": listing, "errors": index["errors"]})

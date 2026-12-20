@@ -471,8 +471,16 @@ připomínek stránky `[{id, text, view, mode, status: pending|in_progress|done,
 `decision` pending → pending, deferred → in_progress, jinak done, `reply` = rozhodnutí + důvod), který rodič
 posílá zprávou `ithaca-mockup-feedback-list` na dotaz `ithaca-mockup-feedback-list?` (shim se ptá hned po načtení;
 první `GET` čeká na seznam max. 3 s) a po každém uložení. Formulář pod mockupem (stránka
-úseku Mockupy) zůstává jako záloha (stránku, pohled, režim a téma předvyplní mockup). Po změně skriptu je třeba
-kopie obnovit (`run.sh mockups`). `--feedback` importuje připomínky `[{id, page, view, mode, theme, text, status}]` do
+úseku Mockupy) zůstává jako záloha (stránku, pohled, režim a téma předvyplní mockup). Rámec mockupu nemá
+vlastní posuvník: shim posílá `ithaca-mockup-size {height, mode}` (`scrollHeight`, po načtení, přes `ResizeObserver`
+na `body` a po kliknutí / otevření pohledu) a rodič nastaví výšku iframe (`static/mockup-size.js`): minimum Mobil
+960 px, jinak 1000 px, strop 4000 px, tolerance 8 px; rychle po sobě jdoucí zvětšení (obsah „100vh + k“ roste s rámcem)
+se po 5 krocích zastaví, počítadlo se nuluje po 1,5 s klidu nebo při zmenšení. Bez zprávy má rámec 90vh. Platí
+v záložce GUI design, v úseku aplikace (Mockupy, archiv variant) i ve srovnání snímků. Záložky GUI design a Mockupy
+mají stránku na celou šířku (`main.wide-page`). Po změně skriptu je třeba kopie obnovit (`run.sh mockups`). Položka `mockups` může mít `previous` (varianta předchozí revize, např.
+`"variant-2"`): panel v mockupu ukáže i připomínky `<previous>/<stránka>#…` se štítkem „předchozí revize“ a fronta
+zpětné vazby u nich ukáže štítek; nové připomínky se ukládají jen k aktuální variantě. `/api/mockups` vrací
+`previous`, `meta.project.mockup_previous: [{section, variant, page, previous}]`. `--feedback` importuje připomínky `[{id, page, view, mode, theme, text, status}]` do
 `feedback` (`author=mockup`, úsek podle stránky závazné varianty, titulek `[mockup <id>]` = bez duplicit;
 `status=done` → `decision=accepted`).
 
@@ -511,8 +519,8 @@ prohledávatelná tabulka „závisí na / používají ho“.
 | `GET` | `/api/gui/<aplikace>/tokens` | Živá ukázka design systému: HTML stránka složená z `design-tokens.css` kopie závazného mockupu (CSS a skripty `static/color-chips.js` + `static/design-showcase.js` vložené, data tokenů jako JSON). Stejná CSP jako mockupy (sandbox, `connect-src 'none'`). 404, když aplikace neexistuje nebo soubor není zkopírován. |
 
 Záložka **GUI design**: přepínač aplikace, souhrn shody GUI per platforma (shoda / odchylka / chybí snímek /
-čeká na revizi) z obrazovek aplikace, vlevo závazný mockup (`mockup`, stejný sandbox jako Mockupy), vpravo
-obrazovky z katalogu `screens` (funkce, moduly, stav per platforma). Klik na obrazovku pošle mockupu zprávu
+čeká na revizi) z obrazovek aplikace, závazný mockup na celou šířku (`mockup`, stejný sandbox jako Mockupy), pod ním
+mřížka obrazovek z katalogu `screens` (funkce, moduly, stav per platforma). Klik na obrazovku pošle mockupu zprávu
 `ithaca-mockup-open {view, mode, theme}`; vložený skript kopie klikne na ovládací prvek s přesně tímto textem
 (režim, téma, pohled) a vrátí, co našel – co nenašel, GUI vypíše („přepněte ručně“). Pod tím dokumenty designu
 (sdílené + aplikace) vykreslené bezpečným rendererem Markdownu. Odkazy vedou na archiv variant (Mockupy úseku)
