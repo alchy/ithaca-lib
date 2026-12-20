@@ -1,0 +1,21 @@
+{
+  "description": "Parovaci kod se zavazkem (S05 bod 9): zavazek noveho zarizeni, SAS (6 cislic) a text QR. ap-messages.md, kap. 5.1; rozbor hrozeb docs/ap/pairing.md.",
+  "fields": {
+    "commit": "SHA-256(\"ap-pair-commit/1\" || signing_key || key_agreement_key || nonce_b)",
+    "sas_digest": "SHA-256(\"ap-pair-sas/1\" || pairing_id || signing_key || key_agreement_key || user_public_key || nonce_a || nonce_b)",
+    "pairing_sas": "prvnich 8 B sas_digest jako u64 big-endian mod 1 000 000, 6 cislic s nulami",
+    "qr_tag": "SHA-256(\"ap-pair-qr/1\" || pairing_id || signing_key || key_agreement_key || user_public_key || commit)",
+    "qr_text": "\"AP-PAIR:1:\" + hex(pairing_id) + \":\" + hex(qr_tag), hex velkymi pismeny"
+  },
+  "pairing_id": "bcc4b01220c609cbb86150221527cea4",
+  "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+  "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+  "user_public_key": "046af28dd8c34d144c6a6328b9b8854fe9e7543f68076de723a2b308b6f63fff21f7a76e599d6ddff27249a5af57dba745e1cd5f8761ae6a8721b3f873e108f3d9",
+  "nonce_a": "1732e9d113764b831b1c49ee602f375415c53aa2c98a814f5633caf9093821f5",
+  "nonce_b": "9a08082e00d6e9d48bc26c11859fe988dd366879c5c8e6051c98fcf4ea7a552b",
+  "commit": "93e2d325b578cbf0bef647df3b3cdd4feb1b789071a0865d9570879891ddbed8",
+  "sas_digest": "8d3eaf334e3d7bce19ef2457999fde8e9f7fd03befe7db6914301c771732c7f4",
+  "pairing_sas": "744782",
+  "qr_tag": "cfde0d09458ee37fe55e2c7bb06cb87046ed09d5ab7fbd74b9ac00e7488af997",
+  "qr_text": "AP-PAIR:1:BCC4B01220C609CBB86150221527CEA4:CFDE0D09458EE37FE55E2C7BB06CB87046ED09D5AB7FBD74B9AC00E7488AF997"
+}

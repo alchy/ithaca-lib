@@ -210,6 +210,53 @@ nejsou.
 Čas záznamu určuje logger, který automat dostal (`config.logger`). C API a Python dávají
 záznamům čas předaný voláním (`now_ms`), viz [ap_c.md](ap_c.md).
 
+### Verze 2: párování se závazkem, schránka, push
+
+Zapíná se `Config::protocol_versions = {1, 2}` u `ControlClient` i `ControlServer` (výchozí
+`{1}`); vyjednanou verzi vrací `ControlClient::protocolVersion()`. Bez verze 2 vrací metody níže
+`Unsupported`; `ControlServer` odpoví na zprávu verze 2 po spojení verze 1 `unknown_type`.
+Podrobně: [`../ap/pairing.md`](../ap/pairing.md), [`../ap/mailbox.md`](../ap/mailbox.md).
+
+| `ControlClient` | Výsledek (událost) | Chyby hned |
+|---|---|---|
+| `startDeviceAdd` (beze změny) – u verze 2 vylosuje `nonce_b` a pošle `commit` | `DeviceAddCodeReady{pairing_code, pairing_qr}` | jako dřív |
+| `claimDeviceAdd(pairing_id, now_ms)` | `PairingSasReady{approver=true}` · `PairingCommitMismatch` · `OperationFailed` | `InvalidArgument` (stav, neznámá žádost, bez závazku, už otevřená), `Unsupported`, `Internal` (náhoda) |
+| `verifyPairingQr(pairing_id, qr, now_ms)` | – (výsledek je návratová hodnota) | `InvalidArgument`, `Format`, `Unsupported`, `VerificationFailed` |
+| `confirmPairingCode` / `approveDeviceAdd` (beze změny) | – | navíc `InvalidArgument`, dokud není SAS (u žádosti se závazkem) |
+| `registerPush(platform, token, now_ms)` / `unregisterPush(now_ms)` | `PushRegistered` / `PushUnregistered` | `InvalidArgument`, `Unsupported` |
+| `putMailbox(target, box, expires_in, now_ms)` | `MailboxStored{item_id, target_device_id, expires_at}` | `InvalidArgument`, `Unsupported` |
+| `fetchMailbox(max_items, now_ms)` | `MailboxFetched{items, more}` | `InvalidArgument`, `Unsupported` |
+| `ackMailbox(item_ids, now_ms)` | `MailboxAcked{item_ids}` | `InvalidArgument`, `Unsupported` |
+
+Další události: `PairingSasReady{pairing_id, pairing_sas, approver}` (B: `approver=false`),
+`DeviceAddClaimedElsewhere{pairing_id, claimed_by_device_id}`, `MailboxAvailableReceived{pending_items}`;
+`DeviceAddRequested` nese `commitment` a `pairing_sas`. Odmítnutí relay = `OperationFailed`
+(operace `device_add_challenge`, `device_add_reveal`, `push_register`, `mailbox_put`, …).
+
+`ControlServer` – nové příkazy (přidané na konec `CommandBody`): `DeviceAddChallengeCmd`,
+`DeviceAddRevealCmd`, `PushRegisterCmd` (`token` je tajemství), `PushUnregisterCmd`,
+`MailboxPutCmd` (`own_device`), `MailboxFetchCmd`, `MailboxAckCmd`; `StartDeviceAdd::commit`.
+Nové stavy `CommandStatus::MailboxFull`, `GroupLimit`, `GroupMemberLimit`; pole výsledku
+`mailbox_item_id`, `mailbox_items`, `mailbox_more`. Automat sám: ověří `nonce_b` proti závazku
+žádosti z tohoto spojení, dovolí schválit žádost se závazkem jen po vlastním challenge a reveal,
+pošle `device_add_challenged` jen jednou, nepošle spojení verze 1 nic z verze 2 (`notify` vrátí
+chybu) a ořízne `mailbox_items` na velikost jedné zprávy.
+
+```cpp
+// Zařízení (automat bez I/O): schvalující strana
+client->claimDeviceAdd(pairing_id, now_ms);              // pak předat takeOutput() relay
+for (const ClientEvent& event : client->takeEvents()) {
+    if (const auto* sas = std::get_if<PairingSasReady>(&event)) show(sas->pairing_sas);
+}
+// Relay: vyřízení příkazu schránky
+if (const auto* put = std::get_if<MailboxPutCmd>(&command.body)) {
+    CommandResult result;
+    result.mailbox_item_id = store(*put);
+    result.expires_at = now_s + put->expires_in;
+    server->complete(command.id, result, now_ms);
+}
+```
+
 ## Příklad
 
 Překládá a spouští se jako test `test_ap_control_example`
@@ -267,7 +314,7 @@ Vektory toků generuje nezávislá implementace v Pythonu (`tools/ap/ap_flows.py
   podržet sama od okamžiku odeslání (ukládání patří L6).
 - Pole `device_list` drží zprávy jako bajty obalu; kodek ověřuje tvar obalu, obsah seznamu
   ověřují pravidla přijetí v automatu.
-- Schránka zpráv, přítomnost podle aplikací, pozvánky a kontakty (řezy R5–R8).
+- Přítomnost podle aplikací (schránka a push jsou ve verzi 2, viz výše).
 - Skutečná síť (WebSocket přes TLS) a obnova spojení – vrstva L1. `DeviceSession` dává bajty
   datové nohy, soket neotvírá.
 - SSH nad relací (L3): relace přenáší neprůhledný proud bajtů.

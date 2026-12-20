@@ -367,6 +367,47 @@ S nastaveným `logger` píší automaty události katalogu ([ap_events.md](ap_ev
 | `DeviceChannel` | `e2e_handshake_started`, `e2e_handshake_completed`, `e2e_handshake_failed`; `device_list_state_exchanged` (kanál `ap.identity`) |
 | `RelayChannelServer` | žádné – relay píše `relay_handshake_rejected` (s uzlem a adresou klienta) sama podle `failure()` |
 
+### Párování se závazkem (`pairing.h`, verze 2)
+
+Čisté funkce bez I/O pro krátký kód (SAS) a QR nového zařízení. Celý průběh, formát QR a rozbor
+hrozeb: [`../ap/pairing.md`](../ap/pairing.md). Vlákno: libovolné, souběžně; nic neblokuje.
+
+| Funkce | Co dělá | Chyby |
+|---|---|---|
+| `pairingCommit(signing_key, key_agreement_key, nonce_b)` → `Result<PairingCommit>` | závazek B (32 B) | `Internal` |
+| `verifyPairingCommit(commit, signing_key, key_agreement_key, nonce_b)` → `Status` | ověří odhalené `nonce_b` | `VerificationFailed` (nesedí – možný podvrh), `Internal` |
+| `pairingSas(pairing_id, signing_key, key_agreement_key, user_public_key, nonce_a, nonce_b)` → `Result<std::string>` | 6 číslic `"042917"` | `Internal` |
+| `pairingSasDigest(...)`, `pairingSasFromDigest(digest)` | mezikroky (pro testy a jiné jazyky) | – |
+| `pairingSasDisplay(sas)` → `"042 917"`; `validPairingSas(text)` | zobrazení, kontrola tvaru | – |
+| `pairingQrText(pairing_id, signing_key, key_agreement_key, user_public_key, commit)` → `Result<std::string>` | text QR `AP-PAIR:1:<32 hex>:<64 hex>` (107 znaků) | `Internal` |
+| `pairingQrTag(...)`, `pairingQrTextFromTag(pairing_id, tag)` | mezikroky | – |
+| `parsePairingQr(text)` → `Result<PairingQr{version, pairing_id, tag}>` | přísné čtení | `Format`, `Unsupported` (jiná verze) |
+| `verifyPairingQr(text, pairing_id, signing_key, key_agreement_key, user_public_key, commit)` → `Status` | ověří naskenovaný QR proti žádosti | `Format`, `Unsupported`, `InvalidArgument` (QR jiné žádosti), `VerificationFailed` (podvrh) |
+
+Typy: `PairingNonce` (32 B), `PairingId` (16 B), `PairingCommit` (= `crypto::Sha256Digest`);
+konstanty `kPairingNonceSize`, `kPairingSasDigits` (6), `kPairingQrVersion` (1), `kPairingQrTextSize` (107).
+Bezpečnost: SAS, nonce a text QR se nelogují; `nonce_*` musí být z kryptografického generátoru
+(`RandomSource`).
+
+```cpp
+#include <ithaca/ap/secure/pairing.h>
+using namespace ithaca::ap;
+Result<secure::PairingCommit> commit = secure::pairingCommit(signing_key, key_agreement_key, nonce_b);
+Result<std::string> qr = secure::pairingQrText(pairing_id, signing_key, key_agreement_key, user_public_key, commit.value());
+if (Status ok = secure::verifyPairingQr(scanned, pairing_id, signing_key, key_agreement_key, user_public_key, commit.value());
+    ok.code == ErrorCode::VerificationFailed) { /* podvrh: žádost zamítnout */ }
+Result<std::string> sas = secure::pairingSas(pairing_id, signing_key, key_agreement_key, user_public_key, nonce_a, nonce_b);
+```
+
+```python
+import ithaca.ap.core as core
+commit = core.pairing_commit(signing_key, key_agreement_key, nonce_b)
+qr = core.pairing_qr_text(pairing_id, signing_key, key_agreement_key, user_public_key, commit)
+core.verify_pairing_qr(qr, pairing_id, signing_key, key_agreement_key, user_public_key, commit)  # VerificationFailedError
+sas = core.pairing_sas(pairing_id, signing_key, key_agreement_key, user_public_key, nonce_a, nonce_b)
+parsed = core.parse_pairing_qr(qr)        # Record(version=1, pairing_id=b"...", tag=b"...")
+```
+
 ## Chyby
 
 | Kód | Kdy |

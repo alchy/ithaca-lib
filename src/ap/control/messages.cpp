@@ -59,12 +59,46 @@ constexpr TypeName kTypeNames[] = {
     {MessageType::InviteRequest, "invite_request"},
     {MessageType::InviteResult, "invite_result"},
     {MessageType::InviteCancelled, "invite_cancelled"},
+    {MessageType::DeviceAddChallenge, "device_add_challenge"},
+    {MessageType::DeviceAddReveal, "device_add_reveal"},
+    {MessageType::PushRegister, "push_register"},
+    {MessageType::PushUnregister, "push_unregister"},
+    {MessageType::MailboxPut, "mailbox_put"},
+    {MessageType::MailboxFetch, "mailbox_fetch"},
+    {MessageType::MailboxAck, "mailbox_ack"},
+    {MessageType::DeviceAddChallenged, "device_add_challenged"},
+    {MessageType::DeviceAddRevealed, "device_add_revealed"},
+    {MessageType::DeviceAddClaimed, "device_add_claimed"},
+    {MessageType::MailboxAvailable, "mailbox_available"},
 };
+
+// Typy pozadavku v poradi alternativ RequestBody.
+constexpr MessageType kRequestTypes[] = {
+    MessageType::Hello, MessageType::Register, MessageType::RegisterConfirm, MessageType::AccountInit,
+    MessageType::RegisterCancel, MessageType::DeviceAddRequest, MessageType::DeviceAddConfirm,
+    MessageType::DeviceAddApprove, MessageType::DeviceAddReject, MessageType::Connect, MessageType::Ping,
+    MessageType::InviteCreate, MessageType::InviteCancel, MessageType::InviteFetch, MessageType::InviteAccept,
+    MessageType::InviteDone, MessageType::InviteReject, MessageType::InviteStatus, MessageType::ContactRemove,
+    MessageType::GroupEdgesSync, MessageType::DeviceAddChallenge, MessageType::DeviceAddReveal,
+    MessageType::PushRegister, MessageType::PushUnregister, MessageType::MailboxPut, MessageType::MailboxFetch,
+    MessageType::MailboxAck,
+};
+static_assert(std::size(kRequestTypes) == std::variant_size_v<RequestBody>);
+
+// Typy oznameni v poradi alternativ Notification.
+constexpr MessageType kNotificationTypes[] = {
+    MessageType::RegisterEmailConfirmed, MessageType::RegisterExpired, MessageType::DeviceAddPending,
+    MessageType::DeviceAddResult, MessageType::DeviceAddResolved, MessageType::IncomingSession,
+    MessageType::DeviceListUpdate, MessageType::DevicesStatus, MessageType::Bye, MessageType::InviteRequest,
+    MessageType::InviteResult, MessageType::InviteCancelled, MessageType::DeviceAddChallenged,
+    MessageType::DeviceAddRevealed, MessageType::DeviceAddClaimed, MessageType::MailboxAvailable,
+};
+static_assert(std::size(kNotificationTypes) == std::variant_size_v<Notification>);
 
 constexpr const char* kErrorNames[] = {
     "version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled", "expired",
     "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid", "unknown_type", "unavailable",
-    "invite_invalid", "invite_expired", "contact_limit",
+    "invite_invalid", "invite_expired", "contact_limit", "mailbox_full", "group_limit", "group_member_limit",
 };
 constexpr const char* kByeNames[] = {"shutdown", "replaced", "revoked", "invalid", "expired"};
 constexpr const char* kRoleNames[] = {"client", "server", "both"};
@@ -74,6 +108,7 @@ constexpr const char* kPendingStateNames[] = {"waiting_email", "waiting_code", "
                                               "waiting_approval", "approved", "rejected"};
 constexpr const char* kOutcomeNames[] = {"approved", "rejected", "expired"};
 constexpr const char* kInviteOutcomeNames[] = {"pending", "done", "rejected", "expired"};
+constexpr const char* kPushPlatformNames[] = {"fcm", "apns"};
 
 // Hodnota vyctu podle jmena v tabulce jmen (poradi tabulky = poradi vyctu).
 template <class Enum, size_t N>
@@ -200,6 +235,36 @@ public:
         if (value == nullptr) return;
         if (!value->isBytes() || value->asBytes().empty() || value->asBytes().size() > kInviteBoxMaxBytes) return fail();
         out = value->asBytes();
+    }
+
+    void mailboxBox(std::string_view key, std::vector<uint8_t>& out) {
+        const CborValue* value = take(key);
+        if (value == nullptr) return;
+        if (!value->isBytes() || value->asBytes().empty() || value->asBytes().size() > kMailboxBoxMaxBytes) return fail();
+        out = value->asBytes();
+    }
+
+    // Nepovinny retezec bajtu pevne delky.
+    template <size_t N>
+    void optionalBytes(std::string_view key, std::optional<std::array<uint8_t, N>>& out) {
+        if (!has(key)) return;
+        std::array<uint8_t, N> value{};
+        bytes(key, value);
+        out = value;
+    }
+
+    // Pole id (16 B), 1..max polozek, bez opakovani.
+    void itemIds(std::string_view key, size_t max_items, std::vector<MailboxItemId>& out) {
+        const CborValue* value = take(key);
+        if (value == nullptr) return;
+        if (!value->isArray() || value->size() < 1 || value->size() > max_items) return fail();
+        out.clear();
+        for (size_t index = 0; index < value->size(); ++index) {
+            MailboxItemId id{};
+            if (!copyBytes(value->at(index), id)) return fail();
+            if (std::find(out.begin(), out.end(), id) != out.end()) return fail();
+            out.push_back(id);
+        }
     }
 
     void protocolVersions(std::string_view key, std::vector<uint16_t>& out) {
@@ -344,6 +409,7 @@ CborValue requestValue(const Request& request) {
             map.set("device_class", text(identity::deviceClassName(m.device_class)));
             map.set("key_agreement_key", bytes(m.key_agreement_key));
             map.set("key_agreement_signature", bytes(m.key_agreement_signature));
+            if (m.commit.has_value()) map.set("commit", bytes(*m.commit));
         }
         void operator()(const DeviceAddConfirm& m) const {
             map.set("pairing_id", bytes(m.pairing_id));
@@ -380,6 +446,30 @@ CborValue requestValue(const Request& request) {
             for (const std::string& uid : m.member_user_ids) members.append(text(uid));
             map.set("member_user_ids", std::move(members));
             map.set("remove", CborValue::boolean(m.remove));
+        }
+        void operator()(const DeviceAddChallenge& m) const {
+            map.set("pairing_id", bytes(m.pairing_id));
+            map.set("nonce_a", bytes(m.nonce_a));
+        }
+        void operator()(const DeviceAddReveal& m) const {
+            map.set("pairing_id", bytes(m.pairing_id));
+            map.set("nonce_b", bytes(m.nonce_b));
+        }
+        void operator()(const PushRegister& m) const {
+            map.set("platform", text(pushPlatformName(m.platform)));
+            map.set("token", text(m.token));
+        }
+        void operator()(const PushUnregister&) const {}
+        void operator()(const MailboxPut& m) const {
+            map.set("target_device_id", bytes(m.target_device_id));
+            map.set("box", CborValue::bytes(m.box));
+            map.set("expires_in", number(m.expires_in));
+        }
+        void operator()(const MailboxFetch& m) const { map.set("max_items", number(m.max_items)); }
+        void operator()(const MailboxAck& m) const {
+            CborValue ids = CborValue::array();
+            for (const MailboxItemId& id : m.item_ids) ids.append(bytes(id));
+            map.set("item_ids", std::move(ids));
         }
     };
     std::visit(Visitor{map}, request.body);
@@ -436,6 +526,7 @@ bool readRequestBody(MessageType type, Fields& fields, RequestBody& out) {
             fields.deviceClass("device_class", m.device_class);
             fields.bytes("key_agreement_key", m.key_agreement_key);
             fields.bytes("key_agreement_signature", m.key_agreement_signature);
+            fields.optionalBytes("commit", m.commit);
             out = std::move(m);
             break;
         }
@@ -543,6 +634,50 @@ bool readRequestBody(MessageType type, Fields& fields, RequestBody& out) {
             out = std::move(m);
             break;
         }
+        case MessageType::DeviceAddChallenge: {
+            DeviceAddChallenge m;
+            fields.bytes("pairing_id", m.pairing_id);
+            fields.bytes("nonce_a", m.nonce_a);
+            out = m;
+            break;
+        }
+        case MessageType::DeviceAddReveal: {
+            DeviceAddReveal m;
+            fields.bytes("pairing_id", m.pairing_id);
+            fields.bytes("nonce_b", m.nonce_b);
+            out = m;
+            break;
+        }
+        case MessageType::PushRegister: {
+            PushRegister m;
+            fields.enumeration("platform", kPushPlatformNames, m.platform);
+            fields.text("token", m.token, validPushToken);
+            out = std::move(m);
+            break;
+        }
+        case MessageType::PushUnregister:
+            out = PushUnregister{};
+            break;
+        case MessageType::MailboxPut: {
+            MailboxPut m;
+            fields.bytes("target_device_id", m.target_device_id);
+            fields.mailboxBox("box", m.box);
+            fields.number("expires_in", 1, kMailboxExpiresInMax, m.expires_in);
+            out = std::move(m);
+            break;
+        }
+        case MessageType::MailboxFetch: {
+            MailboxFetch m;
+            fields.number("max_items", 1, kMailboxFetchMaxItems, m.max_items);
+            out = m;
+            break;
+        }
+        case MessageType::MailboxAck: {
+            MailboxAck m;
+            fields.itemIds("item_ids", kMailboxAckMaxItems, m.item_ids);
+            out = std::move(m);
+            break;
+        }
         default:
             return false;
     }
@@ -550,6 +685,32 @@ bool readRequestBody(MessageType type, Fields& fields, RequestBody& out) {
 }
 
 // ---- Vysledky ------------------------------------------------------------------------------------
+
+CborValue mailboxItemValue(const MailboxItem& item) {
+    CborValue map = CborValue::map();
+    map.set("item_id", bytes(item.item_id));
+    map.set("from_device_id", bytes(item.from_device_id));
+    map.set("box", CborValue::bytes(item.box));
+    map.set("stored_at", number(item.stored_at));
+    map.set("expires_at", number(item.expires_at));
+    return map;
+}
+
+bool readMailboxItems(const CborValue* value, std::vector<MailboxItem>& out) {
+    if (value == nullptr || !value->isArray() || value->size() > kMailboxFetchMaxItems) return false;
+    for (size_t index = 0; index < value->size(); ++index) {
+        MailboxItem item;
+        Fields fields(value->at(index));
+        fields.bytes("item_id", item.item_id);
+        fields.bytes("from_device_id", item.from_device_id);
+        fields.mailboxBox("box", item.box);
+        fields.timestamp("stored_at", item.stored_at);
+        fields.timestamp("expires_at", item.expires_at);
+        if (!fields.done()) return false;
+        out.push_back(std::move(item));
+    }
+    return true;
+}
 
 CborValue resultValue(const ResultBody& result) {
     CborValue map = CborValue::map();
@@ -592,6 +753,16 @@ CborValue resultValue(const ResultBody& result) {
             if (m.outcome == InviteOutcome::Pending) map.set("expires_in", number(m.expires_in));
         }
         void operator()(const GroupEdgesSyncResult&) const { map.set("type", text("group_edges_sync_result")); }
+        void operator()(const MailboxPutResult& m) const {
+            map.set("item_id", bytes(m.item_id));
+            map.set("expires_at", number(m.expires_at));
+        }
+        void operator()(const MailboxFetchResult& m) const {
+            CborValue items = CborValue::array();
+            for (const MailboxItem& item : m.items) items.append(mailboxItemValue(item));
+            map.set("items", std::move(items));
+            map.set("more", CborValue::boolean(m.more));
+        }
     };
     std::visit(Visitor{map}, result);
     return map;
@@ -685,6 +856,20 @@ bool readResult(MessageType request_type, const CborValue& value, ResultBody& ou
             out = GroupEdgesSyncResult{};
             break;
         }
+        case MessageType::MailboxPut: {
+            MailboxPutResult m;
+            fields.bytes("item_id", m.item_id);
+            fields.timestamp("expires_at", m.expires_at);
+            out = m;
+            break;
+        }
+        case MessageType::MailboxFetch: {
+            MailboxFetchResult m;
+            if (!readMailboxItems(fields.take("items"), m.items)) fields.fail();
+            fields.boolean("more", m.more);
+            out = std::move(m);
+            break;
+        }
         case MessageType::AccountInit:
         case MessageType::RegisterCancel:
         case MessageType::DeviceAddApprove:
@@ -694,6 +879,11 @@ bool readResult(MessageType request_type, const CborValue& value, ResultBody& ou
         case MessageType::InviteDone:
         case MessageType::InviteReject:
         case MessageType::ContactRemove:
+        case MessageType::DeviceAddChallenge:
+        case MessageType::DeviceAddReveal:
+        case MessageType::PushRegister:
+        case MessageType::PushUnregister:
+        case MessageType::MailboxAck:
             out = EmptyResult{};
             break;
         default:
@@ -710,7 +900,9 @@ MessageType requestTypeOfResult(const ResultBody& result) noexcept {
                                       MessageType::DeviceAddRequest, MessageType::DeviceAddConfirm,
                                       MessageType::Connect,          MessageType::InviteCreate,
                                       MessageType::InviteFetch,      MessageType::InviteAccept,
-                                      MessageType::InviteStatus,     MessageType::GroupEdgesSync};
+                                      MessageType::InviteStatus,     MessageType::GroupEdgesSync,
+                                      MessageType::MailboxPut,       MessageType::MailboxFetch};
+    static_assert(std::size(kTypes) == std::variant_size_v<ResultBody>);
     return kTypes[result.index()];
 }
 
@@ -751,6 +943,7 @@ CborValue notificationValue(const Notification& notification) {
             map.set("expires_at", number(m.expires_at));
             map.set("client_address", text(m.client_address));
             if (m.replaces_device_id.has_value()) map.set("replaces_device_id", bytes(*m.replaces_device_id));
+            if (m.commit.has_value()) map.set("commit", bytes(*m.commit));
         }
         void operator()(const DeviceAddResult& m) const {
             map.set("pairing_id", bytes(m.pairing_id));
@@ -801,6 +994,19 @@ CborValue notificationValue(const Notification& notification) {
             map.set("outcome", text(inviteOutcomeName(m.outcome)));
         }
         void operator()(const InviteCancelled& m) const { map.set("handle", bytes(m.handle)); }
+        void operator()(const DeviceAddChallenged& m) const {
+            map.set("pairing_id", bytes(m.pairing_id));
+            map.set("nonce_a", bytes(m.nonce_a));
+        }
+        void operator()(const DeviceAddRevealed& m) const {
+            map.set("pairing_id", bytes(m.pairing_id));
+            map.set("nonce_b", bytes(m.nonce_b));
+        }
+        void operator()(const DeviceAddClaimed& m) const {
+            map.set("pairing_id", bytes(m.pairing_id));
+            map.set("claimed_by_device_id", bytes(m.claimed_by_device_id));
+        }
+        void operator()(const MailboxAvailable& m) const { map.set("pending_items", number(m.pending_items)); }
     };
     std::visit(Visitor{map}, notification);
     return map;
@@ -862,6 +1068,7 @@ bool readNotification(MessageType type, Fields& fields, Notification& out) {
                 fields.bytes("replaces_device_id", replaced);
                 m.replaces_device_id = replaced;
             }
+            fields.optionalBytes("commit", m.commit);
             out = std::move(m);
             break;
         }
@@ -939,6 +1146,33 @@ bool readNotification(MessageType type, Fields& fields, Notification& out) {
             out = m;
             break;
         }
+        case MessageType::DeviceAddChallenged: {
+            DeviceAddChallenged m;
+            fields.bytes("pairing_id", m.pairing_id);
+            fields.bytes("nonce_a", m.nonce_a);
+            out = m;
+            break;
+        }
+        case MessageType::DeviceAddRevealed: {
+            DeviceAddRevealed m;
+            fields.bytes("pairing_id", m.pairing_id);
+            fields.bytes("nonce_b", m.nonce_b);
+            out = m;
+            break;
+        }
+        case MessageType::DeviceAddClaimed: {
+            DeviceAddClaimed m;
+            fields.bytes("pairing_id", m.pairing_id);
+            fields.bytes("claimed_by_device_id", m.claimed_by_device_id);
+            out = m;
+            break;
+        }
+        case MessageType::MailboxAvailable: {
+            MailboxAvailable m;
+            fields.number("pending_items", 1, kMailboxMaxItemsPerDevice, m.pending_items);
+            out = m;
+            break;
+        }
         default:
             return false;
     }
@@ -968,7 +1202,11 @@ const char* messageTypeName(MessageType type) noexcept {
 }
 
 bool isRequestType(MessageType type) noexcept {
-    return static_cast<uint8_t>(type) <= static_cast<uint8_t>(MessageType::GroupEdgesSync);
+    return std::find(std::begin(kRequestTypes), std::end(kRequestTypes), type) != std::end(kRequestTypes);
+}
+
+bool isVersion2Type(MessageType type) noexcept {
+    return static_cast<uint8_t>(type) >= static_cast<uint8_t>(MessageType::DeviceAddChallenge);
 }
 
 std::optional<MessageType> messageTypeFromName(std::string_view name) noexcept {
@@ -1011,12 +1249,18 @@ std::optional<InviteOutcome> inviteOutcomeFromName(std::string_view name) noexce
     if (!enumFromName(kInviteOutcomeNames, name, out)) return std::nullopt;
     return out;
 }
-
-MessageType requestType(const RequestBody& body) noexcept { return static_cast<MessageType>(body.index()); }
-
-MessageType notificationType(const Notification& notification) noexcept {
-    return static_cast<MessageType>(static_cast<size_t>(MessageType::RegisterEmailConfirmed) + notification.index());
+const char* pushPlatformName(PushPlatform platform) noexcept {
+    return kPushPlatformNames[static_cast<size_t>(platform) % std::size(kPushPlatformNames)];
 }
+std::optional<PushPlatform> pushPlatformFromName(std::string_view name) noexcept {
+    PushPlatform out = PushPlatform::Fcm;
+    if (!enumFromName(kPushPlatformNames, name, out)) return std::nullopt;
+    return out;
+}
+
+MessageType requestType(const RequestBody& body) noexcept { return kRequestTypes[body.index()]; }
+
+MessageType notificationType(const Notification& notification) noexcept { return kNotificationTypes[notification.index()]; }
 
 // ---- Kontroly textu ------------------------------------------------------------------------------
 
@@ -1091,6 +1335,14 @@ bool validRegistrationCode(std::string_view code) noexcept { return allDigits(co
 bool validGroupId(std::string_view group_id) noexcept {
     if (group_id.empty() || group_id.size() > kGroupIdMaxBytes) return false;
     return std::all_of(group_id.begin(), group_id.end(), [](char c) {
+        const auto byte = static_cast<unsigned char>(c);
+        return byte >= 0x21 && byte <= 0x7E;
+    });
+}
+
+bool validPushToken(std::string_view token) noexcept {
+    if (token.empty() || token.size() > kPushTokenMaxBytes) return false;
+    return std::all_of(token.begin(), token.end(), [](char c) {
         const auto byte = static_cast<unsigned char>(c);
         return byte >= 0x21 && byte <= 0x7E;
     });

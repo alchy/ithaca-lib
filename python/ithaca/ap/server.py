@@ -30,6 +30,9 @@ COMMANDS = (
     "reject_device_add", "open_session", "refresh_presence", "close_transport",
     "invite_create", "invite_cancel", "invite_fetch", "invite_accept", "invite_done",
     "invite_reject", "invite_status", "contact_remove", "group_edges_sync",
+    # verze 2 (docs/ap/pairing.md, docs/ap/mailbox.md)
+    "device_add_challenge", "device_add_reveal", "push_register", "push_unregister", "mailbox_put", "mailbox_fetch",
+    "mailbox_ack",
 )
 
 # Stavy vysledku (hodnota `status`).
@@ -37,6 +40,7 @@ STATUSES = (
     "ok", "invalid", "not_allowed", "expired", "bad_code", "throttled", "realm_unknown", "realm_full", "realm_locked",
     "peer_offline", "already_resolved", "stale_list", "email_failed", "unavailable",
     "invite_invalid", "invite_expired", "contact_limit",
+    "mailbox_full", "group_limit", "group_member_limit",   # verze 2
 )
 
 # Pole vysledku, ktera jadro prijima.
@@ -44,6 +48,7 @@ RESULT_FIELDS = frozenset({
     "retry_after", "limit", "user_id", "email", "id", "registration_code", "expires_at", "account", "realm_policy",
     "pending", "user_public_key", "account_reset", "session_token", "leg_node",
     "handle", "box", "expires_in", "outcome",
+    "item_id", "items", "more",   # verze 2: mailbox_put {item_id, expires_at}, mailbox_fetch {items, more}
 })
 
 

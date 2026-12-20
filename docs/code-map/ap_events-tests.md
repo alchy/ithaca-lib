@@ -130,4 +130,4 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/ap/events/example_ap_events.cpp` | Prekladany priklad ze stranky docs/api/ap_events.md: zapis udalosti katalogu do loggeru a cteni odberatelem. | ap_events, log | – | – |
 | `tests/ap/events/test_catalog.cpp` | Test, ze katalog udalosti prelozeny do knihovny presne odpovida strojove citelnemu katalogu log-events.json. | ap_events | – | `typeName()` |
-| `tests/ap/events/test_encode.cpp` | Test koderu udalosti: vsech 83 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby. | ap_events | – | `fieldsFromGolden()`, `goldenValue()`, `encoded()`, `kId16()`, `kId32()`, `exact()`, `quotes()` |
+| `tests/ap/events/test_encode.cpp` | Test koderu udalosti: vsech 103 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby. | ap_events | – | `fieldsFromGolden()`, `goldenValue()`, `encoded()`, `kId16()`, `kId32()`, `exact()`, `quotes()` |

@@ -94,15 +94,21 @@ struct DeviceAddStarted {
 };
 // Pridani tohoto zarizeni: parovaci kod k porovnani se schvalujicim pocitacem; pak
 // confirmPairingCode() nebo discardDeviceAdd().
+// Verze 2 (Options::protocol_versions obsahuje 2 a relay ji vyjednal): `pairing_qr` = text QR,
+// ktery toto zarizeni ukaze ke skenovani schvalujicim zarizenim (hlavni cesta). Kratky kod
+// `pairing_sas` je tu prazdny - prijde udalosti PairingSasReady; confirmPairingCode() jde az potom.
 struct PairingCodeReady {
     secure::Fingerprint pairing_code{};
+    std::string         pairing_qr;    // verze 2; prazdne u verze 1
+    std::string         pairing_sas;   // vzdy prazdne zde; viz PairingSasReady
 };
 // Toto zarizeni je v uctu; ucet je ulozeny v profilu.
 struct DeviceAddCompleted {
     std::string         user_id;
     secure::Fingerprint safety_code{};
 };
-// Pridani tohoto zarizeni skoncilo bez vysledku: "rejected", "expired" nebo "discarded".
+// Pridani tohoto zarizeni skoncilo bez vysledku: "rejected", "expired", "discarded" nebo (verze 2)
+// "commitment_lost" (vypadek spojeni behem parovani se zavazkem - zacit znovu).
 struct DeviceAddEnded {
     std::string reason;
 };
@@ -117,6 +123,11 @@ struct DeviceAddRequested {
     uint64_t                         expires_at = 0;
     secure::Fingerprint              pairing_code{};
     std::optional<control::DeviceId> replaces_device_id;    // napoveda relay
+    // Verze 2: zadost nese zavazek. Pred approveDeviceAdd() je nutne claimDeviceAdd() a cekat na
+    // PairingSasReady (kratky kod), pripadne overit QR (verifyPairingQr). `pairing_sas` se doplni
+    // v pendingRequests() po PairingSasReady.
+    bool                             commitment = false;
+    std::string                      pairing_sas;
 };
 // Schvalujici pocitac: zadost je rozhodnuta (timto pocitacem, jinym pocitacem, nebo vyprsela).
 struct DeviceAddResolved {
@@ -163,15 +174,43 @@ using InviteResultReceived = control::InviteResultReceived;
 using InviteCancelledReceived = control::InviteCancelledReceived;
 using ContactRemoved = control::ContactRemoved;
 using GroupEdgesSynced = control::GroupEdgesSynced;
+// Verze 2 (stejne struktury jako v control::; popis v control_client.h a docs/api/ap_device.md).
+using PairingSasReady = control::PairingSasReady;                     // kratky kod je znamy
+using PairingCommitMismatch = control::PairingCommitMismatch;         // zavazek nesedi, zadost zamitnuta
+using DeviceAddClaimedElsewhere = control::DeviceAddClaimedElsewhere; // zadost resi jine zarizeni
+using PushRegistered = control::PushRegistered;
+using PushUnregistered = control::PushUnregistered;
+using MailboxStored = control::MailboxStored;
+using MailboxFetched = control::MailboxFetched;
+using MailboxAcked = control::MailboxAcked;
+using MailboxAvailable = control::MailboxAvailableReceived;
 
 using Event = std::variant<ConnectionChanged, Connected, AccountLost, RegistrationStarted, RegistrationEmailConfirmed,
                            RegistrationCompleted, RegistrationEnded, DeviceAddStarted, PairingCodeReady, DeviceAddCompleted,
                            DeviceAddEnded, DeviceAddRequested, DeviceAddResolved, DevicesChanged, IncomingSession,
                            OperationFailed, StorageFailed, InviteCreated, InviteCancelCompleted, InviteFetched,
                            InviteAccepted, InviteCompleted, InviteRejected, InviteStatusReceived, InviteRequestReceived,
-                           InviteResultReceived, InviteCancelledReceived, ContactRemoved, GroupEdgesSynced>;
+                           InviteResultReceived, InviteCancelledReceived, ContactRemoved, GroupEdgesSynced,
+                           PairingSasReady, PairingCommitMismatch, DeviceAddClaimedElsewhere, PushRegistered,
+                           PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailable>;
 // "connection_changed", "connected", "account_lost", "registration_started", ... Vlakno: libovolne, RT-SAFE.
 const char* eventName(const Event& event) noexcept;
+
+// Proc connectTo() selhalo - typovane (doplnek k ErrorCode; Error::message nese stejny duvod textem).
+enum class ConnectFailure : uint8_t {
+    None,           // spojeni se navazalo
+    NotConnected,   // ridici spojeni s relay neni otevrene (Io)
+    Invalid,        // cil neni v seznamu / kontaktech, je to toto zarizeni, jmeno aplikace (InvalidArgument)
+    InProgress,     // spojovani s timto cilem uz bezi (Busy)
+    PeerOffline,    // relay: cil nema ridici spojeni (NotFound) - lze nechat zpravu ve schrance (putMailbox)
+    NotAllowed,     // relay: spojeni neni dovolene (InvalidArgument)
+    Throttled,      // relay omezuje (Busy, retry_after v OperationFailed)
+    Unavailable,    // relay je docasne nedostupny (Busy)
+    Timeout,        // relay neodpovedel nebo se neotevrela relace (Timeout)
+    Other,          // jina chyba (relace, prima cesta, ...)
+};
+// "none", "not_connected", "invalid", "in_progress", "peer_offline", ... Vlakno: libovolne, RT-SAFE.
+const char* connectFailureName(ConnectFailure failure) noexcept;
 
 // ---- Snimky stavu ------------------------------------------------------------------------------------
 
@@ -224,6 +263,10 @@ struct DeviceStatus {
     transport::RelayRole       active_relay = transport::RelayRole::Primary;
     PendingOperation           pending = PendingOperation::None;
     std::optional<secure::Fingerprint> pairing_code; // u DeviceAddWaitingPairing a WaitingApproval
+    // Verze 2 (toto nove zarizeni): text QR k ukazani a kratky kod (az po PairingSasReady).
+    std::string                pairing_qr;
+    std::string                pairing_sas;
+    uint16_t                   protocol_version = 0; // vyjednana verze ridicich zprav (0 = bez spojeni)
 };
 
 // Jedno zarizeni uctu: zaznam z podepsaneho seznamu (overeno) a stav od relay (neovereno).
@@ -309,6 +352,9 @@ public:
         // Volitelny sekundarni relay pro Active-Passive failover (vlastni pripnuty klic, nikdy nesdileny).
         std::optional<transport::RelayEndpoint> secondary_relay;
         transport::RelayFailoverPolicy          failover;
+        // Nabizene verze ridicich zprav. Vychozi {1}. {1, 2} zapne parovani se zavazkem (QR / kratky
+        // kod), offline schranku a push - kdyz je vyjedna i relay (DeviceStatus::protocol_version).
+        std::vector<uint16_t>                   protocol_versions{control::kControlProtocolVersion};
     };
 
     // Otevre (nebo zalozi) profil a zamkne ho; k relay se nepripojuje. Chyby jako profile::Profile::open.
@@ -379,8 +425,29 @@ public:
 
     // ---- Schvaleni jineho zarizeni (pocitac uctu) ----
     std::vector<PendingRequest> pendingRequests() const;
+    // Verze 2 (DeviceAddRequested::commitment): az po claimDeviceAdd() a PairingSasReady, jinak InvalidArgument.
     Status approveDeviceAdd(const control::Id16& pairing_id); // -> DeviceAddResolved, DevicesChanged
     Status rejectDeviceAdd(const control::Id16& pairing_id);  // -> DeviceAddResolved
+    // Verze 2: uzivatel zadost otevrel - posle nahodne nonce_a, relay zadost vaze na toto zarizeni.
+    // -> PairingSasReady (kratky kod k porovnani) | PairingCommitMismatch | OperationFailed
+    // ("device_add_challenge", "already_resolved" = resi jine zarizeni). Chyba: Io, InvalidArgument,
+    // Unsupported (relay nevyjednal verzi 2).
+    Status claimDeviceAdd(const control::Id16& pairing_id);
+    // Verze 2: overi text QR naskenovany z noveho zarizeni proti zadosti (vola se kdykoli po
+    // DeviceAddRequested). ok = klice sedi; VerificationFailed = nesedi (schvaleni se pak odmitne),
+    // InvalidArgument = QR jine zadosti / nezname pairing_id, Format = neni to QR parovani, Unsupported.
+    Status verifyPairingQr(const control::Id16& pairing_id, std::string_view qr_text);
+
+    // ---- Push a offline schranka (verze 2; registrovane zarizeni) ----
+    // Chyby: Io (spojeni neni otevrene), InvalidArgument (parametr, stav), Unsupported (relay
+    // nevyjednal verzi 2). Odmitnuti relay prijde jako OperationFailed ("mailbox_put" + "mailbox_full", ...).
+    Status registerPush(control::PushPlatform platform, std::string_view token);   // -> PushRegistered
+    Status unregisterPush();                                                       // -> PushUnregistered
+    // Box (1..32768 B) je pro relay nepruhledny - zapecetit ho pro cil (napr. sealToDevice) predem.
+    Status putMailbox(const control::DeviceId& target_device_id, control::ByteView box,
+                      uint32_t expires_in = control::kMailboxExpiresInMax);        // -> MailboxStored
+    Status fetchMailbox(uint32_t max_items = control::kMailboxFetchMaxItems);      // -> MailboxFetched
+    Status ackMailbox(const std::vector<control::MailboxItemId>& item_ids);        // -> MailboxAcked
 
     // ---- Zarizeni uctu ----
     // Zarizeni z drzeneho seznamu se stavem od relay; prazdne, kdyz profil ucet nema.
@@ -413,6 +480,9 @@ public:
     // zarizeni, jmeno aplikace), NotFound (cil je offline), Busy (relay omezuje nebo je nedostupny,
     // nebo uz jedno spojovani s timto cilem bezi), Timeout.
     Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms);
+    // Totez; `failure` navic rekne typovane proc (napr. PeerOffline -> nechat zpravu ve schrance).
+    Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
+                                               ConnectFailure& failure);
     // Prijme prichozi relaci z udalosti IncomingSession. Chyba: NotFound (zadost neni nebo vyprsela), Io.
     Result<std::unique_ptr<Session>> acceptIncoming(const control::Id16& session_id);
     // Odmitne ji: noha se neotevre (volajicimu skonci casovou mezi parovani nohy). Chyba: NotFound.
@@ -429,7 +499,8 @@ public:
 private:
     void disconnectInternal(bool clear_pin_mismatch);
     // connect pres relay a cekani na odpoved (bez otevreni relace).
-    Result<control::ConnectAccepted> requestConnect(const control::DeviceId& device_id, std::string_view application, int timeout_ms);
+    Result<control::ConnectAccepted> requestConnect(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
+                                                    ConnectFailure* failure = nullptr);
     explicit Device(std::shared_ptr<DeviceCore> core);
 
     std::shared_ptr<DeviceCore> core_;

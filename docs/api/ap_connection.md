@@ -115,7 +115,10 @@ for (;;) {
 - **Operace** jsou stejné jako u `ControlClient`, jen bez času: `startRegistration`,
   `confirmRegistration`, `cancelRegistration`, `startDeviceAdd`, `confirmDeviceAdd`,
   `confirmPairingCode`, `discardDeviceAdd`, `approveDeviceAdd`, `rejectDeviceAdd`, `connect`,
-  `setContactPeers`, `sendHello`, `acceptPeerDeviceList`. Když linka právě není otevřená, selžou hned chybou `Io`
+  `setContactPeers`, `sendHello`, `acceptPeerDeviceList`; verze 2 (`client.protocol_versions = {1, 2}`):
+  `claimDeviceAdd`, `verifyPairingQr`, `registerPush`, `unregisterPush`, `putMailbox`, `fetchMailbox`,
+  `ackMailbox` ([`../ap/pairing.md`](../ap/pairing.md), [`../ap/mailbox.md`](../ap/mailbox.md);
+  v Pythonu `Connection.claim_device_add` … `mailbox_ack`). Když linka právě není otevřená, selžou hned chybou `Io`
   – **neukládají se do fronty na později** (uživatel by se dočkal akce, na kterou už zapomněl;
   výjimkou je `setContactPeers`, které uloží stav i pro další spojení).
 - **`state()`** – snímek: fáze linky (`Connecting`, `Open`, `Waiting`, `Stopped`), číslo pokusu,

@@ -9,6 +9,8 @@ ERROR_CODES = [
     "version_incompatible", "realm_unknown", "realm_full", "realm_locked", "bad_code", "throttled",
     "expired", "peer_offline", "already_resolved", "stale_list", "not_allowed", "invalid",
     "unknown_type", "unavailable",
+    # Doplneno pozdeji (jen na konec): pozvanky kontaktu a verze 2 ridicich zprav.
+    "invite_invalid", "invite_expired", "contact_limit", "mailbox_full", "group_limit", "group_member_limit",
 ]
 
 # Vycty: jmeno -> povolene hodnoty. Hodnota "" znamena "neni znamo / netyka se".
@@ -42,7 +44,7 @@ ENUMS = {
     "registration_step": ["register", "confirm", "account_init"],
     "device_add_step": ["request", "confirm", "result"],
     "device_add_outcome": ["approved", "rejected", "expired"],
-    "device_add_discard": ["not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed"],
+    "device_add_discard": ["not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost"],
     "device_add_rejection": ["user_rejected", "device_id_mismatch", "key_agreement_signature_invalid"],
     "session_refusal": ["role_client", "unknown_device", "self"],
     "message_rejection": ["invalid", "unknown_type", "too_large", "unexpected_reply"],
@@ -50,8 +52,13 @@ ENUMS = {
     "audit_limit": ["", "registration_address", "registration_email", "device_add_address", "totp"],
     "email_kind": ["registration", "account_reset", "device_added"],
     "audit_register_step": ["register", "email_sent", "email_confirmed", "confirm", "account_init", "expired", "cancelled"],
-    "audit_device_add_step": ["request", "confirm", "approve", "reject", "expired"],
+    "audit_device_add_step": ["request", "confirm", "approve", "reject", "expired", "challenge", "reveal"],
     "write_setting": ["slots_total", "locked"],
+    # Verze 2 ridicich zprav: parovani se zavazkem, offline schranka, push.
+    "pairing_qr_outcome": ["match", "mismatch", "other_request", "malformed", "unsupported"],
+    "push_platform": ["fcm", "apns"],
+    "push_wake_reason": ["mailbox", "device_add", "incoming_session"],
+    "mailbox_operation": ["push_register", "push_unregister", "mailbox_put", "mailbox_fetch", "mailbox_ack"],
 }
 
 # Typy poli: text, integer, boolean, seconds (cas, sekundy od epochy), id16 / id32 / fingerprint
@@ -288,6 +295,54 @@ SECTIONS = [
         ("write", "INFO", "ap.audit",
          AUDIT + [("target_realm", "text"), ("setting", "enum:write_setting"), ("value", "text")],
          "změna nastavení realmu správcem: `target_realm` = měněný realm, `setting` = položka, `value` = nová hodnota"),
+    ]),
+]
+
+# Verze 2 ridicich zprav (doplneno na konec katalogu, puvodni udalosti si drzi poradi).
+SECTIONS += [
+    ("Párování se závazkem (verze 2)", "Klient. B = nové zařízení, A = schvalující zařízení. Párovací kód (SAS) ani nonce se nikdy nelogují.", [
+        ("pairing_challenge_sent", "INFO", "ap.service", PAIRING + [("new_device_id", "id32")],
+         "A otevřelo žádost a poslalo `device_add_challenge` (relay žádost váže na A)"),
+        ("pairing_challenge_received", "INFO", "ap.service", PAIRING,
+         "B dostalo `device_add_challenged` a odhalilo nonce (`device_add_reveal`)"),
+        ("pairing_sas_ready", "INFO", "ap.service", PAIRING,
+         "obě nonce jsou známá, závazek sedí a krátký kód je spočítaný (kód se nezapisuje)"),
+        ("pairing_commit_mismatch", "ERROR", "ap.service", PAIRING + [("new_device_id", "id32")],
+         "odhalené nonce nesedí se závazkem z žádosti; žádost se zamítá (možný podvrh relay)"),
+        ("pairing_qr_checked", "INFO", "ap.service", PAIRING + [("outcome", "enum:pairing_qr_outcome")],
+         "A ověřilo naskenovaný QR proti žádosti (`mismatch` = klíče se liší, možný podvrh relay)"),
+        ("device_add_claimed_received", "INFO", "ap.service", PAIRING + [("claimed_by_device_id", "id32")],
+         "žádost otevřelo jiné zařízení účtu"),
+    ]),
+    ("Offline schránka a push (verze 2)", "Klient. Token push a obsah boxů se nikdy nelogují; `from_device_id` je tvrzení relay.", [
+        ("push_registered", "INFO", "ap.service", [("platform", "enum:push_platform")], "relay přijal token push"),
+        ("push_unregistered", "INFO", "ap.service", [], "relay token push zapomněl"),
+        ("mailbox_put_accepted", "INFO", "ap.service",
+         [("item_id", "id16"), ("target_device_id", "id32"), ("size", "integer")],
+         "relay uložil box do schránky cílového zařízení"),
+        ("mailbox_fetched", "INFO", "ap.service", [("count", "integer"), ("more", "boolean")],
+         "relay vydal položky schránky tohoto zařízení"),
+        ("mailbox_acked", "INFO", "ap.service", [("count", "integer")], "relay potvrzené položky smazal"),
+        ("mailbox_available_received", "INFO", "ap.service", [("pending_items", "integer")],
+         "přišlo `mailbox_available`"),
+        ("mailbox_failed", "WARNING", "ap.service",
+         [("operation", "enum:mailbox_operation"), ("error_code", "enum:error_code"), ("retry_after", "integer")],
+         "operace schránky nebo push skončila chybou (`mailbox_full` = plná schránka cíle)"),
+    ]),
+    ("Relay – audit schránky a push (verze 2)", "Společná pole jako v auditní stopě realmu. `push_wake` a `mailbox_expired` píše relay sám (koder `ap_events`); `device_id` je u nich cílové zařízení.", [
+        ("push_register", "INFO", "ap.audit", AUDIT + [("platform", "enum:push_platform")],
+         "`push_register` vyřízeno (token se nezapisuje)"),
+        ("push_unregister", "INFO", "ap.audit", AUDIT, "`push_unregister` vyřízeno"),
+        ("push_wake", "INFO", "ap.audit", AUDIT + [("platform", "enum:push_platform"), ("reason", "enum:push_wake_reason")],
+         "relay poslal zařízení bez řídicího spojení buzení přes push (bez obsahu)"),
+        ("mailbox_put", "INFO", "ap.audit",
+         AUDIT + [("item_id", "id16"), ("target_device_id", "id32"), ("size", "integer")],
+         "`mailbox_put` vyřízeno (`outcome` `mailbox_full` = cíl má plnou schránku)"),
+        ("mailbox_fetch", "INFO", "ap.audit", AUDIT + [("count", "integer"), ("more", "boolean")],
+         "`mailbox_fetch` vyřízeno"),
+        ("mailbox_ack", "INFO", "ap.audit", AUDIT + [("count", "integer")], "`mailbox_ack` vyřízeno"),
+        ("mailbox_expired", "INFO", "ap.audit", AUDIT + [("count", "integer")],
+         "relay smazal položky schránky po uplynutí `expires_at`"),
     ]),
 ]
 

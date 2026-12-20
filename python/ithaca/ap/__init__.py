@@ -11,10 +11,11 @@ Balicek nema zadnou logiku protokolu; tu drzi kompilovane jadro (include/ithaca/
 Sdilenou knihovnu hleda ap._native (use_library(), promenna AP_LIBRARY, slozka balicku, build*/ap).
 Pouziti: docs/api/ap_python.md.
 """
-from .errors import (ApError, FormatError, InternalError, InvalidArgumentError, LibraryNotFoundError,
-                     VerificationFailedError)
+from .errors import (ApError, FormatError, InternalError, InvalidArgumentError, LibraryNotFoundError, NotFoundError,
+                     PeerOfflineError, VerificationFailedError)
 
 __all__ = ["ApError", "InvalidArgumentError", "FormatError", "VerificationFailedError", "InternalError",
+           "NotFoundError", "PeerOfflineError",
            "LibraryNotFoundError", "Device", "Session", "HardwareKeys", "p256_der_to_raw64",
            "last_error_info", "use_library"]
 

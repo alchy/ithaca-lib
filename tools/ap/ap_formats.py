@@ -111,6 +111,28 @@ def pairing_code(signing_key, user_public_key):
     return sha256(CONTEXT_PAIR + b"\x00" + signing_key + user_public_key)
 
 
+# --- parovaci kod se zavazkem (SAS) a QR (ap-messages.md, kap. 5.1) -----------------------------
+
+def pairing_commit(signing_key, key_agreement_key, nonce_b):
+    return sha256(b"ap-pair-commit/1" + signing_key + key_agreement_key + nonce_b)
+
+
+def pairing_sas_digest(pairing_id, signing_key, key_agreement_key, user_public_key, nonce_a, nonce_b):
+    return sha256(b"ap-pair-sas/1" + pairing_id + signing_key + key_agreement_key + user_public_key + nonce_a + nonce_b)
+
+
+def pairing_sas_from_digest(digest):
+    return "%06d" % (int.from_bytes(digest[:8], "big") % 1000000)
+
+
+def pairing_qr_tag(pairing_id, signing_key, key_agreement_key, user_public_key, commit):
+    return sha256(b"ap-pair-qr/1" + pairing_id + signing_key + key_agreement_key + user_public_key + commit)
+
+
+def pairing_qr_text(pairing_id, tag):
+    return "AP-PAIR:1:" + pairing_id.hex().upper() + ":" + tag.hex().upper()
+
+
 # --- podpisy s kontextem -----------------------------------------------------------------------
 
 def handshake_signature_input(context, role, handshake_hash):

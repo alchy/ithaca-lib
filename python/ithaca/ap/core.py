@@ -294,6 +294,56 @@ def pairing_code(signing_key: bytes, user_public_key: bytes) -> bytes:
     return call_bytes(lib.ap_pairing_code, *data(signing_key), *data(user_public_key))
 
 
+# --- parovani se zavazkem (verze 2; docs/ap/pairing.md) ---------------------------------------------
+
+def pairing_commit(signing_key: bytes, key_agreement_key: bytes, nonce_b: bytes) -> bytes:
+    """Zavazek noveho zarizeni (32 B) = SHA-256("ap-pair-commit/1" || signing_key || key_agreement_key || nonce_b)."""
+    return call_bytes(lib.ap_pairing_commit, *data(signing_key), *data(key_agreement_key), *data(nonce_b))
+
+
+def verify_pairing_commit(commit: bytes, signing_key: bytes, key_agreement_key: bytes, nonce_b: bytes) -> None:
+    """Overi odhalene nonce_b proti zavazku. VerificationFailedError = nesedi (mozny podvrh relay)."""
+    check(lib.ap_pairing_verify_commit(*data(commit), *data(signing_key), *data(key_agreement_key), *data(nonce_b)))
+
+
+def pairing_sas(pairing_id: bytes, signing_key: bytes, key_agreement_key: bytes, user_public_key: bytes,
+                nonce_a: bytes, nonce_b: bytes) -> str:
+    """Kratky overovaci kod: 6 cislic jako text ("042917"). K zobrazeni, nikdy do logu."""
+    params = {"pairing_id": pairing_id, "signing_key": signing_key, "key_agreement_key": key_agreement_key,
+              "user_public_key": user_public_key, "nonce_a": nonce_a, "nonce_b": nonce_b}
+    return call_text(lib.ap_pairing_sas, *json_argument(params))
+
+
+def _qr_params(pairing_id, signing_key, key_agreement_key, user_public_key, commit) -> dict:
+    return {"pairing_id": pairing_id, "signing_key": signing_key, "key_agreement_key": key_agreement_key,
+            "user_public_key": user_public_key, "commit": commit}
+
+
+def pairing_qr_text(pairing_id: bytes, signing_key: bytes, key_agreement_key: bytes, user_public_key: bytes,
+                    commit: bytes) -> str:
+    """Text QR noveho zarizeni "AP-PAIR:1:<32 HEX pairing_id>:<64 HEX tag>" (107 znaku, nic tajneho)."""
+    return call_text(lib.ap_pairing_qr_text,
+                     *json_argument(_qr_params(pairing_id, signing_key, key_agreement_key, user_public_key, commit)))
+
+
+def parse_pairing_qr(qr_text: str) -> Record:
+    """Prisne rozebere text QR: Record(version, pairing_id: bytes, tag: bytes). FormatError / ApError(Unsupported)."""
+    return call_json(lib.ap_pairing_qr_parse, text(qr_text))
+
+
+def verify_pairing_qr(qr_text: str, pairing_id: bytes, signing_key: bytes, key_agreement_key: bytes,
+                      user_public_key: bytes, commit: bytes) -> None:
+    """Overi QR proti zadosti. VerificationFailedError = klice nesedi (podvrh); InvalidArgumentError = QR jine
+    zadosti; FormatError = neni to QR parovani; ApError (Unsupported) = jina verze."""
+    check(lib.ap_pairing_qr_verify(text(qr_text), *json_argument(
+        _qr_params(pairing_id, signing_key, key_agreement_key, user_public_key, commit))))
+
+
+def connect_failure_name(code: int) -> str:
+    """Jmeno typovaneho duvodu z ap_device_connect_to_failure ("peer_offline")."""
+    return ffi.string(lib.ap_connect_failure_name(code)).decode("ascii")
+
+
 def describe_device_list(signed_device_list: bytes) -> Record:
     """Obsah podepsaneho seznamu zarizeni BEZ overeni podpisu (jen ke cteni a zobrazeni)."""
     return call_json(lib.ap_device_list_describe, *data(signed_device_list))
@@ -437,6 +487,36 @@ class ControlClient(_Handle):
     def accept_peer_device_list(self, signed_device_list: bytes, now_ms: int) -> None:
         """Seznam, ktery relace prijala od protejsku (udalost relace `device_list_changed`)."""
         check(lib.ap_client_accept_peer_device_list(self.pointer, *data(signed_device_list), now_ms))
+
+    # --- verze 2 (config "protocol_versions": [1, 2]; bez vyjednane verze 2 ApError Unsupported) ---
+
+    def claim_device_add(self, pairing_id: bytes, now_ms: int) -> None:
+        """Schvalujici zarizeni otevrelo zadost se zavazkem -> udalost pairing_sas_ready (approver=True)
+        nebo pairing_commit_mismatch."""
+        check(lib.ap_client_claim_device_add(self.pointer, *data(pairing_id), now_ms))
+
+    def verify_pairing_qr(self, pairing_id: bytes, qr_text: str, now_ms: int) -> None:
+        """Overi naskenovany QR noveho zarizeni proti zadosti (VerificationFailedError = podvrh)."""
+        check(lib.ap_client_verify_pairing_qr(self.pointer, *data(pairing_id), text(qr_text), now_ms))
+
+    def register_push(self, platform: str, token: str, now_ms: int) -> None:
+        """platform "fcm" | "apns"; token je tajemstvi (nikam se neloguje). -> push_registered."""
+        check(lib.ap_client_register_push(self.pointer, text(platform), text(token), now_ms))
+
+    def unregister_push(self, now_ms: int) -> None:
+        check(lib.ap_client_unregister_push(self.pointer, now_ms))
+
+    def mailbox_put(self, target_device_id: bytes, box: bytes, expires_in: int, now_ms: int) -> None:
+        """Zapecetny box (1..32768 B) do schranky cile; -> mailbox_stored | operation_failed (mailbox_full)."""
+        check(lib.ap_client_mailbox_put(self.pointer, *data(target_device_id), *data(box), expires_in, now_ms))
+
+    def mailbox_fetch(self, max_items: int, now_ms: int) -> None:
+        """-> mailbox_fetched {items, more}."""
+        check(lib.ap_client_mailbox_fetch(self.pointer, max_items, now_ms))
+
+    def mailbox_ack(self, item_ids: list, now_ms: int) -> None:
+        """Smaze zpracovane polozky (seznam 16B id). -> mailbox_acked."""
+        check(lib.ap_client_mailbox_ack(self.pointer, *data(b"".join(bytes(i) for i in item_ids)), now_ms))
 
 
 # --- relace mezi zarizenimi ---------------------------------------------------------------------------
@@ -619,6 +699,29 @@ class Connection(_Handle):
     def rename_device(self, device_id: bytes, name: str) -> None:
         """Nove jmeno zarizeni v seznamu (ControlClient.rename_device)."""
         check(lib.ap_connection_rename_device(self.pointer, *data(device_id), text(name)))
+
+    # --- verze 2 (jako ControlClient, cas dodava knihovna) ---
+
+    def claim_device_add(self, pairing_id: bytes) -> None:
+        check(lib.ap_connection_claim_device_add(self.pointer, *data(pairing_id)))
+
+    def verify_pairing_qr(self, pairing_id: bytes, qr_text: str) -> None:
+        check(lib.ap_connection_verify_pairing_qr(self.pointer, *data(pairing_id), text(qr_text)))
+
+    def register_push(self, platform: str, token: str) -> None:
+        check(lib.ap_connection_register_push(self.pointer, text(platform), text(token)))
+
+    def unregister_push(self) -> None:
+        check(lib.ap_connection_unregister_push(self.pointer))
+
+    def mailbox_put(self, target_device_id: bytes, box: bytes, expires_in: int = 604800) -> None:
+        check(lib.ap_connection_mailbox_put(self.pointer, *data(target_device_id), *data(box), expires_in))
+
+    def mailbox_fetch(self, max_items: int = 64) -> None:
+        check(lib.ap_connection_mailbox_fetch(self.pointer, max_items))
+
+    def mailbox_ack(self, item_ids: list) -> None:
+        check(lib.ap_connection_mailbox_ack(self.pointer, *data(b"".join(bytes(i) for i in item_ids))))
 
     def open_session(self, event: dict) -> "SessionConnection":
         """Relace nad datovou nohou z udalosti `connect_accepted` (volajici) nebo

@@ -16,7 +16,8 @@ Vrstva L6: **jediná třída, kterou potřebuje aplikace** (příkazová řádka
 - účet po registraci a po přidání zařízení, každý novější seznam zařízení (přes pravidla přijetí)
   a změnu jména tohoto zařízení v seznamu **zapíše do profilu dřív, než o nich vydá událost**;
 - po restartu pokračuje ze stavu na disku (účet, seznam, připnutý klíč) a rozpracovanou
-  registraci nebo přidání naváže podle toho, co drží relay;
+  registraci nebo přidání naváže podle toho, co drží relay (kromě přidání se závazkem verze 2 –
+  to po restartu nebo výpadku skončí `device_add_ended` s důvodem `commitment_lost`);
 - odvolání (`bye` s důvodem `revoked`) a ztrátu účtu u relay zapíše do profilu jako stav `lost`.
 
 Relay je nedůvěryhodný: vše, co fasáda vydá jako ověřené (zařízení účtu, protějšek relace), stojí
@@ -85,7 +86,7 @@ session.value()->close();
 
 | Skupina | Metody |
 |---|---|
-| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
+| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `protocol_versions` (výchozí `{1}`; `{1, 2}` zapne párování se závazkem, schránku a push), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
 | stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `logger()` – logger událostí protokolu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
@@ -93,10 +94,10 @@ session.value()->close();
 | schválení jiného zařízení | `pendingRequests()`, `approveDeviceAdd(pairing_id)`, `rejectDeviceAdd(pairing_id)` |
 | zařízení účtu | `devices()`, `rename(device_id, name)`, `revoke(device_id)`, `resetAccount()`, `forgetServiceKey()` |
 | pozvánky, kontakty a skupiny | `createInvite(handle, box)`, `cancelInvite(handle)`, `fetchInvite(handle)`, `acceptInvite(handle, box)`, `completeInvite(handle)`, `rejectInvite(handle)`, `queryInviteStatus(handle)`, `removeContact(peer_user_id)`, `syncGroupEdges(group_id, member_user_ids, remove)` (box max. 16 KiB) |
-| relace | `connectTo(device_id, application, timeout_ms)`, `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací), `directPath(device_id)` / `directPaths()` (poslední známý stav přímé cesty P2P vs. relay k zařízením) |
+| relace | `connectTo(device_id, application, timeout_ms)` a `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` (verze 2: typovaný důvod, viz níže), `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací), `directPath(device_id)` / `directPaths()` (poslední známý stav přímé cesty P2P vs. relay k zařízením) |
 
 Chyby operací: `Io` = řídicí spojení není otevřené, `InvalidArgument` = stav nebo parametr,
-`NotFound` = neznámé zařízení / žádost / cíl je offline, `Busy`, `Timeout`. Výsledek, který
+`NotFound` = neznámé zařízení / žádost / cíl je offline (metody verze 2 – `claimDeviceAdd`, `verifyPairingQr` a `approveDeviceAdd` žádosti se závazkem – hlásí neznámé `pairing_id` jako `InvalidArgument`), `Busy`, `Timeout`. Výsledek, který
 přijde až od relay, je událost (`OperationFailed` nese jméno operace a chybový kód protokolu,
 např. `bad_code` – uživatel smí kód zadat znovu).
 
@@ -112,6 +113,26 @@ podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`, `recent_a
 **neověřeno**.
 
 `application` je jméno aplikace nad relací podle schématu zpráv: `[a-z][a-z0-9]{0,31}`.
+
+### Verze 2: QR a krátký kód, schránka, push, typovaný `peer_offline`
+
+`Options::protocol_versions = {1, 2}` (výchozí `{1}`); vyjednaná verze je v
+`DeviceStatus::protocol_version`. Bez ní vrací nové metody `Unsupported`.
+Průvodci s příklady v C++ a Pythonu: [`../ap/pairing.md`](../ap/pairing.md) (kap. 5.1),
+[`../ap/mailbox.md`](../ap/mailbox.md) (kap. 3).
+
+| Skupina | Metody | Události |
+|---|---|---|
+| párování – schvalující počítač | `claimDeviceAdd(pairing_id)`, `verifyPairingQr(pairing_id, qr_text)`; `approveDeviceAdd` až po `pairing_sas_ready` | `pairing_sas_ready`, `pairing_commit_mismatch`, `device_add_claimed_elsewhere` |
+| párování – nové zařízení | beze změny; `confirmPairingCode()` až po `pairing_sas_ready` | `pairing_code_ready` (+ `pairing_qr`), `pairing_sas_ready`, `device_add_ended` (+ důvod `commitment_lost`) |
+| push | `registerPush(platform, token)`, `unregisterPush()` | `push_registered`, `push_unregistered` |
+| schránka | `putMailbox(target, box, expires_in = 604800)`, `fetchMailbox(max_items = 64)`, `ackMailbox(item_ids)` | `mailbox_stored`, `mailbox_fetched`, `mailbox_acked`, `mailbox_available` |
+| relace | `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` | – |
+
+`DeviceStatus` navíc: `pairing_qr`, `pairing_sas`, `protocol_version`. `PendingRequest` navíc:
+`commitment`, `pairing_sas`. Chyby metod jako u ostatních operací (`Io`, `InvalidArgument`,
+`Unsupported`); odmítnutí relay = `operation_failed`. Log: viz `pairing.md` kap. 6 a
+`mailbox.md` kap. 6 (SAS, nonce, QR, token a obsah boxu se nelogují).
 
 ### Přejmenování a odvolání
 
@@ -134,13 +155,21 @@ počítače je na místě nový účet.
 | `registration_completed` | účet je v profilu | `user_id`, `safety_code` |
 | `registration_ended` | bez účtu | `reason` (`expired`, `cancelled`) |
 | `device_add_started` | žádost je u relay – zeptat se na kód z telefonu | `expires_at` |
-| `pairing_code_ready` | ukázat párovací kód; po porovnání `confirmPairingCode()` | `pairing_code` |
+| `pairing_code_ready` | verze 1 (`pairing_qr` prázdné): ukázat párovací kód, po porovnání `confirmPairingCode()`; verze 2: ukázat QR a čekat na `pairing_sas_ready` | `pairing_code`, `pairing_qr`, `pairing_sas` (zde prázdné) |
 | `device_add_completed` | zařízení je v účtu, účet je v profilu | `user_id`, `safety_code` |
-| `device_add_ended` | bez výsledku | `reason` (`rejected`, `expired`, `discarded`, …) |
-| `device_add_requested` | jiné zařízení žádá o přidání (jen počítač účtu) | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `replaces_device_id` |
+| `device_add_ended` | bez výsledku | `reason` = `rejected` · `expired` · `discarded` · `commitment_lost` (verze 2) |
+| `device_add_requested` | jiné zařízení žádá o přidání (jen počítač účtu) | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `replaces_device_id`, verze 2: `commitment`, `pairing_sas` |
 | `device_add_resolved` | žádost je vyřízená | `pairing_id`, `outcome`, `by_this_device` |
 | `devices_changed` | seznam nebo stav zařízení se změnil – přečíst `devices()` | `device_list_version` |
 | `incoming_session` | jiné zařízení účtu se chce spojit; do 30 s `acceptIncoming` / `rejectIncoming` | `session_id`, `from_device_id`, `from_device_name`, `application` |
+| `pairing_sas_ready` | verze 2: krátký kód je známý (obě strany) | `pairing_id`, `pairing_sas`, `approver` |
+| `pairing_commit_mismatch` | verze 2: závazek nesedí, žádost zamítnuta (A) | `pairing_id`, `new_device_id` |
+| `device_add_claimed_elsewhere` | verze 2: žádost otevřelo jiné zařízení | `pairing_id`, `claimed_by_device_id` |
+| `push_registered` / `push_unregistered` | verze 2: relay přijal / zapomněl token | `platform` / – |
+| `mailbox_stored` | verze 2: box je ve schránce cíle | `item_id`, `target_device_id`, `expires_at` |
+| `mailbox_fetched` | verze 2: položky schránky | `items` [`item_id`, `from_device_id`, `box`, `stored_at`, `expires_at`], `more` |
+| `mailbox_acked` | verze 2: položky smazány | `item_ids` |
+| `mailbox_available` | verze 2: ve schránce čekají položky – `fetchMailbox()` | `pending_items` |
 | `operation_failed` | relay operaci odmítl | `operation`, `error`, `retry_after`; u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
 | `storage_failed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |
 

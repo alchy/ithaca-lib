@@ -71,6 +71,7 @@ flowchart LR
         n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
         n_include_ithaca_ap_secure_frame_h["frame.h"]:::c21
         n_include_ithaca_ap_secure_noise_h["noise.h"]:::c21
+        n_include_ithaca_ap_secure_pairing_h["pairing.h"]:::c21
         n_include_ithaca_ap_secure_random_source_h["random_source.h"]:::c21
         n_include_ithaca_ap_secure_relay_channel_h["relay_channel.h"]:::c21
         n_include_ithaca_ap_secure_seal_h["seal.h"]:::c21
@@ -307,6 +308,7 @@ flowchart LR
     n_include_ithaca_ap_secure_fingerprint_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_frame_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_noise_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_pairing_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_random_source_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_relay_channel_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_seal_h --> n_include_ithaca_core_result_h

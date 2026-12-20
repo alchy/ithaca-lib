@@ -43,6 +43,7 @@ if(ITHACA_LIB_WITH_AP)
         secure/fingerprint.cpp
         secure/frame.cpp
         secure/noise.cpp
+        secure/pairing.cpp
         secure/random_source.cpp
         secure/relay_channel.cpp
         secure/seal.cpp

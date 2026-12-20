@@ -152,9 +152,9 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::net` | STATIC | sokety TCP (Winsock, BSD sokety): spojení podle jména, neblokující čtení a zápis, čekání s budíkem – L0, první síťový kód knihovny | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_codec` | STATIC | přísné deterministické CBOR, hex, UTF-8 – základ formátů ap | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_events` | STATIC | katalog událostí logu ap (generovaný z `log-events.json`), kodér zprávy, zápis do loggeru | `ITHACA_LIB_WITH_AP` |
-| `ithaca::ap_secure` | STATIC | L2 bez I/O: obal relay (Noise NK), ap obal (Noise NN), rámce, ověřovací rámec, otisky, obalení tajemství | `ITHACA_LIB_WITH_AP` |
+| `ithaca::ap_secure` | STATIC | L2 bez I/O: obal relay (Noise NK), ap obal (Noise NN), rámce, ověřovací rámec, otisky, obalení tajemství, párování se závazkem (`pairing.h`: závazek, krátký kód SAS, QR) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_identity` | STATIC | L4 bez I/O: seznam zařízení, pravidla přijetí, nová verze seznamu, `DeviceListKeeper` | `ITHACA_LIB_WITH_AP` |
-| `ithaca::ap_control` | STATIC | L5 bez I/O: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (vydává příkazy, čeká na výsledky) | `ITHACA_LIB_WITH_AP` |
+| `ithaca::ap_control` | STATIC | L5 bez I/O: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (vydává příkazy, čeká na výsledky); verze 2 zpráv (vyjednává se v `hello`): párování se závazkem – QR a krátký kód ([`ap/pairing.md`](ap/pairing.md)), offline schránka a push ([`ap/mailbox.md`](ap/mailbox.md)) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_transport` | STATIC | L1: port `Link`, vlastní klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner` (jediné místo protokolu se sokety a vláknem) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_connection` | STATIC | spojení nad sítí: `fetchCompat`, `ControlConnection`, `SessionConnection` – skládá L1 s automaty L5, události frontou | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_profile` | STATIC | profil zařízení na disku: identita (klíče v souboru jen pro uživatele), nastavení, účet se seznamem zařízení, připnutý klíč služby, zámek složky | `ITHACA_LIB_WITH_AP` |

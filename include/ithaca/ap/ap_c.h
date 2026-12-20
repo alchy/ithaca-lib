@@ -66,6 +66,16 @@ extern "C" {
 // rozbije stavajici volani; mensi pri pridani funkce. Rozhrani ap_* zacina na 1.0.0 (nastupce
 // predchoziho rozhrani 2.0.0 se stejnymi funkcemi pod novym jmenem; zpetna kompatibilita neni). Volajici prijme knihovnu se stejnym hlavnim cislem a aspon takovou verzi, s jakou
 // byl prelozen (balicek Pythonu ap to kontroluje pri nacteni).
+// 10100 (1.1.0, jeden balik doplnku S19, jen pridava):
+// - relace: ap_device_session_wake, ap_session_connection_wake (udalost / pole "woken"), straz
+//   ITHACA_AP_BUFFER_DEFINED pro <ithaca/core/c_buffer.h>; v C++ makeCallbackDeviceKeys
+//   v ap_c_extension.h;
+// - primitiva: ap_base32_* / ap_crockford_* / ap_base45_*, ap_hmac_sha1 / sha512, ap_blake2b,
+//   ap_sha256_stream_*, ap_argon2id, ap_seal_to_device*, ap_open_from_device,
+//   ap_verify_key_agreement_signature, ap_read_private_file, ap_shred_file;
+// - verze 2 ridicich zprav (parovani se zavazkem a QR, offline schranka, push), ap_pairing_*,
+//   ap_*_claim_device_add, ap_*_verify_pairing_qr, ap_*_register_push / unregister_push,
+//   ap_*_mailbox_put / fetch / ack, ap_device_connect_to_failure.
 #define AP_API_VERSION 10100
 
 // Kody chyb (shodne s ithaca::ErrorCode).
@@ -174,6 +184,31 @@ AP_API int32_t ap_fingerprint_text(const uint8_t* fingerprint, size_t size, cons
 // Parovaci kod (32 B) z podpisoveho klice noveho zarizeni a uzivatelskeho klice uctu.
 AP_API int32_t ap_pairing_code(const uint8_t* signing_key, size_t signing_key_size, const uint8_t* user_public_key,
                                      size_t user_public_key_size, ap_buffer* out_code);
+// ---- Parovani se zavazkem (verze 2; docs/ap/pairing.md) ----
+// Vstupy jsou JSON s bajty v hex: "pairing_id" (16 B), "signing_key" a "key_agreement_key" noveho
+// zarizeni (65 B), "user_public_key" (65 B), "nonce_a" / "nonce_b" (32 B), "commit" (32 B).
+// Zavazek noveho zarizeni (32 B) = SHA-256("ap-pair-commit/1" || signing_key || key_agreement_key || nonce_b).
+AP_API int32_t ap_pairing_commit(const uint8_t* signing_key, size_t signing_key_size, const uint8_t* key_agreement_key,
+                                 size_t key_agreement_key_size, const uint8_t* nonce_b, size_t nonce_b_size,
+                                 ap_buffer* out_commit);
+// Overi odhalene nonce_b proti zavazku. AP_VERIFICATION_FAILED = nesedi (mozny podvrh relay).
+AP_API int32_t ap_pairing_verify_commit(const uint8_t* commit, size_t commit_size, const uint8_t* signing_key,
+                                        size_t signing_key_size, const uint8_t* key_agreement_key,
+                                        size_t key_agreement_key_size, const uint8_t* nonce_b, size_t nonce_b_size);
+// Kratky overovaci kod (6 cislic, napr. "042917"). params_json: {"pairing_id","signing_key",
+// "key_agreement_key","user_public_key","nonce_a","nonce_b"}. Kod je k zobrazeni, ne do logu.
+AP_API int32_t ap_pairing_sas(const uint8_t* params_json, size_t params_size, ap_buffer* out_text);
+// Text QR noveho zarizeni "AP-PAIR:1:<32 hex pairing_id>:<64 hex tag>" (107 znaku, alfanumericky
+// rezim QR; nic tajneho). params_json: {"pairing_id","signing_key","key_agreement_key","user_public_key","commit"}.
+AP_API int32_t ap_pairing_qr_text(const uint8_t* params_json, size_t params_size, ap_buffer* out_text);
+// Rozebere text QR (prisne) do JSON {"version","pairing_id","tag"}. AP_FORMAT = neni to QR parovani,
+// AP_UNSUPPORTED = jina verze.
+AP_API int32_t ap_pairing_qr_parse(const char* qr_text, ap_buffer* out_json);
+// Overi text QR proti zadosti (params_json jako u ap_pairing_qr_text). AP_OK = sedi;
+// AP_VERIFICATION_FAILED = klice nesedi (podvrh); AP_INVALID_ARGUMENT = QR jine zadosti;
+// AP_FORMAT / AP_UNSUPPORTED jako ap_pairing_qr_parse.
+AP_API int32_t ap_pairing_qr_verify(const char* qr_text, const uint8_t* params_json, size_t params_size);
+
 // Rozebere signed_device_list (obal i obsah; podpis seznamu NEOVERUJE) do JSON
 // {"version","list_hash","previous_list_hash","user_id","realm","issued_at","devices":[...]}.
 AP_API int32_t ap_device_list_describe(const uint8_t* signed_device_list, size_t size, ap_buffer* out_json);
@@ -657,6 +692,53 @@ AP_API int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* se
 AP_API int32_t ap_read_private_file(const char* path, size_t max_size, ap_buffer* out_data);
 // Prepise soubor nulami a smaze ho; odkaz nenasleduje ani nemaze. AP_NOT_FOUND = soubor neni.
 AP_API int32_t ap_shred_file(const char* path);
+
+// ---- Verze 2 ridicich zprav (od 1.1.0; docs/ap/pairing.md, docs/ap/mailbox.md) ----
+// Vyjednani: config "protocol_versions":[1,2] (ap_client_create, ap_connection_open, ap_server_create)
+// nebo options "protocol_versions":[1,2] (ap_device_open). Bez vyjednane verze 2 vraci funkce
+// AP_UNSUPPORTED. Ostatni chyby jako u operaci automatu (AP_INVALID_ARGUMENT stav / parametr, u
+// ap_connection_* a ap_device_* navic AP_IO). Vysledky prichazeji jako udalosti (docs/api/ap_c.md):
+// pairing_sas_ready, pairing_commit_mismatch, device_add_claimed_elsewhere, push_registered,
+// push_unregistered, mailbox_stored, mailbox_fetched, mailbox_acked, mailbox_available(_received).
+// platform: "fcm" | "apns". token: 1..4096 tisknutelnych ASCII znaku (tajemstvi, nikam se neloguje).
+// box: 1..32768 B (pro relay nepruhledny). expires_in: 1..604800 s. max_items: 1..64.
+// item_ids: zretezena 16B id (1..64 kusu, bez opakovani).
+AP_API int32_t ap_client_claim_device_add(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms);
+AP_API int32_t ap_client_verify_pairing_qr(ap_client* client, const uint8_t* pairing_id, size_t size, const char* qr_text,
+                                           uint64_t now_ms);
+AP_API int32_t ap_client_register_push(ap_client* client, const char* platform, const char* token, uint64_t now_ms);
+AP_API int32_t ap_client_unregister_push(ap_client* client, uint64_t now_ms);
+AP_API int32_t ap_client_mailbox_put(ap_client* client, const uint8_t* target_device_id, size_t target_size,
+                                     const uint8_t* box, size_t box_size, uint32_t expires_in, uint64_t now_ms);
+AP_API int32_t ap_client_mailbox_fetch(ap_client* client, uint32_t max_items, uint64_t now_ms);
+AP_API int32_t ap_client_mailbox_ack(ap_client* client, const uint8_t* item_ids, size_t size, uint64_t now_ms);
+
+AP_API int32_t ap_connection_claim_device_add(ap_connection* connection, const uint8_t* pairing_id, size_t size);
+AP_API int32_t ap_connection_verify_pairing_qr(ap_connection* connection, const uint8_t* pairing_id, size_t size,
+                                               const char* qr_text);
+AP_API int32_t ap_connection_register_push(ap_connection* connection, const char* platform, const char* token);
+AP_API int32_t ap_connection_unregister_push(ap_connection* connection);
+AP_API int32_t ap_connection_mailbox_put(ap_connection* connection, const uint8_t* target_device_id, size_t target_size,
+                                         const uint8_t* box, size_t box_size, uint32_t expires_in);
+AP_API int32_t ap_connection_mailbox_fetch(ap_connection* connection, uint32_t max_items);
+AP_API int32_t ap_connection_mailbox_ack(ap_connection* connection, const uint8_t* item_ids, size_t size);
+
+AP_API int32_t ap_device_claim_device_add(ap_device* device, const uint8_t* pairing_id, size_t size);
+AP_API int32_t ap_device_verify_pairing_qr(ap_device* device, const uint8_t* pairing_id, size_t size, const char* qr_text);
+AP_API int32_t ap_device_register_push(ap_device* device, const char* platform, const char* token);
+AP_API int32_t ap_device_unregister_push(ap_device* device);
+AP_API int32_t ap_device_mailbox_put(ap_device* device, const uint8_t* target_device_id, size_t target_size,
+                                     const uint8_t* box, size_t box_size, uint32_t expires_in);
+AP_API int32_t ap_device_mailbox_fetch(ap_device* device, uint32_t max_items);
+AP_API int32_t ap_device_mailbox_ack(ap_device* device, const uint8_t* item_ids, size_t size);
+// Jako ap_device_connect_to; *out_failure dostane typovany duvod vzdy (i pri AP_OK = 0 "none"):
+// 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline (cil nema spojeni - lze nechat
+// zpravu ve schrance), 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other.
+AP_API int32_t ap_device_connect_to_failure(ap_device* device, const uint8_t* device_id, size_t size,
+                                            const char* application, int32_t timeout_ms,
+                                            ap_device_session** out_session, int32_t* out_failure);
+// Jmeno duvodu z ap_device_connect_to_failure ("peer_offline"); staticky retezec, neuvolnuje se.
+AP_API const char* ap_connect_failure_name(int32_t failure);
 
 /* AP-CDEF-END */
 
