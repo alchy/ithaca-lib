@@ -20,7 +20,7 @@ Result<std::vector<uint8_t>> readPrivateSmallFile(const std::string& path, size_
     if (!is_private.ok()) return is_private.error();
     // Predbezna kontrola jen kvuli kodu chyby: volna prava = VerificationFailed (io vraci Io).
     if (!is_private.value()) return makeError(ErrorCode::VerificationFailed, "file is not private to the user: " + path);
-    // Samotne cteni (bez nasledovani odkazu, mez velikosti) dela io::readPrivateFile (doplnek S19 bod 13).
+    // Samotne cteni (bez nasledovani odkazu, mez velikosti) dela io::readPrivateFile (cteni soukromeho souboru z main).
     return io::readPrivateFile(path, max_bytes);
 }
 

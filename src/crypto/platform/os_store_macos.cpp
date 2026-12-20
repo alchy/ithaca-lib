@@ -86,7 +86,9 @@ Result<CfOwned<CFMutableDictionaryRef>> passwordQuery(const SecretSlot& slot) {
     CfOwned<CFStringRef>            service = cfString(slot.service);
     CfOwned<CFStringRef>            account = cfString(slot.account);
     CfOwned<CFMutableDictionaryRef> query = newDictionary();
-    if (!service || !account || !query) return makeError(ErrorCode::Internal, "macos_keychain: out of memory");
+    // CFStringCreateWithBytes vraci NULL hlavne pro neplatne UTF-8 (alokace par bajtu prakticky neselze).
+    if (!service || !account) return makeError(ErrorCode::InvalidArgument, "macos_keychain: service or account is not valid UTF-8");
+    if (!query) return makeError(ErrorCode::Internal, "macos_keychain: out of memory");
     CFDictionarySetValue(query.get(), kSecClass, kSecClassGenericPassword);
     CFDictionarySetValue(query.get(), kSecAttrService, service.get());
     CFDictionarySetValue(query.get(), kSecAttrAccount, account.get());

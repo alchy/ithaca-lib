@@ -102,7 +102,11 @@ def render_table(catalog):
                 fields.append("{%s, FieldType::Enum, %d}" % (literal(field["name"]), enum_names.index(kind[5:])))
             else:
                 fields.append("{%s, FieldType::%s, -1}" % (literal(field["name"]), FIELD_TYPES[kind]))
-        lines.append("constexpr FieldRow kEventFields_%d[] = {%s};" % (index, ", ".join(fields)))
+        if fields:
+            lines.append("constexpr FieldRow kEventFields_%d[] = {%s};" % (index, ", ".join(fields)))
+        else:
+            # Pole nulove delky MSVC odmita (C2466): udalost bez poli ma prazdny ukazatel, pocet 0.
+            lines.append("constexpr const FieldRow* kEventFields_%d = nullptr;" % index)
     lines += ["", "constexpr EventRow kEventRows[] = {"]
     for index, event in enumerate(catalog["events"]):
         lines.append("    {%s, log::Severity::%s, %s, kEventFields_%d, %d}," % (

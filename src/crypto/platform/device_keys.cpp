@@ -6,7 +6,7 @@
 // Prevzato z WIP (audit-fixes, src/crypto/platform_device_keys.cpp) a upraveno: OS cast v adapterech
 // os_store_*.cpp, softwarovy rezim odstranen (WIP sifroval skalary klicem odvozenym z konstanty a
 // nonce na disku - zadna ochrana; testy maji SoftwareDeviceKeys), na macOS bez Secure Enclave drzi
-// skalary primo polozka Keychain (WIP: klic sifrujici klic (KEK) v Keychain + obalka na disku), Linux bez podpory (keyring
+// skalary primo polozka Keychain (WIP: v Keychain klic, ktery sifroval skalary, a sifrovane skalary v souboru na disku), Linux bez podpory (keyring
 // @u neni trvaly), soubezne open chrani zamek souboru.
 #include <ithaca/crypto/platform_device_keys.h>
 
@@ -338,6 +338,17 @@ Status PlatformDeviceKeys::deleteKeys(const Options& options) {
     if (const Status valid = validate(options); !valid.ok()) return valid;
     const Result<Slot> slot = slotOf(options);
     if (!slot.ok()) return slot.error();
+    // Stejny zamek jako open(): mazani nesmi bezet soubezne se zakladanim tehoz profilu. Slozku
+    // mazani nezaklada - kdyz neni, neni ani znacka a zamek neni kde drzet.
+    std::unique_ptr<io::FileLock> lock;
+    std::error_code               dir_ec;
+    if (std::filesystem::is_directory(util::u8path(options.metadata_dir), dir_ec)) {
+        Result<std::unique_ptr<io::FileLock>> acquired = io::FileLock::acquire(slot.value().lock_path);
+        if (!acquired.ok()) return acquired.error();
+        lock = acquired.take();
+    } else if (dir_ec && dir_ec != std::errc::no_such_file_or_directory) {
+        return makeError(ErrorCode::Io, "PlatformDeviceKeys: cannot read metadata_dir: " + dir_ec.message());
+    }
     Status first = okStatus();
     const auto keep = [&](const Status& status) {
         if (!status.ok() && first.ok()) first = status;
@@ -361,7 +372,11 @@ Status PlatformDeviceKeys::deleteKeys(const Options& options) {
         if (!status.ok() && marker_kind == kind.name) keep_marker = true;
         keep(status);
     }
-    if (platform::secretHeldKind() != nullptr) keep(platform::deleteSecret(scalarSlot(options, slot.value())));
+    if (const char* secret_kind = platform::secretHeldKind(); secret_kind != nullptr) {
+        const Status status = platform::deleteSecret(scalarSlot(options, slot.value()));
+        if (!status.ok() && marker_kind == secret_kind) keep_marker = true;   // stejne pravidlo jako u cipu
+        keep(status);
+    }
     if (keep_marker) return first;
     std::error_code ec;
     std::filesystem::remove(util::u8path(slot.value().marker_path), ec);   // neexistujici znacka neni chyba

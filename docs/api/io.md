@@ -76,11 +76,15 @@ Result<bool> isPrivateDirectory(const std::string& path);
   seznam přístupu (DACL – seznam, kdo smí ke složce) s jediným záznamem pro uživatele; složka se otevře
   bez sledování odkazu (junction, symlink) a vlastník musí být uživatel nebo skupina Administrators.
   Opakované volání nevadí. Rodiče, kteří už existují, se nemění; nově založení rodiče dostanou výchozí práva.
+  Ochrana proti odkazu platí jen pro **poslední** článek cesty: odkazy v rodičovských složkách se
+  následují (stejně jako u `readPrivateFile`), cestu tedy skládejte z důvěryhodného kořene (složka aplikace).
 - Chyby `ensurePrivateDirectory`: prázdná cesta = `InvalidArgument`; symbolický odkaz, soubor, cizí
   vlastník nebo selhání systému = `Io` (text říká proč).
 - `isPrivateDirectory` → `true` jen pro složku uživatele, ke které nikdo další nemá přístup; každý
-  odkaz (i na soubor nebo visící, na Windows i junction) = `false`; cesta neexistuje nebo je to soubor = `NotFound`; jiná chyba
-  systému = `Io`.
+  odkaz (i na soubor nebo visící, na Windows i junction) = `false`; cesta neexistuje, je prázdná nebo je
+  to soubor = `NotFound`; jiná chyba systému = `Io`. Je to jen kontrola: na Windows se seznam přístupu
+  čte podle cesty (ne přes popisovač), takže výsledek platí v okamžiku volání; zakládá a opravuje
+  `ensurePrivateDirectory`.
 - Vlákna: obě funkce sahají na disk – volat z pracovního vlákna, ne z GUI ani audio vlákna.
 - `false` z `isPrivateDirectory` znamená „existuje, ale není soukromá“: profil s klíči pak **neotevírat**
   (vrátit `Io`) nebo zavolat `ensurePrivateDirectory`, která práva opraví (POSIX přepne na `0700`).

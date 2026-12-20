@@ -79,7 +79,8 @@ const char* secretHeldKind() noexcept;
 Result<std::unique_ptr<NativeKeyPair>> openNative(std::string_view kind, std::string_view slot_hex);
 // Zalozi novy par. Unsupported = druh na tomto stroji nejde (zkusi se dalsi).
 Result<std::unique_ptr<NativeKeyPair>> createNative(std::string_view kind, std::string_view slot_hex);
-// Smaze par; neexistujici par ani nedostupny druh neni chyba.
+// Smaze par; neexistujici par neni chyba. Druh, ktery tento proces nevidi (bez entitlementu, bez TPM),
+// vrati Unsupported - zda to vadi, rozhoduje PlatformDeviceKeys::deleteKeys podle znacky.
 Status deleteNative(std::string_view kind, std::string_view slot_hex);
 
 }  // namespace ithaca::crypto::platform

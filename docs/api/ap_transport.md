@@ -127,9 +127,26 @@ cookies ani opakované použití spojení – jen to, co zařízení potřebuje 
 řetězce proxy autentizace (`Authorization`, přihlašovací pár, `CONNECT` požadavek) se v
 `proxy_tunnel.cpp` bezpečně nulují přes `crypto::secureZero`.
 
-Hlavička `Accept` je ve výchozí verzi `application/json`. Přetížení
-`httpGet(relay, path, accept, options, failure)` pošle vlastní hodnotu (DoH JSON u Cloudflare
-vyžaduje `application/dns-json`, jinak vrací stav 400); prázdná hodnota nebo řídicí znaky = `InvalidArgument`.
+Podpisy (`failure` je nepovinný, výchozí `nullptr`):
+
+<!-- doc-check: skip - deklarace z hlavicky, ne samostatny priklad -->
+```cpp
+Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query,
+                             const TransportOptions& options, ConnectFailure* failure = nullptr);
+Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, std::string_view accept,
+                             const TransportOptions& options, ConnectFailure* failure = nullptr);
+```
+
+`HttpResponse` = `head` (`HttpHead`: `status` jako `int` a `header("jmeno")`) a `body` (`std::string`).
+**Stav jiný než 200 chyba není**: `httpGet` vrátí `ok()` a stav je v `head.status`; jak ho naložit,
+rozhoduje volající (ukázka níže z něj dělá `Io`). `ConnectFailure` (je-li předán) dostane důvod selhání
+spojení (`dns`, `tcp`, `tls`, `certificate`, `timeout`). `RelayAddress{"host", 443}` je přímé složení,
+`RelayAddress::parse("host")` přijme i text s portem a bez portu dá 443 (`kDefaultRelayPort`).
+
+Hlavička `Accept` je ve výchozí verzi `application/json`. Přetížení s parametrem `accept` pošle
+vlastní hodnotu (DoH JSON u Cloudflare vyžaduje `application/dns-json`, jinak vrací stav 400);
+prázdná hodnota nebo řídicí znaky = `InvalidArgument`. Python tuto funkci nenabízí (DoH v Pythonu je
+`ithaca.ap.platform.lookup_dns_pin`).
 
 ```cpp
 #include <ithaca/ap/transport/http_client.h>

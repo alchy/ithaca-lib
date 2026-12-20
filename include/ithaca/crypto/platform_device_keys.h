@@ -48,7 +48,7 @@ public:
         std::string account_or_profile_id;   // rozlisi profily, napr. profileIdFromDirectory(slozka_profilu)
         std::string metadata_dir;            // slozka pro znacku; zalozi se jako soukroma (io::ensurePrivateDirectory)
         bool        create_if_missing = true;   // false: kdyz klice nejsou, NotFound
-        bool        use_hardware = true;        // false: rovnou macos_keychain / windows_cng (bez Secure Enclave / TPM)
+        bool        use_hardware = true;        // jen pri zakladani; false: rovnou macos_keychain / windows_cng. Existujici znacka se otevre v ulozisti, ktere uvadi.
     };
 
     // Otevre klice podle znacky, nebo zalozi nove (pravidla vyse). Behem open drzi zamek
@@ -64,7 +64,10 @@ public:
     static Result<std::string> profileIdFromDirectory(std::string_view profile_dir);
 
     // Smaze klice z uloziste OS (vsechny druhy, ktere na platforme existuji) i znacku. Co neexistuje,
-    // neni chyba. Vraci prvni chybu, ale zkusi smazat vse. Chyba: InvalidArgument, Device, Io.
+    // neni chyba. Vraci prvni chybu, ale zkusi smazat vse. Kdyz se nepodari smazat klice druhu, ktery
+    // uvadi znacka, znacka zustane (dalsi volani chybu hlasi znovu). Druh, ktery proces nevidi
+    // (bez entitlementu, bez TPM), je Unsupported jen kdyz ho uvadi znacka. Bere zamek profilu jako open().
+    // Chyba: InvalidArgument, Busy, Unsupported, Device, Io.
     static Status deleteKeys(const Options& options);
 
     ~PlatformDeviceKeys() override;

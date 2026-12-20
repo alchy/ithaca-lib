@@ -11,12 +11,20 @@ ležely v souboru).
 | S19, bod 17–20 | Položky seznamu doplňků ithaca-lib („S19“) z plánu převzetí; tato stránka popisuje body 17 (klíče zařízení) a 18 (tajemství). Audit C-07 = nález, že klíče zařízení ležely v souboru. |
 | profil | Složka s daty jednoho zařízení (`metadata_dir`); u fasády [ap_device](ap_device.md) je to složka profilu. |
 | úložiště OS | Místo pro klíče a tajemství, které spravuje systém: macOS klíčenka (Keychain) a čip Secure Enclave, Windows DPAPI (šifrování vázané na přihlášeného uživatele), CNG/KSP (poskytovatel klíčů Windows) a čip TPM 2.0. |
+| P-256, Low-S, SEC1, RT | Křivka a formáty klíčů a podpisů a „real-time“ vlákna – vysvětluje [crypto](crypto.md) (Pojmy). |
 | značka | Soubor `.ithaca_pdk_<id>.bin` ve složce profilu s druhem úložiště a **veřejnými** klíči; tajemství v něm není. |
 | `ap` (Python) | Balíček `ithaca.ap` – Python nad C API knihovny ([ap_python](ap_python.md)); chyby jsou výjimky `ap.ApError` s atributy `name` (jméno kódu, např. `"Unsupported"`), `code` a `message`. |
 
 ## Účel
 
-Dvě věci, obě v úložišti, které spravuje operační systém, ne v souboru aplikace:
+Dvě věci, obě v úložišti, které spravuje operační systém, ne v souboru aplikace. Jediná výjimka je
+druh `windows_cng` (`DeviceKeyStorage::File`): klíč leží v souboru, ale ten spravuje Windows (softwarový
+KSP) a chrání ho DPAPI, ne aplikace. Je to přípustný stav na Windows bez TPM; aplikace ho pozná ze
+`storage()` a může ho uživateli ukázat.
+
+Aplikace obvykle **nepoužívá `PlatformDeviceKeys` přímo**: fasáda [ap_device](ap_device.md) ho otevře
+sama (`key_store = "platform"`) a druh úložiště ukáže v `DeviceStatus::key_store`. Přímé použití je pro
+kód, který stojí pod fasádou, a pro testy.
 
 - **`PlatformDeviceKeys`** – identita zařízení (dva klíče P-256: podpisový a dohodový) jako
   implementace portu [`crypto::DeviceKeys`](crypto.md). Soukromé klíče z úložiště nikdy nevyjdou.
@@ -49,7 +57,9 @@ v OS chybí, **nikdy nezaloží novou identitu potichu**.
 
 - **Nic není RT-bezpečné.** Volání úložiště OS blokují (čip odpovídá desítky milisekund, první
   přístup ke klíčence může čekat na uživatele). Nevolat z audio ani z GUI vlákna.
-- Metody `PlatformDeviceKeys` smí volat víc vláken – objekt je řadí vlastním zámkem.
+- Metody `PlatformDeviceKeys` smí volat víc vláken – objekt je řadí vlastním zámkem. To je výjimka
+  z obecného pravidla portu `DeviceKeys` v [crypto](crypto.md) (instance patří jednomu vláknu);
+  pro `PlatformDeviceKeys` platí toto.
 - `open()` drží zámek souborem `<metadata_dir>/.ithaca_pdk_<id>.lock` jen po dobu svého běhu (zakládání
   nebo otevírání): souběžné `open()` téhož profilu v jiném procesu dostane hned `Busy`. Otevřený objekt
   zámek nedrží – výhradní přístup k profilu za běhu hlídá zámek profilu v `ap_profile`. V Pythonu tedy
@@ -87,7 +97,11 @@ public:
     Status deleteStoredKeys() override;
     std::string storeKind() const;
     bool created() const;
+    DeviceKeyStorage storage() const;                                 // Enclave | Tpm | Keychain | File
+    std::string fallbackReason() const;                               // "" = bez zalozni cesty
 };
+enum class DeviceKeyStorage { Enclave, Tpm, Keychain, File };        // platform_device_keys.h
+const char* deviceKeyStorageName(DeviceKeyStorage storage) noexcept; // "enclave" | "tpm" | "keychain" | "file"
 
 class PlatformSecretStore {   // jen staticke funkce
 public:
@@ -123,9 +137,9 @@ Chyby jsou výjimky `ap.ApError` (podtřídy `InvalidArgumentError`, `FormatErro
 |---|---|
 | `service_name` | jméno služby v úložišti OS, např. `"ithaca.ap"` (povinné) |
 | `account_or_profile_id` | rozliší profily; obvykle `profileIdFromDirectory(složka_profilu)` (povinné) |
-| `metadata_dir` | složka pro značku a zámek; založí se jen pro uživatele (`io::ensurePrivateDirectory`) (povinná) |
+| `metadata_dir` | složka pro značku a zámek; založí se jen pro uživatele (`io::ensurePrivateDirectory`) (povinná); `open()` ji založí sám, předchozí `ensurePrivateDirectory` v příkladu jen ukazuje kontrolu chyby dřív |
 | `create_if_missing` | `true` (výchozí): když klíče nejsou, založí je; `false`: `NotFound` |
-| `use_hardware` | `true` (výchozí): nejdřív čip (Secure Enclave, TPM). Když čip na stroji není nebo k němu aplikace nemá oprávnění (`Unsupported` od čipu), `open()` **sám pokračuje** dalším druhem (`macos_keychain`, `windows_cng`); `Unsupported` vrátí, až když není žádný druh. Jiná chyba čipu (`Device`) se vrátí hned. `false`: čip se přeskočí |
+| `use_hardware` | `true` (výchozí): nejdřív čip (Secure Enclave, TPM). Když čip na stroji není nebo k němu aplikace nemá oprávnění (`Unsupported` od čipu), `open()` **sám pokračuje** dalším druhem (`macos_keychain`, `windows_cng`); `Unsupported` vrátí, až když není žádný druh. Jiná chyba čipu (`Device`) se vrátí hned. `false`: čip se přeskočí. Platí jen pro zakládání: existující značka se otevře v úložišti, které uvádí (identita se nemění) |
 
 Metody:
 
@@ -137,7 +151,8 @@ Metody:
   Čip, ke kterému proces nemá přístup (macOS bez entitlementu, Windows bez TPM), vrátí `Unsupported`
   jen tehdy, když značka profilu říká, že klíče jsou právě v něm (jinak by smazání hlásilo úspěch a klíč
   v čipu zůstal); značka pak zůstane, takže další `deleteKeys` chybu hlásí znovu. Poškozená nebo cizí
-  značka smazání neblokuje. Jen půlka páru v čipu (pád mezi založením klíčů) = `Format` při `open()`.
+  značka smazání neblokuje. Totéž platí pro klíčenku: když selže smazání tajemství druhu ze značky,
+  značka zůstane. `deleteKeys` bere stejný zámek profilu jako `open()` (souběh = `Busy`). Jen půlka páru v čipu (pád mezi založením klíčů) = `Format` při `open()`.
 - `sign`, `signingPublicKey`, `agree`, `keyAgreementPublicKey` – port `DeviceKeys`. `sign` vrací
   `P256Signature` = `std::array<uint8_t, 64>` (r‖s, Low-S), bajty jsou přímo prvky pole
   ([crypto](crypto.md)). Python podpis nenabízí: klíče zařízení v Pythonu používá `ap.Device`
@@ -151,7 +166,7 @@ Metody:
   (texty chyb čipu, např. `-34018` bez entitlementu nebo `errSecParam`, případně `use_hardware=false`);
   prázdné = bez záložní cesty nebo klíče jen otevřené podle značky. Bez tajemství.
 
-**Záložní cesta je vidět jen ve stavu, kniha ji nelogují.** macOS mapuje `-34018`, `errSecNotAvailable`,
+**Záložní cesta je vidět jen ve stavu, knihovna ji neloguje.** macOS mapuje `-34018`, `errSecNotAvailable`,
 `errSecUnimplemented`, `errSecParam` i `errSecNoSuchAttr` na `Unsupported` čipu a `open()` pak použije
 klíčenku. Aplikace po `open()` přečte `storage()` a `fallbackReason()` a nestandardní stav (klíče mimo čip)
 zapíše přes `ap_events`.
@@ -205,7 +220,7 @@ s anglickým textem bez tajemství a loguje ho volající (fasáda, aplikace) sv
 |---|---|
 | `InvalidArgument` | prázdné jméno služby, účtu nebo složky; délka tajemství mimo 1–4096 |
 | `NotFound` | `create_if_missing = false` a klíče nejsou; tajemství není |
-| `Busy` | profil má otevřený jiný objekt nebo proces; souběžný zápis tajemství se nepodařilo dokončit |
+| `Busy` | jiný proces nebo vlákno právě profil otevírá, zakládá nebo maže (zámek jen po dobu `open()` / `deleteKeys()`); souběžný zápis tajemství se nepodařilo dokončit |
 | `Device` | úložiště OS operaci odmítlo nebo klíč, který značka slibuje, chybí |
 | `Format` | osiřelý klíč bez značky; poškozená značka; tajemství jiné délky |
 | `VerificationFailed` | značka s cizími právy; veřejné klíče se neshodují |
