@@ -257,12 +257,13 @@ for (const device::Event& event : me.waitEvents(1000)) {
         std::vector<control::MailboxItemId> done;
         for (const control::MailboxItem& item : fetched->items) {
             if (!already_seen(item.item_id)) {                    // trvalé úložiště aplikace (přežije restart)
-                if (!open_and_handle(item.from_device_id, item.box)) {   // bool; výjimky aplikace zachytit uvnitř
-                    log_warning("mailbox item rejected");                // ověřit původ; nejde otevřít = zalogovat
-                }
+                // Handled: Ok | Rejected (podvrh, neznámý odesílatel, přehrání) | Transient (disk, úložiště klíčů)
+                const Handled handled = open_and_handle(item.from_device_id, item.box);   // výjimky zachytit uvnitř
+                if (handled == Handled::Transient) continue;     // NEpotvrdit: zůstane ve frontě, zkusit později
+                if (handled == Handled::Rejected) log_warning("mailbox item rejected");   // bez obsahu
                 remember(item.item_id, item.expires_at);
             }
-            done.push_back(item.item_id);                         // potvrdit i nezpracovatelnou položku
+            done.push_back(item.item_id);                         // potvrdit zpracovanou i odmítnutou položku
         }
         if (!done.empty()) me.ackMailbox(done);
         if (fetched->more) me.fetchMailbox(64);          // relay má další položky
@@ -336,10 +337,12 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
                     if item.item_id not in seen:                  # seen: id -> expires_at (idempotence)
                         try:
                             open_and_handle(item.from_device_id, item.box)   # ověřit původ
-                        except Exception as err:                  # poškozený / podvržený box
+                        except TransientError:                    # disk, úložiště klíčů: NEpotvrdit, zkusit později
+                            continue
+                        except Exception as err:                  # poškozený / podvržený / přehraný box
                             log.warning("mailbox item rejected: %s", type(err).__name__)
                         seen[item.item_id] = item.expires_at
-                    done.append(item.item_id)                     # potvrdit i nezpracovatelnou položku
+                    done.append(item.item_id)                     # potvrdit zpracovanou i odmítnutou položku
                 if done:
                     dev.mailbox_ack(done)
                 if event.more:
