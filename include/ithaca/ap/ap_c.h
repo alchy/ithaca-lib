@@ -66,7 +66,7 @@ extern "C" {
 // rozbije stavajici volani; mensi pri pridani funkce. Rozhrani ap_* zacina na 1.0.0 (nastupce
 // predchoziho rozhrani 2.0.0 se stejnymi funkcemi pod novym jmenem; zpetna kompatibilita neni). Volajici prijme knihovnu se stejnym hlavnim cislem a aspon takovou verzi, s jakou
 // byl prelozen (balicek Pythonu ap to kontroluje pri nacteni).
-// 10100 (1.1.0, jeden balik doplnku S19, jen pridava):
+// 10100 (jeden balik doplnku S19, jen pridava):
 // - relace: ap_device_session_wake, ap_session_connection_wake (udalost / pole "woken"), straz
 //   ITHACA_AP_BUFFER_DEFINED pro <ithaca/core/c_buffer.h>; v C++ makeCallbackDeviceKeys
 //   v ap_c_extension.h;
@@ -75,7 +75,8 @@ extern "C" {
 //   ap_verify_key_agreement_signature, ap_read_private_file, ap_shred_file;
 // - verze 2 ridicich zprav (parovani se zavazkem a QR, offline schranka, push), ap_pairing_*,
 //   ap_*_claim_device_add, ap_*_verify_pairing_qr, ap_*_register_push / unregister_push,
-//   ap_*_mailbox_put / fetch / ack, ap_device_connect_to_failure.
+//   ap_*_mailbox_put / fetch / ack, ap_device_seal_to_device, ap_device_open_from_device,
+//   ap_device_connect_to_failure.
 #define AP_API_VERSION 10100
 
 // Kody chyb (shodne s ithaca::ErrorCode).
@@ -730,6 +731,19 @@ AP_API int32_t ap_device_unregister_push(ap_device* device);
 AP_API int32_t ap_device_mailbox_put(ap_device* device, const uint8_t* target_device_id, size_t target_size,
                                      const uint8_t* box, size_t box_size, uint32_t expires_in);
 AP_API int32_t ap_device_mailbox_fetch(ap_device* device, uint32_t max_items);
+// Zapeceti box pro cil schranky klici, ktere zarizeni drzi (Device::sealToDevice): cil ze seznamu
+// zarizeni uctu (podpis dohodoveho klice se overi) nebo kontakt s key_agreement_key. Obsah
+// i associated_data urcuje aplikace. AP_NOT_FOUND = cil bez znameho dohodoveho klice;
+// AP_VERIFICATION_FAILED = podpis v seznamu neplati. Vystup = data + 82 B. (od 10100)
+AP_API int32_t ap_device_seal_to_device(const ap_device* device, const uint8_t* target_device_id, size_t target_size,
+                                        const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
+                                        size_t associated_data_size, ap_buffer* out_sealed);
+// Otevre box zapeceteny pro toto zarizeni klici profilu (Device::openFromDevice). AP_INVALID_ARGUMENT,
+// AP_FORMAT, AP_VERIFICATION_FAILED = vadny nebo cizi box (zahodit a potvrdit); AP_DEVICE, AP_INTERNAL =
+// docasne (nepotvrzovat). out_plaintext se pred uvolnenim vynuluje (ap_buffer_free). (od 10100)
+AP_API int32_t ap_device_open_from_device(const ap_device* device, const uint8_t* sealed, size_t sealed_size,
+                                          const uint8_t* associated_data, size_t associated_data_size,
+                                          ap_buffer* out_plaintext);
 AP_API int32_t ap_device_mailbox_ack(ap_device* device, const uint8_t* item_ids, size_t size);
 // Jako ap_device_connect_to; *out_failure dostane typovany duvod vzdy (i pri AP_OK = 0 "none"):
 // 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline (cil nema spojeni - lze nechat

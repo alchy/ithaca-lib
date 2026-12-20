@@ -11,6 +11,7 @@ import os
 import unittest
 
 import ithaca.ap.core as core
+from ithaca.ap import primitives
 from ithaca.ap.errors import (ApError, FormatError, InvalidArgumentError, NotFoundError, PeerOfflineError,
                               VerificationFailedError)
 from flow_relay import TestRelay, load_fixture
@@ -295,7 +296,10 @@ class Version2FlowTests(unittest.TestCase):
         relay.pump()
         self.assertEqual(mac.last("push_registered").platform, "fcm")
         relay.drop(mac)
-        pc.client.mailbox_put(mac.peer.device_id, b"sealed box", 3600, relay.now_ms)
+        # Box zapeceti primitivum seal_to_device (obsah a AAD jsou jen ukazka - tvar urcuje aplikace).
+        mac_described = mac.peer.keys.describe()
+        sealed = primitives.seal_to_device(b"zprava", b"aad", mac.peer.device_id, mac_described.key_agreement_key)
+        pc.client.mailbox_put(mac.peer.device_id, sealed, 3600, relay.now_ms)
         relay.pump()
         stored = pc.last("mailbox_stored")
         self.assertEqual(stored.target_device_id, mac.peer.device_id)
@@ -304,7 +308,8 @@ class Version2FlowTests(unittest.TestCase):
         mac2.client.mailbox_fetch(64, relay.now_ms)
         relay.pump()
         fetched = mac2.last("mailbox_fetched")
-        self.assertEqual([item.box for item in fetched["items"]], [b"sealed box"])
+        self.assertEqual([item.box for item in fetched["items"]], [sealed])
+        self.assertEqual(primitives.open_from_device(mac.peer.keys, fetched["items"][0].box, b"aad"), b"zprava")
         self.assertFalse(fetched.more)
         mac2.client.mailbox_ack([fetched["items"][0].item_id], relay.now_ms)
         relay.pump()

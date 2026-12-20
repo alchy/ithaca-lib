@@ -27,7 +27,7 @@ import asyncio
 import json
 
 from . import _native
-from ._native import Record, call_json, check, data, ffi, json_argument, lib, text
+from ._native import Record, call_bytes, call_json, check, data, ffi, json_argument, lib, text
 from .errors import ApError, PeerOfflineError
 from .core import HardwareKeys, _Handle, _release_hardware_binding, p256_der_to_raw64
 
@@ -287,6 +287,20 @@ class Device(_Handle):
         -> mailbox_stored {item_id, target_device_id, expires_at} | operation_failed {operation: "mailbox_put",
         error: "mailbox_full" | "not_allowed" | "throttled" | ...}."""
         check(lib.ap_device_mailbox_put(self.pointer, *data(target_device_id), *data(box), expires_in))
+
+    def seal_to_device(self, target_device_id: bytes, plaintext: bytes, associated_data: bytes) -> bytes:
+        """Zapeceti box pro cil schranky klici, ktere zarizeni drzi (cil ze seznamu uctu - podpis
+        dohodoveho klice se overi - nebo kontakt s key_agreement_key). Obsah i associated_data urcuje
+        aplikace; vysledek = len(plaintext) + 82 B. NotFoundError = cil bez znameho dohodoveho klice,
+        VerificationFailedError = podpis v seznamu neplati."""
+        return call_bytes(lib.ap_device_seal_to_device, self.pointer, *data(target_device_id), *data(plaintext),
+                          *data(associated_data))
+
+    def open_from_device(self, sealed: bytes, associated_data: bytes) -> bytes:
+        """Otevre box zapeceteny pro toto zarizeni klici profilu. InvalidArgumentError, FormatError,
+        VerificationFailedError = vadny nebo cizi box (zahodit a potvrdit); ApError "Device" /
+        InternalError = docasne (nepotvrzovat, zkusit pozdeji)."""
+        return call_bytes(lib.ap_device_open_from_device, self.pointer, *data(sealed), *data(associated_data))
 
     def mailbox_fetch(self, max_items: int = 64) -> None:
         """-> mailbox_fetched {items: [{item_id, from_device_id, box, stored_at, expires_at}], more}."""

@@ -1,6 +1,6 @@
 # Offline schránka a push (verze 2 řídicích zpráv)
 
-Stav: **hotové v knihovně** (ap_control, ap_connection, ap_device, C API 1.1.0, Python).
+Stav: **hotové v knihovně** (ap_control, ap_connection, ap_device, C API od `AP_API_VERSION` 10100, Python).
 Relay (`ap-relay`) musí doplnit úložiště front, push a meze – kap. 7. Zprávy:
 [`../protocols/ap-messages.md`](../protocols/ap-messages.md), kap. 9.2.
 
@@ -26,26 +26,37 @@ probudí, aby se připojil.
 
 Zásady:
 
-- **Box je pro relay neprůhledný.** Knihovna ho nijak nečte ani nešifruje – odesílatel ho
-  zapečetí pro cílové zařízení předem. **Funkce pro zapečetění v této verzi knihovny ještě není**
-  (připravuje se `sealToDevice` v `ithaca::crypto`); do té doby aplikace použije vlastní
-  ECDH (P-256) + AEAD nad **dohodovým klíčem cíle** `key_agreement_key`. Ten je v podepsaném
-  seznamu zařízení účtu (Python `ithaca.ap.core.describe_device_list(seznam)["devices"][i]["key_agreement_key"]`,
-  C++ `identity::parseDeviceList`); u kontaktu v ověřeném záznamu kontaktu (`set_contact_peers`,
-  pole `key_agreement_key`). **Kontakt bez `key_agreement_key` nejde zapečetit** – schránku pro něj
-  nepoužívejte (jen přímé spojení `connect_to`; jinak ukázat „nelze doručit offline“). Relay vidí
-  id odesílatele a cíle, velikost a čas – obsah boxu ne.
+- **Box je pro relay neprůhledný.** `putMailbox` box nečte ani nešifruje – odesílatel ho
+  zapečetí pro cílové zařízení předem a cíl ho po `fetch` otevře. Nejjednodušší je fasáda, která
+  klíče už drží (kap. 3a):
+  - odesílatel: `Device::sealToDevice(cíl, obsah, aad)` / `dev.seal_to_device(...)` /
+    `ap_device_seal_to_device` – **dohodový klíč cíle** najde sama: u vlastního zařízení
+    v podepsaném seznamu účtu (ověří jeho `key_agreement_signature` i `device_id`), u kontaktu
+    v záznamu z `setContactPeers` (pole `key_agreement_public_key`);
+  - cíl: `Device::openFromDevice(box, aad)` / `dev.open_from_device(...)` /
+    `ap_device_open_from_device` – otevře klíči profilu (i v čipu).
+
+  Pod tím je primitivum `secure::sealToDevice` / `secure::openFromDevice` (`<ithaca/ap/secure/seal.h>`,
+  C `ap_seal_to_device` / `ap_open_from_device`, Python `ithaca.ap.primitives.seal_to_device` /
+  `open_from_device`; tvar [ap-protocol.md, kap. 8.1](../protocols/ap-protocol.md#81-zapečetění-pro-zařízení),
+  podrobnosti [ap_secure](../api/ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice)).
+  **Obsah boxu ani `associated_data` knihovna nepředepisuje** – určuje je aplikace (cíl musí
+  sestavit tatáž `associated_data`). Box = obsah + 82 B (`secure::kSealToDeviceOverheadBytes`),
+  takže obsah má nejvýš **32 686 B** (32 768 − 82). **Kontakt bez `key_agreement_key` nejde
+  zapečetit** (`NotFound`) – schránku pro něj nepoužívejte (jen přímé spojení `connect_to`; jinak
+  ukázat „nelze doručit offline“). Relay vidí id odesílatele a cíle, velikost a čas – obsah boxu ne.
 - `from_device_id` v přijaté položce je **tvrzení relay**. Samotné ECDH nad veřejným klíčem cíle
   původ **neověřuje** (zapečetit může kdokoli, kdo zná veřejný klíč cíle) a relay může uložený
   box vložit znovu s novým `item_id`. Obsah boxu proto **musí** (a) prokázat odesílatele podpisem
   jeho `signing_key` (ověřit proti podepsanému seznamu zařízení účtu / ověřenému kontaktu) a
-  (b) odolat přehrání (vlastní id zprávy a čas, které cíl kontroluje). V APChat to splňuje
-  podepsaná obálka chatu (chyby `bad_signature`, `sender_mismatch`, `unknown_device` …), kterou
-  box nese; formát zapečetění dá `sealToDevice` / `openFromDevice` (`ithaca::crypto`, kanon S19
-  bod 10). Knihovna ap tyto vrstvy nenahrazuje. Nesedí-li podpis, odesílatel není známý nebo jde
+  (b) odolat přehrání (vlastní id zprávy a čas, které cíl kontroluje). Obojí je věc formátu
+  obsahu, který určuje aplikace (např. podepsaná obálka zprávy uvnitř boxu); zapečetění
+  (`sealToDevice`) zajišťuje jen důvěrnost a celistvost pro cíl. Knihovna ap tyto vrstvy nenahrazuje. Nesedí-li podpis, odesílatel není známý nebo jde
   o přehrání → položku zahodit, zalogovat varování (bez obsahu) a potvrdit (`ack`). **Dočasná**
   chyba na straně cíle (nedostupné úložiště klíčů, plný disk, kontakt odesílatele se právě
   zakládá) není důvod k `ack` – položku nechat ve frontě a vyzvednout znovu později.
+  U `openFromDevice`: `InvalidArgument`, `Format`, `VerificationFailed` = vadný nebo cizí box →
+  zahodit a potvrdit; `Device` (čip) a `Internal` = dočasné → nepotvrdit, zkusit později.
 - **Doručení aspoň jednou:** položka zůstává ve frontě, dokud ji cíl nepotvrdí (`ackMailbox`)
   nebo nevyprší. Po pádu před `ack` přijde znovu – zpracování musí snést opakování (podle
   `item_id`).
@@ -222,6 +233,20 @@ se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`]
   `ap.NotFoundError`); každá chyba `connect_to` nese `err.failure` (`"peer_offline"`, `"timeout"`, …).
 - C API: `ap_device_connect_to_failure(..., int32_t* out_failure)`, `ap_connect_failure_name(code)`.
 
+### 3a. Zapečetění a otevření boxu fasádou
+
+| Metoda (C++ / Python / C) | Výsledek | Chyby |
+|---|---|---|
+| `Result<std::vector<uint8_t>> sealToDevice(const control::DeviceId& target_device_id, control::ByteView plaintext, control::ByteView associated_data) const` / `dev.seal_to_device(target_device_id: bytes, plaintext: bytes, associated_data: bytes) -> bytes` / `ap_device_seal_to_device(device, target, 32, plaintext, n, aad, n, &out)` | box = obsah + 82 B | `NotFound` (cíl není v seznamu účtu ani mezi kontakty s dohodovým klíčem), `VerificationFailed` (podpis dohodového klíče v seznamu neplatí), `InvalidArgument` (obsah nad 16 MiB), `Internal` |
+| `Result<crypto::SecretBytes> openFromDevice(control::ByteView sealed, control::ByteView associated_data) const` / `dev.open_from_device(sealed: bytes, associated_data: bytes) -> bytes` / `ap_device_open_from_device(device, sealed, n, aad, n, &out)` | obsah (C++ `SecretBytes`, `.view()`) | `InvalidArgument`, `Format`, `VerificationFailed` (zahodit + `ack`), `Device`, `Internal` (dočasné, bez `ack`) |
+
+- Spojení s relay nepotřebují; smí je volat libovolné vlákno (mimo RT). Výsledek C se uvolní
+  `ap_buffer_free` (paměť se vynuluje). V Pythonu jsou chyby `ap.NotFoundError`,
+  `ap.VerificationFailedError`, `ap.InvalidArgumentError`, `ap.FormatError`, `ap.InternalError`,
+  `ap.ApError` s `name == "Device"`.
+- Do `sealToDevice` patří obsah **do 32 686 B**, jinak `putMailbox` box odmítne (`InvalidArgument`).
+- Původ boxu (podpis odesílatele) a ochranu proti přehrání musí nést obsah – viz Zásady výše.
+
 ### Příklad C++
 
 ```cpp
@@ -242,8 +267,11 @@ const control::DeviceId peer_device_id = /* z me.devices()[i].device_id */;
 device::ConnectFailure failure = device::ConnectFailure::None;
 auto session = me.connectTo(peer_device_id, "notes", 30000, failure);
 if (!session.ok() && failure == device::ConnectFailure::PeerOffline) {
-    std::vector<uint8_t> box = seal_for_peer(peer_device_id, message);   // šifruje aplikace
-    if (Status put = me.putMailbox(peer_device_id, box, 3600); !put.ok()) {
+    // message a aad (std::vector<uint8_t>) skládá aplikace; obsah nejvýš 32 686 B
+    Result<std::vector<uint8_t>> box = me.sealToDevice(peer_device_id, message, aad);
+    if (!box.ok()) {
+        // NotFound = cíl bez známého dohodového klíče, VerificationFailed = podpis v seznamu neplatí
+    } else if (Status put = me.putMailbox(peer_device_id, box.value(), 3600); !put.ok()) {
         // Io = bez spojení s relay, InvalidArgument = box mimo meze, Unsupported = relay bez verze 2
     }
 }
@@ -257,8 +285,12 @@ for (const device::Event& event : me.waitEvents(1000)) {
         std::vector<control::MailboxItemId> done;
         for (const control::MailboxItem& item : fetched->items) {
             if (!already_seen(item.item_id)) {                    // trvalé úložiště aplikace (přežije restart)
-                // Handled: Ok | Rejected (podvrh, neznámý odesílatel, přehrání) | Transient (disk, úložiště klíčů)
-                const Handled handled = open_and_handle(item.from_device_id, item.box);   // výjimky zachytit uvnitř
+                Result<crypto::SecretBytes> opened = me.openFromDevice(item.box, aad);
+                if (!opened.ok() && (opened.error().code == ErrorCode::Device ||
+                                     opened.error().code == ErrorCode::Internal)) continue;   // dočasné: NEpotvrdit
+                // Handled: Ok | Rejected (podvrh, neznámý odesílatel, přehrání) | Transient (disk)
+                const Handled handled = opened.ok() ? handle_content(item.from_device_id, opened.value().view())
+                                                    : Handled::Rejected;       // vadný / cizí box
                 if (handled == Handled::Transient) continue;     // NEpotvrdit: zůstane ve frontě, zkusit později
                 if (handled == Handled::Rejected) log_warning("mailbox item rejected");   // bez obsahu
                 remember(item.item_id, item.expires_at);
@@ -318,13 +350,17 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
         session = dev.connect_to(peer_device_id, "notes", 30000)   # typed_failure=True je výchozí
     except ap.PeerOfflineError:                                    # err.failure == "peer_offline"
         try:
-            dev.mailbox_put(peer_device_id, seal_for_peer(peer_device_id, message), expires_in=3600)
+            box = dev.seal_to_device(peer_device_id, message, aad)   # message, aad: bytes od aplikace
+            dev.mailbox_put(peer_device_id, box, expires_in=3600)
+        except ap.NotFoundError:                                   # cíl bez známého dohodového klíče
+            print("nelze doručit offline")
         except ap.ApError as err:                                  # "Io": uložit a zopakovat po connected;
             print("schránka:", err.name)                           # "Unsupported": relay bez verze 2
     except ap.ApError as err:                                      # InvalidArgumentError aj. jsou podtřídy ApError
         print("spojení selhalo:", err.name, err.failure)           # "timeout", "not_allowed", ...
 
     # Cíl
+    # aad (bytes), handle_content, TransientError a log dodává aplikace; tvar obsahu i aad určuje ona
     seen = {}   # jen ukázka: v aplikaci TRVALÉ úložiště (přežije restart), id drží do expires_at
     # register_push až po události "connected" s registered == True (níže); token je tajemství - nelogovat
     while True:
@@ -336,9 +372,14 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
                 for item in event["items"]:      # POZOR: event.items je metoda dict, pole čtěte event["items"]
                     if item.item_id not in seen:                  # seen: id -> expires_at (idempotence)
                         try:
-                            open_and_handle(item.from_device_id, item.box)   # ověřit původ
-                        except TransientError:                    # disk, úložiště klíčů: NEpotvrdit, zkusit později
+                            content = dev.open_from_device(item.box, aad)
+                            handle_content(item.from_device_id, content)    # ověřit původ (podpis v obsahu)
+                        except (ap.InternalError, TransientError):          # dočasné: NEpotvrdit, zkusit později
                             continue
+                        except ap.ApError as err:
+                            if err.name == "Device":                        # čip: dočasné
+                                continue
+                            log.warning("mailbox item rejected: %s", err.name)
                         except Exception as err:                  # poškozený / podvržený / přehraný box
                             log.warning("mailbox item rejected: %s", type(err).__name__)
                         seen[item.item_id] = item.expires_at

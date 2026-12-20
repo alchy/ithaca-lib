@@ -159,10 +159,10 @@ stávajícího se nemění, jen přidává. Kontrola u volajícího: `ap_api_ver
 |---|---|
 | relace | `ap_device_session_wake`, `ap_session_connection_wake`; pole `"woken"` v `ap_device_session_receive` a událost `{"event":"woken"}` v `ap_session_connection_wait`; typ `ap_buffer` sdílený s `ithaca/core/c_buffer.h`; v C++ `makeCallbackDeviceKeys` v `ap_c_extension.h` |
 | primitiva | `ap_base32_*`, `ap_crockford_*`, `ap_base45_*`, `ap_hmac_sha1`, `ap_hmac_sha512`, `ap_blake2b`, `ap_sha256_stream_*`, `ap_argon2id`, `ap_seal_to_device*`, `ap_verify_key_agreement_signature`, `ap_open_from_device`, `ap_read_private_file`, `ap_shred_file` ([Primitiva](#primitiva)) |
-| verze 2 řídicích zpráv | párování se závazkem a QR (`ap_pairing_*`, `…_claim_device_add`, `…_verify_pairing_qr`), offline schránka (`…_mailbox_put` / `fetch` / `ack`), push (`…_register_push`, `…_unregister_push`) |
+| verze 2 řídicích zpráv | párování se závazkem a QR (`ap_pairing_*`, `…_claim_device_add`, `…_verify_pairing_qr`), offline schránka (`…_mailbox_put` / `fetch` / `ack`, zapečetění boxu `ap_device_seal_to_device` / `ap_device_open_from_device`), push (`…_register_push`, `…_unregister_push`) |
 | typovaný důvod spojení | `ap_device_connect_to_failure`, `ap_connect_failure_name` (`peer_offline` aj.) |
 
-## Funkce (221)
+## Funkce (223)
 
 | Skupina | Funkce |
 |---|---|
@@ -181,6 +181,7 @@ stávajícího se nemění, jen přidává. Kontrola u volajícího: `ap_api_ver
 | primitiva (`10100`) | `ap_base32_*`, `ap_crockford_*`, `ap_base45_*`, `ap_hmac_sha1`, `ap_hmac_sha512`, `ap_blake2b`, `ap_sha256_stream_*`, `ap_argon2id`, `ap_seal_to_device*`, `ap_verify_key_agreement_signature`, `ap_open_from_device`, `ap_read_private_file`, `ap_shred_file` – viz [Primitiva](#primitiva) |
 | párování se závazkem (verze 2) | `ap_pairing_commit`, `ap_pairing_verify_commit`, `ap_pairing_sas`, `ap_pairing_qr_text`, `ap_pairing_qr_parse`, `ap_pairing_qr_verify` – vstupy JSON s bajty v hex (`pairing_id`, `signing_key`, `key_agreement_key`, `user_public_key`, `nonce_a`, `nonce_b`, `commit`); chyby `AP_FORMAT`, `AP_UNSUPPORTED`, `AP_INVALID_ARGUMENT` (QR jiné žádosti), `AP_VERIFICATION_FAILED` (podvrh) |
 | verze 2 – automat, spojení, fasáda | `ap_{client,connection,device}_claim_device_add`, `…_verify_pairing_qr`, `…_register_push`, `…_unregister_push`, `…_mailbox_put`, `…_mailbox_fetch`, `…_mailbox_ack` (`item_ids` = zřetězená 16B id); bez vyjednané verze 2 `AP_UNSUPPORTED` |
+| zapečetění boxu fasádou | `ap_device_seal_to_device` (klíč cíle ze seznamu účtu / kontaktu), `ap_device_open_from_device` (klíče profilu) – [mailbox.md kap. 3a](../ap/mailbox.md#3a-zapečetění-a-otevření-boxu-fasádou) |
 | typovaný důvod spojení | `ap_device_connect_to_failure` (`*out_failure`: 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline, 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other), `ap_connect_failure_name` |
 | nad sítí – compat | `ap_relay_compat` |
 | nad sítí – řídicí spojení | `ap_connection_open`, `ap_connection_free`, `ap_connection_close`, `ap_connection_wait_events`, `ap_connection_take_log`, `ap_connection_state`, `ap_connection_reconnect_now`, `ap_connection_start_registration`, `ap_connection_confirm_registration`, `ap_connection_cancel_registration`, `ap_connection_start_device_add`, `ap_connection_confirm_device_add`, `ap_connection_confirm_pairing_code`, `ap_connection_discard_device_add`, `ap_connection_approve_device_add`, `ap_connection_reject_device_add`, `ap_connection_connect`, `ap_connection_send_hello`, `ap_connection_accept_peer_device_list`, `ap_connection_open_session` |
@@ -408,7 +409,7 @@ uložit a předat `ap_client_accept_peer_device_list`.
 
 ## Primitiva
 
-Od verze 1.1.0 (`AP_API_VERSION` 10100) C API zpřístupňuje i primitiva pod protokolem pro
+Od `AP_API_VERSION` 10100 C API zpřístupňuje i primitiva pod protokolem pro
 aplikace a jiné jazyky. Chování, meze a chyby jsou stejné jako u funkcí C++, které volají
 ([core](core.md#kódování-textu-base32-crockford-base32-base45), [crypto](crypto.md#doplňky-hmac-sha1512-sha-256-po-částech-blake2b-argon2id),
 [io](io.md#soukromý-soubor-čtení-a-skartace), [ap_secure](ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice));

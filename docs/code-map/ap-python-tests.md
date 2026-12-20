@@ -49,6 +49,7 @@ flowchart LR
     n_python_tests_ap_api_test_network_py --> n_python_ithaca_ap_server_py
     n_python_tests_ap_api_test_network_py --> n_python_tests_ap_api_flow_relay_py
     n_python_tests_ap_api_test_network_py --> n_tests_ap_transport_tls_test_server_py
+    n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap___init___py
     n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap_errors_py
     n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap_server_py

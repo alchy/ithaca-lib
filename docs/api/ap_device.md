@@ -127,6 +127,7 @@ Průvodci s příklady v C++ a Pythonu: [`../ap/pairing.md`](../ap/pairing.md) (
 | párování – nové zařízení | beze změny; `confirmPairingCode()` až po `pairing_sas_ready` | `pairing_code_ready` (+ `pairing_qr`), `pairing_sas_ready`, `device_add_ended` (+ důvod `commitment_lost`) |
 | push | `registerPush(platform, token)`, `unregisterPush()` | `push_registered`, `push_unregistered` |
 | schránka | `putMailbox(target, box, expires_in = 604800)`, `fetchMailbox(max_items = 64)`, `ackMailbox(item_ids)` | `mailbox_stored`, `mailbox_fetched`, `mailbox_acked`, `mailbox_available` |
+| zapečetění boxu | `sealToDevice(target, plaintext, aad)` (klíč cíle ze seznamu účtu / kontaktu), `openFromDevice(sealed, aad)` (klíče profilu); bez spojení, `const` | – |
 | relace | `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` | – |
 
 `DeviceStatus` navíc: `pairing_qr`, `pairing_sas`, `protocol_version`. `PendingRequest` navíc:

@@ -1,6 +1,6 @@
 // @component ap_device
 // @purpose   Fasada L6: Device - jedno zarizeni nad profilem na disku, ridicim spojenim a relacemi; registrace, pridani zarizeni, seznam zarizeni, spojeni a prichozi relace, udalosti frontou, vse se samo uklada do profilu.
-// @depends   core, log, ap_secure, ap_control, ap_transport, ap_connection, ap_profile
+// @depends   core, log, crypto, ap_secure, ap_control, ap_transport, ap_connection, ap_profile
 // @thread    any
 //
 // Jedina trida, kterou potrebuje aplikace (prikazova radka, okno, sluzba na pozadi):
@@ -37,6 +37,7 @@
 #include <ithaca/ap/device/session.h>
 #include <ithaca/ap/profile/profile.h>
 #include <ithaca/ap/secure/types.h>
+#include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/ap/transport/link_runner.h>
 #include <ithaca/ap/transport/transport_options.h>
 #include <ithaca/core/result.h>
@@ -443,11 +444,26 @@ public:
     // nevyjednal verzi 2). Odmitnuti relay prijde jako OperationFailed ("mailbox_put" + "mailbox_full", ...).
     Status registerPush(control::PushPlatform platform, std::string_view token);   // -> PushRegistered
     Status unregisterPush();                                                       // -> PushUnregistered
-    // Box (1..32768 B) je pro relay nepruhledny - zapecetit ho pro cil (napr. sealToDevice) predem.
+    // Box (1..32768 B) je pro relay nepruhledny - zapecetit ho pro cil predem (Device::sealToDevice).
     Status putMailbox(const control::DeviceId& target_device_id, control::ByteView box,
                       uint32_t expires_in = control::kMailboxExpiresInMax);        // -> MailboxStored
     Status fetchMailbox(uint32_t max_items = control::kMailboxFetchMaxItems);      // -> MailboxFetched
     Status ackMailbox(const std::vector<control::MailboxItemId>& item_ids);        // -> MailboxAcked
+
+    // Zapeceteni boxu pro cil schranky klici, ktere zarizeni uz drzi (secure::sealToDevice, tvar
+    // ap-protocol.md kap. 8.1; vysledek = plaintext + secure::kSealToDeviceOverheadBytes). Cil:
+    // zarizeni z drzeneho seznamu uctu (overi key_agreement_signature a device_id ze signing_key)
+    // nebo kontakt z setContactPeers s key_agreement_public_key. Obsah i associated_data urcuje
+    // aplikace (knihovna jejich tvar nepredepisuje); prijemce musi predat tataz associated_data.
+    // Chyba: NotFound (cil neni v seznamu ani mezi kontakty, nebo kontakt nema dohodovy klic),
+    // VerificationFailed (podpis dohodoveho klice v seznamu neplati), InvalidArgument (data nad mez),
+    // Internal. Spojeni nepotrebuje. Vlakno: libovolne mimo RT.
+    Result<std::vector<uint8_t>> sealToDevice(const control::DeviceId& target_device_id, control::ByteView plaintext,
+                                              control::ByteView associated_data) const;
+    // Otevre box zapeceteny pro toto zarizeni (secure::openFromDevice nad klici profilu, i v cipu).
+    // Chyba: InvalidArgument / Format / VerificationFailed (vadny nebo cizi box - zahodit a potvrdit),
+    // Device / Internal (docasne - nepotvrzovat, zkusit pozdeji). Vlakno: libovolne mimo RT.
+    Result<crypto::SecretBytes> openFromDevice(control::ByteView sealed, control::ByteView associated_data) const;
 
     // ---- Zarizeni uctu ----
     // Zarizeni z drzeneho seznamu se stavem od relay; prazdne, kdyz profil ucet nema.

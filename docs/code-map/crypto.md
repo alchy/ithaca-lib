@@ -68,8 +68,12 @@ flowchart LR
         n_tests_ap_control_test_device_session_cpp["test_device_session.cpp"]:::c10
     end
     subgraph n_sg_ap_device["ap_device"]
+        n_include_ithaca_ap_device_device_h["device.h"]:::c11
         n_src_ap_device_direct_cpp["direct.cpp"]:::c11
         n_src_ap_device_punch_cpp["punch.cpp"]:::c11
+    end
+    subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_device_test_device_cpp["test_device.cpp"]:::c12
     end
     subgraph n_sg_ap_identity["ap_identity"]
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
@@ -163,6 +167,7 @@ flowchart LR
     n_include_ithaca_ap_control_control_server_h --> n_include_ithaca_crypto_hash_h
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_crypto_device_keys_h
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_crypto_p256_h
+    n_include_ithaca_ap_device_device_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_crypto_hash_h
     n_include_ithaca_ap_identity_device_list_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_crypto_device_keys_h
@@ -286,6 +291,7 @@ flowchart LR
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_crypto_x25519_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_crypto_p256_h

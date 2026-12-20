@@ -12,6 +12,8 @@
 #include <ithaca/ap/connection/compat.h>
 #include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/seal.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/ap/transport/link_runner.h>
 #include <ithaca/log/app_log.h>
 
@@ -1503,6 +1505,45 @@ Status Device::ackMailbox(const std::vector<control::MailboxItemId>& item_ids) {
 }
 Status Device::rejectDeviceAdd(const control::Id16& pairing_id) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.rejectDeviceAdd(pairing_id); });
+}
+
+Result<std::vector<uint8_t>> Device::sealToDevice(const control::DeviceId& target_device_id, control::ByteView plaintext,
+                                                  control::ByteView associated_data) const {
+    crypto::P256PublicKey key_agreement_key{};
+    bool found = false;
+    {
+        DeviceCore& core = *core_;
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        if (const std::optional<identity::DeviceList> list = listOf(core.profile->account()); list.has_value()) {
+            for (const identity::DeviceEntry& entry : list->devices) {
+                if (entry.device_id != target_device_id) continue;
+                const Result<secure::DeviceId> id = secure::deviceIdOf(entry.signing_key);
+                if (!id.ok() || id.value() != entry.device_id)
+                    return makeError(ErrorCode::VerificationFailed, "device_id does not match signing_key");
+                const Status signature = secure::verifyKeyAgreementSignature(entry.signing_key, entry.key_agreement_key,
+                                                                             entry.key_agreement_signature);
+                if (!signature.ok()) return signature;
+                key_agreement_key = entry.key_agreement_key;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            for (const ContactPeer& peer : core.contact_peers) {
+                if (peer.device_id != target_device_id || !peer.key_agreement_public_key.has_value()) continue;
+                key_agreement_key = *peer.key_agreement_public_key;
+                found = true;
+                break;
+            }
+        }
+    }
+    if (!found) return makeError(ErrorCode::NotFound, "target device has no known key agreement key");
+    return secure::sealToDevice(plaintext, associated_data, target_device_id, key_agreement_key);
+}
+
+Result<crypto::SecretBytes> Device::openFromDevice(control::ByteView sealed, control::ByteView associated_data) const {
+    // Klice profilu jsou vlaknove bezpecne (profile.h); zamek jadra se pri ECDH v cipu nedrzi.
+    return secure::openFromDevice(sealed, associated_data, core_->profile->deviceKeys());
 }
 
 std::vector<DeviceRecord> Device::devices() const {

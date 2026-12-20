@@ -194,6 +194,19 @@ class DeviceFlow(unittest.TestCase):
         wait_until(lambda: all(record.status_known and record.online for record in mac.devices()), "both devices online")
         self.assertEqual([record.this_device for record in sorted(mac.devices(), key=lambda record: record.name)], [True, False])
 
+        # Zapeceteni boxu schranky klici z overeneho seznamu uctu a otevreni klici profilu cile.
+        box = pc.seal_to_device(mac_id, b"zprava", b"aad")
+        self.assertEqual(len(box), len(b"zprava") + 82)
+        self.assertEqual(mac.open_from_device(box, b"aad"), b"zprava")
+        with self.assertRaises(ap.VerificationFailedError):
+            mac.open_from_device(box, b"jina aad")
+        with self.assertRaises(ap.VerificationFailedError):
+            pc.open_from_device(box, b"aad")                     # box je pro mac
+        with self.assertRaises(ap.NotFoundError):
+            pc.seal_to_device(bytes(32), b"zprava", b"aad")      # cil mimo seznam i kontakty
+        with self.assertRaises(ap.InvalidArgumentError):
+            mac.open_from_device(b"kratke", b"aad")
+
         # Odmitnuty `connect` (cil je offline): udalost nese cil.
         pc.disconnect()
         wait_until(lambda: not any(record.online for record in mac.devices() if not record.this_device), "pc is offline")

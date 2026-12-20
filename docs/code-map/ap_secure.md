@@ -63,6 +63,9 @@ flowchart LR
         n_include_ithaca_ap_device_device_h["device.h"]:::c11
         n_src_ap_device_device_cpp["device.cpp"]:::c11
     end
+    subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_device_test_device_cpp["test_device.cpp"]:::c12
+    end
     subgraph n_sg_ap_events["ap_events"]
         n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
@@ -205,6 +208,8 @@ flowchart LR
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_src_ap_device_device_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_src_ap_device_device_cpp --> n_include_ithaca_ap_secure_seal_h
+    n_src_ap_device_device_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_identity_device_list_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_src_ap_profile_profile_cpp --> n_include_ithaca_ap_secure_fingerprint_h
@@ -262,6 +267,8 @@ flowchart LR
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_relay_channel_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_seal_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_device_channel_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_signatures_h

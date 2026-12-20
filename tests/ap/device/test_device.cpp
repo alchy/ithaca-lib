@@ -1,6 +1,6 @@
 // @component ap_device-tests
-// @purpose   Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu a chovani operaci bez spojeni.
-// @depends   ap_device
+// @purpose   Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu, chovani operaci bez spojeni a zapeceteni boxu schranky.
+// @depends   ap_device, ap_secure, crypto
 //
 // Cely prubeh dvou zarizeni proti relay (registrace, pridani, relace, odvolani) zkousi test
 // balicku Pythonu python/tests/ap_api/test_device.py nad stejnou fasadou pres C API.
@@ -9,10 +9,14 @@
 #include "../../io/io_test_dir.h"
 
 #include <ithaca/ap/device/device.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/seal.h>
+#include <ithaca/crypto/software_device_keys.h>
 
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 using namespace ithaca;
 using namespace ithaca::ap;
@@ -270,4 +274,58 @@ TEST_CASE("device: GatewayState, require_service_key_pin, canonical relay unique
     REQUIRE(dev->setSecondaryRelay(transport::RelayEndpoint{"backup.example.org:443", sec_key}).ok());
     // Ani nasledna zmena primarniho relay na adresu nebo klic sekundarniho relay neprojde.
     CHECK(dev->setSetting("relay", "BACKUP.example.org").code == ErrorCode::InvalidArgument);
+}
+
+TEST_CASE("device: sealToDevice / openFromDevice - kontakt s dohodovym klicem, vlastni klice profilu, chyby") {
+    test_support::TempDir dir("ap-device-seal");
+    const std::unique_ptr<device::Device> me = openDevice(dir.str());
+    const control::DeviceId my_id = me->status().device_id;
+
+    // Cil bez uctu a bez kontaktu: zadny znamy dohodovy klic.
+    const std::vector<uint8_t> text = {'a', 'h', 'o', 'j'};
+    const std::vector<uint8_t> aad = {'x'};
+    CHECK(me->sealToDevice(my_id, text, aad).error().code == ErrorCode::NotFound);
+
+    // Kontakt s dohodovym klicem: box otevre jen jeho klic a jen se stejnymi AAD.
+    std::unique_ptr<crypto::SoftwareDeviceKeys> peer_keys = crypto::SoftwareDeviceKeys::generate().take();
+    const Result<secure::DeviceId> peer_id = secure::deviceIdOf(peer_keys->signingPublicKey());
+    REQUIRE(peer_id.ok());
+    device::ContactPeer peer;
+    peer.device_id = peer_id.value();
+    peer.signing_public_key = peer_keys->signingPublicKey();
+    me->setContactPeers({peer});
+    CHECK(me->sealToDevice(peer.device_id, text, aad).error().code == ErrorCode::NotFound);   // kontakt bez klice
+    peer.key_agreement_public_key = peer_keys->keyAgreementPublicKey();
+    me->setContactPeers({peer});
+    const Result<std::vector<uint8_t>> sealed = me->sealToDevice(peer.device_id, text, aad);
+    REQUIRE(sealed.ok());
+    CHECK(sealed.value().size() == text.size() + secure::kSealToDeviceOverheadBytes);
+    const Result<crypto::SecretBytes> opened = secure::openFromDevice(sealed.value(), aad, *peer_keys);
+    REQUIRE(opened.ok());
+    CHECK(std::vector<uint8_t>(opened.value().view().begin(), opened.value().view().end()) == text);
+    CHECK(secure::openFromDevice(sealed.value(), text, *peer_keys).error().code == ErrorCode::VerificationFailed);
+    CHECK(me->openFromDevice(sealed.value(), aad).error().code == ErrorCode::VerificationFailed);   // cizi box
+
+    // Box pro toto zarizeni (zapeceteny jinym odesilatelem) otevre fasada klici profilu.
+    std::shared_ptr<crypto::SoftwareDeviceKeys> own_keys = crypto::SoftwareDeviceKeys::generate().take();
+    test_support::TempDir own_dir("ap-device-seal-own");
+    device::Device::Options options;
+    options.directory = own_dir.str();
+    options.device_keys = own_keys;
+    Result<std::unique_ptr<device::Device>> own = device::Device::open(std::move(options));
+    REQUIRE(own.ok());
+    const control::DeviceId own_id = own.value()->status().device_id;
+    const Result<std::vector<uint8_t>> for_me = secure::sealToDevice(text, aad, own_id, own_keys->keyAgreementPublicKey());
+    REQUIRE(for_me.ok());
+    const Result<crypto::SecretBytes> mine = own.value()->openFromDevice(for_me.value(), aad);
+    REQUIRE(mine.ok());
+    CHECK(std::vector<uint8_t>(mine.value().view().begin(), mine.value().view().end()) == text);
+    CHECK(own.value()->openFromDevice(for_me.value(), {}).error().code == ErrorCode::VerificationFailed);
+    CHECK(own.value()->openFromDevice(std::vector<uint8_t>(10, 0), aad).error().code == ErrorCode::InvalidArgument);
+
+    // Hranice schranky: obsah 32 768 - 82 B se vejde do jednoho boxu.
+    const std::vector<uint8_t> largest(control::kMailboxBoxMaxBytes - secure::kSealToDeviceOverheadBytes, 0x5a);
+    const Result<std::vector<uint8_t>> full = me->sealToDevice(peer.device_id, largest, aad);
+    REQUIRE(full.ok());
+    CHECK(full.value().size() == control::kMailboxBoxMaxBytes);
 }

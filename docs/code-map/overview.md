@@ -7,7 +7,7 @@ flowchart LR
     n_ap_python["<b>ap-python</b><br/>8 souboru"]:::c0
     n_ap_python_tests["<b>ap-python-tests</b><br/>9 souboru"]:::c1
     n_ap_tests["<b>ap-tests</b><br/>2 souboru"]:::c2
-    n_ap_c["<b>ap_c</b><br/>12 souboru"]:::c3
+    n_ap_c["<b>ap_c</b><br/>10 souboru"]:::c3
     n_ap_c_tests["<b>ap_c-tests</b><br/>4 souboru"]:::c4
     n_ap_codec["<b>ap_codec</b><br/>4 souboru"]:::c5
     n_ap_codec_tests["<b>ap_codec-tests</b><br/>3 souboru"]:::c6
@@ -107,7 +107,7 @@ flowchart LR
     n_workflow["<b>workflow</b><br/>10 souboru"]:::c100
     n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c101
     n_wrappers["<b>wrappers</b><br/>3 souboru"]:::c102
-    n_ap_python_tests -->|24| n_ap_python
+    n_ap_python_tests -->|25| n_ap_python
     n_ap_python_tests -->|2| n_ap_transport_tests
     n_ap_tests -->|1| n_ap_codec
     n_ap_tests -->|2| n_crypto
@@ -156,16 +156,18 @@ flowchart LR
     n_ap_device -->|2| n_ap_control
     n_ap_device -->|1| n_ap_identity
     n_ap_device -->|1| n_ap_profile
-    n_ap_device -->|2| n_ap_secure
+    n_ap_device -->|4| n_ap_secure
     n_ap_device -->|8| n_ap_transport
     n_ap_device -->|8| n_core
-    n_ap_device -->|3| n_crypto
+    n_ap_device -->|4| n_crypto
     n_ap_device -->|2| n_log
     n_ap_device -->|7| n_net
     n_ap_device_tests -->|1| n_ap_codec
     n_ap_device_tests -->|1| n_ap_connection_tests
     n_ap_device_tests -->|4| n_ap_device
+    n_ap_device_tests -->|2| n_ap_secure
     n_ap_device_tests -->|1| n_ap_testkit
+    n_ap_device_tests -->|1| n_crypto
     n_ap_events -->|1| n_ap_codec
     n_ap_events -->|1| n_core
     n_ap_events -->|1| n_log
@@ -512,7 +514,7 @@ flowchart LR
 | `ap-python` | 8 | [ap-python.md](ap-python.md) |
 | `ap-python-tests` | 9 | [ap-python-tests.md](ap-python-tests.md) |
 | `ap-tests` | 2 | [ap-tests.md](ap-tests.md) |
-| `ap_c` | 12 | [ap_c.md](ap_c.md) |
+| `ap_c` | 10 | [ap_c.md](ap_c.md) |
 | `ap_c-tests` | 4 | [ap_c-tests.md](ap_c-tests.md) |
 | `ap_codec` | 4 | [ap_codec.md](ap_codec.md) |
 | `ap_codec-tests` | 3 | [ap_codec-tests.md](ap_codec-tests.md) |

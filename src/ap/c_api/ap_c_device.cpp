@@ -683,6 +683,39 @@ int32_t ap_device_mailbox_put(ap_device* device, const uint8_t* target_device_id
     });
 }
 
+int32_t ap_device_seal_to_device(const ap_device* device, const uint8_t* target_device_id, size_t target_size,
+                                 const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
+                                 size_t associated_data_size, ap_buffer* out_sealed) {
+    c_api::resetBuffer(out_sealed);
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_sealed == nullptr) return invalid("out_sealed is NULL");
+        const Result<control::DeviceId> id = fixedArray<32>(target_device_id, target_size, "target_device_id");
+        if (!id.ok()) return id.error();
+        const Result<crypto::ByteView> data = c_api::viewOf(plaintext, plaintext_size);
+        if (!data.ok()) return data.error();
+        const Result<crypto::ByteView> aad = c_api::viewOf(associated_data, associated_data_size);
+        if (!aad.ok()) return aad.error();
+        const Result<std::vector<uint8_t>> sealed = target.sealToDevice(id.value(), data.value(), aad.value());
+        if (!sealed.ok()) return sealed.error();
+        return c_api::giveBytes(out_sealed, crypto::ByteView(sealed.value()));
+    });
+}
+
+int32_t ap_device_open_from_device(const ap_device* device, const uint8_t* sealed, size_t sealed_size,
+                                   const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext) {
+    c_api::resetBuffer(out_plaintext);
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_plaintext == nullptr) return invalid("out_plaintext is NULL");
+        const Result<crypto::ByteView> input = c_api::viewOf(sealed, sealed_size);
+        if (!input.ok()) return input.error();
+        const Result<crypto::ByteView> aad = c_api::viewOf(associated_data, associated_data_size);
+        if (!aad.ok()) return aad.error();
+        const Result<crypto::SecretBytes> opened = target.openFromDevice(input.value(), aad.value());
+        if (!opened.ok()) return opened.error();
+        return c_api::giveBytes(out_plaintext, opened.value().view());
+    });
+}
+
 int32_t ap_device_mailbox_fetch(ap_device* device, uint32_t max_items) {
     return onDevice(device, [&](device::Device& target) { return target.fetchMailbox(max_items); });
 }
