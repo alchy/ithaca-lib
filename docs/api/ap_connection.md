@@ -195,7 +195,8 @@ _ap.relay.example.org. TXT "v=ap1; key=<64 hex service_key>; fp=<64 hex otisk>"
 ```
 
 `fp` je volitelný; když je, musí být roven `secure::serviceKeyFingerprint(key)`. Jiné záznamy TXT
-na jménu se ignorují. Bez pinu by zařízení při prvním spojení přijalo klíč, který relay pošle (TOFU);
+na jménu se ignorují, stejně jako neznámé položky uvnitř `v=ap1` (např. `foo=bar`): novější relay může
+pole přidat a starší klient pin přečte dál; `key` a `fp` se kontrolují vždy. Bez pinu by zařízení při prvním spojení přijalo klíč, který relay pošle (TOFU);
 záznam v DNS dovolí klíč ověřit už napoprvé (Zero-TOFU).
 
 Pojmy: **DoH** = DNS přes HTTPS (dotaz na veřejný resolver po šifrovaném spojení, `cloudflare-dns.com`
@@ -230,7 +231,7 @@ Funkce:
 | `parseDnsTxtPinRecord(text)` | rozbor jednoho záznamu (holý text, v uvozovkách i více segmentů). `Ok(nullopt)` = cizí záznam; porušený `v=ap1` = `Format`; `fp` nesedí = `VerificationFailed` |
 | `isPublicDnsHostname(jméno)` | `false` pro IP literály, jména bez tečky, `localhost` a `.localhost`, `.local`, `.test`, `.invalid`, `.example`, jméno s portem nebo chybným tvarem |
 | `parseDohPinResponse(json, fqdn, zdroj)` | rozbor odpovědi DoH (`Status`, `AD`, `Answer`) → `DnsPinLookup`; `zdroj` se jen zkopíruje do `source` |
-| `lookupDnsServiceKeyPin(jméno, volby)` | dotaz přes DoH (Cloudflare, při nedostupnosti Google); z `volby` (`TransportOptions`) bere proxy, User-Agent a meze času, důvěra TLS je vždy systémová. Blokuje nejvýš 2 × 5 s (`open_timeout_ms` se ořízne na 5 s na resolver) plus překlad jmen resolverů – volat z pracovního vlákna, nikdy z GUI. Chybu nehází: vše je ve `status` a `detail` (důvod nedostupného resolveru je v `detail` i tehdy, když záložní odpověděl) |
+| `lookupDnsServiceKeyPin(jméno, volby)` | dotaz přes DoH (Cloudflare, při nedostupnosti Google); z `volby` (`TransportOptions`) bere proxy, User-Agent a meze času, důvěra TLS je vždy systémová. Blokuje nejvýš 2 × 5 s (`open_timeout_ms` se ořízne na 5 s na resolver) plus překlad jmen resolverů – volat z pracovního vlákna, nikdy z GUI. Chybu nehází: vše je ve `status` a `detail` (důvod nedostupného resolveru je v `detail` i tehdy, když záložní odpověděl; u selhání spojení s druhem v hranatých závorkách, např. `cloudflare-dns.com [tls]: …`, hodnoty jako `connectFailureName`) |
 
 `DnsPinLookup::status`: `Found` (klíč a otisk vyplněné; `dnssec_authenticated` = DoH vrátil `AD`),
 `NotFound` (jméno nebo záznam není), `SkippedLocal` (jméno není veřejné nebo volby nesou testovací

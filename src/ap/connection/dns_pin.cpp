@@ -473,9 +473,12 @@ DnsPinLookup lookupDnsPinVia(const std::string& fqdn, const transport::Transport
         last_source = ep.address.host;
         const std::string path = ep.path_before_name + fqdn + "&type=TXT";
         // Cloudflare JSON API odmita jine Accept stavem 400; Google prijima i tuto hodnotu.
-        const Result<transport::HttpResponse> response = transport::httpGet(ep.address, path, kDohAccept, doh_options);
+        transport::ConnectFailure             failure = transport::ConnectFailure::None;
+        const Result<transport::HttpResponse> response = transport::httpGet(ep.address, path, kDohAccept, doh_options, &failure);
         if (!response.ok()) {
-            last_error += (last_error.empty() ? "" : "; ") + ep.address.host + ": " + response.error().message;
+            // Druh selhani (dns/tcp/tls/certificate/timeout) jde do textu: aplikace ho zobrazi bez rozboru zpravy.
+            last_error += (last_error.empty() ? "" : "; ") + ep.address.host + " [" + transport::connectFailureName(failure) +
+                          "]: " + response.error().message;
             continue;
         }
         if (response.value().head.status != 200) {

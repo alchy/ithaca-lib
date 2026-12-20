@@ -153,7 +153,8 @@ Metody:
   Čip, ke kterému proces nemá přístup (macOS bez entitlementu, Windows bez TPM), vrátí `Unsupported`
   jen tehdy, když značka profilu říká, že klíče jsou právě v něm (jinak by smazání hlásilo úspěch a klíč
   v čipu zůstal); značka pak zůstane, takže další `deleteKeys` chybu hlásí znovu. Poškozená nebo cizí
-  značka smazání neblokuje. Totéž platí pro klíčenku: když selže smazání tajemství druhu ze značky,
+  značka smazání neblokuje: druh klíčů je pak neznámý, `Unsupported` se nehlásí a klíč v čipu, který
+  proces nevidí, může zůstat bez značky (při dalším `open()` s přístupem k čipu → `Format`, osiřelý klíč). Totéž platí pro klíčenku: když selže smazání tajemství druhu ze značky,
   značka zůstane. `deleteKeys` bere stejný zámek profilu jako `open()` (souběh = `Busy`). Jen půlka páru v čipu (pád mezi založením klíčů) = `Format` při `open()`.
 - `sign`, `signingPublicKey`, `agree`, `keyAgreementPublicKey` – port `DeviceKeys`. `sign` vrací
   `P256Signature` = `std::array<uint8_t, 64>` (r‖s, Low-S), bajty jsou přímo prvky pole

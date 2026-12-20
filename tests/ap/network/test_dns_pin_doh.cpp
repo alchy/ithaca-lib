@@ -48,3 +48,12 @@ TEST_CASE("dns_pin DoH: oba resolvery nedostupne -> Unavailable s obema duvody")
     CHECK(result.detail.find("not a JSON object") != std::string::npos);
     CHECK(result.detail.find("HTTP status 503") != std::string::npos);
 }
+
+TEST_CASE("dns_pin DoH: spojeni selze -> detail nese druh selhani v hranatych zavorkach") {
+    // Port 1 na 127.0.0.1 nikdo neposloucha: TCP selze hned.
+    const std::vector<detail::DohEndpoint> endpoints = {{ithaca::ap::transport::RelayAddress{"127.0.0.1", 1}, "/doh-cf/dns-query?name="}};
+    const DnsPinLookup result = detail::lookupDnsPinVia("_ap.relay.example.org", testOptions(), endpoints);
+    INFO(result.detail);
+    CHECK(result.status == DnsPinStatus::Unavailable);
+    CHECK(result.detail.find("127.0.0.1 [tcp]") != std::string::npos);
+}

@@ -25,7 +25,8 @@ namespace ithaca::crypto::platform {
 
 namespace {
 
-// Vlastnik reference CoreFoundation (CFRelease pri zaniku).
+// Vlastnik reference CoreFoundation (CFRelease pri zaniku). Podobny Owned v crypto/system_trust_macos.cpp
+// je lokalni v jinem souboru main (add-only: main se nemeni); sdilena sablona = navrh do backlogu.
 template <typename Ref>
 class CfOwned {
 public:

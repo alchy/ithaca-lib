@@ -2,6 +2,8 @@
 // @purpose   Zero-TOFU pin klice relay z DNS TXT `_ap.<domena>` (v=ap1; key=<64 hex>; fp=<64 hex>) pres sifrovane DNS-over-HTTPS.
 // @depends   core, crypto, ap_secure, ap_transport
 // @thread    worker (lookupDnsServiceKeyPin blokuje az 2 x 5 s - ne z GUI; rozbor je bez I/O)
+// Nezname znacky v zaznamu v=ap1 (napr. foo=bar) se preskoci zamerne: novejsi relay muze pridat pole
+// a stary klient musi pin dal precist. Bezpecnost nesou jen key a fp, ty se kontroluji vzdy.
 //
 // Doplnek S19 bod 20 (nalez auditu H-01: bez pinu se pri prvnim spojeni pripnul klic z odpovedi
 // relay = TOFU). Provozovatel relay zverejni verejny klic X25519 sluzby (`service_key` z GET
