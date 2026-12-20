@@ -44,9 +44,20 @@ Result<P256KeyPair> p256KeyPairFromPrivateKey(ByteView private_key);
 // v nekonecnu). Vraci ho jako pole pevne delky. Chyba: InvalidArgument.
 Result<P256PublicKey> p256ParsePublicKey(ByteView encoded);
 
-// Podpis ECDSA-P256-SHA256 zpravy (hash pocita funkce sama), deterministicky podle RFC 6979.
+// Podpis ECDSA-P256-SHA256 zpravy (hash pocita funkce sama), deterministicky podle RFC 6979,
+// vzdy kanonicky normalizovany na Low-S (s <= n / 2).
 // Chyba: InvalidArgument (neplatny soukromy klic), Internal.
 Result<P256Signature> p256Sign(ByteView private_key, ByteView message);
+
+// Kanonicka normalizace suroveho podpisu P-256 (r || s, 64 B) na Low-S:
+// pokud r == 0 || s == 0 || r >= n || s >= n, vrati VerificationFailed;
+// pokud s > n / 2, nahradi s = n - s.
+Result<P256Signature> p256NormalizeLowS(const P256Signature& signature);
+
+// Prisny prevod podpisu ECDSA-P256 z ASN.1 DER (SEQUENCE { INTEGER r, INTEGER s }, bez koncovych
+// bajtu a bez nadbytecnych nul) na kanonicky 64B surovy podpis r || s s Low-S normalizaci.
+// Chyba: Format (neplatny ASN.1 DER tvar), VerificationFailed (r nebo s mimo 1 .. n-1).
+Result<P256Signature> p256DerToRaw64LowS(ByteView der_signature);
 
 // Overi surovy podpis r || s zpravy. Chyba: VerificationFailed (podpis nesouhlasi),
 // InvalidArgument (podpis nema 64 bajtu, neplatny verejny klic), Internal.

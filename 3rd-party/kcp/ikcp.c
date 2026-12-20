@@ -654,8 +654,7 @@ static void ikcp_ack_push(ikcpcb *kcp, IUINT32 sn, IUINT32 ts)
 		acklist = (IUINT32*)ikcp_malloc(newblock * sizeof(IUINT32) * 2);
 
 		if (acklist == NULL) {
-			assert(acklist != NULL);
-			abort();
+			return;
 		}
 
 		if (kcp->acklist != NULL) {
@@ -792,6 +791,9 @@ int ikcp_input(ikcpcb *kcp, const char *data, long size)
 			cmd != IKCP_CMD_WASK && cmd != IKCP_CMD_WINS) 
 			return -3;
 
+		if (kcp->stream != 0 && cmd == IKCP_CMD_PUSH && (len == 0 || frg != 0))
+			return -3;
+
 		kcp->rmt_wnd = wnd;
 		ikcp_parse_una(kcp, una);
 		ikcp_shrink_buf(kcp);
@@ -835,6 +837,7 @@ int ikcp_input(ikcpcb *kcp, const char *data, long size)
 				ikcp_ack_push(kcp, sn, ts);
 				if (_itimediff(sn, kcp->rcv_nxt) >= 0) {
 					seg = ikcp_segment_new(kcp, len);
+					if (seg == NULL) return -4;
 					seg->conv = conv;
 					seg->cmd = cmd;
 					seg->frg = frg;

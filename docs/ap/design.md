@@ -1,12 +1,9 @@
 # ap protokol – vrstva sítě, kryptografie a API (`ithaca::ap`)
 
 Část **A** zadání projektu ap: obecný framework pro bezpečnou komunikaci mezi zařízeními
-(L0–L6), který žije v `ithaca-lib`. Je to **zadání pro stavbu** – jen platný stav. Aplikace nad
-ním (vzdálený přístup, chat), server `ap-relay` a jeho nasazení, model hrozeb a milníky jsou
-v repu [alchy/apssh](https://github.com/alchy/apssh) (`docs/spec/design.md`); co je odložené,
-je v [apssh `docs/spec/deferred.md`](https://github.com/alchy/apssh/blob/main/docs/spec/deferred.md).
-Odkazy na části **B** (aplikace), **S** (server `ap-relay`), **D** (spiky, milníky) a **E** (hrozby) míří tam. Katalog zpráv: [`../protocols/ap-messages.md`](../protocols/ap-messages.md).
-Přehledová stránka v obrázcích: [apssh `docs/architektura.html`](https://github.com/alchy/apssh/blob/main/docs/architektura.html).
+(L0–L6), který žije v `ithaca-lib`. Je to **zadání pro stavbu** – jen platný stav. Konkrétní aplikace nad
+ním (vzdálená správa, terminál, chat), provozní nasazení serveru `ap-relay`, model hrozeb a milníky
+aplikací žijí v dokumentaci příslušných projektů. Katalog zpráv: [`../protocols/ap-messages.md`](../protocols/ap-messages.md).
 
 Změny se dělají tady (v `ithaca-lib`) a commitují do upstreamu; ap tuto knihovnu nese jako
 submodul `deps/ithaca-lib`.
@@ -23,7 +20,7 @@ submodul `deps/ithaca-lib`.
 - **Navrženo i pro telefony** (iOS, Android); první implementace aplikace macOS a Windows; **Linux je
   plnohodnotná platforma protokolu v terminálovém režimu** (knihovna L0–L6, klient i cíl, Python
   i C++, bez okna) – slouží i relay a zkouškám; okenní aplikace pro Linux je odložená.
-- **Aplikace jsou oddělené** jmenným prostorem (`apssh`, `chat`, …) – kanály, zprávy, politiky,
+- **Aplikace jsou oddělené** jmenným prostorem (`shell`, `chat`, `notes`, …) – kanály, zprávy, politiky,
   tajemství.
 - SSH je **kanálová vrstva protokolu** (multiplex kanálů RFC 4254) pro všechny aplikace.
 
@@ -160,12 +157,12 @@ ho `util::config_dir`: vytvořit, ověřit zápisem; zápis atomicky přes `io::
 hlásit v logu a UI).
 
 Vše je v **rozsahu uživatele** – ap běží pod účtem přihlášeného uživatele (B4). Složku dává
-`util::config_dir` (společná složka `.ithaca-config`, **každý soubor začíná identifikátorem
-aplikace `apssh`** – pravidlo knihovny):
+`util::config_dir` (společná složka `.ithaca-config`, **každý soubor začíná předponou protokolu
+nebo identifikátorem aplikace** – pravidlo knihovny):
 
 | Windows | macOS | Linux | Co tam je |
 |---|---|---|---|
-| `%LOCALAPPDATA%\.ithaca-config\` | `~/Library/Application Support/.ithaca-config/` | `~/.config/.ithaca-config/` | `ap.device.json` (profil zařízení), `ap.json` (konfigurace), `ap.user_key.wrapped`, `ap.device_list.cbor`, `apssh.prefs.json` (nastavení okna), `ap.log` |
+| `%LOCALAPPDATA%\.ithaca-config\` | `~/Library/Application Support/.ithaca-config/` | `~/.config/.ithaca-config/` | `ap.device.json` (profil zařízení), `ap.json` (konfigurace), `ap.user_key.wrapped`, `ap.device_list.cbor`, `<app>.prefs.json` (nastavení okna), `ap.log` |
 
 - **Windows `%LOCALAPPDATA%`, ne `%APPDATA%`** (jediná odchylka od ithaca-legacy): `%APPDATA%`
   (Roaming) se v doménách synchronizuje mezi počítači – identita zařízení musí zůstat na jednom
@@ -196,7 +193,7 @@ aplikace `apssh`** – pravidlo knihovny):
   a `signing_key_ref` / `key_agreement_key_ref` mají hodnotu `software:ap.device_keys`.
   Soubory s klíči, účtem a stavem jsou jen pro uživatele; složku profilu chrání zámek
   `ap.lock` (jeden proces). Parametr `config_dir` se ve fasádě jmenuje `directory`
-  (`Device::open`), v Pythonu `profile`, v programu `apssh` `--profile`.
+  (`Device::open`), v Pythonu `profile`, v příkazové řádce aplikací typicky `--profile`.
 - **Víc zařízení na jednom stroji (zkoušky):** složku jde přesměrovat tak, jak to knihovna už
   umí – proměnnou `ITHACA_CONFIG_DIR` nebo parametrem `Client.open(config_dir=…)`; každý adresář = samostatné
   zařízení s vlastní identitou. Tak jde na jednom počítači pustit dvě zařízení proti sobě
@@ -364,12 +361,12 @@ a fuzzing); nic jiného.
   každém obnovení spojení.
 - **Kanály:** proud (SSH kanál), požadavek/odpověď, **datagram** (ap media: tenký UDP protokol
   – FEC Reed-Solomon, bez opakování, řízení toku podle zpoždění; záloha proud). Typ kanálu je ve
-  jmenném prostoru aplikace (`apssh.shell`, `chat.messages`, …); standardní SSH kanály
+  jmenném prostoru aplikace (`shell.exec`, `chat.messages`, …); standardní SSH kanály
   (`session`, `direct-tcpip`, sftp) zůstávají pro aplikace, které je chtějí.
 - Formát `docs/protocols/ap-media.md`.
 
-**Stav stavby (první krok M1a).** Komponenta `apssh_ssh` umí `exec` s heslem účtu OS; formát je
-v `apssh/docs/apssh-ssh.md` aplikace apssh (nadřazený repozitář; komponenta je od rozdělení v aplikaci). Jak se rozhodly otevřené body:
+**Stav stavby (první krok M1a).** Vrstva SSH pro vzdálené spouštění příkazů s heslem účtu OS žije
+v nadřazené aplikaci mimo `ithaca-lib`. Jak se rozhodly otevřené body:
 
 - **Klíč hostitele SSH** není klíč zařízení (čip se do libssh nezapojuje): cíl má vlastní
   softwarový klíč Ed25519 v profilu a pošle ho **úvodní výměnou uvnitř ap obalu** těsně před
@@ -377,14 +374,11 @@ v `apssh/docs/apssh-ssh.md` aplikace apssh (nadřazený repozitář; komponenta 
   „důvěřuj při prvním použití“ ani `known_hosts`.
 - **`access-end@ap`** je žádost `subsystem` na kanálu `session` (libssh neumí poslat vlastní
   globální požadavek), ne globální požadavek SSH.
-- **Povolení** drží cíl jen v paměti (`ssh::AccessControl`); počítadla špatných hesel a blokace
+- **Povolení** drží cíl jen v paměti; počítadla špatných hesel a blokace
   ukládá do profilu, aby přežily restart.
-- **Heslo od volajícího** je zpětné volání (`ssh::PasswordProvider`), které knihovna zavolá, jen
+- **Heslo od volajícího** je zpětné volání, které aplikace zavolá, jen
   když cíl heslo chce; `ap.Credential` a obnova spojení zatím nejsou.
-- libssh je pod LGPL-2.1 a linkuje se **staticky** do programu `apssh` i do sdílené knihovny
-  `apssh` (uživatel to schválil: zdroje jsou veřejné); staví se jen s volbou
-  `APSSH_WITH_SSH` aplikace apssh. Co se má při šíření přiložit: `apssh/docs/third_party.md`
-  aplikace.
+- libssh je pod LGPL-2.1 a staví se volitelně pouze v aplikacích, které potřebují vrstvu SSH.
 - Chybí: shell s terminálem, sftp, přesměrování portů, datagramy, schválení relace uživatelem cíle.
 
 ## A6. L4 – identity (`ap::identity`, sans-I/O)
@@ -609,12 +603,12 @@ C++ (vzdálený shell):
 ```cpp
 #include <ithaca/ap/client.h>
 
-auto client = ap::Client::open({.app = "apssh",
+auto client = ap::Client::open({.app = "shell",
                                   .security = ap::Security::strict()});
 if (!client) { log(client.error()); return; }        // chyby hodnotou (Result), žádné výjimky
 
 auto conn = client->connect("mac@tomas");          // schválení a 2FA řeší framework
-auto shell = conn->openStream("apssh.shell");
+auto shell = conn->openStream("shell.exec");
 shell->write("ls\n");
 
 while (auto event = client->nextEvent()) {            // z vlákna aplikace, nikdy neblokuje GUI
@@ -722,7 +716,7 @@ zařízení, podpis seznamu, výběr tajemství · L2 obálky a obalení tajemst
   nebo ukradený počítač = trvalé riziko účtu**, dokud se účet nezaloží znovu (část E).
 - **Stav stavby – odvolání a přejmenování:** knihovna umí vydat novou verzi seznamu **bez**
   zařízení (`identity::removeDeviceFromList`, `ControlClient::revokeDevice`, fasáda
-  `Device::revoke`, program `apssh revoke`) i s novým jménem (`rename`). Seznam jde relay
+  `Device::revoke`) i s novým jménem (`rename`). Seznam jde relay
   v novém `hello`; relay ho uloží, rozešle a odvolanému zařízení zavře spojení důvodem
   `revoked`. Ostatní zařízení pak odvolané neověří (`peer_unknown`). Platí ale stejné „pozor“
   jako výše: **odvolaný počítač dál zná uživatelský klíč** a uměl by podepsat vlastní vyšší
@@ -786,7 +780,7 @@ Vrstvy: L6 `Contact`, `SafetyCodeChanged` · L5 pozvánky, rozeslání seznamů 
 
 ### R8 – Místní síť: hledání a párování (hlavně chat)
 
-> **On-hold** (2026-12-12) – viz [apssh `deferred.md`](https://github.com/alchy/apssh/blob/main/docs/spec/deferred.md).
+> **On-hold** (2026-12-12) – odložená část návrhu po MVP.
 
 „Hledat v okolí“ (jen na pokyn, **2 minuty**) → L0 `discovery` (DNS-SD / mDNS, UDP multicast;
 ohlášení jen dočasné id a jméno) → výběr → L2 párování přes **PAKE** (CPace / SPAKE2) → **stejný kód** na obou →
@@ -818,7 +812,7 @@ v LAN · L0 `discovery`.
 
 | Vrstva | Komponenta | Co dá | Pod ní |
 |---|---|---|---|
-| L7 | aplikace nad knihovnou | apssh (vzdálený přístup, program `apssh`) a apchat (chat; repo apssh, složka `apchat/`, vlastní sdílená knihovna nad `ithaca::ap_c`) | L6 |
+| L7 | aplikace nad knihovnou | koncové klientské a serverové aplikace (např. vzdálený terminál, správa, chat; vlastní projekty nad `ithaca::ap_device` nebo `ithaca::ap_c`) | L6 |
 | L6 | `ithaca::ap` (fasáda) | jednoduché API, profily, politika, vlákno služby, C API, Python | L1–L5 |
 | L5 | `ithaca::ap::service` | klientská role: registrace, přidání zařízení, spojení, rozeslání seznamu, schránka; kodeky zpráv (`docs/protocols/ap-messages.md`) a sans-I/O kontroly (token, seznam) i pro relay přes Python vazby | L4, L2, L1 |
 | L4 | `ithaca::ap::identity` (sans-I/O) | zařízení, uživatelský klíč, podepsané seznamy (verze), kontakty a aliasy, tajemství, místní identity | L2, `crypto` |
@@ -847,11 +841,8 @@ kontakty, zprávy ani službu na pozadí (A8); třídy z tabulky A8.3 jsou cíl,
 | `net` | `ithaca::net` | L0: sokety TCP (Winsock, BSD sokety), čekání s budíkem | [api/net.md](../api/net.md) |
 | `ap_transport` | `ithaca::ap::transport` | L1: port `Link`, klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner`, adresa relay | [api/ap_transport.md](../api/ap_transport.md) |
 | `ap_connection` | `ithaca::ap::connection` | L1 + L5 dohromady: `fetchCompat`, řídicí spojení `ControlConnection` (vlákno, fronta událostí, obnova po výpadku), relace nad datovou nohou `SessionConnection` | [api/ap_connection.md](../api/ap_connection.md) |
-| `osauth` | `ithaca::osauth` | L0: port `PasswordVerifier` – ověření hesla účtu procesu (Windows `LogonUserW`, Linux a macOS PAM), testovací ověřovač | aplikace apssh: `apssh/docs/osauth.md` |
-| `apssh_ssh` | `ithaca::apssh::ssh` | L3 (aplikace apssh, `APSSH_WITH_SSH`): server a klient SSH nad proudem bajtů (libssh), klíč hostitele z úvodní výměny, povolení a počítání pokusů, `exec` | `apssh/docs/apssh_ssh.md` |
-| `apssh_access` | `ithaca::apssh::access` | L6 (aplikace apssh, `APSSH_WITH_SSH`): služba cíle `AccessService` (klíč hostitele a pokusy v profilu) a spojení volajícího `RemoteConnection` / `exec` nad fasádou | `apssh/docs/apssh_access.md` |
 | `ap_profile` | `ithaca::ap::profile` | L6: profil zařízení na disku – identita, nastavení, účet, připnutý klíč služby, zámek | [api/ap_profile.md](../api/ap_profile.md) |
-| `ap_device` | `ithaca::ap::device` | L6: fasáda `Device` (profil + řídicí spojení + relace, události frontou) a relace `Session`; nad ní program `apssh` | [api/ap_device.md](../api/ap_device.md) |
+| `ap_device` | `ithaca::ap::device` | L6: fasáda `Device` (profil + řídicí spojení + relace, události frontou) a relace `Session` | [api/ap_device.md](../api/ap_device.md) |
 | `ap_c` | – (C, `ap_*`) | ploché C API `ap_c.h` a sdílená knihovna `ap` (cíl `ithaca::ap_shared`) | [api/ap_c.md](../api/ap_c.md) |
 | `ap-python` | balíček `ap` | Python nad C API (cffi): `ap.Device` (fasáda), `ap.core`, `ap.server` | [api/ap_python.md](../api/ap_python.md) |
 

@@ -53,9 +53,10 @@ obrazovky, `examples/hello-gui`): čas snímku v klidu průměr 0,12 ms (nejdel�
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/gui/app.h` | `AppSpec`, `AppServices`, `FramePacing`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu, `lastBox`, `captureFrame`, `close`) |
+| `ithaca/gui/app.h` | `AppSpec`, `AppServices` (včetně čtení a citlivé schránky a ochrany okna proti snímání obrazovky), `FramePacing`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu, `lastBox`, `captureFrame`, `close`) |
 | `ithaca/gui/images.h` | `Images` (rozhraní), `ImageStore` (implementace nad rendererem), `PixelRect`, `UploadReport` |
-| `ithaca/gui/theme.h` | `ThemeId`, `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey`, `setUiScale`, `uiScale` |
+| `ithaca/gui/theme.h` | `ThemeId` (6 uměleckých palet `N1..M4` + 8 klidných produkčních motivů), `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey`, `setUiScale`, `uiScale` |
+| `ithaca/gui/gui_c.h` | ploché C11 ABI sdílené knihovny `libithaca_gui` (cíl `ithaca::gui_shared`) pro C a Python balíček [`ithaca.gui`](gui_python.md) |
 
 Rozhraní dialogů je ve `view` (`ithaca/view/dialogs.h`), hooky aplikace také (`ithaca/view/app.h`).
 Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury neopisuje.
@@ -104,6 +105,20 @@ složku, ve které položka leží; položku v ní neoznačuje). `renderer()` (o
 (`render::IRenderer`, při běhu bez okna `MemoryRenderer`) – potřebuje ho `view3d::Viewport`; stránky
 aplikací ho nepoužívají.
 
+**Bezpečnostní služby okna** (`AppServices`):
+- `clipboardText()` – přečte text ze systémové schránky přes SDL3 (při běhu bez okna z paměťové
+  schránky hostitele `AppHost`, takže testy neničí systémovou schránku uživatele).
+- `setSensitiveClipboardText(text, clear_after_ms = 30000)` – vloží citlivý text do schránky, na
+  macOS a Windows jej označí příznaky proti uložení do správců schránky (`ConcealedType` /
+  `TransientType`, `ExcludeClipboardContentFromMonitorProcessing`) a naplánuje v `AppHost` časovač,
+  který po uplynutí `clear_after_ms` v rámci `frame()` schránku automaticky vymaže, pokud v ní stále
+  leží tentýž text.
+- `setScreenCaptureProtected(enabled)` / `isScreenCaptureProtected()` – nativní ochrana okna proti
+  snímání obrazovky, screenshotům a screen-recorderům: na Windows volá `SetWindowDisplayAffinity`
+  (`WDA_EXCLUDEFROMCAPTURE` / `WDA_NONE`), na macOS nastavuje `NSWindowSharingNone` /
+  `NSWindowSharingReadOnly`. V běhu bez okna nebo na X11/Waylandu bez podpory nikdy nespadne, stav
+  si zapamatuje a bezpečně vrátí `false`.
+
 ### `AppHost` – krokování a testy
 
 `runApp` i `runHeadless` jsou jen smyčka nad `AppHost`: `open(spec, make)` → `frame()` → `close()`.
@@ -136,11 +151,20 @@ přes `Ui::translate` před dosazením čísel („%d running“ → „běží 
 
 ### Motivy a písma
 
-Šest motivů převzatých z `ithaca-legacy` beze změny barev: `N1` Nocturno (tmavý, výchozí), `M1`
-Lekníny, `S1` Port-Marly, `M2` Východ slunce, `M3` Vlčí máky, `M4` Stoh obilí. Stránka motiv nezná –
-jmenuje role (`view::Ink`, `view::Font`). Písma Inter, JetBrains Mono a Barlow Condensed jsou
-zabudovaná v binárce (při překladu je převádí nástroj ImGui `binary_to_compressed_c`); za běhu není
-potřeba žádný soubor.
+Šest uměleckých motivů převzatých z `ithaca-legacy` beze změny barev (`N1` Nocturno – tmavý, výchozí,
+`M1` Lekníny, `S1` Port-Marly, `M2` Východ slunce, `M3` Vlčí máky, `M4` Stoh obilí) na indexech `0..5`
+doplňuje **osm klidných produkčních motivů** (4 tmavé a 4 světlé):
+
+- `TerracottaDark` (`"terracotta_dark"`) a `TerracottaLight` (`"terracotta_light"`),
+- `NocturnoDark` (`"nocturno_dark"`) a `NocturnoLight` (`"nocturno_light"`),
+- `NiceDayDark` (`"niceday_dark"`) a `NiceDayLight` (`"niceday_light"`),
+- `SlateDark` (`"slate_dark"`) a `SlateLight` (`"slate_light"`).
+
+**Závazný invariant produkčních světlých motivů (`*Light`):** žádný kanál R, G, B povrchu, pozadí ani
+žádné role barvy nesmí překročit `0xEE` (**0 výskytů čisté `#FFFFFF`**, strop jasu `#EEEEEE` proti
+oslnění očí; hlídá `test_gui_dialogs_theme`). Stránka motiv nezná – jmenuje role (`view::Ink`,
+`view::Font`). Písma Inter, JetBrains Mono a Barlow Condensed jsou zabudovaná v binárce (při překladu
+je převádí nástroj ImGui `binary_to_compressed_c`); za běhu není potřeba žádný soubor.
 
 | Role `view::Font` | Písmo | Velikost [body] |
 |---|---|---|
@@ -333,5 +357,17 @@ Opačným směrem: `AppServices` (titulek, konec, URL, správce souborů, schrá
 ne přes `gui`.
 
 Testy: `test_gui_images`, `test_gui_dialogs_theme`, `test_gui_headless`, `test_gui_widgets`,
-`test_gui_example` (bez okna), `test_gui_window` (skryté okno; bez displeje se přeskočí kódem 77), `test_gui_hello_app`
+`test_gui_example`, `test_gui_c_api`, `test_gui_python` (bez okna), `test_gui_window` (skryté okno; bez displeje se přeskočí kódem 77), `test_gui_hello_app`
 (ukázka se skrytým oknem a úlohou na pozadí).
+
+### Ploché C11 ABI (`libithaca_gui`) a Python balíček `ithaca.gui`
+
+Cíl CMake `ithaca::gui_shared` (`ithaca_gui_shared`, stavěný při `ITHACA_LIB_WITH_GUI=ON`) vytváří v
+`<build>/gui/` sdílenou knihovnu `libithaca_gui.dylib` / `libithaca_gui.so` / `ithaca_gui.dll`, která
+exportuje výhradně funkce `ithaca_gui_*` z čisté C11 hlavičky `include/ithaca/gui/gui_c.h`
+(`/* ITHACA-GUI-CDEF-BEGIN */` .. `/* ITHACA-GUI-CDEF-END */`).
+
+Nad ní stojí jednoduchý Python balíček `python/ithaca/gui` (`from ithaca import gui`): spuštění okna
+`gui.run_app(draw, ...)`, bezokenní i okenní krokování `gui.AppHost(draw, headless=True)` s metodami
+`host.click(...)` a `host.type_text(...)`, i přímý generátor QR matic `gui.encode_qr(text)`. Úplná
+příručka: [`gui_python.md`](gui_python.md).

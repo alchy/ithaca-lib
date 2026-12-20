@@ -18,7 +18,7 @@ flowchart LR
         n_include_ithaca_ap_secure_signatures_h["<b>signatures.h</b><br/>handshakeSignatureInput()<br/>keyAgreementSignatureInput()<br/>signKeyAgreementKey()"]:::c21
         n_include_ithaca_ap_secure_types_h["<b>types.h</b><br/>handshakeRoleName()<br/>HandshakeFailure<br/>handshakeFailureName()<br/>ChannelState"]:::c21
         n_src_ap_secure_auth_frame_cpp["<b>auth_frame.cpp</b><br/>validProtocolVersions()<br/>encodeAuthFrame()<br/>codec::encodeCbor()<br/>decodeAuthFrame()<br/>checkAuthFrame()<br/>encodeListStateFrame()<br/>decodeListStateFrame()"]:::c21
-        n_src_ap_secure_channel_support_h["<b>channel_support.h</b><br/>bytesOf()<br/>ByteView()<br/>endToEndPrologue()<br/>prologue()<br/>ephemeralPrivateKey()<br/>key()<br/>encodeAuthFrame()"]:::c21
+        n_src_ap_secure_channel_support_h["<b>channel_support.h</b><br/>bytesOf()<br/>ByteView()<br/>prologue()<br/>ephemeralPrivateKey()<br/>key()<br/>encodeAuthFrame()"]:::c21
         n_src_ap_secure_device_channel_cpp["<b>device_channel.cpp</b><br/>DeviceChannel::create()<br/>channel()<br/>DeviceChannel::fail()<br/>makeError()<br/>DeviceChannel::queueFrame()<br/>okStatus()<br/>DeviceChannel::startTransport()<br/>queueFrame()<br/>… +11"]:::c21
         n_src_ap_secure_fingerprint_cpp["<b>fingerprint.cpp</b><br/>fingerprintOf()<br/>input()<br/>crypto::sha256()<br/>userKeyFingerprint()<br/>serviceKeyFingerprint()<br/>pairingCode()<br/>keys()<br/>fingerprintDisplay()<br/>… +1"]:::c21
         n_src_ap_secure_frame_cpp["<b>frame.cpp</b><br/>encodeFrame()<br/>FrameAssembler::append()<br/>FrameAssembler::next()<br/>message()<br/>FrameAssembler::clear()<br/>FrameCipher::afterFrame()<br/>okStatus()<br/>FrameCipher::seal()<br/>… +4"]:::c21
@@ -88,22 +88,22 @@ flowchart LR
         n_tests_ap_secure_test_secret_wrap_cpp["test_secret_wrap.cpp"]:::c22
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
+        n_include_ithaca_core_result_h["result.h"]:::c49
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_aead_h["aead.h"]:::c36
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c36
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c36
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c36
-        n_include_ithaca_crypto_random_h["random.h"]:::c36
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c36
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c36
+        n_include_ithaca_crypto_aead_h["aead.h"]:::c51
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c51
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c51
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c51
+        n_include_ithaca_crypto_random_h["random.h"]:::c51
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c51
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
     end
     subgraph n_sg_examples["examples"]
-        n_examples_ap_probe_main_cpp["main.cpp"]:::c38
+        n_examples_ap_probe_main_cpp["main.cpp"]:::c53
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c45
+        n_include_ithaca_log_log_h["log.h"]:::c67
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_ap_secure_random_source_h
@@ -228,6 +228,7 @@ flowchart LR
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_control_test_flows_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_relay_channel_h
+    n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_device_channel_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_fingerprint_h
@@ -339,6 +340,29 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -356,7 +380,7 @@ flowchart LR
 | `include/ithaca/ap/secure/signatures.h` | Podpisy s kontextem vrstvy L2: vstup podpisu handshaku a podpis dohodoveho klice (ap-ka/1). | core, crypto | any | `handshakeSignatureInput()`, `keyAgreementSignatureInput()`, `signKeyAgreementKey()` |
 | `include/ithaca/ap/secure/types.h` | Spolecne typy vrstvy L2 protokolu ap: id zarizeni, role, obal, duvody selhani, meze ramcu. | crypto | any | `handshakeRoleName()`, `HandshakeFailure`, `handshakeFailureName()`, `ChannelState` |
 | `src/ap/secure/auth_frame.cpp` | Implementace overovaciho ramce, jeho kontrol 1-5 a ramce stavu seznamu. | ap_codec | any | `validProtocolVersions()`, `encodeAuthFrame()`, `codec::encodeCbor()`, `decodeAuthFrame()`, `checkAuthFrame()`, `encodeListStateFrame()`, `decodeListStateFrame()` |
-| `src/ap/secure/channel_support.h` | Vnitrni pomocnici obalu: prolog ap obalu, sestaveni podepsaneho overovaciho ramce, jednorazovy klic z portu nahody. | core, crypto | any | `bytesOf()`, `ByteView()`, `endToEndPrologue()`, `prologue()`, `ephemeralPrivateKey()`, `key()`, `encodeAuthFrame()` |
+| `src/ap/secure/channel_support.h` | Vnitrni pomocnici obalu: prolog ap obalu, sestaveni podepsaneho overovaciho ramce, jednorazovy klic z portu nahody. | core, crypto | any | `bytesOf()`, `ByteView()`, `prologue()`, `ephemeralPrivateKey()`, `key()`, `encodeAuthFrame()` |
 | `src/ap/secure/device_channel.cpp` | Implementace ap obalu: Noise NN, overovaci ramce, vymena stavu seznamu, kontrola clenstvi a proud dat. | ap_events | any | `DeviceChannel::create()`, `channel()`, `DeviceChannel::fail()`, `makeError()`, `DeviceChannel::queueFrame()`, `okStatus()`, `DeviceChannel::startTransport()`, `queueFrame()`, `DeviceChannel::handleAuthFrame()`, `DeviceChannel::handleListState()`, `completeHandshake()`, `DeviceChannel::handlePeerList()`, `DeviceChannel::completeHandshake()`, `DeviceChannel::handleMessage()`, `DeviceChannel::receive()`, `DeviceChannel::send()`, `DeviceChannel::close()`, `DeviceChannel::checkTimeout()`, `DeviceChannel::transportClosed()` |
 | `src/ap/secure/fingerprint.cpp` | Implementace otisku klicu, parovaciho kodu a jejich zobrazeni. | ap_codec | any | `fingerprintOf()`, `input()`, `crypto::sha256()`, `userKeyFingerprint()`, `serviceKeyFingerprint()`, `pairingCode()`, `keys()`, `fingerprintDisplay()`, `fingerprintShort()` |
 | `src/ap/secure/frame.cpp` | Implementace ramcu obalu: skladani z proudu, meze delky a vymena klice smeru. | – | any | `encodeFrame()`, `FrameAssembler::append()`, `FrameAssembler::next()`, `message()`, `FrameAssembler::clear()`, `FrameCipher::afterFrame()`, `okStatus()`, `FrameCipher::seal()`, `FrameCipher::open()`, `FrameCipher::sealClosing()`, `FrameCipher::openClosing()`, `afterFrame()` |

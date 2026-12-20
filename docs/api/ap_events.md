@@ -77,8 +77,8 @@ Kanály: `ap.transport`, `ap.secure`, `ap.identity`, `ap.service`,
 proto zápis nesmí jít přes `Logger::log()` (ořez na 255 bajtů) a `ithaca::log` dostal cestu bez
 ořezu.
 
-**Katalog aplikace.** Události, které patří aplikaci nad knihovnou (např. SSH a vzdálený přístup
-aplikace apssh), v katalogu protokolu nejsou. Aplikace si je popíše vlastní statickou tabulkou
+**Katalog aplikace.** Události, které patří aplikaci nad knihovnou (např. vzdálený terminál nebo
+přenos souborů), v katalogu protokolu nejsou. Aplikace si je popíše vlastní statickou tabulkou
 `EventSpec` (jméno, úroveň, kanál ve svém jmenném prostoru, pole `FieldInfo` včetně výčtů) a zapisuje
 je `writeEvent(logger, spec, {…})` – zpráva, typy polí a chyby mají stejná pravidla jako katalog
 protokolu. Knihovna jména aplikací ani jejich události nezná.

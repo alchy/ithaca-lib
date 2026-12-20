@@ -61,6 +61,7 @@ public:
     UdpProbe& operator=(const UdpProbe&) = delete;
 
     Status   open();             // 0.0.0.0, port prideli system
+    void     close() noexcept;   // zavre soket (bezpecne i opakovane)
     uint16_t localPort() const;
 
     // Adresy sitovych rozhrani tohoto pocitace (bez smycky) s portem soketu.
@@ -72,7 +73,8 @@ public:
     // Soket po zkousce nese dalsi provoz (prima cesta).
     void sendDatagram(const Endpoint& to, std::span<const uint8_t> data);
     // Ceka nejdele `timeout_ms` na datagram nebo probuzeni `waker` (smi byt nullptr). Vraci delku
-    // datagramu; 0 = nic (cas, chyba nebo probuzeni - pak `*woken` = true a budik je zruseny).
+    // datagramu (> 0); 0 = nic (cas nebo probuzeni - pak `*woken` = true a budik je zruseny);
+    // < 0 = skutecna chyba soketu.
     int receiveDatagram(std::span<uint8_t> buffer, Endpoint& from, int timeout_ms, Waker* waker, bool* woken);
 
 private:

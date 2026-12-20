@@ -467,7 +467,94 @@ TEST_CASE("c_api: ap_device_keys_callbacks, ap_device_open_with_keys and ap_devi
     CHECK(ap_device_set_primary_pin(dev, good_pin, 32) == AP_OK);
     CHECK(ap_device_set_primary_pin(dev, nullptr, 0) == AP_OK);
 
+    // REV-HIGH-01: pri selhani ap_device_open_with_keys (profil je uz zamceny -> AP_BUSY) se destroy NEVOLA!
+    int busy_destroyed = 0;
+    auto* ctx_busy = new MockHsm{pub_sign, pub_agree, 0, 0, &busy_destroyed, false};
+    ap_device_keys_callbacks cb_busy = makeCallbacks(ctx_busy);
+    ap_device* dev_busy = nullptr;
+    CHECK(ap_device_open_with_keys(bytes(opts), opts.size(), &cb_busy, &dev_busy) == AP_BUSY);
+    CHECK(dev_busy == nullptr);
+    CHECK(busy_destroyed == 0);
+    delete ctx_busy;
+
+    // Strukturovana diagnostika posledni chyby po AP_BUSY.
+    REQUIRE(ap_last_error_json(&buf) == AP_OK);
+    const std::string err_json = take(buf);
+    CHECK(extractField(err_json, "error_name") == "Busy");
+    CHECK(extractField(err_json, "category") == "transient");
+
+    // U softwarovych klicu nebo NULL delete_keys vraci mazani AP_UNSUPPORTED.
+    CHECK(ap_device_delete_hardware_keys(dev) == AP_UNSUPPORTED);
+
     ap_device_free(dev);
     CHECK(dev_destroyed == 1);
+
+    // Callback delete_keys + Low-S normalizace v CallbackDeviceKeys::sign + ap_p256_der_to_raw64.
+    static int s_deleted_count = 0;
+    s_deleted_count = 0;
+    static std::vector<uint8_t> s_high_s_sig;
+    s_high_s_sig = fromHex(
+        "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
+        "f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8");
+    int del_destroyed = 0;
+    auto* ctx3 = new MockHsm{pub_sign, pub_agree, 0, 0, &del_destroyed, false};
+    ap_device_keys_callbacks cb3 = makeCallbacks(ctx3);
+    cb3.sign = [](void*, const uint8_t*, size_t, uint8_t* out, size_t cap) -> int32_t {
+        if (out == nullptr || cap < 64) return AP_INVALID_ARGUMENT;
+        // Vratime High-S podpis z RFC 6979 A.2.5 ("sample"); C API ho musi znormalizovat na Low-S.
+        std::memcpy(out, s_high_s_sig.data(), 64);
+        return AP_OK;
+    };
+    cb3.delete_keys = [](void*) -> int32_t {
+        ++s_deleted_count;
+        return AP_OK;
+    };
+
+    ap_device_keys* hw3 = nullptr;
+    REQUIRE_MESSAGE(ap_device_keys_from_callbacks(&cb3, &hw3) == AP_OK, lastError());
+    REQUIRE(ap_device_keys_describe(hw3, &buf) == AP_OK);
+    const std::string desc3 = take(buf);
+    CHECK(extractField(desc3, "key_agreement_signature") ==
+          "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
+          "0834e36ad29a83bf2bc9385e491d6099c8fdf9d1ed67aa7ea5f51f93782857a9");
+    CHECK(ap_device_keys_delete_hardware(hw3) == AP_OK);
+    CHECK(s_deleted_count == 1);
+    ap_device_keys_free(hw3);
+    CHECK(del_destroyed == 1);
+
+    // ap_device_delete_hardware_keys s nastavenym delete_keys callbackem.
+    int dev4_destroyed = 0;
+    auto* ctx4 = new MockHsm{pub_sign, pub_agree, 0, 0, &dev4_destroyed, false};
+    ap_device_keys_callbacks cb4 = makeCallbacks(ctx4);
+    cb4.delete_keys = [](void*) -> int32_t {
+        ++s_deleted_count;
+        return AP_OK;
+    };
+    ap_device* dev4 = nullptr;
+    REQUIRE_MESSAGE(ap_device_open_with_keys(bytes(opts), opts.size(), &cb4, &dev4) == AP_OK, lastError());
+    CHECK(ap_device_delete_hardware_keys(dev4) == AP_OK);
+    CHECK(s_deleted_count == 2);
+    CHECK(ap_device_set_invisible(dev4, 1) == AP_OK);
+    uint8_t sec_pin[32]{};
+    std::memset(sec_pin, 0x4D, sizeof(sec_pin));
+    CHECK(ap_device_set_secondary_relay(dev4, "backup.example.org:443", sec_pin, sizeof(sec_pin)) == AP_OK);
+    CHECK(ap_device_set_secondary_relay(dev4, nullptr, nullptr, 0) == AP_OK);
+    ap_device_free(dev4);
+    CHECK(dev4_destroyed == 1);
+
+    // ap_p256_der_to_raw64: platny High-S DER -> 64B Low-S, neplatny DER -> AP_FORMAT.
+    const std::vector<uint8_t> der_sig = fromHex(
+        "3046022100efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
+        "022100f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8");
+    REQUIRE(ap_p256_der_to_raw64(der_sig.data(), der_sig.size(), &buf) == AP_OK);
+    CHECK(buf.size == 64);
+    const std::vector<uint8_t> expected_raw = fromHex(
+        "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
+        "0834e36ad29a83bf2bc9385e491d6099c8fdf9d1ed67aa7ea5f51f93782857a9");
+    CHECK(std::memcmp(buf.data, expected_raw.data(), 64) == 0);
+    ap_buffer_free(&buf);
+    const uint8_t bad_der[] = {0x30, 0x06, 0x02, 0x01, 0x80, 0x02, 0x01, 0x01};
+    CHECK(ap_p256_der_to_raw64(bad_der, sizeof(bad_der), &buf) == AP_FORMAT);
+
     std::filesystem::remove_all(tmp, ec);
 }

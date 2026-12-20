@@ -63,7 +63,7 @@ Typy polí v katalogu:
 ## 4. Řádek relay
 
 Relay si připojí odběratele a z každého záznamu složí jeden řádek JSON (provozní log na
-`stdout` / `stderr`, auditní stopa do Redisu; apssh `docs/spec/design.md`, část S):
+`stdout` / `stderr`, auditní stopa do úložiště služby):
 
 ```
 {"time":<ms>,"level":"<úroveň>","component":"<kanál>",<zpráva bez úvodní závorky>
@@ -81,7 +81,7 @@ Relay si připojí odběratele a z každého záznamu složí jeden řádek JSON
 Sloupec „Pole“ udává pořadí a typy polí zprávy (za klíčem `event`). Tabulky generuje
 `tools/ap/generate.py` z `tools/ap/ap_log_catalog.py`; `--check` hlídá shodu.
 
-Události aplikací nad protokolem (např. SSH a vzdálený přístup aplikace apssh) tento katalog
+Události aplikací nad protokolem (např. vzdálený terminál nebo přenos zpráv) tento katalog
 neobsahuje; aplikace je popisuje vlastním katalogem (`events::EventSpec`, [ap_events](../api/ap_events.md))
 se stejnými pravidly zápisu a vlastním kanálem.
 

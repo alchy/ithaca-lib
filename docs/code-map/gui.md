@@ -6,85 +6,88 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["<b>app.h</b><br/>AppSpec<br/>FramePacing<br/>AppServices<br/>setTitle()<br/>requestQuit()<br/>openUrl()<br/>revealInFileManager()<br/>setClipboardText()<br/>… +28"]:::c39
-        n_include_ithaca_gui_images_h["<b>images.h</b><br/>PixelRect<br/>Images<br/>load()<br/>create()<br/>update()<br/>release()<br/>size()<br/>postUpdate()<br/>… +10"]:::c39
-        n_include_ithaca_gui_texts_h["<b>texts.h</b><br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c39
-        n_include_ithaca_gui_theme_h["<b>theme.h</b><br/>setTheme()<br/>currentTheme()<br/>isDarkTheme()<br/>themeKey()<br/>themeLabel()<br/>setUiScale()<br/>uiScale()<br/>themeFromKey()"]:::c39
-        n_src_gui_app_host_cpp["<b>app_host.cpp</b><br/>DialogCall<br/>onDialogDone()<br/>SdlDialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>makeCall()<br/>WindowState<br/>… +37"]:::c39
-        n_src_gui_dialog_results_h["<b>dialog_results.h</b><br/>DialogResults<br/>begin()<br/>complete()<br/>take()<br/>pending()<br/>Entry"]:::c39
-        n_src_gui_fonts_cpp["<b>fonts.cpp</b><br/>RoleFont<br/>roleIndex()<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c39
-        n_src_gui_fonts_h["<b>fonts.h</b><br/>ResolvedFont<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c39
-        n_src_gui_images_cpp["<b>images.cpp</b><br/>Pending<br/>Entry<br/>bytesOf()<br/>copyRows()<br/>ImageStore<br/>ImageStore::load()<br/>create()<br/>ImageStore::create()<br/>… +12"]:::c39
-        n_src_gui_imgui_canvas_cpp["<b>imgui_canvas.cpp</b><br/>cornerFlags()<br/>intersect()<br/>ClipScope<br/>Noise<br/>next()<br/>makeGrainImage()<br/>values()<br/>makeBlotImage()<br/>… +46"]:::c39
-        n_src_gui_imgui_canvas_h["<b>imgui_canvas.h</b><br/>PointerState<br/>FolderEntry<br/>FolderCache<br/>UiShared<br/>grainTexture()<br/>blotTexture()<br/>releaseBrushTextures()<br/>reportOnce()<br/>… +41"]:::c39
-        n_src_gui_imgui_ui_cpp["<b>imgui_ui.cpp</b><br/>resizeString()<br/>ImGuiUi::beginFrame()<br/>ImGuiUi::endFrame()<br/>ImGuiUi::finishCanvases()<br/>ImGuiUi::nextCanvas()<br/>ImGuiUi::area()<br/>ImGuiUi::metrics()<br/>ImGuiUi::setMouseCursor()<br/>… +68"]:::c39
-        n_src_gui_imgui_ui_h["<b>imgui_ui.h</b><br/>ImGuiUi<br/>ImGuiUi()<br/>beginFrame()<br/>endFrame()<br/>findBox()<br/>area()<br/>scale()<br/>metrics()<br/>… +114"]:::c39
-        n_src_gui_imgui_ui_more_cpp["<b>imgui_ui_more.cpp</b><br/>popupName()<br/>toUnit()<br/>std::clamp()<br/>fromUnit()<br/>drawIcon()<br/>c()<br/>ImGuiUi::lineRowHeight()<br/>ImGuiUi::openPopup()<br/>… +35"]:::c39
-        n_src_gui_imgui_ui_util_h["<b>imgui_ui_util.h</b><br/>labelOf()<br/>dirOf()<br/>drawIcon()"]:::c39
-        n_src_gui_input_map_h["<b>input_map.h</b><br/>toImGuiKey()<br/>modsFromImGui()<br/>currentMods()<br/>sendModsToImGui()<br/>fillInput()"]:::c39
-        n_src_gui_texts_cpp["<b>texts.cpp</b><br/>TextPair<br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c39
-        n_src_gui_theme_cpp["<b>theme.cpp</b><br/>ThemeDef<br/>themeDef()<br/>setTheme()<br/>setUiScale()<br/>themeFromKey()<br/>colorOf()<br/>IM_COL32()<br/>mixRgb()<br/>… +2"]:::c39
-        n_src_gui_theme_internal_h["<b>theme_internal.h</b><br/>Palette<br/>palette()<br/>colorOf()<br/>mixRgb()<br/>accentRgb()<br/>applyImGuiStyle()<br/>S()"]:::c39
+        n_include_ithaca_gui_app_h["<b>app.h</b><br/>DisplayInfo<br/>AppSpec<br/>FramePacing<br/>AppServices<br/>setTitle()<br/>requestQuit()<br/>openUrl()<br/>revealInFileManager()<br/>… +32"]:::c54
+        n_include_ithaca_gui_images_h["<b>images.h</b><br/>PixelRect<br/>Images<br/>load()<br/>create()<br/>update()<br/>release()<br/>size()<br/>postUpdate()<br/>… +10"]:::c54
+        n_include_ithaca_gui_texts_h["<b>texts.h</b><br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c54
+        n_include_ithaca_gui_theme_h["<b>theme.h</b><br/>ThemeId<br/>setTheme()<br/>currentTheme()<br/>isDarkTheme()<br/>themeKey()<br/>themeLabel()<br/>setUiScale()<br/>uiScale()<br/>… +1"]:::c54
+        n_src_gui_app_host_cpp["<b>app_host.cpp</b><br/>DialogCall<br/>onDialogDone()<br/>SdlDialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>makeCall()<br/>WindowState<br/>… +46"]:::c54
+        n_src_gui_dialog_results_h["<b>dialog_results.h</b><br/>DialogResults<br/>begin()<br/>complete()<br/>take()<br/>pending()<br/>Entry"]:::c54
+        n_src_gui_fonts_cpp["<b>fonts.cpp</b><br/>RoleFont<br/>roleIndex()<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c54
+        n_src_gui_fonts_h["<b>fonts.h</b><br/>ResolvedFont<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c54
+        n_src_gui_images_cpp["<b>images.cpp</b><br/>Pending<br/>Entry<br/>bytesOf()<br/>copyRows()<br/>ImageStore<br/>ImageStore::load()<br/>create()<br/>ImageStore::create()<br/>… +12"]:::c54
+        n_src_gui_imgui_canvas_cpp["<b>imgui_canvas.cpp</b><br/>cornerFlags()<br/>intersect()<br/>ClipScope<br/>Noise<br/>next()<br/>makeGrainImage()<br/>values()<br/>makeBlotImage()<br/>… +46"]:::c54
+        n_src_gui_imgui_canvas_h["<b>imgui_canvas.h</b><br/>PointerState<br/>FolderEntry<br/>FolderCache<br/>UiShared<br/>grainTexture()<br/>blotTexture()<br/>releaseBrushTextures()<br/>reportOnce()<br/>… +41"]:::c54
+        n_src_gui_imgui_ui_cpp["<b>imgui_ui.cpp</b><br/>resizeString()<br/>ImGuiUi::beginFrame()<br/>ImGuiUi::endFrame()<br/>ImGuiUi::finishCanvases()<br/>ImGuiUi::nextCanvas()<br/>ImGuiUi::area()<br/>ImGuiUi::metrics()<br/>ImGuiUi::setMouseCursor()<br/>… +68"]:::c54
+        n_src_gui_imgui_ui_h["<b>imgui_ui.h</b><br/>ImGuiUi<br/>ImGuiUi()<br/>beginFrame()<br/>endFrame()<br/>findBox()<br/>area()<br/>scale()<br/>metrics()<br/>… +114"]:::c54
+        n_src_gui_imgui_ui_more_cpp["<b>imgui_ui_more.cpp</b><br/>popupName()<br/>toUnit()<br/>std::clamp()<br/>fromUnit()<br/>drawIcon()<br/>c()<br/>ImGuiUi::lineRowHeight()<br/>ImGuiUi::openPopup()<br/>… +35"]:::c54
+        n_src_gui_imgui_ui_util_h["<b>imgui_ui_util.h</b><br/>labelOf()<br/>dirOf()<br/>drawIcon()"]:::c54
+        n_src_gui_input_map_h["<b>input_map.h</b><br/>toImGuiKey()<br/>modsFromImGui()<br/>currentMods()<br/>sendModsToImGui()<br/>fillInput()"]:::c54
+        n_src_gui_texts_cpp["<b>texts.cpp</b><br/>TextPair<br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c54
+        n_src_gui_theme_cpp["<b>theme.cpp</b><br/>ThemeDef<br/>themeDef()<br/>setTheme()<br/>setUiScale()<br/>themeFromKey()<br/>colorOf()<br/>IM_COL32()<br/>mixRgb()<br/>… +2"]:::c54
+        n_src_gui_theme_internal_h["<b>theme_internal.h</b><br/>Palette<br/>palette()<br/>colorOf()<br/>mixRgb()<br/>accentRgb()<br/>applyImGuiStyle()<br/>S()"]:::c54
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
+        n_include_ithaca_core_result_h["result.h"]:::c49
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_3d_main_cpp["main.cpp"]:::c38
-        n_examples_hello_gui_main_cpp["main.cpp"]:::c38
+        n_examples_hello_3d_main_cpp["main.cpp"]:::c53
+        n_examples_hello_gui_main_cpp["main.cpp"]:::c53
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c40
-        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c40
-        n_tests_gui_test_dialogs_theme_cpp["test_dialogs_theme.cpp"]:::c40
-        n_tests_gui_test_headless_cpp["test_headless.cpp"]:::c40
-        n_tests_gui_test_images_cpp["test_images.cpp"]:::c40
-        n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c40
-        n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c40
-        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c40
-        n_tests_gui_test_table_cpp["test_table.cpp"]:::c40
-        n_tests_gui_test_widgets_cpp["test_widgets.cpp"]:::c40
-        n_tests_gui_test_window_cpp["test_window.cpp"]:::c40
+        n_tests_gui_example_gui_cpp["example_gui.cpp"]:::c57
+        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c57
+        n_tests_gui_test_dialogs_theme_cpp["test_dialogs_theme.cpp"]:::c57
+        n_tests_gui_test_headless_cpp["test_headless.cpp"]:::c57
+        n_tests_gui_test_images_cpp["test_images.cpp"]:::c57
+        n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c57
+        n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c57
+        n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c57
+        n_tests_gui_test_table_cpp["test_table.cpp"]:::c57
+        n_tests_gui_test_widgets_cpp["test_widgets.cpp"]:::c57
+        n_tests_gui_test_window_cpp["test_window.cpp"]:::c57
+    end
+    subgraph n_sg_gui_c["gui_c"]
+        n_src_gui_c_api_gui_c_cpp["gui_c.cpp"]:::c58
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c43
-        n_include_ithaca_io_image_h["image.h"]:::c43
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c43
+        n_include_ithaca_io_flat_json_h["flat_json.h"]:::c65
+        n_include_ithaca_io_image_h["image.h"]:::c65
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c65
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c45
-        n_include_ithaca_log_log_h["log.h"]:::c45
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c67
+        n_include_ithaca_log_log_h["log.h"]:::c67
     end
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["opengl.h"]:::c58
+        n_include_ithaca_render_opengl_h["opengl.h"]:::c81
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c60
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c60
+        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c83
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c83
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c68
-        n_include_ithaca_util_i18n_h["i18n.h"]:::c68
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c68
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c91
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c91
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c91
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c70
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c70
-        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c70
-        n_include_ithaca_view_format_h["format.h"]:::c70
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c70
-        n_include_ithaca_view_input_h["input.h"]:::c70
-        n_include_ithaca_view_spacing_h["spacing.h"]:::c70
-        n_include_ithaca_view_style_h["style.h"]:::c70
-        n_include_ithaca_view_ui_h["ui.h"]:::c70
+        n_include_ithaca_view_app_h["app.h"]:::c93
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c93
+        n_include_ithaca_view_dialogs_h["dialogs.h"]:::c93
+        n_include_ithaca_view_format_h["format.h"]:::c93
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c93
+        n_include_ithaca_view_input_h["input.h"]:::c93
+        n_include_ithaca_view_spacing_h["spacing.h"]:::c93
+        n_include_ithaca_view_style_h["style.h"]:::c93
+        n_include_ithaca_view_ui_h["ui.h"]:::c93
     end
     subgraph n_sg_view3d["view3d"]
-        n_src_view3d_viewport_cpp["viewport.cpp"]:::c72
+        n_src_view3d_viewport_cpp["viewport.cpp"]:::c95
     end
     subgraph n_sg_view3d_tests["view3d-tests"]
-        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c73
-        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c73
-        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c73
+        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c96
+        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c96
+        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c96
     end
     n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_app_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_gui_images_h
@@ -117,6 +120,8 @@ flowchart LR
     n_src_gui_app_host_cpp --> n_src_gui_imgui_ui_h
     n_src_gui_app_host_cpp --> n_src_gui_input_map_h
     n_src_gui_app_host_cpp --> n_src_gui_theme_internal_h
+    n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_gui_app_h
+    n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_gui_theme_h
     n_src_gui_dialog_results_h --> n_include_ithaca_view_dialogs_h
     n_src_gui_fonts_cpp --> n_include_ithaca_gui_theme_h
     n_src_gui_fonts_cpp --> n_src_gui_fonts_h
@@ -173,6 +178,7 @@ flowchart LR
     n_tests_gui_gui_test_app_h --> n_include_ithaca_gui_app_h
     n_tests_gui_test_dialogs_theme_cpp --> n_include_ithaca_gui_theme_h
     n_tests_gui_test_dialogs_theme_cpp --> n_src_gui_dialog_results_h
+    n_tests_gui_test_dialogs_theme_cpp --> n_src_gui_theme_internal_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_gui_theme_h
     n_tests_gui_test_images_cpp --> n_include_ithaca_gui_images_h
@@ -267,16 +273,39 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/gui/app.h` | Spusteni aplikace v okne: AppSpec, AppServices, runApp, runHeadless a krokovatelny hostitel AppHost. | core, io, view, render_api | gui | `AppSpec`, `FramePacing`, `AppServices`, `setTitle()`, `requestQuit()`, `openUrl()`, `revealInFileManager()`, `setClipboardText()`, `dialogs()`, `images()`, `defer()`, `requestScreenshot()`, `setFramePacing()`, `setWindowSize()`, `windowSize()`, `pixelScale()`, `renderer()`, `runApp()`, `runHeadless()`, `AppHost`, `open()`, `frame()`, `services()`, `lastFrame()`, `framePixelSize()`, `captureFrame()`, `close()`, `lastBox()`, `injectMouseMove()`, `injectMouseButton()`, `injectMouseWheel()`, `injectKey()`, `injectModifiers()`, `injectText()`, `injectCloseRequest()`, `injectDrop()` |
+| `include/ithaca/gui/app.h` | Spusteni aplikace v okne: AppSpec, AppServices, runApp, runHeadless a krokovatelny hostitel AppHost. | core, io, view, render_api | gui | `DisplayInfo`, `AppSpec`, `FramePacing`, `AppServices`, `setTitle()`, `requestQuit()`, `openUrl()`, `revealInFileManager()`, `setClipboardText()`, `setSensitiveClipboardText()`, `setScreenCaptureProtected()`, `dialogs()`, `images()`, `defer()`, `requestScreenshot()`, `setFramePacing()`, `setWindowSize()`, `windowSize()`, `pixelScale()`, `renderer()`, `setFullscreen()`, `runApp()`, `runHeadless()`, `AppHost`, `open()`, `frame()`, `services()`, `lastFrame()`, `framePixelSize()`, `captureFrame()`, `close()`, `lastBox()`, `injectMouseMove()`, `injectMouseButton()`, `injectMouseWheel()`, `injectKey()`, `injectModifiers()`, `injectText()`, `injectCloseRequest()`, `injectDrop()` |
 | `include/ithaca/gui/images.h` | Obrazky pro Ui a Canvas (Images): nacteni, zmena za behu i z jineho vlakna s rozpoctem nahravani na snimek. | core, io, view, render_api | gui | `PixelRect`, `Images`, `load()`, `create()`, `update()`, `release()`, `size()`, `postUpdate()`, `postRegion()`, `version()`, `setUploadBudget()`, `wrapTexture()`, `textureOf()`, `UploadReport`, `ImageStore`, `ImageStore()`, `pumpUploads()`, `count()` |
 | `include/ithaca/gui/texts.h` | Ceske preklady textu, ktere vypisuje sama knihovna (seznam uloh, odznak uloh, ovladani sluzby, prohlizec slozek, stavy uloh a sluzeb). | – | gui | `addLibraryTranslations()`, `libraryTextKeys()` |
-| `include/ithaca/gui/theme.h` | Motivy rozhrani: vyber motivu (ThemeId), klice do predvoleb a dotaz svetly / tmavy. | – | gui | `setTheme()`, `currentTheme()`, `isDarkTheme()`, `themeKey()`, `themeLabel()`, `setUiScale()`, `uiScale()`, `themeFromKey()` |
-| `src/gui/app_host.cpp` | Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna, snimek okna. | log, util, io, render_api, render | gui | `DialogCall`, `onDialogDone()`, `SdlDialogs`, `openFile()`, `openFolder()`, `saveFile()`, `makeCall()`, `WindowState`, `positionVisible()`, `AppHost`, `setTitle()`, `openUrl()`, `revealInFileManager()`, `setFramePacing()`, `setWindowSize()`, `setClipboardText()`, `defer()`, `windowSize()`, `openWindow()`, `openHeadless()`, `loadWindowState()`, `saveWindowState()`, `pollEvents()`, `capture()`, `close()`, `AppHost::Impl::loadWindowState()`, `AppHost::Impl::saveWindowState()`, `AppHost::Impl::openWindow()`, `okStatus()`, `AppHost::Impl::openHeadless()`, `AppHost::Impl::pollEvents()`, `AppHost::Impl::capture()`, `AppHost::Impl::close()`, `AppHost::open()`, `host()`, `AppHost::frame()`, `AppHost::framePixelSize()`, `AppHost::lastBox()`, `AppHost::injectMouseButton()`, `AppHost::injectKey()`, `AppHost::injectModifiers()`, `AppHost::injectDrop()`, `positiveInt()`, `runApp()`, `runHeadless()` |
+| `include/ithaca/gui/theme.h` | Motivy rozhrani: vyber motivu (ThemeId), klice do predvoleb a dotaz svetly / tmavy. | – | gui | `ThemeId`, `setTheme()`, `currentTheme()`, `isDarkTheme()`, `themeKey()`, `themeLabel()`, `setUiScale()`, `uiScale()`, `themeFromKey()` |
+| `src/gui/app_host.cpp` | Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna, snimek okna. | log, util, io, render_api, render | gui | `DialogCall`, `onDialogDone()`, `SdlDialogs`, `openFile()`, `openFolder()`, `saveFile()`, `makeCall()`, `WindowState`, `positionVisible()`, `setNativeWindowCaptureProtection()`, `markNativeClipboardSensitive()`, `AppHost`, `setTitle()`, `openUrl()`, `revealInFileManager()`, `setFramePacing()`, `setWindowSize()`, `setClipboardText()`, `clipboardText()`, `setSensitiveClipboardText()`, `setScreenCaptureProtected()`, `isScreenCaptureProtected()`, `defer()`, `windowSize()`, `displays()`, `isFullscreen()`, `setFullscreen()`, `openWindow()`, `openHeadless()`, `loadWindowState()`, `saveWindowState()`, `pollEvents()`, `capture()`, `close()`, `AppHost::Impl::loadWindowState()`, `AppHost::Impl::saveWindowState()`, `AppHost::Impl::openWindow()`, `okStatus()`, `AppHost::Impl::openHeadless()`, `AppHost::Impl::pollEvents()`, `AppHost::Impl::capture()`, `AppHost::Impl::close()`, `AppHost::open()`, `host()`, `AppHost::frame()`, `AppHost::framePixelSize()`, `AppHost::lastBox()`, `AppHost::injectMouseButton()`, `AppHost::injectKey()`, `AppHost::injectModifiers()`, `AppHost::injectDrop()`, `positiveInt()`, `runApp()`, `runHeadless()` |
 | `src/gui/dialog_results.h` | Uloziste vysledku asynchronnich dialogu: cislo dialogu, dokonceni z libovolneho vlakna, vyzvednuti prave jednou. | view | any | `DialogResults`, `begin()`, `complete()`, `take()`, `pending()`, `Entry` |
 | `src/gui/fonts.cpp` | Zabudovana pisma (Inter, JetBrains Mono, Barlow Condensed) a tabulka roli pisem. | – | gui | `RoleFont`, `roleIndex()`, `loadFonts()`, `applyFontScale()`, `resolveFont()`, `measureText()` |
 | `src/gui/fonts.h` | Vnitrni cast pisem: nacteni zabudovanych pisem do atlasu ImGui a prevod role pisma (FontSpec) na pismo a velikost. | view | gui | `ResolvedFont`, `loadFonts()`, `applyFontScale()`, `resolveFont()`, `measureText()` |
@@ -289,5 +318,5 @@ flowchart LR
 | `src/gui/imgui_ui_util.h` | Drobne pomucky sdilene soubory implementace view::Ui: prevody typu, popisek s pevnym id, barvy se stylem, kresleni ikon. | util, view | gui | `labelOf()`, `dirOf()`, `drawIcon()` |
 | `src/gui/input_map.h` | Prevod klaves kontraktu (view::Key) na klavesy ImGui a zpet naplneni view::Input ze stavu ImGui. | view | gui | `toImGuiKey()`, `modsFromImGui()`, `currentMods()`, `sendModsToImGui()`, `fillInput()` |
 | `src/gui/texts.cpp` | Tabulka vychozich ceskych prekladu textu knihovny (viz gui/texts.h). | util | gui | `TextPair`, `addLibraryTranslations()`, `libraryTextKeys()` |
-| `src/gui/theme.cpp` | Tabulka motivu (N1, M1, S1, M2, M3, M4), prevod roli barev a styl ovladacu ImGui. | view | gui | `ThemeDef`, `themeDef()`, `setTheme()`, `setUiScale()`, `themeFromKey()`, `colorOf()`, `IM_COL32()`, `mixRgb()`, `accentRgb()`, `applyImGuiStyle()` |
+| `src/gui/theme.cpp` | Tabulka motivu (N1..M4 a 8 klidnych produkcnich motivu), prevod roli barev a styl ovladacu ImGui. | view | gui | `ThemeDef`, `themeDef()`, `setTheme()`, `setUiScale()`, `themeFromKey()`, `colorOf()`, `IM_COL32()`, `mixRgb()`, `accentRgb()`, `applyImGuiStyle()` |
 | `src/gui/theme_internal.h` | Vnitrni cast motivu: paleta, prevod roli barev (Ink, Paint) na barvu ImGui a styl ovladacu. | view | gui | `Palette`, `palette()`, `colorOf()`, `mixRgb()`, `accentRgb()`, `applyImGuiStyle()`, `S()` |

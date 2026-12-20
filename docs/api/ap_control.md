@@ -84,7 +84,7 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 | `sessionConfig(event)`, `openSession(event, now_ms)` | z `ConnectAccepted` nebo `IncomingSessionReceived` dá konfiguraci relace, resp. rovnou `DeviceSession` (role, token, protějšek, účet a držený seznam; u cizího kontaktu nastaví atomicky `same_account = false`, `peer_signing_key` a `peer_account_fp`) |
 | `acceptPeerDeviceList(list, now_ms)` | novější seznam, který relace dostala od protějšku (`SessionDeviceListChanged`); projde pravidly přijetí jako každý jiný a ohlásí se `DeviceListChanged` |
 | `sendHello` | nové `hello` na stejném spojení (po dokončeném přidání) |
-| `createInvite`, `cancelInvite`, `fetchInvite`, `acceptInvite`, `completeInvite`, `rejectInvite`, `queryInviteStatus`, `removeContact` | pozvánky kontaktů (`invite_*`, strop boxu `kInviteBoxMaxBytes = 16384` B) a odebrání hrany kontaktu (`contact_remove`) pro registrované zařízení |
+| `createInvite`, `cancelInvite`, `fetchInvite`, `acceptInvite`, `completeInvite`, `rejectInvite`, `queryInviteStatus`, `removeContact`, `syncGroupEdges` | pozvánky kontaktů (`invite_*`, strop boxu `kInviteBoxMaxBytes = 16384` B), odebrání hrany kontaktu (`contact_remove`) a synchronizace členských hran skupin (`group_edges_sync`: `group_id` 1..64 tisknutelných ASCII znaků bez mezer, 1..32 `member_user_ids` nebo 0..32 při `remove = true`) pro registrované zařízení |
 | `takeEvents()` | co se stalo a co má vrstva nad automatem uložit |
 
 Události: `HelloCompleted`, `OperationFailed` (chyba protokolu s kódem a `retry_after`),
@@ -99,16 +99,16 @@ nového zařízení, počítá párovací kód, seznam přijímá jen podle prav
 uživatelským klíčem a uživatelský klíč přijme jen tehdy, když jeho veřejná část sedí s klíčem,
 ze kterého počítal potvrzený párovací kód. Automat nic neukládá – co zapsat na disk, nese událost.
 
-Odpovědi relay `invalid` a `not_allowed` na `connect` (cíl je volající sám, cíl mimo účet, cíl
+Odpovědi relay `not_allowed` na `connect` (cíl je volající sám, chybí držený seznam, cíl mimo účet bez povolení v `cross_account_applications`, cíl
 s rolí `client`) vyrábí `ControlServer`, ne kód relay; kryje je `test_ap_control_server`
-(„connect to self is invalid, outside the account not allowed“) a tok `connect`. Relay je testovat
+a tok `connect`. Relay je testovat
 znovu nemusí – stačí mu test, že příkaz `OpenSession` vyřizuje správně.
 
 ### `ControlServer` (relay)
 
 | Volání | Význam |
 |---|---|
-| `create(config, now_ms)` | soukromý klíč služby, `node`, `client_address` (do logu), volitelně `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`) a `lookup_account_by_user_id` (volitelný callback pro atomickou migraci zařízení A → B v `completeLookup`, když `hello` nese podepsaný `device_list` verze N+1) |
+| `create(config, now_ms)` | soukromý klíč služby, `node`, `client_address` (do logu), výchozí politika realmu (`allow_phone_user_key = false`, `max_devices = 64`, `cross_account_applications = {}`) a volitelný `lookup_account_by_user_id` pro atomickou migraci zařízení A → B v `completeLookup` |
 | `receive` / `takeOutput` | bajty ze sítě a do sítě |
 | `takeCommands()` | příkazy pro relay |
 | `complete(id, result, now_ms)` | výsledek příkazu s `awaits_result` |
@@ -158,7 +158,7 @@ jdou až po `SessionOpened`.
 nezná, odmítne už `ControlClient` (`incoming_session` se proti seznamu kontroluje) – k noze
 vůbec nedojde. Zařízení s rolí `client` přijímá jen relace aplikací, které mu dovolí aplikace
 (`ControlClient::Config::client_role_applications`, ve fasádě `Device::Options`; výchozí žádné –
-ap na klientovi nepřijímá nic, apchat dovolí `chat` a fasáda k tomu přidá pomocníka přímé cesty
+klient ve výchozím stavu nepřijímá nic, aplikace sama může povolit např. `chat` a fasáda k tomu přidá pomocníka přímé cesty
 `direct`); ostatní odmítne samo (`incoming_session_refused` s důvodem `role_client`) bez ohledu na to,
 co relay pustí.
 
@@ -174,8 +174,8 @@ nepíše. Seznam přijatý v relaci patří uložit a předat automatu řídicí
 
 | Příkaz | Kdy | Relay udělá | Dovolené výsledky (pole) |
 |---|---|---|---|
-| `LookupDevice` | `hello` | najde účet a rozpracovanou operaci zařízení | `Ok` (`account?`, `pending?`) · `RealmUnknown` |
-| `StoreDeviceList` | `hello` s novějším platným seznamem | uloží, drží-li stále seznam s `held_list_hash` | `Ok` · `StaleList` |
+| `LookupDevice` | `hello` | najde účet, politiku realmu a rozpracovanou operaci zařízení | `Ok` (`account?`, `realm_policy?`, `pending?`) · `RealmUnknown` |
+| `StoreDeviceList` | `hello` s novějším platným seznamem (který nepřidává žádné třetí neověřené `device_id` mimo držený seznam a toto spojení, a nepřekračuje `max_devices`) | uloží, drží-li stále seznam s `held_list_hash` | `Ok` · `StaleList` · `NotAllowed` |
 | `SessionReady` | `hello` prošlo | zapíše spojení (předchozí téhož zařízení zavře `replaced`), přítomnost; při `list_changed` rozešle `device_list_update` | `Ok` |
 | `StartRegistration` | `register` | meze, slot, e-mail | `Ok` (`id`, `registration_code`, `expires_at`) · `Throttled` (`retry_after`, `limit`) · `RealmFull` · `RealmLocked` · `RealmUnknown` · `EmailFailed` (`retry_after`) |
 | `VerifyRegistrationCode` | `register_confirm` | ověří TOTP, obsadí slot | `Ok` (`user_id`, `email`, `expires_at`) · `BadCode` · `Expired` · `NotAllowed` · `Throttled` · `RealmFull` · `RealmLocked` |
@@ -185,7 +185,9 @@ nepíše. Seznam přijatý v relaci patří uložit a předat automatu řídicí
 | `VerifyDeviceAddCode` | `device_add_confirm` | ověří TOTP účtu, rozešle `device_add_pending` počítačům | `Ok` (`user_id`, `user_public_key`, `email`) · `BadCode` · `Expired` · `NotAllowed` · `Throttled` · `PeerOffline` |
 | `ApproveDeviceAdd` | `device_add_approve` prošlo kontrolami | atomicky rozhodne a uloží seznam, rozešle výsledek | `Ok` (`email`) · `Expired` · `AlreadyResolved` · `StaleList` · `NotAllowed` · `Invalid` |
 | `RejectDeviceAdd` | `device_add_reject` | rozhodne, rozešle výsledek | `Ok` (`email`) · `Expired` · `AlreadyResolved` · `NotAllowed` |
-| `OpenSession` | `connect` (cíl je v seznamu a není to volající) | ověří roli a přítomnost cíle, vydá tokeny, cíli pošle `incoming_session` | `Ok` (`id`, `session_token`, `leg_node`) · `NotAllowed` · `PeerOffline` |
+| `OpenSession` | `connect` (cíl není volající sám a je buď v drženém seznamu účtu, nebo je `application` v `cross_account_applications`) | ověří roli, hranu kontaktu a přítomnost cíle, vydá tokeny, cíli pošle `incoming_session` | `Ok` (`id`, `session_token`, `leg_node`) · `NotAllowed` · `PeerOffline` |
+| `InviteCreateCmd`, `InviteCancelCmd`, `InviteFetchCmd`, `InviteAcceptCmd`, `InviteDoneCmd`, `InviteRejectCmd`, `InviteStatusCmd`, `ContactRemoveCmd` | `invite_*`, `contact_remove` | správa pozvánek a kontaktových hran na relay | `Ok` · `InviteInvalid` · `InviteExpired` · `ContactLimit` · `NotAllowed` · `Throttled` |
+| `GroupEdgesSyncCmd` | `group_edges_sync` | synchronizuje členské hrany skupiny (`group_id`, `member_user_ids`, `remove`) | `Ok` · `NotAllowed` · `Invalid` · `Throttled` |
 | `RefreshPresence` | `ping` nebo odpověď na `ping` | obnoví přítomnost | bez výsledku |
 | `CloseTransport` | automat spojení ukončil | zavře transport, uklidí | bez výsledku |
 

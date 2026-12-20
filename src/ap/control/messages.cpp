@@ -46,6 +46,7 @@ constexpr TypeName kTypeNames[] = {
     {MessageType::InviteReject, "invite_reject"},
     {MessageType::InviteStatus, "invite_status"},
     {MessageType::ContactRemove, "contact_remove"},
+    {MessageType::GroupEdgesSync, "group_edges_sync"},
     {MessageType::RegisterEmailConfirmed, "register_email_confirmed"},
     {MessageType::RegisterExpired, "register_expired"},
     {MessageType::DeviceAddPending, "device_add_pending"},
@@ -373,6 +374,13 @@ CborValue requestValue(const Request& request) {
         void operator()(const InviteReject& m) const { map.set("handle", bytes(m.handle)); }
         void operator()(const InviteStatus& m) const { map.set("handle", bytes(m.handle)); }
         void operator()(const ContactRemove& m) const { map.set("peer_user_id", text(m.peer_user_id)); }
+        void operator()(const GroupEdgesSync& m) const {
+            map.set("group_id", text(m.group_id));
+            CborValue members = CborValue::array();
+            for (const std::string& uid : m.member_user_ids) members.append(text(uid));
+            map.set("member_user_ids", std::move(members));
+            map.set("remove", CborValue::boolean(m.remove));
+        }
     };
     std::visit(Visitor{map}, request.body);
     return map;
@@ -512,6 +520,29 @@ bool readRequestBody(MessageType type, Fields& fields, RequestBody& out) {
             out = std::move(m);
             break;
         }
+        case MessageType::GroupEdgesSync: {
+            GroupEdgesSync m;
+            fields.text("group_id", m.group_id, validGroupId);
+            fields.boolean("remove", m.remove);
+            const CborValue* members = fields.take("member_user_ids");
+            if (members == nullptr || !members->isArray() || members->size() > kGroupMembersMax) {
+                fields.fail();
+            } else if (!m.remove && members->size() == 0) {
+                fields.fail();
+            } else {
+                m.member_user_ids.reserve(members->size());
+                for (size_t index = 0; index < members->size(); ++index) {
+                    const CborValue& item = members->at(index);
+                    if (!item.isText() || !validUserId(item.asText())) {
+                        fields.fail();
+                        break;
+                    }
+                    m.member_user_ids.emplace_back(item.asText());
+                }
+            }
+            out = std::move(m);
+            break;
+        }
         default:
             return false;
     }
@@ -560,6 +591,7 @@ CborValue resultValue(const ResultBody& result) {
             map.set("outcome", text(inviteOutcomeName(m.outcome)));
             if (m.outcome == InviteOutcome::Pending) map.set("expires_in", number(m.expires_in));
         }
+        void operator()(const GroupEdgesSyncResult&) const { map.set("type", text("group_edges_sync_result")); }
     };
     std::visit(Visitor{map}, result);
     return map;
@@ -647,6 +679,12 @@ bool readResult(MessageType request_type, const CborValue& value, ResultBody& ou
             out = m;
             break;
         }
+        case MessageType::GroupEdgesSync: {
+            std::string type;
+            fields.text("type", type, [](std::string_view value) noexcept { return value == "group_edges_sync_result"; });
+            out = GroupEdgesSyncResult{};
+            break;
+        }
         case MessageType::AccountInit:
         case MessageType::RegisterCancel:
         case MessageType::DeviceAddApprove:
@@ -672,7 +710,7 @@ MessageType requestTypeOfResult(const ResultBody& result) noexcept {
                                       MessageType::DeviceAddRequest, MessageType::DeviceAddConfirm,
                                       MessageType::Connect,          MessageType::InviteCreate,
                                       MessageType::InviteFetch,      MessageType::InviteAccept,
-                                      MessageType::InviteStatus};
+                                      MessageType::InviteStatus,     MessageType::GroupEdgesSync};
     return kTypes[result.index()];
 }
 
@@ -930,7 +968,7 @@ const char* messageTypeName(MessageType type) noexcept {
 }
 
 bool isRequestType(MessageType type) noexcept {
-    return static_cast<uint8_t>(type) <= static_cast<uint8_t>(MessageType::ContactRemove);
+    return static_cast<uint8_t>(type) <= static_cast<uint8_t>(MessageType::GroupEdgesSync);
 }
 
 std::optional<MessageType> messageTypeFromName(std::string_view name) noexcept {
@@ -1049,6 +1087,14 @@ bool validLegNode(std::string_view leg_node) noexcept {
 
 bool validTotpCode(std::string_view code) noexcept { return allDigits(code, 6); }
 bool validRegistrationCode(std::string_view code) noexcept { return allDigits(code, 4); }
+
+bool validGroupId(std::string_view group_id) noexcept {
+    if (group_id.empty() || group_id.size() > kGroupIdMaxBytes) return false;
+    return std::all_of(group_id.begin(), group_id.end(), [](char c) {
+        const auto byte = static_cast<unsigned char>(c);
+        return byte >= 0x21 && byte <= 0x7E;
+    });
+}
 
 bool validDeviceInfo(const DeviceInfo& info) noexcept {
     return validDeviceName(info.device_name) && validOsAccount(info.os_account) && validOsVersion(info.os_version) &&

@@ -40,6 +40,14 @@
 #include <thread>
 #include <vector>
 
+#if defined(__APPLE__)
+#include <objc/message.h>
+#include <objc/runtime.h>
+#endif
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+
 namespace ithaca::gui {
 
 namespace {
@@ -146,6 +154,73 @@ bool positionVisible(const WindowState& state) {
     return visible;
 }
 
+// Nativni ochrana okna proti snimani obrazovky (Windows WDA_EXCLUDEFROMCAPTURE, macOS NSWindowSharingNone).
+bool setNativeWindowCaptureProtection(SDL_Window* window, bool enabled) {
+    if (window == nullptr) return false;
+#if defined(__APPLE__)
+    const SDL_PropertiesID props = SDL_GetWindowProperties(window);
+    const id ns_window = static_cast<id>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr));
+    if (ns_window == nullptr) return false;
+    // NSWindowSharingNone = 0, NSWindowSharingReadOnly = 1.
+    // Poznamka: u doposud nezobrazeneho (hidden) okna nema NSWindow jeste windowNumber na
+    // WindowServeru, takze getter [nsWindow sharingType] vraci 0; NSWindow si ale nastavenou
+    // hodnotu pamatuje a uplatni ji na WindowServeru. Overime proto respondsToSelector:.
+    const SEL set_sel = sel_registerName("setSharingType:");
+    const SEL responds_sel = sel_registerName("respondsToSelector:");
+    auto send_responds = reinterpret_cast<signed char (*)(id, SEL, SEL)>(objc_msgSend);
+    if (!send_responds(ns_window, responds_sel, set_sel)) return false;
+    auto send_set = reinterpret_cast<void (*)(id, SEL, unsigned long)>(objc_msgSend);
+    send_set(ns_window, set_sel, enabled ? 0UL : 1UL);
+    return true;
+#elif defined(_WIN32)
+    const SDL_PropertiesID props = SDL_GetWindowProperties(window);
+    HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+    if (hwnd == nullptr) return false;
+    constexpr DWORD kWdaNone = 0x00000000;
+    constexpr DWORD kWdaExcludeFromCapture = 0x00000011;
+    return SetWindowDisplayAffinity(hwnd, enabled ? kWdaExcludeFromCapture : kWdaNone) != FALSE;
+#else
+    (void)enabled;
+    return false;
+#endif
+}
+
+// Doplni do aktualni polozky systemove schranky priznaky proti archivaci ve spravcich schranky.
+void markNativeClipboardSensitive() {
+#if defined(__APPLE__)
+    const Class pb_class = objc_getClass("NSPasteboard");
+    const Class str_class = objc_getClass("NSString");
+    const Class data_class = objc_getClass("NSData");
+    if (pb_class == nullptr || str_class == nullptr || data_class == nullptr) return;
+    auto send_id = reinterpret_cast<id (*)(id, SEL)>(objc_msgSend);
+    auto send_str = reinterpret_cast<id (*)(id, SEL, const char*)>(objc_msgSend);
+    auto send_set_data = reinterpret_cast<unsigned char (*)(id, SEL, id, id)>(objc_msgSend);
+    const id pb = send_id(reinterpret_cast<id>(pb_class), sel_registerName("generalPasteboard"));
+    const id empty_data = send_id(reinterpret_cast<id>(data_class), sel_registerName("data"));
+    if (pb == nullptr || empty_data == nullptr) return;
+    const SEL str_sel = sel_registerName("stringWithUTF8String:");
+    const SEL set_sel = sel_registerName("setData:forType:");
+    const id concealed = send_str(reinterpret_cast<id>(str_class), str_sel, "org.nspasteboard.ConcealedType");
+    const id transient = send_str(reinterpret_cast<id>(str_class), str_sel, "org.nspasteboard.TransientType");
+    if (concealed != nullptr) send_set_data(pb, set_sel, empty_data, concealed);
+    if (transient != nullptr) send_set_data(pb, set_sel, empty_data, transient);
+#elif defined(_WIN32)
+    if (OpenClipboard(nullptr) != FALSE) {
+        const UINT exclude_fmt = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+        const UINT history_fmt = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
+        if (exclude_fmt != 0) {
+            HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DWORD));
+            if (mem != nullptr && SetClipboardData(exclude_fmt, mem) == nullptr) GlobalFree(mem);
+        }
+        if (history_fmt != 0) {
+            HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DWORD));
+            if (mem != nullptr && SetClipboardData(history_fmt, mem) == nullptr) GlobalFree(mem);
+        }
+        CloseClipboard();
+    }
+#endif
+}
+
 }  // namespace
 
 struct AppHost::Impl final : AppServices {
@@ -178,6 +253,14 @@ struct AppHost::Impl final : AppServices {
     bool    close_requested = false;
     bool    has_draw_data = false;
     FramePacing pacing;
+
+    std::string       headless_clipboard;
+    bool              sensitive_clipboard_pending = false;
+    std::string       sensitive_clipboard_value;
+    Clock::time_point sensitive_clipboard_deadline{};
+    double            sensitive_clipboard_gui_deadline = 0.0;
+    bool              screen_capture_protected_requested = false;
+    bool              screen_capture_protected_active = false;
 
     // ---- AppServices ------------------------------------------------------------------------------
     void setTitle(const std::string& title) override {
@@ -226,7 +309,53 @@ struct AppHost::Impl final : AppServices {
         spec.height = height;
     }
     void setClipboardText(const std::string& text) override {
-        if (windowed) SDL_SetClipboardText(text.c_str());
+        if (windowed) {
+            SDL_SetClipboardText(text.c_str());
+        } else {
+            headless_clipboard = text;
+        }
+        if (sensitive_clipboard_pending && text != sensitive_clipboard_value) {
+            sensitive_clipboard_pending = false;
+            sensitive_clipboard_value.clear();
+        }
+    }
+    std::string clipboardText() const override {
+        if (!windowed) return headless_clipboard;
+        char* raw = SDL_GetClipboardText();
+        if (raw == nullptr) return {};
+        std::string out(raw);
+        SDL_free(raw);
+        return out;
+    }
+    void setSensitiveClipboardText(const std::string& text, uint32_t clear_after_ms) override {
+        setClipboardText(text);
+        if (text.empty()) {
+            sensitive_clipboard_pending = false;
+            sensitive_clipboard_value.clear();
+            return;
+        }
+        if (windowed) markNativeClipboardSensitive();
+        sensitive_clipboard_pending = true;
+        sensitive_clipboard_value = text;
+        sensitive_clipboard_deadline = Clock::now() + std::chrono::milliseconds(clear_after_ms);
+        const double now_gui = imgui_ready ? ImGui::GetTime() : 0.0;
+        sensitive_clipboard_gui_deadline = now_gui + static_cast<double>(clear_after_ms) / 1000.0;
+    }
+    bool setScreenCaptureProtected(bool enabled) override {
+        screen_capture_protected_requested = enabled;
+        if (!windowed || window == nullptr) {
+            screen_capture_protected_active = false;
+            return false;
+        }
+        if (setNativeWindowCaptureProtection(window, enabled)) {
+            screen_capture_protected_active = enabled;
+            return true;
+        }
+        screen_capture_protected_active = false;
+        return false;
+    }
+    bool isScreenCaptureProtected() const override {
+        return screen_capture_protected_active;
     }
     view::Dialogs& dialogs() override { return system_dialogs; }
     Images& images() override { return *image_store; }
@@ -583,10 +712,22 @@ bool AppHost::frame() {
     }
     ImGui::NewFrame();
 
-    // 5. Aplikace: hooky a kresleni.
+    // 5. Casovac citlive schranky, hooky aplikace a kresleni.
     ++impl.frame_info.index;
     impl.frame_info.time = ImGui::GetTime();
     impl.frame_info.delta = io.DeltaTime;
+    if (impl.sensitive_clipboard_pending) {
+        const bool wall_expired = Clock::now() >= impl.sensitive_clipboard_deadline;
+        const bool gui_expired = !impl.windowed && impl.frame_info.time >= impl.sensitive_clipboard_gui_deadline;
+        if (wall_expired || gui_expired) {
+            const std::string target = impl.sensitive_clipboard_value;
+            impl.sensitive_clipboard_pending = false;
+            impl.sensitive_clipboard_value.clear();
+            if (!target.empty() && impl.clipboardText() == target) {
+                impl.setClipboardText("");
+            }
+        }
+    }
     impl.app->onFrameBegin(impl.frame_info);
     impl.ui->beginFrame(impl.frame_info);
     impl.app->draw(*impl.ui);

@@ -18,6 +18,7 @@
 #include <ithaca/log/log.h>
 
 #include <exception>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -72,9 +73,11 @@ Status giveJson(ap_buffer* out, const Json& value);
 void   resetBuffer(ap_buffer* out) noexcept;
 Result<crypto::ByteView> viewOf(const uint8_t* data, size_t size);
 
-// Vytvori C++ adapter crypto::DeviceKeys nad C callback vtable; pri uspechu vyplni out_key_store_name.
+// Vytvori C++ adapter crypto::DeviceKeys nad C callback vtable (zatim neozbrojeny: destroy se zavola
+// az po vyvolani `out_arm()` pri uspesnem dokonceni otevirani); pri uspechu vyplni out_key_store_name.
 Result<std::shared_ptr<crypto::DeviceKeys>> makeCallbackDeviceKeys(const ap_device_keys_callbacks* callbacks,
-                                                                   std::string& out_key_store_name);
+                                                                   std::string& out_key_store_name,
+                                                                   std::function<void()>& out_arm);
 
 // Konfigurace automatu zarizeni z JSON (klice jako u ap_client_create); `random` dostane frontu
 // nahody, je-li v konfiguraci. Logger = coreLogger(). reader.finish() vola volajici.

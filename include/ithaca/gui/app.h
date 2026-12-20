@@ -33,6 +33,7 @@
 #include <ithaca/view/geometry.h>
 #include <ithaca/view/input.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -95,8 +96,30 @@ public:
     // polozka lezi (u slozky ji samotnou). Nespousti shell. Vlakno: GUI.
     // Chyba: NotFound (cesta neexistuje), Unsupported (bez okna), Device.
     virtual Status revealInFileManager(const std::string& path) = 0;
-    // Vlozi text do systemove schranky. Vlakno: GUI. Chybu nehlasi (bez okna nic neudela).
+    // Vlozi text do systemove schranky (pri behu bez okna do pametove schranky hostitele).
+    // Vlakno: GUI. Chybu nehlasi.
     virtual void setClipboardText(const std::string& text) = 0;
+    // Precte text ze systemove schranky (pri behu bez okna z pametove schranky hostitele).
+    // Vlakno: GUI. Chybu nehlasi (prazdna schranka = prazdny retezec).
+    virtual std::string clipboardText() const { return {}; }
+    // Vlozi citlivy text do schranky (na macOS/Windows s priznakem proti archivaci ve spravcich
+    // schranky) a naplanuje v AppHost casovac, ktery po `clear_after_ms` milisekundach v ramci
+    // frame() schranku automaticky vymaze, pokud v ni stale lezi tentyz text.
+    // Vlakno: GUI. Chybu nehlasi.
+    virtual void setSensitiveClipboardText(const std::string& text, uint32_t clear_after_ms = 30000) {
+        setClipboardText(text);
+        (void)clear_after_ms;
+    }
+    // Zapne nebo vypne ochranu okna proti snimani obrazovky, screenshotum a screen-recorderum
+    // (Windows: SetWindowDisplayAffinity WDA_EXCLUDEFROMCAPTURE, macOS: NSWindowSharingNone).
+    // Vraci true, pokud operacni system ochranu nastavil; v behu bez okna nebo na platforme bez
+    // podpory (X11/Wayland) si stav zapamatuje a bezpecne vrati false. Vlakno: GUI. Chybu nehlasi.
+    virtual bool setScreenCaptureProtected(bool enabled) {
+        (void)enabled;
+        return false;
+    }
+    // true = okno ma aktivni nativni ochranu proti snimani obrazovky. Vlakno: GUI. Chybu nehlasi.
+    virtual bool isScreenCaptureProtected() const { return false; }
     // Asynchronni systemove dialogy (soubor, slozka). Vlakno: GUI. Chybu nehlasi.
     virtual view::Dialogs& dialogs() = 0;
     // Obrazky pro Ui::image a Canvas::image. Vlakno: GUI (postUpdate / postRegion libovolne).

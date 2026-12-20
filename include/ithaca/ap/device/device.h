@@ -161,13 +161,14 @@ using InviteRequestReceived = control::InviteRequestReceived;
 using InviteResultReceived = control::InviteResultReceived;
 using InviteCancelledReceived = control::InviteCancelledReceived;
 using ContactRemoved = control::ContactRemoved;
+using GroupEdgesSynced = control::GroupEdgesSynced;
 
 using Event = std::variant<ConnectionChanged, Connected, AccountLost, RegistrationStarted, RegistrationEmailConfirmed,
                            RegistrationCompleted, RegistrationEnded, DeviceAddStarted, PairingCodeReady, DeviceAddCompleted,
                            DeviceAddEnded, DeviceAddRequested, DeviceAddResolved, DevicesChanged, IncomingSession,
                            OperationFailed, StorageFailed, InviteCreated, InviteCancelCompleted, InviteFetched,
                            InviteAccepted, InviteCompleted, InviteRejected, InviteStatusReceived, InviteRequestReceived,
-                           InviteResultReceived, InviteCancelledReceived, ContactRemoved>;
+                           InviteResultReceived, InviteCancelledReceived, ContactRemoved, GroupEdgesSynced>;
 // "connection_changed", "connected", "account_lost", "registration_started", ... Vlakno: libovolne, RT-SAFE.
 const char* eventName(const Event& event) noexcept;
 
@@ -184,6 +185,18 @@ enum class PendingOperation : uint8_t {
 };
 // "none", "registration_waiting_email", ... Vlakno: libovolne, RT-SAFE.
 const char* pendingOperationName(PendingOperation operation) noexcept;
+
+// 6stavova diagnostika brany (spojeni s primarnim / sekundarnim relayem a detekce MITM / neshody pinu).
+enum class GatewayState : uint8_t {
+    Unconfigured,
+    Connecting,
+    ConnectedPrimary,
+    ConnectedSecondary,
+    OfflineRetrying,
+    PinMismatchMitm,
+};
+// "unconfigured", "connecting", "connected_primary", "connected_secondary", "offline_retrying", "pin_mismatch_mitm".
+const char* gatewayStateName(GatewayState state) noexcept;
 
 // Stav zarizeni a sluzby (pro stavovy radek, kartu Sluzba a Nastaveni).
 struct DeviceStatus {
@@ -202,6 +215,8 @@ struct DeviceStatus {
     bool                       started = false;      // connect() probehl a spojeni bezi (nebo se navazuje)
     connection::ControlConnection::LinkPhase link = connection::ControlConnection::LinkPhase::Stopped;
     bool                       connected = false;    // `hello` je vyrizene
+    GatewayState               gateway_state = GatewayState::Unconfigured;
+    bool                       invisible = false;
     std::string                proxy;                // "host:port" proxy, pres kterou jde spojeni; prazdne = napremo
     int                        attempt = 0;
     control::CloseReason       close_reason = control::CloseReason::None;
@@ -320,12 +335,13 @@ public:
 
 private:
     friend class Device;
+    friend class DeviceCore;
     Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
             std::shared_ptr<SessionPath> path);
     void absorb(connection::SessionConnection::Batch& batch);
 
     std::shared_ptr<DeviceCore>                    core_;
-    std::unique_ptr<connection::SessionConnection> connection_;
+    std::shared_ptr<connection::SessionConnection> connection_;
     SessionInfo                                    info_;
     std::shared_ptr<SessionPath>                   path_;
     // Vysledek cteni udalosti relace (jen vlakno, ktere vola waitOpen / receive).
@@ -370,6 +386,10 @@ public:
         // Zero-TOFU pin verejneho X25519 klice primarniho relay. Je-li nastaven, connect()
         // okamzite selze s VerificationFailed pri jakemkoli nesouladu (zadny TOFU fallback).
         std::optional<std::array<uint8_t, 32>> primary_service_key_pin;
+        // Zero-TOFU vynuceni: connect() selze s InvalidArgument, pokud neni nastaven pin ani v profilu.
+        bool                        require_service_key_pin = false;
+        // Pre-connect invisible rezim: potlaci automaticke odesilani route_share mereni.
+        bool                        invisible = false;
         // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?
         bool                        allow_phone_user_key = false;
         // Volitelny sekundarni relay pro Active-Passive failover (vlastni pripnuty klic, nikdy nesdileny).
@@ -397,6 +417,13 @@ public:
     // Pin nesmi byt nulovy ani shodny se sekundarnim relayem.
     Status                                  setPrimaryServiceKeyPin(std::optional<crypto::X25519PublicKey> pin);
     std::optional<crypto::X25519PublicKey>  primaryServiceKeyPin() const;
+    // Rezim invisible (lze nastavit i pred connect(); potlaci automaticke route_share mereni).
+    void setInvisible(bool invisible);
+    bool invisible() const noexcept;
+    // Callback vyvolany pri odvolani zarizeni ze seznamu nebo pri AccountLost (po okamzitem uzavreni jejich Session).
+    void setRevocationCallback(std::function<void(const std::vector<control::DeviceId>&)> callback);
+    // Smaze klice z vnejsiho / hardwaroveho uloziste (vola DeviceKeys::deleteStoredKeys).
+    Status deleteHardwareKeys();
 
     // ---- Stav a nastaveni ----
     DeviceStatus status() const;
@@ -462,6 +489,8 @@ public:
     Status rejectInvite(const control::InviteHandle& handle);
     Status queryInviteStatus(const control::InviteHandle& handle);
     Status removeContact(std::string_view peer_user_id);
+    Status syncGroupEdges(std::string_view group_id, const std::vector<std::string>& member_user_ids,
+                          bool remove = false);
 
     // ---- Relace ----
     // Spoji se se zarizenim uctu: `connect` na relay, datova noha, ap obal. Ceka nejdele
@@ -484,6 +513,7 @@ public:
     std::vector<DirectPathInfo>   directPaths() const;
 
 private:
+    void disconnectInternal(bool clear_pin_mismatch);
     // connect pres relay a cekani na odpoved (bez otevreni relace).
     Result<control::ConnectAccepted> requestConnect(const control::DeviceId& device_id, std::string_view application, int timeout_ms);
     explicit Device(std::shared_ptr<DeviceCore> core);

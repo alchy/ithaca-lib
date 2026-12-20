@@ -8,7 +8,7 @@ flowchart LR
     subgraph n_sg_ap_secure_tests["ap_secure-tests"]
         n_tests_ap_secure_example_ap_secure_cpp["<b>example_ap_secure.cpp</b>"]:::c22
         n_tests_ap_secure_test_auth_frame_cpp["<b>test_auth_frame.cpp</b><br/>Scenario<br/>responderExpectation()<br/>encodeAuthFrame()"]:::c22
-        n_tests_ap_secure_test_device_channel_cpp["<b>test_device_channel.cpp</b><br/>BrokenSigner<br/>sign()<br/>FakeDeviceList<br/>Scenario<br/>account()<br/>caseList()<br/>initiatorConfig()<br/>responderConfig()<br/>… +8"]:::c22
+        n_tests_ap_secure_test_device_channel_cpp["<b>test_device_channel.cpp</b><br/>BrokenSigner<br/>sign()<br/>FakeDeviceList<br/>Scenario<br/>account()<br/>caseList()<br/>initiatorConfig()<br/>responderConfig()<br/>… +9"]:::c22
         n_tests_ap_secure_test_fingerprint_cpp["<b>test_fingerprint.cpp</b><br/>fingerprintFor()<br/>serviceKeyFingerprint()<br/>items()"]:::c22
         n_tests_ap_secure_test_frame_cpp["<b>test_frame.cpp</b><br/>cipherWithKey()<br/>FrameCipher()<br/>message()"]:::c22
         n_tests_ap_secure_test_noise_cpp["<b>test_noise.cpp</b><br/>Pair<br/>key()"]:::c22
@@ -32,9 +32,9 @@ flowchart LR
         n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c36
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c36
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c36
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c51
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c51
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
     end
     n_tests_ap_secure_example_ap_secure_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_secure_example_ap_secure_cpp --> n_include_ithaca_ap_secure_relay_channel_h
@@ -145,6 +145,29 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -152,7 +175,7 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/ap/secure/example_ap_secure.cpp` | Prekladany priklad ze stranky docs/api/ap_secure.md: obal relay v pameti - handshake, overeni zarizeni a ridici zprava. | ap_secure, crypto | – | – |
 | `tests/ap/secure/test_auth_frame.cpp` | Test overovaciho ramce a ramce stavu seznamu: zlate bajty, kontroly 1-5 v zavaznem poradi (auth_frame_checks) a odmitani vadnych tvaru. | ap_secure, ap_codec | – | `Scenario`, `responderExpectation()`, `encodeAuthFrame()` |
-| `tests/ap/secure/test_device_channel.cpp` | Test ap obalu (Noise NN): bajty na drate podle vektoru vcetne vymeny seznamu, posloupnost logu a zaporne pripady kontrol 1-6. | ap_secure, ap_identity | – | `BrokenSigner`, `sign()`, `FakeDeviceList`, `Scenario`, `account()`, `caseList()`, `initiatorConfig()`, `responderConfig()`, `hold()`, `create()`, `pump()`, `eventNames()`, `data()`, `forked()`, `broken()`, `to_initiator()` |
+| `tests/ap/secure/test_device_channel.cpp` | Test ap obalu (Noise NN): bajty na drate podle vektoru vcetne vymeny seznamu, posloupnost logu a zaporne pripady kontrol 1-6. | ap_secure, ap_identity | – | `BrokenSigner`, `sign()`, `FakeDeviceList`, `Scenario`, `account()`, `caseList()`, `initiatorConfig()`, `responderConfig()`, `hold()`, `create()`, `pump()`, `eventNames()`, `data()`, `forked()`, `broken()`, `to_initiator()`, `ContactOnlyPort` |
 | `tests/ap/secure/test_fingerprint.cpp` | Test otisku, parovaciho kodu, podpisu handshaku a podpisu dohodoveho klice proti zlatym vektorum. | ap_secure, crypto | – | `fingerprintFor()`, `serviceKeyFingerprint()`, `items()` |
 | `tests/ap/secure/test_frame.cpp` | Test ramcu obalu: delkovy prefix, skladani z proudu po kouscich, meze delky otevreneho textu a sifroveho ramce. | ap_secure | – | `cipherWithKey()`, `FrameCipher()`, `message()` |
 | `tests/ap/secure/test_noise.cpp` | Test Noise NN / NK proti verejnym vektorum (cacophony) a proti vektorum ap: zpravy handshaku, hash, klice smeru, rekey. | ap_secure | – | `Pair`, `key()` |

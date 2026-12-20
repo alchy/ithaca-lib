@@ -129,7 +129,7 @@ TEST_CASE("ap_control client: operations need the right state") {
     }
     SUBCASE("unregistered device") {
         Connection& pc = s.relay.open("pc", "pc");
-        CHECK_FALSE(pc.client->connect(s.relay.peer("mac").device_id, "apssh", s.relay.now_ms).ok());
+        CHECK_FALSE(pc.client->connect(s.relay.peer("mac").device_id, "shell", s.relay.now_ms).ok());
         CHECK_FALSE(pc.client->approveDeviceAdd(s.relay.id16("pairing_id"), s.relay.now_ms).ok());
         CHECK_FALSE(pc.client->rejectDeviceAdd(s.relay.id16("pairing_id"), s.relay.now_ms).ok());
         CHECK_FALSE(pc.client->confirmRegistration("492817", s.relay.now_ms).ok());
@@ -228,12 +228,22 @@ TEST_CASE("ap_control client: lists at hello") {
         CHECK(old.client->deviceList()->list().version == 1);
     }
     SUBCASE("a member with a newer list") {
-        s.relay.addAccount(s.relay.bytes("signed_list_1"));
-        Connection& pc = s.registered("pc", "signed_list_2", "wrapped_for_pc");
+        s.relay.addAccount(s.relay.bytes("signed_list_2"));
+        const auto parsed2 = identity::acceptDeviceList(
+            s.relay.bytes("signed_list_2"),
+            {hexArray<65>(s.relay.world.at("user_public_key")), s.relay.text("user_id"), "ap"}, {});
+        REQUIRE(parsed2.ok());
+        REQUIRE(parsed2.value().verdict == identity::ListVerdict::Accepted);
+        const auto renamed = identity::renameDeviceInList(parsed2.value().list_bytes, s.relay.peer("pc").device_id,
+                                                          "PC-novy", s.relay.now_ms / 1000 + 1,
+                                                          s.relay.bytes("user_private_scalar"));
+        REQUIRE(renamed.ok());
+        Connection& pc = s.relay.open("pc", "pc",
+                                      s.relay.clientAccount(renamed.value().signed_device_list, s.relay.bytes("wrapped_for_pc")));
         CHECK(pc.last<HelloCompleted>()->device_state == DeviceState::Registered);
-        CHECK(s.relay.account()->list.version == 2);
+        CHECK(s.relay.account()->list.version == 3);
         CHECK(s.audited("\"event\":\"device_list_stored\""));
-        CHECK(pc.client->deviceList()->list().version == 2);
+        CHECK(pc.client->deviceList()->list().version == 3);
     }
 }
 
@@ -362,7 +372,7 @@ TEST_CASE("ap_control client: incoming_session is checked against the held list"
     relay.addAccount(relay.bytes("signed_list_2"));
     IncomingSession incoming;
     incoming.session_id = relay.id16("session_id");
-    incoming.application = "apssh";
+    incoming.application = "shell";
     incoming.leg_node = "1";
     SUBCASE("from a device outside the list, and from itself") {
         Connection& mac = s.registered("mac", "signed_list_2", "wrapped_for_mac");
@@ -383,7 +393,7 @@ TEST_CASE("ap_control client: incoming_session is checked against the held list"
         Connection& pc = s.registered("pc", "signed_list_2", "wrapped_for_pc");
         Connection& mac = s.registered("mac", "signed_list_2", "wrapped_for_mac");
         // Relay to odmitne uz pri connect ...
-        REQUIRE(pc.client->connect(mac.peer->device_id, "apssh", relay.now_ms).ok());
+        REQUIRE(pc.client->connect(mac.peer->device_id, "shell", relay.now_ms).ok());
         relay.pump();
         REQUIRE(pc.last<OperationFailed>() != nullptr);
         CHECK(pc.last<OperationFailed>()->error.code == ProtocolError::NotAllowed);
@@ -416,7 +426,7 @@ TEST_CASE("ap_control client: incoming_session is checked against the held list"
             REQUIRE(mac.last<IncomingSessionReceived>() != nullptr);
             CHECK(mac.last<IncomingSessionReceived>()->application == application);
         }
-        incoming.application = "apssh";
+        incoming.application = "shell";
         mac.events.clear();
         REQUIRE(mac.server->notify(incoming).ok());
         relay.pump();
@@ -528,7 +538,7 @@ TEST_CASE("ap_control client: ends of the connection") {
         CHECK(pc.last<ConnectionClosed>()->reason == CloseReason::ByeRevoked);
         CHECK(pc.client->state() == ControlClient::State::Closed);
         CHECK(pc.client->nextWakeMs() == 0);
-        CHECK_FALSE(pc.client->connect(relay.peer("mac").device_id, "apssh", relay.now_ms).ok());
+        CHECK_FALSE(pc.client->connect(relay.peer("mac").device_id, "shell", relay.now_ms).ok());
         CHECK(s.audited("\"reason\":\"bye_revoked\""));
     }
     SUBCASE("a second connection of the same device replaces the first") {
@@ -609,7 +619,7 @@ TEST_CASE("ap_control client: hostile relay") {
         CHECK_FALSE(messages[0].response.is_error);
         Request connect;
         connect.request_id = 2;
-        connect.body = Connect{DeviceId{}, "apssh"};
+        connect.body = Connect{DeviceId{}, "shell"};
         relay.send(encodeRequest(connect));
         messages = relay.received();
         REQUIRE(messages.size() == 1);
@@ -709,4 +719,35 @@ TEST_CASE("ap_control client: hostile relay") {
         CHECK(std::string(closeReasonName(relay.client->closeReason())) == "protocol_error");
         CHECK(relay.client->discardDeviceAdd(relay.now).code == ErrorCode::InvalidArgument);   // pretizeni s casem
     }
+}
+
+TEST_CASE("ap_control client: syncGroupEdges emits GroupEdgesSynced and validates state and arguments") {
+    const std::string u1 = "u_0123456789abcdef0123456789abcdef";
+    Scenario s;
+
+    // Neregistrovane zarizeni group_edges_sync poslat nesmi.
+    Connection& unreg = s.relay.open("mac", "mac");
+    CHECK(unreg.client->syncGroupEdges("grp-1", {u1}, false, s.relay.now_ms).code == ErrorCode::InvalidArgument);
+
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.registered("pc", "signed_list_1", "wrapped_for_pc");
+
+    // Neplatne vstupy.
+    CHECK(pc.client->syncGroupEdges("", {u1}, false, s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    CHECK(pc.client->syncGroupEdges("grp-1", {}, false, s.relay.now_ms).code == ErrorCode::InvalidArgument);
+
+    // Platny group_edges_sync (add i remove).
+    REQUIRE(pc.client->syncGroupEdges("grp-1", {u1}, false, s.relay.now_ms).ok());
+    s.relay.pump();
+    const GroupEdgesSynced* synced = pc.last<GroupEdgesSynced>();
+    REQUIRE(synced != nullptr);
+    CHECK(synced->group_id == "grp-1");
+    CHECK_FALSE(synced->remove);
+
+    REQUIRE(pc.client->syncGroupEdges("grp-1", {}, true, s.relay.now_ms).ok());
+    s.relay.pump();
+    const GroupEdgesSynced* synced_rm = pc.last<GroupEdgesSynced>();
+    REQUIRE(synced_rm != nullptr);
+    CHECK(synced_rm->group_id == "grp-1");
+    CHECK(synced_rm->remove);
 }

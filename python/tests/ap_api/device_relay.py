@@ -1,7 +1,7 @@
 """Male relay pro testy fasady: ucty, registrace, pridani zarizeni a relace nad skutecnou siti.
 
 @component ap-python-tests
-@purpose Obsluha ridicich spojeni za testovacim serverem TLS + WebSocket: automat relay z ap.server a uloziste v pameti (ucty, registrace, parovani, pritomnost, odvolani) pro testy ap.Device a programu apssh.
+@purpose Obsluha ridicich spojeni za testovacim serverem TLS + WebSocket: automat relay z ap.server a uloziste v pameti (ucty, registrace, parovani, pritomnost, odvolani) pro testy ap.Device.
 @depends ap-python, ap_transport-tests
 
 Relay testu ma dve casti: tests/ap/transport/tls_test_server.py (TLS, WebSocket, compat, datova
@@ -73,6 +73,9 @@ class DeviceRelay:
         self.failures = []
         self.sessions = 0
         self.revoked = 0
+        self.group_edges = {}     # (user_id, group_id) -> list[str]
+        self.realm_policy = {"allow_phone_user_key": False, "max_devices": 64,
+                             "cross_account_applications": ["chat"]}
 
     # --- obsluha spojeni (vlakno serveru) ---
 
@@ -83,6 +86,9 @@ class DeviceRelay:
         try:
             while True:
                 kind, payload = await websocket.receive()
+                if connection.state().closed:
+                    await websocket.close(1000)
+                    return
                 if kind != "binary":
                     automaton.transport_closed("peer" if kind == "close" else "network", now_ms())
                     if kind == "close":
@@ -182,11 +188,12 @@ class DeviceRelay:
         if name == "lookup_device":
             if command.realm != WORLD["realm"]:
                 return done("realm_unknown")
-            fields = {}
+            fields = {"realm_policy": dict(self.realm_policy)}
             account = self._account_of_device(device_id)
             if account is not None:
                 fields["account"] = {"user_id": account["user_id"], "user_public_key": account["user_public_key"],
-                                     "signed_device_list": account["signed_list"]}
+                                     "signed_device_list": account["signed_list"],
+                                     "device_list_hash": account["hash"].hex()}
             registration = self.registrations.get(device_id)
             pairing = self._pairing_of_device(device_id)
             if registration is not None:
@@ -346,6 +353,9 @@ class DeviceRelay:
         if name == "open_session":
             target = next((other for other in self._members(command.user_id)
                            if other.device_id == command.target_device_id), None)
+            if target is None and command.application in self.realm_policy["cross_account_applications"]:
+                target = next((other for other in self.connections
+                               if other.online and other.device_id == command.target_device_id), None)
             if target is None:
                 return done("peer_offline")
             # Relay bere seznam z konfigurace connect.client_role_applications (+ pomocna direct); tady jako ukazka nasazeni chat a direct.
@@ -357,6 +367,13 @@ class DeviceRelay:
             target.notify({"type": "incoming_session", "session_id": session_id, "from_device_id": device_id,
                            "application": command.application, "session_token": os.urandom(32), "leg_node": leg_node})
             return None
+        if name == "group_edges_sync":
+            key = (command.user_id, command.group_id)
+            if command.remove:
+                self.group_edges.pop(key, None)
+            else:
+                self.group_edges[key] = list(command.member_user_ids)
+            return done()
         if name == "refresh_presence":
             return None
         if name == "close_transport":

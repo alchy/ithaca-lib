@@ -275,7 +275,7 @@ class FlowTests(unittest.TestCase):
         relay.at(700)
         pc = self.open_registered("pc", "signed_list_2", "wrapped_for_pc")
         mac = self.open_registered("mac", "signed_list_2", "wrapped_for_mac")
-        pc.client.connect(mac.peer.device_id, "apssh", relay.now_ms)
+        pc.client.connect(mac.peer.device_id, "shell", relay.now_ms)
         relay.pump()
         accepted = pc.last("connect_accepted")
         self.assertEqual(accepted.session_id.hex(), world["session_id"])
@@ -285,7 +285,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(incoming.from_device_id, pc.peer.device_id)
         self.assertEqual(incoming.session_token.hex(), world["target_token"])
         # Cil mimo seznam a vlastni zarizeni automat odmitne bez zpravy.
-        for target, application in ((relay.peers["notebook"].device_id, "apssh"), (pc.peer.device_id, "apssh"),
+        for target, application in ((relay.peers["notebook"].device_id, "shell"), (pc.peer.device_id, "shell"),
                                     (mac.peer.device_id, "Ap")):
             with self.assertRaises(ap.InvalidArgumentError):
                 pc.client.connect(target, application, relay.now_ms)
@@ -293,7 +293,7 @@ class FlowTests(unittest.TestCase):
         relay.pump()
         self.assertEqual(mac.client.state().close_reason, "local")
         self.assertEqual(mac.server.state().close_reason, "bye_shutdown")
-        pc.client.connect(mac.peer.device_id, "apssh", relay.now_ms)
+        pc.client.connect(mac.peer.device_id, "shell", relay.now_ms)
         relay.pump()
         failed = pc.last("operation_failed")
         self.assertEqual((failed.operation, failed.error_code), ("connect", "peer_offline"))

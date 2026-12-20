@@ -341,6 +341,7 @@ class DeviceFlow(unittest.TestCase):
         device = self.device("pc", "PC-pracovna")
         device.connect()
         device.wait_connected(20000)
+        self.assertEqual(device.gateway_state, "connected_primary")
         pinned = device.status().service_pin
         self.assertEqual(pinned.service_key, tls_test_server.SERVICE_KEY)
         device.disconnect()
@@ -351,14 +352,20 @@ class DeviceFlow(unittest.TestCase):
                 device.connect()
             self.assertIn("service key", raised.exception.message)
             self.assertFalse(device.status().started)
+            self.assertEqual(device.gateway_state, "pin_mismatch_mitm")
             self.assertEqual(device.status().service_pin.service_key, original)
         finally:
             tls_test_server.SERVICE_KEY = original
         device.connect()
         device.wait_connected(20000)
+        self.assertEqual(device.gateway_state, "connected_primary")
 
     def test_settings_and_operations_without_connection(self):
         device = self.device("pc")
+        self.assertEqual(device.gateway_state, "unconfigured")
+        self.assertFalse(device.invisible)
+        device.set_invisible(True)
+        self.assertTrue(device.invisible)
         with self.assertRaises(ap.InvalidArgumentError):
             device.connect()                       # relay neni nastaven
         with self.assertRaises(ap.InvalidArgumentError):
@@ -370,6 +377,213 @@ class DeviceFlow(unittest.TestCase):
             device.register_account(EMAIL)
         self.assertEqual(device.wait_events(0), [])
         self.assertEqual(device.devices(), [])
+
+    def test_context_managers_hardware_keys_group_edges_contacts_and_revocation_cutoff(self):
+        # Ciste Python P-256 primitivum (bez cizich balicku) pro zive end-to-end overeni ap.HardwareKeys.
+        p_mod = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF
+        n_ord = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+        a_coef = p_mod - 3
+        gx = 0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296
+        gy = 0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5
+
+        def pt_add(p1, p2):
+            if p1 is None:
+                return p2
+            if p2 is None:
+                return p1
+            x1, y1 = p1
+            x2, y2 = p2
+            if x1 == x2 and (y1 + y2) % p_mod == 0:
+                return None
+            if x1 == x2 and y1 == y2:
+                lam = (3 * x1 * x1 + a_coef) * pow(2 * y1, -1, p_mod) % p_mod
+            else:
+                lam = (y2 - y1) * pow(x2 - x1, -1, p_mod) % p_mod
+            x3 = (lam * lam - x1 - x2) % p_mod
+            y3 = (lam * (x1 - x3) - y1) % p_mod
+            return (x3, y3)
+
+        def pt_mul(k_scalar, pt):
+            res, cur = None, pt
+            while k_scalar:
+                if k_scalar & 1:
+                    res = pt_add(res, cur)
+                cur = pt_add(cur, cur)
+                k_scalar >>= 1
+            return res
+
+        import hashlib
+        import ithaca.ap.core as core
+
+        sig_d = 0x2198A1C3E579B02468ACE13579BDF02468ACE13579BDF02468ACE13579BDF024 % (n_ord - 1) + 1
+        ka_d = 0x32A9B2D4F68AC13579BDF2468ACE013579BDF2468ACE013579BDF2468ACE0135 % (n_ord - 1) + 1
+        sx, sy = pt_mul(sig_d, (gx, gy))
+        kx, ky = pt_mul(ka_d, (gx, gy))
+        sig_pub = b"\x04" + sx.to_bytes(32, "big") + sy.to_bytes(32, "big")
+        ka_pub = b"\x04" + kx.to_bytes(32, "big") + ky.to_bytes(32, "big")
+
+        def py_sign(msg: bytes) -> bytes:
+            z = int.from_bytes(hashlib.sha256(msg).digest(), "big")
+            nonce = int.from_bytes(hashlib.sha256(sig_d.to_bytes(32, "big") + msg).digest(), "big") % (n_ord - 1) + 1
+            rx, _ = pt_mul(nonce, (gx, gy))
+            r_val = rx % n_ord
+            s_val = pow(nonce, -1, n_ord) * (z + r_val * sig_d) % n_ord
+            # Zamerne vratime High-S, aby se overila i C++ Low-S normalizace.
+            if s_val <= n_ord // 2:
+                s_val = n_ord - s_val
+            return r_val.to_bytes(32, "big") + s_val.to_bytes(32, "big")
+
+        def py_agree(peer_pub: bytes) -> bytes:
+            px = int.from_bytes(peer_pub[1:33], "big")
+            py = int.from_bytes(peer_pub[33:65], "big")
+            shared_x, _ = pt_mul(ka_d, (px, py))
+            return shared_x.to_bytes(32, "big")
+
+        deleted = []
+        hw = ap.HardwareKeys(sig_pub, ka_pub, py_sign, py_agree, key_store_name="py_se",
+                             delete_keys=lambda: deleted.append(1))
+        hw_dir = self.profile("hw_pc")
+        mac_dir = self.profile("sw_mac")
+        contact_dir = self.profile("contact_bob")
+        sec_key = bytes([0x77]) * 32
+
+        live_before = len(core._LIVE_HARDWARE_BINDINGS)
+        with ap.Device(profile=hw_dir, log=False, transport=TRANSPORT, reconnect=RECONNECT,
+                       contact_applications=["chat"], invisible=True,
+                       primary_service_key_pin=tls_test_server.SERVICE_KEY,
+                       require_service_key_pin=True,
+                       secondary_relay={"relay": "backup.example.org:8443", "service_key": sec_key},
+                       hardware_keys=hw) as pc:
+            pc_watch = Watch(pc)
+            self.assertEqual(pc.status().key_store, "py_se")
+            self.assertTrue(pc.invisible)
+            # REV-HIGH-01: druhy pokus o otevreni zamceneho profilu s HardwareKeys selze s Busy a nic neuvolni dvakrat!
+            with self.assertRaises(ap.ApError) as busy_err:
+                ap.Device(profile=hw_dir, log=False, hardware_keys=hw)
+            self.assertEqual(busy_err.exception.name, "Busy")
+            self.assertEqual(len(core._LIVE_HARDWARE_BINDINGS), live_before + 1)
+
+            pc.set_secondary_relay(None)
+            pc.set_setting("name", "HW-PC")
+            pc.set_setting("relay", ADDRESS)
+            pc.connect()
+            pc.wait_connected(20000)
+            self.assertEqual(pc.gateway_state, "connected_primary")
+
+            # Registrace HW-PC (pouzit vlastni e-mail, aby neresetoval ucet jineho testu).
+            hw_email = "hw_test@firma.cz"
+            pc.register_account(hw_email)
+            pc_watch.wait("registration_email_confirmed")
+            pc.complete_registration(REGISTRATION_TOTP)
+            reg_done = pc_watch.wait("registration_completed")
+
+            # GroupEdgesSync add + remove.
+            peer_uid = "u_" + "ab" * 16
+            pc.group_edges_sync("team-alpha", [peer_uid], remove=False)
+            synced_add = pc_watch.wait("group_edges_synced")
+            self.assertEqual((synced_add.group_id, synced_add.remove), ("team-alpha", False))
+            self.assertEqual(RELAY.group_edges[(reg_done.user_id, "team-alpha")], [peer_uid])
+            pc.group_edges_sync("team-alpha", [], remove=True)
+            synced_rm = pc_watch.wait("group_edges_synced")
+            self.assertTrue(synced_rm.remove)
+            self.assertNotIn((reg_done.user_id, "team-alpha"), RELAY.group_edges)
+
+            # Pridani druheho zarizeni (mac) a aktivni relace s with blokem + okamzite odriznuti pri revoke!
+            with ap.Device(profile=mac_dir, log=False, transport=TRANSPORT, reconnect=RECONNECT,
+                           contact_applications=["chat"]) as mac:
+                mac_watch = Watch(mac)
+                mac.set_setting("name", "Mac-2")
+                mac.set_setting("relay", ADDRESS)
+                mac.connect()
+                mac.wait_connected(20000)
+                mac.request_device_add(hw_email)
+                mac_watch.wait("device_add_started")
+                mac.confirm_device_add(DEVICE_ADD_TOTP)
+                mac_watch.wait("pairing_code_ready")
+                req = pc_watch.wait("device_add_requested")
+                mac.confirm_pairing_code()
+                pc.approve_device_add(req.pairing_id)
+                mac_watch.wait("device_add_completed")
+                mac_id = mac.status().device_id
+
+                # 1. Context manager `with pc.connect_to(...) as caller:`
+                with pc.connect_to(mac_id, "notes", 20000) as caller:
+                    inc = mac_watch.wait("incoming_session")
+                    with mac.accept_incoming(inc.session_id) as target:
+                        caller.wait_open(20000)
+                        target.wait_open(20000)
+                        caller.send(b"hello-ctx")
+                        chunk, _ = target.receive(5000)
+                        self.assertEqual(chunk, b"hello-ctx")
+
+                # 2. Druha aktivni relace zustane otevrena a revoke(mac_id) ji OKAMZITE zavre!
+                caller2 = pc.connect_to(mac_id, "notes", 20000)
+                inc2 = mac_watch.wait("incoming_session")
+                target2 = mac.accept_incoming(inc2.session_id)
+                try:
+                    caller2.wait_open(20000)
+                    target2.wait_open(20000)
+                    caller2.send(b"before-revoke")
+                    got, info = target2.receive(5000)
+                    self.assertEqual(got, b"before-revoke")
+                    self.assertFalse(info.closed)
+
+                    pc.revoke(mac_id)
+                    # Aktivni relace na strane PC musi okamzite skoncit (closed=True) a zmizet z pc.sessions().
+                    _, closed_info = caller2.receive(5000)
+                    self.assertTrue(closed_info.closed)
+                    self.assertEqual(pc.sessions(), [])
+                    mac_watch.wait("account_lost")
+                    _, target_closed = target2.receive(5000)
+                    self.assertTrue(target_closed.closed)
+                    self.assertEqual(mac.sessions(), [])
+                finally:
+                    caller2.free()
+                    target2.free()
+
+            # 3. set_contact_peers a meziuctova relace "chat" s cizim uctem Bob.
+            with ap.Device(profile=contact_dir, log=False, transport=TRANSPORT, reconnect=RECONNECT,
+                           contact_applications=["chat"]) as bob:
+                bob_watch = Watch(bob)
+                bob.set_setting("name", "Bob-PC")
+                bob.set_setting("relay", ADDRESS)
+                bob.connect()
+                bob.wait_connected(20000)
+                bob.register_account("bob@firma.cz")
+                bob_watch.wait("registration_email_confirmed")
+                bob.complete_registration(REGISTRATION_TOTP)
+                bob_watch.wait("registration_completed")
+
+                bob_acc = RELAY.accounts[bob.status().user_id]
+                bob_entry = core.describe_device_list(bob_acc["signed_list"]).devices[0]
+                pc_acc = RELAY.accounts[pc.status().user_id]
+                pc_entry = core.describe_device_list(pc_acc["signed_list"]).devices[0]
+
+                pc.set_contact_peers([{
+                    "device_id": bob_entry.device_id,
+                    "signing_key": bob_entry.signing_key,
+                    "key_agreement_key": bob_entry.key_agreement_key,
+                    "user_fp": core.fingerprint("user", bob_acc["user_public_key"]),
+                }])
+                bob.set_contact_peers([{
+                    "device_id": pc_entry.device_id,
+                    "signing_key": pc_entry.signing_key,
+                    "key_agreement_key": pc_entry.key_agreement_key,
+                    "user_fp": core.fingerprint("user", pc_acc["user_public_key"]),
+                }])
+
+                with pc.connect_to(bob_entry.device_id, "chat", 20000) as c_sess:
+                    b_inc = bob_watch.wait("incoming_session")
+                    with bob.accept_incoming(b_inc.session_id) as b_sess:
+                        c_sess.wait_open(20000)
+                        b_sess.wait_open(20000)
+                        c_sess.send(b"ahoj-bobe")
+                        msg, _ = b_sess.receive(5000)
+                        self.assertEqual(msg, b"ahoj-bobe")
+
+            pc.delete_hardware_keys()
+            self.assertEqual(len(deleted), 1)
+        self.assertEqual(len(core._LIVE_HARDWARE_BINDINGS), live_before)
 
 
 if __name__ == "__main__":

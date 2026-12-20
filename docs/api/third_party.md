@@ -67,7 +67,7 @@ ke konfiguraci Mbed TLS přidat vlastní doplněk (`MBEDTLS_USER_CONFIG_FILE`). 
 překládá zámky vláken `src/crypto/mbedtls/ithaca_mbedtls_threading.c` (`MBEDTLS_THREADING_ALT` nad
 `SRWLOCK` na Windows, jinde pthread); zapíná je jedno volání `ithaca_mbedtls_threading_setup()`,
 které volá `crypto` před `psa_crypto_init`. Doplněk nesmí komponentě `crypto` nic ubrat ani změnit
-nabídku klienta TLS. Používá ho aplikace apssh (libssh nad stejnou kopií Mbed TLS).
+nabídku klienta TLS. Umožňuje to dalším knihovnám v aplikaci (např. libssh) sdílet stejnou kopii Mbed TLS.
 
 ## Známé obezličky
 

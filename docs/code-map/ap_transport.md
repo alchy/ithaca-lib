@@ -8,24 +8,26 @@ flowchart LR
     subgraph n_sg_ap_transport["ap_transport"]
         n_include_ithaca_ap_transport_http_client_h["<b>http_client.h</b><br/>HttpResponse"]:::c23
         n_include_ithaca_ap_transport_link_h["<b>link.h</b><br/>ConnectFailure<br/>connectFailureName()<br/>LinkCloseCause<br/>linkCloseCauseName()<br/>LinkClosed<br/>LinkEvent<br/>Kind<br/>Link<br/>… +8"]:::c23
-        n_include_ithaca_ap_transport_link_runner_h["<b>link_runner.h</b><br/>systemNowMs()<br/>ReconnectPolicy<br/>LinkHandler<br/>linkConnecting()<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>… +21"]:::c23
+        n_include_ithaca_ap_transport_link_runner_h["<b>link_runner.h</b><br/>systemNowMs()<br/>ReconnectPolicy<br/>relayRoleName()<br/>RelayEndpoint<br/>RelayFailoverPolicy<br/>RelayFailover<br/>activeEndpoint()<br/>onConnectSuccess()<br/>… +32"]:::c23
         n_include_ithaca_ap_transport_memory_link_h["<b>memory_link.h</b><br/>createMemoryLinkPair()"]:::c23
-        n_include_ithaca_ap_transport_relay_address_h["<b>relay_address.h</b><br/>RelayAddress<br/>parse()<br/>hostHeader()<br/>display()<br/>legPath()"]:::c23
+        n_include_ithaca_ap_transport_noise_datagram_link_h["<b>noise_datagram_link.h</b><br/>DatagramKeys<br/>wipe()<br/>deriveDatagramKeys()<br/>DatagramStats<br/>DecryptedDatagram<br/>DatagramCipherConfig<br/>DatagramCipher<br/>create()<br/>… +16"]:::c23
+        n_include_ithaca_ap_transport_relay_address_h["<b>relay_address.h</b><br/>RelayAddress<br/>parse()<br/>hostHeader()<br/>display()<br/>sameEndpoint()<br/>legPath()"]:::c23
         n_include_ithaca_ap_transport_transport_options_h["<b>transport_options.h</b><br/>TransportOptions"]:::c23
         n_include_ithaca_ap_transport_udp_link_h["<b>udp_link.h</b><br/>UdpLinkOptions<br/>UdpLink<br/>ready()<br/>dropNextMessage()<br/>createUdpLink()"]:::c23
         n_include_ithaca_ap_transport_websocket_codec_h["<b>websocket_codec.h</b><br/>webSocketKey()<br/>webSocketAccept()<br/>webSocketClosePayload()<br/>WebSocketEvent<br/>Kind<br/>WebSocketParser<br/>feed()<br/>next()<br/>… +7"]:::c23
         n_include_ithaca_ap_transport_websocket_link_h["<b>websocket_link.h</b><br/>webSocketOpener()"]:::c23
         n_src_ap_transport_http_client_cpp["<b>http_client.cpp</b><br/>decodeChunked()"]:::c23
-        n_src_ap_transport_link_runner_cpp["<b>link_runner.cpp</b><br/>randomUnit()<br/>systemNowMs()<br/>LinkRunner::start()<br/>lock()<br/>okStatus()<br/>LinkRunner::post()<br/>LinkRunner::wake()<br/>LinkRunner::requestStop()<br/>… +6"]:::c23
+        n_src_ap_transport_link_runner_cpp["<b>link_runner.cpp</b><br/>randomUnit()<br/>systemNowMs()<br/>relayRoleName()<br/>RelayFailover::activeEndpoint()<br/>RelayFailover::onConnectSuccess()<br/>RelayFailover::onConnectFailure()<br/>RelayFailover::shouldProbePrimary()<br/>RelayFailover::nextPrimaryProbeMs()<br/>… +14"]:::c23
         n_src_ap_transport_memory_link_cpp["<b>memory_link.cpp</b><br/>Pipe<br/>End<br/>MemoryLink<br/>send()<br/>poll()<br/>close()<br/>wake()<br/>setReceiving()<br/>… +1"]:::c23
+        n_src_ap_transport_noise_datagram_link_cpp["<b>noise_datagram_link.cpp</b><br/>isAllZero()<br/>writeBe16()<br/>readBe16()<br/>writeBe64()<br/>readBe64()<br/>makeNonce()<br/>makeAad()<br/>NoiseDatagramLinkImpl<br/>… +17"]:::c23
         n_src_ap_transport_proxy_auth_cpp["<b>proxy_auth.cpp</b><br/>SspiAuth<br/>start()<br/>next()<br/>createSystemProxyAuth()"]:::c23
         n_src_ap_transport_proxy_auth_h["<b>proxy_auth.h</b><br/>ProxyAuth<br/>next()<br/>createSystemProxyAuth()"]:::c23
-        n_src_ap_transport_proxy_tunnel_cpp["<b>proxy_tunnel.cpp</b><br/>left()<br/>encode()<br/>decode()<br/>lower()<br/>result()<br/>Head<br/>parseHead()<br/>offered()<br/>… +7"]:::c23
+        n_src_ap_transport_proxy_tunnel_cpp["<b>proxy_tunnel.cpp</b><br/>left()<br/>encode()<br/>decode()<br/>lower()<br/>result()<br/>Head<br/>parseHead()<br/>offered()<br/>… +8"]:::c23
         n_src_ap_transport_proxy_tunnel_h["<b>proxy_tunnel.h</b><br/>TunnelTarget"]:::c23
-        n_src_ap_transport_relay_address_cpp["<b>relay_address.cpp</b><br/>invalidAddress()<br/>makeError()<br/>hostCharacter()<br/>parsePort()<br/>connectFailureName()<br/>linkCloseCauseName()<br/>RelayAddress::parse()<br/>RelayAddress::hostHeader()<br/>… +2"]:::c23
+        n_src_ap_transport_relay_address_cpp["<b>relay_address.cpp</b><br/>invalidAddress()<br/>makeError()<br/>hostCharacter()<br/>parsePort()<br/>connectFailureName()<br/>linkCloseCauseName()<br/>RelayAddress::parse()<br/>RelayAddress::hostHeader()<br/>… +3"]:::c23
         n_src_ap_transport_secure_socket_cpp["<b>secure_socket.cpp</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>std::string()<br/>streamResult()<br/>waitFor()<br/>okStatus()<br/>secure()<br/>SecureSocket::writeAll()<br/>… +3"]:::c23
         n_src_ap_transport_secure_socket_h["<b>secure_socket.h</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>SecureSocket<br/>OpenResult<br/>wait()<br/>writeAll()<br/>readSome()<br/>shutdown()<br/>… +3"]:::c23
-        n_src_ap_transport_udp_link_cpp["<b>udp_link.cpp</b><br/>UdpLinkImpl<br/>derive()<br/>send()<br/>poll()<br/>close()<br/>now()<br/>output()<br/>transmit()<br/>… +8"]:::c23
+        n_src_ap_transport_udp_link_cpp["<b>udp_link.cpp</b><br/>UdpLinkImpl<br/>derive()<br/>send()<br/>poll()<br/>close()<br/>now()<br/>output()<br/>transmit()<br/>… +9"]:::c23
         n_src_ap_transport_websocket_codec_cpp["<b>websocket_codec.cpp</b><br/>base64()<br/>sha1()<br/>message()<br/>lowered()<br/>out()<br/>trimmed()<br/>validCloseCode()<br/>printable()<br/>… +12"]:::c23
         n_src_ap_transport_websocket_link_cpp["<b>websocket_link.cpp</b><br/>WebSocketLink<br/>send()<br/>poll()<br/>close()<br/>appendFrame()<br/>flush()<br/>readAvailable()<br/>drainParser()<br/>… +6"]:::c23
     end
@@ -60,26 +62,30 @@ flowchart LR
     end
     subgraph n_sg_ap_transport_tests["ap_transport-tests"]
         n_tests_ap_transport_test_link_runner_cpp["test_link_runner.cpp"]:::c24
+        n_tests_ap_transport_test_noise_datagram_link_cpp["test_noise_datagram_link.cpp"]:::c24
         n_tests_ap_transport_test_relay_address_cpp["test_relay_address.cpp"]:::c24
         n_tests_ap_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c24
         n_tests_ap_transport_test_websocket_codec_cpp["test_websocket_codec.cpp"]:::c24
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
-        n_include_ithaca_core_version_h["version.h"]:::c34
+        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_version_h["version.h"]:::c49
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c36
-        n_include_ithaca_crypto_random_h["random.h"]:::c36
-        n_include_ithaca_crypto_tls_h["tls.h"]:::c36
+        n_include_ithaca_crypto_aead_h["aead.h"]:::c51
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c51
+        n_include_ithaca_crypto_random_h["random.h"]:::c51
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c51
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c51
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
     end
     subgraph n_sg_examples["examples"]
-        n_examples_ap_probe_main_cpp["main.cpp"]:::c38
+        n_examples_ap_probe_main_cpp["main.cpp"]:::c53
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c51
-        n_include_ithaca_net_socket_h["socket.h"]:::c51
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c51
+        n_include_ithaca_net_punch_h["punch.h"]:::c73
+        n_include_ithaca_net_socket_h["socket.h"]:::c73
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c73
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_transport_relay_address_h
     n_include_ithaca_ap_connection_compat_h --> n_include_ithaca_ap_transport_link_h
@@ -92,6 +98,7 @@ flowchart LR
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_ap_transport_link_runner_h
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_ap_transport_relay_address_h
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_ap_transport_transport_options_h
+    n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_transport_link_runner_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_transport_transport_options_h
     n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_ap_transport_relay_address_h
     n_include_ithaca_ap_transport_http_client_h --> n_include_ithaca_ap_transport_link_h
@@ -102,11 +109,18 @@ flowchart LR
     n_include_ithaca_ap_transport_link_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_transport_link_runner_h --> n_include_ithaca_ap_transport_link_h
     n_include_ithaca_ap_transport_link_runner_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_transport_link_runner_h --> n_include_ithaca_crypto_x25519_h
     n_include_ithaca_ap_transport_memory_link_h --> n_include_ithaca_ap_transport_link_h
+    n_include_ithaca_ap_transport_noise_datagram_link_h --> n_include_ithaca_ap_transport_link_h
+    n_include_ithaca_ap_transport_noise_datagram_link_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_transport_noise_datagram_link_h --> n_include_ithaca_crypto_aead_h
+    n_include_ithaca_ap_transport_noise_datagram_link_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_ap_transport_noise_datagram_link_h --> n_include_ithaca_net_punch_h
     n_include_ithaca_ap_transport_relay_address_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_transport_transport_options_h --> n_include_ithaca_crypto_tls_h
     n_include_ithaca_ap_transport_udp_link_h --> n_include_ithaca_ap_transport_link_h
     n_include_ithaca_ap_transport_udp_link_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_transport_udp_link_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_ap_transport_udp_link_h --> n_include_ithaca_net_punch_h
     n_include_ithaca_ap_transport_websocket_codec_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_transport_websocket_link_h --> n_include_ithaca_ap_transport_link_h
@@ -128,10 +142,14 @@ flowchart LR
     n_src_ap_transport_link_runner_cpp --> n_include_ithaca_crypto_random_h
     n_src_ap_transport_link_runner_cpp --> n_include_ithaca_net_socket_h
     n_src_ap_transport_memory_link_cpp --> n_include_ithaca_ap_transport_memory_link_h
+    n_src_ap_transport_noise_datagram_link_cpp --> n_include_ithaca_ap_transport_noise_datagram_link_h
+    n_src_ap_transport_noise_datagram_link_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_ap_transport_noise_datagram_link_cpp --> n_include_ithaca_net_socket_h
     n_src_ap_transport_proxy_auth_cpp --> n_include_ithaca_core_result_h
     n_src_ap_transport_proxy_auth_cpp --> n_src_ap_transport_proxy_auth_h
     n_src_ap_transport_proxy_auth_h --> n_include_ithaca_core_result_h
     n_src_ap_transport_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
+    n_src_ap_transport_proxy_tunnel_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_transport_proxy_tunnel_cpp --> n_include_ithaca_net_socket_h
     n_src_ap_transport_proxy_tunnel_cpp --> n_include_ithaca_net_system_proxy_h
     n_src_ap_transport_proxy_tunnel_cpp --> n_src_ap_transport_proxy_auth_h
@@ -153,6 +171,7 @@ flowchart LR
     n_src_ap_transport_udp_link_cpp --> n_include_ithaca_ap_transport_udp_link_h
     n_src_ap_transport_udp_link_cpp --> n_include_ithaca_core_result_h
     n_src_ap_transport_udp_link_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_ap_transport_udp_link_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_transport_udp_link_cpp --> n_include_ithaca_net_socket_h
     n_src_ap_transport_websocket_codec_cpp --> n_include_ithaca_ap_transport_websocket_codec_h
     n_src_ap_transport_websocket_link_cpp --> n_include_ithaca_ap_transport_websocket_codec_h
@@ -166,11 +185,13 @@ flowchart LR
     n_tests_ap_network_network_test_util_h --> n_include_ithaca_ap_transport_relay_address_h
     n_tests_ap_network_network_test_util_h --> n_include_ithaca_ap_transport_transport_options_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_link_runner_h
+    n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_udp_link_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_websocket_link_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_transport_http_client_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_transport_websocket_link_h
     n_tests_ap_transport_test_link_runner_cpp --> n_include_ithaca_ap_transport_link_runner_h
     n_tests_ap_transport_test_link_runner_cpp --> n_include_ithaca_ap_transport_memory_link_h
+    n_tests_ap_transport_test_noise_datagram_link_cpp --> n_include_ithaca_ap_transport_noise_datagram_link_h
     n_tests_ap_transport_test_relay_address_cpp --> n_include_ithaca_ap_transport_link_h
     n_tests_ap_transport_test_relay_address_cpp --> n_include_ithaca_ap_transport_relay_address_h
     n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_ap_transport_udp_link_h
@@ -255,6 +276,29 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -262,23 +306,25 @@ flowchart LR
 |---|---|---|---|---|
 | `include/ithaca/ap/transport/http_client.h` | Maly klient HTTP/1.1 pres TLS: jedno GET na relay s casovou mezi a mezi velikosti tela (verejne API relay, napr. compat). | core | any | `HttpResponse` |
 | `include/ithaca/ap/transport/link.h` | Port Link: spolehliva trubka binarnich zprav k protejsku (posli, pockej na udalost, zavri s kodem) a typy jejich udalosti. | core | any | `ConnectFailure`, `connectFailureName()`, `LinkCloseCause`, `linkCloseCauseName()`, `LinkClosed`, `LinkEvent`, `Kind`, `Link`, `send()`, `poll()`, `close()`, `wake()`, `setReceiving()`, `pendingBytes()`, `description()`, `LinkOpenResult` |
-| `include/ithaca/ap/transport/link_runner.h` | LinkRunner: vlakno jednoho spojeni - otevira linku, preleva bajty mezi ni a automatem bez I/O, vola casovace, opakuje pokusy s rostouci prodlevou. | core | any | `systemNowMs()`, `ReconnectPolicy`, `LinkHandler`, `linkConnecting()`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `nextWakeMs()`, `tick()`, `finished()`, `stopRequested()`, `linkClosed()`, `wasEstablished()`, `wantsReconnect()`, `retryScheduled()`, `runnerStopped()`, `LinkRunner`, `start()`, `post()`, `wake()`, `requestStop()`, `join()`, `reconnectNow()`, `isRunnerThread()`, `run()`, `serve()`, `runTasks()`, `waitForRetry()` |
+| `include/ithaca/ap/transport/link_runner.h` | LinkRunner: vlakno jednoho spojeni - otevira linku, preleva bajty mezi ni a automatem bez I/O, vola casovace, opakuje pokusy s rostouci prodlevou. | core, crypto | any | `systemNowMs()`, `ReconnectPolicy`, `relayRoleName()`, `RelayEndpoint`, `RelayFailoverPolicy`, `RelayFailover`, `activeEndpoint()`, `onConnectSuccess()`, `onConnectFailure()`, `shouldProbePrimary()`, `nextPrimaryProbeMs()`, `beginPrimaryProbe()`, `startOnSecondary()`, `LinkHandler`, `linkConnecting()`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `nextWakeMs()`, `tick()`, `finished()`, `stopRequested()`, `linkClosed()`, `wasEstablished()`, `wantsReconnect()`, `retryScheduled()`, `runnerStopped()`, `LinkRunner`, `start()`, `post()`, `wake()`, `requestStop()`, `join()`, `reconnectNow()`, `isRunnerThread()`, `run()`, `serve()`, `runTasks()`, `waitForRetry()` |
 | `include/ithaca/ap/transport/memory_link.h` | Adapter portu Link v pameti: dvojice spojenych koncu pro testy celeho spojeni v procesu bez site. | – | any | `createMemoryLinkPair()` |
-| `include/ithaca/ap/transport/relay_address.h` | Adresa relay (jmeno nebo adresa IP a port) a cesty sluzby, ktere si zarizeni sklada samo. | core | any | `RelayAddress`, `parse()`, `hostHeader()`, `display()`, `legPath()` |
+| `include/ithaca/ap/transport/noise_datagram_link.h` | Nizkolatencni nespolehlive sifrovane UDP datagramy (AEAD, 64paketove anti-replay okno, 0-RTT odvozeni klicu) bez KCP. | core, crypto, net | any | `DatagramKeys`, `wipe()`, `deriveDatagramKeys()`, `DatagramStats`, `DecryptedDatagram`, `DatagramCipherConfig`, `DatagramCipher`, `create()`, `seal()`, `open()`, `close()`, `canAcceptSequence()`, `commitSequence()`, `NoiseDatagramLinkOptions`, `ReceivedDatagram`, `NoiseDatagramLink`, `send()`, `receive()`, `wake()`, `isClosed()`, `peer()`, `stats()`, `description()`, `createNoiseDatagramLink()` |
+| `include/ithaca/ap/transport/relay_address.h` | Adresa relay (jmeno nebo adresa IP a port) a cesty sluzby, ktere si zarizeni sklada samo. | core | any | `RelayAddress`, `parse()`, `hostHeader()`, `display()`, `sameEndpoint()`, `legPath()` |
 | `include/ithaca/ap/transport/transport_options.h` | Volby spojeni k relay spolecne pro WebSocket i HTTP: duvera TLS, casove meze, meze velikosti, keepalive. | crypto | any | `TransportOptions` |
-| `include/ithaca/ap/transport/udp_link.h` | Link po prime ceste UDP: nalezeni cesty, KCP pro spolehlivost, kazdy datagram se znackou HMAC. | core, net | any | `UdpLinkOptions`, `UdpLink`, `ready()`, `dropNextMessage()`, `createUdpLink()` |
+| `include/ithaca/ap/transport/udp_link.h` | Link po prime ceste UDP: nalezeni cesty, KCP pro spolehlivost, kazdy datagram se znackou HMAC. | core, crypto, net | any | `UdpLinkOptions`, `UdpLink`, `ready()`, `dropNextMessage()`, `createUdpLink()` |
 | `include/ithaca/ap/transport/websocket_codec.h` | Kodek WebSocketu (RFC 6455) pro klienta bez I/O: klic a odpoved handshaku, skladani maskovanych ramcu, prisny rozbor prijatych ramcu. | core | any | `webSocketKey()`, `webSocketAccept()`, `webSocketClosePayload()`, `WebSocketEvent`, `Kind`, `WebSocketParser`, `feed()`, `next()`, `violation()`, `HttpHead`, `header()`, `has()`, `parseHttpHead()`, `httpListHasToken()`, `checkWebSocketResponse()` |
 | `include/ithaca/ap/transport/websocket_link.h` | Adapter portu Link: klient WebSocketu (RFC 6455) pres TLS k relay - vlastni zasobnik nad sokety, bez proxy. | – | any | `webSocketOpener()` |
 | `src/ap/transport/http_client.cpp` | Implementace GET pres TLS: zadost, hlavicka odpovedi, telo podle Content-Length, po castech nebo do konce spojeni. | – | any | `decodeChunked()` |
-| `src/ap/transport/link_runner.cpp` | Implementace vlakna spojeni: smycka nad linkou a handlerem, fronta uloh, opakovani pokusu s rostouci prodlevou. | net, crypto | any | `randomUnit()`, `systemNowMs()`, `LinkRunner::start()`, `lock()`, `okStatus()`, `LinkRunner::post()`, `LinkRunner::wake()`, `LinkRunner::requestStop()`, `LinkRunner::join()`, `LinkRunner::reconnectNow()`, `LinkRunner::runTasks()`, `LinkRunner::waitForRetry()`, `LinkRunner::run()`, `LinkRunner::serve()` |
+| `src/ap/transport/link_runner.cpp` | Implementace vlakna spojeni: smycka nad linkou a handlerem, fronta uloh, opakovani pokusu s rostouci prodlevou. | net, crypto | any | `randomUnit()`, `systemNowMs()`, `relayRoleName()`, `RelayFailover::activeEndpoint()`, `RelayFailover::onConnectSuccess()`, `RelayFailover::onConnectFailure()`, `RelayFailover::shouldProbePrimary()`, `RelayFailover::nextPrimaryProbeMs()`, `RelayFailover::beginPrimaryProbe()`, `RelayFailover::startOnSecondary()`, `LinkRunner::start()`, `lock()`, `okStatus()`, `LinkRunner::post()`, `LinkRunner::wake()`, `LinkRunner::requestStop()`, `LinkRunner::join()`, `LinkRunner::reconnectNow()`, `LinkRunner::runTasks()`, `LinkRunner::waitForRetry()`, `LinkRunner::run()`, `LinkRunner::serve()` |
 | `src/ap/transport/memory_link.cpp` | Implementace trubky v pameti: dve fronty zprav pod jednim zamkem, cekani na podminkove promenne. | – | any | `Pipe`, `End`, `MemoryLink`, `send()`, `poll()`, `close()`, `wake()`, `setReceiving()`, `createMemoryLinkPair()` |
+| `src/ap/transport/noise_datagram_link.cpp` | Implementace DatagramCipher a NoiseDatagramLink: AEAD sifrovani datagramu, 64paketove anti-replay okno, 0-RTT HKDF a primy UDP prenos bez KCP. | crypto, net | any | `isAllZero()`, `writeBe16()`, `readBe16()`, `writeBe64()`, `readBe64()`, `makeNonce()`, `makeAad()`, `NoiseDatagramLinkImpl`, `send()`, `receive()`, `wake()`, `stats()`, `description()`, `DatagramKeys::wipe()`, `deriveDatagramKeys()`, `info()`, `DatagramCipher::create()`, `send_view()`, `recv_view()`, `DatagramCipher::close()`, `DatagramCipher::canAcceptSequence()`, `DatagramCipher::commitSequence()`, `DatagramCipher::seal()`, `DatagramCipher::open()`, `createNoiseDatagramLink()` |
 | `src/ap/transport/proxy_auth.cpp` | Negotiate / NTLM pres SSPI s uctem prihlaseneho uzivatele Windows; bez delegovani. | core | any | `SspiAuth`, `start()`, `next()`, `createSystemProxyAuth()` |
 | `src/ap/transport/proxy_auth.h` | Jedno ověření u proxy uctem prihlaseneho uzivatele (Negotiate, NTLM) po kolech. | core | any | `ProxyAuth`, `next()`, `createSystemProxyAuth()` |
-| `src/ap/transport/proxy_tunnel.cpp` | CONNECT pres HTTP proxy: zadost, cteni hlavicek s mezi, dopiti tela 407 a overovaci kola. | core, net | any | `left()`, `encode()`, `decode()`, `lower()`, `result()`, `Head`, `parseHead()`, `offered()`, `Stream`, `send()`, `more()`, `wait()`, `drain()`, `skip()`, `denied()` |
+| `src/ap/transport/proxy_tunnel.cpp` | CONNECT pres HTTP proxy: zadost, cteni hlavicek s mezi, dopiti tela 407 a overovaci kola. | core, crypto, net | any | `left()`, `encode()`, `decode()`, `lower()`, `result()`, `Head`, `parseHead()`, `offered()`, `Stream`, `send()`, `more()`, `wait()`, `drain()`, `skip()`, `WipeGuard`, `denied()` |
 | `src/ap/transport/proxy_tunnel.h` | Tunel pres HTTP proxy: CONNECT a overeni po 407 (Basic, Negotiate, NTLM). | core, net | any | `TunnelTarget` |
-| `src/ap/transport/relay_address.cpp` | Rozbor adresy relay, hlavicka Host, cesta datove nohy a jmena vyctu transportu. | – | any | `invalidAddress()`, `makeError()`, `hostCharacter()`, `parsePort()`, `connectFailureName()`, `linkCloseCauseName()`, `RelayAddress::parse()`, `RelayAddress::hostHeader()`, `RelayAddress::display()`, `legPath()` |
+| `src/ap/transport/relay_address.cpp` | Rozbor adresy relay, hlavicka Host, cesta datove nohy a jmena vyctu transportu. | – | any | `invalidAddress()`, `makeError()`, `hostCharacter()`, `parsePort()`, `connectFailureName()`, `linkCloseCauseName()`, `RelayAddress::parse()`, `RelayAddress::hostHeader()`, `RelayAddress::display()`, `RelayAddress::sameEndpoint()`, `legPath()` |
 | `src/ap/transport/secure_socket.cpp` | Implementace SecureSocket: spojeni TCP, handshake TLS s mezi, prevod chyb na duvod selhani spojeni. | core, net | any | `millisecondsUntil()`, `userAgentOf()`, `std::string()`, `streamResult()`, `waitFor()`, `okStatus()`, `secure()`, `SecureSocket::writeAll()`, `SecureSocket::readSome()`, `SecureSocket::shutdown()`, `SecureSocket::description()` |
 | `src/ap/transport/secure_socket.h` | Soket TCP s klientem TLS: otevreni s casovou mezi a rozlisenim duvodu selhani, neblokujici cteni a zapis, pomocne blokujici operace. | net, crypto | any | `millisecondsUntil()`, `userAgentOf()`, `SecureSocket`, `OpenResult`, `wait()`, `writeAll()`, `readSome()`, `shutdown()`, `description()`, `send()`, `receive()` |
-| `src/ap/transport/udp_link.cpp` | Implementace linky po UDP: hledani cesty, obal datagramu, smycka KCP, zpetny tlak, udrzovani a zavreni. | core, crypto, net | any | `UdpLinkImpl`, `derive()`, `send()`, `poll()`, `close()`, `now()`, `output()`, `transmit()`, `sendPacket()`, `sendClose()`, `accept()`, `path()`, `probe()`, `deliver()`, `finish()`, `createUdpLink()` |
+| `src/ap/transport/udp_link.cpp` | Implementace linky po UDP: hledani cesty, obal datagramu, smycka KCP, zpetny tlak, udrzovani a zavreni. | core, crypto, net | any | `UdpLinkImpl`, `derive()`, `send()`, `poll()`, `close()`, `now()`, `output()`, `transmit()`, `sendPacket()`, `sendClose()`, `acceptSequence()`, `accept()`, `path()`, `probe()`, `deliver()`, `finish()`, `createUdpLink()` |
 | `src/ap/transport/websocket_codec.cpp` | Implementace kodeku WebSocketu: base64 a SHA-1 pro handshake, maskovani a rozbor ramcu, hlavicka HTTP. | – | any | `base64()`, `sha1()`, `message()`, `lowered()`, `out()`, `trimmed()`, `validCloseCode()`, `printable()`, `webSocketAccept()`, `webSocketClosePayload()`, `WebSocketParser::feed()`, `WebSocketParser::violation()`, `WebSocketParser::next()`, `sameHeaderName()`, `HttpHead::header()`, `HttpHead::has()`, `parseHttpHead()`, `httpListHasToken()`, `checkWebSocketResponse()`, `okStatus()` |
 | `src/ap/transport/websocket_link.cpp` | Implementace klienta WebSocketu nad SecureSocket: handshake HTTP, odesilani maskovanych ramcu, prijem, ping/pong, zavirani s kody, keepalive. | net, crypto | any | `WebSocketLink`, `send()`, `poll()`, `close()`, `appendFrame()`, `flush()`, `readAvailable()`, `drainParser()`, `checkTimers()`, `nextTimerMs()`, `finish()`, `closedEvent()`, `failed()`, `webSocketOpener()` |

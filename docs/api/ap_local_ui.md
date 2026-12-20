@@ -5,8 +5,7 @@ Cíl CMake `ithaca::ap_local_web` (statická knihovna; staví se s `ITHACA_LIB_W
 bez fasády a bez SSH** (závisí jen na `core`, `crypto`, `net`). Službu za rozhraním (`UiBackend`)
 a stránku dává aplikace nad knihovnou.
 
-Služba a stránka programu `apssh` (`apssh gui`, komponenta `apssh_local_ui`: `LocalService`,
-`apsshPage()`) jsou v aplikaci apssh nadřazeného repozitáře (`apssh/docs/apssh_local_ui.md`).
+Konkrétní službu (`UiBackend`) a webovou stránku dodává samotná aplikace nad touto knihovnou.
 
 ## Účel
 

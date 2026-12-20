@@ -60,6 +60,8 @@ namespace {
 
 using c_api::LogRecord;
 
+thread_local int32_t                 t_last_error_code = AP_OK;
+thread_local std::string             t_last_error_detail;
 thread_local std::string             t_last_error;
 thread_local std::vector<LogRecord>* t_log_sink = nullptr;
 thread_local uint64_t                t_log_time_ms = 0;   // cas predany volanim, pod kterym zaznam vznika
@@ -111,9 +113,29 @@ private:
 
 Error invalid(const char* message) { return makeError(ErrorCode::InvalidArgument, message); }
 
+const char* errorCategoryName(int32_t code) noexcept {
+    switch (static_cast<ErrorCode>(code)) {
+        case ErrorCode::Ok:                 return "ok";
+        case ErrorCode::InvalidArgument:
+        case ErrorCode::Unsupported:        return "usage";
+        case ErrorCode::NotFound:           return "not_found";
+        case ErrorCode::Io:                 return "io";
+        case ErrorCode::Format:             return "format";
+        case ErrorCode::Busy:
+        case ErrorCode::Timeout:            return "transient";
+        case ErrorCode::Cancelled:          return "cancelled";
+        case ErrorCode::Device:             return "hardware";
+        case ErrorCode::Internal:           return "internal";
+        case ErrorCode::VerificationFailed: return "security";
+    }
+    return "unknown";
+}
+
 int32_t finish(const Status& status) {
+    t_last_error_code = static_cast<int32_t>(status.code);
+    t_last_error_detail = status.ok() ? std::string() : status.message;
     t_last_error = status.ok() ? std::string() : errorText(status);
-    return static_cast<int32_t>(status.code);
+    return t_last_error_code;
 }
 
 // Spusti telo funkce; zadna vyjimka neprojde pres hranici.
@@ -258,9 +280,11 @@ public:
     }
 
     ~CallbackDeviceKeys() override {
-        if (callbacks_.destroy != nullptr) callbacks_.destroy(callbacks_.user_data);
+        if (armed_ && callbacks_.destroy != nullptr) callbacks_.destroy(callbacks_.user_data);
         crypto::secureZero(&callbacks_, sizeof(callbacks_));
     }
+
+    void arm() noexcept { armed_ = true; }
 
     const std::string& keyStoreName() const noexcept { return key_store_name_; }
 
@@ -273,7 +297,10 @@ public:
             crypto::secureZero(signature.data(), signature.size());
             return makeError(ErrorCode::Device, "external device keys sign callback failed");
         }
-        return signature;
+        Result<crypto::P256Signature> normalized = crypto::p256NormalizeLowS(signature);
+        crypto::secureZero(signature.data(), signature.size());
+        if (!normalized.ok()) return normalized.error();
+        return normalized.take();
     }
 
     crypto::P256PublicKey signingPublicKey() const override { return signing_public_key_; }
@@ -292,11 +319,8 @@ public:
             crypto::secureZero(raw_secret.data(), raw_secret.size());
             return makeError(ErrorCode::Device, "external device keys agree callback failed");
         }
-        bool all_zero = true;
-        for (const uint8_t byte : raw_secret) {
-            if (byte != 0) all_zero = false;
-        }
-        if (all_zero) {
+        static constexpr std::array<uint8_t, crypto::kP256SharedSecretSize> kZero32{};
+        if (crypto::constantTimeEqual(raw_secret, kZero32)) {
             crypto::secureZero(raw_secret.data(), raw_secret.size());
             return makeError(ErrorCode::Device, "external device keys agree returned all-zero secret");
         }
@@ -307,6 +331,18 @@ public:
     }
 
     crypto::P256PublicKey keyAgreementPublicKey() const override { return agreement_public_key_; }
+
+    Status deleteStoredKeys() override {
+        if (callbacks_.delete_keys == nullptr) {
+            return makeError(ErrorCode::Unsupported, "external device keys do not support delete_keys");
+        }
+        const int32_t rc = callbacks_.delete_keys(callbacks_.user_data);
+        if (rc == AP_OK) return okStatus();
+        const ErrorCode mapped =
+            (rc >= 1 && rc <= static_cast<int32_t>(ErrorCode::VerificationFailed)) ? static_cast<ErrorCode>(rc)
+                                                                                    : ErrorCode::Device;
+        return makeError(mapped, "external device keys delete_keys callback failed");
+    }
 
 private:
     CallbackDeviceKeys(ap_device_keys_callbacks callbacks, crypto::P256PublicKey signing_public_key,
@@ -320,6 +356,7 @@ private:
     crypto::P256PublicKey    signing_public_key_{};
     crypto::P256PublicKey    agreement_public_key_{};
     std::string              key_store_name_;
+    bool                     armed_ = false;
 };
 
 }  // namespace
@@ -370,11 +407,14 @@ void   resetBuffer(ap_buffer* out) noexcept { reset(out); }
 Result<crypto::ByteView> viewOf(const uint8_t* data, size_t size) { return view(data, size); }
 
 Result<std::shared_ptr<crypto::DeviceKeys>> makeCallbackDeviceKeys(const ap_device_keys_callbacks* callbacks,
-                                                                   std::string& out_key_store_name) {
+                                                                   std::string& out_key_store_name,
+                                                                   std::function<void()>& out_arm) {
     auto created = CallbackDeviceKeys::create(callbacks);
     if (!created.ok()) return created.error();
-    out_key_store_name = created.value()->keyStoreName();
-    return std::static_pointer_cast<crypto::DeviceKeys>(created.take());
+    std::shared_ptr<CallbackDeviceKeys> ptr = created.take();
+    out_key_store_name = ptr->keyStoreName();
+    out_arm = [ptr]() noexcept { ptr->arm(); };
+    return std::static_pointer_cast<crypto::DeviceKeys>(std::move(ptr));
 }
 
 Status readClientConfig(ObjectReader& reader, const ap_device_keys* keys, control::ControlClient::Config& config,
@@ -512,6 +552,23 @@ int32_t ap_last_error(ap_buffer* out_text) {
     }
 }
 
+int32_t ap_last_error_json(ap_buffer* out_json) {
+    reset(out_json);
+    if (out_json == nullptr) return AP_INVALID_ARGUMENT;
+    try {
+        const int32_t     code = t_last_error_code;
+        const std::string detail = t_last_error_detail;
+        return static_cast<int32_t>(
+            give(out_json, Json{{"code", code},
+                                {"error_name", ap_error_name(code)},
+                                {"category", errorCategoryName(code)},
+                                {"detail", detail}})
+                .code);
+    } catch (...) {
+        return AP_INTERNAL;
+    }
+}
+
 const char* ap_error_name(int32_t code) {
     if (code < 0 || code > static_cast<int32_t>(ErrorCode::VerificationFailed)) return "Unknown";
     return errorCodeName(static_cast<ErrorCode>(code));
@@ -553,7 +610,9 @@ int32_t ap_device_keys_from_callbacks(const ap_device_keys_callbacks* callbacks,
         *out_keys = nullptr;
         auto adapter = CallbackDeviceKeys::create(callbacks);
         if (!adapter.ok()) return adapter.error();
-        *out_keys = new ap_device_keys{std::static_pointer_cast<crypto::DeviceKeys>(adapter.take()), nullptr};
+        std::shared_ptr<CallbackDeviceKeys> ptr = adapter.take();
+        *out_keys = new ap_device_keys{std::static_pointer_cast<crypto::DeviceKeys>(ptr), nullptr};
+        ptr->arm();
         return okStatus();
     });
 }
@@ -585,7 +644,27 @@ int32_t ap_device_keys_describe(const ap_device_keys* keys, ap_buffer* out_json)
     });
 }
 
+int32_t ap_device_keys_delete_hardware(ap_device_keys* keys) {
+    return guarded([&]() -> Status {
+        if (keys == nullptr) return invalid("keys is NULL");
+        return keys->keys->deleteStoredKeys();
+    });
+}
+
 void ap_device_keys_free(ap_device_keys* keys) { delete keys; }
+
+int32_t ap_p256_der_to_raw64(const uint8_t* der_sig, size_t der_size, ap_buffer* out_raw64) {
+    reset(out_raw64);
+    return guarded([&]() -> Status {
+        if (out_raw64 == nullptr) return invalid("out_raw64 is NULL");
+        if (der_sig == nullptr) return invalid("der_sig is NULL");
+        const Result<ByteView> bytes = view(der_sig, der_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<crypto::P256Signature> converted = crypto::p256DerToRaw64LowS(bytes.value());
+        if (!converted.ok()) return converted.error();
+        return give(out_raw64, ByteView(converted.value()));
+    });
+}
 
 // ---- Klic sluzby relay -----------------------------------------------------------------------------
 
@@ -1224,6 +1303,14 @@ int32_t ap_server_create(const uint8_t* config_json, size_t config_size, uint64_
         config.node = reader.text("node");
         config.client_address = reader.text("client_address");
         config.allow_phone_user_key = reader.booleanOr("allow_phone_user_key", false);
+        config.max_devices =
+            static_cast<uint32_t>(std::min<uint64_t>(reader.numberOr("max_devices", config.max_devices), UINT32_MAX));
+        if (const Json* cross_apps = reader.array("cross_account_applications")) {
+            for (const Json& app : *cross_apps) {
+                if (!app.is_string()) return invalid("cross_account_applications must contain texts");
+                config.cross_account_applications.push_back(app.get<std::string>());
+            }
+        }
         const Status status = reader.finish();
         if (!status.ok()) return status;
         handle->random = std::move(common.random);

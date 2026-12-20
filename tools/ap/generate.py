@@ -804,12 +804,12 @@ def build_message_values(w):
         ("device_add_resolved_expired", "device_add_resolved", "relay_to_device",
          {"type": "device_add_resolved", "pairing_id": pairing, "outcome": "expired"}),
         ("connect", "connect", "device_to_relay",
-         {"type": "connect", "request_id": 7, "target_device_id": w.mac.device_id, "application": "apssh"}),
+         {"type": "connect", "request_id": 7, "target_device_id": w.mac.device_id, "application": "shell"}),
         ("connect_result", response("connect_result"), "relay_to_device",
          {"reply_to": 7, "result": {"session_id": w.session_id, "session_token": w.caller_token, "leg_node": "1"}}),
         ("incoming_session", "incoming_session", "relay_to_device",
          {"type": "incoming_session", "session_id": w.session_id, "from_device_id": w.pc.device_id,
-          "application": "apssh", "session_token": w.target_token, "leg_node": "1"}),
+          "application": "shell", "session_token": w.target_token, "leg_node": "1"}),
         ("device_list_update", "device_list_update", "relay_to_device",
          {"type": "device_list_update", "device_list": cbor.decode(w.signed2)}),
         ("devices_status", "devices_status", "relay_to_device", {"type": "devices_status", "devices": status}),
@@ -920,7 +920,7 @@ def log_samples(w):
         "list_hash": upper(fmt.sha256(w.list2)), "version": 2, "device_list_version": 2, "device_count": 2,
         "online_count": 1, "own_version": 3, "peer_version": 2, "protocol_version": 1, "user_id": w.user_id,
         "email_hint": fmt.email_hint(EMAIL), "expires_at": TIME + 300, "blocked_until": TIME + 900,
-        "retry_after": 0, "application": "apssh", "client_address": "203.0.113.7", "client_version": "1.0.0",
+        "retry_after": 0, "application": "shell", "client_address": "203.0.113.7", "client_version": "1.0.0",
         "relay_version": "1.0.0", "ap_version": "1.0.0", "os_version": "Windows 11 26100", "compatible": True,
         "channel": 0, "channel_type": "session", "exit_status": 0, "attempts_left": 2, "value": "512",
         "bytes_to_target": 18250, "bytes_to_caller": 921334, "target_realm": "firma", "clean": True,
@@ -1064,12 +1064,12 @@ def read_text(path):
 def self_tests():
     """Kontroly nezavisle na ulozenych souborech. Vraci seznam chyb."""
     errors = []
-    # RFC 6979, A.2.5: P-256, SHA-256, zprava "sample".
+    # RFC 6979, A.2.5: P-256, SHA-256, zprava "sample" (s normalizovano na Low-S: n - s).
     key = fmt.p256_private(0xC9AFA9D845BA75166B5C215767B1D6934E50C3DB36E89B127B8A622B120F6721)
     expected = ("efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
-                "f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8")
+                "0834e36ad29a83bf2bc9385e491d6099c8fdf9d1ed67aa7ea5f51f93782857a9")
     if fmt.ecdsa_sign(key, b"sample").hex() != expected:
-        errors.append("podpis neodpovida vektoru RFC 6979 A.2.5")
+        errors.append("podpis neodpovida vektoru RFC 6979 A.2.5 (Low-S)")
     # Verejne vektory Noise.
     for vector in PUBLIC_NOISE:
         handshake_hash, ciphertexts = run_public_noise(vector)
@@ -1082,23 +1082,31 @@ def self_tests():
 
 def cross_checks(documents):
     """Krizove kontroly proti cbor2, modulu json a CDDL. Vraci seznam chyb."""
-    import cbor2
-    import pycddl
+    try:
+        import cbor2
+    except ImportError:
+        cbor2 = None
+    try:
+        import pycddl
+    except ImportError:
+        pycddl = None
 
     errors = []
     messages = documents["messages.json"]
 
-    # Vlastni koder = kanonicky koder cbor2 (nezavisla implementace).
+    # Vlastni koder = kanonicky koder cbor2 (nezavisla implementace, je-li nainstalovana).
     for item in messages["messages"] + messages["frames"]:
         data = bytes.fromhex(item["cbor"])
-        if cbor2.dumps(cbor2.loads(data), canonical=True) != data:
+        if cbor2 is not None and cbor2.dumps(cbor2.loads(data), canonical=True) != data:
             errors.append("zprava %s neni v kanonickem tvaru podle cbor2" % item["name"])
         if cbor.encode(cbor.decode(data)) != data:
             errors.append("zprava %s neprojde vlastnim prisnym dekoderem" % item["name"])
     for item in documents["device-list.json"]["chain"]:
         data = bytes.fromhex(item["list_bytes"])
-        if cbor2.dumps(cbor2.loads(data), canonical=True) != data:
+        if cbor2 is not None and cbor2.dumps(cbor2.loads(data), canonical=True) != data:
             errors.append("seznam %s neni v kanonickem tvaru podle cbor2" % item["name"])
+        if cbor.encode(cbor.decode(data)) != data:
+            errors.append("seznam %s neprojde vlastnim prisnym dekoderem" % item["name"])
 
     # Schema CDDL: vlastni prisny validator podmnoziny (ap_cddl) a nezavisle knihovna cddl (pycddl).
     # pycddl 0.6 neumi .cbor uvnitr pole, .regexp bere jako hledani a u voleb map prehlizi klice navic;
@@ -1110,13 +1118,14 @@ def cross_checks(documents):
 
     def valid(rule, data):
         own = schema.valid(rule, cbor.decode(data))
-        try:
-            pycddl.Schema("start = %s\n%s" % (rule, loose_text)).validate_cbor(data)
-            other = True
-        except pycddl.ValidationError:
-            other = False
-        if own and not other:
-            errors.append("validatory se neshodnou na pravidlu %s" % rule)
+        if pycddl is not None:
+            try:
+                pycddl.Schema("start = %s\n%s" % (rule, loose_text)).validate_cbor(data)
+                other = True
+            except pycddl.ValidationError:
+                other = False
+            if own and not other:
+                errors.append("validatory se neshodnou na pravidlu %s" % rule)
         return own
 
     for item in messages["messages"]:
@@ -1223,13 +1232,15 @@ def main():
     elif not errors:
         FIXTURES.mkdir(parents=True, exist_ok=True)
         for name, document in documents.items():
-            (FIXTURES / name).write_text(render(document), encoding="utf-8", newline="\n")
+            with (FIXTURES / name).open("w", encoding="utf-8", newline="\n") as handle:
+                handle.write(render(document))
         if LOG_DOCUMENT.is_file():
             updated = log_document_with_tables(read_text(LOG_DOCUMENT))
             if updated is None:
                 errors.append("v docs/protocols/ap-log-events.md chybi znacky katalogu")
             else:
-                LOG_DOCUMENT.write_text(updated, encoding="utf-8", newline="\n")
+                with LOG_DOCUMENT.open("w", encoding="utf-8", newline="\n") as handle:
+                    handle.write(updated)
 
     for error in errors:
         print("CHYBA: " + error)

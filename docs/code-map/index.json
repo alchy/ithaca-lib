@@ -172,6 +172,81 @@
       "file": "audio_port-tests.md"
     },
     {
+      "name": "cb11-python",
+      "title": "cb11-python",
+      "file": "cb11-python.md"
+    },
+    {
+      "name": "cb11_blas",
+      "title": "cb11_blas",
+      "file": "cb11_blas.md"
+    },
+    {
+      "name": "cb11_blas-tests",
+      "title": "cb11_blas-tests",
+      "file": "cb11_blas-tests.md"
+    },
+    {
+      "name": "cb11_c",
+      "title": "cb11_c",
+      "file": "cb11_c.md"
+    },
+    {
+      "name": "cb11_c-tests",
+      "title": "cb11_c-tests",
+      "file": "cb11_c-tests.md"
+    },
+    {
+      "name": "cb11_conllu",
+      "title": "cb11_conllu",
+      "file": "cb11_conllu.md"
+    },
+    {
+      "name": "cb11_conllu-tests",
+      "title": "cb11_conllu-tests",
+      "file": "cb11_conllu-tests.md"
+    },
+    {
+      "name": "cb11_graph",
+      "title": "cb11_graph",
+      "file": "cb11_graph.md"
+    },
+    {
+      "name": "cb11_graph-tests",
+      "title": "cb11_graph-tests",
+      "file": "cb11_graph-tests.md"
+    },
+    {
+      "name": "cb11_net_kg2",
+      "title": "cb11_net_kg2",
+      "file": "cb11_net_kg2.md"
+    },
+    {
+      "name": "cb11_net_sv",
+      "title": "cb11_net_sv",
+      "file": "cb11_net_sv.md"
+    },
+    {
+      "name": "cb11_ports",
+      "title": "cb11_ports",
+      "file": "cb11_ports.md"
+    },
+    {
+      "name": "cb11_runtime",
+      "title": "cb11_runtime",
+      "file": "cb11_runtime.md"
+    },
+    {
+      "name": "cb11_weights",
+      "title": "cb11_weights",
+      "file": "cb11_weights.md"
+    },
+    {
+      "name": "cb11_weights-tests",
+      "title": "cb11_weights-tests",
+      "file": "cb11_weights-tests.md"
+    },
+    {
       "name": "cmake-tests",
       "title": "cmake-tests",
       "file": "cmake-tests.md"
@@ -207,9 +282,29 @@
       "file": "gui.md"
     },
     {
+      "name": "gui-python",
+      "title": "gui-python",
+      "file": "gui-python.md"
+    },
+    {
+      "name": "gui-python-tests",
+      "title": "gui-python-tests",
+      "file": "gui-python-tests.md"
+    },
+    {
       "name": "gui-tests",
       "title": "gui-tests",
       "file": "gui-tests.md"
+    },
+    {
+      "name": "gui_c",
+      "title": "gui_c",
+      "file": "gui_c.md"
+    },
+    {
+      "name": "gui_c-tests",
+      "title": "gui_c-tests",
+      "file": "gui_c-tests.md"
     },
     {
       "name": "hooks",
@@ -220,6 +315,21 @@
       "name": "hooks-tests",
       "title": "hooks-tests",
       "file": "hooks-tests.md"
+    },
+    {
+      "name": "hud3d-holo-chat",
+      "title": "hud3d/holo-chat",
+      "file": "hud3d-holo-chat.md"
+    },
+    {
+      "name": "hud3d-holo-primitives",
+      "title": "hud3d/holo-primitives",
+      "file": "hud3d-holo-primitives.md"
+    },
+    {
+      "name": "hud3d-sbs-stereo-stage",
+      "title": "hud3d/sbs-stereo-stage",
+      "file": "hud3d-sbs-stereo-stage.md"
     },
     {
       "name": "io",
@@ -280,6 +390,11 @@
       "name": "orchestrator-gui",
       "title": "orchestrator/gui",
       "file": "orchestrator-gui.md"
+    },
+    {
+      "name": "orchestrator-gui3d",
+      "title": "orchestrator/gui3d",
+      "file": "orchestrator-gui3d.md"
     },
     {
       "name": "orchestrator-tests",

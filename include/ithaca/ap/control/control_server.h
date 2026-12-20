@@ -204,12 +204,20 @@ struct ContactRemoveCmd {
     std::string user_id;
     std::string peer_user_id;
 };
+// Synchronizace skupinovych hran na relayi. Vysledek: Ok · NotAllowed · Invalid · Throttled · Unavailable.
+struct GroupEdgesSyncCmd {
+    std::string              realm;
+    std::string              user_id;
+    std::string              group_id;
+    std::vector<std::string> member_user_ids;
+    bool                     remove = false;
+};
 
 using CommandBody = std::variant<LookupDevice, StoreDeviceList, SessionReady, StartRegistration, VerifyRegistrationCode,
                                  CreateAccount, CancelRegistration, StartDeviceAdd, VerifyDeviceAddCode, ApproveDeviceAdd,
                                  RejectDeviceAdd, OpenSession, RefreshPresence, CloseTransport,
                                  InviteCreateCmd, InviteCancelCmd, InviteFetchCmd, InviteAcceptCmd, InviteDoneCmd,
-                                 InviteRejectCmd, InviteStatusCmd, ContactRemoveCmd>;
+                                 InviteRejectCmd, InviteStatusCmd, ContactRemoveCmd, GroupEdgesSyncCmd>;
 
 struct ServerCommand {
     uint64_t    id = 0;                  // cislo prikazu na tomto spojeni (od 1)
@@ -237,6 +245,14 @@ struct ServerAccount {
     std::vector<uint8_t>  signed_device_list;
 };
 
+// Politika a schopnosti realmu vracene v lookup_device (nebo vychozi z ControlServer::Config).
+struct RealmPolicy {
+    bool                     allow_phone_user_key = false;
+    uint32_t                 max_devices = identity::kDeviceListMaxDevices;
+    std::vector<std::string> cross_account_applications;
+    bool operator==(const RealmPolicy&) const = default;
+};
+
 // Vysledek prikazu. Ktera pole plati, urcuje prikaz (viz komentare prikazu); ostatni se nectou.
 struct CommandResult {
     CommandStatus status = CommandStatus::Ok;
@@ -249,6 +265,7 @@ struct CommandResult {
     uint64_t      expires_at = 0;
     std::optional<ServerAccount> account;
     std::optional<Pending>       pending;
+    std::optional<RealmPolicy>   realm_policy;
     crypto::P256PublicKey user_public_key{};
     bool          account_reset = false;
     SessionToken  session_token{};
@@ -275,6 +292,10 @@ public:
         bool                  record_messages = false;  // zaznam otevrenych zprav (testy)
         // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?
         bool                  allow_phone_user_key = false;
+        // Maximalni pocet zarizeni v seznamu uctu (vychozi 64; lze prepsat v lookup_device.realm_policy).
+        uint32_t              max_devices = identity::kDeviceListMaxDevices;
+        // Aplikace povolene pro meziuctove `connect` na zarizeni mimo vlastni seznam.
+        std::vector<std::string> cross_account_applications;
         // Volitelne vyhledani uctu podle user_id pri atomicke migraci zarizeni A -> B v completeLookup,
         // kdyz relay nenasel nove device_id, ale `hello` nese podepsany `device_list` (verze N+1).
         std::function<std::optional<ServerAccount>(std::string_view realm, std::string_view user_id)>
@@ -430,6 +451,9 @@ private:
     DeviceInfo                   device_info_;
     crypto::P256PublicKey        user_public_key_{};
     std::optional<HeldList>      held_;                 // seznam uctu, jak ho toto spojeni videlo naposled
+    bool                         allow_phone_user_key_ = false;
+    uint32_t                     max_devices_ = identity::kDeviceListMaxDevices;
+    std::vector<std::string>     cross_account_applications_;
     OperationState               registration_;
     OperationState               pairing_;
     std::map<Id16, KnownPairing> known_pairings_;       // zadosti dorucene tomuto pocitaci (device_add_pending)

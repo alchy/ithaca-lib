@@ -11,7 +11,7 @@ flowchart LR
         n_tests_ap_control_test_client_cpp["<b>test_client.cpp</b><br/>Scenario<br/>registered()<br/>logged()<br/>audited()<br/>RawRelay<br/>RawRelay()<br/>flush()<br/>send()<br/>… +3"]:::c10
         n_tests_ap_control_test_device_session_cpp["<b>test_device_session.cpp</b><br/>LegPipe<br/>message()<br/>deliver()<br/>legCloseReason()<br/>Side<br/>last()<br/>names()<br/>logged()<br/>… +13"]:::c10
         n_tests_ap_control_test_flows_cpp["<b>test_flows.cpp</b><br/>Scenario<br/>startRegistration()<br/>openRegistered()<br/>startDeviceAdd()<br/>registration()"]:::c10
-        n_tests_ap_control_test_messages_cpp["<b>test_messages.cpp</b><br/>requestOfResult()"]:::c10
+        n_tests_ap_control_test_messages_cpp["<b>test_messages.cpp</b><br/>requestOfResult()<br/>max_box()<br/>oversized_box()"]:::c10
         n_tests_ap_control_test_server_cpp["<b>test_server.cpp</b><br/>RawDevice<br/>flush()<br/>sendRaw()<br/>send()<br/>received()<br/>expectError()<br/>expectResult()<br/>command()<br/>… +8"]:::c10
     end
     subgraph n_sg_ap_control["ap_control"]
@@ -30,9 +30,9 @@ flowchart LR
         n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c36
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c36
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c36
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c51
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c51
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
     end
     n_tests_ap_control_control_test_relay_h --> n_include_ithaca_ap_control_control_client_h
     n_tests_ap_control_control_test_relay_h --> n_include_ithaca_ap_control_control_server_h
@@ -57,6 +57,7 @@ flowchart LR
     n_tests_ap_control_test_messages_cpp --> n_include_ithaca_ap_control_messages_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_control_control_server_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_relay_channel_h
+    n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_signatures_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -137,6 +138,29 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -147,5 +171,5 @@ flowchart LR
 | `tests/ap/control/test_client.cpp` | Test ControlClient: stavy operaci, navazani na pending po vypadku, odmitnuti vadnych zadosti a zprav, keepalive a konce spojeni. | crypto, ap_secure | – | `Scenario`, `registered()`, `logged()`, `audited()`, `RawRelay`, `RawRelay()`, `flush()`, `send()`, `received()`, `answerHello()`, `closed()` |
 | `tests/ap/control/test_device_session.cpp` | Test relace mezi zarizenimi (DeviceSession): dve relace proti sobe v pameti pres hloupou rouru, prenos 1 MiB, radne zavreni a utnuti, zaporne pripady a zalozeni z ControlClient. | crypto, ap_secure, ap_identity, ap_control | – | `LegPipe`, `message()`, `deliver()`, `legCloseReason()`, `Side`, `last()`, `names()`, `logged()`, `collect()`, `World`, `setDevice()`, `setKeys()`, `entry()`, `nextList()`, `config()`, `create()`, `open()`, `pump()`, `pattern()`, `data()`, `pipe()` |
 | `tests/ap/control/test_flows.cpp` | Test toku ridiciho spojeni: ControlClient proti ControlServer v pameti; bajty zprav a posloupnost logu se porovnavaji s control-flows.json. | ap_secure | – | `Scenario`, `startRegistration()`, `openRegistered()`, `startDeviceAdd()`, `registration()` |
-| `tests/ap/control/test_messages.cpp` | Test kodeku ridicich zprav: kazdy priklad z messages.json se dekoduje a zakoduje zpet na stejne bajty; vadne priklady a meze se odmitnou. | ap_control | – | `requestOfResult()` |
+| `tests/ap/control/test_messages.cpp` | Test kodeku ridicich zprav: kazdy priklad z messages.json se dekoduje a zakoduje zpet na stejne bajty; vadne priklady a meze se odmitnou. | ap_control | – | `requestOfResult()`, `max_box()`, `oversized_box()` |
 | `tests/ap/control/test_server.cpp` | Test ControlServer proti rucnimu zarizeni: ktera zprava je kdy dovolena, kroky brany, kontrola vysledku prikazu, casovace, fronta a vadne zpravy. | ap_control, ap_secure | – | `RawDevice`, `flush()`, `sendRaw()`, `send()`, `received()`, `expectError()`, `expectResult()`, `command()`, `helloMessage()`, `helloUnregistered()`, `helloRegistered()`, `logged()`, `pendingFor()`, `registerMessage()`, `device()`, `key()` |

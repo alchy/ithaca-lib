@@ -51,7 +51,7 @@ const char* clientEventName(const ClientEvent& event) noexcept {
         "connect_accepted", "incoming_session_received", "connection_closed",
         "invite_created", "invite_cancel_completed", "invite_fetched", "invite_accepted", "invite_completed",
         "invite_rejected", "invite_status_received", "invite_request_received", "invite_result_received",
-        "invite_cancelled_received", "contact_removed",
+        "invite_cancelled_received", "contact_removed", "group_edges_synced",
     };
     return kNames[event.index()];
 }
@@ -101,6 +101,10 @@ Result<std::unique_ptr<ControlClient>> ControlClient::create(const Config& confi
 }
 
 const DeviceId& ControlClient::deviceId() const noexcept { return channel_->deviceId(); }
+
+secure::HandshakeFailure ControlClient::handshakeFailure() const noexcept {
+    return channel_ != nullptr ? channel_->failure() : secure::HandshakeFailure::None;
+}
 
 // ---- Pomocne ---------------------------------------------------------------------------------------
 
@@ -452,6 +456,9 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
         case MessageType::ContactRemove:
             emit(ContactRemoved{std::string(request.id.begin(), request.id.end())});
             break;
+        case MessageType::GroupEdgesSync:
+            emit(GroupEdgesSynced{std::string(request.id.begin(), request.id.end()), request.remove});
+            break;
         default:
             break;   // ping
     }
@@ -526,6 +533,7 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
         case MessageType::InviteReject:
         case MessageType::InviteStatus:
         case MessageType::ContactRemove:
+        case MessageType::GroupEdgesSync:
             break;
         default:
             return;   // ping
@@ -1233,6 +1241,28 @@ Status ControlClient::removeContact(std::string_view peer_user_id, uint64_t now_
     std::vector<uint8_t> id(peer_user_id.begin(), peer_user_id.end());
     const Result<uint32_t> sent = sendRequest(std::move(message), std::move(id), now_ms);
     return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::syncGroupEdges(std::string_view group_id, const std::vector<std::string>& member_user_ids,
+                                     bool remove, uint64_t now_ms) {
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    if (!validGroupId(group_id)) return wrongState("group_id is outside the schema");
+    if (member_user_ids.size() > kGroupMembersMax || (!remove && member_user_ids.empty())) {
+        return wrongState("member_user_ids count is outside the schema");
+    }
+    for (const std::string& uid : member_user_ids) {
+        if (!validUserId(uid)) return wrongState("member_user_ids contains an invalid user_id");
+    }
+    GroupEdgesSync message;
+    message.group_id = std::string(group_id);
+    message.member_user_ids = member_user_ids;
+    message.remove = remove;
+    std::vector<uint8_t> id(group_id.begin(), group_id.end());
+    const Result<uint32_t> sent = sendRequest(std::move(message), std::move(id), now_ms);
+    if (!sent.ok()) return sent.error();
+    requests_[sent.value()].remove = remove;
+    return okStatus();
 }
 
 }  // namespace ithaca::ap::control

@@ -1,6 +1,6 @@
 // @component ap_transport
 // @purpose   LinkRunner: vlakno jednoho spojeni - otevira linku, preleva bajty mezi ni a automatem bez I/O, vola casovace, opakuje pokusy s rostouci prodlevou.
-// @depends   core
+// @depends   core, crypto
 // @thread    any
 //
 // Jedine misto pod L6, kde protokol ap vytvari vlakno (docs/ap/design.md, A1 bod 3: sit a
@@ -88,6 +88,7 @@ public:
     bool     shouldProbePrimary(uint64_t now_ms) const noexcept;
     uint64_t nextPrimaryProbeMs() const noexcept;
     void     beginPrimaryProbe() noexcept;
+    void     startOnSecondary(uint64_t now_ms) noexcept;
 
 private:
     RelayEndpoint                primary_;
@@ -144,7 +145,7 @@ public:
     LinkRunner(LinkOpener opener, LinkHandler& handler, ReconnectPolicy policy);
     // Varianta s Active-Passive sekundarnim relayem (vlastni otvirak a politika failoveru).
     LinkRunner(LinkOpener primary_opener, LinkOpener secondary_opener, LinkHandler& handler, ReconnectPolicy policy,
-               RelayFailoverPolicy failover = {});
+               RelayFailoverPolicy failover = {}, bool start_on_secondary = false);
     // Pozada o konec a pocka na vlakno.
     ~LinkRunner();
     LinkRunner(const LinkRunner&) = delete;

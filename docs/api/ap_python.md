@@ -1,353 +1,484 @@
-# Balíček Pythonu `ithaca.ap` (komponenta `ap-python`)
+# Balíček Pythonu `ithaca.ap` – vývojářská příručka a reference (`ap-python`)
 
-Složka `python/ithaca/ap/`. Tenká vrstva nad sdílenou knihovnou `ap` ([`ap_c`](ap_c.md)):
-**žádná logika protokolu v Pythonu**, každá metoda je jedno volání funkce z `ap_c.h`.
+Složka `python/ithaca/ap/`. Balíček `ithaca.ap` zpřístupňuje celé kompilované jádro protokolu **ap**
+ze sdílené knihovny `ap` ([`ap_c`](ap_c.md)) v čistém Pythonu:
 
-## Účel
+- **`ithaca.ap`** (`ap.Device`, `ap.Session`, `ap.HardwareKeys`, `ap.p256_der_to_raw64`,
+  `ap.last_error_info`) – **vysokoúrovňová fasáda pro aplikace**. Spravuje profil na disku,
+  šifrované řídicí spojení s bránou (relay), registraci, párování zařízení, pozvánky kontaktů
+  i koncově šifrované relace (včetně přímé cesty P2P).
+- **`ithaca.ap.server`** – **bezstavové jádro protokolu pro stavbu vlastního relay serveru**
+  (`ControlServer`, `create_relay_core`, `result`). Veškerou kryptografii, ověřování podpisů,
+  stavový automat spojení a auditní log řeší C++ knihovna; Python server obsluhuje pouze sítě a své
+  úložiště (např. PostgreSQL / Redis / SQLite).
+- **`ithaca.ap.core`** – nízkoúrovňové automaty bez sítě a hodin (`ControlClient`, `DeviceSession`),
+  síťové třídy bez profilu na disku (`compat`, `Connection`, `SessionConnection`), otisky klíčů a
+  kodér katalogu událostí.
 
-- **`ap.core`** – klíče zařízení, otisky, párovací kód, čtení seznamu zařízení, kodér logu,
-  automat zařízení `ControlClient` a relace mezi zařízeními `DeviceSession` (bez sítě a hodin);
-  **nad skutečnou sítí** `compat()`, `Connection` a `SessionConnection` – knihovna sama otevře
-  `wss://` na relay, žádná cizí knihovna WebSocketu není potřeba.
-- **`ap.server`** – jádro protokolu pro `ap-relay`: `ControlServer` (jedno řídicí spojení),
-  tovární `create_relay_core`, pomocná `result()`.
-- Výjimky `ap.ApError` a podtřídy.
+V Pythonu není duplikovaná žádná protokolová ani kryptografická logika – každé volání jde přes
+`cffi` (režim ABI) přímo do přeložené knihovny `libap.so` / `libap.dylib` / `ap.dll`.
 
-## Závislosti a instalace
+---
 
-- Python 3.9+, balíček **`cffi`**: `python3 -m pip install -r python/ithaca/ap/requirements.txt`.
-- Sdílená knihovna `ap` (cíl `ithaca::ap_shared`, volba `ITHACA_LIB_WITH_AP=ON`).
+## 1. Instalace a nalezení sdílené knihovny
 
-**Proč cffi v režimu ABI** (`ffi.cdef` + `ffi.dlopen`): deklarace se čtou **přímo z `ap_c.h`**
-(část mezi značkami `AP-CDEF-BEGIN` a `AP-CDEF-END`), takže hlavička je jediný zdroj
-signatur; při instalaci není potřeba překladač ani hlavičky Pythonu a jedna sdílená knihovna
-slouží všem verzím Pythonu na dané platformě. Režim API by byl rychlejší na volání, ale pro
-relay (jednotky volání na zprávu) to nehraje roli.
-
-**Kde se hledá sdílená knihovna** (první nalezená):
-
-1. cesta daná `ap.use_library(cesta)` – aplikace, jejíž vlastní sdílená knihovna obsahuje i
-   `ap_*`, ji zavolá dřív, než se knihovna poprvé načte (po načtení jiné knihovny vyhodí
-   `ap.LibraryNotFoundError`, stejná cesta znovu nevadí); nezávisí tak na pořadí importů ani na
-   proměnných prostředí,
-2. proměnná prostředí `AP_LIBRARY` – celá cesta k souboru,
-3. složka balíčku (`python/ithaca/ap/`) – tam ji dá budoucí wheel,
-4. `build*/ap/` v kořeni repozitáře knihovny (výstup `ithaca-lib-run build`).
-
-Hlavička: proměnná `AP_HEADER`, složka balíčku, jinak `include/ithaca/ap/ap_c.h`
-v repozitáři. Když se knihovna nebo hlavička nenajde, nesouhlasí hlavní číslo verze rozhraní nebo
-chybí `cffi`, import skončí výjimkou `ap.LibraryNotFoundError` s popisem, co udělat.
-
-Spuštění ze zdrojového stromu:
+Potřebujete **Python 3.9+**, balíček **`cffi`** a přeloženou sdílenou knihovnu `ap`
+(CMake volba `-DITHACA_LIB_WITH_AP=ON`):
 
 ```sh
-PYTHONPATH=python AP_LIBRARY=build-linux/ap/libap.so python3 -c "import ithaca.ap.core as c; print(c.API_VERSION)"
+python3 -m pip install -r python/ithaca/ap/requirements.txt
+cmake -S . -B build -DITHACA_LIB_WITH_AP=ON
+cmake --build build --target ithaca_ap_shared
 ```
 
-## Hodnoty
+Balíček hledá sdílenou knihovnu (`libap.dylib` na macOS, `libap.so` na Linuxu, `ap.dll` na Windows)
+v tomto pořadí:
 
-- Složené hodnoty jsou slovníky `Record` (pole i jako atributy: `command.pairing_id`); bajty
-  jsou `bytes` (převod z hex dělá balíček podle jména pole).
-- Chyba jádra = výjimka `ApError` s poli `code`, `name` (`"InvalidArgument"`), `message`;
-  podtřídy `InvalidArgumentError`, `FormatError`, `VerificationFailedError`, `InternalError`.
-- Automatům se čas předává (`now_ms`); nemají hodiny, síť ani vlákna. Výjimka jsou `compat`,
-  `Connection` a `SessionConnection` (viz [Nad sítí](#nad-sítí)).
-- **Čas záznamu logu** (`entry.timestamp_us` z `take_log()`) je čas předaný voláním, při kterém
-  záznam vznikl (`now_ms × 1000`), ne systémové hodiny; volání bez času nese poslední čas, který
-  objekt dostal.
-- Id v událostech jsou `bytes` (`pairing_id`, `session_id`, `peer_device_id`, …). U
-  `hello_completed` je id rozpracované operace v poli **`pending_id`** (`bytes`, `b""` = žádná);
-  starší `pending.id` zůstává hex text.
+1. **Explicitní volba v kódu:** `ap.use_library("/cesta/k/libap.so")` zavolaná **před** prvním
+   použitím tříd balíčku (samotný `from ithaca import ap` knihovnu ještě nenačítá).
+2. **Proměnná prostředí `AP_LIBRARY`** (a volitelně `AP_HEADER` s cestou k `ap_c.h`).
+3. **Složka balíčku** `python/ithaca/ap/` (pro přibalený wheel).
+4. **Složka sestavení** `build*/ap/` v kořeni `ithaca-lib`.
 
-## `ap.Device` – fasáda pro aplikace
+Ověření z příkazové řádky:
 
-`ap.Device` je totéž co C++ [`device::Device`](ap_device.md): zařízení s profilem na disku.
-Aplikace nepotřebuje nic dalšího z balíčku; `ap.core` a `ap.server` jsou pro relay, testy
-a nástroje.
+```sh
+PYTHONPATH=python python3 -c "from ithaca import ap; import ithaca.ap.core as c; print(c.API_VERSION)"
+```
+
+---
+
+## 2. Rychlý start za 5 minut (`with ap.Device(...)`)
+
+Pro 95 % klientských i serverových aplikací potřebujete jedinou třídu: **`ap.Device`**.
+Objekt `ap.Device` i `ap.Session` podporují `with` blok (`__enter__` / `__exit__`), který po
+skončení automaticky řádně uzavře spojení a odemkne profil na disku.
 
 ```python
 from ithaca import ap
 
-device = ap.Device(profile="C:/profily/a")          # profil se založí nebo načte a zamkne
-device.set_setting("relay", "relay.example.org")
-device.connect()                                         # compat, připnutí klíče služby, řídicí spojení
-device.wait_connected(20000)
-device.register_account("tomas@firma.cz")
-while device.status().registration != "registered":
-    for event in device.wait_events(1000):
-        if event.event == "registration_email_confirmed":
-            device.complete_registration(input("Kód z telefonu: "))
+# 1. Otevře (nebo vytvoří) profil zařízení na disku a zamkne jej pro tento proces.
+with ap.Device(profile="/tmp/moje-zarizeni") as dev:
+    # 2. Nastaví jméno zařízení a adresu relay brány (před connect()).
+    dev.set_setting("name", "Pracovni-notebook")
+    dev.set_setting("relay", "relay.example.org")
 
-session = device.connect_to(peer_id, "aptest")      # relace s jiným zařízením účtu
-session.wait_open(30000)                                 # protějšek ověřen
-session.send(b"...")
-data, info = session.receive(1000)                       # info.closed, info.clean, info.reason
+    # 3. Ověří kompatibilitu brány, připne její veřejný klíč a naváže řídicí spojení.
+    dev.connect()
+    dev.wait_connected(timeout_ms=20_000)
+
+    stav = dev.status()
+    print("ID zařízení:", stav.device_id.hex())
+    print("Stav brány:", dev.gateway_state)       # "connected_primary"
+    print("Registrace:", stav.registration)       # "unregistered" nebo "registered"
 ```
 
-| Třída | Metody |
-|---|---|
-| `Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None)` (poslední: aplikace, které zařízení s rolí `client` přijme, např. `["chat"]` v apchat) | `status`, `set_setting`, `connect`, `wait_connected`, `disconnect`, `reconnect_now`, `wait_events` (+ `wait_events_async`), `register_account`, `complete_registration`, `cancel_registration`, `request_device_add`, `confirm_device_add`, `confirm_pairing_code`, `discard_device_add`, `pending_requests`, `approve_device_add`, `reject_device_add`, `devices`, `rename`, `revoke`, `reset_account`, `forget_service_key`, `connect_to` (+ `connect_to_async`), `accept_incoming`, `reject_incoming`, `pending_incoming`, `sessions`, `free` |
-| `Session` | `wait_open`, `send`, `receive` → `(data, info)`, `state`, `close`, `free` (+ `wait_open_async`, `send_async`, `receive_async`) |
+Co vrací `dev.status()` a jaké datové typy čekat:
 
+- Každý strukturovaný výsledek i událost je `Record` (podtřída `dict`), takže k polím můžete
+  přistupovat jak přes klíč (`stav["device_id"]`), tak přes tečku (`stav.device_id`).
+- Všechna binární pole (`device_id`, `pairing_id`, `session_id`, `service_key`, `safety_code`,
+  `pairing_code`, `handle`, `box`, …) balíček **automaticky převádí na `bytes`** (a při odesílání
+  zase z `bytes` na hex).
+- Kódy určené k porovnání člověkem mají vedle bajtů vždy i čitelnou skupinovou podobu
+  `<jméno>_display` (např. `safety_code_display`, `pairing_code_display`).
 
-Příkaz na jiném zařízení (`Device.exec`, `AccessService`) dává balíček `apssh_app` aplikace apssh
-(nadřazený repozitář, `apssh/python/apssh_app`), který tento balíček rozšiřuje.
+---
 
-Události a pole stavu jsou v tabulkách stránky [`ap_device`](ap_device.md) (jména jsou
-stejná; id a kódy jsou `bytes`, text ke čtení pod `<jméno>_display`). Chyby jsou výjimky
-`ApError` (`.name`: `Busy` = profil drží jiný proces, `VerificationFailed` = relay ukazuje jiný
-klíč služby, …). `from ithaca import ap` samo sdílenou knihovnu nenačítá – načte ji až první použití
-`ap.Device`.
+## 3. Zero-TOFU připnutí klíče brány, `GatewayState` a Active-Passive failover
 
-## `ap.core`
-
-| Jméno | Význam |
-|---|---|
-| `DeviceKeys.generate()`, `.from_serialized(bytes)`, `.describe()`, `.serialize_for_tests()` | softwarové klíče zařízení |
-| `generate_service_key()`, `service_public_key(private_key)` | klíč služby relay |
-| `fingerprint(role, key)`, `fingerprint_text(value, form)`, `pairing_code(signing_key, user_public_key)` | otisky a párovací kód |
-| `describe_device_list(signed_device_list)` | obsah seznamu **bez ověření podpisu** |
-| `encode_event(event, fields)`, `relay_line(...)`, `email_hint(email)`, `event_catalog()` | log podle katalogu |
-| `ControlClient(config, keys, now_ms)` | automat zařízení: `receive`, `take_output`, `tick`, `next_wake_ms`, `transport_closed`, `close`, `take_events`, `take_log`, `take_wire_messages`, `state`, operace `start_registration`, `confirm_registration`, `cancel_registration`, `start_device_add`, `confirm_device_add`, `confirm_pairing_code`, `discard_device_add(now_ms=None)`, `approve_device_add`, `reject_device_add`, `connect`, `send_hello`, `open_session(event, now_ms)`, `accept_peer_device_list(signed_device_list, now_ms)` |
-| `DeviceSession(config, keys, now_ms)` | relace mezi zařízeními nad datovou nohou: `take_output`, `receive`, `tick`, `next_wake_ms`, `transport_closed`, `send`, `take_received`, `close`, `take_events`, `take_log`, `state`; obvykle vzniká z `ControlClient.open_session` |
-
-Události automatu zařízení (`ControlClient.take_events()`, `Connection.wait_events()`):
-
-| `event` | Pole |
-|---|---|
-| `hello_completed` | `device_state`, `user_id`, `protocol_version`, `pending`, `pending_id`, `registration_lost` |
-| `operation_failed` | `operation`, `error_code`, `retry_after`, `id` |
-| `registration_created` | `registration_id`, `registration_code`, `expires_at` |
-| `registration_email_confirmed` | `registration_id`, `expires_at` |
-| `registration_expired`, `registration_cancelled` | `registration_id` |
-| `registration_completed` | `registration_id`, `user_id`, `user_public_key`, `signed_device_list`, `wrapped_user_key` – **uložit** |
-| `device_add_created` | `pairing_id`, `expires_at` |
-| `device_add_code_ready` | `pairing_id`, `user_public_key`, `pairing_code` |
-| `device_add_completed` | `pairing_id`, `user_id`, `user_public_key`, `signed_device_list`, `wrapped_user_key` – **uložit** |
-| `device_add_ended` | `pairing_id`, `end`, `discard_reason` |
-| `device_add_requested` | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `requested_at`, `expires_at`, `pairing_code`, `replaces_device_id` |
-| `device_add_decided` | `pairing_id`, `approved` |
-| `device_add_resolved_elsewhere` | `pairing_id`, `outcome`, `resolved_by_device_id` |
-| `device_list_changed` | `signed_device_list`, `version` – **uložit** |
-| `devices_status_received` | `devices`: seznam `{device_id, online, device_info, recent_addresses: [{address, seen_at}]}` – stav zařízení účtu, jak ho tvrdí relay (**neověřeno**; ověřený je jen seznam zařízení) |
-| `connect_accepted` | `target_device_id`, `session_id`, `session_token`, `leg_node` |
-| `incoming_session_received` | `session_id`, `from_device_id`, `application`, `session_token`, `leg_node` |
-| `connection_closed` | `reason` |
-
-Volání, která čas dřív nebrala – `ControlClient.transport_closed` / `close`,
-`DeviceSession.transport_closed` / `close` a v `ap.server` `transport_closed`, `notify`,
-`offer_notification`, `close` – mají **nepovinný parametr `now_ms`**: s ním nesou záznamy logu
-čas tohoto volání, bez něj čas posledního volání, které čas předalo. `DeviceSession.take_output`
-má nepovinné `max_bytes` (viz [Od `connect` k datům](#od-connect-k-datům)). `ControlClient` a
-`Connection` mají `revoke_device(device_id, …)` a `rename_device(device_id, name, …)`.
-
-### Nad sítí
-
-| Jméno | Význam |
-|---|---|
-| `compat(relay, client_version, transport=None)` | `GET https://<relay>/ap/v1/compat` → `compatible`, `relay_version`, `minimum_client_version`, `service_key` (`bytes`) |
-| `Connection(config, keys)` | řídicí spojení: `wait_events(timeout_ms)`, `wait_events_async(timeout_ms)`, `state()`, `take_log()`, `reconnect_now()`, `close()`, operace jako `ControlClient` bez času (`start_registration`, `confirm_registration`, `cancel_registration`, `start_device_add`, `confirm_device_add`, `confirm_pairing_code`, `discard_device_add`, `approve_device_add`, `reject_device_add`, `connect`, `send_hello`, `accept_peer_device_list`), `open_session(event)` |
-| `SessionConnection` (z `Connection.open_session`) | relace nad datovou nohou: `wait(timeout_ms)` → `(události, data)`, `wait_async`, `send(data)`, `send_async`, `state()`, `take_log()`, `close()` |
+Ve produkčním nasazení nechcete spoléhat na důvěru při prvním použití (TOFU), ale chcete mít veřejný
+X25519 klíč brány (32 B) připnutý předem, případně mít záložní (sekundární) bránu pro automatické
+přepnutí při výpadku.
 
 ```python
-import ithaca.ap.core as core
+from ithaca import ap
 
-compat = core.compat("relay.example.org", "0.1.0")
-keys = core.DeviceKeys.generate()
-config = {"relay": "relay.example.org", "service_key": compat.service_key, "realm": "test",
-          "device_info": {...}}                      # jako ControlClient; volitelně "account"
-with core.Connection(config, keys) as connection:   # hned se vrátí; spojuje vlákno knihovny
+PRIMARY_KEY = bytes.fromhex("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+SECONDARY_KEY = bytes.fromhex("fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210")
+
+with ap.Device(
+    profile="/var/lib/moje-app/profil",
+    primary_service_key_pin=PRIMARY_KEY,
+    require_service_key_pin=True,   # zakáže jakýkoliv TOFU fallback bez pinu
+    secondary_relay={
+        "relay": "backup-relay.example.org:443",
+        "service_key": SECONDARY_KEY,
+    },
+    invisible=True,                 # potlačí automatické route_share měření už před connect()
+) as dev:
+    dev.set_setting("relay", "primary-relay.example.org:443")
+    try:
+        dev.connect()
+        dev.wait_connected(20_000)
+        print("Připojeno přes:", dev.gateway_state)  # "connected_primary" nebo "connected_secondary"
+    except ap.VerificationFailedError:
+        # Neshoda připnutého klíče služby (možný MITM útok na bránu)!
+        assert dev.gateway_state == "pin_mismatch_mitm"
+        print("POZOR: Brána vrátila neočekávaný service_key!", ap.last_error_info())
+```
+
+### 6 stavů `dev.gateway_state`
+
+| Hodnota `gateway_state` | Význam |
+|---|---|
+| `"unconfigured"` | Spojení nebylo spuštěno a v nastavení zatím není vyplněna adresa `relay`. |
+| `"connecting"` | Probíhá úvodní dotaz `compat` nebo navazování prvního řídicího spojení. |
+| `"connected_primary"` | Řídicí spojení i `hello` jsou aktivní na primární bráně. |
+| `"connected_secondary"` | Primární brána je nedostupná; zařízení běží přes ověřenou sekundární bránu (včetně cold-start failoveru při nedostupném primárním `compat`). |
+| `"offline_retrying"` | Spojení vypadlo ze síťových důvodů; vlákno na pozadí zkouší obnovu s exponenciálním odstupem (1, 2, 4 … 30 s). |
+| `"pin_mismatch_mitm"` | **Trvalý (sticky) bezpečnostní stav:** klíč služby v `compat` nebo v Noise NK handshaku nesouhlasil s připnutým klíčem. Automatické opakování spojení se **okamžitě zastaví**, dokud aplikace explicitně nezasáhne (`set_primary_pin`, `set_secondary_relay`, `forget_service_key` nebo `disconnect`). |
+
+Pravidla pro sekundární relay a invisible režim za běhu:
+
+- Primární a sekundární relay **nesmějí** mít stejný kanonický endpoint (`host:port`, bez ohledu na
+  velikost písmen) ani stejný `service_key` – jinak `InvalidArgumentError`.
+- Sekundární relay lze změnit nebo zrušit (když spojení neběží) voláním
+  `dev.set_secondary_relay("backup.example.org", SECONDARY_KEY)` nebo
+  `dev.set_secondary_relay(None)`.
+- Režim `dev.invisible` / `dev.set_invisible(True)` lze přepnout i před `connect()`; při zapnutí
+  zařízení automaticky nerozesílá topologická měření `route_share`.
+
+---
+
+## 4. Registrace účtu a spárování dalšího zařízení
+
+### 4.1 Registrace prvního zařízení (R1)
+
+```python
+dev.register_account("jana@example.org")
+
+while dev.status().registration != "registered":
+    for event in dev.wait_events(timeout_ms=1000):
+        if event.event == "registration_started":
+            print("Ověřte e-mail. Kontrolní kód stránky:", event.registration_code)
+        elif event.event == "registration_email_confirmed":
+            kod = input("Zadejte 6místný TOTP kód z autentikátoru: ").strip()
+            dev.complete_registration(kod)
+        elif event.event == "operation_failed":
+            print(f"Chyba operace {event.operation}: {event.error}")
+        elif event.event == "registration_completed":
+            print("Účet založen:", event.user_id)
+            print("Kód bezpečnosti účtu:\n" + event.safety_code_display)
+```
+
+### 4.2 Přidání druhého zařízení a porovnání párovacího kódu (R2)
+
+Na **novém zařízení**:
+
+```python
+novy.request_device_add("jana@example.org")
+
+for event in novy.wait_events(timeout_ms=5000):
+    if event.event == "device_add_started":
+        novy.confirm_device_add(input("6místný TOTP kód účtu: ").strip())
+    elif event.event == "pairing_code_ready":
+        print("Porovnejte párovací kód se stávajícím počítačem:\n" + event.pairing_code_display)
+        if input("Souhlasí kód na obou obrazovkách? [a/n]: ").lower() == "a":
+            novy.confirm_pairing_code()   # bez tohoto potvrzení zařízení seznam ani klíč nepřijme!
+        else:
+            novy.discard_device_add()
+```
+
+Na **schvalujícím počítači** (který už v účtu je):
+
+```python
+for req in pocitac.pending_requests():
+    print(f"Žádost o přidání: {req.device_name} ({req.device_class}) z {req.client_address}")
+    print("Párovací kód:\n" + req.pairing_code_display)
+    pocitac.approve_device_add(req.pairing_id)   # nebo pocitac.reject_device_add(req.pairing_id)
+```
+
+### 4.3 Seznam zařízení, přejmenování a okamžité odvolání (`revoke`)
+
+- `dev.devices()` vrátí seznam zařízení z podepsaného seznamu účtu (kryptograficky ověřeno)
+  doplněný o stav `online` z brány (informativní, nedůvěryhodný údaj).
+- `dev.rename(peer_device_id, "Novy-nazev")` vydá novou verzi seznamu s novým jménem.
+- `dev.revoke(peer_device_id)` vydá novou verzi seznamu bez daného zařízení a **okamžitě uzavře
+  všechny aktivní relace `Session` (včetně přímých P2P UDP/KCP spojení)** s odvolaným zařízením.
+
+---
+
+## 5. Koncově šifrované relace (`Session`) – vlastní zařízení i kontakty
+
+Každá relace je obousměrný koncově šifrovaný proud bajtů (Noise NN + oboustranný podpis P-256
+svázaný s oběma `device_id` i jménem `application` v prologu). Relay brána nikdy nevidí otevřená
+data. Jméno `application` volí vaše aplikace (`[a-z][a-z0-9]{0,31}`, např. `"notes"`, `"chat"`,
+`"shell"`, `"remoteadmin"`).
+
+### 5.1 Relace mezi vlastními zařízeními
+
+**Volající strana:**
+
+```python
+# Najdeme cílové zařízení v našem účtu:
+peers = [d for d in dev.devices() if not d.this_device and d.online]
+target_id = peers[0].device_id
+
+with dev.connect_to(target_id, "notes", timeout_ms=15_000) as session:
+    session.wait_open(timeout_ms=15_000)   # počká na dokončení E2E handshaku a ověření podpisu
+    session.send(b"Ahoj z Pythonu!")
+
     while True:
-        for event in connection.wait_events(1000):  # čeká nejdéle 1 s
-            if event.event == "hello_completed":
-                ...
-            if event.event == "connect_accepted":
-                session = connection.open_session(event)
+        chunk, info = session.receive(timeout_ms=5_000)
+        if chunk:
+            print("Přijato:", chunk)
+        if info.closed:
+            print("Relace uzavřena, clean =", info.clean, "reason =", info.reason)
+            break
 ```
 
-- Knihovna vede spojení ve **vlastním vlákně**: TLS s ověřením certifikátu úložištěm systému,
-  WebSocket, handshake, `hello`, `ping` a po výpadku nové spojení s prodlevou 1, 2, 4 … 30 s.
-  Chování popisuje [`ap_connection`](ap_connection.md).
-- **Události se čtou s čekáním** – `wait_events(timeout_ms)` (0 = nečeká, záporné = bez meze).
-  Vedle událostí automatu přicházejí události linky `link_connecting`, `link_opened`,
-  `link_connect_failed`, `link_closed`, `retry_scheduled` a poslední `connection_stopped`.
-- **asyncio:** `wait_events_async`, `wait_async` a `send_async` pustí čekání v pomocném vlákně
-  (`asyncio.to_thread`), smyčka událostí zůstává volná. Během čekání knihovna nedrží zámek
-  interpretu (cffi ho při volání uvolňuje).
-- Operace selžou hned výjimkou `ApError` se jménem `Io`, když linka právě není otevřená.
-- Konfigurace: pole `ControlClient` a navíc `relay`, volitelně `reconnect`
-  (`enabled`, `first_delay_ms`, `max_delay_ms`) a `transport` (`connect_timeout_ms`,
-  `open_timeout_ms`, `test_root`). **`test_root` je jen pro testy** (certifikát PEM nebo DER,
-  kterému se věří místo úložiště systému); vypnout ověření certifikátu nejde.
-- Záznamy `take_log()` spojení mají `timestamp_us` ze systémových hodin.
-- Objekty jde používat z více vláken; `free()` (konec bloku `with`) až když žádné volání neběží.
+**Přijímající strana:**
 
-### Od `connect` k datům
+> **Pozor na roli `client`:** Zařízení má ve výchozím nastavení roli `"both"` (přijímá příchozí
+> relace). Pokud nastavíte `dev.set_setting("role", "client")`, musíte při otevírání `ap.Device`
+> výslovně vyjmenovat povolené příchozí aplikace v `client_role_applications=["notes"]`, jinak
+> zařízení příchozí relaci z bezpečnostních důvodů samo odmítne.
 
-Obě strany dělají totéž, liší se jen událostí, ze které relaci založí. Síť (WebSocket nohy
-`wss://<relay>/ap/v1/leg/<leg_node>`) patří volajícímu; `leg` níže je jeho objekt.
+```python
+for event in dev.wait_events(timeout_ms=5_000):
+    if event.event == "incoming_session" and event.application == "notes":
+        with dev.accept_incoming(event.session_id) as session:
+            session.wait_open(timeout_ms=15_000)
+            data, info = session.receive(timeout_ms=5_000)
+            session.send(b"Potvrzuji prijeti: " + data)
+```
+
+Pro `asyncio` aplikace mají `Device` i `Session` neblokující varianty `await dev.wait_events_async()`,
+`await dev.connect_to_async(...)`, `await session.wait_open_async()`, `await session.send_async(...)`
+a `await session.receive_async()`.
+
+### 5.2 Relace mezi různými účty (kontakty, pozvánky a skupiny)
+
+Ve výchozím stavu zařízení cizí účty striktně odmítá. Pro meziúčtovou komunikaci (např. aplikace
+`"chat"`):
+
+1. Při otevření `ap.Device` povolte meziúčtové aplikace v `contact_applications=["chat"]` (a na
+   serveru realmu musí být `"chat"` v `cross_account_applications`).
+2. Vyměňte a ověřte klíče kontaktu (např. přes pozvánky `dev.invite_create(handle8, box)` →
+   `dev.invite_fetch(handle8)` → `dev.invite_accept(handle8, reply_box)` → `dev.invite_done(handle8)`).
+   Pole `event.handle` (8 B) i `event.box` (až 16 KiB) jsou v událostech přímo `bytes`.
+3. Zaregistrujte ověřená zařízení kontaktu do fasády:
+
+```python
+dev.set_contact_peers([
+    {
+        "device_id": peer_device_id,               # 32 B
+        "signing_key": peer_signing_pub,           # 65 B SEC1 P-256
+        "key_agreement_key": peer_agreement_pub,   # 65 B SEC1 P-256 (volitelné)
+        "user_fp": peer_user_fingerprint,          # 32 B otisk uživatelského klíče kontaktu
+    }
+])
+
+# Nyní funguje dev.connect_to(peer_device_id, "chat") stejně jako u vlastních zařízení!
+```
+
+4. Pro skupinovou komunikaci synchronizujte členské hrany na bráně pomocí
+   `dev.group_edges_sync("tym-projekt-1", ["u_0123...", "u_89ab..."], remove=False)`
+   (po vyřízení přijde událost `group_edges_sync` / `group_edges_synced`). Při rozpuštění skupiny
+   zavolejte `dev.group_edges_sync("tym-projekt-1", [], remove=True)`.
+   Jednotlivý kontakt odeberete `dev.contact_remove(peer_user_id)`.
+
+---
+
+## 6. Vlastní hardwarové klíče přes `ap.HardwareKeys` (TPM, Secure Enclave, HSM, KMS)
+
+Pokud chcete soukromé klíče zařízení P-256 držet v hardwarovém čipu nebo KMS místo souboru
+v profilu, použijte čistý Python adaptér **`ap.HardwareKeys`**. Nemusíte psát žádné `cffi`
+deklarace ani spravovat životnost paměti C ukazatelů – adaptér vše ošetří automaticky (včetně
+ochrany proti uvolnění při neúspěšném otevření profilu).
+
+> **Tip pro DER podpisy:** Většina Python knihoven (`cryptography`), PKCS#11 modulů a cloudových
+> KMS vrací podpisy ECDSA ve formátu **ASN.1 DER**, zatímco protokol ap vyžaduje kanonický 64bajtový
+> surový podpis `r || s` (Low-S). Použijte vestavěnou přísnou konverzi **`ap.p256_der_to_raw64(der)`**!
+
+```python
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from ithaca import ap
+
+# Ukázka (v praxi volání PKCS#11 / TPM / Secure Enclave / Cloud KMS):
+signing_priv = ec.generate_private_key(ec.SECP256R1())
+agreement_priv = ec.generate_private_key(ec.SECP256R1())
+
+def pub65(priv) -> bytes:
+    return priv.public_key().public_bytes(
+        serialization.Encoding.X962,
+        serialization.PublicFormat.UncompressedPoint,
+    )
+
+def hw_sign(message: bytes) -> bytes:
+    der_sig = signing_priv.sign(message, ec.ECDSA(hashes.SHA256()))
+    return ap.p256_der_to_raw64(der_sig)   # přísný DER -> 64 B kanonický Low-S (r || s)
+
+def hw_agree(peer_public_key: bytes) -> bytes:
+    peer_pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), peer_public_key)
+    return agreement_priv.exchange(ec.ECDH(), peer_pub)   # 32 B ECDH X-souřadnice
+
+deleted = False
+def hw_delete() -> None:
+    global deleted
+    deleted = True
+
+hw = ap.HardwareKeys(
+    signing_public_key=pub65(signing_priv),     # 65 B bytes nebo callable() -> bytes
+    agreement_public_key=pub65(agreement_priv), # 65 B bytes nebo callable() -> bytes
+    sign=hw_sign,                               # callable(bytes) -> 64 B bytes
+    agree=hw_agree,                             # callable(65 B bytes) -> 32 B bytes
+    key_store_name="tpm2",
+    delete_keys=hw_delete,                      # volitelné; None = AP_UNSUPPORTED
+)
+
+with ap.Device(profile="/tmp/profil-hw", hardware_keys=hw) as dev:
+    assert dev.status().key_store == "tpm2"
+    dev.delete_hardware_keys()                  # vyvolá hw_delete()
+    assert deleted
+```
+
+Stejný objekt `ap.HardwareKeys` lze předat i do nízkoúrovňového
+`ithaca.ap.core.DeviceKeys.from_callbacks(hw)` (kde je k dispozici `keys.delete_hardware()`).
+
+---
+
+## 7. Stavba vlastního relay serveru nad `ithaca.ap.server`
+
+Modul `ithaca.ap.server` poskytuje stavový automat **`ControlServer`** (bez I/O a bez hodin).
+Server přijme WebSocket spojení, předává bajty metodě `receive(data, now_ms)`, zpracuje typované
+příkazy z `take_commands()`, vrátí výsledky přes `complete(cmd.id, server.result(...), now_ms)` a
+odešle `take_output()`.
 
 ```python
 import ithaca.ap.core as core
+import ithaca.ap.server as server
 
-# Volající: žádost o spojení na řídicím spojení.
-client.connect(target_device_id, "apssh", now_ms)
-# … bajty řídicího spojení oběma směry …
-for event in client.take_events():
-    if event.event in ("connect_accepted", "incoming_session_received"):   # cíl dostane tu druhou
-        session = client.open_session(event, now_ms)       # role, token, protějšek, účet a seznam
-        leg = open_leg(event.leg_node)                      # WebSocket na stejný host jako řídicí spojení
+service_priv = core.generate_service_key()
+relay_core = server.create_relay_core(service_priv, node="1")
+# relay_core.service_public_key() -> 32 B veřejný klíč pro HTTPS endpoint GET /ap/v1/compat
 
-leg.send(session.take_output())          # první výstup = přesně 32 B tokenu: první binární zpráva nohy
-while True:
-    data = session.take_output(core.MAX_LEG_MESSAGE_SIZE)   # proud po kusech do 64 KiB (víc relay zavře kódem 1009)
-    if data:
-        leg.send(data)
-    session.receive(leg.read(), now_ms)  # VerificationFailedError / FormatError = relace skončila
-    session.tick(now_ms)                 # nejpozději v session.next_wake_ms() (0 = žádná mez)
-    for event in session.take_events():
-        if event.event == "session_opened":            # protějšek je ověřený člen seznamu
-            session.send(b"prvni bajty aplikace")
-        elif event.event == "device_list_changed":     # protějšek doručil novější seznam: uložit a předat dál
-            client.accept_peer_device_list(event.signed_device_list, now_ms)
-        elif event.event == "session_failed":          # event.reason: peer_unknown, decrypt_failed, timeout, closed, …
-            leg.close()
-        elif event.event == "session_closed":          # event.clean == False: utnutí, ne řádný konec
-            leg.close()
-    received = session.take_received()   # ověřená data protějšku
+conn = relay_core.create_connection(
+    client_address="203.0.113.10",
+    now_ms=1_700_000_000_000,
+    max_devices=64,
+    allow_phone_user_key=False,
+    cross_account_applications=["chat"],
+)
 
-session.close()                          # řádný konec: zavírací rámec
-leg.send(session.take_output())
-leg.close()
+# Smyčka obsluhy příchozích rámců z WebSocketu:
+def on_ws_frame(frame_bytes: bytes, now_ms: int) -> bytes:
+    conn.receive(frame_bytes, now_ms)
+    for cmd in conn.take_commands():
+        if not cmd.awaits_result:
+            continue
+        if cmd.command == "lookup_device":
+            # Můžeme vrátit i dynamickou politiku realmu (realm_policy):
+            conn.complete(
+                cmd.id,
+                server.result(
+                    "ok",
+                    account=najdi_ucet(conn.state().device_id),
+                    realm_policy={
+                        "allow_phone_user_key": False,
+                        "max_devices": 32,
+                        "cross_account_applications": ["chat"],
+                    },
+                ),
+                now_ms,
+            )
+        elif cmd.command == "session_ready":
+            conn.complete(cmd.id, server.result("ok"), now_ms)
+        # ... ostatní příkazy z server.COMMANDS ...
+    for entry in conn.take_log():
+        zapis_audit(core.relay_line(entry.timestamp_us, entry.level, entry.channel, entry.message))
+    return conn.take_output()
 ```
 
-- Když noha skončí, řekni to relaci: `session.transport_closed("peer" | "network" | "protocol")`,
-  kód zavření 4001 = `"token_invalid"`, 4002 = `"pair_timeout"`.
-- `session.send` jde až po `session_opened`; dřív je to `InvalidArgumentError`.
-- Relace na `ControlClient` nezávisí (vlastní kopie seznamu) a smí běžet na jiném vlákně.
+### Přehled příkazů (`server.COMMANDS`) a stavů (`server.STATUSES`)
 
-## `ap.server` – rozhraní pro relay
+- **Příkazy (`COMMANDS`):** `lookup_device`, `store_device_list` (povoluje i `not_allowed` pro
+  odmítnutí zápisu bez shození `hello`), `session_ready`, `start_registration`,
+  `verify_registration_code`, `create_account`, `cancel_registration`, `start_device_add`,
+  `verify_device_add_code`, `approve_device_add`, `reject_device_add`, `open_session`,
+  `refresh_presence`, `close_transport`, `invite_create`, `invite_cancel`, `invite_fetch`,
+  `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`,
+  `group_edges_sync`.
+- **Stavy výsledku (`STATUSES`):** `ok`, `invalid`, `not_allowed`, `expired`, `bad_code`,
+  `throttled`, `realm_unknown`, `realm_full`, `realm_locked`, `peer_offline`, `already_resolved`,
+  `stale_list`, `email_failed`, `unavailable`, `invite_invalid`, `invite_expired`, `contact_limit`.
+- **Pole výsledku (`RESULT_FIELDS`):** `retry_after`, `limit`, `user_id`, `email`, `id`,
+  `registration_code`, `expires_at`, `account` (toleruje i volitelné `device_list_hash`),
+  `realm_policy`, `pending`, `user_public_key`, `account_reset`, `session_token`, `leg_node`,
+  `handle`, `box`, `expires_in`, `outcome`.
+- **Bezpečnostní kontroly v `ControlServer`:** jádro samo blokuje podvržení cizích `device_id`
+  v `hello` i `device_add_approve` (Cross-Account Device Hijack), hlídá `max_devices`, odmítá
+  `connect` na sebe sama (`not_allowed`) a pustí meziúčtový `open_session` pouze pro aplikace
+  uvedené v `cross_account_applications`.
 
-Relay drží **jen stav sdílený mezi spojeními**; vše, co je vidět na jednom spojení, drží jádro
-([`ap_control`](ap_control.md)). Pro každé přijaté řídicí spojení relay založí jeden
-`ControlServer` a točí kolem něj smyčku:
+---
 
-```python
-import ithaca.ap.server
+## 8. Stručný přehled API (`ap.Device`, `ap.Session`, `ap.core`)
 
-core = ap.server.create_relay_core(service_private_key, node="1")
-core.service_public_key()                                # do odpovědi `compat`
-connection = core.create_connection(client_address, now_ms)
-
-# pro každý kus bajtů z WebSocketu:
-connection.receive(data, now_ms)                         # FormatError = obal relay selhal, spojení končí
-for command in connection.take_commands():
-    outcome = storage.handle(connection, command)        # stav sdílený mezi spojeními
-    if command.awaits_result:
-        connection.complete(command.id, outcome, now_ms)
-websocket.send(connection.take_output())
-for entry in connection.take_log():                      # události už zakódovalo jádro
-    log.write(ap.core.relay_line(entry.timestamp_us, entry.level, entry.channel, entry.message))
-```
-
-| Metoda `ControlServer` | Význam |
+| Třída / funkce | Hlavní metody a vlastnosti |
 |---|---|
-| `receive(data, now_ms)` / `take_output()` | bajty ze sítě a do sítě |
-| `take_commands()` | seznam `Command` (`id`, `awaits_result`, `command`, pole příkazu) |
-| `complete(command_id, result, now_ms)` | výsledek příkazu; `ap.server.result(status, **pole)` |
-| `notify(notification)` | oznámení zařízení: `{"type": …, pole zprávy}`; spojení, kterému oznámení nepatří, je výjimka |
-| `offer_notification(notification)` | totéž, ale vrací `True` / `False` (odesláno / spojení ho teď nepřijímá: před `hello`, po konci, jiný stav zařízení); výjimkou zůstává jen vadné oznámení. Pro rozesílání více spojením |
-| `close(reason)` | `bye` (`shutdown` · `replaced` · `revoked`) a konec |
-| `tick(now_ms)`, `next_wake_ms()` | časové meze; relay volá `tick` nejpozději v `next_wake_ms()` |
-| `transport_closed(reason)` | WebSocket skončil (`peer` · `network` · `protocol` = transport porušil protokol, např. textová zpráva; v auditu `protocol_error`) |
-| `state()` | `closed`, `close_reason`, `authenticated`, `hello_done`, `device_state`, `device_id`, `device_signing_key`, `realm`, `user_id`, `device_info` |
-| `take_log()`, `take_wire_messages()` | záznamy logu; otevřené zprávy (jen testy) |
+| `ap.Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None, contact_applications=None, default_realm=None, primary_service_key_pin=None, secondary_relay=None, require_service_key_pin=False, invisible=False, allow_phone_user_key=False, hardware_keys=None, callbacks=None)` | Context manager (`with`), `gateway_state`, `invisible`, `status()`, `set_setting(k, v)`, `set_primary_pin(key)`, `set_secondary_relay(relay, key)`, `set_invisible(bool)`, `set_contact_peers(peers)`, `delete_hardware_keys()`, `connect()`, `wait_connected(ms)`, `disconnect()`, `reconnect_now()`, `wait_events(ms)` (+ `_async`), `register_account(email)`, `complete_registration(totp)`, `cancel_registration()`, `request_device_add(email)`, `confirm_device_add(totp)`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add(id)`, `reject_device_add(id)`, `devices()`, `rename(id, name)`, `revoke(id)`, `reset_account()`, `forget_service_key()`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync(group_id, members, remove=False)`, `connect_to` (+ `_async`), `accept_incoming`, `reject_incoming`, `pending_incoming()`, `sessions()`, `free()` |
+| `ap.Session` | Context manager (`with`), `wait_open(ms)` (+ `_async`), `send(bytes)` (+ `_async`), `receive(ms)` → `(bytes, Record)` (+ `_async`), `state()`, `close()`, `free()` |
+| `ap.HardwareKeys` | `HardwareKeys(signing_public_key, agreement_public_key, sign, agree, key_store_name="python_hw", delete_keys=None)` |
+| `ap.p256_der_to_raw64(der)` | Přísný převod ECDSA P-256 podpisu z ASN.1 DER na 64 B Low-S `r \|\| s` |
+| `ap.last_error_info()` | Strukturovaná diagnostika poslední chyby vlákna: `Record(code, error_name, category, detail)` |
+| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `describe_device_list`, `encode_event`, `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `Connection`, `SessionConnection` |
 
-### Příkazy a co na ně relay vrací
+---
 
-`command.command` je jedno z `ap.server.COMMANDS`, stav výsledku jedno z
-`ap.server.STATUSES`. `unavailable` (s `retry_after`) smí relay vrátit na každý příkaz
-s výsledkem.
+## 9. Tabulka chyb a strukturovaná diagnostika (`last_error_info`)
 
-| Příkaz (pole) | Relay udělá | Výsledek |
-|---|---|---|
-| `lookup_device` (`realm`) | najde účet zařízení a rozpracovanou operaci (`connection.state().device_id`) | `ok` + `account?` `{user_id, user_public_key, signed_device_list}`, `pending?` · `realm_unknown` |
-| `store_device_list` (`user_id`, `realm`, `signed_device_list`, `version`, `list_hash`, `held_list_hash`) | uloží seznam, drží-li stále ten s `held_list_hash` | `ok` · `stale_list` |
-| `session_ready` (`realm`, `user_id`, `device_info`, `list_changed`, `finished_device_add`) | zapíše spojení do rejstříku, předchozí spojení téhož zařízení zavře `close("replaced")`, uloží přítomnost; při `list_changed` pošle ostatním zařízením účtu `device_list_update`; `finished_device_add` = žádost, kterou smazat | `ok` |
-| `start_registration` (`realm`, `email`, `device_name`, `device_class`) | meze, slot, založí registraci, pošle e-mail | `ok` + `id`, `registration_code`, `expires_at` · `throttled` + `retry_after`, `limit` · `realm_full` · `realm_locked` · `realm_unknown` · `email_failed` + `retry_after` |
-| `verify_registration_code` (`registration_id`, `totp_code`) | ověří TOTP, obsadí slot, přidělí `user_id` | `ok` + `user_id`, `email`, `expires_at` · `bad_code` · `expired` · `not_allowed` · `throttled` · `realm_full` · `realm_locked` |
-| `create_account` (`registration_id`, `user_id`, `realm`, `user_public_key`, `signed_device_list`, `version`, `list_hash`) | založí účet (nebo reset), uloží klíč a seznam | `ok` + `account_reset`, `email` · `expired` · `not_allowed` |
-| `cancel_registration` (`registration_id`) | smaže registraci | `ok` |
-| `start_device_add` (`realm`, `email`, `device_name`, `device_class`, `signing_key`, `key_agreement_key`, `key_agreement_signature`) | založí žádost (odpověď stejná, ať účet je, nebo ne) | `ok` + `id`, `expires_at` · `throttled` |
-| `verify_device_add_code` (`pairing_id`, `totp_code`) | ověří TOTP účtu; po `ok` pošle počítačům účtu `device_add_pending` | `ok` + `user_id`, `user_public_key`, `email` · `bad_code` · `expired` · `not_allowed` · `throttled` · `peer_offline` |
-| `approve_device_add` (`pairing_id`, `user_id`, `realm`, `signed_device_list`, `version`, `list_hash`, `held_list_hash`, `wrapped_user_key`, `new_device_id`, `removed_device_ids`) | atomicky: žádost čeká a relay drží seznam s `held_list_hash` → uloží seznam; pak novému zařízení `device_add_result`, ostatním `device_add_resolved` a `device_list_update`; odvolaná zařízení zavře `close("revoked")` | `ok` + `email` · `expired` · `already_resolved` · `stale_list` · `not_allowed` · `invalid` |
-| `reject_device_add` (`pairing_id`, `user_id`) | rozhodne; novému zařízení `device_add_result`, ostatním `device_add_resolved` | `ok` + `email` · `expired` · `already_resolved` · `not_allowed` |
-| `open_session` (`user_id`, `realm`, `target_device_id`, `application`) | ověří roli a přítomnost cíle, vydá tokeny, cíli pošle `incoming_session` | `ok` + `id`, `session_token`, `leg_node` · `not_allowed` · `peer_offline` |
-| `refresh_presence` | obnoví přítomnost (TTL) | bez výsledku |
-| `close_transport` (`reason`) | zavře WebSocket a uklidí rejstřík | bez výsledku |
+Při chybě vyhodí C API výjimku **`ap.ApError`** (nebo specifickou podtřídu) s atributy `err.code`,
+`err.name`, `err.message` a `err.detail`. Podrobnosti poslední chyby aktuálního vlákna vrátí také
+`ap.last_error_info()`:
 
-`email` ve výsledku slouží jen auditnímu záznamu (`email_hint`), na drát nejde. Co jádro už
-ověřilo, než příkaz vydá: stav zařízení a oprávnění ke zprávě, shodu jména a třídy s `hello`,
-podpis dohodového klíče, pravidla přijetí seznamu, seznam verze 1 u `create_account`, že
-schvalující počítač je v seznamu a nový seznam obsahuje nové zařízení, že cíl `open_session` je
-v seznamu účtu a není to volající.
+| Kód | `error_name` | `category` | Výjimka v Pythonu | Kdy typicky nastává |
+|---|---|---|---|---|
+| `1` | `InvalidArgument` | `usage` | `ap.InvalidArgumentError` | Špatný parametr, volání ve špatném stavu (např. změna `relay` za běhu spojení, chybějící pin při `require_service_key_pin=True`, shodná adresa primárního a sekundárního relay). |
+| `2` | `NotFound` | `not_found` | `ap.ApError` | Neexistující profil při `create=False`, neznámé zařízení, cílové zařízení je offline, DNS jméno relay nenalezeno. |
+| `3` | `Io` | `io` | `ap.ApError` | Řídicí spojení nebo datová noha právě není otevřená, selhání sítě / disku. |
+| `4` | `Format` | `format` | `ap.FormatError` | Poškozený soubor profilu, neplatné CBOR nebo nekanonický DER podpis v `p256_der_to_raw64`. |
+| `5` | `Unsupported` | `usage` | `ap.ApError` | Brána odmítla verzi klienta, nebo volání `delete_hardware_keys()` nad softwarovými klíči / bez `delete_keys` callbacku. |
+| `6` | `Busy` | `transient` | `ap.ApError` | Složku profilu už drží otevřenou jiný proces (nebo druhá instance `ap.Device`), případně HTTP 429 z `compat`. |
+| `8` | `Timeout` | `transient` | `ap.ApError` | Vypršela časová mez `wait_connected`, `connect_to` nebo `session.wait_open`. |
+| `9` | `Device` | `hardware` | `ap.ApError` | Callback v `ap.HardwareKeys` vyhodil výjimku nebo vrátil chybu čipu. |
+| `10` | `Internal` | `internal` | `ap.InternalError` | Vnitřní chyba kryptografického poskytovatele nebo paměti. |
+| `11` | `VerificationFailed` | `security` | `ap.VerificationFailedError` | **Bezpečnostní selhání:** neshoda připnutého `service_key` brány (`pin_mismatch_mitm`), neplatný TLS certifikát nebo neplatný podpis protějšku. |
 
-### Oznámení
+---
 
-`connection.notify({"type": "device_add_pending", "pairing_id": …, …})` – pole podle
-[katalogu zpráv](../protocols/ap-messages.md), bajty jako `bytes`, seznam jako bajty
-`signed_device_list`. Typy: `register_email_confirmed`, `register_expired`, `device_add_pending`,
-`device_add_result`, `device_add_resolved`, `incoming_session`, `device_list_update`,
-`devices_status`. Jádro odmítne oznámení před `hello` a oznámení, které stavu zařízení nepatří
-(`notify` výjimkou, `offer_notification` hodnotou `False`).
+## 10. Na co si dát pozor (časté chyby)
 
-### Co relay nemusí testovat
+1. ** Jeden profil = jeden otevřený `ap.Device` v jeden okamžik.** Složka profilu je chráněna
+   souborovým zámkem `ap.lock`. Pokud zapomenete zavřít předchozí instanci a otevřete stejnou složku
+   znovu, dostanete `ApError` (`name == "Busy"`). Používejte `with ap.Device(...) as dev:`.
+2. **Nezapomeňte na `session.wait_open()` před `session.send()`.** `dev.connect_to(...)` i
+   `dev.accept_incoming(...)` vracejí objekt `Session` ihned po přidělení datové nohy, zatímco
+   koncový Noise NN handshake probíhá na pozadí. Volání `send()` před `wait_open()` skončí
+   `InvalidArgumentError`.
+3. **Jedno čtecí vlákno na jednu `Session`.** Metody `session.send()` a `session.state()` můžete
+   volat z libovolného vlákna současně s příjmem, ale `session.wait_open()` a `session.receive()`
+   nad jednou relací smí v daný okamžik volat jen jedno vlákno.
+4. **Role `"client"` nepřijímá příchozí relace automaticky.** Má-li zařízení roli `"client"`,
+   nezapomeňte předat `client_role_applications=["vaseapp"]`, jinak příchozí relace tiše odmítne.
+5. **Při `pin_mismatch_mitm` knihovna sama nereconnectuje.** Jde o záměrnou ochranu proti aktivnímu
+   MITM útoku – stav zkontrolujte přes `dev.gateway_state` a nikdy klíč automaticky nepřepisujte
+   bez vědomého rozhodnutí správce nebo uživatele.
+6. **Nikdy nelogujte TOTP kódy.** Kódy z autentikátoru předávejte přímo do
+   `complete_registration(kod)` / `confirm_device_add(kod)` a nikam je neukládejte.
 
-Odpovědi `invalid` a `not_allowed` na `connect` (cíl je volající sám, cíl mimo seznam účtu)
-vyrábí jádro dřív, než vydá příkaz `open_session`; kryjí je testy knihovny
-(`test_ap_control_server`, tok `connect` v `test_flows.py`). Stejně tak tabulku oprávnění
-zpráv podle stavu zařízení. Relay testuje jen své vyřízení příkazu (`not_allowed` pro roli
-`client`, `peer_offline`).
+---
 
-### Nastavení času a logu
+## 11. Testy (`test_ap_python`)
 
-- `config["timing"]` (`ControlServer` i `ControlClient`): `ping_interval_ms`,
-  `keepalive_timeout_ms`, `unregistered_limit_ms`, `handshake_timeout_ms` (výchozí 30 000).
-- `ap.core.encode_event`: pole typu text smí chybět (zakóduje se `""`). Auditní událost
-  `write` má pole `target_realm` (měněný realm), `setting` (položka) a `value` (nová hodnota).
-
-### Co z dřívějšího návrhu `relay/apssh_relay/core_api.py` (dnes balíček `relay/ap_relay`) odpadá
-
-Relay nepotřebuje zvlášť obal (`RelayEnvelope`), kodek zpráv (`MessageCodec`), pravidla seznamu
-(`DeviceListRules`) ani kontroly podpisů (`CryptoChecks`) – to vše je uvnitř `ControlServer`.
-Zůstává tovární `create_relay_core(service_private_key)` s `service_public_key()` a kodér logu
-(`ap.core.encode_event`, `email_hint`, `relay_line`) pro události mimo spojení.
-
-## Testy
-
-Test CTest **`test_ap_python`** (`python/tests/ap_api/`, unittest):
+Testovací sada v `python/tests/ap_api/` se spouští přes CTest (`ctest --test-dir build -R test_ap_python --output-on-failure`):
 
 | Soubor | Co ověřuje |
 |---|---|
-| `test_flows.py` | **všech 11 toků** `control-flows.json` (registrace, reset, vypršení, zrušení, mez, přidání schválené / odmítnuté / vypršelé, dva počítače a `stale_list`, spojení, `pending` po výpadku): `ControlClient` proti `ControlServer` v paměti s malým relay v Pythonu (`flow_relay.py`); bajty každé zprávy a log zařízení i relay se rovnají vektoru; operace neskončí bez výsledku relay; čas záznamu logu, `offer_notification`, `discard_device_add(now_ms)`, důvod `protocol` |
-| `test_session.py` | celý řetěz registrace dvou zařízení → přidání druhého → `connect` → `incoming_session` → dvě `DeviceSession` přes hloupou rouru → 1 MiB každým směrem → řádné zavření; novější seznam v obalu; zařízení mimo seznam, změněný a přehraný bajt, špatný token, časová mez, utnutí |
-| `test_network.py` | **nad skutečnou sítí na `127.0.0.1`** (TLS + WebSocket proti `tests/ap/transport/tls_test_server.py` ve vlákně testu, za ním `ap.server.ControlServer`): `compat` a jeho chyby, ověření certifikátu (jiné jméno, prošlý, úložiště systému testovací autoritu nezná, neexistující volba pro vypnutí), `Connection` – `hello`, registrace, stav, log, zavření; chyby konfigurace; nedostupný relay a okamžité zavření; `asyncio`; dvě zařízení: `connect` → `open_session` → data oběma směry → řádné zavření; kódy nohy `4001` a `4002`, vadný uzel nohy |
-| `test_device.py` (+ `device_relay.py`) | **fasáda `ap.Device`** nad skutečnou sítí na `127.0.0.1`: dva profily v dočasných složkách, registrace, přidání se schválením, nový start ze stavu na disku, relace 1 MiB oběma směry, přejmenování, odvolání, zámek profilu, změna klíče služby; malý relay `device_relay.py` používají i testy aplikací – viz [`ap_device`](ap_device.md#testy) |
-| `test_api.py` | seznam funkcí `ap_c.h` = funkce v knihovně = funkce, které balíček používá; všech 93 událostí logu a řádky relay proti `log-events.json`; chybějící textové pole; klíče, otisky, seznam zařízení, výjimky |
-
-Test spouští `python/tests/run_with_python.py`, který hledá interpret s balíčkem `cffi`
-(`ITHACA_PYTHON`, `.venv` v kořeni, interpret CTestu). **Když `cffi` chybí, test se přeskočí
-a vypíše proč a co nainstalovat**; CMake na to upozorní už při konfiguraci. S proměnnou
-`ITHACA_PYTHON_STRICT=1` je chybějící balíček chyba, ne přeskočení.
-
-Ručně:
-
-```sh
-PYTHONPATH=python AP_LIBRARY=<build>/ap/<soubor knihovny> \
-  python3 -m unittest discover -s python/tests/ap_api -t python/tests/ap_api
-```
-
-## Co zatím chybí
-
-- Wheel (knihovna přibalená ve složce balíčku) – balíček už ji tam hledá.
-- Typové anotace jednotlivých příkazů a událostí (dnes obecný `Record`).
+| `test_api.py` | 1:1 shoda deklarací v `ap_c.h`, exportovaných symbolů sdílené knihovny a funkcí volaných balíčkem `ithaca.ap`; katalog událostí logu; `use_library`; otisky, `p256_der_to_raw64`, `last_error_info`, `HardwareKeys`. |
+| `test_flows.py` | Všech 11 referenčních toků `control-flows.json` (`ControlClient` × `ControlServer` v paměti) bajt po bajtu. |
+| `test_session.py` | Koncově šifrované relace `DeviceSession`, výměna seznamů, přenos 1 MiB oběma směry, detekce podvržených rámců a odvolaných zařízení. |
+| `test_network.py` | Reálné TLS + WebSocket na `127.0.0.1`, ověřování X.509 certifikátů, `Connection`, `SessionConnection` a `asyncio`. |
+| `test_device.py` | Fasáda `ap.Device` nad reálným TLS serverem a `DeviceRelay`: `with` bloky, registrace, párování, `HardwareKeys`, `gateway_state`, `invisible`, `secondary_relay`, kontakty, `group_edges_sync` a okamžité odpojení relací při `revoke`. |

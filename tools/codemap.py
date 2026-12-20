@@ -41,7 +41,7 @@ from pathlib import Path
 
 CODE_SUFFIXES = {".h", ".hpp", ".c", ".cc", ".cpp", ".mm", ".m", ".py", ".js", ".sh", ".ps1"}
 DEFAULT_EXCLUDE = [
-    "3rd-party", "2refactor", ".git", ".venv", "logs", "orchestrator_data", "node_modules",
+    "3rd-party", "vendor", "2refactor", ".git", ".venv", "logs", "orchestrator_data", "node_modules",
     "__pycache__", "docs", "proposal-eye", "proposal-asset-models", ".claude",
 ]
 # Barvy komponent: (vypln, obrys). Stridaji se podle poradi komponent.

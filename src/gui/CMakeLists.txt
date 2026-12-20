@@ -53,3 +53,49 @@ target_include_directories(ithaca_gui PRIVATE "${_font_out}")
 target_link_libraries(ithaca_gui
     PUBLIC ithaca::view ithaca::hooks ithaca::core ithaca::io ithaca::render_api ithaca::render
     PRIVATE ithaca::3p_imgui SDL3::SDL3-static)
+
+# --- gui_c: ploche C11 ABI a sdilena knihovna libithaca_gui -----------------------------------
+# Jediny sdileny cil graficke vrstvy (ithaca_gui.dll / libithaca_gui.so / libithaca_gui.dylib);
+# nad nim stoji Python balicek python/ithaca/gui (cffi). Exportuji se vyhradne symboly
+# ithaca_gui_* z include/ithaca/gui/gui_c.h.
+add_library(ithaca_gui_c OBJECT
+    c_api/gui_c.cpp)
+add_library(ithaca::gui_c ALIAS ithaca_gui_c)
+ithaca_target_defaults(ithaca_gui_c)
+target_compile_features(ithaca_gui_c PUBLIC cxx_std_20)
+target_compile_definitions(ithaca_gui_c PUBLIC ITHACA_GUI_BUILDING_SHARED)
+target_include_directories(ithaca_gui_c PUBLIC "${ITHACA_LIB_SOURCE_DIR}/include")
+set_target_properties(ithaca_gui_c PROPERTIES
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
+target_link_libraries(ithaca_gui_c
+    PUBLIC ithaca::gui ithaca::view ithaca::io ithaca::core)
+
+add_library(ithaca_gui_shared SHARED)
+add_library(ithaca::gui_shared ALIAS ithaca_gui_shared)
+ithaca_target_defaults(ithaca_gui_shared)
+target_include_directories(ithaca_gui_shared PUBLIC "${ITHACA_LIB_SOURCE_DIR}/include")
+set_target_properties(ithaca_gui_shared PROPERTIES
+    OUTPUT_NAME ithaca_gui
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/gui"
+    LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/gui"
+    ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/gui")
+target_link_libraries(ithaca_gui_shared PRIVATE ithaca_gui_c)
+if(APPLE)
+    target_link_options(ithaca_gui_shared PRIVATE "LINKER:-exported_symbol,_ithaca_gui_*")
+elseif(UNIX)
+    set(_gui_exports "${CMAKE_CURRENT_BINARY_DIR}/gui_exports.map")
+    file(WRITE "${_gui_exports}" "{ global: ithaca_gui_*; local: *; };\n")
+    target_link_options(ithaca_gui_shared PRIVATE
+        "LINKER:--exclude-libs,ALL" "LINKER:--version-script=${_gui_exports}")
+    set_property(TARGET ithaca_gui_shared APPEND PROPERTY LINK_DEPENDS "${_gui_exports}")
+endif()
+
+include(GNUInstallDirs)
+install(TARGETS ithaca_gui_shared EXCLUDE_FROM_ALL COMPONENT gui
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+install(FILES "${ITHACA_LIB_SOURCE_DIR}/include/ithaca/gui/gui_c.h" EXCLUDE_FROM_ALL COMPONENT gui
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/ithaca/gui")

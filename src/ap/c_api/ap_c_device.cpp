@@ -166,6 +166,9 @@ Json eventJson(const device::Event& event) {
             },
             [](const device::InviteCancelledReceived& ev) { return Json{{"handle", hexOf(ev.handle)}}; },
             [](const device::ContactRemoved& ev) { return Json{{"peer_user_id", ev.peer_user_id}}; },
+            [](const device::GroupEdgesSynced& ev) {
+                return Json{{"group_id", ev.group_id}, {"remove", ev.remove}};
+            },
         },
         event);
     value["event"] = device::eventName(event);
@@ -196,6 +199,8 @@ Json statusJson(const device::DeviceStatus& status) {
                   {"started", status.started},
                   {"link", c_api::linkPhaseName(status.link)},
                   {"connected", status.connected},
+                  {"gateway_state", device::gatewayStateName(status.gateway_state)},
+                  {"invisible", status.invisible},
                   {"attempt", status.attempt},
                   {"close_reason", c_api::closeReasonText(status.close_reason)},
                   {"pending", device::pendingOperationName(status.pending)}};
@@ -258,9 +263,20 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
             options.default_realm = reader.textOr("default_realm", "");
             options.log_to_profile = reader.booleanOr("log", true);
             options.allow_phone_user_key = reader.booleanOr("allow_phone_user_key", false);
+            options.require_service_key_pin = reader.booleanOr("require_service_key_pin", false);
+            options.invisible = reader.booleanOr("invisible", false);
             crypto::X25519PublicKey primary_pin{};
             if (reader.optionalFixed("primary_service_key_pin", primary_pin)) {
                 options.primary_service_key_pin = primary_pin;
+            }
+            if (const Json* secondary = reader.object("secondary_relay")) {
+                ObjectReader sec_reader(*secondary, "secondary_relay");
+                transport::RelayEndpoint endpoint;
+                endpoint.host = sec_reader.text("relay");
+                endpoint.service_key = sec_reader.fixed<32>("service_key");
+                const Status sec_status = sec_reader.finish();
+                if (!sec_status.ok()) return sec_status;
+                options.secondary_relay = std::move(endpoint);
             }
             if (const Json* transport_options = reader.object("transport")) {
                 const Status status = c_api::readTransport(*transport_options, options.transport);
@@ -277,12 +293,20 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
                     options.client_role_applications.push_back(application.get<std::string>());
                 }
             }
+            if (const Json* contact_apps = reader.array("contact_applications")) {
+                for (const Json& application : *contact_apps) {
+                    if (!application.is_string() || application.get_ref<const std::string&>().empty())
+                        return invalid("contact_applications must be non-empty texts");
+                    options.contact_applications.push_back(application.get<std::string>());
+                }
+            }
             const Status status = reader.finish();
             if (!status.ok()) return status;
         }
+        std::function<void()> arm_external_keys;
         if (callbacks != nullptr) {
             std::string store_name;
-            auto external_keys = c_api::makeCallbackDeviceKeys(callbacks, store_name);
+            auto external_keys = c_api::makeCallbackDeviceKeys(callbacks, store_name, arm_external_keys);
             if (!external_keys.ok()) return external_keys.error();
             options.device_keys = external_keys.take();
             options.external_key_store_name = std::move(store_name);
@@ -291,6 +315,7 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
         if (!opened.ok()) return opened.error();
         auto handle = std::make_unique<ap_device>();
         handle->device = opened.take();
+        if (arm_external_keys) arm_external_keys();
         *out_device = handle.release();
         return okStatus();
     });
@@ -309,6 +334,59 @@ int32_t ap_device_set_primary_pin(ap_device* device, const uint8_t* service_key,
         if (!pin.ok()) return pin.error();
         return target.setPrimaryServiceKeyPin(pin.value());
     });
+}
+
+int32_t ap_device_set_secondary_relay(ap_device* device, const char* relay, const uint8_t* service_key, size_t size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (relay == nullptr) {
+            if (service_key != nullptr || size != 0) {
+                return invalid("service_key must be NULL with size 0 when clearing secondary relay");
+            }
+            return target.setSecondaryRelay(std::nullopt);
+        }
+        const auto key = fixedArray<32>(service_key, size, "service_key");
+        if (!key.ok()) return key.error();
+        transport::RelayEndpoint endpoint;
+        endpoint.host = relay;
+        endpoint.service_key = key.value();
+        return target.setSecondaryRelay(std::move(endpoint));
+    });
+}
+
+int32_t ap_device_set_invisible(ap_device* device, int32_t invisible) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        target.setInvisible(invisible != 0);
+        return okStatus();
+    });
+}
+
+int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json, size_t peers_size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<crypto::ByteView> bytes = c_api::viewOf(peers_json, peers_size);
+        if (!bytes.ok()) return bytes.error();
+        const Json parsed = Json::parse(bytes.value().begin(), bytes.value().end(), nullptr, false);
+        if (parsed.is_discarded() || !parsed.is_array()) return invalid("peers_json is not a JSON array");
+        std::vector<device::ContactPeer> peers;
+        peers.reserve(parsed.size());
+        for (const Json& elem : parsed) {
+            ObjectReader reader(elem, "contact_peer");
+            device::ContactPeer peer;
+            peer.device_id = reader.fixed<32>("device_id");
+            peer.signing_public_key = reader.fixed<65>("signing_key");
+            crypto::P256PublicKey ka_key{};
+            if (reader.optionalFixed("key_agreement_key", ka_key)) peer.key_agreement_public_key = ka_key;
+            peer.user_fp = reader.fixed<32>("user_fp");
+            const Status status = reader.finish();
+            if (!status.ok()) return status;
+            peers.push_back(std::move(peer));
+        }
+        target.setContactPeers(std::move(peers));
+        return okStatus();
+    });
+}
+
+int32_t ap_device_delete_hardware_keys(ap_device* device) {
+    return onDevice(device, [](device::Device& target) { return target.deleteHardwareKeys(); });
 }
 
 void ap_device_free(ap_device* device) {
@@ -658,6 +736,28 @@ int32_t ap_device_contact_remove(ap_device* device, const char* peer_user_id) {
     return onDevice(device, [&](device::Device& target) -> Status {
         if (peer_user_id == nullptr) return invalid("peer_user_id is NULL");
         return target.removeContact(peer_user_id);
+    });
+}
+
+int32_t ap_device_group_edges_sync(ap_device* device, const char* group_id, const uint8_t* members_json,
+                                   size_t members_size, int32_t remove) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (group_id == nullptr) return invalid("group_id is NULL");
+        std::vector<std::string> members;
+        if (members_json == nullptr && members_size == 0) {
+            if (remove == 0) return invalid("members_json is required when remove is 0");
+        } else {
+            const Result<crypto::ByteView> bytes = c_api::viewOf(members_json, members_size);
+            if (!bytes.ok()) return bytes.error();
+            const Json parsed = Json::parse(bytes.value().begin(), bytes.value().end(), nullptr, false);
+            if (parsed.is_discarded() || !parsed.is_array()) return invalid("members_json is not a JSON array");
+            members.reserve(parsed.size());
+            for (const Json& elem : parsed) {
+                if (!elem.is_string()) return invalid("members_json items must be user_id strings");
+                members.push_back(elem.get<std::string>());
+            }
+        }
+        return target.syncGroupEdges(group_id, members, remove != 0);
     });
 }
 

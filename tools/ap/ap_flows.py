@@ -521,23 +521,23 @@ def flow_connect(env):
                 "dostane peer_offline.")
     registered_start(env, flow, "pc", w.list2)
     registered_start(env, flow, "mac", w.list2)
-    request_id = flow.request("pc", {"type": "connect", "target_device_id": w.mac.device_id, "application": "apssh"})
-    flow.device_log("pc", "connect_requested", target_device_id=w.mac.device_id, application="apssh")
+    request_id = flow.request("pc", {"type": "connect", "target_device_id": w.mac.device_id, "application": "shell"})
+    flow.device_log("pc", "connect_requested", target_device_id=w.mac.device_id, application="shell")
     flow.audit("pc", "session_open", w.user_id, "ok", session_id=w.session_id, target_device_id=w.mac.device_id,
-               application="apssh")
+               application="shell")
     flow.result("pc", request_id, {"session_id": w.session_id, "session_token": w.caller_token, "leg_node": NODE})
     flow.device_log("pc", "connect_accepted", session_id=w.session_id, target_device_id=w.mac.device_id,
                     leg_node=NODE)
     flow.notify("mac", {"type": "incoming_session", "session_id": w.session_id, "from_device_id": w.pc.device_id,
-                        "application": "apssh", "session_token": w.target_token, "leg_node": NODE})
+                        "application": "shell", "session_token": w.target_token, "leg_node": NODE})
     flow.device_log("mac", "incoming_session_received", session_id=w.session_id, from_device_id=w.pc.device_id,
-                    application="apssh", leg_node=NODE)
+                    application="shell", leg_node=NODE)
     flow.device_sends("mac", {"type": "bye", "reason": "shutdown"})
     flow.audit("mac", "disconnect", w.user_id, "ok", reason="bye_shutdown")
-    request_id = flow.request("pc", {"type": "connect", "target_device_id": w.mac.device_id, "application": "apssh"})
-    flow.device_log("pc", "connect_requested", target_device_id=w.mac.device_id, application="apssh")
+    request_id = flow.request("pc", {"type": "connect", "target_device_id": w.mac.device_id, "application": "shell"})
+    flow.device_log("pc", "connect_requested", target_device_id=w.mac.device_id, application="shell")
     flow.audit("pc", "session_open", w.user_id, "peer_offline", session_id=b"", target_device_id=w.mac.device_id,
-               application="apssh")
+               application="shell")
     flow.error("pc", request_id, "peer_offline")
     flow.device_log("pc", "connect_failed", target_device_id=w.mac.device_id, error_code="peer_offline",
                     retry_after=0)

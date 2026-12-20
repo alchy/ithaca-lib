@@ -349,3 +349,36 @@ TEST_CASE("headless: vsechny skupiny widgetu, cele platno a tah ukazatelem") {
     host->frame();
     CHECK(app->clicked_seen);
 }
+
+TEST_CASE("headless: citliva schranka se po clear_after_ms vymaze jen pokud nebyla prepsana a ochrana snimani nespadne") {
+    gui_test::TempDir dir;
+    gui_test::ProbeLog log;
+    std::unique_ptr<gui::AppHost> host = openProbe(dir, log);
+    host->frame();
+
+    // V headless rezimu ochrana snimani obrazovky bezpecne vrati false.
+    CHECK_FALSE(host->services().isScreenCaptureProtected());
+    CHECK_FALSE(host->services().setScreenCaptureProtected(true));
+    CHECK_FALSE(host->services().isScreenCaptureProtected());
+
+    // Bezna schranka v headless rezimu.
+    host->services().setClipboardText("plain-value");
+    CHECK(host->services().clipboardText() == "plain-value");
+
+    // Citliva schranka: po 40 ms (~3 snimky po 1/60 s) se automaticky vymaze.
+    host->services().setSensitiveClipboardText("one-time-secret-9911", 40);
+    CHECK(host->services().clipboardText() == "one-time-secret-9911");
+    host->frame();   // +16.7 ms -> stale v limitu
+    CHECK(host->services().clipboardText() == "one-time-secret-9911");
+    host->frame();   // +33.3 ms -> stale v limitu
+    CHECK(host->services().clipboardText() == "one-time-secret-9911");
+    host->frame();   // +50.0 ms -> vyprselo, vymazano!
+    CHECK(host->services().clipboardText().empty());
+
+    // Pokud uzivatel mezitim zkopiroval jiny text, casovac jej NESMI vymazat.
+    host->services().setSensitiveClipboardText("first-secret", 40);
+    host->frame();
+    host->services().setClipboardText("user-new-note");
+    frames(*host, 4);
+    CHECK(host->services().clipboardText() == "user-new-note");
+}

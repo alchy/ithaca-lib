@@ -293,11 +293,21 @@ TEST_CASE("a wake-up interrupts the wait and the first message can be dropped") 
     pair.caller->wake();
     CHECK(pair.caller->poll(5000).kind == transport::LinkEvent::Kind::Woken);
 
+    // Nulovy klic se odmita.
+    {
+        transport::UdpLinkOptions zero_key_options;
+        zero_key_options.socket = socket();
+        zero_key_options.candidates = {loopback(pair.two->localPort())};
+        zero_key_options.allow_loopback = true;
+        CHECK(transport::createUdpLink(std::move(zero_key_options)).error().code == ithaca::ErrorCode::InvalidArgument);
+    }
+
     transport::UdpLinkOptions options;
     options.socket = socket();
     options.candidates = {loopback(pair.two->localPort())};
     options.drop_first_message = true;
     options.allow_loopback = true;
+    options.key.fill(0x5a);
     auto link = transport::createUdpLink(std::move(options));
     REQUIRE(link.ok());
     REQUIRE(link.value()->send(bytes("token of the relay leg")).ok());
@@ -446,4 +456,78 @@ TEST_CASE("unsafe peer candidates are filtered when allow_loopback is false") {
     net::Endpoint from;
     CHECK(two->receiveDatagram(buf, from, 20, nullptr, nullptr) == 0);
     CHECK_FALSE(link_a.value()->ready());
+}
+
+TEST_CASE("KCP stream mode rejects 0-byte and fragmented push segments and detects permanent rmt_wnd == 0 stall") {
+    Pair pair(nullptr, 120);
+    std::string up, down;
+    REQUIRE(pump(pair, up, down, [&] {
+        return static_cast<transport::UdpLink&>(*pair.caller).ready() &&
+               static_cast<transport::UdpLink&>(*pair.callee).ready();
+    }));
+
+    std::array<uint8_t, 32> master_key{};
+    master_key.fill(1);
+    const std::array<uint8_t, 9> label_i = {'a', 'p', 's', 's', 'h', 'u', 'd', 'p', 'i'};
+    const auto derived = ithaca::crypto::hmacSha256(master_key, label_i);
+    REQUIRE(derived.ok());
+    const auto& caller_send_key = derived.value();
+
+    const auto makePacket = [&](uint64_t seq, uint8_t type, std::span<const uint8_t> body) {
+        std::vector<uint8_t> packet(16 + 8 + 1 + body.size(), 0);
+        for (size_t i = 0; i < 8; ++i) packet[16 + i] = static_cast<uint8_t>(seq >> (56 - 8 * i));
+        packet[24] = type;
+        if (!body.empty()) std::memcpy(packet.data() + 25, body.data(), body.size());
+        const auto tag = ithaca::crypto::hmacSha256(caller_send_key, std::span<const uint8_t>(packet).subspan(16));
+        REQUIRE(tag.ok());
+        std::memcpy(packet.data(), tag.value().data(), 16);
+        return packet;
+    };
+    const auto makeKcpSegment = [](uint8_t cmd, uint8_t frg, uint16_t wnd, uint32_t sn, std::span<const uint8_t> payload) {
+        std::vector<uint8_t> seg(24 + payload.size(), 0);
+        seg[0] = 1;  // conv = 1 LE
+        seg[4] = cmd;
+        seg[5] = frg;
+        seg[6] = static_cast<uint8_t>(wnd & 0xFF);
+        seg[7] = static_cast<uint8_t>(wnd >> 8);
+        seg[12] = static_cast<uint8_t>(sn & 0xFF);
+        seg[13] = static_cast<uint8_t>((sn >> 8) & 0xFF);
+        seg[14] = static_cast<uint8_t>((sn >> 16) & 0xFF);
+        seg[15] = static_cast<uint8_t>((sn >> 24) & 0xFF);
+        const uint32_t len = static_cast<uint32_t>(payload.size());
+        seg[20] = static_cast<uint8_t>(len & 0xFF);
+        seg[21] = static_cast<uint8_t>((len >> 8) & 0xFF);
+        seg[22] = static_cast<uint8_t>((len >> 16) & 0xFF);
+        seg[23] = static_cast<uint8_t>((len >> 24) & 0xFF);
+        if (!payload.empty()) std::memcpy(seg.data() + 24, payload.data(), payload.size());
+        return seg;
+    };
+
+    const net::Endpoint callee_ep = loopback(pair.two->localPort());
+    // 1. Podvrzeny 0-byte IKCP_CMD_PUSH (81) a fragmentovany IKCP_CMD_PUSH (frg=1) ve stream modu nesmi zablokovat frontu!
+    //    Sekvencni cisla drzet blizko aktualniho okna (napr. 10 a 11), aby neposunula 64paketove anti-replay okno mimo caller!
+    pair.one->sendDatagram(callee_ep, makePacket(10, 1 /* kData */, makeKcpSegment(81, 0, 1024, 0, {})));
+    const std::array<uint8_t, 3> frag_payload = {'b', 'a', 'd'};
+    pair.one->sendDatagram(callee_ep, makePacket(11, 1 /* kData */, makeKcpSegment(81, 1, 1024, 0, frag_payload)));
+    for (int i = 0; i < 5; ++i) (void)pair.callee->poll(2);
+
+    // Normalni zprava po odmitnutych segmentech projde bez problemu.
+    REQUIRE(pair.caller->send(bytes("stream-ok")).ok());
+    CHECK(pump(pair, up, down, [&] { return up == "stream-ok"; }, 500));
+
+    // 2. Trvaly zero-window stall (rmt_wnd == 0 pri cekajicich datech dele nez dead_after_ms = 120 ms),
+    //    zatimco protejsek dal posila ping/WINS s wnd=0, takze last_heard_ nevyprsi: linka se oznaci za mrtvou.
+    REQUIRE(pair.callee->send(bytes("blocked-by-zero-window")).ok());
+    uint64_t seq = 20;
+    bool closed_network = false;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1000);
+    while (std::chrono::steady_clock::now() < deadline) {
+        pair.one->sendDatagram(callee_ep, makePacket(seq++, 1 /* kData */, makeKcpSegment(84 /* IKCP_CMD_WINS */, 0, 0, 0, {})));
+        const transport::LinkEvent ev = pair.callee->poll(15);
+        if (ev.kind == transport::LinkEvent::Kind::Closed) {
+            closed_network = (ev.closed.cause == transport::LinkCloseCause::Network);
+            break;
+        }
+    }
+    CHECK(closed_network);
 }

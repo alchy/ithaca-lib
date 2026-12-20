@@ -1,7 +1,7 @@
 // @component hud3d/holo-chat
 // @purpose Znovupouzitelny 3D holograficky stereo chat: Three.js 3D podklad + zrcadleny dual-eye DOM overlay,
 //          ktery se pri aktivaci pole (focus) plynule prisune smerem k pozorovateli.
-// @depends three
+// @depends -
 "use strict";
 
 (function (global) {

@@ -6,8 +6,8 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_profile["ap_profile"]
-        n_include_ithaca_ap_profile_profile_h["<b>profile.h</b><br/>RegistrationState<br/>registrationStateName()<br/>Settings<br/>ServicePin<br/>Profile<br/>Options<br/>open()<br/>deviceInfo()<br/>… +23"]:::c19
-        n_src_ap_profile_profile_cpp["<b>profile.cpp</b><br/>fileExists()<br/>std::filesystem::is_regular_file()<br/>removeFile()<br/>LockedDeviceKeys<br/>sign()<br/>agree()<br/>writeKeys()<br/>content()<br/>… +40"]:::c19
+        n_include_ithaca_ap_profile_profile_h["<b>profile.h</b><br/>RegistrationState<br/>registrationStateName()<br/>Settings<br/>ServicePin<br/>Profile<br/>Options<br/>open()<br/>keyStore()<br/>… +24"]:::c19
+        n_src_ap_profile_profile_cpp["<b>profile.cpp</b><br/>fileExists()<br/>std::filesystem::is_regular_file()<br/>removeFile()<br/>LockedDeviceKeys<br/>sign()<br/>agree()<br/>deleteStoredKeys()<br/>writeKeys()<br/>… +41"]:::c19
         n_src_ap_profile_system_info_cpp["<b>system_info.cpp</b><br/>environmentOr()<br/>osVersion()<br/>hostName()<br/>osAccountName()"]:::c19
     end
     subgraph n_sg_ap_codec["ap_codec"]
@@ -34,24 +34,24 @@ flowchart LR
         n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c23
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
-        n_include_ithaca_core_version_h["version.h"]:::c34
+        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_version_h["version.h"]:::c49
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c36
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c36
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c36
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c51
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c51
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c43
-        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c43
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c43
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c43
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c65
+        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c65
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c65
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c65
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c68
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c68
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c68
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c91
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c91
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c91
     end
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_profile_profile_h
     n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_ap_control_control_client_h
@@ -155,11 +155,34 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/ap/profile/profile.h` | Profil zarizeni na disku: klice zarizeni (softwarove uloziste), nastaveni, ucet, podepsany seznam zarizeni a pripnuty klic sluzby relay; atomicke zapisy, zamek proti druhemu procesu. | core, crypto, ap_secure, ap_control, ap_transport | any | `RegistrationState`, `registrationStateName()`, `Settings`, `ServicePin`, `Profile`, `Options`, `open()`, `deviceInfo()`, `settings()`, `setSetting()`, `registrationState()`, `account()`, `accountRealm()`, `highestDeviceListVersion()`, `storeAccount()`, `storeDeviceList()`, `setAccountLost()`, `clearAccount()`, `servicePin()`, `pinServiceKey()`, `forgetServicePin()`, `create()`, `load()`, `loadSettings()`, `loadAccount()`, `writeState()`, `file()`, `hostName()`, `osAccountName()`, `osVersion()`, `libraryVersion()` |
-| `src/ap/profile/profile.cpp` | Profil zarizeni na disku: zalozeni a nacteni slozky profilu, softwarove uloziste klicu, ucet a seznam zarizeni s pravidly prijeti, pripnuti klice sluzby. | core, util, io, crypto, ap_codec, ap_secure, ap_identity | any | `fileExists()`, `std::filesystem::is_regular_file()`, `removeFile()`, `LockedDeviceKeys`, `sign()`, `agree()`, `writeKeys()`, `content()`, `io::writePrivateFile()`, `readKeys()`, `validLogLevel()`, `validRealm()`, `validName()`, `std::none_of()`, `hiddenControlAt()`, `validNewName()`, `limitedName()`, `identity::acceptDeviceList()`, `registrationStateName()`, `libraryVersion()`, `Profile::file()`, `util::u8str()`, `Profile::open()`, `profile()`, `Profile::create()`, `writeState()`, `Profile::loadSettings()`, `okStatus()`, `Profile::load()`, `loadAccount()`, `Profile::loadAccount()`, `Profile::writeState()`, `Profile::deviceInfo()`, `Profile::settings()`, `lock()`, `Profile::setSetting()`, `name()`, `Profile::registrationState()`, `Profile::account()`, `Profile::accountRealm()`, `Profile::highestDeviceListVersion()`, `Profile::storeAccount()`, `Profile::storeDeviceList()`, `Profile::setAccountLost()`, `Profile::clearAccount()`, `Profile::servicePin()`, `Profile::pinServiceKey()`, `Profile::forgetServicePin()` |
+| `include/ithaca/ap/profile/profile.h` | Profil zarizeni na disku: klice zarizeni (softwarove uloziste), nastaveni, ucet, podepsany seznam zarizeni a pripnuty klic sluzby relay; atomicke zapisy, zamek proti druhemu procesu. | core, crypto, ap_secure, ap_control, ap_transport | any | `RegistrationState`, `registrationStateName()`, `Settings`, `ServicePin`, `Profile`, `Options`, `open()`, `keyStore()`, `deviceInfo()`, `settings()`, `setSetting()`, `registrationState()`, `account()`, `accountRealm()`, `highestDeviceListVersion()`, `storeAccount()`, `storeDeviceList()`, `setAccountLost()`, `clearAccount()`, `servicePin()`, `pinServiceKey()`, `forgetServicePin()`, `create()`, `load()`, `loadSettings()`, `loadAccount()`, `writeState()`, `file()`, `hostName()`, `osAccountName()`, `osVersion()`, `libraryVersion()` |
+| `src/ap/profile/profile.cpp` | Profil zarizeni na disku: zalozeni a nacteni slozky profilu, softwarove uloziste klicu, ucet a seznam zarizeni s pravidly prijeti, pripnuti klice sluzby. | core, util, io, crypto, ap_codec, ap_secure, ap_identity | any | `fileExists()`, `std::filesystem::is_regular_file()`, `removeFile()`, `LockedDeviceKeys`, `sign()`, `agree()`, `deleteStoredKeys()`, `writeKeys()`, `content()`, `io::writePrivateFile()`, `readKeys()`, `validLogLevel()`, `validRealm()`, `validName()`, `std::none_of()`, `hiddenControlAt()`, `validNewName()`, `limitedName()`, `identity::acceptDeviceList()`, `registrationStateName()`, `libraryVersion()`, `Profile::file()`, `util::u8str()`, `Profile::open()`, `profile()`, `Profile::create()`, `writeState()`, `Profile::loadSettings()`, `okStatus()`, `Profile::load()`, `loadAccount()`, `Profile::loadAccount()`, `Profile::writeState()`, `Profile::deviceInfo()`, `Profile::settings()`, `lock()`, `Profile::setSetting()`, `name()`, `Profile::registrationState()`, `Profile::account()`, `Profile::accountRealm()`, `Profile::highestDeviceListVersion()`, `Profile::storeAccount()`, `Profile::storeDeviceList()`, `Profile::setAccountLost()`, `Profile::clearAccount()`, `Profile::servicePin()`, `Profile::pinServiceKey()`, `Profile::forgetServicePin()` |
 | `src/ap/profile/system_info.cpp` | Udaje o pocitaci pro profil a device_info: jmeno pocitace, ucet OS a verze OS (Windows, POSIX). | – | any | `environmentOr()`, `osVersion()`, `hostName()`, `osAccountName()` |

@@ -1,10 +1,11 @@
 // @component gui
-// @purpose   Tabulka motivu (N1, M1, S1, M2, M3, M4), prevod roli barev a styl ovladacu ImGui.
+// @purpose   Tabulka motivu (N1..M4 a 8 klidnych produkcnich motivu), prevod roli barev a styl ovladacu ImGui.
 // @depends   view
 // @thread    gui
 //
-// Palety jsou prevzate beze zmeny hodnot z ithaca-legacy (lib/ui/theme.cpp); styl ovladacu
-// odpovida tamnimu vzhledu "Soft" (zaoblene ramecky, pastelove aktivni prvky).
+// Palety N1..M4 jsou prevzate beze zmeny hodnot z ithaca-legacy (lib/ui/theme.cpp). Osm produkcnich
+// motivu (Terracotta, Nocturno, NiceDay, Slate v tmave i svetle variante) drzi klidny kontrast;
+// svetle varianty maji na vsech kanalech R, G, B strop jasu 0xEE (zadna cista #FFFFFF).
 #include "theme_internal.h"
 
 #include "fonts.h"
@@ -50,6 +51,38 @@ const ThemeDef kThemes[kThemeCount] = {
     {"m4", "M4 - GRAINSTACK",
      {0x4A2A18, 0xA08FA6, 0xD6B070, 0xC98A62, 0xF6EAD6, 0xE6D3B8, 0xBFA486, 0x43261A, 0x2B160C, 0x6B4A38, 0xA08670,
       0x4E8E98, 0x6F86B8, 0xD68A3A, 0xC96F6A, 0x9A82B0, 0x8E9A55, 0xDDB84E, 0xB5402A, 0xCC9C62, 0xB83A4B, false}},
+    // TerracottaDark: klidne tmave grafitove platno s terakotovym akcentem.
+    {"terracotta_dark", "TERRACOTTA DARK",
+     {0x0A0B0D, 0x121316, 0x121316, 0x121316, 0x17181C, 0x1C1E24, 0x262830, 0xD4D4D8, 0xF4F4F5, 0xA1A1AA, 0x71717A,
+      0xB8643B, 0x6888A8, 0xD4A259, 0xC9828A, 0x9B8CC2, 0x5BB982, 0xD6BC6A, 0xD97777, 0x8C4B2B, 0xCC784E, true}},
+    // TerracottaLight: klidne svetle platno (strop jasu #EEEEEE, 0 vyskytu #FFFFFF).
+    {"terracotta_light", "TERRACOTTA LIGHT",
+     {0x3A3936, 0xE3E2DE, 0xE3E2DE, 0xE3E2DE, 0xEEEEEE, 0xE8E7E3, 0xCECBC3, 0x2B2B30, 0x18181B, 0x4A4A52, 0x6E6E77,
+      0x9E512D, 0x45688E, 0x9A681C, 0x9C4E5A, 0x6B5B94, 0x2E7A50, 0x9E822C, 0x991B1B, 0xB56A46, 0xAD5B34, false}},
+    // NocturnoDark: klidny nocni motiv s ocelove modrym akcentem.
+    {"nocturno_dark", "NOCTURNO DARK",
+     {0x090B0E, 0x111318, 0x111318, 0x111318, 0x161920, 0x1B1F28, 0x262B36, 0xD1D6DF, 0xF2F4F7, 0x9CA3B0, 0x6C7380,
+      0x5E84B5, 0x6E9AC4, 0xD4A259, 0xC7838E, 0x9A8DC4, 0x5BB982, 0xD4BC6A, 0xD97777, 0x45638A, 0x7096C7, true}},
+    // NocturnoLight: klidny chladny svetly motiv (strop jasu <= 0xEE).
+    {"nocturno_light", "NOCTURNO LIGHT",
+     {0x353940, 0xDFE3E8, 0xDFE3E8, 0xDFE3E8, 0xEBEDEE, 0xE3E6EA, 0xC5CBD3, 0x2A2E37, 0x16191F, 0x4A505C, 0x6C7380,
+      0x446896, 0x3B5E8A, 0x9A681C, 0x9C4E5A, 0x685A92, 0x2E7A50, 0x9C802A, 0x991B1B, 0x5B7FA8, 0x4F75A6, false}},
+    // NiceDayDark: klidny tmavy motiv se salvejove zelenym akcentem.
+    {"niceday_dark", "NICE DAY DARK",
+     {0x090C0B, 0x111413, 0x111413, 0x111413, 0x161A18, 0x1B201E, 0x262D2A, 0xD2D8D4, 0xF1F4F2, 0x9DA6A0, 0x6D7670,
+      0x5A8F70, 0x668EA8, 0xD4A259, 0xC6838A, 0x988BC0, 0x5BB982, 0xD4BC6A, 0xD97777, 0x426E54, 0x6DA383, true}},
+    // NiceDayLight: klidny denni svetly motiv (strop jasu <= 0xEE).
+    {"niceday_light", "NICE DAY LIGHT",
+     {0x353B37, 0xE0E4E1, 0xE0E4E1, 0xE0E4E1, 0xECEEEB, 0xE5E8E4, 0xC6CEC8, 0x2A312D, 0x161B18, 0x49534D, 0x6B766F,
+      0x497A5E, 0x426987, 0x9A681C, 0x9C4E5A, 0x685A92, 0x2E7A50, 0x9C802A, 0x991B1B, 0x5E8F73, 0x53876A, false}},
+    // SlateDark: klidny bridlicovy tmavy motiv.
+    {"slate_dark", "SLATE DARK",
+     {0x0A0C0D, 0x121415, 0x121415, 0x121415, 0x171A1C, 0x1C2023, 0x272C30, 0xD3D7D9, 0xF2F4F5, 0x9EA5A8, 0x6E7578,
+      0x5C8A8E, 0x688CA8, 0xD4A259, 0xC6838A, 0x988BC0, 0x5BB982, 0xD4BC6A, 0xD97777, 0x43696C, 0x6F9EA2, true}},
+    // SlateLight: klidny bridlicovy svetly motiv (strop jasu <= 0xEE).
+    {"slate_light", "SLATE LIGHT",
+     {0x363A3C, 0xE1E4E5, 0xE1E4E5, 0xE1E4E5, 0xECEEEE, 0xE5E8E9, 0xC6CCCE, 0x2B3033, 0x171A1C, 0x4A5154, 0x6C7478,
+      0x426E72, 0x436885, 0x9A681C, 0x9C4E5A, 0x685A92, 0x2E7A50, 0x9C802A, 0x991B1B, 0x588589, 0x4C7B7F, false}},
 };
 
 ThemeId g_theme = ThemeId::N1;

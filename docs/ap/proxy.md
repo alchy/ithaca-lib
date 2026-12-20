@@ -64,7 +64,7 @@ NTLM). Jiný kód → selhání „proxy“ s číslem. Vše v mezi `open_timeou
 
 ## Co uživatel vidí
 
-`apssh status`, `apssh gui` a log událostí ukazují cestu („napřímo“ / „přes proxy host:port“).
+Stav zařízení (`Device::status`, místní webové rozhraní) a log událostí ukazují cestu („napřímo“ / „přes proxy host:port“).
 Selhání má vlastní důvod: proxy nedostupná, chce heslo, odmítla (kód), neumí schéma, a zvlášť
 „proxy nepustila WebSocket“ (odmítnuté povýšení za tunelem).
 Přímá cesta UDP (M1c) za proxy nevzniká; zůstává relay.

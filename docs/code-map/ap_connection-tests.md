@@ -19,6 +19,9 @@ flowchart LR
     subgraph n_sg_ap_control["ap_control"]
         n_include_ithaca_ap_control_control_server_h["control_server.h"]:::c9
     end
+    subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_network_test_device_network_cpp["test_device_network.cpp"]:::c12
+    end
     subgraph n_sg_ap_transport["ap_transport"]
         n_include_ithaca_ap_transport_http_client_h["http_client.h"]:::c23
         n_include_ithaca_ap_transport_link_h["link.h"]:::c23
@@ -26,13 +29,15 @@ flowchart LR
         n_include_ithaca_ap_transport_memory_link_h["memory_link.h"]:::c23
         n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c23
         n_include_ithaca_ap_transport_transport_options_h["transport_options.h"]:::c23
+        n_include_ithaca_ap_transport_udp_link_h["udp_link.h"]:::c23
         n_include_ithaca_ap_transport_websocket_link_h["websocket_link.h"]:::c23
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_tls_h["tls.h"]:::c36
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c51
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_socket_h["socket.h"]:::c51
+        n_include_ithaca_net_punch_h["punch.h"]:::c73
+        n_include_ithaca_net_socket_h["socket.h"]:::c73
     end
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_connection_control_connection_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_connection_session_connection_h
@@ -47,8 +52,11 @@ flowchart LR
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_connection_session_connection_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_control_control_server_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_link_runner_h
+    n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_udp_link_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_websocket_link_h
+    n_tests_ap_network_test_connections_cpp --> n_include_ithaca_net_punch_h
     n_tests_ap_network_test_connections_cpp --> n_tests_ap_network_network_test_util_h
+    n_tests_ap_network_test_device_network_cpp --> n_tests_ap_network_network_test_util_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_connection_compat_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_transport_http_client_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_transport_websocket_link_h
@@ -133,6 +141,29 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -140,5 +171,5 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/ap/connection/test_state_order.cpp` | Test zaruky "stav drive nez udalost": po precteni udalosti ControlConnection i SessionConnection uz state() nese zmenu, kterou udalost hlasi - nad trubkou v pameti, protistranu krok po kroku vede vlakno testu. | ap_control, ap_transport, ap_connection | – | `onceOpener()`, `World`, `info()` |
 | `tests/ap/network/network_test_util.h` | Pomocnici sitovych testu ap: porty testovaciho serveru z promennych prostredi, duvera v testovaci korenovy certifikat, volby transportu, cekani na zpravu linky. | crypto, ap_transport | – | `environment()`, `port()`, `server()`, `readFile()`, `file()`, `Bytes()`, `testTrust()`, `testOptions()`, `pattern()`, `data()`, `nextEvent()` |
-| `tests/ap/network/test_connections.cpp` | Sitovy test ridiciho spojeni a relace: ControlConnection proti ControlServer knihovny za testovacim serverem TLS + WebSocket, vypadek a nove spojeni, konec bez opakovani, relace dvou zarizeni pres hloupou datovou nohu, kody 4001 a 4002. | ap_control, ap_transport, ap_connection | – | `BackendRelay`, `BackendRelay()`, `addSlot()`, `dropAll()`, `byeAll()`, `online()`, `failures()`, `Slot`, `call()`, `fail()`, `run()`, `handle()`, `Device`, `logged()`, `World`, `device()`, `config()`, `pick()`, `constexpr()`, `waitFor()`, `namesOf()`, `SessionLog`, `find()`, `names()`, `collectUntil()`, `relay()` |
+| `tests/ap/network/test_connections.cpp` | Sitovy test ridiciho spojeni a relace: ControlConnection proti ControlServer knihovny za testovacim serverem TLS + WebSocket, vypadek a nove spojeni, konec bez opakovani, relace dvou zarizeni pres hloupou datovou nohu, kody 4001 a 4002, propustnost relace nad primou linkou UDP. | ap_control, ap_transport, ap_connection, net | – | `BackendRelay`, `BackendRelay()`, `addSlot()`, `dropAll()`, `byeAll()`, `online()`, `failures()`, `Slot`, `call()`, `fail()`, `run()`, `handle()`, `Device`, `logged()`, `World`, `device()`, `config()`, `pick()`, `constexpr()`, `waitFor()`, `namesOf()`, `SessionLog`, `find()`, `names()`, `collectUntil()`, `relay()` |
 | `tests/ap/network/test_websocket_link.cpp` | Sitovy test klienta WebSocketu pres TLS proti testovacimu serveru na 127.0.0.1: prenos, fragmenty, ping/pong, kody zavreni, overeni certifikatu, casove meze, odpovedi HTTP, klient HTTP a compat. | net, ap_transport, ap_connection | – | `transport::openWebSocketLink()`, `std::move()`, `checkClosed()` |

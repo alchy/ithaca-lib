@@ -1,7 +1,7 @@
 // @component hud3d/holo-primitives
 // @purpose Znovupouzitelne Three.js 3D holograficke prvky (Stark/JARVIS Cyan HUD):
 //          CanvasTexture ramy, kruhove arc-gauges, rotujici JARVIS jadro, 3D panely, obrazkove karty a hloubkovy prostor.
-// @depends three
+// @depends -
 "use strict";
 
 (function (global) {

@@ -16,10 +16,11 @@ je v kořenovém [`../README.md`](../README.md).
 | [api/artifact.md](api/artifact.md) | `ithaca::artifact`: normalizovaný soubor mezi moduly (hlavička + přílohy, atomický zápis, sledování změn) |
 | [api/audio.md](api/audio.md), [api/midi.md](api/midi.md) | `ithaca::audio_port`, `ithaca::audio`, `ithaca::midi_port`, `ithaca::midi`: porty, falešné adaptéry a adaptéry nad miniaudio a RtMidi |
 | [api/hooks.md](api/hooks.md) | `ithaca::hooks`: kontrakty hook vrstvy (snímek stavu, parametry, příkazy, služby, úlohy a zámky) |
-| [api/view.md](api/view.md) | `ithaca::view`: kontrakt kreslení a ovládání bez ImGui (`Ui`, `Canvas`, mřížka, vstup) a inventura ImGui → `view` |
+| [api/view.md](api/view.md) | `ithaca::view`: kontrakt kreslení a ovládání bez ImGui (`Ui`, `Canvas`, mřížka, vstup), ISO QR kodér (`qr_code.h`), sdílené widgety (`DiagnosticBanner`, `StepHeader`) a inventura ImGui → `view` |
 | [api/testkit.md](api/testkit.md) | `ithaca::testkit`: testy stránek bez okna (`RecordingUi`, `ProbeCanvas`, falešné hooky, golden soubory) |
 | [api/render.md](api/render.md) | `ithaca::render_api`, `ithaca::render`: rozhraní rendereru bez typů OpenGL (textury, sítě, body a úsečky ve 3D, cíle mimo obrazovku), renderer v paměti, implementace nad OpenGL 3.3 |
-| [api/gui.md](api/gui.md) | `ithaca::gui`: okno a smyčka aplikace (`runApp`, `AppHost`), motivy, písma, obrázky s aktualizací z jiného vlákna, dialogy, běh bez okna, rozsah `view::Ui` nad ImGui |
+| [api/gui.md](api/gui.md) | `ithaca::gui`: okno a smyčka aplikace (`runApp`, `AppHost`), 14 motivů (včetně 8 klidných produkčních tmavých/světlých), písma, obrázky, dialogy, bezpečnost okna (citlivá schránka, ochrana proti snímání obrazovky), ploché C ABI `gui_c.h` (`libithaca_gui`) |
+| [api/gui_python.md](api/gui_python.md) | balíček Pythonu `ithaca.gui` (cffi nad `libithaca_gui`): rychlý start, rozvržení a widgety, motivy, ISO QR kódy, bezpečnost okna, úlohy na pozadí a bezokenní UI testy s `gui.AppHost(..., headless=True)` |
 | [api/view3d.md](api/view3d.md) | `ithaca::view3d_core`, `ithaca::view3d`: kamera, výběr a omezení tahu bodů, stereo dvojice (matematika bez okna) a 3D pohled `Viewport` se split-screen mockupem stereoskopie |
 | [api/tasks.md](api/tasks.md) | `ithaca::tasks`: správce úloh (strop vláken, fronta, zámky dat, doručení v `pump()`) a služby (příkazy za běhu, snímky s verzí) |
 | [api/process.md](api/process.md) | `ithaca::process`: podproces, JSON Lines, jednorázová úloha v Pythonu, trvalý pracovní proces |
@@ -69,8 +70,8 @@ vlákno spojení) a `ap_connection` (řídicí spojení a relace nad datovou noh
 připojí samy), vše i v C API 1.2.0 a v balíčku Pythonu. Naposledy přibyla **fasáda L6**:
 profil zařízení na disku (`ap_profile`), třída `Device` (`ap_device`, C API 1.3.0
 `ap_device_*`, Python `ap.Device`) a místní webové rozhraní `ap_local_web` pro aplikace.
-Aplikace nad knihovnou – program `apssh` (příkazová řádka, `apssh gui`, vzdálený přístup přes SSH
-s `osauth` a libssh) a apchat – jsou v nadřazeném repozitáři.
+Konkrétní koncové aplikace (např. vzdálený terminál, správa serverů nebo komunikace) stojí nad
+knihovnou ve samostatných projektech.
 
 Kde je sestavení ověřené:
 

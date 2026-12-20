@@ -424,6 +424,26 @@ TEST_CASE("okno: poloha a velikost se ulozi do slozky konfigurace a pri dalsim s
     }
 }
 
+TEST_CASE("okno: nativni ochrana proti snimani obrazovky jde zapnout i vypnout") {
+    gui_test::TempDir dir;
+    gui_test::ProbeLog log;
+    std::unique_ptr<gui::AppHost> host = openProbe(dir, log);
+    host->frame();
+
+    CHECK_FALSE(host->services().isScreenCaptureProtected());
+#if defined(__APPLE__) || defined(_WIN32)
+    CHECK(host->services().setScreenCaptureProtected(true));
+    CHECK(host->services().isScreenCaptureProtected());
+    host->frame();
+    CHECK(host->services().setScreenCaptureProtected(false));
+    CHECK_FALSE(host->services().isScreenCaptureProtected());
+#else
+    CHECK_FALSE(host->services().setScreenCaptureProtected(true));
+    CHECK_FALSE(host->services().isScreenCaptureProtected());
+#endif
+    host->close();
+}
+
 int main(int argc, char** argv) {
     // Zkouska prostredi: jde otevrit skryte okno s OpenGL 3.3?
     {

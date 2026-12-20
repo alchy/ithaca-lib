@@ -1,6 +1,6 @@
 // @component ap_transport-tests
 // @purpose   Testy DatagramCipher a NoiseDatagramLink: 0-RTT HKDF, AEAD, 64paketove anti-replay okno, out-of-order, falsovani, MTU, loopback UDP a kontrola from == peer_.
-// @depends   ap_transport, net, core, crypto
+// @depends   ap_transport, net, core
 // @thread    test
 #include <ithaca/ap/transport/noise_datagram_link.h>
 
@@ -543,4 +543,44 @@ TEST_CASE("NoiseDatagramLink authenticated peer migration requires valid AEAD an
     CHECK(r3.value().from == loopback(sock_a2->localPort()));
     CHECK(link_b.value()->peer() == loopback(sock_a2->localPort()));
     CHECK(link_b.value()->stats().packets_dropped_auth == 2);
+}
+
+TEST_CASE("NoiseDatagramLink: nulove session_id se odmitne a zavreny soket vrati Io bez busy-loopu") {
+    const auto secret = makeSecret(0x44);
+    const std::array<uint8_t, transport::kDatagramSessionIdSize> zero_session{};
+    CHECK(transport::deriveDatagramKeys(secret, zero_session, true).error().code == ithaca::ErrorCode::InvalidArgument);
+
+    const auto valid_session = makeSessionId(0x55);
+    auto keys = transport::deriveDatagramKeys(secret, valid_session, true);
+    REQUIRE(keys.ok());
+
+    transport::DatagramCipherConfig bad_cfg;
+    bad_cfg.keys = keys.take();
+    bad_cfg.session_id = zero_session;
+    CHECK(transport::DatagramCipher::create(std::move(bad_cfg)).error().code == ithaca::ErrorCode::InvalidArgument);
+
+    // Zavreny UdpProbe (receiveDatagram vrati -1) na NoiseDatagramLink::receive musi okamzite skoncit ErrorCode::Io (ne 100% CPU smycka).
+    auto sock_a = openSocket();
+    auto sock_b = openSocket();
+    auto keys_b = transport::deriveDatagramKeys(secret, valid_session, false);
+    REQUIRE(keys_b.ok());
+
+    transport::NoiseDatagramLinkOptions opt_b;
+    opt_b.socket = sock_b;
+    opt_b.peer = loopback(sock_a->localPort());
+    opt_b.keys = keys_b.take();
+    opt_b.session_id = valid_session;
+    opt_b.allow_loopback = true;
+    auto link_b = transport::createNoiseDatagramLink(std::move(opt_b));
+    REQUIRE(link_b.ok());
+
+    sock_b->close();
+
+    const auto started = std::chrono::steady_clock::now();
+    const auto recv_res = link_b.value()->receive(500);
+    const auto elapsed_ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
+    CHECK_FALSE(recv_res.ok());
+    CHECK(recv_res.error().code == ithaca::ErrorCode::Io);
+    CHECK(elapsed_ms < 250);
 }

@@ -39,7 +39,7 @@ systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují –
 - Volné funkce (`sha256`, `aeadSeal`, `p256Sign` …) lze volat z libovolného vlákna. mbedTLS se
   překládá bez vlastních zámků, proto komponenta všechna volání PSA řadí **jedním vnitřním zámkem**;
   souběžná volání jsou bezpečná, ale neběží paralelně. (Sestavení s doplňkem konfigurace
-  aplikace (`ITHACA_LIB_MBEDTLS_USER_CONFIG`, např. libssh aplikace apssh) má v mbedTLS zámky navíc
+  aplikace (`ITHACA_LIB_MBEDTLS_USER_CONFIG`, např. při sdílení Mbed TLS s libssh) má v mbedTLS zámky navíc
   zapnuté – [third_party](third_party.md); zámek komponenty zůstává a rozhraní ani chování se nemění.)
 - **Nic z komponenty není `RT-SAFE`** kromě `secureZero` a `constantTimeEqual` (ostatní alokují
   a zamykají). Nevolat z audio vlákna.
@@ -75,8 +75,9 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 - **`crypto::AeadAlgorithm`** – `ChaCha20Poly1305` (RFC 8439) nebo `Aes256Gcm`. Oba: klíč 32 B,
   nonce 12 B, značka 16 B připojená za šifrový text.
 - **`crypto::DeviceKeys`** – port identity zařízení. Zařízení má dva klíče P-256: **podpisový**
-  (`sign(message)` → `r‖s`, `signingPublicKey()`) a **dohodový** (`agree(peer_public_key)` → sdílené
-  tajemství, `keyAgreementPublicKey()`). Soukromé klíče z portu nikdy nevycházejí.
+  (`sign(message)` → kanonický Low-S `r‖s`, `signingPublicKey()`) a **dohodový** (`agree(peer_public_key)` → sdílené
+  tajemství, `keyAgreementPublicKey()`), plus volitelné `deleteStoredKeys()` pro trvalé smazání klíčů
+  v hardwarovém úložišti (výchozí implementace vrací `Unsupported`). Soukromé klíče z portu nikdy nevycházejí.
 - **`crypto::SoftwareDeviceKeys`** – implementace portu s klíči v paměti: `generate()` (náhodné),
   `fromSeed(seed)` (stejné semeno = stejné klíče), `fromSerialized` / `serialize` (64 B obou
   skalárů pro úložiště klíčů v souboru – profil zařízení; `serializeForTests` je starší jméno
@@ -88,7 +89,7 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 |---|---|
 | veřejný klíč P-256 | nekomprimovaný SEC1, 65 B: `0x04 ‖ X ‖ Y`; komprimovaný a hybridní tvar se odmítá |
 | soukromý klíč P-256 | skalár 32 B, big-endian, v rozsahu 1 … n−1 |
-| podpis ECDSA P-256 | surový `r ‖ s`, 64 B (žádné DER) |
+| podpis ECDSA P-256 | surový `r ‖ s`, 64 B, kanonický Low-S (`s ≤ n / 2`; žádné DER na drátě – pro převod z čipu / KMS slouží přísný `p256DerToRaw64LowS` a `p256NormalizeLowS`) |
 | sdílené tajemství P-256 | souřadnice X společného bodu, 32 B |
 | klíče a tajemství X25519 | surových 32 B podle RFC 7748 |
 | výstup AEAD | šifrový text `‖` značka (16 B) |

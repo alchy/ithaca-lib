@@ -15,7 +15,8 @@ from .errors import (ApError, FormatError, InternalError, InvalidArgumentError, 
                      VerificationFailedError)
 
 __all__ = ["ApError", "InvalidArgumentError", "FormatError", "VerificationFailedError", "InternalError",
-           "LibraryNotFoundError", "Device", "Session", "use_library"]
+           "LibraryNotFoundError", "Device", "Session", "HardwareKeys", "p256_der_to_raw64",
+           "last_error_info", "use_library"]
 
 _chosen_library = None   # cesta z use_library(); cte ji ap._native pri nacteni
 
@@ -41,8 +42,12 @@ def use_library(path) -> None:
 
 
 def __getattr__(name):
-    # Device a Session nacitaji sdilenou knihovnu; `from ithaca import ap` samo ji nepotrebuje.
+    # Device, Session, HardwareKeys a pomocne funkce nacitaji sdilenou knihovnu az pri pristupu;
+    # samotne `from ithaca import ap` ji nenacita, aby pred nim slo zavolat use_library().
     if name in ("Device", "Session"):
         from . import device
         return getattr(device, name)
+    if name in ("HardwareKeys", "p256_der_to_raw64", "last_error_info"):
+        from . import core
+        return getattr(core, name)
     raise AttributeError("module 'ithaca.ap' has no attribute %r" % name)

@@ -6,11 +6,16 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_device_tests["ap_device-tests"]
-        n_tests_ap_device_test_device_cpp["<b>test_device.cpp</b><br/>openDevice()<br/>dir()<br/>empty()"]:::c12
+        n_tests_ap_device_test_device_cpp["<b>test_device.cpp</b><br/>openDevice()<br/>dir()<br/>empty()<br/>dir2()"]:::c12
+        n_tests_ap_device_test_direct_path_cpp["<b>test_direct_path.cpp</b><br/>path()"]:::c12
         n_tests_ap_device_test_route_share_cpp["<b>test_route_share.cpp</b><br/>sample()"]:::c12
+        n_tests_ap_network_test_device_network_cpp["<b>test_device_network.cpp</b><br/>dir()"]:::c12
     end
     subgraph n_sg_ap_codec["ap_codec"]
         n_include_ithaca_ap_codec_cbor_h["cbor.h"]:::c5
+    end
+    subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_network_network_test_util_h["network_test_util.h"]:::c8
     end
     subgraph n_sg_ap_device["ap_device"]
         n_include_ithaca_ap_device_device_h["device.h"]:::c11
@@ -19,6 +24,8 @@ flowchart LR
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_device_device_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_device_route_share_h
+    n_tests_ap_network_test_device_network_cpp --> n_include_ithaca_ap_device_device_h
+    n_tests_ap_network_test_device_network_cpp --> n_tests_ap_network_network_test_util_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -98,10 +105,35 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/ap/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu a chovani operaci bez spojeni. | ap_device | – | `openDevice()`, `dir()`, `empty()` |
+| `tests/ap/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu a chovani operaci bez spojeni. | ap_device | – | `openDevice()`, `dir()`, `empty()`, `dir2()` |
+| `tests/ap/device/test_direct_path.cpp` | Zaznam cesty relace: prvni rozhodnuti plati, duvod relay se zapise do logu jednou a pri nedavnem neuspechu rika, kdy pujde zkusit znovu. | – | – | `path()` |
 | `tests/ap/device/test_route_share.cpp` | Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar. | ap_device, ap_codec | test | `sample()` |
+| `tests/ap/network/test_device_network.cpp` | Sitove testy fasady Device proti testovacimu serveru TLS + WebSocket: Zero-TOFU pripnuti klice sluzby, GatewayState PinMismatchMitm a cold-start failover na sekundarni relay. | ap_device, ap_connection-tests | – | `dir()` |

@@ -57,14 +57,17 @@ inline constexpr size_t kInviteHandleSize = 8;
 // Strop sifrovaneho boxu pozvanky (16 KiB).
 inline constexpr size_t kInviteBoxMaxBytes = 16384;
 inline constexpr uint32_t kInviteExpiresInMax = 86400;
+inline constexpr size_t kGroupIdMaxBytes = 64;
+inline constexpr size_t kGroupMembersMax = 32;
 
 // ---- Vycty ---------------------------------------------------------------------------------------
 
-// Typ zpravy (pole `type`). Pozadavky: Hello .. ContactRemove; oznameni: RegisterEmailConfirmed .. InviteCancelled.
+// Typ zpravy (pole `type`). Pozadavky: Hello .. GroupEdgesSync; oznameni: RegisterEmailConfirmed .. InviteCancelled.
 enum class MessageType : uint8_t {
     Hello, Register, RegisterConfirm, AccountInit, RegisterCancel,
     DeviceAddRequest, DeviceAddConfirm, DeviceAddApprove, DeviceAddReject, Connect, Ping,
     InviteCreate, InviteCancel, InviteFetch, InviteAccept, InviteDone, InviteReject, InviteStatus, ContactRemove,
+    GroupEdgesSync,
     RegisterEmailConfirmed, RegisterExpired, DeviceAddPending, DeviceAddResult, DeviceAddResolved,
     IncomingSession, DeviceListUpdate, DevicesStatus, Bye,
     InviteRequest, InviteResult, InviteCancelled,
@@ -235,11 +238,17 @@ struct ContactRemove {
     std::string peer_user_id;
     bool operator==(const ContactRemove&) const = default;
 };
+struct GroupEdgesSync {
+    std::string              group_id;
+    std::vector<std::string> member_user_ids;
+    bool                     remove = false;
+    bool operator==(const GroupEdgesSync&) const = default;
+};
 
 using RequestBody = std::variant<Hello, Register, RegisterConfirm, AccountInit, RegisterCancel, DeviceAddRequest,
                                  DeviceAddConfirm, DeviceAddApprove, DeviceAddReject, Connect, Ping,
                                  InviteCreate, InviteCancel, InviteFetch, InviteAccept, InviteDone, InviteReject,
-                                 InviteStatus, ContactRemove>;
+                                 InviteStatus, ContactRemove, GroupEdgesSync>;
 
 struct Request {
     uint32_t    request_id = 0;
@@ -305,10 +314,13 @@ struct InviteStatusResult {
     uint32_t      expires_in = 0;                       // prave u outcome == Pending
     bool operator==(const InviteStatusResult&) const = default;
 };
+struct GroupEdgesSyncResult {
+    bool operator==(const GroupEdgesSyncResult&) const = default;
+};
 
 using ResultBody = std::variant<EmptyResult, HelloResult, RegisterResult, RegisterConfirmResult, DeviceAddRequestResult,
                                 DeviceAddConfirmResult, ConnectResult, InviteCreateResult, InviteFetchResult,
-                                InviteAcceptResult, InviteStatusResult>;
+                                InviteAcceptResult, InviteStatusResult, GroupEdgesSyncResult>;
 
 // ---- Oznameni (relay -> zarizeni; Bye obema smery) --------------------------------------------------
 
@@ -462,6 +474,7 @@ bool validClientAddress(std::string_view address) noexcept;    // [0-9a-f.:]{2,4
 bool validLegNode(std::string_view leg_node) noexcept;         // [a-z0-9]{1,16}
 bool validTotpCode(std::string_view code) noexcept;            // 6 cislic
 bool validRegistrationCode(std::string_view code) noexcept;    // 4 cislice
+bool validGroupId(std::string_view group_id) noexcept;         // 1-64 tisknutelnych ASCII znaku bez mezer
 bool validDeviceInfo(const DeviceInfo& info) noexcept;
 
 // E-mail malymi pismeny ASCII (prevadi odesilatel pred `register` a `device_add_request`).

@@ -6,32 +6,32 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view3d_core["view3d_core"]
-        n_include_ithaca_view3d_camera_h["<b>camera.h</b><br/>OrbitCamera<br/>eye()<br/>orbit()<br/>pan()<br/>zoom()<br/>fitBox()<br/>fit()<br/>CameraMatrices<br/>… +4"]:::c74
-        n_include_ithaca_view3d_labels_h["<b>labels.h</b><br/>LabelRequest<br/>LabelPlacement<br/>LabelLayoutOptions<br/>overlaps()<br/>inside()<br/>coversDisc()<br/>order()"]:::c74
-        n_include_ithaca_view3d_math_h["<b>math.h</b><br/>Vec3<br/>normalize()<br/>Ray<br/>Mat4<br/>Vec4<br/>transform()<br/>transformPoint()<br/>transformDirection()<br/>… +7"]:::c74
-        n_include_ithaca_view3d_picking_h["<b>picking.h</b><br/>PointPick<br/>rayTriangle()<br/>MeshRef<br/>MeshHit<br/>raycastMesh()<br/>DragKind<br/>DragQuery<br/>DragRule<br/>… +4"]:::c74
-        n_include_ithaca_view3d_stereo_h["<b>stereo.h</b><br/>HalfAspect<br/>StereoParams<br/>EyeView<br/>eyeAspect()<br/>eyeCamera()<br/>stereoEyes()"]:::c74
+        n_include_ithaca_view3d_camera_h["<b>camera.h</b><br/>OrbitCamera<br/>eye()<br/>orbit()<br/>pan()<br/>zoom()<br/>fitBox()<br/>fit()<br/>CameraMatrices<br/>… +4"]:::c97
+        n_include_ithaca_view3d_labels_h["<b>labels.h</b><br/>LabelRequest<br/>LabelPlacement<br/>LabelLayoutOptions<br/>overlaps()<br/>inside()<br/>coversDisc()<br/>order()"]:::c97
+        n_include_ithaca_view3d_math_h["<b>math.h</b><br/>Vec3<br/>normalize()<br/>Ray<br/>Mat4<br/>Vec4<br/>transform()<br/>transformPoint()<br/>transformDirection()<br/>… +7"]:::c97
+        n_include_ithaca_view3d_picking_h["<b>picking.h</b><br/>PointPick<br/>rayTriangle()<br/>MeshRef<br/>MeshHit<br/>raycastMesh()<br/>DragKind<br/>DragQuery<br/>DragRule<br/>… +4"]:::c97
+        n_include_ithaca_view3d_stereo_h["<b>stereo.h</b><br/>HalfAspect<br/>StereoParams<br/>EyeView<br/>eyeAspect()<br/>eyeCamera()<br/>stereoEyes()"]:::c97
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_3d_main_cpp["main.cpp"]:::c38
+        n_examples_hello_3d_main_cpp["main.cpp"]:::c53
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c70
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c93
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c72
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c95
     end
     subgraph n_sg_view3d_tests["view3d-tests"]
-        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c73
-        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c73
-        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c73
+        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c96
+        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c96
+        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c96
     end
     subgraph n_sg_view3d_core_tests["view3d_core-tests"]
-        n_tests_view3d_core_example_view3d_cpp["example_view3d.cpp"]:::c75
-        n_tests_view3d_core_test_camera_cpp["test_camera.cpp"]:::c75
-        n_tests_view3d_core_test_labels_cpp["test_labels.cpp"]:::c75
-        n_tests_view3d_core_test_picking_cpp["test_picking.cpp"]:::c75
-        n_tests_view3d_core_test_stereo_cpp["test_stereo.cpp"]:::c75
+        n_tests_view3d_core_example_view3d_cpp["example_view3d.cpp"]:::c98
+        n_tests_view3d_core_test_camera_cpp["test_camera.cpp"]:::c98
+        n_tests_view3d_core_test_labels_cpp["test_labels.cpp"]:::c98
+        n_tests_view3d_core_test_picking_cpp["test_picking.cpp"]:::c98
+        n_tests_view3d_core_test_stereo_cpp["test_stereo.cpp"]:::c98
     end
     n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_camera_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_picking_h
@@ -141,6 +141,29 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

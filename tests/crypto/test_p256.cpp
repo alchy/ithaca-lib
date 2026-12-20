@@ -45,9 +45,10 @@ TEST_CASE("p256Sign: deterministicky ECDSA-SHA256, RFC 6979 A.2.5 (zpravy \"samp
 
     const auto sample = crypto::p256Sign(private_key, bytesOf("sample"));
     REQUIRE(sample.ok());
+    // RFC 6979 A.2.5 ma pro "sample" s > n/2; p256Sign vraci vzdy kanonicky Low-S (n - s).
     CHECK(toHex(sample.value()) ==
           "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
-          "f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8");
+          "0834e36ad29a83bf2bc9385e491d6099c8fdf9d1ed67aa7ea5f51f93782857a9");
     CHECK(crypto::p256Verify(public_key, bytesOf("sample"), sample.value()).ok());
 
     const auto test = crypto::p256Sign(private_key, bytesOf("test"));
@@ -237,4 +238,107 @@ TEST_CASE("p256GenerateKeyPair: nahodne pary jsou ruzne a klice maji spravny tva
     const auto again = crypto::p256KeyPairFromPrivateKey(first.value().private_key.view());
     REQUIRE(again.ok());
     CHECK(again.value().public_key == first.value().public_key);
+}
+
+TEST_CASE("p256NormalizeLowS: High-S se prevede na n - s, Low-S zustane, 0 a >= n se odmitnou") {
+    const std::vector<uint8_t> public_key = fromHex(kRfc6979PublicKey);
+    // Surovy podpis RFC 6979 A.2.5 pro "sample" s High-S.
+    const std::vector<uint8_t> high_s_vec =
+        fromHex("efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
+                "f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8");
+    crypto::P256Signature high_s{};
+    std::copy(high_s_vec.begin(), high_s_vec.end(), high_s.begin());
+
+    const auto normalized = crypto::p256NormalizeLowS(high_s);
+    REQUIRE(normalized.ok());
+    CHECK(toHex(normalized.value()) ==
+          "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
+          "0834e36ad29a83bf2bc9385e491d6099c8fdf9d1ed67aa7ea5f51f93782857a9");
+    CHECK(crypto::p256Verify(public_key, bytesOf("sample"), normalized.value()).ok());
+
+    // Opakovana normalizace Low-S podpisu nic nezmeni.
+    const auto idempotent = crypto::p256NormalizeLowS(normalized.value());
+    REQUIRE(idempotent.ok());
+    CHECK(idempotent.value() == normalized.value());
+
+    // Neplatne skalary r/s: 0 a >= n -> VerificationFailed.
+    crypto::P256Signature zero_r = normalized.value();
+    std::fill(zero_r.begin(), zero_r.begin() + 32, 0x00);
+    CHECK(crypto::p256NormalizeLowS(zero_r).error().code == ErrorCode::VerificationFailed);
+
+    crypto::P256Signature zero_s = normalized.value();
+    std::fill(zero_s.begin() + 32, zero_s.end(), 0x00);
+    CHECK(crypto::p256NormalizeLowS(zero_s).error().code == ErrorCode::VerificationFailed);
+
+    const std::vector<uint8_t> order = fromHex(kOrder);
+    crypto::P256Signature r_eq_n = normalized.value();
+    std::copy(order.begin(), order.end(), r_eq_n.begin());
+    CHECK(crypto::p256NormalizeLowS(r_eq_n).error().code == ErrorCode::VerificationFailed);
+
+    crypto::P256Signature s_eq_n = normalized.value();
+    std::copy(order.begin(), order.end(), s_eq_n.begin() + 32);
+    CHECK(crypto::p256NormalizeLowS(s_eq_n).error().code == ErrorCode::VerificationFailed);
+}
+
+TEST_CASE("p256DerToRaw64LowS: prisny ASN.1 DER parser vcetne Low-S normalizace a zamitnuti odchylek") {
+    auto encodeDerInt = [](const std::vector<uint8_t>& raw32) {
+        size_t first = 0;
+        while (first + 1 < raw32.size() && raw32[first] == 0x00) ++first;
+        std::vector<uint8_t> body(raw32.begin() + static_cast<std::ptrdiff_t>(first), raw32.end());
+        if ((body[0] & 0x80u) != 0) body.insert(body.begin(), 0x00);
+        std::vector<uint8_t> out = {0x02, static_cast<uint8_t>(body.size())};
+        out.insert(out.end(), body.begin(), body.end());
+        return out;
+    };
+    auto encodeDerSig = [&](const std::vector<uint8_t>& r32, const std::vector<uint8_t>& s32) {
+        const std::vector<uint8_t> ir = encodeDerInt(r32);
+        const std::vector<uint8_t> is = encodeDerInt(s32);
+        std::vector<uint8_t> seq = {0x30, static_cast<uint8_t>(ir.size() + is.size())};
+        seq.insert(seq.end(), ir.begin(), ir.end());
+        seq.insert(seq.end(), is.begin(), is.end());
+        return seq;
+    };
+
+    // 1. High-S podpis z RFC 6979 A.2.5 v DER (oba r i s maji MSB >= 0x80 -> 33B INTEGER s uvodni nulou).
+    const std::vector<uint8_t> r_sample = fromHex("efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716");
+    const std::vector<uint8_t> s_sample_high = fromHex("f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8");
+    const std::vector<uint8_t> der_sample = encodeDerSig(r_sample, s_sample_high);
+    const auto parsed_sample = crypto::p256DerToRaw64LowS(der_sample);
+    REQUIRE(parsed_sample.ok());
+    CHECK(toHex(parsed_sample.value()) ==
+          "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
+          "0834e36ad29a83bf2bc9385e491d6099c8fdf9d1ed67aa7ea5f51f93782857a9");
+
+    // 2. Kratke kladne hodnoty r = 1, s = 2 (1B INTEGER -> doplneno zleva nulami na 32 B).
+    std::vector<uint8_t> r_small(32, 0), s_small(32, 0);
+    r_small[31] = 0x01;
+    s_small[31] = 0x02;
+    const std::vector<uint8_t> der_small = encodeDerSig(r_small, s_small);
+    const auto parsed_small = crypto::p256DerToRaw64LowS(der_small);
+    REQUIRE(parsed_small.ok());
+    CHECK(parsed_small.value()[31] == 0x01);
+    CHECK(parsed_small.value()[63] == 0x02);
+
+    // 3. Trailing bajt za SEQUENCE -> Format.
+    std::vector<uint8_t> trailing = der_sample;
+    trailing.push_back(0x00);
+    CHECK(crypto::p256DerToRaw64LowS(trailing).error().code == ErrorCode::Format);
+
+    // 4. Overlong zero padding (0x02 0x02 0x00 0x01) -> Format.
+    const std::vector<uint8_t> overlong = {0x30, 0x07, 0x02, 0x02, 0x00, 0x01, 0x02, 0x01, 0x02};
+    CHECK(crypto::p256DerToRaw64LowS(overlong).error().code == ErrorCode::Format);
+
+    // 5. Zaporne cislo (MSB = 1 bez uvodni 0x00) -> Format.
+    const std::vector<uint8_t> negative = {0x30, 0x06, 0x02, 0x01, 0x80, 0x02, 0x01, 0x01};
+    CHECK(crypto::p256DerToRaw64LowS(negative).error().code == ErrorCode::Format);
+
+    // 6. Long-form delka (0x81 ...) -> Format.
+    std::vector<uint8_t> long_len = {0x30, 0x81, der_sample[1]};
+    long_len.insert(long_len.end(), der_sample.begin() + 2, der_sample.end());
+    CHECK(crypto::p256DerToRaw64LowS(long_len).error().code == ErrorCode::Format);
+
+    // 7. Spatny tag nebo nulovy skalar -> Format / VerificationFailed.
+    const std::vector<uint8_t> zero_int = {0x30, 0x06, 0x02, 0x01, 0x00, 0x02, 0x01, 0x01};
+    CHECK(crypto::p256DerToRaw64LowS(zero_int).error().code == ErrorCode::VerificationFailed);
+    CHECK(crypto::p256DerToRaw64LowS({}).error().code == ErrorCode::Format);
 }

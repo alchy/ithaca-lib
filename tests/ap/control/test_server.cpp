@@ -203,7 +203,7 @@ Register registerMessage(const RawDevice& device) {
 TEST_CASE("ap_control server: nothing but hello is allowed before hello") {
     RawDevice device;
     device.expectError(device.send(registerMessage(device)), ProtocolError::NotAllowed);
-    device.expectError(device.send(Connect{DeviceId{}, "apssh"}), ProtocolError::NotAllowed);
+    device.expectError(device.send(Connect{DeviceId{}, "shell"}), ProtocolError::NotAllowed);
     device.noCommand();
     CHECK_FALSE(device.server->helloDone());
     // Oznameni pred hello relay poslat nesmi.
@@ -254,7 +254,7 @@ TEST_CASE("ap_control server: which request is allowed in which state") {
     SUBCASE("unregistered device") {
         RawDevice device;
         device.helloUnregistered();
-        device.expectError(device.send(Connect{DeviceId{}, "apssh"}), ProtocolError::NotAllowed);
+        device.expectError(device.send(Connect{DeviceId{}, "shell"}), ProtocolError::NotAllowed);
         device.expectError(device.send(DeviceAddReject{Id16{}}), ProtocolError::NotAllowed);
         DeviceAddApprove approve;
         approve.device_list = hexBytes(device.world.at("signed_list_2"));
@@ -489,7 +489,7 @@ TEST_CASE("ap_control server: device add request must be signed by the device") 
         REQUIRE(device.server->notify(result).ok());
         (void)device.received();
         CHECK(device.server->deviceState() == DeviceState::Unregistered);
-        device.expectError(device.send(Connect{DeviceId{}, "apssh"}), ProtocolError::NotAllowed);
+        device.expectError(device.send(Connect{DeviceId{}, "shell"}), ProtocolError::NotAllowed);
     }
 }
 
@@ -558,16 +558,16 @@ TEST_CASE("ap_control server: approval is checked on the connection") {
     }
 }
 
-TEST_CASE("ap_control server: connect to self is invalid, outside the account not allowed") {
+TEST_CASE("ap_control server: connect to self and outside the account is not allowed") {
     RawDevice device;
     device.helloRegistered("signed_list_2");
-    device.expectError(device.send(Connect{device.server->deviceId(), "apssh"}), ProtocolError::Invalid);
-    device.expectError(device.send(Connect{hexArray<32>(device.world.at("devices").at("notebook").at("device_id")), "apssh"}),
+    device.expectError(device.send(Connect{device.server->deviceId(), "shell"}), ProtocolError::NotAllowed);
+    device.expectError(device.send(Connect{hexArray<32>(device.world.at("devices").at("notebook").at("device_id")), "shell"}),
                        ProtocolError::NotAllowed);
     device.noCommand();
-    const uint32_t id = device.send(Connect{hexArray<32>(device.world.at("devices").at("mac").at("device_id")), "apssh"});
+    const uint32_t id = device.send(Connect{hexArray<32>(device.world.at("devices").at("mac").at("device_id")), "shell"});
     const ServerCommand open = device.command();
-    CHECK(std::get<OpenSession>(open.body).application == "apssh");
+    CHECK(std::get<OpenSession>(open.body).application == "shell");
     SUBCASE("target has the role client") {
         CommandResult refused;
         refused.status = CommandStatus::NotAllowed;
@@ -591,15 +591,25 @@ TEST_CASE("ap_control server: connect to self is invalid, outside the account no
 
 TEST_CASE("ap_control server: hello with a newer list stores it") {
     RawDevice device;
+    const auto parsed2 = identity::acceptDeviceList(hexBytes(device.world.at("signed_list_2")),
+                                                    {hexArray<65>(device.world.at("user_public_key")),
+                                                     device.world.at("user_id").get<std::string>(), "ap"},
+                                                    {});
+    REQUIRE(parsed2.ok());
+    REQUIRE(parsed2.value().verdict == identity::ListVerdict::Accepted);
+    const auto renamed = identity::renameDeviceInList(parsed2.value().list_bytes, device.server->deviceId(), "PC-novy",
+                                                      device.now / 1000 + 1, hexBytes(device.world.at("user_private_scalar")));
+    REQUIRE(renamed.ok());
+
     Hello hello = device.helloMessage();
-    hello.device_list = hexBytes(device.world.at("signed_list_2"));
+    hello.device_list = renamed.value().signed_device_list;
     const uint32_t id = device.send(hello);
     CommandResult found;
     found.account = ServerAccount{device.world.at("user_id").get<std::string>(), hexArray<65>(device.world.at("user_public_key")),
-                                  hexBytes(device.world.at("signed_list_1"))};
+                                  hexBytes(device.world.at("signed_list_2"))};
     device.complete(device.command(), found);
     const ServerCommand store = device.command();
-    CHECK(std::get<StoreDeviceList>(store.body).version == 2);
+    CHECK(std::get<StoreDeviceList>(store.body).version == 3);
     SUBCASE("stored") {
         device.complete(store);
         const ServerCommand ready = device.command();
@@ -620,7 +630,7 @@ TEST_CASE("ap_control server: hello with a newer list stores it") {
         device.complete(ready);
         const std::vector<DecodedMessage> messages = device.received();
         REQUIRE(messages.size() == 2);
-        CHECK(std::get<DeviceListUpdate>(messages[1].notification).device_list == hexBytes(device.world.at("signed_list_1")));
+        CHECK(std::get<DeviceListUpdate>(messages[1].notification).device_list == hexBytes(device.world.at("signed_list_2")));
     }
 }
 
@@ -1191,4 +1201,157 @@ TEST_CASE("ap_control server: allow_phone_user_key realm policy flag") {
 
     SUBCASE("default policy (allow_phone_user_key = false) rejects Phone approver") { runWithPolicy(false); }
     SUBCASE("allow_phone_user_key = true permits Phone approver with wrapped user key") { runWithPolicy(true); }
+}
+
+TEST_CASE("ap_control server: REV-CRIT-04 anti-hijack, RealmPolicy, StoreDeviceList NotAllowed and GroupEdgesSync") {
+    SUBCASE("REV-CRIT-04: completeLookup refuses hello list that adds an unverified third device") {
+        RawDevice device;  // "pc"
+        Hello hello = device.helloMessage();
+        // signed_list_2 obsahuje "pc" i "mac", ale relay drzi signed_list_1 (jen "pc") a toto spojeni je "pc".
+        hello.device_list = hexBytes(device.world.at("signed_list_2"));
+        const uint32_t id = device.send(hello);
+        CommandResult found;
+        found.account = ServerAccount{device.world.at("user_id").get<std::string>(),
+                                      hexArray<65>(device.world.at("user_public_key")),
+                                      hexBytes(device.world.at("signed_list_1"))};
+        device.complete(device.command(), found);
+
+        // Nesmi vzniknout StoreDeviceList; rovnou SessionReady a audit device_list_refused!
+        const ServerCommand ready = device.command();
+        REQUIRE(std::holds_alternative<SessionReady>(ready.body));
+        CHECK_FALSE(std::get<SessionReady>(ready.body).list_changed);
+        device.complete(ready);
+        const std::vector<DecodedMessage> messages = device.received();
+        REQUIRE(messages.size() == 2);
+        CHECK(messages[0].response.reply_to == id);
+        CHECK(std::get<DeviceListUpdate>(messages[1].notification).device_list == hexBytes(device.world.at("signed_list_1")));
+        CHECK(device.logged("\"event\":\"device_list_refused\""));
+    }
+
+    SUBCASE("REV-CRIT-04: startApprove rejects device_list that sneaks in a third device beyond new_device_id") {
+        RawDevice device;  // "pc"
+        device.helloRegistered("signed_list_1");
+        const Id16 pairing_id = device.id16("pairing_id");
+        REQUIRE(device.server->notify(device.pendingFor("mac", pairing_id)).ok());
+        (void)device.received();
+
+        // Sestavime podvrzeny seznam v2 navazujici primo na signed_list_1, ktery ale naraz pridava mac I notebook!
+        const auto parsed1 = identity::acceptDeviceList(
+            hexBytes(device.world.at("signed_list_1")),
+            {hexArray<65>(device.world.at("user_public_key")), device.world.at("user_id").get<std::string>(), "ap"}, {});
+        REQUIRE(parsed1.ok());
+        auto mac_keys = ap_test::deviceKeys(device.world.at("devices").at("mac"));
+        auto nb_keys = ap_test::deviceKeys(device.world.at("devices").at("notebook"));
+        identity::DeviceList forged_list = parsed1.value().list;
+        forged_list.version = 2;
+        forged_list.previous_list_hash = parsed1.value().list_hash;
+        forged_list.issued_at = device.now / 1000 + 5;
+        auto makeEntry = [&](crypto::DeviceKeys& k, const char* which, const char* name) {
+            identity::DeviceEntry e;
+            e.device_id = hexArray<32>(device.world.at("devices").at(which).at("device_id"));
+            e.name = name;
+            e.device_class = DeviceClass::Computer;
+            e.signing_key = k.signingPublicKey();
+            e.key_agreement_key = k.keyAgreementPublicKey();
+            e.key_agreement_signature = secure::signKeyAgreementKey(k).value();
+            e.added_at = forged_list.issued_at;
+            return e;
+        };
+        forged_list.devices.push_back(makeEntry(*mac_keys, "mac", "MacBook"));
+        forged_list.devices.push_back(makeEntry(*nb_keys, "notebook", "Notebook"));
+        const auto encoded_forged = identity::encodeDeviceList(forged_list);
+        REQUIRE(encoded_forged.ok());
+        const auto signed_forged = identity::signDeviceList(encoded_forged.value(), hexBytes(device.world.at("user_private_scalar")));
+        REQUIRE(signed_forged.ok());
+
+        DeviceAddApprove approve;
+        approve.pairing_id = pairing_id;
+        approve.device_list = signed_forged.value();
+        approve.wrapped_user_key = hexBytes(device.world.at("wrapped_for_mac"));
+        device.expectError(device.send(approve), ProtocolError::Invalid);
+        device.noCommand();
+    }
+
+    SUBCASE("RealmPolicy max_devices, StoreDeviceList NotAllowed, cross_account_applications and GroupEdgesSync") {
+        RawDevice device;  // "pc"
+        const auto parsed2 = identity::acceptDeviceList(
+            hexBytes(device.world.at("signed_list_2")),
+            {hexArray<65>(device.world.at("user_public_key")), device.world.at("user_id").get<std::string>(), "ap"}, {});
+        REQUIRE(parsed2.ok());
+        const auto renamed = identity::renameDeviceInList(parsed2.value().list_bytes, device.server->deviceId(), "PC-novy",
+                                                          device.now / 1000 + 1, hexBytes(device.world.at("user_private_scalar")));
+        REQUIRE(renamed.ok());
+
+        // 1. max_devices = 1 v realm_policy odmitne v3 seznam se 2 zarizenimi.
+        {
+            RawDevice restricted;
+            Hello h = restricted.helloMessage();
+            h.device_list = renamed.value().signed_device_list;
+            (void)restricted.send(h);
+            CommandResult found;
+            found.account = ServerAccount{restricted.world.at("user_id").get<std::string>(),
+                                          hexArray<65>(restricted.world.at("user_public_key")),
+                                          hexBytes(restricted.world.at("signed_list_2"))};
+            found.realm_policy = RealmPolicy{false, 1, {}};
+            restricted.complete(restricted.command(), found);
+            const ServerCommand ready = restricted.command();
+            REQUIRE(std::holds_alternative<SessionReady>(ready.body));
+            CHECK_FALSE(std::get<SessionReady>(ready.body).list_changed);
+            CHECK(restricted.logged("\"event\":\"device_list_refused\""));
+        }
+
+        // 2. StoreDeviceList vraci NotAllowed (bez chyby complete()) a cross_account_applications povoli jen "chat".
+        Hello hello = device.helloMessage();
+        hello.device_list = renamed.value().signed_device_list;
+        const uint32_t hid = device.send(hello);
+        CommandResult found;
+        found.account = ServerAccount{device.world.at("user_id").get<std::string>(),
+                                      hexArray<65>(device.world.at("user_public_key")),
+                                      hexBytes(device.world.at("signed_list_2"))};
+        found.realm_policy = RealmPolicy{false, 64, {"chat"}};
+        device.complete(device.command(), found);
+
+        const ServerCommand store = device.command();
+        REQUIRE(std::holds_alternative<StoreDeviceList>(store.body));
+        CommandResult not_allowed;
+        not_allowed.status = CommandStatus::NotAllowed;
+        device.complete(store, not_allowed);
+
+        const ServerCommand ready = device.command();
+        REQUIRE(std::holds_alternative<SessionReady>(ready.body));
+        CHECK_FALSE(std::get<SessionReady>(ready.body).list_changed);
+        device.complete(ready);
+        const std::vector<DecodedMessage> hello_msgs = device.received();
+        REQUIRE(hello_msgs.size() == 2);
+        CHECK(hello_msgs[0].response.reply_to == hid);
+        CHECK(std::get<DeviceListUpdate>(hello_msgs[1].notification).device_list == hexBytes(device.world.at("signed_list_2")));
+
+        // Cizi zarizeni ("notebook" neni v signed_list_2): "shell" -> NotAllowed, "chat" -> OpenSession!
+        const DeviceId stranger_id = hexArray<32>(device.world.at("devices").at("notebook").at("device_id"));
+        device.expectError(device.send(Connect{stranger_id, "shell"}), ProtocolError::NotAllowed);
+        device.noCommand();
+
+        const uint32_t cid = device.send(Connect{stranger_id, "chat"});
+        const ServerCommand open = device.command();
+        REQUIRE(std::holds_alternative<OpenSession>(open.body));
+        CHECK(std::get<OpenSession>(open.body).target_device_id == stranger_id);
+        CHECK(std::get<OpenSession>(open.body).application == "chat");
+        CommandResult open_ok;
+        open_ok.id = device.id16("session_id");
+        open_ok.session_token = hexArray<32>(device.world.at("caller_token"));
+        open_ok.leg_node = "1";
+        device.complete(open, open_ok);
+        (void)device.expectResult(cid, MessageType::Connect);
+
+        // 3. GroupEdgesSync -> GroupEdgesSyncCmd -> GroupEdgesSyncResult.
+        const std::string member_u = "u_0123456789abcdef0123456789abcdef";
+        const uint32_t gid = device.send(GroupEdgesSync{"team-1", {member_u}, false});
+        const ServerCommand gcmd = device.command();
+        REQUIRE(std::holds_alternative<GroupEdgesSyncCmd>(gcmd.body));
+        CHECK(std::get<GroupEdgesSyncCmd>(gcmd.body).group_id == "team-1");
+        CHECK(std::get<GroupEdgesSyncCmd>(gcmd.body).member_user_ids == std::vector<std::string>{member_u});
+        CHECK_FALSE(std::get<GroupEdgesSyncCmd>(gcmd.body).remove);
+        device.complete(gcmd);
+        CHECK(std::holds_alternative<GroupEdgesSyncResult>(device.expectResult(gid, MessageType::GroupEdgesSync)));
+    }
 }

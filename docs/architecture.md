@@ -143,7 +143,8 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::audio` | STATIC | C vrstva + adaptér miniaudio (výstup, nahrávání) | `ITHACA_LIB_WITH_AUDIO` |
 | `ithaca::midi` | STATIC | C vrstva + adaptér RtMidi | `ITHACA_LIB_WITH_MIDI` |
 | `ithaca::render` | STATIC | `IRenderer` + implementace OpenGL 3.3 | `ITHACA_LIB_WITH_GUI` |
-| `ithaca::gui` | STATIC | aplikace, okno, téma, písma, widgety, plátno, dialogy, headless | `ITHACA_LIB_WITH_GUI` |
+| `ithaca::gui` | STATIC | aplikace, okno, téma, písma, widgety, plátno, dialogy, bezpečnost okna, headless | `ITHACA_LIB_WITH_GUI` |
+| `ithaca::gui_shared` | **SHARED** (`ithaca_gui.dll` / `libithaca_gui.so` / `libithaca_gui.dylib`) | ploché C11 ABI `ithaca/gui/gui_c.h` nad `ithaca::gui` a `ithaca::view`; nad ním balíček Pythonu `python/ithaca/gui` (cffi) | `ITHACA_LIB_WITH_GUI` |
 | `ithaca::view3d_core` | INTERFACE | kamera, stereo, paprsek, picking (čistá matematika) | vždy |
 | `ithaca::view3d` | STATIC | viewport do textury, vrstvy scény, tah bodů | `ITHACA_LIB_WITH_VIEW3D` (vyžaduje GUI) |
 | `ithaca::render_api` | INTERFACE | jen hlavička rozhraní `render/renderer.h` (bez grafiky) | vždy |
@@ -157,7 +158,7 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::ap_transport` | STATIC | L1: port `Link`, vlastní klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner` (jediné místo protokolu se sokety a vláknem) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_connection` | STATIC | spojení nad sítí: `fetchCompat`, `ControlConnection`, `SessionConnection` – skládá L1 s automaty L5, události frontou | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_profile` | STATIC | profil zařízení na disku: identita (klíče v souboru jen pro uživatele), nastavení, účet se seznamem zařízení, připnutý klíč služby, zámek složky | `ITHACA_LIB_WITH_AP` |
-| `ithaca::ap_device` | STATIC | fasáda L6: `Device` nad profilem, řídicím spojením a relacemi (vlákno služby, fronta událostí, vše se samo ukládá); nad ní aplikace nadřazeného repozitáře (program `apssh`, apchat) | `ITHACA_LIB_WITH_AP` |
+| `ithaca::ap_device` | STATIC | fasáda L6: `Device` nad profilem, řídicím spojením a relacemi (vlákno služby, fronta událostí, vše se samo ukládá); hlavní rozhraní pro aplikace nad protokolem | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_shared` | **SHARED** (`ap.dll` / `libap.so` / `libap.dylib`) | ploché C API `ithaca/ap/ap_c.h` nad L1, L2, L4, L5 a fasádou L6; exportuje jen funkce z hlavičky; nad ním balíček Pythonu `python/ithaca/ap` (cffi) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::testkit` | INTERFACE | `MemVfs`, `ProbeCanvas`, `RecordingUi`, `FakeRenderer`, doctest | `ITHACA_LIB_BUILD_TESTS` nebo na žádost; funguje i s vypnutým GUI |
 
@@ -248,6 +249,8 @@ nemá. Každý zdrojový soubor knihovny proto začíná hlavičkou:
 | `render_api` | `ithaca::render_api` | `render/renderer.h` |
 | `render` | `ithaca::render` | `src/render/` |
 | `gui` | `ithaca::gui` | `gui/`, `src/gui/` |
+| `gui_c` | `ithaca::gui_shared` | `gui/gui_c.h`, `src/gui/c_api/` |
+| `gui-python` | Python `ithaca.gui` | `python/ithaca/gui/` |
 | `view3d_core` | `ithaca::view3d_core` | `view3d/camera.h`, `stereo.h`, `picking.h` |
 | `view3d` | `ithaca::view3d` | `view3d/viewport.h`, `src/view3d/` |
 | `testkit` | `ithaca::testkit` | `testkit/` |
@@ -366,7 +369,8 @@ jako test) · Hooky.
 | `api/midi_port.md`, `api/midi.md` | `ithaca::midi_port`, `ithaca::midi` | M5 |
 | `api/video_port.md` | `ithaca::video_port` | M9 |
 | `api/render.md` | `ithaca::render` | M6 |
-| `api/gui.md` | `ithaca::gui` (aplikace, okno, témata, obrázky, dialogy, headless) | M6, M7 |
+| `api/gui.md` | `ithaca::gui` (aplikace, okno, témata, obrázky, dialogy, bezpečnost okna, headless, C ABI) | M6, M7 |
+| `api/gui_python.md` | balíček Pythonu `ithaca.gui` (cffi nad `libithaca_gui`: okno, widgety, QR kódy, bezokenní testy `AppHost`) | M7 |
 | `api/view3d_core.md`, `api/view3d.md` | `ithaca::view3d_core`, `ithaca::view3d` | M8 |
 | `api/testkit.md` | `ithaca::testkit` | M3 |
 

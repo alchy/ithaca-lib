@@ -218,6 +218,10 @@ struct InviteCancelledReceived {
 struct ContactRemoved {
     std::string peer_user_id;
 };
+struct GroupEdgesSynced {
+    std::string group_id;
+    bool        remove = false;
+};
 
 using ClientEvent = std::variant<HelloCompleted, OperationFailed, RegistrationCreated, RegistrationEmailConfirmed,
                                  RegistrationExpired, RegistrationCancelled, RegistrationCompleted, DeviceAddCreated,
@@ -226,7 +230,7 @@ using ClientEvent = std::variant<HelloCompleted, OperationFailed, RegistrationCr
                                  ConnectAccepted, IncomingSessionReceived, ConnectionClosed,
                                  InviteCreated, InviteCancelCompleted, InviteFetched, InviteAccepted, InviteCompleted,
                                  InviteRejected, InviteStatusReceived, InviteRequestReceived, InviteResultReceived,
-                                 InviteCancelledReceived, ContactRemoved>;
+                                 InviteCancelledReceived, ContactRemoved, GroupEdgesSynced>;
 // Jmeno udalosti ("hello_completed", "operation_failed", ...). Vlakno: libovolne, RT-SAFE.
 const char* clientEventName(const ClientEvent& event) noexcept;
 
@@ -234,9 +238,10 @@ const char* clientEventName(const ClientEvent& event) noexcept;
 
 // Zaznam jednoho overeneho zarizeni ciziho kontaktu (meziuctova relace).
 struct ContactPeer {
-    secure::DeviceId        device_id{};
-    crypto::P256PublicKey   signing_public_key{};
-    std::array<uint8_t, 32> user_fp{};
+    secure::DeviceId                     device_id{};
+    crypto::P256PublicKey                signing_public_key{};
+    std::array<uint8_t, 32>              user_fp{};
+    std::optional<crypto::P256PublicKey> key_agreement_public_key;
 };
 
 class ControlClient {
@@ -304,6 +309,7 @@ public:
     // ---- Stav ----
     State       state() const noexcept { return state_; }
     CloseReason closeReason() const noexcept { return close_reason_; }
+    secure::HandshakeFailure handshakeFailure() const noexcept;
     bool        isRegistered() const noexcept { return registered_; }
     const DeviceId& deviceId() const noexcept;
     const std::string& userId() const noexcept { return user_id_; }
@@ -358,6 +364,8 @@ public:
     Status rejectInvite(const InviteHandle& handle, uint64_t now_ms);
     Status queryInviteStatus(const InviteHandle& handle, uint64_t now_ms);
     Status removeContact(std::string_view peer_user_id, uint64_t now_ms);
+    Status syncGroupEdges(std::string_view group_id, const std::vector<std::string>& member_user_ids, bool remove,
+                          uint64_t now_ms);
 
     // ---- Relace mezi zarizenimi (datova noha; device_session.h) ----
     // Konfigurace relace z vysledku `connect` (volajici) nebo z oznameni `incoming_session` (cil):
@@ -395,8 +403,9 @@ public:
 private:
     struct OutstandingRequest {
         MessageType          type = MessageType::Ping;
-        std::vector<uint8_t> id;       // registration_id / pairing_id / target_device_id
+        std::vector<uint8_t> id;            // registration_id / pairing_id / target_device_id / group_id
         std::string          application;   // jen pro Connect
+        bool                 remove = false; // jen pro GroupEdgesSync
     };
     enum class RegistrationStep : uint8_t { None, Requested, WaitingEmail, WaitingCode, CodeSent, InitSent, CancelSent };
     enum class DeviceAddStep : uint8_t { None, Requested, WaitingCode, CodeSent, WaitingApproval };

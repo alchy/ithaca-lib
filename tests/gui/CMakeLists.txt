@@ -15,9 +15,12 @@ foreach(_name images dialogs_theme headless widgets input_map table status_texts
     ithaca_add_test(test_gui_${_name} "${CMAKE_CURRENT_SOURCE_DIR}/test_${_name}.cpp" ithaca::gui ithaca::testkit)
     target_include_directories(test_gui_${_name} PRIVATE ${_gui_test_includes})
 endforeach()
-# Test prevodu modifikatoru vola ImGui primo (vnitrni hlavicka input_map.h): jen cesty hlavicek,
-# knihovna ImGui uz je v ithaca::gui (druhe pridani by dalo varovani linkeru o zdvojene knihovne).
-target_include_directories(test_gui_input_map PRIVATE $<TARGET_PROPERTY:ithaca::3p_imgui,INTERFACE_INCLUDE_DIRECTORIES>)
+# Test prevodu modifikatoru a palet motivu vola ImGui primo (vnitrni hlavicky input_map.h,
+# theme_internal.h): jen cesty hlavicek, knihovna ImGui uz je v ithaca::gui (druhe pridani by dalo
+# varovani linkeru o zdvojene knihovne).
+foreach(_imgui_test test_gui_input_map test_gui_dialogs_theme)
+    target_include_directories(${_imgui_test} PRIVATE $<TARGET_PROPERTY:ithaca::3p_imgui,INTERFACE_INCLUDE_DIRECTORIES>)
+endforeach()
 
 # Prekladany priklad ze stranky docs/api/gui.md.
 ithaca_add_test(test_gui_example "${CMAKE_CURRENT_SOURCE_DIR}/example_gui.cpp" ithaca::gui ithaca::testkit)
@@ -39,3 +42,25 @@ set_tests_properties(test_gui_window PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
 add_test(NAME test_gui_hello_app
     COMMAND hello-gui --hidden --frames 200000 --autostart 20 --until-steps 3 --max-frame-ms 250)
 set_tests_properties(test_gui_hello_app PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 2)
+
+# Ploche C11 ABI proti sdilene knihovne ithaca_gui (jen symboly z gui_c.h); header_check.c overuje,
+# ze hlavicku prelozi cisty C11 prekladac. Na Windows test najde ithaca_gui.dll pres PATH.
+ithaca_add_test(test_gui_c_api "${CMAKE_CURRENT_SOURCE_DIR}/c_api/test_gui_c.cpp" ithaca::gui_shared)
+target_sources(test_gui_c_api PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/c_api/header_check.c")
+set_tests_properties(test_gui_c_api PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:ithaca_gui_shared>")
+
+# --- Python balicek ithaca.gui (python/ithaca/gui) nad sdilenou knihovnou libithaca_gui -------
+ithaca_find_python(ITHACA_LIB_PYTHON)
+if(ITHACA_LIB_PYTHON)
+    set(_gui_python_tests "${ITHACA_LIB_SOURCE_DIR}/python/tests")
+    add_test(NAME test_gui_python
+        COMMAND "${ITHACA_LIB_PYTHON}" "${_gui_python_tests}/run_with_python.py" -m unittest discover -v
+                -s "${_gui_python_tests}" -t "${_gui_python_tests}" -p "test_gui.py")
+    set_tests_properties(test_gui_python PROPERTIES
+        SKIP_RETURN_CODE 77
+        TIMEOUT 180
+        ENVIRONMENT "ITHACA_PYTHON_REQUIRES=cffi;ITHACA_PYTHON_INSTALL=python3 -m pip install -r python/ithaca/gui/requirements.txt;ITHACA_GUI_LIBRARY=$<TARGET_FILE:ithaca_gui_shared>;ITHACA_GUI_HEADER=${ITHACA_LIB_SOURCE_DIR}/include/ithaca/gui/gui_c.h;ITHACA_LIB_ROOT=${ITHACA_LIB_SOURCE_DIR}")
+else()
+    message(WARNING "ithaca-lib: python3 nenalezen, test Python balicku gui (test_gui_python) se nespusti.")
+endif()

@@ -72,6 +72,10 @@ public:
         return keys_->agree(peer_public_key);
     }
     crypto::P256PublicKey keyAgreementPublicKey() const override { return keys_->keyAgreementPublicKey(); }
+    Status deleteStoredKeys() override {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return keys_->deleteStoredKeys();
+    }
 
 private:
     std::mutex                          mutex_;
@@ -645,7 +649,7 @@ Status Profile::pinServiceKey(const transport::RelayAddress& relay, const crypto
     const std::string address = relay.display();
     const std::lock_guard<std::mutex> lock(mutex_);
     if (pin_.has_value() && pin_->relay == address) {
-        if (pin_->service_key == service_key) return okStatus();
+        if (crypto::constantTimeEqual(pin_->service_key, service_key)) return okStatus();
         return fail(ErrorCode::VerificationFailed,
                     "relay " + address + " presents a different service key than the pinned one (pinned " +
                         secure::fingerprintShort(pin_->fingerprint) + ", presented " + secure::fingerprintShort(fingerprint.value()) +

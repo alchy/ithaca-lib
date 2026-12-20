@@ -57,12 +57,14 @@ TEST_CASE("verejne hlavicky view, hooks, testkit, render, gui a view3d nevkladaj
 }
 
 TEST_CASE("view a hooks nevkladaji vyssi vrstvy") {
-    // view smi vkladat jen view a hooks; hooks jen hooks a core/result.h.
+    // view smi vkladat jen view, hooks a core/result.h; hooks jen hooks a core/result.h.
     const std::filesystem::path root = ITHACA_TEST_INCLUDE_DIR;
     for (const auto& entry : std::filesystem::directory_iterator(root / "view")) {
         for (const std::string& line : includeLines(entry.path())) {
             if (line.find("<ithaca/") == std::string::npos) continue;
-            const bool allowed = line.find("<ithaca/view/") != std::string::npos || line.find("<ithaca/hooks/") != std::string::npos;
+            const bool allowed = line.find("<ithaca/view/") != std::string::npos ||
+                                 line.find("<ithaca/hooks/") != std::string::npos ||
+                                 line.find("<ithaca/core/result.h>") != std::string::npos;
             CHECK_MESSAGE(allowed, (entry.path().string() + ": " + line));
         }
     }

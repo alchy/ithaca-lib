@@ -32,7 +32,7 @@ vně (CMake, obaly v knihovně).
 - miniaudio, RtMidi: jednorázově staženy 2026-12-06 z oficiálních tagů ve verzích, které
   připíná `tools/fetch-third-party.sh` v ithaca-legacy.
 - Mbed TLS: 3.6.8 stažen 2026-12-13 z oficiálního vydání na GitHubu (kontrolní součet ověřen proti
-  `mbedtls-3.6.8-sha256sum.txt`). Záměrně řada **3.6 LTS**, ne 4.x: libssh aplikace apssh (nad stejnou kopií)
+  `mbedtls-3.6.8-sha256sum.txt`). Záměrně řada **3.6 LTS**, ne 4.x: knihovny nad stejnou kopií (např. libssh)
   potřebuje řadu 3. Konfigurace je mimo `3rd-party/` v `src/crypto/mbedtls/ithaca_mbedtls_config.h`:
   PSA Crypto a od transportu ap i **klient TLS 1.3 / 1.2** se čtením certifikátů X.509 (jen
   zapnuté moduly v konfiguraci; soubory v `3rd-party/mbedtls/` se nezměnily). Co je zapnuté a co

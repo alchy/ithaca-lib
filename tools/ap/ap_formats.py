@@ -63,9 +63,11 @@ def p256_load_public(data):
 
 
 def ecdsa_sign(private, message):
-    """ECDSA P-256 se SHA-256, deterministicky (RFC 6979), vystup r || s (64 B), bez upravy s."""
+    """ECDSA P-256 se SHA-256, deterministicky (RFC 6979), vystup r || s (64 B), kanonicky Low-S."""
     der = private.sign(message, ec.ECDSA(hashes.SHA256(), deterministic_signing=True))
     r, s = decode_dss_signature(der)
+    if s > P256_ORDER // 2:
+        s = P256_ORDER - s
     return r.to_bytes(32, "big") + s.to_bytes(32, "big")
 
 

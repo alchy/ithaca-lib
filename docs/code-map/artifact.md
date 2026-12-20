@@ -30,45 +30,45 @@ flowchart LR
         n_tests_artifact_test_write_cpp["test_write.cpp"]:::c28
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
-        n_include_ithaca_core_version_h["version.h"]:::c34
+        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_version_h["version.h"]:::c49
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_steps_count_step_cpp["count_step.cpp"]:::c38
-        n_examples_hello_steps_report_step_cpp["report_step.cpp"]:::c38
-        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c38
+        n_examples_hello_steps_count_step_cpp["count_step.cpp"]:::c53
+        n_examples_hello_steps_report_step_cpp["report_step.cpp"]:::c53
+        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c53
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_hash_h["hash.h"]:::c43
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c43
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c43
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c43
+        n_include_ithaca_io_hash_h["hash.h"]:::c65
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c65
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c65
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c65
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c45
+        n_include_ithaca_log_log_h["log.h"]:::c67
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c63
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c86
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c68
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c68
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c91
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c91
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c76
-        n_include_ithaca_workflow_session_h["session.h"]:::c76
-        n_include_ithaca_workflow_state_h["state.h"]:::c76
-        n_include_ithaca_workflow_step_h["step.h"]:::c76
-        n_src_workflow_cli_cpp["cli.cpp"]:::c76
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c99
+        n_include_ithaca_workflow_session_h["session.h"]:::c99
+        n_include_ithaca_workflow_state_h["state.h"]:::c99
+        n_include_ithaca_workflow_step_h["step.h"]:::c99
+        n_src_workflow_cli_cpp["cli.cpp"]:::c99
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c77
-        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c77
-        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c77
-        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c77
-        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c77
-        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c77
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c77
+        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c100
+        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c100
+        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c100
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c100
+        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c100
+        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c100
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c100
     end
     n_examples_hello_steps_count_step_cpp --> n_include_ithaca_artifact_artifact_h
     n_examples_hello_steps_report_step_cpp --> n_include_ithaca_artifact_artifact_h
@@ -208,6 +208,29 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

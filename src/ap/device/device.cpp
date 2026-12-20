@@ -76,22 +76,33 @@ log::Severity severityOf(const std::string& level) {
 }
 
 Status validateSecondaryRelay(const transport::RelayEndpoint& endpoint,
-                              const std::optional<crypto::X25519PublicKey>& primary_service_key) {
+                              const std::optional<crypto::X25519PublicKey>& primary_service_key,
+                              const std::optional<transport::RelayAddress>& primary_address = std::nullopt) {
     if (endpoint.host.empty()) {
         return makeError(ErrorCode::InvalidArgument, "secondary relay host is empty");
     }
     const Result<transport::RelayAddress> parsed = transport::RelayAddress::parse(endpoint.host);
     if (!parsed.ok()) return parsed.error();
+    if (primary_address.has_value() && parsed.value().sameEndpoint(*primary_address)) {
+        return makeError(ErrorCode::InvalidArgument, "secondary relay must not have the same address as primary relay");
+    }
     if (!endpoint.service_key.has_value()) {
         return makeError(ErrorCode::InvalidArgument, "secondary relay requires a pinned service key");
     }
     if (*endpoint.service_key == crypto::X25519PublicKey{}) {
         return makeError(ErrorCode::InvalidArgument, "secondary relay service key must not be all zeros");
     }
-    if (primary_service_key.has_value() && *endpoint.service_key == *primary_service_key) {
+    if (primary_service_key.has_value() && crypto::constantTimeEqual(*endpoint.service_key, *primary_service_key)) {
         return makeError(ErrorCode::VerificationFailed, "secondary relay must not share the primary service key");
     }
     return okStatus();
+}
+
+std::optional<transport::RelayAddress> optionalPrimaryAddress(const profile::Profile& profile) {
+    const std::string relay = profile.settings().relay;
+    if (relay.empty()) return std::nullopt;
+    const Result<transport::RelayAddress> parsed = transport::RelayAddress::parse(relay);
+    return parsed.ok() ? std::optional<transport::RelayAddress>(parsed.value()) : std::nullopt;
 }
 
 Status validatePrimaryPin(const crypto::X25519PublicKey& pin,
@@ -99,7 +110,8 @@ Status validatePrimaryPin(const crypto::X25519PublicKey& pin,
     if (pin == crypto::X25519PublicKey{}) {
         return makeError(ErrorCode::InvalidArgument, "primary_service_key_pin must not be all zeros");
     }
-    if (secondary.has_value() && secondary->service_key.has_value() && *secondary->service_key == pin) {
+    if (secondary.has_value() && secondary->service_key.has_value() &&
+        crypto::constantTimeEqual(*secondary->service_key, pin)) {
         return makeError(ErrorCode::VerificationFailed, "primary_service_key_pin must not match secondary relay key");
     }
     return okStatus();
@@ -137,8 +149,21 @@ const char* eventName(const Event& event) noexcept {
                           [](const InviteResultReceived&) { return "invite_result_received"; },
                           [](const InviteCancelledReceived&) { return "invite_cancelled_received"; },
                           [](const ContactRemoved&) { return "contact_removed"; },
+                          [](const GroupEdgesSynced&) { return "group_edges_synced"; },
                       },
                       event);
+}
+
+const char* gatewayStateName(GatewayState state) noexcept {
+    switch (state) {
+        case GatewayState::Unconfigured:       return "unconfigured";
+        case GatewayState::Connecting:         return "connecting";
+        case GatewayState::ConnectedPrimary:   return "connected_primary";
+        case GatewayState::ConnectedSecondary: return "connected_secondary";
+        case GatewayState::OfflineRetrying:    return "offline_retrying";
+        case GatewayState::PinMismatchMitm:    return "pin_mismatch_mitm";
+    }
+    return "unconfigured";
 }
 
 const char* pendingOperationName(PendingOperation operation) noexcept {
@@ -217,6 +242,27 @@ public:
     std::optional<transport::RelayEndpoint>                    secondary_relay;
     // Volitelny Zero-TOFU pin verejneho klice primarniho relay.
     std::optional<crypto::X25519PublicKey>                     primary_service_key_pin;
+    // Sticky stav detekce MITM / neshody pripnuteho klice sluzby.
+    bool                                                       pin_mismatch_mitm = false;
+    // Pre-connect invisible rezim (atomicky pro rychle dotazy bez cekani).
+    std::atomic<bool>                                          invisible_flag{false};
+    // Callback pri odvolani zarizeni ze seznamu nebo pri AccountLost.
+    std::function<void(const std::vector<control::DeviceId>&)> revocation_callback;
+
+    struct RevocationWork {
+        std::vector<std::shared_ptr<connection::SessionConnection>> sessions_to_close;
+        std::vector<control::DeviceId>                              revoked_devices;
+        std::function<void(const std::vector<control::DeviceId>&)>  callback;
+
+        void execute() {
+            for (const auto& conn : sessions_to_close) {
+                if (conn != nullptr) conn->close();
+            }
+            if (callback && !revoked_devices.empty()) {
+                callback(revoked_devices);
+            }
+        }
+    };
 
     // -- pomocnici, volaji se se zamcenym mutexem --
     bool isOwnDevice(const control::DeviceId& device_id) const {
@@ -263,11 +309,14 @@ public:
 
     // -- vlakno sluzby --
     void serve(const std::shared_ptr<connection::ControlConnection>& control_link);
-    void handle(const connection::ControlConnectionEvent& event);
+    void handle(const connection::ControlConnectionEvent& event, const connection::ControlConnection& control_link);
     void handleClient(const control::ClientEvent& event);
     void storeAccount(const std::string& user_id, const crypto::P256PublicKey& user_public_key,
                       const std::vector<uint8_t>& signed_device_list, const std::vector<uint8_t>& wrapped_user_key, bool& stored);
-    void storeList(const std::vector<uint8_t>& signed_device_list);
+    void storeListLocked(const std::vector<uint8_t>& signed_device_list, RevocationWork& out_work);
+    RevocationWork collectRevokedLocked(const std::optional<identity::DeviceList>& old_list,
+                                        const std::optional<identity::DeviceList>& new_list);
+    RevocationWork collectAccountLostLocked();
 
     // Seznam, ktery relace prijala od protejsku (vola vlakno aplikace z relace).
     void peerDeviceList(const std::vector<uint8_t>& signed_device_list);
@@ -283,13 +332,14 @@ void DeviceCore::serve(const std::shared_ptr<connection::ControlConnection>& con
     while (!stopped) {
         const std::vector<connection::ControlConnectionEvent> batch = control_link->waitEvents(kServicePollMs);
         for (const connection::ControlConnectionEvent& event : batch) {
-            handle(event);
+            handle(event, *control_link);
             if (std::holds_alternative<connection::ConnectionStopped>(event)) stopped = true;
         }
         if (batch.empty() && stop.load()) break;   // disconnect(): fronta je prectena
     }
     if (options.thread_hook) options.thread_hook(false);
     const std::lock_guard<std::mutex> lock(mutex);
+    if (control_link->state().pin_mismatch) pin_mismatch_mitm = true;
     connected = false;
     link = LinkPhase::Stopped;
     failConnects("the control connection stopped");
@@ -297,9 +347,10 @@ void DeviceCore::serve(const std::shared_ptr<connection::ControlConnection>& con
     changed.notify_all();
 }
 
-void DeviceCore::handle(const connection::ControlConnectionEvent& event) {
+void DeviceCore::handle(const connection::ControlConnectionEvent& event, const connection::ControlConnection& control_link) {
     if (const auto* client = std::get_if<control::ClientEvent>(&event)) return handleClient(*client);
     const std::lock_guard<std::mutex> lock(mutex);
+    if (control_link.state().pin_mismatch) pin_mismatch_mitm = true;
     ConnectionChanged change;
     std::visit(Overloaded{
                    [&](const connection::LinkConnecting& connecting) {
@@ -359,13 +410,84 @@ void DeviceCore::storeAccount(const std::string& user_id, const crypto::P256Publ
     if (!stored) push(StorageFailed{"account", status.message});
 }
 
-void DeviceCore::storeList(const std::vector<uint8_t>& signed_device_list) {
+DeviceCore::RevocationWork DeviceCore::collectRevokedLocked(const std::optional<identity::DeviceList>& old_list,
+                                                            const std::optional<identity::DeviceList>& new_list) {
+    RevocationWork work;
+    const auto inNew = [&](const control::DeviceId& id) {
+        if (!new_list.has_value()) return false;
+        for (const identity::DeviceEntry& entry : new_list->devices) {
+            if (entry.device_id == id) return true;
+        }
+        return false;
+    };
+    const auto addRevoked = [&](const control::DeviceId& id) {
+        if (std::find(work.revoked_devices.begin(), work.revoked_devices.end(), id) == work.revoked_devices.end()) {
+            work.revoked_devices.push_back(id);
+        }
+    };
+    if (old_list.has_value()) {
+        for (const identity::DeviceEntry& entry : old_list->devices) {
+            if (!inNew(entry.device_id)) {
+                addRevoked(entry.device_id);
+                statuses.erase(entry.device_id);
+                const auto waiter = connects.find(entry.device_id);
+                if (waiter != connects.end() && !waiter->second.done) {
+                    waiter->second.done = true;
+                    waiter->second.error = makeError(ErrorCode::Io, "target device was revoked");
+                    changed.notify_all();
+                }
+            }
+        }
+    }
+    for (auto it = incoming.begin(); it != incoming.end();) {
+        const control::DeviceId& peer = it->second.event.from_device_id;
+        if (!inNew(peer) && !findContactPeer(peer).has_value()) {
+            direct->reject(peer, it->first);
+            it = incoming.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (Session* session : sessions) {
+        if (!session->peerAccountFp().has_value() && !inNew(session->peerDeviceId())) {
+            work.sessions_to_close.push_back(session->connection_);
+            addRevoked(session->peerDeviceId());
+        }
+    }
+    work.callback = revocation_callback;
+    return work;
+}
+
+DeviceCore::RevocationWork DeviceCore::collectAccountLostLocked() {
+    RevocationWork work;
+    work.revoked_devices.push_back(profile->deviceId());
+    for (Session* session : sessions) {
+        work.sessions_to_close.push_back(session->connection_);
+        if (!session->peerAccountFp().has_value() &&
+            std::find(work.revoked_devices.begin(), work.revoked_devices.end(), session->peerDeviceId()) ==
+                work.revoked_devices.end()) {
+            work.revoked_devices.push_back(session->peerDeviceId());
+        }
+    }
+    for (const auto& [sid, entry] : incoming) {
+        direct->reject(entry.event.from_device_id, sid);
+    }
+    incoming.clear();
+    failConnects("account lost");
+    work.callback = revocation_callback;
+    return work;
+}
+
+void DeviceCore::storeListLocked(const std::vector<uint8_t>& signed_device_list, RevocationWork& out_work) {
     if (profile->registrationState() == profile::RegistrationState::Unregistered) return;   // ucet ulozi udalost dokonceni
+    const std::optional<identity::DeviceList> old_list = listOf(profile->account());
     const Status status = profile->storeDeviceList(signed_device_list);
     if (!status.ok()) {
         push(StorageFailed{"device_list", status.message});
         return;
     }
+    const std::optional<identity::DeviceList> new_list = listOf(profile->account());
+    out_work = collectRevokedLocked(old_list, new_list);
     // Jmeno tohoto zarizeni urcuje seznam (prejmenovat ho smi i jiny pocitac uctu).
     const std::string name = nameOf(profile->deviceId());
     if (!name.empty() && name != profile->settings().name) {
@@ -375,7 +497,8 @@ void DeviceCore::storeList(const std::vector<uint8_t>& signed_device_list) {
 }
 
 void DeviceCore::handleClient(const control::ClientEvent& event) {
-    const std::lock_guard<std::mutex> lock(mutex);
+    RevocationWork revocation_work;
+    std::unique_lock<std::mutex> lock(mutex);
     std::visit(
         Overloaded{
             [&](const control::HelloCompleted& hello) {
@@ -401,7 +524,10 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                     if (!status.ok()) push(StorageFailed{"account", status.message});
                 }
                 push(Connected{registered});
-                if (hello.registration_lost) push(AccountLost{});
+                if (hello.registration_lost) {
+                    revocation_work = collectAccountLostLocked();
+                    push(AccountLost{});
+                }
             },
             [&](const control::OperationFailed& failed) {
                 const bool retryable = failed.error.code == control::ProtocolError::BadCode ||
@@ -525,7 +651,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 push(DeviceAddResolved{resolved.pairing_id, control::deviceAddOutcomeName(resolved.outcome), false});
             },
             [&](const control::DeviceListChanged& list) {
-                storeList(list.signed_device_list);
+                storeListLocked(list.signed_device_list, revocation_work);
                 push(DevicesChanged{list.version});
             },
             [&](const control::DevicesStatusReceived& received) {
@@ -565,6 +691,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                     profile->registrationState() == profile::RegistrationState::Registered) {
                     const Status status = profile->setAccountLost(true);
                     if (!status.ok()) push(StorageFailed{"account", status.message});
+                    revocation_work = collectAccountLostLocked();
                     push(AccountLost{});
                 }
             },
@@ -579,8 +706,11 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::InviteResultReceived& ev) { push(ev); },
             [&](const control::InviteCancelledReceived& ev) { push(ev); },
             [&](const control::ContactRemoved& ev) { push(ev); },
+            [&](const control::GroupEdgesSynced& ev) { push(ev); },
         },
         event);
+    lock.unlock();
+    revocation_work.execute();
 }
 
 void DeviceCore::peerDeviceList(const std::vector<uint8_t>& signed_device_list) {
@@ -588,12 +718,16 @@ void DeviceCore::peerDeviceList(const std::vector<uint8_t>& signed_device_list) 
     // pristim `hello`); bez spojeni rovnou do profilu.
     const std::shared_ptr<connection::ControlConnection> control_link = current();
     if (control_link != nullptr && control_link->acceptPeerDeviceList(signed_device_list).ok()) return;
-    const std::lock_guard<std::mutex> lock(mutex);
+    RevocationWork revocation_work;
+    std::unique_lock<std::mutex> lock(mutex);
     if (profile->registrationState() == profile::RegistrationState::Unregistered) return;
     const uint32_t before = profile->highestDeviceListVersion();
-    if (profile->storeDeviceList(signed_device_list).ok() && profile->highestDeviceListVersion() != before) {
+    storeListLocked(signed_device_list, revocation_work);
+    if (profile->highestDeviceListVersion() != before) {
         push(DevicesChanged{profile->highestDeviceListVersion()});
     }
+    lock.unlock();
+    revocation_work.execute();
 }
 
 // ---- Session -----------------------------------------------------------------------------------------
@@ -661,9 +795,12 @@ Status Session::waitOpen(int timeout_ms) {
 Status Session::send(control::ByteView data) { return connection_->send(data); }
 
 Session::Received Session::receive(int timeout_ms) {
-    if (buffered_.empty() && !ended_) {
-        connection::SessionConnection::Batch batch = connection_->wait(timeout_ms);
+    const Clock::time_point deadline = deadlineAfter(timeout_ms);
+    while (buffered_.empty() && !ended_) {
+        const int left = remainingMs(deadline);
+        connection::SessionConnection::Batch batch = connection_->wait(left);
         absorb(batch);
+        if (left == 0) break;
     }
     Received out;
     out.data = std::move(buffered_);
@@ -712,12 +849,14 @@ Result<std::unique_ptr<Device>> Device::open(Options options) {
             options.primary_service_key_pin.has_value()
                 ? options.primary_service_key_pin
                 : (pin.has_value() ? std::optional<crypto::X25519PublicKey>(pin->service_key) : std::nullopt);
-        const Status valid = validateSecondaryRelay(*options.secondary_relay, primary_key);
+        const Status valid =
+            validateSecondaryRelay(*options.secondary_relay, primary_key, optionalPrimaryAddress(*opened.value()));
         if (!valid.ok()) return valid;
     }
     auto core = std::make_shared<DeviceCore>();
     core->secondary_relay = options.secondary_relay;
     core->primary_service_key_pin = options.primary_service_key_pin;
+    core->invisible_flag.store(options.invisible, std::memory_order_relaxed);
     core->options = std::move(options);
     core->proxy_password_for = opened.value()->settings().proxy;
     core->profile = opened.take();
@@ -764,9 +903,24 @@ DeviceStatus Device::status() const {
     out.started = core.connection != nullptr && !core.service_done;
     out.link = core.link;
     out.connected = core.connected;
+    out.invisible = core.invisible_flag.load(std::memory_order_relaxed);
     out.attempt = core.attempt;
     out.close_reason = core.close_reason;
-    out.active_relay = core.connection != nullptr ? core.connection->state().active_relay : transport::RelayRole::Primary;
+    const connection::ControlConnection::State conn_state =
+        core.connection != nullptr ? core.connection->state() : connection::ControlConnection::State{};
+    out.active_relay = core.connection != nullptr ? conn_state.active_relay : transport::RelayRole::Primary;
+    if (core.pin_mismatch_mitm || conn_state.pin_mismatch) {
+        out.gateway_state = GatewayState::PinMismatchMitm;
+    } else if (!out.started) {
+        out.gateway_state = GatewayState::Unconfigured;
+    } else if (out.connected) {
+        out.gateway_state = out.active_relay == transport::RelayRole::Secondary ? GatewayState::ConnectedSecondary
+                                                                                : GatewayState::ConnectedPrimary;
+    } else if (out.link == LinkPhase::Waiting) {
+        out.gateway_state = GatewayState::OfflineRetrying;
+    } else {
+        out.gateway_state = GatewayState::Connecting;
+    }
     out.pending = core.pending;
     out.pairing_code = core.pairing_code;
     return out;
@@ -798,10 +952,11 @@ Status Device::setSecondaryRelay(std::optional<transport::RelayEndpoint> endpoin
             core_->primary_service_key_pin.has_value()
                 ? core_->primary_service_key_pin
                 : (pin.has_value() ? std::optional<crypto::X25519PublicKey>(pin->service_key) : std::nullopt);
-        const Status valid = validateSecondaryRelay(*endpoint, primary_key);
+        const Status valid = validateSecondaryRelay(*endpoint, primary_key, optionalPrimaryAddress(*core_->profile));
         if (!valid.ok()) return valid;
     }
     core_->secondary_relay = std::move(endpoint);
+    core_->pin_mismatch_mitm = false;
     return okStatus();
 }
 
@@ -817,12 +972,30 @@ Status Device::setPrimaryServiceKeyPin(std::optional<crypto::X25519PublicKey> pi
         if (!valid.ok()) return valid;
     }
     core_->primary_service_key_pin = std::move(pin);
+    core_->pin_mismatch_mitm = false;
     return okStatus();
 }
 
 std::optional<crypto::X25519PublicKey> Device::primaryServiceKeyPin() const {
     const std::lock_guard<std::mutex> lock(core_->mutex);
     return core_->primary_service_key_pin;
+}
+
+void Device::setInvisible(bool invisible) {
+    core_->invisible_flag.store(invisible, std::memory_order_relaxed);
+}
+
+bool Device::invisible() const noexcept {
+    return core_->invisible_flag.load(std::memory_order_relaxed);
+}
+
+void Device::setRevocationCallback(std::function<void(const std::vector<control::DeviceId>&)> callback) {
+    const std::lock_guard<std::mutex> lock(core_->mutex);
+    core_->revocation_callback = std::move(callback);
+}
+
+Status Device::deleteHardwareKeys() {
+    return core_->profile->deviceKeys().deleteStoredKeys();
 }
 
 Status Device::setSetting(std::string_view key, std::string_view value) {
@@ -848,6 +1021,31 @@ Status Device::setSetting(std::string_view key, std::string_view value) {
         if (key == "name" && core.profile->registrationState() != profile::RegistrationState::Unregistered) {
             return makeError(ErrorCode::InvalidArgument, "the name of a device in an account is changed with rename()");
         }
+        if (key == "relay" && !value.empty()) {
+            const Result<transport::RelayAddress> parsed_primary = transport::RelayAddress::parse(value);
+            if (!parsed_primary.ok()) return parsed_primary.error();
+            if (core.secondary_relay.has_value()) {
+                const Result<transport::RelayAddress> parsed_secondary =
+                    transport::RelayAddress::parse(core.secondary_relay->host);
+                if (parsed_secondary.ok() && parsed_primary.value().sameEndpoint(parsed_secondary.value())) {
+                    return makeError(ErrorCode::InvalidArgument,
+                                     "primary relay must not have the same address as secondary relay");
+                }
+                if (core.secondary_relay->service_key.has_value()) {
+                    if (core.primary_service_key_pin.has_value() &&
+                        crypto::constantTimeEqual(*core.primary_service_key_pin, *core.secondary_relay->service_key)) {
+                        return makeError(ErrorCode::VerificationFailed,
+                                         "primary and secondary relay service keys must not match");
+                    }
+                    const std::optional<profile::ServicePin> stored_pin = core.profile->servicePin();
+                    if (stored_pin.has_value() && stored_pin->relay == parsed_primary.value().display() &&
+                        crypto::constantTimeEqual(stored_pin->service_key, *core.secondary_relay->service_key)) {
+                        return makeError(ErrorCode::VerificationFailed,
+                                         "primary and secondary relay service keys must not match");
+                    }
+                }
+            }
+        }
     }
     const Status status = core.profile->setSetting(key, key == "proxy" && value.empty() ? std::string_view("auto") : value);
     if (status.ok() && key == "log.level" && core.own_logger != nullptr) {
@@ -864,7 +1062,7 @@ Status Device::connect() {
             return makeError(ErrorCode::InvalidArgument, "the device is already connecting or connected");
         }
     }
-    disconnect();   // uklid po spojeni, ktere skoncilo samo
+    disconnectInternal(false);   // uklid po spojeni, ktere skoncilo samo (zachova sticky PinMismatchMitm)
 
     const profile::Settings settings = core.profile->settings();
     if (settings.relay.empty()) return makeError(ErrorCode::InvalidArgument, "no relay is set (setting `relay`)");
@@ -872,6 +1070,20 @@ Status Device::connect() {
     if (!relay.ok()) return relay.error();
     const std::optional<control::ClientAccount> account = core.profile->account();
     const std::string realm = account.has_value() ? core.profile->accountRealm() : settings.realm;
+
+    std::optional<crypto::X25519PublicKey>  primary_pin;
+    std::optional<transport::RelayEndpoint> secondary;
+    {
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        primary_pin = core.primary_service_key_pin;
+        secondary = core.secondary_relay;
+    }
+    const std::optional<profile::ServicePin> stored_pin = core.profile->servicePin();
+    const bool has_stored_primary_pin = stored_pin.has_value() && stored_pin->relay == relay.value().display();
+    if (core.options.require_service_key_pin && !primary_pin.has_value() && !has_stored_primary_pin) {
+        return makeError(ErrorCode::InvalidArgument,
+                         "require_service_key_pin is enabled, but no service key pin is configured for primary relay");
+    }
 
     // Volby transportu pro toto spojeni: proxy z nastaveni (volba volajiciho ma prednost).
     core.direct->resume();
@@ -887,28 +1099,130 @@ Status Device::connect() {
         const std::lock_guard<std::mutex> used(use->mutex);
         use->proxy = proxy;
     };
+
+    crypto::X25519PublicKey primary_service_key{};
+    bool                    has_primary_service_key = false;
+    bool                    start_on_secondary = false;
+
     const Result<connection::Compat> compat = connection::fetchCompat(relay.value(), profile::libraryVersion(), transport_options);
-    if (!compat.ok()) return compat.error();
-    if (!compat.value().compatible) {
-        return makeError(ErrorCode::Unsupported, "relay " + relay.value().display() + " (version " + compat.value().relay_version +
-                                                     ") requires client version " + compat.value().minimum_client_version +
-                                                     " or newer, this is " + profile::libraryVersion());
+    if (compat.ok()) {
+        if (!compat.value().compatible) {
+            return makeError(ErrorCode::Unsupported, "relay " + relay.value().display() + " (version " + compat.value().relay_version +
+                                                         ") requires client version " + compat.value().minimum_client_version +
+                                                         " or newer, this is " + profile::libraryVersion());
+        }
+        if (primary_pin.has_value() && !crypto::constantTimeEqual(compat.value().service_key, *primary_pin)) {
+            const std::lock_guard<std::mutex> lock(core.mutex);
+            core.pin_mismatch_mitm = true;
+            return makeError(ErrorCode::VerificationFailed,
+                             "relay " + relay.value().display() + " service key does not match primary_service_key_pin");
+        }
+        const Status pinned = core.profile->pinServiceKey(relay.value(), compat.value().service_key);
+        if (!pinned.ok()) {
+            if (pinned.code == ErrorCode::VerificationFailed) {
+                const std::lock_guard<std::mutex> lock(core.mutex);
+                core.pin_mismatch_mitm = true;
+            }
+            return pinned;
+        }
+        primary_service_key = compat.value().service_key;
+        has_primary_service_key = true;
+    } else {
+        const ErrorCode err_code = compat.error().code;
+        const bool network_failure = err_code == ErrorCode::Io || err_code == ErrorCode::Timeout ||
+                                     err_code == ErrorCode::NotFound || err_code == ErrorCode::Busy;
+        if (!network_failure || !secondary.has_value()) {
+            return compat.error();
+        }
+        const std::optional<crypto::X25519PublicKey> known_primary =
+            primary_pin.has_value()
+                ? primary_pin
+                : (has_stored_primary_pin ? std::optional<crypto::X25519PublicKey>(stored_pin->service_key) : std::nullopt);
+        const Status valid_sec = validateSecondaryRelay(*secondary, known_primary, relay.value());
+        if (!valid_sec.ok()) return valid_sec;
+        const Result<transport::RelayAddress> parsed_secondary = transport::RelayAddress::parse(secondary->host);
+        if (!parsed_secondary.ok()) return parsed_secondary.error();
+
+        const Result<connection::Compat> sec_compat =
+            connection::fetchCompat(parsed_secondary.value(), profile::libraryVersion(), transport_options);
+        if (!sec_compat.ok()) return sec_compat.error();
+        if (!sec_compat.value().compatible) {
+            return makeError(ErrorCode::Unsupported,
+                             "secondary relay " + parsed_secondary.value().display() + " (version " +
+                                 sec_compat.value().relay_version + ") requires client version " +
+                                 sec_compat.value().minimum_client_version + " or newer, this is " + profile::libraryVersion());
+        }
+        if (!crypto::constantTimeEqual(sec_compat.value().service_key, *secondary->service_key)) {
+            const std::lock_guard<std::mutex> lock(core.mutex);
+            core.pin_mismatch_mitm = true;
+            return makeError(ErrorCode::VerificationFailed,
+                             "secondary relay " + parsed_secondary.value().display() +
+                                 " service key does not match pinned secondary service_key");
+        }
+        if (primary_pin.has_value()) {
+            const Status pinned = core.profile->pinServiceKey(relay.value(), *primary_pin);
+            if (!pinned.ok()) {
+                if (pinned.code == ErrorCode::VerificationFailed) {
+                    const std::lock_guard<std::mutex> lock(core.mutex);
+                    core.pin_mismatch_mitm = true;
+                }
+                return pinned;
+            }
+            primary_service_key = *primary_pin;
+            has_primary_service_key = true;
+        } else if (has_stored_primary_pin) {
+            primary_service_key = stored_pin->service_key;
+            has_primary_service_key = true;
+        }
+        start_on_secondary = true;
     }
-    std::optional<crypto::X25519PublicKey> primary_pin;
-    {
-        const std::lock_guard<std::mutex> lock(core.mutex);
-        primary_pin = core.primary_service_key_pin;
-    }
-    if (primary_pin.has_value() && compat.value().service_key != *primary_pin) {
-        return makeError(ErrorCode::VerificationFailed,
-                         "relay " + relay.value().display() + " service key does not match primary_service_key_pin");
-    }
-    const Status pinned = core.profile->pinServiceKey(relay.value(), compat.value().service_key);
-    if (!pinned.ok()) return pinned;
 
     connection::ControlConnection::Config config;
     config.relay = relay.value();
-    config.client.service_key = compat.value().service_key;
+    config.client.service_key = primary_service_key;
+    config.has_primary_service_key = has_primary_service_key;
+    config.initial_secondary = start_on_secondary;
+    if (!has_primary_service_key) {
+        std::weak_ptr<DeviceCore> weak_core = core_;
+        const transport::RelayAddress primary_addr = relay.value();
+        config.resolve_primary_service_key = [weak_core, primary_addr, transport_options]() -> Result<crypto::X25519PublicKey> {
+            const std::shared_ptr<DeviceCore> locked = weak_core.lock();
+            if (locked == nullptr) return makeError(ErrorCode::Io, "device was closed");
+            const Result<connection::Compat> primary_compat =
+                connection::fetchCompat(primary_addr, profile::libraryVersion(), transport_options);
+            if (!primary_compat.ok()) return primary_compat.error();
+            if (!primary_compat.value().compatible) {
+                return makeError(ErrorCode::Unsupported, "primary relay does not accept this client version");
+            }
+            std::optional<crypto::X25519PublicKey> pin;
+            std::optional<transport::RelayEndpoint> sec;
+            {
+                const std::lock_guard<std::mutex> lock(locked->mutex);
+                pin = locked->primary_service_key_pin;
+                sec = locked->secondary_relay;
+            }
+            if (pin.has_value() && !crypto::constantTimeEqual(primary_compat.value().service_key, *pin)) {
+                const std::lock_guard<std::mutex> lock(locked->mutex);
+                locked->pin_mismatch_mitm = true;
+                return makeError(ErrorCode::VerificationFailed, "primary relay service key does not match pin");
+            }
+            if (sec.has_value() && sec->service_key.has_value() &&
+                crypto::constantTimeEqual(primary_compat.value().service_key, *sec->service_key)) {
+                const std::lock_guard<std::mutex> lock(locked->mutex);
+                locked->pin_mismatch_mitm = true;
+                return makeError(ErrorCode::VerificationFailed, "primary relay shares secondary service key");
+            }
+            const Status pinned = locked->profile->pinServiceKey(primary_addr, primary_compat.value().service_key);
+            if (!pinned.ok()) {
+                if (pinned.code == ErrorCode::VerificationFailed) {
+                    const std::lock_guard<std::mutex> lock(locked->mutex);
+                    locked->pin_mismatch_mitm = true;
+                }
+                return pinned;
+            }
+            return primary_compat.value().service_key;
+        };
+    }
     config.client.device_keys = &core.profile->deviceKeys();
     config.client.logger = core.options.logger;
     config.client.realm = realm;
@@ -918,14 +1232,14 @@ Status Device::connect() {
     if (!config.client.client_role_applications.empty()) config.client.client_role_applications.emplace_back(kDirectApplication);
     config.client.contact_applications = core.options.contact_applications;
     config.client.allow_phone_user_key = core.options.allow_phone_user_key;
-    std::optional<transport::RelayEndpoint> secondary;
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
         config.client.contact_peers = core.contact_peers;
-        secondary = core.secondary_relay;
     }
     if (secondary.has_value()) {
-        const Status valid = validateSecondaryRelay(*secondary, compat.value().service_key);
+        const std::optional<crypto::X25519PublicKey> opt_primary_key =
+            has_primary_service_key ? std::optional<crypto::X25519PublicKey>(primary_service_key) : std::nullopt;
+        const Status valid = validateSecondaryRelay(*secondary, opt_primary_key, relay.value());
         if (!valid.ok()) return valid;
         const Result<transport::RelayAddress> parsed_secondary = transport::RelayAddress::parse(secondary->host);
         if (!parsed_secondary.ok()) return parsed_secondary.error();
@@ -940,6 +1254,7 @@ Status Device::connect() {
     if (!opened.ok()) return opened.error();
 
     const std::lock_guard<std::mutex> lock(core.mutex);
+    core.pin_mismatch_mitm = false;
     core.connection = std::shared_ptr<connection::ControlConnection>(opened.take());
     core.stop.store(false);
     core.service_done = false;
@@ -969,7 +1284,7 @@ Status Device::waitConnected(int timeout_ms) {
     return makeError(ErrorCode::Io, "the control connection ended: " + (core.stop_detail.empty() ? std::string("closed") : core.stop_detail));
 }
 
-void Device::disconnect() {
+void Device::disconnectInternal(bool clear_pin_mismatch) {
     DeviceCore& core = *core_;
     std::shared_ptr<connection::ControlConnection> link;
     std::thread service;
@@ -984,8 +1299,9 @@ void Device::disconnect() {
         core.stop.store(true);
     }
     if (service.joinable()) service.join();
-    core.direct->stop();   // bez zamku: vlakna primych cest koncí sama
+    core.direct->stop();   // bez zamku: vlakna primych cest konci sama
     const std::lock_guard<std::mutex> lock(core.mutex);
+    if (clear_pin_mismatch) core.pin_mismatch_mitm = false;
     core.connected = false;
     core.link = LinkPhase::Stopped;
     core.pending = PendingOperation::None;
@@ -994,6 +1310,10 @@ void Device::disconnect() {
     core.incoming.clear();
     core.service_done = true;
     core.changed.notify_all();
+}
+
+void Device::disconnect() {
+    disconnectInternal(true);
 }
 
 void Device::reconnectNow() {
@@ -1106,8 +1426,29 @@ Status Device::rename(const control::DeviceId& device_id, std::string_view name)
 }
 Status Device::revoke(const control::DeviceId& device_id) {
     DeviceCore& core = *core_;
-    return operate(core, [&](connection::ControlConnection& link) { return link.revokeDevice(device_id); },
-                   [&] { core.statuses.erase(device_id); });
+    const std::shared_ptr<connection::ControlConnection> link = core.current();
+    if (link == nullptr) return makeError(ErrorCode::Io, "the device is not connected");
+    const Status status = link->revokeDevice(device_id);
+    if (!status.ok()) return status;
+    const std::vector<uint8_t> new_signed = link->state().signed_device_list;
+    DeviceCore::RevocationWork work;
+    {
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        core.statuses.erase(device_id);
+        if (!new_signed.empty()) {
+            core.storeListLocked(new_signed, work);
+        }
+        // I kdyz vlakno sluzby uz stihlo novy seznam ulozit driv, pockame zde na uzavreni vsech relaci odvolaneho zarizeni.
+        for (Session* session : core.sessions) {
+            if (!session->peerAccountFp().has_value() && session->peerDeviceId() == device_id &&
+                std::find(work.sessions_to_close.begin(), work.sessions_to_close.end(), session->connection_) ==
+                    work.sessions_to_close.end()) {
+                work.sessions_to_close.push_back(session->connection_);
+            }
+        }
+    }
+    work.execute();
+    return okStatus();
 }
 
 Status Device::resetAccount() {
@@ -1144,6 +1485,11 @@ Status Device::queryInviteStatus(const control::InviteHandle& handle) {
 Status Device::removeContact(std::string_view peer_user_id) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.removeContact(peer_user_id); });
 }
+Status Device::syncGroupEdges(std::string_view group_id, const std::vector<std::string>& member_user_ids, bool remove) {
+    return operate(*core_, [&](connection::ControlConnection& link) {
+        return link.syncGroupEdges(group_id, member_user_ids, remove);
+    });
+}
 
 Status Device::forgetServiceKey() {
     DeviceCore& core = *core_;
@@ -1151,7 +1497,9 @@ Status Device::forgetServiceKey() {
     if (core.connection != nullptr && !core.service_done) {
         return makeError(ErrorCode::InvalidArgument, "the service key cannot be forgotten while connected");
     }
-    return core.profile->forgetServicePin();
+    const Status status = core.profile->forgetServicePin();
+    if (status.ok()) core.pin_mismatch_mitm = false;
+    return status;
 }
 
 Result<control::ConnectAccepted> Device::requestConnect(const control::DeviceId& device_id, std::string_view application,
@@ -1402,8 +1750,9 @@ std::vector<SessionInfo> Device::sessions() const {
     const std::lock_guard<std::mutex> lock(core_->mutex);
     std::vector<SessionInfo> out;
     for (const Session* session : core_->sessions) {
-        SessionInfo info = session->info_;
         const connection::SessionConnection::State state = session->state();
+        if (state.stopped || state.session == control::DeviceSession::State::Closed) continue;
+        SessionInfo info = session->info_;
         info.bytes_sent = state.bytes_sent;
         info.bytes_received = state.bytes_received;
         out.push_back(std::move(info));

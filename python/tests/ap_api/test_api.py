@@ -208,6 +208,64 @@ class HelperTests(unittest.TestCase):
         self.assertEqual([(entry.channel, entry.level) for entry in connection.take_log()], [("ap.relay", "WARNING")])
         self.assertEqual(connection.take_log(), [])
 
+    def test_bytes_keys_der_to_raw64_last_error_info_and_hardware_keys(self):
+        # 1. _native.decode prevadi "handle" i "box" z hex na bytes.
+        decoded = _native.decode({"handle": "0102030405060708", "box": "deadbeef"})
+        self.assertEqual(decoded.handle, bytes.fromhex("0102030405060708"))
+        self.assertEqual(decoded.box, bytes.fromhex("deadbeef"))
+
+        # 2. p256_der_to_raw64: High-S DER -> kanonicky 64B Low-S; neplatny DER -> FormatError + last_error_info().
+        der_high_s = bytes.fromhex(
+            "3046022100efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
+            "022100f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8"
+        )
+        expected_low_s = bytes.fromhex(
+            "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716"
+            "0834e36ad29a83bf2bc9385e491d6099c8fdf9d1ed67aa7ea5f51f93782857a9"
+        )
+        self.assertEqual(ap.p256_der_to_raw64(der_high_s), expected_low_s)
+        with self.assertRaises(ap.FormatError):
+            ap.p256_der_to_raw64(b"\x30\x06\x02\x01\x80\x02\x01\x01")
+        err = ap.last_error_info()
+        self.assertEqual(err.error_name, "Format")
+        self.assertEqual(err.category, "format")
+        self.assertTrue(err.detail)
+
+        # 3. HardwareKeys adapter: Low-S normalizace v C++, delete_hardware() a uvolneni vazby bez uniku pameti.
+        pc = self.world["devices"]["pc"]
+        serialized_pc = bytes.fromhex(pc["signing_private_scalar"]) + bytes.fromhex(pc["key_agreement_private_scalar"])
+        with core.DeviceKeys.from_serialized(serialized_pc) as ref_keys:
+            low_ka_sig = ref_keys.describe().key_agreement_signature
+        p256_order = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+        r_bytes, s_low = low_ka_sig[:32], int.from_bytes(low_ka_sig[32:], "big")
+        high_ka_sig = r_bytes + (p256_order - s_low).to_bytes(32, "big")
+
+        deleted_calls = []
+        live_before = len(core._LIVE_HARDWARE_BINDINGS)
+        hw = ap.HardwareKeys(
+            signing_public_key=bytes.fromhex(pc["signing_key"]),
+            agreement_public_key=lambda: bytes.fromhex(pc["key_agreement_key"]),
+            sign=lambda _msg: high_ka_sig,
+            agree=lambda _peer: b"\x11" * 32,
+            key_store_name="test_tpm",
+            delete_keys=lambda: deleted_calls.append(True),
+        )
+        with core.DeviceKeys.from_callbacks(hw) as keys:
+            self.assertEqual(len(core._LIVE_HARDWARE_BINDINGS), live_before + 1)
+            desc = keys.describe()
+            self.assertEqual(desc.device_id.hex(), pc["device_id"])
+            self.assertEqual(desc.key_agreement_signature, low_ka_sig)
+            keys.delete_hardware()
+            self.assertEqual(len(deleted_calls), 1)
+        self.assertEqual(len(core._LIVE_HARDWARE_BINDINGS), live_before)
+
+        # Selhani pri vytvareni (neplatny verejny klic) nesmi nechat zive vazby v _LIVE_HARDWARE_BINDINGS.
+        bad_hw = ap.HardwareKeys(b"\x04" + b"\x00" * 64, bytes.fromhex(pc["key_agreement_key"]),
+                                 lambda _msg: low_ka_sig, lambda _peer: b"\x11" * 32)
+        with self.assertRaises(ap.InvalidArgumentError):
+            core.DeviceKeys.from_callbacks(bad_hw)
+        self.assertEqual(len(core._LIVE_HARDWARE_BINDINGS), live_before)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -660,6 +660,10 @@ private:
             REQUIRE(target->server->notify(incoming).ok());
             return;
         }
+        if (std::holds_alternative<GroupEdgesSyncCmd>(command.body)) {
+            REQUIRE(connection.server->complete(command.id, CommandResult{}, now_ms).ok());
+            return;
+        }
         if (std::holds_alternative<RefreshPresence>(command.body)) {
             ++presence_refreshes;
             return;

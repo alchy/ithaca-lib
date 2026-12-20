@@ -1,6 +1,6 @@
 # ap – katalog zpráv (verze 1)
 
-Zprávy mezi zařízením a `ap-relay` pro kroky 0 → V3 (stránka [apssh `docs/architektura.html`](https://github.com/alchy/apssh/blob/main/docs/architektura.html), část K).
+Zprávy mezi zařízením a `ap-relay` pro kroky 0 → V3.
 Návrh: [`../ap/design.md`](../ap/design.md) (vrstva A).
 
 **Závazné schéma je [`ap-messages.cddl`](ap-messages.cddl)** (CDDL, RFC 8610) – přesné typy,
@@ -33,7 +33,7 @@ v CBOR: `tests/fixtures/ap/messages.json`; celé toky (zprávy v pořadí a log 
 | `device_name` | text, 1–64 B UTF-8 | NFC, bez řídicích znaků |
 | `device_class` | `computer` · `phone` | |
 | `role` | `client` · `server` · `both` | |
-| `application` | text | `[a-z][a-z0-9]{0,31}` (`apssh`, `chat`) |
+| `application` | text | `[a-z][a-z0-9]{0,31}` (`shell`, `chat`, `notes`, `remoteadmin`) |
 | `request_id` | číslo 0 … 2³²−1 | odesílatel čísluje od 1, na spojení se neopakuje |
 | `protocol_versions` | pole 1–8 čísel, vzestupně | verze řídicích zpráv, které zařízení umí (dnes `[1]`) |
 | `registration_id`, `pairing_id`, `session_id` | bajty, 16 | náhodné (128 bitů), přiděluje relay |
@@ -74,7 +74,7 @@ operaci založilo (identitu zná z obalu relay), takže nejsou tajemstvím.
 |---|---|
 | před `hello` | jen `hello` (a `ping`) |
 | `unregistered` | `hello`, `register`, `register_confirm`, `account_init`, `register_cancel`, `device_add_request`, `device_add_confirm`, `ping` |
-| `registered` | `hello`, `device_add_approve`, `device_add_reject`, `connect`, `ping` |
+| `registered` | `hello`, `device_add_approve`, `device_add_reject`, `connect`, `invite_*`, `contact_remove`, `group_edges_sync`, `ping` |
 
 - Registrované zařízení **nesmí** poslat `register` ani `device_add_request` (účet se resetuje
   jen ze zařízení bez účtu, R3).
@@ -207,8 +207,8 @@ v auditu a v `devices_status` (A7).
 | `device_list_update` | relay → zařízení účtu (oznámení) | `device_list` | – | – |
 | `devices_status` | relay → zařízení účtu (oznámení) | `devices: [{device_id, online, device_info, recent_addresses}]` | – | – |
 
-- `connect` na **sebe** (`target_device_id` = vlastní `device_id`) → `invalid`. `connect` na
-  zařízení, které není v seznamu účtu volajícího (neznámé nebo cizí) → `not_allowed`; relay
+- `connect` na **sebe** (`target_device_id` = vlastní `device_id`) → `not_allowed`. `connect` na
+  zařízení, které není v seznamu účtu volajícího → `not_allowed` (pokud `application` není výslovně povolena politikou realmu `cross_account_applications`); relay
   tím neprozradí, zda takové zařízení existuje. Cíl v seznamu bez řídicího spojení →
   `peer_offline`.
 - `connect` + `incoming_session`: každá strana dostane **vlastní** `session_token`. Obě otevřou
@@ -246,7 +246,7 @@ Jiná nebo chybějící pole → zpráva se zahodí. Údaje jsou tvrzení protě
 
 ### 7.2 Zpráva `punch` (zkouška přímé cesty, relace aplikace `punch`)
 
-Na vyžádání (`apssh punch <zařízení>`). Rámec jako u `route`, nejvýš 512 B: `{"type": "punch",
+Na vyžádání (`punchDevice(device, peer)`). Rámec jako u `route`, nejvýš 512 B: `{"type": "punch",
 "candidates": [{"address": bytes 4, "port": 1–65535}] (nejvýš 8), ? "token": bytes 16}`. Volající
 posílá `token` a své adresy, volaný své adresy. Adresy 0.x a 224.0.0.0 a vyšší se odmítnou. Obě
 strany pak 8 s posílají každých 200 ms na adresy protějšku UDP paket `"APP1" | druh (1 ping,

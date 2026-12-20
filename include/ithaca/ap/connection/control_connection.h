@@ -77,6 +77,10 @@ public:
         std::optional<crypto::X25519PublicKey>  secondary_service_key;
         transport::LinkOpener                   secondary_opener;
         transport::RelayFailoverPolicy          failover;
+        // Cold-start failover: start rovnou na sekundarnim relayi (primar pri startu nedostupny).
+        bool                                    initial_secondary = false;
+        bool                                    has_primary_service_key = true;
+        std::function<Result<crypto::X25519PublicKey>()> resolve_primary_service_key;
     };
 
     enum class LinkPhase : uint8_t { Connecting, Open, Waiting, Stopped };
@@ -92,6 +96,7 @@ public:
         uint32_t                     device_list_version = 0;
         std::vector<uint8_t>         signed_device_list;
         transport::RelayRole         active_relay = transport::RelayRole::Primary;
+        bool                         pin_mismatch = false;
     };
 
     // Overi konfiguraci a spusti vlakno spojeni; na spojeni neceka.
@@ -135,6 +140,8 @@ public:
     Status rejectInvite(const control::InviteHandle& handle);
     Status queryInviteStatus(const control::InviteHandle& handle);
     Status removeContact(std::string_view peer_user_id);
+    Status syncGroupEdges(std::string_view group_id, const std::vector<std::string>& member_user_ids,
+                          bool remove = false);
 
     // Relace nad datovou nohou z udalosti ConnectAccepted (volajici) / IncomingSessionReceived
     // (cil): slozi adresu nohy z adresy relay a uzlu a otevre ji vlastnim vlaknem. Relace je pak
@@ -191,6 +198,7 @@ private:
     transport::RelayRole                    active_role_ = transport::RelayRole::Primary;   // jen vlakno spojeni
     bool                                    established_ = false;
     bool                                    wants_reconnect_ = true;
+    bool                                    pin_mismatch_ = false;
     bool                                    thread_announced_ = false;
     int                                     attempt_ = 0;
     control::CloseReason                    last_close_reason_ = control::CloseReason::None;

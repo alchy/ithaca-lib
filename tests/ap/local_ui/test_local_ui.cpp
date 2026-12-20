@@ -2,7 +2,7 @@
 // @purpose   Test mistniho weboveho rozhrani bez sluzby aplikace: bearer token, vlastni sluzba a stranka jine aplikace s ochranou pozadavku, vyjimka sluzby (500) a spoustec prohlizece.
 // @depends   ap_local_web
 //
-// Sluzbu a stranku `apssh gui` (LocalService, apsshPage) zkousi aplikace apssh (apssh/tests/local_ui).
+// Sluzbu a stranku aplikacniho rozhrani zkousi nadrazena aplikace ve vlastnich testech.
 #include <doctest.h>
 
 #include "../../io/io_test_dir.h"

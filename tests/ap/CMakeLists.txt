@@ -60,7 +60,8 @@ if(ITHACA_LIB_WITH_AP)
         set_tests_properties(${_name} PROPERTIES TIMEOUT 60)
     endfunction()
     _ap_network_test(websocket_link ithaca::ap_connection ithaca::ap_transport ithaca::net ithaca::crypto)
-    _ap_network_test(connections ithaca::ap_device ithaca::ap_connection ithaca::ap_control ithaca::ap_transport ithaca::net ${_ap_all})
+    _ap_network_test(connections ithaca::ap_connection ithaca::ap_control ithaca::ap_transport ithaca::net ${_ap_all})
+    _ap_network_test(device_network ithaca::ap_device ithaca::ap_connection ithaca::ap_control ithaca::ap_transport ithaca::net ${_ap_all})
 
     # Prekladane priklady ze stranek docs/api/ap_*.md.
     ithaca_add_test(test_ap_codec_example "${CMAKE_CURRENT_SOURCE_DIR}/codec/example_ap_codec.cpp" ithaca::ap_codec)
@@ -82,7 +83,7 @@ if(ITHACA_LIB_WITH_AP)
         add_test(NAME test_ap_events_catalog_generated
             COMMAND "${ITHACA_LIB_PYTHON}" "${ITHACA_LIB_SOURCE_DIR}/tools/ap/generate_event_catalog.py" --check)
         set_tests_properties(test_ap_events_catalog_generated PROPERTIES TIMEOUT 60)
-        # Knihovna nezna jmena aplikaci (apssh, apchat) - jen v src/ a include/.
+        # Knihovna a dokumentace neobsahuji proprietarni jmena aplikaci ani odkazy.
         add_test(NAME test_ap_no_app_names
             COMMAND "${ITHACA_LIB_PYTHON}" "${ITHACA_LIB_SOURCE_DIR}/tools/ap/check_app_names.py")
         set_tests_properties(test_ap_no_app_names PROPERTIES TIMEOUT 60)

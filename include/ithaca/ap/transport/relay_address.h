@@ -30,6 +30,8 @@ struct RelayAddress {
     std::string hostHeader() const;
     // "host:port" pro log (pole `relay` katalogu udalosti).
     std::string display() const;
+    // Shoda kanonickeho koncoveho bodu: host bez rozliseni velikosti pismen ASCII + stejny port.
+    bool sameEndpoint(const RelayAddress& other) const noexcept;
 
     bool operator==(const RelayAddress&) const = default;
 };

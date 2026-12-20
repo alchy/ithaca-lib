@@ -1,6 +1,6 @@
 // @component ap_transport
 // @purpose   Implementace DatagramCipher a NoiseDatagramLink: AEAD sifrovani datagramu, 64paketove anti-replay okno, 0-RTT HKDF a primy UDP prenos bez KCP.
-// @depends   core, crypto, net
+// @depends   crypto, net
 // @thread    any
 #include <ithaca/ap/transport/noise_datagram_link.h>
 
@@ -116,8 +116,9 @@ public:
             const int     got = socket_->receiveDatagram(buffer, from, wait_ms, waker_.get(), &woken);
             if (woken) return makeError(ErrorCode::Cancelled, "datagram receive woken");
             if (cipher_.isClosed()) return makeError(ErrorCode::Io, "datagram link is closed");
+            if (got < 0) return makeError(ErrorCode::Io, "datagram UDP socket receive failed");
 
-            if (got <= 0) {
+            if (got == 0) {
                 if (timeout_ms == 0) return makeError(ErrorCode::Timeout, "no datagram available");
                 if (has_deadline && Clock::now() >= deadline) return makeError(ErrorCode::Timeout, "datagram receive timed out");
                 continue;
@@ -242,6 +243,9 @@ Result<DatagramKeys> deriveDatagramKeys(ByteView shared_secret, const DatagramSe
     if (isAllZero(shared_secret)) {
         return makeError(ErrorCode::InvalidArgument, "shared_secret must not be all-zero");
     }
+    if (isAllZero(session_id)) {
+        return makeError(ErrorCode::InvalidArgument, "session_id must not be all-zero");
+    }
     const ByteView info(reinterpret_cast<const uint8_t*>(kDatagramDomainSeparator.data()), kDatagramDomainSeparator.size());
     Result<crypto::SecretBytes> expanded = crypto::hkdfSha256(session_id, shared_secret, info, 2 * kDatagramKeySize);
     if (!expanded.ok()) return expanded.error();
@@ -259,6 +263,10 @@ Result<DatagramKeys> deriveDatagramKeys(ByteView shared_secret, const DatagramSe
 }
 
 Result<DatagramCipher> DatagramCipher::create(DatagramCipherConfig config) {
+    if (isAllZero(config.session_id)) {
+        config.keys.wipe();
+        return makeError(ErrorCode::InvalidArgument, "session_id must not be all-zero");
+    }
     const ByteView send_view(config.keys.send_key.data(), config.keys.send_key.size());
     const ByteView recv_view(config.keys.recv_key.data(), config.keys.recv_key.size());
     if (isAllZero(send_view) || isAllZero(recv_view)) {

@@ -6,20 +6,20 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_net_tests["net-tests"]
-        n_tests_net_example_net_cpp["<b>example_net.cpp</b>"]:::c52
-        n_tests_net_test_punch_cpp["<b>test_punch.cpp</b><br/>meet()"]:::c52
-        n_tests_net_test_route_cpp["<b>test_route.cpp</b>"]:::c52
-        n_tests_net_test_socket_cpp["<b>test_socket.cpp</b><br/>sendAll()<br/>receiveExactly()<br/>data()"]:::c52
-        n_tests_net_test_system_proxy_cpp["<b>test_system_proxy.cpp</b>"]:::c52
+        n_tests_net_example_net_cpp["<b>example_net.cpp</b>"]:::c74
+        n_tests_net_test_punch_cpp["<b>test_punch.cpp</b><br/>meet()"]:::c74
+        n_tests_net_test_route_cpp["<b>test_route.cpp</b>"]:::c74
+        n_tests_net_test_socket_cpp["<b>test_socket.cpp</b><br/>sendAll()<br/>receiveExactly()<br/>data()"]:::c74
+        n_tests_net_test_system_proxy_cpp["<b>test_system_proxy.cpp</b>"]:::c74
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
+        n_include_ithaca_core_result_h["result.h"]:::c49
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c51
-        n_include_ithaca_net_route_h["route.h"]:::c51
-        n_include_ithaca_net_socket_h["socket.h"]:::c51
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c51
+        n_include_ithaca_net_punch_h["punch.h"]:::c73
+        n_include_ithaca_net_route_h["route.h"]:::c73
+        n_include_ithaca_net_socket_h["socket.h"]:::c73
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c73
     end
     n_tests_net_example_net_cpp --> n_include_ithaca_net_socket_h
     n_tests_net_test_punch_cpp --> n_include_ithaca_core_result_h
@@ -108,6 +108,29 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

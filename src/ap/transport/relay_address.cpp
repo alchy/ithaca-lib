@@ -114,6 +114,18 @@ std::string RelayAddress::display() const {
     return (ipv6 ? "[" + host + "]" : host) + ":" + std::to_string(port);
 }
 
+bool RelayAddress::sameEndpoint(const RelayAddress& other) const noexcept {
+    if (port != other.port || host.size() != other.host.size()) return false;
+    for (size_t i = 0; i < host.size(); ++i) {
+        char a = host[i];
+        char b = other.host[i];
+        if (a >= 'A' && a <= 'Z') a = static_cast<char>(a - 'A' + 'a');
+        if (b >= 'A' && b <= 'Z') b = static_cast<char>(b - 'A' + 'a');
+        if (a != b) return false;
+    }
+    return true;
+}
+
 Result<std::string> legPath(std::string_view leg_node) {
     const bool valid = !leg_node.empty() && leg_node.size() <= 16 &&
                        std::all_of(leg_node.begin(), leg_node.end(), [](char character) {

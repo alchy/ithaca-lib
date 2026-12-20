@@ -91,7 +91,13 @@ SessionConnection::~SessionConnection() {
 }
 
 void SessionConnection::close() {
-    if (closed_.exchange(true)) return;
+    if (closed_.exchange(true)) {
+        if (runner_ != nullptr && !runner_->isRunnerThread()) {
+            std::unique_lock<std::mutex> lock(mutex_);
+            changed_.wait(lock, [&] { return state_.stopped; });
+        }
+        return;
+    }
     runner_->requestStop();
     {
         std::lock_guard<std::mutex> lock(mutex_);

@@ -171,7 +171,7 @@ class SessionTests(unittest.TestCase):
         self.assertTrue(mac.client.state().registered)
         self.assertEqual(pc.client.state().device_list_version, 2)
         # 3. connect -> vysledek volajicimu, incoming_session cili.
-        pc.client.connect(mac.peer.device_id, "apssh", relay.now_ms)
+        pc.client.connect(mac.peer.device_id, "shell", relay.now_ms)
         relay.pump()
         accepted, incoming = pc.last("connect_accepted"), mac.last("incoming_session_received")
         self.assertEqual(accepted.session_id, incoming.session_id)

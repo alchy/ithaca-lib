@@ -83,7 +83,7 @@ const char* commandName(const CommandBody& body) noexcept {
         "create_account", "cancel_registration", "start_device_add", "verify_device_add_code", "approve_device_add",
         "reject_device_add", "open_session", "refresh_presence", "close_transport",
         "invite_create", "invite_cancel", "invite_fetch", "invite_accept", "invite_done", "invite_reject",
-        "invite_status", "contact_remove",
+        "invite_status", "contact_remove", "group_edges_sync",
     };
     return kNames[body.index()];
 }
@@ -106,9 +106,16 @@ Result<std::unique_ptr<ControlServer>> ControlServer::create(const Config& confi
     if (!secure::validProtocolVersions(config.protocol_versions)) return badCall("protocol_versions are not valid");
     if (!validLegNode(config.node)) return badCall("node must match [a-z0-9]{1,16}");
     if (!validClientAddress(config.client_address)) return badCall("client_address is outside the schema");
+    if (config.max_devices == 0) return badCall("max_devices must be positive");
+    for (const std::string& app : config.cross_account_applications) {
+        if (!validApplication(app)) return badCall("cross_account_applications contains an invalid application");
+    }
 
     std::unique_ptr<ControlServer> server(new ControlServer());
     server->config_ = config;
+    server->allow_phone_user_key_ = config.allow_phone_user_key;
+    server->max_devices_ = config.max_devices;
+    server->cross_account_applications_ = config.cross_account_applications;
     server->service_private_key_.assign(config.service_private_key.begin(), config.service_private_key.end());
     server->config_.service_private_key = server->service_private_key_;
     server->opened_ms_ = now_ms;
@@ -395,7 +402,7 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
                                 type == MessageType::InviteCancel || type == MessageType::InviteFetch ||
                                 type == MessageType::InviteAccept || type == MessageType::InviteDone ||
                                 type == MessageType::InviteReject || type == MessageType::InviteStatus ||
-                                type == MessageType::ContactRemove;
+                                type == MessageType::ContactRemove || type == MessageType::GroupEdgesSync;
     if (type != MessageType::Hello && (!hello_done_ || registered != for_registered)) {
         return replyError(ProtocolError::NotAllowed);
     }
@@ -483,11 +490,15 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
         startReject(*reject, now_ms);
     } else if (const auto* connect = std::get_if<Connect>(&request.body)) {
         const std::vector<Field> extra = {emptyId(), Field::bytes(connect->target_device_id), Field::text(connect->application)};
-        if (connect->target_device_id == deviceId()) {
-            audit(EventId::SessionOpen, realm_, user_id_, "invalid", extra);
-            return replyError(ProtocolError::Invalid);
+        if (connect->target_device_id == deviceId() || !held_.has_value()) {
+            audit(EventId::SessionOpen, realm_, user_id_, "not_allowed", extra);
+            return replyError(ProtocolError::NotAllowed);
         }
-        if (!held_.has_value() || findDevice(held_->list, connect->target_device_id) == nullptr) {
+        const bool own_device = findDevice(held_->list, connect->target_device_id) != nullptr;
+        const bool cross_account_allowed =
+            std::find(cross_account_applications_.begin(), cross_account_applications_.end(), connect->application) !=
+            cross_account_applications_.end();
+        if (!own_device && !cross_account_allowed) {
             audit(EventId::SessionOpen, realm_, user_id_, "not_allowed", extra);
             return replyError(ProtocolError::NotAllowed);
         }
@@ -509,6 +520,8 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
     } else if (const auto* contact_rm = std::get_if<ContactRemove>(&request.body)) {
         if (contact_rm->peer_user_id == user_id_) return replyError(ProtocolError::Invalid);
         issue(ContactRemoveCmd{realm_, user_id_, contact_rm->peer_user_id}, true);
+    } else if (const auto* group_sync = std::get_if<GroupEdgesSync>(&request.body)) {
+        issue(GroupEdgesSyncCmd{realm_, user_id_, group_sync->group_id, group_sync->member_user_ids, group_sync->remove}, true);
     } else {
         replyError(ProtocolError::NotAllowed);
     }
@@ -545,7 +558,7 @@ const ControlServer::KnownPairing* ControlServer::decisionPairing(const Id16& pa
         return nullptr;
     }
     const identity::DeviceEntry* own = held_.has_value() ? findDevice(held_->list, deviceId()) : nullptr;
-    if (own == nullptr || (own->device_class != DeviceClass::Computer && !config_.allow_phone_user_key)) {
+    if (own == nullptr || (own->device_class != DeviceClass::Computer && !allow_phone_user_key_)) {
         auditDeviceAdd(step, "not_allowed", &pairing_id, {}, user_id_);
         replyError(ProtocolError::NotAllowed);
         return nullptr;
@@ -560,8 +573,8 @@ void ControlServer::startApprove(const DeviceAddApprove& approve, uint64_t now_m
         auditDeviceAdd("approve", protocolErrorName(code), &approve.pairing_id, {}, user_id_);
         replyError(code);
     };
-    // Pocitac (a telefon pri allow_phone_user_key) dostava obaleny uzivatelsky klic.
-    const bool expects_wrapped = pairing->device_class == DeviceClass::Computer || config_.allow_phone_user_key;
+    // Pocitac (a telefon pri allow_phone_user_key_) dostava obaleny uzivatelsky klic.
+    const bool expects_wrapped = pairing->device_class == DeviceClass::Computer || allow_phone_user_key_;
     if (expects_wrapped != !approve.wrapped_user_key.empty()) {
         return refuse(ProtocolError::Invalid);
     }
@@ -576,8 +589,14 @@ void ControlServer::startApprove(const DeviceAddApprove& approve, uint64_t now_m
         verdict == identity::ListVerdict::Fork || verdict == identity::ListVerdict::BrokenChain) {
         return refuse(ProtocolError::StaleList);
     }
-    if (verdict != identity::ListVerdict::Accepted || findDevice(decision.value().list, pairing->new_device_id) == nullptr) {
+    if (verdict != identity::ListVerdict::Accepted || findDevice(decision.value().list, pairing->new_device_id) == nullptr ||
+        decision.value().list.devices.size() > max_devices_) {
         return refuse(ProtocolError::Invalid);
+    }
+    for (const identity::DeviceEntry& entry : decision.value().list.devices) {
+        if (findDevice(held_->list, entry.device_id) == nullptr && entry.device_id != pairing->new_device_id) {
+            return refuse(ProtocolError::Invalid);
+        }
     }
     ApproveDeviceAdd command;
     command.pairing_id = approve.pairing_id;
@@ -625,6 +644,13 @@ Status ControlServer::completeLookup(const CommandResult& result) {
     if (result.status == S::Unavailable) {
         replyError(ProtocolError::Unavailable, retryOf(result, 0));
         return okStatus();
+    }
+
+    if (result.realm_policy.has_value()) {
+        if (result.realm_policy->max_devices == 0) return badCall("realm_policy.max_devices must be positive");
+        for (const std::string& app : result.realm_policy->cross_account_applications) {
+            if (!validApplication(app)) return badCall("realm_policy.cross_account_applications contains an invalid application");
+        }
     }
 
     HelloWork work;
@@ -677,11 +703,21 @@ Status ControlServer::completeLookup(const CommandResult& result) {
     }
 
     active_->hello = std::move(work);
+    if (result.realm_policy.has_value()) {
+        allow_phone_user_key_ = result.realm_policy->allow_phone_user_key;
+        max_devices_ = result.realm_policy->max_devices;
+        cross_account_applications_ = result.realm_policy->cross_account_applications;
+    } else {
+        allow_phone_user_key_ = config_.allow_phone_user_key;
+        max_devices_ = config_.max_devices;
+        cross_account_applications_ = config_.cross_account_applications;
+    }
+
     HelloWork& stored = active_->hello;
     if (stored.account.has_value() && !hello.device_list.empty()) {
         // Seznam od zarizeni: pravidla prijeti proti drzenemu; prevezme se jen `accepted`.
         // Pro migraci A -> B (nove device_id mimo drzeny seznam N) musi byt toto zarizeni
-        // zaroven clenem noveho podepsaneho seznamu (verze N+1).
+        // zaroven clenem noveho podepsaneho seznamu (verze N+1) a nesmi pribyt zadne treti zarizeni.
         identity::Account account;
         account.user_public_key = stored.account->user_public_key;
         account.user_id = stored.account->user_id;
@@ -690,7 +726,16 @@ Status ControlServer::completeLookup(const CommandResult& result) {
         const identity::ListVerdict verdict = decision.ok() ? decision.value().verdict : identity::ListVerdict::Invalid;
         const bool allowed_sender =
             stored.registered || (decision.ok() && identity::isDeviceInList(decision.value().list, deviceId(), deviceSigningKey()));
-        if (verdict == identity::ListVerdict::Accepted && allowed_sender) {
+        bool only_known_or_self = decision.ok() && decision.value().list.devices.size() <= max_devices_;
+        if (only_known_or_self) {
+            for (const identity::DeviceEntry& entry : decision.value().list.devices) {
+                if (findDevice(held.list, entry.device_id) == nullptr && entry.device_id != deviceId()) {
+                    only_known_or_self = false;
+                    break;
+                }
+            }
+        }
+        if (verdict == identity::ListVerdict::Accepted && allowed_sender && only_known_or_self) {
             stored.new_signed = hello.device_list;
             stored.new_version = decision.value().list.version;
             stored.new_hash = decision.value().list_hash;
@@ -707,10 +752,12 @@ Status ControlServer::completeLookup(const CommandResult& result) {
         if (verdict != identity::ListVerdict::Unchanged) {
             const bool content = decision.ok() && decision.value().content_valid;
             const bool envelope = decision.ok() && decision.value().envelope_valid;
+            const char* reason =
+                verdict == identity::ListVerdict::Accepted ? "invalid" : identity::listVerdictName(verdict);
             audit(EventId::DeviceListRefused, hello.realm, account.user_id, "ok",
                   {Field::integer(content ? decision.value().list.version : 0),
                    envelope ? Field::bytes(decision.value().list_hash) : emptyId(),
-                   Field::text(identity::listVerdictName(verdict))});
+                   Field::text(reason)});
         }
     }
     continueHello();
@@ -749,7 +796,9 @@ Status ControlServer::completeCommand(const CommandResult& result) {
     const std::string limit = status == S::Throttled ? result.limit : std::string();
 
     if (std::holds_alternative<StoreDeviceList>(command)) {
-        if (!statusIn(status, {S::Ok, S::StaleList, S::Unavailable})) return badCall("status does not belong to store_device_list");
+        if (!statusIn(status, {S::Ok, S::StaleList, S::NotAllowed, S::Unavailable})) {
+            return badCall("status does not belong to store_device_list");
+        }
         if (status == S::Unavailable) {
             replyError(ProtocolError::Unavailable, retryOf(result, 0));
             return okStatus();
@@ -763,6 +812,9 @@ Status ControlServer::completeCommand(const CommandResult& result) {
             work.registered = identity::isDeviceInList(held.list, deviceId(), deviceSigningKey());
             audit(EventId::DeviceListStored, std::get<StoreDeviceList>(command).realm, work.account->user_id, "ok",
                   {Field::integer(work.new_version), Field::bytes(work.new_hash)});
+        } else if (status == S::NotAllowed) {
+            audit(EventId::DeviceListRefused, std::get<StoreDeviceList>(command).realm, work.account->user_id, "ok",
+                  {Field::integer(work.new_version), Field::bytes(work.new_hash), Field::text("invalid")});
         }
         continueHello();
         return okStatus();
@@ -1114,6 +1166,19 @@ Status ControlServer::completeCommand(const CommandResult& result) {
             return okStatus();
         }
         replyError(errorOf(status), status == S::Unavailable ? retryOf(result, 0) : 0);
+        return okStatus();
+    }
+
+    if (std::holds_alternative<GroupEdgesSyncCmd>(command)) {
+        if (!statusIn(status, {S::Ok, S::NotAllowed, S::Invalid, S::Throttled, S::Unavailable})) {
+            return badCall("status does not belong to group_edges_sync");
+        }
+        if (status == S::Ok) {
+            replyResult(GroupEdgesSyncResult{});
+            return okStatus();
+        }
+        replyError(errorOf(status),
+                   status == S::Throttled ? retryOf(result, 1) : (status == S::Unavailable ? retryOf(result, 0) : 0));
         return okStatus();
     }
     return badCall("command does not await a result");

@@ -97,18 +97,30 @@ void RelayFailover::beginPrimaryProbe() noexcept {
     secondary_since_ms_ = 0;
 }
 
+void RelayFailover::startOnSecondary(uint64_t now_ms) noexcept {
+    if (!secondary_.has_value()) return;
+    active_ = RelayRole::Secondary;
+    consecutive_primary_failures_ = std::max(1, policy_.failover_after_failures);
+    secondary_since_ms_ = now_ms;
+}
+
 LinkRunner::LinkRunner(LinkOpener opener, LinkHandler& handler, ReconnectPolicy policy)
     : opener_(std::move(opener)), handler_(handler), policy_(policy) {}
 
 LinkRunner::LinkRunner(LinkOpener primary_opener, LinkOpener secondary_opener, LinkHandler& handler, ReconnectPolicy policy,
-                       RelayFailoverPolicy failover)
+                       RelayFailoverPolicy failover, bool start_on_secondary)
     : opener_(std::move(primary_opener)),
       secondary_opener_(std::move(secondary_opener)),
       handler_(handler),
       policy_(policy),
       failover_(RelayEndpoint{"primary", std::nullopt},
                 secondary_opener_ ? std::optional<RelayEndpoint>(RelayEndpoint{"secondary", std::nullopt}) : std::nullopt,
-                failover) {}
+                failover) {
+    if (start_on_secondary && secondary_opener_) {
+        failover_.startOnSecondary(systemNowMs());
+        active_role_.store(RelayRole::Secondary);
+    }
+}
 
 LinkRunner::~LinkRunner() {
     requestStop();

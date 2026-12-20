@@ -103,15 +103,18 @@ AP_API void ap_buffer_free(ap_buffer* buffer);
 // Text posledni chyby tohoto vlakna (UTF-8, anglicky, bez tajemstvi); prazdny, kdyz posledni
 // volani uspelo.
 AP_API int32_t ap_last_error(ap_buffer* out_text);
+// Strukturovana diagnostika posledni chyby tohoto vlakna jako JSON:
+// {"code":int,"error_name":"...","category":"...","detail":"..."}.
+AP_API int32_t ap_last_error_json(ap_buffer* out_json);
 // Jmeno kodu chyby ("InvalidArgument"); staticky retezec, neuvolnuje se.
 AP_API const char* ap_error_name(int32_t code);
 
 // ---- Klice zarizeni (softwarove i hardwarove pres callbacky) ----
 
 // Vtable pro vnejsi/hardwarove uloziste klicu zarizeni (Android Keystore, Apple Secure Enclave,
-// Windows TPM 2.0 aj.). Vsechny 4 krypto callbacky jsou povinne; key_store_name a destroy jsou
-// nepovinne (NULL = vychozi "external", resp. bez uvolneni). destroy(user_data) se vola prave
-// jednou pri zaniku vytvoreneho objektu (nevola se, pokud vytvoreni selze).
+// Windows TPM 2.0 aj.). Vsechny 4 krypto callbacky jsou povinne; key_store_name, destroy a
+// delete_keys jsou nepovinne (NULL = vychozi "external", bez uvolneni, resp. AP_UNSUPPORTED).
+// destroy(user_data) se vola prave jednou pri zaniku vytvoreneho objektu (nevola se, pokud vytvoreni selze).
 typedef struct ap_device_keys_callbacks {
     // Verejny podpisovy klic P-256 (65 B SEC1 uncompressed). Vraci AP_OK (0) pri uspechu.
     int32_t (*signing_public_key)(void* user_data, uint8_t* out_key, size_t out_capacity);
@@ -127,6 +130,8 @@ typedef struct ap_device_keys_callbacks {
     void* user_data;
     // Volitelny destruktor zavolany pri uvolneni adapteru; smi byt NULL.
     void (*destroy)(void* user_data);
+    // Volitelne smazani klicu ve vnejsim/HW ulozisti; NULL = AP_UNSUPPORTED.
+    int32_t (*delete_keys)(void* user_data);
 } ap_device_keys_callbacks;
 
 // Nova nahodna softwarova identita zarizeni.
@@ -139,7 +144,12 @@ AP_API int32_t ap_device_keys_from_callbacks(const ap_device_keys_callbacks* cal
 AP_API int32_t ap_device_keys_serialize_for_tests(const ap_device_keys* keys, ap_buffer* out_data);
 // JSON {"signing_key","key_agreement_key","key_agreement_signature","device_id"}.
 AP_API int32_t ap_device_keys_describe(const ap_device_keys* keys, ap_buffer* out_json);
+// Smaze klice ulozene ve vnejsim/HW ulozisti (u softwarovych klicu nebo NULL callbacku vraci AP_UNSUPPORTED).
+AP_API int32_t ap_device_keys_delete_hardware(ap_device_keys* keys);
 AP_API void ap_device_keys_free(ap_device_keys* keys);
+
+// Prisny prevod podpisu ECDSA-P256 z ASN.1 DER na kanonicky 64B surovy podpis r || s (Low-S).
+AP_API int32_t ap_p256_der_to_raw64(const uint8_t* der_sig, size_t der_size, ap_buffer* out_raw64);
 
 // ---- Klic sluzby relay ----
 
@@ -449,6 +459,15 @@ AP_API int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t opti
 // Nastavi nebo smaze Zero-TOFU pin verejneho X25519 klice primarniho relay (32 B; NULL + 0 pin zrusi).
 // Pri nastavenem pinu connect() okamzite selze s AP_VERIFICATION_FAILED pri nesouladu (bez TOFU).
 AP_API int32_t ap_device_set_primary_pin(ap_device* device, const uint8_t* service_key, size_t size);
+// Nastavi nebo smaze sekundarni relay pro Active-Passive failover (relay == NULL sekundarni relay zrusi).
+AP_API int32_t ap_device_set_secondary_relay(ap_device* device, const char* relay, const uint8_t* service_key,
+                                             size_t size);
+// Zapne nebo vypne invisible rezim zarizeni (potlaceni automatickeho route_share mereni; lze i pred connect).
+AP_API int32_t ap_device_set_invisible(ap_device* device, int32_t invisible);
+// Nastavi overena zarizeni cizich kontaktu: JSON pole [{"device_id":hex,"signing_key":hex,"key_agreement_key":hex,"user_fp":hex}].
+AP_API int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json, size_t peers_size);
+// Smaze klice ulozene ve vnejsim/HW ulozisti zarizeni (vola DeviceKeys::deleteStoredKeys).
+AP_API int32_t ap_device_delete_hardware_keys(ap_device* device);
 // Odpoji se a uvolni objekt i zamek profilu (otevrene relace drzi profil zamceny, dokud ziji).
 AP_API void ap_device_free(ap_device* device);
 // {"directory","version","device_id","key_store":"software","settings":{"name","device_class","role",
@@ -526,6 +545,9 @@ AP_API int32_t ap_device_invite_done(ap_device* device, const uint8_t* handle, s
 AP_API int32_t ap_device_invite_reject(ap_device* device, const uint8_t* handle, size_t handle_size);
 AP_API int32_t ap_device_invite_status(ap_device* device, const uint8_t* handle, size_t handle_size);
 AP_API int32_t ap_device_contact_remove(ap_device* device, const char* peer_user_id);
+// Synchronizuje skupinove hrany na relayi (members_json = JSON pole stringu ["u_...", ...]).
+AP_API int32_t ap_device_group_edges_sync(ap_device* device, const char* group_id, const uint8_t* members_json,
+                                          size_t members_size, int32_t remove);
 
 // Spoji se se zarizenim uctu (device_id 32 B): connect na relay, datova noha, ap obal. Ceka nejdele
 // timeout_ms na odpoved relay; overeni protejsku pak hlida ap_device_session_wait_open.

@@ -66,6 +66,11 @@ public:
     void          dropNextMessage() noexcept override { drop_ = true; }
 
     bool derive() {
+        static constexpr std::array<uint8_t, 32> kZeroKey{};
+        if (crypto::constantTimeEqual(options_.key, kZeroKey)) {
+            crypto::secureZero(options_.key.data(), options_.key.size());
+            return false;
+        }
         const auto one = [&](uint8_t direction, crypto::Sha256Digest& out) {
             const std::array<uint8_t, 9> label = {'a', 'p', 's', 's', 'h', 'u', 'd', 'p', direction};
             Result<crypto::Sha256Digest> digest = crypto::hmacSha256(options_.key, label);
@@ -121,8 +126,22 @@ public:
                 finish(LinkCloseCause::Peer, peer_code_, "closed by the peer");
                 continue;
             }
-            if (!peer_closed_ && (time - last_heard_ > static_cast<uint32_t>(options_.dead_after_ms) || kcp_->state == static_cast<IUINT32>(-1))) {
-                finish(LinkCloseCause::Network, kCloseAbnormal, "the direct path stopped answering");
+            if (ikcp_waitsnd(kcp_) > 0 && kcp_->rmt_wnd == 0) {
+                if (!zero_wnd_stalled_ || kcp_->snd_una != zero_wnd_una_) {
+                    zero_wnd_stalled_ = true;
+                    zero_wnd_since_ = time;
+                    zero_wnd_una_ = kcp_->snd_una;
+                }
+            } else {
+                zero_wnd_stalled_ = false;
+            }
+            const bool zero_wnd_dead =
+                zero_wnd_stalled_ && (time - zero_wnd_since_ > static_cast<uint32_t>(options_.dead_after_ms));
+            if (!peer_closed_ && (time - last_heard_ > static_cast<uint32_t>(options_.dead_after_ms) || zero_wnd_dead ||
+                                  kcp_->state == static_cast<IUINT32>(-1))) {
+                finish(LinkCloseCause::Network, kCloseAbnormal,
+                       zero_wnd_dead ? "the direct path stalled on zero receive window"
+                                     : "the direct path stopped answering");
                 continue;
             }
             if (time - last_sent_ >= static_cast<uint32_t>(options_.ping_interval_ms)) transmit(kPing, {});
@@ -139,6 +158,10 @@ public:
             net::Endpoint             from;
             bool                      woken = false;
             int                       got = options_.socket->receiveDatagram(buffer, from, wait, waker_.get(), &woken);
+            if (got < 0) {
+                finish(LinkCloseCause::Network, kCloseAbnormal, "the direct path UDP socket failed");
+                continue;
+            }
             // Vybrat vse, co uz ceka (potvrzeni KCP pak odejdou najednou).
             for (int count = 0; got > 0 && count < 256; ++count) {
                 accept(std::span<const uint8_t>(buffer).first(static_cast<size_t>(got)), from);
@@ -323,6 +346,9 @@ private:
     uint32_t                    last_sent_ = 0;
     uint32_t                    closing_since_ = 0;
     uint32_t                    last_probe_ = 0;
+    bool                        zero_wnd_stalled_ = false;
+    uint32_t                    zero_wnd_since_ = 0;
+    uint32_t                    zero_wnd_una_ = 0;
     net::Endpoint               peer_{};
     bool                        ready_ = false;
     uint16_t                    close_code_ = kCloseNormal;
@@ -339,6 +365,10 @@ private:
 
 Result<std::unique_ptr<UdpLink>> createUdpLink(UdpLinkOptions options) {
     if (!options.socket || options.candidates.empty()) return makeError(ErrorCode::InvalidArgument, "no direct path");
+    static constexpr std::array<uint8_t, 32> kZeroKey{};
+    if (crypto::constantTimeEqual(options.key, kZeroKey)) {
+        return makeError(ErrorCode::InvalidArgument, "direct path key must not be all-zero");
+    }
     Result<std::unique_ptr<net::Waker>> waker = net::Waker::create();
     if (!waker.ok()) return waker.error();
     auto link = std::make_unique<UdpLinkImpl>(std::move(options), waker.take());

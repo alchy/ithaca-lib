@@ -2163,22 +2163,22 @@
     {
       "channel": "ap.identity",
       "level": "INFO",
-      "message": "{\"event\":\"device_list_signed\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\",\"device_count\":2}"
+      "message": "{\"event\":\"device_list_signed\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\",\"device_count\":2}"
     },
     {
       "channel": "ap.identity",
       "level": "INFO",
-      "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\",\"device_count\":2}"
+      "message": "{\"event\":\"device_list_accepted\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\",\"device_count\":2}"
     },
     {
       "channel": "ap.identity",
       "level": "DEBUG",
-      "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\"}"
+      "message": "{\"event\":\"device_list_unchanged\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\"}"
     },
     {
       "channel": "ap.identity",
       "level": "WARNING",
-      "message": "{\"event\":\"device_list_rejected\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\",\"reason\":\"fork\"}"
+      "message": "{\"event\":\"device_list_rejected\",\"source\":\"relay\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\",\"reason\":\"fork\"}"
     },
     {
       "channel": "ap.identity",
@@ -2328,7 +2328,7 @@
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"connect_requested\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"application\":\"apssh\"}"
+      "message": "{\"event\":\"connect_requested\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"application\":\"shell\"}"
     },
     {
       "channel": "ap.service",
@@ -2343,7 +2343,7 @@
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"incoming_session_received\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"from_device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"application\":\"apssh\",\"leg_node\":\"1\"}"
+      "message": "{\"event\":\"incoming_session_received\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"from_device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"application\":\"shell\",\"leg_node\":\"1\"}"
     },
     {
       "channel": "ap.service",
@@ -2458,23 +2458,23 @@
     {
       "channel": "ap.audit",
       "level": "INFO",
-      "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\"}",
+      "message": "{\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\"}",
       "timestamp_us": 1797120000074000,
-      "relay_line": "{\"time\":1797120000074,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\"}\n"
+      "relay_line": "{\"time\":1797120000074,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"device_list_stored\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\"}\n"
     },
     {
       "channel": "ap.audit",
       "level": "WARNING",
-      "message": "{\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\",\"reason\":\"older\"}",
+      "message": "{\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\",\"reason\":\"older\"}",
       "timestamp_us": 1797120000075000,
-      "relay_line": "{\"time\":1797120000075,\"level\":\"warning\",\"component\":\"ap.audit\",\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"1D1CBEA8E87134D976453FE99703CB2C51F106A22DF076B8EB29CF84F5ADB12A\",\"reason\":\"older\"}\n"
+      "relay_line": "{\"time\":1797120000075,\"level\":\"warning\",\"component\":\"ap.audit\",\"event\":\"device_list_refused\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"version\":2,\"list_hash\":\"7518701944A79D0A35ACDA3A6644B42A2C2DDAD3C74F3E017EA3C9DD65DA47DE\",\"reason\":\"older\"}\n"
     },
     {
       "channel": "ap.audit",
       "level": "INFO",
-      "message": "{\"event\":\"session_open\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"application\":\"apssh\"}",
+      "message": "{\"event\":\"session_open\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"application\":\"shell\"}",
       "timestamp_us": 1797120000076000,
-      "relay_line": "{\"time\":1797120000076,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"session_open\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"application\":\"apssh\"}\n"
+      "relay_line": "{\"time\":1797120000076,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"session_open\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"session_id\":\"DCB1DF6FCAE8F54C7DAAEFB37F6EE895\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"application\":\"shell\"}\n"
     },
     {
       "channel": "ap.audit",

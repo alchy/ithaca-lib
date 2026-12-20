@@ -20,8 +20,9 @@ Jak napsat stránku a otestovat ji bez okna: [guides/writing-a-page.md](../guide
 
 ## Závislosti
 
-- Jen `hooks` (`IParamSet`, `JobInfo`, `LockInfo`, `ServiceStatus` pro hotové celky). Žádné `core`,
-  `io`, `log` – proto rozhraní `view` nevracejí `Result` ani `Status`.
+- Jen `hooks` (`IParamSet`, `JobInfo`, `LockInfo`, `ServiceStatus` pro hotové celky) a `core/result.h`
+  (čistě hodnotový `Result<QrMatrix>` / `Status` pro kodér QR kódů v `view/qr_code.h`). Žádné `io`,
+  `log` ani `util` – hlavní rozhraní `Ui` a `Canvas` chybové kódy nevracejí.
 - Žádné třetí strany. Test `test_view_public_headers` hlídá, že hlavičky `view`, `hooks` a `testkit`
   nevkládají `imgui`, `SDL`, OpenGL ani jiný cizí kód.
 - Připojení: `target_link_libraries(moje-stranky PRIVATE ithaca::view)`, vkládání
@@ -46,6 +47,8 @@ platí do konce snímku.
 | `ithaca/view/format.h` | `format` (printf do `std::string`), `fitText`, `utf8DropLast` |
 | `ithaca/view/canvas.h` | `Canvas`, `CanvasLayer` |
 | `ithaca/view/ui.h` | `Ui`, `Response`, `Metrics` a struktury voleb widgetů |
+| `ithaca/view/qr_code.h` | bez-závislostní ISO/IEC 18004 QR kodér (`encodeQrCode`, verze 1..20, ECC M/L, masky 0..7) a vykreslení (`drawQrCode`, `qrCodeWidget`) |
+| `ithaca/view/widgets_ext.h` | sdílené vysokoúrovňové widgety `diagnosticBanner` (včetně nezavíratelného `DangerLocked`) a `stepHeader` |
 | `ithaca/view/dialogs.h` | `Dialogs` – asynchronní systémové dialogy (rozhraní), `FileFilter`, `DialogId` |
 | `ithaca/view/app.h` | `IPage` (stránka), `IApp` (hooky aplikace) v rozsahu bez okna |
 
@@ -105,6 +108,21 @@ nepoužije), `width = 0` = sloupec dostane podíl zbylé šířky podle `weight`
 míchat (i s `scroll_y` a `frozen_rows`; ověřuje `test_gui_table`). Dlouhý text v buňce:
 `tableCellText(text)` ho zkrátí na šířku buňky třemi tečkami a celé znění ukáže v nápovědě při najetí
 (zkratka za `textFit(text, available().x)`).
+
+Generické sdílené komponenty nad `Ui` a `Canvas` (`view/qr_code.h`, `view/widgets_ext.h`, test
+`test_view_qr_and_widgets`):
+- **ISO/IEC 18004 QR kód** (`encodeQrCode(payload, ecc)` → `Result<QrMatrix>`, `drawQrCode`,
+  `qrCodeWidget`): čistý deterministický generátor v režimu Byte s automatickou volbou nejmenší verze
+  1..20 (až 666 B v `QrEcc::Medium`, až 858 B v `QrEcc::Low` / `QrEcc::Auto`), Reed-Solomon opravou
+  chyb a výběrem optimální masky 0..7. Kreslení na plátno vykreslí vždy klidné světlé pozadí `#EEEEEE`
+  se 4modulovou quiet zónou a ostré tmavé moduly `#121316` zarovnané na celé body, takže je kód
+  čitelný fotoaparátem v tmavém i světlém motivu.
+- **`diagnosticBanner`** (`DiagnosticKind::Info`, `Success`, `Warning`, `DangerLocked`): stavový pruh
+  s volitelným nadpisem, akčním tlačítkem (`<id>/action`) a zavíracím tlačítkem (`<id>/close`). Varianta
+  `DangerLocked` je určena pro kritická bezpečnostní varování a **nikdy** nevykresluje zavírací
+  tlačítko (ani při `closable = true`).
+- **`stepHeader`**: čistý horizontální ukazatel kroků průvodce `1..N` s rozlišením dokončených
+  (vektorová fajfka), aktivního a čekajících kroků.
 
 Čistě virtuálních je 107. `paramPanel`, `jobList`, `jobBadge` a `serviceControls` mají **výchozí
 implementaci složenou z ostatních widgetů** (na konci `ui.h`): každá implementace `Ui` je má zadarmo,

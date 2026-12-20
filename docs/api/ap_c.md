@@ -25,11 +25,9 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
-**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0** (`AP_API_VERSION` = `10000`). Je to nástupce
-rozhraní `apssh_*` 2.0.0 se stejnými funkcemi pod novým jménem (přejmenování vrstvy protokolu
-na ap); zpětná kompatibilita se starými jmény, soubory profilu ani jmény na drátě není.
-Funkce aplikací (vzdálený přístup aplikace apssh, chat aplikace apchat) v této hlavičce nejsou;
-aplikace je přidává do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
+**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0** (`AP_API_VERSION` = `10000`).
+Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
+aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
 se stejným hlavním číslem a aspoň svou verzí (Python `ithaca.ap` to kontroluje).
 
 **Rozšíření v jiné sdílené knihovně** (`include/ithaca/ap/ap_c_extension.h`): aplikace přeloží
@@ -72,8 +70,8 @@ zanikne.
 
 | Skupina | Funkce |
 |---|---|
-| obecné | `ap_api_version`, `ap_buffer_free`, `ap_last_error`, `ap_error_name` |
-| klíče zařízení (SW i HW callbacky) | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_from_callbacks` (vtable `ap_device_keys_callbacks` pro Android Keystore / Secure Enclave / TPM 2.0), `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_free` |
+| obecné | `ap_api_version`, `ap_buffer_free`, `ap_last_error`, `ap_last_error_json`, `ap_error_name` |
+| klíče zařízení (SW i HW callbacky) a P-256 | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_from_callbacks` (vtable `ap_device_keys_callbacks` včetně volitelného `delete_keys`; při selhání vytvoření se `destroy` nevolá), `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_delete_hardware`, `ap_device_keys_free`, `ap_p256_der_to_raw64` |
 | klíč služby | `ap_service_key_generate`, `ap_service_public_key` |
 | otisky a seznam | `ap_fingerprint`, `ap_fingerprint_text`, `ap_pairing_code`, `ap_device_list_describe` |
 | log | `ap_event_encode`, `ap_relay_line`, `ap_email_hint`, `ap_event_catalog` |
@@ -88,7 +86,7 @@ zanikne.
 | nad sítí – řídicí spojení | `ap_connection_open`, `ap_connection_free`, `ap_connection_close`, `ap_connection_wait_events`, `ap_connection_take_log`, `ap_connection_state`, `ap_connection_reconnect_now`, `ap_connection_start_registration`, `ap_connection_confirm_registration`, `ap_connection_cancel_registration`, `ap_connection_start_device_add`, `ap_connection_confirm_device_add`, `ap_connection_confirm_pairing_code`, `ap_connection_discard_device_add`, `ap_connection_approve_device_add`, `ap_connection_reject_device_add`, `ap_connection_connect`, `ap_connection_send_hello`, `ap_connection_accept_peer_device_list`, `ap_connection_open_session` |
 | nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait`, `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close` |
 
-| **fasáda – zařízení (1.3.0)** | `ap_device_open`, `ap_device_open_with_keys` (s HW `ap_device_keys_callbacks`), `ap_device_set_primary_pin` (Zero-TOFU pin primárního relay), `ap_device_free`, `ap_device_status`, `ap_device_set_setting`, `ap_device_connect`, `ap_device_wait_connected`, `ap_device_disconnect`, `ap_device_reconnect_now`, `ap_device_wait_events`, `ap_device_register_account`, `ap_device_complete_registration`, `ap_device_cancel_registration`, `ap_device_request_device_add`, `ap_device_confirm_device_add`, `ap_device_confirm_pairing_code`, `ap_device_discard_device_add`, `ap_device_pending_requests`, `ap_device_approve_device_add`, `ap_device_reject_device_add`, `ap_device_devices`, `ap_device_rename`, `ap_device_revoke`, `ap_device_reset_account`, `ap_device_forget_service_key`, `ap_device_invite_create`, `ap_device_invite_cancel`, `ap_device_invite_fetch`, `ap_device_invite_accept`, `ap_device_invite_done`, `ap_device_invite_reject`, `ap_device_invite_status`, `ap_device_contact_remove`, `ap_device_connect_to`, `ap_device_accept_incoming`, `ap_device_reject_incoming`, `ap_device_pending_incoming`, `ap_device_sessions` |
+| **fasáda – zařízení (1.3.0+)** | `ap_device_open`, `ap_device_open_with_keys` (s HW `ap_device_keys_callbacks`), `ap_device_set_primary_pin`, `ap_device_set_secondary_relay`, `ap_device_set_invisible`, `ap_device_set_contact_peers`, `ap_device_delete_hardware_keys`, `ap_device_free`, `ap_device_status`, `ap_device_set_setting`, `ap_device_connect`, `ap_device_wait_connected`, `ap_device_disconnect`, `ap_device_reconnect_now`, `ap_device_wait_events`, `ap_device_register_account`, `ap_device_complete_registration`, `ap_device_cancel_registration`, `ap_device_request_device_add`, `ap_device_confirm_device_add`, `ap_device_confirm_pairing_code`, `ap_device_discard_device_add`, `ap_device_pending_requests`, `ap_device_approve_device_add`, `ap_device_reject_device_add`, `ap_device_devices`, `ap_device_rename`, `ap_device_revoke`, `ap_device_reset_account`, `ap_device_forget_service_key`, `ap_device_invite_create`, `ap_device_invite_cancel`, `ap_device_invite_fetch`, `ap_device_invite_accept`, `ap_device_invite_done`, `ap_device_invite_reject`, `ap_device_invite_status`, `ap_device_contact_remove`, `ap_device_group_edges_sync`, `ap_device_connect_to`, `ap_device_accept_incoming`, `ap_device_reject_incoming`, `ap_device_pending_incoming`, `ap_device_sessions` |
 | **fasáda – relace (1.3.0)** | `ap_device_session_free`, `ap_device_session_wait_open`, `ap_device_session_send`, `ap_device_session_receive`, `ap_device_session_state`, `ap_device_session_close` |
 
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
@@ -96,9 +94,9 @@ Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 ### Fasáda
 
 `ap_device_open(options_json)` (a `ap_device_open_with_keys(options_json, callbacks)`) bere
-`{"profile", "create", "log", "transport", "reconnect", "default_realm", "client_role_applications", "primary_service_key_pin", "allow_phone_user_key"}`
+`{"profile", "create", "log", "transport", "reconnect", "default_realm", "client_role_applications", "contact_applications", "primary_service_key_pin", "secondary_relay": {"relay", "service_key"}, "require_service_key_pin", "invisible", "allow_phone_user_key"}`
 (vše volitelné; `profile` = složka, jinak `ITHACA_CONFIG_DIR` / výchozí; `log` = log do
-`<profil>/ap.log`). Stav, zařízení, žádosti a události jsou JSON podle
+`<profil>/ap.log`). `ap_device_status` vrací kromě údajů o profilu, účtu a lince také `"gateway_state"` (`"unconfigured"` · `"connecting"` · `"connected_primary"` · `"connected_secondary"` · `"offline_retrying"` · `"pin_mismatch_mitm"`) a `"invisible"`. Stav, zařízení, žádosti a události jsou JSON podle
 [`ap_device`](ap_device.md): události `{"event": "<jméno>", …pole}`; id a kódy jako hex,
 kódy k zobrazení mají navíc text ve skupinách pod klíčem `<jméno>_display` (`pairing_code_display`,
 `safety_code_display`, `fingerprint_display`). Kódy z telefonu jdou parametrem `const char*` a
@@ -115,16 +113,17 @@ Jména polí jsou stejná jako v katalogu zpráv a v typech [`ap_control`](ap_co
 | konfigurace zařízení | `{service_key, realm, device_info, account?, protocol_versions?, timing?, record_messages?, random?}` |
 | `device_info` | `{device_name, device_class, role, os_account, os_version, ap_version}` |
 | `account` (zařízení) | `{user_id, user_public_key, signed_device_list, wrapped_user_key?}` |
-| konfigurace relay | `{service_private_key, node, client_address, protocol_versions?, timing?, record_messages?, random?}` |
+| konfigurace relay | `{service_private_key, node, client_address, allow_phone_user_key?, max_devices?, cross_account_applications?, protocol_versions?, timing?, record_messages?, random?}` |
 | `timing` | `{ping_interval_ms?, keepalive_timeout_ms?, unregistered_limit_ms?, handshake_timeout_ms?}` (výchozí 25 000 / 60 000 / 2 100 000 / 30 000) |
 | konfigurace relace | `{role: "caller" \| "target", session_id, session_token, peer_device_id, leg_node?, account: {user_id, user_public_key, realm, signed_device_list}, protocol_versions?, timing?: {handshake_timeout_ms?}, random?}` – obvykle ji skládá `ap_client_open_session` |
 | událost relace | `{"event": jméno, …pole}`: `session_opened` (`peer_device_id`), `session_failed` (`reason` = výčet `handshake_failure`, `transport_reason`), `session_closed` (`reason` = výčet `close_reason`, `clean`), `device_list_changed` (`signed_device_list`, `version`) |
 | stav relace | `{state, role, session_id, leg_node, device_id, peer_device_id, device_list_version, signed_device_list, bytes_sent, bytes_received}`; `state`: `handshake`, `open`, `closed` |
 | důvod konce transportu | řídicí spojení: `peer`, `network`, `protocol` (transport porušil protokol, např. textová zpráva WebSocketu; ve stavu a v logu `protocol_error`); relace navíc `token_invalid` (kód 4001) a `pair_timeout` (kód 4002) |
 | událost zařízení | `{"event": jméno, …pole}`; `hello_completed` nese `pending` (objekt, `id` hex) a navíc `pending_id` (id rozpracované operace samostatně, `""` = žádná); jména: `hello_completed`, `operation_failed`, `registration_created`, `registration_email_confirmed`, `registration_expired`, `registration_cancelled`, `registration_completed`, `device_add_created`, `device_add_code_ready`, `device_add_completed`, `device_add_ended`, `device_add_requested`, `device_add_decided`, `device_add_resolved_elsewhere`, `device_list_changed`, `devices_status_received`, `connect_accepted`, `incoming_session_received`, `connection_closed` |
-| příkaz relay | `{"id", "awaits_result", "command": jméno, …pole}`; jména: `lookup_device`, `store_device_list`, `session_ready`, `start_registration`, `verify_registration_code`, `create_account`, `cancel_registration`, `start_device_add`, `verify_device_add_code`, `approve_device_add`, `reject_device_add`, `open_session`, `refresh_presence`, `close_transport` |
-| výsledek příkazu | `{"status", retry_after?, limit?, user_id?, email?, id?, registration_code?, expires_at?, account?, pending?, user_public_key?, account_reset?, session_token?, leg_node?}`; `status`: `ok`, `invalid`, `not_allowed`, `expired`, `bad_code`, `throttled`, `realm_unknown`, `realm_full`, `realm_locked`, `peer_offline`, `already_resolved`, `stale_list`, `email_failed`, `unavailable` |
-| `account` (výsledek `lookup_device`) | `{user_id, user_public_key, signed_device_list}` |
+| příkaz relay | `{"id", "awaits_result", "command": jméno, …pole}`; jména: `lookup_device`, `store_device_list`, `session_ready`, `start_registration`, `verify_registration_code`, `create_account`, `cancel_registration`, `start_device_add`, `verify_device_add_code`, `approve_device_add`, `reject_device_add`, `open_session`, `refresh_presence`, `close_transport`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync` |
+| výsledek příkazu | `{"status", retry_after?, limit?, user_id?, email?, id?, registration_code?, expires_at?, account?, realm_policy?, pending?, user_public_key?, account_reset?, session_token?, leg_node?, handle?, box?, expires_in?, outcome?}`; `status`: `ok`, `invalid`, `not_allowed`, `expired`, `bad_code`, `throttled`, `realm_unknown`, `realm_full`, `realm_locked`, `peer_offline`, `already_resolved`, `stale_list`, `email_failed`, `unavailable`, `invite_invalid`, `invite_expired`, `contact_limit` |
+| `account` (výsledek `lookup_device`) | `{user_id, user_public_key, signed_device_list, device_list_hash?}` |
+| `realm_policy` (výsledek `lookup_device`) | `{allow_phone_user_key?, max_devices?, cross_account_applications?}` |
 | `pending` | `{kind, id, state, expires_at, user_id?, user_public_key?, device_list?, wrapped_user_key?}` |
 | oznámení | `{"type": jméno zprávy, …pole podle CDDL}`; `type`: `register_email_confirmed`, `register_expired`, `device_add_pending`, `device_add_result`, `device_add_resolved`, `incoming_session`, `device_list_update`, `devices_status`. Pole `device_list` = hex bajtů `signed_device_list`. `bye` posílá `ap_server_close`. |
 | záznam logu | `{timestamp_us, channel, level, message}` – `message` je zakódovaná událost katalogu |

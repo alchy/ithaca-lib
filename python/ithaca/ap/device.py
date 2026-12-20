@@ -28,16 +28,23 @@ import json
 
 from . import _native
 from ._native import Record, call_json, check, data, ffi, json_argument, lib, text
-from .core import _Handle
+from .core import HardwareKeys, _Handle, _release_hardware_binding, p256_der_to_raw64
 
 
 class Session(_Handle):
-    """Relace s jinym zarizenim uctu (sifrovany proud bajtu od konce ke konci).
+    """Relace s jinym zarizenim (sifrovany proud bajtu od konce ke konci).
 
-    Vznika z Device.connect_to() / Device.accept_incoming(). wait_open() a receive() smi v jednu
-    chvili volat jen jedno vlakno; send() a state() libovolne."""
+    Vznika z Device.connect_to() / Device.accept_incoming(). Podporuje `with dev.connect_to(...) as session:`.
+    wait_open() a receive() smi v jednu chvili volat jen jedno vlakno; send() a state() libovolne."""
 
     _free = staticmethod(lib.ap_device_session_free)
+
+    def __exit__(self, *unused):
+        try:
+            if self._pointer is not None:
+                self.close()
+        finally:
+            self.free()
 
     def wait_open(self, timeout_ms: int = 30000) -> None:
         """Ceka, az je protejsek overeny. Vyjimky: Timeout, Io, VerificationFailedError (text nese duvod)."""
@@ -77,6 +84,7 @@ class Session(_Handle):
 class Device(_Handle):
     """Jedno zarizeni: profil na disku + ridici spojeni + relace.
 
+    Podporuje context manager `with ap.Device(...) as dev:`.
     profile: slozka profilu (None = promenna ITHACA_CONFIG_DIR, jinak vychozi slozka uzivatele);
     kazda slozka je samostatne zarizeni a smi ji mit otevrenou jediny proces (jinak vyjimka Busy).
     create=False: profil musi existovat. log=True: log do <profil>/ap.log.
@@ -87,22 +95,44 @@ class Device(_Handle):
 
     def __init__(self, profile: str | None = None, *, create: bool = True, log: bool = True,
                  transport: dict | None = None, reconnect: dict | None = None,
-                 client_role_applications: list | None = None, default_realm: str | None = None,
-                 primary_service_key_pin: bytes | None = None, allow_phone_user_key: bool = False,
-                 callbacks=None):
-        options = {"profile": None if profile is None else str(profile), "create": create, "log": log,
-                   "transport": transport, "reconnect": reconnect,
-                   "client_role_applications": None if client_role_applications is None else list(client_role_applications),
-                   "allow_phone_user_key": bool(allow_phone_user_key)}
+                 client_role_applications: list | None = None, contact_applications: list | None = None,
+                 default_realm: str | None = None, primary_service_key_pin: bytes | None = None,
+                 secondary_relay: dict | None = None, require_service_key_pin: bool = False,
+                 invisible: bool = False, allow_phone_user_key: bool = False,
+                 hardware_keys: HardwareKeys | None = None, callbacks=None):
+        if hardware_keys is not None and callbacks is not None:
+            raise ValueError("specify at most one of hardware_keys and callbacks")
+        key_adapter = hardware_keys if hardware_keys is not None else callbacks
+        options = {
+            "profile": None if profile is None else str(profile),
+            "create": create,
+            "log": log,
+            "transport": transport,
+            "reconnect": reconnect,
+            "client_role_applications": None if client_role_applications is None else list(client_role_applications),
+            "contact_applications": None if contact_applications is None else list(contact_applications),
+            "allow_phone_user_key": bool(allow_phone_user_key),
+            "require_service_key_pin": bool(require_service_key_pin),
+            "invisible": bool(invisible),
+        }
         if default_realm is not None:
             options["default_realm"] = default_realm
         if primary_service_key_pin is not None:
             options["primary_service_key_pin"] = primary_service_key_pin
+        if secondary_relay is not None:
+            options["secondary_relay"] = dict(secondary_relay)
         out = ffi.new("ap_device**")
-        if callbacks is None:
+        if key_adapter is None:
             check(lib.ap_device_open(*json_argument(options), out))
+        elif isinstance(key_adapter, HardwareKeys):
+            c_callbacks, token = key_adapter._make_c_callbacks()
+            try:
+                check(lib.ap_device_open_with_keys(*json_argument(options), c_callbacks, out))
+            except Exception:
+                _release_hardware_binding(token)
+                raise
         else:
-            check(lib.ap_device_open_with_keys(*json_argument(options), callbacks, out))
+            check(lib.ap_device_open_with_keys(*json_argument(options), key_adapter, out))
         super().__init__(out[0])
 
     def set_primary_pin(self, service_key: bytes | None) -> None:
@@ -111,12 +141,50 @@ class Device(_Handle):
         else:
             check(lib.ap_device_set_primary_pin(self.pointer, *data(service_key)))
 
+    def set_secondary_relay(self, relay: str | None, service_key: bytes | None = None) -> None:
+        """Nastavi nebo smaze sekundarni relay pro Active-Passive failover (relay=None sekundarni relay zrusi)."""
+        c_relay = ffi.NULL if relay is None else text(relay)
+        c_key = (ffi.NULL, 0) if service_key is None else data(service_key)
+        check(lib.ap_device_set_secondary_relay(self.pointer, c_relay, *c_key))
+
+    def set_invisible(self, invisible: bool) -> None:
+        """Zapne nebo vypne invisible rezim (potlaceni automatickeho route_share mereni; lze i pred connect)."""
+        check(lib.ap_device_set_invisible(self.pointer, 1 if invisible else 0))
+
+    def set_contact_peers(self, peers: list) -> None:
+        """Nastavi overena zarizeni kontaktu: [{"device_id":bytes,"signing_key":bytes,"key_agreement_key":bytes,"user_fp":bytes}]."""
+        check(lib.ap_device_set_contact_peers(self.pointer, *json_argument(list(peers))))
+
+    def delete_hardware_keys(self) -> None:
+        """Smaze klice ulozene ve vnejsim/HW ulozisti zarizeni."""
+        check(lib.ap_device_delete_hardware_keys(self.pointer))
+
+    @staticmethod
+    def p256_der_to_raw64(der_signature: bytes) -> bytes:
+        """Prisny prevod podpisu ECDSA-P256 z ASN.1 DER na kanonicky 64B surovy podpis r || s (Low-S)."""
+        return p256_der_to_raw64(der_signature)
+
+    @staticmethod
+    def last_error_info() -> Record:
+        """Strukturovana diagnostika posledni chyby tohoto vlakna: code, error_name, category, detail."""
+        return _native.last_error_info()
+
     # --- stav a nastaveni ---
+
+    @property
+    def gateway_state(self) -> str:
+        """Stav spojeni s branou: unconfigured | connecting | connected_primary | connected_secondary | offline_retrying | pin_mismatch_mitm."""
+        return self.status().gateway_state
+
+    @property
+    def invisible(self) -> bool:
+        """Zda je zapnuty invisible rezim zarizeni."""
+        return bool(self.status().invisible)
 
     def status(self) -> Record:
         """directory, version, device_id, key_store, settings, registration (unregistered |
         registered | lost), user_id, safety_code, device_list_version, device_count, service_pin,
-        started, link, connected, attempt, close_reason, pending, pairing_code."""
+        started, link, connected, gateway_state, invisible, attempt, close_reason, pending, pairing_code."""
         return call_json(lib.ap_device_status, self.pointer)
 
     def set_setting(self, key: str, value: str) -> None:
@@ -222,6 +290,11 @@ class Device(_Handle):
 
     def contact_remove(self, peer_user_id: str) -> None:
         check(lib.ap_device_contact_remove(self.pointer, text(peer_user_id)))
+
+    def group_edges_sync(self, group_id: str, member_user_ids: list, remove: bool = False) -> None:
+        """Synchronizuje clenske hrany skupiny na relayi (pri remove=True hrany odebere)."""
+        check(lib.ap_device_group_edges_sync(
+            self.pointer, text(group_id), *json_argument(list(member_user_ids)), 1 if remove else 0))
 
     # --- relace ---
 

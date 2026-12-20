@@ -23,6 +23,7 @@
 #  include <bcrypt.h>
 #  include <iphlpapi.h>
 #else
+#  include <cerrno>
 #  include <fcntl.h>
 #  include <ifaddrs.h>
 #  include <net/if.h>
@@ -53,19 +54,17 @@ bool startNetwork() {
     return started;
 }
 void closeSocket(intptr_t socket) { closesocket(static_cast<Socket>(socket)); }
-int  waitFor(intptr_t socket, int timeout_ms) {
-    WSAPOLLFD entry{static_cast<Socket>(socket), POLLRDNORM, 0};
-    return WSAPoll(&entry, 1, timeout_ms);
-}
 #else
 using Socket = int;
 bool startNetwork() { return true; }
 void closeSocket(intptr_t socket) { ::close(static_cast<int>(socket)); }
-int  waitFor(intptr_t socket, int timeout_ms) {
-    pollfd entry{static_cast<int>(socket), POLLIN, 0};
-    return poll(&entry, 1, timeout_ms);
-}
 #endif
+
+void clearSocketError(intptr_t socket) noexcept {
+    int       so_error = 0;
+    socklen_t err_len = sizeof(so_error);
+    (void)::getsockopt(static_cast<Socket>(socket), SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&so_error), &err_len);
+}
 
 sockaddr_in toSystem(const Endpoint& endpoint) {
     sockaddr_in address{};
@@ -88,16 +87,101 @@ void sendTo(intptr_t socket, const Endpoint& to, std::span<const uint8_t> data) 
                    reinterpret_cast<const sockaddr*>(&address), sizeof(address));
 }
 
-// Jeden datagram, pokud do `timeout_ms` prijde. Chyby (treba odmitnuti portu od protejsku) = nic.
+// Ceka na datagram na neblokujicim soketu nejdele do `timeout_ms` (0 = necekajici pokus, < 0 = bez meze).
+// Spurious wakeup (EAGAIN / EWOULDBLOCK) nebo 0-bajtovy datagram prepocita zbyvajici cas do deadline.
+// Skutecna chyba soketu (POLLERR, POLLNVAL, chyba recvfrom mimo EAGAIN/EINTR) vycisti SO_ERROR a vrati -1.
+int receiveWithDeadline(intptr_t socket, int timeout_ms, std::span<uint8_t> buffer, Endpoint& from, Waker* waker,
+                        bool* woken) {
+    if (woken != nullptr) *woken = false;
+    if (socket == -1) return -1;
+
+    const bool has_deadline = timeout_ms > 0;
+    const auto deadline = has_deadline ? (Clock::now() + std::chrono::milliseconds(timeout_ms)) : Clock::time_point{};
+
+    for (;;) {
+        int wait_ms = -1;
+        if (timeout_ms == 0) {
+            wait_ms = 0;
+        } else if (has_deadline) {
+            const auto now = Clock::now();
+            if (now >= deadline) return 0;
+            const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
+            wait_ms = std::max<int>(1, static_cast<int>(left));
+        }
+
+#if defined(_WIN32)
+        WSAPOLLFD entries[2] = {
+            {static_cast<Socket>(socket), POLLRDNORM, 0},
+            {waker != nullptr ? static_cast<Socket>(waker->waitHandle()) : INVALID_SOCKET, POLLRDNORM, 0},
+        };
+        const ULONG count = waker != nullptr ? 2u : 1u;
+        const int   polled = WSAPoll(entries, count, wait_ms);
+        if (polled < 0) {
+            clearSocketError(socket);
+            return -1;
+        }
+        if (polled == 0) return 0;
+#else
+        pollfd entries[2] = {
+            {static_cast<int>(socket), POLLIN, 0},
+            {waker != nullptr ? static_cast<int>(waker->waitHandle()) : -1, POLLIN, 0},
+        };
+        const nfds_t count = waker != nullptr ? 2u : 1u;
+        const int    polled = ::poll(entries, count, wait_ms);
+        if (polled < 0) {
+            if (errno == EINTR) continue;
+            clearSocketError(socket);
+            return -1;
+        }
+        if (polled == 0) return 0;
+#endif
+        if (waker != nullptr && entries[1].revents != 0) {
+            waker->reset();
+            if (woken != nullptr) *woken = true;
+            return 0;
+        }
+        if ((entries[0].revents & POLLNVAL) != 0) {
+            return -1;
+        }
+        if ((entries[0].revents & POLLERR) != 0) {
+            clearSocketError(socket);
+            return -1;
+        }
+
+        sockaddr_in address{};
+        socklen_t   length = sizeof(address);
+        const auto  got = ::recvfrom(static_cast<Socket>(socket), reinterpret_cast<char*>(buffer.data()),
+                                     static_cast<int>(buffer.size()), 0, reinterpret_cast<sockaddr*>(&address), &length);
+        if (got > 0) {
+            from = fromSystem(address);
+            return static_cast<int>(got);
+        }
+        if (got == 0) {
+            if (timeout_ms == 0) return 0;
+            continue;
+        }
+#if defined(_WIN32)
+        const int err = WSAGetLastError();
+        if (err == WSAEINTR) continue;
+        if (err == WSAEWOULDBLOCK) {
+            if (timeout_ms == 0) return 0;
+            continue;
+        }
+#else
+        if (errno == EINTR) continue;
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            if (timeout_ms == 0) return 0;
+            continue;
+        }
+#endif
+        clearSocketError(socket);
+        return -1;
+    }
+}
+
 int receiveFrom(intptr_t socket, int timeout_ms, std::span<uint8_t> buffer, Endpoint& from) {
-    if (waitFor(socket, timeout_ms) <= 0) return 0;
-    sockaddr_in address{};
-    socklen_t   length = sizeof(address);
-    const auto  got = ::recvfrom(static_cast<Socket>(socket), reinterpret_cast<char*>(buffer.data()), static_cast<int>(buffer.size()), 0,
-                                 reinterpret_cast<sockaddr*>(&address), &length);
-    if (got <= 0) return 0;
-    from = fromSystem(address);
-    return static_cast<int>(got);
+    const int got = receiveWithDeadline(socket, timeout_ms, buffer, from, nullptr, nullptr);
+    return got > 0 ? got : 0;
 }
 
 // Porovnani bajtu v konstantnim case (net nesmi zaviset na crypto).
@@ -151,8 +235,14 @@ std::string Endpoint::text() const {
            std::to_string(address[3]) + ":" + std::to_string(port);
 }
 
-UdpProbe::~UdpProbe() {
-    if (socket_ != -1) closeSocket(socket_);
+UdpProbe::~UdpProbe() { close(); }
+
+void UdpProbe::close() noexcept {
+    if (socket_ != -1) {
+        closeSocket(socket_);
+        socket_ = -1;
+        port_ = 0;
+    }
 }
 
 Status UdpProbe::open() {
@@ -168,6 +258,19 @@ Status UdpProbe::open() {
         closeSocket(static_cast<intptr_t>(created));
         return makeError(ErrorCode::Io, "cannot bind a UDP socket");
     }
+#if defined(_WIN32)
+    u_long nonblocking = 1;
+    if (ioctlsocket(created, FIONBIO, &nonblocking) != 0) {
+        closeSocket(static_cast<intptr_t>(created));
+        return makeError(ErrorCode::Io, "cannot set a UDP socket non-blocking");
+    }
+#else
+    const int flags = fcntl(created, F_GETFL, 0);
+    if (flags < 0 || fcntl(created, F_SETFL, flags | O_NONBLOCK) != 0) {
+        closeSocket(static_cast<intptr_t>(created));
+        return makeError(ErrorCode::Io, "cannot set a UDP socket non-blocking");
+    }
+#endif
     socket_ = static_cast<intptr_t>(created);
     port_ = ntohs(address.sin_port);
 #if defined(_WIN32)
@@ -338,24 +441,7 @@ void UdpProbe::sendDatagram(const Endpoint& to, std::span<const uint8_t> data) {
 }
 
 int UdpProbe::receiveDatagram(std::span<uint8_t> buffer, Endpoint& from, int timeout_ms, Waker* waker, bool* woken) {
-    if (woken != nullptr) *woken = false;
-    if (socket_ == -1) return 0;
-    if (waker != nullptr) {
-#if defined(_WIN32)
-        WSAPOLLFD entries[2] = {{static_cast<Socket>(socket_), POLLRDNORM, 0}, {static_cast<Socket>(waker->waitHandle()), POLLRDNORM, 0}};
-        if (WSAPoll(entries, 2, timeout_ms) <= 0) return 0;
-#else
-        pollfd entries[2] = {{static_cast<int>(socket_), POLLIN, 0}, {static_cast<int>(waker->waitHandle()), POLLIN, 0}};
-        if (poll(entries, 2, timeout_ms) <= 0) return 0;
-#endif
-        if (entries[1].revents != 0) {
-            waker->reset();
-            if (woken != nullptr) *woken = true;
-            return 0;
-        }
-        timeout_ms = 0;
-    }
-    return receiveFrom(socket_, timeout_ms, buffer, from);
+    return receiveWithDeadline(socket_, timeout_ms, buffer, from, waker, woken);
 }
 
 }  // namespace ithaca::net

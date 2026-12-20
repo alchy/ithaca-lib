@@ -37,6 +37,12 @@ public:
 
     // Verejny dohodovy klic, nekomprimovany SEC1 (65 bajtu). Chybu nehlasi.
     virtual P256PublicKey keyAgreementPublicKey() const = 0;
+
+    // Smaze klice ulozene ve vnejsim / hardwarovem ulozisti (Secure Enclave, TPM, Keystore).
+    // Vychozi implementace vraci Unsupported (softwarove klice nebo uloziste bez podpory mazani).
+    virtual Status deleteStoredKeys() {
+        return makeError(ErrorCode::Unsupported, "device keys do not support hardware key deletion");
+    }
 };
 
 }  // namespace ithaca::crypto

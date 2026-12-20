@@ -7,11 +7,11 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_ap_connection["ap_connection"]
         n_include_ithaca_ap_connection_compat_h["<b>compat.h</b><br/>Compat"]:::c7
-        n_include_ithaca_ap_connection_control_connection_h["<b>control_connection.h</b><br/>controlConnectionEventName()<br/>ControlConnection<br/>Config<br/>State<br/>open()<br/>waitEvents()<br/>state()<br/>startRegistration()<br/>… +38"]:::c7
+        n_include_ithaca_ap_connection_control_connection_h["<b>control_connection.h</b><br/>controlConnectionEventName()<br/>ControlConnection<br/>Config<br/>State<br/>open()<br/>waitEvents()<br/>state()<br/>startRegistration()<br/>… +49"]:::c7
         n_include_ithaca_ap_connection_link_events_h["<b>link_events.h</b><br/>LinkConnecting<br/>LinkOpened<br/>LinkConnectFailed<br/>LinkDisconnected<br/>RetryScheduled"]:::c7
         n_include_ithaca_ap_connection_session_connection_h["<b>session_connection.h</b><br/>sessionConnectionEventName()<br/>SessionConnection<br/>Config<br/>State<br/>Batch<br/>open()<br/>wait()<br/>send()<br/>… +20"]:::c7
         n_src_ap_connection_compat_cpp["<b>compat.cpp</b><br/>validVersion()<br/>decodeBase64()"]:::c7
-        n_src_ap_connection_control_connection_cpp["<b>control_connection.cpp</b><br/>reasonOf()<br/>Overloaded<br/>controlConnectionEventName()<br/>ControlConnection::open()<br/>connection()<br/>ControlConnection::close()<br/>ControlConnection::reconnectNow()<br/>ControlConnection::waitEvents()<br/>… +38"]:::c7
+        n_src_ap_connection_control_connection_cpp["<b>control_connection.cpp</b><br/>reasonOf()<br/>Overloaded<br/>controlConnectionEventName()<br/>ControlConnection::open()<br/>connection()<br/>ControlConnection::close()<br/>ControlConnection::reconnectNow()<br/>ControlConnection::waitEvents()<br/>… +49"]:::c7
         n_src_ap_connection_session_connection_cpp["<b>session_connection.cpp</b><br/>reasonOf()<br/>Overloaded<br/>sessionConnectionEventName()<br/>SessionConnection::open()<br/>connection()<br/>SessionConnection::close()<br/>SessionConnection::wait()<br/>SessionConnection::state()<br/>… +18"]:::c7
     end
     subgraph n_sg_ap_c["ap_c"]
@@ -45,13 +45,13 @@ flowchart LR
         n_include_ithaca_ap_transport_websocket_link_h["websocket_link.h"]:::c23
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
+        n_include_ithaca_core_result_h["result.h"]:::c49
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c36
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
     end
     subgraph n_sg_examples["examples"]
-        n_examples_ap_probe_main_cpp["main.cpp"]:::c38
+        n_examples_ap_probe_main_cpp["main.cpp"]:::c53
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_connection_compat_h
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_connection_control_connection_h
@@ -175,15 +175,38 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/ap/connection/compat.h` | Dotaz na verejne API relay `GET /ap/v1/compat`: kompatibilita verzi a verejny klic sluzby pro obal relay. | core, crypto, ap_transport | any | `Compat` |
-| `include/ithaca/ap/connection/control_connection.h` | ControlConnection: ridici spojeni zarizeni nad skutecnou linkou - automat ControlClient obsluhovany vlaknem spojeni, udalosti frontou, opakovani pokusu. | core, ap_control, ap_events, ap_transport | any | `controlConnectionEventName()`, `ControlConnection`, `Config`, `State`, `open()`, `waitEvents()`, `state()`, `startRegistration()`, `confirmRegistration()`, `cancelRegistration()`, `startDeviceAdd()`, `confirmDeviceAdd()`, `confirmPairingCode()`, `discardDeviceAdd()`, `approveDeviceAdd()`, `rejectDeviceAdd()`, `connect()`, `sendHello()`, `acceptPeerDeviceList()`, `revokeDevice()`, `renameDevice()`, `sessionConfig()`, `reconnectNow()`, `close()`, `ControlConnection()`, `linkConnecting()`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `nextWakeMs()`, `tick()`, `finished()`, `stopRequested()`, `linkClosed()`, `wasEstablished()`, `wantsReconnect()`, `retryScheduled()`, `runnerStopped()`, `call()`, `sessionConfigFrom()`, `collect()`, `push()`, `publish()`, `refreshStateLocked()`, `logEvent()` |
+| `include/ithaca/ap/connection/control_connection.h` | ControlConnection: ridici spojeni zarizeni nad skutecnou linkou - automat ControlClient obsluhovany vlaknem spojeni, udalosti frontou, opakovani pokusu. | core, ap_control, ap_events, ap_transport | any | `controlConnectionEventName()`, `ControlConnection`, `Config`, `State`, `open()`, `waitEvents()`, `state()`, `startRegistration()`, `confirmRegistration()`, `cancelRegistration()`, `startDeviceAdd()`, `confirmDeviceAdd()`, `confirmPairingCode()`, `discardDeviceAdd()`, `approveDeviceAdd()`, `rejectDeviceAdd()`, `connect()`, `setContactPeers()`, `sendHello()`, `acceptPeerDeviceList()`, `revokeDevice()`, `renameDevice()`, `createInvite()`, `cancelInvite()`, `fetchInvite()`, `acceptInvite()`, `completeInvite()`, `rejectInvite()`, `queryInviteStatus()`, `removeContact()`, `sessionConfig()`, `reconnectNow()`, `close()`, `ControlConnection()`, `linkConnecting()`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `nextWakeMs()`, `tick()`, `finished()`, `stopRequested()`, `linkClosed()`, `wasEstablished()`, `wantsReconnect()`, `retryScheduled()`, `runnerStopped()`, `relayRoleChanged()`, `call()`, `sessionConfigFrom()`, `activeRelay()`, `collect()`, `push()`, `publish()`, `refreshStateLocked()`, `logEvent()` |
 | `include/ithaca/ap/connection/link_events.h` | Udalosti o stavu linky spolecne ridicimu spojeni i relaci: pokus o spojeni, otevreni, selhani, konec, dalsi pokus, konec vlakna. | ap_transport, ap_control | any | `LinkConnecting`, `LinkOpened`, `LinkConnectFailed`, `LinkDisconnected`, `RetryScheduled` |
 | `include/ithaca/ap/connection/session_connection.h` | SessionConnection: relace mezi dvema zarizenimi nad skutecnou datovou nohou - automat DeviceSession obsluhovany vlastnim vlaknem, data a udalosti frontou, zpetny tlak. | core, ap_control, ap_events, ap_transport | any | `sessionConnectionEventName()`, `SessionConnection`, `Config`, `State`, `Batch`, `open()`, `wait()`, `send()`, `state()`, `close()`, `SessionConnection()`, `linkConnecting()`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `nextWakeMs()`, `tick()`, `finished()`, `stopRequested()`, `linkClosed()`, `runnerStopped()`, `acceptsInput()`, `outputBacklog()`, `collect()`, `push()`, `sendChunk()`, `logEvent()` |
 | `src/ap/connection/compat.cpp` | Implementace dotazu compat: GET pres transport, kontrola stavu a rozbor odpovedi JSON. | ap_transport | any | `validVersion()`, `decodeBase64()` |
-| `src/ap/connection/control_connection.cpp` | Implementace ridiciho spojeni: handler vlakna spojeni nad automatem ControlClient, fronta udalosti, sledovani uctu mezi spojenimi, log transportu. | ap_transport | any | `reasonOf()`, `Overloaded`, `controlConnectionEventName()`, `ControlConnection::open()`, `connection()`, `ControlConnection::close()`, `ControlConnection::reconnectNow()`, `ControlConnection::waitEvents()`, `lock()`, `ControlConnection::state()`, `ControlConnection::push()`, `ControlConnection::publish()`, `ControlConnection::refreshStateLocked()`, `ControlConnection::logEvent()`, `ControlConnection::collect()`, `ControlConnection::linkConnecting()`, `ControlConnection::linkConnectFailed()`, `ControlConnection::linkOpened()`, `okStatus()`, `ControlConnection::linkMessage()`, `ControlConnection::takeOutput()`, `ControlConnection::tick()`, `ControlConnection::stopRequested()`, `ControlConnection::linkClosed()`, `ControlConnection::retryScheduled()`, `ControlConnection::runnerStopped()`, `ControlConnection::call()`, `ControlConnection::startRegistration()`, `ControlConnection::confirmRegistration()`, `ControlConnection::cancelRegistration()`, `ControlConnection::startDeviceAdd()`, `ControlConnection::confirmDeviceAdd()`, `ControlConnection::confirmPairingCode()`, `ControlConnection::discardDeviceAdd()`, `ControlConnection::approveDeviceAdd()`, `ControlConnection::rejectDeviceAdd()`, `ControlConnection::connect()`, `ControlConnection::sendHello()`, `ControlConnection::acceptPeerDeviceList()`, `ControlConnection::revokeDevice()`, `ControlConnection::renameDevice()`, `call()`, `ControlConnection::sessionConfigFrom()`, `ControlConnection::sessionConfig()`, `sessionConfigFrom()`, `SessionConnection::open()` |
+| `src/ap/connection/control_connection.cpp` | Implementace ridiciho spojeni: handler vlakna spojeni nad automatem ControlClient, fronta udalosti, sledovani uctu mezi spojenimi, log transportu. | ap_transport | any | `reasonOf()`, `Overloaded`, `controlConnectionEventName()`, `ControlConnection::open()`, `connection()`, `ControlConnection::close()`, `ControlConnection::reconnectNow()`, `ControlConnection::waitEvents()`, `lock()`, `ControlConnection::state()`, `ControlConnection::push()`, `ControlConnection::publish()`, `ControlConnection::refreshStateLocked()`, `ControlConnection::logEvent()`, `ControlConnection::collect()`, `ControlConnection::activeRelay()`, `ControlConnection::relayRoleChanged()`, `ControlConnection::linkConnecting()`, `ControlConnection::linkConnectFailed()`, `ControlConnection::linkOpened()`, `okStatus()`, `ControlConnection::linkMessage()`, `ControlConnection::takeOutput()`, `ControlConnection::tick()`, `ControlConnection::stopRequested()`, `ControlConnection::linkClosed()`, `ControlConnection::retryScheduled()`, `ControlConnection::runnerStopped()`, `ControlConnection::call()`, `ControlConnection::startRegistration()`, `ControlConnection::confirmRegistration()`, `ControlConnection::cancelRegistration()`, `ControlConnection::startDeviceAdd()`, `ControlConnection::confirmDeviceAdd()`, `ControlConnection::confirmPairingCode()`, `ControlConnection::discardDeviceAdd()`, `ControlConnection::approveDeviceAdd()`, `ControlConnection::rejectDeviceAdd()`, `ControlConnection::connect()`, `ControlConnection::setContactPeers()`, `ControlConnection::sendHello()`, `ControlConnection::acceptPeerDeviceList()`, `ControlConnection::revokeDevice()`, `ControlConnection::renameDevice()`, `call()`, `ControlConnection::createInvite()`, `ControlConnection::cancelInvite()`, `ControlConnection::fetchInvite()`, `ControlConnection::acceptInvite()`, `ControlConnection::completeInvite()`, `ControlConnection::rejectInvite()`, `ControlConnection::queryInviteStatus()`, `ControlConnection::removeContact()`, `ControlConnection::sessionConfigFrom()`, `ControlConnection::sessionConfig()`, `sessionConfigFrom()`, `SessionConnection::open()` |
 | `src/ap/connection/session_connection.cpp` | Implementace relace nad datovou nohou: handler vlakna spojeni nad automatem DeviceSession, fronty dat a udalosti, zpetny tlak, log transportu. | ap_transport | any | `reasonOf()`, `Overloaded`, `sessionConnectionEventName()`, `SessionConnection::open()`, `connection()`, `SessionConnection::close()`, `SessionConnection::wait()`, `SessionConnection::state()`, `lock()`, `SessionConnection::send()`, `okStatus()`, `SessionConnection::sendChunk()`, `SessionConnection::push()`, `SessionConnection::logEvent()`, `SessionConnection::collect()`, `SessionConnection::linkConnecting()`, `SessionConnection::linkConnectFailed()`, `SessionConnection::linkOpened()`, `SessionConnection::linkMessage()`, `SessionConnection::takeOutput()`, `SessionConnection::tick()`, `SessionConnection::stopRequested()`, `SessionConnection::linkClosed()`, `SessionConnection::runnerStopped()`, `SessionConnection::acceptsInput()`, `SessionConnection::outputBacklog()` |

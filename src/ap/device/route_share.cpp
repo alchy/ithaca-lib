@@ -210,8 +210,8 @@ struct RouteShare::Impl {
     }
 
     void answer(Session& session) {
-        // Aplikace `route` je vyhradne pro vlastni ucet; cizi kontakty se vzdy odmitnou.
-        if (session.peerAccountFp().has_value()) {
+        // Aplikace `route` je vyhradne pro vlastni ucet; cizi kontakty nebo invisible rezim se vzdy odmitnou.
+        if (session.peerAccountFp().has_value() || device.invisible()) {
             session.close();
             return;
         }
@@ -258,7 +258,7 @@ struct RouteShare::Impl {
         while (!stopping.load()) {
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
             const DeviceStatus status = device.status();
-            if (!status.connected) continue;
+            if (!status.connected || status.invisible) continue;
             if (Clock::now() >= next_measure) {
                 const bool ok = measure(status.settings.relay);
                 next_measure = Clock::now() + std::chrono::milliseconds(ok ? options.interval_ms : options.retry_ms);
@@ -311,10 +311,14 @@ void RouteShare::stop() {
 }
 
 void RouteShare::serve(const control::Id16& session_id, std::function<void(Session&, const std::function<bool()>&)> handler) {
+    if (!handler && impl_->device.invisible()) {
+        (void)impl_->device.rejectIncoming(session_id);
+        return;
+    }
     Result<std::unique_ptr<Session>> accepted = impl_->device.acceptIncoming(session_id);
     if (!accepted.ok()) return;
     std::shared_ptr<Session>                 session(accepted.take().release());
-    if (!handler && session->peerAccountFp().has_value()) {
+    if (!handler && (session->peerAccountFp().has_value() || impl_->device.invisible())) {
         session->close();
         return;
     }

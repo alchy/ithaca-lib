@@ -270,7 +270,7 @@ TEST_CASE("ap_control flow: connect and incoming_session, then peer_offline") {
     relay.at(700);
     Connection& pc = s.openRegistered("pc", "signed_list_2", "wrapped_for_pc");
     Connection& mac = s.openRegistered("mac", "signed_list_2", "wrapped_for_mac");
-    REQUIRE(pc.client->connect(mac.peer->device_id, "apssh", relay.now_ms).ok());
+    REQUIRE(pc.client->connect(mac.peer->device_id, "shell", relay.now_ms).ok());
     relay.pump();
     const ConnectAccepted* accepted = pc.last<ConnectAccepted>();
     REQUIRE(accepted != nullptr);
@@ -283,15 +283,15 @@ TEST_CASE("ap_control flow: connect and incoming_session, then peer_offline") {
     CHECK(ap_test::toHex(incoming->session_token) == relay.text("target_token"));
 
     // Cil mimo seznam a vlastni zarizeni automat odmitne bez zpravy.
-    CHECK(pc.client->connect(relay.peer("notebook").device_id, "apssh", relay.now_ms).code == ErrorCode::InvalidArgument);
-    CHECK(pc.client->connect(pc.peer->device_id, "apssh", relay.now_ms).code == ErrorCode::InvalidArgument);
+    CHECK(pc.client->connect(relay.peer("notebook").device_id, "shell", relay.now_ms).code == ErrorCode::InvalidArgument);
+    CHECK(pc.client->connect(pc.peer->device_id, "shell", relay.now_ms).code == ErrorCode::InvalidArgument);
     CHECK_FALSE(pc.client->connect(mac.peer->device_id, "Ap", relay.now_ms).ok());
 
     mac.client->close();
     relay.pump();
     CHECK(mac.client->closeReason() == CloseReason::Local);
     CHECK(mac.server->closeReason() == CloseReason::ByeShutdown);
-    REQUIRE(pc.client->connect(mac.peer->device_id, "apssh", relay.now_ms).ok());
+    REQUIRE(pc.client->connect(mac.peer->device_id, "shell", relay.now_ms).ok());
     relay.pump();
     const OperationFailed* failed = pc.last<OperationFailed>();
     REQUIRE(failed != nullptr);

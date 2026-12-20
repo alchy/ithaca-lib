@@ -16,9 +16,26 @@
 namespace ithaca::gui {
 
 // Motiv rozhrani. Hodnoty se smi jen pridavat na konec (indexy se ukladaji v prepinaci motivu).
-enum class ThemeId : uint8_t { N1, M1, S1, M2, M3, M4 };
+// Prvnich sest (N1..M4) jsou umelecke palety ithaca-legacy; nasleduje osm klidnych produkcnich
+// motivu (ctyri tmave a ctyri svetle se stropem jasu 0xEE proti oslneni oci).
+enum class ThemeId : uint8_t {
+    N1,
+    M1,
+    S1,
+    M2,
+    M3,
+    M4,
+    TerracottaDark,
+    TerracottaLight,
+    NocturnoDark,
+    NocturnoLight,
+    NiceDayDark,
+    NiceDayLight,
+    SlateDark,
+    SlateLight,
+};
 
-inline constexpr int kThemeCount = 6;
+inline constexpr int kThemeCount = 14;
 
 // Prepne motiv (barvy roli i vzhled ovladacu). Vlakno: GUI, mezi snimky. Chybu nehlasi.
 void setTheme(ThemeId id);

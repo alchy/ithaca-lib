@@ -41,7 +41,7 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 | `ithaca::ap_transport` | transport k relay (L1): port `Link`, vlastní klient WebSocketu přes TLS, HTTP GET, vlákno spojení s opakováním pokusů | [ap_transport](docs/api/ap_transport.md) |
 | `ithaca::ap_connection` | spojení nad skutečnou sítí: `fetchCompat`, řídicí spojení `ControlConnection`, relace nad datovou nohou `SessionConnection` | [ap_connection](docs/api/ap_connection.md) |
 | `ithaca::ap_profile` | profil zařízení na disku: identita, nastavení, účet, připnutý klíč služby, zámek | [ap_profile](docs/api/ap_profile.md) |
-| `ithaca::ap_device` | **fasáda L6**: `Device` – zařízení s profilem, spojením a relacemi; registrace, přidání zařízení, seznam, odvolání; nad ní aplikace (program `apssh`, apchat) | [ap_device](docs/api/ap_device.md) |
+| `ithaca::ap_device` | **fasáda L6**: `Device` – zařízení s profilem, spojením a relacemi; registrace, přidání zařízení, seznam, odvolání; rozhraní pro klientské i serverové aplikace | [ap_device](docs/api/ap_device.md) |
 | `ithaca::ap_shared` | sdílená knihovna `ap` s plochým C API (`ap_c.h`); nad ní balíček Pythonu `ithaca.ap` | [ap_c](docs/api/ap_c.md), [ap_python](docs/api/ap_python.md) |
 
 Poslední skupina (`crypto`, `net` a `ap_*`) je **protokol ap** – staví se jen s volbou
@@ -57,8 +57,8 @@ zařízeními, spojení nad sítí `Connection`) a `ap.server` (jádro protokolu
 s profilem na disku, které se samo připojí, uloží účet a seznam zařízení a otevírá relace. Místní
 webové rozhraní aplikace dává `ap_local_web` (server HTTP jen na `127.0.0.1`, token sezení,
 ochrana požadavků; službu a stránku dodá aplikace). Zkouška živého relay bez profilu je ukázka
-`examples/ap-probe`. Aplikace nad knihovnou (program `apssh` s webovým rozhraním a vzdáleným
-přístupem přes SSH, apchat) jsou v nadřazeném repozitáři.
+`examples/ap-probe`. Konkrétní koncové aplikace (např. vzdálená správa, terminál nebo komunikace)
+stojí nad fasádou ve vlastních projektech mimo tuto knihovnu.
 
 ## Sestavení a testy
 

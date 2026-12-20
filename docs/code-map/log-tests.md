@@ -6,31 +6,31 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_log_tests["log-tests"]
-        n_tests_log_crash_child_cpp["<b>crash_child.cpp</b><br/>main()"]:::c46
-        n_tests_log_example_log_cpp["<b>example_log.cpp</b><br/>startLogging()<br/>ithaca::okStatus()<br/>loadBank()<br/>renderBlock()<br/>stopLogging()<br/>temp()<br/>ring()"]:::c46
-        n_tests_log_log_test_dir_h["<b>log_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c46
-        n_tests_log_test_crash_report_cpp["<b>test_crash_report.cpp</b><br/>runChild()<br/>std::system()<br/>readReport()<br/>sameAppOptions()<br/>dir()"]:::c46
-        n_tests_log_test_log_cpp["<b>test_log.cpp</b><br/>waitUntil()<br/>long_text()<br/>long_channel()"]:::c46
-        n_tests_log_test_log_black_box_cpp["<b>test_log_black_box.cpp</b><br/>dump()<br/>countOccurrences()"]:::c46
-        n_tests_log_test_log_file_cpp["<b>test_log_file.cpp</b><br/>readLines()<br/>file()<br/>CleanEnv<br/>quietOptions()<br/>temp()<br/>by_option()<br/>by_env()<br/>config()<br/>… +1"]:::c46
-        n_tests_log_test_log_full_cpp["<b>test_log_full.cpp</b><br/>readLines()<br/>file()<br/>longMessage()<br/>BlackBoxText<br/>dir()"]:::c46
-        n_tests_log_test_log_ring_cpp["<b>test_log_ring.cpp</b><br/>ring()<br/>out()<br/>tiny()"]:::c46
-        n_tests_log_test_log_rt_noalloc_cpp["<b>test_log_rt_noalloc.cpp</b><br/>countedAlloc()<br/>AllocationCounter<br/>long_text()"]:::c46
-        n_tests_log_test_log_rt_threads_cpp["<b>test_log_rt_threads.cpp</b><br/>writeRecord()<br/>Collector<br/>onEntry()<br/>waitUntil()<br/>checkFlood()"]:::c46
-        n_tests_log_test_log_subscribers_cpp["<b>test_log_subscribers.cpp</b><br/>waitUntil()"]:::c46
+        n_tests_log_crash_child_cpp["<b>crash_child.cpp</b><br/>main()"]:::c68
+        n_tests_log_example_log_cpp["<b>example_log.cpp</b><br/>startLogging()<br/>ithaca::okStatus()<br/>loadBank()<br/>renderBlock()<br/>stopLogging()<br/>temp()<br/>ring()"]:::c68
+        n_tests_log_log_test_dir_h["<b>log_test_dir.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>setEnv()"]:::c68
+        n_tests_log_test_crash_report_cpp["<b>test_crash_report.cpp</b><br/>runChild()<br/>std::system()<br/>readReport()<br/>sameAppOptions()<br/>dir()"]:::c68
+        n_tests_log_test_log_cpp["<b>test_log.cpp</b><br/>waitUntil()<br/>long_text()<br/>long_channel()"]:::c68
+        n_tests_log_test_log_black_box_cpp["<b>test_log_black_box.cpp</b><br/>dump()<br/>countOccurrences()"]:::c68
+        n_tests_log_test_log_file_cpp["<b>test_log_file.cpp</b><br/>readLines()<br/>file()<br/>CleanEnv<br/>quietOptions()<br/>temp()<br/>by_option()<br/>by_env()<br/>config()<br/>… +1"]:::c68
+        n_tests_log_test_log_full_cpp["<b>test_log_full.cpp</b><br/>readLines()<br/>file()<br/>longMessage()<br/>BlackBoxText<br/>dir()"]:::c68
+        n_tests_log_test_log_ring_cpp["<b>test_log_ring.cpp</b><br/>ring()<br/>out()<br/>tiny()"]:::c68
+        n_tests_log_test_log_rt_noalloc_cpp["<b>test_log_rt_noalloc.cpp</b><br/>countedAlloc()<br/>AllocationCounter<br/>long_text()"]:::c68
+        n_tests_log_test_log_rt_threads_cpp["<b>test_log_rt_threads.cpp</b><br/>writeRecord()<br/>Collector<br/>onEntry()<br/>waitUntil()<br/>checkFlood()"]:::c68
+        n_tests_log_test_log_subscribers_cpp["<b>test_log_subscribers.cpp</b><br/>waitUntil()"]:::c68
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c34
+        n_include_ithaca_core_result_h["result.h"]:::c49
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c45
-        n_include_ithaca_log_audio_thread_log_h["audio_thread_log.h"]:::c45
-        n_include_ithaca_log_log_h["log.h"]:::c45
-        n_include_ithaca_log_log_ring_h["log_ring.h"]:::c45
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c67
+        n_include_ithaca_log_audio_thread_log_h["audio_thread_log.h"]:::c67
+        n_include_ithaca_log_log_h["log.h"]:::c67
+        n_include_ithaca_log_log_ring_h["log_ring.h"]:::c67
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c68
-        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c68
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c91
+        n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c91
     end
     n_tests_log_crash_child_cpp --> n_include_ithaca_core_result_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_log_log_h
@@ -135,6 +135,29 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

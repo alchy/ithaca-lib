@@ -701,7 +701,7 @@ TEST_CASE("ap session: ControlClient opens both sessions from connect and incomi
     relay.at(700);
     Connection& pc = relay.open("pc", "pc", relay.clientAccount(relay.bytes("signed_list_2"), relay.bytes("wrapped_for_pc")));
     Connection& mac = relay.open("mac", "mac", relay.clientAccount(relay.bytes("signed_list_2"), relay.bytes("wrapped_for_mac")));
-    REQUIRE(pc.client->connect(mac.peer->device_id, "apssh", relay.now_ms).ok());
+    REQUIRE(pc.client->connect(mac.peer->device_id, "shell", relay.now_ms).ok());
     relay.pump();
     REQUIRE(pc.last<ConnectAccepted>() != nullptr);
     REQUIRE(mac.last<IncomingSessionReceived>() != nullptr);

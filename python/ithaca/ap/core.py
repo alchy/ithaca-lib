@@ -60,8 +60,163 @@ class _Handle:
 
 # --- klice ------------------------------------------------------------------------------------------
 
+_LIVE_HARDWARE_BINDINGS: dict[int, tuple] = {}
+_NEXT_HARDWARE_TOKEN = 0
+
+
+class _HardwareBinding:
+    def __init__(self, token: int, signing_public_key, agreement_public_key, sign, agree,
+                 key_store_name: str | None, delete_keys):
+        self.token = token
+        self.signing_public_key = signing_public_key
+        self.agreement_public_key = agreement_public_key
+        self.sign = sign
+        self.agree = agree
+        self.c_store_name = ffi.new("char[]", (key_store_name or "external").encode("utf-8"))
+        self.delete_keys = delete_keys
+
+
+@ffi.callback("int32_t(void*, uint8_t*, size_t)")
+def _cb_signing_public_key(user_data, out_key, out_capacity):
+    try:
+        binding = ffi.from_handle(user_data)
+        raw = binding.signing_public_key() if callable(binding.signing_public_key) else binding.signing_public_key
+        raw = bytes(raw)
+        if len(raw) != out_capacity or out_key == ffi.NULL:
+            return lib.AP_DEVICE
+        ffi.memmove(out_key, raw, len(raw))
+        return lib.AP_OK
+    except Exception:
+        return lib.AP_DEVICE
+
+
+@ffi.callback("int32_t(void*, uint8_t*, size_t)")
+def _cb_agreement_public_key(user_data, out_key, out_capacity):
+    try:
+        binding = ffi.from_handle(user_data)
+        raw = binding.agreement_public_key() if callable(binding.agreement_public_key) else binding.agreement_public_key
+        raw = bytes(raw)
+        if len(raw) != out_capacity or out_key == ffi.NULL:
+            return lib.AP_DEVICE
+        ffi.memmove(out_key, raw, len(raw))
+        return lib.AP_OK
+    except Exception:
+        return lib.AP_DEVICE
+
+
+@ffi.callback("int32_t(void*, const uint8_t*, size_t, uint8_t*, size_t)")
+def _cb_sign(user_data, message_ptr, message_size, out_sig, out_capacity):
+    try:
+        binding = ffi.from_handle(user_data)
+        message = bytes(ffi.buffer(message_ptr, message_size)) if message_size else b""
+        sig = bytes(binding.sign(message))
+        if len(sig) != out_capacity or out_sig == ffi.NULL:
+            return lib.AP_DEVICE
+        ffi.memmove(out_sig, sig, len(sig))
+        return lib.AP_OK
+    except Exception:
+        return lib.AP_DEVICE
+
+
+@ffi.callback("int32_t(void*, const uint8_t*, size_t, uint8_t*, size_t)")
+def _cb_agree(user_data, peer_ptr, peer_size, out_secret, out_capacity):
+    try:
+        binding = ffi.from_handle(user_data)
+        peer = bytes(ffi.buffer(peer_ptr, peer_size)) if peer_size else b""
+        secret = bytes(binding.agree(peer))
+        if len(secret) != out_capacity or out_secret == ffi.NULL:
+            return lib.AP_DEVICE
+        ffi.memmove(out_secret, secret, len(secret))
+        return lib.AP_OK
+    except Exception:
+        return lib.AP_DEVICE
+
+
+@ffi.callback("const char*(void*)")
+def _cb_key_store_name(user_data):
+    try:
+        binding = ffi.from_handle(user_data)
+        return binding.c_store_name
+    except Exception:
+        return ffi.NULL
+
+
+@ffi.callback("void(void*)")
+def _cb_destroy(user_data):
+    try:
+        binding = ffi.from_handle(user_data)
+        _LIVE_HARDWARE_BINDINGS.pop(binding.token, None)
+    except Exception:
+        pass
+
+
+@ffi.callback("int32_t(void*)")
+def _cb_delete_keys(user_data):
+    try:
+        binding = ffi.from_handle(user_data)
+        if binding.delete_keys is None:
+            return lib.AP_UNSUPPORTED
+        res = binding.delete_keys()
+        if res is None or res is True:
+            return lib.AP_OK
+        if res is False:
+            return lib.AP_DEVICE
+        return int(res)
+    except Exception:
+        return lib.AP_DEVICE
+
+
+class HardwareKeys:
+    """Cisty Python adapter pro vnejsi / hardwarove uloziste klicu zarizeni P-256.
+
+    Obaluje CFFI callbacky (ap_device_keys_callbacks) s automatickou spravou zivotnosti bez nutnosti
+    psat surove ffi.callback. Lze predat do ap.Device(..., hardware_keys=hw) nebo DeviceKeys.from_callbacks(hw).
+    """
+
+    def __init__(self, signing_public_key, agreement_public_key, sign, agree,
+                 key_store_name: str = "python_hw", delete_keys=None):
+        if not callable(sign) or not callable(agree):
+            raise TypeError("sign and agree must be callables")
+        if delete_keys is not None and not callable(delete_keys):
+            raise TypeError("delete_keys must be callable or None")
+        if not callable(signing_public_key):
+            signing_public_key = bytes(signing_public_key)
+        if not callable(agreement_public_key):
+            agreement_public_key = bytes(agreement_public_key)
+        self.signing_public_key = signing_public_key
+        self.agreement_public_key = agreement_public_key
+        self.sign = sign
+        self.agree = agree
+        self.key_store_name = key_store_name
+        self.delete_keys = delete_keys
+
+    def _make_c_callbacks(self) -> tuple:
+        global _NEXT_HARDWARE_TOKEN
+        _NEXT_HARDWARE_TOKEN += 1
+        token = _NEXT_HARDWARE_TOKEN
+        binding = _HardwareBinding(token, self.signing_public_key, self.agreement_public_key,
+                                   self.sign, self.agree, self.key_store_name, self.delete_keys)
+        handle = ffi.new_handle(binding)
+        c_callbacks = ffi.new("ap_device_keys_callbacks*")
+        c_callbacks.signing_public_key = _cb_signing_public_key
+        c_callbacks.agreement_public_key = _cb_agreement_public_key
+        c_callbacks.sign = _cb_sign
+        c_callbacks.agree = _cb_agree
+        c_callbacks.key_store_name = _cb_key_store_name
+        c_callbacks.user_data = handle
+        c_callbacks.destroy = _cb_destroy
+        c_callbacks.delete_keys = ffi.NULL if self.delete_keys is None else _cb_delete_keys
+        _LIVE_HARDWARE_BINDINGS[token] = (binding, handle, c_callbacks)
+        return c_callbacks, token
+
+
+def _release_hardware_binding(token: int | None) -> None:
+    if token is not None:
+        _LIVE_HARDWARE_BINDINGS.pop(token, None)
+
+
 class DeviceKeys(_Handle):
-    """Softwarove klice zarizeni (podpisovy a pro dohodu klice). Soukrome casti neopousti knihovnu,
+    """Softwarove i vnejsi/hardwarove klice zarizeni (podpisovy a dohodovy klic). Soukrome casti neopousti knihovnu,
     krome serialize_for_tests()."""
 
     _free = staticmethod(lib.ap_device_keys_free)
@@ -80,8 +235,16 @@ class DeviceKeys(_Handle):
 
     @classmethod
     def from_callbacks(cls, callbacks) -> "DeviceKeys":
-        """Vnejsi / hardwarove klice zarizeni pres C vtable ap_device_keys_callbacks."""
+        """Vnejsi / hardwarove klice zarizeni pres HardwareKeys nebo C vtable ap_device_keys_callbacks."""
         out = ffi.new("ap_device_keys**")
+        if isinstance(callbacks, HardwareKeys):
+            c_callbacks, token = callbacks._make_c_callbacks()
+            try:
+                check(lib.ap_device_keys_from_callbacks(c_callbacks, out))
+            except Exception:
+                _release_hardware_binding(token)
+                raise
+            return cls(out[0])
         check(lib.ap_device_keys_from_callbacks(callbacks, out))
         return cls(out[0])
 
@@ -92,6 +255,18 @@ class DeviceKeys(_Handle):
     def describe(self) -> Record:
         """signing_key, key_agreement_key, key_agreement_signature, device_id."""
         return call_json(lib.ap_device_keys_describe, self.pointer)
+
+    def delete_hardware(self) -> None:
+        """Smaze klice ulozene ve vnejsim/HW ulozisti (u softwarovych klicu vyvola ApError / Unsupported)."""
+        check(lib.ap_device_keys_delete_hardware(self.pointer))
+
+
+def p256_der_to_raw64(der_signature: bytes) -> bytes:
+    """Prisny prevod podpisu ECDSA-P256 z ASN.1 DER na kanonicky 64B surovy podpis r || s (Low-S)."""
+    return call_bytes(lib.ap_p256_der_to_raw64, *data(der_signature))
+
+
+last_error_info = _native.last_error_info
 
 
 def generate_service_key() -> bytes:

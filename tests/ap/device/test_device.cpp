@@ -224,4 +224,50 @@ TEST_CASE("device: Zero-TOFU primary_service_key_pin validation") {
     CHECK(std::string(device::eventName(device::Event{device::InviteCreated{}})) == "invite_created");
     CHECK(std::string(device::eventName(device::Event{device::InviteRequestReceived{}})) == "invite_request_received");
     CHECK(std::string(device::eventName(device::Event{device::ContactRemoved{}})) == "contact_removed");
+    CHECK(std::string(device::eventName(device::Event{device::GroupEdgesSynced{}})) == "group_edges_synced");
+}
+
+TEST_CASE("device: GatewayState, require_service_key_pin, canonical relay uniqueness, invisible and deleteHardwareKeys") {
+    CHECK(std::string(device::gatewayStateName(device::GatewayState::Unconfigured)) == "unconfigured");
+    CHECK(std::string(device::gatewayStateName(device::GatewayState::Connecting)) == "connecting");
+    CHECK(std::string(device::gatewayStateName(device::GatewayState::ConnectedPrimary)) == "connected_primary");
+    CHECK(std::string(device::gatewayStateName(device::GatewayState::ConnectedSecondary)) == "connected_secondary");
+    CHECK(std::string(device::gatewayStateName(device::GatewayState::OfflineRetrying)) == "offline_retrying");
+    CHECK(std::string(device::gatewayStateName(device::GatewayState::PinMismatchMitm)) == "pin_mismatch_mitm");
+
+    test_support::TempDir dir("ap-device-zero-tofu-offline");
+    device::Device::Options opts;
+    opts.directory = dir.str();
+    opts.require_service_key_pin = true;
+    opts.invisible = true;
+    auto opened = device::Device::open(opts);
+    REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+    std::unique_ptr<device::Device> dev = opened.take();
+
+    // Pred nastavenim relay je gateway_state = Unconfigured a invisible = true.
+    CHECK(dev->status().gateway_state == device::GatewayState::Unconfigured);
+    CHECK(dev->invisible());
+    CHECK(dev->status().invisible);
+    dev->setInvisible(false);
+    CHECK_FALSE(dev->invisible());
+    dev->setInvisible(true);
+    CHECK(dev->status().invisible);
+
+    // U softwarovych klicu vraci deleteHardwareKeys Unsupported.
+    CHECK(dev->deleteHardwareKeys().code == ErrorCode::Unsupported);
+
+    REQUIRE(dev->setSetting("relay", "Primary.Example.Org").ok());
+    CHECK(dev->status().gateway_state == device::GatewayState::Unconfigured);
+
+    // require_service_key_pin = true bez nastaveneho pinu i bez ulozeneho ServicePin odmitne TOFU!
+    CHECK(dev->connect().code == ErrorCode::InvalidArgument);
+
+    // Kanonicka shoda adresy (host case-insensitive + implicitni port 443) mezi primarnim a sekundarnim relay se odmitne.
+    crypto::X25519PublicKey sec_key{};
+    sec_key.fill(0x55);
+    CHECK(dev->setSecondaryRelay(transport::RelayEndpoint{"primary.example.org:443", sec_key}).code ==
+          ErrorCode::InvalidArgument);
+    REQUIRE(dev->setSecondaryRelay(transport::RelayEndpoint{"backup.example.org:443", sec_key}).ok());
+    // Ani nasledna zmena primarniho relay na adresu nebo klic sekundarniho relay neprojde.
+    CHECK(dev->setSetting("relay", "BACKUP.example.org").code == ErrorCode::InvalidArgument);
 }

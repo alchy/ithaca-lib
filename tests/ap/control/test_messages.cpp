@@ -171,7 +171,7 @@ TEST_CASE("ap_control messages: the encoder refuses values outside the schema") 
         CHECK_FALSE(validEmail("tomas"));
         CHECK(validUserId("u_0123456789abcdef0123456789abcdef"));
         CHECK_FALSE(validUserId("u_0123456789ABCDEF0123456789abcdef"));
-        CHECK(validApplication("apssh"));
+        CHECK(validApplication("shell"));
         CHECK_FALSE(validApplication("1x"));
         CHECK(validVersionText("1.0.0"));
         CHECK_FALSE(validVersionText("1.0"));
@@ -300,4 +300,44 @@ TEST_CASE("ap_control messages: invite_* and contact_remove roundtrip and 16 KiB
         const DecodedMessage decoded = decodeMessage(ap::codec::encodeCbor(raw));
         CHECK(decoded.failure == DecodeFailure::Invalid);
     }
+}
+
+TEST_CASE("ap_control messages: group_edges_sync request and result roundtrip and bounds") {
+    const std::string u1 = "u_0123456789abcdef0123456789abcdef";
+    const std::string u2 = "u_fedcba9876543210fedcba9876543210";
+
+    // Platny pozadavek remove=false s 2 cleny.
+    Request sync_add{42, GroupEdgesSync{"grp_alpha-1", {u1, u2}, false}};
+    const auto enc_add = encodeRequest(sync_add);
+    REQUIRE_MESSAGE(enc_add.ok(), errorText(enc_add.error()));
+    const DecodedMessage dec_add = decodeMessage(enc_add.value());
+    REQUIRE(dec_add.failure == DecodeFailure::None);
+    REQUIRE(dec_add.kind == MessageKind::Request);
+    CHECK(dec_add.request == sync_add);
+
+    // Platny pozadavek remove=true smi mit prazdne member_user_ids.
+    Request sync_rm{43, GroupEdgesSync{"grp_alpha-1", {}, true}};
+    const auto enc_rm = encodeRequest(sync_rm);
+    REQUIRE_MESSAGE(enc_rm.ok(), errorText(enc_rm.error()));
+    const DecodedMessage dec_rm = decodeMessage(enc_rm.value());
+    REQUIRE(dec_rm.failure == DecodeFailure::None);
+    CHECK(dec_rm.request == sync_rm);
+
+    // Vysledek group_edges_sync_result.
+    const auto enc_res = encodeResult(42, GroupEdgesSyncResult{});
+    REQUIRE_MESSAGE(enc_res.ok(), errorText(enc_res.error()));
+    const DecodedMessage dec_res = decodeMessage(enc_res.value());
+    REQUIRE(dec_res.failure == DecodeFailure::None);
+    REQUIRE(dec_res.kind == MessageKind::Response);
+    const auto parsed_res = decodeResult(MessageType::GroupEdgesSync, dec_res.response.result);
+    REQUIRE_MESSAGE(parsed_res.ok(), errorText(parsed_res.error()));
+    CHECK(std::holds_alternative<GroupEdgesSyncResult>(parsed_res.value()));
+
+    // Neplatne tvary: prazdne member_user_ids pri remove=false, > 32 clenu, spatne group_id, spatne user_id.
+    CHECK_FALSE(encodeRequest(Request{1, GroupEdgesSync{"grp_1", {}, false}}).ok());
+    CHECK_FALSE(encodeRequest(Request{1, GroupEdgesSync{"", {u1}, false}}).ok());
+    CHECK_FALSE(encodeRequest(Request{1, GroupEdgesSync{"bad group", {u1}, false}}).ok());
+    CHECK_FALSE(encodeRequest(Request{1, GroupEdgesSync{std::string(65, 'g'), {u1}, false}}).ok());
+    CHECK_FALSE(encodeRequest(Request{1, GroupEdgesSync{"grp_1", {"bad_user"}, false}}).ok());
+    CHECK_FALSE(encodeRequest(Request{1, GroupEdgesSync{"grp_1", std::vector<std::string>(33, u1), false}}).ok());
 }

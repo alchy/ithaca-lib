@@ -108,7 +108,7 @@ TEST_CASE("keeper: neznama verze a hash v logu u seznamu, ktery nejde precist ne
           "{\"event\":\"device_list_rejected\",\"source\":\"device\",\"version\":0,\"list_hash\":\"\",\"reason\":\"invalid\"}");
     // Neplatny podpis: hash prijatych bajtu je znamy, verze ne (obsah se pred overenim podpisu necte).
     CHECK(keeper.accept(fixture.caseList("zmeneny posledni bajt podpisu"), ListSource::Peer).value() == ListVerdict::BadSignature);
-    CHECK(fixture.log.events.back().message.find("\"source\":\"peer\",\"version\":0,\"list_hash\":\"1D1CBEA8") != std::string::npos);
+    CHECK(fixture.log.events.back().message.find("\"source\":\"peer\",\"version\":0,\"list_hash\":\"75187019") != std::string::npos);
     CHECK(fixture.log.events.back().message.find("\"reason\":\"bad_signature\"") != std::string::npos);
     CHECK_FALSE(keeper.hasList());
     CHECK(keeper.changeCount() == 0);

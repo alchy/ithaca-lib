@@ -382,6 +382,9 @@ Json clientEventJson(const ClientEvent& event) {
         value["handle"] = hexOf(inv_cancelled->handle);
     } else if (const auto* contact_rm = std::get_if<ContactRemoved>(&event)) {
         value["peer_user_id"] = contact_rm->peer_user_id;
+    } else if (const auto* group_sync = std::get_if<GroupEdgesSynced>(&event)) {
+        value["group_id"] = group_sync->group_id;
+        value["remove"] = group_sync->remove;
     }
     return value;
 }
@@ -511,6 +514,12 @@ Json commandJson(const ServerCommand& command) {
         value["realm"] = contact_rm->realm;
         value["user_id"] = contact_rm->user_id;
         value["peer_user_id"] = contact_rm->peer_user_id;
+    } else if (const auto* group_sync = std::get_if<GroupEdgesSyncCmd>(&command.body)) {
+        value["realm"] = group_sync->realm;
+        value["user_id"] = group_sync->user_id;
+        value["group_id"] = group_sync->group_id;
+        value["member_user_ids"] = group_sync->member_user_ids;
+        value["remove"] = group_sync->remove;
     }
     return value;
 }
@@ -576,9 +585,26 @@ Result<CommandResult> commandResultFromJson(const Json& value) {
         stored.user_id = fields.text("user_id");
         stored.user_public_key = fields.fixed<65>("user_public_key");
         stored.signed_device_list = fields.bytes("signed_device_list");
+        (void)fields.textOr("device_list_hash", "");
         const Status account_status = fields.finish();
         if (!account_status.ok()) return account_status;
         result.account = std::move(stored);
+    }
+    if (const Json* policy_json = reader.object("realm_policy")) {
+        ObjectReader fields(*policy_json, "realm_policy");
+        RealmPolicy policy;
+        policy.allow_phone_user_key = fields.booleanOr("allow_phone_user_key", false);
+        policy.max_devices =
+            static_cast<uint32_t>(std::min<uint64_t>(fields.numberOr("max_devices", policy.max_devices), UINT32_MAX));
+        if (const Json* apps = fields.array("cross_account_applications")) {
+            for (const Json& app : *apps) {
+                if (!app.is_string()) return invalid("realm_policy.cross_account_applications must contain texts");
+                policy.cross_account_applications.push_back(app.get<std::string>());
+            }
+        }
+        const Status policy_status = fields.finish();
+        if (!policy_status.ok()) return policy_status;
+        result.realm_policy = std::move(policy);
     }
     if (const Json* pending = reader.object("pending")) {
         Result<Pending> parsed = pendingFromJson(*pending);

@@ -1,6 +1,6 @@
 // @component orchestrator/gui3d
 // @purpose Tenky adapter orchestratoru nad znovupouzitelnymi komponentami hud3d/{sbs_stereo_stage,holo_primitives,holo_chat}.js.
-// @depends three, hud3d/sbs-stereo-stage, hud3d/holo-primitives, hud3d/holo-chat
+// @depends -
 "use strict";
 
 (function () {

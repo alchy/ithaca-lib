@@ -1,7 +1,7 @@
 // @component hud3d/sbs-stereo-stage
 // @purpose Znovupouzitelny Three.js Side-by-Side (SBS) 3D stereo renderer pro 3D bryle:
 //          rozdeli platno 50/50 (leve | prave oko), dual-eye raycaster, plynule priblizeni kliknuteho 3D objektu.
-// @depends three, hud3d/holo-primitives
+// @depends -
 "use strict";
 
 (function (global) {

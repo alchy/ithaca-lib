@@ -2,7 +2,7 @@
 
 Cíl CMake `ithaca::ap_device` (statická knihovna), jmenný prostor `ithaca::ap::device`.
 Staví se jen s volbou `ITHACA_LIB_WITH_AP=ON`. V C API `ap_device_*`, v Pythonu
-`ap.Device`; nad fasádou stojí řádkový program [`apssh`](#program-apssh).
+`ap.Device`.
 
 ## Účel
 
@@ -80,14 +80,14 @@ session.value()->close();
 
 | Skupina | Metody |
 |---|---|
-| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay; při nesouladu `connect()` okamžitě selže s `VerificationFailed` bez TOFU fallbacku), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay; **vyžaduje** explicitně připnutý nenulový `service_key` odlišný od primárního klíče – žádné TOFU) |
-| stav | `status()` → `DeviceStatus` (včetně `active_relay`); `logger()` – logger událostí protokolu (`Options::logger` nebo vlastní logger profilu; `nullptr` = neloguje), aby vrstvy nad fasádou (v aplikaci, např. vzdálený přístup ap) psaly do stejného logu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()` |
+| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
+| stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `logger()` – logger událostí protokolu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
 | schválení jiného zařízení | `pendingRequests()`, `approveDeviceAdd(pairing_id)`, `rejectDeviceAdd(pairing_id)` |
 | zařízení účtu | `devices()`, `rename(device_id, name)`, `revoke(device_id)`, `resetAccount()`, `forgetServiceKey()` |
-| pozvánky a kontakty | `createInvite(handle, box)`, `cancelInvite(handle)`, `fetchInvite(handle)`, `acceptInvite(handle, box)`, `completeInvite(handle)`, `rejectInvite(handle)`, `queryInviteStatus(handle)`, `removeContact(peer_user_id)` (box max. 16 KiB) |
+| pozvánky, kontakty a skupiny | `createInvite(handle, box)`, `cancelInvite(handle)`, `fetchInvite(handle)`, `acceptInvite(handle, box)`, `completeInvite(handle)`, `rejectInvite(handle)`, `queryInviteStatus(handle)`, `removeContact(peer_user_id)`, `syncGroupEdges(group_id, member_user_ids, remove)` (box max. 16 KiB) |
 | relace | `connectTo(device_id, application, timeout_ms)`, `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací), `directPath(device_id)` / `directPaths()` (poslední známý stav přímé cesty P2P vs. relay k zařízením) |
 
 Chyby operací: `Io` = řídicí spojení není otevřené, `InvalidArgument` = stav nebo parametr,
@@ -98,7 +98,9 @@ např. `bad_code` – uživatel smí kód zadat znovu).
 `DeviceStatus` (snímek pro kartu Stav): `directory`, `version`, `device_id`, `key_store`,
 `settings`, `registration` (`unregistered` · `registered` · `lost`), `user_id`, `safety_code`
 (otisk účtu), `device_list_version`, `device_count`, `service_pin` (relay, klíč, otisk), `started`,
-`link`, `connected`, `attempt`, `close_reason`, `pending` (rozpracovaná operace) a `pairing_code`.
+`link`, `connected`, `gateway_state` (`unconfigured` · `connecting` · `connected_primary` · `connected_secondary` · `offline_retrying` · `pin_mismatch_mitm`), `invisible`, `attempt`, `close_reason`, `pending` (rozpracovaná operace) a `pairing_code`.
+
+Při neshodě připnutého `service_key` (v odpovědi `compat` nebo při Noise NK handshaku) přejde zařízení do trvalého bezpečnostního stavu `GatewayState::PinMismatchMitm`, zastaví automatické pokusy o opětovné připojení k podezřelému koncovému bodu a drží tento stav až do explicitního zásahu volajícího (`setPrimaryServiceKeyPin`, `setSecondaryRelay`, `forgetServiceKey` nebo `disconnect`). Při lokálním `revoke()`, příchozím `DevicesChanged` i `AccountLost` fasáda okamžitě uzavře všechny aktivní `Session` (včetně přímých P2P UDP/KCP spojení) patřící odebraným zařízením a vyvolá `revocation_callback`.
 
 `DeviceRecord` (`devices()`): `device_id`, `name`, `device_class`, `added_at`, `this_device` – z
 podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`, `recent_addresses` – od relay,
@@ -159,13 +161,13 @@ obslouží příchozí relaci aplikace `route`, `routes()` vrátí pro každé z
 k relay (`report`: `measured_at`, `reached`, `hops`) i sjednocenou informaci o přímé cestě
 (`direct`: `path` = `"direct"` / `"relay"` / `"none"`, `endpoint`, `reason`, `detail`, `active`,
 `updated_at`, a při známé přímé adrese také `traceRoute` skoky `measured_at`, `reached`, `hops`).
-`name(address)` vrací jméno z DNS. Používá ji služba GUI i `apssh listen`.
+`name(address)` vrací jméno z DNS. Při `Device::invisible() == true` je automatické měření a rozesílání `RouteShare` potlačeno.
 
 ## Zkouška přímé cesty (`punch.h`)
 
 `punchDevice(device, peer)` vymění s protějškem adresy a zkusí UDP cestu (`ithaca::net::UdpProbe`,
-`net/punch.h`); volaná strana (služba GUI, `apssh listen`) relaci obslouží funkcí `answerPunch`.
-Příkaz `apssh punch <zařízení>`. Vnější adresu zjišťuje u STUN svého relay (UDP 3478).
+`net/punch.h`); volaná strana relaci obslouží funkcí `answerPunch`.
+Vnější adresu zjišťuje u STUN svého relay (UDP 3478).
 
 ## Log
 
@@ -178,13 +180,8 @@ nebo neloguje. **Do logu nejdou** kódy z telefonu, tokeny, klíče ani celý e-
 Profil smí mít otevřený jediný proces. Až přibude služba (démon), bude `Device` držet ona a okno
 i příkazová řádka se jí budou ptát přes místní IPC; rozhraní `Device` je už tvar takového IPC –
 dotazy na snímek stavu (`status`, `devices`, `pendingRequests`, `pendingIncoming`, `sessions`),
-příkazy a fronta událostí. IPC samo zatím není: `apssh listen` a okno nad stejným profilem
+příkazy a fronta událostí. IPC samo zatím není: dva procesy nad stejným profilem
 najednou běžet nemohou (druhý dostane chybu `Busy`).
-
-## Program `apssh`
-
-Program nad fasádou (příkazová řádka, `apssh gui`, příkaz na jiném zařízení) je aplikace apssh
-nadřazeného repozitáře: `apssh/app/`, popis v `apssh/docs/program.md`.
 
 ## Testy
 
@@ -195,5 +192,4 @@ nadřazeného repozitáře: `apssh/app/`, popis v `apssh/docs/program.md`.
 
 Celý řetěz je v Pythonu záměrně: zkouší fasádu přes C API (stejná cesta jako relay a okno) a
 relay testu je tentýž automat, který běží v `ap-relay`. Bez `cffi` se test viditelně přeskočí
-(kód 77), nikdy tiše. Program `apssh` nad fasádou (příkazová řádka, `apssh gui`, `exec`) a jeho
-testy jsou v aplikaci apssh nadřazeného repozitáře (`apssh/docs/program.md`).
+(kód 77), nikdy tiše. Koncové aplikace nad fasádou mají vlastní aplikační testy ve svých repozitářích.

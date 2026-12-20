@@ -6,14 +6,14 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_examples["examples"]
-        n_examples_ap_probe_main_cpp["<b>main.cpp</b><br/>usage()<br/>printEvent()<br/>main()"]:::c38
-        n_examples_hello_3d_main_cpp["<b>main.cpp</b><br/>HeadMesh<br/>surface()<br/>build()<br/>deform()<br/>checkerTexture()<br/>Anchor<br/>stereoPath()<br/>Hello3dApp<br/>… +7"]:::c38
-        n_examples_hello_gui_main_cpp["<b>main.cpp</b><br/>RunReport<br/>SimpleParamSet<br/>indexOf()<br/>set()<br/>valueName()<br/>add()<br/>makeStepImage()<br/>HelloHooks<br/>… +14"]:::c38
-        n_examples_hello_steps_count_step_cpp["<b>count_step.cpp</b><br/>CountService<br/>onStart()<br/>step()<br/>makeArtifact()<br/>CountStep<br/>open()<br/>close()<br/>runHeadless()<br/>… +1"]:::c38
-        n_examples_hello_steps_main_cpp["<b>main.cpp</b><br/>runLive()<br/>count_args()<br/>session()<br/>main()<br/>args()"]:::c38
-        n_examples_hello_steps_report_step_cpp["<b>report_step.cpp</b><br/>ReportStep<br/>open()<br/>runHeadless()<br/>compute()<br/>install_report()"]:::c38
-        n_examples_hello_steps_steps_h["<b>steps.h</b><br/>install_count()<br/>install_report()"]:::c38
-        n_examples_ithaca_artifact_main_cpp["<b>main.cpp</b><br/>main()<br/>args()"]:::c38
+        n_examples_ap_probe_main_cpp["<b>main.cpp</b><br/>usage()<br/>printEvent()<br/>main()"]:::c53
+        n_examples_hello_3d_main_cpp["<b>main.cpp</b><br/>HeadMesh<br/>surface()<br/>build()<br/>deform()<br/>checkerTexture()<br/>Anchor<br/>stereoPath()<br/>Hello3dApp<br/>… +7"]:::c53
+        n_examples_hello_gui_main_cpp["<b>main.cpp</b><br/>RunReport<br/>SimpleParamSet<br/>indexOf()<br/>set()<br/>valueName()<br/>add()<br/>makeStepImage()<br/>HelloHooks<br/>… +14"]:::c53
+        n_examples_hello_steps_count_step_cpp["<b>count_step.cpp</b><br/>CountService<br/>onStart()<br/>step()<br/>makeArtifact()<br/>CountStep<br/>open()<br/>close()<br/>runHeadless()<br/>… +1"]:::c53
+        n_examples_hello_steps_main_cpp["<b>main.cpp</b><br/>runLive()<br/>count_args()<br/>session()<br/>main()<br/>args()"]:::c53
+        n_examples_hello_steps_report_step_cpp["<b>report_step.cpp</b><br/>ReportStep<br/>open()<br/>runHeadless()<br/>compute()<br/>install_report()"]:::c53
+        n_examples_hello_steps_steps_h["<b>steps.h</b><br/>install_count()<br/>install_report()"]:::c53
+        n_examples_ithaca_artifact_main_cpp["<b>main.cpp</b><br/>main()<br/>args()"]:::c53
     end
     subgraph n_sg_ap_connection["ap_connection"]
         n_include_ithaca_ap_connection_compat_h["compat.h"]:::c7
@@ -31,51 +31,51 @@ flowchart LR
         n_include_ithaca_artifact_watcher_h["watcher.h"]:::c25
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c36
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c51
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c39
-        n_include_ithaca_gui_images_h["images.h"]:::c39
+        n_include_ithaca_gui_app_h["app.h"]:::c54
+        n_include_ithaca_gui_images_h["images.h"]:::c54
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c41
-        n_include_ithaca_hooks_params_h["params.h"]:::c41
-        n_include_ithaca_hooks_state_h["state.h"]:::c41
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c60
+        n_include_ithaca_hooks_params_h["params.h"]:::c60
+        n_include_ithaca_hooks_state_h["state.h"]:::c60
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c43
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c43
+        n_include_ithaca_io_image_h["image.h"]:::c65
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c65
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c45
+        n_include_ithaca_log_log_h["log.h"]:::c67
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c61
-        n_include_ithaca_tasks_service_h["service.h"]:::c61
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c84
+        n_include_ithaca_tasks_service_h["service.h"]:::c84
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_format_h["format.h"]:::c70
-        n_include_ithaca_view_grid_h["grid.h"]:::c70
-        n_include_ithaca_view_ui_h["ui.h"]:::c70
+        n_include_ithaca_view_format_h["format.h"]:::c93
+        n_include_ithaca_view_grid_h["grid.h"]:::c93
+        n_include_ithaca_view_ui_h["ui.h"]:::c93
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_sample_page_h["sample_page.h"]:::c71
+        n_tests_view_sample_page_h["sample_page.h"]:::c94
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c72
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c95
     end
     subgraph n_sg_view3d_core["view3d_core"]
-        n_include_ithaca_view3d_camera_h["camera.h"]:::c74
-        n_include_ithaca_view3d_picking_h["picking.h"]:::c74
-        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c74
+        n_include_ithaca_view3d_camera_h["camera.h"]:::c97
+        n_include_ithaca_view3d_picking_h["picking.h"]:::c97
+        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c97
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c76
-        n_include_ithaca_workflow_cli_h["cli.h"]:::c76
-        n_include_ithaca_workflow_registry_h["registry.h"]:::c76
-        n_include_ithaca_workflow_session_h["session.h"]:::c76
-        n_include_ithaca_workflow_state_h["state.h"]:::c76
-        n_include_ithaca_workflow_step_h["step.h"]:::c76
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c99
+        n_include_ithaca_workflow_cli_h["cli.h"]:::c99
+        n_include_ithaca_workflow_registry_h["registry.h"]:::c99
+        n_include_ithaca_workflow_session_h["session.h"]:::c99
+        n_include_ithaca_workflow_state_h["state.h"]:::c99
+        n_include_ithaca_workflow_step_h["step.h"]:::c99
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_connection_compat_h
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_connection_control_connection_h
@@ -202,6 +202,29 @@ flowchart LR
     classDef c76 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c77 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c78 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c79 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c80 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c81 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c82 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c83 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c84 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c85 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c86 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c87 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c88 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c89 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c90 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c91 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c92 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
+    classDef c93 fill:#e0e7ff,stroke:#4f46e5,stroke-width:1px,color:#111827;
+    classDef c94 fill:#f1f5f9,stroke:#475569,stroke-width:1px,color:#111827;
+    classDef c95 fill:#fae8ff,stroke:#c026d3,stroke-width:1px,color:#111827;
+    classDef c96 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
+    classDef c97 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
+    classDef c98 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
+    classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
+    classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
+    classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
