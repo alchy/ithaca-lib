@@ -23,6 +23,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <span>
 #include <string>
@@ -37,9 +38,11 @@ inline constexpr const char* kThreadsEnv = "ITHACA_THREADS";
 
 // Co a jak spustit.
 struct ProcessSpec {
-    std::vector<std::string> args;       // args[0] = program (cesta, nebo jmeno hledane v PATH); BEZ shellu
+    std::vector<std::string> args;       // args[0] = program (cesta, nebo jmeno hledane v PATH pokud search_path == true); BEZ shellu
     std::string working_dir;             // prazdne = pracovni slozka rodice
     std::vector<std::pair<std::string, std::string>> env;   // prida / prepise promenne prostredi
+    bool search_path = true;             // false: args[0] MUSI byt absolutni cesta; nikdy nehleda v PATH ani CWD (POSIX posix_spawn, Windows lpApplicationName)
+    bool clear_environment = false;      // true: nezdedi prostredi rodice (zadne ITHACA_*, LD_*, DYLD_*), preda jen minimalni bezpecny zaklad OS + env
     bool merge_stderr = false;           // false: stdout = protokol, stderr = volny text do logu
     bool open_stdin = false;             // true: lze posilat radky dovnitr (trvaly pracovni proces)
     int  timeout_s = 0;                  // 0 = bez limitu; po limitu se strom procesu ukonci
@@ -141,6 +144,19 @@ private:
     std::unique_ptr<Impl> impl_;
     bool started_once_ = false;          // start() uz jednou uspel (wait() bez startu je chyba)
 };
+
+// Skutecna absolutni cesta k prave bezicimu spustitelnemu souboru z jadra OS
+// (macOS _NSGetExecutablePath, Linux readlink("/proc/self/exe"), Windows GetModuleFileNameW(nullptr)),
+// nikdy z argv[0], PATH ani CWD. Vlakno: libovolne mimo RT (pta se OS a disku).
+// Chyby: Io, NotFound.
+Result<std::filesystem::path> currentExecutablePath();
+
+// Vyhleda sousedni spustitelny soubor `exe_name` ve stejne slozce jako currentExecutablePath()
+// (na Windows doplni priponu .exe, pokud chybi) a overi, ze existuje a je to bezny soubor.
+// Nikdy nehleda v PATH ani v pracovni slozce (CWD) a odmitne jmeno obsahujici oddelovace cest
+// ('/', '\\', ':') nebo "..".
+// Vlakno: libovolne mimo RT (pta se OS a disku). Chyby: InvalidArgument, NotFound, Io.
+Result<std::filesystem::path> resolveSiblingExecutable(std::string_view exe_name);
 
 // Cesta k interpretu Pythonu ve virtualnim prostredi: <venv>/bin/python (POSIX) nebo
 // <venv>\Scripts\python.exe (Windows). Vlakno: libovolne mimo audio a GUI (pta se disku).

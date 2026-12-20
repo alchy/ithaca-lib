@@ -195,7 +195,7 @@ struct RawDevice {
 };
 
 Register registerMessage(const RawDevice& device) {
-    return Register{"tomas@firma.cz", device.info.device_name, DeviceClass::Computer, "ap"};
+    return Register{"tomas@example.test", device.info.device_name, DeviceClass::Computer, "ap"};
 }
 
 }  // namespace
@@ -272,7 +272,7 @@ TEST_CASE("ap_control server: which request is allowed in which state") {
         device.expectError(device.send(RegisterConfirm{Id16{}, "492817"}), ProtocolError::NotAllowed);
         device.expectError(device.send(RegisterCancel{Id16{}}), ProtocolError::NotAllowed);
         DeviceAddRequest add;
-        add.email = "tomas@firma.cz";
+        add.email = "tomas@example.test";
         add.device_name = device.info.device_name;
         add.key_agreement_key = device.keys->keyAgreementPublicKey();
         add.key_agreement_signature = secure::signKeyAgreementKey(*device.keys).value();
@@ -300,7 +300,7 @@ TEST_CASE("ap_control server: an account cannot be created without the confirmed
 
     uint32_t id = device.send(registerMessage(device));
     ServerCommand start = device.command();
-    CHECK(std::get<StartRegistration>(start.body).email == "tomas@firma.cz");
+    CHECK(std::get<StartRegistration>(start.body).email == "tomas@example.test");
     CommandResult created;
     created.id = registration_id;
     created.registration_code = "7319";
@@ -406,7 +406,7 @@ TEST_CASE("ap_control server: results of commands are checked") {
         throttled.retry_after = 120;
         device.complete(start, throttled);
         device.expectError(id, ProtocolError::Throttled, 120);
-        CHECK(device.logged("\"step\":\"register\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"registration_address\""));
+        CHECK(device.logged("\"step\":\"register\",\"email_hint\":\"t***@example.test\",\"limit\":\"registration_address\""));
     }
     SUBCASE("realm full") {
         CommandResult full;
@@ -438,7 +438,7 @@ TEST_CASE("ap_control server: device add request must be signed by the device") 
     RawDevice device("mac");
     device.helloUnregistered();
     DeviceAddRequest add;
-    add.email = "tomas@firma.cz";
+    add.email = "tomas@example.test";
     add.device_name = device.info.device_name;
     add.key_agreement_key = device.keys->keyAgreementPublicKey();
     add.key_agreement_signature = secure::signKeyAgreementKey(*device.keys).value();
@@ -471,7 +471,7 @@ TEST_CASE("ap_control server: device add request must be signed by the device") 
         throttled.retry_after = 900;
         device.complete(verify, throttled);
         device.expectError(id, ProtocolError::Throttled, 900);
-        CHECK(device.logged("\"step\":\"confirm\",\"email_hint\":\"t***@firma.cz\",\"limit\":\"totp\""));
+        CHECK(device.logged("\"step\":\"confirm\",\"email_hint\":\"t***@example.test\",\"limit\":\"totp\""));
     }
     SUBCASE("code accepted; the code cannot be sent twice") {
         CommandResult accepted;

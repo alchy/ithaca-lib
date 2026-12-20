@@ -68,29 +68,42 @@ void RelayFailover::onConnectFailure(uint64_t now_ms) noexcept {
             secondary_since_ms_ = now_ms;
         }
     } else {
-        // Sekundar selhal: zkusit navrat na primarni uzel.
-        active_ = RelayRole::Primary;
-        consecutive_primary_failures_ = 0;
-        secondary_since_ms_ = 0;
+        // Sekundar selhal: zkusit navrat na primarni uzel, pokud primar nebyl zneplatnen neshodou pinu.
+        if (!primary_untrusted_) {
+            active_ = RelayRole::Primary;
+            consecutive_primary_failures_ = 0;
+            secondary_since_ms_ = 0;
+        }
+    }
+}
+
+void RelayFailover::markPrimaryUntrusted(uint64_t now_ms) noexcept {
+    primary_untrusted_ = true;
+    consecutive_primary_failures_ = std::max(1, policy_.failover_after_failures);
+    if (secondary_.has_value()) {
+        active_ = RelayRole::Secondary;
+        if (secondary_since_ms_ == 0) secondary_since_ms_ = now_ms;
     }
 }
 
 bool RelayFailover::shouldProbePrimary(uint64_t now_ms) const noexcept {
-    if (active_ != RelayRole::Secondary || !secondary_.has_value() || policy_.primary_probe_ms == 0 || secondary_since_ms_ == 0) {
+    if (primary_untrusted_ || active_ != RelayRole::Secondary || !secondary_.has_value() || policy_.primary_probe_ms == 0 ||
+        secondary_since_ms_ == 0) {
         return false;
     }
     return now_ms >= secondary_since_ms_ && (now_ms - secondary_since_ms_) >= policy_.primary_probe_ms;
 }
 
 uint64_t RelayFailover::nextPrimaryProbeMs() const noexcept {
-    if (active_ != RelayRole::Secondary || !secondary_.has_value() || policy_.primary_probe_ms == 0 || secondary_since_ms_ == 0) {
+    if (primary_untrusted_ || active_ != RelayRole::Secondary || !secondary_.has_value() || policy_.primary_probe_ms == 0 ||
+        secondary_since_ms_ == 0) {
         return 0;
     }
     return secondary_since_ms_ + policy_.primary_probe_ms;
 }
 
 void RelayFailover::beginPrimaryProbe() noexcept {
-    if (!secondary_.has_value()) return;
+    if (!secondary_.has_value() || primary_untrusted_) return;
     active_ = RelayRole::Primary;
     // Pri selhani navratove sondy staci jediny neuspech k okamzitemu navratu na sekundar.
     consecutive_primary_failures_ = std::max(0, std::max(1, policy_.failover_after_failures) - 1);
@@ -108,7 +121,7 @@ LinkRunner::LinkRunner(LinkOpener opener, LinkHandler& handler, ReconnectPolicy 
     : opener_(std::move(opener)), handler_(handler), policy_(policy) {}
 
 LinkRunner::LinkRunner(LinkOpener primary_opener, LinkOpener secondary_opener, LinkHandler& handler, ReconnectPolicy policy,
-                       RelayFailoverPolicy failover, bool start_on_secondary)
+                       RelayFailoverPolicy failover, bool start_on_secondary, bool primary_untrusted)
     : opener_(std::move(primary_opener)),
       secondary_opener_(std::move(secondary_opener)),
       handler_(handler),
@@ -116,8 +129,12 @@ LinkRunner::LinkRunner(LinkOpener primary_opener, LinkOpener secondary_opener, L
       failover_(RelayEndpoint{"primary", std::nullopt},
                 secondary_opener_ ? std::optional<RelayEndpoint>(RelayEndpoint{"secondary", std::nullopt}) : std::nullopt,
                 failover) {
-    if (start_on_secondary && secondary_opener_) {
-        failover_.startOnSecondary(systemNowMs());
+    const uint64_t now_ms = systemNowMs();
+    if (primary_untrusted) {
+        failover_.markPrimaryUntrusted(now_ms);
+    }
+    if ((start_on_secondary || primary_untrusted) && secondary_opener_) {
+        failover_.startOnSecondary(now_ms);
         active_role_.store(RelayRole::Secondary);
     }
 }
@@ -232,6 +249,10 @@ void LinkRunner::run() {
             serve(*opened.link, attempt);
             opened.link.reset();
             established = handler_.wasEstablished();
+            const bool newly_untrusted = handler_.isPrimaryUntrusted() && !failover_.isPrimaryUntrusted();
+            if (newly_untrusted) {
+                failover_.markPrimaryUntrusted(systemNowMs());
+            }
             if (probing_primary_) {
                 probing_primary_ = false;
                 if (!policy_.enabled || stop_requested_.load()) break;
@@ -239,6 +260,10 @@ void LinkRunner::run() {
                 continue;   // okamzita navratova sonda na primarni relay
             }
             if (!handler_.wantsReconnect()) break;
+            if (newly_untrusted && secondary_opener_ && !stop_requested_.load()) {
+                failures = 0;
+                continue;   // okamzite prepnuti na nezavisle overeny sekundar po neshode pinu primaru
+            }
             if (!established) {
                 failover_.onConnectFailure(systemNowMs());
             } else if (failover_.shouldProbePrimary(systemNowMs())) {
@@ -306,7 +331,7 @@ void LinkRunner::serve(Link& link, int attempt) {
             if (stop_delivered || handler_.finished()) {
                 link.close(kCloseNormal);
                 closing = true;
-            } else if (failover_.shouldProbePrimary(now)) {
+            } else if (established_recorded && failover_.shouldProbePrimary(now)) {
                 failover_.beginPrimaryProbe();
                 probing_primary_ = true;
                 link.close(kCloseNormal);
@@ -315,7 +340,7 @@ void LinkRunner::serve(Link& link, int attempt) {
                 now = systemNowMs();
                 wake = handler_.nextWakeMs();
                 if (wake != 0) timeout_ms = static_cast<int>(std::clamp<uint64_t>(wake > now ? wake - now : 0, 1, kIdlePollMs));
-                const uint64_t probe_at = failover_.nextPrimaryProbeMs();
+                const uint64_t probe_at = established_recorded ? failover_.nextPrimaryProbeMs() : 0;
                 if (probe_at != 0) {
                     const int probe_wait = static_cast<int>(std::clamp<uint64_t>(probe_at > now ? probe_at - now : 0, 1, kIdlePollMs));
                     timeout_ms = std::min(timeout_ms, probe_wait);

@@ -6,24 +6,30 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_aead_h["<b>aead.h</b><br/>AeadAlgorithm"]:::c51
+        n_include_ithaca_crypto_aead_h["<b>aead.h</b><br/>AeadAlgorithm<br/>AeadCipher<br/>create()<br/>seal()<br/>open()"]:::c51
         n_include_ithaca_crypto_device_keys_h["<b>device_keys.h</b><br/>DeviceKeys<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>keyAgreementPublicKey()<br/>deleteStoredKeys()"]:::c51
         n_include_ithaca_crypto_hash_h["<b>hash.h</b><br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()"]:::c51
         n_include_ithaca_crypto_p256_h["<b>p256.h</b><br/>P256KeyPair<br/>p256GenerateKeyPair()<br/>p256KeyPairFromPrivateKey()<br/>p256ParsePublicKey()<br/>p256Sign()<br/>p256NormalizeLowS()<br/>p256DerToRaw64LowS()<br/>p256Verify()<br/>… +1"]:::c51
+        n_include_ithaca_crypto_platform_device_keys_h["<b>platform_device_keys.h</b><br/>PlatformDeviceKeys<br/>Options<br/>open()<br/>profileIdFromDirectory()<br/>deleteKeys()<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>… +4"]:::c51
+        n_include_ithaca_crypto_platform_secret_store_h["<b>platform_secret_store.h</b><br/>PlatformSecretStore<br/>backendName()"]:::c51
         n_include_ithaca_crypto_random_h["<b>random.h</b><br/>randomBytes()<br/>randomSecret()"]:::c51
         n_include_ithaca_crypto_secret_bytes_h["<b>secret_bytes.h</b><br/>secureZero()<br/>constantTimeEqual()<br/>SecretBytes<br/>SecretBytes()<br/>clone()<br/>wipe()"]:::c51
         n_include_ithaca_crypto_software_device_keys_h["<b>software_device_keys.h</b><br/>SoftwareDeviceKeys<br/>generate()<br/>fromSeed()<br/>fromSerialized()<br/>serializeForTests()<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>… +1"]:::c51
         n_include_ithaca_crypto_tls_h["<b>tls.h</b><br/>StreamStatus<br/>StreamResult<br/>ByteStream<br/>send()<br/>receive()<br/>TlsTrust<br/>system()<br/>testRoot()<br/>… +16"]:::c51
         n_include_ithaca_crypto_x25519_h["<b>x25519.h</b><br/>X25519KeyPair<br/>x25519GenerateKeyPair()<br/>x25519KeyPairFromPrivateKey()<br/>x25519SharedSecret()"]:::c51
-        n_src_crypto_aead_cpp["<b>aead.cpp</b><br/>AeadParameters<br/>parametersOf()<br/>checkSizes()<br/>okStatus()<br/>output()"]:::c51
+        n_src_crypto_aead_cpp["<b>aead.cpp</b><br/>ensureHardwareFeaturesDetected()<br/>checkKeySize()<br/>okStatus()<br/>checkNonceSize()<br/>ScopedGcmContext<br/>setKey()<br/>ScopedChaChaPolyContext<br/>AeadCipher<br/>… +4"]:::c51
         n_src_crypto_hash_cpp["<b>hash.cpp</b><br/>output()<br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>deriveBytes()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()"]:::c51
         n_src_crypto_mbedtls_ithaca_mbedtls_config_h["<b>ithaca_mbedtls_config.h</b>"]:::c51
         n_src_crypto_mbedtls_ithaca_mbedtls_threading_c["<b>ithaca_mbedtls_threading.c</b><br/>ithaca_mutex_init()<br/>ithaca_mutex_free()<br/>ithaca_mutex_lock()<br/>ithaca_mutex_unlock()<br/>ithaca_threading_once()<br/>ithaca_mbedtls_threading_setup()"]:::c51
         n_src_crypto_mbedtls_ithaca_mbedtls_threading_h["<b>ithaca_mbedtls_threading.h</b><br/>ithaca_mbedtls_threading_setup()"]:::c51
         n_src_crypto_mbedtls_threading_alt_h["<b>threading_alt.h</b>"]:::c51
         n_src_crypto_p256_cpp["<b>p256.cpp</b><br/>isZero32()<br/>lessThan32()<br/>parseDerScalar32()<br/>hasUncompressedShape()<br/>detail::importKey()<br/>exportPublicKey()<br/>p256GenerateKeyPair()<br/>p256KeyPairFromPrivateKey()<br/>… +8"]:::c51
-        n_src_crypto_psa_support_cpp["<b>psa_support.cpp</b><br/>psaMutex()<br/>psaError()<br/>makeError()<br/>psa_import_key()<br/>inputPointer()"]:::c51
-        n_src_crypto_psa_support_h["<b>psa_support.h</b><br/>PsaSession<br/>psaError()<br/>PsaKey<br/>inputPointer()"]:::c51
+        n_src_crypto_platform_device_keys_cpp["<b>platform_device_keys.cpp</b><br/>BackendId<br/>backendKindName()<br/>isValidBackendId()<br/>validateOptions()<br/>okStatus()<br/>detail::fsPathFromUtf8()<br/>ParsedEnvelopeHeader<br/>parseEnvelopeHeader()<br/>… +56"]:::c51
+        n_src_crypto_platform_secret_store_cpp["<b>platform_secret_store.cpp</b><br/>okStatus()<br/>detail::fsPathFromUtf8()<br/>buildDpapiEntropy()<br/>buildLinuxAad()<br/>linuxKeyringDesc()<br/>PlatformSecretStore::backendName()<br/>detail::macosKeychainStoreGenericPassword()<br/>detail::writePrivateEnvelopeAtomic()<br/>… +6"]:::c51
+        n_src_crypto_platform_store_internal_cpp["<b>platform_store_internal.cpp</b><br/>currentUserSid()<br/>CfOwned<br/>makeCfString()<br/>makeGenericPasswordBaseQuery()<br/>macosKeychainMutex()<br/>fsPathFromUtf8()<br/>utf8FromFsPath()<br/>std::string()<br/>… +13"]:::c51
+        n_src_crypto_platform_store_internal_h["<b>platform_store_internal.h</b><br/>fsPathFromUtf8()<br/>utf8FromFsPath()<br/>toHexLower()<br/>writePrivateEnvelopeAtomic()<br/>scrubAndRemoveFile()<br/>linuxKeyringStoreUserKey()<br/>linuxKeyringLoadUserKey()<br/>linuxKeyringDeleteUserKey()"]:::c51
+        n_src_crypto_psa_support_cpp["<b>psa_support.cpp</b><br/>psaMutex()<br/>psaError()<br/>makeError()<br/>PsaKey::reset()<br/>inputPointer()"]:::c51
+        n_src_crypto_psa_support_h["<b>psa_support.h</b><br/>PsaSession<br/>psaError()<br/>PsaKey<br/>reset()<br/>out()<br/>inputPointer()"]:::c51
         n_src_crypto_random_cpp["<b>random.cpp</b><br/>randomBytes()<br/>okStatus()<br/>randomSecret()<br/>secret()"]:::c51
         n_src_crypto_secret_bytes_cpp["<b>secret_bytes.cpp</b><br/>secureZero()<br/>constantTimeEqual()<br/>data_()<br/>SecretBytes::wipe()"]:::c51
         n_src_crypto_software_device_keys_cpp["<b>software_device_keys.cpp</b><br/>deriveKeyPair()<br/>info()<br/>makeError()<br/>SoftwareDeviceKeys::generate()<br/>SoftwareDeviceKeys::fromSeed()<br/>SoftwareDeviceKeys::fromSerialized()<br/>SoftwareDeviceKeys::serializeForTests()<br/>serialized()<br/>… +4"]:::c51
@@ -42,8 +48,11 @@ flowchart LR
     end
     subgraph n_sg_ap_connection["ap_connection"]
         n_include_ithaca_ap_connection_compat_h["compat.h"]:::c7
+        n_include_ithaca_ap_connection_dns_pin_h["dns_pin.h"]:::c7
+        n_src_ap_connection_dns_pin_cpp["dns_pin.cpp"]:::c7
     end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_connection_test_dns_pin_cpp["test_dns_pin.cpp"]:::c8
         n_tests_ap_network_network_test_util_h["network_test_util.h"]:::c8
     end
     subgraph n_sg_ap_control["ap_control"]
@@ -61,6 +70,9 @@ flowchart LR
     subgraph n_sg_ap_device["ap_device"]
         n_src_ap_device_direct_cpp["direct.cpp"]:::c11
         n_src_ap_device_punch_cpp["punch.cpp"]:::c11
+    end
+    subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_device_test_device_cpp["test_device.cpp"]:::c12
     end
     subgraph n_sg_ap_identity["ap_identity"]
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
@@ -127,6 +139,8 @@ flowchart LR
         n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c52
         n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c52
         n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c52
+        n_tests_crypto_test_platform_device_keys_cpp["test_platform_device_keys.cpp"]:::c52
+        n_tests_crypto_test_platform_secret_store_cpp["test_platform_secret_store.cpp"]:::c52
         n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c52
         n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c52
     end
@@ -135,6 +149,7 @@ flowchart LR
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_include_ithaca_ap_connection_compat_h --> n_include_ithaca_crypto_x25519_h
+    n_include_ithaca_ap_connection_dns_pin_h --> n_include_ithaca_crypto_x25519_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_crypto_device_keys_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_crypto_x25519_h
@@ -177,6 +192,12 @@ flowchart LR
     n_include_ithaca_crypto_hash_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_p256_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_p256_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_device_keys_h
+    n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_p256_h
+    n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_crypto_platform_secret_store_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_crypto_platform_secret_store_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_random_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_random_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_software_device_keys_h --> n_include_ithaca_core_result_h
@@ -191,6 +212,8 @@ flowchart LR
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_x25519_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_crypto_tls_h
     n_src_ap_control_device_session_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_device_direct_cpp --> n_include_ithaca_crypto_random_h
     n_src_ap_device_direct_cpp --> n_include_ithaca_crypto_secret_bytes_h
@@ -209,6 +232,7 @@ flowchart LR
     n_src_ap_secure_secret_wrap_cpp --> n_include_ithaca_crypto_hash_h
     n_src_ap_transport_link_runner_cpp --> n_include_ithaca_crypto_random_h
     n_src_ap_transport_noise_datagram_link_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_ap_transport_noise_datagram_link_cpp --> n_include_ithaca_crypto_random_h
     n_src_ap_transport_proxy_tunnel_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_transport_secure_socket_h --> n_include_ithaca_crypto_tls_h
     n_src_ap_transport_udp_link_cpp --> n_include_ithaca_crypto_hash_h
@@ -221,6 +245,20 @@ flowchart LR
     n_src_crypto_mbedtls_ithaca_mbedtls_threading_c --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
     n_src_crypto_p256_cpp --> n_include_ithaca_crypto_p256_h
     n_src_crypto_p256_cpp --> n_src_crypto_psa_support_h
+    n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_crypto_aead_h
+    n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_crypto_platform_device_keys_h
+    n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_crypto_random_h
+    n_src_crypto_platform_device_keys_cpp --> n_src_crypto_platform_store_internal_h
+    n_src_crypto_platform_secret_store_cpp --> n_include_ithaca_crypto_aead_h
+    n_src_crypto_platform_secret_store_cpp --> n_include_ithaca_crypto_platform_secret_store_h
+    n_src_crypto_platform_secret_store_cpp --> n_include_ithaca_crypto_random_h
+    n_src_crypto_platform_secret_store_cpp --> n_src_crypto_platform_store_internal_h
+    n_src_crypto_platform_store_internal_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_crypto_platform_store_internal_cpp --> n_include_ithaca_crypto_random_h
+    n_src_crypto_platform_store_internal_cpp --> n_src_crypto_platform_store_internal_h
+    n_src_crypto_platform_store_internal_h --> n_include_ithaca_core_result_h
+    n_src_crypto_platform_store_internal_h --> n_include_ithaca_crypto_secret_bytes_h
     n_src_crypto_psa_support_cpp --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
     n_src_crypto_psa_support_cpp --> n_src_crypto_psa_support_h
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
@@ -241,10 +279,13 @@ flowchart LR
     n_src_crypto_tls_internal_h --> n_include_ithaca_crypto_tls_h
     n_src_crypto_x25519_cpp --> n_include_ithaca_crypto_x25519_h
     n_src_crypto_x25519_cpp --> n_src_crypto_psa_support_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_crypto_tls_h
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_crypto_x25519_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_crypto_x25519_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_crypto_p256_h
@@ -273,6 +314,15 @@ flowchart LR
     n_tests_crypto_test_device_keys_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_crypto_test_hash_cpp --> n_include_ithaca_crypto_hash_h
     n_tests_crypto_test_p256_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_device_keys_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_platform_device_keys_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_platform_secret_store_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_random_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_secret_bytes_h
+    n_tests_crypto_test_platform_secret_store_cpp --> n_include_ithaca_crypto_platform_secret_store_h
+    n_tests_crypto_test_platform_secret_store_cpp --> n_include_ithaca_crypto_random_h
+    n_tests_crypto_test_platform_secret_store_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_random_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_crypto_test_x25519_cpp --> n_include_ithaca_crypto_x25519_h
@@ -383,24 +433,30 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/crypto/aead.h` | Overene sifrovani s pridruzenymi daty (AEAD): ChaCha20-Poly1305 (RFC 8439) a AES-256-GCM. | core | any | `AeadAlgorithm` |
+| `include/ithaca/crypto/aead.h` | Overene sifrovani s pridruzenymi daty (AEAD): ChaCha20-Poly1305 (RFC 8439) a AES-256-GCM. | core | any | `AeadAlgorithm`, `AeadCipher`, `create()`, `seal()`, `open()` |
 | `include/ithaca/crypto/device_keys.h` | Port identity zarizeni DeviceKeys ("cip"): podpisovy a dohodovy klic P-256, soukrome klice nevychazeji. | core | any | `DeviceKeys`, `sign()`, `signingPublicKey()`, `agree()`, `keyAgreementPublicKey()`, `deleteStoredKeys()` |
 | `include/ithaca/crypto/hash.h` | SHA-256, HMAC-SHA256 a HKDF-SHA256 (RFC 5869: cele, jen extract, jen expand). | core | any | `sha256()`, `hmacSha256()`, `hkdfSha256()`, `hkdfSha256Extract()`, `hkdfSha256Expand()` |
 | `include/ithaca/crypto/p256.h` | Krivka P-256: par klicu, deterministicky podpis ECDSA-SHA256 (r//s), overeni, ECDH, validace bodu. | core | any | `P256KeyPair`, `p256GenerateKeyPair()`, `p256KeyPairFromPrivateKey()`, `p256ParsePublicKey()`, `p256Sign()`, `p256NormalizeLowS()`, `p256DerToRaw64LowS()`, `p256Verify()`, `p256SharedSecret()` |
+| `include/ithaca/crypto/platform_device_keys.h` | PlatformDeviceKeys: hardwarove / OS uloziste klicu zarizeni P-256 (Secure Enclave / Keychain, TPM / CNG, Linux keyring). | core | any | `PlatformDeviceKeys`, `Options`, `open()`, `profileIdFromDirectory()`, `deleteKeys()`, `sign()`, `signingPublicKey()`, `agree()`, `keyAgreementPublicKey()`, `storeKind()`, `created()`, `PlatformDeviceKeys()` |
+| `include/ithaca/crypto/platform_secret_store.h` | PlatformSecretStore: uloziste tajemstvi operacniho systemu (macOS Keychain, Windows DPAPI, Linux kernel keyring). | core | any | `PlatformSecretStore`, `backendName()` |
 | `include/ithaca/crypto/random.h` | Kryptograficky bezpecna nahoda (CTR-DRBG nad entropii operacniho systemu). | core | any | `randomBytes()`, `randomSecret()` |
 | `include/ithaca/crypto/secret_bytes.h` | Tajne bajty, ktere se pri zaniku vynuluji; bezpecne nulovani a porovnani v konstantnim case. | – | any | `secureZero()`, `constantTimeEqual()`, `SecretBytes`, `SecretBytes()`, `clone()`, `wipe()` |
 | `include/ithaca/crypto/software_device_keys.h` | SoftwareDeviceKeys: softwarova implementace portu DeviceKeys s klici v pameti (testy, M1a). | core | any | `SoftwareDeviceKeys`, `generate()`, `fromSeed()`, `fromSerialized()`, `serializeForTests()`, `sign()`, `signingPublicKey()`, `agree()`, `keyAgreementPublicKey()` |
 | `include/ithaca/crypto/tls.h` | Klient TLS 1.3 / 1.2 nad cizim proudem bajtu: handshake se SNI, overeni certifikatu ulozistem duvery systemu, sifrovane cteni a zapis. | core | any | `StreamStatus`, `StreamResult`, `ByteStream`, `send()`, `receive()`, `TlsTrust`, `system()`, `testRoot()`, `TlsStatus`, `TlsResult`, `TlsFailure`, `TlsClient`, `Config`, `create()`, `handshake()`, `read()`, `write()`, `closeNotify()`, `hasBufferedData()`, `failure()`, `error()`, `protocolVersion()`, `cipherSuite()`, `TlsClient()` |
 | `include/ithaca/crypto/x25519.h` | X25519 (RFC 7748): par klicu a sdilene tajemstvi, s odmitnutim nuloveho vysledku. | core | any | `X25519KeyPair`, `x25519GenerateKeyPair()`, `x25519KeyPairFromPrivateKey()`, `x25519SharedSecret()` |
-| `src/crypto/aead.cpp` | AEAD ChaCha20-Poly1305 a AES-256-GCM nad PSA Crypto (seal / open). | – | any | `AeadParameters`, `parametersOf()`, `checkSizes()`, `okStatus()`, `output()` |
+| `src/crypto/aead.cpp` | AEAD ChaCha20-Poly1305 a AES-256-GCM bez globalniho zamku PSA, s hygienou klicovych bufferu. | – | any | `ensureHardwareFeaturesDetected()`, `checkKeySize()`, `okStatus()`, `checkNonceSize()`, `ScopedGcmContext`, `setKey()`, `ScopedChaChaPolyContext`, `AeadCipher`, `AeadCipher::create()`, `AeadCipher()`, `AeadCipher::seal()`, `AeadCipher::open()` |
 | `src/crypto/hash.cpp` | SHA-256, HMAC-SHA256 a HKDF-SHA256 nad PSA Crypto. | – | any | `output()`, `sha256()`, `hmacSha256()`, `hkdfSha256()`, `deriveBytes()`, `hkdfSha256Extract()`, `hkdfSha256Expand()` |
 | `src/crypto/mbedtls/ithaca_mbedtls_config.h` | Konfigurace mbedTLS 3.6 pro ithaca-lib: jen moduly, ktere potrebuje komponenta crypto (PSA Crypto a klient TLS). | – | – | – |
 | `src/crypto/mbedtls/ithaca_mbedtls_threading.c` | Zamky vlaken pro mbedTLS na Windows (SRWLOCK) a jejich jednorazove zapnuti; jen s doplnkem konfigurace od aplikace. | – | any | `ithaca_mutex_init()`, `ithaca_mutex_free()`, `ithaca_mutex_lock()`, `ithaca_mutex_unlock()`, `ithaca_threading_once()`, `ithaca_mbedtls_threading_setup()` |
 | `src/crypto/mbedtls/ithaca_mbedtls_threading.h` | Zapnuti zamku vlaken mbedTLS (jen s doplnkem konfigurace od aplikace): jedno volani pred prvnim pouzitim mbedTLS. | – | any | `ithaca_mbedtls_threading_setup()` |
 | `src/crypto/mbedtls/threading_alt.h` | Typ zamku mbedTLS pro MBEDTLS_THREADING_ALT (Windows, jen s doplnkem konfigurace od aplikace): misto pro jeden SRWLOCK. | – | – | – |
 | `src/crypto/p256.cpp` | P-256 nad PSA Crypto: par klicu, deterministicky ECDSA-SHA256 (r//s), overeni, ECDH, validace bodu. | – | any | `isZero32()`, `lessThan32()`, `parseDerScalar32()`, `hasUncompressedShape()`, `detail::importKey()`, `exportPublicKey()`, `p256GenerateKeyPair()`, `p256KeyPairFromPrivateKey()`, `p256ParsePublicKey()`, `p256Sign()`, `p256NormalizeLowS()`, `p256DerToRaw64LowS()`, `p256Verify()`, `okStatus()`, `p256SharedSecret()`, `secret()` |
-| `src/crypto/psa_support.cpp` | Zamek a inicializace PSA Crypto, prevod stavu PSA na ErrorCode, drzitel klice. | – | any | `psaMutex()`, `psaError()`, `makeError()`, `psa_import_key()`, `inputPointer()` |
-| `src/crypto/psa_support.h` | Vnitrni pomocnici nad PSA Crypto: zamek s inicializaci, prevod chyb, drzitel klice. | core | any | `PsaSession`, `psaError()`, `PsaKey`, `inputPointer()` |
+| `src/crypto/platform_device_keys.cpp` | Implementace PlatformDeviceKeys pro macOS (Secure Enclave / Keychain), Windows (NCrypt TPM / CNG) a Linux (user keyring). | – | any | `BackendId`, `backendKindName()`, `isValidBackendId()`, `validateOptions()`, `okStatus()`, `detail::fsPathFromUtf8()`, `ParsedEnvelopeHeader`, `parseEnvelopeHeader()`, `deriveSoftwareWrapKey()`, `scalars()`, `UnwrappedKeyPairs`, `CfOwned`, `reset()`, `out()`, `cfErrorText()`, `desc()`, `isSecureEnclaveUnavailableCode()`, `makeTagData()`, `loadSecureEnclaveKey()`, `deleteSecureEnclaveKey()`, `createSecureEnclaveKey()`, `bits_num()`, `priv_key()`, `extractSecKeyPublicKey()`, `pub_key()`, `data()`, `view()`, `p256ParsePublicKey()`, `signWithSecKey()`, `p256DerToRaw64LowS()`, `agreeWithSecKey()`, `SecretBytes()`, `NcryptProviderGuard`, `NcryptKeyGuard`, `NcryptSecretGuard`, `wideAscii()`, `std::wstring()`, `windowsSignKeyName()`, `windowsAgreeKeyName()`, `ncryptStatusHex()`, `std::string()`, `isTpmProviderUnavailable()`, `isNcryptKeyNotFound()`, `exportNcryptPublicKey()`, `signWithNcrypt()`, `p256NormalizeLowS()`, `shared()`, `deleteNcryptKeyIfPresent()`, `linuxPdkKeyringDesc()`, `PlatformDeviceKeys`, `PlatformDeviceKeys::profileIdFromDirectory()`, `detail::toHexLower()`, `PlatformDeviceKeys::deleteKeys()`, `PlatformDeviceKeys::open()`, `makeError()`, `PlatformDeviceKeys::sign()`, `lock()`, `p256Sign()`, `PlatformDeviceKeys::signingPublicKey()`, `PlatformDeviceKeys::agree()`, `p256SharedSecret()`, `PlatformDeviceKeys::keyAgreementPublicKey()`, `PlatformDeviceKeys::storeKind()`, `PlatformDeviceKeys::created()` |
+| `src/crypto/platform_secret_store.cpp` | Implementace PlatformSecretStore nad macOS Keychain, Windows DPAPI a Linux kernel user keyringem. | – | any | `okStatus()`, `detail::fsPathFromUtf8()`, `buildDpapiEntropy()`, `buildLinuxAad()`, `linuxKeyringDesc()`, `PlatformSecretStore::backendName()`, `detail::macosKeychainStoreGenericPassword()`, `detail::writePrivateEnvelopeAtomic()`, `makeError()`, `detail::macosKeychainLoadGenericPassword()`, `secret()`, `nonce()`, `aeadOpen()`, `detail::scrubAndRemoveFile()` |
+| `src/crypto/platform_store_internal.cpp` | Implementace atomickych privatnich obalek (0600 / Windows DACL) a primitiv OS ulozist (Keychain, Linux keyring). | – | any | `currentUserSid()`, `CfOwned`, `makeCfString()`, `makeGenericPasswordBaseQuery()`, `macosKeychainMutex()`, `fsPathFromUtf8()`, `utf8FromFsPath()`, `std::string()`, `toHexLower()`, `writePrivateEnvelopeAtomic()`, `acl_storage()`, `okStatus()`, `out()`, `scrubAndRemoveFile()`, `lock()`, `owned_result()`, `SecretBytes()`, `linuxKeyringStoreUserKey()`, `desc()`, `linuxKeyringLoadUserKey()`, `linuxKeyringDeleteUserKey()` |
+| `src/crypto/platform_store_internal.h` | Vnitrni pomocnici ulozist platformy: atomicke soubory 0600/ACL, macOS Keychain a Linux user keyring. | core | any | `fsPathFromUtf8()`, `utf8FromFsPath()`, `toHexLower()`, `writePrivateEnvelopeAtomic()`, `scrubAndRemoveFile()`, `linuxKeyringStoreUserKey()`, `linuxKeyringLoadUserKey()`, `linuxKeyringDeleteUserKey()` |
+| `src/crypto/psa_support.cpp` | Zamek a inicializace PSA Crypto, prevod stavu PSA na ErrorCode, drzitel klice. | – | any | `psaMutex()`, `psaError()`, `makeError()`, `PsaKey::reset()`, `inputPointer()` |
+| `src/crypto/psa_support.h` | Vnitrni pomocnici nad PSA Crypto: zamek s inicializaci, prevod chyb, drzitel klice. | core | any | `PsaSession`, `psaError()`, `PsaKey`, `reset()`, `out()`, `inputPointer()` |
 | `src/crypto/random.cpp` | Bezpecna nahoda z generatoru PSA Crypto (CTR-DRBG nad entropii systemu). | – | any | `randomBytes()`, `okStatus()`, `randomSecret()`, `secret()` |
 | `src/crypto/secret_bytes.cpp` | SecretBytes, bezpecne nulovani a porovnani v konstantnim case (nad mbedTLS). | – | any | `secureZero()`, `constantTimeEqual()`, `data_()`, `SecretBytes::wipe()` |
 | `src/crypto/software_device_keys.cpp` | SoftwareDeviceKeys: klice zarizeni v pameti - nahodne, ze semena nebo ze serializace (testy, M1a). | – | any | `deriveKeyPair()`, `info()`, `makeError()`, `SoftwareDeviceKeys::generate()`, `SoftwareDeviceKeys::fromSeed()`, `SoftwareDeviceKeys::fromSerialized()`, `SoftwareDeviceKeys::serializeForTests()`, `serialized()`, `SoftwareDeviceKeys::sign()`, `p256Sign()`, `SoftwareDeviceKeys::agree()`, `p256SharedSecret()` |

@@ -8,7 +8,10 @@
 
 #include "crypto_test_util.h"
 
+#include <atomic>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 using namespace ithaca;
@@ -147,4 +150,68 @@ TEST_CASE("AEAD: prazdny text s pridruzenymi daty (jen overeni)") {
         REQUIRE(opened.ok());
         CHECK(opened.value().empty());
     }
+}
+
+TEST_CASE("AeadCipher: predem rozvrzeny klic a soubezny beh bez globalniho zamku PSA (L-06)") {
+    for (const AeadAlgorithm algorithm : {AeadAlgorithm::ChaCha20Poly1305, AeadAlgorithm::Aes256Gcm}) {
+        const std::vector<uint8_t> key = repeated(0x42, 32);
+        auto cipher = crypto::AeadCipher::create(algorithm, key);
+        REQUIRE(cipher.ok());
+        CHECK(cipher.value().algorithm() == algorithm);
+
+        for (uint8_t seq = 0; seq < 8; ++seq) {
+            std::vector<uint8_t> nonce = repeated(0x00, 12);
+            nonce[11] = seq;
+            const std::vector<uint8_t> aad = {0xAA, seq};
+            const std::vector<uint8_t> msg = bytesOf("packet-" + std::to_string(seq));
+
+            const auto ct = cipher.value().seal(nonce, aad, msg);
+            REQUIRE(ct.ok());
+            const auto ref_ct = crypto::aeadSeal(algorithm, key, nonce, aad, msg);
+            REQUIRE(ref_ct.ok());
+            CHECK(ct.value() == ref_ct.value());
+
+            const auto pt = cipher.value().open(nonce, aad, ct.value());
+            REQUIRE(pt.ok());
+            CHECK(toHex(pt.value().view()) == toHex(msg));
+        }
+
+        // Presun zneplatni puvodni objekt.
+        crypto::AeadCipher moved = std::move(cipher.value());
+        CHECK(cipher.value().seal(repeated(0x01, 12), {}, {}).error().code == ErrorCode::InvalidArgument);
+        CHECK(moved.seal(repeated(0x01, 12), {}, bytesOf("ok")).ok());
+    }
+
+    // Soubezne sifrovani a desifrovani z vice vlaken (AES-256-GCM i ChaCha20-Poly1305 paralelne).
+    std::atomic<int> failures{0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 4; ++t) {
+        threads.emplace_back([&, t]() {
+            const AeadAlgorithm alg = (t % 2 == 0) ? AeadAlgorithm::Aes256Gcm : AeadAlgorithm::ChaCha20Poly1305;
+            const std::vector<uint8_t> key = repeated(static_cast<uint8_t>(0x10 + t), 32);
+            auto session = crypto::AeadCipher::create(alg, key);
+            if (!session.ok()) {
+                ++failures;
+                return;
+            }
+            for (int i = 0; i < 64; ++i) {
+                std::vector<uint8_t> nonce = repeated(0, 12);
+                nonce[0] = static_cast<uint8_t>(t);
+                nonce[11] = static_cast<uint8_t>(i);
+                const std::vector<uint8_t> msg = repeated(static_cast<uint8_t>(i), 256);
+                const auto ct = session.value().seal(nonce, nonce, msg);
+                if (!ct.ok()) {
+                    ++failures;
+                    return;
+                }
+                const auto pt = crypto::aeadOpen(alg, key, nonce, nonce, ct.value());
+                if (!pt.ok() || !crypto::constantTimeEqual(pt.value().view(), msg)) {
+                    ++failures;
+                    return;
+                }
+            }
+        });
+    }
+    for (auto& th : threads) th.join();
+    CHECK(failures.load() == 0);
 }

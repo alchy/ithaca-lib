@@ -397,7 +397,7 @@ TEST_CASE("replayed datagrams and foreign source packets after nomination are re
     // Odvodime smerovy klic caller -> callee stejne jako UdpLink (klic vyplneny 1, smer 'i').
     std::array<uint8_t, 32> master_key{};
     master_key.fill(1);
-    const std::array<uint8_t, 9> label = {'a', 'p', 's', 's', 'h', 'u', 'd', 'p', 'i'};
+    const std::array<uint8_t, 9> label = {'a', 'p', '-', 'u', 'd', 'p', '-', '1', 'i'};
     const auto derived = ithaca::crypto::hmacSha256(master_key, label);
     REQUIRE(derived.ok());
     const auto& send_key = derived.value();
@@ -468,7 +468,7 @@ TEST_CASE("KCP stream mode rejects 0-byte and fragmented push segments and detec
 
     std::array<uint8_t, 32> master_key{};
     master_key.fill(1);
-    const std::array<uint8_t, 9> label_i = {'a', 'p', 's', 's', 'h', 'u', 'd', 'p', 'i'};
+    const std::array<uint8_t, 9> label_i = {'a', 'p', '-', 'u', 'd', 'p', '-', '1', 'i'};
     const auto derived = ithaca::crypto::hmacSha256(master_key, label_i);
     REQUIRE(derived.ok());
     const auto& caller_send_key = derived.value();
@@ -530,4 +530,21 @@ TEST_CASE("KCP stream mode rejects 0-byte and fragmented push segments and detec
         }
     }
     CHECK(closed_network);
+}
+
+TEST_CASE("UdpLink delivers valid message promptly even behind 1000 empty 0-byte UDP datagrams") {
+    Pair pair;
+    std::string up, down;
+    REQUIRE(pump(pair, up, down, [&] {
+        return static_cast<transport::UdpLink&>(*pair.caller).ready() &&
+               static_cast<transport::UdpLink&>(*pair.callee).ready();
+    }));
+
+    const auto flooder = socket();
+    const net::Endpoint callee_ep = loopback(pair.two->localPort());
+    for (int i = 0; i < 1000; ++i) {
+        flooder->sendDatagram(callee_ep, {});
+    }
+    REQUIRE(pair.caller->send(bytes("after-empty-flood")).ok());
+    CHECK(pump(pair, up, down, [&] { return up == "after-empty-flood"; }, 200));
 }

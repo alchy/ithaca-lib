@@ -9,14 +9,14 @@ flowchart LR
         n_tests_gui_example_gui_cpp["<b>example_gui.cpp</b><br/>CounterApp<br/>CounterApp()<br/>draw()<br/>runCounterHeadless()"]:::c57
         n_tests_gui_gui_test_app_h["<b>gui_test_app.h</b><br/>TempDir<br/>testSpec()<br/>solidImage()<br/>FakeSampleHooks<br/>ProbeLog<br/>ProbeApp<br/>draw()<br/>onDrop()<br/>… +2"]:::c57
         n_tests_gui_test_dialogs_theme_cpp["<b>test_dialogs_theme.cpp</b>"]:::c57
-        n_tests_gui_test_headless_cpp["<b>test_headless.cpp</b><br/>openProbe()<br/>frames()<br/>click()<br/>EverythingApp<br/>draw()"]:::c57
+        n_tests_gui_test_headless_cpp["<b>test_headless.cpp</b><br/>openProbe()<br/>frames()<br/>click()<br/>EverythingApp<br/>draw()<br/>ScopedGuiEnv"]:::c57
         n_tests_gui_test_images_cpp["<b>test_images.cpp</b><br/>solid()<br/>firstByte()<br/>images()"]:::c57
         n_tests_gui_test_input_map_cpp["<b>test_input_map.cpp</b><br/>ShortcutLog<br/>ShortcutApp<br/>draw()<br/>openShortcutApp()<br/>pressS()"]:::c57
         n_tests_gui_test_last_box_cpp["<b>test_last_box.cpp</b><br/>BoxLog<br/>BoxApp<br/>draw()<br/>clickAt()<br/>ParamApp"]:::c57
         n_tests_gui_test_status_texts_cpp["<b>test_status_texts.cpp</b><br/>StatusLog<br/>StatusApp<br/>draw()<br/>badgeText()<br/>jobs()"]:::c57
         n_tests_gui_test_table_cpp["<b>test_table.cpp</b><br/>TableLog<br/>TableApp<br/>draw()"]:::c57
         n_tests_gui_test_widgets_cpp["<b>test_widgets.cpp</b><br/>GalleryApp<br/>GalleryApp()<br/>draw()<br/>Gallery<br/>frames()<br/>move()<br/>press()<br/>release()<br/>… +3"]:::c57
-        n_tests_gui_test_window_cpp["<b>test_window.cpp</b><br/>openProbe()<br/>pixelAt()<br/>distinctColors()<br/>PixelApp<br/>PixelApp()<br/>draw()<br/>redLevels()<br/>main()<br/>… +1"]:::c57
+        n_tests_gui_test_window_cpp["<b>test_window.cpp</b><br/>openProbe()<br/>pixelAt()<br/>distinctColors()<br/>PixelApp<br/>PixelApp()<br/>draw()<br/>redLevels()<br/>TwoFrameApp<br/>… +2"]:::c57
     end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c54
@@ -24,6 +24,7 @@ flowchart LR
         n_include_ithaca_gui_texts_h["texts.h"]:::c54
         n_include_ithaca_gui_theme_h["theme.h"]:::c54
         n_src_gui_dialog_results_h["dialog_results.h"]:::c54
+        n_src_gui_fonts_h["fonts.h"]:::c54
         n_src_gui_input_map_h["input_map.h"]:::c54
         n_src_gui_theme_internal_h["theme_internal.h"]:::c54
     end
@@ -74,6 +75,7 @@ flowchart LR
     n_tests_gui_test_headless_cpp --> n_include_ithaca_view_canvas_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_view_grid_h
     n_tests_gui_test_headless_cpp --> n_include_ithaca_view_ui_h
+    n_tests_gui_test_headless_cpp --> n_src_gui_fonts_h
     n_tests_gui_test_headless_cpp --> n_tests_gui_gui_test_app_h
     n_tests_gui_test_images_cpp --> n_include_ithaca_gui_images_h
     n_tests_gui_test_images_cpp --> n_include_ithaca_io_image_h
@@ -219,11 +221,11 @@ flowchart LR
 | `tests/gui/example_gui.cpp` | Prekladany priklad ze stranky docs/api/gui.md: aplikace s tlacitkem, obrazkem a odlozenou zmenou, spustena bez okna. | gui, view, io | gui | `CounterApp`, `CounterApp()`, `draw()`, `runCounterHeadless()` |
 | `tests/gui/gui_test_app.h` | Spolecne pomucky testu gui: falesna fasada ukazkove stranky, zkusebni aplikace s tlacitkem a obrazkem, docasna slozka. | gui, view, hooks, io, testkit, view-tests | gui | `TempDir`, `testSpec()`, `solidImage()`, `FakeSampleHooks`, `ProbeLog`, `ProbeApp`, `draw()`, `onDrop()`, `allowClose()`, `SamplePageApp` |
 | `tests/gui/test_dialogs_theme.cpp` | Test uloziste vysledku dialogu (vyzvednuti prave jednou, dokonceni z jineho vlakna), klicu motivu a stropu jasu 0xEE u novych svetlych motivu. | gui, view | gui | – |
-| `tests/gui/test_headless.cpp` | Test behu aplikace bez okna: poradi hooku, vstriknuty vstup (klik, text, klavesa, tah), zavirani, pretazeni, ukazkova stranka ve vsech motivech, neimplementovane funkce. | gui, view | gui | `openProbe()`, `frames()`, `click()`, `EverythingApp`, `draw()` |
+| `tests/gui/test_headless.cpp` | Test behu aplikace bez okna: poradi hooku, vstriknuty vstup (klik, text, klavesa, tah), zavirani, pretazeni, ukazkova stranka ve vsech motivech, neimplementovane funkce. | gui, view | gui | `openProbe()`, `frames()`, `click()`, `EverythingApp`, `draw()`, `ScopedGuiEnv` |
 | `tests/gui/test_images.cpp` | Test fronty aktualizaci obrazku bez okna: slucovani, rozpocet nahravani po pruzich, oblasti, zmena rozmeru, jine vlakno. | gui, io, testkit | gui | `solid()`, `firstByte()`, `images()` |
 | `tests/gui/test_input_map.cpp` | Test prevodu modifikatoru ImGui na view::Mod: Cmd na macOS = ModPrimary i pres prohozeni Super/Ctrl v ImGui, fyzicke ModCtrl a ModSuper, zkratky pres vstriknuty vstup. | gui, view | gui | `ShortcutLog`, `ShortcutApp`, `draw()`, `openShortcutApp()`, `pressS()` |
 | `tests/gui/test_last_box.cpp` | Test AppHost::lastBox: obdelnik prvku podle uplneho id (pushId, panel, tabulka, zalozky po jednotlivych castech, platno, ukazatel), konec cesty, nejednoznacnost; klik na zalozku a klavesu klaviatury vstriknutym vstupem. | gui, view, testkit | gui | `BoxLog`, `BoxApp`, `draw()`, `clickAt()`, `ParamApp` |
 | `tests/gui/test_status_texts.cpp` | Test stavoveho radku s place() (okno i RecordingUi) a prekladu textu knihovny: formatovaci retezce odznaku uloh pres Ui::translate, vychozi ceske texty knihovny s prednosti prekladu aplikace. | gui, view, hooks, util, testkit | gui | `StatusLog`, `StatusApp`, `draw()`, `badgeText()`, `jobs()` |
 | `tests/gui/test_table.cpp` | Test tabulky nad ImGui bez okna: pevna sirka sloupce v bodech vedle vah, zkraceni dlouheho textu v bunce s vypustkou a plnym textem v napovede. | gui, view | gui | `TableLog`, `TableApp`, `draw()` |
 | `tests/gui/test_widgets.cpp` | Test widgetu doplnenych v M7 pres vstriknuty vstup bez okna: popup, modal, tahlo, ikony, chipy, zalozky, kroky, posuvniky, seznamy, prohlizec slozek, meritko, sluzby okna. | gui, view | gui | `GalleryApp`, `GalleryApp()`, `draw()`, `Gallery`, `frames()`, `move()`, `press()`, `release()`, `click()`, `key()`, `endsWith()` |
-| `tests/gui/test_window.cpp` | Test se skrytym oknem: ukazkova stranka se vykresli, snimek okna, klik pres vstriknuty vstup, zive okno pri zatizenem vlakne, textura z jineho vlakna, unik zdroju. | gui, io | gui | `openProbe()`, `pixelAt()`, `distinctColors()`, `PixelApp`, `PixelApp()`, `draw()`, `redLevels()`, `main()`, `context()` |
+| `tests/gui/test_window.cpp` | Test se skrytym oknem: ukazkova stranka se vykresli, snimek okna, klik pres vstriknuty vstup, zive okno pri zatizenem vlakne, textura z jineho vlakna, unik zdroju. | gui, io | gui | `openProbe()`, `pixelAt()`, `distinctColors()`, `PixelApp`, `PixelApp()`, `draw()`, `redLevels()`, `TwoFrameApp`, `main()`, `context()` |

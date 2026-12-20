@@ -1,13 +1,14 @@
 // @component process
-// @purpose   Podproces na POSIX (macOS, Linux): posix_spawn s vlastni skupinou procesu, roury, poll, SIGTERM a SIGKILL.
+// @purpose   Podproces na POSIX (macOS, Linux): posix_spawn s vlastni skupinou procesu, bezpecne spousteni bez PATH, ciste prostredi, roury, poll, SIGTERM a SIGKILL.
 // @depends   log
 // @thread    worker
 //
 // Na co si implementace dava pozor:
-//   1. UNIK ROUR DO CIZICH DETI. Dve vlakna spoustejici procesy soucasne by si navzajem zdedila
-//      konce rour a konec vystupu (EOF) by neprisel, dokud bezi cizi proces. Proto se roury
-//      zakladaji a proces spousti pod jednim globalnim zamkem a vsechny konce maji FD_CLOEXEC;
-//      na macOS navic POSIX_SPAWN_CLOEXEC_DEFAULT zavre v diteti vse, co mu vyslovne nepredame.
+//   1. UNIK ROUR A POPISOVACU DO DETI. Dve vlakna spoustejici procesy soucasne by si navzajem
+//      zdedila konce rour a konec vystupu (EOF) by neprisel, dokud bezi cizi proces. Proto se
+//      roury zakladaji a proces spousti pod jednim globalnim zamkem a vsechny konce maji
+//      FD_CLOEXEC; na macOS navic POSIX_SPAWN_CLOEXEC_DEFAULT a na Linuxu explicitni zavreni
+//      otevrenych FD > 2 zajisti, ze dite nedostane zadny cizi soket ani soubor.
 //   2. SIGPIPE. Zapis do stdin mrtveho procesu nesmi zabit aplikaci: macOS F_SETNOSIGPIPE,
 //      jinde se SIGPIPE pri prvnim spusteni s open_stdin nastavi na ignorovani.
 //   3. PLNA ROURA. Zapisovy konec stdin je neblokujici; kdyz proces necte, writeLine po 2 s vrati
@@ -26,9 +27,13 @@
 #include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 
+#if !defined(__APPLE__)
+#  include <dirent.h>
+#endif
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -74,11 +79,48 @@ void setNonBlocking(int fd) {
 
 // Roura se vsemi konci FD_CLOEXEC. Vraci false pri chybe.
 bool makePipe(int fds[2]) {
+#if defined(__linux__)
+    if (::pipe2(fds, O_CLOEXEC) == 0) return true;
+#endif
     if (::pipe(fds) != 0) return false;
     setCloexec(fds[0]);
     setCloexec(fds[1]);
     return true;
 }
+
+#if !defined(__APPLE__)
+// Na systemech bez POSIX_SPAWN_CLOEXEC_DEFAULT (Linux) zavre v diteti vsechny otevrene FD > 2,
+// ktere nemaji nastaveny FD_CLOEXEC (konce rour vytvorene v makePipe FD_CLOEXEC maji a po dup2
+// na 0/1/2 je jadro pri exec samo zavre).
+void addCloseExtraChildFds(posix_spawn_file_actions_t* actions) {
+    DIR* dir = ::opendir("/proc/self/fd");
+    if (dir != nullptr) {
+        const int self_dir_fd = ::dirfd(dir);
+        while (const dirent* entry = ::readdir(dir)) {
+            if (entry->d_name[0] < '0' || entry->d_name[0] > '9') continue;
+            char* end = nullptr;
+            const long parsed = std::strtol(entry->d_name, &end, 10);
+            if (end == nullptr || *end != '\0' || parsed <= STDERR_FILENO) continue;
+            const int fd = static_cast<int>(parsed);
+            if (fd == self_dir_fd) continue;
+            const int fd_flags = ::fcntl(fd, F_GETFD);
+            if (fd_flags >= 0 && (fd_flags & FD_CLOEXEC) == 0) {
+                posix_spawn_file_actions_addclose(actions, fd);
+            }
+        }
+        ::closedir(dir);
+        return;
+    }
+    long max_fd = ::sysconf(_SC_OPEN_MAX);
+    if (max_fd < 0 || max_fd > 4096) max_fd = 4096;
+    for (int fd = STDERR_FILENO + 1; fd < static_cast<int>(max_fd); ++fd) {
+        const int fd_flags = ::fcntl(fd, F_GETFD);
+        if (fd_flags >= 0 && (fd_flags & FD_CLOEXEC) == 0) {
+            posix_spawn_file_actions_addclose(actions, fd);
+        }
+    }
+}
+#endif
 
 // Pracovni slozka ditete. Pouziva se varianta _np: je na macOS od 10.15 i v glibc od 2.29.
 // Novejsi SDK macOS ji znaci jako zastaralou ve prospech stejne funkce bez pripony, ta ale na
@@ -94,15 +136,49 @@ void addChdir(posix_spawn_file_actions_t* actions, const char* dir) {
 #endif
 }
 
-// Prostredi ditete: prostredi rodice s pridanymi / prepsanymi promennymi.
-std::vector<std::string> buildEnvironment(const std::vector<std::pair<std::string, std::string>>& overrides) {
+// Prostredi ditete: bud prostredi rodice, nebo minimalni ciste prostredi OS (kdyz
+// clear_environment == true, bez ITHACA_*, DYLD_*, LD_* apod.), doplnene o `overrides`.
+std::vector<std::string> buildEnvironment(const std::vector<std::pair<std::string, std::string>>& overrides,
+                                          bool clear_environment) {
+    std::vector<std::pair<std::string, std::string>> base;
+    if (clear_environment) {
+        base.emplace_back("PATH", "/usr/bin:/bin");
+        static constexpr const char* kSafeKeys[] = {
+            "HOME",
+            "USER",
+            "LOGNAME",
+            "TMPDIR",
+            "LANG",
+            "LC_CTYPE",
+            "TERM",
+            "DISPLAY",
+            "WAYLAND_DISPLAY",
+            "XDG_RUNTIME_DIR",
+            "XDG_SESSION_TYPE",
+            "XAUTHORITY",
+            "DBUS_SESSION_BUS_ADDRESS",
+            "__CF_USER_TEXT_ENCODING",
+        };
+        for (const char* key : kSafeKeys) {
+            const char* val = std::getenv(key);
+            if (val != nullptr && val[0] != '\0') {
+                base.emplace_back(key, val);
+            }
+        }
+    } else {
+        for (char** entry = environ; entry != nullptr && *entry != nullptr; ++entry) {
+            const std::string text(*entry);
+            const size_t eq = text.find('=');
+            if (eq == std::string::npos) continue;
+            base.emplace_back(text.substr(0, eq), text.substr(eq + 1));
+        }
+    }
+
     std::vector<std::string> result;
-    for (char** entry = environ; entry != nullptr && *entry != nullptr; ++entry) {
-        const std::string text(*entry);
-        const std::string name = text.substr(0, text.find('='));
+    for (const auto& [name, val] : base) {
         const bool overridden = std::any_of(overrides.begin(), overrides.end(),
                                             [&](const auto& pair) { return pair.first == name; });
-        if (!overridden) result.push_back(text);
+        if (!overridden) result.push_back(name + "=" + val);
     }
     // Pozdejsi zaznam se stejnym jmenem ma prednost.
     for (size_t i = 0; i < overrides.size(); ++i) {
@@ -243,6 +319,13 @@ Status Process::start(const ProcessSpec& spec) {
     if (spec.args.empty() || spec.args[0].empty()) return makeError(ErrorCode::InvalidArgument, "process args are empty");
     if (impl_->running.load()) return makeError(ErrorCode::InvalidArgument, "process is already running");
 
+    const bool is_absolute = spec.args[0][0] == '/';
+    if (!spec.search_path && !is_absolute) {
+        return makeError(ErrorCode::InvalidArgument,
+                         "process executable must be an absolute path when search_path is false: '" + spec.args[0] + "'");
+    }
+    const bool use_path_lookup = spec.search_path && !is_absolute;
+
     // Novy beh: cisty stav (objekt jde pouzit opakovane).
     impl_ = std::make_unique<Impl>();
     Impl& impl = *impl_;
@@ -258,7 +341,7 @@ Status Process::start(const ProcessSpec& spec) {
     std::vector<char*> argv;
     for (const std::string& arg : impl.spec.args) argv.push_back(const_cast<char*>(arg.c_str()));
     argv.push_back(nullptr);
-    const std::vector<std::string> environment = buildEnvironment(impl.spec.env);
+    const std::vector<std::string> environment = buildEnvironment(impl.spec.env, impl.spec.clear_environment);
     std::vector<char*> envp;
     for (const std::string& entry : environment) envp.push_back(const_cast<char*>(entry.c_str()));
     envp.push_back(nullptr);
@@ -282,6 +365,9 @@ Status Process::start(const ProcessSpec& spec) {
             else posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
             posix_spawn_file_actions_adddup2(&actions, out_pipe[1], STDOUT_FILENO);
             posix_spawn_file_actions_adddup2(&actions, spec.merge_stderr ? out_pipe[1] : err_pipe[1], STDERR_FILENO);
+#if !defined(__APPLE__)
+            addCloseExtraChildFds(&actions);
+#endif
             if (!spec.working_dir.empty()) addChdir(&actions, spec.working_dir.c_str());
 
             posix_spawnattr_t attributes;
@@ -302,7 +388,11 @@ Status Process::start(const ProcessSpec& spec) {
             sigemptyset(&empty_mask);
             posix_spawnattr_setsigmask(&attributes, &empty_mask);
 
-            spawn_error = ::posix_spawnp(&child, argv[0], &actions, &attributes, argv.data(), envp.data());
+            if (use_path_lookup) {
+                spawn_error = ::posix_spawnp(&child, argv[0], &actions, &attributes, argv.data(), envp.data());
+            } else {
+                spawn_error = ::posix_spawn(&child, argv[0], &actions, &attributes, argv.data(), envp.data());
+            }
             posix_spawnattr_destroy(&attributes);
             posix_spawn_file_actions_destroy(&actions);
         }

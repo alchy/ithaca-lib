@@ -61,17 +61,57 @@ inline void appendQuoted(std::wstring& command_line, const std::wstring& argumen
     command_line.push_back(L'"');
 }
 
-// Blok prostredi (UTF-16, polozky oddelene nulou, na konci dve nuly): prostredi rodice + zmeny.
-inline std::wstring buildEnvironmentBlock(const std::vector<std::pair<std::string, std::string>>& overrides) {
+// Blok prostredi (UTF-16, polozky oddelene nulou, na konci dve nuly): prostredi rodice (nebo
+// minimalni bezpecny zaklad OS pri clear_environment == true) + zmeny.
+inline std::wstring buildEnvironmentBlock(const std::vector<std::pair<std::string, std::string>>& overrides,
+                                          bool clear_environment = false) {
     std::vector<std::pair<std::wstring, std::wstring>> entries;
+    std::wstring system_root = L"C:\\Windows";
     if (wchar_t* block = GetEnvironmentStringsW()) {
+        static constexpr const wchar_t* kSafeKeys[] = {
+            L"SystemRoot",
+            L"SystemDrive",
+            L"WINDIR",
+            L"COMSPEC",
+            L"PATHEXT",
+            L"TEMP",
+            L"TMP",
+            L"USERPROFILE",
+            L"APPDATA",
+            L"LOCALAPPDATA",
+            L"HOMEDRIVE",
+            L"HOMEPATH",
+            L"USERNAME",
+            L"USERDOMAIN",
+            L"COMPUTERNAME",
+            L"NUMBER_OF_PROCESSORS",
+            L"PROCESSOR_ARCHITECTURE",
+        };
         for (const wchar_t* entry = block; *entry != L'\0'; entry += wcslen(entry) + 1) {
             const std::wstring text(entry);
             const size_t equals = text.find(L'=', 1);      // jmena typu "=C:" zacinaji rovnitkem
             if (equals == std::wstring::npos) continue;
-            entries.emplace_back(text.substr(0, equals), text.substr(equals + 1));
+            const std::wstring key = text.substr(0, equals);
+            const std::wstring val = text.substr(equals + 1);
+            if (_wcsicmp(key.c_str(), L"SystemRoot") == 0 && !val.empty()) {
+                system_root = val;
+            }
+            if (clear_environment) {
+                bool allowed = false;
+                for (const wchar_t* safe : kSafeKeys) {
+                    if (_wcsicmp(key.c_str(), safe) == 0) {
+                        allowed = true;
+                        break;
+                    }
+                }
+                if (!allowed) continue;
+            }
+            entries.emplace_back(key, val);
         }
         FreeEnvironmentStringsW(block);
+    }
+    if (clear_environment) {
+        entries.emplace_back(L"PATH", system_root + L"\\System32;" + system_root);
     }
     for (const auto& [name, value] : overrides) {
         const std::wstring wide_name = widen(name);

@@ -110,11 +110,13 @@ if(ITHACA_LIB_WITH_AP)
     endif()
 
     # --- ap_connection: beh automatu L5 nad linkou L1 ----------------------------------------
-    # Ridici spojeni (ControlConnection), relace nad datovou nohou (SessionConnection) a dotaz
-    # `compat` - automaty bez I/O z ap_control obsluhovane vlaknem spojeni z ap_transport.
+    # Ridici spojeni (ControlConnection), relace nad datovou nohou (SessionConnection), dotaz
+    # `compat` a overeni DNS TXT `_ap.<host>` pres DoH (`dns_pin`) - automaty bez I/O z ap_control
+    # obsluhovane vlaknem spojeni z ap_transport.
     add_library(ithaca_ap_connection STATIC
         connection/compat.cpp
         connection/control_connection.cpp
+        connection/dns_pin.cpp
         connection/session_connection.cpp)
     add_library(ithaca::ap_connection ALIAS ithaca_ap_connection)
     ithaca_target_defaults(ithaca_ap_connection)

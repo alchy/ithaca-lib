@@ -18,6 +18,18 @@ using events::EventId;
 using events::Field;
 
 constexpr size_t kMessageChunk = 65536;   // proud obalu se deli do zprav WebSocketu po nejvys 64 KiB
+constexpr size_t kControlEventsSoftLimit = 1024;
+constexpr size_t kControlEventsHardLimit = 4096;
+
+void appendBoundedControlEvent(std::deque<ControlConnectionEvent>& queue, ControlConnectionEvent event) {
+    if (queue.size() >= kControlEventsHardLimit) {
+        auto it = queue.begin();
+        while (it != queue.end() && std::holds_alternative<ConnectionStopped>(*it)) ++it;
+        if (it != queue.end()) queue.erase(it);
+        else queue.pop_front();
+    }
+    queue.push_back(std::move(event));
+}
 
 control::CloseReason reasonOf(transport::LinkCloseCause cause) noexcept {
     switch (cause) {
@@ -75,25 +87,31 @@ Result<std::unique_ptr<ControlConnection>> ControlConnection::open(Config config
             config.relay.sameEndpoint(*config.secondary_relay)) {
             return makeError(ErrorCode::InvalidArgument, "secondary relay must not have the same address as primary relay");
         }
-        if (!config.secondary_service_key.has_value()) {
+        const bool has_explicit_sec_key =
+            config.secondary_service_key.has_value() && *config.secondary_service_key != crypto::X25519PublicKey{};
+        if (!has_explicit_sec_key && !config.resolve_secondary_service_key) {
+            if (config.secondary_service_key.has_value()) {
+                return makeError(ErrorCode::InvalidArgument, "secondary relay service key must not be all zeros");
+            }
             return makeError(ErrorCode::InvalidArgument, "secondary relay requires its own pinned service key");
         }
-        if (*config.secondary_service_key == crypto::X25519PublicKey{}) {
-            return makeError(ErrorCode::InvalidArgument, "secondary relay service key must not be all zeros");
+        if (has_explicit_sec_key) {
+            if (config.has_primary_service_key &&
+                crypto::constantTimeEqual(*config.secondary_service_key, config.client.service_key)) {
+                return makeError(ErrorCode::VerificationFailed, "secondary relay must not share the primary service key");
+            }
+            // Zkusebni zalozeni automatu i se sekundarnim klicem.
+            const Result<std::unique_ptr<control::ControlClient>> secondary_probe = [&] {
+                control::ControlClient::Config quiet = config.client;
+                quiet.service_key = *config.secondary_service_key;
+                quiet.logger = nullptr;
+                return control::ControlClient::create(quiet, transport::systemNowMs());
+            }();
+            if (!secondary_probe.ok()) return secondary_probe.error();
+            if (!probed_device_id.has_value()) probed_device_id = secondary_probe.value()->deviceId();
+        } else {
+            config.secondary_service_key.reset();
         }
-        if (config.has_primary_service_key &&
-            crypto::constantTimeEqual(*config.secondary_service_key, config.client.service_key)) {
-            return makeError(ErrorCode::VerificationFailed, "secondary relay must not share the primary service key");
-        }
-        // Zkusebni zalozeni automatu i se sekundarnim klicem.
-        const Result<std::unique_ptr<control::ControlClient>> secondary_probe = [&] {
-            control::ControlClient::Config quiet = config.client;
-            quiet.service_key = *config.secondary_service_key;
-            quiet.logger = nullptr;
-            return control::ControlClient::create(quiet, transport::systemNowMs());
-        }();
-        if (!secondary_probe.ok()) return secondary_probe.error();
-        if (!probed_device_id.has_value()) probed_device_id = secondary_probe.value()->deviceId();
         if (!config.secondary_opener) {
             if (!config.secondary_relay.has_value() || config.secondary_relay->host.empty()) {
                 return makeError(ErrorCode::InvalidArgument, "secondary relay address is empty");
@@ -111,7 +129,14 @@ Result<std::unique_ptr<ControlConnection>> ControlConnection::open(Config config
         connection->state_.signed_device_list = connection->account_->signed_device_list;
     }
     connection->state_.device_id = *probed_device_id;
-    if (connection->config_.initial_secondary && connection->config_.secondary_opener) {
+    if (connection->config_.primary_pin_mismatch) {
+        connection->primary_pin_mismatch_ = true;
+        connection->pin_mismatch_ = true;
+        connection->state_.primary_pin_mismatch = true;
+        connection->state_.pin_mismatch = true;
+    }
+    if ((connection->config_.initial_secondary || connection->config_.primary_pin_mismatch) &&
+        connection->config_.secondary_opener) {
         connection->active_role_ = transport::RelayRole::Secondary;
         connection->state_.active_relay = transport::RelayRole::Secondary;
     }
@@ -119,7 +144,8 @@ Result<std::unique_ptr<ControlConnection>> ControlConnection::open(Config config
     if (connection->config_.secondary_opener) {
         connection->runner_ = std::make_unique<transport::LinkRunner>(
             connection->config_.opener, connection->config_.secondary_opener, handler, connection->config_.reconnect,
-            connection->config_.failover, connection->config_.initial_secondary);
+            connection->config_.failover, connection->config_.initial_secondary,
+            connection->config_.primary_pin_mismatch);
     } else {
         connection->runner_ = std::make_unique<transport::LinkRunner>(connection->config_.opener, handler, connection->config_.reconnect);
     }
@@ -144,15 +170,24 @@ void ControlConnection::reconnectNow() noexcept {
 }
 
 std::vector<ControlConnectionEvent> ControlConnection::waitEvents(int timeout_ms) {
-    std::unique_lock<std::mutex> lock(mutex_);
-    const auto ready = [&] { return !events_.empty() || state_.link == LinkPhase::Stopped; };
-    if (timeout_ms < 0) {
-        changed_.wait(lock, ready);
-    } else if (timeout_ms > 0) {
-        changed_.wait_for(lock, std::chrono::milliseconds(timeout_ms), ready);
-    }
     std::vector<ControlConnectionEvent> taken;
-    taken.swap(events_);
+    bool wake_runner = false;
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        const auto ready = [&] { return !events_.empty() || state_.link == LinkPhase::Stopped; };
+        if (timeout_ms < 0) {
+            changed_.wait(lock, ready);
+        } else if (timeout_ms > 0) {
+            changed_.wait_for(lock, std::chrono::milliseconds(timeout_ms), ready);
+        }
+        wake_runner = events_.size() >= kControlEventsSoftLimit;
+        taken.reserve(events_.size());
+        while (!events_.empty()) {
+            taken.push_back(std::move(events_.front()));
+            events_.pop_front();
+        }
+    }
+    if (wake_runner && runner_ != nullptr) runner_->wake();
     return taken;
 }
 
@@ -165,7 +200,7 @@ ControlConnection::State ControlConnection::state() const {
 
 void ControlConnection::push(ControlConnectionEvent event) {
     std::lock_guard<std::mutex> lock(mutex_);
-    events_.push_back(std::move(event));
+    appendBoundedControlEvent(events_, std::move(event));
     changed_.notify_all();
 }
 
@@ -182,6 +217,8 @@ void ControlConnection::refreshStateLocked() {
     state_.close_reason = last_close_reason_;
     state_.active_relay = active_role_;
     state_.pin_mismatch = pin_mismatch_;
+    state_.primary_pin_mismatch = primary_pin_mismatch_;
+    state_.secondary_pin_mismatch = secondary_pin_mismatch_;
     if (client_ != nullptr) {
         state_.client = client_->state();
         state_.registered = client_->isRegistered();
@@ -229,7 +266,7 @@ void ControlConnection::collect() {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     refreshStateLocked();
-    for (control::ClientEvent& event : taken) events_.push_back(ControlConnectionEvent(std::move(event)));
+    for (control::ClientEvent& event : taken) appendBoundedControlEvent(events_, ControlConnectionEvent(std::move(event)));
     changed_.notify_all();
 }
 
@@ -246,6 +283,15 @@ void ControlConnection::relayRoleChanged(transport::RelayRole role) {
     active_role_ = role;
     std::lock_guard<std::mutex> lock(mutex_);
     state_.active_relay = role;
+}
+
+bool ControlConnection::acceptsInput() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return events_.size() < kControlEventsSoftLimit;
+}
+
+bool ControlConnection::isPrimaryUntrusted() {
+    return primary_pin_mismatch_;
 }
 
 void ControlConnection::linkConnecting(int attempt) {
@@ -273,10 +319,33 @@ Status ControlConnection::linkOpened(int attempt, const std::string& description
     logEvent(EventId::ControlConnected, {Field::text(activeRelay().display()), Field::integer(static_cast<uint64_t>(attempt)), Field::text(proxy)});
     control::ControlClient::Config client = config_.client;
     if (active_role_ == transport::RelayRole::Secondary) {
-        if (!config_.secondary_service_key.has_value()) {
-            last_close_reason_ = control::CloseReason::Local;
-            push(LinkOpened{attempt, description});
-            return makeError(ErrorCode::VerificationFailed, "secondary relay has no pinned service key");
+        if (!config_.secondary_service_key.has_value() || *config_.secondary_service_key == crypto::X25519PublicKey{}) {
+            if (!config_.resolve_secondary_service_key) {
+                secondary_pin_mismatch_ = true;
+                pin_mismatch_ = true;
+                last_close_reason_ = control::CloseReason::HandshakeFailed;
+                push(LinkOpened{attempt, description});
+                return makeError(ErrorCode::VerificationFailed, "secondary relay has no pinned service key");
+            }
+            Result<crypto::X25519PublicKey> resolved_sec = config_.resolve_secondary_service_key();
+            if (!resolved_sec.ok()) {
+                if (resolved_sec.error().code == ErrorCode::VerificationFailed) {
+                    secondary_pin_mismatch_ = true;
+                    pin_mismatch_ = true;
+                    last_close_reason_ = control::CloseReason::HandshakeFailed;
+                }
+                push(LinkOpened{attempt, description});
+                return resolved_sec.error();
+            }
+            if (config_.has_primary_service_key &&
+                crypto::constantTimeEqual(resolved_sec.value(), config_.client.service_key)) {
+                secondary_pin_mismatch_ = true;
+                pin_mismatch_ = true;
+                last_close_reason_ = control::CloseReason::HandshakeFailed;
+                push(LinkOpened{attempt, description});
+                return makeError(ErrorCode::VerificationFailed, "secondary relay must not share the primary service key");
+            }
+            config_.secondary_service_key = resolved_sec.value();
         }
         client.service_key = *config_.secondary_service_key;
     } else if (!config_.has_primary_service_key) {
@@ -288,7 +357,10 @@ Status ControlConnection::linkOpened(int attempt, const std::string& description
         Result<crypto::X25519PublicKey> resolved = config_.resolve_primary_service_key();
         if (!resolved.ok()) {
             if (resolved.error().code == ErrorCode::VerificationFailed) {
-                pin_mismatch_ = true;
+                primary_pin_mismatch_ = true;
+                if (!config_.secondary_opener || secondary_pin_mismatch_) {
+                    pin_mismatch_ = true;
+                }
                 last_close_reason_ = control::CloseReason::HandshakeFailed;
             }
             push(LinkOpened{attempt, description});
@@ -325,7 +397,15 @@ void ControlConnection::linkMessage(transport::ByteView message, uint64_t now_ms
     const Status status = client_->receive(message, now_ms);   // selhani obalu = automat Closed (udalost ConnectionClosed)
     if (was_handshake && !status.ok() && status.code == ErrorCode::VerificationFailed &&
         client_->handshakeFailure() == secure::HandshakeFailure::DecryptFailed) {
-        pin_mismatch_ = true;
+        if (active_role_ == transport::RelayRole::Secondary) {
+            secondary_pin_mismatch_ = true;
+            pin_mismatch_ = true;
+        } else {
+            primary_pin_mismatch_ = true;
+            if (!config_.secondary_opener || secondary_pin_mismatch_) {
+                pin_mismatch_ = true;
+            }
+        }
     }
     collect();
     publish(LinkPhase::Open);
@@ -370,7 +450,11 @@ void ControlConnection::linkClosed(const transport::LinkClosed& closed, uint64_t
     }
     if (reason == control::CloseReason::None) reason = reasonOf(closed.cause);
     last_close_reason_ = reason;
-    wants_reconnect_ = !pin_mismatch_ && reason != control::CloseReason::Local &&
+    const bool has_viable_secondary = static_cast<bool>(config_.secondary_opener) && !secondary_pin_mismatch_;
+    const bool fatal_pin_mismatch = (active_role_ == transport::RelayRole::Secondary)
+                                        ? secondary_pin_mismatch_
+                                        : (primary_pin_mismatch_ && !has_viable_secondary);
+    wants_reconnect_ = !fatal_pin_mismatch && reason != control::CloseReason::Local &&
                        reason != control::CloseReason::ByeReplaced && reason != control::CloseReason::ByeRevoked;
     // HandshakeFailed nema v katalogu hodnotu close_reason - do logu jde duvod konce linky.
     const char* name = control::closeReasonName(reason);

@@ -12,6 +12,8 @@ flowchart LR
         n_tests_crypto_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>seededKeys()<br/>off_curve()"]:::c52
         n_tests_crypto_test_hash_cpp["<b>test_hash.cpp</b><br/>sha256Hex()<br/>toHex()<br/>hmacHex()"]:::c52
         n_tests_crypto_test_p256_cpp["<b>test_p256.cpp</b><br/>compressed()<br/>r_small()"]:::c52
+        n_tests_crypto_test_platform_device_keys_cpp["<b>test_platform_device_keys.cpp</b><br/>uniqueToken()<br/>toHex()<br/>pathToUtf8()<br/>std::string()<br/>ScopedPdkTestProfile<br/>ScopedPdkTestProfile()<br/>envelopeFiles()<br/>prof_a()<br/>… +5"]:::c52
+        n_tests_crypto_test_platform_secret_store_cpp["<b>test_platform_secret_store.cpp</b><br/>uniqueToken()<br/>toHex()<br/>ScopedSecretTestSlot<br/>ScopedSecretTestSlot()<br/>anyFileContainsSubsequence()<br/>slot()<br/>slot_a()<br/>slot_b()"]:::c52
         n_tests_crypto_test_secret_bytes_cpp["<b>test_secret_bytes.cpp</b><br/>zeros()<br/>secret()<br/>target()<br/>large()"]:::c52
         n_tests_crypto_test_x25519_cpp["<b>test_x25519.cpp</b>"]:::c52
     end
@@ -23,6 +25,8 @@ flowchart LR
         n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c51
         n_include_ithaca_crypto_hash_h["hash.h"]:::c51
         n_include_ithaca_crypto_p256_h["p256.h"]:::c51
+        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c51
+        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c51
         n_include_ithaca_crypto_random_h["random.h"]:::c51
         n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c51
         n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c51
@@ -51,6 +55,19 @@ flowchart LR
     n_tests_crypto_test_p256_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_p256_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_crypto_test_p256_cpp --> n_tests_crypto_crypto_test_util_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_device_keys_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_platform_device_keys_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_platform_secret_store_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_random_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_crypto_secret_bytes_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_tests_crypto_crypto_test_util_h
+    n_tests_crypto_test_platform_secret_store_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_platform_secret_store_cpp --> n_include_ithaca_crypto_platform_secret_store_h
+    n_tests_crypto_test_platform_secret_store_cpp --> n_include_ithaca_crypto_random_h
+    n_tests_crypto_test_platform_secret_store_cpp --> n_include_ithaca_crypto_secret_bytes_h
+    n_tests_crypto_test_platform_secret_store_cpp --> n_tests_crypto_crypto_test_util_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_random_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_secret_bytes_h
@@ -171,5 +188,7 @@ flowchart LR
 | `tests/crypto/test_device_keys.cpp` | Test portu DeviceKeys nad SoftwareDeviceKeys: podpis, dohoda, klice ze semena, serializace. | crypto, core | – | `seededKeys()`, `off_curve()` |
 | `tests/crypto/test_hash.cpp` | Test SHA-256 (FIPS 180-4), HMAC-SHA256 (RFC 4231) a HKDF-SHA256 (RFC 5869) na znamych vektorech. | crypto, core | – | `sha256Hex()`, `toHex()`, `hmacHex()` |
 | `tests/crypto/test_p256.cpp` | Test P-256: deterministicky ECDSA (RFC 6979 A.2.5), ECDH (RFC 5903), validace bodu, negativni pripady. | crypto, core | – | `compressed()`, `r_small()` |
+| `tests/crypto/test_platform_device_keys.cpp` | Test PlatformDeviceKeys: perzistence v OS ulozisti, podpis/ECDH, nulovy plaintext na disku, fail-closed pri poskozeni a ciste smazani. | crypto, core | – | `uniqueToken()`, `toHex()`, `pathToUtf8()`, `std::string()`, `ScopedPdkTestProfile`, `ScopedPdkTestProfile()`, `envelopeFiles()`, `prof_a()`, `prof_b()`, `prof()`, `prof_1()`, `prof_2()`, `prof_other()` |
+| `tests/crypto/test_platform_secret_store.cpp` | Test PlatformSecretStore: ulozeni, aktualizace, persistence, fail-closed pri chybe, nulovy plaintext na disku a ciste mazani. | crypto, core | – | `uniqueToken()`, `toHex()`, `ScopedSecretTestSlot`, `ScopedSecretTestSlot()`, `anyFileContainsSubsequence()`, `slot()`, `slot_a()`, `slot_b()` |
 | `tests/crypto/test_secret_bytes.cpp` | Test SecretBytes (vznik, kopie, presun), secureZero, constantTimeEqual a nahody. | crypto, core | – | `zeros()`, `secret()`, `target()`, `large()` |
 | `tests/crypto/test_x25519.cpp` | Test X25519: vektory RFC 7748, nahodne pary, odmitnuti bodu maleho radu a kratkych vstupu. | crypto, core | – | – |

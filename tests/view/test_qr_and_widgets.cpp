@@ -6,6 +6,7 @@
 #include <ithaca/testkit/probe_canvas.h>
 #include <ithaca/testkit/recording_ui.h>
 #include <ithaca/view/qr_code.h>
+#include <ithaca/view/qr_decode.h>
 #include <ithaca/view/widgets_ext.h>
 
 #include <cmath>
@@ -297,4 +298,60 @@ TEST_CASE("qr_code a widgets_ext: vykresleni QR na platno, DiagnosticBanner (Dan
     CHECK(danger_res2.action_clicked);
     CHECK_FALSE(danger_res2.closed);
     CHECK(warn_res2.closed);
+}
+
+TEST_CASE("qr_decode: round-trip matice, Reed-Solomon oprava bitovych chyb a dekodovani nakloneneho RGBA snimku kamery") {
+    const std::string otp_uri =
+        "otpauth://totp/Gateway%20example.test:admin%40example.test?secret=JBSWY3DPEHPK3PXP&issuer=example.test&digits=6&period=30";
+    const Result<QrMatrix> enc = encodeQrCode(otp_uri, QrEcc::Medium);
+    REQUIRE_MESSAGE(enc.ok(), errorText(enc.error()));
+
+    // 1. Prime dekodovani matice.
+    const Result<std::string> dec_clean = decodeQrMatrix(enc.value());
+    REQUIRE_MESSAGE(dec_clean.ok(), errorText(dec_clean.error()));
+    CHECK(dec_clean.value() == otp_uri);
+
+    // 2. Poskozeni nekolika datovych modulu + 2 bitu v prvni kopii Format Info -> BCH + Reed-Solomon je opravi!
+    QrMatrix noisy = enc.value();
+    noisy.modules[static_cast<size_t>(1 * noisy.size + 8)] ^= 1u;
+    noisy.modules[static_cast<size_t>(3 * noisy.size + 8)] ^= 1u;
+    noisy.modules[static_cast<size_t>((noisy.size - 2) * noisy.size + (noisy.size - 2))] ^= 1u;
+    noisy.modules[static_cast<size_t>((noisy.size - 3) * noisy.size + (noisy.size - 4))] ^= 1u;
+    const Result<std::string> dec_noisy = decodeQrMatrix(noisy);
+    REQUIRE_MESSAGE(dec_noisy.ok(), errorText(dec_noisy.error()));
+    CHECK(dec_noisy.value() == otp_uri);
+
+    // 3. Synteticky RGBA snimek kamery s nerovnomernym osvetlenim a mirnym perspektivnim naklonem.
+    const int img_w = 420;
+    const int img_h = 420;
+    std::vector<uint8_t> rgba(static_cast<size_t>(img_w * img_h * 4), 238u);
+    const QrMatrix& qr = enc.value();
+    const double quiet = 4.0;
+    const double total_mods = static_cast<double>(qr.size) + 2.0 * quiet;
+
+    for (int y = 0; y < img_h; ++y) {
+        for (int x = 0; x < img_w; ++x) {
+            // Mirny lichobeznikovy naklon + osvetlovaci gradient (simulace displeje telefonu pred webkamerou).
+            const double nx = (static_cast<double>(x) - 50.0) / 315.0;
+            const double ny = (static_cast<double>(y) - 48.0) / (310.0 + 0.06 * (x - 210));
+            const int mx = static_cast<int>(std::floor(nx * total_mods - quiet));
+            const int my = static_cast<int>(std::floor(ny * total_mods - quiet));
+            bool dark = false;
+            if (mx >= 0 && mx < qr.size && my >= 0 && my < qr.size) {
+                dark = qr.module(mx, my);
+            }
+            const int shade_bias = (x + y) / 28;
+            const uint8_t lum = dark ? static_cast<uint8_t>(20 + shade_bias)
+                                     : static_cast<uint8_t>(std::min(238, 210 + shade_bias));
+            const size_t p = static_cast<size_t>((y * img_w + x) * 4);
+            rgba[p + 0] = lum;
+            rgba[p + 1] = lum;
+            rgba[p + 2] = lum;
+            rgba[p + 3] = 255u;
+        }
+    }
+
+    const Result<std::string> dec_cam = decodeQrImageRgba(rgba.data(), img_w, img_h);
+    REQUIRE_MESSAGE(dec_cam.ok(), errorText(dec_cam.error()));
+    CHECK(dec_cam.value() == otp_uri);
 }

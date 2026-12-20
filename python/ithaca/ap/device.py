@@ -10,7 +10,7 @@ Jedina trida, kterou potrebuje aplikace nad ap:
     device = ap.Device(profile="C:/profily/a")      # profil se zalozi nebo nacte a zamkne
     device.set_setting("relay", "relay.example.org")
     device.connect(); device.wait_connected(20000)      # compat, pripnuti klice sluzby, hello
-    device.register_account("tomas@firma.cz")           # -> udalost registration_started
+    device.register_account("tomas@example.test")       # -> udalost registration_started
     for event in device.wait_events(1000): ...          # registration_email_confirmed -> zeptat se na kod
     device.complete_registration(code)                  # -> registration_completed (ucet je v profilu)
     session = device.connect_to(peer_id, "aptest")  # relace s jinym zarizenim uctu
@@ -97,7 +97,8 @@ class Device(_Handle):
                  transport: dict | None = None, reconnect: dict | None = None,
                  client_role_applications: list | None = None, contact_applications: list | None = None,
                  default_realm: str | None = None, primary_service_key_pin: bytes | None = None,
-                 secondary_relay: dict | None = None, require_service_key_pin: bool = False,
+                 secondary_relay: dict | None = None, require_service_key_pin: bool = True,
+                 allow_unverified_tofu: bool = False,
                  invisible: bool = False, allow_phone_user_key: bool = False,
                  hardware_keys: HardwareKeys | None = None, callbacks=None):
         if hardware_keys is not None and callbacks is not None:
@@ -113,6 +114,7 @@ class Device(_Handle):
             "contact_applications": None if contact_applications is None else list(contact_applications),
             "allow_phone_user_key": bool(allow_phone_user_key),
             "require_service_key_pin": bool(require_service_key_pin),
+            "allow_unverified_tofu": bool(allow_unverified_tofu),
             "invisible": bool(invisible),
         }
         if default_realm is not None:
@@ -184,7 +186,8 @@ class Device(_Handle):
     def status(self) -> Record:
         """directory, version, device_id, key_store, settings, registration (unregistered |
         registered | lost), user_id, safety_code, device_list_version, device_count, service_pin,
-        started, link, connected, gateway_state, invisible, attempt, close_reason, pending, pairing_code."""
+        started, link, connected, gateway_state, invisible, attempt, close_reason, pending,
+        pairing_code, pin_source, onboarding_steps."""
         return call_json(lib.ap_device_status, self.pointer)
 
     def set_setting(self, key: str, value: str) -> None:

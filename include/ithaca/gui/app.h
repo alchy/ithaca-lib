@@ -72,6 +72,12 @@ struct AppSpec {
     std::string config_dir;              // presmerovani slozky konfigurace (testy: docasna slozka);
                                          // prazdne = ITHACA_CONFIG_DIR nebo vychozi (util/config_dir.h)
     ThemeId theme = ThemeId::N1;         // motiv pri startu
+#if defined(ITHACA_GUI_DEFAULT_ALLOW_TEST_CAPTURE) && !defined(ITHACA_DISABLE_TEST_CAPTURE)
+    bool allow_test_capture_hooks = true;
+#else
+    bool allow_test_capture_hooks = false;  // povolit v runApp testovaci parametry (--frames, --screenshot, --hidden)
+                                            // a promenne ITHACA_SCREENSHOT*; v produkci vzdy false (H-11)
+#endif
 };
 
 // Tempo snimku. Smycka okna na vypocet neceka nikdy; tempo jen omezuje, jak casto se kresli.
@@ -102,9 +108,10 @@ public:
     // Precte text ze systemove schranky (pri behu bez okna z pametove schranky hostitele).
     // Vlakno: GUI. Chybu nehlasi (prazdna schranka = prazdny retezec).
     virtual std::string clipboardText() const { return {}; }
-    // Vlozi citlivy text do schranky (na macOS/Windows s priznakem proti archivaci ve spravcich
-    // schranky) a naplanuje v AppHost casovac, ktery po `clear_after_ms` milisekundach v ramci
-    // frame() schranku automaticky vymaze, pokud v ni stale lezi tentyz text.
+    // Vlozi citlivy text do schranky (na macOS/Windows atomicky s priznaky proti archivaci ve
+    // spravcich schranky a cloudove synchronizaci) a naplanuje v AppHost casovac, ktery po
+    // `clear_after_ms` milisekundach v ramci frame() - nebo ihned pri close() / ukonceni okna -
+    // schranku automaticky vymaze, pokud v ni stale lezi tentyz text (kontrolovano pres otisk).
     // Vlakno: GUI. Chybu nehlasi.
     virtual void setSensitiveClipboardText(const std::string& text, uint32_t clear_after_ms = 30000) {
         setClipboardText(text);
@@ -160,12 +167,13 @@ using AppFactory = std::function<std::unique_ptr<view::IApp>(AppServices& servic
 // Spusti aplikaci v okne a vrati se az po jejim konci: log do souboru, okno, motiv a pisma, smycka
 // snimku, ulozeni polohy okna, cisty konec. Navratova hodnota je kod procesu (0 = v poradku).
 //
-// Parametry prikazove radky, ktere knihovna zpracuje sama (pro testy a nahledy bez obsluhy):
-//   --frames N          vykresli N snimku a skonci
-//   --screenshot PATH   po poslednim snimku (--frames, jinak po 30.) ulozi PNG a skonci
-//   --hidden            okno neni videt
-// Promenne prostredi: ITHACA_SCREENSHOT, ITHACA_SCREENSHOT_FRAME, ITHACA_QUIT_FRAME (totez bez
-// zasahu do parametru). V techto rezimech se poloha okna neuklada.
+// Testovaci parametry prikazove radky (--frames N, --screenshot PATH, --hidden) a promenne prostredi
+// (ITHACA_SCREENSHOT, ITHACA_SCREENSHOT_FRAME, ITHACA_QUIT_FRAME) jsou zpracovany VYHRADNE tehdy,
+// kdyz volajici v C++ explicitne nastavi `spec.allow_test_capture_hooks = true` a knihovna nebyla
+// prelozena s `ITHACA_DISABLE_TEST_CAPTURE` (`ITHACA_GUI_ENABLE_TEST_CAPTURE=OFF`). Ve vychozim
+// produkcnim rezimu (`allow_test_capture_hooks == false`) `runApp` parametry `--frames`,
+// `--screenshot` a `--hidden` odmitne nenulovym navratovym kodem a promenne `ITHACA_SCREENSHOT*`
+// zcela ignoruje.
 //
 // Vlakno: hlavni (stane se vlaknem GUI). Chyba: nenulovy kod a duvod v logu a na stderr.
 int runApp(const AppSpec& spec, const AppFactory& make, int argc, char** argv);

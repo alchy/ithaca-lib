@@ -213,6 +213,6 @@ flowchart LR
 | `tests/io/test_layered_config.cpp` | Test vrstvene konfigurace: poradi vrstev (vychozi, uzivatel, prostredi, prikazova radka), zapis uzivatelske vrstvy, cteni cisel. | io | – | `setEnv()` |
 | `tests/io/test_msgpack_reader.cpp` | Test vlastni ctecky MessagePacku: stejny vysledek jako dekoder nlohmann/json pro vsechny tvary hodnot, kazde zkraceni a poskozeny vstup. | io | – | `readDirect()`, `io::readMsgpack()`, `checkSameAsReference()`, `sampleDocument()` |
 | `tests/io/test_prefs.cpp` | Test predvoleb aplikace: soubor <app>.prefs.json ve spolecne slozce, vychozi hodnoty, seznam nedavnych polozek, dve aplikace vedle sebe. | io, util | – | `dirsFor()`, `dir()`, `recent()`, `read_back()`, `none()` |
-| `tests/io/test_private_file.cpp` | Test souboru jen pro uzivatele (atomicky zapis, prava 0600 / ACL, kontrola prav) a vyhradniho zamku souboru. | io | – | `dir()` |
+| `tests/io/test_private_file.cpp` | Test souboru a slozek jen pro uzivatele (atomicky zapis, prava 0600/0700 / ACL, vynuceni a kontrola prav, symlinky) a vyhradniho zamku souboru. | io | – | `dir()` |
 | `tests/io/test_vfs.cpp` | Test portu Vfs: nativni adapter i MemVfs proti stejnemu kontraktu, atomicky zapis, pomocne funkce. | io | – | `checkVfsContract()`, `dir()` |
 | `tests/io/test_work_dir.cpp` | Test pracovni slozky nastroje: cesta, zalozeni se znackou, vycisteni jen oznacene slozky (na disku i v pameti). | io | – | `dir()` |

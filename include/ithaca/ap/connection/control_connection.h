@@ -7,7 +7,7 @@
 //
 //   auto connection = ControlConnection::open(config);        // hned se vrati; spojuje vlakno
 //   for (auto& event : connection.value()->waitEvents(1000))  // udalosti linky i automatu
-//   connection.value()->startRegistration("tomas@firma.cz");  // operace automatu, z libovolneho vlakna
+//   connection.value()->startRegistration("tomas@example.test"); // operace automatu, z libovolneho vlakna
 //   connection.value()->close();                              // `bye`, zavreni linky, konec vlakna
 //
 // Kazde spojeni zacina novym handshakem obalu relay (novy ControlClient); ucet, ktery zarizeni
@@ -39,6 +39,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -77,10 +78,12 @@ public:
         std::optional<crypto::X25519PublicKey>  secondary_service_key;
         transport::LinkOpener                   secondary_opener;
         transport::RelayFailoverPolicy          failover;
-        // Cold-start failover: start rovnou na sekundarnim relayi (primar pri startu nedostupny).
+        // Cold-start failover: start rovnou na sekundarnim relayi (primar pri startu nedostupny nebo MITM).
         bool                                    initial_secondary = false;
+        bool                                    primary_pin_mismatch = false;
         bool                                    has_primary_service_key = true;
         std::function<Result<crypto::X25519PublicKey>()> resolve_primary_service_key;
+        std::function<Result<crypto::X25519PublicKey>()> resolve_secondary_service_key;
     };
 
     enum class LinkPhase : uint8_t { Connecting, Open, Waiting, Stopped };
@@ -97,6 +100,8 @@ public:
         std::vector<uint8_t>         signed_device_list;
         transport::RelayRole         active_relay = transport::RelayRole::Primary;
         bool                         pin_mismatch = false;
+        bool                         primary_pin_mismatch = false;
+        bool                         secondary_pin_mismatch = false;
     };
 
     // Overi konfiguraci a spusti vlakno spojeni; na spojeni neceka.
@@ -180,7 +185,9 @@ private:
     bool     wantsReconnect() override;
     void     retryScheduled(int attempt, int base_delay_ms, int delay_ms) override;
     void     runnerStopped() override;
+    bool     acceptsInput() override;
     void     relayRoleChanged(transport::RelayRole role) override;
+    bool     isPrimaryUntrusted() override;
 
     Status call(const std::function<Status(control::ControlClient&, uint64_t)>& operation);
     template <typename Event>
@@ -199,6 +206,8 @@ private:
     bool                                    established_ = false;
     bool                                    wants_reconnect_ = true;
     bool                                    pin_mismatch_ = false;
+    bool                                    primary_pin_mismatch_ = false;
+    bool                                    secondary_pin_mismatch_ = false;
     bool                                    thread_announced_ = false;
     int                                     attempt_ = 0;
     control::CloseReason                    last_close_reason_ = control::CloseReason::None;
@@ -207,7 +216,7 @@ private:
     std::atomic<bool>                       closed_{false};
     mutable std::mutex                      mutex_;         // events_, state_, contact_peers_
     std::condition_variable                 changed_;
-    std::vector<ControlConnectionEvent>     events_;
+    std::deque<ControlConnectionEvent>      events_;
     std::vector<control::ContactPeer>       contact_peers_;
     State                                   state_;
     std::unique_ptr<transport::LinkRunner>  runner_;        // posledni clen: zanika prvni

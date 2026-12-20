@@ -261,6 +261,11 @@ TEST_CASE("p256NormalizeLowS: High-S se prevede na n - s, Low-S zustane, 0 a >= 
     REQUIRE(idempotent.ok());
     CHECK(idempotent.value() == normalized.value());
 
+    // Prisne overeni Low-S (I-04): matematicky platne High-S dvojce (r, n - s) musi p256Verify odmitnout!
+    const Status high_s_status = crypto::p256Verify(public_key, bytesOf("sample"), high_s);
+    REQUIRE_FALSE(high_s_status.ok());
+    CHECK(high_s_status.code == ErrorCode::VerificationFailed);
+
     // Neplatne skalary r/s: 0 a >= n -> VerificationFailed.
     crypto::P256Signature zero_r = normalized.value();
     std::fill(zero_r.begin(), zero_r.begin() + 32, 0x00);
@@ -341,4 +346,46 @@ TEST_CASE("p256DerToRaw64LowS: prisny ASN.1 DER parser vcetne Low-S normalizace 
     const std::vector<uint8_t> zero_int = {0x30, 0x06, 0x02, 0x01, 0x00, 0x02, 0x01, 0x01};
     CHECK(crypto::p256DerToRaw64LowS(zero_int).error().code == ErrorCode::VerificationFailed);
     CHECK(crypto::p256DerToRaw64LowS({}).error().code == ErrorCode::Format);
+}
+
+TEST_CASE("p256Verify: prisne vynuceni Low-S (1 <= s <= n/2) odmitne kazde tvarne High-S dvojce (r, n - s)") {
+    const std::vector<uint8_t> order = fromHex(kOrder);
+    const std::vector<uint8_t> half_order_plus_one =
+        fromHex("7fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a9");
+
+    const auto pair = crypto::p256GenerateKeyPair();
+    REQUIRE(pair.ok());
+    const std::vector<uint8_t> message = bytesOf("strict low-s verification test message");
+
+    const auto low_s_sig = crypto::p256Sign(pair.value().private_key.view(), message);
+    REQUIRE(low_s_sig.ok());
+    CHECK(crypto::p256Verify(pair.value().public_key, message, low_s_sig.value()).ok());
+
+    // Vypocitej tvarne High-S dvojce: high_s = (r, n - s) > n / 2.
+    crypto::P256Signature malleable_high_s = low_s_sig.value();
+    uint32_t borrow = 0;
+    for (size_t i = 32; i-- > 0;) {
+        const uint32_t diff =
+            static_cast<uint32_t>(order[i]) - static_cast<uint32_t>(low_s_sig.value()[32 + i]) - borrow;
+        malleable_high_s[32 + i] = static_cast<uint8_t>(diff & 0xFFu);
+        borrow = (diff >> 8) & 1u;
+    }
+    CHECK(borrow == 0);
+    CHECK(malleable_high_s != low_s_sig.value());
+
+    // High-S dvojce neprojde p256Verify, ale po p256NormalizeLowS da zpet puvodni kanonicky podpis.
+    const Status rejected = crypto::p256Verify(pair.value().public_key, message, malleable_high_s);
+    CHECK_FALSE(rejected.ok());
+    CHECK(rejected.code == ErrorCode::VerificationFailed);
+
+    const auto recovered = crypto::p256NormalizeLowS(malleable_high_s);
+    REQUIRE(recovered.ok());
+    CHECK(recovered.value() == low_s_sig.value());
+    CHECK(crypto::p256Verify(pair.value().public_key, message, recovered.value()).ok());
+
+    // Hranice s = n/2 + 1 se okamzite odmitne s VerificationFailed.
+    crypto::P256Signature boundary_high = low_s_sig.value();
+    std::copy(half_order_plus_one.begin(), half_order_plus_one.end(), boundary_high.begin() + 32);
+    CHECK(crypto::p256Verify(pair.value().public_key, message, boundary_high).code ==
+          ErrorCode::VerificationFailed);
 }

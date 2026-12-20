@@ -182,7 +182,7 @@ AP_API int32_t ap_event_encode(const char* event_name, const uint8_t* fields_jso
 // Radek relay (vcetne LF) ze zaznamu logu: cas v mikrosekundach, uroven ("INFO"), kanal a zprava udalosti.
 AP_API int32_t ap_relay_line(uint64_t timestamp_us, const char* level, const char* channel, const char* message,
                                    ap_buffer* out_line);
-// Zkraceny e-mail do logu ("tomas@firma.cz" -> "t***@firma.cz").
+// Zkraceny e-mail do logu ("tomas@example.test" -> "t***@example.test").
 AP_API int32_t ap_email_hint(const char* email, ap_buffer* out_text);
 // Katalog udalosti jako JSON pole [{"event","level","channel","fields":[{"name","type"}]}].
 AP_API int32_t ap_event_catalog(ap_buffer* out_json);
@@ -341,6 +341,11 @@ AP_API int32_t ap_server_state(const ap_server* server, ap_buffer* out_json);
 // VERIFICATION_FAILED (certifikat), BUSY (relay omezuje dotazy), FORMAT, INVALID_ARGUMENT.
 AP_API int32_t ap_relay_compat(const char* relay, const char* client_version, const uint8_t* transport_json,
                                      size_t transport_size, ap_buffer* out_json);
+// Overi DNS TXT zaznam `_ap.<host>` pres DoH (v=ap1; key=<64 hex>; fp=<64 hex>) a vrati JSON:
+// {"status":"found|not_found|skipped_local|unavailable|invalid_record","fqdn":"...",
+//  "service_key":"<64 hex nebo prazdne>","fingerprint":"<64 hex nebo prazdne>",
+//  "fingerprint_display":"...","dnssec_authenticated":bool,"source":"...","detail":"..."}.
+AP_API int32_t ap_dns_lookup_service_key(const char* host, ap_buffer* out_json);
 
 // Otevre ridici spojeni: spusti vlakno, ktere se pripojuje k wss://<relay>/ap/v1/control, vede
 // handshake a hello a po vypadku se pripojuje znovu (1, 2, 4 ... 30 s). Vraci se hned.
@@ -449,6 +454,8 @@ AP_API int32_t ap_connection_rename_device(ap_connection* connection, const uint
 // knihovny; voli aplikace), "client_role_applications":
 // [aplikace] (prichozi relace, ktere zarizeni s roli client prijme; vychozi zadne),
 // "primary_service_key_pin": hex (32 B, volitelny Zero-TOFU pin primarniho relay),
+// "require_service_key_pin": bool (vychozi true: Zero-TOFU z rucniho pinu, profilu nebo DNS TXT `_ap.<host>`),
+// "allow_unverified_tofu": bool (vychozi false: jen pro lokalni loopback testy bez pinu a bez DNS TXT),
 // "allow_phone_user_key": bool (politika realmu, vychozi false)}. K relay se nepripojuje.
 // Chyby: BUSY (profil ma otevreny jiny proces), NOT_FOUND, FORMAT (poskozeny profil - text rika, ktery
 // soubor), UNSUPPORTED (novejsi format), VERIFICATION_FAILED (ulozeny seznam neplati), IO.
@@ -474,9 +481,10 @@ AP_API void ap_device_free(ap_device* device);
 // "relay","realm","log.level","language","proxy","direct"},"proxy" (pouzita proxy "host:port", "" = napremo),"registration":unregistered|registered|lost,"user_id","safety_code",
 // "safety_code_display","device_list_version","device_count","service_pin":null|{"relay","service_key",
 // "fingerprint","fingerprint_display"},"started","link":connecting|open|waiting|stopped,"connected",
-// "attempt","close_reason","pending":none|registration_waiting_email|registration_waiting_code|
+// "gateway_state","invisible","attempt","close_reason","pending":none|registration_waiting_email|registration_waiting_code|
 // device_add_waiting_code|device_add_waiting_pairing|device_add_waiting_approval,"pairing_code",
-// "pairing_code_display"}. Klice safety_code* a pairing_code* jen kdyz hodnota je.
+// "pairing_code_display","pin_source":none|manual|dns_txt|dns_txt_dnssec|stored|tofu,
+// "onboarding_steps":[{"id","state","detail"}]}. Klice safety_code* a pairing_code* jen kdyz hodnota je.
 AP_API int32_t ap_device_status(const ap_device* device, ap_buffer* out_json);
 // Nastaveni: "name", "device_class" (computer|phone), "role" (client|server|both), "relay", "realm",
 // "log.level" (debug|info|warning|error|off), "language" (en|cs), "proxy" (auto | none | http://[uzivatel@]host:port), "direct" (auto | off). Krome log.level, language a proxy jen kdyz spojeni nebezi; jmeno zarizeni

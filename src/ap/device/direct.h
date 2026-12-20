@@ -108,6 +108,7 @@ public:
     // Zrusi a docka vsechna vlakna; dalsi answer() po resume().
     void stop();
     void resume();
+    void setAllowLoopback(bool allow) noexcept { allow_loopback_.store(allow, std::memory_order_relaxed); }
 
 private:
     using Key = std::pair<control::DeviceId, control::Id16>;
@@ -138,6 +139,7 @@ private:
     std::map<control::DeviceId, bool>                 dialing_;
     std::list<std::unique_ptr<Worker>>                workers_;
     std::atomic<bool>                                 stopping_{false};
+    std::atomic<bool>                                 allow_loopback_{false};
 };
 
 // Otvirak volajiciho: jednou vrati nalezenou linku.

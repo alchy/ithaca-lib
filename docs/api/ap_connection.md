@@ -12,6 +12,7 @@ relay, vede handshake a `hello`, drží se naživu a po výpadku se připojí zn
 | Co | K čemu |
 |---|---|
 | `fetchCompat` | první krok po zadání adresy relay: `GET /ap/v1/compat` – kompatibilita verzí a veřejný klíč služby |
+| `lookupDnsServiceKeyPin` | automatické Zero-TOFU ověření klíče služby z DNS TXT záznamu `_ap.<host>` (`v=ap1; key=<64hex>; fp=<64hex>`) přes šifrované DoH (Cloudflare → fallback Google) |
 | `ControlConnection` | řídicí spojení zařízení (`wss://<relay>/ap/v1/control`): automat `ControlClient` na vlastním vlákně, události frontou, opakování pokusů; i `revokeDevice` / `renameDevice` (nová verze seznamu a nové `hello`) |
 | `SessionConnection` | relace mezi dvěma zařízeními nad datovou nohou (`wss://<relay>/ap/v1/leg/<uzel>`): automat `DeviceSession` na vlastním vlákně, data a události frontou, zpětný tlak |
 
@@ -63,6 +64,7 @@ a ne „hned po volání“; test, který čeká na stav, má čekat na událost
 | Hlavička | Obsah |
 |---|---|
 | `connection/compat.h` | `fetchCompat`, `Compat` |
+| `connection/dns_pin.h` | `DnsTxtPinRecord`, `parseDnsTxtPinRecord`, `isPublicDnsHostname`, `DnsPinStatus`, `dnsPinStatusName`, `DnsPinLookup`, `DnsPinResolver`, `parseDohPinResponse`, `lookupDnsServiceKeyPin` |
 | `connection/control_connection.h` | `ControlConnection`, `ControlConnectionEvent`, `controlConnectionEventName` |
 | `connection/session_connection.h` | `SessionConnection`, `SessionConnectionEvent`, `sessionConnectionEventName`, `kLegPingIntervalMs` |
 | `connection/link_events.h` | události linky: `LinkConnecting`, `LinkOpened`, `LinkConnectFailed`, `LinkDisconnected`, `RetryScheduled`, `ConnectionStopped` |
@@ -105,8 +107,10 @@ for (;;) {
 - **Konfigurace:** `relay`, `client` (stejná jako `ControlClient::Config`; čas dodává
   spojení), `transport` (důvěra TLS, meze), `reconnect`, volitelně `opener` / `leg_opener`
   (jiné otevření linky – testy s trubkou v paměti, později proxy), `thread_hook` a volitelný
-  Active-Passive sekundární relay (`secondary_relay`, povinně vlastní nenulový `secondary_service_key`
-  odlišný od primárního klíče, volitelný `secondary_opener` a `failover`).
+  Active-Passive sekundární relay (`secondary_relay`, vlastní nenulový `secondary_service_key` nebo
+  lazy resolver `resolve_secondary_service_key` pro DNS TXT `_ap.<secondary_host>` vždy odlišný od
+  primárního klíče, volitelný `secondary_opener` a `failover`). Fronta událostí je omezená
+  (zpětný tlak přes `acceptsInput()` při `1 024` událostech, tvrdý strop `4 096`).
 - **Události** (`ControlConnectionEvent`) v pořadí vzniku: `LinkConnecting{attempt}` →
   `LinkOpened{attempt, description}` → události automatu (`HelloCompleted` …) →
   `LinkDisconnected{cause, code, reason, detail}` → `RetryScheduled{attempt, delay_ms}` → …;
@@ -120,7 +124,10 @@ for (;;) {
   výjimkou je `setContactPeers`, které uloží stav i pro další spojení).
 - **`state()`** – snímek: fáze linky (`Connecting`, `Open`, `Waiting`, `Stopped`), číslo pokusu,
   stav automatu, důvod posledního konce, zda je zařízení registrované, `device_id`, `user_id`,
-  verze a bajty seznamu zařízení, a aktivní uzel `active_relay` (`Primary` / `Secondary`).
+  verze a bajty seznamu zařízení, aktivní uzel `active_relay` (`Primary` / `Secondary`) a příznaky
+  neshody klíče (`pin_mismatch`, `primary_pin_mismatch`, `secondary_pin_mismatch`). Při neshodě
+  klíče primáru (`VerificationFailed`) označí spojení primární uzel za nedůvěryhodný a okamžitě
+  přepne na nezávisle ověřený sekundární relay (pokud je nakonfigurován).
 - **`openSession(událost)`** – z `ConnectAccepted` (volající) nebo `IncomingSessionReceived`
   (cíl) založí `SessionConnection`; `sessionConfig(událost)` vrátí jen její konfiguraci (pro
   úpravu mezí před otevřením). Uzel nohy od relay se ověřuje (`a-z0-9`, nejvýš 16 znaků) dřív,

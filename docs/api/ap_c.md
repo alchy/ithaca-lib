@@ -66,12 +66,12 @@ zanikne.
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí.
 
-## Funkce (172)
+## Funkce (170)
 
 | Skupina | Funkce |
 |---|---|
 | obecné | `ap_api_version`, `ap_buffer_free`, `ap_last_error`, `ap_last_error_json`, `ap_error_name` |
-| klíče zařízení (SW i HW callbacky) a P-256 | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_from_callbacks` (vtable `ap_device_keys_callbacks` včetně volitelného `delete_keys`; při selhání vytvoření se `destroy` nevolá), `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_delete_hardware`, `ap_device_keys_free`, `ap_p256_der_to_raw64` |
+| klíče zařízení (SW i HW callbacky) a P-256 | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_from_callbacks` (vtable `ap_device_keys_callbacks` včetně volitelného `delete_keys`; odmítá shodný podpisový a dohodový P-256 veřejný klíč, při selhání vytvoření se `destroy` nevolá a při `ap_device_free` / `ap_device_keys_free` je dokončení `destroy` deterministicky synchronizováno), `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_delete_hardware`, `ap_device_keys_free`, `ap_p256_der_to_raw64` |
 | klíč služby | `ap_service_key_generate`, `ap_service_public_key` |
 | otisky a seznam | `ap_fingerprint`, `ap_fingerprint_text`, `ap_pairing_code`, `ap_device_list_describe` |
 | log | `ap_event_encode`, `ap_relay_line`, `ap_email_hint`, `ap_event_catalog` |
@@ -82,7 +82,7 @@ zanikne.
 | s časem volání (1.3.0) | `ap_client_transport_closed_at`, `ap_client_close_at`, `ap_session_transport_closed_at`, `ap_session_close_at`, `ap_server_transport_closed_at`, `ap_server_notify_at`, `ap_server_offer_notification_at`, `ap_server_close_at` – jako funkce bez `_at`, ale s `now_ms`: záznamy logu nesou čas **tohoto** volání (bez něj čas posledního volání, které čas předalo) |
 | výstup relace po kusech (1.3.0) | `ap_session_take_output_limited(session, max_bytes, out)` – nejvýš `max_bytes` bajtů (zprávy nohy do 64 KiB) |
 | odvolání a přejmenování (1.3.0) | `ap_client_revoke_device`, `ap_client_rename_device`, `ap_connection_revoke_device`, `ap_connection_rename_device` |
-| nad sítí – compat | `ap_relay_compat` |
+| nad sítí – compat a DNS TXT pin | `ap_relay_compat`, `ap_dns_lookup_service_key` |
 | nad sítí – řídicí spojení | `ap_connection_open`, `ap_connection_free`, `ap_connection_close`, `ap_connection_wait_events`, `ap_connection_take_log`, `ap_connection_state`, `ap_connection_reconnect_now`, `ap_connection_start_registration`, `ap_connection_confirm_registration`, `ap_connection_cancel_registration`, `ap_connection_start_device_add`, `ap_connection_confirm_device_add`, `ap_connection_confirm_pairing_code`, `ap_connection_discard_device_add`, `ap_connection_approve_device_add`, `ap_connection_reject_device_add`, `ap_connection_connect`, `ap_connection_send_hello`, `ap_connection_accept_peer_device_list`, `ap_connection_open_session` |
 | nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait`, `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close` |
 
@@ -94,9 +94,9 @@ Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 ### Fasáda
 
 `ap_device_open(options_json)` (a `ap_device_open_with_keys(options_json, callbacks)`) bere
-`{"profile", "create", "log", "transport", "reconnect", "default_realm", "client_role_applications", "contact_applications", "primary_service_key_pin", "secondary_relay": {"relay", "service_key"}, "require_service_key_pin", "invisible", "allow_phone_user_key"}`
-(vše volitelné; `profile` = složka, jinak `ITHACA_CONFIG_DIR` / výchozí; `log` = log do
-`<profil>/ap.log`). `ap_device_status` vrací kromě údajů o profilu, účtu a lince také `"gateway_state"` (`"unconfigured"` · `"connecting"` · `"connected_primary"` · `"connected_secondary"` · `"offline_retrying"` · `"pin_mismatch_mitm"`) a `"invisible"`. Stav, zařízení, žádosti a události jsou JSON podle
+`{"profile", "create", "log", "transport", "reconnect", "default_realm", "client_role_applications", "contact_applications", "primary_service_key_pin", "secondary_relay": {"relay", "service_key"?}, "require_service_key_pin", "allow_unverified_tofu", "invisible", "allow_phone_user_key"}`
+(vše volitelné; `require_service_key_pin` je ve výchozím stavu `true` a `allow_unverified_tofu` `false`; u `secondary_relay` smí být `service_key` vynechán nebo nulový, což vynutí automatické ověření přes DNS TXT `_ap.<secondary_host>`; `profile` = složka, jinak `ITHACA_CONFIG_DIR` / výchozí; `log` = log do
+`<profil>/ap.log`). `ap_device_status` vrací kromě údajů o profilu, účtu a lince také `"gateway_state"` (`"unconfigured"` · `"connecting"` · `"connected_primary"` · `"connected_secondary"` · `"offline_retrying"` · `"pin_mismatch_mitm"`), `"primary_pin_mismatch"`, `"invisible"`, `"pin_source"` (`"none"` · `"manual"` · `"dns_txt"` · `"dns_txt_dnssec"` · `"stored"` · `"tofu"`) a 5krokové pole `"onboarding_steps"` (`[{"id", "state", "detail"}]` pro kroky `"endpoint"`, `"https_compat"`, `"dns_txt"`, `"pin_key"`, `"control_hello"`). `ap_dns_lookup_service_key(host, &out_json)` ověří DNS TXT záznam `_ap.<host>` (`v=ap1; key=<64 hex>; fp=<64 hex>`) přes šifrované DoH (pro lokální a rezervovaná jména vrátí okamžitě `"skipped_local"` bez síťového dotazu). Stav, zařízení, žádosti a události jsou JSON podle
 [`ap_device`](ap_device.md): události `{"event": "<jméno>", …pole}`; id a kódy jako hex,
 kódy k zobrazení mají navíc text ve skupinách pod klíčem `<jméno>_display` (`pairing_code_display`,
 `safety_code_display`, `fingerprint_display`). Kódy z telefonu jdou parametrem `const char*` a
@@ -165,7 +165,7 @@ ap_connection* connection = NULL;
 ap_connection_open(config_json, config_size, keys, &connection);  /* hned se vrati; spojuje vlakno knihovny */
 ap_buffer events = {0, 0};
 ap_connection_wait_events(connection, 1000, &events);             /* JSON pole; ceka nejdele 1 s */
-ap_connection_start_registration(connection, "tomas@firma.cz");   /* operace jako ap_client_*, bez casu */
+ap_connection_start_registration(connection, "tomas@example.test"); /* operace jako ap_client_*, bez casu */
 ap_connection_close(connection);                                  /* bye, zavreni linky, konec vlakna */
 ap_connection_free(connection);
 ```

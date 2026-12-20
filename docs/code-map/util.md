@@ -74,6 +74,7 @@ flowchart LR
     end
     subgraph n_sg_process["process"]
         n_src_process_process_common_cpp["process_common.cpp"]:::c79
+        n_src_process_process_win_cpp["process_win.cpp"]:::c79
     end
     subgraph n_sg_testkit["testkit"]
         n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c86
@@ -117,6 +118,7 @@ flowchart LR
     n_src_log_log_cpp --> n_include_ithaca_util_iso_time_h
     n_src_log_log_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_process_process_common_cpp --> n_include_ithaca_util_utf8_path_h
+    n_src_process_process_win_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_util_audio_thread_cpp --> n_include_ithaca_util_audio_thread_h
     n_src_util_audio_thread_cpp --> n_include_ithaca_util_denormals_h
     n_src_util_config_dir_cpp --> n_include_ithaca_util_config_dir_h

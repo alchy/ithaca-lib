@@ -53,8 +53,12 @@ Komponenta nic neví o TLS, WebSocketu ani o protokolu ap; TLS je v [`crypto`](c
 | `ConnectOptions` | `timeout_ms` (10 s pro všechny adresy dohromady), `no_delay` (Nagle vypnutý – malé rámce odcházejí hned), `keep_alive` |
 
 Spojený soket je vždy neblokující, s `TCP_NODELAY` a `SO_KEEPALIVE` (obojí jde volbou vypnout).
-Na Linuxu a macOS se neposílá `SIGPIPE` (`MSG_NOSIGNAL`, resp. `SO_NOSIGPIPE`) a popisovače se
-nedědí do potomků (`CLOEXEC`).
+Na Linuxu a macOS se neposílá `SIGPIPE` (`MSG_NOSIGNAL`, resp. `SO_NOSIGPIPE`) a popisovače všech
+soketů i trubek `Waker` jsou neděditelné do potomků na všech platformách (`SOCK_CLOEXEC` /
+`FD_CLOEXEC` / `O_CLOEXEC` na POSIXu; `WSA_FLAG_NO_HANDLE_INHERIT` a
+`SetHandleInformation(..., HANDLE_FLAG_INHERIT, 0)` na Windows). U UDP soketů (`UdpProbe`) jsou na
+Windows vypnuty `SIO_UDP_CONNRESET` i `SIO_UDP_NETRESET`, aby příchozí ICMP Port/Net Unreachable
+neshodil UDP soket, a prázdné 0bajtové UDP datagramy se zahazují bez vyhladovění platných paketů.
 
 ## Měření cesty
 

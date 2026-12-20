@@ -19,7 +19,10 @@
 
 #if !defined(_WIN32)
 #  include <cerrno>
+#  include <fcntl.h>
 #  include <signal.h>
+#  include <sys/stat.h>
+#  include <unistd.h>
 #endif
 
 using namespace ithaca;
@@ -421,4 +424,171 @@ TEST_CASE("process: surove bajty - binarni vystup beze zmeny, stderr zvlast, sur
     process::Process closed;
     CHECK(closed.write(input).code == ErrorCode::InvalidArgument);
     CHECK_FALSE(closed.pumpBytes(nullptr, 0));
+}
+
+namespace {
+
+struct ScopedEnvVar {
+    std::string name;
+    bool        had_old = false;
+    std::string old_value;
+
+    ScopedEnvVar(const char* key, const char* val) : name(key) {
+        if (const char* existing = std::getenv(key)) {
+            had_old = true;
+            old_value = existing;
+        }
+#if defined(_WIN32)
+        _putenv_s(key, val);
+#else
+        ::setenv(key, val, 1);
+#endif
+    }
+    ~ScopedEnvVar() {
+#if defined(_WIN32)
+        _putenv_s(name.c_str(), had_old ? old_value.c_str() : "");
+#else
+        if (had_old) ::setenv(name.c_str(), old_value.c_str(), 1);
+        else ::unsetenv(name.c_str());
+#endif
+    }
+};
+
+}  // namespace
+
+TEST_CASE("process: currentExecutablePath a resolveSiblingExecutable - zadny hijack pres PATH ani CWD (M-15)") {
+    const Result<std::filesystem::path> self = process::currentExecutablePath();
+    REQUIRE_MESSAGE(self.ok(), errorText(self.error()));
+    CHECK(self.value().is_absolute());
+    CHECK(std::filesystem::exists(self.value()));
+    CHECK(std::filesystem::is_regular_file(self.value()));
+
+    // Sousedni binarka (vlastni jmeno programu v teze slozce) se najde kanonicky.
+    const std::string own_filename = self.value().filename().string();
+    const Result<std::filesystem::path> resolved_self = process::resolveSiblingExecutable(own_filename);
+    REQUIRE_MESSAGE(resolved_self.ok(), errorText(resolved_self.error()));
+    CHECK(resolved_self.value() == self.value());
+
+#if defined(_WIN32)
+    // Na Windows se pripona .exe doplni automaticky, pokud chybi.
+    const std::string own_stem = self.value().stem().string();
+    const Result<std::filesystem::path> resolved_stem = process::resolveSiblingExecutable(own_stem);
+    REQUIRE_MESSAGE(resolved_stem.ok(), errorText(resolved_stem.error()));
+    CHECK(resolved_stem.value() == self.value());
+#endif
+
+    // Odmitnuti prazdneho jmena, tecek a oddelovacu cest.
+    CHECK(process::resolveSiblingExecutable("").error().code == ErrorCode::InvalidArgument);
+    CHECK(process::resolveSiblingExecutable(".").error().code == ErrorCode::InvalidArgument);
+    CHECK(process::resolveSiblingExecutable("..").error().code == ErrorCode::InvalidArgument);
+    CHECK(process::resolveSiblingExecutable("../evil").error().code == ErrorCode::InvalidArgument);
+    CHECK(process::resolveSiblingExecutable("sub/evil").error().code == ErrorCode::InvalidArgument);
+    CHECK(process::resolveSiblingExecutable("sub\\evil").error().code == ErrorCode::InvalidArgument);
+    CHECK(process::resolveSiblingExecutable("C:evil").error().code == ErrorCode::InvalidArgument);
+
+    // Podvrzeny program v PATH i v CWD se pres resolveSiblingExecutable NIKDY nenajde.
+    TempDir hijack_dir("process-hijack");
+    const std::string fake_name = "ithaca-fake-hijack-helper-m15";
+#if defined(_WIN32)
+    const std::filesystem::path fake_bin = hijack_dir.path / (fake_name + ".exe");
+#else
+    const std::filesystem::path fake_bin = hijack_dir.path / fake_name;
+#endif
+    {
+        std::ofstream out(fake_bin, std::ios::binary);
+        out << "#!/bin/sh\nexit 0\n";
+    }
+#if !defined(_WIN32)
+    REQUIRE(::chmod(fake_bin.c_str(), 0755) == 0);
+#endif
+    const char* cur_path = std::getenv("PATH");
+    const std::string poisoned_path = process::joinPathList({hijack_dir.str(), cur_path ? cur_path : ""});
+    ScopedEnvVar guard_path("PATH", poisoned_path.c_str());
+
+    const std::filesystem::path prev_cwd = std::filesystem::current_path();
+    std::filesystem::current_path(hijack_dir.path);
+    const Result<std::filesystem::path> hijacked = process::resolveSiblingExecutable(fake_name);
+    std::filesystem::current_path(prev_cwd);
+    REQUIRE_FALSE(hijacked.ok());
+    CHECK(hijacked.error().code == ErrorCode::NotFound);
+
+    // Stejne tak Process::start se search_path = false odmitne hole i relativni jmeno, i kdyz lezi v PATH a CWD.
+    process::Process proc;
+    process::ProcessSpec bare_spec;
+    bare_spec.search_path = false;
+    bare_spec.working_dir = hijack_dir.str();
+    bare_spec.args = {fake_name};
+    CHECK(proc.start(bare_spec).code == ErrorCode::InvalidArgument);
+
+    process::ProcessSpec rel_spec = bare_spec;
+    rel_spec.args = {"./" + fake_name};
+    CHECK(proc.start(rel_spec).code == ErrorCode::InvalidArgument);
+}
+
+TEST_CASE("process: search_path = false, clear_environment = true a izolace otevrenych FD (M-15, L-31)") {
+    REQUIRE_PYTHON();
+    const std::filesystem::path py_abs = std::filesystem::absolute(std::filesystem::path(ITHACA_TEST_PYTHON));
+    REQUIRE(py_abs.is_absolute());
+
+    ScopedEnvVar guard_shot("ITHACA_SCREENSHOT", "/tmp/should-not-leak.png");
+    ScopedEnvVar guard_custom("ITHACA_SECRET_PARENT_TOKEN", "top-secret-value");
+    ScopedEnvVar guard_ld("LD_LIBRARY_PATH", "/tmp/untrusted-ld");
+    ScopedEnvVar guard_dyld("DYLD_LIBRARY_PATH", "/tmp/untrusted-dyld");
+
+#if !defined(_WIN32)
+    TempDir fd_dir("process-fd");
+    const std::string secret_file = fd_dir.file("parent_only.txt");
+    const int leaked_fd = ::open(secret_file.c_str(), O_RDWR | O_CREAT, 0600);   // ZAMERNE bez O_CLOEXEC!
+    REQUIRE(leaked_fd > 2);
+#else
+    const int leaked_fd = 99;
+#endif
+
+    process::ProcessSpec spec;
+    spec.search_path = false;
+    spec.clear_environment = true;
+    spec.kill_grace_ms = 300;
+    spec.env.push_back({"EXPLICIT_CHILD_KEY", "allowed-42"});
+    spec.args = {
+        py_abs.string(),
+        "-c",
+        "import json, os\n"
+        "fd_open = False\n"
+        "try:\n"
+        "    os.fstat(" + std::to_string(leaked_fd) + ")\n"
+        "    fd_open = True\n"
+        "except OSError:\n"
+        "    fd_open = False\n"
+        "print(json.dumps({"
+        "'shot': os.environ.get('ITHACA_SCREENSHOT'),"
+        "'secret': os.environ.get('ITHACA_SECRET_PARENT_TOKEN'),"
+        "'ld': os.environ.get('LD_LIBRARY_PATH'),"
+        "'dyld': os.environ.get('DYLD_LIBRARY_PATH'),"
+        "'explicit': os.environ.get('EXPLICIT_CHILD_KEY'),"
+        "'has_path': bool(os.environ.get('PATH')),"
+        "'fd_open': fd_open"
+        "}), flush=True)\n",
+    };
+
+    process::Process proc;
+    const Status started = proc.start(spec);
+#if !defined(_WIN32)
+    ::close(leaked_fd);
+#endif
+    REQUIRE_MESSAGE(started.ok(), errorText(started));
+    CollectSink sink;
+    const Result<process::ProcessExit> exit = proc.wait(sink);
+    REQUIRE(exit.ok());
+    CHECK(exit.value().code == 0);
+    REQUIRE(sink.out.size() == 1);
+
+    const process::Json out = process::Json::parse(sink.out[0], nullptr, false);
+    REQUIRE_FALSE(out.is_discarded());
+    CHECK(out["shot"].is_null());
+    CHECK(out["secret"].is_null());
+    CHECK(out["ld"].is_null());
+    CHECK(out["dyld"].is_null());
+    CHECK(out["explicit"] == "allowed-42");
+    CHECK(out["has_path"] == true);
+    CHECK(out["fd_open"] == false);
 }

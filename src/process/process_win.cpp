@@ -1,6 +1,6 @@
 // @component process
-// @purpose   Podproces na Windows: CreateProcessW, anonymni roury, Job Object pro ukonceni celeho stromu.
-// @depends   log
+// @purpose   Podproces na Windows: CreateProcessW s explicitnim seznamem dedicnych handlu (PROC_THREAD_ATTRIBUTE_HANDLE_LIST), lpApplicationName bez PATH, ciste prostredi, anonymni roury, Job Object.
+// @depends   log, util
 // @thread    worker
 //
 // Overeno testy tests/process na Windows 11 (MSVC). Chovani odpovida process_posix.cpp.
@@ -11,18 +11,24 @@
 //     kill_grace_ms se nepouziva),
 //   - anonymni roury neumeji cekat s limitem: pump() se pta PeekNamedPipe a mezi dotazy spi 5 ms,
 //   - zapisovy konec stdin je neblokujici (PIPE_NOWAIT): kdyz proces necte a roura je plna,
-//     WriteFile nic nezapise a writeLine po 2 s vrati Timeout - stejne jako na POSIX.
+//     WriteFile nic nezapise a writeLine po 2 s vrati Timeout - stejne jako na POSIX,
+//   - potomek zdedi VYHRADNE konkretni handly stdin/stdout/stderr pres PROC_THREAD_ATTRIBUTE_HANDLE_LIST
+//     (nikdy otevrene sokety ani cizi soubory rodice).
 #include <ithaca/process/process.h>
 
 #include "process_shared.h"
 #include "process_win_shared.h"
 
 #include <ithaca/log/log.h>
+#include <ithaca/util/utf8_path.h>
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <filesystem>
 #include <mutex>
+#include <system_error>
+#include <vector>
 
 #include <windows.h>
 
@@ -44,6 +50,9 @@ constexpr int kWriteTimeoutMs = 2000;
 // takze zapis postupuje, kdykoli proces cte (neblokujici roura bere jen to, co se vejde).
 constexpr DWORD kStdinPipeBytes = 64 * 1024;
 constexpr DWORD kStdinChunkBytes = 4096;
+
+// Zamek pres zalozeni dedicnych koncu rour a volani CreateProcessW.
+std::mutex g_spawn_mutex;
 
 }  // namespace
 
@@ -142,6 +151,14 @@ Status Process::start(const ProcessSpec& spec) {
     if (spec.args.empty() || spec.args[0].empty()) return makeError(ErrorCode::InvalidArgument, "process args are empty");
     if (impl_->running.load()) return makeError(ErrorCode::InvalidArgument, "process is already running");
 
+    const std::filesystem::path exe_path = util::u8path(spec.args[0]);
+    if (!spec.search_path && !exe_path.is_absolute()) {
+        return makeError(ErrorCode::InvalidArgument,
+                         "process executable must be an absolute path when search_path is false: '" + spec.args[0] + "'");
+    }
+    std::error_code fs_ec;
+    const bool pin_application_name = !spec.search_path || (exe_path.is_absolute() && std::filesystem::is_regular_file(exe_path, fs_ec));
+
     impl_ = std::make_unique<Impl>();
     Impl& impl = *impl_;
     impl.spec = spec;
@@ -152,64 +169,133 @@ Status Process::start(const ProcessSpec& spec) {
         return makeError(ErrorCode::Io, "cannot open process log file '" + spec.log_file + "'");
     }
 
-    // Roury: konec pro dite je dedicny, konec pro rodice ne.
-    SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-    HANDLE out_write = nullptr, err_write = nullptr, in_read = nullptr;
-    bool ok = CreatePipe(&impl.out_read, &out_write, &inheritable, 0) != 0;
-    if (ok) SetHandleInformation(impl.out_read, HANDLE_FLAG_INHERIT, 0);
-    if (ok && !spec.merge_stderr) {
-        ok = CreatePipe(&impl.err_read, &err_write, &inheritable, 0) != 0;
-        if (ok) SetHandleInformation(impl.err_read, HANDLE_FLAG_INHERIT, 0);
-    }
-    if (ok && spec.open_stdin) {
-        ok = CreatePipe(&in_read, &impl.in_write, &inheritable, kStdinPipeBytes) != 0;
-        if (ok) SetHandleInformation(impl.in_write, HANDLE_FLAG_INHERIT, 0);
-        if (ok) {
-            // Neblokujici zapis (plati jen pro nas konec roury; dite cte dal blokujice).
-            DWORD mode = PIPE_READMODE_BYTE | PIPE_NOWAIT;
-            ok = SetNamedPipeHandleState(impl.in_write, &mode, nullptr, nullptr) != 0;
-        }
-    } else if (ok) {
-        in_read = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, OPEN_EXISTING, 0, nullptr);
-    }
-    if (ok) {
-        impl.job = CreateJobObjectW(nullptr, nullptr);
-        ok = impl.job != nullptr;
-    }
-    if (ok) {
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        ok = SetInformationJobObject(impl.job, JobObjectExtendedLimitInformation, &limits, sizeof limits) != 0;
-    }
-    if (!ok) {
-        const std::string reason = lastErrorText();
-        closeHandle(out_write); closeHandle(err_write); closeHandle(in_read);
-        impl.finish(nullptr);
-        return makeError(ErrorCode::Io, "cannot prepare pipes or job object: " + reason);
-    }
-
+    const std::wstring app_name = pin_application_name ? widen(spec.args[0]) : std::wstring();
     std::wstring command_line;
     for (const std::string& arg : spec.args) {
         if (!command_line.empty()) command_line.push_back(L' ');
         appendQuoted(command_line, widen(arg));
     }
-    std::wstring environment = buildEnvironmentBlock(impl.spec.env);
+    std::wstring environment = buildEnvironmentBlock(impl.spec.env, impl.spec.clear_environment);
     const std::wstring working_dir = widen(spec.working_dir);
 
-    STARTUPINFOW startup{};
-    startup.cb = sizeof startup;
-    startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = in_read;
-    startup.hStdOutput = out_write;
-    startup.hStdError = spec.merge_stderr ? out_write : err_write;
     PROCESS_INFORMATION info{};
-    // CREATE_SUSPENDED: proces se zaradi do Job Objectu drive, nez stihne spustit potomky.
-    const DWORD flags = CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW | CREATE_SUSPENDED;
-    const BOOL created = CreateProcessW(nullptr, command_line.data(), nullptr, nullptr, TRUE, flags, environment.data(),
-                                        working_dir.empty() ? nullptr : working_dir.c_str(), &startup, &info);
-    const std::string create_error = created ? std::string() : lastErrorText();
-    const DWORD create_code = created ? 0 : GetLastError();
-    closeHandle(out_write); closeHandle(err_write); closeHandle(in_read);
+    BOOL created = FALSE;
+    std::string create_error;
+    DWORD create_code = 0;
+    {
+        std::lock_guard<std::mutex> spawn_lock(g_spawn_mutex);
+
+        // Roury: konec pro dite je dedicny, konec pro rodice ne.
+        SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+        HANDLE out_write = nullptr, err_write = nullptr, in_read = nullptr;
+        bool ok = CreatePipe(&impl.out_read, &out_write, &inheritable, 0) != 0;
+        if (ok) SetHandleInformation(impl.out_read, HANDLE_FLAG_INHERIT, 0);
+        if (ok && !spec.merge_stderr) {
+            ok = CreatePipe(&impl.err_read, &err_write, &inheritable, 0) != 0;
+            if (ok) SetHandleInformation(impl.err_read, HANDLE_FLAG_INHERIT, 0);
+        }
+        if (ok && spec.open_stdin) {
+            ok = CreatePipe(&in_read, &impl.in_write, &inheritable, kStdinPipeBytes) != 0;
+            if (ok) SetHandleInformation(impl.in_write, HANDLE_FLAG_INHERIT, 0);
+            if (ok) {
+                // Neblokujici zapis (plati jen pro nas konec roury; dite cte dal blokujice).
+                DWORD mode = PIPE_READMODE_BYTE | PIPE_NOWAIT;
+                ok = SetNamedPipeHandleState(impl.in_write, &mode, nullptr, nullptr) != 0;
+            }
+        } else if (ok) {
+            in_read = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, OPEN_EXISTING, 0, nullptr);
+            ok = (in_read != INVALID_HANDLE_VALUE);
+            if (!ok) in_read = nullptr;
+        }
+        if (ok) {
+            impl.job = CreateJobObjectW(nullptr, nullptr);
+            ok = impl.job != nullptr;
+        }
+        if (ok) {
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            ok = SetInformationJobObject(impl.job, JobObjectExtendedLimitInformation, &limits, sizeof limits) != 0;
+        }
+        if (!ok) {
+            const std::string reason = lastErrorText();
+            closeHandle(out_write); closeHandle(err_write); closeHandle(in_read);
+            impl.finish(nullptr);
+            return makeError(ErrorCode::Io, "cannot prepare pipes or job object: " + reason);
+        }
+
+        // L-31: Sestavime deduplikovany seznam platnych dedicnych handlu pro dite (stdin, stdout,
+        // stderr). Dite zdedi VYHRADNE tyto handly a zadne otevrene sokety ani soubory rodice.
+        const HANDLE err_target = spec.merge_stderr ? out_write : err_write;
+        std::vector<HANDLE> inherit_handles;
+        auto add_inheritable = [&](HANDLE h) {
+            if (h == nullptr || h == INVALID_HANDLE_VALUE) return;
+            DWORD h_flags = 0;
+            if (!GetHandleInformation(h, &h_flags) || (h_flags & HANDLE_FLAG_INHERIT) == 0) return;
+            if (std::find(inherit_handles.begin(), inherit_handles.end(), h) == inherit_handles.end()) {
+                inherit_handles.push_back(h);
+            }
+        };
+        add_inheritable(in_read);
+        add_inheritable(out_write);
+        add_inheritable(err_target);
+
+        STARTUPINFOEXW startup_ex{};
+        startup_ex.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        startup_ex.StartupInfo.hStdInput = in_read;
+        startup_ex.StartupInfo.hStdOutput = out_write;
+        startup_ex.StartupInfo.hStdError = err_target;
+
+        std::vector<uint8_t> attr_memory;
+        bool attr_initialized = false;
+        BOOL inherit_flag = FALSE;
+        // CREATE_SUSPENDED: proces se zaradi do Job Objectu drive, nez stihne spustit potomky.
+        DWORD flags = CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW | CREATE_SUSPENDED;
+
+        if (!inherit_handles.empty()) {
+            SIZE_T attr_size = 0;
+            InitializeProcThreadAttributeList(nullptr, 1, 0, &attr_size);
+            attr_memory.resize(attr_size);
+            startup_ex.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attr_memory.data());
+            if (!InitializeProcThreadAttributeList(startup_ex.lpAttributeList, 1, 0, &attr_size)) {
+                const std::string reason = lastErrorText();
+                closeHandle(out_write); closeHandle(err_write); closeHandle(in_read);
+                impl.finish(nullptr);
+                return makeError(ErrorCode::Io, "InitializeProcThreadAttributeList failed: " + reason);
+            }
+            attr_initialized = true;
+            if (!UpdateProcThreadAttribute(startup_ex.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                           inherit_handles.data(), inherit_handles.size() * sizeof(HANDLE),
+                                           nullptr, nullptr)) {
+                const std::string reason = lastErrorText();
+                DeleteProcThreadAttributeList(startup_ex.lpAttributeList);
+                closeHandle(out_write); closeHandle(err_write); closeHandle(in_read);
+                impl.finish(nullptr);
+                return makeError(ErrorCode::Io, "UpdateProcThreadAttribute(HANDLE_LIST) failed: " + reason);
+            }
+            startup_ex.StartupInfo.cb = sizeof(STARTUPINFOEXW);
+            flags |= EXTENDED_STARTUPINFO_PRESENT;
+            inherit_flag = TRUE;
+        } else {
+            startup_ex.StartupInfo.cb = sizeof(STARTUPINFOW);
+            inherit_flag = FALSE;
+        }
+
+        created = CreateProcessW(pin_application_name ? app_name.c_str() : nullptr,
+                                 command_line.data(), nullptr, nullptr, inherit_flag, flags,
+                                 environment.data(), working_dir.empty() ? nullptr : working_dir.c_str(),
+                                 &startup_ex.StartupInfo, &info);
+        if (!created) {
+            create_code = GetLastError();
+            create_error = lastErrorText();
+        }
+        if (attr_initialized) {
+            DeleteProcThreadAttributeList(startup_ex.lpAttributeList);
+        }
+        closeHandle(out_write);
+        closeHandle(err_write);
+        closeHandle(in_read);
+    }
+
     if (!created) {
         impl.finish(nullptr);
         const bool missing = create_code == ERROR_FILE_NOT_FOUND || create_code == ERROR_PATH_NOT_FOUND ||

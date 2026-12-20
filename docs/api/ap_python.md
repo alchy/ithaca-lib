@@ -4,9 +4,9 @@ Složka `python/ithaca/ap/`. Balíček `ithaca.ap` zpřístupňuje celé kompilo
 ze sdílené knihovny `ap` ([`ap_c`](ap_c.md)) v čistém Pythonu:
 
 - **`ithaca.ap`** (`ap.Device`, `ap.Session`, `ap.HardwareKeys`, `ap.p256_der_to_raw64`,
-  `ap.last_error_info`) – **vysokoúrovňová fasáda pro aplikace**. Spravuje profil na disku,
-  šifrované řídicí spojení s bránou (relay), registraci, párování zařízení, pozvánky kontaktů
-  i koncově šifrované relace (včetně přímé cesty P2P).
+  `ap.dns_lookup_service_key`, `ap.last_error_info`) – **vysokoúrovňová fasáda pro aplikace**. Spravuje profil na disku,
+  šifrované řídicí spojení s bránou (relay) včetně automatického DNS TXT Zero-TOFU ověření `_ap.<host>`,
+  registraci, párování zařízení, pozvánky kontaktů i koncově šifrované relace (včetně přímé cesty P2P).
 - **`ithaca.ap.server`** – **bezstavové jádro protokolu pro stavbu vlastního relay serveru**
   (`ControlServer`, `create_relay_core`, `result`). Veškerou kryptografii, ověřování podpisů,
   stavový automat spojení a auditní log řeší C++ knihovna; Python server obsluhuje pouze sítě a své
@@ -85,11 +85,19 @@ Co vrací `dev.status()` a jaké datové typy čekat:
 
 ---
 
-## 3. Zero-TOFU připnutí klíče brány, `GatewayState` a Active-Passive failover
+## 3. Zero-TOFU připnutí klíče brány (DNS TXT `_ap.<host>` i ruční pin), `onboarding_steps`, `GatewayState` a Active-Passive failover
 
-Ve produkčním nasazení nechcete spoléhat na důvěru při prvním použití (TOFU), ale chcete mít veřejný
-X25519 klíč brány (32 B) připnutý předem, případně mít záložní (sekundární) bránu pro automatické
-přepnutí při výpadku.
+Ve produkčním nasazení nechcete spoléhat na důvěru při prvním použití (TOFU). Fasáda `ap.Device`
+má proto **Zero-TOFU zapnuté už ve výchozím nastavení** (`require_service_key_pin=True`,
+`allow_unverified_tofu=False`) a při `connect()` automaticky ověří veřejný X25519 klíč brány (32 B)
+z DNS TXT záznamu `_ap.<host>` (`v=ap1; key=<64hex>; fp=<64hex>`) přes šifrované DoH (Cloudflare s
+fallbackem na Google), proti dříve uloženému pinu v profilu, nebo proti ručně připnutému
+`primary_service_key_pin` (totéž platí pro `secondary_relay`, pokud má `service_key=None` nebo `b"\x00" * 32`).
+Bez pinu i bez DNS TXT spojení selže fail-closed s `VerificationFailedError` (pouze pro lokální loopback
+testy bez pinu a bez DNS lze nastavit `allow_unverified_tofu=True`). Samostatný dotaz lze provést funkcí
+`ap.dns_lookup_service_key("relay.example.org")`, zatímco `dev.status().onboarding_steps` živě vrací
+5 kroků připojení (`endpoint`, `https_compat`, `dns_txt`, `pin_key`, `control_hello`) pro klientské
+dialogy.
 
 ```python
 from ithaca import ap
@@ -125,9 +133,9 @@ with ap.Device(
 | `"unconfigured"` | Spojení nebylo spuštěno a v nastavení zatím není vyplněna adresa `relay`. |
 | `"connecting"` | Probíhá úvodní dotaz `compat` nebo navazování prvního řídicího spojení. |
 | `"connected_primary"` | Řídicí spojení i `hello` jsou aktivní na primární bráně. |
-| `"connected_secondary"` | Primární brána je nedostupná; zařízení běží přes ověřenou sekundární bránu (včetně cold-start failoveru při nedostupném primárním `compat`). |
+| `"connected_secondary"` | Primární brána je nedostupná nebo selhalo ověření jejího klíče (`status().primary_pin_mismatch == True`); zařízení běží přes nezávisle ověřenou sekundární bránu (vlastní pin nebo DNS TXT `_ap.<secondary_host>`). |
 | `"offline_retrying"` | Spojení vypadlo ze síťových důvodů; vlákno na pozadí zkouší obnovu s exponenciálním odstupem (1, 2, 4 … 30 s). |
-| `"pin_mismatch_mitm"` | **Trvalý (sticky) bezpečnostní stav:** klíč služby v `compat` nebo v Noise NK handshaku nesouhlasil s připnutým klíčem. Automatické opakování spojení se **okamžitě zastaví**, dokud aplikace explicitně nezasáhne (`set_primary_pin`, `set_secondary_relay`, `forget_service_key` nebo `disconnect`). |
+| `"pin_mismatch_mitm"` | **Trvalý (sticky) bezpečnostní stav:** klíč služby nesouhlasil s připnutým klíčem / DNS TXT a žádná nezávisle ověřená sekundární brána není k dispozici (nebo selhalo i její ověření). Automatické opakování spojení se **okamžitě zastaví**, dokud aplikace explicitně nezasáhne (`set_primary_pin`, `set_secondary_relay`, `forget_service_key` nebo `disconnect`). |
 
 Pravidla pro sekundární relay a invisible režim za běhu:
 
@@ -419,12 +427,13 @@ def on_ws_frame(frame_bytes: bytes, now_ms: int) -> bytes:
 
 | Třída / funkce | Hlavní metody a vlastnosti |
 |---|---|
-| `ap.Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None, contact_applications=None, default_realm=None, primary_service_key_pin=None, secondary_relay=None, require_service_key_pin=False, invisible=False, allow_phone_user_key=False, hardware_keys=None, callbacks=None)` | Context manager (`with`), `gateway_state`, `invisible`, `status()`, `set_setting(k, v)`, `set_primary_pin(key)`, `set_secondary_relay(relay, key)`, `set_invisible(bool)`, `set_contact_peers(peers)`, `delete_hardware_keys()`, `connect()`, `wait_connected(ms)`, `disconnect()`, `reconnect_now()`, `wait_events(ms)` (+ `_async`), `register_account(email)`, `complete_registration(totp)`, `cancel_registration()`, `request_device_add(email)`, `confirm_device_add(totp)`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add(id)`, `reject_device_add(id)`, `devices()`, `rename(id, name)`, `revoke(id)`, `reset_account()`, `forget_service_key()`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync(group_id, members, remove=False)`, `connect_to` (+ `_async`), `accept_incoming`, `reject_incoming`, `pending_incoming()`, `sessions()`, `free()` |
+| `ap.Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None, contact_applications=None, default_realm=None, primary_service_key_pin=None, secondary_relay=None, require_service_key_pin=True, allow_unverified_tofu=False, invisible=False, allow_phone_user_key=False, hardware_keys=None, callbacks=None)` | Context manager (`with`), `gateway_state`, `invisible`, `status()`, `set_setting(k, v)`, `set_primary_pin(key)`, `set_secondary_relay(relay, key=None)`, `set_invisible(bool)`, `set_contact_peers(peers)`, `delete_hardware_keys()`, `connect()`, `wait_connected(ms)`, `disconnect()`, `reconnect_now()`, `wait_events(ms)` (+ `_async`), `register_account(email)`, `complete_registration(totp)`, `cancel_registration()`, `request_device_add(email)`, `confirm_device_add(totp)`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add(id)`, `reject_device_add(id)`, `devices()`, `rename(id, name)`, `revoke(id)`, `reset_account()`, `forget_service_key()`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync(group_id, members, remove=False)`, `connect_to` (+ `_async`), `accept_incoming`, `reject_incoming`, `pending_incoming()`, `sessions()`, `free()` |
 | `ap.Session` | Context manager (`with`), `wait_open(ms)` (+ `_async`), `send(bytes)` (+ `_async`), `receive(ms)` → `(bytes, Record)` (+ `_async`), `state()`, `close()`, `free()` |
 | `ap.HardwareKeys` | `HardwareKeys(signing_public_key, agreement_public_key, sign, agree, key_store_name="python_hw", delete_keys=None)` |
 | `ap.p256_der_to_raw64(der)` | Přísný převod ECDSA P-256 podpisu z ASN.1 DER na 64 B Low-S `r \|\| s` |
+| `ap.dns_lookup_service_key(host)` | Šifrovaný DoH dotaz na DNS TXT `_ap.<host>` (`v=ap1`): `Record(status, fqdn, service_key, fingerprint, fingerprint_display, dnssec_authenticated, source, detail)` |
 | `ap.last_error_info()` | Strukturovaná diagnostika poslední chyby vlákna: `Record(code, error_name, category, detail)` |
-| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `describe_device_list`, `encode_event`, `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `Connection`, `SessionConnection` |
+| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `describe_device_list`, `encode_event`, `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `dns_lookup_service_key`, `Connection`, `SessionConnection` |
 
 ---
 
@@ -436,7 +445,7 @@ Při chybě vyhodí C API výjimku **`ap.ApError`** (nebo specifickou podtřídu
 
 | Kód | `error_name` | `category` | Výjimka v Pythonu | Kdy typicky nastává |
 |---|---|---|---|---|
-| `1` | `InvalidArgument` | `usage` | `ap.InvalidArgumentError` | Špatný parametr, volání ve špatném stavu (např. změna `relay` za běhu spojení, chybějící pin při `require_service_key_pin=True`, shodná adresa primárního a sekundárního relay). |
+| `1` | `InvalidArgument` | `usage` | `ap.InvalidArgumentError` | Špatný parametr, volání ve špatném stavu (např. změna `relay` za běhu spojení, chybějící adresa `relay`, shodná adresa primárního a sekundárního relay). |
 | `2` | `NotFound` | `not_found` | `ap.ApError` | Neexistující profil při `create=False`, neznámé zařízení, cílové zařízení je offline, DNS jméno relay nenalezeno. |
 | `3` | `Io` | `io` | `ap.ApError` | Řídicí spojení nebo datová noha právě není otevřená, selhání sítě / disku. |
 | `4` | `Format` | `format` | `ap.FormatError` | Poškozený soubor profilu, neplatné CBOR nebo nekanonický DER podpis v `p256_der_to_raw64`. |
@@ -445,7 +454,7 @@ Při chybě vyhodí C API výjimku **`ap.ApError`** (nebo specifickou podtřídu
 | `8` | `Timeout` | `transient` | `ap.ApError` | Vypršela časová mez `wait_connected`, `connect_to` nebo `session.wait_open`. |
 | `9` | `Device` | `hardware` | `ap.ApError` | Callback v `ap.HardwareKeys` vyhodil výjimku nebo vrátil chybu čipu. |
 | `10` | `Internal` | `internal` | `ap.InternalError` | Vnitřní chyba kryptografického poskytovatele nebo paměti. |
-| `11` | `VerificationFailed` | `security` | `ap.VerificationFailedError` | **Bezpečnostní selhání:** neshoda připnutého `service_key` brány (`pin_mismatch_mitm`), neplatný TLS certifikát nebo neplatný podpis protějšku. |
+| `11` | `VerificationFailed` | `security` | `ap.VerificationFailedError` | **Bezpečnostní selhání:** neshoda připnutého `service_key` brány nebo DNS TXT `_ap.<host>` (`pin_mismatch_mitm`), chybějící pin i DNS TXT při `require_service_key_pin=True`, neplatný TLS certifikát nebo neplatný podpis protějšku. |
 
 ---
 

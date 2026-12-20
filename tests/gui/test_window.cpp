@@ -424,7 +424,7 @@ TEST_CASE("okno: poloha a velikost se ulozi do slozky konfigurace a pri dalsim s
     }
 }
 
-TEST_CASE("okno: nativni ochrana proti snimani obrazovky jde zapnout i vypnout") {
+TEST_CASE("okno: nativni ochrana proti snimani obrazovky jde zapnout i vypnout a blokuje captureFrame") {
     gui_test::TempDir dir;
     gui_test::ProbeLog log;
     std::unique_ptr<gui::AppHost> host = openProbe(dir, log);
@@ -435,13 +435,74 @@ TEST_CASE("okno: nativni ochrana proti snimani obrazovky jde zapnout i vypnout")
     CHECK(host->services().setScreenCaptureProtected(true));
     CHECK(host->services().isScreenCaptureProtected());
     host->frame();
+    // Pri aktivni ochrane okna proti snimani musi i offscreen captureFrame() odmitnout cteni.
+    CHECK(host->captureFrame().error().code == ErrorCode::Unsupported);
     CHECK(host->services().setScreenCaptureProtected(false));
     CHECK_FALSE(host->services().isScreenCaptureProtected());
+    CHECK(host->captureFrame().ok());
 #else
     CHECK_FALSE(host->services().setScreenCaptureProtected(true));
     CHECK_FALSE(host->services().isScreenCaptureProtected());
 #endif
     host->close();
+}
+
+TEST_CASE("okno: H-11 runApp s realnym oknem ignoruje ITHACA_SCREENSHOT bez allow_test_capture_hooks") {
+    gui_test::TempDir dir;
+    const std::filesystem::path forbidden_png = dir.path / "window_forbidden.png";
+    const std::filesystem::path allowed_png = dir.path / "window_allowed.png";
+
+    class TwoFrameApp final : public view::IApp {
+    public:
+        explicit TwoFrameApp(gui::AppServices& s) : services_(s) {}
+        void draw(view::Ui&) override {
+            if (++frames_ >= 2) services_.requestQuit();
+        }
+    private:
+        gui::AppServices& services_;
+        int               frames_ = 0;
+    };
+
+#if defined(_WIN32)
+    _putenv_s("ITHACA_SCREENSHOT", forbidden_png.string().c_str());
+    _putenv_s("ITHACA_SCREENSHOT_FRAME", "1");
+#else
+    ::setenv("ITHACA_SCREENSHOT", forbidden_png.string().c_str(), 1);
+    ::setenv("ITHACA_SCREENSHOT_FRAME", "1", 1);
+#endif
+    gui::AppSpec prod_spec = gui_test::testSpec(dir, false);
+    CHECK_FALSE(prod_spec.allow_test_capture_hooks);
+    std::string arg0 = "ithaca-window-h11";
+    char* prod_argv[] = {arg0.data(), nullptr};
+    const int rc_prod = gui::runApp(
+        prod_spec,
+        [](gui::AppServices& s) { return std::make_unique<TwoFrameApp>(s); },
+        1, prod_argv);
+#if defined(_WIN32)
+    _putenv_s("ITHACA_SCREENSHOT", "");
+    _putenv_s("ITHACA_SCREENSHOT_FRAME", "");
+#else
+    ::unsetenv("ITHACA_SCREENSHOT");
+    ::unsetenv("ITHACA_SCREENSHOT_FRAME");
+#endif
+    CHECK(rc_prod == 0);
+    CHECK_FALSE(std::filesystem::exists(forbidden_png));
+
+    // Kdyz test explicitne povoli allow_test_capture_hooks = true, --screenshot funguje.
+    gui::AppSpec test_spec = gui_test::testSpec(dir, false);
+    test_spec.allow_test_capture_hooks = true;
+    std::string flag_frames = "--frames";
+    std::string val_frames = "2";
+    std::string flag_shot = "--screenshot";
+    std::string val_shot = allowed_png.string();
+    char* test_argv[] = {arg0.data(), flag_frames.data(), val_frames.data(), flag_shot.data(), val_shot.data(), nullptr};
+    gui_test::FakeSampleHooks hooks;
+    const int rc_test = gui::runApp(
+        test_spec,
+        [&hooks](gui::AppServices&) { return std::make_unique<gui_test::SamplePageApp>(hooks); },
+        5, test_argv);
+    CHECK(rc_test == 0);
+    CHECK(std::filesystem::exists(allowed_png));
 }
 
 int main(int argc, char** argv) {

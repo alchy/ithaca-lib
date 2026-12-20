@@ -37,6 +37,7 @@ endforeach()
 
 add_library(ithaca_gui STATIC
     app_host.cpp
+    camera.cpp
     fonts.cpp
     images.cpp
     imgui_canvas.cpp
@@ -53,6 +54,22 @@ target_include_directories(ithaca_gui PRIVATE "${_font_out}")
 target_link_libraries(ithaca_gui
     PUBLIC ithaca::view ithaca::hooks ithaca::core ithaca::io ithaca::render_api ithaca::render
     PRIVATE ithaca::3p_imgui SDL3::SDL3-static)
+
+# H-11: Testovaci zachytavaci hooky v gui::runApp (--screenshot, --frames, --hidden,
+# ITHACA_SCREENSHOT*) jsou ve vychozim stavu kompilovany jen pri stavbe testu knihovny
+# (ITHACA_LIB_BUILD_TESTS=ON). V produkcnich Release stavbach aplikaci jsou kompilacne vyrazeny
+# pres ITHACA_DISABLE_TEST_CAPTURE=1; i kdyz jsou kompilovany, AppSpec::allow_test_capture_hooks je
+# ve vychozim stavu false (default-deny).
+set(_ithaca_gui_default_test_capture OFF)
+if(ITHACA_LIB_BUILD_TESTS)
+    set(_ithaca_gui_default_test_capture ON)
+endif()
+option(ITHACA_GUI_ENABLE_TEST_CAPTURE
+    "Kompilovat podporu testovacich zachytavacich hooku v ithaca::gui (vyzaduje take AppSpec::allow_test_capture_hooks = true)"
+    ${_ithaca_gui_default_test_capture})
+if(NOT ITHACA_GUI_ENABLE_TEST_CAPTURE)
+    target_compile_definitions(ithaca_gui PRIVATE ITHACA_DISABLE_TEST_CAPTURE=1)
+endif()
 
 # --- gui_c: ploche C11 ABI a sdilena knihovna libithaca_gui -----------------------------------
 # Jediny sdileny cil graficke vrstvy (ithaca_gui.dll / libithaca_gui.so / libithaca_gui.dylib);

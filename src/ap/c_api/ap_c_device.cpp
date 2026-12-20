@@ -200,10 +200,20 @@ Json statusJson(const device::DeviceStatus& status) {
                   {"link", c_api::linkPhaseName(status.link)},
                   {"connected", status.connected},
                   {"gateway_state", device::gatewayStateName(status.gateway_state)},
+                  {"active_relay", transport::relayRoleName(status.active_relay)},
+                  {"primary_pin_mismatch", status.primary_pin_mismatch},
                   {"invisible", status.invisible},
                   {"attempt", status.attempt},
                   {"close_reason", c_api::closeReasonText(status.close_reason)},
-                  {"pending", device::pendingOperationName(status.pending)}};
+                  {"pending", device::pendingOperationName(status.pending)},
+                  {"pin_source", status.pin_source}};
+    Json steps = Json::array();
+    for (const device::OnboardingStep& step : status.onboarding_steps) {
+        steps.push_back({{"id", step.id},
+                         {"state", device::onboardingStepStateName(step.state)},
+                         {"detail", step.detail}});
+    }
+    value["onboarding_steps"] = std::move(steps);
     if (status.safety_code.has_value()) putCode(value, "safety_code", *status.safety_code);
     if (status.pairing_code.has_value()) putCode(value, "pairing_code", *status.pairing_code);
     if (status.service_pin.has_value()) {
@@ -263,7 +273,8 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
             options.default_realm = reader.textOr("default_realm", "");
             options.log_to_profile = reader.booleanOr("log", true);
             options.allow_phone_user_key = reader.booleanOr("allow_phone_user_key", false);
-            options.require_service_key_pin = reader.booleanOr("require_service_key_pin", false);
+            options.require_service_key_pin = reader.booleanOr("require_service_key_pin", true);
+            options.allow_unverified_tofu = reader.booleanOr("allow_unverified_tofu", false);
             options.invisible = reader.booleanOr("invisible", false);
             crypto::X25519PublicKey primary_pin{};
             if (reader.optionalFixed("primary_service_key_pin", primary_pin)) {
@@ -273,7 +284,16 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
                 ObjectReader sec_reader(*secondary, "secondary_relay");
                 transport::RelayEndpoint endpoint;
                 endpoint.host = sec_reader.text("relay");
-                endpoint.service_key = sec_reader.fixed<32>("service_key");
+                const std::vector<uint8_t> sec_key_bytes = sec_reader.bytesOr("service_key");
+                if (!sec_key_bytes.empty()) {
+                    if (sec_key_bytes.size() != 32) {
+                        sec_reader.fail("service_key has a wrong length");
+                    } else {
+                        crypto::X25519PublicKey sec_key{};
+                        std::memcpy(sec_key.data(), sec_key_bytes.data(), 32);
+                        endpoint.service_key = sec_key;
+                    }
+                }
                 const Status sec_status = sec_reader.finish();
                 if (!sec_status.ok()) return sec_status;
                 options.secondary_relay = std::move(endpoint);
@@ -304,9 +324,11 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
             if (!status.ok()) return status;
         }
         std::function<void()> arm_external_keys;
+        std::function<void()> shutdown_external_keys;
         if (callbacks != nullptr) {
             std::string store_name;
-            auto external_keys = c_api::makeCallbackDeviceKeys(callbacks, store_name, arm_external_keys);
+            auto external_keys =
+                c_api::makeCallbackDeviceKeys(callbacks, store_name, arm_external_keys, shutdown_external_keys);
             if (!external_keys.ok()) return external_keys.error();
             options.device_keys = external_keys.take();
             options.external_key_store_name = std::move(store_name);
@@ -315,6 +337,7 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
         if (!opened.ok()) return opened.error();
         auto handle = std::make_unique<ap_device>();
         handle->device = opened.take();
+        handle->shutdown_external_keys = std::move(shutdown_external_keys);
         if (arm_external_keys) arm_external_keys();
         *out_device = handle.release();
         return okStatus();
@@ -344,11 +367,15 @@ int32_t ap_device_set_secondary_relay(ap_device* device, const char* relay, cons
             }
             return target.setSecondaryRelay(std::nullopt);
         }
-        const auto key = fixedArray<32>(service_key, size, "service_key");
-        if (!key.ok()) return key.error();
         transport::RelayEndpoint endpoint;
         endpoint.host = relay;
-        endpoint.service_key = key.value();
+        if (service_key == nullptr && size == 0) {
+            endpoint.service_key = std::nullopt;
+        } else {
+            const auto key = fixedArray<32>(service_key, size, "service_key");
+            if (!key.ok()) return key.error();
+            endpoint.service_key = key.value();
+        }
         return target.setSecondaryRelay(std::move(endpoint));
     });
 }
@@ -376,6 +403,7 @@ int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json
             crypto::P256PublicKey ka_key{};
             if (reader.optionalFixed("key_agreement_key", ka_key)) peer.key_agreement_public_key = ka_key;
             peer.user_fp = reader.fixed<32>("user_fp");
+            peer.user_id = reader.textOr("user_id", "");
             const Status status = reader.finish();
             if (!status.ok()) return status;
             peers.push_back(std::move(peer));
@@ -399,6 +427,10 @@ void ap_device_free(ap_device* device) {
             if (close) close();
         }
         device->link->closers.clear();
+    }
+    device->device.reset();
+    if (device->shutdown_external_keys) {
+        device->shutdown_external_keys();
     }
     delete device;
 }

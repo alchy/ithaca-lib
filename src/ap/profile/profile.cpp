@@ -40,7 +40,7 @@ constexpr const char* kSoftwareKeyRef = "software:ap.device_keys";
 constexpr const char* kEnvPrefix = "AP";
 
 // Soubor klicu: "APDEVKEY" || verze (1 B) || podpisovy a dohodovy soukromy klic (64 B) || CRC-32 (4 B, LE).
-constexpr std::array<uint8_t, 8> kKeysMagic = {'A', 'P', 'S', 'S', 'H', 'K', 'E', 'Y'};
+constexpr std::array<uint8_t, 8> kKeysMagic = {'A', 'P', 'D', 'E', 'V', 'K', 'E', 'Y'};
 constexpr uint8_t kKeysVersion = 1;
 constexpr size_t  kKeysFileSize = kKeysMagic.size() + 1 + crypto::kSoftwareDeviceKeysSerializedSize + 4;
 constexpr size_t  kWrappedUserKeySize = 113;

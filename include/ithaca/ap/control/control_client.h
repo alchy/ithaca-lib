@@ -242,6 +242,7 @@ struct ContactPeer {
     crypto::P256PublicKey                signing_public_key{};
     std::array<uint8_t, 32>              user_fp{};
     std::optional<crypto::P256PublicKey> key_agreement_public_key;
+    std::string                          user_id;
 };
 
 class ControlClient {

@@ -16,6 +16,7 @@
 #  include <icmpapi.h>
 #else
 #  include <arpa/inet.h>
+#  include <fcntl.h>
 #  include <netdb.h>
 #  include <netinet/in.h>
 #  include <sys/socket.h>
@@ -58,6 +59,19 @@ bool startNetwork() {
 }
 #else
 bool startNetwork() { return true; }
+int openProbeSocket(int family, int type, int protocol) noexcept {
+#  if defined(SOCK_CLOEXEC)
+    int fd = ::socket(family, type | SOCK_CLOEXEC, protocol);
+    if (fd < 0) fd = ::socket(family, type, protocol);
+#  else
+    const int fd = ::socket(family, type, protocol);
+#  endif
+    if (fd >= 0) {
+        const int flags = ::fcntl(fd, F_GETFD, 0);
+        if (flags >= 0) (void)::fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+    }
+    return fd;
+}
 #endif
 
 std::vector<uint8_t> bytesOf(const sockaddr* address) {
@@ -107,7 +121,7 @@ public:
     bool ok() const { return handle_ != INVALID_HANDLE_VALUE; }
 
     Reply probe(int ttl, int timeout_ms) {
-        char                  data[8] = {'a', 'p', 's', 's', 'h', 'r', 't', 'e'};
+        char                  data[8] = {'i', 't', 'h', 'r', 'o', 'u', 't', 'e'};
         std::vector<uint8_t>  buffer(512);
         IP_OPTION_INFORMATION options{};
         options.Ttl = static_cast<UCHAR>(ttl);
@@ -159,7 +173,7 @@ class Prober {
 public:
     explicit Prober(const Target& target) : target_(target) {
         // Datagramovy ICMP povoluje vetsina systemu (ping_group_range); jinak UDP na nevyuzity port.
-        const int test = socket(target_.family, SOCK_DGRAM, icmpProtocol());
+        const int test = openProbeSocket(target_.family, SOCK_DGRAM, icmpProtocol());
         echo_ = test >= 0;
         if (test >= 0) close(test);
     }
@@ -168,7 +182,7 @@ public:
 
     Reply probe(int ttl, int timeout_ms) {
         Reply     reply;
-        const int fd = socket(target_.family, SOCK_DGRAM, echo_ ? icmpProtocol() : IPPROTO_UDP);
+        const int fd = openProbeSocket(target_.family, SOCK_DGRAM, echo_ ? icmpProtocol() : IPPROTO_UDP);
         if (fd < 0) return reply;
         const bool four = target_.family == AF_INET;
         const int  on = 1;
@@ -256,7 +270,7 @@ class Prober {
 public:
     explicit Prober(const Target& target) : target_(target) {
         // Neprivilegovany datagramovy ICMP soket (macOS / BSD).
-        const int test = socket(target_.family, SOCK_DGRAM, icmpProtocol());
+        const int test = openProbeSocket(target_.family, SOCK_DGRAM, icmpProtocol());
         ok_ = test >= 0;
         if (test >= 0) close(test);
     }
@@ -265,7 +279,7 @@ public:
 
     Reply probe(int ttl, int timeout_ms) {
         Reply     reply;
-        const int fd = socket(target_.family, SOCK_DGRAM, icmpProtocol());
+        const int fd = openProbeSocket(target_.family, SOCK_DGRAM, icmpProtocol());
         if (fd < 0) return reply;
         const bool     four = target_.family == AF_INET;
         const uint16_t seq = ++seq_;
@@ -282,12 +296,12 @@ public:
                             0x70,
                             static_cast<uint8_t>(seq >> 8),
                             static_cast<uint8_t>(seq & 0xff),
-                            'a',
-                            'p',
-                            's',
-                            's',
+                            'i',
+                            't',
                             'h',
                             'r',
+                            'o',
+                            'u',
                             't',
                             'e'};
         if (four) {

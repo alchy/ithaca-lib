@@ -47,11 +47,17 @@ class PsaKey {
 public:
     PsaKey() noexcept = default;
     ~PsaKey();
+    PsaKey(PsaKey&& other) noexcept;
+    PsaKey& operator=(PsaKey&& other) noexcept;
     PsaKey(const PsaKey&) = delete;
     PsaKey& operator=(const PsaKey&) = delete;
 
+    void          reset() noexcept;
     psa_key_id_t  id() const noexcept { return id_; }
-    psa_key_id_t* out() noexcept { return &id_; }
+    psa_key_id_t* out() noexcept {
+        reset();
+        return &id_;
+    }
 
 private:
     psa_key_id_t id_ = 0;

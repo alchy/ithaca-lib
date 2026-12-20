@@ -5,6 +5,13 @@
 
 #include <ithaca/net/socket.h>
 
+#if defined(_WIN32)
+#  include <winsock2.h>
+#else
+#  include <fcntl.h>
+#  include <unistd.h>
+#endif
+
 #include <array>
 #include <chrono>
 #include <string>
@@ -173,9 +180,26 @@ TEST_CASE("net: par spojenych soketu prenasi bajty obema smery; release() preda 
     REQUIRE(left.wait(true, false, 5000, nullptr).readable);
     CHECK(left.receive(buffer).status != net::IoStatus::Ok);
 
-    // release(): soket se vzda popisovace a uz ho nezavre.
+    // release(): soket se vzda popisovace a uz ho nezavre; overime, ze se nededi do podprocesu (CLOEXEC / NO_INHERIT).
     const net::SocketHandle handle = left.release();
     CHECK(handle != net::kNoSocket);
+#if defined(_WIN32)
+    DWORD handle_flags = 0;
+    CHECK(GetHandleInformation(reinterpret_cast<HANDLE>(handle), &handle_flags) != 0);
+    CHECK((handle_flags & HANDLE_FLAG_INHERIT) == 0);
+    closesocket(static_cast<SOCKET>(handle));
+#else
+    const int fd_flags = fcntl(static_cast<int>(handle), F_GETFD, 0);
+    CHECK(fd_flags >= 0);
+    CHECK((fd_flags & FD_CLOEXEC) != 0);
+    ::close(static_cast<int>(handle));
+
+    auto waker = net::Waker::create();
+    REQUIRE(waker.ok());
+    const int wake_flags = fcntl(static_cast<int>(waker.value()->waitHandle()), F_GETFD, 0);
+    CHECK(wake_flags >= 0);
+    CHECK((wake_flags & FD_CLOEXEC) != 0);
+#endif
     CHECK_FALSE(left.isOpen());
     CHECK(left.release() == net::kNoSocket);
     net::TcpSocket empty;

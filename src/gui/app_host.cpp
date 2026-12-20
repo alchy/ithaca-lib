@@ -1,5 +1,5 @@
 // @component gui
-// @purpose   Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna, snimek okna.
+// @purpose   Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, HiDPI meritko, bezpecna schranka, ochrana snimani a snimek okna.
 // @depends   log, util, io, render_api, render
 // @thread    gui
 //
@@ -32,10 +32,12 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <vector>
@@ -55,6 +57,52 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 float millisecondsSince(Clock::time_point start) { return std::chrono::duration<float, std::milli>(Clock::now() - start).count(); }
+
+struct ClipboardToken {
+    uint64_t h1 = 0;
+    uint64_t h2 = 0;
+    size_t   len = 0;
+
+    bool operator==(const ClipboardToken& other) const noexcept {
+        return h1 == other.h1 && h2 == other.h2 && len == other.len;
+    }
+    bool operator!=(const ClipboardToken& other) const noexcept { return !(*this == other); }
+};
+
+void secureWipeString(std::string& text) {
+    volatile char* p = text.data();
+    for (size_t i = 0; i < text.size(); ++i) p[i] = '\0';
+    text.clear();
+}
+
+uint64_t makeClipboardSeed(const void* instance_addr) {
+    const uint64_t ticks = static_cast<uint64_t>(Clock::now().time_since_epoch().count());
+    const uint64_t addr = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(instance_addr));
+    uint64_t x = ticks ^ (addr * 0x9E3779B97F4A7C15ULL);
+    x ^= x >> 30;
+    x *= 0xBF58476D1CE4E5B9ULL;
+    x ^= x >> 27;
+    x *= 0x94D049BB133111EBULL;
+    x ^= x >> 31;
+    return x;
+}
+
+ClipboardToken computeClipboardToken(uint64_t seed, std::string_view text) {
+    uint64_t h1 = 14695981039346656037ULL ^ seed;
+    uint64_t h2 = 11400714819323198485ULL ^ (seed * 0x9E3779B97F4A7C15ULL + 0xBF58476D1CE4E5B9ULL);
+    for (const unsigned char b : text) {
+        h1 ^= static_cast<uint64_t>(b);
+        h1 *= 1099511628211ULL;
+        h2 ^= static_cast<uint64_t>(b) + 0x9E3779B97F4A7C15ULL + (h2 << 6) + (h2 >> 2);
+    }
+    h1 ^= h1 >> 33;
+    h1 *= 0xFF51AFD7ED558CCDULL;
+    h1 ^= h1 >> 33;
+    h2 ^= h2 >> 30;
+    h2 *= 0xBF58476D1CE4E5B9ULL;
+    h2 ^= h2 >> 27;
+    return {h1, h2, text.size()};
+}
 
 // Data jednoho otevreneho systemoveho dialogu. Zije od otevreni do zpetneho volani SDL, i kdyby
 // okno mezitim zaniklo (vysledky drzi sdileny ukazatel).
@@ -154,71 +202,186 @@ bool positionVisible(const WindowState& state) {
     return visible;
 }
 
-// Nativni ochrana okna proti snimani obrazovky (Windows WDA_EXCLUDEFROMCAPTURE, macOS NSWindowSharingNone).
+// M-40: Nativni ochrana okna proti snimani obrazovky:
+//   - macOS: NSWindowSharingNone (0) / NSWindowSharingReadOnly (1) s kontrolou u zobrazeneho okna;
+//   - Windows: WDA_EXCLUDEFROMCAPTURE (0x11) s fallbackem na WDA_MONITOR (0x01) pro starsi Win10,
+//     vraci true VYHRADNE pokud Win32 API vratilo TRUE;
+//   - Linux / X11 / Wayland: OS ochranu neposkytuje -> poctive vraci false.
 bool setNativeWindowCaptureProtection(SDL_Window* window, bool enabled) {
     if (window == nullptr) return false;
 #if defined(__APPLE__)
     const SDL_PropertiesID props = SDL_GetWindowProperties(window);
     const id ns_window = static_cast<id>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr));
     if (ns_window == nullptr) return false;
-    // NSWindowSharingNone = 0, NSWindowSharingReadOnly = 1.
-    // Poznamka: u doposud nezobrazeneho (hidden) okna nema NSWindow jeste windowNumber na
-    // WindowServeru, takze getter [nsWindow sharingType] vraci 0; NSWindow si ale nastavenou
-    // hodnotu pamatuje a uplatni ji na WindowServeru. Overime proto respondsToSelector:.
     const SEL set_sel = sel_registerName("setSharingType:");
     const SEL responds_sel = sel_registerName("respondsToSelector:");
     auto send_responds = reinterpret_cast<signed char (*)(id, SEL, SEL)>(objc_msgSend);
     if (!send_responds(ns_window, responds_sel, set_sel)) return false;
     auto send_set = reinterpret_cast<void (*)(id, SEL, unsigned long)>(objc_msgSend);
     send_set(ns_window, set_sel, enabled ? 0UL : 1UL);
+    // U viditelneho okna ([nsWindow isVisible] == YES) navic overime skutecny stav z WindowServeru;
+    // u skryteho okna (isVisible == NO) vraci AppKit getter sharingType vzdy 0 a hodnotu uplatni
+    // az pri zobrazeni okna.
+    const SEL vis_sel = sel_registerName("isVisible");
+    const SEL get_sel = sel_registerName("sharingType");
+    if (send_responds(ns_window, responds_sel, vis_sel) && send_responds(ns_window, responds_sel, get_sel)) {
+        auto send_vis = reinterpret_cast<signed char (*)(id, SEL)>(objc_msgSend);
+        auto send_get = reinterpret_cast<unsigned long (*)(id, SEL)>(objc_msgSend);
+        if (send_vis(ns_window, vis_sel)) {
+            const unsigned long actual = send_get(ns_window, get_sel);
+            return enabled ? (actual == 0UL) : (actual != 0UL);
+        }
+    }
     return true;
 #elif defined(_WIN32)
     const SDL_PropertiesID props = SDL_GetWindowProperties(window);
     HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
     if (hwnd == nullptr) return false;
     constexpr DWORD kWdaNone = 0x00000000;
+    constexpr DWORD kWdaMonitor = 0x00000001;
     constexpr DWORD kWdaExcludeFromCapture = 0x00000011;
-    return SetWindowDisplayAffinity(hwnd, enabled ? kWdaExcludeFromCapture : kWdaNone) != FALSE;
+    if (!enabled) {
+        return SetWindowDisplayAffinity(hwnd, kWdaNone) != FALSE;
+    }
+    if (SetWindowDisplayAffinity(hwnd, kWdaExcludeFromCapture) != FALSE) {
+        return true;
+    }
+    return SetWindowDisplayAffinity(hwnd, kWdaMonitor) != FALSE;
 #else
     (void)enabled;
     return false;
 #endif
 }
 
-// Doplni do aktualni polozky systemove schranky priznaky proti archivaci ve spravcich schranky.
-void markNativeClipboardSensitive() {
+// M-42: Atomicky zapise citlivy text do systemove schranky V JEDINE transakci spolu s priznaky
+// proti archivaci v historii schranky, clipboard monitorech a cloudove synchronizaci, aby zadny
+// spravce schranky nevidel neoznacene okno mezi dvema otevrenimi schranky.
+void setNativeSensitiveClipboard(SDL_Window* window, const std::string& text) {
 #if defined(__APPLE__)
+    (void)window;
     const Class pb_class = objc_getClass("NSPasteboard");
     const Class str_class = objc_getClass("NSString");
     const Class data_class = objc_getClass("NSData");
-    if (pb_class == nullptr || str_class == nullptr || data_class == nullptr) return;
+    const Class arr_class = objc_getClass("NSArray");
+    if (pb_class == nullptr || str_class == nullptr || data_class == nullptr || arr_class == nullptr) {
+        SDL_SetClipboardText(text.c_str());
+        return;
+    }
     auto send_id = reinterpret_cast<id (*)(id, SEL)>(objc_msgSend);
     auto send_str = reinterpret_cast<id (*)(id, SEL, const char*)>(objc_msgSend);
-    auto send_set_data = reinterpret_cast<unsigned char (*)(id, SEL, id, id)>(objc_msgSend);
+    auto send_arr = reinterpret_cast<id (*)(id, SEL, const id*, unsigned long)>(objc_msgSend);
+    auto send_declare = reinterpret_cast<long (*)(id, SEL, id, id)>(objc_msgSend);
+    auto send_set_obj = reinterpret_cast<signed char (*)(id, SEL, id, id)>(objc_msgSend);
+
     const id pb = send_id(reinterpret_cast<id>(pb_class), sel_registerName("generalPasteboard"));
     const id empty_data = send_id(reinterpret_cast<id>(data_class), sel_registerName("data"));
-    if (pb == nullptr || empty_data == nullptr) return;
+    if (pb == nullptr || empty_data == nullptr) {
+        SDL_SetClipboardText(text.c_str());
+        return;
+    }
     const SEL str_sel = sel_registerName("stringWithUTF8String:");
-    const SEL set_sel = sel_registerName("setData:forType:");
-    const id concealed = send_str(reinterpret_cast<id>(str_class), str_sel, "org.nspasteboard.ConcealedType");
-    const id transient = send_str(reinterpret_cast<id>(str_class), str_sel, "org.nspasteboard.TransientType");
-    if (concealed != nullptr) send_set_data(pb, set_sel, empty_data, concealed);
-    if (transient != nullptr) send_set_data(pb, set_sel, empty_data, transient);
+    const id ns_text = send_str(reinterpret_cast<id>(str_class), str_sel, text.c_str());
+    const id t_utf8 = send_str(reinterpret_cast<id>(str_class), str_sel, "public.utf8-plain-text");
+    const id t_concealed = send_str(reinterpret_cast<id>(str_class), str_sel, "org.nspasteboard.ConcealedType");
+    const id t_transient = send_str(reinterpret_cast<id>(str_class), str_sel, "org.nspasteboard.TransientType");
+    const id t_autogen = send_str(reinterpret_cast<id>(str_class), str_sel, "org.nspasteboard.AutoGeneratedType");
+    if (ns_text == nullptr || t_utf8 == nullptr || t_concealed == nullptr || t_transient == nullptr || t_autogen == nullptr) {
+        SDL_SetClipboardText(text.c_str());
+        return;
+    }
+    const id types_raw[4] = {t_concealed, t_transient, t_autogen, t_utf8};
+    const id types_arr = send_arr(reinterpret_cast<id>(arr_class), sel_registerName("arrayWithObjects:count:"), types_raw, 4UL);
+    if (types_arr == nullptr) {
+        SDL_SetClipboardText(text.c_str());
+        return;
+    }
+    // declareTypes:owner: v jedinem kroku smaze predchozi obsah a deklaruje vsechny 4 typy na
+    // nove polozce; data ochrannych typu nastavime jeste pred samotnym textem.
+    (void)send_declare(pb, sel_registerName("declareTypes:owner:"), types_arr, nullptr);
+    const SEL set_data_sel = sel_registerName("setData:forType:");
+    (void)send_set_obj(pb, set_data_sel, empty_data, t_concealed);
+    (void)send_set_obj(pb, set_data_sel, empty_data, t_transient);
+    (void)send_set_obj(pb, set_data_sel, empty_data, t_autogen);
+    (void)send_set_obj(pb, sel_registerName("setString:forType:"), ns_text, t_utf8);
 #elif defined(_WIN32)
-    if (OpenClipboard(nullptr) != FALSE) {
-        const UINT exclude_fmt = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
-        const UINT history_fmt = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
-        if (exclude_fmt != 0) {
-            HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DWORD));
-            if (mem != nullptr && SetClipboardData(exclude_fmt, mem) == nullptr) GlobalFree(mem);
-        }
-        if (history_fmt != 0) {
-            HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DWORD));
-            if (mem != nullptr && SetClipboardData(history_fmt, mem) == nullptr) GlobalFree(mem);
+    HWND hwnd = nullptr;
+    if (window != nullptr) {
+        const SDL_PropertiesID props = SDL_GetWindowProperties(window);
+        hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+    }
+    const int wide_len = text.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+    std::wstring wide(static_cast<size_t>(std::max(0, wide_len)), L'\0');
+    if (wide_len > 0) {
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), wide_len);
+    }
+
+    const BOOL opened = (hwnd != nullptr && OpenClipboard(hwnd) != FALSE) || (OpenClipboard(nullptr) != FALSE);
+    if (opened != FALSE) {
+        EmptyClipboard();
+        auto set_dword_format = [](const wchar_t* format_name, DWORD value) {
+            const UINT fmt = RegisterClipboardFormatW(format_name);
+            if (fmt == 0) return;
+            HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, sizeof(DWORD));
+            if (mem == nullptr) return;
+            void* locked = GlobalLock(mem);
+            if (locked == nullptr) {
+                GlobalFree(mem);
+                return;
+            }
+            std::memcpy(locked, &value, sizeof(DWORD));
+            GlobalUnlock(mem);
+            if (SetClipboardData(fmt, mem) == nullptr) {
+                GlobalFree(mem);
+            }
+        };
+        // Vsechny 3 ochranne formaty i CF_UNICODETEXT se nastavi pred jedinym CloseClipboard()
+        // (teprve CloseClipboard() odesle WM_CLIPBOARDUPDATE posluchacum v systemu).
+        set_dword_format(L"ExcludeClipboardContentFromMonitorProcessing", 0u);
+        set_dword_format(L"CanIncludeInClipboardHistory", 0u);
+        set_dword_format(L"CanUploadToCloudClipboard", 0u);
+
+        const size_t bytes = (wide.size() + 1u) * sizeof(wchar_t);
+        HGLOBAL text_mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if (text_mem != nullptr) {
+            void* locked = GlobalLock(text_mem);
+            if (locked != nullptr) {
+                if (!wide.empty()) std::memcpy(locked, wide.data(), wide.size() * sizeof(wchar_t));
+                static_cast<wchar_t*>(locked)[wide.size()] = L'\0';
+                GlobalUnlock(text_mem);
+                if (SetClipboardData(CF_UNICODETEXT, text_mem) == nullptr) {
+                    GlobalFree(text_mem);
+                }
+            } else {
+                GlobalFree(text_mem);
+            }
         }
         CloseClipboard();
     }
+    if (!wide.empty()) {
+        SecureZeroMemory(wide.data(), wide.size() * sizeof(wchar_t));
+    }
+#else
+    (void)window;
+    SDL_SetClipboardText(text.c_str());
 #endif
+}
+
+void clearNativeClipboard(SDL_Window* window) {
+#if defined(_WIN32)
+    HWND hwnd = nullptr;
+    if (window != nullptr) {
+        const SDL_PropertiesID props = SDL_GetWindowProperties(window);
+        hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+    }
+    if ((hwnd != nullptr && OpenClipboard(hwnd) != FALSE) || (OpenClipboard(nullptr) != FALSE)) {
+        EmptyClipboard();
+        CloseClipboard();
+        return;
+    }
+#else
+    (void)window;
+#endif
+    SDL_SetClipboardText("");
 }
 
 }  // namespace
@@ -233,6 +396,8 @@ struct AppHost::Impl final : AppServices {
     SDL_Window*   window = nullptr;
     SDL_GLContext gl_context = nullptr;
     float   pixel_scale = 1.f;
+    float   display_scale = 1.f;
+    float   content_ui_scale = 1.f;
 
     std::unique_ptr<render::IRenderer> renderer_owned;
     std::unique_ptr<ImageStore>        image_store;
@@ -255,12 +420,50 @@ struct AppHost::Impl final : AppServices {
     FramePacing pacing;
 
     std::string       headless_clipboard;
+    uint64_t          clipboard_token_seed = makeClipboardSeed(this);
     bool              sensitive_clipboard_pending = false;
-    std::string       sensitive_clipboard_value;
+    ClipboardToken    sensitive_clipboard_token{};
     Clock::time_point sensitive_clipboard_deadline{};
     double            sensitive_clipboard_gui_deadline = 0.0;
     bool              screen_capture_protected_requested = false;
     bool              screen_capture_protected_active = false;
+
+    void clearClipboardNow() {
+        if (windowed) {
+            if (sdl_ready) clearNativeClipboard(window);
+        } else {
+            secureWipeString(headless_clipboard);
+        }
+    }
+
+    void clearSensitiveClipboardIfArmed() {
+        if (!sensitive_clipboard_pending) return;
+        const ClipboardToken expected = sensitive_clipboard_token;
+        sensitive_clipboard_pending = false;
+        sensitive_clipboard_token = {};
+        if (expected.len == 0) return;
+        std::string current = clipboardText();
+        const bool matches = (computeClipboardToken(clipboard_token_seed, current) == expected);
+        secureWipeString(current);
+        if (matches) {
+            clearClipboardNow();
+        }
+    }
+
+    void refreshWindowScales(bool update_ui_scale) {
+        if (window == nullptr) return;
+        pixel_scale = SDL_GetWindowPixelDensity(window);
+        if (pixel_scale <= 0.f) pixel_scale = 1.f;
+        display_scale = SDL_GetWindowDisplayScale(window);
+        if (display_scale <= 0.f) display_scale = pixel_scale;
+        const float target_ui_scale = spec.hidden ? 1.f : computeDisplayUiScale(pixel_scale, display_scale);
+        if (update_ui_scale && std::abs(target_ui_scale - content_ui_scale) > 0.01f) {
+            content_ui_scale = target_ui_scale;
+            setUiScale(content_ui_scale);
+        } else if (!update_ui_scale) {
+            content_ui_scale = target_ui_scale;
+        }
+    }
 
     // ---- AppServices ------------------------------------------------------------------------------
     void setTitle(const std::string& title) override {
@@ -310,33 +513,43 @@ struct AppHost::Impl final : AppServices {
     }
     void setClipboardText(const std::string& text) override {
         if (windowed) {
-            SDL_SetClipboardText(text.c_str());
+            if (text.empty()) clearNativeClipboard(window);
+            else SDL_SetClipboardText(text.c_str());
         } else {
+            secureWipeString(headless_clipboard);
             headless_clipboard = text;
         }
-        if (sensitive_clipboard_pending && text != sensitive_clipboard_value) {
+        if (sensitive_clipboard_pending && computeClipboardToken(clipboard_token_seed, text) != sensitive_clipboard_token) {
             sensitive_clipboard_pending = false;
-            sensitive_clipboard_value.clear();
+            sensitive_clipboard_token = {};
         }
     }
     std::string clipboardText() const override {
         if (!windowed) return headless_clipboard;
+        if (!sdl_ready) return {};
         char* raw = SDL_GetClipboardText();
         if (raw == nullptr) return {};
         std::string out(raw);
+        volatile char* p = raw;
+        for (size_t i = 0; i < out.size(); ++i) p[i] = '\0';
         SDL_free(raw);
         return out;
     }
     void setSensitiveClipboardText(const std::string& text, uint32_t clear_after_ms) override {
-        setClipboardText(text);
         if (text.empty()) {
             sensitive_clipboard_pending = false;
-            sensitive_clipboard_value.clear();
+            sensitive_clipboard_token = {};
+            clearClipboardNow();
             return;
         }
-        if (windowed) markNativeClipboardSensitive();
+        if (windowed) {
+            setNativeSensitiveClipboard(window, text);
+        } else {
+            secureWipeString(headless_clipboard);
+            headless_clipboard = text;
+        }
+        sensitive_clipboard_token = computeClipboardToken(clipboard_token_seed, text);
         sensitive_clipboard_pending = true;
-        sensitive_clipboard_value = text;
         sensitive_clipboard_deadline = Clock::now() + std::chrono::milliseconds(clear_after_ms);
         const double now_gui = imgui_ready ? ImGui::GetTime() : 0.0;
         sensitive_clipboard_gui_deadline = now_gui + static_cast<double>(clear_after_ms) / 1000.0;
@@ -347,11 +560,28 @@ struct AppHost::Impl final : AppServices {
             screen_capture_protected_active = false;
             return false;
         }
-        if (setNativeWindowCaptureProtection(window, enabled)) {
-            screen_capture_protected_active = enabled;
+        if (enabled) {
+            const bool applied = setNativeWindowCaptureProtection(window, true);
+            screen_capture_protected_active = applied;
+            return applied;
+        }
+        const bool cleared = setNativeWindowCaptureProtection(window, false);
+        if (cleared) {
+            screen_capture_protected_active = false;
             return true;
         }
+#if defined(_WIN32)
+        const SDL_PropertiesID props = SDL_GetWindowProperties(window);
+        HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+        DWORD affinity = 0;
+        if (hwnd != nullptr && GetWindowDisplayAffinity(hwnd, &affinity) != FALSE) {
+            screen_capture_protected_active = (affinity != 0);
+        } else {
+            screen_capture_protected_active = false;
+        }
+#else
         screen_capture_protected_active = false;
+#endif
         return false;
     }
     bool isScreenCaptureProtected() const override {
@@ -362,7 +592,14 @@ struct AppHost::Impl final : AppServices {
     void defer(std::function<void()> fn) override {
         if (fn) deferred.push_back(std::move(fn));
     }
-    void requestScreenshot(const std::string& path) override { screenshot_path = path; }
+    void requestScreenshot(const std::string& path) override {
+#if defined(ITHACA_DISABLE_TEST_CAPTURE)
+        (void)path;
+        LOG_WARN("gui", "requestScreenshot ignored: test capture is disabled in this build");
+#else
+        screenshot_path = path;
+#endif
+    }
     view::Vec windowSize() const override {
         const ImVec2 size = ImGui::GetIO().DisplaySize;
         return {size.x, size.y};
@@ -413,8 +650,7 @@ struct AppHost::Impl final : AppServices {
             }
         }
         SDL_SetWindowFullscreen(window, enabled);
-        pixel_scale = SDL_GetWindowPixelDensity(window);
-        if (pixel_scale <= 0.f) pixel_scale = 1.f;
+        refreshWindowScales(true);
     }
 
     // ---- stavba a uklid ------------------------------------------------------------------------------
@@ -479,15 +715,15 @@ Status AppHost::Impl::openWindow() {
 
     WindowState state;
     loadWindowState(state);
-    const int width = state.width >= spec.min_width ? state.width : spec.width;
-    const int height = state.height >= spec.min_height ? state.height : spec.height;
+    const bool has_saved_size = (state.width >= spec.min_width && state.height >= spec.min_height);
+    int width = has_saved_size ? state.width : spec.width;
+    int height = has_saved_size ? state.height : spec.height;
 
     // Okno vznika skryte a ukaze se az na spravnem miste (jinak by probliklo jinde).
     SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (spec.resizable) flags |= SDL_WINDOW_RESIZABLE;
     window = SDL_CreateWindow(spec.title.c_str(), width, height, flags);
     if (window == nullptr) return makeError(ErrorCode::Unsupported, std::string("SDL_CreateWindow: ") + SDL_GetError());
-    if (spec.min_width > 0 && spec.min_height > 0) SDL_SetWindowMinimumSize(window, spec.min_width, spec.min_height);
     if (spec.display_index >= 0) {
         const auto list = displays();
         if (spec.display_index < static_cast<int>(list.size())) {
@@ -499,8 +735,24 @@ Status AppHost::Impl::openWindow() {
         state.height = height;
         if (positionVisible(state)) SDL_SetWindowPosition(window, state.x, state.y);
     }
+
+    // M-43: Zjistime jak hustotu pixelu (macOS Retina = 2, Win32/X11 = 1), tak meritko displeje
+    // (SDL_GetWindowDisplayScale = 1.5..2.0 na HiDPI Windows/Linux). Kdyz jsou souradnice okna ve
+    // fyzickych pixelech (content_ui_scale > 1), zvetsime i vychozi rozmer viditelneho okna.
+    refreshWindowScales(false);
+    if (spec.min_width > 0 && spec.min_height > 0) {
+        const int min_w = static_cast<int>(std::lround(static_cast<float>(spec.min_width) * content_ui_scale));
+        const int min_h = static_cast<int>(std::lround(static_cast<float>(spec.min_height) * content_ui_scale));
+        SDL_SetWindowMinimumSize(window, min_w, min_h);
+    }
+    if (!spec.hidden && !has_saved_size && content_ui_scale > 1.01f) {
+        width = static_cast<int>(std::lround(static_cast<float>(width) * content_ui_scale));
+        height = static_cast<int>(std::lround(static_cast<float>(height) * content_ui_scale));
+        SDL_SetWindowSize(window, width, height);
+    }
     if (spec.fullscreen && !spec.hidden) {
         SDL_SetWindowFullscreen(window, true);
+        refreshWindowScales(false);
     }
 
     gl_context = SDL_GL_CreateContext(window);
@@ -519,9 +771,8 @@ Status AppHost::Impl::openWindow() {
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;                        // rozvrzeni ImGui se neuklada (jedno korenove okno)
     io.LogFilename = nullptr;
-    pixel_scale = SDL_GetWindowPixelDensity(window);
-    if (pixel_scale <= 0.f) pixel_scale = 1.f;
-    loadFonts(pixel_scale);
+    const float font_raster_scale = computeFontRasterScale(pixel_scale, spec.hidden ? pixel_scale : display_scale);
+    loadFonts(font_raster_scale);
     if (!ImGui_ImplSDL3_InitForOpenGL(window, gl_context)) return makeError(ErrorCode::Device, "ImGui SDL3 backend failed to start");
     if (!ImGui_ImplOpenGL3_Init("#version 330 core")) {
         ImGui_ImplSDL3_Shutdown();
@@ -530,8 +781,9 @@ Status AppHost::Impl::openWindow() {
     backends_ready = true;
     system_dialogs.setWindow(window);
     if (!spec.hidden) SDL_ShowWindow(window);
-    LOG_INFO("gui", "window %dx%d points, pixel scale %.2f, video driver %s%s", width, height, static_cast<double>(pixel_scale),
-             SDL_GetCurrentVideoDriver(), spec.hidden ? ", hidden" : "");
+    LOG_INFO("gui", "window %dx%d points, pixel scale %.2f, display scale %.2f, ui scale %.2f, video driver %s%s",
+             width, height, static_cast<double>(pixel_scale), static_cast<double>(display_scale),
+             static_cast<double>(content_ui_scale), SDL_GetCurrentVideoDriver(), spec.hidden ? ", hidden" : "");
     return okStatus();
 }
 
@@ -568,6 +820,12 @@ void AppHost::Impl::pollEvents() {
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
                 if (event.window.windowID == SDL_GetWindowID(window)) close_requested = true;
                 break;
+            case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+                if (window != nullptr && event.window.windowID == SDL_GetWindowID(window)) {
+                    refreshWindowScales(true);
+                }
+                break;
             case SDL_EVENT_DROP_BEGIN:
                 drop_paths.clear();
                 break;
@@ -585,7 +843,13 @@ void AppHost::Impl::pollEvents() {
 }
 
 Result<io::Image> AppHost::Impl::capture() {
+#if defined(ITHACA_DISABLE_TEST_CAPTURE)
+    return makeError(ErrorCode::Unsupported, "captureFrame: test capture is disabled in this build");
+#else
     if (!windowed) return makeError(ErrorCode::Unsupported, "captureFrame: no window (headless run)");
+    if (screen_capture_protected_active) {
+        return makeError(ErrorCode::Unsupported, "captureFrame: window has screen capture protection enabled");
+    }
     if (!has_draw_data) return makeError(ErrorCode::InvalidArgument, "captureFrame: no frame has been drawn yet");
     int width = 0;
     int height = 0;
@@ -609,12 +873,16 @@ Result<io::Image> AppHost::Impl::capture() {
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     renderer.endTarget();
     return renderer.readTarget(capture_target);
+#endif
 }
 
 render::RendererStats AppHost::Impl::close() {
     if (closed) return final_stats;
     closed = true;
     if (app) app->onShutdown();
+    // M-42: Pokud je pri ukonceni okna stale aktivni citliva polozka schranky zapsana touto
+    // instanci AppHost, okamzite ji pred zavrenim SDL vymazeme.
+    clearSensitiveClipboardIfArmed();
     if (windowed) saveWindowState();
     app.reset();
     ui.reset();
@@ -667,7 +935,9 @@ Result<std::unique_ptr<AppHost>> AppHost::open(const AppSpec& spec, const AppFac
     const Status opened = impl.windowed ? impl.openWindow() : impl.openHeadless();
     if (!opened.ok()) return opened;                 // destruktor hostitele uklidi, co uz vzniklo
 
-    setUiScale(1.f);                                 // motiv a meritko jsou globalni: kazde okno zacina od vychozich
+    // Motiv a meritko jsou globalni: kazde okno zacina od meritka daneho displejem (1.0 na macOS
+    // Retina a headless, 1.5..2.0 na HiDPI Windows/X11).
+    setUiScale(impl.windowed ? impl.content_ui_scale : 1.f);
     setTheme(spec.theme);
     impl.pacing.swap_interval = spec.swap_interval;
     impl.image_store = std::make_unique<ImageStore>(*impl.renderer_owned);
@@ -720,12 +990,7 @@ bool AppHost::frame() {
         const bool wall_expired = Clock::now() >= impl.sensitive_clipboard_deadline;
         const bool gui_expired = !impl.windowed && impl.frame_info.time >= impl.sensitive_clipboard_gui_deadline;
         if (wall_expired || gui_expired) {
-            const std::string target = impl.sensitive_clipboard_value;
-            impl.sensitive_clipboard_pending = false;
-            impl.sensitive_clipboard_value.clear();
-            if (!target.empty() && impl.clipboardText() == target) {
-                impl.setClipboardText("");
-            }
+            impl.clearSensitiveClipboardIfArmed();
         }
     }
     impl.app->onFrameBegin(impl.frame_info);
@@ -748,6 +1013,7 @@ bool AppHost::frame() {
         const float clear_rgba[4] = {0.f, 0.f, 0.f, 1.f};
         impl.renderer_owned->beginFrame(impl.spec.width, impl.spec.height, clear_rgba);
     }
+#if !defined(ITHACA_DISABLE_TEST_CAPTURE)
     if (!impl.screenshot_path.empty()) {
         Result<io::Image> image = impl.capture();
         const Status saved = image.ok() ? io::savePng(io::nativeVfs(), impl.screenshot_path, image.value()) : image.error();
@@ -755,6 +1021,9 @@ bool AppHost::frame() {
         else LOG_ERROR("gui", "screenshot failed (%s): %s", impl.screenshot_path.c_str(), errorText(saved).c_str());
         impl.screenshot_path.clear();
     }
+#else
+    impl.screenshot_path.clear();
+#endif
     impl.frame_info.cpu_ms = millisecondsSince(frame_start);
     if (impl.windowed) {
         const Clock::time_point present_start = Clock::now();
@@ -811,6 +1080,7 @@ void AppHost::injectDrop(const std::vector<std::string>& paths) {
 
 // ====== runApp, runHeadless =============================================================================
 
+#if !defined(ITHACA_DISABLE_TEST_CAPTURE)
 namespace {
 
 // Cele kladne cislo z textu; nula pri chybe.
@@ -821,6 +1091,7 @@ int positiveInt(const char* text) {
 }
 
 }  // namespace
+#endif
 
 int runApp(const AppSpec& spec, const AppFactory& make, int argc, char** argv) {
     AppSpec run_spec = spec;
@@ -828,34 +1099,65 @@ int runApp(const AppSpec& spec, const AppFactory& make, int argc, char** argv) {
     int screenshot_frame = 0;
     std::string screenshot;
 
-    // Promenne prostredi (beh bez obsluhy bez zasahu do parametru).
-    if (const char* path = std::getenv("ITHACA_SCREENSHOT")) screenshot = path;
-    screenshot_frame = positiveInt(std::getenv("ITHACA_SCREENSHOT_FRAME"));
-    frames = positiveInt(std::getenv("ITHACA_QUIT_FRAME"));
-    bool frames_from_args = false;
-    for (int i = 1; i < argc; ++i) {
-        const std::string arg = argv[i];
-        if (arg == "--hidden") {
-            run_spec.hidden = true;
-        } else if (arg == "--frames" && i + 1 < argc) {
-            frames = positiveInt(argv[++i]);
-            frames_from_args = true;
-        } else if (arg == "--screenshot" && i + 1 < argc) {
-            screenshot = argv[++i];
-            screenshot_frame = 0;
+#if !defined(ITHACA_DISABLE_TEST_CAPTURE)
+    const bool allow_hooks = spec.allow_test_capture_hooks;
+#else
+    const bool allow_hooks = false;
+#endif
+
+    if (!allow_hooks) {
+        // H-11: V produkcnim / vychozim rezimu (allow_test_capture_hooks == false nebo
+        // ITHACA_DISABLE_TEST_CAPTURE) se testovaci parametry --screenshot, --frames a --hidden
+        // odmitnou s chybou a promenne prostredi ITHACA_SCREENSHOT* / ITHACA_QUIT_FRAME se
+        // vubec nectou.
+        for (int i = 1; i < argc; ++i) {
+            if (argv == nullptr || argv[i] == nullptr) continue;
+            const std::string arg = argv[i];
+            if (arg == "--screenshot" || arg.rfind("--screenshot=", 0) == 0 ||
+                arg == "--frames" || arg.rfind("--frames=", 0) == 0 ||
+                arg == "--hidden") {
+                LOG_ERROR("gui", "test capture/headless flag '%s' is disabled", arg.c_str());
+                std::fprintf(stderr, "%s: option '%s' is disabled\n", run_spec.app_id.c_str(), arg.c_str());
+                return 1;
+            }
         }
     }
-    const bool unattended = frames > 0 || !screenshot.empty();
-    if (!screenshot.empty()) {
-        // Snimek se bere na poslednim snimku behu; bez --frames po 30. snimku (resp. podle promenne).
-        if (screenshot_frame <= 0) screenshot_frame = frames > 0 ? frames : 30;
-        if (frames <= 0 || (!frames_from_args && frames < screenshot_frame)) frames = screenshot_frame;
-        if (screenshot_frame > frames) screenshot_frame = frames;
+#if !defined(ITHACA_DISABLE_TEST_CAPTURE)
+    else {
+        // Promenne prostredi (beh bez obsluhy v testech s explicitnim allow_test_capture_hooks = true).
+        if (const char* path = std::getenv("ITHACA_SCREENSHOT")) screenshot = path;
+        screenshot_frame = positiveInt(std::getenv("ITHACA_SCREENSHOT_FRAME"));
+        frames = positiveInt(std::getenv("ITHACA_QUIT_FRAME"));
+        bool frames_from_args = false;
+        for (int i = 1; i < argc; ++i) {
+            if (argv == nullptr || argv[i] == nullptr) continue;
+            const std::string arg = argv[i];
+            if (arg == "--hidden") {
+                run_spec.hidden = true;
+            } else if (arg == "--frames") {
+                if (i + 1 >= argc || argv[i + 1] == nullptr) return 1;
+                frames = positiveInt(argv[++i]);
+                frames_from_args = true;
+            } else if (arg == "--screenshot") {
+                if (i + 1 >= argc || argv[i + 1] == nullptr || argv[i + 1][0] == '\0') return 1;
+                screenshot = argv[++i];
+                screenshot_frame = 0;
+            }
+        }
+        if (!screenshot.empty()) {
+            // Snimek se bere na poslednim snimku behu; bez --frames po 30. snimku (resp. podle promenne).
+            if (screenshot_frame <= 0) screenshot_frame = frames > 0 ? frames : 30;
+            if (frames <= 0 || (!frames_from_args && frames < screenshot_frame)) frames = screenshot_frame;
+            if (screenshot_frame > frames) screenshot_frame = frames;
+        }
     }
+#endif
+
+    const bool unattended = frames > 0 || !screenshot.empty();
     if (unattended) run_spec.remember_window = false;   // beh bez obsluhy nic neuklada do konfigurace
 
     // Log do souboru jen pri beznem behu; beh bez obsluhy pise jen na konzoli.
-    if (!unattended) {
+    if (!unattended && !run_spec.headless) {
         log::AppLogOptions log_options;
         log_options.app = run_spec.app_id;
         log_options.config_dir = run_spec.config_dir;

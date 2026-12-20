@@ -1,6 +1,6 @@
 // @component ap_c
 // @purpose   Implementace plocheho C API: nepruhledne objekty nad ControlClient, ControlServer a DeviceSession, prevod chyb na kody, log do fronty objektu.
-// @depends   crypto, log, ap_codec, ap_events, ap_secure, ap_identity, ap_control
+// @depends   crypto, log, ap_codec, ap_events, ap_secure, ap_identity, ap_control, ap_connection
 // @thread    any
 //
 // Log: jadro pise do jednoho sdileneho loggeru procesu (bez konzole a souboru). Jeho odberatel
@@ -15,6 +15,7 @@
 #include "json_values.h"
 
 #include <ithaca/ap/codec/text.h>
+#include <ithaca/ap/connection/dns_pin.h>
 #include <ithaca/ap/control/control_client.h>
 #include <ithaca/ap/control/control_server.h>
 #include <ithaca/ap/events/event.h>
@@ -270,6 +271,10 @@ public:
         const Result<crypto::P256PublicKey> agree_key = crypto::p256ParsePublicKey(agree_raw);
         if (!agree_key.ok()) return agree_key.error();
 
+        if (crypto::constantTimeEqual(signing_key.value(), agree_key.value())) {
+            return invalid("signing_public_key and agreement_public_key must be distinct");
+        }
+
         std::string store_name = "external";
         if (callbacks->key_store_name != nullptr) {
             const char* name = callbacks->key_store_name(callbacks->user_data);
@@ -279,12 +284,30 @@ public:
             new CallbackDeviceKeys(*callbacks, signing_key.value(), agree_key.value(), std::move(store_name)));
     }
 
-    ~CallbackDeviceKeys() override {
-        if (armed_ && callbacks_.destroy != nullptr) callbacks_.destroy(callbacks_.user_data);
-        crypto::secureZero(&callbacks_, sizeof(callbacks_));
+    ~CallbackDeviceKeys() override { shutdown(); }
+
+    void arm() noexcept {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        if (!destroyed_) armed_ = true;
     }
 
-    void arm() noexcept { armed_ = true; }
+    void shutdown() noexcept {
+        void (*destroy_fn)(void*) = nullptr;
+        void* user_data = nullptr;
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            if (!destroyed_ && armed_ && callbacks_.destroy != nullptr) {
+                destroy_fn = callbacks_.destroy;
+                user_data = callbacks_.user_data;
+            }
+            destroyed_ = true;
+            armed_ = false;
+            crypto::secureZero(&callbacks_, sizeof(callbacks_));
+        }
+        if (destroy_fn != nullptr) {
+            destroy_fn(user_data);
+        }
+    }
 
     const std::string& keyStoreName() const noexcept { return key_store_name_; }
 
@@ -292,7 +315,14 @@ public:
         crypto::P256Signature signature{};
         const uint8_t dummy = 0;
         const uint8_t* ptr = message.empty() ? &dummy : message.data();
-        const int32_t rc = callbacks_.sign(callbacks_.user_data, ptr, message.size(), signature.data(), signature.size());
+        int32_t rc = AP_DEVICE;
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            if (destroyed_ || callbacks_.sign == nullptr) {
+                return makeError(ErrorCode::Device, "external device keys have been destroyed");
+            }
+            rc = callbacks_.sign(callbacks_.user_data, ptr, message.size(), signature.data(), signature.size());
+        }
         if (rc != AP_OK) {
             crypto::secureZero(signature.data(), signature.size());
             return makeError(ErrorCode::Device, "external device keys sign callback failed");
@@ -313,8 +343,15 @@ public:
         if (!validated.ok()) return validated.error();
 
         std::array<uint8_t, crypto::kP256SharedSecretSize> raw_secret{};
-        const int32_t rc = callbacks_.agree(callbacks_.user_data, peer_public_key.data(), peer_public_key.size(),
-                                            raw_secret.data(), raw_secret.size());
+        int32_t rc = AP_DEVICE;
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            if (destroyed_ || callbacks_.agree == nullptr) {
+                return makeError(ErrorCode::Device, "external device keys have been destroyed");
+            }
+            rc = callbacks_.agree(callbacks_.user_data, peer_public_key.data(), peer_public_key.size(),
+                                  raw_secret.data(), raw_secret.size());
+        }
         if (rc != AP_OK) {
             crypto::secureZero(raw_secret.data(), raw_secret.size());
             return makeError(ErrorCode::Device, "external device keys agree callback failed");
@@ -333,10 +370,17 @@ public:
     crypto::P256PublicKey keyAgreementPublicKey() const override { return agreement_public_key_; }
 
     Status deleteStoredKeys() override {
-        if (callbacks_.delete_keys == nullptr) {
-            return makeError(ErrorCode::Unsupported, "external device keys do not support delete_keys");
+        int32_t rc = AP_UNSUPPORTED;
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            if (destroyed_) {
+                return makeError(ErrorCode::Device, "external device keys have been destroyed");
+            }
+            if (callbacks_.delete_keys == nullptr) {
+                return makeError(ErrorCode::Unsupported, "external device keys do not support delete_keys");
+            }
+            rc = callbacks_.delete_keys(callbacks_.user_data);
         }
-        const int32_t rc = callbacks_.delete_keys(callbacks_.user_data);
         if (rc == AP_OK) return okStatus();
         const ErrorCode mapped =
             (rc >= 1 && rc <= static_cast<int32_t>(ErrorCode::VerificationFailed)) ? static_cast<ErrorCode>(rc)
@@ -352,11 +396,13 @@ private:
           agreement_public_key_(agreement_public_key),
           key_store_name_(std::move(key_store_name)) {}
 
+    mutable std::mutex       mutex_;
     ap_device_keys_callbacks callbacks_{};
     crypto::P256PublicKey    signing_public_key_{};
     crypto::P256PublicKey    agreement_public_key_{};
     std::string              key_store_name_;
     bool                     armed_ = false;
+    bool                     destroyed_ = false;
 };
 
 }  // namespace
@@ -364,6 +410,7 @@ private:
 struct ap_device_keys {
     std::shared_ptr<crypto::DeviceKeys> keys;
     crypto::SoftwareDeviceKeys*         software_keys = nullptr;   // neowning, jen pro serialize_for_tests
+    std::function<void()>               shutdown_external_keys;
 };
 
 // `now_ms` = cas posledniho volani, ktere cas predalo; nesou ho zaznamy logu.
@@ -408,12 +455,14 @@ Result<crypto::ByteView> viewOf(const uint8_t* data, size_t size) { return view(
 
 Result<std::shared_ptr<crypto::DeviceKeys>> makeCallbackDeviceKeys(const ap_device_keys_callbacks* callbacks,
                                                                    std::string& out_key_store_name,
-                                                                   std::function<void()>& out_arm) {
+                                                                   std::function<void()>& out_arm,
+                                                                   std::function<void()>& out_shutdown) {
     auto created = CallbackDeviceKeys::create(callbacks);
     if (!created.ok()) return created.error();
     std::shared_ptr<CallbackDeviceKeys> ptr = created.take();
     out_key_store_name = ptr->keyStoreName();
     out_arm = [ptr]() noexcept { ptr->arm(); };
+    out_shutdown = [ptr]() noexcept { ptr->shutdown(); };
     return std::static_pointer_cast<crypto::DeviceKeys>(std::move(ptr));
 }
 
@@ -584,7 +633,7 @@ int32_t ap_device_keys_generate(ap_device_keys** out_keys) {
         if (!keys.ok()) return keys.error();
         std::shared_ptr<crypto::SoftwareDeviceKeys> owned(keys.take().release());
         crypto::SoftwareDeviceKeys* raw = owned.get();
-        *out_keys = new ap_device_keys{std::move(owned), raw};
+        *out_keys = new ap_device_keys{std::move(owned), raw, {}};
         return okStatus();
     });
 }
@@ -599,7 +648,7 @@ int32_t ap_device_keys_from_serialized(const uint8_t* data, size_t size, ap_devi
         if (!keys.ok()) return keys.error();
         std::shared_ptr<crypto::SoftwareDeviceKeys> owned(keys.take().release());
         crypto::SoftwareDeviceKeys* raw = owned.get();
-        *out_keys = new ap_device_keys{std::move(owned), raw};
+        *out_keys = new ap_device_keys{std::move(owned), raw, {}};
         return okStatus();
     });
 }
@@ -611,7 +660,8 @@ int32_t ap_device_keys_from_callbacks(const ap_device_keys_callbacks* callbacks,
         auto adapter = CallbackDeviceKeys::create(callbacks);
         if (!adapter.ok()) return adapter.error();
         std::shared_ptr<CallbackDeviceKeys> ptr = adapter.take();
-        *out_keys = new ap_device_keys{std::static_pointer_cast<crypto::DeviceKeys>(ptr), nullptr};
+        *out_keys = new ap_device_keys{std::static_pointer_cast<crypto::DeviceKeys>(ptr), nullptr,
+                                       [ptr]() noexcept { ptr->shutdown(); }};
         ptr->arm();
         return okStatus();
     });
@@ -651,7 +701,11 @@ int32_t ap_device_keys_delete_hardware(ap_device_keys* keys) {
     });
 }
 
-void ap_device_keys_free(ap_device_keys* keys) { delete keys; }
+void ap_device_keys_free(ap_device_keys* keys) {
+    if (keys == nullptr) return;
+    if (keys->shutdown_external_keys) keys->shutdown_external_keys();
+    delete keys;
+}
 
 int32_t ap_p256_der_to_raw64(const uint8_t* der_sig, size_t der_size, ap_buffer* out_raw64) {
     reset(out_raw64);
@@ -765,6 +819,25 @@ int32_t ap_device_list_describe(const uint8_t* signed_device_list, size_t size, 
                                    {"realm", list.value().realm},
                                    {"issued_at", list.value().issued_at},
                                    {"devices", std::move(devices)}});
+    });
+}
+
+int32_t ap_dns_lookup_service_key(const char* host, ap_buffer* out_json) {
+    reset(out_json);
+    return guarded([&]() -> Status {
+        if (host == nullptr) return invalid("host is NULL");
+        if (out_json == nullptr) return invalid("output buffer is NULL");
+        const connection::DnsPinLookup lookup = connection::lookupDnsServiceKeyPin(host);
+        const bool found = lookup.status == connection::DnsPinStatus::Found;
+        return give(out_json,
+                    Json{{"status", connection::dnsPinStatusName(lookup.status)},
+                         {"fqdn", lookup.fqdn},
+                         {"service_key", found ? hexOf(lookup.service_key) : std::string()},
+                         {"fingerprint", found ? hexOf(lookup.fingerprint) : std::string()},
+                         {"fingerprint_display", found ? secure::fingerprintDisplay(lookup.fingerprint) : std::string()},
+                         {"dnssec_authenticated", lookup.dnssec_authenticated},
+                         {"source", lookup.source},
+                         {"detail", lookup.detail}});
     });
 }
 

@@ -5,9 +5,11 @@
 #include <ithaca/ap/transport/noise_datagram_link.h>
 
 #include <ithaca/crypto/hash.h>
+#include <ithaca/crypto/random.h>
 #include <ithaca/net/socket.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <limits>
@@ -50,12 +52,47 @@ uint64_t readBe64(const uint8_t* in) noexcept {
     return value;
 }
 
-std::array<uint8_t, crypto::kAeadNonceSize> makeNonce(uint64_t seq) noexcept {
+std::array<uint8_t, crypto::kAeadNonceSize> makeNonce(ByteView link_id, uint64_t seq) noexcept {
     std::array<uint8_t, crypto::kAeadNonceSize> nonce{};
+    std::memcpy(nonce.data(), link_id.data() + 8, 4);
     for (size_t i = 0; i < 8; ++i) {
         nonce[4 + i] = static_cast<uint8_t>((seq >> (8u * i)) & 0xFFu);
     }
     return nonce;
+}
+
+uint64_t nextDatagramLinkEpoch() noexcept {
+    static std::atomic<uint64_t> counter{[]() noexcept {
+        const auto now_ms = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch())
+                .count());
+        const uint64_t seed = (now_ms << 16) | uint64_t{1};
+        return seed != 0 ? seed : uint64_t{1};
+    }()};
+    const uint64_t epoch = counter.fetch_add(1, std::memory_order_relaxed);
+    return epoch != 0 ? epoch : counter.fetch_add(1, std::memory_order_relaxed);
+}
+
+Result<DatagramLinkId> generateLinkId() {
+    DatagramLinkId id{};
+    writeBe64(id.data(), nextDatagramLinkEpoch());
+    std::span<uint8_t> rand_part(id.data() + 8, 8);
+    const Status rng_status = crypto::randomBytes(rand_part);
+    if (!rng_status.ok()) return rng_status;
+    if (isAllZero(rand_part)) {
+        const Status retry = crypto::randomBytes(rand_part);
+        if (!retry.ok()) return retry;
+        if (isAllZero(rand_part)) return makeError(ErrorCode::Internal, "CSPRNG produced all-zero salt");
+    }
+    return id;
+}
+
+Result<crypto::SecretBytes> deriveLinkSubkey(ByteView base_key, const DatagramSessionId& session_id, ByteView link_id) {
+    std::array<uint8_t, kDatagramSubkeyDomain.size() + kDatagramSessionIdSize> info{};
+    std::memcpy(info.data(), kDatagramSubkeyDomain.data(), kDatagramSubkeyDomain.size());
+    std::memcpy(info.data() + kDatagramSubkeyDomain.size(), session_id.data(), session_id.size());
+    return crypto::hkdfSha256(link_id, base_key, info, kDatagramKeySize);
 }
 
 std::array<uint8_t, kAadSize> makeAad(const DatagramSessionId& session_id, ByteView header) noexcept {
@@ -138,20 +175,8 @@ public:
                     }
                     continue;
                 }
-                // Migrace peer_ je povolena jen pro autentizovany paket s vyssim `seq`.
-                if (packet.size() < kDatagramOverhead || packet.size() > kMaxDatagramWireSize ||
-                    packet[0] != kDatagramVersion || packet[1] != 0) {
-                    ++dropped_source_auth_;
-                    if (timeout_ms == 0 && ++nonblocking_attempts >= kMaxNonBlockingDrain) {
-                        return makeError(ErrorCode::Timeout, "no valid datagram available");
-                    }
-                    if (has_deadline && Clock::now() >= deadline) {
-                        return makeError(ErrorCode::Timeout, "datagram receive timed out");
-                    }
-                    continue;
-                }
-                const uint64_t seq = readBe64(packet.data() + 4);
-                if (seq == 0 || (cipher_.hasReceived() && seq <= cipher_.maxReceivedSeq())) {
+                // Migrace peer_ je povolena jen pro autentizovany paket s vyssim `seq` (nebo vyssi epochou linky po rebindu).
+                if (!cipher_.canMigratePeer(packet)) {
                     ++dropped_source_auth_;
                     if (timeout_ms == 0 && ++nonblocking_attempts >= kMaxNonBlockingDrain) {
                         return makeError(ErrorCode::Timeout, "no valid datagram available");
@@ -278,10 +303,23 @@ Result<DatagramCipher> DatagramCipher::create(DatagramCipherConfig config) {
         return makeError(ErrorCode::InvalidArgument, "send_key and recv_key must be distinct");
     }
 
+    Result<DatagramLinkId> send_link_id = generateLinkId();
+    if (!send_link_id.ok()) {
+        config.keys.wipe();
+        return send_link_id.error();
+    }
+    Result<crypto::SecretBytes> send_subkey =
+        deriveLinkSubkey(send_view, config.session_id, ByteView(send_link_id.value()));
+    if (!send_subkey.ok()) {
+        config.keys.wipe();
+        return send_subkey.error();
+    }
+
     DatagramCipher cipher;
-    cipher.send_key_ = crypto::SecretBytes(send_view);
-    cipher.recv_key_ = crypto::SecretBytes(recv_view);
+    cipher.send_subkey_ = send_subkey.take();
+    cipher.base_recv_key_ = crypto::SecretBytes(recv_view);
     cipher.session_id_ = config.session_id;
+    cipher.send_link_id_ = send_link_id.value();
     cipher.algorithm_ = config.algorithm;
     cipher.closed_ = false;
     config.keys.wipe();
@@ -291,9 +329,14 @@ Result<DatagramCipher> DatagramCipher::create(DatagramCipherConfig config) {
 DatagramCipher::~DatagramCipher() { close(); }
 
 DatagramCipher::DatagramCipher(DatagramCipher&& other) noexcept
-    : send_key_(std::move(other.send_key_)),
-      recv_key_(std::move(other.recv_key_)),
+    : send_subkey_(std::move(other.send_subkey_)),
+      base_recv_key_(std::move(other.base_recv_key_)),
+      active_recv_subkey_(std::move(other.active_recv_subkey_)),
       session_id_(other.session_id_),
+      send_link_id_(other.send_link_id_),
+      recv_link_id_(other.recv_link_id_),
+      recv_epoch_(other.recv_epoch_),
+      has_recv_link_id_(other.has_recv_link_id_),
       algorithm_(other.algorithm_),
       send_seq_(other.send_seq_),
       replay_initialized_(other.replay_initialized_),
@@ -302,15 +345,24 @@ DatagramCipher::DatagramCipher(DatagramCipher&& other) noexcept
       closed_(other.closed_),
       stats_(other.stats_) {
     other.closed_ = true;
+    other.recv_epoch_ = 0;
+    other.has_recv_link_id_ = false;
     crypto::secureZero(other.session_id_.data(), other.session_id_.size());
+    crypto::secureZero(other.send_link_id_.data(), other.send_link_id_.size());
+    crypto::secureZero(other.recv_link_id_.data(), other.recv_link_id_.size());
 }
 
 DatagramCipher& DatagramCipher::operator=(DatagramCipher&& other) noexcept {
     if (this != &other) {
         close();
-        send_key_ = std::move(other.send_key_);
-        recv_key_ = std::move(other.recv_key_);
+        send_subkey_ = std::move(other.send_subkey_);
+        base_recv_key_ = std::move(other.base_recv_key_);
+        active_recv_subkey_ = std::move(other.active_recv_subkey_);
         session_id_ = other.session_id_;
+        send_link_id_ = other.send_link_id_;
+        recv_link_id_ = other.recv_link_id_;
+        recv_epoch_ = other.recv_epoch_;
+        has_recv_link_id_ = other.has_recv_link_id_;
         algorithm_ = other.algorithm_;
         send_seq_ = other.send_seq_;
         replay_initialized_ = other.replay_initialized_;
@@ -319,16 +371,40 @@ DatagramCipher& DatagramCipher::operator=(DatagramCipher&& other) noexcept {
         closed_ = other.closed_;
         stats_ = other.stats_;
         other.closed_ = true;
+        other.recv_epoch_ = 0;
+        other.has_recv_link_id_ = false;
         crypto::secureZero(other.session_id_.data(), other.session_id_.size());
+        crypto::secureZero(other.send_link_id_.data(), other.send_link_id_.size());
+        crypto::secureZero(other.recv_link_id_.data(), other.recv_link_id_.size());
     }
     return *this;
 }
 
 void DatagramCipher::close() noexcept {
     closed_ = true;
-    send_key_ = crypto::SecretBytes();
-    recv_key_ = crypto::SecretBytes();
+    send_subkey_ = crypto::SecretBytes();
+    base_recv_key_ = crypto::SecretBytes();
+    active_recv_subkey_ = crypto::SecretBytes();
+    recv_epoch_ = 0;
+    has_recv_link_id_ = false;
     crypto::secureZero(session_id_.data(), session_id_.size());
+    crypto::secureZero(send_link_id_.data(), send_link_id_.size());
+    crypto::secureZero(recv_link_id_.data(), recv_link_id_.size());
+}
+
+bool DatagramCipher::canMigratePeer(ByteView packet) const noexcept {
+    if (closed_) return false;
+    if (packet.size() < kDatagramOverhead || packet.size() > kMaxDatagramWireSize) return false;
+    if (packet[0] != kDatagramVersion || packet[1] != 0) return false;
+    const uint64_t seq = readBe64(packet.data() + 4);
+    const ByteView pkt_link_id = packet.subspan(12, kDatagramLinkIdSize);
+    const uint64_t pkt_epoch = readBe64(pkt_link_id.data());
+    if (seq == 0 || pkt_epoch == 0 || isAllZero(pkt_link_id)) return false;
+    if (!has_recv_link_id_) return true;
+    if (crypto::constantTimeEqual(ByteView(recv_link_id_), pkt_link_id)) {
+        return !replay_initialized_ || seq > replay_max_;
+    }
+    return pkt_epoch > recv_epoch_;
 }
 
 bool DatagramCipher::canAcceptSequence(uint64_t seq) const noexcept {
@@ -374,10 +450,11 @@ Result<std::vector<uint8_t>> DatagramCipher::seal(ByteView payload, uint16_t str
     header[1] = 0;
     writeBe16(header.data() + 2, stream_tag);
     writeBe64(header.data() + 4, seq);
+    std::memcpy(header.data() + 12, send_link_id_.data(), send_link_id_.size());
 
-    const auto nonce = makeNonce(seq);
+    const auto nonce = makeNonce(ByteView(send_link_id_), seq);
     const auto aad = makeAad(session_id_, header);
-    Result<std::vector<uint8_t>> sealed = crypto::aeadSeal(algorithm_, send_key_.view(), nonce, aad, payload);
+    Result<std::vector<uint8_t>> sealed = crypto::aeadSeal(algorithm_, send_subkey_.view(), nonce, aad, payload);
     if (!sealed.ok()) return sealed.error();
 
     std::vector<uint8_t> wire;
@@ -404,25 +481,63 @@ Result<DecryptedDatagram> DatagramCipher::open(ByteView packet) {
 
     const uint16_t stream_tag = readBe16(packet.data() + 2);
     const uint64_t seq = readBe64(packet.data() + 4);
-    if (seq == 0) {
+    const ByteView pkt_link_id = packet.subspan(12, kDatagramLinkIdSize);
+    const uint64_t pkt_epoch = readBe64(pkt_link_id.data());
+    if (seq == 0 || pkt_epoch == 0 || isAllZero(pkt_link_id)) {
         ++stats_.packets_dropped_auth;
-        return makeError(ErrorCode::Format, "invalid datagram sequence number");
-    }
-    if (!canAcceptSequence(seq)) {
-        ++stats_.packets_dropped_replay;
-        return makeError(ErrorCode::VerificationFailed, "replayed datagram");
+        return makeError(ErrorCode::Format, "invalid datagram sequence or link_id");
     }
 
-    const auto nonce = makeNonce(seq);
+    const bool same_link = has_recv_link_id_ && crypto::constantTimeEqual(ByteView(recv_link_id_), pkt_link_id);
+    if (same_link) {
+        if (!canAcceptSequence(seq)) {
+            ++stats_.packets_dropped_replay;
+            return makeError(ErrorCode::VerificationFailed, "replayed datagram");
+        }
+        const auto nonce = makeNonce(pkt_link_id, seq);
+        const auto aad = makeAad(session_id_, packet.first(kDatagramHeaderSize));
+        Result<crypto::SecretBytes> plain =
+            crypto::aeadOpen(algorithm_, active_recv_subkey_.view(), nonce, aad, packet.subspan(kDatagramHeaderSize));
+        if (!plain.ok()) {
+            ++stats_.packets_dropped_auth;
+            return makeError(ErrorCode::VerificationFailed, "datagram authentication failed");
+        }
+        commitSequence(seq);
+        ++stats_.packets_received;
+        stats_.bytes_received += packet.size();
+
+        DecryptedDatagram result;
+        result.seq = seq;
+        result.stream_tag = stream_tag;
+        const ByteView plain_view = plain.value().view();
+        result.payload.assign(plain_view.begin(), plain_view.end());
+        return result;
+    }
+
+    if (has_recv_link_id_ && pkt_epoch <= recv_epoch_) {
+        ++stats_.packets_dropped_replay;
+        return makeError(ErrorCode::VerificationFailed, "stale datagram link epoch");
+    }
+
+    Result<crypto::SecretBytes> candidate_subkey = deriveLinkSubkey(base_recv_key_.view(), session_id_, pkt_link_id);
+    if (!candidate_subkey.ok()) return candidate_subkey.error();
+
+    const auto nonce = makeNonce(pkt_link_id, seq);
     const auto aad = makeAad(session_id_, packet.first(kDatagramHeaderSize));
     Result<crypto::SecretBytes> plain =
-        crypto::aeadOpen(algorithm_, recv_key_.view(), nonce, aad, packet.subspan(kDatagramHeaderSize));
+        crypto::aeadOpen(algorithm_, candidate_subkey.value().view(), nonce, aad, packet.subspan(kDatagramHeaderSize));
     if (!plain.ok()) {
         ++stats_.packets_dropped_auth;
         return makeError(ErrorCode::VerificationFailed, "datagram authentication failed");
     }
 
-    commitSequence(seq);
+    std::memcpy(recv_link_id_.data(), pkt_link_id.data(), kDatagramLinkIdSize);
+    recv_epoch_ = pkt_epoch;
+    has_recv_link_id_ = true;
+    active_recv_subkey_ = candidate_subkey.take();
+    replay_initialized_ = true;
+    replay_max_ = seq;
+    replay_window_ = 1;
     ++stats_.packets_received;
     stats_.bytes_received += packet.size();
 

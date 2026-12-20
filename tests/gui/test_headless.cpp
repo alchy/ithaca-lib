@@ -7,6 +7,7 @@
 // displeje.
 #include <doctest.h>
 
+#include "fonts.h"
 #include "gui_test_app.h"
 
 #include <ithaca/gui/app.h>
@@ -15,6 +16,8 @@
 #include <ithaca/view/grid.h>
 #include <ithaca/view/ui.h>
 
+#include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -381,4 +384,222 @@ TEST_CASE("headless: citliva schranka se po clear_after_ms vymaze jen pokud neby
     host->services().setClipboardText("user-new-note");
     frames(*host, 4);
     CHECK(host->services().clipboardText() == "user-new-note");
+}
+
+namespace {
+
+struct ScopedGuiEnv {
+    std::string key;
+    bool        had_prev = false;
+    std::string prev;
+
+    ScopedGuiEnv(const char* name, const char* val) : key(name) {
+        if (const char* cur = std::getenv(name)) {
+            had_prev = true;
+            prev = cur;
+        }
+#if defined(_WIN32)
+        _putenv_s(name, val);
+#else
+        ::setenv(name, val, 1);
+#endif
+    }
+    ~ScopedGuiEnv() {
+#if defined(_WIN32)
+        _putenv_s(key.c_str(), had_prev ? prev.c_str() : "");
+#else
+        if (had_prev) ::setenv(key.c_str(), prev.c_str(), 1);
+        else ::unsetenv(key.c_str());
+#endif
+    }
+};
+
+}  // namespace
+
+TEST_CASE("headless: M-42 citliva schranka se okamzite vymaze pri close(), pokud nebyla prepsana") {
+    gui_test::TempDir dir;
+    {
+        gui_test::ProbeLog log;
+        std::unique_ptr<gui::AppHost> host = openProbe(dir, log);
+        host->frame();
+        // Dlouhy limit 30 s, ale okno se hned zavre -> schranka se musi ihned vymazat!
+        host->services().setSensitiveClipboardText("totp-code-654321", 30000);
+        CHECK(host->services().clipboardText() == "totp-code-654321");
+        host->close();
+        CHECK(host->services().clipboardText().empty());
+    }
+    {
+        gui_test::ProbeLog log;
+        std::unique_ptr<gui::AppHost> host = openProbe(dir, log);
+        host->frame();
+        // Prepsani beznym textem pred close() -> novy text uzivatele zustane zachovan.
+        host->services().setSensitiveClipboardText("totp-code-111222", 30000);
+        host->services().setClipboardText("uzivatelska-poznamka");
+        host->close();
+        CHECK(host->services().clipboardText() == "uzivatelska-poznamka");
+    }
+}
+
+TEST_CASE("headless: H-11 vychozi AppSpec ma zakazane --screenshot/--frames/--hidden a ignoruje ITHACA_SCREENSHOT*") {
+    gui_test::TempDir dir;
+    gui::AppSpec default_spec;
+    CHECK_FALSE(default_spec.allow_test_capture_hooks);
+
+    default_spec.app_id = "ithaca-h11-test";
+    default_spec.headless = true;
+    default_spec.remember_window = false;
+    default_spec.config_dir = dir.path.string();
+
+    const std::filesystem::path shot_cli = dir.path / "forbidden_cli.png";
+    const std::filesystem::path shot_env = dir.path / "forbidden_env.png";
+    bool factory_called = false;
+
+    // 1. --screenshot s vychozim allow_test_capture_hooks == false skonci nenulovym kodem a nevytvori soubor.
+    {
+        std::string arg0 = "ithaca-h11-test";
+        std::string arg1 = "--screenshot";
+        std::string arg2 = shot_cli.string();
+        char* argv[] = {arg0.data(), arg1.data(), arg2.data(), nullptr};
+        const int rc = gui::runApp(
+            default_spec,
+            [&factory_called](gui::AppServices& services) {
+                factory_called = true;
+                services.requestQuit();
+                return std::make_unique<EverythingApp>();
+            },
+            3, argv);
+        CHECK(rc != 0);
+        CHECK_FALSE(factory_called);
+        CHECK_FALSE(std::filesystem::exists(shot_cli));
+    }
+
+    // 2. --frames a --hidden s vychozim allow_test_capture_hooks == false rovnez skonci chybou.
+    {
+        std::string arg0 = "ithaca-h11-test";
+        std::string arg1 = "--frames";
+        std::string arg2 = "5";
+        char* argv[] = {arg0.data(), arg1.data(), arg2.data(), nullptr};
+        const int rc = gui::runApp(
+            default_spec,
+            [&factory_called](gui::AppServices&) {
+                factory_called = true;
+                return std::make_unique<EverythingApp>();
+            },
+            3, argv);
+        CHECK(rc != 0);
+        CHECK_FALSE(factory_called);
+    }
+    {
+        std::string arg0 = "ithaca-h11-test";
+        std::string arg1 = "--hidden";
+        char* argv[] = {arg0.data(), arg1.data(), nullptr};
+        const int rc = gui::runApp(
+            default_spec,
+            [&factory_called](gui::AppServices&) {
+                factory_called = true;
+                return std::make_unique<EverythingApp>();
+            },
+            2, argv);
+        CHECK(rc != 0);
+        CHECK_FALSE(factory_called);
+    }
+
+    // 3. ITHACA_SCREENSHOT a ITHACA_QUIT_FRAME v prostredi se zcela ignoruji a nevznikne zadny soubor.
+    {
+        ScopedGuiEnv g1("ITHACA_SCREENSHOT", shot_env.string().c_str());
+        ScopedGuiEnv g2("ITHACA_SCREENSHOT_FRAME", "1");
+        ScopedGuiEnv g3("ITHACA_QUIT_FRAME", "1");
+
+        int drawn_frames = 0;
+        class QuitOnThirdFrameApp final : public view::IApp {
+        public:
+            QuitOnThirdFrameApp(gui::AppServices& s, int& count) : services_(s), count_(count) {}
+            void draw(view::Ui&) override {
+                ++count_;
+                if (count_ >= 3) services_.requestQuit();
+            }
+        private:
+            gui::AppServices& services_;
+            int&              count_;
+        };
+
+        std::string arg0 = "ithaca-h11-test";
+        char* argv[] = {arg0.data(), nullptr};
+        const int rc = gui::runApp(
+            default_spec,
+            [&drawn_frames](gui::AppServices& services) {
+                return std::make_unique<QuitOnThirdFrameApp>(services, drawn_frames);
+            },
+            1, argv);
+        CHECK(rc == 0);
+        CHECK(drawn_frames == 3);   // ITHACA_QUIT_FRAME=1 se neuplatnilo
+        CHECK_FALSE(std::filesystem::exists(shot_env));
+    }
+}
+
+TEST_CASE("headless: M-43 vypocet HiDPI meritka a M-44 pokryti glyfu pro cyrilici a symboly") {
+    // M-43: macOS Retina (density=2, display=2) nechava uiScale=1.0 a rasterizuje 2x;
+    // Windows/Linux 150 % a 200 % (density=1, display=1.5 / 2.0) zvetsi uiScale i rasterizaci.
+    CHECK(gui::computeDisplayUiScale(1.0f, 1.0f) == doctest::Approx(1.0f));
+    CHECK(gui::computeFontRasterScale(1.0f, 1.0f) == doctest::Approx(1.0f));
+
+    CHECK(gui::computeDisplayUiScale(2.0f, 2.0f) == doctest::Approx(1.0f));
+    CHECK(gui::computeFontRasterScale(2.0f, 2.0f) == doctest::Approx(2.0f));
+
+    CHECK(gui::computeDisplayUiScale(1.0f, 1.5f) == doctest::Approx(1.5f));
+    CHECK(gui::computeFontRasterScale(1.0f, 1.5f) == doctest::Approx(1.5f));
+
+    CHECK(gui::computeDisplayUiScale(1.0f, 2.0f) == doctest::Approx(2.0f));
+    CHECK(gui::computeFontRasterScale(1.0f, 2.0f) == doctest::Approx(2.0f));
+
+    // M-44: Overeni skutecnych glyfu v postavenem atlasu (nikoli fallback '?').
+    gui_test::TempDir dir;
+    gui_test::ProbeLog log;
+    std::unique_ptr<gui::AppHost> host = openProbe(dir, log);
+    host->frame();
+
+    const gui::ResolvedFont body = gui::resolveFont(view::Font::Body);
+    const gui::ResolvedFont title = gui::resolveFont(view::Font::Title);
+    REQUIRE(body.font != nullptr);
+    REQUIRE(title.font != nullptr);
+
+    // Stredoevropska a vychodoevropska latinka (Extended-A/B), cyrilice (U+0416 Ж), interpunkce, sipky, symboly.
+    const ImWchar required_codepoints[] = {
+        0x010D,  // č
+        0x0159,  // ř
+        0x017E,  // ž
+        0x01FD,  // ǽ (Latin Extended-B)
+        0x0219,  // ș (Latin Extended-B)
+        0x0416,  // Ж (Cyrillic)
+        0x042F,  // Я (Cyrillic)
+        0x044F,  // я (Cyrillic)
+        0x2013,  // –
+        0x2014,  // —
+        0x2026,  // …
+        0x2022,  // •
+        0x201E,  // „
+        0x201C,  // “
+        0x2190,  // ←
+        0x2192,  // →
+        0x21BB,  // ↻
+        0x25B6,  // ▶
+        0x25CF,  // ●
+        0x25CB,  // ○
+        0x2713,  // ✓
+        0x2717,  // ✗
+    };
+    for (const ImWchar cp : required_codepoints) {
+        CHECK_MESSAGE(body.font->FindGlyphNoFallback(cp) != nullptr, "missing Body glyph U+", std::hex, static_cast<int>(cp));
+        CHECK_MESSAGE(title.font->FindGlyphNoFallback(cp) != nullptr, "missing Title glyph U+", std::hex, static_cast<int>(cp));
+    }
+#if defined(__APPLE__)
+    // Na macOS se slouci systemove pismo (SFNS / Apple Symbols) pro doplnkove UI symboly.
+    for (const ImWchar sym : {static_cast<ImWchar>(0x2699),   // ⚙
+                              static_cast<ImWchar>(0x25B8),   // ▸
+                              static_cast<ImWchar>(0x25BE),   // ▾
+                              static_cast<ImWchar>(0x263E)})  // ☾
+    {
+        CHECK_MESSAGE(body.font->FindGlyphNoFallback(sym) != nullptr, "missing macOS fallback symbol U+", std::hex, static_cast<int>(sym));
+    }
+#endif
 }

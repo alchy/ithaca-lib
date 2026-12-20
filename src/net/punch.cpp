@@ -43,6 +43,7 @@ using Clock = std::chrono::steady_clock;
 constexpr uint8_t kPing = 1;
 constexpr uint8_t kPong = 2;
 constexpr size_t  kPacket = 4 + 1 + 16 + 8;   // "APP1", druh, token, cas odesilatele
+constexpr int     kMaxZeroDatagramDrain = 4096;
 
 #if defined(_WIN32)
 using Socket = SOCKET;
@@ -97,6 +98,7 @@ int receiveWithDeadline(intptr_t socket, int timeout_ms, std::span<uint8_t> buff
 
     const bool has_deadline = timeout_ms > 0;
     const auto deadline = has_deadline ? (Clock::now() + std::chrono::milliseconds(timeout_ms)) : Clock::time_point{};
+    int        empty_drained = 0;
 
     for (;;) {
         int wait_ms = -1;
@@ -145,7 +147,14 @@ int receiveWithDeadline(intptr_t socket, int timeout_ms, std::span<uint8_t> buff
         }
         if ((entries[0].revents & POLLERR) != 0) {
             clearSocketError(socket);
-            return -1;
+            if ((entries[0].revents & (POLLIN
+#if defined(_WIN32)
+                                       | POLLRDNORM
+#endif
+                                       )) == 0) {
+                if (timeout_ms == 0 || ++empty_drained >= kMaxZeroDatagramDrain) return 0;
+                continue;
+            }
         }
 
         sockaddr_in address{};
@@ -157,7 +166,8 @@ int receiveWithDeadline(intptr_t socket, int timeout_ms, std::span<uint8_t> buff
             return static_cast<int>(got);
         }
         if (got == 0) {
-            if (timeout_ms == 0) return 0;
+            // Prazdny (0-bajtovy) UDP datagram zahodit a pokracovat, aby zaplava prazdnych paketu nevyhladovela platne.
+            if (++empty_drained >= kMaxZeroDatagramDrain && timeout_ms == 0) return 0;
             continue;
         }
 #if defined(_WIN32)
@@ -167,10 +177,20 @@ int receiveWithDeadline(intptr_t socket, int timeout_ms, std::span<uint8_t> buff
             if (timeout_ms == 0) return 0;
             continue;
         }
+        if (err == WSAECONNRESET || err == WSAENETRESET || err == WSAEMSGSIZE) {
+            clearSocketError(socket);
+            if (++empty_drained >= kMaxZeroDatagramDrain && timeout_ms == 0) return 0;
+            continue;
+        }
 #else
         if (errno == EINTR) continue;
         if (errno == EAGAIN || errno == EWOULDBLOCK) {
             if (timeout_ms == 0) return 0;
+            continue;
+        }
+        if (errno == ECONNREFUSED || errno == EHOSTUNREACH || errno == ENETUNREACH) {
+            clearSocketError(socket);
+            if (++empty_drained >= kMaxZeroDatagramDrain && timeout_ms == 0) return 0;
             continue;
         }
 #endif
@@ -248,8 +268,26 @@ void UdpProbe::close() noexcept {
 Status UdpProbe::open() {
     if (socket_ != -1) return makeError(ErrorCode::InvalidArgument, "already open");
     if (!startNetwork()) return makeError(ErrorCode::Io, "network is not available");
+#if defined(_WIN32)
+    DWORD wsa_flags = WSA_FLAG_OVERLAPPED;
+#  ifdef WSA_FLAG_NO_HANDLE_INHERIT
+    wsa_flags |= WSA_FLAG_NO_HANDLE_INHERIT;
+#  endif
+    Socket created = WSASocketW(AF_INET, SOCK_DGRAM, IPPROTO_UDP, nullptr, 0, wsa_flags);
+    if (created == INVALID_SOCKET) created = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (created == INVALID_SOCKET) return makeError(ErrorCode::Io, "cannot create a UDP socket");
+    (void)SetHandleInformation(reinterpret_cast<HANDLE>(created), HANDLE_FLAG_INHERIT, 0);
+#else
+#  if defined(SOCK_CLOEXEC)
+    Socket created = ::socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, IPPROTO_UDP);
+    if (created < 0 && errno == EINVAL) created = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+#  else
     const Socket created = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    if (static_cast<intptr_t>(created) == -1) return makeError(ErrorCode::Io, "cannot create a UDP socket");
+#  endif
+    if (created < 0) return makeError(ErrorCode::Io, "cannot create a UDP socket");
+    const int fd_flags = fcntl(created, F_GETFD, 0);
+    if (fd_flags >= 0) (void)fcntl(created, F_SETFD, fd_flags | FD_CLOEXEC);
+#endif
     sockaddr_in address{};
     address.sin_family = AF_INET;
     socklen_t length = sizeof(address);
@@ -274,10 +312,11 @@ Status UdpProbe::open() {
     socket_ = static_cast<intptr_t>(created);
     port_ = ntohs(address.sin_port);
 #if defined(_WIN32)
-    // Odmitnuty port (mrtvy kandidat) jinak vraci chybu pri dalsim cteni.
+    // Odmitnuty port nebo nedostupna sit (ICMP Port / Net Unreachable) jinak vraci chybu pri dalsim cteni.
     BOOL  report = FALSE;
     DWORD returned = 0;
     (void)WSAIoctl(created, _WSAIOW(IOC_VENDOR, 12), &report, sizeof(report), nullptr, 0, &returned, nullptr, nullptr);   // SIO_UDP_CONNRESET
+    (void)WSAIoctl(created, _WSAIOW(IOC_VENDOR, 15), &report, sizeof(report), nullptr, 0, &returned, nullptr, nullptr);   // SIO_UDP_NETRESET
 #endif
     const int buffer_bytes = 2 << 20;   // rychly prenos po prime ceste, jinak se datagramy ztraceji uz tady
     (void)setsockopt(created, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&buffer_bytes), sizeof(buffer_bytes));

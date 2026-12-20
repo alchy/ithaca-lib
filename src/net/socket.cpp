@@ -53,7 +53,22 @@ int  lastError() noexcept { return WSAGetLastError(); }
 bool wouldBlock(int code) noexcept { return code == WSAEWOULDBLOCK || code == WSAEINPROGRESS; }
 bool interrupted(int code) noexcept { return code == WSAEINTR; }
 void closeNative(NativeSocket socket) noexcept { closesocket(socket); }
+bool preventInheritance(NativeSocket socket) noexcept {
+    if (socket == kInvalid) return false;
+    return SetHandleInformation(reinterpret_cast<HANDLE>(socket), HANDLE_FLAG_INHERIT, 0) != 0;
+}
+NativeSocket createNativeSocket(int domain, int type, int protocol) noexcept {
+    DWORD flags = WSA_FLAG_OVERLAPPED;
+#ifdef WSA_FLAG_NO_HANDLE_INHERIT
+    flags |= WSA_FLAG_NO_HANDLE_INHERIT;
+#endif
+    NativeSocket socket = WSASocketW(domain, type, protocol, nullptr, 0, flags);
+    if (socket == kInvalid) socket = ::socket(domain, type, protocol);
+    if (socket != kInvalid) (void)preventInheritance(socket);
+    return socket;
+}
 bool setNonBlocking(NativeSocket socket) noexcept {
+    (void)preventInheritance(socket);
     u_long enabled = 1;
     return ioctlsocket(socket, FIONBIO, &enabled) == 0;
 }
@@ -68,11 +83,25 @@ int  lastError() noexcept { return errno; }
 bool wouldBlock(int code) noexcept { return code == EAGAIN || code == EWOULDBLOCK || code == EINPROGRESS; }
 bool interrupted(int code) noexcept { return code == EINTR; }
 void closeNative(NativeSocket socket) noexcept { ::close(socket); }
+bool preventInheritance(NativeSocket socket) noexcept {
+    if (socket < 0) return false;
+    const int descriptor_flags = fcntl(socket, F_GETFD, 0);
+    return descriptor_flags >= 0 && fcntl(socket, F_SETFD, descriptor_flags | FD_CLOEXEC) == 0;
+}
+NativeSocket createNativeSocket(int domain, int type, int protocol) noexcept {
+#if defined(SOCK_CLOEXEC)
+    NativeSocket socket = ::socket(domain, type | SOCK_CLOEXEC, protocol);
+    if (socket == kInvalid && errno == EINVAL) socket = ::socket(domain, type, protocol);
+#else
+    NativeSocket socket = ::socket(domain, type, protocol);
+#endif
+    if (socket != kInvalid) (void)preventInheritance(socket);
+    return socket;
+}
 bool setNonBlocking(NativeSocket socket) noexcept {
+    if (!preventInheritance(socket)) return false;
     const int flags = fcntl(socket, F_GETFL, 0);
     if (flags < 0 || fcntl(socket, F_SETFL, flags | O_NONBLOCK) != 0) return false;
-    const int descriptor_flags = fcntl(socket, F_GETFD, 0);
-    if (descriptor_flags >= 0) (void)fcntl(socket, F_SETFD, descriptor_flags | FD_CLOEXEC);   // nededi se do podprocesu
     return true;
 }
 #  if defined(MSG_NOSIGNAL)
@@ -219,7 +248,7 @@ struct Attempt {
 
 Attempt connectOne(const addrinfo& address, int timeout_ms, Waker* cancel) noexcept {
     Attempt attempt;
-    const NativeSocket socket = ::socket(address.ai_family, address.ai_socktype, address.ai_protocol);
+    const NativeSocket socket = createNativeSocket(address.ai_family, address.ai_socktype, address.ai_protocol);
     if (socket == kInvalid) {
         attempt.error = lastError();
         return attempt;
@@ -274,7 +303,7 @@ Result<std::unique_ptr<Waker>> Waker::create() {
     std::unique_ptr<Waker> waker(new Waker());
 #if defined(_WIN32)
     // Soket UDP na 127.0.0.1 spojeny sam se sebou: zapis jednoho bajtu ho ucini citelnym.
-    const NativeSocket socket = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    const NativeSocket socket = createNativeSocket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (socket == kInvalid) return makeError(ErrorCode::Io, errorNumberText("socket", lastError()));
     sockaddr_in address{};
     address.sin_family = AF_INET;
@@ -291,9 +320,17 @@ Result<std::unique_ptr<Waker>> Waker::create() {
     waker->read_ = waker->write_ = handleOf(socket);
 #else
     int ends[2] = {-1, -1};
+#  if defined(__linux__)
+    if (pipe2(ends, O_CLOEXEC | O_NONBLOCK) != 0) return makeError(ErrorCode::Io, errorNumberText("pipe", lastError()));
+#  else
     if (pipe(ends) != 0) return makeError(ErrorCode::Io, errorNumberText("pipe", lastError()));
-    (void)setNonBlocking(ends[0]);
-    (void)setNonBlocking(ends[1]);
+    if (!setNonBlocking(ends[0]) || !setNonBlocking(ends[1])) {
+        const int code = lastError();
+        closeNative(ends[0]);
+        closeNative(ends[1]);
+        return makeError(ErrorCode::Io, errorNumberText("pipe", code));
+    }
+#  endif
     waker->read_ = ends[0];
     waker->write_ = ends[1];
 #endif
@@ -448,7 +485,7 @@ Result<std::pair<TcpSocket, TcpSocket>> TcpSocket::pair() {
     NativeSocket ends[2] = {kInvalid, kInvalid};
 #if defined(_WIN32)
     // Naslouchani na 127.0.0.1 s portem od systemu, jedno spojeni, hned zavrit.
-    const NativeSocket listener = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    const NativeSocket listener = createNativeSocket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (listener == kInvalid) return makeError(ErrorCode::Io, errorNumberText("socket", lastError()));
     setOption(listener, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
     sockaddr_in address{};
@@ -458,12 +495,12 @@ Result<std::pair<TcpSocket, TcpSocket>> TcpSocket::pair() {
     bool ok = bind(listener, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0 &&
               getsockname(listener, reinterpret_cast<sockaddr*>(&address), &length) == 0 && ::listen(listener, 1) == 0;
     if (ok) {
-        ends[0] = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        ends[0] = createNativeSocket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
         ok = ends[0] != kInvalid && ::connect(ends[0], reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0;
     }
     if (ok) {
         ends[1] = ::accept(listener, nullptr, nullptr);
-        ok = ends[1] != kInvalid;
+        ok = ends[1] != kInvalid && preventInheritance(ends[1]);
     }
     int code = ok ? 0 : lastError();
     closeNative(listener);
@@ -486,7 +523,14 @@ Result<std::pair<TcpSocket, TcpSocket>> TcpSocket::pair() {
     prepareSocket(ends[0], true, false);
     prepareSocket(ends[1], true, false);
 #else
-    if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends) != 0) return makeError(ErrorCode::Io, errorNumberText("socketpair", lastError()));
+#  if defined(SOCK_CLOEXEC)
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, ends) != 0)
+#  endif
+    {
+        if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends) != 0) {
+            return makeError(ErrorCode::Io, errorNumberText("socketpair", lastError()));
+        }
+    }
 #  if defined(SO_NOSIGPIPE)
     setOption(ends[0], SOL_SOCKET, SO_NOSIGPIPE, 1);
     setOption(ends[1], SOL_SOCKET, SO_NOSIGPIPE, 1);
@@ -541,7 +585,7 @@ Result<TcpListener> TcpListener::listen(const std::string& address, uint16_t por
         return makeError(ErrorCode::InvalidArgument, "listen address must be a numeric address");
     }
     const addrinfo& entry = *addresses.head;
-    const NativeSocket socket = ::socket(entry.ai_family, entry.ai_socktype, entry.ai_protocol);
+    const NativeSocket socket = createNativeSocket(entry.ai_family, entry.ai_socktype, entry.ai_protocol);
     if (socket == kInvalid) return makeError(ErrorCode::Io, errorNumberText("socket", lastError()));
 #if !defined(_WIN32)
     setOption(socket, SOL_SOCKET, SO_REUSEADDR, 1);   // na Windows by volba dovolila port prevzit
@@ -571,7 +615,12 @@ Result<TcpSocket> TcpListener::accept(int timeout_ms, Waker* waker) {
         if (waited.timed_out) return makeError(ErrorCode::Timeout, "no connection arrived in time");
         sockaddr_storage peer{};
         SocketLength     length = sizeof(peer);
+#if defined(__linux__) && defined(SOCK_CLOEXEC) && defined(SOCK_NONBLOCK)
+        const NativeSocket accepted =
+            ::accept4(nativeOf(handle_), reinterpret_cast<sockaddr*>(&peer), &length, SOCK_CLOEXEC | SOCK_NONBLOCK);
+#else
         const NativeSocket accepted = ::accept(nativeOf(handle_), reinterpret_cast<sockaddr*>(&peer), &length);
+#endif
         if (accepted == kInvalid) {
             const int code = lastError();
             if (wouldBlock(code) || interrupted(code)) continue;

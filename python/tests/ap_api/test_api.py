@@ -192,7 +192,7 @@ class HelperTests(unittest.TestCase):
                                   "color": "red"}, 0)
         self.assertIn("color", str(raised.exception))
         with self.assertRaises(TypeError):
-            core.email_hint(b"tomas@firma.cz")
+            core.email_hint(b"tomas@example.test")
 
     def test_garbage_from_the_network_closes_the_connection(self):
         connection = server.create_relay_core(bytes.fromhex(self.world["service_private_key"])).create_connection(
@@ -265,6 +265,18 @@ class HelperTests(unittest.TestCase):
         with self.assertRaises(ap.InvalidArgumentError):
             core.DeviceKeys.from_callbacks(bad_hw)
         self.assertEqual(len(core._LIVE_HARDWARE_BINDINGS), live_before)
+
+        # 4. dns_lookup_service_key: lokalni / testovaci domena vrati skipped_local bez sitoveho volani.
+        dns_res = ap.dns_lookup_service_key("Relay.Example.Test")
+        self.assertIsInstance(dns_res, dict)
+        self.assertEqual(dns_res.status, "skipped_local")
+        self.assertEqual(dns_res.fqdn, "_ap.relay.example.test")
+        self.assertEqual(dns_res.service_key, b"")
+        self.assertEqual(dns_res.fingerprint, b"")
+        self.assertEqual(dns_res.fingerprint_display, "")
+        self.assertFalse(dns_res.dnssec_authenticated)
+        self.assertEqual(dns_res.source, "local")
+        self.assertEqual(core.dns_lookup_service_key("localhost").status, "skipped_local")
 
 
 if __name__ == "__main__":

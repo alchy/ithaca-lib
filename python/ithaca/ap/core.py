@@ -527,6 +527,16 @@ def compat(relay: str, client_version: str, transport: dict | None = None) -> Re
     return call_json(lib.ap_relay_compat, text(relay), text(client_version), *_optional_json(transport))
 
 
+def dns_lookup_service_key(host: str) -> Record:
+    """Overi DNS TXT zaznam `_ap.<host>` pres sifrovane DoH (v=ap1; key=<64 hex>; fp=<64 hex>).
+
+    Vraci Record (dict): status ("found" | "not_found" | "skipped_local" | "unavailable" |
+    "invalid_record"), fqdn, service_key (bytes: 32 B pri "found", jinak b""), fingerprint
+    (bytes: 32 B pri "found", jinak b""), fingerprint_display, dnssec_authenticated (bool),
+    source, detail."""
+    return call_json(lib.ap_dns_lookup_service_key, text(host))
+
+
 def _optional_json(value) -> tuple:
     return (ffi.NULL, 0) if value is None else json_argument(value)
 

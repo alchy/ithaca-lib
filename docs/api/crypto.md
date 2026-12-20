@@ -11,16 +11,20 @@ stavební kameny, které potřebují, a nic víc:
 - SHA-256, HMAC-SHA256, HKDF-SHA256,
 - ověřené šifrování (AEAD) ChaCha20-Poly1305 a AES-256-GCM,
 - X25519 (jednorázové klíče handshaku),
-- křivku P-256: deterministický podpis ECDSA-SHA256 se surovým výstupem `r‖s`, ověření, ECDH,
-  validaci veřejného klíče,
+- křivku P-256: deterministický podpis ECDSA-SHA256 se surovým výstupem `r‖s` normalizovaným na
+  Low-S, přísné Low-S ověření (`p256Verify`), ECDH, validaci veřejného klíče,
 - bezpečnou náhodu, porovnání v konstantním čase, tajné bajty, které se při zániku vynulují,
-- **port identity zařízení `DeviceKeys`** („čip“) a jeho softwarovou implementaci pro testy,
+- **port identity zařízení `DeviceKeys`** („čip“), jeho produkční desktopovou implementaci
+  **`PlatformDeviceKeys`** (macOS Secure Enclave / Keychain, Windows NCrypt TPM 2.0 / CNG,
+  Linux kernel user keyring) a softwarovou implementaci `SoftwareDeviceKeys` pro testy,
+- **úložiště tajemství OS `PlatformSecretStore`** (macOS Keychain, Windows DPAPI, Linux user keyring)
+  pro 32B master klíče lokálních databází a TOTP KEK s garancí nulového otevřeného textu na disku,
 - **klienta TLS** (`TlsClient`, TLS 1.3 / 1.2) nad cizím proudem bajtů, s ověřením certifikátu
   serveru úložištěm důvěry systému – viz [TLS klient](#tls-klient).
 
 Komponenta **žádnou kryptografii sama neimplementuje**, nesahá na síť ani na log a nezakládá
-vlákna (soket pod TLS dodává vrstva nad ní portem `ByteStream`; ze souborů čte jen svazek CA
-systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují – vrstvy nad
+vlákna (soket pod TLS dodává vrstva nad ní portem `ByteStream`; na disk sahají pouze svazek CA
+na Linuxu a šifrované obálky / veřejné značky `PlatformDeviceKeys` a `PlatformSecretStore`). Typy mbedTLS se ve veřejných hlavičkách neobjevují – vrstvy nad
 `crypto` mbedTLS nevidí a nesmějí ho vkládat.
 
 ## Závislosti
@@ -29,23 +33,27 @@ systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují –
 - Cizí knihovna mbedTLS (`ithaca::3p_mbedtls`, linkovaná `PRIVATE`); konfigurace je v
   `src/crypto/mbedtls/ithaca_mbedtls_config.h`, viz [third_party.md](third_party.md).
 - Systém: zdroj entropie (Windows `BCryptGenRandom` – knihovna `bcrypt`; Linux `getrandom`;
-  macOS `/dev/urandom`); úložiště důvěry pro TLS (Windows `crypt32`, macOS `Security.framework`
-  a `CoreFoundation`, Linux soubory se svazkem CA).
+  macOS `/dev/urandom`); úložiště důvěry a klíčů platformy (Windows `crypt32`, `ncrypt`, `advapi32`,
+  `bcrypt`; macOS `Security.framework` a `CoreFoundation.framework`; Linux svazek CA a přímé
+  syscally `SYS_add_key` / `SYS_keyctl` pro jaderný user keyring `@u` bez externích knihoven).
 - Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::crypto)`,
   vkládání `#include <ithaca/crypto/p256.h>`.
 
 ## Vlákna a real-time
 
-- Volné funkce (`sha256`, `aeadSeal`, `p256Sign` …) lze volat z libovolného vlákna. mbedTLS se
-  překládá bez vlastních zámků, proto komponenta všechna volání PSA řadí **jedním vnitřním zámkem**;
-  souběžná volání jsou bezpečná, ale neběží paralelně. (Sestavení s doplňkem konfigurace
+- Volné funkce (`sha256`, `aeadSeal`, `p256Sign` …) lze volat z libovolného vlákna. AEAD
+  (`aeadSeal`, `aeadOpen` i různé instance `AeadCipher`) běží **plně paralelně bez globálního
+  zámku PSA** a všechny rozvržené klíčové buffery při zániku nuluje (`secureZero`). Operace nad
+  tabulkou klíčů a generátorem PSA Crypto komponenta řadí **jedním vnitřním zámkem**;
+  souběžná volání jsou bezpečná. (Sestavení s doplňkem konfigurace
   aplikace (`ITHACA_LIB_MBEDTLS_USER_CONFIG`, např. při sdílení Mbed TLS s libssh) má v mbedTLS zámky navíc
-  zapnuté – [third_party](third_party.md); zámek komponenty zůstává a rozhraní ani chování se nemění.)
+  zapnuté – [third_party](third_party.md); rozhraní ani chování se nemění.)
 - **Nic z komponenty není `RT-SAFE`** kromě `secureZero` a `constantTimeEqual` (ostatní alokují
-  a zamykají). Nevolat z audio vlákna.
+  nebo zamykají). Nevolat z audio vlákna.
 - První volání v procesu inicializuje PSA Crypto (načte entropii systému); trvá déle než další.
-- Objekt `SecretBytes` a instance `DeviceKeys` patří jednomu vláknu. Volání `DeviceKeys` smí
-  blokovat (skutečný čip odpovídá desítky milisekund) – nikdy z GUI vlákna.
+- Objekt `SecretBytes` a `AeadCipher` patří jednomu vláknu. `PlatformDeviceKeys` i `PlatformSecretStore`
+  mají vlastní synchronizaci, ale jejich volání smí blokovat na IPC / čipu (desítky milisekund) –
+  nikdy nevolat z RT ani přímo z vykreslovací smyčky GUI vlákna.
 
 ## Hlavičky
 
@@ -54,10 +62,12 @@ systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují –
 | `ithaca/crypto/secret_bytes.h` | `ByteView`, `SecretBytes`, `secureZero`, `constantTimeEqual` |
 | `ithaca/crypto/random.h` | `randomBytes`, `randomSecret` |
 | `ithaca/crypto/hash.h` | `sha256`, `hmacSha256`, `hkdfSha256`, `hkdfSha256Extract`, `hkdfSha256Expand` |
-| `ithaca/crypto/aead.h` | `AeadAlgorithm`, `aeadSeal`, `aeadOpen` |
+| `ithaca/crypto/aead.h` | `AeadAlgorithm`, `AeadCipher`, `aeadSeal`, `aeadOpen` |
 | `ithaca/crypto/x25519.h` | `X25519KeyPair`, `x25519GenerateKeyPair`, `x25519KeyPairFromPrivateKey`, `x25519SharedSecret` |
-| `ithaca/crypto/p256.h` | `P256KeyPair`, `p256GenerateKeyPair`, `p256KeyPairFromPrivateKey`, `p256ParsePublicKey`, `p256Sign`, `p256Verify`, `p256SharedSecret` |
+| `ithaca/crypto/p256.h` | `P256KeyPair`, `p256GenerateKeyPair`, `p256KeyPairFromPrivateKey`, `p256ParsePublicKey`, `p256Sign`, `p256NormalizeLowS`, `p256DerToRaw64LowS`, `p256Verify`, `p256SharedSecret` |
 | `ithaca/crypto/device_keys.h` | port `DeviceKeys` |
+| `ithaca/crypto/platform_device_keys.h` | `PlatformDeviceKeys` – produkční hardwarové / OS úložiště klíčů zařízení |
+| `ithaca/crypto/platform_secret_store.h` | `PlatformSecretStore` – úložiště 32B tajemství v OS (Keychain, DPAPI, Linux keyring) |
 | `ithaca/crypto/software_device_keys.h` | `SoftwareDeviceKeys` – implementace portu v paměti (testy, M1a) |
 | `ithaca/crypto/tls.h` | `TlsClient`, `TlsTrust`, port `ByteStream`, `TlsStatus`, `TlsFailure` |
 
@@ -89,7 +99,7 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 |---|---|
 | veřejný klíč P-256 | nekomprimovaný SEC1, 65 B: `0x04 ‖ X ‖ Y`; komprimovaný a hybridní tvar se odmítá |
 | soukromý klíč P-256 | skalár 32 B, big-endian, v rozsahu 1 … n−1 |
-| podpis ECDSA P-256 | surový `r ‖ s`, 64 B, kanonický Low-S (`s ≤ n / 2`; žádné DER na drátě – pro převod z čipu / KMS slouží přísný `p256DerToRaw64LowS` a `p256NormalizeLowS`) |
+| podpis ECDSA P-256 | surový `r ‖ s`, 64 B, kanonický Low-S (`1 ≤ r < n`, `1 ≤ s ≤ n / 2`; `p256Sign` vždy vrací Low-S a `p256Verify` High-S podpisy `s > n / 2` přísně odmítá s `VerificationFailed`; žádné DER na drátě – pro převod z čipu / KMS slouží přísný `p256DerToRaw64LowS` a `p256NormalizeLowS`) |
 | sdílené tajemství P-256 | souřadnice X společného bodu, 32 B |
 | klíče a tajemství X25519 | surových 32 B podle RFC 7748 |
 | výstup AEAD | šifrový text `‖` značka (16 B) |
@@ -99,12 +109,53 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 - **Výstup ECDH (`p256SharedSecret`, `x25519SharedSecret`, `DeviceKeys::agree`) není klíč.** Vždy
   ho prožeňte `hkdfSha256` s popisem účelu v `info`.
 - **Dvojice (klíč, nonce) se u AEAD nesmí opakovat.** O jedinečnost nonce se stará volající.
-- **Podpis je deterministický** (RFC 6979): stejný klíč a zpráva dají stejné bajty. Přesto se podpisy
-  **nikdy neporovnávají ani nehashují** jako identifikátor – ECDSA je tvárný (k `(r, s)` platí
-  i `(r, n−s)`) a skutečný čip determinismus zaručit nemusí.
+- **Podpis je kanonický Low-S:** `p256Sign` podepisuje deterministicky (RFC 6979) a výstup vždy
+  normalizuje na `1 ≤ s ≤ n / 2`; `p256Verify` nekanonické High-S podpisy (`s > n / 2`) odmítá
+  s `VerificationFailed`. Přesto se podpisy **nikdy neporovnávají ani nehashují** jako
+  identifikátor – skutečný čip (Secure Enclave, TPM 2.0) determinismus RFC 6979 nepoužívá.
 - Tajemství, značky a kódy porovnávejte jen `constantTimeEqual`, nikdy `memcmp` ani `==`.
 - Veřejný klíč přijatý ze sítě převeďte na `P256PublicKey` funkcí `p256ParsePublicKey` – ta ověří,
   že bod leží na křivce. (`p256Verify` a `p256SharedSecret` ověřují klíč samy.)
+
+## Úložiště klíčů a tajemství platformy (`PlatformDeviceKeys` a `PlatformSecretStore`)
+
+### `PlatformDeviceKeys`
+
+Produkční desktopová implementace portu `DeviceKeys` (`ithaca/crypto/platform_device_keys.h`):
+
+- **macOS:** Při `Options::use_secure_enclave == true` nejprve zkusí vytvořit neexportovatelné klíče
+  v **Secure Enclave** (`kSecAttrTokenIDSecureEnclave`, `storeKind() == "macos_secure_enclave"`).
+  Pokud binárka nemá provisioning entitlement (`errSecMissingEntitlement = -34018`, např. CLI nebo
+  CTest) nebo hardware Secure Enclave nemá, použije při **prvním založení** 256bitový náhodný KEK
+  uložený v **macOS Keychain** (`kSecClassGenericPassword`, `storeKind() == "macos_keychain"`),
+  kterým zašifruje skaláry P-256 obálkou AES-256-GCM (`0600`, atomický zápis) s AAD vázaným na
+  `service_name`, `account_or_profile_id` a oba veřejné klíče.
+- **Windows:** Nejprve zkusí **TPM 2.0** (`MS_PLATFORM_CRYPTO_PROVIDER`, `storeKind() == "windows_tpm"`).
+  Pouze pokud je TPM nedostupný při prvním založení, přejde na neexportovatelný **Windows CNG KSP**
+  (`MS_KEY_STORAGE_PROVIDER` bez `NCRYPT_ALLOW_EXPORT_FLAG`, `storeKind() == "windows_cng"`).
+  Výstup podpisu normalizuje na Low-S a surový sekret ECDH převádí na big-endian podle RFC 5903.
+- **Linux:** Ukládá 256bitový náhodný KEK do jaderného user keyringu (`@u`, `KEY_SPEC_USER_KEYRING`)
+  přímými syscally `SYS_add_key` / `SYS_keyctl` (`storeKind() == "linux_keyring"`) a skaláry balí
+  obálkou AES-256-GCM (`0600`).
+- **Fail-closed pravidla:** Výchozí `allow_software_fallback` je **`false`**. Jakmile v `metadata_dir`
+  existuje značka nebo obálka klíčů (nebo v OS úložišti visí osiřelý klíč bez metadat), jakékoli
+  selhání čipu / Keychainu / TPM / AEAD značky selže **fail-closed** – klíče se nikdy tiše
+  nepřegenerují ani nedegradují na slabší backend. `deleteKeys()` (i `DeviceKeys::deleteStoredKeys()`)
+  trvale smaže klíče z OS úložiště i obálku na disku. `profileIdFromDirectory(dir)` počítá
+  64znakový hex SHA-256 kanonické cesty profilu, aby více profilů na jednom stroji nekolidovalo.
+
+### `PlatformSecretStore`
+
+Cross-platformní úložiště krátkých tajemství (`ithaca/crypto/platform_secret_store.h`) pro 32B
+`master_key` lokální šifrované databáze (`AeadVfs`) a hardwarový/OS KEK TOTP trezoru:
+
+- `backendName()` vrací `"macos_keychain"`, `"windows_dpapi"` nebo `"linux_keyring"`.
+- Na macOS ukládá přímo do Keychain (`kSecClassGenericPassword`), na Windows chrání tajemství přes
+  DPAPI (`CryptProtectData` s `CRYPTPROTECT_UI_FORBIDDEN` a entropií `service + account`), na Linuxu
+  balí přes 256bitový KEK v `KEY_SPEC_USER_KEYRING` + AES-256-GCM (`0600`).
+- Na žádné platformě se nikdy nezapíše jediný bajt otevřeného tajemství na disk.
+- `loadOrCreateSecret` vytvoří nové tajemství **výhradně** při `ErrorCode::NotFound`; zamčený
+  Keychain, poškozená obálka nebo nesoulad délky selže fail-closed.
 
 ### `SoftwareDeviceKeys` – jen testy a milník M1a
 
@@ -222,10 +273,12 @@ přidružená data – určuje vrstva L2 a `docs/protocols/`.)
 | Test | Co ověřuje |
 |---|---|
 | `test_crypto_hash` | SHA-256 (FIPS 180-4), HMAC (RFC 4231, případy 1–4, 6, 7), HKDF (RFC 5869, případy 1–3), neplatné délky |
-| `test_crypto_aead` | ChaCha20-Poly1305 (RFC 8439, kap. 2.8.2), AES-256-GCM (vektory specifikace GCM 13, 14, 16); pozměněný každý bajt výstupu, AAD, nonce, klíč; krátké vstupy |
+| `test_crypto_aead` | ChaCha20-Poly1305 (RFC 8439, kap. 2.8.2), AES-256-GCM (vektory specifikace GCM 13, 14, 16), `AeadCipher` včetně paralelního běhu z více vláken; pozměněný každý bajt výstupu, AAD, nonce, klíč; krátké vstupy |
 | `test_crypto_x25519` | RFC 7748 (kap. 5.2 a 6.1), body malého řádu, krátké klíče |
-| `test_crypto_p256` | deterministický ECDSA (RFC 6979, A.2.5), dva podpisy téže zprávy bajtově shodné, pozměněný podpis a zpráva, ECDH (RFC 5903, kap. 8.1), neplatné body a skaláry |
+| `test_crypto_p256` | deterministický ECDSA (RFC 6979, A.2.5), přísné odmítnutí High-S (`n − s` i `n/2 + 1`) v `p256Verify`, dva podpisy téže zprávy bajtově shodné, pozměněný podpis a zpráva, ECDH (RFC 5903, kap. 8.1), neplatné body a skaláry |
 | `test_crypto_device_keys` | port nad `SoftwareDeviceKeys`: podpis, dohoda, klíče ze semena (zlatý vektor), serializace |
+| `test_crypto_platform_device_keys` | `PlatformDeviceKeys` nad skutečným OS úložištěm: perzistence, podpis Low-S, ECDH, izolace profilů, oprávnění `0600`, fail-closed při poškození obálky i osiřelém/chybějícím OS klíči, čisté smazání (`deleteKeys`) |
+| `test_crypto_platform_secret_store` | `PlatformSecretStore` nad OS úložištěm: uložení, aktualizace, `loadOrCreateSecret`, nulový otevřený text na disku, fail-closed při nesouladu délky, čisté smazání (`deleteSecret`) |
 | `test_crypto_secret_bytes` | `SecretBytes` (vznik, kopie, přesun), `secureZero`, `constantTimeEqual`, náhoda. Že destruktor paměť vynuluje, se testem ověřit nedá (čtení uvolněné paměti je nedefinované chování) – drží to kód: jediná cesta zániku vede přes `secureZero`. |
 | `test_crypto_example` | příklad z této stránky |
 
@@ -243,5 +296,5 @@ Komponenta nemá vazbu na hook vrstvu ani na GUI.
 
 ## Co zatím chybí
 
-Řádek `crypto` v zadání (A2) jmenuje i AES-KW/SIV, scrypt a skutečný čip (TPM / CNG, Secure
-Enclave). Ty přijdou s vrstvami, které je potřebují; rozhraní výše se kvůli nim nemění.
+Řádek `crypto` v zadání (A2) jmenuje i AES-KW/SIV a scrypt. Ty přijdou s vrstvami, které je
+potřebují; rozhraní výše se kvůli nim nemění.

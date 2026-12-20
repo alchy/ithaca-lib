@@ -22,6 +22,7 @@ flowchart LR
     subgraph n_sg_ap_connection["ap_connection"]
         n_include_ithaca_ap_connection_compat_h["compat.h"]:::c7
         n_include_ithaca_ap_connection_control_connection_h["control_connection.h"]:::c7
+        n_include_ithaca_ap_connection_dns_pin_h["dns_pin.h"]:::c7
         n_include_ithaca_ap_connection_session_connection_h["session_connection.h"]:::c7
     end
     subgraph n_sg_ap_control["ap_control"]
@@ -132,10 +133,13 @@ flowchart LR
         n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c51
         n_include_ithaca_crypto_hash_h["hash.h"]:::c51
         n_include_ithaca_crypto_p256_h["p256.h"]:::c51
+        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c51
+        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c51
         n_include_ithaca_crypto_random_h["random.h"]:::c51
         n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c51
         n_include_ithaca_crypto_tls_h["tls.h"]:::c51
         n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
+        n_src_crypto_platform_store_internal_h["platform_store_internal.h"]:::c51
         n_src_crypto_psa_support_h["psa_support.h"]:::c51
         n_src_crypto_tls_internal_h["tls_internal.h"]:::c51
     end
@@ -145,11 +149,14 @@ flowchart LR
         n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c52
         n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c52
         n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c52
+        n_tests_crypto_test_platform_device_keys_cpp["test_platform_device_keys.cpp"]:::c52
+        n_tests_crypto_test_platform_secret_store_cpp["test_platform_secret_store.cpp"]:::c52
         n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c52
         n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c52
     end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c54
+        n_include_ithaca_gui_camera_h["camera.h"]:::c54
         n_include_ithaca_gui_images_h["images.h"]:::c54
     end
     subgraph n_sg_gui_c["gui_c"]
@@ -241,6 +248,7 @@ flowchart LR
     end
     subgraph n_sg_view["view"]
         n_include_ithaca_view_qr_code_h["qr_code.h"]:::c93
+        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c93
     end
     subgraph n_sg_view3d["view3d"]
         n_include_ithaca_view3d_viewport_h["viewport.h"]:::c95
@@ -261,6 +269,7 @@ flowchart LR
     n_include_ithaca_ap_codec_text_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_connection_compat_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_connection_dns_pin_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_control_control_server_h --> n_include_ithaca_core_result_h
@@ -303,11 +312,14 @@ flowchart LR
     n_include_ithaca_crypto_device_keys_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_hash_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_p256_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_crypto_platform_secret_store_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_random_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_software_device_keys_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_tls_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_x25519_h --> n_include_ithaca_core_result_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_gui_camera_h --> n_include_ithaca_core_result_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_core_result_h
     n_include_ithaca_hooks_service_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_flat_json_h --> n_include_ithaca_core_result_h
@@ -338,6 +350,7 @@ flowchart LR
     n_include_ithaca_util_config_dir_h --> n_include_ithaca_core_result_h
     n_include_ithaca_util_crash_handler_h --> n_include_ithaca_core_result_h
     n_include_ithaca_view_qr_code_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_view_qr_decode_h --> n_include_ithaca_core_result_h
     n_include_ithaca_view3d_viewport_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_artifact_service_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_registry_h --> n_include_ithaca_core_result_h
@@ -362,6 +375,7 @@ flowchart LR
     n_src_ap_transport_udp_link_cpp --> n_include_ithaca_core_result_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
+    n_src_crypto_platform_store_internal_h --> n_include_ithaca_core_result_h
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
     n_src_crypto_tls_internal_h --> n_include_ithaca_core_result_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_core_result_h
@@ -388,6 +402,8 @@ flowchart LR
     n_tests_crypto_test_device_keys_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_hash_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_p256_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_platform_device_keys_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_platform_secret_store_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_x25519_cpp --> n_include_ithaca_core_result_h
     n_tests_hooks_test_service_state_cpp --> n_include_ithaca_core_result_h

@@ -13,7 +13,7 @@ flowchart LR
         n_tests_view_test_input_style_cpp["<b>test_input_style.cpp</b><br/>press()<br/>role()<br/>big()<br/>long_text()"]:::c94
         n_tests_view_test_music_widgets_cpp["<b>test_music_widgets.cpp</b><br/>pressAt()<br/>canvas()"]:::c94
         n_tests_view_test_public_headers_cpp["<b>test_public_headers.cpp</b><br/>includeLines()<br/>in()<br/>lower()"]:::c94
-        n_tests_view_test_qr_and_widgets_cpp["<b>test_qr_and_widgets.cpp</b><br/>checkFinderAt()<br/>readFormatCopies()<br/>fn()<br/>extracted()<br/>payload_v7()<br/>payload_666()<br/>payload_800()<br/>payload_858()<br/>… +1"]:::c94
+        n_tests_view_test_qr_and_widgets_cpp["<b>test_qr_and_widgets.cpp</b><br/>checkFinderAt()<br/>readFormatCopies()<br/>fn()<br/>extracted()<br/>payload_v7()<br/>payload_666()<br/>payload_800()<br/>payload_858()<br/>… +2"]:::c94
         n_tests_view_test_sample_page_cpp["<b>test_sample_page.cpp</b><br/>FakeSampleHooks<br/>drawFrame()<br/>transcriptHas()<br/>sampleJobs()<br/>page()"]:::c94
     end
     subgraph n_sg_examples["examples"]
@@ -43,6 +43,7 @@ flowchart LR
         n_include_ithaca_view_keyboard_h["keyboard.h"]:::c93
         n_include_ithaca_view_level_meter_h["level_meter.h"]:::c93
         n_include_ithaca_view_qr_code_h["qr_code.h"]:::c93
+        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c93
         n_include_ithaca_view_spacing_h["spacing.h"]:::c93
         n_include_ithaca_view_style_h["style.h"]:::c93
         n_include_ithaca_view_ui_h["ui.h"]:::c93
@@ -81,6 +82,7 @@ flowchart LR
     n_tests_view_test_qr_and_widgets_cpp --> n_include_ithaca_testkit_probe_canvas_h
     n_tests_view_test_qr_and_widgets_cpp --> n_include_ithaca_testkit_recording_ui_h
     n_tests_view_test_qr_and_widgets_cpp --> n_include_ithaca_view_qr_code_h
+    n_tests_view_test_qr_and_widgets_cpp --> n_include_ithaca_view_qr_decode_h
     n_tests_view_test_qr_and_widgets_cpp --> n_include_ithaca_view_widgets_ext_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_view_test_sample_page_cpp --> n_include_ithaca_hooks_params_h
@@ -203,5 +205,5 @@ flowchart LR
 | `tests/view/test_input_style.cpp` | Test vstupu (klavesy, zkratky, KeypadEnter), stylu (Paint, FontSpec), typograficke rezervy a formatovani. | view | – | `press()`, `role()`, `big()`, `long_text()` |
 | `tests/view/test_music_widgets.cpp` | Test klaviatury a mericu hladiny bez okna: geometrie klaves, stisk / tah / pusteni jako noty se silou, Ui::keyboard pres RecordingUi; pad, drzeni spicky a prebuzeni mericu, Ui::levelMeter. | view, testkit | gui | `pressAt()`, `canvas()` |
 | `tests/view/test_public_headers.cpp` | Test verejnych hlavicek view, hooks, testkit, render, gui a view3d: zadne vlozeni ImGui, SDL, OpenGL ani jineho ciziho kodu. | – | – | `includeLines()`, `in()`, `lower()` |
-| `tests/view/test_qr_and_widgets.cpp` | Unit testy ISO/IEC 18004 QR koderu (findery, timing, format/version BCH, Reed-Solomon syndromy, limity az ~800 B), vykresleni QR, DiagnosticBanner a StepHeader. | testkit, view | – | `checkFinderAt()`, `readFormatCopies()`, `fn()`, `extracted()`, `payload_v7()`, `payload_666()`, `payload_800()`, `payload_858()`, `payload_859()` |
+| `tests/view/test_qr_and_widgets.cpp` | Unit testy ISO/IEC 18004 QR koderu (findery, timing, format/version BCH, Reed-Solomon syndromy, limity az ~800 B), vykresleni QR, DiagnosticBanner a StepHeader. | testkit, view | – | `checkFinderAt()`, `readFormatCopies()`, `fn()`, `extracted()`, `payload_v7()`, `payload_666()`, `payload_800()`, `payload_858()`, `payload_859()`, `rgba()` |
 | `tests/view/test_sample_page.cpp` | Headless test ukazkove stranky: golden prepis, klik posle prikaz, zamek zamkne jen panel parametru. | view, hooks, testkit | – | `FakeSampleHooks`, `drawFrame()`, `transcriptHas()`, `sampleJobs()`, `page()` |

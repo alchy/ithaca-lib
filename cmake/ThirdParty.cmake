@@ -136,7 +136,8 @@ if(ITHACA_LIB_WITH_GUI)
         set(SDL_INSTALL      OFF CACHE BOOL "" FORCE)
         # Podsystemy, ktere knihovna nepouziva (kratsi preklad, mensi binarka).
         # Joystick/gamepad se NEVYPINA: backend imgui_impl_sdl3 vola SDL_GetGamepads().
-        set(SDL_CAMERA       OFF CACHE BOOL "" FORCE)
+        # Kamera je zapnuta pro offline skenovani QR kodu (gui::CameraCapture, vcetne izolovaneho TOTP trezoru).
+        set(SDL_CAMERA       ON  CACHE BOOL "" FORCE)
         set(SDL_SENSOR       OFF CACHE BOOL "" FORCE)
         set(SDL_HAPTIC       OFF CACHE BOOL "" FORCE)
         # Zvuk a MIDI jdou pres miniaudio a RtMidi; SDL audio by otevrelo druhou cestu k zarizeni.

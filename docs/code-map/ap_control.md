@@ -46,6 +46,9 @@ flowchart LR
     subgraph n_sg_ap_device["ap_device"]
         n_include_ithaca_ap_device_device_h["device.h"]:::c11
     end
+    subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_device_test_device_cpp["test_device.cpp"]:::c12
+    end
     subgraph n_sg_ap_events["ap_events"]
         n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
@@ -154,6 +157,7 @@ flowchart LR
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_ap_control_device_session_h
     n_tests_ap_control_test_messages_cpp --> n_include_ithaca_ap_control_messages_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_control_control_server_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_control_control_server_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_control_control_server_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;

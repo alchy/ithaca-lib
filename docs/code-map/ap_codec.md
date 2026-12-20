@@ -23,6 +23,12 @@ flowchart LR
         n_tests_ap_codec_test_cbor_cpp["test_cbor.cpp"]:::c6
         n_tests_ap_codec_test_text_cpp["test_text.cpp"]:::c6
     end
+    subgraph n_sg_ap_connection["ap_connection"]
+        n_src_ap_connection_dns_pin_cpp["dns_pin.cpp"]:::c7
+    end
+    subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_connection_test_dns_pin_cpp["test_dns_pin.cpp"]:::c8
+    end
     subgraph n_sg_ap_control["ap_control"]
         n_include_ithaca_ap_control_messages_h["messages.h"]:::c9
         n_src_ap_control_messages_cpp["messages.cpp"]:::c9
@@ -66,6 +72,7 @@ flowchart LR
     n_src_ap_codec_cbor_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_codec_cbor_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_codec_text_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_device_candidates_h --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_device_direct_cpp --> n_include_ithaca_ap_codec_cbor_h
@@ -81,6 +88,7 @@ flowchart LR
     n_tests_ap_codec_example_ap_codec_cpp --> n_include_ithaca_ap_codec_text_h
     n_tests_ap_codec_test_cbor_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_codec_test_text_cpp --> n_include_ithaca_ap_codec_text_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_codec_text_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_secure_test_auth_frame_cpp --> n_include_ithaca_ap_codec_cbor_h

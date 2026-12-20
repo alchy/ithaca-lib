@@ -82,9 +82,11 @@ public:
     const RelayFailoverPolicy&          policy() const noexcept { return policy_; }
     int                                 consecutivePrimaryFailures() const noexcept { return consecutive_primary_failures_; }
     uint64_t                            secondarySinceMs() const noexcept { return secondary_since_ms_; }
+    bool                                isPrimaryUntrusted() const noexcept { return primary_untrusted_; }
 
     void     onConnectSuccess(uint64_t now_ms) noexcept;
     void     onConnectFailure(uint64_t now_ms) noexcept;
+    void     markPrimaryUntrusted(uint64_t now_ms) noexcept;
     bool     shouldProbePrimary(uint64_t now_ms) const noexcept;
     uint64_t nextPrimaryProbeMs() const noexcept;
     void     beginPrimaryProbe() noexcept;
@@ -97,6 +99,7 @@ private:
     RelayRole                    active_ = RelayRole::Primary;
     int                          consecutive_primary_failures_ = 0;
     uint64_t                     secondary_since_ms_ = 0;
+    bool                         primary_untrusted_ = false;
 };
 
 // Co runner potrebuje od automatu nad linkou. Vsechna volani z vlakna runneru.
@@ -137,6 +140,8 @@ public:
     virtual void outputBacklog(size_t pending_bytes) { (void)pending_bytes; }
     // Zmena aktivniho relay uzlu (Primary / Secondary) pri Active-Passive failoveru.
     virtual void relayRoleChanged(RelayRole role) { (void)role; }
+    // true = primarni relay selhal pri kryptografickem overeni pinu/DNS a nesmi se dale pouzivat.
+    virtual bool isPrimaryUntrusted() { return false; }
 };
 
 class LinkRunner {
@@ -145,7 +150,7 @@ public:
     LinkRunner(LinkOpener opener, LinkHandler& handler, ReconnectPolicy policy);
     // Varianta s Active-Passive sekundarnim relayem (vlastni otvirak a politika failoveru).
     LinkRunner(LinkOpener primary_opener, LinkOpener secondary_opener, LinkHandler& handler, ReconnectPolicy policy,
-               RelayFailoverPolicy failover = {}, bool start_on_secondary = false);
+               RelayFailoverPolicy failover = {}, bool start_on_secondary = false, bool primary_untrusted = false);
     // Pozada o konec a pocka na vlakno.
     ~LinkRunner();
     LinkRunner(const LinkRunner&) = delete;

@@ -24,12 +24,13 @@ from device_relay import DEVICE_ADD_TOTP, REGISTRATION_TOTP, TEST_ROOT_FILE, tls
 RELAY, ADDRESS = device_relay.start()
 TRANSPORT = {"test_root": TEST_ROOT_FILE.read_bytes(), "connect_timeout_ms": 5000, "open_timeout_ms": 8000}
 RECONNECT = {"first_delay_ms": 100, "max_delay_ms": 400}
-EMAIL = "tomas@firma.cz"
+EMAIL = "tomas@example.test"
 APPLICATION = "aptest"
 LIMIT = 30.0   # mez jednoho cekani na udalost (bezne desitky milisekund)
 
 
 def open_device(profile: str, name: str | None = None, **options) -> ap.Device:
+    options.setdefault("allow_unverified_tofu", True)
     device = ap.Device(profile, transport=TRANSPORT, reconnect=RECONNECT, **options)
     if name is not None:
         device.set_setting("name", name)
@@ -123,11 +124,24 @@ class DeviceFlow(unittest.TestCase):
         self.assertIsNone(pc.status().service_pin)
 
         # --- registrace prvniho zarizeni ---
+        self.assertEqual(pc.status().pin_source, "none")
+        self.assertEqual(pc.status().onboarding_steps, [])
         pc.connect()
         pc.wait_connected(20000)
         connected = pc_seen.wait("connected")
         self.assertFalse(connected.registered)
         self.assertEqual(pc.status().service_pin.service_key, tls_test_server.SERVICE_KEY)
+        self.assertEqual(pc.status().pin_source, "tofu")
+        self.assertEqual(
+            [(step.id, step.state) for step in pc.status().onboarding_steps],
+            [
+                ("endpoint", "ok"),
+                ("https_compat", "ok"),
+                ("dns_txt", "ok"),
+                ("pin_key", "ok"),
+                ("control_hello", "ok"),
+            ],
+        )
         pc.register_account(EMAIL)
         self.assertEqual(pc_seen.wait("registration_started").registration_code, device_relay.WORLD["registration_code"])
         pc_seen.wait("registration_email_confirmed")
@@ -310,7 +324,7 @@ class DeviceFlow(unittest.TestCase):
         mac.connect()
         mac.wait_connected(20000)
         # Registrace jde zrusit.
-        mac.register_account("jiny@firma.cz")
+        mac.register_account("jiny@example.test")
         mac_seen.wait("registration_email_confirmed")
         mac.cancel_registration()
         self.assertEqual(mac_seen.wait("registration_ended").reason, "cancelled")
@@ -336,6 +350,25 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(raised.exception.name, "NotFound")
         self.close(first)
         self.device("pc")
+
+    def test_default_zero_tofu_fails_closed_without_pin(self):
+        # H-01: Vychozi produkcni Device (allow_unverified_tofu=False, require_service_key_pin=True)
+        # musi odmitnout pripojeni k relay bez DNS TXT zaznamu a bez pinu (zadne tiche TOFU!).
+        strict = ap.Device(self.profile("strict_zero_tofu"), log=False, transport=TRANSPORT, reconnect=RECONNECT)
+        self.opened.append(strict)
+        strict.set_setting("name", "Strict-Zero-TOFU")
+        strict.set_setting("relay", ADDRESS)
+        with self.assertRaises(ap.VerificationFailedError):
+            strict.connect()
+        self.assertIsNone(strict.status().service_pin)
+        self.assertFalse(strict.status().started)
+
+        # S explicitnim pinem pripojeni projde bez TOFU.
+        strict.set_primary_pin(tls_test_server.SERVICE_KEY)
+        strict.connect()
+        strict.wait_connected(20000)
+        self.assertEqual(strict.status().pin_source, "manual")
+        self.assertEqual(strict.status().service_pin.service_key, tls_test_server.SERVICE_KEY)
 
     def test_changed_service_key_is_an_error(self):
         device = self.device("pc", "PC-pracovna")
@@ -452,11 +485,12 @@ class DeviceFlow(unittest.TestCase):
                        contact_applications=["chat"], invisible=True,
                        primary_service_key_pin=tls_test_server.SERVICE_KEY,
                        require_service_key_pin=True,
-                       secondary_relay={"relay": "backup.example.org:8443", "service_key": sec_key},
+                       secondary_relay={"relay": "backup.example.org:8443"},
                        hardware_keys=hw) as pc:
             pc_watch = Watch(pc)
             self.assertEqual(pc.status().key_store, "py_se")
             self.assertTrue(pc.invisible)
+            pc.set_secondary_relay("backup2.example.org:8443", sec_key)
             # REV-HIGH-01: druhy pokus o otevreni zamceneho profilu s HardwareKeys selze s Busy a nic neuvolni dvakrat!
             with self.assertRaises(ap.ApError) as busy_err:
                 ap.Device(profile=hw_dir, log=False, hardware_keys=hw)
@@ -469,9 +503,14 @@ class DeviceFlow(unittest.TestCase):
             pc.connect()
             pc.wait_connected(20000)
             self.assertEqual(pc.gateway_state, "connected_primary")
+            self.assertEqual(pc.status().pin_source, "manual")
+            self.assertEqual(
+                (pc.status().onboarding_steps[2].id, pc.status().onboarding_steps[2].detail),
+                ("dns_txt", "manual_pin"),
+            )
 
             # Registrace HW-PC (pouzit vlastni e-mail, aby neresetoval ucet jineho testu).
-            hw_email = "hw_test@firma.cz"
+            hw_email = "hw_test@example.test"
             pc.register_account(hw_email)
             pc_watch.wait("registration_email_confirmed")
             pc.complete_registration(REGISTRATION_TOTP)
@@ -490,6 +529,7 @@ class DeviceFlow(unittest.TestCase):
 
             # Pridani druheho zarizeni (mac) a aktivni relace s with blokem + okamzite odriznuti pri revoke!
             with ap.Device(profile=mac_dir, log=False, transport=TRANSPORT, reconnect=RECONNECT,
+                           primary_service_key_pin=tls_test_server.SERVICE_KEY,
                            contact_applications=["chat"]) as mac:
                 mac_watch = Watch(mac)
                 mac.set_setting("name", "Mac-2")
@@ -504,7 +544,12 @@ class DeviceFlow(unittest.TestCase):
                 mac.confirm_pairing_code()
                 pc.approve_device_add(req.pairing_id)
                 mac_watch.wait("device_add_completed")
+                self.assertTrue(mac_watch.wait("connected").registered)
                 mac_id = mac.status().device_id
+                wait_until(
+                    lambda: pc.status().connected and any(r.device_id == mac_id and r.online for r in pc.devices()),
+                    "mac online after device_add",
+                )
 
                 # 1. Context manager `with pc.connect_to(...) as caller:`
                 with pc.connect_to(mac_id, "notes", 20000) as caller:
@@ -541,18 +586,20 @@ class DeviceFlow(unittest.TestCase):
                     caller2.free()
                     target2.free()
 
-            # 3. set_contact_peers a meziuctova relace "chat" s cizim uctem Bob.
+            # 3. set_contact_peers a meziuctova relace "chat" s cizim uctem Bob (+ okamzite uzavreni pri set_contact_peers([])).
             with ap.Device(profile=contact_dir, log=False, transport=TRANSPORT, reconnect=RECONNECT,
+                           primary_service_key_pin=tls_test_server.SERVICE_KEY,
                            contact_applications=["chat"]) as bob:
                 bob_watch = Watch(bob)
                 bob.set_setting("name", "Bob-PC")
                 bob.set_setting("relay", ADDRESS)
                 bob.connect()
                 bob.wait_connected(20000)
-                bob.register_account("bob@firma.cz")
+                bob.register_account("bob@example.test")
                 bob_watch.wait("registration_email_confirmed")
                 bob.complete_registration(REGISTRATION_TOTP)
                 bob_watch.wait("registration_completed")
+                wait_until(lambda: pc.status().connected and bob.status().connected, "pc and bob connected")
 
                 bob_acc = RELAY.accounts[bob.status().user_id]
                 bob_entry = core.describe_device_list(bob_acc["signed_list"]).devices[0]
@@ -564,22 +611,33 @@ class DeviceFlow(unittest.TestCase):
                     "signing_key": bob_entry.signing_key,
                     "key_agreement_key": bob_entry.key_agreement_key,
                     "user_fp": core.fingerprint("user", bob_acc["user_public_key"]),
+                    "user_id": bob.status().user_id,
                 }])
                 bob.set_contact_peers([{
                     "device_id": pc_entry.device_id,
                     "signing_key": pc_entry.signing_key,
                     "key_agreement_key": pc_entry.key_agreement_key,
                     "user_fp": core.fingerprint("user", pc_acc["user_public_key"]),
+                    "user_id": pc.status().user_id,
                 }])
 
-                with pc.connect_to(bob_entry.device_id, "chat", 20000) as c_sess:
-                    b_inc = bob_watch.wait("incoming_session")
-                    with bob.accept_incoming(b_inc.session_id) as b_sess:
-                        c_sess.wait_open(20000)
-                        b_sess.wait_open(20000)
-                        c_sess.send(b"ahoj-bobe")
-                        msg, _ = b_sess.receive(5000)
-                        self.assertEqual(msg, b"ahoj-bobe")
+                c_sess = pc.connect_to(bob_entry.device_id, "chat", 20000)
+                b_inc = bob_watch.wait("incoming_session")
+                b_sess = bob.accept_incoming(b_inc.session_id)
+                try:
+                    c_sess.wait_open(20000)
+                    b_sess.wait_open(20000)
+                    c_sess.send(b"ahoj-bobe")
+                    msg, _ = b_sess.receive(5000)
+                    self.assertEqual(msg, b"ahoj-bobe")
+                    # L-01: odebrani kontaktu z ContactPeers okamzite ukonci otevrenou relaci.
+                    pc.set_contact_peers([])
+                    _, pc_closed = c_sess.receive(5000)
+                    self.assertTrue(pc_closed.closed)
+                    self.assertEqual(pc.sessions(), [])
+                finally:
+                    c_sess.free()
+                    b_sess.free()
 
             pc.delete_hardware_keys()
             self.assertEqual(len(deleted), 1)

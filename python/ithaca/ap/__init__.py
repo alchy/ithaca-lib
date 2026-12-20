@@ -16,7 +16,7 @@ from .errors import (ApError, FormatError, InternalError, InvalidArgumentError, 
 
 __all__ = ["ApError", "InvalidArgumentError", "FormatError", "VerificationFailedError", "InternalError",
            "LibraryNotFoundError", "Device", "Session", "HardwareKeys", "p256_der_to_raw64",
-           "last_error_info", "use_library"]
+           "dns_lookup_service_key", "last_error_info", "use_library"]
 
 _chosen_library = None   # cesta z use_library(); cte ji ap._native pri nacteni
 
@@ -47,7 +47,7 @@ def __getattr__(name):
     if name in ("Device", "Session"):
         from . import device
         return getattr(device, name)
-    if name in ("HardwareKeys", "p256_der_to_raw64", "last_error_info"):
+    if name in ("HardwareKeys", "p256_der_to_raw64", "dns_lookup_service_key", "last_error_info"):
         from . import core
         return getattr(core, name)
     raise AttributeError("module 'ithaca.ap' has no attribute %r" % name)

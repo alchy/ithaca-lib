@@ -7,6 +7,9 @@ if(ITHACA_LIB_WITH_AP)
         aead.cpp
         hash.cpp
         p256.cpp
+        platform_device_keys.cpp
+        platform_secret_store.cpp
+        platform_store_internal.cpp
         psa_support.cpp
         random.cpp
         secret_bytes.cpp
@@ -31,7 +34,7 @@ if(ITHACA_LIB_WITH_AP)
         PUBLIC  ithaca::core
         PRIVATE ithaca::3p_mbedtls)
     if(WIN32)
-        target_link_libraries(ithaca_crypto PRIVATE crypt32)
+        target_link_libraries(ithaca_crypto PRIVATE crypt32 ncrypt advapi32 bcrypt)
     elseif(APPLE)
         target_link_libraries(ithaca_crypto PRIVATE "-framework Security" "-framework CoreFoundation")
     endif()

@@ -78,7 +78,7 @@ TEST_CASE("priklad: hello a zacatek registrace pres ridici spojeni") {
     CHECK(device->state() == ControlClient::State::Ready);
     CHECK(connection->deviceState() == DeviceState::Unregistered);
 
-    REQUIRE(device->startRegistration("tomas@firma.cz", now_ms).ok());
+    REQUIRE(device->startRegistration("tomas@example.test", now_ms).ok());
     pump(*device, *connection, relay, now_ms);
     CHECK(relay.seen == std::vector<std::string>{"lookup_device", "session_ready", "start_registration"});
 

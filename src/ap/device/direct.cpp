@@ -194,7 +194,14 @@ std::unique_ptr<transport::UdpLink> DirectPaths::dial(const control::DeviceId& p
         offer.session_id = session_id;
         offer.key.emplace();
         if (!crypto::randomBytes(*offer.key).ok()) return fail("internal", "no random numbers");
+        const bool allow_loop = allow_loopback_.load(std::memory_order_relaxed);
         offer.candidates = gatherCandidates(*socket, relay, 1500).all;
+        if (allow_loop) {
+            const net::Endpoint lo{{127, 0, 0, 1}, socket->localPort()};
+            if (std::find(offer.candidates.begin(), offer.candidates.end(), lo) == offer.candidates.end()) {
+                offer.candidates.insert(offer.candidates.begin(), lo);
+            }
+        }
         Result<std::unique_ptr<connection::SessionConnection>> session = open(peer);
         if (!session.ok()) {
             remember = session.error().code != ErrorCode::Busy;
@@ -214,6 +221,7 @@ std::unique_ptr<transport::UdpLink> DirectPaths::dial(const control::DeviceId& p
         options.key = *offer.key;
         options.initiator = true;
         options.drop_first_message = true;   // token nohy relay protejsek necte
+        options.allow_loopback = allow_loop;
         Result<std::unique_ptr<transport::UdpLink>> link = transport::createUdpLink(std::move(options));
         if (!link.ok()) return fail("internal", "cannot start the direct link");
         const auto deadline = Clock::now() + std::chrono::milliseconds(kPathMs);
@@ -277,14 +285,23 @@ void DirectPaths::serve(const std::shared_ptr<connection::ControlConnection>& co
 
     auto socket = std::make_shared<net::UdpProbe>();
     if (!socket->open().ok()) return;
+    const bool allow_loop = allow_loopback_.load(std::memory_order_relaxed);
     Message answer_message;
     answer_message.type = "answer";
     answer_message.candidates = gatherCandidates(*socket, relay, 1500).all;
+    if (allow_loop) {
+        const net::Endpoint lo{{127, 0, 0, 1}, socket->localPort()};
+        if (std::find(answer_message.candidates.begin(), answer_message.candidates.end(), lo) ==
+            answer_message.candidates.end()) {
+            answer_message.candidates.insert(answer_message.candidates.begin(), lo);
+        }
+    }
     transport::UdpLinkOptions options;
     options.socket = std::move(socket);
     options.candidates = offer->candidates;
     options.key = *offer->key;
     options.initiator = false;
+    options.allow_loopback = allow_loop;
     Result<std::unique_ptr<transport::UdpLink>> created = transport::createUdpLink(std::move(options));
     if (!created.ok()) return;
     std::unique_ptr<transport::UdpLink> link = created.take();

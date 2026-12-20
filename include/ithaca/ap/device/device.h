@@ -8,7 +8,7 @@
 //   auto device = Device::open({.directory = "C:/profily/a"});     // profil se zalozi nebo nacte a zamkne
 //   device.value()->connect();                                      // compat, pripnuti klice sluzby, ridici spojeni
 //   device.value()->waitConnected(20000);                           // `hello` vyrizeno
-//   device.value()->registerAccount("tomas@firma.cz");              // -> udalost RegistrationStarted (kod k porovnani)
+//   device.value()->registerAccount("tomas@example.test");          // -> udalost RegistrationStarted (kod k porovnani)
 //   for (auto& event : device.value()->waitEvents(1000)) ...        // RegistrationEmailConfirmed -> zeptat se na kod
 //   device.value()->completeRegistration("123456");                 // -> RegistrationCompleted (ucet je v profilu)
 //   auto session = device.value()->connectTo(peer_id, "aptest", 30000);   // relace mezi zarizenimi
@@ -31,7 +31,9 @@
 // prikazy, fronta udalosti); IPC samo zatim neni.
 #pragma once
 
+#include <ithaca/ap/connection/compat.h>
 #include <ithaca/ap/connection/control_connection.h>
+#include <ithaca/ap/connection/dns_pin.h>
 #include <ithaca/ap/connection/session_connection.h>
 #include <ithaca/ap/control/control_client.h>
 #include <ithaca/ap/profile/profile.h>
@@ -198,6 +200,23 @@ enum class GatewayState : uint8_t {
 // "unconfigured", "connecting", "connected_primary", "connected_secondary", "offline_retrying", "pin_mismatch_mitm".
 const char* gatewayStateName(GatewayState state) noexcept;
 
+// Stav jednoho kroku 5krokoveho pripojeni k brane (pro klientske dialogy pripojeni / onboarding).
+enum class OnboardingStepState : uint8_t {
+    Pending,
+    Running,
+    Ok,
+    Warning,
+    Failed,
+};
+// "pending", "running", "ok", "warning", "failed".
+const char* onboardingStepStateName(OnboardingStepState state) noexcept;
+
+struct OnboardingStep {
+    std::string         id;      // "endpoint" | "https_compat" | "dns_txt" | "pin_key" | "control_hello"
+    OnboardingStepState state = OnboardingStepState::Pending;
+    std::string         detail;
+};
+
 // Stav zarizeni a sluzby (pro stavovy radek, kartu Sluzba a Nastaveni).
 struct DeviceStatus {
     std::string                directory;            // slozka profilu
@@ -221,8 +240,13 @@ struct DeviceStatus {
     int                        attempt = 0;
     control::CloseReason       close_reason = control::CloseReason::None;
     transport::RelayRole       active_relay = transport::RelayRole::Primary;
+    // Sticky priznak neshody klice primarniho relay (zustava true i po uspesnem failoveru na overeny sekundarni relay).
+    bool                       primary_pin_mismatch = false;
     PendingOperation           pending = PendingOperation::None;
     std::optional<secure::Fingerprint> pairing_code; // u DeviceAddWaitingPairing a WaitingApproval
+    // Zdroj overeni verejneho klice brany: "none" | "manual" | "dns_txt" | "dns_txt_dnssec" | "stored" | "tofu".
+    std::string                pin_source = "none";
+    std::vector<OnboardingStep> onboarding_steps;
 };
 
 // Jedno zarizeni uctu: zaznam z podepsaneho seznamu (overeno) a stav od relay (neovereno).
@@ -386,13 +410,26 @@ public:
         // Zero-TOFU pin verejneho X25519 klice primarniho relay. Je-li nastaven, connect()
         // okamzite selze s VerificationFailed pri jakemkoli nesouladu (zadny TOFU fallback).
         std::optional<std::array<uint8_t, 32>> primary_service_key_pin;
-        // Zero-TOFU vynuceni: connect() selze s InvalidArgument, pokud neni nastaven pin ani v profilu.
-        bool                        require_service_key_pin = false;
+        // Zero-TOFU vynuceni (vychozi true!): connect() selze s VerificationFailed, pokud neni klic overen
+        // z rucniho pinu, ulozeneho pinu v profilu ani z DNS TXT zaznamu `_ap.<host>` (`v=ap1`).
+        bool                        require_service_key_pin = true;
+        // Pouze pro lokalni / loopback testy bez pinu a bez DNS TXT: pri true dovoli neoverene TOFU,
+        // pokud neni nastaven rucni pin, ulozeny pin v profilu ani platny DNS TXT zaznam.
+        // Pri false (vychozi produkcni stav) je Zero-TOFU (`require_service_key_pin = true`) prisne vynuceno.
+        bool                        allow_unverified_tofu = false;
+        // Volitelny resolver DNS TXT `_ap.<host>` (testy: deterministicke offline overeni DNS shody, MITM neshody, DNSSEC AD aj.).
+        connection::DnsPinResolver  dns_pin_resolver;
+        // Volitelna nahrada dotazu `compat` a otevirani linek (jen testy v pameti; prazdne = skutecna sit).
+        std::function<Result<connection::Compat>(const transport::RelayAddress&, std::string_view)> compat_fetcher;
+        transport::LinkOpener       control_opener;
+        transport::LinkOpener       secondary_control_opener;
+        std::function<transport::LinkOpener(const std::string& leg_node)> leg_opener;
+        bool                        allow_loopback_direct = false;
         // Pre-connect invisible rezim: potlaci automaticke odesilani route_share mereni.
         bool                        invisible = false;
         // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?
         bool                        allow_phone_user_key = false;
-        // Volitelny sekundarni relay pro Active-Passive failover (vlastni pripnuty klic, nikdy nesdileny).
+        // Volitelny sekundarni relay pro Active-Passive failover (vlastni pripnuty klic nebo automaticky DNS TXT `_ap.<secondary_host>`).
         std::optional<transport::RelayEndpoint> secondary_relay;
         transport::RelayFailoverPolicy          failover;
     };
@@ -410,7 +447,8 @@ public:
     void                     setContactPeers(std::vector<ContactPeer> peers);
     std::vector<ContactPeer> contactPeers() const;
     // Volitelny sekundarni relay pro Active-Passive failover (od pristiho connect()).
-    // Vyzaduje vlastni pripnuty nenulovy X25519 service_key (nikdy nesdileny s primarnim relayem).
+    // Prazdny / nulovy service_key vynuti automaticke overeni pres DNS TXT `_ap.<secondary_host>` (zadne TOFU);
+    // explicitni nenulovy X25519 service_key nesmi byt nikdy sdileny s primarnim relayem.
     Status                                  setSecondaryRelay(std::optional<transport::RelayEndpoint> endpoint);
     std::optional<transport::RelayEndpoint> secondaryRelay() const;
     // Zero-TOFU pin primarniho relay (od pristiho connect(); nullopt = vypnout).

@@ -44,23 +44,29 @@ public:
     UdpLinkImpl(UdpLinkOptions options, std::unique_ptr<net::Waker> waker) : options_(std::move(options)), waker_(std::move(waker)) {
         start_ = Clock::now();
         kcp_ = ikcp_create(kConversation, this);
-        ikcp_setoutput(kcp_, &UdpLinkImpl::output);
-        ikcp_setmtu(kcp_, kSegmentMtu);
-        ikcp_wndsize(kcp_, kWindow, kWindow);
-        ikcp_nodelay(kcp_, 1, 10, 2, 0);   // rychle opakovani, rizeni zahlceni zapnute
-        kcp_->ssthresh = kWindow;          // KCP zacina s prahem 2: bez toho by okno rostlo jen o segment za RTT
-        kcp_->stream = 1;                  // proud bajtu, hranice zprav protokol nepotrebuje
+        if (kcp_ != nullptr) {
+            ikcp_setoutput(kcp_, &UdpLinkImpl::output);
+            ikcp_setmtu(kcp_, kSegmentMtu);
+            ikcp_wndsize(kcp_, kWindow, kWindow);
+            ikcp_nodelay(kcp_, 1, 10, 2, 0);   // rychle opakovani, rizeni zahlceni zapnute
+            kcp_->ssthresh = kWindow;          // KCP zacina s prahem 2: bez toho by okno rostlo jen o segment za RTT
+            kcp_->stream = 1;                  // proud bajtu, hranice zprav protokol nepotrebuje
+        }
         last_heard_ = last_sent_ = now();
         drop_ = options_.drop_first_message;
     }
 
     ~UdpLinkImpl() override {
-        ikcp_release(kcp_);
+        if (kcp_ != nullptr) {
+            ikcp_release(kcp_);
+            kcp_ = nullptr;
+        }
         crypto::secureZero(send_key_.data(), send_key_.size());
         crypto::secureZero(receive_key_.data(), receive_key_.size());
         crypto::secureZero(options_.key.data(), options_.key.size());
     }
 
+    bool          hasKcp() const noexcept { return kcp_ != nullptr; }
     bool          ready() const noexcept override { return ready_; }
     net::Endpoint peer() const noexcept override { return peer_; }
     void          dropNextMessage() noexcept override { drop_ = true; }
@@ -72,7 +78,7 @@ public:
             return false;
         }
         const auto one = [&](uint8_t direction, crypto::Sha256Digest& out) {
-            const std::array<uint8_t, 9> label = {'a', 'p', 's', 's', 'h', 'u', 'd', 'p', direction};
+            const std::array<uint8_t, 9> label = {'a', 'p', '-', 'u', 'd', 'p', '-', '1', direction};
             Result<crypto::Sha256Digest> digest = crypto::hmacSha256(options_.key, label);
             if (!digest.ok()) return false;
             out = digest.value();
@@ -86,7 +92,7 @@ public:
 
     Status send(ByteView message) override {
         if (message.empty()) return makeError(ErrorCode::InvalidArgument, "empty message");
-        if (closing_ || closed_) return makeError(ErrorCode::Io, "the link is closed");
+        if (closing_ || closed_ || kcp_ == nullptr) return makeError(ErrorCode::Io, "the link is closed");
         if (drop_) {
             drop_ = false;
             return okStatus();
@@ -106,7 +112,7 @@ public:
         const size_t backlog_before = pendingBytes();
         for (;;) {
             LinkEvent event;
-            if (closed_) {
+            if (closed_ || kcp_ == nullptr) {
                 event.kind = LinkEvent::Kind::Closed;
                 event.closed = result_;
                 return event;
@@ -185,12 +191,14 @@ public:
         closing_ = true;
         close_code_ = code;
         closing_since_ = now();
-        ikcp_flush(kcp_);
+        if (kcp_ != nullptr) ikcp_flush(kcp_);
     }
 
     void wake() noexcept override { waker_->wake(); }
     void setReceiving(bool receiving) override { receiving_ = receiving; }
-    size_t pendingBytes() const noexcept override { return static_cast<size_t>(ikcp_waitsnd(kcp_)) * kcp_->mss; }
+    size_t pendingBytes() const noexcept override {
+        return kcp_ != nullptr ? static_cast<size_t>(ikcp_waitsnd(kcp_)) * kcp_->mss : 0;
+    }
     std::string description() const override { return peer_.port != 0 ? "direct " + peer_.text() : std::string("direct"); }
 
 private:
@@ -262,12 +270,25 @@ private:
         uint64_t seq = 0;
         for (size_t i = 0; i < kSeq; ++i) seq = (seq << 8) | packet[kTag + i];
         if (!acceptSequence(seq)) return;
-        last_heard_ = now();
         const std::span<const uint8_t> body = packet.subspan(kHeader);
-        if (path(type, from)) return;
         if (type == kData) {
-            (void)ikcp_input(kcp_, reinterpret_cast<const char*>(body.data()), static_cast<long>(body.size()));
-        } else if (type == kClose && body.size() == 2) {
+            constexpr size_t kKcpMinHeader = 24;
+            if (kcp_ == nullptr || body.size() < kKcpMinHeader) {
+                ++dropped_kcp_packets_;
+                return;
+            }
+            const int rc = ikcp_input(kcp_, reinterpret_cast<const char*>(body.data()), static_cast<long>(body.size()));
+            if (rc < 0) {
+                ++dropped_kcp_packets_;
+                return;
+            }
+            last_heard_ = now();
+            (void)path(type, from);
+            return;
+        }
+        last_heard_ = now();
+        if (path(type, from)) return;
+        if (type == kClose && body.size() == 2) {
             peer_closed_ = true;
             peer_code_ = static_cast<uint16_t>((body[0] << 8) | body[1]);
         }
@@ -358,6 +379,7 @@ private:
     bool                        closing_ = false;
     bool                        peer_closed_ = false;
     bool                        closed_ = false;
+    uint64_t                    dropped_kcp_packets_ = 0;
     LinkClosed                  result_;
 };
 
@@ -372,6 +394,7 @@ Result<std::unique_ptr<UdpLink>> createUdpLink(UdpLinkOptions options) {
     Result<std::unique_ptr<net::Waker>> waker = net::Waker::create();
     if (!waker.ok()) return waker.error();
     auto link = std::make_unique<UdpLinkImpl>(std::move(options), waker.take());
+    if (!link->hasKcp()) return makeError(ErrorCode::Internal, "cannot allocate KCP control block");
     if (!link->derive()) return makeError(ErrorCode::Internal, "cannot derive the keys of the direct path");
     return std::unique_ptr<UdpLink>(std::move(link));
 }

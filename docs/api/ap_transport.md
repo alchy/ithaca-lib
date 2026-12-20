@@ -118,11 +118,11 @@ dostává v konfiguraci (`ControlConnection::Config::opener`).
 
 ## HTTP GET
 
-`httpGet(relay, path, options, failure)` pošle jedno `GET` přes TLS a vrátí hlavičku a tělo.
-Odmítá řídicí znaky (`< 0x20` nebo `0x7F`) v cestě i v `User-Agent` (`InvalidArgument`).
+`httpGet(relay, path, options, failure, accept = "application/json")` pošle jedno `GET` přes TLS a vrátí hlavičku a tělo.
+Odmítá řídicí znaky (`< 0x20` nebo `>= 0x7F`) v cestě, hlavičce `Accept` i v `User-Agent` (`InvalidArgument`).
 Umí odpověď s `Content-Length`, po částech (`chunked`, s ochranou proti přetečení délky) i do
 konce spojení; tělo nad `max_http_body_size` (64 KiB) je chyba `Format`. Žádná přesměrování,
-cookies ani opakované použití spojení – jen to, co zařízení potřebuje pro `compat`. Dočasné
+cookies ani opakované použití spojení – jen to, co zařízení potřebuje pro `compat` a šifrované DoH dotazy (`application/dns-json`). Dočasné
 řetězce proxy autentizace (`Authorization`, přihlašovací pár, `CONNECT` požadavek) se v
 `proxy_tunnel.cpp` bezpečně nulují přes `crypto::secureZero`.
 
@@ -201,14 +201,20 @@ retransmise ani head-of-line blocking – ztracený paket se zahodí):
   se solí `session_id` (16 B) a doménovým separátorem `"ap/1 call-dgram"` (iniciátor a respondér
   dostanou zrcadlové klíče), případně přímé předání `DatagramKeys`. Nulové tajemství, nulové
   klíče i shodné směrové klíče (`send_key == recv_key`) se v konstantním čase odmítají.
-- **Formát na drátě** (max `kMaxDatagramPayload = 1180` B payload, celkem max `1208` B ≤ `1232` B
-  bez IP fragmentace):
-  `[verze 1 B = 0x01][příznaky 1 B = 0x00][stream_tag 2 B BE][seq 8 B BE][ciphertext][AEAD tag 16 B]`.
-- **AEAD a anti-replay** (`DatagramCipher`, čistě bez I/O): ChaCha20-Poly1305 (výchozí) nebo
-  AES-256-GCM, 12 B nonce `[0,0,0,0] || le64(seq)`, explicitní AAD
-  `"ap/1 call-dgram" || session_id || hlavička (12 B)`. Sekvenční číslo `seq` začíná na 1,
-  striktně roste (ochrana proti `UINT64_MAX`) a příjemce drží 64paketové klouzavé anti-replay
-  okno, jehož stav se mění až po úspěšném ověření AEAD.
+- **Formát na drátě** (28 B hlavička + 16 B tag = 44 B režie; max `kMaxDatagramPayload = 1180` B
+  payload, celkem max `kMaxDatagramWireSize = 1224` B ≤ `1232` B bez IP fragmentace):
+  `[verze 1 B = 0x01][příznaky 1 B = 0x00][stream_tag 2 B BE][seq 8 B BE][link_id 16 B = epoch_be64 || csprng_salt_8B][ciphertext][AEAD tag 16 B]`.
+- **AEAD, ochrana proti znovupoužití nonce při rebindu a anti-replay** (`DatagramCipher`, čistě bez I/O):
+  každá instance `DatagramCipher` / `NoiseDatagramLink` vygeneruje čerstvý 16 B `link_id`
+  (monotónně rostoucí 64bitová epocha + 8 B OS CSPRNG sůl) a přes HKDF-SHA256
+  (`"ap/1 call-dgram-subkey"`, sůl `session_id || link_id`) odvodí unikátní 256bitový subklíč pro
+  tuto linku; ani při znovuvytvoření linky se stejným základním tajemstvím po přepnutí Wi-Fi / LTE
+  od `seq = 1` tak nikdy nedojde k opakování páru `(AEAD klíč, nonce)`. ChaCha20-Poly1305 (výchozí)
+  nebo AES-256-GCM, 12 B nonce `link_id[8..11] || le64(seq)`, explicitní AAD
+  `"ap/1 call-dgram" || session_id || hlavička (28 B)`. Sekvenční číslo `seq` začíná na 1,
+  striktně roste (ochrana proti `UINT64_MAX`) a příjemce drží aktivní odvozený subklíč, vyžaduje
+  monotónní postup epochy při přechodu na nový `link_id` (blokuje replay paketů ze starší epochy)
+  a udržuje 64paketové klouzavé anti-replay okno, jehož stav se mění až po úspěšném ověření AEAD.
 - **Kontrola zdroje, přenos a telemetrie** (`NoiseDatagramLink`): `send()` je best-effort
   (zahození v jádře či síti se nehlásí jako chyba); `createNoiseDatagramLink` vyžaduje otevřený
   `UdpProbe` (`localPort() != 0`) a povolenou cílovou adresu (`allow_loopback = false` odmítá

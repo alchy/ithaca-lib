@@ -10,6 +10,7 @@
 #include <ithaca/net/system_proxy.h>
 
 #include <ithaca/ap/connection/compat.h>
+#include <ithaca/ap/connection/dns_pin.h>
 #include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/secure/fingerprint.h>
 #include <ithaca/ap/transport/link_runner.h>
@@ -19,6 +20,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <deque>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -35,6 +37,10 @@ using LinkPhase = connection::ControlConnection::LinkPhase;
 constexpr uint64_t kIncomingLifetimeMs = 30000;
 // Krok cekani vlakna sluzby na udalosti spojeni (mez reakce na disconnect()).
 constexpr int kServicePollMs = 200;
+// Bezpecne horni meze front a tabulek proti zaplaveni notifikacemi od relay (M-04).
+constexpr size_t kMaxDeviceEvents = 4096;
+constexpr size_t kMaxPendingIncoming = 128;
+constexpr size_t kMaxPendingRequests = 64;
 
 template <typename... Handlers>
 struct Overloaded : Handlers... {
@@ -75,6 +81,21 @@ log::Severity severityOf(const std::string& level) {
     return log::Severity::Info;
 }
 
+bool isZeroServiceKey(const crypto::X25519PublicKey& key) noexcept {
+    static constexpr crypto::X25519PublicKey kZero{};
+    return crypto::constantTimeEqual(key, kZero);
+}
+
+bool hasExplicitServiceKey(const transport::RelayEndpoint& endpoint) noexcept {
+    return endpoint.service_key.has_value() && !isZeroServiceKey(*endpoint.service_key);
+}
+
+void normalizeSecondaryEndpoint(std::optional<transport::RelayEndpoint>& endpoint) noexcept {
+    if (endpoint.has_value() && endpoint->service_key.has_value() && isZeroServiceKey(*endpoint->service_key)) {
+        endpoint->service_key.reset();
+    }
+}
+
 Status validateSecondaryRelay(const transport::RelayEndpoint& endpoint,
                               const std::optional<crypto::X25519PublicKey>& primary_service_key,
                               const std::optional<transport::RelayAddress>& primary_address = std::nullopt) {
@@ -86,13 +107,9 @@ Status validateSecondaryRelay(const transport::RelayEndpoint& endpoint,
     if (primary_address.has_value() && parsed.value().sameEndpoint(*primary_address)) {
         return makeError(ErrorCode::InvalidArgument, "secondary relay must not have the same address as primary relay");
     }
-    if (!endpoint.service_key.has_value()) {
-        return makeError(ErrorCode::InvalidArgument, "secondary relay requires a pinned service key");
-    }
-    if (*endpoint.service_key == crypto::X25519PublicKey{}) {
-        return makeError(ErrorCode::InvalidArgument, "secondary relay service key must not be all zeros");
-    }
-    if (primary_service_key.has_value() && crypto::constantTimeEqual(*endpoint.service_key, *primary_service_key)) {
+    // Prazdny nebo nulovy service_key znamena automaticke Zero-TOFU overeni z DNS TXT `_ap.<secondary_host>`.
+    if (hasExplicitServiceKey(endpoint) && primary_service_key.has_value() &&
+        crypto::constantTimeEqual(*endpoint.service_key, *primary_service_key)) {
         return makeError(ErrorCode::VerificationFailed, "secondary relay must not share the primary service key");
     }
     return okStatus();
@@ -107,14 +124,24 @@ std::optional<transport::RelayAddress> optionalPrimaryAddress(const profile::Pro
 
 Status validatePrimaryPin(const crypto::X25519PublicKey& pin,
                           const std::optional<transport::RelayEndpoint>& secondary) {
-    if (pin == crypto::X25519PublicKey{}) {
+    if (isZeroServiceKey(pin)) {
         return makeError(ErrorCode::InvalidArgument, "primary_service_key_pin must not be all zeros");
     }
-    if (secondary.has_value() && secondary->service_key.has_value() &&
+    if (secondary.has_value() && hasExplicitServiceKey(*secondary) &&
         crypto::constantTimeEqual(*secondary->service_key, pin)) {
         return makeError(ErrorCode::VerificationFailed, "primary_service_key_pin must not match secondary relay key");
     }
     return okStatus();
+}
+
+std::string defaultDnsPinFqdn(std::string_view host) {
+    if (!host.empty() && host.back() == '.') host.remove_suffix(1);
+    std::string lower;
+    lower.reserve(host.size());
+    for (const char c : host) {
+        lower.push_back((c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c);
+    }
+    return lower.empty() ? std::string() : ("_ap." + lower);
 }
 
 }  // namespace
@@ -164,6 +191,17 @@ const char* gatewayStateName(GatewayState state) noexcept {
         case GatewayState::PinMismatchMitm:    return "pin_mismatch_mitm";
     }
     return "unconfigured";
+}
+
+const char* onboardingStepStateName(OnboardingStepState state) noexcept {
+    switch (state) {
+        case OnboardingStepState::Pending: return "pending";
+        case OnboardingStepState::Running: return "running";
+        case OnboardingStepState::Ok:      return "ok";
+        case OnboardingStepState::Warning: return "warning";
+        case OnboardingStepState::Failed:  return "failed";
+    }
+    return "pending";
 }
 
 const char* pendingOperationName(PendingOperation operation) noexcept {
@@ -218,7 +256,7 @@ public:
     std::thread             service;
     bool                    service_done = true;    // vlakno sluzby skoncilo (nebo nebezi)
     std::atomic<bool>       stop{false};
-    std::vector<Event>      events;
+    std::deque<Event>       events;
 
     LinkPhase            link = LinkPhase::Stopped;
     bool                 connected = false;
@@ -244,6 +282,10 @@ public:
     std::optional<crypto::X25519PublicKey>                     primary_service_key_pin;
     // Sticky stav detekce MITM / neshody pripnuteho klice sluzby.
     bool                                                       pin_mismatch_mitm = false;
+    bool                                                       primary_pin_mismatch = false;
+    // Zdroj overeni verejneho klice brany a 5krokovy prubeh pripojeni (pod mutexem).
+    std::string                                                pin_source = "none";
+    std::vector<OnboardingStep>                                onboarding_steps;
     // Pre-connect invisible rezim (atomicky pro rychle dotazy bez cekani).
     std::atomic<bool>                                          invisible_flag{false};
     // Callback pri odvolani zarizeni ze seznamu nebo pri AccountLost.
@@ -284,8 +326,53 @@ public:
                options.contact_applications.end();
     }
     void push(Event event) {
+        if (events.size() >= kMaxDeviceEvents) {
+            events.pop_front();
+        }
         events.push_back(std::move(event));
         changed.notify_all();
+    }
+    void resetOnboardingLocked() {
+        pin_source = "none";
+        onboarding_steps = {
+            {"endpoint", OnboardingStepState::Pending, {}},
+            {"https_compat", OnboardingStepState::Pending, {}},
+            {"dns_txt", OnboardingStepState::Pending, {}},
+            {"pin_key", OnboardingStepState::Pending, {}},
+            {"control_hello", OnboardingStepState::Pending, {}},
+        };
+    }
+    void setOnboardingStepLocked(std::string_view id, OnboardingStepState state, std::string detail = {}) {
+        for (OnboardingStep& step : onboarding_steps) {
+            if (step.id == id) {
+                step.state = state;
+                step.detail = std::move(detail);
+                return;
+            }
+        }
+        onboarding_steps.push_back({std::string(id), state, std::move(detail)});
+    }
+    void setOnboardingStep(std::string_view id, OnboardingStepState state, std::string detail = {}) {
+        const std::lock_guard<std::mutex> lock(mutex);
+        setOnboardingStepLocked(id, state, std::move(detail));
+    }
+    void failControlHelloOnErrorLocked() {
+        if (stop.load() && !pin_mismatch_mitm) return;
+        for (OnboardingStep& step : onboarding_steps) {
+            if (step.id == "control_hello" && (step.state == OnboardingStepState::Running || pin_mismatch_mitm)) {
+                step.state = OnboardingStepState::Failed;
+                if (pin_mismatch_mitm && stop_detail.empty()) {
+                    step.detail = "MITM: Noise handshake service key mismatch";
+                } else if (!stop_detail.empty()) {
+                    step.detail = stop_detail;
+                } else if (close_reason != control::CloseReason::None) {
+                    step.detail = control::closeReasonName(close_reason);
+                } else {
+                    step.detail = "control connection stopped";
+                }
+                break;
+            }
+        }
     }
     void failConnects(const char* why) {
         for (auto& [target, waiter] : connects) {
@@ -317,6 +404,7 @@ public:
     RevocationWork collectRevokedLocked(const std::optional<identity::DeviceList>& old_list,
                                         const std::optional<identity::DeviceList>& new_list);
     RevocationWork collectAccountLostLocked();
+    RevocationWork collectRemovedContactsLocked();
 
     // Seznam, ktery relace prijala od protejsku (vola vlakno aplikace z relace).
     void peerDeviceList(const std::vector<uint8_t>& signed_device_list);
@@ -340,6 +428,8 @@ void DeviceCore::serve(const std::shared_ptr<connection::ControlConnection>& con
     if (options.thread_hook) options.thread_hook(false);
     const std::lock_guard<std::mutex> lock(mutex);
     if (control_link->state().pin_mismatch) pin_mismatch_mitm = true;
+    if (control_link->state().primary_pin_mismatch) primary_pin_mismatch = true;
+    failControlHelloOnErrorLocked();
     connected = false;
     link = LinkPhase::Stopped;
     failConnects("the control connection stopped");
@@ -350,7 +440,9 @@ void DeviceCore::serve(const std::shared_ptr<connection::ControlConnection>& con
 void DeviceCore::handle(const connection::ControlConnectionEvent& event, const connection::ControlConnection& control_link) {
     if (const auto* client = std::get_if<control::ClientEvent>(&event)) return handleClient(*client);
     const std::lock_guard<std::mutex> lock(mutex);
-    if (control_link.state().pin_mismatch) pin_mismatch_mitm = true;
+    const auto conn_st = control_link.state();
+    if (conn_st.pin_mismatch) pin_mismatch_mitm = true;
+    if (conn_st.primary_pin_mismatch) primary_pin_mismatch = true;
     ConnectionChanged change;
     std::visit(Overloaded{
                    [&](const connection::LinkConnecting& connecting) {
@@ -383,6 +475,7 @@ void DeviceCore::handle(const connection::ControlConnectionEvent& event, const c
                    [&](const connection::ConnectionStopped&) {
                        link = LinkPhase::Stopped;
                        connected = false;
+                       failControlHelloOnErrorLocked();
                    },
                    [](const control::ClientEvent&) {},
                },
@@ -448,8 +541,9 @@ DeviceCore::RevocationWork DeviceCore::collectRevokedLocked(const std::optional<
             ++it;
         }
     }
+    const bool self_in_new = inNew(profile->deviceId());
     for (Session* session : sessions) {
-        if (!session->peerAccountFp().has_value() && !inNew(session->peerDeviceId())) {
+        if (!session->peerAccountFp().has_value() && (!inNew(session->peerDeviceId()) || !self_in_new)) {
             work.sessions_to_close.push_back(session->connection_);
             addRevoked(session->peerDeviceId());
         }
@@ -462,6 +556,12 @@ DeviceCore::RevocationWork DeviceCore::collectAccountLostLocked() {
     RevocationWork work;
     work.revoked_devices.push_back(profile->deviceId());
     for (Session* session : sessions) {
+        // Neautentizovane tvrzeni relay (`unregistered` / `bye revoked` bez podepsaneho vyssiho SignedDeviceList)
+        // nesmi ukoncit jiz otevrene kryptograficky overene prime P2P relace (M-03).
+        const bool established_direct =
+            session->path().rfind("direct", 0) == 0 &&
+            session->state().session == control::DeviceSession::State::Open;
+        if (established_direct) continue;
         work.sessions_to_close.push_back(session->connection_);
         if (!session->peerAccountFp().has_value() &&
             std::find(work.revoked_devices.begin(), work.revoked_devices.end(), session->peerDeviceId()) ==
@@ -474,6 +574,50 @@ DeviceCore::RevocationWork DeviceCore::collectAccountLostLocked() {
     }
     incoming.clear();
     failConnects("account lost");
+    work.callback = revocation_callback;
+    return work;
+}
+
+DeviceCore::RevocationWork DeviceCore::collectRemovedContactsLocked() {
+    RevocationWork work;
+    const auto isAllowedContact = [&](const control::DeviceId& dev_id,
+                                      const std::optional<std::array<uint8_t, 32>>& expected_fp) {
+        for (const ContactPeer& peer : contact_peers) {
+            if (peer.device_id != dev_id) continue;
+            if (!expected_fp.has_value() || crypto::constantTimeEqual(peer.user_fp, *expected_fp)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const auto addRevoked = [&](const control::DeviceId& id) {
+        if (std::find(work.revoked_devices.begin(), work.revoked_devices.end(), id) == work.revoked_devices.end()) {
+            work.revoked_devices.push_back(id);
+        }
+    };
+    for (auto& [target, waiter] : connects) {
+        if (!waiter.done && !isOwnDevice(target) && !isAllowedContact(target, std::nullopt)) {
+            waiter.done = true;
+            waiter.error = makeError(ErrorCode::Io, "target contact peer was removed");
+            changed.notify_all();
+        }
+    }
+    for (auto it = incoming.begin(); it != incoming.end();) {
+        const control::DeviceId& peer = it->second.event.from_device_id;
+        if (!isOwnDevice(peer) && !isAllowedContact(peer, std::nullopt)) {
+            direct->reject(peer, it->first);
+            it = incoming.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (Session* session : sessions) {
+        if (session->peerAccountFp().has_value() &&
+            !isAllowedContact(session->peerDeviceId(), session->peerAccountFp())) {
+            work.sessions_to_close.push_back(session->connection_);
+            addRevoked(session->peerDeviceId());
+        }
+    }
     work.callback = revocation_callback;
     return work;
 }
@@ -504,6 +648,8 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::HelloCompleted& hello) {
                 connected = true;
                 const bool registered = hello.device_state == control::DeviceState::Registered;
+                setOnboardingStepLocked("control_hello", OnboardingStepState::Ok,
+                                        registered ? "registered" : "unregistered");
                 pending = PendingOperation::None;
                 pairing_code.reset();
                 if (!registered && hello.pending.has_value()) {
@@ -630,6 +776,9 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                                                                                   : "discarded"});
             },
             [&](const control::DeviceAddRequested& requested) {
+                if (requests.find(requested.pairing_id) == requests.end() && requests.size() >= kMaxPendingRequests) {
+                    return;
+                }
                 DeviceAddRequested request;
                 request.pairing_id = requested.pairing_id;
                 request.device_name = requested.device_name;
@@ -655,7 +804,11 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 push(DevicesChanged{list.version});
             },
             [&](const control::DevicesStatusReceived& received) {
-                for (const control::DeviceStatus& status : received.devices) statuses[status.device_id] = status;
+                for (const control::DeviceStatus& status : received.devices) {
+                    if (isOwnDevice(status.device_id)) {
+                        statuses[status.device_id] = status;
+                    }
+                }
                 push(DevicesChanged{profile->highestDeviceListVersion()});
             },
             [&](const control::ConnectAccepted& accepted) {
@@ -676,6 +829,11 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 }
                 const uint64_t now_ms = transport::systemNowMs();
                 purgeIncoming(now_ms);
+                if (incoming.find(request.session_id) != incoming.end()) return;
+                if (incoming.size() >= kMaxPendingIncoming) {
+                    direct->reject(request.from_device_id, request.session_id);
+                    return;
+                }
                 IncomingEntry entry;
                 entry.request = request;
                 entry.event = IncomingSession{request.session_id, request.from_device_id, nameOf(request.from_device_id),
@@ -831,6 +989,14 @@ void Session::close() { connection_->close(); }
 Device::Device(std::shared_ptr<DeviceCore> core) : core_(std::move(core)) {}
 
 Result<std::unique_ptr<Device>> Device::open(Options options) {
+    // Pri allow_unverified_tofu == false (vychozi produkcni rezim) je Zero-TOFU vzdy prisne vynuceno (H-01).
+    if (!options.allow_unverified_tofu) {
+        options.require_service_key_pin = true;
+    } else {
+        options.require_service_key_pin = false;
+    }
+    normalizeSecondaryEndpoint(options.secondary_relay);
+
     profile::Profile::Options profile_options;
     profile_options.directory = options.directory;
     profile_options.create = options.create;
@@ -857,6 +1023,7 @@ Result<std::unique_ptr<Device>> Device::open(Options options) {
     core->secondary_relay = options.secondary_relay;
     core->primary_service_key_pin = options.primary_service_key_pin;
     core->invisible_flag.store(options.invisible, std::memory_order_relaxed);
+    core->direct->setAllowLoopback(options.allow_loopback_direct);
     core->options = std::move(options);
     core->proxy_password_for = opened.value()->settings().proxy;
     core->profile = opened.take();
@@ -909,13 +1076,14 @@ DeviceStatus Device::status() const {
     const connection::ControlConnection::State conn_state =
         core.connection != nullptr ? core.connection->state() : connection::ControlConnection::State{};
     out.active_relay = core.connection != nullptr ? conn_state.active_relay : transport::RelayRole::Primary;
-    if (core.pin_mismatch_mitm || conn_state.pin_mismatch) {
+    out.primary_pin_mismatch = core.primary_pin_mismatch || conn_state.primary_pin_mismatch;
+    if (out.connected) {
+        out.gateway_state = out.active_relay == transport::RelayRole::Secondary ? GatewayState::ConnectedSecondary
+                                                                                : GatewayState::ConnectedPrimary;
+    } else if (!out.started && (core.pin_mismatch_mitm || conn_state.pin_mismatch)) {
         out.gateway_state = GatewayState::PinMismatchMitm;
     } else if (!out.started) {
         out.gateway_state = GatewayState::Unconfigured;
-    } else if (out.connected) {
-        out.gateway_state = out.active_relay == transport::RelayRole::Secondary ? GatewayState::ConnectedSecondary
-                                                                                : GatewayState::ConnectedPrimary;
     } else if (out.link == LinkPhase::Waiting) {
         out.gateway_state = GatewayState::OfflineRetrying;
     } else {
@@ -923,6 +1091,8 @@ DeviceStatus Device::status() const {
     }
     out.pending = core.pending;
     out.pairing_code = core.pairing_code;
+    out.pin_source = core.pin_source;
+    out.onboarding_steps = core.onboarding_steps;
     return out;
 }
 
@@ -933,10 +1103,15 @@ void Device::setProxyPassword(std::string password) {
 }
 
 void Device::setContactPeers(std::vector<ContactPeer> peers) {
-    const std::lock_guard<std::mutex> lock(core_->mutex);
-    core_->contact_peers = std::move(peers);
-    // Volani pod core_->mutex zajisti shodne poradi aktualizaci i pri soubeznem setContactPeers().
-    if (core_->connection != nullptr) core_->connection->setContactPeers(core_->contact_peers);
+    DeviceCore::RevocationWork work;
+    {
+        const std::lock_guard<std::mutex> lock(core_->mutex);
+        core_->contact_peers = std::move(peers);
+        // Volani pod core_->mutex zajisti shodne poradi aktualizaci i pri soubeznem setContactPeers().
+        if (core_->connection != nullptr) core_->connection->setContactPeers(core_->contact_peers);
+        work = core_->collectRemovedContactsLocked();
+    }
+    work.execute();
 }
 
 std::vector<ContactPeer> Device::contactPeers() const {
@@ -946,6 +1121,7 @@ std::vector<ContactPeer> Device::contactPeers() const {
 
 Status Device::setSecondaryRelay(std::optional<transport::RelayEndpoint> endpoint) {
     const std::lock_guard<std::mutex> lock(core_->mutex);
+    normalizeSecondaryEndpoint(endpoint);
     if (endpoint.has_value()) {
         const std::optional<profile::ServicePin> pin = core_->profile->servicePin();
         const std::optional<crypto::X25519PublicKey> primary_key =
@@ -957,6 +1133,7 @@ Status Device::setSecondaryRelay(std::optional<transport::RelayEndpoint> endpoin
     }
     core_->secondary_relay = std::move(endpoint);
     core_->pin_mismatch_mitm = false;
+    core_->primary_pin_mismatch = false;
     return okStatus();
 }
 
@@ -973,6 +1150,7 @@ Status Device::setPrimaryServiceKeyPin(std::optional<crypto::X25519PublicKey> pi
     }
     core_->primary_service_key_pin = std::move(pin);
     core_->pin_mismatch_mitm = false;
+    core_->primary_pin_mismatch = false;
     return okStatus();
 }
 
@@ -1031,7 +1209,7 @@ Status Device::setSetting(std::string_view key, std::string_view value) {
                     return makeError(ErrorCode::InvalidArgument,
                                      "primary relay must not have the same address as secondary relay");
                 }
-                if (core.secondary_relay->service_key.has_value()) {
+                if (hasExplicitServiceKey(*core.secondary_relay)) {
                     if (core.primary_service_key_pin.has_value() &&
                         crypto::constantTimeEqual(*core.primary_service_key_pin, *core.secondary_relay->service_key)) {
                         return makeError(ErrorCode::VerificationFailed,
@@ -1063,11 +1241,24 @@ Status Device::connect() {
         }
     }
     disconnectInternal(false);   // uklid po spojeni, ktere skoncilo samo (zachova sticky PinMismatchMitm)
+    {
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        core.resetOnboardingLocked();
+        core.setOnboardingStepLocked("endpoint", OnboardingStepState::Running);
+    }
 
     const profile::Settings settings = core.profile->settings();
-    if (settings.relay.empty()) return makeError(ErrorCode::InvalidArgument, "no relay is set (setting `relay`)");
+    if (settings.relay.empty()) {
+        core.setOnboardingStep("endpoint", OnboardingStepState::Failed, "no relay is set");
+        return makeError(ErrorCode::InvalidArgument, "no relay is set (setting `relay`)");
+    }
     const Result<transport::RelayAddress> relay = transport::RelayAddress::parse(settings.relay);
-    if (!relay.ok()) return relay.error();
+    if (!relay.ok()) {
+        core.setOnboardingStep("endpoint", OnboardingStepState::Failed, relay.error().message);
+        return relay.error();
+    }
+    core.setOnboardingStep("endpoint", OnboardingStepState::Ok, relay.value().display());
+
     const std::optional<control::ClientAccount> account = core.profile->account();
     const std::string realm = account.has_value() ? core.profile->accountRealm() : settings.realm;
 
@@ -1080,10 +1271,6 @@ Status Device::connect() {
     }
     const std::optional<profile::ServicePin> stored_pin = core.profile->servicePin();
     const bool has_stored_primary_pin = stored_pin.has_value() && stored_pin->relay == relay.value().display();
-    if (core.options.require_service_key_pin && !primary_pin.has_value() && !has_stored_primary_pin) {
-        return makeError(ErrorCode::InvalidArgument,
-                         "require_service_key_pin is enabled, but no service key pin is configured for primary relay");
-    }
 
     // Volby transportu pro toto spojeni: proxy z nastaveni (volba volajiciho ma prednost).
     core.direct->resume();
@@ -1100,96 +1287,416 @@ Status Device::connect() {
         use->proxy = proxy;
     };
 
-    crypto::X25519PublicKey primary_service_key{};
-    bool                    has_primary_service_key = false;
-    bool                    start_on_secondary = false;
+    const auto queryCompat = [&](const transport::RelayAddress& addr) -> Result<connection::Compat> {
+        if (core.options.compat_fetcher) {
+            return core.options.compat_fetcher(addr, profile::libraryVersion());
+        }
+        return connection::fetchCompat(addr, profile::libraryVersion(), transport_options);
+    };
+    const auto queryDnsPin = [&](std::string_view host) -> connection::DnsPinLookup {
+        connection::DnsPinLookup lookup = core.options.dns_pin_resolver
+                                              ? core.options.dns_pin_resolver(host)
+                                              : connection::lookupDnsServiceKeyPin(host, transport_options);
+        if (lookup.fqdn.empty()) lookup.fqdn = defaultDnsPinFqdn(host);
+        return lookup;
+    };
 
-    const Result<connection::Compat> compat = connection::fetchCompat(relay.value(), profile::libraryVersion(), transport_options);
+    crypto::X25519PublicKey                primary_service_key{};
+    bool                                   has_primary_service_key = false;
+    bool                                   start_on_secondary = false;
+    bool                                   primary_mismatch_on_connect = false;
+    std::optional<crypto::X25519PublicKey> resolved_secondary_service_key;
+    std::optional<crypto::X25519PublicKey> trusted_primary_key =
+        primary_pin.has_value()
+            ? primary_pin
+            : (has_stored_primary_pin ? std::optional<crypto::X25519PublicKey>(stored_pin->service_key) : std::nullopt);
+
+    bool  primary_failed_for_failover = false;
+    Error primary_error = okStatus();
+
+    core.setOnboardingStep("https_compat", OnboardingStepState::Running, relay.value().display());
+    const Result<connection::Compat> compat = queryCompat(relay.value());
     if (compat.ok()) {
         if (!compat.value().compatible) {
-            return makeError(ErrorCode::Unsupported, "relay " + relay.value().display() + " (version " + compat.value().relay_version +
-                                                         ") requires client version " + compat.value().minimum_client_version +
-                                                         " or newer, this is " + profile::libraryVersion());
+            const Error err =
+                makeError(ErrorCode::Unsupported, "relay " + relay.value().display() + " (version " +
+                                                      compat.value().relay_version + ") requires client version " +
+                                                      compat.value().minimum_client_version + " or newer, this is " +
+                                                      profile::libraryVersion());
+            core.setOnboardingStep("https_compat", OnboardingStepState::Failed, err.message);
+            return err;
         }
-        if (primary_pin.has_value() && !crypto::constantTimeEqual(compat.value().service_key, *primary_pin)) {
-            const std::lock_guard<std::mutex> lock(core.mutex);
-            core.pin_mismatch_mitm = true;
-            return makeError(ErrorCode::VerificationFailed,
-                             "relay " + relay.value().display() + " service key does not match primary_service_key_pin");
+        const Result<secure::Fingerprint> compat_fp = secure::serviceKeyFingerprint(compat.value().service_key);
+        if (!compat_fp.ok()) {
+            core.setOnboardingStep("https_compat", OnboardingStepState::Failed, compat_fp.error().message);
+            return compat_fp.error();
         }
-        const Status pinned = core.profile->pinServiceKey(relay.value(), compat.value().service_key);
-        if (!pinned.ok()) {
-            if (pinned.code == ErrorCode::VerificationFailed) {
+        core.setOnboardingStep(
+            "https_compat", OnboardingStepState::Ok,
+            "v" + compat.value().relay_version + " \xC2\xB7 " + secure::fingerprintShort(compat_fp.value()));
+
+        // Krok 3: overeni DNS TXT `_ap.<host>` (nebo rucniho pinu).
+        core.setOnboardingStep("dns_txt", OnboardingStepState::Running);
+        bool primary_mitm_detected = false;
+        if (primary_pin.has_value()) {
+            if (!crypto::constantTimeEqual(compat.value().service_key, *primary_pin)) {
+                {
+                    const std::lock_guard<std::mutex> lock(core.mutex);
+                    core.primary_pin_mismatch = true;
+                    core.pin_mismatch_mitm = true;
+                    core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Failed,
+                                                 "MITM: key mismatch vs manual_pin");
+                }
+                primary_mitm_detected = true;
+                primary_error = makeError(
+                    ErrorCode::VerificationFailed,
+                    "relay " + relay.value().display() + " service key does not match primary_service_key_pin");
+            } else {
                 const std::lock_guard<std::mutex> lock(core.mutex);
-                core.pin_mismatch_mitm = true;
+                core.pin_source = "manual";
+                core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Ok, "manual_pin");
             }
-            return pinned;
+        } else {
+            const connection::DnsPinLookup dns = queryDnsPin(relay.value().host);
+            switch (dns.status) {
+                case connection::DnsPinStatus::Found:
+                    trusted_primary_key = dns.service_key;
+                    if (!crypto::constantTimeEqual(compat.value().service_key, dns.service_key)) {
+                        {
+                            const std::lock_guard<std::mutex> lock(core.mutex);
+                            core.primary_pin_mismatch = true;
+                            core.pin_mismatch_mitm = true;
+                            core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Failed,
+                                                         "MITM: key mismatch vs " + dns.fqdn);
+                        }
+                        primary_mitm_detected = true;
+                        primary_error = makeError(ErrorCode::VerificationFailed,
+                                                  "relay " + relay.value().display() +
+                                                      " service key does not match DNS TXT " + dns.fqdn);
+                    } else {
+                        const std::lock_guard<std::mutex> lock(core.mutex);
+                        core.pin_source = dns.dnssec_authenticated ? "dns_txt_dnssec" : "dns_txt";
+                        core.setOnboardingStepLocked(
+                            "dns_txt", OnboardingStepState::Ok,
+                            dns.fqdn + (dns.dnssec_authenticated ? " (DNSSEC)" : " (DoH)"));
+                    }
+                    break;
+                case connection::DnsPinStatus::InvalidRecord: {
+                    const std::string detail =
+                        dns.detail.empty() ? ("invalid DNS TXT " + dns.fqdn) : dns.detail;
+                    {
+                        const std::lock_guard<std::mutex> lock(core.mutex);
+                        core.primary_pin_mismatch = true;
+                        core.pin_mismatch_mitm = true;
+                        core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Failed, detail);
+                    }
+                    primary_mitm_detected = true;
+                    primary_error =
+                        makeError(ErrorCode::VerificationFailed, "invalid DNS TXT record at " + dns.fqdn + ": " + detail);
+                    break;
+                }
+                case connection::DnsPinStatus::SkippedLocal:
+                    if (core.options.require_service_key_pin && !has_stored_primary_pin) {
+                        const std::string detail = "missing required DNS TXT " + dns.fqdn;
+                        {
+                            const std::lock_guard<std::mutex> lock(core.mutex);
+                            if (secondary.has_value()) core.primary_pin_mismatch = true;
+                            core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Failed, detail);
+                        }
+                        primary_mitm_detected = true;
+                        primary_error =
+                            makeError(ErrorCode::VerificationFailed, "require_service_key_pin is enabled, " + detail);
+                    } else {
+                        const std::lock_guard<std::mutex> lock(core.mutex);
+                        core.pin_source = has_stored_primary_pin ? "stored" : "tofu";
+                        core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Ok,
+                                                     has_stored_primary_pin ? "stored_pin" : "local");
+                    }
+                    break;
+                case connection::DnsPinStatus::NotFound:
+                case connection::DnsPinStatus::Unavailable:
+                    if (core.options.require_service_key_pin && !has_stored_primary_pin) {
+                        const std::string detail = "missing required DNS TXT " + dns.fqdn;
+                        {
+                            const std::lock_guard<std::mutex> lock(core.mutex);
+                            if (secondary.has_value()) core.primary_pin_mismatch = true;
+                            core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Failed, detail);
+                        }
+                        primary_mitm_detected = true;
+                        primary_error =
+                            makeError(ErrorCode::VerificationFailed, "require_service_key_pin is enabled, " + detail);
+                    } else {
+                        const std::lock_guard<std::mutex> lock(core.mutex);
+                        core.pin_source = has_stored_primary_pin ? "stored" : "tofu";
+                        core.setOnboardingStepLocked(
+                            "dns_txt", OnboardingStepState::Warning,
+                            dns.fqdn + ": " + connection::dnsPinStatusName(dns.status));
+                    }
+                    break;
+            }
         }
-        primary_service_key = compat.value().service_key;
-        has_primary_service_key = true;
+
+        if (!primary_mitm_detected) {
+            // Krok 4: trvale pripnuti klice sluzby v profilu.
+            core.setOnboardingStep("pin_key", OnboardingStepState::Running);
+            const Status pinned = core.profile->pinServiceKey(relay.value(), compat.value().service_key);
+            if (!pinned.ok()) {
+                if (pinned.code != ErrorCode::VerificationFailed) {
+                    core.setOnboardingStep("pin_key", OnboardingStepState::Failed, pinned.message);
+                    return pinned;
+                }
+                {
+                    const std::lock_guard<std::mutex> lock(core.mutex);
+                    core.primary_pin_mismatch = true;
+                    core.pin_mismatch_mitm = true;
+                    core.setOnboardingStepLocked("pin_key", OnboardingStepState::Failed, pinned.message);
+                }
+                primary_mitm_detected = true;
+                primary_error = pinned;
+            } else {
+                core.setOnboardingStep("pin_key", OnboardingStepState::Ok, secure::fingerprintShort(compat_fp.value()));
+                primary_service_key = compat.value().service_key;
+                has_primary_service_key = true;
+            }
+        }
+
+        if (primary_mitm_detected) {
+            if (!secondary.has_value()) {
+                return primary_error;
+            }
+            primary_mismatch_on_connect = true;
+            primary_failed_for_failover = true;
+        }
     } else {
         const ErrorCode err_code = compat.error().code;
         const bool network_failure = err_code == ErrorCode::Io || err_code == ErrorCode::Timeout ||
                                      err_code == ErrorCode::NotFound || err_code == ErrorCode::Busy;
         if (!network_failure || !secondary.has_value()) {
+            core.setOnboardingStep("https_compat", OnboardingStepState::Failed, compat.error().message);
             return compat.error();
         }
-        const std::optional<crypto::X25519PublicKey> known_primary =
-            primary_pin.has_value()
-                ? primary_pin
-                : (has_stored_primary_pin ? std::optional<crypto::X25519PublicKey>(stored_pin->service_key) : std::nullopt);
-        const Status valid_sec = validateSecondaryRelay(*secondary, known_primary, relay.value());
-        if (!valid_sec.ok()) return valid_sec;
-        const Result<transport::RelayAddress> parsed_secondary = transport::RelayAddress::parse(secondary->host);
-        if (!parsed_secondary.ok()) return parsed_secondary.error();
+        primary_error = compat.error();
+        primary_failed_for_failover = true;
+    }
 
-        const Result<connection::Compat> sec_compat =
-            connection::fetchCompat(parsed_secondary.value(), profile::libraryVersion(), transport_options);
-        if (!sec_compat.ok()) return sec_compat.error();
+    if (primary_failed_for_failover) {
+        const Status valid_sec = validateSecondaryRelay(*secondary, trusted_primary_key, relay.value());
+        if (!valid_sec.ok()) {
+            core.setOnboardingStep("https_compat", OnboardingStepState::Failed, valid_sec.message);
+            return valid_sec;
+        }
+        const Result<transport::RelayAddress> parsed_secondary = transport::RelayAddress::parse(secondary->host);
+        if (!parsed_secondary.ok()) {
+            core.setOnboardingStep("https_compat", OnboardingStepState::Failed, parsed_secondary.error().message);
+            return parsed_secondary.error();
+        }
+
+        core.setOnboardingStep("https_compat", OnboardingStepState::Running, parsed_secondary.value().display());
+        const Result<connection::Compat> sec_compat = queryCompat(parsed_secondary.value());
+        if (!sec_compat.ok()) {
+            core.setOnboardingStep("https_compat", OnboardingStepState::Failed, sec_compat.error().message);
+            return primary_mismatch_on_connect ? primary_error : sec_compat.error();
+        }
         if (!sec_compat.value().compatible) {
-            return makeError(ErrorCode::Unsupported,
-                             "secondary relay " + parsed_secondary.value().display() + " (version " +
-                                 sec_compat.value().relay_version + ") requires client version " +
-                                 sec_compat.value().minimum_client_version + " or newer, this is " + profile::libraryVersion());
+            const Error err = makeError(
+                ErrorCode::Unsupported,
+                "secondary relay " + parsed_secondary.value().display() + " (version " +
+                    sec_compat.value().relay_version + ") requires client version " +
+                    sec_compat.value().minimum_client_version + " or newer, this is " + profile::libraryVersion());
+            core.setOnboardingStep("https_compat", OnboardingStepState::Failed, err.message);
+            return err;
         }
-        if (!crypto::constantTimeEqual(sec_compat.value().service_key, *secondary->service_key)) {
-            const std::lock_guard<std::mutex> lock(core.mutex);
-            core.pin_mismatch_mitm = true;
-            return makeError(ErrorCode::VerificationFailed,
-                             "secondary relay " + parsed_secondary.value().display() +
-                                 " service key does not match pinned secondary service_key");
+        const Result<secure::Fingerprint> sec_fp = secure::serviceKeyFingerprint(sec_compat.value().service_key);
+        if (!sec_fp.ok()) {
+            core.setOnboardingStep("https_compat", OnboardingStepState::Failed, sec_fp.error().message);
+            return sec_fp.error();
         }
-        if (primary_pin.has_value()) {
-            const Status pinned = core.profile->pinServiceKey(relay.value(), *primary_pin);
-            if (!pinned.ok()) {
-                if (pinned.code == ErrorCode::VerificationFailed) {
+        core.setOnboardingStep("https_compat", OnboardingStepState::Ok,
+                               parsed_secondary.value().display() + " \xC2\xB7 v" +
+                                   sec_compat.value().relay_version + " \xC2\xB7 " +
+                                   secure::fingerprintShort(sec_fp.value()));
+
+        crypto::X25519PublicKey verified_sec_key{};
+        std::string             sec_pin_source = "manual";
+        std::string             sec_dns_detail = "secondary_pin";
+        if (hasExplicitServiceKey(*secondary)) {
+            if (!crypto::constantTimeEqual(sec_compat.value().service_key, *secondary->service_key)) {
+                {
                     const std::lock_guard<std::mutex> lock(core.mutex);
                     core.pin_mismatch_mitm = true;
+                    core.setOnboardingStepLocked("pin_key", OnboardingStepState::Failed,
+                                                 "MITM: secondary relay service key mismatch");
+                }
+                return makeError(ErrorCode::VerificationFailed,
+                                 "secondary relay " + parsed_secondary.value().display() +
+                                     " service key does not match pinned secondary service_key");
+            }
+            verified_sec_key = *secondary->service_key;
+        } else {
+            const connection::DnsPinLookup sec_dns = queryDnsPin(parsed_secondary.value().host);
+            if (sec_dns.status != connection::DnsPinStatus::Found) {
+                const std::string detail = sec_dns.detail.empty()
+                                               ? ("missing or invalid secondary DNS TXT " + sec_dns.fqdn)
+                                               : sec_dns.detail;
+                {
+                    const std::lock_guard<std::mutex> lock(core.mutex);
+                    if (sec_dns.status == connection::DnsPinStatus::InvalidRecord || primary_mismatch_on_connect) {
+                        core.pin_mismatch_mitm = true;
+                    }
+                    core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Failed, detail);
+                }
+                return makeError(ErrorCode::VerificationFailed,
+                                 "secondary relay " + parsed_secondary.value().display() +
+                                     " could not be verified via DNS TXT " + sec_dns.fqdn + ": " + detail);
+            }
+            if (!crypto::constantTimeEqual(sec_compat.value().service_key, sec_dns.service_key)) {
+                {
+                    const std::lock_guard<std::mutex> lock(core.mutex);
+                    core.pin_mismatch_mitm = true;
+                    core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Failed,
+                                                 "MITM: secondary key mismatch vs " + sec_dns.fqdn);
+                }
+                return makeError(ErrorCode::VerificationFailed,
+                                 "secondary relay " + parsed_secondary.value().display() +
+                                     " service key does not match DNS TXT " + sec_dns.fqdn);
+            }
+            if (trusted_primary_key.has_value() &&
+                crypto::constantTimeEqual(sec_dns.service_key, *trusted_primary_key)) {
+                {
+                    const std::lock_guard<std::mutex> lock(core.mutex);
+                    core.pin_mismatch_mitm = true;
+                    core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Failed,
+                                                 "secondary DNS TXT shares primary service key");
+                }
+                return makeError(ErrorCode::VerificationFailed, "secondary relay DNS TXT shares primary service key");
+            }
+            verified_sec_key = sec_dns.service_key;
+            sec_pin_source = sec_dns.dnssec_authenticated ? "dns_txt_dnssec" : "dns_txt";
+            sec_dns_detail = sec_dns.fqdn + (sec_dns.dnssec_authenticated ? " (DNSSEC)" : " (DoH)");
+        }
+
+        if (primary_mismatch_on_connect) {
+            const std::lock_guard<std::mutex> lock(core.mutex);
+            core.pin_source = sec_pin_source;
+            core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Warning,
+                                         "primary verification failed; verified secondary (" + sec_dns_detail + ")");
+            core.setOnboardingStepLocked("pin_key", OnboardingStepState::Ok, secure::fingerprintShort(sec_fp.value()));
+            ConnectionChanged warn;
+            warn.link = LinkPhase::Connecting;
+            warn.connected = false;
+            warn.close_reason = control::CloseReason::HandshakeFailed;
+            warn.detail = "primary relay verification failed; failing over to verified secondary relay";
+            core.push(std::move(warn));
+        } else if (primary_pin.has_value()) {
+            {
+                const std::lock_guard<std::mutex> lock(core.mutex);
+                core.pin_source = "manual";
+                core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Ok, "manual_pin");
+            }
+            const Status pinned = core.profile->pinServiceKey(relay.value(), *primary_pin);
+            if (!pinned.ok()) {
+                {
+                    const std::lock_guard<std::mutex> lock(core.mutex);
+                    if (pinned.code == ErrorCode::VerificationFailed) {
+                        core.pin_mismatch_mitm = true;
+                        core.primary_pin_mismatch = true;
+                    }
+                    core.setOnboardingStepLocked("pin_key", OnboardingStepState::Failed, pinned.message);
                 }
                 return pinned;
             }
+            core.setOnboardingStep("pin_key", OnboardingStepState::Ok, secure::fingerprintShort(sec_fp.value()));
             primary_service_key = *primary_pin;
             has_primary_service_key = true;
         } else if (has_stored_primary_pin) {
+            {
+                const std::lock_guard<std::mutex> lock(core.mutex);
+                core.pin_source = "stored";
+                core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Ok, "stored_pin");
+                core.setOnboardingStepLocked("pin_key", OnboardingStepState::Ok,
+                                             secure::fingerprintShort(sec_fp.value()));
+            }
             primary_service_key = stored_pin->service_key;
             has_primary_service_key = true;
+        } else {
+            const connection::DnsPinLookup dns = queryDnsPin(relay.value().host);
+            if (dns.status == connection::DnsPinStatus::InvalidRecord) {
+                const std::string detail = dns.detail.empty() ? ("invalid DNS TXT " + dns.fqdn) : dns.detail;
+                {
+                    const std::lock_guard<std::mutex> lock(core.mutex);
+                    core.pin_mismatch_mitm = true;
+                    core.primary_pin_mismatch = true;
+                    core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Failed, detail);
+                }
+                return makeError(ErrorCode::VerificationFailed,
+                                 "invalid DNS TXT record at " + dns.fqdn + ": " + detail);
+            }
+            if (dns.status == connection::DnsPinStatus::Found) {
+                if (crypto::constantTimeEqual(dns.service_key, verified_sec_key)) {
+                    core.setOnboardingStep("dns_txt", OnboardingStepState::Failed,
+                                           "primary DNS TXT shares secondary service key");
+                    return makeError(ErrorCode::VerificationFailed,
+                                     "primary relay DNS TXT shares secondary service key");
+                }
+                {
+                    const std::lock_guard<std::mutex> lock(core.mutex);
+                    core.pin_source = dns.dnssec_authenticated ? "dns_txt_dnssec" : "dns_txt";
+                    core.setOnboardingStepLocked(
+                        "dns_txt", OnboardingStepState::Ok,
+                        dns.fqdn + (dns.dnssec_authenticated ? " (DNSSEC)" : " (DoH)"));
+                }
+                const Status pinned = core.profile->pinServiceKey(relay.value(), dns.service_key);
+                if (!pinned.ok()) {
+                    {
+                        const std::lock_guard<std::mutex> lock(core.mutex);
+                        if (pinned.code == ErrorCode::VerificationFailed) {
+                            core.pin_mismatch_mitm = true;
+                            core.primary_pin_mismatch = true;
+                        }
+                        core.setOnboardingStepLocked("pin_key", OnboardingStepState::Failed, pinned.message);
+                    }
+                    return pinned;
+                }
+                core.setOnboardingStep("pin_key", OnboardingStepState::Ok, secure::fingerprintShort(dns.fingerprint));
+                primary_service_key = dns.service_key;
+                has_primary_service_key = true;
+            } else {
+                const std::lock_guard<std::mutex> lock(core.mutex);
+                core.pin_source = sec_pin_source;
+                if (dns.status == connection::DnsPinStatus::SkippedLocal) {
+                    core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Ok, sec_dns_detail);
+                } else {
+                    core.setOnboardingStepLocked("dns_txt", OnboardingStepState::Warning,
+                                                 dns.fqdn + ": " + connection::dnsPinStatusName(dns.status));
+                }
+                core.setOnboardingStepLocked("pin_key", OnboardingStepState::Ok,
+                                             secure::fingerprintShort(sec_fp.value()));
+            }
         }
+        resolved_secondary_service_key = verified_sec_key;
         start_on_secondary = true;
     }
 
     connection::ControlConnection::Config config;
     config.relay = relay.value();
+    config.opener = core.options.control_opener;
+    config.leg_opener = core.options.leg_opener;
     config.client.service_key = primary_service_key;
     config.has_primary_service_key = has_primary_service_key;
     config.initial_secondary = start_on_secondary;
-    if (!has_primary_service_key) {
+    config.primary_pin_mismatch = primary_mismatch_on_connect;
+    if (!has_primary_service_key && !primary_mismatch_on_connect) {
         std::weak_ptr<DeviceCore> weak_core = core_;
         const transport::RelayAddress primary_addr = relay.value();
-        config.resolve_primary_service_key = [weak_core, primary_addr, transport_options]() -> Result<crypto::X25519PublicKey> {
+        const std::optional<crypto::X25519PublicKey> verified_sec_opt = resolved_secondary_service_key;
+        config.resolve_primary_service_key =
+            [weak_core, primary_addr, transport_options, verified_sec_opt]() -> Result<crypto::X25519PublicKey> {
             const std::shared_ptr<DeviceCore> locked = weak_core.lock();
             if (locked == nullptr) return makeError(ErrorCode::Io, "device was closed");
             const Result<connection::Compat> primary_compat =
-                connection::fetchCompat(primary_addr, profile::libraryVersion(), transport_options);
+                locked->options.compat_fetcher
+                    ? locked->options.compat_fetcher(primary_addr, profile::libraryVersion())
+                    : connection::fetchCompat(primary_addr, profile::libraryVersion(), transport_options);
             if (!primary_compat.ok()) return primary_compat.error();
             if (!primary_compat.value().compatible) {
                 return makeError(ErrorCode::Unsupported, "primary relay does not accept this client version");
@@ -1201,15 +1708,47 @@ Status Device::connect() {
                 pin = locked->primary_service_key_pin;
                 sec = locked->secondary_relay;
             }
-            if (pin.has_value() && !crypto::constantTimeEqual(primary_compat.value().service_key, *pin)) {
-                const std::lock_guard<std::mutex> lock(locked->mutex);
-                locked->pin_mismatch_mitm = true;
-                return makeError(ErrorCode::VerificationFailed, "primary relay service key does not match pin");
+            if (pin.has_value()) {
+                if (!crypto::constantTimeEqual(primary_compat.value().service_key, *pin)) {
+                    const std::lock_guard<std::mutex> lock(locked->mutex);
+                    locked->pin_mismatch_mitm = true;
+                    locked->primary_pin_mismatch = true;
+                    return makeError(ErrorCode::VerificationFailed, "primary relay service key does not match pin");
+                }
+            } else {
+                const std::optional<profile::ServicePin> current_stored = locked->profile->servicePin();
+                const bool has_stored =
+                    current_stored.has_value() && current_stored->relay == primary_addr.display();
+                const connection::DnsPinLookup dns =
+                    locked->options.dns_pin_resolver
+                        ? locked->options.dns_pin_resolver(primary_addr.host)
+                        : connection::lookupDnsServiceKeyPin(primary_addr.host, transport_options);
+                if (dns.status == connection::DnsPinStatus::InvalidRecord) {
+                    const std::lock_guard<std::mutex> lock(locked->mutex);
+                    locked->pin_mismatch_mitm = true;
+                    locked->primary_pin_mismatch = true;
+                    return makeError(ErrorCode::VerificationFailed, "invalid DNS TXT record for primary relay");
+                }
+                if (dns.status == connection::DnsPinStatus::Found) {
+                    if (!crypto::constantTimeEqual(primary_compat.value().service_key, dns.service_key)) {
+                        const std::lock_guard<std::mutex> lock(locked->mutex);
+                        locked->pin_mismatch_mitm = true;
+                        locked->primary_pin_mismatch = true;
+                        return makeError(ErrorCode::VerificationFailed,
+                                         "primary relay service key does not match DNS TXT");
+                    }
+                } else if (locked->options.require_service_key_pin && !has_stored) {
+                    return makeError(ErrorCode::VerificationFailed,
+                                     "require_service_key_pin is enabled, missing primary DNS TXT");
+                }
             }
-            if (sec.has_value() && sec->service_key.has_value() &&
-                crypto::constantTimeEqual(primary_compat.value().service_key, *sec->service_key)) {
+            const std::optional<crypto::X25519PublicKey> active_sec_key =
+                (sec.has_value() && hasExplicitServiceKey(*sec)) ? sec->service_key : verified_sec_opt;
+            if (active_sec_key.has_value() &&
+                crypto::constantTimeEqual(primary_compat.value().service_key, *active_sec_key)) {
                 const std::lock_guard<std::mutex> lock(locked->mutex);
                 locked->pin_mismatch_mitm = true;
+                locked->primary_pin_mismatch = true;
                 return makeError(ErrorCode::VerificationFailed, "primary relay shares secondary service key");
             }
             const Status pinned = locked->profile->pinServiceKey(primary_addr, primary_compat.value().service_key);
@@ -1217,6 +1756,7 @@ Status Device::connect() {
                 if (pinned.code == ErrorCode::VerificationFailed) {
                     const std::lock_guard<std::mutex> lock(locked->mutex);
                     locked->pin_mismatch_mitm = true;
+                    locked->primary_pin_mismatch = true;
                 }
                 return pinned;
             }
@@ -1238,23 +1778,83 @@ Status Device::connect() {
     }
     if (secondary.has_value()) {
         const std::optional<crypto::X25519PublicKey> opt_primary_key =
-            has_primary_service_key ? std::optional<crypto::X25519PublicKey>(primary_service_key) : std::nullopt;
+            has_primary_service_key ? std::optional<crypto::X25519PublicKey>(primary_service_key) : trusted_primary_key;
         const Status valid = validateSecondaryRelay(*secondary, opt_primary_key, relay.value());
-        if (!valid.ok()) return valid;
+        if (!valid.ok()) {
+            core.setOnboardingStep("pin_key", OnboardingStepState::Failed, valid.message);
+            return valid;
+        }
         const Result<transport::RelayAddress> parsed_secondary = transport::RelayAddress::parse(secondary->host);
-        if (!parsed_secondary.ok()) return parsed_secondary.error();
+        if (!parsed_secondary.ok()) {
+            core.setOnboardingStep("pin_key", OnboardingStepState::Failed, parsed_secondary.error().message);
+            return parsed_secondary.error();
+        }
         config.secondary_relay = parsed_secondary.value();
-        config.secondary_service_key = *secondary->service_key;
+        config.secondary_opener = core.options.secondary_control_opener;
         config.failover = core.options.failover;
+        if (resolved_secondary_service_key.has_value()) {
+            config.secondary_service_key = *resolved_secondary_service_key;
+        } else if (hasExplicitServiceKey(*secondary)) {
+            config.secondary_service_key = *secondary->service_key;
+        } else {
+            std::weak_ptr<DeviceCore> weak_core = core_;
+            const transport::RelayAddress sec_addr = parsed_secondary.value();
+            config.resolve_secondary_service_key =
+                [weak_core, sec_addr, transport_options, opt_primary_key]() -> Result<crypto::X25519PublicKey> {
+                const std::shared_ptr<DeviceCore> locked = weak_core.lock();
+                if (locked == nullptr) return makeError(ErrorCode::Io, "device was closed");
+                connection::DnsPinLookup sec_dns =
+                    locked->options.dns_pin_resolver
+                        ? locked->options.dns_pin_resolver(sec_addr.host)
+                        : connection::lookupDnsServiceKeyPin(sec_addr.host, transport_options);
+                if (sec_dns.fqdn.empty()) sec_dns.fqdn = defaultDnsPinFqdn(sec_addr.host);
+                if (sec_dns.status != connection::DnsPinStatus::Found) {
+                    const std::lock_guard<std::mutex> lock(locked->mutex);
+                    locked->pin_mismatch_mitm = true;
+                    return makeError(ErrorCode::VerificationFailed,
+                                     "secondary relay could not be verified via DNS TXT " + sec_dns.fqdn);
+                }
+                if (opt_primary_key.has_value() &&
+                    crypto::constantTimeEqual(sec_dns.service_key, *opt_primary_key)) {
+                    const std::lock_guard<std::mutex> lock(locked->mutex);
+                    locked->pin_mismatch_mitm = true;
+                    return makeError(ErrorCode::VerificationFailed,
+                                     "secondary relay DNS TXT shares primary service key");
+                }
+                if (locked->options.compat_fetcher || !locked->options.secondary_control_opener) {
+                    const Result<connection::Compat> sec_compat =
+                        locked->options.compat_fetcher
+                            ? locked->options.compat_fetcher(sec_addr, profile::libraryVersion())
+                            : connection::fetchCompat(sec_addr, profile::libraryVersion(), transport_options);
+                    if (!sec_compat.ok()) return sec_compat.error();
+                    if (!sec_compat.value().compatible) {
+                        return makeError(ErrorCode::Unsupported,
+                                         "secondary relay does not accept this client version");
+                    }
+                    if (!crypto::constantTimeEqual(sec_compat.value().service_key, sec_dns.service_key)) {
+                        const std::lock_guard<std::mutex> lock(locked->mutex);
+                        locked->pin_mismatch_mitm = true;
+                        return makeError(ErrorCode::VerificationFailed,
+                                         "secondary relay service key does not match DNS TXT " + sec_dns.fqdn);
+                    }
+                }
+                return sec_dns.service_key;
+            };
+        }
     }
     config.transport = transport_options;
     config.reconnect = core.options.reconnect;
     config.thread_hook = core.options.thread_hook;
+    core.setOnboardingStep("control_hello", OnboardingStepState::Running, "Noise IK WSS /ap/v1/control");
     Result<std::unique_ptr<connection::ControlConnection>> opened = connection::ControlConnection::open(std::move(config));
-    if (!opened.ok()) return opened.error();
+    if (!opened.ok()) {
+        core.setOnboardingStep("control_hello", OnboardingStepState::Failed, opened.error().message);
+        return opened.error();
+    }
 
     const std::lock_guard<std::mutex> lock(core.mutex);
     core.pin_mismatch_mitm = false;
+    core.primary_pin_mismatch = primary_mismatch_on_connect;
     core.connection = std::shared_ptr<connection::ControlConnection>(opened.take());
     core.stop.store(false);
     core.service_done = false;
@@ -1301,7 +1901,10 @@ void Device::disconnectInternal(bool clear_pin_mismatch) {
     if (service.joinable()) service.join();
     core.direct->stop();   // bez zamku: vlakna primych cest konci sama
     const std::lock_guard<std::mutex> lock(core.mutex);
-    if (clear_pin_mismatch) core.pin_mismatch_mitm = false;
+    if (clear_pin_mismatch) {
+        core.pin_mismatch_mitm = false;
+        core.primary_pin_mismatch = false;
+    }
     core.connected = false;
     core.link = LinkPhase::Stopped;
     core.pending = PendingOperation::None;
@@ -1331,7 +1934,11 @@ std::vector<Event> Device::waitEvents(int timeout_ms) {
         core.changed.wait_for(lock, std::chrono::milliseconds(timeout_ms), ready);
     }
     std::vector<Event> out;
-    out.swap(core.events);
+    out.reserve(core.events.size());
+    while (!core.events.empty()) {
+        out.push_back(std::move(core.events.front()));
+        core.events.pop_front();
+    }
     return out;
 }
 
@@ -1483,6 +2090,20 @@ Status Device::queryInviteStatus(const control::InviteHandle& handle) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.queryInviteStatus(handle); });
 }
 Status Device::removeContact(std::string_view peer_user_id) {
+    if (!peer_user_id.empty()) {
+        DeviceCore::RevocationWork work;
+        {
+            const std::lock_guard<std::mutex> lock(core_->mutex);
+            const size_t before = core_->contact_peers.size();
+            std::erase_if(core_->contact_peers,
+                          [&](const ContactPeer& peer) { return !peer.user_id.empty() && peer.user_id == peer_user_id; });
+            if (core_->contact_peers.size() != before) {
+                if (core_->connection != nullptr) core_->connection->setContactPeers(core_->contact_peers);
+                work = core_->collectRemovedContactsLocked();
+            }
+        }
+        work.execute();
+    }
     return operate(*core_, [&](connection::ControlConnection& link) { return link.removeContact(peer_user_id); });
 }
 Status Device::syncGroupEdges(std::string_view group_id, const std::vector<std::string>& member_user_ids, bool remove) {
@@ -1498,7 +2119,11 @@ Status Device::forgetServiceKey() {
         return makeError(ErrorCode::InvalidArgument, "the service key cannot be forgotten while connected");
     }
     const Status status = core.profile->forgetServicePin();
-    if (status.ok()) core.pin_mismatch_mitm = false;
+    if (status.ok()) {
+        core.pin_mismatch_mitm = false;
+        core.primary_pin_mismatch = false;
+        core.pin_source = "none";
+    }
     return status;
 }
 

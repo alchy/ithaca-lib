@@ -25,6 +25,8 @@ using Clock = std::chrono::steady_clock;
 
 constexpr int      kOpenMs = 10000;      // otevreni relace a prijeti zpravy
 constexpr uint64_t kMaxRttMs = 60000;
+constexpr size_t   kMaxRouteWorkers = 8;
+constexpr size_t   kMaxCachedNames = 1024;
 
 Error badMessage() { return makeError(ErrorCode::Format, "invalid route message"); }
 
@@ -244,6 +246,7 @@ struct RouteShare::Impl {
             std::string found = net::reverseName(address);
             {
                 const std::lock_guard<std::mutex> lock(mutex);
+                if (names.size() >= kMaxCachedNames) names.clear();
                 names.emplace(address, std::move(found));
             }
             changed();
@@ -311,18 +314,12 @@ void RouteShare::stop() {
 }
 
 void RouteShare::serve(const control::Id16& session_id, std::function<void(Session&, const std::function<bool()>&)> handler) {
-    if (!handler && impl_->device.invisible()) {
+    if (impl_->stopping.load() || (!handler && impl_->device.invisible())) {
         (void)impl_->device.rejectIncoming(session_id);
         return;
     }
-    Result<std::unique_ptr<Session>> accepted = impl_->device.acceptIncoming(session_id);
-    if (!accepted.ok()) return;
-    std::shared_ptr<Session>                 session(accepted.take().release());
-    if (!handler && (session->peerAccountFp().has_value() || impl_->device.invisible())) {
-        session->close();
-        return;
-    }
     std::list<std::unique_ptr<Impl::Worker>> finished;
+    bool overloaded = false;
     {
         const std::lock_guard<std::mutex> lock(impl_->mutex);
         for (auto it = impl_->workers.begin(); it != impl_->workers.end();) {
@@ -333,14 +330,48 @@ void RouteShare::serve(const control::Id16& session_id, std::function<void(Sessi
                 ++it;
             }
         }
-        auto          worker = std::make_unique<Impl::Worker>();
-        Impl::Worker* raw = worker.get();
-        raw->thread = std::thread([impl = impl_.get(), raw, session, handler = std::move(handler)] {
-            if (handler) handler(*session, [impl] { return impl->stopping.load(); });
-            else impl->answer(*session);
-            raw->done.store(true);
-        });
-        impl_->workers.push_back(std::move(worker));
+        overloaded = impl_->workers.size() >= kMaxRouteWorkers;
+    }
+    for (const std::unique_ptr<Impl::Worker>& worker : finished) {
+        if (worker->thread.joinable()) worker->thread.join();
+    }
+    if (overloaded) {
+        (void)impl_->device.rejectIncoming(session_id);
+        return;
+    }
+    Result<std::unique_ptr<Session>> accepted = impl_->device.acceptIncoming(session_id);
+    if (!accepted.ok()) return;
+    std::shared_ptr<Session>                 session(accepted.take().release());
+    if (!handler && (session->peerAccountFp().has_value() || impl_->device.invisible())) {
+        session->close();
+        return;
+    }
+    finished.clear();
+    bool spawned = false;
+    {
+        const std::lock_guard<std::mutex> lock(impl_->mutex);
+        for (auto it = impl_->workers.begin(); it != impl_->workers.end();) {
+            if ((*it)->done.load()) {
+                finished.push_back(std::move(*it));
+                it = impl_->workers.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        if (!impl_->stopping.load() && impl_->workers.size() < kMaxRouteWorkers) {
+            auto          worker = std::make_unique<Impl::Worker>();
+            Impl::Worker* raw = worker.get();
+            raw->thread = std::thread([impl = impl_.get(), raw, session, handler = std::move(handler)] {
+                if (handler) handler(*session, [impl] { return impl->stopping.load(); });
+                else impl->answer(*session);
+                raw->done.store(true);
+            });
+            impl_->workers.push_back(std::move(worker));
+            spawned = true;
+        }
+    }
+    if (!spawned) {
+        session->close();
     }
     for (const std::unique_ptr<Impl::Worker>& worker : finished) {
         if (worker->thread.joinable()) worker->thread.join();

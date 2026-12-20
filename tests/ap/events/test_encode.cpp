@@ -240,7 +240,7 @@ TEST_CASE("emailHint: prvni znak, tri hvezdicky a domena malymi pismeny") {
     for (const io::Json& example : fixture.at("email_hint")) {
         CHECK(events::emailHint(example.at("email").get<std::string>()) == example.at("email_hint").get<std::string>());
     }
-    CHECK(events::emailHint("Tomas@Firma.CZ") == "t***@firma.cz");
+    CHECK(events::emailHint("Tomas@Example.TEST") == "t***@example.test");
     CHECK(events::emailHint("bez-zavinace") == "b***@");
     CHECK(events::emailHint("") == "***@");
 }

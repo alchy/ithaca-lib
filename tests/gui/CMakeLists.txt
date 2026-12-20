@@ -18,7 +18,7 @@ endforeach()
 # Test prevodu modifikatoru a palet motivu vola ImGui primo (vnitrni hlavicky input_map.h,
 # theme_internal.h): jen cesty hlavicek, knihovna ImGui uz je v ithaca::gui (druhe pridani by dalo
 # varovani linkeru o zdvojene knihovne).
-foreach(_imgui_test test_gui_input_map test_gui_dialogs_theme)
+foreach(_imgui_test test_gui_input_map test_gui_dialogs_theme test_gui_headless)
     target_include_directories(${_imgui_test} PRIVATE $<TARGET_PROPERTY:ithaca::3p_imgui,INTERFACE_INCLUDE_DIRECTORIES>)
 endforeach()
 
@@ -39,6 +39,17 @@ set_tests_properties(test_gui_window PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
 # Program vrati chybu, kdyz nektery snimek trval dele nez 250 ms (okno cekalo na ulohu), kdyz uloha
 # nepokrocila nebo kdyz se obrazek odevzdavany z pracovniho vlakna nezmenil. Kod 2 = okno nejde
 # otevrit (stroj bez displeje) -> preskoceno.
+# Samostatne ukazky hello-gui a hello-3d se v CTestu spousteji bez obsluhy s --hidden / --frames /
+# --screenshot; zapneme jim vychozi allow_test_capture_hooks pouze pri stavbe testu knihovny, zatimco
+# samotne unit testy test_gui_* maji AppSpec::allow_test_capture_hooks ve vychozim stavu false (H-11).
+if(ITHACA_GUI_ENABLE_TEST_CAPTURE)
+    foreach(_example_target hello-gui hello-3d)
+        if(TARGET ${_example_target})
+            target_compile_definitions(${_example_target} PRIVATE ITHACA_GUI_DEFAULT_ALLOW_TEST_CAPTURE=1)
+        endif()
+    endforeach()
+endif()
+
 add_test(NAME test_gui_hello_app
     COMMAND hello-gui --hidden --frames 200000 --autostart 20 --until-steps 3 --max-frame-ms 250)
 set_tests_properties(test_gui_hello_app PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 2)

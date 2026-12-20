@@ -123,7 +123,7 @@ TEST_CASE("ap_control client: operations need the right state") {
     SUBCASE("before hello completes") {
         Connection& pc = s.relay.open("pc", "pc", std::nullopt, false);
         CHECK(pc.client->state() == ControlClient::State::Handshake);
-        CHECK(pc.client->startRegistration("tomas@firma.cz", s.relay.now_ms).code == ErrorCode::InvalidArgument);
+        CHECK(pc.client->startRegistration("tomas@example.test", s.relay.now_ms).code == ErrorCode::InvalidArgument);
         CHECK_FALSE(pc.client->sendHello(s.relay.now_ms).ok());
         CHECK(pc.client->nextWakeMs() > s.relay.now_ms);
     }
@@ -145,8 +145,8 @@ TEST_CASE("ap_control client: operations need the right state") {
     SUBCASE("registered device") {
         s.relay.addAccount(s.relay.bytes("signed_list_1"));
         Connection& pc = s.registered("pc", "signed_list_1", "wrapped_for_pc");
-        CHECK_FALSE(pc.client->startRegistration("tomas@firma.cz", s.relay.now_ms).ok());
-        CHECK_FALSE(pc.client->startDeviceAdd("tomas@firma.cz", s.relay.now_ms).ok());
+        CHECK_FALSE(pc.client->startRegistration("tomas@example.test", s.relay.now_ms).ok());
+        CHECK_FALSE(pc.client->startDeviceAdd("tomas@example.test", s.relay.now_ms).ok());
         CHECK_FALSE(pc.client->approveDeviceAdd(s.relay.id16("pairing_id"), s.relay.now_ms).ok());
         CHECK(pc.client->userId() == s.relay.text("user_id"));
         REQUIRE(pc.client->deviceList() != nullptr);

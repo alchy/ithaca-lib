@@ -219,6 +219,15 @@ Status p256Verify(ByteView public_key, ByteView message, ByteView signature) {
     psa_status_t status = importPublicKey(handle, PSA_KEY_USAGE_VERIFY_MESSAGE, kVerifyAlgorithm, public_key);
     if (status != PSA_SUCCESS) return detail::psaError(status, "p256Verify public key");
 
+    const uint8_t* r = signature.data();
+    const uint8_t* s = signature.data() + 32;
+    const bool r_valid = !isZero32(r) && lessThan32(r, kP256Order.data());
+    const bool s_low = !isZero32(s) && !lessThan32(kP256HalfOrder.data(), s);
+    if (!r_valid || !s_low) {
+        return makeError(ErrorCode::VerificationFailed,
+                         "p256Verify: non-canonical signature (expected 1 <= r < n and 1 <= s <= n/2)");
+    }
+
     status = psa_verify_message(handle.id(), kVerifyAlgorithm, detail::inputPointer(message), message.size(),
                                 signature.data(), signature.size());
     if (status != PSA_SUCCESS) return detail::psaError(status, "p256Verify");

@@ -11,7 +11,7 @@ flowchart LR
         n_tests_process_scripts_oneshot_py["<b>oneshot.py</b><br/>emit()<br/>hello()<br/>exit_on_sigterm()<br/>mode_ok()<br/>mode_error()<br/>mode_crash()<br/>mode_exit_code()<br/>mode_no_result()<br/>… +11"]:::c80
         n_tests_process_scripts_worker_py["<b>worker.py</b><br/>emit()<br/>read_commands()<br/>save_checkpoint()<br/>main()"]:::c80
         n_tests_process_test_json_lines_cpp["<b>test_json_lines.cpp</b>"]:::c80
-        n_tests_process_test_process_cpp["<b>test_process.cpp</b><br/>elapsedMs()<br/>dir()<br/>big()<br/>Bytes"]:::c80
+        n_tests_process_test_process_cpp["<b>test_process.cpp</b><br/>elapsedMs()<br/>dir()<br/>big()<br/>Bytes<br/>ScopedEnvVar<br/>hijack_dir()<br/>guard_path()<br/>guard_shot()<br/>… +4"]:::c80
         n_tests_process_test_process_job_cpp["<b>test_process_job.cpp</b><br/>Outcome<br/>countFiles()<br/>dir()<br/>jobs()"]:::c80
         n_tests_process_test_pty_cpp["<b>test_pty.cpp</b><br/>Screen<br/>shell()<br/>type()<br/>waitFor()<br/>finishes()"]:::c80
         n_tests_process_test_worker_cpp["<b>test_worker.cpp</b><br/>quickOptions()<br/>workerSpec()<br/>dir()"]:::c80
@@ -172,7 +172,7 @@ flowchart LR
 | `tests/process/scripts/oneshot.py` | Jednorazova uloha mluvici protokolem ithaca-job-events/1: prubeh, chyba, pad, zaseknuti, zruseni, navazani. | – | – | `emit()`, `hello()`, `exit_on_sigterm()`, `mode_ok()`, `mode_error()`, `mode_crash()`, `mode_exit_code()`, `mode_no_result()`, `mode_hang()`, `mode_no_hello()`, `mode_mismatch()`, `mode_slow()`, `mode_tree()`, `mode_orphan_pipe()`, `mode_env()`, `mode_hold()`, `mode_chunks()`, `mode_resume()`, `main()` |
 | `tests/process/scripts/worker.py` | Trvaly worker protokolu ithaca-job-events/1: potvrzuje prikazy, vydava stavy, umi se zaseknout, spadnout a navazat. | – | – | `emit()`, `read_commands()`, `save_checkpoint()`, `main()` |
 | `tests/process/test_json_lines.cpp` | Test kodeku JSON Lines: rozbor vsech udalosti protokolu, radky mimo protokol, prikazy pro worker. | process | – | – |
-| `tests/process/test_process.cpp` | Test podprocesu se skutecnym skriptem v Pythonu: radky, stdin, kody, pad, limit casu, zruseni stromu, soubeh. | process, core | – | `elapsedMs()`, `dir()`, `big()`, `Bytes` |
+| `tests/process/test_process.cpp` | Test podprocesu se skutecnym skriptem v Pythonu: radky, stdin, kody, pad, limit casu, zruseni stromu, soubeh. | process, core | – | `elapsedMs()`, `dir()`, `big()`, `Bytes`, `ScopedEnvVar`, `hijack_dir()`, `guard_path()`, `guard_shot()`, `guard_custom()`, `guard_ld()`, `guard_dyld()`, `fd_dir()` |
 | `tests/process/test_process_job.cpp` | Test jednorazove ulohy nad podprocesem: prubeh, chyba, pad, zaseknuti, zruseni, strop vlaken pro Python, navazani. | process, tasks, core, hooks | – | `Outcome`, `countFiles()`, `dir()`, `jobs()` |
 | `tests/process/test_pty.cpp` | Test PtyProcess se skutecnym shellem: vstup a vystup, velikost a jeji zmena, navratovy kod, ukonceni. | process, core | – | `Screen`, `shell()`, `type()`, `waitFor()`, `finishes()` |
 | `tests/process/test_worker.cpp` | Test trvaleho pracovniho procesu: potvrzovani prikazu, applied, sync, request, ping, pad, zaseknuti, navazani. | process, core | – | `quickOptions()`, `workerSpec()`, `dir()` |

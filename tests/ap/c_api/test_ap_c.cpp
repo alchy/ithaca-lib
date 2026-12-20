@@ -56,10 +56,10 @@ TEST_CASE("ap_c: NULL arguments are errors, free functions accept NULL") {
     CHECK(buffer.data == nullptr);
     CHECK(ap_client_take_events(nullptr, &buffer) == AP_INVALID_ARGUMENT);
     CHECK(ap_server_take_commands(nullptr, &buffer) == AP_INVALID_ARGUMENT);
-    CHECK(ap_client_start_registration(nullptr, "tomas@firma.cz", 0) == AP_INVALID_ARGUMENT);
+    CHECK(ap_client_start_registration(nullptr, "tomas@example.test", 0) == AP_INVALID_ARGUMENT);
     CHECK(ap_server_notify(nullptr, nullptr, 0) == AP_INVALID_ARGUMENT);
     CHECK(ap_email_hint(nullptr, &buffer) == AP_INVALID_ARGUMENT);
-    CHECK(ap_email_hint("tomas@firma.cz", nullptr) == AP_INVALID_ARGUMENT);
+    CHECK(ap_email_hint("tomas@example.test", nullptr) == AP_INVALID_ARGUMENT);
     CHECK(ap_fingerprint("device", nullptr, 0, &buffer) == AP_INVALID_ARGUMENT);
     CHECK(ap_last_error(nullptr) == AP_INVALID_ARGUMENT);
     uint64_t wake = 0;
@@ -87,8 +87,8 @@ TEST_CASE("ap_c: an error leaves the text of the thread and no object") {
 
     // Uspesne volani text chyby smaze.
     ap_buffer hint{};
-    REQUIRE(ap_email_hint("tomas@firma.cz", &hint) == AP_OK);
-    CHECK(take(hint) == "t***@firma.cz");
+    REQUIRE(ap_email_hint("tomas@example.test", &hint) == AP_OK);
+    CHECK(take(hint) == "t***@example.test");
     CHECK(lastError().empty());
     ap_device_keys_free(keys);
 }
@@ -251,7 +251,7 @@ TEST_CASE("ap_c: network functions - arguments, a connection to a closed port, c
     CHECK(ap_connection_open(nullptr, 0, nullptr, &connection) == AP_INVALID_ARGUMENT);
     CHECK(ap_connection_wait_events(nullptr, 0, &buffer) == AP_INVALID_ARGUMENT);
     CHECK(ap_connection_state(nullptr, &buffer) == AP_INVALID_ARGUMENT);
-    CHECK(ap_connection_start_registration(nullptr, "tomas@firma.cz") == AP_INVALID_ARGUMENT);
+    CHECK(ap_connection_start_registration(nullptr, "tomas@example.test") == AP_INVALID_ARGUMENT);
     CHECK(ap_connection_open_session(nullptr, nullptr, 0, &session) == AP_INVALID_ARGUMENT);
     CHECK(ap_session_connection_wait(nullptr, 0, &buffer, &data) == AP_INVALID_ARGUMENT);
     CHECK(ap_session_connection_send(nullptr, nullptr, 0) == AP_INVALID_ARGUMENT);
@@ -293,7 +293,7 @@ TEST_CASE("ap_c: network functions - arguments, a connection to a closed port, c
     CHECK(events.find(R"("event":"link_connect_failed")") != std::string::npos);
     CHECK(events.find(R"("reason":"tcp")") != std::string::npos);
     // Linka neni otevrena: operace selze hned chybou IO.
-    CHECK(ap_connection_start_registration(connection, "tomas@firma.cz") == AP_IO);
+    CHECK(ap_connection_start_registration(connection, "tomas@example.test") == AP_IO);
     CHECK(ap_connection_send_hello(connection) == AP_IO);
     CHECK(ap_connection_reconnect_now(connection) == AP_OK);
     REQUIRE(ap_connection_state(connection, &buffer) == AP_OK);
@@ -424,6 +424,15 @@ TEST_CASE("c_api: ap_device_keys_callbacks, ap_device_open_with_keys and ap_devi
     ap_device_keys_callbacks incomplete{};
     CHECK(ap_device_keys_from_callbacks(&incomplete, &hw_keys) == AP_INVALID_ARGUMENT);
 
+    // L-07: identical signing_public_key and agreement_public_key must be rejected without invoking destroy.
+    int same_destroyed = 0;
+    auto* ctx_same = new MockHsm{pub_sign, pub_sign, 0, 0, &same_destroyed, false};
+    ap_device_keys_callbacks cb_same = makeCallbacks(ctx_same);
+    CHECK(ap_device_keys_from_callbacks(&cb_same, &hw_keys) == AP_INVALID_ARGUMENT);
+    CHECK(hw_keys == nullptr);
+    CHECK(same_destroyed == 0);
+    delete ctx_same;
+
     // Valid HW callbacks: describe works, serialize_for_tests returns AP_UNSUPPORTED, free calls destroy.
     int destroyed = 0;
     auto* ctx1 = new MockHsm{pub_sign, pub_agree, 0, 0, &destroyed, false};
@@ -457,6 +466,30 @@ TEST_CASE("c_api: ap_device_keys_callbacks, ap_device_open_with_keys and ap_devi
     const std::string status_json = take(buf);
     CHECK(extractField(status_json, "key_store") == "mock_hsm");
     CHECK(extractField(status_json, "device_id") == expected_device_id);
+    CHECK(extractField(status_json, "pin_source") == "none");
+    CHECK(status_json.find("\"primary_pin_mismatch\":false") != std::string::npos);
+    CHECK(status_json.find("\"onboarding_steps\":[]") != std::string::npos);
+
+    // ap_dns_lookup_service_key: NULL kontroly a lokalni domena -> skipped_local bez sitoveho volani.
+    CHECK(ap_dns_lookup_service_key(nullptr, &buf) == AP_INVALID_ARGUMENT);
+    CHECK(ap_dns_lookup_service_key("relay.example.test", nullptr) == AP_INVALID_ARGUMENT);
+    REQUIRE_MESSAGE(ap_dns_lookup_service_key("Relay.Example.Test", &buf) == AP_OK, lastError());
+    const std::string dns_json = take(buf);
+    CHECK(extractField(dns_json, "status") == "skipped_local");
+    CHECK(extractField(dns_json, "fqdn") == "_ap.relay.example.test");
+    CHECK(extractField(dns_json, "source") == "local");
+    CHECK(dns_json.find("\"dnssec_authenticated\":false") != std::string::npos);
+
+    // Po neuspesnem connect() bez nastaveneho relay obsahuje ap_device_status 5 onboarding_steps.
+    CHECK(ap_device_connect(dev) == AP_INVALID_ARGUMENT);
+    REQUIRE_MESSAGE(ap_device_status(dev, &buf) == AP_OK, lastError());
+    const std::string failed_status = take(buf);
+    CHECK(failed_status.find("\"id\":\"endpoint\"") != std::string::npos);
+    CHECK(failed_status.find("\"state\":\"failed\"") != std::string::npos);
+    CHECK(failed_status.find("\"id\":\"https_compat\"") != std::string::npos);
+    CHECK(failed_status.find("\"id\":\"dns_txt\"") != std::string::npos);
+    CHECK(failed_status.find("\"id\":\"pin_key\"") != std::string::npos);
+    CHECK(failed_status.find("\"id\":\"control_hello\"") != std::string::npos);
 
     // Zero-TOFU primary pin C API checks.
     uint8_t zero_pin[32]{};
@@ -538,9 +571,21 @@ TEST_CASE("c_api: ap_device_keys_callbacks, ap_device_open_with_keys and ap_devi
     uint8_t sec_pin[32]{};
     std::memset(sec_pin, 0x4D, sizeof(sec_pin));
     CHECK(ap_device_set_secondary_relay(dev4, "backup.example.org:443", sec_pin, sizeof(sec_pin)) == AP_OK);
+    // H-01: prazdny service_key (NULL, 0) pro sekundarni relay (automaticky DNS TXT `_ap.<secondary_host>`) je povolen.
+    CHECK(ap_device_set_secondary_relay(dev4, "backup.example.org:443", nullptr, 0) == AP_OK);
     CHECK(ap_device_set_secondary_relay(dev4, nullptr, nullptr, 0) == AP_OK);
     ap_device_free(dev4);
     CHECK(dev4_destroyed == 1);
+
+    // L-07: ap_device_open_with_keys rovnez odmitne shodne P-256 klice bez volani destroy.
+    int same_dev_destroyed = 0;
+    auto* ctx_same_dev = new MockHsm{pub_agree, pub_agree, 0, 0, &same_dev_destroyed, false};
+    ap_device_keys_callbacks cb_same_dev = makeCallbacks(ctx_same_dev);
+    ap_device* dev_same = nullptr;
+    CHECK(ap_device_open_with_keys(bytes(opts), opts.size(), &cb_same_dev, &dev_same) == AP_INVALID_ARGUMENT);
+    CHECK(dev_same == nullptr);
+    CHECK(same_dev_destroyed == 0);
+    delete ctx_same_dev;
 
     // ap_p256_der_to_raw64: platny High-S DER -> 64B Low-S, neplatny DER -> AP_FORMAT.
     const std::vector<uint8_t> der_sig = fromHex(

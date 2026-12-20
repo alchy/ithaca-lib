@@ -27,9 +27,10 @@ struct HttpResponse {
 
 // GET https://<relay><path_and_query>. `failure` (smi byt nullptr) dostane duvod selhani spojeni
 // podle katalogu (dns, tcp, tls, certificate, timeout; websocket = vadna odpoved HTTP).
+// `accept` urcuje hodnotu hlavicky Accept (musi byt neprazdny tisknutelny ASCII bez \r a \n).
 // Chyba: NotFound (jmeno), Io, Timeout, VerificationFailed (certifikat), Format (odpoved neni
-// HTTP nebo je telo vetsi nez mez), InvalidArgument (cesta). Stav jiny nez 200 chyba NENI.
+// HTTP nebo je telo vetsi nez mez), InvalidArgument (cesta, User-Agent nebo Accept). Stav jiny nez 200 chyba NENI.
 Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_and_query, const TransportOptions& options,
-                             ConnectFailure* failure = nullptr);
+                             ConnectFailure* failure = nullptr, std::string_view accept = "application/json");
 
 }  // namespace ithaca::ap::transport

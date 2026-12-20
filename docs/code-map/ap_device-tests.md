@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_device_tests["ap_device-tests"]
-        n_tests_ap_device_test_device_cpp["<b>test_device.cpp</b><br/>openDevice()<br/>dir()<br/>empty()<br/>dir2()"]:::c12
+        n_tests_ap_device_test_device_cpp["<b>test_device.cpp</b><br/>openDevice()<br/>dir()<br/>empty()<br/>dir2()<br/>MemoryControlRelay<br/>run()<br/>ForgedHandshakeMitmRelay<br/>ForgedHandshakeMitmRelay()<br/>… +22"]:::c12
         n_tests_ap_device_test_direct_path_cpp["<b>test_direct_path.cpp</b><br/>path()"]:::c12
         n_tests_ap_device_test_route_share_cpp["<b>test_route_share.cpp</b><br/>sample()"]:::c12
         n_tests_ap_network_test_device_network_cpp["<b>test_device_network.cpp</b><br/>dir()"]:::c12
@@ -17,11 +17,38 @@ flowchart LR
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
         n_tests_ap_network_network_test_util_h["network_test_util.h"]:::c8
     end
+    subgraph n_sg_ap_control["ap_control"]
+        n_include_ithaca_ap_control_control_server_h["control_server.h"]:::c9
+    end
     subgraph n_sg_ap_device["ap_device"]
         n_include_ithaca_ap_device_device_h["device.h"]:::c11
         n_include_ithaca_ap_device_route_share_h["route_share.h"]:::c11
     end
+    subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
+    end
+    subgraph n_sg_ap_secure["ap_secure"]
+        n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
+        n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
+    end
+    subgraph n_sg_ap_transport["ap_transport"]
+        n_include_ithaca_ap_transport_link_runner_h["link_runner.h"]:::c23
+        n_include_ithaca_ap_transport_memory_link_h["memory_link.h"]:::c23
+    end
+    subgraph n_sg_crypto["crypto"]
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c51
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
+    end
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_control_control_server_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_device_device_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_device_route_share_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_identity_device_list_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_signatures_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_transport_link_runner_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_transport_memory_link_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_crypto_p256_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_crypto_x25519_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_device_route_share_h
     n_tests_ap_network_test_device_network_cpp --> n_include_ithaca_ap_device_device_h
@@ -133,7 +160,7 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/ap/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu a chovani operaci bez spojeni. | ap_device | – | `openDevice()`, `dir()`, `empty()`, `dir2()` |
+| `tests/ap/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu, DNS TXT Zero-TOFU a 5krokovy onboarding_steps nad pametovou linkou. | crypto, ap_secure, ap_identity, ap_control, ap_transport, ap_device | – | `openDevice()`, `dir()`, `empty()`, `dir2()`, `MemoryControlRelay`, `run()`, `ForgedHandshakeMitmRelay`, `ForgedHandshakeMitmRelay()`, `makeOnceMemoryOpener()`, `MemoryRelayHub`, `MemoryRelayHub()`, `makeControlOpener()`, `spoofUnauthenticatedRevoke()`, `enqueueNotifications()`, `Conn`, `LegWorker`, `PairingEntry`, `nextId16Locked()`, `nextTokenLocked()`, `nextUserIdLocked()`, `updateAccountMembershipLocked()`, `broadcastOnlineStatusesLocked()`, `runControl()`, `runLegAccept()`, `waitForDeviceEvent()`, `hub()`, `pc_dir()`, `mac_dir()`, `alice_dir()`, `bob_dir()` |
 | `tests/ap/device/test_direct_path.cpp` | Zaznam cesty relace: prvni rozhodnuti plati, duvod relay se zapise do logu jednou a pri nedavnem neuspechu rika, kdy pujde zkusit znovu. | – | – | `path()` |
 | `tests/ap/device/test_route_share.cpp` | Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar. | ap_device, ap_codec | test | `sample()` |
 | `tests/ap/network/test_device_network.cpp` | Sitove testy fasady Device proti testovacimu serveru TLS + WebSocket: Zero-TOFU pripnuti klice sluzby, GatewayState PinMismatchMitm a cold-start failover na sekundarni relay. | ap_device, ap_connection-tests | – | `dir()` |

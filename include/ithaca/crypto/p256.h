@@ -59,9 +59,11 @@ Result<P256Signature> p256NormalizeLowS(const P256Signature& signature);
 // Chyba: Format (neplatny ASN.1 DER tvar), VerificationFailed (r nebo s mimo 1 .. n-1).
 Result<P256Signature> p256DerToRaw64LowS(ByteView der_signature);
 
-// Overi surovy podpis r || s zpravy. Chyba: VerificationFailed (podpis nesouhlasi),
+// Overi kanonicky surovy podpis r || s zpravy (vyzaduje 1 <= r < n a Low-S: 1 <= s <= n / 2;
+// tvarne High-S podpisy s > n / 2 se odmitaji).
+// Chyba: VerificationFailed (podpis nesouhlasi nebo ma High-S / mimo rozsah),
 // InvalidArgument (podpis nema 64 bajtu, neplatny verejny klic), Internal.
-// Pozn.: ECDSA je tvarny (k podpisu (r, s) plati i (r, n-s)) - podpisy nikdy neporovnavej
+// Pozn.: Skutecny cip nemusi podepisovat deterministicky - podpisy nikdy neporovnavej
 // ani nehashuj jako identifikator.
 Status p256Verify(ByteView public_key, ByteView message, ByteView signature);
 

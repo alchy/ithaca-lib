@@ -177,6 +177,10 @@ argument fungují dál; hlídá to `test_view_canvas` pohledem napsaným původn
 - **`FrameInfo`**: pořadí snímku, čas GUI, délka minulého snímku, změřený čas CPU a prezentace.
 - **`ImageId`**: číslo obrázku vydané knihovnou; totéž číslo se použije ve 2D i ve 3D. Načítání a
   aktualizace obrázků (`Images`) patří vrstvě `gui`, protože potřebuje `io::Image` a `Result`.
+- **QR kódy (`qr_code.h`, `qr_decode.h`)**: bez-závislostní ISO/IEC 18004 kodér (`encodeQrCode`,
+  `drawQrCode`, `qrCodeWidget` na podložce `#EEEEEE`) a čistý C++20 dekodér (`decodeQrMatrix`,
+  `decodeQrModules`, `decodeQrImageGrayscale`, `decodeQrImageRgba`) s Reed-Solomon opravou chyb
+  pro úrovně L/M/Q/H a perspektivní homografií pro offline čtení QR ze snímku kamery.
 - **`Dialogs`**: `openFile`, `openFolder`, `saveFile` vracejí číslo dialogu, `take(id, paths)` vydá
   výsledek právě jednou. Dialogy uvnitř okna jsou widgety `beginModal` a `folderBrowser`.
 - **`IPage`**: `id`, `title`, `draw(Ui&, Box)`, `onShow`, `onHide`, `onDrop`. **`IApp`**:

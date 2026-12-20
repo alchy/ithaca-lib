@@ -119,7 +119,7 @@ Status writeEvent(log::Logger& logger, const EventSpec& spec, std::span<const Fi
 Status writeEvent(log::Logger& logger, const EventSpec& spec, std::initializer_list<Field> fields);
 
 // Zkraceny e-mail do logu: prvni znak casti pred "@", "***", "@" a cela domena, malymi pismeny
-// ASCII ("tomas@firma.cz" -> "t***@firma.cz"). Chybu nehlasi.
+// ASCII ("tomas@example.test" -> "t***@example.test"). Chybu nehlasi.
 std::string emailHint(std::string_view email);
 
 // Radek relay ze zaznamu loggeru (katalog, kap. 4):

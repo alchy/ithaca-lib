@@ -298,6 +298,12 @@ TEST_CASE("http_client: GET s delkou, po castech, do konce spojeni a meze") {
 
     CHECK(transport::httpGet(server(), "no-slash", options).error().code == ErrorCode::InvalidArgument);
     CHECK(transport::httpGet(server(), "/with space", options).error().code == ErrorCode::InvalidArgument);
+    CHECK(transport::httpGet(server(), "/http-close", options, &failure, "application/dns-json").ok());
+    CHECK(transport::httpGet(server(), "/http-close", options, &failure, "").error().code == ErrorCode::InvalidArgument);
+    CHECK(transport::httpGet(server(), "/http-close", options, &failure, "application/json\r\nX-Injected: 1").error().code ==
+          ErrorCode::InvalidArgument);
+    CHECK(transport::httpGet(server(), "/http-close", options, &failure, "application/json\x7f").error().code ==
+          ErrorCode::InvalidArgument);
     transport::TransportOptions bad_ua = options;
     bad_ua.user_agent = "ap/1.0\r\nX-Injected: 1";
     CHECK(transport::httpGet(server(), "/ap/v1/compat", bad_ua).error().code == ErrorCode::InvalidArgument);

@@ -501,7 +501,7 @@ TEST_CASE("link_runner: failover pri selhani Noise/hello (linkOpened uspeje, was
 
     RelayFailoverPolicy failover;
     failover.failover_after_failures = 3;
-    failover.primary_probe_ms = 60;
+    failover.primary_probe_ms = 120;
 
     LinkOpener primary_opener = [&](ithaca::net::Waker*) {
         LinkOpenResult result;
@@ -543,16 +543,18 @@ TEST_CASE("link_runner: failover pri selhani Noise/hello (linkOpened uspeje, was
     CHECK(secondary_opens.load() == 1);
     CHECK(runner.activeRelayRole() == RelayRole::Secondary);
 
-    // Navratova sonda na primar s neuspesnym handshakem (wasEstablished = false) se musi okamzite vratit na sekundar.
+    // Navratova sonda na primar s neuspesnym handshakem (wasEstablished = false) se musi okamzite vratit na sekundar
+    // a otevrit sekundar podruhe (pokus cislo 2 po 1 selhani sondy -> "opened 2 memory" podruhe).
     REQUIRE(handler.waitFor("role primary"));
     REQUIRE(handler.waitForCount("role secondary", 2));
+    REQUIRE(handler.waitForCount("opened 2 memory", 2));
     CHECK(primary_opens.load() == 4);
-    CHECK(secondary_opens.load() >= 2);
+    CHECK(secondary_opens.load() == 2);
 
-    // Obnovime handshake na primaru -> dalsi sonda se vrati na primar a zustane na nem.
+    // Obnovime handshake na primaru -> dalsi sonda se vrati na primar ("opened 1 memory" potreti) a zustane na nem.
     primary_handshake_ok.store(true);
     REQUIRE(handler.waitForCount("role primary", 2));
-    REQUIRE(handler.waitForCount("opened 1 memory", 2));
+    REQUIRE(handler.waitForCount("opened 1 memory", 3));
     CHECK(runner.activeRelayRole() == RelayRole::Primary);
 
     runner.requestStop();

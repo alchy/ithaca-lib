@@ -48,7 +48,7 @@ Nic z `process` není RT-bezpečné. **Vlákno GUI nikdy nečeká na podproces.*
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/process/process.h` | `Process`, `ProcessSpec`, `ProcessExit`, `ILineSink`, `IByteSink`; `venvPython`, `joinPathList`, `threadLimitEnv`, `kThreadsEnv` |
+| `ithaca/process/process.h` | `Process`, `ProcessSpec`, `ProcessExit`, `ILineSink`, `IByteSink`; `currentExecutablePath`, `resolveSiblingExecutable`, `venvPython`, `joinPathList`, `threadLimitEnv`, `kThreadsEnv` |
 | `ithaca/process/json_lines.h` | `JobEvent`, `JobEventType`, `parseEventLine`, `kJobEventsProtocol`, návratové kódy `kExit*`; `makeSetCommand`, `makeSyncCommand`, `makeRequestCommand`, `makeSimpleCommand`, `encodeLine` |
 | `ithaca/process/process_job.h` | `runProcessJob`, `ProcessJobOptions`, `errorCodeFromProtocol` |
 | `ithaca/process/worker_process.h` | `WorkerProcess`, `WorkerOptions` |
@@ -59,8 +59,10 @@ Nic z `process` není RT-bezpečné. **Vlákno GUI nikdy nečeká na podproces.*
 
 | Pole `ProcessSpec` | Význam |
 |---|---|
-| `args` | `args[0]` = program (cesta, nebo jméno hledané v `PATH`); **bez shellu** |
+| `args` | `args[0]` = program (cesta, nebo jméno hledané v `PATH` při `search_path == true`); **bez shellu** |
 | `working_dir`, `env` | pracovní složka a přidané / přepsané proměnné prostředí |
+| `search_path` | výchozí `true`; při `false` musí být `args[0]` absolutní cesta a nikdy se nehledá v `PATH` ani `CWD` (POSIX `posix_spawn`, Windows `lpApplicationName`) |
+| `clear_environment` | výchozí `false`; při `true` potomek nezdědí prostředí rodiče (`ITHACA_*`, `LD_*`, `DYLD_*`), dostane jen minimální bezpečný základ OS + `env` |
 | `merge_stderr` | `false`: stdout = protokol, stderr = volný text do logu |
 | `open_stdin` | lze posílat řádky dovnitř (`writeLine`) |
 | `timeout_s` | časový limit; po něm se strom procesů ukončí (`ProcessExit::timed_out`) |
@@ -178,6 +180,11 @@ Výchozí limity (`WorkerOptions`): `hello` 10 s, `ack` 5 s, `ping` po 2 s ticha
 
 ### Pomocné funkce
 
+`currentExecutablePath()` vrátí kanonickou absolutní cestu k právě běžícímu spustitelnému souboru
+přímo z jádra OS (macOS `_NSGetExecutablePath`, Linux `readlink("/proc/self/exe")`, Windows
+`GetModuleFileNameW(nullptr)` – nikdy z `argv[0]`, `PATH` ani `CWD`).
+`resolveSiblingExecutable(exe_name)` vyhledá sousední program ve stejné složce (na Windows doplní
+`.exe`, pokud chybí), odmítne oddělovače cest i `..` a ověří, že jde o existující běžný soubor.
 `venvPython(venv_dir)` vrátí `<venv>/bin/python` (Windows `<venv>\Scripts\python.exe`) nebo
 `NotFound` s příkazem, jak prostředí vytvořit. `joinPathList(paths)` spojí cesty pro `PYTHONPATH`
 (`:` / `;`).

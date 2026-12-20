@@ -3,16 +3,20 @@
 // @depends   core, crypto, net
 // @thread    any
 //
-// Format datagramu na drate (nejvys 1208 B <= 1232 B bez IP fragmentace):
+// Format datagramu na drate (nejvys 1224 B <= 1232 B bez IP fragmentace):
 //   [verze 1 B = 0x01][priznaky 1 B = 0x00][stream_tag 2 B big-endian][seq 8 B big-endian]
+//   [link_id 16 B = epoch_be64 (8 B) || nahodna sul (8 B)]
 //   [sifrovy text 0..1180 B][AEAD znacka 16 B]
 //
-// Sifrovani: AEAD (vychozi ChaCha20-Poly1305, volitelne AES-256-GCM) s 32 B smerovymi klici
-// (send_key / recv_key), 12 B nonce = [0,0,0,0] || le64(seq) a explicitnim AAD:
-//   "ap/1 call-dgram" || session_id (16 B) || hlavicka (12 B).
+// Sifrovani: AEAD (vychozi ChaCha20-Poly1305, volitelne AES-256-GCM) s 32 B podklici odvozenymi
+// pro kazdou instanci linky pres HKDF-SHA256 ze smerovych klicu (send_key / recv_key) a cerstveho
+// 16 B `link_id` (nikdy nedojde k opakovani dvojice (AEAD klic, nonce) ani po Wi-Fi/LTE rebindu
+// a opetovnem zalozeni linky nad stejnym tajemstvim hovoru), 12 B nonce = link_id[8..11] || le64(seq)
+// a explicitnim AAD:
+//   "ap/1 call-dgram" || session_id (16 B) || hlavicka (28 B).
 // Sekvencni cislo `seq` zacina na 1, pri kazdem seal() striktne roste a pri UINT64_MAX se dalsi
-// odeslani odmitne. Prijemce hlida 64paketove klouzave anti-replay okno; stav okna se meni az po
-// uspesnem overeni AEAD.
+// odeslani odmitne. Prijemce hlida 64paketove klouzave anti-replay okno a monotonni epochu linky;
+// stav okna i epochy se meni az po uspesnem overeni AEAD.
 //
 // Cisty kodek bez I/O (`DatagramCipher`) je oddelen od UDP wrapperu (`NoiseDatagramLink`), ktery
 // nad `net::UdpProbe` provadi primy nespolehlivy prenos bez retransmisi a head-of-line blockingu,
@@ -42,14 +46,17 @@ inline constexpr uint8_t          kDatagramVersion = 1;
 inline constexpr size_t           kDatagramKeySize = crypto::kAeadKeySize;   // 32 B
 inline constexpr size_t           kDatagramTagSize = crypto::kAeadTagSize;   // 16 B
 inline constexpr size_t           kDatagramSessionIdSize = 16;
-inline constexpr size_t           kDatagramHeaderSize = 12;                  // verze(1) + priznaky(1) + stream_tag(2) + seq(8)
-inline constexpr size_t           kDatagramOverhead = kDatagramHeaderSize + kDatagramTagSize;   // 28 B
-inline constexpr size_t           kMaxDatagramPayload = 1180;                // max payload (celkem <= 1208 B <= 1232 B)
-inline constexpr size_t           kMaxDatagramWireSize = kMaxDatagramPayload + kDatagramOverhead;   // 1208 B
+inline constexpr size_t           kDatagramLinkIdSize = 16;                  // epoch_be64(8) + random_salt(8)
+inline constexpr size_t           kDatagramHeaderSize = 12 + kDatagramLinkIdSize;   // verze(1) + priznaky(1) + stream_tag(2) + seq(8) + link_id(16) = 28 B
+inline constexpr size_t           kDatagramOverhead = kDatagramHeaderSize + kDatagramTagSize;   // 44 B
+inline constexpr size_t           kMaxDatagramPayload = 1180;                // max payload (celkem <= 1224 B <= 1232 B)
+inline constexpr size_t           kMaxDatagramWireSize = kMaxDatagramPayload + kDatagramOverhead;   // 1224 B
 inline constexpr size_t           kDatagramReplayWindow = 64;
 inline constexpr std::string_view kDatagramDomainSeparator = "ap/1 call-dgram";
+inline constexpr std::string_view kDatagramSubkeyDomain = "ap/1 call-dgram-subkey";
 
 using DatagramSessionId = std::array<uint8_t, kDatagramSessionIdSize>;
+using DatagramLinkId = std::array<uint8_t, kDatagramLinkIdSize>;
 
 // Smerove AEAD klice (32 B send_key, 32 B recv_key) s automatickym bezpecnym nulovanim.
 struct DatagramKeys {
@@ -138,13 +145,22 @@ public:
 
     // Zkontroluje, zda by dane `seq` proslo aktualnim anti-replay oknem (bez zmeny stavu).
     bool canAcceptSequence(uint64_t seq) const noexcept;
+    // Zkontroluje, zda surovy paket splnuje podminku pro migraci adresy protejsku pred AEAD overenim
+    // (vyssi `seq` v aktualni epose linky, nebo striktne vyssi epocha linky po rebindu).
+    bool canMigratePeer(ByteView packet) const noexcept;
+    const DatagramLinkId& sendLinkId() const noexcept { return send_link_id_; }
 
 private:
     void commitSequence(uint64_t seq) noexcept;
 
-    crypto::SecretBytes   send_key_;
-    crypto::SecretBytes   recv_key_;
+    crypto::SecretBytes   send_subkey_;
+    crypto::SecretBytes   base_recv_key_;
+    crypto::SecretBytes   active_recv_subkey_;
     DatagramSessionId     session_id_{};
+    DatagramLinkId        send_link_id_{};
+    DatagramLinkId        recv_link_id_{};
+    uint64_t              recv_epoch_ = 0;
+    bool                  has_recv_link_id_ = false;
     crypto::AeadAlgorithm algorithm_ = crypto::AeadAlgorithm::ChaCha20Poly1305;
     uint64_t              send_seq_ = 0;
     bool                  replay_initialized_ = false;

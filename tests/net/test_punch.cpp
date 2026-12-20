@@ -94,3 +94,23 @@ TEST_CASE("unsafe peer candidates are rejected by default") {
     CHECK_FALSE(result.connected);
     CHECK_FALSE(result.heard);
 }
+
+TEST_CASE("UdpProbe drains 1000 empty 0-byte UDP datagrams without starving a valid datagram") {
+    net::UdpProbe sender, receiver;
+    REQUIRE(sender.open().ok());
+    REQUIRE(receiver.open().ok());
+
+    const net::Endpoint dst = loopback(receiver.localPort());
+    for (int i = 0; i < 1000; ++i) {
+        sender.sendDatagram(dst, {});
+    }
+    const std::array<uint8_t, 5> valid = {'h', 'e', 'l', 'l', 'o'};
+    sender.sendDatagram(dst, valid);
+
+    std::array<uint8_t, 64> buf{};
+    net::Endpoint from{};
+    const int got = receiver.receiveDatagram(buf, from, 500, nullptr, nullptr);
+    REQUIRE(got == static_cast<int>(valid.size()));
+    CHECK(std::equal(valid.begin(), valid.end(), buf.begin()));
+    CHECK(from.port == sender.localPort());
+}

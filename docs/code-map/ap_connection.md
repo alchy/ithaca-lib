@@ -7,18 +7,25 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_ap_connection["ap_connection"]
         n_include_ithaca_ap_connection_compat_h["<b>compat.h</b><br/>Compat"]:::c7
-        n_include_ithaca_ap_connection_control_connection_h["<b>control_connection.h</b><br/>controlConnectionEventName()<br/>ControlConnection<br/>Config<br/>State<br/>open()<br/>waitEvents()<br/>state()<br/>startRegistration()<br/>… +49"]:::c7
+        n_include_ithaca_ap_connection_control_connection_h["<b>control_connection.h</b><br/>controlConnectionEventName()<br/>ControlConnection<br/>Config<br/>State<br/>open()<br/>waitEvents()<br/>state()<br/>startRegistration()<br/>… +51"]:::c7
+        n_include_ithaca_ap_connection_dns_pin_h["<b>dns_pin.h</b><br/>DnsTxtPinRecord<br/>parseDnsTxtPinRecord()<br/>isPublicDnsHostname()<br/>DnsPinStatus<br/>dnsPinStatusName()<br/>DnsPinLookup<br/>parseDohPinResponse()"]:::c7
         n_include_ithaca_ap_connection_link_events_h["<b>link_events.h</b><br/>LinkConnecting<br/>LinkOpened<br/>LinkConnectFailed<br/>LinkDisconnected<br/>RetryScheduled"]:::c7
         n_include_ithaca_ap_connection_session_connection_h["<b>session_connection.h</b><br/>sessionConnectionEventName()<br/>SessionConnection<br/>Config<br/>State<br/>Batch<br/>open()<br/>wait()<br/>send()<br/>… +20"]:::c7
         n_src_ap_connection_compat_cpp["<b>compat.cpp</b><br/>validVersion()<br/>decodeBase64()"]:::c7
-        n_src_ap_connection_control_connection_cpp["<b>control_connection.cpp</b><br/>reasonOf()<br/>Overloaded<br/>controlConnectionEventName()<br/>ControlConnection::open()<br/>connection()<br/>ControlConnection::close()<br/>ControlConnection::reconnectNow()<br/>ControlConnection::waitEvents()<br/>… +49"]:::c7
+        n_src_ap_connection_control_connection_cpp["<b>control_connection.cpp</b><br/>appendBoundedControlEvent()<br/>reasonOf()<br/>Overloaded<br/>controlConnectionEventName()<br/>ControlConnection::open()<br/>connection()<br/>ControlConnection::close()<br/>ControlConnection::reconnectNow()<br/>… +52"]:::c7
+        n_src_ap_connection_dns_pin_cpp["<b>dns_pin.cpp</b><br/>isAsciiSpace()<br/>isAsciiDigit()<br/>isAsciiHex()<br/>toAsciiLowerChar()<br/>toAsciiLower()<br/>trimAscii()<br/>equalsIgnoreCase()<br/>looksLikeAp1Prefix()<br/>… +11"]:::c7
         n_src_ap_connection_session_connection_cpp["<b>session_connection.cpp</b><br/>reasonOf()<br/>Overloaded<br/>sessionConnectionEventName()<br/>SessionConnection::open()<br/>connection()<br/>SessionConnection::close()<br/>SessionConnection::wait()<br/>SessionConnection::state()<br/>… +18"]:::c7
     end
     subgraph n_sg_ap_c["ap_c"]
+        n_src_ap_c_api_ap_c_cpp["ap_c.cpp"]:::c3
         n_src_ap_c_api_ap_c_connection_cpp["ap_c_connection.cpp"]:::c3
         n_src_ap_c_api_c_api_support_h["c_api_support.h"]:::c3
     end
+    subgraph n_sg_ap_codec["ap_codec"]
+        n_include_ithaca_ap_codec_text_h["text.h"]:::c5
+    end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_connection_test_dns_pin_cpp["test_dns_pin.cpp"]:::c8
         n_tests_ap_connection_test_state_order_cpp["test_state_order.cpp"]:::c8
         n_tests_ap_network_test_connections_cpp["test_connections.cpp"]:::c8
         n_tests_ap_network_test_websocket_link_cpp["test_websocket_link.cpp"]:::c8
@@ -36,6 +43,10 @@ flowchart LR
     subgraph n_sg_ap_events["ap_events"]
         n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
+    subgraph n_sg_ap_secure["ap_secure"]
+        n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
+        n_include_ithaca_ap_secure_types_h["types.h"]:::c21
+    end
     subgraph n_sg_ap_transport["ap_transport"]
         n_include_ithaca_ap_transport_http_client_h["http_client.h"]:::c23
         n_include_ithaca_ap_transport_link_h["link.h"]:::c23
@@ -48,6 +59,8 @@ flowchart LR
         n_include_ithaca_core_result_h["result.h"]:::c49
     end
     subgraph n_sg_crypto["crypto"]
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c51
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c51
         n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
     end
     subgraph n_sg_examples["examples"]
@@ -68,6 +81,10 @@ flowchart LR
     n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_ap_transport_relay_address_h
     n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_ap_transport_transport_options_h
     n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_connection_dns_pin_h --> n_include_ithaca_ap_secure_types_h
+    n_include_ithaca_ap_connection_dns_pin_h --> n_include_ithaca_ap_transport_transport_options_h
+    n_include_ithaca_ap_connection_dns_pin_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_connection_dns_pin_h --> n_include_ithaca_crypto_x25519_h
     n_include_ithaca_ap_connection_link_events_h --> n_include_ithaca_ap_control_common_h
     n_include_ithaca_ap_connection_link_events_h --> n_include_ithaca_ap_transport_link_h
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_ap_connection_link_events_h
@@ -77,8 +94,11 @@ flowchart LR
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_ap_transport_relay_address_h
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_ap_transport_transport_options_h
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_connection_compat_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_connection_control_connection_h
+    n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_connection_dns_pin_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_connection_session_connection_h
+    n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_ap_connection_dns_pin_h
     n_src_ap_c_api_ap_c_connection_cpp --> n_include_ithaca_ap_connection_compat_h
     n_src_ap_c_api_ap_c_connection_cpp --> n_include_ithaca_ap_connection_control_connection_h
     n_src_ap_c_api_ap_c_connection_cpp --> n_include_ithaca_ap_connection_session_connection_h
@@ -87,10 +107,19 @@ flowchart LR
     n_src_ap_connection_compat_cpp --> n_include_ithaca_ap_transport_http_client_h
     n_src_ap_connection_control_connection_cpp --> n_include_ithaca_ap_connection_control_connection_h
     n_src_ap_connection_control_connection_cpp --> n_include_ithaca_ap_transport_websocket_link_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_connection_dns_pin_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_transport_http_client_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_transport_relay_address_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_crypto_tls_h
     n_src_ap_connection_session_connection_cpp --> n_include_ithaca_ap_connection_session_connection_h
     n_src_ap_connection_session_connection_cpp --> n_include_ithaca_ap_transport_websocket_link_h
     n_src_ap_device_device_cpp --> n_include_ithaca_ap_connection_compat_h
+    n_src_ap_device_device_cpp --> n_include_ithaca_ap_connection_dns_pin_h
     n_src_ap_device_direct_h --> n_include_ithaca_ap_connection_control_connection_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_connection_dns_pin_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_connection_control_connection_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_connection_session_connection_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_connection_control_connection_h
@@ -204,9 +233,11 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/ap/connection/compat.h` | Dotaz na verejne API relay `GET /ap/v1/compat`: kompatibilita verzi a verejny klic sluzby pro obal relay. | core, crypto, ap_transport | any | `Compat` |
-| `include/ithaca/ap/connection/control_connection.h` | ControlConnection: ridici spojeni zarizeni nad skutecnou linkou - automat ControlClient obsluhovany vlaknem spojeni, udalosti frontou, opakovani pokusu. | core, ap_control, ap_events, ap_transport | any | `controlConnectionEventName()`, `ControlConnection`, `Config`, `State`, `open()`, `waitEvents()`, `state()`, `startRegistration()`, `confirmRegistration()`, `cancelRegistration()`, `startDeviceAdd()`, `confirmDeviceAdd()`, `confirmPairingCode()`, `discardDeviceAdd()`, `approveDeviceAdd()`, `rejectDeviceAdd()`, `connect()`, `setContactPeers()`, `sendHello()`, `acceptPeerDeviceList()`, `revokeDevice()`, `renameDevice()`, `createInvite()`, `cancelInvite()`, `fetchInvite()`, `acceptInvite()`, `completeInvite()`, `rejectInvite()`, `queryInviteStatus()`, `removeContact()`, `sessionConfig()`, `reconnectNow()`, `close()`, `ControlConnection()`, `linkConnecting()`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `nextWakeMs()`, `tick()`, `finished()`, `stopRequested()`, `linkClosed()`, `wasEstablished()`, `wantsReconnect()`, `retryScheduled()`, `runnerStopped()`, `relayRoleChanged()`, `call()`, `sessionConfigFrom()`, `activeRelay()`, `collect()`, `push()`, `publish()`, `refreshStateLocked()`, `logEvent()` |
+| `include/ithaca/ap/connection/control_connection.h` | ControlConnection: ridici spojeni zarizeni nad skutecnou linkou - automat ControlClient obsluhovany vlaknem spojeni, udalosti frontou, opakovani pokusu. | core, ap_control, ap_events, ap_transport | any | `controlConnectionEventName()`, `ControlConnection`, `Config`, `State`, `open()`, `waitEvents()`, `state()`, `startRegistration()`, `confirmRegistration()`, `cancelRegistration()`, `startDeviceAdd()`, `confirmDeviceAdd()`, `confirmPairingCode()`, `discardDeviceAdd()`, `approveDeviceAdd()`, `rejectDeviceAdd()`, `connect()`, `setContactPeers()`, `sendHello()`, `acceptPeerDeviceList()`, `revokeDevice()`, `renameDevice()`, `createInvite()`, `cancelInvite()`, `fetchInvite()`, `acceptInvite()`, `completeInvite()`, `rejectInvite()`, `queryInviteStatus()`, `removeContact()`, `sessionConfig()`, `reconnectNow()`, `close()`, `ControlConnection()`, `linkConnecting()`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `nextWakeMs()`, `tick()`, `finished()`, `stopRequested()`, `linkClosed()`, `wasEstablished()`, `wantsReconnect()`, `retryScheduled()`, `runnerStopped()`, `acceptsInput()`, `relayRoleChanged()`, `isPrimaryUntrusted()`, `call()`, `sessionConfigFrom()`, `activeRelay()`, `collect()`, `push()`, `publish()`, `refreshStateLocked()`, `logEvent()` |
+| `include/ithaca/ap/connection/dns_pin.h` | Zero-TOFU overeni verejneho klice sluzby relay z DNS TXT zaznamu `_ap.<host>` pres sifrovane DoH (v=ap1; key=<64hex>; fp=<64hex>). | core, crypto, ap_secure, ap_transport | any | `DnsTxtPinRecord`, `parseDnsTxtPinRecord()`, `isPublicDnsHostname()`, `DnsPinStatus`, `dnsPinStatusName()`, `DnsPinLookup`, `parseDohPinResponse()` |
 | `include/ithaca/ap/connection/link_events.h` | Udalosti o stavu linky spolecne ridicimu spojeni i relaci: pokus o spojeni, otevreni, selhani, konec, dalsi pokus, konec vlakna. | ap_transport, ap_control | any | `LinkConnecting`, `LinkOpened`, `LinkConnectFailed`, `LinkDisconnected`, `RetryScheduled` |
 | `include/ithaca/ap/connection/session_connection.h` | SessionConnection: relace mezi dvema zarizenimi nad skutecnou datovou nohou - automat DeviceSession obsluhovany vlastnim vlaknem, data a udalosti frontou, zpetny tlak. | core, ap_control, ap_events, ap_transport | any | `sessionConnectionEventName()`, `SessionConnection`, `Config`, `State`, `Batch`, `open()`, `wait()`, `send()`, `state()`, `close()`, `SessionConnection()`, `linkConnecting()`, `linkConnectFailed()`, `linkOpened()`, `linkMessage()`, `takeOutput()`, `nextWakeMs()`, `tick()`, `finished()`, `stopRequested()`, `linkClosed()`, `runnerStopped()`, `acceptsInput()`, `outputBacklog()`, `collect()`, `push()`, `sendChunk()`, `logEvent()` |
 | `src/ap/connection/compat.cpp` | Implementace dotazu compat: GET pres transport, kontrola stavu a rozbor odpovedi JSON. | ap_transport | any | `validVersion()`, `decodeBase64()` |
-| `src/ap/connection/control_connection.cpp` | Implementace ridiciho spojeni: handler vlakna spojeni nad automatem ControlClient, fronta udalosti, sledovani uctu mezi spojenimi, log transportu. | ap_transport | any | `reasonOf()`, `Overloaded`, `controlConnectionEventName()`, `ControlConnection::open()`, `connection()`, `ControlConnection::close()`, `ControlConnection::reconnectNow()`, `ControlConnection::waitEvents()`, `lock()`, `ControlConnection::state()`, `ControlConnection::push()`, `ControlConnection::publish()`, `ControlConnection::refreshStateLocked()`, `ControlConnection::logEvent()`, `ControlConnection::collect()`, `ControlConnection::activeRelay()`, `ControlConnection::relayRoleChanged()`, `ControlConnection::linkConnecting()`, `ControlConnection::linkConnectFailed()`, `ControlConnection::linkOpened()`, `okStatus()`, `ControlConnection::linkMessage()`, `ControlConnection::takeOutput()`, `ControlConnection::tick()`, `ControlConnection::stopRequested()`, `ControlConnection::linkClosed()`, `ControlConnection::retryScheduled()`, `ControlConnection::runnerStopped()`, `ControlConnection::call()`, `ControlConnection::startRegistration()`, `ControlConnection::confirmRegistration()`, `ControlConnection::cancelRegistration()`, `ControlConnection::startDeviceAdd()`, `ControlConnection::confirmDeviceAdd()`, `ControlConnection::confirmPairingCode()`, `ControlConnection::discardDeviceAdd()`, `ControlConnection::approveDeviceAdd()`, `ControlConnection::rejectDeviceAdd()`, `ControlConnection::connect()`, `ControlConnection::setContactPeers()`, `ControlConnection::sendHello()`, `ControlConnection::acceptPeerDeviceList()`, `ControlConnection::revokeDevice()`, `ControlConnection::renameDevice()`, `call()`, `ControlConnection::createInvite()`, `ControlConnection::cancelInvite()`, `ControlConnection::fetchInvite()`, `ControlConnection::acceptInvite()`, `ControlConnection::completeInvite()`, `ControlConnection::rejectInvite()`, `ControlConnection::queryInviteStatus()`, `ControlConnection::removeContact()`, `ControlConnection::sessionConfigFrom()`, `ControlConnection::sessionConfig()`, `sessionConfigFrom()`, `SessionConnection::open()` |
+| `src/ap/connection/control_connection.cpp` | Implementace ridiciho spojeni: handler vlakna spojeni nad automatem ControlClient, fronta udalosti, sledovani uctu mezi spojenimi, log transportu. | ap_transport | any | `appendBoundedControlEvent()`, `reasonOf()`, `Overloaded`, `controlConnectionEventName()`, `ControlConnection::open()`, `connection()`, `ControlConnection::close()`, `ControlConnection::reconnectNow()`, `ControlConnection::waitEvents()`, `ControlConnection::state()`, `lock()`, `ControlConnection::push()`, `ControlConnection::publish()`, `ControlConnection::refreshStateLocked()`, `ControlConnection::logEvent()`, `ControlConnection::collect()`, `ControlConnection::activeRelay()`, `ControlConnection::relayRoleChanged()`, `ControlConnection::acceptsInput()`, `ControlConnection::isPrimaryUntrusted()`, `ControlConnection::linkConnecting()`, `ControlConnection::linkConnectFailed()`, `ControlConnection::linkOpened()`, `okStatus()`, `ControlConnection::linkMessage()`, `ControlConnection::takeOutput()`, `ControlConnection::tick()`, `ControlConnection::stopRequested()`, `ControlConnection::linkClosed()`, `ControlConnection::retryScheduled()`, `ControlConnection::runnerStopped()`, `ControlConnection::call()`, `ControlConnection::startRegistration()`, `ControlConnection::confirmRegistration()`, `ControlConnection::cancelRegistration()`, `ControlConnection::startDeviceAdd()`, `ControlConnection::confirmDeviceAdd()`, `ControlConnection::confirmPairingCode()`, `ControlConnection::discardDeviceAdd()`, `ControlConnection::approveDeviceAdd()`, `ControlConnection::rejectDeviceAdd()`, `ControlConnection::connect()`, `ControlConnection::setContactPeers()`, `ControlConnection::sendHello()`, `ControlConnection::acceptPeerDeviceList()`, `ControlConnection::revokeDevice()`, `ControlConnection::renameDevice()`, `call()`, `ControlConnection::createInvite()`, `ControlConnection::cancelInvite()`, `ControlConnection::fetchInvite()`, `ControlConnection::acceptInvite()`, `ControlConnection::completeInvite()`, `ControlConnection::rejectInvite()`, `ControlConnection::queryInviteStatus()`, `ControlConnection::removeContact()`, `ControlConnection::sessionConfigFrom()`, `ControlConnection::sessionConfig()`, `sessionConfigFrom()`, `SessionConnection::open()` |
+| `src/ap/connection/dns_pin.cpp` | Rozbor DNS TXT zaznamu v=ap1, rozliseni verejnych DNS jmen a HTTPS DoH dotaz na `_ap.<host>` (Cloudflare s fallbackem na Google). | crypto, ap_codec, ap_secure, ap_transport | any | `isAsciiSpace()`, `isAsciiDigit()`, `isAsciiHex()`, `toAsciiLowerChar()`, `toAsciiLower()`, `trimAscii()`, `equalsIgnoreCase()`, `looksLikeAp1Prefix()`, `unquoteTxtSegments()`, `isValidTagChars()`, `std::all_of()`, `isPrintableAscii()`, `normalizeHostLower()`, `dnsPinStatusName()`, `parseDnsTxtPinRecord()`, `isPublicDnsHostname()`, `parseDohPinResponse()`, `lookupDnsServiceKeyPin()`, `Endpoint` |
 | `src/ap/connection/session_connection.cpp` | Implementace relace nad datovou nohou: handler vlakna spojeni nad automatem DeviceSession, fronty dat a udalosti, zpetny tlak, log transportu. | ap_transport | any | `reasonOf()`, `Overloaded`, `sessionConnectionEventName()`, `SessionConnection::open()`, `connection()`, `SessionConnection::close()`, `SessionConnection::wait()`, `SessionConnection::state()`, `lock()`, `SessionConnection::send()`, `okStatus()`, `SessionConnection::sendChunk()`, `SessionConnection::push()`, `SessionConnection::logEvent()`, `SessionConnection::collect()`, `SessionConnection::linkConnecting()`, `SessionConnection::linkConnectFailed()`, `SessionConnection::linkOpened()`, `SessionConnection::linkMessage()`, `SessionConnection::takeOutput()`, `SessionConnection::tick()`, `SessionConnection::stopRequested()`, `SessionConnection::linkClosed()`, `SessionConnection::runnerStopped()`, `SessionConnection::acceptsInput()`, `SessionConnection::outputBacklog()` |

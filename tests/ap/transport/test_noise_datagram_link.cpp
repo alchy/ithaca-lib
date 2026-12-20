@@ -584,3 +584,124 @@ TEST_CASE("NoiseDatagramLink: nulove session_id se odmitne a zavreny soket vrati
     CHECK(recv_res.error().code == ithaca::ErrorCode::Io);
     CHECK(elapsed_ms < 250);
 }
+
+TEST_CASE("DatagramCipher & NoiseDatagramLink prevent AEAD key/nonce reuse across Wi-Fi/LTE rebinds and block stale epoch replays") {
+    const auto secret = makeSecret(0x7C);
+    const auto session = makeSessionId(0xA5);
+
+    auto init_keys_1 = transport::deriveDatagramKeys(secret, session, true);
+    auto init_keys_2 = transport::deriveDatagramKeys(secret, session, true);
+    auto resp_keys = transport::deriveDatagramKeys(secret, session, false);
+    REQUIRE(init_keys_1.ok());
+    REQUIRE(init_keys_2.ok());
+    REQUIRE(resp_keys.ok());
+
+    transport::DatagramCipherConfig cfg_a1;
+    cfg_a1.keys = init_keys_1.take();
+    cfg_a1.session_id = session;
+    auto alice_1 = transport::DatagramCipher::create(std::move(cfg_a1));
+    REQUIRE(alice_1.ok());
+
+    transport::DatagramCipherConfig cfg_a2;
+    cfg_a2.keys = init_keys_2.take();
+    cfg_a2.session_id = session;
+    auto alice_2 = transport::DatagramCipher::create(std::move(cfg_a2));
+    REQUIRE(alice_2.ok());
+
+    transport::DatagramCipherConfig cfg_b;
+    cfg_b.keys = resp_keys.take();
+    cfg_b.session_id = session;
+    auto bob = transport::DatagramCipher::create(std::move(cfg_b));
+    REQUIRE(bob.ok());
+
+    // Dve instance zalozeny nad identickymi zakladnimi klici a session_id maji odlisny link_id
+    // a jejich prvni datagramy (seq == 1, shodny plaintext) maji zcela odlisny ciphertext i tag!
+    CHECK(alice_1.value().sendLinkId() != alice_2.value().sendLinkId());
+    const std::vector<uint8_t> same_frame = {'o', 'p', 'u', 's', '-', 'f', 'r', 'a', 'm', 'e', '-', '1'};
+    auto wire_a1_seq1 = alice_1.value().seal(same_frame, 1);
+    auto wire_a1_seq2 = alice_1.value().seal(same_frame, 1);
+    auto wire_a2_seq1 = alice_2.value().seal(same_frame, 1);
+    REQUIRE(wire_a1_seq1.ok());
+    REQUIRE(wire_a1_seq2.ok());
+    REQUIRE(wire_a2_seq1.ok());
+    CHECK(wire_a1_seq1.value() != wire_a2_seq1.value());
+    // Porovname i samotne sifrovane telo + AEAD tag (mimo hlavicku): odlisny HKDF podklic i nonce!
+    const auto ct_a1 = std::vector<uint8_t>(wire_a1_seq1.value().begin() + transport::kDatagramHeaderSize,
+                                            wire_a1_seq1.value().end());
+    const auto ct_a2 = std::vector<uint8_t>(wire_a2_seq1.value().begin() + transport::kDatagramHeaderSize,
+                                            wire_a2_seq1.value().end());
+    CHECK(ct_a1 != ct_a2);
+
+    // Bob prijme seq 1 z prvni instance (Wi-Fi), pote po rebindu prijme seq 1 z druhe instance (LTE),
+    // a jakykoli pozdejsi paket ze stare epochy (i dosud nevideny seq 2 z alice_1!) odmitne jako replay!
+    auto dec_1 = bob.value().open(wire_a1_seq1.value());
+    REQUIRE(dec_1.ok());
+    CHECK(dec_1.value().seq == 1);
+    CHECK(dec_1.value().payload == same_frame);
+
+    auto dec_2 = bob.value().open(wire_a2_seq1.value());
+    REQUIRE(dec_2.ok());
+    CHECK(dec_2.value().seq == 1);
+    CHECK(dec_2.value().payload == same_frame);
+
+    auto stale_replay = bob.value().open(wire_a1_seq2.value());
+    CHECK_FALSE(stale_replay.ok());
+    CHECK(stale_replay.error().code == ithaca::ErrorCode::VerificationFailed);
+    CHECK(bob.value().stats().packets_dropped_replay == 1);
+
+    // Overeni na zivych UDP soketech: rebind volajiciho na novy UDP port (seq zacina znovu od 1)
+    // projde do existujiciho NoiseDatagramLink s allow_peer_migration = true.
+    auto sock_wifi = openSocket();
+    auto sock_lte = openSocket();
+    auto sock_bob = openSocket();
+
+    auto k_wifi = transport::deriveDatagramKeys(secret, session, true);
+    auto k_lte = transport::deriveDatagramKeys(secret, session, true);
+    auto k_bob = transport::deriveDatagramKeys(secret, session, false);
+    REQUIRE(k_wifi.ok());
+    REQUIRE(k_lte.ok());
+    REQUIRE(k_bob.ok());
+
+    transport::NoiseDatagramLinkOptions opt_wifi;
+    opt_wifi.socket = sock_wifi;
+    opt_wifi.peer = loopback(sock_bob->localPort());
+    opt_wifi.keys = k_wifi.take();
+    opt_wifi.session_id = session;
+    opt_wifi.allow_loopback = true;
+    auto link_wifi = transport::createNoiseDatagramLink(std::move(opt_wifi));
+    REQUIRE(link_wifi.ok());
+
+    transport::NoiseDatagramLinkOptions opt_bob;
+    opt_bob.socket = sock_bob;
+    opt_bob.peer = loopback(sock_wifi->localPort());
+    opt_bob.keys = k_bob.take();
+    opt_bob.session_id = session;
+    opt_bob.allow_loopback = true;
+    opt_bob.allow_peer_migration = true;
+    auto link_bob = transport::createNoiseDatagramLink(std::move(opt_bob));
+    REQUIRE(link_bob.ok());
+
+    for (uint8_t i = 1; i <= 5; ++i) {
+        REQUIRE(link_wifi.value()->send(std::vector<uint8_t>{i}, 1).ok());
+        auto got = link_bob.value()->receive(1000);
+        REQUIRE(got.ok());
+        CHECK(got.value().seq == i);
+    }
+    link_wifi.value()->close();
+
+    transport::NoiseDatagramLinkOptions opt_lte;
+    opt_lte.socket = sock_lte;
+    opt_lte.peer = loopback(sock_bob->localPort());
+    opt_lte.keys = k_lte.take();
+    opt_lte.session_id = session;
+    opt_lte.allow_loopback = true;
+    auto link_lte = transport::createNoiseDatagramLink(std::move(opt_lte));
+    REQUIRE(link_lte.ok());
+
+    REQUIRE(link_lte.value()->send(std::vector<uint8_t>{0xEE}, 1).ok());
+    auto migrated = link_bob.value()->receive(1000);
+    REQUIRE(migrated.ok());
+    CHECK(migrated.value().seq == 1);
+    CHECK(migrated.value().payload == std::vector<uint8_t>{0xEE});
+    CHECK(link_bob.value()->peer() == loopback(sock_lte->localPort()));
+}

@@ -17,7 +17,7 @@ flowchart LR
         n_include_ithaca_io_native_vfs_h["<b>native_vfs.h</b><br/>nativeVfs()"]:::c65
         n_include_ithaca_io_ndarray_h["<b>ndarray.h</b><br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>dtypeOf()<br/>NdArray<br/>elementCount()<br/>consistent()<br/>makeArray()<br/>… +5"]:::c65
         n_include_ithaca_io_prefs_h["<b>prefs.h</b><br/>AppPrefs<br/>writePrefs()<br/>RecentList<br/>push()<br/>read()<br/>write()<br/>prefsFile()<br/>loadPrefsFile()<br/>… +1"]:::c65
-        n_include_ithaca_io_private_file_h["<b>private_file.h</b><br/>writePrivateFile()<br/>isPrivateFile()<br/>FileLock<br/>acquire()"]:::c65
+        n_include_ithaca_io_private_file_h["<b>private_file.h</b><br/>writePrivateFile()<br/>isPrivateFile()<br/>enforcePrivateFile()<br/>ensurePrivateDirectory()<br/>isPrivateDirectory()<br/>FileLock<br/>acquire()"]:::c65
         n_include_ithaca_io_vfs_h["<b>vfs.h</b><br/>Stat<br/>DirEntry<br/>Vfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>… +13"]:::c65
         n_include_ithaca_io_work_dir_h["<b>work_dir.h</b><br/>isValidWorkName()<br/>isWorkDir()<br/>clearWorkDir()"]:::c65
         n_src_io_file_handle_cpp["<b>file_handle.cpp</b><br/>lastErrorText()<br/>text()<br/>Win32FileHandle<br/>readAt()<br/>PosixFileHandle<br/>setError()<br/>openFileHandle()<br/>replaceFile()"]:::c65
@@ -31,7 +31,7 @@ flowchart LR
         n_src_io_native_vfs_cpp["<b>native_vfs.cpp</b><br/>modificationTime()<br/>NativeVfs<br/>stat()<br/>list()<br/>openRead()<br/>openWrite()<br/>makeDirs()<br/>remove()<br/>… +7"]:::c65
         n_src_io_ndarray_cpp["<b>ndarray.cpp</b><br/>DTypeInfo<br/>elementCountChecked()<br/>readArrayHeader()<br/>okStatus()<br/>checkDataSize()<br/>dtypeSize()<br/>dtypeName()<br/>dtypeFromName()<br/>… +5"]:::c65
         n_src_io_prefs_cpp["<b>prefs.cpp</b><br/>readPrefs()<br/>writePrefs()<br/>RecentList::push()<br/>RecentList::read()<br/>RecentList::write()<br/>loadPrefsFile()<br/>savePrefsFile()"]:::c65
-        n_src_io_private_file_cpp["<b>private_file.cpp</b><br/>removeQuietly()<br/>currentUserSid()<br/>writePrivateFile()<br/>acl_storage()<br/>okStatus()<br/>isPrivateFile()<br/>FileLock::acquire()<br/>lock()"]:::c65
+        n_src_io_private_file_cpp["<b>private_file.cpp</b><br/>removeQuietly()<br/>trimTrailingSlashes()<br/>currentUserSid()<br/>buildUserOnlyAcl()<br/>applyProtectedUserDacl()<br/>okStatus()<br/>hasProtectedUserOnlyDacl()<br/>writePrivateFile()<br/>… +6"]:::c65
         n_src_io_vfs_cpp["<b>vfs.cpp</b><br/>stem()<br/>lowerExt()<br/>readAll()<br/>bytes()<br/>readText()<br/>std::string()<br/>writeAll()<br/>okStatus()<br/>… +1"]:::c65
         n_src_io_work_dir_cpp["<b>work_dir.cpp</b><br/>clearFolder()<br/>isValidWorkName()<br/>workDirPath()<br/>prepareWorkDir()<br/>isWorkDir()<br/>clearWorkDir()"]:::c65
     end
@@ -79,6 +79,7 @@ flowchart LR
     end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c54
+        n_include_ithaca_gui_camera_h["camera.h"]:::c54
         n_include_ithaca_gui_images_h["images.h"]:::c54
         n_src_gui_app_host_cpp["app_host.cpp"]:::c54
         n_src_gui_images_cpp["images.cpp"]:::c54
@@ -158,6 +159,7 @@ flowchart LR
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_io_json_file_h
     n_include_ithaca_artifact_inspect_h --> n_include_ithaca_io_vfs_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_io_image_h
+    n_include_ithaca_gui_camera_h --> n_include_ithaca_io_image_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_io_image_h
     n_include_ithaca_io_file_writer_h --> n_include_ithaca_io_file_handle_h
     n_include_ithaca_io_flat_json_h --> n_include_ithaca_core_result_h
@@ -440,7 +442,7 @@ flowchart LR
 | `include/ithaca/io/native_vfs.h` | Nativni adapter portu Vfs nad std::filesystem (skutecny disk). | – | any | `nativeVfs()` |
 | `include/ithaca/io/ndarray.h` | Ciselne pole (dtype, shape, data) a jeho prevod do JSON s binarnim blokem (rozhodnuti D8). | core | any | `dtypeSize()`, `dtypeName()`, `dtypeFromName()`, `dtypeOf()`, `NdArray`, `elementCount()`, `consistent()`, `makeArray()`, `arrayValues()`, `values()`, `arrayToJson()`, `isArrayJson()`, `arrayFromJson()` |
 | `include/ithaca/io/prefs.h` | Uzivatelske predvolby aplikace (jazyk, motiv, nedavne polozky) v souboru <app>.prefs.json ve spolecne slozce konfigurace. | core, util | worker | `AppPrefs`, `writePrefs()`, `RecentList`, `push()`, `read()`, `write()`, `prefsFile()`, `loadPrefsFile()`, `savePrefsFile()` |
-| `include/ithaca/io/private_file.h` | Soubor a zamek jen pro prihlaseneho uzivatele: atomicky zapis souboru s pravy 0600 / ACL jen pro uzivatele, kontrola prav a vyhradni zamek slozky proti druhemu procesu. | core | worker | `writePrivateFile()`, `isPrivateFile()`, `FileLock`, `acquire()` |
+| `include/ithaca/io/private_file.h` | Soubor, slozka a zamek jen pro prihlaseneho uzivatele: atomicky zapis souboru s pravy 0600 / ACL jen pro uzivatele, zajisteni soukrome slozky 0700, vynuceni a kontrola prav a vyhradni zamek slozky proti druhemu procesu. | core | worker | `writePrivateFile()`, `isPrivateFile()`, `enforcePrivateFile()`, `ensurePrivateDirectory()`, `isPrivateDirectory()`, `FileLock`, `acquire()` |
 | `include/ithaca/io/vfs.h` | Port souboroveho systemu (Vfs) a pomocne funkce pro cteni a zapis celych souboru. | core | worker | `Stat`, `DirEntry`, `Vfs`, `stat()`, `list()`, `openRead()`, `openWrite()`, `makeDirs()`, `remove()`, `parent()`, `filename()`, `join()`, `normalize()`, `isUnder()`, `cwd()`, `stem()`, `lowerExt()`, `readAll()`, `readText()`, `writeAll()`, `writeText()` |
 | `include/ithaca/io/work_dir.h` | Pracovni slozka nastroje nebo kroku: smazatelna mezipamet se znackou, podle ktere se smi vycistit. | core | worker | `isValidWorkName()`, `isWorkDir()`, `clearWorkDir()` |
 | `src/io/file_handle.cpp` | Nativni IFileHandle (POSIX pread, Windows ReadFile s pozici) a atomicka zamena souboru. | util | worker | `lastErrorText()`, `text()`, `Win32FileHandle`, `readAt()`, `PosixFileHandle`, `setError()`, `openFileHandle()`, `replaceFile()` |
@@ -454,6 +456,6 @@ flowchart LR
 | `src/io/native_vfs.cpp` | Nativni adapter Vfs: std::filesystem pro dotazy a cesty, IFileHandle / IFileWriter pro data. | util | any | `modificationTime()`, `NativeVfs`, `stat()`, `list()`, `openRead()`, `openWrite()`, `makeDirs()`, `remove()`, `parent()`, `filename()`, `join()`, `normalize()`, `isUnder()`, `cwd()`, `nativeVfs()` |
 | `src/io/ndarray.cpp` | Prevod ciselneho pole NdArray na objekt JSON {dtype, shape, data} a zpet. | – | any | `DTypeInfo`, `elementCountChecked()`, `readArrayHeader()`, `okStatus()`, `checkDataSize()`, `dtypeSize()`, `dtypeName()`, `dtypeFromName()`, `NdArray::elementCount()`, `NdArray::consistent()`, `arrayToJson()`, `isArrayJson()`, `arrayFromJson()` |
 | `src/io/prefs.cpp` | Cteni a zapis spolecnych predvoleb, seznam nedavnych polozek, soubor <app>.prefs.json. | – | worker | `readPrefs()`, `writePrefs()`, `RecentList::push()`, `RecentList::read()`, `RecentList::write()`, `loadPrefsFile()`, `savePrefsFile()` |
-| `src/io/private_file.cpp` | Soubor jen pro uzivatele procesu (POSIX 0600, Windows chraneny ACL) s atomickym zapisem, kontrola prav a vyhradni zamek souborem. | util | worker | `removeQuietly()`, `currentUserSid()`, `writePrivateFile()`, `acl_storage()`, `okStatus()`, `isPrivateFile()`, `FileLock::acquire()`, `lock()` |
+| `src/io/private_file.cpp` | Soubor a slozka jen pro uzivatele procesu (POSIX 0600/0700, Windows chraneny ACL) s atomickym zapisem, vynucenim a kontrolou prav a vyhradni zamek souborem. | util | worker | `removeQuietly()`, `trimTrailingSlashes()`, `currentUserSid()`, `buildUserOnlyAcl()`, `applyProtectedUserDacl()`, `okStatus()`, `hasProtectedUserOnlyDacl()`, `writePrivateFile()`, `isPrivateFile()`, `enforcePrivateFile()`, `ensurePrivateDirectory()`, `isPrivateDirectory()`, `FileLock::acquire()`, `lock()` |
 | `src/io/vfs.cpp` | Pomocne funkce nad portem Vfs: pripony, cteni a zapis celeho souboru. | – | worker | `stem()`, `lowerExt()`, `readAll()`, `bytes()`, `readText()`, `std::string()`, `writeAll()`, `okStatus()`, `writeText()` |
 | `src/io/work_dir.cpp` | Cesta, zalozeni a vycisteni pracovni slozky nastroje (mezipameti) se znackou. | – | worker | `clearFolder()`, `isValidWorkName()`, `workDirPath()`, `prepareWorkDir()`, `isWorkDir()`, `clearWorkDir()` |
