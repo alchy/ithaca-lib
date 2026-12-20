@@ -6,27 +6,27 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view3d_tests["view3d-tests"]
-        n_tests_view3d_test_input_cpp["<b>test_input.cpp</b><br/>drag()<br/>quad()"]:::c96
-        n_tests_view3d_test_render_cpp["<b>test_render.cpp</b><br/>Centroid<br/>redCentroid()<br/>EmptyApp<br/>quad()<br/>base_quad()<br/>lash_quad()<br/>main()<br/>context()"]:::c96
-        n_tests_view3d_view3d_test_app_h["<b>view3d_test_app.h</b><br/>TempDir<br/>testSpec()<br/>Quad<br/>Log<br/>App<br/>draw()"]:::c96
+        n_tests_view3d_test_input_cpp["<b>test_input.cpp</b><br/>drag()<br/>quad()"]:::c97
+        n_tests_view3d_test_render_cpp["<b>test_render.cpp</b><br/>Centroid<br/>redCentroid()<br/>EmptyApp<br/>quad()<br/>base_quad()<br/>lash_quad()<br/>main()<br/>context()"]:::c97
+        n_tests_view3d_view3d_test_app_h["<b>view3d_test_app.h</b><br/>TempDir<br/>testSpec()<br/>Quad<br/>Log<br/>App<br/>draw()"]:::c97
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c54
+        n_include_ithaca_gui_app_h["app.h"]:::c55
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c65
+        n_include_ithaca_io_image_h["image.h"]:::c66
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c93
-        n_include_ithaca_view_ui_h["ui.h"]:::c93
+        n_include_ithaca_view_app_h["app.h"]:::c94
+        n_include_ithaca_view_ui_h["ui.h"]:::c94
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c95
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c96
     end
     subgraph n_sg_view3d_core["view3d_core"]
-        n_include_ithaca_view3d_camera_h["camera.h"]:::c97
-        n_include_ithaca_view3d_picking_h["picking.h"]:::c97
-        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c97
+        n_include_ithaca_view3d_camera_h["camera.h"]:::c98
+        n_include_ithaca_view3d_picking_h["picking.h"]:::c98
+        n_include_ithaca_view3d_stereo_h["stereo.h"]:::c98
     end
     n_tests_view3d_test_input_cpp --> n_include_ithaca_gui_app_h
     n_tests_view3d_test_input_cpp --> n_include_ithaca_view3d_picking_h
@@ -143,6 +143,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -6,30 +6,30 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_transport["ap_transport"]
-        n_include_ithaca_ap_transport_http_client_h["<b>http_client.h</b><br/>HttpResponse"]:::c23
-        n_include_ithaca_ap_transport_link_h["<b>link.h</b><br/>ConnectFailure<br/>connectFailureName()<br/>LinkCloseCause<br/>linkCloseCauseName()<br/>LinkClosed<br/>LinkEvent<br/>Kind<br/>Link<br/>… +8"]:::c23
-        n_include_ithaca_ap_transport_link_runner_h["<b>link_runner.h</b><br/>systemNowMs()<br/>ReconnectPolicy<br/>relayRoleName()<br/>RelayEndpoint<br/>RelayFailoverPolicy<br/>RelayFailover<br/>activeEndpoint()<br/>onConnectSuccess()<br/>… +32"]:::c23
-        n_include_ithaca_ap_transport_memory_link_h["<b>memory_link.h</b><br/>createMemoryLinkPair()"]:::c23
-        n_include_ithaca_ap_transport_noise_datagram_link_h["<b>noise_datagram_link.h</b><br/>DatagramKeys<br/>wipe()<br/>deriveDatagramKeys()<br/>DatagramStats<br/>DecryptedDatagram<br/>DatagramCipherConfig<br/>DatagramCipher<br/>create()<br/>… +16"]:::c23
-        n_include_ithaca_ap_transport_relay_address_h["<b>relay_address.h</b><br/>RelayAddress<br/>parse()<br/>hostHeader()<br/>display()<br/>sameEndpoint()<br/>legPath()"]:::c23
-        n_include_ithaca_ap_transport_transport_options_h["<b>transport_options.h</b><br/>TransportOptions"]:::c23
-        n_include_ithaca_ap_transport_udp_link_h["<b>udp_link.h</b><br/>UdpLinkOptions<br/>UdpLink<br/>ready()<br/>dropNextMessage()<br/>createUdpLink()"]:::c23
-        n_include_ithaca_ap_transport_websocket_codec_h["<b>websocket_codec.h</b><br/>webSocketKey()<br/>webSocketAccept()<br/>webSocketClosePayload()<br/>WebSocketEvent<br/>Kind<br/>WebSocketParser<br/>feed()<br/>next()<br/>… +7"]:::c23
-        n_include_ithaca_ap_transport_websocket_link_h["<b>websocket_link.h</b><br/>webSocketOpener()"]:::c23
-        n_src_ap_transport_http_client_cpp["<b>http_client.cpp</b><br/>decodeChunked()"]:::c23
-        n_src_ap_transport_link_runner_cpp["<b>link_runner.cpp</b><br/>randomUnit()<br/>systemNowMs()<br/>relayRoleName()<br/>RelayFailover::activeEndpoint()<br/>RelayFailover::onConnectSuccess()<br/>RelayFailover::onConnectFailure()<br/>RelayFailover::shouldProbePrimary()<br/>RelayFailover::nextPrimaryProbeMs()<br/>… +14"]:::c23
-        n_src_ap_transport_memory_link_cpp["<b>memory_link.cpp</b><br/>Pipe<br/>End<br/>MemoryLink<br/>send()<br/>poll()<br/>close()<br/>wake()<br/>setReceiving()<br/>… +1"]:::c23
-        n_src_ap_transport_noise_datagram_link_cpp["<b>noise_datagram_link.cpp</b><br/>isAllZero()<br/>writeBe16()<br/>readBe16()<br/>writeBe64()<br/>readBe64()<br/>makeNonce()<br/>makeAad()<br/>NoiseDatagramLinkImpl<br/>… +17"]:::c23
-        n_src_ap_transport_proxy_auth_cpp["<b>proxy_auth.cpp</b><br/>SspiAuth<br/>start()<br/>next()<br/>createSystemProxyAuth()"]:::c23
-        n_src_ap_transport_proxy_auth_h["<b>proxy_auth.h</b><br/>ProxyAuth<br/>next()<br/>createSystemProxyAuth()"]:::c23
-        n_src_ap_transport_proxy_tunnel_cpp["<b>proxy_tunnel.cpp</b><br/>left()<br/>encode()<br/>decode()<br/>lower()<br/>result()<br/>Head<br/>parseHead()<br/>offered()<br/>… +8"]:::c23
-        n_src_ap_transport_proxy_tunnel_h["<b>proxy_tunnel.h</b><br/>TunnelTarget"]:::c23
-        n_src_ap_transport_relay_address_cpp["<b>relay_address.cpp</b><br/>invalidAddress()<br/>makeError()<br/>hostCharacter()<br/>parsePort()<br/>connectFailureName()<br/>linkCloseCauseName()<br/>RelayAddress::parse()<br/>RelayAddress::hostHeader()<br/>… +3"]:::c23
-        n_src_ap_transport_secure_socket_cpp["<b>secure_socket.cpp</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>std::string()<br/>streamResult()<br/>waitFor()<br/>okStatus()<br/>secure()<br/>SecureSocket::writeAll()<br/>… +3"]:::c23
-        n_src_ap_transport_secure_socket_h["<b>secure_socket.h</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>SecureSocket<br/>OpenResult<br/>wait()<br/>writeAll()<br/>readSome()<br/>shutdown()<br/>… +3"]:::c23
-        n_src_ap_transport_udp_link_cpp["<b>udp_link.cpp</b><br/>UdpLinkImpl<br/>derive()<br/>send()<br/>poll()<br/>close()<br/>now()<br/>output()<br/>transmit()<br/>… +9"]:::c23
-        n_src_ap_transport_websocket_codec_cpp["<b>websocket_codec.cpp</b><br/>base64()<br/>sha1()<br/>message()<br/>lowered()<br/>out()<br/>trimmed()<br/>validCloseCode()<br/>printable()<br/>… +12"]:::c23
-        n_src_ap_transport_websocket_link_cpp["<b>websocket_link.cpp</b><br/>WebSocketLink<br/>send()<br/>poll()<br/>close()<br/>appendFrame()<br/>flush()<br/>readAvailable()<br/>drainParser()<br/>… +6"]:::c23
+        n_include_ithaca_ap_transport_http_client_h["<b>http_client.h</b><br/>HttpResponse"]:::c24
+        n_include_ithaca_ap_transport_link_h["<b>link.h</b><br/>ConnectFailure<br/>connectFailureName()<br/>LinkCloseCause<br/>linkCloseCauseName()<br/>LinkClosed<br/>LinkEvent<br/>Kind<br/>Link<br/>… +8"]:::c24
+        n_include_ithaca_ap_transport_link_runner_h["<b>link_runner.h</b><br/>systemNowMs()<br/>ReconnectPolicy<br/>relayRoleName()<br/>RelayEndpoint<br/>RelayFailoverPolicy<br/>RelayFailover<br/>activeEndpoint()<br/>onConnectSuccess()<br/>… +32"]:::c24
+        n_include_ithaca_ap_transport_memory_link_h["<b>memory_link.h</b><br/>createMemoryLinkPair()"]:::c24
+        n_include_ithaca_ap_transport_noise_datagram_link_h["<b>noise_datagram_link.h</b><br/>DatagramKeys<br/>wipe()<br/>deriveDatagramKeys()<br/>DatagramStats<br/>DecryptedDatagram<br/>DatagramCipherConfig<br/>DatagramCipher<br/>create()<br/>… +16"]:::c24
+        n_include_ithaca_ap_transport_relay_address_h["<b>relay_address.h</b><br/>RelayAddress<br/>parse()<br/>hostHeader()<br/>display()<br/>sameEndpoint()<br/>legPath()"]:::c24
+        n_include_ithaca_ap_transport_transport_options_h["<b>transport_options.h</b><br/>TransportOptions"]:::c24
+        n_include_ithaca_ap_transport_udp_link_h["<b>udp_link.h</b><br/>UdpLinkOptions<br/>UdpLink<br/>ready()<br/>dropNextMessage()<br/>createUdpLink()"]:::c24
+        n_include_ithaca_ap_transport_websocket_codec_h["<b>websocket_codec.h</b><br/>webSocketKey()<br/>webSocketAccept()<br/>webSocketClosePayload()<br/>WebSocketEvent<br/>Kind<br/>WebSocketParser<br/>feed()<br/>next()<br/>… +7"]:::c24
+        n_include_ithaca_ap_transport_websocket_link_h["<b>websocket_link.h</b><br/>webSocketOpener()"]:::c24
+        n_src_ap_transport_http_client_cpp["<b>http_client.cpp</b><br/>decodeChunked()"]:::c24
+        n_src_ap_transport_link_runner_cpp["<b>link_runner.cpp</b><br/>randomUnit()<br/>systemNowMs()<br/>relayRoleName()<br/>RelayFailover::activeEndpoint()<br/>RelayFailover::onConnectSuccess()<br/>RelayFailover::onConnectFailure()<br/>RelayFailover::shouldProbePrimary()<br/>RelayFailover::nextPrimaryProbeMs()<br/>… +14"]:::c24
+        n_src_ap_transport_memory_link_cpp["<b>memory_link.cpp</b><br/>Pipe<br/>End<br/>MemoryLink<br/>send()<br/>poll()<br/>close()<br/>wake()<br/>setReceiving()<br/>… +1"]:::c24
+        n_src_ap_transport_noise_datagram_link_cpp["<b>noise_datagram_link.cpp</b><br/>isAllZero()<br/>writeBe16()<br/>readBe16()<br/>writeBe64()<br/>readBe64()<br/>makeNonce()<br/>makeAad()<br/>NoiseDatagramLinkImpl<br/>… +17"]:::c24
+        n_src_ap_transport_proxy_auth_cpp["<b>proxy_auth.cpp</b><br/>SspiAuth<br/>start()<br/>next()<br/>createSystemProxyAuth()"]:::c24
+        n_src_ap_transport_proxy_auth_h["<b>proxy_auth.h</b><br/>ProxyAuth<br/>next()<br/>createSystemProxyAuth()"]:::c24
+        n_src_ap_transport_proxy_tunnel_cpp["<b>proxy_tunnel.cpp</b><br/>left()<br/>encode()<br/>decode()<br/>lower()<br/>result()<br/>Head<br/>parseHead()<br/>offered()<br/>… +8"]:::c24
+        n_src_ap_transport_proxy_tunnel_h["<b>proxy_tunnel.h</b><br/>TunnelTarget"]:::c24
+        n_src_ap_transport_relay_address_cpp["<b>relay_address.cpp</b><br/>invalidAddress()<br/>makeError()<br/>hostCharacter()<br/>parsePort()<br/>connectFailureName()<br/>linkCloseCauseName()<br/>RelayAddress::parse()<br/>RelayAddress::hostHeader()<br/>… +3"]:::c24
+        n_src_ap_transport_secure_socket_cpp["<b>secure_socket.cpp</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>std::string()<br/>streamResult()<br/>waitFor()<br/>okStatus()<br/>secure()<br/>SecureSocket::writeAll()<br/>… +3"]:::c24
+        n_src_ap_transport_secure_socket_h["<b>secure_socket.h</b><br/>millisecondsUntil()<br/>userAgentOf()<br/>SecureSocket<br/>OpenResult<br/>wait()<br/>writeAll()<br/>readSome()<br/>shutdown()<br/>… +3"]:::c24
+        n_src_ap_transport_udp_link_cpp["<b>udp_link.cpp</b><br/>UdpLinkImpl<br/>derive()<br/>send()<br/>poll()<br/>close()<br/>now()<br/>output()<br/>transmit()<br/>… +9"]:::c24
+        n_src_ap_transport_websocket_codec_cpp["<b>websocket_codec.cpp</b><br/>base64()<br/>sha1()<br/>message()<br/>lowered()<br/>out()<br/>trimmed()<br/>validCloseCode()<br/>printable()<br/>… +12"]:::c24
+        n_src_ap_transport_websocket_link_cpp["<b>websocket_link.cpp</b><br/>WebSocketLink<br/>send()<br/>poll()<br/>close()<br/>appendFrame()<br/>flush()<br/>readAvailable()<br/>drainParser()<br/>… +6"]:::c24
     end
     subgraph n_sg_ap_c["ap_c"]
         n_src_ap_c_api_ap_c_connection_cpp["ap_c_connection.cpp"]:::c3
@@ -60,32 +60,35 @@ flowchart LR
     subgraph n_sg_ap_profile["ap_profile"]
         n_include_ithaca_ap_profile_profile_h["profile.h"]:::c19
     end
+    subgraph n_sg_ap_testkit["ap_testkit"]
+        n_src_ap_testkit_session_pair_cpp["session_pair.cpp"]:::c23
+    end
     subgraph n_sg_ap_transport_tests["ap_transport-tests"]
-        n_tests_ap_transport_test_link_runner_cpp["test_link_runner.cpp"]:::c24
-        n_tests_ap_transport_test_noise_datagram_link_cpp["test_noise_datagram_link.cpp"]:::c24
-        n_tests_ap_transport_test_relay_address_cpp["test_relay_address.cpp"]:::c24
-        n_tests_ap_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c24
-        n_tests_ap_transport_test_websocket_codec_cpp["test_websocket_codec.cpp"]:::c24
+        n_tests_ap_transport_test_link_runner_cpp["test_link_runner.cpp"]:::c25
+        n_tests_ap_transport_test_noise_datagram_link_cpp["test_noise_datagram_link.cpp"]:::c25
+        n_tests_ap_transport_test_relay_address_cpp["test_relay_address.cpp"]:::c25
+        n_tests_ap_transport_test_udp_link_cpp["test_udp_link.cpp"]:::c25
+        n_tests_ap_transport_test_websocket_codec_cpp["test_websocket_codec.cpp"]:::c25
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
-        n_include_ithaca_core_version_h["version.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
+        n_include_ithaca_core_version_h["version.h"]:::c50
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_aead_h["aead.h"]:::c51
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c51
-        n_include_ithaca_crypto_random_h["random.h"]:::c51
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c51
-        n_include_ithaca_crypto_tls_h["tls.h"]:::c51
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
+        n_include_ithaca_crypto_aead_h["aead.h"]:::c52
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c52
+        n_include_ithaca_crypto_random_h["random.h"]:::c52
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c52
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c52
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c52
     end
     subgraph n_sg_examples["examples"]
-        n_examples_ap_probe_main_cpp["main.cpp"]:::c53
+        n_examples_ap_probe_main_cpp["main.cpp"]:::c54
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c73
-        n_include_ithaca_net_socket_h["socket.h"]:::c73
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c73
+        n_include_ithaca_net_punch_h["punch.h"]:::c74
+        n_include_ithaca_net_socket_h["socket.h"]:::c74
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c74
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_transport_relay_address_h
     n_include_ithaca_ap_connection_compat_h --> n_include_ithaca_ap_transport_link_h
@@ -136,6 +139,9 @@ flowchart LR
     n_src_ap_device_direct_h --> n_include_ithaca_ap_transport_udp_link_h
     n_src_ap_device_punch_cpp --> n_include_ithaca_ap_transport_relay_address_h
     n_src_ap_device_route_share_cpp --> n_include_ithaca_ap_transport_relay_address_h
+    n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_transport_link_h
+    n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_transport_link_runner_h
+    n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_transport_memory_link_h
     n_src_ap_transport_http_client_cpp --> n_include_ithaca_ap_transport_http_client_h
     n_src_ap_transport_http_client_cpp --> n_src_ap_transport_secure_socket_h
     n_src_ap_transport_link_runner_cpp --> n_include_ithaca_ap_transport_link_runner_h
@@ -299,6 +305,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

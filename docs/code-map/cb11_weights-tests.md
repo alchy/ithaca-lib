@@ -6,10 +6,10 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_cb11_weights_tests["cb11_weights-tests"]
-        n_tests_cb11_weights_test_weights_cpp["<b>test_weights.cpp</b><br/>writeU32LE()<br/>writeU64LE()<br/>makeSyntheticCb11Bin()<br/>dataBlob()<br/>raw()<br/>bytes()"]:::c47
+        n_tests_cb11_weights_test_weights_cpp["<b>test_weights.cpp</b><br/>writeU32LE()<br/>writeU64LE()<br/>makeSyntheticCb11Bin()<br/>dataBlob()<br/>raw()<br/>bytes()"]:::c48
     end
     subgraph n_sg_cb11_weights["cb11_weights"]
-        n_include_ithaca_cb11_weights_h["weights.h"]:::c46
+        n_include_ithaca_cb11_weights_h["weights.h"]:::c47
     end
     n_tests_cb11_weights_test_weights_cpp --> n_include_ithaca_cb11_weights_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -114,6 +114,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

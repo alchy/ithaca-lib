@@ -245,6 +245,25 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(got_by_mac, answer)
         self.assertEqual(session.state().bytes_sent, len(payload))
         self.assertEqual(session.state().bytes_received, len(answer))
+
+        # --- probuzeni relace (wake): zapamatuje se pred receive a prerusi cekani jineho vlakna ---
+        _, idle = accepted.receive(0)
+        self.assertFalse(idle.woken)
+        accepted.wake()
+        accepted.wake()
+        data, info = accepted.receive(-1)   # bez meze: nesmi uviznout
+        self.assertTrue(info.woken)
+        self.assertEqual(data, b"")
+        self.assertFalse(info.closed)
+        self.assertFalse(accepted.receive(0)[1].woken)
+        woke = {}
+        waiter = threading.Thread(target=lambda: woke.update(info=accepted.receive(-1)[1]))
+        waiter.start()
+        time.sleep(0.1)
+        accepted.wake()
+        waiter.join(LIMIT)
+        self.assertFalse(waiter.is_alive())
+        self.assertTrue(woke["info"].woken)
         session.close()
         deadline = time.monotonic() + LIMIT
         info = None

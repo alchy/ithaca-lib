@@ -248,6 +248,38 @@ Pro `asyncio` aplikace mají `Device` i `Session` neblokující varianty `await 
 `await dev.connect_to_async(...)`, `await session.wait_open_async()`, `await session.send_async(...)`
 a `await session.receive_async()`.
 
+### 5.1a Probuzení relace z jiného vlákna (`wake`)
+
+Vlákno relace čeká v `receive(-1)` a jiná vlákna mu přes frontu dávají data k odeslání.
+`session.wake()` čekající `receive` hned vrátí s `info.woken == True` (data, která přišla zároveň,
+vrátí také – nic se neztratí). Když zrovna nikdo nečeká, probuzení se zapamatuje pro příští
+`receive` (i `receive(0)`); více `wake()` = jedno probuzení. Po `close()` nic nedělá; chyby
+nevrací (jen `InvalidArgumentError` po `free()`). `wake()` smí volat libovolné vlákno, i souběžně
+s `receive`.
+
+```python
+import queue, threading
+
+outgoing = queue.Queue()
+
+def session_loop(session):
+    while True:
+        data, info = session.receive(-1)     # data, konec, nebo wake()
+        handle(data)
+        if info.closed:
+            break
+        while not outgoing.empty():          # po probuzeni poslat, co ostatni zaradili
+            session.send(outgoing.get_nowait())
+
+def type_key(session, payload: bytes):       # libovolne jine vlakno
+    outgoing.put(payload)
+    session.wake()
+```
+
+Totéž v C++: `device::Session::wake()` a `Received::woken` ([ap_device](ap_device.md#probuzení-relace-wake)).
+Nízkoúrovňová `ap.core.SessionConnection` má stejné `wake()`; probuzení přijde jako poslední
+událost `{"event": "woken"}` z `wait()`.
+
 ### 5.2 Relace mezi různými účty (kontakty, pozvánky a skupiny)
 
 Ve výchozím stavu zařízení cizí účty striktně odmítá. Pro meziúčtovou komunikaci (např. aplikace
@@ -420,11 +452,11 @@ def on_ws_frame(frame_bytes: bytes, now_ms: int) -> bytes:
 | Třída / funkce | Hlavní metody a vlastnosti |
 |---|---|
 | `ap.Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None, contact_applications=None, default_realm=None, primary_service_key_pin=None, secondary_relay=None, require_service_key_pin=False, invisible=False, allow_phone_user_key=False, hardware_keys=None, callbacks=None)` | Context manager (`with`), `gateway_state`, `invisible`, `status()`, `set_setting(k, v)`, `set_primary_pin(key)`, `set_secondary_relay(relay, key)`, `set_invisible(bool)`, `set_contact_peers(peers)`, `delete_hardware_keys()`, `connect()`, `wait_connected(ms)`, `disconnect()`, `reconnect_now()`, `wait_events(ms)` (+ `_async`), `register_account(email)`, `complete_registration(totp)`, `cancel_registration()`, `request_device_add(email)`, `confirm_device_add(totp)`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add(id)`, `reject_device_add(id)`, `devices()`, `rename(id, name)`, `revoke(id)`, `reset_account()`, `forget_service_key()`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync(group_id, members, remove=False)`, `connect_to` (+ `_async`), `accept_incoming`, `reject_incoming`, `pending_incoming()`, `sessions()`, `free()` |
-| `ap.Session` | Context manager (`with`), `wait_open(ms)` (+ `_async`), `send(bytes)` (+ `_async`), `receive(ms)` → `(bytes, Record)` (+ `_async`), `state()`, `close()`, `free()` |
+| `ap.Session` | Context manager (`with`), `wait_open(ms)` (+ `_async`), `send(bytes)` (+ `_async`), `receive(ms)` → `(bytes, Record)` s `closed`, `clean`, `reason`, `failure`, `woken` (+ `_async`), `wake()`, `state()`, `close()`, `free()` |
 | `ap.HardwareKeys` | `HardwareKeys(signing_public_key, agreement_public_key, sign, agree, key_store_name="python_hw", delete_keys=None)` |
 | `ap.p256_der_to_raw64(der)` | Přísný převod ECDSA P-256 podpisu z ASN.1 DER na 64 B Low-S `r \|\| s` |
 | `ap.last_error_info()` | Strukturovaná diagnostika poslední chyby vlákna: `Record(code, error_name, category, detail)` |
-| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `describe_device_list`, `encode_event`, `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `Connection`, `SessionConnection` |
+| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `describe_device_list`, `encode_event`, `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `Connection`, `SessionConnection` (`wait`, `wake`, `send`, `state`, `take_log`, `close`) |
 
 ---
 
@@ -460,7 +492,7 @@ Při chybě vyhodí C API výjimku **`ap.ApError`** (nebo specifickou podtřídu
    `InvalidArgumentError`.
 3. **Jedno čtecí vlákno na jednu `Session`.** Metody `session.send()` a `session.state()` můžete
    volat z libovolného vlákna současně s příjmem, ale `session.wait_open()` a `session.receive()`
-   nad jednou relací smí v daný okamžik volat jen jedno vlákno.
+   nad jednou relací smí v daný okamžik volat jen jedno vlákno. `session.wake()` smí volat kdokoli.
 4. **Role `"client"` nepřijímá příchozí relace automaticky.** Má-li zařízení roli `"client"`,
    nezapomeňte předat `client_role_applications=["vaseapp"]`, jinak příchozí relace tiše odmítne.
 5. **Při `pin_mismatch_mitm` knihovna sama nereconnectuje.** Jde o záměrnou ochranu proti aktivnímu
@@ -480,5 +512,5 @@ Testovací sada v `python/tests/ap_api/` se spouští přes CTest (`ctest --test
 | `test_api.py` | 1:1 shoda deklarací v `ap_c.h`, exportovaných symbolů sdílené knihovny a funkcí volaných balíčkem `ithaca.ap`; katalog událostí logu; `use_library`; otisky, `p256_der_to_raw64`, `last_error_info`, `HardwareKeys`. |
 | `test_flows.py` | Všech 11 referenčních toků `control-flows.json` (`ControlClient` × `ControlServer` v paměti) bajt po bajtu. |
 | `test_session.py` | Koncově šifrované relace `DeviceSession`, výměna seznamů, přenos 1 MiB oběma směry, detekce podvržených rámců a odvolaných zařízení. |
-| `test_network.py` | Reálné TLS + WebSocket na `127.0.0.1`, ověřování X.509 certifikátů, `Connection`, `SessionConnection` a `asyncio`. |
-| `test_device.py` | Fasáda `ap.Device` nad reálným TLS serverem a `DeviceRelay`: `with` bloky, registrace, párování, `HardwareKeys`, `gateway_state`, `invisible`, `secondary_relay`, kontakty, `group_edges_sync` a okamžité odpojení relací při `revoke`. |
+| `test_network.py` | Reálné TLS + WebSocket na `127.0.0.1`, ověřování X.509 certifikátů, `Connection`, `SessionConnection` (včetně `wake`) a `asyncio`. |
+| `test_device.py` | Fasáda `ap.Device` nad reálným TLS serverem a `DeviceRelay`: `with` bloky, registrace, párování, `HardwareKeys`, `gateway_state`, `invisible`, `secondary_relay`, kontakty, `group_edges_sync`, okamžité odpojení relací při `revoke` a `Session.wake` (zapamatování, přerušení `receive(-1)` z jiného vlákna – stejné případy jako C++ `test_ap_device_session`). |

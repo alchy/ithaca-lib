@@ -160,6 +160,18 @@ session.value()->close();
 - Kódy zavření od relay: `4001` (token odmítnut) a `4002` (druhá noha nepřišla) dojdou jako
   `LinkDisconnected.code` a jako `transport_reason` události `SessionFailed`.
 - `state()` nese stav relace, roli, `session_id`, uzel nohy, obě `device_id` a počty bajtů.
+- **Probuzení:** `wake()` (`noexcept`, libovolné vlákno) přeruší čekající `wait()` – vrátí se
+  s `Batch::woken = true` (a s daty, která už přišla). Když nikdo nečeká, probuzení se zapamatuje
+  pro příští `wait()` (i `wait(0)`); více volání = jedno probuzení. Kdo `wake()` nevolá, nic
+  nepozná. Na tom stojí [`device::Session::wake`](ap_device.md#probuzení-relace-wake); v C API
+  `ap_session_connection_wake` (událost `{"event":"woken"}`), v Pythonu
+  `ap.core.SessionConnection.wake()`.
+
+```cpp
+// vlakno relace                                   // jine vlakno
+auto batch = session->wait(-1);                    // queue.push(bytes); session->wake();
+if (batch.woken) flushOutgoing(*session);
+```
 
 ## Log
 

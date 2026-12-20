@@ -6,16 +6,22 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_core_tests["core-tests"]
-        n_tests_core_example_core_cpp["<b>example_core.cpp</b><br/>parsePort()<br/>checkLibraryVersion()<br/>ithaca::okStatus()<br/>describePort()"]:::c50
-        n_tests_core_test_result_cpp["<b>test_result.cpp</b><br/>divide()<br/>checkPositive()<br/>ithaca::okStatus()<br/>r()"]:::c50
-        n_tests_core_test_version_cpp["<b>test_version.cpp</b>"]:::c50
+        n_tests_core_c_buffer_check_c["<b>c_buffer_check.c</b><br/>ithaca_c_buffer_check()"]:::c51
+        n_tests_core_example_core_cpp["<b>example_core.cpp</b><br/>parsePort()<br/>checkLibraryVersion()<br/>ithaca::okStatus()<br/>describePort()"]:::c51
+        n_tests_core_test_c_buffer_cpp["<b>test_c_buffer.cpp</b>"]:::c51
+        n_tests_core_test_result_cpp["<b>test_result.cpp</b><br/>divide()<br/>checkPositive()<br/>ithaca::okStatus()<br/>r()"]:::c51
+        n_tests_core_test_version_cpp["<b>test_version.cpp</b>"]:::c51
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
-        n_include_ithaca_core_version_h["version.h"]:::c49
+        n_include_ithaca_core_c_buffer_h["c_buffer.h"]:::c50
+        n_include_ithaca_core_result_h["result.h"]:::c50
+        n_include_ithaca_core_version_h["version.h"]:::c50
     end
+    n_tests_core_c_buffer_check_c --> n_include_ithaca_core_c_buffer_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_result_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_version_h
+    n_tests_core_test_c_buffer_cpp --> n_include_ithaca_core_c_buffer_h
+    n_tests_core_test_c_buffer_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_result_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_version_cpp --> n_include_ithaca_core_version_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -120,11 +126,14 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `tests/core/c_buffer_check.c` | Overeni, ze hlavicka core/c_buffer.h jde prelozit cistym C (bez ap_c.h) a ze kody AP_* maji ocekavane hodnoty. | core | – | `ithaca_c_buffer_check()` |
 | `tests/core/example_core.cpp` | Prekladany priklad ze stranky docs/api/core.md (kod mezi znackami je v dokumentaci). | core | – | `parsePort()`, `checkLibraryVersion()`, `ithaca::okStatus()`, `describePort()` |
+| `tests/core/test_c_buffer.cpp` | Test hlavicky core/c_buffer.h: preklad cistym C, shoda AP_* s ErrorCode, plneni a uvolneni bufferu s nulovanim. | core | – | – |
 | `tests/core/test_result.cpp` | Test Result<T>, Status a pomocnych funkci pro chyby. | core | – | `divide()`, `checkPositive()`, `ithaca::okStatus()`, `r()` |
 | `tests/core/test_version.cpp` | Test verze knihovny: retezec odpovida makrum i cislum z funkci. | core | – | – |

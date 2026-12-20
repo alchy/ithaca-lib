@@ -735,12 +735,22 @@ void DeviceCore::peerDeviceList(const std::vector<uint8_t>& signed_device_list) 
 Session::Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
                  std::shared_ptr<SessionPath> path)
     : core_(std::move(core)), connection_(std::move(connection)), info_(std::move(info)), path_(std::move(path)) {
+    if (core_ == nullptr) return;   // adopt(): relace bez Device
     const std::lock_guard<std::mutex> lock(core_->mutex);
     core_->sessions.push_back(this);
 }
 
+Result<std::unique_ptr<Session>> Session::adopt(std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
+                                                std::shared_ptr<const void> keep_alive) {
+    if (connection == nullptr) return makeError(ErrorCode::InvalidArgument, "session connection is null");
+    std::unique_ptr<Session> session(new Session(nullptr, std::move(connection), std::move(info), nullptr));
+    session->keep_alive_ = std::move(keep_alive);
+    return session;
+}
+
 Session::~Session() {
     connection_->close();
+    if (core_ == nullptr) return;
     const std::lock_guard<std::mutex> lock(core_->mutex);
     const connection::SessionConnection::State state = connection_->state();
     auto& finished = core_->finished_traffic[info_.peer_device_id];
@@ -771,7 +781,9 @@ void Session::absorb(connection::SessionConnection::Batch& batch) {
                            reason_ = closed.reason;
                            clean_ = closed.clean;
                        },
-                       [&](const control::SessionDeviceListChanged& list) { core_->peerDeviceList(list.signed_device_list); },
+                       [&](const control::SessionDeviceListChanged& list) {
+                           if (core_ != nullptr) core_->peerDeviceList(list.signed_device_list);
+                       },
                    },
                    *session);
     }
@@ -784,6 +796,7 @@ Status Session::waitOpen(int timeout_ms) {
         const int left = remainingMs(deadline);
         connection::SessionConnection::Batch batch = connection_->wait(left);
         absorb(batch);
+        if (batch.woken) wake_pending_ = true;   // waitOpen se wake() neprerusuje; dostane ho pristi receive()
         if (left == 0) break;
     }
     if (opened_) return okStatus();
@@ -796,13 +809,17 @@ Status Session::send(control::ByteView data) { return connection_->send(data); }
 
 Session::Received Session::receive(int timeout_ms) {
     const Clock::time_point deadline = deadlineAfter(timeout_ms);
-    while (buffered_.empty() && !ended_) {
+    bool woken = wake_pending_;
+    wake_pending_ = false;
+    while (buffered_.empty() && !ended_ && !woken) {
         const int left = remainingMs(deadline);
         connection::SessionConnection::Batch batch = connection_->wait(left);
         absorb(batch);
+        woken = batch.woken;
         if (left == 0) break;
     }
     Received out;
+    out.woken = woken;
     out.data = std::move(buffered_);
     buffered_.clear();
     out.closed = ended_;
@@ -825,6 +842,8 @@ std::string Session::pathReason() const { return path_ ? path_->reason() : std::
 std::string Session::pathDetail() const { return path_ ? path_->detail() : std::string(); }
 
 void Session::close() { connection_->close(); }
+
+void Session::wake() noexcept { connection_->wake(); }
 
 // ---- Device ------------------------------------------------------------------------------------------
 

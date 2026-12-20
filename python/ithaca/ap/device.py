@@ -35,7 +35,7 @@ class Session(_Handle):
     """Relace s jinym zarizenim (sifrovany proud bajtu od konce ke konci).
 
     Vznika z Device.connect_to() / Device.accept_incoming(). Podporuje `with dev.connect_to(...) as session:`.
-    wait_open() a receive() smi v jednu chvili volat jen jedno vlakno; send() a state() libovolne."""
+    wait_open() a receive() smi v jednu chvili volat jen jedno vlakno; send(), state() a wake() libovolne."""
 
     _free = staticmethod(lib.ap_device_session_free)
 
@@ -55,8 +55,9 @@ class Session(_Handle):
         check(lib.ap_device_session_send(self.pointer, *data(payload)))
 
     def receive(self, timeout_ms: int = 0) -> tuple:
-        """(data, info): ceka nejdele timeout_ms (0 = neceka, < 0 = bez meze) na data nebo konec.
-        info: closed (relace skoncila a vse je precteno), clean, reason, failure."""
+        """(data, info): ceka nejdele timeout_ms (0 = neceka, < 0 = bez meze) na data, konec nebo wake().
+        info: closed (relace skoncila a vse je precteno), clean, reason, failure, woken (receive
+        skoncil kvuli wake(); data smi byt i tak neprazdna)."""
         info = ffi.new("ap_buffer*")
         received = ffi.new("ap_buffer*")
         check(lib.ap_device_session_receive(self.pointer, timeout_ms, info, received))
@@ -70,6 +71,12 @@ class Session(_Handle):
     def close(self) -> None:
         """Radne zavreni."""
         check(lib.ap_device_session_close(self.pointer))
+
+    def wake(self) -> None:
+        """Probudi receive() jineho vlakna: vrati se hned s info.woken = True. Kdyz nikdo neceka,
+        probuzeni se zapamatuje pro pristi receive(). Smi volat libovolne vlakno (i soucasne s
+        receive()); po close() nic nedela."""
+        check(lib.ap_device_session_wake(self.pointer))
 
     async def wait_open_async(self, timeout_ms: int = 30000) -> None:
         await asyncio.to_thread(self.wait_open, timeout_ms)

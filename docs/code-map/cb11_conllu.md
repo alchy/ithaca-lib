@@ -6,14 +6,14 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_cb11_conllu["cb11_conllu"]
-        n_include_ithaca_cb11_conllu_h["<b>conllu.h</b><br/>ConlluTokenView<br/>ConlluSentenceView<br/>parseConllu()"]:::c38
-        n_src_cb11_conllu_conllu_cpp["<b>conllu.cpp</b><br/>parsePositiveInt()<br/>containsSpaceAfterNo()<br/>parseConllu()"]:::c38
+        n_include_ithaca_cb11_conllu_h["<b>conllu.h</b><br/>ConlluTokenView<br/>ConlluSentenceView<br/>parseConllu()"]:::c39
+        n_src_cb11_conllu_conllu_cpp["<b>conllu.cpp</b><br/>parsePositiveInt()<br/>containsSpaceAfterNo()<br/>parseConllu()"]:::c39
     end
     subgraph n_sg_cb11_conllu_tests["cb11_conllu-tests"]
-        n_tests_cb11_conllu_test_conllu_cpp["test_conllu.cpp"]:::c39
+        n_tests_cb11_conllu_test_conllu_cpp["test_conllu.cpp"]:::c40
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     n_include_ithaca_cb11_conllu_h --> n_include_ithaca_core_result_h
     n_src_cb11_conllu_conllu_cpp --> n_include_ithaca_cb11_conllu_h
@@ -120,6 +120,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

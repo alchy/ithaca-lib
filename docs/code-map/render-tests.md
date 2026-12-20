@@ -6,18 +6,18 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_render_tests["render-tests"]
-        n_tests_render_example_render_cpp["<b>example_render.cpp</b><br/>drawPreview()"]:::c82
-        n_tests_render_test_gl_renderer_cpp["<b>test_gl_renderer.cpp</b><br/>GlWindow<br/>renderer()<br/>solid()<br/>px()<br/>isColor()<br/>near()<br/>main()<br/>context()"]:::c82
+        n_tests_render_example_render_cpp["<b>example_render.cpp</b><br/>drawPreview()"]:::c83
+        n_tests_render_test_gl_renderer_cpp["<b>test_gl_renderer.cpp</b><br/>GlWindow<br/>renderer()<br/>solid()<br/>px()<br/>isColor()<br/>near()<br/>main()<br/>context()"]:::c83
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c65
+        n_include_ithaca_io_image_h["image.h"]:::c66
     end
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["opengl.h"]:::c81
+        n_include_ithaca_render_opengl_h["opengl.h"]:::c82
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c83
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c83
+        n_include_ithaca_render_memory_renderer_h["memory_renderer.h"]:::c84
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c84
     end
     n_tests_render_example_render_cpp --> n_include_ithaca_io_image_h
     n_tests_render_example_render_cpp --> n_include_ithaca_render_memory_renderer_h
@@ -127,6 +127,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

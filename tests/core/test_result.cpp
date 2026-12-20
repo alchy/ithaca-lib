@@ -86,3 +86,32 @@ TEST_CASE("errorCodeName a errorText") {
     CHECK(ithaca::errorText(ithaca::makeError(ErrorCode::Io, "cannot open file")) == "Io: cannot open file");
     CHECK(ithaca::errorText(ithaca::makeError(ErrorCode::Timeout, "")) == "Timeout");
 }
+
+TEST_CASE("Error::subcode: vychozi 0, makeError s upresnenim, withSubcode, errorText beze zmeny") {
+    const Error plain = ithaca::makeError(ErrorCode::Io, "disk");
+    CHECK(plain.subcode == 0u);
+    CHECK(Error{}.subcode == 0u);
+    CHECK(ithaca::okStatus().subcode == 0u);
+
+    // Agregatni inicializace dosavadnim tvarem dal funguje (subcode je posledni clen).
+    const Error aggregate{ErrorCode::Busy, "busy"};
+    CHECK(aggregate.subcode == 0u);
+
+    const Error detailed = ithaca::makeError(ErrorCode::Busy, 0x04020005u, "locked out");
+    CHECK(detailed.code == ErrorCode::Busy);
+    CHECK(detailed.message == "locked out");
+    CHECK(detailed.subcode == 0x04020005u);
+    CHECK(ithaca::errorText(detailed) == "Busy: locked out");   // upresneni do textu nejde
+
+    const Error copied = ithaca::withSubcode(plain, 7u);
+    CHECK(copied.code == ErrorCode::Io);
+    CHECK(copied.message == "disk");
+    CHECK(copied.subcode == 7u);
+
+    // Result nese subcode beze zmeny; Error s kodem Ok se dal meni na Internal.
+    const Result<int> failed = detailed;
+    REQUIRE(!failed.ok());
+    CHECK(failed.error().subcode == 0x04020005u);
+    const Result<int> from_ok = ithaca::withSubcode(Error{}, 3u);
+    CHECK(from_ok.error().code == ErrorCode::Internal);
+}

@@ -6,17 +6,17 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_cb11_graph["cb11_graph"]
-        n_include_ithaca_cb11_graph_h["<b>graph.h</b><br/>SentGraph<br/>children()<br/>ancestors()<br/>subtree()<br/>computeRel()<br/>SpanRoles<br/>renderSpan()"]:::c40
-        n_src_cb11_graph_graph_cpp["<b>graph.cpp</b><br/>containsId()<br/>std::find()<br/>counts()<br/>SentGraph::children()<br/>SentGraph::ancestors()<br/>seen()<br/>SentGraph::subtree()<br/>SentGraph::computeRel()<br/>… +5"]:::c40
+        n_include_ithaca_cb11_graph_h["<b>graph.h</b><br/>SentGraph<br/>children()<br/>ancestors()<br/>subtree()<br/>computeRel()<br/>SpanRoles<br/>renderSpan()"]:::c41
+        n_src_cb11_graph_graph_cpp["<b>graph.cpp</b><br/>containsId()<br/>std::find()<br/>counts()<br/>SentGraph::children()<br/>SentGraph::ancestors()<br/>seen()<br/>SentGraph::subtree()<br/>SentGraph::computeRel()<br/>… +5"]:::c41
     end
     subgraph n_sg_cb11_c["cb11_c"]
-        n_src_cb11_c_api_cb11_c_cpp["cb11_c.cpp"]:::c36
+        n_src_cb11_c_api_cb11_c_cpp["cb11_c.cpp"]:::c37
     end
     subgraph n_sg_cb11_graph_tests["cb11_graph-tests"]
-        n_tests_cb11_graph_test_graph_cpp["test_graph.cpp"]:::c41
+        n_tests_cb11_graph_test_graph_cpp["test_graph.cpp"]:::c42
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     n_include_ithaca_cb11_graph_h --> n_include_ithaca_core_result_h
     n_src_cb11_c_api_cb11_c_cpp --> n_include_ithaca_cb11_graph_h
@@ -124,6 +124,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

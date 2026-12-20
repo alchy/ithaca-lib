@@ -111,7 +111,7 @@ SessionConnection::Batch SessionConnection::wait(int timeout_ms) {
     bool  resume = false;
     {
         std::unique_lock<std::mutex> lock(mutex_);
-        const auto ready = [&] { return !events_.empty() || !data_.empty() || state_.stopped; };
+        const auto ready = [&] { return !events_.empty() || !data_.empty() || state_.stopped || wake_requested_; };
         if (timeout_ms < 0) {
             changed_.wait(lock, ready);
         } else if (timeout_ms > 0) {
@@ -120,11 +120,21 @@ SessionConnection::Batch SessionConnection::wait(int timeout_ms) {
         batch.events.swap(events_);
         batch.data.swap(data_);
         batch.stopped = state_.stopped;
+        batch.woken = wake_requested_;
+        wake_requested_ = false;
         resume = input_paused_;
         input_paused_ = false;
     }
     if (resume) runner_->wake();   // prijem byl pozastaveny zpetnym tlakem
     return batch;
+}
+
+void SessionConnection::wake() noexcept {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        wake_requested_ = true;
+    }
+    changed_.notify_all();
 }
 
 SessionConnection::State SessionConnection::state() const {

@@ -6,15 +6,15 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_wrappers["wrappers"]
-        n_ithaca_lib_run_ps1["<b>ithaca-lib-run.ps1</b>"]:::c101
-        n_ithaca_lib_run_sh["<b>ithaca-lib-run.sh</b><br/>install_hint()<br/>fail()<br/>stamp()<br/>check_tools()<br/>configure_if_needed()<br/>cmd_build()<br/>cmd_test()<br/>cmd_clean()"]:::c101
-        n_orchestrator_run_sh["<b>orchestrator-run.sh</b><br/>fail()<br/>stamp()<br/>running_pid()<br/>port_owner()<br/>running_port()<br/>prepare_env()<br/>choose_port()<br/>cmd_start()<br/>… +5"]:::c101
+        n_ithaca_lib_run_ps1["<b>ithaca-lib-run.ps1</b>"]:::c102
+        n_ithaca_lib_run_sh["<b>ithaca-lib-run.sh</b><br/>install_hint()<br/>fail()<br/>stamp()<br/>check_tools()<br/>configure_if_needed()<br/>cmd_build()<br/>cmd_test()<br/>cmd_clean()"]:::c102
+        n_orchestrator_run_sh["<b>orchestrator-run.sh</b><br/>fail()<br/>stamp()<br/>running_pid()<br/>port_owner()<br/>running_port()<br/>prepare_env()<br/>choose_port()<br/>cmd_start()<br/>… +5"]:::c102
     end
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_server_py["server.py"]:::c75
+        n_orchestrator_server_py["server.py"]:::c76
     end
     subgraph n_sg_tools["tools"]
-        n_tools_codemap_py["codemap.py"]:::c89
+        n_tools_codemap_py["codemap.py"]:::c90
     end
     n_orchestrator_run_sh --> n_orchestrator_server_py
     n_orchestrator_run_sh --> n_tools_codemap_py
@@ -120,6 +120,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

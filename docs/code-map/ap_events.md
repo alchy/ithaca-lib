@@ -40,10 +40,10 @@ flowchart LR
         n_src_ap_secure_relay_channel_cpp["relay_channel.cpp"]:::c21
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c67
+        n_include_ithaca_log_log_h["log.h"]:::c68
     end
     n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_ap_events_event_h
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_ap_events_event_h
@@ -166,6 +166,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

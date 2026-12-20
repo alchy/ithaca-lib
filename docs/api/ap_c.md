@@ -25,7 +25,9 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
-**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0** (`AP_API_VERSION` = `10000`).
+**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes **1.1.0** (`AP_API_VERSION` = `10100`:
+přibyly `ap_device_session_wake`, `ap_session_connection_wake`, klíč `"woken"` a typ `ap_buffer`
+sdílený s `ithaca/core/c_buffer.h`).
 Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
 aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
 se stejným hlavním číslem a aspoň svou verzí (Python `ithaca.ap` to kontroluje).
@@ -37,6 +39,42 @@ knihovny (objekty `ithaca_ap_c`; nic z SSH). Ta exportuje všechna `ap_*` i funk
 vazbu `linkOf`: zavislý objekt se v ní zaregistruje a `ap_device_free` ho zavře dřív, než zařízení
 zanikne.
 
+Rozšíření, které otevírá `Device` samo a přijímá klíče zařízení z HW úložiště, použije
+`c_extension::makeCallbackDeviceKeys` – stejný adaptér, jaký má `ap_device_open_with_keys`:
+
+```cpp
+// int32_t app_open(const char* profile, const ap_device_keys_callbacks* keys, app_handle** out)
+return ithaca::ap::c_extension::guardedCall([&]() -> ithaca::Status {
+    ithaca::ap::device::Device::Options options;
+    options.directory = profile;
+    std::function<void()> arm;   // ozbroji destroy(user_data) az po uspesnem otevreni
+    if (keys != nullptr) {
+        std::string store_name;
+        auto adapter = ithaca::ap::c_extension::makeCallbackDeviceKeys(keys, store_name, arm);
+        if (!adapter.ok()) return adapter.error();   // InvalidArgument / Device; destroy se nevola
+        options.device_keys = adapter.take();
+        options.external_key_store_name = store_name;
+    }
+    auto device = ithaca::ap::device::Device::open(std::move(options));
+    if (!device.ok()) return device.error();          // destroy se nevola, user_data uklidi volajici
+    if (arm) arm();                                   // od ted vola destroy knihovna (pri zaniku klicu)
+    ...
+});
+```
+
+| Parametr | Význam |
+|---|---|
+| `callbacks` | tabulka `ap_device_keys_callbacks` (povinné `signing_public_key`, `agreement_public_key`, `sign`, `agree`); kopíruje se |
+| `out_key_store_name` | jméno z `key_store_name`, jinak `"external"` |
+| `out_arm` | funkce, která adaptér „ozbrojí“: `destroy(user_data)` se zavolá při zániku adaptéru jen po `out_arm()`, právě jednou |
+
+Chyby: `InvalidArgument` (NULL, chybí povinné volání, neplatný veřejný klíč P-256), `Device`
+(zpětné volání vrátilo chybu). Vlákna: libovolné. Python tuto funkci nepotřebuje – má stejný
+adaptér přes `ap_device_keys_from_callbacks` / `ap.HardwareKeys` ([ap_python](ap_python.md)).
+
+**Typ `ap_buffer` a kódy `AP_*` bez `ap_c.h`:** knihovna s vlastním C ABI (např. enkláva) vloží jen
+`ithaca/core/c_buffer.h` ([core](core.md)). Typ je tentýž; obě hlavičky smí být v jednom překladu
+v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
 ## Pravidla rozhraní
 
 - **Každá funkce vrací kód chyby** (`AP_OK` = 0; hodnoty shodné s `ithaca::ErrorCode`). Text
@@ -64,9 +102,9 @@ zanikne.
 - **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10000`);
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
-  verze 1.2.0 jen přidává funkce nad sítí.
+  verze 1.2.0 jen přidává funkce nad sítí. Od 1.1.0 (`10100`) číslo opět sleduje přidávání.
 
-## Funkce (172)
+## Funkce (171)
 
 | Skupina | Funkce |
 |---|---|
@@ -84,10 +122,10 @@ zanikne.
 | odvolání a přejmenování (1.3.0) | `ap_client_revoke_device`, `ap_client_rename_device`, `ap_connection_revoke_device`, `ap_connection_rename_device` |
 | nad sítí – compat | `ap_relay_compat` |
 | nad sítí – řídicí spojení | `ap_connection_open`, `ap_connection_free`, `ap_connection_close`, `ap_connection_wait_events`, `ap_connection_take_log`, `ap_connection_state`, `ap_connection_reconnect_now`, `ap_connection_start_registration`, `ap_connection_confirm_registration`, `ap_connection_cancel_registration`, `ap_connection_start_device_add`, `ap_connection_confirm_device_add`, `ap_connection_confirm_pairing_code`, `ap_connection_discard_device_add`, `ap_connection_approve_device_add`, `ap_connection_reject_device_add`, `ap_connection_connect`, `ap_connection_send_hello`, `ap_connection_accept_peer_device_list`, `ap_connection_open_session` |
-| nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait`, `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close` |
+| nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait` (po probuzení je poslední událost `{"event":"woken"}`), `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close`, `ap_session_connection_wake` (1.1.0) |
 
 | **fasáda – zařízení (1.3.0+)** | `ap_device_open`, `ap_device_open_with_keys` (s HW `ap_device_keys_callbacks`), `ap_device_set_primary_pin`, `ap_device_set_secondary_relay`, `ap_device_set_invisible`, `ap_device_set_contact_peers`, `ap_device_delete_hardware_keys`, `ap_device_free`, `ap_device_status`, `ap_device_set_setting`, `ap_device_connect`, `ap_device_wait_connected`, `ap_device_disconnect`, `ap_device_reconnect_now`, `ap_device_wait_events`, `ap_device_register_account`, `ap_device_complete_registration`, `ap_device_cancel_registration`, `ap_device_request_device_add`, `ap_device_confirm_device_add`, `ap_device_confirm_pairing_code`, `ap_device_discard_device_add`, `ap_device_pending_requests`, `ap_device_approve_device_add`, `ap_device_reject_device_add`, `ap_device_devices`, `ap_device_rename`, `ap_device_revoke`, `ap_device_reset_account`, `ap_device_forget_service_key`, `ap_device_invite_create`, `ap_device_invite_cancel`, `ap_device_invite_fetch`, `ap_device_invite_accept`, `ap_device_invite_done`, `ap_device_invite_reject`, `ap_device_invite_status`, `ap_device_contact_remove`, `ap_device_group_edges_sync`, `ap_device_connect_to`, `ap_device_accept_incoming`, `ap_device_reject_incoming`, `ap_device_pending_incoming`, `ap_device_sessions` |
-| **fasáda – relace (1.3.0)** | `ap_device_session_free`, `ap_device_session_wait_open`, `ap_device_session_send`, `ap_device_session_receive`, `ap_device_session_state`, `ap_device_session_close` |
+| **fasáda – relace (1.3.0)** | `ap_device_session_free`, `ap_device_session_wait_open`, `ap_device_session_send`, `ap_device_session_receive`, `ap_device_session_state`, `ap_device_session_close`, `ap_device_session_wake` (1.1.0) |
 
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 
@@ -101,7 +139,20 @@ Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 kódy k zobrazení mají navíc text ve skupinách pod klíčem `<jméno>_display` (`pairing_code_display`,
 `safety_code_display`, `fingerprint_display`). Kódy z telefonu jdou parametrem `const char*` a
 knihovna je nikam nezapisuje. `ap_device_session_receive` vrací zvlášť JSON
-`{"closed","clean","reason","failure"}` a zvlášť data. Objekty fasády smí volat víc vláken;
+`{"closed","clean","reason","failure","woken"}` a zvlášť data. `ap_device_session_wake(session)`
+probudí `receive` jiného vlákna (`"woken":true`; když nikdo nečeká, zapamatuje se pro příští
+receive; po zavření nic nedělá; chyba jen `AP_INVALID_ARGUMENT` pro NULL) – význam viz
+[`Session::wake`](ap_device.md#probuzení-relace-wake):
+
+```c
+/* vlakno relace */
+ap_buffer info = {0, 0}, data = {0, 0};
+ap_device_session_receive(session, -1, &info, &data);   /* vrati se po datech, konci nebo wake */
+/* info: {"closed":false,...,"woken":true} */
+ap_buffer_free(&info); ap_buffer_free(&data);
+/* jine vlakno */
+ap_device_session_wake(session);
+``` Objekty fasády smí volat víc vláken;
 `*_free` ne během jiného volání nad stejným objektem.
 
 ## Tvary JSON
@@ -230,7 +281,7 @@ uložit a předat `ap_client_accept_peer_device_list`.
   (`ITHACA_LIB_POSITION_INDEPENDENT_CODE`, výchozí `ON`).
 - **Instalace** knihovny a hlavičky (mimo výchozí instalaci):
   `cmake --install <build> --component ap --prefix <kam>` → `bin/` nebo `lib/` a
-  `include/ithaca/ap/ap_c.h`.
+  `include/ithaca/ap/ap_c.h` a `include/ithaca/core/c_buffer.h`.
 
 ## Vlákna a real-time
 
@@ -262,7 +313,8 @@ ap_server_free(connection);
 
 | Test | Co ověřuje |
 |---|---|
-| `test_ap_c_api` | proti sdílené knihovně: hlavička jde přeložit čistým C (`header_check.c`), verze, jména chyb, NULL argumenty, chyba nechá text a žádný objekt, chat (id konverzací a rámce proti vektorům, nadbytečný klíč, služba nad profilem: zapnutí, nastavení, předání událostí), handshake a `hello` mezi oběma automaty, fronty logu a čas záznamu z volání, `offer_notification`, `pending_id`, důvod `protocol`, chyby založení relace; funkce nad sítí: NULL a špatné argumenty, volba vypínající ověření certifikátu se odmítne, spojení na zavřený port (události, log, stav, operace s `AP_IO`), zavření a uvolnění |
+| `test_ap_c_api` | proti sdílené knihovně: hlavička jde přeložit čistým C (`header_check.c`), s `core/c_buffer.h` v obou pořadích (`header_order_check.c`), `ap_device_session_wake(NULL)`, verze, jména chyb, NULL argumenty, chyba nechá text a žádný objekt, chat (id konverzací a rámce proti vektorům, nadbytečný klíč, služba nad profilem: zapnutí, nastavení, předání událostí), handshake a `hello` mezi oběma automaty, fronty logu a čas záznamu z volání, `offer_notification`, `pending_id`, důvod `protocol`, chyby založení relace; funkce nad sítí: NULL a špatné argumenty, volba vypínající ověření certifikátu se odmítne, spojení na zavřený port (události, log, stav, operace s `AP_IO`), zavření a uvolnění |
+| `test_ap_c_extension` | `c_extension::makeCallbackDeviceKeys` proti objektové knihovně `ithaca::ap_c`: NULL a chybějící volání, selhání volání = `Device` bez `destroy`, podpis a ECDH skutečnými klíči P-256, jméno úložiště, `destroy` jen po `out_arm` a právě jednou |
 | `test_ap_python` | celé rozhraní přes Python: seznam funkcí hlavičky = funkce v knihovně = funkce použité balíčkem; na Linuxu a macOS i to, že knihovna neexportuje nic dalšího (`nm`); toky proti vektorům – viz [`ap_python`](ap_python.md) |
 
 ## Hooky

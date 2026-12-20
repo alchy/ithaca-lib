@@ -642,7 +642,8 @@ class SessionConnection(_Handle):
         self._keys = keys   # klice musi zit dele nez relace
 
     def wait(self, timeout_ms: int = 0) -> tuple:
-        """(udalosti, data): ceka nejdele timeout_ms (0 = neceka, < 0 = bez meze) na udalost nebo data."""
+        """(udalosti, data): ceka nejdele timeout_ms (0 = neceka, < 0 = bez meze) na udalost, data nebo
+        wake(). Po wake() je posledni udalost {"event": "woken"}."""
         events = ffi.new("ap_buffer*")
         received = ffi.new("ap_buffer*")
         check(lib.ap_session_connection_wait(self.pointer, timeout_ms, events, received))
@@ -670,6 +671,11 @@ class SessionConnection(_Handle):
     def close(self) -> None:
         """Radne zavreni (zaviraci ramec obalu, zavreni nohy, konec vlakna)."""
         check(lib.ap_session_connection_close(self.pointer))
+
+    def wake(self) -> None:
+        """Probudi wait() jineho vlakna (posledni udalost {"event": "woken"}). Kdyz nikdo neceka,
+        probuzeni se zapamatuje pro pristi wait(). Smi volat libovolne vlakno."""
+        check(lib.ap_session_connection_wake(self.pointer))
 
 
 LIBRARY_PATH = _native.LIBRARY_PATH

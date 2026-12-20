@@ -6,28 +6,28 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_artifact_python["artifact-python"]
-        n_python_ithaca_artifact___init___py["<b>__init__.py</b>"]:::c26
-        n_python_ithaca_artifact___main___py["<b>__main__.py</b>"]:::c26
-        n_python_ithaca_artifact_arrays_py["<b>arrays.py</b><br/>array_to_json()<br/>is_array_json()<br/>array_from_json()<br/>decode_arrays()"]:::c26
-        n_python_ithaca_artifact_canonical_py["<b>canonical.py</b><br/>hash_hex()<br/>hash_bytes()<br/>crc_of_file()<br/>hash_file()<br/>canonical_number()<br/>_quoted()<br/>normalize_json()<br/>_append()<br/>… +2"]:::c26
-        n_python_ithaca_artifact_describe_py["<b>describe.py</b><br/>summarize_json()<br/>_codec_name()<br/>describe()<br/>run_cli()"]:::c26
-        n_python_ithaca_artifact_errors_py["<b>errors.py</b><br/>ArtifactError"]:::c26
-        n_python_ithaca_artifact_header_py["<b>header.py</b><br/>Producer<br/>InputRef<br/>FileRef<br/>Header<br/>find_file()<br/>_format_error()<br/>_reject_constant()<br/>_parse_float()<br/>… +16"]:::c26
-        n_python_ithaca_artifact_msgpack_codec_py["<b>msgpack_codec.py</b><br/>_pack_float()<br/>_container_header()<br/>_bin_header()<br/>_pack()<br/>pack()<br/>packb()<br/>unpackb()"]:::c26
-        n_python_ithaca_artifact_store_py["<b>store.py</b><br/>_base_name()<br/>_revision_from_file_name()<br/>_folder_of()<br/>_file_on_disk()<br/>_replace()<br/>_remove_quietly()<br/>_now_iso()<br/>_FingerprintWriter<br/>… +15"]:::c26
-        n_python_ithaca_artifact_throttled_writer_py["<b>throttled_writer.py</b><br/>_steady_now_ms()<br/>ThrottledWriter<br/>pending()<br/>_due()<br/>_write_now()<br/>offer()<br/>tick()<br/>flush()<br/>… +1"]:::c26
-        n_python_ithaca_artifact_watcher_py["<b>watcher.py</b><br/>Change<br/>_Watched<br/>_steady_now_ms()<br/>Watcher<br/>close()<br/>watch()<br/>unwatch()<br/>poll()<br/>… +4"]:::c26
+        n_python_ithaca_artifact___init___py["<b>__init__.py</b>"]:::c27
+        n_python_ithaca_artifact___main___py["<b>__main__.py</b>"]:::c27
+        n_python_ithaca_artifact_arrays_py["<b>arrays.py</b><br/>array_to_json()<br/>is_array_json()<br/>array_from_json()<br/>decode_arrays()"]:::c27
+        n_python_ithaca_artifact_canonical_py["<b>canonical.py</b><br/>hash_hex()<br/>hash_bytes()<br/>crc_of_file()<br/>hash_file()<br/>canonical_number()<br/>_quoted()<br/>normalize_json()<br/>_append()<br/>… +2"]:::c27
+        n_python_ithaca_artifact_describe_py["<b>describe.py</b><br/>summarize_json()<br/>_codec_name()<br/>describe()<br/>run_cli()"]:::c27
+        n_python_ithaca_artifact_errors_py["<b>errors.py</b><br/>ArtifactError"]:::c27
+        n_python_ithaca_artifact_header_py["<b>header.py</b><br/>Producer<br/>InputRef<br/>FileRef<br/>Header<br/>find_file()<br/>_format_error()<br/>_reject_constant()<br/>_parse_float()<br/>… +16"]:::c27
+        n_python_ithaca_artifact_msgpack_codec_py["<b>msgpack_codec.py</b><br/>_pack_float()<br/>_container_header()<br/>_bin_header()<br/>_pack()<br/>pack()<br/>packb()<br/>unpackb()"]:::c27
+        n_python_ithaca_artifact_store_py["<b>store.py</b><br/>_base_name()<br/>_revision_from_file_name()<br/>_folder_of()<br/>_file_on_disk()<br/>_replace()<br/>_remove_quietly()<br/>_now_iso()<br/>_FingerprintWriter<br/>… +15"]:::c27
+        n_python_ithaca_artifact_throttled_writer_py["<b>throttled_writer.py</b><br/>_steady_now_ms()<br/>ThrottledWriter<br/>pending()<br/>_due()<br/>_write_now()<br/>offer()<br/>tick()<br/>flush()<br/>… +1"]:::c27
+        n_python_ithaca_artifact_watcher_py["<b>watcher.py</b><br/>Change<br/>_Watched<br/>_steady_now_ms()<br/>Watcher<br/>close()<br/>watch()<br/>unwatch()<br/>poll()<br/>… +4"]:::c27
     end
     subgraph n_sg_artifact_python_tests["artifact-python-tests"]
-        n_python_tests_cross_peer_py["cross_peer.py"]:::c27
-        n_python_tests_fixture_set_py["fixture_set.py"]:::c27
-        n_python_tests_test_arrays_msgpack_py["test_arrays_msgpack.py"]:::c27
-        n_python_tests_test_canonical_py["test_canonical.py"]:::c27
-        n_python_tests_test_docs_example_py["test_docs_example.py"]:::c27
-        n_python_tests_test_fixtures_py["test_fixtures.py"]:::c27
-        n_python_tests_test_header_py["test_header.py"]:::c27
-        n_python_tests_test_store_py["test_store.py"]:::c27
-        n_python_tests_test_throttled_watcher_py["test_throttled_watcher.py"]:::c27
+        n_python_tests_cross_peer_py["cross_peer.py"]:::c28
+        n_python_tests_fixture_set_py["fixture_set.py"]:::c28
+        n_python_tests_test_arrays_msgpack_py["test_arrays_msgpack.py"]:::c28
+        n_python_tests_test_canonical_py["test_canonical.py"]:::c28
+        n_python_tests_test_docs_example_py["test_docs_example.py"]:::c28
+        n_python_tests_test_fixtures_py["test_fixtures.py"]:::c28
+        n_python_tests_test_header_py["test_header.py"]:::c28
+        n_python_tests_test_store_py["test_store.py"]:::c28
+        n_python_tests_test_throttled_watcher_py["test_throttled_watcher.py"]:::c28
     end
     n_python_tests_cross_peer_py --> n_python_ithaca_artifact___init___py
     n_python_tests_fixture_set_py --> n_python_ithaca_artifact___init___py
@@ -140,6 +140,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

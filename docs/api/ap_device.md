@@ -29,11 +29,15 @@ na podpisech uživatelského klíče a klíčů zařízení. Co je jen tvrzení 
   `ap_connection`, `ap_profile` (a pod nimi `io`, `util`, `crypto`, `net`).
 - Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_device)`,
   `#include <ithaca/ap/device/device.h>`.
+- Kód, který relaci jen používá (protokol aplikace nad relací) a `Device` nepotřebuje, includuje
+  jen `#include <ithaca/ap/device/session.h>` (`Session`, `SessionInfo`); `device.h` ji includuje
+  sám, takže dosavadní kód se nemění.
 
 ## Vlákna a real-time
 
 - Metody `Device` a `Session` smí volat libovolné vlákno, i souběžně; `Session::waitOpen` a
-  `receive` jen jedno vlákno zároveň.
+  `receive` jen jedno vlákno zároveň. `Session::wake()` smí volat kdokoli a kdykoli (i souběžně
+  s `receive`, i po `close()`).
 - Fasáda má **jedno vlákno služby** (čte události řídicího spojení, ukládá do profilu, plní frontu
   událostí). Z něj se do aplikace **nic nevolá** – události se čtou frontou (`waitEvents`).
 - Blokují jen `connect()` (dotaz `compat`, nejdéle mez otevření), `waitConnected()`, `connectTo()`
@@ -139,17 +143,73 @@ počítače je na místě nový účet.
 | `operation_failed` | relay operaci odmítl | `operation`, `error`, `retry_after`; u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
 | `storage_failed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |
 
-## `Session`
+## `Session` (`session.h`)
 
 Šifrovaný proud bajtů mezi dvěma zařízeními účtu (ap obal od konce ke konci; relay vidí jen
-šifru). Vzniká z `connectTo` / `acceptIncoming`.
+šifru). Vzniká z `connectTo` / `acceptIncoming`, v testech z `testkit::sessionPair`
+([testkit](testkit.md)), nebo nad vlastním spojením `Session::adopt`. Třída a `SessionInfo` jsou
+v samostatné hlavičce `ap/device/session.h`.
 
 | Metoda | Co dělá |
 |---|---|
 | `waitOpen(timeout_ms)` | čeká na ověření protějšku. `VerificationFailed` = protějšek neprošel (text nese důvod, např. `peer_unknown`), `Io` = noha se neotevřela, `Timeout` |
 | `send(data)` | data protějšku; při zahlcené lince čeká (zpětný tlak). Dělení na zprávy WebSocketu do 64 KiB dělá knihovna |
-| `receive(timeout_ms)` | `Received{data, closed, clean, reason, failure}`; `closed` až po přečtení všech dat, `clean` = řádné zavření protějškem |
+| `receive(timeout_ms)` | `Received{data, closed, clean, reason, failure, woken}`; `timeout_ms` 0 = nečeká, < 0 = bez meze; `closed` až po přečtení všech dat, `clean` = řádné zavření protějškem; `woken` = vrátil se dřív kvůli `wake()` |
+| `wake()` | probudí `receive` jiného vlákna (viz níže); `noexcept`, chybu nevrací, neblokuje (jen krátký zámek fronty) |
+| `adopt(connection, info, keep_alive = nullptr)` (statická) | `Result<std::unique_ptr<Session>>`: relace nad hotovým `connection::SessionConnection` bez `Device`; `keep_alive` drží, co musí žít se spojením (klíče zařízení). Taková relace není v `Device::sessions()`, `path()` vrací `"relay"` a změny seznamu zařízení od protějšku nikam nepředává. Chyba: `InvalidArgument` (nullptr) |
 | `state()`, `sendBacklogBytes()`, `peerAccountFp()`, `close()` | stav a počitadla bajtů; `sendBacklogBytes()` vrací počet bajtů čekajících na odeslání v podkladové lince (pro anti-HoL watermark); `peerAccountFp()` vrací `std::nullopt` pro vlastní účet nebo ověřený `user_fp` cizího kontaktu z `ContactPeers`; řádné zavření |
+
+### Probuzení relace (`wake`)
+
+Vlákno, které relaci obsluhuje, typicky čeká v `receive` na data protějšku a zároveň má odesílat
+to, co mu do fronty dají jiná vlákna (stisk klávesy, zpráva z okna). Bez probuzení by muselo
+`receive` volat s krátkou mezí a frontu kontrolovat dotazováním. `wake()` to řeší přímo.
+
+C++:
+
+```cpp
+#include <ithaca/ap/device/session.h>
+
+// vlakno relace
+for (;;) {
+    ithaca::ap::device::Session::Received got = session.receive(-1);   // data, konec, nebo wake()
+    consume(got.data);                  // data se neztrati ani pri got.woken
+    if (got.closed) break;
+    flushOutgoing(session);             // session.send(...) vseho, co ostatni zaradili do fronty
+}
+// jine vlakno
+outgoing.push(bytes);
+session.wake();
+```
+
+Python:
+
+```python
+import threading
+# vlakno relace
+while True:
+    data, info = session.receive(-1)    # data, konec, nebo wake()
+    consume(data)
+    if info.closed:
+        break
+    flush_outgoing(session)
+# jine vlakno
+outgoing.put(payload)
+session.wake()
+```
+
+- Čekající `receive` se hned vrátí s `woken = true`; data, která přišla zároveň, vrátí také
+  (žádná se neztratí).
+- **Zapamatování:** když zrovna nikdo nečeká, probuzení se uloží a vrátí ho příští `receive`
+  (i `receive(0)`); několik `wake()` před jedním `receive` dá jedno probuzení. Proto nevznikne
+  okno, kdy by vlákno usnulo nad neprázdnou frontou.
+- `waitOpen` se probuzením nepřerušuje, ale nespotřebuje ho – dostane ho příští `receive`.
+- Po `close()` nic nedělá. Kdo `wake()` nevolá, nic nepozná (`woken` je vždy `false`).
+- Jméno a tvar odpovídají zbytku knihovny: `transport::Link::wake()`, `LinkRunner::wake()`,
+  `net::Waker::wake()` a příznak `WaitResult::woken`. Pod ním je `SessionConnection::wake()`
+  ([ap_connection](ap_connection.md)). V C API `ap_device_session_wake` a klíč `"woken"`
+  v `out_info_json` receive ([ap_c](ap_c.md)), v Pythonu `Session.wake()` a `info.woken`
+  ([ap_python](ap_python.md)).
 
 ## Cesty k relay i napřímo (`route_share.h`)
 
@@ -188,7 +248,17 @@ najednou běžet nemohou (druhý dostane chybu `Busy`).
 | Test | Co ověřuje |
 |---|---|
 | `test_ap_device_device` | fasáda bez sítě: otevření, snímek stavu, nastavení, zámek profilu, operace bez spojení, log do souboru |
+| `test_ap_device_session` | samostatná hlavička `session.h`, `testkit::sessionPair` (data oběma směry přes 1 MiB, řádné zavření, zánik jedné strany), `Session::adopt`, `wake`: přerušení `receive(-1)` z jiného vlákna, zapamatování před `receive`, sloučení více volání, `receive(0)`, data s probuzením, `waitOpen` probuzení nespotřebuje, `wake` po zavření, souběh proudu dat se smrští probuzení ze tří vláken (data úplná a v pořadí). Ověřeno i pod ThreadSanitizerem (viz níže) |
 | `test_ap_python` → `test_device.py` | **celý průběh nad skutečným TLS a WebSocketem na `127.0.0.1`** proti malému relay (`device_relay.py`: automat `ControlServer` knihovny + úložiště v paměti): dva profily ve dvou složkách, registrace (i špatný kód), přidání se schválením a shodou párovacího kódu, **nový start objektů ze stavu na disku**, relace s 1 MiB oběma směry, přejmenování, odvolání a odmítnutí odvolaného, odmítnutá žádost, zámek profilu, změna klíče služby = chyba, tajemství nejsou v logu |
+
+Souběh `wake` pod ThreadSanitizerem (knihovna nemá volbu CMake pro sanitizéry, stačí příznaky):
+
+```
+cmake -S . -B build-tsan -DITHACA_LIB_WITH_AP=ON -DITHACA_LIB_WITH_GUI=OFF -DITHACA_LIB_WITH_AUDIO=OFF \
+      -DITHACA_LIB_WITH_MIDI=OFF -DITHACA_LIB_WITH_VIEW3D=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+      -DCMAKE_CXX_FLAGS=-fsanitize=thread -DCMAKE_C_FLAGS=-fsanitize=thread -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread
+cmake --build build-tsan --target test_ap_device_session && ./build-tsan/tests/ap/test_ap_device_session
+```
 
 Celý řetěz je v Pythonu záměrně: zkouší fasádu přes C API (stejná cesta jako relay a okno) a
 relay testu je tentýž automat, který běží v `ap-relay`. Bez `cffi` se test viditelně přeskočí

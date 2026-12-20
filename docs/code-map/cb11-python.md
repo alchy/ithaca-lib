@@ -6,8 +6,8 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_cb11_python["cb11-python"]
-        n_python_ithaca_cb11___init___py["<b>__init__.py</b><br/>_default_lib()<br/>info()<br/>load_reader()<br/>load_searchview()<br/>extract_span()<br/>metrics()<br/>reset_metrics()<br/>log()<br/>… +4"]:::c33
-        n_python_ithaca_cb11__native_py["<b>_native.py</b><br/>LibraryInfo<br/>Kg2Batch<br/>SearchViewQBatch<br/>SearchViewSBatch<br/>SentView<br/>CB11Status<br/>CB11FragmentId<br/>CB11LogLevel<br/>… +46"]:::c33
+        n_python_ithaca_cb11___init___py["<b>__init__.py</b><br/>_default_lib()<br/>info()<br/>load_reader()<br/>load_searchview()<br/>extract_span()<br/>metrics()<br/>reset_metrics()<br/>log()<br/>… +4"]:::c34
+        n_python_ithaca_cb11__native_py["<b>_native.py</b><br/>LibraryInfo<br/>Kg2Batch<br/>SearchViewQBatch<br/>SearchViewSBatch<br/>SentView<br/>CB11Status<br/>CB11FragmentId<br/>CB11LogLevel<br/>… +46"]:::c34
     end
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -111,6 +111,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

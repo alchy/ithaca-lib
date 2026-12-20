@@ -34,7 +34,10 @@
 //     prikazech a udalostech, ktere je nesou z povahy veci (verify_*_code, connect_accepted).
 //
 // Deklarace mezi znackami AP-CDEF-BEGIN a AP-CDEF-END musi zustat v podmnozine C, kterou
-// umi cffi (zadna podminena kompilace, zadna makra s parametry).
+// umi cffi (zadna podminena kompilace, zadna makra s parametry). Jedina vyjimka je straz
+// `#ifndef ITHACA_AP_BUFFER_DEFINED` / `#endif` kolem ap_buffer: stejny typ definuje i
+// <ithaca/core/c_buffer.h> a obe hlavicky smi byt v jednom prekladu v libovolnem poradi.
+// Nacitac balicku Pythonu radky `#ifndef` a `#endif` pred predanim cffi vypusti.
 #ifndef ITHACA_AP_AP_C_H
 #define ITHACA_AP_AP_C_H
 
@@ -63,7 +66,7 @@ extern "C" {
 // rozbije stavajici volani; mensi pri pridani funkce. Rozhrani ap_* zacina na 1.0.0 (nastupce
 // predchoziho rozhrani 2.0.0 se stejnymi funkcemi pod novym jmenem; zpetna kompatibilita neni). Volajici prijme knihovnu se stejnym hlavnim cislem a aspon takovou verzi, s jakou
 // byl prelozen (balicek Pythonu ap to kontroluje pri nacteni).
-#define AP_API_VERSION 10000
+#define AP_API_VERSION 10100
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -79,11 +82,14 @@ extern "C" {
 #define AP_INTERNAL 10
 #define AP_VERIFICATION_FAILED 11
 
-// Pamet vracena knihovnou. Uvolnuje ap_buffer_free.
+// Pamet vracena knihovnou. Uvolnuje ap_buffer_free. Totozny typ je v <ithaca/core/c_buffer.h>.
+#ifndef ITHACA_AP_BUFFER_DEFINED
+#define ITHACA_AP_BUFFER_DEFINED 1
 typedef struct ap_buffer {
     uint8_t* data;
     size_t   size;
 } ap_buffer;
+#endif
 
 typedef struct ap_device_keys ap_device_keys;
 typedef struct ap_client ap_client;
@@ -392,9 +398,10 @@ AP_API int32_t ap_connection_open_session(ap_connection* connection, const uint8
                                                 ap_session_connection** out_session);
 // Zavre relaci a uvolni objekt.
 AP_API void ap_session_connection_free(ap_session_connection* session);
-// Ceka nejdele timeout_ms na udalost nebo data. out_events_json: JSON pole udalosti relace (jako
+// Ceka nejdele timeout_ms na udalost, data nebo probuzeni. out_events_json: JSON pole udalosti relace (jako
 // ap_session_take_events) a linky ("link_connecting", "link_opened", "link_connect_failed",
-// "link_closed", "connection_stopped" = konec, dalsi neprijdou); out_data: prijata data aplikace.
+// "link_closed", "connection_stopped" = konec, dalsi neprijdou; "woken" = cekani prerusilo
+// ap_session_connection_wake, od 1.1.0); out_data: prijata data aplikace.
 AP_API int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeout_ms,
                                                 ap_buffer* out_events_json, ap_buffer* out_data);
 // Data aplikace protejsku (po udalosti "session_opened"); pri zahlcene lince ceka.
@@ -406,6 +413,9 @@ AP_API int32_t ap_session_connection_state(const ap_session_connection* session,
 AP_API int32_t ap_session_connection_take_log(ap_session_connection* session, ap_buffer* out_json);
 // Radne zavreni (zaviraci ramec obalu, zavreni nohy, konec vlakna).
 AP_API int32_t ap_session_connection_close(ap_session_connection* session);
+// Probudi ap_session_connection_wait jineho vlakna: v udalostech prijde {"event":"woken"} (posledni
+// v poli). Kdyz nikdo neceka, probuzeni se zapamatuje pro pristi wait. Smi volat libovolne vlakno. (1.1.0)
+AP_API int32_t ap_session_connection_wake(ap_session_connection* session);
 
 // ---- Varianty s casem volani a zmena seznamu zarizeni (od verze 1.3.0) ----
 //
@@ -571,7 +581,8 @@ AP_API int32_t ap_device_session_wait_open(ap_device_session* session, int32_t t
 // Data protejsku; pri zahlcene lince ceka.
 AP_API int32_t ap_device_session_send(ap_device_session* session, const uint8_t* data, size_t size);
 // Ceka nejdele timeout_ms na data nebo konec. out_data: prijata data (smi byt prazdna);
-// out_info_json: {"closed":bool (relace skoncila a vse je precteno),"clean","reason","failure"}.
+// out_info_json: {"closed":bool (relace skoncila a vse je precteno),"clean","reason","failure",
+// "woken":bool (receive skoncil kvuli ap_device_session_wake; od 1.1.0)}.
 // wait_open a receive jedne relace smi volat v jednu chvili jen jedno vlakno.
 AP_API int32_t ap_device_session_receive(ap_device_session* session, int32_t timeout_ms, ap_buffer* out_info_json,
                                                ap_buffer* out_data);
@@ -579,6 +590,10 @@ AP_API int32_t ap_device_session_receive(ap_device_session* session, int32_t tim
 // "bytes_sent","bytes_received","stopped"}.
 AP_API int32_t ap_device_session_state(const ap_device_session* session, ap_buffer* out_json);
 AP_API int32_t ap_device_session_close(ap_device_session* session);
+// Probudi ap_device_session_receive jineho vlakna: vrati se hned s "woken":true v out_info_json.
+// Kdyz zrovna nikdo neceka, probuzeni se zapamatuje pro pristi receive. Smi volat libovolne vlakno
+// (i soucasne s receive); po zavreni relace nic nedela. (1.1.0)
+AP_API int32_t ap_device_session_wake(ap_device_session* session);
 
 /* AP-CDEF-END */
 
