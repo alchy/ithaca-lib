@@ -542,7 +542,18 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.log_message("pravidla: %s", exc)
             self.send_json(200, {"path": str(path), "markdown": "", "lessons": [], "warnings": [str(exc)]})
             return
-        self.send_json(200, {"path": str(path), "markdown": markdown, "lessons": lessons, "warnings": []})
+        warnings, lessons_path, lessons_markdown = [], "", ""
+        # Poznatky v samostatnem souboru (project.json "lessons"); bez klice z tabulky v pravidlech.
+        if self.project["lessons"] is not None:
+            lessons_path = str(self.project["lessons"])
+            try:
+                lessons_markdown, lessons = rules.load(self.project["lessons"])
+            except rules.RulesError as exc:
+                self.log_message("poznatky: %s", exc)
+                warnings.append(str(exc))
+                lessons = []
+        self.send_json(200, {"path": str(path), "markdown": markdown, "lessons": lessons, "lessons_path": lessons_path,
+                             "lessons_markdown": lessons_markdown, "warnings": warnings})
 
     def load_screens(self, conn):
         """Katalog obrazovek se stavem shody; ([], [varovani]) bez konfigurace nebo pri chybe."""
@@ -651,6 +662,45 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         if needs and self.actor() not in (coordinator, "user"):
             raise PermissionError(f"tuto zmenu smi udelat jen koordinator ({coordinator}) nebo uzivatel")
 
+    def reference_check(self, resource, body):
+        """Projektovy rezim: module_id musi byt v architekture a feature_id v katalogu funkci (jinak 400).
+
+        Kontrola probehne jen kdyz je s cim porovnat (architektura ma moduly, katalog je nastaven a cte se).
+        """
+        if not self.project or not isinstance(body, dict):
+            return
+        module_id = body.get("module_id")
+        if module_id and "module_id" in db.RESOURCES[resource]["fields"]:
+            loaded, _errors = architecture.load_all(Path(self.db_path).parent, db.SECTIONS)
+            known = {m["id"] for data in loaded.values() for m in data["modules"]}
+            if known and module_id not in known:
+                raise db.ValidationError(f"module_id '{module_id}' neni v architekture (zname moduly viz /api/modules)")
+        feature_id = body.get("feature_id")
+        if feature_id and "feature_id" in db.RESOURCES[resource]["fields"] and self.project["features"] is not None:
+            try:
+                items, _warnings = features.load(self.project["features"])
+            except features.FeaturesError as exc:
+                self.log_message("kontrola feature_id preskocena: %s", exc)
+                return
+            if feature_id not in {f["id"] for f in items}:
+                raise db.ValidationError(f"feature_id '{feature_id}' neni v katalogu funkci ({self.project['features'].name})")
+
+    def owner_warning(self, conn, resource, section):
+        """Varovani do deniku: vlastnik jineho useku zapisuje do ciziho useku (neodmita - koordinator smi vse)."""
+        if not self.project or resource == "journal" or not section:
+            return
+        actor = self.actor()
+        owners = self.project["owners"]
+        owner = owners.get(section)
+        coordinator = owners.get(self.project["default_section"])
+        # Jen znamy agent (vlastnik nektereho useku) mimo svuj usek; generatory a uzivatel se nehlasi.
+        if not owner or actor == owner or actor in (coordinator, "user") or actor not in owners.values():
+            return
+        text = f"{actor} zapsal do '{resource}' v useku {section}, jehoz vlastnik je {owner}"
+        self.log_message("varovani: %s", text)
+        db.create_row(conn, "journal", {"agent": "orchestrator", "section": section, "task": "vlastnik-useku",
+                                        "status": "info", "text": "VAROVANI: " + text}, "orchestrator")
+
     def module_section(self, module):
         """Usek modulu: vyslovne pole 'section', jinak id, pokud je to usek projektu."""
         if module["section"] in db.SECTIONS:
@@ -716,7 +766,9 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             elif method == "POST":
                 body = self.read_json_body()
                 self.coordinator_check(resource, body, creating=True)
+                self.reference_check(resource, body)
                 row = db.create_row(conn, resource, body, self.actor())
+                self.owner_warning(conn, resource, row.get("section"))
                 self.send_json(201, row)
             else:
                 self.send_error_json(405, "metoda neni povolena")
@@ -730,7 +782,10 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         elif method == "PATCH":
             body = self.read_json_body()
             self.coordinator_check(resource, body, creating=False)
+            self.reference_check(resource, body)
             row = db.update_row(conn, resource, row_id, body, self.actor())
+            if row is not None:
+                self.owner_warning(conn, resource, row.get("section"))
         else:
             self.send_error_json(405, "metoda neni povolena")
             return

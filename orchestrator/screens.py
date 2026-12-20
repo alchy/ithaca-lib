@@ -36,7 +36,9 @@ from pathlib import Path
 MAX_FILE = 4 * 1024 * 1024
 MAX_IMAGE = 32 * 1024 * 1024
 DIRECTORY_NAME = "screenshots"
-RE_SCREEN = re.compile(r"^##\s+([A-Za-z0-9][A-Za-z0-9_.-]*)\s*(?:·|-|:)\s*(.+?)\s*$")
+# Nadpis obrazovky: "## APCHAT-SCR-CHATS · Nazev"; jiny nadpis obrazovku ukonci.
+RE_SCREEN = re.compile(r"^##\s+([A-Z0-9]+(?:[-_.][A-Z0-9]+)+)\s*(?:·|-|:)\s*(.+?)\s*$")
+RE_HEADING = re.compile(r"^#{1,2}\s")
 RE_FIELD = re.compile(r"^\s*([A-Za-zÁ-ž]+):\s*(.*)$")
 RE_SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 FIELDS = {"aplikace": "application", "úsek": "section", "usek": "section", "mockup": "mockup", "pohled": "view",
@@ -71,6 +73,10 @@ def parse(text):
             current, body = {"id": heading.group(1), "title": heading.group(2), "application": "", "section": "",
                              "mockup": "", "view": "", "mode": "", "theme": "", "platforms": [], "features": [],
                              "modules": [], "note": ""}, []
+            continue
+        if RE_HEADING.match(line):
+            close()
+            current, body = None, []
             continue
         if current is None:
             continue

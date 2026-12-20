@@ -235,6 +235,7 @@ class ProjectTest(ServerCase):
             "features": "features.md",
             "screens": "screens.md",
             "rules": "pravidla.md",
+            "lessons": "poznatky.md",
             "gui": {"documents": [{"title": "Základ", "path": "design/zaklad.md"}],
                     "applications": [{"id": "apchat", "title": "APChat", "section": "relay", "mockup": "v2/app.html",
                                       "documents": [{"title": "GUI APChat", "path": "design/apchat.md"}]}]},
@@ -252,6 +253,8 @@ class ProjectTest(ServerCase):
             (folder / "notes.txt").write_text("neni pro web", encoding="utf-8")
         (self.root / "screens.md").write_text(SCREENS_TEXT, encoding="utf-8")
         (self.root / "pravidla.md").write_text(RULES_TEXT, encoding="utf-8")
+        (self.root / "poznatky.md").write_text("# Poznatky\n\n| ID | Datum | Poznatek | Důsledek |\n|---|---|---|---|\n"
+                                              "| P-01 | 2026-12-05 | samostatný | soubor |\n", encoding="utf-8")
         (self.root / "design").mkdir()
         (self.root / "design" / "zaklad.md").write_text("# Základ\n\n| Token | Hodnota |\n|---|---|\n| accent | #c46 |\n", encoding="utf-8")
         (self.root / "project.json").write_text(json.dumps(config), encoding="utf-8")
@@ -530,6 +533,32 @@ class ProjectTest(ServerCase):
         self.assertEqual(status, 400)
         self.assertIn("0, 1", error["error"])
 
+    def test_reference_validation(self):
+        status, error = self.call("POST", "/api/findings", {"code": "V-1", "title": "t", "module_id": "neexistuje"})
+        self.assertEqual(status, 400)
+        self.assertIn("module_id 'neexistuje' neni v architekture", error["error"])
+        self.assertEqual(self.call("POST", "/api/findings", {"code": "V-2", "title": "t", "module_id": "store"})[0], 201)
+        status, error = self.call("POST", "/api/test-results", {"run": "r", "target": "t", "feature_id": "NENI-01"})
+        self.assertEqual(status, 400)
+        self.assertIn("feature_id 'NENI-01' neni v katalogu", error["error"])
+        self.assertEqual(self.call("POST", "/api/test-results", {"run": "r", "target": "t", "feature_id": "APCHAT-ONB-01"})[0], 201)
+        _status, row = self.call("POST", "/api/gates", {"gate": "g"})
+        self.assertEqual(self.call("PATCH", f"/api/gates/{row['id']}", {"module_id": "neni"})[0], 400)
+
+    def test_owner_warning_in_journal(self):
+        def post(actor, body):
+            request = urllib.request.Request(self.url + "/api/backlog", data=json.dumps(body).encode("utf-8"), method="POST",
+                                             headers={"Content-Type": "application/json", "X-Actor": actor})
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status
+        self.assertEqual(post("agent-core", {"title": "do ciziho", "section": "main"}), 201)  # neodmita
+        self.assertEqual(post("agent-core", {"title": "do sveho", "section": "core"}), 201)
+        self.assertEqual(post("koordinator", {"title": "koordinator smi", "section": "core"}), 201)
+        self.assertEqual(post("generator-x", {"title": "generator", "section": "core"}), 201)
+        warnings = [j for j in self.call("GET", "/api/journal?agent=orchestrator")[1] if j["task"] == "vlastnik-useku"]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("agent-core zapsal do 'backlog' v useku main, jehoz vlastnik je koordinator", warnings[0]["text"])
+
     def test_gui_design(self):
         _status, meta = self.call("GET", "/api/meta")
         self.assertTrue(meta["project"]["gui"])
@@ -547,8 +576,10 @@ class ProjectTest(ServerCase):
     def test_rules(self):
         _status, data = self.call("GET", "/api/rules")
         self.assertIn("## 6. Poznatky", data["markdown"])
-        self.assertEqual([l["lesson"] for l in data["lessons"]], ["první", "druhý", "třetí", "čtvrtý"])
-        self.assertEqual(data["lessons"][-1]["consequence"], "d")
+        # Poznatky ze samostatneho souboru (lessons); bez nej z tabulky v pravidlech.
+        self.assertEqual([(l["id"], l["lesson"]) for l in data["lessons"]], [("P-01", "samostatný")])
+        self.assertTrue(data["lessons_path"].endswith("poznatky.md"))
+        self.assertEqual([l["lesson"] for l in rules.lessons(RULES_TEXT)], ["první", "druhý", "třetí", "čtvrtý"])
         self.assertEqual(self.call("POST", "/api/feedback", {"title": "nový poznatek", "target_kind": "lesson"})[0], 201)
 
     @unittest.skipUnless(shutil.which("dot"), "graphviz dot neni k dispozici")
@@ -716,9 +747,23 @@ class SailsLogicTest(unittest.TestCase):
         self.assertEqual(sails.cycles(graph), [["a", "b", "c"]])
         self.assertEqual(sails.cycles({"a": {"b"}}), [])
 
+    def test_lessons_by_header(self):
+        text = "# Poznatky\n\n| ID | Datum | Poznatek | Důsledek |\n|---|---|---|---|\n| P-01 | 2026-12-20 | x | y |\n"
+        self.assertEqual(rules.lessons(text), [{"id": "P-01", "date": "2026-12-20", "lesson": "x", "consequence": "y"}])
+        bold = "## Poznatky\n| Datum | Poznatek | Důsledek |\n|---|---|---|\n| d | **P-02** text | z |\n"
+        self.assertEqual(rules.lessons(bold)[0]["id"], "P-02")
+
+    def test_feature_ends_at_other_heading(self):
+        text = "## APCHAT-ONB-01 · A\nAplikace: apchat\nVerze: v1.0\nPlatformy: android\nPopis.\n\n## Otevřené otázky\nNepatří k funkci.\n## Legenda - moduly\nTaky ne.\n"
+        items, _warnings = features.parse(text)
+        self.assertEqual([f["id"] for f in items], ["APCHAT-ONB-01"])
+        self.assertEqual(items[0]["description"], "Popis.")
+        shots, _warnings = screens.parse("## A-1 · S\nÚsek: x\nPoznámka.\n## Další sekce\nne\n")
+        self.assertEqual(shots[0]["note"], "Poznámka.")
+
     def test_rules_lessons(self):
         self.assertEqual(len(rules.lessons(RULES_TEXT)), 4)
-        self.assertEqual(rules.lessons("# bez poznatku\n| a | b |\n|---|---|\n| 1 | 2 |\n"), [])
+        self.assertEqual(rules.lessons("# Úvod\n| a | b |\n|---|---|\n| 1 | 2 |\n"), [])
 
 
 class GlossaryParseTest(unittest.TestCase):

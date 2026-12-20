@@ -1,7 +1,8 @@
 """Pravidla a poznatky projektu z jednoho souboru Markdown v repozitari (zdroj pravdy je soubor).
 
 Poznatky = radky prvni tabulky v sekci, jejiz nadpis obsahuje "Poznat" (napr. "## 6. Poznatky"),
-sloupce Datum | Poznatek | Dusledek. Web soubor jen cte; novy poznatek navrhuji agenti pres frontu
+sloupce podle zahlavi (ID, Datum, Poznatek, Dusledek; bez zahlavi v poradi Datum | Poznatek | Dusledek).
+Poznatky mohou byt i v samostatnem souboru (project.json "lessons"). Web soubor jen cte; novy poznatek navrhuji agenti pres frontu
 zpetne vazby (target_kind lesson) a zapisuje ho koordinator.
 
 @component orchestrator
@@ -13,7 +14,10 @@ import re
 from pathlib import Path
 
 MAX_FILE = 4 * 1024 * 1024
-RE_LESSONS = re.compile(r"^#{2,3}\s+.*poznat", re.I)
+RE_LESSONS = re.compile(r"^#{1,3}\s+.*poznat", re.I)
+RE_LESSON_ID = re.compile(r"\*\*([A-Z]+-\d+)\*\*\s*")
+# Sloupce tabulky podle zahlavi (poradi muze byt ruzne, napr. ID | Datum | Poznatek | Dusledek).
+COLUMNS = {"id": "id", "datum": "date", "poznatek": "lesson", "důsledek": "consequence", "dusledek": "consequence"}
 
 
 class RulesError(Exception):
@@ -40,12 +44,20 @@ def lessons(text):
             continue
         row = cells(line)
         if header is None:
-            header = row
+            header = [COLUMNS.get(name.lower()) for name in row]
+            if not any(header):
+                header = ["date", "lesson", "consequence"]
             continue
         if all(set(cell) <= set("-: ") for cell in row):
             continue
-        row += [""] * (3 - len(row))
-        result.append({"date": row[0], "lesson": row[1], "consequence": row[2]})
+        item = {"id": "", "date": "", "lesson": "", "consequence": ""}
+        for key, value in zip(header, row):
+            if key:
+                item[key] = value
+        marker = RE_LESSON_ID.match(item["lesson"])
+        if marker and not item["id"]:
+            item["id"] = marker.group(1)
+        result.append(item)
     return result
 
 
