@@ -35,7 +35,10 @@
 #  include <windows.h>
 #  include <dbghelp.h>
 #else
-#  include <execinfo.h>
+#  if !defined(__ANDROID__) || __ANDROID_API__ >= 33
+#    include <execinfo.h>
+#    define ITHACA_CRASH_HAS_BACKTRACE 1
+#  endif
 #  include <fcntl.h>
 #  include <unistd.h>
 #endif
@@ -239,9 +242,15 @@ void writeMinidump(const char* base, EXCEPTION_POINTERS* exception) {
 }
 #else
 void writeStack(Out& out) {
+#  if defined(ITHACA_CRASH_HAS_BACKTRACE)
     void* frames[64];
     const int count = backtrace(frames, 64);
     backtrace_symbols_fd(frames, count, out.fd);   // zapisuje primo do souboru, bez alokace
+#  else
+    // Android pod API 33: bionic nema backtrace(); zasobnik zapise systemovy tombstone (debuggerd)
+    static const char kNoStack[] = "stack: nedostupny (Android API < 33, viz tombstone)\n";
+    out.write(kNoStack, sizeof(kNoStack) - 1);
+#  endif
 }
 #endif
 
