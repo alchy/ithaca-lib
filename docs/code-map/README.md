@@ -4,7 +4,7 @@ Generováno nástrojem `tools/codemap.py` z `ithaca-lib`; ručně neupravovat.
 
 Diagramy jsou v Mermaidu. Velké plátno s posunem a přiblížením nabízí orchestrátor (záložka Mapa kódu).
 
-Souborů: 715, komponent: 105, vazeb: 1858.
+Souborů: 723, komponent: 105, vazeb: 1880.
 
 - [Přehled komponent](overview.md)
 - [ap-python](ap-python.md)

@@ -8,7 +8,7 @@ flowchart LR
     subgraph n_sg_view["view"]
         n_include_ithaca_view_app_h["<b>app.h</b><br/>IPage<br/>id()<br/>title()<br/>draw()<br/>IApp"]:::c96
         n_include_ithaca_view_canvas_h["<b>canvas.h</b><br/>Canvas<br/>area()<br/>time()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>frame()<br/>… +28"]:::c96
-        n_include_ithaca_view_dialogs_h["<b>dialogs.h</b><br/>FileFilter<br/>Dialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>take()"]:::c96
+        n_include_ithaca_view_dialogs_h["<b>dialogs.h</b><br/>FileFilter<br/>FileDialogRequest<br/>PickedFileInfo<br/>mimeTypeForPath()<br/>describePickedFiles()<br/>Dialogs<br/>openFile()<br/>openFolder()<br/>… +4"]:::c96
         n_include_ithaca_view_format_h["<b>format.h</b><br/>format()<br/>utf8DropLast()<br/>fitText()"]:::c96
         n_include_ithaca_view_geometry_h["<b>geometry.h</b><br/>Vec<br/>Box<br/>inset()<br/>ImageId"]:::c96
         n_include_ithaca_view_grid_h["<b>grid.h</b><br/>Track<br/>Span<br/>out()<br/>size()<br/>pinned()<br/>Layout<br/>cell()<br/>span()<br/>… +16"]:::c96
@@ -51,6 +51,7 @@ flowchart LR
         n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c60
         n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c60
         n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c60
+        n_tests_gui_test_system_cpp["test_system.cpp"]:::c60
         n_tests_gui_test_table_cpp["test_table.cpp"]:::c60
         n_tests_gui_test_widgets_cpp["test_widgets.cpp"]:::c60
     end
@@ -70,6 +71,7 @@ flowchart LR
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
         n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c90
+        n_tests_testkit_test_fake_dialogs_cpp["test_fake_dialogs.cpp"]:::c90
         n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c90
     end
     subgraph n_sg_view_tests["view-tests"]
@@ -192,10 +194,13 @@ flowchart LR
     n_tests_gui_test_last_box_cpp --> n_include_ithaca_view_ui_h
     n_tests_gui_test_status_texts_cpp --> n_include_ithaca_view_app_h
     n_tests_gui_test_status_texts_cpp --> n_include_ithaca_view_ui_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_view_app_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_view_ui_h
     n_tests_gui_test_table_cpp --> n_include_ithaca_view_app_h
     n_tests_gui_test_table_cpp --> n_include_ithaca_view_ui_h
     n_tests_gui_test_widgets_cpp --> n_include_ithaca_view_ui_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_view_ui_h
+    n_tests_testkit_test_fake_dialogs_cpp --> n_include_ithaca_view_dialogs_h
     n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_view_ui_h
     n_tests_view_example_view_cpp --> n_include_ithaca_view_canvas_h
     n_tests_view_example_view_cpp --> n_include_ithaca_view_format_h
@@ -335,7 +340,7 @@ flowchart LR
 |---|---|---|---|---|
 | `include/ithaca/view/app.h` | Stranka (IPage) a hooky aplikace (IApp) v rozsahu, ktery nepotrebuje okno. | – | gui | `IPage`, `id()`, `title()`, `draw()`, `IApp` |
 | `include/ithaca/view/canvas.h` | Kreslici platno (Canvas): tvary, davkove kresleni, text, obrazky, efekty motivu a vstup v oblasti. | – | gui | `Canvas`, `area()`, `time()`, `line()`, `polyline()`, `fill()`, `rect()`, `frame()`, `disc()`, `circle()`, `triangle()`, `bezier()`, `bezierCubic()`, `arc()`, `gradient()`, `lines()`, `imageTiled()`, `pushClip()`, `popClip()`, `setLayer()`, `glow()`, `shadow()`, `grain()`, `paper()`, `text()`, `textWidth()`, `lineHeight()`, `textFit()`, `label()`, `plotFrame()`, `plotCurve()`, `inner()`, `panel()`, `pointer()`, `tapped()`, `dragged()` |
-| `include/ithaca/view/dialogs.h` | Rozhrani asynchronnich systemovych dialogu (otevrit soubor, slozku, ulozit) bez SDL. | – | gui | `FileFilter`, `Dialogs`, `openFile()`, `openFolder()`, `saveFile()`, `take()` |
+| `include/ithaca/view/dialogs.h` | Rozhrani asynchronnich systemovych dialogu (otevrit soubor, slozku, ulozit) bez SDL; vyber souboru s druhem, typem MIME a velikosti. | – | gui | `FileFilter`, `FileDialogRequest`, `PickedFileInfo`, `mimeTypeForPath()`, `describePickedFiles()`, `Dialogs`, `openFile()`, `openFolder()`, `saveFile()`, `take()`, `openFileTyped()`, `takeFiles()` |
 | `include/ithaca/view/format.h` | Formatovani textu pro widgety (format ve stylu printf do std::string). | – | any | `format()`, `utf8DropLast()`, `fitText()` |
 | `include/ithaca/view/geometry.h` | Geometrie GUI: bod (Vec), obdelnik (Box) a neprusvitne cislo obrazku (ImageId). | – | any | `Vec`, `Box`, `inset()`, `ImageId` |
 | `include/ithaca/view/grid.h` | Mrizka GUI jako cista geometrie: stopy px/fr, Layout, ukrajovani pasu, Flow, pojmenovane oblasti. | – | any | `Track`, `Span`, `out()`, `size()`, `pinned()`, `Layout`, `cell()`, `span()`, `takeTop()`, `takeBottom()`, `takeLeft()`, `takeRight()`, `Flow`, `perRow()`, `item()`, `height()`, `NamedArea`, `NamedLayout`, `area()`, `has()`, `dragColumn()`, `dragRow()`, `dragTrack()`, `setTrackSize()` |

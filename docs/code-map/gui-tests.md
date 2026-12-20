@@ -14,17 +14,20 @@ flowchart LR
         n_tests_gui_test_input_map_cpp["<b>test_input_map.cpp</b><br/>ShortcutLog<br/>ShortcutApp<br/>draw()<br/>openShortcutApp()<br/>pressS()"]:::c60
         n_tests_gui_test_last_box_cpp["<b>test_last_box.cpp</b><br/>BoxLog<br/>BoxApp<br/>draw()<br/>clickAt()<br/>ParamApp"]:::c60
         n_tests_gui_test_status_texts_cpp["<b>test_status_texts.cpp</b><br/>StatusLog<br/>StatusApp<br/>draw()<br/>badgeText()<br/>jobs()"]:::c60
+        n_tests_gui_test_system_cpp["<b>test_system.cpp</b><br/>SystemApp<br/>SystemApp()<br/>Fixture<br/>Fixture()<br/>icon()<br/>f()<br/>MinimalServices<br/>TrayApp<br/>… +5"]:::c60
         n_tests_gui_test_table_cpp["<b>test_table.cpp</b><br/>TableLog<br/>TableApp<br/>draw()"]:::c60
         n_tests_gui_test_widgets_cpp["<b>test_widgets.cpp</b><br/>GalleryApp<br/>GalleryApp()<br/>draw()<br/>Gallery<br/>frames()<br/>move()<br/>press()<br/>release()<br/>… +3"]:::c60
         n_tests_gui_test_window_cpp["<b>test_window.cpp</b><br/>openProbe()<br/>pixelAt()<br/>distinctColors()<br/>PixelApp<br/>PixelApp()<br/>draw()<br/>redLevels()<br/>main()<br/>… +1"]:::c60
     end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c57
+        n_include_ithaca_gui_fake_system_port_h["fake_system_port.h"]:::c57
         n_include_ithaca_gui_images_h["images.h"]:::c57
         n_include_ithaca_gui_texts_h["texts.h"]:::c57
         n_include_ithaca_gui_theme_h["theme.h"]:::c57
         n_src_gui_dialog_results_h["dialog_results.h"]:::c57
         n_src_gui_input_map_h["input_map.h"]:::c57
+        n_src_gui_system_ports_h["system_ports.h"]:::c57
         n_src_gui_theme_internal_h["theme_internal.h"]:::c57
     end
     subgraph n_sg_hooks["hooks"]
@@ -32,6 +35,9 @@ flowchart LR
     end
     subgraph n_sg_io["io"]
         n_include_ithaca_io_image_h["image.h"]:::c68
+    end
+    subgraph n_sg_log["log"]
+        n_include_ithaca_log_log_h["log.h"]:::c70
     end
     subgraph n_sg_testkit["testkit"]
         n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c89
@@ -98,6 +104,13 @@ flowchart LR
     n_tests_gui_test_status_texts_cpp --> n_include_ithaca_view_app_h
     n_tests_gui_test_status_texts_cpp --> n_include_ithaca_view_ui_h
     n_tests_gui_test_status_texts_cpp --> n_tests_gui_gui_test_app_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_gui_app_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_gui_fake_system_port_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_log_log_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_view_app_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_view_ui_h
+    n_tests_gui_test_system_cpp --> n_src_gui_system_ports_h
+    n_tests_gui_test_system_cpp --> n_tests_gui_gui_test_app_h
     n_tests_gui_test_table_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_test_table_cpp --> n_include_ithaca_view_app_h
     n_tests_gui_test_table_cpp --> n_include_ithaca_view_ui_h
@@ -227,6 +240,7 @@ flowchart LR
 | `tests/gui/test_input_map.cpp` | Test prevodu modifikatoru ImGui na view::Mod: Cmd na macOS = ModPrimary i pres prohozeni Super/Ctrl v ImGui, fyzicke ModCtrl a ModSuper, zkratky pres vstriknuty vstup. | gui, view | gui | `ShortcutLog`, `ShortcutApp`, `draw()`, `openShortcutApp()`, `pressS()` |
 | `tests/gui/test_last_box.cpp` | Test AppHost::lastBox: obdelnik prvku podle uplneho id (pushId, panel, tabulka, zalozky po jednotlivych castech, platno, ukazatel), konec cesty, nejednoznacnost; klik na zalozku a klavesu klaviatury vstriknutym vstupem. | gui, view, testkit | gui | `BoxLog`, `BoxApp`, `draw()`, `clickAt()`, `ParamApp` |
 | `tests/gui/test_status_texts.cpp` | Test stavoveho radku s place() (okno i RecordingUi) a prekladu textu knihovny: formatovaci retezce odznaku uloh pres Ui::translate, vychozi ceske texty knihovny s prednosti prekladu aplikace. | gui, view, hooks, util, testkit | gui | `StatusLog`, `StatusApp`, `draw()`, `badgeText()`, `jobs()` |
+| `tests/gui/test_system.cpp` | Test systemove integrace pres AppServices nad falesnym portem (bez okna): ikona v oznamovaci oblasti, skryti textu notifikace podle urovne soukromi, udalosti okna a relace OS, necinnost, prazdny port. | gui, view, log | gui | `SystemApp`, `SystemApp()`, `Fixture`, `Fixture()`, `icon()`, `f()`, `MinimalServices`, `TrayApp`, `TrayApp()`, `allowClose()`, `onFrameBegin()`, `notifyNewMessage()`, `onSystemEvent()` |
 | `tests/gui/test_table.cpp` | Test tabulky nad ImGui bez okna: pevna sirka sloupce v bodech vedle vah, zkraceni dlouheho textu v bunce s vypustkou a plnym textem v napovede. | gui, view | gui | `TableLog`, `TableApp`, `draw()` |
 | `tests/gui/test_widgets.cpp` | Test widgetu doplnenych v M7 pres vstriknuty vstup bez okna: popup, modal, tahlo, ikony, chipy, zalozky, kroky, posuvniky, seznamy, prohlizec slozek, meritko, sluzby okna. | gui, view | gui | `GalleryApp`, `GalleryApp()`, `draw()`, `Gallery`, `frames()`, `move()`, `press()`, `release()`, `click()`, `key()`, `endsWith()` |
 | `tests/gui/test_window.cpp` | Test se skrytym oknem: ukazkova stranka se vykresli, snimek okna, klik pres vstriknuty vstup, zive okno pri zatizenem vlakne, textura z jineho vlakna, unik zdroju. | gui, io | gui | `openProbe()`, `pixelAt()`, `distinctColors()`, `PixelApp`, `PixelApp()`, `draw()`, `redLevels()`, `main()`, `context()` |

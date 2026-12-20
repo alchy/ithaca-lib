@@ -42,7 +42,7 @@ extern "C" {
 /* ITHACA-GUI-CDEF-BEGIN */
 
 // Verze rozhrani: hlavni * 10000 + mensi * 100 + oprava.
-#define ITHACA_GUI_API_VERSION 10000
+#define ITHACA_GUI_API_VERSION 10100
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define ITHACA_GUI_OK 0
@@ -80,6 +80,24 @@ extern "C" {
 #define ITHACA_GUI_MOUSE_LEFT 0
 #define ITHACA_GUI_MOUSE_RIGHT 1
 #define ITHACA_GUI_MOUSE_MIDDLE 2
+
+// Uroven soukromi notifikace (shodne s ithaca::gui::NotificationPrivacy).
+#define ITHACA_GUI_NOTIFY_FULL 0
+#define ITHACA_GUI_NOTIFY_TITLE_ONLY 1
+#define ITHACA_GUI_NOTIFY_GENERIC 2
+
+// Druh systemove udalosti (shodne s ithaca::gui::SystemEventKind).
+#define ITHACA_GUI_EVENT_WINDOW_FOCUS_GAINED 0
+#define ITHACA_GUI_EVENT_WINDOW_FOCUS_LOST 1
+#define ITHACA_GUI_EVENT_WINDOW_MINIMIZED 2
+#define ITHACA_GUI_EVENT_WINDOW_RESTORED 3
+#define ITHACA_GUI_EVENT_SESSION_LOCKED 4
+#define ITHACA_GUI_EVENT_SESSION_UNLOCKED 5
+#define ITHACA_GUI_EVENT_TRAY_ITEM_SELECTED 6
+#define ITHACA_GUI_EVENT_NOTIFICATION_CLICKED 7
+
+// Kolik systemovych udalosti hostitel drzi pro ithaca_gui_host_next_system_event (starsi se zahodi).
+#define ITHACA_GUI_SYSTEM_EVENT_QUEUE_MAX 256
 
 // Pamet vracena knihovnou. Uvolnuje ithaca_gui_buffer_free.
 typedef struct ithaca_gui_buffer {
@@ -168,6 +186,23 @@ ITHACA_GUI_API int32_t ithaca_gui_host_set_screen_capture_protected(ithaca_gui_h
 ITHACA_GUI_API int32_t ithaca_gui_host_is_screen_capture_protected(const ithaca_gui_host* host,
                                                                    int32_t* out_active);
 ITHACA_GUI_API int32_t ithaca_gui_host_request_quit(ithaca_gui_host* host);
+
+// ---- Systemova integrace na AppHost (notifikace, necinnost, zamceni relace, udalosti) ----
+
+ITHACA_GUI_API int32_t ithaca_gui_host_show_notification(ithaca_gui_host* host,
+                                                         const char* id,
+                                                         const char* title,
+                                                         const char* body,
+                                                         int32_t privacy,
+                                                         const char* generic_title,
+                                                         const char* generic_body);
+ITHACA_GUI_API int32_t ithaca_gui_host_user_idle_ms(const ithaca_gui_host* host, uint64_t* out_ms);
+ITHACA_GUI_API int32_t ithaca_gui_host_session_locked(const ithaca_gui_host* host, int32_t* out_locked);
+ITHACA_GUI_API int32_t ithaca_gui_host_set_window_visible(ithaca_gui_host* host, int32_t visible);
+ITHACA_GUI_API int32_t ithaca_gui_host_next_system_event(ithaca_gui_host* host,
+                                                         int32_t* out_kind,
+                                                         ithaca_gui_buffer* out_id);
+ITHACA_GUI_API int32_t ithaca_gui_host_inject_system_event(ithaca_gui_host* host, int32_t kind, const char* id);
 
 // ---- Testovaci a inspekcni metody AppHost ----
 

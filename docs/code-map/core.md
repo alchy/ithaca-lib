@@ -186,6 +186,8 @@ flowchart LR
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c57
         n_include_ithaca_gui_images_h["images.h"]:::c57
+        n_include_ithaca_gui_system_h["system.h"]:::c57
+        n_src_gui_system_ports_h["system_ports.h"]:::c57
     end
     subgraph n_sg_gui_c["gui_c"]
         n_src_gui_c_api_gui_c_cpp["gui_c.cpp"]:::c61
@@ -360,6 +362,7 @@ flowchart LR
     n_include_ithaca_crypto_x25519_h --> n_include_ithaca_core_result_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_core_result_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_gui_system_h --> n_include_ithaca_core_result_h
     n_include_ithaca_hooks_service_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_flat_json_h --> n_include_ithaca_core_result_h
     n_include_ithaca_io_hash_h --> n_include_ithaca_core_result_h
@@ -423,6 +426,7 @@ flowchart LR
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
     n_src_crypto_tls_internal_h --> n_include_ithaca_core_result_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_core_result_h
+    n_src_gui_system_ports_h --> n_include_ithaca_core_result_h
     n_src_net_punch_cpp --> n_include_ithaca_core_result_h
     n_src_net_route_cpp --> n_include_ithaca_core_result_h
     n_src_net_system_proxy_cpp --> n_include_ithaca_core_result_h

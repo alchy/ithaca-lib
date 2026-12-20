@@ -223,6 +223,39 @@ argument fungují dál; hlídá to `test_view_canvas` pohledem napsaným původn
   aktualizace obrázků (`Images`) patří vrstvě `gui`, protože potřebuje `io::Image` a `Result`.
 - **`Dialogs`**: `openFile`, `openFolder`, `saveFile` vracejí číslo dialogu, `take(id, paths)` vydá
   výsledek právě jednou. Dialogy uvnitř okna jsou widgety `beginModal` a `folderBrowser`.
+  Stránka dostane `Dialogs&` od aplikace (ve vrstvě `gui` je to `AppServices::dialogs()`, v testech
+  `testkit::FakeDialogs`). Výsledek se vyzvedává v každém snímku, dokud nepřijde. Když platforma
+  dialog po otevření nedokončí (chyba systému), hlásí se to stejně jako zrušení: prázdný seznam.
+  Volající to od zrušení rozlišit nemůže, chybu zapíše do logu vrstva `gui`.
+
+  **Výběr souboru s typem a velikostí:**
+  - `DialogId openFileTyped(const FileDialogRequest& request)` – `0` = dialog nejde otevřít;
+  - `bool takeFiles(DialogId id, std::vector<PickedFileInfo>& files)` – `true` = vydáno (právě
+    jednou), prázdné `files` = zrušeno; `false` = výsledek ještě není, číslo je neznámé, nebo už byl
+    vydán. Tyto tři případy se nerozlišují, proto si volající po `true` číslo dialogu vynuluje.
+    Na číslo z `openFile*` výsledek vždy přijde (i chyba platformy se hlásí jako zrušení), takže
+    stránka nečeká donekonečna, dokud se sama nezeptá na číslo, které nevydal dialog.
+
+  | Typ | Pole |
+  |---|---|
+  | `FileFilter` | `name` (text pro uživatele), `pattern` (přípony malými písmeny bez teček oddělené středníkem, např. `"png;jpg"`; zda systém porovnává i velká písmena, určuje platforma) |
+  | `FileDialogRequest` | `filters` (`std::vector<FileFilter>`), `start_dir` (výchozí složka, UTF-8, prázdné = výchozí systému), `many` (`bool`, víc souborů najednou, výchozí `false`), `category` (`FileCategory::Any` / `Image` / `Audio`, výchozí `Any`) |
+  | `PickedFileInfo` | `path` (`std::string`, UTF-8), `mime_type` (`std::string`), `size_bytes` (`uint64_t`) |
+
+  Druh je jen nápověda pro platformu (např. výběr fotek); přípony určují výhradně filtry od
+  volajícího. Výchozí implementace volá `openFile` a `take` a typ a velikost doplní
+  `describePickedFiles`. Typ MIME (internetový typ obsahu, např. `image/png`) určí
+  `mimeTypeForPath` podle přípony, ne podle obsahu souboru: png `image/png`, jpg/jpeg `image/jpeg`,
+  gif, webp, heic, bmp `image/<přípona>`, mp3 `audio/mpeg`, m4a `audio/mp4`, aac `audio/aac`,
+  wav `audio/wav`, ogg a opus `audio/ogg`, flac `audio/flac`, pdf `application/pdf`, txt
+  `text/plain`, zip `application/zip`, jinak `application/octet-stream`. Přípona se porovnává bez
+  ohledu na velikost písmen (`FOTO.JPG` = `image/jpeg`). Je to tedy jen odhad a
+  obsah musí ověřit ten, kdo soubor čte. Velikost se čte ze souborového systému v okamžiku
+  vyzvednutí. Hodnota `0` znamená prázdný soubor, nebo soubor, který nejde přečíst; nerozlišují se.
+  Soubor se navíc mezi vyzvednutím a čtením může změnit nebo zmizet. Volající proto soubor otevře
+  (např. `io::openFileHandle` nebo `io::loadImage`, viz [io.md](io.md)), chybu otevření ošetří a
+  velikost ověří znovu při čtení. Pořadí kontrol (typ, velikost) u více souborů volí volající.
+  Dialogy v Pythonu (`ithaca.gui`) vystavené nejsou.
 - **`IPage`**: `id`, `title`, `draw(Ui&, Box)`, `onShow`, `onHide`, `onDrop`. **`IApp`**:
   `onFrameBegin(FrameInfo)`, `draw(Ui&)`, `onDrop`, `allowClose`, `quitRequested`, `onShutdown`.
   Spuštění s oknem (`runApp`, `AppServices`: titulek, schránka, obrázky, dialogy) přidá vrstva `gui`.
@@ -234,7 +267,8 @@ argument fungují dál; hlídá to `test_view_canvas` pohledem napsaným původn
 - Chyby volajícího (index sítě mimo rozsah, `popClip` bez `pushClip`, `end*` bez `begin*`) jsou
   nedefinované ve skutečném okně a **viditelné v testech**: `ProbeCanvas::bad`, řádek
   `!! unbalanced end of …` v přepisu `RecordingUi`.
-- `Dialogs::open*` vrací `0`, když dialog nejde otevřít; `take` vrací prázdný seznam při zrušení.
+- `Dialogs::open*` vrací `0`, když dialog nejde otevřít; `take` a `takeFiles` vracejí při zrušení
+  `true` a prázdný výstupní seznam.
 - Chybu operace ukazuje stránka sama z dat hook vrstvy (`JobInfo::error`, `ServiceStatus::error`) –
   typicky `ui.statusBar(text, StatusKind::Error)`.
 
@@ -280,6 +314,38 @@ void drawMasterPage(ithaca::view::Ui& ui, ithaca::hooks::IParamSet& master, floa
     canvas.rect({plot.x, plot.y, plot.w * peak, plot.h}, bar, 4.f);
     canvas.text({plot.right(), plot.y}, format("%.0f %%", peak * 100.f).c_str(), Ink::Text, Font::Number, Align::Right);
 }
+```
+
+Výběr obrázku s typem a velikostí (stejný postup ověřuje test `test_testkit_fake_dialogs`):
+
+```cpp
+#include <ithaca/view/dialogs.h>
+
+// Stranka si pamatuje cislo dialogu a v kazdem snimku se pta, zda uz uzivatel vybral.
+struct AvatarPicker {
+    ithaca::view::DialogId pending = 0;
+
+    // Vraci false, kdyz dialog nejde otevrit (stranka ukaze chybu).
+    bool open(ithaca::view::Dialogs& dialogs) {
+        ithaca::view::FileDialogRequest request;
+        request.filters = {{"Obrazky", "png;jpg;jpeg"}};
+        request.category = ithaca::view::FileCategory::Image;   // napoveda pro platformu
+        pending = dialogs.openFileTyped(request);                // 0 = dialog nejde otevrit
+        return pending != 0;
+    }
+
+    // Vola se kazdy snimek. Vraci true, kdyz je vybrany soubor do 5 MiB. Zruseni, prazdny nebo
+    // necitelny soubor a soubor nad 5 MiB vraci false; skutecna stranka je rozlisi pro uzivatele.
+    bool poll(ithaca::view::Dialogs& dialogs, ithaca::view::PickedFileInfo& out) {
+        std::vector<ithaca::view::PickedFileInfo> files;
+        if (pending == 0 || !dialogs.takeFiles(pending, files)) return false;
+        pending = 0;
+        if (files.empty()) return false;                         // uzivatel zrusil
+        if (files[0].size_bytes == 0 || files[0].size_bytes > 5u * 1024u * 1024u) return false;
+        out = files[0];                                          // path, mime_type ("image/png"), size_bytes
+        return true;
+    }
+};
 ```
 
 ## Hooky

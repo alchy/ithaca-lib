@@ -42,10 +42,25 @@ add_library(ithaca_gui STATIC
     imgui_canvas.cpp
     imgui_ui.cpp
     imgui_ui_more.cpp
+    system_ports.cpp
     texts.cpp
     theme.cpp
     ${_font_files})
 add_library(ithaca::gui ALIAS ithaca_gui)
+
+# Adaptery systemove integrace (gui/system.h): ikona v oznamovaci oblasti, notifikace, zamceni
+# relace, necinnost. Jinde nez na macOS a Windows plati prazdny port ze system_ports.cpp.
+if(APPLE)
+    # Objective-C++ se preklada prekladacem C++ (-x objective-c++), bez enable_language(OBJCXX):
+    # ten by musel byt v korenovem CMakeLists kazdeho projektu, ktery knihovnu pripoji.
+    target_sources(ithaca_gui PRIVATE system_macos.mm)
+    set_source_files_properties(system_macos.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc")
+    target_link_libraries(ithaca_gui PRIVATE
+        "-framework AppKit" "-framework CoreGraphics" "-framework Foundation" "-framework UserNotifications")
+elseif(WIN32)
+    target_sources(ithaca_gui PRIVATE system_windows.cpp)
+    target_link_libraries(ithaca_gui PRIVATE shell32 user32 gdi32 wtsapi32)
+endif()
 
 ithaca_target_defaults(ithaca_gui)
 target_compile_features(ithaca_gui PUBLIC cxx_std_20)

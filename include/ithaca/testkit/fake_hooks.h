@@ -195,10 +195,11 @@ public:
     // Co stranka o dialogu rekla.
     struct Request {
         view::DialogId id = 0;
-        std::string    kind;          // "openFile", "openFolder", "saveFile"
+        std::string    kind;          // "openFile", "openFolder", "saveFile", "openFileTyped"
         std::string    start;         // vychozi slozka nebo cesta
         bool           many = false;
         std::vector<view::FileFilter> filters;
+        view::FileCategory category = view::FileCategory::Any;   // jen u "openFileTyped"
     };
 
     std::vector<Request> requests;    // vsechny zadosti v poradi
@@ -217,8 +218,26 @@ public:
         finished_.erase(it);
         return true;
     }
+    view::DialogId openFileTyped(const view::FileDialogRequest& request) override {
+        const view::DialogId id = add("openFileTyped", request.start_dir, request.many, request.filters);
+        requests.back().category = request.category;
+        return id;
+    }
+    // Vysledek z finishFiles() ma prednost; jinak jako view::Dialogs (take + metadata souboru).
+    bool takeFiles(view::DialogId id, std::vector<view::PickedFileInfo>& files) override {
+        const auto it = finished_files_.find(id);
+        if (it != finished_files_.end()) {
+            files = it->second;
+            finished_files_.erase(it);
+            return true;
+        }
+        return view::Dialogs::takeFiles(id, files);
+    }
     // "Uzivatel dialog zavrel": prazdny seznam = zrusil. Vlakno: GUI (test). Chybu nehlasi.
     void finish(view::DialogId id, std::vector<std::string> paths) { finished_[id] = std::move(paths); }
+    // Totez pro takeFiles() s hotovym typem a velikosti (bez skutecnych souboru na disku).
+    // Vlakno: GUI (test). Chybu nehlasi.
+    void finishFiles(view::DialogId id, std::vector<view::PickedFileInfo> files) { finished_files_[id] = std::move(files); }
 
 private:
     view::DialogId add(const char* kind, const std::string& start, bool many, const std::vector<view::FileFilter>& filters) {
@@ -232,6 +251,7 @@ private:
         return request.id;
     }
     std::map<view::DialogId, std::vector<std::string>> finished_;
+    std::map<view::DialogId, std::vector<view::PickedFileInfo>> finished_files_;
 };
 
 // Sestavi JobInfo pro testy seznamu uloh. Vlakno: GUI (test). Chybu nehlasi.

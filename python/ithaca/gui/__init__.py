@@ -43,6 +43,35 @@ class DiagnosticKind(IntEnum):
     DANGER_LOCKED = 3
 
 
+class NotificationPrivacy(IntEnum):
+    """Kolik textu notifikace smi videt operacni system (shodne s gui::NotificationPrivacy)."""
+
+    FULL = 0        # titulek i text
+    TITLE_ONLY = 1  # titulek; misto textu generic_body
+    GENERIC = 2     # misto titulku generic_title (prazdne = titulek aplikace), misto textu generic_body
+
+
+class SystemEventKind(IntEnum):
+    """Druh systemove udalosti (shodne s gui::SystemEventKind)."""
+
+    WINDOW_FOCUS_GAINED = 0
+    WINDOW_FOCUS_LOST = 1
+    WINDOW_MINIMIZED = 2
+    WINDOW_RESTORED = 3
+    SESSION_LOCKED = 4
+    SESSION_UNLOCKED = 5
+    TRAY_ITEM_SELECTED = 6
+    NOTIFICATION_CLICKED = 7
+
+
+@dataclass(frozen=True)
+class SystemEvent:
+    """Systemova udalost; `id` jen u TRAY_ITEM_SELECTED a NOTIFICATION_CLICKED."""
+
+    kind: SystemEventKind
+    id: str = ""
+
+
 class StatusKind(IntEnum):
     """Druh zpravy ve stavovem radku."""
 
@@ -79,6 +108,10 @@ _QR_ECC_NAMES: dict[str, int] = {
     "medium": 2,
     "m": 2,
 }
+
+
+_NOT_FOUND = 2
+_UNSUPPORTED = 5
 
 
 class Box(NamedTuple):
@@ -980,6 +1013,80 @@ class AppHost:
         check(self._lib.ithaca_gui_host_is_screen_capture_protected(self._host, active))
         return bool(active[0])
 
+    # -- Systemova integrace (notifikace, necinnost, zamceni relace, udalosti) --
+
+    def show_notification(
+        self,
+        title: str,
+        body: str = "",
+        *,
+        id: str = "",
+        privacy: NotificationPrivacy = NotificationPrivacy.FULL,
+        generic_title: str = "",
+        generic_body: str = "",
+    ) -> None:
+        """Ukaze lokalni notifikaci; text se skryje podle `privacy` driv, nez ho dostane OS.
+
+        Vyjimka GuiError: UNSUPPORTED (beh bez okna, skryte okno, macOS mimo .app, Linux),
+        INVALID_ARGUMENT (prilis dlouhe id/titulek/text, prazdny titulek), DEVICE.
+        """
+        self._require_open()
+        check(
+            self._lib.ithaca_gui_host_show_notification(
+                self._host,
+                c_str(self._ffi, id),
+                c_str(self._ffi, title),
+                c_str(self._ffi, body),
+                int(NotificationPrivacy(privacy)),
+                c_str(self._ffi, generic_title),
+                c_str(self._ffi, generic_body),
+            )
+        )
+
+    def user_idle_ms(self) -> int | None:
+        """Milisekundy od posledniho vstupu uzivatele v celem systemu; None = system to nehlasi."""
+        self._require_open()
+        out = self._ffi.new("uint64_t*")
+        code = self._lib.ithaca_gui_host_user_idle_ms(self._host, out)
+        if code == _UNSUPPORTED:
+            return None
+        check(code)
+        return int(out[0])
+
+    def session_locked(self) -> bool | None:
+        """Zamcena relace OS; None = system zamceni nehlasi (zamek aplikace nesmi predpokladat odemceno)."""
+        self._require_open()
+        out = self._ffi.new("int32_t*")
+        code = self._lib.ithaca_gui_host_session_locked(self._host, out)
+        if code == _UNSUPPORTED:
+            return None
+        check(code)
+        return bool(out[0])
+
+    def set_window_visible(self, visible: bool) -> None:
+        """Skryje nebo ukaze okno (zavreni do oznamovaci oblasti); smycka snimku bezi dal."""
+        self._require_open()
+        check(self._lib.ithaca_gui_host_set_window_visible(self._host, 1 if visible else 0))
+
+    def next_system_event(self) -> SystemEvent | None:
+        """Vyzvedne nejstarsi systemovou udalost (doruci je frame()); None = zadna neni.
+
+        Hostitel drzi nejvys 256 udalosti, starsi zahodi - volejte po kazdem frame().
+        """
+        self._require_open()
+        kind = self._ffi.new("int32_t*")
+        buf = self._ffi.new("ithaca_gui_buffer*")
+        code = self._lib.ithaca_gui_host_next_system_event(self._host, kind, buf)
+        if code == _NOT_FOUND:
+            return None
+        check(code)
+        return SystemEvent(SystemEventKind(kind[0]), take_buffer(self._ffi, self._lib, buf).decode("utf-8", "replace"))
+
+    def inject_system_event(self, kind: SystemEventKind, id: str = "") -> None:
+        """Test: podstrci systemovou udalost; dojde v dalsim frame()."""
+        self._require_open()
+        check(self._lib.ithaca_gui_host_inject_system_event(self._host, int(SystemEventKind(kind)), c_str(self._ffi, id)))
+
     def request_quit(self) -> None:
         if not self._closed and self._host is not None:
             self._lib.ithaca_gui_host_request_quit(self._host)
@@ -1034,7 +1141,10 @@ __all__ = [
     "DiagnosticKind",
     "GuiError",
     "LibraryNotFoundError",
+    "NotificationPrivacy",
     "StatusKind",
+    "SystemEvent",
+    "SystemEventKind",
     "Ui",
     "WidgetNotFoundError",
     "current_theme",
