@@ -163,9 +163,10 @@ port klíčů zařízení (`ithaca/crypto/device_keys.h`; v aplikaci ho dodá pr
 `crypto::SoftwareDeviceKeys::generate()` z `ithaca/crypto/software_device_keys.h`, vrací
 `Result<std::unique_ptr<SoftwareDeviceKeys>>`; `SoftwareDeviceKeys` je podtřída `DeviceKeys`).
 Vlastní údaje pro seznam zařízení dá port: `deviceIdOf(keys.signingPublicKey())` (vrací `Result<DeviceId>`),
-`keys.keyAgreementPublicKey()` a podpis `secure::signKeyAgreementKey(keys)` (`ithaca/ap/secure/signatures.h`, vrací
-`Result<crypto::P256Signature>`; podpis vytváří příjemce při zápisu svého záznamu do seznamu zařízení).
+`keys.keyAgreementPublicKey()` a podpis `secure::signKeyAgreementKey(keys)` (`ithaca/ap/secure/signatures.h`,
+`Result<crypto::P256Signature> signKeyAgreementKey(crypto::DeviceKeys& device_keys)`; podpis vytváří příjemce při zápisu svého záznamu do seznamu zařízení).
 Metody portu `signingPublicKey()` a `keyAgreementPublicKey()` vrací přímo `crypto::P256PublicKey`.
+Vše ze `seal.h` (včetně `kSealToDeviceOverheadBytes`) je ve jmenném prostoru `ithaca::ap::secure`.
 `ByteView` v podpisech výše je `crypto::ByteView` (`std::span<const uint8_t>`). V Pythonu jsou `device_id` (32 B) a `key_agreement_key` (65 B)
 `bytes` – např. z `keys.describe()` nebo ze seznamu zařízení – a klíče jsou `ithaca.ap.core.DeviceKeys`
 (`generate()`, `from_serialized()` nebo hardwarové klíče, viz [ap_python](ap_python.md)).

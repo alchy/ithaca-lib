@@ -126,7 +126,7 @@ std::string emailHint(std::string_view email);
 ```
 
 `Status`, `Result` a `errorText` jsou ve jmenném prostoru `ithaca` (`ithaca/core/result.h`). `writeEvent`
-píše do předaného `log::Logger` (typicky `log::Logger::instance()`); kam záznamy jdou (soubor, konzole,
+píše do předaného `log::Logger` (typicky globální `static Logger& log::Logger::instance()`); kam záznamy jdou (soubor, konzole,
 odběratel `addSubscriber(std::function<void(const log::LogEntry&)>)`), nastavuje aplikace podle
 [log](log.md). Výsledek: `Result<std::string>` má `ok()`, `value()` (zpráva JSON) a `error()`; `Status` má `ok()` a
 `message` (anglický text chyby, `errorText(status)` dá „`InvalidArgument: …`“):
@@ -220,6 +220,8 @@ with core.AppEventCatalog(catalog_json) as catalog:      # vadný katalog = ap.I
         print("chyba logu:", error)
 ```
 
+- **Typy polí v JSON katalogu (Python):** `"text"`, `"integer"`, `"seconds"`, `"boolean"`, `"id16"`,
+  `"id32"`, `"fingerprint"` a `"enum:<jméno>"` (jméno z `"enums"`); vadný katalog vyhodí už konstruktor.
 - **Zápis v Pythonu:** knihovna z Pythonu do loggeru nepíše; `encode` vrátí záznam s `channel`, `level`
   a `message` a zapíše ho aplikace do svého logu, např.
   `logging.getLogger(record.channel).log(getattr(logging, record.level), record.message)`.

@@ -249,7 +249,11 @@ se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`]
   `MailboxStored`, `OperationFailed{std::string operation, error; uint32_t retry_after}`; úplný seznam
   v [ap_device](../api/ap_device.md)), `std::vector<DeviceRecord> devices()` (kopie), `Status setSetting(…)`,
   `control::MailboxItemId` = `std::array<uint8_t, 16>`, `control::DeviceId` = `std::array<uint8_t, 32>`;
-  texty chyb (`message`) jsou `std::string`.
+  texty chyb (`message`) jsou `std::string`. `Options::directory` v C++ odpovídá klíči `"profile"` v JSON
+  voleb C API a parametru `profile` v Pythonu.
+- Python: `ap.Device(profile, protocol_versions=[1, 2])` je kontextový manažer; `set_setting`, `connect`,
+  `wait_connected`, `devices()` (záznamy s `device_id`, `this_device`, …) a ostatní metody mají
+  stejný význam jako v C++ – úplné podpisy v [ap_python](../api/ap_python.md).
 - `control::ByteView` i `crypto::ByteView` jsou týž typ `std::span<const uint8_t>` (předá se i `std::vector<uint8_t>`);
   chyba `Result` se čte `result.error().code` / `.message`, u `Status` přímo `status.code` / `status.message`.
 - Do `sealToDevice` patří obsah **do 32 686 B**, jinak `putMailbox` box odmítne (`InvalidArgument`).
@@ -294,7 +298,8 @@ if (!session.ok() && failure == device::ConnectFailure::PeerOffline) {
     if (!box.ok()) {
         // NotFound = cíl bez známého dohodového klíče, VerificationFailed = podpis v seznamu neplatí
     } else if (Status put = me.putMailbox(peer_device_id, box.value(), 3600); !put.ok()) {
-        // Io = bez spojení s relay, InvalidArgument = box mimo meze, Unsupported = relay bez verze 2
+        // Io = bez spojení s relay: box podržet a poslat znovu po dalším Connected;
+        // InvalidArgument = box mimo meze, Unsupported = relay bez verze 2 (box zahodit)
     }
 }
 
