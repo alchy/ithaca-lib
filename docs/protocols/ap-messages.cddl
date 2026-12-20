@@ -1,4 +1,8 @@
-; ap – schema ridicich zprav, verze 1 (CDDL, RFC 8610). Zavazne; prehled je v ap-messages.md.
+; ap – schema ridicich zprav, verze 1 a 2 (CDDL, RFC 8610). Zavazne; prehled je v ap-messages.md.
+;
+; Verze 2 (kap. 9 prehledu) jen pridava: pole `commit` v device_add_request a device_add_pending,
+; zpravy device_add_challenge/reveal, push_*, mailbox_* a oznameni device_add_challenged/revealed/claimed
+; a mailbox_available. Posilaji se jen po spojeni, ktere v `hello` vyjednalo verzi 2.
 ;
 ; Vsechny zpravy jsou deterministicke CBOR (RFC 8949, 4.2.1). Prijemce dekoduje prisne:
 ; Klice map jsou vzdy text (v uvozovkach). Neznamy klic, opakovany klic, nekanonicky tvar nebo hodnota mimo toto schema = chyba `invalid`.
@@ -9,12 +13,15 @@ message = request / response / notification
 request = hello / register / register_confirm / account_init / register_cancel
         / device_add_request / device_add_confirm / device_add_approve / device_add_reject
         / connect / ping
+        / device_add_challenge / device_add_reveal                                  ; verze 2
+        / push_register / push_unregister / mailbox_put / mailbox_fetch / mailbox_ack ; verze 2
 
 response = response_success / response_error
 
 notification = register_email_confirmed / register_expired
              / device_add_pending / device_add_result / device_add_resolved
              / incoming_session / device_list_update / devices_status / bye
+             / device_add_challenged / device_add_revealed / device_add_claimed / mailbox_available ; verze 2
 
 ; ---------------------------------------------------------------------------------------------
 ; Zakladni typy
@@ -109,6 +116,7 @@ response_error = {"reply_to": request_id, "error": error}
 
 result = empty_result / hello_result / register_result / register_confirm_result
        / device_add_request_result / device_add_confirm_result / connect_result
+       / mailbox_put_result / mailbox_fetch_result                                ; verze 2
 empty_result = {}
 
 error = {"code": error_code_with_retry, "retry_after": 1..86400}
@@ -118,6 +126,7 @@ error_code_with_retry = "throttled" / "unavailable"
 error_code_plain = "version_incompatible" / "realm_unknown" / "realm_full" / "realm_locked"
                  / "bad_code" / "expired" / "peer_offline" / "already_resolved" / "stale_list"
                  / "not_allowed" / "invalid" / "unknown_type"
+                 / "mailbox_full" / "group_limit" / "group_member_limit"       ; verze 2
 
 ping = {"type": "ping", "request_id": request_id}                       ; vysledek empty_result
 
@@ -239,6 +248,7 @@ device_add_request = {
   "device_class": device_class,
   "key_agreement_key": p256_public_key,
   "key_agreement_signature": ecdsa_signature,
+  ? "commit": pairing_commit,               ; verze 2 (povinne, kdyz je vyjednana verze 2)
 }
 device_add_request_result = {"pairing_id": pairing_id, "expires_at": timestamp}
 
@@ -262,6 +272,7 @@ device_add_pending = {
   "expires_at": timestamp,                  ; konec platnosti parovani (pairing_id)
   "client_address": client_address,
   ? "replaces_device_id": device_id,
+  ? "commit": pairing_commit,               ; verze 2: jen spojenim verze 2 a jen u zadosti se zavazkem
 }
 
 device_add_approve = {
@@ -355,3 +366,61 @@ realm_entry = {
   "slots_free": uint .le 1000000,
   "locked": bool,
 }
+
+; ---------------------------------------------------------------------------------------------
+; Verze 2: parovaci kod se zavazkem (ap-messages.md kap. 9.1, docs/ap/pairing.md)
+; ---------------------------------------------------------------------------------------------
+
+pairing_commit = bstr .size 32            ; SHA-256("ap-pair-commit/1" || signing_key || key_agreement_key || nonce_b)
+pairing_nonce = bstr .size 32             ; nahodne, 256 bitu
+
+device_add_challenge = {                  ; schvalujici zarizeni A -> relay; vysledek empty_result
+  "type": "device_add_challenge",
+  "request_id": request_id,
+  "pairing_id": pairing_id,
+  "nonce_a": pairing_nonce,
+}
+device_add_reveal = {                     ; nove zarizeni B -> relay; vysledek empty_result
+  "type": "device_add_reveal",
+  "request_id": request_id,
+  "pairing_id": pairing_id,
+  "nonce_b": pairing_nonce,
+}
+device_add_challenged = {"type": "device_add_challenged", "pairing_id": pairing_id, "nonce_a": pairing_nonce}
+device_add_revealed = {"type": "device_add_revealed", "pairing_id": pairing_id, "nonce_b": pairing_nonce}
+device_add_claimed = {"type": "device_add_claimed", "pairing_id": pairing_id, "claimed_by_device_id": device_id}
+
+; ---------------------------------------------------------------------------------------------
+; Verze 2: push a offline schranka (ap-messages.md kap. 9.2, docs/ap/mailbox.md)
+; ---------------------------------------------------------------------------------------------
+
+push_platform = "fcm" / "apns"
+push_token = tstr .regexp "[!-~]{1,4096}"   ; tajemstvi: nikdy do logu
+mailbox_item_id = bstr .size 16           ; nahodne, prideluje relay
+mailbox_box = bstr .size (1..32768)       ; zapecetny box, pro relay nepruhledny
+
+push_register = {"type": "push_register", "request_id": request_id, "platform": push_platform, "token": push_token}
+push_unregister = {"type": "push_unregister", "request_id": request_id}
+
+mailbox_put = {
+  "type": "mailbox_put",
+  "request_id": request_id,
+  "target_device_id": device_id,
+  "box": mailbox_box,
+  "expires_in": 1..604800,                ; sekundy
+}
+mailbox_put_result = {"item_id": mailbox_item_id, "expires_at": timestamp}
+
+mailbox_fetch = {"type": "mailbox_fetch", "request_id": request_id, "max_items": 1..64}
+mailbox_fetch_result = {"items": [0*64 mailbox_item], "more": bool}
+mailbox_item = {
+  "item_id": mailbox_item_id,
+  "from_device_id": device_id,            ; tvrzeni relay; puvod overuje az obsah boxu
+  "box": mailbox_box,
+  "stored_at": timestamp,
+  "expires_at": timestamp,
+}
+
+mailbox_ack = {"type": "mailbox_ack", "request_id": request_id, "item_ids": [1*64 mailbox_item_id]}
+
+mailbox_available = {"type": "mailbox_available", "pending_items": 1..512}

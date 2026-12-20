@@ -191,3 +191,40 @@ TEST_CASE("verze 2: push a offline schranka - tvary, meze a strankovani") {
         CHECK(decoded.response.error.code == code);
     }
 }
+
+TEST_CASE("ap_control messages v2: kazdy priklad verze 2 z messages.json se dekoduje a zakoduje zpet na stejne bajty") {
+    const io::Json fixture = ap_test::loadFixture("messages.json");
+    size_t checked = 0;
+    for (const io::Json& example : fixture.at("version_2")) {
+        const std::string name = example.at("name").get<std::string>();
+        const std::string rule = example.at("rule").get<std::string>();
+        CAPTURE(name);
+        const std::vector<uint8_t> bytes = ap_test::hexBytes(example.at("cbor"));
+        const DecodedMessage message = decodeMessage(bytes);
+        REQUIRE(message.failure == DecodeFailure::None);
+        Result<std::vector<uint8_t>> encoded = makeError(ErrorCode::Internal, "not encoded");
+        switch (*message.kind) {
+            case MessageKind::Request:
+                encoded = encodeRequest(message.request);
+                break;
+            case MessageKind::Notification:
+                encoded = encodeNotification(message.notification);
+                break;
+            case MessageKind::Response:
+                if (message.response.is_error) {
+                    encoded = encodeError(message.response.reply_to, message.response.error);
+                } else {
+                    const MessageType type = rule.find("mailbox_put_result") != std::string::npos ? MessageType::MailboxPut
+                                                                                                   : MessageType::MailboxFetch;
+                    const Result<ResultBody> result = decodeResult(type, message.response.result);
+                    REQUIRE_MESSAGE(result.ok(), errorText(result.error()));
+                    encoded = encodeResult(message.response.reply_to, result.value());
+                }
+                break;
+        }
+        REQUIRE_MESSAGE(encoded.ok(), errorText(encoded.error()));
+        CHECK(ap_test::toHex(encoded.value()) == ap_test::toHex(bytes));
+        ++checked;
+    }
+    CHECK(checked == 16);
+}

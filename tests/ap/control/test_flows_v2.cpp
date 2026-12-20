@@ -293,3 +293,18 @@ TEST_CASE("ap_control v2: mailbox_fetch - polozky, ktere se nevejdou do zpravy, 
     CHECK(fetched->items.size() == 1);   // dva plne boxy (2 x 32 KiB) se do 65 519 B nevejdou
     CHECK(fetched->more);
 }
+
+TEST_CASE("ap_control v2: po vypadku spojeni nove zarizeni zadost se zavazkem zahodi (commitment_lost)") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");
+    s.relay.drop(mac);
+    Connection& again = s.relay.open("mac_again", "mac");
+    const DeviceAddEnded* ended = again.last<DeviceAddEnded>();
+    REQUIRE(ended != nullptr);
+    CHECK(ended->end == DeviceAddEnd::Discarded);
+    CHECK(ended->discard_reason == "commitment_lost");
+    CHECK(again.client->confirmPairingCode(s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    (void)pc;
+}

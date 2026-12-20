@@ -40,6 +40,8 @@ je v kořenovém [`../README.md`](../README.md).
 | [api/ap_c.md](api/ap_c.md) | ploché C API `ap_c.h` a sdílená knihovna `ap` (cíl `ithaca::ap_shared`): pravidla rozhraní, seznam funkcí (`ap_client_*`, `ap_server_*`, `ap_session_*`), tvary JSON, čas záznamů logu, sestavení a instalace |
 | [api/ap_python.md](api/ap_python.md) | balíček Pythonu `ithaca.ap` (cffi nad C API): `ap.core` (včetně `DeviceSession` a příkladu od `connect` k datům), `ap.server` – rozhraní pro relay (příkazy a výsledky), kde se hledá sdílená knihovna |
 | [ap/design.md](ap/design.md) | `ithaca::ap`: zadání protokolu ap – vrstvy L0–L6 (síť, kryptografie, identita, služba, API pro C++ i Python), řezy R1–R8; zdroj pravdy pro projekt ap |
+| [ap/pairing.md](ap/pairing.md) | párování se závazkem (verze 2 zpráv): QR jako hlavní cesta, krátký kód (6 číslic) jako záloha, kryptografie, API po vrstvách s příklady v C++ i Pythonu, rozbor hrozeb |
+| [ap/mailbox.md](ap/mailbox.md) | offline schránka a push (verze 2 zpráv): zapečetěné boxy pro offline zařízení, meze, `peer_offline`, API s příklady, povinnosti relay |
 | [protocols/ap-protocol.md](protocols/ap-protocol.md) | bajty protokolu ap na drátě (závazně): otisky, obal relay, ap obal, rámce, podpisy, obalení tajemství |
 | [protocols/ap-registry.md](protocols/ap-registry.md) | seznam zařízení (závazně): formát, podpis, pravidla přijetí, nová verze |
 | [protocols/ap-messages.md](protocols/ap-messages.md) | katalog řídicích zpráv ap (zařízení ↔ `ap-relay`), chybové kódy; schéma [`ap-messages.cddl`](protocols/ap-messages.cddl) |

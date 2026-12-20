@@ -856,6 +856,54 @@ def build_message_values(w):
     ]
 
 
+def build_version2_values(w):
+    """Priklady zprav verze 2 (parovani se zavazkem, push, schranka): (jmeno, pravidlo CDDL, smer, hodnota)."""
+    pairing = w.pairing_id
+    nonce_a, nonce_b = seed("pairing nonce_a"), seed("pairing nonce_b")
+    commit = fmt.pairing_commit(w.mac.signing_key, w.mac.key_agreement_key, nonce_b)
+    item_id = seed("mailbox item")[:16]
+    box = seed("mailbox box") * 4
+    request = {"type": "device_add_request", "request_id": 2, "email": EMAIL, "device_name": w.mac.name,
+               "device_class": "computer", "key_agreement_key": w.mac.key_agreement_key,
+               "key_agreement_signature": w.mac.key_agreement_signature, "commit": commit}
+    pending = {"type": "device_add_pending", "pairing_id": pairing, "device_name": w.mac.name,
+               "device_class": "computer", "signing_key": w.mac.signing_key,
+               "key_agreement_key": w.mac.key_agreement_key,
+               "key_agreement_signature": w.mac.key_agreement_signature, "requested_at": TIME + 540,
+               "expires_at": TIME + 840, "client_address": "203.0.113.7", "commit": commit}
+    item = {"item_id": item_id, "from_device_id": w.pc.device_id, "box": box, "stored_at": TIME + 600,
+            "expires_at": TIME + 4200}
+    return [
+        ("device_add_request_commit", "device_add_request", "device_to_relay", request),
+        ("device_add_pending_commit", "device_add_pending", "relay_to_device", pending),
+        ("device_add_challenge", "device_add_challenge", "device_to_relay",
+         {"type": "device_add_challenge", "request_id": 7, "pairing_id": pairing, "nonce_a": nonce_a}),
+        ("device_add_challenged", "device_add_challenged", "relay_to_device",
+         {"type": "device_add_challenged", "pairing_id": pairing, "nonce_a": nonce_a}),
+        ("device_add_reveal", "device_add_reveal", "device_to_relay",
+         {"type": "device_add_reveal", "request_id": 4, "pairing_id": pairing, "nonce_b": nonce_b}),
+        ("device_add_revealed", "device_add_revealed", "relay_to_device",
+         {"type": "device_add_revealed", "pairing_id": pairing, "nonce_b": nonce_b}),
+        ("device_add_claimed", "device_add_claimed", "relay_to_device",
+         {"type": "device_add_claimed", "pairing_id": pairing, "claimed_by_device_id": w.pc.device_id}),
+        ("push_register", "push_register", "device_to_relay",
+         {"type": "push_register", "request_id": 9, "platform": "apns", "token": "0f3a9c2b7d41e8a6"}),
+        ("push_unregister", "push_unregister", "device_to_relay", {"type": "push_unregister", "request_id": 10}),
+        ("mailbox_put", "mailbox_put", "device_to_relay",
+         {"type": "mailbox_put", "request_id": 11, "target_device_id": w.mac.device_id, "box": box,
+          "expires_in": 3600}),
+        ("mailbox_put_result", response("mailbox_put_result"), "relay_to_device",
+         {"reply_to": 11, "result": {"item_id": item_id, "expires_at": TIME + 4200}}),
+        ("mailbox_fetch", "mailbox_fetch", "device_to_relay", {"type": "mailbox_fetch", "request_id": 12, "max_items": 64}),
+        ("mailbox_fetch_result", response("mailbox_fetch_result"), "relay_to_device",
+         {"reply_to": 12, "result": {"items": [item], "more": False}}),
+        ("mailbox_ack", "mailbox_ack", "device_to_relay",
+         {"type": "mailbox_ack", "request_id": 13, "item_ids": [item_id]}),
+        ("mailbox_available", "mailbox_available", "relay_to_device", {"type": "mailbox_available", "pending_items": 1}),
+        ("error_mailbox_full", "response_error", "relay_to_device", {"reply_to": 11, "error": {"code": "mailbox_full"}}),
+    ]
+
+
 def build_invalid_values(w):
     """Priklady, ktere schema musi odmitnout: (popis, pravidlo, hodnota)."""
     hello = {"type": "hello", "request_id": 1, "realm": REALM, "protocol_versions": [1], "device_info": w.pc.info()}
@@ -918,6 +966,10 @@ def build_messages(w):
     ]
     invalid = [{"description": description, "rule": rule, "value": readable(value), "cbor": hexa(cbor.encode(value))}
                for description, rule, value in build_invalid_values(w)]
+    version_2 = []
+    for name, rule, direction, value in build_version2_values(w):
+        version_2.append({"name": name, "rule": rule, "direction": direction, "value": readable(value),
+                          "cbor": hexa(cbor.encode(value))})
     document = {
         "description": "Priklad kazde ridici zpravy v deterministickem CBOR, overeny proti "
                        "docs/protocols/ap-messages.cddl; priklady ramcu L2, verejneho API (JSON) a zprav, ktere "
@@ -928,11 +980,13 @@ def build_messages(w):
             "value": "obsah citelne (bajty jako hex text)",
             "cbor": "zprava na drate (otevreny text ramce obalu relay)",
             "json": "telo odpovedi verejneho API",
+            "version_2": "priklady zprav verze 2 (posilaji se jen po spojeni, ktere vyjednalo verzi 2)",
         },
         "messages": examples,
         "frames": frames,
         "public_api": public,
         "invalid": invalid,
+        "version_2": version_2,
     }
     return document, encoded
 
@@ -1171,6 +1225,11 @@ def cross_checks(documents):
         for rule in (item["rule"], "message"):
             if not valid(rule, data):
                 errors.append("zprava %s neodpovida pravidlu CDDL %s" % (item["name"], rule))
+    for item in messages["version_2"]:
+        data = bytes.fromhex(item["cbor"])
+        for rule in (item["rule"], "message"):
+            if not valid(rule, data):
+                errors.append("zprava verze 2 %s neodpovida pravidlu CDDL %s" % (item["name"], rule))
     for item in messages["frames"]:
         if not valid(item["rule"], bytes.fromhex(item["cbor"])):
             errors.append("ramec %s neodpovida pravidlu CDDL %s" % (item["name"], item["rule"]))

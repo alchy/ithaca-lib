@@ -44,7 +44,7 @@ ENUMS = {
     "registration_step": ["register", "confirm", "account_init"],
     "device_add_step": ["request", "confirm", "result"],
     "device_add_outcome": ["approved", "rejected", "expired"],
-    "device_add_discard": ["not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed"],
+    "device_add_discard": ["not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost"],
     "device_add_rejection": ["user_rejected", "device_id_mismatch", "key_agreement_signature_invalid"],
     "session_refusal": ["role_client", "unknown_device", "self"],
     "message_rejection": ["invalid", "unknown_type", "too_large", "unexpected_reply"],

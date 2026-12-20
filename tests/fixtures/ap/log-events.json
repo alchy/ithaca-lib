@@ -189,7 +189,8 @@
       "not_confirmed",
       "list_rejected",
       "user_key_mismatch",
-      "unwrap_failed"
+      "unwrap_failed",
+      "commitment_lost"
     ],
     "device_add_rejection": [
       "user_rejected",

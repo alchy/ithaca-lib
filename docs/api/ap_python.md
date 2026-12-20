@@ -189,6 +189,43 @@ for req in pocitac.pending_requests():
     pocitac.approve_device_add(req.pairing_id)   # nebo pocitac.reject_device_add(req.pairing_id)
 ```
 
+### 4.2a Verze 2: QR a krátký kód (`protocol_versions=[1, 2]`)
+
+S `ap.Device(..., protocol_versions=[1, 2])` na obou zařízeních (a relay s verzí 2) nové zařízení
+ukáže **QR** (`event.pairing_qr` v `pairing_code_ready`), schvalující počítač ho naskenuje
+(`verify_pairing_qr`), otevře žádost (`claim_device_add`) a obě strany dostanou krátký kód
+`pairing_sas_ready` (6 číslic, záloha bez kamery). Celý příklad, chyby a rozbor hrozeb:
+[`../ap/pairing.md`](../ap/pairing.md), kap. 5.1.
+
+```python
+# schvalující počítač
+for event in pocitac.wait_events(timeout_ms=1000):
+    if event.event == "device_add_requested" and event.commitment:
+        pocitac.verify_pairing_qr(event.pairing_id, naskenovany_text)   # VerificationFailedError = podvrh
+        pocitac.claim_device_add(event.pairing_id)
+    elif event.event == "pairing_sas_ready" and event.approver:
+        pocitac.approve_device_add(event.pairing_id)
+# nové zařízení: po "pairing_sas_ready" (approver False) a porovnání kódu novy.confirm_pairing_code()
+```
+
+Funkce bez sítě v `ithaca.ap.core`: `pairing_commit`, `verify_pairing_commit`, `pairing_sas`,
+`pairing_qr_text`, `parse_pairing_qr`, `verify_pairing_qr`, `connect_failure_name`.
+
+### 4.2b Verze 2: offline schránka, push a `PeerOfflineError`
+
+```python
+try:
+    session = dev.connect_to(peer_device_id, "notes")
+except ap.PeerOfflineError:                       # cíl nemá spojení; err.failure == "peer_offline"
+    dev.mailbox_put(peer_device_id, zapeceteny_box, expires_in=3600)   # -> "mailbox_stored"
+dev.register_push("fcm", token)                   # -> "push_registered"; token nelogovat
+# "mailbox_available" -> dev.mailbox_fetch(64) -> "mailbox_fetched": event["items"], event.more
+# -> dev.mailbox_ack([item.item_id for item in event["items"]]) -> "mailbox_acked"
+```
+
+Pozor: pole `items` čtěte `event["items"]` – `event.items` je metoda slovníku. Podrobně:
+[`../ap/mailbox.md`](../ap/mailbox.md).
+
 ### 4.3 Seznam zařízení, přejmenování a okamžité odvolání (`revoke`)
 
 - `dev.devices()` vrátí seznam zařízení z podepsaného seznamu účtu (kryptograficky ověřeno)
@@ -419,12 +456,12 @@ def on_ws_frame(frame_bytes: bytes, now_ms: int) -> bytes:
 
 | Třída / funkce | Hlavní metody a vlastnosti |
 |---|---|
-| `ap.Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None, contact_applications=None, default_realm=None, primary_service_key_pin=None, secondary_relay=None, require_service_key_pin=False, invisible=False, allow_phone_user_key=False, hardware_keys=None, callbacks=None)` | Context manager (`with`), `gateway_state`, `invisible`, `status()`, `set_setting(k, v)`, `set_primary_pin(key)`, `set_secondary_relay(relay, key)`, `set_invisible(bool)`, `set_contact_peers(peers)`, `delete_hardware_keys()`, `connect()`, `wait_connected(ms)`, `disconnect()`, `reconnect_now()`, `wait_events(ms)` (+ `_async`), `register_account(email)`, `complete_registration(totp)`, `cancel_registration()`, `request_device_add(email)`, `confirm_device_add(totp)`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add(id)`, `reject_device_add(id)`, `devices()`, `rename(id, name)`, `revoke(id)`, `reset_account()`, `forget_service_key()`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync(group_id, members, remove=False)`, `connect_to` (+ `_async`), `accept_incoming`, `reject_incoming`, `pending_incoming()`, `sessions()`, `free()` |
+| `ap.Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None, contact_applications=None, default_realm=None, primary_service_key_pin=None, secondary_relay=None, require_service_key_pin=False, invisible=False, allow_phone_user_key=False, hardware_keys=None, callbacks=None)` | Context manager (`with`), `gateway_state`, `invisible`, `status()`, `set_setting(k, v)`, `set_primary_pin(key)`, `set_secondary_relay(relay, key)`, `set_invisible(bool)`, `set_contact_peers(peers)`, `delete_hardware_keys()`, `connect()`, `wait_connected(ms)`, `disconnect()`, `reconnect_now()`, `wait_events(ms)` (+ `_async`), `register_account(email)`, `complete_registration(totp)`, `cancel_registration()`, `request_device_add(email)`, `confirm_device_add(totp)`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add(id)`, `reject_device_add(id)`, `devices()`, `rename(id, name)`, `revoke(id)`, `reset_account()`, `forget_service_key()`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync(group_id, members, remove=False)`, verze 2 (`protocol_versions=[1, 2]`): `claim_device_add(id)`, `verify_pairing_qr(id, qr)`, `register_push(platform, token)`, `unregister_push()`, `mailbox_put(target, box, expires_in=604800)`, `mailbox_fetch(max_items=64)`, `mailbox_ack(item_ids)`; `connect_to(..., typed_failure=True)` (+ `_async`), `accept_incoming`, `reject_incoming`, `pending_incoming()`, `sessions()`, `free()` |
 | `ap.Session` | Context manager (`with`), `wait_open(ms)` (+ `_async`), `send(bytes)` (+ `_async`), `receive(ms)` → `(bytes, Record)` (+ `_async`), `state()`, `close()`, `free()` |
 | `ap.HardwareKeys` | `HardwareKeys(signing_public_key, agreement_public_key, sign, agree, key_store_name="python_hw", delete_keys=None)` |
 | `ap.p256_der_to_raw64(der)` | Přísný převod ECDSA P-256 podpisu z ASN.1 DER na 64 B Low-S `r \|\| s` |
 | `ap.last_error_info()` | Strukturovaná diagnostika poslední chyby vlákna: `Record(code, error_name, category, detail)` |
-| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `describe_device_list`, `encode_event`, `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `Connection`, `SessionConnection` |
+| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `pairing_commit`, `verify_pairing_commit`, `pairing_sas`, `pairing_qr_text`, `parse_pairing_qr`, `verify_pairing_qr`, `connect_failure_name`, `describe_device_list`, `encode_event`, `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `Connection`, `SessionConnection` |
 
 ---
 
@@ -437,10 +474,10 @@ Při chybě vyhodí C API výjimku **`ap.ApError`** (nebo specifickou podtřídu
 | Kód | `error_name` | `category` | Výjimka v Pythonu | Kdy typicky nastává |
 |---|---|---|---|---|
 | `1` | `InvalidArgument` | `usage` | `ap.InvalidArgumentError` | Špatný parametr, volání ve špatném stavu (např. změna `relay` za běhu spojení, chybějící pin při `require_service_key_pin=True`, shodná adresa primárního a sekundárního relay). |
-| `2` | `NotFound` | `not_found` | `ap.ApError` | Neexistující profil při `create=False`, neznámé zařízení, cílové zařízení je offline, DNS jméno relay nenalezeno. |
+| `2` | `NotFound` | `not_found` | `ap.NotFoundError` (cíl offline v `connect_to`: `ap.PeerOfflineError`, podtřída) | Neexistující profil při `create=False`, neznámé zařízení, cílové zařízení je offline, DNS jméno relay nenalezeno. Chyby `connect_to` nesou `err.failure` (`"peer_offline"`, `"timeout"`, …). |
 | `3` | `Io` | `io` | `ap.ApError` | Řídicí spojení nebo datová noha právě není otevřená, selhání sítě / disku. |
 | `4` | `Format` | `format` | `ap.FormatError` | Poškozený soubor profilu, neplatné CBOR nebo nekanonický DER podpis v `p256_der_to_raw64`. |
-| `5` | `Unsupported` | `usage` | `ap.ApError` | Brána odmítla verzi klienta, nebo volání `delete_hardware_keys()` nad softwarovými klíči / bez `delete_keys` callbacku. |
+| `5` | `Unsupported` | `usage` | `ap.ApError` | Metoda verze 2 bez vyjednané verze 2 (`protocol_versions`); brána odmítla verzi klienta, nebo volání `delete_hardware_keys()` nad softwarovými klíči / bez `delete_keys` callbacku. |
 | `6` | `Busy` | `transient` | `ap.ApError` | Složku profilu už drží otevřenou jiný proces (nebo druhá instance `ap.Device`), případně HTTP 429 z `compat`. |
 | `8` | `Timeout` | `transient` | `ap.ApError` | Vypršela časová mez `wait_connected`, `connect_to` nebo `session.wait_open`. |
 | `9` | `Device` | `hardware` | `ap.ApError` | Callback v `ap.HardwareKeys` vyhodil výjimku nebo vrátil chybu čipu. |
@@ -481,4 +518,5 @@ Testovací sada v `python/tests/ap_api/` se spouští přes CTest (`ctest --test
 | `test_flows.py` | Všech 11 referenčních toků `control-flows.json` (`ControlClient` × `ControlServer` v paměti) bajt po bajtu. |
 | `test_session.py` | Koncově šifrované relace `DeviceSession`, výměna seznamů, přenos 1 MiB oběma směry, detekce podvržených rámců a odvolaných zařízení. |
 | `test_network.py` | Reálné TLS + WebSocket na `127.0.0.1`, ověřování X.509 certifikátů, `Connection`, `SessionConnection` a `asyncio`. |
+| `test_pairing_mailbox.py` | Shoda C++ = Python: zavazek, SAS a QR (QR z C++ ověřené nezávislou implementací v Pythonu a naopak), přísné čtení QR, toky verze 2 (QR + krátký kód, schránka, push, protějšek verze 1). |
 | `test_device.py` | Fasáda `ap.Device` nad reálným TLS serverem a `DeviceRelay`: `with` bloky, registrace, párování, `HardwareKeys`, `gateway_state`, `invisible`, `secondary_relay`, kontakty, `group_edges_sync` a okamžité odpojení relací při `revoke`. |

@@ -1,4 +1,4 @@
-# ap – katalog zpráv (verze 1)
+# ap – katalog zpráv (verze 1 a 2)
 
 Zprávy mezi zařízením a `ap-relay` pro kroky 0 → V3.
 Návrh: [`../ap/design.md`](../ap/design.md) (vrstva A).
@@ -35,7 +35,7 @@ v CBOR: `tests/fixtures/ap/messages.json`; celé toky (zprávy v pořadí a log 
 | `role` | `client` · `server` · `both` | |
 | `application` | text | `[a-z][a-z0-9]{0,31}` (`shell`, `chat`, `notes`, `remoteadmin`) |
 | `request_id` | číslo 0 … 2³²−1 | odesílatel čísluje od 1, na spojení se neopakuje |
-| `protocol_versions` | pole 1–8 čísel, vzestupně | verze řídicích zpráv, které zařízení umí (dnes `[1]`) |
+| `protocol_versions` | pole 1–8 čísel, vzestupně | verze řídicích zpráv, které zařízení umí (výchozí `[1]`; `[1, 2]` zapne kap. 9) |
 | `registration_id`, `pairing_id`, `session_id` | bajty, 16 | náhodné (128 bitů), přiděluje relay |
 | `registration_code` | text, 4 číslice | kód k porovnání se stránkou z e-mailu |
 | `totp_code` | text, 6 číslic | |
@@ -271,7 +271,57 @@ přímé cestě zatím netečou. Vnější adresu zjišťují strany u STUN své
 | `invalid` | chybná nebo nepodepsaná data |
 | `unknown_type` | neznámý `type` |
 | `unavailable` | relay dočasně nemůže (Redis, přetížení); pole `retry_after` |
+| `invite_invalid`, `invite_expired`, `contact_limit` | pozvánky a kontakty |
+| `mailbox_full` | verze 2: schránka cíle je plná (512 položek, 4 MiB, nebo 128 od tohoto odesílatele) |
+| `group_limit` | verze 2: účet má nejvýš 128 skupin |
+| `group_member_limit` | verze 2: skupina má nejvýš 32 členů |
 
 Podrobný důvod chyby jde jen do auditu relay, ne klientovi. Zasáhne-li mez a realm je znám, nese
 auditní událost (`register`, `device_add`) pole `limit` = která mez to byla; bez známého realmu
 jde omezení do provozního logu (`request_throttled`). Viz [`ap-log-events.md`](ap-log-events.md).
+
+## 9. Verze 2: párování se závazkem, offline schránka, push
+
+Verze 2 **jen přidává**: nové zprávy a volitelná pole. Posílají se jen po spojení, které
+v `hello` vyjednalo verzi 2 (`protocol_versions` obou stran obsahuje 2). Zpráva verze 2 po spojení
+verze 1 = `unknown_type`; protějšek bez verze 2 = `version_incompatible` (jen když verzi 2 vyžaduje).
+Příklady v CBOR: `tests/fixtures/ap/messages.json`, pole `version_2`.
+
+### 9.1 Párování se závazkem (QR a krátký kód)
+
+Průběh, kryptografie, formát QR a rozbor hrozeb: [`../ap/pairing.md`](../ap/pairing.md).
+
+| Zpráva | Směr | Pole | Výsledek | Chyby |
+|---|---|---|---|---|
+| `device_add_request` | B → relay | + `commit` (32 B) – **povinné** při vyjednané verzi 2 | beze změny | `invalid` (chybí / navíc u verze 1) |
+| `device_add_pending` | relay → A | + `commit` – jen spojením verze 2 | – | – |
+| `device_add_challenge` | A → relay | `pairing_id`, `nonce_a` (32 B) | `{}` | `expired`, `already_resolved` (otevřelo jiné zařízení), `not_allowed` (bez závazku, už otevřená), `peer_offline` (B nemá spojení), `unavailable` |
+| `device_add_challenged` | relay → B (oznámení) | `pairing_id`, `nonce_a` | – | – |
+| `device_add_reveal` | B → relay | `pairing_id`, `nonce_b` (32 B) | `{}` | `invalid` (nesedí se závazkem), `expired`, `not_allowed` |
+| `device_add_revealed` | relay → A (oznámení) | `pairing_id`, `nonce_b` | – | – |
+| `device_add_claimed` | relay → ostatní počítače účtu (oznámení) | `pairing_id`, `claimed_by_device_id` | – | – |
+
+- `commit = SHA-256("ap-pair-commit/1" ‖ signing_key ‖ key_agreement_key ‖ nonce_b)`;
+  `pairing_sas` (6 číslic) a text QR viz `pairing.md`, kap. 4.
+- `device_add_challenge` smí poslat jen počítač účtu online; relay žádost atomicky sváže s prvním
+  zařízením, které ji otevřelo. `device_add_approve` žádosti se závazkem přijme jen od něj a až
+  po `device_add_reveal`.
+- B pošle `device_add_reveal` jen jednou a jen po `device_add_challenged`.
+
+### 9.2 Offline schránka a push
+
+Zásady, meze a povinnosti relay: [`../ap/mailbox.md`](../ap/mailbox.md).
+
+| Zpráva | Směr | Pole | Výsledek | Chyby |
+|---|---|---|---|---|
+| `push_register` | zařízení → relay | `platform` (`fcm` · `apns`), `token` (1–4096 tisknutelných ASCII znaků; tajemství) | `{}` | `not_allowed`, `throttled` |
+| `push_unregister` | zařízení → relay | – | `{}` | `not_allowed` |
+| `mailbox_put` | zařízení → relay | `target_device_id`, `box` (1–32 768 B, neprůhledný), `expires_in` (1–604 800 s) | `{item_id (16 B), expires_at}` | `mailbox_full`, `not_allowed`, `throttled`, `unavailable` |
+| `mailbox_fetch` | zařízení → relay | `max_items` (1–64) | `{items: [{item_id, from_device_id, box, stored_at, expires_at}], more}` | `not_allowed`, `unavailable` |
+| `mailbox_ack` | zařízení → relay | `item_ids` (1–64 různých 16B id) | `{}` | `not_allowed` |
+| `mailbox_available` | relay → zařízení (oznámení) | `pending_items` (1–512) | – | – |
+
+- Jen registrované zařízení. `target_device_id` nesmí být toto zařízení.
+- Odpověď `mailbox_fetch` se vejde do jedné zprávy (65 519 B): relay vrátí méně položek a
+  `more = true`; položky jdou od nejstarší. Položka zmizí až po `mailbox_ack` nebo vypršení.
+- `from_device_id` je tvrzení relay; původ ověřuje obsah boxu.

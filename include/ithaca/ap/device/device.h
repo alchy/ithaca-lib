@@ -106,7 +106,8 @@ struct DeviceAddCompleted {
     std::string         user_id;
     secure::Fingerprint safety_code{};
 };
-// Pridani tohoto zarizeni skoncilo bez vysledku: "rejected", "expired" nebo "discarded".
+// Pridani tohoto zarizeni skoncilo bez vysledku: "rejected", "expired", "discarded" nebo (verze 2)
+// "commitment_lost" (vypadek spojeni behem parovani se zavazkem - zacit znovu).
 struct DeviceAddEnded {
     std::string reason;
 };

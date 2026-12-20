@@ -108,6 +108,26 @@ podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`, `recent_a
 
 `application` je jméno aplikace nad relací podle schématu zpráv: `[a-z][a-z0-9]{0,31}`.
 
+### Verze 2: QR a krátký kód, schránka, push, typovaný `peer_offline`
+
+`Options::protocol_versions = {1, 2}` (výchozí `{1}`); vyjednaná verze je v
+`DeviceStatus::protocol_version`. Bez ní vrací nové metody `Unsupported`.
+Průvodci s příklady v C++ a Pythonu: [`../ap/pairing.md`](../ap/pairing.md) (kap. 5.1),
+[`../ap/mailbox.md`](../ap/mailbox.md) (kap. 3).
+
+| Skupina | Metody | Události |
+|---|---|---|
+| párování – schvalující počítač | `claimDeviceAdd(pairing_id)`, `verifyPairingQr(pairing_id, qr_text)`; `approveDeviceAdd` až po `pairing_sas_ready` | `pairing_sas_ready`, `pairing_commit_mismatch`, `device_add_claimed_elsewhere` |
+| párování – nové zařízení | beze změny; `confirmPairingCode()` až po `pairing_sas_ready` | `pairing_code_ready` (+ `pairing_qr`), `pairing_sas_ready`, `device_add_ended` (+ důvod `commitment_lost`) |
+| push | `registerPush(platform, token)`, `unregisterPush()` | `push_registered`, `push_unregistered` |
+| schránka | `putMailbox(target, box, expires_in = 604800)`, `fetchMailbox(max_items = 64)`, `ackMailbox(item_ids)` | `mailbox_stored`, `mailbox_fetched`, `mailbox_acked`, `mailbox_available` |
+| relace | `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` | – |
+
+`DeviceStatus` navíc: `pairing_qr`, `pairing_sas`, `protocol_version`. `PendingRequest` navíc:
+`commitment`, `pairing_sas`. Chyby metod jako u ostatních operací (`Io`, `InvalidArgument`,
+`Unsupported`); odmítnutí relay = `operation_failed`. Log: viz `pairing.md` kap. 6 a
+`mailbox.md` kap. 6 (SAS, nonce, QR, token a obsah boxu se nelogují).
+
 ### Přejmenování a odvolání
 
 `rename` a `revoke` smí jen počítač, který drží uživatelský klíč: podepíše novou verzi seznamu a
@@ -136,6 +156,14 @@ počítače je na místě nový účet.
 | `device_add_resolved` | žádost je vyřízená | `pairing_id`, `outcome`, `by_this_device` |
 | `devices_changed` | seznam nebo stav zařízení se změnil – přečíst `devices()` | `device_list_version` |
 | `incoming_session` | jiné zařízení účtu se chce spojit; do 30 s `acceptIncoming` / `rejectIncoming` | `session_id`, `from_device_id`, `from_device_name`, `application` |
+| `pairing_sas_ready` | verze 2: krátký kód je známý (obě strany) | `pairing_id`, `pairing_sas`, `approver` |
+| `pairing_commit_mismatch` | verze 2: závazek nesedí, žádost zamítnuta (A) | `pairing_id`, `new_device_id` |
+| `device_add_claimed_elsewhere` | verze 2: žádost otevřelo jiné zařízení | `pairing_id`, `claimed_by_device_id` |
+| `push_registered` / `push_unregistered` | verze 2: relay přijal / zapomněl token | `platform` / – |
+| `mailbox_stored` | verze 2: box je ve schránce cíle | `item_id`, `target_device_id`, `expires_at` |
+| `mailbox_fetched` | verze 2: položky schránky | `items` [`item_id`, `from_device_id`, `box`, `stored_at`, `expires_at`], `more` |
+| `mailbox_acked` | verze 2: položky smazány | `item_ids` |
+| `mailbox_available` | verze 2: ve schránce čekají položky – `fetchMailbox()` | `pending_items` |
 | `operation_failed` | relay operaci odmítl | `operation`, `error`, `retry_after`; u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
 | `storage_failed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |
 

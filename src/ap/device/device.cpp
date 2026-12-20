@@ -668,8 +668,10 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 pairing_code.reset();
                 pairing_qr.clear();
                 pairing_sas.clear();
+                // Verze 2: zadost se zavazkem po vypadku spojeni (nonce_b je jen v pameti) = "commitment_lost".
                 push(DeviceAddEnded{ended.end == control::DeviceAddEnd::Rejected  ? "rejected"
                                     : ended.end == control::DeviceAddEnd::Expired ? "expired"
+                                    : ended.discard_reason == "commitment_lost"   ? "commitment_lost"
                                                                                   : "discarded"});
             },
             [&](const control::DeviceAddRequested& requested) {
