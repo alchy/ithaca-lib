@@ -112,7 +112,8 @@ Result<std::string> resolveSiblingExecutable(std::string_view exe_name) {
         return makeError(ErrorCode::NotFound, "no program next to the application: " + shown);
     }
     if (ec) return makeError(ErrorCode::Io, "cannot inspect " + shown + ": " + ec.message());
-    // Odkaz by mohl vest mimo slozku aplikace (podvrzeny pomocny program): odmitnout.
+    // Odkaz by mohl vest mimo slozku aplikace (podvrzeny pomocny program): odmitnout. Kontroly plati jen
+    // v okamziku volani (cesta se spousti pozdeji): predpoklad je slozka aplikace zapisovatelna jen spravcem.
     if (status.type() == std::filesystem::file_type::symlink) return makeError(ErrorCode::Io, "program next to the application is a symbolic link: " + shown);
     if (status.type() != std::filesystem::file_type::regular) return makeError(ErrorCode::Io, "not a regular file: " + shown);
 #if !defined(_WIN32)

@@ -207,6 +207,9 @@ Result<std::string> resolveSiblingExecutable(std::string_view exe_name);
 | `NotFound` | soubor ve složce aplikace není (v `PATH` se nehledá) |
 | `Io` | soubor je symbolický odkaz (mohl by vést mimo složku aplikace), není běžný soubor, na POSIX nemá právo spuštění, nebo OS nevydal cestu |
 
+Kontroly platí v okamžiku volání; mezi nimi a spuštěním programu nic nebrání výměně souboru. Ochrana
+proto předpokládá, že do složky aplikace smí zapisovat jen instalátor (správce), ne běžný uživatel ani útočník.
+
 Funkce nelogují; chybu loguje volající (text chyby obsahuje cestu, ne tajemství). **V Pythonu se
 nepoužívá a Python obdobu nemá**: pomocné programy (enklávu `ap-totp`) spouští jen aplikace v C++;
 Python skripty ithaca-lib žádný program vedle sebe nespouštějí.
