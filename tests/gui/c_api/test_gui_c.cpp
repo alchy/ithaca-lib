@@ -165,3 +165,57 @@ TEST_CASE("gui_c: bezokenni AppHost, klik na tlacitko, vstup textu a citliva sch
     ithaca_gui_host_free(host);
     ithaca_gui_set_theme("n1");
 }
+
+TEST_CASE("gui_c: systemova integrace bez okna - notifikace nepodporovana, udalosti pres frontu") {
+    TestState state;
+    ithaca_gui_app_config cfg;
+    ithaca_gui_app_config_init(&cfg);
+    cfg.app_id = "ithaca-gui-c-system-test";
+    cfg.headless = 1;
+    cfg.remember_window = 0;
+    ithaca_gui_host* host = nullptr;
+    REQUIRE(ithaca_gui_host_open(&cfg, &onDraw, &onFrame, &state, &host) == ITHACA_GUI_OK);
+
+    CHECK(ithaca_gui_host_show_notification(host, "n1", "Titulek", "text", ITHACA_GUI_NOTIFY_GENERIC, "", "") ==
+          ITHACA_GUI_UNSUPPORTED);
+    CHECK(ithaca_gui_host_show_notification(host, "n1", "Titulek", "text", 3, nullptr, nullptr) == ITHACA_GUI_INVALID_ARGUMENT);
+    uint64_t idle = 0;
+    CHECK(ithaca_gui_host_user_idle_ms(host, &idle) == ITHACA_GUI_UNSUPPORTED);
+    CHECK(ithaca_gui_host_user_idle_ms(host, nullptr) == ITHACA_GUI_INVALID_ARGUMENT);
+    int32_t locked = -1;
+    CHECK(ithaca_gui_host_session_locked(host, &locked) == ITHACA_GUI_UNSUPPORTED);
+
+    int32_t kind = -1;
+    ithaca_gui_buffer id = {nullptr, 0};
+    CHECK(ithaca_gui_host_next_system_event(host, &kind, &id) == ITHACA_GUI_NOT_FOUND);
+    CHECK(ithaca_gui_host_inject_system_event(host, 8, nullptr) == ITHACA_GUI_INVALID_ARGUMENT);
+    REQUIRE(ithaca_gui_host_inject_system_event(host, ITHACA_GUI_EVENT_TRAY_ITEM_SELECTED, "quit") == ITHACA_GUI_OK);
+    REQUIRE(ithaca_gui_host_inject_system_event(host, ITHACA_GUI_EVENT_SESSION_LOCKED, nullptr) == ITHACA_GUI_OK);
+    int32_t running = 0;
+    REQUIRE(ithaca_gui_host_frame(host, &running) == ITHACA_GUI_OK);
+
+    REQUIRE(ithaca_gui_host_next_system_event(host, &kind, &id) == ITHACA_GUI_OK);
+    CHECK(kind == ITHACA_GUI_EVENT_TRAY_ITEM_SELECTED);
+    CHECK(std::string(reinterpret_cast<const char*>(id.data), id.size) == "quit");
+    ithaca_gui_buffer_free(&id);
+    REQUIRE(ithaca_gui_host_next_system_event(host, &kind, &id) == ITHACA_GUI_OK);
+    CHECK(kind == ITHACA_GUI_EVENT_SESSION_LOCKED);
+    CHECK(id.size == 0);
+    CHECK(ithaca_gui_host_session_locked(host, &locked) == ITHACA_GUI_OK);
+    CHECK(locked == 1);
+    CHECK(ithaca_gui_host_set_window_visible(host, 0) == ITHACA_GUI_OK);
+
+    // Fronta je omezena: starsi udalosti se zahodi.
+    for (int i = 0; i < ITHACA_GUI_SYSTEM_EVENT_QUEUE_MAX + 10; ++i) {
+        REQUIRE(ithaca_gui_host_inject_system_event(host, ITHACA_GUI_EVENT_WINDOW_FOCUS_LOST, nullptr) == ITHACA_GUI_OK);
+    }
+    REQUIRE(ithaca_gui_host_frame(host, &running) == ITHACA_GUI_OK);
+    int count = 0;
+    while (ithaca_gui_host_next_system_event(host, &kind, &id) == ITHACA_GUI_OK) {
+        ithaca_gui_buffer_free(&id);
+        ++count;
+    }
+    CHECK(count == ITHACA_GUI_SYSTEM_EVENT_QUEUE_MAX);
+
+    ithaca_gui_host_free(host);
+}

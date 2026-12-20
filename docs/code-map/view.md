@@ -50,6 +50,7 @@ flowchart LR
         n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c58
         n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c58
         n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c58
+        n_tests_gui_test_system_cpp["test_system.cpp"]:::c58
         n_tests_gui_test_table_cpp["test_table.cpp"]:::c58
         n_tests_gui_test_widgets_cpp["test_widgets.cpp"]:::c58
     end
@@ -188,6 +189,8 @@ flowchart LR
     n_tests_gui_test_last_box_cpp --> n_include_ithaca_view_ui_h
     n_tests_gui_test_status_texts_cpp --> n_include_ithaca_view_app_h
     n_tests_gui_test_status_texts_cpp --> n_include_ithaca_view_ui_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_view_app_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_view_ui_h
     n_tests_gui_test_table_cpp --> n_include_ithaca_view_app_h
     n_tests_gui_test_table_cpp --> n_include_ithaca_view_ui_h
     n_tests_gui_test_widgets_cpp --> n_include_ithaca_view_ui_h

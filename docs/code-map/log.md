@@ -61,6 +61,14 @@ flowchart LR
         n_src_gui_app_host_cpp["app_host.cpp"]:::c55
         n_src_gui_images_cpp["images.cpp"]:::c55
         n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c55
+        n_src_gui_system_macos_mm["system_macos.mm"]:::c55
+        n_src_gui_system_windows_cpp["system_windows.cpp"]:::c55
+    end
+    subgraph n_sg_gui_tests["gui-tests"]
+        n_tests_gui_test_system_cpp["test_system.cpp"]:::c58
+    end
+    subgraph n_sg_gui_c["gui_c"]
+        n_src_gui_c_api_gui_c_cpp["gui_c.cpp"]:::c59
     end
     subgraph n_sg_io["io"]
         n_src_io_private_file_cpp["private_file.cpp"]:::c66
@@ -121,8 +129,11 @@ flowchart LR
     n_src_cb11_c_api_cb11_c_cpp --> n_include_ithaca_log_log_h
     n_src_gui_app_host_cpp --> n_include_ithaca_log_app_log_h
     n_src_gui_app_host_cpp --> n_include_ithaca_log_log_h
+    n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_log_log_h
     n_src_gui_images_cpp --> n_include_ithaca_log_log_h
     n_src_gui_imgui_canvas_cpp --> n_include_ithaca_log_log_h
+    n_src_gui_system_macos_mm --> n_include_ithaca_log_log_h
+    n_src_gui_system_windows_cpp --> n_include_ithaca_log_log_h
     n_src_io_private_file_cpp --> n_include_ithaca_log_log_h
     n_src_log_app_log_cpp --> n_include_ithaca_log_app_log_h
     n_src_log_app_log_cpp --> n_include_ithaca_util_config_dir_h
@@ -144,6 +155,7 @@ flowchart LR
     n_src_view3d_viewport_cpp --> n_include_ithaca_log_log_h
     n_tests_ap_events_example_ap_events_cpp --> n_include_ithaca_log_log_h
     n_tests_ap_support_ap_test_util_h --> n_include_ithaca_log_log_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_log_log_h
     n_tests_log_crash_child_cpp --> n_include_ithaca_log_log_h
     n_tests_log_example_log_cpp --> n_include_ithaca_log_app_log_h
     n_tests_log_example_log_cpp --> n_include_ithaca_log_log_h

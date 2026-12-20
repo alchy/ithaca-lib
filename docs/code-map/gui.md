@@ -6,11 +6,13 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["<b>app.h</b><br/>DisplayInfo<br/>AppSpec<br/>FramePacing<br/>AppServices<br/>setTitle()<br/>requestQuit()<br/>openUrl()<br/>revealInFileManager()<br/>… +32"]:::c55
+        n_include_ithaca_gui_app_h["<b>app.h</b><br/>DisplayInfo<br/>AppSpec<br/>FramePacing<br/>AppServices<br/>setTitle()<br/>requestQuit()<br/>openUrl()<br/>revealInFileManager()<br/>… +35"]:::c55
+        n_include_ithaca_gui_fake_system_port_h["<b>fake_system_port.h</b><br/>FakeSystemPort<br/>setLocked()<br/>showTray()<br/>showNotification()<br/>takeEvents()"]:::c55
         n_include_ithaca_gui_images_h["<b>images.h</b><br/>PixelRect<br/>Images<br/>load()<br/>create()<br/>update()<br/>release()<br/>size()<br/>postUpdate()<br/>… +10"]:::c55
+        n_include_ithaca_gui_system_h["<b>system.h</b><br/>TrayMenuItem<br/>TrayIcon<br/>NotificationPrivacy<br/>Notification<br/>SystemNotification<br/>SystemEventKind<br/>SystemEvent<br/>SystemState<br/>… +7"]:::c55
         n_include_ithaca_gui_texts_h["<b>texts.h</b><br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c55
         n_include_ithaca_gui_theme_h["<b>theme.h</b><br/>ThemeId<br/>setTheme()<br/>currentTheme()<br/>isDarkTheme()<br/>themeKey()<br/>themeLabel()<br/>setUiScale()<br/>uiScale()<br/>… +1"]:::c55
-        n_src_gui_app_host_cpp["<b>app_host.cpp</b><br/>DialogCall<br/>onDialogDone()<br/>SdlDialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>makeCall()<br/>WindowState<br/>… +46"]:::c55
+        n_src_gui_app_host_cpp["<b>app_host.cpp</b><br/>DialogCall<br/>onDialogDone()<br/>SdlDialogs<br/>openFile()<br/>openFolder()<br/>saveFile()<br/>makeCall()<br/>WindowState<br/>… +51"]:::c55
         n_src_gui_dialog_results_h["<b>dialog_results.h</b><br/>DialogResults<br/>begin()<br/>complete()<br/>take()<br/>pending()<br/>Entry"]:::c55
         n_src_gui_fonts_cpp["<b>fonts.cpp</b><br/>RoleFont<br/>roleIndex()<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c55
         n_src_gui_fonts_h["<b>fonts.h</b><br/>ResolvedFont<br/>loadFonts()<br/>applyFontScale()<br/>resolveFont()<br/>measureText()"]:::c55
@@ -22,6 +24,10 @@ flowchart LR
         n_src_gui_imgui_ui_more_cpp["<b>imgui_ui_more.cpp</b><br/>popupName()<br/>toUnit()<br/>std::clamp()<br/>fromUnit()<br/>drawIcon()<br/>c()<br/>ImGuiUi::lineRowHeight()<br/>ImGuiUi::openPopup()<br/>… +35"]:::c55
         n_src_gui_imgui_ui_util_h["<b>imgui_ui_util.h</b><br/>labelOf()<br/>dirOf()<br/>drawIcon()"]:::c55
         n_src_gui_input_map_h["<b>input_map.h</b><br/>toImGuiKey()<br/>modsFromImGui()<br/>currentMods()<br/>sendModsToImGui()<br/>fillInput()"]:::c55
+        n_src_gui_system_macos_mm["<b>system_macos.mm</b><br/>EventQueue<br/>toNs()<br/>fromNs()<br/>makeImage()<br/>MacSystemPort<br/>showTray()<br/>hideTray()<br/>showNotification()<br/>… +2"]:::c55
+        n_src_gui_system_ports_cpp["<b>system_ports.cpp</b><br/>NullSystemPort<br/>showNotification()<br/>validateTrayIcon()<br/>okStatus()<br/>applyNotificationPrivacy()"]:::c55
+        n_src_gui_system_ports_h["<b>system_ports.h</b><br/>makeNativeSystemPort()<br/>makeNullSystemPort()<br/>validateTrayIcon()<br/>applyNotificationPrivacy()"]:::c55
+        n_src_gui_system_windows_cpp["<b>system_windows.cpp</b><br/>toWide()<br/>out()<br/>copyField()<br/>makeIcon()<br/>WindowsSystemPort<br/>showTray()<br/>hideTray()<br/>showNotification()<br/>… +10"]:::c55
         n_src_gui_texts_cpp["<b>texts.cpp</b><br/>TextPair<br/>addLibraryTranslations()<br/>libraryTextKeys()"]:::c55
         n_src_gui_theme_cpp["<b>theme.cpp</b><br/>ThemeDef<br/>themeDef()<br/>setTheme()<br/>setUiScale()<br/>themeFromKey()<br/>colorOf()<br/>IM_COL32()<br/>mixRgb()<br/>… +2"]:::c55
         n_src_gui_theme_internal_h["<b>theme_internal.h</b><br/>Palette<br/>palette()<br/>colorOf()<br/>mixRgb()<br/>accentRgb()<br/>applyImGuiStyle()<br/>S()"]:::c55
@@ -42,6 +48,7 @@ flowchart LR
         n_tests_gui_test_input_map_cpp["test_input_map.cpp"]:::c58
         n_tests_gui_test_last_box_cpp["test_last_box.cpp"]:::c58
         n_tests_gui_test_status_texts_cpp["test_status_texts.cpp"]:::c58
+        n_tests_gui_test_system_cpp["test_system.cpp"]:::c58
         n_tests_gui_test_table_cpp["test_table.cpp"]:::c58
         n_tests_gui_test_widgets_cpp["test_widgets.cpp"]:::c58
         n_tests_gui_test_window_cpp["test_window.cpp"]:::c58
@@ -94,6 +101,7 @@ flowchart LR
     n_examples_hello_gui_main_cpp --> n_include_ithaca_gui_app_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_core_result_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_gui_images_h
+    n_include_ithaca_gui_app_h --> n_include_ithaca_gui_system_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_gui_theme_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_io_image_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_render_renderer_h
@@ -101,10 +109,13 @@ flowchart LR
     n_include_ithaca_gui_app_h --> n_include_ithaca_view_dialogs_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_view_geometry_h
     n_include_ithaca_gui_app_h --> n_include_ithaca_view_input_h
+    n_include_ithaca_gui_fake_system_port_h --> n_include_ithaca_gui_system_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_core_result_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_io_image_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_render_renderer_h
     n_include_ithaca_gui_images_h --> n_include_ithaca_view_geometry_h
+    n_include_ithaca_gui_system_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_gui_system_h --> n_include_ithaca_io_image_h
     n_src_gui_app_host_cpp --> n_include_ithaca_gui_app_h
     n_src_gui_app_host_cpp --> n_include_ithaca_gui_texts_h
     n_src_gui_app_host_cpp --> n_include_ithaca_io_flat_json_h
@@ -119,6 +130,7 @@ flowchart LR
     n_src_gui_app_host_cpp --> n_src_gui_fonts_h
     n_src_gui_app_host_cpp --> n_src_gui_imgui_ui_h
     n_src_gui_app_host_cpp --> n_src_gui_input_map_h
+    n_src_gui_app_host_cpp --> n_src_gui_system_ports_h
     n_src_gui_app_host_cpp --> n_src_gui_theme_internal_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_gui_app_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_gui_theme_h
@@ -165,6 +177,13 @@ flowchart LR
     n_src_gui_imgui_ui_util_h --> n_include_ithaca_view_style_h
     n_src_gui_imgui_ui_util_h --> n_src_gui_theme_internal_h
     n_src_gui_input_map_h --> n_include_ithaca_view_input_h
+    n_src_gui_system_macos_mm --> n_include_ithaca_log_log_h
+    n_src_gui_system_macos_mm --> n_src_gui_system_ports_h
+    n_src_gui_system_ports_cpp --> n_src_gui_system_ports_h
+    n_src_gui_system_ports_h --> n_include_ithaca_core_result_h
+    n_src_gui_system_ports_h --> n_include_ithaca_gui_system_h
+    n_src_gui_system_windows_cpp --> n_include_ithaca_log_log_h
+    n_src_gui_system_windows_cpp --> n_src_gui_system_ports_h
     n_src_gui_texts_cpp --> n_include_ithaca_gui_texts_h
     n_src_gui_texts_cpp --> n_include_ithaca_util_i18n_h
     n_src_gui_theme_cpp --> n_include_ithaca_gui_theme_h
@@ -187,6 +206,9 @@ flowchart LR
     n_tests_gui_test_last_box_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_test_status_texts_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_test_status_texts_cpp --> n_include_ithaca_gui_texts_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_gui_app_h
+    n_tests_gui_test_system_cpp --> n_include_ithaca_gui_fake_system_port_h
+    n_tests_gui_test_system_cpp --> n_src_gui_system_ports_h
     n_tests_gui_test_table_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_test_widgets_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_test_widgets_cpp --> n_include_ithaca_gui_theme_h
@@ -302,11 +324,13 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/gui/app.h` | Spusteni aplikace v okne: AppSpec, AppServices, runApp, runHeadless a krokovatelny hostitel AppHost. | core, io, view, render_api | gui | `DisplayInfo`, `AppSpec`, `FramePacing`, `AppServices`, `setTitle()`, `requestQuit()`, `openUrl()`, `revealInFileManager()`, `setClipboardText()`, `setSensitiveClipboardText()`, `setScreenCaptureProtected()`, `dialogs()`, `images()`, `defer()`, `requestScreenshot()`, `setFramePacing()`, `setWindowSize()`, `windowSize()`, `pixelScale()`, `renderer()`, `setFullscreen()`, `runApp()`, `runHeadless()`, `AppHost`, `open()`, `frame()`, `services()`, `lastFrame()`, `framePixelSize()`, `captureFrame()`, `close()`, `lastBox()`, `injectMouseMove()`, `injectMouseButton()`, `injectMouseWheel()`, `injectKey()`, `injectModifiers()`, `injectText()`, `injectCloseRequest()`, `injectDrop()` |
+| `include/ithaca/gui/app.h` | Spusteni aplikace v okne: AppSpec, AppServices (vcetne ikony v oznamovaci oblasti, notifikaci a udalosti relace OS), runApp, runHeadless a krokovatelny hostitel AppHost. | core, io, view, render_api | gui | `DisplayInfo`, `AppSpec`, `FramePacing`, `AppServices`, `setTitle()`, `requestQuit()`, `openUrl()`, `revealInFileManager()`, `setClipboardText()`, `setSensitiveClipboardText()`, `setScreenCaptureProtected()`, `dialogs()`, `images()`, `defer()`, `requestScreenshot()`, `setFramePacing()`, `setWindowSize()`, `windowSize()`, `pixelScale()`, `renderer()`, `setFullscreen()`, `setTrayIcon()`, `showNotification()`, `runApp()`, `runHeadless()`, `AppHost`, `open()`, `frame()`, `services()`, `lastFrame()`, `framePixelSize()`, `captureFrame()`, `close()`, `lastBox()`, `injectMouseMove()`, `injectMouseButton()`, `injectMouseWheel()`, `injectKey()`, `injectModifiers()`, `injectText()`, `injectCloseRequest()`, `injectDrop()`, `injectSystemEvent()` |
+| `include/ithaca/gui/fake_system_port.h` | Falesny port systemove integrace pro testy: zaznamena ikonu a notifikace, ktere by sly do OS, a vyda podstrcene udalosti, necinnost a zamceni relace. | – | gui | `FakeSystemPort`, `setLocked()`, `showTray()`, `showNotification()`, `takeEvents()` |
 | `include/ithaca/gui/images.h` | Obrazky pro Ui a Canvas (Images): nacteni, zmena za behu i z jineho vlakna s rozpoctem nahravani na snimek. | core, io, view, render_api | gui | `PixelRect`, `Images`, `load()`, `create()`, `update()`, `release()`, `size()`, `postUpdate()`, `postRegion()`, `version()`, `setUploadBudget()`, `wrapTexture()`, `textureOf()`, `UploadReport`, `ImageStore`, `ImageStore()`, `pumpUploads()`, `count()` |
+| `include/ithaca/gui/system.h` | Systemova integrace okna: ikona v oznamovaci oblasti, lokalni notifikace se skrytim textu, udalosti okna a relace OS, necinnost uzivatele; port SystemPort pro adaptery OS a testy. | core, io | gui | `TrayMenuItem`, `TrayIcon`, `NotificationPrivacy`, `Notification`, `SystemNotification`, `SystemEventKind`, `SystemEvent`, `SystemState`, `SystemPort`, `showTray()`, `hideTray()`, `showNotification()`, `userIdleMilliseconds()`, `sessionLocked()`, `takeEvents()` |
 | `include/ithaca/gui/texts.h` | Ceske preklady textu, ktere vypisuje sama knihovna (seznam uloh, odznak uloh, ovladani sluzby, prohlizec slozek, stavy uloh a sluzeb). | – | gui | `addLibraryTranslations()`, `libraryTextKeys()` |
 | `include/ithaca/gui/theme.h` | Motivy rozhrani: vyber motivu (ThemeId), klice do predvoleb a dotaz svetly / tmavy. | – | gui | `ThemeId`, `setTheme()`, `currentTheme()`, `isDarkTheme()`, `themeKey()`, `themeLabel()`, `setUiScale()`, `uiScale()`, `themeFromKey()` |
-| `src/gui/app_host.cpp` | Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna, snimek okna. | log, util, io, render_api, render | gui | `DialogCall`, `onDialogDone()`, `SdlDialogs`, `openFile()`, `openFolder()`, `saveFile()`, `makeCall()`, `WindowState`, `positionVisible()`, `setNativeWindowCaptureProtection()`, `markNativeClipboardSensitive()`, `AppHost`, `setTitle()`, `openUrl()`, `revealInFileManager()`, `setFramePacing()`, `setWindowSize()`, `setClipboardText()`, `clipboardText()`, `setSensitiveClipboardText()`, `setScreenCaptureProtected()`, `isScreenCaptureProtected()`, `defer()`, `windowSize()`, `displays()`, `isFullscreen()`, `setFullscreen()`, `openWindow()`, `openHeadless()`, `loadWindowState()`, `saveWindowState()`, `pollEvents()`, `capture()`, `close()`, `AppHost::Impl::loadWindowState()`, `AppHost::Impl::saveWindowState()`, `AppHost::Impl::openWindow()`, `okStatus()`, `AppHost::Impl::openHeadless()`, `AppHost::Impl::pollEvents()`, `AppHost::Impl::capture()`, `AppHost::Impl::close()`, `AppHost::open()`, `host()`, `AppHost::frame()`, `AppHost::framePixelSize()`, `AppHost::lastBox()`, `AppHost::injectMouseButton()`, `AppHost::injectKey()`, `AppHost::injectModifiers()`, `AppHost::injectDrop()`, `positiveInt()`, `runApp()`, `runHeadless()` |
+| `src/gui/app_host.cpp` | Okno a smycka aplikace (AppHost, runApp, runHeadless): SDL3, kontext OpenGL 3.3, ImGui, sluzby okna vcetne systemove integrace, snimek okna. | log, util, io, render_api, render | gui | `DialogCall`, `onDialogDone()`, `SdlDialogs`, `openFile()`, `openFolder()`, `saveFile()`, `makeCall()`, `WindowState`, `positionVisible()`, `setNativeWindowCaptureProtection()`, `markNativeClipboardSensitive()`, `AppHost`, `setTitle()`, `openUrl()`, `revealInFileManager()`, `setFramePacing()`, `setWindowSize()`, `setClipboardText()`, `clipboardText()`, `setSensitiveClipboardText()`, `setScreenCaptureProtected()`, `isScreenCaptureProtected()`, `setTrayIcon()`, `showNotification()`, `setWindowVisible()`, `defer()`, `windowSize()`, `displays()`, `isFullscreen()`, `setFullscreen()`, `openWindow()`, `openHeadless()`, `loadWindowState()`, `saveWindowState()`, `pollEvents()`, `dispatchSystemEvents()`, `capture()`, `close()`, `AppHost::Impl::loadWindowState()`, `AppHost::Impl::saveWindowState()`, `AppHost::Impl::openWindow()`, `okStatus()`, `AppHost::Impl::openHeadless()`, `AppHost::Impl::pollEvents()`, `AppHost::Impl::dispatchSystemEvents()`, `AppHost::Impl::capture()`, `AppHost::Impl::close()`, `AppHost::open()`, `host()`, `AppHost::frame()`, `AppHost::framePixelSize()`, `AppHost::lastBox()`, `AppHost::injectMouseButton()`, `AppHost::injectKey()`, `AppHost::injectModifiers()`, `AppHost::injectDrop()`, `positiveInt()`, `runApp()`, `runHeadless()` |
 | `src/gui/dialog_results.h` | Uloziste vysledku asynchronnich dialogu: cislo dialogu, dokonceni z libovolneho vlakna, vyzvednuti prave jednou. | view | any | `DialogResults`, `begin()`, `complete()`, `take()`, `pending()`, `Entry` |
 | `src/gui/fonts.cpp` | Zabudovana pisma (Inter, JetBrains Mono, Barlow Condensed) a tabulka roli pisem. | – | gui | `RoleFont`, `roleIndex()`, `loadFonts()`, `applyFontScale()`, `resolveFont()`, `measureText()` |
 | `src/gui/fonts.h` | Vnitrni cast pisem: nacteni zabudovanych pisem do atlasu ImGui a prevod role pisma (FontSpec) na pismo a velikost. | view | gui | `ResolvedFont`, `loadFonts()`, `applyFontScale()`, `resolveFont()`, `measureText()` |
@@ -318,6 +342,10 @@ flowchart LR
 | `src/gui/imgui_ui_more.cpp` | Druha cast implementace view::Ui nad ImGui: popupy, modal, tahlo, ikony, chipy, zalozky, kroky workflow, posuvniky, seznamy, log, obrazky, hotove celky. | util, view | gui | `popupName()`, `toUnit()`, `std::clamp()`, `fromUnit()`, `drawIcon()`, `c()`, `ImGuiUi::lineRowHeight()`, `ImGuiUi::openPopup()`, `ImGuiUi::beginPopup()`, `ImGuiUi::endPopup()`, `ImGuiUi::closePopup()`, `ImGuiUi::beginModal()`, `ImGuiUi::endModal()`, `ImGuiUi::menuItem()`, `ImGuiUi::splitter()`, `ImGuiUi::button()`, `finishItem()`, `ImGuiUi::iconButton()`, `ImGuiUi::chips()`, `ImGuiUi::chipRow()`, `chips()`, `ImGuiUi::chipRowMask()`, `ImGuiUi::tabBar()`, `ImGuiUi::stepTabs()`, `ImGuiUi::sliderCore()`, `hi()`, `std::snprintf()`, `ImGuiUi::sliderFloat()`, `sliderCore()`, `ImGuiUi::sliderInt()`, `ImGuiUi::lamp()`, `center()`, `ImGuiUi::itemRow()`, `ImGuiUi::listClip()`, `ImGuiUi::logView()`, `ImGuiUi::drawImage()`, `uv0()`, `uv1()`, `ImGuiUi::image()`, `ImGuiUi::imageStyled()`, `ImGuiUi::imageButton()`, `ImGuiUi::prefsSwitch()`, `ImGuiUi::statusBar()` |
 | `src/gui/imgui_ui_util.h` | Drobne pomucky sdilene soubory implementace view::Ui: prevody typu, popisek s pevnym id, barvy se stylem, kresleni ikon. | util, view | gui | `labelOf()`, `dirOf()`, `drawIcon()` |
 | `src/gui/input_map.h` | Prevod klaves kontraktu (view::Key) na klavesy ImGui a zpet naplneni view::Input ze stavu ImGui. | view | gui | `toImGuiKey()`, `modsFromImGui()`, `currentMods()`, `sendModsToImGui()`, `fillInput()` |
+| `src/gui/system_macos.mm` | Adapter SystemPort pro macOS: ikona v liste nabidek (NSStatusItem), lokalni notifikace (UNUserNotificationCenter, jen v balicku .app), zamceni relace (com.apple.screenIsLocked) a necinnost (CGEventSource). | log | gui | `EventQueue`, `toNs()`, `fromNs()`, `makeImage()`, `MacSystemPort`, `showTray()`, `hideTray()`, `showNotification()`, `userIdleMilliseconds()`, `takeEvents()` |
+| `src/gui/system_ports.cpp` | Prazdny port systemove integrace a pravidla nad portem (kontrola ikony, skryti textu notifikace podle urovne soukromi). | – | gui | `NullSystemPort`, `showNotification()`, `validateTrayIcon()`, `okStatus()`, `applyNotificationPrivacy()` |
+| `src/gui/system_ports.h` | Vnitrni tovarny portu systemove integrace a pravidla nad portem: kontrola ikony v oznamovaci oblasti a skryti textu notifikace podle urovne soukromi. | core | gui | `makeNativeSystemPort()`, `makeNullSystemPort()`, `validateTrayIcon()`, `applyNotificationPrivacy()` |
+| `src/gui/system_windows.cpp` | Adapter SystemPort pro Windows: jedno skryte okno pro ikonu v oblasti oznameni a jeji menu (Shell_NotifyIcon), notifikace jako bublina (NIF_INFO, Windows 10+ ji ukaze jako toast), zamceni relace (WTS_SESSION_LOCK) a necinnost (GetLastInputInfo). | log | gui | `toWide()`, `out()`, `copyField()`, `makeIcon()`, `WindowsSystemPort`, `showTray()`, `hideTray()`, `showNotification()`, `userIdleMilliseconds()`, `sessionLocked()`, `takeEvents()`, `baseData()`, `addOrUpdateIcon()`, `removeIcon()`, `balloonGone()`, `showMenu()`, `handle()`, `windowProc()` |
 | `src/gui/texts.cpp` | Tabulka vychozich ceskych prekladu textu knihovny (viz gui/texts.h). | util | gui | `TextPair`, `addLibraryTranslations()`, `libraryTextKeys()` |
 | `src/gui/theme.cpp` | Tabulka motivu (N1..M4 a 8 klidnych produkcnich motivu), prevod roli barev a styl ovladacu ImGui. | view | gui | `ThemeDef`, `themeDef()`, `setTheme()`, `setUiScale()`, `themeFromKey()`, `colorOf()`, `IM_COL32()`, `mixRgb()`, `accentRgb()`, `applyImGuiStyle()` |
 | `src/gui/theme_internal.h` | Vnitrni cast motivu: paleta, prevod roli barev (Ink, Paint) na barvu ImGui a styl ovladacu. | view | gui | `Palette`, `palette()`, `colorOf()`, `mixRgb()`, `accentRgb()`, `applyImGuiStyle()`, `S()` |

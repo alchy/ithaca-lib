@@ -59,10 +59,10 @@ flowchart LR
     n_crypto["<b>crypto</b><br/>31 souboru"]:::c52
     n_crypto_tests["<b>crypto-tests</b><br/>12 souboru"]:::c53
     n_examples["<b>examples</b><br/>8 souboru"]:::c54
-    n_gui["<b>gui</b><br/>19 souboru"]:::c55
+    n_gui["<b>gui</b><br/>25 souboru"]:::c55
     n_gui_python["<b>gui-python</b><br/>2 souboru"]:::c56
     n_gui_python_tests["<b>gui-python-tests</b><br/>1 souboru"]:::c57
-    n_gui_tests["<b>gui-tests</b><br/>11 souboru"]:::c58
+    n_gui_tests["<b>gui-tests</b><br/>12 souboru"]:::c58
     n_gui_c["<b>gui_c</b><br/>2 souboru"]:::c59
     n_gui_c_tests["<b>gui_c-tests</b><br/>2 souboru"]:::c60
     n_hooks["<b>hooks</b><br/>6 souboru"]:::c61
@@ -288,24 +288,26 @@ flowchart LR
     n_examples -->|1| n_view3d
     n_examples -->|3| n_view3d_core
     n_examples -->|8| n_workflow
-    n_gui -->|2| n_core
-    n_gui -->|6| n_io
-    n_gui -->|4| n_log
+    n_gui -->|4| n_core
+    n_gui -->|7| n_io
+    n_gui -->|6| n_log
     n_gui -->|2| n_render
     n_gui -->|4| n_render_api
     n_gui -->|7| n_util
     n_gui -->|19| n_view
     n_gui_python_tests -->|1| n_gui_python
-    n_gui_tests -->|17| n_gui
+    n_gui_tests -->|20| n_gui
     n_gui_tests -->|2| n_hooks
     n_gui_tests -->|4| n_io
+    n_gui_tests -->|1| n_log
     n_gui_tests -->|4| n_testkit
     n_gui_tests -->|1| n_util
-    n_gui_tests -->|19| n_view
+    n_gui_tests -->|21| n_view
     n_gui_tests -->|1| n_view_tests
     n_gui_c -->|1| n_core
     n_gui_c -->|2| n_gui
     n_gui_c -->|2| n_io
+    n_gui_c -->|1| n_log
     n_gui_c -->|2| n_view
     n_gui_c_tests -->|2| n_gui_c
     n_hooks -->|1| n_core
@@ -566,10 +568,10 @@ flowchart LR
 | `crypto` | 31 | [crypto.md](crypto.md) |
 | `crypto-tests` | 12 | [crypto-tests.md](crypto-tests.md) |
 | `examples` | 8 | [examples.md](examples.md) |
-| `gui` | 19 | [gui.md](gui.md) |
+| `gui` | 25 | [gui.md](gui.md) |
 | `gui-python` | 2 | [gui-python.md](gui-python.md) |
 | `gui-python-tests` | 1 | [gui-python-tests.md](gui-python-tests.md) |
-| `gui-tests` | 11 | [gui-tests.md](gui-tests.md) |
+| `gui-tests` | 12 | [gui-tests.md](gui-tests.md) |
 | `gui_c` | 2 | [gui_c.md](gui_c.md) |
 | `gui_c-tests` | 2 | [gui_c-tests.md](gui_c-tests.md) |
 | `hooks` | 6 | [hooks.md](hooks.md) |

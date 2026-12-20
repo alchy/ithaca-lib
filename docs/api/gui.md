@@ -40,6 +40,7 @@ Vše patří **vláknu GUI** (vlákno, které zavolalo `runApp` / `AppHost::open
 |---|---|
 | `Images::postUpdate`, `Images::postRegion` | libovolné, neblokuje (krátký zámek fronty) |
 | výsledek systémového dialogu | SDL ho uloží z libovolného vlákna; stránka ho vyzvedne `take()` na vlákně GUI |
+| systémové události (klik na notifikaci, výběr v menu ikony, zamčení relace) | OS je hlásí z libovolného vlákna do fronty portu; obsluha `setSystemEventHandler` je dostane vždy na vlákně GUI na začátku snímku |
 
 Pořadí v jednom snímku: události okna → odložené funkce (`defer`) → nahrání čekajících obrázků v
 rámci rozpočtu → `IApp::onFrameBegin` → `IApp::draw(ui)` → vykreslení → (snímek okna na žádost) →
@@ -53,7 +54,9 @@ obrazovky, `examples/hello-gui`): čas snímku v klidu průměr 0,12 ms (nejdel�
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/gui/app.h` | `AppSpec`, `AppServices` (včetně čtení a citlivé schránky a ochrany okna proti snímání obrazovky), `FramePacing`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu, `lastBox`, `captureFrame`, `close`) |
+| `ithaca/gui/app.h` | `AppSpec`, `AppServices` (včetně čtení a citlivé schránky, ochrany okna proti snímání obrazovky a systémové integrace), `FramePacing`, `AppFactory`, `runApp`, `runHeadless`, `AppHost` (krokování, vstřikování vstupu a systémových událostí, `lastBox`, `captureFrame`, `close`) |
+| `ithaca/gui/system.h` | typy systémové integrace (`TrayIcon`, `TrayMenuItem`, `Notification`, `NotificationPrivacy`, `SystemEvent`, `SystemEventKind`, `SystemState`) a port `SystemPort` pro adaptéry OS |
+| `ithaca/gui/fake_system_port.h` | `FakeSystemPort` pro testy: zaznamená, co by viděl OS, a vydá podstrčené události, nečinnost a zamčení |
 | `ithaca/gui/images.h` | `Images` (rozhraní), `ImageStore` (implementace nad rendererem), `PixelRect`, `UploadReport` |
 | `ithaca/gui/theme.h` | `ThemeId` (6 uměleckých palet `N1..M4` + 8 klidných produkčních motivů), `setTheme`, `currentTheme`, `isDarkTheme`, `themeKey`, `themeLabel`, `themeFromKey`, `setUiScale`, `uiScale` |
 | `ithaca/gui/gui_c.h` | ploché C11 ABI sdílené knihovny `libithaca_gui` (cíl `ithaca::gui_shared`) pro C a Python balíček [`ithaca.gui`](gui_python.md) |
@@ -213,6 +216,139 @@ knihovna nenese vlastní procházení disku ani oprávnění, a SDL už dialogy 
 Vlastní prohlížeč složek uvnitř okna (`Ui::folderBrowser`, pro projekty s odznaky a náhledy) je jiný
 widget (viz níže). Bez okna (`headless`) dialog otevřít nejde a vrací se `0`.
 
+### Systémová integrace – ikona, notifikace, události okna a relace OS, nečinnost
+
+Aplikace nevolá SDL ani API OS. Vše jde přes `AppServices` (hlavička `ithaca/gui/app.h`, typy
+v `ithaca/gui/system.h`); každá metoda má výchozí implementaci „nepodporováno“, takže cizí
+implementace `AppServices` se nerozbije.
+
+**Pojmy.**
+- *Oznamovací oblast*: místo pro ikony běžících aplikací. Na macOS je to pravá část lišty nabídek,
+  na Windows oblast oznámení na hlavním panelu (u hodin).
+- *Relace OS*: přihlášení uživatele do systému. *Zamčení relace* je stav, kdy uživatel zamkl
+  obrazovku (Ctrl+Cmd+Q, Win+L) a systém čeká na heslo.
+- *Nečinnost*: doba od posledního pohybu myši nebo stisku klávesy v celém systému, ne jen v okně.
+- *Port*: rozhraní `SystemPort`, za kterým stojí adaptér OS. Testy za něj dosadí `FakeSystemPort`.
+
+| Metoda `AppServices` | Co dělá | Chyba |
+|---|---|---|
+| `Status setTrayIcon(const TrayIcon&)` | ukáže nebo změní ikonu s popiskem a menu. Kliknutí na ikonu menu otevře, výběr položky přijde jako událost `TrayItemSelected` s `TrayMenuItem::id` | `InvalidArgument` (obrázek není RGBA8 16–256 bodů na stranu, popisek nad 127 bajtů, víc než 32 položek, položka bez `id` nebo `label`, zdvojené `id`), `Unsupported`, `Device` |
+| `void removeTrayIcon()` | odebere ikonu; bez ikony nic nedělá | – |
+| `Status showNotification(const Notification&)` | ukáže lokální notifikaci. Text nejdřív skryje podle `privacy` (tabulka níže), teprve potom ho předá OS. Klik na notifikaci okno ukáže, obnoví z minimalizace, vyzvedne a pošle `NotificationClicked` s `Notification::id` | `InvalidArgument` (`id` nad 128 B, titulek nad 256 B nebo text nad 2048 B po skrytí, prázdný titulek i po náhradě), `Unsupported`, `Device` |
+| `void setSystemEventHandler(SystemEventHandler)` | nastaví obsluhu `void(const SystemEvent&)`. Nová obsluha nahradí starou, prázdná funkce ji zruší. Bez obsluhy se události zahodí, stav (`systemState`) se ale promítne dál | – |
+| `SystemState systemState() const` | okamžitý stav: `window_focused`, `window_minimized`, `window_visible`, `session_locked` (`std::optional<bool>`) | – |
+| `std::optional<uint64_t> userIdleMilliseconds() const` | nečinnost v milisekundách; `nullopt` = systém ji nehlásí | – |
+| `void setWindowVisible(bool)` | skryje okno (např. zavření do oznamovací oblasti) nebo ho ukáže, obnoví a vyzvedne. Smyčka snímků běží dál i se skrytým oknem | – |
+
+`SystemEventKind`: `WindowFocusGained`, `WindowFocusLost`, `WindowMinimized`, `WindowRestored` (jen
+návrat z minimalizace, ne zmenšení z maximalizace), `SessionLocked`, `SessionUnlocked`,
+`TrayItemSelected`, `NotificationClicked`. Pole `SystemEvent::id` je vyplněné jen u posledních
+dvou. Pořadí v jednom snímku: nejdřív události okna (SDL) a vstřiknuté události, pak události portu.
+
+**Úroveň soukromí notifikace** (`NotificationPrivacy`) nastavuje volající u každé notifikace. Knihovna
+ji uplatní nad portem, takže skrytý text se k OS (ani k `FakeSystemPort`) vůbec nedostane:
+
+| Úroveň | Titulek, který vidí OS | Text, který vidí OS |
+|---|---|---|
+| `Full` (výchozí) | `title` | `body` |
+| `TitleOnly` | `title` | `generic_body` (prázdné = bez textu) |
+| `Generic` | `generic_title` (prázdné = `AppSpec::title`) | `generic_body` |
+| neznámá hodnota | jako `Generic` | jako `Generic` |
+
+Prázdný titulek se vždy nahradí `AppSpec::title`. Do logu jde jen číslo úrovně a výsledek, nikdy
+titulek, text ani `id`. Notifikace se stejným `id` nahradí starší (macOS; Windows ukazuje vždy jen
+jednu bublinu).
+
+**Zamčení relace a nečinnost** slouží zámku aplikace: při `SessionLocked` aplikaci zamknout, při
+nečinnosti delší než limit také. `session_locked == nullopt` a `userIdleMilliseconds() == nullopt`
+znamenají „systém to nehlásí“, ne „odemčeno“ nebo „aktivní“. Zámek pak musí počítat nečinnost sám
+z vlastního vstupu, nebo selhat bezpečně (zamknout). Na začátku běhu adaptéry hlásí relaci jako
+odemčenou, protože aplikaci spustil přihlášený uživatel.
+
+**Platformy.** Adaptér OS se použije jen u viditelného okna. Skryté okno (`AppSpec::hidden`) a běh
+bez okna dostanou prázdný port, aby testy nic neukazovaly ani se neptaly na oprávnění. Testy
+podstrčí vlastní port přes `AppSpec::system_port`.
+
+| | macOS | Windows | Linux a ostatní, skryté okno, běh bez okna |
+|---|---|---|---|
+| ikona | `NSStatusItem` v liště nabídek | `Shell_NotifyIcon` | `Unsupported` |
+| notifikace | `UNUserNotificationCenter`; jen v balíčku `.app` s identifikátorem, jinak `Unsupported`. Při první notifikaci se systém zeptá na oprávnění; zamítnutí jde jen do logu (OS notifikace zahodí, volání vrátí `Ok`) | bublina `NIF_INFO`, Windows 10+ ji ukáže jako toast. Bez ikony aplikace si ji knihovna na dobu bubliny přidá. Klik v Centru akcí po zmizení bubliny se nehlásí | `Unsupported` |
+| zamčení relace | `com.apple.screenIsLocked` / `screenIsUnlocked` | `WTS_SESSION_LOCK` / `UNLOCK` (bez registrace WTS `nullopt`) | `nullopt` |
+| nečinnost | `CGEventSourceSecondsSinceLastEventType` | `GetLastInputInfo` | `nullopt` |
+| fokus, minimalizace | události okna SDL | události okna SDL | bez okna jen vstřiknuté |
+
+Testy: `FakeSystemPort` (`ithaca/gui/fake_system_port.h`) zaznamená `tray`, `tray_shows` a
+`notifications` (to, co by viděl OS). Vrátí podstrčené `tray_result`, `notification_result`,
+`idle_ms` a `locked`. `setLocked(bool)` změní zamčení a přidá událost, `pending` vydá další
+události. `AppHost::injectSystemEvent(event)` doručí událost v dalším snímku i bez portu.
+
+Ukázka (stejný kód přeloží a spustí test `test_gui_system`):
+
+```cpp
+#include <ithaca/gui/app.h>
+#include <ithaca/log/log.h>
+#include <ithaca/view/app.h>
+#include <ithaca/view/ui.h>
+
+// Aplikace s ikonou v oznamovaci oblasti, zavrenim do ikony a zamkem pri zamceni relace OS nebo
+// po minute necinnosti.
+class TrayApp final : public ithaca::view::IApp {
+public:
+    explicit TrayApp(ithaca::gui::AppServices& services, ithaca::io::Image icon) : services_(services) {
+        ithaca::gui::TrayIcon tray;
+        tray.icon = std::move(icon);                   // RGBA8, 16..256 bodu
+        tray.tooltip = "Ukazka";
+        tray.menu = {{"show", "Otevrit"}, {"", "", true, false, true}, {"quit", "Konec"}};
+        const ithaca::Status shown = services_.setTrayIcon(tray);
+        // Bez ikony (Linux, beh bez okna) se okno pri zavreni neskryva, ale zavre.
+        tray_available_ = shown.ok();
+        if (!shown.ok()) LOG_WARN("app", "no tray icon: %s", ithaca::errorText(shown).c_str());
+        services_.setSystemEventHandler([this](const ithaca::gui::SystemEvent& event) { onSystemEvent(event); });
+    }
+
+    bool allowClose() override {
+        if (!tray_available_) return true;
+        services_.setWindowVisible(false);             // zavreni = jen skryti do ikony
+        return false;
+    }
+    bool quitRequested() const override { return quit_; }
+    bool locked() const { return locked_; }
+
+    void onFrameBegin(const ithaca::view::FrameInfo&) override {
+        const std::optional<uint64_t> idle = services_.userIdleMilliseconds();
+        if (idle && *idle >= 60000) locked_ = true;    // nullopt = system necinnost nehlasi
+    }
+    void draw(ithaca::view::Ui& ui) override { ui.text(locked_ ? "Zamceno" : "Odemceno"); }
+
+    // Notifikace bez obsahu zpravy: OS uvidi jen obecny titulek a text.
+    void notifyNewMessage(const std::string& sender, const std::string& text) {
+        ithaca::gui::Notification n;
+        n.id = "message";
+        n.title = sender;
+        n.body = text;
+        n.privacy = ithaca::gui::NotificationPrivacy::Generic;
+        n.generic_title = "Nova zprava";
+        n.generic_body = "Otevrete aplikaci";
+        const ithaca::Status shown = services_.showNotification(n);
+        if (!shown.ok()) LOG_WARN("app", "notification not shown: %s", ithaca::errorText(shown).c_str());
+    }
+
+private:
+    void onSystemEvent(const ithaca::gui::SystemEvent& event) {
+        using Kind = ithaca::gui::SystemEventKind;
+        if (event.kind == Kind::SessionLocked) locked_ = true;
+        if (event.kind == Kind::TrayItemSelected && event.id == "show") services_.setWindowVisible(true);
+        if (event.kind == Kind::TrayItemSelected && event.id == "quit") quit_ = true;
+        // NotificationClicked: okno uz ukazala knihovna; tady by se otevrela konverzace event.id.
+    }
+
+    ithaca::gui::AppServices& services_;
+    bool tray_available_ = false;
+    bool locked_ = false;
+    bool quit_ = false;
+};
+```
+
 ### Vstup
 
 `view::Input` (stav celého okna) se plní jednou za snímek: myš, kolečko, modifikátory (fyzické
@@ -253,6 +389,9 @@ Kód je psán přenositelně, ale na Windows **nebyl přeložen ani spuštěn**.
 - vstupní bod (`WinMain` / `SDL_main`) a manifest UTF-8 pro spustitelné programy;
 - přesměrování výstupu nástroje `ithaca_font_embed` v `add_custom_command` (znak `>`);
 - systémové dialogy a přetažení souborů s cestami mimo ASCII;
+- adaptér systémové integrace (`src/gui/system_windows.cpp`): jen přeložen MinGW `-fsyntax-only`,
+  nespuštěn. Ověřit ikonu a menu, bublinu a klik na ni, `WTS_SESSION_LOCK` a obnovu ikony po
+  restartu Průzkumníka (`TaskbarCreated`);
 - wrapper `.ps1` se zatím nepíše.
 
 ## Chyby
@@ -270,6 +409,8 @@ Kód je psán přenositelně, ale na Windows **nebyl přeložen ani spuštěn**.
 | snímek okna nejde uložit | chyba v logu (`requestScreenshot` je žádost, výsledek nevrací) |
 | poloha okna nejde načíst nebo uložit | varování v logu, okno se otevře ve výchozí poloze |
 | `revealInFileManager`: cesta neexistuje / běh bez okna | `NotFound` / `Unsupported` |
+| `setTrayIcon`, `showNotification`: neplatný vstup / systém nebo port to neumí / OS odmítl | `InvalidArgument` / `Unsupported` / `Device`; varování v logu bez textu notifikace |
+| `userIdleMilliseconds`, `SystemState::session_locked`: systém nehlásí | `nullopt` |
 
 ## Příklad
 

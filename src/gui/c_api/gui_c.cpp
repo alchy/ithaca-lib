@@ -1,6 +1,6 @@
 // @component gui_c
 // @purpose   Implementace plocheho C11 ABI libithaca_gui nad ithaca::gui a ithaca::view.
-// @depends   core, gui, io, view
+// @depends   core, log, gui, io, view
 // @thread    gui
 #include <ithaca/gui/gui_c.h>
 
@@ -9,6 +9,7 @@
 #include <ithaca/gui/theme.h>
 #include <ithaca/io/image.h>
 #include <ithaca/io/native_vfs.h>
+#include <ithaca/log/log.h>
 #include <ithaca/view/qr_code.h>
 #include <ithaca/view/widgets_ext.h>
 
@@ -16,6 +17,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
@@ -220,6 +222,8 @@ private:
 
 struct ithaca_gui_host {
     std::unique_ptr<ithaca::gui::AppHost> inner;
+    // Systemove udalosti pro ithaca_gui_host_next_system_event (nejvys ITHACA_GUI_SYSTEM_EVENT_QUEUE_MAX).
+    std::deque<ithaca::gui::SystemEvent> system_events;
 };
 
 extern "C" {
@@ -340,6 +344,13 @@ int32_t ithaca_gui_host_open(const ithaca_gui_app_config* config,
     auto* wrapper = new (std::nothrow) ithaca_gui_host();
     if (wrapper == nullptr) return fail(ITHACA_GUI_INTERNAL, "out of memory allocating host");
     wrapper->inner = opened.take();
+    wrapper->inner->services().setSystemEventHandler([wrapper](const gui::SystemEvent& event) {
+        if (wrapper->system_events.size() >= ITHACA_GUI_SYSTEM_EVENT_QUEUE_MAX) {
+            LOG_WARN("gui", "C API system event queue full, oldest event dropped");
+            wrapper->system_events.pop_front();
+        }
+        wrapper->system_events.push_back(event);
+    });
     *out_host = wrapper;
     return clearError();
 }
@@ -421,6 +432,75 @@ int32_t ithaca_gui_host_is_screen_capture_protected(const ithaca_gui_host* host,
         return fail(ITHACA_GUI_INVALID_ARGUMENT, "invalid host or out_active pointer");
     }
     *out_active = host->inner->services().isScreenCaptureProtected() ? 1 : 0;
+    return clearError();
+}
+
+int32_t ithaca_gui_host_show_notification(ithaca_gui_host* host,
+                                          const char* id,
+                                          const char* title,
+                                          const char* body,
+                                          int32_t privacy,
+                                          const char* generic_title,
+                                          const char* generic_body) {
+    if (host == nullptr || !host->inner) return fail(ITHACA_GUI_INVALID_ARGUMENT, "host is null");
+    if (privacy < ITHACA_GUI_NOTIFY_FULL || privacy > ITHACA_GUI_NOTIFY_GENERIC) {
+        return fail(ITHACA_GUI_INVALID_ARGUMENT, "notification privacy must be 0..2");
+    }
+    gui::Notification notification;
+    notification.id = id ? id : "";
+    notification.title = title ? title : "";
+    notification.body = body ? body : "";
+    notification.privacy = static_cast<gui::NotificationPrivacy>(privacy);
+    notification.generic_title = generic_title ? generic_title : "";
+    notification.generic_body = generic_body ? generic_body : "";
+    return failStatus(host->inner->services().showNotification(notification));
+}
+
+int32_t ithaca_gui_host_user_idle_ms(const ithaca_gui_host* host, uint64_t* out_ms) {
+    if (host == nullptr || !host->inner || out_ms == nullptr) return fail(ITHACA_GUI_INVALID_ARGUMENT, "invalid host or out_ms pointer");
+    const std::optional<uint64_t> idle = host->inner->services().userIdleMilliseconds();
+    if (!idle) return fail(ITHACA_GUI_UNSUPPORTED, "user idle time is not reported here");
+    *out_ms = *idle;
+    return clearError();
+}
+
+int32_t ithaca_gui_host_session_locked(const ithaca_gui_host* host, int32_t* out_locked) {
+    if (host == nullptr || !host->inner || out_locked == nullptr) {
+        return fail(ITHACA_GUI_INVALID_ARGUMENT, "invalid host or out_locked pointer");
+    }
+    const std::optional<bool> locked = host->inner->services().systemState().session_locked;
+    if (!locked) return fail(ITHACA_GUI_UNSUPPORTED, "session lock is not reported here");
+    *out_locked = *locked ? 1 : 0;
+    return clearError();
+}
+
+int32_t ithaca_gui_host_set_window_visible(ithaca_gui_host* host, int32_t visible) {
+    if (host == nullptr || !host->inner) return fail(ITHACA_GUI_INVALID_ARGUMENT, "host is null");
+    host->inner->services().setWindowVisible(visible != 0);
+    return clearError();
+}
+
+int32_t ithaca_gui_host_next_system_event(ithaca_gui_host* host, int32_t* out_kind, ithaca_gui_buffer* out_id) {
+    if (host == nullptr || !host->inner || out_kind == nullptr || out_id == nullptr) {
+        return fail(ITHACA_GUI_INVALID_ARGUMENT, "invalid arguments to next_system_event");
+    }
+    out_id->data = nullptr;
+    out_id->size = 0;
+    if (host->system_events.empty()) return fail(ITHACA_GUI_NOT_FOUND, "no system event");
+    const gui::SystemEvent event = host->system_events.front();
+    const int32_t rc = fillStringBuffer(event.id, out_id);
+    if (rc != ITHACA_GUI_OK) return rc;              // udalost zustava ve fronte
+    host->system_events.pop_front();
+    *out_kind = static_cast<int32_t>(event.kind);
+    return clearError();
+}
+
+int32_t ithaca_gui_host_inject_system_event(ithaca_gui_host* host, int32_t kind, const char* id) {
+    if (host == nullptr || !host->inner) return fail(ITHACA_GUI_INVALID_ARGUMENT, "host is null");
+    if (kind < ITHACA_GUI_EVENT_WINDOW_FOCUS_GAINED || kind > ITHACA_GUI_EVENT_NOTIFICATION_CLICKED) {
+        return fail(ITHACA_GUI_INVALID_ARGUMENT, "system event kind must be 0..7");
+    }
+    host->inner->injectSystemEvent({static_cast<gui::SystemEventKind>(kind), id ? id : ""});
     return clearError();
 }
 
