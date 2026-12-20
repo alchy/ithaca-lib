@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["<b>fake_hooks.h</b><br/>FakeParamSet<br/>SetCall<br/>add()<br/>setDefault()<br/>setHasEnable()<br/>info()<br/>indexOf()<br/>get()<br/>… +21"]:::c87
+        n_include_ithaca_testkit_fake_hooks_h["<b>fake_hooks.h</b><br/>FakeParamSet<br/>SetCall<br/>add()<br/>setDefault()<br/>setHasEnable()<br/>info()<br/>indexOf()<br/>get()<br/>… +23"]:::c87
         n_include_ithaca_testkit_fake_renderer_h["<b>fake_renderer.h</b><br/>FakeRenderer<br/>count()<br/>updateTexture()<br/>updateTextureRegion()<br/>destroyTexture()<br/>createMesh()<br/>updateMeshPositions()<br/>destroyMesh()<br/>… +12"]:::c87
         n_include_ithaca_testkit_golden_h["<b>golden.h</b><br/>GoldenResult<br/>goldenUpdateRequested()<br/>splitLines()<br/>compareGolden()<br/>in()"]:::c87
         n_include_ithaca_testkit_probe_canvas_h["<b>probe_canvas.h</b><br/>ProbeCanvas<br/>setSink()<br/>reset()<br/>tap()<br/>line()<br/>polyline()<br/>fill()<br/>rect()<br/>… +28"]:::c87
@@ -52,6 +52,7 @@ flowchart LR
     end
     subgraph n_sg_testkit_tests["testkit-tests"]
         n_tests_testkit_example_testkit_cpp["example_testkit.cpp"]:::c88
+        n_tests_testkit_test_fake_dialogs_cpp["test_fake_dialogs.cpp"]:::c88
         n_tests_testkit_test_fake_renderer_cpp["test_fake_renderer.cpp"]:::c88
         n_tests_testkit_test_golden_cpp["test_golden.cpp"]:::c88
         n_tests_testkit_test_recording_ui_cpp["test_recording_ui.cpp"]:::c88
@@ -117,6 +118,7 @@ flowchart LR
     n_tests_hooks_test_service_state_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_testkit_example_testkit_cpp --> n_include_ithaca_testkit_recording_ui_h
+    n_tests_testkit_test_fake_dialogs_cpp --> n_include_ithaca_testkit_fake_hooks_h
     n_tests_testkit_test_fake_renderer_cpp --> n_include_ithaca_testkit_fake_renderer_h
     n_tests_testkit_test_golden_cpp --> n_include_ithaca_testkit_golden_h
     n_tests_testkit_test_recording_ui_cpp --> n_include_ithaca_testkit_fake_hooks_h
@@ -240,7 +242,7 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/testkit/fake_hooks.h` | Falesne zdroje hooku pro testy stranek: parametry, snimek stavu, proud stavu, fronta prikazu, sluzba, dialogy. | hooks, view, core | gui | `FakeParamSet`, `SetCall`, `add()`, `setDefault()`, `setHasEnable()`, `info()`, `indexOf()`, `get()`, `set()`, `defaultOf()`, `valueName()`, `setEnabled()`, `FakeSnapshotSource`, `snapshot()`, `FakeStateStream`, `publish()`, `FakeCommandQueue`, `post()`, `FakeServiceControl`, `start()`, `pause()`, `resume()`, `stop()`, `FakeDialogs`, `Request`, `openFile()`, `saveFile()`, `take()`, `makeJob()` |
+| `include/ithaca/testkit/fake_hooks.h` | Falesne zdroje hooku pro testy stranek: parametry, snimek stavu, proud stavu, fronta prikazu, sluzba, dialogy. | hooks, view, core | gui | `FakeParamSet`, `SetCall`, `add()`, `setDefault()`, `setHasEnable()`, `info()`, `indexOf()`, `get()`, `set()`, `defaultOf()`, `valueName()`, `setEnabled()`, `FakeSnapshotSource`, `snapshot()`, `FakeStateStream`, `publish()`, `FakeCommandQueue`, `post()`, `FakeServiceControl`, `start()`, `pause()`, `resume()`, `stop()`, `FakeDialogs`, `Request`, `openFile()`, `saveFile()`, `take()`, `openFileTyped()`, `takeFiles()`, `makeJob()` |
 | `include/ithaca/testkit/fake_renderer.h` | Falesny renderer pro testy bez okna: zaznamenava volani a drzi pixely textur v pameti. | render_api | gui | `FakeRenderer`, `count()`, `updateTexture()`, `updateTextureRegion()`, `destroyTexture()`, `createMesh()`, `updateMeshPositions()`, `destroyMesh()`, `drawMesh()`, `drawPoints()`, `drawLines()`, `setViewport()`, `createTarget()`, `resizeTarget()`, `destroyTarget()`, `beginTarget()`, `endTarget()`, `readTarget()`, `beginFrame()`, `note()` |
 | `include/ithaca/testkit/golden.h` | Golden testy: porovnani textoveho prepisu s ulozenym souborem a jeho pregenerovani. | – | any | `GoldenResult`, `goldenUpdateRequested()`, `splitLines()`, `compareGolden()`, `in()` |
 | `include/ithaca/testkit/probe_canvas.h` | Platno pro testy (ProbeCanvas): nic nekresli, pocita volani, hlida konecna cisla a plochu, pise prepis. | view | gui | `ProbeCanvas`, `setSink()`, `reset()`, `tap()`, `line()`, `polyline()`, `fill()`, `rect()`, `frame()`, `disc()`, `circle()`, `triangle()`, `bezier()`, `bezierCubic()`, `arc()`, `gradient()`, `lines()`, `imageTiled()`, `pushClip()`, `popClip()`, `glow()`, `shadow()`, `grain()`, `paper()`, `label()`, `plotFrame()`, `pointer()`, `tapped()`, `dragged()`, `op()`, `note()`, `finite()`, `point()`, `box()`, `roundText()`, `alignText()` |

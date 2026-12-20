@@ -109,7 +109,7 @@ CHECK(ui.unusedActions().empty());  // skript, který netrefil žádný widget, 
 | `FakeStateStream<State>` | `publish(state)` zvýší verzi | – |
 | `FakeCommandQueue<Command>` | – | `posted` (všechny příkazy v pořadí) |
 | `FakeServiceControl` | veřejné `state`, `start_result` | `start_calls`, `pause_calls`, `resume_calls`, `stop_calls` |
-| `FakeDialogs` | `finish(id, paths)` = „uživatel dialog zavřel“ | `requests` (druh, výchozí cesta, filtry) |
+| `FakeDialogs` | `finish(id, paths)` = „uživatel dialog zavřel“; `finishFiles(id, files)` = totéž pro `takeFiles` s hotovým typem a velikostí (bez souborů na disku) | `requests` (druh včetně `openFileTyped`, výchozí cesta, filtry, `category`) |
 
 ### Golden testy
 
