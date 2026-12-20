@@ -125,8 +125,13 @@ zapisovatel artefaktu.
 každý soubor vlastní klíč `role#index` (`inputKey`). Stejný klíč musí krok zapsat do
 `Header::inputs` svého výstupu – k tomu je `makeInputRef(slot, index, path, header)`:
 
+<!-- doc-check
+#include <ithaca/workflow/state.h>
+namespace workflow = ithaca::workflow;
+ithaca::artifact::Header output, input_header; workflow::Slot slot; size_t source_index; std::string path;
+-->
 ```cpp
-output.inputs.push_back(workflow::makeInputRef(slot, index, path, input_header));
+output.inputs.push_back(workflow::makeInputRef(slot, source_index, path, input_header));   // source_index = poradi souboru v roli
 ```
 
 ### Relace – `Session`
@@ -247,6 +252,9 @@ build/examples/hello-steps/hello-steps step report \
 
 Stejný kód se překládá a spouští jako test `test_workflow_example` (`tests/workflow/example_workflow.cpp`).
 
+<!-- doc-check
+#define CHECK(expression) (void)(expression)   // doctest v testu
+-->
 ```cpp
 #include <ithaca/artifact/artifact.h>
 #include <ithaca/io/mem_vfs.h>

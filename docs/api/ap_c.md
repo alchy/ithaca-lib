@@ -222,6 +222,11 @@ skončení vláken, která na ni volají receive/wake). Pořadí výstupů: C `(
 je jednorázové, ale zapamatované: projeví se právě v jednom receive (`"woken":true`), i když
 přišlo dřív, než receive začal čekat; víc volání před jedním receive = jedno probuzení.
 
+<!-- doc-check
+ap_device_session* session;
+void consume(const uint8_t* data, size_t size);
+void send_outgoing_queue(ap_device_session* session);
+-->
 ```c
 #include <ithaca/ap/ap_c.h>
 #include <stdlib.h>
@@ -355,6 +360,10 @@ chyba.
 
 ### Spojení nad sítí
 
+<!-- doc-check
+#include <ithaca/ap/ap_c.h>
+const uint8_t* config_json; size_t config_size; const ap_device_keys* keys;
+-->
 ```c
 ap_buffer compat = {0, 0};
 ap_relay_compat("relay.example.org", "0.1.0", NULL, 0, &compat);   /* JSON: compatible, relay_version, minimum_client_version, service_key */
@@ -392,6 +401,10 @@ ap_connection_free(connection);
 
 ### Relace mezi zařízeními
 
+<!-- doc-check
+#include <ithaca/ap/ap_c.h>
+ap_client* client; const uint8_t* event_json; size_t event_size; uint64_t now_ms;
+-->
 ```c
 /* udalost connect_accepted (volajici) nebo incoming_session_received (cil) tak, jak ji vratil take_events */
 ap_session* session = NULL;
@@ -442,6 +455,10 @@ z Pythonu je volá `ithaca.ap.primitives` ([ap_python](ap_python.md#12-primitiva
 
 Příklady v C jsou i u jednotlivých funkcí na stránkách C++.
 
+<!-- doc-check
+void print_ap_error(const char* what);
+const uint8_t* pin; size_t pin_size; const uint8_t* salt;
+-->
 ```c
 #include <ithaca/ap/ap_c.h>
 #include <stdio.h>
@@ -486,6 +503,10 @@ a `ap_session_connection` má jedno vlastní vlákno; `*_free` na ně počká.
 
 ## Příklad
 
+<!-- doc-check
+#include <string.h>
+uint64_t now_ms; const uint8_t* data; size_t size;
+-->
 ```c
 #include <ithaca/ap/ap_c.h>
 

@@ -17,9 +17,11 @@ flowchart LR
         n_tools_ap_generate_py["<b>generate.py</b><br/>seed()<br/>p256_seed_key()<br/>hexa()<br/>Device<br/>entry()<br/>info()<br/>describe()<br/>World<br/>… +41"]:::c90
         n_tools_ap_generate_event_catalog_py["<b>generate_event_catalog.py</b><br/>identifier()<br/>literal()<br/>render_header()<br/>render_table()<br/>main()"]:::c90
         n_tools_codemap_py["<b>codemap.py</b><br/>parse_header()<br/>is_excluded()<br/>git_visible_files()<br/>scan_files()<br/>component_of()<br/>first_comment()<br/>parse_file()<br/>resolve_references()<br/>… +20"]:::c90
+        n_tools_doc_examples_py["<b>doc_examples.py</b><br/>Block<br/>_directive()<br/>extract()<br/>_split_snippet()<br/>_compile()<br/>check_block()<br/>_wrappers()<br/>_top_level_cuts()<br/>… +1"]:::c90
     end
     subgraph n_sg_tools_tests["tools/tests"]
         n_tools_tests_test_codemap_py["test_codemap.py"]:::c91
+        n_tools_tests_test_doc_examples_py["test_doc_examples.py"]:::c91
     end
     subgraph n_sg_wrappers["wrappers"]
         n_orchestrator_run_sh["orchestrator-run.sh"]:::c102
@@ -38,6 +40,7 @@ flowchart LR
     n_tools_ap_generate_py --> n_tools_ap_ap_noise_py
     n_tools_ap_generate_py --> n_tools_ap_ap_primitives_py
     n_tools_tests_test_codemap_py --> n_tools_codemap_py
+    n_tools_tests_test_doc_examples_py --> n_tools_doc_examples_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -157,3 +160,4 @@ flowchart LR
 | `tools/ap/generate.py` | Z pevnych seminek vyrobi zlate vektory ap (tests/fixtures/ap) a s --check overi ulozene soubory a schema CDDL. | – | – | `seed()`, `p256_seed_key()`, `hexa()`, `Device`, `entry()`, `info()`, `describe()`, `World`, `make_list()`, `build_fingerprints()`, `item()`, `build_pairing_sas()`, `build_key_agreement()`, `transport()`, `run_handshake()`, `build_noise_nk()`, `build_noise_nn()`, `signed()`, `check()`, `build_handshake_signatures()`, `run_public_noise()`, `build_noise_public()`, `build_secret_wrap()`, `opened()`, `build_seal_to_device()`, `readable()`, `raw_map()`, `build_device_list()`, `chain_item()`, `envelope()`, `flip()`, `response()`, `build_message_values()`, `build_version2_values()`, `build_invalid_values()`, `build_messages()`, `log_samples()`, `build_app_events()`, `single()`, `build_log()`, `maximum_message_bytes()`, `build_all()`, `render()`, `log_document_with_tables()`, `read_text()`, `self_tests()`, `cross_checks()`, `valid()`, `main()` |
 | `tools/ap/generate_event_catalog.py` | Ze strojove citelneho katalogu tests/fixtures/ap/log-events.json vyrobi vycet EventId a tabulku katalogu pro komponentu ap_events. | – | – | `identifier()`, `literal()`, `render_header()`, `render_table()`, `main()` |
 | `tools/codemap.py` | Generator mapy kodu (Mermaid) a lint hlavicek souboru a zavislosti. | – | – | `parse_header()`, `is_excluded()`, `git_visible_files()`, `scan_files()`, `component_of()`, `first_comment()`, `parse_file()`, `resolve_references()`, `node_id()`, `clean()`, `class_defs()`, `render_overview()`, `slug()`, `render_component()`, `analyze()`, `lint()`, `generate()`, `strip_line_comment()`, `cpp_types()`, `scripted_types()`, `python_types()`, `layer_depths()`, `depth()`, `emit_architecture()`, `read_normalized()`, `stored_title()`, `stale_outputs()`, `main()` |
+| `tools/doc_examples.py` | Test prikladu kodu v docs/ (preklad C/C++ bez linkovani, syntaxe Pythonu). | – | – | `Block`, `_directive()`, `extract()`, `_split_snippet()`, `_compile()`, `check_block()`, `_wrappers()`, `_top_level_cuts()`, `main()` |

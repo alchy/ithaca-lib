@@ -45,6 +45,7 @@ Dvě části, každá samostatně použitelná a zkoušená:
 
 ## Příklad
 
+<!-- doc-check: skip: kostra (konstruktor služby vynechán) -->
 ```cpp
 #include <ithaca/ap/local_ui/local_ui.h>
 

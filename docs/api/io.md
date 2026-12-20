@@ -181,6 +181,7 @@ platí jen na POSIX; na Windows Python soukromý soubor nevytvoří – tam klí
 Chybějící **složka** na cestě dává při čtení také `NotFound` (ověřeno); zápis pak selže `Io` – složku si
 vytvoří volající. `Io` u čtení znamená, že **cíl cesty je** složka (ne soubor).
 
+<!-- doc-check: skip: výpis podpisů -->
 ```cpp
 Result<std::vector<uint8_t>> readPrivateFile(const std::string& path, size_t max_size);
 Result<size_t>               readPrivateFileInto(const std::string& path, std::span<uint8_t> buffer);
@@ -319,6 +320,10 @@ def load_or_create_key(path: Path) -> bytes:
 
 C (čtení):
 
+<!-- doc-check
+void print_ap_error(const char* what);
+const char* path;
+-->
 ```c
 /* print_ap_error: pomocná funkce volajícího, viz crypto.md (společné konvence C) */
 #include <ithaca/ap/ap_c.h>
@@ -340,6 +345,11 @@ cíl odkazu zůstane).
 Při wipe se chyba jednoho souboru zaznamená a pokračuje se dalšími – smazat co nejvíc je důležitější
 než skončit u první chyby; na konci aplikace seznam selhání ukáže uživateli nebo zapíše do logu:
 
+<!-- doc-check
+#include <ithaca/io/private_file.h>
+using namespace ithaca;
+std::vector<std::string> files_to_wipe;
+-->
 ```cpp
 std::vector<Error> failures;
 for (const std::string& path : files_to_wipe) {
@@ -358,6 +368,11 @@ for path in files_to_wipe:
             failures.append(error)
 ```
 
+<!-- doc-check
+#include <ithaca/ap/ap_c.h>
+void print_ap_error(const char* what);
+const char* path;
+-->
 ```c
 const int32_t rc = ap_shred_file(path);                       /* path: UTF-8, ukončený nulou */
 if (rc != AP_OK && rc != AP_NOT_FOUND) print_ap_error("shred");

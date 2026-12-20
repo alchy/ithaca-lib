@@ -121,6 +121,7 @@ je metoda slovníku. Chyby: `ap.InvalidArgumentError` (kód 1), ostatní `ap.ApE
 
 Signatury (C++ / Python / C):
 
+<!-- doc-check: skip: výpis podpisů -->
 ```cpp
 Status registerPush(control::PushPlatform platform, std::string_view token);
 Status unregisterPush();
@@ -131,6 +132,7 @@ Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, s
                                            int timeout_ms, device::ConnectFailure& failure);
 ```
 
+<!-- doc-check: skip: výpis podpisů -->
 ```python
 dev.register_push(platform: str, token: str) -> None          # "fcm" | "apns"
 dev.unregister_push() -> None
@@ -140,6 +142,7 @@ dev.mailbox_ack(item_ids: list[bytes]) -> None
 dev.connect_to(device_id: bytes, application: str, timeout_ms: int = 30000, *, typed_failure: bool = True) -> ap.Session
 ```
 
+<!-- doc-check: skip: výpis podpisů -->
 ```c
 int32_t ap_device_register_push(ap_device* device, const char* platform, const char* token);
 int32_t ap_device_unregister_push(ap_device* device);
@@ -335,6 +338,9 @@ for (const device::Event& event : me.waitEvents(1000)) {
 
 ### Příklad C
 
+<!-- doc-check
+const char* token;
+-->
 ```c
 #include <ithaca/ap/ap_c.h>
 #include <string.h>

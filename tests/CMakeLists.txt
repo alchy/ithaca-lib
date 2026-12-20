@@ -80,6 +80,18 @@ if(_lint_python)
     add_test(NAME test_codemap
         COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/tools/tests/test_codemap.py")
     set_tests_properties(test_codemap PROPERTIES TIMEOUT 120)
+    # Priklady kodu v docs/api a docs/ap: ```cpp / ```c preklad -fsyntax-only, ```python syntaxe.
+    # Jen prekladace s -fsyntax-only (Clang, GCC); MSVC ho nema.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU" AND CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+        add_test(NAME test_doc_examples
+            COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/tools/doc_examples.py"
+                    --root "${ITHACA_LIB_SOURCE_DIR}" --cxx "${CMAKE_CXX_COMPILER}" --cc "${CMAKE_C_COMPILER}"
+                    docs/api docs/ap)
+        set_tests_properties(test_doc_examples PROPERTIES TIMEOUT 600)
+        add_test(NAME test_doc_examples_tool
+            COMMAND "${_lint_python}" "${ITHACA_LIB_SOURCE_DIR}/tools/tests/test_doc_examples.py")
+        set_tests_properties(test_doc_examples_tool PROPERTIES TIMEOUT 120)
+    endif()
 else()
     message(WARNING "ithaca-lib: python3 nenalezen, test_layers (lint hlavicek a vrstev) se nespusti.")
 endif()

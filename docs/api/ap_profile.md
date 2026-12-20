@@ -80,6 +80,10 @@ může přes `Profile::Options::device_keys` (i `Device::Options::device_keys`) 
 
 ## Rozhraní
 
+<!-- doc-check
+#include <ithaca/ap/profile/profile.h>
+namespace profile = ithaca::ap::profile;
+-->
 ```cpp
 profile::Profile::Options options;
 options.directory = "C:/profily/a";        // prázdné = ITHACA_CONFIG_DIR / výchozí složka

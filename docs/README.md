@@ -244,6 +244,7 @@ co který ověřuje, říká stránka komponenty v `api/`. Výběr:
 | `test_codemap` | generátor mapy kódu a lint (`tools/tests/test_codemap.py`): stejné pořadí a oddělovače cest na všech systémech, kontrola `--check` nezávislá na koncích řádků a jménu složky |
 | `test_ap_events_catalog_generated` | generovaný katalog událostí v knihovně odpovídá `log-events.json` (`tools/ap/generate_event_catalog.py --check`) |
 | `test_layers` | hlavičky souborů a pravidla vrstev (`tools/codemap.py --lint --layers docs/layers.json`) |
+| `test_doc_examples` | příklady kódu v `docs/api` a `docs/ap` (`tools/doc_examples.py`, jen Clang/GCC): bloky ` ```cpp ` / ` ```c ` se přeloží `-fsyntax-only` proti `include/`, ` ```python ` projde rozborem syntaxe. Úryvek se zkusí jako celý soubor i jako tělo funkce. Deklarace, které úryvek předpokládá (dodává je aplikace), stojí v komentáři `<!-- doc-check … -->` těsně před blokem; výpis podpisů nebo kostru s `...` vyřadí `<!-- doc-check: skip - důvod -->`. `test_doc_examples_tool` testuje samotný nástroj |
 
 ## Jak knihovnu připojit z aplikace
 

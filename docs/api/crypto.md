@@ -191,6 +191,9 @@ přesouvat, jako `SecretBytes`). Vlastní chybu vytvoří `makeError(ErrorCode::
 `ithaca/log/log.h` (dále `LOG_DEBUG`, `LOG_INFO`, `LOG_ERROR`); makra píší do `log::Logger::instance()`
 a fungují bez inicializace, výstup (soubor, konzole) nastavuje aplikace podle [log](log.md).
 
+<!-- doc-check
+std::vector<uint8_t> data;
+-->
 ```cpp
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/hash.h>
@@ -258,6 +261,9 @@ a BSD `explicit_bzero` (`<string.h>`), Windows `SecureZeroMemory` (`<windows.h>`
 překladač smí vypustit. Knihovna vstupy jen čte (`const`) a nikdy je nenuluje. Příklady v C v této
 dokumentaci tisknou chybu touto pomocnou funkcí volajícího:
 
+<!-- doc-check
+#include <ithaca/ap/ap_c.h>
+-->
 ```c
 /* pomocná funkce volajícího (není v knihovně); ap_last_error vrací AP_OK, i když chyba nebyla */
 static void print_ap_error(const char* what) {
@@ -275,6 +281,7 @@ knihovny – výchozí výstup je konzole (stderr pro varování).
 
 ### `hmacSha1`, `hmacSha512`
 
+<!-- doc-check: skip: výpis podpisů -->
 ```cpp
 Result<Sha1Digest>   hmacSha1(ByteView key, ByteView data);     // 20 B
 Result<Sha512Digest> hmacSha512(ByteView key, ByteView data);   // 64 B
@@ -357,6 +364,9 @@ def hotp(seed_base32: str, counter: int) -> int:
 mac512 = primitives.hmac_sha512(b"klic", b"zprava")                     # bytes, 64 B
 ```
 
+<!-- doc-check
+void print_ap_error(const char* what);
+-->
 ```c
 #include <ithaca/ap/ap_c.h>
 #include <stdio.h>
@@ -376,6 +386,7 @@ if (ap_hmac_sha1(seed, seed_size, message, 8, &mac) != AP_OK) {
 
 ### `Sha256Stream` – SHA-256 po částech
 
+<!-- doc-check: skip: výpis podpisů -->
 ```cpp
 class Sha256Stream {
     Status               update(ByteView data);   // libovolněkrát, smí být prázdné
@@ -404,6 +415,9 @@ class Sha256Stream {
   kromě `close()` (smí se volat opakovaně) vyhodí `ValueError`.
 - Objekt se nedá kopírovat, jen přesouvat.
 
+<!-- doc-check
+std::vector<uint8_t> first_part, second_part;
+-->
 ```cpp
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/hash.h>
@@ -442,6 +456,10 @@ def sha256_of_file(path) -> bytes:
         return digest
 ```
 
+<!-- doc-check
+void print_ap_error(const char* what);
+const uint8_t* part1; size_t part1_size; const uint8_t* part2; size_t part2_size;
+-->
 ```c
 #include <ithaca/ap/ap_c.h>
 #include <stdio.h>
@@ -470,6 +488,7 @@ ap_sha256_stream_free(stream);                 /* NULL je dovolený */
 
 Hlavička `ithaca/crypto/blake2b.h`, jmenný prostor `ithaca::crypto`:
 
+<!-- doc-check: skip: výpis podpisů -->
 ```cpp
 Result<std::vector<uint8_t>> blake2b(ByteView data, size_t output_size = 64);
 Result<std::vector<uint8_t>> blake2bKeyed(ByteView key, ByteView data, size_t output_size = 64);
@@ -540,6 +559,7 @@ ap_buffer_free(&digest);
 
 ### `argon2id`, `argon2idWithSecret`
 
+<!-- doc-check: skip: výpis podpisů -->
 ```cpp
 struct Argon2Params { uint32_t memory_kib = 65536; uint32_t iterations = 3; uint32_t parallelism = 4; };
 Result<SecretBytes> argon2id(const SecretBytes& password, ByteView salt, const Argon2Params& params,
@@ -566,23 +586,30 @@ Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView sal
     `secret=` a `associated_data=` funkce `primitives.argon2id`, v C parametry `secret` a `associated_data`
     funkce `ap_argon2id` (`NULL, 0` = bez nich). Tajemství z čipu dodává aplikace (adaptér Keystore /
     Secure Enclave mimo tuto knihovnu); délka nejvýš 2^32 − 1 B, jinak `InvalidArgument`.
-- **Ověření hesla / PINu:** odvoďte klíč znovu z uložené soli a parametrů a porovnejte ho
-  s uloženým ověřovacím údajem v konstantním čase (C++ `crypto::constantTimeEqual`, Python
-  `hmac.compare_digest`) – nebo klíčem rovnou dešifrujte data (AEAD selže při špatném hesle).
-  Ověřovací údaj se odvodí z klíče jednosměrně a klíč sám se neukládá, např.
-  `blake2bKeyed(klíč, "pin-verifier", 32)` (Python `primitives.blake2b(b"pin-verifier", 32, key=klíč)`);
-  ukládá se jen tento údaj vedle soli a parametrů. Počet neúspěšných pokusů hlídá aplikace (viz Krátký PIN).
-  Podpis: `Result<std::vector<uint8_t>> blake2bKeyed(ByteView key, ByteView data, size_t output_size)`
-  (`ithaca/crypto/blake2b.h`; v C++ je klíč první, v Pythonu `key=` pojmenovaný). Ověření v C++:
+- **Ověření hesla / PINu:** ověřovací údaj je přímo výstup pomalé KDF:
+  `verifier = argon2id(pin, salt, params, 32)` s náhodnou solí (16 B z `crypto::randomBytes`,
+  v Pythonu `os.urandom(16)`). Ukládá se jen `verifier`, sůl a všechny parametry (viz Co uložit), nikdy PIN.
+  Při ověření se `argon2id` spočítá znovu z uložené soli a parametrů a výsledek se s uloženým údajem
+  porovná v konstantním čase (C++ `crypto::constantTimeEqual`, Python `hmac.compare_digest`).
+  Pokud stejný PIN zároveň odemyká data, je jednodušší neukládat ověřovací údaj vůbec a klíčem rovnou
+  dešifrovat (AEAD při špatném PINu selže). Rychlý (klíčovaný) hash jako BLAKE2b nebo HMAC **samotný**
+  na PIN nestačí: PIN má málo možností a z uloženého údaje by šel vyzkoušet celý; klíčovaný hash má smysl
+  jen tehdy, když jeho klíč je tajný a leží mimo dosah útočníka (Keystore / Secure Enclave), jinak
+  použijte `argon2idWithSecret` (viz Krátký PIN). Počet neúspěšných pokusů vždy hlídá aplikace.
+  Ověření v C++:
 
+  <!-- doc-check
+  #include <ithaca/crypto/argon2.h>
+  #include <ithaca/crypto/secret_bytes.h>
+  using namespace ithaca;
+  crypto::SecretBytes pin; std::vector<uint8_t> stored_salt, stored_verifier; crypto::Argon2Params params;
+  -->
   ```cpp
   // stored_salt, stored_verifier a params jsou z uloženého záznamu; pin je SecretBytes z UI
-  Result<crypto::SecretBytes> key = crypto::argon2id(pin, stored_salt, params, 32);
-  if (!key.ok()) return key.error();                       // poškozený záznam / paměť
-  static constexpr uint8_t kLabel[] = {'p','i','n','-','v','e','r','i','f','i','e','r'};
-  Result<std::vector<uint8_t>> verifier = crypto::blake2bKeyed(key.value().view(), kLabel, 32);
-  if (!verifier.ok()) return verifier.error();
-  const bool pin_ok = crypto::constantTimeEqual(verifier.value(), stored_verifier);
+  Result<crypto::SecretBytes> verifier = crypto::argon2id(pin, stored_salt, params, 32);
+  if (!verifier.ok()) return verifier.error();             // poškozený záznam / paměť
+  const bool pin_ok = crypto::constantTimeEqual(verifier.value().view(), stored_verifier);
+  if (!pin_ok) { /* aplikace zvýší počítadlo neúspěšných pokusů */ }
   ```
 - **Výsledek:** klíč v `SecretBytes` (vynuluje se při zániku).
 - **Co uložit:** stejný klíč vyjde jen ze stejného hesla, soli, `memory_kib`, `iterations`,
@@ -651,6 +678,9 @@ except ap.InternalError:
 # uložit salt a params, ne klíč
 ```
 
+<!-- doc-check
+void print_ap_error(const char* what);
+-->
 ```c
 #define __STDC_WANT_LIB_EXT1__ 1           /* memset_s na macOS */
 #include <ithaca/ap/ap_c.h>
@@ -698,8 +728,14 @@ odesílatel zamkne tajemství pro zařízení jednorázovým klíčem P-256, př
 #include <ithaca/crypto/hash.h>
 #include <ithaca/crypto/p256.h>
 #include <ithaca/crypto/random.h>
+#include <string_view>
 
 using namespace ithaca;
+
+// Text jako bajty (pro info HKDF).
+crypto::ByteView bytesOf(std::string_view text) {
+    return {reinterpret_cast<const uint8_t*>(text.data()), text.size()};
+}
 
 struct Wrapped {
     crypto::P256PublicKey ephemeral_key{};

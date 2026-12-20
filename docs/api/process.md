@@ -142,6 +142,12 @@ a `makeSimpleCommand("pause" | "resume" | "stop" | "ping")`; pole `id` doplní `
 
 ### Jednorázová úloha – `runProcessJob`
 
+<!-- doc-check
+#include <ithaca/process/process_job.h>
+#include <ithaca/tasks/job_manager.h>
+using namespace ithaca;
+tasks::JobManager jobs(1); tasks::JobSpec spec; process::ProcessSpec process_spec;
+-->
 ```cpp
 jobs.submit(spec, [=](tasks::JobContext& context) { return process::runProcessJob(process_spec, context); });
 ```
@@ -224,6 +230,9 @@ Na POSIX mohou po `terminate()` přežít úlohy spuštěné přes `nohup` (stej
 Stejný kód se překládá a spouští jako test `test_process_example` (`tests/process/example_process.cpp`)
 nad skripty `tests/process/scripts/oneshot.py` a `worker.py` (jen standardní knihovna Pythonu).
 
+<!-- doc-check
+#define CHECK(expression) (void)(expression)   // doctest v testu
+-->
 ```cpp
 #include <ithaca/hooks/jobs.h>
 #include <ithaca/process/json_lines.h>

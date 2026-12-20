@@ -69,6 +69,7 @@ a ne „hned po volání“; test, který čeká na stav, má čekat na událost
 
 ## `fetchCompat`
 
+<!-- doc-check: skip: výpis podpisu -->
 ```cpp
 Result<Compat> fetchCompat(const transport::RelayAddress& relay, std::string_view client_version,
                            const transport::TransportOptions& options = {},
@@ -85,6 +86,7 @@ z instalace; relay je nedůvěryhodný a důvěra stojí na identitách v L2, ne
 
 ## `ControlConnection`
 
+<!-- doc-check: skip: kostra s vynechanými hodnotami (...) -->
 ```cpp
 connection::ControlConnection::Config config;
 config.relay = transport::RelayAddress::parse("relay.example.org").value();
@@ -144,6 +146,7 @@ nad tím – události nesou, co uložit.
 
 ## `SessionConnection`
 
+<!-- doc-check: skip: kostra s vynechaným kódem (...) -->
 ```cpp
 auto session = connection->openSession(accepted);       // nebo SessionConnection::open(config)
 for (;;) {
@@ -170,6 +173,11 @@ session.value()->close();
   `ap_session_connection_wake` (událost `{"event":"woken"}`), v Pythonu
   `ap.core.SessionConnection.wake()`.
 
+<!-- doc-check
+#include <ithaca/ap/connection/session_connection.h>
+ithaca::ap::connection::SessionConnection* session;
+void flushOutgoing(ithaca::ap::connection::SessionConnection& session);
+-->
 ```cpp
 // vlakno relace                                   // jine vlakno
 auto batch = session->wait(-1);                    // queue.push(bytes); session->wake();
@@ -197,6 +205,10 @@ automaty. Token nohy ani klíče se nelogují.
 
 Celý průběh proti živému relay je ukázka `examples/ap-probe` (níže). Zkráceně:
 
+<!-- doc-check
+std::unique_ptr<ithaca::crypto::DeviceKeys> keys;
+ithaca::ap::control::DeviceInfo info;
+-->
 ```cpp
 #include <ithaca/ap/connection/compat.h>
 #include <ithaca/ap/connection/control_connection.h>

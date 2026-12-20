@@ -146,6 +146,7 @@ Hlavička `ithaca/ap/secure/seal.h`; formát popisuje [ap-protocol.md, kap. 8.1]
 Slouží pro data, která čekají na offline zařízení (schránka u relay): relay box uloží, ale nepřečte,
 nezmění ani nepodvrhne. Z Pythonu: `primitives.seal_to_device`, `primitives.open_from_device`.
 
+<!-- doc-check: skip: výpis podpisů -->
 ```cpp
 inline constexpr size_t kSealToDeviceOverheadBytes = 82;           // 1 + 65 + 16
 inline constexpr size_t kSealToDeviceMaxPlaintextBytes = 16 MiB;
@@ -320,6 +321,11 @@ box = primitives.seal_to_device(b"ahoj", b"aad", info.device_id, info.key_agreem
 assert primitives.open_from_device(keys, box, b"aad") == b"ahoj"
 ```
 
+<!-- doc-check
+void print_ap_error(const char* what);
+const uint8_t* rec_signing_key; const uint8_t* rec_key; const uint8_t* rec_signature; const uint8_t* rec_device_id;
+const uint8_t* frame; size_t frame_size; const uint8_t* aad; size_t aad_size; const ap_device_keys* keys;
+-->
 ```c
 /* print_ap_error: pomocná funkce volajícího, viz crypto.md (společné konvence C) */
 #include <ithaca/ap/ap_c.h>
@@ -396,9 +402,15 @@ konstanty `kPairingNonceSize`, `kPairingSasDigits` (6), `kPairingQrVersion` (1),
 Bezpečnost: SAS, nonce a text QR se nelogují; `nonce_*` musí být z kryptografického generátoru
 (`RandomSource`).
 
+<!-- doc-check
+namespace doc = ithaca::ap::secure;
+ithaca::crypto::P256PublicKey signing_key, key_agreement_key, user_public_key;
+doc::PairingNonce nonce_a, nonce_b; doc::PairingId pairing_id; std::string scanned;
+-->
 ```cpp
 #include <ithaca/ap/secure/pairing.h>
-using namespace ithaca::ap;
+using namespace ithaca;        // Result, Status, ErrorCode
+using namespace ithaca::ap;    // secure::
 Result<secure::PairingCommit> commit = secure::pairingCommit(signing_key, key_agreement_key, nonce_b);
 Result<std::string> qr = secure::pairingQrText(pairing_id, signing_key, key_agreement_key, user_public_key, commit.value());
 if (Status ok = secure::verifyPairingQr(scanned, pairing_id, signing_key, key_agreement_key, user_public_key, commit.value());

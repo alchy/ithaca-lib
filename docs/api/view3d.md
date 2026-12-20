@@ -196,6 +196,7 @@ static bool dragChin(float& new_height) {
 
 Viewport ve stránce (zkráceno z `examples/hello-3d/main.cpp`):
 
+<!-- doc-check: skip: výňatek z metody stránky (examples/hello-3d/main.cpp), členy třídy vynechány -->
 ```cpp
 // jednou: vrstva site s UV po rozich
 view3d::LayerId head = viewport_.addMesh(mesh_view, style).value();

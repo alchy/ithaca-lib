@@ -96,6 +96,11 @@ pro bajty“ (např. Go `encoding/base32` s Crockfordovou abecedou), ne s převo
 po 5 bitech, poslední znak doplněný 3 nulovými bity),
 si aplikace poskládá po znacích funkcemi `crockfordSymbol` a `crockfordValue` – bez vlastní abecedy:
 
+<!-- doc-check
+#include <ithaca/core/base32.h>
+#include <ithaca/core/result.h>
+using namespace ithaca;
+-->
 ```cpp
 // groups: hodnoty 0..31 (5 bitů na znak, od nejvyšších bitů kódu)
 std::string encodeGroups(const std::vector<uint8_t>& groups) {
@@ -210,6 +215,10 @@ except ap.FormatError as error:
     print(error)
 ```
 
+<!-- doc-check
+void print_ap_error(const char* what);
+const uint8_t* frame; size_t frame_size;
+-->
 ```c
 /* print_ap_error: pomocná funkce volajícího, viz crypto.md (společné konvence C) */
 #include <ithaca/ap/ap_c.h>
@@ -294,6 +303,9 @@ s `ErrorCode` hlídá test `test_core_c_buffer` (`static_assert` pro každou hod
 Po chybě je výstupní buffer vždy `{NULL, 0}` a uvolňovací funkci na něj volat smíte (nic
 neudělá) – Python tedy může volat `*_free` ve `finally`. Chybová cesta C funkce:
 
+<!-- doc-check
+#include <ithaca/core/c_buffer.h>
+-->
 ```cpp
 extern "C" int32_t my_lookup(const char* key, ap_buffer* out) {
     ithaca::resetCBuffer(out);                                       // vystup {NULL, 0} i pri chybe

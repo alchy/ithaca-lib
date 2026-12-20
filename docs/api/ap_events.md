@@ -96,6 +96,7 @@ katalog aplikace). Katalog protokolu ani jeho chování se nemění.
 **Tvar katalogu** je stejný jako u protokolu: událost = jméno, úroveň, kanál, pole v pořadí; pole =
 jméno a typ (`text`, `integer`, `seconds`, `boolean`, `id16`, `id32`, `fingerprint`, výčet).
 
+<!-- doc-check: skip: výpis typů a podpisů -->
 ```cpp
 // <ithaca/ap/events/event.h>, namespace ithaca::ap::events
 struct FieldInfo {                    // popis pole
@@ -131,6 +132,13 @@ odběratel `addSubscriber(std::function<void(const log::LogEntry&)>)`), nastavuj
 [log](log.md). Výsledek: `Result<std::string>` má `ok()`, `value()` (zpráva JSON) a `error()`; `Status` má `ok()` a
 `message` (anglický text chyby, `errorText(status)` dá „`InvalidArgument: …`“):
 
+<!-- doc-check
+#include <ithaca/ap/events/event.h>
+using namespace ithaca;
+namespace events = ithaca::ap::events;
+namespace app_log { extern const events::EventCatalog kCatalog; enum Event : size_t { AppStarted = 0 }; }
+void use(const std::string&);
+-->
 ```cpp
 Result<std::string> json = events::encodeEvent(app_log::kCatalog, app_log::AppStarted, {});   // katalog z příkladu níže
 if (json.ok()) use(json.value());                   // {"event":"app_started"}

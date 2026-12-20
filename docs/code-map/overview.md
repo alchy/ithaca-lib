@@ -94,8 +94,8 @@ flowchart LR
     n_testkit["<b>testkit</b><br/>8 souboru"]:::c87
     n_testkit_tests["<b>testkit-tests</b><br/>4 souboru"]:::c88
     n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c89
-    n_tools["<b>tools</b><br/>11 souboru"]:::c90
-    n_tools_tests["<b>tools/tests</b><br/>2 souboru"]:::c91
+    n_tools["<b>tools</b><br/>12 souboru"]:::c90
+    n_tools_tests["<b>tools/tests</b><br/>3 souboru"]:::c91
     n_util["<b>util</b><br/>20 souboru"]:::c92
     n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c93
     n_view["<b>view</b><br/>14 souboru"]:::c94
@@ -367,7 +367,7 @@ flowchart LR
     n_testkit_tests -->|1| n_render_api
     n_testkit_tests -->|6| n_testkit
     n_testkit_tests -->|2| n_view
-    n_tools_tests -->|1| n_tools
+    n_tools_tests -->|2| n_tools
     n_util -->|2| n_core
     n_util_tests -->|1| n_core
     n_util_tests -->|15| n_util
@@ -601,8 +601,8 @@ flowchart LR
 | `testkit` | 8 | [testkit.md](testkit.md) |
 | `testkit-tests` | 4 | [testkit-tests.md](testkit-tests.md) |
 | `third_party-tests` | 7 | [third_party-tests.md](third_party-tests.md) |
-| `tools` | 11 | [tools.md](tools.md) |
-| `tools/tests` | 2 | [tools-tests.md](tools-tests.md) |
+| `tools` | 12 | [tools.md](tools.md) |
+| `tools/tests` | 3 | [tools-tests.md](tools-tests.md) |
 | `util` | 20 | [util.md](util.md) |
 | `util-tests` | 8 | [util-tests.md](util-tests.md) |
 | `view` | 14 | [view.md](view.md) |

@@ -191,6 +191,12 @@ starý kód); `Format` / `Unsupported` = není to QR párování.
 
 **Nové zařízení B (C++):**
 
+<!-- doc-check
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/pairing.h>
+std::string totp_from_user; std::string ask_totp_again(); bool user_says_codes_match();
+void show_qr(const std::string&); void show_code(const std::string&); void show_sas(const std::string&); void report(const std::string&);
+-->
 ```cpp
 #include <ithaca/ap/device/device.h>
 using namespace ithaca::ap;
@@ -235,36 +241,48 @@ for (bool done = false; !done;) {
 
 **Schvalující počítač A (C++):**
 
+<!-- doc-check
+#include <set>
+#include <ithaca/ap/device/device.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/pairing.h>
+using namespace ithaca;
+using namespace ithaca::ap;
+bool user_confirms_code(const std::string&); bool user_says_codes_match(); void show_request(const control::Id16&); void hide_request(const control::Id16&);
+void show_sas(const std::string&); void warn_user(const std::string&); std::string trim(const std::string&);
+-->
 ```cpp
 // Stav A: žádosti se závazkem čekající na sken / tlačítko a žádosti s ověřeným QR.
 std::set<control::Id16> waiting, qr_ok;           // control::Id16 = 16 B (std::array)
 
-// 1) Události (smyčka událostí)
-for (const device::Event& event : me.waitEvents(1000)) {
-    if (const auto* requested = std::get_if<device::DeviceAddRequested>(&event)) {
-        if (!requested->commitment) {                    // žádost verze 1: porovnat dlouhý pairing_code
-            if (user_confirms_code(secure::fingerprintDisplay(requested->pairing_code))) me.approveDeviceAdd(requested->pairing_id);
-            else me.rejectDeviceAdd(requested->pairing_id);
-            continue;
+// 1) Události (smyčka událostí; volá se opakovaně z vlákna aplikace)
+void on_events(device::Device& me) {
+    for (const device::Event& event : me.waitEvents(1000)) {
+        if (const auto* requested = std::get_if<device::DeviceAddRequested>(&event)) {
+            if (!requested->commitment) {                    // žádost verze 1: porovnat dlouhý pairing_code
+                if (user_confirms_code(secure::fingerprintDisplay(requested->pairing_code))) me.approveDeviceAdd(requested->pairing_id);
+                else me.rejectDeviceAdd(requested->pairing_id);
+                continue;
+            }
+            waiting.insert(requested->pairing_id);           // verze 2: NIC neotevírat, čekat na sken QR nebo tlačítko
+            show_request(requested->pairing_id);             // UI: „Naskenujte QR“ + tlačítko „Porovnat kódem“
+        } else if (const auto* sas = std::get_if<device::PairingSasReady>(&event); sas && sas->approver) {
+            const bool verified = qr_ok.erase(sas->pairing_id) > 0;   // QR ověřené pro TUTO žádost
+            show_sas(secure::pairingSasDisplay(sas->pairing_sas));
+            // PRAVIDLO: schválit jen po ověřeném QR této žádosti, nebo po potvrzení SAS uživatelem
+            if (verified || user_says_codes_match()) me.approveDeviceAdd(sas->pairing_id);
+            else me.rejectDeviceAdd(sas->pairing_id);
+        } else if (const auto* bad = std::get_if<device::PairingCommitMismatch>(&event)) {
+            waiting.erase(bad->pairing_id); qr_ok.erase(bad->pairing_id);
+            warn_user("Možný podvrh: žádost byla zamítnuta");        // knihovna už poslala reject
+        } else if (const auto* other = std::get_if<device::DeviceAddClaimedElsewhere>(&event)) {
+            waiting.erase(other->pairing_id); hide_request(other->pairing_id);   // řeší jiné zařízení účtu
+        } else if (const auto* resolved = std::get_if<device::DeviceAddResolved>(&event)) {
+            waiting.erase(resolved->pairing_id); qr_ok.erase(resolved->pairing_id);   // outcome: approved | rejected | expired
+        } else if (const auto* failed = std::get_if<device::OperationFailed>(&event)) {
+            // "device_add_challenge": already_resolved | expired | peer_offline | not_allowed | unavailable
+            if (failed->operation == "device_add_challenge") warn_user(failed->error);
         }
-        waiting.insert(requested->pairing_id);           // verze 2: NIC neotevírat, čekat na sken QR nebo tlačítko
-        show_request(requested->pairing_id);             // UI: „Naskenujte QR“ + tlačítko „Porovnat kódem“
-    } else if (const auto* sas = std::get_if<device::PairingSasReady>(&event); sas && sas->approver) {
-        const bool verified = qr_ok.erase(sas->pairing_id) > 0;   // QR ověřené pro TUTO žádost
-        show_sas(secure::pairingSasDisplay(sas->pairing_sas));
-        // PRAVIDLO: schválit jen po ověřeném QR této žádosti, nebo po potvrzení SAS uživatelem
-        if (verified || user_says_codes_match()) me.approveDeviceAdd(sas->pairing_id);
-        else me.rejectDeviceAdd(sas->pairing_id);
-    } else if (const auto* bad = std::get_if<device::PairingCommitMismatch>(&event)) {
-        waiting.erase(bad->pairing_id); qr_ok.erase(bad->pairing_id);
-        warn_user("Možný podvrh: žádost byla zamítnuta");        // knihovna už poslala reject
-    } else if (const auto* other = std::get_if<device::DeviceAddClaimedElsewhere>(&event)) {
-        waiting.erase(other->pairing_id); hide_request(other->pairing_id);   // řeší jiné zařízení účtu
-    } else if (const auto* resolved = std::get_if<device::DeviceAddResolved>(&event)) {
-        waiting.erase(resolved->pairing_id); qr_ok.erase(resolved->pairing_id);   // outcome: approved | rejected | expired
-    } else if (const auto* failed = std::get_if<device::OperationFailed>(&event)) {
-        // "device_add_challenge": already_resolved | expired | peer_offline | not_allowed | unavailable
-        if (failed->operation == "device_add_challenge") warn_user(failed->error);
     }
 }
 
@@ -472,6 +490,12 @@ core.verify_pairing_qr(qr, pairing_id, signing_key, key_agreement_key, user_publ
 sas = core.pairing_sas(pairing_id, signing_key, key_agreement_key, user_public_key, nonce_a, nonce_b)
 ```
 
+<!-- doc-check
+#include <ithaca/ap/secure/pairing.h>
+using namespace ithaca;
+using namespace ithaca::ap;
+ithaca::crypto::P256PublicKey signing_key, key_agreement_key, user_public_key; secure::PairingId pairing_id; secure::PairingCommit commit;
+-->
 ```cpp
 Result<std::string> qr = secure::pairingQrText(pairing_id, signing_key, key_agreement_key, user_public_key, commit);
 Status checked = secure::verifyPairingQr(qr.value(), pairing_id, signing_key, key_agreement_key, user_public_key, commit);

@@ -57,6 +57,7 @@ a s transportem je spojuje komponenta [`ap_connection`](ap_connection.md).
 
 ## Port `Link`
 
+<!-- doc-check: skip: výpis rozhraní -->
 ```cpp
 class Link {
     virtual Status    send(ByteView message) = 0;       // zařadí binární zprávu, odešle, co jde hned
@@ -171,6 +172,9 @@ nevznikl split-brain.
 
 ## Příklad
 
+<!-- doc-check
+std::vector<uint8_t> bytes;
+-->
 ```cpp
 #include <ithaca/ap/transport/websocket_link.h>
 

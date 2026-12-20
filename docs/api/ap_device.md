@@ -50,9 +50,15 @@ na podpisech uživatelského klíče a klíčů zařízení. Co je jen tvrzení 
 
 ## Příklad
 
+<!-- doc-check
+std::string code_from_keyboard;
+ithaca::ap::control::DeviceId peer_device_id;
+std::vector<uint8_t> data;
+-->
 ```cpp
 #include <ithaca/ap/device/device.h>
-using namespace ithaca::ap;
+using namespace ithaca;        // Status, Result
+using namespace ithaca::ap;    // device::, control::
 
 device::Device::Options options;
 options.directory = "C:/profily/a";          // prázdné = ITHACA_CONFIG_DIR / výchozí složka
@@ -209,6 +215,12 @@ to, co mu do fronty dají jiná vlákna (stisk klávesy, zpráva z okna). Bez pr
 
 C++:
 
+<!-- doc-check
+#include <ithaca/ap/device/session.h>
+extern ithaca::ap::device::Session& session;
+void consume(const std::vector<uint8_t>& data);
+std::vector<uint8_t> bytes;
+-->
 ```cpp
 #include <ithaca/ap/device/session.h>
 #include <ithaca/log/log.h>
@@ -324,6 +336,9 @@ session.wake()
   `Result<std::unique_ptr<SessionConnection>>`, `Config` (relay, `control::DeviceSession::Config`,
   `opener` pro vlastní linku, limity) popisuje [ap_connection](ap_connection.md). Kostra:
 
+  <!-- doc-check
+  std::shared_ptr<const void> keys;
+  -->
   ```cpp
   #include <ithaca/ap/connection/session_connection.h>
   #include <ithaca/ap/device/session.h>

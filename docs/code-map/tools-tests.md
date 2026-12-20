@@ -8,11 +8,14 @@ flowchart LR
     subgraph n_sg_tools_tests["tools/tests"]
         n_tools_ap_test_vectors_py["<b>test_vectors.py</b><br/>ApVectorsTest<br/>test_generator_matches_stored_vectors()"]:::c91
         n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_emit_architecture()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>… +7"]:::c91
+        n_tools_tests_test_doc_examples_py["<b>test_doc_examples.py</b><br/>blocks_of()<br/>check()<br/>ExtractTest<br/>test_languages_and_lines()<br/>test_indented_fence_in_list()<br/>test_skip_directive()<br/>test_stub_directive()<br/>test_comment_not_directly_before_block_is_ignored()<br/>… +8"]:::c91
     end
     subgraph n_sg_tools["tools"]
         n_tools_codemap_py["codemap.py"]:::c90
+        n_tools_doc_examples_py["doc_examples.py"]:::c90
     end
     n_tools_tests_test_codemap_py --> n_tools_codemap_py
+    n_tools_tests_test_doc_examples_py --> n_tools_doc_examples_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -123,3 +126,4 @@ flowchart LR
 |---|---|---|---|---|
 | `tools/ap/test_vectors.py` | Overi, ze generator dava presne ulozene vektory ap a ze priklady zprav projdou schematem CDDL. | – | – | `ApVectorsTest`, `test_generator_matches_stored_vectors()` |
 | `tools/tests/test_codemap.py` | Testy generatoru mapy kodu a lintu hlavicek a zavislosti. | tools | – | `write()`, `CodemapTest`, `setUp()`, `tearDown()`, `test_header_component_and_edge_in_diagram()`, `test_emit_architecture()`, `test_lint_clean()`, `test_lint_reports_missing_header_and_undeclared_dependency()`, `test_lint_layer_rules()`, `test_angle_include_creates_edge_and_missing_layer_is_error()`, `test_system_include_is_not_matched_to_own_file()`, `test_indented_example_is_not_a_header()`, `test_script_reference_with_a_path_does_not_match_a_same_named_file()`, `test_order_does_not_depend_on_the_platform()`, `test_check_ignores_line_endings_and_folder_name()` |
+| `tools/tests/test_doc_examples.py` | Testy vytahovani bloku kodu z Markdownu, direktiv doc-check a prekladu uryvku. | tools | – | `blocks_of()`, `check()`, `ExtractTest`, `test_languages_and_lines()`, `test_indented_fence_in_list()`, `test_skip_directive()`, `test_stub_directive()`, `test_comment_not_directly_before_block_is_ignored()`, `PythonTest`, `test_valid_and_invalid()`, `CompileTest`, `test_whole_file()`, `test_snippet_with_stubs_and_return_value()`, `test_declarations_then_statements()`, `test_undeclared_name_fails()`, `test_c_block()` |

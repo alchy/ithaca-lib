@@ -242,6 +242,14 @@ Nové stavy `CommandStatus::MailboxFull`, `GroupLimit`, `GroupMemberLimit`; pole
 pošle `device_add_challenged` jen jednou, nepošle spojení verze 1 nic z verze 2 (`notify` vrátí
 chybu) a ořízne `mailbox_items` na velikost jedné zprávy.
 
+<!-- doc-check
+#include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/control/control_server.h>
+using namespace ithaca::ap::control;
+ControlClient* client; ControlServer* server; Id16 pairing_id; uint64_t now_ms, now_s; ServerCommand command;
+void show(const std::string& sas);
+MailboxItemId store(const MailboxPutCmd& put);
+-->
 ```cpp
 // Zařízení (automat bez I/O): schvalující strana
 client->claimDeviceAdd(pairing_id, now_ms);              // pak předat takeOutput() relay
@@ -262,6 +270,13 @@ if (const auto* put = std::get_if<MailboxPutCmd>(&command.body)) {
 Překládá a spouští se jako test `test_ap_control_example`
 (`tests/ap/control/example_ap_control.cpp`).
 
+<!-- doc-check
+#include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/control/control_server.h>
+using namespace ithaca;
+using namespace ithaca::ap::control;
+ControlServer* connection; ControlClient* device; uint64_t now_ms;
+-->
 ```cpp
 // Relay: jen stav sdílený mezi spojeními.
 CommandResult answer(const CommandBody& command, uint64_t now_seconds) {
