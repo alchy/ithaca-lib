@@ -44,7 +44,9 @@ Zásady:
   **Proti přehrání** (relay může uložený box vložit znovu s novým `item_id`): cíl odmítne zprávu
   starší než 7 dní + 5 min nebo z budoucnosti víc než 5 min a drží přijatá `msg_id` aspoň 8 dní
   (trvale). Nesedí-li podpis, odesílatel není známý, zpráva je stará nebo `msg_id` už přišlo →
-  položku zahodit, zalogovat varování (bez obsahu) a potvrdit (`ack`). Formát boxu sjednotí připravované `sealToDevice`.
+  položku zahodit, zalogovat varování (bez obsahu) a potvrdit (`ack`). **Dočasná** chyba na straně
+  cíle (nedostupné úložiště klíčů, plný disk, kontakt odesílatele se právě zakládá) není důvod
+  k `ack` – položku nechat ve frontě a vyzvednout znovu později. Formát boxu sjednotí připravované `sealToDevice`.
 - **Doručení aspoň jednou:** položka zůstává ve frontě, dokud ji cíl nepotvrdí (`ackMailbox`)
   nebo nevyprší. Po pádu před `ack` přijde znovu – zpracování musí snést opakování (podle
   `item_id`).
@@ -430,7 +432,7 @@ def handle(conn, command, store, connections):     # store = vaše úložiště 
 
 def wake(store, device_id, reason):
     entry = store.push_token(device_id)             # (platform, token) nebo None
-    if entry is None or not store.wake_allowed(device_id, 60):   # nejvýš 1 push za 60 s (kap. 7)
+    if entry is None or not store.wake_allowed(device_id, 60):   # nejvýš 1 push za 60 s (kap. 7); atomicky zkontroluje a zapíše čas
         return
     platform, token = entry
     try:
