@@ -14,6 +14,7 @@
 #include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/secure/fingerprint.h>
 
+#include <algorithm>
 #include <deque>
 #include <functional>
 #include <map>
@@ -106,6 +107,13 @@ struct StoredPairing {
     uint64_t              expires_at = 0;
     std::vector<uint8_t>  signed_list;
     std::vector<uint8_t>  wrapped_user_key;
+    std::optional<secure::PairingCommit> commit;     // verze 2
+    std::optional<DeviceId>              bound_to;   // verze 2: schvalujici zarizeni, ktere zadost otevrelo
+};
+
+// Verze 2: polozka offline schranky (uloziste relay).
+struct StoredMailboxItem {
+    MailboxItem item;
 };
 
 class TestRelay {
@@ -197,6 +205,7 @@ public:
         server.logger = &log.logger;
         server.node = text("node");
         server.client_address = connection->peer->address;
+        server.protocol_versions = server_versions;
         auto created_server = ControlServer::create(server, now_ms);
         REQUIRE_MESSAGE(created_server.ok(), errorText(created_server.error()));
         connection->server = created_server.take();
@@ -209,6 +218,7 @@ public:
     }
     std::string           client_realm;                       // jiny realm pro pristi open()
     std::vector<uint16_t> client_versions = {kControlProtocolVersion};
+    std::vector<uint16_t> server_versions = {kControlProtocolVersion};   // verze 2: {1, 2}
 
     // Prenasi bajty mezi automaty a vyrizuje prikazy, dokud se neco deje.
     void pump() {
@@ -516,6 +526,7 @@ private:
             pairing.address = connection.peer->address;
             pairing.requested_at = now;
             pairing.expires_at = now + 300;
+            pairing.commit = start->commit;
             registrations_.erase(device_id);
             result.id = pairing.id;
             result.expires_at = pairing.expires_at;
@@ -562,9 +573,12 @@ private:
             pending.requested_at = pairing.requested_at;
             pending.expires_at = pairing.expires_at;
             pending.client_address = pairing.address;
+            pending.commit = pairing.commit;
             for (Connection* approver : approvers) {
-                const Status sent = approver->server->notify(pending);
-                REQUIRE_MESSAGE(sent.ok(), errorText(sent));
+                // Zadost se zavazkem dostane jen spojeni verze 2 (offerNotification vrati false u verze 1).
+                const Result<bool> sent = approver->server->offerNotification(pending);
+                REQUIRE_MESSAGE(sent.ok(), errorText(sent.error()));
+                if (sent.value()) ++pending_delivered;
             }
             return;
         }
@@ -660,6 +674,7 @@ private:
             REQUIRE(target->server->notify(incoming).ok());
             return;
         }
+        if (handleVersion2(connection, command, device_id)) return;
         if (std::holds_alternative<GroupEdgesSyncCmd>(command.body)) {
             REQUIRE(connection.server->complete(command.id, CommandResult{}, now_ms).ok());
             return;
@@ -675,7 +690,126 @@ private:
         FAIL("unexpected command " << name);
     }
 
+    // Verze 2: parovani se zavazkem, push a offline schranka (jako v provozu: stav sdileny mezi spojenimi).
+    bool handleVersion2(Connection& connection, const ServerCommand& command, const DeviceId& device_id) {
+        CommandResult result;
+        if (const auto* challenge = std::get_if<DeviceAddChallengeCmd>(&command.body)) {
+            const auto found = pairings_.find(challenge->pairing_id);
+            if (found == pairings_.end()) {
+                result.status = CommandStatus::Expired;
+            } else if (found->second.state != PendingState::WaitingApproval ||
+                       (found->second.bound_to.has_value() && *found->second.bound_to != device_id)) {
+                result.status = CommandStatus::AlreadyResolved;
+            }
+            Connection* target = nullptr;
+            if (result.status == CommandStatus::Ok) {
+                for (Connection* other : order_) {
+                    if (other->online && other->peer->device_id == found->second.device_id) target = other;
+                }
+                if (target == nullptr) result.status = CommandStatus::PeerOffline;
+            }
+            if (result.status != CommandStatus::Ok) {
+                complete(connection, command, result);
+                return true;
+            }
+            found->second.bound_to = device_id;   // v provozu atomicky (SET NX)
+            complete(connection, command, result);
+            REQUIRE(target->server->notify(DeviceAddChallenged{challenge->pairing_id, challenge->nonce_a}).ok());
+            for (Connection* other : order_) {
+                if (other == &connection || !other->online || other->server->userId() != challenge->user_id) continue;
+                const Result<bool> sent = other->server->offerNotification(DeviceAddClaimed{challenge->pairing_id, device_id});
+                REQUIRE(sent.ok());
+            }
+            return true;
+        }
+        if (const auto* reveal = std::get_if<DeviceAddRevealCmd>(&command.body)) {
+            const auto found = pairings_.find(reveal->pairing_id);
+            Connection* approver = nullptr;
+            if (found != pairings_.end() && found->second.bound_to.has_value()) {
+                for (Connection* other : order_) {
+                    if (other->online && other->peer->device_id == *found->second.bound_to) approver = other;
+                }
+            }
+            if (found == pairings_.end()) result.status = CommandStatus::Expired;
+            else if (approver == nullptr) result.status = CommandStatus::PeerOffline;
+            complete(connection, command, result);
+            if (result.status != CommandStatus::Ok) return true;
+            // Test: relay podstrci jine nonce_b (schvalujici zarizeni pak zavazek odmitne).
+            REQUIRE(approver->server->notify(DeviceAddRevealed{reveal->pairing_id, reveal_override.value_or(reveal->nonce_b)}).ok());
+            return true;
+        }
+        if (const auto* push = std::get_if<PushRegisterCmd>(&command.body)) {
+            push_tokens[push->device_id] = push->token;
+            complete(connection, command, result);
+            return true;
+        }
+        if (const auto* unpush = std::get_if<PushUnregisterCmd>(&command.body)) {
+            push_tokens.erase(unpush->device_id);
+            complete(connection, command, result);
+            return true;
+        }
+        if (const auto* put = std::get_if<MailboxPutCmd>(&command.body)) {
+            std::deque<MailboxItem>& box = mailboxes[put->target_device_id];
+            size_t bytes = put->box.size();
+            size_t from_sender = 1;
+            for (const MailboxItem& item : box) {
+                bytes += item.box.size();
+                from_sender += item.from_device_id == put->from_device_id ? 1 : 0;
+            }
+            if (box.size() + 1 > mailbox_max_items || bytes > kMailboxMaxBytesPerDevice ||
+                from_sender > kMailboxMaxItemsPerSender) {
+                result.status = CommandStatus::MailboxFull;
+                complete(connection, command, result);
+                return true;
+            }
+            MailboxItem item;
+            item.item_id[0] = static_cast<uint8_t>(++mailbox_counter);
+            item.from_device_id = put->from_device_id;
+            item.box = put->box;
+            item.stored_at = now_ms / 1000;
+            item.expires_at = item.stored_at + put->expires_in;
+            box.push_back(item);
+            result.mailbox_item_id = item.item_id;
+            result.expires_at = item.expires_at;
+            complete(connection, command, result);
+            bool delivered = false;
+            for (Connection* other : order_) {
+                if (!other->online || other->peer->device_id != put->target_device_id) continue;
+                const Result<bool> sent = other->server->offerNotification(MailboxAvailable{static_cast<uint32_t>(box.size())});
+                REQUIRE(sent.ok());
+                delivered = delivered || sent.value();
+            }
+            if (!delivered && push_tokens.count(put->target_device_id) != 0) ++push_wakes;   // relay: audit push_wake
+            return true;
+        }
+        if (const auto* fetch = std::get_if<MailboxFetchCmd>(&command.body)) {
+            const std::deque<MailboxItem>& box = mailboxes[fetch->device_id];
+            for (size_t index = 0; index < box.size() && index < fetch->max_items; ++index) result.mailbox_items.push_back(box[index]);
+            result.mailbox_more = box.size() > result.mailbox_items.size();
+            complete(connection, command, result);
+            return true;
+        }
+        if (const auto* ack = std::get_if<MailboxAckCmd>(&command.body)) {
+            std::deque<MailboxItem>& box = mailboxes[ack->device_id];
+            for (const MailboxItemId& id : ack->item_ids) {
+                box.erase(std::remove_if(box.begin(), box.end(), [&](const MailboxItem& item) { return item.item_id == id; }),
+                          box.end());
+            }
+            complete(connection, command, result);
+            return true;
+        }
+        return false;
+    }
+
 public:
+    // Verze 2 (stav relay pro testy).
+    size_t                                   pending_delivered = 0;   // device_add_pending dorucene schvalovatelum
+    std::optional<secure::PairingNonce>      reveal_override;
+    std::map<DeviceId, std::string>          push_tokens;
+    std::map<DeviceId, std::deque<MailboxItem>> mailboxes;
+    size_t                                   mailbox_max_items = kMailboxMaxItemsPerDevice;
+    size_t                                   mailbox_counter = 0;
+    size_t                                   push_wakes = 0;
     size_t presence_refreshes = 0;
     // Test: relay podstrci v device_add_pending jiny dohodovy klic (podpis pak neplati).
     std::optional<crypto::P256PublicKey> pending_key_agreement_key;

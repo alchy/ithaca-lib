@@ -33,6 +33,15 @@ class InvalidArgumentError(ApError):
     """Volajici predal spatny parametr nebo zavolal operaci ve stavu, kdy nejde."""
 
 
+class NotFoundError(ApError):
+    """Polozka, zarizeni nebo zadost neexistuje (kod 2, NotFound)."""
+
+
+class PeerOfflineError(NotFoundError):
+    """Device.connect_to: relay odmitl spojeni, protoze cil nema ridici spojeni (peer_offline).
+    Zpravu lze nechat ve schrance cile (Device.mailbox_put); `failure` == "peer_offline"."""
+
+
 class FormatError(ApError):
     """Data maji spatny format (zprava, seznam zarizeni, ramec)."""
 
@@ -50,4 +59,4 @@ class LibraryNotFoundError(ImportError):
 
 
 # Kod chyby C API -> trida vyjimky (ostatni kody davaji ApError).
-ERROR_CLASSES = {1: InvalidArgumentError, 4: FormatError, 10: InternalError, 11: VerificationFailedError}
+ERROR_CLASSES = {1: InvalidArgumentError, 2: NotFoundError, 4: FormatError, 10: InternalError, 11: VerificationFailedError}

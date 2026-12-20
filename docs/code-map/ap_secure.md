@@ -54,6 +54,7 @@ flowchart LR
         n_tests_ap_control_test_client_cpp["test_client.cpp"]:::c10
         n_tests_ap_control_test_device_session_cpp["test_device_session.cpp"]:::c10
         n_tests_ap_control_test_flows_cpp["test_flows.cpp"]:::c10
+        n_tests_ap_control_test_flows_v2_cpp["test_flows_v2.cpp"]:::c10
         n_tests_ap_control_test_server_cpp["test_server.cpp"]:::c10
     end
     subgraph n_sg_ap_device["ap_device"]
@@ -109,8 +110,10 @@ flowchart LR
         n_include_ithaca_log_log_h["log.h"]:::c67
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_ap_secure_pairing_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_ap_secure_random_source_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_ap_secure_relay_channel_h
+    n_include_ithaca_ap_control_control_server_h --> n_include_ithaca_ap_secure_pairing_h
     n_include_ithaca_ap_control_control_server_h --> n_include_ithaca_ap_secure_random_source_h
     n_include_ithaca_ap_control_control_server_h --> n_include_ithaca_ap_secure_relay_channel_h
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_ap_secure_device_channel_h
@@ -236,6 +239,7 @@ flowchart LR
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_control_test_flows_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
+    n_tests_ap_control_test_flows_v2_cpp --> n_include_ithaca_ap_secure_pairing_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_relay_channel_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_signatures_h

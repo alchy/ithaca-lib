@@ -20,6 +20,9 @@
 // noveho zarizeni, pocita parovaci kod, prijima seznam jen podle pravidel prijeti se znamym
 // uzivatelskym klicem a uzivatelsky klic prijme jen kdyz jeho verejna cast sedi s klicem, ze
 // ktereho pocital potvrzeny parovaci kod.
+// Verze 2 (vyjednana v `hello`): nove zarizeni posila v `device_add_request` zavazek a nonce_b
+// odhali jen jednou, az po nonce_a; schvalujici zarizeni zavazek overi, spocita kratky kod (SAS)
+// a schvaleni pusti az potom (docs/ap/pairing.md). Nove zarizeni potvrdi kod az kdyz SAS zna.
 //
 // Log: udalosti katalogu (kanaly ap.secure, ap.identity, ap.service) do Config::logger.
 // Vlakno: jedna instance patri jednomu vlaknu; mimo RT (podpis cipem smi blokovat).
@@ -32,6 +35,7 @@
 #include <ithaca/ap/control/messages.h>
 #include <ithaca/ap/events/event.h>
 #include <ithaca/ap/identity/device_list_keeper.h>
+#include <ithaca/ap/secure/pairing.h>
 #include <ithaca/ap/secure/random_source.h>
 #include <ithaca/ap/secure/relay_channel.h>
 #include <ithaca/core/result.h>
@@ -44,6 +48,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <variant>
 #include <vector>
@@ -103,10 +108,13 @@ struct DeviceAddCreated {
     uint64_t expires_at = 0;
 };
 // Nove zarizeni: kod z telefonu prijat, parovaci kod je spocitany - ukazat uzivateli k porovnani.
+// Verze 2 (parovani se zavazkem): `pairing_qr` = text QR k naskenovani schvalujicim zarizenim
+// (hlavni cesta); kratky kod `pairing_sas` prijde az udalosti PairingSasReady.
 struct DeviceAddCodeReady {
     Id16                  pairing_id{};
     crypto::P256PublicKey user_public_key{};
     secure::Fingerprint   pairing_code{};
+    std::string           pairing_qr;            // verze 2; prazdne u verze 1
 };
 // Nove zarizeni: seznam a klic jsou overene. Vrstva nad automatem je ulozi; automat hned posle
 // `hello` se seznamem (nasleduje HelloCompleted se stavem registered).
@@ -135,6 +143,10 @@ struct DeviceAddRequested {
     uint64_t                expires_at = 0;
     secure::Fingerprint     pairing_code{};
     std::optional<DeviceId> replaces_device_id;  // napoveda relay; co se nahradi, urci podpis seznamu
+    // Verze 2: zadost nese zavazek - schvaleni az po claimDeviceAdd() a PairingSasReady (nebo
+    // overenem QR); `pairing_sas` je tu vzdy prazdne, kod prinese PairingSasReady.
+    bool                    commitment = false;
+    std::string             pairing_sas;
 };
 // Schvalujici pocitac: relay prijal rozhodnuti tohoto pocitace.
 struct DeviceAddDecided {
@@ -223,6 +235,52 @@ struct GroupEdgesSynced {
     bool        remove = false;
 };
 
+// ---- Verze 2: parovani se zavazkem -----------------------------------------------------------------
+
+// Kratky overovaci kod (6 cislic) je spocitany na obou stranach; `approver` = toto je schvalujici
+// zarizeni A (jinak nove zarizeni B). Kod je k zobrazeni, nikdy do logu.
+struct PairingSasReady {
+    Id16        pairing_id{};
+    std::string pairing_sas;
+    bool        approver = false;
+};
+// Schvalujici zarizeni: odhalene nonce nesedi se zavazkem - zadost se zamitla sama (mozny podvrh
+// relay; vrstva nad automatem vyda bezpecnostni upozorneni pairing_commit_mismatch).
+struct PairingCommitMismatch {
+    Id16     pairing_id{};
+    DeviceId new_device_id{};
+};
+// Schvalujici zarizeni: zadost otevrelo jine zarizeni uctu (relay ji na nej svazal).
+struct DeviceAddClaimedElsewhere {
+    Id16     pairing_id{};
+    DeviceId claimed_by_device_id{};
+};
+
+// ---- Verze 2: push a offline schranka --------------------------------------------------------------
+
+struct PushRegistered {
+    PushPlatform platform = PushPlatform::Fcm;
+};
+struct PushUnregistered {};
+// Relay ulozil box do schranky ciloveho zarizeni.
+struct MailboxStored {
+    MailboxItemId item_id{};
+    DeviceId      target_device_id{};
+    uint64_t      expires_at = 0;
+};
+// Polozky schranky tohoto zarizeni (od nejstarsi); `more` = relay ma dalsi (zavolat fetch znovu).
+struct MailboxFetched {
+    std::vector<MailboxItem> items;
+    bool                     more = false;
+};
+struct MailboxAcked {
+    std::vector<MailboxItemId> item_ids;
+};
+// Ve schrance cekaji polozky (tvrzeni relay) - zavolat fetchMailbox().
+struct MailboxAvailableReceived {
+    uint32_t pending_items = 0;
+};
+
 using ClientEvent = std::variant<HelloCompleted, OperationFailed, RegistrationCreated, RegistrationEmailConfirmed,
                                  RegistrationExpired, RegistrationCancelled, RegistrationCompleted, DeviceAddCreated,
                                  DeviceAddCodeReady, DeviceAddCompleted, DeviceAddEnded, DeviceAddRequested,
@@ -230,7 +288,9 @@ using ClientEvent = std::variant<HelloCompleted, OperationFailed, RegistrationCr
                                  ConnectAccepted, IncomingSessionReceived, ConnectionClosed,
                                  InviteCreated, InviteCancelCompleted, InviteFetched, InviteAccepted, InviteCompleted,
                                  InviteRejected, InviteStatusReceived, InviteRequestReceived, InviteResultReceived,
-                                 InviteCancelledReceived, ContactRemoved, GroupEdgesSynced>;
+                                 InviteCancelledReceived, ContactRemoved, GroupEdgesSynced,
+                                 PairingSasReady, PairingCommitMismatch, DeviceAddClaimedElsewhere, PushRegistered,
+                                 PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailableReceived>;
 // Jmeno udalosti ("hello_completed", "operation_failed", ...). Vlakno: libovolne, RT-SAFE.
 const char* clientEventName(const ClientEvent& event) noexcept;
 
@@ -313,6 +373,8 @@ public:
     bool        isRegistered() const noexcept { return registered_; }
     const DeviceId& deviceId() const noexcept;
     const std::string& userId() const noexcept { return user_id_; }
+    // Verze ridicich zprav vyjednana v poslednim `hello` (0 = jeste nevyjednano).
+    uint16_t    protocolVersion() const noexcept { return protocol_version_; }
     // Drzeny seznam zarizeni uctu, nebo nullptr (zarizeni zadny ucet nema).
     const identity::DeviceListKeeper* deviceList() const noexcept { return keeper_.get(); }
 
@@ -342,9 +404,34 @@ public:
     // Uzivatel potvrdil parovaci kod zadosti: automat podepise novou verzi seznamu, obali
     // uzivatelsky klic pro nove zarizeni (pocitac) a posle `device_add_approve`. Na `stale_list`
     // podepise znovu nad seznamem z `device_list_update`. Vysledek: DeviceAddDecided.
+    // Verze 2: u zadosti se zavazkem jen po PairingSasReady (a ne po neshode QR), jinak InvalidArgument.
     Status approveDeviceAdd(const Id16& pairing_id, uint64_t now_ms);
     // Posle `device_add_reject`. Vysledek: DeviceAddDecided.
     Status rejectDeviceAdd(const Id16& pairing_id, uint64_t now_ms);
+
+    // ---- Verze 2: parovani se zavazkem (schvalujici zarizeni) ----
+    // Uzivatel zadost otevrel: automat vylosuje nonce_a a posle `device_add_challenge` (relay zadost
+    // vaze na toto zarizeni). Vysledek: PairingSasReady po `device_add_revealed`, nebo
+    // PairingCommitMismatch; OperationFailed s already_resolved = zadost resi jine zarizeni.
+    // Kazda zadost jde otevrit jen jednou. Chyba: InvalidArgument (stav, nezname pairing_id,
+    // zadost bez zavazku, uz otevrena), Unsupported (spojeni nevyjednalo verzi 2), Internal.
+    Status claimDeviceAdd(const Id16& pairing_id, uint64_t now_ms);
+    // Overi text QR naskenovany z noveho zarizeni proti zadosti (secure::verifyPairingQr).
+    // Neshoda klicu (VerificationFailed) zadost oznaci - schvaleni pak automat odmitne.
+    // Chyba: InvalidArgument (nezname pairing_id, zadost bez zavazku, QR jine zadosti), Format,
+    // Unsupported (jina verze QR), VerificationFailed.
+    Status verifyPairingQr(const Id16& pairing_id, std::string_view qr_text, uint64_t now_ms);
+
+    // ---- Verze 2: push a offline schranka (registrovane zarizeni, vyjednana verze 2) ----
+    // Chyby: InvalidArgument (stav automatu, parametr mimo schema), Unsupported (spojeni nevyjednalo
+    // verzi 2). Odmitnuti relay (mailbox_full, not_allowed, ...) prichazi jako OperationFailed.
+    // Token je tajemstvi - automat ho neloguje ani nevraci v udalostech. Vysledek: PushRegistered.
+    Status registerPush(PushPlatform platform, std::string_view token, uint64_t now_ms);
+    Status unregisterPush(uint64_t now_ms);                                         // -> PushUnregistered
+    // Zapecetny box (1..32768 B, pro relay nepruhledny) pro cilove zarizeni; expires_in 1..604800 s.
+    Status putMailbox(const DeviceId& target_device_id, ByteView box, uint32_t expires_in, uint64_t now_ms);   // -> MailboxStored
+    Status fetchMailbox(uint32_t max_items, uint64_t now_ms);                       // -> MailboxFetched
+    Status ackMailbox(const std::vector<MailboxItemId>& item_ids, uint64_t now_ms); // -> MailboxAcked
 
     // ---- Spojeni (R4) ----
     // Aktualizuje seznam overenych zarizeni cizich kontaktu pro meziuctove relace.
@@ -406,6 +493,8 @@ private:
         std::vector<uint8_t> id;            // registration_id / pairing_id / target_device_id / group_id
         std::string          application;   // jen pro Connect
         bool                 remove = false; // jen pro GroupEdgesSync
+        uint64_t             size = 0;      // jen pro MailboxPut (velikost boxu do logu)
+        PushPlatform         platform = PushPlatform::Fcm;   // jen pro PushRegister
     };
     enum class RegistrationStep : uint8_t { None, Requested, WaitingEmail, WaitingCode, CodeSent, InitSent, CancelSent };
     enum class DeviceAddStep : uint8_t { None, Requested, WaitingCode, CodeSent, WaitingApproval };
@@ -417,6 +506,12 @@ private:
         bool             resign_on_update = false;
         uint32_t         based_on_version = 0;
         std::vector<uint8_t> signed_list;   // odeslana nova verze
+        // Verze 2: parovani se zavazkem.
+        bool                 claimed = false;          // challenge odeslan
+        bool                 claimed_elsewhere = false;
+        bool                 sas_ready = false;        // reveal prijat a zavazek sedi
+        bool                 qr_mismatch = false;
+        secure::PairingNonce nonce_a{};
     };
 
     ControlClient() = default;
@@ -451,6 +546,11 @@ private:
     void   completeRegistration();
     void   pairingCodeKnown(const crypto::P256PublicKey& user_public_key);
     void   tryCompleteDeviceAdd(uint64_t now_ms);
+    void   revealIfChallenged(uint64_t now_ms);
+    void   handleChallenged(const DeviceAddChallenged& challenged, uint64_t now_ms);
+    void   handleRevealed(const DeviceAddRevealed& revealed, uint64_t now_ms);
+    Status requireVersion2(bool registered) const;
+    Status fillRandom(std::span<uint8_t> output);
     void   discardResult(const char* reason);
     void   endDeviceAdd(DeviceAddEnd end, const char* reason);
     Status signAndSendApproval(Approval& approval, uint64_t now_ms);
@@ -475,6 +575,7 @@ private:
     uint64_t                                last_ping_ms_ = 0;
     uint64_t                                created_ms_ = 0;
     bool                                    hello_outstanding_ = false;
+    uint16_t                                protocol_version_ = 0;
 
     bool                  had_account_ = false;        // zarizeni prislo s uctem z disku
     bool                  registered_ = false;
@@ -497,6 +598,12 @@ private:
     crypto::P256PublicKey pairing_user_public_key_{};
     bool                  pairing_code_confirmed_ = false;
     std::optional<DeviceAddResult> pairing_result_;
+    // Verze 2 (nove zarizeni): zavazek, vlastni nonce_b a prijate nonce_a.
+    std::optional<secure::PairingCommit> pairing_commit_;
+    secure::PairingNonce  pairing_nonce_b_{};
+    std::optional<secure::PairingNonce> pairing_nonce_a_;
+    bool                  pairing_revealed_ = false;
+    bool                  pairing_sas_known_ = false;
 
     // Pridani zarizeni (schvalujici pocitac): zadosti podle pairing_id.
     std::map<Id16, Approval> approvals_;

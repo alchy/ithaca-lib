@@ -33,6 +33,7 @@ constexpr const char* kStatusNames[] = {
     "ok", "invalid", "not_allowed", "expired", "bad_code", "throttled", "realm_unknown", "realm_full", "realm_locked",
     "peer_offline", "already_resolved", "stale_list", "email_failed", "unavailable",
     "invite_invalid", "invite_expired", "contact_limit",
+    "mailbox_full", "group_limit", "group_member_limit",
 };
 
 Error badCall(const char* what) { return makeError(ErrorCode::InvalidArgument, std::string("control server: ") + what); }
@@ -57,6 +58,9 @@ ProtocolError errorOf(CommandStatus status) noexcept {
         case CommandStatus::InviteInvalid:   return ProtocolError::InviteInvalid;
         case CommandStatus::InviteExpired:   return ProtocolError::InviteExpired;
         case CommandStatus::ContactLimit:    return ProtocolError::ContactLimit;
+        case CommandStatus::MailboxFull:     return ProtocolError::MailboxFull;
+        case CommandStatus::GroupLimit:      return ProtocolError::GroupLimit;
+        case CommandStatus::GroupMemberLimit: return ProtocolError::GroupMemberLimit;
         default:                             return ProtocolError::Unavailable;
     }
 }
@@ -84,7 +88,10 @@ const char* commandName(const CommandBody& body) noexcept {
         "reject_device_add", "open_session", "refresh_presence", "close_transport",
         "invite_create", "invite_cancel", "invite_fetch", "invite_accept", "invite_done", "invite_reject",
         "invite_status", "contact_remove", "group_edges_sync",
+        "device_add_challenge", "device_add_reveal", "push_register", "push_unregister", "mailbox_put",
+        "mailbox_fetch", "mailbox_ack",
     };
+    static_assert(std::size(kNames) == std::variant_size_v<CommandBody>);
     return kNames[body.index()];
 }
 
@@ -92,6 +99,8 @@ const char* commandStatusName(CommandStatus status) noexcept {
     const size_t index = static_cast<size_t>(status);
     return index < std::size(kStatusNames) ? kStatusNames[index] : "";
 }
+
+static_assert(std::size(kStatusNames) == static_cast<size_t>(CommandStatus::GroupMemberLimit) + 1);
 
 std::optional<CommandStatus> commandStatusFromName(std::string_view name) noexcept {
     for (size_t index = 0; index < std::size(kStatusNames); ++index) {
@@ -395,6 +404,15 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
     active_->request = request;
     const MessageType type = requestType(request.body);
 
+    // Zpravy verze 2 zna jen spojeni, ktere verzi 2 vyjednalo.
+    if (isVersion2Type(type) && (!hello_done_ || protocol_version_ < kControlProtocolVersionPairingMailbox)) {
+        return replyError(hello_done_ ? ProtocolError::UnknownType : ProtocolError::NotAllowed);
+    }
+    if (isVersion2Type(type)) {
+        (void)startVersion2(request, now_ms);
+        return;
+    }
+
     // Ktera zprava je kdy dovolena (ap-messages.md, kap. 1).
     const bool registered = !user_id_.empty();
     const bool for_registered = type == MessageType::DeviceAddApprove || type == MessageType::DeviceAddReject ||
@@ -461,11 +479,14 @@ void ControlServer::startRequest(const Request& request, uint64_t now_ms) {
         const bool valid =
             add->device_name == device_info_.device_name && add->device_class == device_info_.device_class &&
             secure::verifyKeyAgreementSignature(deviceSigningKey(), add->key_agreement_key, add->key_agreement_signature).ok();
-        if (!valid) {
+        // Verze 2: zavazek je povinny; verze 1 ho nesmi poslat.
+        const bool commit_expected = protocol_version_ >= kControlProtocolVersionPairingMailbox;
+        if (!valid || add->commit.has_value() != commit_expected) {
             auditDeviceAdd("request", "invalid", nullptr, add->email);
             return replyError(ProtocolError::Invalid);
         }
         StartDeviceAdd command;
+        command.commit = add->commit;
         command.realm = realm_;
         command.email = add->email;
         command.device_name = add->device_name;
@@ -559,6 +580,15 @@ const ControlServer::KnownPairing* ControlServer::decisionPairing(const Id16& pa
     }
     const identity::DeviceEntry* own = held_.has_value() ? findDevice(held_->list, deviceId()) : nullptr;
     if (own == nullptr || (own->device_class != DeviceClass::Computer && !allow_phone_user_key_)) {
+        auditDeviceAdd(step, "not_allowed", &pairing_id, {}, user_id_);
+        replyError(ProtocolError::NotAllowed);
+        return nullptr;
+    }
+    // Verze 2: zadost se zavazkem rozhoduje jen zarizeni, ktere ji otevrelo; schvalit jde az po
+    // reveal (to schvalujici zarizeni overilo zavazek a ukazalo kratky kod). Zamitnout smi i bez otevreni.
+    const KnownPairing& known = found->second;
+    if (known.commitment &&
+        (known.claimed_elsewhere || (step == "approve" && (!known.claimed || !known.revealed)))) {
         auditDeviceAdd(step, "not_allowed", &pairing_id, {}, user_id_);
         replyError(ProtocolError::NotAllowed);
         return nullptr;
@@ -831,6 +861,7 @@ Status ControlServer::completeCommand(const CommandResult& result) {
         device_info_ = ready->device_info;
         user_id_ = ready->user_id;
         hello_done_ = true;
+        protocol_version_ = work.protocol_version;
         held_.reset();
         if (work.account.has_value() && work.registered) {
             HeldList held;
@@ -979,6 +1010,8 @@ Status ControlServer::completeCommand(const CommandResult& result) {
         pairing_.id = result.id;
         pairing_.state = PendingState::WaitingCode;
         pairing_.email = start->email;
+        pairing_.commit = start->commit;
+        pairing_.key_agreement_key = start->key_agreement_key;
         registration_ = OperationState();
         auditDeviceAdd("request", "ok", &result.id, start->email);
         replyResult(reply);
@@ -1170,18 +1203,243 @@ Status ControlServer::completeCommand(const CommandResult& result) {
     }
 
     if (std::holds_alternative<GroupEdgesSyncCmd>(command)) {
-        if (!statusIn(status, {S::Ok, S::NotAllowed, S::Invalid, S::Throttled, S::Unavailable})) {
+        if (!statusIn(status, {S::Ok, S::NotAllowed, S::Invalid, S::Throttled, S::Unavailable, S::GroupLimit,
+                               S::GroupMemberLimit})) {
             return badCall("status does not belong to group_edges_sync");
         }
         if (status == S::Ok) {
             replyResult(GroupEdgesSyncResult{});
             return okStatus();
         }
+        if ((status == S::GroupLimit || status == S::GroupMemberLimit) &&
+            protocol_version_ < kControlProtocolVersionPairingMailbox) {
+            replyError(ProtocolError::NotAllowed);   // spojeni verze 1 kody verze 2 nezna
+            return okStatus();
+        }
         replyError(errorOf(status),
                    status == S::Throttled ? retryOf(result, 1) : (status == S::Unavailable ? retryOf(result, 0) : 0));
         return okStatus();
     }
+    bool handled = false;
+    const Status version2 = completeVersion2(result, handled);
+    if (handled) return version2;
     return badCall("command does not await a result");
+}
+
+// ---- Verze 2: parovani se zavazkem, push, offline schranka -------------------------------------------
+
+namespace {
+
+Field platformField(PushPlatform platform) { return Field::text(pushPlatformName(platform)); }
+
+}  // namespace
+
+// Zpravy verze 2 (spojeni verzi 2 vyjednalo). Vraci true, kdyz vydal prikaz.
+bool ControlServer::startVersion2(const Request& request, uint64_t now_ms) {
+    const bool registered = !user_id_.empty();
+    if (const auto* challenge = std::get_if<DeviceAddChallenge>(&request.body)) {
+        if (!registered) {
+            replyError(ProtocolError::NotAllowed);
+            return false;
+        }
+        const KnownPairing* pairing = decisionPairing(challenge->pairing_id, "challenge", now_ms);
+        if (pairing == nullptr) return false;
+        if (!pairing->commitment || pairing->claimed) {
+            // Bez zavazku neni co otevirat; druhy challenge by dovolil kratky kod prepocitat.
+            auditDeviceAdd("challenge", "not_allowed", &challenge->pairing_id, {}, user_id_);
+            replyError(ProtocolError::NotAllowed);
+            return false;
+        }
+        issue(DeviceAddChallengeCmd{realm_, user_id_, challenge->pairing_id, challenge->nonce_a}, true);
+        return true;
+    }
+    if (const auto* reveal = std::get_if<DeviceAddReveal>(&request.body)) {
+        if (registered) {
+            replyError(ProtocolError::NotAllowed);
+            return false;
+        }
+        if (!pairing_.active || pairing_.id != reveal->pairing_id) {
+            auditDeviceAdd("reveal", "expired", &reveal->pairing_id, {});
+            replyError(ProtocolError::Expired);
+            return false;
+        }
+        if (pairing_.state != PendingState::WaitingApproval || !pairing_.challenged || pairing_.revealed) {
+            auditDeviceAdd("reveal", "not_allowed", &reveal->pairing_id, pairing_.email);
+            replyError(ProtocolError::NotAllowed);
+            return false;
+        }
+        // Zavazek zadosti z tohoto spojeni: nonce, ktere nesedi, se schvalujicimu zarizeni neposle.
+        if (pairing_.commit.has_value() &&
+            !secure::verifyPairingCommit(*pairing_.commit, deviceSigningKey(), pairing_.key_agreement_key, reveal->nonce_b).ok()) {
+            auditDeviceAdd("reveal", "invalid", &reveal->pairing_id, pairing_.email);
+            replyError(ProtocolError::Invalid);
+            return false;
+        }
+        issue(DeviceAddRevealCmd{realm_, reveal->pairing_id, reveal->nonce_b}, true);
+        return true;
+    }
+    if (!registered) {
+        replyError(ProtocolError::NotAllowed);
+        return false;
+    }
+    if (const auto* push = std::get_if<PushRegister>(&request.body)) {
+        issue(PushRegisterCmd{realm_, user_id_, deviceId(), push->platform, push->token}, true);
+        return true;
+    }
+    if (std::holds_alternative<PushUnregister>(request.body)) {
+        issue(PushUnregisterCmd{realm_, user_id_, deviceId()}, true);
+        return true;
+    }
+    if (const auto* put = std::get_if<MailboxPut>(&request.body)) {
+        if (put->target_device_id == deviceId() || !held_.has_value()) {
+            audit(EventId::MailboxPut, realm_, user_id_, "not_allowed",
+                  {emptyId(), Field::bytes(put->target_device_id), Field::integer(put->box.size())});
+            replyError(ProtocolError::NotAllowed);
+            return false;
+        }
+        MailboxPutCmd command;
+        command.realm = realm_;
+        command.user_id = user_id_;
+        command.from_device_id = deviceId();
+        command.target_device_id = put->target_device_id;
+        command.own_device = findDevice(held_->list, put->target_device_id) != nullptr;
+        command.box = put->box;
+        command.expires_in = put->expires_in;
+        issue(std::move(command), true);
+        return true;
+    }
+    if (const auto* fetch = std::get_if<MailboxFetch>(&request.body)) {
+        issue(MailboxFetchCmd{realm_, user_id_, deviceId(), fetch->max_items}, true);
+        return true;
+    }
+    if (const auto* ack = std::get_if<MailboxAck>(&request.body)) {
+        issue(MailboxAckCmd{realm_, user_id_, deviceId(), ack->item_ids}, true);
+        return true;
+    }
+    replyError(ProtocolError::NotAllowed);
+    return false;
+}
+
+Status ControlServer::completeVersion2(const CommandResult& result, bool& handled) {
+    using S = CommandStatus;
+    handled = true;
+    const S           status = result.status;
+    const CommandBody command = active_->command;
+    const char*       outcome = commandStatusName(status);
+    const auto        fail = [&](uint32_t fallback_retry) {
+        replyError(errorOf(status), status == S::Throttled      ? retryOf(result, 1)
+                                    : status == S::Unavailable ? retryOf(result, fallback_retry)
+                                                               : 0);
+    };
+
+    if (const auto* challenge = std::get_if<DeviceAddChallengeCmd>(&command)) {
+        if (!statusIn(status, {S::Ok, S::AlreadyResolved, S::Expired, S::NotAllowed, S::PeerOffline, S::Unavailable})) {
+            return badCall("status does not belong to device_add_challenge");
+        }
+        auditDeviceAdd("challenge", outcome, &challenge->pairing_id, result.email, user_id_);
+        const auto found = known_pairings_.find(challenge->pairing_id);
+        if (status == S::Ok) {
+            if (found != known_pairings_.end()) found->second.claimed = true;
+            replyResult(EmptyResult{});
+            return okStatus();
+        }
+        if (found != known_pairings_.end()) {
+            if (status == S::AlreadyResolved) found->second.claimed_elsewhere = true;
+            if (status == S::Expired) known_pairings_.erase(found);
+        }
+        fail(0);
+        return okStatus();
+    }
+
+    if (const auto* reveal = std::get_if<DeviceAddRevealCmd>(&command)) {
+        if (!statusIn(status, {S::Ok, S::Expired, S::NotAllowed, S::PeerOffline, S::Unavailable})) {
+            return badCall("status does not belong to device_add_reveal");
+        }
+        auditDeviceAdd("reveal", outcome, &reveal->pairing_id, pairing_.email);
+        if (status == S::Ok) {
+            pairing_.revealed = true;
+            replyResult(EmptyResult{});
+            return okStatus();
+        }
+        if (status == S::Expired) pairing_ = OperationState();
+        fail(0);
+        return okStatus();
+    }
+
+    if (const auto* push = std::get_if<PushRegisterCmd>(&command)) {
+        if (!statusIn(status, {S::Ok, S::Invalid, S::Throttled, S::Unavailable})) {
+            return badCall("status does not belong to push_register");
+        }
+        audit(EventId::PushRegister, realm_, user_id_, outcome, {platformField(push->platform)});
+        if (status == S::Ok) {
+            replyResult(EmptyResult{});
+            return okStatus();
+        }
+        fail(0);
+        return okStatus();
+    }
+
+    if (std::holds_alternative<PushUnregisterCmd>(command)) {
+        if (!statusIn(status, {S::Ok, S::Unavailable})) return badCall("status does not belong to push_unregister");
+        audit(EventId::PushUnregister, realm_, user_id_, outcome, {});
+        if (status == S::Ok) {
+            replyResult(EmptyResult{});
+            return okStatus();
+        }
+        fail(0);
+        return okStatus();
+    }
+
+    if (const auto* put = std::get_if<MailboxPutCmd>(&command)) {
+        if (!statusIn(status, {S::Ok, S::NotAllowed, S::MailboxFull, S::Throttled, S::Unavailable})) {
+            return badCall("status does not belong to mailbox_put");
+        }
+        if (status == S::Ok) {
+            const MailboxPutResult reply{result.mailbox_item_id, result.expires_at};
+            if (!encodeResult(0, reply).ok()) return badCall("mailbox_put result is outside the schema");
+            audit(EventId::MailboxPut, realm_, user_id_, "ok",
+                  {Field::bytes(result.mailbox_item_id), Field::bytes(put->target_device_id), Field::integer(put->box.size())});
+            replyResult(reply);
+            return okStatus();
+        }
+        audit(EventId::MailboxPut, realm_, user_id_, outcome,
+              {emptyId(), Field::bytes(put->target_device_id), Field::integer(put->box.size())});
+        fail(0);
+        return okStatus();
+    }
+
+    if (const auto* fetch = std::get_if<MailboxFetchCmd>(&command)) {
+        if (!statusIn(status, {S::Ok, S::Unavailable})) return badCall("status does not belong to mailbox_fetch");
+        if (status != S::Ok) {
+            audit(EventId::MailboxFetch, realm_, user_id_, outcome, {Field::integer(0), Field::boolean(false)});
+            fail(0);
+            return okStatus();
+        }
+        if (result.mailbox_items.size() > fetch->max_items) return badCall("mailbox_fetch returned more items than max_items");
+        MailboxFetchResult reply{result.mailbox_items, result.mailbox_more};
+        // Polozky, ktere se nevejdou do jedne zpravy, zustanou u relay na pristi fetch.
+        while (!reply.items.empty() && !encodeResult(active_->request.request_id, reply).ok()) {
+            reply.items.pop_back();
+            reply.more = true;
+        }
+        if (!encodeResult(active_->request.request_id, reply).ok()) return badCall("mailbox_fetch result is outside the schema");
+        audit(EventId::MailboxFetch, realm_, user_id_, "ok", {Field::integer(reply.items.size()), Field::boolean(reply.more)});
+        replyResult(reply);
+        return okStatus();
+    }
+
+    if (const auto* ack = std::get_if<MailboxAckCmd>(&command)) {
+        if (!statusIn(status, {S::Ok, S::Unavailable})) return badCall("status does not belong to mailbox_ack");
+        audit(EventId::MailboxAck, realm_, user_id_, outcome, {Field::integer(ack->item_ids.size())});
+        if (status == S::Ok) {
+            replyResult(EmptyResult{});
+            return okStatus();
+        }
+        fail(0);
+        return okStatus();
+    }
+    handled = false;
+    return okStatus();
 }
 
 // ---- Oznameni od relay -----------------------------------------------------------------------------
@@ -1191,7 +1449,13 @@ bool ControlServer::notificationFits(const Notification& notification) const noe
     const bool registered = !user_id_.empty();
     const bool for_unregistered = std::holds_alternative<RegisterEmailConfirmed>(notification) ||
                                   std::holds_alternative<RegisterExpired>(notification) ||
-                                  std::holds_alternative<DeviceAddResult>(notification);
+                                  std::holds_alternative<DeviceAddResult>(notification) ||
+                                  std::holds_alternative<DeviceAddChallenged>(notification);
+    // Verze 2: oznameni verze 2 a zadost se zavazkem dostane jen spojeni, ktere verzi 2 vyjednalo.
+    const bool version2 = isVersion2Type(notificationType(notification)) ||
+                          (std::holds_alternative<DeviceAddPending>(notification) &&
+                           std::get<DeviceAddPending>(notification).commit.has_value());
+    if (version2 && protocol_version_ < kControlProtocolVersionPairingMailbox) return false;
     return registered != for_unregistered;
 }
 
@@ -1231,7 +1495,24 @@ Status ControlServer::notify(const Notification& notification) {
     } else if (const auto* pending = std::get_if<DeviceAddPending>(&notification)) {
         const Result<DeviceId> new_device_id = secure::deviceIdOf(pending->signing_key);
         if (!new_device_id.ok()) return badCall("signing_key of device_add_pending is not a valid key");
-        known_pairings_[pending->pairing_id] = KnownPairing{new_device_id.value(), pending->device_class, pending->expires_at, false};
+        KnownPairing known{new_device_id.value(), pending->device_class, pending->expires_at, false};
+        known.commitment = pending->commit.has_value();
+        known_pairings_[pending->pairing_id] = known;
+    } else if (const auto* challenged = std::get_if<DeviceAddChallenged>(&notification)) {
+        // Novemu zarizeni jen jednou a jen k jeho zadosti (druhy nonce_a by dovolil kod prepocitat).
+        if (!pairing_.active || pairing_.id != challenged->pairing_id || pairing_.challenged) {
+            return badCall("device_add_challenged does not match the pairing of this connection or was already sent");
+        }
+        pairing_.challenged = true;
+    } else if (const auto* revealed = std::get_if<DeviceAddRevealed>(&notification)) {
+        const auto found = known_pairings_.find(revealed->pairing_id);
+        if (found == known_pairings_.end() || !found->second.claimed || found->second.revealed) {
+            return badCall("device_add_revealed does not match a pairing claimed on this connection");
+        }
+        found->second.revealed = true;
+    } else if (const auto* claimed = std::get_if<DeviceAddClaimed>(&notification)) {
+        const auto found = known_pairings_.find(claimed->pairing_id);
+        if (found != known_pairings_.end() && !found->second.claimed) found->second.claimed_elsewhere = true;
     } else if (const auto* resolved = std::get_if<DeviceAddResolved>(&notification)) {
         const auto found = known_pairings_.find(resolved->pairing_id);
         if (found != known_pairings_.end()) found->second.resolved = true;

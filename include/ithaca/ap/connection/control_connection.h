@@ -139,6 +139,14 @@ public:
     Status completeInvite(const control::InviteHandle& handle);
     Status rejectInvite(const control::InviteHandle& handle);
     Status queryInviteStatus(const control::InviteHandle& handle);
+    // Verze 2 ridicich zprav (pruchod do ControlClient; popis tam). Chyby jako ostatni operace.
+    Status claimDeviceAdd(const control::Id16& pairing_id);
+    Status verifyPairingQr(const control::Id16& pairing_id, std::string_view qr_text);
+    Status registerPush(control::PushPlatform platform, std::string_view token);
+    Status unregisterPush();
+    Status putMailbox(const control::DeviceId& target_device_id, control::ByteView box, uint32_t expires_in);
+    Status fetchMailbox(uint32_t max_items);
+    Status ackMailbox(const std::vector<control::MailboxItemId>& item_ids);
     Status removeContact(std::string_view peer_user_id);
     Status syncGroupEdges(std::string_view group_id, const std::vector<std::string>& member_user_ids,
                           bool remove = false);

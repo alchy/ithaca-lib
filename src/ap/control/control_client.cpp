@@ -52,7 +52,10 @@ const char* clientEventName(const ClientEvent& event) noexcept {
         "invite_created", "invite_cancel_completed", "invite_fetched", "invite_accepted", "invite_completed",
         "invite_rejected", "invite_status_received", "invite_request_received", "invite_result_received",
         "invite_cancelled_received", "contact_removed", "group_edges_synced",
+        "pairing_sas_ready", "pairing_commit_mismatch", "device_add_claimed_elsewhere", "push_registered",
+        "push_unregistered", "mailbox_stored", "mailbox_fetched", "mailbox_acked", "mailbox_available_received",
     };
+    static_assert(std::size(kNames) == std::variant_size_v<ClientEvent>);
     return kNames[event.index()];
 }
 
@@ -160,6 +163,20 @@ void ControlClient::finish(CloseReason reason, std::optional<ByeReason> bye) {
     close_reason_ = reason;
     requests_.clear();
     emit(ConnectionClosed{reason});
+}
+
+Status ControlClient::requireVersion2(bool registered) const {
+    const Status ready = requireReady(registered);
+    if (!ready.ok()) return ready;
+    if (protocol_version_ < kControlProtocolVersionPairingMailbox) {
+        return makeError(ErrorCode::Unsupported, "control client: version_incompatible (protocol version 2 was not negotiated)");
+    }
+    return okStatus();
+}
+
+Status ControlClient::fillRandom(std::span<uint8_t> output) {
+    secure::RandomSource& random = config_.random != nullptr ? *config_.random : secure::systemRandomSource();
+    return random.fill(output);
 }
 
 Status ControlClient::requireReady(bool registered) const {
@@ -459,6 +476,48 @@ void ControlClient::handleResult(const OutstandingRequest& request, const Result
         case MessageType::GroupEdgesSync:
             emit(GroupEdgesSynced{std::string(request.id.begin(), request.id.end()), request.remove});
             break;
+        case MessageType::DeviceAddChallenge:
+        case MessageType::DeviceAddReveal:
+            break;   // vysledek prinese oznameni (device_add_revealed) nebo nic
+        case MessageType::PushRegister:
+            log(EventId::PushRegistered, {Field::text(pushPlatformName(request.platform))});
+            emit(PushRegistered{request.platform});
+            break;
+        case MessageType::PushUnregister:
+            log(EventId::PushUnregistered, {});
+            emit(PushUnregistered{});
+            break;
+        case MessageType::MailboxPut: {
+            const MailboxPutResult& stored = std::get<MailboxPutResult>(result);
+            MailboxStored event;
+            event.item_id = stored.item_id;
+            event.expires_at = stored.expires_at;
+            if (request.id.size() == event.target_device_id.size()) {
+                std::copy(request.id.begin(), request.id.end(), event.target_device_id.begin());
+            }
+            log(EventId::MailboxPutAccepted,
+                {Field::bytes(stored.item_id), Field::bytes(event.target_device_id), Field::integer(request.size)});
+            emit(std::move(event));
+            break;
+        }
+        case MessageType::MailboxFetch: {
+            const MailboxFetchResult& fetched = std::get<MailboxFetchResult>(result);
+            log(EventId::MailboxFetched, {Field::integer(fetched.items.size()), Field::boolean(fetched.more)});
+            emit(MailboxFetched{fetched.items, fetched.more});
+            break;
+        }
+        case MessageType::MailboxAck: {
+            MailboxAcked event;
+            for (size_t offset = 0; offset + 16 <= request.id.size(); offset += 16) {
+                MailboxItemId id{};
+                std::copy(request.id.begin() + static_cast<std::ptrdiff_t>(offset),
+                          request.id.begin() + static_cast<std::ptrdiff_t>(offset + 16), id.begin());
+                event.item_ids.push_back(id);
+            }
+            log(EventId::MailboxAcked, {Field::integer(event.item_ids.size())});
+            emit(std::move(event));
+            break;
+        }
         default:
             break;   // ping
     }
@@ -535,6 +594,31 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
         case MessageType::ContactRemove:
         case MessageType::GroupEdgesSync:
             break;
+        case MessageType::DeviceAddChallenge: {
+            Id16 pairing_id{};
+            if (id.size() == pairing_id.size()) std::copy(id.begin(), id.end(), pairing_id.begin());
+            log(EventId::DeviceAddApproveFailed, {Field::bytes(pairing_id), code});
+            const auto found = approvals_.find(pairing_id);
+            if (found != approvals_.end()) {
+                // already_resolved = zadost otevrelo jine zarizeni; jinak jde zkusit znovu s novym nonce.
+                if (error.code == ProtocolError::AlreadyResolved) {
+                    found->second.claimed_elsewhere = true;
+                } else if (!found->second.sas_ready) {
+                    found->second.claimed = false;
+                }
+            }
+            break;
+        }
+        case MessageType::DeviceAddReveal:
+            log(EventId::DeviceAddFailed, {Field::bytes(pairing_id_), Field::text("confirm"), code, retry});
+            break;
+        case MessageType::PushRegister:
+        case MessageType::PushUnregister:
+        case MessageType::MailboxPut:
+        case MessageType::MailboxFetch:
+        case MessageType::MailboxAck:
+            log(EventId::MailboxFailed, {Field::text(messageTypeName(request.type)), code, retry});
+            break;
         default:
             return;   // ping
     }
@@ -543,6 +627,7 @@ void ControlClient::handleError(const OutstandingRequest& request, const ErrorIn
 
 void ControlClient::handleHelloResult(const HelloResult& result, uint64_t now_ms) {
     registered_ = result.device_state == DeviceState::Registered;
+    protocol_version_ = result.protocol_version;
     if (registered_) user_id_ = result.user_id;
     const bool approved_pending = result.pending.has_value() && result.pending->kind == PendingKind::DeviceAdd &&
                                   result.pending->state == PendingState::Approved;
@@ -581,6 +666,14 @@ void ControlClient::handleHelloResult(const HelloResult& result, uint64_t now_ms
     pairing_id_ = pending.id;
     pairing_code_confirmed_ = false;
     pairing_result_.reset();
+    // Verze 2: nonce_b a zavazek zna jen spojeni, ktere zadost zalozilo. Po vypadku spojeni je
+    // zadost bez nich neoveritelna - zahodi se a uzivatel zacne znovu (docs/ap/pairing.md).
+    if (protocol_version_ >= kControlProtocolVersionPairingMailbox && !pairing_commit_.has_value() &&
+        pending.state != PendingState::Rejected) {
+        device_add_step_ = DeviceAddStep::WaitingApproval;
+        discardResult("commitment_lost");
+        return;
+    }
     switch (pending.state) {
         case PendingState::WaitingCode:
             device_add_step_ = DeviceAddStep::WaitingCode;
@@ -673,6 +766,20 @@ void ControlClient::handleNotification(const Notification& notification, uint64_
     } else if (const auto* invite_cancel = std::get_if<InviteCancelled>(&notification)) {
         if (!registered_) return;
         emit(InviteCancelledReceived{invite_cancel->handle});
+    } else if (const auto* challenged = std::get_if<DeviceAddChallenged>(&notification)) {
+        handleChallenged(*challenged, now_ms);
+    } else if (const auto* revealed = std::get_if<DeviceAddRevealed>(&notification)) {
+        handleRevealed(*revealed, now_ms);
+    } else if (const auto* claimed = std::get_if<DeviceAddClaimed>(&notification)) {
+        const auto found = approvals_.find(claimed->pairing_id);
+        if (!registered_ || found == approvals_.end()) return;
+        found->second.claimed_elsewhere = true;
+        log(EventId::DeviceAddClaimedReceived, {Field::bytes(claimed->pairing_id), Field::bytes(claimed->claimed_by_device_id)});
+        emit(DeviceAddClaimedElsewhere{claimed->pairing_id, claimed->claimed_by_device_id});
+    } else if (const auto* available = std::get_if<MailboxAvailable>(&notification)) {
+        if (!registered_) return;
+        log(EventId::MailboxAvailableReceived, {Field::integer(available->pending_items)});
+        emit(MailboxAvailableReceived{available->pending_items});
     }
 }
 
@@ -894,6 +1001,17 @@ Status ControlClient::startDeviceAdd(std::string_view email, uint64_t now_ms) {
     message.device_class = config_.device_info.device_class;
     message.key_agreement_key = config_.device_keys->keyAgreementPublicKey();
     message.key_agreement_signature = signature.value();
+    std::optional<secure::PairingCommit> commit;
+    secure::PairingNonce                 nonce_b{};
+    if (protocol_version_ >= kControlProtocolVersionPairingMailbox) {
+        const Status filled = fillRandom(nonce_b);
+        if (!filled.ok()) return filled;
+        const Result<secure::PairingCommit> made =
+            secure::pairingCommit(config_.device_keys->signingPublicKey(), message.key_agreement_key, nonce_b);
+        if (!made.ok()) return made.error();
+        commit = made.value();
+        message.commit = commit;
+    }
     const std::string hint = events::emailHint(message.email);
     const Result<uint32_t> sent = sendRequest(std::move(message), {}, now_ms);
     if (!sent.ok()) return sent.error();
@@ -901,6 +1019,11 @@ Status ControlClient::startDeviceAdd(std::string_view email, uint64_t now_ms) {
     registration_step_ = RegistrationStep::None;
     pairing_code_confirmed_ = false;
     pairing_result_.reset();
+    pairing_commit_ = commit;
+    pairing_nonce_b_ = nonce_b;
+    pairing_nonce_a_.reset();
+    pairing_revealed_ = false;
+    pairing_sas_known_ = false;
     log(EventId::DeviceAddStarted, {Field::text(config_.realm), Field::text(hint)});
     return okStatus();
 }
@@ -926,12 +1049,80 @@ void ControlClient::pairingCodeKnown(const crypto::P256PublicKey& user_public_ke
     pairing_user_public_key_ = user_public_key;
     device_add_step_ = DeviceAddStep::WaitingApproval;
     log(EventId::DeviceAddCodeAccepted, {Field::bytes(pairing_id_), userKeyField(user_public_key)});
-    emit(DeviceAddCodeReady{pairing_id_, user_public_key, code.value()});
+    std::string qr;
+    if (pairing_commit_.has_value()) {
+        const Result<std::string> text = secure::pairingQrText(pairing_id_, config_.device_keys->signingPublicKey(),
+                                                               config_.device_keys->keyAgreementPublicKey(),
+                                                               user_public_key, *pairing_commit_);
+        if (!text.ok()) return rejectMessage("invalid");
+        qr = text.value();
+    }
+    emit(DeviceAddCodeReady{pairing_id_, user_public_key, code.value(), std::move(qr)});
+    // Nonce_a mohlo prijit driv nez vysledek `device_add_confirm`.
+    revealIfChallenged(0);
+}
+
+// Verze 2, nove zarizeni: nonce_b se odhali prave jednou, az po nonce_a a az kdyz je znamy
+// uzivatelsky klic. Druhy challenge se ignoruje (jinak by relay mohl kod dopocitat).
+void ControlClient::revealIfChallenged(uint64_t now_ms) {
+    if (!pairing_commit_.has_value() || !pairing_nonce_a_.has_value() || pairing_revealed_ ||
+        device_add_step_ != DeviceAddStep::WaitingApproval) {
+        return;
+    }
+    const Result<uint32_t> sent = sendRequest(DeviceAddReveal{pairing_id_, pairing_nonce_b_}, idBytes(pairing_id_), now_ms);
+    if (!sent.ok()) return;
+    pairing_revealed_ = true;
+    log(EventId::PairingChallengeReceived, {Field::bytes(pairing_id_)});
+    const Result<std::string> sas =
+        secure::pairingSas(pairing_id_, config_.device_keys->signingPublicKey(), config_.device_keys->keyAgreementPublicKey(),
+                           pairing_user_public_key_, *pairing_nonce_a_, pairing_nonce_b_);
+    if (!sas.ok()) return;
+    pairing_sas_known_ = true;
+    log(EventId::PairingSasReady, {Field::bytes(pairing_id_)});
+    emit(PairingSasReady{pairing_id_, sas.value(), false});
+}
+
+void ControlClient::handleChallenged(const DeviceAddChallenged& challenged, uint64_t now_ms) {
+    if (registered_ || !pairing_commit_.has_value() || challenged.pairing_id != pairing_id_ ||
+        device_add_step_ == DeviceAddStep::None || pairing_nonce_a_.has_value()) {
+        return;
+    }
+    pairing_nonce_a_ = challenged.nonce_a;
+    revealIfChallenged(now_ms);
+}
+
+void ControlClient::handleRevealed(const DeviceAddRevealed& revealed, uint64_t now_ms) {
+    const auto found = approvals_.find(revealed.pairing_id);
+    if (!registered_ || found == approvals_.end()) return;
+    Approval& approval = found->second;
+    if (!approval.request.commit.has_value() || !approval.claimed || approval.sas_ready || approval.decision_sent) return;
+    const DeviceAddPending& request = approval.request;
+    const Status matches =
+        secure::verifyPairingCommit(*request.commit, request.signing_key, request.key_agreement_key, revealed.nonce_b);
+    if (!matches.ok()) {
+        log(EventId::PairingCommitMismatch, {Field::bytes(request.pairing_id), Field::bytes(approval.new_device_id)});
+        const Result<uint32_t> sent = sendRequest(DeviceAddReject{request.pairing_id}, idBytes(request.pairing_id), now_ms);
+        if (sent.ok()) {
+            approval.decision_sent = true;
+            approval.approve = false;
+        }
+        emit(PairingCommitMismatch{request.pairing_id, approval.new_device_id});
+        return;
+    }
+    const Result<std::string> sas = secure::pairingSas(request.pairing_id, request.signing_key, request.key_agreement_key,
+                                                       user_public_key_, approval.nonce_a, revealed.nonce_b);
+    if (!sas.ok()) return;
+    approval.sas_ready = true;
+    log(EventId::PairingSasReady, {Field::bytes(request.pairing_id)});
+    emit(PairingSasReady{request.pairing_id, sas.value(), true});
 }
 
 Status ControlClient::confirmPairingCode(uint64_t now_ms) {
     if (state_ != State::Ready || device_add_step_ != DeviceAddStep::WaitingApproval) {
         return wrongState("there is no pairing code to confirm");
+    }
+    if (pairing_commit_.has_value() && !pairing_sas_known_) {
+        return wrongState("short pairing code is not known yet (no device_add_challenged)");
     }
     if (!pairing_code_confirmed_) {
         pairing_code_confirmed_ = true;
@@ -956,6 +1147,10 @@ void ControlClient::endDeviceAdd(DeviceAddEnd end, const char* reason) {
     device_add_step_ = DeviceAddStep::None;
     pairing_code_confirmed_ = false;
     pairing_result_.reset();
+    pairing_commit_.reset();
+    pairing_nonce_a_.reset();
+    pairing_revealed_ = false;
+    pairing_sas_known_ = false;
     emit(DeviceAddEnded{pairing_id_, end, reason});
 }
 
@@ -1020,6 +1215,10 @@ void ControlClient::tryCompleteDeviceAdd(uint64_t now_ms) {
     wrapped_user_key_ = wrapped;
     device_add_step_ = DeviceAddStep::None;
     pairing_code_confirmed_ = false;
+    pairing_commit_.reset();
+    pairing_nonce_a_.reset();
+    pairing_revealed_ = false;
+    pairing_sas_known_ = false;
     log(EventId::DeviceAddCompleted, {Field::bytes(pairing_id_), Field::text(user_id_), Field::integer(keeper_->list().version)});
     emit(DeviceAddCompleted{pairing_id_, user_id_, user_public_key_, keeper_->signedList(), wrapped_user_key_});
     // Relay drzi zarizeni jako neregistrovane, dokud neposle `hello` se seznamem.
@@ -1063,6 +1262,7 @@ void ControlClient::handleDeviceAddPending(const DeviceAddPending& pending, uint
     event.expires_at = pending.expires_at;
     event.pairing_code = code.value();
     event.replaces_device_id = pending.replaces_device_id;
+    event.commitment = pending.commit.has_value();
     approvals_[pending.pairing_id] = std::move(approval);
     emit(std::move(event));
 }
@@ -1118,7 +1318,114 @@ Status ControlClient::approveDeviceAdd(const Id16& pairing_id, uint64_t now_ms) 
     const auto found = approvals_.find(pairing_id);
     if (found == approvals_.end()) return wrongState("unknown pairing_id");
     if (found->second.decision_sent) return wrongState("decision was already sent");
+    if (found->second.request.commit.has_value()) {
+        if (found->second.claimed_elsewhere) return wrongState("request is handled by another device");
+        if (!found->second.sas_ready) return wrongState("short pairing code is not ready (claimDeviceAdd first)");
+        if (found->second.qr_mismatch) return wrongState("scanned QR code did not match the request");
+    }
     return signAndSendApproval(found->second, now_ms);
+}
+
+// ---- Verze 2: parovani se zavazkem (schvalujici zarizeni) ----------------------------------------
+
+Status ControlClient::claimDeviceAdd(const Id16& pairing_id, uint64_t now_ms) {
+    const Status ready = requireVersion2(true);
+    if (!ready.ok()) return ready;
+    const auto found = approvals_.find(pairing_id);
+    if (found == approvals_.end()) return wrongState("unknown pairing_id");
+    Approval& approval = found->second;
+    if (!approval.request.commit.has_value()) return wrongState("request has no pairing commitment");
+    if (approval.claimed || approval.decision_sent) return wrongState("request was already opened");
+    if (approval.claimed_elsewhere) return wrongState("request is handled by another device");
+    secure::PairingNonce nonce_a{};
+    const Status filled = fillRandom(nonce_a);
+    if (!filled.ok()) return filled;
+    const Result<uint32_t> sent = sendRequest(DeviceAddChallenge{pairing_id, nonce_a}, idBytes(pairing_id), now_ms);
+    if (!sent.ok()) return sent.error();
+    approval.claimed = true;
+    approval.nonce_a = nonce_a;
+    log(EventId::PairingChallengeSent, {Field::bytes(pairing_id), Field::bytes(approval.new_device_id)});
+    return okStatus();
+}
+
+Status ControlClient::verifyPairingQr(const Id16& pairing_id, std::string_view qr_text, uint64_t now_ms) {
+    (void)now_ms;
+    const Status ready = requireReady(true);
+    if (!ready.ok()) return ready;
+    const auto found = approvals_.find(pairing_id);
+    if (found == approvals_.end()) return wrongState("unknown pairing_id");
+    Approval& approval = found->second;
+    if (!approval.request.commit.has_value()) return wrongState("request has no pairing commitment");
+    const DeviceAddPending& request = approval.request;
+    const Status checked = secure::verifyPairingQr(qr_text, pairing_id, request.signing_key, request.key_agreement_key,
+                                                   user_public_key_, *request.commit);
+    const char* outcome = "match";
+    if (!checked.ok()) {
+        switch (checked.code) {
+            case ErrorCode::VerificationFailed: outcome = "mismatch"; break;
+            case ErrorCode::InvalidArgument: outcome = "other_request"; break;
+            case ErrorCode::Unsupported: outcome = "unsupported"; break;
+            default: outcome = "malformed"; break;
+        }
+        if (checked.code == ErrorCode::VerificationFailed) approval.qr_mismatch = true;
+    }
+    log(EventId::PairingQrChecked, {Field::bytes(pairing_id), Field::text(outcome)});
+    return checked;
+}
+
+// ---- Verze 2: push a offline schranka ----------------------------------------------------------------
+
+Status ControlClient::registerPush(PushPlatform platform, std::string_view token, uint64_t now_ms) {
+    const Status ready = requireVersion2(true);
+    if (!ready.ok()) return ready;
+    if (!validPushToken(token)) return wrongState("push token is outside the schema");
+    const Result<uint32_t> sent = sendRequest(PushRegister{platform, std::string(token)}, {}, now_ms);
+    if (!sent.ok()) return sent.error();
+    requests_[sent.value()].platform = platform;
+    return okStatus();
+}
+
+Status ControlClient::unregisterPush(uint64_t now_ms) {
+    const Status ready = requireVersion2(true);
+    if (!ready.ok()) return ready;
+    const Result<uint32_t> sent = sendRequest(PushUnregister{}, {}, now_ms);
+    return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::putMailbox(const DeviceId& target_device_id, ByteView box, uint32_t expires_in, uint64_t now_ms) {
+    const Status ready = requireVersion2(true);
+    if (!ready.ok()) return ready;
+    if (target_device_id == deviceId()) return wrongState("target is this device");
+    if (box.empty() || box.size() > kMailboxBoxMaxBytes) return wrongState("mailbox box size is outside 1..32768");
+    if (expires_in < 1 || expires_in > kMailboxExpiresInMax) return wrongState("expires_in is outside 1..604800");
+    MailboxPut message;
+    message.target_device_id = target_device_id;
+    message.box.assign(box.begin(), box.end());
+    message.expires_in = expires_in;
+    const Result<uint32_t> sent =
+        sendRequest(std::move(message), std::vector<uint8_t>(target_device_id.begin(), target_device_id.end()), now_ms);
+    if (!sent.ok()) return sent.error();
+    requests_[sent.value()].size = box.size();
+    return okStatus();
+}
+
+Status ControlClient::fetchMailbox(uint32_t max_items, uint64_t now_ms) {
+    const Status ready = requireVersion2(true);
+    if (!ready.ok()) return ready;
+    if (max_items < 1 || max_items > kMailboxFetchMaxItems) return wrongState("max_items is outside 1..64");
+    const Result<uint32_t> sent = sendRequest(MailboxFetch{max_items}, {}, now_ms);
+    return sent.ok() ? okStatus() : sent.error();
+}
+
+Status ControlClient::ackMailbox(const std::vector<MailboxItemId>& item_ids, uint64_t now_ms) {
+    const Status ready = requireVersion2(true);
+    if (!ready.ok()) return ready;
+    if (item_ids.empty() || item_ids.size() > kMailboxAckMaxItems) return wrongState("item_ids count is outside 1..64");
+    MailboxAck message{item_ids};
+    std::vector<uint8_t> id;
+    for (const MailboxItemId& item : item_ids) id.insert(id.end(), item.begin(), item.end());
+    const Result<uint32_t> sent = sendRequest(std::move(message), std::move(id), now_ms);
+    return sent.ok() ? okStatus() : sent.error();
 }
 
 Status ControlClient::rejectDeviceAdd(const Id16& pairing_id, uint64_t now_ms) {

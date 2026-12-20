@@ -14,7 +14,7 @@ flowchart LR
     n_ap_connection["<b>ap_connection</b><br/>7 souboru"]:::c7
     n_ap_connection_tests["<b>ap_connection-tests</b><br/>4 souboru"]:::c8
     n_ap_control["<b>ap_control</b><br/>11 souboru"]:::c9
-    n_ap_control_tests["<b>ap_control-tests</b><br/>8 souboru"]:::c10
+    n_ap_control_tests["<b>ap_control-tests</b><br/>9 souboru"]:::c10
     n_ap_device["<b>ap_device</b><br/>10 souboru"]:::c11
     n_ap_device_tests["<b>ap_device-tests</b><br/>4 souboru"]:::c12
     n_ap_events["<b>ap_events</b><br/>3 souboru"]:::c13
@@ -139,13 +139,13 @@ flowchart LR
     n_ap_control -->|2| n_ap_codec
     n_ap_control -->|4| n_ap_events
     n_ap_control -->|4| n_ap_identity
-    n_ap_control -->|17| n_ap_secure
+    n_ap_control -->|19| n_ap_secure
     n_ap_control -->|4| n_core
     n_ap_control -->|7| n_crypto
     n_ap_control -->|3| n_log
     n_ap_control_tests -->|8| n_ap_control
     n_ap_control_tests -->|2| n_ap_identity
-    n_ap_control_tests -->|9| n_ap_secure
+    n_ap_control_tests -->|10| n_ap_secure
     n_ap_control_tests -->|4| n_crypto
     n_ap_device -->|4| n_ap_codec
     n_ap_device -->|4| n_ap_connection
@@ -503,7 +503,7 @@ flowchart LR
 | `ap_connection` | 7 | [ap_connection.md](ap_connection.md) |
 | `ap_connection-tests` | 4 | [ap_connection-tests.md](ap_connection-tests.md) |
 | `ap_control` | 11 | [ap_control.md](ap_control.md) |
-| `ap_control-tests` | 8 | [ap_control-tests.md](ap_control-tests.md) |
+| `ap_control-tests` | 9 | [ap_control-tests.md](ap_control-tests.md) |
 | `ap_device` | 10 | [ap_device.md](ap_device.md) |
 | `ap_device-tests` | 4 | [ap_device-tests.md](ap_device-tests.md) |
 | `ap_events` | 3 | [ap_events.md](ap_events.md) |
