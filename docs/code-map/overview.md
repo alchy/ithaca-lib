@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     n_ap_python["<b>ap-python</b><br/>7 souboru"]:::c0
-    n_ap_python_tests["<b>ap-python-tests</b><br/>7 souboru"]:::c1
+    n_ap_python_tests["<b>ap-python-tests</b><br/>8 souboru"]:::c1
     n_ap_tests["<b>ap-tests</b><br/>2 souboru"]:::c2
     n_ap_c["<b>ap_c</b><br/>9 souboru"]:::c3
     n_ap_c_tests["<b>ap_c-tests</b><br/>2 souboru"]:::c4
@@ -106,7 +106,7 @@ flowchart LR
     n_workflow["<b>workflow</b><br/>10 souboru"]:::c99
     n_workflow_tests["<b>workflow-tests</b><br/>8 souboru"]:::c100
     n_wrappers["<b>wrappers</b><br/>3 souboru"]:::c101
-    n_ap_python_tests -->|18| n_ap_python
+    n_ap_python_tests -->|21| n_ap_python
     n_ap_python_tests -->|2| n_ap_transport_tests
     n_ap_tests -->|1| n_ap_codec
     n_ap_tests -->|2| n_crypto
@@ -494,7 +494,7 @@ flowchart LR
 | Komponenta | Souborů | Mapa |
 |---|---|---|
 | `ap-python` | 7 | [ap-python.md](ap-python.md) |
-| `ap-python-tests` | 7 | [ap-python-tests.md](ap-python-tests.md) |
+| `ap-python-tests` | 8 | [ap-python-tests.md](ap-python-tests.md) |
 | `ap-tests` | 2 | [ap-tests.md](ap-tests.md) |
 | `ap_c` | 9 | [ap_c.md](ap_c.md) |
 | `ap_c-tests` | 2 | [ap_c-tests.md](ap_c-tests.md) |

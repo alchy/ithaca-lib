@@ -21,6 +21,7 @@ flowchart LR
         n_python_tests_ap_api_test_device_py["test_device.py"]:::c1
         n_python_tests_ap_api_test_flows_py["test_flows.py"]:::c1
         n_python_tests_ap_api_test_network_py["test_network.py"]:::c1
+        n_python_tests_ap_api_test_pairing_mailbox_py["test_pairing_mailbox.py"]:::c1
         n_python_tests_ap_api_test_session_py["test_session.py"]:::c1
     end
     n_python_ithaca_ap___init___py --> n_python_ithaca___init___py
@@ -42,6 +43,9 @@ flowchart LR
     n_python_tests_ap_api_test_network_py --> n_python_ithaca___init___py
     n_python_tests_ap_api_test_network_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_test_network_py --> n_python_ithaca_ap_server_py
+    n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap_core_py
+    n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap_errors_py
+    n_python_tests_ap_api_test_pairing_mailbox_py --> n_python_ithaca_ap_server_py
     n_python_tests_ap_api_test_session_py --> n_python_ithaca___init___py
     n_python_tests_ap_api_test_session_py --> n_python_ithaca_ap_core_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
