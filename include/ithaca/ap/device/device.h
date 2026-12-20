@@ -32,6 +32,7 @@
 #pragma once
 
 #include <ithaca/ap/connection/control_connection.h>
+#include <ithaca/ap/connection/dns_pin.h>
 #include <ithaca/ap/connection/session_connection.h>
 #include <ithaca/ap/control/control_client.h>
 #include <ithaca/ap/profile/profile.h>
@@ -223,6 +224,15 @@ struct DeviceStatus {
     transport::RelayRole       active_relay = transport::RelayRole::Primary;
     PendingOperation           pending = PendingOperation::None;
     std::optional<secure::Fingerprint> pairing_code; // u DeviceAddWaitingPairing a WaitingApproval
+    // Zero-TOFU (doplnek S19 bod 20). Odkud je klic primarniho relay overen pri poslednim connect():
+    // "none" (connect jeste nebezel), "manual" (primary_service_key_pin), "dns_txt" / "dns_txt_dnssec"
+    // (zaznam _ap.<domena>, s DNSSEC podle DoH), "stored" (pin z profilu), "tofu" (pripnut bez overeni).
+    std::string                pin_source = "none";
+    // Sticky: klic primarniho relay nesouhlasil s pinem (compat nebo handshake). Plati do dalsiho
+    // uspesneho spusteni connect(), setPrimaryServiceKeyPin, forgetServiceKey nebo disconnect().
+    bool                       primary_pin_mismatch = false;
+    // Vysledek posledniho dotazu DNS TXT (jen s Options::verify_dns_pin); nullopt = nedotazovano.
+    std::optional<connection::DnsPinStatus> dns_pin_status;
 };
 
 // Jedno zarizeni uctu: zaznam z podepsaneho seznamu (overeno) a stav od relay (neovereno).
@@ -386,8 +396,19 @@ public:
         // Zero-TOFU pin verejneho X25519 klice primarniho relay. Je-li nastaven, connect()
         // okamzite selze s VerificationFailed pri jakemkoli nesouladu (zadny TOFU fallback).
         std::optional<std::array<uint8_t, 32>> primary_service_key_pin;
-        // Zero-TOFU vynuceni: connect() selze s InvalidArgument, pokud neni nastaven pin ani v profilu.
+        // Zero-TOFU vynuceni: connect() selze s InvalidArgument, pokud neni nastaven pin ani v profilu
+        // (s verify_dns_pin se pin hleda i v DNS).
         bool                        require_service_key_pin = false;
+        // Zero-TOFU pres DNS (doplnek S19 bod 20, connection/dns_pin.h): bez primary_service_key_pin overi
+        // connect() klic relay zaznamem TXT `_ap.<domena relay>`. Nalezeny klic = pin (neshoda s compat =
+        // VerificationFailed, nic se neulozi). Bez zaznamu plati pin z profilu ("stored"); bez nej connect()
+        // selze: NotFound (zaznam neni, jmeno neni verejne), Io (DoH nedostupne), VerificationFailed
+        // (poruseny nebo rozporny zaznam - vzdy, i s pinem v profilu). TOFU s touto volbou nenastane.
+        // Vychozi false = chovani beze zmeny.
+        bool                        verify_dns_pin = false;
+        // Vymenitelny dotaz DNS (testy, vlastni resolver). Prazdny = connection::lookupDnsServiceKeyPin
+        // s volbami `transport` (proxy, casove meze). Vola se z vlakna, ktere vola connect().
+        connection::DnsPinResolver  dns_pin_resolver;
         // Pre-connect invisible rezim: potlaci automaticke odesilani route_share mereni.
         bool                        invisible = false;
         // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?

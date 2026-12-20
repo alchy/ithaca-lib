@@ -89,6 +89,8 @@ class Device(_Handle):
     kazda slozka je samostatne zarizeni a smi ji mit otevrenou jediny proces (jinak vyjimka Busy).
     create=False: profil musi existovat. log=True: log do <profil>/ap.log.
     transport / reconnect: jako u ap.core.Connection (testy: {"test_root": ...}).
+    verify_dns_pin=True: pin primarniho relay z DNS TXT _ap.<domena> (bez zaznamu a bez ulozeneho pinu
+    connect() selze, zadne TOFU). key_store="platform": klice zarizeni v ulozisti OS (vyzaduje profile).
     Metody smi volat vice vlaken; free() ne behem jineho volani."""
 
     _free = staticmethod(lib.ap_device_free)
@@ -99,7 +101,8 @@ class Device(_Handle):
                  default_realm: str | None = None, primary_service_key_pin: bytes | None = None,
                  secondary_relay: dict | None = None, require_service_key_pin: bool = False,
                  invisible: bool = False, allow_phone_user_key: bool = False,
-                 hardware_keys: HardwareKeys | None = None, callbacks=None):
+                 hardware_keys: HardwareKeys | None = None, callbacks=None,
+                 verify_dns_pin: bool = False, key_store: str = "software"):
         if hardware_keys is not None and callbacks is not None:
             raise ValueError("specify at most one of hardware_keys and callbacks")
         key_adapter = hardware_keys if hardware_keys is not None else callbacks
@@ -114,6 +117,8 @@ class Device(_Handle):
             "allow_phone_user_key": bool(allow_phone_user_key),
             "require_service_key_pin": bool(require_service_key_pin),
             "invisible": bool(invisible),
+            "verify_dns_pin": bool(verify_dns_pin),
+            "key_store": key_store,
         }
         if default_realm is not None:
             options["default_realm"] = default_realm
@@ -184,7 +189,8 @@ class Device(_Handle):
     def status(self) -> Record:
         """directory, version, device_id, key_store, settings, registration (unregistered |
         registered | lost), user_id, safety_code, device_list_version, device_count, service_pin,
-        started, link, connected, gateway_state, invisible, attempt, close_reason, pending, pairing_code."""
+        started, link, connected, gateway_state, invisible, attempt, close_reason, pending, pairing_code,
+        pin_source (none | manual | dns_txt | dns_txt_dnssec | stored | tofu), primary_pin_mismatch, dns_pin."""
         return call_json(lib.ap_device_status, self.pointer)
 
     def set_setting(self, key: str, value: str) -> None:

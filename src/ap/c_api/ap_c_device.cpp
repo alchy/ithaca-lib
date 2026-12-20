@@ -1,6 +1,6 @@
 // @component ap_c
 // @purpose   C API fasady L6: zarizeni nad profilem na disku (ap_device_*) a jeho relace (ap_device_session_*) jako nepruhledne objekty; stav, seznamy a udalosti jako JSON.
-// @depends   ap_device, ap_identity, ap_secure
+// @depends   ap_device, ap_identity, ap_secure, ap_connection
 // @thread    any
 //
 // Funkce smi volat libovolne vlakno; cekaci funkce (wait_connected, wait_events, connect_to,
@@ -12,6 +12,7 @@
 #include "device_handles.h"
 #include "json_values.h"
 
+#include <ithaca/ap/connection/dns_pin.h>
 #include <ithaca/ap/device/device.h>
 #include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/secure/fingerprint.h>
@@ -203,7 +204,11 @@ Json statusJson(const device::DeviceStatus& status) {
                   {"invisible", status.invisible},
                   {"attempt", status.attempt},
                   {"close_reason", c_api::closeReasonText(status.close_reason)},
-                  {"pending", device::pendingOperationName(status.pending)}};
+                  {"pending", device::pendingOperationName(status.pending)},
+                  {"pin_source", status.pin_source},
+                  {"primary_pin_mismatch", status.primary_pin_mismatch},
+                  {"dns_pin", status.dns_pin_status.has_value() ? Json(connection::dnsPinStatusName(*status.dns_pin_status))
+                                                                : Json(nullptr)}};
     if (status.safety_code.has_value()) putCode(value, "safety_code", *status.safety_code);
     if (status.pairing_code.has_value()) putCode(value, "pairing_code", *status.pairing_code);
     if (status.service_pin.has_value()) {
@@ -251,6 +256,7 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
         *out_device = nullptr;
         device::Device::Options options;
         options.log_to_profile = true;
+        std::string key_store = "software";
         if (options_json == nullptr && options_size != 0) return invalid("options_json is NULL with non-zero size");
         if (options_json != nullptr && options_size != 0) {
             const Result<crypto::ByteView> bytes = c_api::viewOf(options_json, options_size);
@@ -265,6 +271,8 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
             options.allow_phone_user_key = reader.booleanOr("allow_phone_user_key", false);
             options.require_service_key_pin = reader.booleanOr("require_service_key_pin", false);
             options.invisible = reader.booleanOr("invisible", false);
+            options.verify_dns_pin = reader.booleanOr("verify_dns_pin", false);
+            key_store = reader.textOr("key_store", "software");
             crypto::X25519PublicKey primary_pin{};
             if (reader.optionalFixed("primary_service_key_pin", primary_pin)) {
                 options.primary_service_key_pin = primary_pin;
@@ -304,6 +312,18 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
             if (!status.ok()) return status;
         }
         std::function<void()> arm_external_keys;
+        if (key_store == "platform") {
+            // Doplnek S19 bod 17: klice v ulozisti OS (znacka ve slozce profilu).
+            if (callbacks != nullptr) return invalid("key_store \"platform\" cannot be combined with callbacks");
+            if (options.directory.empty()) return invalid("key_store \"platform\" needs an explicit \"profile\" folder");
+            Result<c_api::PlatformKeysOpened> platform_keys =
+                c_api::openPlatformDeviceKeys(c_api::kDevicePlatformKeyService, "", options.directory, true, true);
+            if (!platform_keys.ok()) return platform_keys.error();
+            options.external_key_store_name = platform_keys.value().store_kind;
+            options.device_keys = std::move(platform_keys.value().keys);
+        } else if (key_store != "software") {
+            return invalid("key_store must be \"software\" or \"platform\"");
+        }
         if (callbacks != nullptr) {
             std::string store_name;
             auto external_keys = c_api::makeCallbackDeviceKeys(callbacks, store_name, arm_external_keys);

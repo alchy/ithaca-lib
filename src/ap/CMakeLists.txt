@@ -115,6 +115,7 @@ if(ITHACA_LIB_WITH_AP)
     add_library(ithaca_ap_connection STATIC
         connection/compat.cpp
         connection/control_connection.cpp
+        connection/dns_pin.cpp
         connection/session_connection.cpp)
     add_library(ithaca::ap_connection ALIAS ithaca_ap_connection)
     ithaca_target_defaults(ithaca_ap_connection)
@@ -192,6 +193,10 @@ if(ITHACA_LIB_WITH_AP)
         PUBLIC ithaca::ap_device ithaca::ap_profile ithaca::ap_connection ithaca::ap_transport
                ithaca::ap_control ithaca::ap_identity
                ithaca::ap_secure ithaca::ap_events ithaca::ap_codec ithaca::crypto ithaca::core ithaca::json)
+
+    # Doplnky S19 body 17-20: uloziste OS, soukroma slozka, pin z DNS TXT (src/crypto/platform).
+    target_sources(ithaca_ap_c PRIVATE c_api/ap_c_platform.cpp)
+    target_link_libraries(ithaca_ap_c PUBLIC ithaca::crypto_platform ithaca::io)
 
     add_library(ithaca_ap_shared SHARED)
     add_library(ithaca::ap_shared ALIAS ithaca_ap_shared)

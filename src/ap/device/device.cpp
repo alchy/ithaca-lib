@@ -244,6 +244,11 @@ public:
     std::optional<crypto::X25519PublicKey>                     primary_service_key_pin;
     // Sticky stav detekce MITM / neshody pripnuteho klice sluzby.
     bool                                                       pin_mismatch_mitm = false;
+    // Doplnek S19 bod 20: neshoda klice primarniho relay (sticky jako pin_mismatch_mitm), zdroj pinu
+    // a vysledek DNS pri poslednim connect().
+    bool                                                       primary_pin_mismatch = false;
+    std::string                                                pin_source = "none";
+    std::optional<connection::DnsPinStatus>                    dns_pin_status;
     // Pre-connect invisible rezim (atomicky pro rychle dotazy bez cekani).
     std::atomic<bool>                                          invisible_flag{false};
     // Callback pri odvolani zarizeni ze seznamu nebo pri AccountLost.
@@ -339,7 +344,10 @@ void DeviceCore::serve(const std::shared_ptr<connection::ControlConnection>& con
     }
     if (options.thread_hook) options.thread_hook(false);
     const std::lock_guard<std::mutex> lock(mutex);
-    if (control_link->state().pin_mismatch) pin_mismatch_mitm = true;
+    if (control_link->state().pin_mismatch) {
+        pin_mismatch_mitm = true;
+        if (control_link->state().active_relay == transport::RelayRole::Primary) primary_pin_mismatch = true;
+    }
     connected = false;
     link = LinkPhase::Stopped;
     failConnects("the control connection stopped");
@@ -350,7 +358,10 @@ void DeviceCore::serve(const std::shared_ptr<connection::ControlConnection>& con
 void DeviceCore::handle(const connection::ControlConnectionEvent& event, const connection::ControlConnection& control_link) {
     if (const auto* client = std::get_if<control::ClientEvent>(&event)) return handleClient(*client);
     const std::lock_guard<std::mutex> lock(mutex);
-    if (control_link.state().pin_mismatch) pin_mismatch_mitm = true;
+    if (control_link.state().pin_mismatch) {
+        pin_mismatch_mitm = true;
+        if (control_link.state().active_relay == transport::RelayRole::Primary) primary_pin_mismatch = true;
+    }
     ConnectionChanged change;
     std::visit(Overloaded{
                    [&](const connection::LinkConnecting& connecting) {
@@ -923,6 +934,10 @@ DeviceStatus Device::status() const {
     }
     out.pending = core.pending;
     out.pairing_code = core.pairing_code;
+    out.pin_source = core.pin_source;
+    out.primary_pin_mismatch =
+        core.primary_pin_mismatch || (conn_state.pin_mismatch && conn_state.active_relay == transport::RelayRole::Primary);
+    out.dns_pin_status = core.dns_pin_status;
     return out;
 }
 
@@ -973,6 +988,7 @@ Status Device::setPrimaryServiceKeyPin(std::optional<crypto::X25519PublicKey> pi
     }
     core_->primary_service_key_pin = std::move(pin);
     core_->pin_mismatch_mitm = false;
+    core_->primary_pin_mismatch = false;
     return okStatus();
 }
 
@@ -1080,7 +1096,7 @@ Status Device::connect() {
     }
     const std::optional<profile::ServicePin> stored_pin = core.profile->servicePin();
     const bool has_stored_primary_pin = stored_pin.has_value() && stored_pin->relay == relay.value().display();
-    if (core.options.require_service_key_pin && !primary_pin.has_value() && !has_stored_primary_pin) {
+    if (core.options.require_service_key_pin && !core.options.verify_dns_pin && !primary_pin.has_value() && !has_stored_primary_pin) {
         return makeError(ErrorCode::InvalidArgument,
                          "require_service_key_pin is enabled, but no service key pin is configured for primary relay");
     }
@@ -1100,6 +1116,38 @@ Status Device::connect() {
         use->proxy = proxy;
     };
 
+    // Zero-TOFU pres DNS (doplnek S19 bod 20): zaznam _ap.<domena> da pin, pokud ho nezadal volajici.
+    std::string                             pin_source = primary_pin.has_value() ? "manual" : (has_stored_primary_pin ? "stored" : "tofu");
+    std::optional<connection::DnsPinStatus> dns_status;
+    if (core.options.verify_dns_pin && !primary_pin.has_value()) {
+        const connection::DnsPinLookup lookup = core.options.dns_pin_resolver
+                                                    ? core.options.dns_pin_resolver(relay.value().host)
+                                                    : connection::lookupDnsServiceKeyPin(relay.value().host, transport_options);
+        dns_status = lookup.status;
+        {
+            const std::lock_guard<std::mutex> lock(core.mutex);
+            core.dns_pin_status = dns_status;
+        }
+        const std::string where = "DNS pin " + lookup.fqdn + ": ";
+        if (lookup.status == connection::DnsPinStatus::Found) {
+            primary_pin = lookup.service_key;
+            pin_source = lookup.dnssec_authenticated ? "dns_txt_dnssec" : "dns_txt";
+        } else if (lookup.status == connection::DnsPinStatus::InvalidRecord) {
+            // Poruseny nebo rozporny zaznam muze byt podvrh: fail-closed i s pinem v profilu.
+            return makeError(ErrorCode::VerificationFailed, where + "invalid record (" + lookup.detail + ")");
+        } else if (!has_stored_primary_pin) {
+            // Bez zaznamu a bez pinu v profilu by zbylo jen TOFU: to verify_dns_pin nepripousti.
+            const ErrorCode code = lookup.status == connection::DnsPinStatus::Unavailable ? ErrorCode::Io : ErrorCode::NotFound;
+            return makeError(code, where + connection::dnsPinStatusName(lookup.status) + " (" + lookup.detail + ")");
+        }
+        // NotFound / SkippedLocal / Unavailable s pinem v profilu: plati ulozeny pin ("stored").
+    }
+    {
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        core.pin_source = pin_source;
+        core.dns_pin_status = dns_status;
+    }
+
     crypto::X25519PublicKey primary_service_key{};
     bool                    has_primary_service_key = false;
     bool                    start_on_secondary = false;
@@ -1114,14 +1162,17 @@ Status Device::connect() {
         if (primary_pin.has_value() && !crypto::constantTimeEqual(compat.value().service_key, *primary_pin)) {
             const std::lock_guard<std::mutex> lock(core.mutex);
             core.pin_mismatch_mitm = true;
+            core.primary_pin_mismatch = true;
             return makeError(ErrorCode::VerificationFailed,
-                             "relay " + relay.value().display() + " service key does not match primary_service_key_pin");
+                             "relay " + relay.value().display() + " service key does not match the " +
+                                 (pin_source == "manual" ? "primary_service_key_pin" : "DNS TXT pin"));
         }
         const Status pinned = core.profile->pinServiceKey(relay.value(), compat.value().service_key);
         if (!pinned.ok()) {
             if (pinned.code == ErrorCode::VerificationFailed) {
                 const std::lock_guard<std::mutex> lock(core.mutex);
                 core.pin_mismatch_mitm = true;
+                core.primary_pin_mismatch = true;
             }
             return pinned;
         }
@@ -1165,6 +1216,7 @@ Status Device::connect() {
                 if (pinned.code == ErrorCode::VerificationFailed) {
                     const std::lock_guard<std::mutex> lock(core.mutex);
                     core.pin_mismatch_mitm = true;
+                    core.primary_pin_mismatch = true;
                 }
                 return pinned;
             }
@@ -1204,6 +1256,7 @@ Status Device::connect() {
             if (pin.has_value() && !crypto::constantTimeEqual(primary_compat.value().service_key, *pin)) {
                 const std::lock_guard<std::mutex> lock(locked->mutex);
                 locked->pin_mismatch_mitm = true;
+                locked->primary_pin_mismatch = true;
                 return makeError(ErrorCode::VerificationFailed, "primary relay service key does not match pin");
             }
             if (sec.has_value() && sec->service_key.has_value() &&
@@ -1217,6 +1270,7 @@ Status Device::connect() {
                 if (pinned.code == ErrorCode::VerificationFailed) {
                     const std::lock_guard<std::mutex> lock(locked->mutex);
                     locked->pin_mismatch_mitm = true;
+                    locked->primary_pin_mismatch = true;
                 }
                 return pinned;
             }
@@ -1255,6 +1309,7 @@ Status Device::connect() {
 
     const std::lock_guard<std::mutex> lock(core.mutex);
     core.pin_mismatch_mitm = false;
+    core.primary_pin_mismatch = false;
     core.connection = std::shared_ptr<connection::ControlConnection>(opened.take());
     core.stop.store(false);
     core.service_done = false;
@@ -1301,7 +1356,10 @@ void Device::disconnectInternal(bool clear_pin_mismatch) {
     if (service.joinable()) service.join();
     core.direct->stop();   // bez zamku: vlakna primych cest konci sama
     const std::lock_guard<std::mutex> lock(core.mutex);
-    if (clear_pin_mismatch) core.pin_mismatch_mitm = false;
+    if (clear_pin_mismatch) {
+        core.pin_mismatch_mitm = false;
+        core.primary_pin_mismatch = false;
+    }
     core.connected = false;
     core.link = LinkPhase::Stopped;
     core.pending = PendingOperation::None;
@@ -1498,7 +1556,10 @@ Status Device::forgetServiceKey() {
         return makeError(ErrorCode::InvalidArgument, "the service key cannot be forgotten while connected");
     }
     const Status status = core.profile->forgetServicePin();
-    if (status.ok()) core.pin_mismatch_mitm = false;
+    if (status.ok()) {
+        core.pin_mismatch_mitm = false;
+        core.primary_pin_mismatch = false;
+    }
     return status;
 }
 

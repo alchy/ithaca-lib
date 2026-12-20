@@ -92,4 +92,16 @@ Status readReconnect(const Json& value, transport::ReconnectPolicy& policy);
 const char* linkPhaseName(connection::ControlConnection::LinkPhase phase) noexcept;
 const char* sessionStateName(control::DeviceSession::State state) noexcept;
 
+// ---- Doplnky S19 body 17-20 (implementace v ap_c_platform.cpp) ----
+// Jmeno sluzby v ulozisti OS pro klice zarizeni fasady (ap_device_open s "key_store": "platform").
+inline constexpr const char* kDevicePlatformKeyService = "ithaca.ap";
+struct PlatformKeysOpened {
+    std::shared_ptr<crypto::DeviceKeys> keys;
+    std::string                         store_kind;
+    bool                                created = false;
+};
+// crypto::PlatformDeviceKeys::open; prazdny `account` = profileIdFromDirectory(metadata_dir).
+Result<PlatformKeysOpened> openPlatformDeviceKeys(const std::string& service, std::string account,
+                                                  const std::string& metadata_dir, bool create, bool use_hardware);
+
 }  // namespace ithaca::ap::c_api

@@ -1,6 +1,6 @@
 // @component ap_c
 // @purpose   Implementace plocheho C API: nepruhledne objekty nad ControlClient, ControlServer a DeviceSession, prevod chyb na kody, log do fronty objektu.
-// @depends   crypto, log, ap_codec, ap_events, ap_secure, ap_identity, ap_control
+// @depends   crypto, crypto_platform, log, ap_codec, ap_events, ap_secure, ap_identity, ap_control
 // @thread    any
 //
 // Log: jadro pise do jednoho sdileneho loggeru procesu (bez konzole a souboru). Jeho odberatel
@@ -23,6 +23,7 @@
 #include <ithaca/ap/secure/random_source.h>
 #include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
+#include <ithaca/crypto/platform_device_keys.h>
 #include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/crypto/software_device_keys.h>
 #include <ithaca/crypto/x25519.h>
@@ -1569,3 +1570,73 @@ int32_t ap_server_close_at(ap_server* server, const char* reason, uint64_t now_m
 }
 
 }  // extern "C"
+
+// ---- Doplnek S19 bod 17: klice zarizeni v ulozisti OS (zbytek v ap_c_platform.cpp) ----
+
+namespace {
+
+struct PlatformKeyOptions {
+    std::string service;
+    std::string account;
+    std::string metadata_dir;
+    bool        create = true;
+    bool        use_hardware = true;
+};
+
+Result<PlatformKeyOptions> platformKeyOptions(const uint8_t* options_json, size_t options_size) {
+    if (options_json == nullptr) return invalid("options_json is NULL");
+    const Result<ByteView> bytes = c_api::viewOf(options_json, options_size);
+    if (!bytes.ok()) return bytes.error();
+    const Result<Json> parsed = c_api::parseObject(bytes.value(), "options");
+    if (!parsed.ok()) return parsed.error();
+    ObjectReader       reader(parsed.value(), "options");
+    PlatformKeyOptions out;
+    out.service = reader.text("service");
+    out.metadata_dir = reader.text("metadata_dir");
+    out.account = reader.textOr("account", "");
+    out.create = reader.booleanOr("create", true);
+    out.use_hardware = reader.booleanOr("use_hardware", true);
+    const Status finished = reader.finish();
+    if (!finished.ok()) return finished;
+    return out;
+}
+
+}  // namespace
+
+int32_t ap_device_keys_open_platform(const uint8_t* options_json, size_t options_size, ap_device_keys** out_keys,
+                                     ap_buffer* out_info_json) {
+    reset(out_info_json);
+    if (out_keys != nullptr) *out_keys = nullptr;
+    return guarded([&]() -> Status {
+        if (out_keys == nullptr) return invalid("out_keys is NULL");
+        const Result<PlatformKeyOptions> options = platformKeyOptions(options_json, options_size);
+        if (!options.ok()) return options.error();
+        Result<c_api::PlatformKeysOpened> opened = c_api::openPlatformDeviceKeys(
+            options.value().service, options.value().account, options.value().metadata_dir, options.value().create,
+            options.value().use_hardware);
+        if (!opened.ok()) return opened.error();
+        if (out_info_json != nullptr) {
+            const Status info = give(out_info_json, Json{{"store_kind", opened.value().store_kind}, {"created", opened.value().created}});
+            if (!info.ok()) return info;
+        }
+        *out_keys = new ap_device_keys{std::move(opened.value().keys), nullptr};
+        return okStatus();
+    });
+}
+
+int32_t ap_device_keys_delete_platform(const uint8_t* options_json, size_t options_size) {
+    return guarded([&]() -> Status {
+        const Result<PlatformKeyOptions> options = platformKeyOptions(options_json, options_size);
+        if (!options.ok()) return options.error();
+        crypto::PlatformDeviceKeys::Options platform;
+        platform.service_name = options.value().service;
+        platform.metadata_dir = options.value().metadata_dir;
+        platform.account_or_profile_id = options.value().account;
+        if (platform.account_or_profile_id.empty()) {
+            Result<std::string> derived = crypto::PlatformDeviceKeys::profileIdFromDirectory(platform.metadata_dir);
+            if (!derived.ok()) return derived.error();
+            platform.account_or_profile_id = derived.take();
+        }
+        return crypto::PlatformDeviceKeys::deleteKeys(platform);
+    });
+}

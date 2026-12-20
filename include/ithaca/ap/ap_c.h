@@ -449,7 +449,11 @@ AP_API int32_t ap_connection_rename_device(ap_connection* connection, const uint
 // knihovny; voli aplikace), "client_role_applications":
 // [aplikace] (prichozi relace, ktere zarizeni s roli client prijme; vychozi zadne),
 // "primary_service_key_pin": hex (32 B, volitelny Zero-TOFU pin primarniho relay),
-// "allow_phone_user_key": bool (politika realmu, vychozi false)}. K relay se nepripojuje.
+// "allow_phone_user_key": bool (politika realmu, vychozi false), "verify_dns_pin": bool (vychozi false;
+// pin primarniho relay z DNS TXT _ap.<domena>, bez zaznamu a bez ulozeneho pinu connect selze - zadne
+// TOFU), "key_store": "software" (vychozi) | "platform" (klice v ulozisti OS jako
+// ap_device_keys_open_platform se sluzbou "ithaca.ap"; vyzaduje "profile", nejde s callbacks)}.
+// K relay se nepripojuje.
 // Chyby: BUSY (profil ma otevreny jiny proces), NOT_FOUND, FORMAT (poskozeny profil - text rika, ktery
 // soubor), UNSUPPORTED (novejsi format), VERIFICATION_FAILED (ulozeny seznam neplati), IO.
 AP_API int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_device** out_device);
@@ -476,7 +480,9 @@ AP_API void ap_device_free(ap_device* device);
 // "fingerprint","fingerprint_display"},"started","link":connecting|open|waiting|stopped,"connected",
 // "attempt","close_reason","pending":none|registration_waiting_email|registration_waiting_code|
 // device_add_waiting_code|device_add_waiting_pairing|device_add_waiting_approval,"pairing_code",
-// "pairing_code_display"}. Klice safety_code* a pairing_code* jen kdyz hodnota je.
+// "pairing_code_display", "pin_source": none|manual|dns_txt|dns_txt_dnssec|stored|tofu,
+// "primary_pin_mismatch": bool, "dns_pin": null|found|not_found|skipped_local|unavailable|invalid_record}.
+// Klice safety_code* a pairing_code* jen kdyz hodnota je.
 AP_API int32_t ap_device_status(const ap_device* device, ap_buffer* out_json);
 // Nastaveni: "name", "device_class" (computer|phone), "role" (client|server|both), "relay", "realm",
 // "log.level" (debug|info|warning|error|off), "language" (en|cs), "proxy" (auto | none | http://[uzivatel@]host:port), "direct" (auto | off). Krome log.level, language a proxy jen kdyz spojeni nebezi; jmeno zarizeni
@@ -579,6 +585,60 @@ AP_API int32_t ap_device_session_receive(ap_device_session* session, int32_t tim
 // "bytes_sent","bytes_received","stopped"}.
 AP_API int32_t ap_device_session_state(const ap_device_session* session, ap_buffer* out_json);
 AP_API int32_t ap_device_session_close(ap_device_session* session);
+
+// ---- Doplnky S19 body 17-20: uloziste klicu OS, tajemstvi OS, soukroma slozka, pin z DNS TXT ----
+// Podrobnosti a tvary JSON: docs/api/ap_c.md a docs/api/crypto_platform.md.
+
+// Klice zarizeni v ulozisti OS (crypto::PlatformDeviceKeys): macOS Secure Enclave / Keychain, Windows
+// TPM / CNG. options_json: {"service": jmeno sluzby (povinne), "metadata_dir": slozka profilu (povinna;
+// zalozi se jen pro uzivatele), "account": id profilu (prazdne = odvozene z metadata_dir), "create":
+// bool (vychozi true), "use_hardware": bool (vychozi true)}. out_info_json (smi byt NULL):
+// {"store_kind": jmeno uloziste, "created": bool}. Linux a dalsi: AP_UNSUPPORTED (zadne softwarove klice).
+// Chyby: INVALID_ARGUMENT, NOT_FOUND (create = false a klice nejsou), BUSY (otevreno jinde), DEVICE
+// (znacka je, klic v OS chybi - nikdy nova identita), FORMAT (osirely klic bez znacky, poskozena
+// znacka), VERIFICATION_FAILED (cizi prava znacky, jine klice), UNSUPPORTED, IO.
+AP_API int32_t ap_device_keys_open_platform(const uint8_t* options_json, size_t options_size, ap_device_keys** out_keys,
+                                            ap_buffer* out_info_json);
+// Smaze klice a znacku profilu (tytez volby; "create" a "use_hardware" se ignoruji). Nic smazat = AP_OK.
+AP_API int32_t ap_device_keys_delete_platform(const uint8_t* options_json, size_t options_size);
+
+// Tajemstvi v ulozisti OS (crypto::PlatformSecretStore): "macos_keychain", "windows_dpapi", jinde
+// "unsupported" (staticky retezec). metadata_dir je povinna vsude (Windows v ni drzi obalku DPAPI).
+AP_API const char* ap_platform_secret_backend(void);
+// Nacte tajemstvi, nebo zalozi nahodne o `size` bajtech (0 = 32, nejvys 4096). Chyby: INVALID_ARGUMENT,
+// FORMAT (ulozene ma jinou delku - neprepise se), BUSY (soubezny zapis), UNSUPPORTED, DEVICE, IO.
+AP_API int32_t ap_platform_secret_load_or_create(const char* service, const char* account, const char* metadata_dir,
+                                                 size_t size, ap_buffer* out_secret);
+// Ulozi (prepise) tajemstvi o 1..4096 bajtech.
+AP_API int32_t ap_platform_secret_store(const char* service, const char* account, const char* metadata_dir,
+                                        const uint8_t* secret, size_t size);
+// Nacte tajemstvi. Chyba NOT_FOUND, kdyz neni.
+AP_API int32_t ap_platform_secret_load(const char* service, const char* account, const char* metadata_dir,
+                                       ap_buffer* out_secret);
+// Smaze tajemstvi; nic smazat = AP_OK.
+AP_API int32_t ap_platform_secret_delete(const char* service, const char* account, const char* metadata_dir);
+
+// Zalozi slozku (i rodice) a nastavi ji prava jen pro uzivatele (POSIX 0700, Windows chranena DACL).
+// Chyby: INVALID_ARGUMENT (prazdna cesta), IO (soubor, odkaz, cizi vlastnik, selhani).
+AP_API int32_t ap_ensure_private_directory(const char* path);
+// *out_private = 1, kdyz slozka patri uzivateli a nikdo jiny k ni nema pristup; odkaz = 0.
+// Chyby: NOT_FOUND, IO.
+AP_API int32_t ap_is_private_directory(const char* path, int32_t* out_private);
+
+// Rozbor textu jednoho zaznamu TXT: {"record": null} (cizi zaznam) nebo {"record": {"service_key": hex,
+// "fingerprint": hex|null}}. Chyby: FORMAT (poruseny v=ap1), VERIFICATION_FAILED (fp nesedi ke key).
+AP_API int32_t ap_dns_pin_parse_txt(const char* txt_data, ap_buffer* out_json);
+// 1 = verejne jmeno DNS (dotaz na DoH ma smysl), 0 = lokalni, IP, rezervovane nebo NULL.
+AP_API int32_t ap_dns_is_public_hostname(const char* host);
+// Rozbor odpovedi DoH (JSON) na vysledek {"status": found|not_found|skipped_local|unavailable|
+// invalid_record, "fqdn", "service_key": hex|null, "fingerprint": hex|null, "dnssec_authenticated",
+// "source", "detail"}.
+AP_API int32_t ap_dns_pin_parse_doh(const uint8_t* body, size_t body_size, const char* fqdn, const char* source,
+                                    ap_buffer* out_json);
+// Dotaz na TXT _ap.<host> pres DoH (sit, blokuje nejvys ~10 s). transport_json jako u ap_device_open
+// ("transport"); smi byt NULL. Vysledek ve tvaru ap_dns_pin_parse_doh.
+AP_API int32_t ap_dns_pin_lookup(const char* host, const uint8_t* transport_json, size_t transport_size,
+                                 ap_buffer* out_json);
 
 /* AP-CDEF-END */
 
