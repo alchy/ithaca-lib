@@ -131,6 +131,12 @@ Aplikace: apssh
 Verze: v1.1
 Platformy: cli
 Stav: done
+
+## APCHAT-ONB-02 · Později na iOS
+Aplikace: apchat
+Verze: v1.0
+Platformy: android, ios
+Stav: ios=later
 """
 
 MOCKUP_HTML = "<!DOCTYPE html><html><head><title>M</title><script>localStorage.getItem('x')</script></head><body></body></html>"
@@ -437,7 +443,9 @@ class ProjectTest(ServerCase):
         cell = data["features"][0]["cells"]["android"]
         self.assertEqual(cell["state"], "done")
         self.assertIn("junit.xml @ t", cell["sources"][0])
-        self.assertEqual(data["summary"]["apchat"]["v1.0"], {"cells": 2, "done": 1, "percent": 50})
+        # ios=later u APCHAT-ONB-02 se do procenta v1.0 nepocita (2 + 1 bunky, 1 hotova).
+        self.assertEqual(data["features"][2]["cells"]["ios"]["state"], "later")
+        self.assertEqual(data["summary"]["apchat"]["v1.0"], {"cells": 3, "done": 1, "percent": 33})
         self.call("POST", "/api/gates", {"gate": "acceptance", "status": "pass", "feature_id": "APCHAT-ONB-01"})
         # Obrazovka funkce (screens.md) jeste nema shodu s mockupem -> nejvys done.
         self.assertEqual(self.call("GET", "/api/features")[1]["features"][0]["cells"]["android"]["state"], "done")
@@ -668,7 +676,8 @@ class ProjectTest(ServerCase):
 class FeaturesParseTest(unittest.TestCase):
     def test_parse(self):
         items, warnings = features.parse(FEATURES_TEXT)
-        self.assertEqual([f["id"] for f in items], ["APCHAT-ONB-01", "APSSH-TERM-01"])
+        self.assertEqual([f["id"] for f in items], ["APCHAT-ONB-01", "APSSH-TERM-01", "APCHAT-ONB-02"])
+        self.assertEqual(items[2]["manual"], {"ios": "later"})
         first = items[0]
         self.assertEqual((first["application"], first["area"], first["version"]), ("apchat", "onboarding", "v1.0"))
         self.assertEqual(first["platforms"], ["android", "ios"])
