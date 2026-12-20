@@ -192,22 +192,64 @@ zařízeními v jednom podepsaném seznamu a propojí je skutečnou relací (ap 
 rámce, zpětný tlak, vlákno spojení); jen datová noha je trubka v paměti. Nic se neukládá na disk.
 
 ```cpp
+// CMake: target_link_libraries(moje-testy PRIVATE ithaca::ap_testkit ithaca::3p_doctest)
+// main: v jinem souboru '#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN' + '#include <doctest.h>'
+#include <doctest.h>
+#include <cstdint>
 #include <ithaca/testkit/session_pair.h>
+#include <vector>
 
-ithaca::Result<ithaca::testkit::SessionPair> pair = ithaca::testkit::sessionPair();   // obe strany otevrene
-REQUIRE(pair.ok());
-ithaca::ap::device::Session& client = *pair.value().caller;
-ithaca::ap::device::Session& server = *pair.value().target;
-const std::vector<uint8_t> hello = {'h', 'i'};
-REQUIRE(client.send(hello).ok());
-ithaca::ap::device::Session::Received got = server.receive(1000);   // got.data == hello (muze prijit po castech)
-client.close();                                                      // server: Received::closed, clean
+TEST_CASE("muj protokol nad relaci") {
+    ithaca::testkit::SessionPairOptions options;          // agregat: jde i {.application = "echo"}
+    options.application = "echo";
+    ithaca::Result<ithaca::testkit::SessionPair> pair = ithaca::testkit::sessionPair(options);
+    REQUIRE_MESSAGE(pair.ok(), ithaca::errorText(pair.error()));
+    ithaca::ap::device::Session& client = *pair.value().caller;   // pair zije do konce testu
+    ithaca::ap::device::Session& server = *pair.value().target;
+
+    const std::vector<uint8_t> hello = {'h', 'i', '!'};
+    REQUIRE(client.send(hello).ok());                     // send vraci Status
+    std::vector<uint8_t> got;                             // data mohou prijit po castech
+    for (int round = 0; round < 50 && got.size() < hello.size(); ++round) {
+        ithaca::ap::device::Session::Received part = server.receive(200);   // mez v ms
+        got.insert(got.end(), part.data.begin(), part.data.end());
+    }
+    CHECK(got == hello);
+
+    client.close();                                       // void, opakovane volani nic nedela
+    ithaca::ap::device::Session::Received last;
+    for (int round = 0; round < 50 && !last.closed; ++round) last = server.receive(200);
+    CHECK(last.closed);                                   // closed az po precteni vsech dat
+    CHECK(last.clean);                                    // radne zavreni zaviracim ramcem
+}
 ```
+
+- `session_pair.h` sama vkládá `ithaca/ap/device/session.h` (třída `ithaca::ap::device::Session`)
+  a `ithaca/core/result.h` (`Result`, `Status` s `ok()`, `errorText(error)` = text chyby pro log).
+- `main()` pro doctest: uvnitř stromu knihovny ho dodává `ithaca_add_test(...)` (cíl
+  `ithaca::test_main`, neinstaluje se). Projekt, který knihovnu vkládá přes `add_subdirectory`,
+  si `main` dodá sám jedním souborem `#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN` +
+  `#include <doctest.h>`; hlavičku doctestu dává cíl `ithaca::3p_doctest` (`3rd-party/doctest`).
+- `Result<T>::value()` vrací referenci na hodnotu uvnitř `pair`; reference `*pair.value().caller`
+  platí, dokud žije proměnná `pair`. `ok()`, `error()` (reference na `Error`) a
+  `std::string errorText(const Error&)` popisuje [core](core.md); `Status` je alias `Error`
+  (`ok()` = bez chyby). Prázdná `data` z `receive(ms)` jen znamenají, že v té chvíli nic nepřišlo.
+- `Status send(control::ByteView data)` – `ByteView` je `std::span<const uint8_t>`, takže jde předat
+  `std::vector<uint8_t>` přímo. Chyby: `InvalidArgument` (relace ještě není otevřená), `Io` (skončila).
+- S výchozím `open_timeout_ms` (10 s) jsou obě strany po návratu už otevřené a `send` jde hned.
+  S `open_timeout_ms = 0` je nutné před prvním `send` zavolat `waitOpen(ms)` (jinak `InvalidArgument`).
+- Po `closed = true` vrací další `receive` totéž (prázdná data, `closed = true`); objekt relace
+  zůstává platný, dokud ho nezrušíte.
+
+`Session::Received` (pole `data`, `closed`, `clean`, `reason`, `failure`, `woken`), `send`,
+`receive` a `close` popisuje [ap_device](ap_device.md#session-sessionh). `receive(ms)` po vypršení
+meze vrátí prázdná data a `closed = false`; `closed = true` přijde až po přečtení všech dat;
+`clean = false` znamená konec bez zavíracího rámce (spadlá linka).
 
 | Prvek | Význam |
 |---|---|
 | `Result<SessionPair> sessionPair(const SessionPairOptions& options = {})` | dvě propojené relace; chyby `InvalidArgument` (prázdná `application`, záporné `open_timeout_ms`), `Internal` (klíče, seznam), `Timeout` / `Io` / `VerificationFailed` (relace se v `open_timeout_ms` neotevřela) |
-| `SessionPairOptions::application` | jméno aplikace svázané do ap obalu (výchozí `"test"`; `Session::application()`) |
+| `SessionPairOptions::application` | jen jmenovka aplikace svázaná do ap obalu (výchozí `"test"`; `Session::application()`); žádná aplikace se neregistruje ani nespouští |
 | `SessionPairOptions::open_timeout_ms` | jak dlouho čekat na otevření obou stran (výchozí 10000); `0` = nečekat, první `waitOpen` / `receive` na to počká |
 | `SessionPairOptions::send_limit`, `receive_limit` | meze zpětného tlaku obou stran (výchozí 4 MiB) |
 | `SessionPair::caller` | `std::unique_ptr<device::Session>`, volající strana (`incoming() == false`) |
@@ -217,12 +259,16 @@ client.close();                                                      // server: 
   zánik jedné strany dá druhé konec (`Received::closed`; po `close()` i `clean`).
 - Relace vzniká přes `Session::adopt`: není v žádném `Device::sessions()`, `path()` vrací `"relay"`.
 - **Vlákna:** `sessionPair` smí volat libovolné vlákno; vrácené relace mají pravidla `device::Session`
-  (`receive` jedno vlákno, `send` a `wake` libovolné). Nic není RT-SAFE.
+  (`receive` jedno vlákno, `send` a `wake` libovolné). Žádnou z funkcí nevolejte z real-time
+  vlákna (audio): alokují a čekají.
 - **Log:** relace testkitu nepíšou do logu (nemají logger); chyby vrací hodnotou.
-- Připojení: `target_link_libraries(moje-testy PRIVATE ithaca::ap_testkit)`.
+- Připojení: `target_link_libraries(moje-testy PRIVATE ithaca::ap_testkit)` (s `ITHACA_LIB_WITH_AP=ON`); `main` viz výše.
 - **Python:** `sessionPair` v Pythonu není a nebude. Je to pomůcka pro testy C++ kódu nad
   `device::Session`, který z Pythonu nejde volat; testy v Pythonu mají pro relace skutečný relay na
-  `127.0.0.1` (`python/tests/ap_api`, [ap_python](ap_python.md)), kde se zkouší i `Session.wake()`.
+  `127.0.0.1`: vzor je `python/tests/ap_api/test_device.py`, `DeviceFlow.test_whole_flow_of_two_devices`
+  (malý relay `device_relay.py` nad automatem `ithaca.ap.server`, dvě `ap.Device`, `connect_to` /
+  `accept_incoming`, pak `ap.Session` se stejnými metodami a `wake()`; viz [ap_python](ap_python.md)).
+  Python ekvivalent sessionPair proto záměrně nedokumentujeme – v Pythonu se testuje proti relay.
 - Test: `test_ap_device_session` ([ap_device](ap_device.md#testy)).
 
 ## Hooky

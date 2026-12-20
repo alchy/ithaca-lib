@@ -401,7 +401,7 @@ AP_API void ap_session_connection_free(ap_session_connection* session);
 // Ceka nejdele timeout_ms na udalost, data nebo probuzeni. out_events_json: JSON pole udalosti relace (jako
 // ap_session_take_events) a linky ("link_connecting", "link_opened", "link_connect_failed",
 // "link_closed", "connection_stopped" = konec, dalsi neprijdou; "woken" = cekani prerusilo
-// ap_session_connection_wake, od 1.1.0); out_data: prijata data aplikace.
+// ap_session_connection_wake, od AP_API_VERSION 10100); out_data: prijata data aplikace.
 AP_API int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeout_ms,
                                                 ap_buffer* out_events_json, ap_buffer* out_data);
 // Data aplikace protejsku (po udalosti "session_opened"); pri zahlcene lince ceka.
@@ -414,7 +414,7 @@ AP_API int32_t ap_session_connection_take_log(ap_session_connection* session, ap
 // Radne zavreni (zaviraci ramec obalu, zavreni nohy, konec vlakna).
 AP_API int32_t ap_session_connection_close(ap_session_connection* session);
 // Probudi ap_session_connection_wait jineho vlakna: v udalostech prijde {"event":"woken"} (posledni
-// v poli). Kdyz nikdo neceka, probuzeni se zapamatuje pro pristi wait. Smi volat libovolne vlakno. (1.1.0)
+// v poli). Kdyz nikdo neceka, probuzeni se zapamatuje pro pristi wait. Smi volat libovolne vlakno. (od 10100)
 AP_API int32_t ap_session_connection_wake(ap_session_connection* session);
 
 // ---- Varianty s casem volani a zmena seznamu zarizeni (od verze 1.3.0) ----
@@ -582,7 +582,7 @@ AP_API int32_t ap_device_session_wait_open(ap_device_session* session, int32_t t
 AP_API int32_t ap_device_session_send(ap_device_session* session, const uint8_t* data, size_t size);
 // Ceka nejdele timeout_ms na data nebo konec. out_data: prijata data (smi byt prazdna);
 // out_info_json: {"closed":bool (relace skoncila a vse je precteno),"clean","reason","failure",
-// "woken":bool (receive skoncil kvuli ap_device_session_wake; od 1.1.0)}.
+// "woken":bool (receive skoncil kvuli ap_device_session_wake; od 10100)}.
 // wait_open a receive jedne relace smi volat v jednu chvili jen jedno vlakno.
 AP_API int32_t ap_device_session_receive(ap_device_session* session, int32_t timeout_ms, ap_buffer* out_info_json,
                                                ap_buffer* out_data);
@@ -592,7 +592,7 @@ AP_API int32_t ap_device_session_state(const ap_device_session* session, ap_buff
 AP_API int32_t ap_device_session_close(ap_device_session* session);
 // Probudi ap_device_session_receive jineho vlakna: vrati se hned s "woken":true v out_info_json.
 // Kdyz zrovna nikdo neceka, probuzeni se zapamatuje pro pristi receive. Smi volat libovolne vlakno
-// (i soucasne s receive); po zavreni relace nic nedela. (1.1.0)
+// (i soucasne s receive); po zavreni relace nic nedela. (od 10100)
 AP_API int32_t ap_device_session_wake(ap_device_session* session);
 
 /* AP-CDEF-END */

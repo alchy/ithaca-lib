@@ -25,8 +25,7 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
-**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes **1.1.0** (`AP_API_VERSION` = `10100`:
-přibyly `ap_device_session_wake`, `ap_session_connection_wake`, klíč `"woken"` a typ `ap_buffer`
+**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10100`** (přibyly `ap_device_session_wake`, `ap_session_connection_wake`, klíč `"woken"` a typ `ap_buffer`
 sdílený s `ithaca/core/c_buffer.h`).
 Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
 aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
@@ -43,23 +42,36 @@ Rozšíření, které otevírá `Device` samo a přijímá klíče zařízení z
 `c_extension::makeCallbackDeviceKeys` – stejný adaptér, jaký má `ap_device_open_with_keys`:
 
 ```cpp
-// int32_t app_open(const char* profile, const ap_device_keys_callbacks* keys, app_handle** out)
-return ithaca::ap::c_extension::guardedCall([&]() -> ithaca::Status {
-    ithaca::ap::device::Device::Options options;
-    options.directory = profile;
-    std::function<void()> arm;   // ozbroji destroy(user_data) az po uspesnem otevreni
-    if (keys != nullptr) {
-        std::string store_name;
-        auto adapter = ithaca::ap::c_extension::makeCallbackDeviceKeys(keys, store_name, arm);
-        if (!adapter.ok()) return adapter.error();   // InvalidArgument / Device; destroy se nevola
-        options.device_keys = adapter.take();
-        options.external_key_store_name = store_name;
-    }
-    auto device = ithaca::ap::device::Device::open(std::move(options));
-    if (!device.ok()) return device.error();          // destroy se nevola, user_data uklidi volajici
-    if (arm) arm();                                   // od ted vola destroy knihovna (pri zaniku klicu)
-    ...
-});
+#include <ithaca/ap/ap_c_extension.h>   // vklada ap_c.h, device.h, core/result.h
+
+struct app_handle { std::unique_ptr<ithaca::ap::device::Device> device; };   // typ aplikace
+
+extern "C" int32_t app_open(const char* profile, const ap_device_keys_callbacks* keys, app_handle** out) {
+    // guardedCall: telo vraci ithaca::Status; vysledek prevede na AP_* a text pro ap_last_error,
+    // zadna vyjimka neprojde (zachycena = AP_INTERNAL).
+    return ithaca::ap::c_extension::guardedCall([&]() -> ithaca::Status {
+        if (out == nullptr) return ithaca::makeError(ithaca::ErrorCode::InvalidArgument, "out is NULL");
+        *out = nullptr;
+        ithaca::ap::device::Device::Options options;
+        options.directory = profile != nullptr ? profile : "";
+        std::function<void()> arm;   // ozbroji destroy(user_data) az po uspesnem otevreni
+        if (keys != nullptr) {
+            std::string store_name;
+            auto adapter = ithaca::ap::c_extension::makeCallbackDeviceKeys(keys, store_name, arm);
+            if (!adapter.ok()) return adapter.error();   // InvalidArgument / Device; destroy se nevola
+            options.device_keys = adapter.take();
+            options.external_key_store_name = store_name;
+        }
+        auto device = ithaca::ap::device::Device::open(std::move(options));
+        if (!device.ok()) return device.error();          // destroy se nevola, user_data uklidi volajici
+        auto handle = std::make_unique<app_handle>();
+        handle->device = device.take();
+        if (arm) arm();                                   // od ted vola destroy knihovna (pri zaniku klicu, jednou)
+        // vyjimka pred arm() (napr. make_unique) = destroy se nezavola, user_data uklidi volajici
+        *out = handle.release();                          // uvolni app_free - vlastni funkce aplikace
+        return ithaca::okStatus();
+    });
+}
 ```
 
 | Parametr | Význam |
@@ -68,8 +80,39 @@ return ithaca::ap::c_extension::guardedCall([&]() -> ithaca::Status {
 | `out_key_store_name` | jméno z `key_store_name`, jinak `"external"` |
 | `out_arm` | funkce, která adaptér „ozbrojí“: `destroy(user_data)` se zavolá při zániku adaptéru jen po `out_arm()`, právě jednou |
 
+Pomocné typy příkladu: `template <class Body> int32_t guardedCall(Body&& body) noexcept` – `body()`
+vrací `ithaca::Status` (= `ithaca::Error`), výsledek převede na `AP_*` a text uloží pro
+`ap_last_error`. `Result<T>`: `ok()`, `error()`, `value()`, `take()` (přesune hodnotu ven);
+`ithaca::okStatus()`, `ithaca::makeError(code, text)` – vše v [core](core.md).
+`Device::open(Options)` vrací `Result<std::unique_ptr<Device>>`. Python balíček a knihovna jdou
+vždy spolu (stejný build); `wake()` je v obou od `AP_API_VERSION` 10100. `Device::Options::device_keys`
+je `std::shared_ptr<crypto::DeviceKeys>` (přesně to, co adaptér vrací). `destroy(user_data)` se
+zavolá synchronně ve vlákně, které uvolní poslední odkaz na klíče – nejpozději v
+`ap_device_free` / `ap_device_session_free` posledního z nich.
+
+Tabulka zpětných volání (z `ap_c.h`; každé vrací `AP_OK` = 0 při úspěchu):
+
+```c
+typedef struct ap_device_keys_callbacks {
+    int32_t (*signing_public_key)(void* user_data, uint8_t* out_key, size_t out_capacity);   /* 65 B SEC1 */
+    int32_t (*agreement_public_key)(void* user_data, uint8_t* out_key, size_t out_capacity); /* 65 B SEC1 */
+    int32_t (*sign)(void* user_data, const uint8_t* message, size_t message_size,
+                    uint8_t* out_sig, size_t out_capacity);                    /* ECDSA P-256, r||s 64 B */
+    int32_t (*agree)(void* user_data, const uint8_t* peer_public_key, size_t peer_key_size,
+                     uint8_t* out_secret, size_t out_capacity);                /* ECDH, X 32 B */
+    const char* (*key_store_name)(void* user_data);   /* volitelne; NULL = "external" */
+    void* user_data;
+    void (*destroy)(void* user_data);                 /* volitelne */
+    int32_t (*delete_keys)(void* user_data);          /* volitelne; NULL = AP_UNSUPPORTED */
+} ap_device_keys_callbacks;
+```
+
+Signatura: `Result<std::shared_ptr<crypto::DeviceKeys>> makeCallbackDeviceKeys(const ap_device_keys_callbacks* callbacks, std::string& out_key_store_name, std::function<void()>& out_arm);`
 Chyby: `InvalidArgument` (NULL, chybí povinné volání, neplatný veřejný klíč P-256), `Device`
-(zpětné volání vrátilo chybu). Vlákna: libovolné. Python tuto funkci nepotřebuje – má stejný
+(zpětné volání vrátilo chybu). Vlákna: funkce i adaptér smí volat libovolné vlákno; zpětná volání
+`sign` / `agree` pak volá to vlákno, které klíče zrovna používá (vlákno služby nebo spojení), takže
+`user_data` musí snést volání z více vláken. `user_data` musí žít, dokud knihovna nezavolá
+`destroy` (po `out_arm`), jinak do konce používání klíčů. Python tuto funkci nepotřebuje – má stejný
 adaptér přes `ap_device_keys_from_callbacks` / `ap.HardwareKeys` ([ap_python](ap_python.md)).
 
 **Typ `ap_buffer` a kódy `AP_*` bez `ap_c.h`:** knihovna s vlastním C ABI (např. enkláva) vloží jen
@@ -99,10 +142,14 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10000`);
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10100`);
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
-  verze 1.2.0 jen přidává funkce nad sítí. Od 1.1.0 (`10100`) číslo opět sleduje přidávání.
+  verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
+v tabulce níže pocházejí z předchozí řady rozhraní (před přejmenováním na `ap_*` a návratem na
+1.0.0) a dnešní hodnotu nevyjadřují. Funkce přidané od přejmenování jsou označené číslem
+`AP_API_VERSION`, od kterého existují (např. „od 10100“); volající to kontroluje
+`ap_api_version() >= 10100`.
 
 ## Funkce (171)
 
@@ -122,10 +169,10 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
 | odvolání a přejmenování (1.3.0) | `ap_client_revoke_device`, `ap_client_rename_device`, `ap_connection_revoke_device`, `ap_connection_rename_device` |
 | nad sítí – compat | `ap_relay_compat` |
 | nad sítí – řídicí spojení | `ap_connection_open`, `ap_connection_free`, `ap_connection_close`, `ap_connection_wait_events`, `ap_connection_take_log`, `ap_connection_state`, `ap_connection_reconnect_now`, `ap_connection_start_registration`, `ap_connection_confirm_registration`, `ap_connection_cancel_registration`, `ap_connection_start_device_add`, `ap_connection_confirm_device_add`, `ap_connection_confirm_pairing_code`, `ap_connection_discard_device_add`, `ap_connection_approve_device_add`, `ap_connection_reject_device_add`, `ap_connection_connect`, `ap_connection_send_hello`, `ap_connection_accept_peer_device_list`, `ap_connection_open_session` |
-| nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait` (po probuzení je poslední událost `{"event":"woken"}`), `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close`, `ap_session_connection_wake` (1.1.0) |
+| nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait` (po probuzení je poslední událost `{"event":"woken"}`), `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close`, `ap_session_connection_wake` (od 10100) |
 
 | **fasáda – zařízení (1.3.0+)** | `ap_device_open`, `ap_device_open_with_keys` (s HW `ap_device_keys_callbacks`), `ap_device_set_primary_pin`, `ap_device_set_secondary_relay`, `ap_device_set_invisible`, `ap_device_set_contact_peers`, `ap_device_delete_hardware_keys`, `ap_device_free`, `ap_device_status`, `ap_device_set_setting`, `ap_device_connect`, `ap_device_wait_connected`, `ap_device_disconnect`, `ap_device_reconnect_now`, `ap_device_wait_events`, `ap_device_register_account`, `ap_device_complete_registration`, `ap_device_cancel_registration`, `ap_device_request_device_add`, `ap_device_confirm_device_add`, `ap_device_confirm_pairing_code`, `ap_device_discard_device_add`, `ap_device_pending_requests`, `ap_device_approve_device_add`, `ap_device_reject_device_add`, `ap_device_devices`, `ap_device_rename`, `ap_device_revoke`, `ap_device_reset_account`, `ap_device_forget_service_key`, `ap_device_invite_create`, `ap_device_invite_cancel`, `ap_device_invite_fetch`, `ap_device_invite_accept`, `ap_device_invite_done`, `ap_device_invite_reject`, `ap_device_invite_status`, `ap_device_contact_remove`, `ap_device_group_edges_sync`, `ap_device_connect_to`, `ap_device_accept_incoming`, `ap_device_reject_incoming`, `ap_device_pending_incoming`, `ap_device_sessions` |
-| **fasáda – relace (1.3.0)** | `ap_device_session_free`, `ap_device_session_wait_open`, `ap_device_session_send`, `ap_device_session_receive`, `ap_device_session_state`, `ap_device_session_close`, `ap_device_session_wake` (1.1.0) |
+| **fasáda – relace (1.3.0)** | `ap_device_session_free`, `ap_device_session_wait_open`, `ap_device_session_send`, `ap_device_session_receive`, `ap_device_session_state`, `ap_device_session_close`, `ap_device_session_wake` (od 10100) |
 
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 
@@ -144,15 +191,97 @@ probudí `receive` jiného vlákna (`"woken":true`; když nikdo nečeká, zapama
 receive; po zavření nic nedělá; chyba jen `AP_INVALID_ARGUMENT` pro NULL) – význam viz
 [`Session::wake`](ap_device.md#probuzení-relace-wake):
 
+Signatura: `int32_t ap_device_session_wake(ap_device_session* session);` → `AP_OK`, nebo
+`AP_INVALID_ARGUMENT` pro NULL. Smí ji volat libovolné vlákno, i souběžně s receive (receive
+jedné relace smí v jednu chvíli volat jen jedno vlákno, wake a send kterékoli).
+`ap_device_session_receive(session, timeout_ms, &info, &data)` vrací `AP_OK` i při konci relace
+(`"closed":true`) a při probuzení (`"woken":true`; data, která přišla zároveň, jsou v témže
+volání a `woken` je přitom `true`, jinak `size` 0); po vypršení meze `AP_OK`, prázdná data a
+všechny příznaky `false`; `ap_device_session_wake` vrací `AP_OK` i po zavření; `timeout_ms`
+v ms, 0 = nečeká, -1 = bez meze. `ap_buffer_free` na `{NULL, 0}` je dovolené. Relaci dá
+`ap_device_connect_to` / `ap_device_accept_incoming`, uvolní `ap_device_session_free` (až po
+skončení vláken, která na ni volají receive/wake). Pořadí výstupů: C `(…, &info, &data)`, Python
+`(data, info)` – Python vrací nejdřív data, protože to je běžný případ. Probuzení
+je jednorázové, ale zapamatované: projeví se právě v jednom receive (`"woken":true`), i když
+přišlo dřív, než receive začal čekat; víc volání před jedním receive = jedno probuzení.
+
 ```c
+#include <ithaca/ap/ap_c.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Signatury (ap_c.h):
+   int32_t ap_device_connect_to(ap_device* device, const uint8_t* device_id, size_t size,
+                                const char* application, int32_t timeout_ms, ap_device_session** out_session);
+   int32_t ap_device_accept_incoming(ap_device* device, const uint8_t* session_id, size_t size,
+                                     ap_device_session** out_session);
+   int32_t ap_device_session_wait_open(ap_device_session* session, int32_t timeout_ms);
+   int32_t ap_device_session_receive(ap_device_session* session, int32_t timeout_ms,
+                                     ap_buffer* out_info_json, ap_buffer* out_data);
+   int32_t ap_device_session_send(ap_device_session* session, const uint8_t* data, size_t size);
+   int32_t ap_device_session_close(ap_device_session* session);
+   int32_t ap_device_session_wake(ap_device_session* session);   -- vzdy AP_OK, NULL = AP_INVALID_ARGUMENT
+   Vlakna a mutex v C dodava aplikace (pthread, C11 threads, Win32); knihovna je nema.
+   void    ap_device_session_free(ap_device_session* session);
+   session: ap_device_connect_to(device, device_id, 32, "app", 10000, &session) nebo
+   ap_device_accept_incoming(device, session_id, 16, &session); pak
+   ap_device_session_wait_open(session, 30000) == AP_OK (send pred otevrenim = AP_INVALID_ARGUMENT) */
+
 /* vlakno relace */
-ap_buffer info = {0, 0}, data = {0, 0};
-ap_device_session_receive(session, -1, &info, &data);   /* vrati se po datech, konci nebo wake */
-/* info: {"closed":false,...,"woken":true} */
-ap_buffer_free(&info); ap_buffer_free(&data);
-/* jine vlakno */
+for (;;) {
+    ap_buffer info = {0, 0}, data = {0, 0};
+    if (ap_device_session_receive(session, -1, &info, &data) != AP_OK) break;   /* -1 = bez meze */
+    /* info je JSON v UTF-8 BEZ koncove nuly (delka info.size), kompaktni (bez mezer), napr.
+       {"closed":false,"clean":false,"reason":"...","failure":"","woken":true} */
+    char* text = (char*)malloc(info.size + 1);              /* cely text, nic neorezat */
+    if (text == NULL) { ap_buffer_free(&info); ap_buffer_free(&data); break; }
+    if (info.size > 0) memcpy(text, info.data, info.size);
+    text[info.size] = '\0';
+    int woken  = strstr(text, "\"woken\":true") != NULL;      /* v produkci JSON parser */
+    int closed = strstr(text, "\"closed\":true") != NULL;
+    free(text);
+    consume(data.data, data.size);            /* data smi byt prazdna (size 0) */
+    ap_buffer_free(&info);
+    ap_buffer_free(&data);
+    if (closed) break;
+    send_outgoing_queue(session);             /* po kazdem navratu, nejen kdyz woken */
+    if (woken) { /* volitelne: jen statistika; frontu posilame po kazdem navratu */ }
+}
+/* konec: ap_device_session_close(session); join vlakna relace i vlaken s wake; pak ap_device_session_free(session); */
+/* jine vlakno: zaradit do fronty, pak */
 ap_device_session_wake(session);
-``` Objekty fasády smí volat víc vláken;
+```
+
+Dva mechanismy, stejné pravidlo: fasáda relace hlásí probuzení klíčem `"woken":true` v info
+z `ap_device_session_receive`, nízkoúrovňové spojení událostí `{"event":"woken"}` z
+`ap_session_connection_wait`. Vlákno, které volá `wake`, musí skončit dřív, než se relace uvolní
+(`ap_device_session_free`; v Pythonu `free()` / konec `with` – pak `wake()` vyhodí `ValueError`).
+
+Python (`ap.Session` z `dev.connect_to(...)` / `dev.accept_incoming(...)`, [ap_python](ap_python.md)):
+
+```python
+import threading
+from ithaca import ap
+
+def loop(session: ap.Session):
+    while True:
+        data, info = session.receive(-1)      # vrati se po datech, konci nebo wake()
+        if info.woken:
+            pass                              # poslat frontu: session.send(...)
+        if info.closed:
+            break
+
+worker = threading.Thread(target=loop, args=(session,))
+worker.start()
+session.wake()                                # z jineho vlakna; vyjimka jen ValueError po session.free()
+# konec: session.close(); worker.join(); pak session.free()
+```
+
+Nízkoúrovňová `ap_session_connection_wake(ap_session_connection*)`
+funguje stejně (`int32_t ap_session_connection_wake(ap_session_connection* session)` → `AP_OK` /
+`AP_INVALID_ARGUMENT` pro NULL); probuzení přijde v `out_events_json` z
+`int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeout_ms, ap_buffer* out_events_json, ap_buffer* out_data)` jako poslední
+prvek `{"event":"woken"}` (Python `ap.core.SessionConnection.wake()`). Objekty fasády smí volat víc vláken;
 `*_free` ne během jiného volání nad stejným objektem.
 
 ## Tvary JSON

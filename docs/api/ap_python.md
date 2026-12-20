@@ -254,7 +254,7 @@ Vlákno relace čeká v `receive(-1)` a jiná vlákna mu přes frontu dávají d
 `session.wake()` čekající `receive` hned vrátí s `info.woken == True` (data, která přišla zároveň,
 vrátí také – nic se neztratí). Když zrovna nikdo nečeká, probuzení se zapamatuje pro příští
 `receive` (i `receive(0)`); více `wake()` = jedno probuzení. Po `close()` nic nedělá; chyby
-nevrací (jen `InvalidArgumentError` po `free()`). `wake()` smí volat libovolné vlákno, i souběžně
+nevrací (jen `ValueError("object is closed")` po `free()` – ten po `free()` vyhodí každá metoda). `wake()` smí volat libovolné vlákno, i souběžně
 s `receive`.
 
 ```python
@@ -262,18 +262,27 @@ import queue, threading
 
 outgoing = queue.Queue()
 
-def session_loop(session):
+def session_loop(session):                   # session = dev.connect_to(...) / dev.accept_incoming(...)
+    session.wait_open(30000)                 # chyba = ap.ApError
     while True:
-        data, info = session.receive(-1)     # data, konec, nebo wake()
+        data, info = session.receive(-1)     # data, konec, nebo wake(); data smi byt b""
         handle(data)
         if info.closed:
             break
-        while not outgoing.empty():          # po probuzeni poslat, co ostatni zaradili
-            session.send(outgoing.get_nowait())
+        while True:                          # po kazdem navratu poslat, co ostatni zaradili
+            try:
+                item = outgoing.get_nowait()
+            except queue.Empty:
+                break
+            session.send(item)               # ap.ApError (name "Io"), kdyz relace skoncila
 
 def type_key(session, payload: bytes):       # libovolne jine vlakno
     outgoing.put(payload)
     session.wake()
+
+worker = threading.Thread(target=session_loop, args=(session,))
+worker.start()
+# konec: session.close(); worker.join(); teprve pak session.free() (nebo konec bloku with)
 ```
 
 Totéž v C++: `device::Session::wake()` a `Received::woken` ([ap_device](ap_device.md#probuzení-relace-wake)).
