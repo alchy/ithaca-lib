@@ -36,17 +36,16 @@ Zásady:
   nepoužívejte (jen přímé spojení `connect_to`; jinak ukázat „nelze doručit offline“). Relay vidí
   id odesílatele a cíle, velikost a čas – obsah boxu ne.
 - `from_device_id` v přijaté položce je **tvrzení relay**. Samotné ECDH nad veřejným klíčem cíle
-  původ **neověřuje** (zapečetit může kdokoli, kdo zná veřejný klíč cíle). Povinně proto:
-  odesílatel uvnitř zapečetěného obsahu podepíše ECDSA P-256 (SHA-256) svým `signing_key` data
-  `"ap-mailbox/1" ‖ from_device_id ‖ target_device_id ‖ msg_id (16 B náhodně) ‖ created_at
-  (8 B big-endian, sekundy) ‖ zpráva`; cíl po otevření ověří podpis klíčem `signing_key` zařízení
-  `from_device_id` z podepsaného seznamu zařízení účtu nebo z ověřeného záznamu kontaktu.
-  **Proti přehrání** (relay může uložený box vložit znovu s novým `item_id`): cíl odmítne zprávu
-  starší než 7 dní + 5 min nebo z budoucnosti víc než 5 min a drží přijatá `msg_id` aspoň 8 dní
-  (trvale). Nesedí-li podpis, odesílatel není známý, zpráva je stará nebo `msg_id` už přišlo →
-  položku zahodit, zalogovat varování (bez obsahu) a potvrdit (`ack`). **Dočasná** chyba na straně
-  cíle (nedostupné úložiště klíčů, plný disk, kontakt odesílatele se právě zakládá) není důvod
-  k `ack` – položku nechat ve frontě a vyzvednout znovu později. Formát boxu sjednotí připravované `sealToDevice`.
+  původ **neověřuje** (zapečetit může kdokoli, kdo zná veřejný klíč cíle) a relay může uložený
+  box vložit znovu s novým `item_id`. Obsah boxu proto **musí** (a) prokázat odesílatele podpisem
+  jeho `signing_key` (ověřit proti podepsanému seznamu zařízení účtu / ověřenému kontaktu) a
+  (b) odolat přehrání (vlastní id zprávy a čas, které cíl kontroluje). V APChat to splňuje
+  podepsaná obálka chatu (chyby `bad_signature`, `sender_mismatch`, `unknown_device` …), kterou
+  box nese; formát zapečetění dá `sealToDevice` / `openFromDevice` (`ithaca::crypto`, kanon S19
+  bod 10). Knihovna ap tyto vrstvy nenahrazuje. Nesedí-li podpis, odesílatel není známý nebo jde
+  o přehrání → položku zahodit, zalogovat varování (bez obsahu) a potvrdit (`ack`). **Dočasná**
+  chyba na straně cíle (nedostupné úložiště klíčů, plný disk, kontakt odesílatele se právě
+  zakládá) není důvod k `ack` – položku nechat ve frontě a vyzvednout znovu později.
 - **Doručení aspoň jednou:** položka zůstává ve frontě, dokud ji cíl nepotvrdí (`ackMailbox`)
   nebo nevyprší. Po pádu před `ack` přijde znovu – zpracování musí snést opakování (podle
   `item_id`).
@@ -432,7 +431,7 @@ def handle(conn, command, store, connections):     # store = vaše úložiště 
 
 def wake(store, device_id, reason):
     entry = store.push_token(device_id)             # (platform, token) nebo None
-    if entry is None or not store.wake_allowed(device_id, 60):   # nejvýš 1 push za 60 s (kap. 7); atomicky zkontroluje a zapíše čas
+    if entry is None or not store.wake_allowed(device_id, reason):   # politika relay (kap. 7), atomicky
         return
     platform, token = entry
     try:
@@ -489,8 +488,9 @@ vlákno; výsledky se čtou z `waitEvents`. Nic neblokuje.
 - Po připojení cíle (`session_ready`) s neprázdnou frontou poslat `mailbox_available`.
 - Úložiště push tokenů (šifrované v klidu); při odvolání zařízení (`revoke`) smazat jeho frontu
   i token.
-- Buzení push omezit na zařízení (např. nejvýš jedno `push_wake` za 60 s; další `mailbox_put`
-  do té doby jen zařadit), aby opakované `mailbox_put` nebylo zneužitelné k zahlcení push.
+- Buzení push omezit (politika relay, ne knihovny; např. nejvýš jedno `push_wake` s `reason =
+  mailbox` za 60 s na zařízení, jiné důvody zvlášť), aby opakované `mailbox_put` nebylo
+  zneužitelné k zahlcení push.
 - Ověřit, že odesílatel smí cíli psát (`own_device`, jinak hrana kontaktu/skupiny); jinak `not_allowed`.
 - Meze skupin `group_limit` (128 skupin účtu) a `group_member_limit` (32 členů) u `group_edges_sync`.
 - `protocol_versions` nabízet `[1, 2]`.

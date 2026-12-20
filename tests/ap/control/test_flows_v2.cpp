@@ -308,3 +308,20 @@ TEST_CASE("ap_control v2: po vypadku spojeni nove zarizeni zadost se zavazkem za
     CHECK(again.client->confirmPairingCode(s.relay.now_ms).code == ErrorCode::InvalidArgument);
     (void)pc;
 }
+
+TEST_CASE("ap_control v2: schvalena zadost se zavazkem se po vypadku B nedokonci (commitment_lost)") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");
+    s.relay.drop(mac);
+    // A schvalil, B vysledek nedostalo: relay hlasi v hello stav approved s klicem.
+    s.relay.setPairingState(mac.peer->device_id, PendingState::Approved, s.relay.bytes("signed_list_2"),
+                            s.relay.bytes("wrapped_for_mac"));
+    Connection& again = s.relay.open("mac_again", "mac");
+    const DeviceAddEnded* ended = again.last<DeviceAddEnded>();
+    REQUIRE(ended != nullptr);
+    CHECK(ended->discard_reason == "commitment_lost");
+    CHECK(again.count<DeviceAddCompleted>() == 0);   // bez potvrzeneho SAS se vysledek neprijme
+    (void)pc;
+}

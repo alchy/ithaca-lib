@@ -279,6 +279,15 @@ public:
         registration.state = state;
         if (state == PendingState::WaitingAccountInit) registration.user_id = text("user_id");
     }
+    // Stav zadosti o pridani zarizeni v ulozisti (napr. A uz schvalil, B vysledek nedostalo).
+    void setPairingState(const DeviceId& device_id, PendingState state, const std::vector<uint8_t>& signed_list = {},
+                         const std::vector<uint8_t>& wrapped_user_key = {}) {
+        StoredPairing* pairing = pairingOfDevice(device_id);
+        REQUIRE(pairing != nullptr);
+        pairing->state = state;
+        if (!signed_list.empty()) pairing->signed_list = signed_list;
+        if (!wrapped_user_key.empty()) pairing->wrapped_user_key = wrapped_user_key;
+    }
     void expireRegistration(Connection& connection) {
         const Id16 id = registrations_.at(connection.peer->device_id).id;
         registrations_.erase(connection.peer->device_id);
