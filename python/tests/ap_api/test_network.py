@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -344,6 +345,21 @@ class SessionTests(unittest.TestCase):
                         received += chunk
                     return received
                 self.assertEqual(asyncio.run(asyncio.wait_for(ping_pong(), 20)), b"ping")
+
+                # wake: zapamatuje se pred wait a prerusi wait(-1) jineho vlakna.
+                target.wake()
+                events, chunk = target.wait(-1)
+                self.assertEqual([event.event for event in events][-1:], ["woken"])
+                self.assertEqual(chunk, b"")
+                self.assertNotIn("woken", [event.event for event in target.wait(0)[0]])
+                woke = {}
+                waiter = threading.Thread(target=lambda: woke.update(events=target.wait(-1)[0]))
+                waiter.start()
+                time.sleep(0.1)
+                target.wake()
+                waiter.join(20)
+                self.assertFalse(waiter.is_alive())
+                self.assertIn("woken", [event.event for event in woke["events"]])
 
                 caller.close()
                 collect(target, target_log, lambda: has_event(target_log, "connection_stopped"))

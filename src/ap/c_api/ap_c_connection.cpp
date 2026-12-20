@@ -423,6 +423,7 @@ int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeo
         const connection::SessionConnection::Batch batch = session->session->wait(timeout_ms);
         Json events = Json::array();
         for (const connection::SessionConnectionEvent& event : batch.events) events.push_back(sessionConnectionEventJson(event));
+        if (batch.woken) events.push_back(Json{{"event", "woken"}});   // jen po ap_session_connection_wake
         const Status given = c_api::giveJson(out_events_json, events);
         if (!given.ok()) return given;
         const Status data = c_api::giveBytes(out_data, batch.data);
@@ -462,6 +463,14 @@ int32_t ap_session_connection_take_log(ap_session_connection* session, ap_buffer
     return guardedCall([&]() -> Status {
         if (session == nullptr) return invalid("session is NULL");
         return c_api::giveJson(out_json, takeThreadLog(session->log));
+    });
+}
+
+int32_t ap_session_connection_wake(ap_session_connection* session) {
+    return guardedCall([&]() -> Status {
+        if (session == nullptr) return invalid("session is NULL");
+        session->session->wake();
+        return okStatus();
     });
 }
 

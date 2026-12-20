@@ -6,30 +6,30 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_render["render"]
-        n_include_ithaca_render_opengl_h["<b>opengl.h</b><br/>createOpenGlRenderer()<br/>nativeTextureHandle()"]:::c81
-        n_src_render_gl_headers_h["<b>gl_headers.h</b>"]:::c81
-        n_src_render_gl_renderer_cpp["<b>gl_renderer.cpp</b><br/>GlFormat<br/>glFormatOf()<br/>Texture<br/>Target<br/>imageBytes()<br/>GlRenderer<br/>createTexture()<br/>updateTexture()<br/>… +29"]:::c81
-        n_src_render_gl_scene_cpp["<b>gl_scene.cpp</b><br/>main()<br/>compileShader()<br/>linkProgram()<br/>uploadMatrices()<br/>GlScene::release()<br/>GlScene::createMesh()<br/>okStatus()<br/>GlScene::updatePositions()<br/>… +6"]:::c81
-        n_src_render_gl_scene_h["<b>gl_scene.h</b><br/>GlScene<br/>createMesh()<br/>updatePositions()<br/>destroyMesh()<br/>drawMesh()<br/>drawPoints()<br/>drawLines()<br/>release()<br/>… +4"]:::c81
-        n_src_render_mesh_expand_cpp["<b>mesh_expand.cpp</b><br/>buildCorners()"]:::c81
-        n_src_render_mesh_expand_h["<b>mesh_expand.h</b><br/>buildCorners()"]:::c81
-        n_src_render_native_handle_h["<b>native_handle.h</b><br/>INativeTextures<br/>nativeHandle()"]:::c81
+        n_include_ithaca_render_opengl_h["<b>opengl.h</b><br/>createOpenGlRenderer()<br/>nativeTextureHandle()"]:::c82
+        n_src_render_gl_headers_h["<b>gl_headers.h</b>"]:::c82
+        n_src_render_gl_renderer_cpp["<b>gl_renderer.cpp</b><br/>GlFormat<br/>glFormatOf()<br/>Texture<br/>Target<br/>imageBytes()<br/>GlRenderer<br/>createTexture()<br/>updateTexture()<br/>… +29"]:::c82
+        n_src_render_gl_scene_cpp["<b>gl_scene.cpp</b><br/>main()<br/>compileShader()<br/>linkProgram()<br/>uploadMatrices()<br/>GlScene::release()<br/>GlScene::createMesh()<br/>okStatus()<br/>GlScene::updatePositions()<br/>… +6"]:::c82
+        n_src_render_gl_scene_h["<b>gl_scene.h</b><br/>GlScene<br/>createMesh()<br/>updatePositions()<br/>destroyMesh()<br/>drawMesh()<br/>drawPoints()<br/>drawLines()<br/>release()<br/>… +4"]:::c82
+        n_src_render_mesh_expand_cpp["<b>mesh_expand.cpp</b><br/>buildCorners()"]:::c82
+        n_src_render_mesh_expand_h["<b>mesh_expand.h</b><br/>buildCorners()"]:::c82
+        n_src_render_native_handle_h["<b>native_handle.h</b><br/>INativeTextures<br/>nativeHandle()"]:::c82
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_gui["gui"]
-        n_src_gui_app_host_cpp["app_host.cpp"]:::c54
-        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c54
+        n_src_gui_app_host_cpp["app_host.cpp"]:::c55
+        n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c55
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c67
+        n_include_ithaca_log_log_h["log.h"]:::c68
     end
     subgraph n_sg_render_tests["render-tests"]
-        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c82
+        n_tests_render_test_gl_renderer_cpp["test_gl_renderer.cpp"]:::c83
     end
     subgraph n_sg_render_api["render_api"]
-        n_include_ithaca_render_renderer_h["renderer.h"]:::c83
+        n_include_ithaca_render_renderer_h["renderer.h"]:::c84
     end
     n_include_ithaca_render_opengl_h --> n_include_ithaca_core_result_h
     n_include_ithaca_render_opengl_h --> n_include_ithaca_render_renderer_h
@@ -152,6 +152,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

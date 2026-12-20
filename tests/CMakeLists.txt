@@ -5,6 +5,8 @@
 ithaca_add_tests(core "${CMAKE_CURRENT_SOURCE_DIR}/core" ithaca::core)
 # Test overi i to, ze CMake precetl verzi z hlavicky spravne.
 target_compile_definitions(test_core_version PRIVATE ITHACA_TEST_CMAKE_PROJECT_VERSION="${PROJECT_VERSION}")
+# core/c_buffer.h musi jit prelozit cistym C.
+target_sources(test_core_c_buffer PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/core/c_buffer_check.c")
 # Prekladany priklad ze stranky docs/api/core.md.
 ithaca_add_test(test_core_example "${CMAKE_CURRENT_SOURCE_DIR}/core/example_core.cpp" ithaca::core)
 

@@ -31,27 +31,27 @@ flowchart LR
         n_include_ithaca_ap_secure_types_h["types.h"]:::c21
     end
     subgraph n_sg_ap_transport["ap_transport"]
-        n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c23
+        n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c24
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
-        n_include_ithaca_core_version_h["version.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
+        n_include_ithaca_core_version_h["version.h"]:::c50
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c51
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c51
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c52
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c52
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c52
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c65
-        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c65
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c65
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c65
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c66
+        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c66
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c66
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c66
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c91
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c91
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c91
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c92
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c92
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c92
     end
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_profile_profile_h
     n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_ap_control_control_client_h
@@ -178,6 +178,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

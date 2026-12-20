@@ -56,9 +56,14 @@ inline const char* errorCodeName(ErrorCode code) noexcept {
 }
 
 // Chyba: kod + anglicky text pro log. Vychozi hodnota znamena "bez chyby".
+// `subcode` je volne cislo upresneni pro vrstvu nad knihovnou (napr. zabalena domena, kod a doba
+// cekani aplikacni chyby); knihovna sama ho nenastavuje ani necte a 0 znamena "bez upresneni".
+// Pri prebaleni chyby (makeError s novym textem) se subcode neprenasi - kdo ho potrebuje
+// zachovat, zkopiruje ho (withSubcode). Do errorText() se nepise.
 struct Error {
     ErrorCode   code = ErrorCode::Ok;
     std::string message;
+    uint32_t    subcode = 0;
 
     // true = zadna chyba. Vlakno: libovolne (ne RT kvuli std::string v typu).
     bool ok() const noexcept { return code == ErrorCode::Ok; }
@@ -75,6 +80,19 @@ inline Error makeError(ErrorCode code, std::string message) {
     Error error;
     error.code = code;
     error.message = std::move(message);
+    return error;
+}
+
+// Chyba s kodem, upresnenim `subcode` a textem. Vlakno: libovolne mimo RT (alokuje text). Chybu nehlasi.
+inline Error makeError(ErrorCode code, uint32_t subcode, std::string message) {
+    Error error = makeError(code, std::move(message));
+    error.subcode = subcode;
+    return error;
+}
+
+// Kopie chyby s jinym upresnenim (kod a text beze zmeny). Vlakno: libovolne mimo RT. Chybu nehlasi.
+inline Error withSubcode(Error error, uint32_t subcode) {
+    error.subcode = subcode;
     return error;
 }
 

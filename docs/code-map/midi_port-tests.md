@@ -6,17 +6,17 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_midi_port_tests["midi_port-tests"]
-        n_tests_midi_test_channel_cpp["<b>test_channel.cpp</b>"]:::c72
-        n_tests_midi_test_fake_cpp["<b>test_fake.cpp</b><br/>QueueSink<br/>onMidi()"]:::c72
-        n_tests_midi_test_queue_cpp["<b>test_queue.cpp</b>"]:::c72
+        n_tests_midi_test_channel_cpp["<b>test_channel.cpp</b>"]:::c73
+        n_tests_midi_test_fake_cpp["<b>test_fake.cpp</b><br/>QueueSink<br/>onMidi()"]:::c73
+        n_tests_midi_test_queue_cpp["<b>test_queue.cpp</b>"]:::c73
     end
     subgraph n_sg_midi_port["midi_port"]
-        n_include_ithaca_midi_fake_midi_h["fake_midi.h"]:::c71
-        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c71
-        n_include_ithaca_midi_midi_event_h["midi_event.h"]:::c71
-        n_include_ithaca_midi_midi_parse_h["midi_parse.h"]:::c71
-        n_include_ithaca_midi_midi_queue_h["midi_queue.h"]:::c71
-        n_include_ithaca_midi_port_names_h["port_names.h"]:::c71
+        n_include_ithaca_midi_fake_midi_h["fake_midi.h"]:::c72
+        n_include_ithaca_midi_midi_backend_h["midi_backend.h"]:::c72
+        n_include_ithaca_midi_midi_event_h["midi_event.h"]:::c72
+        n_include_ithaca_midi_midi_parse_h["midi_parse.h"]:::c72
+        n_include_ithaca_midi_midi_queue_h["midi_queue.h"]:::c72
+        n_include_ithaca_midi_port_names_h["port_names.h"]:::c72
     end
     n_tests_midi_test_channel_cpp --> n_include_ithaca_midi_midi_event_h
     n_tests_midi_test_channel_cpp --> n_include_ithaca_midi_midi_parse_h
@@ -130,6 +130,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

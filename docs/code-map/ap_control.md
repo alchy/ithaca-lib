@@ -45,6 +45,7 @@ flowchart LR
     end
     subgraph n_sg_ap_device["ap_device"]
         n_include_ithaca_ap_device_device_h["device.h"]:::c11
+        n_include_ithaca_ap_device_session_h["session.h"]:::c11
     end
     subgraph n_sg_ap_events["ap_events"]
         n_include_ithaca_ap_events_event_h["event.h"]:::c13
@@ -66,18 +67,21 @@ flowchart LR
         n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
         n_include_ithaca_ap_secure_types_h["types.h"]:::c21
     end
+    subgraph n_sg_ap_testkit["ap_testkit"]
+        n_src_ap_testkit_session_pair_cpp["session_pair.cpp"]:::c23
+    end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c51
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c51
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c51
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c51
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c52
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c52
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c52
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c52
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c52
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c67
+        n_include_ithaca_log_log_h["log.h"]:::c68
     end
     n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_ap_control_control_client_h
     n_include_ithaca_ap_connection_link_events_h --> n_include_ithaca_ap_control_common_h
@@ -117,6 +121,7 @@ flowchart LR
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_control_messages_h --> n_include_ithaca_crypto_p256_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_control_control_client_h
+    n_include_ithaca_ap_device_session_h --> n_include_ithaca_ap_control_messages_h
     n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_ap_control_control_client_h
     n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_ap_control_messages_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_ap_control_control_client_h
@@ -146,6 +151,7 @@ flowchart LR
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_control_messages_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_auth_frame_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
+    n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_control_device_session_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_control_control_server_h
     n_tests_ap_control_control_test_relay_h --> n_include_ithaca_ap_control_control_client_h
     n_tests_ap_control_control_test_relay_h --> n_include_ithaca_ap_control_control_server_h
@@ -257,6 +263,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

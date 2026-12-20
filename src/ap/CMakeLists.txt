@@ -152,6 +152,18 @@ if(ITHACA_LIB_WITH_AP)
                 ithaca::ap_transport ithaca::ap_connection ithaca::ap_profile ithaca::net
         PRIVATE ithaca::ap_codec ithaca::crypto)
 
+    # --- ap_testkit: pomucky testu nad ap_device (testkit/session_pair.h) ------------------------
+    # Dvojice relaci v pameti (sessionPair) pro testy protokolu aplikace nad device::Session;
+    # bez relay a bez site. Jen pro testy.
+    add_library(ithaca_ap_testkit STATIC
+        testkit/session_pair.cpp)
+    add_library(ithaca::ap_testkit ALIAS ithaca_ap_testkit)
+    ithaca_target_defaults(ithaca_ap_testkit)
+    target_compile_features(ithaca_ap_testkit PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_testkit
+        PUBLIC  ithaca::core ithaca::ap_device ithaca::ap_connection ithaca::ap_control
+        PRIVATE ithaca::crypto ithaca::ap_secure ithaca::ap_identity ithaca::ap_transport)
+
     # --- ap_local_web (L6): mistni webove rozhrani bez protokolu a bez SSH --------------------------
     # Server HTTP jen na 127.0.0.1, ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, CSP, heslo),
     # proud udalosti; sluzbu (UiBackend) a stranku dava aplikace.
@@ -225,4 +237,6 @@ if(ITHACA_LIB_WITH_AP)
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
     install(FILES "${ITHACA_LIB_SOURCE_DIR}/include/ithaca/ap/ap_c.h" EXCLUDE_FROM_ALL COMPONENT ap
         DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/ithaca/ap")
+    install(FILES "${ITHACA_LIB_SOURCE_DIR}/include/ithaca/core/c_buffer.h" EXCLUDE_FROM_ALL COMPONENT ap
+        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/ithaca/core")
 endif()

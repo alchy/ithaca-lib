@@ -650,7 +650,8 @@ int32_t ap_device_session_receive(ap_device_session* session, int32_t timeout_ms
         const Status info = c_api::giveJson(out_info_json, Json{{"closed", received.closed},
                                                                 {"clean", received.clean},
                                                                 {"reason", c_api::closeReasonText(received.reason)},
-                                                                {"failure", received.failure}});
+                                                                {"failure", received.failure},
+                                                                {"woken", received.woken}});
         if (!info.ok()) return info;
         const Status data = c_api::giveBytes(out_data, received.data);
         if (!data.ok()) ap_buffer_free(out_info_json);
@@ -666,6 +667,13 @@ int32_t ap_device_session_state(const ap_device_session* session, ap_buffer* out
 int32_t ap_device_session_close(ap_device_session* session) {
     return onSession(session, [](device::Session& target) {
         target.close();
+        return okStatus();
+    });
+}
+
+int32_t ap_device_session_wake(ap_device_session* session) {
+    return onSession(session, [](device::Session& target) {
+        target.wake();
         return okStatus();
     });
 }
@@ -778,5 +786,11 @@ Status giveBytes(ap_buffer* out, const uint8_t* data, size_t size) {
 Status  giveText(ap_buffer* out, std::string_view text) { return c_api::giveText(out, text); }
 Status  giveJson(ap_buffer* out, const Json& value) { return c_api::giveJson(out, value); }
 void    resetBuffer(ap_buffer* out) noexcept { c_api::resetBuffer(out); }
+
+Result<std::shared_ptr<crypto::DeviceKeys>> makeCallbackDeviceKeys(const ap_device_keys_callbacks* callbacks,
+                                                                   std::string& out_key_store_name,
+                                                                   std::function<void()>& out_arm) {
+    return c_api::makeCallbackDeviceKeys(callbacks, out_key_store_name, out_arm);
+}
 
 }  // namespace ithaca::ap::c_extension

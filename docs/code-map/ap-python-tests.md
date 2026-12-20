@@ -21,7 +21,7 @@ flowchart LR
         n_python_ithaca_ap_server_py["server.py"]:::c0
     end
     subgraph n_sg_ap_transport_tests["ap_transport-tests"]
-        n_tests_ap_transport_tls_test_server_py["tls_test_server.py"]:::c24
+        n_tests_ap_transport_tls_test_server_py["tls_test_server.py"]:::c25
     end
     n_python_tests_ap_api_device_relay_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_device_relay_py --> n_python_ithaca_ap_server_py
@@ -151,6 +151,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

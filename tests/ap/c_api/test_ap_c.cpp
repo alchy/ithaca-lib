@@ -1,9 +1,10 @@
 // @component ap_c-tests
 // @purpose   Test plocheho C API proti sdilene knihovne: verze, chyby misto vyjimek, NULL argumenty, uvolnovani pameti, kratky tok handshake a hello, funkce nad siti proti zavrenemu portu.
-// @depends   ap_c
+// @depends   core, ap_c
 #include <doctest.h>
 
 #include <ithaca/ap/ap_c.h>
+#include <ithaca/core/c_buffer.h>   // poradi ap_c.h, pak c_buffer.h (opacne: header_order_check.c)
 
 #include <cstring>
 #include <filesystem>
@@ -11,6 +12,7 @@
 #include <vector>
 
 extern "C" unsigned int ap_c_header_check(void);
+extern "C" int          ap_c_header_order_check(void);
 
 namespace {
 
@@ -557,4 +559,17 @@ TEST_CASE("c_api: ap_device_keys_callbacks, ap_device_open_with_keys and ap_devi
     CHECK(ap_p256_der_to_raw64(bad_der, sizeof(bad_der), &buf) == AP_FORMAT);
 
     std::filesystem::remove_all(tmp, ec);
+}
+
+TEST_CASE("ap_c: c_buffer.h a ap_c.h v jednom prekladu v obou poradich; ap_device_session_wake s NULL") {
+    CHECK(ap_c_header_order_check() == 1);
+    // Jeden typ: buffer deklarovany pres c_buffer.h plni i uvolnuje libap.
+    ap_buffer name{};
+    REQUIRE(ap_last_error(&name) == AP_OK);
+    ap_buffer_free(&name);
+    CHECK(name.data == nullptr);
+    CHECK(ithaca::cResultCode(ithaca::ErrorCode::Timeout) == AP_TIMEOUT);
+    CHECK(ap_api_version() == AP_API_VERSION);
+    CHECK(ap_api_version() >= 10100u);
+    CHECK(ap_device_session_wake(nullptr) == AP_INVALID_ARGUMENT);
 }

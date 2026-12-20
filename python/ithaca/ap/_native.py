@@ -95,7 +95,9 @@ def declarations(header_text: str) -> str:
     start, end = header_text.find(CDEF_BEGIN), header_text.find(CDEF_END)
     if start < 0 or end < 0:
         raise LibraryNotFoundError("ap: v hlavicce ap_c.h chybi znacky AP-CDEF")
-    return re.sub(r"\bAP_API\b", "", header_text[start + len(CDEF_BEGIN):end])
+    region = re.sub(r"\bAP_API\b", "", header_text[start + len(CDEF_BEGIN):end])
+    # Straz typu ap_buffer (#ifndef / #endif, viz ap_c.h) cffi neumi; definice zustava.
+    return re.sub(r"(?m)^[ \t]*#[ \t]*(?:ifndef|endif)\b.*$", "", region)
 
 
 def function_names(header_text: str) -> list:

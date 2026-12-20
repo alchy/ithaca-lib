@@ -6,28 +6,28 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_cb11_ports["cb11_ports"]
-        n_include_ithaca_cb11_ports_blas_port_h["<b>blas_port.h</b><br/>BlasPort<br/>name()"]:::c44
-        n_include_ithaca_cb11_ports_executor_port_h["<b>executor_port.h</b><br/>ExecutorPort<br/>name()<br/>workerCount()<br/>parallelFor()"]:::c44
-        n_include_ithaca_cb11_ports_index_storage_port_h["<b>index_storage_port.h</b><br/>IndexEntry<br/>IndexStoragePort<br/>backendName()<br/>get()<br/>put()<br/>remove()<br/>count()<br/>sync()"]:::c44
-        n_include_ithaca_cb11_ports_weight_store_port_h["<b>weight_store_port.h</b><br/>ModelKind<br/>TensorView<br/>WeightStorePort<br/>modelKind()<br/>configJson()<br/>hasTensor()<br/>tensor()<br/>tensorNames()"]:::c44
+        n_include_ithaca_cb11_ports_blas_port_h["<b>blas_port.h</b><br/>BlasPort<br/>name()"]:::c45
+        n_include_ithaca_cb11_ports_executor_port_h["<b>executor_port.h</b><br/>ExecutorPort<br/>name()<br/>workerCount()<br/>parallelFor()"]:::c45
+        n_include_ithaca_cb11_ports_index_storage_port_h["<b>index_storage_port.h</b><br/>IndexEntry<br/>IndexStoragePort<br/>backendName()<br/>get()<br/>put()<br/>remove()<br/>count()<br/>sync()"]:::c45
+        n_include_ithaca_cb11_ports_weight_store_port_h["<b>weight_store_port.h</b><br/>ModelKind<br/>TensorView<br/>WeightStorePort<br/>modelKind()<br/>configJson()<br/>hasTensor()<br/>tensor()<br/>tensorNames()"]:::c45
     end
     subgraph n_sg_cb11_blas["cb11_blas"]
-        n_include_ithaca_cb11_blas_h["blas.h"]:::c34
+        n_include_ithaca_cb11_blas_h["blas.h"]:::c35
     end
     subgraph n_sg_cb11_net_kg2["cb11_net_kg2"]
-        n_include_ithaca_cb11_net_kg2_h["net_kg2.h"]:::c42
+        n_include_ithaca_cb11_net_kg2_h["net_kg2.h"]:::c43
     end
     subgraph n_sg_cb11_net_sv["cb11_net_sv"]
-        n_include_ithaca_cb11_net_sv_h["net_sv.h"]:::c43
+        n_include_ithaca_cb11_net_sv_h["net_sv.h"]:::c44
     end
     subgraph n_sg_cb11_runtime["cb11_runtime"]
-        n_include_ithaca_cb11_runtime_h["runtime.h"]:::c45
+        n_include_ithaca_cb11_runtime_h["runtime.h"]:::c46
     end
     subgraph n_sg_cb11_weights["cb11_weights"]
-        n_include_ithaca_cb11_weights_h["weights.h"]:::c46
+        n_include_ithaca_cb11_weights_h["weights.h"]:::c47
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     n_include_ithaca_cb11_blas_h --> n_include_ithaca_cb11_ports_blas_port_h
     n_include_ithaca_cb11_net_kg2_h --> n_include_ithaca_cb11_ports_blas_port_h
@@ -144,6 +144,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -6,10 +6,10 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui_python_tests["gui-python-tests"]
-        n_python_tests_test_gui_py["<b>test_gui.py</b><br/>GuiAbiSurfaceTests<br/>test_header_declares_each_function_once_and_all_exist_in_library()<br/>test_library_exports_only_ithaca_gui_symbols()<br/>test_auto_discovery_without_env_vars()<br/>QrAndThemesTests<br/>tearDown()<br/>test_encode_qr_short_and_800b_payload()<br/>test_production_themes_and_switching()<br/>… +3"]:::c56
+        n_python_tests_test_gui_py["<b>test_gui.py</b><br/>GuiAbiSurfaceTests<br/>test_header_declares_each_function_once_and_all_exist_in_library()<br/>test_library_exports_only_ithaca_gui_symbols()<br/>test_auto_discovery_without_env_vars()<br/>QrAndThemesTests<br/>tearDown()<br/>test_encode_qr_short_and_800b_payload()<br/>test_production_themes_and_switching()<br/>… +3"]:::c57
     end
     subgraph n_sg_gui_python["gui-python"]
-        n_python_ithaca_gui___init___py["__init__.py"]:::c55
+        n_python_ithaca_gui___init___py["__init__.py"]:::c56
     end
     n_python_tests_test_gui_py --> n_python_ithaca_gui___init___py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -114,6 +114,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

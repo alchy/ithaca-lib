@@ -6,11 +6,11 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_tools_tests["tools/tests"]
-        n_tools_ap_test_vectors_py["<b>test_vectors.py</b><br/>ApVectorsTest<br/>test_generator_matches_stored_vectors()"]:::c90
-        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_emit_architecture()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>… +7"]:::c90
+        n_tools_ap_test_vectors_py["<b>test_vectors.py</b><br/>ApVectorsTest<br/>test_generator_matches_stored_vectors()"]:::c91
+        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_emit_architecture()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>… +7"]:::c91
     end
     subgraph n_sg_tools["tools"]
-        n_tools_codemap_py["codemap.py"]:::c89
+        n_tools_codemap_py["codemap.py"]:::c90
     end
     n_tools_tests_test_codemap_py --> n_tools_codemap_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -115,6 +115,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

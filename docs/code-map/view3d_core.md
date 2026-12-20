@@ -6,32 +6,32 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view3d_core["view3d_core"]
-        n_include_ithaca_view3d_camera_h["<b>camera.h</b><br/>OrbitCamera<br/>eye()<br/>orbit()<br/>pan()<br/>zoom()<br/>fitBox()<br/>fit()<br/>CameraMatrices<br/>… +4"]:::c97
-        n_include_ithaca_view3d_labels_h["<b>labels.h</b><br/>LabelRequest<br/>LabelPlacement<br/>LabelLayoutOptions<br/>overlaps()<br/>inside()<br/>coversDisc()<br/>order()"]:::c97
-        n_include_ithaca_view3d_math_h["<b>math.h</b><br/>Vec3<br/>normalize()<br/>Ray<br/>Mat4<br/>Vec4<br/>transform()<br/>transformPoint()<br/>transformDirection()<br/>… +7"]:::c97
-        n_include_ithaca_view3d_picking_h["<b>picking.h</b><br/>PointPick<br/>rayTriangle()<br/>MeshRef<br/>MeshHit<br/>raycastMesh()<br/>DragKind<br/>DragQuery<br/>DragRule<br/>… +4"]:::c97
-        n_include_ithaca_view3d_stereo_h["<b>stereo.h</b><br/>HalfAspect<br/>StereoParams<br/>EyeView<br/>eyeAspect()<br/>eyeCamera()<br/>stereoEyes()"]:::c97
+        n_include_ithaca_view3d_camera_h["<b>camera.h</b><br/>OrbitCamera<br/>eye()<br/>orbit()<br/>pan()<br/>zoom()<br/>fitBox()<br/>fit()<br/>CameraMatrices<br/>… +4"]:::c98
+        n_include_ithaca_view3d_labels_h["<b>labels.h</b><br/>LabelRequest<br/>LabelPlacement<br/>LabelLayoutOptions<br/>overlaps()<br/>inside()<br/>coversDisc()<br/>order()"]:::c98
+        n_include_ithaca_view3d_math_h["<b>math.h</b><br/>Vec3<br/>normalize()<br/>Ray<br/>Mat4<br/>Vec4<br/>transform()<br/>transformPoint()<br/>transformDirection()<br/>… +7"]:::c98
+        n_include_ithaca_view3d_picking_h["<b>picking.h</b><br/>PointPick<br/>rayTriangle()<br/>MeshRef<br/>MeshHit<br/>raycastMesh()<br/>DragKind<br/>DragQuery<br/>DragRule<br/>… +4"]:::c98
+        n_include_ithaca_view3d_stereo_h["<b>stereo.h</b><br/>HalfAspect<br/>StereoParams<br/>EyeView<br/>eyeAspect()<br/>eyeCamera()<br/>stereoEyes()"]:::c98
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_3d_main_cpp["main.cpp"]:::c53
+        n_examples_hello_3d_main_cpp["main.cpp"]:::c54
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c93
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c94
     end
     subgraph n_sg_view3d["view3d"]
-        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c95
+        n_include_ithaca_view3d_viewport_h["viewport.h"]:::c96
     end
     subgraph n_sg_view3d_tests["view3d-tests"]
-        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c96
-        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c96
-        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c96
+        n_tests_view3d_test_input_cpp["test_input.cpp"]:::c97
+        n_tests_view3d_test_render_cpp["test_render.cpp"]:::c97
+        n_tests_view3d_view3d_test_app_h["view3d_test_app.h"]:::c97
     end
     subgraph n_sg_view3d_core_tests["view3d_core-tests"]
-        n_tests_view3d_core_example_view3d_cpp["example_view3d.cpp"]:::c98
-        n_tests_view3d_core_test_camera_cpp["test_camera.cpp"]:::c98
-        n_tests_view3d_core_test_labels_cpp["test_labels.cpp"]:::c98
-        n_tests_view3d_core_test_picking_cpp["test_picking.cpp"]:::c98
-        n_tests_view3d_core_test_stereo_cpp["test_stereo.cpp"]:::c98
+        n_tests_view3d_core_example_view3d_cpp["example_view3d.cpp"]:::c99
+        n_tests_view3d_core_test_camera_cpp["test_camera.cpp"]:::c99
+        n_tests_view3d_core_test_labels_cpp["test_labels.cpp"]:::c99
+        n_tests_view3d_core_test_picking_cpp["test_picking.cpp"]:::c99
+        n_tests_view3d_core_test_stereo_cpp["test_stereo.cpp"]:::c99
     end
     n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_camera_h
     n_examples_hello_3d_main_cpp --> n_include_ithaca_view3d_picking_h
@@ -164,6 +164,7 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

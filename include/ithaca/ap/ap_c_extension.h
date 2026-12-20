@@ -1,6 +1,6 @@
 // @component ap_c
-// @purpose   Rozsireni C API v jine sdilene knihovne nad stejnymi objekty: prevod chyb a bufferu jako u ap_*, cteni parametru JSON (ObjectReader), zarizeni za ap_device a vazba zavislych objektu (zavrou se pred ap_device_free).
-// @depends   core, ap_device
+// @purpose   Rozsireni C API v jine sdilene knihovne nad stejnymi objekty: prevod chyb a bufferu jako u ap_*, cteni parametru JSON (ObjectReader), zarizeni za ap_device, vazba zavislych objektu (zavrou se pred ap_device_free) a adapter klicu zarizeni nad C zpetnymi volanimi.
+// @depends   core, crypto, ap_device
 // @thread    any
 //
 // Pro aplikace, ktere staveji vlastni sdilenou knihovnu z C API knihovny (cil ithaca::ap_c,
@@ -23,6 +23,7 @@
 #include <ithaca/ap/ap_c.h>
 #include <ithaca/ap/device/device.h>
 #include <ithaca/core/result.h>
+#include <ithaca/crypto/device_keys.h>
 
 #include <nlohmann/json.hpp>
 
@@ -125,6 +126,23 @@ struct DeviceLink {
     uint64_t                                   next = 1;
     std::map<uint64_t, std::function<void()>>  closers;        // klic = token z pridani
 };
+
+// ---- Klice zarizeni nad C zpetnymi volanimi ----
+
+// Adapter crypto::DeviceKeys nad tabulkou ap_device_keys_callbacks (HW uloziste: Keystore, Secure
+// Enclave, TPM) - stejny, jaky pouziva ap_device_open_with_keys. Pro vlastni C funkce aplikace, ktere
+// prijimaji ap_device_keys_callbacks a otviraji Device samy (Device::Options::device_keys).
+// Hned zavola signing_public_key a agreement_public_key a overi body P-256; `out_key_store_name`
+// = jmeno z key_store_name, jinak "external" (pro Device::Options::external_key_store_name).
+// Adapter je NEOZBROJENY: callbacks->destroy(user_data) se pri jeho zaniku zavola jen tehdy, kdyz
+// volajici predtim zavolal `out_arm()` - to se dela az po uspesnem dokonceni otevirani. Kdyz
+// otevirani selze, destroy se nezavola a user_data uklidi volajici (stejne pravidlo jako ap_*).
+// Tabulka se kopiruje; podpis se normalizuje na low-S, docasne citlive buffery se nuluji.
+// Chyba: InvalidArgument (NULL, chybi povinne volani, neplatny verejny klic), Device (zpetne
+// volani vratilo chybu). Vlakno: libovolne; adapter smi volat vice vlaken, pokud to snese user_data.
+Result<std::shared_ptr<crypto::DeviceKeys>> makeCallbackDeviceKeys(const ap_device_keys_callbacks* callbacks,
+                                                                   std::string& out_key_store_name,
+                                                                   std::function<void()>& out_arm);
 
 // Zarizeni za objektem; nullptr pro NULL.
 device::Device* deviceOf(ap_device* device) noexcept;
