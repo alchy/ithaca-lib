@@ -194,6 +194,18 @@ class GoldenVectorTests(unittest.TestCase):
                 p.open_from_device(devices[item["recipient"]], bytes.fromhex(item["sealed"]),
                                    bytes.fromhex(item["associated_data"]))
 
+    def test_verify_key_agreement_signature_before_seal(self):
+        info = core.DeviceKeys.generate().describe()
+        p.verify_key_agreement_signature(info.signing_key, info.key_agreement_key, info.key_agreement_signature)
+        broken = bytes([info.key_agreement_signature[0] ^ 1]) + info.key_agreement_signature[1:]
+        with self.assertRaises(ap.VerificationFailedError):
+            p.verify_key_agreement_signature(info.signing_key, info.key_agreement_key, broken)
+        other = core.DeviceKeys.generate().describe()
+        with self.assertRaises(ap.VerificationFailedError):
+            p.verify_key_agreement_signature(info.signing_key, other.key_agreement_key, info.key_agreement_signature)
+        with self.assertRaises(ap.InvalidArgumentError):
+            p.verify_key_agreement_signature(info.signing_key[:64], info.key_agreement_key, info.key_agreement_signature)
+
     def test_seal_round_trip_sizes(self):
         keys = core.DeviceKeys.generate()
         info = keys.describe()

@@ -51,6 +51,9 @@ Hlavičky `ithaca/core/base32.h` a `ithaca/core/base45.h`, jmenný prostor `itha
 a bez třetích stran (je to převod textu, ne kryptografie). Z Pythonu: `ithaca.ap.primitives`
 ([ap_python](ap_python.md#12-primitiva-pod-protokolem-ithacaapprimitives)).
 
+Typy: `data` je `std::span<const uint8_t>` (vznikne z `std::vector<uint8_t>`, `std::array`,
+`SecretBytes::view()`), `text` je `std::string_view`, `output` je `std::span<uint8_t>`.
+
 | Funkce | Co dělá |
 |---|---|
 | `base32Encode(data, padding = Required)` → `std::string` | Base32 RFC 4648 (A–Z, 2–7); `Base32Padding::None` vynechá `=` |
@@ -58,23 +61,56 @@ a bez třetích stran (je to převod textu, ne kryptografie). Z Pythonu: `ithaca
 | `base32DecodeInto(text, padding, output)` → `Result<size_t>` | totéž do paměti volajícího |
 | `crockfordEncode(data)` → `std::string` | Crockford Base32 velkými písmeny, bez výplně |
 | `crockfordDecode(text, input = Canonical)` / `crockfordDecodeInto(text, input, output)` | striktní dekódování; `CrockfordInput::Human` pro text psaný člověkem |
-| `crockfordSymbol(value)` / `crockfordValue(symbol, input = Canonical)` | jeden znak ↔ hodnota 0–31 (pro kódy, které nejsou na celé bajty) |
-| `base45Encode(data)` → `std::string` | Base45 RFC 9285 (alfanumerický režim QR kódu) |
-| `base45Decode(text)` / `base45DecodeInto(text, output)` | striktní dekódování |
-| `base32DecodedMaxSize(n)`, `base45DecodedMaxSize(n)` | nejvíc bajtů z textu délky `n` (velikost bufferu pro `…Into`) |
+| `crockfordSymbol(uint8_t value)` → `char` | znak pro hodnotu 0–31; jiná hodnota → `'\0'` |
+| `crockfordValue(char symbol, input = Canonical)` → `int` | hodnota 0–31; **neplatný znak → −1** (i `-` v režimu `Human`, pomlčky přeskakuje volající) |
+| `base45Encode(data)` → `std::string` | Base45 RFC 9285 (alfanumerický režim QR kódu); abeceda `0–9 A–Z`, mezera a `$ % * + - . / :` (45 znaků) |
+| `base45Decode(text)` → `Result<std::vector<uint8_t>>` / `base45DecodeInto(text, output)` → `Result<size_t>` | striktní dekódování |
+| `base32DecodedMaxSize(n)`, `base45DecodedMaxSize(n)` | nejvíc bajtů z textu délky `n` (velikost bufferu pro `…Into`); `base32DecodedMaxSize` platí i pro Crockford (pomlčky jen zmenší výsledek) |
+
+Výsledky (`Result`, `ok()`, `value()`, `error().code`), typ `SecretBytes` a mapování chyb do Pythonu a C
+popisuje [společný oddíl primitiv](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství).
+Parametr `output` funkcí `…Into` je `std::span<uint8_t>` – paměť volajícího, smí být větší než potřeba;
+výsledek je počet zapsaných bajtů.
 
 **Pořadí bitů** je u obou abeced Base32 stejné (RFC 4648, kap. 6): bajty se čtou jako jeden proud
 bitů od nejvyššího bitu prvního bajtu, každý znak nese dalších 5 bitů, poslední znak se doplní
-nulovými bity. Z `n` znaků vznikne `floor(5n / 8)` bajtů. Crockfordova specifikace popisuje zápis
+nulovými bity. Z `n` znaků vznikne `floor(5n / 8)` bajtů. Příklad: bajt `f` = `01100110` → skupiny
+`01100` `110`+`00` → hodnoty 12 a 24 → `MY`; dvě přidané nuly jsou **doplňkové bity**. Text `MZ`
+(hodnota 25 = `11001`) by měl doplňkové bity `01` – to žádné kódování nevyrobí, proto je to chyba. Crockfordova specifikace popisuje zápis
 **čísel**; tady se používá na bajty se stejným pořadím bitů jako RFC 4648 (`"foobar"` →
 RFC 4648 `MZXW6YTBOI`, Crockford `CSQPYRK1E8`). Kontrolní znak (mod 37) ze specifikace se
-nepoužívá – kontrolu si dělá aplikace. Kód, který nemá celé bajty (např. 202 bitů ve 41 znacích),
-si aplikace poskládá po znacích funkcemi `crockfordSymbol` a `crockfordValue` – bez vlastní abecedy.
+nepoužívá – kontrolu si dělá aplikace. Výstup je kompatibilní s jinými knihovnami „Crockford Base32
+pro bajty“ (např. Go `encoding/base32` s Crockfordovou abecedou), ne s převodem celého čísla. Kód, který nemá celé bajty (např. 202 bitů ve 41 znacích),
+si aplikace poskládá po znacích funkcemi `crockfordSymbol` a `crockfordValue` – bez vlastní abecedy:
 
-**Dekódování je striktní** – přijme jen jediný kanonický zápis:
+```cpp
+// groups: hodnoty 0..31 (5 bitů na znak, od nejvyšších bitů kódu)
+std::string encodeGroups(const std::vector<uint8_t>& groups) {
+    std::string code;
+    for (const uint8_t five_bits : groups) code += core::crockfordSymbol(five_bits);
+    return code;
+}
+// zpět: pomlčky přeskočit, jinak -1 = neplatný znak
+Result<std::vector<uint8_t>> decodeGroups(std::string_view typed) {
+    std::vector<uint8_t> groups;
+    for (const char symbol : typed) {
+        if (symbol == '-') continue;
+        const int value = core::crockfordValue(symbol, core::CrockfordInput::Human);
+        if (value < 0) return makeError(ErrorCode::Format, "invalid character in code");
+        groups.push_back(static_cast<uint8_t>(value));
+    }
+    return groups;
+}
+```
+
+**Dekódování je striktní** – v režimu `Canonical` (a u Base32 a Base45 vždy) přijme jen jediný
+kanonický zápis; režim `Human` navíc toleruje přesně vyjmenované varianty psaní (níže). Okolní
+mezery ani konce řádků knihovna neořezává – text od uživatele si aplikace před dekódováním ořízne
+(`strip()`), jinak dostane `Format`:
 
 - Base32: jen velká písmena A–Z a číslice 2–7; délka, která mohla vzniknout zakódováním (počet znaků
-  bez výplně mod 8 je 0, 2, 4, 5 nebo 7); nulové doplňkové bity; výplň `=` přesně podle volby:
+  bez výplně mod 8 je 0, 2, 4, 5 nebo 7 – tolik znaků dá posledních 0, 1, 2, 3 nebo 4 bajtů, které
+  nevyplní celou pětici; např. 3 znaky nevzniknou z žádného počtu bajtů); nulové doplňkové bity; výplň `=` přesně podle volby:
   `Required` = délka násobkem 8 a výplň jen na konci, `None` = žádné `=`. Mezery a konce řádků jsou chyba.
 - Crockford `Canonical`: jen znaky `0–9 A–Z` bez `I L O U` (přesně výstup kódování). `Human`: malá
   písmena = velká, `I` a `L` = 1, `O` = 0, pomlčky `-` se přeskočí; `U`, mezera a jiné znaky jsou
@@ -82,8 +118,8 @@ si aplikace poskládá po znacích funkcemi `crockfordSymbol` a `crockfordValue`
 - Base45: jen znaky abecedy (malá písmena ne), délka mod 3 není 1, trojice nad 65535 a poslední
   dvojice nad 255 jsou chyba (RFC 9285, kap. 6).
 
-**Chyby:** `Format` – neplatný znak, délka, doplňkové bity nebo výplň; `InvalidArgument` – u
-`…Into` je výstup menší než potřeba. Text chyby **nikdy neobsahuje** dekódovaná data.
+**Chyby:** `Format` (Python `ap.FormatError`, C `AP_FORMAT`) – neplatný znak, délka, doplňkové bity
+nebo výplň; `InvalidArgument` (Python `ap.InvalidArgumentError`) – u `…Into` je výstup menší než potřeba. Text chyby **nikdy neobsahuje** dekódovaná data.
 
 **Tajemství:** dekódovaný text bývá tajný (seed TOTP, fráze zálohy). Varianty `…Into` zapisují do
 paměti volajícího, typicky `crypto::SecretBytes::mutableView()` – klíč tak nevznikne v dočasném
@@ -96,29 +132,77 @@ vynuluje). Komponenta `core` na `crypto` nezávisí, proto `SecretBytes` nevrac�
 ```cpp
 #include <ithaca/core/base32.h>
 #include <ithaca/core/base45.h>
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/secret_bytes.h>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+using namespace ithaca;
 
-std::string text = core::base32Encode(bytes, core::Base32Padding::None);   // "MZXW6YTBOI"
+// (1) Tajný text (seed TOTP, fráze zálohy) rovnou do SecretBytes – bez dočasného vektoru:
+Result<crypto::SecretBytes> decodeSecret(std::string_view text) {
+    crypto::SecretBytes buffer(core::base32DecodedMaxSize(text.size()));
+    Result<size_t> written = core::base32DecodeInto(text, core::Base32Padding::None, buffer.mutableView());
+    if (!written.ok()) return written.error();                  // Format = neplatný text
+    return crypto::SecretBytes(buffer.view().first(written.value()));
+}
 
-// Seed TOTP rovnou do SecretBytes:
-crypto::SecretBytes seed(core::base32DecodedMaxSize(seed_text.size()));
-Result<size_t> written = core::base32DecodeInto(seed_text, core::Base32Padding::None, seed.mutableView());
-if (!written.ok()) return written.error();                     // Format = neplatný seed
-crypto::SecretBytes exact(seed.view().first(written.value()));
+// (2) Tajná fráze opsaná člověkem ("csqp-yrkI-e8"): totéž s Crockfordem v režimu Human
+Result<crypto::SecretBytes> decodeTypedPhrase(std::string_view typed) {
+    crypto::SecretBytes buffer(core::base32DecodedMaxSize(typed.size()));
+    Result<size_t> written = core::crockfordDecodeInto(typed, core::CrockfordInput::Human, buffer.mutableView());
+    if (!written.ok()) return written.error();
+    return crypto::SecretBytes(buffer.view().first(written.value()));
+}
 
-// Fráze opsaná člověkem ("abcd-efgh-…"):
-Result<std::vector<uint8_t>> phrase = core::crockfordDecode(typed, core::CrockfordInput::Human);
+// (3) Veřejná data: obyčejné funkce
+std::string qrText(const std::vector<uint8_t>& frame) { return core::base45Encode(frame); }
 
-// Rámec pro QR:
-std::string qr_text = core::base45Encode(frame);
+Status publicExamples() {
+    const std::string foobar = "foobar";
+    const std::vector<uint8_t> bytes(foobar.begin(), foobar.end());
+    const std::string label = core::base32Encode(bytes, core::Base32Padding::None);   // "MZXW6YTBOI"
+    Result<std::vector<uint8_t>> code = core::crockfordDecode("CSQPYRK1E8");          // bajty "foobar"
+    if (!code.ok()) return code.error();
+    Result<std::vector<uint8_t>> qr = core::base45Decode(qrText(bytes));
+    if (!qr.ok()) return qr.error();                    // Format = neplatný text
+    return okStatus();
+}
 ```
 
 ```python
+from ithaca import ap
 from ithaca.ap import primitives
-primitives.base32_encode(b"foobar")                     # 'MZXW6YTBOI======'
-primitives.base32_decode("MZXW6YTBOI", padding=False)   # b'foobar'
-primitives.crockford_decode("csqp-yrk1-e8", human=True)  # b'foobar'
+
+primitives.base32_encode(b"foobar")                      # 'MZXW6YTBOI======'
+primitives.base32_decode("MZXW6YTBOI", padding=False)    # b'foobar'
+primitives.crockford_decode("csqp-yrkI-e8", human=True)  # b'foobar'
 primitives.base45_encode(b"AB")                          # 'BB8'
-# neplatný text -> ithaca.ap.FormatError
+try:
+    primitives.base45_decode("GGW")                      # 65536 > 65535
+except ap.FormatError as error:
+    print(error)
+```
+
+```c
+/* print_ap_error: pomocná funkce volajícího, viz crypto.md (společné konvence C) */
+#include <ithaca/ap/ap_c.h>
+#include <stdio.h>
+#include <string.h>
+
+/* int32_t ap_base45_encode(const uint8_t* data, size_t size, ap_buffer* out_text);
+   int32_t ap_crockford_decode(const char* text, size_t text_size, int32_t human, ap_buffer* out_data); */
+ap_buffer text = {0}, bytes = {0};
+if (ap_base45_encode(frame, frame_size, &text) != AP_OK) {      /* text.data bez koncové nuly, text.size */
+    print_ap_error("base45");
+}
+const char* typed = "csqp-yrkI-e8";
+if (ap_crockford_decode(typed, strlen(typed), 1 /* human */, &bytes) == AP_FORMAT) {
+    print_ap_error("neplatný kód");
+}
+ap_buffer_free(&text);
+ap_buffer_free(&bytes);
 ```
 
 ## Chyby

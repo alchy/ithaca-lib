@@ -628,6 +628,11 @@ AP_API size_t ap_seal_to_device_overhead_bytes(void);
 AP_API int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
                                  size_t associated_data_size, const uint8_t* recipient_device_id, size_t device_id_size,
                                  const uint8_t* key_agreement_key, size_t key_agreement_key_size, ap_buffer* out_sealed);
+// Overi key_agreement_signature ciziho zarizeni (signing_key 65 B, key_agreement_key 65 B, podpis 64 B)
+// pred ap_seal_to_device. AP_VERIFICATION_FAILED = podpis neplati; AP_INVALID_ARGUMENT = klic neni bod.
+AP_API int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
+                                                 const uint8_t* key_agreement_key, size_t key_agreement_key_size,
+                                                 const uint8_t* signature, size_t signature_size);
 // Otevre zapeceteni klici tohoto zarizeni. AP_VERIFICATION_FAILED = cizi, pozmenene nebo jina AAD.
 AP_API int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* sealed, size_t sealed_size,
                                    const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext);

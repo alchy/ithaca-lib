@@ -172,6 +172,102 @@ převzala referenční implementace autorů Argon2 (RFC 9106, licence CC0 / Apac
 i BLAKE2b. Obálky jen kontrolují meze a volají cizí kód; zdůvodnění je v
 [third_party.md](third_party.md#argon2).
 
+### Společné pro všechna primitiva: výsledek, chyby, bajty, tajemství
+
+Platí pro funkce v tomto oddílu i pro [kódování textu](core.md#kódování-textu-base32-crockford-base32-base45),
+[soukromý soubor](io.md#soukromý-soubor-čtení-a-skartace) a [zapečetění](ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice).
+
+**Výsledek (C++, `ithaca/core/result.h`, jmenný prostor `ithaca`).** Funkce nevyhazují výjimky; chybu
+vracejí hodnotou. `Status` (= `Error`) má `ok()`, `code` (`ErrorCode`) a `message`; úspěch je `okStatus()`.
+`Result<T>` má `ok()`, `value()` (jen když `ok()`), `error()` (vrací `Error`) a `take()` (přesune hodnotu
+ven). `Error` se dá vrátit přímo z funkce, která vrací jiný `Result<U>` nebo `Status`; úspěšnou hodnotu
+vrátíte také přímo (`return value;` – `Result<T>` se z `T` vytvoří sám, i z typu, který jde jen
+přesouvat, jako `SecretBytes`). Vlastní chybu vytvoří `makeError(ErrorCode::Io, "text")` (vrací `Error`). Text pro log dá
+`errorText(error)` (`std::string`). Log píše makro `LOG_WARN(kanál, formát_printf, …)` z
+`ithaca/log/log.h` (dále `LOG_DEBUG`, `LOG_INFO`, `LOG_ERROR`).
+
+```cpp
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/hash.h>
+#include <ithaca/log/log.h>
+using namespace ithaca;
+
+Result<crypto::Sha256Digest> digest = crypto::sha256(data);
+if (!digest.ok()) {
+    if (digest.error().code == ErrorCode::InvalidArgument) { /* … */ }
+    LOG_WARN("app", "sha256: %s", errorText(digest.error()).c_str());
+    return digest.error();                 // předá chybu dál (do Result<U> i Status)
+}
+const crypto::Sha256Digest& bytes = digest.value();
+```
+
+**Bajty a tajemství (`ithaca/crypto/secret_bytes.h`, jmenný prostor `ithaca::crypto`).**
+
+- `ByteView` = `std::span<const uint8_t>`; vznikne implicitně z `std::vector<uint8_t>`, `std::array<uint8_t, N>`
+  i `SecretBytes::view()`. Z textu: `ByteView(reinterpret_cast<const uint8_t*>(s.data()), s.size())`.
+- `SecretBytes()` – prázdný; `SecretBytes(size_t size)` – nulami vyplněný buffer; `SecretBytes(ByteView data)`
+  – kopie dat (původní paměť si volající vynuluje sám); `view()` → `ByteView`, `mutableView()` →
+  `std::span<uint8_t>`, `size()`. Nedá se kopírovat, jen přesouvat (konstruktor i přiřazení);
+  **při zániku i přesunu se paměť vynuluje**.
+- `void secureZero(void* data, size_t size)` – vynuluje paměť tak, aby to překladač nevypustil.
+- `constantTimeEqual(ByteView left, ByteView right)` → `bool` – porovnání MAC a klíčů (ne `==`, ne `memcmp`).
+  V Pythonu `hmac.compare_digest(a, b)`.
+- `Status randomBytes(std::span<uint8_t> output)` (`ithaca/crypto/random.h`) – vyplní buffer náhodou systému.
+
+**Vlákna.** „RT“ = real-time (audio) vlákno, kde se nesmí alokovat ani blokovat; funkce, které nejsou
+označené `RT-SAFE`, z něj nevolejte (žádná z primitiv kromě `crockfordSymbol`, `crockfordValue`,
+`…DecodedMaxSize`, `secureZero` a `constantTimeEqual` RT-SAFE není). Jinak smí každou funkci volat
+libovolné vlákno; **výjimky jsou uvedené u funkce** – Argon2id, čtení a skartace souboru blokují,
+proto ne z vlákna GUI; jeden objekt `Sha256Stream` nesmí používat víc vláken najednou.
+
+**Chyby ve třech jazycích.** Stejný kód má stejné číslo v C++, C i Pythonu:
+
+| C++ `ErrorCode` | C (`ap_c.h`) | Python (`from ithaca import ap`) |
+|---|---|---|
+| `InvalidArgument` | `AP_INVALID_ARGUMENT` (1) | `ap.InvalidArgumentError` |
+| `NotFound` | `AP_NOT_FOUND` (2) | `ap.ApError`, `error.name == "NotFound"`, `error.code == 2` |
+| `Io` | `AP_IO` (3) | `ap.ApError`, `error.name == "Io"`, `error.code == 3` |
+| `Format` | `AP_FORMAT` (4) | `ap.FormatError` |
+| `Busy` | `AP_BUSY` (6) | `ap.ApError`, `error.name == "Busy"` (jen zámek `io::FileLock`) |
+| `Device` | `AP_DEVICE` (9) | `ap.ApError`, `error.name == "Device"` |
+| `Internal` | `AP_INTERNAL` (10) | `ap.InternalError` |
+| `VerificationFailed` | `AP_VERIFICATION_FAILED` (11) | `ap.VerificationFailedError` |
+
+Všechny výjimky Pythonu jsou podtřídy `ap.ApError` (mají `.code`, `.name`, `.message`), takže
+`except ap.ApError` chytí všechny. Text chyby nikdy neobsahuje tajemství ani dekódovaná data a jeho
+znění není stabilní rozhraní – program rozhoduje podle kódu, text je pro člověka a log. Vlastní chybu
+aplikace v Pythonu hlaste vlastní výjimkou (např. `ValueError`), ne konstrukcí `ap.*Error`.
+
+**C.** Hlavička `#include <ithaca/ap/ap_c.h>`. Funkce vracejí `int32_t` (`AP_OK` = 0 nebo kód z tabulky);
+výjimky: `ap_seal_to_device_overhead_bytes()` vrací `size_t`, `ap_*_free` nevrací nic. Bajty jdou jako
+`const uint8_t*` + `size_t`, text k dekódování jako `const char*` + `size_t`, cesta jako `const char*`
+ukončený nulou (UTF-8). Vstupní ukazatel smí být `NULL`, když je délka 0. Výstupy jdou do `ap_buffer*`
+(`{data, size}`), který vyplní knihovna a uvolní `ap_buffer_free` (paměť před uvolněním vynuluje); při
+chybě zůstane `{NULL, 0}`, takže `ap_buffer_free` je bezpečné volat vždy (typ:
+`typedef struct ap_buffer { uint8_t* data; size_t size; } ap_buffer;`, `ap_c.h` vkládá `<stdint.h>`
+i `<stddef.h>`). `int32_t ap_last_error(ap_buffer* out_text)` vyplní text poslední chyby **tohoto
+vlákna** (UTF-8, **bez** koncové nuly – tiskněte `%.*s`; po úspěšném volání prázdný), kterou nastavila knihovna (vlastní chyby volajícího, např.
+`fopen`, do něj nejdou). Tajné vstupy ve vlastní paměti (heslo, seed) si volající v C po použití
+vynuluje sám: macOS `memset_s` (`#define __STDC_WANT_LIB_EXT1__ 1` před `<string.h>`), Linux/glibc
+a BSD `explicit_bzero` (`<string.h>`), Windows `SecureZeroMemory` (`<windows.h>`); obyčejný `memset`
+překladač smí vypustit. Knihovna vstupy jen čte (`const`) a nikdy je nenuluje. Příklady v C v této
+dokumentaci tisknou chybu touto pomocnou funkcí volajícího:
+
+```c
+/* pomocná funkce volajícího (není v knihovně); ap_last_error vrací AP_OK, i když chyba nebyla */
+static void print_ap_error(const char* what) {
+    ap_buffer text = {0};
+    ap_last_error(&text);
+    fprintf(stderr, "%s: %.*s\n", what, (int)text.size, (const char*)text.data);
+    ap_buffer_free(&text);
+}
+```
+
+**Python.** Data (klíč, zpráva, heslo…) se předávají jako `bytes`/`bytearray`/`memoryview`, text k
+dekódování a cesty jako `str` (cesty i `pathlib.Path`); text hesla převeďte na bajty sami
+(`heslo.encode("utf-8")`). Diagnostika knihovny (např. kanál `io.private_file`) jde do loggeru procesu
+knihovny – výchozí výstup je konzole (stderr pro varování).
+
 ### `hmacSha1`, `hmacSha512`
 
 ```cpp
@@ -180,25 +276,97 @@ Result<Sha512Digest> hmacSha512(ByteView key, ByteView data);   // 64 B
 ```
 
 - **Účel:** HMAC podle RFC 2104. `hmacSha1` jen tam, kde ho protokol předepisuje (TOTP podle
-  RFC 6238 má výchozí algoritmus SHA1); pro nový návrh `hmacSha256` nebo `hmacSha512`.
+  RFC 6238 má výchozí algoritmus SHA1); pro nový návrh `hmacSha256` nebo `hmacSha512`
+  (`hmacSha256` je starší funkce jen v C++; C a Python mají jen `ap_hmac_sha1`/`ap_hmac_sha512` a
+  `hmac_sha1`/`hmac_sha512`).
 - **Parametry:** `key` smí být prázdný i delší než blok (dlouhý klíč se nejdřív zahashuje, jak
   říká RFC); `data` libovolná.
-- **Chyby:** `InvalidArgument` – klíč delší než 8191 B; `Internal` – selhání Mbed TLS.
-- **Vlákna:** libovolné mimo RT; volání jde pod zámkem komponenty.
+- **Chyby:** `InvalidArgument` – klíč delší než 8191 B (strop PSA Crypto pro import klíče:
+  `PSA_MAX_KEY_BITS` = 65 528 bitů = 8191 B; v praxi mají klíče HMAC 16–64 B); `Internal` – selhání Mbed TLS.
+- **Kontrolní vektor (RFC 4226, příloha D):** seed = ASCII `12345678901234567890`, čítač 0 → kód
+  `755224`, čítač 1 → `287082`. Kód se zobrazuje doplněný nulami na 6 číslic (`f"{code:06d}"`, `%06u`).
+  Týž seed v Base32: `GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ`.
+- **Typy:** `Sha1Digest` = `std::array<uint8_t, 20>`, `Sha512Digest` = `std::array<uint8_t, 64>`.
+  Příklad níže používá z [core.md](core.md#kódování-textu-base32-crockford-base32-base45)
+  `constexpr size_t core::base32DecodedMaxSize(size_t text_size)` a
+  `Result<size_t> core::base32DecodeInto(std::string_view text, core::Base32Padding padding, std::span<uint8_t> output)`
+  z `ithaca/core/base32.h` – vrací počet zapsaných bajtů, neplatný seed = `Format`
+  (`Base32Padding::Required` / `None`; seed z `otpauth://` URI bývá bez výplně → `None`).
+- **Surové vektory:** `hmacSha1(0x0b × 20, "Hi There")` = `b617318655057264e28bc0b6fb378c8ef146be00`
+  (RFC 2202, případ 1); `hmacSha512("Jefe", "what do ya want for nothing?")` začíná
+  `164b7a7bfcf819e2e395fbe73b56e0a3` (RFC 4231, případ 2). Limit 8191 B platí pro **vstupní** klíč
+  (PSA ho importuje celý dřív, než ho HMAC zkrátí hashem).
+- **Python:** klíč nad 8191 B → `ap.InvalidArgumentError`; čítač převádějte `counter.to_bytes(8, "big")`
+  (0 ≤ counter < 2⁶⁴, jinak `OverflowError` Pythonu).
+- **Vlákna:** libovolné mimo RT. Souběžná volání z více vláken jsou bezpečná (komponenta je
+  krátce serializuje svým zámkem).
 - **Bezpečnost:** klíč (např. seed TOTP) držte v `SecretBytes` a předávejte `seed.view()`;
   funkce si ho nikam neukládá. Výsledek porovnávejte jen `constantTimeEqual`.
 
+Úplný příklad – jeden kód HOTP (RFC 4226) ze seedu TOTP v Base32:
+
 ```cpp
-const crypto::SecretBytes seed = …;                      // tajný klíč
-const std::array<uint8_t, 8> counter = {0, 0, 0, 0, 0, 0, 0, 1};
-Result<crypto::Sha1Digest> mac = crypto::hmacSha1(seed.view(), counter);
-if (!mac.ok()) return mac.error();
+#include <ithaca/core/base32.h>
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/hash.h>
+#include <ithaca/crypto/secret_bytes.h>
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+using namespace ithaca;
+
+Result<uint32_t> hotp(std::string_view seed_base32, uint64_t counter) {
+    crypto::SecretBytes buffer(core::base32DecodedMaxSize(seed_base32.size()));
+    Result<size_t> written = core::base32DecodeInto(seed_base32, core::Base32Padding::None, buffer.mutableView());
+    if (!written.ok()) return written.error();                       // Format = neplatný seed
+    const crypto::SecretBytes seed(buffer.view().first(written.value()));
+
+    std::array<uint8_t, 8> message{};
+    for (int i = 7; i >= 0; --i, counter >>= 8) message[i] = static_cast<uint8_t>(counter);
+    Result<crypto::Sha1Digest> mac = crypto::hmacSha1(seed.view(), message);
+    if (!mac.ok()) return mac.error();
+
+    const crypto::Sha1Digest& h = mac.value();                       // std::array<uint8_t, 20>
+    const size_t offset = h[19] & 0x0f;
+    const uint32_t code = (uint32_t(h[offset] & 0x7f) << 24) | (uint32_t(h[offset + 1]) << 16) |
+                          (uint32_t(h[offset + 2]) << 8) | uint32_t(h[offset + 3]);
+    return code % 1000000;                                           // 6 číslic
+}
 ```
 
 ```python
+from ithaca import ap
 from ithaca.ap import primitives
-mac = primitives.hmac_sha1(seed, (1).to_bytes(8, "big"))        # bytes, 20 B
-mac512 = primitives.hmac_sha512(key, b"message")                # bytes, 64 B
+
+def hotp(seed_base32: str, counter: int) -> int:
+    try:
+        seed = primitives.base32_decode(seed_base32, padding=False)
+        mac = primitives.hmac_sha1(seed, counter.to_bytes(8, "big"))     # bytes, 20 B
+    except ap.FormatError:
+        raise ValueError("neplatný seed")
+    offset = mac[19] & 0x0F
+    return (int.from_bytes(mac[offset:offset + 4], "big") & 0x7FFFFFFF) % 1_000_000
+
+mac512 = primitives.hmac_sha512(b"klic", b"zprava")                     # bytes, 64 B
+```
+
+```c
+#include <ithaca/ap/ap_c.h>
+#include <stdio.h>
+
+/* int32_t ap_hmac_sha1(const uint8_t* key, size_t key_size, const uint8_t* data, size_t size, ap_buffer* out_mac); */
+const uint8_t seed[20] = "12345678901234567890";
+const uint8_t message[8] = {0, 0, 0, 0, 0, 0, 0, 1};
+const size_t seed_size = sizeof seed;
+ap_buffer mac = {0};
+if (ap_hmac_sha1(seed, seed_size, message, 8, &mac) != AP_OK) {
+    print_ap_error("hmac");
+} else {
+    /* mac.data, mac.size == 20 */
+    ap_buffer_free(&mac);
+}
 ```
 
 ### `Sha256Stream` – SHA-256 po částech
@@ -213,28 +381,84 @@ class Sha256Stream {
 
 - **Účel:** otisk dat, která přicházejí po blocích (soubor, příloha), bez načtení celého obsahu.
   Výsledek je stejný jako `sha256()` nad spojenými částmi.
-- **Stavy:** nový objekt → `update()` … → `finish()`. Po `finish()` (i neúspěšném) vrátí další
+- **Stavy:** nový objekt → `update()` … → `finish()`. `finish()` bez jediného `update()` je platné
+  a dá SHA-256 prázdných dat. Objekt smí střídavě používat různá vlákna, pokud se střídání
+  synchronizuje (nikdy dvě volání současně). Po `finish()` (i neúspěšném) vrátí další
   `update()` i `finish()` chybu `InvalidArgument`, dokud nezavoláte `reset()`. Objekt, ze kterého
   se přesouvalo (`std::move`), se chová jako ukončený.
-- **Chyby:** `InvalidArgument` (volání po `finish`), `Internal` (Mbed TLS; po chybě v `update`
-  je proud ukončený, aby nevznikl otisk jen části dat).
-- **Vlákna:** jeden objekt patří jednomu vláknu; různé objekty smějí běžet souběžně. Zámek
-  komponenty se bere jen na dobu jednoho volání, ne po celou dobu života objektu.
+- **Chyby:** `InvalidArgument` (volání po `finish`), `Internal` (Mbed TLS). Po chybě v `update` je
+  proud ukončený (další `update` i `finish` vrátí `InvalidArgument`), aby nevznikl otisk jen části dat;
+  `reset()` ho vrátí na začátek – i objekt, ze kterého se přesouvalo. **Platí stejně v C**
+  (`ap_sha256_stream_reset`) **i v Pythonu** (`reset()`; chyby jako výjimky). Chyby čtení dat (soubor)
+  hlásí volající sám – proud o nich neví; po nich proud zahoďte nebo `reset()`.
+- **Vlákna:** jeden objekt smí v jednu chvíli používat jen jedno vlákno; různé objekty smějí
+  běžet souběžně.
+- **Python:** volání po `finish()` vyhodí `ap.InvalidArgumentError`, selhání knihovny `ap.InternalError`;
+  `update()` vrací `None`; data jiného typu než bajty (např. `str`) vyhodí `TypeError`; objekt nejde
+  kopírovat (`copy.copy` nedává smysl – vytvořte nový); po `close()` (konec bloku `with`) je objekt uvolněný a každé další volání
+  kromě `close()` (smí se volat opakovaně) vyhodí `ValueError`.
 - Objekt se nedá kopírovat, jen přesouvat.
 
 ```cpp
-crypto::Sha256Stream stream;
-for (const std::vector<uint8_t>& chunk : chunks) {
-    if (Status status = stream.update(chunk); !status.ok()) return status;
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/hash.h>
+#include <cstdint>
+#include <vector>
+using namespace ithaca;
+
+// Sha256Digest = std::array<uint8_t, 32>
+Result<crypto::Sha256Digest> digestOf(const std::vector<std::vector<uint8_t>>& chunks) {
+    crypto::Sha256Stream stream;
+    for (const std::vector<uint8_t>& chunk : chunks) {
+        if (Status status = stream.update(chunk); !status.ok()) return status;
+    }
+    return stream.finish();
 }
-Result<crypto::Sha256Digest> digest = stream.finish();
+
+// Znovupoužití téhož objektu:
+crypto::Sha256Stream stream;
+(void)stream.update(first_part);
+Result<crypto::Sha256Digest> first = stream.finish();
+stream.reset();                                // bez reset() by další update() vrátil InvalidArgument
+(void)stream.update(second_part);
+Result<crypto::Sha256Digest> second = stream.finish();
 ```
 
 ```python
-with primitives.Sha256Stream() as stream:      # close() uvolní objekt knihovny
-    for chunk in chunks:
-        stream.update(chunk)
-    digest = stream.finish()                   # bytes, 32 B
+from ithaca import ap
+from ithaca.ap import primitives
+
+def sha256_of_file(path) -> bytes:
+    with primitives.Sha256Stream() as stream, open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            stream.update(chunk)
+        digest = stream.finish()               # bytes, 32 B
+        stream.reset()                         # uvnitř with jde objekt použít znovu
+        return digest
+```
+
+```c
+#include <ithaca/ap/ap_c.h>
+#include <stdio.h>
+
+/* int32_t ap_sha256_stream_create(ap_sha256_stream** out_stream);
+   int32_t ap_sha256_stream_update(ap_sha256_stream* stream, const uint8_t* data, size_t size);
+   int32_t ap_sha256_stream_finish(ap_sha256_stream* stream, ap_buffer* out_digest);
+   int32_t ap_sha256_stream_reset(ap_sha256_stream* stream);
+   void    ap_sha256_stream_free(ap_sha256_stream* stream);
+   Kódy: AP_INVALID_ARGUMENT (stream nebo výstup NULL, volání po finish), AP_INTERNAL (paměť, Mbed TLS). */
+ap_sha256_stream* stream = NULL;
+ap_buffer digest = {0};
+if (ap_sha256_stream_create(&stream) == AP_OK &&
+    ap_sha256_stream_update(stream, part1, part1_size) == AP_OK &&
+    ap_sha256_stream_update(stream, part2, part2_size) == AP_OK &&
+    ap_sha256_stream_finish(stream, &digest) == AP_OK) {
+    /* digest.data, digest.size == 32 */
+} else {
+    print_ap_error("sha256");
+}
+ap_buffer_free(&digest);
+ap_sha256_stream_free(stream);                 /* NULL je dovolený */
 ```
 
 ### `blake2b`, `blake2bKeyed`
@@ -250,14 +474,52 @@ Result<std::vector<uint8_t>> blake2bKeyed(ByteView key, ByteView data, size_t ou
 - **Chyby:** `InvalidArgument` (délka výstupu nebo klíče mimo meze), `Internal`.
 - **Vlákna:** libovolné mimo RT; neběží pod zámkem komponenty.
 
+- **Kontrolní vektor:** `blake2b("abc")` (64 B) začíná `ba80a53f981c4d0d6a2797b69f12f6e9`
+  (RFC 7693, příloha A); stejné hodnoty dá Python `hashlib.blake2b`.
+
 ```cpp
-Result<std::vector<uint8_t>> digest = crypto::blake2b(data, 32);
-Result<std::vector<uint8_t>> mac = crypto::blake2bKeyed(key.view(), data, 32);
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/blake2b.h>
+#include <ithaca/crypto/secret_bytes.h>
+#include <cstdint>
+#include <vector>
+using namespace ithaca;
+
+Status example(const std::vector<uint8_t>& data, const crypto::SecretBytes& key) {
+    Result<std::vector<uint8_t>> digest = crypto::blake2b(data, 32);          // 32 B hash
+    if (!digest.ok()) return digest.error();
+    Result<std::vector<uint8_t>> mac = crypto::blake2bKeyed(key.view(), data, 32);   // MAC s klíčem
+    if (!mac.ok()) return mac.error();                                       // InvalidArgument = délka mimo meze
+    return okStatus();
+}
 ```
 
 ```python
-digest = primitives.blake2b(data, 32)
-mac = primitives.blake2b(data, 32, key=key)
+from ithaca import ap
+from ithaca.ap import primitives
+
+digest = primitives.blake2b(b"abc")                       # 64 B, == hashlib.blake2b(b"abc").digest()
+short = primitives.blake2b(b"data", 32)
+mac = primitives.blake2b(b"data", 32, key=b"k" * 32)
+try:
+    primitives.blake2b(b"data", 65)
+except ap.InvalidArgumentError as error:
+    print(error)
+```
+
+```c
+#include <ithaca/ap/ap_c.h>
+#include <stdio.h>
+
+/* int32_t ap_blake2b(const uint8_t* key, size_t key_size, const uint8_t* data, size_t size,
+                      size_t output_size, ap_buffer* out_digest);
+   chyby: AP_INVALID_ARGUMENT (délky mimo meze), AP_INTERNAL */
+ap_buffer digest = {0};
+if (ap_blake2b(NULL, 0, data, size, 32, &digest) != AP_OK) {   /* key NULL, key_size 0 = bez klíče */
+    print_ap_error("blake2b");
+}
+/* digest.data, digest.size == 32 */
+ap_buffer_free(&digest);
 ```
 
 ### `argon2id`, `argon2idWithSecret`
@@ -273,37 +535,88 @@ Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView sal
 - **Účel:** odvození klíče z hesla nebo PINu podle RFC 9106 (Argon2id, verze 0x13), např. klíč
   šifrované zálohy nebo ověřovač zámku aplikace.
 - **Parametry:**
-  - `password` – heslo v `SecretBytes` (smí být prázdné); funkce ho nemění ani nekopíruje.
-  - `salt` – náhodná sůl, nejméně 8 B (doporučeno 16 B, `crypto::randomBytes(16)`); není tajná,
-    ukládá se vedle výsledku.
-  - `params.memory_kib` – paměť v KiB, nejméně `8 * parallelism`, nejvýš 4 GiB;
+  - `password` – heslo v `SecretBytes` (smí být prázdné); funkce C++ ho nemění ani nekopíruje (C API a
+    Python si vstup krátce zkopírují do paměti, kterou po výpočtu vynulují; svou kopii nuluje volající).
+  - `salt` – náhodná sůl, nejméně 8 B (doporučeno 16 B z `crypto::randomBytes`, v Pythonu `os.urandom(16)`),
+    horní mez prakticky není; není tajná, ukládá se vedle výsledku.
+  - `params.memory_kib` – paměť v KiB, nejméně `8 * parallelism`, nejvýš 4 194 304 (= 4 GiB,
+    `kArgon2MaxMemoryKib`);
     `params.iterations` 1–1024; `params.parallelism` 1–255. Hodnoty volí aplikace (RFC 9106,
     kap. 4: např. 65536 / 3 / 4, nebo pro slabší zařízení 19456 / 2 / 1).
   - `output_size` – délka klíče 4–1024 B.
   - `secret` a `associated_data` (jen `argon2idWithSecret`) – tajný „pepř“ (např. klíč z čipu)
     a veřejná přidružená data; prázdné hodnoty dají totéž co `argon2id`.
 - **Výsledek:** klíč v `SecretBytes` (vynuluje se při zániku).
-- **Chyby:** `InvalidArgument` – parametry mimo meze, krátká sůl, délka výstupu (kontroluje se
-  **před** alokací, takže parametry z poškozeného souboru nezaberou paměť); `Internal` – nedostatek
-  paměti pro `memory_kib` nebo selhání cizího kódu.
-- **Vlákna:** náročné na CPU i paměť (64 MiB = desítky až stovky ms) – **nikdy z GUI ani
-  audio vlákna**. Neběží pod zámkem komponenty, ostatní funkce `crypto` mezitím neblokuje.
+- **Co uložit:** stejný klíč vyjde jen ze stejného hesla, soli, `memory_kib`, `iterations`,
+  `parallelism`, `output_size` (a u `argon2idWithSecret` stejného `secret` a `associated_data`). Vedle
+  zašifrovaných dat proto ukládejte sůl, **všechny parametry** a `associated_data`
+  (např. `{"kdf": "argon2id", "v": 19, "m": 65536, "t": 3, "p": 4, "len": 32, "salt": …}`).
+  **Neukládá se** heslo, výsledný klíč ani `secret` – ten zůstává tam, odkud přišel (čip), jinak by
+  ztratil smysl.
+- **Krátký PIN:** Argon2 hádání jen zpomalí; 6místný PIN se dá vyzkoušet celý. U PINu proto
+  `argon2idWithSecret` s tajemstvím, které útočník nemá (klíč z čipu), a omezení počtu pokusů v aplikaci.
+- **Chyby:** `InvalidArgument` (Python `ap.InvalidArgumentError`) – parametry mimo meze, krátká sůl,
+  délka výstupu (kontroluje se **před** alokací, takže parametry z poškozeného souboru nezaberou paměť);
+  `Internal` (Python `ap.InternalError`) – nedostatek paměti pro `memory_kib` nebo selhání cizího kódu.
+- **Vlákna:** náročné na CPU i paměť (64 MiB = desítky až stovky ms) – smí ho volat libovolné
+  vlákno **kromě GUI a audio**; v C++ ho spusťte na pracovním vlákně (`std::async`, fronta úloh aplikace),
+  v Pythonu `asyncio.to_thread` nebo vlákno. Neběží pod zámkem komponenty, ostatní funkce `crypto` mezitím neblokuje.
   Dráhy (`parallelism`) se počítají po sobě na vlákně volajícího – výsledek je stejný jako
   s vlákny, komponenta vlákna nezakládá.
 - **Bezpečnost:** pracovní paměť i mezivýsledky cizí kód po výpočtu vynuluje. Výsledek porovnávejte
   jen `constantTimeEqual`.
 
 ```cpp
-const crypto::SecretBytes pin(crypto::ByteView(pin_bytes));   // pak crypto::secureZero na pin_bytes
-std::array<uint8_t, 16> salt{};
-if (Status status = crypto::randomBytes(salt); !status.ok()) return status;
-const crypto::Argon2Params params{19456, 2, 1};               // memory_kib, iterations, parallelism
-Result<crypto::SecretBytes> key = crypto::argon2id(pin, salt, params, 32);
-if (!key.ok()) return key.error();
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/argon2.h>
+#include <ithaca/crypto/random.h>
+#include <ithaca/crypto/secret_bytes.h>
+#include <array>
+#include <cstdint>
+#include <vector>
+using namespace ithaca;
+
+struct DerivedKey { crypto::SecretBytes key; std::array<uint8_t, 16> salt; crypto::Argon2Params params; };
+
+// Volat z pracovního vlákna. pin_bytes po zkopírování vynuluje.
+// Varianta bez čipu (jen spolu s omezením počtu pokusů); s tajemstvím z čipu volejte stejně
+// argon2idWithSecret(pin, salt, chip_secret, associated_data, params, 32).
+Result<DerivedKey> deriveKey(std::vector<uint8_t>& pin_bytes) {
+    const crypto::SecretBytes pin{crypto::ByteView(pin_bytes)};
+    crypto::secureZero(pin_bytes.data(), pin_bytes.size());
+    DerivedKey out;
+    if (Status status = crypto::randomBytes(out.salt); !status.ok()) return status;
+    out.params = crypto::Argon2Params{19456, 2, 1};             // memory_kib, iterations, parallelism
+    Result<crypto::SecretBytes> key = crypto::argon2id(pin, out.salt, out.params, 32);
+    if (!key.ok()) return key.error();
+    out.key = key.take();
+    return out;                                                 // salt a params uložit vedle dat
+}
 ```
 
 ```python
-key = primitives.argon2id(pin, salt, memory_kib=19456, iterations=2, parallelism=1, output_size=32)
+import os
+from ithaca import ap
+from ithaca.ap import primitives
+
+salt = os.urandom(16)
+params = {"memory_kib": 65536, "iterations": 3, "parallelism": 4}
+try:
+    key = primitives.argon2id("heslo".encode("utf-8"), salt, output_size=32, **params)   # bytes, 32 B
+except ap.InvalidArgumentError:
+    raise                                  # parametry mimo meze (např. ze vadného souboru)
+except ap.InternalError:
+    raise MemoryError("málo paměti pro Argon2id")
+# uložit salt a params, ne klíč
+```
+
+```c
+#include <ithaca/ap/ap_c.h>
+ap_buffer key = {0};
+if (ap_argon2id(pin, pin_size, salt, 16, NULL, 0, NULL, 0, 19456, 2, 1, 32, &key) == AP_OK) {
+    /* key.data, key.size == 32 */
+    ap_buffer_free(&key);                  /* vynuluje a uvolní */
+}
 ```
 
 ## Chyby

@@ -18,7 +18,7 @@ from ._native import call_bytes, call_text, check, data, ffi, lib, text
 __all__ = [
     "base32_encode", "base32_decode", "crockford_encode", "crockford_decode", "base45_encode", "base45_decode",
     "hmac_sha1", "hmac_sha512", "blake2b", "Sha256Stream", "argon2id",
-    "SEAL_TO_DEVICE_OVERHEAD_BYTES", "seal_to_device", "open_from_device", "read_private_file", "shred_file",
+    "SEAL_TO_DEVICE_OVERHEAD_BYTES", "verify_key_agreement_signature", "seal_to_device", "open_from_device", "read_private_file", "shred_file",
 ]
 
 
@@ -140,6 +140,14 @@ def seal_to_device(plaintext: bytes, associated_data: bytes, recipient_device_id
     """
     return call_bytes(lib.ap_seal_to_device, *data(plaintext), *data(associated_data), *data(recipient_device_id),
                       *data(key_agreement_key))
+
+
+def verify_key_agreement_signature(signing_key: bytes, key_agreement_key: bytes, signature: bytes) -> None:
+    """Overi key_agreement_signature ciziho zarizeni (65 B, 65 B, 64 B) pred seal_to_device.
+
+    VerificationFailedError = podpis neplati; InvalidArgumentError = klic neni bod nebo spatna delka.
+    """
+    check(lib.ap_verify_key_agreement_signature(*data(signing_key), *data(key_agreement_key), *data(signature)))
 
 
 def open_from_device(keys, sealed: bytes, associated_data: bytes) -> bytes:

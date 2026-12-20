@@ -307,7 +307,7 @@ výstup      = 0x01 ‖ E (65 B) ‖ AES-256-GCM(klíč, nonce = 12 nul, AAD = p
 - **Otevření:** příjemce zkontroluje verzi a že `E` je platný bod, spočítá totéž se svým dohodovým
   klíčem (v čipu) a dešifruje; neplatná značka = box se zahodí.
 
-Vektory: `seal-to-device.json` (0 B, 1 B, 100 B a pět záporných případů).
+Vektory: `tests/fixtures/ap/seal-to-device.json` (0 B, 1 B, 100 B a pět záporných případů).
 
 ## 9. Zlaté vektory a kontrola
 

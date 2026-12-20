@@ -489,24 +489,30 @@ Testovací sada v `python/tests/ap_api/` se spouští přes CTest (`ctest --test
 Funkce pro aplikace nad protokolem (TOTP, záloha, zámek, otisk přílohy, schránka). Volají tytéž
 funkce C++ přes C API ([ap_c](ap_c.md#primitiva)); výsledky jsou bajtově shodné s C++ (test
 `test_primitives.py` i C++ test `test_ap_secure_primitives_vectors` čtou tytéž vektory
-`tests/fixtures/ap/primitives.json`). Chyby jsou výjimky `ithaca.ap` (kap. 9): neplatný text =
-`FormatError`, parametry mimo meze = `InvalidArgumentError`, pozměněná data = `VerificationFailedError`,
-ostatní `ApError` s `.code` (2 = NotFound, 3 = Io). Všechny funkce berou `bytes`/`bytearray`/`memoryview`
-a vracejí `bytes` nebo `str`. Funkce jsou bezpečné pro vlákna (kromě jednoho `Sha256Stream` z více vláken).
+`tests/fixtures/ap/primitives.json`). Chyby jsou výjimky `ithaca.ap` (kap. 9), všechny podtřídy
+`ap.ApError` s `.code`, `.name`, `.message`: neplatný text = `FormatError`, parametry mimo meze nebo
+volání ve špatném pořadí = `InvalidArgumentError`, pozměněná data = `VerificationFailedError`, selhání
+knihovny = `InternalError`, ostatní `ApError` s `.name` `"NotFound"` (`.code` 2) nebo `"Io"` (3); `"Device"` (9) jen u
+`open_from_device`. Žádná primitiva nevrací `"Busy"` (ten je jen u zámku `io::FileLock` v C++).
+Úplná tabulka C++ ↔ C ↔ Python je v [crypto.md](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství). Data (klíče, zprávy, hesla) berou funkce jako
+`bytes`/`bytearray`/`memoryview`, text k dekódování (`*_decode`) jako `str`, cesty jako `str` nebo
+`pathlib.Path`; vracejí `bytes` nebo `str`. Funkce smí volat libovolné vlákno; jen jeden objekt `Sha256Stream` nesmí
+používat víc vláken najednou.
 
 | Funkce | Výsledek | Podrobnosti |
 |---|---|---|
-| `base32_encode(value, padding=True)` / `base32_decode(text, padding=True)` | `str` / `bytes` | RFC 4648; `padding=False` = bez `=` ([core](core.md#kódování-textu-base32-crockford-base32-base45)) |
+| `base32_encode(value, padding=True)` / `base32_decode(text, padding=True)` | `str` / `bytes` | RFC 4648; `padding=False` = bez `=` (seed TOTP z `otpauth://` bývá bez výplně); malá písmena jsou chyba ([core](core.md#kódování-textu-base32-crockford-base32-base45)) |
 | `crockford_encode(value)` / `crockford_decode(text, human=False)` | `str` / `bytes` | `human=True` přijme malá písmena, `I L O` a pomlčky |
 | `base45_encode(value)` / `base45_decode(text)` | `str` / `bytes` | RFC 9285 (text pro QR) |
 | `hmac_sha1(key, message)` / `hmac_sha512(key, message)` | `bytes` 20 / 64 B | RFC 2104 ([crypto](crypto.md#hmacsha1-hmacsha512)) |
 | `blake2b(message, output_size=64, key=b"")` | `bytes` | RFC 7693; výstup 1–64 B, klíč 0–64 B |
-| `Sha256Stream()` – `update(data)`, `finish()`, `reset()`, `close()`, `with` | `bytes` 32 B | po `finish()` je další `update`/`finish` chyba do `reset()` |
+| `Sha256Stream()` – `update(data)`, `finish()`, `reset()`, `close()`, `with` | `bytes` 32 B | po `finish()` je další `update`/`finish` `InvalidArgumentError` do `reset()`; po `close()` `ValueError`; jeden objekt v jednu chvíli jen jedno vlákno (střídání se synchronizací smí) |
 | `argon2id(password, salt, *, memory_kib, iterations, parallelism, output_size=32, secret=b"", associated_data=b"")` | `bytes` | RFC 9106; meze v [crypto](crypto.md#argon2id-argon2idwithsecret); blokuje (desítky až stovky ms) – ne z GUI vlákna, v `asyncio` přes `asyncio.to_thread` |
 | `SEAL_TO_DEVICE_OVERHEAD_BYTES` | `int` = 82 | |
-| `seal_to_device(plaintext, associated_data, recipient_device_id, key_agreement_key)` | `bytes` | `len = len(plaintext) + 82` ([ap_secure](ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice)) |
+| `seal_to_device(plaintext, associated_data, recipient_device_id, key_agreement_key)` | `bytes` | `recipient_device_id` 32 B, `key_agreement_key` 65 B; `len = len(plaintext) + 82` ([ap_secure](ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice)) |
+| `verify_key_agreement_signature(signing_key, key_agreement_key, signature)` | `None` | ověří dohodový klíč příjemce před `seal_to_device`; jinak `VerificationFailedError` |
 | `open_from_device(keys, sealed, associated_data)` | `bytes` | `keys` = `ithaca.ap.core.DeviceKeys` |
-| `read_private_file(path, max_size)` / `shred_file(path)` | `bytes` / `None` | fail-closed čtení a skartace ([io](io.md#soukromý-soubor-čtení-a-skartace)) |
+| `read_private_file(path, max_size)` / `shred_file(path)` | `bytes` / `None` | `path` = `str` nebo `pathlib.Path`; fail-closed čtení a skartace ([io](io.md#soukromý-soubor-čtení-a-skartace)) |
 
 **Tajemství v Pythonu:** `bytes` v Pythonu nejde spolehlivě vymazat. Paměť, kterou vrátila knihovna,
 se před uvolněním vynuluje (`ap_buffer_free`), ale kopie v objektu `bytes` zůstane, dokud ji neuklidí

@@ -692,6 +692,20 @@ int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size, const
     });
 }
 
+int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
+                                          const uint8_t* key_agreement_key, size_t key_agreement_key_size,
+                                          const uint8_t* signature, size_t signature_size) {
+    return guarded([&]() -> Status {
+        const auto signing = fixedArray<65>(signing_key, signing_key_size, "signing_key");
+        if (!signing.ok()) return signing.error();
+        const auto agreement = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+        if (!agreement.ok()) return agreement.error();
+        const auto proof = fixedArray<64>(signature, signature_size, "key_agreement_signature");
+        if (!proof.ok()) return proof.error();
+        return secure::verifyKeyAgreementSignature(signing.value(), agreement.value(), proof.value());
+    });
+}
+
 int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* sealed, size_t sealed_size,
                             const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext) {
     reset(out_plaintext);

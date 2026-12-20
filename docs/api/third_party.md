@@ -71,12 +71,24 @@ hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 
   nejprověřenější dostupný, je malý (≈ 1 500 řádků C), bez závislostí a jeho výsledky ověřují testy
   vektorem RFC 9106 i nezávislou implementací (OpenSSL přes Python `cryptography`).
 - **Co se překládá:** `argon2.c`, `core.c`, `encoding.c`, `ref.c` (přenositelné jádro, ne `opt.c`
-  s SSE), `thread.c` a `blake2/blake2b.c`. Soubory jsou převzaté beze změny.
+  s SSE), `thread.c` (s `ARGON2_NO_THREADS` je prázdný – je tu jen proto, aby sestava odpovídala
+  návodu autorů) a `blake2/blake2b.c`. Soubory jsou převzaté beze změny.
 - **Definice:** `ARGON2_NO_THREADS` – knihovna nezakládá vlákna, dráhy se počítají po sobě (výsledek
-  je stejný). Všechny globální symboly se definicemi přejmenují na `ithaca_3p_argon2_*` (např.
-  `argon2_ctx`, `blake2b`, ale i obecná jména `initialize`, `finalize`, `fill_memory_blocks`), aby
-  nekolidovala s jinou kopií Argon2 nebo libsodium v aplikaci. Obálka `crypto` volá cizí kód
-  makrem přejmenovaným jménem; `crypto::blake2b` se kvůli tomu definuje až po `#undef blake2b`.
+  je stejný).
+- **Přejmenování symbolů – jak:** soubory v `3rd-party/argon2` se neupravují. `cmake/ThirdParty.cmake`
+  přidá při překladu pro každé globální jméno definici preprocesoru, např.
+  `-Dargon2_ctx=ithaca_3p_argon2_argon2_ctx`, `-Dblake2b=ithaca_3p_argon2_blake2b`,
+  `-Dinitialize=ithaca_3p_argon2_initialize`. Preprocesor tak jméno nahradí v kódu Argon2 i v obálce,
+  která jeho hlavičku vkládá (veřejná jména jsou definice `PUBLIC`, vnitřní jako `initialize`,
+  `finalize`, `fill_memory_blocks` jen `PRIVATE`). Definice `PUBLIC` platí jen pro cíle, které
+  `ithaca::3p_argon2` linkují – to je jedině komponenta `crypto`, a ta ho linkuje `PRIVATE`, takže se do
+  aplikace ani do veřejných hlaviček nedostanou. Výsledek: v knihovně není žádný symbol se jménem
+  Argon2, takže se nesrazí s jinou kopií Argon2 nebo libsodium v aplikaci (ověřeno `nm`). Protože
+  definice `blake2b` by přejmenovala i `crypto::blake2b`, obálka `src/crypto/blake2b.cpp` nejdřív vloží
+  hlavičku Argon2, zavolá cizí funkci přes vlastní pomocnou funkci a pak dá `#undef blake2b`; ostatní
+  soubory `crypto` jméno `blake2b` nepoužívají.
+- **Licence:** kód je pod CC0-1.0 nebo Apache-2.0 (volba příjemce); používáme CC0, která uvedení autorů
+  nevyžaduje. `LICENSE` a `README.md` zůstávají ve složce kvůli původu.
 - Pracovní paměť Argon2 alokuje cizí kód (`malloc`) a po výpočtu ji vynuluje
   (`FLAG_clear_internal_memory`, výchozí zapnuto). Meze parametrů kontroluje obálka **před** alokací.
 
