@@ -751,3 +751,23 @@ TEST_CASE("ap_control client: syncGroupEdges emits GroupEdgesSynced and validate
     CHECK(synced_rm->group_id == "grp-1");
     CHECK(synced_rm->remove);
 }
+
+TEST_CASE("ap_control client GD1-3: relay smi vyjednat jen verzi z nabidky klienta") {
+    RawRelay relay;   // klient nabizi jen verzi 1
+    const std::vector<DecodedMessage> messages = relay.received();
+    REQUIRE(messages.size() == 1);
+    REQUIRE(std::holds_alternative<Hello>(messages[0].request.body));
+    HelloResult forced;
+    forced.protocol_version = kControlProtocolVersionPairingMailbox;   // verze, kterou klient nenabidl
+    relay.send(encodeResult(messages[0].request.request_id, forced));
+    CHECK(relay.client->state() == ControlClient::State::Closed);
+    CHECK(relay.client->protocolVersion() == 0);
+    bool incompatible = false;
+    for (const ClientEvent& event : relay.client->takeEvents()) {
+        if (const auto* failed = std::get_if<OperationFailed>(&event)) {
+            incompatible = failed->operation == MessageType::Hello && failed->error.code == ProtocolError::VersionIncompatible;
+        }
+    }
+    CHECK(incompatible);
+    CHECK(relay.logged("\"event\":\"hello_failed\",\"realm\":\"ap\",\"error_code\":\"version_incompatible\""));
+}

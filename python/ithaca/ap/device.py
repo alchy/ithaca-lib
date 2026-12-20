@@ -108,7 +108,7 @@ class Device(_Handle):
                  secondary_relay: dict | None = None, require_service_key_pin: bool = False,
                  invisible: bool = False, allow_phone_user_key: bool = False,
                  hardware_keys: HardwareKeys | None = None, callbacks=None,
-                 protocol_versions: list | None = None):
+                 protocol_versions: list | None = None, require_pairing_commitment: bool = False):
         if hardware_keys is not None and callbacks is not None:
             raise ValueError("specify at most one of hardware_keys and callbacks")
         key_adapter = hardware_keys if hardware_keys is not None else callbacks
@@ -123,6 +123,7 @@ class Device(_Handle):
             "allow_phone_user_key": bool(allow_phone_user_key),
             "require_service_key_pin": bool(require_service_key_pin),
             "invisible": bool(invisible),
+            "require_pairing_commitment": bool(require_pairing_commitment),
         }
         if default_realm is not None:
             options["default_realm"] = default_realm
@@ -164,7 +165,9 @@ class Device(_Handle):
         check(lib.ap_device_set_invisible(self.pointer, 1 if invisible else 0))
 
     def set_contact_peers(self, peers: list) -> None:
-        """Nastavi overena zarizeni kontaktu: [{"device_id":bytes,"signing_key":bytes,"key_agreement_key":bytes,"user_fp":bytes}]."""
+        """Nastavi overena zarizeni kontaktu: [{"device_id":bytes,"signing_key":bytes,"key_agreement_key":bytes,
+        "key_agreement_signature":bytes,"user_fp":bytes}]. seal_to_device kontaktu vyzaduje podpis dohodoveho klice
+        (bez nej NotFoundError, s neplatnym VerificationFailedError)."""
         check(lib.ap_device_set_contact_peers(self.pointer, *json_argument(list(peers))))
 
     def delete_hardware_keys(self) -> None:
@@ -264,8 +267,15 @@ class Device(_Handle):
     def claim_device_add(self, pairing_id: bytes) -> None:
         """Schvalujici zarizeni: uzivatel zadost otevrel. -> pairing_sas_ready {pairing_id, pairing_sas,
         approver: True} (kod porovnat s novym zarizenim) | pairing_commit_mismatch | operation_failed
-        (device_add_challenge / already_resolved = resi jine zarizeni). Az potom approve_device_add()."""
+        (device_add_challenge / already_resolved = resi jine zarizeni). Schvalit jde az po overenem QR
+        (verify_pairing_qr) nebo po confirm_pairing_sas()."""
         check(lib.ap_device_claim_device_add(self.pointer, *data(pairing_id)))
+
+    def confirm_pairing_sas(self, pairing_id: bytes) -> None:
+        """Schvalujici zarizeni, cesta bez QR: uzivatel potvrdil, ze kratky kod z pairing_sas_ready se shoduje
+        s kodem na novem zarizeni. Teprve pak projde approve_device_add(); InvalidArgumentError = kod jeste
+        neni, neshoda QR nebo uz rozhodnuto."""
+        check(lib.ap_device_confirm_pairing_sas(self.pointer, *data(pairing_id)))
 
     def verify_pairing_qr(self, pairing_id: bytes, qr_text: str) -> None:
         """Schvalujici zarizeni: overi QR naskenovany z noveho zarizeni (hlavni cesta misto opisovani kodu).

@@ -11,7 +11,7 @@ flowchart LR
         n_tests_ap_control_test_client_cpp["<b>test_client.cpp</b><br/>Scenario<br/>registered()<br/>logged()<br/>audited()<br/>RawRelay<br/>RawRelay()<br/>flush()<br/>send()<br/>… +3"]:::c10
         n_tests_ap_control_test_device_session_cpp["<b>test_device_session.cpp</b><br/>LegPipe<br/>message()<br/>deliver()<br/>legCloseReason()<br/>Side<br/>last()<br/>names()<br/>logged()<br/>… +13"]:::c10
         n_tests_ap_control_test_flows_cpp["<b>test_flows.cpp</b><br/>Scenario<br/>startRegistration()<br/>openRegistered()<br/>startDeviceAdd()<br/>registration()"]:::c10
-        n_tests_ap_control_test_flows_v2_cpp["<b>test_flows_v2.cpp</b><br/>logged()<br/>nonceOf()<br/>Scenario<br/>Scenario()<br/>openRegistered()<br/>startDeviceAdd()<br/>box()<br/>big()"]:::c10
+        n_tests_ap_control_test_flows_v2_cpp["<b>test_flows_v2.cpp</b><br/>ControlClientTestAccess<br/>challenged()<br/>logged()<br/>nonceOf()<br/>sentChallenges()<br/>allZero()<br/>Scenario<br/>Scenario()<br/>… +4"]:::c10
         n_tests_ap_control_test_messages_cpp["<b>test_messages.cpp</b><br/>requestOfResult()<br/>max_box()<br/>oversized_box()"]:::c10
         n_tests_ap_control_test_messages_v2_cpp["<b>test_messages_v2.cpp</b><br/>roundtripRequest()<br/>roundtripResult()<br/>roundtripNotification()<br/>filled()<br/>max_box()"]:::c10
         n_tests_ap_control_test_server_cpp["<b>test_server.cpp</b><br/>RawDevice<br/>flush()<br/>sendRaw()<br/>send()<br/>received()<br/>expectError()<br/>expectResult()<br/>command()<br/>… +8"]:::c10
@@ -58,6 +58,7 @@ flowchart LR
     n_tests_ap_control_test_flows_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_flows_cpp --> n_tests_ap_control_control_test_relay_h
     n_tests_ap_control_test_flows_v2_cpp --> n_include_ithaca_ap_secure_pairing_h
+    n_tests_ap_control_test_flows_v2_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_control_test_flows_v2_cpp --> n_tests_ap_control_control_test_relay_h
     n_tests_ap_control_test_messages_cpp --> n_include_ithaca_ap_control_messages_h
     n_tests_ap_control_test_messages_v2_cpp --> n_include_ithaca_ap_control_messages_h
@@ -178,7 +179,7 @@ flowchart LR
 | `tests/ap/control/test_client.cpp` | Test ControlClient: stavy operaci, navazani na pending po vypadku, odmitnuti vadnych zadosti a zprav, keepalive a konce spojeni. | crypto, ap_secure | – | `Scenario`, `registered()`, `logged()`, `audited()`, `RawRelay`, `RawRelay()`, `flush()`, `send()`, `received()`, `answerHello()`, `closed()` |
 | `tests/ap/control/test_device_session.cpp` | Test relace mezi zarizenimi (DeviceSession): dve relace proti sobe v pameti pres hloupou rouru, prenos 1 MiB, radne zavreni a utnuti, zaporne pripady a zalozeni z ControlClient. | crypto, ap_secure, ap_identity, ap_control | – | `LegPipe`, `message()`, `deliver()`, `legCloseReason()`, `Side`, `last()`, `names()`, `logged()`, `collect()`, `World`, `setDevice()`, `setKeys()`, `entry()`, `nextList()`, `config()`, `create()`, `open()`, `pump()`, `pattern()`, `data()`, `pipe()` |
 | `tests/ap/control/test_flows.cpp` | Test toku ridiciho spojeni: ControlClient proti ControlServer v pameti; bajty zprav a posloupnost logu se porovnavaji s control-flows.json. | ap_secure | – | `Scenario`, `startRegistration()`, `openRegistered()`, `startDeviceAdd()`, `registration()` |
-| `tests/ap/control/test_flows_v2.cpp` | Test toku verze 2: parovani se zavazkem (QR, kratky kod, neshoda zavazku, jedine otevreni), offline schranka a push, a vyjednani verze s protejskem verze 1. | ap_secure | – | `logged()`, `nonceOf()`, `Scenario`, `Scenario()`, `openRegistered()`, `startDeviceAdd()`, `box()`, `big()` |
+| `tests/ap/control/test_flows_v2.cpp` | Test toku verze 2: parovani se zavazkem (QR, kratky kod, neshoda zavazku, jedine otevreni), offline schranka a push, a vyjednani verze s protejskem verze 1. | ap_secure | – | `ControlClientTestAccess`, `challenged()`, `logged()`, `nonceOf()`, `sentChallenges()`, `allZero()`, `Scenario`, `Scenario()`, `openRegistered()`, `startDeviceAdd()`, `box()`, `big()` |
 | `tests/ap/control/test_messages.cpp` | Test kodeku ridicich zprav: kazdy priklad z messages.json se dekoduje a zakoduje zpet na stejne bajty; vadne priklady a meze se odmitnou. | ap_control | – | `requestOfResult()`, `max_box()`, `oversized_box()` |
 | `tests/ap/control/test_messages_v2.cpp` | Test kodeku zprav verze 2: parovani se zavazkem (commit, challenge, reveal, claimed), offline schranka a push, nove chyby; puvodni typy si drzi jmena i hodnoty. | ap_control | – | `roundtripRequest()`, `roundtripResult()`, `roundtripNotification()`, `filled()`, `max_box()` |
 | `tests/ap/control/test_server.cpp` | Test ControlServer proti rucnimu zarizeni: ktera zprava je kdy dovolena, kroky brany, kontrola vysledku prikazu, casovace, fronta a vadne zpravy. | ap_control, ap_secure | – | `RawDevice`, `flush()`, `sendRaw()`, `send()`, `received()`, `expectError()`, `expectResult()`, `command()`, `helloMessage()`, `helloUnregistered()`, `helloRegistered()`, `logged()`, `pendingFor()`, `registerMessage()`, `device()`, `key()` |

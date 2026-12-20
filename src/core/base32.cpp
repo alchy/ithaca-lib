@@ -9,6 +9,13 @@ namespace ithaca::core {
 
 namespace {
 
+// Prepise bajty nulami (volatile: zapis nejde vypustit). Dekodovana data muzou byt tajemstvi
+// (napr. TOTP seed) - nuluji se i na chybove ceste.
+void wipe(std::span<uint8_t> bytes) noexcept {
+    volatile uint8_t* data = bytes.data();
+    for (size_t index = 0; index < bytes.size(); ++index) data[index] = 0;
+}
+
 constexpr std::string_view kRfc4648Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 constexpr std::string_view kCrockfordAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
@@ -77,14 +84,20 @@ Result<size_t> decodeSymbols(std::string_view text, std::span<uint8_t> output, V
     // Doplnkove bity posledniho znaku musi byt nulove (jediny kanonicky zapis).
     const bool clean = buffer == 0;
     buffer = 0;
-    if (!clean) return makeError(ErrorCode::Format, std::string(name) + ": non-zero padding bits");
+    if (!clean) {
+        wipe(output.first(written));
+        return makeError(ErrorCode::Format, std::string(name) + ": non-zero padding bits");
+    }
     return written;
 }
 
 Result<std::vector<uint8_t>> toVector(std::string_view text, Result<size_t> (*decode)(std::string_view, std::span<uint8_t>)) {
     std::vector<uint8_t> bytes(base32DecodedMaxSize(text.size()));
     Result<size_t> written = decode(text, bytes);
-    if (!written.ok()) return written.error();
+    if (!written.ok()) {
+        wipe(bytes);
+        return written.error();
+    }
     bytes.resize(written.value());
     return bytes;
 }

@@ -23,6 +23,9 @@
 // Verze 2 (vyjednana v `hello`): nove zarizeni posila v `device_add_request` zavazek a nonce_b
 // odhali jen jednou, az po nonce_a; schvalujici zarizeni zavazek overi, spocita kratky kod (SAS)
 // a schvaleni pusti az potom (docs/ap/pairing.md). Nove zarizeni potvrdi kod az kdyz SAS zna.
+// Relay se neveri: vyjednana verze musi byt z nabidky (jinak version_incompatible a konec spojeni),
+// zadost bez zavazku ve verzi 2 se zamitne, druha zadost ke znamemu pairing_id se ignoruje
+// (stejne klice) nebo zamitne (jine klice) a schvaleni chce overeny QR nebo potvrzeny kod.
 //
 // Log: udalosti katalogu (kanaly ap.secure, ap.identity, ap.service) do Config::logger.
 // Vlakno: jedna instance patri jednomu vlaknu; mimo RT (podpis cipem smi blokovat).
@@ -48,6 +51,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <variant>
@@ -244,8 +248,9 @@ struct PairingSasReady {
     std::string pairing_sas;
     bool        approver = false;
 };
-// Schvalujici zarizeni: odhalene nonce nesedi se zavazkem - zadost se zamitla sama (mozny podvrh
-// relay; vrstva nad automatem vyda bezpecnostni upozorneni pairing_commit_mismatch).
+// Schvalujici zarizeni: odhalene nonce nesedi se zavazkem, nebo relay poslal ke znamemu pairing_id
+// zadost s jinymi klici ci zavazkem - zadost se zamitla sama (mozny podvrh relay; vrstva nad
+// automatem vyda bezpecnostni upozorneni pairing_commit_mismatch).
 struct PairingCommitMismatch {
     Id16     pairing_id{};
     DeviceId new_device_id{};
@@ -302,6 +307,9 @@ struct ContactPeer {
     crypto::P256PublicKey                signing_public_key{};
     std::array<uint8_t, 32>              user_fp{};
     std::optional<crypto::P256PublicKey> key_agreement_public_key;
+    // Podpis dohodoveho klice podpisovym klicem kontaktu (secure::verifyKeyAgreementSignature).
+    // Device::sealToDevice zapeceti kontaktu jen s overenym podpisem (bez nej NotFound).
+    std::optional<crypto::P256Signature> key_agreement_signature;
 };
 
 class ControlClient {
@@ -327,6 +335,10 @@ public:
         // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?
         // Vychozi false (jen Computer); realmy, ktere to vyzaduji, nastavi true.
         bool                         allow_phone_user_key = false;
+        // Politika uctu bez zarizeni verze 1: zadost o pridani bez zavazku se odmitne i na spojeni
+        // verze 1 (version_incompatible; relay pak nemuze podstrcit "zarizeni verze 1"). Na spojeni
+        // verze 2 se zadost bez zavazku odmita vzdy. Vychozi false; nove aplikace nastavi true.
+        bool                         require_pairing_commitment = false;
     };
 
     enum class State : uint8_t {
@@ -404,7 +416,9 @@ public:
     // Uzivatel potvrdil parovaci kod zadosti: automat podepise novou verzi seznamu, obali
     // uzivatelsky klic pro nove zarizeni (pocitac) a posle `device_add_approve`. Na `stale_list`
     // podepise znovu nad seznamem z `device_list_update`. Vysledek: DeviceAddDecided.
-    // Verze 2: u zadosti se zavazkem jen po PairingSasReady (a ne po neshode QR), jinak InvalidArgument.
+    // Verze 2: u zadosti se zavazkem jen po PairingSasReady a zaroven po overenem QR
+    // (verifyPairingQr == ok) nebo potvrzene shode kratkeho kodu (confirmPairingSas); po neshode QR
+    // nikdy. Jinak InvalidArgument.
     Status approveDeviceAdd(const Id16& pairing_id, uint64_t now_ms);
     // Posle `device_add_reject`. Vysledek: DeviceAddDecided.
     Status rejectDeviceAdd(const Id16& pairing_id, uint64_t now_ms);
@@ -413,11 +427,19 @@ public:
     // Uzivatel zadost otevrel: automat vylosuje nonce_a a posle `device_add_challenge` (relay zadost
     // vaze na toto zarizeni). Vysledek: PairingSasReady po `device_add_revealed`, nebo
     // PairingCommitMismatch; OperationFailed s already_resolved = zadost resi jine zarizeni.
-    // Kazda zadost jde otevrit jen jednou. Chyba: InvalidArgument (stav, nezname pairing_id,
-    // zadost bez zavazku, uz otevrena), Unsupported (spojeni nevyjednalo verzi 2), Internal.
+    // Kazda zadost jde otevrit jen jednou. nonce_a se pro jedno pairing_id losuje jen jednou: po chybe
+    // relay (krome already_resolved) jde claimDeviceAdd zavolat znovu, ale posle totez nonce_a (pokus
+    // o shodu kodu je jeden). Chyba: InvalidArgument (stav, nezname pairing_id, zadost bez zavazku,
+    // uz otevrena), Unsupported (spojeni nevyjednalo verzi 2), Internal.
     Status claimDeviceAdd(const Id16& pairing_id, uint64_t now_ms);
+    // Uzivatel na tomto zarizeni potvrdil, ze kratky kod z PairingSasReady (approver) se shoduje
+    // s kodem na novem zarizeni (zalozni cesta bez QR). Teprve pak approveDeviceAdd projde.
+    // Chyba: InvalidArgument (stav, nezname pairing_id, zadost bez zavazku, kod jeste neni,
+    // neshoda QR, o zadosti uz je rozhodnuto).
+    Status confirmPairingSas(const Id16& pairing_id, uint64_t now_ms);
     // Overi text QR naskenovany z noveho zarizeni proti zadosti (secure::verifyPairingQr).
-    // Neshoda klicu (VerificationFailed) zadost oznaci - schvaleni pak automat odmitne.
+    // Shoda (ok) zadost oznaci jako overenou (schvaleni pak nepotrebuje confirmPairingSas); neshoda
+    // klicu (VerificationFailed) ji oznaci natrvalo - schvaleni pak automat odmitne.
     // Chyba: InvalidArgument (nezname pairing_id, zadost bez zavazku, QR jine zadosti), Format,
     // Unsupported (jina verze QR), VerificationFailed.
     Status verifyPairingQr(const Id16& pairing_id, std::string_view qr_text, uint64_t now_ms);
@@ -495,6 +517,7 @@ private:
         bool                 remove = false; // jen pro GroupEdgesSync
         uint64_t             size = 0;      // jen pro MailboxPut (velikost boxu do logu)
         PushPlatform         platform = PushPlatform::Fcm;   // jen pro PushRegister
+        uint32_t             request_id = 0;  // korelace v logu (schranka, push)
     };
     enum class RegistrationStep : uint8_t { None, Requested, WaitingEmail, WaitingCode, CodeSent, InitSent, CancelSent };
     enum class DeviceAddStep : uint8_t { None, Requested, WaitingCode, CodeSent, WaitingApproval };
@@ -510,9 +533,16 @@ private:
         bool                 claimed = false;          // challenge odeslan
         bool                 claimed_elsewhere = false;
         bool                 sas_ready = false;        // reveal prijat a zavazek sedi
-        bool                 qr_mismatch = false;
+        bool                 qr_mismatch = false;      // natrvalo (zadna dalsi zprava ho nezrusi)
+        bool                 qr_verified = false;      // verifyPairingQr == ok
+        bool                 sas_confirmed = false;    // confirmPairingSas
+        bool                 refused = false;          // automat zadost zamitl sam (podpis, zavazek, podvrh)
+        bool                 nonce_a_drawn = false;    // nonce_a vylosovane (pro pairing_id jen jednou)
         secure::PairingNonce nonce_a{};
     };
+    // Kolik zadosti (rozpracovanych i ukoncenych) si automat pamatuje; dalsi device_add_pending ignoruje.
+    static constexpr size_t kMaxKnownPairings = 256;
+    friend struct ControlClientTestAccess;   // jen testy (tests/ap/control): stav parovani
 
     ControlClient() = default;
 
@@ -520,7 +550,7 @@ private:
     void     log(events::EventId id, std::initializer_list<events::Field> fields);
     Status   requireReady(bool registered) const;
     Result<uint32_t> sendRequest(RequestBody body, std::vector<uint8_t> id, uint64_t now_ms);
-    void     sendPlain(const Result<std::vector<uint8_t>>& plaintext);
+    Status   sendPlain(const Result<std::vector<uint8_t>>& plaintext);
     void     collectOutput();
     void     sendErrorReply(uint32_t request_id, ProtocolError code);
     void     rejectMessage(const char* reason);
@@ -546,13 +576,16 @@ private:
     void   completeRegistration();
     void   pairingCodeKnown(const crypto::P256PublicKey& user_public_key);
     void   tryCompleteDeviceAdd(uint64_t now_ms);
-    void   revealIfChallenged(uint64_t now_ms);
+    Status revealIfChallenged(uint64_t now_ms);
     void   handleChallenged(const DeviceAddChallenged& challenged, uint64_t now_ms);
     void   handleRevealed(const DeviceAddRevealed& revealed, uint64_t now_ms);
     Status requireVersion2(bool registered) const;
     Status fillRandom(std::span<uint8_t> output);
     void   discardResult(const char* reason);
     void   endDeviceAdd(DeviceAddEnd end, const char* reason);
+    void   clearPairingSecrets();
+    void   finishApproval(const Id16& pairing_id);
+    void   refusePending(const DeviceAddPending& pending, const DeviceId& new_device_id, const char* reason, uint64_t now_ms);
     Status signAndSendApproval(Approval& approval, uint64_t now_ms);
     Result<crypto::SecretBytes> userPrivateKey();
     Status publishList(const Result<identity::SignedListResult>& list, uint64_t now_ms);
@@ -607,6 +640,8 @@ private:
 
     // Pridani zarizeni (schvalujici pocitac): zadosti podle pairing_id.
     std::map<Id16, Approval> approvals_;
+    // Ukoncene zadosti (rozhodnute, vyresene jinde): dalsi device_add_pending k nim se ignoruje.
+    std::set<Id16>           finished_pairings_;
 };
 
 }  // namespace ithaca::ap::control

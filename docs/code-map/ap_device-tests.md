@@ -26,6 +26,7 @@ flowchart LR
     subgraph n_sg_ap_secure["ap_secure"]
         n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
         n_include_ithaca_ap_secure_seal_h["seal.h"]:::c21
+        n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
     end
     subgraph n_sg_ap_testkit["ap_testkit"]
         n_include_ithaca_testkit_session_pair_h["session_pair.h"]:::c23
@@ -36,6 +37,7 @@ flowchart LR
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_device_device_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_seal_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_device_route_share_h

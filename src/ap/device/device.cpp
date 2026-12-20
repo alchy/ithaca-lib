@@ -1319,6 +1319,7 @@ Status Device::connect() {
     if (!config.client.client_role_applications.empty()) config.client.client_role_applications.emplace_back(kDirectApplication);
     config.client.contact_applications = core.options.contact_applications;
     config.client.allow_phone_user_key = core.options.allow_phone_user_key;
+    config.client.require_pairing_commitment = core.options.require_pairing_commitment;
     config.client.protocol_versions = core.options.protocol_versions;
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
@@ -1488,6 +1489,9 @@ Status Device::claimDeviceAdd(const control::Id16& pairing_id) {
 Status Device::verifyPairingQr(const control::Id16& pairing_id, std::string_view qr_text) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.verifyPairingQr(pairing_id, qr_text); });
 }
+Status Device::confirmPairingSas(const control::Id16& pairing_id) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.confirmPairingSas(pairing_id); });
+}
 Status Device::registerPush(control::PushPlatform platform, std::string_view token) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.registerPush(platform, token); });
 }
@@ -1531,6 +1535,16 @@ Result<std::vector<uint8_t>> Device::sealToDevice(const control::DeviceId& targe
         if (!found) {
             for (const ContactPeer& peer : core.contact_peers) {
                 if (peer.device_id != target_device_id || !peer.key_agreement_public_key.has_value()) continue;
+                // Dohodovy klic kontaktu musi byt vazany na jeho podpisovy klic (jako u vlastnich zarizeni).
+                if (!peer.key_agreement_signature.has_value()) {
+                    return makeError(ErrorCode::NotFound, "contact key agreement key is not signed");
+                }
+                const Result<secure::DeviceId> id = secure::deviceIdOf(peer.signing_public_key);
+                if (!id.ok() || id.value() != peer.device_id)
+                    return makeError(ErrorCode::VerificationFailed, "contact device_id does not match signing_key");
+                const Status signature = secure::verifyKeyAgreementSignature(
+                    peer.signing_public_key, *peer.key_agreement_public_key, *peer.key_agreement_signature);
+                if (!signature.ok()) return signature;
                 key_agreement_key = *peer.key_agreement_public_key;
                 found = true;
                 break;

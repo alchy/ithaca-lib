@@ -196,6 +196,7 @@ public:
         client.record_messages = true;
         client.protocol_versions = client_versions;
         client.client_role_applications = connection->peer->client_role_applications;
+        client.require_pairing_commitment = require_pairing_commitment;
         auto created_client = ControlClient::create(client, now_ms);
         REQUIRE_MESSAGE(created_client.ok(), errorText(created_client.error()));
         connection->client = created_client.take();
@@ -219,6 +220,7 @@ public:
     std::string           client_realm;                       // jiny realm pro pristi open()
     std::vector<uint16_t> client_versions = {kControlProtocolVersion};
     std::vector<uint16_t> server_versions = {kControlProtocolVersion};   // verze 2: {1, 2}
+    bool                  require_pairing_commitment = false;   // ControlClient::Config pro pristi open()
 
     // Prenasi bajty mezi automaty a vyrizuje prikazy, dokud se neco deje.
     void pump() {

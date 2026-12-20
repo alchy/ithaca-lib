@@ -259,13 +259,13 @@ Klient. Token push a obsah boxů se nikdy nelogují; `from_device_id` je tvrzen�
 
 | Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
 |---|---|---|---|---|
-| `push_registered` | INFO | `ap.service` | `platform` výčet push_platform | relay přijal token push |
-| `push_unregistered` | INFO | `ap.service` | – | relay token push zapomněl |
-| `mailbox_put_accepted` | INFO | `ap.service` | `item_id` id16, `target_device_id` id32, `size` integer | relay uložil box do schránky cílového zařízení |
-| `mailbox_fetched` | INFO | `ap.service` | `count` integer, `more` boolean | relay vydal položky schránky tohoto zařízení |
-| `mailbox_acked` | INFO | `ap.service` | `count` integer | relay potvrzené položky smazal |
+| `push_registered` | INFO | `ap.service` | `platform` výčet push_platform, `request_id` integer | relay přijal token push |
+| `push_unregistered` | INFO | `ap.service` | `request_id` integer | relay token push zapomněl |
+| `mailbox_put_accepted` | INFO | `ap.service` | `item_id` id16, `target_device_id` id32, `size` integer, `request_id` integer | relay uložil box do schránky cílového zařízení |
+| `mailbox_fetched` | INFO | `ap.service` | `count` integer, `more` boolean, `request_id` integer | relay vydal položky schránky tohoto zařízení |
+| `mailbox_acked` | INFO | `ap.service` | `count` integer, `request_id` integer | relay potvrzené položky smazal |
 | `mailbox_available_received` | INFO | `ap.service` | `pending_items` integer | přišlo `mailbox_available` |
-| `mailbox_failed` | WARNING | `ap.service` | `operation` výčet mailbox_operation, `error_code` výčet error_code, `retry_after` integer | operace schránky nebo push skončila chybou (`mailbox_full` = plná schránka cíle) |
+| `mailbox_failed` | WARNING | `ap.service` | `operation` výčet mailbox_operation, `error_code` výčet error_code, `retry_after` integer, `request_id` integer | operace schránky nebo push skončila chybou (`mailbox_full` = plná schránka cíle; `request_id` = číslo požadavku spojení, korelace s výsledkem) |
 
 ### Relay – audit schránky a push (verze 2)
 
@@ -280,6 +280,16 @@ Společná pole jako v auditní stopě realmu. `push_wake` a `mailbox_expired` p
 | `mailbox_fetch` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `count` integer, `more` boolean | `mailbox_fetch` vyřízeno |
 | `mailbox_ack` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `count` integer | `mailbox_ack` vyřízeno |
 | `mailbox_expired` | INFO | `ap.audit` | `realm` text, `node` text, `device_id` id32, `user_id` text, `client_address` text, `outcome` výčet outcome, `count` integer | relay smazal položky schránky po uplynutí `expires_at` |
+
+### Párování se závazkem – obrana proti relay (verze 2)
+
+Klient, schvalující zařízení A. Relay není důvěryhodný: zprávy, které by přepsaly stav žádosti, se ignorují nebo vedou k zamítnutí.
+
+| Událost | Úroveň | Kanál | Pole (v tomto pořadí) | Kdy |
+|---|---|---|---|---|
+| `device_add_pending_ignored` | WARNING | `ap.service` | `pairing_id` id16, `new_device_id` id32, `reason` výčet device_add_pending_ignore | `device_add_pending` se nepřijalo: `duplicate` = znovu tatáž žádost (stejné klíče a závazek), `finished` = žádost už skončila, `limit` = zařízení si pamatuje 256 žádostí spojení |
+| `pairing_sas_confirmed` | INFO | `ap.service` | `pairing_id` id16 | uživatel na A potvrdil shodu krátkého kódu (`confirmPairingSas`; kód se nezapisuje) |
+| `device_add_claimed_ignored` | WARNING | `ap.service` | `pairing_id` id16, `claimed_by_device_id` id32 | `device_add_claimed` k žádosti, kterou otevřelo toto zařízení, se ignoruje (relay ji nesmí zablokovat) |
 
 ### Výčty
 
@@ -300,10 +310,10 @@ Společná pole jako v auditní stopě realmu. `push_wake` a `mailbox_expired` p
 | list_rejection | `invalid` · `bad_signature` · `wrong_account` · `older` · `fork` · `broken_chain` |
 | list_action | `none` · `send` · `receive` |
 | registration_step | `register` · `confirm` · `account_init` |
-| device_add_step | `request` · `confirm` · `result` |
+| device_add_step | `request` · `confirm` · `result` · `challenge` · `reveal` |
 | device_add_outcome | `approved` · `rejected` · `expired` |
-| device_add_discard | `not_confirmed` · `list_rejected` · `user_key_mismatch` · `unwrap_failed` · `commitment_lost` |
-| device_add_rejection | `user_rejected` · `device_id_mismatch` · `key_agreement_signature_invalid` |
+| device_add_discard | `not_confirmed` · `list_rejected` · `user_key_mismatch` · `unwrap_failed` · `commitment_lost` · `reveal_failed` · `sas_failed` |
+| device_add_rejection | `user_rejected` · `device_id_mismatch` · `key_agreement_signature_invalid` · `pending_conflict` · `commitment_missing` · `sas_failed` |
 | session_refusal | `role_client` · `unknown_device` · `self` |
 | message_rejection | `invalid` · `unknown_type` · `too_large` · `unexpected_reply` |
 | throttle_limit | `compat` · `realms` · `registration_address` · `registration_email` · `device_add_address` · `totp` |
@@ -316,5 +326,6 @@ Společná pole jako v auditní stopě realmu. `push_wake` a `mailbox_expired` p
 | push_platform | `fcm` · `apns` |
 | push_wake_reason | `mailbox` · `device_add` · `incoming_session` |
 | mailbox_operation | `push_register` · `push_unregister` · `mailbox_put` · `mailbox_fetch` · `mailbox_ack` |
+| device_add_pending_ignore | `duplicate` · `finished` · `limit` |
 
 <!-- END katalog -->

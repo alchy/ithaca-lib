@@ -30,6 +30,12 @@ namespace ithaca::io {
 
 namespace {
 
+// Prepise bajty nulami (volatile: zapis nejde vypustit) - prectena data muzou byt tajemstvi.
+void wipeBytes(std::vector<uint8_t>& bytes) noexcept {
+    volatile uint8_t* data = bytes.data();
+    for (size_t index = 0; index < bytes.size(); ++index) data[index] = 0;
+}
+
 Error ioError(const std::string& text) { return makeError(ErrorCode::Io, text); }
 
 void removeQuietly(const std::string& path) {
@@ -352,12 +358,19 @@ Result<std::vector<uint8_t>> readUnlogged(const std::string& path, size_t max_si
     if (size.value() > max_size) return tooLarge(path, max_size);
     std::vector<uint8_t> data(static_cast<size_t>(size.value()));
     const Result<size_t> read = readUpTo(file, data, path);
-    if (!read.ok()) return read.error();
-    data.resize(read.value());
-    // Soubor, ktery behem cteni narostl, se odmitne (velikost se cetla pred ctenim).
+    if (!read.ok()) {
+        wipeBytes(data);
+        return read.error();
+    }
+    // Soubor, ktery behem cteni narostl, se odmitne (velikost se cetla pred ctenim). Prectena
+    // data muzou byt tajemstvi - na chybove ceste se nuluji.
     const Result<bool> more = hasMoreData(file, path);
-    if (!more.ok()) return more.error();
-    if (more.value()) return ioError("file changed while reading: " + path);
+    if (!more.ok() || more.value()) {
+        wipeBytes(data);
+        if (!more.ok()) return more.error();
+        return ioError("file changed while reading: " + path);
+    }
+    data.resize(read.value());
     return data;
 }
 

@@ -11,7 +11,7 @@ flowchart LR
         n_include_ithaca_core_c_buffer_h["<b>c_buffer.h</b><br/>cResultCode()<br/>resetCBuffer()<br/>fillCBuffer()<br/>okStatus()<br/>releaseCBuffer()"]:::c50
         n_include_ithaca_core_result_h["<b>result.h</b><br/>ErrorCode<br/>errorCodeName()<br/>Error<br/>makeError()<br/>withSubcode()<br/>errorText()<br/>value()<br/>take()"]:::c50
         n_include_ithaca_core_version_h["<b>version.h</b><br/>versionString()<br/>versionMajor()<br/>versionMinor()<br/>versionPatch()"]:::c50
-        n_src_core_base32_cpp["<b>base32.cpp</b><br/>validSymbolCount()<br/>rfc4648Value()<br/>encodeWith()<br/>decodeSymbols()<br/>toVector()<br/>bytes()<br/>base32DecodeRequired()<br/>base32DecodeInto()<br/>… +8"]:::c50
+        n_src_core_base32_cpp["<b>base32.cpp</b><br/>wipe()<br/>validSymbolCount()<br/>rfc4648Value()<br/>encodeWith()<br/>decodeSymbols()<br/>toVector()<br/>bytes()<br/>base32DecodeRequired()<br/>… +9"]:::c50
         n_src_core_base45_cpp["<b>base45.cpp</b><br/>base45Value()<br/>base45Encode()<br/>base45DecodeInto()<br/>base45Decode()<br/>bytes()"]:::c50
         n_src_core_version_cpp["<b>version.cpp</b><br/>versionString()"]:::c50
     end
@@ -578,6 +578,6 @@ flowchart LR
 | `include/ithaca/core/c_buffer.h` | Spolecny tvar pameti a kodu chyb pro plocha C rozhrani (ap_buffer, AP_*) bez zavislosti na protokolu ap; v C++ pomocnici pro plneni a uvolneni bufferu a prevod ErrorCode na AP_*. | – | any | `cResultCode()`, `resetCBuffer()`, `fillCBuffer()`, `okStatus()`, `releaseCBuffer()` |
 | `include/ithaca/core/result.h` | Jednotne hlaseni chyb hodnotou: ErrorCode, Error (Status) a Result<T>. | – | any | `ErrorCode`, `errorCodeName()`, `Error`, `makeError()`, `withSubcode()`, `errorText()`, `value()`, `take()` |
 | `include/ithaca/core/version.h` | Verze knihovny ithaca-lib: cisla verze a funkce vracejici retezec verze. | – | any | `versionString()`, `versionMajor()`, `versionMinor()`, `versionPatch()` |
-| `src/core/base32.cpp` | Implementace Base32 (RFC 4648) a Crockford Base32: kodovani a striktni dekodovani. | – | any | `validSymbolCount()`, `rfc4648Value()`, `encodeWith()`, `decodeSymbols()`, `toVector()`, `bytes()`, `base32DecodeRequired()`, `base32DecodeInto()`, `base32DecodeNone()`, `crockfordDecodeCanonical()`, `crockfordDecodeInto()`, `crockfordDecodeHuman()`, `base32Encode()`, `base32Decode()`, `crockfordValue()`, `crockfordDecode()` |
+| `src/core/base32.cpp` | Implementace Base32 (RFC 4648) a Crockford Base32: kodovani a striktni dekodovani. | – | any | `wipe()`, `validSymbolCount()`, `rfc4648Value()`, `encodeWith()`, `decodeSymbols()`, `toVector()`, `bytes()`, `base32DecodeRequired()`, `base32DecodeInto()`, `base32DecodeNone()`, `crockfordDecodeCanonical()`, `crockfordDecodeInto()`, `crockfordDecodeHuman()`, `base32Encode()`, `base32Decode()`, `crockfordValue()`, `crockfordDecode()` |
 | `src/core/base45.cpp` | Implementace Base45 (RFC 9285): kodovani a striktni dekodovani. | – | any | `base45Value()`, `base45Encode()`, `base45DecodeInto()`, `base45Decode()`, `bytes()` |
 | `src/core/version.cpp` | Implementace funkci vracejicich verzi knihovny. | – | any | `versionString()` |

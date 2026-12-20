@@ -78,7 +78,11 @@ extern "C" {
 //   ap_*_mailbox_put / fetch / ack, ap_device_seal_to_device, ap_device_open_from_device,
 //   ap_device_connect_to_failure;
 // - katalog udalosti aplikace: ap_app_catalog_create / encode / free.
-#define AP_API_VERSION 10100
+// 10200 (revize bezpecnosti parovani v2, jen pridava): ap_*_confirm_pairing_sas; volba
+// "require_pairing_commitment" (konfigurace klienta, options ap_device_open); "key_agreement_signature"
+// kontaktu (ap_device_set_contact_peers); *_wake smi bezet soubezne s *_free; funkce, ktere frontu
+// vybiraji (take_* / wait_events), s NULL vystupem nic nevyberou.
+#define AP_API_VERSION 10200
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -465,6 +469,7 @@ AP_API int32_t ap_session_connection_take_log(ap_session_connection* session, ap
 AP_API int32_t ap_session_connection_close(ap_session_connection* session);
 // Probudi ap_session_connection_wait jineho vlakna: v udalostech prijde {"event":"woken"} (posledni
 // v poli). Kdyz nikdo neceka, probuzeni se zapamatuje pro pristi wait. Smi volat libovolne vlakno. (od 10100)
+// Od 10200 i soubezne s ap_session_connection_free (jako ap_device_session_wake).
 AP_API int32_t ap_session_connection_wake(ap_session_connection* session);
 
 // ---- Varianty s casem volani a zmena seznamu zarizeni (od verze 1.3.0) ----
@@ -642,7 +647,9 @@ AP_API int32_t ap_device_session_state(const ap_device_session* session, ap_buff
 AP_API int32_t ap_device_session_close(ap_device_session* session);
 // Probudi ap_device_session_receive jineho vlakna: vrati se hned s "woken":true v out_info_json.
 // Kdyz zrovna nikdo neceka, probuzeni se zapamatuje pro pristi receive. Smi volat libovolne vlakno
-// (i soucasne s receive); po zavreni relace nic nedela. (od 10100)
+// (i soucasne s receive); po zavreni relace nic nedela. (od 10100) Od 10200 smi bezet i soubezne
+// s ap_device_session_free: free pocka na rozbehnute probuzeni a pozdejsi wake vrati
+// AP_INVALID_ARGUMENT (handle se nedereferencuje).
 AP_API int32_t ap_device_session_wake(ap_device_session* session);
 
 // ---- Primitiva pod protokolem (od verze 1.1.0): kodovani, hashe, KDF, zapeceteni, soukrome soubory ----
@@ -717,6 +724,12 @@ AP_API int32_t ap_shred_file(const char* path);
 // platform: "fcm" | "apns". token: 1..4096 tisknutelnych ASCII znaku (tajemstvi, nikam se neloguje).
 // box: 1..32768 B (pro relay nepruhledny). expires_in: 1..604800 s. max_items: 1..64.
 // item_ids: zretezena 16B id (1..64 kusu, bez opakovani).
+// *_confirm_pairing_sas: uzivatel na schvalujicim zarizeni potvrdil shodu kratkeho kodu
+// (zalozni cesta bez QR). Zadost se zavazkem jde schvalit (*_approve_device_add) az po overenem QR
+// (*_verify_pairing_qr == AP_OK) nebo po tomto potvrzeni, jinak AP_INVALID_ARGUMENT.
+AP_API int32_t ap_client_confirm_pairing_sas(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms);
+AP_API int32_t ap_connection_confirm_pairing_sas(ap_connection* connection, const uint8_t* pairing_id, size_t size);
+AP_API int32_t ap_device_confirm_pairing_sas(ap_device* device, const uint8_t* pairing_id, size_t size);
 AP_API int32_t ap_client_claim_device_add(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms);
 AP_API int32_t ap_client_verify_pairing_qr(ap_client* client, const uint8_t* pairing_id, size_t size, const char* qr_text,
                                            uint64_t now_ms);

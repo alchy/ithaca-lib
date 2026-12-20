@@ -59,7 +59,7 @@ systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují –
 | `ithaca/crypto/random.h` | `randomBytes`, `randomSecret` |
 | `ithaca/crypto/hash.h` | `sha256`, `Sha256Stream`, `hmacSha256`, `hmacSha1`, `hmacSha512`, `hkdfSha256`, `hkdfSha256Extract`, `hkdfSha256Expand` |
 | `ithaca/crypto/blake2b.h` | `blake2b`, `blake2bKeyed` (RFC 7693) |
-| `ithaca/crypto/argon2.h` | `Argon2Params`, `argon2id`, `argon2idWithSecret` (RFC 9106) |
+| `ithaca/crypto/argon2.h` | `Argon2Params`, `argon2id`, `argon2idWithSecret` (RFC 9106), `validateArgon2Params` |
 | `ithaca/crypto/aead.h` | `AeadAlgorithm`, `aeadSeal`, `aeadOpen` |
 | `ithaca/crypto/x25519.h` | `X25519KeyPair`, `x25519GenerateKeyPair`, `x25519KeyPairFromPrivateKey`, `x25519SharedSecret` |
 | `ithaca/crypto/p256.h` | `P256KeyPair`, `p256GenerateKeyPair`, `p256KeyPairFromPrivateKey`, `p256ParsePublicKey`, `p256Sign`, `p256Verify`, `p256SharedSecret` |
@@ -566,6 +566,7 @@ Result<SecretBytes> argon2id(const SecretBytes& password, ByteView salt, const A
                              size_t output_size);
 Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView salt, const SecretBytes& secret,
                                        ByteView associated_data, const Argon2Params& params, size_t output_size);
+Status validateArgon2Params(const Argon2Params& params, const Argon2Params& minimum, const Argon2Params& maximum);
 ```
 
 - **Účel:** odvození klíče z hesla nebo PINu podle RFC 9106 (Argon2id, verze 0x13), např. klíč
@@ -596,6 +597,11 @@ Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView sal
   na PIN nestačí: PIN má málo možností a z uloženého údaje by šel vyzkoušet celý; klíčovaný hash má smysl
   jen tehdy, když jeho klíč je tajný a leží mimo dosah útočníka (Keystore / Secure Enclave), jinak
   použijte `argon2idWithSecret` (viz Krátký PIN). Počet neúspěšných pokusů vždy hlídá aplikace.
+  **Parametry načtené ze záznamu se před výpočtem ověří** proti mezím aplikace:
+  `Status crypto::validateArgon2Params(params, minimum, maximum)` (každé pole v `<minimum, maximum>`
+  a zároveň meze knihovny; jinak `InvalidArgument` – záznam je poškozený nebo podvržený, PIN
+  neověřovat). Meze knihovny (až 4 GiB) chrání jen před nesmyslnou hodnotou, ne před DoS na telefonu.
+  V C a Pythonu stejnou kontrolu napíše aplikace (porovnat `m`, `t`, `p` se svými konstantami).
   Ověření v C++:
 
   <!-- doc-check
@@ -605,7 +611,11 @@ Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView sal
   crypto::SecretBytes pin; std::vector<uint8_t> stored_salt, stored_verifier; crypto::Argon2Params params;
   -->
   ```cpp
-  // stored_salt, stored_verifier a params jsou z uloženého záznamu; pin je SecretBytes z UI
+  // stored_salt, stored_verifier a params jsou z uloženého záznamu; pin je SecretBytes z UI.
+  // Parametry ze záznamu nejdřív ověřit proti mezím aplikace (podvržený záznam: 4 GiB = DoS,
+  // snížené minimum = levnější hrubá síla na offline kopii).
+  const crypto::Argon2Params minimum{19456, 2, 1}, maximum{262144, 8, 4};
+  if (Status limits = crypto::validateArgon2Params(params, minimum, maximum); !limits.ok()) return limits;
   Result<crypto::SecretBytes> verifier = crypto::argon2id(pin, stored_salt, params, 32);
   if (!verifier.ok()) return verifier.error();             // poškozený záznam / paměť
   const bool pin_ok = crypto::constantTimeEqual(verifier.value().view(), stored_verifier);
@@ -792,7 +802,7 @@ přidružená data – určuje vrstva L2 a `docs/protocols/`.)
 | `test_crypto_hmac` | HMAC-SHA1 (RFC 2202, všech 7 případů), HMAC-SHA512 (RFC 4231, všech 7 případů, případ 5 zkrácený), prázdný klíč, příliš dlouhý klíč |
 | `test_crypto_sha256_stream` | vektory FIPS 180-4 po různě velkých částech, 1 MiB proti `sha256`, `finish` dvakrát, `reset`, přesun |
 | `test_crypto_blake2b` | RFC 7693 příloha A („abc“), autotest přílohy E (délky výstupu 20/32/48/64 B, vstupy 0–1024 B, bez klíče i s klíčem, souhrnný hash), meze |
-| `test_crypto_argon2` | RFC 9106 kap. 5.3 (Argon2id se secret a AAD), `argon2id` = `argon2idWithSecret` s prázdnými vstupy, meze parametrů |
+| `test_crypto_argon2` | RFC 9106 kap. 5.3 (Argon2id se secret a AAD), `argon2id` = `argon2idWithSecret` s prázdnými vstupy, meze parametrů, `validateArgon2Params` (podvržený záznam) |
 | `test_crypto_example` | příklad z této stránky |
 
 Klient TLS se zkouší se skutečným serverem na `127.0.0.1` v testech transportu

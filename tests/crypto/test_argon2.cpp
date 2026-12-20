@@ -67,3 +67,19 @@ TEST_CASE("argon2id: meze parametru (InvalidArgument pred alokaci)") {
     CHECK(crypto::argon2id(password, salt, {64, 1, 1}, 1025).error().code == ErrorCode::InvalidArgument);
     CHECK(crypto::argon2id(password, salt, {64, 1, 1}, 4).ok());
 }
+
+TEST_CASE("argon2id GD1-7: parametry z ulozeneho zaznamu se overi proti mezim aplikace") {
+    const crypto::Argon2Params minimum{19456, 2, 1};
+    const crypto::Argon2Params maximum{262144, 8, 4};
+    CHECK(crypto::validateArgon2Params({65536, 3, 4}, minimum, maximum).ok());
+    CHECK(crypto::validateArgon2Params(minimum, minimum, maximum).ok());
+    CHECK(crypto::validateArgon2Params(maximum, minimum, maximum).ok());
+    // Podvrzeny zaznam: 4 GiB (DoS) nebo snizena cena (levnejsi hruba sila na offline kopii).
+    CHECK(crypto::validateArgon2Params({crypto::kArgon2MaxMemoryKib, 3, 4}, minimum, maximum).code == ErrorCode::InvalidArgument);
+    CHECK(crypto::validateArgon2Params({8, 1, 1}, minimum, maximum).code == ErrorCode::InvalidArgument);
+    CHECK(crypto::validateArgon2Params({65536, 1, 4}, minimum, maximum).code == ErrorCode::InvalidArgument);
+    CHECK(crypto::validateArgon2Params({65536, 3, 5}, minimum, maximum).code == ErrorCode::InvalidArgument);
+    // Meze knihovny plati i pri volnejsich mezich aplikace; minimum nad maximem je chyba volajiciho.
+    CHECK(crypto::validateArgon2Params({8, 1, 4}, {0, 0, 0}, {UINT32_MAX, UINT32_MAX, UINT32_MAX}).code == ErrorCode::InvalidArgument);
+    CHECK(crypto::validateArgon2Params({65536, 3, 4}, maximum, minimum).code == ErrorCode::InvalidArgument);
+}

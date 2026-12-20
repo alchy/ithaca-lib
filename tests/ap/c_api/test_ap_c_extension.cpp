@@ -6,9 +6,13 @@
 #include <ithaca/ap/ap_c_extension.h>
 #include <ithaca/crypto/p256.h>
 
+#include "../../../src/ap/c_api/c_api_support.h"
+
 #include <cstring>
 #include <functional>
+#include <atomic>
 #include <memory>
+#include <thread>
 #include <string>
 
 using namespace ithaca;
@@ -142,5 +146,27 @@ TEST_CASE("c_extension: adapter podepisuje a dohaduje klici z tabulky; destroy j
         std::function<void()> arm;
         REQUIRE(makeCallbackDeviceKeys(&anonymous, store_name, arm).ok());
         CHECK(store_name == "external");
+    }
+}
+
+TEST_CASE("ap_c GD2-9: wake z jineho vlakna soubezne s free nesaha na uvolnenou relaci (TSan)") {
+    namespace c_api = ithaca::ap::c_api;
+    for (int round = 0; round < 50; ++round) {
+        auto* target = new std::vector<int>(1, 0);   // stoji za handle relace
+        c_api::registerWakeTarget(target);
+        std::atomic<bool> running{false};
+        std::atomic<int>  woken{0};
+        std::thread waker([&] {
+            running = true;
+            for (int index = 0; index < 2000; ++index) {
+                if (c_api::wakeIfLive(target, [target] { ++(*target)[0]; })) ++woken;
+            }
+        });
+        while (!running) std::this_thread::yield();
+        c_api::unregisterWakeTarget(target);   // jako *_free: od ted wake handle nedereferencuje
+        delete target;
+        waker.join();
+        CHECK_FALSE(c_api::wakeIfLive(target, [] { FAIL("wake po free"); }));
+        CHECK(woken.load() <= 2000);
     }
 }

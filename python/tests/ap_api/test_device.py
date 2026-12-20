@@ -410,6 +410,28 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(device.wait_events(0), [])
         self.assertEqual(device.devices(), [])
 
+    def test_seal_to_contact_needs_signed_key_agreement_key(self):
+        """GD2-10: zapeceti kontaktu jen s overenym podpisem dohodoveho klice (klic predany pres JSON)."""
+        import ithaca.ap.core as core
+        device = self.device("pc")
+        contact_keys = core.DeviceKeys.generate()
+        other_keys = core.DeviceKeys.generate()
+        contact = contact_keys.describe()
+        other = other_keys.describe()
+        record = {"device_id": contact.device_id, "signing_key": contact.signing_key,
+                  "key_agreement_key": contact.key_agreement_key, "user_fp": bytes(32)}
+        device.set_contact_peers([record])
+        with self.assertRaises(ap.NotFoundError):
+            device.seal_to_device(contact.device_id, b"zprava", b"aad")         # podpis chybi
+        device.set_contact_peers([dict(record, key_agreement_signature=other.key_agreement_signature)])
+        with self.assertRaises(ap.VerificationFailedError):
+            device.seal_to_device(contact.device_id, b"zprava", b"aad")         # podpis jineho klice
+        device.set_contact_peers([dict(record, key_agreement_signature=contact.key_agreement_signature)])
+        box = device.seal_to_device(contact.device_id, b"zprava", b"aad")
+        self.assertEqual(len(box), len(b"zprava") + 82)
+        contact_keys.free()
+        other_keys.free()
+
     def test_context_managers_hardware_keys_group_edges_contacts_and_revocation_cutoff(self):
         # Ciste Python P-256 primitivum (bez cizich balicku) pro zive end-to-end overeni ap.HardwareKeys.
         p_mod = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF

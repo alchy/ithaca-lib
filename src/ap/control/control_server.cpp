@@ -1417,9 +1417,22 @@ Status ControlServer::completeVersion2(const CommandResult& result, bool& handle
         }
         if (result.mailbox_items.size() > fetch->max_items) return badCall("mailbox_fetch returned more items than max_items");
         MailboxFetchResult reply{result.mailbox_items, result.mailbox_more};
-        // Polozky, ktere se nevejdou do jedne zpravy, zustanou u relay na pristi fetch.
-        while (!reply.items.empty() && !encodeResult(active_->request.request_id, reply).ok()) {
-            reply.items.pop_back();
+        // Polozky, ktere se nevejdou do jedne zpravy, zustanou u relay na pristi fetch. Nejdelsi
+        // vejdouci se prefix hleda puleni (nejvys ~log2(64) + 1 kodovani, ne jedno na kazdou polozku).
+        if (!encodeResult(active_->request.request_id, reply).ok()) {
+            const std::vector<MailboxItem> all = std::move(reply.items);
+            size_t fits = 0;                 // prefix teto delky se vejde (0 = prazdna odpoved)
+            size_t too_long = all.size();    // prefix teto delky se nevejde
+            while (too_long - fits > 1) {
+                const size_t middle = fits + (too_long - fits) / 2;
+                reply.items.assign(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(middle));
+                if (encodeResult(active_->request.request_id, reply).ok()) {
+                    fits = middle;
+                } else {
+                    too_long = middle;
+                }
+            }
+            reply.items.assign(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(fits));
             reply.more = true;
         }
         if (!encodeResult(active_->request.request_id, reply).ok()) return badCall("mailbox_fetch result is outside the schema");

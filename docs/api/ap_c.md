@@ -181,7 +181,7 @@ stávajícího se nemění, jen přidává. Kontrola u volajícího: `ap_api_ver
 | odvolání a přejmenování (1.3.0) | `ap_client_revoke_device`, `ap_client_rename_device`, `ap_connection_revoke_device`, `ap_connection_rename_device` |
 | primitiva (`10100`) | `ap_base32_*`, `ap_crockford_*`, `ap_base45_*`, `ap_hmac_sha1`, `ap_hmac_sha512`, `ap_blake2b`, `ap_sha256_stream_*`, `ap_argon2id`, `ap_seal_to_device*`, `ap_verify_key_agreement_signature`, `ap_open_from_device`, `ap_read_private_file`, `ap_shred_file` – viz [Primitiva](#primitiva) |
 | párování se závazkem (verze 2) | `ap_pairing_commit`, `ap_pairing_verify_commit`, `ap_pairing_sas`, `ap_pairing_qr_text`, `ap_pairing_qr_parse`, `ap_pairing_qr_verify` – vstupy JSON s bajty v hex (`pairing_id`, `signing_key`, `key_agreement_key`, `user_public_key`, `nonce_a`, `nonce_b`, `commit`); chyby `AP_FORMAT`, `AP_UNSUPPORTED`, `AP_INVALID_ARGUMENT` (QR jiné žádosti), `AP_VERIFICATION_FAILED` (podvrh) |
-| verze 2 – automat, spojení, fasáda | `ap_{client,connection,device}_claim_device_add`, `…_verify_pairing_qr`, `…_register_push`, `…_unregister_push`, `…_mailbox_put`, `…_mailbox_fetch`, `…_mailbox_ack` (`item_ids` = zřetězená 16B id); bez vyjednané verze 2 `AP_UNSUPPORTED` |
+| verze 2 – automat, spojení, fasáda | `ap_{client,connection,device}_claim_device_add`, `…_verify_pairing_qr`, `…_confirm_pairing_sas` (od 10200; schválení žádosti se závazkem bez ověřeného QR jen po něm), volba `"require_pairing_commitment"` (konfigurace klienta / options `ap_device_open`), klíč `"key_agreement_signature"` v `ap_device_set_contact_peers` (bez něj `ap_device_seal_to_device` kontaktu = `AP_NOT_FOUND`), `…_register_push`, `…_unregister_push`, `…_mailbox_put`, `…_mailbox_fetch`, `…_mailbox_ack` (`item_ids` = zřetězená 16B id); bez vyjednané verze 2 `AP_UNSUPPORTED` |
 | zapečetění boxu fasádou | `ap_device_seal_to_device` (klíč cíle ze seznamu účtu / kontaktu), `ap_device_open_from_device` (klíče profilu) – [mailbox.md kap. 3a](../ap/mailbox.md#3a-zapečetění-a-otevření-boxu-fasádou) |
 | typovaný důvod spojení | `ap_device_connect_to_failure` (`*out_failure`: 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline, 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other), `ap_connect_failure_name` |
 | nad sítí – compat | `ap_relay_compat` |
@@ -205,19 +205,21 @@ kódy k zobrazení mají navíc text ve skupinách pod klíčem `<jméno>_displa
 knihovna je nikam nezapisuje. `ap_device_session_receive` vrací zvlášť JSON
 `{"closed","clean","reason","failure","woken"}` a zvlášť data. `ap_device_session_wake(session)`
 probudí `receive` jiného vlákna (`"woken":true`; když nikdo nečeká, zapamatuje se pro příští
-receive; po zavření nic nedělá; chyba jen `AP_INVALID_ARGUMENT` pro NULL) – význam viz
+receive; po zavření nic nedělá; chyba jen `AP_INVALID_ARGUMENT` pro NULL a pro už uvolněnou relaci) – význam viz
 [`Session::wake`](ap_device.md#probuzení-relace-wake):
 
 Signatura: `int32_t ap_device_session_wake(ap_device_session* session);` → `AP_OK`, nebo
-`AP_INVALID_ARGUMENT` pro NULL. Smí ji volat libovolné vlákno, i souběžně s receive (receive
-jedné relace smí v jednu chvíli volat jen jedno vlákno, wake a send kterékoli).
+`AP_INVALID_ARGUMENT` pro NULL a pro už uvolněnou relaci. Smí ji volat libovolné vlákno, i souběžně
+s receive (receive jedné relace smí v jednu chvíli volat jen jedno vlákno, wake a send kterékoli)
+a od 10200 i souběžně s `ap_device_session_free`: knihovna drží registr živých relací, free relaci
+nejdřív odregistruje (počká na rozběhnuté probuzení) a pozdější wake handle nedereferencuje.
 `ap_device_session_receive(session, timeout_ms, &info, &data)` vrací `AP_OK` i při konci relace
 (`"closed":true`) a při probuzení (`"woken":true`; data, která přišla zároveň, jsou v témže
 volání a `woken` je přitom `true`; probuzení bez dat má `size` 0); po vypršení meze `AP_OK`, prázdná data a
 všechny příznaky `false`; `ap_device_session_wake` vrací `AP_OK` i po zavření; `timeout_ms`
 v ms, 0 = nečeká, -1 = bez meze. `ap_buffer_free` na `{NULL, 0}` je dovolené. Relaci dá
 `ap_device_connect_to` / `ap_device_accept_incoming`, uvolní `ap_device_session_free` (až po
-skončení vláken, která na ni volají receive/wake). Pořadí výstupů: C `(…, &info, &data)`, Python
+skončení vláken, která na ni volají receive; wake smí běžet souběžně, od 10200). Pořadí výstupů: C `(…, &info, &data)`, Python
 `(data, info)` – Python vrací nejdřív data, protože to je běžný případ. Probuzení
 je jednorázové, ale zapamatované: projeví se právě v jednom receive (`"woken":true`), i když
 přišlo dřív, než receive začal čekat; víc volání před jedním receive = jedno probuzení.
@@ -242,7 +244,7 @@ void send_outgoing_queue(ap_device_session* session);
                                      ap_buffer* out_info_json, ap_buffer* out_data);
    int32_t ap_device_session_send(ap_device_session* session, const uint8_t* data, size_t size);
    int32_t ap_device_session_close(ap_device_session* session);
-   int32_t ap_device_session_wake(ap_device_session* session);   -- vzdy AP_OK, NULL = AP_INVALID_ARGUMENT
+   int32_t ap_device_session_wake(ap_device_session* session);   -- AP_OK; NULL nebo uvolnena relace = AP_INVALID_ARGUMENT
    void    ap_device_session_free(ap_device_session* session);
    Vlakna a mutex v C dodava aplikace (pthread, C11 threads, Win32); knihovna je nema.
    ap_device_session_close z jineho vlakna ukonci cekajici receive (vrati AP_OK a "closed":true)
@@ -303,7 +305,7 @@ session.wake()                                # z jineho vlakna; vyjimka jen Val
 
 Nízkoúrovňová `ap_session_connection_wake(ap_session_connection*)`
 funguje stejně (`int32_t ap_session_connection_wake(ap_session_connection* session)` → `AP_OK` /
-`AP_INVALID_ARGUMENT` pro NULL); probuzení přijde v `out_events_json` z
+`AP_INVALID_ARGUMENT` pro NULL a uvolněnou relaci; od 10200 i souběžně s `ap_session_connection_free`); probuzení přijde v `out_events_json` z
 `int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeout_ms, ap_buffer* out_events_json, ap_buffer* out_data)` jako poslední
 prvek `{"event":"woken"}` (Python `ap.core.SessionConnection.wake()`). Objekty fasády smí volat víc vláken;
 `*_free` ne během jiného volání nad stejným objektem.

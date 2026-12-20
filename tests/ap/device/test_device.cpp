@@ -11,6 +11,7 @@
 #include <ithaca/ap/device/device.h>
 #include <ithaca/ap/secure/fingerprint.h>
 #include <ithaca/ap/secure/seal.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/software_device_keys.h>
 
 #include <filesystem>
@@ -296,6 +297,23 @@ TEST_CASE("device: sealToDevice / openFromDevice - kontakt s dohodovym klicem, v
     me->setContactPeers({peer});
     CHECK(me->sealToDevice(peer.device_id, text, aad).error().code == ErrorCode::NotFound);   // kontakt bez klice
     peer.key_agreement_public_key = peer_keys->keyAgreementPublicKey();
+    me->setContactPeers({peer});
+    // GD2-10: dohodovy klic kontaktu bez podpisu se nepouzije (NotFound), s cizim podpisem
+    // ani pri nesouhlasnem device_id taky ne (VerificationFailed).
+    CHECK(me->sealToDevice(peer.device_id, text, aad).error().code == ErrorCode::NotFound);
+    std::unique_ptr<crypto::SoftwareDeviceKeys> other_keys = crypto::SoftwareDeviceKeys::generate().take();
+    const Result<crypto::P256Signature> foreign = secure::signKeyAgreementKey(*other_keys);
+    REQUIRE(foreign.ok());
+    peer.key_agreement_signature = foreign.value();
+    me->setContactPeers({peer});
+    CHECK(me->sealToDevice(peer.device_id, text, aad).error().code == ErrorCode::VerificationFailed);
+    const Result<crypto::P256Signature> peer_signature = secure::signKeyAgreementKey(*peer_keys);
+    REQUIRE(peer_signature.ok());
+    peer.key_agreement_signature = peer_signature.value();
+    device::ContactPeer wrong_id = peer;
+    wrong_id.signing_public_key = other_keys->signingPublicKey();
+    me->setContactPeers({wrong_id});
+    CHECK(me->sealToDevice(peer.device_id, text, aad).error().code == ErrorCode::VerificationFailed);
     me->setContactPeers({peer});
     const Result<std::vector<uint8_t>> sealed = me->sealToDevice(peer.device_id, text, aad);
     REQUIRE(sealed.ok());

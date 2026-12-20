@@ -116,10 +116,13 @@ enum class EventId : uint16_t {
     MailboxFetch = 100,   // mailbox_fetch
     MailboxAck = 101,   // mailbox_ack
     MailboxExpired = 102,   // mailbox_expired
+    DeviceAddPendingIgnored = 103,   // device_add_pending_ignored
+    PairingSasConfirmed = 104,   // pairing_sas_confirmed
+    DeviceAddClaimedIgnored = 105,   // device_add_claimed_ignored
 };
 
 // Pocet udalosti katalogu.
-inline constexpr size_t kEventCount = 103;
+inline constexpr size_t kEventCount = 106;
 
 // Nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach).
 inline constexpr size_t kEventMessageMaxBytes = 2551;
