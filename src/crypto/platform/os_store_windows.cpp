@@ -390,15 +390,22 @@ Result<std::unique_ptr<NativeKeyPair>> openNative(std::string_view kind, std::st
     if (!provider.ok()) return provider.error();
     Key sign_key;
     Key agree_key;
+    int missing = 0;
     for (auto [key, role] : {std::pair<Key*, const char*>{&sign_key, "sign"}, std::pair<Key*, const char*>{&agree_key, "agree"}}) {
         const SECURITY_STATUS status =
             NCryptOpenKey(provider.value().get(), key->out(), keyName(role, slot_hex).c_str(), 0, NCRYPT_SILENT_FLAG);
-        if (keyMissing(status)) return makeError(ErrorCode::NotFound, std::string(kind) + ": key not found");
+        if (keyMissing(status)) {
+            ++missing;
+            continue;
+        }
         if (status != ERROR_SUCCESS) {
             // Prechodna chyba TPM neni "klic chybi": fail-closed Device, nikdy nova identita.
             return makeError(ErrorCode::Device, std::string(kind) + ": NCryptOpenKey failed (" + ncryptStatus(status) + ")");
         }
     }
+    if (missing == 2) return makeError(ErrorCode::NotFound, std::string(kind) + ": key not found");
+    // Pulka paru (pad mezi zalozenim klicu): Format, ne NotFound - jinak by open() zakladal znovu.
+    if (missing == 1) return makeError(ErrorCode::Format, std::string(kind) + ": partial key pair (call deleteKeys)");
     return pairOf(provider.take(), std::move(sign_key), std::move(agree_key));
 }
 

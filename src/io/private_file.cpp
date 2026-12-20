@@ -716,8 +716,11 @@ Result<bool> isPrivateDirectory(const std::string& path) {
     if (st.type() == std::filesystem::file_type::not_found) return makeError(ErrorCode::NotFound, "no such directory: " + path);
     if (ec) return ioError("cannot read the type of " + path + ": " + ec.message());
     if (st.type() == std::filesystem::file_type::regular) return makeError(ErrorCode::NotFound, "no such directory: " + path);
-    // Odkaz, junction (MSVC ho hlasi jako vlastni typ) a jine body reparse: nikdy soukroma slozka.
-    if (st.type() != std::filesystem::file_type::directory) return false;
+    if (st.type() != std::filesystem::file_type::directory) return false;   // odkaz nebo jiny typ
+    // Junction a jine body reparse: rozhoduje atribut, ne typ z STL (ten junction muze hlasit jako slozku).
+    const DWORD attributes = GetFileAttributesW(fs_path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES) return ioError("cannot read the attributes of " + path + ": " + systemError(GetLastError()));
+    if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) return false;
     // Predpoklad: ACL se cte podle cesty; zamenit cestu mezi kontrolou typu a ctenim zvladne jen ten,
     // kdo smi psat do nadrazene slozky. Funkce jen kontroluje, zakladani resi ensurePrivateDirectory
     // nad popisovacem.

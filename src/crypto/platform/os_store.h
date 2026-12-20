@@ -70,7 +70,7 @@ std::vector<NativeKind> nativeKinds();
 // Druh, kde soukrome skalary drzi uloziste tajemstvi OS (macOS "macos_keychain"); nullptr = neni.
 const char* secretHeldKind() noexcept;
 
-// Otevre ulozeny par. NotFound = neni; Unsupported = druh na tomto stroji nejde (napr. bez entitlementu).
+// Otevre ulozeny par. NotFound = neni ani jeden klic; Format = jen pulka paru; Unsupported = druh na tomto stroji nejde (napr. bez entitlementu).
 Result<std::unique_ptr<NativeKeyPair>> openNative(std::string_view kind, std::string_view slot_hex);
 // Zalozi novy par. Unsupported = druh na tomto stroji nejde (zkusi se dalsi).
 Result<std::unique_ptr<NativeKeyPair>> createNative(std::string_view kind, std::string_view slot_hex);

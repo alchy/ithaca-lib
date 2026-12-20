@@ -345,12 +345,17 @@ Status PlatformDeviceKeys::deleteKeys(const Options& options) {
         const Result<Marker> marker = decodeMarker(options, stored.value());
         if (marker.ok()) marker_kind = std::string(marker.value().kind);
     }
+    bool keep_marker = false;
     for (const platform::NativeKind& kind : platform::nativeKinds()) {
         const Status status = platform::deleteNative(kind.name, slot.value().slot_hex);
         if (!status.ok() && status.code == ErrorCode::Unsupported && marker_kind != kind.name) continue;
+        // Klice druhu ze znacky se smazat nepodarilo: znacka zustane, aby dalsi deleteKeys znovu hlasil
+        // chybu (bez ni by druhe volani hlasilo uspech a klic v cipu zustal).
+        if (!status.ok() && marker_kind == kind.name) keep_marker = true;
         keep(status);
     }
     if (platform::secretHeldKind() != nullptr) keep(platform::deleteSecret(scalarSlot(options, slot.value())));
+    if (keep_marker) return first;
     std::error_code ec;
     std::filesystem::remove(util::u8path(slot.value().marker_path), ec);   // neexistujici znacka neni chyba
     if (ec) keep(makeError(ErrorCode::Io, "PlatformDeviceKeys: cannot delete key marker: " + ec.message()));
