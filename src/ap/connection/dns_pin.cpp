@@ -19,6 +19,7 @@
 #include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/crypto/tls.h>
 
+// nlohmann::json primo: ap_connection nesmi zaviset na io (docs/layers.json), io::Json je jen alias.
 #include <nlohmann/json.hpp>
 
 #include <algorithm>

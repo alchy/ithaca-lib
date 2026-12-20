@@ -137,3 +137,11 @@ TEST_CASE("secret_store: soubezne loadOrCreate vrati vsem stejne tajemstvi (regr
     REQUIRE(stored.ok());
     CHECK(crypto::constantTimeEqual(stored.value().view(), seen[0]));
 }
+
+TEST_CASE("secret_store: bajt 0 ve service nebo account = InvalidArgument (sloty se nepotkaji)") {
+    using namespace std::string_literals;
+    const std::string dir = (std::filesystem::temp_directory_path() / "ithaca-nul-test").string();
+    CHECK(PlatformSecretStore::loadSecret("a\0b"s, "c", dir).error().code == ErrorCode::InvalidArgument);
+    CHECK(PlatformSecretStore::loadSecret("a", "b\0c"s, dir).error().code == ErrorCode::InvalidArgument);
+    CHECK(PlatformSecretStore::storeSecret("a", "b\0c"s, dir, std::vector<uint8_t>(4, 1)).code == ErrorCode::InvalidArgument);
+}

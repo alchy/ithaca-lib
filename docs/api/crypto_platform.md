@@ -22,8 +22,10 @@ druh `windows_cng` (`DeviceKeyStorage::File`): klíč leží v souboru, ale ten 
 KSP) a chrání ho DPAPI, ne aplikace. Je to přípustný stav na Windows bez TPM; aplikace ho pozná ze
 `storage()` a může ho uživateli ukázat.
 
-Aplikace obvykle **nepoužívá `PlatformDeviceKeys` přímo**: fasáda [ap_device](ap_device.md) ho otevře
-sama (`key_store = "platform"`) a druh úložiště ukáže v `DeviceStatus::key_store`. Přímé použití je pro
+Aplikace obvykle **nepoužívá `PlatformDeviceKeys` přímo**: C API `ap_device_open` s `"key_store": "platform"`
+(Python `ap.Device(..., key_store="platform")`) klíče otevře v [ap_c](ap_c.md) a předá je fasádě
+[ap_device](ap_device.md); druh úložiště je pak v `DeviceStatus::key_store`. C++ fasáda sama na
+`crypto_platform` nezávisí (dostane hotový port `DeviceKeys`). Přímé použití je pro
 kód, který stojí pod fasádou, a pro testy.
 
 - **`PlatformDeviceKeys`** – identita zařízení (dva klíče P-256: podpisový a dohodový) jako
@@ -164,7 +166,9 @@ Metody:
   (softwarový KSP, klíč v souboru profilu Windows chráněný DPAPI).
 - `fallbackReason()` – proč klíče nejsou v čipu, když `open()` při založení přešel na záložní úložiště
   (texty chyb čipu, např. `-34018` bez entitlementu nebo `errSecParam`, případně `use_hardware=false`);
-  prázdné = bez záložní cesty nebo klíče jen otevřené podle značky. Bez tajemství.
+  prázdné = bez záložní cesty nebo klíče jen otevřené podle značky. Důvod se neukládá: po dalším
+  startu je prázdný i u `Keychain` / `File` (aplikace ho zaloguje při založení, kdy `created()` = `true`).
+  Bez tajemství.
 
 **Záložní cesta je vidět jen ve stavu, knihovna ji neloguje.** macOS mapuje `-34018`, `errSecNotAvailable`,
 `errSecUnimplemented`, `errSecParam` i `errSecNoSuchAttr` na `Unsupported` čipu a `open()` pak použije
@@ -191,6 +195,8 @@ Pravidla (fail-closed):
 - Značka je, ale klíč v OS chybí (smazaný, jiný uživatel, obnova systému) → `Device`. Nová identita
   se nezaloží; uživatel musí profil vědomě smazat (`deleteKeys`) a zařízení znovu spárovat.
 - Klíč v OS je, ale značka chybí (osiřelý klíč) → `Format`. Řešení: `deleteKeys` a nové `open`.
+  Čip, který proces nevidí (bez entitlementu), osiřelý klíč neukáže; `open()` pak založí klíče jinde
+  (značka chyběla, žádná identita se neztrácí).
 - Značka nepatří uživateli nebo k ní má přístup někdo další → `VerificationFailed`.
 - Veřejné klíče v OS se liší od značky → `VerificationFailed`.
 

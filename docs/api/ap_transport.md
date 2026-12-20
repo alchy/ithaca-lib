@@ -141,7 +141,11 @@ Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_an
 **Stav jiný než 200 chyba není**: `httpGet` vrátí `ok()` a stav je v `head.status`; jak ho naložit,
 rozhoduje volající (ukázka níže z něj dělá `Io`). `ConnectFailure` (je-li předán) dostane důvod selhání
 spojení (`dns`, `tcp`, `tls`, `certificate`, `timeout`). `RelayAddress{"host", 443}` je přímé složení,
-`RelayAddress::parse("host")` přijme i text s portem a bez portu dá 443 (`kDefaultRelayPort`).
+`RelayAddress::parse("host")` přijme i text s portem a bez portu dá 443 (`kDefaultRelayPort`);
+`RelayAddress` má pole `host` (`std::string`) a `port` (`uint16_t`). Meze času jsou v `TransportOptions`:
+`connect_timeout_ms` (TCP, výchozí 10 s) a `open_timeout_ms` (celý požadavek, výchozí 20 s); mez těla
+`max_http_body_size` (64 KiB). Chyby spojení: `NotFound` (jméno), `Timeout`, `VerificationFailed`
+(certifikát), `Io` (TCP, TLS), `Format` (odpověď není HTTP nebo je tělo nad mez).
 
 Hlavička `Accept` je ve výchozí verzi `application/json`. Přetížení s parametrem `accept` pošle
 vlastní hodnotu (DoH JSON u Cloudflare vyžaduje `application/dns-json`, jinak vrací stav 400);

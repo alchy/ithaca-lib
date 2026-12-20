@@ -1,7 +1,7 @@
 // @component ap_connection
 // @purpose   Zero-TOFU pin klice relay z DNS TXT `_ap.<domena>` (v=ap1; key=<64 hex>; fp=<64 hex>) pres sifrovane DNS-over-HTTPS.
 // @depends   core, crypto, ap_secure, ap_transport
-// @thread    any
+// @thread    worker (lookupDnsServiceKeyPin blokuje az 2 x 5 s - ne z GUI; rozbor je bez I/O)
 //
 // Doplnek S19 bod 20 (nalez auditu H-01: bez pinu se pri prvnim spojeni pripnul klic z odpovedi
 // relay = TOFU). Provozovatel relay zverejni verejny klic X25519 sluzby (`service_key` z GET

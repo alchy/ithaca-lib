@@ -20,6 +20,10 @@ namespace ithaca::crypto {
 namespace platform {
 
 Result<std::string> slotHex(std::string_view domain, std::string_view service, std::string_view account) {
+    // Oddelovac je bajt 0: jmeno s bajtem 0 by dalo stejny slot jako jina dvojice ("a\0b","c" ~ "a","b\0c").
+    if (service.find('\0') != std::string_view::npos || account.find('\0') != std::string_view::npos) {
+        return makeError(ErrorCode::InvalidArgument, "platform store: service or account contains a NUL byte");
+    }
     std::vector<uint8_t> material;
     material.reserve(domain.size() + service.size() + account.size() + 2);
     material.insert(material.end(), domain.begin(), domain.end());

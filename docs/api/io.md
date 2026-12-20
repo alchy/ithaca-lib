@@ -87,7 +87,8 @@ Result<bool> isPrivateDirectory(const std::string& path);
   `ensurePrivateDirectory`.
 - Vlákna: obě funkce sahají na disk – volat z pracovního vlákna, ne z GUI ani audio vlákna.
 - `false` z `isPrivateDirectory` znamená „existuje, ale není soukromá“: profil s klíči pak **neotevírat**
-  (vrátit `Io`) nebo zavolat `ensurePrivateDirectory`, která práva opraví (POSIX přepne na `0700`).
+  (vrátit `Io`) nebo zavolat `ensurePrivateDirectory`, která opraví jen práva (POSIX přepne na `0700`); odkaz
+  ani složku cizího vlastníka neopraví (vrátí `Io`).
 - Python (`ithaca.ap.platform`, nad C API): `ensure_private_directory(cesta)` (nic nevrací) a
   `is_private_directory(cesta) -> bool`. Chyby jsou výjimky třídy `ap.ApError` (atributy `name` – jméno
   kódu, `code`, `message`); prázdná cesta je její podtřída `ap.InvalidArgumentError` (`name ==

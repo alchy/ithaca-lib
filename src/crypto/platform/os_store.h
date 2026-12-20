@@ -19,6 +19,7 @@
 namespace ithaca::crypto::platform {
 
 // SHA-256(domain 0 service 0 account) jako 64 malych hex znaku: jmeno slotu v ulozisti OS i souboru.
+// Bajt 0 ve service nebo account = InvalidArgument (jinak by se dvojice mohly potkat).
 // (Vlastni hex: ap_codec je ve vyssi vrstve, core hex nema.) Implementace: secret_store.cpp.
 Result<std::string> slotHex(std::string_view domain, std::string_view service, std::string_view account);
 
