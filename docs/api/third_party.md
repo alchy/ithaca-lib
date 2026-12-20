@@ -24,6 +24,7 @@ se aliasy z tabulky.
 | `SDL3::SDL3-static` | STATIC | SDL3 (vlastní `CMakeLists.txt`) | `ITHACA_LIB_WITH_GUI` | jen vrstva `gui` |
 | `ithaca::3p_imgui` | STATIC | Dear ImGui + backendy `sdl3` a `opengl3` | `ITHACA_LIB_WITH_GUI` | jen vrstva `gui` |
 | `ithaca::3p_mbedtls` | STATIC | Mbed TLS 3.6 (PSA Crypto a klient TLS) | `ITHACA_LIB_WITH_AP` | jen komponenta `crypto` |
+| `ithaca::3p_argon2` | STATIC | Argon2 reference (Argon2id, BLAKE2b), bez vláken | `ITHACA_LIB_WITH_AP` | jen komponenta `crypto` |
 
 Cíle s `3p_` v názvu jsou vnitřní detail knihovny: vrstvy je linkují jako `PRIVATE` a žádná veřejná
 hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 0.2 bod 3).
@@ -43,7 +44,7 @@ hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 
   (vlastní CMake knihovny se nepoužívá). Soubory vypnutých modulů se přeloží jako prázdné.
 - **Konfigurace** je v `src/crypto/mbedtls/ithaca_mbedtls_config.h` a knihovně se předává definicí
   `MBEDTLS_CONFIG_FILE`. Zapnuto jen to, co potřebuje komponenta [`crypto`](crypto.md): PSA Crypto
-  (bez úložiště klíčů), SHA-256, HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM (s AES-NI / ARMv8 CE),
+  (bez úložiště klíčů), SHA-256, SHA-512, SHA-1 (jen pro HMAC-SHA1, viz níže), HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM (s AES-NI / ARMv8 CE),
   křivky secp256r1 a Curve25519, ECDSA včetně deterministického (RFC 6979), ECDH, CTR-DRBG nad
   entropií systému.
 - **Klient TLS** (`crypto::TlsClient`, transport ap): TLS 1.3 a 1.2 jen jako klient
@@ -59,6 +60,31 @@ hlavička z `include/ithaca/` cizí hlavičku nevkládá (architecture.md, kap. 
   komponenta `crypto` jedním zámkem. Kdo by mbedTLS volal mimo `crypto`, musí to respektovat.
 - Na Windows se linkují systémové knihovny `bcrypt` (zdroj entropie) a `crypt32` (úložiště
   důvěry), na macOS `Security.framework` a `CoreFoundation`.
+
+## Argon2
+
+- Cíl `ithaca::3p_argon2` (STATIC, `ITHACA_LIB_WITH_AP`) z `3rd-party/argon2` – referenční
+  implementace autorů Argon2 (PHC `phc-winner-argon2`, tag `20190702`, CC0 / Apache-2.0), kterou
+  přebírá RFC 9106. Linkuje ji jen komponenta [`crypto`](crypto.md) (`argon2id`, `blake2b`).
+- **Proč cizí kód:** Mbed TLS 3.6 Argon2 ani BLAKE2b nemá (PSA má jen identifikátory pro budoucí
+  verze). Vlastní implementace hashe pro hesla by byla zbytečné riziko; referenční kód je
+  nejprověřenější dostupný, je malý (≈ 1 500 řádků C), bez závislostí a jeho výsledky ověřují testy
+  vektorem RFC 9106 i nezávislou implementací (OpenSSL přes Python `cryptography`).
+- **Co se překládá:** `argon2.c`, `core.c`, `encoding.c`, `ref.c` (přenositelné jádro, ne `opt.c`
+  s SSE), `thread.c` a `blake2/blake2b.c`. Soubory jsou převzaté beze změny.
+- **Definice:** `ARGON2_NO_THREADS` – knihovna nezakládá vlákna, dráhy se počítají po sobě (výsledek
+  je stejný). Všechny globální symboly se definicemi přejmenují na `ithaca_3p_argon2_*` (např.
+  `argon2_ctx`, `blake2b`, ale i obecná jména `initialize`, `finalize`, `fill_memory_blocks`), aby
+  nekolidovala s jinou kopií Argon2 nebo libsodium v aplikaci. Obálka `crypto` volá cizí kód
+  makrem přejmenovaným jménem; `crypto::blake2b` se kvůli tomu definuje až po `#undef blake2b`.
+- Pracovní paměť Argon2 alokuje cizí kód (`malloc`) a po výpočtu ji vynuluje
+  (`FLAG_clear_internal_memory`, výchozí zapnuto). Meze parametrů kontroluje obálka **před** alokací.
+
+## Mbed TLS – SHA-1
+
+`MBEDTLS_SHA1_C` je zapnuté jen kvůli `crypto::hmacSha1` (TOTP podle RFC 6238). TLS to neovlivní:
+výchozí profil ověřování certifikátů X.509 i výchozí seznam podpisových algoritmů klienta SHA-1
+nepřijímají a klient TLS je nastavuje výchozí předvolbou (`MBEDTLS_SSL_PRESET_DEFAULT`).
 
 ## Mbed TLS – doplněk konfigurace aplikace
 

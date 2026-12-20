@@ -10,7 +10,7 @@
 //   - Kazda funkce vraci kod chyby (AP_OK = 0). Text posledni chyby vlakna da
 //     ap_last_error(). Pres hranici nejde zadna vyjimka.
 //   - Objekty jsou nepruhledne ukazatele (ap_client, ap_server, ap_session, ap_device_keys,
-//     ap_connection, ap_session_connection, ap_device, ap_device_session); uvolnuje je
+//     ap_connection, ap_session_connection, ap_device, ap_device_session, ap_sha256_stream); uvolnuje je
 //     prislusna funkce *_free (NULL je dovoleny).
 //   - Pamet vracena knihovnou je vzdy ap_buffer; uvolnuje ji ap_buffer_free. Pri chybe
 //     funkce vystupni buffer nevyplni (zustane {NULL, 0}).
@@ -63,7 +63,7 @@ extern "C" {
 // rozbije stavajici volani; mensi pri pridani funkce. Rozhrani ap_* zacina na 1.0.0 (nastupce
 // predchoziho rozhrani 2.0.0 se stejnymi funkcemi pod novym jmenem; zpetna kompatibilita neni). Volajici prijme knihovnu se stejnym hlavnim cislem a aspon takovou verzi, s jakou
 // byl prelozen (balicek Pythonu ap to kontroluje pri nacteni).
-#define AP_API_VERSION 10000
+#define AP_API_VERSION 10100
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -93,6 +93,7 @@ typedef struct ap_connection ap_connection;
 typedef struct ap_session_connection ap_session_connection;
 typedef struct ap_device ap_device;
 typedef struct ap_device_session ap_device_session;
+typedef struct ap_sha256_stream ap_sha256_stream;
 
 // ---- Obecne ----
 
@@ -579,6 +580,63 @@ AP_API int32_t ap_device_session_receive(ap_device_session* session, int32_t tim
 // "bytes_sent","bytes_received","stopped"}.
 AP_API int32_t ap_device_session_state(const ap_device_session* session, ap_buffer* out_json);
 AP_API int32_t ap_device_session_close(ap_device_session* session);
+
+// ---- Primitiva pod protokolem (od verze 1.1.0): kodovani, hashe, KDF, zapeceteni, soukrome soubory ----
+// Tenke obalky nad C++ (docs/api/ap_c.md, oddil Primitiva): ithaca::core (Base32, Crockford, Base45),
+// ithaca::crypto (HMAC, BLAKE2b, SHA-256 po castech, Argon2id), ithaca::ap::secure (zapeceteni)
+// a ithaca::io (soukromy soubor). Bez stavu, bez logu; funkce smi volat libovolne vlakno.
+// Tajne vystupy (klic z Argon2id, otevrena data, obsah soukromeho souboru) vynuluje ap_buffer_free.
+
+// Base32 RFC 4648 (A-Z 2-7). padding: 1 = s vyplni '=', 0 = bez vyplne. Vystup: text bez nuly na konci.
+AP_API int32_t ap_base32_encode(const uint8_t* data, size_t size, int32_t padding, ap_buffer* out_text);
+// Striktni dekodovani Base32 (jen velka pismena, kanonicke doplnkove bity, vypln podle `padding`).
+// AP_FORMAT = neplatny text.
+AP_API int32_t ap_base32_decode(const char* text, size_t text_size, int32_t padding, ap_buffer* out_data);
+// Crockford Base32 bez vyplne, velkymi pismeny.
+AP_API int32_t ap_crockford_encode(const uint8_t* data, size_t size, ap_buffer* out_text);
+// Striktni dekodovani Crockford Base32. human: 0 = jen kanonicka abeceda; 1 = text od cloveka
+// (mala pismena, I/L = 1, O = 0, pomlcky se preskoci). AP_FORMAT = neplatny text.
+AP_API int32_t ap_crockford_decode(const char* text, size_t text_size, int32_t human, ap_buffer* out_data);
+// Base45 RFC 9285.
+AP_API int32_t ap_base45_encode(const uint8_t* data, size_t size, ap_buffer* out_text);
+// Striktni dekodovani Base45. AP_FORMAT = neplatny znak, delka nebo hodnota.
+AP_API int32_t ap_base45_decode(const char* text, size_t text_size, ap_buffer* out_data);
+
+// HMAC-SHA1 (20 B) a HMAC-SHA512 (64 B); klic smi byt prazdny.
+AP_API int32_t ap_hmac_sha1(const uint8_t* key, size_t key_size, const uint8_t* data, size_t size, ap_buffer* out_mac);
+AP_API int32_t ap_hmac_sha512(const uint8_t* key, size_t key_size, const uint8_t* data, size_t size, ap_buffer* out_mac);
+// BLAKE2b (RFC 7693); output_size 1-64 B, klic 0-64 B (0 = bez klice).
+AP_API int32_t ap_blake2b(const uint8_t* key, size_t key_size, const uint8_t* data, size_t size, size_t output_size,
+                          ap_buffer* out_digest);
+// SHA-256 dat po castech: create, update (libovolnekrat), finish (32 B), reset (znovu od zacatku), free.
+AP_API int32_t ap_sha256_stream_create(ap_sha256_stream** out_stream);
+AP_API int32_t ap_sha256_stream_update(ap_sha256_stream* stream, const uint8_t* data, size_t size);
+AP_API int32_t ap_sha256_stream_finish(ap_sha256_stream* stream, ap_buffer* out_digest);
+AP_API int32_t ap_sha256_stream_reset(ap_sha256_stream* stream);
+AP_API void ap_sha256_stream_free(ap_sha256_stream* stream);
+// Argon2id (RFC 9106). secret a associated_data smi byt prazdne (NULL, 0). Vystup je tajny klic.
+// CPU a pamet narocne (memory_kib KiB) - ne z vlakna GUI.
+AP_API int32_t ap_argon2id(const uint8_t* password, size_t password_size, const uint8_t* salt, size_t salt_size,
+                           const uint8_t* secret, size_t secret_size, const uint8_t* associated_data,
+                           size_t associated_data_size, uint32_t memory_kib, uint32_t iterations, uint32_t parallelism,
+                           size_t output_size, ap_buffer* out_key);
+
+// Rezie zapeceteni v bajtech (82): velikost vystupu = velikost dat + tato hodnota.
+AP_API size_t ap_seal_to_device_overhead_bytes(void);
+// Zapeceti data pro zarizeni (recipient_device_id 32 B, key_agreement_key 65 B; volajici overil
+// key_agreement_signature). associated_data smi byt prazdna.
+AP_API int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
+                                 size_t associated_data_size, const uint8_t* recipient_device_id, size_t device_id_size,
+                                 const uint8_t* key_agreement_key, size_t key_agreement_key_size, ap_buffer* out_sealed);
+// Otevre zapeceteni klici tohoto zarizeni. AP_VERIFICATION_FAILED = cizi, pozmenene nebo jina AAD.
+AP_API int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* sealed, size_t sealed_size,
+                                   const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext);
+
+// Precte soukromy soubor (0600 / ACL jen pro uzivatele, ne odkaz) nejvys max_size bajtu.
+// AP_NOT_FOUND = soubor neni; AP_IO = odkaz, cizi prava nebo chyba cteni; AP_FORMAT = vetsi nez max_size.
+AP_API int32_t ap_read_private_file(const char* path, size_t max_size, ap_buffer* out_data);
+// Prepise soubor nulami a smaze ho; odkaz nenasleduje ani nemaze. AP_NOT_FOUND = soubor neni.
+AP_API int32_t ap_shred_file(const char* path);
 
 /* AP-CDEF-END */
 

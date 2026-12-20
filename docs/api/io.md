@@ -55,7 +55,7 @@ se nevolají ani z GUI vlákna (pravidlo „GUI nikdy nečeká“); volá je pra
 | `ithaca/io/hash.h` | `hashBytes`, `hashText`, `hashFile`, `hashHex`, `crcOfHandle`, `canonicalJson`, `canonicalNumber`, `hashJson` – otisk obsahu a kanonický JSON |
 | `ithaca/io/prefs.h` | `AppPrefs`, `readPrefs`, `writePrefs`, `RecentList`, `prefsFile`, `loadPrefsFile`, `savePrefsFile` – předvolby v `<app>.prefs.json` |
 | `ithaca/io/layered_config.h` | `LayeredConfig`, `ConfigLayer`, `configEnvName` – výchozí hodnoty → uživatelský soubor → prostředí a příkazová řádka |
-| `ithaca/io/private_file.h` | `writePrivateFile` (atomický zápis souboru jen pro uživatele: POSIX `0600`, Windows chráněný ACL), `isPrivateFile`, `FileLock` (výhradní zámek souborem proti druhému procesu; druhý pokus dostane hned `Busy`, zámek zaniká s objektem i s procesem) |
+| `ithaca/io/private_file.h` | `writePrivateFile` (atomický zápis souboru jen pro uživatele: POSIX `0600`, Windows chráněný ACL), `isPrivateFile`, `readPrivateFile` / `readPrivateFileInto` (fail-closed čtení, viz [níže](#soukromý-soubor-čtení-a-skartace)), `shredFile` (přepis nulami a smazání), `FileLock` (výhradní zámek souborem proti druhému procesu; druhý pokus dostane hned `Busy`, zámek zaniká s objektem i s procesem) |
 | `ithaca/io/work_dir.h` | `workDirPath`, `prepareWorkDir`, `isWorkDir`, `clearWorkDir`, `isValidWorkName` – smazatelná pracovní složka nástroje |
 
 ## Klíčové typy
@@ -155,6 +155,96 @@ zůstane) a **bez značky odmítne cokoli smazat** – překlep v cestě tak nes
 **`io::Image`** – obrázek v paměti (`Gray8`, `Rgb8`, `Rgba8`; řádky shora dolů, `stride` bajtů na
 řádek). `loadImage` čte PNG a JPG a převádí do požadovaného formátu (výchozí RGBA). `savePng` zapisuje
 8 bitů na kanál; **16bitové PNG knihovna nezapisuje** (stb to neumí, export jde přes Python).
+
+## Soukromý soubor: čtení a skartace
+
+Doplněk hlavičky `ithaca/io/private_file.h` – protějšek `writePrivateFile` pro klíče a stav, které
+nesmí číst jiný účet. Z Pythonu: `primitives.read_private_file`, `primitives.shred_file`
+([ap_python](ap_python.md#12-primitiva-pod-protokolem-ithacaapprimitives)).
+
+```cpp
+Result<std::vector<uint8_t>> readPrivateFile(const std::string& path, size_t max_size);
+Result<size_t>               readPrivateFileInto(const std::string& path, std::span<uint8_t> buffer);
+Status                       shredFile(const std::string& path);
+```
+
+### `readPrivateFile`, `readPrivateFileInto`
+
+- **Účel:** přečíst celý soukromý soubor (cesta UTF-8) a odmítnout ho, když soukromý není
+  (**fail-closed**). Kontrola se dělá na **otevřeném** souboru, ne na cestě, takže ji nejde obejít
+  záměnou souboru mezi kontrolou a čtením:
+  - POSIX: `open(O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)` – symbolický odkaz v posledním článku cesty
+    se odmítne (odkazy ve složkách nad ním se nehlídají), pak `fstat`: běžný soubor, vlastník =
+    efektivní uživatel procesu, žádná práva pro skupinu a ostatní (`mode & 077 == 0`; 0600 i 0400 projdou).
+  - Windows: `CreateFileW` bez následování reparse pointu (odkaz se odmítne), běžný soubor na disku,
+    chráněný ACL, jehož povolující záznamy patří jen uživateli procesu (stejná pravidla jako `isPrivateFile`).
+- **Parametry:** `max_size` / `buffer.size()` je horní mez obsahu; větší soubor – i ten, který během
+  čtení naroste – je chyba.
+- **Výsledek:** obsah (`readPrivateFile`), počet přečtených bajtů (`readPrivateFileInto`).
+- **Chyby:** `NotFound` – soubor není (volající např. vygeneruje nový klíč); `Format` – obsah nad mez;
+  `Io` – symbolický odkaz, není běžný soubor, cizí vlastník nebo příliš široká práva, čtení selhalo.
+  Text chyby nese cestu, nikdy obsah.
+- **Tajemství:** vektor z `readPrivateFile` se při zániku nenuluje – pro klíče použijte
+  `readPrivateFileInto` do `SecretBytes::mutableView()`. Při chybě může být buffer částečně přepsaný.
+- **Log:** odmítnutý soubor (práva, odkaz, mez, chyba čtení) zapíše varování do kanálu
+  `io.private_file` (cesta a důvod, nikdy obsah); chybějící soubor jen ladicí zprávu.
+- **Vlákna:** libovolné mimo audio a GUI (čte disk).
+
+```cpp
+crypto::SecretBytes buffer(16 * 1024);                              // mez 16 KiB
+Result<size_t> read = io::readPrivateFileInto(path, buffer.mutableView());
+if (!read.ok()) {
+    if (read.error().code == ErrorCode::NotFound) return generateNewKey();
+    return read.error();                                             // Io / Format: fail-closed
+}
+crypto::SecretBytes key(buffer.view().first(read.value()));
+```
+
+```python
+from ithaca.ap import ApError, primitives
+try:
+    key = primitives.read_private_file(path, 16 * 1024)
+except ApError as error:
+    if error.code == 2:            # NotFound
+        key = generate_new_key()
+    else:
+        raise                      # 3 = Io (odkaz, práva), FormatError = větší než mez
+```
+
+### `shredFile`
+
+- **Účel:** přepsat obsah souboru nulami, zapsat ho na disk (`fsync` / `FlushFileBuffers`) a soubor
+  smazat – krok „smazat data“ při wipe.
+- **Pravidla:**
+  - symbolický odkaz (reparse point) ani jiný než běžný soubor se **nenásleduje ani nemaže**; cíl
+    odkazu zůstane netknutý a vrátí se `Io`,
+  - když přepis selže (např. soubor bez práva zápisu), soubor se **přesto smaže** a vrátí se první
+    chyba (`Io`); když selže i smazání, text chyby nese obě,
+  - na POSIX se maže jen tentýž soubor, který byl přepsán (zařízení a inode se ověří před `unlink`),
+  - chybějící soubor = `NotFound` (při mazání „všeho“ ho volající bere jako hotovo).
+- **Chyby:** `NotFound`, `Io`.
+- **Log:** selhání (kromě `NotFound`) zapíše varování do kanálu `io.private_file`, úspěch ladicí zprávu.
+- **Bezpečnost:** na SSD, v souborových systémech s kopírováním při zápisu (APFS, Btrfs, ZFS),
+  v žurnálu a v zálohách (Time Machine, stínové kopie) může starý obsah fyzicky zůstat. Funkce je
+  jen pojistka navíc; skutečnou ochranou je šifrování dat a zničení klíče.
+- **Vlákna:** libovolné mimo audio a GUI.
+
+Testy: `test_io_private_file_read_shred` (práva 0600 / 0400 / 0640 / 0604, symbolický odkaz, složka,
+chybějící soubor, mez velikosti; skartace: obsah přepsaný nulami, soubor bez práva zápisu se smaže,
+cíl odkazu zůstane).
+
+```cpp
+const Status status = io::shredFile(path);
+if (!status.ok() && status.code != ErrorCode::NotFound) report(status);   // wipe pokračuje dál
+```
+
+```python
+try:
+    primitives.shred_file(path)
+except ApError as error:
+    if error.code != 2:            # 2 = NotFound je v pořádku
+        report(error)
+```
 
 ## Chyby
 

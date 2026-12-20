@@ -45,6 +45,7 @@ if(ITHACA_LIB_WITH_AP)
         secure/noise.cpp
         secure/random_source.cpp
         secure/relay_channel.cpp
+        secure/seal.cpp
         secure/secret_wrap.cpp
         secure/signatures.cpp
         secure/types.cpp)
@@ -178,6 +179,7 @@ if(ITHACA_LIB_WITH_AP)
         c_api/ap_c.cpp
         c_api/ap_c_connection.cpp
         c_api/ap_c_device.cpp
+        c_api/ap_c_primitives.cpp
         c_api/json_values.cpp)
     add_library(ithaca::ap_c ALIAS ithaca_ap_c)
     ithaca_target_defaults(ithaca_ap_c)
@@ -191,7 +193,7 @@ if(ITHACA_LIB_WITH_AP)
     target_link_libraries(ithaca_ap_c
         PUBLIC ithaca::ap_device ithaca::ap_profile ithaca::ap_connection ithaca::ap_transport
                ithaca::ap_control ithaca::ap_identity
-               ithaca::ap_secure ithaca::ap_events ithaca::ap_codec ithaca::crypto ithaca::core ithaca::json)
+               ithaca::ap_secure ithaca::ap_events ithaca::ap_codec ithaca::crypto ithaca::io ithaca::core ithaca::json)
 
     add_library(ithaca_ap_shared SHARED)
     add_library(ithaca::ap_shared ALIAS ithaca_ap_shared)

@@ -24,7 +24,7 @@
   "ap_profile":      ["core", "log", "util", "io", "crypto", "ap_codec", "ap_events", "ap_secure", "ap_identity", "ap_control", "ap_transport"],
   "ap_device":       ["core", "log", "util", "io", "crypto", "net", "ap_codec", "ap_events", "ap_secure", "ap_identity", "ap_control", "ap_transport", "ap_connection", "ap_profile"],
   "ap_local_web":    ["core", "log", "util", "io", "crypto", "net"],
-  "ap_c":            ["core", "log", "crypto", "net", "ap_codec", "ap_events", "ap_secure", "ap_identity", "ap_control", "ap_transport", "ap_connection", "ap_profile", "ap_device"],
+  "ap_c":            ["core", "log", "io", "crypto", "net", "ap_codec", "ap_events", "ap_secure", "ap_identity", "ap_control", "ap_transport", "ap_connection", "ap_profile", "ap_device"],
   "cb11_ports":      ["core"],
   "cb11_blas":       ["core", "cb11_ports"],
   "cb11_weights":    ["core", "cb11_ports"],

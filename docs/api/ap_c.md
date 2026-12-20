@@ -61,12 +61,12 @@ zanikne.
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10000`);
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10100`: doplnění [primitiv](#primitiva) zvedlo menší číslo z `10000`);
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí.
 
-## Funkce (172)
+## Funkce (189)
 
 | Skupina | Funkce |
 |---|---|
@@ -82,6 +82,7 @@ zanikne.
 | s časem volání (1.3.0) | `ap_client_transport_closed_at`, `ap_client_close_at`, `ap_session_transport_closed_at`, `ap_session_close_at`, `ap_server_transport_closed_at`, `ap_server_notify_at`, `ap_server_offer_notification_at`, `ap_server_close_at` – jako funkce bez `_at`, ale s `now_ms`: záznamy logu nesou čas **tohoto** volání (bez něj čas posledního volání, které čas předalo) |
 | výstup relace po kusech (1.3.0) | `ap_session_take_output_limited(session, max_bytes, out)` – nejvýš `max_bytes` bajtů (zprávy nohy do 64 KiB) |
 | odvolání a přejmenování (1.3.0) | `ap_client_revoke_device`, `ap_client_rename_device`, `ap_connection_revoke_device`, `ap_connection_rename_device` |
+| primitiva (`10100`) | `ap_base32_*`, `ap_crockford_*`, `ap_base45_*`, `ap_hmac_sha1`, `ap_hmac_sha512`, `ap_blake2b`, `ap_sha256_stream_*`, `ap_argon2id`, `ap_seal_to_device*`, `ap_open_from_device`, `ap_read_private_file`, `ap_shred_file` – viz [Primitiva](#primitiva) |
 | nad sítí – compat | `ap_relay_compat` |
 | nad sítí – řídicí spojení | `ap_connection_open`, `ap_connection_free`, `ap_connection_close`, `ap_connection_wait_events`, `ap_connection_take_log`, `ap_connection_state`, `ap_connection_reconnect_now`, `ap_connection_start_registration`, `ap_connection_confirm_registration`, `ap_connection_cancel_registration`, `ap_connection_start_device_add`, `ap_connection_confirm_device_add`, `ap_connection_confirm_pairing_code`, `ap_connection_discard_device_add`, `ap_connection_approve_device_add`, `ap_connection_reject_device_add`, `ap_connection_connect`, `ap_connection_send_hello`, `ap_connection_accept_peer_device_list`, `ap_connection_open_session` |
 | nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait`, `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close` |
@@ -208,6 +209,46 @@ ap_session_free(session);
 Relace na automatu řídicího spojení nezávisí (má vlastní kopii seznamu), smí běžet na jiném
 vlákně a přežije `ap_client_free`. Novější seznam od protějšku (`device_list_changed`) patří
 uložit a předat `ap_client_accept_peer_device_list`.
+
+## Primitiva
+
+Od verze 1.1.0 (`AP_API_VERSION` 10100) C API zpřístupňuje i primitiva pod protokolem pro
+aplikace a jiné jazyky. Chování, meze a chyby jsou stejné jako u funkcí C++, které volají
+([core](core.md#kódování-textu-base32-crockford-base32-base45), [crypto](crypto.md#doplňky-hmac-sha1512-sha-256-po-částech-blake2b-argon2id),
+[io](io.md#soukromý-soubor-čtení-a-skartace), [ap_secure](ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice));
+z Pythonu je volá `ithaca.ap.primitives` ([ap_python](ap_python.md#12-primitiva-pod-protokolem-ithacaapprimitives)).
+
+| Funkce | C++ pod ní |
+|---|---|
+| `ap_base32_encode(data, size, padding, out_text)`, `ap_base32_decode(text, text_size, padding, out_data)` | `core::base32Encode/Decode`; `padding` 1 = `Required`, 0 = `None` |
+| `ap_crockford_encode(data, size, out_text)`, `ap_crockford_decode(text, text_size, human, out_data)` | `core::crockfordEncode/Decode`; `human` 1 = `CrockfordInput::Human` |
+| `ap_base45_encode(data, size, out_text)`, `ap_base45_decode(text, text_size, out_data)` | `core::base45Encode/Decode` |
+| `ap_hmac_sha1(key, key_size, data, size, out_mac)`, `ap_hmac_sha512(…)` | `crypto::hmacSha1/hmacSha512` |
+| `ap_blake2b(key, key_size, data, size, output_size, out_digest)` | `crypto::blake2bKeyed` (`key_size` 0 = bez klíče) |
+| `ap_sha256_stream_create(&stream)`, `ap_sha256_stream_update(stream, data, size)`, `ap_sha256_stream_finish(stream, out_digest)`, `ap_sha256_stream_reset(stream)`, `ap_sha256_stream_free(stream)` | `crypto::Sha256Stream`; jeden objekt = jedno vlákno |
+| `ap_argon2id(password, password_size, salt, salt_size, secret, secret_size, associated_data, associated_data_size, memory_kib, iterations, parallelism, output_size, out_key)` | `crypto::argon2idWithSecret` (prázdné `secret` a AAD = `argon2id`) |
+| `ap_seal_to_device_overhead_bytes()` | `secure::kSealToDeviceOverheadBytes` (82) |
+| `ap_seal_to_device(plaintext, size, associated_data, size, recipient_device_id, 32, key_agreement_key, 65, out_sealed)` | `secure::sealToDevice` |
+| `ap_open_from_device(keys, sealed, size, associated_data, size, out_plaintext)` | `secure::openFromDevice` |
+| `ap_read_private_file(path, max_size, out_data)`, `ap_shred_file(path)` | `io::readPrivateFile`, `io::shredFile` (cesta UTF-8) |
+
+- Výstupy jdou do `ap_buffer` (text bez koncové nuly, `size` = délka); uvolní je `ap_buffer_free`,
+  která paměť **před uvolněním vynuluje** – platí i pro klíč z `ap_argon2id`, otevřená data z
+  `ap_open_from_device` a obsah z `ap_read_private_file`. Tajné vstupy knihovna kopíruje jen do
+  paměti, kterou po použití vynuluje.
+- Návratové kódy jako u ostatních funkcí (`AP_OK`, `AP_ERROR_FORMAT`, `AP_ERROR_INVALID_ARGUMENT`,
+  `AP_ERROR_VERIFICATION_FAILED`, `AP_ERROR_NOT_FOUND`, `AP_ERROR_IO`, …); text chyby `ap_last_error()`
+  neobsahuje tajemství ani dekódovaná data.
+
+```c
+ap_buffer key = {0};
+if (ap_argon2id(pin, pin_size, salt, 16, NULL, 0, NULL, 0, 19456, 2, 1, 32, &key) != AP_OK) {
+    fprintf(stderr, "argon2id: %s\n", ap_last_error());
+    return 1;
+}
+/* … použít key.data, key.size … */
+ap_buffer_free(&key);   /* vynuluje a uvolní */
+```
 
 ## Závislosti
 

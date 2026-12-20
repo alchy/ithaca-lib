@@ -140,6 +140,66 @@ který zařízení zná z párovacího kódu. Bez této kontroly by relay (zná 
 uměla podstrčit vlastní uživatelský klíč – obal sám neříká, kdo ho vyrobil. Uživatelský klíč se
 proto rozbaluje **jen** touto funkcí, nikdy obecnou `unwrapSecret`.
 
+### Zapečetění pro zařízení (`sealToDevice`, `openFromDevice`)
+
+Hlavička `ithaca/ap/secure/seal.h`; formát popisuje [ap-protocol.md, kap. 8.1](../protocols/ap-protocol.md#81-zapečetění-pro-zařízení).
+Slouží pro data, která čekají na offline zařízení (schránka u relay): relay box uloží, ale nepřečte,
+nezmění ani nepodvrhne. Z Pythonu: `primitives.seal_to_device`, `primitives.open_from_device`.
+
+```cpp
+inline constexpr size_t kSealToDeviceOverheadBytes = 82;           // 1 + 65 + 16
+inline constexpr size_t kSealToDeviceMaxPlaintextBytes = 16 MiB;
+Result<std::vector<uint8_t>> sealToDevice(ByteView plaintext, ByteView associated_data,
+                                          const DeviceId& recipient_device_id,
+                                          const crypto::P256PublicKey& recipient_key_agreement_key,
+                                          RandomSource* random = nullptr);
+Result<crypto::SecretBytes> openFromDevice(ByteView sealed, ByteView associated_data,
+                                           crypto::DeviceKeys& device_keys);
+```
+
+- **Velikost:** `sealToDevice(x).size() == x.size() + kSealToDeviceOverheadBytes` vždy (i pro 0 B);
+  z toho aplikace počítá limity schránky. Tvar je zmrazený (`static_assert`).
+- **Parametry `sealToDevice`:** `plaintext` 0 B až 16 MiB; `associated_data` (AAD) se nešifruje,
+  ale je chráněná značkou – typicky popisek + `device_id` odesílatele a příjemce, aby relay nemohl
+  box přesunout jinam; `recipient_device_id` (32 B) a `recipient_key_agreement_key` (65 B) ze
+  seznamu zařízení. **Volající musí mít ověřený `key_agreement_signature` příjemce**
+  (`verifyKeyAgreementSignature`). `random` jen pro testy (`QueuedRandomSource`); `nullptr` = náhoda systému.
+- **Parametry `openFromDevice`:** zapečetěné bajty, **tytéž** AAD jako při zapečetění a port klíčů
+  tohoto zařízení (`DeviceKeys`; ECDH proběhne v čipu).
+- **Výsledek:** zapečetěné bajty / otevřená data v `SecretBytes`.
+- **Chyby:** `sealToDevice`: `InvalidArgument` (data nad mez, dohodový klíč není bod křivky),
+  `Internal`. `openFromDevice`: `InvalidArgument` (vstup kratší než 82 B nebo nad mez), `Format`
+  (neznámá verze – první bajt není 0x01), `VerificationFailed` (pozměněný box, jiná AAD, jiný příjemce,
+  jednorázový klíč není bod – nic se nevydá), `Device` (čip), `Internal`.
+- **Co zapečetění nezaručuje:** neříká, **kdo** ho vyrobil – odesílatele musí ověřit obsah (podpis
+  uvnitř dat). Bez dopředné bezpečnosti u příjemce (jeho dohodový klíč je dlouhodobý) – proto jen
+  krátkodobá data s omezenou dobou života. Každé zapečetění má nový jednorázový klíč, dvě zapečetění
+  téhož textu se liší.
+- **Vlákna:** libovolné mimo RT; `openFromDevice` smí blokovat na čipu.
+
+```cpp
+#include <ithaca/ap/secure/seal.h>
+
+// Odesílatel: device_id a dohodový klíč příjemce ze seznamu zařízení (podpis klíče ověřen).
+std::vector<uint8_t> aad = label;                        // např. "moje-schranka/1"
+aad.insert(aad.end(), sender_id.begin(), sender_id.end());
+Result<std::vector<uint8_t>> box = secure::sealToDevice(frame, aad, recipient_id, recipient_key_agreement_key);
+if (!box.ok()) return box.error();
+
+// Příjemce: stejné AAD (s device_id odesílatele, kterého tvrdí relay), vlastní klíče.
+Result<crypto::SecretBytes> opened = secure::openFromDevice(box.value(), aad, device_keys);
+if (!opened.ok()) return opened.error();                 // VerificationFailed = zahodit
+```
+
+```python
+from ithaca.ap import primitives
+import ithaca.ap.core as core
+
+box = primitives.seal_to_device(frame, aad, recipient_device_id, recipient_key_agreement_key)
+assert len(box) == len(frame) + primitives.SEAL_TO_DEVICE_OVERHEAD_BYTES
+plain = primitives.open_from_device(keys, box, aad)      # keys: core.DeviceKeys; chyba = ap.VerificationFailedError
+```
+
 ### Náhoda
 
 Jednorázové klíče si jádro nebere samo: dostane port `RandomSource`. Výchozí (`nullptr`) je náhoda
@@ -216,6 +276,8 @@ Všechny testy porovnávají se zlatými vektory z `tests/fixtures/ap/` **bajt p
 | `test_ap_secure_secret_wrap` | `secret-wrap.json` (obal, soubor s uživatelským klíčem, záporné případy), kontrola `user_public_key`, kontrola podpisu dohodového klíče, meze, port náhody |
 | `test_ap_secure_relay_channel` | automaty obou stran dají přesně bajty z `noise-nk.json`; úplný handshake s náhodnými klíči po bajtech; posloupnost logu proti zlatým zprávám; záporné případy obou stran (pozměněný bajt, přehrání, délky, časová mez, vadný podpis, verze) |
 | `test_ap_secure_device_channel` | automaty obou stran dají přesně bajty z `noise-nn.json` včetně výměny seznamu; posloupnost logu; svázání `application` v prologu; meziúčtová relace (`same_account = false`) bez odeslání `ListState`/`PeerList`; `peer_unknown`, `list_fork`, `list_rejected`, `signature_invalid`, `peer_mismatch`, `peer_is_self`, `decrypt_failed`, `message_length`, časová mez (`timeout`) |
+| `test_ap_secure_seal` | `seal-to-device.json` (zapečetění 0 B, 1 B, 100 B bajtově shodné s referencí Pythonu; pět záporných: pozměněná značka, jiná AAD, jiný příjemce, verze 2, neplatný bod), rezie 82 B pro 0 B, 1 B a 32768 − 82 B, nový jednorázový klíč, meze |
+| `test_ap_secure_primitives_vectors` | konformita C++ = Python: Base32, Crockford, Base45, SHA-256 (i po částech), BLAKE2b, HMAC-SHA1/512 a Argon2id proti `primitives.json` (nezávislé implementace Pythonu: `base64`, `hashlib`, `hmac`, `cryptography`) |
 | `test_ap_secure_example` | příklad z této stránky |
 
 ## Hooky

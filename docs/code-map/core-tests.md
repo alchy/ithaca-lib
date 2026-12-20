@@ -7,15 +7,23 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_core_tests["core-tests"]
         n_tests_core_example_core_cpp["<b>example_core.cpp</b><br/>parsePort()<br/>checkLibraryVersion()<br/>ithaca::okStatus()<br/>describePort()"]:::c50
+        n_tests_core_test_base32_cpp["<b>test_base32.cpp</b><br/>base32Error()<br/>crockfordError()"]:::c50
+        n_tests_core_test_base45_cpp["<b>test_base45.cpp</b><br/>decodeError()"]:::c50
         n_tests_core_test_result_cpp["<b>test_result.cpp</b><br/>divide()<br/>checkPositive()<br/>ithaca::okStatus()<br/>r()"]:::c50
         n_tests_core_test_version_cpp["<b>test_version.cpp</b>"]:::c50
     end
     subgraph n_sg_core["core"]
+        n_include_ithaca_core_base32_h["base32.h"]:::c49
+        n_include_ithaca_core_base45_h["base45.h"]:::c49
         n_include_ithaca_core_result_h["result.h"]:::c49
         n_include_ithaca_core_version_h["version.h"]:::c49
     end
     n_tests_core_example_core_cpp --> n_include_ithaca_core_result_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_version_h
+    n_tests_core_test_base32_cpp --> n_include_ithaca_core_base32_h
+    n_tests_core_test_base32_cpp --> n_include_ithaca_core_result_h
+    n_tests_core_test_base45_cpp --> n_include_ithaca_core_base45_h
+    n_tests_core_test_base45_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_result_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_version_cpp --> n_include_ithaca_core_version_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -126,5 +134,7 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tests/core/example_core.cpp` | Prekladany priklad ze stranky docs/api/core.md (kod mezi znackami je v dokumentaci). | core | – | `parsePort()`, `checkLibraryVersion()`, `ithaca::okStatus()`, `describePort()` |
+| `tests/core/test_base32.cpp` | Test Base32 (vektory RFC 4648, kap. 10) a Crockford Base32 (abeceda a aliasy podle specifikace): kodovani, striktni dekodovani a negativni pripady. | core | – | `base32Error()`, `crockfordError()` |
+| `tests/core/test_base45.cpp` | Test Base45: vektory RFC 9285 (kap. 4.3 a 4.4), meze z kap. 6 ("FGW" platne, "GGW" ne) a negativni pripady. | core | – | `decodeError()` |
 | `tests/core/test_result.cpp` | Test Result<T>, Status a pomocnych funkci pro chyby. | core | – | `divide()`, `checkPositive()`, `ithaca::okStatus()`, `r()` |
 | `tests/core/test_version.cpp` | Test verze knihovny: retezec odpovida makrum i cislum z funkci. | core | – | – |

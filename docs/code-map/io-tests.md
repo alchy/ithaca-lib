@@ -18,6 +18,7 @@ flowchart LR
         n_tests_io_test_msgpack_reader_cpp["<b>test_msgpack_reader.cpp</b><br/>readDirect()<br/>io::readMsgpack()<br/>checkSameAsReference()<br/>sampleDocument()"]:::c66
         n_tests_io_test_prefs_cpp["<b>test_prefs.cpp</b><br/>dirsFor()<br/>dir()<br/>recent()<br/>read_back()<br/>none()"]:::c66
         n_tests_io_test_private_file_cpp["<b>test_private_file.cpp</b><br/>dir()"]:::c66
+        n_tests_io_test_private_file_read_shred_cpp["<b>test_private_file_read_shred.cpp</b><br/>writePlain()<br/>out()<br/>readPlain()<br/>in()<br/>std::string()<br/>dir()<br/>before()<br/>after_shred()"]:::c66
         n_tests_io_test_vfs_cpp["<b>test_vfs.cpp</b><br/>checkVfsContract()<br/>dir()"]:::c66
         n_tests_io_test_work_dir_cpp["<b>test_work_dir.cpp</b><br/>dir()"]:::c66
     end
@@ -87,6 +88,8 @@ flowchart LR
     n_tests_io_test_private_file_cpp --> n_include_ithaca_io_private_file_h
     n_tests_io_test_private_file_cpp --> n_include_ithaca_io_vfs_h
     n_tests_io_test_private_file_cpp --> n_tests_io_io_test_dir_h
+    n_tests_io_test_private_file_read_shred_cpp --> n_include_ithaca_io_private_file_h
+    n_tests_io_test_private_file_read_shred_cpp --> n_tests_io_io_test_dir_h
     n_tests_io_test_vfs_cpp --> n_include_ithaca_io_mem_vfs_h
     n_tests_io_test_vfs_cpp --> n_include_ithaca_io_native_vfs_h
     n_tests_io_test_vfs_cpp --> n_include_ithaca_io_vfs_h
@@ -214,5 +217,6 @@ flowchart LR
 | `tests/io/test_msgpack_reader.cpp` | Test vlastni ctecky MessagePacku: stejny vysledek jako dekoder nlohmann/json pro vsechny tvary hodnot, kazde zkraceni a poskozeny vstup. | io | – | `readDirect()`, `io::readMsgpack()`, `checkSameAsReference()`, `sampleDocument()` |
 | `tests/io/test_prefs.cpp` | Test predvoleb aplikace: soubor <app>.prefs.json ve spolecne slozce, vychozi hodnoty, seznam nedavnych polozek, dve aplikace vedle sebe. | io, util | – | `dirsFor()`, `dir()`, `recent()`, `read_back()`, `none()` |
 | `tests/io/test_private_file.cpp` | Test souboru jen pro uzivatele (atomicky zapis, prava 0600 / ACL, kontrola prav) a vyhradniho zamku souboru. | io | – | `dir()` |
+| `tests/io/test_private_file_read_shred.cpp` | Test cteni soukromeho souboru (fail-closed: prava 0600, vlastnik, symbolicky odkaz, mez velikosti) a prepsani se smazanim (shredFile: odkaz se nenasleduje, chybejici soubor). | io | – | `writePlain()`, `out()`, `readPlain()`, `in()`, `std::string()`, `dir()`, `before()`, `after_shred()` |
 | `tests/io/test_vfs.cpp` | Test portu Vfs: nativni adapter i MemVfs proti stejnemu kontraktu, atomicky zapis, pomocne funkce. | io | – | `checkVfsContract()`, `dir()` |
 | `tests/io/test_work_dir.cpp` | Test pracovni slozky nastroje: cesta, zalozeni se znackou, vycisteni jen oznacene slozky (na disku i v pameti). | io | – | `dir()` |

@@ -5,7 +5,7 @@
 // Soubor vklada mbedTLS misto sveho mbedtls_config.h (definice MBEDTLS_CONFIG_FILE, viz
 // cmake/ThirdParty.cmake). Zdroje v 3rd-party/mbedtls se neupravuji - vse se ridi odtud.
 //
-// Zapnuto: PSA Crypto (bez uloziste klicu), SHA-256, HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM,
+// Zapnuto: PSA Crypto (bez uloziste klicu), SHA-256, SHA-1 (jen pro HMAC-SHA1, TOTP), HMAC, HKDF, ChaCha20-Poly1305, AES-256-GCM,
 // krivky secp256r1 a Curve25519, ECDSA vcetne deterministickeho (RFC 6979), ECDH, generator
 // CTR-DRBG se zdrojem entropie operacniho systemu.
 // Klient TLS (crypto::TlsClient, transport ap): TLS 1.3 a 1.2 jen jako klient, jen vymena klice
@@ -33,6 +33,10 @@
 
 // --- Hash, MAC, odvozeni klice -----------------------------------------------------------------
 #define MBEDTLS_SHA256_C
+// SHA-1 jen kvuli crypto::hmacSha1 (TOTP RFC 6238). TLS ho nepouzije: vychozi profil X.509
+// (mbedtls_x509_crt_profile_default) i vychozi podpisove algoritmy TLS SHA-1 nepovoluji a sady
+// s HMAC-SHA1 jsou jen CBC, ktere je vypnute.
+#define MBEDTLS_SHA1_C
 #define MBEDTLS_MD_C
 #define MBEDTLS_HKDF_C
 

@@ -62,6 +62,9 @@ flowchart LR
         n_src_gui_images_cpp["images.cpp"]:::c54
         n_src_gui_imgui_canvas_cpp["imgui_canvas.cpp"]:::c54
     end
+    subgraph n_sg_io["io"]
+        n_src_io_private_file_cpp["private_file.cpp"]:::c65
+    end
     subgraph n_sg_log_tests["log-tests"]
         n_tests_log_crash_child_cpp["crash_child.cpp"]:::c68
         n_tests_log_example_log_cpp["example_log.cpp"]:::c68
@@ -120,6 +123,7 @@ flowchart LR
     n_src_gui_app_host_cpp --> n_include_ithaca_log_log_h
     n_src_gui_images_cpp --> n_include_ithaca_log_log_h
     n_src_gui_imgui_canvas_cpp --> n_include_ithaca_log_log_h
+    n_src_io_private_file_cpp --> n_include_ithaca_log_log_h
     n_src_log_app_log_cpp --> n_include_ithaca_log_app_log_h
     n_src_log_app_log_cpp --> n_include_ithaca_util_config_dir_h
     n_src_log_app_log_cpp --> n_include_ithaca_util_iso_time_h

@@ -8,7 +8,8 @@ Cíl CMake `ithaca::crypto` (statická knihovna). Staví se jen s volbou `ITHACA
 Tenká obálka nad cizí knihovnou mbedTLS 3.6 (rozhraní PSA Crypto). Dává vrstvám protokolu právě ty
 stavební kameny, které potřebují, a nic víc:
 
-- SHA-256, HMAC-SHA256, HKDF-SHA256,
+- SHA-256 (i po částech), HMAC-SHA256/SHA1/SHA512, HKDF-SHA256, BLAKE2b, Argon2id
+  ([doplňky](#doplňky-hmac-sha1512-sha-256-po-částech-blake2b-argon2id)),
 - ověřené šifrování (AEAD) ChaCha20-Poly1305 a AES-256-GCM,
 - X25519 (jednorázové klíče handshaku),
 - křivku P-256: deterministický podpis ECDSA-SHA256 se surovým výstupem `r‖s`, ověření, ECDH,
@@ -18,7 +19,8 @@ stavební kameny, které potřebují, a nic víc:
 - **klienta TLS** (`TlsClient`, TLS 1.3 / 1.2) nad cizím proudem bajtů, s ověřením certifikátu
   serveru úložištěm důvěry systému – viz [TLS klient](#tls-klient).
 
-Komponenta **žádnou kryptografii sama neimplementuje**, nesahá na síť ani na log a nezakládá
+Komponenta **žádnou kryptografii sama neimplementuje** (Argon2id a BLAKE2b dodává převzatý referenční kód
+`3rd-party/argon2`, viz [third_party](third_party.md#argon2)), nesahá na síť ani na log a nezakládá
 vlákna (soket pod TLS dodává vrstva nad ní portem `ByteStream`; ze souborů čte jen svazek CA
 systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují – vrstvy nad
 `crypto` mbedTLS nevidí a nesmějí ho vkládat.
@@ -28,6 +30,8 @@ systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují –
 - Komponenta `core` (`Result<T>`, `Status`, `ErrorCode`).
 - Cizí knihovna mbedTLS (`ithaca::3p_mbedtls`, linkovaná `PRIVATE`); konfigurace je v
   `src/crypto/mbedtls/ithaca_mbedtls_config.h`, viz [third_party.md](third_party.md).
+- Cizí referenční kód Argon2 a BLAKE2b (`ithaca::3p_argon2`, linkovaný `PRIVATE`), viz
+  [third_party.md](third_party.md#argon2).
 - Systém: zdroj entropie (Windows `BCryptGenRandom` – knihovna `bcrypt`; Linux `getrandom`;
   macOS `/dev/urandom`); úložiště důvěry pro TLS (Windows `crypt32`, macOS `Security.framework`
   a `CoreFoundation`, Linux soubory se svazkem CA).
@@ -53,7 +57,9 @@ systému na Linuxu). Typy mbedTLS se ve veřejných hlavičkách neobjevují –
 |---|---|
 | `ithaca/crypto/secret_bytes.h` | `ByteView`, `SecretBytes`, `secureZero`, `constantTimeEqual` |
 | `ithaca/crypto/random.h` | `randomBytes`, `randomSecret` |
-| `ithaca/crypto/hash.h` | `sha256`, `hmacSha256`, `hkdfSha256`, `hkdfSha256Extract`, `hkdfSha256Expand` |
+| `ithaca/crypto/hash.h` | `sha256`, `Sha256Stream`, `hmacSha256`, `hmacSha1`, `hmacSha512`, `hkdfSha256`, `hkdfSha256Extract`, `hkdfSha256Expand` |
+| `ithaca/crypto/blake2b.h` | `blake2b`, `blake2bKeyed` (RFC 7693) |
+| `ithaca/crypto/argon2.h` | `Argon2Params`, `argon2id`, `argon2idWithSecret` (RFC 9106) |
 | `ithaca/crypto/aead.h` | `AeadAlgorithm`, `aeadSeal`, `aeadOpen` |
 | `ithaca/crypto/x25519.h` | `X25519KeyPair`, `x25519GenerateKeyPair`, `x25519KeyPairFromPrivateKey`, `x25519SharedSecret` |
 | `ithaca/crypto/p256.h` | `P256KeyPair`, `p256GenerateKeyPair`, `p256KeyPairFromPrivateKey`, `p256ParsePublicKey`, `p256Sign`, `p256Verify`, `p256SharedSecret` |
@@ -147,6 +153,159 @@ a volající počká na soketu.
 - `protocolVersion()` a `cipherSuite()` dávají text pro log; `failure()` říká, zda selhal proud
   pod TLS, protokol, nebo certifikát.
 
+## Doplňky: HMAC-SHA1/512, SHA-256 po částech, BLAKE2b, Argon2id
+
+Funkce přidané pro aplikace nad protokolem (TOTP, šifrovaná záloha, zámek aplikace, otisk
+přílohy). Stávající funkce se nezměnily. Z Pythonu jsou tytéž funkce v modulu
+`ithaca.ap.primitives` ([ap_python](ap_python.md#12-primitiva-pod-protokolem-ithacaapprimitives)), z C v
+[ap_c](ap_c.md#primitiva).
+
+| Funkce | Hlavička | Cizí kód pod ní |
+|---|---|---|
+| `hmacSha1`, `hmacSha512` | `ithaca/crypto/hash.h` | Mbed TLS (PSA `PSA_ALG_HMAC`; SHA-1 zapnuté jen kvůli této funkci) |
+| `Sha256Stream` | `ithaca/crypto/hash.h` | Mbed TLS (PSA `psa_hash_setup/update/finish`) |
+| `blake2b`, `blake2bKeyed` | `ithaca/crypto/blake2b.h` | referenční BLAKE2b z kódu Argon2 (`3rd-party/argon2`) |
+| `argon2id`, `argon2idWithSecret`, `Argon2Params` | `ithaca/crypto/argon2.h` | referenční Argon2 (`3rd-party/argon2`), přeložený bez vláken |
+
+Vlastní kryptografický kód v komponentě nevznikl: Mbed TLS 3.6 nemá Argon2 ani BLAKE2b, proto se
+převzala referenční implementace autorů Argon2 (RFC 9106, licence CC0 / Apache-2.0), jejíž součástí je
+i BLAKE2b. Obálky jen kontrolují meze a volají cizí kód; zdůvodnění je v
+[third_party.md](third_party.md#argon2).
+
+### `hmacSha1`, `hmacSha512`
+
+```cpp
+Result<Sha1Digest>   hmacSha1(ByteView key, ByteView data);     // 20 B
+Result<Sha512Digest> hmacSha512(ByteView key, ByteView data);   // 64 B
+```
+
+- **Účel:** HMAC podle RFC 2104. `hmacSha1` jen tam, kde ho protokol předepisuje (TOTP podle
+  RFC 6238 má výchozí algoritmus SHA1); pro nový návrh `hmacSha256` nebo `hmacSha512`.
+- **Parametry:** `key` smí být prázdný i delší než blok (dlouhý klíč se nejdřív zahashuje, jak
+  říká RFC); `data` libovolná.
+- **Chyby:** `InvalidArgument` – klíč delší než 8191 B; `Internal` – selhání Mbed TLS.
+- **Vlákna:** libovolné mimo RT; volání jde pod zámkem komponenty.
+- **Bezpečnost:** klíč (např. seed TOTP) držte v `SecretBytes` a předávejte `seed.view()`;
+  funkce si ho nikam neukládá. Výsledek porovnávejte jen `constantTimeEqual`.
+
+```cpp
+const crypto::SecretBytes seed = …;                      // tajný klíč
+const std::array<uint8_t, 8> counter = {0, 0, 0, 0, 0, 0, 0, 1};
+Result<crypto::Sha1Digest> mac = crypto::hmacSha1(seed.view(), counter);
+if (!mac.ok()) return mac.error();
+```
+
+```python
+from ithaca.ap import primitives
+mac = primitives.hmac_sha1(seed, (1).to_bytes(8, "big"))        # bytes, 20 B
+mac512 = primitives.hmac_sha512(key, b"message")                # bytes, 64 B
+```
+
+### `Sha256Stream` – SHA-256 po částech
+
+```cpp
+class Sha256Stream {
+    Status               update(ByteView data);   // libovolněkrát, smí být prázdné
+    Result<Sha256Digest> finish();                // jednou; pak je proud ukončený
+    void                 reset() noexcept;        // začít znovu od nuly
+};
+```
+
+- **Účel:** otisk dat, která přicházejí po blocích (soubor, příloha), bez načtení celého obsahu.
+  Výsledek je stejný jako `sha256()` nad spojenými částmi.
+- **Stavy:** nový objekt → `update()` … → `finish()`. Po `finish()` (i neúspěšném) vrátí další
+  `update()` i `finish()` chybu `InvalidArgument`, dokud nezavoláte `reset()`. Objekt, ze kterého
+  se přesouvalo (`std::move`), se chová jako ukončený.
+- **Chyby:** `InvalidArgument` (volání po `finish`), `Internal` (Mbed TLS; po chybě v `update`
+  je proud ukončený, aby nevznikl otisk jen části dat).
+- **Vlákna:** jeden objekt patří jednomu vláknu; různé objekty smějí běžet souběžně. Zámek
+  komponenty se bere jen na dobu jednoho volání, ne po celou dobu života objektu.
+- Objekt se nedá kopírovat, jen přesouvat.
+
+```cpp
+crypto::Sha256Stream stream;
+for (const std::vector<uint8_t>& chunk : chunks) {
+    if (Status status = stream.update(chunk); !status.ok()) return status;
+}
+Result<crypto::Sha256Digest> digest = stream.finish();
+```
+
+```python
+with primitives.Sha256Stream() as stream:      # close() uvolní objekt knihovny
+    for chunk in chunks:
+        stream.update(chunk)
+    digest = stream.finish()                   # bytes, 32 B
+```
+
+### `blake2b`, `blake2bKeyed`
+
+```cpp
+Result<std::vector<uint8_t>> blake2b(ByteView data, size_t output_size = 64);
+Result<std::vector<uint8_t>> blake2bKeyed(ByteView key, ByteView data, size_t output_size = 64);
+```
+
+- **Účel:** BLAKE2b podle RFC 7693 – hash s volitelnou délkou výstupu, s klíčem jako MAC.
+- **Parametry:** `output_size` 1–64 B; `key` 0–64 B (prázdný klíč = totéž jako `blake2b`).
+  Délka výstupu je součástí parametrů: 32 B výstup **není** prvních 32 B ze 64 B výstupu.
+- **Chyby:** `InvalidArgument` (délka výstupu nebo klíče mimo meze), `Internal`.
+- **Vlákna:** libovolné mimo RT; neběží pod zámkem komponenty.
+
+```cpp
+Result<std::vector<uint8_t>> digest = crypto::blake2b(data, 32);
+Result<std::vector<uint8_t>> mac = crypto::blake2bKeyed(key.view(), data, 32);
+```
+
+```python
+digest = primitives.blake2b(data, 32)
+mac = primitives.blake2b(data, 32, key=key)
+```
+
+### `argon2id`, `argon2idWithSecret`
+
+```cpp
+struct Argon2Params { uint32_t memory_kib = 65536; uint32_t iterations = 3; uint32_t parallelism = 4; };
+Result<SecretBytes> argon2id(const SecretBytes& password, ByteView salt, const Argon2Params& params,
+                             size_t output_size);
+Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView salt, const SecretBytes& secret,
+                                       ByteView associated_data, const Argon2Params& params, size_t output_size);
+```
+
+- **Účel:** odvození klíče z hesla nebo PINu podle RFC 9106 (Argon2id, verze 0x13), např. klíč
+  šifrované zálohy nebo ověřovač zámku aplikace.
+- **Parametry:**
+  - `password` – heslo v `SecretBytes` (smí být prázdné); funkce ho nemění ani nekopíruje.
+  - `salt` – náhodná sůl, nejméně 8 B (doporučeno 16 B, `crypto::randomBytes(16)`); není tajná,
+    ukládá se vedle výsledku.
+  - `params.memory_kib` – paměť v KiB, nejméně `8 * parallelism`, nejvýš 4 GiB;
+    `params.iterations` 1–1024; `params.parallelism` 1–255. Hodnoty volí aplikace (RFC 9106,
+    kap. 4: např. 65536 / 3 / 4, nebo pro slabší zařízení 19456 / 2 / 1).
+  - `output_size` – délka klíče 4–1024 B.
+  - `secret` a `associated_data` (jen `argon2idWithSecret`) – tajný „pepř“ (např. klíč z čipu)
+    a veřejná přidružená data; prázdné hodnoty dají totéž co `argon2id`.
+- **Výsledek:** klíč v `SecretBytes` (vynuluje se při zániku).
+- **Chyby:** `InvalidArgument` – parametry mimo meze, krátká sůl, délka výstupu (kontroluje se
+  **před** alokací, takže parametry z poškozeného souboru nezaberou paměť); `Internal` – nedostatek
+  paměti pro `memory_kib` nebo selhání cizího kódu.
+- **Vlákna:** náročné na CPU i paměť (64 MiB = desítky až stovky ms) – **nikdy z GUI ani
+  audio vlákna**. Neběží pod zámkem komponenty, ostatní funkce `crypto` mezitím neblokuje.
+  Dráhy (`parallelism`) se počítají po sobě na vlákně volajícího – výsledek je stejný jako
+  s vlákny, komponenta vlákna nezakládá.
+- **Bezpečnost:** pracovní paměť i mezivýsledky cizí kód po výpočtu vynuluje. Výsledek porovnávejte
+  jen `constantTimeEqual`.
+
+```cpp
+const crypto::SecretBytes pin(crypto::ByteView(pin_bytes));   // pak crypto::secureZero na pin_bytes
+std::array<uint8_t, 16> salt{};
+if (Status status = crypto::randomBytes(salt); !status.ok()) return status;
+const crypto::Argon2Params params{19456, 2, 1};               // memory_kib, iterations, parallelism
+Result<crypto::SecretBytes> key = crypto::argon2id(pin, salt, params, 32);
+if (!key.ok()) return key.error();
+```
+
+```python
+key = primitives.argon2id(pin, salt, memory_kib=19456, iterations=2, parallelism=1, output_size=32)
+```
+
 ## Chyby
 
 Všechny funkce hlásí chybu hodnotou (`Result<T>`, `Status`), žádné výjimky.
@@ -227,6 +386,10 @@ přidružená data – určuje vrstva L2 a `docs/protocols/`.)
 | `test_crypto_p256` | deterministický ECDSA (RFC 6979, A.2.5), dva podpisy téže zprávy bajtově shodné, pozměněný podpis a zpráva, ECDH (RFC 5903, kap. 8.1), neplatné body a skaláry |
 | `test_crypto_device_keys` | port nad `SoftwareDeviceKeys`: podpis, dohoda, klíče ze semena (zlatý vektor), serializace |
 | `test_crypto_secret_bytes` | `SecretBytes` (vznik, kopie, přesun), `secureZero`, `constantTimeEqual`, náhoda. Že destruktor paměť vynuluje, se testem ověřit nedá (čtení uvolněné paměti je nedefinované chování) – drží to kód: jediná cesta zániku vede přes `secureZero`. |
+| `test_crypto_hmac` | HMAC-SHA1 (RFC 2202, všech 7 případů), HMAC-SHA512 (RFC 4231, všech 7 případů, případ 5 zkrácený), prázdný klíč, příliš dlouhý klíč |
+| `test_crypto_sha256_stream` | vektory FIPS 180-4 po různě velkých částech, 1 MiB proti `sha256`, `finish` dvakrát, `reset`, přesun |
+| `test_crypto_blake2b` | RFC 7693 příloha A („abc“), autotest přílohy E (délky výstupu 20/32/48/64 B, vstupy 0–1024 B, bez klíče i s klíčem, souhrnný hash), meze |
+| `test_crypto_argon2` | RFC 9106 kap. 5.3 (Argon2id se secret a AAD), `argon2id` = `argon2idWithSecret` s prázdnými vstupy, meze parametrů |
 | `test_crypto_example` | příklad z této stránky |
 
 Klient TLS se zkouší se skutečným serverem na `127.0.0.1` v testech transportu

@@ -27,6 +27,9 @@ CONTEXT_E2E = b"ap/1 e2e"
 CONTEXT_KEY_AGREEMENT = b"ap-ka/1"
 CONTEXT_LIST = b"ap-list/1"
 CONTEXT_WRAP = b"ap-wrap/1"
+CONTEXT_SEAL = b"ap-seal/1"
+SEAL_VERSION = 1
+SEAL_OVERHEAD = 1 + 65 + 16
 
 PROTOCOL_VERSION = 1
 MAXIMUM_FRAME_PLAINTEXT = 65519
@@ -207,6 +210,41 @@ def unwrap_secret(wrapped, user_id, recipient_device_id, purpose, key_agreement_
     except InvalidTag:
         return None
 
+
+
+# --- zapeceteni pro zarizeni (ap-protocol.md, kap. 8.1) --------------------------------------------
+
+def seal_info(recipient_device_id, ephemeral_public_key, key_agreement_key):
+    return (CONTEXT_SEAL + _prefixed(recipient_device_id) + _prefixed(ephemeral_public_key)
+            + _prefixed(key_agreement_key))
+
+
+def seal_to_device(plaintext, associated_data, recipient_device_id, key_agreement_key, ephemeral_private):
+    """Vraci (vystup, mezivysledky). Vystup = 0x01 || E (65) || sifrovy text || znacka (16)."""
+    ephemeral_public_key = p256_public_bytes(ephemeral_private)
+    shared_secret = ephemeral_private.exchange(ec.ECDH(), p256_load_public(key_agreement_key))
+    info = seal_info(recipient_device_id, ephemeral_public_key, key_agreement_key)
+    key = _wrap_key(shared_secret, info)
+    sealed = AESGCM(key).encrypt(bytes(12), plaintext, associated_data)
+    output = bytes([SEAL_VERSION]) + ephemeral_public_key + sealed
+    assert len(output) == len(plaintext) + SEAL_OVERHEAD
+    return output, {"shared_secret": shared_secret, "info": info, "key": key}
+
+
+def open_from_device(sealed, associated_data, recipient_device_id, key_agreement_private):
+    """Vraci otevrena data, nebo None, kdyz zapeceteni nejde otevrit."""
+    if len(sealed) < SEAL_OVERHEAD or sealed[0] != SEAL_VERSION:
+        return None
+    ephemeral_public_key = sealed[1:66]
+    ephemeral_public = p256_load_public(ephemeral_public_key)
+    if ephemeral_public is None:
+        return None
+    shared_secret = key_agreement_private.exchange(ec.ECDH(), ephemeral_public)
+    info = seal_info(recipient_device_id, ephemeral_public_key, p256_public_bytes(key_agreement_private))
+    try:
+        return AESGCM(_wrap_key(shared_secret, info)).decrypt(bytes(12), sealed[66:], associated_data)
+    except InvalidTag:
+        return None
 
 # --- seznam zarizeni ---------------------------------------------------------------------------
 
