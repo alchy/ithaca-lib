@@ -5,6 +5,8 @@ Server sam nic nespousti - agenty ridi hlavni koordinator; tady se jen cte a zap
 
 Spusteni (bezne pres ../orchestrator-run.sh):
     python3 orchestrator/server.py --port 7277 --data-dir orchestrator_data
+Jiny projekt (vlastni nazev, useky, dokumentace, plachty, nalezy, testy):
+    python3 orchestrator/server.py --project cesta/project.json --data-dir cesta/data
 
 @component orchestrator
 @purpose HTTP server: REST API, staticke webGUI, nahledy.
@@ -18,10 +20,13 @@ import shutil
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import architecture  # noqa: E402
 import db  # noqa: E402
+import project  # noqa: E402
+import repository  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
@@ -43,6 +48,18 @@ IMAGE_TYPES = {
     ".gif": "image/gif",
 }
 
+# Dokumentace projektu: jen Markdown, bez skrytych slozek a build vystupu; strop poctu souboru.
+DOCUMENT_SUFFIX = ".md"
+DOCUMENT_SKIP_DIRS = {"node_modules", "build", "3rd-party", "__pycache__"}
+MAX_DOCUMENTS = 2000
+MAX_DOCUMENT = 4 * 1024 * 1024
+# Plachty (velke mapy zavislosti v SVG) lezi jen v <data-dir>/diagrams/; mimo ni se nic neservuje.
+DIAGRAM_DIR_NAME = "diagrams"
+# Vystup generatoru library_usage.py v datove slozce.
+LIBRARY_USAGE_FILE = "library-usage.json"
+# SVG se muze otevrit i primo v karte: zadne skripty, zadne vzdalene zdroje.
+DIAGRAM_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
+
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "application/javascript; charset=utf-8",
@@ -55,6 +72,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
     """Jeden HTTP pozadavek. db_path a port nastavuje make_server() na tride."""
 
     db_path = None
+    project = None  # projektova konfigurace (project.load_project) nebo None = vychozi chovani
+    codemap_roots = CODEMAP_ROOTS
     server_version = "IthacaOrchestrator/1"
 
     # --- pomocne odpovedi -------------------------------------------------
@@ -139,6 +158,9 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 self.send_error_json(405, "metoda neni povolena")
         except db.ValidationError as exc:
             self.send_error_json(400, str(exc))
+        except PermissionError as exc:
+            self.log_message("ODMITNUTO %s %s (%s): %s", method, self.path, self.actor(), exc)
+            self.send_error_json(403, str(exc))
         except Exception as exc:  # posledni zachrana: chybu vratit klientovi i zapsat do logu
             self.log_message("CHYBA %s %s: %r", method, self.path, exc)
             self.send_error_json(500, f"vnitrni chyba: {exc}")
@@ -173,9 +195,27 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 res: {"fields": list(spec["fields"]), "enums": spec["enums"], "patch": spec["patch"]}
                 for res, spec in db.RESOURCES.items()
             }
-            self.send_json(200, {"sections": db.SECTIONS, "resources": meta})
+            payload = {"sections": db.SECTIONS, "resources": meta}
+            if self.project:
+                payload["project"] = {
+                    "title": self.project["title"],
+                    "default_section": self.project["default_section"],
+                    "owners": self.project["owners"],
+                    "document_roots": list(self.project["document_roots"]),
+                }
+            self.send_json(200, payload)
         elif name == "codemaps" and method == "GET":
             self.route_codemaps(parts[1:])
+        elif name == "documents" and method == "GET" and self.project:
+            self.route_documents(parts[1:], query)
+        elif name == "diagrams" and method == "GET" and self.project:
+            self.route_diagrams(parts[1:], query)
+        elif name == "modules" and method == "GET" and self.project:
+            self.route_modules(parts[1:])
+        elif name == "repository" and method == "GET" and self.project:
+            self.route_repository()
+        elif name == "library" and method == "GET" and self.project:
+            self.route_library()
         elif name in db.RESOURCES:
             self.route_resource(method, name, parts[1:], query, conn)
         else:
@@ -185,7 +225,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         """Seznam map kodu, nebo jedna mapa: {markdown, mermaid}."""
         if not rest:
             listing = []
-            for repo, folder in CODEMAP_ROOTS.items():
+            for repo, folder in self.codemap_roots.items():
                 index_file = folder / "index.json"
                 if not index_file.is_file():
                     continue
@@ -194,10 +234,10 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                     listing.append({"repo": repo, "project": index.get("title", repo), "name": item["name"], "title": item["title"]})
             self.send_json(200, listing)
             return
-        if len(rest) != 2 or rest[0] not in CODEMAP_ROOTS:
+        if len(rest) != 2 or rest[0] not in self.codemap_roots:
             self.send_error_json(404, "mapa neexistuje")
             return
-        folder = CODEMAP_ROOTS[rest[0]]
+        folder = self.codemap_roots[rest[0]]
         index_file = folder / "index.json"
         index = json.loads(index_file.read_text(encoding="utf-8")) if index_file.is_file() else {"maps": []}
         # Jmeno souboru se bere jen z indexu, nikdy primo z adresy (ochrana pred "..").
@@ -212,6 +252,183 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         mermaid = markdown[start + 10:end].strip() if end > start >= 0 else ""
         rest_text = (markdown[:start] + markdown[end + 3:]).strip() if end > start >= 0 else markdown
         self.send_json(200, {"title": item["title"], "mermaid": mermaid, "markdown": rest_text})
+
+    # --- dokumentace a plachty (jen s projektovou konfiguraci) --------------
+
+    def document_index(self):
+        """Seznam Markdown souboru ve vsech korenech: [{root, path, title}] a mapa na cesty."""
+        listing, files = [], {}
+        for root_name, root in self.project["document_roots"].items():
+            if root.is_file():
+                candidates = [(root.name, root)] if root.suffix == DOCUMENT_SUFFIX else []
+            elif root.is_dir():
+                candidates = []
+                for folder, dirs, names in os.walk(root):
+                    dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in DOCUMENT_SKIP_DIRS)
+                    for file_name in sorted(names):
+                        if file_name.endswith(DOCUMENT_SUFFIX) and not file_name.startswith("."):
+                            target = Path(folder) / file_name
+                            candidates.append((target.relative_to(root).as_posix(), target))
+            else:
+                self.log_message("dokumentace: koren '%s' neexistuje: %s", root_name, root)
+                continue
+            for relative, target in candidates:
+                if len(listing) >= MAX_DOCUMENTS:
+                    self.log_message("dokumentace: dosazen strop %d souboru, zbytek se nezobrazi", MAX_DOCUMENTS)
+                    return listing, files
+                listing.append({"root": root_name, "path": relative, "title": markdown_title(target)})
+                files[(root_name, relative)] = (root, target)
+        return listing, files
+
+    def route_documents(self, rest, query):
+        """Seznam dokumentu, nebo jeden dokument jako {root, path, markdown}."""
+        listing, files = self.document_index()
+        if not rest:
+            self.send_json(200, listing)
+            return
+        # Cesta se bere jen z indexu, nikdy primo z adresy (ochrana pred ".." a odkazy ven).
+        key = (rest[0], query.get("path", ""))
+        if len(rest) != 1 or key not in files:
+            self.send_error_json(404, "dokument neexistuje")
+            return
+        root, target = files[key]
+        resolved = target.resolve()
+        inside = resolved == root.resolve() if root.is_file() else root.resolve() in resolved.parents
+        if not inside or not resolved.is_file():
+            self.send_error_json(404, "dokument neexistuje")
+            return
+        if resolved.stat().st_size > MAX_DOCUMENT:
+            raise db.ValidationError("dokument je prilis velky")
+        text = resolved.read_text(encoding="utf-8", errors="replace")
+        self.send_json(200, {"root": key[0], "path": key[1], "markdown": text})
+
+    def diagram_index(self):
+        """Plachty v <data-dir>/diagrams/: relativni cesta -> soubor."""
+        folder = Path(self.db_path).parent / DIAGRAM_DIR_NAME
+        files = {}
+        if folder.is_dir():
+            # Nejdriv souhrnne plachty v koreni, pak podslozky.
+            for target in sorted(folder.rglob("*.svg"), key=lambda t: (len(t.relative_to(folder).parts) > 1, t.as_posix())):
+                relative = target.relative_to(folder)
+                if any(part.startswith(".") for part in relative.parts):
+                    continue
+                files[relative.as_posix()] = target
+        return folder, files
+
+    def route_diagrams(self, rest, query):
+        """Seznam plachet, nebo SVG jedne plachty (GET /api/diagrams/file?path=...)."""
+        folder, files = self.diagram_index()
+        if not rest:
+            listing = [{"path": path, "size": target.stat().st_size} for path, target in files.items()]
+            self.send_json(200, listing)
+            return
+        target = files.get(query.get("path", "")) if rest == ["file"] else None
+        resolved = target.resolve() if target else None
+        if resolved is None or folder.resolve() not in resolved.parents or not resolved.is_file():
+            self.send_error_json(404, "plachta neexistuje")
+            return
+        body = resolved.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "image/svg+xml")
+        self.send_header("Content-Security-Policy", DIAGRAM_CSP)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def route_modules(self, rest):
+        """Moduly z architektury (navrh i kod): seznam, nebo jeden modul ve vsech zdrojich."""
+        loaded, errors = architecture.load_all(Path(self.db_path).parent)
+        for source, message in errors.items():
+            self.log_message("architektura (%s): %s", source, message)
+        if not rest:
+            layers, merged = [], {}
+            for source, data in loaded.items():
+                layers += [layer for layer in data["layers"] if layer not in layers]
+                for module in data["modules"]:
+                    entry = merged.setdefault(module["id"], {
+                        key: module[key] for key in ("id", "layer", "language", "responsibility", "depends_on")
+                    } | {"section": self.module_section(module), "sources": {}})
+                    entry["sources"][source] = {
+                        "types": len(module["types"]),
+                        "methods": sum(len(t["methods"]) for t in module["types"]),
+                        "layer": module["layer"],
+                        "depends_on": module["depends_on"],
+                    }
+            warnings = {}
+            for source, data in loaded.items():
+                missing = [f"modul '{m['id']}' nema usek projektu (pole 'section')"
+                           for m in data["modules"] if not self.module_section(m)]
+                if data["warnings"] or missing:
+                    warnings[source] = data["warnings"] + missing
+            self.send_json(200, {"sources": list(loaded), "errors": errors, "warnings": warnings,
+                                 "layers": layers, "modules": list(merged.values())})
+            return
+        module_id = unquote("/".join(rest))
+        versions = {}
+        for source, data in loaded.items():
+            module = next((m for m in data["modules"] if m["id"] == module_id), None)
+            if module:
+                dependents = [m["id"] for m in data["modules"] if module_id in m["depends_on"]]
+                versions[source] = module | {"section": self.module_section(module), "dependents": dependents}
+        if not versions:
+            self.send_error_json(404, "modul neexistuje")
+            return
+        self.send_json(200, {"id": module_id, "versions": versions, "errors": errors})
+
+    def route_repository(self):
+        """Sken pracovniho stromu repozitare proti repo_tree z architektury (navrh, jinak kod)."""
+        root = self.project["repository_root"]
+        if root is None or not root.is_dir():
+            self.send_error_json(404, "repozitar neni nastaven nebo neexistuje (repository_root v project.json)")
+            return
+        loaded, errors = architecture.load_all(Path(self.db_path).parent)
+        for source, message in errors.items():
+            self.log_message("architektura (%s): %s", source, message)
+        plan_source = next((s for s in architecture.SOURCES if s in loaded and loaded[s]["repo_tree"]), "")
+        intended = loaded[plan_source]["repo_tree"] if plan_source else []
+        result = repository.scan(root, [Path(self.db_path).parent], intended)
+        for message in result["errors"]:
+            self.log_message("sken repozitare: %s", message)
+        result["plan_source"] = plan_source
+        result["scanned_at"] = db.now_iso()
+        self.send_json(200, result)
+
+    def route_library(self):
+        """Vygenerovane pouziti knihovny (library_usage.py); bez souboru prazdna odpoved s vysvetlenim."""
+        target = Path(self.db_path).parent / LIBRARY_USAGE_FILE
+        if not target.is_file():
+            self.send_json(200, {"generated_at": "", "components": {}, "modules": {}, "reverse": {},
+                                 "note": "sken jeste nebezel (library_usage.py)"})
+            return
+        try:
+            data = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            self.log_message("pouziti knihovny: nelze cist %s: %r", target, exc)
+            raise db.ValidationError(f"soubor {LIBRARY_USAGE_FILE} nelze precist: {exc}")
+        self.send_json(200, data)
+
+    def coordinator_check(self, resource, body, creating):
+        """Stav kontraktu a rozhodnuti o zpetne vazbe meni jen koordinator (vlastnik vychoziho useku) nebo uzivatel."""
+        if not self.project or not isinstance(body, dict):
+            return
+        if resource == "contracts":
+            allowed = ("draft", "change_requested") if creating else ("change_requested",)
+            needs = "status" in body and body["status"] not in allowed
+        elif resource == "feedback":
+            needs = body.get("decision", "pending") != "pending" or (not creating and "reason" in body)
+        else:
+            return
+        coordinator = self.project["owners"].get(self.project["default_section"], "coordinator")
+        if needs and self.actor() not in (coordinator, "user"):
+            raise PermissionError(f"tuto zmenu smi udelat jen koordinator ({coordinator}) nebo uzivatel")
+
+    def module_section(self, module):
+        """Usek modulu: vyslovne pole 'section', jinak id, pokud je to usek projektu."""
+        if module["section"] in db.SECTIONS:
+            return module["section"]
+        return module["id"] if module["id"] in db.SECTIONS else ""
 
     def preview_file(self, row_id):
         """Kopie obrazku nahledu v datech orchestratoru (None, kdyz neexistuje)."""
@@ -268,7 +485,9 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 order = query.pop("order", "desc")
                 self.send_json(200, db.list_rows(conn, resource, query, since_id, limit, order))
             elif method == "POST":
-                row = db.create_row(conn, resource, self.read_json_body(), self.actor())
+                body = self.read_json_body()
+                self.coordinator_check(resource, body, creating=True)
+                row = db.create_row(conn, resource, body, self.actor())
                 self.send_json(201, row)
             else:
                 self.send_error_json(405, "metoda neni povolena")
@@ -280,7 +499,9 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         if method == "GET":
             row = db.get_row(conn, resource, row_id)
         elif method == "PATCH":
-            row = db.update_row(conn, resource, row_id, self.read_json_body(), self.actor())
+            body = self.read_json_body()
+            self.coordinator_check(resource, body, creating=False)
+            row = db.update_row(conn, resource, row_id, body, self.actor())
         else:
             self.send_error_json(405, "metoda neni povolena")
             return
@@ -320,22 +541,56 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def make_server(data_dir, port):
-    """Pripravi databazi a vrati HTTP server (port 0 = volny port, pro testy)."""
+def markdown_title(target):
+    """Prvni nadpis '# ' v uvodu souboru, jinak jmeno souboru."""
+    try:
+        with open(target, encoding="utf-8", errors="replace") as handle:
+            for _index, line in zip(range(40), handle):
+                if line.startswith("# "):
+                    return line[2:].strip()
+    except OSError as exc:
+        sys.stderr.write("%s dokumentace: nelze cist %s: %r\n" % (db.now_iso(), target, exc))
+    return target.name
+
+
+def make_server(data_dir, port, project_config=None):
+    """Pripravi databazi a vrati HTTP server (port 0 = volny port, pro testy).
+
+    project_config: vysledek project.load_project(), nebo None = vychozi chovani (Ithaca).
+    """
     data_dir = Path(data_dir)
     db_path = data_dir / "orchestrator.db"
+    if project_config:
+        db.configure(project_config["sections"], True, project_config["default_section"])
+    else:
+        db.configure()
     db.init_db(db_path)
-    handler = type("Handler", (OrchestratorHandler,), {"db_path": db_path})
+    attributes = {"db_path": db_path}
+    if project_config:
+        attributes["project"] = project_config
+        attributes["codemap_roots"] = project_config["codemap_roots"]
+    handler = type("Handler", (OrchestratorHandler,), attributes)
     return ThreadingHTTPServer(("127.0.0.1", port), handler), db_path
 
 
 def main():
     parser = argparse.ArgumentParser(description="Centralni orchestrator projektu Ithaca")
-    parser.add_argument("--port", type=int, default=7277)
+    parser.add_argument("--port", type=int, default=None, help="vychozi 7277, nebo 'port' z --project")
     parser.add_argument("--data-dir", default=str(HERE.parent / "orchestrator_data"))
+    parser.add_argument("--project", default=None, help="projektova konfigurace project.json (volitelne)")
     args = parser.parse_args()
 
-    server, db_path = make_server(args.data_dir, args.port)
+    project_config = None
+    if args.project:
+        try:
+            project_config = project.load_project(args.project)
+        except project.ProjectError as exc:
+            parser.error(str(exc))
+    port = args.port
+    if port is None:
+        port = project_config["port"] if project_config and project_config["port"] else 7277
+
+    server, db_path = make_server(args.data_dir, port, project_config)
     port = server.server_address[1]
 
     # Skutecne pouzity port do stavu i deniku (zadani: zalozni port se musi zapsat).

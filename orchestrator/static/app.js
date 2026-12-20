@@ -88,6 +88,9 @@ function renderToolbar() {
   $("toolbar").hidden = !tab.resource;
   if (!tab.resource) return;
   fillSelect($("filter-section"), state.meta.sections, state.section, "všechny");
+  // Projekt s vlastniky useku: u useku ukazat i vlastnika (agenta).
+  const owners = state.meta.project ? state.meta.project.owners : {};
+  for (const option of $("filter-section").options) if (owners[option.value]) option.textContent += " · " + owners[option.value];
   const enums = state.meta.resources[tab.resource].enums;
   const values = enums[tab.extraFilter];
   $("filter-extra-label").hidden = !values;
@@ -141,7 +144,7 @@ function renderAddForm() {
       const value = form.elements[field].value;
       body[field] = field === "priority" || field === "blocking" ? Number(value) : value;
     }
-    if (["backlog", "api-items", "decisions", "links", "previews"].includes(tab.resource)) body.author = "user";
+    if (["backlog", "api-items", "decisions", "links", "previews", "findings", "test-results", "contracts", "feedback", "gates", "checks"].includes(tab.resource)) body.author = "user";
     try {
       await api("POST", tab.resource, body);
       form.hidden = true;
@@ -200,6 +203,8 @@ function renderCard(resource, row) {
   }
   if (row.text) card.append(el("div", "text", row.text));
   if (row.answer) card.append(el("div", "answer", "Odpověď: " + row.answer));
+  // Projektove zdroje (nalezy, testy) maji vlastni pole a akce, viz project.js.
+  const projectActions = typeof projectCardDetails === "function" ? projectCardDetails(resource, row, card, head) : [];
 
   const actions = el("div", "actions");
   const patch = async (body) => {
@@ -255,6 +260,7 @@ refresh(); }
     if (row.status !== "done") action("Hotovo", { status: "done" });
     if (row.status !== "rejected") action("Zamítnout", { status: "rejected" });
   }
+  for (const [label, body] of projectActions) action(label, body);
   if (actions.childNodes.length) card.append(actions);
   return card;
 }
@@ -264,6 +270,8 @@ async function renderList() {
   const params = new URLSearchParams();
   if (state.section) params.set("section", state.section);
   if (state.extra) params.set(tab.extraFilter, state.extra);
+  if (tab.order) params.set("order", tab.order);
+  if (tab.limit) params.set("limit", tab.limit);
   const rows = await api("GET", tab.resource + "?" + params.toString());
   const content = $("content");
   content.replaceChildren();
@@ -276,6 +284,8 @@ async function renderList() {
 async function renderOverview(summary) {
   const content = $("content");
   content.replaceChildren();
+  // Projekt: nahore monitoring stavu (faze, bezici agenti, co ceka na rozhodnuti), viz project.js.
+  if (state.meta.project) await renderProjectStatus(content);
   const grid = el("div", "grid");
   for (const [key, tab] of Object.entries(TABS)) {
     if (!tab.resource) continue;
@@ -334,6 +344,7 @@ async function renderStreams() {
       if (stream.agent) head.append(el("span", "tag", stream.agent));
       head.append(el("span", "meta", "#" + stream.id));
       card.append(head, el("div", "title", stream.title));
+      if (stream.progress !== undefined) card.append(progressBar(stream.progress));
       if (stream.text) card.append(el("div", "text", stream.text));
       const entries = journal.filter((j) => j.stream === stream.id).slice(0, 3);
       for (const entry of entries) {
@@ -479,7 +490,10 @@ async function renderCodemap() {
 async function refresh() {
   const status = $("status");
   try {
-    if (!state.meta) state.meta = await api("GET", "meta");
+    if (!state.meta) {
+      state.meta = await api("GET", "meta");
+      if (typeof applyProject === "function") applyProject(state.meta);
+    }
     const summary = await api("GET", "summary");
     state.counts = summary.counts;
     status.className = "";
@@ -490,6 +504,12 @@ async function refresh() {
     else if (state.tab === "docs") await renderDocs();
     else if (state.tab === "codemap") await renderCodemap();
     else if (state.tab === "streams") await renderStreams();
+    else if (state.tab === "modules") await renderModules();
+    else if (state.tab === "gates") await renderGates();
+    else if (state.tab === "repository") await renderRepository();
+    else if (state.tab === "library") await renderLibrary();
+    else if (state.tab === "documents") await renderDocuments();
+    else if (state.tab === "diagrams") await renderDiagrams();
     else await renderList();
   } catch (error) {
     status.className = "down";
@@ -511,8 +531,12 @@ $("add-button").onclick = () => {
 setInterval(() => {
   const active = document.activeElement;
   const typing = active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName);
-  if (!typing && $("add-form").hidden && state.tab !== "docs" && state.tab !== "codemap") if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
-refresh();
+  // Dokumenty a platna (mapa kodu, plachty) se neobnovuji: prekresleni by zahodilo zoom a posun.
+  const still = ["docs", "codemap", "documents", "diagrams", "modules", "repository", "library"].includes(state.tab);
+  if (!typing && $("add-form").hidden && !still) {
+    if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
+    refresh();
+  }
 }, 5000);
 
 if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
