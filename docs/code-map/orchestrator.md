@@ -22,11 +22,14 @@ flowchart LR
         n_orchestrator_server_py["<b>server.py</b><br/>OrchestratorHandler<br/>log_message()<br/>send_json()<br/>send_error_json()<br/>read_json_body()<br/>is_local_request()<br/>actor()<br/>do_GET()<br/>… +41"]:::c75
         n_orchestrator_static_color_chips_js["<b>color-chips.js</b>"]:::c75
         n_orchestrator_static_design_showcase_js["<b>design-showcase.js</b>"]:::c75
+        n_orchestrator_static_mockup_size_js["<b>mockup-size.js</b>"]:::c75
         n_orchestrator_static_refresh_js["<b>refresh.js</b>"]:::c75
         n_orchestrator_tests_test_design_js["<b>test_design.js</b>"]:::c75
         n_orchestrator_tests_test_design_js_py["<b>test_design_js.py</b><br/>DesignLogicTest<br/>test_design_logic()"]:::c75
         n_orchestrator_tests_test_mockup_shim_js["<b>test_mockup_shim.js</b><br/>load()"]:::c75
         n_orchestrator_tests_test_mockup_shim_js_py["<b>test_mockup_shim_js.py</b><br/>MockupShimTest<br/>test_shim()"]:::c75
+        n_orchestrator_tests_test_mockup_size_js["<b>test_mockup_size.js</b>"]:::c75
+        n_orchestrator_tests_test_mockup_size_js_py["<b>test_mockup_size_js.py</b><br/>MockupSizeTest<br/>test_mockup_size()"]:::c75
         n_orchestrator_tests_test_refresh_js["<b>test_refresh.js</b>"]:::c75
         n_orchestrator_tests_test_refresh_js_py["<b>test_refresh_js.py</b><br/>RefreshLogicTest<br/>test_refresh_logic()"]:::c75
     end
@@ -191,10 +194,13 @@ flowchart LR
 | `orchestrator/server.py` | HTTP server: REST API, staticke webGUI, nahledy. | – | – | `OrchestratorHandler`, `log_message()`, `send_json()`, `send_error_json()`, `read_json_body()`, `is_local_request()`, `actor()`, `do_GET()`, `do_POST()`, `do_PATCH()`, `do_PUT()`, `route()`, `route_api()`, `route_codemaps()`, `document_index()`, `route_documents()`, `diagram_index()`, `route_diagrams()`, `route_modules()`, `route_repository()`, `route_library()`, `route_glossary()`, `route_features()`, `route_sails()`, `gui_tokens_path()`, `gui_design()`, `route_gui_tokens()`, `route_gui()`, `route_rules()`, `load_screens()`, `route_screens()`, `send_file_nocache()`, `route_mockups()`, `mockup_csp()`, `create_screen_review()`, `coordinator_check()`, `reference_check()`, `owner_warning()`, `module_section()`, `preview_file()`, `create_preview()`, `send_preview_image()`, `route_resource()`, `send_file()`, `serve_static()`, `markdown_title()`, `html_title()`, `make_server()`, `main()` |
 | `orchestrator/static/color-chips.js` | Barvy v textu: rozpoznani #RRGGBB a rgb(a)(...), kontrast WCAG a vzorky barev v dokumentech. | – | – | – |
 | `orchestrator/static/design-showcase.js` | Ziva ukazka design systemu mockupu: barvy s kontrastem WCAG, typografie, rohy, mezery, stiny a komponenty. | – | – | – |
+| `orchestrator/static/mockup-size.js` | Vyska ramce mockupu podle obsahu: minimum podle rezimu, strop a ochrana proti cyklu rustu. | – | – | – |
 | `orchestrator/static/refresh.js` | Bezpecne automaticke obnoveni webGUI: neprekreslit pri psani, zachovat scroll, rozbaleni a rozepsany text. | – | – | – |
 | `orchestrator/tests/test_design.js` | Jednotkove testy barev v textu, kontrastu WCAG a vyberu vzorku ukazky design systemu. | – | – | – |
 | `orchestrator/tests/test_design_js.py` | Napojeni JS testu static/color-chips.js a design-showcase.js na unittest orchestratoru. | – | – | `DesignLogicTest`, `test_design_logic()` |
 | `orchestrator/tests/test_mockup_shim.js` | Jednotkove testy skriptu vlozeneho do kopii mockupu: fetch bez site, ack ulozeni a seznam pripominek. | – | – | `load()` |
 | `orchestrator/tests/test_mockup_shim_js.py` | Napojeni JS testu mockups.SHIM (fetch bez site, ack, seznam pripominek) na unittest orchestratoru. | – | – | `MockupShimTest`, `test_shim()` |
+| `orchestrator/tests/test_mockup_size.js` | Jednotkove testy vysky ramce mockupu (static/mockup-size.js): minimum, strop, ochrana proti cyklu. | – | – | – |
+| `orchestrator/tests/test_mockup_size_js.py` | Napojeni JS testu static/mockup-size.js na unittest orchestratoru. | – | – | `MockupSizeTest`, `test_mockup_size()` |
 | `orchestrator/tests/test_refresh.js` | Jednotkove testy logiky automatickeho obnoveni webGUI (static/refresh.js). | – | – | – |
 | `orchestrator/tests/test_refresh_js.py` | Napojeni JS testu static/refresh.js na unittest orchestratoru. | – | – | `RefreshLogicTest`, `test_refresh_logic()` |

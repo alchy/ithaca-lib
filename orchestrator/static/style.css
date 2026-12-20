@@ -200,7 +200,8 @@ details.related > button { display: block; margin: 4px 0; background: none; bord
 .feature.f-failing { color: var(--bad); font-weight: 600; }
 .feature.f-planned, .feature.f-none { color: var(--muted); }
 .goal-line { margin: 0 0 10px; font-weight: 600; }
-.mockup-frame { height: calc(100vh - 260px); min-height: 520px; }
+/* Vysku ramce mockupu nastavuje project.js podle obsahu (ithaca-mockup-size); bez zpravy aspon 90vh. */
+.mockup-frame { height: 90vh; min-height: 520px; }
 .mockup-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-top: 10px; }
 .mockup-form textarea { flex: 1 1 100%; min-height: 70px; }
 .screen-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -229,8 +230,12 @@ details.related > button { display: block; margin: 4px 0; background: none; bord
 .tag.pinned { border-color: var(--accent); color: var(--accent); }
 #tabs button.nav-highlight { border: 1px solid var(--accent); color: var(--accent); }
 #tabs button.nav-highlight.active { color: #fff; }
-.gui-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 12px; margin: 10px 0; }
-.gui-screens { max-height: calc(100vh - 200px); overflow: auto; }
+.gui-layout { display: block; margin: 10px 0; }
+.gui-mockup { scroll-margin-top: 110px; }
+.gui-screens { margin-top: 14px; }
+.gui-screen-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.gui-screen-cards .card { margin: 0; }
+main.wide-page { max-width: none; padding-left: 16px; padding-right: 16px; }
 .gui-screens .card { cursor: pointer; }
 .gui-screens a { color: var(--accent); }
 .gui-screens .card.selected { border-color: var(--accent); }

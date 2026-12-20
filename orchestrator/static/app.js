@@ -498,6 +498,8 @@ async function renderCodemap() {
 }
 
 // Prekresli aktualni zalozku. Rozepsany formular ani odpoved neprepisuje (viz timer nize).
+const WIDE_TABS = ["gui", "mockups"];
+
 async function refresh() {
   const status = $("status");
   try {
@@ -514,6 +516,8 @@ async function refresh() {
     if (status.className) status.className = "";
     if (status.textContent !== line) status.textContent = line;
     renderTabs();
+    // Siroka stranka pro zalozky s mockupem (desktopovy rezim potrebuje misto).
+    document.querySelector("main").classList.toggle("wide-page", WIDE_TABS.includes(state.tab));
     if (typeof renderSectionBar === "function") renderSectionBar();
     renderToolbar();
     if (state.tab === "overview") await renderOverview(summary);

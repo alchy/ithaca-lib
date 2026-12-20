@@ -263,7 +263,7 @@ class ProjectTest(ServerCase):
             "gui": {"documents": [{"title": "Základ", "path": "design/zaklad.md"}],
                     "applications": [{"id": "apchat", "title": "APChat", "section": "relay", "mockup": "v2/app.html",
                                       "documents": [{"title": "GUI APChat", "path": "design/apchat.md"}]}]},
-            "mockups": [{"section": "relay", "variant": "v2", "file": "mock/v2/app.html", "binding": True},
+            "mockups": [{"section": "relay", "variant": "v2", "file": "mock/v2/app.html", "binding": True, "previous": "v1"},
                         {"section": "relay", "variant": "v1", "file": "mock/v1/app.html"}],
             "port": 7999,
             "document_roots": {"docs": "docs", "single": "single.md", "missing": "neni"},
@@ -479,6 +479,10 @@ class ProjectTest(ServerCase):
         _status, data = self.call("GET", "/api/mockups")
         self.assertEqual([(m["variant"], m["binding"], m["copied"]) for m in data["mockups"]], [("v2", True, True), ("v1", False, True)])
         self.assertEqual(self.call("GET", "/api/meta")[1]["project"]["mockup_sections"], ["relay"])
+        # Predchozi revize: v meta (stitek ve fronte) i v seznamu mockupu.
+        self.assertEqual(self.call("GET", "/api/meta")[1]["project"]["mockup_previous"],
+                         [{"section": "relay", "variant": "v2", "page": "app.html", "previous": "v1"}])
+        self.assertEqual([m["previous"] for m in data["mockups"]], ["v1", ""])
         status, headers, body = self.raw("/api/mockups/v2/app.html")
         self.assertEqual(status, 200)
         csp = headers["Content-Security-Policy"]
@@ -788,6 +792,18 @@ class GuiConfigTest(unittest.TestCase):
 
     def test_shim_opens_view(self):
         self.assertIn("ithaca-mockup-open", mockups.SHIM)
+
+    def test_mockup_previous_validated(self):
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "project.json"
+            base = {"title": "T", "sections": ["main", "app"], "default_section": "main"}
+            item = {"section": "app", "variant": "r2", "file": "a.html", "binding": True}
+            for previous in ("r2", "../x", 5):
+                config.write_text(json.dumps(dict(base, mockups=[dict(item, previous=previous)])), encoding="utf-8")
+                with self.assertRaises(project.ProjectError, msg=str(previous)):
+                    project.load_project(config)
+            config.write_text(json.dumps(dict(base, mockups=[item])), encoding="utf-8")
+            self.assertEqual(project.load_project(config)["mockups"][0]["previous"], "")
 
     def test_mockup_csp_origin(self):
         # Puvod z hlavicky Host jen pro lokalni jmeno s portem serveru, jinak bind adresa.
