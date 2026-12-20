@@ -40,7 +40,35 @@ MAX_FILE = 16 * 1024 * 1024
 MOCKUP_CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
               "img-src 'self' data:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; "
               "form-action 'none'; sandbox allow-scripts")
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
+
+
+def mockup_csp(origin):
+    """CSP mockupu s explicitnim puvodem serveru misto 'self'.
+
+    Sandbox bez allow-same-origin dava dokumentu nepruhledny puvod; Firefox pak 'self' nevztahuje
+    na server a CSS, obrazky ani skripty mockupu nenacte (Chrome ano). Bez puvodu = MOCKUP_CSP.
+    """
+    if not origin:
+        return MOCKUP_CSP
+    return MOCKUP_CSP.replace("'self'", origin)
+
+
+def server_origin(host_header, bind_host, port):
+    """Puvod serveru pro CSP: z hlavicky Host jen pro lokalni jmeno s portem serveru, jinak bind adresa."""
+    value = (host_header or "").strip().lower()
+    for name in LOCAL_HOSTS:
+        if value == f"{name}:{port}":
+            return f"http://{value}"
+    host = bind_host if bind_host and bind_host not in ("0.0.0.0", "::", "") else "127.0.0.1"
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    return f"http://{host}:{port}"
+
+
 SHIM_MARK = "ithaca-mockup-shim"
+ACK_TIMEOUT_MS = 10000
+LIST_WAIT_MS = 3000
 SHIM = """<script id="%s">
 (function () {
   // Iframe bez allow-same-origin nema localStorage: nahrada v pameti, aby mockup fungoval.
@@ -52,12 +80,31 @@ SHIM = """<script id="%s">
       get length() { return Object.keys(data).length; } };
     Object.defineProperty(window, "localStorage", { value: memory, configurable: true });
   }
-  // Zadna sit: pripominka jde pres formular projektoveho webu (rodicovska stranka).
+  // Zadna sit (CSP connect-src 'none'): pripominku ulozi rodicovska stranka projektoveho webu.
+  // POST -> zprava ithaca-mockup-feedback {request, payload}; ceka na ithaca-mockup-feedback-ack (max 10 s).
+  // GET -> seznam pripominek teto stranky, ktery rodic posila zpravou ithaca-mockup-feedback-list.
+  // Prvni GET ceka na prvni seznam od rodice (max %d ms), aby mockup nebral prazdny seznam za vychozi stav.
+  var entries = [];
+  var waiting = {};
+  var sequence = 0;
+  var listed;
+  var listReady = new Promise(function (resolve) { listed = resolve; setTimeout(resolve, %d); });
+  function json(body) { return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }); }
+  parent.postMessage({ type: "ithaca-mockup-feedback-list?" }, "*");
   window.fetch = function (url, options) {
-    if (options && options.method === "POST" && options.body) {
-      try { parent.postMessage({ type: "ithaca-mockup-feedback", payload: JSON.parse(options.body) }, "*"); } catch (e) {}
-    }
-    return Promise.reject(new Error("zpětná vazba přes projektový web"));
+    var method = String((options && options.method) || "GET").toUpperCase();
+    if (method !== "POST") return listReady.then(function () { return json(entries); });
+    var payload;
+    try { payload = JSON.parse(options.body); } catch (e) { return Promise.reject(new Error("neplatná připomínka")); }
+    var request = ++sequence;
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        delete waiting[request];
+        reject(new Error("projektový web neodpověděl – připomínka neuložena"));
+      }, %d);
+      waiting[request] = { resolve: resolve, reject: reject, timer: timer };
+      parent.postMessage({ type: "ithaca-mockup-feedback", request: request, payload: payload }, "*");
+    });
   };
   // Klik na prvni ovladaci prvek s presne timto textem (pohled, rezim, tema); vraci, zda se nasel.
   function press(label) {
@@ -71,6 +118,21 @@ SHIM = """<script id="%s">
   }
   window.addEventListener("message", function (event) {
     if (event.source !== parent || !event.data) return;
+    // Vysledek ulozeni pripominky: ok -> Response 200 {id}, jinak chyba ze serveru.
+    if (event.data.type === "ithaca-mockup-feedback-ack") {
+      var item = waiting[event.data.request];
+      if (!item) return;
+      delete waiting[event.data.request];
+      clearTimeout(item.timer);
+      if (event.data.ok) item.resolve(json({ id: event.data.id }));
+      else item.reject(new Error(event.data.error || "uložení selhalo"));
+      return;
+    }
+    if (event.data.type === "ithaca-mockup-feedback-list") {
+      entries = Array.isArray(event.data.payload) ? event.data.payload : [];
+      listed();
+      return;
+    }
     var meta = function () { return typeof window.getFbMeta === "function" ? window.getFbMeta() : { page: location.pathname.split("/").pop() }; };
     // Rodic se muze zeptat na aktualni pohled (predvyplneni formulare).
     if (event.data.type === "ithaca-mockup-meta?") parent.postMessage({ type: "ithaca-mockup-meta", payload: meta() }, "*");
@@ -83,7 +145,7 @@ SHIM = """<script id="%s">
   });
 })();
 </script>
-""" % SHIM_MARK
+""" % (SHIM_MARK, LIST_WAIT_MS, LIST_WAIT_MS, ACK_TIMEOUT_MS)
 
 
 class MockupError(Exception):

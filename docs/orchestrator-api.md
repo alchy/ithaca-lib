@@ -438,7 +438,7 @@ Zdroj pravdy jsou soubory v repozitáři projektu (Markdown čitelný člověkem
 | `GET` | `/api/glossary` | `{path, terms: [{term, definition, see, section}], warnings}` ze souboru `glossary`. |
 | `GET` | `/api/features` | `{path, features: [{id, title, application, area, version, platforms, modules, manual, criterion, description, cells}], summary, warnings}`. |
 | `GET` | `/api/mockups` | `{copied_at, mockups: [{section, variant, page, binding, copied}], errors}`. |
-| `GET` | `/api/mockups/<varianta>/<soubor>` | Kopie mockupu z `<data-dir>/mockups/` (jen soubory z indexu kopie). CSP `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; form-action 'none'; sandbox allow-scripts`. |
+| `GET` | `/api/mockups/<varianta>/<soubor>` | Kopie mockupu z `<data-dir>/mockups/` (jen soubory z indexu kopie). CSP `default-src 'none'; script-src <původ> 'unsafe-inline'; style-src <původ> 'unsafe-inline'; img-src <původ> data:; font-src <původ> data:; connect-src 'none'; frame-src 'none'; form-action 'none'; sandbox allow-scripts`. `<původ>` je explicitní původ serveru (`http://127.0.0.1:<port>`; z hlavičky `Host` jen pro `127.0.0.1`, `localhost` nebo `[::1]` s portem serveru) místo `'self'`: dokument v sandboxu bez `allow-same-origin` má neprůhledný původ a Firefox na něj `'self'` nevztahuje. Firefox z takového dokumentu posílá i u stylů a skriptů `Origin: null`; server ho přijme jen pro `GET /api/mockups/…` (odpověď je bez CORS), jinde dál 403. |
 | `GET` | `/api/screens` | `{path, screens: [{id, title, application, section, mockup, view, mode, theme, platforms, features, modules, cells}], warnings}`. |
 | `GET` | `/api/screens/<obrazovka>/<platforma>/image` | PNG snímku implementace z `<data-dir>/screenshots/`. |
 
@@ -460,10 +460,19 @@ procenta v1.0 ukazuje i přehled. Stránka modulu ukazuje funkce, které modul r
 **Mockupy** (`mockups`): `python3 orchestrator/mockups.py --project project.json --data-dir <data>
 [--feedback feedback.json --url <adresa>]` zkopíruje složku každého mockupu (jen `.html .css .js .svg .png`) do
 `<data-dir>/mockups/<varianta>/` a do kopií HTML vloží krátký skript: `localStorage` v paměti (iframe bez
-`allow-same-origin` ho nemá) a `fetch` bez sítě, který odeslání připomínky předá stránce webu (`postMessage`)
-a ohlásí chybu „zpětná vazba přes projektový web“. Originál se nemění. GUI ukazuje mockup v
-`<iframe sandbox="allow-scripts">`; připomínku uloží formulář pod mockupem do `feedback` (stránku, pohled, režim
-a téma předvyplní mockup). `--feedback` importuje připomínky `[{id, page, view, mode, theme, text, status}]` do
+`allow-same-origin` ho nemá) a `fetch` bez sítě (`connect-src 'none'` platí dál). Originál se nemění. GUI ukazuje
+mockup v `<iframe sandbox="allow-scripts">`. Připomínka napsaná přímo v mockupu se uloží hned:
+`POST` fetch pošle rodiči `ithaca-mockup-feedback {request, payload: {page, view, mode, theme, text}}`, rodič
+(jen od `source == frame.contentWindow`) ji zapíše do `feedback` stejně jako formulář (úsek rámce – v záložce GUI
+design úsek aplikace, varianta, `target=<varianta>/<stránka>#<pohled>`, `author=user`, text max. 4000 znaků)
+a odpoví `ithaca-mockup-feedback-ack {request, ok, id | error}`; fetch se pak vyřeší jako `Response 200 {id}`,
+nebo zamítne s chybou serveru (bez odpovědi do 10 s chyba „projektový web neodpověděl“). `GET` fetch vrátí seznam
+připomínek stránky `[{id, text, view, mode, status: pending|in_progress|done, reply}]` (tvar pro `agent-chat.js`;
+`decision` pending → pending, deferred → in_progress, jinak done, `reply` = rozhodnutí + důvod), který rodič
+posílá zprávou `ithaca-mockup-feedback-list` na dotaz `ithaca-mockup-feedback-list?` (shim se ptá hned po načtení;
+první `GET` čeká na seznam max. 3 s) a po každém uložení. Formulář pod mockupem (stránka
+úseku Mockupy) zůstává jako záloha (stránku, pohled, režim a téma předvyplní mockup). Po změně skriptu je třeba
+kopie obnovit (`run.sh mockups`). `--feedback` importuje připomínky `[{id, page, view, mode, theme, text, status}]` do
 `feedback` (`author=mockup`, úsek podle stránky závazné varianty, titulek `[mockup <id>]` = bez duplicit;
 `status=done` → `decision=accepted`).
 
@@ -498,7 +507,8 @@ prohledávatelná tabulka „závisí na / používají ho“.
 
 | Operace | Cesta | Popis |
 |---|---|---|
-| `GET` | `/api/gui` | `{documents: [{title, path, exists, markdown}], applications: [{id, title, section, mockup, documents}], warnings}`; chybějící dokument má `exists=false` (GUI ukáže „připravuje se“, ne chybu). |
+| `GET` | `/api/gui` | `{documents: [{title, path, exists, markdown}], applications: [{id, title, section, mockup, documents, design: {tokens, source, fonts: {sans, display, mono}}}], warnings}`; chybějící dokument má `exists=false` (GUI ukáže „připravuje se“, ne chybu). `design.tokens` = ve složce kopie závazného mockupu je `design-tokens.css`; `fonts` jsou font-stacky `--nm-font-*` z jeho `:root`. |
+| `GET` | `/api/gui/<aplikace>/tokens` | Živá ukázka design systému: HTML stránka složená z `design-tokens.css` kopie závazného mockupu (CSS a skripty `static/color-chips.js` + `static/design-showcase.js` vložené, data tokenů jako JSON). Stejná CSP jako mockupy (sandbox, `connect-src 'none'`). 404, když aplikace neexistuje nebo soubor není zkopírován. |
 
 Záložka **GUI design**: přepínač aplikace, souhrn shody GUI per platforma (shoda / odchylka / chybí snímek /
 čeká na revizi) z obrazovek aplikace, vlevo závazný mockup (`mockup`, stejný sandbox jako Mockupy), vpravo
@@ -508,6 +518,19 @@ obrazovky z katalogu `screens` (funkce, moduly, stav per platforma). Klik na obr
 (sdílené + aplikace) vykreslené bezpečným rendererem Markdownu. Odkazy vedou na archiv variant (Mockupy úseku)
 a stránky úseků Mockupy a Shoda GUI odkazují zpět na záložku. `meta.project` má navíc `gui` (bool) a
 `gui_applications: [{id, section}]`.
+
+Nad mockupem je **živá ukázka design systému** (`/api/gui/<aplikace>/tokens` v iframe `sandbox="allow-scripts"`).
+Bere `design-tokens.css` ze stejné složky jako závazná stránka aplikace – po přepnutí `gui.applications[].mockup`
+na novou revizi (a `run.sh mockups`) ukazuje novou revizi. Obsah: přepínač tématu (`[data-theme]`) a palety
+(`[data-palette]`, „výchozí“ = bez atributu); barevné tokeny po skupinách se vzorkem, hex hodnotou a kontrastem WCAG
+(≥ 4,5 zelená, ≥ 3 žlutá, jinak červená; proti `--bg-canvas`, plochy `--bg-*`/`*-bg` jako `--text-primary` na ploše,
+`*-text` proti svému `*-bg`; průhledné barvy složené na `--bg-canvas`); typografie (`--nm-font-sans/display/mono`
+a stupnice `font-size` použitých v CSS); rohy (`*radius*`), mezery (`*space*`), stíny (`*shadow*`); vzorky komponent
+jen pro třídy, které CSS definuje (`nm-btn*`, `nm-pill*` s `nm-dot`, `nm-input/select/textarea`, `nm-segment`,
+`nm-switch`, `nm-card*`, `nm-kicker`, `nm-mono`) a bubliny z tokenů `--bubble-*`. Dokumenty designu se v této
+záložce vykreslují písmem mockupu (`--nm-font-sans`, kód `--nm-font-mono`) a každá barva `#RRGGBB`, `#RRGGBBAA`
+nebo `rgb(a)(…)` v textu i tabulkách dostane čtvereček se vzorkem (`#RGB` záměrně ne – koliduje s čísly úkolů).
+Přímý odkaz na globální záložku: `/#tab=gui` (platí pro každou záložku z navigace projektu).
 
 ### `screen-reviews` – revize shody GUI s mockupem
 

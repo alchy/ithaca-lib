@@ -216,6 +216,8 @@ details.related > button { display: block; margin: 4px 0; background: none; bord
 #refresh-pending[hidden] { display: none; }
 .rules-line { margin: 0 0 12px; }
 .rules-line a { font-weight: 600; }
+.rules-line a, .gui-link { color: var(--accent); text-decoration: none; }
+.rules-line a:hover, .gui-link:hover { text-decoration: underline; }
 .rules-line ul { margin: 4px 0 0 18px; padding: 0; color: var(--muted); font-size: 13px; }
 .sails-panel { margin-top: 12px; }
 .sails-panel input { margin: 6px 0; }
@@ -230,7 +232,13 @@ details.related > button { display: block; margin: 4px 0; background: none; bord
 .gui-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 12px; margin: 10px 0; }
 .gui-screens { max-height: calc(100vh - 200px); overflow: auto; }
 .gui-screens .card { cursor: pointer; }
+.gui-screens a { color: var(--accent); }
 .gui-screens .card.selected { border-color: var(--accent); }
+.gui-showcase-frame { width: 100%; height: 720px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); resize: vertical; }
+.gui-docs .doc-article { font-family: var(--gui-font-sans, inherit); }
+.gui-docs .doc-article code, .gui-docs .doc-article pre.md-code { font-family: var(--gui-font-mono, ui-monospace, Menlo, monospace); }
+.color-chip { display: inline-block; width: 0.9em; height: 0.9em; margin: 0 3px -0.1em 0; border: 1px solid var(--line); border-radius: 3px;
+  background: linear-gradient(var(--chip), var(--chip)), repeating-conic-gradient(#999 0 25%, #eee 0 50%) 0 0 / 6px 6px; }
 .gui-link { display: inline-block; margin: 6px 0; font-weight: 600; }
 .gui-link[hidden] { display: none; }
 .feature.f-later { color: #8e7cc3; font-style: italic; }
