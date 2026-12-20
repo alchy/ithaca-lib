@@ -242,7 +242,7 @@ neexistují (`404`).
 Relativní cesty se berou od složky souboru `project.json`. Neznámý klíč nebo chybná hodnota
 = server se nespustí a vypíše chybu.
 
-S konfigurací má webGUI globálně jen **Přehled**, **Cíle a funkce**, **Úseky**, **Slovníček**, **Plachty**,
+S konfigurací má webGUI globálně jen **Přehled**, **Pravidla**, **Poznámky**, **Cíle a funkce**, **Úseky**, **Slovníček**, **Plachty**,
 **Dokumentace**, **Struktura repa** a **Knihovna**. Ostatní záložky jsou uvnitř **stránky úseku** (karta úseku
 v Úsecích): Moduly, Kontrakty, Nálezy, Testy, Brány, Invarianty, Deník, Úkoly a otázky, Roadmapa; úsek
 `default_section` navíc Zpětná vazba, Rozhodnutí, Posty, Odkazy, API a Náhledy; úsek s mockupy navíc Mockupy,
@@ -256,8 +256,18 @@ nepíše (fokus v poli, otevřený formulář nebo neodeslaný text = jen značk
 zůstane scroll okna i vnitřních kontejnerů, rozbalené položky a fokus. Rozepsaný text se při přechodu mezi
 záložkami drží v paměti podle klíče pole. Plátna, dokumenty, mockupy a pravidla se neobnovují.
 
-`streams` má s konfigurací navíc pole `progress` (číslo 0–100, výchozí `0`, měnitelné); bez konfigurace
-pole neexistuje.
+`streams` má s konfigurací navíc pole `progress` (číslo 0–100, výchozí `0`, měnitelné) a `links` pole `status`
+(`active`, `done`; výchozí `active`, měnitelné); `links` i `posts` mají pole `pinned` (`0`/`1`, výchozí `0`,
+měnitelné). Bez konfigurace tato pole neexistují.
+
+**Poznámky** (záložka hned za Pravidly): rychlý formulář nahoře (text, volitelně URL a název, úsek – výchozí
+`default_section`). S URL se uloží jako `links`, bez URL jako `posts` s `kind=note`; `X-Actor` = `user`. Pod
+formulářem jsou poznámky a odkazy všech úseků, nejnovější nahoře, s filtrem úseku, hledáním, úpravou textu a
+stavem „hotovo“ (`PATCH status=done`; hotové lze skrýt) a připnutím (`PATCH pinned=1`; připnuté jsou nahoře).
+Mazání není; formulář proto varuje „Sem nepatří hesla, klíče ani tokeny“. Klikatelné jsou jen odkazy `http(s)`
+(`target=_blank`, `rel="noopener noreferrer"`), jiné schéma (`javascript:`, `file:` …) se ukáže jako text; text
+poznámky se vkládá přes `textContent` (žádné HTML). Formulář se při automatickém obnovení nepřekresluje
+(rozepsaný text, fokus i pozice zůstanou).
 
 **Koordinátor:** stav kontraktu (`frozen`, `draft`) a rozhodnutí o zpětné vazbě (`decision` ≠ `pending`,
 `reason`) smí zapsat jen `X-Actor` rovný vlastníkovi `default_section` nebo `user` (webGUI); jinak `403`.

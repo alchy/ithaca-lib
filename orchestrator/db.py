@@ -318,6 +318,15 @@ PROJECT_RESOURCES = {
 PROJECT_FIELDS = {
     # Postup faze roadmapy v procentech 0..100 (monitoring stavu projektu).
     "streams": {"progress": ("int", 0)},
+    # Stav odkazu pro zalozku Poznamky: hotove odkazy jde skryt (mazani neni).
+    "links": {"status": ("text", "active"), "pinned": ("int", 0)},
+    # Pripnuti poznamky nahoru v zalozce Poznamky (0/1).
+    "posts": {"pinned": ("int", 0)},
+}
+# Vyctove hodnoty projektovych poli.
+PROJECT_ENUMS = {
+    "links": {"status": ["active", "done"], "pinned": [0, 1]},
+    "posts": {"pinned": [0, 1]},
 }
 
 
@@ -344,6 +353,11 @@ def configure(sections=None, project_resources=False, default_section="general")
                 spec["fields"].pop(name, None)
                 if name in spec["patch"]:
                     spec["patch"].remove(name)
+        for name, values in PROJECT_ENUMS.get(resource, {}).items():
+            if project_resources:
+                spec["enums"][name] = values
+            else:
+                spec["enums"].pop(name, None)
     for spec in list(RESOURCES.values()) + list(PROJECT_RESOURCES.values()):
         if "section" in spec["fields"]:
             spec["fields"]["section"] = ("text", default_section)
@@ -414,7 +428,7 @@ def _coerce(spec, name, value):
             raise ValidationError(f"pole '{name}' musi byt text")
     allowed = spec["enums"].get(name)
     if allowed is not None and value not in allowed:
-        raise ValidationError(f"pole '{name}' musi byt jedno z: {', '.join(allowed)}")
+        raise ValidationError(f"pole '{name}' musi byt jedno z: {', '.join(map(str, allowed))}")
     return value
 
 

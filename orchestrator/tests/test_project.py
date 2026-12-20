@@ -101,6 +101,15 @@ class DefaultBehaviorTest(ServerCase):
         self.assertNotIn("progress", meta["resources"]["streams"]["fields"])
         self.assertEqual(self.call("POST", "/api/streams", {"title": "t", "progress": 5})[0], 400)
 
+    def test_links_without_status(self):
+        _status, meta = self.call("GET", "/api/meta")
+        self.assertNotIn("status", meta["resources"]["links"]["fields"])
+        self.assertNotIn("status", meta["resources"]["links"]["enums"])
+        self.assertNotIn("pinned", meta["resources"]["links"]["fields"])
+        self.assertNotIn("pinned", meta["resources"]["posts"]["fields"])
+        self.assertEqual(self.call("POST", "/api/posts", {"text": "t", "pinned": 1})[0], 400)
+        self.assertEqual(self.call("POST", "/api/links", {"title": "t", "url": "https://x", "status": "done"})[0], 400)
+
     def test_default_section_general(self):
         self.assertEqual(self.call("POST", "/api/backlog", {"title": "t"})[1]["section"], "general")
 
@@ -496,6 +505,25 @@ class ProjectTest(ServerCase):
         self.call("POST", "/api/screen-reviews", {"screen_id": "APCHAT-SCR-CHATS", "platform": "android", "verdict": "match"})
         self.assertEqual(self.call("GET", "/api/features")[1]["features"][0]["cells"]["android"]["state"], "verified")
         self.assertEqual(self.call("PATCH", f"/api/screen-reviews/{review['id']}", {"verdict": "match"})[0], 400)
+
+    def test_notes_links_and_posts(self):
+        status, link = self.call("POST", "/api/links", {"title": "Firebase", "url": "https://console.firebase.google.com", "author": "user"})
+        self.assertEqual((status, link["status"], link["section"]), (201, "active", "main"))
+        self.assertEqual(self.call("PATCH", f"/api/links/{link['id']}", {"status": "done"})[1]["status"], "done")
+        self.assertEqual(self.call("PATCH", f"/api/links/{link['id']}", {"status": "smazano"})[0], 400)
+        self.assertEqual(self.call("PATCH", f"/api/links/{link['id']}", {"text": "nový text"})[1]["text"], "nový text")
+        status, note = self.call("POST", "/api/posts", {"kind": "note", "text": "<b>bez html</b>", "section": "core"})
+        self.assertEqual((status, note["status"]), (201, "new"))
+        self.assertEqual(self.call("PATCH", f"/api/posts/{note['id']}", {"status": "done"})[1]["status"], "done")
+        self.assertEqual(len(self.call("GET", "/api/posts?kind=note")[1]), 1)
+        self.assertIn("status", self.call("GET", "/api/meta")[1]["resources"]["links"]["patch"])
+        # Pripnuti 0/1 u odkazu i poznamky.
+        self.assertEqual((note["pinned"], link["pinned"]), (0, 0))
+        self.assertEqual(self.call("PATCH", f"/api/posts/{note['id']}", {"pinned": 1})[1]["pinned"], 1)
+        self.assertEqual(self.call("PATCH", f"/api/links/{link['id']}", {"pinned": 1})[1]["pinned"], 1)
+        status, error = self.call("PATCH", f"/api/links/{link['id']}", {"pinned": 2})
+        self.assertEqual(status, 400)
+        self.assertIn("0, 1", error["error"])
 
     def test_rules(self):
         _status, data = self.call("GET", "/api/rules")
