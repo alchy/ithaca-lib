@@ -237,7 +237,8 @@ try:
     session = dev.connect_to(peer_device_id, "notes")
 except ap.PeerOfflineError:                       # cíl nemá spojení; err.failure == "peer_offline"
     dev.mailbox_put(peer_device_id, zapeceteny_box, expires_in=3600)   # -> "mailbox_stored"
-dev.register_push("fcm", token)                   # -> "push_registered"; token nelogovat
+dev.register_push("fcm", token)   # jen po "connected" s registered == True; -> "push_registered"; token nelogovat
+# zapeceteny_box: uvnitř podpis odesílatele (signing_key), cíl ho ověří - viz ../ap/mailbox.md kap. 1
 # "mailbox_available" -> dev.mailbox_fetch(64) -> "mailbox_fetched": event["items"], event.more
 # -> dev.mailbox_ack([item.item_id for item in event["items"]]) -> "mailbox_acked"
 ```

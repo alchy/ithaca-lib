@@ -35,8 +35,13 @@ Zásady:
   pole `key_agreement_key`). **Kontakt bez `key_agreement_key` nejde zapečetit** – schránku pro něj
   nepoužívejte (jen přímé spojení `connect_to`; jinak ukázat „nelze doručit offline“). Relay vidí
   id odesílatele a cíle, velikost a čas – obsah boxu ne.
-- `from_device_id` v přijaté položce je **tvrzení relay**. Původ ověřuje až obsah boxu (podpis
-  nebo AEAD s klíčem odesílatele).
+- `from_device_id` v přijaté položce je **tvrzení relay**. Samotné ECDH nad veřejným klíčem cíle
+  původ **neověřuje** (zapečetit může kdokoli, kdo zná veřejný klíč cíle). Povinně proto:
+  odesílatel uvnitř zapečetěného obsahu podepíše ECDSA P-256 (SHA-256) svým `signing_key` data
+  `"ap-mailbox/1" ‖ from_device_id ‖ target_device_id ‖ zpráva`; cíl po otevření ověří podpis
+  klíčem `signing_key` zařízení `from_device_id` z podepsaného seznamu zařízení účtu nebo
+  z ověřeného záznamu kontaktu. Nesedí-li podpis nebo odesílatel není známý → položku zahodit,
+  zalogovat varování a potvrdit (`ack`). Formát boxu sjednotí připravované `sealToDevice`.
 - **Doručení aspoň jednou:** položka zůstává ve frontě, dokud ji cíl nepotvrdí (`ackMailbox`)
   nebo nevyprší. Po pádu před `ack` přijde znovu – zpracování musí snést opakování (podle
   `item_id`).
@@ -179,7 +184,9 @@ neopakovat. Selhání operací schránky i push zapíše knihovna do logu jako `
    Knihovna token neukládá do profilu ani ho nevrací ve `status()`; drží ho aplikace (SDK).
 4. Odhlášení uživatele / vypnutí upozornění, **pořadí**: (1) `unregisterPush()` – jen dokud má
    zařízení účet (stav `registered`; po `resetAccount()` relay odpoví `not_allowed`), (2) počkat na
-   `push_unregistered`, (3) teprve pak `resetAccount()` / smazání profilu / `disconnect()`.
+   `push_unregistered`, (3) teprve pak `resetAccount()` / smazání profilu / `disconnect()`. **`resetAccount()`
+   nevolejte, dokud nepřišlo `push_unregistered`** (ani offline) – po resetu by relay odpověděl
+   `not_allowed` a token by zůstal do `revoke`.
    Vrátí-li `Io` (offline), uložte si příznak „čeká odhlášení push“ do **trvalého** úložiště
    aplikace (knihovna ho nedrží) a zavolejte `unregisterPush()` hned po příštím `connected` dřív
    než cokoli jiného; do té doby může na zařízení přijít push (bez obsahu – jen ho ignorujte).
@@ -238,7 +245,7 @@ if (!session.ok() && failure == device::ConnectFailure::PeerOffline) {
 }
 
 // Cíl: registrace push (token z FCM/APNs SDK) a vyzvedávání.
-me.registerPush(control::PushPlatform::Fcm, fcm_token);
+// registerPush až po události Connected s registered == true (jinak InvalidArgument)
 for (const device::Event& event : me.waitEvents(1000)) {
     if (std::holds_alternative<device::MailboxAvailable>(event)) {
         me.fetchMailbox(64);
@@ -314,7 +321,7 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
 
     # Cíl
     seen = {}   # jen ukázka: v aplikaci TRVALÉ úložiště (přežije restart), id drží do expires_at
-    dev.register_push("fcm", fcm_token)          # po connected (registered); token je tajemství - nelogovat
+    # register_push až po události "connected" s registered == True (níže); token je tajemství - nelogovat
     while True:
         for event in dev.wait_events(timeout_ms=1000):
             if event.event == "mailbox_available":
@@ -423,15 +430,20 @@ def wake(store, device_id, reason):
     if entry is None:
         return
     platform, token = entry
-    send_push(platform, token)                      # FCM ("fcm") nebo APNs ("apns"), bez obsahu
+    try:
+        send_push(platform, token)                  # FCM ("fcm") nebo APNs ("apns"), bez obsahu
+        outcome = "ok"
+    except Exception:                               # FCM/APNs odmítl (neplatný token -> smazat) nebo nedostupný
+        outcome = "unavailable"
     record = core.encode_event("push_wake", {"realm": REALM, "node": NODE, "device_id": device_id,
                                              "user_id": store.user_of(device_id), "client_address": "",
-                                             "outcome": "ok", "platform": platform, "reason": reason})
+                                             "outcome": outcome, "platform": platform, "reason": reason})
     audit_log.write(record.message)                 # pevné jméno a pole z katalogu; token se nezapisuje
 ```
 
 Konec spojení zná relay sám – drží soket: když ho zavře nebo spadne, zavolá
-`conn.transport_closed(...)` a spojení odebere z `connections`; totéž po příkazu `close_transport`
+`conn.transport_closed(...)` a spojení odebere z `connections` – **jen když tam je právě toto
+spojení** (`if connections.get(dev) is conn`), jinak by zavření starého spojení smazalo nové; totéž po příkazu `close_transport`
 (automat chce spojení zavřít). Funkce `handle` se volá pro každý příkaz z `conn.take_commands()` ve smyčce obsluhy spojení
 (viz [`../api/ap_python.md`](../api/ap_python.md), kap. 7); `connections` je jeden registr
 sdílený všemi spojeními procesu relay. **Vlákna:** příklad předpokládá, že všechna spojení
@@ -469,6 +481,8 @@ vlákno; výsledky se čtou z `waitEvents`. Nic neblokuje.
 - Po připojení cíle (`session_ready`) s neprázdnou frontou poslat `mailbox_available`.
 - Úložiště push tokenů (šifrované v klidu); při odvolání zařízení (`revoke`) smazat jeho frontu
   i token.
+- Buzení push omezit na zařízení (např. nejvýš jedno `push_wake` za 60 s; další `mailbox_put`
+  do té doby jen zařadit), aby opakované `mailbox_put` nebylo zneužitelné k zahlcení push.
 - Ověřit, že odesílatel smí cíli psát (`own_device`, jinak hrana kontaktu/skupiny); jinak `not_allowed`.
 - Meze skupin `group_limit` (128 skupin účtu) a `group_member_limit` (32 členů) u `group_edges_sync`.
 - `protocol_versions` nabízet `[1, 2]`.
