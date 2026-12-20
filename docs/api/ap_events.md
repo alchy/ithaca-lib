@@ -64,7 +64,9 @@ výstup se commitne. Shodu hlídají dva testy: `test_ap_events_catalog_generate
 
 ## Klíčové typy
 
-Hodnoty polí se předávají **v pořadí katalogu** jako `Field`:
+Hodnoty polí se předávají **v pořadí katalogu** jako `Field` – `Field::text(std::string_view)`,
+`Field::integer(uint64_t)`, `Field::boolean(bool)`, `Field::bytes(std::span<const uint8_t>)`; `Field` si
+hodnotu zkopíruje, dočasný `std::string` (např. z `emailHint`) tedy stačí:
 
 | Typ pole v katalogu | Hodnota | Ve zprávě |
 |---|---|---|
@@ -120,6 +122,17 @@ const EventSpec* findEvent(const EventCatalog& catalog, std::string_view name) n
 Result<std::string> encodeEvent(const EventCatalog& catalog, size_t index, std::initializer_list<Field> fields);
 Status writeEvent(log::Logger& logger, const EventCatalog& catalog, size_t index, std::initializer_list<Field> fields);
 // + přetížení se std::span<const Field>; pro jednu událost i encodeEvent / writeEvent(const EventSpec&, …)
+std::string emailHint(std::string_view email);
+```
+
+Výsledek: `Result<std::string>` má `ok()`, `value()` (zpráva JSON) a `error()`; `Status` má `ok()` a
+`message` (anglický text chyby, `errorText(status)` dá „`InvalidArgument: …`“):
+
+```cpp
+Result<std::string> json = events::encodeEvent(app_log::kCatalog, app_log::AppStarted, {});   // katalog z příkladu níže
+if (json.ok()) use(json.value());                   // {"event":"app_started"}
+if (Status valid = events::validateCatalog(app_log::kCatalog); !valid.ok())
+    std::fprintf(stderr, "%s\n", errorText(valid).c_str());   // jmenuje událost a pole
 ```
 
 - **Tabulka je statická** (typicky `constexpr` pole vygenerované z kontraktů aplikace) a k ní výčet
@@ -133,7 +146,7 @@ Status writeEvent(log::Logger& logger, const EventCatalog& catalog, size_t index
   z výčtu, délka id (16 / 32 B, prázdné = neznámé), platné UTF-8; text delší než 64 znaků se zkrátí.
   Při chybě `writeEvent` nic nezapíše.
 - **E-mail** jde do logu jen zkráceně: hodnotu textového pole připravte `emailHint(email)`
-  (`"Tomas@Firma.cz"` → `"t***@firma.cz"`), v Pythonu `core.email_hint`. Tajemství, kódy, tokeny ani
+  (`"Tomas@Firma.cz"` → `"t***@firma.cz"`), v Pythonu `core.email_hint(email: str) -> str`. Tajemství, kódy, tokeny ani
   klíče do katalogu aplikace také nepatří.
 - **Vlákna:** jako u protokolu – libovolné mimo RT; katalog je jen ke čtení, smí ho sdílet víc vláken.
 
@@ -204,6 +217,9 @@ with core.AppEventCatalog(catalog_json) as catalog:      # vadný katalog = ap.I
         print("chyba logu:", error)
 ```
 
+- **Zápis v Pythonu:** knihovna z Pythonu do loggeru nepíše; `encode` vrátí záznam s `channel`, `level`
+  a `message` a zapíše ho aplikace do svého logu, např.
+  `logging.getLogger(record.channel).log(getattr(logging, record.level), record.message)`.
 - `level` přijímá `debug`, `info`, `warning`, `error` (velikost písmen nerozhoduje); výsledek
   `record.level` je velkými písmeny (`"WARNING"`), jako u `core.encode_event`.
 - Pole: bajty (`id16`, `id32`, `fingerprint`) jako `bytes` (`b""` = neznámé), čísla `int`,

@@ -160,6 +160,10 @@ přílohy). Stávající funkce se nezměnily. Z Pythonu jsou tytéž funkce v m
 `ithaca.ap.primitives` ([ap_python](ap_python.md#12-primitiva-pod-protokolem-ithacaapprimitives)), z C v
 [ap_c](ap_c.md#primitiva).
 
+**Sestavení:** C++ linkuje cíl CMake `ithaca::crypto` (`target_link_libraries(app PRIVATE ithaca::crypto)`,
+hlavičky `#include <ithaca/crypto/...>`); C a Python používají sdílenou knihovnu `ap` (cíl `ithaca::ap_shared`,
+volba `ITHACA_LIB_WITH_AP=ON`) – Python ji najde podle [ap_python, kap. 1](ap_python.md#1-instalace-a-nalezení-sdílené-knihovny).
+
 | Funkce | Hlavička | Cizí kód pod ní |
 |---|---|---|
 | `hmacSha1`, `hmacSha512` | `ithaca/crypto/hash.h` | Mbed TLS (PSA `PSA_ALG_HMAC`; SHA-1 zapnuté jen kvůli této funkci) |
@@ -179,7 +183,7 @@ Platí pro funkce v tomto oddílu i pro [kódování textu](core.md#kódování-
 
 **Výsledek (C++, `ithaca/core/result.h`, jmenný prostor `ithaca`).** Funkce nevyhazují výjimky; chybu
 vracejí hodnotou. `Status` (= `Error`) má `ok()`, `code` (`ErrorCode`) a `message`; úspěch je `okStatus()`.
-`Result<T>` má `ok()`, `value()` (jen když `ok()`), `error()` (vrací `Error`) a `take()` (přesune hodnotu
+`Result<T>` má `ok()`, `value()` (jen když `ok()`; vrací referenci na hodnotu uvnitř `Result`), `error()` (vrací `Error`) a `take()` (přesune hodnotu
 ven). `Error` se dá vrátit přímo z funkce, která vrací jiný `Result<U>` nebo `Status`; úspěšnou hodnotu
 vrátíte také přímo (`return value;` – `Result<T>` se z `T` vytvoří sám, i z typu, který jde jen
 přesouvat, jako `SecretBytes`). Vlastní chybu vytvoří `makeError(ErrorCode::Io, "text")` (vrací `Error`). Text pro log dá
@@ -478,7 +482,7 @@ Result<std::vector<uint8_t>> blake2bKeyed(ByteView key, ByteView data, size_t ou
   Python: data jiného typu než bajty → `TypeError`.
 - **Vlákna:** libovolné mimo RT; neběží pod zámkem komponenty.
 
-- **Kontrolní vektor s klíčem:** `blake2bKeyed(b"k" × 32, "abc", 32)` =
+- **Kontrolní vektor s klíčem:** `blake2bKeyed(klíč, "abc", 32)`, kde klíč = 32 bajtů hodnoty 0x6B (znak `k`; Python `b"k" * 32`) =
   `0a9b1f4f633832a535f3e4539d906998c3814fbcd4cc136e57e8ea742ac36b61` (shodné s `hashlib.blake2b`).
 - **Kontrolní vektor:** `blake2b("abc")` (64 B) začíná `ba80a53f981c4d0d6a2797b69f12f6e9`
   (RFC 7693, příloha A); stejné hodnoty dá Python `hashlib.blake2b`.
@@ -516,13 +520,18 @@ except ap.InvalidArgumentError as error:
 ```c
 #include <ithaca/ap/ap_c.h>
 #include <stdio.h>
+#include <string.h>
 
+const uint8_t* data = (const uint8_t*)"abc";
+size_t size = strlen("abc");
 /* int32_t ap_blake2b(const uint8_t* key, size_t key_size, const uint8_t* data, size_t size,
                       size_t output_size, ap_buffer* out_digest);
    chyby: AP_INVALID_ARGUMENT (délky mimo meze), AP_INTERNAL */
 ap_buffer digest = {0};
 if (ap_blake2b(NULL, 0, data, size, 32, &digest) != AP_OK) {   /* key NULL, key_size 0 = bez klíče */
-    print_ap_error("blake2b");
+    ap_buffer text = {0};                                       /* text chyby tohoto vlakna */
+    if (ap_last_error(&text) == AP_OK) fprintf(stderr, "blake2b: %.*s\n", (int)text.size, (const char*)text.data);
+    ap_buffer_free(&text);
 }
 /* digest.data, digest.size == 32 */
 ap_buffer_free(&digest);
@@ -552,7 +561,13 @@ Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView sal
     (telefon) se používá minimum podle OWASP Password Storage Cheat Sheet 19456 / 2 / 1.
   - `output_size` – délka klíče 4–1024 B.
   - `secret` a `associated_data` (jen `argon2idWithSecret`) – tajný „pepř“ (např. klíč z čipu)
-    a veřejná přidružená data; prázdné hodnoty dají totéž co `argon2id`.
+    a veřejná přidružená data; prázdné hodnoty dají totéž co `argon2id`. V Pythonu jsou to parametry
+    `secret=` a `associated_data=` funkce `primitives.argon2id`, v C parametry `secret` a `associated_data`
+    funkce `ap_argon2id` (`NULL, 0` = bez nich). Tajemství z čipu dodává aplikace (adaptér Keystore /
+    Secure Enclave mimo tuto knihovnu); délka nejvýš 2^32 − 1 B, jinak `InvalidArgument`.
+- **Ověření hesla / PINu:** odvoďte klíč znovu z uložené soli a parametrů a porovnejte ho
+  s uloženým ověřovacím údajem v konstantním čase (C++ `crypto::constantTimeEqual`, Python
+  `hmac.compare_digest`) – nebo klíčem rovnou dešifrujte data (AEAD selže při špatném hesle).
 - **Výsledek:** klíč v `SecretBytes` (vynuluje se při zániku).
 - **Co uložit:** stejný klíč vyjde jen ze stejného hesla, soli, `memory_kib`, `iterations`,
   `parallelism`, `output_size` (a u `argon2idWithSecret` stejného `secret` a `associated_data`). Vedle

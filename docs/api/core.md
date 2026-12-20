@@ -41,8 +41,10 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 - **`ithaca::ErrorCode`** – druh chyby: `Ok`, `InvalidArgument`, `NotFound`, `Io`, `Format`, `Unsupported`,
   `Busy`, `Cancelled`, `Timeout`, `Device`, `Internal`, `VerificationFailed` (podpis nebo ověřovací
   značka nesouhlasí – komponenta [`crypto`](crypto.md)). Hodnoty se jen přidávají na konec.
-- **`ithaca::Error`** – kód + anglický text pro log + `uint32_t subcode` (výchozí 0). Výchozí
-  hodnota znamená „bez chyby“ (`ok()`).
+- **`ithaca::Error`** – pole `code` (`ErrorCode`), `message` (anglický text pro log) a `uint32_t subcode`
+  (výchozí 0). Výchozí hodnota znamená „bez chyby“ (`ok()`). `std::string errorText(const Error&)` vrátí
+  text pro výpis („`Format: base45: …`“); `errorCodeName(code)` jméno kódu. `Result<T>` i `Status` se dají
+  vytvořit přímo z `Error` (`return result.error();` v funkci vracející jiný `Result<U>`).
 - **`Error::subcode`** – volné číslo upřesnění pro vrstvu nad knihovnou (např. aplikace do něj
   zabalí doménu, kód a dobu čekání své chyby). Knihovna ho sama nenastavuje ani nečte; 0 = bez
   upřesnění. Nastaví se `makeError(code, subcode, text)` nebo `withSubcode(error, subcode)`.
@@ -118,8 +120,14 @@ kanonický zápis; režim `Human` navíc toleruje přesně vyjmenované varianty
 mezery ani konce řádků knihovna neořezává – text od uživatele si aplikace před dekódováním ořízne
 (`strip()`), jinak dostane `Format`:
 
-- Base32: jen velká písmena A–Z a číslice 2–7; délka, která mohla vzniknout zakódováním (znaků bez výplně
-  mod 8 = 0, 2, 4, 5, 7 dá 0, 1, 2, 3, 4 bajtů za celými pěticemi; mod 8 = 1, 3, 6 je `Format`); nulové doplňkové bity; výplň `=` přesně podle volby:
+- Base32: jen velká písmena A–Z a číslice 2–7 (malá písmena jsou `Format` – převod na velká je na aplikaci);
+  délka, která mohla vzniknout zakódováním – počet znaků bez výplně mod 8 určuje bajty za celými pěticemi:
+
+  | znaků mod 8 | 0 | 2 | 4 | 5 | 7 | 1, 3, 6 |
+  |---|---|---|---|---|---|---|
+  | bajtů navíc | 0 | 1 | 2 | 3 | 4 | chyba `Format` |
+
+  nulové doplňkové bity; výplň `=` přesně podle volby:
   `Required` = délka násobkem 8 a výplň jen na konci, `None` = žádné `=`. Mezery a konce řádků jsou chyba.
 - Crockford `Canonical`: jen znaky `0–9 A–Z` bez `I L O U` (přesně výstup kódování). `Human`: malá
   písmena = velká, `I` a `L` = 1, `O` = 0, pomlčky `-` se přeskočí; `U`, mezera a jiné znaky jsou
@@ -130,6 +138,8 @@ mezery ani konce řádků knihovna neořezává – text od uživatele si aplika
 **Chyby:** `Format` (Python `ap.FormatError`, C `AP_FORMAT`) – neplatný znak, délka, doplňkové bity
 nebo výplň; `InvalidArgument` (Python `ap.InvalidArgumentError`) – u `…Into` je výstup menší než potřeba. Text chyby **nikdy neobsahuje** dekódovaná data.
 
+Python místo `Base32Padding` bere `padding: bool` (`True` = `Required`, `False` = `None`).
+
 **Recept – seed TOTP:** seed z `otpauth://…&secret=…` nebo opsaný uživatelem: aplikace odstraní mezery
 a převede na velká písmena, pak `base32DecodeInto(…, Base32Padding::None, …)` (Python
 `base32_decode(seed.replace(" ", "").upper(), padding=False)`).
@@ -137,7 +147,8 @@ a převede na velká písmena, pak `base32DecodeInto(…, Base32Padding::None, �
 **Tajemství:** dekódovaný text bývá tajný (seed TOTP, fráze zálohy). Varianty `…Into` zapisují do
 paměti volajícího, typicky `crypto::SecretBytes::mutableView()` – klíč tak nevznikne v dočasném
 `std::vector`. Při chybě může být výstup částečně přepsaný; volající ho zahodí (`SecretBytes` se
-vynuluje). Komponenta `core` na `crypto` nezávisí, proto `SecretBytes` nevrací sama.
+vynuluje). Komponenta `core` na `crypto` nezávisí, proto `SecretBytes` nevrací sama; jeho API (`SecretBytes(size)`,
+`SecretBytes(ByteView)` kopie, `view()`, `mutableView()`, `size()`) popisuje [crypto](crypto.md).
 
 **Vlákna:** libovolné mimo RT (kódování alokuje); `crockfordSymbol`, `crockfordValue` a
 `…DecodedMaxSize` jsou `RT-SAFE`.

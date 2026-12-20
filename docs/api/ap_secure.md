@@ -160,7 +160,11 @@ Result<crypto::SecretBytes> openFromDevice(ByteView sealed, ByteView associated_
 Typy: `DeviceId` = `std::array<uint8_t, 32>` (`ithaca/ap/secure/types.h`, otisk podpisového klíče,
 `deviceIdOf(signing_key)`), `crypto::P256PublicKey` = `std::array<uint8_t, 65>`, `crypto::DeviceKeys` =
 port klíčů zařízení (`ithaca/crypto/device_keys.h`; v aplikaci ho dodá profil zařízení nebo čip, v testech
-`crypto::SoftwareDeviceKeys::generate()`). V Pythonu jsou `device_id` (32 B) a `key_agreement_key` (65 B)
+`crypto::SoftwareDeviceKeys::generate()` z `ithaca/crypto/software_device_keys.h`, vrací
+`Result<std::unique_ptr<SoftwareDeviceKeys>>`; `SoftwareDeviceKeys` je podtřída `DeviceKeys`).
+Vlastní údaje pro seznam zařízení dá port: `deviceIdOf(keys.signingPublicKey())` (vrací `Result<DeviceId>`),
+`keys.keyAgreementPublicKey()` a podpis `secure::signKeyAgreementKey(keys)` (`ithaca/ap/secure/signatures.h`).
+`ByteView` je `crypto::ByteView` (`std::span<const uint8_t>`). V Pythonu jsou `device_id` (32 B) a `key_agreement_key` (65 B)
 `bytes` – např. z `keys.describe()` nebo ze seznamu zařízení – a klíče jsou `ithaca.ap.core.DeviceKeys`
 (`generate()`, `from_serialized()` nebo hardwarové klíče, viz [ap_python](ap_python.md)).
 Výsledky (`Result`), `SecretBytes` a mapování chyb popisuje

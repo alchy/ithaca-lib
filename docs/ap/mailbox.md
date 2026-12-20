@@ -237,7 +237,7 @@ se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`]
 
 | Metoda (C++ / Python / C) | Výsledek | Chyby |
 |---|---|---|
-| `Result<std::vector<uint8_t>> sealToDevice(const control::DeviceId& target_device_id, control::ByteView plaintext, control::ByteView associated_data) const` / `dev.seal_to_device(target_device_id: bytes, plaintext: bytes, associated_data: bytes) -> bytes` / `ap_device_seal_to_device(device, target, 32, plaintext, n, aad, n, &out)` | box = obsah + 82 B | `NotFound` (cíl není v seznamu účtu ani mezi kontakty s dohodovým klíčem), `VerificationFailed` (podpis dohodového klíče v seznamu neplatí), `InvalidArgument` (obsah nad 16 MiB), `Internal` |
+| `Result<std::vector<uint8_t>> sealToDevice(const control::DeviceId& target_device_id, control::ByteView plaintext, control::ByteView associated_data) const` / `dev.seal_to_device(target_device_id: bytes, plaintext: bytes, associated_data: bytes) -> bytes` / `ap_device_seal_to_device(device, target, 32, plaintext, n, aad, n, &out)` | box = obsah + 82 B | `NotFound` (cíl není v seznamu účtu ani mezi kontakty s dohodovým klíčem), `VerificationFailed` (podpis dohodového klíče v seznamu neplatí), `InvalidArgument` (obsah nad 16 MiB – obecná mez zapečetění; pro schránku platí přísnější 32 686 B, větší box odmítne až `putMailbox` s `InvalidArgument`), `Internal` |
 | `Result<crypto::SecretBytes> openFromDevice(control::ByteView sealed, control::ByteView associated_data) const` / `dev.open_from_device(sealed: bytes, associated_data: bytes) -> bytes` / `ap_device_open_from_device(device, sealed, n, aad, n, &out)` | obsah (C++ `SecretBytes`, `.view()`) | `InvalidArgument`, `Format`, `VerificationFailed` (zahodit + `ack`), `Device`, `Internal` (dočasné, bez `ack`) |
 
 - Spojení s relay nepotřebují; smí je volat libovolné vlákno (mimo RT). Výsledek C se uvolní
@@ -251,7 +251,16 @@ se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`]
 
 ```cpp
 #include <ithaca/ap/device/device.h>
-using namespace ithaca::ap;
+using namespace ithaca;        // Result, Status, ErrorCode, crypto::SecretBytes
+using namespace ithaca::ap;    // device::, control::
+
+// Dodává aplikace (zde jen deklarace): trvalé úložiště zpracovaných id a zpracování obsahu.
+enum class Handled { Ok, Rejected, Transient };
+bool already_seen(const control::MailboxItemId& id);
+void remember(const control::MailboxItemId& id, uint64_t expires_at);
+Handled handle_content(const control::DeviceId& from, crypto::ByteView content);
+void log_warning(const char* text);
+extern std::string push_token;   // token z FCM/APNs SDK
 
 device::Device::Options options;
 options.directory = "/cesta/k/profilu";
@@ -261,7 +270,8 @@ if (!opened.ok()) return;
 device::Device& me = *opened.value();
 me.setSetting("relay", "relay.example.org");
 if (!me.connect().ok() || !me.waitConnected(20000).ok()) return;
-const control::DeviceId peer_device_id = /* z me.devices()[i].device_id */;
+// Id cíle: vlastní zařízení z me.devices() (DeviceRecord::device_id), kontakt z me.contactPeers().
+const control::DeviceId peer_device_id = me.devices().front().device_id;   // ukázka: první zařízení účtu
 
 // Odesílatel: cíl je offline -> nechat zapečetěnou zprávu ve schránce.
 device::ConnectFailure failure = device::ConnectFailure::None;
@@ -277,9 +287,10 @@ if (!session.ok() && failure == device::ConnectFailure::PeerOffline) {
 }
 
 // Cíl: registrace push (token z FCM/APNs SDK) a vyzvedávání.
-// registerPush až po události Connected s registered == true (jinak InvalidArgument)
 for (const device::Event& event : me.waitEvents(1000)) {
-    if (std::holds_alternative<device::MailboxAvailable>(event)) {
+    if (const auto* connected = std::get_if<device::Connected>(&event); connected && connected->registered) {
+        me.registerPush(control::PushPlatform::Fcm, push_token);   // až po Connected s registered == true
+    } else if (std::holds_alternative<device::MailboxAvailable>(event)) {
         me.fetchMailbox(64);
     } else if (const auto* fetched = std::get_if<device::MailboxFetched>(&event)) {
         std::vector<control::MailboxItemId> done;
