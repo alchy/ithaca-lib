@@ -15,7 +15,7 @@ from pathlib import Path
 
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 KNOWN_KEYS = {"title", "sections", "default_section", "owners", "port", "codemap_roots", "document_roots",
-              "repository_root", "glossary", "features", "screens", "data_dir", "mockups", "rules", "gui", "lessons"}
+              "repository_root", "glossary", "features", "screens", "data_dir", "mockups", "rules", "gui", "lessons", "pages"}
 
 
 class ProjectError(Exception):
@@ -45,6 +45,36 @@ def _named_paths(raw, what, base):
 def _single_path(raw, key, base):
     """Volitelna jedna cesta (relativni od slozky konfigurace); None kdyz klic chybi."""
     return _named_paths({key.replace("_", "-"): raw[key]}, key, base)[key.replace("_", "-")] if key in raw else None
+
+
+PAGE_KEY = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
+
+
+def _pages(raw, base):
+    """Vlastni globalni stranky: [{key, label, path, journal_task_prefix?}] - markdown ze souboru repa
+    a volitelne zaznamy deniku, jejichz 'task' zacina prefixem (napr. "haiku-")."""
+    if not isinstance(raw, list):
+        raise ProjectError("'pages' musi byt seznam {key, label, path, journal_task_prefix}")
+    result, seen = [], set()
+    for index, item in enumerate(raw):
+        where = f"'pages[{index}]'"
+        if not isinstance(item, dict) or set(item) - {"key", "label", "path", "journal_task_prefix"}:
+            raise ProjectError(f"{where} musi byt objekt s klici key, label, path (journal_task_prefix)")
+        key = item.get("key")
+        if not isinstance(key, str) or not PAGE_KEY.match(key) or key in seen:
+            raise ProjectError(f"{where}.key musi byt jedinecne jmeno [a-z0-9-]")
+        label = item.get("label")
+        if not isinstance(label, str) or not label.strip():
+            raise ProjectError(f"{where}.label chybi")
+        prefix = item.get("journal_task_prefix", "")
+        if not isinstance(prefix, str):
+            raise ProjectError(f"{where}.journal_task_prefix musi byt text")
+        seen.add(key)
+        path = _single_path(item, "path", base)
+        if path is None:
+            raise ProjectError(f"{where}.path chybi")
+        result.append({"key": key, "label": label.strip(), "path": path, "journal_task_prefix": prefix})
+    return result
 
 
 def _mockups(raw, sections, base):
@@ -168,4 +198,5 @@ def load_project(path):
         "gui": _gui(raw.get("gui"), sections, base),
         "data_dir": _single_path(raw, "data_dir", base),
         "mockups": _mockups(raw.get("mockups", []), sections, base),
+        "pages": _pages(raw.get("pages", []), base),
     }

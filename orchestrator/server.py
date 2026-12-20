@@ -221,6 +221,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                     "mockup_previous": [{"section": m["section"], "variant": m["variant"], "page": m["file"].name, "previous": m["previous"]}
                                         for m in self.project["mockups"] if m.get("previous")],
                     "gui": bool(self.project["gui"]),
+                    "pages": [{"key": p["key"], "label": p["label"]} for p in self.project["pages"]],
                     "gui_applications": [{"id": a["id"], "section": a["section"]} for a in (self.project["gui"] or {}).get("applications", [])],
                 }
             self.send_json(200, payload)
@@ -248,6 +249,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.route_sails()
         elif name == "rules" and method == "GET" and self.project:
             self.route_rules()
+        elif name == "pages" and method == "GET" and self.project:
+            self.route_pages(parts[1:], conn)
         elif name == "gui" and method == "GET" and self.project:
             self.route_gui(parts[1:])
         elif name in db.RESOURCES:
@@ -596,6 +599,29 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         applications = [dict(app, documents=[read(d) for d in app["documents"]], design=self.gui_design(app, warnings))
                         for app in gui["applications"]]
         self.send_json(200, {"documents": [read(d) for d in gui["documents"]], "applications": applications, "warnings": warnings})
+
+    def route_pages(self, rest, conn):
+        """Vlastni stranka projektu (project.json 'pages'): markdown ze souboru + zaznamy deniku podle prefixu ulohy."""
+        pages = {p["key"]: p for p in self.project["pages"]}
+        if not rest:
+            self.send_json(200, [{"key": p["key"], "label": p["label"]} for p in pages.values()])
+            return
+        page = pages.get(rest[0])
+        if page is None or len(rest) != 1:
+            self.send_error_json(404, "neznama stranka")
+            return
+        warnings, markdown = [], ""
+        try:
+            markdown = page["path"].read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            self.log_message("stranka %s: %s", page["key"], exc)
+            warnings.append(f"soubor {page['path']} nejde precist: {exc}")
+        journal = []
+        if page["journal_task_prefix"]:
+            rows = db.list_rows(conn, "journal", {}, limit=1000)
+            journal = [r for r in rows if str(r.get("task") or "").startswith(page["journal_task_prefix"])]
+        self.send_json(200, {"key": page["key"], "label": page["label"], "path": str(page["path"]), "markdown": markdown,
+                             "journal_task_prefix": page["journal_task_prefix"], "journal": journal, "warnings": warnings})
 
     def route_rules(self):
         """Pravidla a poznatky projektu ze souboru v repozitari (project.json 'rules'); jen ke cteni."""
