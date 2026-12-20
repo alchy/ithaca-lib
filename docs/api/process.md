@@ -41,6 +41,7 @@ Nic z `process` není RT-bezpečné. **Vlákno GUI nikdy nečeká na podproces.*
 | `runProcessJob` | vlákno úlohy (blokuje do konce procesu) |
 | `WorkerProcess` (vše) | vlákno služby, která proces vlastní |
 | `parseEventLine`, `make*Command`, `encodeLine`, `venvPython`, `joinPathList`, `threadLimitEnv` | libovolné mimo RT |
+| `currentExecutablePath`, `resolveSiblingExecutable` | libovolné mimo audio a GUI (ptají se disku) |
 
 `Process::wait` hlídá v ladicím sestavení `assert`, že neběží na označeném vlákně GUI.
 
@@ -48,7 +49,7 @@ Nic z `process` není RT-bezpečné. **Vlákno GUI nikdy nečeká na podproces.*
 
 | Hlavička | K čemu je |
 |---|---|
-| `ithaca/process/process.h` | `Process`, `ProcessSpec`, `ProcessExit`, `ILineSink`, `IByteSink`; `venvPython`, `joinPathList`, `threadLimitEnv`, `kThreadsEnv` |
+| `ithaca/process/process.h` | `Process`, `ProcessSpec`, `ProcessExit`, `ILineSink`, `IByteSink`; `venvPython`, `joinPathList`, `threadLimitEnv`, `kThreadsEnv`; `currentExecutablePath`, `resolveSiblingExecutable` |
 | `ithaca/process/json_lines.h` | `JobEvent`, `JobEventType`, `parseEventLine`, `kJobEventsProtocol`, návratové kódy `kExit*`; `makeSetCommand`, `makeSyncCommand`, `makeRequestCommand`, `makeSimpleCommand`, `encodeLine` |
 | `ithaca/process/process_job.h` | `runProcessJob`, `ProcessJobOptions`, `errorCodeFromProtocol` |
 | `ithaca/process/worker_process.h` | `WorkerProcess`, `WorkerOptions` |
@@ -181,6 +182,41 @@ Výchozí limity (`WorkerOptions`): `hello` 10 s, `ack` 5 s, `ping` po 2 s ticha
 `venvPython(venv_dir)` vrátí `<venv>/bin/python` (Windows `<venv>\Scripts\python.exe`) nebo
 `NotFound` s příkazem, jak prostředí vytvořit. `joinPathList(paths)` spojí cesty pro `PYTHONPATH`
 (`:` / `;`).
+
+**Pomocný program vedle aplikace** (doplněk S19 bod 23 – seznam doplňků ithaca-lib v kanonu; audit
+LIB-1). Aplikace spouští pomocné programy, které leží ve stejné složce jako ona (např. oddělený proces
+`ap-totp` s tajemstvími TOTP). Cestu k nim nesmí brát z `PATH`, z pracovní složky ani z `argv[0]` –
+tam může útočník podstrčit vlastní program.
+
+```cpp
+namespace ithaca::process {
+Result<std::string> currentExecutablePath();                          // UTF-8, absolutní, kanonická
+Result<std::string> resolveSiblingExecutable(std::string_view exe_name);
+}
+```
+
+- `currentExecutablePath()` – cesta k právě běžícímu programu přímo od OS (macOS
+  `_NSGetExecutablePath`, Linux `/proc/self/exe`, Windows `GetModuleFileNameW`), převedená na
+  kanonickou (bez `..` a symbolických odkazů). Smazaný nebo nahrazený program = `Io`.
+- `resolveSiblingExecutable("ap-totp")` – cesta k souboru `ap-totp` (na Windows `ap-totp.exe`;
+  přípona se doplní, když chybí) ve složce aplikace. Vrací cestu, kterou lze dát do `ProcessSpec::args[0]`.
+
+| Chyba | Kdy |
+|---|---|
+| `InvalidArgument` | prázdné jméno, `.`, `..`, jméno s `/`, `\`, `:` nebo nulovým znakem |
+| `NotFound` | soubor ve složce aplikace není (v `PATH` se nehledá) |
+| `Io` | soubor je symbolický odkaz (mohl by vést mimo složku aplikace), není běžný soubor, na POSIX nemá právo spuštění, nebo OS nevydal cestu |
+
+Funkce nelogují; chybu loguje volající (text chyby obsahuje cestu, ne tajemství). Python obdobu nemá:
+v Pythonu je cesta k vlastnímu programu `sys.executable` / `__file__` a pomocné programy spouští aplikace
+v C++.
+
+```cpp
+const Result<std::string> helper = process::resolveSiblingExecutable("ap-totp");
+if (!helper.ok()) return helper.error();       // NotFound: instalace je neúplná
+process::ProcessSpec spec;
+spec.args = {helper.value(), "--serve"};
+```
 
 ## Pseudoterminál (`PtyProcess`)
 

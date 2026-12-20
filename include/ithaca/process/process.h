@@ -147,6 +147,18 @@ private:
 // Chyba: NotFound (interpret tam neni) s textem, jak prostredi vytvorit.
 Result<std::string> venvPython(const std::string& venv_dir);
 
+// Absolutni kanonicka cesta (UTF-8) k prave bezicimu programu, primo od OS: macOS
+// _NSGetExecutablePath, Linux /proc/self/exe, Windows GetModuleFileNameW - nikdy z argv[0], PATH
+// ani pracovni slozky. Vlakno: libovolne mimo audio a GUI (pta se disku). Chyba: Io.
+Result<std::string> currentExecutablePath();
+
+// Cesta (UTF-8) k pomocnemu programu `exe_name` ve stejne slozce jako currentExecutablePath()
+// (napr. enklava ap-totp vedle aplikace). Na Windows doplni ".exe", kdyz chybi. Nikdy nehleda
+// v PATH ani v pracovni slozce. Vlakno: libovolne mimo audio a GUI. Chyby: InvalidArgument (prazdne
+// jmeno, ".", "..", oddelovac '/', '\\', ':' nebo nulovy znak), NotFound (soubor tam neni), Io
+// (symbolicky odkaz, neni bezny soubor, na POSIX bez prava spusteni, chyba OS).
+Result<std::string> resolveSiblingExecutable(std::string_view exe_name);
+
 // Spoji cesty do jedne promenne prostredi: ':' na POSIX, ';' na Windows (PYTHONPATH).
 // Vlakno: libovolne. Chybu nehlasi.
 std::string joinPathList(const std::vector<std::string>& paths);

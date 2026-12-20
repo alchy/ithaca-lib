@@ -10,6 +10,7 @@ endif()
 add_library(ithaca_process STATIC
     json_lines.cpp
     process_common.cpp
+    executable_path.cpp
     process_job.cpp
     worker_process.cpp
     ${_ithaca_process_platform})
