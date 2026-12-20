@@ -76,6 +76,9 @@ function applyProject(meta) {
   delete TABS.codemap;
   delete TABS.docs;
   Object.assign(TABS, PROJECT_TABS, tail);
+  // Primy odkaz na globalni zalozku: #tab=gui (napr. pro snimky v jinem prohlizeci).
+  const wanted = new URLSearchParams(location.hash.slice(1)).get("tab");
+  if (wanted && state.nav.includes(wanted)) state.tab = wanted;
 }
 
 // --- Navigace: useky a stranka useku -------------------------------------------
@@ -1067,13 +1070,56 @@ function mockupUrl(variant, page) {
 }
 
 // Iframe mockupu: skripty bezi (prepinani pohledu), ale bez allow-same-origin a bez site (CSP serveru).
-function mockupFrame(variant, page) {
+// section = usek, do ktereho se ukladaji pripominky psane primo v mockupu (vychozi: otevreny usek).
+function mockupFrame(variant, page, section) {
   const frame = document.createElement("iframe");
   frame.className = "doc-frame mockup-frame";
   frame.setAttribute("sandbox", "allow-scripts");
   frame.setAttribute("referrerpolicy", "no-referrer");
+  frame.dataset.variant = variant;
+  frame.dataset.page = page;
+  frame.dataset.section = section || state.pageSection;
   frame.src = mockupUrl(variant, page);
   return frame;
+}
+
+const MOCKUP_FEEDBACK_MAX = 4000;
+const MOCKUP_DECISIONS = { accepted: "přijato", rejected: "zamítnuto", deferred: "odloženo" };
+
+// Ulozeni pripominky k mockupu do fronty zpetne vazby (formular i pole primo v mockupu).
+async function saveMockupFeedback(section, variant, fields) {
+  const text = String(fields.text || "").trim();
+  if (!text) throw new Error("Chybí text připomínky.");
+  if (text.length > MOCKUP_FEEDBACK_MAX) throw new Error("Připomínka je delší než " + MOCKUP_FEEDBACK_MAX + " znaků.");
+  const page = String(fields.page || "");
+  const view = String(fields.view || "");
+  return api("POST", "feedback", {
+    section, author: "user", target_kind: "other", target: variant + "/" + page + "#" + view,
+    title: "[mockup] " + page + " · " + view + ": " + text.slice(0, 60),
+    text: text + "\n\nPohled: " + [view, fields.mode, fields.theme].filter(Boolean).join(" · "),
+    severity: "low",
+  });
+}
+
+// Seznam pripominek teto stranky a varianty ve tvaru, ktery cte agent-chat.js mockupu (renderEntries).
+async function sendMockupFeedbackList(frame) {
+  if (!frame.contentWindow) return;
+  try {
+    const params = new URLSearchParams({ section: frame.dataset.section, target_kind: "other", limit: "1000", order: "asc" });
+    const rows = await api("GET", "feedback?" + params.toString());
+    const prefix = frame.dataset.variant + "/" + frame.dataset.page + "#";
+    const entries = (Array.isArray(rows) ? rows : rows.items || []).filter((row) => String(row.target || "").startsWith(prefix)).map((row) => ({
+      id: row.id,
+      text: String(row.text || "").split("\n\nPohled: ")[0],
+      view: String(row.target).slice(prefix.length),
+      mode: "",
+      status: row.decision === "pending" ? "pending" : row.decision === "deferred" ? "in_progress" : "done",
+      reply: row.decision !== "pending" ? [MOCKUP_DECISIONS[row.decision] || row.decision, row.reason].filter(Boolean).join(": ") : "",
+    }));
+    frame.contentWindow.postMessage({ type: "ithaca-mockup-feedback-list", payload: entries }, "*");
+  } catch (error) {
+    console.error("seznam pripominek k mockupu:", error);
+  }
 }
 
 // Zpravy jen z iframe aktualniho mockupu (ne z jinych oken).
@@ -1086,6 +1132,17 @@ window.addEventListener("message", (event) => {
     const missing = ["view", "mode", "theme"].filter((key) => found[key] === false);
     if (status) status.textContent = missing.length ? "V mockupu se nenašel ovládací prvek pro: " + missing.join(", ") + " – přepněte ručně."
       : "Pohled otevřen: " + [payload.meta && payload.meta.view, payload.meta && payload.meta.mode, payload.meta && payload.meta.theme].filter(Boolean).join(" · ");
+    return;
+  }
+  // Mockup se po nacteni pta na seznam svych pripominek.
+  if (event.data.type === "ithaca-mockup-feedback-list?") { sendMockupFeedbackList(mockupState.frame); return; }
+  // Pripominka napsana primo v mockupu: ulozit hned, vysledek vratit do iframe (ack), obnovit seznam.
+  if (event.data.type === "ithaca-mockup-feedback" && event.data.request !== undefined) {
+    const frame = mockupState.frame;
+    const reply = (body) => frame.contentWindow.postMessage(Object.assign({ type: "ithaca-mockup-feedback-ack", request: event.data.request }, body), "*");
+    saveMockupFeedback(frame.dataset.section, frame.dataset.variant, payload)
+      .then((row) => { reply({ ok: true, id: row.id }); sendMockupFeedbackList(frame); })
+      .catch((error) => { console.error("pripominka z mockupu:", error); reply({ ok: false, error: error.message }); });
     return;
   }
   if (event.data.type === "ithaca-mockup-meta" || event.data.type === "ithaca-mockup-feedback") {
@@ -1123,16 +1180,11 @@ function mockupFeedbackForm(section, variant) {
   form.onsubmit = async (event) => {
     event.preventDefault();
     const f = form.elements;
-    if (!f.text.value.trim()) { status.textContent = "Chybí text připomínky."; return; }
     try {
-      await api("POST", "feedback", {
-        section, author: "user", target_kind: "other", target: variant + "/" + f.page.value + "#" + f.view.value,
-        title: "[mockup] " + f.page.value + " · " + f.view.value + ": " + f.text.value.trim().slice(0, 60),
-        text: f.text.value.trim() + "\n\nPohled: " + [f.view.value, f.mode.value, f.theme.value].filter(Boolean).join(" · "),
-        severity: "low",
-      });
+      await saveMockupFeedback(section, variant, { page: f.page.value, view: f.view.value, mode: f.mode.value, theme: f.theme.value, text: f.text.value });
       f.text.value = "";
       status.textContent = "Uloženo do zpětné vazby úseku " + section + ".";
+      if (mockupState.frame) sendMockupFeedbackList(mockupState.frame);
     } catch (error) {
       status.textContent = "Chyba: " + error.message;
     }
@@ -1550,6 +1602,30 @@ async function renderNotes() {
 
 const guiState = { app: "", screen: "" };
 
+// Ukazka design systemu: stranka ze serveru (design-tokens.css zavazneho mockupu) v iframe bez allow-same-origin.
+function guiShowcase(app) {
+  const block = el("details", "related gui-showcase");
+  block.open = true;
+  block.append(el("summary", "", "Design systém " + app.title + " – živá ukázka (" + (app.design.source || "–") + ")"));
+  if (!app.design.tokens) {
+    block.append(el("div", "empty", "design-tokens.css ve složce závazného mockupu " + (app.mockup || "–") + " není zkopírován (run.sh mockups)."));
+    return block;
+  }
+  const frame = el("iframe", "gui-showcase-frame");
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.setAttribute("title", "Design systém " + app.title);
+  frame.src = "/api/gui/" + encodeURIComponent(app.id) + "/tokens";
+  block.append(frame);
+  return block;
+}
+
+// Dokumenty zalozky GUI design: pismo mockupu (--nm-font-sans/mono) a vzorek u kazde barvy.
+function guiDocumentStyle(container, design) {
+  const fonts = (design && design.fonts) || {};
+  if (fonts.sans) container.style.setProperty("--gui-font-sans", fonts.sans);
+  if (fonts.mono) container.style.setProperty("--gui-font-mono", fonts.mono);
+}
+
 function guiDocument(document_) {
   const block = el("details", "related");
   block.open = document_.exists;
@@ -1560,6 +1636,7 @@ function guiDocument(document_) {
   }
   const article = el("article", "doc-article");
   renderMarkdown(document_.markdown, article, null);
+  if (window.ColorChips) window.ColorChips.addChips(article);
   block.append(el("div", "md-source", document_.path), article);
   return block;
 }
@@ -1604,6 +1681,7 @@ async function renderGui() {
   content.append(bar);
   const screens = screenData.screens.filter((s) => s.section === app.section || s.application === app.id);
   content.append(guiConformance(screens));
+  if (app.design) content.append(guiShowcase(app));
 
   const layout = el("div", "gui-layout");
   const left = el("div", "gui-mockup");
@@ -1611,7 +1689,7 @@ async function renderGui() {
   if (app.mockup && copied) {
     left.append(el("div", "source", "Závazný mockup " + app.mockup + (copied.binding ? "" : " (POZOR: v mockups není označen jako závazný)")));
     const [variant, file] = app.mockup.split("/");
-    mockupState.frame = mockupFrame(variant, file);
+    mockupState.frame = mockupFrame(variant, file, app.section);
     left.append(mockupState.frame);
   } else {
     left.append(el("div", "empty", "Mockup " + (app.mockup || "–") + " není zkopírován (run.sh mockups)."));
@@ -1658,7 +1736,10 @@ async function renderGui() {
   layout.append(left, right);
   content.append(layout);
   content.append(el("h2", "", "Dokumenty designu"));
-  for (const document_ of data.documents.concat(app.documents)) content.append(guiDocument(document_));
+  const docs = el("div", "gui-docs");
+  guiDocumentStyle(docs, app.design);
+  for (const document_ of data.documents.concat(app.documents)) docs.append(guiDocument(document_));
+  content.append(docs);
 }
 
 // --- Zalozka Dokumentace ------------------------------------------------------

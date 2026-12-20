@@ -8,6 +8,7 @@
 import json
 import shutil
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -25,11 +26,28 @@ import screens  # noqa: E402
 import sails  # noqa: E402
 import rules  # noqa: E402
 import glossary  # noqa: E402
+import designtokens  # noqa: E402
 import library_usage  # noqa: E402
 import project  # noqa: E402
 import server  # noqa: E402
 
 DEFAULT_RESOURCES = ["journal", "posts", "backlog", "api-items", "decisions", "links", "previews", "streams"]
+
+
+DESIGN_TOKENS_CSS = """/* --zakomentovano: #000; */
+:root {
+  --nm-font-sans: -apple-system,
+    sans-serif;
+  --nm-font-mono: "SF Mono", monospace;
+  --nm-radius-sm: 6px;
+}
+:root, [data-theme="dark"] { --bg-canvas: #121316; --text-primary: #F4F4F5; --accent: #B8643B;
+  --bubble-out-bg: #2A221F; --bubble-out-text: #F4F4F5; --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28); }
+[data-theme="light"] { --bg-canvas: #E8E7E3; --text-primary: #18181B; }
+[data-theme="dark"][data-palette="nocturno"] { --accent: #5E84B5; }
+.nm-btn { font-size: 13px; } .nm-btn-primary { color: var(--accent); } .nm-pill { color: red; }
+.x::after { content: "</style><b>"; }
+"""
 
 
 class ServerCase(unittest.TestCase):
@@ -467,6 +485,23 @@ class ProjectTest(ServerCase):
         self.assertIn("sandbox allow-scripts", csp)
         self.assertIn("connect-src 'none'", csp)
         self.assertNotIn("allow-same-origin", csp)
+        # Firefox: v sandboxu bez allow-same-origin 'self' neplati -> explicitni puvod serveru.
+        self.assertNotIn("'self'", csp)
+        self.assertIn("style-src " + self.url + " 'unsafe-inline'", csp)
+        self.assertIn("img-src " + self.url + " data:", csp)
+        # Firefox: styl/skript z mockupu v sandboxu prijde s "Origin: null" - jen GET kopii mockupu.
+        def with_null_origin(method, path):
+            request = urllib.request.Request(self.url + path, method=method, headers={"Origin": "null"},
+                                             data=b"{}" if method == "POST" else None)
+            try:
+                with urllib.request.urlopen(request, timeout=5) as response:
+                    return response.status
+            except urllib.error.HTTPError as exc:
+                with exc:
+                    return exc.code
+        self.assertEqual(with_null_origin("GET", "/api/mockups/v2/tokens.css"), 200)
+        self.assertEqual(with_null_origin("GET", "/api/meta"), 403)
+        self.assertEqual(with_null_origin("POST", "/api/mockups/v2/tokens.css"), 403)
         text = body.decode("utf-8")
         self.assertLess(text.index(mockups.SHIM_MARK), text.index("localStorage.getItem('x')"))
         self.assertEqual(self.raw("/api/mockups/v2/tokens.css")[1]["Content-Type"], "text/css; charset=utf-8")
@@ -580,6 +615,34 @@ class ProjectTest(ServerCase):
         self.assertEqual((app["id"], app["section"], app["mockup"]), ("apchat", "relay", "v2/app.html"))
         # Chybejici dokument = pripravuje se, ne chyba.
         self.assertEqual((app["documents"][0]["exists"], app["documents"][0]["markdown"]), (False, ""))
+        self.assertEqual(app["design"], {"tokens": False, "source": "", "fonts": {}})
+        self.assertEqual(self.raw("/api/gui/apchat/tokens")[0], 404)
+
+    def test_gui_design_tokens_showcase(self):
+        (self.root / "mock" / "v2" / "design-tokens.css").write_text(DESIGN_TOKENS_CSS, encoding="utf-8")
+        mockups.copy_mockups(self.project_config["mockups"], self.root / "data")
+        design = self.call("GET", "/api/gui")[1]["applications"][0]["design"]
+        self.assertEqual(design["source"], "v2/design-tokens.css")
+        self.assertEqual(design["fonts"]["mono"], '"SF Mono", monospace')
+        status, headers, body = self.raw("/api/gui/apchat/tokens")
+        self.assertEqual(status, 200)
+        csp = headers["Content-Security-Policy"]
+        self.assertIn("sandbox allow-scripts", csp)
+        self.assertIn("connect-src 'none'", csp)
+        self.assertNotIn("allow-same-origin", csp)
+        text = body.decode("utf-8")
+        # CSS i skripty vlozene; vlozeny text neukonci svuj element.
+        self.assertIn("--accent: #B8643B", text)
+        self.assertIn("ColorChips", text)
+        self.assertIn("DesignShowcase", text)
+        self.assertNotIn("</style><b>", text)
+        data = json.loads(re.search(r'<script id="ds-data" type="application/json">(.*?)</script>', text, re.S).group(1))
+        self.assertEqual(data["themes"], ["dark", "light"])
+        self.assertEqual(data["palettes"], ["nocturno"])
+        self.assertIn("nm-btn-primary", data["components"])
+        self.assertEqual(data["font_sizes"], [13.0])
+        for path in ("/api/gui/neni/tokens", "/api/gui/apchat/jine", "/api/gui/apchat"):
+            self.assertEqual(self.raw(path)[0], 404, path)
 
     def test_rules(self):
         _status, data = self.call("GET", "/api/rules")
@@ -701,6 +764,15 @@ class ScreensParseTest(unittest.TestCase):
         self.assertLess(text.index(mockups.SHIM_MARK), text.index("a()"))
 
 
+class DesignTokensParseTest(unittest.TestCase):
+    def test_parse(self):
+        info = designtokens.parse(DESIGN_TOKENS_CSS)
+        self.assertEqual(info["fonts"], {"sans": "-apple-system, sans-serif", "mono": '"SF Mono", monospace'})
+        self.assertIn("--bubble-out-bg", info["variables"])
+        self.assertNotIn("--zakomentovano", info["variables"])
+        self.assertEqual(designtokens.safe_inline("a</STYLE>b", "style"), "a<\\/STYLE>b")
+
+
 class GuiConfigTest(unittest.TestCase):
     def test_invalid_gui_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -716,6 +788,19 @@ class GuiConfigTest(unittest.TestCase):
 
     def test_shim_opens_view(self):
         self.assertIn("ithaca-mockup-open", mockups.SHIM)
+
+    def test_mockup_csp_origin(self):
+        # Puvod z hlavicky Host jen pro lokalni jmeno s portem serveru, jinak bind adresa.
+        self.assertEqual(mockups.server_origin("localhost:7278", "127.0.0.1", 7278), "http://localhost:7278")
+        self.assertEqual(mockups.server_origin("[::1]:7278", "127.0.0.1", 7278), "http://[::1]:7278")
+        self.assertEqual(mockups.server_origin("evil.example:7278", "127.0.0.1", 7278), "http://127.0.0.1:7278")
+        self.assertEqual(mockups.server_origin("localhost:9999", "127.0.0.1", 7278), "http://127.0.0.1:7278")
+        self.assertEqual(mockups.server_origin(None, "0.0.0.0", 7278), "http://127.0.0.1:7278")
+        csp = mockups.mockup_csp("http://127.0.0.1:7278")
+        self.assertIn("script-src http://127.0.0.1:7278 'unsafe-inline'", csp)
+        self.assertIn("connect-src 'none'", csp)
+        self.assertTrue(csp.endswith("sandbox allow-scripts"))
+        self.assertEqual(mockups.mockup_csp(""), mockups.MOCKUP_CSP)
 
 
 class LauncherProjectTest(unittest.TestCase):

@@ -32,6 +32,7 @@ import screens  # noqa: E402
 import sails  # noqa: E402
 import rules  # noqa: E402
 import glossary  # noqa: E402
+import designtokens  # noqa: E402
 import project  # noqa: E402
 import repository  # noqa: E402
 
@@ -122,6 +123,10 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         if host not in ("127.0.0.1", "localhost"):
             return False
         origin = self.headers.get("Origin")
+        # Firefox posila z dokumentu v sandboxu (nepruhledny puvod) i u GET stylu a skriptu "Origin: null".
+        # Povolit jen cteni souboru kopii mockupu; odpoved je bez CORS, cizi stranka ji neprecte.
+        if origin == "null" and self.command == "GET" and urlparse(self.path).path.startswith("/api/mockups/"):
+            return True
         if origin:
             origin_host = urlparse(origin).hostname
             if origin_host not in ("127.0.0.1", "localhost"):
@@ -242,7 +247,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         elif name == "rules" and method == "GET" and self.project:
             self.route_rules()
         elif name == "gui" and method == "GET" and self.project:
-            self.route_gui()
+            self.route_gui(parts[1:])
         elif name in db.RESOURCES:
             self.route_resource(method, name, parts[1:], query, conn)
         else:
@@ -505,8 +510,67 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.log_message("plachty: %s", exc)
             self.send_error_json(500, f"index plachet nelze precist: {exc}")
 
-    def route_gui(self):
-        """GUI design: dokumenty (Markdown, chybejici = pripravuje se) a aplikace s mockupem."""
+    def gui_tokens_path(self, app):
+        """Cesta ke kopii design-tokens.css ve slozce zavazneho mockupu aplikace, nebo None."""
+        if not app.get("mockup"):
+            return None
+        variant = app["mockup"].split("/")[0]
+        data_dir = Path(self.db_path).parent
+        try:
+            files = mockups.read_index(data_dir)["variants"].get(variant, {}).get("files", [])
+        except mockups.MockupError as exc:
+            self.log_message("mockupy: %s", exc)
+            return None
+        if designtokens.TOKENS_FILE not in files:
+            return None
+        return data_dir / mockups.DIRECTORY_NAME / variant / designtokens.TOKENS_FILE
+
+    def gui_design(self, app, warnings):
+        """Prehled design systemu aplikace pro GUI: zda je ukazka k dispozici a font-stacky mockupu."""
+        path = self.gui_tokens_path(app)
+        if path is None:
+            return {"tokens": False, "source": "", "fonts": {}}
+        try:
+            fonts = designtokens.parse(designtokens.read_css(path))["fonts"]
+        except designtokens.TokensError as exc:
+            self.log_message("design tokeny: %s", exc)
+            warnings.append(str(exc))
+            return {"tokens": False, "source": "", "fonts": {}}
+        return {"tokens": True, "source": app["mockup"].split("/")[0] + "/" + designtokens.TOKENS_FILE, "fonts": fonts}
+
+    def route_gui_tokens(self, app_id):
+        """Stranka ukazky design systemu z design-tokens.css zavazneho mockupu (sandbox, CSP mockupu)."""
+        gui = self.project["gui"]
+        app = next((a for a in (gui or {}).get("applications", []) if a["id"] == app_id), None)
+        path = self.gui_tokens_path(app) if app else None
+        if path is None:
+            self.send_error_json(404, "design-tokens.css zavazneho mockupu neni zkopirovan")
+            return
+        try:
+            css = designtokens.read_css(path)
+        except designtokens.TokensError as exc:
+            self.log_message("design tokeny: %s", exc)
+            self.send_error_json(404, str(exc))
+            return
+        source = app["mockup"].split("/")[0] + "/" + designtokens.TOKENS_FILE
+        body = designtokens.build_page(css, app.get("title") or app_id, source).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Security-Policy", self.mockup_csp())
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def route_gui(self, rest=()):
+        """GUI design: dokumenty (Markdown, chybejici = pripravuje se) a aplikace s mockupem; /api/gui/<app>/tokens = ukazka."""
+        if len(rest) == 2 and rest[1] == "tokens":
+            self.route_gui_tokens(rest[0])
+            return
+        if rest:
+            self.send_error_json(404, "neznama cesta API")
+            return
         gui = self.project["gui"]
         if gui is None:
             self.send_json(200, {"documents": [], "applications": [], "warnings": ["GUI design neni nastaven (gui v project.json)"]})
@@ -527,7 +591,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 warnings.append(f"{path}: nelze precist: {exc}")
             return entry
 
-        applications = [dict(app, documents=[read(d) for d in app["documents"]]) for app in gui["applications"]]
+        applications = [dict(app, documents=[read(d) for d in app["documents"]], design=self.gui_design(app, warnings))
+                        for app in gui["applications"]]
         self.send_json(200, {"documents": [read(d) for d in gui["documents"]], "applications": applications, "warnings": warnings})
 
     def route_rules(self):
@@ -617,7 +682,12 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             return
         suffix = target.suffix.lower()
         content_type = CONTENT_TYPES.get(".html" if suffix == ".htm" else suffix) or "image/png"
-        self.send_file_nocache(target, content_type, mockups.MOCKUP_CSP)
+        self.send_file_nocache(target, content_type, self.mockup_csp())
+
+    def mockup_csp(self):
+        """CSP sandboxovanych stranek (mockupy, ukazka design systemu) s explicitnim puvodem serveru."""
+        bind_host, port = self.server.server_address[:2]
+        return mockups.mockup_csp(mockups.server_origin(self.headers.get("Host"), str(bind_host), port))
 
     def create_screen_review(self, conn, body):
         """Revize shody GUI: obrazovka a platforma z katalogu, usek obrazovky; odchylka = nalez v useku."""
