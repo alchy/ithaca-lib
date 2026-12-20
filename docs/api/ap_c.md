@@ -61,7 +61,7 @@ zanikne.
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10000`);
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10100`);
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. `AP_API_VERSION` `10100` přidává verzi 2 řídicích

@@ -27,8 +27,11 @@ probudí, aby se připojil.
 Zásady:
 
 - **Box je pro relay neprůhledný.** Knihovna ho nijak nečte ani nešifruje – odesílatel ho
-  zapečetí pro cílové zařízení předem (např. `sealToDevice` z `ithaca::crypto`, až bude
-  v knihovně; do té doby vlastní AEAD nad dohodovým klíčem cíle). Relay vidí jen velikost a čas.
+  zapečetí pro cílové zařízení předem. **Funkce pro zapečetění v této verzi knihovny ještě není**
+  (připravuje se `sealToDevice` v `ithaca::crypto`); do té doby aplikace použije vlastní
+  ECDH (P-256) + AEAD nad **dohodovým klíčem cíle** `key_agreement_key`. Ten je v podepsaném
+  seznamu zařízení účtu (Python `ithaca.ap.core.describe_device_list(seznam)["devices"][i]["key_agreement_key"]`,
+  C++ `identity::parseDeviceList`); u kontaktu v ověřeném záznamu kontaktu. Relay vidí jen velikost a čas.
 - `from_device_id` v přijaté položce je **tvrzení relay**. Původ ověřuje až obsah boxu (podpis
   nebo AEAD s klíčem odesílatele).
 - **Doručení aspoň jednou:** položka zůstává ve frontě, dokud ji cíl nepotvrdí (`ackMailbox`)
@@ -38,6 +41,19 @@ Zásady:
   odesílajícího zařízení nejvýš **128 položek**; box 1 … 32 768 B; `expires_in` 1 … 604 800 s
   (7 dní); jeden `mailbox_fetch` nejvýš 64 položek a jedna zpráva (65 519 B) – relay vrátí méně a
   `more = true`; jeden `mailbox_ack` nejvýš 64 id. Plná schránka = chyba `mailbox_full`.
+- **Životní cyklus položky:** `mailbox_put` → (`mailbox_stored` u odesílatele) → `mailbox_available`
+  u cíle → `mailbox_fetch` → zpracování → `mailbox_ack` → smazáno. Bez `ack` zůstane položka do
+  `expires_at` a každý další `fetch` ji vrátí znovu (od nejstarší). `item_id` je náhodné (16 B,
+  přiděluje relay) a pro položku se nemění. **Idempotence:** pamatujte si zpracovaná `item_id`
+  aspoň do jejich `expires_at` a položku, kterou už znáte, jen potvrďte. **Položka, kterou nejde
+  zpracovat** (box nejde otevřít – podvrh, poškození), se **také potvrdí** (a zapíše se do logu
+  aplikace); jinak by ji `fetch` vracel stále dokola. Nepotvrzovat má smysl jen dočasnou chybu
+  (plný disk) – pak `fetch` znovu až později, ne hned v cyklu.
+- **Odesílatel a výpadek:** spadne-li spojení před `mailbox_stored`, výsledek není jistý (relay
+  mohl box uložit). Poslat znovu je bezpečné, jen když příjemce duplicity rozpozná podle obsahu
+  (např. id zprávy uvnitř zapečetěného boxu) – `item_id` nového vložení bude jiné.
+- **`mailbox_full`** platí pro všechny tři meze (512 položek, 4 MiB, 128 od odesílatele); odesílatel
+  to pozná jen jako tuto chybu. Má smysl zkusit to znovu později (cíl si mezitím vyzvedne), ne hned.
 - Schránka je jen mezi zařízeními, která spolu smí mluvit (vlastní zařízení účtu a kontakty);
   jinak `not_allowed`. Hlídá relay.
 - **Push token je tajemství** – knihovna ho nikdy nezapisuje do logu, posílá ho jen relay.
@@ -62,9 +78,93 @@ Zařízení musí být **registrované** (jinak `InvalidArgument`).
 Položka `items[i]`: `item_id` (16 B), `from_device_id` (32 B, neověřené), `box` (bajty),
 `stored_at`, `expires_at` (sekundy od epochy). Položky jdou od nejstarší.
 
+**Typy.** C++: `control::DeviceId` (32 B), `control::MailboxItemId` (16 B), `control::MailboxItem`
+(`item_id`, `from_device_id`, `box` = `std::vector<uint8_t>`, `stored_at`, `expires_at`),
+`control::PushPlatform` (`Fcm`, `Apns`) – vše z `<ithaca/ap/control/messages.h>`, které vkládá už
+`device.h`. Události jsou typy `device::PushRegistered`, `device::PushUnregistered`,
+`device::MailboxStored`, `device::MailboxFetched` (`items`, `more`), `device::MailboxAcked`
+(`item_ids`), `device::MailboxAvailable` (`pending_items`), `device::OperationFailed` (`operation`,
+`error` – texty, `retry_after` – sekundy) ve `std::variant` `device::Event`. Metody vrací `Status`
+(`ok()`, `code` = `ErrorCode`, `message`). Python: bajty jsou `bytes`, čas celé sekundy od epochy,
+události i položky jsou `Record` – slovník, jehož pole jdou číst i jako atributy
+(`item.item_id` = `item["item_id"]`); **jen** `items` čtěte `event["items"]`, protože `event.items`
+je metoda slovníku. Chyby: `ap.InvalidArgumentError` (kód 1), ostatní `ap.ApError` s `err.name`
+(`"Io"`, `"Unsupported"`); C: návratový kód `AP_OK`, `AP_INVALID_ARGUMENT`, `AP_IO`, `AP_UNSUPPORTED`.
+
+Signatury (C++ / Python / C):
+
+```cpp
+Status registerPush(control::PushPlatform platform, std::string_view token);
+Status unregisterPush();
+Status putMailbox(const control::DeviceId& target_device_id, control::ByteView box, uint32_t expires_in = 604800);
+Status fetchMailbox(uint32_t max_items = 64);
+Status ackMailbox(const std::vector<control::MailboxItemId>& item_ids);
+Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application,
+                                           int timeout_ms, device::ConnectFailure& failure);
+```
+
+```python
+dev.register_push(platform: str, token: str) -> None          # "fcm" | "apns"
+dev.unregister_push() -> None
+dev.mailbox_put(target_device_id: bytes, box: bytes, expires_in: int = 604800) -> None
+dev.mailbox_fetch(max_items: int = 64) -> None
+dev.mailbox_ack(item_ids: list[bytes]) -> None
+dev.connect_to(device_id: bytes, application: str, timeout_ms: int = 30000, *, typed_failure: bool = True) -> ap.Session
+```
+
+```c
+int32_t ap_device_register_push(ap_device* device, const char* platform, const char* token);
+int32_t ap_device_unregister_push(ap_device* device);
+int32_t ap_device_mailbox_put(ap_device* device, const uint8_t* target_device_id, size_t target_size,
+                              const uint8_t* box, size_t box_size, uint32_t expires_in);   /* id jako 32 bajtů */
+int32_t ap_device_mailbox_fetch(ap_device* device, uint32_t max_items);
+int32_t ap_device_mailbox_ack(ap_device* device, const uint8_t* item_ids, size_t size);  /* n x 16 B za sebou */
+int32_t ap_device_connect_to_failure(ap_device* device, const uint8_t* device_id, size_t size, const char* application,
+                                     int32_t timeout_ms, ap_device_session** out_session, int32_t* out_failure);
+```
+
 Odmítnutí relay přijde jako `operation_failed` s `operation` = `"mailbox_put"` · `"mailbox_fetch"` ·
 `"mailbox_ack"` · `"push_register"` · `"push_unregister"` a `error` = `mailbox_full` ·
 `not_allowed` · `throttled` (+ `retry_after`) · `unavailable` (+ `retry_after`) · `invalid` · `expired`.
+`retry_after` je v **sekundách** (opakovat nejdřív po této době; knihovna sama neopakuje).
+`invalid` = relay odmítl obsah (nemělo by nastat, knihovna parametry kontroluje předem);
+`expired` = cíl už k účtu nepatří.
+
+**Párování odmítnutí s voláním:** `operation_failed` nenese id požadavku ani cíl. Kdo potřebuje
+vědět, který `mailbox_put` selhal, má mít **nejvýš jeden nevyřízený `mailbox_put` najednou**
+(další až po `mailbox_stored` nebo `operation_failed`) – odpovědi relay přicházejí v pořadí.
+
+| Volání | Hned (C++ `Status.code` / Python výjimka) | Později (událost) | Typická reakce |
+|---|---|---|---|
+| `putMailbox` / `mailbox_put` | `Io` / `ApError` (`name == "Io"`) – spojení s relay není otevřené | `mailbox_stored` · `operation_failed` | `Io`: box podržet a poslat po `connected`; `mailbox_full`: zkusit za minuty; `not_allowed`: nezkoušet |
+| | `InvalidArgument` / `InvalidArgumentError` – box 0 nebo > 32 768 B, `expires_in` mimo 1 … 604 800, cíl = toto zařízení, neregistrované zařízení | | opravit volání |
+| | `Unsupported` / `ApError` (`name == "Unsupported"`) – relay nevyjednal verzi 2 | | schránku nepoužívat |
+| `fetchMailbox` / `mailbox_fetch` | `Io`, `InvalidArgument` (max_items mimo 1 … 64), `Unsupported` | `mailbox_fetched` · `operation_failed` | `unavailable`: počkat `retry_after` s |
+| `ackMailbox` / `mailbox_ack` | `Io`, `InvalidArgument` (0 nebo > 64 id, opakované id), `Unsupported` | `mailbox_acked` · `operation_failed` | neznámé / už smazané id relay přeskočí (ack je idempotentní) |
+| `registerPush` / `register_push` | `Io`, `InvalidArgument` (platforma, token prázdný / delší než 4096 / s mezerou či ne-ASCII, neregistrované zařízení), `Unsupported` | `push_registered` · `operation_failed` | `throttled`: počkat `retry_after` s |
+| `unregisterPush` / `unregister_push` | `Io`, `InvalidArgument`, `Unsupported` | `push_unregistered` · `operation_failed` | – |
+
+### Životní cyklus push
+
+1. `connect()` a počkat na událost `connected` s `registered == true` (před tím vrací
+   `registerPush` `Io` nebo `InvalidArgument`).
+2. `registerPush(platform, token)` s aktuálním tokenem z FCM / APNs SDK. **Nová registrace
+   nahradí předchozí token** tohoto zařízení (jedno zařízení = jeden token); volat ji znovu je
+   neškodné – doporučeno po každém `connected` a vždy, když SDK ohlásí nový token.
+3. Relay drží token, dokud zařízení nezavolá `unregisterPush()` nebo dokud není odvoláno
+   (`revoke`). `disconnect()` ani restart token **nemažou** – právě offline zařízení se budí.
+   Knihovna token neukládá do profilu ani ho nevrací ve `status()`; drží ho aplikace (SDK).
+4. Odhlášení uživatele / vypnutí upozornění = `unregisterPush()` (pak teprve `disconnect()`).
+5. Push nenese obsah ani odesílatele – jen signál „připoj se“. Probuzená aplikace zavolá
+   `connect()`, po `connected` rovnou `fetchMailbox()` (nečeká na `mailbox_available`) a
+   položky zpracuje. Omezení běhu na pozadí (iOS / Android) řeší aplikace.
+
+Stav: `DeviceStatus` push ani počet položek nenese; poslední stav znáte z událostí
+`push_registered` / `push_unregistered` a `mailbox_available` / `mailbox_fetched`.
+
+**Log × události:** událost pro aplikaci (`mailbox_stored`, `operation_failed`) a záznam logu
+knihovny (`mailbox_put_accepted`, `mailbox_failed` s polem `error_code`) jsou dvě různé věci
+se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`](../protocols/ap-log-events.md).
 
 ### Typovaný `peer_offline` z `connectTo`
 
@@ -81,6 +181,16 @@ Odmítnutí relay přijde jako `operation_failed` s `operation` = `"mailbox_put"
 ```cpp
 #include <ithaca/ap/device/device.h>
 using namespace ithaca::ap;
+
+device::Device::Options options;
+options.directory = "/cesta/k/profilu";
+options.protocol_versions = {1, 2};                      // std::vector<uint16_t>; bez 2 vrací schránka Unsupported
+auto opened = device::Device::open(std::move(options));  // Result<std::unique_ptr<Device>>
+if (!opened.ok()) return;
+device::Device& me = *opened.value();
+me.setSetting("relay", "relay.example.org");
+if (!me.connect().ok() || !me.waitConnected(20000).ok()) return;
+const control::DeviceId peer_device_id = /* z me.devices()[i].device_id */;
 
 // Odesílatel: cíl je offline -> nechat zapečetěnou zprávu ve schránce.
 device::ConnectFailure failure = device::ConnectFailure::None;
@@ -100,7 +210,11 @@ for (const device::Event& event : me.waitEvents(1000)) {
     } else if (const auto* fetched = std::get_if<device::MailboxFetched>(&event)) {
         std::vector<control::MailboxItemId> done;
         for (const control::MailboxItem& item : fetched->items) {
-            if (open_and_handle(item.from_device_id, item.box)) done.push_back(item.item_id);   // ověřit původ!
+            if (!already_seen(item.item_id)) {
+                open_and_handle(item.from_device_id, item.box);   // ověřit původ! nejde otevřít = zalogovat
+                remember(item.item_id, item.expires_at);
+            }
+            done.push_back(item.item_id);                         // potvrdit i nezpracovatelnou položku
         }
         if (!done.empty()) me.ackMailbox(done);
         if (fetched->more) me.fetchMailbox(64);          // relay má další položky
@@ -122,12 +236,15 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
 
     # Odesílatel
     try:
-        session = dev.connect_to(peer_device_id, "notes", 30000)
-    except ap.PeerOfflineError:
+        session = dev.connect_to(peer_device_id, "notes", 30000)   # typed_failure=True je výchozí
+    except ap.PeerOfflineError:                                    # err.failure == "peer_offline"
         dev.mailbox_put(peer_device_id, seal_for_peer(peer_device_id, message), expires_in=3600)
+    except ap.ApError as err:
+        print("spojení selhalo:", err.name, err.failure)           # "timeout", "not_allowed", ...
 
     # Cíl
-    dev.register_push("fcm", fcm_token)          # token je tajemství - nelogovat
+    seen = {}
+    dev.register_push("fcm", fcm_token)          # po connected (registered); token je tajemství - nelogovat
     while True:
         for event in dev.wait_events(timeout_ms=1000):
             if event.event == "mailbox_available":
@@ -135,12 +252,17 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
             elif event.event == "mailbox_fetched":
                 done = []
                 for item in event["items"]:      # POZOR: event.items je metoda dict, pole čtěte event["items"]
-                    if open_and_handle(item.from_device_id, item.box):
-                        done.append(item.item_id)
+                    if item.item_id not in seen:                  # seen: id -> expires_at (idempotence)
+                        open_and_handle(item.from_device_id, item.box)   # ověřit původ; chybu zalogovat
+                        seen[item.item_id] = item.expires_at
+                    done.append(item.item_id)                     # potvrdit i nezpracovatelnou položku
                 if done:
                     dev.mailbox_ack(done)
                 if event.more:
                     dev.mailbox_fetch(64)
+            elif event.event == "connected" and event.registered:
+                dev.register_push("fcm", fcm_token)   # po každém připojení (nahradí starý token)
+                dev.mailbox_fetch(64)
             elif event.event == "mailbox_stored":
                 print("uloženo, vyprší", event.expires_at)
             elif event.event == "operation_failed" and event.operation.startswith(("mailbox_", "push_")):
@@ -166,15 +288,56 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
 - **Python `ithaca.ap.server`:** příkazy `push_register` … `mailbox_ack`, stavy `mailbox_full`,
   `group_limit`, `group_member_limit`, pole výsledku `item_id`, `items`, `more`:
 
+Pole příkazů (Python `command.<pole>`, bajty jako `bytes`): `mailbox_put` – `realm`, `user_id`,
+`from_device_id`, `target_device_id`, `own_device`, `box`, `expires_in`; `mailbox_fetch` – `realm`,
+`user_id`, `device_id` (kdo vybírá), `max_items`; `mailbox_ack` – `realm`, `user_id`, `device_id`,
+`item_ids`; `push_register` – `realm`, `user_id`, `device_id`, `platform`, `token`; `push_unregister`
+– `realm`, `user_id`, `device_id`. Čas: `now_ms` = milisekundy (parametr automatu), `expires_at`,
+`stored_at` = sekundy od epochy. Ořez odpovědi `mailbox_fetch` na jednu zprávu dělá automat
+(i z Pythonu – je to tentýž kód): relay vrátí až `max_items` položek a `more` podle fronty; co se
+nevejde, automat vynechá a `more` nastaví sám. Kdo je online, ví relay sám (spojení, pro která
+přišel příkaz `session_ready` a ještě neskončila). Oznámení posílejte `offer_notification` (vrátí
+`False`, když ho spojení nepřijímá, např. verze 1); `notify` by v tom případě skončil chybou.
+Odeslání přes FCM / APNs (přihlašovací údaje, prostředí APNs, neplatné tokeny → smazat) je věc
+relay mimo knihovnu; knihovna dává jen příkazy a audit `push_wake`.
+
 ```python
+import os, time
 import ithaca.ap.server as server
-for command in conn.take_commands():
+
+def handle(conn, command, store, connections):     # store = vaše úložiště front, connections = online spojení
+    now_ms = int(time.time() * 1000)
+    now = now_ms // 1000
+    done = lambda status="ok", **fields: conn.complete(command.id, server.result(status, **fields), now_ms)
     if command.command == "mailbox_put":
-        item_id = store(command.target_device_id, command.from_device_id, command.box, command.expires_in)
-        conn.complete(command.id, server.result("ok", item_id=item_id, expires_at=now + command.expires_in), now_ms)
+        if not command.own_device and not store.is_contact(command.from_device_id, command.target_device_id):
+            return done("not_allowed")
+        if store.would_exceed(command.target_device_id, command.from_device_id, len(command.box)):
+            return done("mailbox_full")             # 512 položek / 4 MiB / 128 od odesílatele
+        item_id = os.urandom(16)
+        expires_at = now + command.expires_in
+        store.append(command.target_device_id, {"item_id": item_id, "from_device_id": command.from_device_id,
+                                                "box": command.box, "stored_at": now, "expires_at": expires_at})
+        done(item_id=item_id, expires_at=expires_at)
+        target = connections.get(command.target_device_id)
+        if target is not None:
+            target.offer_notification({"type": "mailbox_available",
+                                       "pending_items": store.count(command.target_device_id)}, now_ms)
+        elif store.push_token(command.target_device_id):
+            send_push(store.push_token(command.target_device_id))   # FCM/APNs bez obsahu; audit push_wake
     elif command.command == "mailbox_fetch":
-        items = queue_of(command.device_id)[:command.max_items]
-        conn.complete(command.id, server.result("ok", items=items, more=len(items) < queue_len(command.device_id)), now_ms)
+        queue = store.items(command.device_id)      # od nejstarší, bez vypršených
+        items = queue[:command.max_items]
+        done(items=items, more=len(queue) > len(items))
+    elif command.command == "mailbox_ack":
+        store.delete(command.device_id, command.item_ids)   # neznámá id přeskočit
+        done()
+    elif command.command == "push_register":
+        store.set_push_token(command.device_id, command.platform, command.token)   # nahradí starý; nelogovat
+        done()
+    elif command.command == "push_unregister":
+        store.set_push_token(command.device_id, None, None)
+        done()
 ```
 
 ## 5. Vlákna
