@@ -196,7 +196,7 @@ Signatura: `int32_t ap_device_session_wake(ap_device_session* session);` → `AP
 jedné relace smí v jednu chvíli volat jen jedno vlákno, wake a send kterékoli).
 `ap_device_session_receive(session, timeout_ms, &info, &data)` vrací `AP_OK` i při konci relace
 (`"closed":true`) a při probuzení (`"woken":true`; data, která přišla zároveň, jsou v témže
-volání a `woken` je přitom `true`, jinak `size` 0); po vypršení meze `AP_OK`, prázdná data a
+volání a `woken` je přitom `true`; probuzení bez dat má `size` 0); po vypršení meze `AP_OK`, prázdná data a
 všechny příznaky `false`; `ap_device_session_wake` vrací `AP_OK` i po zavření; `timeout_ms`
 v ms, 0 = nečeká, -1 = bez meze. `ap_buffer_free` na `{NULL, 0}` je dovolené. Relaci dá
 `ap_device_connect_to` / `ap_device_accept_incoming`, uvolní `ap_device_session_free` (až po
@@ -222,6 +222,9 @@ přišlo dřív, než receive začal čekat; víc volání před jedním receive
    int32_t ap_device_session_close(ap_device_session* session);
    int32_t ap_device_session_wake(ap_device_session* session);   -- vzdy AP_OK, NULL = AP_INVALID_ARGUMENT
    Vlakna a mutex v C dodava aplikace (pthread, C11 threads, Win32); knihovna je nema.
+   ap_device_session_close z jineho vlakna ukonci cekajici receive (vrati AP_OK a "closed":true)
+   i wait_open. Volani na relaci po ap_device_session_free je chyba (C ji nemuze odhalit). */
+/*
    void    ap_device_session_free(ap_device_session* session);
    session: ap_device_connect_to(device, device_id, 32, "app", 10000, &session) nebo
    ap_device_accept_incoming(device, session_id, 16, &session); pak

@@ -91,7 +91,7 @@ public:
 
     // Ceka, az je protejsek overeny a jdou data. Chyba: Timeout, Io (noha se neotevrela nebo
     // relace skoncila), VerificationFailed (protejsek neprosel overenim - text nese duvod).
-    // wake() behem cekani waitOpen nepreruisi; probuzeni se ale neztrati - dostane ho pristi receive().
+    // wake() behem cekani waitOpen neprerusi; probuzeni se ale neztrati - dostane ho pristi receive().
     Status   waitOpen(int timeout_ms);
     // Data protejsku; pri zahlcene lince ceka. Chyba: InvalidArgument (relace neni otevrena), Io (skoncila).
     Status   send(control::ByteView data);

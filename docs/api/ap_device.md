@@ -37,7 +37,8 @@ na podpisech uživatelského klíče a klíčů zařízení. Co je jen tvrzení 
 
 - Metody `Device` a `Session` smí volat libovolné vlákno, i souběžně; `Session::waitOpen` a
   `receive` jen jedno vlákno zároveň. `Session::wake()` smí volat kdokoli a kdykoli (i souběžně
-  s `receive`, i po `close()`).
+  s `receive`, i po `close()`) – dokud objekt `Session` existuje; souběžně s jeho rušením ne.
+  `wake()` nepřeruší `send` čekající na zpětný tlak (frontu vlákno zpracuje po jeho návratu).
 - Fasáda má **jedno vlákno služby** (čte události řídicího spojení, ukládá do profilu, plní frontu
   událostí). Z něj se do aplikace **nic nevolá** – události se čtou frontou (`waitEvents`).
 - Blokují jen `connect()` (dotaz `compat`, nejdéle mez otevření), `waitConnected()`, `connectTo()`
@@ -157,6 +158,7 @@ v samostatné hlavičce `ap/device/session.h`.
 | `receive(int timeout_ms)` | vrací `Session::Received` (vnořená struktura, žádná chyba): `std::vector<uint8_t> data` (smí být prázdná), `bool closed`, `bool clean`, `control::CloseReason reason`, `std::string failure`, `bool woken`; `timeout_ms` v milisekundách, 0 = nečeká, < 0 = bez meze; po vypršení meze prázdná data a všechny příznaky `false`; `closed` až po přečtení všech dat, `clean` = řádné zavření protějškem; `woken` = vrátil se dřív kvůli `wake()` |
 | `wake()` | probudí `receive` jiného vlákna (viz níže); `noexcept`, chybu nevrací, neblokuje (jen krátký zámek fronty) |
 | `adopt(connection, info, keep_alive = nullptr)` (statická) | `Result<std::unique_ptr<Session>>`: relace nad hotovým `connection::SessionConnection` bez `Device`; `keep_alive` drží, co musí žít se spojením (klíče zařízení). Taková relace není v `Device::sessions()`, `path()` vrací `"relay"` a změny seznamu zařízení od protějšku nikam nepředává. Chyba: `InvalidArgument` (nullptr) |
+| `path()`, `pathReason()` | cesta relace (`"relay"` / `"direct …"`); relace z `adopt` vrací `"relay"` |
 | `state()`, `sendBacklogBytes()`, `peerAccountFp()`, `close()` | stav a počitadla bajtů; `sendBacklogBytes()` vrací počet bajtů čekajících na odeslání v podkladové lince (pro anti-HoL watermark); `peerAccountFp()` vrací `std::nullopt` pro vlastní účet nebo ověřený `user_fp` cizího kontaktu z `ContactPeers`; řádné zavření |
 
 ### Probuzení relace (`wake`)
@@ -164,6 +166,16 @@ v samostatné hlavičce `ap/device/session.h`.
 Vlákno, které relaci obsluhuje, typicky čeká v `receive` na data protějšku a zároveň má odesílat
 to, co mu do fronty dají jiná vlákna (stisk klávesy, zpráva z okna). Bez probuzení by muselo
 `receive` volat s krátkou mezí a frontu kontrolovat dotazováním. `wake()` to řeší přímo.
+
+| Situace | Co vrátí `receive` |
+|---|---|
+| `wake()` během čekajícího `receive` | hned: `woken = true`, `data` = co už přišlo (smí být prázdná) |
+| `wake()` dřív, než `receive` začne (i víc volání) | příští `receive` (i `receive(0)`) hned: `woken = true` + data, která už čekají; probuzení se tím spotřebuje |
+| data přišla, `wake()` nebylo | `woken = false`, data |
+| data přišla, `wake()` přijde až po návratu | ten návrat `woken = false`; probuzení dostane až další `receive` |
+| `close()` (vlastní z jiného vlákna nebo protějšek) | `closed = true` (přednost před `woken`); každý další `receive` totéž hned |
+| `wake()` během `waitOpen` | `waitOpen` čeká dál; probuzení dostane první `receive` |
+| `waitOpen` selže | `Timeout`: relace se ještě může otevřít (smíte čekat znovu); `Io` / `VerificationFailed`: relace skončila – zrušte ji (`close()` je neškodné) |
 
 C++:
 
@@ -233,7 +245,7 @@ session.wake()
 - Signatury: `void wake() noexcept;` a pole `bool Session::Received::woken`. `send` vrací
   `Status` (`InvalidArgument` = relace ještě není otevřená, `Io` = skončila), `waitOpen` vrací `Status`.
 - Čekající `receive` se hned vrátí s `woken = true`; data, která přišla zároveň, vrátí také
-  v tomtéž návratu (pak `woken = true` a `data` neprázdná; žádná se neztratí). Každé probuzení se projeví právě v jednom `receive` (s `woken = true`) –
+  v tomtéž návratu (žádná se neztratí). `woken = true` může přijít s daty i s prázdnými daty. Každé probuzení se projeví právě v jednom `receive` (s `woken = true`) –
   `receive`, který se vrátil jen kvůli datům (bez `woken`), probuzení nespotřebuje – zůstane
   zapamatované pro další `receive`. Frontu je přesto dobré vyprázdnit
   po **každém** návratu `receive`, ne jen po `woken` (je to levné a odolné).
@@ -261,7 +273,10 @@ session.wake()
 - Životnost: `Session` musí žít, dokud může jiné vlákno zavolat `wake()` / `send()` (v C++ to
   hlídá aplikace – vlákna ukončit, pak zrušit `unique_ptr`; souběžné zrušení a `wake()` je chyba).
   Konec relace se v C++ i Pythonu hlásí příznakem `closed`, ne chybou: `receive` po konci nic
-  nevyhazuje. Python `receive(-1)` uvolňuje GIL (volání cffi), takže `wake()` z jiného vlákna projde.
+  nevyhazuje. Python: všechna volání knihovny (`receive`, `send` i při zpětném tlaku, `wait_open`)
+  uvolňují GIL (cffi), takže `wake()` / `close()` z jiného vlákna vždy projdou. V Pythonu je
+  `info.reason` text (`"none"`, `"local"`, `"peer"`, …) a `info.failure` text (prázdný = bez chyby).
+  Přijde-li `closed` a `woken` v jednom návratu, rozhoduje `closed` (konec smyčky).
 - Pořadí: u relace z `connectTo` / `acceptIncoming` nejdřív `waitOpen(ms)`, pak smyčka; `send`
   před otevřením vrací `InvalidArgument`. Relace z `adopt` a `sessionPair` jsou už otevřené.
 - `adopt` (jen C++, v Pythonu není; pro vlastní transport a testy, běžná aplikace ho nepotřebuje –
@@ -290,6 +305,12 @@ session.wake()
   if (!session.ok()) return session.error();
   ```
 
+  `adopt` selže jen pro `connection == nullptr` (`InvalidArgument`), jinak spojení vždy převezme.
+  Relace z `adopt` je otevřená, jakmile je otevřené spojení; `waitOpen` na ní smíte volat (vrátí
+  `ok`, nebo chybu, když spojení skončilo). Žádné pole `SessionInfo` není povinné ani se
+  nekontroluje – slouží jen ke čtení zpět (`sessionId()`, `peerDeviceId()`, `peerName()`, `application()`,
+  `incoming()`).
+  V Pythonu je `ap.ApError` totéž co `ithaca.ap.errors.ApError` (balíček ho re-exportuje).
   `keep_alive` je libovolný `shared_ptr`
   (např. na klíče), který relace drží do svého zániku. `reason` je `control::CloseReason`
   (`None`, `Local`, `Peer`, `Network`, `KeepaliveTimeout`, `Bye…`; `control/common.h`).
@@ -300,8 +321,9 @@ session.wake()
   closed")` po `free()` – ten vyhodí po `free()` každá metoda); chyby ostatních metod jsou výjimky `ithaca.ap.errors.ApError` (atribut
   `name` = jméno kódu, např. `"Io"` po konci relace; pro některé kódy podtřídy jako
   `InvalidArgumentError`).
-- Relaci v C++ dostanete jako `Result<std::unique_ptr<Session>>` (z `connectTo`, `acceptIncoming`,
-  `adopt`); příklady níže pracují s `Session& session = *result.value();`. V Pythonu je to třída
+- Relaci v C++ dostanete jako `ithaca::Result<std::unique_ptr<Session>>` (z `connectTo`,
+  `acceptIncoming`, `adopt`). Buď si ji převezměte `std::unique_ptr<Session> owned = result.take();`,
+  nebo nechte v `result` a pracujte s `Session& session = *result.value();` (pak `result` musí žít). V Pythonu je to třída
   `ap.Session` (z `dev.connect_to` / `dev.accept_incoming`); `receive` vrací dvojici
   `(bytes, Record)` s atributy `closed`, `clean`, `reason`, `failure`, `woken`.
 - Jméno a tvar odpovídají zbytku knihovny: `transport::Link::wake()`, `LinkRunner::wake()`,
