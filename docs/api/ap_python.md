@@ -201,7 +201,13 @@ ukáže **QR** (`event.pairing_qr` v `pairing_code_ready`), schvalující počí
 # schvalující počítač
 for event in pocitac.wait_events(timeout_ms=1000):
     if event.event == "device_add_requested" and event.commitment:
-        pocitac.verify_pairing_qr(event.pairing_id, naskenovany_text)   # VerificationFailedError = podvrh
+        try:
+            pocitac.verify_pairing_qr(event.pairing_id, naskenovany_text.strip())
+        except ap.VerificationFailedError:                  # podvrh: klíče nesedí
+            pocitac.reject_device_add(event.pairing_id)
+            continue
+        except (ap.InvalidArgumentError, ap.FormatError):   # QR jiné žádosti / nečitelný: skenovat znovu
+            continue
         pocitac.claim_device_add(event.pairing_id)
     elif event.event == "pairing_sas_ready" and event.approver:
         pocitac.approve_device_add(event.pairing_id)

@@ -73,8 +73,8 @@ operaci založilo (identitu zná z obalu relay), takže nejsou tajemstvím.
 | Stav zařízení | Dovolené požadavky |
 |---|---|
 | před `hello` | jen `hello` (a `ping`) |
-| `unregistered` | `hello`, `register`, `register_confirm`, `account_init`, `register_cancel`, `device_add_request`, `device_add_confirm`, `ping` |
-| `registered` | `hello`, `device_add_approve`, `device_add_reject`, `connect`, `invite_*`, `contact_remove`, `group_edges_sync`, `ping` |
+| `unregistered` | `hello`, `register`, `register_confirm`, `account_init`, `register_cancel`, `device_add_request`, `device_add_confirm`, `ping`; verze 2: `device_add_reveal` |
+| `registered` | `hello`, `device_add_approve`, `device_add_reject`, `connect`, `invite_*`, `contact_remove`, `group_edges_sync`, `ping`; verze 2: `device_add_challenge`, `push_register`, `push_unregister`, `mailbox_put`, `mailbox_fetch`, `mailbox_ack` |
 
 - Registrované zařízení **nesmí** poslat `register` ani `device_add_request` (účet se resetuje
   jen ze zařízení bez účtu, R3).

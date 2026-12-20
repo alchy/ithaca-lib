@@ -79,7 +79,10 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
 - Po výpadku spojení **i po restartu aplikace** B ztratí `nonce_b` (drží se jen v paměti, nikdy na
   disku) – rozpracovanou žádost se závazkem zahodí (`device_add_ended`, důvod `commitment_lost`)
   a uživatel začne znovu (`requestDeviceAdd`). Žádost verze 1 se po restartu naváže jako dřív.
-  Výpadek spojení A uprostřed otevřené žádosti: nejjistější je žádost zamítnout a nechat B začít znovu.
+  `commitment_lost` vydá knihovna B hned po novém připojení (relay v odpovědi na `hello` hlásí
+  rozpracovanou žádost, kterou B bez `nonce_b` nedokončí). Výpadek spojení A uprostřed otevřené
+  žádosti: bez spojení nejde nic poslat (`Io`); po novém připojení A žádost zamítne
+  (`rejectDeviceAdd`), nebo ji nechá vypršet (5 min). Uživatel pak na B začne znovu.
 
 ### Co je dovoleno kdy (matice)
 
@@ -114,7 +117,10 @@ až po události `connected`. B pozná verzi 2 také podle neprázdného `pairin
 
 Když A zamítne kvůli neshodě závazku nebo QR, B dostane jen `device_add_ended` s důvodem
 `rejected` – stejně jako při ručním zamítnutí (relay je nedůvěryhodný, B mu důvod nevěří).
-Varování ukazuje A (`pairing_commit_mismatch`, výsledek `verifyPairingQr`).
+Varování ukazuje A: při neshodě závazku událost `pairing_commit_mismatch` (knihovna žádost sama
+zamítla); při neshodě QR jen návratová hodnota `verifyPairingQr` = `VerificationFailed` –
+**žádost knihovna sama nezamítá**, aplikace zavolá `rejectDeviceAdd` (schválit ji už nepůjde).
+V kontextu párování znamená `VerificationFailed` / `VerificationFailedError` vždy podvrh QR.
 
 ### Odmítnutí od relay
 
@@ -216,7 +222,7 @@ for (const device::Event& event : me.waitEvents(1000)) {
             continue;
         }
         if (camera_available) {                          // hlavní cesta: naskenovat QR nového zařízení
-            Status qr = me.verifyPairingQr(requested->pairing_id, scanned_text);
+            Status qr = me.verifyPairingQr(requested->pairing_id, trim(scanned_text));   // jen okrajové bílé znaky
             if (qr.code == ErrorCode::VerificationFailed) {
                 me.rejectDeviceAdd(requested->pairing_id);   // podvrh: klíče nesedí
                 continue;
@@ -354,9 +360,17 @@ a `protocol_version`.
 | `device_add_requested` (`DeviceAddRequested`) | A | dosavadní pole + `commitment` (bool), `pairing_sas` (prázdné) | QR / `claimDeviceAdd` |
 | `pairing_sas_ready` (`PairingSasReady`) | A i B | `pairing_id`, `pairing_sas` (6 číslic), `approver` (true = A) | ukázat kód; A pak smí schválit, B potvrdit |
 | `pairing_commit_mismatch` (`PairingCommitMismatch`) | A | `pairing_id`, `new_device_id` | varovat; žádost je už zamítnutá |
-| `device_add_claimed_elsewhere` (`DeviceAddClaimedElsewhere`) | ostatní počítače | `pairing_id`, `claimed_by_device_id` | žádost skrýt |
+| `device_add_claimed_elsewhere` (`DeviceAddClaimedElsewhere`; ze zprávy relay `device_add_claimed`) | ostatní počítače | `pairing_id`, `claimed_by_device_id` | žádost skrýt |
 | `operation_failed` | A | `operation = "device_add_challenge"`, `error` (`already_resolved` = otevřelo jiné zařízení, `expired`) | |
 | `device_add_ended` | B | `reason` = `commitment_lost` (výpadek spojení před koncem) | začít znovu |
+
+Zprávy `device_add_challenged` a `device_add_revealed` zpracuje knihovna sama (B odhalí
+`nonce_b`, A ověří závazek) – aplikace je jako události nedostává, vidí až `pairing_sas_ready`.
+Jména zpráv na drátě (`device_add_claimed`) a jména událostí pro aplikaci
+(`device_add_claimed_elsewhere`) se liší záměrně: událost říká, co to znamená pro toto zařízení.
+`outcome` v `device_add_resolved`: `approved` · `rejected` · `expired`. Otevření (`claimDeviceAdd`)
+platnost žádosti nemění. Chyby ostatních metod přidání (`requestDeviceAdd`, `confirmDeviceAdd`,
+`discardDeviceAdd`) se verzí 2 nemění – viz [`../api/ap_device.md`](../api/ap_device.md).
 
 ### 5.3 Nižší vrstvy
 

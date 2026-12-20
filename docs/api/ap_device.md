@@ -16,7 +16,8 @@ Vrstva L6: **jediná třída, kterou potřebuje aplikace** (příkazová řádka
 - účet po registraci a po přidání zařízení, každý novější seznam zařízení (přes pravidla přijetí)
   a změnu jména tohoto zařízení v seznamu **zapíše do profilu dřív, než o nich vydá událost**;
 - po restartu pokračuje ze stavu na disku (účet, seznam, připnutý klíč) a rozpracovanou
-  registraci nebo přidání naváže podle toho, co drží relay;
+  registraci nebo přidání naváže podle toho, co drží relay (kromě přidání se závazkem verze 2 –
+  to po restartu nebo výpadku skončí `device_add_ended` s důvodem `commitment_lost`);
 - odvolání (`bye` s důvodem `revoked`) a ztrátu účtu u relay zapíše do profilu jako stav `lost`.
 
 Relay je nedůvěryhodný: vše, co fasáda vydá jako ověřené (zařízení účtu, protějšek relace), stojí
@@ -88,10 +89,10 @@ session.value()->close();
 | schválení jiného zařízení | `pendingRequests()`, `approveDeviceAdd(pairing_id)`, `rejectDeviceAdd(pairing_id)` |
 | zařízení účtu | `devices()`, `rename(device_id, name)`, `revoke(device_id)`, `resetAccount()`, `forgetServiceKey()` |
 | pozvánky, kontakty a skupiny | `createInvite(handle, box)`, `cancelInvite(handle)`, `fetchInvite(handle)`, `acceptInvite(handle, box)`, `completeInvite(handle)`, `rejectInvite(handle)`, `queryInviteStatus(handle)`, `removeContact(peer_user_id)`, `syncGroupEdges(group_id, member_user_ids, remove)` (box max. 16 KiB) |
-| relace | `connectTo(device_id, application, timeout_ms)`, `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací), `directPath(device_id)` / `directPaths()` (poslední známý stav přímé cesty P2P vs. relay k zařízením) |
+| relace | `connectTo(device_id, application, timeout_ms)` a `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` (verze 2: typovaný důvod, viz níže), `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací), `directPath(device_id)` / `directPaths()` (poslední známý stav přímé cesty P2P vs. relay k zařízením) |
 
 Chyby operací: `Io` = řídicí spojení není otevřené, `InvalidArgument` = stav nebo parametr,
-`NotFound` = neznámé zařízení / žádost / cíl je offline, `Busy`, `Timeout`. Výsledek, který
+`NotFound` = neznámé zařízení / žádost / cíl je offline (metody verze 2 – `claimDeviceAdd`, `verifyPairingQr` a `approveDeviceAdd` žádosti se závazkem – hlásí neznámé `pairing_id` jako `InvalidArgument`), `Busy`, `Timeout`. Výsledek, který
 přijde až od relay, je událost (`OperationFailed` nese jméno operace a chybový kód protokolu,
 např. `bad_code` – uživatel smí kód zadat znovu).
 
@@ -151,8 +152,8 @@ počítače je na místě nový účet.
 | `device_add_started` | žádost je u relay – zeptat se na kód z telefonu | `expires_at` |
 | `pairing_code_ready` | verze 1 (`pairing_qr` prázdné): ukázat párovací kód, po porovnání `confirmPairingCode()`; verze 2: ukázat QR a čekat na `pairing_sas_ready` | `pairing_code`, `pairing_qr`, `pairing_sas` (zde prázdné) |
 | `device_add_completed` | zařízení je v účtu, účet je v profilu | `user_id`, `safety_code` |
-| `device_add_ended` | bez výsledku | `reason` (`rejected`, `expired`, `discarded`, …) |
-| `device_add_requested` | jiné zařízení žádá o přidání (jen počítač účtu) | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `replaces_device_id` |
+| `device_add_ended` | bez výsledku | `reason` = `rejected` · `expired` · `discarded` · `commitment_lost` (verze 2) |
+| `device_add_requested` | jiné zařízení žádá o přidání (jen počítač účtu) | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `replaces_device_id`, verze 2: `commitment`, `pairing_sas` |
 | `device_add_resolved` | žádost je vyřízená | `pairing_id`, `outcome`, `by_this_device` |
 | `devices_changed` | seznam nebo stav zařízení se změnil – přečíst `devices()` | `device_list_version` |
 | `incoming_session` | jiné zařízení účtu se chce spojit; do 30 s `acceptIncoming` / `rejectIncoming` | `session_id`, `from_device_id`, `from_device_name`, `application` |

@@ -45,7 +45,10 @@ Zásady:
   u cíle → `mailbox_fetch` → zpracování → `mailbox_ack` → smazáno. Bez `ack` zůstane položka do
   `expires_at` a každý další `fetch` ji vrátí znovu (od nejstarší). `item_id` je náhodné (16 B,
   přiděluje relay) a pro položku se nemění. **Idempotence:** pamatujte si zpracovaná `item_id`
-  aspoň do jejich `expires_at` a položku, kterou už znáte, jen potvrďte. **Položka, kterou nejde
+  aspoň do jejich `expires_at` (i přes restart aplikace – jinak se po pádu před `ack` položka
+  zpracuje znovu) a položku, kterou už znáte, jen potvrďte. Druhá úroveň: pokud odesílatel po
+  výpadku posílá znovu, vznikne nová položka s **jiným** `item_id` – proto dávejte do boxu vlastní
+  id zprávy a duplicity odstraňujte i podle něj. **Položka, kterou nejde
   zpracovat** (box nejde otevřít – podvrh, poškození), se **také potvrdí** (a zapíše se do logu
   aplikace); jinak by ji `fetch` vracel stále dokola. Nepotvrzovat má smysl jen dočasnou chybu
   (plný disk) – pak `fetch` znovu až později, ne hned v cyklu.
@@ -142,12 +145,24 @@ vědět, který `mailbox_put` selhal, má mít **nejvýš jeden nevyřízený `m
 | `fetchMailbox` / `mailbox_fetch` | `Io`, `InvalidArgument` (max_items mimo 1 … 64), `Unsupported` | `mailbox_fetched` · `operation_failed` | `unavailable`: počkat `retry_after` s |
 | `ackMailbox` / `mailbox_ack` | `Io`, `InvalidArgument` (0 nebo > 64 id, opakované id), `Unsupported` | `mailbox_acked` · `operation_failed` | neznámé / už smazané id relay přeskočí (ack je idempotentní) |
 | `registerPush` / `register_push` | `Io`, `InvalidArgument` (platforma, token prázdný / delší než 4096 / s mezerou či ne-ASCII, neregistrované zařízení), `Unsupported` | `push_registered` · `operation_failed` | `throttled`: počkat `retry_after` s |
-| `unregisterPush` / `unregister_push` | `Io`, `InvalidArgument`, `Unsupported` | `push_unregistered` · `operation_failed` | – |
+| `unregisterPush` / `unregister_push` | `Io`, `InvalidArgument`, `Unsupported` | `push_unregistered` · `operation_failed` | `Io`: zopakovat po `connected` |
+
+Reakce na `error` v `operation_failed` pro **všechny** operace schránky a push: `throttled` a
+`unavailable` → zopakovat nejdřív po `retry_after` sekundách; `invalid` → chyba aplikace (nemá
+nastat), zalogovat, neopakovat; `expired` → cíl už k účtu nepatří, neopakovat; `not_allowed` →
+neopakovat; `mailbox_full` (jen put) → zkusit za minuty; jiná, neznámá hodnota → zalogovat a
+neopakovat. Selhání operací schránky i push zapíše knihovna do logu jako `mailbox_failed`
+(pole `operation` = `push_register` · `push_unregister` · `mailbox_put` · `mailbox_fetch` ·
+`mailbox_ack`, `error_code`, `retry_after`; úroveň WARNING). Text chyb ani log nikdy neobsahují token.
+`operation_failed` nenese id požadavku – u fetch a ack to nevadí (opakovat je bezpečné).
 
 ### Životní cyklus push
 
-1. `connect()` a počkat na událost `connected` s `registered == true` (před tím vrací
-   `registerPush` `Io` nebo `InvalidArgument`).
+1. `connect()` a `waitConnected()` – vrátí `ok`, když je vyřízené `hello` (řídicí spojení je
+   otevřené). Pak ověřit, že zařízení je v účtu: `status().registration == "registered"` (C++
+   `DeviceStatus::registration`). Stejnou informaci nese událost `connected` (`registered == true`),
+   která přijde po každém (i automatickém) novém připojení – na ni je vhodné registraci navázat.
+   Bez spojení vrací `registerPush` `Io`, bez účtu `InvalidArgument`.
 2. `registerPush(platform, token)` s aktuálním tokenem z FCM / APNs SDK. **Nová registrace
    nahradí předchozí token** tohoto zařízení (jedno zařízení = jeden token); volat ji znovu je
    neškodné – doporučeno po každém `connected` a vždy, když SDK ohlásí nový token.
@@ -155,9 +170,16 @@ vědět, který `mailbox_put` selhal, má mít **nejvýš jeden nevyřízený `m
    (`revoke`). `disconnect()` ani restart token **nemažou** – právě offline zařízení se budí.
    Knihovna token neukládá do profilu ani ho nevrací ve `status()`; drží ho aplikace (SDK).
 4. Odhlášení uživatele / vypnutí upozornění = `unregisterPush()` (pak teprve `disconnect()`).
+   Vrátí-li `Io` (offline), poznamenejte si to a zavolejte `unregisterPush()` hned po příštím
+   `connected` dřív než cokoli jiného; do té doby může na zařízení přijít push (bez obsahu – jen
+   ho ignorujte). Při `Io` u `registerPush` se nic neděje – registrace proběhne po příštím `connected`.
 5. Push nenese obsah ani odesílatele – jen signál „připoj se“. Probuzená aplikace zavolá
    `connect()`, po `connected` rovnou `fetchMailbox()` (nečeká na `mailbox_available`) a
    položky zpracuje. Omezení běhu na pozadí (iOS / Android) řeší aplikace.
+6. Neplatný token (FCM / APNs ho odmítne) relay smaže; zařízení se to nedozví – proto registrace
+   po každém `connected` s aktuálním tokenem.
+7. Více změn tokenu rychle za sebou: platí poslední `registerPush`; `operation_failed`
+   (`push_register`) se vztahuje k poslední odeslané registraci, stačí ji zopakovat.
 
 Stav: `DeviceStatus` push ani počet položek nenese; poslední stav znáte z událostí
 `push_registered` / `push_unregistered` a `mailbox_available` / `mailbox_fetched`.
@@ -224,7 +246,37 @@ for (const device::Event& event : me.waitEvents(1000)) {
 }
 ```
 
+### Příklad C
+
+```c
+#include <ithaca/ap/ap_c.h>
+#include <string.h>
+
+const char* options = "{\"profile\":\"/cesta/k/profilu\",\"protocol_versions\":[1,2]}";
+ap_device* dev = NULL;
+if (ap_device_open((const uint8_t*)options, strlen(options), &dev) != AP_OK) { /* ap_last_error() */ }
+ap_device_set_setting(dev, "relay", "relay.example.org");
+ap_device_connect(dev);
+if (ap_device_wait_connected(dev, 20000) == AP_OK) {        /* hello vyřízeno */
+    int32_t rc = ap_device_register_push(dev, "fcm", token);  /* "fcm" | "apns"; AP_IO / AP_INVALID_ARGUMENT / AP_UNSUPPORTED */
+}
+ap_buffer events = {0};
+if (ap_device_wait_events(dev, 1000, &events) == AP_OK) {
+    /* JSON pole událostí: [{"event":"push_registered","platform":"fcm"},
+       {"event":"operation_failed","operation":"push_register","error":"throttled","retry_after":30}, ...] */
+    ap_buffer_free(&events);
+}
+ap_device_unregister_push(dev);                               /* odhlášení */
+ap_device_free(dev);
+```
+
+Funkce verze 2 jsou v knihovně, jejíž `ap_api_version()` je aspoň `10100`.
+
 ### Příklad Python
+
+V Pythonu má každá událost pole `event` (jméno z tabulky událostí, např. `"mailbox_fetched"`);
+`wait_events(timeout_ms=1000)` a `connect_to(device_id, application, timeout_ms=30000)` mají
+argumenty pojmenované `timeout_ms`.
 
 ```python
 from ithaca import ap
@@ -303,6 +355,7 @@ relay mimo knihovnu; knihovna dává jen příkazy a audit `push_wake`.
 
 ```python
 import os, time
+import ithaca.ap.core as core
 import ithaca.ap.server as server
 
 def handle(conn, command, store, connections):     # store = vaše úložiště front, connections = online spojení
@@ -319,16 +372,21 @@ def handle(conn, command, store, connections):     # store = vaše úložiště 
         store.append(command.target_device_id, {"item_id": item_id, "from_device_id": command.from_device_id,
                                                 "box": command.box, "stored_at": now, "expires_at": expires_at})
         done(item_id=item_id, expires_at=expires_at)
-        target = connections.get(command.target_device_id)
-        if target is not None:
-            target.offer_notification({"type": "mailbox_available",
-                                       "pending_items": store.count(command.target_device_id)}, now_ms)
-        elif store.push_token(command.target_device_id):
-            send_push(store.push_token(command.target_device_id))   # FCM/APNs bez obsahu; audit push_wake
+        target = connections.get(command.target_device_id)      # sdílený registr: device_id -> ControlServer
+        delivered = target is not None and target.offer_notification(
+            {"type": "mailbox_available", "pending_items": store.count(command.target_device_id)}, now_ms)
+        if not delivered:                           # offline, nebo spojení oznámení nepřijímá
+            wake(store, command.target_device_id, "mailbox")
+    elif command.command == "session_ready":       # spojení je přihlášené (vyřizujete i jiné příkazy)
+        connections[conn.state().device_id] = conn  # odebrat při konci spojení
+        done()
+        pending = store.count(conn.state().device_id)
+        if pending:
+            conn.offer_notification({"type": "mailbox_available", "pending_items": pending}, now_ms)
     elif command.command == "mailbox_fetch":
         queue = store.items(command.device_id)      # od nejstarší, bez vypršených
         items = queue[:command.max_items]
-        done(items=items, more=len(queue) > len(items))
+        done(items=items, more=len(queue) > len(items))   # automat může ještě oříznout a more nastavit
     elif command.command == "mailbox_ack":
         store.delete(command.device_id, command.item_ids)   # neznámá id přeskočit
         done()
@@ -338,7 +396,25 @@ def handle(conn, command, store, connections):     # store = vaše úložiště 
     elif command.command == "push_unregister":
         store.set_push_token(command.device_id, None, None)
         done()
+
+def wake(store, device_id, reason):
+    entry = store.push_token(device_id)             # (platform, token) nebo None
+    if entry is None:
+        return
+    platform, token = entry
+    send_push(platform, token)                      # FCM ("fcm") nebo APNs ("apns"), bez obsahu
+    record = core.encode_event("push_wake", {"realm": REALM, "node": NODE, "device_id": device_id,
+                                             "user_id": store.user_of(device_id), "client_address": "",
+                                             "outcome": "ok", "platform": platform, "reason": reason})
+    audit_log.write(record.message)                 # pevné jméno a pole z katalogu; token se nezapisuje
 ```
+
+Funkce `handle` se volá pro každý příkaz z `conn.take_commands()` ve smyčce obsluhy spojení
+(viz [`../api/ap_python.md`](../api/ap_python.md), kap. 7); `connections` je jeden registr
+sdílený všemi spojeními procesu relay. Neplatné parametry (`expires_in`, `max_items` mimo
+rozsah) k relay nedojdou – automat je odmítne sám (`invalid`). Hodnoty `reason` u `push_wake`:
+`mailbox` · `device_add` · `incoming_session`. Přesná pole auditu viz
+[`ap-log-events.md`](../protocols/ap-log-events.md).
 
 ## 5. Vlákna
 
