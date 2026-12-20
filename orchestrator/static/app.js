@@ -524,6 +524,7 @@ async function refresh() {
     else if (state.tab === "glossary") await renderGlossary();
     else if (state.tab === "features") await renderFeatures();
     else if (state.tab === "rules") await renderRules();
+    else if (state.tab === "notes") await renderNotes();
     else if (state.tab === "mockups") await renderMockups();
     else if (state.tab === "screens") await renderScreens();
     else if (state.tab === "modules") await renderModules();

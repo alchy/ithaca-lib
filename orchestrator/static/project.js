@@ -42,10 +42,11 @@ const PROJECT_TABS = {
   mockups: { label: "Mockupy" },
   screens: { label: "Shoda GUI" },
   rules: { label: "Pravidla" },
+  notes: { label: "Poznámky" },
 };
 
 // Globalni navigace projektu; ostatni zalozky jsou uvnitr stranky useku.
-const GLOBAL_NAV = ["overview", "rules", "features", "sections", "glossary", "diagrams", "documents", "repository", "library"];
+const GLOBAL_NAV = ["overview", "rules", "notes", "features", "sections", "glossary", "diagrams", "documents", "repository", "library"];
 const SECTION_PAGE_TABS = ["modules", "contracts", "findings", "test-results", "gates", "checks", "journal", "backlog", "streams"];
 // Usek koordinatora (default_section) ma navic rozhodovani a komunikaci s uzivatelem.
 const MAIN_PAGE_TABS = ["streams", "backlog", "feedback", "decisions", "contracts", "findings", "test-results", "gates",
@@ -1357,6 +1358,159 @@ async function sailsPanel(selectPath) {
   tableBlock.append(search, wrap);
   panel.append(tableBlock);
   return panel;
+}
+
+// --- Zalozka Poznamky: rychle poznamky a odkazy uzivatele (posts kind=note, links) ---
+
+const notesState = { section: "", search: "", hideDone: true, editing: "" };
+
+// Klikatelny je jen odkaz http(s); jine schema (javascript:, file:, ...) zustane textem.
+function safeLink(url, label) {
+  let parsed = null;
+  try { parsed = new URL(url); } catch (error) { parsed = null; }
+  if (!parsed || !["http:", "https:"].includes(parsed.protocol)) return el("span", "note-url", label || url);
+  const link = el("a", "note-url", label || url);
+  link.href = parsed.href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
+
+function notesForm() {
+  const form = el("form", "mockup-form notes-form");
+  form.id = "notes-form";
+  const text = document.createElement("textarea");
+  text.name = "text";
+  text.placeholder = "Poznámka (text) – např. co si zapamatovat, odkaz na stránku projektu…";
+  const url = document.createElement("input");
+  url.name = "url";
+  url.placeholder = "URL (volitelně; s URL se uloží jako odkaz)";
+  const title = document.createElement("input");
+  title.name = "title";
+  title.placeholder = "Název odkazu (volitelně)";
+  const section = document.createElement("select");
+  section.name = "section";
+  fillSelect(section, state.meta.sections, state.meta.project.default_section, null);
+  const save = el("button", "primary", "Uložit poznámku");
+  save.type = "submit";
+  const status = el("span", "hint", "");
+  const warning = el("div", "notes-warning", "Sem nepatří hesla, klíče ani tokeny – poznámky nejde smazat.");
+  form.append(warning, text, url, title, section, save, status);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const body = { section: section.value };
+    const link = url.value.trim();
+    if (!text.value.trim() && !link) { status.textContent = "Chybí text nebo URL."; return; }
+    try {
+      if (link) await api("POST", "links", Object.assign(body, { title: title.value.trim() || link, url: link, text: text.value.trim(), author: "user" }));
+      else await api("POST", "posts", Object.assign(body, { kind: "note", text: text.value.trim(), author: "user" }));
+      text.value = ""; url.value = ""; title.value = "";
+      await refresh();
+    } catch (error) {
+      status.textContent = "Chyba: " + error.message;
+    }
+  };
+  return form;
+}
+
+function noteCard(item) {
+  const key = item.resource + ":" + item.row.id;
+  const row = item.row;
+  const done = row.status === "done";
+  const card = el("article", "card" + (done ? " note-done" : ""));
+  card.id = "note-" + item.resource + "-" + row.id;
+  const head = el("div", "head");
+  head.append(el("span", "tag section", row.section), el("span", "tag", item.resource === "links" ? "odkaz" : "poznámka"));
+  if (row.pinned) head.append(el("span", "tag pinned", "📌 připnuto"));
+  if (done) head.append(el("span", "tag s-done", "hotovo"));
+  head.append(el("span", "meta", row.created_at + " · " + (row.author || "")));
+  card.append(head);
+  if (item.resource === "links") {
+    const line = el("div", "note-link");
+    line.append(safeLink(row.url, row.title));
+    if (row.title && row.title !== row.url) line.append(el("span", "hint", " " + row.url));
+    card.append(line);
+  }
+  const patch = async (body) => {
+    try { await api("PATCH", item.resource + "/" + row.id, body); notesState.editing = ""; await refresh(); }
+    catch (error) { card.append(el("div", "source", "Chyba: " + error.message)); }
+  };
+  if (notesState.editing === key) {
+    const editor = document.createElement("textarea");
+    editor.value = row.text || "";
+    editor.defaultValue = row.text || "";
+    const save = el("button", "primary", "Uložit text");
+    save.type = "button";
+    save.onclick = () => patch({ text: editor.value });
+    const cancel = el("button", "", "Zrušit");
+    cancel.type = "button";
+    cancel.onclick = () => { notesState.editing = ""; renderNotes(); };
+    card.append(editor, save, cancel);
+    return card;
+  }
+  if (row.text) card.append(el("div", "note-text", row.text));
+  const actions = el("div", "actions");
+  const edit = el("button", "", "Upravit text");
+  edit.type = "button";
+  edit.onclick = () => { notesState.editing = key; renderNotes(); };
+  const toggle = el("button", "", done ? "Znovu aktivní" : "Hotovo");
+  toggle.type = "button";
+  toggle.onclick = () => patch({ status: done ? (item.resource === "links" ? "active" : "new") : "done" });
+  const pin = el("button", "", row.pinned ? "Odepnout" : "Připnout");
+  pin.type = "button";
+  pin.onclick = () => patch({ pinned: row.pinned ? 0 : 1 });
+  actions.append(edit, toggle, pin);
+  card.append(actions);
+  return card;
+}
+
+async function renderNotes() {
+  const content = $("content");
+  const [posts, links] = await Promise.all([api("GET", "posts?kind=note&limit=1000"), api("GET", "links?limit=1000")]);
+  // Formular se zachova i pri prekresleni seznamu (rozepsany text se neztrati).
+  let form = $("notes-form");
+  if (!form || !content.contains(form)) {
+    content.replaceChildren();
+    form = notesForm();
+    content.append(form);
+  }
+  let bar = $("notes-bar");
+  if (!bar) {
+    bar = el("div", "codemap-bar");
+    bar.id = "notes-bar";
+    const section = document.createElement("select");
+    fillSelect(section, state.meta.sections, notesState.section, "všechny úseky");
+    section.onchange = () => { notesState.section = section.value; renderNotes(); };
+    const search = document.createElement("input");
+    search.placeholder = "Hledat…";
+    search.value = notesState.search;
+    search.defaultValue = notesState.search;  // hledani neni rozepsany text (neblokuje obnoveni)
+    search.oninput = () => { notesState.search = search.value; search.defaultValue = search.value; renderNotes(); };
+    const hide = el("label", "", " skrýt hotové");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = notesState.hideDone;
+    box.onchange = () => { notesState.hideDone = box.checked; renderNotes(); };
+    hide.prepend(box);
+    bar.append(section, search, hide);
+    content.append(bar);
+  }
+  let list = $("notes-list");
+  if (!list) {
+    list = el("div");
+    list.id = "notes-list";
+    content.append(list);
+  }
+  const needle = notesState.search.toLowerCase();
+  const items = posts.map((row) => ({ resource: "posts", row })).concat(links.map((row) => ({ resource: "links", row })))
+    .filter(({ row }) => !notesState.section || row.section === notesState.section)
+    .filter(({ row }) => !notesState.hideDone || row.status !== "done")
+    .filter(({ row }) => !needle || [row.text, row.title, row.url].join(" ").toLowerCase().includes(needle))
+    .sort((a, b) => (b.row.pinned || 0) - (a.row.pinned || 0) ||
+      (b.row.created_at || "").localeCompare(a.row.created_at || "") || b.row.id - a.row.id);
+  const cards = items.map(noteCard);
+  if (!cards.length) cards.push(el("div", "empty", "Žádné poznámky."));
+  list.replaceChildren(...cards);
 }
 
 // --- Zalozka Dokumentace ------------------------------------------------------
