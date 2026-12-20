@@ -38,10 +38,13 @@ Zásady:
 - `from_device_id` v přijaté položce je **tvrzení relay**. Samotné ECDH nad veřejným klíčem cíle
   původ **neověřuje** (zapečetit může kdokoli, kdo zná veřejný klíč cíle). Povinně proto:
   odesílatel uvnitř zapečetěného obsahu podepíše ECDSA P-256 (SHA-256) svým `signing_key` data
-  `"ap-mailbox/1" ‖ from_device_id ‖ target_device_id ‖ zpráva`; cíl po otevření ověří podpis
-  klíčem `signing_key` zařízení `from_device_id` z podepsaného seznamu zařízení účtu nebo
-  z ověřeného záznamu kontaktu. Nesedí-li podpis nebo odesílatel není známý → položku zahodit,
-  zalogovat varování a potvrdit (`ack`). Formát boxu sjednotí připravované `sealToDevice`.
+  `"ap-mailbox/1" ‖ from_device_id ‖ target_device_id ‖ msg_id (16 B náhodně) ‖ created_at
+  (8 B big-endian, sekundy) ‖ zpráva`; cíl po otevření ověří podpis klíčem `signing_key` zařízení
+  `from_device_id` z podepsaného seznamu zařízení účtu nebo z ověřeného záznamu kontaktu.
+  **Proti přehrání** (relay může uložený box vložit znovu s novým `item_id`): cíl odmítne zprávu
+  starší než 7 dní + 5 min nebo z budoucnosti víc než 5 min a drží přijatá `msg_id` aspoň 8 dní
+  (trvale). Nesedí-li podpis, odesílatel není známý, zpráva je stará nebo `msg_id` už přišlo →
+  položku zahodit, zalogovat varování (bez obsahu) a potvrdit (`ack`). Formát boxu sjednotí připravované `sealToDevice`.
 - **Doručení aspoň jednou:** položka zůstává ve frontě, dokud ji cíl nepotvrdí (`ackMailbox`)
   nebo nevyprší. Po pádu před `ack` přijde znovu – zpracování musí snést opakování (podle
   `item_id`).
@@ -427,13 +430,16 @@ def handle(conn, command, store, connections):     # store = vaše úložiště 
 
 def wake(store, device_id, reason):
     entry = store.push_token(device_id)             # (platform, token) nebo None
-    if entry is None:
+    if entry is None or not store.wake_allowed(device_id, 60):   # nejvýš 1 push za 60 s (kap. 7)
         return
     platform, token = entry
     try:
         send_push(platform, token)                  # FCM ("fcm") nebo APNs ("apns"), bez obsahu
         outcome = "ok"
-    except Exception:                               # FCM/APNs odmítl (neplatný token -> smazat) nebo nedostupný
+    except InvalidPushToken:                        # FCM/APNs token odmítl -> smazat (zařízení se znovu zaregistruje)
+        store.set_push_token(device_id, None, None)
+        outcome = "invalid"
+    except Exception:                               # FCM/APNs nedostupný
         outcome = "unavailable"
     record = core.encode_event("push_wake", {"realm": REALM, "node": NODE, "device_id": device_id,
                                              "user_id": store.user_of(device_id), "client_address": "",
