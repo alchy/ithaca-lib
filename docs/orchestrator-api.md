@@ -311,7 +311,7 @@ Měnit lze vše kromě `code` a `author`.
 | `section` | úsek | |
 | `module_id` | id modulu | volitelné; stránka modulu filtruje přesně |
 | `feature_id`, `platform` | id funkce z katalogu; platforma | volitelné; z nich se odvozuje stav funkce (prázdná platforma = všechny) |
-| `target` | text | povinné; co se testovalo (`relay pytest`, `apchat (ctest)`) |
+| `target` | text | povinné; co se testovalo (`relay pytest`, `app (ctest)`) |
 | `command` | text | přesný příkaz |
 | `status` | `pass`, `fail`, `partial`, `skip`, `error` | výchozí `pass` |
 | `metrics` | text | čísla (počty testů, doba) |
@@ -445,7 +445,7 @@ Zdroj pravdy jsou soubory v repozitáři projektu (Markdown čitelný člověkem
 **Slovníček** (`glossary`): `## Pojem`, definice, volitelně `Viz: modul, Pojem` a `Úsek: <úsek>`. Stránka
 modulu ukazuje pojmy, které na modul odkazují (`Viz`) nebo patří do jeho úseku.
 
-ID funkce i obrazovky je z velkých písmen a číslic oddělených `-` (např. `APCHAT-ONB-01`); jakýkoli jiný
+ID funkce i obrazovky je z velkých písmen a číslic oddělených `-` (např. `APP-ONB-01`); jakýkoli jiný
 nadpis `#`/`##` (např. „Otevřené otázky“) položku ukončí a text pod ním se k ní nepřičte.
 
 **Cíle a funkce** (`features`): `## <ID> · <název>` a řádky `Aplikace`, `Oblast`, `Verze`, `Platformy`, `Moduly`,
