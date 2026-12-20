@@ -244,6 +244,12 @@ se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`]
   `ap_buffer_free` (paměť se vynuluje). V Pythonu jsou chyby `ap.NotFoundError`,
   `ap.VerificationFailedError`, `ap.InvalidArgumentError`, `ap.FormatError`, `ap.InternalError`,
   `ap.ApError` s `name == "Device"`.
+- Typy fasády použité v příkladu: `std::vector<device::Event> waitEvents(int timeout_ms)`, `device::Event` =
+  `std::variant` (mj. `Connected{bool registered}`, `MailboxAvailable`, `MailboxFetched{items, more}`,
+  `MailboxStored`, `OperationFailed{std::string operation, error; uint32_t retry_after}`; úplný seznam
+  v [ap_device](../api/ap_device.md)), `std::vector<DeviceRecord> devices()` (kopie), `Status setSetting(…)`,
+  `control::MailboxItemId` = `std::array<uint8_t, 16>`, `control::DeviceId` = `std::array<uint8_t, 32>`;
+  texty chyb (`message`) jsou `std::string`.
 - `control::ByteView` i `crypto::ByteView` jsou týž typ `std::span<const uint8_t>` (předá se i `std::vector<uint8_t>`);
   chyba `Result` se čte `result.error().code` / `.message`, u `Status` přímo `status.code` / `status.message`.
 - Do `sealToDevice` patří obsah **do 32 686 B**, jinak `putMailbox` box odmítne (`InvalidArgument`).

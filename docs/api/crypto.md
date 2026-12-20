@@ -572,11 +572,24 @@ Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView sal
   Ověřovací údaj se odvodí z klíče jednosměrně a klíč sám se neukládá, např.
   `blake2bKeyed(klíč, "pin-verifier", 32)` (Python `primitives.blake2b(b"pin-verifier", 32, key=klíč)`);
   ukládá se jen tento údaj vedle soli a parametrů. Počet neúspěšných pokusů hlídá aplikace (viz Krátký PIN).
+  Podpis: `Result<std::vector<uint8_t>> blake2bKeyed(ByteView key, ByteView data, size_t output_size)`
+  (`ithaca/crypto/blake2b.h`; v C++ je klíč první, v Pythonu `key=` pojmenovaný). Ověření v C++:
+
+  ```cpp
+  // stored_salt, stored_verifier a params jsou z uloženého záznamu; pin je SecretBytes z UI
+  Result<crypto::SecretBytes> key = crypto::argon2id(pin, stored_salt, params, 32);
+  if (!key.ok()) return key.error();                       // poškozený záznam / paměť
+  static constexpr uint8_t kLabel[] = {'p','i','n','-','v','e','r','i','f','i','e','r'};
+  Result<std::vector<uint8_t>> verifier = crypto::blake2bKeyed(key.value().view(), kLabel, 32);
+  if (!verifier.ok()) return verifier.error();
+  const bool pin_ok = crypto::constantTimeEqual(verifier.value(), stored_verifier);
+  ```
 - **Výsledek:** klíč v `SecretBytes` (vynuluje se při zániku).
 - **Co uložit:** stejný klíč vyjde jen ze stejného hesla, soli, `memory_kib`, `iterations`,
   `parallelism`, `output_size` (a u `argon2idWithSecret` stejného `secret` a `associated_data`). Vedle
   zašifrovaných dat proto ukládejte sůl, **všechny parametry** a `associated_data`
-  (např. `{"kdf": "argon2id", "v": 19, "m": 65536, "t": 3, "p": 4, "len": 32, "salt": …}`).
+  (např. `{"kdf": "argon2id", "v": 19, "m": 65536, "t": 3, "p": 4, "len": 32, "salt": …}`; `v` = verze
+  Argon2 0x13 = 19, kterou knihovna používá).
   **Neukládá se** heslo, výsledný klíč ani `secret` – ten zůstává tam, odkud přišel (čip), jinak by
   ztratil smysl.
 - **Krátký PIN:** Argon2 hádání jen zpomalí; 6místný PIN se dá vyzkoušet celý. Pravidlo:
