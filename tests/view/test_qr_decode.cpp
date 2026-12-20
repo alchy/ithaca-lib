@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <ostream>   // MSVC: vypis std::string v CHECK potrebuje uplny std::ostream
 #include <random>
 #include <string>
 #include <vector>
