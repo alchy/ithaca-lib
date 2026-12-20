@@ -158,7 +158,7 @@ def fingerprint(result):
 
 
 def init_table(conn):
-    """Tabulka historie behu kontrol (vola db.init_db)."""
+    """Tabulka historie behu kontrol (vola server.make_server po db.init_db)."""
     conn.execute(
         "CREATE TABLE IF NOT EXISTS check_runs ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, checked_at TEXT NOT NULL, "

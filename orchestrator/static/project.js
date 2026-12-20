@@ -1138,7 +1138,11 @@ async function renderFeatures() {
   applicationSelect.onchange = () => { featureState.application = applicationSelect.value; renderFeatures(); };
   versionSelect.onchange = () => { featureState.version = versionSelect.value; renderFeatures(); };
   bar.append(applicationSelect, versionSelect, el("span", "hint", featureSummaryLine(data.summary) + " · zdroj: " + (data.path || "nenastaven")));
-  content.append(bar, checkBlock("funkce", data.check, "funkcí", data.warnings));
+  // Varovani obrazovek (pripojena k warnings) patri do kontroly obrazovek; bez ni zustanou postaru.
+  const screenWarnings = data.screens_check ? data.screens_check.warnings : [];
+  const ownWarnings = data.warnings.filter((w) => !screenWarnings.includes(w));
+  content.append(bar, checkBlock("funkce", data.check, "funkcí", ownWarnings));
+  if (data.screens_check && data.screens_check.status !== "ok") content.append(checkBlock("obrazovky", data.screens_check, "obrazovek"));
   if (data.check) content.append(checkHistory(["features"]));
   const items = data.features.filter((f) => (!featureState.application || f.application === featureState.application) &&
     (!featureState.version || f.version === featureState.version));

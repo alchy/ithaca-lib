@@ -526,13 +526,13 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         gates = [dict(r) for r in conn.execute("SELECT * FROM gates WHERE feature_id != ''").fetchall()]
         # Funkce s obrazovkou bez shody GUI s mockupem nemuze byt "verified".
         own_warnings = list(warnings)
-        catalog, screen_warnings = self.load_screens(conn)
+        catalog, screen_warnings, screens_check = self.load_screens(conn, record=True)
         warnings += screen_warnings
         summary = features.derive(items, tests, gates, screens.feature_blockers(catalog))
         # Varovani obrazovek patri do kontroly obrazovek; tady jen katalog funkci.
         check = self.record_check(conn, "features", own_warnings, len(items), [path])
         self.send_json(200, {"path": str(path), "features": items, "summary": summary, "warnings": warnings,
-                             "check": check})
+                             "check": check, "screens_check": screens_check})
 
     def route_sails(self):
         """Index plachet podle standardu (sails.py): segmenty, porušeni, tabulka zavislosti."""

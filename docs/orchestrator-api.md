@@ -456,7 +456,10 @@ Odpověď kromě dosavadního `warnings` (tvar beze změny) nese výsledek kontr
 | `branch`, `commit` | větev a krátký commit repozitáře s daty; `.git` se hledá směrem nahoru od zdrojového souboru, pak od data-dir a nakonec od `project.json`. Bez gitu `null`; odpojený HEAD = `branch: null` s commitem. Git se nespouští, čte se `.git` (i soubor `gitdir:` worktree/submodulu, `packed-refs`). |
 
 Funkce: `check.warnings` obsahuje jen varování katalogu funkcí; varování obrazovek, která `/api/features`
-připojuje do `warnings`, patří do kontroly `screens`.
+připojuje do `warnings`, patří do kontroly `screens` (vrací se i jako `screens_check`).
+
+`branch` a `commit` v odpovědi jsou aktuální HEAD v čase požadavku; řádek historie se stejným `run_id`
+drží HEAD z okamžiku prvního zjištění.
 
 Historie: tabulka SQLite `check_runs` (`kind, checked_at, status, count, branch, commit, warnings_json`,
 navíc `sources_json` a otisk). Nový řádek se zapíše **jen při změně** otisku (stav, počet, varování, cesty,
