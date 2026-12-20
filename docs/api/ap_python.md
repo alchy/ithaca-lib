@@ -189,6 +189,65 @@ for req in pocitac.pending_requests():
     pocitac.approve_device_add(req.pairing_id)   # nebo pocitac.reject_device_add(req.pairing_id)
 ```
 
+### 4.2a Verze 2: QR a krátký kód (`protocol_versions=[1, 2]`)
+
+S `ap.Device(..., protocol_versions=[1, 2])` na obou zařízeních (a relay s verzí 2) nové zařízení
+ukáže **QR** (`event.pairing_qr` v `pairing_code_ready`), schvalující počítač ho naskenuje
+(`verify_pairing_qr`), otevře žádost (`claim_device_add`) a obě strany dostanou krátký kód
+`pairing_sas_ready` (6 číslic, záloha bez kamery). Celý příklad, chyby a rozbor hrozeb:
+[`../ap/pairing.md`](../ap/pairing.md), kap. 5.1.
+
+Schvalující počítač si `pairing_id` z `device_add_requested` drží a QR ověřuje až při skenu
+(QR se ukáže později). Schválit smí **jen** po ověřeném QR této žádosti nebo po potvrzení SAS.
+Úplný příklad A (sken, tlačítko bez kamery, všechny události): [`../ap/pairing.md`](../ap/pairing.md), kap. 5.1.
+
+```python
+cekajici, qr_ok = set(), set()
+def na_sken(text):                                      # volá kamera
+    for pid in list(cekajici):
+        try:
+            pocitac.verify_pairing_qr(pid, text.strip())
+        except ap.InvalidArgumentError:
+            continue                                    # QR jiné žádosti
+        except ap.VerificationFailedError:
+            cekajici.discard(pid); pocitac.reject_device_add(pid); return   # podvrh
+        except ap.ApError as err:                       # Format / Unsupported / Io: skenovat znovu
+            print("QR nejde ověřit:", err.name); return
+        cekajici.discard(pid); qr_ok.add(pid); pocitac.claim_device_add(pid); return
+
+for event in pocitac.wait_events(timeout_ms=1000):
+    if event.event == "device_add_requested" and event.commitment:
+        cekajici.add(event.pairing_id)                  # bez kamery: tlačítko -> claim_device_add(pid)
+    elif event.event == "pairing_sas_ready" and event.approver:
+        if event.pairing_id in qr_ok or input(f"Kód {event.pairing_sas} souhlasí? [a/n] ") == "a":
+            pocitac.approve_device_add(event.pairing_id)
+        else:
+            pocitac.reject_device_add(event.pairing_id)
+        qr_ok.discard(event.pairing_id)
+# nové zařízení: po "pairing_sas_ready" (approver False) a porovnání kódu novy.confirm_pairing_code()
+```
+
+Funkce bez sítě v `ithaca.ap.core`: `pairing_commit`, `verify_pairing_commit`, `pairing_sas`,
+`pairing_qr_text`, `parse_pairing_qr`, `verify_pairing_qr`, `connect_failure_name`.
+
+### 4.2b Verze 2: offline schránka, push a `PeerOfflineError`
+
+```python
+try:
+    session = dev.connect_to(peer_device_id, "notes")
+except ap.PeerOfflineError:                       # cíl nemá spojení; err.failure == "peer_offline"
+    box = dev.seal_to_device(peer_device_id, obsah, aad)   # obsah i aad (bytes) určuje aplikace
+    dev.mailbox_put(peer_device_id, box, expires_in=3600)   # -> "mailbox_stored"
+dev.register_push("fcm", token)   # jen po "connected" s registered == True; -> "push_registered"; token nelogovat
+# obsah: uvnitř podpis odesílatele (signing_key), cíl ho ověří - viz ../ap/mailbox.md kap. 1 a 3a
+# cíl: obsah = dev.open_from_device(item.box, aad)
+# "mailbox_available" -> dev.mailbox_fetch(64) -> "mailbox_fetched": event["items"], event.more
+# -> dev.mailbox_ack([item.item_id for item in event["items"]]) -> "mailbox_acked"
+```
+
+Pozor: pole `items` čtěte `event["items"]` – `event.items` je metoda slovníku. Podrobně:
+[`../ap/mailbox.md`](../ap/mailbox.md).
+
 ### 4.3 Seznam zařízení, přejmenování a okamžité odvolání (`revoke`)
 
 - `dev.devices()` vrátí seznam zařízení z podepsaného seznamu účtu (kryptograficky ověřeno)
@@ -247,6 +306,49 @@ for event in dev.wait_events(timeout_ms=5_000):
 Pro `asyncio` aplikace mají `Device` i `Session` neblokující varianty `await dev.wait_events_async()`,
 `await dev.connect_to_async(...)`, `await session.wait_open_async()`, `await session.send_async(...)`
 a `await session.receive_async()`.
+
+### 5.1a Probuzení relace z jiného vlákna (`wake`)
+
+Vlákno relace čeká v `receive(-1)` a jiná vlákna mu přes frontu dávají data k odeslání.
+`session.wake()` čekající `receive` hned vrátí s `info.woken == True` (data, která přišla zároveň,
+vrátí také – nic se neztratí). Když zrovna nikdo nečeká, probuzení se zapamatuje pro příští
+`receive` (i `receive(0)`); více `wake()` = jedno probuzení. Po `close()` nic nedělá; chyby
+nevrací (jen `ValueError("object is closed")` po `free()` – ten po `free()` vyhodí každá metoda). `wake()` smí volat libovolné vlákno, i souběžně
+s `receive`.
+
+```python
+import queue, threading
+
+from ithaca import ap                        # ap.Session, ap.ApError
+
+outgoing = queue.Queue()
+
+def session_loop(session):                   # session = dev.connect_to(...) / dev.accept_incoming(...)
+    session.wait_open(30000)                 # chyba = ap.ApError
+    while True:
+        data, info = session.receive(-1)     # data, konec, nebo wake(); data smi byt b""
+        handle(data)
+        if info.closed:
+            break
+        while True:                          # po kazdem navratu poslat, co ostatni zaradili
+            try:
+                item = outgoing.get_nowait()
+            except queue.Empty:
+                break
+            session.send(item)               # ap.ApError (name "Io"), kdyz relace skoncila
+
+def type_key(session, payload: bytes):       # libovolne jine vlakno
+    outgoing.put(payload)
+    session.wake()
+
+worker = threading.Thread(target=session_loop, args=(session,))
+worker.start()
+# konec: session.close(); worker.join(); teprve pak session.free() (nebo konec bloku with)
+```
+
+Totéž v C++: `device::Session::wake()` a `Received::woken` ([ap_device](ap_device.md#probuzení-relace-wake)).
+Nízkoúrovňová `ap.core.SessionConnection` má stejné `wake()`; probuzení přijde jako poslední
+událost `{"event": "woken"}` z `wait()`.
 
 ### 5.2 Relace mezi různými účty (kontakty, pozvánky a skupiny)
 
@@ -427,14 +529,18 @@ def on_ws_frame(frame_bytes: bytes, now_ms: int) -> bytes:
   `verify_device_add_code`, `approve_device_add`, `reject_device_add`, `open_session`,
   `refresh_presence`, `close_transport`, `invite_create`, `invite_cancel`, `invite_fetch`,
   `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`,
-  `group_edges_sync`.
+  `group_edges_sync`; verze 2: `device_add_challenge`, `device_add_reveal`, `push_register`,
+  `push_unregister`, `mailbox_put`, `mailbox_fetch`, `mailbox_ack`
+  ([`../ap/pairing.md`](../ap/pairing.md), [`../ap/mailbox.md`](../ap/mailbox.md)).
 - **Stavy výsledku (`STATUSES`):** `ok`, `invalid`, `not_allowed`, `expired`, `bad_code`,
   `throttled`, `realm_unknown`, `realm_full`, `realm_locked`, `peer_offline`, `already_resolved`,
-  `stale_list`, `email_failed`, `unavailable`, `invite_invalid`, `invite_expired`, `contact_limit`.
+  `stale_list`, `email_failed`, `unavailable`, `invite_invalid`, `invite_expired`, `contact_limit`;
+  verze 2: `mailbox_full`, `group_limit`, `group_member_limit`.
 - **Pole výsledku (`RESULT_FIELDS`):** `retry_after`, `limit`, `user_id`, `email`, `id`,
   `registration_code`, `expires_at`, `account` (toleruje i volitelné `device_list_hash`),
   `realm_policy`, `pending`, `user_public_key`, `account_reset`, `session_token`, `leg_node`,
-  `handle`, `box`, `expires_in`, `outcome`.
+  `handle`, `box`, `expires_in`, `outcome`; verze 2: `item_id` (výsledek `mailbox_put`),
+  `items` a `more` (výsledek `mailbox_fetch`; položka = `{item_id, from_device_id, box, stored_at, expires_at}`).
 - **Bezpečnostní kontroly v `ControlServer`:** jádro samo blokuje podvržení cizích `device_id`
   v `hello` i `device_add_approve` (Cross-Account Device Hijack), hlídá `max_devices`, odmítá
   `connect` na sebe sama (`not_allowed`) a pustí meziúčtový `open_session` pouze pro aplikace
@@ -446,12 +552,12 @@ def on_ws_frame(frame_bytes: bytes, now_ms: int) -> bytes:
 
 | Třída / funkce | Hlavní metody a vlastnosti |
 |---|---|
-| `ap.Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None, contact_applications=None, default_realm=None, primary_service_key_pin=None, secondary_relay=None, require_service_key_pin=False, invisible=False, allow_phone_user_key=False, hardware_keys=None, callbacks=None)` | Context manager (`with`), `gateway_state`, `invisible`, `status()`, `set_setting(k, v)`, `set_primary_pin(key)`, `set_secondary_relay(relay, key)`, `set_invisible(bool)`, `set_contact_peers(peers)`, `delete_hardware_keys()`, `connect()`, `wait_connected(ms)`, `disconnect()`, `reconnect_now()`, `wait_events(ms)` (+ `_async`), `register_account(email)`, `complete_registration(totp)`, `cancel_registration()`, `request_device_add(email)`, `confirm_device_add(totp)`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add(id)`, `reject_device_add(id)`, `devices()`, `rename(id, name)`, `revoke(id)`, `reset_account()`, `forget_service_key()`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync(group_id, members, remove=False)`, `connect_to` (+ `_async`), `accept_incoming`, `reject_incoming`, `pending_incoming()`, `sessions()`, `free()` |
-| `ap.Session` | Context manager (`with`), `wait_open(ms)` (+ `_async`), `send(bytes)` (+ `_async`), `receive(ms)` → `(bytes, Record)` (+ `_async`), `state()`, `close()`, `free()` |
+| `ap.Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None, contact_applications=None, default_realm=None, primary_service_key_pin=None, secondary_relay=None, require_service_key_pin=False, invisible=False, allow_phone_user_key=False, hardware_keys=None, callbacks=None, protocol_versions=None)` (`protocol_versions=[1, 2]` zapne verzi 2) | Context manager (`with`), `gateway_state`, `invisible`, `status()`, `set_setting(k, v)`, `set_primary_pin(key)`, `set_secondary_relay(relay, key)`, `set_invisible(bool)`, `set_contact_peers(peers)`, `delete_hardware_keys()`, `connect()`, `wait_connected(ms)`, `disconnect()`, `reconnect_now()`, `wait_events(ms)` (+ `_async`), `register_account(email)`, `complete_registration(totp)`, `cancel_registration()`, `request_device_add(email)`, `confirm_device_add(totp)`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add(id)`, `reject_device_add(id)`, `devices()`, `rename(id, name)`, `revoke(id)`, `reset_account()`, `forget_service_key()`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync(group_id, members, remove=False)`, verze 2 (`protocol_versions=[1, 2]`): `claim_device_add(id)`, `verify_pairing_qr(id, qr)`, `register_push(platform, token)`, `unregister_push()`, `mailbox_put(target_device_id, box, expires_in=604800)`, `mailbox_fetch(max_items=64)`, `mailbox_ack(item_ids)`, `seal_to_device(target_device_id, plaintext, aad)`, `open_from_device(sealed, aad)`; `connect_to(device_id, application, timeout_ms=30000, *, typed_failure=True)` (+ `_async`; výchozí `typed_failure=True`: cíl offline = `ap.PeerOfflineError`, každá chyba nese `err.failure`; `False` = dřívější chování), `accept_incoming`, `reject_incoming`, `pending_incoming()`, `sessions()`, `free()` |
+| `ap.Session` | Context manager (`with`), `wait_open(ms)` (+ `_async`), `send(bytes)` (+ `_async`), `receive(ms)` → `(bytes, Record)` s `closed`, `clean`, `reason`, `failure`, `woken` (+ `_async`), `wake()`, `state()`, `close()`, `free()` |
 | `ap.HardwareKeys` | `HardwareKeys(signing_public_key, agreement_public_key, sign, agree, key_store_name="python_hw", delete_keys=None)` |
 | `ap.p256_der_to_raw64(der)` | Přísný převod ECDSA P-256 podpisu z ASN.1 DER na 64 B Low-S `r \|\| s` |
 | `ap.last_error_info()` | Strukturovaná diagnostika poslední chyby vlákna: `Record(code, error_name, category, detail)` |
-| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `describe_device_list`, `encode_event`, `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `Connection`, `SessionConnection` |
+| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `pairing_commit`, `verify_pairing_commit`, `pairing_sas`, `pairing_qr_text`, `parse_pairing_qr`, `verify_pairing_qr`, `connect_failure_name`, `describe_device_list`, `encode_event`, `AppEventCatalog(catalog)` (`encode(event, fields)`, `free`, `with`; [ap_events](ap_events.md#vlastní-katalog-aplikace)), `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `Connection`, `SessionConnection` (`wait`, `wake`, `send`, `state`, `take_log`, `close`) |
 
 ---
 
@@ -464,10 +570,10 @@ Při chybě vyhodí C API výjimku **`ap.ApError`** (nebo specifickou podtřídu
 | Kód | `error_name` | `category` | Výjimka v Pythonu | Kdy typicky nastává |
 |---|---|---|---|---|
 | `1` | `InvalidArgument` | `usage` | `ap.InvalidArgumentError` | Špatný parametr, volání ve špatném stavu (např. změna `relay` za běhu spojení, chybějící pin při `require_service_key_pin=True`, shodná adresa primárního a sekundárního relay). |
-| `2` | `NotFound` | `not_found` | `ap.ApError` | Neexistující profil při `create=False`, neznámé zařízení, cílové zařízení je offline, DNS jméno relay nenalezeno. |
+| `2` | `NotFound` | `not_found` | `ap.NotFoundError` (cíl offline v `connect_to`: `ap.PeerOfflineError`, podtřída) | Neexistující profil při `create=False`, neznámé zařízení, cílové zařízení je offline, DNS jméno relay nenalezeno. Chyby `connect_to` nesou `err.failure` (`"peer_offline"`, `"timeout"`, …). |
 | `3` | `Io` | `io` | `ap.ApError` | Řídicí spojení nebo datová noha právě není otevřená, selhání sítě / disku. |
 | `4` | `Format` | `format` | `ap.FormatError` | Poškozený soubor profilu, neplatné CBOR nebo nekanonický DER podpis v `p256_der_to_raw64`. |
-| `5` | `Unsupported` | `usage` | `ap.ApError` | Brána odmítla verzi klienta, nebo volání `delete_hardware_keys()` nad softwarovými klíči / bez `delete_keys` callbacku. |
+| `5` | `Unsupported` | `usage` | `ap.ApError` | Metoda verze 2 bez vyjednané verze 2 (`protocol_versions`); brána odmítla verzi klienta, nebo volání `delete_hardware_keys()` nad softwarovými klíči / bez `delete_keys` callbacku. |
 | `6` | `Busy` | `transient` | `ap.ApError` | Složku profilu už drží otevřenou jiný proces (nebo druhá instance `ap.Device`), případně HTTP 429 z `compat`. |
 | `8` | `Timeout` | `transient` | `ap.ApError` | Vypršela časová mez `wait_connected`, `connect_to` nebo `session.wait_open`. |
 | `9` | `Device` | `hardware` | `ap.ApError` | Callback v `ap.HardwareKeys` vyhodil výjimku nebo vrátil chybu čipu. |
@@ -487,7 +593,7 @@ Při chybě vyhodí C API výjimku **`ap.ApError`** (nebo specifickou podtřídu
    `InvalidArgumentError`.
 3. **Jedno čtecí vlákno na jednu `Session`.** Metody `session.send()` a `session.state()` můžete
    volat z libovolného vlákna současně s příjmem, ale `session.wait_open()` a `session.receive()`
-   nad jednou relací smí v daný okamžik volat jen jedno vlákno.
+   nad jednou relací smí v daný okamžik volat jen jedno vlákno. `session.wake()` smí volat kdokoli.
 4. **Role `"client"` nepřijímá příchozí relace automaticky.** Má-li zařízení roli `"client"`,
    nezapomeňte předat `client_role_applications=["vaseapp"]`, jinak příchozí relace tiše odmítne.
 5. **Při `pin_mismatch_mitm` knihovna sama nereconnectuje.** Jde o záměrnou ochranu proti aktivnímu
@@ -507,5 +613,74 @@ Testovací sada v `python/tests/ap_api/` se spouští přes CTest (`ctest --test
 | `test_api.py` | 1:1 shoda deklarací v `ap_c.h`, exportovaných symbolů sdílené knihovny a funkcí volaných balíčkem `ithaca.ap`; katalog událostí logu; `use_library`; otisky, `p256_der_to_raw64`, `last_error_info`, `HardwareKeys`. |
 | `test_flows.py` | Všech 11 referenčních toků `control-flows.json` (`ControlClient` × `ControlServer` v paměti) bajt po bajtu. |
 | `test_session.py` | Koncově šifrované relace `DeviceSession`, výměna seznamů, přenos 1 MiB oběma směry, detekce podvržených rámců a odvolaných zařízení. |
-| `test_network.py` | Reálné TLS + WebSocket na `127.0.0.1`, ověřování X.509 certifikátů, `Connection`, `SessionConnection` a `asyncio`. |
-| `test_device.py` | Fasáda `ap.Device` nad reálným TLS serverem a `DeviceRelay`: `with` bloky, registrace, párování, `HardwareKeys`, `gateway_state`, `invisible`, `secondary_relay`, kontakty, `group_edges_sync` a okamžité odpojení relací při `revoke`. |
+| `test_network.py` | Reálné TLS + WebSocket na `127.0.0.1`, ověřování X.509 certifikátů, `Connection`, `SessionConnection` (včetně `wake`) a `asyncio`. |
+| `test_primitives.py` | `ithaca.ap.primitives`: vektory RFC 4648, 9285, 2202, 4231, 7693, 9106 v Pythonu, shoda s `base64`/`hashlib`/`hmac` na náhodných datech, zlaté vektory `primitives.json` a `seal-to-device.json` (tytéž co C++), soukromý soubor a skartace. |
+| `test_pairing_mailbox.py` | Shoda C++ = Python: zavazek, SAS a QR (QR z C++ ověřené nezávislou implementací v Pythonu a naopak), přísné čtení QR, toky verze 2 (QR + krátký kód, schránka, push, protějšek verze 1). |
+| `test_device.py` | Fasáda `ap.Device` nad reálným TLS serverem a `DeviceRelay`: `with` bloky, registrace, párování, `HardwareKeys`, `gateway_state`, `invisible`, `secondary_relay`, kontakty, `group_edges_sync`, okamžité odpojení relací při `revoke` a `Session.wake` (zapamatování, přerušení `receive(-1)` z jiného vlákna – stejné případy jako C++ `test_ap_device_session`). |
+
+## 12. Primitiva pod protokolem (`ithaca.ap.primitives`)
+
+Funkce pro aplikace nad protokolem (TOTP, záloha, zámek, otisk přílohy, schránka). Volají tytéž
+funkce C++ přes C API ([ap_c](ap_c.md#primitiva)); výsledky jsou bajtově shodné s C++ (test
+`test_primitives.py` i C++ test `test_ap_secure_primitives_vectors` čtou tytéž vektory
+`tests/fixtures/ap/primitives.json`). Chyby jsou výjimky `ithaca.ap` (kap. 9), všechny podtřídy
+`ap.ApError` s `.code`, `.name`, `.message`: neplatný text = `FormatError`, parametry mimo meze nebo
+volání ve špatném pořadí = `InvalidArgumentError`, pozměněná data = `VerificationFailedError`, selhání
+knihovny = `InternalError`, ostatní `ApError` s `.name` `"NotFound"` (`.code` 2) nebo `"Io"` (3); `"Device"` (9) jen u
+`open_from_device`. Žádná primitiva nevrací `"Busy"` (ten je jen u zámku `io::FileLock` v C++).
+Úplná tabulka C++ ↔ C ↔ Python je v [crypto.md](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství). Data (klíče, zprávy, hesla) berou funkce jako
+`bytes`/`bytearray`/`memoryview`, text k dekódování (`*_decode`) jako `str`, cesty jako `str` nebo
+`pathlib.Path`; vracejí `bytes` nebo `str`. Funkce smí volat libovolné vlákno; jen jeden objekt `Sha256Stream` nesmí
+používat víc vláken najednou.
+
+| Funkce | Výsledek | Podrobnosti |
+|---|---|---|
+| `base32_encode(value, padding=True)` / `base32_decode(text, padding=True)` | `str` / `bytes` | RFC 4648; `padding=False` = bez `=` (seed TOTP z `otpauth://` bývá bez výplně); malá písmena jsou chyba ([core](core.md#kódování-textu-base32-crockford-base32-base45)) |
+| `crockford_encode(value)` / `crockford_decode(text, human=False)` | `str` / `bytes` | `human=True` přijme malá písmena, `I L O` a pomlčky |
+| `base45_encode(value)` / `base45_decode(text)` | `str` / `bytes` | RFC 9285 (text pro QR) |
+| `hmac_sha1(key, message)` / `hmac_sha512(key, message)` | `bytes` 20 / 64 B | RFC 2104 ([crypto](crypto.md#hmacsha1-hmacsha512)) |
+| `blake2b(message, output_size=64, key=b"")` | `bytes` | RFC 7693; výstup 1–64 B, klíč 0–64 B |
+| `Sha256Stream()` – `update(data)`, `finish()`, `reset()`, `close()`, `with` | `bytes` 32 B | po `finish()` je další `update`/`finish` `InvalidArgumentError` do `reset()`; po `close()` `ValueError`; jeden objekt v jednu chvíli jen jedno vlákno (střídání se synchronizací smí) |
+| `argon2id(password, salt, *, memory_kib, iterations, parallelism, output_size=32, secret=b"", associated_data=b"")` | `bytes` | RFC 9106; meze v [crypto](crypto.md#argon2id-argon2idwithsecret); blokuje (desítky až stovky ms) – ne z GUI vlákna, v `asyncio` přes `asyncio.to_thread` |
+| `SEAL_TO_DEVICE_OVERHEAD_BYTES` | `int` = 82 | |
+| `seal_to_device(plaintext, associated_data, recipient_device_id, key_agreement_key)` | `bytes` | `recipient_device_id` 32 B, `key_agreement_key` 65 B; `len = len(plaintext) + 82` ([ap_secure](ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice)) |
+| `verify_key_agreement_signature(signing_key, key_agreement_key, signature)` | `None` | ověří dohodový klíč příjemce před `seal_to_device`; neplatný podpis `VerificationFailedError`, klíč není bod nebo špatná délka `InvalidArgumentError` |
+| `open_from_device(keys, sealed, associated_data)` | `bytes` | `keys` = `ithaca.ap.core.DeviceKeys` |
+| `read_private_file(path, max_size)` / `shred_file(path)` | `bytes` / `None` | `path` = `str` nebo `pathlib.Path`; fail-closed čtení a skartace ([io](io.md#soukromý-soubor-čtení-a-skartace)) |
+
+**Tajemství v Pythonu:** `bytes` v Pythonu nejde spolehlivě vymazat. Paměť, kterou vrátila knihovna,
+se před uvolněním vynuluje (`ap_buffer_free`), ale kopie v objektu `bytes` zůstane, dokud ji neuklidí
+garbage collector. Pro dlouho žijící klíče proto raději C++ (`SecretBytes`); v Pythonu držte tajemství
+co nejkratší dobu a nelogujte je.
+
+```python
+import os
+from ithaca import ap
+from ithaca.ap import primitives
+import ithaca.ap.core as core
+
+# TOTP seed z otp-auth URI a jeden krok HOTP (RFC 4226)
+seed = primitives.base32_decode("JBSWY3DPEHPK3PXP", padding=False)
+mac = primitives.hmac_sha1(seed, (1).to_bytes(8, "big"))
+
+# Klíč zálohy z hesla
+salt = os.urandom(16)
+key = primitives.argon2id(b"heslo", salt, memory_kib=65536, iterations=3, parallelism=4, output_size=32)
+
+# Otisk velkého souboru po částech
+with primitives.Sha256Stream() as stream, open("priloha.bin", "rb") as handle:
+    for chunk in iter(lambda: handle.read(65536), b""):
+        stream.update(chunk)
+    digest = stream.finish()
+
+# Zapečetění pro jiné zařízení a otevření
+keys = core.DeviceKeys.generate()
+info = keys.describe()                                  # device_id, key_agreement_key
+box = primitives.seal_to_device(b"zprava", b"aad", info.device_id, info.key_agreement_key)
+assert primitives.open_from_device(keys, box, b"aad") == b"zprava"
+
+try:
+    primitives.base45_decode("GGW")                     # 65536 > 65535
+except ap.FormatError as error:
+    print(error)
+```

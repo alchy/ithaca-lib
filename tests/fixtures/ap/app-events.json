@@ -1,0 +1,318 @@
+{
+  "description": "Katalog udalosti aplikace: tentyz koder jako katalog protokolu. C++ (test_ap_events_encode) i Python (test_api) musi dat bajtove tytez zpravy. Jmena udalosti a kanalu jsou jen ukazka.",
+  "catalog": {
+    "enums": {
+      "side": [
+        "left",
+        "right"
+      ]
+    },
+    "events": [
+      {
+        "event": "app_started",
+        "level": "INFO",
+        "channel": "app.core",
+        "fields": []
+      },
+      {
+        "event": "app_grant_changed",
+        "level": "WARNING",
+        "channel": "app.access",
+        "fields": [
+          {
+            "name": "peer_device_id",
+            "type": "id32"
+          },
+          {
+            "name": "side",
+            "type": "enum:side"
+          },
+          {
+            "name": "granted",
+            "type": "boolean"
+          },
+          {
+            "name": "valid_for",
+            "type": "seconds"
+          },
+          {
+            "name": "note",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "event": "app_user_seen",
+        "level": "DEBUG",
+        "channel": "app.core",
+        "fields": [
+          {
+            "name": "email_hint",
+            "type": "text"
+          },
+          {
+            "name": "session_id",
+            "type": "id16"
+          },
+          {
+            "name": "count",
+            "type": "integer"
+          },
+          {
+            "name": "user_fp",
+            "type": "fingerprint"
+          }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "event": "app_started",
+      "fields": {},
+      "channel": "app.core",
+      "level": "INFO",
+      "message": "{\"event\":\"app_started\"}"
+    },
+    {
+      "event": "app_grant_changed",
+      "fields": {
+        "peer_device_id": "CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD",
+        "side": "left",
+        "granted": true,
+        "valid_for": 28800,
+        "note": "Tomášův \"počítač\" C:\\Users"
+      },
+      "channel": "app.access",
+      "level": "WARNING",
+      "message": "{\"event\":\"app_grant_changed\",\"peer_device_id\":\"CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD\",\"side\":\"left\",\"granted\":true,\"valid_for\":28800,\"note\":\"Tomášův \\\"počítač\\\" C:\\\\Users\"}"
+    },
+    {
+      "event": "app_grant_changed",
+      "fields": {
+        "peer_device_id": "",
+        "side": "right",
+        "granted": false,
+        "valid_for": 0,
+        "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "channel": "app.access",
+      "level": "WARNING",
+      "message": "{\"event\":\"app_grant_changed\",\"peer_device_id\":\"\",\"side\":\"right\",\"granted\":false,\"valid_for\":0,\"note\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+    },
+    {
+      "event": "app_user_seen",
+      "fields": {
+        "email_hint": "t***@firma.cz",
+        "session_id": "ABABABABABABABABABABABABABABABAB",
+        "count": 18446744073709551615,
+        "user_fp": "CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD"
+      },
+      "channel": "app.core",
+      "level": "DEBUG",
+      "message": "{\"event\":\"app_user_seen\",\"email_hint\":\"t***@firma.cz\",\"session_id\":\"ABABABABABABABABABABABABABABABAB\",\"count\":18446744073709551615,\"user_fp\":\"CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD\"}"
+    }
+  ],
+  "invalid_values": [
+    {
+      "description": "hodnota mimo vycet",
+      "event": "app_grant_changed",
+      "fields": {
+        "peer_device_id": "CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD",
+        "side": "middle",
+        "granted": true,
+        "valid_for": 1,
+        "note": ""
+      }
+    },
+    {
+      "description": "id spatne delky",
+      "event": "app_grant_changed",
+      "fields": {
+        "peer_device_id": "ABABABABABABABABABABABABABABABAB",
+        "side": "left",
+        "granted": true,
+        "valid_for": 1,
+        "note": ""
+      }
+    },
+    {
+      "description": "chybi pole jineho typu nez text",
+      "event": "app_user_seen",
+      "fields": {
+        "email_hint": "",
+        "session_id": "ABABABABABABABABABABABABABABABAB",
+        "user_fp": "CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD"
+      }
+    },
+    {
+      "description": "pole navic",
+      "event": "app_started",
+      "fields": {
+        "extra": 1
+      }
+    },
+    {
+      "description": "udalost mimo katalog",
+      "event": "app_unknown",
+      "fields": {}
+    }
+  ],
+  "invalid_catalogs": [
+    {
+      "description": "kanal protokolu",
+      "catalog": {
+        "events": [
+          {
+            "event": "a",
+            "level": "INFO",
+            "channel": "ap.secure",
+            "fields": []
+          }
+        ]
+      }
+    },
+    {
+      "description": "dve udalosti se stejnym jmenem",
+      "catalog": {
+        "events": [
+          {
+            "event": "a",
+            "level": "INFO",
+            "channel": "app.x",
+            "fields": []
+          },
+          {
+            "event": "a",
+            "level": "INFO",
+            "channel": "app.x",
+            "fields": []
+          }
+        ]
+      }
+    },
+    {
+      "description": "dve pole se stejnym jmenem",
+      "catalog": {
+        "events": [
+          {
+            "event": "a",
+            "level": "INFO",
+            "channel": "app.x",
+            "fields": [
+              {
+                "name": "n",
+                "type": "text"
+              },
+              {
+                "name": "n",
+                "type": "integer"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "pole se jmenem event",
+      "catalog": {
+        "events": [
+          {
+            "event": "a",
+            "level": "INFO",
+            "channel": "app.x",
+            "fields": [
+              {
+                "name": "event",
+                "type": "text"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "neznamy vycet",
+      "catalog": {
+        "events": [
+          {
+            "event": "a",
+            "level": "INFO",
+            "channel": "app.x",
+            "fields": [
+              {
+                "name": "s",
+                "type": "enum:none"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "prazdny vycet",
+      "catalog": {
+        "enums": {
+          "e": []
+        },
+        "events": [
+          {
+            "event": "a",
+            "level": "INFO",
+            "channel": "app.x",
+            "fields": [
+              {
+                "name": "s",
+                "type": "enum:e"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "neznamy typ",
+      "catalog": {
+        "events": [
+          {
+            "event": "a",
+            "level": "INFO",
+            "channel": "app.x",
+            "fields": [
+              {
+                "name": "s",
+                "type": "float"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "description": "neznama uroven",
+      "catalog": {
+        "events": [
+          {
+            "event": "a",
+            "level": "LOUD",
+            "channel": "app.x",
+            "fields": []
+          }
+        ]
+      }
+    },
+    {
+      "description": "prazdne jmeno udalosti",
+      "catalog": {
+        "events": [
+          {
+            "event": "",
+            "level": "INFO",
+            "channel": "app.x",
+            "fields": []
+          }
+        ]
+      }
+    }
+  ]
+}

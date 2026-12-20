@@ -1,10 +1,14 @@
 // @component crypto
-// @purpose   SHA-256, HMAC-SHA256 a HKDF-SHA256 nad PSA Crypto.
+// @purpose   SHA-256 (i po castech), HMAC-SHA1/256/512 a HKDF-SHA256 nad PSA Crypto.
 // @depends   -
 // @thread    any
 #include <ithaca/crypto/hash.h>
 
 #include "psa_support.h"
+
+#include <array>
+#include <new>
+#include <string>
 
 namespace ithaca::crypto {
 
@@ -40,6 +44,35 @@ Result<SecretBytes> deriveBytes(psa_algorithm_t algorithm, const ByteView* salt,
 }
 
 bool validHkdfLength(size_t length) noexcept { return length >= 1 && length <= kHkdfSha256MaxLength; }
+
+// HMAC nad zvolenym hashem PSA (doplnky hmacSha1 a hmacSha512; hmacSha256 ma vlastni kod beze zmeny).
+template <size_t DigestSize>
+Result<std::array<uint8_t, DigestSize>> hmacCompute(psa_algorithm_t hash_algorithm, ByteView key, ByteView data,
+                                                    const char* operation) {
+    detail::PsaSession session;
+    if (!session.ok()) return session.error();
+
+    // Prazdny klic = jeden nulovy bajt (PSA nulovou delku neprijme; HMAC klic doplni nulami).
+    static const uint8_t zero_key[1] = {0};
+    const ByteView effective_key = key.empty() ? ByteView(zero_key, 1) : key;
+
+    const psa_algorithm_t algorithm = PSA_ALG_HMAC(hash_algorithm);
+    detail::PsaKey handle;
+    psa_status_t status = detail::importKey(handle, PSA_KEY_TYPE_HMAC, 0, PSA_KEY_USAGE_SIGN_MESSAGE,
+                                            algorithm, effective_key);
+    if (status == PSA_ERROR_NOT_SUPPORTED) {
+        return makeError(ErrorCode::InvalidArgument, std::string(operation) + ": key is too long");
+    }
+    if (status != PSA_SUCCESS) return detail::psaError(status, operation);
+
+    std::array<uint8_t, DigestSize> digest{};
+    size_t length = 0;
+    status = psa_mac_compute(handle.id(), algorithm, detail::inputPointer(data), data.size(),
+                             digest.data(), digest.size(), &length);
+    if (status != PSA_SUCCESS) return detail::psaError(status, operation);
+    if (length != digest.size()) return detail::psaError(PSA_SUCCESS, operation);
+    return digest;
+}
 
 }  // namespace
 
@@ -103,6 +136,109 @@ Result<SecretBytes> hkdfSha256Expand(ByteView pseudorandom_key, ByteView info, s
     }
     return deriveBytes(PSA_ALG_HKDF_EXPAND(PSA_ALG_SHA_256), nullptr, pseudorandom_key, &info, length,
                        "hkdfSha256Expand");
+}
+
+Result<Sha1Digest> hmacSha1(ByteView key, ByteView data) {
+    return hmacCompute<kSha1Size>(PSA_ALG_SHA_1, key, data, "hmacSha1");
+}
+
+Result<Sha512Digest> hmacSha512(ByteView key, ByteView data) {
+    return hmacCompute<kSha512Size>(PSA_ALG_SHA_512, key, data, "hmacSha512");
+}
+
+// --- Sha256Stream ---------------------------------------------------------------------------------
+
+struct Sha256Stream::State {
+    psa_hash_operation_t operation = PSA_HASH_OPERATION_INIT;
+    bool                 started = false;    // psa_hash_setup probehl
+    bool                 finished = false;   // finish() uz byl zavolan
+
+    // Zrusi rozpracovanou operaci PSA (vynuluje jeji stav). Volat pod zamkem komponenty.
+    void abortLocked() noexcept {
+        if (started) psa_hash_abort(&operation);
+        operation = PSA_HASH_OPERATION_INIT;
+        started = false;
+    }
+};
+
+Sha256Stream::Sha256Stream() : state_(std::make_unique<State>()) {}
+
+Sha256Stream::~Sha256Stream() {
+    if (state_ && state_->started) {
+        detail::PsaSession session;
+        state_->abortLocked();
+    }
+}
+
+Sha256Stream::Sha256Stream(Sha256Stream&& other) noexcept : state_(std::move(other.state_)) {}
+
+Sha256Stream& Sha256Stream::operator=(Sha256Stream&& other) noexcept {
+    if (this != &other) {
+        if (state_ && state_->started) {
+            detail::PsaSession session;
+            state_->abortLocked();
+        }
+        state_ = std::move(other.state_);
+    }
+    return *this;
+}
+
+Status Sha256Stream::update(ByteView data) {
+    if (!state_ || state_->finished) {
+        return makeError(ErrorCode::InvalidArgument, "Sha256Stream: update after finish (call reset first)");
+    }
+    detail::PsaSession session;
+    if (!session.ok()) return session.error();
+    psa_status_t status = PSA_SUCCESS;
+    if (!state_->started) {
+        status = psa_hash_setup(&state_->operation, PSA_ALG_SHA_256);
+        if (status != PSA_SUCCESS) return detail::psaError(status, "Sha256Stream setup");
+        state_->started = true;
+    }
+    status = psa_hash_update(&state_->operation, detail::inputPointer(data), data.size());
+    if (status != PSA_SUCCESS) {
+        // Operace PSA je po chybe neplatna: proud se ukonci, aby nevznikl otisk jen casti dat.
+        state_->abortLocked();
+        state_->finished = true;
+        return detail::psaError(status, "Sha256Stream update");
+    }
+    return okStatus();
+}
+
+Result<Sha256Digest> Sha256Stream::finish() {
+    if (!state_ || state_->finished) {
+        return makeError(ErrorCode::InvalidArgument, "Sha256Stream: finish called twice (call reset first)");
+    }
+    detail::PsaSession session;
+    if (!session.ok()) return session.error();
+    state_->finished = true;
+    psa_status_t status = PSA_SUCCESS;
+    if (!state_->started) {
+        status = psa_hash_setup(&state_->operation, PSA_ALG_SHA_256);
+        if (status != PSA_SUCCESS) return detail::psaError(status, "Sha256Stream setup");
+        state_->started = true;
+    }
+    Sha256Digest digest{};
+    size_t length = 0;
+    status = psa_hash_finish(&state_->operation, digest.data(), digest.size(), &length);
+    state_->abortLocked();
+    if (status != PSA_SUCCESS) return detail::psaError(status, "Sha256Stream finish");
+    if (length != digest.size()) return detail::psaError(PSA_SUCCESS, "Sha256Stream finish");
+    return digest;
+}
+
+void Sha256Stream::reset() noexcept {
+    if (!state_) {
+        // Objekt, ze ktereho se presouvalo: novy stav (alokace mala; pri nedostatku pameti zustane
+        // objekt ukonceny a update/finish vrati InvalidArgument).
+        state_.reset(new (std::nothrow) State());
+        return;
+    }
+    if (state_->started) {
+        detail::PsaSession session;
+        state_->abortLocked();
+    }
+    state_->finished = false;
 }
 
 }  // namespace ithaca::crypto

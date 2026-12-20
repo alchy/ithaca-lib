@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator_gui3d["orchestrator/gui3d"]
-        n_orchestrator_static_hud3d_js["<b>hud3d.js</b>"]:::c79
+        n_orchestrator_static_hud3d_js["<b>hud3d.js</b>"]:::c80
     end
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -112,6 +112,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

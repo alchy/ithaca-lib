@@ -1,0 +1,101 @@
+{
+  "description": "Zapeceteni dat pro jedno zarizeni: verze 0x01, jednorazovy P-256 + dohodovy klic prijemce (ECDH), HKDF-SHA256 s info \"ap-seal/1\", AES-256-GCM s pridruzenymi daty volajiciho. ap-protocol.md, kap. 8.1. Rezie je vzdy 82 B.",
+  "fields": {
+    "overhead": "velikost(sealed) - velikost(plaintext)",
+    "recipient": "zarizeni prijemce (pevne klice ze seminek)",
+    "associated_data": "AAD: \"example-mailbox/1\" || device_id odesilatele (PC-pracovna)",
+    "ephemeral_private_scalar": "jednorazovy soukromy klic odesilatele (pevny jen ve vektoru)",
+    "info": "info pro HKDF: \"ap-seal/1\" || L(device_id prijemce) || L(E) || L(key_agreement_key)",
+    "key": "klic AES-256-GCM = HKDF-SHA256(sul prazdna, IKM = shared_secret, info, 32 B)",
+    "sealed": "0x01 || E (65 B) || sifrovy text || znacka (16 B); nonce 12 nul",
+    "negative": "zapeceteni, ktera se nesmi otevrit (recipient = jmeno zarizeni)"
+  },
+  "overhead": 82,
+  "recipient": {
+    "name": "MacBook",
+    "seed_signing_key": "device MacBook signing key",
+    "seed_key_agreement_key": "device MacBook key agreement key",
+    "signing_private_scalar": "bfa16f4141b5740d6428e1ee1fa6dea8ee7d587220a6ca2f3149826fa9a61b2e",
+    "key_agreement_private_scalar": "373e27bd61c2bdcbe61331d2d02d91ce6c1f2a73d18d7048d67e04bf03b9bbd9",
+    "signing_key": "0498e043d414eeb9ce6bc3c3b01d9a0e43120f904d1cea5003620e7b4d79781c92dd5a6b246dbe7b5a54887dec0972c065d97047cb0e8ccf2ce99af3edd30448cf",
+    "key_agreement_key": "04fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+    "device_id": "0c33ff65503060d5fae4da49754021d342e0799a911254a52dcda3b94aad528e"
+  },
+  "other_device": {
+    "name": "PC-pracovna",
+    "seed_signing_key": "device PC-pracovna signing key",
+    "seed_key_agreement_key": "device PC-pracovna key agreement key",
+    "signing_private_scalar": "5d42883be42957cfd480a49e09bbf67bd4df3ab313ad278978fa5bb6115d37c4",
+    "key_agreement_private_scalar": "155f3eaa75dc35958207fe9094b3359206d1b3e2db727586646fabb00eccef94",
+    "signing_key": "0413f1a4a1919cdd87e6e5200959ee61c083b526ced7be29378144d4a1b3a7e92a57344e6f2475a1e937c8688c4a6405bd83512cc4ef6a6bfd07fc610fcb14f4b2",
+    "key_agreement_key": "04e24b6d6244d5d5457d8621d2ac59088b2ec49e8bfd2203a8b4079a98a31aef528efc7dc60961c5c27983b8c6f895336466458234bb35a6770965f67e04b50560",
+    "device_id": "25be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f80"
+  },
+  "associated_data": "6578616d706c652d6d61696c626f782f3125be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f80",
+  "items": [
+    {
+      "plaintext": "",
+      "ephemeral_private_scalar": "591f9c1725fbc20b1410eb6767614d77e45843d3e83b11c48893aa9f5621dec0",
+      "shared_secret": "1b0b3a511732c7ca220ca9f381c0331a6dee1cb82d2d6f33a0bb17a65e94b6dd",
+      "info": "61702d7365616c2f3100200c33ff65503060d5fae4da49754021d342e0799a911254a52dcda3b94aad528e00410494dcccb54f84197f54b7286ba200a4b2571a3556c773ece7296638af630d47d640ff55d694e0dcec3b29f5f8e820fd3d6008186402301fd561534ffddc0a66ae004104fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+      "key": "21f1881b13e8a8c5866cc7cef62cc53852d6afd383d057a54c31a1d967299e3d",
+      "sealed": "010494dcccb54f84197f54b7286ba200a4b2571a3556c773ece7296638af630d47d640ff55d694e0dcec3b29f5f8e820fd3d6008186402301fd561534ffddc0a66ae651f4811df1b404c1627221253709b20",
+      "opens": true
+    },
+    {
+      "plaintext": "52",
+      "ephemeral_private_scalar": "5b47a4b1d51feb8450d507683927f881b98890d47c465241330af114c7eb5501",
+      "shared_secret": "fb3603c0c44ff74694a1e0a2919c132f537fe98d9bffc5710cdc699d1a390ec8",
+      "info": "61702d7365616c2f3100200c33ff65503060d5fae4da49754021d342e0799a911254a52dcda3b94aad528e004104003f2f87e696aa2154bb4fe64d00e7cac5aea350f7045121cac3f1e50b7281a5f30c4f3c6b69a7df1b9605324be3594043ec41e313e41bd55653189b5f0c4a77004104fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+      "key": "ec54cd9b8fe5232b961138978a67a39ac1af94996b2affee85b87d0ca035228a",
+      "sealed": "0104003f2f87e696aa2154bb4fe64d00e7cac5aea350f7045121cac3f1e50b7281a5f30c4f3c6b69a7df1b9605324be3594043ec41e313e41bd55653189b5f0c4a77af087ac73f5378f13c29ec8afd441cde23",
+      "opens": true
+    },
+    {
+      "plaintext": "526c448da18006c1c9143097b367f80a10dcabdcc2b1c2af1c1a69b63dc1fd06526c448da18006c1c9143097b367f80a10dcabdcc2b1c2af1c1a69b63dc1fd06526c448da18006c1c9143097b367f80a10dcabdcc2b1c2af1c1a69b63dc1fd06526c448d",
+      "ephemeral_private_scalar": "70c4d53a977ea24b418f8f13085e6774550f445a0f6a23d57420bb17e84be5b2",
+      "shared_secret": "bb05e2dca8edf48bacedfc4179a541686ded5e848603e21ebdfb708f3322aee8",
+      "info": "61702d7365616c2f3100200c33ff65503060d5fae4da49754021d342e0799a911254a52dcda3b94aad528e0041047332157bad9ec0f162fc4baed6179fed4bb0c76cf94b9e1452d273f8fd1da441e96cb9a3ee96c7fbb6dc74df0ff868e406b40192a3aaa1eb3e1e8acb491dcbbd004104fa50f9a62ffdee63fcf3d30ca7ad03a105f74e64cb84b422107267728bcdc139f8c18929b69cecbe585c88cb985ad355ba46c4392d58f91c15a80c9e99b0187f",
+      "key": "f15dacb96ab28b28c3f69a947f6003d008419749f080c0d0698ca56b256640c1",
+      "sealed": "01047332157bad9ec0f162fc4baed6179fed4bb0c76cf94b9e1452d273f8fd1da441e96cb9a3ee96c7fbb6dc74df0ff868e406b40192a3aaa1eb3e1e8acb491dcbbdd0fcd9a002ee5611a97d99cae266df187a6818388905100f82f95ee3b7b1a585f34b8064f29df3621f95bf3ec93d8978b83546e7d3ed0584cb09f9728808cc787530af8b26ef913a8a8665745d838f9d127f3f27a9a244d18c1ecc2addc04652bc8ccfd94f7bbe6d6b948b369c8e5f7ed9cb8fd4",
+      "opens": true
+    }
+  ],
+  "negative": [
+    {
+      "description": "zmeneny posledni bajt znacky",
+      "sealed": "01047332157bad9ec0f162fc4baed6179fed4bb0c76cf94b9e1452d273f8fd1da441e96cb9a3ee96c7fbb6dc74df0ff868e406b40192a3aaa1eb3e1e8acb491dcbbdd0fcd9a002ee5611a97d99cae266df187a6818388905100f82f95ee3b7b1a585f34b8064f29df3621f95bf3ec93d8978b83546e7d3ed0584cb09f9728808cc787530af8b26ef913a8a8665745d838f9d127f3f27a9a244d18c1ecc2addc04652bc8ccfd94f7bbe6d6b948b369c8e5f7ed9cb8fd5",
+      "associated_data": "6578616d706c652d6d61696c626f782f3125be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f80",
+      "recipient": "MacBook",
+      "opens": false
+    },
+    {
+      "description": "jina pridruzena data",
+      "sealed": "01047332157bad9ec0f162fc4baed6179fed4bb0c76cf94b9e1452d273f8fd1da441e96cb9a3ee96c7fbb6dc74df0ff868e406b40192a3aaa1eb3e1e8acb491dcbbdd0fcd9a002ee5611a97d99cae266df187a6818388905100f82f95ee3b7b1a585f34b8064f29df3621f95bf3ec93d8978b83546e7d3ed0584cb09f9728808cc787530af8b26ef913a8a8665745d838f9d127f3f27a9a244d18c1ecc2addc04652bc8ccfd94f7bbe6d6b948b369c8e5f7ed9cb8fd4",
+      "associated_data": "6578616d706c652d6d61696c626f782f3125be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f8078",
+      "recipient": "MacBook",
+      "opens": false
+    },
+    {
+      "description": "jiny prijemce (PC-pracovna)",
+      "sealed": "01047332157bad9ec0f162fc4baed6179fed4bb0c76cf94b9e1452d273f8fd1da441e96cb9a3ee96c7fbb6dc74df0ff868e406b40192a3aaa1eb3e1e8acb491dcbbdd0fcd9a002ee5611a97d99cae266df187a6818388905100f82f95ee3b7b1a585f34b8064f29df3621f95bf3ec93d8978b83546e7d3ed0584cb09f9728808cc787530af8b26ef913a8a8665745d838f9d127f3f27a9a244d18c1ecc2addc04652bc8ccfd94f7bbe6d6b948b369c8e5f7ed9cb8fd4",
+      "associated_data": "6578616d706c652d6d61696c626f782f3125be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f80",
+      "recipient": "PC-pracovna",
+      "opens": false
+    },
+    {
+      "description": "neznama verze",
+      "sealed": "02047332157bad9ec0f162fc4baed6179fed4bb0c76cf94b9e1452d273f8fd1da441e96cb9a3ee96c7fbb6dc74df0ff868e406b40192a3aaa1eb3e1e8acb491dcbbdd0fcd9a002ee5611a97d99cae266df187a6818388905100f82f95ee3b7b1a585f34b8064f29df3621f95bf3ec93d8978b83546e7d3ed0584cb09f9728808cc787530af8b26ef913a8a8665745d838f9d127f3f27a9a244d18c1ecc2addc04652bc8ccfd94f7bbe6d6b948b369c8e5f7ed9cb8fd4",
+      "associated_data": "6578616d706c652d6d61696c626f782f3125be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f80",
+      "recipient": "MacBook",
+      "opens": false
+    },
+    {
+      "description": "jednorazovy klic neni bod krivky",
+      "sealed": "010400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d0fcd9a002ee5611a97d99cae266df187a6818388905100f82f95ee3b7b1a585f34b8064f29df3621f95bf3ec93d8978b83546e7d3ed0584cb09f9728808cc787530af8b26ef913a8a8665745d838f9d127f3f27a9a244d18c1ecc2addc04652bc8ccfd94f7bbe6d6b948b369c8e5f7ed9cb8fd4",
+      "associated_data": "6578616d706c652d6d61696c626f782f3125be6af8ed0f04f9e0cad2ea66edc68d8ba0b1a5aa4c978e919c7b132fe71f80",
+      "recipient": "MacBook",
+      "opens": false
+    }
+  ]
+}

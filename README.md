@@ -22,8 +22,8 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 
 | Cíl CMake | Co dává | Stránka |
 |---|---|---|
-| `ithaca::core` | chyby jako hodnoty, verze, logger, nástroje (adresář konfigurace, zpráva o pádu, i18n) | [core](docs/api/core.md), [log](docs/api/log.md), [util](docs/api/util.md) |
-| `ithaca::io` | soubory za rozhraním `Vfs`, JSON, předvolby, obrázek v paměti | [io](docs/api/io.md) |
+| `ithaca::core` | chyby jako hodnoty (s volným upřesněním `subcode`), verze, logger, nástroje (adresář konfigurace, zpráva o pádu, i18n), kódování textu Base32 / Crockford / Base45; `core/c_buffer.h` pro vlastní C ABI | [core](docs/api/core.md), [log](docs/api/log.md), [util](docs/api/util.md) |
+| `ithaca::io` | soubory za rozhraním `Vfs`, JSON, předvolby, obrázek v paměti, soukromý soubor (zápis, fail-closed čtení, skartace) | [io](docs/api/io.md) |
 | `ithaca::artifact` | normalizovaný soubor mezi moduly (hlavička + přílohy, atomický zápis) | [artifact](docs/api/artifact.md) |
 | `ithaca::hooks`, `ithaca::view` | kontrakty mezi logikou a GUI; kreslení a ovládání bez ImGui | [hooks](docs/api/hooks.md), [view](docs/api/view.md) |
 | `ithaca::tasks`, `ithaca::process`, `ithaca::workflow` | úlohy na pozadí a služby, podprocesy, kroky workflow | [tasks](docs/api/tasks.md), [process](docs/api/process.md), [workflow](docs/api/workflow.md) |
@@ -31,18 +31,19 @@ Podrobná dokumentace je v [`docs/`](docs/README.md); tato stránka je jen úvod
 | `ithaca::render_api`, `ithaca::render`, `ithaca::gui` | renderer (OpenGL 3.3), okno, widgety nad ImGui a SDL3 | [render](docs/api/render.md), [gui](docs/api/gui.md) |
 | `ithaca::view3d_core`, `ithaca::view3d` | matematika 3D pohledu a viewport | [view3d](docs/api/view3d.md) |
 | `ithaca::testkit` | testy stránek bez okna, soubory v paměti, falešný renderer | [testkit](docs/api/testkit.md) |
-| `ithaca::crypto` | obálka nad mbedTLS (SHA-256, HKDF, AEAD, X25519, P-256), port identity zařízení `DeviceKeys`, klient TLS s ověřením certifikátu úložištěm systému | [crypto](docs/api/crypto.md) |
+| `ithaca::ap_testkit` | testy kódu nad relací ap: `sessionPair()` – dvě propojené relace v paměti (jen s ap) | [testkit](docs/api/testkit.md#relace-v-paměti-ap_testkit) |
+| `ithaca::crypto` | obálka nad mbedTLS (SHA-256 i po částech, HMAC-SHA1/256/512, HKDF, AEAD, X25519, P-256) a referenčním Argon2 (Argon2id, BLAKE2b), port identity zařízení `DeviceKeys`, klient TLS s ověřením certifikátu úložištěm systému | [crypto](docs/api/crypto.md) |
 | `ithaca::net` | sokety TCP (Winsock, BSD sokety): spojení podle jména, neblokující čtení a zápis, čekání s budíkem | [net](docs/api/net.md) |
 | `ithaca::ap_codec` | přísné deterministické CBOR, hex, UTF-8 | [ap_codec](docs/api/ap_codec.md) |
 | `ithaca::ap_events` | deterministický log protokolu ap (katalog událostí, kodér) | [ap_events](docs/api/ap_events.md) |
-| `ithaca::ap_secure` | bezpečný kanál ap bez I/O: Noise NK a NN, rámce, otisky, obalení tajemství | [ap_secure](docs/api/ap_secure.md) |
+| `ithaca::ap_secure` | bezpečný kanál ap bez I/O: Noise NK a NN, rámce, otisky, obalení tajemství, zapečetění pro zařízení (`sealToDevice`) | [ap_secure](docs/api/ap_secure.md) |
 | `ithaca::ap_identity` | seznam zařízení účtu bez I/O: formát, podpis, pravidla přijetí | [ap_identity](docs/api/ap_identity.md) |
 | `ithaca::ap_control` | řídicí spojení bez I/O: typované zprávy, automat zařízení `ControlClient`, automat relay `ControlServer` (příkazy a výsledky); relace mezi zařízeními nad datovou nohou `DeviceSession` | [ap_control](docs/api/ap_control.md) |
 | `ithaca::ap_transport` | transport k relay (L1): port `Link`, vlastní klient WebSocketu přes TLS, HTTP GET, vlákno spojení s opakováním pokusů | [ap_transport](docs/api/ap_transport.md) |
 | `ithaca::ap_connection` | spojení nad skutečnou sítí: `fetchCompat`, řídicí spojení `ControlConnection`, relace nad datovou nohou `SessionConnection` | [ap_connection](docs/api/ap_connection.md) |
 | `ithaca::ap_profile` | profil zařízení na disku: identita, nastavení, účet, připnutý klíč služby, zámek | [ap_profile](docs/api/ap_profile.md) |
-| `ithaca::ap_device` | **fasáda L6**: `Device` – zařízení s profilem, spojením a relacemi; registrace, přidání zařízení, seznam, odvolání; rozhraní pro klientské i serverové aplikace | [ap_device](docs/api/ap_device.md) |
-| `ithaca::ap_shared` | sdílená knihovna `ap` s plochým C API (`ap_c.h`); nad ní balíček Pythonu `ithaca.ap` | [ap_c](docs/api/ap_c.md), [ap_python](docs/api/ap_python.md) |
+| `ithaca::ap_device` | **fasáda L6**: `Device` – zařízení s profilem, spojením a relacemi; registrace, přidání zařízení, seznam, odvolání; rozhraní pro klientské i serverové aplikace; relace `Session` v samostatné hlavičce `session.h` s probuzením `wake()` | [ap_device](docs/api/ap_device.md) |
+| `ithaca::ap_shared` | sdílená knihovna `ap` s plochým C API (`ap_c.h`); nad ní balíček Pythonu `ithaca.ap` (včetně primitiv `ithaca.ap.primitives`) | [ap_c](docs/api/ap_c.md), [ap_python](docs/api/ap_python.md) |
 
 Poslední skupina (`crypto`, `net` a `ap_*`) je **protokol ap** – staví se jen s volbou
 `ITHACA_LIB_WITH_AP=ON`. Zadání protokolu je v [`docs/ap/design.md`](docs/ap/design.md),

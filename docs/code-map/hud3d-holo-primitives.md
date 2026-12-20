@@ -6,7 +6,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_hud3d_holo_primitives["hud3d/holo-primitives"]
-        n_orchestrator_static_hud3d_holo_primitives_js["<b>holo_primitives.js</b>"]:::c65
+        n_orchestrator_static_hud3d_holo_primitives_js["<b>holo_primitives.js</b>"]:::c66
     end
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -112,6 +112,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

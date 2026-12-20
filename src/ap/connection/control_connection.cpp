@@ -508,6 +508,32 @@ Status ControlConnection::rejectInvite(const control::InviteHandle& handle) {
 Status ControlConnection::queryInviteStatus(const control::InviteHandle& handle) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.queryInviteStatus(handle, now); });
 }
+
+// ---- Verze 2: parovani se zavazkem, push, offline schranka ------------------------------------------
+
+Status ControlConnection::claimDeviceAdd(const control::Id16& pairing_id) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.claimDeviceAdd(pairing_id, now); });
+}
+Status ControlConnection::verifyPairingQr(const control::Id16& pairing_id, std::string_view qr_text) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.verifyPairingQr(pairing_id, qr_text, now); });
+}
+Status ControlConnection::registerPush(control::PushPlatform platform, std::string_view token) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.registerPush(platform, token, now); });
+}
+Status ControlConnection::unregisterPush() {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.unregisterPush(now); });
+}
+Status ControlConnection::putMailbox(const control::DeviceId& target_device_id, control::ByteView box, uint32_t expires_in) {
+    return call([&](control::ControlClient& client, uint64_t now) {
+        return client.putMailbox(target_device_id, box, expires_in, now);
+    });
+}
+Status ControlConnection::fetchMailbox(uint32_t max_items) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.fetchMailbox(max_items, now); });
+}
+Status ControlConnection::ackMailbox(const std::vector<control::MailboxItemId>& item_ids) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.ackMailbox(item_ids, now); });
+}
 Status ControlConnection::removeContact(std::string_view peer_user_id) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.removeContact(peer_user_id, now); });
 }

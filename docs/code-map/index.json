@@ -122,6 +122,11 @@
       "file": "ap_secure-tests.md"
     },
     {
+      "name": "ap_testkit",
+      "title": "ap_testkit",
+      "file": "ap_testkit.md"
+    },
+    {
       "name": "ap_transport",
       "title": "ap_transport",
       "file": "ap_transport.md"

@@ -6,9 +6,9 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_events["ap_events"]
-        n_include_ithaca_ap_events_event_h["<b>event.h</b><br/>FieldInfo<br/>EventInfo<br/>eventInfo()<br/>findEvent()<br/>eventField()<br/>Field<br/>text()<br/>integer()<br/>… +7"]:::c13
+        n_include_ithaca_ap_events_event_h["<b>event.h</b><br/>FieldInfo<br/>EventInfo<br/>eventInfo()<br/>findEvent()<br/>eventField()<br/>Field<br/>text()<br/>integer()<br/>… +9"]:::c13
         n_include_ithaca_ap_events_event_id_h["<b>event_id.h</b><br/>EventId"]:::c13
-        n_src_ap_events_event_cpp["<b>event.cpp</b><br/>EnumRow<br/>FieldRow<br/>EventRow<br/>InfoTable<br/>InfoTable()<br/>eventRow()<br/>appendJsonText()<br/>fieldInfoOf()<br/>… +15"]:::c13
+        n_src_ap_events_event_cpp["<b>event.cpp</b><br/>EnumRow<br/>FieldRow<br/>EventRow<br/>InfoTable<br/>InfoTable()<br/>eventRow()<br/>appendJsonText()<br/>fieldInfoOf()<br/>… +17"]:::c13
     end
     subgraph n_sg_ap_c["ap_c"]
         n_src_ap_c_api_ap_c_cpp["ap_c.cpp"]:::c3
@@ -40,10 +40,10 @@ flowchart LR
         n_src_ap_secure_relay_channel_cpp["relay_channel.cpp"]:::c21
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c69
+        n_include_ithaca_log_log_h["log.h"]:::c70
     end
     n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_ap_events_event_h
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_ap_events_event_h
@@ -168,11 +168,12 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/ap/events/event.h` | Deterministicky log udalosti protokolu ap: katalog, koder zpravy {"event":...} a zapis do ithaca::log. | core, log | any | `FieldInfo`, `EventInfo`, `eventInfo()`, `findEvent()`, `eventField()`, `Field`, `text()`, `integer()`, `boolean()`, `bytes()`, `encodeEvent()`, `writeEvent()`, `EventSpec`, `emailHint()`, `relayLine()` |
+| `include/ithaca/ap/events/event.h` | Deterministicky log udalosti protokolu ap: katalog, koder zpravy {"event":...} a zapis do ithaca::log; tentyz koder pro katalog aplikace (EventCatalog). | core, log | any | `FieldInfo`, `EventInfo`, `eventInfo()`, `findEvent()`, `eventField()`, `Field`, `text()`, `integer()`, `boolean()`, `bytes()`, `encodeEvent()`, `writeEvent()`, `EventSpec`, `EventCatalog`, `validateCatalog()`, `emailHint()`, `relayLine()` |
 | `include/ithaca/ap/events/event_id.h` | Vycet udalosti logu ap (EventId) v poradi katalogu docs/protocols/ap-log-events.md. | – | any | `EventId` |
-| `src/ap/events/event.cpp` | Implementace koderu udalosti logu ap nad generovanou tabulkou katalogu. | ap_codec | any | `EnumRow`, `FieldRow`, `EventRow`, `InfoTable`, `InfoTable()`, `eventRow()`, `appendJsonText()`, `fieldInfoOf()`, `fieldError()`, `appendFieldValue()`, `eventInfo()`, `findEvent()`, `eventField()`, `Field::text()`, `Field::integer()`, `Field::boolean()`, `Field::bytes()`, `encodeWith()`, `encodeEvent()`, `writeEvent()`, `okStatus()`, `emailHint()`, `relayLine()` |
+| `src/ap/events/event.cpp` | Implementace koderu udalosti logu ap nad generovanou tabulkou katalogu a nad katalogem aplikace. | ap_codec | any | `EnumRow`, `FieldRow`, `EventRow`, `InfoTable`, `InfoTable()`, `eventRow()`, `appendJsonText()`, `fieldInfoOf()`, `fieldError()`, `appendFieldValue()`, `eventInfo()`, `findEvent()`, `eventField()`, `Field::text()`, `Field::integer()`, `Field::boolean()`, `Field::bytes()`, `encodeWith()`, `encodeEvent()`, `writeEvent()`, `okStatus()`, `knownFieldType()`, `validateCatalog()`, `emailHint()`, `relayLine()` |

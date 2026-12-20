@@ -70,6 +70,7 @@ a ne „hned po volání“; test, který čeká na stav, má čekat na událost
 
 ## `fetchCompat`
 
+<!-- doc-check: skip: výpis podpisu -->
 ```cpp
 Result<Compat> fetchCompat(const transport::RelayAddress& relay, std::string_view client_version,
                            const transport::TransportOptions& options = {},
@@ -86,6 +87,7 @@ z instalace; relay je nedůvěryhodný a důvěra stojí na identitách v L2, ne
 
 ## `ControlConnection`
 
+<!-- doc-check: skip: kostra s vynechanými hodnotami (...) -->
 ```cpp
 connection::ControlConnection::Config config;
 config.relay = transport::RelayAddress::parse("relay.example.org").value();
@@ -116,7 +118,10 @@ for (;;) {
 - **Operace** jsou stejné jako u `ControlClient`, jen bez času: `startRegistration`,
   `confirmRegistration`, `cancelRegistration`, `startDeviceAdd`, `confirmDeviceAdd`,
   `confirmPairingCode`, `discardDeviceAdd`, `approveDeviceAdd`, `rejectDeviceAdd`, `connect`,
-  `setContactPeers`, `sendHello`, `acceptPeerDeviceList`. Když linka právě není otevřená, selžou hned chybou `Io`
+  `setContactPeers`, `sendHello`, `acceptPeerDeviceList`; verze 2 (`client.protocol_versions = {1, 2}`):
+  `claimDeviceAdd`, `verifyPairingQr`, `registerPush`, `unregisterPush`, `putMailbox`, `fetchMailbox`,
+  `ackMailbox` ([`../ap/pairing.md`](../ap/pairing.md), [`../ap/mailbox.md`](../ap/mailbox.md);
+  v Pythonu `Connection.claim_device_add` … `mailbox_ack`). Když linka právě není otevřená, selžou hned chybou `Io`
   – **neukládají se do fronty na později** (uživatel by se dočkal akce, na kterou už zapomněl;
   výjimkou je `setContactPeers`, které uloží stav i pro další spojení).
 - **`state()`** – snímek: fáze linky (`Connecting`, `Open`, `Waiting`, `Stopped`), číslo pokusu,
@@ -142,6 +147,7 @@ nad tím – události nesou, co uložit.
 
 ## `SessionConnection`
 
+<!-- doc-check: skip: kostra s vynechaným kódem (...) -->
 ```cpp
 auto session = connection->openSession(accepted);       // nebo SessionConnection::open(config)
 for (;;) {
@@ -161,6 +167,23 @@ session.value()->close();
 - Kódy zavření od relay: `4001` (token odmítnut) a `4002` (druhá noha nepřišla) dojdou jako
   `LinkDisconnected.code` a jako `transport_reason` události `SessionFailed`.
 - `state()` nese stav relace, roli, `session_id`, uzel nohy, obě `device_id` a počty bajtů.
+- **Probuzení:** `wake()` (`noexcept`, libovolné vlákno) přeruší čekající `wait()` – vrátí se
+  s `Batch::woken = true` (a s daty, která už přišla). Když nikdo nečeká, probuzení se zapamatuje
+  pro příští `wait()` (i `wait(0)`); více volání = jedno probuzení. Kdo `wake()` nevolá, nic
+  nepozná. Na tom stojí [`device::Session::wake`](ap_device.md#probuzení-relace-wake); v C API
+  `ap_session_connection_wake` (událost `{"event":"woken"}`), v Pythonu
+  `ap.core.SessionConnection.wake()`.
+
+<!-- doc-check
+#include <ithaca/ap/connection/session_connection.h>
+ithaca::ap::connection::SessionConnection* session;
+void flushOutgoing(ithaca::ap::connection::SessionConnection& session);
+-->
+```cpp
+// vlakno relace                                   // jine vlakno
+auto batch = session->wait(-1);                    // queue.push(bytes); session->wake();
+if (batch.woken) flushOutgoing(*session);
+```
 
 ## Pin klíče relay z DNS TXT (`dns_pin.h`)
 
@@ -180,6 +203,7 @@ nebo `dns.google`); **DNSSEC** = podpisy záznamů DNS – pole `AD` odpovědi D
 ověřil; **NXDOMAIN** / **SERVFAIL** = odpověď „jméno neexistuje“ / „resolver selhal“; **testovací kořen
 TLS** = `TransportOptions::trust` nastavený na `TlsTrust::testRoot` (jen testy).
 
+<!-- doc-check: skip - vypis podpisu -->
 ```cpp
 namespace ithaca::ap::connection {
 struct DnsTxtPinRecord { crypto::X25519PublicKey service_key; std::optional<secure::Fingerprint> fingerprint; };
@@ -264,6 +288,10 @@ automaty. Token nohy ani klíče se nelogují.
 
 Celý průběh proti živému relay je ukázka `examples/ap-probe` (níže). Zkráceně:
 
+<!-- doc-check
+std::unique_ptr<ithaca::crypto::DeviceKeys> keys;
+ithaca::ap::control::DeviceInfo info;
+-->
 ```cpp
 #include <ithaca/ap/connection/compat.h>
 #include <ithaca/ap/connection/control_connection.h>

@@ -6,39 +6,39 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_crypto_platform["crypto_platform"]
-        n_include_ithaca_crypto_platform_device_keys_h["<b>platform_device_keys.h</b><br/>PlatformDeviceKeys<br/>Options<br/>open()<br/>profileIdFromDirectory()<br/>deleteKeys()<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>… +4"]:::c53
-        n_include_ithaca_crypto_platform_secret_store_h["<b>platform_secret_store.h</b><br/>PlatformSecretStore<br/>deleteSecret()<br/>backendName()"]:::c53
-        n_src_crypto_platform_device_keys_cpp["<b>device_keys.cpp</b><br/>kindId()<br/>Slot<br/>validate()<br/>okStatus()<br/>slotOf()<br/>scalarSlot()<br/>markerDigest()<br/>material()<br/>… +24"]:::c53
-        n_src_crypto_platform_os_store_h["<b>os_store.h</b><br/>slotHex()<br/>readPrivateSmallFile()<br/>SecretSlot<br/>secretBackendName()<br/>storeSecret()<br/>storeSecretIfAbsent()<br/>loadSecret()<br/>deleteSecret()<br/>… +11"]:::c53
-        n_src_crypto_platform_os_store_macos_cpp["<b>os_store_macos.cpp</b><br/>CfOwned<br/>reset()<br/>out()<br/>keychainMutex()<br/>newDictionary()<br/>cfString()<br/>cfData()<br/>passwordQuery()<br/>… +29"]:::c53
-        n_src_crypto_platform_os_store_none_cpp["<b>os_store_none.cpp</b><br/>unsupported()<br/>makeError()"]:::c53
-        n_src_crypto_platform_os_store_windows_cpp["<b>os_store_windows.cpp</b><br/>ncryptStatus()<br/>envelopePath()<br/>util::u8str()<br/>entropyOf()<br/>entropy()<br/>sealEnvelope()<br/>envelope()<br/>storeSecret()<br/>… +24"]:::c53
-        n_src_crypto_platform_secret_store_cpp["<b>secret_store.cpp</b><br/>slotHex()<br/>readPrivateSmallFile()<br/>in()<br/>slotOf()<br/>checkSize()<br/>okStatus()<br/>makeError()<br/>platform::storeSecret()<br/>… +3"]:::c53
+        n_include_ithaca_crypto_platform_device_keys_h["<b>platform_device_keys.h</b><br/>PlatformDeviceKeys<br/>Options<br/>open()<br/>profileIdFromDirectory()<br/>deleteKeys()<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>… +4"]:::c54
+        n_include_ithaca_crypto_platform_secret_store_h["<b>platform_secret_store.h</b><br/>PlatformSecretStore<br/>deleteSecret()<br/>backendName()"]:::c54
+        n_src_crypto_platform_device_keys_cpp["<b>device_keys.cpp</b><br/>kindId()<br/>Slot<br/>validate()<br/>okStatus()<br/>slotOf()<br/>scalarSlot()<br/>markerDigest()<br/>material()<br/>… +24"]:::c54
+        n_src_crypto_platform_os_store_h["<b>os_store.h</b><br/>slotHex()<br/>readPrivateSmallFile()<br/>SecretSlot<br/>secretBackendName()<br/>storeSecret()<br/>storeSecretIfAbsent()<br/>loadSecret()<br/>deleteSecret()<br/>… +11"]:::c54
+        n_src_crypto_platform_os_store_macos_cpp["<b>os_store_macos.cpp</b><br/>CfOwned<br/>reset()<br/>out()<br/>keychainMutex()<br/>newDictionary()<br/>cfString()<br/>cfData()<br/>passwordQuery()<br/>… +29"]:::c54
+        n_src_crypto_platform_os_store_none_cpp["<b>os_store_none.cpp</b><br/>unsupported()<br/>makeError()"]:::c54
+        n_src_crypto_platform_os_store_windows_cpp["<b>os_store_windows.cpp</b><br/>ncryptStatus()<br/>envelopePath()<br/>util::u8str()<br/>entropyOf()<br/>entropy()<br/>sealEnvelope()<br/>envelope()<br/>storeSecret()<br/>… +24"]:::c54
+        n_src_crypto_platform_secret_store_cpp["<b>secret_store.cpp</b><br/>slotHex()<br/>readPrivateSmallFile()<br/>io::readPrivateFile()<br/>slotOf()<br/>checkSize()<br/>okStatus()<br/>makeError()<br/>platform::storeSecret()<br/>… +3"]:::c54
     end
     subgraph n_sg_ap_c["ap_c"]
         n_src_ap_c_api_ap_c_cpp["ap_c.cpp"]:::c3
         n_src_ap_c_api_ap_c_platform_cpp["ap_c_platform.cpp"]:::c3
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c51
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c51
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c51
-        n_include_ithaca_crypto_random_h["random.h"]:::c51
-        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c51
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c52
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c52
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c52
+        n_include_ithaca_crypto_random_h["random.h"]:::c52
+        n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c52
     end
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
-        n_tests_crypto_platform_example_crypto_platform_cpp["example_crypto_platform.cpp"]:::c54
-        n_tests_crypto_platform_test_device_keys_cpp["test_device_keys.cpp"]:::c54
-        n_tests_crypto_platform_test_secret_store_cpp["test_secret_store.cpp"]:::c54
+        n_tests_crypto_platform_example_crypto_platform_cpp["example_crypto_platform.cpp"]:::c55
+        n_tests_crypto_platform_test_device_keys_cpp["test_device_keys.cpp"]:::c55
+        n_tests_crypto_platform_test_secret_store_cpp["test_secret_store.cpp"]:::c55
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c67
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c68
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c93
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c94
     end
     n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_device_keys_h
@@ -180,6 +180,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -192,4 +193,4 @@ flowchart LR
 | `src/crypto/platform/os_store_macos.cpp` | Adapter uloziste OS pro macOS: tajemstvi v Keychain (generic password) a par klicu P-256 v Secure Enclave. | – | any | `CfOwned`, `reset()`, `out()`, `keychainMutex()`, `newDictionary()`, `cfString()`, `cfData()`, `passwordQuery()`, `addPassword()`, `secureEnclaveUnavailable()`, `cfErrorText()`, `enclaveKeyQuery()`, `loadEnclaveKey()`, `owned()`, `deleteEnclaveKey()`, `makeError()`, `createEnclaveKey()`, `bits_number()`, `key()`, `publicKeyOf()`, `public_key()`, `data()`, `p256ParsePublicKey()`, `EnclaveKeyPair`, `sign()`, `agree()`, `pairOf()`, `storeSecret()`, `lock()`, `okStatus()`, `storeSecretIfAbsent()`, `loadSecret()`, `SecretBytes()`, `deleteSecret()`, `openNative()`, `createNative()`, `deleteNative()` |
 | `src/crypto/platform/os_store_none.cpp` | Adapter uloziste OS pro systemy bez podpory (Linux a dalsi): kazda operace vraci Unsupported. | – | any | `unsupported()`, `makeError()` |
 | `src/crypto/platform/os_store_windows.cpp` | Adapter uloziste OS pro Windows: tajemstvi v obalce DPAPI (soubor jen pro uzivatele) a par klicu P-256 v NCrypt (TPM 2.0, jinak softwarovy KSP). | util, io, crypto | any | `ncryptStatus()`, `envelopePath()`, `util::u8str()`, `entropyOf()`, `entropy()`, `sealEnvelope()`, `envelope()`, `storeSecret()`, `io::writePrivateFile()`, `storeSecretIfAbsent()`, `makeError()`, `loadSecret()`, `secret()`, `deleteSecret()`, `okStatus()`, `NcryptOwned`, `reset()`, `out()`, `keyName()`, `providerUnavailable()`, `openProvider()`, `exportPublic()`, `p256ParsePublicKey()`, `NcryptKeyPair`, `sign()`, `agree()`, `deleteKeyIfPresent()`, `createKey()`, `pairOf()`, `openNative()`, `createNative()`, `deleteNative()` |
-| `src/crypto/platform/secret_store.cpp` | PlatformSecretStore: kontrola vstupu, jmeno slotu a pravidlo "nove tajemstvi jen kdyz zadne neni" nad adapterem uloziste OS. | util, io, crypto | any | `slotHex()`, `readPrivateSmallFile()`, `in()`, `slotOf()`, `checkSize()`, `okStatus()`, `makeError()`, `platform::storeSecret()`, `platform::loadSecret()`, `PlatformSecretStore::deleteSecret()`, `platform::deleteSecret()` |
+| `src/crypto/platform/secret_store.cpp` | PlatformSecretStore: kontrola vstupu, jmeno slotu a pravidlo "nove tajemstvi jen kdyz zadne neni" nad adapterem uloziste OS. | util, io, crypto | any | `slotHex()`, `readPrivateSmallFile()`, `io::readPrivateFile()`, `slotOf()`, `checkSize()`, `okStatus()`, `makeError()`, `platform::storeSecret()`, `platform::loadSecret()`, `PlatformSecretStore::deleteSecret()`, `platform::deleteSecret()` |

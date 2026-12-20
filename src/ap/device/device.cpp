@@ -12,6 +12,8 @@
 #include <ithaca/ap/connection/compat.h>
 #include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/seal.h>
+#include <ithaca/ap/secure/signatures.h>
 #include <ithaca/ap/transport/link_runner.h>
 #include <ithaca/log/app_log.h>
 
@@ -150,8 +152,33 @@ const char* eventName(const Event& event) noexcept {
                           [](const InviteCancelledReceived&) { return "invite_cancelled_received"; },
                           [](const ContactRemoved&) { return "contact_removed"; },
                           [](const GroupEdgesSynced&) { return "group_edges_synced"; },
+                          [](const PairingSasReady&) { return "pairing_sas_ready"; },
+                          [](const PairingCommitMismatch&) { return "pairing_commit_mismatch"; },
+                          [](const DeviceAddClaimedElsewhere&) { return "device_add_claimed_elsewhere"; },
+                          [](const PushRegistered&) { return "push_registered"; },
+                          [](const PushUnregistered&) { return "push_unregistered"; },
+                          [](const MailboxStored&) { return "mailbox_stored"; },
+                          [](const MailboxFetched&) { return "mailbox_fetched"; },
+                          [](const MailboxAcked&) { return "mailbox_acked"; },
+                          [](const MailboxAvailable&) { return "mailbox_available"; },
                       },
                       event);
+}
+
+const char* connectFailureName(ConnectFailure failure) noexcept {
+    switch (failure) {
+        case ConnectFailure::None:         return "none";
+        case ConnectFailure::NotConnected: return "not_connected";
+        case ConnectFailure::Invalid:      return "invalid";
+        case ConnectFailure::InProgress:   return "in_progress";
+        case ConnectFailure::PeerOffline:  return "peer_offline";
+        case ConnectFailure::NotAllowed:   return "not_allowed";
+        case ConnectFailure::Throttled:    return "throttled";
+        case ConnectFailure::Unavailable:  return "unavailable";
+        case ConnectFailure::Timeout:      return "timeout";
+        case ConnectFailure::Other:        return "other";
+    }
+    return "other";
 }
 
 const char* gatewayStateName(GatewayState state) noexcept {
@@ -186,6 +213,7 @@ struct ConnectWaiter {
     bool                                   done = false;
     std::optional<control::ConnectAccepted> accepted;
     Error                                  error;
+    ConnectFailure                         failure = ConnectFailure::None;   // typovany duvod odmitnuti relay
 };
 
 struct IncomingEntry {
@@ -227,6 +255,9 @@ public:
     std::string          stop_detail;
     PendingOperation     pending = PendingOperation::None;
     std::optional<secure::Fingerprint> pairing_code;
+    std::string          pairing_qr;         // verze 2 (nove zarizeni)
+    std::string          pairing_sas;        // verze 2 (nove zarizeni), az po PairingSasReady
+    uint16_t             protocol_version = 0;
     std::map<control::DeviceId, control::DeviceStatus> statuses;
     std::map<control::Id16, PendingRequest>            requests;
     std::map<control::Id16, IncomingEntry>             incoming;
@@ -514,9 +545,12 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
         Overloaded{
             [&](const control::HelloCompleted& hello) {
                 connected = true;
+                protocol_version = hello.protocol_version;
                 const bool registered = hello.device_state == control::DeviceState::Registered;
                 pending = PendingOperation::None;
                 pairing_code.reset();
+                pairing_qr.clear();
+                pairing_sas.clear();
                 if (!registered && hello.pending.has_value()) {
                     const control::Pending& held = *hello.pending;
                     if (held.kind == control::PendingKind::Registration) {
@@ -571,6 +605,11 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                                                            ? ErrorCode::Busy
                                                            : ErrorCode::InvalidArgument;
                             waiter->second.done = true;
+                            waiter->second.failure = code == control::ProtocolError::PeerOffline   ? ConnectFailure::PeerOffline
+                                                     : code == control::ProtocolError::Throttled   ? ConnectFailure::Throttled
+                                                     : code == control::ProtocolError::Unavailable ? ConnectFailure::Unavailable
+                                                     : code == control::ProtocolError::NotAllowed  ? ConnectFailure::NotAllowed
+                                                                                                   : ConnectFailure::Other;
                             waiter->second.error =
                                 makeError(mapped, std::string("relay refused the connection: ") + control::protocolErrorName(code));
                             changed.notify_all();
@@ -618,11 +657,15 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::DeviceAddCodeReady& ready) {
                 pending = PendingOperation::DeviceAddWaitingPairing;
                 pairing_code = ready.pairing_code;
-                push(PairingCodeReady{ready.pairing_code});
+                pairing_qr = ready.pairing_qr;
+                pairing_sas.clear();
+                push(PairingCodeReady{ready.pairing_code, ready.pairing_qr, {}});
             },
             [&](const control::DeviceAddCompleted& completed) {
                 pending = PendingOperation::None;
                 pairing_code.reset();
+                pairing_qr.clear();
+                pairing_sas.clear();
                 bool stored = false;
                 storeAccount(completed.user_id, completed.user_public_key, completed.signed_device_list, completed.wrapped_user_key,
                              stored);
@@ -636,8 +679,12 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::DeviceAddEnded& ended) {
                 pending = PendingOperation::None;
                 pairing_code.reset();
+                pairing_qr.clear();
+                pairing_sas.clear();
+                // Verze 2: zadost se zavazkem po vypadku spojeni (nonce_b je jen v pameti) = "commitment_lost".
                 push(DeviceAddEnded{ended.end == control::DeviceAddEnd::Rejected  ? "rejected"
                                     : ended.end == control::DeviceAddEnd::Expired ? "expired"
+                                    : ended.discard_reason == "commitment_lost"   ? "commitment_lost"
                                                                                   : "discarded"});
             },
             [&](const control::DeviceAddRequested& requested) {
@@ -650,6 +697,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 request.expires_at = requested.expires_at;
                 request.pairing_code = requested.pairing_code;
                 request.replaces_device_id = requested.replaces_device_id;
+                request.commitment = requested.commitment;
                 requests[request.pairing_id] = request;
                 push(std::move(request));
             },
@@ -718,6 +766,23 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             [&](const control::InviteCancelledReceived& ev) { push(ev); },
             [&](const control::ContactRemoved& ev) { push(ev); },
             [&](const control::GroupEdgesSynced& ev) { push(ev); },
+            [&](const control::PairingSasReady& ev) {
+                if (ev.approver) {
+                    const auto found = requests.find(ev.pairing_id);
+                    if (found != requests.end()) found->second.pairing_sas = ev.pairing_sas;
+                } else {
+                    pairing_sas = ev.pairing_sas;
+                }
+                push(ev);
+            },
+            [&](const control::PairingCommitMismatch& ev) { push(ev); },
+            [&](const control::DeviceAddClaimedElsewhere& ev) { push(ev); },
+            [&](const control::PushRegistered& ev) { push(ev); },
+            [&](const control::PushUnregistered& ev) { push(ev); },
+            [&](const control::MailboxStored& ev) { push(ev); },
+            [&](const control::MailboxFetched& ev) { push(ev); },
+            [&](const control::MailboxAcked& ev) { push(ev); },
+            [&](const control::MailboxAvailableReceived& ev) { push(ev); },
         },
         event);
     lock.unlock();
@@ -746,12 +811,22 @@ void DeviceCore::peerDeviceList(const std::vector<uint8_t>& signed_device_list) 
 Session::Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
                  std::shared_ptr<SessionPath> path)
     : core_(std::move(core)), connection_(std::move(connection)), info_(std::move(info)), path_(std::move(path)) {
+    if (core_ == nullptr) return;   // adopt(): relace bez Device
     const std::lock_guard<std::mutex> lock(core_->mutex);
     core_->sessions.push_back(this);
 }
 
+Result<std::unique_ptr<Session>> Session::adopt(std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
+                                                std::shared_ptr<const void> keep_alive) {
+    if (connection == nullptr) return makeError(ErrorCode::InvalidArgument, "session connection is null");
+    std::unique_ptr<Session> session(new Session(nullptr, std::move(connection), std::move(info), nullptr));
+    session->keep_alive_ = std::move(keep_alive);
+    return session;
+}
+
 Session::~Session() {
     connection_->close();
+    if (core_ == nullptr) return;
     const std::lock_guard<std::mutex> lock(core_->mutex);
     const connection::SessionConnection::State state = connection_->state();
     auto& finished = core_->finished_traffic[info_.peer_device_id];
@@ -782,7 +857,9 @@ void Session::absorb(connection::SessionConnection::Batch& batch) {
                            reason_ = closed.reason;
                            clean_ = closed.clean;
                        },
-                       [&](const control::SessionDeviceListChanged& list) { core_->peerDeviceList(list.signed_device_list); },
+                       [&](const control::SessionDeviceListChanged& list) {
+                           if (core_ != nullptr) core_->peerDeviceList(list.signed_device_list);
+                       },
                    },
                    *session);
     }
@@ -795,6 +872,7 @@ Status Session::waitOpen(int timeout_ms) {
         const int left = remainingMs(deadline);
         connection::SessionConnection::Batch batch = connection_->wait(left);
         absorb(batch);
+        if (batch.woken) wake_pending_ = true;   // waitOpen se wake() neprerusuje; dostane ho pristi receive()
         if (left == 0) break;
     }
     if (opened_) return okStatus();
@@ -807,13 +885,17 @@ Status Session::send(control::ByteView data) { return connection_->send(data); }
 
 Session::Received Session::receive(int timeout_ms) {
     const Clock::time_point deadline = deadlineAfter(timeout_ms);
-    while (buffered_.empty() && !ended_) {
+    bool woken = wake_pending_;
+    wake_pending_ = false;
+    while (buffered_.empty() && !ended_ && !woken) {
         const int left = remainingMs(deadline);
         connection::SessionConnection::Batch batch = connection_->wait(left);
         absorb(batch);
+        woken = batch.woken;
         if (left == 0) break;
     }
     Received out;
+    out.woken = woken;
     out.data = std::move(buffered_);
     buffered_.clear();
     out.closed = ended_;
@@ -836,6 +918,8 @@ std::string Session::pathReason() const { return path_ ? path_->reason() : std::
 std::string Session::pathDetail() const { return path_ ? path_->detail() : std::string(); }
 
 void Session::close() { connection_->close(); }
+
+void Session::wake() noexcept { connection_->wake(); }
 
 // ---- Device ------------------------------------------------------------------------------------------
 
@@ -938,6 +1022,9 @@ DeviceStatus Device::status() const {
     out.primary_pin_mismatch =
         core.primary_pin_mismatch || (conn_state.pin_mismatch && conn_state.active_relay == transport::RelayRole::Primary);
     out.dns_pin_status = core.dns_pin_status;
+    out.pairing_qr = core.pairing_qr;
+    out.pairing_sas = core.pairing_sas;
+    out.protocol_version = core.connected ? core.protocol_version : 0;
     return out;
 }
 
@@ -1286,6 +1373,7 @@ Status Device::connect() {
     if (!config.client.client_role_applications.empty()) config.client.client_role_applications.emplace_back(kDirectApplication);
     config.client.contact_applications = core.options.contact_applications;
     config.client.allow_phone_user_key = core.options.allow_phone_user_key;
+    config.client.protocol_versions = core.options.protocol_versions;
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
         config.client.contact_peers = core.contact_peers;
@@ -1364,6 +1452,9 @@ void Device::disconnectInternal(bool clear_pin_mismatch) {
     core.link = LinkPhase::Stopped;
     core.pending = PendingOperation::None;
     core.pairing_code.reset();
+    core.pairing_qr.clear();
+    core.pairing_sas.clear();
+    core.protocol_version = 0;
     core.requests.clear();
     core.incoming.clear();
     core.service_done = true;
@@ -1449,8 +1540,68 @@ std::vector<PendingRequest> Device::pendingRequests() const {
 Status Device::approveDeviceAdd(const control::Id16& pairing_id) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.approveDeviceAdd(pairing_id); });
 }
+Status Device::claimDeviceAdd(const control::Id16& pairing_id) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.claimDeviceAdd(pairing_id); });
+}
+Status Device::verifyPairingQr(const control::Id16& pairing_id, std::string_view qr_text) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.verifyPairingQr(pairing_id, qr_text); });
+}
+Status Device::registerPush(control::PushPlatform platform, std::string_view token) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.registerPush(platform, token); });
+}
+Status Device::unregisterPush() {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.unregisterPush(); });
+}
+Status Device::putMailbox(const control::DeviceId& target_device_id, control::ByteView box, uint32_t expires_in) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.putMailbox(target_device_id, box, expires_in); });
+}
+Status Device::fetchMailbox(uint32_t max_items) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.fetchMailbox(max_items); });
+}
+Status Device::ackMailbox(const std::vector<control::MailboxItemId>& item_ids) {
+    return operate(*core_, [&](connection::ControlConnection& link) { return link.ackMailbox(item_ids); });
+}
 Status Device::rejectDeviceAdd(const control::Id16& pairing_id) {
     return operate(*core_, [&](connection::ControlConnection& link) { return link.rejectDeviceAdd(pairing_id); });
+}
+
+Result<std::vector<uint8_t>> Device::sealToDevice(const control::DeviceId& target_device_id, control::ByteView plaintext,
+                                                  control::ByteView associated_data) const {
+    crypto::P256PublicKey key_agreement_key{};
+    bool found = false;
+    {
+        DeviceCore& core = *core_;
+        const std::lock_guard<std::mutex> lock(core.mutex);
+        if (const std::optional<identity::DeviceList> list = listOf(core.profile->account()); list.has_value()) {
+            for (const identity::DeviceEntry& entry : list->devices) {
+                if (entry.device_id != target_device_id) continue;
+                const Result<secure::DeviceId> id = secure::deviceIdOf(entry.signing_key);
+                if (!id.ok() || id.value() != entry.device_id)
+                    return makeError(ErrorCode::VerificationFailed, "device_id does not match signing_key");
+                const Status signature = secure::verifyKeyAgreementSignature(entry.signing_key, entry.key_agreement_key,
+                                                                             entry.key_agreement_signature);
+                if (!signature.ok()) return signature;
+                key_agreement_key = entry.key_agreement_key;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            for (const ContactPeer& peer : core.contact_peers) {
+                if (peer.device_id != target_device_id || !peer.key_agreement_public_key.has_value()) continue;
+                key_agreement_key = *peer.key_agreement_public_key;
+                found = true;
+                break;
+            }
+        }
+    }
+    if (!found) return makeError(ErrorCode::NotFound, "target device has no known key agreement key");
+    return secure::sealToDevice(plaintext, associated_data, target_device_id, key_agreement_key);
+}
+
+Result<crypto::SecretBytes> Device::openFromDevice(control::ByteView sealed, control::ByteView associated_data) const {
+    // Klice profilu jsou vlaknove bezpecne (profile.h); zamek jadra se pri ECDH v cipu nedrzi.
+    return secure::openFromDevice(sealed, associated_data, core_->profile->deviceKeys());
 }
 
 std::vector<DeviceRecord> Device::devices() const {
@@ -1564,14 +1715,20 @@ Status Device::forgetServiceKey() {
 }
 
 Result<control::ConnectAccepted> Device::requestConnect(const control::DeviceId& device_id, std::string_view application,
-                                                   int timeout_ms) {
+                                                   int timeout_ms, ConnectFailure* failure) {
     DeviceCore& core = *core_;
+    ConnectFailure ignored = ConnectFailure::None;
+    ConnectFailure& why = failure != nullptr ? *failure : ignored;
     std::shared_ptr<connection::ControlConnection> link;
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
         link = core.connection;
-        if (link == nullptr || !core.connected) return makeError(ErrorCode::Io, "the device is not connected");
+        if (link == nullptr || !core.connected) {
+            why = ConnectFailure::NotConnected;
+            return makeError(ErrorCode::Io, "the device is not connected");
+        }
         if (core.connects.count(device_id) != 0) {
+            why = ConnectFailure::InProgress;
             return makeError(ErrorCode::Busy, "another connection attempt to this device is in progress");
         }
         core.connects[device_id] = ConnectWaiter{};
@@ -1584,6 +1741,7 @@ Result<control::ConnectAccepted> Device::requestConnect(const control::DeviceId&
     const Status sent = link->connect(device_id, application);
     if (!sent.ok()) {
         forget();
+        why = sent.code == ErrorCode::InvalidArgument ? ConnectFailure::Invalid : ConnectFailure::NotConnected;
         return sent;
     }
     ConnectWaiter result;
@@ -1598,8 +1756,14 @@ Result<control::ConnectAccepted> Device::requestConnect(const control::DeviceId&
         result = std::move(core.connects[device_id]);
         core.connects.erase(device_id);
     }
-    if (!result.done) return makeError(ErrorCode::Timeout, "the relay did not answer the connection request in time");
-    if (!result.accepted.has_value()) return result.error;
+    if (!result.done) {
+        why = ConnectFailure::Timeout;
+        return makeError(ErrorCode::Timeout, "the relay did not answer the connection request in time");
+    }
+    if (!result.accepted.has_value()) {
+        why = result.failure != ConnectFailure::None ? result.failure : ConnectFailure::Other;
+        return result.error;
+    }
 
     return *result.accepted;
 }
@@ -1652,22 +1816,35 @@ static void decideWithoutDirect(SessionPath& path, std::string_view application)
 
 Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& device_id, std::string_view application,
                                                    int timeout_ms) {
-    if (application == kDirectApplication) return makeError(ErrorCode::InvalidArgument, "the application name `direct` is reserved");
+    ConnectFailure ignored = ConnectFailure::None;
+    return connectTo(device_id, application, timeout_ms, ignored);
+}
+
+Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& device_id, std::string_view application,
+                                                   int timeout_ms, ConnectFailure& failure) {
+    failure = ConnectFailure::Other;
+    if (application == kDirectApplication) {
+        failure = ConnectFailure::Invalid;
+        return makeError(ErrorCode::InvalidArgument, "the application name `direct` is reserved");
+    }
     DeviceCore& core = *core_;
     {
         const std::lock_guard<std::mutex> lock(core.mutex);
         if (core.connection == nullptr || !core.connected) {
+            failure = ConnectFailure::NotConnected;
             return makeError(ErrorCode::Io, "the device is not connected");
         }
         if (!core.isOwnDevice(device_id)) {
             const std::optional<ContactPeer> contact = core.findContactPeer(device_id);
             if (!contact.has_value() || !core.isContactApplication(application)) {
+                failure = ConnectFailure::Invalid;
                 return makeError(ErrorCode::InvalidArgument, "target is not in the device list or allowed contacts");
             }
         }
     }
-    const Result<control::ConnectAccepted> accepted = requestConnect(device_id, application, timeout_ms);
+    const Result<control::ConnectAccepted> accepted = requestConnect(device_id, application, timeout_ms, &failure);
     if (!accepted.ok()) return accepted.error();
+    failure = ConnectFailure::Other;   // dalsi chyby: otevreni relace
     std::shared_ptr<connection::ControlConnection> link;
     std::string                                    relay;
     bool                                           direct_enabled = false;
@@ -1724,6 +1901,7 @@ Result<std::unique_ptr<Session>> Device::connectTo(const control::DeviceId& devi
         const std::lock_guard<std::mutex> lock(core.mutex);
         info.peer_name = core.nameOf(device_id);
     }
+    failure = ConnectFailure::None;
     return std::unique_ptr<Session>(new Session(core_, session.take(), std::move(info), std::move(path)));
 }
 

@@ -6,30 +6,30 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_cb11_c["cb11_c"]
-        n_include_ithaca_cb11_cb11_c_h["<b>cb11_c.h</b><br/>cb11_abi_version()<br/>cb11_last_error()<br/>cb11_blas_name()<br/>cb11_exec_create()<br/>cb11_exec_destroy()<br/>cb11_kg2net_open()<br/>cb11_kg2net_destroy()<br/>cb11_svnet_open()<br/>… +12"]:::c36
-        n_src_cb11_c_api_cb11_c_cpp["<b>cb11_c.cpp</b><br/>cb11_exec<br/>cb11_kg2net<br/>cb11_svnet<br/>mapLogLevel()<br/>sanitizeLogLine()<br/>out()<br/>setLastError()<br/>mapError()<br/>… +26"]:::c36
+        n_include_ithaca_cb11_cb11_c_h["<b>cb11_c.h</b><br/>cb11_abi_version()<br/>cb11_last_error()<br/>cb11_blas_name()<br/>cb11_exec_create()<br/>cb11_exec_destroy()<br/>cb11_kg2net_open()<br/>cb11_kg2net_destroy()<br/>cb11_svnet_open()<br/>… +12"]:::c37
+        n_src_cb11_c_api_cb11_c_cpp["<b>cb11_c.cpp</b><br/>cb11_exec<br/>cb11_kg2net<br/>cb11_svnet<br/>mapLogLevel()<br/>sanitizeLogLine()<br/>out()<br/>setLastError()<br/>mapError()<br/>… +26"]:::c37
     end
     subgraph n_sg_cb11_blas["cb11_blas"]
-        n_include_ithaca_cb11_blas_h["blas.h"]:::c34
+        n_include_ithaca_cb11_blas_h["blas.h"]:::c35
     end
     subgraph n_sg_cb11_c_tests["cb11_c-tests"]
-        n_tests_cb11_c_api_header_check_c["header_check.c"]:::c37
-        n_tests_cb11_c_api_test_cb11_c_cpp["test_cb11_c.cpp"]:::c37
+        n_tests_cb11_c_api_header_check_c["header_check.c"]:::c38
+        n_tests_cb11_c_api_test_cb11_c_cpp["test_cb11_c.cpp"]:::c38
     end
     subgraph n_sg_cb11_graph["cb11_graph"]
-        n_include_ithaca_cb11_graph_h["graph.h"]:::c40
+        n_include_ithaca_cb11_graph_h["graph.h"]:::c41
     end
     subgraph n_sg_cb11_net_kg2["cb11_net_kg2"]
-        n_include_ithaca_cb11_net_kg2_h["net_kg2.h"]:::c42
+        n_include_ithaca_cb11_net_kg2_h["net_kg2.h"]:::c43
     end
     subgraph n_sg_cb11_net_sv["cb11_net_sv"]
-        n_include_ithaca_cb11_net_sv_h["net_sv.h"]:::c43
+        n_include_ithaca_cb11_net_sv_h["net_sv.h"]:::c44
     end
     subgraph n_sg_cb11_runtime["cb11_runtime"]
-        n_include_ithaca_cb11_runtime_h["runtime.h"]:::c45
+        n_include_ithaca_cb11_runtime_h["runtime.h"]:::c46
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c69
+        n_include_ithaca_log_log_h["log.h"]:::c70
     end
     n_src_cb11_c_api_cb11_c_cpp --> n_include_ithaca_cb11_blas_h
     n_src_cb11_c_api_cb11_c_cpp --> n_include_ithaca_cb11_cb11_c_h
@@ -144,6 +144,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

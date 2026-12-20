@@ -65,6 +65,7 @@ v OS chybí, **nikdy nezaloží novou identitu potichu**.
 
 ## Signatury
 
+<!-- doc-check: skip - vypis podpisu -->
 ```cpp
 namespace ithaca::crypto {
 inline constexpr size_t kDefaultPlatformSecretSize = 32;

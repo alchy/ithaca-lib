@@ -262,6 +262,46 @@ Json pendingJson(const Pending& pending) {
     return value;
 }
 
+Json mailboxItemJson(const MailboxItem& item) {
+    return {{"item_id", hexOf(item.item_id)},
+            {"from_device_id", hexOf(item.from_device_id)},
+            {"box", hexOf(item.box)},
+            {"stored_at", item.stored_at},
+            {"expires_at", item.expires_at}};
+}
+
+// Udalosti verze 2 (parovani se zavazkem, push, offline schranka).
+void version2EventJson(const ClientEvent& event, Json& value) {
+    if (const auto* sas = std::get_if<PairingSasReady>(&event)) {
+        value["pairing_id"] = hexOf(sas->pairing_id);
+        value["pairing_sas"] = sas->pairing_sas;
+        value["approver"] = sas->approver;
+    } else if (const auto* mismatch = std::get_if<PairingCommitMismatch>(&event)) {
+        value["pairing_id"] = hexOf(mismatch->pairing_id);
+        value["new_device_id"] = hexOf(mismatch->new_device_id);
+    } else if (const auto* claimed = std::get_if<DeviceAddClaimedElsewhere>(&event)) {
+        value["pairing_id"] = hexOf(claimed->pairing_id);
+        value["claimed_by_device_id"] = hexOf(claimed->claimed_by_device_id);
+    } else if (const auto* push = std::get_if<PushRegistered>(&event)) {
+        value["platform"] = pushPlatformName(push->platform);
+    } else if (const auto* stored = std::get_if<MailboxStored>(&event)) {
+        value["item_id"] = hexOf(stored->item_id);
+        value["target_device_id"] = hexOf(stored->target_device_id);
+        value["expires_at"] = stored->expires_at;
+    } else if (const auto* fetched = std::get_if<MailboxFetched>(&event)) {
+        Json items = Json::array();
+        for (const MailboxItem& item : fetched->items) items.push_back(mailboxItemJson(item));
+        value["items"] = std::move(items);
+        value["more"] = fetched->more;
+    } else if (const auto* acked = std::get_if<MailboxAcked>(&event)) {
+        Json ids = Json::array();
+        for (const MailboxItemId& id : acked->item_ids) ids.push_back(hexOf(id));
+        value["item_ids"] = std::move(ids);
+    } else if (const auto* available = std::get_if<MailboxAvailableReceived>(&event)) {
+        value["pending_items"] = available->pending_items;
+    }
+}
+
 Json clientEventJson(const ClientEvent& event) {
     Json value = Json::object();
     value["event"] = clientEventName(event);
@@ -303,6 +343,7 @@ Json clientEventJson(const ClientEvent& event) {
         value["pairing_id"] = hexOf(ready->pairing_id);
         value["user_public_key"] = hexOf(ready->user_public_key);
         value["pairing_code"] = hexOf(ready->pairing_code);
+        value["pairing_qr"] = ready->pairing_qr;
     } else if (const auto* added = std::get_if<DeviceAddCompleted>(&event)) {
         value["pairing_id"] = hexOf(added->pairing_id);
         value["user_id"] = added->user_id;
@@ -323,6 +364,8 @@ Json clientEventJson(const ClientEvent& event) {
         value["expires_at"] = requested->expires_at;
         value["pairing_code"] = hexOf(requested->pairing_code);
         value["replaces_device_id"] = optionalId(requested->replaces_device_id);
+        value["commitment"] = requested->commitment;
+        value["pairing_sas"] = requested->pairing_sas;
     } else if (const auto* decided = std::get_if<DeviceAddDecided>(&event)) {
         value["pairing_id"] = hexOf(decided->pairing_id);
         value["approved"] = decided->approved;
@@ -385,6 +428,8 @@ Json clientEventJson(const ClientEvent& event) {
     } else if (const auto* group_sync = std::get_if<GroupEdgesSynced>(&event)) {
         value["group_id"] = group_sync->group_id;
         value["remove"] = group_sync->remove;
+    } else {
+        version2EventJson(event, value);
     }
     return value;
 }
@@ -454,6 +499,7 @@ Json commandJson(const ServerCommand& command) {
         value["signing_key"] = hexOf(add->signing_key);
         value["key_agreement_key"] = hexOf(add->key_agreement_key);
         value["key_agreement_signature"] = hexOf(add->key_agreement_signature);
+        if (add->commit.has_value()) value["commit"] = hexOf(*add->commit);
     } else if (const auto* verify = std::get_if<VerifyDeviceAddCode>(&command.body)) {
         value["pairing_id"] = hexOf(verify->pairing_id);
         value["totp_code"] = verify->totp_code;
@@ -520,6 +566,45 @@ Json commandJson(const ServerCommand& command) {
         value["group_id"] = group_sync->group_id;
         value["member_user_ids"] = group_sync->member_user_ids;
         value["remove"] = group_sync->remove;
+    } else if (const auto* challenge = std::get_if<DeviceAddChallengeCmd>(&command.body)) {
+        value["realm"] = challenge->realm;
+        value["user_id"] = challenge->user_id;
+        value["pairing_id"] = hexOf(challenge->pairing_id);
+        value["nonce_a"] = hexOf(challenge->nonce_a);
+    } else if (const auto* reveal = std::get_if<DeviceAddRevealCmd>(&command.body)) {
+        value["realm"] = reveal->realm;
+        value["pairing_id"] = hexOf(reveal->pairing_id);
+        value["nonce_b"] = hexOf(reveal->nonce_b);
+    } else if (const auto* push = std::get_if<PushRegisterCmd>(&command.body)) {
+        value["realm"] = push->realm;
+        value["user_id"] = push->user_id;
+        value["device_id"] = hexOf(push->device_id);
+        value["platform"] = pushPlatformName(push->platform);
+        value["token"] = push->token;   // tajemstvi: relay ho ulozi, nikam neloguje
+    } else if (const auto* unpush = std::get_if<PushUnregisterCmd>(&command.body)) {
+        value["realm"] = unpush->realm;
+        value["user_id"] = unpush->user_id;
+        value["device_id"] = hexOf(unpush->device_id);
+    } else if (const auto* put = std::get_if<MailboxPutCmd>(&command.body)) {
+        value["realm"] = put->realm;
+        value["user_id"] = put->user_id;
+        value["from_device_id"] = hexOf(put->from_device_id);
+        value["target_device_id"] = hexOf(put->target_device_id);
+        value["own_device"] = put->own_device;
+        value["box"] = hexOf(put->box);
+        value["expires_in"] = put->expires_in;
+    } else if (const auto* fetch = std::get_if<MailboxFetchCmd>(&command.body)) {
+        value["realm"] = fetch->realm;
+        value["user_id"] = fetch->user_id;
+        value["device_id"] = hexOf(fetch->device_id);
+        value["max_items"] = fetch->max_items;
+    } else if (const auto* ack = std::get_if<MailboxAckCmd>(&command.body)) {
+        value["realm"] = ack->realm;
+        value["user_id"] = ack->user_id;
+        value["device_id"] = hexOf(ack->device_id);
+        Json ids = Json::array();
+        for (const MailboxItemId& id : ack->item_ids) ids.push_back(hexOf(id));
+        value["item_ids"] = std::move(ids);
     }
     return value;
 }
@@ -624,6 +709,23 @@ Result<CommandResult> commandResultFromJson(const Json& value) {
         if (!parsed_outcome.has_value()) reader.fail("unknown invite outcome");
         else result.invite_outcome = *parsed_outcome;
     }
+    // Verze 2: vysledky mailbox_put / mailbox_fetch.
+    (void)reader.optionalFixed("item_id", result.mailbox_item_id);
+    result.mailbox_more = reader.booleanOr("more", false);
+    if (const Json* items = reader.array("items")) {
+        for (const Json& item : *items) {
+            ObjectReader fields(item, "items item");
+            MailboxItem parsed;
+            parsed.item_id = fields.fixed<16>("item_id");
+            parsed.from_device_id = fields.fixed<32>("from_device_id");
+            parsed.box = fields.bytes("box");
+            parsed.stored_at = fields.number("stored_at");
+            parsed.expires_at = fields.number("expires_at");
+            const Status item_status = fields.finish();
+            if (!item_status.ok()) return item_status;
+            result.mailbox_items.push_back(std::move(parsed));
+        }
+    }
     const Status finished = reader.finish();
     if (!finished.ok()) return finished;
     return result;
@@ -653,6 +755,8 @@ Result<Notification> notificationFromJson(const Json& value) {
         message.client_address = reader.text("client_address");
         DeviceId replaces{};
         if (reader.optionalFixed("replaces_device_id", replaces)) message.replaces_device_id = replaces;
+        secure::PairingCommit commit{};
+        if (reader.optionalFixed("commit", commit)) message.commit = commit;
         notification = std::move(message);
     } else if (type == "device_add_result") {
         DeviceAddResult message;
@@ -729,12 +833,35 @@ Result<Notification> notificationFromJson(const Json& value) {
         notification = message;
     } else if (type == "invite_cancelled") {
         notification = InviteCancelled{reader.fixed<8>("handle")};
+    } else if (type == "device_add_challenged") {
+        notification = DeviceAddChallenged{reader.fixed<16>("pairing_id"), reader.fixed<32>("nonce_a")};
+    } else if (type == "device_add_revealed") {
+        notification = DeviceAddRevealed{reader.fixed<16>("pairing_id"), reader.fixed<32>("nonce_b")};
+    } else if (type == "device_add_claimed") {
+        notification = DeviceAddClaimed{reader.fixed<16>("pairing_id"), reader.fixed<32>("claimed_by_device_id")};
+    } else if (type == "mailbox_available") {
+        notification = MailboxAvailable{static_cast<uint32_t>(std::min<uint64_t>(reader.number("pending_items"), UINT32_MAX))};
     } else if (!reader.failed()) {
         reader.fail("unknown type (bye is sent by close)");
     }
     const Status status = reader.finish();
     if (!status.ok()) return status;
     return notification;
+}
+
+// Zretezena 16B id polozek schranky -> vektor.
+Result<std::vector<control::MailboxItemId>> mailboxItemIds(const uint8_t* data, size_t size) {
+    if (data == nullptr || size == 0 || size % 16 != 0) return invalid("item_ids must be a non-empty multiple of 16 bytes");
+    std::vector<control::MailboxItemId> ids(size / 16);
+    for (size_t index = 0; index < ids.size(); ++index) std::copy(data + index * 16, data + index * 16 + 16, ids[index].begin());
+    return ids;
+}
+
+Result<control::PushPlatform> pushPlatformArg(const char* platform) {
+    if (platform == nullptr) return invalid("platform is NULL");
+    const std::optional<control::PushPlatform> parsed = control::pushPlatformFromName(platform);
+    if (!parsed.has_value()) return invalid("platform must be fcm or apns");
+    return *parsed;
 }
 
 Status timingFromJson(const Json& value, ControlTiming& timing) {

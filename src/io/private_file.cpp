@@ -1,11 +1,12 @@
 // @component io
-// @purpose   Soubor a slozka jen pro uzivatele procesu (POSIX 0600/0700, Windows chraneny ACL): atomicky zapis, kontrola prav, soukroma slozka a vyhradni zamek souborem.
-// @depends   util
+// @purpose   Soubor a slozka jen pro uzivatele procesu (POSIX 0600/0700, Windows chraneny ACL): soukroma slozka, atomicky zapis, fail-closed cteni, prepsani se smazanim, kontrola prav a vyhradni zamek souborem.
+// @depends   util, log
 // @thread    worker
 #include <algorithm>
 #include <ithaca/io/private_file.h>
 
 #include <ithaca/io/file_handle.h>
+#include <ithaca/log/log.h>
 #include <ithaca/util/utf8_path.h>
 
 #include <filesystem>
@@ -161,6 +162,328 @@ Result<bool> isPrivateFile(const std::string& path) {
     if (::stat(path.c_str(), &info) != 0) return ioError("cannot read the mode of " + path + ": " + std::strerror(errno));
     return (info.st_mode & 077) == 0 && info.st_uid == ::geteuid();
 #endif
+}
+
+// --- Cteni soukromeho souboru a prepsani se smazanim (doplnky) ------------------------------------
+
+namespace {
+
+constexpr size_t kShredChunkSize = 64 * 1024;
+
+#if defined(_WIN32)
+
+// Otevreny soubor pro cteni nebo prepis; zavre se s objektem.
+struct WindowsFile {
+    HANDLE handle = INVALID_HANDLE_VALUE;
+    ~WindowsFile() {
+        if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+    }
+};
+
+// Je ACL otevreneho souboru chraneny a povoluje pristup jen uzivateli procesu? (stejna pravidla
+// jako isPrivateFile, ale nad handle - bez zameny souboru mezi kontrolou a ctenim)
+Result<bool> handleIsPrivate(HANDLE file, const std::string& path) {
+    std::vector<uint8_t> sid_storage;
+    const PSID user = currentUserSid(sid_storage);
+    if (user == nullptr) return ioError("cannot read the user of the process: " + systemError(GetLastError()));
+    PACL                 acl = nullptr;
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    const DWORD status = GetSecurityInfo(file, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &acl, nullptr,
+                                         &descriptor);
+    if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
+    SECURITY_DESCRIPTOR_CONTROL control = 0;
+    DWORD                       revision = 0;
+    bool is_private = acl != nullptr && GetSecurityDescriptorControl(descriptor, &control, &revision) &&
+                      (control & SE_DACL_PROTECTED) != 0;
+    for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
+        void* ace = nullptr;
+        if (!GetAce(acl, index, &ace)) {
+            is_private = false;
+            break;
+        }
+        const ACE_HEADER* header = static_cast<const ACE_HEADER*>(ace);
+        if (header->AceType == ACCESS_DENIED_ACE_TYPE) continue;
+        if (header->AceType != ACCESS_ALLOWED_ACE_TYPE) {
+            is_private = false;
+            break;
+        }
+        const ACCESS_ALLOWED_ACE* allowed = static_cast<const ACCESS_ALLOWED_ACE*>(ace);
+        is_private = EqualSid(const_cast<PSID>(static_cast<const void*>(&allowed->SidStart)), user) != 0;
+    }
+    LocalFree(descriptor);
+    return is_private;
+}
+
+// Bezny soubor na disku, ne odkaz (reparse point) ani slozka.
+Status checkRegularHandle(HANDLE file, const std::string& path) {
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(file, &info)) {
+        return ioError("cannot read the attributes of " + path + ": " + systemError(GetLastError()));
+    }
+    if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+        return ioError("refusing a symbolic link or reparse point: " + path);
+    }
+    if ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 || GetFileType(file) != FILE_TYPE_DISK) {
+        return ioError("not a regular file: " + path);
+    }
+    return okStatus();
+}
+
+Error openError(DWORD code, const std::string& path) {
+    if (code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND) return makeError(ErrorCode::NotFound, "no such file: " + path);
+    return ioError("cannot open " + path + ": " + systemError(code));
+}
+
+#else
+
+// Otevreny popisovac; zavre se s objektem.
+struct FileDescriptor {
+    int fd = -1;
+    ~FileDescriptor() {
+        if (fd >= 0) ::close(fd);
+    }
+};
+
+Error openError(int code, const std::string& path) {
+    if (code == ENOENT) return makeError(ErrorCode::NotFound, "no such file: " + path);
+    // ELOOP (Linux, macOS) a EMLINK (FreeBSD) = posledni clanek cesty je symbolicky odkaz.
+    if (code == ELOOP || code == EMLINK) return ioError("refusing a symbolic link: " + path);
+    return ioError("cannot open " + path + ": " + std::strerror(code));
+}
+
+#endif
+
+// Otevre soukromy soubor ke cteni a vrati jeho velikost; vse ostatni je chyba (fail-closed).
+#if defined(_WIN32)
+Result<uint64_t> openPrivateForRead(const std::string& path, WindowsFile& file) {
+    file.handle = CreateFileW(util::u8path(path).wstring().c_str(), GENERIC_READ | READ_CONTROL, FILE_SHARE_READ, nullptr,
+                              OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file.handle == INVALID_HANDLE_VALUE) return openError(GetLastError(), path);
+    const Status regular = checkRegularHandle(file.handle, path);
+    if (!regular.ok()) return regular;
+    const Result<bool> is_private = handleIsPrivate(file.handle, path);
+    if (!is_private.ok()) return is_private.error();
+    if (!is_private.value()) return ioError("file is accessible to other users: " + path);
+    LARGE_INTEGER size{};
+    if (!GetFileSizeEx(file.handle, &size)) return ioError("cannot read the size of " + path + ": " + systemError(GetLastError()));
+    return static_cast<uint64_t>(size.QuadPart);
+}
+
+// Precte az buffer.size() bajtu; vraci pocet. Chyba: Io.
+Result<size_t> readUpTo(WindowsFile& file, std::span<uint8_t> buffer, const std::string& path) {
+    size_t total = 0;
+    while (total < buffer.size()) {
+        const DWORD part = static_cast<DWORD>(std::min<size_t>(buffer.size() - total, 1u << 20));
+        DWORD       read = 0;
+        if (!ReadFile(file.handle, buffer.data() + total, part, &read, nullptr)) {
+            return ioError("cannot read " + path + ": " + systemError(GetLastError()));
+        }
+        if (read == 0) break;
+        total += read;
+    }
+    return total;
+}
+#else
+Result<uint64_t> openPrivateForRead(const std::string& path, FileDescriptor& file) {
+    file.fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (file.fd < 0) return openError(errno, path);
+    struct stat info {};
+    if (::fstat(file.fd, &info) != 0) return ioError("cannot read the mode of " + path + ": " + std::strerror(errno));
+    if (!S_ISREG(info.st_mode)) return ioError("not a regular file: " + path);
+    if (info.st_uid != ::geteuid()) return ioError("file is owned by another user: " + path);
+    if ((info.st_mode & 077) != 0) return ioError("file is accessible to other users: " + path);
+    return static_cast<uint64_t>(info.st_size);
+}
+
+Result<size_t> readUpTo(FileDescriptor& file, std::span<uint8_t> buffer, const std::string& path) {
+    size_t total = 0;
+    while (total < buffer.size()) {
+        const ssize_t read = ::read(file.fd, buffer.data() + total, buffer.size() - total);
+        if (read < 0 && errno == EINTR) continue;
+        if (read < 0) return ioError("cannot read " + path + ": " + std::strerror(errno));
+        if (read == 0) break;
+        total += static_cast<size_t>(read);
+    }
+    return total;
+}
+#endif
+
+// Po precteni `limit` bajtu: je v souboru jeste neco? (soubor narostl behem cteni)
+template <typename File>
+Result<bool> hasMoreData(File& file, const std::string& path) {
+    uint8_t probe[1] = {0};
+    const Result<size_t> extra = readUpTo(file, probe, path);
+    probe[0] = 0;
+    if (!extra.ok()) return extra.error();
+    return extra.value() != 0;
+}
+
+Error tooLarge(const std::string& path, size_t limit) {
+    return makeError(ErrorCode::Format, "file is larger than " + std::to_string(limit) + " bytes: " + path);
+}
+
+Result<size_t> readIntoUnlogged(const std::string& path, std::span<uint8_t> buffer) {
+#if defined(_WIN32)
+    WindowsFile file;
+#else
+    FileDescriptor file;
+#endif
+    const Result<uint64_t> size = openPrivateForRead(path, file);
+    if (!size.ok()) return size.error();
+    if (size.value() > buffer.size()) return tooLarge(path, buffer.size());
+    const Result<size_t> read = readUpTo(file, buffer, path);
+    if (!read.ok()) return read.error();
+    if (read.value() == buffer.size()) {
+        const Result<bool> more = hasMoreData(file, path);
+        if (!more.ok()) return more.error();
+        if (more.value()) return tooLarge(path, buffer.size());
+    }
+    return read.value();
+}
+
+Result<std::vector<uint8_t>> readUnlogged(const std::string& path, size_t max_size) {
+#if defined(_WIN32)
+    WindowsFile file;
+#else
+    FileDescriptor file;
+#endif
+    const Result<uint64_t> size = openPrivateForRead(path, file);
+    if (!size.ok()) return size.error();
+    if (size.value() > max_size) return tooLarge(path, max_size);
+    std::vector<uint8_t> data(static_cast<size_t>(size.value()));
+    const Result<size_t> read = readUpTo(file, data, path);
+    if (!read.ok()) return read.error();
+    data.resize(read.value());
+    // Soubor, ktery behem cteni narostl, se odmitne (velikost se cetla pred ctenim).
+    const Result<bool> more = hasMoreData(file, path);
+    if (!more.ok()) return more.error();
+    if (more.value()) return ioError("file changed while reading: " + path);
+    return data;
+}
+
+Status shredUnlogged(const std::string& path) {
+    const std::vector<uint8_t> zeros(kShredChunkSize, 0);
+    std::string overwrite_error;
+#if defined(_WIN32)
+    const std::wstring wide = util::u8path(path).wstring();
+    {
+        WindowsFile file;
+        file.handle = CreateFileW(wide.c_str(), GENERIC_WRITE | FILE_READ_ATTRIBUTES, 0, nullptr, OPEN_EXISTING,
+                                  FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_WRITE_THROUGH, nullptr);
+        if (file.handle == INVALID_HANDLE_VALUE) {
+            const DWORD code = GetLastError();
+            const Error error = openError(code, path);
+            if (error.code == ErrorCode::NotFound) return error;
+            // Soubor existuje, ale nejde otevrit k zapisu: smaze se jen bezny soubor, odkaz ne.
+            const DWORD attributes = GetFileAttributesW(wide.c_str());
+            if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ||
+                (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+                return error;
+            }
+            overwrite_error = error.message;
+        } else {
+            const Status regular = checkRegularHandle(file.handle, path);
+            if (!regular.ok()) return regular;   // odkaz ani slozka se nemazou
+            LARGE_INTEGER size{};
+            bool          ok = GetFileSizeEx(file.handle, &size) != 0;
+            uint64_t      remaining = ok ? static_cast<uint64_t>(size.QuadPart) : 0;
+            while (ok && remaining > 0) {
+                const DWORD part = static_cast<DWORD>(std::min<uint64_t>(remaining, zeros.size()));
+                DWORD       written = 0;
+                ok = WriteFile(file.handle, zeros.data(), part, &written, nullptr) && written == part;
+                remaining -= part;
+            }
+            ok = ok && FlushFileBuffers(file.handle);
+            if (!ok) overwrite_error = "cannot overwrite " + path + ": " + systemError(GetLastError());
+        }
+    }
+    if (!DeleteFileW(wide.c_str())) {
+        const std::string delete_error = "cannot delete " + path + ": " + systemError(GetLastError());
+        return ioError(overwrite_error.empty() ? delete_error : overwrite_error + "; " + delete_error);
+    }
+#else
+    struct stat opened {};
+    bool        have_identity = false;
+    {
+        FileDescriptor file;
+        file.fd = ::open(path.c_str(), O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        if (file.fd < 0) {
+            const int   code = errno;
+            const Error error = openError(code, path);
+            if (error.code == ErrorCode::NotFound || code == ELOOP || code == EMLINK) return error;
+            // Soubor existuje, ale nejde otevrit k zapisu: smaze se jen bezny soubor, odkaz ne.
+            struct stat link_info {};
+            if (::lstat(path.c_str(), &link_info) != 0 || !S_ISREG(link_info.st_mode)) return error;
+            overwrite_error = error.message;
+        } else {
+            if (::fstat(file.fd, &opened) != 0) return ioError("cannot read the mode of " + path + ": " + std::strerror(errno));
+            if (!S_ISREG(opened.st_mode)) return ioError("not a regular file: " + path);
+            have_identity = true;
+            bool  ok = true;
+            off_t remaining = opened.st_size;
+            while (ok && remaining > 0) {
+                const size_t  part = static_cast<size_t>(std::min<off_t>(remaining, static_cast<off_t>(zeros.size())));
+                const ssize_t written = ::write(file.fd, zeros.data(), part);
+                if (written < 0 && errno == EINTR) continue;
+                ok = written > 0;
+                if (ok) remaining -= written;
+            }
+            ok = ok && ::fsync(file.fd) == 0;
+            if (!ok) overwrite_error = "cannot overwrite " + path + ": " + std::strerror(errno);
+        }
+    }
+    // Maze se jen tentyz soubor, ktery byl prepsan (cestu mezitim nikdo nezamenil).
+    if (have_identity) {
+        struct stat current {};
+        if (::lstat(path.c_str(), &current) != 0 || current.st_dev != opened.st_dev || current.st_ino != opened.st_ino) {
+            const std::string changed = "file was replaced before delete, not deleted: " + path;
+            return ioError(overwrite_error.empty() ? changed : overwrite_error + "; " + changed);
+        }
+    }
+    if (::unlink(path.c_str()) != 0) {
+        const std::string delete_error = "cannot delete " + path + ": " + std::strerror(errno);
+        return ioError(overwrite_error.empty() ? delete_error : overwrite_error + "; " + delete_error);
+    }
+#endif
+    if (!overwrite_error.empty()) return ioError(overwrite_error + " (file deleted without overwrite)");
+    return okStatus();
+}
+
+// Odmitnuty soubor (prava, odkaz, velikost) je nestandardni stav: zapise se do logu jako
+// varovani, chybejici soubor jen jako ladici zprava (bezny pripad "klic jeste neni"). Log nese
+// cestu a duvod, nikdy obsah souboru.
+void logReadFailure(const Error& error) {
+    if (error.code == ErrorCode::NotFound) {
+        LOG_DEBUG("io.private_file", "private file not found: %s", error.message.c_str());
+    } else {
+        LOG_WARN("io.private_file", "private file rejected: %s", errorText(error).c_str());
+    }
+}
+
+}  // namespace
+
+Result<size_t> readPrivateFileInto(const std::string& path, std::span<uint8_t> buffer) {
+    Result<size_t> read = readIntoUnlogged(path, buffer);
+    if (!read.ok()) logReadFailure(read.error());
+    return read;
+}
+
+Result<std::vector<uint8_t>> readPrivateFile(const std::string& path, size_t max_size) {
+    Result<std::vector<uint8_t>> read = readUnlogged(path, max_size);
+    if (!read.ok()) logReadFailure(read.error());
+    return read;
+}
+
+Status shredFile(const std::string& path) {
+    const Status status = shredUnlogged(path);
+    if (status.ok()) {
+        LOG_DEBUG("io.private_file", "file shredded: %s", path.c_str());
+    } else if (status.code == ErrorCode::NotFound) {
+        LOG_DEBUG("io.private_file", "file to shred not found: %s", path.c_str());
+    } else {
+        LOG_WARN("io.private_file", "shred failed: %s", errorText(status).c_str());
+    }
+    return status;
 }
 
 Result<std::unique_ptr<FileLock>> FileLock::acquire(const std::string& path) {

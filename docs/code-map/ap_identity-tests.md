@@ -23,8 +23,8 @@ flowchart LR
         n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c51
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c51
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c52
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c52
     end
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_identity_device_list_keeper_h
@@ -143,6 +143,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -1,6 +1,6 @@
 // @component ap_device
 // @purpose   Fasada L6: Device - jedno zarizeni nad profilem na disku, ridicim spojenim a relacemi; registrace, pridani zarizeni, seznam zarizeni, spojeni a prichozi relace, udalosti frontou, vse se samo uklada do profilu.
-// @depends   core, log, ap_secure, ap_control, ap_transport, ap_connection, ap_profile
+// @depends   core, log, crypto, ap_secure, ap_control, ap_transport, ap_connection, ap_profile
 // @thread    any
 //
 // Jedina trida, kterou potrebuje aplikace (prikazova radka, okno, sluzba na pozadi):
@@ -35,8 +35,10 @@
 #include <ithaca/ap/connection/dns_pin.h>
 #include <ithaca/ap/connection/session_connection.h>
 #include <ithaca/ap/control/control_client.h>
+#include <ithaca/ap/device/session.h>
 #include <ithaca/ap/profile/profile.h>
 #include <ithaca/ap/secure/types.h>
+#include <ithaca/crypto/secret_bytes.h>
 #include <ithaca/ap/transport/link_runner.h>
 #include <ithaca/ap/transport/transport_options.h>
 #include <ithaca/core/result.h>
@@ -94,15 +96,21 @@ struct DeviceAddStarted {
 };
 // Pridani tohoto zarizeni: parovaci kod k porovnani se schvalujicim pocitacem; pak
 // confirmPairingCode() nebo discardDeviceAdd().
+// Verze 2 (Options::protocol_versions obsahuje 2 a relay ji vyjednal): `pairing_qr` = text QR,
+// ktery toto zarizeni ukaze ke skenovani schvalujicim zarizenim (hlavni cesta). Kratky kod
+// `pairing_sas` je tu prazdny - prijde udalosti PairingSasReady; confirmPairingCode() jde az potom.
 struct PairingCodeReady {
     secure::Fingerprint pairing_code{};
+    std::string         pairing_qr;    // verze 2; prazdne u verze 1
+    std::string         pairing_sas;   // vzdy prazdne zde; viz PairingSasReady
 };
 // Toto zarizeni je v uctu; ucet je ulozeny v profilu.
 struct DeviceAddCompleted {
     std::string         user_id;
     secure::Fingerprint safety_code{};
 };
-// Pridani tohoto zarizeni skoncilo bez vysledku: "rejected", "expired" nebo "discarded".
+// Pridani tohoto zarizeni skoncilo bez vysledku: "rejected", "expired", "discarded" nebo (verze 2)
+// "commitment_lost" (vypadek spojeni behem parovani se zavazkem - zacit znovu).
 struct DeviceAddEnded {
     std::string reason;
 };
@@ -117,6 +125,11 @@ struct DeviceAddRequested {
     uint64_t                         expires_at = 0;
     secure::Fingerprint              pairing_code{};
     std::optional<control::DeviceId> replaces_device_id;    // napoveda relay
+    // Verze 2: zadost nese zavazek. Pred approveDeviceAdd() je nutne claimDeviceAdd() a cekat na
+    // PairingSasReady (kratky kod), pripadne overit QR (verifyPairingQr). `pairing_sas` se doplni
+    // v pendingRequests() po PairingSasReady.
+    bool                             commitment = false;
+    std::string                      pairing_sas;
 };
 // Schvalujici pocitac: zadost je rozhodnuta (timto pocitacem, jinym pocitacem, nebo vyprsela).
 struct DeviceAddResolved {
@@ -163,15 +176,43 @@ using InviteResultReceived = control::InviteResultReceived;
 using InviteCancelledReceived = control::InviteCancelledReceived;
 using ContactRemoved = control::ContactRemoved;
 using GroupEdgesSynced = control::GroupEdgesSynced;
+// Verze 2 (stejne struktury jako v control::; popis v control_client.h a docs/api/ap_device.md).
+using PairingSasReady = control::PairingSasReady;                     // kratky kod je znamy
+using PairingCommitMismatch = control::PairingCommitMismatch;         // zavazek nesedi, zadost zamitnuta
+using DeviceAddClaimedElsewhere = control::DeviceAddClaimedElsewhere; // zadost resi jine zarizeni
+using PushRegistered = control::PushRegistered;
+using PushUnregistered = control::PushUnregistered;
+using MailboxStored = control::MailboxStored;
+using MailboxFetched = control::MailboxFetched;
+using MailboxAcked = control::MailboxAcked;
+using MailboxAvailable = control::MailboxAvailableReceived;
 
 using Event = std::variant<ConnectionChanged, Connected, AccountLost, RegistrationStarted, RegistrationEmailConfirmed,
                            RegistrationCompleted, RegistrationEnded, DeviceAddStarted, PairingCodeReady, DeviceAddCompleted,
                            DeviceAddEnded, DeviceAddRequested, DeviceAddResolved, DevicesChanged, IncomingSession,
                            OperationFailed, StorageFailed, InviteCreated, InviteCancelCompleted, InviteFetched,
                            InviteAccepted, InviteCompleted, InviteRejected, InviteStatusReceived, InviteRequestReceived,
-                           InviteResultReceived, InviteCancelledReceived, ContactRemoved, GroupEdgesSynced>;
+                           InviteResultReceived, InviteCancelledReceived, ContactRemoved, GroupEdgesSynced,
+                           PairingSasReady, PairingCommitMismatch, DeviceAddClaimedElsewhere, PushRegistered,
+                           PushUnregistered, MailboxStored, MailboxFetched, MailboxAcked, MailboxAvailable>;
 // "connection_changed", "connected", "account_lost", "registration_started", ... Vlakno: libovolne, RT-SAFE.
 const char* eventName(const Event& event) noexcept;
+
+// Proc connectTo() selhalo - typovane (doplnek k ErrorCode; Error::message nese stejny duvod textem).
+enum class ConnectFailure : uint8_t {
+    None,           // spojeni se navazalo
+    NotConnected,   // ridici spojeni s relay neni otevrene (Io)
+    Invalid,        // cil neni v seznamu / kontaktech, je to toto zarizeni, jmeno aplikace (InvalidArgument)
+    InProgress,     // spojovani s timto cilem uz bezi (Busy)
+    PeerOffline,    // relay: cil nema ridici spojeni (NotFound) - lze nechat zpravu ve schrance (putMailbox)
+    NotAllowed,     // relay: spojeni neni dovolene (InvalidArgument)
+    Throttled,      // relay omezuje (Busy, retry_after v OperationFailed)
+    Unavailable,    // relay je docasne nedostupny (Busy)
+    Timeout,        // relay neodpovedel nebo se neotevrela relace (Timeout)
+    Other,          // jina chyba (relace, prima cesta, ...)
+};
+// "none", "not_connected", "invalid", "in_progress", "peer_offline", ... Vlakno: libovolne, RT-SAFE.
+const char* connectFailureName(ConnectFailure failure) noexcept;
 
 // ---- Snimky stavu ------------------------------------------------------------------------------------
 
@@ -233,6 +274,10 @@ struct DeviceStatus {
     bool                       primary_pin_mismatch = false;
     // Vysledek posledniho dotazu DNS TXT (jen s Options::verify_dns_pin); nullopt = nedotazovano.
     std::optional<connection::DnsPinStatus> dns_pin_status;
+    // Verze 2 (toto nove zarizeni): text QR k ukazani a kratky kod (az po PairingSasReady).
+    std::string                pairing_qr;
+    std::string                pairing_sas;
+    uint16_t                   protocol_version = 0; // vyjednana verze ridicich zprav (0 = bez spojeni)
 };
 
 // Jedno zarizeni uctu: zaznam z podepsaneho seznamu (overeno) a stav od relay (neovereno).
@@ -255,22 +300,7 @@ using PendingRequest = DeviceAddRequested;
 // Zaznam overeneho zarizeni ciziho kontaktu pro meziuctove relace.
 using ContactPeer = control::ContactPeer;
 
-// Otevrena relace (pro kartu Spojeni a Prichozi).
-struct SessionInfo {
-    control::Id16     session_id{};
-    control::DeviceId peer_device_id{};
-    std::string       peer_name;
-    std::string       application;
-    bool              incoming = false;
-    uint64_t          opened_at_ms = 0;
-    uint64_t          bytes_sent = 0;
-    uint64_t          bytes_received = 0;
-    std::string       path = "relay";   // "relay" | "direct <adresa>:<port>"
-    std::string       path_reason;      // kdyz path = relay: kod duvodu (viz Session::pathReason), jinak prazdne
-    std::string       path_detail;      // kratka anglicka veta k duvodu
-    // std::nullopt = vlastni ucet; hodnota = overeny user_fp ciziho kontaktu z ContactPeers.
-    std::optional<std::array<uint8_t, 32>> peer_account_fp;
-};
+// SessionInfo (otevrena relace) a Session jsou v <ithaca/ap/device/session.h>.
 
 // Bajty prenesene s jednim zarizenim ve vsech relacich od otevreni Device (i uz skoncenych).
 struct PeerTraffic {
@@ -290,79 +320,7 @@ struct DirectPathInfo {
     bool              active = false;  // true = prave bezi otevrena relace s timto zarizenim
 };
 
-// ---- Relace -------------------------------------------------------------------------------------------
-
-class DeviceCore;
-class SessionPath;
-
-// Relace s jinym zarizenim uctu (sifrovany proud bajtu od konce ke konci). Vznika z
-// Device::connectTo / acceptIncoming; smi prezit Device (profil pak zustava zamceny, dokud relace zije).
-// Vlakna: metody smi volat libovolne vlakno; receive() jen jedno vlakno zaroven.
-class Session {
-public:
-    ~Session();
-    Session(const Session&) = delete;
-    Session& operator=(const Session&) = delete;
-
-    struct Received {
-        std::vector<uint8_t> data;                              // prijata data v poradi (smi byt prazdna)
-        bool                 closed = false;                    // relace skoncila a vsechna data jsou prectena
-        bool                 clean = false;                     // radne zavreni (zaviraci ramec)
-        control::CloseReason reason = control::CloseReason::None;
-        std::string          failure;                           // relace se neotevrela: duvod handshaku ("peer_unknown", ...)
-    };
-
-    const control::Id16&     sessionId() const noexcept { return info_.session_id; }
-    const control::DeviceId& peerDeviceId() const noexcept { return info_.peer_device_id; }
-    const std::string&       peerName() const noexcept { return info_.peer_name; }
-    const std::string&       application() const noexcept { return info_.application; }
-    bool                     incoming() const noexcept { return info_.incoming; }
-    // std::nullopt = vlastni ucet; hodnota = overeny user_fp ciziho kontaktu z ContactPeers.
-    std::optional<std::array<uint8_t, 32>> peerAccountFp() const noexcept { return info_.peer_account_fp; }
-
-    // Ceka, az je protejsek overeny a jdou data. Chyba: Timeout, Io (noha se neotevrela nebo
-    // relace skoncila), VerificationFailed (protejsek neprosel overenim - text nese duvod).
-    Status   waitOpen(int timeout_ms);
-    // Data protejsku; pri zahlcene lince ceka. Chyba: InvalidArgument (relace neni otevrena), Io (skoncila).
-    Status   send(control::ByteView data);
-    // Ceka nejdele `timeout_ms` (0 = neceka, < 0 = bez meze) na data nebo konec relace.
-    Received receive(int timeout_ms);
-    // Stav a pocitadla bajtu.
-    connection::SessionConnection::State state() const;
-    // Pocet bajtu cekajicich na odeslani v podkladove lince (pro anti-HoL watermark).
-    size_t   sendBacklogBytes() const noexcept;
-    // Cesta dat: "relay" nebo "direct <adresa>:<port>" (plati po otevreni relace).
-    std::string path() const;
-    // Proc relace nejde primo (jen kdyz path() = "relay" a uz se rozhodlo): kod z vyctu direct_reason
-    // katalogu logu - off, not_eligible, recent_failure, busy, helper_refused, helper_not_opened,
-    // no_answer, no_address, no_path, internal, cancelled, not_offered (volany: volajici primou cestu
-    // nenabidl), relay_first (volany: prvni data prisla po relay). Prazdne = jde primo nebo se
-    // nerozhodlo (volany se dozvi cestu s prvnim bajtem). pathDetail() = kratka anglicka veta s cisly.
-    std::string pathReason() const;
-    std::string pathDetail() const;
-    // Radne zavreni. Opakovane volani nic nedela.
-    void     close();
-
-private:
-    friend class Device;
-    friend class DeviceCore;
-    Session(std::shared_ptr<DeviceCore> core, std::unique_ptr<connection::SessionConnection> connection, SessionInfo info,
-            std::shared_ptr<SessionPath> path);
-    void absorb(connection::SessionConnection::Batch& batch);
-
-    std::shared_ptr<DeviceCore>                    core_;
-    std::shared_ptr<connection::SessionConnection> connection_;
-    SessionInfo                                    info_;
-    std::shared_ptr<SessionPath>                   path_;
-    // Vysledek cteni udalosti relace (jen vlakno, ktere vola waitOpen / receive).
-    std::vector<uint8_t> buffered_;
-    bool                 opened_ = false;
-    bool                 ended_ = false;
-    bool                 clean_ = false;
-    bool                 verification_failed_ = false;
-    control::CloseReason reason_ = control::CloseReason::None;
-    std::string          failure_;
-};
+// ---- Relace: trida Session je v <ithaca/ap/device/session.h> ------------------------------------------
 
 // ---- Zarizeni -----------------------------------------------------------------------------------------
 
@@ -416,6 +374,9 @@ public:
         // Volitelny sekundarni relay pro Active-Passive failover (vlastni pripnuty klic, nikdy nesdileny).
         std::optional<transport::RelayEndpoint> secondary_relay;
         transport::RelayFailoverPolicy          failover;
+        // Nabizene verze ridicich zprav. Vychozi {1}. {1, 2} zapne parovani se zavazkem (QR / kratky
+        // kod), offline schranku a push - kdyz je vyjedna i relay (DeviceStatus::protocol_version).
+        std::vector<uint16_t>                   protocol_versions{control::kControlProtocolVersion};
     };
 
     // Otevre (nebo zalozi) profil a zamkne ho; k relay se nepripojuje. Chyby jako profile::Profile::open.
@@ -486,8 +447,44 @@ public:
 
     // ---- Schvaleni jineho zarizeni (pocitac uctu) ----
     std::vector<PendingRequest> pendingRequests() const;
+    // Verze 2 (DeviceAddRequested::commitment): az po claimDeviceAdd() a PairingSasReady, jinak InvalidArgument.
     Status approveDeviceAdd(const control::Id16& pairing_id); // -> DeviceAddResolved, DevicesChanged
     Status rejectDeviceAdd(const control::Id16& pairing_id);  // -> DeviceAddResolved
+    // Verze 2: uzivatel zadost otevrel - posle nahodne nonce_a, relay zadost vaze na toto zarizeni.
+    // -> PairingSasReady (kratky kod k porovnani) | PairingCommitMismatch | OperationFailed
+    // ("device_add_challenge", "already_resolved" = resi jine zarizeni). Chyba: Io, InvalidArgument,
+    // Unsupported (relay nevyjednal verzi 2).
+    Status claimDeviceAdd(const control::Id16& pairing_id);
+    // Verze 2: overi text QR naskenovany z noveho zarizeni proti zadosti (vola se kdykoli po
+    // DeviceAddRequested). ok = klice sedi; VerificationFailed = nesedi (schvaleni se pak odmitne),
+    // InvalidArgument = QR jine zadosti / nezname pairing_id, Format = neni to QR parovani, Unsupported.
+    Status verifyPairingQr(const control::Id16& pairing_id, std::string_view qr_text);
+
+    // ---- Push a offline schranka (verze 2; registrovane zarizeni) ----
+    // Chyby: Io (spojeni neni otevrene), InvalidArgument (parametr, stav), Unsupported (relay
+    // nevyjednal verzi 2). Odmitnuti relay prijde jako OperationFailed ("mailbox_put" + "mailbox_full", ...).
+    Status registerPush(control::PushPlatform platform, std::string_view token);   // -> PushRegistered
+    Status unregisterPush();                                                       // -> PushUnregistered
+    // Box (1..32768 B) je pro relay nepruhledny - zapecetit ho pro cil predem (Device::sealToDevice).
+    Status putMailbox(const control::DeviceId& target_device_id, control::ByteView box,
+                      uint32_t expires_in = control::kMailboxExpiresInMax);        // -> MailboxStored
+    Status fetchMailbox(uint32_t max_items = control::kMailboxFetchMaxItems);      // -> MailboxFetched
+    Status ackMailbox(const std::vector<control::MailboxItemId>& item_ids);        // -> MailboxAcked
+
+    // Zapeceteni boxu pro cil schranky klici, ktere zarizeni uz drzi (secure::sealToDevice, tvar
+    // ap-protocol.md kap. 8.1; vysledek = plaintext + secure::kSealToDeviceOverheadBytes). Cil:
+    // zarizeni z drzeneho seznamu uctu (overi key_agreement_signature a device_id ze signing_key)
+    // nebo kontakt z setContactPeers s key_agreement_public_key. Obsah i associated_data urcuje
+    // aplikace (knihovna jejich tvar nepredepisuje); prijemce musi predat tataz associated_data.
+    // Chyba: NotFound (cil neni v seznamu ani mezi kontakty, nebo kontakt nema dohodovy klic),
+    // VerificationFailed (podpis dohodoveho klice v seznamu neplati), InvalidArgument (data nad mez),
+    // Internal. Spojeni nepotrebuje. Vlakno: libovolne mimo RT.
+    Result<std::vector<uint8_t>> sealToDevice(const control::DeviceId& target_device_id, control::ByteView plaintext,
+                                              control::ByteView associated_data) const;
+    // Otevre box zapeceteny pro toto zarizeni (secure::openFromDevice nad klici profilu, i v cipu).
+    // Chyba: InvalidArgument / Format / VerificationFailed (vadny nebo cizi box - zahodit a potvrdit),
+    // Device / Internal (docasne - nepotvrzovat, zkusit pozdeji). Vlakno: libovolne mimo RT.
+    Result<crypto::SecretBytes> openFromDevice(control::ByteView sealed, control::ByteView associated_data) const;
 
     // ---- Zarizeni uctu ----
     // Zarizeni z drzeneho seznamu se stavem od relay; prazdne, kdyz profil ucet nema.
@@ -520,6 +517,9 @@ public:
     // zarizeni, jmeno aplikace), NotFound (cil je offline), Busy (relay omezuje nebo je nedostupny,
     // nebo uz jedno spojovani s timto cilem bezi), Timeout.
     Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms);
+    // Totez; `failure` navic rekne typovane proc (napr. PeerOffline -> nechat zpravu ve schrance).
+    Result<std::unique_ptr<Session>> connectTo(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
+                                               ConnectFailure& failure);
     // Prijme prichozi relaci z udalosti IncomingSession. Chyba: NotFound (zadost neni nebo vyprsela), Io.
     Result<std::unique_ptr<Session>> acceptIncoming(const control::Id16& session_id);
     // Odmitne ji: noha se neotevre (volajicimu skonci casovou mezi parovani nohy). Chyba: NotFound.
@@ -536,7 +536,8 @@ public:
 private:
     void disconnectInternal(bool clear_pin_mismatch);
     // connect pres relay a cekani na odpoved (bez otevreni relace).
-    Result<control::ConnectAccepted> requestConnect(const control::DeviceId& device_id, std::string_view application, int timeout_ms);
+    Result<control::ConnectAccepted> requestConnect(const control::DeviceId& device_id, std::string_view application, int timeout_ms,
+                                                    ConnectFailure* failure = nullptr);
     explicit Device(std::shared_ptr<DeviceCore> core);
 
     std::shared_ptr<DeviceCore> core_;

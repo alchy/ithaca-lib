@@ -6,15 +6,15 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_events_tests["ap_events-tests"]
-        n_tests_ap_events_example_ap_events_cpp["<b>example_ap_events.cpp</b>"]:::c14
+        n_tests_ap_events_example_ap_events_cpp["<b>example_ap_events.cpp</b><br/>peer()"]:::c14
         n_tests_ap_events_test_catalog_cpp["<b>test_catalog.cpp</b><br/>typeName()"]:::c14
-        n_tests_ap_events_test_encode_cpp["<b>test_encode.cpp</b><br/>fieldsFromGolden()<br/>goldenValue()<br/>encoded()<br/>kId16()<br/>kId32()<br/>exact()<br/>quotes()"]:::c14
+        n_tests_ap_events_test_encode_cpp["<b>test_encode.cpp</b><br/>fieldsFromGolden()<br/>goldenValue()<br/>encoded()<br/>kId16()<br/>kId32()<br/>exact()<br/>quotes()<br/>OwnedCatalog<br/>… +3"]:::c14
     end
     subgraph n_sg_ap_events["ap_events"]
         n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c69
+        n_include_ithaca_log_log_h["log.h"]:::c70
     end
     n_tests_ap_events_example_ap_events_cpp --> n_include_ithaca_ap_events_event_h
     n_tests_ap_events_example_ap_events_cpp --> n_include_ithaca_log_log_h
@@ -124,11 +124,12 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/ap/events/example_ap_events.cpp` | Prekladany priklad ze stranky docs/api/ap_events.md: zapis udalosti katalogu do loggeru a cteni odberatelem. | ap_events, log | – | – |
+| `tests/ap/events/example_ap_events.cpp` | Prekladany priklad ze stranky docs/api/ap_events.md: zapis udalosti katalogu protokolu i vlastniho katalogu aplikace do loggeru a cteni odberatelem. | ap_events, log | – | `peer()` |
 | `tests/ap/events/test_catalog.cpp` | Test, ze katalog udalosti prelozeny do knihovny presne odpovida strojove citelnemu katalogu log-events.json. | ap_events | – | `typeName()` |
-| `tests/ap/events/test_encode.cpp` | Test koderu udalosti: vsech 83 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby. | ap_events | – | `fieldsFromGolden()`, `goldenValue()`, `encoded()`, `kId16()`, `kId32()`, `exact()`, `quotes()` |
+| `tests/ap/events/test_encode.cpp` | Test koderu udalosti: vsech 103 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru, chyby a katalog aplikace (EventCatalog). | ap_events | – | `fieldsFromGolden()`, `goldenValue()`, `encoded()`, `kId16()`, `kId32()`, `exact()`, `quotes()`, `OwnedCatalog`, `typeOf()`, `buildCatalog()`, `fieldsFromObject()` |

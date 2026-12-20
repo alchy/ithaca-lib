@@ -58,5 +58,8 @@ Result<control::ByeReason>     byeReasonFromName(std::string_view name);
 // "incoming_session_received" (cil) tak, jak ji vydal clientEventJson.
 using SessionRequest = std::variant<control::ConnectAccepted, control::IncomingSessionReceived>;
 Result<SessionRequest>         sessionRequestFromJson(const Json& value);
+// Verze 2: zretezena 16B id polozek schranky (1..64 kusu overi automat) a jmeno platformy push.
+Result<std::vector<control::MailboxItemId>> mailboxItemIds(const uint8_t* data, size_t size);
+Result<control::PushPlatform>               pushPlatformArg(const char* platform);
 
 }  // namespace ithaca::ap::c_api

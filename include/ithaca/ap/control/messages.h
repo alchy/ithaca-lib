@@ -20,6 +20,7 @@
 
 #include <ithaca/ap/codec/cbor.h>
 #include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/secure/pairing.h>
 #include <ithaca/ap/secure/types.h>
 #include <ithaca/core/result.h>
 #include <ithaca/crypto/p256.h>
@@ -48,6 +49,11 @@ using InviteHandle = std::array<uint8_t, 8>;
 
 // Verze ridicich zprav (tohoto katalogu), kterou knihovna umi.
 inline constexpr uint16_t kControlProtocolVersion = 1;
+// Verze 2 = verze 1 + parovaci kod se zavazkem (device_add_challenge / device_add_reveal, pole
+// `commit`) + offline schranka a push (push_*, mailbox_*) + chyby mailbox_full, group_limit a
+// group_member_limit. Zapina se vyjednanim v `hello` (Config::protocol_versions obou automatu);
+// vychozi zustava verze 1. Protistrana bez verze 2 = version_incompatible.
+inline constexpr uint16_t kControlProtocolVersionPairingMailbox = 2;
 // Nejvetsi ridici zprava (otevreny text jednoho ramce obalu relay).
 inline constexpr size_t kControlMessageMaxSize = secure::kFramePlaintextMax;
 inline constexpr uint32_t kRetryAfterMax = 86400;
@@ -59,10 +65,21 @@ inline constexpr size_t kInviteBoxMaxBytes = 16384;
 inline constexpr uint32_t kInviteExpiresInMax = 86400;
 inline constexpr size_t kGroupIdMaxBytes = 64;
 inline constexpr size_t kGroupMembersMax = 32;
+// Offline schranka a push (verze 2; limity S11 kanonu - stropy fronty hlida relay).
+inline constexpr size_t   kMailboxBoxMaxBytes = 32768;          // jeden zapecetny box
+inline constexpr uint32_t kMailboxExpiresInMax = 604800;        // 7 dni
+inline constexpr size_t   kMailboxMaxItemsPerDevice = 512;      // cekajicich polozek na cilove zarizeni
+inline constexpr size_t   kMailboxMaxBytesPerDevice = 4194304;  // soucet boxu na cilove zarizeni (4 MiB)
+inline constexpr size_t   kMailboxMaxItemsPerSender = 128;      // od jednoho odesilajiciho zarizeni na cilove zarizeni
+inline constexpr size_t   kMailboxFetchMaxItems = 64;           // polozek v jedne odpovedi mailbox_fetch
+inline constexpr size_t   kMailboxAckMaxItems = 64;             // id v jednom mailbox_ack
+inline constexpr size_t   kPushTokenMaxBytes = 4096;
 
 // ---- Vycty ---------------------------------------------------------------------------------------
 
-// Typ zpravy (pole `type`). Pozadavky: Hello .. GroupEdgesSync; oznameni: RegisterEmailConfirmed .. InviteCancelled.
+// Typ zpravy (pole `type`). Pozadavky: Hello .. GroupEdgesSync a DeviceAddChallenge .. MailboxAck;
+// oznameni: RegisterEmailConfirmed .. InviteCancelled a DeviceAddChallenged .. MailboxAvailable.
+// Hodnoty se jen pridavaji na konec (verze 2 od DeviceAddChallenge); druh rozhoduje isRequestType.
 enum class MessageType : uint8_t {
     Hello, Register, RegisterConfirm, AccountInit, RegisterCancel,
     DeviceAddRequest, DeviceAddConfirm, DeviceAddApprove, DeviceAddReject, Connect, Ping,
@@ -71,7 +88,13 @@ enum class MessageType : uint8_t {
     RegisterEmailConfirmed, RegisterExpired, DeviceAddPending, DeviceAddResult, DeviceAddResolved,
     IncomingSession, DeviceListUpdate, DevicesStatus, Bye,
     InviteRequest, InviteResult, InviteCancelled,
+    // Verze 2: pozadavky.
+    DeviceAddChallenge, DeviceAddReveal, PushRegister, PushUnregister, MailboxPut, MailboxFetch, MailboxAck,
+    // Verze 2: oznameni.
+    DeviceAddChallenged, DeviceAddRevealed, DeviceAddClaimed, MailboxAvailable,
 };
+// Patri typ do verze 2 katalogu (verze 1 ho nezna)? Vlakno: libovolne, RT-SAFE.
+bool isVersion2Type(MessageType type) noexcept;
 // "hello", "register", ... Vlakno: libovolne, RT-SAFE.
 const char* messageTypeName(MessageType type) noexcept;
 // Je to typ pozadavku (ma request_id a odpovida se na nej)? Vlakno: libovolne, RT-SAFE.
@@ -84,6 +107,8 @@ enum class ProtocolError : uint8_t {
     VersionIncompatible, RealmUnknown, RealmFull, RealmLocked, BadCode, Throttled, Expired, PeerOffline,
     AlreadyResolved, StaleList, NotAllowed, Invalid, UnknownType, Unavailable,
     InviteInvalid, InviteExpired, ContactLimit,
+    // Verze 2: plna schranka ciloveho zarizeni (S11), strop skupin uctu, strop clenu skupiny.
+    MailboxFull, GroupLimit, GroupMemberLimit,
 };
 // "version_incompatible", ... Vlakno: libovolne, RT-SAFE.
 const char* protocolErrorName(ProtocolError error) noexcept;
@@ -117,6 +142,14 @@ const char* deviceAddOutcomeName(DeviceAddOutcome outcome) noexcept;
 enum class InviteOutcome : uint8_t { Pending, Done, Rejected, Expired };
 const char* inviteOutcomeName(InviteOutcome outcome) noexcept;
 std::optional<InviteOutcome> inviteOutcomeFromName(std::string_view name) noexcept;
+
+// Platforma push (push_register). Fcm = Firebase Cloud Messaging, Apns = Apple Push Notification service.
+enum class PushPlatform : uint8_t { Fcm, Apns };
+const char* pushPlatformName(PushPlatform platform) noexcept;
+std::optional<PushPlatform> pushPlatformFromName(std::string_view name) noexcept;
+
+// Id polozky offline schranky (16 nahodnych bajtu, prideluje relay).
+using MailboxItemId = std::array<uint8_t, 16>;
 
 // ---- Spolecne casti ------------------------------------------------------------------------------
 
@@ -179,6 +212,8 @@ struct DeviceAddRequest {
     DeviceClass           device_class = DeviceClass::Computer;
     crypto::P256PublicKey key_agreement_key{};
     crypto::P256Signature key_agreement_signature{};
+    // Verze 2: zavazek noveho zarizeni (secure::pairingCommit); chybi = parovani verze 1.
+    std::optional<secure::PairingCommit> commit;
     bool operator==(const DeviceAddRequest&) const = default;
 };
 struct DeviceAddConfirm {
@@ -244,11 +279,49 @@ struct GroupEdgesSync {
     bool                     remove = false;
     bool operator==(const GroupEdgesSync&) const = default;
 };
+// Verze 2: schvalujici zarizeni A otevrelo zadost a posila nonce_a (relay tim zadost vaze na A).
+struct DeviceAddChallenge {
+    Id16                 pairing_id{};
+    secure::PairingNonce nonce_a{};
+    bool operator==(const DeviceAddChallenge&) const = default;
+};
+// Verze 2: nove zarizeni B odhaluje nonce_b (az po prijeti nonce_a).
+struct DeviceAddReveal {
+    Id16                 pairing_id{};
+    secure::PairingNonce nonce_b{};
+    bool operator==(const DeviceAddReveal&) const = default;
+};
+// Verze 2: registrace tokenu push tohoto zarizeni (token je tajemstvi - nikdy do logu).
+struct PushRegister {
+    PushPlatform platform = PushPlatform::Fcm;
+    std::string  token;                                 // 1..4096 tisknutelnych ASCII znaku bez mezer
+    bool operator==(const PushRegister&) const = default;
+};
+struct PushUnregister {
+    bool operator==(const PushUnregister&) const = default;
+};
+// Verze 2: ulozeni zapecetneho boxu do schranky ciloveho zarizeni (pro relay nepruhledny).
+struct MailboxPut {
+    DeviceId             target_device_id{};
+    std::vector<uint8_t> box;                           // 1..32768 B
+    uint32_t             expires_in = 0;                // 1..604800 s
+    bool operator==(const MailboxPut&) const = default;
+};
+struct MailboxFetch {
+    uint32_t max_items = kMailboxFetchMaxItems;         // 1..64
+    bool operator==(const MailboxFetch&) const = default;
+};
+struct MailboxAck {
+    std::vector<MailboxItemId> item_ids;                // 1..64
+    bool operator==(const MailboxAck&) const = default;
+};
 
 using RequestBody = std::variant<Hello, Register, RegisterConfirm, AccountInit, RegisterCancel, DeviceAddRequest,
                                  DeviceAddConfirm, DeviceAddApprove, DeviceAddReject, Connect, Ping,
                                  InviteCreate, InviteCancel, InviteFetch, InviteAccept, InviteDone, InviteReject,
-                                 InviteStatus, ContactRemove, GroupEdgesSync>;
+                                 InviteStatus, ContactRemove, GroupEdgesSync,
+                                 DeviceAddChallenge, DeviceAddReveal, PushRegister, PushUnregister, MailboxPut,
+                                 MailboxFetch, MailboxAck>;
 
 struct Request {
     uint32_t    request_id = 0;
@@ -317,10 +390,30 @@ struct InviteStatusResult {
 struct GroupEdgesSyncResult {
     bool operator==(const GroupEdgesSyncResult&) const = default;
 };
+struct MailboxPutResult {
+    MailboxItemId item_id{};
+    uint64_t      expires_at = 0;
+    bool operator==(const MailboxPutResult&) const = default;
+};
+// Polozka schranky. `from_device_id` je tvrzeni relay (neovereno); puvod overuje az obsah boxu.
+struct MailboxItem {
+    MailboxItemId        item_id{};
+    DeviceId             from_device_id{};
+    std::vector<uint8_t> box;                           // 1..32768 B
+    uint64_t             stored_at = 0;
+    uint64_t             expires_at = 0;
+    bool operator==(const MailboxItem&) const = default;
+};
+struct MailboxFetchResult {
+    std::vector<MailboxItem> items;                     // 0..64, od nejstarsi
+    bool                     more = false;              // ve schrance zustaly dalsi polozky
+    bool operator==(const MailboxFetchResult&) const = default;
+};
 
 using ResultBody = std::variant<EmptyResult, HelloResult, RegisterResult, RegisterConfirmResult, DeviceAddRequestResult,
                                 DeviceAddConfirmResult, ConnectResult, InviteCreateResult, InviteFetchResult,
-                                InviteAcceptResult, InviteStatusResult, GroupEdgesSyncResult>;
+                                InviteAcceptResult, InviteStatusResult, GroupEdgesSyncResult, MailboxPutResult,
+                                MailboxFetchResult>;
 
 // ---- Oznameni (relay -> zarizeni; Bye obema smery) --------------------------------------------------
 
@@ -344,6 +437,8 @@ struct DeviceAddPending {
     uint64_t                expires_at = 0;
     std::string             client_address;
     std::optional<DeviceId> replaces_device_id;
+    // Verze 2: zavazek noveho zarizeni z `device_add_request`; relay ho posila jen spojenim verze 2.
+    std::optional<secure::PairingCommit> commit;
     bool operator==(const DeviceAddPending&) const = default;
 };
 struct DeviceAddResult {
@@ -406,10 +501,34 @@ struct InviteCancelled {
     InviteHandle handle{};
     bool operator==(const InviteCancelled&) const = default;
 };
+// Verze 2: relay predava nonce_a novemu zarizeni B.
+struct DeviceAddChallenged {
+    Id16                 pairing_id{};
+    secure::PairingNonce nonce_a{};
+    bool operator==(const DeviceAddChallenged&) const = default;
+};
+// Verze 2: relay predava nonce_b schvalujicimu zarizeni A, na ktere je zadost vazana.
+struct DeviceAddRevealed {
+    Id16                 pairing_id{};
+    secure::PairingNonce nonce_b{};
+    bool operator==(const DeviceAddRevealed&) const = default;
+};
+// Verze 2: zadost otevrelo jine zarizeni uctu (ostatni ji jen zobrazi jako "resi jine zarizeni").
+struct DeviceAddClaimed {
+    Id16     pairing_id{};
+    DeviceId claimed_by_device_id{};
+    bool operator==(const DeviceAddClaimed&) const = default;
+};
+// Verze 2: ve schrance tohoto zarizeni cekaji polozky (pocet je tvrzeni relay).
+struct MailboxAvailable {
+    uint32_t pending_items = 0;                         // 1..512
+    bool operator==(const MailboxAvailable&) const = default;
+};
 
 using Notification = std::variant<RegisterEmailConfirmed, RegisterExpired, DeviceAddPending, DeviceAddResult,
                                   DeviceAddResolved, IncomingSession, DeviceListUpdate, DevicesStatus, Bye,
-                                  InviteRequest, InviteResult, InviteCancelled>;
+                                  InviteRequest, InviteResult, InviteCancelled,
+                                  DeviceAddChallenged, DeviceAddRevealed, DeviceAddClaimed, MailboxAvailable>;
 MessageType notificationType(const Notification& notification) noexcept;
 
 // ---- Kodovani --------------------------------------------------------------------------------------
@@ -475,6 +594,7 @@ bool validLegNode(std::string_view leg_node) noexcept;         // [a-z0-9]{1,16}
 bool validTotpCode(std::string_view code) noexcept;            // 6 cislic
 bool validRegistrationCode(std::string_view code) noexcept;    // 4 cislice
 bool validGroupId(std::string_view group_id) noexcept;         // 1-64 tisknutelnych ASCII znaku bez mezer
+bool validPushToken(std::string_view token) noexcept;          // 1-4096 tisknutelnych ASCII znaku bez mezer
 bool validDeviceInfo(const DeviceInfo& info) noexcept;
 
 // E-mail malymi pismeny ASCII (prevadi odesilatel pred `register` a `device_add_request`).

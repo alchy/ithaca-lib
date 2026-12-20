@@ -6,20 +6,20 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_net_tests["net-tests"]
-        n_tests_net_example_net_cpp["<b>example_net.cpp</b>"]:::c76
-        n_tests_net_test_punch_cpp["<b>test_punch.cpp</b><br/>meet()"]:::c76
-        n_tests_net_test_route_cpp["<b>test_route.cpp</b>"]:::c76
-        n_tests_net_test_socket_cpp["<b>test_socket.cpp</b><br/>sendAll()<br/>receiveExactly()<br/>data()"]:::c76
-        n_tests_net_test_system_proxy_cpp["<b>test_system_proxy.cpp</b>"]:::c76
+        n_tests_net_example_net_cpp["<b>example_net.cpp</b>"]:::c77
+        n_tests_net_test_punch_cpp["<b>test_punch.cpp</b><br/>meet()"]:::c77
+        n_tests_net_test_route_cpp["<b>test_route.cpp</b>"]:::c77
+        n_tests_net_test_socket_cpp["<b>test_socket.cpp</b><br/>sendAll()<br/>receiveExactly()<br/>data()"]:::c77
+        n_tests_net_test_system_proxy_cpp["<b>test_system_proxy.cpp</b>"]:::c77
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c75
-        n_include_ithaca_net_route_h["route.h"]:::c75
-        n_include_ithaca_net_socket_h["socket.h"]:::c75
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c75
+        n_include_ithaca_net_punch_h["punch.h"]:::c76
+        n_include_ithaca_net_route_h["route.h"]:::c76
+        n_include_ithaca_net_socket_h["socket.h"]:::c76
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c76
     end
     n_tests_net_example_net_cpp --> n_include_ithaca_net_socket_h
     n_tests_net_test_punch_cpp --> n_include_ithaca_core_result_h
@@ -133,6 +133,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

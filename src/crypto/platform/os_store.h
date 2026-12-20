@@ -24,7 +24,7 @@ Result<std::string> slotHex(std::string_view domain, std::string_view service, s
 
 // Precte maly soubor, ktery smi cist jen uzivatel procesu. NotFound = neni; VerificationFailed = ma
 // volnejsi prava; Format = vetsi nez max_bytes; Io. Implementace: secret_store.cpp.
-// (Po slouceni s doplnkem S19 bod 13 nahradit io::readPrivateFile.)
+// Cte pres io::readPrivateFile; vlastni je jen mapovani volnych prav na VerificationFailed.
 Result<std::vector<uint8_t>> readPrivateSmallFile(const std::string& path, size_t max_bytes);
 
 // ---- Tajemstvi ----------------------------------------------------------------------------------

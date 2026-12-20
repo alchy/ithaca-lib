@@ -369,6 +369,59 @@ int32_t ap_connection_connect(ap_connection* connection, const uint8_t* target_d
     });
 }
 
+int32_t ap_connection_claim_device_add(ap_connection* connection, const uint8_t* pairing_id, size_t size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return control.claimDeviceAdd(id.value());
+    });
+}
+
+int32_t ap_connection_verify_pairing_qr(ap_connection* connection, const uint8_t* pairing_id, size_t size, const char* qr_text) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        if (qr_text == nullptr) return invalid("qr_text is NULL");
+        const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return control.verifyPairingQr(id.value(), qr_text);
+    });
+}
+
+int32_t ap_connection_register_push(ap_connection* connection, const char* platform, const char* token) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::PushPlatform> parsed = c_api::pushPlatformArg(platform);
+        if (!parsed.ok()) return parsed.error();
+        if (token == nullptr) return invalid("token is NULL");
+        return control.registerPush(parsed.value(), token);
+    });
+}
+
+int32_t ap_connection_unregister_push(ap_connection* connection) {
+    return onConnection(connection, [](connection::ControlConnection& control) { return control.unregisterPush(); });
+}
+
+int32_t ap_connection_mailbox_put(ap_connection* connection, const uint8_t* target_device_id, size_t target_size,
+                                  const uint8_t* box, size_t box_size, uint32_t expires_in) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::DeviceId> target = fixedArray<32>(target_device_id, target_size, "target_device_id");
+        if (!target.ok()) return target.error();
+        const Result<crypto::ByteView> bytes = c_api::viewOf(box, box_size);
+        if (!bytes.ok()) return bytes.error();
+        return control.putMailbox(target.value(), bytes.value(), expires_in);
+    });
+}
+
+int32_t ap_connection_mailbox_fetch(ap_connection* connection, uint32_t max_items) {
+    return onConnection(connection, [&](connection::ControlConnection& control) { return control.fetchMailbox(max_items); });
+}
+
+int32_t ap_connection_mailbox_ack(ap_connection* connection, const uint8_t* item_ids, size_t size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<std::vector<control::MailboxItemId>> ids = c_api::mailboxItemIds(item_ids, size);
+        if (!ids.ok()) return ids.error();
+        return control.ackMailbox(ids.value());
+    });
+}
+
 int32_t ap_connection_send_hello(ap_connection* connection) {
     return onConnection(connection, [](connection::ControlConnection& control) { return control.sendHello(); });
 }
@@ -423,6 +476,7 @@ int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeo
         const connection::SessionConnection::Batch batch = session->session->wait(timeout_ms);
         Json events = Json::array();
         for (const connection::SessionConnectionEvent& event : batch.events) events.push_back(sessionConnectionEventJson(event));
+        if (batch.woken) events.push_back(Json{{"event", "woken"}});   // jen po ap_session_connection_wake
         const Status given = c_api::giveJson(out_events_json, events);
         if (!given.ok()) return given;
         const Status data = c_api::giveBytes(out_data, batch.data);
@@ -462,6 +516,14 @@ int32_t ap_session_connection_take_log(ap_session_connection* session, ap_buffer
     return guardedCall([&]() -> Status {
         if (session == nullptr) return invalid("session is NULL");
         return c_api::giveJson(out_json, takeThreadLog(session->log));
+    });
+}
+
+int32_t ap_session_connection_wake(ap_session_connection* session) {
+    return guardedCall([&]() -> Status {
+        if (session == nullptr) return invalid("session is NULL");
+        session->session->wake();
+        return okStatus();
     });
 }
 

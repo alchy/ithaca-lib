@@ -6,54 +6,54 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_example_view_cpp["<b>example_view.cpp</b><br/>drawMasterPage()"]:::c96
-        n_tests_view_make_qr_decode_fixtures_py["<b>make_qr_decode_fixtures.py</b><br/>add()<br/>cpp_string()"]:::c96
-        n_tests_view_qr_decode_fixtures_h["<b>qr_decode_fixtures.h</b><br/>Case"]:::c96
-        n_tests_view_sample_page_h["<b>sample_page.h</b><br/>SampleState<br/>SampleHooks<br/>state()<br/>params()<br/>listJobs()<br/>cancelJob()<br/>dismissJob()<br/>SamplePage<br/>… +6"]:::c96
-        n_tests_view_test_canvas_cpp["<b>test_canvas.cpp</b><br/>legacyModuleView()<br/>background()<br/>points()"]:::c96
-        n_tests_view_test_grid_cpp["<b>test_grid.cpp</b><br/>a()<br/>b()"]:::c96
-        n_tests_view_test_input_style_cpp["<b>test_input_style.cpp</b><br/>press()<br/>role()<br/>big()<br/>long_text()"]:::c96
-        n_tests_view_test_music_widgets_cpp["<b>test_music_widgets.cpp</b><br/>pressAt()<br/>canvas()"]:::c96
-        n_tests_view_test_public_headers_cpp["<b>test_public_headers.cpp</b><br/>includeLines()<br/>in()<br/>lower()"]:::c96
-        n_tests_view_test_qr_and_widgets_cpp["<b>test_qr_and_widgets.cpp</b><br/>checkFinderAt()<br/>readFormatCopies()<br/>fn()<br/>extracted()<br/>payload_v7()<br/>payload_666()<br/>payload_800()<br/>payload_858()<br/>… +1"]:::c96
-        n_tests_view_test_qr_decode_cpp["<b>test_qr_decode.cpp</b><br/>modulesOf()<br/>modules()<br/>renderRgba()<br/>rgba()<br/>buffer()<br/>blank()<br/>rng()<br/>noise()<br/>… +2"]:::c96
-        n_tests_view_test_sample_page_cpp["<b>test_sample_page.cpp</b><br/>FakeSampleHooks<br/>drawFrame()<br/>transcriptHas()<br/>sampleJobs()<br/>page()"]:::c96
+        n_tests_view_example_view_cpp["<b>example_view.cpp</b><br/>drawMasterPage()"]:::c97
+        n_tests_view_make_qr_decode_fixtures_py["<b>make_qr_decode_fixtures.py</b><br/>add()<br/>cpp_string()"]:::c97
+        n_tests_view_qr_decode_fixtures_h["<b>qr_decode_fixtures.h</b><br/>Case"]:::c97
+        n_tests_view_sample_page_h["<b>sample_page.h</b><br/>SampleState<br/>SampleHooks<br/>state()<br/>params()<br/>listJobs()<br/>cancelJob()<br/>dismissJob()<br/>SamplePage<br/>… +6"]:::c97
+        n_tests_view_test_canvas_cpp["<b>test_canvas.cpp</b><br/>legacyModuleView()<br/>background()<br/>points()"]:::c97
+        n_tests_view_test_grid_cpp["<b>test_grid.cpp</b><br/>a()<br/>b()"]:::c97
+        n_tests_view_test_input_style_cpp["<b>test_input_style.cpp</b><br/>press()<br/>role()<br/>big()<br/>long_text()"]:::c97
+        n_tests_view_test_music_widgets_cpp["<b>test_music_widgets.cpp</b><br/>pressAt()<br/>canvas()"]:::c97
+        n_tests_view_test_public_headers_cpp["<b>test_public_headers.cpp</b><br/>includeLines()<br/>in()<br/>lower()"]:::c97
+        n_tests_view_test_qr_and_widgets_cpp["<b>test_qr_and_widgets.cpp</b><br/>checkFinderAt()<br/>readFormatCopies()<br/>fn()<br/>extracted()<br/>payload_v7()<br/>payload_666()<br/>payload_800()<br/>payload_858()<br/>… +1"]:::c97
+        n_tests_view_test_qr_decode_cpp["<b>test_qr_decode.cpp</b><br/>modulesOf()<br/>modules()<br/>renderRgba()<br/>rgba()<br/>buffer()<br/>blank()<br/>rng()<br/>noise()<br/>… +2"]:::c97
+        n_tests_view_test_sample_page_cpp["<b>test_sample_page.cpp</b><br/>FakeSampleHooks<br/>drawFrame()<br/>transcriptHas()<br/>sampleJobs()<br/>page()"]:::c97
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_gui_main_cpp["main.cpp"]:::c55
+        n_examples_hello_gui_main_cpp["main.cpp"]:::c56
     end
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c59
+        n_tests_gui_gui_test_app_h["gui_test_app.h"]:::c60
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c62
-        n_include_ithaca_hooks_params_h["params.h"]:::c62
-        n_include_ithaca_hooks_state_h["state.h"]:::c62
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c63
+        n_include_ithaca_hooks_params_h["params.h"]:::c63
+        n_include_ithaca_hooks_state_h["state.h"]:::c63
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c88
-        n_include_ithaca_testkit_golden_h["golden.h"]:::c88
-        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c88
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c88
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c89
+        n_include_ithaca_testkit_golden_h["golden.h"]:::c89
+        n_include_ithaca_testkit_probe_canvas_h["probe_canvas.h"]:::c89
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c89
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c95
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c95
-        n_include_ithaca_view_format_h["format.h"]:::c95
-        n_include_ithaca_view_geometry_h["geometry.h"]:::c95
-        n_include_ithaca_view_grid_h["grid.h"]:::c95
-        n_include_ithaca_view_input_h["input.h"]:::c95
-        n_include_ithaca_view_keyboard_h["keyboard.h"]:::c95
-        n_include_ithaca_view_level_meter_h["level_meter.h"]:::c95
-        n_include_ithaca_view_qr_code_h["qr_code.h"]:::c95
-        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c95
-        n_include_ithaca_view_spacing_h["spacing.h"]:::c95
-        n_include_ithaca_view_style_h["style.h"]:::c95
-        n_include_ithaca_view_ui_h["ui.h"]:::c95
-        n_include_ithaca_view_widgets_ext_h["widgets_ext.h"]:::c95
+        n_include_ithaca_view_app_h["app.h"]:::c96
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c96
+        n_include_ithaca_view_format_h["format.h"]:::c96
+        n_include_ithaca_view_geometry_h["geometry.h"]:::c96
+        n_include_ithaca_view_grid_h["grid.h"]:::c96
+        n_include_ithaca_view_input_h["input.h"]:::c96
+        n_include_ithaca_view_keyboard_h["keyboard.h"]:::c96
+        n_include_ithaca_view_level_meter_h["level_meter.h"]:::c96
+        n_include_ithaca_view_qr_code_h["qr_code.h"]:::c96
+        n_include_ithaca_view_qr_decode_h["qr_decode.h"]:::c96
+        n_include_ithaca_view_spacing_h["spacing.h"]:::c96
+        n_include_ithaca_view_style_h["style.h"]:::c96
+        n_include_ithaca_view_ui_h["ui.h"]:::c96
+        n_include_ithaca_view_widgets_ext_h["widgets_ext.h"]:::c96
     end
     n_examples_hello_gui_main_cpp --> n_tests_view_sample_page_h
     n_tests_gui_gui_test_app_h --> n_tests_view_sample_page_h
@@ -204,6 +204,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

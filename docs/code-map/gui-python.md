@@ -6,11 +6,11 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui_python["gui-python"]
-        n_python_ithaca_gui___init___py["<b>__init__.py</b><br/>DiagnosticKind<br/>StatusKind<br/>Box<br/>center()<br/>BannerResult<br/>_to_c_box()<br/>set_theme()<br/>current_theme()<br/>… +72"]:::c57
-        n_python_ithaca_gui__native_py["<b>_native.py</b><br/>GuiError<br/>LibraryNotFoundError<br/>WidgetNotFoundError<br/>library_file_name()<br/>header_path()<br/>library_path()<br/>declarations()<br/>function_names()<br/>… +6"]:::c57
+        n_python_ithaca_gui___init___py["<b>__init__.py</b><br/>DiagnosticKind<br/>StatusKind<br/>Box<br/>center()<br/>BannerResult<br/>_to_c_box()<br/>set_theme()<br/>current_theme()<br/>… +72"]:::c58
+        n_python_ithaca_gui__native_py["<b>_native.py</b><br/>GuiError<br/>LibraryNotFoundError<br/>WidgetNotFoundError<br/>library_file_name()<br/>header_path()<br/>library_path()<br/>declarations()<br/>function_names()<br/>… +6"]:::c58
     end
     subgraph n_sg_gui_python_tests["gui-python-tests"]
-        n_python_tests_test_gui_py["test_gui.py"]:::c58
+        n_python_tests_test_gui_py["test_gui.py"]:::c59
     end
     n_python_tests_test_gui_py --> n_python_ithaca_gui___init___py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -117,6 +117,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

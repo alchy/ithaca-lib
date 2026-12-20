@@ -55,15 +55,18 @@ flowchart LR
     subgraph n_sg_ap_secure_tests["ap_secure-tests"]
         n_tests_ap_secure_test_device_channel_cpp["test_device_channel.cpp"]:::c22
     end
+    subgraph n_sg_ap_testkit["ap_testkit"]
+        n_src_ap_testkit_session_pair_cpp["session_pair.cpp"]:::c23
+    end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c51
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c51
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c52
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c52
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c69
+        n_include_ithaca_log_log_h["log.h"]:::c70
     end
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_ap_identity_device_list_keeper_h
     n_include_ithaca_ap_control_device_session_h --> n_include_ithaca_ap_identity_device_list_keeper_h
@@ -90,6 +93,7 @@ flowchart LR
     n_src_ap_identity_device_list_keeper_cpp --> n_include_ithaca_ap_events_event_h
     n_src_ap_identity_device_list_keeper_cpp --> n_include_ithaca_ap_identity_device_list_keeper_h
     n_src_ap_profile_profile_cpp --> n_include_ithaca_ap_identity_device_list_h
+    n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_control_control_test_relay_h --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_identity_device_list_h
@@ -202,6 +206,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

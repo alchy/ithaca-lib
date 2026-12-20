@@ -1,5 +1,5 @@
 // @component ap_events
-// @purpose   Deterministicky log udalosti protokolu ap: katalog, koder zpravy {"event":...} a zapis do ithaca::log.
+// @purpose   Deterministicky log udalosti protokolu ap: katalog, koder zpravy {"event":...} a zapis do ithaca::log; tentyz koder pro katalog aplikace (EventCatalog).
 // @depends   core, log
 // @thread    any
 //
@@ -117,6 +117,31 @@ Result<std::string> encodeEvent(const EventSpec& spec, std::span<const Field> fi
 Result<std::string> encodeEvent(const EventSpec& spec, std::initializer_list<Field> fields);
 Status writeEvent(log::Logger& logger, const EventSpec& spec, std::span<const Field> fields);
 Status writeEvent(log::Logger& logger, const EventSpec& spec, std::initializer_list<Field> fields);
+
+// Katalog aplikace: tabulka udalosti stejneho tvaru jako katalog protokolu (jmeno, uroven, kanal,
+// pole s typy a vycty). Aplikace ji typicky generuje ze svych schemat jako staticke pole EventSpec
+// a k nemu vycet indexu; ukazatele musi zit, dokud se pise. Zprava je bajtove shodna s katalogem
+// protokolu (stejny koder). Katalog protokolu se tim nemeni.
+struct EventCatalog {
+    const EventSpec* events = nullptr;
+    size_t           event_count = 0;
+};
+
+// Kontrola tvaru katalogu (volat jednou pri startu nebo v testu): neprazdna a jedinecna jmena
+// udalosti, kanal neprazdny a mimo jmenny prostor protokolu "ap.", pole s neprazdnymi
+// a jedinecnymi jmeny (ne "event"), znamy typ, vycet s aspon jednou hodnotou.
+// Chyba: InvalidArgument (zprava jmenuje udalost a pole). Vlakno: libovolne.
+Status validateCatalog(const EventCatalog& catalog);
+// Udalost katalogu podle jmena, nebo nullptr. Vlakno: libovolne, RT-SAFE.
+const EventSpec* findEvent(const EventCatalog& catalog, std::string_view name) noexcept;
+
+// Jako encodeEvent / writeEvent pro udalost katalogu protokolu; `index` = poradi udalosti
+// v katalogu aplikace (od 0). Chyba: InvalidArgument (index mimo katalog, jiny pocet poli, typ
+// hodnoty nesedi, hodnota mimo vycet, id spatne delky, text neni UTF-8). Pri chybe se nic nezapise.
+Result<std::string> encodeEvent(const EventCatalog& catalog, size_t index, std::span<const Field> fields);
+Result<std::string> encodeEvent(const EventCatalog& catalog, size_t index, std::initializer_list<Field> fields);
+Status writeEvent(log::Logger& logger, const EventCatalog& catalog, size_t index, std::span<const Field> fields);
+Status writeEvent(log::Logger& logger, const EventCatalog& catalog, size_t index, std::initializer_list<Field> fields);
 
 // Zkraceny e-mail do logu: prvni znak casti pred "@", "***", "@" a cela domena, malymi pismeny
 // ASCII ("tomas@firma.cz" -> "t***@firma.cz"). Chybu nehlasi.

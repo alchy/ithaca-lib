@@ -31,7 +31,7 @@ if(ITHACA_LIB_WITH_AP)
     # pisi jen do docasnych slozek (tests/io/io_test_dir.h).
     _ap_tests(connection ithaca::ap_connection ithaca::ap_control ithaca::ap_transport ${_ap_all})
     _ap_tests(profile ithaca::ap_profile ithaca::ap_control ithaca::ap_transport ${_ap_all})
-    _ap_tests(device ithaca::ap_device ithaca::ap_profile ithaca::ap_control ${_ap_all})
+    _ap_tests(device ithaca::ap_device ithaca::ap_testkit ithaca::ap_profile ithaca::ap_control ${_ap_all})
     # Mistni webove rozhrani bez relay a bez sluzby aplikace: server HTTP na 127.0.0.1, ochrana
     # pozadavku, vlastni sluzba a stranka testu.
     _ap_tests(local_ui ithaca::ap_local_web ithaca::net ${_ap_all})
@@ -75,9 +75,12 @@ if(ITHACA_LIB_WITH_AP)
     # Ploche C API proti sdilene knihovne ap (jen symboly z ap_c.h); header_check.c overuje,
     # ze hlavicku prelozi cisty C. Na Windows test najde ap.dll pres PATH.
     ithaca_add_test(test_ap_c_api "${CMAKE_CURRENT_SOURCE_DIR}/c_api/test_ap_c.cpp" ithaca::ap_shared)
-    target_sources(test_ap_c_api PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/c_api/header_check.c")
+    target_sources(test_ap_c_api PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/c_api/header_check.c"
+                                         "${CMAKE_CURRENT_SOURCE_DIR}/c_api/header_order_check.c")
     set_tests_properties(test_ap_c_api PROPERTIES
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:ithaca_ap_shared>")
+    # Rozsireni C API (ap_c_extension.h) proti objektove knihovne ithaca::ap_c (bez sdilene knihovny).
+    ithaca_add_test(test_ap_c_extension "${CMAKE_CURRENT_SOURCE_DIR}/c_api/test_ap_c_extension.cpp" ithaca::ap_c)
 
     # Katalog udalosti v knihovne (event_id.h, event_catalog_table.inc) musi odpovidat log-events.json.
     ithaca_find_python(ITHACA_LIB_PYTHON)

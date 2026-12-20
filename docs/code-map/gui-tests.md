@@ -6,52 +6,52 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_gui_tests["gui-tests"]
-        n_tests_gui_example_gui_cpp["<b>example_gui.cpp</b><br/>CounterApp<br/>CounterApp()<br/>draw()<br/>runCounterHeadless()"]:::c59
-        n_tests_gui_gui_test_app_h["<b>gui_test_app.h</b><br/>TempDir<br/>testSpec()<br/>solidImage()<br/>FakeSampleHooks<br/>ProbeLog<br/>ProbeApp<br/>draw()<br/>onDrop()<br/>… +2"]:::c59
-        n_tests_gui_test_dialogs_theme_cpp["<b>test_dialogs_theme.cpp</b>"]:::c59
-        n_tests_gui_test_headless_cpp["<b>test_headless.cpp</b><br/>openProbe()<br/>frames()<br/>click()<br/>EverythingApp<br/>draw()"]:::c59
-        n_tests_gui_test_images_cpp["<b>test_images.cpp</b><br/>solid()<br/>firstByte()<br/>images()"]:::c59
-        n_tests_gui_test_input_map_cpp["<b>test_input_map.cpp</b><br/>ShortcutLog<br/>ShortcutApp<br/>draw()<br/>openShortcutApp()<br/>pressS()"]:::c59
-        n_tests_gui_test_last_box_cpp["<b>test_last_box.cpp</b><br/>BoxLog<br/>BoxApp<br/>draw()<br/>clickAt()<br/>ParamApp"]:::c59
-        n_tests_gui_test_status_texts_cpp["<b>test_status_texts.cpp</b><br/>StatusLog<br/>StatusApp<br/>draw()<br/>badgeText()<br/>jobs()"]:::c59
-        n_tests_gui_test_table_cpp["<b>test_table.cpp</b><br/>TableLog<br/>TableApp<br/>draw()"]:::c59
-        n_tests_gui_test_widgets_cpp["<b>test_widgets.cpp</b><br/>GalleryApp<br/>GalleryApp()<br/>draw()<br/>Gallery<br/>frames()<br/>move()<br/>press()<br/>release()<br/>… +3"]:::c59
-        n_tests_gui_test_window_cpp["<b>test_window.cpp</b><br/>openProbe()<br/>pixelAt()<br/>distinctColors()<br/>PixelApp<br/>PixelApp()<br/>draw()<br/>redLevels()<br/>main()<br/>… +1"]:::c59
+        n_tests_gui_example_gui_cpp["<b>example_gui.cpp</b><br/>CounterApp<br/>CounterApp()<br/>draw()<br/>runCounterHeadless()"]:::c60
+        n_tests_gui_gui_test_app_h["<b>gui_test_app.h</b><br/>TempDir<br/>testSpec()<br/>solidImage()<br/>FakeSampleHooks<br/>ProbeLog<br/>ProbeApp<br/>draw()<br/>onDrop()<br/>… +2"]:::c60
+        n_tests_gui_test_dialogs_theme_cpp["<b>test_dialogs_theme.cpp</b>"]:::c60
+        n_tests_gui_test_headless_cpp["<b>test_headless.cpp</b><br/>openProbe()<br/>frames()<br/>click()<br/>EverythingApp<br/>draw()"]:::c60
+        n_tests_gui_test_images_cpp["<b>test_images.cpp</b><br/>solid()<br/>firstByte()<br/>images()"]:::c60
+        n_tests_gui_test_input_map_cpp["<b>test_input_map.cpp</b><br/>ShortcutLog<br/>ShortcutApp<br/>draw()<br/>openShortcutApp()<br/>pressS()"]:::c60
+        n_tests_gui_test_last_box_cpp["<b>test_last_box.cpp</b><br/>BoxLog<br/>BoxApp<br/>draw()<br/>clickAt()<br/>ParamApp"]:::c60
+        n_tests_gui_test_status_texts_cpp["<b>test_status_texts.cpp</b><br/>StatusLog<br/>StatusApp<br/>draw()<br/>badgeText()<br/>jobs()"]:::c60
+        n_tests_gui_test_table_cpp["<b>test_table.cpp</b><br/>TableLog<br/>TableApp<br/>draw()"]:::c60
+        n_tests_gui_test_widgets_cpp["<b>test_widgets.cpp</b><br/>GalleryApp<br/>GalleryApp()<br/>draw()<br/>Gallery<br/>frames()<br/>move()<br/>press()<br/>release()<br/>… +3"]:::c60
+        n_tests_gui_test_window_cpp["<b>test_window.cpp</b><br/>openProbe()<br/>pixelAt()<br/>distinctColors()<br/>PixelApp<br/>PixelApp()<br/>draw()<br/>redLevels()<br/>main()<br/>… +1"]:::c60
     end
     subgraph n_sg_gui["gui"]
-        n_include_ithaca_gui_app_h["app.h"]:::c56
-        n_include_ithaca_gui_images_h["images.h"]:::c56
-        n_include_ithaca_gui_texts_h["texts.h"]:::c56
-        n_include_ithaca_gui_theme_h["theme.h"]:::c56
-        n_src_gui_dialog_results_h["dialog_results.h"]:::c56
-        n_src_gui_input_map_h["input_map.h"]:::c56
-        n_src_gui_theme_internal_h["theme_internal.h"]:::c56
+        n_include_ithaca_gui_app_h["app.h"]:::c57
+        n_include_ithaca_gui_images_h["images.h"]:::c57
+        n_include_ithaca_gui_texts_h["texts.h"]:::c57
+        n_include_ithaca_gui_theme_h["theme.h"]:::c57
+        n_src_gui_dialog_results_h["dialog_results.h"]:::c57
+        n_src_gui_input_map_h["input_map.h"]:::c57
+        n_src_gui_theme_internal_h["theme_internal.h"]:::c57
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c62
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c63
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_image_h["image.h"]:::c67
+        n_include_ithaca_io_image_h["image.h"]:::c68
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c88
-        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c88
-        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c88
+        n_include_ithaca_testkit_fake_hooks_h["fake_hooks.h"]:::c89
+        n_include_ithaca_testkit_fake_renderer_h["fake_renderer.h"]:::c89
+        n_include_ithaca_testkit_recording_ui_h["recording_ui.h"]:::c89
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_i18n_h["i18n.h"]:::c93
+        n_include_ithaca_util_i18n_h["i18n.h"]:::c94
     end
     subgraph n_sg_view["view"]
-        n_include_ithaca_view_app_h["app.h"]:::c95
-        n_include_ithaca_view_canvas_h["canvas.h"]:::c95
-        n_include_ithaca_view_grid_h["grid.h"]:::c95
-        n_include_ithaca_view_input_h["input.h"]:::c95
-        n_include_ithaca_view_keyboard_h["keyboard.h"]:::c95
-        n_include_ithaca_view_style_h["style.h"]:::c95
-        n_include_ithaca_view_ui_h["ui.h"]:::c95
+        n_include_ithaca_view_app_h["app.h"]:::c96
+        n_include_ithaca_view_canvas_h["canvas.h"]:::c96
+        n_include_ithaca_view_grid_h["grid.h"]:::c96
+        n_include_ithaca_view_input_h["input.h"]:::c96
+        n_include_ithaca_view_keyboard_h["keyboard.h"]:::c96
+        n_include_ithaca_view_style_h["style.h"]:::c96
+        n_include_ithaca_view_ui_h["ui.h"]:::c96
     end
     subgraph n_sg_view_tests["view-tests"]
-        n_tests_view_sample_page_h["sample_page.h"]:::c96
+        n_tests_view_sample_page_h["sample_page.h"]:::c97
     end
     n_tests_gui_example_gui_cpp --> n_include_ithaca_gui_app_h
     n_tests_gui_example_gui_cpp --> n_include_ithaca_io_image_h
@@ -213,6 +213,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

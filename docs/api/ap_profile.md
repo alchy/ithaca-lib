@@ -80,6 +80,10 @@ může přes `Profile::Options::device_keys` (i `Device::Options::device_keys`) 
 
 ## Rozhraní
 
+<!-- doc-check
+#include <ithaca/ap/profile/profile.h>
+namespace profile = ithaca::ap::profile;
+-->
 ```cpp
 profile::Profile::Options options;
 options.directory = "C:/profily/a";        // prázdné = ITHACA_CONFIG_DIR / výchozí složka
@@ -122,3 +126,4 @@ Texty chyb jsou anglicky, nesou jméno souboru a nikdy obsah klíčů.
 |---|---|
 | `test_ap_profile_profile` | založení a nové otevření, práva souborů, zámek, `create = false`, nastavení a jeho meze, poškození každého souboru, účet a pravidla přijetí seznamu (starší, rozdvojený, podvržený, návrat zpět na disku), připnutí klíče služby a chyba při jeho změně, `ITHACA_CONFIG_DIR` |
 | `test_io_private_file` | `io::writePrivateFile`, `io::isPrivateFile`, `io::FileLock` |
+| `test_io_private_file_read_shred` | `io::readPrivateFile` (0600 / 0400 projde, 0640 / 0604, odkaz a složka ne, `NotFound`, mez), `io::shredFile` (přepis nulami, smazání i bez práva zápisu, odkaz se nenásleduje) |

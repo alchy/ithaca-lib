@@ -108,6 +108,21 @@ class LogEventTests(unittest.TestCase):
         for example in self.fixture["email_hint"]:
             self.assertEqual(core.email_hint(example["email"]), example["email_hint"])
 
+    def test_app_catalog_mirror_of_the_protocol_catalog_gives_the_same_bytes(self):
+        # Katalog aplikace se stejnymi udalostmi (kanal mimo "ap.*") da bajtove tytez zpravy jako C++.
+        mirror = {"enums": self.fixture["enums"],
+                  "events": [dict(event, channel="mirror." + event["channel"]) for event in self.fixture["events"]]}
+        with core.AppEventCatalog(mirror) as catalog:
+            for event, example in zip(self.fixture["events"], self.fixture["examples"]):
+                message = __import__("json").loads(example["message"])
+                fields = {}
+                for field in event["fields"]:
+                    value = message[field["name"]]
+                    fields[field["name"]] = bytes.fromhex(value) if field["type"] in ("id16", "id32", "fingerprint") else value
+                encoded = catalog.encode(event["event"], fields)
+                self.assertEqual(encoded.message, example["message"], event["event"])
+                self.assertEqual((encoded.channel, encoded.level), ("mirror." + example["channel"], example["level"]))
+
     def test_missing_text_field_is_empty_and_other_types_are_required(self):
         # Pole typu text smi chybet ("" = nezname): pole pridane do katalogu nerozbije starsiho volajiciho.
         common = {"realm": "konzole", "node": "1", "device_id": b"", "user_id": "spravce",
@@ -269,3 +284,45 @@ class HelperTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AppEventCatalogTests(unittest.TestCase):
+    """Konformita C++ = Python nad app-events.json (tytez zpravy kontroluje test_ap_events_encode)."""
+
+    def setUp(self):
+        self.fixture = load_fixture("app-events.json")
+        self.types = {event["event"]: {field["name"]: field["type"] for field in event["fields"]}
+                      for event in self.fixture["catalog"]["events"]}
+
+    def values(self, event: str, fields: dict) -> dict:
+        types = self.types.get(event, {})
+        return {name: bytes.fromhex(value) if types.get(name) in ("id16", "id32", "fingerprint") else value
+                for name, value in fields.items()}
+
+    def test_golden_messages(self):
+        with core.AppEventCatalog(self.fixture["catalog"]) as catalog:
+            for case in self.fixture["cases"]:
+                encoded = catalog.encode(case["event"], self.values(case["event"], case["fields"]))
+                self.assertEqual(dict(encoded), {key: case[key] for key in ("channel", "level", "message")}, case["event"])
+            self.assertEqual(catalog.encode("app_grant_changed", self.values("app_grant_changed", {
+                "peer_device_id": "CD" * 32, "side": "left", "granted": True, "valid_for": 1,
+                "note": core.email_hint("Tomas@Firma.cz")})).message.split('"note":')[1], '"t***@firma.cz"}')
+
+    def test_invalid_values(self):
+        with core.AppEventCatalog(self.fixture["catalog"]) as catalog:
+            for case in self.fixture["invalid_values"]:
+                with self.assertRaises(ap.InvalidArgumentError, msg=case["description"]):
+                    catalog.encode(case["event"], self.values(case["event"], case["fields"]))
+
+    def test_invalid_catalogs(self):
+        for case in self.fixture["invalid_catalogs"]:
+            with self.assertRaises(ap.InvalidArgumentError, msg=case["description"]):
+                core.AppEventCatalog(case["catalog"])
+        with self.assertRaises(ap.InvalidArgumentError):
+            core.AppEventCatalog({"events": [], "unknown": 1})
+
+    def test_closed_catalog(self):
+        catalog = core.AppEventCatalog(self.fixture["catalog"])
+        catalog.free()
+        with self.assertRaises(ValueError):
+            catalog.encode("app_started", {})

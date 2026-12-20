@@ -122,6 +122,7 @@ Generické sdílené komponenty nad `Ui` a `Canvas` (`view/qr_code.h`, `view/wid
   audit LIB-1; test `test_view_qr_decode`): desktop tak přečte párovací nebo TOTP QR z obrázku či
   snímku kamery bez cizí knihovny.
 
+  <!-- doc-check: skip - vypis podpisu -->
   ```cpp
   namespace ithaca::view {
   inline constexpr int kQrMaxImageSide = 4096;

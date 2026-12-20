@@ -6,22 +6,22 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
-        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>setUp()<br/>tearDown()<br/>start_server()<br/>stop_server()<br/>call()<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>… +10"]:::c80
-        n_orchestrator_tests_test_project_py["<b>test_project.py</b><br/>ServerCase<br/>setUp()<br/>tearDown()<br/>prepare()<br/>raw()<br/>call()<br/>DefaultBehaviorTest<br/>test_meta_shape_unchanged()<br/>… +66"]:::c80
+        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>setUp()<br/>tearDown()<br/>start_server()<br/>stop_server()<br/>call()<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>… +10"]:::c81
+        n_orchestrator_tests_test_project_py["<b>test_project.py</b><br/>ServerCase<br/>setUp()<br/>tearDown()<br/>prepare()<br/>raw()<br/>call()<br/>DefaultBehaviorTest<br/>test_meta_shape_unchanged()<br/>… +67"]:::c81
     end
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_architecture_py["architecture.py"]:::c77
-        n_orchestrator_db_py["db.py"]:::c77
-        n_orchestrator_designtokens_py["designtokens.py"]:::c77
-        n_orchestrator_features_py["features.py"]:::c77
-        n_orchestrator_glossary_py["glossary.py"]:::c77
-        n_orchestrator_library_usage_py["library_usage.py"]:::c77
-        n_orchestrator_mockups_py["mockups.py"]:::c77
-        n_orchestrator_project_py["project.py"]:::c77
-        n_orchestrator_rules_py["rules.py"]:::c77
-        n_orchestrator_sails_py["sails.py"]:::c77
-        n_orchestrator_screens_py["screens.py"]:::c77
-        n_orchestrator_server_py["server.py"]:::c77
+        n_orchestrator_architecture_py["architecture.py"]:::c78
+        n_orchestrator_db_py["db.py"]:::c78
+        n_orchestrator_designtokens_py["designtokens.py"]:::c78
+        n_orchestrator_features_py["features.py"]:::c78
+        n_orchestrator_glossary_py["glossary.py"]:::c78
+        n_orchestrator_library_usage_py["library_usage.py"]:::c78
+        n_orchestrator_mockups_py["mockups.py"]:::c78
+        n_orchestrator_project_py["project.py"]:::c78
+        n_orchestrator_rules_py["rules.py"]:::c78
+        n_orchestrator_sails_py["sails.py"]:::c78
+        n_orchestrator_screens_py["screens.py"]:::c78
+        n_orchestrator_server_py["server.py"]:::c78
     end
     n_orchestrator_tests_test_api_py --> n_orchestrator_server_py
     n_orchestrator_tests_test_project_py --> n_orchestrator_architecture_py
@@ -140,10 +140,11 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `orchestrator/tests/test_api.py` | Testy REST API nad docasnou databazi. | orchestrator | – | `ApiTest`, `setUp()`, `tearDown()`, `start_server()`, `stop_server()`, `call()`, `test_journal_create_and_filter()`, `test_validation_errors()`, `test_question_answer_sets_status_and_user_event()`, `test_links()`, `test_previews_copy_and_serve_image()`, `test_streams_link_journal_and_backlog()`, `test_migration_adds_new_columns()`, `test_since_id_and_order()`, `test_state_and_persistence_across_restart()`, `test_foreign_host_and_origin_are_rejected()`, `test_static_page_and_traversal()`, `test_concurrent_writes()` |
-| `orchestrator/tests/test_project.py` | Testy projektove konfigurace orchestratoru (project.json). | orchestrator | – | `ServerCase`, `setUp()`, `tearDown()`, `prepare()`, `raw()`, `call()`, `DefaultBehaviorTest`, `test_meta_shape_unchanged()`, `test_project_routes_absent()`, `test_codemap_roots_default()`, `test_streams_without_progress()`, `test_links_without_status()`, `test_default_section_general()`, `ProjectTest`, `test_meta_and_sections()`, `test_findings_crud()`, `test_test_results()`, `test_documents_listing()`, `test_document_read_returns_raw_markdown()`, `test_document_traversal_rejected()`, `test_diagrams_listing_and_headers()`, `test_diagrams_traversal_rejected()`, `test_modules_listing()`, `test_module_detail()`, `test_html_document_only_raw_with_sandbox()`, `test_orchestrator_api_document_listed()`, `test_architecture_per_section_files()`, `test_module_id_fields()`, `test_client_refuses_foreign_project()`, `test_glossary()`, `test_features_derived_state()`, `test_mockups_copied_and_served_sandboxed()`, `test_mockup_feedback_rows()`, `test_screens_review_and_feature_cap()`, `test_notes_links_and_posts()`, `test_reference_validation()`, `test_owner_warning_in_journal()`, `test_gui_design()`, `test_gui_design_tokens_showcase()`, `test_rules()`, `test_sails_generated()`, `test_broken_architecture_reported()`, `test_progress_field()`, `call_as()`, `test_coordinator_only_changes()`, `test_gates_and_checks()`, `test_repository_scan()`, `test_library_usage()`, `FeaturesParseTest`, `test_parse()`, `ScreensParseTest`, `test_inject_shim()`, `DesignTokensParseTest`, `GuiConfigTest`, `test_invalid_gui_rejected()`, `test_shim_opens_view()`, `test_mockup_previous_validated()`, `test_mockup_csp_origin()`, `LauncherProjectTest`, `test_status_paths()`, `SailsLogicTest`, `test_transitive_reduction()`, `test_cycles()`, `test_lessons_by_header()`, `test_feature_ends_at_other_heading()`, `test_rules_lessons()`, `GlossaryParseTest`, `ArchitectureParseTest`, `test_invalid()`, `test_layers_order_from_modules()`, `LoadProjectTest`, `write()`, `test_invalid_configs()`, `test_relative_paths()` |
+| `orchestrator/tests/test_project.py` | Testy projektove konfigurace orchestratoru (project.json). | orchestrator | – | `ServerCase`, `setUp()`, `tearDown()`, `prepare()`, `raw()`, `call()`, `DefaultBehaviorTest`, `test_meta_shape_unchanged()`, `test_project_routes_absent()`, `test_codemap_roots_default()`, `test_streams_without_progress()`, `test_links_without_status()`, `test_default_section_general()`, `ProjectTest`, `test_meta_and_sections()`, `test_findings_crud()`, `test_test_results()`, `test_documents_listing()`, `test_document_read_returns_raw_markdown()`, `test_document_traversal_rejected()`, `test_diagrams_listing_and_headers()`, `test_diagrams_traversal_rejected()`, `test_modules_listing()`, `test_module_detail()`, `test_html_document_only_raw_with_sandbox()`, `test_orchestrator_api_document_listed()`, `test_architecture_per_section_files()`, `test_module_id_fields()`, `test_client_refuses_foreign_project()`, `test_glossary()`, `test_features_derived_state()`, `test_mockups_copied_and_served_sandboxed()`, `test_mockup_feedback_rows()`, `test_screens_review_and_feature_cap()`, `test_notes_links_and_posts()`, `test_reference_validation()`, `test_owner_warning_in_journal()`, `test_gui_design()`, `test_gui_design_tokens_showcase()`, `test_pages()`, `test_rules()`, `test_sails_generated()`, `test_broken_architecture_reported()`, `test_progress_field()`, `call_as()`, `test_coordinator_only_changes()`, `test_gates_and_checks()`, `test_repository_scan()`, `test_library_usage()`, `FeaturesParseTest`, `test_parse()`, `ScreensParseTest`, `test_inject_shim()`, `DesignTokensParseTest`, `GuiConfigTest`, `test_invalid_gui_rejected()`, `test_shim_opens_view()`, `test_mockup_previous_validated()`, `test_mockup_csp_origin()`, `LauncherProjectTest`, `test_status_paths()`, `SailsLogicTest`, `test_transitive_reduction()`, `test_cycles()`, `test_lessons_by_header()`, `test_feature_ends_at_other_heading()`, `test_rules_lessons()`, `GlossaryParseTest`, `ArchitectureParseTest`, `test_invalid()`, `test_layers_order_from_modules()`, `LoadProjectTest`, `write()`, `test_invalid_configs()`, `test_relative_paths()` |

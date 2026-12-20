@@ -4,7 +4,7 @@ Generováno nástrojem `tools/codemap.py` z `ithaca-lib`; ručně neupravovat.
 
 Diagramy jsou v Mermaidu. Velké plátno s posunem a přiblížením nabízí orchestrátor (záložka Mapa kódu).
 
-Souborů: 675, komponent: 104, vazeb: 1745.
+Souborů: 725, komponent: 105, vazeb: 1859.
 
 - [Přehled komponent](overview.md)
 - [ap-python](ap-python.md)
@@ -30,6 +30,7 @@ Souborů: 675, komponent: 104, vazeb: 1745.
 - [ap_profile-tests](ap_profile-tests.md)
 - [ap_secure](ap_secure.md)
 - [ap_secure-tests](ap_secure-tests.md)
+- [ap_testkit](ap_testkit.md)
 - [ap_transport](ap_transport.md)
 - [ap_transport-tests](ap_transport-tests.md)
 - [artifact](artifact.md)

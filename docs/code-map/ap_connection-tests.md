@@ -32,21 +32,21 @@ flowchart LR
         n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
     end
     subgraph n_sg_ap_transport["ap_transport"]
-        n_include_ithaca_ap_transport_http_client_h["http_client.h"]:::c23
-        n_include_ithaca_ap_transport_link_h["link.h"]:::c23
-        n_include_ithaca_ap_transport_link_runner_h["link_runner.h"]:::c23
-        n_include_ithaca_ap_transport_memory_link_h["memory_link.h"]:::c23
-        n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c23
-        n_include_ithaca_ap_transport_transport_options_h["transport_options.h"]:::c23
-        n_include_ithaca_ap_transport_udp_link_h["udp_link.h"]:::c23
-        n_include_ithaca_ap_transport_websocket_link_h["websocket_link.h"]:::c23
+        n_include_ithaca_ap_transport_http_client_h["http_client.h"]:::c24
+        n_include_ithaca_ap_transport_link_h["link.h"]:::c24
+        n_include_ithaca_ap_transport_link_runner_h["link_runner.h"]:::c24
+        n_include_ithaca_ap_transport_memory_link_h["memory_link.h"]:::c24
+        n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c24
+        n_include_ithaca_ap_transport_transport_options_h["transport_options.h"]:::c24
+        n_include_ithaca_ap_transport_udp_link_h["udp_link.h"]:::c24
+        n_include_ithaca_ap_transport_websocket_link_h["websocket_link.h"]:::c24
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_tls_h["tls.h"]:::c51
+        n_include_ithaca_crypto_tls_h["tls.h"]:::c52
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c75
-        n_include_ithaca_net_socket_h["socket.h"]:::c75
+        n_include_ithaca_net_punch_h["punch.h"]:::c76
+        n_include_ithaca_net_socket_h["socket.h"]:::c76
     end
     n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_codec_text_h
     n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_connection_dns_pin_h
@@ -181,6 +181,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

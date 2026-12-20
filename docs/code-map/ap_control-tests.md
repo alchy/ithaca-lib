@@ -6,12 +6,14 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_control_tests["ap_control-tests"]
-        n_tests_ap_control_control_test_relay_h["<b>control_test_relay.h</b><br/>roleOf()<br/>Peer<br/>Connection<br/>last()<br/>count()<br/>StoredAccount<br/>StoredRegistration<br/>StoredPairing<br/>… +22"]:::c10
+        n_tests_ap_control_control_test_relay_h["<b>control_test_relay.h</b><br/>roleOf()<br/>Peer<br/>Connection<br/>last()<br/>count()<br/>StoredAccount<br/>StoredRegistration<br/>StoredPairing<br/>… +24"]:::c10
         n_tests_ap_control_example_ap_control_cpp["<b>example_ap_control.cpp</b><br/>TinyRelay<br/>answer()<br/>pump()"]:::c10
         n_tests_ap_control_test_client_cpp["<b>test_client.cpp</b><br/>Scenario<br/>registered()<br/>logged()<br/>audited()<br/>RawRelay<br/>RawRelay()<br/>flush()<br/>send()<br/>… +3"]:::c10
         n_tests_ap_control_test_device_session_cpp["<b>test_device_session.cpp</b><br/>LegPipe<br/>message()<br/>deliver()<br/>legCloseReason()<br/>Side<br/>last()<br/>names()<br/>logged()<br/>… +13"]:::c10
         n_tests_ap_control_test_flows_cpp["<b>test_flows.cpp</b><br/>Scenario<br/>startRegistration()<br/>openRegistered()<br/>startDeviceAdd()<br/>registration()"]:::c10
+        n_tests_ap_control_test_flows_v2_cpp["<b>test_flows_v2.cpp</b><br/>logged()<br/>nonceOf()<br/>Scenario<br/>Scenario()<br/>openRegistered()<br/>startDeviceAdd()<br/>box()<br/>big()"]:::c10
         n_tests_ap_control_test_messages_cpp["<b>test_messages.cpp</b><br/>requestOfResult()<br/>max_box()<br/>oversized_box()"]:::c10
+        n_tests_ap_control_test_messages_v2_cpp["<b>test_messages_v2.cpp</b><br/>roundtripRequest()<br/>roundtripResult()<br/>roundtripNotification()<br/>filled()<br/>max_box()"]:::c10
         n_tests_ap_control_test_server_cpp["<b>test_server.cpp</b><br/>RawDevice<br/>flush()<br/>sendRaw()<br/>send()<br/>received()<br/>expectError()<br/>expectResult()<br/>command()<br/>… +8"]:::c10
     end
     subgraph n_sg_ap_control["ap_control"]
@@ -25,14 +27,15 @@ flowchart LR
     end
     subgraph n_sg_ap_secure["ap_secure"]
         n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
+        n_include_ithaca_ap_secure_pairing_h["pairing.h"]:::c21
         n_include_ithaca_ap_secure_relay_channel_h["relay_channel.h"]:::c21
         n_include_ithaca_ap_secure_secret_wrap_h["secret_wrap.h"]:::c21
         n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_p256_h["p256.h"]:::c51
-        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c51
-        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
+        n_include_ithaca_crypto_p256_h["p256.h"]:::c52
+        n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c52
+        n_include_ithaca_crypto_x25519_h["x25519.h"]:::c52
     end
     n_tests_ap_control_control_test_relay_h --> n_include_ithaca_ap_control_control_client_h
     n_tests_ap_control_control_test_relay_h --> n_include_ithaca_ap_control_control_server_h
@@ -54,7 +57,10 @@ flowchart LR
     n_tests_ap_control_test_device_session_cpp --> n_tests_ap_control_control_test_relay_h
     n_tests_ap_control_test_flows_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_control_test_flows_cpp --> n_tests_ap_control_control_test_relay_h
+    n_tests_ap_control_test_flows_v2_cpp --> n_include_ithaca_ap_secure_pairing_h
+    n_tests_ap_control_test_flows_v2_cpp --> n_tests_ap_control_control_test_relay_h
     n_tests_ap_control_test_messages_cpp --> n_include_ithaca_ap_control_messages_h
+    n_tests_ap_control_test_messages_v2_cpp --> n_include_ithaca_ap_control_messages_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_control_control_server_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_relay_channel_h
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
@@ -163,15 +169,18 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/ap/control/control_test_relay.h` | Testovaci relay v pameti: male uloziste uctu, registraci a parovani, ktere vyrizuje prikazy ControlServer a propojuje je s ControlClient bez site. | ap_control, ap_identity, ap_secure | – | `roleOf()`, `Peer`, `Connection`, `last()`, `count()`, `StoredAccount`, `StoredRegistration`, `StoredPairing`, `TestRelay`, `TestRelay()`, `addAccount()`, `clientAccount()`, `pump()`, `drop()`, `confirmEmail()`, `setRegistrationState()`, `expireRegistration()`, `expirePairing()`, `release()`, `notifyAccount()`, `snapshot()`, `logJson()`, `collect()`, `setList()`, `accountOfDevice()`, `pairingOfDevice()`, `later()`, `complete()`, `handle()`, `checkFlow()` |
+| `tests/ap/control/control_test_relay.h` | Testovaci relay v pameti: male uloziste uctu, registraci a parovani, ktere vyrizuje prikazy ControlServer a propojuje je s ControlClient bez site. | ap_control, ap_identity, ap_secure | – | `roleOf()`, `Peer`, `Connection`, `last()`, `count()`, `StoredAccount`, `StoredRegistration`, `StoredPairing`, `StoredMailboxItem`, `TestRelay`, `TestRelay()`, `addAccount()`, `clientAccount()`, `pump()`, `drop()`, `confirmEmail()`, `setRegistrationState()`, `expireRegistration()`, `expirePairing()`, `release()`, `notifyAccount()`, `snapshot()`, `logJson()`, `collect()`, `setList()`, `accountOfDevice()`, `pairingOfDevice()`, `later()`, `complete()`, `handle()`, `handleVersion2()`, `checkFlow()` |
 | `tests/ap/control/example_ap_control.cpp` | Prekladany priklad ze stranky docs/api/ap_control.md: hello a zacatek registrace mezi ControlClient a ControlServer s relay, ktery odpovida na prikazy. | ap_control, crypto | – | `TinyRelay`, `answer()`, `pump()` |
 | `tests/ap/control/test_client.cpp` | Test ControlClient: stavy operaci, navazani na pending po vypadku, odmitnuti vadnych zadosti a zprav, keepalive a konce spojeni. | crypto, ap_secure | – | `Scenario`, `registered()`, `logged()`, `audited()`, `RawRelay`, `RawRelay()`, `flush()`, `send()`, `received()`, `answerHello()`, `closed()` |
 | `tests/ap/control/test_device_session.cpp` | Test relace mezi zarizenimi (DeviceSession): dve relace proti sobe v pameti pres hloupou rouru, prenos 1 MiB, radne zavreni a utnuti, zaporne pripady a zalozeni z ControlClient. | crypto, ap_secure, ap_identity, ap_control | – | `LegPipe`, `message()`, `deliver()`, `legCloseReason()`, `Side`, `last()`, `names()`, `logged()`, `collect()`, `World`, `setDevice()`, `setKeys()`, `entry()`, `nextList()`, `config()`, `create()`, `open()`, `pump()`, `pattern()`, `data()`, `pipe()` |
 | `tests/ap/control/test_flows.cpp` | Test toku ridiciho spojeni: ControlClient proti ControlServer v pameti; bajty zprav a posloupnost logu se porovnavaji s control-flows.json. | ap_secure | – | `Scenario`, `startRegistration()`, `openRegistered()`, `startDeviceAdd()`, `registration()` |
+| `tests/ap/control/test_flows_v2.cpp` | Test toku verze 2: parovani se zavazkem (QR, kratky kod, neshoda zavazku, jedine otevreni), offline schranka a push, a vyjednani verze s protejskem verze 1. | ap_secure | – | `logged()`, `nonceOf()`, `Scenario`, `Scenario()`, `openRegistered()`, `startDeviceAdd()`, `box()`, `big()` |
 | `tests/ap/control/test_messages.cpp` | Test kodeku ridicich zprav: kazdy priklad z messages.json se dekoduje a zakoduje zpet na stejne bajty; vadne priklady a meze se odmitnou. | ap_control | – | `requestOfResult()`, `max_box()`, `oversized_box()` |
+| `tests/ap/control/test_messages_v2.cpp` | Test kodeku zprav verze 2: parovani se zavazkem (commit, challenge, reveal, claimed), offline schranka a push, nove chyby; puvodni typy si drzi jmena i hodnoty. | ap_control | – | `roundtripRequest()`, `roundtripResult()`, `roundtripNotification()`, `filled()`, `max_box()` |
 | `tests/ap/control/test_server.cpp` | Test ControlServer proti rucnimu zarizeni: ktera zprava je kdy dovolena, kroky brany, kontrola vysledku prikazu, casovace, fronta a vadne zpravy. | ap_control, ap_secure | – | `RawDevice`, `flush()`, `sendRaw()`, `send()`, `received()`, `expectError()`, `expectResult()`, `command()`, `helloMessage()`, `helloUnregistered()`, `helloRegistered()`, `logged()`, `pendingFor()`, `registerMessage()`, `device()`, `key()` |

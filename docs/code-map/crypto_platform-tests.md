@@ -6,20 +6,20 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
-        n_tests_crypto_platform_example_crypto_platform_cpp["<b>example_crypto_platform.cpp</b><br/>main()"]:::c54
-        n_tests_crypto_platform_platform_test_util_h["<b>platform_test_util.h</b><br/>processId()<br/>_getpid()<br/>uniqueName()<br/>TempDir<br/>TempDir()"]:::c54
-        n_tests_crypto_platform_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>Fixture<br/>filesIn()<br/>markerOf()<br/>readAll()<br/>in()<br/>scalarAccount()"]:::c54
-        n_tests_crypto_platform_test_secret_store_cpp["<b>test_secret_store.cpp</b><br/>Cleanup<br/>directoryContains()<br/>secret()<br/>too_big()<br/>dir()<br/>replacement()<br/>seen()<br/>codes()"]:::c54
+        n_tests_crypto_platform_example_crypto_platform_cpp["<b>example_crypto_platform.cpp</b><br/>main()"]:::c55
+        n_tests_crypto_platform_platform_test_util_h["<b>platform_test_util.h</b><br/>processId()<br/>_getpid()<br/>uniqueName()<br/>TempDir<br/>TempDir()"]:::c55
+        n_tests_crypto_platform_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>Fixture<br/>filesIn()<br/>markerOf()<br/>readAll()<br/>in()<br/>scalarAccount()"]:::c55
+        n_tests_crypto_platform_test_secret_store_cpp["<b>test_secret_store.cpp</b><br/>Cleanup<br/>directoryContains()<br/>secret()<br/>too_big()<br/>dir()<br/>replacement()<br/>seen()<br/>codes()"]:::c55
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c51
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c52
     end
     subgraph n_sg_crypto_platform["crypto_platform"]
-        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c53
-        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c53
+        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c54
+        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c54
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c67
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c68
     end
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_crypto_platform_device_keys_h
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_crypto_platform_secret_store_h
@@ -135,6 +135,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

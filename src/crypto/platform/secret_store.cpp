@@ -14,7 +14,6 @@
 #include <ithaca/io/private_file.h>
 #include <ithaca/util/utf8_path.h>
 
-#include <fstream>
 
 #include <string>
 #include <vector>
@@ -46,17 +45,10 @@ Result<std::string> slotHex(std::string_view domain, std::string_view service, s
 Result<std::vector<uint8_t>> readPrivateSmallFile(const std::string& path, size_t max_bytes) {
     const Result<bool> is_private = io::isPrivateFile(path);
     if (!is_private.ok()) return is_private.error();
+    // Predbezna kontrola jen kvuli kodu chyby: volna prava = VerificationFailed (io vraci Io).
     if (!is_private.value()) return makeError(ErrorCode::VerificationFailed, "file is not private to the user: " + path);
-    std::ifstream in(util::u8path(path), std::ios::binary);
-    if (!in) return makeError(ErrorCode::Io, "cannot open " + path);
-    std::vector<uint8_t> bytes;
-    char                 chunk[4096];
-    while (in.read(chunk, sizeof(chunk)) || in.gcount() > 0) {
-        bytes.insert(bytes.end(), chunk, chunk + in.gcount());
-        if (bytes.size() > max_bytes) return makeError(ErrorCode::Format, "file is larger than expected: " + path);
-    }
-    if (in.bad()) return makeError(ErrorCode::Io, "cannot read " + path);
-    return bytes;
+    // Samotne cteni (bez nasledovani odkazu, mez velikosti) dela io::readPrivateFile (doplnek S19 bod 13).
+    return io::readPrivateFile(path, max_bytes);
 }
 
 }  // namespace platform

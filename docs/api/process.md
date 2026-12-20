@@ -143,6 +143,12 @@ a `makeSimpleCommand("pause" | "resume" | "stop" | "ping")`; pole `id` doplní `
 
 ### Jednorázová úloha – `runProcessJob`
 
+<!-- doc-check
+#include <ithaca/process/process_job.h>
+#include <ithaca/tasks/job_manager.h>
+using namespace ithaca;
+tasks::JobManager jobs(1); tasks::JobSpec spec; process::ProcessSpec process_spec;
+-->
 ```cpp
 jobs.submit(spec, [=](tasks::JobContext& context) { return process::runProcessJob(process_spec, context); });
 ```
@@ -188,6 +194,7 @@ LIB-1). Aplikace spouští pomocné programy, které leží ve stejné složce j
 `ap-totp` s tajemstvími TOTP). Cestu k nim nesmí brát z `PATH`, z pracovní složky ani z `argv[0]` –
 tam může útočník podstrčit vlastní program.
 
+<!-- doc-check: skip - vypis podpisu -->
 ```cpp
 namespace ithaca::process {
 Result<std::string> currentExecutablePath();                          // UTF-8, absolutní, kanonická
@@ -215,6 +222,11 @@ nepoužívá a Python obdobu nemá**: pomocné programy (enklávu `ap-totp`) spo
 Python skripty ithaca-lib žádný program vedle sebe nespouštějí.
 
 ```cpp
+#include <ithaca/process/process.h>
+
+using namespace ithaca;
+
+Status startEnclave() {
 const Result<std::string> helper = process::resolveSiblingExecutable("ap-totp");
 if (!helper.ok()) {
     // helper.error().code: ErrorCode::NotFound = instalace je neúplná; Io = podezřelý soubor (odkaz,
@@ -223,6 +235,9 @@ if (!helper.ok()) {
 }
 process::ProcessSpec spec;
 spec.args = {helper.value(), "--serve"};
+process::Process enclave;
+return enclave.start(spec);
+}
 ```
 
 ## Pseudoterminál (`PtyProcess`)
@@ -267,6 +282,9 @@ Na POSIX mohou po `terminate()` přežít úlohy spuštěné přes `nohup` (stej
 Stejný kód se překládá a spouští jako test `test_process_example` (`tests/process/example_process.cpp`)
 nad skripty `tests/process/scripts/oneshot.py` a `worker.py` (jen standardní knihovna Pythonu).
 
+<!-- doc-check
+#define CHECK(expression) (void)(expression)   // doctest v testu
+-->
 ```cpp
 #include <ithaca/hooks/jobs.h>
 #include <ithaca/process/json_lines.h>

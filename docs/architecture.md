@@ -129,10 +129,10 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 
 | Cíl | Druh | Obsah | Staví se |
 |---|---|---|---|
-| `ithaca::core` | STATIC | `Result`, logger, util, adresář konfigurace, zpráva o pádu, RT priorita, i18n | vždy |
+| `ithaca::core` | STATIC | `Result`, logger, util, adresář konfigurace, zpráva o pádu, RT priorita, i18n, kódování textu Base32 / Crockford / Base45 | vždy |
 | `ithaca::hooks` | INTERFACE | kontrakty hook vrstvy (snímek stavu, parametry, příkazy, úlohy, služby) | vždy |
 | `ithaca::view` | INTERFACE | geometrie, mřížka, `Canvas`, `Ui`, vstup, role barev a písem | vždy |
-| `ithaca::io` | STATIC | `Vfs`, soubory, nativní adaptér, plochý JSON, předvolby, obrázek v paměti, sha1/crc32 | vždy |
+| `ithaca::io` | STATIC | `Vfs`, soubory, nativní adaptér, plochý JSON, předvolby, obrázek v paměti, sha1/crc32, soukromý soubor (zápis, fail-closed čtení, skartace) | vždy |
 | `ithaca::json` | INTERFACE | nlohmann/json z `3rd-party` | vždy |
 | `ithaca::pocketfft`, `ithaca::eigen` | INTERFACE | volitelné hlavičkové cíle cizích knihoven pro legacy (rozhodnutí L3); knihovna sama je nepoužívá | vždy |
 | `ithaca::audio_port`, `ithaca::midi_port`, `ithaca::video_port` | INTERFACE | porty; MIDI navíc `Event`, `parse`, `Queue`, jména portů | vždy |
@@ -148,19 +148,24 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::view3d_core` | INTERFACE | kamera, stereo, paprsek, picking (čistá matematika) | vždy |
 | `ithaca::view3d` | STATIC | viewport do textury, vrstvy scény, tah bodů | `ITHACA_LIB_WITH_VIEW3D` (vyžaduje GUI) |
 | `ithaca::render_api` | INTERFACE | jen hlavička rozhraní `render/renderer.h` (bez grafiky) | vždy |
-| `ithaca::crypto` | STATIC | obálka nad mbedTLS (hash, HKDF, AEAD, X25519, P-256), port identity zařízení `DeviceKeys`, klient TLS (`TlsClient`) s ověřením certifikátu úložištěm systému – L0 protokolu ap | `ITHACA_LIB_WITH_AP` (výchozí `OFF`) |
+| `ithaca::crypto` | STATIC | obálka nad mbedTLS (hash, HMAC-SHA1/256/512, SHA-256 po částech, HKDF, AEAD, X25519, P-256) a nad referenčním Argon2 (Argon2id, BLAKE2b; cíl `ithaca::3p_argon2`), port identity zařízení `DeviceKeys`, klient TLS (`TlsClient`) s ověřením certifikátu úložištěm systému – L0 protokolu ap | `ITHACA_LIB_WITH_AP` (výchozí `OFF`) |
 | `ithaca::net` | STATIC | sokety TCP (Winsock, BSD sokety): spojení podle jména, neblokující čtení a zápis, čekání s budíkem – L0, první síťový kód knihovny | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_codec` | STATIC | přísné deterministické CBOR, hex, UTF-8 – základ formátů ap | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_events` | STATIC | katalog událostí logu ap (generovaný z `log-events.json`), kodér zprávy, zápis do loggeru | `ITHACA_LIB_WITH_AP` |
-| `ithaca::ap_secure` | STATIC | L2 bez I/O: obal relay (Noise NK), ap obal (Noise NN), rámce, ověřovací rámec, otisky, obalení tajemství | `ITHACA_LIB_WITH_AP` |
+| `ithaca::ap_secure` | STATIC | L2 bez I/O: obal relay (Noise NK), ap obal (Noise NN), rámce, ověřovací rámec, otisky, obalení tajemství, párování se závazkem (`pairing.h`: závazek, krátký kód SAS, QR) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_identity` | STATIC | L4 bez I/O: seznam zařízení, pravidla přijetí, nová verze seznamu, `DeviceListKeeper` | `ITHACA_LIB_WITH_AP` |
-| `ithaca::ap_control` | STATIC | L5 bez I/O: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (vydává příkazy, čeká na výsledky) | `ITHACA_LIB_WITH_AP` |
+| `ithaca::ap_control` | STATIC | L5 bez I/O: typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer` (vydává příkazy, čeká na výsledky); verze 2 zpráv (vyjednává se v `hello`): párování se závazkem – QR a krátký kód ([`ap/pairing.md`](ap/pairing.md)), offline schránka a push ([`ap/mailbox.md`](ap/mailbox.md)) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_transport` | STATIC | L1: port `Link`, vlastní klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner` (jediné místo protokolu se sokety a vláknem) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_connection` | STATIC | spojení nad sítí: `fetchCompat`, `ControlConnection`, `SessionConnection` – skládá L1 s automaty L5, události frontou | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_profile` | STATIC | profil zařízení na disku: identita (klíče v souboru jen pro uživatele), nastavení, účet se seznamem zařízení, připnutý klíč služby, zámek složky | `ITHACA_LIB_WITH_AP` |
-| `ithaca::ap_device` | STATIC | fasáda L6: `Device` nad profilem, řídicím spojením a relacemi (vlákno služby, fronta událostí, vše se samo ukládá); hlavní rozhraní pro aplikace nad protokolem | `ITHACA_LIB_WITH_AP` |
+| `ithaca::ap_device` | STATIC | fasáda L6: `Device` nad profilem, řídicím spojením a relacemi (vlákno služby, fronta událostí, vše se samo ukládá); hlavní rozhraní pro aplikace nad protokolem. Relace `Session` má samostatnou hlavičku `ap/device/session.h` (kód nad relací nepotřebuje `device.h`) a probuzení `wake()` z jiného vlákna | `ITHACA_LIB_WITH_AP` |
+| `ithaca::ap_testkit` | STATIC | jen pro testy: `testkit::sessionPair()` – dvě propojené `device::Session` v paměti (dočasný účet, trubka místo datové nohy, bez relay a sítě); komponenta `ap_testkit` v `layers.json` (smí `ap_device` a níž) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_shared` | **SHARED** (`ap.dll` / `libap.so` / `libap.dylib`) | ploché C API `ithaca/ap/ap_c.h` nad L1, L2, L4, L5 a fasádou L6; exportuje jen funkce z hlavičky; nad ním balíček Pythonu `python/ithaca/ap` (cffi) | `ITHACA_LIB_WITH_AP` |
 | `ithaca::testkit` | INTERFACE | `MemVfs`, `ProbeCanvas`, `RecordingUi`, `FakeRenderer`, doctest | `ITHACA_LIB_BUILD_TESTS` nebo na žádost; funguje i s vypnutým GUI |
+
+`ithaca::core` nese i čistou C hlavičku `core/c_buffer.h` (typ `ap_buffer` a kódy `AP_*`) pro knihovny
+s vlastním C ABI, které nechtějí záviset na `ap_c.h`; `ap_c.h` definuje tentýž typ za stráží
+`ITHACA_AP_BUFFER_DEFINED`. `ithaca::Error` má volné upřesnění `subcode` (výchozí 0) pro vrstvy nad knihovnou.
 
 Volby (výchozí `ON`, kromě testů): `ITHACA_LIB_WITH_GUI`, `ITHACA_LIB_WITH_AUDIO`, `ITHACA_LIB_WITH_MIDI`,
 `ITHACA_LIB_WITH_VIEW3D`, `ITHACA_LIB_BUILD_TESTS` (výchozí `ON` jen když je knihovna kořenový projekt),
@@ -254,6 +259,7 @@ nemá. Každý zdrojový soubor knihovny proto začíná hlavičkou:
 | `view3d_core` | `ithaca::view3d_core` | `view3d/camera.h`, `stereo.h`, `picking.h` |
 | `view3d` | `ithaca::view3d` | `view3d/viewport.h`, `src/view3d/` |
 | `testkit` | `ithaca::testkit` | `testkit/` |
+| `ap_testkit` | `ithaca::ap_testkit` | `testkit/session_pair.h`, `src/ap/testkit/` |
 | `<komponenta>-tests` | testy | `tests/<komponenta>/` (stejná konvence jako `orchestrator-tests`) |
 | `examples` | ukázky | `examples/` |
 
@@ -372,7 +378,7 @@ jako test) · Hooky.
 | `api/gui.md` | `ithaca::gui` (aplikace, okno, témata, obrázky, dialogy, bezpečnost okna, headless, C ABI) | M6, M7 |
 | `api/gui_python.md` | balíček Pythonu `ithaca.gui` (cffi nad `libithaca_gui`: okno, widgety, QR kódy, bezokenní testy `AppHost`) | M7 |
 | `api/view3d_core.md`, `api/view3d.md` | `ithaca::view3d_core`, `ithaca::view3d` | M8 |
-| `api/testkit.md` | `ithaca::testkit` | M3 |
+| `api/testkit.md` | `ithaca::testkit`, `ithaca::ap_testkit` (`sessionPair`) | M3 |
 
 `docs/protocols/`: `artifact-header.md` (obálka normalizovaného souboru, kap. 9.1), `job-events.md` (`ithaca-job-events/1`, kap. 7.6), `log-format.md` (řádek logu a zpráva
 o pádu), `prefs.md` (plochý JSON předvoleb a `NamedLayout`), `screenshot-env.md` (proměnné `ITHACA_*` pro

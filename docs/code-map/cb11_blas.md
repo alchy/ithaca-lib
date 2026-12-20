@@ -6,23 +6,23 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_cb11_blas["cb11_blas"]
-        n_include_ithaca_cb11_blas_h["<b>blas.h</b><br/>RefC11Blas<br/>defaultBlas()<br/>refC11Blas()<br/>geluInplace()<br/>softmaxRowsInplace()<br/>l2NormalizeRowsInplace()<br/>crc32()"]:::c34
-        n_src_cb11_blas_blas_cpp["<b>blas.cpp</b><br/>AccelerateBlas<br/>refC11Blas()<br/>defaultBlas()<br/>geluInplace()<br/>softmaxRowsInplace()<br/>l2NormalizeRowsInplace()<br/>crc32()"]:::c34
+        n_include_ithaca_cb11_blas_h["<b>blas.h</b><br/>RefC11Blas<br/>defaultBlas()<br/>refC11Blas()<br/>geluInplace()<br/>softmaxRowsInplace()<br/>l2NormalizeRowsInplace()<br/>crc32()"]:::c35
+        n_src_cb11_blas_blas_cpp["<b>blas.cpp</b><br/>AccelerateBlas<br/>refC11Blas()<br/>defaultBlas()<br/>geluInplace()<br/>softmaxRowsInplace()<br/>l2NormalizeRowsInplace()<br/>crc32()"]:::c35
     end
     subgraph n_sg_cb11_blas_tests["cb11_blas-tests"]
-        n_tests_cb11_blas_test_blas_cpp["test_blas.cpp"]:::c35
+        n_tests_cb11_blas_test_blas_cpp["test_blas.cpp"]:::c36
     end
     subgraph n_sg_cb11_c["cb11_c"]
-        n_src_cb11_c_api_cb11_c_cpp["cb11_c.cpp"]:::c36
+        n_src_cb11_c_api_cb11_c_cpp["cb11_c.cpp"]:::c37
     end
     subgraph n_sg_cb11_net_kg2["cb11_net_kg2"]
-        n_src_cb11_net_kg2_net_kg2_cpp["net_kg2.cpp"]:::c42
+        n_src_cb11_net_kg2_net_kg2_cpp["net_kg2.cpp"]:::c43
     end
     subgraph n_sg_cb11_net_sv["cb11_net_sv"]
-        n_src_cb11_net_sv_net_sv_cpp["net_sv.cpp"]:::c43
+        n_src_cb11_net_sv_net_sv_cpp["net_sv.cpp"]:::c44
     end
     subgraph n_sg_cb11_ports["cb11_ports"]
-        n_include_ithaca_cb11_ports_blas_port_h["blas_port.h"]:::c44
+        n_include_ithaca_cb11_ports_blas_port_h["blas_port.h"]:::c45
     end
     n_include_ithaca_cb11_blas_h --> n_include_ithaca_cb11_ports_blas_port_h
     n_src_cb11_blas_blas_cpp --> n_include_ithaca_cb11_blas_h
@@ -134,6 +134,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

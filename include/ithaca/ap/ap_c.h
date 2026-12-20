@@ -10,7 +10,7 @@
 //   - Kazda funkce vraci kod chyby (AP_OK = 0). Text posledni chyby vlakna da
 //     ap_last_error(). Pres hranici nejde zadna vyjimka.
 //   - Objekty jsou nepruhledne ukazatele (ap_client, ap_server, ap_session, ap_device_keys,
-//     ap_connection, ap_session_connection, ap_device, ap_device_session); uvolnuje je
+//     ap_connection, ap_session_connection, ap_device, ap_device_session, ap_sha256_stream); uvolnuje je
 //     prislusna funkce *_free (NULL je dovoleny).
 //   - Pamet vracena knihovnou je vzdy ap_buffer; uvolnuje ji ap_buffer_free. Pri chybe
 //     funkce vystupni buffer nevyplni (zustane {NULL, 0}).
@@ -34,7 +34,10 @@
 //     prikazech a udalostech, ktere je nesou z povahy veci (verify_*_code, connect_accepted).
 //
 // Deklarace mezi znackami AP-CDEF-BEGIN a AP-CDEF-END musi zustat v podmnozine C, kterou
-// umi cffi (zadna podminena kompilace, zadna makra s parametry).
+// umi cffi (zadna podminena kompilace, zadna makra s parametry). Jedina vyjimka je straz
+// `#ifndef ITHACA_AP_BUFFER_DEFINED` / `#endif` kolem ap_buffer: stejny typ definuje i
+// <ithaca/core/c_buffer.h> a obe hlavicky smi byt v jednom prekladu v libovolnem poradi.
+// Nacitac balicku Pythonu radky `#ifndef` a `#endif` pred predanim cffi vypusti.
 #ifndef ITHACA_AP_AP_C_H
 #define ITHACA_AP_AP_C_H
 
@@ -63,7 +66,19 @@ extern "C" {
 // rozbije stavajici volani; mensi pri pridani funkce. Rozhrani ap_* zacina na 1.0.0 (nastupce
 // predchoziho rozhrani 2.0.0 se stejnymi funkcemi pod novym jmenem; zpetna kompatibilita neni). Volajici prijme knihovnu se stejnym hlavnim cislem a aspon takovou verzi, s jakou
 // byl prelozen (balicek Pythonu ap to kontroluje pri nacteni).
-#define AP_API_VERSION 10000
+// 10100 (jeden balik doplnku S19, jen pridava):
+// - relace: ap_device_session_wake, ap_session_connection_wake (udalost / pole "woken"), straz
+//   ITHACA_AP_BUFFER_DEFINED pro <ithaca/core/c_buffer.h>; v C++ makeCallbackDeviceKeys
+//   v ap_c_extension.h;
+// - primitiva: ap_base32_* / ap_crockford_* / ap_base45_*, ap_hmac_sha1 / sha512, ap_blake2b,
+//   ap_sha256_stream_*, ap_argon2id, ap_seal_to_device*, ap_open_from_device,
+//   ap_verify_key_agreement_signature, ap_read_private_file, ap_shred_file;
+// - verze 2 ridicich zprav (parovani se zavazkem a QR, offline schranka, push), ap_pairing_*,
+//   ap_*_claim_device_add, ap_*_verify_pairing_qr, ap_*_register_push / unregister_push,
+//   ap_*_mailbox_put / fetch / ack, ap_device_seal_to_device, ap_device_open_from_device,
+//   ap_device_connect_to_failure;
+// - katalog udalosti aplikace: ap_app_catalog_create / encode / free.
+#define AP_API_VERSION 10100
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -79,11 +94,14 @@ extern "C" {
 #define AP_INTERNAL 10
 #define AP_VERIFICATION_FAILED 11
 
-// Pamet vracena knihovnou. Uvolnuje ap_buffer_free.
+// Pamet vracena knihovnou. Uvolnuje ap_buffer_free. Totozny typ je v <ithaca/core/c_buffer.h>.
+#ifndef ITHACA_AP_BUFFER_DEFINED
+#define ITHACA_AP_BUFFER_DEFINED 1
 typedef struct ap_buffer {
     uint8_t* data;
     size_t   size;
 } ap_buffer;
+#endif
 
 typedef struct ap_device_keys ap_device_keys;
 typedef struct ap_client ap_client;
@@ -93,6 +111,8 @@ typedef struct ap_connection ap_connection;
 typedef struct ap_session_connection ap_session_connection;
 typedef struct ap_device ap_device;
 typedef struct ap_device_session ap_device_session;
+typedef struct ap_sha256_stream ap_sha256_stream;
+typedef struct ap_app_catalog ap_app_catalog;
 
 // ---- Obecne ----
 
@@ -167,6 +187,31 @@ AP_API int32_t ap_fingerprint_text(const uint8_t* fingerprint, size_t size, cons
 // Parovaci kod (32 B) z podpisoveho klice noveho zarizeni a uzivatelskeho klice uctu.
 AP_API int32_t ap_pairing_code(const uint8_t* signing_key, size_t signing_key_size, const uint8_t* user_public_key,
                                      size_t user_public_key_size, ap_buffer* out_code);
+// ---- Parovani se zavazkem (verze 2; docs/ap/pairing.md) ----
+// Vstupy jsou JSON s bajty v hex: "pairing_id" (16 B), "signing_key" a "key_agreement_key" noveho
+// zarizeni (65 B), "user_public_key" (65 B), "nonce_a" / "nonce_b" (32 B), "commit" (32 B).
+// Zavazek noveho zarizeni (32 B) = SHA-256("ap-pair-commit/1" || signing_key || key_agreement_key || nonce_b).
+AP_API int32_t ap_pairing_commit(const uint8_t* signing_key, size_t signing_key_size, const uint8_t* key_agreement_key,
+                                 size_t key_agreement_key_size, const uint8_t* nonce_b, size_t nonce_b_size,
+                                 ap_buffer* out_commit);
+// Overi odhalene nonce_b proti zavazku. AP_VERIFICATION_FAILED = nesedi (mozny podvrh relay).
+AP_API int32_t ap_pairing_verify_commit(const uint8_t* commit, size_t commit_size, const uint8_t* signing_key,
+                                        size_t signing_key_size, const uint8_t* key_agreement_key,
+                                        size_t key_agreement_key_size, const uint8_t* nonce_b, size_t nonce_b_size);
+// Kratky overovaci kod (6 cislic, napr. "042917"). params_json: {"pairing_id","signing_key",
+// "key_agreement_key","user_public_key","nonce_a","nonce_b"}. Kod je k zobrazeni, ne do logu.
+AP_API int32_t ap_pairing_sas(const uint8_t* params_json, size_t params_size, ap_buffer* out_text);
+// Text QR noveho zarizeni "AP-PAIR:1:<32 hex pairing_id>:<64 hex tag>" (107 znaku, alfanumericky
+// rezim QR; nic tajneho). params_json: {"pairing_id","signing_key","key_agreement_key","user_public_key","commit"}.
+AP_API int32_t ap_pairing_qr_text(const uint8_t* params_json, size_t params_size, ap_buffer* out_text);
+// Rozebere text QR (prisne) do JSON {"version","pairing_id","tag"}. AP_FORMAT = neni to QR parovani,
+// AP_UNSUPPORTED = jina verze.
+AP_API int32_t ap_pairing_qr_parse(const char* qr_text, ap_buffer* out_json);
+// Overi text QR proti zadosti (params_json jako u ap_pairing_qr_text). AP_OK = sedi;
+// AP_VERIFICATION_FAILED = klice nesedi (podvrh); AP_INVALID_ARGUMENT = QR jine zadosti;
+// AP_FORMAT / AP_UNSUPPORTED jako ap_pairing_qr_parse.
+AP_API int32_t ap_pairing_qr_verify(const char* qr_text, const uint8_t* params_json, size_t params_size);
+
 // Rozebere signed_device_list (obal i obsah; podpis seznamu NEOVERUJE) do JSON
 // {"version","list_hash","previous_list_hash","user_id","realm","issued_at","devices":[...]}.
 AP_API int32_t ap_device_list_describe(const uint8_t* signed_device_list, size_t size, ap_buffer* out_json);
@@ -186,6 +231,17 @@ AP_API int32_t ap_relay_line(uint64_t timestamp_us, const char* level, const cha
 AP_API int32_t ap_email_hint(const char* email, ap_buffer* out_text);
 // Katalog udalosti jako JSON pole [{"event","level","channel","fields":[{"name","type"}]}].
 AP_API int32_t ap_event_catalog(ap_buffer* out_json);
+// Katalog udalosti aplikace (stejny koder a format zpravy jako katalog protokolu; od 10100).
+// catalog_json = {"enums": {"<jmeno>": ["hodnota", ...]}, "events": [{"event", "level" ("info",
+// "warning", ...), "channel" (ne "ap.*"), "fields": [{"name", "type"}]}]}; type = text, integer,
+// seconds, boolean, id16, id32, fingerprint nebo "enum:<jmeno>". Neznamy klic, neznamy typ ci vycet,
+// duplicitni jmeno udalosti / pole = AP_INVALID_ARGUMENT. Uvolnuje ap_app_catalog_free.
+AP_API int32_t ap_app_catalog_create(const uint8_t* catalog_json, size_t catalog_size, ap_app_catalog** out_catalog);
+AP_API void ap_app_catalog_free(ap_app_catalog* catalog);
+// Zakoduje udalost katalogu aplikace; pravidla fields_json a vysledek {"channel","level","message"}
+// jako ap_event_encode. Katalog smi soubezne pouzivat vic vlaken (jen cteni).
+AP_API int32_t ap_app_catalog_encode(const ap_app_catalog* catalog, const char* event_name, const uint8_t* fields_json,
+                                       size_t fields_size, ap_buffer* out_json);
 
 // ---- Automat zarizeni (obal relay + seznam zarizeni + ridici zpravy) ----
 
@@ -392,9 +448,10 @@ AP_API int32_t ap_connection_open_session(ap_connection* connection, const uint8
                                                 ap_session_connection** out_session);
 // Zavre relaci a uvolni objekt.
 AP_API void ap_session_connection_free(ap_session_connection* session);
-// Ceka nejdele timeout_ms na udalost nebo data. out_events_json: JSON pole udalosti relace (jako
+// Ceka nejdele timeout_ms na udalost, data nebo probuzeni. out_events_json: JSON pole udalosti relace (jako
 // ap_session_take_events) a linky ("link_connecting", "link_opened", "link_connect_failed",
-// "link_closed", "connection_stopped" = konec, dalsi neprijdou); out_data: prijata data aplikace.
+// "link_closed", "connection_stopped" = konec, dalsi neprijdou; "woken" = cekani prerusilo
+// ap_session_connection_wake, od AP_API_VERSION 10100); out_data: prijata data aplikace.
 AP_API int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeout_ms,
                                                 ap_buffer* out_events_json, ap_buffer* out_data);
 // Data aplikace protejsku (po udalosti "session_opened"); pri zahlcene lince ceka.
@@ -406,6 +463,9 @@ AP_API int32_t ap_session_connection_state(const ap_session_connection* session,
 AP_API int32_t ap_session_connection_take_log(ap_session_connection* session, ap_buffer* out_json);
 // Radne zavreni (zaviraci ramec obalu, zavreni nohy, konec vlakna).
 AP_API int32_t ap_session_connection_close(ap_session_connection* session);
+// Probudi ap_session_connection_wait jineho vlakna: v udalostech prijde {"event":"woken"} (posledni
+// v poli). Kdyz nikdo neceka, probuzeni se zapamatuje pro pristi wait. Smi volat libovolne vlakno. (od 10100)
+AP_API int32_t ap_session_connection_wake(ap_session_connection* session);
 
 // ---- Varianty s casem volani a zmena seznamu zarizeni (od verze 1.3.0) ----
 //
@@ -577,7 +637,8 @@ AP_API int32_t ap_device_session_wait_open(ap_device_session* session, int32_t t
 // Data protejsku; pri zahlcene lince ceka.
 AP_API int32_t ap_device_session_send(ap_device_session* session, const uint8_t* data, size_t size);
 // Ceka nejdele timeout_ms na data nebo konec. out_data: prijata data (smi byt prazdna);
-// out_info_json: {"closed":bool (relace skoncila a vse je precteno),"clean","reason","failure"}.
+// out_info_json: {"closed":bool (relace skoncila a vse je precteno),"clean","reason","failure",
+// "woken":bool (receive skoncil kvuli ap_device_session_wake; od 10100)}.
 // wait_open a receive jedne relace smi volat v jednu chvili jen jedno vlakno.
 AP_API int32_t ap_device_session_receive(ap_device_session* session, int32_t timeout_ms, ap_buffer* out_info_json,
                                                ap_buffer* out_data);
@@ -585,6 +646,132 @@ AP_API int32_t ap_device_session_receive(ap_device_session* session, int32_t tim
 // "bytes_sent","bytes_received","stopped"}.
 AP_API int32_t ap_device_session_state(const ap_device_session* session, ap_buffer* out_json);
 AP_API int32_t ap_device_session_close(ap_device_session* session);
+// Probudi ap_device_session_receive jineho vlakna: vrati se hned s "woken":true v out_info_json.
+// Kdyz zrovna nikdo neceka, probuzeni se zapamatuje pro pristi receive. Smi volat libovolne vlakno
+// (i soucasne s receive); po zavreni relace nic nedela. (od 10100)
+AP_API int32_t ap_device_session_wake(ap_device_session* session);
+
+// ---- Primitiva pod protokolem (od verze 1.1.0): kodovani, hashe, KDF, zapeceteni, soukrome soubory ----
+// Tenke obalky nad C++ (docs/api/ap_c.md, oddil Primitiva): ithaca::core (Base32, Crockford, Base45),
+// ithaca::crypto (HMAC, BLAKE2b, SHA-256 po castech, Argon2id), ithaca::ap::secure (zapeceteni)
+// a ithaca::io (soukromy soubor). Bez stavu, bez logu; funkce smi volat libovolne vlakno.
+// Tajne vystupy (klic z Argon2id, otevrena data, obsah soukromeho souboru) vynuluje ap_buffer_free.
+
+// Base32 RFC 4648 (A-Z 2-7). padding: 1 = s vyplni '=', 0 = bez vyplne. Vystup: text bez nuly na konci.
+AP_API int32_t ap_base32_encode(const uint8_t* data, size_t size, int32_t padding, ap_buffer* out_text);
+// Striktni dekodovani Base32 (jen velka pismena, kanonicke doplnkove bity, vypln podle `padding`).
+// AP_FORMAT = neplatny text.
+AP_API int32_t ap_base32_decode(const char* text, size_t text_size, int32_t padding, ap_buffer* out_data);
+// Crockford Base32 bez vyplne, velkymi pismeny.
+AP_API int32_t ap_crockford_encode(const uint8_t* data, size_t size, ap_buffer* out_text);
+// Striktni dekodovani Crockford Base32. human: 0 = jen kanonicka abeceda; 1 = text od cloveka
+// (mala pismena, I/L = 1, O = 0, pomlcky se preskoci). AP_FORMAT = neplatny text.
+AP_API int32_t ap_crockford_decode(const char* text, size_t text_size, int32_t human, ap_buffer* out_data);
+// Base45 RFC 9285.
+AP_API int32_t ap_base45_encode(const uint8_t* data, size_t size, ap_buffer* out_text);
+// Striktni dekodovani Base45. AP_FORMAT = neplatny znak, delka nebo hodnota.
+AP_API int32_t ap_base45_decode(const char* text, size_t text_size, ap_buffer* out_data);
+
+// HMAC-SHA1 (20 B) a HMAC-SHA512 (64 B); klic smi byt prazdny.
+AP_API int32_t ap_hmac_sha1(const uint8_t* key, size_t key_size, const uint8_t* data, size_t size, ap_buffer* out_mac);
+AP_API int32_t ap_hmac_sha512(const uint8_t* key, size_t key_size, const uint8_t* data, size_t size, ap_buffer* out_mac);
+// BLAKE2b (RFC 7693); output_size 1-64 B, klic 0-64 B (0 = bez klice).
+AP_API int32_t ap_blake2b(const uint8_t* key, size_t key_size, const uint8_t* data, size_t size, size_t output_size,
+                          ap_buffer* out_digest);
+// SHA-256 dat po castech: create, update (libovolnekrat), finish (32 B), reset (znovu od zacatku), free.
+AP_API int32_t ap_sha256_stream_create(ap_sha256_stream** out_stream);
+AP_API int32_t ap_sha256_stream_update(ap_sha256_stream* stream, const uint8_t* data, size_t size);
+AP_API int32_t ap_sha256_stream_finish(ap_sha256_stream* stream, ap_buffer* out_digest);
+AP_API int32_t ap_sha256_stream_reset(ap_sha256_stream* stream);
+AP_API void ap_sha256_stream_free(ap_sha256_stream* stream);
+// Argon2id (RFC 9106). secret a associated_data smi byt prazdne (NULL, 0). Vystup je tajny klic.
+// CPU a pamet narocne (memory_kib KiB) - ne z vlakna GUI.
+AP_API int32_t ap_argon2id(const uint8_t* password, size_t password_size, const uint8_t* salt, size_t salt_size,
+                           const uint8_t* secret, size_t secret_size, const uint8_t* associated_data,
+                           size_t associated_data_size, uint32_t memory_kib, uint32_t iterations, uint32_t parallelism,
+                           size_t output_size, ap_buffer* out_key);
+
+// Rezie zapeceteni v bajtech (82): velikost vystupu = velikost dat + tato hodnota.
+AP_API size_t ap_seal_to_device_overhead_bytes(void);
+// Zapeceti data pro zarizeni (recipient_device_id 32 B, key_agreement_key 65 B; volajici overil
+// key_agreement_signature). associated_data smi byt prazdna.
+AP_API int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
+                                 size_t associated_data_size, const uint8_t* recipient_device_id, size_t device_id_size,
+                                 const uint8_t* key_agreement_key, size_t key_agreement_key_size, ap_buffer* out_sealed);
+// Overi key_agreement_signature ciziho zarizeni (signing_key 65 B, key_agreement_key 65 B, podpis 64 B)
+// pred ap_seal_to_device. AP_VERIFICATION_FAILED = podpis neplati; AP_INVALID_ARGUMENT = klic neni bod.
+AP_API int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
+                                                 const uint8_t* key_agreement_key, size_t key_agreement_key_size,
+                                                 const uint8_t* signature, size_t signature_size);
+// Otevre zapeceteni klici tohoto zarizeni. AP_VERIFICATION_FAILED = cizi, pozmenene nebo jina AAD.
+AP_API int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* sealed, size_t sealed_size,
+                                   const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext);
+
+// Precte soukromy soubor (0600 / ACL jen pro uzivatele, ne odkaz) nejvys max_size bajtu.
+// AP_NOT_FOUND = soubor neni; AP_IO = odkaz, cizi prava nebo chyba cteni; AP_FORMAT = vetsi nez max_size.
+AP_API int32_t ap_read_private_file(const char* path, size_t max_size, ap_buffer* out_data);
+// Prepise soubor nulami a smaze ho; odkaz nenasleduje ani nemaze. AP_NOT_FOUND = soubor neni.
+AP_API int32_t ap_shred_file(const char* path);
+
+// ---- Verze 2 ridicich zprav (od 1.1.0; docs/ap/pairing.md, docs/ap/mailbox.md) ----
+// Vyjednani: config "protocol_versions":[1,2] (ap_client_create, ap_connection_open, ap_server_create)
+// nebo options "protocol_versions":[1,2] (ap_device_open). Bez vyjednane verze 2 vraci funkce
+// AP_UNSUPPORTED. Ostatni chyby jako u operaci automatu (AP_INVALID_ARGUMENT stav / parametr, u
+// ap_connection_* a ap_device_* navic AP_IO). Vysledky prichazeji jako udalosti (docs/api/ap_c.md):
+// pairing_sas_ready, pairing_commit_mismatch, device_add_claimed_elsewhere, push_registered,
+// push_unregistered, mailbox_stored, mailbox_fetched, mailbox_acked, mailbox_available(_received).
+// platform: "fcm" | "apns". token: 1..4096 tisknutelnych ASCII znaku (tajemstvi, nikam se neloguje).
+// box: 1..32768 B (pro relay nepruhledny). expires_in: 1..604800 s. max_items: 1..64.
+// item_ids: zretezena 16B id (1..64 kusu, bez opakovani).
+AP_API int32_t ap_client_claim_device_add(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms);
+AP_API int32_t ap_client_verify_pairing_qr(ap_client* client, const uint8_t* pairing_id, size_t size, const char* qr_text,
+                                           uint64_t now_ms);
+AP_API int32_t ap_client_register_push(ap_client* client, const char* platform, const char* token, uint64_t now_ms);
+AP_API int32_t ap_client_unregister_push(ap_client* client, uint64_t now_ms);
+AP_API int32_t ap_client_mailbox_put(ap_client* client, const uint8_t* target_device_id, size_t target_size,
+                                     const uint8_t* box, size_t box_size, uint32_t expires_in, uint64_t now_ms);
+AP_API int32_t ap_client_mailbox_fetch(ap_client* client, uint32_t max_items, uint64_t now_ms);
+AP_API int32_t ap_client_mailbox_ack(ap_client* client, const uint8_t* item_ids, size_t size, uint64_t now_ms);
+
+AP_API int32_t ap_connection_claim_device_add(ap_connection* connection, const uint8_t* pairing_id, size_t size);
+AP_API int32_t ap_connection_verify_pairing_qr(ap_connection* connection, const uint8_t* pairing_id, size_t size,
+                                               const char* qr_text);
+AP_API int32_t ap_connection_register_push(ap_connection* connection, const char* platform, const char* token);
+AP_API int32_t ap_connection_unregister_push(ap_connection* connection);
+AP_API int32_t ap_connection_mailbox_put(ap_connection* connection, const uint8_t* target_device_id, size_t target_size,
+                                         const uint8_t* box, size_t box_size, uint32_t expires_in);
+AP_API int32_t ap_connection_mailbox_fetch(ap_connection* connection, uint32_t max_items);
+AP_API int32_t ap_connection_mailbox_ack(ap_connection* connection, const uint8_t* item_ids, size_t size);
+
+AP_API int32_t ap_device_claim_device_add(ap_device* device, const uint8_t* pairing_id, size_t size);
+AP_API int32_t ap_device_verify_pairing_qr(ap_device* device, const uint8_t* pairing_id, size_t size, const char* qr_text);
+AP_API int32_t ap_device_register_push(ap_device* device, const char* platform, const char* token);
+AP_API int32_t ap_device_unregister_push(ap_device* device);
+AP_API int32_t ap_device_mailbox_put(ap_device* device, const uint8_t* target_device_id, size_t target_size,
+                                     const uint8_t* box, size_t box_size, uint32_t expires_in);
+AP_API int32_t ap_device_mailbox_fetch(ap_device* device, uint32_t max_items);
+// Zapeceti box pro cil schranky klici, ktere zarizeni drzi (Device::sealToDevice): cil ze seznamu
+// zarizeni uctu (podpis dohodoveho klice se overi) nebo kontakt s key_agreement_key. Obsah
+// i associated_data urcuje aplikace. AP_NOT_FOUND = cil bez znameho dohodoveho klice;
+// AP_VERIFICATION_FAILED = podpis v seznamu neplati. Vystup = data + 82 B. (od 10100)
+AP_API int32_t ap_device_seal_to_device(const ap_device* device, const uint8_t* target_device_id, size_t target_size,
+                                        const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
+                                        size_t associated_data_size, ap_buffer* out_sealed);
+// Otevre box zapeceteny pro toto zarizeni klici profilu (Device::openFromDevice). AP_INVALID_ARGUMENT,
+// AP_FORMAT, AP_VERIFICATION_FAILED = vadny nebo cizi box (zahodit a potvrdit); AP_DEVICE, AP_INTERNAL =
+// docasne (nepotvrzovat). out_plaintext se pred uvolnenim vynuluje (ap_buffer_free). (od 10100)
+AP_API int32_t ap_device_open_from_device(const ap_device* device, const uint8_t* sealed, size_t sealed_size,
+                                          const uint8_t* associated_data, size_t associated_data_size,
+                                          ap_buffer* out_plaintext);
+AP_API int32_t ap_device_mailbox_ack(ap_device* device, const uint8_t* item_ids, size_t size);
+// Jako ap_device_connect_to; *out_failure dostane typovany duvod vzdy (i pri AP_OK = 0 "none"):
+// 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline (cil nema spojeni - lze nechat
+// zpravu ve schrance), 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other.
+AP_API int32_t ap_device_connect_to_failure(ap_device* device, const uint8_t* device_id, size_t size,
+                                            const char* application, int32_t timeout_ms,
+                                            ap_device_session** out_session, int32_t* out_failure);
+// Jmeno duvodu z ap_device_connect_to_failure ("peer_offline"); staticky retezec, neuvolnuje se.
+AP_API const char* ap_connect_failure_name(int32_t failure);
 
 // ---- Doplnky S19 body 17-20: uloziste klicu OS, tajemstvi OS, soukroma slozka, pin z DNS TXT ----
 // Podrobnosti a tvary JSON: docs/api/ap_c.md a docs/api/crypto_platform.md.

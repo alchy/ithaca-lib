@@ -16,7 +16,8 @@ Vrstva L6: **jediná třída, kterou potřebuje aplikace** (příkazová řádka
 - účet po registraci a po přidání zařízení, každý novější seznam zařízení (přes pravidla přijetí)
   a změnu jména tohoto zařízení v seznamu **zapíše do profilu dřív, než o nich vydá událost**;
 - po restartu pokračuje ze stavu na disku (účet, seznam, připnutý klíč) a rozpracovanou
-  registraci nebo přidání naváže podle toho, co drží relay;
+  registraci nebo přidání naváže podle toho, co drží relay (kromě přidání se závazkem verze 2 –
+  to po restartu nebo výpadku skončí `device_add_ended` s důvodem `commitment_lost`);
 - odvolání (`bye` s důvodem `revoked`) a ztrátu účtu u relay zapíše do profilu jako stav `lost`.
 
 Relay je nedůvěryhodný: vše, co fasáda vydá jako ověřené (zařízení účtu, protějšek relace), stojí
@@ -29,11 +30,16 @@ na podpisech uživatelského klíče a klíčů zařízení. Co je jen tvrzení 
   `ap_connection`, `ap_profile` (a pod nimi `io`, `util`, `crypto`, `net`).
 - Připojení: `target_link_libraries(muj-cil PRIVATE ithaca::ap_device)`,
   `#include <ithaca/ap/device/device.h>`.
+- Kód, který relaci jen používá (protokol aplikace nad relací) a `Device` nepotřebuje, includuje
+  jen `#include <ithaca/ap/device/session.h>` (`Session`, `SessionInfo`); `device.h` ji includuje
+  sám, takže dosavadní kód se nemění.
 
 ## Vlákna a real-time
 
 - Metody `Device` a `Session` smí volat libovolné vlákno, i souběžně; `Session::waitOpen` a
-  `receive` jen jedno vlákno zároveň.
+  `receive` jen jedno vlákno zároveň. `Session::wake()` smí volat kdokoli a kdykoli (i souběžně
+  s `receive`, i po `close()`) – dokud objekt `Session` existuje; souběžně s jeho rušením ne.
+  `wake()` nepřeruší `send` čekající na zpětný tlak (frontu vlákno zpracuje po jeho návratu).
 - Fasáda má **jedno vlákno služby** (čte události řídicího spojení, ukládá do profilu, plní frontu
   událostí). Z něj se do aplikace **nic nevolá** – události se čtou frontou (`waitEvents`).
 - Blokují jen `connect()` (dotaz `compat`, nejdéle mez otevření), `waitConnected()`, `connectTo()`
@@ -44,9 +50,15 @@ na podpisech uživatelského klíče a klíčů zařízení. Co je jen tvrzení 
 
 ## Příklad
 
+<!-- doc-check
+std::string code_from_keyboard;
+ithaca::ap::control::DeviceId peer_device_id;
+std::vector<uint8_t> data;
+-->
 ```cpp
 #include <ithaca/ap/device/device.h>
-using namespace ithaca::ap;
+using namespace ithaca;        // Status, Result
+using namespace ithaca::ap;    // device::, control::
 
 device::Device::Options options;
 options.directory = "C:/profily/a";          // prázdné = ITHACA_CONFIG_DIR / výchozí složka
@@ -80,7 +92,7 @@ session.value()->close();
 
 | Skupina | Metody |
 |---|---|
-| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
+| otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `protocol_versions` (výchozí `{1}`; `{1, 2}` zapne párování se závazkem, schránku a push), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
 | stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `logger()` – logger událostí protokolu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
@@ -88,10 +100,10 @@ session.value()->close();
 | schválení jiného zařízení | `pendingRequests()`, `approveDeviceAdd(pairing_id)`, `rejectDeviceAdd(pairing_id)` |
 | zařízení účtu | `devices()`, `rename(device_id, name)`, `revoke(device_id)`, `resetAccount()`, `forgetServiceKey()` |
 | pozvánky, kontakty a skupiny | `createInvite(handle, box)`, `cancelInvite(handle)`, `fetchInvite(handle)`, `acceptInvite(handle, box)`, `completeInvite(handle)`, `rejectInvite(handle)`, `queryInviteStatus(handle)`, `removeContact(peer_user_id)`, `syncGroupEdges(group_id, member_user_ids, remove)` (box max. 16 KiB) |
-| relace | `connectTo(device_id, application, timeout_ms)`, `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací), `directPath(device_id)` / `directPaths()` (poslední známý stav přímé cesty P2P vs. relay k zařízením) |
+| relace | `connectTo(device_id, application, timeout_ms)` a `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` (verze 2: typovaný důvod, viz níže), `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací), `directPath(device_id)` / `directPaths()` (poslední známý stav přímé cesty P2P vs. relay k zařízením) |
 
 Chyby operací: `Io` = řídicí spojení není otevřené, `InvalidArgument` = stav nebo parametr,
-`NotFound` = neznámé zařízení / žádost / cíl je offline, `Busy`, `Timeout`. Výsledek, který
+`NotFound` = neznámé zařízení / žádost / cíl je offline (metody verze 2 – `claimDeviceAdd`, `verifyPairingQr` a `approveDeviceAdd` žádosti se závazkem – hlásí neznámé `pairing_id` jako `InvalidArgument`), `Busy`, `Timeout`. Výsledek, který
 přijde až od relay, je událost (`OperationFailed` nese jméno operace a chybový kód protokolu,
 např. `bad_code` – uživatel smí kód zadat znovu).
 
@@ -123,10 +135,18 @@ nesouhlasil s pinem; trvá jako `pin_mismatch_mitm`) a `dns_pin_status` (výsled
 `forgetServiceKey()`.
 
 ```cpp
-device::Device::Options options;
-options.directory = profile_dir;
-options.verify_dns_pin = true;
-auto opened = device::Device::open(std::move(options));
+#include <ithaca/ap/device/device.h>
+
+using namespace ithaca::ap;
+
+ithaca::Status connectWithDnsPin(const std::string& profile_dir) {
+    device::Device::Options options;
+    options.directory = profile_dir;
+    options.verify_dns_pin = true;
+    auto opened = device::Device::open(std::move(options));
+    if (!opened.ok()) return opened.error();
+    return opened.value()->connect();   // NotFound / Io / VerificationFailed viz tabulka
+}
 ```
 
 Chybu `connect()` v C++ čtěte z vráceného `Status`: `status.code` (`ErrorCode::NotFound`, `Io`,
@@ -159,6 +179,27 @@ podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`, `recent_a
 
 `application` je jméno aplikace nad relací podle schématu zpráv: `[a-z][a-z0-9]{0,31}`.
 
+### Verze 2: QR a krátký kód, schránka, push, typovaný `peer_offline`
+
+`Options::protocol_versions = {1, 2}` (výchozí `{1}`); vyjednaná verze je v
+`DeviceStatus::protocol_version`. Bez ní vrací nové metody `Unsupported`.
+Průvodci s příklady v C++ a Pythonu: [`../ap/pairing.md`](../ap/pairing.md) (kap. 5.1),
+[`../ap/mailbox.md`](../ap/mailbox.md) (kap. 3).
+
+| Skupina | Metody | Události |
+|---|---|---|
+| párování – schvalující počítač | `claimDeviceAdd(pairing_id)`, `verifyPairingQr(pairing_id, qr_text)`; `approveDeviceAdd` až po `pairing_sas_ready` | `pairing_sas_ready`, `pairing_commit_mismatch`, `device_add_claimed_elsewhere` |
+| párování – nové zařízení | beze změny; `confirmPairingCode()` až po `pairing_sas_ready` | `pairing_code_ready` (+ `pairing_qr`), `pairing_sas_ready`, `device_add_ended` (+ důvod `commitment_lost`) |
+| push | `registerPush(platform, token)`, `unregisterPush()` | `push_registered`, `push_unregistered` |
+| schránka | `putMailbox(target, box, expires_in = 604800)`, `fetchMailbox(max_items = 64)`, `ackMailbox(item_ids)` | `mailbox_stored`, `mailbox_fetched`, `mailbox_acked`, `mailbox_available` |
+| zapečetění boxu | `sealToDevice(target, plaintext, aad)` (klíč cíle ze seznamu účtu / kontaktu), `openFromDevice(sealed, aad)` (klíče profilu); bez spojení, `const` | – |
+| relace | `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` | – |
+
+`DeviceStatus` navíc: `pairing_qr`, `pairing_sas`, `protocol_version`. `PendingRequest` navíc:
+`commitment`, `pairing_sas`. Chyby metod jako u ostatních operací (`Io`, `InvalidArgument`,
+`Unsupported`); odmítnutí relay = `operation_failed`. Log: viz `pairing.md` kap. 6 a
+`mailbox.md` kap. 6 (SAS, nonce, QR, token a obsah boxu se nelogují).
+
 ### Přejmenování a odvolání
 
 `rename` a `revoke` smí jen počítač, který drží uživatelský klíč: podepíše novou verzi seznamu a
@@ -180,27 +221,225 @@ počítače je na místě nový účet.
 | `registration_completed` | účet je v profilu | `user_id`, `safety_code` |
 | `registration_ended` | bez účtu | `reason` (`expired`, `cancelled`) |
 | `device_add_started` | žádost je u relay – zeptat se na kód z telefonu | `expires_at` |
-| `pairing_code_ready` | ukázat párovací kód; po porovnání `confirmPairingCode()` | `pairing_code` |
+| `pairing_code_ready` | verze 1 (`pairing_qr` prázdné): ukázat párovací kód, po porovnání `confirmPairingCode()`; verze 2: ukázat QR a čekat na `pairing_sas_ready` | `pairing_code`, `pairing_qr`, `pairing_sas` (zde prázdné) |
 | `device_add_completed` | zařízení je v účtu, účet je v profilu | `user_id`, `safety_code` |
-| `device_add_ended` | bez výsledku | `reason` (`rejected`, `expired`, `discarded`, …) |
-| `device_add_requested` | jiné zařízení žádá o přidání (jen počítač účtu) | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `replaces_device_id` |
+| `device_add_ended` | bez výsledku | `reason` = `rejected` · `expired` · `discarded` · `commitment_lost` (verze 2) |
+| `device_add_requested` | jiné zařízení žádá o přidání (jen počítač účtu) | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `replaces_device_id`, verze 2: `commitment`, `pairing_sas` |
 | `device_add_resolved` | žádost je vyřízená | `pairing_id`, `outcome`, `by_this_device` |
 | `devices_changed` | seznam nebo stav zařízení se změnil – přečíst `devices()` | `device_list_version` |
 | `incoming_session` | jiné zařízení účtu se chce spojit; do 30 s `acceptIncoming` / `rejectIncoming` | `session_id`, `from_device_id`, `from_device_name`, `application` |
+| `pairing_sas_ready` | verze 2: krátký kód je známý (obě strany) | `pairing_id`, `pairing_sas`, `approver` |
+| `pairing_commit_mismatch` | verze 2: závazek nesedí, žádost zamítnuta (A) | `pairing_id`, `new_device_id` |
+| `device_add_claimed_elsewhere` | verze 2: žádost otevřelo jiné zařízení | `pairing_id`, `claimed_by_device_id` |
+| `push_registered` / `push_unregistered` | verze 2: relay přijal / zapomněl token | `platform` / – |
+| `mailbox_stored` | verze 2: box je ve schránce cíle | `item_id`, `target_device_id`, `expires_at` |
+| `mailbox_fetched` | verze 2: položky schránky | `items` [`item_id`, `from_device_id`, `box`, `stored_at`, `expires_at`], `more` |
+| `mailbox_acked` | verze 2: položky smazány | `item_ids` |
+| `mailbox_available` | verze 2: ve schránce čekají položky – `fetchMailbox()` | `pending_items` |
 | `operation_failed` | relay operaci odmítl | `operation`, `error`, `retry_after`; u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
 | `storage_failed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |
 
-## `Session`
+## `Session` (`session.h`)
 
 Šifrovaný proud bajtů mezi dvěma zařízeními účtu (ap obal od konce ke konci; relay vidí jen
-šifru). Vzniká z `connectTo` / `acceptIncoming`.
+šifru). Vzniká z `connectTo` / `acceptIncoming`, v testech z `testkit::sessionPair`
+([testkit](testkit.md)), nebo nad vlastním spojením `Session::adopt`. Třída a `SessionInfo` jsou
+v samostatné hlavičce `ap/device/session.h`.
 
 | Metoda | Co dělá |
 |---|---|
 | `waitOpen(timeout_ms)` | čeká na ověření protějšku. `VerificationFailed` = protějšek neprošel (text nese důvod, např. `peer_unknown`), `Io` = noha se neotevřela, `Timeout` |
 | `send(data)` | data protějšku; při zahlcené lince čeká (zpětný tlak). Dělení na zprávy WebSocketu do 64 KiB dělá knihovna |
-| `receive(timeout_ms)` | `Received{data, closed, clean, reason, failure}`; `closed` až po přečtení všech dat, `clean` = řádné zavření protějškem |
+| `receive(int timeout_ms)` | vrací `Session::Received` (vnořená struktura, žádná chyba): `std::vector<uint8_t> data` (smí být prázdná), `bool closed`, `bool clean`, `control::CloseReason reason`, `std::string failure`, `bool woken`; `timeout_ms` v milisekundách, 0 = nečeká, < 0 = bez meze; po vypršení meze prázdná data a všechny příznaky `false`; `closed` až po přečtení všech dat, `clean` = řádné zavření protějškem; `woken` = vrátil se dřív kvůli `wake()` |
+| `wake()` | probudí `receive` jiného vlákna (viz níže); `noexcept`, chybu nevrací, neblokuje (jen krátký zámek fronty) |
+| `adopt(connection, info, keep_alive = nullptr)` (statická) | `Result<std::unique_ptr<Session>>`: relace nad hotovým `connection::SessionConnection` bez `Device`; `keep_alive` drží, co musí žít se spojením (klíče zařízení). Taková relace není v `Device::sessions()`, `path()` vrací `"relay"` a změny seznamu zařízení od protějšku nikam nepředává. Chyba: `InvalidArgument` (nullptr) |
+| `path()`, `pathReason()` | cesta relace (`"relay"` / `"direct …"`); relace z `adopt` vrací `"relay"` |
 | `state()`, `sendBacklogBytes()`, `peerAccountFp()`, `close()` | stav a počitadla bajtů; `sendBacklogBytes()` vrací počet bajtů čekajících na odeslání v podkladové lince (pro anti-HoL watermark); `peerAccountFp()` vrací `std::nullopt` pro vlastní účet nebo ověřený `user_fp` cizího kontaktu z `ContactPeers`; řádné zavření |
+
+### Probuzení relace (`wake`)
+
+Vlákno, které relaci obsluhuje, typicky čeká v `receive` na data protějšku a zároveň má odesílat
+to, co mu do fronty dají jiná vlákna (stisk klávesy, zpráva z okna). Bez probuzení by muselo
+`receive` volat s krátkou mezí a frontu kontrolovat dotazováním. `wake()` to řeší přímo.
+
+| Situace | Co vrátí `receive` |
+|---|---|
+| `wake()` během čekajícího `receive` | hned: `woken = true`, `data` = co už přišlo (smí být prázdná) |
+| `wake()` dřív, než `receive` začne (i víc volání) | příští `receive` (i `receive(0)`) hned: `woken = true` + data, která už čekají; probuzení se tím spotřebuje |
+| data přišla, `wake()` nebylo | `woken = false`, data |
+| data přišla, `wake()` přijde až po návratu | ten návrat `woken = false`; probuzení dostane až další `receive` |
+| `close()` (vlastní z jiného vlákna nebo protějšek) | `closed = true` (přednost před `woken`); každý další `receive` totéž hned |
+| `wake()` během `waitOpen` | `waitOpen` čeká dál; probuzení dostane první `receive` |
+| `waitOpen` selže | `Timeout`: relace se ještě může otevřít (smíte čekat znovu); `Io` / `VerificationFailed`: relace skončila – zrušte ji (`close()` je neškodné) |
+
+C++:
+
+<!-- doc-check
+#include <ithaca/ap/device/session.h>
+extern ithaca::ap::device::Session& session;
+void consume(const std::vector<uint8_t>& data);
+std::vector<uint8_t> bytes;
+-->
+```cpp
+#include <ithaca/ap/device/session.h>
+#include <ithaca/log/log.h>
+#include <deque>
+#include <mutex>
+#include <vector>
+
+std::mutex                        outgoing_mutex;
+std::deque<std::vector<uint8_t>>  outgoing;      // fronta aplikace
+
+// vlakno relace (session z connectTo / acceptIncoming: Session& session = *result.value();)
+if (ithaca::Status open = session.waitOpen(30000); !open.ok()) {
+    LOG_ERROR("session", "open failed: %s", ithaca::errorText(open).c_str());
+    return;
+}
+for (;;) {
+    ithaca::ap::device::Session::Received got = session.receive(-1);   // data, konec, nebo wake()
+    consume(got.data);                  // data se neztrati ani pri got.woken
+    if (got.closed) break;
+    std::deque<std::vector<uint8_t>> batch;
+    { std::lock_guard<std::mutex> lock(outgoing_mutex); batch.swap(outgoing); }
+    for (const std::vector<uint8_t>& item : batch) {
+        if (ithaca::Status sent = session.send(item); !sent.ok()) {
+            LOG_ERROR("session", "send failed: %s", ithaca::errorText(sent).c_str());   // <ithaca/log/log.h>
+            return;                                        // relace skoncila (Io), zbytek fronty zahodit
+        }
+    }
+}
+// jine vlakno
+{ std::lock_guard<std::mutex> lock(outgoing_mutex); outgoing.push_back(bytes); }
+session.wake();
+```
+
+Python:
+
+```python
+import queue
+import threading
+
+from ithaca import ap                     # ap.Device, ap.Session, ap.ApError
+
+outgoing = queue.Queue()                  # fronta aplikace
+
+def session_loop(session):                # session = dev.connect_to(...) / dev.accept_incoming(...)
+    session.wait_open(30000)              # chyba = ap.ApError
+    while True:
+        data, info = session.receive(-1)  # data, konec, nebo wake()
+        consume(data)                     # vase zpracovani; data smi byt b""
+        if info.closed:
+            break
+        while True:                       # po kazdem navratu vyprazdnit frontu
+            try:
+                item = outgoing.get_nowait()
+            except queue.Empty:
+                break
+            session.send(item)            # ApError (name "Io"), kdyz relace mezitim skoncila
+
+worker = threading.Thread(target=session_loop, args=(session,))
+worker.start()
+# jine vlakno
+outgoing.put(payload)
+session.wake()
+# konec: session.close(); worker.join(); teprve pak session.free() / konec bloku with
+```
+
+- Signatury: `void wake() noexcept;` a pole `bool Session::Received::woken`. `send` vrací
+  `Status` (`InvalidArgument` = relace ještě není otevřená, `Io` = skončila), `waitOpen` vrací `Status`.
+- Čekající `receive` se hned vrátí s `woken = true`; data, která přišla zároveň, vrátí také
+  v tomtéž návratu (žádná se neztratí). `woken = true` může přijít s daty i s prázdnými daty. Každé probuzení se projeví právě v jednom `receive` (s `woken = true`) –
+  `receive`, který se vrátil jen kvůli datům (bez `woken`), probuzení nespotřebuje – zůstane
+  zapamatované pro další `receive`. Frontu je přesto dobré vyprázdnit
+  po **každém** návratu `receive`, ne jen po `woken` (je to levné a odolné).
+- **Zapamatování:** když zrovna nikdo nečeká, probuzení se uloží a vrátí ho příští `receive`
+  (i `receive(0)`); několik `wake()` před jedním `receive` dá jedno probuzení. Proto nevznikne
+  okno, kdy by vlákno usnulo nad neprázdnou frontou.
+- `waitOpen` se probuzením nepřerušuje, ale nespotřebuje ho – dostane ho příští `receive`.
+- Po `close()` nic nedělá. `close()` z jiného vlákna čekající `receive` ukončí sám (vrátí se
+  s `closed = true`). Kdo `wake()` nevolá, nic nepozná (`woken` je vždy `false`).
+- Proč fronta a jedno vlákno: `send` smí volat libovolné vlákno, ale při zpětném tlaku (víc než
+  4 MiB neodeslaných dat v lince, `send_limit`) **čeká**, dokud se místo neuvolní (vlákno spojení
+  odesílá a přijímá samo, nezávisle na `receive`; čekání ukončí i `close()`). S frontou čeká jen
+  vlákno relace; vlákna UI apod. jen přidají do fronty a probudí ho, takže nikdy neblokují.
+- Po `closed = true` vrací každý další `receive` hned znovu `closed = true` (i s `-1`, nikdy
+  nezablokuje). `wake()` po zavření je neškodné a nic nemění.
+- `close()` z jiného vlákna ukončí i čekající `waitOpen` (vrátí chybu: `Io`, nebo – zavřelo-li se
+  během ověřování protějšku – `VerificationFailed` s textem „closed“; obojí = relace skončila);
+  `wake()` `waitOpen` nepřeruší, jen se zapamatuje. Probuzení bez dat vrací prázdná `data`.
+- Pořadí ukončení: `close()` → počkat na konec vlákna relace (`join`) → teprve pak zrušit relaci
+  (C++ `unique_ptr`, Python `free()` / konec `with`). Vlákna, která volají `wake()`/`send()`, musí
+  skončit také dřív.
+- Po `close()` (vlastním i protějšku) zbývající položky aplikační fronty knihovna neodešle – je
+  to fronta aplikace a rozhodne o nich ona (typicky zahodit). Po vlastním `close()` spoléhejte jen
+  na `closed = true`; `clean` a `failure` popisují konec protějškem (`failure` je neprázdné jen
+  při chybě spojení, pak `clean = false`).
+- Životnost: `Session` musí žít, dokud může jiné vlákno zavolat `wake()` / `send()` (v C++ to
+  hlídá aplikace – vlákna ukončit, pak zrušit `unique_ptr`; souběžné zrušení a `wake()` je chyba).
+  Konec relace se v C++ i Pythonu hlásí příznakem `closed`, ne chybou: `receive` po konci nic
+  nevyhazuje. Python: všechna volání knihovny (`receive`, `send` i při zpětném tlaku, `wait_open`)
+  uvolňují GIL (cffi), takže `wake()` / `close()` z jiného vlákna vždy projdou. V Pythonu je
+  `info.reason` text (`"none"`, `"local"`, `"peer"`, …) a `info.failure` text (prázdný = bez chyby).
+  Přijde-li `closed` a `woken` v jednom návratu, rozhoduje `closed` (konec smyčky).
+- Pořadí: u relace z `connectTo` / `acceptIncoming` nejdřív `waitOpen(ms)`, pak smyčka; `send`
+  před otevřením vrací `InvalidArgument`. Relace ze `sessionPair` (s výchozím `open_timeout_ms`) je
+  už otevřená; relace z `adopt` se otevře, až spojení dokončí ověření – zavolejte `waitOpen`.
+- `adopt` (jen C++, v Pythonu není; pro vlastní transport a testy, běžná aplikace ho nepotřebuje –
+  `connection` vznikne `connection::SessionConnection::open(Config)` z
+  `<ithaca/ap/connection/session_connection.h>`, viz [ap_connection](ap_connection.md); hotový vzor
+  je `src/ap/testkit/session_pair.cpp`):
+  `static Result<std::unique_ptr<Session>> adopt(std::unique_ptr<connection::SessionConnection> connection, SessionInfo info, std::shared_ptr<const void> keep_alive = nullptr);`
+  – `connection` předáte přesunem (`std::move`), relace ho vlastní; `info` jsou pole
+  `SessionInfo` z `session.h` (`session_id`, `peer_device_id`, `peer_name`, `application`,
+  `incoming`, …; stačí vyplnit, co chcete číst zpět); `SessionConnection::open` vrací
+  `Result<std::unique_ptr<SessionConnection>>`, `Config` (relay, `control::DeviceSession::Config`,
+  `opener` pro vlastní linku, limity) popisuje [ap_connection](ap_connection.md). Kostra:
+
+  <!-- doc-check
+  std::shared_ptr<const void> keys;
+  -->
+  ```cpp
+  #include <ithaca/ap/connection/session_connection.h>
+  #include <ithaca/ap/device/session.h>
+  namespace device = ithaca::ap::device;
+  namespace connection = ithaca::ap::connection;
+
+  connection::SessionConnection::Config config;           // vyplnit dle ap_connection / session_pair.cpp
+  auto opened = connection::SessionConnection::open(std::move(config));
+  if (!opened.ok()) return opened.error();
+  device::SessionInfo info;
+  info.application = "notes";
+  auto session = device::Session::adopt(opened.take(), std::move(info), keys);   // keys: shared_ptr, drzi klice
+  if (!session.ok()) return session.error();
+  if (ithaca::Status ready = session.value()->waitOpen(10000); !ready.ok()) return ready;
+  ```
+
+  `adopt` selže jen pro `connection == nullptr` (`InvalidArgument`), jinak spojení vždy převezme.
+  Relace z `adopt` je otevřená, až spojení dokončí ověření protějšku: po `adopt` zavolejte
+  `waitOpen(ms)` (tak to dělá i `sessionPair`; když už otevřená je, vrátí hned `ok`). Žádné pole `SessionInfo` není povinné ani se
+  nekontroluje – slouží jen ke čtení zpět (`sessionId()`, `peerDeviceId()`, `peerName()`, `application()`,
+  `incoming()`).
+  V Pythonu je `ap.ApError` totéž co `ithaca.ap.errors.ApError` (balíček ho re-exportuje).
+  `keep_alive` je libovolný `shared_ptr`
+  (např. na klíče), který relace drží do svého zániku. `reason` je `control::CloseReason`
+  (`None`, `Local`, `Peer`, `Network`, `KeepaliveTimeout`, `Bye…`; `control/common.h`).
+  `Status`/`Result` dodává `ithaca/core/result.h`, kterou `session.h` vkládá.
+- Python (`ap.Session`): `wait_open(timeout_ms=30000) -> None`, `send(payload: bytes) -> None`,
+  `receive(timeout_ms=0) -> (bytes, Record)` (po vypršení meze `b""` a příznaky `False`),
+  `close() -> None`, `wake() -> None` (výjimku nevyhodí nikdy, kromě `ValueError("object is
+  closed")` po `free()` – ten vyhodí po `free()` každá metoda); chyby ostatních metod jsou výjimky `ithaca.ap.errors.ApError` (atribut
+  `name` = jméno kódu, např. `"Io"` po konci relace; pro některé kódy podtřídy jako
+  `InvalidArgumentError`).
+- Relaci v C++ dostanete jako `ithaca::Result<std::unique_ptr<Session>>` (z `connectTo`,
+  `acceptIncoming`, `adopt`). Buď si ji převezměte `std::unique_ptr<Session> owned = result.take();`,
+  nebo nechte v `result` a pracujte s `Session& session = *result.value();` (pak `result` musí žít). V Pythonu je to třída
+  `ap.Session` (z `dev.connect_to` / `dev.accept_incoming`); `receive` vrací dvojici
+  `(bytes, Record)` s atributy `closed`, `clean`, `reason`, `failure`, `woken`.
+- Jméno a tvar odpovídají zbytku knihovny: `transport::Link::wake()`, `LinkRunner::wake()`,
+  `net::Waker::wake()` a příznak `WaitResult::woken`. Pod ním je `SessionConnection::wake()`
+  ([ap_connection](ap_connection.md)). V C API `ap_device_session_wake` a klíč `"woken"`
+  v `out_info_json` receive ([ap_c](ap_c.md)), v Pythonu `Session.wake()` a `info.woken`
+  ([ap_python](ap_python.md)).
 
 ## Cesty k relay i napřímo (`route_share.h`)
 
@@ -239,7 +478,17 @@ najednou běžet nemohou (druhý dostane chybu `Busy`).
 | Test | Co ověřuje |
 |---|---|
 | `test_ap_device_device` | fasáda bez sítě: otevření, snímek stavu, nastavení, zámek profilu, operace bez spojení, log do souboru |
+| `test_ap_device_session` | samostatná hlavička `session.h`, `testkit::sessionPair` (data oběma směry přes 1 MiB, řádné zavření, zánik jedné strany), `Session::adopt`, `wake`: přerušení `receive(-1)` z jiného vlákna, zapamatování před `receive`, sloučení více volání, `receive(0)`, data s probuzením, `waitOpen` probuzení nespotřebuje, `wake` po zavření, souběh proudu dat se smrští probuzení ze tří vláken (data úplná a v pořadí). Ověřeno i pod ThreadSanitizerem (viz níže) |
 | `test_ap_python` → `test_device.py` | **celý průběh nad skutečným TLS a WebSocketem na `127.0.0.1`** proti malému relay (`device_relay.py`: automat `ControlServer` knihovny + úložiště v paměti): dva profily ve dvou složkách, registrace (i špatný kód), přidání se schválením a shodou párovacího kódu, **nový start objektů ze stavu na disku**, relace s 1 MiB oběma směry, přejmenování, odvolání a odmítnutí odvolaného, odmítnutá žádost, zámek profilu, změna klíče služby = chyba, tajemství nejsou v logu |
+
+Souběh `wake` pod ThreadSanitizerem (knihovna nemá volbu CMake pro sanitizéry, stačí příznaky):
+
+```
+cmake -S . -B build-tsan -DITHACA_LIB_WITH_AP=ON -DITHACA_LIB_WITH_GUI=OFF -DITHACA_LIB_WITH_AUDIO=OFF \
+      -DITHACA_LIB_WITH_MIDI=OFF -DITHACA_LIB_WITH_VIEW3D=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+      -DCMAKE_CXX_FLAGS=-fsanitize=thread -DCMAKE_C_FLAGS=-fsanitize=thread -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread
+cmake --build build-tsan --target test_ap_device_session && ./build-tsan/tests/ap/test_ap_device_session
+```
 
 Celý řetěz je v Pythonu záměrně: zkouší fasádu přes C API (stejná cesta jako relay a okno) a
 relay testu je tentýž automat, který běží v `ap-relay`. Bez `cffi` se test viditelně přeskočí

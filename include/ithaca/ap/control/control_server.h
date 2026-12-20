@@ -20,6 +20,10 @@
 // cekaji ve fronte (`ping` se vyrizuje hned). Automat nema sokety, vlakna ani hodiny; cas se
 // predava (milisekundy od epochy UTC).
 //
+// Verze 2 (Config::protocol_versions obsahuje 2 a zarizeni ji nabidlo): zpravy device_add_challenge /
+// reveal, push_* a mailbox_*; na spojeni verze 1 odpovi `unknown_type`. Oznameni verze 2 a
+// device_add_pending se zavazkem se spojeni verze 1 nedoruci (offerNotification vrati false).
+//
 // Log: provozni udalosti (relay_handshake_rejected, hello_rejected; kanal ap.relay) a auditni
 // stopa spojeni (connect, disconnect, register, device_add, device_added, device_list_stored,
 // device_list_refused, account_created, account_reset, session_open, email_failed; kanal
@@ -31,6 +35,7 @@
 #include <ithaca/ap/control/common.h>
 #include <ithaca/ap/control/messages.h>
 #include <ithaca/ap/events/event.h>
+#include <ithaca/ap/secure/pairing.h>
 #include <ithaca/ap/secure/random_source.h>
 #include <ithaca/ap/secure/relay_channel.h>
 #include <ithaca/core/result.h>
@@ -118,6 +123,8 @@ struct StartDeviceAdd {
     crypto::P256PublicKey signing_key{};
     crypto::P256PublicKey key_agreement_key{};
     crypto::P256Signature key_agreement_signature{};
+    // Verze 2: zavazek noveho zarizeni (relay ho ulozi k parovani a posle v device_add_pending).
+    std::optional<secure::PairingCommit> commit;
 };
 // `device_add_confirm`: overit kod TOTP uctu. Po Ok relay rozesle device_add_pending pocitacum.
 // Vysledek: Ok (user_id, user_public_key, email) · BadCode · Expired · NotAllowed · Throttled ·
@@ -204,7 +211,8 @@ struct ContactRemoveCmd {
     std::string user_id;
     std::string peer_user_id;
 };
-// Synchronizace skupinovych hran na relayi. Vysledek: Ok · NotAllowed · Invalid · Throttled · Unavailable.
+// Synchronizace skupinovych hran na relayi. Vysledek: Ok · NotAllowed · Invalid · Throttled · Unavailable
+// · GroupLimit (128 skupin uctu) · GroupMemberLimit (32 clenu) - u spojeni verze 1 jako not_allowed.
 struct GroupEdgesSyncCmd {
     std::string              realm;
     std::string              user_id;
@@ -213,11 +221,80 @@ struct GroupEdgesSyncCmd {
     bool                     remove = false;
 };
 
+// ---- Verze 2: parovani se zavazkem, push, offline schranka (docs/ap/pairing.md, docs/ap/mailbox.md) ----
+
+// `device_add_challenge` od schvalujiciho zarizeni A (zadost se zavazkem, ktera mu prisla, je platna
+// a nerozhodnuta). Relay ATOMICKY svaze parovani s prvnim A (napr. SET NX), posle novemu zarizeni
+// `device_add_challenged{pairing_id, nonce_a}` a ostatnim zarizenim uctu `device_add_claimed`.
+// Vysledek: Ok · AlreadyResolved (svazano s jinym zarizenim nebo rozhodnuto) · Expired ·
+// NotAllowed · PeerOffline (nove zarizeni nema spojeni) · Unavailable.
+struct DeviceAddChallengeCmd {
+    std::string          realm;
+    std::string          user_id;
+    Id16                 pairing_id{};
+    secure::PairingNonce nonce_a{};
+};
+// `device_add_reveal` od noveho zarizeni B (az po `device_add_challenged`, jednou). Relay posle
+// svazanemu A `device_add_revealed{pairing_id, nonce_b}`. Zavazek uz automat overil, kdyz zadost
+// vznikla na tomto spojeni. Vysledek: Ok · Expired · NotAllowed · PeerOffline · Unavailable.
+struct DeviceAddRevealCmd {
+    std::string          realm;
+    Id16                 pairing_id{};
+    secure::PairingNonce nonce_b{};
+};
+// `push_register`: ulozit token push zarizeni (TAJEMSTVI - nelogovat, nevracet). Novy token prepise stary.
+// Vysledek: Ok · Invalid · Throttled · Unavailable.
+struct PushRegisterCmd {
+    std::string  realm;
+    std::string  user_id;
+    DeviceId     device_id{};
+    PushPlatform platform = PushPlatform::Fcm;
+    std::string  token;
+};
+// `push_unregister`: zapomenout token zarizeni. Vysledek: Ok · Unavailable.
+struct PushUnregisterCmd {
+    std::string realm;
+    std::string user_id;
+    DeviceId    device_id{};
+};
+// `mailbox_put`: ulozit nepruhledny box do schranky ciloveho zarizeni (vlastni zarizeni uctu, nebo
+// zarizeni kontaktu - to overi relay podle hran). Meze na cilove zarizeni: 512 polozek, 4 MiB,
+// 128 polozek od jednoho odesilajiciho zarizeni (kMailbox*). Po ulozeni relay cili posle
+// `mailbox_available` (ma-li spojeni), jinak ho vzbudi pres push (audit push_wake).
+// Vysledek: Ok (mailbox_item_id, expires_at) · NotAllowed · MailboxFull · Throttled · Unavailable.
+struct MailboxPutCmd {
+    std::string          realm;
+    std::string          user_id;
+    DeviceId             from_device_id{};
+    DeviceId             target_device_id{};
+    bool                 own_device = false;   // cil je v seznamu uctu odesilatele
+    std::vector<uint8_t> box;
+    uint32_t             expires_in = 0;
+};
+// `mailbox_fetch`: nejstarsi nevyprsene polozky schranky tohoto zarizeni (nejvys max_items).
+// Vysledek: Ok (mailbox_items, mailbox_more) · Unavailable. Automat polozky, ktere se nevejdou do
+// jedne zpravy, odrizne a nastavi `more`.
+struct MailboxFetchCmd {
+    std::string realm;
+    std::string user_id;
+    DeviceId    device_id{};
+    uint32_t    max_items = 0;
+};
+// `mailbox_ack`: smazat potvrzene polozky (nezname id se ignoruji). Vysledek: Ok · Unavailable.
+struct MailboxAckCmd {
+    std::string                realm;
+    std::string                user_id;
+    DeviceId                   device_id{};
+    std::vector<MailboxItemId> item_ids;
+};
+
 using CommandBody = std::variant<LookupDevice, StoreDeviceList, SessionReady, StartRegistration, VerifyRegistrationCode,
                                  CreateAccount, CancelRegistration, StartDeviceAdd, VerifyDeviceAddCode, ApproveDeviceAdd,
                                  RejectDeviceAdd, OpenSession, RefreshPresence, CloseTransport,
                                  InviteCreateCmd, InviteCancelCmd, InviteFetchCmd, InviteAcceptCmd, InviteDoneCmd,
-                                 InviteRejectCmd, InviteStatusCmd, ContactRemoveCmd, GroupEdgesSyncCmd>;
+                                 InviteRejectCmd, InviteStatusCmd, ContactRemoveCmd, GroupEdgesSyncCmd,
+                                 DeviceAddChallengeCmd, DeviceAddRevealCmd, PushRegisterCmd, PushUnregisterCmd,
+                                 MailboxPutCmd, MailboxFetchCmd, MailboxAckCmd>;
 
 struct ServerCommand {
     uint64_t    id = 0;                  // cislo prikazu na tomto spojeni (od 1)
@@ -233,6 +310,7 @@ enum class CommandStatus : uint8_t {
     Ok, Invalid, NotAllowed, Expired, BadCode, Throttled, RealmUnknown, RealmFull, RealmLocked, PeerOffline,
     AlreadyResolved, StaleList, EmailFailed, Unavailable,
     InviteInvalid, InviteExpired, ContactLimit,
+    MailboxFull, GroupLimit, GroupMemberLimit,   // verze 2
 };
 // "ok", "invalid", ... Vlakno: libovolne, RT-SAFE.
 const char* commandStatusName(CommandStatus status) noexcept;
@@ -275,6 +353,10 @@ struct CommandResult {
     std::vector<uint8_t> invite_box;
     uint32_t             expires_in = 0;
     InviteOutcome        invite_outcome = InviteOutcome::Pending;
+    // Pole pro vysledky prikazu mailbox_* (verze 2).
+    MailboxItemId            mailbox_item_id{};
+    std::vector<MailboxItem> mailbox_items;
+    bool                     mailbox_more = false;
 };
 
 // ---- Automat ---------------------------------------------------------------------------------------
@@ -382,12 +464,22 @@ private:
         PendingState state = PendingState::WaitingEmail;
         std::string  user_id;
         std::string  email;
+        // Verze 2 (parovani na strane noveho zarizeni): zavazek zadosti z tohoto spojeni.
+        std::optional<secure::PairingCommit> commit;
+        crypto::P256PublicKey                key_agreement_key{};
+        bool                                 challenged = false;   // device_add_challenged odeslano
+        bool                                 revealed = false;     // device_add_reveal prijat
     };
     struct KnownPairing {
         DeviceId    new_device_id{};
         DeviceClass device_class = DeviceClass::Computer;
         uint64_t    expires_at = 0;
         bool        resolved = false;
+        // Verze 2: zadost se zavazkem - rozhoduje jen zarizeni, ktere ji otevrelo a dostalo reveal.
+        bool        commitment = false;
+        bool        claimed = false;            // challenge od tohoto spojeni prijat relay
+        bool        claimed_elsewhere = false;  // device_add_claimed: resi jine zarizeni
+        bool        revealed = false;           // device_add_revealed doruceno
     };
     struct HeldList {
         std::vector<uint8_t> signed_list;
@@ -418,6 +510,8 @@ private:
     void startHello(const Hello& hello);
     void startApprove(const DeviceAddApprove& approve, uint64_t now_ms);
     void startReject(const DeviceAddReject& reject, uint64_t now_ms);
+    bool startVersion2(const Request& request, uint64_t now_ms);
+    Status completeVersion2(const CommandResult& result, bool& handled);
     const KnownPairing* decisionPairing(const Id16& pairing_id, std::string_view step, uint64_t now_ms);
 
     Status completeLookup(const CommandResult& result);
@@ -457,6 +551,7 @@ private:
     OperationState               registration_;
     OperationState               pairing_;
     std::map<Id16, KnownPairing> known_pairings_;       // zadosti dorucene tomuto pocitaci (device_add_pending)
+    uint16_t                     protocol_version_ = 0; // vyjednana verze ridicich zprav (po hello)
 };
 
 }  // namespace ithaca::ap::control

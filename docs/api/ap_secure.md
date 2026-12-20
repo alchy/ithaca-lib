@@ -140,6 +140,231 @@ který zařízení zná z párovacího kódu. Bez této kontroly by relay (zná 
 uměla podstrčit vlastní uživatelský klíč – obal sám neříká, kdo ho vyrobil. Uživatelský klíč se
 proto rozbaluje **jen** touto funkcí, nikdy obecnou `unwrapSecret`.
 
+### Zapečetění pro zařízení (`sealToDevice`, `openFromDevice`)
+
+Hlavička `ithaca/ap/secure/seal.h`; formát popisuje [ap-protocol.md, kap. 8.1](../protocols/ap-protocol.md#81-zapečetění-pro-zařízení).
+Slouží pro data, která čekají na offline zařízení (schránka u relay): relay box uloží, ale nepřečte,
+nezmění ani nepodvrhne. Z Pythonu: `primitives.seal_to_device`, `primitives.open_from_device`.
+
+<!-- doc-check: skip: výpis podpisů -->
+```cpp
+inline constexpr size_t kSealToDeviceOverheadBytes = 82;           // 1 + 65 + 16
+inline constexpr size_t kSealToDeviceMaxPlaintextBytes = 16 MiB;
+Result<std::vector<uint8_t>> sealToDevice(ByteView plaintext, ByteView associated_data,
+                                          const DeviceId& recipient_device_id,
+                                          const crypto::P256PublicKey& recipient_key_agreement_key,
+                                          RandomSource* random = nullptr);
+Result<crypto::SecretBytes> openFromDevice(ByteView sealed, ByteView associated_data,
+                                           crypto::DeviceKeys& device_keys);
+```
+
+Typy: `DeviceId` = `std::array<uint8_t, 32>` (`ithaca/ap/secure/types.h`, otisk podpisového klíče,
+`deviceIdOf(signing_key)`), `crypto::P256PublicKey` = `std::array<uint8_t, 65>`, `crypto::DeviceKeys` =
+port klíčů zařízení (`ithaca/crypto/device_keys.h`; v aplikaci ho dodá profil zařízení nebo čip, v testech
+`crypto::SoftwareDeviceKeys::generate()` z `ithaca/crypto/software_device_keys.h`, vrací
+`Result<std::unique_ptr<SoftwareDeviceKeys>>`; `SoftwareDeviceKeys` je podtřída `DeviceKeys`).
+Vlastní údaje pro seznam zařízení dá port: `deviceIdOf(keys.signingPublicKey())` (vrací `Result<DeviceId>`),
+`keys.keyAgreementPublicKey()` a podpis `secure::signKeyAgreementKey(keys)` (`ithaca/ap/secure/signatures.h`,
+`Result<crypto::P256Signature> signKeyAgreementKey(crypto::DeviceKeys& device_keys)`; podpis vytváří příjemce při zápisu svého záznamu do seznamu zařízení).
+Metody portu `signingPublicKey()` a `keyAgreementPublicKey()` vrací přímo `crypto::P256PublicKey`.
+Vše ze `seal.h` (včetně `kSealToDeviceOverheadBytes`) je ve jmenném prostoru `ithaca::ap::secure`.
+`ByteView` v podpisech výše je `crypto::ByteView` (`std::span<const uint8_t>`). V Pythonu jsou `device_id` (32 B) a `key_agreement_key` (65 B)
+`bytes` – např. z `keys.describe()` nebo ze seznamu zařízení – a klíče jsou `ithaca.ap.core.DeviceKeys`
+(`generate()`, `from_serialized()` nebo hardwarové klíče, viz [ap_python](ap_python.md)).
+Výsledky (`Result`), `SecretBytes` a mapování chyb popisuje
+[společný oddíl primitiv](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství).
+
+**Kontrolní seznam odesílatele:** (1) `key_agreement_signature` příjemce ověřen – `sealToDevice` sám
+ověří jen to, že klíč je bod křivky, podpis ne. Klíče i podpis jsou v záznamu zařízení ze seznamu
+zařízení; ověřuje se touto funkcí:
+`Status secure::verifyKeyAgreementSignature(const crypto::P256PublicKey& signing_key, const crypto::P256PublicKey& key_agreement_key, const crypto::P256Signature& key_agreement_signature)`
+(`ithaca/ap/secure/signatures.h`; `VerificationFailed` = podpis neplatí), Python
+`primitives.verify_key_agreement_signature(signing_key, key_agreement_key, signature)` (výjimka
+`ap.VerificationFailedError`), C `ap_verify_key_agreement_signature(signing_key, 65, key_agreement_key, 65, signature, 64)`;
+(2) data ≤ 16 MiB (box tedy ≤ 16 MiB + 82 B); (3) příjemce umí sestavit **tatáž** přidružená data;
+(4) `device_id` i klíč pocházejí z ověřeného seznamu zařízení a **`device_id` patří k `signing_key`**:
+`verifyKeyAgreementSignature` váže podpis na otisk `signing_key`, ale `device_id`, který předáte do
+`sealToDevice`, neporovnává – to udělá volající:
+- C++ `Result<DeviceId> secure::deviceIdOf(const crypto::P256PublicKey& signing_key)` (`ithaca/ap/secure/fingerprint.h`),
+  výsledek porovnat `==` s `device_id`;
+- Python `ithaca.ap.core.fingerprint(role: str, key: bytes) -> bytes` s `role="device"` (otisk podpisového
+  klíče zařízení = `device_id`, 32 B), porovnat `==`;
+- C `int32_t ap_fingerprint(const char* role, const uint8_t* key, size_t key_size, ap_buffer* out_fingerprint)`
+  s `role` `"device"`; výsledek (32 B) porovnat `memcmp`. `verifyKeyAgreementSignature` vrací `VerificationFailed`
+(podpis neplatí) nebo `InvalidArgument` (klíč není bod, v C/Pythonu i špatná délka).
+`crypto::P256Signature` = `std::array<uint8_t, 64>` (surový podpis r‖s).
+
+Odkud údaje: záznam zařízení (`signing_key`, `key_agreement_key`, `key_agreement_signature`, `device_id`)
+dává seznam zařízení účtu; vlastní `device_id` a klíče zařízení dává jeho `DeviceKeys`
+(C++ `secure::deviceIdOf(keys.signingPublicKey())`, Python `keys.describe().device_id`,
+C `ap_device_keys_describe`). V C je `keys` typu `ap_device_keys*` z `ap_device_keys_generate`,
+`ap_device_keys_from_serialized` nebo `ap_device_keys_from_callbacks` (hardware), viz [ap_c](ap_c.md).
+Odesílatele dovnitř dat podepíše aplikace sama – seal to nedělá: odesílatel
+`Result<P256Signature> crypto::DeviceKeys::sign(ByteView message)`, příjemce
+`Status crypto::p256Verify(ByteView public_key, ByteView message, ByteView signature)` (`ithaca/crypto/p256.h`)
+se `signing_key` odesílatele z jeho záznamu zařízení. Ochranu proti opakování (pořadové číslo nebo
+čas a doba platnosti) nese obsah dat nebo AAD; formát i uložení „co už jsem viděl“ určuje aplikace.
+
+- **Velikost:** `sealToDevice(x).size() == x.size() + kSealToDeviceOverheadBytes` vždy (i pro 0 B);
+  z toho aplikace počítá limity schránky. Tvar je zmrazený (`static_assert`).
+- **Parametry `sealToDevice`:** `plaintext` 0 B až 16 MiB; `associated_data` (AAD) se nešifruje,
+  ale je chráněná značkou – typicky popisek + `device_id` odesílatele a příjemce, aby relay nemohl
+  box přesunout jinam; `recipient_device_id` (32 B) a `recipient_key_agreement_key` (65 B) ze
+  seznamu zařízení. **Volající musí mít ověřený `key_agreement_signature` příjemce**
+  (`verifyKeyAgreementSignature`). `random` jen pro testy (`QueuedRandomSource`); `nullptr` = náhoda systému.
+- **Parametry `openFromDevice`:** zapečetěné bajty, **tytéž** AAD jako při zapečetění a port klíčů
+  tohoto zařízení (`DeviceKeys`; ECDH proběhne v čipu).
+- **Výsledek:** zapečetěné bajty / otevřená data v `SecretBytes`.
+- **Chyby** (v závorce výjimka Pythonu): `sealToDevice`: `InvalidArgument` (`ap.InvalidArgumentError`;
+  data nad mez, dohodový klíč není bod křivky), `Internal` (`ap.InternalError`). `openFromDevice`:
+  `InvalidArgument` (vstup kratší než 82 B nebo nad mez), `Format` (`ap.FormatError`; neznámá verze –
+  první bajt není 0x01), `VerificationFailed` (`ap.VerificationFailedError`; pozměněný box, jiná AAD,
+  jiný příjemce, jednorázový klíč není bod – nic se nevydá), `Device` (`ap.ApError`, `name == "Device"`;
+  čip), `Internal`. Příjemce box zahodí při **každé** chybě kromě `Device` a `Internal` (`InvalidArgument`, `Format`,
+`VerificationFailed` znamenají vadný nebo cizí box); u `Device` (čip) a `Internal` (nedostatek paměti)
+má smysl otevření později zopakovat. Mez dat je `kSealToDeviceMaxPlaintextBytes` = 16 × 1024 × 1024 B.
+
+**Pořadí argumentů se mezi jazyky liší** (C++ bere klíče na konci, Python a C na začátku):
+
+| | zapečetění | otevření |
+|---|---|---|
+| C++ | `sealToDevice(plaintext, aad, recipient_device_id, key_agreement_key[, random])` | `openFromDevice(sealed, aad, device_keys)` |
+| Python | `seal_to_device(plaintext, aad, recipient_device_id, key_agreement_key)` | `open_from_device(keys, sealed, aad)` |
+| C | `ap_seal_to_device(plaintext, n, aad, n, device_id, 32, key_agreement_key, 65, &out)` | `ap_open_from_device(keys, sealed, n, aad, n, &out)` |
+- **Co zapečetění nezaručuje:**
+  - neříká, **kdo** ho vyrobil – odesílatele musí ověřit obsah (podpis uvnitř dat);
+  - nechrání proti **opakování**: prostředník smí tentýž box doručit znovu nebo poslat starší – data
+    proto nesou pořadové číslo nebo čas a příjemce si pamatuje, co už viděl;
+  - nechrání proti **zahození** boxu (doručení si hlídá aplikace) a neskrývá **délku** dat;
+  - bez dopředné bezpečnosti u příjemce (jeho dohodový klíč je dlouhodobý) – proto jen krátkodobá data:
+    box má mít dobu platnosti, kterou zvolí aplikace (typicky hodiny až dny), a prostředník i příjemce
+    starší boxy mažou.
+- **Proč nonce z 12 nul nevadí:** každé zapečetění má nový jednorázový pár `e, E`, takže i klíč AES je
+  pokaždé jiný a dvojice (klíč, nonce) se nikdy neopakuje. Dvě zapečetění téhož textu se liší.
+- **Vlákna:** libovolné mimo RT; `openFromDevice` smí blokovat na čipu.
+
+```cpp
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/seal.h>
+#include <ithaca/ap/secure/signatures.h>
+#include <ithaca/ap/secure/types.h>
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/device_keys.h>
+#include <ithaca/crypto/secret_bytes.h>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+using namespace ithaca;
+namespace secure = ithaca::ap::secure;
+
+// Přidružená data: popisek formátu + device_id odesílatele (obě strany je sestaví stejně).
+std::vector<uint8_t> mailboxAad(const secure::DeviceId& sender_id) {
+    constexpr std::string_view label = "moje-schranka/1";
+    std::vector<uint8_t> aad(label.begin(), label.end());
+    aad.insert(aad.end(), sender_id.begin(), sender_id.end());
+    return aad;
+}
+
+// Odesílatel: údaje příjemce ze seznamu zařízení.
+Result<std::vector<uint8_t>> sealMessage(crypto::ByteView frame, const secure::DeviceId& sender_id,
+                                         const secure::DeviceId& recipient_id,
+                                         const crypto::P256PublicKey& recipient_signing_key,
+                                         const crypto::P256PublicKey& recipient_key,
+                                         const crypto::P256Signature& recipient_key_signature) {
+    const Status trusted = secure::verifyKeyAgreementSignature(recipient_signing_key, recipient_key,
+                                                               recipient_key_signature);
+    if (!trusted.ok()) return trusted;                    // cizí dohodový klíč: nezapečetit
+    const Result<secure::DeviceId> owner = secure::deviceIdOf(recipient_signing_key);
+    if (!owner.ok()) return owner.error();
+    if (owner.value() != recipient_id) return makeError(ErrorCode::VerificationFailed, "device_id does not match signing_key");
+    return secure::sealToDevice(frame, mailboxAad(sender_id), recipient_id, recipient_key);
+    // výsledek má vždy frame.size() + secure::kSealToDeviceOverheadBytes bajtů
+}
+
+// Příjemce: sender_id je odesílatel, kterého uvádí schránka; device_keys = klíče tohoto zařízení.
+Result<crypto::SecretBytes> openMessage(crypto::ByteView box, const secure::DeviceId& sender_id,
+                                        crypto::DeviceKeys& device_keys) {
+    Result<crypto::SecretBytes> opened = secure::openFromDevice(box, mailboxAad(sender_id), device_keys);
+    if (!opened.ok()) return opened.error();          // VerificationFailed / Format = box zahodit
+    return opened;
+}
+```
+
+```python
+from ithaca import ap
+from ithaca.ap import primitives
+import ithaca.ap.core as core
+
+LABEL = b"moje-schranka/1"
+
+# Odesílatel (bytes ze záznamu příjemce v seznamu zařízení: device_id 32 B, signing_key 65 B,
+# key_agreement_key 65 B, key_agreement_signature 64 B)
+primitives.verify_key_agreement_signature(recipient_signing_key, recipient_key, recipient_key_signature)
+if core.fingerprint("device", recipient_signing_key) != recipient_device_id:
+    raise ValueError("device_id does not match signing_key")     # vlastní chyba aplikace
+box = primitives.seal_to_device(frame, LABEL + sender_device_id, recipient_device_id, recipient_key)
+assert len(box) == len(frame) + primitives.SEAL_TO_DEVICE_OVERHEAD_BYTES
+
+# Příjemce (keys: core.DeviceKeys tohoto zařízení)
+try:
+    plain = primitives.open_from_device(keys, box, LABEL + sender_device_id)
+except ap.ApError as error:
+    if error.name in ("Device", "Internal"):
+        raise                                         # čip neodpověděl / paměť – zkusit později
+    plain = None                                      # vadný nebo cizí box: zahodit
+
+# Vyzkoušení na jednom počítači:
+keys = core.DeviceKeys.generate()
+info = keys.describe()        # device_id, signing_key, key_agreement_key, key_agreement_signature
+primitives.verify_key_agreement_signature(info.signing_key, info.key_agreement_key, info.key_agreement_signature)
+box = primitives.seal_to_device(b"ahoj", b"aad", info.device_id, info.key_agreement_key)
+assert primitives.open_from_device(keys, box, b"aad") == b"ahoj"
+```
+
+<!-- doc-check
+void print_ap_error(const char* what);
+const uint8_t* rec_signing_key; const uint8_t* rec_key; const uint8_t* rec_signature; const uint8_t* rec_device_id;
+const uint8_t* frame; size_t frame_size; const uint8_t* aad; size_t aad_size; const ap_device_keys* keys;
+-->
+```c
+/* print_ap_error: pomocná funkce volajícího, viz crypto.md (společné konvence C) */
+#include <ithaca/ap/ap_c.h>
+
+/* Vše deklaruje ap_c.h:
+   typedef struct ap_device_keys ap_device_keys;   neprůhledný klíč zařízení (ap_device_keys_generate…)
+   int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
+           const uint8_t* key_agreement_key, size_t key_agreement_key_size,
+           const uint8_t* signature, size_t signature_size);
+   int32_t ap_fingerprint(const char* role, const uint8_t* key, size_t key_size, ap_buffer* out_fingerprint);
+   int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size,
+           const uint8_t* associated_data, size_t associated_data_size,
+           const uint8_t* recipient_device_id, size_t device_id_size,
+           const uint8_t* key_agreement_key, size_t key_agreement_key_size, ap_buffer* out_sealed);
+   int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* sealed, size_t sealed_size,
+           const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext);
+   size_t  ap_seal_to_device_overhead_bytes(void);
+   Vlastní chyby (neshoda device_id) ap_last_error nenese – text vypíše volající sám. */
+#include <stdio.h>
+#include <string.h>
+
+/* odesílatel: rec_* z ověřeného seznamu zařízení; aad sestaví obě strany stejně,
+   např. "moje-schranka/1" || device_id odesílatele (32 B) */
+ap_buffer owner = {0}, box = {0}, plain = {0};
+int32_t rc = ap_verify_key_agreement_signature(rec_signing_key, 65, rec_key, 65, rec_signature, 64);
+if (rc == AP_OK) rc = ap_fingerprint("device", rec_signing_key, 65, &owner);
+if (rc == AP_OK && (owner.size != 32 || memcmp(owner.data, rec_device_id, 32) != 0)) rc = AP_VERIFICATION_FAILED;
+if (rc == AP_OK) rc = ap_seal_to_device(frame, frame_size, aad, aad_size, rec_device_id, 32, rec_key, 65, &box);
+if (rc != AP_OK) print_ap_error("seal");
+/* box.size == frame_size + ap_seal_to_device_overhead_bytes() */
+
+/* příjemce: keys je ap_device_keys* tohoto zařízení */
+rc = ap_open_from_device(keys, box.data, box.size, aad, aad_size, &plain);
+if (rc != AP_OK && rc != AP_DEVICE && rc != AP_INTERNAL) { /* box zahodit */ }
+ap_buffer_free(&plain);                                  /* vynuluje */
+ap_buffer_free(&box);
+ap_buffer_free(&owner);
+```
+
 ### Náhoda
 
 Jednorázové klíče si jádro nebere samo: dostane port `RandomSource`. Výchozí (`nullptr`) je náhoda
@@ -154,6 +379,53 @@ S nastaveným `logger` píší automaty události katalogu ([ap_events.md](ap_ev
 | `RelayChannelClient` | `relay_handshake_started`, `relay_handshake_completed`, `relay_handshake_failed` |
 | `DeviceChannel` | `e2e_handshake_started`, `e2e_handshake_completed`, `e2e_handshake_failed`; `device_list_state_exchanged` (kanál `ap.identity`) |
 | `RelayChannelServer` | žádné – relay píše `relay_handshake_rejected` (s uzlem a adresou klienta) sama podle `failure()` |
+
+### Párování se závazkem (`pairing.h`, verze 2)
+
+Čisté funkce bez I/O pro krátký kód (SAS) a QR nového zařízení. Celý průběh, formát QR a rozbor
+hrozeb: [`../ap/pairing.md`](../ap/pairing.md). Vlákno: libovolné, souběžně; nic neblokuje.
+
+| Funkce | Co dělá | Chyby |
+|---|---|---|
+| `pairingCommit(signing_key, key_agreement_key, nonce_b)` → `Result<PairingCommit>` | závazek B (32 B) | `Internal` |
+| `verifyPairingCommit(commit, signing_key, key_agreement_key, nonce_b)` → `Status` | ověří odhalené `nonce_b` | `VerificationFailed` (nesedí – možný podvrh), `Internal` |
+| `pairingSas(pairing_id, signing_key, key_agreement_key, user_public_key, nonce_a, nonce_b)` → `Result<std::string>` | 6 číslic `"042917"` | `Internal` |
+| `pairingSasDigest(...)`, `pairingSasFromDigest(digest)` | mezikroky (pro testy a jiné jazyky) | – |
+| `pairingSasDisplay(sas)` → `"042 917"`; `validPairingSas(text)` | zobrazení, kontrola tvaru | – |
+| `pairingQrText(pairing_id, signing_key, key_agreement_key, user_public_key, commit)` → `Result<std::string>` | text QR `AP-PAIR:1:<32 hex>:<64 hex>` (107 znaků) | `Internal` |
+| `pairingQrTag(...)`, `pairingQrTextFromTag(pairing_id, tag)` | mezikroky | – |
+| `parsePairingQr(text)` → `Result<PairingQr{version, pairing_id, tag}>` | přísné čtení | `Format`, `Unsupported` (jiná verze) |
+| `verifyPairingQr(text, pairing_id, signing_key, key_agreement_key, user_public_key, commit)` → `Status` | ověří naskenovaný QR proti žádosti | `Format`, `Unsupported`, `InvalidArgument` (QR jiné žádosti), `VerificationFailed` (podvrh) |
+
+Typy: `PairingNonce` (32 B), `PairingId` (16 B), `PairingCommit` (= `crypto::Sha256Digest`);
+konstanty `kPairingNonceSize`, `kPairingSasDigits` (6), `kPairingQrVersion` (1), `kPairingQrTextSize` (107).
+Bezpečnost: SAS, nonce a text QR se nelogují; `nonce_*` musí být z kryptografického generátoru
+(`RandomSource`).
+
+<!-- doc-check
+namespace doc = ithaca::ap::secure;
+ithaca::crypto::P256PublicKey signing_key, key_agreement_key, user_public_key;
+doc::PairingNonce nonce_a, nonce_b; doc::PairingId pairing_id; std::string scanned;
+-->
+```cpp
+#include <ithaca/ap/secure/pairing.h>
+using namespace ithaca;        // Result, Status, ErrorCode
+using namespace ithaca::ap;    // secure::
+Result<secure::PairingCommit> commit = secure::pairingCommit(signing_key, key_agreement_key, nonce_b);
+Result<std::string> qr = secure::pairingQrText(pairing_id, signing_key, key_agreement_key, user_public_key, commit.value());
+if (Status ok = secure::verifyPairingQr(scanned, pairing_id, signing_key, key_agreement_key, user_public_key, commit.value());
+    ok.code == ErrorCode::VerificationFailed) { /* podvrh: žádost zamítnout */ }
+Result<std::string> sas = secure::pairingSas(pairing_id, signing_key, key_agreement_key, user_public_key, nonce_a, nonce_b);
+```
+
+```python
+import ithaca.ap.core as core
+commit = core.pairing_commit(signing_key, key_agreement_key, nonce_b)
+qr = core.pairing_qr_text(pairing_id, signing_key, key_agreement_key, user_public_key, commit)
+core.verify_pairing_qr(qr, pairing_id, signing_key, key_agreement_key, user_public_key, commit)  # VerificationFailedError
+sas = core.pairing_sas(pairing_id, signing_key, key_agreement_key, user_public_key, nonce_a, nonce_b)
+parsed = core.parse_pairing_qr(qr)        # Record(version=1, pairing_id=b"...", tag=b"...")
+```
 
 ## Chyby
 
@@ -216,6 +488,8 @@ Všechny testy porovnávají se zlatými vektory z `tests/fixtures/ap/` **bajt p
 | `test_ap_secure_secret_wrap` | `secret-wrap.json` (obal, soubor s uživatelským klíčem, záporné případy), kontrola `user_public_key`, kontrola podpisu dohodového klíče, meze, port náhody |
 | `test_ap_secure_relay_channel` | automaty obou stran dají přesně bajty z `noise-nk.json`; úplný handshake s náhodnými klíči po bajtech; posloupnost logu proti zlatým zprávám; záporné případy obou stran (pozměněný bajt, přehrání, délky, časová mez, vadný podpis, verze) |
 | `test_ap_secure_device_channel` | automaty obou stran dají přesně bajty z `noise-nn.json` včetně výměny seznamu; posloupnost logu; svázání `application` v prologu; meziúčtová relace (`same_account = false`) bez odeslání `ListState`/`PeerList`; `peer_unknown`, `list_fork`, `list_rejected`, `signature_invalid`, `peer_mismatch`, `peer_is_self`, `decrypt_failed`, `message_length`, časová mez (`timeout`) |
+| `test_ap_secure_seal` | `seal-to-device.json` (zapečetění 0 B, 1 B, 100 B bajtově shodné s referencí Pythonu; pět záporných: pozměněná značka, jiná AAD, jiný příjemce, verze 2, neplatný bod), rezie 82 B pro 0 B, 1 B a 32768 − 82 B, nový jednorázový klíč, meze |
+| `test_ap_secure_primitives_vectors` | konformita C++ = Python: Base32, Crockford, Base45, SHA-256 (i po částech), BLAKE2b, HMAC-SHA1/512 a Argon2id proti `primitives.json` (nezávislé implementace Pythonu: `base64`, `hashlib`, `hmac`, `cryptography`) |
 | `test_ap_secure_example` | příklad z této stránky |
 
 ## Hooky

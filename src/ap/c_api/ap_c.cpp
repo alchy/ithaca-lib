@@ -21,6 +21,7 @@
 #include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/secure/fingerprint.h>
 #include <ithaca/ap/secure/random_source.h>
+#include <ithaca/ap/secure/seal.h>
 #include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
 #include <ithaca/crypto/platform_device_keys.h>
@@ -34,7 +35,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <exception>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -218,6 +221,58 @@ const char* fieldTypeName(events::FieldType type) noexcept {
     return "";
 }
 
+// Hodnoty poli udalosti z objektu JSON {jmeno pole: hodnota} v poradi popisu pole (katalog
+// protokolu i aplikace). Chybejici text = "" (pole pridane do katalogu nerozbije starsiho volajiciho);
+// ostatni typy chybet nesmeji, nezname pole je chyba (reader.finish()).
+template <typename FieldAt>
+std::vector<events::Field> eventFieldsFromJson(ObjectReader& reader, size_t field_count, FieldAt&& field_at) {
+    std::vector<events::Field> fields;
+    for (size_t index = 0; index < field_count; ++index) {
+        const events::FieldInfo field = field_at(index);
+        const char* name = field.name;
+        switch (field.type) {
+            case events::FieldType::Text:
+                fields.push_back(events::Field::text(reader.textOr(name, "")));
+                break;
+            case events::FieldType::Enum:
+                fields.push_back(events::Field::text(reader.text(name)));
+                break;
+            case events::FieldType::Integer:
+            case events::FieldType::Seconds:
+                fields.push_back(events::Field::integer(reader.number(name)));
+                break;
+            case events::FieldType::Boolean:
+                if (!reader.has(name)) reader.fail(std::string("missing ") + name);
+                fields.push_back(events::Field::boolean(reader.booleanOr(name, false)));
+                break;
+            default:
+                fields.push_back(events::Field::bytes(reader.bytes(name)));
+                break;
+        }
+    }
+    return fields;
+}
+
+// Typ pole katalogu aplikace z textu ("text", ..., "enum:<jmeno>" - jmeno vraci v `enum_name`).
+bool fieldTypeFromName(std::string_view text, events::FieldType& type, std::string& enum_name) {
+    static constexpr events::FieldType kTypes[] = {events::FieldType::Text,  events::FieldType::Integer,
+                                                   events::FieldType::Boolean, events::FieldType::Seconds,
+                                                   events::FieldType::Id16,  events::FieldType::Id32,
+                                                   events::FieldType::Fingerprint};
+    for (const events::FieldType candidate : kTypes) {
+        if (text == fieldTypeName(candidate)) {
+            type = candidate;
+            return true;
+        }
+    }
+    if (text.substr(0, 5) == "enum:" && text.size() > 5) {
+        type = events::FieldType::Enum;
+        enum_name = std::string(text.substr(5));
+        return true;
+    }
+    return false;
+}
+
 // Spolecna cast konfigurace obou automatu: nahoda, verze, casy, zaznam zprav.
 struct CommonConfig {
     std::unique_ptr<secure::QueuedRandomSource> random;
@@ -387,6 +442,18 @@ struct ap_session {
     std::unique_ptr<control::DeviceSession>     session;
     std::vector<LogRecord>                      log;
     uint64_t                                    now_ms = 0;
+};
+
+// Katalog udalosti aplikace nacteny z JSON: vlastni kopie textu (deque = stale adresy) a tabulky
+// EventSpec / FieldInfo, nad kterymi pracuje events::EventCatalog.
+struct ap_app_catalog {
+    std::deque<std::string>                       strings;
+    std::deque<std::vector<const char*>>          enum_values;
+    std::deque<std::vector<events::FieldInfo>>    fields;
+    std::vector<events::EventSpec>                events;
+    events::EventCatalog                          catalog;
+
+    const char* keep(std::string text) { return strings.emplace_back(std::move(text)).c_str(); }
 };
 
 // ---- Pomucky sdilene se soubory C API nad siti (c_api_support.h) ---------------------------------------
@@ -667,6 +734,61 @@ int32_t ap_p256_der_to_raw64(const uint8_t* der_sig, size_t der_size, ap_buffer*
     });
 }
 
+// ---- Zapeceteni pro zarizeni (offline schranka) -----------------------------------------------------
+
+size_t ap_seal_to_device_overhead_bytes(void) { return secure::kSealToDeviceOverheadBytes; }
+
+int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
+                          size_t associated_data_size, const uint8_t* recipient_device_id, size_t device_id_size,
+                          const uint8_t* key_agreement_key, size_t key_agreement_key_size, ap_buffer* out_sealed) {
+    reset(out_sealed);
+    return guarded([&]() -> Status {
+        if (out_sealed == nullptr) return invalid("out_sealed is NULL");
+        const Result<ByteView> data = view(plaintext, plaintext_size);
+        if (!data.ok()) return data.error();
+        const Result<ByteView> aad = view(associated_data, associated_data_size);
+        if (!aad.ok()) return aad.error();
+        const auto device_id = fixedArray<32>(recipient_device_id, device_id_size, "recipient_device_id");
+        if (!device_id.ok()) return device_id.error();
+        const auto key = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+        if (!key.ok()) return key.error();
+        const Result<std::vector<uint8_t>> sealed =
+            secure::sealToDevice(data.value(), aad.value(), device_id.value(), key.value());
+        if (!sealed.ok()) return sealed.error();
+        return give(out_sealed, ByteView(sealed.value()));
+    });
+}
+
+int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
+                                          const uint8_t* key_agreement_key, size_t key_agreement_key_size,
+                                          const uint8_t* signature, size_t signature_size) {
+    return guarded([&]() -> Status {
+        const auto signing = fixedArray<65>(signing_key, signing_key_size, "signing_key");
+        if (!signing.ok()) return signing.error();
+        const auto agreement = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+        if (!agreement.ok()) return agreement.error();
+        const auto proof = fixedArray<64>(signature, signature_size, "key_agreement_signature");
+        if (!proof.ok()) return proof.error();
+        return secure::verifyKeyAgreementSignature(signing.value(), agreement.value(), proof.value());
+    });
+}
+
+int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* sealed, size_t sealed_size,
+                            const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext) {
+    reset(out_plaintext);
+    return guarded([&]() -> Status {
+        if (keys == nullptr) return invalid("keys is NULL");
+        if (out_plaintext == nullptr) return invalid("out_plaintext is NULL");
+        const Result<ByteView> input = view(sealed, sealed_size);
+        if (!input.ok()) return input.error();
+        const Result<ByteView> aad = view(associated_data, associated_data_size);
+        if (!aad.ok()) return aad.error();
+        const Result<crypto::SecretBytes> opened = secure::openFromDevice(input.value(), aad.value(), *keys->keys);
+        if (!opened.ok()) return opened.error();
+        return give(out_plaintext, opened.value().view());
+    });
+}
+
 // ---- Klic sluzby relay -----------------------------------------------------------------------------
 
 int32_t ap_service_key_generate(ap_buffer* out_private_key) {
@@ -722,6 +844,127 @@ int32_t ap_fingerprint_text(const uint8_t* fingerprint, size_t size, const char*
         if (name == "display") return give(out_text, std::string_view(secure::fingerprintDisplay(value.value())));
         if (name == "short") return give(out_text, std::string_view(secure::fingerprintShort(value.value())));
         return invalid("form must be hex, display or short");
+    });
+}
+
+int32_t ap_pairing_commit(const uint8_t* signing_key, size_t signing_key_size, const uint8_t* key_agreement_key,
+                          size_t key_agreement_key_size, const uint8_t* nonce_b, size_t nonce_b_size, ap_buffer* out_commit) {
+    reset(out_commit);
+    return guarded([&]() -> Status {
+        const auto signing = fixedArray<65>(signing_key, signing_key_size, "signing_key");
+        if (!signing.ok()) return signing.error();
+        const auto agreement = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+        if (!agreement.ok()) return agreement.error();
+        const auto nonce = fixedArray<32>(nonce_b, nonce_b_size, "nonce_b");
+        if (!nonce.ok()) return nonce.error();
+        const Result<secure::PairingCommit> commit = secure::pairingCommit(signing.value(), agreement.value(), nonce.value());
+        if (!commit.ok()) return commit.error();
+        return give(out_commit, crypto::ByteView(commit.value()));
+    });
+}
+
+int32_t ap_pairing_verify_commit(const uint8_t* commit, size_t commit_size, const uint8_t* signing_key, size_t signing_key_size,
+                                 const uint8_t* key_agreement_key, size_t key_agreement_key_size, const uint8_t* nonce_b,
+                                 size_t nonce_b_size) {
+    return guarded([&]() -> Status {
+        const auto expected = fixedArray<32>(commit, commit_size, "commit");
+        if (!expected.ok()) return expected.error();
+        const auto signing = fixedArray<65>(signing_key, signing_key_size, "signing_key");
+        if (!signing.ok()) return signing.error();
+        const auto agreement = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+        if (!agreement.ok()) return agreement.error();
+        const auto nonce = fixedArray<32>(nonce_b, nonce_b_size, "nonce_b");
+        if (!nonce.ok()) return nonce.error();
+        return secure::verifyPairingCommit(expected.value(), signing.value(), agreement.value(), nonce.value());
+    });
+}
+
+}  // extern "C" (pomocne funkce nize nesmi mit C vazbu)
+
+namespace {
+
+// Spolecne vstupy ap_pairing_sas / qr_*: JSON s hex poli; `with_nonces` = sas, jinak QR (commit).
+struct PairingParams {
+    secure::PairingId     pairing_id{};
+    crypto::P256PublicKey signing_key{};
+    crypto::P256PublicKey key_agreement_key{};
+    crypto::P256PublicKey user_public_key{};
+    secure::PairingNonce  nonce_a{};
+    secure::PairingNonce  nonce_b{};
+    secure::PairingCommit commit{};
+};
+
+Result<PairingParams> pairingParams(const uint8_t* params_json, size_t params_size, bool with_nonces) {
+    const Result<crypto::ByteView> bytes = c_api::viewOf(params_json, params_size);
+    if (!bytes.ok()) return bytes.error();
+    const Result<c_api::Json> parsed = c_api::parseObject(bytes.value(), "params");
+    if (!parsed.ok()) return parsed.error();
+    c_api::ObjectReader reader(parsed.value(), "params");
+    PairingParams params;
+    params.pairing_id = reader.fixed<16>("pairing_id");
+    params.signing_key = reader.fixed<65>("signing_key");
+    params.key_agreement_key = reader.fixed<65>("key_agreement_key");
+    params.user_public_key = reader.fixed<65>("user_public_key");
+    if (with_nonces) {
+        params.nonce_a = reader.fixed<32>("nonce_a");
+        params.nonce_b = reader.fixed<32>("nonce_b");
+    } else {
+        params.commit = reader.fixed<32>("commit");
+    }
+    const Status status = reader.finish();
+    if (!status.ok()) return status;
+    return params;
+}
+
+}  // namespace
+
+extern "C" {
+
+int32_t ap_pairing_sas(const uint8_t* params_json, size_t params_size, ap_buffer* out_text) {
+    reset(out_text);
+    return guarded([&]() -> Status {
+        const Result<PairingParams> params = pairingParams(params_json, params_size, true);
+        if (!params.ok()) return params.error();
+        const PairingParams& p = params.value();
+        const Result<std::string> sas =
+            secure::pairingSas(p.pairing_id, p.signing_key, p.key_agreement_key, p.user_public_key, p.nonce_a, p.nonce_b);
+        if (!sas.ok()) return sas.error();
+        return give(out_text, std::string_view(sas.value()));
+    });
+}
+
+int32_t ap_pairing_qr_text(const uint8_t* params_json, size_t params_size, ap_buffer* out_text) {
+    reset(out_text);
+    return guarded([&]() -> Status {
+        const Result<PairingParams> params = pairingParams(params_json, params_size, false);
+        if (!params.ok()) return params.error();
+        const PairingParams& p = params.value();
+        const Result<std::string> qr =
+            secure::pairingQrText(p.pairing_id, p.signing_key, p.key_agreement_key, p.user_public_key, p.commit);
+        if (!qr.ok()) return qr.error();
+        return give(out_text, std::string_view(qr.value()));
+    });
+}
+
+int32_t ap_pairing_qr_parse(const char* qr_text, ap_buffer* out_json) {
+    reset(out_json);
+    return guarded([&]() -> Status {
+        if (qr_text == nullptr) return invalid("qr_text is NULL");
+        const Result<secure::PairingQr> qr = secure::parsePairingQr(qr_text);
+        if (!qr.ok()) return qr.error();
+        return c_api::giveJson(out_json, c_api::Json{{"version", qr.value().version},
+                                                     {"pairing_id", c_api::hexOf(qr.value().pairing_id)},
+                                                     {"tag", c_api::hexOf(qr.value().tag)}});
+    });
+}
+
+int32_t ap_pairing_qr_verify(const char* qr_text, const uint8_t* params_json, size_t params_size) {
+    return guarded([&]() -> Status {
+        if (qr_text == nullptr) return invalid("qr_text is NULL");
+        const Result<PairingParams> params = pairingParams(params_json, params_size, false);
+        if (!params.ok()) return params.error();
+        const PairingParams& p = params.value();
+        return secure::verifyPairingQr(qr_text, p.pairing_id, p.signing_key, p.key_agreement_key, p.user_public_key, p.commit);
     });
 }
 
@@ -782,32 +1025,11 @@ int32_t ap_event_encode(const char* event_name, const uint8_t* fields_json, size
         const Result<Json> parsed = c_api::parseObject(bytes.value(), "fields");
         if (!parsed.ok()) return parsed.error();
         ObjectReader reader(parsed.value(), "fields");
-        std::vector<events::Field> fields;
-        for (size_t index = 0; index < info->field_count; ++index) {
+        const std::vector<events::Field> fields = eventFieldsFromJson(reader, info->field_count, [&](size_t index) {
             const Result<events::FieldInfo> field = events::eventField(info->id, index);
-            if (!field.ok()) return field.error();
-            const char* name = field.value().name;
-            switch (field.value().type) {
-                case events::FieldType::Text:
-                    // Chybejici text = "": pole pridane do katalogu nerozbije starsiho volajiciho.
-                    fields.push_back(events::Field::text(reader.textOr(name, "")));
-                    break;
-                case events::FieldType::Enum:
-                    fields.push_back(events::Field::text(reader.text(name)));
-                    break;
-                case events::FieldType::Integer:
-                case events::FieldType::Seconds:
-                    fields.push_back(events::Field::integer(reader.number(name)));
-                    break;
-                case events::FieldType::Boolean:
-                    if (!reader.has(name)) reader.fail(std::string("missing ") + name);
-                    fields.push_back(events::Field::boolean(reader.booleanOr(name, false)));
-                    break;
-                default:
-                    fields.push_back(events::Field::bytes(reader.bytes(name)));
-                    break;
-            }
-        }
+            if (!field.ok()) reader.fail("field outside the catalog");
+            return field.ok() ? field.value() : events::FieldInfo{};
+        });
         const Status status = reader.finish();
         if (!status.ok()) return status;
         const Result<std::string> message = events::encodeEvent(info->id, std::span<const events::Field>(fields));
@@ -831,6 +1053,104 @@ int32_t ap_relay_line(uint64_t timestamp_us, const char* level, const char* chan
         const Result<std::string> line = events::relayLine(entry);
         if (!line.ok()) return line.error();
         return give(out_line, std::string_view(line.value()));
+    });
+}
+
+int32_t ap_app_catalog_create(const uint8_t* catalog_json, size_t catalog_size, ap_app_catalog** out_catalog) {
+    return guarded([&]() -> Status {
+        if (out_catalog == nullptr) return invalid("out_catalog is NULL");
+        *out_catalog = nullptr;
+        const Result<ByteView> bytes = view(catalog_json, catalog_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "catalog");
+        if (!parsed.ok()) return parsed.error();
+        const Json& root = parsed.value();
+        for (auto it = root.begin(); it != root.end(); ++it) {
+            if (it.key() != "enums" && it.key() != "events") return invalid("catalog: unknown key");
+        }
+        auto owned = std::make_unique<ap_app_catalog>();
+        std::map<std::string, std::vector<const char*>*> enums;
+        if (root.contains("enums")) {
+            if (!root["enums"].is_object()) return invalid("catalog: enums must be an object");
+            for (auto it = root["enums"].begin(); it != root["enums"].end(); ++it) {
+                if (!it.value().is_array()) return invalid("catalog: enum values must be an array");
+                std::vector<const char*>& values = owned->enum_values.emplace_back();
+                for (const Json& value : it.value()) {
+                    if (!value.is_string()) return invalid("catalog: enum value must be a string");
+                    values.push_back(owned->keep(value.get<std::string>()));
+                }
+                enums[it.key()] = &values;
+            }
+        }
+        if (!root.contains("events") || !root["events"].is_array()) return invalid("catalog: events must be an array");
+        for (const Json& event : root["events"]) {
+            if (!event.is_object()) return invalid("catalog: event must be an object");
+            ObjectReader reader(event, "catalog event");
+            events::EventSpec spec;
+            spec.name = owned->keep(reader.text("event"));
+            if (!log::severity_from_string(reader.text("level"), spec.severity)) reader.fail("unknown level");
+            spec.channel = owned->keep(reader.text("channel"));
+            std::vector<events::FieldInfo>& infos = owned->fields.emplace_back();
+            if (const Json* list = reader.array("fields"); list != nullptr) {   // pole je volitelne
+                for (const Json& field : *list) {
+                    if (!field.is_object()) return invalid("catalog: field must be an object");
+                    ObjectReader field_reader(field, "catalog field");
+                    events::FieldInfo info;
+                    info.name = owned->keep(field_reader.text("name"));
+                    std::string enum_name;
+                    if (!fieldTypeFromName(field_reader.text("type"), info.type, enum_name)) field_reader.fail("unknown type");
+                    if (info.type == events::FieldType::Enum) {
+                        const auto values = enums.find(enum_name);
+                        if (values == enums.end()) field_reader.fail("unknown enum");
+                        else {
+                            info.enum_name = owned->keep(enum_name);
+                            info.enum_values = values->second->data();
+                            info.enum_value_count = values->second->size();
+                        }
+                    }
+                    const Status field_status = field_reader.finish();
+                    if (!field_status.ok()) return field_status;
+                    infos.push_back(info);
+                }
+            }
+            const Status status = reader.finish();
+            if (!status.ok()) return status;
+            spec.fields = infos.data();
+            spec.field_count = infos.size();
+            owned->events.push_back(spec);
+        }
+        owned->catalog = events::EventCatalog{owned->events.data(), owned->events.size()};
+        const Status valid = events::validateCatalog(owned->catalog);
+        if (!valid.ok()) return valid;
+        *out_catalog = owned.release();
+        return okStatus();
+    });
+}
+
+void ap_app_catalog_free(ap_app_catalog* catalog) { delete catalog; }
+
+int32_t ap_app_catalog_encode(const ap_app_catalog* catalog, const char* event_name, const uint8_t* fields_json,
+                                size_t fields_size, ap_buffer* out_json) {
+    reset(out_json);
+    return guarded([&]() -> Status {
+        if (catalog == nullptr) return invalid("catalog is NULL");
+        if (event_name == nullptr) return invalid("event_name is NULL");
+        const events::EventSpec* spec = events::findEvent(catalog->catalog, event_name);
+        if (spec == nullptr) return invalid("event is not in the catalog");
+        const Result<ByteView> bytes = view(fields_json, fields_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "fields");
+        if (!parsed.ok()) return parsed.error();
+        ObjectReader reader(parsed.value(), "fields");
+        const std::vector<events::Field> fields =
+            eventFieldsFromJson(reader, spec->field_count, [&](size_t index) { return spec->fields[index]; });
+        const Status status = reader.finish();
+        if (!status.ok()) return status;
+        const Result<std::string> message = events::encodeEvent(*spec, std::span<const events::Field>(fields));
+        if (!message.ok()) return message.error();
+        return give(out_json, Json{{"channel", spec->channel},
+                                   {"level", log::severity_to_string(spec->severity)},
+                                   {"message", message.value()}});
     });
 }
 
@@ -1069,6 +1389,60 @@ int32_t ap_client_connect(ap_client* client, const uint8_t* target_device_id, si
         const auto target = fixedArray<32>(target_device_id, size, "target_device_id");
         if (!target.ok()) return target.error();
         return automaton.connect(target.value(), application, now_ms);
+    });
+}
+
+int32_t ap_client_claim_device_add(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const auto id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return automaton.claimDeviceAdd(id.value(), now_ms);
+    });
+}
+
+int32_t ap_client_verify_pairing_qr(ap_client* client, const uint8_t* pairing_id, size_t size, const char* qr_text,
+                                    uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        if (qr_text == nullptr) return invalid("qr_text is NULL");
+        const auto id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return automaton.verifyPairingQr(id.value(), qr_text, now_ms);
+    });
+}
+
+int32_t ap_client_register_push(ap_client* client, const char* platform, const char* token, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<control::PushPlatform> parsed = c_api::pushPlatformArg(platform);
+        if (!parsed.ok()) return parsed.error();
+        if (token == nullptr) return invalid("token is NULL");
+        return automaton.registerPush(parsed.value(), token, now_ms);
+    });
+}
+
+int32_t ap_client_unregister_push(ap_client* client, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.unregisterPush(now_ms); });
+}
+
+int32_t ap_client_mailbox_put(ap_client* client, const uint8_t* target_device_id, size_t target_size, const uint8_t* box,
+                              size_t box_size, uint32_t expires_in, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const auto target = fixedArray<32>(target_device_id, target_size, "target_device_id");
+        if (!target.ok()) return target.error();
+        const Result<crypto::ByteView> bytes = c_api::viewOf(box, box_size);
+        if (!bytes.ok()) return bytes.error();
+        return automaton.putMailbox(target.value(), bytes.value(), expires_in, now_ms);
+    });
+}
+
+int32_t ap_client_mailbox_fetch(ap_client* client, uint32_t max_items, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) { return automaton.fetchMailbox(max_items, now_ms); });
+}
+
+int32_t ap_client_mailbox_ack(ap_client* client, const uint8_t* item_ids, size_t size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const Result<std::vector<control::MailboxItemId>> ids = c_api::mailboxItemIds(item_ids, size);
+        if (!ids.ok()) return ids.error();
+        return automaton.ackMailbox(ids.value(), now_ms);
     });
 }
 

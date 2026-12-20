@@ -6,25 +6,25 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_cb11_runtime["cb11_runtime"]
-        n_include_ithaca_cb11_runtime_h["<b>runtime.h</b><br/>MemoryWeightStore<br/>MmapWeightStore<br/>MemoryIndexStorage<br/>get()<br/>put()<br/>remove()<br/>count()<br/>InlineExecutor<br/>… +3"]:::c45
-        n_src_cb11_runtime_runtime_cpp["<b>runtime.cpp</b><br/>ifs()<br/>MemoryIndexStorage::get()<br/>lock()<br/>MemoryIndexStorage::put()<br/>ithaca::okStatus()<br/>MemoryIndexStorage::remove()<br/>MemoryIndexStorage::count()<br/>InlineExecutor::parallelFor()<br/>… +1"]:::c45
+        n_include_ithaca_cb11_runtime_h["<b>runtime.h</b><br/>MemoryWeightStore<br/>MmapWeightStore<br/>MemoryIndexStorage<br/>get()<br/>put()<br/>remove()<br/>count()<br/>InlineExecutor<br/>… +3"]:::c46
+        n_src_cb11_runtime_runtime_cpp["<b>runtime.cpp</b><br/>ifs()<br/>MemoryIndexStorage::get()<br/>lock()<br/>MemoryIndexStorage::put()<br/>ithaca::okStatus()<br/>MemoryIndexStorage::remove()<br/>MemoryIndexStorage::count()<br/>InlineExecutor::parallelFor()<br/>… +1"]:::c46
     end
     subgraph n_sg_cb11_c["cb11_c"]
-        n_src_cb11_c_api_cb11_c_cpp["cb11_c.cpp"]:::c36
+        n_src_cb11_c_api_cb11_c_cpp["cb11_c.cpp"]:::c37
     end
     subgraph n_sg_cb11_c_tests["cb11_c-tests"]
-        n_tests_cb11_c_api_test_cb11_c_cpp["test_cb11_c.cpp"]:::c37
+        n_tests_cb11_c_api_test_cb11_c_cpp["test_cb11_c.cpp"]:::c38
     end
     subgraph n_sg_cb11_ports["cb11_ports"]
-        n_include_ithaca_cb11_ports_executor_port_h["executor_port.h"]:::c44
-        n_include_ithaca_cb11_ports_index_storage_port_h["index_storage_port.h"]:::c44
-        n_include_ithaca_cb11_ports_weight_store_port_h["weight_store_port.h"]:::c44
+        n_include_ithaca_cb11_ports_executor_port_h["executor_port.h"]:::c45
+        n_include_ithaca_cb11_ports_index_storage_port_h["index_storage_port.h"]:::c45
+        n_include_ithaca_cb11_ports_weight_store_port_h["weight_store_port.h"]:::c45
     end
     subgraph n_sg_cb11_weights["cb11_weights"]
-        n_include_ithaca_cb11_weights_h["weights.h"]:::c46
+        n_include_ithaca_cb11_weights_h["weights.h"]:::c47
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     n_include_ithaca_cb11_runtime_h --> n_include_ithaca_cb11_ports_executor_port_h
     n_include_ithaca_cb11_runtime_h --> n_include_ithaca_cb11_ports_index_storage_port_h
@@ -138,6 +138,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

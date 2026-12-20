@@ -96,10 +96,30 @@ enum class EventId : uint16_t {
     AdminLogin = 80,   // admin_login
     AdminLogout = 81,   // admin_logout
     Write = 82,   // write
+    PairingChallengeSent = 83,   // pairing_challenge_sent
+    PairingChallengeReceived = 84,   // pairing_challenge_received
+    PairingSasReady = 85,   // pairing_sas_ready
+    PairingCommitMismatch = 86,   // pairing_commit_mismatch
+    PairingQrChecked = 87,   // pairing_qr_checked
+    DeviceAddClaimedReceived = 88,   // device_add_claimed_received
+    PushRegistered = 89,   // push_registered
+    PushUnregistered = 90,   // push_unregistered
+    MailboxPutAccepted = 91,   // mailbox_put_accepted
+    MailboxFetched = 92,   // mailbox_fetched
+    MailboxAcked = 93,   // mailbox_acked
+    MailboxAvailableReceived = 94,   // mailbox_available_received
+    MailboxFailed = 95,   // mailbox_failed
+    PushRegister = 96,   // push_register
+    PushUnregister = 97,   // push_unregister
+    PushWake = 98,   // push_wake
+    MailboxPut = 99,   // mailbox_put
+    MailboxFetch = 100,   // mailbox_fetch
+    MailboxAck = 101,   // mailbox_ack
+    MailboxExpired = 102,   // mailbox_expired
 };
 
 // Pocet udalosti katalogu.
-inline constexpr size_t kEventCount = 83;
+inline constexpr size_t kEventCount = 103;
 
 // Nejdelsi mozna zprava katalogu v bajtech UTF-8 (pole na nejvetsich delkach).
 inline constexpr size_t kEventMessageMaxBytes = 2551;

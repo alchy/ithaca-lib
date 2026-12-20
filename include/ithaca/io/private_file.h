@@ -1,5 +1,5 @@
 // @component io
-// @purpose   Soubor, slozka a zamek jen pro prihlaseneho uzivatele: atomicky zapis souboru s pravy 0600 / ACL jen pro uzivatele, soukroma slozka 0700 / ACL, kontrola prav a vyhradni zamek slozky proti druhemu procesu.
+// @purpose   Soubor, slozka a zamek jen pro prihlaseneho uzivatele: atomicky zapis s pravy 0600 / ACL jen pro uzivatele, soukroma slozka 0700 / ACL, cteni jen soukromeho souboru, prepsani a smazani, kontrola prav a vyhradni zamek slozky.
 // @depends   core
 // @thread    worker
 //
@@ -21,6 +21,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace ithaca::io {
 
@@ -33,6 +34,41 @@ Status writePrivateFile(const std::string& path, std::span<const uint8_t> data);
 // je uzivatel procesu; Windows: chraneny ACL, jehoz povolujici zaznamy patri jen uzivateli procesu.
 // Vlakno: libovolne mimo audio a GUI. Chyba: NotFound (soubor neni), Io (prava nejdou precist).
 Result<bool> isPrivateFile(const std::string& path);
+
+// --- Doplnky: cteni soukromeho souboru a jeho prepsani se smazanim -----------------------------
+
+// Precte cely soukromy soubor (cesta UTF-8) - protejsek writePrivateFile. Kontrola je FAIL-CLOSED a
+// dela se na otevrenem souboru (ne na ceste), takze ji nejde obejit zamenou souboru mezi kontrolou
+// a ctenim:
+//   POSIX    open(O_NOFOLLOW | O_NONBLOCK) - symbolicky odkaz v poslednim clanku cesty se odmitne
+//            (odkazy ve slozkach nad nim se nehlidaji), fstat: bezny soubor, vlastnik = efektivni
+//            uzivatel procesu, zadna prava pro skupinu a ostatni (mode & 077 == 0)
+//   Windows  CreateFileW bez nasledovani reparse pointu (odkaz se odmitne), bezny soubor na disku,
+//            chraneny ACL, jehoz povolujici zaznamy patri jen uzivateli procesu (jako isPrivateFile)
+// `max_size` je horni mez obsahu; vetsi soubor (i ten, ktery behem cteni naroste) je chyba.
+// Vraceny vektor se pri zaniku nenuluje - pro tajemstvi pouzij readPrivateFileInto.
+// Vlakno: libovolne mimo audio a GUI.
+// Chyba: NotFound (soubor neni - napr. klic se ma vygenerovat), Format (obsah nad max_size),
+// Io (odkaz, neni bezny soubor, ciziho vlastnika nebo prilis siroka prava, cteni selhalo).
+Result<std::vector<uint8_t>> readPrivateFile(const std::string& path, size_t max_size);
+
+// Totez do pameti volajiciho (napr. crypto::SecretBytes::mutableView()); horni mez je
+// buffer.size(). Vraci pocet prectenych bajtu. Pri chybe muze byt buffer castecne prepsany.
+// Vlakno a chyby jako readPrivateFile.
+Result<size_t> readPrivateFileInto(const std::string& path, std::span<uint8_t> buffer);
+
+// Prepise obsah souboru nulami, zapise ho na disk (fsync / FlushFileBuffers) a soubor smaze.
+// Pravidla:
+//   - symbolicky odkaz (reparse point) ani jiny nez bezny soubor se NENASLEDUJE ani nemaze -
+//     cil odkazu zustane netknuty, vrati se chyba Io,
+//   - kdyz prepis selze (napr. soubor bez prava zapisu), soubor se presto smaze a vrati se
+//     prvni chyba (Io); kdyz selze i smazani, text chyby nese obe,
+//   - chybejici soubor = NotFound (pri mazani "vseho" ho volajici bere jako hotovo).
+// POZOR: na SSD, v souborovych systemech s kopirovanim pri zapisu (APFS, Btrfs, ZFS), v zurnalu
+// a v zalohach (Time Machine, stiny svazku) muze stary obsah fyzicky zustat. Funkce je jen
+// pojistka navic; skutecnou ochranou je sifrovani dat a zniceni klice.
+// Vlakno: libovolne mimo audio a GUI. Chyba: NotFound, Io.
+Status shredFile(const std::string& path);
 
 // Vyhradni zamek: soubor `path` drzeny otevreny po dobu zivota objektu. Druhy pokus o zamek teze
 // cesty - z jineho procesu i z tohoto - selze hned (neceka). Zamek zanika s objektem i s procesem

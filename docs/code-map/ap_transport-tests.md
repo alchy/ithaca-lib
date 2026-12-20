@@ -6,38 +6,38 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_transport_tests["ap_transport-tests"]
-        n_tests_ap_transport_run_with_test_server_py["<b>run_with_test_server.py</b><br/>main()"]:::c24
-        n_tests_ap_transport_test_link_runner_cpp["<b>test_link_runner.cpp</b><br/>RecordingHandler<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>tick()<br/>stopRequested()<br/>linkClosed()<br/>… +7"]:::c24
-        n_tests_ap_transport_test_noise_datagram_link_cpp["<b>test_noise_datagram_link.cpp</b><br/>openSocket()<br/>makeSessionId()<br/>makeSecret()<br/>too_short()<br/>too_long()<br/>junk()<br/>video()"]:::c24
-        n_tests_ap_transport_test_proxy_tunnel_cpp["<b>test_proxy_tunnel.cpp</b><br/>readRequest()<br/>reply()<br/>FakeProxy<br/>FakeProxy()<br/>step()"]:::c24
-        n_tests_ap_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c24
-        n_tests_ap_transport_test_udp_link_cpp["<b>test_udp_link.cpp</b><br/>socket()<br/>Lossy<br/>run()<br/>DelayLine<br/>Pair<br/>Pair()<br/>pump()<br/>done()<br/>… +6"]:::c24
-        n_tests_ap_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c24
-        n_tests_ap_transport_tls_test_server_py["<b>tls_test_server.py</b><br/>_service_key()<br/>trace()<br/>frame()<br/>close_frame()<br/>WebSocket<br/>send()<br/>send_binary()<br/>abort()<br/>… +6"]:::c24
+        n_tests_ap_transport_run_with_test_server_py["<b>run_with_test_server.py</b><br/>main()"]:::c25
+        n_tests_ap_transport_test_link_runner_cpp["<b>test_link_runner.cpp</b><br/>RecordingHandler<br/>linkConnectFailed()<br/>linkOpened()<br/>linkMessage()<br/>takeOutput()<br/>tick()<br/>stopRequested()<br/>linkClosed()<br/>… +7"]:::c25
+        n_tests_ap_transport_test_noise_datagram_link_cpp["<b>test_noise_datagram_link.cpp</b><br/>openSocket()<br/>makeSessionId()<br/>makeSecret()<br/>too_short()<br/>too_long()<br/>junk()<br/>video()"]:::c25
+        n_tests_ap_transport_test_proxy_tunnel_cpp["<b>test_proxy_tunnel.cpp</b><br/>readRequest()<br/>reply()<br/>FakeProxy<br/>FakeProxy()<br/>step()"]:::c25
+        n_tests_ap_transport_test_relay_address_cpp["<b>test_relay_address.cpp</b>"]:::c25
+        n_tests_ap_transport_test_udp_link_cpp["<b>test_udp_link.cpp</b><br/>socket()<br/>Lossy<br/>run()<br/>DelayLine<br/>Pair<br/>Pair()<br/>pump()<br/>done()<br/>… +6"]:::c25
+        n_tests_ap_transport_test_websocket_codec_cpp["<b>test_websocket_codec.cpp</b><br/>serverFrame()<br/>parseAll()<br/>parser()<br/>checkViolation()<br/>two()<br/>part1()<br/>part2()"]:::c25
+        n_tests_ap_transport_tls_test_server_py["<b>tls_test_server.py</b><br/>_service_key()<br/>trace()<br/>frame()<br/>close_frame()<br/>WebSocket<br/>send()<br/>send_binary()<br/>abort()<br/>… +6"]:::c25
     end
     subgraph n_sg_ap_python_tests["ap-python-tests"]
         n_python_tests_ap_api_device_relay_py["device_relay.py"]:::c1
         n_python_tests_ap_api_test_network_py["test_network.py"]:::c1
     end
     subgraph n_sg_ap_transport["ap_transport"]
-        n_include_ithaca_ap_transport_link_h["link.h"]:::c23
-        n_include_ithaca_ap_transport_link_runner_h["link_runner.h"]:::c23
-        n_include_ithaca_ap_transport_memory_link_h["memory_link.h"]:::c23
-        n_include_ithaca_ap_transport_noise_datagram_link_h["noise_datagram_link.h"]:::c23
-        n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c23
-        n_include_ithaca_ap_transport_udp_link_h["udp_link.h"]:::c23
-        n_include_ithaca_ap_transport_websocket_codec_h["websocket_codec.h"]:::c23
+        n_include_ithaca_ap_transport_link_h["link.h"]:::c24
+        n_include_ithaca_ap_transport_link_runner_h["link_runner.h"]:::c24
+        n_include_ithaca_ap_transport_memory_link_h["memory_link.h"]:::c24
+        n_include_ithaca_ap_transport_noise_datagram_link_h["noise_datagram_link.h"]:::c24
+        n_include_ithaca_ap_transport_relay_address_h["relay_address.h"]:::c24
+        n_include_ithaca_ap_transport_udp_link_h["udp_link.h"]:::c24
+        n_include_ithaca_ap_transport_websocket_codec_h["websocket_codec.h"]:::c24
     end
     subgraph n_sg_core["core"]
-        n_include_ithaca_core_result_h["result.h"]:::c49
+        n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_crypto["crypto"]
-        n_include_ithaca_crypto_hash_h["hash.h"]:::c51
+        n_include_ithaca_crypto_hash_h["hash.h"]:::c52
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c75
-        n_include_ithaca_net_socket_h["socket.h"]:::c75
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c75
+        n_include_ithaca_net_punch_h["punch.h"]:::c76
+        n_include_ithaca_net_socket_h["socket.h"]:::c76
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c76
     end
     n_python_tests_ap_api_device_relay_py --> n_tests_ap_transport_tls_test_server_py
     n_python_tests_ap_api_test_network_py --> n_tests_ap_transport_tls_test_server_py
@@ -162,6 +162,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

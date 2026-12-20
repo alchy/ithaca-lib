@@ -27,7 +27,8 @@ import asyncio
 import json
 
 from . import _native
-from ._native import Record, call_json, check, data, ffi, json_argument, lib, text
+from ._native import Record, call_bytes, call_json, check, data, ffi, json_argument, lib, text
+from .errors import ApError, PeerOfflineError
 from .core import HardwareKeys, _Handle, _release_hardware_binding, p256_der_to_raw64
 
 
@@ -35,7 +36,7 @@ class Session(_Handle):
     """Relace s jinym zarizenim (sifrovany proud bajtu od konce ke konci).
 
     Vznika z Device.connect_to() / Device.accept_incoming(). Podporuje `with dev.connect_to(...) as session:`.
-    wait_open() a receive() smi v jednu chvili volat jen jedno vlakno; send() a state() libovolne."""
+    wait_open() a receive() smi v jednu chvili volat jen jedno vlakno; send(), state() a wake() libovolne."""
 
     _free = staticmethod(lib.ap_device_session_free)
 
@@ -55,8 +56,9 @@ class Session(_Handle):
         check(lib.ap_device_session_send(self.pointer, *data(payload)))
 
     def receive(self, timeout_ms: int = 0) -> tuple:
-        """(data, info): ceka nejdele timeout_ms (0 = neceka, < 0 = bez meze) na data nebo konec.
-        info: closed (relace skoncila a vse je precteno), clean, reason, failure."""
+        """(data, info): ceka nejdele timeout_ms (0 = neceka, < 0 = bez meze) na data, konec nebo wake().
+        info: closed (relace skoncila a vse je precteno), clean, reason, failure, woken (receive
+        skoncil kvuli wake(); data smi byt i tak neprazdna)."""
         info = ffi.new("ap_buffer*")
         received = ffi.new("ap_buffer*")
         check(lib.ap_device_session_receive(self.pointer, timeout_ms, info, received))
@@ -70,6 +72,12 @@ class Session(_Handle):
     def close(self) -> None:
         """Radne zavreni."""
         check(lib.ap_device_session_close(self.pointer))
+
+    def wake(self) -> None:
+        """Probudi receive() jineho vlakna: vrati se hned s info.woken = True. Kdyz nikdo neceka,
+        probuzeni se zapamatuje pro pristi receive(). Smi volat libovolne vlakno (i soucasne s
+        receive()); po close() nic nedela."""
+        check(lib.ap_device_session_wake(self.pointer))
 
     async def wait_open_async(self, timeout_ms: int = 30000) -> None:
         await asyncio.to_thread(self.wait_open, timeout_ms)
@@ -102,6 +110,7 @@ class Device(_Handle):
                  secondary_relay: dict | None = None, require_service_key_pin: bool = False,
                  invisible: bool = False, allow_phone_user_key: bool = False,
                  hardware_keys: HardwareKeys | None = None, callbacks=None,
+                 protocol_versions: list | None = None,
                  verify_dns_pin: bool = False, key_store: str = "software"):
         if hardware_keys is not None and callbacks is not None:
             raise ValueError("specify at most one of hardware_keys and callbacks")
@@ -126,6 +135,9 @@ class Device(_Handle):
             options["primary_service_key_pin"] = primary_service_key_pin
         if secondary_relay is not None:
             options["secondary_relay"] = dict(secondary_relay)
+        if protocol_versions is not None:
+            # [1, 2] zapne parovani se zavazkem (QR / kratky kod), offline schranku a push.
+            options["protocol_versions"] = [int(version) for version in protocol_versions]
         out = ffi.new("ap_device**")
         if key_adapter is None:
             check(lib.ap_device_open(*json_argument(options), out))
@@ -253,6 +265,57 @@ class Device(_Handle):
     def reject_device_add(self, pairing_id: bytes) -> None:
         check(lib.ap_device_reject_device_add(self.pointer, *data(pairing_id)))
 
+    # --- verze 2: parovani se zavazkem (protocol_versions=[1, 2]; docs/ap/pairing.md) ---
+
+    def claim_device_add(self, pairing_id: bytes) -> None:
+        """Schvalujici zarizeni: uzivatel zadost otevrel. -> pairing_sas_ready {pairing_id, pairing_sas,
+        approver: True} (kod porovnat s novym zarizenim) | pairing_commit_mismatch | operation_failed
+        (device_add_challenge / already_resolved = resi jine zarizeni). Az potom approve_device_add()."""
+        check(lib.ap_device_claim_device_add(self.pointer, *data(pairing_id)))
+
+    def verify_pairing_qr(self, pairing_id: bytes, qr_text: str) -> None:
+        """Schvalujici zarizeni: overi QR naskenovany z noveho zarizeni (hlavni cesta misto opisovani kodu).
+        VerificationFailedError = klice nesedi - zadost zamitnout; InvalidArgumentError = QR jine zadosti."""
+        check(lib.ap_device_verify_pairing_qr(self.pointer, *data(pairing_id), text(qr_text)))
+
+    # --- verze 2: push a offline schranka ---
+
+    def register_push(self, platform: str, token: str) -> None:
+        """platform "fcm" | "apns"; token je tajemstvi. -> push_registered."""
+        check(lib.ap_device_register_push(self.pointer, text(platform), text(token)))
+
+    def unregister_push(self) -> None:
+        """-> push_unregistered."""
+        check(lib.ap_device_unregister_push(self.pointer))
+
+    def mailbox_put(self, target_device_id: bytes, box: bytes, expires_in: int = 604800) -> None:
+        """Box (1..32768 B, zapecetit predem - relay do nej nevidi) do schranky cile.
+        -> mailbox_stored {item_id, target_device_id, expires_at} | operation_failed {operation: "mailbox_put",
+        error: "mailbox_full" | "not_allowed" | "throttled" | ...}."""
+        check(lib.ap_device_mailbox_put(self.pointer, *data(target_device_id), *data(box), expires_in))
+
+    def seal_to_device(self, target_device_id: bytes, plaintext: bytes, associated_data: bytes) -> bytes:
+        """Zapeceti box pro cil schranky klici, ktere zarizeni drzi (cil ze seznamu uctu - podpis
+        dohodoveho klice se overi - nebo kontakt s key_agreement_key). Obsah i associated_data urcuje
+        aplikace; vysledek = len(plaintext) + 82 B. NotFoundError = cil bez znameho dohodoveho klice,
+        VerificationFailedError = podpis v seznamu neplati."""
+        return call_bytes(lib.ap_device_seal_to_device, self.pointer, *data(target_device_id), *data(plaintext),
+                          *data(associated_data))
+
+    def open_from_device(self, sealed: bytes, associated_data: bytes) -> bytes:
+        """Otevre box zapeceteny pro toto zarizeni klici profilu. InvalidArgumentError, FormatError,
+        VerificationFailedError = vadny nebo cizi box (zahodit a potvrdit); ApError "Device" /
+        InternalError = docasne (nepotvrzovat, zkusit pozdeji)."""
+        return call_bytes(lib.ap_device_open_from_device, self.pointer, *data(sealed), *data(associated_data))
+
+    def mailbox_fetch(self, max_items: int = 64) -> None:
+        """-> mailbox_fetched {items: [{item_id, from_device_id, box, stored_at, expires_at}], more}."""
+        check(lib.ap_device_mailbox_fetch(self.pointer, max_items))
+
+    def mailbox_ack(self, item_ids: list) -> None:
+        """Smaze zpracovane polozky (seznam 16B id, 1..64). -> mailbox_acked {item_ids}."""
+        check(lib.ap_device_mailbox_ack(self.pointer, *data(b"".join(bytes(i) for i in item_ids))))
+
     # --- zarizeni uctu ---
 
     def devices(self) -> list:
@@ -304,10 +367,29 @@ class Device(_Handle):
 
     # --- relace ---
 
-    def connect_to(self, device_id: bytes, application: str, timeout_ms: int = 30000) -> Session:
-        """Spoji se se zarizenim uctu; na overeni protejsku ceka Session.wait_open()."""
+    def connect_to(self, device_id: bytes, application: str, timeout_ms: int = 30000, *,
+                   typed_failure: bool = True) -> Session:
+        """Spoji se se zarizenim uctu; na overeni protejsku ceka Session.wait_open().
+        Chyba nese `failure` ("peer_offline", "not_allowed", "throttled", "timeout", ...); cil bez spojeni
+        je PeerOfflineError (podtrida NotFoundError). typed_failure=False = puvodni volani bez `failure`."""
         out = ffi.new("ap_device_session**")
-        check(lib.ap_device_connect_to(self.pointer, *data(device_id), text(application), timeout_ms, out))
+        if not typed_failure:
+            check(lib.ap_device_connect_to(self.pointer, *data(device_id), text(application), timeout_ms, out))
+            return Session(out[0])
+        failure = ffi.new("int32_t*")
+        code = lib.ap_device_connect_to_failure(self.pointer, *data(device_id), text(application), timeout_ms, out,
+                                                failure)
+        if code != 0:
+            reason = ffi.string(lib.ap_connect_failure_name(failure[0])).decode("ascii")
+            try:
+                check(code)
+            except ApError as error:
+                if reason == "peer_offline":
+                    raised = PeerOfflineError(error.code, error.name, error.message)
+                    raised.failure = reason
+                    raise raised from None
+                error.failure = reason
+                raise
         return Session(out[0])
 
     async def connect_to_async(self, device_id: bytes, application: str, timeout_ms: int = 30000) -> Session:

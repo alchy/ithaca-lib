@@ -142,6 +142,12 @@ Výsledek pravidel přijetí **není chyba**: je v `ListDecision::verdict` (resp
 Překládaný příklad: `tests/ap/identity/example_ap_identity.cpp` (včetně ap obalu mezi
 dvěma zařízeními, kde si strany seznam vymění).
 
+<!-- doc-check
+#include <ithaca/crypto/p256.h>
+ithaca::crypto::P256KeyPair user_key;
+ithaca::ap::identity::NewDevice computer, laptop;
+uint64_t now_seconds;
+-->
 ```cpp
 #include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/identity/device_list_keeper.h>

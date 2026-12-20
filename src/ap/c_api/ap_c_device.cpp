@@ -75,6 +75,8 @@ Json requestJson(const device::DeviceAddRequested& request) {
                   {"expires_at", request.expires_at}};
     putCode(value, "pairing_code", request.pairing_code);
     if (request.replaces_device_id.has_value()) value["replaces_device_id"] = hexOf(*request.replaces_device_id);
+    value["commitment"] = request.commitment;
+    value["pairing_sas"] = request.pairing_sas;
     return value;
 }
 
@@ -117,6 +119,8 @@ Json eventJson(const device::Event& event) {
             [](const device::PairingCodeReady& ready) {
                 Json out = Json::object();
                 putCode(out, "pairing_code", ready.pairing_code);
+                out["pairing_qr"] = ready.pairing_qr;
+                out["pairing_sas"] = ready.pairing_sas;
                 return out;
             },
             [](const device::DeviceAddCompleted& completed) {
@@ -170,6 +174,38 @@ Json eventJson(const device::Event& event) {
             [](const device::GroupEdgesSynced& ev) {
                 return Json{{"group_id", ev.group_id}, {"remove", ev.remove}};
             },
+            [](const device::PairingSasReady& ev) {
+                return Json{{"pairing_id", hexOf(ev.pairing_id)}, {"pairing_sas", ev.pairing_sas}, {"approver", ev.approver}};
+            },
+            [](const device::PairingCommitMismatch& ev) {
+                return Json{{"pairing_id", hexOf(ev.pairing_id)}, {"new_device_id", hexOf(ev.new_device_id)}};
+            },
+            [](const device::DeviceAddClaimedElsewhere& ev) {
+                return Json{{"pairing_id", hexOf(ev.pairing_id)}, {"claimed_by_device_id", hexOf(ev.claimed_by_device_id)}};
+            },
+            [](const device::PushRegistered& ev) { return Json{{"platform", control::pushPlatformName(ev.platform)}}; },
+            [](const device::PushUnregistered&) { return Json::object(); },
+            [](const device::MailboxStored& ev) {
+                return Json{{"item_id", hexOf(ev.item_id)}, {"target_device_id", hexOf(ev.target_device_id)},
+                            {"expires_at", ev.expires_at}};
+            },
+            [](const device::MailboxFetched& ev) {
+                Json items = Json::array();
+                for (const control::MailboxItem& item : ev.items) {
+                    items.push_back({{"item_id", hexOf(item.item_id)},
+                                     {"from_device_id", hexOf(item.from_device_id)},
+                                     {"box", hexOf(item.box)},
+                                     {"stored_at", item.stored_at},
+                                     {"expires_at", item.expires_at}});
+                }
+                return Json{{"items", std::move(items)}, {"more", ev.more}};
+            },
+            [](const device::MailboxAcked& ev) {
+                Json ids = Json::array();
+                for (const control::MailboxItemId& id : ev.item_ids) ids.push_back(hexOf(id));
+                return Json{{"item_ids", std::move(ids)}};
+            },
+            [](const device::MailboxAvailable& ev) { return Json{{"pending_items", ev.pending_items}}; },
         },
         event);
     value["event"] = device::eventName(event);
@@ -211,6 +247,9 @@ Json statusJson(const device::DeviceStatus& status) {
                                                                 : Json(nullptr)}};
     if (status.safety_code.has_value()) putCode(value, "safety_code", *status.safety_code);
     if (status.pairing_code.has_value()) putCode(value, "pairing_code", *status.pairing_code);
+    value["pairing_qr"] = status.pairing_qr;
+    value["pairing_sas"] = status.pairing_sas;
+    value["protocol_version"] = status.protocol_version;
     if (status.service_pin.has_value()) {
         Json pin = {{"relay", status.service_pin->relay}, {"service_key", hexOf(status.service_pin->service_key)}};
         putCode(pin, "fingerprint", status.service_pin->fingerprint);
@@ -300,6 +339,10 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
                         return invalid("client_role_applications must be non-empty texts");
                     options.client_role_applications.push_back(application.get<std::string>());
                 }
+            }
+            if (const Json* versions = reader.array("protocol_versions")) {
+                const Status versions_status = c_api::protocolVersionsFromJson(*versions, options.protocol_versions);
+                if (!versions_status.ok()) return versions_status;
             }
             if (const Json* contact_apps = reader.array("contact_applications")) {
                 for (const Json& application : *contact_apps) {
@@ -597,6 +640,114 @@ int32_t ap_device_connect_to(ap_device* device, const uint8_t* device_id, size_t
     });
 }
 
+int32_t ap_device_connect_to_failure(ap_device* device, const uint8_t* device_id, size_t size, const char* application,
+                                     int32_t timeout_ms, ap_device_session** out_session, int32_t* out_failure) {
+    if (out_failure != nullptr) *out_failure = static_cast<int32_t>(device::ConnectFailure::Other);
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_session == nullptr || out_failure == nullptr) return invalid("out_session or out_failure is NULL");
+        *out_session = nullptr;
+        *out_failure = static_cast<int32_t>(device::ConnectFailure::Invalid);
+        const Result<control::DeviceId> id = fixedArray<32>(device_id, size, "device_id");
+        if (!id.ok()) return id.error();
+        if (application == nullptr) return invalid("application is NULL");
+        device::ConnectFailure failure = device::ConnectFailure::None;
+        Result<std::unique_ptr<device::Session>> session = target.connectTo(id.value(), application, timeout_ms, failure);
+        *out_failure = static_cast<int32_t>(failure);
+        return giveSession(std::move(session), out_session);
+    });
+}
+
+const char* ap_connect_failure_name(int32_t failure) {
+    if (failure < 0 || failure > static_cast<int32_t>(device::ConnectFailure::Other)) return "";
+    return device::connectFailureName(static_cast<device::ConnectFailure>(failure));
+}
+
+int32_t ap_device_claim_device_add(ap_device* device, const uint8_t* pairing_id, size_t size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return target.claimDeviceAdd(id.value());
+    });
+}
+
+int32_t ap_device_verify_pairing_qr(ap_device* device, const uint8_t* pairing_id, size_t size, const char* qr_text) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (qr_text == nullptr) return invalid("qr_text is NULL");
+        const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return target.verifyPairingQr(id.value(), qr_text);
+    });
+}
+
+int32_t ap_device_register_push(ap_device* device, const char* platform, const char* token) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::PushPlatform> parsed = c_api::pushPlatformArg(platform);
+        if (!parsed.ok()) return parsed.error();
+        if (token == nullptr) return invalid("token is NULL");
+        return target.registerPush(parsed.value(), token);
+    });
+}
+
+int32_t ap_device_unregister_push(ap_device* device) {
+    return onDevice(device, [](device::Device& target) { return target.unregisterPush(); });
+}
+
+int32_t ap_device_mailbox_put(ap_device* device, const uint8_t* target_device_id, size_t target_size, const uint8_t* box,
+                              size_t box_size, uint32_t expires_in) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::DeviceId> id = fixedArray<32>(target_device_id, target_size, "target_device_id");
+        if (!id.ok()) return id.error();
+        const Result<crypto::ByteView> bytes = c_api::viewOf(box, box_size);
+        if (!bytes.ok()) return bytes.error();
+        return target.putMailbox(id.value(), bytes.value(), expires_in);
+    });
+}
+
+int32_t ap_device_seal_to_device(const ap_device* device, const uint8_t* target_device_id, size_t target_size,
+                                 const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
+                                 size_t associated_data_size, ap_buffer* out_sealed) {
+    c_api::resetBuffer(out_sealed);
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_sealed == nullptr) return invalid("out_sealed is NULL");
+        const Result<control::DeviceId> id = fixedArray<32>(target_device_id, target_size, "target_device_id");
+        if (!id.ok()) return id.error();
+        const Result<crypto::ByteView> data = c_api::viewOf(plaintext, plaintext_size);
+        if (!data.ok()) return data.error();
+        const Result<crypto::ByteView> aad = c_api::viewOf(associated_data, associated_data_size);
+        if (!aad.ok()) return aad.error();
+        const Result<std::vector<uint8_t>> sealed = target.sealToDevice(id.value(), data.value(), aad.value());
+        if (!sealed.ok()) return sealed.error();
+        return c_api::giveBytes(out_sealed, crypto::ByteView(sealed.value()));
+    });
+}
+
+int32_t ap_device_open_from_device(const ap_device* device, const uint8_t* sealed, size_t sealed_size,
+                                   const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext) {
+    c_api::resetBuffer(out_plaintext);
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_plaintext == nullptr) return invalid("out_plaintext is NULL");
+        const Result<crypto::ByteView> input = c_api::viewOf(sealed, sealed_size);
+        if (!input.ok()) return input.error();
+        const Result<crypto::ByteView> aad = c_api::viewOf(associated_data, associated_data_size);
+        if (!aad.ok()) return aad.error();
+        const Result<crypto::SecretBytes> opened = target.openFromDevice(input.value(), aad.value());
+        if (!opened.ok()) return opened.error();
+        return c_api::giveBytes(out_plaintext, opened.value().view());
+    });
+}
+
+int32_t ap_device_mailbox_fetch(ap_device* device, uint32_t max_items) {
+    return onDevice(device, [&](device::Device& target) { return target.fetchMailbox(max_items); });
+}
+
+int32_t ap_device_mailbox_ack(ap_device* device, const uint8_t* item_ids, size_t size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<std::vector<control::MailboxItemId>> ids = c_api::mailboxItemIds(item_ids, size);
+        if (!ids.ok()) return ids.error();
+        return target.ackMailbox(ids.value());
+    });
+}
+
 int32_t ap_device_accept_incoming(ap_device* device, const uint8_t* session_id, size_t size,
                                      ap_device_session** out_session) {
     return onDevice(device, [&](device::Device& target) -> Status {
@@ -670,7 +821,8 @@ int32_t ap_device_session_receive(ap_device_session* session, int32_t timeout_ms
         const Status info = c_api::giveJson(out_info_json, Json{{"closed", received.closed},
                                                                 {"clean", received.clean},
                                                                 {"reason", c_api::closeReasonText(received.reason)},
-                                                                {"failure", received.failure}});
+                                                                {"failure", received.failure},
+                                                                {"woken", received.woken}});
         if (!info.ok()) return info;
         const Status data = c_api::giveBytes(out_data, received.data);
         if (!data.ok()) ap_buffer_free(out_info_json);
@@ -686,6 +838,13 @@ int32_t ap_device_session_state(const ap_device_session* session, ap_buffer* out
 int32_t ap_device_session_close(ap_device_session* session) {
     return onSession(session, [](device::Session& target) {
         target.close();
+        return okStatus();
+    });
+}
+
+int32_t ap_device_session_wake(ap_device_session* session) {
+    return onSession(session, [](device::Session& target) {
+        target.wake();
         return okStatus();
     });
 }
@@ -798,5 +957,11 @@ Status giveBytes(ap_buffer* out, const uint8_t* data, size_t size) {
 Status  giveText(ap_buffer* out, std::string_view text) { return c_api::giveText(out, text); }
 Status  giveJson(ap_buffer* out, const Json& value) { return c_api::giveJson(out, value); }
 void    resetBuffer(ap_buffer* out) noexcept { c_api::resetBuffer(out); }
+
+Result<std::shared_ptr<crypto::DeviceKeys>> makeCallbackDeviceKeys(const ap_device_keys_callbacks* callbacks,
+                                                                   std::string& out_key_store_name,
+                                                                   std::function<void()>& out_arm) {
+    return c_api::makeCallbackDeviceKeys(callbacks, out_key_store_name, out_arm);
+}
 
 }  // namespace ithaca::ap::c_extension

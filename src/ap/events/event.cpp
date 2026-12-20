@@ -1,5 +1,5 @@
 // @component ap_events
-// @purpose   Implementace koderu udalosti logu ap nad generovanou tabulkou katalogu.
+// @purpose   Implementace koderu udalosti logu ap nad generovanou tabulkou katalogu a nad katalogem aplikace.
 // @depends   ap_codec
 // @thread    any
 #include <ithaca/ap/events/event.h>
@@ -249,6 +249,89 @@ Status writeEvent(log::Logger& logger, const EventSpec& spec, std::span<const Fi
 
 Status writeEvent(log::Logger& logger, const EventSpec& spec, std::initializer_list<Field> fields) {
     return writeEvent(logger, spec, std::span<const Field>(fields.begin(), fields.size()));
+}
+
+namespace {
+
+Error catalogError(const std::string& what) { return makeError(ErrorCode::InvalidArgument, "event catalog: " + what); }
+
+bool knownFieldType(FieldType type) noexcept {
+    switch (type) {
+        case FieldType::Text:
+        case FieldType::Integer:
+        case FieldType::Boolean:
+        case FieldType::Seconds:
+        case FieldType::Id16:
+        case FieldType::Id32:
+        case FieldType::Fingerprint:
+        case FieldType::Enum:
+            return true;
+    }
+    return false;
+}
+
+bool emptyText(const char* text) noexcept { return text == nullptr || text[0] == '\0'; }
+
+}  // namespace
+
+Status validateCatalog(const EventCatalog& catalog) {
+    if (catalog.events == nullptr && catalog.event_count != 0) return catalogError("events is NULL");
+    for (size_t i = 0; i < catalog.event_count; ++i) {
+        const EventSpec& event = catalog.events[i];
+        if (emptyText(event.name)) return catalogError("event " + std::to_string(i) + " has no name");
+        const std::string name = event.name;
+        for (size_t j = 0; j < i; ++j) {
+            if (name == catalog.events[j].name) return catalogError("duplicate event " + name);
+        }
+        if (emptyText(event.channel)) return catalogError(name + ": empty channel");
+        if (std::string_view(event.channel).substr(0, 3) == "ap.") return catalogError(name + ": channel ap.* belongs to the protocol");
+        if (event.fields == nullptr && event.field_count != 0) return catalogError(name + ": fields is NULL");
+        for (size_t f = 0; f < event.field_count; ++f) {
+            const FieldInfo& field = event.fields[f];
+            if (emptyText(field.name)) return catalogError(name + ": field " + std::to_string(f) + " has no name");
+            const std::string field_name = field.name;
+            if (field_name == "event") return catalogError(name + ": field name 'event' is reserved");
+            for (size_t g = 0; g < f; ++g) {
+                if (field_name == event.fields[g].name) return catalogError(name + ": duplicate field " + field_name);
+            }
+            if (!knownFieldType(field.type)) return catalogError(name + "." + field_name + ": unknown type");
+            if (field.type == FieldType::Enum) {
+                if (field.enum_values == nullptr || field.enum_value_count == 0) {
+                    return catalogError(name + "." + field_name + ": enum has no values");
+                }
+                for (size_t v = 0; v < field.enum_value_count; ++v) {
+                    if (field.enum_values[v] == nullptr) return catalogError(name + "." + field_name + ": enum value is NULL");
+                }
+            }
+        }
+    }
+    return okStatus();
+}
+
+const EventSpec* findEvent(const EventCatalog& catalog, std::string_view name) noexcept {
+    if (catalog.events == nullptr) return nullptr;
+    for (size_t i = 0; i < catalog.event_count; ++i) {
+        if (catalog.events[i].name != nullptr && name == catalog.events[i].name) return &catalog.events[i];
+    }
+    return nullptr;
+}
+
+Result<std::string> encodeEvent(const EventCatalog& catalog, size_t index, std::span<const Field> fields) {
+    if (catalog.events == nullptr || index >= catalog.event_count) return catalogError("event index is outside the catalog");
+    return encodeEvent(catalog.events[index], fields);
+}
+
+Result<std::string> encodeEvent(const EventCatalog& catalog, size_t index, std::initializer_list<Field> fields) {
+    return encodeEvent(catalog, index, std::span<const Field>(fields.begin(), fields.size()));
+}
+
+Status writeEvent(log::Logger& logger, const EventCatalog& catalog, size_t index, std::span<const Field> fields) {
+    if (catalog.events == nullptr || index >= catalog.event_count) return catalogError("event index is outside the catalog");
+    return writeEvent(logger, catalog.events[index], fields);
+}
+
+Status writeEvent(log::Logger& logger, const EventCatalog& catalog, size_t index, std::initializer_list<Field> fields) {
+    return writeEvent(logger, catalog, index, std::span<const Field>(fields.begin(), fields.size()));
 }
 
 Result<std::string> encodeEvent(EventId id, std::initializer_list<Field> fields) {

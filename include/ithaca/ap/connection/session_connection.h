@@ -83,6 +83,7 @@ public:
         std::vector<SessionConnectionEvent> events;
         std::vector<uint8_t>                data;      // data aplikace v poradi
         bool                                stopped = false;   // vlakno skoncilo a fronty jsou prazdne
+        bool                                woken = false;     // wait() vratilo probuzeni z wake() (smi nest i data)
     };
 
     // Zalozi relaci a spusti vlakno, ktere otevre nohu; na spojeni neceka.
@@ -91,8 +92,12 @@ public:
     static Result<std::unique_ptr<SessionConnection>> open(Config config);
     ~SessionConnection() override;
 
-    // Ceka nejdele `timeout_ms` (0 = neceka, < 0 = bez meze) na udalost nebo data.
+    // Ceka nejdele `timeout_ms` (0 = neceka, < 0 = bez meze) na udalost, data nebo wake().
     Batch wait(int timeout_ms);
+    // Probudi wait() jineho vlakna (Batch::woken = true). Kdyz nikdo neceka, probuzeni se
+    // zapamatuje pro pristi wait() (i wait(0)); vic volani pred jednim wait() da jedno probuzeni.
+    // Kdo wake() nevola, nic nepozna. Vlakno: libovolne; jen kratky zamek front.
+    void wake() noexcept;
     // Data aplikace protejsku. Jen po udalosti SessionOpened; ceka pri zpetnem tlaku.
     // Chyba: InvalidArgument (relace neni otevrena), Io (relace skoncila).
     Status send(control::ByteView data);
@@ -142,6 +147,7 @@ private:
     State                                   state_;
     std::atomic<size_t>                     backlog_bytes_{0};    // ceka v lince na odeslani
     bool                                    input_paused_ = false;
+    bool                                    wake_requested_ = false;   // wake() od posledniho wait(); pod mutex_
     std::unique_ptr<transport::LinkRunner>  runner_;        // posledni clen: zanika prvni
 };
 

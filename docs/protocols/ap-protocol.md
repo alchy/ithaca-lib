@@ -282,6 +282,33 @@ výstup      = E (65 B) ‖ AES-256-GCM(klíč, nonce = 12 nul, AAD prázdná, t
 
 Vektory: `secret-wrap.json`.
 
+### 8.1 Zapečetění pro zařízení
+
+Data pro jedno zařízení, která čekají u prostředníka (schránka u relay), dokud se zařízení
+nepřipojí. Stejná stavba jako obalení tajemství, ale s přidruženými daty volajícího a bez účelu;
+data smějí mít libovolnou délku 0 B až 16 MiB.
+
+```
+e, E          jednorázový pár P-256 odesílatele (pro každé zapečetění nový)
+Z           = ECDH(e, key_agreement_key příjemce)          souřadnice X, 32 B
+info        = "ap-seal/1" ‖ L(device_id příjemce) ‖ L(E) ‖ L(key_agreement_key)
+klíč        = HKDF-SHA256(sůl prázdná, IKM = Z, info, délka 32 B)
+výstup      = 0x01 ‖ E (65 B) ‖ AES-256-GCM(klíč, nonce = 12 nul, AAD = přidružená data volajícího, data) ‖ značka (16 B)
+```
+
+- První bajt je verze formátu (`0x01`); jiná verze = chyba formátu. Režie je vždy
+  **82 B** (`1 + 65 + 16`, `kSealToDeviceOverheadBytes`), i pro prázdná data.
+- Přidružená data se nešifrují ani neukládají – příjemce je musí znát sám a předat tatáž. Aplikace
+  do nich dává vše, co svazuje box s kontextem (popisek formátu, `device_id` odesílatele…), aby
+  prostředník nemohl box přesunout jinam.
+- Odesílatel zapečetí jen na dohodový klíč, jehož `key_agreement_signature` ověřil.
+- **Zapečetění neříká, kdo ho vyrobil** a příjemce nemá dopřednou bezpečnost (jeho dohodový klíč je
+  dlouhodobý). Odesílatele musí ověřit obsah (podpis uvnitř dat); data mají krátkou dobu života.
+- **Otevření:** příjemce zkontroluje verzi a že `E` je platný bod, spočítá totéž se svým dohodovým
+  klíčem (v čipu) a dešifruje; neplatná značka = box se zahodí.
+
+Vektory: `tests/fixtures/ap/seal-to-device.json` (0 B, 1 B, 100 B a pět záporných případů).
+
 ## 9. Zlaté vektory a kontrola
 
 Vektory jsou v `tests/fixtures/ap/*.json` (bajty jako hex malými písmeny, každý soubor má
@@ -298,6 +325,8 @@ v Pythonu, ne implementace protokolu.
 | `noise-nk.json` | obal relay: handshake, ověřovací rámec, řídicí zprávy, výměna klíče |
 | `noise-nn.json` | ap obal: handshake, ověřovací rámce, výměna stavu seznamu, data, zavírací rámec, negativní případy |
 | `secret-wrap.json` | obalení tajemství, `ap.user_key.wrapped`, negativní případy |
+| `seal-to-device.json` | zapečetění pro zařízení (kap. 8.1), negativní případy |
+| `primitives.json` | primitiva pod protokolem – Base32, Crockford, Base45, SHA-256, BLAKE2b, HMAC-SHA1/512, Argon2id – z nezávislých implementací Pythonu (`tools/ap/ap_primitives.py`) pro test shody C++ = Python |
 | `device-list.json` | seznam zařízení verze 1–3 a pravidla přijetí |
 | `messages.json` | příklad každé řídicí zprávy, rámců L2 a veřejného API |
 | `log-events.json` | katalog událostí logu a zlaté zprávy |
@@ -309,5 +338,5 @@ python -m venv .venv && .venv/bin/pip install -r tools/ap/requirements.txt    (W
 .venv/bin/python tools/ap/generate.py --check    # ověří uložené vektory, příklady proti CDDL a katalog logu
 ```
 
-`--check` navíc ověří generátor sám: podpis proti vektoru RFC 6979 (A.2.5), Noise proti veřejným
+`--check` navíc ověří generátor sám: podpis proti vektoru RFC 6979 (A.2.5), primitiva proti vektorům RFC 4648, 9285 a 9106, Noise proti veřejným
 vektorům, vlastní kodér CBOR proti `cbor2` a příklady zpráv dvěma validátory CDDL.

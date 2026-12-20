@@ -598,8 +598,10 @@ for event in client.events():                         # nebo: async for event in
             r.ask_user()                              # nebo r.approve() / r.deny() / r.require_2fa()
 ```
 
-C++ (vzdálený shell):
+C++ (vzdálený shell; náčrt cílového tvaru z návrhu – dnešní rozhraní je fasáda `device::Device`,
+viz [`../api/ap_device.md`](../api/ap_device.md)):
 
+<!-- doc-check: skip - náčrt cílového API, ne dnešní hlavičky -->
 ```cpp
 #include <ithaca/ap/client.h>
 

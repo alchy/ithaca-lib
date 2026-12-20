@@ -43,8 +43,10 @@ if(ITHACA_LIB_WITH_AP)
         secure/fingerprint.cpp
         secure/frame.cpp
         secure/noise.cpp
+        secure/pairing.cpp
         secure/random_source.cpp
         secure/relay_channel.cpp
+        secure/seal.cpp
         secure/secret_wrap.cpp
         secure/signatures.cpp
         secure/types.cpp)
@@ -153,6 +155,18 @@ if(ITHACA_LIB_WITH_AP)
                 ithaca::ap_transport ithaca::ap_connection ithaca::ap_profile ithaca::net
         PRIVATE ithaca::ap_codec ithaca::crypto)
 
+    # --- ap_testkit: pomucky testu nad ap_device (testkit/session_pair.h) ------------------------
+    # Dvojice relaci v pameti (sessionPair) pro testy protokolu aplikace nad device::Session;
+    # bez relay a bez site. Jen pro testy.
+    add_library(ithaca_ap_testkit STATIC
+        testkit/session_pair.cpp)
+    add_library(ithaca::ap_testkit ALIAS ithaca_ap_testkit)
+    ithaca_target_defaults(ithaca_ap_testkit)
+    target_compile_features(ithaca_ap_testkit PUBLIC cxx_std_20)
+    target_link_libraries(ithaca_ap_testkit
+        PUBLIC  ithaca::core ithaca::ap_device ithaca::ap_connection ithaca::ap_control
+        PRIVATE ithaca::crypto ithaca::ap_secure ithaca::ap_identity ithaca::ap_transport)
+
     # --- ap_local_web (L6): mistni webove rozhrani bez protokolu a bez SSH --------------------------
     # Server HTTP jen na 127.0.0.1, ochrana pozadavku (token, Host, Origin, Sec-Fetch-Site, CSP, heslo),
     # proud udalosti; sluzbu (UiBackend) a stranku dava aplikace.
@@ -179,6 +193,7 @@ if(ITHACA_LIB_WITH_AP)
         c_api/ap_c.cpp
         c_api/ap_c_connection.cpp
         c_api/ap_c_device.cpp
+        c_api/ap_c_primitives.cpp
         c_api/json_values.cpp)
     add_library(ithaca::ap_c ALIAS ithaca_ap_c)
     ithaca_target_defaults(ithaca_ap_c)
@@ -192,7 +207,7 @@ if(ITHACA_LIB_WITH_AP)
     target_link_libraries(ithaca_ap_c
         PUBLIC ithaca::ap_device ithaca::ap_profile ithaca::ap_connection ithaca::ap_transport
                ithaca::ap_control ithaca::ap_identity
-               ithaca::ap_secure ithaca::ap_events ithaca::ap_codec ithaca::crypto ithaca::core ithaca::json)
+               ithaca::ap_secure ithaca::ap_events ithaca::ap_codec ithaca::crypto ithaca::io ithaca::core ithaca::json)
 
     # Doplnky S19 body 17-20: uloziste OS, soukroma slozka, pin z DNS TXT (src/crypto/platform).
     target_sources(ithaca_ap_c PRIVATE c_api/ap_c_platform.cpp)
@@ -230,4 +245,6 @@ if(ITHACA_LIB_WITH_AP)
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
     install(FILES "${ITHACA_LIB_SOURCE_DIR}/include/ithaca/ap/ap_c.h" EXCLUDE_FROM_ALL COMPONENT ap
         DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/ithaca/ap")
+    install(FILES "${ITHACA_LIB_SOURCE_DIR}/include/ithaca/core/c_buffer.h" EXCLUDE_FROM_ALL COMPONENT ap
+        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/ithaca/core")
 endif()

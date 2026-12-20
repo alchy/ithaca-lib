@@ -6,14 +6,14 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_cb11_c_tests["cb11_c-tests"]
-        n_tests_cb11_c_api_header_check_c["<b>header_check.c</b><br/>cb11_test_c_header_abi()<br/>cb11_abi_version()"]:::c37
-        n_tests_cb11_c_api_test_cb11_c_cpp["<b>test_cb11_c.cpp</b><br/>pool()<br/>TraceLog<br/>in()<br/>content()"]:::c37
+        n_tests_cb11_c_api_header_check_c["<b>header_check.c</b><br/>cb11_test_c_header_abi()<br/>cb11_abi_version()"]:::c38
+        n_tests_cb11_c_api_test_cb11_c_cpp["<b>test_cb11_c.cpp</b><br/>pool()<br/>TraceLog<br/>in()<br/>content()"]:::c38
     end
     subgraph n_sg_cb11_c["cb11_c"]
-        n_include_ithaca_cb11_cb11_c_h["cb11_c.h"]:::c36
+        n_include_ithaca_cb11_cb11_c_h["cb11_c.h"]:::c37
     end
     subgraph n_sg_cb11_runtime["cb11_runtime"]
-        n_include_ithaca_cb11_runtime_h["runtime.h"]:::c45
+        n_include_ithaca_cb11_runtime_h["runtime.h"]:::c46
     end
     n_tests_cb11_c_api_header_check_c --> n_include_ithaca_cb11_cb11_c_h
     n_tests_cb11_c_api_test_cb11_c_cpp --> n_include_ithaca_cb11_cb11_c_h
@@ -122,6 +122,7 @@ flowchart LR
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
     classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
     classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
+    classDef c104 fill:#ffedd5,stroke:#ea580c,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

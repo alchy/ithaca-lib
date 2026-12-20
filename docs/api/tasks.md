@@ -133,6 +133,11 @@ Jediný účel: **dvě úlohy nesmějí současně pracovat nad stejnými daty.*
 `"file.head_obj"`) definuje aplikace; shoda je přesná, zámek výlučný, bez hierarchie. Knihovna
 **nikdy nezamyká celé okno**:
 
+<!-- doc-check
+#include <ithaca/tasks/job_manager.h>
+#include <ithaca/view/ui.h>
+extern ithaca::view::Ui& ui; extern ithaca::tasks::JobManager& jobs; float value; ithaca::view::SliderSpec spec;
+-->
 ```cpp
 ui.beginLocked(jobs.lockOf("head.anchors"));     // sede ovladace + tooltip s popiskem ulohy
 ui.sliderFloat("chin_height", "CHIN HEIGHT", value, spec);
@@ -203,6 +208,10 @@ kap. 7.4 návrhu. Co z legacy na `tasks` sedí: načtení nástroje (`cancellabl
 
 Stejný kód se překládá a spouští jako test `test_tasks_example` (`tests/tasks/example_tasks.cpp`).
 
+<!-- doc-check
+#define CHECK(expression) (void)(expression)         // doctest v testu
+#define CHECK_FALSE(expression) (void)(expression)
+-->
 ```cpp
 #include <ithaca/hooks/jobs.h>
 #include <ithaca/tasks/job_manager.h>
