@@ -144,9 +144,21 @@ Generické sdílené komponenty nad `Ui` a `Canvas` (`view/qr_code.h`, `view/wid
   dekódujte v pracovní úloze, ne v GUI vlákně. Python: `gui.decode_qr(rgba, w, h)` a
   `gui.decode_qr_matrix(matice)` ([gui_python](gui_python.md)).
 
+  `Result` a `ErrorCode` jsou z `<ithaca/core/result.h>` (jmenný prostor `ithaca`, viz [core](core.md)):
+  hodnota `text.value()`, chyba `text.error().code` a `.message`, vlastní chyba `makeError(ErrorCode::InvalidArgument, "text")`.
+  `QrMatrix` (z `qr_code.h`) má `size` (strana v modulech) a `modules` (`size*size` bajtů, 0 = světlý).
+
   ```cpp
-  const Result<std::string> text = view::decodeQrImageRgba(image.pixels.data(), image.width, image.height);
-  if (!text.ok()) return text.error();        // NotFound: uživatel ať kód přiblíží
+  #include <ithaca/core/result.h>
+  #include <ithaca/view/qr_decode.h>
+
+  ithaca::Result<std::string> readQr(const std::vector<uint8_t>& rgba, int width, int height) {
+      if (rgba.size() < static_cast<size_t>(width) * static_cast<size_t>(height) * 4u)
+          return ithaca::makeError(ithaca::ErrorCode::InvalidArgument, "image buffer too short");
+      ithaca::Result<std::string> text = ithaca::view::decodeQrImageRgba(rgba.data(), width, height);
+      if (!text.ok()) return text.error();        // NotFound: uživatel ať kód přiblíží
+      return text;                                // text.value() = obsah, nelogovat
+  }
   ```
 - **`diagnosticBanner`** (`DiagnosticKind::Info`, `Success`, `Warning`, `DangerLocked`): stavový pruh
   s volitelným nadpisem, akčním tlačítkem (`<id>/action`) a zavíracím tlačítkem (`<id>/close`). Varianta

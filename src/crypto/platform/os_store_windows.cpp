@@ -114,6 +114,7 @@ Result<bool> storeSecretIfAbsent(const SecretSlot& slot, ByteView secret) {
     std::array<uint8_t, 8> nonce{};
     if (const Status random = randomBytes(nonce); !random.ok()) return random;
     std::string temp = envelopePath(slot) + ".new.";
+    // Hex rucne: crypto_platform smi jen core/log/util/io/crypto a hex je az v ap_codec (layers.json).
     for (const uint8_t byte : nonce) {
         static constexpr char kDigits[] = "0123456789abcdef";
         temp.push_back(kDigits[byte >> 4]);

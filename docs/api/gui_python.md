@@ -191,6 +191,8 @@ except gui.GuiError as chyba:                      # chyba.error_name: "NotFound
     print("QR nenalezen:", chyba.error_name)
 ```
 
+Chyba všech tří funkcí (`encode_qr`, `decode_qr`, `decode_qr_matrix`) je výjimka `gui.GuiError` s atributy
+`error_name` (např. `"NotFound"`, `"InvalidArgument"`, `"Format"`, `"VerificationFailed"`), `code` a `detail`.
 Obě funkce vracejí `bytes` (text dekódujte `.decode("utf-8")`). Obsah může být tajemství
 (`otpauth://`): nelogujte ho. Krátký buffer (méně bajtů, než žádá šířka, výška a `stride`) je
 `InvalidArgument`, nikdy čtení mimo paměť. C funkce: `ithaca_gui_decode_qr_modules`, `ithaca_gui_decode_qr_rgba`.
