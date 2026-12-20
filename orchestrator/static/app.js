@@ -56,14 +56,21 @@ async function api(method, path, body) {
 function renderTabs() {
   const nav = $("tabs");
   nav.replaceChildren();
-  for (const [key, tab] of Object.entries(TABS)) {
-    const button = el("button", key === state.tab ? "active" : "", tab.label);
+  // Projekt ma uzsi globalni navigaci (state.nav); ostatni zalozky jsou na strance useku.
+  for (const key of state.nav || Object.keys(TABS)) {
+    const tab = TABS[key];
+    const active = state.nav ? (key === "sections" ? Boolean(state.pageSection) || state.tab === "sections" : !state.pageSection && (key === state.tab || (key === "diagrams" && state.tab === "codemap"))) : key === state.tab;
+    const button = el("button", active ? "active" : "", tab.label);
     button.type = "button";
     if (tab.resource && state.counts[tab.resource] !== undefined) {
       button.append(el("span", "count", state.counts[tab.resource]));
     }
-    button.onclick = () => { state.tab = key; state.extra = ""; $("add-form").hidden = true; if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
-refresh(); };
+    button.onclick = () => {
+      RefreshLogic.rememberDrafts(document, state);
+      if (state.pageSection) { state.pageSection = ""; state.section = ""; }
+      state.tab = key; state.extra = ""; $("add-form").hidden = true; if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
+      refresh();
+    };
     nav.append(button);
   }
 }
@@ -88,6 +95,10 @@ function renderToolbar() {
   $("toolbar").hidden = !tab.resource;
   if (!tab.resource) return;
   fillSelect($("filter-section"), state.meta.sections, state.section, "všechny");
+  // Na strance useku je usek dany strankou.
+  $("filter-section").parentElement.hidden = Boolean(state.pageSection);
+  // Zdroje plnene jen generatory (brany) nemaji formular.
+  $("add-button").hidden = !tab.add || !tab.add.length;
   // Projekt s vlastniky useku: u useku ukazat i vlastnika (agenta).
   const owners = state.meta.project ? state.meta.project.owners : {};
   for (const option of $("filter-section").options) if (owners[option.value]) option.textContent += " · " + owners[option.value];
@@ -496,14 +507,25 @@ async function refresh() {
     }
     const summary = await api("GET", "summary");
     state.counts = summary.counts;
-    status.className = "";
-    status.textContent = "port " + summary.state.port + " · běží od " + summary.state.started_at;
+    state.lastEventId = summary.last_event_id;
+    setPending(false);
+    // DOM menit jen pri zmene (polling bez zmeny dat nesmi nic prekreslit).
+    const line = "port " + summary.state.port + " · běží od " + summary.state.started_at;
+    if (status.className) status.className = "";
+    if (status.textContent !== line) status.textContent = line;
     renderTabs();
+    if (typeof renderSectionBar === "function") renderSectionBar();
     renderToolbar();
     if (state.tab === "overview") await renderOverview(summary);
     else if (state.tab === "docs") await renderDocs();
     else if (state.tab === "codemap") await renderCodemap();
     else if (state.tab === "streams") await renderStreams();
+    else if (state.tab === "sections") await renderSections();
+    else if (state.tab === "glossary") await renderGlossary();
+    else if (state.tab === "features") await renderFeatures();
+    else if (state.tab === "rules") await renderRules();
+    else if (state.tab === "mockups") await renderMockups();
+    else if (state.tab === "screens") await renderScreens();
     else if (state.tab === "modules") await renderModules();
     else if (state.tab === "gates") await renderGates();
     else if (state.tab === "repository") await renderRepository();
@@ -511,6 +533,7 @@ async function refresh() {
     else if (state.tab === "documents") await renderDocuments();
     else if (state.tab === "diagrams") await renderDiagrams();
     else await renderList();
+    RefreshLogic.restoreDrafts(document, state);
   } catch (error) {
     status.className = "down";
     status.textContent = "server neodpovídá: " + error.message;
@@ -527,15 +550,48 @@ $("add-button").onclick = () => {
   if (!form.hidden) renderAddForm();
 };
 
-// Automaticke obnoveni po 5 s, ale ne kdyz uzivatel prave pise.
-setInterval(() => {
-  const active = document.activeElement;
-  const typing = active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName);
-  // Dokumenty a platna (mapa kodu, plachty) se neobnovuji: prekresleni by zahodilo zoom a posun.
-  const still = ["docs", "codemap", "documents", "diagrams", "modules", "repository", "library"].includes(state.tab);
-  if (!typing && $("add-form").hidden && !still) {
-    if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
-    refresh();
+// Znacka "nova data - obnovit": data se zmenila, ale uzivatel prave pise.
+function setPending(on) {
+  let badge = $("refresh-pending");
+  if (!on) { if (badge) badge.hidden = true; return; }
+  if (!badge) {
+    badge = el("button", "", "nová data – obnovit");
+    badge.id = "refresh-pending";
+    badge.type = "button";
+    badge.onclick = () => redrawPreserving();
+    $("status").after(badge);
+  }
+  badge.hidden = false;
+}
+
+// Prekresleni se zachovanim scrollu, rozbalenych polozek, fokusu a rozepsaneho textu.
+async function redrawPreserving() {
+  const snapshot = RefreshLogic.capture(document);
+  RefreshLogic.rememberDrafts(document, state);
+  if (window.ITHACA_HUD3D) window.ITHACA_HUD3D.initControls();
+  await refresh();
+  RefreshLogic.restore(document, snapshot);
+}
+
+// Automaticke obnoveni po 5 s: jen pri zmene dat a jen kdyz uzivatel nepise.
+// Dokumenty a platna (mapa kodu, plachty, mockupy) se neobnovuji: prekresleni by zahodilo zoom a posun.
+const STILL_TABS = ["docs", "codemap", "documents", "diagrams", "modules", "repository", "library", "glossary", "features",
+  "mockups", "screens", "rules"];
+let polling = false;
+setInterval(async () => {
+  if (polling || STILL_TABS.includes(state.tab) || !state.meta) return;
+  polling = true;
+  try {
+    const summary = await api("GET", "summary");
+    const pending = Boolean($("refresh-pending") && !$("refresh-pending").hidden);
+    if (!RefreshLogic.dataChanged(state.lastEventId, summary.last_event_id) && !pending) return;
+    if (!RefreshLogic.mayRedraw(RefreshLogic.describe(document))) { setPending(true); return; }
+    await redrawPreserving();
+  } catch (error) {
+    $("status").className = "down";
+    $("status").textContent = "server neodpovídá: " + error.message;
+  } finally {
+    polling = false;
   }
 }, 5000);
 

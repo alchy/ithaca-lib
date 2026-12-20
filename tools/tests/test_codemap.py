@@ -41,6 +41,33 @@ class CodemapTest(unittest.TestCase):
         self.assertIn("n_gui -->|1| n_core", outputs["overview.md"])
         self.assertIn("| gui |", outputs["gui.md"])  # sloupec Vlakno
 
+    def test_emit_architecture(self):
+        write(self.root, "src/core/store.h",
+              "// @component core\n// @purpose Uloziste.\n// @depends -\nclass Store;\nclass Store {\npublic:\n"
+              "    Result open(Path path);\n    void close();\nprivate:\n    void secret();\n};\nstruct Options {\n    int size() const;\n};\n")
+        write(self.root, "apps/android/Chat.kt",
+              "// @component chat-android\n// @depends core\nclass ChatPort {\n    fun send(text: String): Boolean {\n    }\n"
+              "    private fun hidden() {}\n}\nfun topLevel() {}\n")
+        write(self.root, "tools/run.py", "# @component tools\nclass Runner:\n    def start(self):\n        pass\n"
+              "    def _hidden(self):\n        pass\ndef main():\n    pass\n")
+        data = codemap.emit_architecture(self.root, 2, EXCLUDE, {"core": [], "gui": ["core"]})
+        modules = {m["id"]: m for m in data["modules"]}
+        core = modules["core"]
+        self.assertEqual(core["layer"], "L0")
+        store = next(t for t in core["types"] if t["name"] == "Store")
+        self.assertEqual([m["signature"] for m in store["methods"]], ["Result open(Path path)", "void close()"])
+        options = next(t for t in core["types"] if t["name"] == "Options")
+        self.assertEqual([m["signature"] for m in options["methods"]], ["int size() const"])
+        chat = modules["chat-android"]
+        self.assertEqual(chat["depends_on"], ["core"])
+        self.assertEqual(chat["language"], "Kotlin")
+        port = next(t for t in chat["types"] if t["name"] == "ChatPort")
+        self.assertEqual([m["signature"] for m in port["methods"]], ["fun send(text: String): Boolean"])
+        self.assertEqual(next(t for t in chat["types"] if t["kind"] == "file")["methods"], [{"signature": "fun topLevel() {}"}])
+        runner = next(t for t in modules["tools"]["types"] if t["name"] == "Runner")
+        self.assertEqual([m["signature"] for m in runner["methods"]], ["def start(self)"])
+        self.assertIn("gui", modules)  # komponenta z hlavicky souboru window.cpp
+
     def test_lint_clean(self):
         self.assertEqual(codemap.lint(self.root, 2, EXCLUDE, {}), ([], []))
 

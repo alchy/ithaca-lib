@@ -11,6 +11,8 @@ Pouzivaji ho agenti i koordinator misto curl:
 
 Hodnota "@cesta" se nacte ze souboru (dlouhe texty). Adresa: promenna ITHACA_ORCH_URL,
 jinak soubor orchestrator_data/port, jinak se zkusi 7277 a 7278.
+Ochrana pred zapisem do ciziho projektu: je-li nastavena ITHACA_ORCH_PROJECT (nazev projektu),
+klient pred kazdym zapisem overi meta.project.title serveru a pri neshode skonci chybou.
 
 @component orchestrator
 @purpose Klient REST API pro prikazovou radku (agenti a koordinator).
@@ -82,6 +84,20 @@ def parse_pairs(pairs):
     return result
 
 
+def verify_project(url):
+    """Pred zapisem: server musi patrit projektu z ITHACA_ORCH_PROJECT (bez promenne se nekontroluje)."""
+    expected = os.environ.get("ITHACA_ORCH_PROJECT")
+    if not expected:
+        return
+    status, meta = http("GET", url + "/api/meta")
+    if status != 200:
+        sys.exit(f"CHYBA: nelze overit projekt na {url}: {status} {meta}")
+    actual = (meta.get("project") or {}).get("title")
+    if actual != expected:
+        sys.exit(f"CHYBA: {url} patri projektu '{actual or 'bez projektove konfigurace'}', "
+                 f"ne '{expected}' (ITHACA_ORCH_PROJECT); zapis odmitnut")
+
+
 def finish(status, data):
     print(json.dumps(data, ensure_ascii=False, indent=2))
     sys.exit(0 if 200 <= status < 300 else 1)
@@ -128,6 +144,7 @@ def main():
         finish(*http("GET", url + "/api/summary"))
     elif command == "state":
         if len(rest) == 2:
+            verify_project(url)
             finish(*http("PUT", url + "/api/state", {"key": rest[0], "value": rest[1]}, actor))
         finish(*http("GET", url + "/api/state"))
     elif command == "list" and rest:
@@ -136,8 +153,10 @@ def main():
     elif command == "get" and len(rest) == 2:
         finish(*http("GET", f"{url}/api/{rest[0]}/{rest[1]}"))
     elif command == "post" and rest:
+        verify_project(url)
         finish(*http("POST", f"{url}/api/{rest[0]}", parse_pairs(rest[1:]), actor))
     elif command == "patch" and len(rest) >= 3:
+        verify_project(url)
         finish(*http("PATCH", f"{url}/api/{rest[0]}/{rest[1]}", parse_pairs(rest[2:]), actor))
     elif command == "wait":
         command_wait(url, rest)

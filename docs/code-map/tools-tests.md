@@ -7,7 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_tools_tests["tools/tests"]
         n_tools_ap_test_vectors_py["<b>test_vectors.py</b><br/>ApVectorsTest<br/>test_generator_matches_stored_vectors()"]:::c90
-        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>test_lint_layer_rules()<br/>… +6"]:::c90
+        n_tools_tests_test_codemap_py["<b>test_codemap.py</b><br/>write()<br/>CodemapTest<br/>setUp()<br/>tearDown()<br/>test_header_component_and_edge_in_diagram()<br/>test_emit_architecture()<br/>test_lint_clean()<br/>test_lint_reports_missing_header_and_undeclared_dependency()<br/>… +7"]:::c90
     end
     subgraph n_sg_tools["tools"]
         n_tools_codemap_py["codemap.py"]:::c89
@@ -121,4 +121,4 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `tools/ap/test_vectors.py` | Overi, ze generator dava presne ulozene vektory ap a ze priklady zprav projdou schematem CDDL. | – | – | `ApVectorsTest`, `test_generator_matches_stored_vectors()` |
-| `tools/tests/test_codemap.py` | Testy generatoru mapy kodu a lintu hlavicek a zavislosti. | tools | – | `write()`, `CodemapTest`, `setUp()`, `tearDown()`, `test_header_component_and_edge_in_diagram()`, `test_lint_clean()`, `test_lint_reports_missing_header_and_undeclared_dependency()`, `test_lint_layer_rules()`, `test_angle_include_creates_edge_and_missing_layer_is_error()`, `test_system_include_is_not_matched_to_own_file()`, `test_indented_example_is_not_a_header()`, `test_script_reference_with_a_path_does_not_match_a_same_named_file()`, `test_order_does_not_depend_on_the_platform()`, `test_check_ignores_line_endings_and_folder_name()` |
+| `tools/tests/test_codemap.py` | Testy generatoru mapy kodu a lintu hlavicek a zavislosti. | tools | – | `write()`, `CodemapTest`, `setUp()`, `tearDown()`, `test_header_component_and_edge_in_diagram()`, `test_emit_architecture()`, `test_lint_clean()`, `test_lint_reports_missing_header_and_undeclared_dependency()`, `test_lint_layer_rules()`, `test_angle_include_creates_edge_and_missing_layer_is_error()`, `test_system_include_is_not_matched_to_own_file()`, `test_indented_example_is_not_a_header()`, `test_script_reference_with_a_path_does_not_match_a_same_named_file()`, `test_order_does_not_depend_on_the_platform()`, `test_check_ignores_line_endings_and_folder_name()` |

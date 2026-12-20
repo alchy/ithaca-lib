@@ -15,7 +15,7 @@ from pathlib import Path
 
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 KNOWN_KEYS = {"title", "sections", "default_section", "owners", "port", "codemap_roots", "document_roots",
-              "repository_root"}
+              "repository_root", "glossary", "features", "screens", "data_dir", "mockups", "rules"}
 
 
 class ProjectError(Exception):
@@ -39,6 +39,32 @@ def _named_paths(raw, what, base):
             raise ProjectError(f"cesta '{what}.{name}' musi byt neprazdny text")
         candidate = Path(path).expanduser()
         result[name] = (candidate if candidate.is_absolute() else base / candidate).resolve()
+    return result
+
+
+def _single_path(raw, key, base):
+    """Volitelna jedna cesta (relativni od slozky konfigurace); None kdyz klic chybi."""
+    return _named_paths({key.replace("_", "-"): raw[key]}, key, base)[key.replace("_", "-")] if key in raw else None
+
+
+def _mockups(raw, sections, base):
+    """Mockupy GUI: [{section, variant, file, binding}]; soubory se kopiruji do datove slozky."""
+    if not isinstance(raw, list):
+        raise ProjectError("'mockups' musi byt seznam {section, variant, file, binding}")
+    result = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict) or set(item) - {"section", "variant", "file", "binding"}:
+            raise ProjectError(f"'mockups[{index}]' musi byt objekt s klici section, variant, file, binding")
+        if item.get("section") not in sections:
+            raise ProjectError(f"'mockups[{index}].section' musi byt jeden z 'sections'")
+        _check_name(item.get("variant"), f"'mockups[{index}].variant'")
+        file = item.get("file")
+        if not isinstance(file, str) or not file.lower().endswith((".html", ".htm")):
+            raise ProjectError(f"'mockups[{index}].file' musi byt cesta k HTML souboru")
+        candidate = Path(file).expanduser()
+        result.append({"section": item["section"], "variant": item["variant"],
+                       "file": (candidate if candidate.is_absolute() else base / candidate).resolve(),
+                       "binding": bool(item.get("binding", False))})
     return result
 
 
@@ -95,4 +121,10 @@ def load_project(path):
         "document_roots": _named_paths(raw.get("document_roots", {}), "document_roots", base),
         "repository_root": _named_paths({"repository": raw["repository_root"]}, "repository_root", base)["repository"]
         if "repository_root" in raw else None,
+        "glossary": _single_path(raw, "glossary", base),
+        "features": _single_path(raw, "features", base),
+        "screens": _single_path(raw, "screens", base),
+        "rules": _single_path(raw, "rules", base),
+        "data_dir": _single_path(raw, "data_dir", base),
+        "mockups": _mockups(raw.get("mockups", []), sections, base),
     }

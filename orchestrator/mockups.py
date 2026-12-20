@@ -1,0 +1,224 @@
+"""Mockupy GUI pro projektovy web: kopie do datove slozky, index a import pripominek.
+
+Pouziti (z projektu, server musi bezet jen pro import pripominek):
+    python3 mockups.py --project project.json --data-dir DATA [--feedback feedback.json --url URL]
+
+Kopiruje se slozka kazdeho mockupu (jen .html .css .js .svg .png, bez podslozek) do
+<data-dir>/mockups/<varianta>/; nic mimo ni server neservuje. Do kopii HTML se vlozi kratky
+skript: localStorage v pameti (iframe bez allow-same-origin ho nema) a fetch bez site, ktery
+odeslani pripominky preda strance projektoveho webu (postMessage) a ohlasi chybu
+"zpetna vazba pres projektovy web". Original se nemeni.
+
+Import pripominek (feedback.json [{id, page, view, mode, theme, text, status}]) zapise do fronty
+zpetne vazby: author "mockup", usek podle stranky, target "<varianta>/<stranka>#<pohled>",
+titulek zacina "[mockup <id>]" - opakovany import nic nezdvoji.
+
+@component orchestrator
+@purpose Kopie mockupu GUI do datove slozky a import pripominek k mockupum do zpetne vazby.
+@depends -
+"""
+
+import argparse
+import json
+import shutil
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import project as project_config  # noqa: E402
+
+DIRECTORY_NAME = "mockups"
+INDEX_FILE = "index.json"
+COPY_SUFFIXES = {".html", ".htm", ".css", ".js", ".svg", ".png"}
+MAX_FILE = 16 * 1024 * 1024
+# Bez allow-same-origin: skripty mockupu bezi, ale nemaji pristup k webu ani k siti.
+MOCKUP_CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+              "img-src 'self' data:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; "
+              "form-action 'none'; sandbox allow-scripts")
+SHIM_MARK = "ithaca-mockup-shim"
+SHIM = """<script id="%s">
+(function () {
+  // Iframe bez allow-same-origin nema localStorage: nahrada v pameti, aby mockup fungoval.
+  try { window.localStorage.getItem("x"); } catch (e) {
+    var data = {};
+    var memory = { getItem: function (k) { return k in data ? data[k] : null; },
+      setItem: function (k, v) { data[k] = String(v); }, removeItem: function (k) { delete data[k]; },
+      clear: function () { data = {}; }, key: function (i) { return Object.keys(data)[i] || null; },
+      get length() { return Object.keys(data).length; } };
+    Object.defineProperty(window, "localStorage", { value: memory, configurable: true });
+  }
+  // Zadna sit: pripominka jde pres formular projektoveho webu (rodicovska stranka).
+  window.fetch = function (url, options) {
+    if (options && options.method === "POST" && options.body) {
+      try { parent.postMessage({ type: "ithaca-mockup-feedback", payload: JSON.parse(options.body) }, "*"); } catch (e) {}
+    }
+    return Promise.reject(new Error("zpětná vazba přes projektový web"));
+  };
+  // Rodic se muze zeptat na aktualni pohled (predvyplneni formulare).
+  window.addEventListener("message", function (event) {
+    if (event.source !== parent || !event.data || event.data.type !== "ithaca-mockup-meta?") return;
+    var meta = typeof window.getFbMeta === "function" ? window.getFbMeta() : { page: location.pathname.split("/").pop() };
+    parent.postMessage({ type: "ithaca-mockup-meta", payload: meta }, "*");
+  });
+})();
+</script>
+""" % SHIM_MARK
+
+
+class MockupError(Exception):
+    """Mockup nelze zkopirovat nebo importovat."""
+
+
+def log(message):
+    print(message, file=sys.stderr)
+
+
+def inject_shim(text):
+    """Vlozi skript hned za <head> (pred skripty mockupu); bez <head> na zacatek."""
+    if SHIM_MARK in text:
+        return text
+    lower = text.lower()
+    start = lower.find("<head")
+    if start >= 0:
+        end = text.find(">", start)
+        if end >= 0:
+            return text[:end + 1] + "\n" + SHIM + text[end + 1:]
+    return SHIM + text
+
+
+def copy_mockups(entries, data_dir):
+    """Zkopiruje slozky mockupu do <data-dir>/mockups/<varianta>/ a zapise index; vraci index."""
+    root = Path(data_dir) / DIRECTORY_NAME
+    index = {"copied_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "variants": {}, "errors": []}
+    for entry in entries:
+        source_dir = entry["file"].parent
+        target_dir = root / entry["variant"]
+        variant = index["variants"].setdefault(entry["variant"], {"source": str(source_dir), "files": []})
+        if not entry["file"].is_file():
+            index["errors"].append(f"{entry['file']}: soubor neexistuje")
+            log(f"CHYBA mockup: {entry['file']} neexistuje")
+            continue
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for source in sorted(source_dir.iterdir()):
+            if not source.is_file() or source.suffix.lower() not in COPY_SUFFIXES or source.name.startswith("."):
+                continue
+            if source.stat().st_size > MAX_FILE:
+                index["errors"].append(f"{source}: soubor je prilis velky")
+                log(f"CHYBA mockup: {source} je prilis velky")
+                continue
+            temporary = target_dir / (source.name + ".tmp")
+            if source.suffix.lower() in (".html", ".htm"):
+                temporary.write_text(inject_shim(source.read_text(encoding="utf-8", errors="replace")), encoding="utf-8")
+            else:
+                shutil.copyfile(source, temporary)
+            temporary.replace(target_dir / source.name)
+            if source.name not in variant["files"]:
+                variant["files"].append(source.name)
+    root.mkdir(parents=True, exist_ok=True)
+    temporary = root / (INDEX_FILE + ".tmp")
+    temporary.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    temporary.replace(root / INDEX_FILE)
+    return index
+
+
+def read_index(data_dir):
+    """Index kopii; prazdny, kdyz mockupy jeste nebyly zkopirovany."""
+    path = Path(data_dir) / DIRECTORY_NAME / INDEX_FILE
+    if not path.is_file():
+        return {"copied_at": "", "variants": {}, "errors": []}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise MockupError(f"{path}: index mockupu nelze precist: {exc}")
+
+
+def feedback_rows(items, entries, default_section):
+    """Pripominky z feedback.json -> zaznamy zpetne vazby (bez zapisu)."""
+    binding = {e["file"].name: e for e in entries if e["binding"]} or {e["file"].name: e for e in entries}
+    rows = []
+    for item in items:
+        if not isinstance(item, dict) or "id" not in item or not str(item.get("text", "")).strip():
+            continue
+        page = str(item.get("page", ""))
+        entry = binding.get(page)
+        view = " · ".join(str(item.get(k, "")) for k in ("view", "mode", "theme") if item.get(k))
+        text = str(item["text"]).strip()
+        done = item.get("status") == "done"
+        rows.append({
+            "section": entry["section"] if entry else default_section,
+            "author": "mockup",
+            "target_kind": "other",
+            "target": f"{entry['variant'] if entry else '?'}/{page}#{item.get('view', '')}",
+            "title": f"[mockup {item['id']}] {page} · {item.get('view', '')}: {text[:60]}",
+            "text": f"{text}\n\nPohled: {view}\nZáznam: {item.get('timestamp', '')}",
+            "severity": "low",
+            "decision": "accepted" if done else "pending",
+            "reason": "zapracováno v mockupu (feedback.json status done)" if done else "",
+        })
+    return rows
+
+
+def request(url, method, path, actor, body=None):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {"Content-Type": "application/json", "X-Actor": actor}
+    req = urllib.request.Request(url.rstrip("/") + path, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise MockupError(f"{method} {path}: HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')}")
+    except urllib.error.URLError as exc:
+        raise MockupError(f"{method} {path}: server nedostupny: {exc.reason}")
+
+
+def import_feedback(url, feedback_file, config):
+    """Zapise nove pripominky do zpetne vazby; vraci (nove, preskocene)."""
+    try:
+        items = json.loads(Path(feedback_file).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise MockupError(f"{feedback_file}: nelze precist: {exc}")
+    if not isinstance(items, list):
+        raise MockupError(f"{feedback_file}: ocekavam seznam pripominek")
+    actor = config["owners"].get(config["default_section"], "user")
+    existing = request(url, "GET", "/api/feedback?limit=100000&author=mockup", actor)
+    known = {row["title"].split("]", 1)[0] for row in existing if row["title"].startswith("[mockup ")}
+    created = skipped = 0
+    for row in feedback_rows(items, config["mockups"], config["default_section"]):
+        if row["title"].split("]", 1)[0] in known:
+            skipped += 1
+            continue
+        request(url, "POST", "/api/feedback", actor, row)
+        created += 1
+    return created, skipped
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Kopie mockupu GUI do datove slozky projektoveho webu")
+    parser.add_argument("--project", required=True, type=Path)
+    parser.add_argument("--data-dir", required=True, type=Path)
+    parser.add_argument("--feedback", type=Path, help="feedback.json s pripominkami k mockupum")
+    parser.add_argument("--url", help="adresa bezici instance (pro import pripominek)")
+    args = parser.parse_args()
+    try:
+        config = project_config.load_project(args.project)
+        index = copy_mockups(config["mockups"], args.data_dir)
+        files = sum(len(v["files"]) for v in index["variants"].values())
+        log(f"mockupy: {len(index['variants'])} variant, {files} souboru -> {args.data_dir / DIRECTORY_NAME}")
+        if args.feedback:
+            if not args.url:
+                raise MockupError("--feedback potrebuje --url")
+            created, skipped = import_feedback(args.url, args.feedback, config)
+            log(f"pripominky k mockupum: {created} novych, {skipped} uz bylo")
+    except (project_config.ProjectError, MockupError, OSError) as exc:
+        log(f"CHYBA: {exc}")
+        return 1
+    return 1 if index["errors"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

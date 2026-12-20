@@ -16,6 +16,7 @@ Jiny projekt (vlastni nazev, useky, dokumentace, plachty, nalezy, testy):
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,6 +26,12 @@ from urllib.parse import parse_qs, unquote, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import architecture  # noqa: E402
 import db  # noqa: E402
+import features  # noqa: E402
+import mockups  # noqa: E402
+import screens  # noqa: E402
+import sails  # noqa: E402
+import rules  # noqa: E402
+import glossary  # noqa: E402
 import project  # noqa: E402
 import repository  # noqa: E402
 
@@ -50,6 +57,9 @@ IMAGE_TYPES = {
 
 # Dokumentace projektu: jen Markdown, bez skrytych slozek a build vystupu; strop poctu souboru.
 DOCUMENT_SUFFIX = ".md"
+# HTML dokumentace se zobrazuje jen v iframe se sandboxem; skripty v ni nebezi.
+HTML_SUFFIXES = (".html", ".htm")
+HTML_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
 DOCUMENT_SKIP_DIRS = {"node_modules", "build", "3rd-party", "__pycache__"}
 MAX_DOCUMENTS = 2000
 MAX_DOCUMENT = 4 * 1024 * 1024
@@ -202,6 +212,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                     "default_section": self.project["default_section"],
                     "owners": self.project["owners"],
                     "document_roots": list(self.project["document_roots"]),
+                    "mockup_sections": sorted({m["section"] for m in self.project["mockups"]}),
                 }
             self.send_json(200, payload)
         elif name == "codemaps" and method == "GET":
@@ -216,6 +227,18 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.route_repository()
         elif name == "library" and method == "GET" and self.project:
             self.route_library()
+        elif name == "glossary" and method == "GET" and self.project:
+            self.route_glossary()
+        elif name == "features" and method == "GET" and self.project:
+            self.route_features(conn)
+        elif name == "mockups" and method == "GET" and self.project:
+            self.route_mockups(parts[1:])
+        elif name == "screens" and method == "GET" and self.project:
+            self.route_screens(parts[1:], conn)
+        elif name == "sails" and method == "GET" and self.project:
+            self.route_sails()
+        elif name == "rules" and method == "GET" and self.project:
+            self.route_rules()
         elif name in db.RESOURCES:
             self.route_resource(method, name, parts[1:], query, conn)
         else:
@@ -260,13 +283,13 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         listing, files = [], {}
         for root_name, root in self.project["document_roots"].items():
             if root.is_file():
-                candidates = [(root.name, root)] if root.suffix == DOCUMENT_SUFFIX else []
+                candidates = [(root.name, root)] if root.suffix in (DOCUMENT_SUFFIX,) + HTML_SUFFIXES else []
             elif root.is_dir():
                 candidates = []
                 for folder, dirs, names in os.walk(root):
                     dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in DOCUMENT_SKIP_DIRS)
                     for file_name in sorted(names):
-                        if file_name.endswith(DOCUMENT_SUFFIX) and not file_name.startswith("."):
+                        if file_name.endswith((DOCUMENT_SUFFIX,) + HTML_SUFFIXES) and not file_name.startswith("."):
                             target = Path(folder) / file_name
                             candidates.append((target.relative_to(root).as_posix(), target))
             else:
@@ -276,19 +299,26 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 if len(listing) >= MAX_DOCUMENTS:
                     self.log_message("dokumentace: dosazen strop %d souboru, zbytek se nezobrazi", MAX_DOCUMENTS)
                     return listing, files
-                listing.append({"root": root_name, "path": relative, "title": markdown_title(target)})
+                kind = "html" if target.suffix in HTML_SUFFIXES else "markdown"
+                title = html_title(target) if kind == "html" else markdown_title(target)
+                listing.append({"root": root_name, "path": relative, "title": title, "kind": kind})
                 files[(root_name, relative)] = (root, target)
+        # Popis API orchestratoru patri k dokumentaci kazdeho projektu.
+        if API_DOC.is_file() and "orchestrator" not in self.project["document_roots"]:
+            listing.append({"root": "orchestrator", "path": API_DOC.name, "title": markdown_title(API_DOC), "kind": "markdown"})
+            files[("orchestrator", API_DOC.name)] = (API_DOC, API_DOC)
         return listing, files
 
     def route_documents(self, rest, query):
-        """Seznam dokumentu, nebo jeden dokument jako {root, path, markdown}."""
+        """Seznam dokumentu, Markdown jako {root, path, markdown}, HTML pres /raw do iframe se sandboxem."""
         listing, files = self.document_index()
         if not rest:
             self.send_json(200, listing)
             return
         # Cesta se bere jen z indexu, nikdy primo z adresy (ochrana pred ".." a odkazy ven).
         key = (rest[0], query.get("path", ""))
-        if len(rest) != 1 or key not in files:
+        raw = rest[1:] == ["raw"]
+        if not (len(rest) == 1 or raw) or key not in files:
             self.send_error_json(404, "dokument neexistuje")
             return
         root, target = files[key]
@@ -299,6 +329,20 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             return
         if resolved.stat().st_size > MAX_DOCUMENT:
             raise db.ValidationError("dokument je prilis velky")
+        if raw != (resolved.suffix in HTML_SUFFIXES):
+            self.send_error_json(404, "HTML jen pres /raw, Markdown jen bez /raw")
+            return
+        if raw:
+            body = resolved.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Security-Policy", HTML_CSP)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         text = resolved.read_text(encoding="utf-8", errors="replace")
         self.send_json(200, {"root": key[0], "path": key[1], "markdown": text})
 
@@ -339,7 +383,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
 
     def route_modules(self, rest):
         """Moduly z architektury (navrh i kod): seznam, nebo jeden modul ve vsech zdrojich."""
-        loaded, errors = architecture.load_all(Path(self.db_path).parent)
+        loaded, errors = architecture.load_all(Path(self.db_path).parent, db.SECTIONS)
         for source, message in errors.items():
             self.log_message("architektura (%s): %s", source, message)
         if not rest:
@@ -383,7 +427,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         if root is None or not root.is_dir():
             self.send_error_json(404, "repozitar neni nastaven nebo neexistuje (repository_root v project.json)")
             return
-        loaded, errors = architecture.load_all(Path(self.db_path).parent)
+        loaded, errors = architecture.load_all(Path(self.db_path).parent, db.SECTIONS)
         for source, message in errors.items():
             self.log_message("architektura (%s): %s", source, message)
         plan_source = next((s for s in architecture.SOURCES if s in loaded and loaded[s]["repo_tree"]), "")
@@ -408,6 +452,160 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.log_message("pouziti knihovny: nelze cist %s: %r", target, exc)
             raise db.ValidationError(f"soubor {LIBRARY_USAGE_FILE} nelze precist: {exc}")
         self.send_json(200, data)
+
+    def route_glossary(self):
+        """Slovnicek pojmu ze souboru v repozitari (project.json 'glossary'); jen ke cteni."""
+        path = self.project["glossary"]
+        if path is None:
+            self.send_json(200, {"path": "", "terms": [], "warnings": ["slovnicek neni nastaven (glossary v project.json)"]})
+            return
+        try:
+            terms, warnings = glossary.load(path)
+        except glossary.GlossaryError as exc:
+            self.log_message("slovnicek: %s", exc)
+            self.send_json(200, {"path": str(path), "terms": [], "warnings": [str(exc)]})
+            return
+        self.send_json(200, {"path": str(path), "terms": terms, "warnings": warnings})
+
+    def route_features(self, conn):
+        """Katalog funkci ze souboru v repozitari; stav done/verified odvozeny z testu a bran s feature_id."""
+        path = self.project["features"]
+        if path is None:
+            self.send_json(200, {"path": "", "features": [], "summary": {},
+                                 "warnings": ["katalog funkci neni nastaven (features v project.json)"]})
+            return
+        try:
+            items, warnings = features.load(path)
+        except features.FeaturesError as exc:
+            self.log_message("katalog funkci: %s", exc)
+            self.send_json(200, {"path": str(path), "features": [], "summary": {}, "warnings": [str(exc)]})
+            return
+        tests = [dict(r) for r in conn.execute("SELECT * FROM test_results WHERE feature_id != ''").fetchall()]
+        gates = [dict(r) for r in conn.execute("SELECT * FROM gates WHERE feature_id != ''").fetchall()]
+        # Funkce s obrazovkou bez shody GUI s mockupem nemuze byt "verified".
+        catalog, screen_warnings = self.load_screens(conn)
+        warnings += screen_warnings
+        summary = features.derive(items, tests, gates, screens.feature_blockers(catalog))
+        self.send_json(200, {"path": str(path), "features": items, "summary": summary, "warnings": warnings})
+
+    def route_sails(self):
+        """Index plachet podle standardu (sails.py): segmenty, porušeni, tabulka zavislosti."""
+        path = Path(self.db_path).parent / sails.INDEX_FILE
+        if not path.is_file():
+            self.send_json(200, {"generated_at": "", "segments": [], "nodes": [], "violations": {}, "errors": {},
+                                 "note": "plachty jeste nebyly vygenerovany (orchestrator/sails.py)"})
+            return
+        try:
+            self.send_json(200, json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, json.JSONDecodeError) as exc:
+            self.log_message("plachty: %s", exc)
+            self.send_error_json(500, f"index plachet nelze precist: {exc}")
+
+    def route_rules(self):
+        """Pravidla a poznatky projektu ze souboru v repozitari (project.json 'rules'); jen ke cteni."""
+        path = self.project["rules"]
+        if path is None:
+            self.send_json(200, {"path": "", "markdown": "", "lessons": [], "warnings": ["pravidla nejsou nastavena (rules v project.json)"]})
+            return
+        try:
+            markdown, lessons = rules.load(path)
+        except rules.RulesError as exc:
+            self.log_message("pravidla: %s", exc)
+            self.send_json(200, {"path": str(path), "markdown": "", "lessons": [], "warnings": [str(exc)]})
+            return
+        self.send_json(200, {"path": str(path), "markdown": markdown, "lessons": lessons, "warnings": []})
+
+    def load_screens(self, conn):
+        """Katalog obrazovek se stavem shody; ([], [varovani]) bez konfigurace nebo pri chybe."""
+        path = self.project["screens"]
+        if path is None:
+            return [], []
+        try:
+            catalog, warnings = screens.load(path)
+        except screens.ScreensError as exc:
+            self.log_message("katalog obrazovek: %s", exc)
+            return [], [str(exc)]
+        reviews = [dict(r) for r in conn.execute("SELECT * FROM screen_reviews").fetchall()]
+        return screens.derive(catalog, reviews, Path(self.db_path).parent), warnings
+
+    def route_screens(self, rest, conn):
+        """Katalog obrazovek se stavem brany gui-conformance, nebo snimek: /api/screens/<id>/<platforma>/image."""
+        if not rest:
+            catalog, warnings = self.load_screens(conn)
+            self.send_json(200, {"path": str(self.project["screens"] or ""), "screens": catalog, "warnings": warnings})
+            return
+        shot = screens.screenshot(Path(self.db_path).parent, rest[0], rest[1]) if len(rest) == 3 and rest[2] == "image" else None
+        if shot is None:
+            self.send_error_json(404, "snimek neexistuje")
+            return
+        self.send_file_nocache(shot["path"], "image/png")
+
+    def send_file_nocache(self, target, content_type, csp=None):
+        body = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        if csp:
+            self.send_header("Content-Security-Policy", csp)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def route_mockups(self, rest):
+        """Seznam mockupu, nebo soubor kopie: /api/mockups/<varianta>/<soubor> (jen z indexu kopii)."""
+        data_dir = Path(self.db_path).parent
+        try:
+            index = mockups.read_index(data_dir)
+        except mockups.MockupError as exc:
+            self.log_message("mockupy: %s", exc)
+            index = {"copied_at": "", "variants": {}, "errors": [str(exc)]}
+        if not rest:
+            listing = [{"section": e["section"], "variant": e["variant"], "page": e["file"].name, "binding": e["binding"],
+                        "copied": e["file"].name in index["variants"].get(e["variant"], {}).get("files", [])}
+                       for e in self.project["mockups"]]
+            self.send_json(200, {"copied_at": index["copied_at"], "mockups": listing, "errors": index["errors"]})
+            return
+        files = index["variants"].get(rest[0], {}).get("files", []) if len(rest) == 2 else []
+        if rest[-1] not in files:
+            self.send_error_json(404, "soubor mockupu neexistuje")
+            return
+        folder = (data_dir / mockups.DIRECTORY_NAME).resolve()
+        target = (folder / rest[0] / rest[1]).resolve()
+        if folder not in target.parents or not target.is_file():
+            self.send_error_json(404, "soubor mockupu neexistuje")
+            return
+        suffix = target.suffix.lower()
+        content_type = CONTENT_TYPES.get(".html" if suffix == ".htm" else suffix) or "image/png"
+        self.send_file_nocache(target, content_type, mockups.MOCKUP_CSP)
+
+    def create_screen_review(self, conn, body):
+        """Revize shody GUI: obrazovka a platforma z katalogu, usek obrazovky; odchylka = nalez v useku."""
+        if not isinstance(body, dict):
+            raise db.ValidationError("telo pozadavku musi byt JSON objekt")
+        catalog, _warnings = self.load_screens(conn)
+        screen = next((s for s in catalog if s["id"] == body.get("screen_id")), None)
+        if screen is None:
+            raise db.ValidationError(f"obrazovka '{body.get('screen_id')}' neni v katalogu obrazovek")
+        if body.get("platform") not in screen["platforms"]:
+            raise db.ValidationError(f"obrazovka {screen['id']} nema platformu '{body.get('platform')}'")
+        section = screen["section"] if screen["section"] in db.SECTIONS else self.project["default_section"]
+        body = dict(body, section=section)
+        body.setdefault("reviewer", self.actor())
+        if body.get("verdict") == "deviation":
+            if not str(body.get("text", "")).strip():
+                raise db.ValidationError("odchylka potrebuje popis (text)")
+            count = conn.execute("SELECT COUNT(*) FROM screen_reviews WHERE screen_id = ? AND platform = ?",
+                                 (screen["id"], body["platform"])).fetchone()[0]
+            finding = db.create_row(conn, "findings", {
+                "code": f"GUI-{screen['id']}-{body['platform']}-{count + 1}", "section": section, "author": "gui-conformance",
+                "source": f"revize GUI {body['reviewer']} @ {db.now_iso()}",
+                "module_id": screen["modules"][0] if screen["modules"] else "", "priority": "medium",
+                "title": f"Odchylka GUI od mockupu: {screen['title']} ({body['platform']})",
+                "location": f"mockup {screen['mockup']} · {screen['view']} · {screen['mode']} · {screen['theme']}",
+                "text": f"{body['text']}\n\nRevizor: {body['reviewer']}"}, self.actor())
+            body["finding_id"] = finding["id"]
+        return db.create_row(conn, "screen-reviews", body, self.actor())
 
     def coordinator_check(self, resource, body, creating):
         """Stav kontraktu a rozhodnuti o zpetne vazbe meni jen koordinator (vlastnik vychoziho useku) nebo uzivatel."""
@@ -484,6 +682,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 limit = int(query.pop("limit", 200))
                 order = query.pop("order", "desc")
                 self.send_json(200, db.list_rows(conn, resource, query, since_id, limit, order))
+            elif method == "POST" and resource == "screen-reviews" and self.project:
+                self.send_json(201, self.create_screen_review(conn, self.read_json_body()))
             elif method == "POST":
                 body = self.read_json_body()
                 self.coordinator_check(resource, body, creating=True)
@@ -551,6 +751,18 @@ def markdown_title(target):
     except OSError as exc:
         sys.stderr.write("%s dokumentace: nelze cist %s: %r\n" % (db.now_iso(), target, exc))
     return target.name
+
+
+def html_title(target):
+    """Obsah <title> v uvodu HTML souboru, jinak jmeno souboru."""
+    try:
+        with open(target, encoding="utf-8", errors="replace") as handle:
+            head = handle.read(8192)
+    except OSError as exc:
+        sys.stderr.write("%s dokumentace: nelze cist %s: %r\n" % (db.now_iso(), target, exc))
+        return target.name
+    match = re.search(r"<title[^>]*>(.*?)</title>", head, re.I | re.S)
+    return " ".join(match.group(1).split()) if match and match.group(1).strip() else target.name
 
 
 def make_server(data_dir, port, project_config=None):

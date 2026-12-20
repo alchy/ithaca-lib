@@ -7,7 +7,9 @@ server jen přijímá a vydává záznamy.
 - Adresa: `http://127.0.0.1:7277` (záložní port `7278`, když je `7277` obsazený cizím procesem).
   Skutečný port je ve stavu (`GET /api/state`), v deníku a v souboru `orchestrator_data/port`.
 - Spuštění: `./orchestrator-run.sh start | run | stop | restart | status | open | test | clean`.
-- Jiný projekt: `server.py --project project.json` (viz [Projektová konfigurace](#projektová-konfigurace---project)).
+- Jiný projekt: `./orchestrator-run.sh --project cesta/project.json start` (nebo `ORCH_PROJECT=cesta/project.json`);
+  port jen z `project.json` (bez záložního), data, logy a pid ve složce `data_dir` projektu
+  (viz [Projektová konfigurace](#projektová-konfigurace---project)). Bez projektu se spouštěč chová jako dřív.
 - Přístup jen z tohoto stroje (kontrola hlaviček `Host` a `Origin`).
 - Těla požadavků i odpovědi jsou JSON v UTF-8. Chyba má tvar `{"error": "popis"}`.
 - Hlavička `X-Actor` říká, kdo zapisuje: webGUI posílá `user`, agenti své jméno.
@@ -189,6 +191,9 @@ python3 orchestrator/client.py wait --since-id 12 --timeout 600
   číslem je (`findings.priority=high` zůstane textem).
 - Jméno zapisujícího: proměnná `ITHACA_ORCH_ACTOR` (výchozí `agent`).
 - Adresa: proměnná `ITHACA_ORCH_URL`, jinak `orchestrator_data/port`, jinak se zkusí `7277` a `7278`.
+- Ochrana proti zápisu do cizího projektu: je-li nastavená `ITHACA_ORCH_PROJECT` (název projektu), klient před
+  každým zápisem (`post`, `patch`, `state`) ověří `meta.project.title` a při neshodě skončí chybou bez zápisu.
+  Agenti projektu mají `ITHACA_ORCH_URL` i `ITHACA_ORCH_PROJECT` nastavené povinně. Bez proměnné beze změny.
 - `wait` skončí kódem `0`, když uživatel něco zapsal z webGUI (vypíše události), a kódem `2` po vypršení času.
 
 ## Projektová konfigurace (`--project`)
@@ -196,7 +201,8 @@ python3 orchestrator/client.py wait --since-id 12 --timeout 600
 Stejný orchestrátor může řídit i jiný projekt. Spuštění s konfigurací:
 
 ```
-python3 orchestrator/server.py --project cesta/project.json --data-dir cesta/.project-web
+./orchestrator-run.sh --project cesta/project.json start      # start | run | stop | restart | status | open | test
+python3 orchestrator/server.py --project cesta/project.json --data-dir cesta/.project-web   # přímo
 ```
 
 Bez `--project` se nic nemění: úseky `general`, `lib`, `legacy`, `avatar`, osm zdrojů výše,
@@ -225,17 +231,30 @@ neexistují (`404`).
 | `repository_root` | kořen repozitáře projektu pro „Struktura repa“ |
 | `port` | výchozí port; explicitní `--port` má přednost |
 | `codemap_roots` | jméno → složka s `index.json` z `tools/codemap.py`; nahradí výchozí mapy kódu |
-| `document_roots` | jméno → složka (rekurzivně všechny `.md` kromě skrytých složek, `build`, `node_modules`, `3rd-party`) nebo jeden `.md` soubor |
+| `document_roots` | jméno → složka (rekurzivně všechny `.md` a `.html` kromě skrytých složek, `build`, `node_modules`, `3rd-party`) nebo jeden soubor |
+| `data_dir` | datová složka pro `orchestrator-run.sh --project` (databáze, `logs/`, pid); výchozí `.orchestrator` vedle `project.json` |
+| `glossary` | Markdown slovníčku pojmů (záložka Slovníček) |
+| `features` | Markdown katalogu funkcí aplikací (záložka Cíle a funkce) |
+| `screens` | Markdown katalogu obrazovek GUI (brána `gui-conformance`) |
+| `mockups` | seznam `{section, variant, file, binding}`: HTML mockup GUI pro úsek; `binding: true` = závazná varianta |
+| `rules` | Markdown pravidel a poznatků projektu (záložka Pravidla) |
 
 Relativní cesty se berou od složky souboru `project.json`. Neznámý klíč nebo chybná hodnota
 = server se nespustí a vypíše chybu.
 
-S konfigurací webGUI přidá záložky **Moduly**, **Nálezy**, **Testy**, **Brány**, **Kontrakty**, **Zpětná vazba**,
-**Invarianty**, **Struktura repa**, **Knihovna**, **Dokumentace** a **Plachty**; záložku Streamy přejmenuje na
+S konfigurací má webGUI globálně jen **Přehled**, **Cíle a funkce**, **Úseky**, **Slovníček**, **Plachty**,
+**Dokumentace**, **Struktura repa** a **Knihovna**. Ostatní záložky jsou uvnitř **stránky úseku** (karta úseku
+v Úsecích): Moduly, Kontrakty, Nálezy, Testy, Brány, Invarianty, Deník, Úkoly a otázky, Roadmapa; úsek
+`default_section` navíc Zpětná vazba, Rozhodnutí, Posty, Odkazy, API a Náhledy; úsek s mockupy navíc Mockupy,
+Shoda GUI a Zpětná vazba. Na stránce úseku je úsek daný stránkou (filtr úseku se skryje). Streamy se jmenují
 **Roadmapa** (fáze = streamy v `default_section`, pořadí `position`, postup `progress`). Přehled nahoře ukazuje
 monitoring: fáze s procenty, poznámkou a časem změny, celkové procento (průměr fází), běžící agenty (poslední
 záznam deníku agenta má stav `started`/`progress`), otevřené otázky na uživatele a co čeká na koordinátora.
-Stránka se obnovuje sama po 5 s (jen přehled a seznamy; plátna a dokumenty ne).
+Automatické obnovení (výchozí režim i projekt, `static/refresh.js`): každých 5 s se načte jen `/api/summary`;
+bez nové události (`last_event_id`) se DOM nemění vůbec. Při změně se obsah překreslí jen tehdy, když uživatel
+nepíše (fokus v poli, otevřený formulář nebo neodeslaný text = jen značka „nová data – obnovit“); při překreslení
+zůstane scroll okna i vnitřních kontejnerů, rozbalené položky a fokus. Rozepsaný text se při přechodu mezi
+záložkami drží v paměti podle klíče pole. Plátna, dokumenty, mockupy a pravidla se neobnovují.
 
 `streams` má s konfigurací navíc pole `progress` (číslo 0–100, výchozí `0`, měnitelné); bez konfigurace
 pole neexistuje.
@@ -250,6 +269,7 @@ Hlavička je deklarativní (lokální nástroj bez přihlášení), chrání př
 |---|---|---|
 | `code` | text | povinné; identifikátor nálezu (`C-01`, `H-12`, …); nemění se |
 | `section` | úsek | |
+| `module_id` | id modulu | volitelné; stránka modulu ukazuje nálezy s přesně tímto `module_id` |
 | `priority` | `critical`, `high`, `medium`, `low`, `info`, `unrated` | výchozí `medium` |
 | `status` | `open`, `in_progress`, `partial`, `fixed`, `verified`, `regressed`, `refuted`, `wontfix` | výchozí `open`; `verified` = oprava ověřená auditem |
 | `title` | text | povinné |
@@ -268,6 +288,8 @@ Měnit lze vše kromě `code` a `author`.
 |---|---|---|
 | `run` | text | povinné; jméno běhu (např. `baseline 2026-12-20`) |
 | `section` | úsek | |
+| `module_id` | id modulu | volitelné; stránka modulu filtruje přesně |
+| `feature_id`, `platform` | id funkce z katalogu; platforma | volitelné; z nich se odvozuje stav funkce (prázdná platforma = všechny) |
 | `target` | text | povinné; co se testovalo (`relay pytest`, `apchat (ctest)`) |
 | `command` | text | přesný příkaz |
 | `status` | `pass`, `fail`, `partial`, `skip`, `error` | výchozí `pass` |
@@ -277,7 +299,7 @@ Měnit lze vše kromě `code` a `author`.
 
 | `source` | text | odkud výsledek pochází: `soubor @ čas změny` (generátor); prázdné = ruční zápis |
 
-Měnit lze `section`, `command`, `status`, `metrics`, `text`, `source`.
+Měnit lze `section`, `module_id`, `feature_id`, `platform`, `command`, `status`, `metrics`, `text`, `source`.
 
 ### `contracts` – kontrakty (rozhraní) mezi vrstvami
 
@@ -302,12 +324,15 @@ Měnit lze `section`, `command`, `status`, `metrics`, `text`, `source`.
 
 | Pole | Hodnoty | Poznámka |
 |---|---|---|
-| `scope` | id modulu nebo `project` | výchozí `project` (projektové brány G1–G9) |
+| `scope` | `project` nebo `module` | výchozí `project` (projektové brány G1–G9) |
+| `module_id` | id modulu | u `scope=module` |
+| `feature_id`, `platform` | id funkce; platforma | volitelné; brána navázaná na funkci (např. akceptace) |
 | `gate` | text | povinné; např. `build`, `tests`, `lint`, `codemap-check`, `totp-isolation`, `log-secrets`, `G4` |
 | `status` | `pass`, `fail`, `partial`, `not_run`, `unknown` | výchozí `unknown` |
 | `text`, `source` | výsledek; `soubor @ čas` | plní generátor z výstupu nástroje |
 
-Záložka Brány ukazuje poslední záznam každé dvojice (`scope`, `gate`) jako matici.
+Záložka Brány ukazuje poslední záznam každé dvojice (`project` nebo `module_id`, `gate`) jako matici.
+Brány se z webGUI nezapisují; plní je generátory (`codemap --lint` → brána `lint`, JUnit, import G1–G9).
 
 ### `checks` – checklist primárního invariantu
 
@@ -325,8 +350,9 @@ Data se nezapisují ručně po záznamech, ale generují nebo nahrávají jako s
 
 | Soubor | Kdo ho vyrábí | Cesta API |
 |---|---|---|
-| `architecture/design.json` | návrh architektury (koordinátor) | `GET /api/modules`, `GET /api/modules/<id>` |
-| `architecture/code.json` | stejný tvar vygenerovaný z kódu | totéž; GUI porovná plán se skutečností |
+| `architecture/design/<úsek>.json` | návrh architektury, jeden soubor na úsek (agent mění jen svůj) | `GET /api/modules`, `GET /api/modules/<id>` |
+| `architecture/code/<jméno>.json` | stejný tvar vygenerovaný z kódu (`tools/codemap.py --emit-architecture`) | totéž; GUI porovná plán se skutečností |
+| `architecture/design.json`, `code.json` | starší jednosouborový tvar; stále se čte a slučuje | |
 | `library-usage.json` | `orchestrator/library_usage.py` | `GET /api/library` |
 | – (sken při dotazu) | `orchestrator/repository.py` | `GET /api/repository` |
 
@@ -343,6 +369,13 @@ Tvar architektury (`orchestrator/architecture.py`, další klíče se tolerují)
  "repo_tree": [{"path": "src/store", "purpose": "…", "section": "shared-core", "module_id": "store"}]}
 ```
 
+- Sloučení souborů: soubor pojmenovaný podle úseku smí obsahovat jen moduly toho úseku (chybějící `section` se
+  doplní, cizí = chyba souboru, soubor se přeskočí); duplicitní id modulu v dalším souboru = chyba, modul se
+  přeskočí. Chyby jsou v `errors[zdroj]`, ostatní soubory se načtou.
+- `tools/codemap.py --root <repo> --emit-architecture code.json [--layers layers.json]`: modul = `@component`
+  souboru, vrstva `L<n>` z pravidel vrstev, `depends_on` z `@depends`; typy a veřejné metody z hlaviček C++
+  (třídy a struktury, sekce `public:`, deklarace na jednom řádku), Kotlin (`class|interface|object` + `fun`),
+  Swift (`class|struct|protocol|enum|actor|extension` + `func`, bez `private`) a Python (třídy + veřejné `def`).
 - `GET /api/modules` → `{sources, errors, warnings, layers, modules: [{id, layer, language, responsibility,
   depends_on, section, sources: {design|code: {types, methods, …}}}]}`. Úsek modulu: pole `section`, jinak id,
   pokud je to úsek projektu. Neznámé závislosti a moduly bez úseku jsou ve `warnings`.
@@ -362,8 +395,9 @@ Tvar architektury (`orchestrator/architecture.py`, další klíče se tolerují)
 
 | Operace | Cesta | Popis |
 |---|---|---|
-| `GET` | `/api/documents` | Seznam dokumentů `[{root, path, title}]`; `title` = první nadpis `# `, jinak jméno souboru. Nejvýš 2000 souborů. |
-| `GET` | `/api/documents/<root>?path=<path>` | Jeden dokument `{root, path, markdown}` (nejvýš 4 MB). Cesta musí být v seznamu a ležet uvnitř kořene (`..` ani symlink ven neprojde). |
+| `GET` | `/api/documents` | Seznam dokumentů `[{root, path, title, kind}]`; `kind` = `markdown` nebo `html`; `title` = první nadpis `# ` (HTML `<title>`), jinak jméno souboru. Nejvýš 2000 souborů. Kořen `orchestrator` = tento dokument. |
+| `GET` | `/api/documents/<root>?path=<path>` | Markdown `{root, path, markdown}` (nejvýš 4 MB). Cesta musí být v seznamu a ležet uvnitř kořene (`..` ani symlink ven neprojde). |
+| `GET` | `/api/documents/<root>/raw?path=<path>` | Jen HTML: soubor s CSP `default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox` a `nosniff`. GUI ho ukáže v `<iframe sandbox="">` (bez skriptů). Markdown přes `/raw` ani HTML bez `/raw` neprojde (`404`). |
 | `GET` | `/api/diagrams` | Plachty (velké mapy závislostí): `[{path, size}]` – všechny `.svg` v `<data-dir>/diagrams/`. |
 | `GET` | `/api/diagrams/file?path=<path>` | SVG jedné plachty: `image/svg+xml`, `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox`, `nosniff`. |
 
@@ -373,6 +407,80 @@ odkazy na `.md` (otevřou se v prohlížeči dokumentace). Bloky ` ```mermaid ` 
 v režimu `strict`. Plachty se vkládají jako `<img>`, takže skripty v SVG neběží ani v GUI, ani
 při otevření v samostatné kartě (CSP `sandbox`). Soubory do `diagrams/` kopíruje importní skript
 projektu; server nic mimo datovou složku neservíruje.
+
+### Slovníček, cíle a funkce, mockupy a shoda GUI
+
+Zdroj pravdy jsou soubory v repozitáři projektu (Markdown čitelný člověkem i malým modelem); web je jen čte.
+
+| Operace | Cesta | Popis |
+|---|---|---|
+| `GET` | `/api/glossary` | `{path, terms: [{term, definition, see, section}], warnings}` ze souboru `glossary`. |
+| `GET` | `/api/features` | `{path, features: [{id, title, application, area, version, platforms, modules, manual, criterion, description, cells}], summary, warnings}`. |
+| `GET` | `/api/mockups` | `{copied_at, mockups: [{section, variant, page, binding, copied}], errors}`. |
+| `GET` | `/api/mockups/<varianta>/<soubor>` | Kopie mockupu z `<data-dir>/mockups/` (jen soubory z indexu kopie). CSP `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; form-action 'none'; sandbox allow-scripts`. |
+| `GET` | `/api/screens` | `{path, screens: [{id, title, application, section, mockup, view, mode, theme, platforms, features, modules, cells}], warnings}`. |
+| `GET` | `/api/screens/<obrazovka>/<platforma>/image` | PNG snímku implementace z `<data-dir>/screenshots/`. |
+
+**Slovníček** (`glossary`): `## Pojem`, definice, volitelně `Viz: modul, Pojem` a `Úsek: <úsek>`. Stránka
+modulu ukazuje pojmy, které na modul odkazují (`Viz`) nebo patří do jeho úseku.
+
+**Cíle a funkce** (`features`): `## <ID> · <název>` a řádky `Aplikace`, `Oblast`, `Verze`, `Platformy`, `Moduly`,
+`Stav` (ručně jen `planned`, `in_progress`, `blocked`; `Stav: ios=blocked` nebo pro všechny `Stav: blocked`),
+`Kritérium`; zbytek je popis. Buňka funkce × platforma (`cells`) = `{state, sources}`:
+`failing` (navázaný test nebo brána selhala), `verified` (poslední navázané testy i brány prošly a všechny
+navázané obrazovky mají verdikt shody s mockupem), `done` (testy prošly), jinak ruční stav (výchozí `planned`).
+Navázání = `feature_id` (+ `platform`) u `test-results` a `gates`. `summary[aplikace][verze] = {cells, done, percent}`;
+procenta v1.0 ukazuje i přehled. Stránka modulu ukazuje funkce, které modul realizuje (`Moduly`).
+
+**Mockupy** (`mockups`): `python3 orchestrator/mockups.py --project project.json --data-dir <data>
+[--feedback feedback.json --url <adresa>]` zkopíruje složku každého mockupu (jen `.html .css .js .svg .png`) do
+`<data-dir>/mockups/<varianta>/` a do kopií HTML vloží krátký skript: `localStorage` v paměti (iframe bez
+`allow-same-origin` ho nemá) a `fetch` bez sítě, který odeslání připomínky předá stránce webu (`postMessage`)
+a ohlásí chybu „zpětná vazba přes projektový web“. Originál se nemění. GUI ukazuje mockup v
+`<iframe sandbox="allow-scripts">`; připomínku uloží formulář pod mockupem do `feedback` (stránku, pohled, režim
+a téma předvyplní mockup). `--feedback` importuje připomínky `[{id, page, view, mode, theme, text, status}]` do
+`feedback` (`author=mockup`, úsek podle stránky závazné varianty, titulek `[mockup <id>]` = bez duplicit;
+`status=done` → `decision=accepted`).
+
+**Shoda GUI** (`screens`, brána `gui-conformance`): `## <ID> · <název>` a řádky `Aplikace`, `Úsek`, `Mockup`
+(`varianta/stránka.html`), `Pohled`, `Režim`, `Téma`, `Platformy`, `Funkce`, `Moduly`. Snímek implementace uloží
+generátor: `python3 orchestrator/screens.py --data-dir <data> --screen <ID> --platform <p> --image s.png --source "…"`
+(jen PNG; zdroj a čas pořízení se ukazují). Stav buňky: `missing`, `pending`, `stale` (revize starší než
+snímek), `match`, `deviation`. GUI ukáže vlevo mockup, vpravo snímek a formulář revize.
+
+### Pravidla a plachty podle standardu
+
+| Operace | Cesta | Popis |
+|---|---|---|
+| `GET` | `/api/rules` | `{path, markdown, lessons: [{date, lesson, consequence}], warnings}` ze souboru `rules`; poznatky = první tabulka v sekci s nadpisem obsahujícím „Poznat“. |
+| `GET` | `/api/sails` | Index plachet `{generated_at, source, segments: [{name, title, file, modules}], nodes: [{id, section, layer, boundary, depends_on, used_by, library}], violations: {cycles, forbidden, drift}, reduced_edges}`. |
+
+**Pravidla** se zobrazují jako globální záložka hned za Přehledem (stejný bezpečný renderer Markdownu, tabulky
+fungují); přehled ukazuje odkaz „Pravidla a poznatky (N poznatků)“ a poslední 3 poznatky. Nový poznatek agent
+navrhuje přes `feedback` s `target_kind=lesson`; do souboru ho zapisuje jen koordinátor.
+
+**Plachty podle standardu** (`python3 orchestrator/sails.py --project project.json --data-dir <data>`, potřebuje
+graphviz `dot`): ze sloučené architektury (zdroj `code`, jinak `design`) a `library-usage.json` vygeneruje do
+`<data-dir>/diagrams/sails/` přehled úseků (bloky, hrany s počtem závislostí) a segment pro každý úsek a každou
+hranici (`boundary` modulu, např. `totp-enclave`): moduly ve clusterech podle vrstev, sousedé mimo segment jen jako
+portové uzly, části ithaca-lib jako komponenty, tranzitivní redukce hran (porušení zůstávají), úplná legenda a
+odkaz zpět na přehled v každém obrázku, písmo 14 px. Porušení: cykly, zakázaný směr vrstev (závislost na vyšší
+vrstvě podle pořadí `layers`) a drift `@depends` (libscan) nebo návrh vs. kód. Záložka Plachty ukazuje standard
+nahoře a staré plachty jako „Archiv – starý kód“; pod plátnem jsou segmenty, Porušení s odkazy do segmentů a
+prohledávatelná tabulka „závisí na / používají ho“.
+
+### `screen-reviews` – revize shody GUI s mockupem
+
+| Pole | Hodnoty | Poznámka |
+|---|---|---|
+| `screen_id`, `platform` | obrazovka a platforma z katalogu | povinné; jinak `400` |
+| `verdict` | `match`, `deviation` | povinné |
+| `reviewer` | text | výchozí `X-Actor` |
+| `text` | text | u `deviation` povinný popis odchylky |
+| `section` | úsek | doplní server z obrazovky |
+| `finding_id` | číslo | u `deviation` server založí nález `GUI-<obrazovka>-<platforma>-<n>` v úseku obrazovky |
+
+Záznam se nemění; nová revize = nový záznam (rozhoduje poslední).
 
 ## Co se necommituje
 
