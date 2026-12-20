@@ -530,7 +530,7 @@ def on_ws_frame(frame_bytes: bytes, now_ms: int) -> bytes:
 | `ap.HardwareKeys` | `HardwareKeys(signing_public_key, agreement_public_key, sign, agree, key_store_name="python_hw", delete_keys=None)` |
 | `ap.p256_der_to_raw64(der)` | Přísný převod ECDSA P-256 podpisu z ASN.1 DER na 64 B Low-S `r \|\| s` |
 | `ap.last_error_info()` | Strukturovaná diagnostika poslední chyby vlákna: `Record(code, error_name, category, detail)` |
-| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `pairing_commit`, `verify_pairing_commit`, `pairing_sas`, `pairing_qr_text`, `parse_pairing_qr`, `verify_pairing_qr`, `connect_failure_name`, `describe_device_list`, `encode_event`, `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `Connection`, `SessionConnection` (`wait`, `wake`, `send`, `state`, `take_log`, `close`) |
+| `ithaca.ap.core` | `DeviceKeys` (`generate`, `from_serialized`, `from_callbacks`, `describe`, `delete_hardware`), `generate_service_key`, `service_public_key`, `fingerprint`, `fingerprint_text`, `pairing_code`, `pairing_commit`, `verify_pairing_commit`, `pairing_sas`, `pairing_qr_text`, `parse_pairing_qr`, `verify_pairing_qr`, `connect_failure_name`, `describe_device_list`, `encode_event`, `AppEventCatalog(catalog)` (`encode(event, fields)`, `free`, `with`; [ap_events](ap_events.md#vlastní-katalog-aplikace)), `relay_line`, `email_hint`, `event_catalog`, `ControlClient`, `DeviceSession`, `compat`, `Connection`, `SessionConnection` (`wait`, `wake`, `send`, `state`, `take_log`, `close`) |
 
 ---
 

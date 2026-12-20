@@ -76,7 +76,8 @@ extern "C" {
 // - verze 2 ridicich zprav (parovani se zavazkem a QR, offline schranka, push), ap_pairing_*,
 //   ap_*_claim_device_add, ap_*_verify_pairing_qr, ap_*_register_push / unregister_push,
 //   ap_*_mailbox_put / fetch / ack, ap_device_seal_to_device, ap_device_open_from_device,
-//   ap_device_connect_to_failure.
+//   ap_device_connect_to_failure;
+// - katalog udalosti aplikace: ap_app_catalog_create / encode / free.
 #define AP_API_VERSION 10100
 
 // Kody chyb (shodne s ithaca::ErrorCode).
@@ -111,6 +112,7 @@ typedef struct ap_session_connection ap_session_connection;
 typedef struct ap_device ap_device;
 typedef struct ap_device_session ap_device_session;
 typedef struct ap_sha256_stream ap_sha256_stream;
+typedef struct ap_app_catalog ap_app_catalog;
 
 // ---- Obecne ----
 
@@ -229,6 +231,17 @@ AP_API int32_t ap_relay_line(uint64_t timestamp_us, const char* level, const cha
 AP_API int32_t ap_email_hint(const char* email, ap_buffer* out_text);
 // Katalog udalosti jako JSON pole [{"event","level","channel","fields":[{"name","type"}]}].
 AP_API int32_t ap_event_catalog(ap_buffer* out_json);
+// Katalog udalosti aplikace (stejny koder a format zpravy jako katalog protokolu; od 10100).
+// catalog_json = {"enums": {"<jmeno>": ["hodnota", ...]}, "events": [{"event", "level" ("info",
+// "warning", ...), "channel" (ne "ap.*"), "fields": [{"name", "type"}]}]}; type = text, integer,
+// seconds, boolean, id16, id32, fingerprint nebo "enum:<jmeno>". Neznamy klic, neznamy typ ci vycet,
+// duplicitni jmeno udalosti / pole = AP_INVALID_ARGUMENT. Uvolnuje ap_app_catalog_free.
+AP_API int32_t ap_app_catalog_create(const uint8_t* catalog_json, size_t catalog_size, ap_app_catalog** out_catalog);
+AP_API void ap_app_catalog_free(ap_app_catalog* catalog);
+// Zakoduje udalost katalogu aplikace; pravidla fields_json a vysledek {"channel","level","message"}
+// jako ap_event_encode. Katalog smi soubezne pouzivat vic vlaken (jen cteni).
+AP_API int32_t ap_app_catalog_encode(const ap_app_catalog* catalog, const char* event_name, const uint8_t* fields_json,
+                                       size_t fields_size, ap_buffer* out_json);
 
 // ---- Automat zarizeni (obal relay + seznam zarizeni + ridici zpravy) ----
 

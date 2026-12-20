@@ -34,7 +34,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <exception>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -218,6 +220,58 @@ const char* fieldTypeName(events::FieldType type) noexcept {
     return "";
 }
 
+// Hodnoty poli udalosti z objektu JSON {jmeno pole: hodnota} v poradi popisu pole (katalog
+// protokolu i aplikace). Chybejici text = "" (pole pridane do katalogu nerozbije starsiho volajiciho);
+// ostatni typy chybet nesmeji, nezname pole je chyba (reader.finish()).
+template <typename FieldAt>
+std::vector<events::Field> eventFieldsFromJson(ObjectReader& reader, size_t field_count, FieldAt&& field_at) {
+    std::vector<events::Field> fields;
+    for (size_t index = 0; index < field_count; ++index) {
+        const events::FieldInfo field = field_at(index);
+        const char* name = field.name;
+        switch (field.type) {
+            case events::FieldType::Text:
+                fields.push_back(events::Field::text(reader.textOr(name, "")));
+                break;
+            case events::FieldType::Enum:
+                fields.push_back(events::Field::text(reader.text(name)));
+                break;
+            case events::FieldType::Integer:
+            case events::FieldType::Seconds:
+                fields.push_back(events::Field::integer(reader.number(name)));
+                break;
+            case events::FieldType::Boolean:
+                if (!reader.has(name)) reader.fail(std::string("missing ") + name);
+                fields.push_back(events::Field::boolean(reader.booleanOr(name, false)));
+                break;
+            default:
+                fields.push_back(events::Field::bytes(reader.bytes(name)));
+                break;
+        }
+    }
+    return fields;
+}
+
+// Typ pole katalogu aplikace z textu ("text", ..., "enum:<jmeno>" - jmeno vraci v `enum_name`).
+bool fieldTypeFromName(std::string_view text, events::FieldType& type, std::string& enum_name) {
+    static constexpr events::FieldType kTypes[] = {events::FieldType::Text,  events::FieldType::Integer,
+                                                   events::FieldType::Boolean, events::FieldType::Seconds,
+                                                   events::FieldType::Id16,  events::FieldType::Id32,
+                                                   events::FieldType::Fingerprint};
+    for (const events::FieldType candidate : kTypes) {
+        if (text == fieldTypeName(candidate)) {
+            type = candidate;
+            return true;
+        }
+    }
+    if (text.substr(0, 5) == "enum:" && text.size() > 5) {
+        type = events::FieldType::Enum;
+        enum_name = std::string(text.substr(5));
+        return true;
+    }
+    return false;
+}
+
 // Spolecna cast konfigurace obou automatu: nahoda, verze, casy, zaznam zprav.
 struct CommonConfig {
     std::unique_ptr<secure::QueuedRandomSource> random;
@@ -387,6 +441,18 @@ struct ap_session {
     std::unique_ptr<control::DeviceSession>     session;
     std::vector<LogRecord>                      log;
     uint64_t                                    now_ms = 0;
+};
+
+// Katalog udalosti aplikace nacteny z JSON: vlastni kopie textu (deque = stale adresy) a tabulky
+// EventSpec / FieldInfo, nad kterymi pracuje events::EventCatalog.
+struct ap_app_catalog {
+    std::deque<std::string>                       strings;
+    std::deque<std::vector<const char*>>          enum_values;
+    std::deque<std::vector<events::FieldInfo>>    fields;
+    std::vector<events::EventSpec>                events;
+    events::EventCatalog                          catalog;
+
+    const char* keep(std::string text) { return strings.emplace_back(std::move(text)).c_str(); }
 };
 
 // ---- Pomucky sdilene se soubory C API nad siti (c_api_support.h) ---------------------------------------
@@ -958,32 +1024,11 @@ int32_t ap_event_encode(const char* event_name, const uint8_t* fields_json, size
         const Result<Json> parsed = c_api::parseObject(bytes.value(), "fields");
         if (!parsed.ok()) return parsed.error();
         ObjectReader reader(parsed.value(), "fields");
-        std::vector<events::Field> fields;
-        for (size_t index = 0; index < info->field_count; ++index) {
+        const std::vector<events::Field> fields = eventFieldsFromJson(reader, info->field_count, [&](size_t index) {
             const Result<events::FieldInfo> field = events::eventField(info->id, index);
-            if (!field.ok()) return field.error();
-            const char* name = field.value().name;
-            switch (field.value().type) {
-                case events::FieldType::Text:
-                    // Chybejici text = "": pole pridane do katalogu nerozbije starsiho volajiciho.
-                    fields.push_back(events::Field::text(reader.textOr(name, "")));
-                    break;
-                case events::FieldType::Enum:
-                    fields.push_back(events::Field::text(reader.text(name)));
-                    break;
-                case events::FieldType::Integer:
-                case events::FieldType::Seconds:
-                    fields.push_back(events::Field::integer(reader.number(name)));
-                    break;
-                case events::FieldType::Boolean:
-                    if (!reader.has(name)) reader.fail(std::string("missing ") + name);
-                    fields.push_back(events::Field::boolean(reader.booleanOr(name, false)));
-                    break;
-                default:
-                    fields.push_back(events::Field::bytes(reader.bytes(name)));
-                    break;
-            }
-        }
+            if (!field.ok()) reader.fail("field outside the catalog");
+            return field.ok() ? field.value() : events::FieldInfo{};
+        });
         const Status status = reader.finish();
         if (!status.ok()) return status;
         const Result<std::string> message = events::encodeEvent(info->id, std::span<const events::Field>(fields));
@@ -1007,6 +1052,104 @@ int32_t ap_relay_line(uint64_t timestamp_us, const char* level, const char* chan
         const Result<std::string> line = events::relayLine(entry);
         if (!line.ok()) return line.error();
         return give(out_line, std::string_view(line.value()));
+    });
+}
+
+int32_t ap_app_catalog_create(const uint8_t* catalog_json, size_t catalog_size, ap_app_catalog** out_catalog) {
+    return guarded([&]() -> Status {
+        if (out_catalog == nullptr) return invalid("out_catalog is NULL");
+        *out_catalog = nullptr;
+        const Result<ByteView> bytes = view(catalog_json, catalog_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "catalog");
+        if (!parsed.ok()) return parsed.error();
+        const Json& root = parsed.value();
+        for (auto it = root.begin(); it != root.end(); ++it) {
+            if (it.key() != "enums" && it.key() != "events") return invalid("catalog: unknown key");
+        }
+        auto owned = std::make_unique<ap_app_catalog>();
+        std::map<std::string, std::vector<const char*>*> enums;
+        if (root.contains("enums")) {
+            if (!root["enums"].is_object()) return invalid("catalog: enums must be an object");
+            for (auto it = root["enums"].begin(); it != root["enums"].end(); ++it) {
+                if (!it.value().is_array()) return invalid("catalog: enum values must be an array");
+                std::vector<const char*>& values = owned->enum_values.emplace_back();
+                for (const Json& value : it.value()) {
+                    if (!value.is_string()) return invalid("catalog: enum value must be a string");
+                    values.push_back(owned->keep(value.get<std::string>()));
+                }
+                enums[it.key()] = &values;
+            }
+        }
+        if (!root.contains("events") || !root["events"].is_array()) return invalid("catalog: events must be an array");
+        for (const Json& event : root["events"]) {
+            if (!event.is_object()) return invalid("catalog: event must be an object");
+            ObjectReader reader(event, "catalog event");
+            events::EventSpec spec;
+            spec.name = owned->keep(reader.text("event"));
+            if (!log::severity_from_string(reader.text("level"), spec.severity)) reader.fail("unknown level");
+            spec.channel = owned->keep(reader.text("channel"));
+            std::vector<events::FieldInfo>& infos = owned->fields.emplace_back();
+            if (const Json* list = reader.array("fields"); list != nullptr) {   // pole je volitelne
+                for (const Json& field : *list) {
+                    if (!field.is_object()) return invalid("catalog: field must be an object");
+                    ObjectReader field_reader(field, "catalog field");
+                    events::FieldInfo info;
+                    info.name = owned->keep(field_reader.text("name"));
+                    std::string enum_name;
+                    if (!fieldTypeFromName(field_reader.text("type"), info.type, enum_name)) field_reader.fail("unknown type");
+                    if (info.type == events::FieldType::Enum) {
+                        const auto values = enums.find(enum_name);
+                        if (values == enums.end()) field_reader.fail("unknown enum");
+                        else {
+                            info.enum_name = owned->keep(enum_name);
+                            info.enum_values = values->second->data();
+                            info.enum_value_count = values->second->size();
+                        }
+                    }
+                    const Status field_status = field_reader.finish();
+                    if (!field_status.ok()) return field_status;
+                    infos.push_back(info);
+                }
+            }
+            const Status status = reader.finish();
+            if (!status.ok()) return status;
+            spec.fields = infos.data();
+            spec.field_count = infos.size();
+            owned->events.push_back(spec);
+        }
+        owned->catalog = events::EventCatalog{owned->events.data(), owned->events.size()};
+        const Status valid = events::validateCatalog(owned->catalog);
+        if (!valid.ok()) return valid;
+        *out_catalog = owned.release();
+        return okStatus();
+    });
+}
+
+void ap_app_catalog_free(ap_app_catalog* catalog) { delete catalog; }
+
+int32_t ap_app_catalog_encode(const ap_app_catalog* catalog, const char* event_name, const uint8_t* fields_json,
+                                size_t fields_size, ap_buffer* out_json) {
+    reset(out_json);
+    return guarded([&]() -> Status {
+        if (catalog == nullptr) return invalid("catalog is NULL");
+        if (event_name == nullptr) return invalid("event_name is NULL");
+        const events::EventSpec* spec = events::findEvent(catalog->catalog, event_name);
+        if (spec == nullptr) return invalid("event is not in the catalog");
+        const Result<ByteView> bytes = view(fields_json, fields_size);
+        if (!bytes.ok()) return bytes.error();
+        const Result<Json> parsed = c_api::parseObject(bytes.value(), "fields");
+        if (!parsed.ok()) return parsed.error();
+        ObjectReader reader(parsed.value(), "fields");
+        const std::vector<events::Field> fields =
+            eventFieldsFromJson(reader, spec->field_count, [&](size_t index) { return spec->fields[index]; });
+        const Status status = reader.finish();
+        if (!status.ok()) return status;
+        const Result<std::string> message = events::encodeEvent(*spec, std::span<const events::Field>(fields));
+        if (!message.ok()) return message.error();
+        return give(out_json, Json{{"channel", spec->channel},
+                                   {"level", log::severity_to_string(spec->severity)},
+                                   {"message", message.value()}});
     });
 }
 

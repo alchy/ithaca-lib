@@ -6,9 +6,9 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_events["ap_events"]
-        n_include_ithaca_ap_events_event_h["<b>event.h</b><br/>FieldInfo<br/>EventInfo<br/>eventInfo()<br/>findEvent()<br/>eventField()<br/>Field<br/>text()<br/>integer()<br/>… +7"]:::c13
+        n_include_ithaca_ap_events_event_h["<b>event.h</b><br/>FieldInfo<br/>EventInfo<br/>eventInfo()<br/>findEvent()<br/>eventField()<br/>Field<br/>text()<br/>integer()<br/>… +9"]:::c13
         n_include_ithaca_ap_events_event_id_h["<b>event_id.h</b><br/>EventId"]:::c13
-        n_src_ap_events_event_cpp["<b>event.cpp</b><br/>EnumRow<br/>FieldRow<br/>EventRow<br/>InfoTable<br/>InfoTable()<br/>eventRow()<br/>appendJsonText()<br/>fieldInfoOf()<br/>… +15"]:::c13
+        n_src_ap_events_event_cpp["<b>event.cpp</b><br/>EnumRow<br/>FieldRow<br/>EventRow<br/>InfoTable<br/>InfoTable()<br/>eventRow()<br/>appendJsonText()<br/>fieldInfoOf()<br/>… +17"]:::c13
     end
     subgraph n_sg_ap_c["ap_c"]
         n_src_ap_c_api_ap_c_cpp["ap_c.cpp"]:::c3
@@ -172,6 +172,6 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/ap/events/event.h` | Deterministicky log udalosti protokolu ap: katalog, koder zpravy {"event":...} a zapis do ithaca::log. | core, log | any | `FieldInfo`, `EventInfo`, `eventInfo()`, `findEvent()`, `eventField()`, `Field`, `text()`, `integer()`, `boolean()`, `bytes()`, `encodeEvent()`, `writeEvent()`, `EventSpec`, `emailHint()`, `relayLine()` |
+| `include/ithaca/ap/events/event.h` | Deterministicky log udalosti protokolu ap: katalog, koder zpravy {"event":...} a zapis do ithaca::log; tentyz koder pro katalog aplikace (EventCatalog). | core, log | any | `FieldInfo`, `EventInfo`, `eventInfo()`, `findEvent()`, `eventField()`, `Field`, `text()`, `integer()`, `boolean()`, `bytes()`, `encodeEvent()`, `writeEvent()`, `EventSpec`, `EventCatalog`, `validateCatalog()`, `emailHint()`, `relayLine()` |
 | `include/ithaca/ap/events/event_id.h` | Vycet udalosti logu ap (EventId) v poradi katalogu docs/protocols/ap-log-events.md. | – | any | `EventId` |
-| `src/ap/events/event.cpp` | Implementace koderu udalosti logu ap nad generovanou tabulkou katalogu. | ap_codec | any | `EnumRow`, `FieldRow`, `EventRow`, `InfoTable`, `InfoTable()`, `eventRow()`, `appendJsonText()`, `fieldInfoOf()`, `fieldError()`, `appendFieldValue()`, `eventInfo()`, `findEvent()`, `eventField()`, `Field::text()`, `Field::integer()`, `Field::boolean()`, `Field::bytes()`, `encodeWith()`, `encodeEvent()`, `writeEvent()`, `okStatus()`, `emailHint()`, `relayLine()` |
+| `src/ap/events/event.cpp` | Implementace koderu udalosti logu ap nad generovanou tabulkou katalogu a nad katalogem aplikace. | ap_codec | any | `EnumRow`, `FieldRow`, `EventRow`, `InfoTable`, `InfoTable()`, `eventRow()`, `appendJsonText()`, `fieldInfoOf()`, `fieldError()`, `appendFieldValue()`, `eventInfo()`, `findEvent()`, `eventField()`, `Field::text()`, `Field::integer()`, `Field::boolean()`, `Field::bytes()`, `encodeWith()`, `encodeEvent()`, `writeEvent()`, `okStatus()`, `knownFieldType()`, `validateCatalog()`, `emailHint()`, `relayLine()` |

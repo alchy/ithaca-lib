@@ -1091,6 +1091,77 @@ LOG_ENUM_SAMPLES = {
 }
 
 
+def build_app_events():
+    """Katalog udalosti aplikace (ithaca::ap::events::EventCatalog, ap_app_catalog_*, core.AppEventCatalog).
+
+    Zpravy sklada referencni koder fmt.log_message (stejna pravidla jako log-events.json); C++ i Python
+    je musi dat bajtove stejne. Jmena udalosti a kanalu jsou jen ukazka (zadna aplikace).
+    """
+    cd, ab = "CD" * 32, "AB" * 16
+    catalog_events = [
+        {"event": "app_started", "level": "INFO", "channel": "app.core", "fields": []},
+        {"event": "app_grant_changed", "level": "WARNING", "channel": "app.access", "fields": [
+            {"name": "peer_device_id", "type": "id32"}, {"name": "side", "type": "enum:side"},
+            {"name": "granted", "type": "boolean"}, {"name": "valid_for", "type": "seconds"},
+            {"name": "note", "type": "text"}]},
+        {"event": "app_user_seen", "level": "DEBUG", "channel": "app.core", "fields": [
+            {"name": "email_hint", "type": "text"}, {"name": "session_id", "type": "id16"},
+            {"name": "count", "type": "integer"}, {"name": "user_fp", "type": "fingerprint"}]},
+    ]
+    by_name = {event["event"]: event for event in catalog_events}
+    values = [
+        ("app_started", {}),
+        ("app_grant_changed", {"peer_device_id": cd, "side": "left", "granted": True, "valid_for": 28800,
+                               "note": "Tom\u00e1\u0161\u016fv \"po\u010d\u00edta\u010d\" C:\\Users"}),
+        ("app_grant_changed", {"peer_device_id": "", "side": "right", "granted": False, "valid_for": 0,
+                               "note": "x" * 70}),
+        ("app_user_seen", {"email_hint": fmt.email_hint("Tomas@Firma.cz"), "session_id": ab,
+                           "count": 18446744073709551615, "user_fp": cd}),
+    ]
+    cases = []
+    for name, fields in values:
+        event = by_name[name]
+        ordered = [(field["name"], fields[field["name"]]) for field in event["fields"]]
+        cases.append({"event": name, "fields": fields, "channel": event["channel"], "level": event["level"],
+                      "message": fmt.log_message(name, ordered)})
+
+    def single(fields, enums=None):
+        catalog = {"events": [{"event": "a", "level": "INFO", "channel": "app.x", "fields": fields}]}
+        if enums is not None:
+            catalog = {"enums": enums, **catalog}
+        return catalog
+
+    plain = {"event": "a", "level": "INFO", "channel": "app.x", "fields": []}
+    return {
+        "description": "Katalog udalosti aplikace: tentyz koder jako katalog protokolu. C++ (test_ap_events_encode) "
+                       "i Python (test_api) musi dat bajtove tytez zpravy. Jmena udalosti a kanalu jsou jen ukazka.",
+        "catalog": {"enums": {"side": ["left", "right"]}, "events": catalog_events},
+        "cases": cases,
+        "invalid_values": [
+            {"description": "hodnota mimo vycet", "event": "app_grant_changed",
+             "fields": {"peer_device_id": cd, "side": "middle", "granted": True, "valid_for": 1, "note": ""}},
+            {"description": "id spatne delky", "event": "app_grant_changed",
+             "fields": {"peer_device_id": ab, "side": "left", "granted": True, "valid_for": 1, "note": ""}},
+            {"description": "chybi pole jineho typu nez text", "event": "app_user_seen",
+             "fields": {"email_hint": "", "session_id": ab, "user_fp": cd}},
+            {"description": "pole navic", "event": "app_started", "fields": {"extra": 1}},
+            {"description": "udalost mimo katalog", "event": "app_unknown", "fields": {}},
+        ],
+        "invalid_catalogs": [
+            {"description": "kanal protokolu", "catalog": {"events": [dict(plain, channel="ap.secure")]}},
+            {"description": "dve udalosti se stejnym jmenem", "catalog": {"events": [plain, plain]}},
+            {"description": "dve pole se stejnym jmenem",
+             "catalog": single([{"name": "n", "type": "text"}, {"name": "n", "type": "integer"}])},
+            {"description": "pole se jmenem event", "catalog": single([{"name": "event", "type": "text"}])},
+            {"description": "neznamy vycet", "catalog": single([{"name": "s", "type": "enum:none"}])},
+            {"description": "prazdny vycet", "catalog": single([{"name": "s", "type": "enum:e"}], {"e": []})},
+            {"description": "neznamy typ", "catalog": single([{"name": "s", "type": "float"}])},
+            {"description": "neznama uroven", "catalog": {"events": [dict(plain, level="LOUD")]}},
+            {"description": "prazdne jmeno udalosti", "catalog": {"events": [dict(plain, event="")]}},
+        ],
+    }
+
+
 def build_log(w):
     samples = log_samples(w)
     examples = []
@@ -1186,6 +1257,7 @@ def build_all():
         "device-list.json": build_device_list(w),
         "messages.json": messages,
         "log-events.json": build_log(w),
+        "app-events.json": build_app_events(),
         "control-flows.json": flows.build(w, sys.modules[__name__]),
     }
 

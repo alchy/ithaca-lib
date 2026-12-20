@@ -1,5 +1,5 @@
 // @component ap_events-tests
-// @purpose   Test koderu udalosti: vsech 103 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru a chyby.
+// @purpose   Test koderu udalosti: vsech 103 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru, chyby a katalog aplikace (EventCatalog).
 // @depends   ap_events
 #include <doctest.h>
 
@@ -9,6 +9,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <deque>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -262,4 +264,168 @@ TEST_CASE("udalost katalogu aplikace (EventSpec): stejna pravidla zapisu jako ka
     REQUIRE(events::writeEvent(log.logger, kGranted, {Field::bytes(kId32), Field::text("right")}).ok());
     REQUIRE(log.events.size() == 1);
     CHECK(log.events[0].channel == "app.test");
+}
+
+// ---- Katalog aplikace (EventCatalog) ----------------------------------------------------------------
+
+namespace {
+
+// Katalog aplikace postaveny za behu testu (vlastni kopie textu; deque = stale adresy).
+struct OwnedCatalog {
+    std::deque<std::string>                    strings;
+    std::deque<std::vector<const char*>>       enum_values;
+    std::deque<std::vector<events::FieldInfo>> fields;
+    std::vector<events::EventSpec>             specs;
+
+    const char* keep(std::string text) { return strings.emplace_back(std::move(text)).c_str(); }
+    events::EventCatalog view() const { return {specs.data(), specs.size()}; }
+};
+
+events::FieldType typeOf(const std::string& name, std::string& enum_name) {
+    if (name.rfind("enum:", 0) == 0) {
+        enum_name = name.substr(5);
+        return events::FieldType::Enum;
+    }
+    if (name == "integer") return events::FieldType::Integer;
+    if (name == "seconds") return events::FieldType::Seconds;
+    if (name == "boolean") return events::FieldType::Boolean;
+    if (name == "id16") return events::FieldType::Id16;
+    if (name == "id32") return events::FieldType::Id32;
+    if (name == "fingerprint") return events::FieldType::Fingerprint;
+    REQUIRE(name == "text");
+    return events::FieldType::Text;
+}
+
+// Katalog ve tvaru log-events.json / app-events.json; `channel_prefix` se predradi kanalu.
+void buildCatalog(OwnedCatalog& out, const io::Json& catalog, const std::string& channel_prefix) {
+    std::map<std::string, const std::vector<const char*>*> enums;
+    if (catalog.contains("enums")) {
+        for (auto it = catalog.at("enums").begin(); it != catalog.at("enums").end(); ++it) {
+            std::vector<const char*>& values = out.enum_values.emplace_back();
+            for (const io::Json& value : it.value()) values.push_back(out.keep(value.get<std::string>()));
+            enums[it.key()] = &values;
+        }
+    }
+    for (const io::Json& event : catalog.at("events")) {
+        events::EventSpec spec;
+        spec.name = out.keep(event.at("event").get<std::string>());
+        REQUIRE(log::severity_from_string(event.at("level").get<std::string>(), spec.severity));
+        spec.channel = out.keep(channel_prefix + event.at("channel").get<std::string>());
+        std::vector<events::FieldInfo>& infos = out.fields.emplace_back();
+        for (const io::Json& field : event.at("fields")) {
+            events::FieldInfo info;
+            info.name = out.keep(field.at("name").get<std::string>());
+            std::string enum_name;
+            info.type = typeOf(field.at("type").get<std::string>(), enum_name);
+            if (info.type == events::FieldType::Enum) {
+                REQUIRE(enums.count(enum_name) == 1);
+                info.enum_name = out.keep(enum_name);
+                info.enum_values = enums[enum_name]->data();
+                info.enum_value_count = enums[enum_name]->size();
+            }
+            infos.push_back(info);
+        }
+        spec.fields = infos.data();
+        spec.field_count = infos.size();
+        out.specs.push_back(spec);
+    }
+}
+
+// Hodnoty poli z objektu {jmeno: hodnota} v poradi popisu (bajty jako hex).
+std::vector<Field> fieldsFromObject(const events::EventSpec& spec, const io::Json& values) {
+    std::vector<Field> fields;
+    for (size_t i = 0; i < spec.field_count; ++i) {
+        const io::Json& value = values.at(spec.fields[i].name);
+        switch (spec.fields[i].type) {
+            case events::FieldType::Text:
+            case events::FieldType::Enum:     fields.push_back(Field::text(value.get<std::string>())); break;
+            case events::FieldType::Integer:
+            case events::FieldType::Seconds:  fields.push_back(Field::integer(value.get<uint64_t>())); break;
+            case events::FieldType::Boolean:  fields.push_back(Field::boolean(value.get<bool>())); break;
+            default:                          fields.push_back(Field::bytes(ap_test::hexBytes(value.get<std::string>()))); break;
+        }
+    }
+    return fields;
+}
+
+}  // namespace
+
+TEST_CASE("katalog aplikace: zrcadlo katalogu protokolu da bajtove shodne zpravy (103 zlatych zprav)") {
+    const io::Json fixture = ap_test::loadFixture("log-events.json");
+    OwnedCatalog mirror;
+    buildCatalog(mirror, fixture, "mirror.");   // kanal ap.* katalogu aplikace nepatri
+    const events::EventCatalog catalog = mirror.view();
+    REQUIRE(events::validateCatalog(catalog).ok());
+    REQUIRE(catalog.event_count == events::kEventCount);
+
+    ap_test::EventLog log;
+    const io::Json& examples = fixture.at("examples");
+    for (size_t index = 0; index < examples.size(); ++index) {
+        const std::string golden = examples.at(index).at("message").get<std::string>();
+        const events::EventInfo* info = events::eventInfo(static_cast<EventId>(index));
+        REQUIRE(info != nullptr);
+        CAPTURE(info->name);
+        const std::vector<Field> fields = fieldsFromGolden(*info, golden);
+        const Result<std::string> message = events::encodeEvent(catalog, index, fields);
+        REQUIRE_MESSAGE(message.ok(), errorText(message.error()));
+        CHECK(message.value() == golden);
+        CHECK(events::findEvent(catalog, info->name) == &catalog.events[index]);
+
+        REQUIRE(events::writeEvent(log.logger, catalog, index, fields).ok());
+        CHECK(log.events.back().channel == "mirror." + examples.at(index).at("channel").get<std::string>());
+        CHECK(log.events.back().level == examples.at(index).at("level").get<std::string>());
+        CHECK(log.events.back().message == golden);
+    }
+}
+
+TEST_CASE("katalog aplikace: zlate zpravy app-events.json (tytez overuje Python), chyby hodnot a katalogu") {
+    const io::Json fixture = ap_test::loadFixture("app-events.json");
+    OwnedCatalog owned;
+    buildCatalog(owned, fixture.at("catalog"), "");
+    const events::EventCatalog catalog = owned.view();
+    REQUIRE(events::validateCatalog(catalog).ok());
+
+    ap_test::EventLog log;
+    for (const io::Json& item : fixture.at("cases")) {
+        const std::string name = item.at("event").get<std::string>();
+        CAPTURE(name);
+        const events::EventSpec* spec = events::findEvent(catalog, name);
+        REQUIRE(spec != nullptr);
+        const size_t index = static_cast<size_t>(spec - catalog.events);
+        const std::vector<Field> fields = fieldsFromObject(*spec, item.at("fields"));
+        const Result<std::string> message = events::encodeEvent(catalog, index, fields);
+        REQUIRE_MESSAGE(message.ok(), errorText(message.error()));
+        CHECK(message.value() == item.at("message").get<std::string>());
+        REQUIRE(events::writeEvent(log.logger, catalog, index, fields).ok());
+        CHECK(log.events.back().channel == item.at("channel").get<std::string>());
+        CHECK(log.events.back().level == item.at("level").get<std::string>());
+    }
+
+    // Chyby hodnot: nic se nezapise.
+    const size_t written = log.events.size();
+    CHECK(events::encodeEvent(catalog, 1, {Field::bytes(kId32), Field::text("middle"), Field::boolean(true),
+                                           Field::integer(1), Field::text("")}).error().code == ErrorCode::InvalidArgument);
+    CHECK(events::writeEvent(log.logger, catalog, 1, {Field::bytes(kId16), Field::text("left"), Field::boolean(true),
+                                                       Field::integer(1), Field::text("")}).code == ErrorCode::InvalidArgument);
+    CHECK(events::writeEvent(log.logger, catalog, 1, {Field::bytes(kId32)}).code == ErrorCode::InvalidArgument);
+    CHECK(events::writeEvent(log.logger, catalog, 0, {Field::integer(1)}).code == ErrorCode::InvalidArgument);
+    CHECK(events::writeEvent(log.logger, catalog, catalog.event_count, {}).code == ErrorCode::InvalidArgument);
+    CHECK(events::encodeEvent(events::EventCatalog{}, 0, {}).error().code == ErrorCode::InvalidArgument);
+    CHECK(log.events.size() == written);
+    CHECK(events::findEvent(catalog, "app_unknown") == nullptr);
+
+    // Chyby tvaru katalogu (tytez pripady odmita C API a Python).
+    for (const io::Json& item : fixture.at("invalid_catalogs")) {
+        const std::string description = item.at("description").get<std::string>();
+        CAPTURE(description);
+        if (description == "neznamy vycet" || description == "neznamy typ" || description == "neznama uroven") continue;   // jen JSON
+        OwnedCatalog bad;
+        buildCatalog(bad, item.at("catalog"), "");
+        CHECK(events::validateCatalog(bad.view()).code == ErrorCode::InvalidArgument);
+    }
+    const events::FieldInfo kNoValues[] = {{"s", events::FieldType::Enum, "e", nullptr, 0}};
+    const events::EventSpec kBad[] = {{"a", log::Severity::Info, "app.x", kNoValues, 1}};
+    CHECK(events::validateCatalog({kBad, 1}).code == ErrorCode::InvalidArgument);
+    CHECK(events::validateCatalog({nullptr, 1}).code == ErrorCode::InvalidArgument);
+    CHECK(events::validateCatalog({}).ok());
 }

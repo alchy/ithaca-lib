@@ -356,6 +356,26 @@ def encode_event(event: str, fields: dict) -> Record:
     return call_json(lib.ap_event_encode, text(event), *json_argument(fields))
 
 
+class AppEventCatalog(_Handle):
+    """Katalog udalosti aplikace: stejny koder a bajtove stejna zprava jako katalog protokolu.
+
+    `catalog` = {"enums": {"<jmeno>": ["hodnota", ...]}, "events": [{"event", "level", "channel",
+    "fields": [{"name", "type"}]}]}; type = text, integer, seconds, boolean, id16, id32, fingerprint
+    nebo "enum:<jmeno>"; kanal mimo "ap.*". Vadny katalog = InvalidArgumentError. Lze pouzit ve `with`.
+    """
+
+    _free = staticmethod(lambda pointer: lib.ap_app_catalog_free(pointer))
+
+    def __init__(self, catalog: dict):
+        out = ffi.new("ap_app_catalog**")
+        check(lib.ap_app_catalog_create(*json_argument(catalog), out))
+        super().__init__(out[0])
+
+    def encode(self, event: str, fields: dict) -> Record:
+        """Zaznam logu: channel, level, message. Pravidla poli jako encode_event (bajty jako bytes)."""
+        return call_json(lib.ap_app_catalog_encode, self.pointer, text(event), *json_argument(fields))
+
+
 def relay_line(timestamp_us: int, level: str, channel: str, message: str) -> str:
     """Radek logu relay (JSON na jednom radku)."""
     return call_text(lib.ap_relay_line, timestamp_us, text(level), text(channel), text(message))

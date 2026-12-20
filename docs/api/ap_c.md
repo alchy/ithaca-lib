@@ -161,8 +161,9 @@ stávajícího se nemění, jen přidává. Kontrola u volajícího: `ap_api_ver
 | primitiva | `ap_base32_*`, `ap_crockford_*`, `ap_base45_*`, `ap_hmac_sha1`, `ap_hmac_sha512`, `ap_blake2b`, `ap_sha256_stream_*`, `ap_argon2id`, `ap_seal_to_device*`, `ap_verify_key_agreement_signature`, `ap_open_from_device`, `ap_read_private_file`, `ap_shred_file` ([Primitiva](#primitiva)) |
 | verze 2 řídicích zpráv | párování se závazkem a QR (`ap_pairing_*`, `…_claim_device_add`, `…_verify_pairing_qr`), offline schránka (`…_mailbox_put` / `fetch` / `ack`, zapečetění boxu `ap_device_seal_to_device` / `ap_device_open_from_device`), push (`…_register_push`, `…_unregister_push`) |
 | typovaný důvod spojení | `ap_device_connect_to_failure`, `ap_connect_failure_name` (`peer_offline` aj.) |
+| katalog událostí aplikace | `ap_app_catalog_create`, `ap_app_catalog_encode`, `ap_app_catalog_free` (stejný kodér a formát zprávy jako katalog protokolu) |
 
-## Funkce (223)
+## Funkce (226)
 
 | Skupina | Funkce |
 |---|---|
@@ -170,7 +171,7 @@ stávajícího se nemění, jen přidává. Kontrola u volajícího: `ap_api_ver
 | klíče zařízení (SW i HW callbacky) a P-256 | `ap_device_keys_generate`, `ap_device_keys_from_serialized`, `ap_device_keys_from_callbacks` (vtable `ap_device_keys_callbacks` včetně volitelného `delete_keys`; při selhání vytvoření se `destroy` nevolá), `ap_device_keys_serialize_for_tests`, `ap_device_keys_describe`, `ap_device_keys_delete_hardware`, `ap_device_keys_free`, `ap_p256_der_to_raw64` |
 | klíč služby | `ap_service_key_generate`, `ap_service_public_key` |
 | otisky a seznam | `ap_fingerprint`, `ap_fingerprint_text`, `ap_pairing_code`, `ap_device_list_describe` |
-| log | `ap_event_encode`, `ap_relay_line`, `ap_email_hint`, `ap_event_catalog` |
+| log | `ap_event_encode`, `ap_relay_line`, `ap_email_hint`, `ap_event_catalog`; katalog aplikace (od 10100) `ap_app_catalog_create`, `ap_app_catalog_encode`, `ap_app_catalog_free` – [ap_events](ap_events.md#vlastní-katalog-aplikace) |
 | automat zařízení – život a fronty | `ap_client_create`, `ap_client_free`, `ap_client_receive`, `ap_client_take_output`, `ap_client_tick`, `ap_client_next_wake_ms`, `ap_client_transport_closed`, `ap_client_close`, `ap_client_take_events`, `ap_client_take_log`, `ap_client_take_wire_messages`, `ap_client_state`, `ap_client_push_random` |
 | automat zařízení – operace | `ap_client_start_registration`, `ap_client_confirm_registration`, `ap_client_cancel_registration`, `ap_client_start_device_add`, `ap_client_confirm_device_add`, `ap_client_confirm_pairing_code`, `ap_client_discard_device_add`, `ap_client_discard_device_add_at` (s časem volání), `ap_client_approve_device_add`, `ap_client_reject_device_add`, `ap_client_connect`, `ap_client_send_hello`, `ap_client_open_session` (relace z události `connect_accepted` / `incoming_session_received`), `ap_client_accept_peer_device_list` |
 | relace mezi zařízeními | `ap_session_create`, `ap_session_free`, `ap_session_receive`, `ap_session_take_output`, `ap_session_tick`, `ap_session_next_wake_ms`, `ap_session_transport_closed`, `ap_session_send`, `ap_session_take_received`, `ap_session_close`, `ap_session_take_events`, `ap_session_take_log`, `ap_session_state`, `ap_session_push_random` |
