@@ -449,7 +449,8 @@ ID funkce i obrazovky je z velkých písmen a číslic oddělených `-` (např. 
 nadpis `#`/`##` (např. „Otevřené otázky“) položku ukončí a text pod ním se k ní nepřičte.
 
 **Cíle a funkce** (`features`): `## <ID> · <název>` a řádky `Aplikace`, `Oblast`, `Verze`, `Platformy`, `Moduly`,
-`Stav` (ručně jen `planned`, `in_progress`, `blocked`; `Stav: ios=blocked` nebo pro všechny `Stav: blocked`),
+`Stav` (ručně jen `planned`, `in_progress`, `blocked`, `later`; `Stav: ios=later` nebo pro všechny `Stav: blocked`;
+`later` = plánováno pro pozdější verzi, vlastní barva, do procenta verze se nepočítá),
 `Kritérium`; zbytek je popis. Buňka funkce × platforma (`cells`) = `{state, sources}`:
 `failing` (navázaný test nebo brána selhala), `verified` (poslední navázané testy i brány prošly a všechny
 navázané obrazovky mají verdikt shody s mockupem), `done` (testy prošly), jinak ruční stav (výchozí `planned`).

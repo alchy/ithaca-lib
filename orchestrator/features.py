@@ -11,7 +11,8 @@ Format souboru (citelny pro cloveka i maly model):
     Kritérium: Po pruvodci je zarizeni registrovane a vidi kontakty.
     Volny text = popis pro uzivatele.
 
-Rucni stav (radek "Stav") smi byt jen planned, in_progress, blocked; vychozi planned.
+Rucni stav (radek "Stav") smi byt jen planned, in_progress, blocked, later; vychozi planned.
+later = platforma je planovana az pro pozdejsi verzi; bunka se nepocita do procenta hotovych.
 done a verified se nezapisuji: odvozuji se z test-results a gates s feature_id (a platform,
 prazdna platforma plati pro vsechny). done = posledni vysledky vsech navazanych testu prosly;
 verified = navic prosly vsechny navazane brany a vsechny navazane obrazovky maji verdikt shody
@@ -26,7 +27,8 @@ import re
 from pathlib import Path
 
 MAX_FILE = 4 * 1024 * 1024
-MANUAL_STATES = ("planned", "in_progress", "blocked")
+# later = planovano pro pozdejsi verzi (ne v teto); do procenta verze se nepocita.
+MANUAL_STATES = ("planned", "in_progress", "blocked", "later")
 # Nadpis funkce: "## APCHAT-ONB-01 · Nazev"; jiny nadpis (napr. "## Otevrene otazky") funkci ukonci.
 RE_FEATURE = re.compile(r"^##\s+([A-Z0-9]+(?:[-_.][A-Z0-9]+)+)\s*(?:·|-|:)\s*(.+?)\s*$")
 RE_HEADING = re.compile(r"^#{1,2}\s")
@@ -152,8 +154,9 @@ def derive(features, test_rows, gate_rows, screen_blockers=None):
         feature["cells"] = cells
         bucket = summary.setdefault(feature["application"] or "?", {}).setdefault(feature["version"] or "?",
                                                                                {"cells": 0, "done": 0, "percent": 0})
-        bucket["cells"] += len(cells)
-        bucket["done"] += sum(1 for c in cells.values() if c["state"] in ("done", "verified"))
+        counted = [c for c in cells.values() if c["state"] != "later"]
+        bucket["cells"] += len(counted)
+        bucket["done"] += sum(1 for c in counted if c["state"] in ("done", "verified"))
     for versions in summary.values():
         for bucket in versions.values():
             bucket["percent"] = round(100 * bucket["done"] / bucket["cells"]) if bucket["cells"] else 0

@@ -985,7 +985,7 @@ async function glossaryBlock(module) {
 // --- Zalozka Cile a funkce: matice funkce x platforma -----------------------------
 
 const featureState = { application: "", version: "" };
-const FEATURE_STATES = { planned: "plán", in_progress: "rozprac.", blocked: "blok.", done: "hotovo", verified: "ověřeno", failing: "selhává" };
+const FEATURE_STATES = { planned: "plán", in_progress: "rozprac.", blocked: "blok.", later: "později", done: "hotovo", verified: "ověřeno", failing: "selhává" };
 
 function featureCell(cell) {
   const td = el("td", "feature f-" + cell.state, FEATURE_STATES[cell.state] || cell.state);

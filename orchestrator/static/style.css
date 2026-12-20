@@ -233,3 +233,4 @@ details.related > button { display: block; margin: 4px 0; background: none; bord
 .gui-screens .card.selected { border-color: var(--accent); }
 .gui-link { display: inline-block; margin: 6px 0; font-weight: 600; }
 .gui-link[hidden] { display: none; }
+.feature.f-later { color: #8e7cc3; font-style: italic; }
