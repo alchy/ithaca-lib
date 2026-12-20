@@ -218,10 +218,12 @@ Python:
 import queue
 import threading
 
+from ithaca import ap                     # ap.Device, ap.Session, ap.ApError
+
 outgoing = queue.Queue()                  # fronta aplikace
 
 def session_loop(session):                # session = dev.connect_to(...) / dev.accept_incoming(...)
-    session.wait_open(30000)              # chyba = ithaca.ap.errors.ApError
+    session.wait_open(30000)              # chyba = ap.ApError
     while True:
         data, info = session.receive(-1)  # data, konec, nebo wake()
         consume(data)                     # vase zpracovani; data smi byt b""
@@ -261,7 +263,8 @@ session.wake()
   vlákno relace; vlákna UI apod. jen přidají do fronty a probudí ho, takže nikdy neblokují.
 - Po `closed = true` vrací každý další `receive` hned znovu `closed = true` (i s `-1`, nikdy
   nezablokuje). `wake()` po zavření je neškodné a nic nemění.
-- `close()` z jiného vlákna ukončí i čekající `waitOpen` (vrátí `Io`, „ended before it opened“);
+- `close()` z jiného vlákna ukončí i čekající `waitOpen` (vrátí chybu: `Io`, nebo – zavřelo-li se
+  během ověřování protějšku – `VerificationFailed` s textem „closed“; obojí = relace skončila);
   `wake()` `waitOpen` nepřeruší, jen se zapamatuje. Probuzení bez dat vrací prázdná `data`.
 - Pořadí ukončení: `close()` → počkat na konec vlákna relace (`join`) → teprve pak zrušit relaci
   (C++ `unique_ptr`, Python `free()` / konec `with`). Vlákna, která volají `wake()`/`send()`, musí
@@ -278,7 +281,8 @@ session.wake()
   `info.reason` text (`"none"`, `"local"`, `"peer"`, …) a `info.failure` text (prázdný = bez chyby).
   Přijde-li `closed` a `woken` v jednom návratu, rozhoduje `closed` (konec smyčky).
 - Pořadí: u relace z `connectTo` / `acceptIncoming` nejdřív `waitOpen(ms)`, pak smyčka; `send`
-  před otevřením vrací `InvalidArgument`. Relace z `adopt` a `sessionPair` jsou už otevřené.
+  před otevřením vrací `InvalidArgument`. Relace ze `sessionPair` (s výchozím `open_timeout_ms`) je
+  už otevřená; relace z `adopt` se otevře, až spojení dokončí ověření – zavolejte `waitOpen`.
 - `adopt` (jen C++, v Pythonu není; pro vlastní transport a testy, běžná aplikace ho nepotřebuje –
   `connection` vznikne `connection::SessionConnection::open(Config)` z
   `<ithaca/ap/connection/session_connection.h>`, viz [ap_connection](ap_connection.md); hotový vzor
@@ -303,11 +307,12 @@ session.wake()
   info.application = "notes";
   auto session = device::Session::adopt(opened.take(), std::move(info), keys);   // keys: shared_ptr, drzi klice
   if (!session.ok()) return session.error();
+  if (ithaca::Status ready = session.value()->waitOpen(10000); !ready.ok()) return ready;
   ```
 
   `adopt` selže jen pro `connection == nullptr` (`InvalidArgument`), jinak spojení vždy převezme.
-  Relace z `adopt` je otevřená, jakmile je otevřené spojení; `waitOpen` na ní smíte volat (vrátí
-  `ok`, nebo chybu, když spojení skončilo). Žádné pole `SessionInfo` není povinné ani se
+  Relace z `adopt` je otevřená, až spojení dokončí ověření protějšku: po `adopt` zavolejte
+  `waitOpen(ms)` (tak to dělá i `sessionPair`; když už otevřená je, vrátí hned `ok`). Žádné pole `SessionInfo` není povinné ani se
   nekontroluje – slouží jen ke čtení zpět (`sessionId()`, `peerDeviceId()`, `peerName()`, `application()`,
   `incoming()`).
   V Pythonu je `ap.ApError` totéž co `ithaca.ap.errors.ApError` (balíček ho re-exportuje).

@@ -146,10 +146,9 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
-v tabulce níže pocházejí z předchozí řady rozhraní (před přejmenováním na `ap_*` a návratem na
-1.0.0) a dnešní hodnotu nevyjadřují. Funkce přidané od přejmenování jsou označené číslem
-`AP_API_VERSION`, od kterého existují (např. „od 10100“); volající to kontroluje
-`ap_api_version() >= 10100`.
+v tabulce níže jsou starší označení skupin a hodnotě `AP_API_VERSION` neodpovídají (ta byla do
+těchto doplňků `10000`). Nové funkce jsou proto označené přímo číslem `AP_API_VERSION`, od
+kterého existují (např. „od 10100“); volající to kontroluje `ap_api_version() >= 10100`.
 
 ## Funkce (171)
 
@@ -221,11 +220,10 @@ přišlo dřív, než receive začal čekat; víc volání před jedním receive
    int32_t ap_device_session_send(ap_device_session* session, const uint8_t* data, size_t size);
    int32_t ap_device_session_close(ap_device_session* session);
    int32_t ap_device_session_wake(ap_device_session* session);   -- vzdy AP_OK, NULL = AP_INVALID_ARGUMENT
+   void    ap_device_session_free(ap_device_session* session);
    Vlakna a mutex v C dodava aplikace (pthread, C11 threads, Win32); knihovna je nema.
    ap_device_session_close z jineho vlakna ukonci cekajici receive (vrati AP_OK a "closed":true)
-   i wait_open. Volani na relaci po ap_device_session_free je chyba (C ji nemuze odhalit). */
-/*
-   void    ap_device_session_free(ap_device_session* session);
+   i wait_open. Volani na relaci po ap_device_session_free je chyba (C ji nemuze odhalit).
    session: ap_device_connect_to(device, device_id, 32, "app", 10000, &session) nebo
    ap_device_accept_incoming(device, session_id, 16, &session); pak
    ap_device_session_wait_open(session, 30000) == AP_OK (send pred otevrenim = AP_INVALID_ARGUMENT) */

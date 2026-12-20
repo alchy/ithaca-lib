@@ -200,6 +200,42 @@ TEST_CASE("Session::wake: po zavreni nic nedela") {
     CHECK(last.closed);
 }
 
+TEST_CASE("Session::close z jineho vlakna ukonci cekajici receive(-1); dalsi receive hned closed") {
+    testkit::SessionPair pair = openPair();
+    std::atomic<bool> returned{false};
+    Session::Received received;
+    std::thread       reader([&] {
+        received = pair.target->receive(-1);   // bez meze: vrati ho jen close (nebo data / wake)
+        returned = true;
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK_FALSE(returned.load());
+    const Clock::time_point start = Clock::now();
+    pair.target->close();                      // poradi ukonceni z dokumentace: close -> join -> zruseni
+    reader.join();
+    CHECK(received.closed);
+    CHECK(elapsedMs(start) < kLimitMs);
+    const Clock::time_point again = Clock::now();
+    CHECK(pair.target->receive(-1).closed);    // po konci nikdy neblokuje
+    CHECK(elapsedMs(again) < 1000);
+    pair.target->wake();                       // po zavreni neskodne
+    CHECK(pair.target->receive(0).closed);
+}
+
+TEST_CASE("Session::close z jineho vlakna neuvazni cekajici waitOpen") {
+    testkit::SessionPairOptions options;
+    options.open_timeout_ms = 0;               // sessionPair na otevreni neceka
+    testkit::SessionPair pair = openPair(options);
+    Status opened;
+    std::thread waiter([&] { opened = pair.caller->waitOpen(-1); });   // bez meze
+    pair.caller->close();
+    waiter.join();                             // hlavni vlastnost: nesmi viset
+    // Uz otevreno = ok; jinak chyba. Zavreni behem overovani dnes hlasi VerificationFailed s textem
+    // "closed" (stavajici chovani waitOpen, zde se nemeni), jinak Io.
+    CHECK_MESSAGE((opened.ok() || opened.code == ErrorCode::Io || opened.code == ErrorCode::VerificationFailed),
+                  errorText(opened));
+}
+
 TEST_CASE("Session::wake: soubeh - prud dat a smrst probuzeni, vsechna data v poradi") {
     testkit::SessionPair pair = openPair();
     constexpr size_t kChunks = 400;

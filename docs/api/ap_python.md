@@ -260,6 +260,8 @@ s `receive`.
 ```python
 import queue, threading
 
+from ithaca import ap                        # ap.Session, ap.ApError
+
 outgoing = queue.Queue()
 
 def session_loop(session):                   # session = dev.connect_to(...) / dev.accept_incoming(...)
