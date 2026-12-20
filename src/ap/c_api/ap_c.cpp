@@ -1990,7 +1990,10 @@ int32_t ap_device_keys_open_platform(const uint8_t* options_json, size_t options
             options.value().use_hardware);
         if (!opened.ok()) return opened.error();
         if (out_info_json != nullptr) {
-            const Status info = give(out_info_json, Json{{"store_kind", opened.value().store_kind}, {"created", opened.value().created}});
+            const Status info = give(out_info_json, Json{{"store_kind", opened.value().store_kind},
+                                                          {"storage", opened.value().storage},
+                                                          {"fallback_reason", opened.value().fallback_reason},
+                                                          {"created", opened.value().created}});
             if (!info.ok()) return info;
         }
         *out_keys = new ap_device_keys{std::move(opened.value().keys), nullptr};

@@ -104,6 +104,13 @@ TEST_CASE("platform_device_keys: bez uloziste OS Unsupported, nikdy softwarove k
     CHECK(opened.error().code == ErrorCode::Unsupported);
 }
 
+TEST_CASE("platform_device_keys: jmena uloziste") {
+    CHECK(std::string(crypto::deviceKeyStorageName(crypto::DeviceKeyStorage::Enclave)) == "enclave");
+    CHECK(std::string(crypto::deviceKeyStorageName(crypto::DeviceKeyStorage::Tpm)) == "tpm");
+    CHECK(std::string(crypto::deviceKeyStorageName(crypto::DeviceKeyStorage::Keychain)) == "keychain");
+    CHECK(std::string(crypto::deviceKeyStorageName(crypto::DeviceKeyStorage::File)) == "file");
+}
+
 TEST_CASE("platform_device_keys: zalozeni, podpis, dohoda a znovuotevreni; ve slozce jen znacka bez tajemstvi (C-07)") {
     if (!supported()) return;
     Fixture fixture;
@@ -119,6 +126,16 @@ TEST_CASE("platform_device_keys: zalozeni, podpis, dohoda a znovuotevreni; ve sl
     CHECK((kind == "windows_tpm" || kind == "windows_cng"));
 #endif
     CHECK(kind != "software");
+    // Skutecne uloziste a duvod zalozni cesty jsou ve stavu objektu (kniha nic neloguje).
+    const crypto::DeviceKeyStorage storage = keys.storage();
+    if (kind == "macos_secure_enclave") CHECK(storage == crypto::DeviceKeyStorage::Enclave);
+    if (kind == "macos_keychain") CHECK(storage == crypto::DeviceKeyStorage::Keychain);
+    if (kind == "windows_tpm") CHECK(storage == crypto::DeviceKeyStorage::Tpm);
+    if (kind == "windows_cng") CHECK(storage == crypto::DeviceKeyStorage::File);
+    // Mimo cip musi byt duvod (napr. -34018 bez entitlementu v nepodepsanem testu); v cipu zadny.
+    if (storage == crypto::DeviceKeyStorage::Keychain || storage == crypto::DeviceKeyStorage::File) CHECK_FALSE(keys.fallbackReason().empty());
+    else CHECK(keys.fallbackReason().empty());
+    CHECK(std::string(crypto::deviceKeyStorageName(storage)).size() > 0);
 
     const std::vector<uint8_t>         message = {'a', 'p'};
     const Result<crypto::P256Signature> signature = keys.sign(message);
@@ -154,6 +171,7 @@ TEST_CASE("platform_device_keys: zalozeni, podpis, dohoda a znovuotevreni; ve sl
     REQUIRE(again.ok());
     CHECK_FALSE(again.value()->created());
     CHECK(again.value()->storeKind() == kind);
+    CHECK(again.value()->fallbackReason().empty());   // jen otevreno podle znacky
     CHECK(crypto::constantTimeEqual(again.value()->signingPublicKey(), sign_public));
     CHECK(crypto::constantTimeEqual(again.value()->keyAgreementPublicKey(), agree_public));
 }
@@ -259,7 +277,11 @@ TEST_CASE("platform_device_keys: use_hardware=false zalozi klice bez cipu") {
     REQUIRE(opened.ok());
 #if defined(__APPLE__)
     CHECK(opened.value()->storeKind() == "macos_keychain");
+    CHECK(opened.value()->storage() == crypto::DeviceKeyStorage::Keychain);
 #else
     CHECK(opened.value()->storeKind() == "windows_cng");
+    CHECK(opened.value()->storage() == crypto::DeviceKeyStorage::File);
 #endif
+    // Zalozni cesta je videt ve stavu: cip se preskocil volbou.
+    CHECK(opened.value()->fallbackReason().find("use_hardware=false") != std::string::npos);
 }

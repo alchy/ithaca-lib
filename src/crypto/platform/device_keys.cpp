@@ -163,6 +163,7 @@ struct PlatformDeviceKeys::Impl {
     std::string                              kind;
     bool                                     created = false;
     bool                                     deleted = false;
+    std::string                              fallback_reason;   // proc ne cip (jen pri zalozeni)
     P256PublicKey                            sign_public{};
     P256PublicKey                            agree_public{};
     std::unique_ptr<platform::NativeKeyPair> native;      // klice v cipu
@@ -267,7 +268,10 @@ Result<std::unique_ptr<PlatformDeviceKeys>> PlatformDeviceKeys::open(const Optio
     // 3. Zalozit: cip (pokud je a smi se), jinak uloziste tajemstvi. Znacka az po samotestu.
     std::string unsupported_reasons;
     for (const platform::NativeKind& kind : platform::nativeKinds()) {
-        if (kind.hardware && !options.use_hardware) continue;
+        if (kind.hardware && !options.use_hardware) {
+            unsupported_reasons += std::string(kind.name) + ": use_hardware=false; ";
+            continue;
+        }
         Result<std::unique_ptr<platform::NativeKeyPair>> native = platform::createNative(kind.name, slot.value().slot_hex);
         if (!native.ok()) {
             if (native.error().code != ErrorCode::Unsupported) return native.error();
@@ -286,11 +290,14 @@ Result<std::unique_ptr<PlatformDeviceKeys>> PlatformDeviceKeys::open(const Optio
         if (!status.ok()) return withCleanup(status, platform::deleteNative(kind.name, slot.value().slot_hex));
         impl->kind = kind.name;
         impl->created = true;
+        // Napr. Windows bez TPM -> windows_cng: duvod, proc ne TPM, zustane ve stavu objektu.
+        impl->fallback_reason = unsupported_reasons.empty() ? std::string() : unsupported_reasons.substr(0, unsupported_reasons.size() - 2);
         impl->sign_public = pair.signingPublicKey();
         impl->agree_public = pair.agreementPublicKey();
         impl->native = native.take();
         return std::unique_ptr<PlatformDeviceKeys>(new PlatformDeviceKeys(std::move(impl)));
     }
+    impl->fallback_reason = unsupported_reasons.empty() ? std::string() : unsupported_reasons.substr(0, unsupported_reasons.size() - 2);
     if (secret_kind == nullptr) {
         return makeError(ErrorCode::Unsupported, "PlatformDeviceKeys: no OS key store available (" + unsupported_reasons + "platform " +
                                                      platform::secretBackendName() + ")");
@@ -405,6 +412,29 @@ std::string PlatformDeviceKeys::storeKind() const {
 bool PlatformDeviceKeys::created() const {
     const std::lock_guard<std::mutex> lock(impl_->mutex);
     return impl_->created;
+}
+
+DeviceKeyStorage PlatformDeviceKeys::storage() const {
+    const std::lock_guard<std::mutex> lock(impl_->mutex);
+    if (impl_->kind == "macos_secure_enclave") return DeviceKeyStorage::Enclave;
+    if (impl_->kind == "windows_tpm") return DeviceKeyStorage::Tpm;
+    if (impl_->kind == "macos_keychain") return DeviceKeyStorage::Keychain;
+    return DeviceKeyStorage::File;   // windows_cng; jine druhy open() nevytvori (kKinds)
+}
+
+std::string PlatformDeviceKeys::fallbackReason() const {
+    const std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->fallback_reason;
+}
+
+const char* deviceKeyStorageName(DeviceKeyStorage storage) noexcept {
+    switch (storage) {
+        case DeviceKeyStorage::Enclave:  return "enclave";
+        case DeviceKeyStorage::Tpm:      return "tpm";
+        case DeviceKeyStorage::Keychain: return "keychain";
+        case DeviceKeyStorage::File:     return "file";
+    }
+    return "file";
 }
 
 }  // namespace ithaca::crypto

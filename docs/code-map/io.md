@@ -77,8 +77,8 @@ flowchart LR
     end
     subgraph n_sg_crypto_platform["crypto_platform"]
         n_src_crypto_platform_device_keys_cpp["device_keys.cpp"]:::c54
+        n_src_crypto_platform_os_store_common_cpp["os_store_common.cpp"]:::c54
         n_src_crypto_platform_os_store_windows_cpp["os_store_windows.cpp"]:::c54
-        n_src_crypto_platform_secret_store_cpp["secret_store.cpp"]:::c54
     end
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
         n_tests_crypto_platform_example_crypto_platform_cpp["example_crypto_platform.cpp"]:::c55
@@ -225,8 +225,8 @@ flowchart LR
     n_src_artifact_inspect_cpp --> n_include_ithaca_io_hash_h
     n_src_artifact_inspect_cpp --> n_include_ithaca_io_ndarray_h
     n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_io_private_file_h
+    n_src_crypto_platform_os_store_common_cpp --> n_include_ithaca_io_private_file_h
     n_src_crypto_platform_os_store_windows_cpp --> n_include_ithaca_io_private_file_h
-    n_src_crypto_platform_secret_store_cpp --> n_include_ithaca_io_private_file_h
     n_src_gui_app_host_cpp --> n_include_ithaca_io_flat_json_h
     n_src_gui_app_host_cpp --> n_include_ithaca_io_native_vfs_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_io_image_h

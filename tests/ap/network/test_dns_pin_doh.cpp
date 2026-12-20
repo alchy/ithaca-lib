@@ -1,0 +1,50 @@
+// @component ap_connection-tests
+// @purpose   Sitovy test dotazu DoH na pin DNS TXT proti testovacimu serveru: posila se Accept application/dns-json (Cloudflare jiny odmita), duvod selhani prvniho resolveru zustane v detailu.
+// @depends   ap_connection
+#include <doctest.h>
+
+#include "network_test_util.h"
+
+#include "dns_pin_internal.h"
+
+#include <ithaca/ap/connection/dns_pin.h>
+
+#include <string>
+#include <vector>
+
+using namespace network_test;
+using namespace ithaca::ap::connection;
+
+namespace {
+
+detail::DohEndpoint endpoint(const std::string& path_before_name) { return {server(), path_before_name}; }
+
+}  // namespace
+
+TEST_CASE("dns_pin DoH: Accept application/dns-json projde serverem, ktery jinou hodnotu odmita jako Cloudflare") {
+    const std::vector<detail::DohEndpoint> endpoints = {endpoint("/doh-cf/dns-query?name=")};
+    const DnsPinLookup result = detail::lookupDnsPinVia("_ap.relay.example.org", testOptions(), endpoints);
+    INFO(result.detail);
+    // S Accept application/json by server vratil 400 a vysledek by byl Unavailable.
+    CHECK(result.status == DnsPinStatus::NotFound);
+    CHECK(result.source == "127.0.0.1");
+    CHECK(std::string(detail::kDohAccept) == "application/dns-json");
+}
+
+TEST_CASE("dns_pin DoH: prvni resolver Unavailable, zalozni NotFound -> duvod prvniho zustane v detailu") {
+    const std::vector<detail::DohEndpoint> endpoints = {endpoint("/doh-broken/dns-query?name="), endpoint("/doh-cf/dns-query?name=")};
+    const DnsPinLookup result = detail::lookupDnsPinVia("_ap.relay.example.org", testOptions(), endpoints);
+    INFO(result.detail);
+    CHECK(result.status == DnsPinStatus::NotFound);
+    CHECK(result.detail.find("no v=ap1 TXT record") != std::string::npos);
+    CHECK(result.detail.find("earlier: 127.0.0.1: DoH response is not a JSON object") != std::string::npos);
+}
+
+TEST_CASE("dns_pin DoH: oba resolvery nedostupne -> Unavailable s obema duvody") {
+    const std::vector<detail::DohEndpoint> endpoints = {endpoint("/doh-broken/dns-query?name="), endpoint("/http/503?name=")};
+    const DnsPinLookup result = detail::lookupDnsPinVia("_ap.relay.example.org", testOptions(), endpoints);
+    INFO(result.detail);
+    CHECK(result.status == DnsPinStatus::Unavailable);
+    CHECK(result.detail.find("not a JSON object") != std::string::npos);
+    CHECK(result.detail.find("HTTP status 503") != std::string::npos);
+}

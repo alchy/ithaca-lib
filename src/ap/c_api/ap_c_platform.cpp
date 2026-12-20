@@ -66,6 +66,8 @@ Result<PlatformKeysOpened> openPlatformDeviceKeys(const std::string& service, st
     if (!opened.ok()) return opened.error();
     PlatformKeysOpened out;
     out.store_kind = opened.value()->storeKind();
+    out.storage = crypto::deviceKeyStorageName(opened.value()->storage());
+    out.fallback_reason = opened.value()->fallbackReason();
     out.created = opened.value()->created();
     out.keys = std::shared_ptr<crypto::DeviceKeys>(opened.take().release());
     return out;

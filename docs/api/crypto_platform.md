@@ -109,7 +109,8 @@ Python (`from ithaca.ap import platform`): `ensure_private_directory(cesta)`, `i
 `secret_backend() -> str`, `load_or_create_secret(service, account, metadata_dir, size=32) -> bytes`,
 `store_secret(service, account, metadata_dir, secret: bytes)`, `load_secret(...) -> bytes`, `delete_secret(...)`,
 `PlatformDeviceKeys.open(service, metadata_dir, *, account=None, create=True, use_hardware=True)` (objekt
-`DeviceKeys` s atributy `store_kind`, `created` a metodou `describe()`; `account=None` = id odvozené
+`DeviceKeys` s atributy `store_kind`, `storage` (`"enclave"`, `"tpm"`, `"keychain"`, `"file"`),
+`fallback_reason` (text, `""` = bez záložní cesty), `created` a metodou `describe()`; `account=None` = id odvozené
 z `metadata_dir` jako `profileIdFromDirectory`), `PlatformDeviceKeys.delete(service, metadata_dir, *, account=None)`.
 Chyby jsou výjimky `ap.ApError` (podtřídy `InvalidArgumentError`, `FormatError`, `VerificationFailedError`,
 `InternalError`; ostatní kódy jako `ap.ApError` s `name` = `"NotFound"`, `"Busy"`, `"Device"`, `"Unsupported"`, `"Io"`).
@@ -143,6 +144,32 @@ Metody:
   (`key_store="platform"`), ne aplikace přímo.
 - `deleteStoredKeys()` – smaže klíče tohoto objektu; další `sign` / `agree` vrátí `Device`.
 - `storeKind()` – jméno úložiště z tabulky výše; `created()` – `true`, když `open()` klíče právě založil.
+- `storage()` → `DeviceKeyStorage` (`Enclave`, `Tpm`, `Keychain`, `File`; text přes
+  `deviceKeyStorageName()` = `"enclave"`, `"tpm"`, `"keychain"`, `"file"`). `File` = `windows_cng`
+  (softwarový KSP, klíč v souboru profilu Windows chráněný DPAPI).
+- `fallbackReason()` – proč klíče nejsou v čipu, když `open()` při založení přešel na záložní úložiště
+  (texty chyb čipu, např. `-34018` bez entitlementu nebo `errSecParam`, případně `use_hardware=false`);
+  prázdné = bez záložní cesty nebo klíče jen otevřené podle značky. Bez tajemství.
+
+**Záložní cesta je vidět jen ve stavu, kniha ji nelogují.** macOS mapuje `-34018`, `errSecNotAvailable`,
+`errSecUnimplemented`, `errSecParam` i `errSecNoSuchAttr` na `Unsupported` čipu a `open()` pak použije
+klíčenku. Aplikace po `open()` přečte `storage()` a `fallbackReason()` a nestandardní stav (klíče mimo čip)
+zapíše přes `ap_events`.
+
+```cpp
+#include <ithaca/crypto/platform_device_keys.h>
+
+#include <cstdio>
+
+void reportStorage(const ithaca::crypto::PlatformDeviceKeys& keys) {
+    const ithaca::crypto::DeviceKeyStorage storage = keys.storage();
+    if (storage == ithaca::crypto::DeviceKeyStorage::Keychain || storage == ithaca::crypto::DeviceKeyStorage::File) {
+        // aplikace: udalost ap_events s duvodem; tady jen ukazka na stderr
+        std::fprintf(stderr, "klice mimo cip (%s): %s\n", ithaca::crypto::deviceKeyStorageName(storage),
+                     keys.fallbackReason().c_str());
+    }
+}
+```
 
 Pravidla (fail-closed):
 

@@ -388,24 +388,20 @@ Result<std::unique_ptr<NativeKeyPair>> openNative(std::string_view kind, std::st
     if (!knownKind(kind)) return makeError(ErrorCode::Unsupported, "unknown native key kind on Windows");
     Result<Provider> provider = openProvider(kind);
     if (!provider.ok()) return provider.error();
-    Key sign_key;
-    Key agree_key;
-    int missing = 0;
+    Key    sign_key;
+    Key    agree_key;
+    Status opened[2];
+    int    index = 0;
     for (auto [key, role] : {std::pair<Key*, const char*>{&sign_key, "sign"}, std::pair<Key*, const char*>{&agree_key, "agree"}}) {
         const SECURITY_STATUS status =
             NCryptOpenKey(provider.value().get(), key->out(), keyName(role, slot_hex).c_str(), 0, NCRYPT_SILENT_FLAG);
-        if (keyMissing(status)) {
-            ++missing;
-            continue;
-        }
-        if (status != ERROR_SUCCESS) {
-            // Prechodna chyba TPM neni "klic chybi": fail-closed Device, nikdy nova identita.
-            return makeError(ErrorCode::Device, std::string(kind) + ": NCryptOpenKey failed (" + ncryptStatus(status) + ")");
-        }
+        if (keyMissing(status)) opened[index] = makeError(ErrorCode::NotFound, std::string(kind) + ": key not found");
+        // Prechodna chyba TPM neni "klic chybi": fail-closed Device, nikdy nova identita.
+        else if (status != ERROR_SUCCESS) opened[index] = makeError(ErrorCode::Device, std::string(kind) + ": NCryptOpenKey failed (" + ncryptStatus(status) + ")");
+        ++index;
     }
-    if (missing == 2) return makeError(ErrorCode::NotFound, std::string(kind) + ": key not found");
-    // Pulka paru (pad mezi zalozenim klicu): Format, ne NotFound - jinak by open() zakladal znovu.
-    if (missing == 1) return makeError(ErrorCode::Format, std::string(kind) + ": partial key pair (call deleteKeys)");
+    const Status presence = classifyPairPresence(opened[0], opened[1], kind);
+    if (!presence.ok()) return presence;
     return pairOf(provider.take(), std::move(sign_key), std::move(agree_key));
 }
 

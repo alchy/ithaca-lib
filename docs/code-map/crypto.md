@@ -163,6 +163,7 @@ flowchart LR
         n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c54
         n_src_crypto_platform_device_keys_cpp["device_keys.cpp"]:::c54
         n_src_crypto_platform_os_store_h["os_store.h"]:::c54
+        n_src_crypto_platform_os_store_macos_cpp["os_store_macos.cpp"]:::c54
         n_src_crypto_platform_os_store_windows_cpp["os_store_windows.cpp"]:::c54
         n_src_crypto_platform_secret_store_cpp["secret_store.cpp"]:::c54
     end
@@ -290,6 +291,8 @@ flowchart LR
     n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_crypto_hash_h
     n_src_crypto_platform_os_store_h --> n_include_ithaca_crypto_p256_h
     n_src_crypto_platform_os_store_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_crypto_platform_os_store_macos_cpp --> n_include_ithaca_crypto_p256_h
+    n_src_crypto_platform_os_store_macos_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_crypto_platform_os_store_windows_cpp --> n_include_ithaca_crypto_hash_h
     n_src_crypto_platform_os_store_windows_cpp --> n_include_ithaca_crypto_random_h
     n_src_crypto_platform_secret_store_cpp --> n_include_ithaca_crypto_hash_h

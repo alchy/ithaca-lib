@@ -4,6 +4,7 @@
 if(ITHACA_LIB_WITH_AP)
     add_library(ithaca_crypto_platform STATIC
         device_keys.cpp
+        os_store_common.cpp
         secret_store.cpp)
     if(WIN32)
         target_sources(ithaca_crypto_platform PRIVATE os_store_windows.cpp)

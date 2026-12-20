@@ -308,6 +308,10 @@ TEST_CASE("http_client: GET s delkou, po castech, do konce spojeni a meze") {
     const Result<transport::HttpResponse> dns_json = transport::httpGet(server(), "/http-chunked", "application/dns-json", options);
     REQUIRE_MESSAGE(dns_json.ok(), errorText(dns_json.error()));
     CHECK(dns_json.value().body == "{\"chunked\": true}");
+    // Server vrati, co prislo v hlavicce Accept: vychozi application/json, pretizeni vlastni hodnotu.
+    CHECK(transport::httpGet(server(), "/echo-accept", options).value().body == "{\"accept\": \"application/json\"}");
+    CHECK(transport::httpGet(server(), "/echo-accept", "application/dns-json", options).value().body ==
+          "{\"accept\": \"application/dns-json\"}");
     CHECK(transport::httpGet(server(), "/http-chunked", "a\r\nX-Injected: 1", options).error().code == ErrorCode::InvalidArgument);
     CHECK(transport::httpGet(server(), "/http-chunked", "", options).error().code == ErrorCode::InvalidArgument);
 

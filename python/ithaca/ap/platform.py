@@ -75,10 +75,13 @@ class PlatformDeviceKeys(DeviceKeys):
     """Klice zarizeni v ulozisti OS (Secure Enclave / Keychain, TPM / CNG). Pouzitelne vsude, kde DeviceKeys.
 
     store_kind: jmeno uloziste ('macos_secure_enclave', 'macos_keychain', 'windows_tpm', 'windows_cng').
+    storage: skutecne uloziste ('enclave', 'tpm', 'keychain', 'file'); fallback_reason: proc ne cip ('' = nepresel).
     created: True, kdyz open() klice prave zalozil.
     """
 
     store_kind: str = ""
+    storage: str = ""            # "enclave" | "tpm" | "keychain" | "file" (skutecne uloziste)
+    fallback_reason: str = ""    # proc ne cip, kdyz open() presel na zalozni uloziste; "" = nepresel
     created: bool = False
 
     @classmethod
@@ -92,6 +95,8 @@ class PlatformDeviceKeys(DeviceKeys):
         keys = cls(out[0])
         described = decode(json.loads(take(info).decode("utf-8")))
         keys.store_kind = described["store_kind"]
+        keys.storage = described["storage"]
+        keys.fallback_reason = described["fallback_reason"]
         keys.created = bool(described["created"])
         return keys
 

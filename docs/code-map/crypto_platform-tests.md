@@ -6,9 +6,10 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
-        n_tests_crypto_platform_example_crypto_platform_cpp["<b>example_crypto_platform.cpp</b><br/>main()"]:::c55
+        n_tests_crypto_platform_example_crypto_platform_cpp["<b>example_crypto_platform.cpp</b><br/>Cleanup<br/>main()"]:::c55
         n_tests_crypto_platform_platform_test_util_h["<b>platform_test_util.h</b><br/>processId()<br/>_getpid()<br/>uniqueName()<br/>TempDir<br/>TempDir()"]:::c55
-        n_tests_crypto_platform_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>Fixture<br/>filesIn()<br/>markerOf()<br/>readAll()<br/>in()<br/>scalarAccount()"]:::c55
+        n_tests_crypto_platform_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>Fixture<br/>filesIn()<br/>markerOf()<br/>readAll()<br/>in()<br/>scalarAccount()<br/>CHECK()"]:::c55
+        n_tests_crypto_platform_test_pair_presence_cpp["<b>test_pair_presence.cpp</b>"]:::c55
         n_tests_crypto_platform_test_secret_store_cpp["<b>test_secret_store.cpp</b><br/>Cleanup<br/>directoryContains()<br/>secret()<br/>too_big()<br/>dir()<br/>replacement()<br/>seen()<br/>codes()"]:::c55
     end
     subgraph n_sg_crypto["crypto"]
@@ -17,6 +18,7 @@ flowchart LR
     subgraph n_sg_crypto_platform["crypto_platform"]
         n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c54
         n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c54
+        n_src_crypto_platform_os_store_h["os_store.h"]:::c54
     end
     subgraph n_sg_io["io"]
         n_include_ithaca_io_private_file_h["private_file.h"]:::c68
@@ -29,6 +31,7 @@ flowchart LR
     n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_crypto_platform_secret_store_h
     n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_io_private_file_h
     n_tests_crypto_platform_test_device_keys_cpp --> n_tests_crypto_platform_platform_test_util_h
+    n_tests_crypto_platform_test_pair_presence_cpp --> n_src_crypto_platform_os_store_h
     n_tests_crypto_platform_test_secret_store_cpp --> n_include_ithaca_crypto_platform_secret_store_h
     n_tests_crypto_platform_test_secret_store_cpp --> n_tests_crypto_platform_platform_test_util_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -141,7 +144,8 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/crypto_platform/example_crypto_platform.cpp` | Prekladany priklad ze stranky docs/api/crypto_platform.md: klice zarizeni a tajemstvi v ulozisti OS. | crypto_platform, io | – | `main()` |
+| `tests/crypto_platform/example_crypto_platform.cpp` | Prekladany priklad ze stranky docs/api/crypto_platform.md: klice zarizeni a tajemstvi v ulozisti OS. | crypto_platform, io | – | `Cleanup`, `main()` |
 | `tests/crypto_platform/platform_test_util.h` | Pomocnici testu uloziste OS: docasna slozka a jedinecne jmeno sluzby (polozky Keychain se nepotkaji mezi behy). | – | – | `processId()`, `_getpid()`, `uniqueName()`, `TempDir`, `TempDir()` |
-| `tests/crypto_platform/test_device_keys.cpp` | Test PlatformDeviceKeys (audit C-07): klice v ulozisti OS, ve slozce jen znacka bez tajemstvi, fail-closed pri chybejicim klici, osirelem klici a cizich pravech. | crypto_platform, crypto, io | – | `Fixture`, `filesIn()`, `markerOf()`, `readAll()`, `in()`, `scalarAccount()` |
+| `tests/crypto_platform/test_device_keys.cpp` | Test PlatformDeviceKeys (audit C-07): klice v ulozisti OS, ve slozce jen znacka bez tajemstvi, fail-closed pri chybejicim klici, osirelem klici a cizich pravech. | crypto_platform, crypto, io | – | `Fixture`, `filesIn()`, `markerOf()`, `readAll()`, `in()`, `scalarAccount()`, `CHECK()` |
+| `tests/crypto_platform/test_pair_presence.cpp` | Test vyhodnoceni paru klicu v cipu bez cipu (podvrzene vysledky otevreni): pulka paru = Format, ne NotFound. | crypto_platform | – | – |
 | `tests/crypto_platform/test_secret_store.cpp` | Test PlatformSecretStore: ulozeni, nacteni, smazani, fail-closed vstupy a soubezne loadOrCreateSecret (regrese WIP: prepis tajemstvi). | crypto_platform | – | `Cleanup`, `directoryContains()`, `secret()`, `too_big()`, `dir()`, `replacement()`, `seen()`, `codes()` |

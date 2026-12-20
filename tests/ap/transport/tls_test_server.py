@@ -43,6 +43,10 @@ Cesty (na vsech portech s TLS):
       /http-chunked         telo po castech
       /http-close           telo bez delky, do konce spojeni
       /http-big/<n>         telo o n bajtech
+      /echo-accept          telo {"accept": <hlavicka Accept pozadavku>}
+      /doh-cf/dns-query     DoH JSON jako Cloudflare: Accept jiny nez application/dns-json -> 400;
+                            jinak odpoved bez zaznamu (Status 0, bez Answer)
+      /doh-broken/dns-query DoH s vadnym telem (neni JSON) -> resolver je Unavailable
 
 Spusteni: `python tls_test_server.py` vypise radek JSON s porty a bezi do zabiti;
 `run_with_test_server.py` ho spusti ve vlakne a porty preda testu v promennych prostredi.
@@ -278,15 +282,24 @@ class TestServer:
         if headers.get("upgrade", "").lower() == "websocket" and method == "GET":
             await self.websocket(reader, writer, path, headers)
             return
-        await self.http_route(writer, path, query)
+        await self.http_route(writer, path, query, headers)
 
     async def http(self, writer, status, body, extra=""):
         writer.write(("HTTP/1.1 %d Test\r\nContent-Type: application/json\r\nContent-Length: %d\r\n%sConnection: close\r\n\r\n"
                       % (status, len(body), extra)).encode() + body)
         await writer.drain()
 
-    async def http_route(self, writer, path, query):
-        if path == "/ap/v1/compat":
+    async def http_route(self, writer, path, query, headers):
+        if path == "/echo-accept":
+            await self.http(writer, 200, json.dumps({"accept": headers.get("accept", "")}).encode())
+        elif path == "/doh-cf/dns-query":
+            if headers.get("accept", "") != "application/dns-json":
+                await self.http(writer, 400, b'{"error":"accept"}')
+            else:
+                await self.http(writer, 200, b'{"Status":0,"AD":false,"Answer":[]}')
+        elif path == "/doh-broken/dns-query":
+            await self.http(writer, 200, b"not json")
+        elif path == "/ap/v1/compat":
             version = dict(part.partition("=")[::2] for part in query.split("&")).get("client_version", "")
             parts = version.split(".")
             if len(parts) != 3 or not all(part.isdigit() for part in parts):

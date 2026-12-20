@@ -780,7 +780,8 @@ AP_API const char* ap_connect_failure_name(int32_t failure);
 // TPM / CNG. options_json: {"service": jmeno sluzby (povinne), "metadata_dir": slozka profilu (povinna;
 // zalozi se jen pro uzivatele), "account": id profilu (prazdne = odvozene z metadata_dir), "create":
 // bool (vychozi true), "use_hardware": bool (vychozi true)}. out_info_json (smi byt NULL):
-// {"store_kind": jmeno uloziste, "created": bool}. Linux a dalsi: AP_UNSUPPORTED (zadne softwarove klice).
+// {"store_kind": jmeno uloziste, "storage": "enclave"|"tpm"|"keychain"|"file", "fallback_reason": text
+// (proc ne cip, "" = bez zalozni cesty), "created": bool}. Linux a dalsi: AP_UNSUPPORTED (zadne softwarove klice).
 // Chyby: INVALID_ARGUMENT, NOT_FOUND (create = false a klice nejsou), BUSY (otevreno jinde), DEVICE
 // (znacka je, klic v OS chybi - nikdy nova identita), FORMAT (osirely klic bez znacky, poskozena
 // znacka), VERIFICATION_FAILED (cizi prava znacky, jine klice), UNSUPPORTED, IO.

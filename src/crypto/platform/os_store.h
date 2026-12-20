@@ -23,9 +23,14 @@ namespace ithaca::crypto::platform {
 Result<std::string> slotHex(std::string_view domain, std::string_view service, std::string_view account);
 
 // Precte maly soubor, ktery smi cist jen uzivatel procesu. NotFound = neni; VerificationFailed = ma
-// volnejsi prava; Format = vetsi nez max_bytes; Io. Implementace: secret_store.cpp.
+// volnejsi prava; Format = vetsi nez max_bytes; Io. Implementace: os_store_common.cpp.
 // Cte pres io::readPrivateFile; vlastni je jen mapovani volnych prav na VerificationFailed.
 Result<std::vector<uint8_t>> readPrivateSmallFile(const std::string& path, size_t max_bytes);
+
+// Vysledek otevreni obou klicu paru v cipu: oba ok -> ok; oba NotFound -> NotFound; jen jeden NotFound
+// a druhy ok -> Format (pulka paru); jinak jina chyba (Device, Unsupported). Adaptery ho pouzivaji
+// v openNative, test ho overuje bez cipu. Implementace: os_store_common.cpp.
+Status classifyPairPresence(const Status& sign, const Status& agree, std::string_view kind);
 
 // ---- Tajemstvi ----------------------------------------------------------------------------------
 

@@ -33,6 +33,14 @@
 
 namespace ithaca::crypto {
 
+// Skutecne uloziste klicu zarizeni (pro stav a log aplikace; kniha nic neloguje):
+//   Enclave  = macos_secure_enclave, Tpm = windows_tpm, Keychain = macos_keychain,
+//   File     = windows_cng (softwarovy KSP, klice v souboru profilu Windows chranene DPAPI).
+enum class DeviceKeyStorage { Enclave, Tpm, Keychain, File };
+
+// "enclave" | "tpm" | "keychain" | "file". Chybu nehlasi.
+const char* deviceKeyStorageName(DeviceKeyStorage storage) noexcept;
+
 class PlatformDeviceKeys final : public DeviceKeys {
 public:
     struct Options {
@@ -74,6 +82,12 @@ public:
     std::string storeKind() const;
     // true: klice vznikly v tomto open(). Chybu nehlasi.
     bool created() const;
+    // Skutecne uloziste (podle storeKind()). Chybu nehlasi.
+    DeviceKeyStorage storage() const;
+    // Proc klice nejsou v cipu, kdyz open() pri zalozeni presel na zalozni uloziste (Keychain, File):
+    // texty chyb cipu (napr. -34018 bez entitlementu, errSecParam) nebo "use_hardware=false". Prazdne =
+    // bez zalozni cesty nebo klice jen otevrene podle znacky. Bez tajemstvi. Chybu nehlasi.
+    std::string fallbackReason() const;
 
 private:
     struct Impl;

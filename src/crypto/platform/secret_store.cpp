@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   PlatformSecretStore: kontrola vstupu, jmeno slotu a pravidlo "nove tajemstvi jen kdyz zadne neni" nad adapterem uloziste OS.
-// @depends   io, crypto
+// @depends   crypto
 // @thread    any
 //
 // Prevzato z WIP (audit-fixes, src/crypto/platform_secret_store.cpp) a upraveno: OS cast je v adapterech
@@ -11,8 +11,6 @@
 
 #include <ithaca/crypto/hash.h>
 #include <ithaca/crypto/random.h>
-#include <ithaca/io/private_file.h>
-
 
 #include <string>
 #include <vector>
@@ -42,14 +40,6 @@ Result<std::string> slotHex(std::string_view domain, std::string_view service, s
     return out;
 }
 
-Result<std::vector<uint8_t>> readPrivateSmallFile(const std::string& path, size_t max_bytes) {
-    const Result<bool> is_private = io::isPrivateFile(path);
-    if (!is_private.ok()) return is_private.error();
-    // Predbezna kontrola jen kvuli kodu chyby: volna prava = VerificationFailed (io vraci Io).
-    if (!is_private.value()) return makeError(ErrorCode::VerificationFailed, "file is not private to the user: " + path);
-    // Samotne cteni (bez nasledovani odkazu, mez velikosti) dela io::readPrivateFile (doplnek S19 bod 13).
-    return io::readPrivateFile(path, max_bytes);
-}
 
 }  // namespace platform
 

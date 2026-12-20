@@ -10,6 +10,7 @@ flowchart LR
         n_tests_ap_connection_test_state_order_cpp["<b>test_state_order.cpp</b><br/>onceOpener()<br/>World<br/>info()"]:::c8
         n_tests_ap_network_network_test_util_h["<b>network_test_util.h</b><br/>environment()<br/>port()<br/>server()<br/>readFile()<br/>file()<br/>Bytes()<br/>testTrust()<br/>testOptions()<br/>… +3"]:::c8
         n_tests_ap_network_test_connections_cpp["<b>test_connections.cpp</b><br/>BackendRelay<br/>BackendRelay()<br/>addSlot()<br/>dropAll()<br/>byeAll()<br/>online()<br/>failures()<br/>Slot<br/>… +18"]:::c8
+        n_tests_ap_network_test_dns_pin_doh_cpp["<b>test_dns_pin_doh.cpp</b>"]:::c8
         n_tests_ap_network_test_websocket_link_cpp["<b>test_websocket_link.cpp</b><br/>transport::openWebSocketLink()<br/>std::move()<br/>checkClosed()"]:::c8
     end
     subgraph n_sg_ap_codec["ap_codec"]
@@ -20,6 +21,7 @@ flowchart LR
         n_include_ithaca_ap_connection_control_connection_h["control_connection.h"]:::c7
         n_include_ithaca_ap_connection_dns_pin_h["dns_pin.h"]:::c7
         n_include_ithaca_ap_connection_session_connection_h["session_connection.h"]:::c7
+        n_src_ap_connection_dns_pin_internal_h["dns_pin_internal.h"]:::c7
     end
     subgraph n_sg_ap_control["ap_control"]
         n_include_ithaca_ap_control_control_server_h["control_server.h"]:::c9
@@ -72,6 +74,9 @@ flowchart LR
     n_tests_ap_network_test_connections_cpp --> n_tests_ap_network_network_test_util_h
     n_tests_ap_network_test_device_dns_pin_cpp --> n_tests_ap_network_network_test_util_h
     n_tests_ap_network_test_device_network_cpp --> n_tests_ap_network_network_test_util_h
+    n_tests_ap_network_test_dns_pin_doh_cpp --> n_include_ithaca_ap_connection_dns_pin_h
+    n_tests_ap_network_test_dns_pin_doh_cpp --> n_src_ap_connection_dns_pin_internal_h
+    n_tests_ap_network_test_dns_pin_doh_cpp --> n_tests_ap_network_network_test_util_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_connection_compat_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_transport_http_client_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_transport_websocket_link_h
@@ -191,4 +196,5 @@ flowchart LR
 | `tests/ap/connection/test_state_order.cpp` | Test zaruky "stav drive nez udalost": po precteni udalosti ControlConnection i SessionConnection uz state() nese zmenu, kterou udalost hlasi - nad trubkou v pameti, protistranu krok po kroku vede vlakno testu. | ap_control, ap_transport, ap_connection | – | `onceOpener()`, `World`, `info()` |
 | `tests/ap/network/network_test_util.h` | Pomocnici sitovych testu ap: porty testovaciho serveru z promennych prostredi, duvera v testovaci korenovy certifikat, volby transportu, cekani na zpravu linky. | crypto, ap_transport | – | `environment()`, `port()`, `server()`, `readFile()`, `file()`, `Bytes()`, `testTrust()`, `testOptions()`, `pattern()`, `data()`, `nextEvent()` |
 | `tests/ap/network/test_connections.cpp` | Sitovy test ridiciho spojeni a relace: ControlConnection proti ControlServer knihovny za testovacim serverem TLS + WebSocket, vypadek a nove spojeni, konec bez opakovani, relace dvou zarizeni pres hloupou datovou nohu, kody 4001 a 4002, propustnost relace nad primou linkou UDP. | ap_control, ap_transport, ap_connection, net | – | `BackendRelay`, `BackendRelay()`, `addSlot()`, `dropAll()`, `byeAll()`, `online()`, `failures()`, `Slot`, `call()`, `fail()`, `run()`, `handle()`, `Device`, `logged()`, `World`, `device()`, `config()`, `pick()`, `constexpr()`, `waitFor()`, `namesOf()`, `SessionLog`, `find()`, `names()`, `collectUntil()`, `relay()` |
+| `tests/ap/network/test_dns_pin_doh.cpp` | Sitovy test dotazu DoH na pin DNS TXT proti testovacimu serveru: posila se Accept application/dns-json (Cloudflare jiny odmita), duvod selhani prvniho resolveru zustane v detailu. | ap_connection | – | – |
 | `tests/ap/network/test_websocket_link.cpp` | Sitovy test klienta WebSocketu pres TLS proti testovacimu serveru na 127.0.0.1: prenos, fragmenty, ping/pong, kody zavreni, overeni certifikatu, casove meze, odpovedi HTTP, klient HTTP a compat. | net, ap_transport, ap_connection | – | `transport::openWebSocketLink()`, `std::move()`, `checkClosed()` |

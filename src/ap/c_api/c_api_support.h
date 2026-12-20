@@ -98,6 +98,8 @@ inline constexpr const char* kDevicePlatformKeyService = "ithaca.ap";
 struct PlatformKeysOpened {
     std::shared_ptr<crypto::DeviceKeys> keys;
     std::string                         store_kind;
+    std::string                         storage;           // deviceKeyStorageName
+    std::string                         fallback_reason;   // PlatformDeviceKeys::fallbackReason
     bool                                created = false;
 };
 // crypto::PlatformDeviceKeys::open; prazdny `account` = profileIdFromDirectory(metadata_dir).

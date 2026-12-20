@@ -10,6 +10,8 @@
 // zkousi jen pri Unavailable: NotFound i InvalidRecord od prvniho poskytovatele jsou konecne.
 #include <ithaca/ap/connection/dns_pin.h>
 
+#include "dns_pin_internal.h"
+
 #include <ithaca/ap/codec/text.h>
 #include <ithaca/ap/secure/fingerprint.h>
 #include <ithaca/ap/transport/http_client.h>
@@ -453,32 +455,36 @@ DnsPinLookup lookupDnsServiceKeyPin(std::string_view host, const transport::Tran
     doh_options.proxy_password = options.proxy_password;
 
     // Jmeno uz proslo isPublicDnsHostname (jen pismena, cislice, pomlcka, tecka): do URL bez escapovani.
-    struct Endpoint {
-        const char* host;
-        std::string path;
+    static const detail::DohEndpoint kEndpoints[2] = {
+        {transport::RelayAddress{"cloudflare-dns.com", 443}, "/dns-query?name="},
+        {transport::RelayAddress{"dns.google", 443}, "/resolve?name="},
     };
-    const Endpoint endpoints[2] = {
-        {"cloudflare-dns.com", "/dns-query?name=" + fqdn + "&type=TXT"},
-        {"dns.google", "/resolve?name=" + fqdn + "&type=TXT"},
-    };
+    return detail::lookupDnsPinVia(fqdn, doh_options, kEndpoints);
+}
 
+namespace detail {
+
+DnsPinLookup lookupDnsPinVia(const std::string& fqdn, const transport::TransportOptions& doh_options,
+                             std::span<const DohEndpoint> endpoints) {
     std::string last_error;
-    const char* last_source = endpoints[0].host;
-    for (const Endpoint& ep : endpoints) {
-        last_source = ep.host;
-        const transport::RelayAddress relay{ep.host, 443};
-        const Result<transport::HttpResponse> response = transport::httpGet(relay, ep.path, "application/dns-json", doh_options);
+    std::string last_source = endpoints.empty() ? std::string() : endpoints.front().address.host;
+    for (const DohEndpoint& ep : endpoints) {
+        last_source = ep.address.host;
+        const std::string path = ep.path_before_name + fqdn + "&type=TXT";
+        // Cloudflare JSON API odmita jine Accept stavem 400; Google prijima i tuto hodnotu.
+        const Result<transport::HttpResponse> response = transport::httpGet(ep.address, path, kDohAccept, doh_options);
         if (!response.ok()) {
-            last_error += (last_error.empty() ? "" : "; ") + std::string(ep.host) + ": " + response.error().message;
+            last_error += (last_error.empty() ? "" : "; ") + ep.address.host + ": " + response.error().message;
             continue;
         }
         if (response.value().head.status != 200) {
-            last_error += (last_error.empty() ? "" : "; ") + std::string(ep.host) + ": HTTP status " + std::to_string(response.value().head.status);
+            last_error += (last_error.empty() ? "" : "; ") + ep.address.host + ": HTTP status " +
+                          std::to_string(response.value().head.status);
             continue;
         }
-        DnsPinLookup parsed = parseDohPinResponse(response.value().body, fqdn, ep.host);
+        DnsPinLookup parsed = parseDohPinResponse(response.value().body, fqdn, ep.address.host);
         if (parsed.status == DnsPinStatus::Unavailable) {
-            last_error += (last_error.empty() ? "" : "; ") + std::string(ep.host) + ": " + parsed.detail;
+            last_error += (last_error.empty() ? "" : "; ") + ep.address.host + ": " + parsed.detail;
             continue;
         }
         // Zalozni resolver odpovedel: duvod selhani prvniho se nezahodi, zustane v detailu.
@@ -493,5 +499,7 @@ DnsPinLookup lookupDnsServiceKeyPin(std::string_view host, const transport::Tran
     unavailable.detail = last_error.empty() ? "DoH lookup failed" : last_error;
     return unavailable;
 }
+
+}  // namespace detail
 
 }  // namespace ithaca::ap::connection

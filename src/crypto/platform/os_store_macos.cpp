@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   Adapter uloziste OS pro macOS: tajemstvi v Keychain (generic password) a par klicu P-256 v Secure Enclave.
-// @depends   -
+// @depends   core, crypto
 // @thread    any
 //
 // Prevzato z WIP (audit-fixes, src/crypto/platform_store_internal.cpp a platform_device_keys.cpp, casti
@@ -9,7 +9,10 @@
 // Vsechna volani Keychain (generic password) v procesu radi jeden mutex (viz loadSecret).
 #include "os_store.h"
 
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/p256.h>
 #include <ithaca/crypto/platform_secret_store.h>
+#include <ithaca/crypto/secret_bytes.h>
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
@@ -353,15 +356,9 @@ Result<std::unique_ptr<NativeKeyPair>> openNative(std::string_view kind, std::st
     if (kind != kEnclaveKind) return makeError(ErrorCode::Unsupported, "unknown native key kind on macOS");
     Result<CfOwned<SecKeyRef>> sign_key = loadEnclaveKey(signTag(slot_hex));
     Result<CfOwned<SecKeyRef>> agree_key = loadEnclaveKey(agreeTag(slot_hex));
-    // Pulka paru (pad mezi zalozenim klicu) neni "klic chybi": Format, jinak by open() zalozil druhy klic
-    // se stejnym tagem. Uklidi ji deleteKeys.
-    const bool sign_missing = !sign_key.ok() && sign_key.error().code == ErrorCode::NotFound;
-    const bool agree_missing = !agree_key.ok() && agree_key.error().code == ErrorCode::NotFound;
-    if (sign_missing != agree_missing && (sign_key.ok() || agree_key.ok())) {
-        return makeError(ErrorCode::Format, "macos_secure_enclave: partial key pair (call deleteKeys)");
-    }
-    if (!sign_key.ok()) return sign_key.error();
-    if (!agree_key.ok()) return agree_key.error();
+    const Status presence = classifyPairPresence(sign_key.ok() ? okStatus() : Status(sign_key.error()),
+                                                 agree_key.ok() ? okStatus() : Status(agree_key.error()), kind);
+    if (!presence.ok()) return presence;
     return pairOf(sign_key.take(), agree_key.take());
 }
 

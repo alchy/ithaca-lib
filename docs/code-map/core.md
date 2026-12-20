@@ -182,6 +182,7 @@ flowchart LR
         n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c54
         n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c54
         n_src_crypto_platform_os_store_h["os_store.h"]:::c54
+        n_src_crypto_platform_os_store_macos_cpp["os_store_macos.cpp"]:::c54
     end
     subgraph n_sg_gui["gui"]
         n_include_ithaca_gui_app_h["app.h"]:::c57
@@ -423,6 +424,7 @@ flowchart LR
     n_src_core_base45_cpp --> n_include_ithaca_core_base45_h
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
     n_src_crypto_platform_os_store_h --> n_include_ithaca_core_result_h
+    n_src_crypto_platform_os_store_macos_cpp --> n_include_ithaca_core_result_h
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
     n_src_crypto_tls_internal_h --> n_include_ithaca_core_result_h
     n_src_gui_c_api_gui_c_cpp --> n_include_ithaca_core_result_h

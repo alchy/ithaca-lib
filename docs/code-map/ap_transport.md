@@ -43,6 +43,7 @@ flowchart LR
         n_src_ap_connection_compat_cpp["compat.cpp"]:::c7
         n_src_ap_connection_control_connection_cpp["control_connection.cpp"]:::c7
         n_src_ap_connection_dns_pin_cpp["dns_pin.cpp"]:::c7
+        n_src_ap_connection_dns_pin_internal_h["dns_pin_internal.h"]:::c7
         n_src_ap_connection_session_connection_cpp["session_connection.cpp"]:::c7
     end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
@@ -138,6 +139,8 @@ flowchart LR
     n_src_ap_connection_control_connection_cpp --> n_include_ithaca_ap_transport_websocket_link_h
     n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_transport_http_client_h
     n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_transport_relay_address_h
+    n_src_ap_connection_dns_pin_internal_h --> n_include_ithaca_ap_transport_relay_address_h
+    n_src_ap_connection_dns_pin_internal_h --> n_include_ithaca_ap_transport_transport_options_h
     n_src_ap_connection_session_connection_cpp --> n_include_ithaca_ap_transport_websocket_link_h
     n_src_ap_device_candidates_h --> n_include_ithaca_ap_transport_relay_address_h
     n_src_ap_device_device_cpp --> n_include_ithaca_ap_transport_link_runner_h

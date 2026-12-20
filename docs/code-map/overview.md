@@ -11,8 +11,8 @@ flowchart LR
     n_ap_c_tests["<b>ap_c-tests</b><br/>4 souboru"]:::c4
     n_ap_codec["<b>ap_codec</b><br/>4 souboru"]:::c5
     n_ap_codec_tests["<b>ap_codec-tests</b><br/>3 souboru"]:::c6
-    n_ap_connection["<b>ap_connection</b><br/>9 souboru"]:::c7
-    n_ap_connection_tests["<b>ap_connection-tests</b><br/>5 souboru"]:::c8
+    n_ap_connection["<b>ap_connection</b><br/>10 souboru"]:::c7
+    n_ap_connection_tests["<b>ap_connection-tests</b><br/>6 souboru"]:::c8
     n_ap_control["<b>ap_control</b><br/>11 souboru"]:::c9
     n_ap_control_tests["<b>ap_control-tests</b><br/>9 souboru"]:::c10
     n_ap_device["<b>ap_device</b><br/>11 souboru"]:::c11
@@ -58,8 +58,8 @@ flowchart LR
     n_core_tests["<b>core-tests</b><br/>7 souboru"]:::c51
     n_crypto["<b>crypto</b><br/>31 souboru"]:::c52
     n_crypto_tests["<b>crypto-tests</b><br/>12 souboru"]:::c53
-    n_crypto_platform["<b>crypto_platform</b><br/>8 souboru"]:::c54
-    n_crypto_platform_tests["<b>crypto_platform-tests</b><br/>4 souboru"]:::c55
+    n_crypto_platform["<b>crypto_platform</b><br/>9 souboru"]:::c54
+    n_crypto_platform_tests["<b>crypto_platform-tests</b><br/>5 souboru"]:::c55
     n_examples["<b>examples</b><br/>8 souboru"]:::c56
     n_gui["<b>gui</b><br/>25 souboru"]:::c57
     n_gui_python["<b>gui-python</b><br/>2 souboru"]:::c58
@@ -137,11 +137,11 @@ flowchart LR
     n_ap_connection -->|3| n_ap_control
     n_ap_connection -->|2| n_ap_events
     n_ap_connection -->|2| n_ap_secure
-    n_ap_connection -->|16| n_ap_transport
+    n_ap_connection -->|18| n_ap_transport
     n_ap_connection -->|4| n_core
     n_ap_connection -->|4| n_crypto
     n_ap_connection_tests -->|1| n_ap_codec
-    n_ap_connection_tests -->|6| n_ap_connection
+    n_ap_connection_tests -->|8| n_ap_connection
     n_ap_connection_tests -->|2| n_ap_control
     n_ap_connection_tests -->|1| n_ap_secure
     n_ap_connection_tests -->|11| n_ap_transport
@@ -280,12 +280,12 @@ flowchart LR
     n_crypto -->|12| n_core
     n_crypto_tests -->|11| n_core
     n_crypto_tests -->|21| n_crypto
-    n_crypto_platform -->|3| n_core
-    n_crypto_platform -->|11| n_crypto
+    n_crypto_platform -->|4| n_core
+    n_crypto_platform -->|13| n_crypto
     n_crypto_platform -->|3| n_io
     n_crypto_platform -->|2| n_util
     n_crypto_platform_tests -->|1| n_crypto
-    n_crypto_platform_tests -->|5| n_crypto_platform
+    n_crypto_platform_tests -->|6| n_crypto_platform
     n_crypto_platform_tests -->|2| n_io
     n_examples -->|2| n_ap_connection
     n_examples -->|1| n_ap_secure
@@ -537,8 +537,8 @@ flowchart LR
 | `ap_c-tests` | 4 | [ap_c-tests.md](ap_c-tests.md) |
 | `ap_codec` | 4 | [ap_codec.md](ap_codec.md) |
 | `ap_codec-tests` | 3 | [ap_codec-tests.md](ap_codec-tests.md) |
-| `ap_connection` | 9 | [ap_connection.md](ap_connection.md) |
-| `ap_connection-tests` | 5 | [ap_connection-tests.md](ap_connection-tests.md) |
+| `ap_connection` | 10 | [ap_connection.md](ap_connection.md) |
+| `ap_connection-tests` | 6 | [ap_connection-tests.md](ap_connection-tests.md) |
 | `ap_control` | 11 | [ap_control.md](ap_control.md) |
 | `ap_control-tests` | 9 | [ap_control-tests.md](ap_control-tests.md) |
 | `ap_device` | 11 | [ap_device.md](ap_device.md) |
@@ -584,8 +584,8 @@ flowchart LR
 | `core-tests` | 7 | [core-tests.md](core-tests.md) |
 | `crypto` | 31 | [crypto.md](crypto.md) |
 | `crypto-tests` | 12 | [crypto-tests.md](crypto-tests.md) |
-| `crypto_platform` | 8 | [crypto_platform.md](crypto_platform.md) |
-| `crypto_platform-tests` | 4 | [crypto_platform-tests.md](crypto_platform-tests.md) |
+| `crypto_platform` | 9 | [crypto_platform.md](crypto_platform.md) |
+| `crypto_platform-tests` | 5 | [crypto_platform-tests.md](crypto_platform-tests.md) |
 | `examples` | 8 | [examples.md](examples.md) |
 | `gui` | 25 | [gui.md](gui.md) |
 | `gui-python` | 2 | [gui-python.md](gui-python.md) |

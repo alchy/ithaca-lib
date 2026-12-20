@@ -160,6 +160,8 @@ class PlatformDeviceKeysTests(unittest.TestCase):
         with platform.PlatformDeviceKeys.open(self.service, self.dir, use_hardware=False) as keys:
             self.assertTrue(keys.created)
             self.assertIn(keys.store_kind, ("macos_keychain", "windows_cng"))
+            self.assertIn(keys.storage, ("keychain", "file"))
+            self.assertIn("use_hardware=false", keys.fallback_reason)
             first = keys.describe()
             self.assertEqual(len(first.signing_key), 65)
             with self.assertRaises(ap.ApError):
@@ -167,6 +169,7 @@ class PlatformDeviceKeysTests(unittest.TestCase):
         self.assertTrue(platform.is_private_directory(self.dir))
         with platform.PlatformDeviceKeys.open(self.service, self.dir, create=False) as again:
             self.assertFalse(again.created)
+            self.assertEqual(again.fallback_reason, "")
             self.assertEqual(again.describe().signing_key, first.signing_key)
         platform.PlatformDeviceKeys.delete(self.service, self.dir)
         with self.assertRaises(ap.ApError) as raised:
