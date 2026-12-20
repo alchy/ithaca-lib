@@ -161,6 +161,48 @@ session.value()->close();
   `LinkDisconnected.code` a jako `transport_reason` události `SessionFailed`.
 - `state()` nese stav relace, roli, `session_id`, uzel nohy, obě `device_id` a počty bajtů.
 
+## Pin klíče relay z DNS TXT (`dns_pin.h`)
+
+Doplněk S19 bod 20 (audit H-01: bez pinu se při prvním spojení připnul klíč z odpovědi relay = TOFU).
+Provozovatel relay zveřejní veřejný klíč služby (`service_key` z `compat`) v záznamu TXT:
+
+```
+_ap.relay.example.org. TXT "v=ap1; key=<64 hex service_key>; fp=<64 hex otisk>"
+```
+
+`fp` je volitelný; když je, musí být roven `secure::serviceKeyFingerprint(key)`. Jiné záznamy TXT
+na jménu se ignorují. Funkce:
+
+| Funkce | Co dělá |
+|---|---|
+| `parseDnsTxtPinRecord(text)` | rozbor jednoho záznamu (holý text, v uvozovkách i více segmentů). `Ok(nullopt)` = cizí záznam; porušený `v=ap1` = `Format`; `fp` nesedí = `VerificationFailed` |
+| `isPublicDnsHostname(jméno)` | `false` pro IP literály, jména bez tečky, `localhost`, `.local`, `.test`, `.invalid`, `.example` |
+| `parseDohPinResponse(json, fqdn, zdroj)` | rozbor odpovědi DoH (`Status`, `AD`, `Answer`) → `DnsPinLookup` |
+| `lookupDnsServiceKeyPin(jméno, volby)` | dotaz přes DoH (Cloudflare, při nedostupnosti Google), důvěra TLS vždy systémová; blokuje nejvýš ~10 s |
+
+`DnsPinLookup::status`: `Found` (klíč a otisk vyplněné; `dnssec_authenticated` = DoH vrátil `AD`),
+`NotFound` (jméno nebo záznam není), `SkippedLocal` (jméno není veřejné nebo volby nesou testovací
+kořen TLS – dotaz se neposlal), `Unavailable` (DoH neodpověděl), `InvalidRecord` (porušený záznam
+nebo dva záznamy s různým klíčem – vždy odmítnout). Na DoH odchází jen jméno `_ap.<host>`.
+
+Použití ve fasádě: `Device::Options::verify_dns_pin` ([ap_device](ap_device.md)).
+
+```cpp
+#include <ithaca/ap/connection/dns_pin.h>
+
+using namespace ithaca::ap;
+const connection::DnsPinLookup pin = connection::lookupDnsServiceKeyPin("relay.example.org");
+if (pin.status == connection::DnsPinStatus::Found) {
+    // pin.service_key porovnat s klíčem z compat (Device to dělá samo)
+}
+```
+
+```python
+from ithaca.ap import platform
+record = platform.parse_dns_txt_pin("v=ap1; key=" + "11" * 32)   # Record(service_key, fingerprint=None)
+print(platform.lookup_dns_pin("relay.example.test").status)       # "skipped_local" (bez sítě)
+```
+
 ## Log
 
 Je-li v konfiguraci automatu logger, píší spojení na kanál `ap.transport` události katalogu

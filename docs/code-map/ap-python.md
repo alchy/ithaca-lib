@@ -12,6 +12,7 @@ flowchart LR
         n_python_ithaca_ap_core_py["<b>core.py</b><br/>_Handle<br/>pointer()<br/>free()<br/>_HardwareBinding<br/>_cb_signing_public_key()<br/>_cb_agreement_public_key()<br/>_cb_sign()<br/>_cb_agree()<br/>… +62"]:::c0
         n_python_ithaca_ap_device_py["<b>device.py</b><br/>Session<br/>wait_open()<br/>send()<br/>receive()<br/>state()<br/>close()<br/>Device<br/>set_primary_pin()<br/>… +44"]:::c0
         n_python_ithaca_ap_errors_py["<b>errors.py</b><br/>ApError<br/>detail()<br/>InvalidArgumentError<br/>FormatError<br/>VerificationFailedError<br/>InternalError<br/>LibraryNotFoundError"]:::c0
+        n_python_ithaca_ap_platform_py["<b>platform.py</b><br/>_path()<br/>ensure_private_directory()<br/>is_private_directory()<br/>secret_backend()<br/>load_or_create_secret()<br/>store_secret()<br/>load_secret()<br/>delete_secret()<br/>… +8"]:::c0
         n_python_ithaca_ap_server_py["<b>server.py</b><br/>Command<br/>result()<br/>ControlServer<br/>receive()<br/>take_output()<br/>tick()<br/>next_wake_ms()<br/>transport_closed()<br/>… +12"]:::c0
     end
     subgraph n_sg_ap_python_tests["ap-python-tests"]
@@ -21,6 +22,7 @@ flowchart LR
         n_python_tests_ap_api_test_device_py["test_device.py"]:::c1
         n_python_tests_ap_api_test_flows_py["test_flows.py"]:::c1
         n_python_tests_ap_api_test_network_py["test_network.py"]:::c1
+        n_python_tests_ap_api_test_platform_py["test_platform.py"]:::c1
         n_python_tests_ap_api_test_session_py["test_session.py"]:::c1
     end
     n_python_ithaca_ap___init___py --> n_python_ithaca___init___py
@@ -42,6 +44,8 @@ flowchart LR
     n_python_tests_ap_api_test_network_py --> n_python_ithaca___init___py
     n_python_tests_ap_api_test_network_py --> n_python_ithaca_ap_core_py
     n_python_tests_ap_api_test_network_py --> n_python_ithaca_ap_server_py
+    n_python_tests_ap_api_test_platform_py --> n_python_ithaca___init___py
+    n_python_tests_ap_api_test_platform_py --> n_python_ithaca_ap___init___py
     n_python_tests_ap_api_test_session_py --> n_python_ithaca___init___py
     n_python_tests_ap_api_test_session_py --> n_python_ithaca_ap_core_py
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
@@ -146,6 +150,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
@@ -157,4 +163,5 @@ flowchart LR
 | `python/ithaca/ap/core.py` | Tridy DeviceKeys, ControlClient a DeviceSession (bez site), Connection a SessionConnection (nad siti), funkce compat a pomocne funkce (otisky, parovaci kod, seznam zarizeni, udalosti logu) nad C API. | – | – | `_Handle`, `pointer()`, `free()`, `_HardwareBinding`, `_cb_signing_public_key()`, `_cb_agreement_public_key()`, `_cb_sign()`, `_cb_agree()`, `_cb_key_store_name()`, `_cb_destroy()`, `_cb_delete_keys()`, `HardwareKeys`, `_make_c_callbacks()`, `_release_hardware_binding()`, `DeviceKeys`, `generate()`, `from_serialized()`, `from_callbacks()`, `serialize_for_tests()`, `describe()`, `delete_hardware()`, `p256_der_to_raw64()`, `generate_service_key()`, `service_public_key()`, `fingerprint()`, `fingerprint_text()`, `pairing_code()`, `describe_device_list()`, `encode_event()`, `relay_line()`, `email_hint()`, `event_catalog()`, `ControlClient`, `receive()`, `take_output()`, `tick()`, `next_wake_ms()`, `transport_closed()`, `close()`, `take_events()`, `take_log()`, `take_wire_messages()`, `state()`, `push_random()`, `start_registration()`, `confirm_registration()`, `cancel_registration()`, `start_device_add()`, `confirm_device_add()`, `confirm_pairing_code()`, `discard_device_add()`, `approve_device_add()`, `reject_device_add()`, `connect()`, `send_hello()`, `open_session()`, `revoke_device()`, `rename_device()`, `accept_peer_device_list()`, `DeviceSession`, `_adopt()`, `send()`, `take_received()`, `compat()`, `_optional_json()`, `Connection`, `wait_events()`, `reconnect_now()`, `SessionConnection`, `wait()` |
 | `python/ithaca/ap/device.py` | Tridy Device (profil na disku, spojeni s relay, registrace, pridani zarizeni, seznam zarizeni, relace) a Session nad funkcemi ap_device_* C API. | – | – | `Session`, `wait_open()`, `send()`, `receive()`, `state()`, `close()`, `Device`, `set_primary_pin()`, `set_secondary_relay()`, `set_invisible()`, `set_contact_peers()`, `delete_hardware_keys()`, `p256_der_to_raw64()`, `last_error_info()`, `gateway_state()`, `invisible()`, `status()`, `set_setting()`, `connect()`, `wait_connected()`, `disconnect()`, `reconnect_now()`, `wait_events()`, `register_account()`, `complete_registration()`, `cancel_registration()`, `request_device_add()`, `confirm_device_add()`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add()`, `reject_device_add()`, `devices()`, `rename()`, `revoke()`, `reset_account()`, `forget_service_key()`, `invite_create()`, `invite_cancel()`, `invite_fetch()`, `invite_accept()`, `invite_done()`, `invite_reject()`, `invite_status()`, `contact_remove()`, `group_edges_sync()`, `connect_to()`, `accept_incoming()`, `reject_incoming()`, `pending_incoming()`, `sessions()` |
 | `python/ithaca/ap/errors.py` | Vyjimka ApError a jeji podtridy podle kodu chyby C API (stejne kody jako ithaca::ErrorCode). | – | – | `ApError`, `detail()`, `InvalidArgumentError`, `FormatError`, `VerificationFailedError`, `InternalError`, `LibraryNotFoundError` |
+| `python/ithaca/ap/platform.py` | Funkce a trida PlatformDeviceKeys nad ap_c.h: tajemstvi v ulozisti OS, klice zarizeni v cipu nebo klicence, slozka jen pro uzivatele a rozbor / dotaz zaznamu DNS TXT `_ap.<domena>`. | – | – | `_path()`, `ensure_private_directory()`, `is_private_directory()`, `secret_backend()`, `load_or_create_secret()`, `store_secret()`, `load_secret()`, `delete_secret()`, `_key_options()`, `PlatformDeviceKeys`, `open()`, `delete()`, `parse_dns_txt_pin()`, `is_public_dns_hostname()`, `parse_doh_pin_response()`, `lookup_dns_pin()` |
 | `python/ithaca/ap/server.py` | Trida ControlServer (prikazy pro relay a jejich vysledky), typy Command a result() a tovarna create_relay_core nad C API. | – | – | `Command`, `result()`, `ControlServer`, `receive()`, `take_output()`, `tick()`, `next_wake_ms()`, `transport_closed()`, `take_commands()`, `complete()`, `notify()`, `offer_notification()`, `close()`, `take_log()`, `take_wire_messages()`, `state()`, `RelayCore`, `service_public_key()`, `create_connection()`, `create_relay_core()` |

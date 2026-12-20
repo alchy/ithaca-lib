@@ -42,8 +42,11 @@ flowchart LR
     end
     subgraph n_sg_ap_connection["ap_connection"]
         n_include_ithaca_ap_connection_compat_h["compat.h"]:::c7
+        n_include_ithaca_ap_connection_dns_pin_h["dns_pin.h"]:::c7
+        n_src_ap_connection_dns_pin_cpp["dns_pin.cpp"]:::c7
     end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_connection_test_dns_pin_cpp["test_dns_pin.cpp"]:::c8
         n_tests_ap_network_network_test_util_h["network_test_util.h"]:::c8
     end
     subgraph n_sg_ap_control["ap_control"]
@@ -130,11 +133,23 @@ flowchart LR
         n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c52
         n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c52
     end
+    subgraph n_sg_crypto_platform["crypto_platform"]
+        n_include_ithaca_crypto_platform_device_keys_h["platform_device_keys.h"]:::c53
+        n_include_ithaca_crypto_platform_secret_store_h["platform_secret_store.h"]:::c53
+        n_src_crypto_platform_device_keys_cpp["device_keys.cpp"]:::c53
+        n_src_crypto_platform_os_store_h["os_store.h"]:::c53
+        n_src_crypto_platform_os_store_windows_cpp["os_store_windows.cpp"]:::c53
+        n_src_crypto_platform_secret_store_cpp["secret_store.cpp"]:::c53
+    end
+    subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
+        n_tests_crypto_platform_test_device_keys_cpp["test_device_keys.cpp"]:::c54
+    end
     subgraph n_sg_examples["examples"]
-        n_examples_ap_probe_main_cpp["main.cpp"]:::c53
+        n_examples_ap_probe_main_cpp["main.cpp"]:::c55
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_include_ithaca_ap_connection_compat_h --> n_include_ithaca_crypto_x25519_h
+    n_include_ithaca_ap_connection_dns_pin_h --> n_include_ithaca_crypto_x25519_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_crypto_device_keys_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_crypto_x25519_h
@@ -177,6 +192,10 @@ flowchart LR
     n_include_ithaca_crypto_hash_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_p256_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_p256_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_device_keys_h
+    n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_p256_h
+    n_include_ithaca_crypto_platform_device_keys_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_crypto_platform_secret_store_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_random_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_random_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_software_device_keys_h --> n_include_ithaca_core_result_h
@@ -191,6 +210,8 @@ flowchart LR
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_x25519_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_crypto_tls_h
     n_src_ap_control_device_session_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_device_direct_cpp --> n_include_ithaca_crypto_random_h
     n_src_ap_device_direct_cpp --> n_include_ithaca_crypto_secret_bytes_h
@@ -221,6 +242,13 @@ flowchart LR
     n_src_crypto_mbedtls_ithaca_mbedtls_threading_c --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
     n_src_crypto_p256_cpp --> n_include_ithaca_crypto_p256_h
     n_src_crypto_p256_cpp --> n_src_crypto_psa_support_h
+    n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_crypto_platform_os_store_h --> n_include_ithaca_crypto_p256_h
+    n_src_crypto_platform_os_store_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_src_crypto_platform_os_store_windows_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_crypto_platform_os_store_windows_cpp --> n_include_ithaca_crypto_random_h
+    n_src_crypto_platform_secret_store_cpp --> n_include_ithaca_crypto_hash_h
+    n_src_crypto_platform_secret_store_cpp --> n_include_ithaca_crypto_random_h
     n_src_crypto_psa_support_cpp --> n_src_crypto_mbedtls_ithaca_mbedtls_threading_h
     n_src_crypto_psa_support_cpp --> n_src_crypto_psa_support_h
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
@@ -241,6 +269,7 @@ flowchart LR
     n_src_crypto_tls_internal_h --> n_include_ithaca_crypto_tls_h
     n_src_crypto_x25519_cpp --> n_include_ithaca_crypto_x25519_h
     n_src_crypto_x25519_cpp --> n_src_crypto_psa_support_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_crypto_tls_h
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_control_example_ap_control_cpp --> n_include_ithaca_crypto_x25519_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_crypto_p256_h
@@ -276,6 +305,7 @@ flowchart LR
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_random_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_crypto_test_x25519_cpp --> n_include_ithaca_crypto_x25519_h
+    n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_crypto_hash_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
     classDef c2 fill:#fef3c7,stroke:#d97706,stroke-width:1px,color:#111827;
@@ -378,6 +408,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

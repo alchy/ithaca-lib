@@ -6,14 +6,14 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["<b>punch.h</b><br/>Endpoint<br/>isAllowedPeerCandidate()<br/>PunchOptions<br/>PunchResult<br/>UdpProbe<br/>localPort()<br/>localCandidates()<br/>stunMapped()<br/>… +3"]:::c73
-        n_include_ithaca_net_route_h["<b>route.h</b><br/>RouteHop<br/>Route<br/>RouteOptions<br/>traceRoute()<br/>addressText()<br/>reverseName()"]:::c73
-        n_include_ithaca_net_socket_h["<b>socket.h</b><br/>IoStatus<br/>IoResult<br/>Waker<br/>create()<br/>wake()<br/>reset()<br/>wait()<br/>WaitResult<br/>… +11"]:::c73
-        n_include_ithaca_net_system_proxy_h["<b>system_proxy.h</b><br/>ProxyStep<br/>isProxyHostValid()<br/>isLoopbackHost()<br/>parseProxySetting()<br/>parseProxyList()<br/>proxyBypassed()<br/>environmentProxy()<br/>forgetProxies()"]:::c73
-        n_src_net_punch_cpp["<b>punch.cpp</b><br/>startNetwork()<br/>clearSocketError()<br/>toSystem()<br/>fromSystem()<br/>sendTo()<br/>receiveFrom()<br/>constantTimeEqualBytes()<br/>fillSystemRandom()<br/>… +11"]:::c73
-        n_src_net_route_cpp["<b>route.cpp</b><br/>Target<br/>Reply<br/>startNetwork()<br/>bytesOf()<br/>resolve()<br/>Prober<br/>probe()<br/>classify()<br/>… +9"]:::c73
-        n_src_net_socket_cpp["<b>socket.cpp</b><br/>platformReady()<br/>setNonBlocking()<br/>handleOf()<br/>errorNumberText()<br/>setOption()<br/>prepareSocket()<br/>addressText()<br/>remainingMs()<br/>… +21"]:::c73
-        n_src_net_system_proxy_cpp["<b>system_proxy.cpp</b><br/>lower()<br/>result()<br/>trim()<br/>split()<br/>splitHostPort()<br/>ProxyStep::text()<br/>isProxyHostValid()<br/>isLoopbackHost()<br/>… +17"]:::c73
+        n_include_ithaca_net_punch_h["<b>punch.h</b><br/>Endpoint<br/>isAllowedPeerCandidate()<br/>PunchOptions<br/>PunchResult<br/>UdpProbe<br/>localPort()<br/>localCandidates()<br/>stunMapped()<br/>… +3"]:::c75
+        n_include_ithaca_net_route_h["<b>route.h</b><br/>RouteHop<br/>Route<br/>RouteOptions<br/>traceRoute()<br/>addressText()<br/>reverseName()"]:::c75
+        n_include_ithaca_net_socket_h["<b>socket.h</b><br/>IoStatus<br/>IoResult<br/>Waker<br/>create()<br/>wake()<br/>reset()<br/>wait()<br/>WaitResult<br/>… +11"]:::c75
+        n_include_ithaca_net_system_proxy_h["<b>system_proxy.h</b><br/>ProxyStep<br/>isProxyHostValid()<br/>isLoopbackHost()<br/>parseProxySetting()<br/>parseProxyList()<br/>proxyBypassed()<br/>environmentProxy()<br/>forgetProxies()"]:::c75
+        n_src_net_punch_cpp["<b>punch.cpp</b><br/>startNetwork()<br/>clearSocketError()<br/>toSystem()<br/>fromSystem()<br/>sendTo()<br/>receiveFrom()<br/>constantTimeEqualBytes()<br/>fillSystemRandom()<br/>… +11"]:::c75
+        n_src_net_route_cpp["<b>route.cpp</b><br/>Target<br/>Reply<br/>startNetwork()<br/>bytesOf()<br/>resolve()<br/>Prober<br/>probe()<br/>classify()<br/>… +9"]:::c75
+        n_src_net_socket_cpp["<b>socket.cpp</b><br/>platformReady()<br/>setNonBlocking()<br/>handleOf()<br/>errorNumberText()<br/>setOption()<br/>prepareSocket()<br/>addressText()<br/>remainingMs()<br/>… +21"]:::c75
+        n_src_net_system_proxy_cpp["<b>system_proxy.cpp</b><br/>lower()<br/>result()<br/>trim()<br/>split()<br/>splitHostPort()<br/>ProxyStep::text()<br/>isProxyHostValid()<br/>isLoopbackHost()<br/>… +17"]:::c75
     end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
         n_tests_ap_network_test_connections_cpp["test_connections.cpp"]:::c8
@@ -54,11 +54,11 @@ flowchart LR
         n_include_ithaca_core_result_h["result.h"]:::c49
     end
     subgraph n_sg_net_tests["net-tests"]
-        n_tests_net_example_net_cpp["example_net.cpp"]:::c74
-        n_tests_net_test_punch_cpp["test_punch.cpp"]:::c74
-        n_tests_net_test_route_cpp["test_route.cpp"]:::c74
-        n_tests_net_test_socket_cpp["test_socket.cpp"]:::c74
-        n_tests_net_test_system_proxy_cpp["test_system_proxy.cpp"]:::c74
+        n_tests_net_example_net_cpp["example_net.cpp"]:::c76
+        n_tests_net_test_punch_cpp["test_punch.cpp"]:::c76
+        n_tests_net_test_route_cpp["test_route.cpp"]:::c76
+        n_tests_net_test_socket_cpp["test_socket.cpp"]:::c76
+        n_tests_net_test_system_proxy_cpp["test_system_proxy.cpp"]:::c76
     end
     n_include_ithaca_ap_device_punch_h --> n_include_ithaca_net_punch_h
     n_include_ithaca_ap_device_route_share_h --> n_include_ithaca_net_route_h
@@ -208,6 +208,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -6,22 +6,22 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
-        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>setUp()<br/>tearDown()<br/>start_server()<br/>stop_server()<br/>call()<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>… +10"]:::c78
-        n_orchestrator_tests_test_project_py["<b>test_project.py</b><br/>ServerCase<br/>setUp()<br/>tearDown()<br/>prepare()<br/>raw()<br/>call()<br/>DefaultBehaviorTest<br/>test_meta_shape_unchanged()<br/>… +66"]:::c78
+        n_orchestrator_tests_test_api_py["<b>test_api.py</b><br/>ApiTest<br/>setUp()<br/>tearDown()<br/>start_server()<br/>stop_server()<br/>call()<br/>test_journal_create_and_filter()<br/>test_validation_errors()<br/>… +10"]:::c80
+        n_orchestrator_tests_test_project_py["<b>test_project.py</b><br/>ServerCase<br/>setUp()<br/>tearDown()<br/>prepare()<br/>raw()<br/>call()<br/>DefaultBehaviorTest<br/>test_meta_shape_unchanged()<br/>… +66"]:::c80
     end
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_architecture_py["architecture.py"]:::c75
-        n_orchestrator_db_py["db.py"]:::c75
-        n_orchestrator_designtokens_py["designtokens.py"]:::c75
-        n_orchestrator_features_py["features.py"]:::c75
-        n_orchestrator_glossary_py["glossary.py"]:::c75
-        n_orchestrator_library_usage_py["library_usage.py"]:::c75
-        n_orchestrator_mockups_py["mockups.py"]:::c75
-        n_orchestrator_project_py["project.py"]:::c75
-        n_orchestrator_rules_py["rules.py"]:::c75
-        n_orchestrator_sails_py["sails.py"]:::c75
-        n_orchestrator_screens_py["screens.py"]:::c75
-        n_orchestrator_server_py["server.py"]:::c75
+        n_orchestrator_architecture_py["architecture.py"]:::c77
+        n_orchestrator_db_py["db.py"]:::c77
+        n_orchestrator_designtokens_py["designtokens.py"]:::c77
+        n_orchestrator_features_py["features.py"]:::c77
+        n_orchestrator_glossary_py["glossary.py"]:::c77
+        n_orchestrator_library_usage_py["library_usage.py"]:::c77
+        n_orchestrator_mockups_py["mockups.py"]:::c77
+        n_orchestrator_project_py["project.py"]:::c77
+        n_orchestrator_rules_py["rules.py"]:::c77
+        n_orchestrator_sails_py["sails.py"]:::c77
+        n_orchestrator_screens_py["screens.py"]:::c77
+        n_orchestrator_server_py["server.py"]:::c77
     end
     n_orchestrator_tests_test_api_py --> n_orchestrator_server_py
     n_orchestrator_tests_test_project_py --> n_orchestrator_architecture_py
@@ -138,6 +138,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

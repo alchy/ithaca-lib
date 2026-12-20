@@ -272,6 +272,16 @@
       "file": "crypto-tests.md"
     },
     {
+      "name": "crypto_platform",
+      "title": "crypto_platform",
+      "file": "crypto_platform.md"
+    },
+    {
+      "name": "crypto_platform-tests",
+      "title": "crypto_platform-tests",
+      "file": "crypto_platform-tests.md"
+    },
+    {
       "name": "examples",
       "title": "examples",
       "file": "examples.md"

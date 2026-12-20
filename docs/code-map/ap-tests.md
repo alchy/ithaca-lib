@@ -17,11 +17,11 @@ flowchart LR
         n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c51
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c65
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c65
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c67
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c67
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c67
+        n_include_ithaca_log_log_h["log.h"]:::c69
     end
     n_tests_ap_support_ap_test_util_h --> n_include_ithaca_ap_codec_text_h
     n_tests_ap_support_ap_test_util_h --> n_include_ithaca_crypto_secret_bytes_h
@@ -131,6 +131,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

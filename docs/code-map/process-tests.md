@@ -6,32 +6,32 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_process_tests["process-tests"]
-        n_tests_process_example_process_cpp["<b>example_process.cpp</b><br/>FitService<br/>onStart()<br/>onCommand()<br/>step()<br/>waitFor()<br/>exampleProcess()<br/>jobs()<br/>fit()<br/>… +1"]:::c80
-        n_tests_process_process_test_util_h["<b>process_test_util.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>inlineSpec()<br/>CollectSink<br/>onStdoutLine()<br/>waitUntil()<br/>… +2"]:::c80
-        n_tests_process_scripts_oneshot_py["<b>oneshot.py</b><br/>emit()<br/>hello()<br/>exit_on_sigterm()<br/>mode_ok()<br/>mode_error()<br/>mode_crash()<br/>mode_exit_code()<br/>mode_no_result()<br/>… +11"]:::c80
-        n_tests_process_scripts_worker_py["<b>worker.py</b><br/>emit()<br/>read_commands()<br/>save_checkpoint()<br/>main()"]:::c80
-        n_tests_process_test_json_lines_cpp["<b>test_json_lines.cpp</b>"]:::c80
-        n_tests_process_test_process_cpp["<b>test_process.cpp</b><br/>elapsedMs()<br/>dir()<br/>big()<br/>Bytes"]:::c80
-        n_tests_process_test_process_job_cpp["<b>test_process_job.cpp</b><br/>Outcome<br/>countFiles()<br/>dir()<br/>jobs()"]:::c80
-        n_tests_process_test_pty_cpp["<b>test_pty.cpp</b><br/>Screen<br/>shell()<br/>type()<br/>waitFor()<br/>finishes()"]:::c80
-        n_tests_process_test_worker_cpp["<b>test_worker.cpp</b><br/>quickOptions()<br/>workerSpec()<br/>dir()"]:::c80
+        n_tests_process_example_process_cpp["<b>example_process.cpp</b><br/>FitService<br/>onStart()<br/>onCommand()<br/>step()<br/>waitFor()<br/>exampleProcess()<br/>jobs()<br/>fit()<br/>… +1"]:::c82
+        n_tests_process_process_test_util_h["<b>process_test_util.h</b><br/>processId()<br/>_getpid()<br/>TempDir<br/>TempDir()<br/>inlineSpec()<br/>CollectSink<br/>onStdoutLine()<br/>waitUntil()<br/>… +2"]:::c82
+        n_tests_process_scripts_oneshot_py["<b>oneshot.py</b><br/>emit()<br/>hello()<br/>exit_on_sigterm()<br/>mode_ok()<br/>mode_error()<br/>mode_crash()<br/>mode_exit_code()<br/>mode_no_result()<br/>… +11"]:::c82
+        n_tests_process_scripts_worker_py["<b>worker.py</b><br/>emit()<br/>read_commands()<br/>save_checkpoint()<br/>main()"]:::c82
+        n_tests_process_test_json_lines_cpp["<b>test_json_lines.cpp</b>"]:::c82
+        n_tests_process_test_process_cpp["<b>test_process.cpp</b><br/>elapsedMs()<br/>dir()<br/>big()<br/>Bytes"]:::c82
+        n_tests_process_test_process_job_cpp["<b>test_process_job.cpp</b><br/>Outcome<br/>countFiles()<br/>dir()<br/>jobs()"]:::c82
+        n_tests_process_test_pty_cpp["<b>test_pty.cpp</b><br/>Screen<br/>shell()<br/>type()<br/>waitFor()<br/>finishes()"]:::c82
+        n_tests_process_test_worker_cpp["<b>test_worker.cpp</b><br/>quickOptions()<br/>workerSpec()<br/>dir()"]:::c82
     end
     subgraph n_sg_core["core"]
         n_include_ithaca_core_result_h["result.h"]:::c49
     end
     subgraph n_sg_hooks["hooks"]
-        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c60
+        n_include_ithaca_hooks_jobs_h["jobs.h"]:::c62
     end
     subgraph n_sg_process["process"]
-        n_include_ithaca_process_json_lines_h["json_lines.h"]:::c79
-        n_include_ithaca_process_process_h["process.h"]:::c79
-        n_include_ithaca_process_process_job_h["process_job.h"]:::c79
-        n_include_ithaca_process_pty_process_h["pty_process.h"]:::c79
-        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c79
+        n_include_ithaca_process_json_lines_h["json_lines.h"]:::c81
+        n_include_ithaca_process_process_h["process.h"]:::c81
+        n_include_ithaca_process_process_job_h["process_job.h"]:::c81
+        n_include_ithaca_process_pty_process_h["pty_process.h"]:::c81
+        n_include_ithaca_process_worker_process_h["worker_process.h"]:::c81
     end
     subgraph n_sg_tasks["tasks"]
-        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c84
-        n_include_ithaca_tasks_service_h["service.h"]:::c84
+        n_include_ithaca_tasks_job_manager_h["job_manager.h"]:::c86
+        n_include_ithaca_tasks_service_h["service.h"]:::c86
     end
     n_tests_process_example_process_cpp --> n_include_ithaca_hooks_jobs_h
     n_tests_process_example_process_cpp --> n_include_ithaca_process_json_lines_h
@@ -162,6 +162,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -28,6 +28,7 @@ flowchart LR
     subgraph n_sg_ap_connection["ap_connection"]
         n_include_ithaca_ap_connection_compat_h["compat.h"]:::c7
         n_include_ithaca_ap_connection_control_connection_h["control_connection.h"]:::c7
+        n_include_ithaca_ap_connection_dns_pin_h["dns_pin.h"]:::c7
         n_include_ithaca_ap_connection_session_connection_h["session_connection.h"]:::c7
     end
     subgraph n_sg_ap_control["ap_control"]
@@ -36,6 +37,7 @@ flowchart LR
     subgraph n_sg_ap_device_tests["ap_device-tests"]
         n_tests_ap_device_test_device_cpp["test_device.cpp"]:::c12
         n_tests_ap_device_test_route_share_cpp["test_route_share.cpp"]:::c12
+        n_tests_ap_network_test_device_dns_pin_cpp["test_device_dns_pin.cpp"]:::c12
         n_tests_ap_network_test_device_network_cpp["test_device_network.cpp"]:::c12
     end
     subgraph n_sg_ap_identity["ap_identity"]
@@ -63,16 +65,17 @@ flowchart LR
         n_include_ithaca_crypto_secret_bytes_h["secret_bytes.h"]:::c51
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_app_log_h["app_log.h"]:::c67
-        n_include_ithaca_log_log_h["log.h"]:::c67
+        n_include_ithaca_log_app_log_h["app_log.h"]:::c69
+        n_include_ithaca_log_log_h["log.h"]:::c69
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c73
-        n_include_ithaca_net_route_h["route.h"]:::c73
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c73
+        n_include_ithaca_net_punch_h["punch.h"]:::c75
+        n_include_ithaca_net_route_h["route.h"]:::c75
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c75
     end
     n_include_ithaca_ap_ap_c_extension_h --> n_include_ithaca_ap_device_device_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_connection_control_connection_h
+    n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_connection_dns_pin_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_connection_session_connection_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_control_control_client_h
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_profile_profile_h
@@ -130,6 +133,7 @@ flowchart LR
     n_src_ap_device_route_share_cpp --> n_src_ap_device_frame_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_device_device_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_device_route_share_h
+    n_tests_ap_network_test_device_dns_pin_cpp --> n_include_ithaca_ap_device_device_h
     n_tests_ap_network_test_device_network_cpp --> n_include_ithaca_ap_device_device_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;
@@ -233,6 +237,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

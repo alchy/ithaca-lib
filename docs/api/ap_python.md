@@ -340,6 +340,33 @@ Stejný objekt `ap.HardwareKeys` lze předat i do nízkoúrovňového
 
 ---
 
+### 6.1 Úložiště OS, soukromá složka a pin z DNS (`ithaca.ap.platform`, S19 body 17–20)
+
+Na macOS a Windows nemusí aplikace psát vlastní `HardwareKeys`: knihovna umí klíče zařízení
+v úložišti OS sama ([crypto_platform](crypto_platform.md)). Na Linuxu vrací `Unsupported`.
+
+```python
+from ithaca import ap
+from ithaca.ap import platform
+
+platform.ensure_private_directory(profile)                      # POSIX 0700 / Windows DACL
+with ap.Device(profile, key_store="platform", verify_dns_pin=True) as dev:
+    print(dev.status().key_store)    # "macos_secure_enclave" | "macos_keychain" | "windows_tpm" | "windows_cng"
+    dev.set_setting("relay", "relay.example.org")
+    dev.connect()                    # pin relay z TXT _ap.relay.example.org; bez záznamu žádné TOFU
+    print(dev.status().pin_source)   # "dns_txt" | "dns_txt_dnssec" | "stored"
+
+db_key = platform.load_or_create_secret("moje.aplikace", "db-key", profile)   # 32 B v klíčence / DPAPI
+```
+
+| Funkce / třída | Co dělá |
+|---|---|
+| `ensure_private_directory(cesta)`, `is_private_directory(cesta)` | soukromá složka (S19 bod 19) |
+| `secret_backend()`, `load_or_create_secret`, `store_secret`, `load_secret`, `delete_secret` | tajemství v úložišti OS (bod 18) |
+| `PlatformDeviceKeys.open(service, metadata_dir, account=None, create=True, use_hardware=True)` → `store_kind`, `created`; `PlatformDeviceKeys.delete(...)` | klíče zařízení v úložišti OS (bod 17); objekt je `DeviceKeys` |
+| `parse_dns_txt_pin(text)`, `is_public_dns_hostname(jméno)`, `parse_doh_pin_response(body, fqdn, source)`, `lookup_dns_pin(host, transport=None)` | pin relay z DNS TXT (bod 20) |
+| `ap.Device(..., verify_dns_pin=True, key_store="platform")`; `status()` navíc `pin_source`, `primary_pin_mismatch`, `dns_pin` | volby fasády |
+
 ## 7. Stavba vlastního relay serveru nad `ithaca.ap.server`
 
 Modul `ithaca.ap.server` poskytuje stavový automat **`ControlServer`** (bez I/O a bez hodin).

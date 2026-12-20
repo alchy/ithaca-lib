@@ -23,6 +23,12 @@ flowchart LR
         n_tests_ap_codec_test_cbor_cpp["test_cbor.cpp"]:::c6
         n_tests_ap_codec_test_text_cpp["test_text.cpp"]:::c6
     end
+    subgraph n_sg_ap_connection["ap_connection"]
+        n_src_ap_connection_dns_pin_cpp["dns_pin.cpp"]:::c7
+    end
+    subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_connection_test_dns_pin_cpp["test_dns_pin.cpp"]:::c8
+    end
     subgraph n_sg_ap_control["ap_control"]
         n_include_ithaca_ap_control_messages_h["messages.h"]:::c9
         n_src_ap_control_messages_cpp["messages.cpp"]:::c9
@@ -66,6 +72,7 @@ flowchart LR
     n_src_ap_codec_cbor_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_codec_cbor_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_codec_text_cpp --> n_include_ithaca_ap_codec_text_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_control_messages_cpp --> n_include_ithaca_ap_codec_text_h
     n_src_ap_device_candidates_h --> n_include_ithaca_ap_codec_cbor_h
     n_src_ap_device_direct_cpp --> n_include_ithaca_ap_codec_cbor_h
@@ -81,6 +88,7 @@ flowchart LR
     n_tests_ap_codec_example_ap_codec_cpp --> n_include_ithaca_ap_codec_text_h
     n_tests_ap_codec_test_cbor_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_codec_test_text_cpp --> n_include_ithaca_ap_codec_text_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_codec_text_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_codec_cbor_h
     n_tests_ap_secure_test_auth_frame_cpp --> n_include_ithaca_ap_codec_cbor_h
@@ -187,6 +195,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

@@ -113,6 +113,9 @@ identity zařízení**. Profil zařízení ([ap_profile](ap_profile.md)) je tak 
 jen pro uživatele, dokud nepřibude čip. Skutečný čip (Windows TPM / CNG, macOS Secure Enclave) přijde později jako
 další implementace téhož portu; kód nad portem se nezmění.
 
+Ta implementace je dnes [`crypto_platform`](crypto_platform.md) (`PlatformDeviceKeys`: macOS
+Secure Enclave / klíčenka, Windows TPM / CNG; Linux zatím `Unsupported`).
+
 `fromSeed(seed)` odvozuje klíče tak, aby šly zopakovat v jiném jazyce (zlaté vektory): pro čítač
 0, 1, 2 … se vezme `HKDF-SHA256(salt = prázdné, ikm = semeno, info = popisek ‖ bajt čítače, 32 B)`
 a použije se první výsledek, který je platný skalár P-256 (prakticky vždy čítač 0). Popisek je

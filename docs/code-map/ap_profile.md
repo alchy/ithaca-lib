@@ -43,15 +43,15 @@ flowchart LR
         n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c65
-        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c65
-        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c65
-        n_include_ithaca_io_private_file_h["private_file.h"]:::c65
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c67
+        n_include_ithaca_io_layered_config_h["layered_config.h"]:::c67
+        n_include_ithaca_io_native_vfs_h["native_vfs.h"]:::c67
+        n_include_ithaca_io_private_file_h["private_file.h"]:::c67
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c91
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c91
-        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c91
+        n_include_ithaca_util_config_dir_h["config_dir.h"]:::c93
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c93
+        n_include_ithaca_util_utf8_path_h["utf8_path.h"]:::c93
     end
     n_include_ithaca_ap_device_device_h --> n_include_ithaca_ap_profile_profile_h
     n_include_ithaca_ap_profile_profile_h --> n_include_ithaca_ap_control_control_client_h
@@ -178,6 +178,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

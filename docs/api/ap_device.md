@@ -100,6 +100,43 @@ např. `bad_code` – uživatel smí kód zadat znovu).
 (otisk účtu), `device_list_version`, `device_count`, `service_pin` (relay, klíč, otisk), `started`,
 `link`, `connected`, `gateway_state` (`unconfigured` · `connecting` · `connected_primary` · `connected_secondary` · `offline_retrying` · `pin_mismatch_mitm`), `invisible`, `attempt`, `close_reason`, `pending` (rozpracovaná operace) a `pairing_code`.
 
+**Zero-TOFU přes DNS (doplněk S19 bod 20).** `Options::verify_dns_pin = true` (výchozí `false` =
+chování beze změny): bez `primary_service_key_pin` zjistí `connect()` klíč relay ze záznamu TXT
+`_ap.<doména relay>` ([ap_connection](ap_connection.md#pin-klíče-relay-z-dns-txt-dns_pinh)).
+`Options::dns_pin_resolver` dotaz nahradí (testy, vlastní resolver).
+
+| Výsledek DNS | Pin v profilu | `connect()` |
+|---|---|---|
+| `Found` | – | klíč z DNS je pin; neshoda s `compat` = `VerificationFailed`, nic se neuloží |
+| `NotFound`, `SkippedLocal` | není | `NotFound` (žádné TOFU) |
+| `Unavailable` | není | `Io` |
+| `NotFound`, `SkippedLocal`, `Unavailable` | je | použije uložený pin |
+| `InvalidRecord` | je i není | `VerificationFailed` (záznam může být podvržený) |
+
+`DeviceStatus` navíc: `pin_source` (`none` · `manual` · `dns_txt` · `dns_txt_dnssec` · `stored` ·
+`tofu` – odkud byl klíč při posledním `connect()`), `primary_pin_mismatch` (klíč **primárního** relay
+nesouhlasil s pinem; trvá jako `pin_mismatch_mitm`) a `dns_pin_status` (výsledek posledního dotazu,
+`nullopt` = nedotazováno). Změna klíče relay: provozovatel změní záznam TXT, uživatel zavolá
+`forgetServiceKey()`.
+
+```cpp
+device::Device::Options options;
+options.directory = profile_dir;
+options.verify_dns_pin = true;
+auto opened = device::Device::open(std::move(options));
+```
+
+```python
+with ap.Device(profile_dir, verify_dns_pin=True) as dev:
+    dev.set_setting("relay", "relay.example.org")
+    dev.connect()                      # NotFound / VerificationFailedError místo TOFU
+    print(dev.status().pin_source)     # "dns_txt" nebo "dns_txt_dnssec"
+```
+
+Klíče zařízení v úložišti OS místo souboru `ap.device_keys`: `Options::device_keys` =
+`crypto::PlatformDeviceKeys::open(...)` a `external_key_store_name` = `storeKind()`
+([crypto_platform](crypto_platform.md)); v C API a Pythonu volba `"key_store": "platform"`.
+
 Při neshodě připnutého `service_key` (v odpovědi `compat` nebo při Noise NK handshaku) přejde zařízení do trvalého bezpečnostního stavu `GatewayState::PinMismatchMitm`, zastaví automatické pokusy o opětovné připojení k podezřelému koncovému bodu a drží tento stav až do explicitního zásahu volajícího (`setPrimaryServiceKeyPin`, `setSecondaryRelay`, `forgetServiceKey` nebo `disconnect`). Při lokálním `revoke()`, příchozím `DevicesChanged` i `AccountLost` fasáda okamžitě uzavře všechny aktivní `Session` (včetně přímých P2P UDP/KCP spojení) patřící odebraným zařízením a vyvolá `revocation_callback`.
 
 `DeviceRecord` (`devices()`): `device_id`, `name`, `device_class`, `added_at`, `this_device` – z

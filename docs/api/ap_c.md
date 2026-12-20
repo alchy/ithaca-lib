@@ -66,7 +66,7 @@ zanikne.
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí.
 
-## Funkce (172)
+## Funkce (185)
 
 | Skupina | Funkce |
 |---|---|
@@ -87,6 +87,8 @@ zanikne.
 | nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait`, `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close` |
 
 | **fasáda – zařízení (1.3.0+)** | `ap_device_open`, `ap_device_open_with_keys` (s HW `ap_device_keys_callbacks`), `ap_device_set_primary_pin`, `ap_device_set_secondary_relay`, `ap_device_set_invisible`, `ap_device_set_contact_peers`, `ap_device_delete_hardware_keys`, `ap_device_free`, `ap_device_status`, `ap_device_set_setting`, `ap_device_connect`, `ap_device_wait_connected`, `ap_device_disconnect`, `ap_device_reconnect_now`, `ap_device_wait_events`, `ap_device_register_account`, `ap_device_complete_registration`, `ap_device_cancel_registration`, `ap_device_request_device_add`, `ap_device_confirm_device_add`, `ap_device_confirm_pairing_code`, `ap_device_discard_device_add`, `ap_device_pending_requests`, `ap_device_approve_device_add`, `ap_device_reject_device_add`, `ap_device_devices`, `ap_device_rename`, `ap_device_revoke`, `ap_device_reset_account`, `ap_device_forget_service_key`, `ap_device_invite_create`, `ap_device_invite_cancel`, `ap_device_invite_fetch`, `ap_device_invite_accept`, `ap_device_invite_done`, `ap_device_invite_reject`, `ap_device_invite_status`, `ap_device_contact_remove`, `ap_device_group_edges_sync`, `ap_device_connect_to`, `ap_device_accept_incoming`, `ap_device_reject_incoming`, `ap_device_pending_incoming`, `ap_device_sessions` |
+| **úložiště OS a soukromá složka (S19 body 17–19)** | `ap_device_keys_open_platform` (klíče zařízení v čipu / klíčence; `out_info_json` = `{"store_kind","created"}`), `ap_device_keys_delete_platform`, `ap_platform_secret_backend`, `ap_platform_secret_load_or_create`, `ap_platform_secret_store`, `ap_platform_secret_load`, `ap_platform_secret_delete`, `ap_ensure_private_directory`, `ap_is_private_directory` – [crypto_platform](crypto_platform.md) |
+| **pin relay z DNS TXT (S19 bod 20)** | `ap_dns_pin_parse_txt`, `ap_dns_is_public_hostname`, `ap_dns_pin_parse_doh`, `ap_dns_pin_lookup` – [ap_connection](ap_connection.md#pin-klíče-relay-z-dns-txt-dns_pinh) |
 | **fasáda – relace (1.3.0)** | `ap_device_session_free`, `ap_device_session_wait_open`, `ap_device_session_send`, `ap_device_session_receive`, `ap_device_session_state`, `ap_device_session_close` |
 
 Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
@@ -94,9 +96,9 @@ Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 ### Fasáda
 
 `ap_device_open(options_json)` (a `ap_device_open_with_keys(options_json, callbacks)`) bere
-`{"profile", "create", "log", "transport", "reconnect", "default_realm", "client_role_applications", "contact_applications", "primary_service_key_pin", "secondary_relay": {"relay", "service_key"}, "require_service_key_pin", "invisible", "allow_phone_user_key"}`
+`{"profile", "create", "log", "transport", "reconnect", "default_realm", "client_role_applications", "contact_applications", "primary_service_key_pin", "secondary_relay": {"relay", "service_key"}, "require_service_key_pin", "invisible", "allow_phone_user_key", "verify_dns_pin", "key_store": "software" | "platform"}`
 (vše volitelné; `profile` = složka, jinak `ITHACA_CONFIG_DIR` / výchozí; `log` = log do
-`<profil>/ap.log`). `ap_device_status` vrací kromě údajů o profilu, účtu a lince také `"gateway_state"` (`"unconfigured"` · `"connecting"` · `"connected_primary"` · `"connected_secondary"` · `"offline_retrying"` · `"pin_mismatch_mitm"`) a `"invisible"`. Stav, zařízení, žádosti a události jsou JSON podle
+`<profil>/ap.log`). `ap_device_status` vrací kromě údajů o profilu, účtu a lince také `"gateway_state"` (`"unconfigured"` · `"connecting"` · `"connected_primary"` · `"connected_secondary"` · `"offline_retrying"` · `"pin_mismatch_mitm"`) a `"invisible"`, `"pin_source"`, `"primary_pin_mismatch"` a `"dns_pin"` (null nebo výsledek dotazu DNS). `"key_store": "platform"` vyžaduje `"profile"` a nejde s callbacky. Stav, zařízení, žádosti a události jsou JSON podle
 [`ap_device`](ap_device.md): události `{"event": "<jméno>", …pole}`; id a kódy jako hex,
 kódy k zobrazení mají navíc text ve skupinách pod klíčem `<jméno>_display` (`pairing_code_display`,
 `safety_code_display`, `fingerprint_display`). Kódy z telefonu jdou parametrem `const char*` a

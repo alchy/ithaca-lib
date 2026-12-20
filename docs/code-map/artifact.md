@@ -34,41 +34,41 @@ flowchart LR
         n_include_ithaca_core_version_h["version.h"]:::c49
     end
     subgraph n_sg_examples["examples"]
-        n_examples_hello_steps_count_step_cpp["count_step.cpp"]:::c53
-        n_examples_hello_steps_report_step_cpp["report_step.cpp"]:::c53
-        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c53
+        n_examples_hello_steps_count_step_cpp["count_step.cpp"]:::c55
+        n_examples_hello_steps_report_step_cpp["report_step.cpp"]:::c55
+        n_examples_ithaca_artifact_main_cpp["main.cpp"]:::c55
     end
     subgraph n_sg_io["io"]
-        n_include_ithaca_io_hash_h["hash.h"]:::c65
-        n_include_ithaca_io_json_file_h["json_file.h"]:::c65
-        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c65
-        n_include_ithaca_io_vfs_h["vfs.h"]:::c65
+        n_include_ithaca_io_hash_h["hash.h"]:::c67
+        n_include_ithaca_io_json_file_h["json_file.h"]:::c67
+        n_include_ithaca_io_ndarray_h["ndarray.h"]:::c67
+        n_include_ithaca_io_vfs_h["vfs.h"]:::c67
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c67
+        n_include_ithaca_log_log_h["log.h"]:::c69
     end
     subgraph n_sg_testkit["testkit"]
-        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c86
+        n_include_ithaca_testkit_step_conformance_h["step_conformance.h"]:::c88
     end
     subgraph n_sg_util["util"]
-        n_include_ithaca_util_crc32_h["crc32.h"]:::c91
-        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c91
+        n_include_ithaca_util_crc32_h["crc32.h"]:::c93
+        n_include_ithaca_util_iso_time_h["iso_time.h"]:::c93
     end
     subgraph n_sg_workflow["workflow"]
-        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c99
-        n_include_ithaca_workflow_session_h["session.h"]:::c99
-        n_include_ithaca_workflow_state_h["state.h"]:::c99
-        n_include_ithaca_workflow_step_h["step.h"]:::c99
-        n_src_workflow_cli_cpp["cli.cpp"]:::c99
+        n_include_ithaca_workflow_artifact_service_h["artifact_service.h"]:::c101
+        n_include_ithaca_workflow_session_h["session.h"]:::c101
+        n_include_ithaca_workflow_state_h["state.h"]:::c101
+        n_include_ithaca_workflow_step_h["step.h"]:::c101
+        n_src_workflow_cli_cpp["cli.cpp"]:::c101
     end
     subgraph n_sg_workflow_tests["workflow-tests"]
-        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c100
-        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c100
-        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c100
-        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c100
-        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c100
-        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c100
-        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c100
+        n_tests_workflow_example_workflow_cpp["example_workflow.cpp"]:::c102
+        n_tests_workflow_test_artifact_service_cpp["test_artifact_service.cpp"]:::c102
+        n_tests_workflow_test_cli_cpp["test_cli.cpp"]:::c102
+        n_tests_workflow_test_conformance_cpp["test_conformance.cpp"]:::c102
+        n_tests_workflow_test_session_cpp["test_session.cpp"]:::c102
+        n_tests_workflow_test_state_cpp["test_state.cpp"]:::c102
+        n_tests_workflow_workflow_test_steps_h["workflow_test_steps.h"]:::c102
     end
     n_examples_hello_steps_count_step_cpp --> n_include_ithaca_artifact_artifact_h
     n_examples_hello_steps_report_step_cpp --> n_include_ithaca_artifact_artifact_h
@@ -231,6 +231,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

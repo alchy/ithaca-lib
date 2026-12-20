@@ -6,21 +6,30 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_connection_test_dns_pin_cpp["<b>test_dns_pin.cpp</b><br/>sampleKey()<br/>readTlsFixture()<br/>file()<br/>zero_hex()"]:::c8
         n_tests_ap_connection_test_state_order_cpp["<b>test_state_order.cpp</b><br/>onceOpener()<br/>World<br/>info()"]:::c8
         n_tests_ap_network_network_test_util_h["<b>network_test_util.h</b><br/>environment()<br/>port()<br/>server()<br/>readFile()<br/>file()<br/>Bytes()<br/>testTrust()<br/>testOptions()<br/>… +3"]:::c8
         n_tests_ap_network_test_connections_cpp["<b>test_connections.cpp</b><br/>BackendRelay<br/>BackendRelay()<br/>addSlot()<br/>dropAll()<br/>byeAll()<br/>online()<br/>failures()<br/>Slot<br/>… +18"]:::c8
         n_tests_ap_network_test_websocket_link_cpp["<b>test_websocket_link.cpp</b><br/>transport::openWebSocketLink()<br/>std::move()<br/>checkClosed()"]:::c8
     end
+    subgraph n_sg_ap_codec["ap_codec"]
+        n_include_ithaca_ap_codec_text_h["text.h"]:::c5
+    end
     subgraph n_sg_ap_connection["ap_connection"]
         n_include_ithaca_ap_connection_compat_h["compat.h"]:::c7
         n_include_ithaca_ap_connection_control_connection_h["control_connection.h"]:::c7
+        n_include_ithaca_ap_connection_dns_pin_h["dns_pin.h"]:::c7
         n_include_ithaca_ap_connection_session_connection_h["session_connection.h"]:::c7
     end
     subgraph n_sg_ap_control["ap_control"]
         n_include_ithaca_ap_control_control_server_h["control_server.h"]:::c9
     end
     subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_network_test_device_dns_pin_cpp["test_device_dns_pin.cpp"]:::c12
         n_tests_ap_network_test_device_network_cpp["test_device_network.cpp"]:::c12
+    end
+    subgraph n_sg_ap_secure["ap_secure"]
+        n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
     end
     subgraph n_sg_ap_transport["ap_transport"]
         n_include_ithaca_ap_transport_http_client_h["http_client.h"]:::c23
@@ -36,9 +45,14 @@ flowchart LR
         n_include_ithaca_crypto_tls_h["tls.h"]:::c51
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c73
-        n_include_ithaca_net_socket_h["socket.h"]:::c73
+        n_include_ithaca_net_punch_h["punch.h"]:::c75
+        n_include_ithaca_net_socket_h["socket.h"]:::c75
     end
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_codec_text_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_connection_dns_pin_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_transport_transport_options_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_crypto_tls_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_connection_control_connection_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_connection_session_connection_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_control_control_server_h
@@ -56,6 +70,7 @@ flowchart LR
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_ap_transport_websocket_link_h
     n_tests_ap_network_test_connections_cpp --> n_include_ithaca_net_punch_h
     n_tests_ap_network_test_connections_cpp --> n_tests_ap_network_network_test_util_h
+    n_tests_ap_network_test_device_dns_pin_cpp --> n_tests_ap_network_network_test_util_h
     n_tests_ap_network_test_device_network_cpp --> n_tests_ap_network_network_test_util_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_connection_compat_h
     n_tests_ap_network_test_websocket_link_cpp --> n_include_ithaca_ap_transport_http_client_h
@@ -164,11 +179,14 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `tests/ap/connection/test_dns_pin.cpp` | Unit testy modulu dns_pin: rozbor DNS TXT v=ap1 (uvozovky, vice segmentu, SPF, nulovy klic, podvrzeny fp), isPublicDnsHostname, DoH JSON odpovedi a SkippedLocal. | crypto, ap_codec, ap_secure, ap_transport, ap_connection | – | `sampleKey()`, `readTlsFixture()`, `file()`, `zero_hex()` |
 | `tests/ap/connection/test_state_order.cpp` | Test zaruky "stav drive nez udalost": po precteni udalosti ControlConnection i SessionConnection uz state() nese zmenu, kterou udalost hlasi - nad trubkou v pameti, protistranu krok po kroku vede vlakno testu. | ap_control, ap_transport, ap_connection | – | `onceOpener()`, `World`, `info()` |
 | `tests/ap/network/network_test_util.h` | Pomocnici sitovych testu ap: porty testovaciho serveru z promennych prostredi, duvera v testovaci korenovy certifikat, volby transportu, cekani na zpravu linky. | crypto, ap_transport | – | `environment()`, `port()`, `server()`, `readFile()`, `file()`, `Bytes()`, `testTrust()`, `testOptions()`, `pattern()`, `data()`, `nextEvent()` |
 | `tests/ap/network/test_connections.cpp` | Sitovy test ridiciho spojeni a relace: ControlConnection proti ControlServer knihovny za testovacim serverem TLS + WebSocket, vypadek a nove spojeni, konec bez opakovani, relace dvou zarizeni pres hloupou datovou nohu, kody 4001 a 4002, propustnost relace nad primou linkou UDP. | ap_control, ap_transport, ap_connection, net | – | `BackendRelay`, `BackendRelay()`, `addSlot()`, `dropAll()`, `byeAll()`, `online()`, `failures()`, `Slot`, `call()`, `fail()`, `run()`, `handle()`, `Device`, `logged()`, `World`, `device()`, `config()`, `pick()`, `constexpr()`, `waitFor()`, `namesOf()`, `SessionLog`, `find()`, `names()`, `collectUntil()`, `relay()` |

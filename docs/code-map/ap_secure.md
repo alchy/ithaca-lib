@@ -38,6 +38,13 @@ flowchart LR
         n_include_ithaca_ap_codec_cbor_h["cbor.h"]:::c5
         n_include_ithaca_ap_codec_text_h["text.h"]:::c5
     end
+    subgraph n_sg_ap_connection["ap_connection"]
+        n_include_ithaca_ap_connection_dns_pin_h["dns_pin.h"]:::c7
+        n_src_ap_connection_dns_pin_cpp["dns_pin.cpp"]:::c7
+    end
+    subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_connection_test_dns_pin_cpp["test_dns_pin.cpp"]:::c8
+    end
     subgraph n_sg_ap_control["ap_control"]
         n_include_ithaca_ap_control_control_client_h["control_client.h"]:::c9
         n_include_ithaca_ap_control_control_server_h["control_server.h"]:::c9
@@ -100,12 +107,13 @@ flowchart LR
         n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
     end
     subgraph n_sg_examples["examples"]
-        n_examples_ap_probe_main_cpp["main.cpp"]:::c53
+        n_examples_ap_probe_main_cpp["main.cpp"]:::c55
     end
     subgraph n_sg_log["log"]
-        n_include_ithaca_log_log_h["log.h"]:::c67
+        n_include_ithaca_log_log_h["log.h"]:::c69
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_secure_fingerprint_h
+    n_include_ithaca_ap_connection_dns_pin_h --> n_include_ithaca_ap_secure_types_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_ap_secure_random_source_h
     n_include_ithaca_ap_control_control_client_h --> n_include_ithaca_ap_secure_relay_channel_h
     n_include_ithaca_ap_control_control_server_h --> n_include_ithaca_ap_secure_random_source_h
@@ -172,6 +180,7 @@ flowchart LR
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_src_ap_c_api_ap_c_device_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_c_api_c_api_support_h --> n_include_ithaca_ap_secure_random_source_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_control_control_client_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_control_control_client_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_src_ap_control_control_client_cpp --> n_include_ithaca_ap_secure_signatures_h
@@ -221,6 +230,7 @@ flowchart LR
     n_src_ap_secure_signatures_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_src_ap_secure_signatures_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_src_ap_secure_types_cpp --> n_include_ithaca_ap_secure_types_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_control_control_test_relay_h --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_ap_secure_relay_channel_h
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
@@ -363,6 +373,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

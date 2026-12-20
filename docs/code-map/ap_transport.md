@@ -37,13 +37,16 @@ flowchart LR
     subgraph n_sg_ap_connection["ap_connection"]
         n_include_ithaca_ap_connection_compat_h["compat.h"]:::c7
         n_include_ithaca_ap_connection_control_connection_h["control_connection.h"]:::c7
+        n_include_ithaca_ap_connection_dns_pin_h["dns_pin.h"]:::c7
         n_include_ithaca_ap_connection_link_events_h["link_events.h"]:::c7
         n_include_ithaca_ap_connection_session_connection_h["session_connection.h"]:::c7
         n_src_ap_connection_compat_cpp["compat.cpp"]:::c7
         n_src_ap_connection_control_connection_cpp["control_connection.cpp"]:::c7
+        n_src_ap_connection_dns_pin_cpp["dns_pin.cpp"]:::c7
         n_src_ap_connection_session_connection_cpp["session_connection.cpp"]:::c7
     end
     subgraph n_sg_ap_connection_tests["ap_connection-tests"]
+        n_tests_ap_connection_test_dns_pin_cpp["test_dns_pin.cpp"]:::c8
         n_tests_ap_connection_test_state_order_cpp["test_state_order.cpp"]:::c8
         n_tests_ap_network_network_test_util_h["network_test_util.h"]:::c8
         n_tests_ap_network_test_connections_cpp["test_connections.cpp"]:::c8
@@ -80,12 +83,12 @@ flowchart LR
         n_include_ithaca_crypto_x25519_h["x25519.h"]:::c51
     end
     subgraph n_sg_examples["examples"]
-        n_examples_ap_probe_main_cpp["main.cpp"]:::c53
+        n_examples_ap_probe_main_cpp["main.cpp"]:::c55
     end
     subgraph n_sg_net["net"]
-        n_include_ithaca_net_punch_h["punch.h"]:::c73
-        n_include_ithaca_net_socket_h["socket.h"]:::c73
-        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c73
+        n_include_ithaca_net_punch_h["punch.h"]:::c75
+        n_include_ithaca_net_socket_h["socket.h"]:::c75
+        n_include_ithaca_net_system_proxy_h["system_proxy.h"]:::c75
     end
     n_examples_ap_probe_main_cpp --> n_include_ithaca_ap_transport_relay_address_h
     n_include_ithaca_ap_connection_compat_h --> n_include_ithaca_ap_transport_link_h
@@ -94,6 +97,7 @@ flowchart LR
     n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_ap_transport_link_runner_h
     n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_ap_transport_relay_address_h
     n_include_ithaca_ap_connection_control_connection_h --> n_include_ithaca_ap_transport_transport_options_h
+    n_include_ithaca_ap_connection_dns_pin_h --> n_include_ithaca_ap_transport_transport_options_h
     n_include_ithaca_ap_connection_link_events_h --> n_include_ithaca_ap_transport_link_h
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_ap_transport_link_runner_h
     n_include_ithaca_ap_connection_session_connection_h --> n_include_ithaca_ap_transport_relay_address_h
@@ -129,6 +133,8 @@ flowchart LR
     n_src_ap_c_api_ap_c_connection_cpp --> n_include_ithaca_ap_transport_relay_address_h
     n_src_ap_connection_compat_cpp --> n_include_ithaca_ap_transport_http_client_h
     n_src_ap_connection_control_connection_cpp --> n_include_ithaca_ap_transport_websocket_link_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_transport_http_client_h
+    n_src_ap_connection_dns_pin_cpp --> n_include_ithaca_ap_transport_relay_address_h
     n_src_ap_connection_session_connection_cpp --> n_include_ithaca_ap_transport_websocket_link_h
     n_src_ap_device_candidates_h --> n_include_ithaca_ap_transport_relay_address_h
     n_src_ap_device_device_cpp --> n_include_ithaca_ap_transport_link_runner_h
@@ -179,6 +185,7 @@ flowchart LR
     n_src_ap_transport_websocket_link_cpp --> n_include_ithaca_crypto_random_h
     n_src_ap_transport_websocket_link_cpp --> n_include_ithaca_net_socket_h
     n_src_ap_transport_websocket_link_cpp --> n_src_ap_transport_secure_socket_h
+    n_tests_ap_connection_test_dns_pin_cpp --> n_include_ithaca_ap_transport_transport_options_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_transport_link_runner_h
     n_tests_ap_connection_test_state_order_cpp --> n_include_ithaca_ap_transport_memory_link_h
     n_tests_ap_network_network_test_util_h --> n_include_ithaca_ap_transport_link_h
@@ -299,6 +306,8 @@ flowchart LR
     classDef c99 fill:#fce7f3,stroke:#db2777,stroke-width:1px,color:#111827;
     classDef c100 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#111827;
     classDef c101 fill:#cffafe,stroke:#0891b2,stroke-width:1px,color:#111827;
+    classDef c102 fill:#ffe4e6,stroke:#e11d48,stroke-width:1px,color:#111827;
+    classDef c103 fill:#ecfccb,stroke:#65a30d,stroke-width:1px,color:#111827;
     classDef outside fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:4 3,color:#475569;
 ```
 

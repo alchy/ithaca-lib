@@ -58,6 +58,24 @@ se nevolají ani z GUI vlákna (pravidlo „GUI nikdy nečeká“); volá je pra
 | `ithaca/io/private_file.h` | `writePrivateFile` (atomický zápis souboru jen pro uživatele: POSIX `0600`, Windows chráněný ACL), `isPrivateFile`, `FileLock` (výhradní zámek souborem proti druhému procesu; druhý pokus dostane hned `Busy`, zámek zaniká s objektem i s procesem) |
 | `ithaca/io/work_dir.h` | `workDirPath`, `prepareWorkDir`, `isWorkDir`, `clearWorkDir`, `isValidWorkName` – smazatelná pracovní složka nástroje |
 
+**Soukromá složka (doplněk S19 bod 19, `ithaca/io/private_file.h`).** `ensurePrivateDirectory(cesta)`
+složku (i rodiče) založí a nastaví jí práva jen pro uživatele: POSIX `0700` (otevřená bez sledování
+odkazu, vlastník musí být uživatel procesu; volnější práva i bity setgid/sticky se zúží), Windows
+chráněná DACL s jediným záznamem pro uživatele. Opakované volání nevadí. Symbolický odkaz, soubor
+nebo cizí vlastník = `Io`, prázdná cesta = `InvalidArgument`; rodiče dostanou výchozí práva.
+`isPrivateDirectory(cesta)` → `true` jen pro složku uživatele bez přístupu dalších; odkaz = `false`,
+chybí = `NotFound`. Používá ji [crypto_platform](crypto_platform.md) a profil zařízení.
+
+```cpp
+if (const ithaca::Status dir = ithaca::io::ensurePrivateDirectory(profile_dir); !dir.ok()) return dir;
+```
+
+```python
+from ithaca.ap import platform            # Python: nad C API ap (ap_ensure_private_directory)
+platform.ensure_private_directory(profile_dir)
+assert platform.is_private_directory(profile_dir)
+```
+
 ## Klíčové typy
 
 **`io::Vfs`** – port souborového systému. Tvar je převzatý z `ithaca-legacy` (`bool` + text chyby),
