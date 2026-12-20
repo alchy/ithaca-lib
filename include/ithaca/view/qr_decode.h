@@ -16,7 +16,8 @@
 // Prevzato z WIP c51cdb1 (audit LIB-1, doplnek S19 bod 21) a opraveno: mez velikosti obrazu
 // (kQrMaxImageSide) a vypocty indexu v size_t (zadne preteceni int u cizich rozmeru), zadny
 // zahozeny vysledek cteni bitu. Text chyby nikdy neobsahuje dekodovana data (muze jit o tajemstvi TOTP).
-// Vstup je cizi (kamera, soubor): kazda chyba je Result, nikdy pad ani cteni mimo buffer.
+// Vstup je cizi (kamera, soubor): kazda chyba vstupu je Result, nikdy pad ani cteni mimo buffer.
+// Nedostatek pameti hlasi std::bad_alloc jako zbytek knihovny (komponenta view nema vlastni alokator).
 #pragma once
 
 #include <ithaca/core/result.h>
@@ -32,8 +33,9 @@
 
 namespace ithaca::view {
 
-// Nejvetsi sirka i vyska obrazu pro decodeQrImageGrayscale / decodeQrImageRgba (8K; vetsi = InvalidArgument).
-inline constexpr int kQrMaxImageSide = 8192;
+// Nejvetsi sirka i vyska obrazu pro decodeQrImageGrayscale / decodeQrImageRgba (4K; vetsi = InvalidArgument).
+// Pamet: integralni obraz 8 B na pixel + 1-2 B na pixel, u 4096 x 4096 tedy asi 170 MiB.
+inline constexpr int kQrMaxImageSide = 4096;
 
 namespace detail {
 
@@ -991,7 +993,7 @@ inline Result<std::string> decodeQrImageRgba(const uint8_t* rgba, int width, int
     if (rgba == nullptr || width < 21 || height < 21 || width > kQrMaxImageSide || height > kQrMaxImageSide) {
         return makeError(ErrorCode::InvalidArgument, "decodeQrImageRgba: invalid dimensions");
     }
-    if (stride_bytes <= 0) stride_bytes = width * 4;   // width <= 8192: bez preteceni
+    if (stride_bytes <= 0) stride_bytes = width * 4;   // width <= 4096: bez preteceni
     if (stride_bytes < width * 4) {
         return makeError(ErrorCode::InvalidArgument, "decodeQrImageRgba: stride_bytes < width * 4");
     }

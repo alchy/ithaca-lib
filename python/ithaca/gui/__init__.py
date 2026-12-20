@@ -196,7 +196,7 @@ def decode_qr_matrix(matrix: Sequence[Sequence[bool]]) -> bytes:
 def decode_qr(rgba: bytes, width: int, height: int, *, stride: int = 0) -> bytes:
     """Najde a precte QR kod v obrazu RGBA8 (napr. snimek kamery nebo nacteny soubor).
 
-    `stride` = bajtu na radek (0 = `width * 4`). Strana obrazu 21..8192 px. Vraci bajty obsahu;
+    `stride` = bajtu na radek (0 = `width * 4`). Strana obrazu 21..4096 px. Vraci bajty obsahu;
     chyba = `GuiError` (NotFound: v obraze QR neni; InvalidArgument, Format, VerificationFailed).
     Obsah muze byt tajemstvi (otpauth://): nelogovat.
     """

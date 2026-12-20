@@ -124,7 +124,7 @@ Generické sdílené komponenty nad `Ui` a `Canvas` (`view/qr_code.h`, `view/wid
 
   ```cpp
   namespace ithaca::view {
-  inline constexpr int kQrMaxImageSide = 8192;
+  inline constexpr int kQrMaxImageSide = 4096;
   Result<std::string> decodeQrModules(const uint8_t* modules, int size);   // size*size bajtů, 0 = světlý
   Result<std::string> decodeQrMatrix(const QrMatrix& matrix);              // např. z encodeQrCode
   Result<std::string> decodeQrImageRgba(const uint8_t* rgba, int width, int height, int stride_bytes = 0);
@@ -135,7 +135,7 @@ Generické sdílené komponenty nad `Ui` a `Canvas` (`view/qr_code.h`, `view/wid
   Umí verze 1..20, všechny úrovně opravy chyb (ECC – kolik poškozených modulů kód snese: L, M, Q, H),
   režimy Numeric, Alphanumeric, Byte a značku ECI (přeskočí ji). Vrací **bajty obsahu** v `std::string`
   (u textu UTF-8). Obraz: RGBA8 (4 bajty na pixel) nebo šedotónový (1 bajt), `stride` = bajtů na řádek
-  (0 = bez výplně), strana 21..`kQrMaxImageSide` px; buffer musí mít aspoň `stride*(height-1)` + řádek –
+  (0 = bez výplně), strana 21..`kQrMaxImageSide` (4096) px – paměť asi 10 B na pixel, u 4096 × 4096 kolem 170 MiB; buffer musí mít aspoň `stride*(height-1)` + řádek –
   délku funkce nezná (C API a Python ji kontrolují). Najde kód i natočený a mírně šikmý (perspektiva)
   při nerovnoměrném osvětlení. Chyby: `InvalidArgument` (rozměry, ukazatel), `NotFound` (v obraze QR
   není), `Format` (poškozená data), `VerificationFailed` (oprava chyb nestačí), `Unsupported` (režim
