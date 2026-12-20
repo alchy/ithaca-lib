@@ -21,6 +21,7 @@
 #include <ithaca/ap/identity/device_list.h>
 #include <ithaca/ap/secure/fingerprint.h>
 #include <ithaca/ap/secure/random_source.h>
+#include <ithaca/ap/secure/seal.h>
 #include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/p256.h>
 #include <ithaca/crypto/secret_bytes.h>
@@ -663,6 +664,61 @@ int32_t ap_p256_der_to_raw64(const uint8_t* der_sig, size_t der_size, ap_buffer*
         const Result<crypto::P256Signature> converted = crypto::p256DerToRaw64LowS(bytes.value());
         if (!converted.ok()) return converted.error();
         return give(out_raw64, ByteView(converted.value()));
+    });
+}
+
+// ---- Zapeceteni pro zarizeni (offline schranka) -----------------------------------------------------
+
+size_t ap_seal_to_device_overhead_bytes(void) { return secure::kSealToDeviceOverheadBytes; }
+
+int32_t ap_seal_to_device(const uint8_t* plaintext, size_t plaintext_size, const uint8_t* associated_data,
+                          size_t associated_data_size, const uint8_t* recipient_device_id, size_t device_id_size,
+                          const uint8_t* key_agreement_key, size_t key_agreement_key_size, ap_buffer* out_sealed) {
+    reset(out_sealed);
+    return guarded([&]() -> Status {
+        if (out_sealed == nullptr) return invalid("out_sealed is NULL");
+        const Result<ByteView> data = view(plaintext, plaintext_size);
+        if (!data.ok()) return data.error();
+        const Result<ByteView> aad = view(associated_data, associated_data_size);
+        if (!aad.ok()) return aad.error();
+        const auto device_id = fixedArray<32>(recipient_device_id, device_id_size, "recipient_device_id");
+        if (!device_id.ok()) return device_id.error();
+        const auto key = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+        if (!key.ok()) return key.error();
+        const Result<std::vector<uint8_t>> sealed =
+            secure::sealToDevice(data.value(), aad.value(), device_id.value(), key.value());
+        if (!sealed.ok()) return sealed.error();
+        return give(out_sealed, ByteView(sealed.value()));
+    });
+}
+
+int32_t ap_verify_key_agreement_signature(const uint8_t* signing_key, size_t signing_key_size,
+                                          const uint8_t* key_agreement_key, size_t key_agreement_key_size,
+                                          const uint8_t* signature, size_t signature_size) {
+    return guarded([&]() -> Status {
+        const auto signing = fixedArray<65>(signing_key, signing_key_size, "signing_key");
+        if (!signing.ok()) return signing.error();
+        const auto agreement = fixedArray<65>(key_agreement_key, key_agreement_key_size, "key_agreement_key");
+        if (!agreement.ok()) return agreement.error();
+        const auto proof = fixedArray<64>(signature, signature_size, "key_agreement_signature");
+        if (!proof.ok()) return proof.error();
+        return secure::verifyKeyAgreementSignature(signing.value(), agreement.value(), proof.value());
+    });
+}
+
+int32_t ap_open_from_device(const ap_device_keys* keys, const uint8_t* sealed, size_t sealed_size,
+                            const uint8_t* associated_data, size_t associated_data_size, ap_buffer* out_plaintext) {
+    reset(out_plaintext);
+    return guarded([&]() -> Status {
+        if (keys == nullptr) return invalid("keys is NULL");
+        if (out_plaintext == nullptr) return invalid("out_plaintext is NULL");
+        const Result<ByteView> input = view(sealed, sealed_size);
+        if (!input.ok()) return input.error();
+        const Result<ByteView> aad = view(associated_data, associated_data_size);
+        if (!aad.ok()) return aad.error();
+        const Result<crypto::SecretBytes> opened = secure::openFromDevice(input.value(), aad.value(), *keys->keys);
+        if (!opened.ok()) return opened.error();
+        return give(out_plaintext, opened.value().view());
     });
 }
 

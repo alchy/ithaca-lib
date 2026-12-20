@@ -524,4 +524,72 @@ Testovací sada v `python/tests/ap_api/` se spouští přes CTest (`ctest --test
 | `test_flows.py` | Všech 11 referenčních toků `control-flows.json` (`ControlClient` × `ControlServer` v paměti) bajt po bajtu. |
 | `test_session.py` | Koncově šifrované relace `DeviceSession`, výměna seznamů, přenos 1 MiB oběma směry, detekce podvržených rámců a odvolaných zařízení. |
 | `test_network.py` | Reálné TLS + WebSocket na `127.0.0.1`, ověřování X.509 certifikátů, `Connection`, `SessionConnection` (včetně `wake`) a `asyncio`. |
+| `test_primitives.py` | `ithaca.ap.primitives`: vektory RFC 4648, 9285, 2202, 4231, 7693, 9106 v Pythonu, shoda s `base64`/`hashlib`/`hmac` na náhodných datech, zlaté vektory `primitives.json` a `seal-to-device.json` (tytéž co C++), soukromý soubor a skartace. |
 | `test_device.py` | Fasáda `ap.Device` nad reálným TLS serverem a `DeviceRelay`: `with` bloky, registrace, párování, `HardwareKeys`, `gateway_state`, `invisible`, `secondary_relay`, kontakty, `group_edges_sync`, okamžité odpojení relací při `revoke` a `Session.wake` (zapamatování, přerušení `receive(-1)` z jiného vlákna – stejné případy jako C++ `test_ap_device_session`). |
+
+## 12. Primitiva pod protokolem (`ithaca.ap.primitives`)
+
+Funkce pro aplikace nad protokolem (TOTP, záloha, zámek, otisk přílohy, schránka). Volají tytéž
+funkce C++ přes C API ([ap_c](ap_c.md#primitiva)); výsledky jsou bajtově shodné s C++ (test
+`test_primitives.py` i C++ test `test_ap_secure_primitives_vectors` čtou tytéž vektory
+`tests/fixtures/ap/primitives.json`). Chyby jsou výjimky `ithaca.ap` (kap. 9), všechny podtřídy
+`ap.ApError` s `.code`, `.name`, `.message`: neplatný text = `FormatError`, parametry mimo meze nebo
+volání ve špatném pořadí = `InvalidArgumentError`, pozměněná data = `VerificationFailedError`, selhání
+knihovny = `InternalError`, ostatní `ApError` s `.name` `"NotFound"` (`.code` 2) nebo `"Io"` (3); `"Device"` (9) jen u
+`open_from_device`. Žádná primitiva nevrací `"Busy"` (ten je jen u zámku `io::FileLock` v C++).
+Úplná tabulka C++ ↔ C ↔ Python je v [crypto.md](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství). Data (klíče, zprávy, hesla) berou funkce jako
+`bytes`/`bytearray`/`memoryview`, text k dekódování (`*_decode`) jako `str`, cesty jako `str` nebo
+`pathlib.Path`; vracejí `bytes` nebo `str`. Funkce smí volat libovolné vlákno; jen jeden objekt `Sha256Stream` nesmí
+používat víc vláken najednou.
+
+| Funkce | Výsledek | Podrobnosti |
+|---|---|---|
+| `base32_encode(value, padding=True)` / `base32_decode(text, padding=True)` | `str` / `bytes` | RFC 4648; `padding=False` = bez `=` (seed TOTP z `otpauth://` bývá bez výplně); malá písmena jsou chyba ([core](core.md#kódování-textu-base32-crockford-base32-base45)) |
+| `crockford_encode(value)` / `crockford_decode(text, human=False)` | `str` / `bytes` | `human=True` přijme malá písmena, `I L O` a pomlčky |
+| `base45_encode(value)` / `base45_decode(text)` | `str` / `bytes` | RFC 9285 (text pro QR) |
+| `hmac_sha1(key, message)` / `hmac_sha512(key, message)` | `bytes` 20 / 64 B | RFC 2104 ([crypto](crypto.md#hmacsha1-hmacsha512)) |
+| `blake2b(message, output_size=64, key=b"")` | `bytes` | RFC 7693; výstup 1–64 B, klíč 0–64 B |
+| `Sha256Stream()` – `update(data)`, `finish()`, `reset()`, `close()`, `with` | `bytes` 32 B | po `finish()` je další `update`/`finish` `InvalidArgumentError` do `reset()`; po `close()` `ValueError`; jeden objekt v jednu chvíli jen jedno vlákno (střídání se synchronizací smí) |
+| `argon2id(password, salt, *, memory_kib, iterations, parallelism, output_size=32, secret=b"", associated_data=b"")` | `bytes` | RFC 9106; meze v [crypto](crypto.md#argon2id-argon2idwithsecret); blokuje (desítky až stovky ms) – ne z GUI vlákna, v `asyncio` přes `asyncio.to_thread` |
+| `SEAL_TO_DEVICE_OVERHEAD_BYTES` | `int` = 82 | |
+| `seal_to_device(plaintext, associated_data, recipient_device_id, key_agreement_key)` | `bytes` | `recipient_device_id` 32 B, `key_agreement_key` 65 B; `len = len(plaintext) + 82` ([ap_secure](ap_secure.md#zapečetění-pro-zařízení-sealtodevice-openfromdevice)) |
+| `verify_key_agreement_signature(signing_key, key_agreement_key, signature)` | `None` | ověří dohodový klíč příjemce před `seal_to_device`; neplatný podpis `VerificationFailedError`, klíč není bod nebo špatná délka `InvalidArgumentError` |
+| `open_from_device(keys, sealed, associated_data)` | `bytes` | `keys` = `ithaca.ap.core.DeviceKeys` |
+| `read_private_file(path, max_size)` / `shred_file(path)` | `bytes` / `None` | `path` = `str` nebo `pathlib.Path`; fail-closed čtení a skartace ([io](io.md#soukromý-soubor-čtení-a-skartace)) |
+
+**Tajemství v Pythonu:** `bytes` v Pythonu nejde spolehlivě vymazat. Paměť, kterou vrátila knihovna,
+se před uvolněním vynuluje (`ap_buffer_free`), ale kopie v objektu `bytes` zůstane, dokud ji neuklidí
+garbage collector. Pro dlouho žijící klíče proto raději C++ (`SecretBytes`); v Pythonu držte tajemství
+co nejkratší dobu a nelogujte je.
+
+```python
+import os
+from ithaca import ap
+from ithaca.ap import primitives
+import ithaca.ap.core as core
+
+# TOTP seed z otp-auth URI a jeden krok HOTP (RFC 4226)
+seed = primitives.base32_decode("JBSWY3DPEHPK3PXP", padding=False)
+mac = primitives.hmac_sha1(seed, (1).to_bytes(8, "big"))
+
+# Klíč zálohy z hesla
+salt = os.urandom(16)
+key = primitives.argon2id(b"heslo", salt, memory_kib=65536, iterations=3, parallelism=4, output_size=32)
+
+# Otisk velkého souboru po částech
+with primitives.Sha256Stream() as stream, open("priloha.bin", "rb") as handle:
+    for chunk in iter(lambda: handle.read(65536), b""):
+        stream.update(chunk)
+    digest = stream.finish()
+
+# Zapečetění pro jiné zařízení a otevření
+keys = core.DeviceKeys.generate()
+info = keys.describe()                                  # device_id, key_agreement_key
+box = primitives.seal_to_device(b"zprava", b"aad", info.device_id, info.key_agreement_key)
+assert primitives.open_from_device(keys, box, b"aad") == b"zprava"
+
+try:
+    primitives.base45_decode("GGW")                     # 65536 > 65535
+except ap.FormatError as error:
+    print(error)
+```

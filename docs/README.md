@@ -11,8 +11,8 @@ je v kořenovém [`../README.md`](../README.md).
 | [architecture.md](architecture.md) | závazný návrh: vrstvy, směr závislostí, vlákna, pravidla, pořadí stavby (milníky M0–M9) |
 | [layers.json](layers.json) | strojová podoba povolených závislostí mezi komponentami; hlídá ji test `test_layers` |
 | [api/third_party.md](api/third_party.md) | cizí knihovny: cíle CMake, kde se smí vkládat, známé obezličky |
-| [api/core.md](api/core.md), [api/log.md](api/log.md), [api/util.md](api/util.md) | `ithaca::core`: chyby a verze (`Result<T>`, `Status`), logger (kanály, úrovně, soubor s rotací, odběratelé, real-time fronta, cesta bez ořezu `logFull`), nástroje (adresář konfigurace, zpráva o pádu, i18n) |
-| [api/io.md](api/io.md) | `ithaca::io`: `Vfs` a nativní adaptér, soubory, JSON, předvolby, obrázek v paměti, otisky |
+| [api/core.md](api/core.md), [api/log.md](api/log.md), [api/util.md](api/util.md) | `ithaca::core`: chyby a verze (`Result<T>`, `Status`), logger (kanály, úrovně, soubor s rotací, odběratelé, real-time fronta, cesta bez ořezu `logFull`), nástroje (adresář konfigurace, zpráva o pádu, i18n), kódování textu Base32 / Crockford / Base45 |
+| [api/io.md](api/io.md) | `ithaca::io`: `Vfs` a nativní adaptér, soubory, JSON, předvolby, obrázek v paměti, otisky, soukromý soubor (zápis, fail-closed čtení, skartace) |
 | [api/artifact.md](api/artifact.md) | `ithaca::artifact`: normalizovaný soubor mezi moduly (hlavička + přílohy, atomický zápis, sledování změn) |
 | [api/audio.md](api/audio.md), [api/midi.md](api/midi.md) | `ithaca::audio_port`, `ithaca::audio`, `ithaca::midi_port`, `ithaca::midi`: porty, falešné adaptéry a adaptéry nad miniaudio a RtMidi |
 | [api/hooks.md](api/hooks.md) | `ithaca::hooks`: kontrakty hook vrstvy (snímek stavu, parametry, příkazy, služby, úlohy a zámky) |
@@ -25,11 +25,11 @@ je v kořenovém [`../README.md`](../README.md).
 | [api/tasks.md](api/tasks.md) | `ithaca::tasks`: správce úloh (strop vláken, fronta, zámky dat, doručení v `pump()`) a služby (příkazy za běhu, snímky s verzí) |
 | [api/process.md](api/process.md) | `ithaca::process`: podproces, JSON Lines, jednorázová úloha v Pythonu, trvalý pracovní proces |
 | [api/workflow.md](api/workflow.md) | `ithaca::workflow`: modul kroku, registr kroků, stav z hlaviček artefaktů, relace, příkazová řádka kroku |
-| [api/crypto.md](api/crypto.md) | `ithaca::crypto` (jen s `ITHACA_LIB_WITH_AP`): obálka nad mbedTLS – SHA-256, HMAC, HKDF, AEAD, X25519, P-256 (deterministický ECDSA, ECDH), náhoda, tajné bajty; port identity zařízení `DeviceKeys` |
+| [api/crypto.md](api/crypto.md) | `ithaca::crypto` (jen s `ITHACA_LIB_WITH_AP`): obálka nad mbedTLS – SHA-256 (i po částech), HMAC-SHA1/256/512, HKDF, AEAD, X25519, P-256 (deterministický ECDSA, ECDH), náhoda, tajné bajty; Argon2id a BLAKE2b (referenční kód Argon2); port identity zařízení `DeviceKeys` |
 | [api/net.md](api/net.md) | `ithaca::net` (jen s `ITHACA_LIB_WITH_AP`): sokety TCP nad Winsock a BSD sokety – spojení podle jména s mezí, neblokující čtení a zápis, čekání s budíkem, naslouchání |
 | [api/ap_codec.md](api/ap_codec.md) | `ithaca::ap_codec` (jen s `ITHACA_LIB_WITH_AP`): přísné deterministické CBOR, hex, UTF-8 |
 | [api/ap_events.md](api/ap_events.md) | `ithaca::ap_events`: deterministický log protokolu ap – katalog 93 událostí generovaný z `log-events.json`, kodér zprávy, zápis do `ithaca::log` |
-| [api/ap_secure.md](api/ap_secure.md) | `ithaca::ap_secure` (vrstva L2, bez I/O): obal relay (Noise NK) a ap obal (Noise NN) jako stavové automaty, rámce a výměna klíče, ověřovací rámec, otisky a párovací kód, obalení tajemství |
+| [api/ap_secure.md](api/ap_secure.md) | `ithaca::ap_secure` (vrstva L2, bez I/O): obal relay (Noise NK) a ap obal (Noise NN) jako stavové automaty, rámce a výměna klíče, ověřovací rámec, otisky a párovací kód, obalení tajemství, zapečetění pro zařízení (`sealToDevice` / `openFromDevice`) |
 | [api/ap_identity.md](api/ap_identity.md) | `ithaca::ap_identity` (vrstva L4, bez I/O): seznam zařízení podepsaný uživatelským klíčem, pravidla přijetí, nová verze seznamu, `DeviceListKeeper` |
 | [api/ap_control.md](api/ap_control.md) | `ithaca::ap_control` (vrstva L5, bez I/O): typované řídicí zprávy s přísným kodekem, automat zařízení `ControlClient`, automat relay `ControlServer`, který vydává příkazy a čeká na výsledky; relace mezi zařízeními `DeviceSession` (token nohy, ap obal, šifrovaný proud, řádné zavření) |
 | [api/ap_transport.md](api/ap_transport.md) | `ithaca::ap_transport` (vrstva L1): port `Link`, vlastní klient WebSocketu přes TLS, trubka v paměti, HTTP GET, vlákno spojení `LinkRunner` s opakováním pokusů; místo pro proxy (spike S7) |
@@ -37,8 +37,8 @@ je v kořenovém [`../README.md`](../README.md).
 | [api/ap_profile.md](api/ap_profile.md) | `ithaca::ap_profile`: profil zařízení na disku – soubory a jejich práva, identita, nastavení, účet se seznamem zařízení, připnutý klíč služby, zámek proti druhému procesu, chování k poškozeným souborům |
 | [api/ap_device.md](api/ap_device.md) | `ithaca::ap_device` (**fasáda L6**): třída `Device` – zařízení s profilem, řídicím spojením a relacemi; registrace, přidání zařízení, seznam, přejmenování a odvolání, události; relace `Session` (samostatná hlavička `session.h`, probuzení `wake()`) |
 | [api/ap_local_ui.md](api/ap_local_ui.md) | `ithaca::ap_local_web`: místní webové rozhraní pro libovolnou aplikaci – server HTTP jen na `127.0.0.1`, `UiBackend`, ochrana a token sezení (`LocalUi`), stránka vložená v programu; bez protokolu a bez SSH |
-| [api/ap_c.md](api/ap_c.md) | ploché C API `ap_c.h` a sdílená knihovna `ap` (cíl `ithaca::ap_shared`): pravidla rozhraní, seznam funkcí (`ap_client_*`, `ap_server_*`, `ap_session_*`), tvary JSON, čas záznamů logu, sestavení a instalace |
-| [api/ap_python.md](api/ap_python.md) | balíček Pythonu `ithaca.ap` (cffi nad C API): `ap.core` (včetně `DeviceSession` a příkladu od `connect` k datům), `ap.server` – rozhraní pro relay (příkazy a výsledky), kde se hledá sdílená knihovna |
+| [api/ap_c.md](api/ap_c.md) | ploché C API `ap_c.h` a sdílená knihovna `ap` (cíl `ithaca::ap_shared`): pravidla rozhraní, seznam funkcí (`ap_client_*`, `ap_server_*`, `ap_session_*`), tvary JSON, čas záznamů logu, sestavení a instalace, primitiva pod protokolem (Base32/45, HMAC, BLAKE2b, SHA-256 po částech, Argon2id, zapečetění, soukromý soubor) |
+| [api/ap_python.md](api/ap_python.md) | balíček Pythonu `ithaca.ap` (cffi nad C API): `ap.core` (včetně `DeviceSession` a příkladu od `connect` k datům), `ap.server` – rozhraní pro relay (příkazy a výsledky), kde se hledá sdílená knihovna, primitiva `ithaca.ap.primitives` |
 | [ap/design.md](ap/design.md) | `ithaca::ap`: zadání protokolu ap – vrstvy L0–L6 (síť, kryptografie, identita, služba, API pro C++ i Python), řezy R1–R8; zdroj pravdy pro projekt ap |
 | [protocols/ap-protocol.md](protocols/ap-protocol.md) | bajty protokolu ap na drátě (závazně): otisky, obal relay, ap obal, rámce, podpisy, obalení tajemství |
 | [protocols/ap-registry.md](protocols/ap-registry.md) | seznam zařízení (závazně): formát, podpis, pravidla přijetí, nová verze |

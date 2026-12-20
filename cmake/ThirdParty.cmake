@@ -17,6 +17,7 @@
 #   SDL3::SDL3-static     STATIC     SDL3 (vlastni CMakeLists v 3rd-party/sdl3)   [WITH_GUI]
 #   ithaca::3p_imgui      STATIC     Dear ImGui + backendy sdl3 a opengl3         [WITH_GUI]
 #   ithaca::3p_mbedtls    STATIC     mbedTLS 3.6 (PSA Crypto, bez TLS)            [WITH_AP]
+#   ithaca::3p_argon2     STATIC     Argon2 reference (Argon2id, BLAKE2b), bez vlaken [WITH_AP]
 #
 # Varovani z ciziho kodu: hlavicky se pridavaji jako SYSTEM (prekladac v nich nevaruje ani
 # pri prekladu naseho kodu) a prekladane cizi cile maji varovani vypnuta (-w, MSVC /w).
@@ -213,4 +214,47 @@ if(ITHACA_LIB_WITH_AP)
             target_link_libraries(ithaca_3p_mbedtls PUBLIC Threads::Threads)
         endif()
     endif()
+endif()
+
+# --- Argon2 reference (Argon2id a BLAKE2b pro komponentu crypto) ------------------------------
+# Referencni implementace PHC (RFC 9106) - mbedTLS 3.6 Argon2 ani BLAKE2b nema. Preklada se
+# prenosna varianta ref.c (ne opt.c s SSE) a bez vlaken (ARGON2_NO_THREADS: drahy se pocitaji
+# po sobe, vysledek je stejny). Verejne symboly ciziho kodu maji obecna jmena (initialize,
+# finalize, blake2b ...), proto se makry prejmenuji na ithaca_3p_argon2_* - nesrazi se s jinou
+# kopii Argon2 nebo BLAKE2 v aplikaci. Soubory v 3rd-party/argon2 se nemeni.
+if(ITHACA_LIB_WITH_AP)
+    ithaca_3p_require(argon2/src/argon2.c)
+    set(_argon2_dir "${ITHACA_LIB_3RD_PARTY_DIR}/argon2")
+    add_library(ithaca_3p_argon2 STATIC
+        "${_argon2_dir}/src/argon2.c"
+        "${_argon2_dir}/src/core.c"
+        "${_argon2_dir}/src/encoding.c"
+        "${_argon2_dir}/src/ref.c"
+        "${_argon2_dir}/src/thread.c"
+        "${_argon2_dir}/src/blake2/blake2b.c")
+    add_library(ithaca::3p_argon2 ALIAS ithaca_3p_argon2)
+    target_include_directories(ithaca_3p_argon2 SYSTEM PUBLIC "${_argon2_dir}/include" "${_argon2_dir}/src")
+    target_compile_definitions(ithaca_3p_argon2 PUBLIC ARGON2_NO_THREADS)
+    # Jmena z verejnych hlavicek argon2.h a blake2/blake2.h (vidi je i obalka v src/crypto).
+    set(_argon2_public_symbols
+        FLAG_clear_internal_memory argon2_ctx argon2_encodedlen argon2_error_message argon2_hash
+        argon2_type2string argon2_verify argon2_verify_ctx
+        argon2d_ctx argon2d_hash_encoded argon2d_hash_raw argon2d_verify argon2d_verify_ctx
+        argon2i_ctx argon2i_hash_encoded argon2i_hash_raw argon2i_verify argon2i_verify_ctx
+        argon2id_ctx argon2id_hash_encoded argon2id_hash_raw argon2id_verify argon2id_verify_ctx
+        blake2b blake2b_final blake2b_init blake2b_init_key blake2b_init_param blake2b_long blake2b_update)
+    # Vnitrni jmena (core.h, encoding.h): jen pri prekladu ciziho kodu, jinak by makra jako
+    # "initialize" prepsala identifikatory v hlavickach C++.
+    set(_argon2_private_symbols
+        allocate_memory b64len clear_internal_memory copy_block decode_string encode_string
+        fill_first_blocks fill_memory_blocks fill_segment finalize free_memory index_alpha
+        init_block_value initial_hash initialize numlen secure_wipe_memory validate_inputs xor_block)
+    foreach(_symbol IN LISTS _argon2_public_symbols)
+        target_compile_definitions(ithaca_3p_argon2 PUBLIC "${_symbol}=ithaca_3p_argon2_${_symbol}")
+    endforeach()
+    foreach(_symbol IN LISTS _argon2_private_symbols)
+        target_compile_definitions(ithaca_3p_argon2 PRIVATE "${_symbol}=ithaca_3p_argon2_${_symbol}")
+    endforeach()
+    set_target_properties(ithaca_3p_argon2 PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
+    ithaca_3p_silence(ithaca_3p_argon2)
 endif()

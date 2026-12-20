@@ -1,10 +1,13 @@
-# Cil ithaca::crypto (STATIC, jen s ITHACA_LIB_WITH_AP): tenka obalka nad mbedTLS (PSA Crypto),
+# Cil ithaca::crypto (STATIC, jen s ITHACA_LIB_WITH_AP): tenka obalka nad mbedTLS (PSA Crypto) a
+# referencnim Argon2 (Argon2id, BLAKE2b),
 # port identity zarizeni DeviceKeys se softwarovou implementaci a klient TLS (motor bez soketu,
 # overeni certifikatu ulozistem duvery systemu). Bez soketu a bez vlaken.
 # Viz docs/ap/design.md (A2, radek crypto) a docs/api/crypto.md.
 if(ITHACA_LIB_WITH_AP)
     add_library(ithaca_crypto STATIC
         aead.cpp
+        argon2.cpp
+        blake2b.cpp
         hash.cpp
         p256.cpp
         psa_support.cpp
@@ -29,7 +32,7 @@ if(ITHACA_LIB_WITH_AP)
     # mbedTLS je vnitrni detail: zadna verejna hlavicka z include/ithaca/crypto ho nevklada.
     target_link_libraries(ithaca_crypto
         PUBLIC  ithaca::core
-        PRIVATE ithaca::3p_mbedtls)
+        PRIVATE ithaca::3p_mbedtls ithaca::3p_argon2)
     if(WIN32)
         target_link_libraries(ithaca_crypto PRIVATE crypt32)
     elseif(APPLE)

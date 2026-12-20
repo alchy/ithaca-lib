@@ -8,11 +8,15 @@ flowchart LR
     subgraph n_sg_core_tests["core-tests"]
         n_tests_core_c_buffer_check_c["<b>c_buffer_check.c</b><br/>ithaca_c_buffer_check()"]:::c51
         n_tests_core_example_core_cpp["<b>example_core.cpp</b><br/>parsePort()<br/>checkLibraryVersion()<br/>ithaca::okStatus()<br/>describePort()"]:::c51
+        n_tests_core_test_base32_cpp["<b>test_base32.cpp</b><br/>base32Error()<br/>crockfordError()"]:::c51
+        n_tests_core_test_base45_cpp["<b>test_base45.cpp</b><br/>decodeError()"]:::c51
         n_tests_core_test_c_buffer_cpp["<b>test_c_buffer.cpp</b>"]:::c51
         n_tests_core_test_result_cpp["<b>test_result.cpp</b><br/>divide()<br/>checkPositive()<br/>ithaca::okStatus()<br/>r()"]:::c51
         n_tests_core_test_version_cpp["<b>test_version.cpp</b>"]:::c51
     end
     subgraph n_sg_core["core"]
+        n_include_ithaca_core_base32_h["base32.h"]:::c50
+        n_include_ithaca_core_base45_h["base45.h"]:::c50
         n_include_ithaca_core_c_buffer_h["c_buffer.h"]:::c50
         n_include_ithaca_core_result_h["result.h"]:::c50
         n_include_ithaca_core_version_h["version.h"]:::c50
@@ -20,6 +24,10 @@ flowchart LR
     n_tests_core_c_buffer_check_c --> n_include_ithaca_core_c_buffer_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_result_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_version_h
+    n_tests_core_test_base32_cpp --> n_include_ithaca_core_base32_h
+    n_tests_core_test_base32_cpp --> n_include_ithaca_core_result_h
+    n_tests_core_test_base45_cpp --> n_include_ithaca_core_base45_h
+    n_tests_core_test_base45_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_c_buffer_cpp --> n_include_ithaca_core_c_buffer_h
     n_tests_core_test_c_buffer_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_result_cpp --> n_include_ithaca_core_result_h
@@ -134,6 +142,8 @@ flowchart LR
 |---|---|---|---|---|
 | `tests/core/c_buffer_check.c` | Overeni, ze hlavicka core/c_buffer.h jde prelozit cistym C (bez ap_c.h) a ze kody AP_* maji ocekavane hodnoty. | core | – | `ithaca_c_buffer_check()` |
 | `tests/core/example_core.cpp` | Prekladany priklad ze stranky docs/api/core.md (kod mezi znackami je v dokumentaci). | core | – | `parsePort()`, `checkLibraryVersion()`, `ithaca::okStatus()`, `describePort()` |
+| `tests/core/test_base32.cpp` | Test Base32 (vektory RFC 4648, kap. 10) a Crockford Base32 (abeceda a aliasy podle specifikace): kodovani, striktni dekodovani a negativni pripady. | core | – | `base32Error()`, `crockfordError()` |
+| `tests/core/test_base45.cpp` | Test Base45: vektory RFC 9285 (kap. 4.3 a 4.4), meze z kap. 6 ("FGW" platne, "GGW" ne) a negativni pripady. | core | – | `decodeError()` |
 | `tests/core/test_c_buffer.cpp` | Test hlavicky core/c_buffer.h: preklad cistym C, shoda AP_* s ErrorCode, plneni a uvolneni bufferu s nulovanim. | core | – | – |
 | `tests/core/test_result.cpp` | Test Result<T>, Status a pomocnych funkci pro chyby. | core | – | `divide()`, `checkPositive()`, `ithaca::okStatus()`, `r()` |
 | `tests/core/test_version.cpp` | Test verze knihovny: retezec odpovida makrum i cislum z funkci. | core | – | – |

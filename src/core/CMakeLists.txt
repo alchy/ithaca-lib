@@ -1,5 +1,5 @@
 # Cil ithaca::core (STATIC): tri komponenty v jedne knihovne (docs/architecture.md, kap. 1.4 a 2.1):
-#   core  - Result / Status, verze                 (src/core, include/ithaca/core)
+#   core  - Result / Status, verze, Base32/Base45  (src/core, include/ithaca/core)
 #   log   - logger                                 (src/log,  include/ithaca/log)
 #   util  - konfigurace, zprava o padu, RT priorita, drobne nastroje (src/util, include/ithaca/util)
 # Smer zavislosti uvnitr cile: core <- util <- log. Hlida ho lint (test_layers).
@@ -7,6 +7,8 @@ set(_ithaca_log_dir  "${CMAKE_CURRENT_SOURCE_DIR}/../log")
 set(_ithaca_util_dir "${CMAKE_CURRENT_SOURCE_DIR}/../util")
 
 add_library(ithaca_core STATIC
+    base32.cpp
+    base45.cpp
     version.cpp
 
     "${_ithaca_log_dir}/app_log.cpp"

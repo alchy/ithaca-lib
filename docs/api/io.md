@@ -55,7 +55,7 @@ se nevolají ani z GUI vlákna (pravidlo „GUI nikdy nečeká“); volá je pra
 | `ithaca/io/hash.h` | `hashBytes`, `hashText`, `hashFile`, `hashHex`, `crcOfHandle`, `canonicalJson`, `canonicalNumber`, `hashJson` – otisk obsahu a kanonický JSON |
 | `ithaca/io/prefs.h` | `AppPrefs`, `readPrefs`, `writePrefs`, `RecentList`, `prefsFile`, `loadPrefsFile`, `savePrefsFile` – předvolby v `<app>.prefs.json` |
 | `ithaca/io/layered_config.h` | `LayeredConfig`, `ConfigLayer`, `configEnvName` – výchozí hodnoty → uživatelský soubor → prostředí a příkazová řádka |
-| `ithaca/io/private_file.h` | `writePrivateFile` (atomický zápis souboru jen pro uživatele: POSIX `0600`, Windows chráněný ACL), `isPrivateFile`, `FileLock` (výhradní zámek souborem proti druhému procesu; druhý pokus dostane hned `Busy`, zámek zaniká s objektem i s procesem) |
+| `ithaca/io/private_file.h` | `writePrivateFile` (atomický zápis souboru jen pro uživatele: POSIX `0600`, Windows chráněný ACL), `isPrivateFile`, `readPrivateFile` / `readPrivateFileInto` (fail-closed čtení, viz [níže](#soukromý-soubor-čtení-a-skartace)), `shredFile` (přepis nulami a smazání), `FileLock` (výhradní zámek souborem proti druhému procesu; druhý pokus dostane hned `Busy`, zámek zaniká s objektem i s procesem) |
 | `ithaca/io/work_dir.h` | `workDirPath`, `prepareWorkDir`, `isWorkDir`, `clearWorkDir`, `isValidWorkName` – smazatelná pracovní složka nástroje |
 
 ## Klíčové typy
@@ -155,6 +155,213 @@ zůstane) a **bez značky odmítne cokoli smazat** – překlep v cestě tak nes
 **`io::Image`** – obrázek v paměti (`Gray8`, `Rgb8`, `Rgba8`; řádky shora dolů, `stride` bajtů na
 řádek). `loadImage` čte PNG a JPG a převádí do požadovaného formátu (výchozí RGBA). `savePng` zapisuje
 8 bitů na kanál; **16bitové PNG knihovna nezapisuje** (stb to neumí, export jde přes Python).
+
+## Soukromý soubor: čtení a skartace
+
+Doplněk hlavičky `ithaca/io/private_file.h` – protějšek `writePrivateFile` pro klíče a stav, které
+nesmí číst jiný účet. Z Pythonu: `primitives.read_private_file`, `primitives.shred_file`
+([ap_python](ap_python.md#12-primitiva-pod-protokolem-ithacaapprimitives)).
+
+Výsledky (`Result`, `Status`), `SecretBytes` a mapování chyb do Pythonu a C popisuje
+[společný oddíl primitiv](crypto.md#společné-pro-všechna-primitiva-výsledek-chyby-bajty-tajemství).
+Zápis dělá stávající `Status io::writePrivateFile(const std::string& path, std::span<const uint8_t> data)`
+(atomicky: dočasný soubor + přejmenování, POSIX 0600, Windows chráněný ACL). **Existující soubor
+přepíše** – kdo „načte, a když není, vytvoří“, musí souběh dvou procesů vyloučit zámkem, jinak by si
+dva procesy mohly navzájem přepsat klíč. Zámek je ve stejné hlavičce:
+`static Result<std::unique_ptr<io::FileLock>> io::FileLock::acquire(const std::string& path)` – drží se
+po dobu života objektu, druhý pokus selže hned chybou `Busy`; soubor zámku nejde vytvořit (např. chybí
+složka) → `Io`. Soubor zámku na disku smí zůstat. C API ani Python zámek ani zápis soukromého souboru
+nemají – v C se klíč jen čte. Soubor zámku vznikne přesně na zadané cestě (doporučeno `klíč + ".lock"`, ve stejné složce). Druhé
+`acquire` téže cesty selže `Busy` i ve stejném procesu. V Pythonu zámek není; místo něj zápis do
+dočasného souboru (`O_CREAT | O_EXCL`, 0600) a atomické `os.link` na cílové jméno (viz příklad). Zámek C++ a `O_EXCL` Pythonu se navzájem **nevidí** –
+jeden soubor klíče má vytvářet jen jeden program (C++ nebo Python), ne oba. Práva `0o600` v Pythonu
+platí jen na POSIX; na Windows Python soukromý soubor nevytvoří – tam klíč vytvářejte z C++
+(Python kód pro Windows ať při chybějícím klíči skončí chybou, ne vytvořením). `os.open` hlásí
+`OSError`, ne `ap.ApError`.
+Chybějící **složka** na cestě dává při čtení také `NotFound` (ověřeno); zápis pak selže `Io` – složku si
+vytvoří volající. `Io` u čtení znamená, že **cíl cesty je** složka (ne soubor).
+
+```cpp
+Result<std::vector<uint8_t>> readPrivateFile(const std::string& path, size_t max_size);
+Result<size_t>               readPrivateFileInto(const std::string& path, std::span<uint8_t> buffer);
+Status                       shredFile(const std::string& path);
+```
+
+### `readPrivateFile`, `readPrivateFileInto`
+
+- **Účel:** přečíst celý soukromý soubor (cesta UTF-8) a odmítnout ho, když soukromý není
+  (**fail-closed**). Kontrola se dělá na **otevřeném** souboru, ne na cestě, takže ji nejde obejít
+  záměnou souboru mezi kontrolou a čtením:
+  - POSIX: `open(O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)` – symbolický odkaz v posledním článku cesty
+    se odmítne (odkazy ve složkách nad ním se nehlídají), pak `fstat`: běžný soubor, vlastník =
+    efektivní uživatel procesu, žádná práva pro skupinu a ostatní (`mode & 077 == 0`; 0600 i 0400 projdou).
+  - Windows: `CreateFileW` bez následování reparse pointu (odkaz se odmítne), běžný soubor na disku,
+    chráněný ACL, jehož povolující záznamy patří jen uživateli procesu (stejná pravidla jako `isPrivateFile`).
+- **Parametry:** `max_size` / `buffer.size()` je horní mez obsahu; větší soubor – i ten, který během
+  čtení naroste – je chyba. Spodní mez funkce nehlídá: **prázdný soubor je úspěch s 0 bajty** –
+  očekávanou délku (např. přesně 32 B klíče) kontroluje volající a jinou délku hlásí **vlastní chybou**:
+  v C++ `makeError(ErrorCode::Format, …)`, v Pythonu `ValueError`, v C návratem chyby z vlastní funkce.
+  Prázdný soubor (např. po pádu během zápisu) tak volající odmítne kontrolou délky.
+  `max_size` 0 je dovolené (projde jen prázdný soubor).
+- **Výsledek:** obsah (`readPrivateFile`), počet přečtených bajtů (`readPrivateFileInto`).
+- **Chyby:** `NotFound` (Python `ApError` s `name == "NotFound"`) – soubor není (volající např.
+  vygeneruje a uloží nový klíč); `Format` (Python `ap.FormatError`) – obsah nad mez; `Io` (Python
+  `ApError` s `name == "Io"`) – symbolický odkaz (i s neexistujícím cílem), složka nebo jiný než běžný
+  soubor, cizí vlastník nebo příliš široká
+  práva, čtení selhalo. Text chyby nese cestu, nikdy obsah. Python bere cestu jako `str` nebo `pathlib.Path`.
+- **Tajemství:** vektor z `readPrivateFile` se při zániku nenuluje – pro klíče použijte
+  `readPrivateFileInto` do `SecretBytes::mutableView()` (nebo vektor po použití vynulujte
+  `crypto::secureZero(v.data(), v.size())`). Při chybě může být buffer částečně přepsaný.
+- **Log:** odmítnutý soubor (práva, odkaz, mez, chyba čtení) zapíše varování do kanálu
+  `io.private_file` (cesta a důvod, nikdy obsah); chybějící soubor jen ladicí zprávu, úspěšné čtení
+  nic. Log jde do loggeru procesu (`log::Logger::instance()`, viz [log](log.md)) – i při volání z C
+a z Pythonu, protože funkce běží uvnitř knihovny (výchozí výstup loggeru; Python `logging` se nenapojuje); ladicí zprávy zapne
+  `log::Logger::instance().setChannelLevel("io.private_file", log::Severity::Debug)`.
+- **Co funkce nezaručují:** nekontrolují obsah (integritu ani původ – to je věc formátu souboru),
+  nehlídají odkazy ve složkách nad souborem a nechrání před procesy téhož uživatele ani před správcem
+  (root, Administrator).
+- **Vlákna:** libovolné mimo audio a GUI (čte disk).
+
+Úplný příklad „načti, a když klíč ještě není, vytvoř a ulož“:
+
+```cpp
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/random.h>
+#include <ithaca/crypto/secret_bytes.h>
+#include <ithaca/io/private_file.h>
+#include <memory>
+#include <string>
+using namespace ithaca;
+
+Result<crypto::SecretBytes> loadOrCreateKey(const std::string& path) {
+    // Zámek proti druhému procesu, který by klíč vytvářel současně (drží se do konce funkce).
+    Result<std::unique_ptr<io::FileLock>> lock = io::FileLock::acquire(path + ".lock");
+    if (!lock.ok()) return lock.error();                             // Busy = jiný proces právě pracuje
+
+    crypto::SecretBytes buffer(64);                                  // mez větší než klíč: delší soubor = Format
+    Result<size_t> read = io::readPrivateFileInto(path, buffer.mutableView());
+    if (read.ok()) {
+        if (read.value() != 32) return makeError(ErrorCode::Format, "key file must have 32 bytes: " + path);
+        return crypto::SecretBytes(buffer.view().first(32));
+    }
+    if (read.error().code != ErrorCode::NotFound) return read.error();   // Io / Format: fail-closed, nic nepřepisovat
+
+    crypto::SecretBytes key(32);
+    if (Status status = crypto::randomBytes(key.mutableView()); !status.ok()) return status;
+    if (Status status = io::writePrivateFile(path, key.view()); !status.ok()) return status;
+    return key;
+}
+```
+
+```python
+import os
+from pathlib import Path
+from ithaca import ap
+from ithaca.ap import primitives
+
+def load_or_create_key(path: Path) -> bytes:
+    try:
+        key = primitives.read_private_file(path, 64)
+        if len(key) != 32:
+            raise ValueError(f"{path}: klíč musí mít 32 B")   # vlastní chyba aplikace; poškozený soubor
+                                                              # (i prázdný po pádu) smaže uživatel nebo shred_file
+        return key
+    except ap.FormatError:
+        raise                                   # větší než mez – nepřepisovat
+    except ap.ApError as error:
+        if error.name != "NotFound":
+            raise                               # Io: odkaz, cizí práva – fail-closed
+    if os.name != "posix":
+        raise RuntimeError(f"{path}: klíč chybí; na Windows ho vytvoří program v C++")
+    key = os.urandom(32)                        # náhoda OS (CSPRNG)
+    # Python nemá writePrivateFile. Klíč se zapíše celý do dočasného souboru (0600, O_EXCL) a teprve
+    # pak se atomicky „přilinkuje“ na cílové jméno: os.link selže FileExistsError, když klíč mezitím
+    # vytvořil jiný proces – nic se nepřepíše a čtenář nikdy nevidí poloviční soubor.
+    temp = f"{path}.{os.getpid()}.tmp"
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(key)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.link(temp, path)                 # jiná OSError (FS bez pevných odkazů) jde volajícímu
+        except FileExistsError:
+            key = primitives.read_private_file(path, 64)   # souběh: platí klíč druhého procesu
+            if len(key) != 32:
+                raise ValueError(f"{path}: klíč musí mít 32 B")
+    finally:
+        os.unlink(temp)
+    return key
+```
+
+### `shredFile`
+
+- **Účel:** přepsat obsah souboru nulami, zapsat ho na disk (`fsync` / `FlushFileBuffers`) a soubor
+  smazat – krok „smazat data“ při wipe.
+- **Pravidla:**
+  - symbolický odkaz (reparse point) ani jiný než běžný soubor se **nenásleduje ani nemaže**; cíl
+    odkazu zůstane netknutý a vrátí se `Io`,
+  - když přepis selže (např. soubor bez práva zápisu), soubor se **přesto smaže** a vrátí se chyba
+    `Io`; když selže i smazání, kód je také `Io` a text chyby nese obě příčiny,
+  - na POSIX se maže jen tentýž soubor, který byl přepsán (zařízení a inode se ověří před `unlink`),
+  - chybějící soubor = `NotFound` (při mazání „všeho“ ho volající bere jako hotovo),
+  - pevné odkazy (hard link): přepíše se obsah souboru, takže o data přijdou **všechna** jména téhož
+    souboru; smaže se jen zadané jméno,
+  - po odmítnutí odkazu zůstane odkaz i jeho cíl na místě; volající ho smaže sám (`std::filesystem::remove`
+    smaže jen odkaz), pokud ho smazat chce.
+- **Chyby:** `NotFound`, `Io`.
+- **Log:** selhání (kromě `NotFound`) zapíše varování do kanálu `io.private_file`, úspěch ladicí zprávu.
+- **Bezpečnost:** na SSD, v souborových systémech s kopírováním při zápisu (APFS, Btrfs, ZFS),
+  v žurnálu a v zálohách (Time Machine, stínové kopie) může starý obsah fyzicky zůstat. Funkce je
+  jen pojistka navíc; skutečnou ochranou je šifrování dat a zničení klíče.
+- **Vlákna:** libovolné mimo audio a GUI.
+
+C (čtení):
+
+```c
+/* print_ap_error: pomocná funkce volajícího, viz crypto.md (společné konvence C) */
+#include <ithaca/ap/ap_c.h>
+#include <stdio.h>
+
+/* int32_t ap_read_private_file(const char* path, size_t max_size, ap_buffer* out_data); */
+ap_buffer key = {0};
+const int32_t rc = ap_read_private_file(path, 64, &key);
+if (rc == AP_NOT_FOUND) { /* klíč chybí: C API ho nevytváří - nahlásit, vytvoří ho program v C++ */ }
+else if (rc != AP_OK) print_ap_error("klíč");   /* AP_IO / AP_FORMAT: fail-closed */
+else if (key.size != 32) fprintf(stderr, "klíč nemá 32 B\n");          /* délku kontroluje volající */
+ap_buffer_free(&key);                                                    /* vynuluje */
+```
+
+Testy: `test_io_private_file_read_shred` (práva 0600 / 0400 / 0640 / 0604, symbolický odkaz, složka,
+chybějící soubor, mez velikosti; skartace: obsah přepsaný nulami, soubor bez práva zápisu se smaže,
+cíl odkazu zůstane).
+
+Při wipe se chyba jednoho souboru zaznamená a pokračuje se dalšími – smazat co nejvíc je důležitější
+než skončit u první chyby; na konci aplikace seznam selhání ukáže uživateli nebo zapíše do logu:
+
+```cpp
+std::vector<Error> failures;
+for (const std::string& path : files_to_wipe) {
+    const Status status = io::shredFile(path);
+    if (!status.ok() && status.code != ErrorCode::NotFound) failures.push_back(status);
+}
+```
+
+```python
+failures = []
+for path in files_to_wipe:
+    try:
+        primitives.shred_file(path)
+    except ap.ApError as error:
+        if error.name != "NotFound":
+            failures.append(error)
+```
+
+```c
+const int32_t rc = ap_shred_file(path);                       /* path: UTF-8, ukončený nulou */
+if (rc != AP_OK && rc != AP_NOT_FOUND) print_ap_error("shred");
+```
 
 ## Chyby
 

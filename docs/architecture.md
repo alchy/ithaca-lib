@@ -129,10 +129,10 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 
 | Cíl | Druh | Obsah | Staví se |
 |---|---|---|---|
-| `ithaca::core` | STATIC | `Result`, logger, util, adresář konfigurace, zpráva o pádu, RT priorita, i18n | vždy |
+| `ithaca::core` | STATIC | `Result`, logger, util, adresář konfigurace, zpráva o pádu, RT priorita, i18n, kódování textu Base32 / Crockford / Base45 | vždy |
 | `ithaca::hooks` | INTERFACE | kontrakty hook vrstvy (snímek stavu, parametry, příkazy, úlohy, služby) | vždy |
 | `ithaca::view` | INTERFACE | geometrie, mřížka, `Canvas`, `Ui`, vstup, role barev a písem | vždy |
-| `ithaca::io` | STATIC | `Vfs`, soubory, nativní adaptér, plochý JSON, předvolby, obrázek v paměti, sha1/crc32 | vždy |
+| `ithaca::io` | STATIC | `Vfs`, soubory, nativní adaptér, plochý JSON, předvolby, obrázek v paměti, sha1/crc32, soukromý soubor (zápis, fail-closed čtení, skartace) | vždy |
 | `ithaca::json` | INTERFACE | nlohmann/json z `3rd-party` | vždy |
 | `ithaca::pocketfft`, `ithaca::eigen` | INTERFACE | volitelné hlavičkové cíle cizích knihoven pro legacy (rozhodnutí L3); knihovna sama je nepoužívá | vždy |
 | `ithaca::audio_port`, `ithaca::midi_port`, `ithaca::video_port` | INTERFACE | porty; MIDI navíc `Event`, `parse`, `Queue`, jména portů | vždy |
@@ -148,7 +148,7 @@ Vnitřní hlavičky (např. obal ImGui) leží v `src/<vrstva>/` a nejsou na vkl
 | `ithaca::view3d_core` | INTERFACE | kamera, stereo, paprsek, picking (čistá matematika) | vždy |
 | `ithaca::view3d` | STATIC | viewport do textury, vrstvy scény, tah bodů | `ITHACA_LIB_WITH_VIEW3D` (vyžaduje GUI) |
 | `ithaca::render_api` | INTERFACE | jen hlavička rozhraní `render/renderer.h` (bez grafiky) | vždy |
-| `ithaca::crypto` | STATIC | obálka nad mbedTLS (hash, HKDF, AEAD, X25519, P-256), port identity zařízení `DeviceKeys`, klient TLS (`TlsClient`) s ověřením certifikátu úložištěm systému – L0 protokolu ap | `ITHACA_LIB_WITH_AP` (výchozí `OFF`) |
+| `ithaca::crypto` | STATIC | obálka nad mbedTLS (hash, HMAC-SHA1/256/512, SHA-256 po částech, HKDF, AEAD, X25519, P-256) a nad referenčním Argon2 (Argon2id, BLAKE2b; cíl `ithaca::3p_argon2`), port identity zařízení `DeviceKeys`, klient TLS (`TlsClient`) s ověřením certifikátu úložištěm systému – L0 protokolu ap | `ITHACA_LIB_WITH_AP` (výchozí `OFF`) |
 | `ithaca::net` | STATIC | sokety TCP (Winsock, BSD sokety): spojení podle jména, neblokující čtení a zápis, čekání s budíkem – L0, první síťový kód knihovny | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_codec` | STATIC | přísné deterministické CBOR, hex, UTF-8 – základ formátů ap | `ITHACA_LIB_WITH_AP` |
 | `ithaca::ap_events` | STATIC | katalog událostí logu ap (generovaný z `log-events.json`), kodér zprávy, zápis do loggeru | `ITHACA_LIB_WITH_AP` |

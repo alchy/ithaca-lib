@@ -9,10 +9,14 @@ flowchart LR
         n_tests_crypto_crypto_test_util_h["<b>crypto_test_util.h</b><br/>fromHex()<br/>toHex()<br/>bytesOf()"]:::c53
         n_tests_crypto_example_crypto_cpp["<b>example_crypto.cpp</b><br/>bytesOf()<br/>crypto::ByteView()<br/>Wrapped<br/>wrapFor()<br/>unwrap()"]:::c53
         n_tests_crypto_test_aead_cpp["<b>test_aead.cpp</b>"]:::c53
+        n_tests_crypto_test_argon2_cpp["<b>test_argon2.cpp</b><br/>filled()<br/>crypto::SecretBytes()<br/>salt()<br/>associated_data()"]:::c53
+        n_tests_crypto_test_blake2b_cpp["<b>test_blake2b.cpp</b><br/>selftestSequence()<br/>out()<br/>long_key()<br/>max_key()"]:::c53
         n_tests_crypto_test_device_keys_cpp["<b>test_device_keys.cpp</b><br/>seededKeys()<br/>off_curve()"]:::c53
         n_tests_crypto_test_hash_cpp["<b>test_hash.cpp</b><br/>sha256Hex()<br/>toHex()<br/>hmacHex()"]:::c53
+        n_tests_crypto_test_hmac_cpp["<b>test_hmac.cpp</b><br/>HmacVector<br/>key()"]:::c53
         n_tests_crypto_test_p256_cpp["<b>test_p256.cpp</b><br/>compressed()<br/>r_small()"]:::c53
         n_tests_crypto_test_secret_bytes_cpp["<b>test_secret_bytes.cpp</b><br/>zeros()<br/>secret()<br/>target()<br/>large()"]:::c53
+        n_tests_crypto_test_sha256_stream_cpp["<b>test_sha256_stream.cpp</b><br/>streamHex()<br/>toHex()<br/>data()<br/>moved()"]:::c53
         n_tests_crypto_test_x25519_cpp["<b>test_x25519.cpp</b>"]:::c53
     end
     subgraph n_sg_core["core"]
@@ -20,6 +24,8 @@ flowchart LR
     end
     subgraph n_sg_crypto["crypto"]
         n_include_ithaca_crypto_aead_h["aead.h"]:::c52
+        n_include_ithaca_crypto_argon2_h["argon2.h"]:::c52
+        n_include_ithaca_crypto_blake2b_h["blake2b.h"]:::c52
         n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c52
         n_include_ithaca_crypto_hash_h["hash.h"]:::c52
         n_include_ithaca_crypto_p256_h["p256.h"]:::c52
@@ -39,6 +45,12 @@ flowchart LR
     n_tests_crypto_test_aead_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_aead_cpp --> n_include_ithaca_crypto_aead_h
     n_tests_crypto_test_aead_cpp --> n_tests_crypto_crypto_test_util_h
+    n_tests_crypto_test_argon2_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_argon2_cpp --> n_include_ithaca_crypto_argon2_h
+    n_tests_crypto_test_argon2_cpp --> n_tests_crypto_crypto_test_util_h
+    n_tests_crypto_test_blake2b_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_blake2b_cpp --> n_include_ithaca_crypto_blake2b_h
+    n_tests_crypto_test_blake2b_cpp --> n_tests_crypto_crypto_test_util_h
     n_tests_crypto_test_device_keys_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_device_keys_cpp --> n_include_ithaca_crypto_device_keys_h
     n_tests_crypto_test_device_keys_cpp --> n_include_ithaca_crypto_hash_h
@@ -48,6 +60,9 @@ flowchart LR
     n_tests_crypto_test_hash_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_hash_cpp --> n_include_ithaca_crypto_hash_h
     n_tests_crypto_test_hash_cpp --> n_tests_crypto_crypto_test_util_h
+    n_tests_crypto_test_hmac_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_hmac_cpp --> n_include_ithaca_crypto_hash_h
+    n_tests_crypto_test_hmac_cpp --> n_tests_crypto_crypto_test_util_h
     n_tests_crypto_test_p256_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_p256_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_crypto_test_p256_cpp --> n_tests_crypto_crypto_test_util_h
@@ -55,6 +70,9 @@ flowchart LR
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_random_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_tests_crypto_test_secret_bytes_cpp --> n_tests_crypto_crypto_test_util_h
+    n_tests_crypto_test_sha256_stream_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_sha256_stream_cpp --> n_include_ithaca_crypto_hash_h
+    n_tests_crypto_test_sha256_stream_cpp --> n_tests_crypto_crypto_test_util_h
     n_tests_crypto_test_x25519_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_x25519_cpp --> n_include_ithaca_crypto_x25519_h
     n_tests_crypto_test_x25519_cpp --> n_tests_crypto_crypto_test_util_h
@@ -169,8 +187,12 @@ flowchart LR
 | `tests/crypto/crypto_test_util.h` | Pomocnici testu crypto: prevod hex <-> bajty a text -> bajty pro zname vektory. | crypto | – | `fromHex()`, `toHex()`, `bytesOf()` |
 | `tests/crypto/example_crypto.cpp` | Prekladany priklad ze stranky docs/api/crypto.md: obaleni tajemstvi pro zarizeni a podpis. | crypto, core | – | `bytesOf()`, `crypto::ByteView()`, `Wrapped`, `wrapFor()`, `unwrap()` |
 | `tests/crypto/test_aead.cpp` | Test AEAD: ChaCha20-Poly1305 (RFC 8439), AES-256-GCM (vektory NIST / McGrew-Viega), pozmenena data. | crypto, core | – | – |
+| `tests/crypto/test_argon2.cpp` | Test Argon2id: oficialni vektor RFC 9106, kap. 5.3 (tajemstvi, pridruzena data, 4 drahy), shoda argon2id a argon2idWithSecret, meze parametru. | crypto, core | – | `filled()`, `crypto::SecretBytes()`, `salt()`, `associated_data()` |
+| `tests/crypto/test_blake2b.cpp` | Test BLAKE2b: vektor RFC 7693 (priloha A) a samotest RFC 7693 (priloha E: bez klice i s klicem, delky 20-64 B), negativni pripady. | crypto, core | – | `selftestSequence()`, `out()`, `long_key()`, `max_key()` |
 | `tests/crypto/test_device_keys.cpp` | Test portu DeviceKeys nad SoftwareDeviceKeys: podpis, dohoda, klice ze semena, serializace. | crypto, core | – | `seededKeys()`, `off_curve()` |
 | `tests/crypto/test_hash.cpp` | Test SHA-256 (FIPS 180-4), HMAC-SHA256 (RFC 4231) a HKDF-SHA256 (RFC 5869) na znamych vektorech. | crypto, core | – | `sha256Hex()`, `toHex()`, `hmacHex()` |
+| `tests/crypto/test_hmac.cpp` | Test HMAC-SHA1 (RFC 2202, vsech 7 pripadu) a HMAC-SHA512 (RFC 4231, vsech 7 pripadu; pripad 5 zkraceny na 128 bitu). | crypto, core | – | `HmacVector`, `key()` |
 | `tests/crypto/test_p256.cpp` | Test P-256: deterministicky ECDSA (RFC 6979 A.2.5), ECDH (RFC 5903), validace bodu, negativni pripady. | crypto, core | – | `compressed()`, `r_small()` |
 | `tests/crypto/test_secret_bytes.cpp` | Test SecretBytes (vznik, kopie, presun), secureZero, constantTimeEqual a nahody. | crypto, core | – | `zeros()`, `secret()`, `target()`, `large()` |
+| `tests/crypto/test_sha256_stream.cpp` | Test Sha256Stream: shoda s sha256() pri libovolnem deleni dat (FIPS 180-4 vektory), dvojity finish, reset a presun. | crypto, core | – | `streamHex()`, `toHex()`, `data()`, `moved()` |
 | `tests/crypto/test_x25519.cpp` | Test X25519: vektory RFC 7748, nahodne pary, odmitnuti bodu maleho radu a kratkych vstupu. | crypto, core | – | – |

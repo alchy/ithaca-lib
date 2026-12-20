@@ -6,13 +6,18 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_core["core"]
+        n_include_ithaca_core_base32_h["<b>base32.h</b><br/>Base32Padding<br/>base32Encode()<br/>base32Decode()<br/>base32DecodeInto()<br/>CrockfordInput<br/>crockfordEncode()<br/>crockfordDecode()<br/>crockfordDecodeInto()<br/>… +2"]:::c50
+        n_include_ithaca_core_base45_h["<b>base45.h</b><br/>base45Encode()<br/>base45Decode()<br/>base45DecodeInto()"]:::c50
         n_include_ithaca_core_c_buffer_h["<b>c_buffer.h</b><br/>cResultCode()<br/>resetCBuffer()<br/>fillCBuffer()<br/>okStatus()<br/>releaseCBuffer()"]:::c50
         n_include_ithaca_core_result_h["<b>result.h</b><br/>ErrorCode<br/>errorCodeName()<br/>Error<br/>makeError()<br/>withSubcode()<br/>errorText()<br/>value()<br/>take()"]:::c50
         n_include_ithaca_core_version_h["<b>version.h</b><br/>versionString()<br/>versionMajor()<br/>versionMinor()<br/>versionPatch()"]:::c50
+        n_src_core_base32_cpp["<b>base32.cpp</b><br/>validSymbolCount()<br/>rfc4648Value()<br/>encodeWith()<br/>decodeSymbols()<br/>toVector()<br/>bytes()<br/>base32DecodeRequired()<br/>base32DecodeInto()<br/>… +8"]:::c50
+        n_src_core_base45_cpp["<b>base45.cpp</b><br/>base45Value()<br/>base45Encode()<br/>base45DecodeInto()<br/>base45Decode()<br/>bytes()"]:::c50
         n_src_core_version_cpp["<b>version.cpp</b><br/>versionString()"]:::c50
     end
     subgraph n_sg_ap_c["ap_c"]
         n_include_ithaca_ap_ap_c_extension_h["ap_c_extension.h"]:::c3
+        n_src_ap_c_api_ap_c_primitives_cpp["ap_c_primitives.cpp"]:::c3
         n_src_ap_c_api_c_api_support_h["c_api_support.h"]:::c3
         n_src_ap_c_api_json_values_h["json_values.h"]:::c3
     end
@@ -68,9 +73,13 @@ flowchart LR
         n_include_ithaca_ap_secure_noise_h["noise.h"]:::c21
         n_include_ithaca_ap_secure_random_source_h["random_source.h"]:::c21
         n_include_ithaca_ap_secure_relay_channel_h["relay_channel.h"]:::c21
+        n_include_ithaca_ap_secure_seal_h["seal.h"]:::c21
         n_include_ithaca_ap_secure_secret_wrap_h["secret_wrap.h"]:::c21
         n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
         n_src_ap_secure_channel_support_h["channel_support.h"]:::c21
+    end
+    subgraph n_sg_ap_secure_tests["ap_secure-tests"]
+        n_tests_ap_secure_test_primitives_vectors_cpp["test_primitives_vectors.cpp"]:::c22
     end
     subgraph n_sg_ap_testkit["ap_testkit"]
         n_include_ithaca_testkit_session_pair_h["session_pair.h"]:::c23
@@ -134,12 +143,16 @@ flowchart LR
     subgraph n_sg_core_tests["core-tests"]
         n_tests_core_c_buffer_check_c["c_buffer_check.c"]:::c51
         n_tests_core_example_core_cpp["example_core.cpp"]:::c51
+        n_tests_core_test_base32_cpp["test_base32.cpp"]:::c51
+        n_tests_core_test_base45_cpp["test_base45.cpp"]:::c51
         n_tests_core_test_c_buffer_cpp["test_c_buffer.cpp"]:::c51
         n_tests_core_test_result_cpp["test_result.cpp"]:::c51
         n_tests_core_test_version_cpp["test_version.cpp"]:::c51
     end
     subgraph n_sg_crypto["crypto"]
         n_include_ithaca_crypto_aead_h["aead.h"]:::c52
+        n_include_ithaca_crypto_argon2_h["argon2.h"]:::c52
+        n_include_ithaca_crypto_blake2b_h["blake2b.h"]:::c52
         n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c52
         n_include_ithaca_crypto_hash_h["hash.h"]:::c52
         n_include_ithaca_crypto_p256_h["p256.h"]:::c52
@@ -153,10 +166,14 @@ flowchart LR
     subgraph n_sg_crypto_tests["crypto-tests"]
         n_tests_crypto_example_crypto_cpp["example_crypto.cpp"]:::c53
         n_tests_crypto_test_aead_cpp["test_aead.cpp"]:::c53
+        n_tests_crypto_test_argon2_cpp["test_argon2.cpp"]:::c53
+        n_tests_crypto_test_blake2b_cpp["test_blake2b.cpp"]:::c53
         n_tests_crypto_test_device_keys_cpp["test_device_keys.cpp"]:::c53
         n_tests_crypto_test_hash_cpp["test_hash.cpp"]:::c53
+        n_tests_crypto_test_hmac_cpp["test_hmac.cpp"]:::c53
         n_tests_crypto_test_p256_cpp["test_p256.cpp"]:::c53
         n_tests_crypto_test_secret_bytes_cpp["test_secret_bytes.cpp"]:::c53
+        n_tests_crypto_test_sha256_stream_cpp["test_sha256_stream.cpp"]:::c53
         n_tests_crypto_test_x25519_cpp["test_x25519.cpp"]:::c53
     end
     subgraph n_sg_gui["gui"]
@@ -292,6 +309,7 @@ flowchart LR
     n_include_ithaca_ap_secure_noise_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_random_source_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_relay_channel_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_ap_secure_seal_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_secret_wrap_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_secure_signatures_h --> n_include_ithaca_core_result_h
     n_include_ithaca_ap_transport_http_client_h --> n_include_ithaca_core_result_h
@@ -311,8 +329,12 @@ flowchart LR
     n_include_ithaca_cb11_ports_weight_store_port_h --> n_include_ithaca_core_result_h
     n_include_ithaca_cb11_runtime_h --> n_include_ithaca_core_result_h
     n_include_ithaca_cb11_weights_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_core_base32_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_core_base45_h --> n_include_ithaca_core_result_h
     n_include_ithaca_core_c_buffer_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_aead_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_crypto_argon2_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_crypto_blake2b_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_device_keys_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_hash_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_p256_h --> n_include_ithaca_core_result_h
@@ -358,6 +380,8 @@ flowchart LR
     n_include_ithaca_workflow_session_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_state_h --> n_include_ithaca_core_result_h
     n_include_ithaca_workflow_step_h --> n_include_ithaca_core_result_h
+    n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_core_base32_h
+    n_src_ap_c_api_ap_c_primitives_cpp --> n_include_ithaca_core_base45_h
     n_src_ap_c_api_c_api_support_h --> n_include_ithaca_core_result_h
     n_src_ap_c_api_json_values_h --> n_include_ithaca_core_result_h
     n_src_ap_device_candidates_h --> n_include_ithaca_core_result_h
@@ -375,6 +399,8 @@ flowchart LR
     n_src_ap_transport_secure_socket_cpp --> n_include_ithaca_core_version_h
     n_src_ap_transport_udp_link_cpp --> n_include_ithaca_core_result_h
     n_src_artifact_artifact_cpp --> n_include_ithaca_core_version_h
+    n_src_core_base32_cpp --> n_include_ithaca_core_base32_h
+    n_src_core_base45_cpp --> n_include_ithaca_core_base45_h
     n_src_core_version_cpp --> n_include_ithaca_core_version_h
     n_src_crypto_psa_support_h --> n_include_ithaca_core_result_h
     n_src_crypto_tls_internal_h --> n_include_ithaca_core_result_h
@@ -387,6 +413,8 @@ flowchart LR
     n_src_render_gl_scene_h --> n_include_ithaca_core_result_h
     n_tests_ap_c_api_header_order_check_c --> n_include_ithaca_core_c_buffer_h
     n_tests_ap_c_api_test_ap_c_cpp --> n_include_ithaca_core_c_buffer_h
+    n_tests_ap_secure_test_primitives_vectors_cpp --> n_include_ithaca_core_base32_h
+    n_tests_ap_secure_test_primitives_vectors_cpp --> n_include_ithaca_core_base45_h
     n_tests_ap_transport_test_noise_datagram_link_cpp --> n_include_ithaca_core_result_h
     n_tests_ap_transport_test_proxy_tunnel_cpp --> n_include_ithaca_core_result_h
     n_tests_ap_transport_test_udp_link_cpp --> n_include_ithaca_core_result_h
@@ -398,16 +426,24 @@ flowchart LR
     n_tests_core_c_buffer_check_c --> n_include_ithaca_core_c_buffer_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_result_h
     n_tests_core_example_core_cpp --> n_include_ithaca_core_version_h
+    n_tests_core_test_base32_cpp --> n_include_ithaca_core_base32_h
+    n_tests_core_test_base32_cpp --> n_include_ithaca_core_result_h
+    n_tests_core_test_base45_cpp --> n_include_ithaca_core_base45_h
+    n_tests_core_test_base45_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_c_buffer_cpp --> n_include_ithaca_core_c_buffer_h
     n_tests_core_test_c_buffer_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_result_cpp --> n_include_ithaca_core_result_h
     n_tests_core_test_version_cpp --> n_include_ithaca_core_version_h
     n_tests_crypto_example_crypto_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_aead_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_argon2_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_blake2b_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_device_keys_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_hash_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_hmac_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_p256_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_secret_bytes_cpp --> n_include_ithaca_core_result_h
+    n_tests_crypto_test_sha256_stream_cpp --> n_include_ithaca_core_result_h
     n_tests_crypto_test_x25519_cpp --> n_include_ithaca_core_result_h
     n_tests_hooks_test_service_state_cpp --> n_include_ithaca_core_result_h
     n_tests_io_example_io_cpp --> n_include_ithaca_core_result_h
@@ -535,7 +571,11 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
+| `include/ithaca/core/base32.h` | Base32 podle RFC 4648 (s vyplni '=' nebo bez ni) a Crockford Base32: kodovani bajtu a striktni dekodovani. | – | any | `Base32Padding`, `base32Encode()`, `base32Decode()`, `base32DecodeInto()`, `CrockfordInput`, `crockfordEncode()`, `crockfordDecode()`, `crockfordDecodeInto()`, `crockfordSymbol()`, `crockfordValue()` |
+| `include/ithaca/core/base45.h` | Base45 podle RFC 9285 (text pro alfanumericky rezim QR kodu): kodovani bajtu a striktni dekodovani. | – | any | `base45Encode()`, `base45Decode()`, `base45DecodeInto()` |
 | `include/ithaca/core/c_buffer.h` | Spolecny tvar pameti a kodu chyb pro plocha C rozhrani (ap_buffer, AP_*) bez zavislosti na protokolu ap; v C++ pomocnici pro plneni a uvolneni bufferu a prevod ErrorCode na AP_*. | – | any | `cResultCode()`, `resetCBuffer()`, `fillCBuffer()`, `okStatus()`, `releaseCBuffer()` |
 | `include/ithaca/core/result.h` | Jednotne hlaseni chyb hodnotou: ErrorCode, Error (Status) a Result<T>. | – | any | `ErrorCode`, `errorCodeName()`, `Error`, `makeError()`, `withSubcode()`, `errorText()`, `value()`, `take()` |
 | `include/ithaca/core/version.h` | Verze knihovny ithaca-lib: cisla verze a funkce vracejici retezec verze. | – | any | `versionString()`, `versionMajor()`, `versionMinor()`, `versionPatch()` |
+| `src/core/base32.cpp` | Implementace Base32 (RFC 4648) a Crockford Base32: kodovani a striktni dekodovani. | – | any | `validSymbolCount()`, `rfc4648Value()`, `encodeWith()`, `decodeSymbols()`, `toVector()`, `bytes()`, `base32DecodeRequired()`, `base32DecodeInto()`, `base32DecodeNone()`, `crockfordDecodeCanonical()`, `crockfordDecodeInto()`, `crockfordDecodeHuman()`, `base32Encode()`, `base32Decode()`, `crockfordValue()`, `crockfordDecode()` |
+| `src/core/base45.cpp` | Implementace Base45 (RFC 9285): kodovani a striktni dekodovani. | – | any | `base45Value()`, `base45Encode()`, `base45DecodeInto()`, `base45Decode()`, `bytes()` |
 | `src/core/version.cpp` | Implementace funkci vracejicich verzi knihovny. | – | any | `versionString()` |

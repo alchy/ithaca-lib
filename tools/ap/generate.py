@@ -27,6 +27,7 @@ import ap_flows as flows  # noqa: E402
 import ap_formats as fmt  # noqa: E402
 import ap_log_catalog as catalog  # noqa: E402
 import ap_noise as noise  # noqa: E402
+import ap_primitives as primitives  # noqa: E402
 
 ROOT = HERE.parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "ap"
@@ -593,6 +594,55 @@ def build_secret_wrap(w):
     }
 
 
+
+def build_seal_to_device(w):
+    """Zapeceteni pro zarizeni (ap-protocol.md, kap. 8.1): prijemce MacBook, AAD = popisek || id odesilatele."""
+    associated_data = b"example-mailbox/1" + w.pc.device_id
+    items = []
+    for size in (0, 1, 100):
+        plaintext = (seed("seal plaintext") * 4)[:size]
+        ephemeral, scalar = p256_seed_key("seal ephemeral key %d" % size)
+        sealed, details = fmt.seal_to_device(plaintext, associated_data, w.mac.device_id, w.mac.key_agreement_key,
+                                             ephemeral)
+        assert fmt.open_from_device(sealed, associated_data, w.mac.device_id, w.mac.agreement_private) == plaintext
+        items.append({"plaintext": hexa(plaintext), "ephemeral_private_scalar": "%064x" % scalar,
+                      "shared_secret": hexa(details["shared_secret"]), "info": hexa(details["info"]),
+                      "key": hexa(details["key"]), "sealed": hexa(sealed), "opens": True})
+    sealed = bytes.fromhex(items[2]["sealed"])
+    invalid_point = sealed[:1] + bytes([0x04]) + bytes(64) + sealed[66:]
+    negative = []
+    for description, blob, data, device in [
+        ("zmeneny posledni bajt znacky", sealed[:-1] + bytes([sealed[-1] ^ 1]), associated_data, w.mac),
+        ("jina pridruzena data", sealed, associated_data + b"x", w.mac),
+        ("jiny prijemce (PC-pracovna)", sealed, associated_data, w.pc),
+        ("neznama verze", bytes([2]) + sealed[1:], associated_data, w.mac),
+        ("jednorazovy klic neni bod krivky", invalid_point, associated_data, w.mac),
+    ]:
+        assert fmt.open_from_device(blob, data, device.device_id, device.agreement_private) is None
+        negative.append({"description": description, "sealed": hexa(blob), "associated_data": hexa(data),
+                         "recipient": device.name, "opens": False})
+    return {
+        "description": "Zapeceteni dat pro jedno zarizeni: verze 0x01, jednorazovy P-256 + dohodovy klic prijemce "
+                       "(ECDH), HKDF-SHA256 s info \"ap-seal/1\", AES-256-GCM s pridruzenymi daty volajiciho. "
+                       "ap-protocol.md, kap. 8.1. Rezie je vzdy 82 B.",
+        "fields": {
+            "overhead": "velikost(sealed) - velikost(plaintext)",
+            "recipient": "zarizeni prijemce (pevne klice ze seminek)",
+            "associated_data": "AAD: \"example-mailbox/1\" || device_id odesilatele (PC-pracovna)",
+            "ephemeral_private_scalar": "jednorazovy soukromy klic odesilatele (pevny jen ve vektoru)",
+            "info": "info pro HKDF: \"ap-seal/1\" || L(device_id prijemce) || L(E) || L(key_agreement_key)",
+            "key": "klic AES-256-GCM = HKDF-SHA256(sul prazdna, IKM = shared_secret, info, 32 B)",
+            "sealed": "0x01 || E (65 B) || sifrovy text || znacka (16 B); nonce 12 nul",
+            "negative": "zapeceteni, ktera se nesmi otevrit (recipient = jmeno zarizeni)",
+        },
+        "overhead": fmt.SEAL_OVERHEAD,
+        "recipient": w.mac.describe(),
+        "other_device": w.pc.describe(),
+        "associated_data": hexa(associated_data),
+        "items": items,
+        "negative": negative,
+    }
+
 # --- seznam zarizeni -----------------------------------------------------------------------------
 
 def readable(value):
@@ -1039,6 +1089,8 @@ def build_all():
         "noise-nk.json": nk,
         "noise-nn.json": nn,
         "secret-wrap.json": build_secret_wrap(w),
+        "seal-to-device.json": build_seal_to_device(w),
+        "primitives.json": primitives.build(seed),
         "device-list.json": build_device_list(w),
         "messages.json": messages,
         "log-events.json": build_log(w),
@@ -1070,6 +1122,8 @@ def self_tests():
                 "0834e36ad29a83bf2bc9385e491d6099c8fdf9d1ed67aa7ea5f51f93782857a9")
     if fmt.ecdsa_sign(key, b"sample").hex() != expected:
         errors.append("podpis neodpovida vektoru RFC 6979 A.2.5 (Low-S)")
+    # Vektory RFC pro primitiva (Base32, Base45, Argon2id).
+    errors += primitives.self_tests()
     # Verejne vektory Noise.
     for vector in PUBLIC_NOISE:
         handshake_hash, ciphertexts = run_public_noise(vector)
