@@ -260,6 +260,7 @@ class ProjectTest(ServerCase):
             "screens": "screens.md",
             "rules": "pravidla.md",
             "lessons": "poznatky.md",
+            "pages": [{"key": "haiku", "label": "Haiku review", "path": "manifest.md", "journal_task_prefix": "haiku-"}],
             "gui": {"documents": [{"title": "Základ", "path": "design/zaklad.md"}],
                     "applications": [{"id": "apchat", "title": "APChat", "section": "relay", "mockup": "v2/app.html",
                                       "documents": [{"title": "GUI APChat", "path": "design/apchat.md"}]}]},
@@ -269,6 +270,7 @@ class ProjectTest(ServerCase):
             "document_roots": {"docs": "docs", "single": "single.md", "missing": "neni"},
             "codemap_roots": {"none": "neni"},
         }
+        (self.root / "manifest.md").write_text("# Manifest\n\nH1 až H6\n", encoding="utf-8")
         for variant in ("v1", "v2"):
             folder = self.root / "mock" / variant
             folder.mkdir(parents=True)
@@ -647,6 +649,20 @@ class ProjectTest(ServerCase):
         self.assertEqual(data["font_sizes"], [13.0])
         for path in ("/api/gui/neni/tokens", "/api/gui/apchat/jine", "/api/gui/apchat"):
             self.assertEqual(self.raw(path)[0], 404, path)
+
+    def test_pages(self):
+        _status, meta = self.call("GET", "/api/meta")
+        self.assertEqual(meta["project"]["pages"], [{"key": "haiku", "label": "Haiku review"}])
+        self.call("POST", "/api/journal", {"agent": "a", "section": "core", "task": "haiku-doc:x", "text": "verdikt"})
+        self.call("POST", "/api/journal", {"agent": "a", "section": "core", "task": "jine", "text": "nic"})
+        _status, data = self.call("GET", "/api/pages/haiku")
+        self.assertIn("H1 až H6", data["markdown"])
+        self.assertEqual([r["task"] for r in data["journal"]], ["haiku-doc:x"])
+        self.assertEqual(self.raw("/api/pages/neni")[0], 404)
+        with self.assertRaises(project.ProjectError):
+            project._pages([{"key": "Spatne", "label": "x", "path": "a.md"}], self.root)
+        with self.assertRaises(project.ProjectError):
+            project._pages([{"key": "a", "label": "x"}], self.root)
 
     def test_rules(self):
         _status, data = self.call("GET", "/api/rules")

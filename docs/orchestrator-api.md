@@ -238,6 +238,7 @@ neexistují (`404`).
 | `screens` | Markdown katalogu obrazovek GUI (brána `gui-conformance`) |
 | `mockups` | seznam `{section, variant, file, binding}`: HTML mockup GUI pro úsek; `binding: true` = závazná varianta |
 | `rules` | Markdown pravidel a poznatků projektu (záložka Pravidla) |
+| `pages` | vlastní globální karty: `[{key, label, path, journal_task_prefix}]`; karta ukáže Markdown ze `path` a záznamy deníku, jejichž `task` začíná `journal_task_prefix` (např. karta „Haiku review“ s manifestem kontrol a záznamy `haiku-…`) |
 | `lessons` | samostatný Markdown poznatků (tabulka pod nadpisem „Poznatky“, sloupce podle záhlaví ID, Datum, Poznatek, Důsledek); bez klíče se poznatky berou z tabulky v `rules` |
 | `gui` | `{documents: [{title, path}], applications: [{id, title, section, mockup: "varianta/stránka.html", documents: [{title, path}]}]}` – záložka GUI design |
 
@@ -494,6 +495,7 @@ snímek), `match`, `deviation`. GUI ukáže vlevo mockup, vpravo snímek a formu
 
 | Operace | Cesta | Popis |
 |---|---|---|
+| `GET` | `/api/pages/<key>` | `{key, label, path, markdown, journal_task_prefix, journal: [...], warnings}`; seznam karet je v `/api/meta` → `project.pages`. |
 | `GET` | `/api/rules` | `{path, markdown, lessons: [{id, date, lesson, consequence}], lessons_path, lessons_markdown, warnings}` ze souboru `rules` (a `lessons`); poznatky = první tabulka v sekci s nadpisem obsahujícím „Poznat“; `id` ze sloupce ID nebo z tučného `**P-01**` na začátku poznatku. |
 | `GET` | `/api/sails` | Index plachet `{generated_at, source, segments: [{name, title, file, modules}], nodes: [{id, section, layer, boundary, depends_on, used_by, library}], violations: {cycles, forbidden, drift}, reduced_edges}`. |
 

@@ -70,6 +70,10 @@ function applyProject(meta) {
   TABS.backlog.label = "Úkoly a otázky";
   // Zalozka GUI design jen kdyz je v project.json klic gui.
   state.nav = meta.project.gui ? GLOBAL_NAV : GLOBAL_NAV.filter((key) => key !== "gui");
+  // Vlastni stranky (project.json pages) jako globalni zalozky za "Pravidla".
+  const pageTabs = (meta.project.pages || []).map((page) => "page-" + page.key);
+  for (const page of meta.project.pages || []) PROJECT_TABS["page-" + page.key] = { label: page.label, page: page.key };
+  if (pageTabs.length) state.nav = state.nav.flatMap((key) => (key === "rules" ? [key].concat(pageTabs) : [key]));
   TABS.streams.add = TABS.streams.add.concat(["progress"]);
   // Projektove zalozky pred "Mapa kodu" a "Dokumentace API".
   const tail = { codemap: TABS.codemap, docs: TABS.docs };
@@ -1376,6 +1380,32 @@ async function renderRules() {
     renderMarkdown(data.lessons_markdown, lessons, null);
     content.append(lessons);
   }
+}
+
+// --- Vlastni stranka (project.json pages): dokument + zaznamy deniku podle prefixu ulohy ---
+
+async function renderPage() {
+  const content = $("content");
+  content.replaceChildren();
+  const data = await api("GET", "pages/" + encodeURIComponent(TABS[state.tab].page));
+  for (const warning of data.warnings) content.append(el("div", "source", "⚠ " + warning));
+  content.append(el("div", "hint", "Zdroj: " + data.path + " · mění ho jen koordinátor."));
+  const article = el("article", "doc-article");
+  renderMarkdown(data.markdown, article, null);
+  content.append(article);
+  if (!data.journal_task_prefix) return;
+  content.append(el("h2", "", "Záznamy deníku (úloha „" + data.journal_task_prefix + "…“): " + data.journal.length));
+  if (!data.journal.length) { content.append(el("div", "hint", "Zatím žádné záznamy.")); return; }
+  const table = el("table", "page-journal");
+  const head = el("tr");
+  for (const name of ["Čas", "Úsek", "Agent", "Úloha", "Záznam"]) head.append(el("th", "", name));
+  table.append(head);
+  for (const row of data.journal) {
+    const line = el("tr");
+    for (const value of [row.created_at || "", row.section || "", row.agent || "", row.task || "", row.text || ""]) line.append(el("td", "", String(value)));
+    table.append(line);
+  }
+  content.append(table);
 }
 
 // Odkaz na prehledu: pocet poznatku a posledni tri.
