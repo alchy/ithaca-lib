@@ -281,3 +281,23 @@ TEST_CASE("dns_pin: parseDohPinResponse a lookupDnsServiceKeyPin (AD, konflikty,
     CHECK(non_sys.fqdn == "_ap.relay.example.org");
     CHECK(non_sys.source == "local");
 }
+
+using namespace ithaca::ap::connection;
+
+TEST_CASE("dns_pin: odpoved DoH se zaznamem bez ciselneho typu je Unavailable, ne NotFound") {
+    const std::string body = R"({"Status":0,"AD":false,"Answer":[{"name":"_ap.relay.example.org.","data":"x"}]})";
+    const DnsPinLookup lookup = parseDohPinResponse(body, "_ap.relay.example.org", "cloudflare-dns.com");
+    CHECK(lookup.status == DnsPinStatus::Unavailable);
+    CHECK(lookup.detail.find("type") != std::string::npos);
+}
+
+TEST_CASE("dns_pin: kdyz selzou oba resolvery, detail nese duvod obou (audit H-01, ztraceny duvod)") {
+    transport::TransportOptions options;
+    options.proxy = "http://127.0.0.1:1";   // port 1: spojeni odmitnuto hned, bez site
+    options.connect_timeout_ms = 2000;
+    const DnsPinLookup lookup = lookupDnsServiceKeyPin("relay.example.org", options);
+    CHECK(lookup.status == DnsPinStatus::Unavailable);
+    INFO(lookup.detail);
+    CHECK(lookup.detail.find("cloudflare-dns.com") != std::string::npos);
+    CHECK(lookup.detail.find("dns.google") != std::string::npos);
+}

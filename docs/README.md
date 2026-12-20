@@ -79,7 +79,7 @@ Kde je sestavení ověřené:
 | Systém | Překladač | Sestavení | Stav |
 |---|---|---|---|
 | macOS | Apple clang | vše zapnuté (okno, zvuk, MIDI, 3D) | původní vývojová platforma; komponenty ap na macOS zatím nikdo nepřekládal |
-| Windows 11 | MSVC 19.44 (Visual Studio 2022), Ninja | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_AP=ON` | ověřeno: 155 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení, fasáda s profilem) |
+| Windows 11 | MSVC 19.44 (Visual Studio 2022), Ninja | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_AP=ON` | ověřeno: 155 testů projde (včetně sítě: `net`, TLS, WebSocket, spojení, fasáda s profilem); stav před doplňkem `crypto_platform` – jeho testy na Windows zatím neběžely |
 | Linux (Rocky Linux 10) | GCC 14.4.1, CMake 3.31, Makefiles | bez okna, zvuku, MIDI a 3D, s `ITHACA_LIB_WITH_AP=ON` | ověřeno před přidáním relace mezi zařízeními (`DeviceSession`): 134 testů ze 134 včetně `ap_control`, C API, sdílené knihovny `libap.so` a balíčku Pythonu `ap` (s balíčky z `python/requirements.txt` a `python/ithaca/ap/requirements.txt`; bez nich se 4 testy přeskočí). **Síťové komponenty (`net`, TLS, `ap_transport`, `ap_connection`) na Linuxu ani macOS zatím nikdo nepřekládal** – pustit `ctest -R "test_net_|test_ap_transport|test_ap_network"` |
 
 Okno, zvuk, MIDI a 3D na Windows a na Linuxu ověřené nejsou.

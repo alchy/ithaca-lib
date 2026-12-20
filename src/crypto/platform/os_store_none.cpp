@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   Adapter uloziste OS pro systemy bez podpory (Linux a dalsi): kazda operace vraci Unsupported.
-// @depends   -
+// @depends   core
 // @thread    any
 //
 // WIP (audit-fixes) mel na Linuxu klic sifrujici klic (KEK) v jadernem keyringu uzivatele (@u). Ten neni trvaly: po

@@ -372,7 +372,12 @@ DnsPinLookup parseDohPinResponse(std::string_view json_body, std::string_view fq
             return out;
         }
         const auto type_it = rr.find("type");
-        if (type_it == rr.end() || !type_it->is_number_integer()) continue;
+        if (type_it == rr.end() || !type_it->is_number_integer()) {
+            // Zaznam bez ciselneho typu = poskozena odpoved resolveru, ne "zaznam neni".
+            out.status = DnsPinStatus::Unavailable;
+            out.detail = "DoH Answer item has no integer type";
+            return out;
+        }
         if (type_it->get<int>() != 16) continue;   // 16 = DNS TXT
 
         const auto data_it = rr.find("data");

@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   Adapter uloziste OS pro Windows: tajemstvi v obalce DPAPI (soubor jen pro uzivatele) a par klicu P-256 v NCrypt (TPM 2.0, jinak softwarovy KSP).
-// @depends   util, io, crypto
+// @depends   core, util, io, crypto
 // @thread    any
 //
 // Prevzato z WIP (audit-fixes, src/crypto/platform_secret_store.cpp a platform_device_keys.cpp, casti
@@ -349,7 +349,11 @@ Result<Key> createKey(NCRYPT_PROV_HANDLE provider, LPCWSTR algorithm, const std:
                                &read_size, NCRYPT_SILENT_FLAG);
     if (status != ERROR_SUCCESS || read_size != sizeof(read_policy) ||
         (read_policy & (NCRYPT_ALLOW_EXPORT_FLAG | NCRYPT_ALLOW_PLAINTEXT_EXPORT_FLAG)) != 0) {
-        return makeError(ErrorCode::Device, std::string(kind) + ": the new key is exportable or its policy cannot be read");
+        // Klic uz je trvale ulozen: smazat ho tady (createNative ho nevidi), chyba mazani se pripoji.
+        std::string message = std::string(kind) + ": the new key is exportable or its policy cannot be read";
+        const SECURITY_STATUS deleted = NCryptDeleteKey(key.release(), NCRYPT_SILENT_FLAG);
+        if (deleted != ERROR_SUCCESS) message += "; cleanup failed: NCryptDeleteKey (" + ncryptStatus(deleted) + ")";
+        return makeError(ErrorCode::Device, message);
     }
     return key;
 }

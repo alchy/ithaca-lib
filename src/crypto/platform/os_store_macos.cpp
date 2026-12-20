@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   Adapter uloziste OS pro macOS: tajemstvi v Keychain (generic password) a par klicu P-256 v Secure Enclave.
-// @depends   -
+// @depends   core, crypto
 // @thread    any
 //
 // Prevzato z WIP (audit-fixes, src/crypto/platform_store_internal.cpp a platform_device_keys.cpp, casti
@@ -105,6 +105,8 @@ Result<bool> addPassword(const SecretSlot& slot, ByteView secret) {
 }
 
 // -34018 errSecMissingEntitlement: proces bez entitlementu (CLI, test, adhoc podpis) Secure Enclave nesmi.
+// errSecParam a errSecNoSuchAttr vraci SecKeyCreateRandomKey, kdyz stroj nebo SDK atribut
+// kSecAttrTokenIDSecureEnclave nezna (Mac bez cipu T2/Apple Silicon): i to znamena "cip neni".
 bool secureEnclaveUnavailable(long code) noexcept {
     return code == -34018 || code == errSecUnimplemented || code == errSecNotAvailable || code == errSecParam ||
            code == errSecNoSuchAttr;

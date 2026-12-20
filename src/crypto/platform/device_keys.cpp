@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   PlatformDeviceKeys: pravidla fail-closed (znacka v profilu, osirely klic, zadna nova identita), samotest a volba uloziste nad adapterem OS.
-// @depends   util, io, crypto
+// @depends   core, util, io, crypto
 // @thread    any
 //
 // Prevzato z WIP (audit-fixes, src/crypto/platform_device_keys.cpp) a upraveno: OS cast v adapterech
