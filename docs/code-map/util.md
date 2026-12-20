@@ -42,7 +42,6 @@ flowchart LR
     subgraph n_sg_crypto_platform["crypto_platform"]
         n_src_crypto_platform_device_keys_cpp["device_keys.cpp"]:::c54
         n_src_crypto_platform_os_store_windows_cpp["os_store_windows.cpp"]:::c54
-        n_src_crypto_platform_secret_store_cpp["secret_store.cpp"]:::c54
     end
     subgraph n_sg_gui["gui"]
         n_src_gui_app_host_cpp["app_host.cpp"]:::c57
@@ -106,7 +105,6 @@ flowchart LR
     n_src_artifact_artifact_cpp --> n_include_ithaca_util_iso_time_h
     n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_crypto_platform_os_store_windows_cpp --> n_include_ithaca_util_utf8_path_h
-    n_src_crypto_platform_secret_store_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_gui_app_host_cpp --> n_include_ithaca_util_config_dir_h
     n_src_gui_app_host_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_gui_imgui_canvas_cpp --> n_include_ithaca_util_i18n_h

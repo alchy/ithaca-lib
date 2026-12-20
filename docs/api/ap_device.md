@@ -93,7 +93,7 @@ session.value()->close();
 | Skupina | Metody |
 |---|---|
 | otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `protocol_versions` (výchozí `{1}`; `{1, 2}` zapne párování se závazkem, schránku a push), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
-| stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `logger()` – logger událostí protokolu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
+| stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `logger()` – logger událostí protokolu; `setSetting(key, value)` → `Status` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
@@ -118,6 +118,9 @@ chování beze změny): bez `primary_service_key_pin` zjistí `connect()` klíč
 `Options::dns_pin_resolver` (typ `connection::DnsPinResolver` = `std::function<DnsPinLookup(std::string_view host)>`)
 dotaz nahradí (testy, vlastní resolver); volá se z vlákna, které volá `connect()`. Pin = připnutý
 klíč služby relay; primární relay = relay z nastavení `relay` (ne záložní `secondary_relay`).
+Výsledek posledního dotazu je v C++ `DeviceStatus::dns_pin_status` (`std::optional<DnsPinStatus>`,
+`nullopt` = nedotazováno), v Pythonu `dev.status().dns_pin` (text `"found"`, `"not_found"`, … nebo `None`).
+`connect()` s `ok()` znamená zahájené spojení; dokončení hlásí `waitConnected(ms)` a `status()`.
 
 | Výsledek DNS | Pin v profilu | `connect()` |
 |---|---|---|

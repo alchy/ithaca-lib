@@ -157,8 +157,12 @@ Status deleteEnclaveKey(const std::string& tag) {
     CfOwned<CFMutableDictionaryRef> query = tag_data ? enclaveKeyQuery(tag_data.get()) : CfOwned<CFMutableDictionaryRef>();
     if (!query) return makeError(ErrorCode::Internal, "macos_secure_enclave: out of memory");
     const OSStatus status = SecItemDelete(query.get());
-    // Bez entitlementu klic v Secure Enclave vzniknout nemohl: neni co mazat.
-    if (status == errSecSuccess || status == errSecItemNotFound || secureEnclaveUnavailable(status)) return okStatus();
+    if (status == errSecSuccess || status == errSecItemNotFound) return okStatus();
+    // Proces bez entitlementu nevidi, zda klic existuje (mohl ho zalozit podepsany build): Unsupported,
+    // o tom, zda to vadi, rozhoduje volajici podle znacky profilu (PlatformDeviceKeys::deleteKeys).
+    if (secureEnclaveUnavailable(status)) {
+        return makeError(ErrorCode::Unsupported, "macos_secure_enclave: cannot delete, not available to this process (" + statusText(status) + ")");
+    }
     return makeError(ErrorCode::Device, "macos_secure_enclave: SecItemDelete failed (" + statusText(status) + ")");
 }
 

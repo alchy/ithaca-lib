@@ -35,6 +35,9 @@ Windows) balíček najde automaticky v tomto pořadí:
 3. složka samotného Python balíčku `python/ithaca/gui/` (přibalená distribuce),
 4. složky `build*/gui/` v kořeni repozitáře `ithaca-lib`.
 
+Když knihovnu, hlavičku `gui_c.h` nebo balíček `cffi` nenajde, vyvolá `gui.LibraryNotFoundError`
+(podtřída `gui.GuiError`); text říká, kde hledal a kterou proměnnou nastavit.
+
 ---
 
 ## 5minutový rychlý start: První okno na 10 řádků
@@ -193,6 +196,9 @@ except gui.GuiError as chyba:                      # chyba.error_name: "NotFound
 
 Chyba všech tří funkcí (`encode_qr`, `decode_qr`, `decode_qr_matrix`) je výjimka `gui.GuiError` s atributy
 `error_name` (např. `"NotFound"`, `"InvalidArgument"`, `"Format"`, `"VerificationFailed"`), `code` a `detail`.
+Podpisy: `gui.decode_qr(rgba: bytes, width: int, height: int, *, stride: int = 0) -> bytes` (`stride` =
+bajtů na řádek, 0 = `width * 4`), `gui.decode_qr_matrix(matrix: Sequence[Sequence[bool]]) -> bytes`
+(čtvercová matice, `True` = tmavý modul – přesně tvar, který vrací `encode_qr`).
 Obě funkce vracejí `bytes` (text dekódujte `.decode("utf-8")`). Obsah může být tajemství
 (`otpauth://`): nelogujte ho. Krátký buffer (méně bajtů, než žádá šířka, výška a `stride`) je
 `InvalidArgument`, nikdy čtení mimo paměť. C funkce: `ithaca_gui_decode_qr_modules`, `ithaca_gui_decode_qr_rgba`.

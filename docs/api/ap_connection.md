@@ -230,7 +230,7 @@ Funkce:
 | `parseDnsTxtPinRecord(text)` | rozbor jednoho záznamu (holý text, v uvozovkách i více segmentů). `Ok(nullopt)` = cizí záznam; porušený `v=ap1` = `Format`; `fp` nesedí = `VerificationFailed` |
 | `isPublicDnsHostname(jméno)` | `false` pro IP literály, jména bez tečky, `localhost` a `.localhost`, `.local`, `.test`, `.invalid`, `.example`, jméno s portem nebo chybným tvarem |
 | `parseDohPinResponse(json, fqdn, zdroj)` | rozbor odpovědi DoH (`Status`, `AD`, `Answer`) → `DnsPinLookup`; `zdroj` se jen zkopíruje do `source` |
-| `lookupDnsServiceKeyPin(jméno, volby)` | dotaz přes DoH (Cloudflare, při nedostupnosti Google); z `volby` (`TransportOptions`) bere proxy, User-Agent a meze času, důvěra TLS je vždy systémová. Blokuje nejvýš ~10 s – volat z pracovního vlákna, nikdy z GUI. Chybu nehází: vše je ve `status` a `detail` (u nedostupnosti obou resolverů oba důvody) |
+| `lookupDnsServiceKeyPin(jméno, volby)` | dotaz přes DoH (Cloudflare, při nedostupnosti Google); z `volby` (`TransportOptions`) bere proxy, User-Agent a meze času, důvěra TLS je vždy systémová. Blokuje nejvýš 2 × 5 s (`open_timeout_ms` se ořízne na 5 s na resolver) plus překlad jmen resolverů – volat z pracovního vlákna, nikdy z GUI. Chybu nehází: vše je ve `status` a `detail` (důvod nedostupného resolveru je v `detail` i tehdy, když záložní odpověděl) |
 
 `DnsPinLookup::status`: `Found` (klíč a otisk vyplněné; `dnssec_authenticated` = DoH vrátil `AD`),
 `NotFound` (jméno nebo záznam není), `SkippedLocal` (jméno není veřejné nebo volby nesou testovací
@@ -239,13 +239,19 @@ nebo dva záznamy s různým klíčem – vždy odmítnout). Na DoH odchází je
 
 Doporučené chování aplikace (tak to dělá `Device` s `verify_dns_pin`): `Found` → klíč z DNS je pin;
 `InvalidRecord` → odmítnout spojení; `NotFound`, `SkippedLocal`, `Unavailable` → použít dříve uložený
-pin, a když žádný není, spojení odmítnout (nikdy nepřijmout klíč naslepo). Komponenta sama neloguje;
+pin, a když žádný není, spojení odmítnout (nikdy nepřijmout klíč naslepo).
+`Found` platí i bez DNSSEC (`dnssec_authenticated == false`): důvěra stojí na TLS spojení k veřejnému
+resolveru; DNSSEC se jen hlásí (`Device` ho ukáže v `pin_source` jako `dns_txt_dnssec`).
+`fingerprint` u `Found` je vždy spočtený z klíče (`secure::serviceKeyFingerprint`), i když záznam `fp`
+nemá. Klíč z `compat` porovnává se `service_key` `Device` sám (shoda všech 32 bajtů); kdo volá jen
+`lookupDnsServiceKeyPin`, porovná pole bajtů stejně. Komponenta sama neloguje;
 stav a `detail` loguje volající.
 
 Python (`from ithaca.ap import platform`): `parse_dns_txt_pin(text)` → `None` (cizí záznam) nebo záznam
 s `service_key` a `fingerprint` (`bytes` nebo `None`); porušený záznam = `ap.FormatError`, `fp` nesedí =
 `ap.VerificationFailedError`. `is_public_dns_hostname(jméno) -> bool`. `parse_doh_pin_response(body: bytes,
-fqdn, source)` a `lookup_dns_pin(host, transport=None)` vracejí záznam s poli `status` (`"found"`,
+fqdn, source)` a `lookup_dns_pin(host, transport=None)` (`transport` = slovník voleb jako u `ap.Device`,
+např. `{"proxy": "none"}`) vracejí objekt s atributy `status` (`"found"`,
 `"not_found"`, `"skipped_local"`, `"unavailable"`, `"invalid_record"`), `fqdn`, `service_key`, `fingerprint`
 (`bytes` nebo `None`), `dnssec_authenticated`, `source`, `detail`; výjimku nevyhazují.
 

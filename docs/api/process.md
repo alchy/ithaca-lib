@@ -189,8 +189,8 @@ Výchozí limity (`WorkerOptions`): `hello` 10 s, `ack` 5 s, `ping` po 2 s ticha
 `NotFound` s příkazem, jak prostředí vytvořit. `joinPathList(paths)` spojí cesty pro `PYTHONPATH`
 (`:` / `;`).
 
-**Pomocný program vedle aplikace** (doplněk S19 bod 23 – seznam doplňků ithaca-lib v kanonu; audit
-LIB-1). Aplikace spouští pomocné programy, které leží ve stejné složce jako ona (např. oddělený proces
+**Pomocný program vedle aplikace** (původ: doplněk č. 23 ze seznamu doplňků ithaca-lib v kanonu projektu,
+nález auditu LIB-1 – jen odkaz, pro použití není potřeba). Aplikace spouští pomocné programy, které leží ve stejné složce jako ona (např. oddělený proces
 `ap-totp` s tajemstvími TOTP). Cestu k nim nesmí brát z `PATH`, z pracovní složky ani z `argv[0]` –
 tam může útočník podstrčit vlastní program.
 
@@ -226,7 +226,9 @@ Python skripty ithaca-lib žádný program vedle sebe nespouštějí.
 
 using namespace ithaca;
 
-Status startEnclave() {
+// `enclave` patří službě (člen objektu) a musí žít, dokud má program běžet: destruktor `Process`
+// ukončí celý strom procesů.
+Status startEnclave(process::Process& enclave) {
 const Result<std::string> helper = process::resolveSiblingExecutable("ap-totp");
 if (!helper.ok()) {
     // helper.error().code: ErrorCode::NotFound = instalace je neúplná; Io = podezřelý soubor (odkaz,
@@ -235,7 +237,6 @@ if (!helper.ok()) {
 }
 process::ProcessSpec spec;
 spec.args = {helper.value(), "--serve"};
-process::Process enclave;
 return enclave.start(spec);
 }
 ```

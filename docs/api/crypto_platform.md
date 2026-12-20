@@ -50,8 +50,10 @@ v OS chybí, **nikdy nezaloží novou identitu potichu**.
 - **Nic není RT-bezpečné.** Volání úložiště OS blokují (čip odpovídá desítky milisekund, první
   přístup ke klíčence může čekat na uživatele). Nevolat z audio ani z GUI vlákna.
 - Metody `PlatformDeviceKeys` smí volat víc vláken – objekt je řadí vlastním zámkem.
-- `open()` drží zámek souborem `<metadata_dir>/.ithaca_pdk_<id>.lock` po celou dobu života objektu:
-  druhý proces (nebo druhý objekt) se stejným profilem dostane hned `Busy`.
+- `open()` drží zámek souborem `<metadata_dir>/.ithaca_pdk_<id>.lock` jen po dobu svého běhu (zakládání
+  nebo otevírání): souběžné `open()` téhož profilu v jiném procesu dostane hned `Busy`. Otevřený objekt
+  zámek nedrží – výhradní přístup k profilu za běhu hlídá zámek profilu v `ap_profile`. V Pythonu tedy
+  není co uvolňovat; objekt stačí zahodit.
 - `open()` a `deleteKeys()` blokují (úložiště OS, zámek souborem); volat z pracovního vlákna, ne z GUI.
 - Funkce `PlatformSecretStore` lze volat z libovolného vlákna; souběžné `loadOrCreateSecret` téhož
   tajemství vrátí všem stejnou hodnotu (zápis jen „když ještě není“).
@@ -131,7 +133,13 @@ Metody:
   u `macos_keychain` zpětné načtení uložených klíčů z klíčenky.
 - `profileIdFromDirectory(cesta)` → 64 hex znaků (SHA-256 normalizované absolutní cesty).
 - `deleteKeys(options)` → smaže klíče všech druhů, tajemství i značku (i bez otevření). Nic smazat = OK.
-- `sign`, `signingPublicKey`, `agree`, `keyAgreementPublicKey` – port `DeviceKeys`.
+  Čip, ke kterému proces nemá přístup (macOS bez entitlementu, Windows bez TPM), vrátí `Unsupported`
+  jen tehdy, když značka profilu říká, že klíče jsou právě v něm (jinak by smazání hlásilo úspěch a klíč
+  v čipu zůstal). Poškozená nebo cizí značka smazání neblokuje.
+- `sign`, `signingPublicKey`, `agree`, `keyAgreementPublicKey` – port `DeviceKeys`. `sign` vrací
+  `P256Signature` = `std::array<uint8_t, 64>` (r‖s, Low-S), bajty jsou přímo prvky pole
+  ([crypto](crypto.md)). Python podpis nenabízí: klíče zařízení v Pythonu používá `ap.Device`
+  (`key_store="platform"`), ne aplikace přímo.
 - `deleteStoredKeys()` – smaže klíče tohoto objektu; další `sign` / `agree` vrátí `Device`.
 - `storeKind()` – jméno úložiště z tabulky výše; `created()` – `true`, když `open()` klíče právě založil.
 

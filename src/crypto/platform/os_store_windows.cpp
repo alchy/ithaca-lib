@@ -433,11 +433,8 @@ Result<std::unique_ptr<NativeKeyPair>> createNative(std::string_view kind, std::
 Status deleteNative(std::string_view kind, std::string_view slot_hex) {
     if (!knownKind(kind)) return makeError(ErrorCode::Unsupported, "unknown native key kind on Windows");
     Result<Provider> provider = openProvider(kind);
-    if (!provider.ok()) {
-        // Bez poskytovatele (napr. TPM neni) v nem klic vzniknout nemohl.
-        if (provider.error().code == ErrorCode::Unsupported) return okStatus();
-        return provider.error();
-    }
+    // Bez poskytovatele (napr. TPM neni) vraci Unsupported; zda to vadi, rozhoduje deleteKeys podle znacky.
+    if (!provider.ok()) return provider.error();
     const Status sign = deleteKeyIfPresent(provider.value().get(), keyName("sign", slot_hex), kind);
     const Status agree = deleteKeyIfPresent(provider.value().get(), keyName("agree", slot_hex), kind);
     if (sign.ok()) return agree;

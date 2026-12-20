@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   PlatformSecretStore: kontrola vstupu, jmeno slotu a pravidlo "nove tajemstvi jen kdyz zadne neni" nad adapterem uloziste OS.
-// @depends   util, io, crypto
+// @depends   io, crypto
 // @thread    any
 //
 // Prevzato z WIP (audit-fixes, src/crypto/platform_secret_store.cpp) a upraveno: OS cast je v adapterech
@@ -12,7 +12,6 @@
 #include <ithaca/crypto/hash.h>
 #include <ithaca/crypto/random.h>
 #include <ithaca/io/private_file.h>
-#include <ithaca/util/utf8_path.h>
 
 
 #include <string>
@@ -32,6 +31,7 @@ Result<std::string> slotHex(std::string_view domain, std::string_view service, s
     material.insert(material.end(), account.begin(), account.end());
     const Result<Sha256Digest> digest = sha256(material);
     if (!digest.ok()) return digest.error();
+    // Vlastni hex: crypto_platform nesmi zaviset na ap_codec (toHexLower), viz docs/layers.json.
     static constexpr char kDigits[] = "0123456789abcdef";
     std::string out;
     out.reserve(digest.value().size() * 2);

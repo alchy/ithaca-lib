@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-    n_ap_python["<b>ap-python</b><br/>11 souboru"]:::c0
+    n_ap_python["<b>ap-python</b><br/>9 souboru"]:::c0
     n_ap_python_tests["<b>ap-python-tests</b><br/>10 souboru"]:::c1
     n_ap_tests["<b>ap-tests</b><br/>2 souboru"]:::c2
     n_ap_c["<b>ap_c</b><br/>11 souboru"]:::c3
@@ -15,7 +15,7 @@ flowchart LR
     n_ap_connection_tests["<b>ap_connection-tests</b><br/>5 souboru"]:::c8
     n_ap_control["<b>ap_control</b><br/>11 souboru"]:::c9
     n_ap_control_tests["<b>ap_control-tests</b><br/>9 souboru"]:::c10
-    n_ap_device["<b>ap_device</b><br/>15 souboru"]:::c11
+    n_ap_device["<b>ap_device</b><br/>11 souboru"]:::c11
     n_ap_device_tests["<b>ap_device-tests</b><br/>6 souboru"]:::c12
     n_ap_events["<b>ap_events</b><br/>3 souboru"]:::c13
     n_ap_events_tests["<b>ap_events-tests</b><br/>3 souboru"]:::c14
@@ -72,7 +72,7 @@ flowchart LR
     n_hud3d_holo_chat["<b>hud3d/holo-chat</b><br/>1 souboru"]:::c65
     n_hud3d_holo_primitives["<b>hud3d/holo-primitives</b><br/>1 souboru"]:::c66
     n_hud3d_sbs_stereo_stage["<b>hud3d/sbs-stereo-stage</b><br/>1 souboru"]:::c67
-    n_io["<b>io</b><br/>32 souboru"]:::c68
+    n_io["<b>io</b><br/>28 souboru"]:::c68
     n_io_tests["<b>io-tests</b><br/>16 souboru"]:::c69
     n_log["<b>log</b><br/>8 souboru"]:::c70
     n_log_tests["<b>log-tests</b><br/>12 souboru"]:::c71
@@ -283,7 +283,7 @@ flowchart LR
     n_crypto_platform -->|3| n_core
     n_crypto_platform -->|11| n_crypto
     n_crypto_platform -->|3| n_io
-    n_crypto_platform -->|3| n_util
+    n_crypto_platform -->|2| n_util
     n_crypto_platform_tests -->|1| n_crypto
     n_crypto_platform_tests -->|5| n_crypto_platform
     n_crypto_platform_tests -->|2| n_io
@@ -528,7 +528,7 @@ flowchart LR
 
 | Komponenta | Souborů | Mapa |
 |---|---|---|
-| `ap-python` | 11 | [ap-python.md](ap-python.md) |
+| `ap-python` | 9 | [ap-python.md](ap-python.md) |
 | `ap-python-tests` | 10 | [ap-python-tests.md](ap-python-tests.md) |
 | `ap-tests` | 2 | [ap-tests.md](ap-tests.md) |
 | `ap_c` | 11 | [ap_c.md](ap_c.md) |
@@ -539,7 +539,7 @@ flowchart LR
 | `ap_connection-tests` | 5 | [ap_connection-tests.md](ap_connection-tests.md) |
 | `ap_control` | 11 | [ap_control.md](ap_control.md) |
 | `ap_control-tests` | 9 | [ap_control-tests.md](ap_control-tests.md) |
-| `ap_device` | 15 | [ap_device.md](ap_device.md) |
+| `ap_device` | 11 | [ap_device.md](ap_device.md) |
 | `ap_device-tests` | 6 | [ap_device-tests.md](ap_device-tests.md) |
 | `ap_events` | 3 | [ap_events.md](ap_events.md) |
 | `ap_events-tests` | 3 | [ap_events-tests.md](ap_events-tests.md) |
@@ -596,7 +596,7 @@ flowchart LR
 | `hud3d/holo-chat` | 1 | [hud3d-holo-chat.md](hud3d-holo-chat.md) |
 | `hud3d/holo-primitives` | 1 | [hud3d-holo-primitives.md](hud3d-holo-primitives.md) |
 | `hud3d/sbs-stereo-stage` | 1 | [hud3d-sbs-stereo-stage.md](hud3d-sbs-stereo-stage.md) |
-| `io` | 32 | [io.md](io.md) |
+| `io` | 28 | [io.md](io.md) |
 | `io-tests` | 16 | [io-tests.md](io-tests.md) |
 | `log` | 8 | [log.md](log.md) |
 | `log-tests` | 12 | [log-tests.md](log-tests.md) |

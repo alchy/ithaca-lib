@@ -335,7 +335,21 @@ Status PlatformDeviceKeys::deleteKeys(const Options& options) {
     const auto keep = [&](const Status& status) {
         if (!status.ok() && first.ok()) first = status;
     };
-    for (const platform::NativeKind& kind : platform::nativeKinds()) keep(platform::deleteNative(kind.name, slot.value().slot_hex));
+    // Druh ze znacky: Unsupported u cipu, ktery tento proces nevidi, je chyba jen kdyz znacka rika,
+    // ze klice jsou prave v nem (jinak by smazani hlasilo uspech a klic v cipu zustal).
+    // Poskozena nebo cizi znacka smazani neblokuje (deleteKeys je i cesta z poskozeneho profilu):
+    // druh je pak neznamy a Unsupported se nehlasi.
+    std::string marker_kind;
+    const Result<std::vector<uint8_t>> stored = platform::readPrivateSmallFile(slot.value().marker_path, 4096);
+    if (stored.ok()) {
+        const Result<Marker> marker = decodeMarker(options, stored.value());
+        if (marker.ok()) marker_kind = std::string(marker.value().kind);
+    }
+    for (const platform::NativeKind& kind : platform::nativeKinds()) {
+        const Status status = platform::deleteNative(kind.name, slot.value().slot_hex);
+        if (!status.ok() && status.code == ErrorCode::Unsupported && marker_kind != kind.name) continue;
+        keep(status);
+    }
     if (platform::secretHeldKind() != nullptr) keep(platform::deleteSecret(scalarSlot(options, slot.value())));
     std::error_code ec;
     std::filesystem::remove(util::u8path(slot.value().marker_path), ec);   // neexistujici znacka neni chyba

@@ -569,13 +569,19 @@ Result<bool> hasUserOnlyProtectedAcl(const std::wstring& wide, const std::string
     if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
     SECURITY_DESCRIPTOR_CONTROL control = 0;
     DWORD                       revision = 0;
-    bool is_private = acl != nullptr && GetSecurityDescriptorControl(descriptor, &control, &revision) &&
-                      (control & SE_DACL_PROTECTED) != 0;
+    // Selhani cteni ACL je Io s kodem systemu (ne tiche false), at volajici vidi proc.
+    if (acl != nullptr && !GetSecurityDescriptorControl(descriptor, &control, &revision)) {
+        const DWORD code = GetLastError();
+        LocalFree(descriptor);
+        return ioError("cannot read the access list of " + path + ": " + systemError(code));
+    }
+    bool is_private = acl != nullptr && (control & SE_DACL_PROTECTED) != 0;
     for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
         void* ace = nullptr;
         if (!GetAce(acl, index, &ace)) {
-            is_private = false;
-            break;
+            const DWORD code = GetLastError();
+            LocalFree(descriptor);
+            return ioError("cannot read the access list of " + path + ": " + systemError(code));
         }
         const ACE_HEADER* header = static_cast<const ACE_HEADER*>(ace);
         if (header->AceType == ACCESS_DENIED_ACE_TYPE) continue;
@@ -707,9 +713,14 @@ Result<bool> isPrivateDirectory(const std::string& path) {
     std::error_code                    ec;
     const std::filesystem::path        fs_path = util::u8path(clean);
     const std::filesystem::file_status st = std::filesystem::symlink_status(fs_path, ec);
-    if (ec || st.type() == std::filesystem::file_type::not_found) return makeError(ErrorCode::NotFound, "no such directory: " + path);
-    if (st.type() == std::filesystem::file_type::symlink) return false;   // kazdy odkaz (i na soubor nebo visici)
-    if (st.type() != std::filesystem::file_type::directory) return makeError(ErrorCode::NotFound, "no such directory: " + path);
+    if (st.type() == std::filesystem::file_type::not_found) return makeError(ErrorCode::NotFound, "no such directory: " + path);
+    if (ec) return ioError("cannot read the type of " + path + ": " + ec.message());
+    if (st.type() == std::filesystem::file_type::regular) return makeError(ErrorCode::NotFound, "no such directory: " + path);
+    // Odkaz, junction (MSVC ho hlasi jako vlastni typ) a jine body reparse: nikdy soukroma slozka.
+    if (st.type() != std::filesystem::file_type::directory) return false;
+    // Predpoklad: ACL se cte podle cesty; zamenit cestu mezi kontrolou typu a ctenim zvladne jen ten,
+    // kdo smi psat do nadrazene slozky. Funkce jen kontroluje, zakladani resi ensurePrivateDirectory
+    // nad popisovacem.
     return hasUserOnlyProtectedAcl(fs_path.wstring(), path);
 #else
     struct stat info {};

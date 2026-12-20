@@ -480,6 +480,8 @@ DnsPinLookup lookupDnsServiceKeyPin(std::string_view host, const transport::Tran
             last_error += (last_error.empty() ? "" : "; ") + std::string(ep.host) + ": " + parsed.detail;
             continue;
         }
+        // Zalozni resolver odpovedel: duvod selhani prvniho se nezahodi, zustane v detailu.
+        if (!last_error.empty()) parsed.detail += " (earlier: " + last_error + ")";
         return parsed;
     }
 

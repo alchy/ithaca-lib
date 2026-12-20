@@ -79,12 +79,16 @@ Result<bool> isPrivateDirectory(const std::string& path);
 - Chyby `ensurePrivateDirectory`: prázdná cesta = `InvalidArgument`; symbolický odkaz, soubor, cizí
   vlastník nebo selhání systému = `Io` (text říká proč).
 - `isPrivateDirectory` → `true` jen pro složku uživatele, ke které nikdo další nemá přístup; každý
-  odkaz (i na soubor nebo visící) = `false`; cesta neexistuje nebo je to soubor = `NotFound`; jiná chyba
+  odkaz (i na soubor nebo visící, na Windows i junction) = `false`; cesta neexistuje nebo je to soubor = `NotFound`; jiná chyba
   systému = `Io`.
 - Vlákna: obě funkce sahají na disk – volat z pracovního vlákna, ne z GUI ani audio vlákna.
+- `false` z `isPrivateDirectory` znamená „existuje, ale není soukromá“: profil s klíči pak **neotevírat**
+  (vrátit `Io`) nebo zavolat `ensurePrivateDirectory`, která práva opraví (POSIX přepne na `0700`).
 - Python (`ithaca.ap.platform`, nad C API): `ensure_private_directory(cesta)` (nic nevrací) a
-  `is_private_directory(cesta) -> bool`; chyba je výjimka `ap.ApError` (`InvalidArgumentError` pro
-  prázdnou cestu, jinak `ApError` s `name` = `"Io"` nebo `"NotFound"`).
+  `is_private_directory(cesta) -> bool`. Chyby jsou výjimky třídy `ap.ApError` (atributy `name` – jméno
+  kódu, `code`, `message`); prázdná cesta je její podtřída `ap.InvalidArgumentError` (`name ==
+  "InvalidArgument"`), ostatní `ap.ApError` s `name == "Io"` (u `ensure_private_directory`) nebo
+  `"Io"` / `"NotFound"` (u `is_private_directory`).
 - Ověřeno testy na macOS a Linuxu; na Windows jen přeložitelnost (testy poběží v CI).
 
 Používá ji [crypto_platform](crypto_platform.md) a profil zařízení.
