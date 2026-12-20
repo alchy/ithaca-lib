@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   Adapter uloziste OS pro macOS: tajemstvi v Keychain (generic password) a par klicu P-256 v Secure Enclave.
-// @depends   core, crypto
+// @depends   -
 // @thread    any
 //
 // Prevzato z WIP (audit-fixes, src/crypto/platform_store_internal.cpp a platform_device_keys.cpp, casti

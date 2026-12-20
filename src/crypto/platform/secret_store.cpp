@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   PlatformSecretStore: kontrola vstupu, jmeno slotu a pravidlo "nove tajemstvi jen kdyz zadne neni" nad adapterem uloziste OS.
-// @depends   core, util, io, crypto
+// @depends   util, io, crypto
 // @thread    any
 //
 // Prevzato z WIP (audit-fixes, src/crypto/platform_secret_store.cpp) a upraveno: OS cast je v adapterech

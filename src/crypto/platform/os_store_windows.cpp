@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   Adapter uloziste OS pro Windows: tajemstvi v obalce DPAPI (soubor jen pro uzivatele) a par klicu P-256 v NCrypt (TPM 2.0, jinak softwarovy KSP).
-// @depends   core, util, io, crypto
+// @depends   util, io, crypto
 // @thread    any
 //
 // Prevzato z WIP (audit-fixes, src/crypto/platform_secret_store.cpp a platform_device_keys.cpp, casti
