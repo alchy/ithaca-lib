@@ -109,7 +109,7 @@ CHECK(ui.unusedActions().empty());  // skript, který netrefil žádný widget, 
 | `FakeStateStream<State>` | `publish(state)` zvýší verzi | – |
 | `FakeCommandQueue<Command>` | – | `posted` (všechny příkazy v pořadí) |
 | `FakeServiceControl` | veřejné `state`, `start_result` | `start_calls`, `pause_calls`, `resume_calls`, `stop_calls` |
-| `FakeDialogs` | `finish(id, paths)` = „uživatel dialog zavřel“; `finishFiles(id, files)` = totéž pro `takeFiles` s hotovým typem a velikostí (bez souborů na disku) | `requests` (druh včetně `openFileTyped`, výchozí cesta, filtry, `category`) |
+| `FakeDialogs` (implementuje `view::Dialogs`, předává se stránce místo `AppServices::dialogs()`) | `finish(id, paths)` = „uživatel dialog zavřel“; `finishFiles(id, std::vector<view::PickedFileInfo>)` = totéž pro `takeFiles` s hotovým typem a velikostí (bez souborů na disku). `id` je číslo, které vrátilo `openFile*`; čísla jdou od 1 a nikdy nejsou 0. Bez `finishFiles` vydá `takeFiles` výsledek z `finish` doplněný jako ve `view::Dialogs` | `requests` (druh včetně `openFileTyped`, výchozí cesta, filtry, `category`) |
 
 ### Golden testy
 

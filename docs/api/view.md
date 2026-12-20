@@ -179,13 +179,28 @@ argument fungují dál; hlídá to `test_view_canvas` pohledem napsaným původn
   aktualizace obrázků (`Images`) patří vrstvě `gui`, protože potřebuje `io::Image` a `Result`.
 - **`Dialogs`**: `openFile`, `openFolder`, `saveFile` vracejí číslo dialogu, `take(id, paths)` vydá
   výsledek právě jednou. Dialogy uvnitř okna jsou widgety `beginModal` a `folderBrowser`.
-  Výběr souboru s typem a velikostí: `openFileTyped(FileDialogRequest)` (filtry, výchozí složka,
-  `many`, druh `FileCategory::Any/Image/Audio`) a `takeFiles(id, files)`, které vydá
-  `PickedFileInfo { path, mime_type, size_bytes }`. Druh je jen nápověda pro platformu (např. výběr
-  fotek); přípony určují výhradně filtry od volajícího. Výchozí implementace volá `openFile` a
-  `take` a typ a velikost doplní `describePickedFiles` (typ podle přípony `mimeTypeForPath`,
-  neznámá přípona = `application/octet-stream`; velikost ze souborového systému, nečitelný soubor =
-  `0` bez chyby – chybu uvidí volající až při otevření souboru).
+  Stránka dostane `Dialogs&` od aplikace (ve vrstvě `gui` je to `AppServices::dialogs()`, v testech
+  `testkit::FakeDialogs`). Výsledek se vyzvedává v každém snímku, dokud nepřijde. Když platforma
+  dialog po otevření nedokončí (chyba systému), hlásí se to stejně jako zrušení: prázdný seznam.
+
+  **Výběr souboru s typem a velikostí:**
+  - `DialogId openFileTyped(const FileDialogRequest& request)` – `0` = dialog nejde otevřít;
+  - `bool takeFiles(DialogId id, std::vector<PickedFileInfo>& files)` – `false` = výsledek ještě
+    není (nebo neznámé číslo), `true` = vydáno právě jednou; prázdné `files` = zrušeno.
+
+  | Typ | Pole |
+  |---|---|
+  | `FileFilter` | `name` (text pro uživatele), `pattern` (přípony bez teček oddělené středníkem, např. `"png;jpg"`) |
+  | `FileDialogRequest` | `filters` (`std::vector<FileFilter>`), `start_dir` (výchozí složka, UTF-8, prázdné = výchozí systému), `many` (`bool`, víc souborů najednou, výchozí `false`), `category` (`FileCategory::Any` / `Image` / `Audio`, výchozí `Any`) |
+  | `PickedFileInfo` | `path` (`std::string`, UTF-8), `mime_type` (`std::string`), `size_bytes` (`uint64_t`) |
+
+  Druh je jen nápověda pro platformu (např. výběr fotek); přípony určují výhradně filtry od
+  volajícího. Výchozí implementace volá `openFile` a `take` a typ a velikost doplní
+  `describePickedFiles`. Typ určí `mimeTypeForPath` podle přípony, ne podle obsahu souboru
+  (neznámá přípona = `application/octet-stream`). Je to tedy jen odhad a obsah musí ověřit ten,
+  kdo soubor čte. Velikost se čte ze souborového systému v okamžiku vyzvednutí. Hodnota `0` znamená
+  prázdný soubor, nebo soubor, který nejde přečíst. Chybu uvidí volající až při otevření souboru.
+  Dialogy v Pythonu (`ithaca.gui`) vystavené nejsou.
 - **`IPage`**: `id`, `title`, `draw(Ui&, Box)`, `onShow`, `onHide`, `onDrop`. **`IApp`**:
   `onFrameBegin(FrameInfo)`, `draw(Ui&)`, `onDrop`, `allowClose`, `quitRequested`, `onShutdown`.
   Spuštění s oknem (`runApp`, `AppServices`: titulek, schránka, obrázky, dialogy) přidá vrstva `gui`.
