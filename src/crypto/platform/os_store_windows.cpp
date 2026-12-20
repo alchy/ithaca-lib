@@ -341,7 +341,8 @@ Result<Key> createKey(NCRYPT_PROV_HANDLE provider, LPCWSTR algorithm, const std:
     if (status != ERROR_SUCCESS) {
         return makeError(ErrorCode::Device, std::string(kind) + ": cannot set non-exportable policy (" + ncryptStatus(status) + ")");
     }
-    // Klic se trvale ulozi az v NCryptFinalizeKey: chyba pred ni ani v ni nic trvaleho nezanecha.
+    // Predpoklad (dokumentace CNG, na Windows zatim neovereno): klic se trvale ulozi az v NCryptFinalizeKey,
+    // takze chyba pred ni ani v ni nic trvaleho nezanecha.
     status = NCryptFinalizeKey(key.get(), NCRYPT_SILENT_FLAG);
     if (status != ERROR_SUCCESS) {
         if (providerUnavailable(status)) return makeError(ErrorCode::Unsupported, std::string(kind) + ": key finalize unavailable (" + ncryptStatus(status) + ")");
@@ -355,10 +356,13 @@ Result<Key> createKey(NCRYPT_PROV_HANDLE provider, LPCWSTR algorithm, const std:
     if (status != ERROR_SUCCESS || read_size != sizeof(read_policy) ||
         (read_policy & (NCRYPT_ALLOW_EXPORT_FLAG | NCRYPT_ALLOW_PLAINTEXT_EXPORT_FLAG)) != 0) {
         // Klic uz je trvale ulozen: smazat ho tady (createNative ho nevidi), chyba mazani se pripoji.
-        std::string message = std::string(kind) + ": the new key is exportable or its policy cannot be read";
+        // Poskytovatel cteni vlastnosti neumi (NTE_NOT_SUPPORTED apod.): zakaz vyvozu nejde potvrdit, druh
+        // se bere jako nepodporovany (Unsupported -> volajici zkusi dalsi druh), ne jako chyba cipu.
+        const bool unsupported = status != ERROR_SUCCESS && providerUnavailable(status);
+        std::string message = std::string(kind) + ": the new key is exportable or its policy cannot be read (" + ncryptStatus(status) + ")";
         const SECURITY_STATUS deleted = NCryptDeleteKey(key.release(), NCRYPT_SILENT_FLAG);
         if (deleted != ERROR_SUCCESS) message += "; cleanup failed: NCryptDeleteKey (" + ncryptStatus(deleted) + ")";
-        return makeError(ErrorCode::Device, message);
+        return makeError(unsupported ? ErrorCode::Unsupported : ErrorCode::Device, message);
     }
     return key;
 }
