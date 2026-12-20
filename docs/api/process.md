@@ -207,13 +207,17 @@ Result<std::string> resolveSiblingExecutable(std::string_view exe_name);
 | `NotFound` | soubor ve složce aplikace není (v `PATH` se nehledá) |
 | `Io` | soubor je symbolický odkaz (mohl by vést mimo složku aplikace), není běžný soubor, na POSIX nemá právo spuštění, nebo OS nevydal cestu |
 
-Funkce nelogují; chybu loguje volající (text chyby obsahuje cestu, ne tajemství). Python obdobu nemá:
-v Pythonu je cesta k vlastnímu programu `sys.executable` / `__file__` a pomocné programy spouští aplikace
-v C++.
+Funkce nelogují; chybu loguje volající (text chyby obsahuje cestu, ne tajemství). **V Pythonu se
+nepoužívá a Python obdobu nemá**: pomocné programy (enklávu `ap-totp`) spouští jen aplikace v C++;
+Python skripty ithaca-lib žádný program vedle sebe nespouštějí.
 
 ```cpp
 const Result<std::string> helper = process::resolveSiblingExecutable("ap-totp");
-if (!helper.ok()) return helper.error();       // NotFound: instalace je neúplná
+if (!helper.ok()) {
+    // helper.error().code: ErrorCode::NotFound = instalace je neúplná; Io = podezřelý soubor (odkaz,
+    // bez práva spuštění); helper.error().message = anglický text s cestou pro log.
+    return helper.error();
+}
 process::ProcessSpec spec;
 spec.args = {helper.value(), "--serve"};
 ```
