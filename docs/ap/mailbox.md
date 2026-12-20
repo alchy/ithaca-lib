@@ -33,7 +33,8 @@ Zásady:
   seznamu zařízení účtu (Python `ithaca.ap.core.describe_device_list(seznam)["devices"][i]["key_agreement_key"]`,
   C++ `identity::parseDeviceList`); u kontaktu v ověřeném záznamu kontaktu (`set_contact_peers`,
   pole `key_agreement_key`). **Kontakt bez `key_agreement_key` nejde zapečetit** – schránku pro něj
-  nepoužívejte (jen přímé spojení `connect_to`). Relay vidí jen velikost a čas.
+  nepoužívejte (jen přímé spojení `connect_to`; jinak ukázat „nelze doručit offline“). Relay vidí
+  id odesílatele a cíle, velikost a čas – obsah boxu ne.
 - `from_device_id` v přijaté položce je **tvrzení relay**. Původ ověřuje až obsah boxu (podpis
   nebo AEAD s klíčem odesílatele).
 - **Doručení aspoň jednou:** položka zůstává ve frontě, dokud ji cíl nepotvrdí (`ackMailbox`)
@@ -304,8 +305,11 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
     try:
         session = dev.connect_to(peer_device_id, "notes", 30000)   # typed_failure=True je výchozí
     except ap.PeerOfflineError:                                    # err.failure == "peer_offline"
-        dev.mailbox_put(peer_device_id, seal_for_peer(peer_device_id, message), expires_in=3600)
-    except ap.ApError as err:
+        try:
+            dev.mailbox_put(peer_device_id, seal_for_peer(peer_device_id, message), expires_in=3600)
+        except ap.ApError as err:                                  # "Io": uložit a zopakovat po connected;
+            print("schránka:", err.name)                           # "Unsupported": relay bez verze 2
+    except ap.ApError as err:                                      # InvalidArgumentError aj. jsou podtřídy ApError
         print("spojení selhalo:", err.name, err.failure)           # "timeout", "not_allowed", ...
 
     # Cíl
@@ -350,7 +354,7 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
   `MailboxFetchCmd{…, max_items}`, `MailboxAckCmd{…, item_ids}`. Výsledek: `CommandStatus::Ok`
   s `mailbox_item_id` + `expires_at` (put) nebo `mailbox_items` + `mailbox_more` (fetch);
   odmítnutí `MailboxFull`, `NotAllowed`, `Throttled`, … Automat sám ořízne `mailbox_items` tak,
-  aby se vešly do jedné zprávy (a nastaví `more`). Oznámení `MailboxAvailable` posílá relay přes `notify`.
+  aby se vešly do jedné zprávy (a nastaví `more`). Oznámení `MailboxAvailable` posílá relay přes `offerNotification` / `offer_notification`.
 - **C API:** `ap_{client,connection,device}_{register_push,unregister_push,mailbox_put,mailbox_fetch,mailbox_ack}`
   (`item_ids` = zřetězená 16B id); výsledky příkazů relay v JSON `{"item_id", "expires_at"}` /
   `{"items": [...], "more"}`.

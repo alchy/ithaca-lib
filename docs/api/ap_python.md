@@ -197,30 +197,33 @@ ukáže **QR** (`event.pairing_qr` v `pairing_code_ready`), schvalující počí
 `pairing_sas_ready` (6 číslic, záloha bez kamery). Celý příklad, chyby a rozbor hrozeb:
 [`../ap/pairing.md`](../ap/pairing.md), kap. 5.1.
 
+Schvalující počítač si `pairing_id` z `device_add_requested` drží a QR ověřuje až při skenu
+(QR se ukáže později). Schválit smí **jen** po ověřeném QR této žádosti nebo po potvrzení SAS.
+Úplný příklad A (sken, tlačítko bez kamery, všechny události): [`../ap/pairing.md`](../ap/pairing.md), kap. 5.1.
+
 ```python
-# schvalující počítač; naskenovany_text = text z kamery, nebo None
-overene = set()                                         # pairing_id s ověřeným QR
+cekajici, qr_ok = set(), set()
+def na_sken(text):                                      # volá kamera
+    for pid in list(cekajici):
+        try:
+            pocitac.verify_pairing_qr(pid, text.strip())
+        except ap.InvalidArgumentError:
+            continue                                    # QR jiné žádosti
+        except ap.VerificationFailedError:
+            cekajici.discard(pid); pocitac.reject_device_add(pid); return   # podvrh
+        except ap.ApError as err:                       # Format / Unsupported / Io: skenovat znovu
+            print("QR nejde ověřit:", err.name); return
+        cekajici.discard(pid); qr_ok.add(pid); pocitac.claim_device_add(pid); return
+
 for event in pocitac.wait_events(timeout_ms=1000):
     if event.event == "device_add_requested" and event.commitment:
-        if naskenovany_text is not None:                    # None = bez kamery, porovná se SAS
-            try:
-                pocitac.verify_pairing_qr(event.pairing_id, naskenovany_text.strip())
-                overene.add(event.pairing_id)       # QR sedí
-            except ap.VerificationFailedError:              # podvrh: klíče nesedí
-                pocitac.reject_device_add(event.pairing_id)
-                continue
-            except (ap.InvalidArgumentError, ap.FormatError):   # QR jiné žádosti / nečitelný: skenovat znovu
-                continue
-            except ap.ApError as err:                       # "Unsupported" (jiná verze QR), "Io" (bez spojení)
-                print("QR nejde ověřit:", err.name)
-                continue
-        pocitac.claim_device_add(event.pairing_id)
+        cekajici.add(event.pairing_id)                  # bez kamery: tlačítko -> claim_device_add(pid)
     elif event.event == "pairing_sas_ready" and event.approver:
-        # QR ověřené -> schválit; bez kamery uživatel nejdřív porovná 6 číslic s novým zařízením
-        if event.pairing_id in overene or input(f"Kód {event.pairing_sas} souhlasí? [a/n] ") == "a":
+        if event.pairing_id in qr_ok or input(f"Kód {event.pairing_sas} souhlasí? [a/n] ") == "a":
             pocitac.approve_device_add(event.pairing_id)
         else:
             pocitac.reject_device_add(event.pairing_id)
+        qr_ok.discard(event.pairing_id)
 # nové zařízení: po "pairing_sas_ready" (approver False) a porovnání kódu novy.confirm_pairing_code()
 ```
 

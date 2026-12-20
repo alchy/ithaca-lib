@@ -95,8 +95,8 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
 | B (v1) | po `pairing_code_ready` bez `pairing_qr` | `confirmPairingCode()`, `discardDeviceAdd()` | `device_add_completed` | – |
 | B (v2) | po `pairing_sas_ready` | `confirmPairingCode()`, `discardDeviceAdd()` | `device_add_completed` | – |
 | A | `device_add_requested`, `commitment == false` | `approveDeviceAdd`, `rejectDeviceAdd` (po porovnání `pairing_code`) | `device_add_resolved` | – |
-| A | `device_add_requested`, `commitment == true` | `verifyPairingQr` (volitelně, kolikrát chce), `claimDeviceAdd` (jednou), `rejectDeviceAdd` | `pairing_sas_ready` | `approveDeviceAdd` = `InvalidArgument` |
-| A | po `pairing_sas_ready` (`approver`) | `approveDeviceAdd` (ne po neshodě QR), `rejectDeviceAdd` | `device_add_resolved` | – |
+| A | `device_add_requested`, `commitment == true` | `verifyPairingQr` (při každém skenu, i opakovaně; událost přijde dřív, než B ukáže QR – `pairing_id` si držet), `claimDeviceAdd` (jednou: po shodě QR, nebo tlačítkem bez kamery), `rejectDeviceAdd` | `pairing_sas_ready` | `approveDeviceAdd` = `InvalidArgument` |
+| A | po `pairing_sas_ready` (`approver`) | `approveDeviceAdd` **jen** když QR této žádosti prošlo `verifyPairingQr`, nebo uživatel potvrdil shodu SAS (knihovna to nehlídá – je to povinnost aplikace); `rejectDeviceAdd` | `device_add_resolved` | – |
 | A | po `device_add_claimed_elsewhere` | nic (žádost skrýt) | `device_add_resolved` | vše = `InvalidArgument` |
 
 Platnost žádosti: **5 minut** od `device_add_request` (`expires_at` v `device_add_started` a
@@ -220,6 +220,10 @@ for (bool done = false; !done;) {
 **Schvalující počítač A (C++):**
 
 ```cpp
+// Stav A: žádosti se závazkem čekající na sken / tlačítko a žádosti s ověřeným QR.
+std::set<control::Id16> waiting, qr_ok;           // control::Id16 = 16 B (std::array)
+
+// 1) Události (smyčka událostí)
 for (const device::Event& event : me.waitEvents(1000)) {
     if (const auto* requested = std::get_if<device::DeviceAddRequested>(&event)) {
         if (!requested->commitment) {                    // žádost verze 1: porovnat dlouhý pairing_code
@@ -227,31 +231,52 @@ for (const device::Event& event : me.waitEvents(1000)) {
             else me.rejectDeviceAdd(requested->pairing_id);
             continue;
         }
-        if (camera_available) {                          // hlavní cesta: naskenovat QR nového zařízení
-            Status qr = me.verifyPairingQr(requested->pairing_id, trim(scanned_text));   // jen okrajové bílé znaky
-            if (qr.code == ErrorCode::VerificationFailed) {
-                me.rejectDeviceAdd(requested->pairing_id);   // podvrh: klíče nesedí
-                continue;
-            }
-            if (!qr.ok()) continue;                      // InvalidArgument = QR jiné žádosti, Format = není QR: skenovat znovu
-        }
-        me.claimDeviceAdd(requested->pairing_id);        // i bez kamery (tlačítko „Porovnat kódem“) -> PairingSasReady
+        waiting.insert(requested->pairing_id);           // verze 2: NIC neotevírat, čekat na sken QR nebo tlačítko
+        show_request(requested->pairing_id);             // UI: „Naskenujte QR“ + tlačítko „Porovnat kódem“
     } else if (const auto* sas = std::get_if<device::PairingSasReady>(&event); sas && sas->approver) {
-        show_sas(secure::pairingSasDisplay(sas->pairing_sas));   // bez kamery: uživatel porovná 6 číslic s B
-        if (camera_available || user_says_codes_match()) me.approveDeviceAdd(sas->pairing_id);
+        const bool verified = qr_ok.erase(sas->pairing_id) > 0;   // QR ověřené pro TUTO žádost
+        show_sas(secure::pairingSasDisplay(sas->pairing_sas));
+        // PRAVIDLO: schválit jen po ověřeném QR této žádosti, nebo po potvrzení SAS uživatelem
+        if (verified || user_says_codes_match()) me.approveDeviceAdd(sas->pairing_id);
         else me.rejectDeviceAdd(sas->pairing_id);
     } else if (const auto* bad = std::get_if<device::PairingCommitMismatch>(&event)) {
+        waiting.erase(bad->pairing_id); qr_ok.erase(bad->pairing_id);
         warn_user("Možný podvrh: žádost byla zamítnuta");        // knihovna už poslala reject
     } else if (const auto* other = std::get_if<device::DeviceAddClaimedElsewhere>(&event)) {
-        hide_request(other->pairing_id);                 // žádost řeší jiné zařízení účtu
+        waiting.erase(other->pairing_id); hide_request(other->pairing_id);   // řeší jiné zařízení účtu
+    } else if (const auto* resolved = std::get_if<device::DeviceAddResolved>(&event)) {
+        waiting.erase(resolved->pairing_id); qr_ok.erase(resolved->pairing_id);   // outcome: approved | rejected | expired
     } else if (const auto* failed = std::get_if<device::OperationFailed>(&event)) {
-        // failed->operation == "device_add_challenge", failed->error == "already_resolved" = otevřelo jiné zařízení
+        // "device_add_challenge": already_resolved | expired | peer_offline | not_allowed | unavailable
+        if (failed->operation == "device_add_challenge") warn_user(failed->error);
     }
+}
+
+// 2) Sken QR (volá kamera, kdykoli přečte text; QR přijde až PO device_add_requested)
+void on_scan(device::Device& me, const std::string& text) {
+    for (auto it = waiting.begin(); it != waiting.end(); ++it) {
+        const control::Id16 id = *it;
+        Status qr = me.verifyPairingQr(id, trim(text));  // jen okrajové bílé znaky
+        if (qr.code == ErrorCode::InvalidArgument) continue;       // QR jiné žádosti -> zkusit další
+        waiting.erase(it);
+        if (qr.code == ErrorCode::VerificationFailed) { me.rejectDeviceAdd(id); return; }   // podvrh
+        if (!qr.ok()) { waiting.insert(id); return; }    // Format / Unsupported / Io: skenovat znovu
+        qr_ok.insert(id);
+        me.claimDeviceAdd(id);                           // -> PairingSasReady (approver)
+        return;
+    }
+}
+
+// 3) Záloha bez kamery: tlačítko „Porovnat kódem“
+void on_compare_button(device::Device& me, const control::Id16& id) {
+    if (waiting.erase(id)) me.claimDeviceAdd(id);        // pak uživatel porovná 6 číslic s B
 }
 ```
 
-Bez kamery (záložní cesta) A `verifyPairingQr` vynechá: po `claimDeviceAdd` ukáže SAS, uživatel
-ho porovná s B a teprve pak A volá `approveDeviceAdd` a B `confirmPairingCode`.
+`device_add_requested` přijde dřív, než B ukáže QR – A si proto `pairing_id` drží a ověřuje až
+při skenu. Bez kamery (záložní cesta) A `verifyPairingQr` vynechá: po `claimDeviceAdd` ukáže SAS,
+uživatel ho porovná s B a teprve pak A volá `approveDeviceAdd` a B `confirmPairingCode`. Po
+restartu A obnoví seznam čekajících žádostí z `pendingRequests()` (pole `commitment`).
 
 Hlavičky a typy C++: `<ithaca/ap/device/device.h>` (vkládá `control/messages.h`, `core/result.h`),
 pro `secure::pairingSasDisplay` navíc `<ithaca/ap/secure/pairing.h>` a pro
@@ -319,7 +344,32 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as novy:
             elif event.event in ("device_add_completed", "device_add_ended"):
                 done = True
 
-# Schvalující počítač A
+# Schvalující počítač A (pocitac = ap.Device(..., protocol_versions=[1, 2]))
+cekajici, qr_ok = set(), set()                        # pairing_id čekající na sken / s ověřeným QR
+
+def na_sken(text):                                    # volá kamera; QR přijde až PO device_add_requested
+    for pid in list(cekajici):
+        try:
+            pocitac.verify_pairing_qr(pid, text.strip())   # při shodě vrátí None
+        except ap.InvalidArgumentError:
+            continue                                   # QR jiné žádosti: zkusit další
+        except ap.VerificationFailedError:
+            cekajici.discard(pid)
+            pocitac.reject_device_add(pid)             # klíče nesedí - podvrh
+            return
+        except ap.ApError as err:                      # Format = není QR, Unsupported = jiná verze, Io = bez spojení
+            print("QR nejde ověřit:", err.name)
+            return                                     # skenovat znovu
+        cekajici.discard(pid)
+        qr_ok.add(pid)
+        pocitac.claim_device_add(pid)                  # -> pairing_sas_ready (approver)
+        return
+
+def na_tlacitko(pid):                                 # záloha bez kamery: „Porovnat kódem“
+    if pid in cekajici:
+        cekajici.discard(pid)
+        pocitac.claim_device_add(pid)
+
 for event in pocitac.wait_events(timeout_ms=1000):
     if event.event == "device_add_requested" and not event.commitment:   # žádost verze 1
         print(event.pairing_code_display)
@@ -327,31 +377,24 @@ for event in pocitac.wait_events(timeout_ms=1000):
             pocitac.approve_device_add(event.pairing_id)
         else:
             pocitac.reject_device_add(event.pairing_id)
-    elif event.event == "device_add_requested":           # verze 2
-        if camera_available:
-            try:
-                pocitac.verify_pairing_qr(event.pairing_id, scanned_text.strip())
-            except ap.VerificationFailedError:
-                pocitac.reject_device_add(event.pairing_id)    # klíče nesedí - podvrh
-                continue
-            except (ap.InvalidArgumentError, ap.FormatError):
-                continue                                   # jiný / nečitelný QR: skenovat znovu
-            except ap.ApError as err:                      # "Unsupported" = jiná verze QR, "Io" = bez spojení
-                print("QR nejde ověřit:", err.name)
-                continue
-        pocitac.claim_device_add(event.pairing_id)         # i bez kamery
+    elif event.event == "device_add_requested":           # verze 2: nic neotevírat, čekat na sken / tlačítko
+        cekajici.add(event.pairing_id)
     elif event.event == "pairing_sas_ready" and event.approver:
-        print("Kód:", event.pairing_sas)                   # bez kamery: porovnat s B
-        if camera_available or input("Souhlasí kód? [a/n] ") == "a":
+        overeno = event.pairing_id in qr_ok
+        qr_ok.discard(event.pairing_id)
+        print("Kód:", event.pairing_sas)
+        # PRAVIDLO: schválit jen po ověřeném QR této žádosti, nebo po potvrzení SAS uživatelem
+        if overeno or input("Souhlasí kód s novým zařízením? [a/n] ") == "a":
             pocitac.approve_device_add(event.pairing_id)
         else:
             pocitac.reject_device_add(event.pairing_id)
     elif event.event == "pairing_commit_mismatch":
+        cekajici.discard(event.pairing_id); qr_ok.discard(event.pairing_id)
         print("Možný podvrh, žádost zamítnuta:", event.new_device_id.hex())
-    elif event.event == "device_add_claimed_elsewhere":
-        print("Žádost řeší jiné zařízení:", event.claimed_by_device_id.hex())
+    elif event.event in ("device_add_claimed_elsewhere", "device_add_resolved"):
+        cekajici.discard(event.pairing_id); qr_ok.discard(event.pairing_id)   # resolved: outcome approved|rejected|expired
     elif event.event == "operation_failed" and event.operation == "device_add_challenge":
-        print("Žádost nejde otevřít:", event.error)        # already_resolved | expired | peer_offline
+        print("Žádost nejde otevřít:", event.error)        # already_resolved | expired | peer_offline | not_allowed | unavailable
     elif event.event == "operation_failed" and event.operation in ("device_add_approve", "device_add_reject"):
         print("Rozhodnutí relay nepřijal:", event.error)   # already_resolved | expired | stale_list
 ```
