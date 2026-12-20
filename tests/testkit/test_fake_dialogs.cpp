@@ -118,14 +118,17 @@ namespace {
 struct AvatarPicker {
     ithaca::view::DialogId pending = 0;
 
-    void open(ithaca::view::Dialogs& dialogs) {
+    // Vraci false, kdyz dialog nejde otevrit (stranka ukaze chybu).
+    bool open(ithaca::view::Dialogs& dialogs) {
         ithaca::view::FileDialogRequest request;
         request.filters = {{"Obrazky", "png;jpg;jpeg"}};
         request.category = ithaca::view::FileCategory::Image;   // napoveda pro platformu
         pending = dialogs.openFileTyped(request);                // 0 = dialog nejde otevrit
+        return pending != 0;
     }
 
-    // Vola se kazdy snimek. Vraci true, kdyz je vybrany soubor do 5 MiB.
+    // Vola se kazdy snimek. Vraci true, kdyz je vybrany soubor do 5 MiB. Zruseni, prazdny nebo
+    // necitelny soubor a soubor nad 5 MiB vraci false; skutecna stranka je rozlisi pro uzivatele.
     bool poll(ithaca::view::Dialogs& dialogs, ithaca::view::PickedFileInfo& out) {
         std::vector<ithaca::view::PickedFileInfo> files;
         if (pending == 0 || !dialogs.takeFiles(pending, files)) return false;
@@ -142,8 +145,7 @@ struct AvatarPicker {
 TEST_CASE("dialogy: priklad z dokumentace (AvatarPicker)") {
     testkit::FakeDialogs dialogs;
     AvatarPicker picker;
-    picker.open(dialogs);
-    REQUIRE(picker.pending != 0);
+    REQUIRE(picker.open(dialogs));
     view::PickedFileInfo picked;
     CHECK_FALSE(picker.poll(dialogs, picked));
     dialogs.finishFiles(picker.pending, {{"/tmp/ja.png", "image/png", 2048}});
@@ -151,7 +153,7 @@ TEST_CASE("dialogy: priklad z dokumentace (AvatarPicker)") {
     CHECK(picked.mime_type == "image/png");
     CHECK(picker.pending == 0);
 
-    picker.open(dialogs);
+    REQUIRE(picker.open(dialogs));
     dialogs.finishFiles(picker.pending, {{"/tmp/velky.png", "image/png", 6u * 1024u * 1024u}});
     CHECK_FALSE(picker.poll(dialogs, picked));          // nad 5 MiB
 }

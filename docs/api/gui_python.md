@@ -227,18 +227,34 @@ poznámku, knihovna mu ji nesmaže).
 
 `gui.AppHost` předává systémovou integraci knihovny (popis v [gui.md](gui.md), oddíl Systémová
 integrace). Ikona v oznamovací oblasti se do Pythonu nevystavuje: potřebuje obrázek a menu přes
-hranici C a nástroje v Pythonu ji zatím nepotřebují.
+hranici C a nástroje v Pythonu ji zatím nepotřebují. Událost `TRAY_ITEM_SELECTED` proto v Pythonu
+přijde jen podstrčená přes `inject_system_event`.
+
+Pojmy:
+- *relace OS* je přihlášení uživatele do operačního systému; nejde o šifrovanou relaci mezi
+  zařízeními;
+- *zamčení relace OS* znamená, že uživatel zamkl obrazovku a systém čeká na heslo;
+- *nečinnost* je doba od posledního pohybu myši nebo stisku klávesy v celém systému, ne jen v okně;
+- *běh bez okna* je `headless=True`.
 
 | Metoda `AppHost` | Vrací | Chyba (`gui.GuiError`, pole `error_name`) |
 |---|---|---|
-| `show_notification(title, body="", *, id="", privacy=gui.NotificationPrivacy.FULL, generic_title="", generic_body="")` | `None` | `Unsupported` (běh bez okna, skryté okno, macOS mimo `.app`, Linux), `InvalidArgument`, `Device`; neznámá úroveň = `ValueError` |
+| `show_notification(title, body="", *, id="", privacy=gui.NotificationPrivacy.FULL, generic_title="", generic_body="")` | `None`; lze volat i před prvním `frame()` | `Unsupported` (běh bez okna, skryté okno, macOS mimo `.app`, Linux), `InvalidArgument` (`id` nad 128 B, titulek nad 256 B, text nad 2048 B), `Device`; neznámá úroveň = `ValueError` |
 | `user_idle_ms()` | `int` (ms od posledního vstupu v celém systému) nebo `None` = systém nehlásí | – |
 | `session_locked()` | `bool` nebo `None` = systém nehlásí | – |
 | `set_window_visible(visible)` | `None` | – |
-| `next_system_event()` | `gui.SystemEvent(kind, id)` nebo `None` = žádná událost | – |
+| `next_system_event()` | `gui.SystemEvent` s poli `kind` (`gui.SystemEventKind`) a `id` (`str`), nebo `None` = žádná událost | – |
 | `inject_system_event(kind, id="")` | `None` (test: událost dojde v dalším `frame()`) | `ValueError` pro neznámý druh |
 
-`gui.NotificationPrivacy`: `FULL` (titulek i text), `TITLE_ONLY` (místo textu `generic_body`),
+Každá metoda vyhodí `gui.GuiError` s `error_name == "InvalidArgument"`, když je hostitel už zavřený.
+Jiné chyby než ty v tabulce nevracejí.
+
+`None` u `user_idle_ms()` a `session_locked()` neznamená „aktivní“ ani „odemčeno“. Zámek aplikace
+pak musí měřit nečinnost sám (např. čas od posledního `frame()` s vlastním vstupem), nebo se zachovat
+bezpečně, tedy zamknout. U `NOTIFICATION_CLICKED` je `id` totéž, co dostala `show_notification`;
+u ostatních událostí kromě `TRAY_ITEM_SELECTED` je prázdné.
+
+`gui.NotificationPrivacy`: `FULL` (titulek i text), `TITLE_ONLY` (místo textu `generic_body`, prázdné = bez textu),
 `GENERIC` (místo titulku `generic_title`, prázdné = titulek aplikace; místo textu `generic_body`).
 Skrytý text se k operačnímu systému nedostane. `gui.SystemEventKind`: `WINDOW_FOCUS_GAINED`,
 `WINDOW_FOCUS_LOST`, `WINDOW_MINIMIZED`, `WINDOW_RESTORED`, `SESSION_LOCKED`, `SESSION_UNLOCKED`,

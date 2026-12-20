@@ -232,13 +232,24 @@ implementace `AppServices` se nerozbije.
 
 | Metoda `AppServices` | Co dělá | Chyba |
 |---|---|---|
-| `Status setTrayIcon(const TrayIcon&)` | ukáže nebo změní ikonu s popiskem a menu. Kliknutí na ikonu menu otevře, výběr položky přijde jako událost `TrayItemSelected` s `TrayMenuItem::id` | `InvalidArgument` (obrázek není RGBA8 16–256 bodů na stranu, popisek nad 127 bajtů, víc než 32 položek, položka bez `id` nebo `label`, zdvojené `id`), `Unsupported`, `Device` |
+| `Status setTrayIcon(const TrayIcon&)` | ukáže nebo změní ikonu s popiskem a menu. Kliknutí na ikonu menu otevře, výběr položky přijde jako událost `TrayItemSelected` s `TrayMenuItem::id` | `InvalidArgument` (obrázek není RGBA8 16–256 bodů na stranu, popisek nad 127 bajtů, víc než 32 položek, položka, která není oddělovač, bez `id` nebo `label`, zdvojené `id`), `Unsupported`, `Device` |
 | `void removeTrayIcon()` | odebere ikonu; bez ikony nic nedělá | – |
 | `Status showNotification(const Notification&)` | ukáže lokální notifikaci. Text nejdřív skryje podle `privacy` (tabulka níže), teprve potom ho předá OS. Klik na notifikaci okno ukáže, obnoví z minimalizace, vyzvedne a pošle `NotificationClicked` s `Notification::id` | `InvalidArgument` (`id` nad 128 B, titulek nad 256 B nebo text nad 2048 B po skrytí, prázdný titulek i po náhradě), `Unsupported`, `Device` |
 | `void setSystemEventHandler(SystemEventHandler)` | nastaví obsluhu `void(const SystemEvent&)`. Nová obsluha nahradí starou, prázdná funkce ji zruší. Bez obsluhy se události zahodí, stav (`systemState`) se ale promítne dál | – |
 | `SystemState systemState() const` | okamžitý stav: `window_focused`, `window_minimized`, `window_visible`, `session_locked` (`std::optional<bool>`) | – |
 | `std::optional<uint64_t> userIdleMilliseconds() const` | nečinnost v milisekundách; `nullopt` = systém ji nehlásí | – |
 | `void setWindowVisible(bool)` | skryje okno (např. zavření do oznamovací oblasti) nebo ho ukáže, obnoví a vyzvedne. Smyčka snímků běží dál i se skrytým oknem | – |
+
+Typy (`ithaca/gui/system.h`, jmenný prostor `ithaca::gui`):
+
+| Typ | Pole (v pořadí deklarace) |
+|---|---|
+| `TrayMenuItem` | `std::string id`, `std::string label`, `bool enabled = true`, `bool checked = false`, `bool separator = false`. Oddělovač je položka se `separator = true`; `id` a `label` se u něj ignorují (např. `{"", "", true, false, true}`) |
+| `TrayIcon` | `io::Image icon` (RGBA8), `std::string tooltip`, `std::vector<TrayMenuItem> menu` |
+| `Notification` | `std::string id`, `title`, `body`, `NotificationPrivacy privacy = Full`, `std::string generic_title`, `generic_body` |
+| `SystemNotification` | `std::string id`, `title`, `body` – to, co po skrytí dostane port (a `FakeSystemPort::notifications`) |
+| `SystemEvent` | `SystemEventKind kind`, `std::string id` |
+| `SystemState` | `bool window_focused`, `bool window_minimized`, `bool window_visible`, `std::optional<bool> session_locked` |
 
 `SystemEventKind`: `WindowFocusGained`, `WindowFocusLost`, `WindowMinimized`, `WindowRestored` (jen
 návrat z minimalizace, ne zmenšení z maximalizace), `SessionLocked`, `SessionUnlocked`,
@@ -262,12 +273,15 @@ jednu bublinu).
 **Zamčení relace a nečinnost** slouží zámku aplikace: při `SessionLocked` aplikaci zamknout, při
 nečinnosti delší než limit také. `session_locked == nullopt` a `userIdleMilliseconds() == nullopt`
 znamenají „systém to nehlásí“, ne „odemčeno“ nebo „aktivní“. Zámek pak musí počítat nečinnost sám
-z vlastního vstupu, nebo selhat bezpečně (zamknout). Na začátku běhu adaptéry hlásí relaci jako
-odemčenou, protože aplikaci spustil přihlášený uživatel.
+z vlastního vstupu (např. čas posledního snímku, ve kterém `view::Input` hlásil myš nebo klávesu),
+nebo selhat bezpečně (zamknout). Na začátku běhu adaptéry hlásí relaci jako odemčenou, protože
+aplikaci spustil přihlášený uživatel. Odemčení aplikace (PIN, heslo) knihovna neřeší; je to věc
+aplikace a na stavu relace OS nezávisí.
 
-**Platformy.** Adaptér OS se použije jen u viditelného okna. Skryté okno (`AppSpec::hidden`) a běh
-bez okna dostanou prázdný port, aby testy nic neukazovaly ani se neptaly na oprávnění. Testy
-podstrčí vlastní port přes `AppSpec::system_port`.
+**Platformy.** Výběr portu při `AppHost::open`: je-li vyplněné `AppSpec::system_port`
+(`std::shared_ptr<SystemPort>`), použije se vždy, i při běhu bez okna (`headless = true`). Jinak
+dostane adaptér OS jen viditelné okno; skryté okno (`AppSpec::hidden`) a běh bez okna dostanou
+prázdný port, aby testy nic neukazovaly ani se neptaly na oprávnění.
 
 | | macOS | Windows | Linux a ostatní, skryté okno, běh bez okna |
 |---|---|---|---|
@@ -277,12 +291,16 @@ podstrčí vlastní port přes `AppSpec::system_port`.
 | nečinnost | `CGEventSourceSecondsSinceLastEventType` | `GetLastInputInfo` | `nullopt` |
 | fokus, minimalizace | události okna SDL | události okna SDL | bez okna jen vstřiknuté |
 
-Testy: `FakeSystemPort` (`ithaca/gui/fake_system_port.h`) zaznamená `tray`, `tray_shows` a
-`notifications` (to, co by viděl OS). Vrátí podstrčené `tray_result`, `notification_result`,
-`idle_ms` a `locked`. `setLocked(bool)` změní zamčení a přidá událost, `pending` vydá další
+Testy: `FakeSystemPort` (`ithaca/gui/fake_system_port.h`, výchozí konstruktor, vytváří se
+`std::make_shared`) zaznamená `std::optional<TrayIcon> tray`, `int tray_shows` a
+`std::vector<SystemNotification> notifications` (to, co by viděl OS). Vrátí podstrčené
+`Status tray_result`, `Status notification_result`, `std::optional<uint64_t> idle_ms` (výchozí
+`nullopt`) a `std::optional<bool> locked` (výchozí `false`). `setLocked(bool)` změní zamčení a přidá událost, `pending` vydá další
 události. `AppHost::injectSystemEvent(event)` doručí událost v dalším snímku i bez portu.
 
-Ukázka (stejný kód přeloží a spustí test `test_gui_system`):
+Ukázka (stejný kód přeloží a spustí test `test_gui_system`; hostitele otevírá `AppHost::open`
+z oddílu výše, logovací makra `LOG_WARN` a funkce `errorText` jsou z `ithaca/log/log.h` a
+`ithaca/core/result.h`, viz [log.md](log.md) a [core.md](core.md)):
 
 ```cpp
 #include <ithaca/gui/app.h>
