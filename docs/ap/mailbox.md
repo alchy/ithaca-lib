@@ -244,6 +244,8 @@ se stejným obsahem; jména logu jsou pevná podle katalogu [`ap-log-events.md`]
   `ap_buffer_free` (paměť se vynuluje). V Pythonu jsou chyby `ap.NotFoundError`,
   `ap.VerificationFailedError`, `ap.InvalidArgumentError`, `ap.FormatError`, `ap.InternalError`,
   `ap.ApError` s `name == "Device"`.
+- `control::ByteView` i `crypto::ByteView` jsou týž typ `std::span<const uint8_t>` (předá se i `std::vector<uint8_t>`);
+  chyba `Result` se čte `result.error().code` / `.message`, u `Status` přímo `status.code` / `status.message`.
 - Do `sealToDevice` patří obsah **do 32 686 B**, jinak `putMailbox` box odmítne (`InvalidArgument`).
 - Původ boxu (podpis odesílatele) a ochranu proti přehrání musí nést obsah – viz Zásady výše.
 
@@ -261,6 +263,7 @@ void remember(const control::MailboxItemId& id, uint64_t expires_at);
 Handled handle_content(const control::DeviceId& from, crypto::ByteView content);
 void log_warning(const char* text);
 extern std::string push_token;   // token z FCM/APNs SDK
+extern std::vector<uint8_t> message, aad;   // obsah a přidružená data (tvar určuje aplikace)
 
 device::Device::Options options;
 options.directory = "/cesta/k/profilu";
@@ -371,7 +374,8 @@ with ap.Device("/cesta/k/profilu", protocol_versions=[1, 2]) as dev:
         print("spojení selhalo:", err.name, err.failure)           # "timeout", "not_allowed", ...
 
     # Cíl
-    # aad (bytes), handle_content, TransientError a log dodává aplikace; tvar obsahu i aad určuje ona
+    # aad (bytes), handle_content, log a výjimku TransientError (vlastní třída aplikace, ne z ap)
+    # dodává aplikace; tvar obsahu i aad určuje ona. ap.InternalError má name == "Internal".
     seen = {}   # jen ukázka: v aplikaci TRVALÉ úložiště (přežije restart), id drží do expires_at
     # register_push až po události "connected" s registered == True (níže); token je tajemství - nelogovat
     while True:

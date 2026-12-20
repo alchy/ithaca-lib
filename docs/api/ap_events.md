@@ -125,7 +125,10 @@ Status writeEvent(log::Logger& logger, const EventCatalog& catalog, size_t index
 std::string emailHint(std::string_view email);
 ```
 
-Výsledek: `Result<std::string>` má `ok()`, `value()` (zpráva JSON) a `error()`; `Status` má `ok()` a
+`Status`, `Result` a `errorText` jsou ve jmenném prostoru `ithaca` (`ithaca/core/result.h`). `writeEvent`
+píše do předaného `log::Logger` (typicky `log::Logger::instance()`); kam záznamy jdou (soubor, konzole,
+odběratel `addSubscriber(std::function<void(const log::LogEntry&)>)`), nastavuje aplikace podle
+[log](log.md). Výsledek: `Result<std::string>` má `ok()`, `value()` (zpráva JSON) a `error()`; `Status` má `ok()` a
 `message` (anglický text chyby, `errorText(status)` dá „`InvalidArgument: …`“):
 
 ```cpp

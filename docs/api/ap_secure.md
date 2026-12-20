@@ -163,8 +163,10 @@ port klíčů zařízení (`ithaca/crypto/device_keys.h`; v aplikaci ho dodá pr
 `crypto::SoftwareDeviceKeys::generate()` z `ithaca/crypto/software_device_keys.h`, vrací
 `Result<std::unique_ptr<SoftwareDeviceKeys>>`; `SoftwareDeviceKeys` je podtřída `DeviceKeys`).
 Vlastní údaje pro seznam zařízení dá port: `deviceIdOf(keys.signingPublicKey())` (vrací `Result<DeviceId>`),
-`keys.keyAgreementPublicKey()` a podpis `secure::signKeyAgreementKey(keys)` (`ithaca/ap/secure/signatures.h`).
-`ByteView` je `crypto::ByteView` (`std::span<const uint8_t>`). V Pythonu jsou `device_id` (32 B) a `key_agreement_key` (65 B)
+`keys.keyAgreementPublicKey()` a podpis `secure::signKeyAgreementKey(keys)` (`ithaca/ap/secure/signatures.h`, vrací
+`Result<crypto::P256Signature>`; podpis vytváří příjemce při zápisu svého záznamu do seznamu zařízení).
+Metody portu `signingPublicKey()` a `keyAgreementPublicKey()` vrací přímo `crypto::P256PublicKey`.
+`ByteView` v podpisech výše je `crypto::ByteView` (`std::span<const uint8_t>`). V Pythonu jsou `device_id` (32 B) a `key_agreement_key` (65 B)
 `bytes` – např. z `keys.describe()` nebo ze seznamu zařízení – a klíče jsou `ithaca.ap.core.DeviceKeys`
 (`generate()`, `from_serialized()` nebo hardwarové klíče, viz [ap_python](ap_python.md)).
 Výsledky (`Result`), `SecretBytes` a mapování chyb popisuje
@@ -343,7 +345,7 @@ assert primitives.open_from_device(keys, box, b"aad") == b"ahoj"
 ap_buffer owner = {0}, box = {0}, plain = {0};
 int32_t rc = ap_verify_key_agreement_signature(rec_signing_key, 65, rec_key, 65, rec_signature, 64);
 if (rc == AP_OK) rc = ap_fingerprint("device", rec_signing_key, 65, &owner);
-if (rc == AP_OK && memcmp(owner.data, rec_device_id, 32) != 0) rc = AP_VERIFICATION_FAILED;
+if (rc == AP_OK && (owner.size != 32 || memcmp(owner.data, rec_device_id, 32) != 0)) rc = AP_VERIFICATION_FAILED;
 if (rc == AP_OK) rc = ap_seal_to_device(frame, frame_size, aad, aad_size, rec_device_id, 32, rec_key, 65, &box);
 if (rc != AP_OK) print_ap_error("seal");
 /* box.size == frame_size + ap_seal_to_device_overhead_bytes() */

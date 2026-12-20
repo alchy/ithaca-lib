@@ -188,7 +188,8 @@ ven). `Error` se dá vrátit přímo z funkce, která vrací jiný `Result<U>` n
 vrátíte také přímo (`return value;` – `Result<T>` se z `T` vytvoří sám, i z typu, který jde jen
 přesouvat, jako `SecretBytes`). Vlastní chybu vytvoří `makeError(ErrorCode::Io, "text")` (vrací `Error`). Text pro log dá
 `errorText(error)` (`std::string`). Log píše makro `LOG_WARN(kanál, formát_printf, …)` z
-`ithaca/log/log.h` (dále `LOG_DEBUG`, `LOG_INFO`, `LOG_ERROR`).
+`ithaca/log/log.h` (dále `LOG_DEBUG`, `LOG_INFO`, `LOG_ERROR`); makra píší do `log::Logger::instance()`
+a fungují bez inicializace, výstup (soubor, konzole) nastavuje aplikace podle [log](log.md).
 
 ```cpp
 #include <ithaca/core/result.h>
@@ -568,6 +569,9 @@ Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView sal
 - **Ověření hesla / PINu:** odvoďte klíč znovu z uložené soli a parametrů a porovnejte ho
   s uloženým ověřovacím údajem v konstantním čase (C++ `crypto::constantTimeEqual`, Python
   `hmac.compare_digest`) – nebo klíčem rovnou dešifrujte data (AEAD selže při špatném hesle).
+  Ověřovací údaj se odvodí z klíče jednosměrně a klíč sám se neukládá, např.
+  `blake2bKeyed(klíč, "pin-verifier", 32)` (Python `primitives.blake2b(b"pin-verifier", 32, key=klíč)`);
+  ukládá se jen tento údaj vedle soli a parametrů. Počet neúspěšných pokusů hlídá aplikace (viz Krátký PIN).
 - **Výsledek:** klíč v `SecretBytes` (vynuluje se při zániku).
 - **Co uložit:** stejný klíč vyjde jen ze stejného hesla, soli, `memory_kib`, `iterations`,
   `parallelism`, `output_size` (a u `argon2idWithSecret` stejného `secret` a `associated_data`). Vedle

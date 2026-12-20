@@ -44,7 +44,8 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 - **`ithaca::Error`** – pole `code` (`ErrorCode`), `message` (anglický text pro log) a `uint32_t subcode`
   (výchozí 0). Výchozí hodnota znamená „bez chyby“ (`ok()`). `std::string errorText(const Error&)` vrátí
   text pro výpis („`Format: base45: …`“); `errorCodeName(code)` jméno kódu. `Result<T>` i `Status` se dají
-  vytvořit přímo z `Error` (`return result.error();` v funkci vracející jiný `Result<U>`).
+  vytvořit přímo z `Error` (`return result.error();` v funkci vracející jiný `Result<U>`). Vše je ve jmenném
+  prostoru `ithaca` (`ithaca/core/result.h`); `value()` a `take()` jsou i na nekonstantním `Result`.
 - **`Error::subcode`** – volné číslo upřesnění pro vrstvu nad knihovnou (např. aplikace do něj
   zabalí doménu, kód a dobu čekání své chyby). Knihovna ho sama nenastavuje ani nečte; 0 = bez
   upřesnění. Nastaví se `makeError(code, subcode, text)` nebo `withSubcode(error, subcode)`.
