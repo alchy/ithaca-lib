@@ -1,4 +1,4 @@
-# Preklad a testy doplnku S19 body 17-20 na Windows (DPAPI, CNG / TPM, DACL slozky).
+# Preklad a testy doplnku S19 body 17-21 a 23 na Windows (DPAPI, CNG / TPM, DACL slozky, QR, cesta k programu).
 # Lokalne kod na Windows nebezel (jen kontrola syntaxe proti hlavickam mingw-w64): tento beh je prvni
 # skutecny preklad MSVC a spusteni testu. TPM na runneru GitHubu neni - testy pak zkouseji windows_cng.
 name: windows-platform
@@ -35,6 +35,6 @@ jobs:
       - name: Tests (S19 body 17-20)
         run: >
           ctest --test-dir build -C Release --output-on-failure
-          -R "test_io_private|test_crypto_platform|test_ap_connection_dns_pin|test_ap_network_device|test_ap_python"
+          -R "test_io_private|test_crypto_platform|test_ap_connection_dns_pin|test_ap_network_device|test_ap_python|test_process_executable_path|test_view_qr_decode"
       - name: Full CTest
         run: ctest --test-dir build -C Release --output-on-failure
