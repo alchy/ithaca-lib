@@ -1,5 +1,5 @@
 // @component io
-// @purpose   Soubor a zamek jen pro prihlaseneho uzivatele: atomicky zapis souboru s pravy 0600 / ACL jen pro uzivatele, kontrola prav a vyhradni zamek slozky proti druhemu procesu.
+// @purpose   Soubor, slozka a zamek jen pro prihlaseneho uzivatele: atomicky zapis souboru s pravy 0600 / ACL jen pro uzivatele, soukroma slozka 0700 / ACL, kontrola prav a vyhradni zamek slozky proti druhemu procesu.
 // @depends   core
 // @thread    worker
 //
@@ -58,5 +58,25 @@ private:
     int fd_ = -1;
 #endif
 };
+
+// ---- Soukroma slozka (doplnek S19 bod 19) ------------------------------------------------------
+
+// Zajisti slozku `path` (cesta UTF-8), do ktere smi jen uzivatel procesu: neexistujici zalozi,
+// existujici zprisni. Chybejici nadrazene slozky zalozi s vychozimi pravy systemu; soukroma je jen
+// posledni slozka cesty.
+//   POSIX    prava presne 0700 (nastavena pres otevreny popisovac, koncovy symlink se nenasleduje);
+//            slozka musi patrit uzivateli procesu.
+//   Windows  chraneny ACL (dedeni z nadrazene slozky vypnute) s jedinym zaznamem: plny pristup pro
+//            uzivatele procesu, dedeny do vnorenych souboru a slozek.
+// Idempotentni: opakovane volani na soukromou slozku nic nemeni.
+// Vlakno: libovolne mimo audio a GUI. Chyba: InvalidArgument (prazdna cesta), Io (cesta je soubor
+// nebo symlink, slozka patri jinemu uzivateli, zalozeni nebo nastaveni prav selhalo).
+Status ensurePrivateDirectory(const std::string& path);
+
+// Je slozka pristupna jen uzivateli procesu? POSIX: slozka (ne symlink), zadna prava pro skupinu a
+// ostatni a vlastnik je uzivatel procesu; Windows: chraneny ACL, jehoz povolujici zaznamy patri jen
+// uzivateli procesu. Symlink na slozku vraci false.
+// Vlakno: libovolne mimo audio a GUI. Chyba: NotFound (slozka neni), Io (prava nejdou precist).
+Result<bool> isPrivateDirectory(const std::string& path);
 
 }  // namespace ithaca::io

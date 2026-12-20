@@ -1,0 +1,96 @@
+// @component io-tests
+// @purpose   Test soukrome slozky (doplnek S19 bod 19): zalozeni 0700, zprisneni 0755, odmitnuti symlinku, souboru a prazdne cesty.
+// @depends   io
+#include <doctest.h>
+
+#include "io_test_dir.h"
+
+#include <ithaca/io/private_file.h>
+
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#if !defined(_WIN32)
+#  include <sys/stat.h>
+#endif
+
+using namespace ithaca;
+
+namespace {
+
+#if !defined(_WIN32)
+unsigned modeOf(const std::filesystem::path& path) {
+    struct stat info {};
+    REQUIRE(::lstat(path.c_str(), &info) == 0);
+    return static_cast<unsigned>(info.st_mode & 07777);
+}
+#endif
+
+}  // namespace
+
+TEST_CASE("private_directory: neexistujici slozka vznikne soukroma i s nadrazenymi slozkami") {
+    test_support::TempDir dir("private-dir");
+    const std::filesystem::path target = dir.path / "a" / "b" / "profile";
+    REQUIRE(io::ensurePrivateDirectory(target.string()).ok());
+    CHECK(std::filesystem::is_directory(target));
+    const Result<bool> is_private = io::isPrivateDirectory(target.string());
+    REQUIRE(is_private.ok());
+    CHECK(is_private.value());
+#if !defined(_WIN32)
+    CHECK(modeOf(target) == 0700);
+#endif
+    // Idempotence: druhe volani projde a nic nezmeni.
+    CHECK(io::ensurePrivateDirectory(target.string()).ok());
+    CHECK(io::ensurePrivateDirectory(target.string() + "/").ok());
+}
+
+#if !defined(_WIN32)
+TEST_CASE("private_directory: existujici slozka 0755 se zprisni na 0700 (regrese WIP: volnejsi prava zustala)") {
+    test_support::TempDir dir("private-dir");
+    const std::filesystem::path target = dir.path / "open";
+    std::filesystem::create_directory(target);
+    REQUIRE(::chmod(target.c_str(), 0755) == 0);
+    const Result<bool> before = io::isPrivateDirectory(target.string());
+    REQUIRE(before.ok());
+    CHECK_FALSE(before.value());
+    REQUIRE(io::ensurePrivateDirectory(target.string()).ok());
+    CHECK(modeOf(target) == 0700);
+    CHECK(io::isPrivateDirectory(target.string()).value());
+    // Specialni bity (setgid) zmizi taky: vysledek je presne 0700.
+    REQUIRE(::chmod(target.c_str(), 02770) == 0);
+    REQUIRE(io::ensurePrivateDirectory(target.string()).ok());
+    CHECK(modeOf(target) == 0700);
+}
+
+TEST_CASE("private_directory: symlink na slozku se odmita a jeho cil se nemeni") {
+    test_support::TempDir dir("private-dir");
+    const std::filesystem::path real = dir.path / "real";
+    const std::filesystem::path link = dir.path / "link";
+    std::filesystem::create_directory(real);
+    REQUIRE(::chmod(real.c_str(), 0755) == 0);
+    std::filesystem::create_directory_symlink(real, link);
+    const Status status = io::ensurePrivateDirectory(link.string());
+    CHECK(status.code == ErrorCode::Io);
+    // I s koncovym lomitkem (jinak by se symlink nasledoval).
+    CHECK(io::ensurePrivateDirectory(link.string() + "/").code == ErrorCode::Io);
+    CHECK(modeOf(real) == 0755);
+    const Result<bool> link_private = io::isPrivateDirectory(link.string());
+    REQUIRE(link_private.ok());
+    CHECK_FALSE(link_private.value());
+}
+#endif
+
+TEST_CASE("private_directory: soubor misto slozky a prazdna cesta selzou") {
+    test_support::TempDir dir("private-dir");
+    const std::filesystem::path file = dir.path / "file";
+    {
+        std::ofstream out(file);
+        out << "x";
+    }
+    CHECK(io::ensurePrivateDirectory(file.string()).code == ErrorCode::Io);
+    CHECK(io::ensurePrivateDirectory("").code == ErrorCode::InvalidArgument);
+    CHECK(io::isPrivateDirectory(file.string()).error().code == ErrorCode::NotFound);
+    CHECK(io::isPrivateDirectory((dir.path / "missing").string()).error().code == ErrorCode::NotFound);
+    CHECK(io::isPrivateDirectory("").error().code == ErrorCode::NotFound);
+}

@@ -1,0 +1,84 @@
+// @component crypto_platform
+// @purpose   PlatformDeviceKeys: adapter portu DeviceKeys nad ulozistem klicu OS (Secure Enclave / Keychain, TPM / CNG); soukrome klice nikdy na disku.
+// @depends   core, crypto
+// @thread    any
+//
+// Doplnek S19 bod 17 (nalez auditu C-07: klice zarizeni byly na desktopu softwarove soubory).
+// Kde klice lezi (storeKind(), jmena = KeyStoreKind kanonu):
+//   "macos_secure_enclave"  oba klice P-256 v Secure Enclave; vyzaduje podepsanou aplikaci s entitlementem
+//                           (bez nej, napr. CLI nebo test, OS vrati -34018 a pouzije se Keychain)
+//   "macos_keychain"        oba soukrome skalary jako jedna polozka Keychain; v pameti procesu jen po dobu
+//                           zivota objektu (vynuluji se)
+//   "windows_tpm"           neexportovatelne klice v TPM 2.0 (NCrypt Microsoft Platform Crypto Provider)
+//   "windows_cng"           neexportovatelne klice v softwarovem KSP (NCrypt), kdyz TPM neni
+//   Linux a jine systemy    Unsupported (trvale uloziste OS zatim neni; viz docs/api/crypto_platform.md)
+// Softwarove klice tato trida nikdy nevytvori; ty ma SoftwareDeviceKeys (jen testy).
+// Android (Keystore) a iOS: klice drzi aplikace a predava je pres ap_device_keys_callbacks (ap_c.h).
+//
+// V `metadata_dir` lezi jen znacka (verejne klice a druh uloziste, soubor jen pro uzivatele). Pravidla:
+//   - znacka existuje   -> klice se jen otevrou; chybi-li v OS nebo nesedi-li, chyba (Device /
+//                          VerificationFailed), NIKDY nova identita ani slabsi uloziste;
+//   - znacka neexistuje, ale klic v OS ano -> Format (osirely klic; uklidi ho deleteKeys);
+//   - nic neexistuje    -> nove klice (create_if_missing), znacka se zapise az po samotestu klicu.
+#pragma once
+
+#include <ithaca/core/result.h>
+#include <ithaca/crypto/device_keys.h>
+#include <ithaca/crypto/p256.h>
+#include <ithaca/crypto/secret_bytes.h>
+
+#include <memory>
+#include <string>
+#include <string_view>
+
+namespace ithaca::crypto {
+
+class PlatformDeviceKeys final : public DeviceKeys {
+public:
+    struct Options {
+        std::string service_name;            // jmeno sluzby v ulozisti OS, napr. "ithaca.device"
+        std::string account_or_profile_id;   // rozlisi profily, napr. profileIdFromDirectory(slozka_profilu)
+        std::string metadata_dir;            // slozka pro znacku; zalozi se jako soukroma (io::ensurePrivateDirectory)
+        bool        create_if_missing = true;   // false: kdyz klice nejsou, NotFound
+        bool        use_hardware = true;        // false: rovnou macos_keychain / windows_cng (bez Secure Enclave / TPM)
+    };
+
+    // Otevre klice podle znacky, nebo zalozi nove (pravidla vyse). Behem open drzi zamek
+    // <metadata_dir>/.ithaca_pdk_<id>.lock, soubezne open tehoz profilu vrati Busy.
+    // Chyba: InvalidArgument (prazdna volba), NotFound (klice nejsou a create_if_missing == false),
+    // Busy, Device (uloziste OS selhalo nebo klic ke znacce chybi), VerificationFailed (klic v OS
+    // nesedi ke znacce nebo znacka nema prava jen pro uzivatele), Format (poskozena znacka, osirely klic),
+    // Unsupported (platforma bez uloziste), Io.
+    static Result<std::unique_ptr<PlatformDeviceKeys>> open(const Options& options);
+
+    // Id profilu: 64 malych hex znaku SHA-256 absolutni normalizovane cesty slozky (ruzne profily
+    // jednoho uzivatele se nepotkaji). Chyba: InvalidArgument (prazdna cesta).
+    static Result<std::string> profileIdFromDirectory(std::string_view profile_dir);
+
+    // Smaze klice z uloziste OS (vsechny druhy, ktere na platforme existuji) i znacku. Co neexistuje,
+    // neni chyba. Vraci prvni chybu, ale zkusi smazat vse. Chyba: InvalidArgument, Device, Io.
+    static Status deleteKeys(const Options& options);
+
+    ~PlatformDeviceKeys() override;
+    PlatformDeviceKeys(const PlatformDeviceKeys&)            = delete;
+    PlatformDeviceKeys& operator=(const PlatformDeviceKeys&) = delete;
+
+    // Port DeviceKeys. Po deleteStoredKeys() vraci sign a agree chybu Device.
+    Result<P256Signature> sign(ByteView message) override;
+    P256PublicKey         signingPublicKey() const override;
+    Result<SecretBytes>   agree(ByteView peer_public_key) override;
+    P256PublicKey         keyAgreementPublicKey() const override;
+    Status                deleteStoredKeys() override;   // = deleteKeys(options) teto instance
+
+    // Druh uloziste (jmena vyse). Chybu nehlasi.
+    std::string storeKind() const;
+    // true: klice vznikly v tomto open(). Chybu nehlasi.
+    bool created() const;
+
+private:
+    struct Impl;
+    explicit PlatformDeviceKeys(std::unique_ptr<Impl> impl) noexcept;
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace ithaca::crypto

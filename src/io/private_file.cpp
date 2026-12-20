@@ -1,5 +1,5 @@
 // @component io
-// @purpose   Soubor jen pro uzivatele procesu (POSIX 0600, Windows chraneny ACL) s atomickym zapisem, kontrola prav a vyhradni zamek souborem.
+// @purpose   Soubor a slozka jen pro uzivatele procesu (POSIX 0600/0700, Windows chraneny ACL): atomicky zapis, kontrola prav, soukroma slozka a vyhradni zamek souborem.
 // @depends   util
 // @thread    worker
 #include <algorithm>
@@ -197,6 +197,185 @@ FileLock::~FileLock() {
     if (handle_ != nullptr) CloseHandle(static_cast<HANDLE>(handle_));
 #else
     if (fd_ >= 0) ::close(fd_);   // zavreni zamek uvolni
+#endif
+}
+
+// ---- Soukroma slozka (doplnek S19 bod 19) ------------------------------------------------------
+
+namespace {
+
+// Bez koncovych oddelovacu (krome korene), aby lstat a O_NOFOLLOW posuzovaly samotnou slozku,
+// ne cil koncoveho symlinku ("odkaz/" by symlink nasledovalo).
+std::string withoutTrailingSeparators(const std::string& path) {
+    std::string out = path;
+    while (out.size() > 1 && (out.back() == '/' || out.back() == '\\')) {
+#if defined(_WIN32)
+        if (out.size() == 3 && out[1] == ':') break;   // "C:\" je koren disku
+#endif
+        out.pop_back();
+    }
+    return out;
+}
+
+#if defined(_WIN32)
+
+// ACL s jedinym zaznamem: plny pristup jen pro uzivatele procesu, dedeny do vnorenych souboru a
+// slozek. FILE_ALL_ACCESS misto GENERIC_ALL: zaznam nese uz namapovana prava, AccessCheck ho bere primo.
+Status buildUserOnlyDirectoryAcl(std::vector<uint8_t>& sid_storage, std::vector<uint8_t>& acl_storage, PACL& acl) {
+    const PSID user = currentUserSid(sid_storage);
+    if (user == nullptr) return ioError("cannot read the user of the process: " + systemError(GetLastError()));
+    const DWORD acl_size = sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(user);
+    acl_storage.assign(acl_size, 0);
+    acl = reinterpret_cast<PACL>(acl_storage.data());
+    if (!InitializeAcl(acl, acl_size, ACL_REVISION) ||
+        !AddAccessAllowedAceEx(acl, ACL_REVISION, OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE, FILE_ALL_ACCESS, user)) {
+        return ioError("cannot build the access list: " + systemError(GetLastError()));
+    }
+    return okStatus();
+}
+
+// Stejna kontrola jako v isPrivateFile (tam zustava beze zmeny - doplnek jen pridava).
+Result<bool> hasUserOnlyProtectedAcl(const std::wstring& wide, const std::string& path) {
+    std::vector<uint8_t> sid_storage;
+    const PSID user = currentUserSid(sid_storage);
+    if (user == nullptr) return ioError("cannot read the user of the process: " + systemError(GetLastError()));
+    PACL                 acl = nullptr;
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    const DWORD status = GetNamedSecurityInfoW(wide.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &acl,
+                                               nullptr, &descriptor);
+    if (status != ERROR_SUCCESS) return ioError("cannot read the access list of " + path + ": " + systemError(status));
+    SECURITY_DESCRIPTOR_CONTROL control = 0;
+    DWORD                       revision = 0;
+    bool is_private = acl != nullptr && GetSecurityDescriptorControl(descriptor, &control, &revision) &&
+                      (control & SE_DACL_PROTECTED) != 0;
+    for (DWORD index = 0; is_private && index < acl->AceCount; ++index) {
+        void* ace = nullptr;
+        if (!GetAce(acl, index, &ace)) {
+            is_private = false;
+            break;
+        }
+        const ACE_HEADER* header = static_cast<const ACE_HEADER*>(ace);
+        if (header->AceType == ACCESS_DENIED_ACE_TYPE) continue;
+        if (header->AceType != ACCESS_ALLOWED_ACE_TYPE) {
+            is_private = false;
+            break;
+        }
+        const ACCESS_ALLOWED_ACE* allowed = static_cast<const ACCESS_ALLOWED_ACE*>(ace);
+        is_private = EqualSid(const_cast<PSID>(static_cast<const void*>(&allowed->SidStart)), user) != 0;
+    }
+    LocalFree(descriptor);
+    return is_private;
+}
+
+#endif
+
+}  // namespace
+
+Status ensurePrivateDirectory(const std::string& path) {
+    if (path.empty()) return makeError(ErrorCode::InvalidArgument, "private directory path is empty");
+    const std::string           clean = withoutTrailingSeparators(path);
+    const std::filesystem::path fs_path = util::u8path(clean);
+    std::error_code             ec;
+    const std::filesystem::path parent = fs_path.parent_path();
+    if (!parent.empty() && parent != fs_path) {
+        std::filesystem::create_directories(parent, ec);
+        if (ec) return ioError("cannot create the parent directories of " + path + ": " + ec.message());
+    }
+#if defined(_WIN32)
+    const std::filesystem::file_status st = std::filesystem::symlink_status(fs_path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory) {
+        return ioError("cannot read the type of " + path + ": " + ec.message());
+    }
+    const std::filesystem::file_type type = ec ? std::filesystem::file_type::not_found : st.type();
+    const std::wstring               wide = fs_path.wstring();
+    std::vector<uint8_t>             sid_storage;
+    std::vector<uint8_t>             acl_storage;
+    PACL                             acl = nullptr;
+    if (const Status built = buildUserOnlyDirectoryAcl(sid_storage, acl_storage, acl); !built.ok()) return built;
+    if (type == std::filesystem::file_type::not_found) {
+        // Nova slozka vznika rovnou s chranenym ACL (zadna chvile s pravy zdedenymi z nadrazene slozky).
+        SECURITY_DESCRIPTOR descriptor;
+        if (!InitializeSecurityDescriptor(&descriptor, SECURITY_DESCRIPTOR_REVISION) ||
+            !SetSecurityDescriptorDacl(&descriptor, TRUE, acl, FALSE) ||
+            !SetSecurityDescriptorControl(&descriptor, SE_DACL_PROTECTED, SE_DACL_PROTECTED)) {
+            return ioError("cannot build the security descriptor: " + systemError(GetLastError()));
+        }
+        SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), &descriptor, FALSE};
+        if (!CreateDirectoryW(wide.c_str(), &attributes)) {
+            const DWORD code = GetLastError();
+            if (code != ERROR_ALREADY_EXISTS) return ioError("cannot create the directory " + path + ": " + systemError(code));
+        }
+        const std::filesystem::file_status created = std::filesystem::symlink_status(fs_path, ec);
+        if (ec || created.type() != std::filesystem::file_type::directory) {
+            return ioError("path is not a directory: " + path);
+        }
+    } else if (type != std::filesystem::file_type::directory) {
+        // symlink, junction, soubor: soukromou slozku z nich nedelame
+        return ioError("path is not a directory (or is a link): " + path);
+    }
+    // Existujici (i prave zalozenou soubezne jinym procesem) slozku prepise na chraneny ACL.
+    std::wstring mutable_path = wide;   // SetNamedSecurityInfoW chce nekonstantni retezec
+    const DWORD  status = SetNamedSecurityInfoW(mutable_path.data(), SE_FILE_OBJECT,
+                                                DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                                                nullptr, nullptr, acl, nullptr);
+    if (status != ERROR_SUCCESS) return ioError("cannot set the access list of " + path + ": " + systemError(status));
+    return okStatus();
+#else
+    if (::mkdir(clean.c_str(), 0700) != 0 && errno != EEXIST) {
+        return ioError("cannot create the directory " + path + ": " + std::strerror(errno));
+    }
+    // Prava se meni pres popisovac otevreny bez nasledovani symlinku: nikdo nam mezi kontrolou a
+    // chmod nepodstrci jinou slozku.
+    const int fd = ::open(clean.c_str(), O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
+    if (fd < 0) {
+        const int code = errno;
+        if (code == ELOOP) return ioError("path is a symlink, not a directory: " + path);
+        if (code == ENOTDIR) return ioError("path is not a directory: " + path);
+        return ioError("cannot open the directory " + path + ": " + std::strerror(code));
+    }
+    struct stat info {};
+    Status      result = okStatus();
+    if (::fstat(fd, &info) != 0) {
+        result = ioError("cannot read the mode of " + path + ": " + std::strerror(errno));
+    } else if (!S_ISDIR(info.st_mode)) {
+        result = ioError("path is not a directory: " + path);
+    } else if (info.st_uid != ::geteuid()) {
+        result = ioError("directory belongs to another user: " + path);
+    } else if ((info.st_mode & 07777) != 0700 && ::fchmod(fd, 0700) != 0) {
+        result = ioError("cannot set the mode 0700 on " + path + ": " + std::strerror(errno));
+    }
+    ::close(fd);
+    return result;
+#endif
+}
+
+Result<bool> isPrivateDirectory(const std::string& path) {
+    if (path.empty()) return makeError(ErrorCode::NotFound, "no such directory: (empty path)");
+    const std::string clean = withoutTrailingSeparators(path);
+#if defined(_WIN32)
+    std::error_code                    ec;
+    const std::filesystem::path        fs_path = util::u8path(clean);
+    const std::filesystem::file_status st = std::filesystem::symlink_status(fs_path, ec);
+    if (ec || st.type() == std::filesystem::file_type::not_found) return makeError(ErrorCode::NotFound, "no such directory: " + path);
+    if (st.type() != std::filesystem::file_type::directory) {
+        if (std::filesystem::is_directory(fs_path, ec)) return false;   // odkaz na slozku
+        return makeError(ErrorCode::NotFound, "no such directory: " + path);
+    }
+    return hasUserOnlyProtectedAcl(fs_path.wstring(), path);
+#else
+    struct stat info {};
+    if (::lstat(clean.c_str(), &info) != 0) {
+        const int code = errno;
+        if (code == ENOENT || code == ENOTDIR) return makeError(ErrorCode::NotFound, "no such directory: " + path);
+        return ioError("cannot read the mode of " + path + ": " + std::strerror(code));
+    }
+    if (S_ISLNK(info.st_mode)) {
+        struct stat target {};
+        if (::stat(clean.c_str(), &target) == 0 && S_ISDIR(target.st_mode)) return false;   // odkaz na slozku
+        return makeError(ErrorCode::NotFound, "no such directory: " + path);
+    }
+    if (!S_ISDIR(info.st_mode)) return makeError(ErrorCode::NotFound, "no such directory: " + path);
+    return (info.st_mode & 077) == 0 && info.st_uid == ::geteuid();
 #endif
 }
 

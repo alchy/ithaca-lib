@@ -45,6 +45,8 @@ add_subdirectory(net)
 
 # --- crypto: obalka nad mbedTLS a port identity zarizeni (jen s ITHACA_LIB_WITH_AP) -----------
 add_subdirectory(crypto)
+# --- crypto_platform: uloziste klicu a tajemstvi OS (doplnek S19 body 17-18) ------------------
+add_subdirectory(crypto_platform)
 
 
 # --- ap: jadro protokolu bez I/O (kodek, udalosti logu, bezpecny kanal, identita, rizeni), transport a spojeni nad siti (jen s ITHACA_LIB_WITH_AP) ---

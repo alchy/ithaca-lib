@@ -36,3 +36,7 @@ if(ITHACA_LIB_WITH_AP)
         target_link_libraries(ithaca_crypto PRIVATE "-framework Security" "-framework CoreFoundation")
     endif()
 endif()
+
+# Uloziste klicu a tajemstvi OS (komponenta crypto_platform, doplnek S19 body 17-18): vlastni cil nad
+# ithaca::crypto a ithaca::io, aby crypto zustalo bez souboru (docs/layers.json).
+add_subdirectory(platform)
