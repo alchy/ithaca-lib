@@ -15,7 +15,7 @@ from pathlib import Path
 
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 KNOWN_KEYS = {"title", "sections", "default_section", "owners", "port", "codemap_roots", "document_roots",
-              "repository_root", "glossary", "features", "screens", "data_dir", "mockups", "rules"}
+              "repository_root", "glossary", "features", "screens", "data_dir", "mockups", "rules", "gui"}
 
 
 class ProjectError(Exception):
@@ -66,6 +66,40 @@ def _mockups(raw, sections, base):
                        "file": (candidate if candidate.is_absolute() else base / candidate).resolve(),
                        "binding": bool(item.get("binding", False))})
     return result
+
+
+def _gui_documents(raw, where, base):
+    if not isinstance(raw, list):
+        raise ProjectError(f"'{where}' musi byt seznam {{title, path}}")
+    result = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict) or not isinstance(item.get("title"), str) or not isinstance(item.get("path"), str):
+            raise ProjectError(f"'{where}[{index}]' musi byt objekt {{title, path}}")
+        candidate = Path(item["path"]).expanduser()
+        result.append({"title": item["title"], "path": (candidate if candidate.is_absolute() else base / candidate).resolve()})
+    return result
+
+
+def _gui(raw, sections, base):
+    """GUI design: sdilene dokumenty a aplikace {id, title, section, mockup, documents}."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) - {"documents", "applications"}:
+        raise ProjectError("'gui' musi byt objekt s klici documents, applications")
+    applications = []
+    for index, item in enumerate(raw.get("applications", [])):
+        where = f"gui.applications[{index}]"
+        if not isinstance(item, dict) or set(item) - {"id", "title", "section", "mockup", "documents"}:
+            raise ProjectError(f"'{where}' musi byt objekt s klici id, title, section, mockup, documents")
+        _check_name(item.get("id"), f"'{where}.id'")
+        if item.get("section") not in sections:
+            raise ProjectError(f"'{where}.section' musi byt jeden z 'sections'")
+        mockup = item.get("mockup", "")
+        if not isinstance(mockup, str) or (mockup and mockup.count("/") != 1):
+            raise ProjectError(f"'{where}.mockup' musi byt 'varianta/stranka.html'")
+        applications.append({"id": item["id"], "title": str(item.get("title") or item["id"]), "section": item["section"],
+                             "mockup": mockup, "documents": _gui_documents(item.get("documents", []), where + ".documents", base)})
+    return {"documents": _gui_documents(raw.get("documents", []), "gui.documents", base), "applications": applications}
 
 
 def load_project(path):
@@ -125,6 +159,7 @@ def load_project(path):
         "features": _single_path(raw, "features", base),
         "screens": _single_path(raw, "screens", base),
         "rules": _single_path(raw, "rules", base),
+        "gui": _gui(raw.get("gui"), sections, base),
         "data_dir": _single_path(raw, "data_dir", base),
         "mockups": _mockups(raw.get("mockups", []), sections, base),
     }

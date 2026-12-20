@@ -213,6 +213,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                     "owners": self.project["owners"],
                     "document_roots": list(self.project["document_roots"]),
                     "mockup_sections": sorted({m["section"] for m in self.project["mockups"]}),
+                    "gui": bool(self.project["gui"]),
+                    "gui_applications": [{"id": a["id"], "section": a["section"]} for a in (self.project["gui"] or {}).get("applications", [])],
                 }
             self.send_json(200, payload)
         elif name == "codemaps" and method == "GET":
@@ -239,6 +241,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.route_sails()
         elif name == "rules" and method == "GET" and self.project:
             self.route_rules()
+        elif name == "gui" and method == "GET" and self.project:
+            self.route_gui()
         elif name in db.RESOURCES:
             self.route_resource(method, name, parts[1:], query, conn)
         else:
@@ -500,6 +504,31 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         except (OSError, json.JSONDecodeError) as exc:
             self.log_message("plachty: %s", exc)
             self.send_error_json(500, f"index plachet nelze precist: {exc}")
+
+    def route_gui(self):
+        """GUI design: dokumenty (Markdown, chybejici = pripravuje se) a aplikace s mockupem."""
+        gui = self.project["gui"]
+        if gui is None:
+            self.send_json(200, {"documents": [], "applications": [], "warnings": ["GUI design neni nastaven (gui v project.json)"]})
+            return
+        warnings = []
+
+        def read(document):
+            path = document["path"]
+            entry = {"title": document["title"], "path": str(path), "exists": path.is_file(), "markdown": ""}
+            if not entry["exists"]:
+                return entry
+            try:
+                if path.stat().st_size > MAX_DOCUMENT:
+                    raise OSError("soubor je prilis velky")
+                entry["markdown"] = path.read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                self.log_message("GUI design %s: %s", path, exc)
+                warnings.append(f"{path}: nelze precist: {exc}")
+            return entry
+
+        applications = [dict(app, documents=[read(d) for d in app["documents"]]) for app in gui["applications"]]
+        self.send_json(200, {"documents": [read(d) for d in gui["documents"]], "applications": applications, "warnings": warnings})
 
     def route_rules(self):
         """Pravidla a poznatky projektu ze souboru v repozitari (project.json 'rules'); jen ke cteni."""

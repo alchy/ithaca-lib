@@ -59,11 +59,27 @@ SHIM = """<script id="%s">
     }
     return Promise.reject(new Error("zpětná vazba přes projektový web"));
   };
-  // Rodic se muze zeptat na aktualni pohled (predvyplneni formulare).
+  // Klik na prvni ovladaci prvek s presne timto textem (pohled, rezim, tema); vraci, zda se nasel.
+  function press(label) {
+    if (!label) return true;
+    var wanted = String(label).trim().toLowerCase();
+    var nodes = document.querySelectorAll("button, a, [role=tab], [role=button], [onclick]");
+    for (var i = 0; i < nodes.length; i++) {
+      if ((nodes[i].textContent || "").trim().toLowerCase() === wanted) { nodes[i].click(); return true; }
+    }
+    return false;
+  }
   window.addEventListener("message", function (event) {
-    if (event.source !== parent || !event.data || event.data.type !== "ithaca-mockup-meta?") return;
-    var meta = typeof window.getFbMeta === "function" ? window.getFbMeta() : { page: location.pathname.split("/").pop() };
-    parent.postMessage({ type: "ithaca-mockup-meta", payload: meta }, "*");
+    if (event.source !== parent || !event.data) return;
+    var meta = function () { return typeof window.getFbMeta === "function" ? window.getFbMeta() : { page: location.pathname.split("/").pop() }; };
+    // Rodic se muze zeptat na aktualni pohled (predvyplneni formulare).
+    if (event.data.type === "ithaca-mockup-meta?") parent.postMessage({ type: "ithaca-mockup-meta", payload: meta() }, "*");
+    // Otevrit pohled obrazovky z katalogu: rezim, tema, pohled podle textu ovladacich prvku.
+    if (event.data.type === "ithaca-mockup-open") {
+      var want = event.data.payload || {};
+      var found = { mode: press(want.mode), theme: press(want.theme), view: press(want.view) };
+      parent.postMessage({ type: "ithaca-mockup-opened", payload: { found: found, meta: meta() } }, "*");
+    }
   });
 })();
 </script>

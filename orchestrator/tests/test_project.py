@@ -90,7 +90,7 @@ class DefaultBehaviorTest(ServerCase):
     def test_project_routes_absent(self):
         for path in ("/api/findings", "/api/test-results", "/api/documents", "/api/diagrams", "/api/modules",
                      "/api/contracts", "/api/feedback", "/api/gates", "/api/checks", "/api/repository", "/api/library",
-                     "/api/glossary", "/api/features"):
+                     "/api/glossary", "/api/features", "/api/gui"):
             self.assertEqual(self.call("GET", path)[0], 404, path)
 
     def test_codemap_roots_default(self):
@@ -235,6 +235,9 @@ class ProjectTest(ServerCase):
             "features": "features.md",
             "screens": "screens.md",
             "rules": "pravidla.md",
+            "gui": {"documents": [{"title": "Základ", "path": "design/zaklad.md"}],
+                    "applications": [{"id": "apchat", "title": "APChat", "section": "relay", "mockup": "v2/app.html",
+                                      "documents": [{"title": "GUI APChat", "path": "design/apchat.md"}]}]},
             "mockups": [{"section": "relay", "variant": "v2", "file": "mock/v2/app.html", "binding": True},
                         {"section": "relay", "variant": "v1", "file": "mock/v1/app.html"}],
             "port": 7999,
@@ -249,6 +252,8 @@ class ProjectTest(ServerCase):
             (folder / "notes.txt").write_text("neni pro web", encoding="utf-8")
         (self.root / "screens.md").write_text(SCREENS_TEXT, encoding="utf-8")
         (self.root / "pravidla.md").write_text(RULES_TEXT, encoding="utf-8")
+        (self.root / "design").mkdir()
+        (self.root / "design" / "zaklad.md").write_text("# Základ\n\n| Token | Hodnota |\n|---|---|\n| accent | #c46 |\n", encoding="utf-8")
         (self.root / "project.json").write_text(json.dumps(config), encoding="utf-8")
         self.project_config = project.load_project(self.root / "project.json")
 
@@ -525,6 +530,20 @@ class ProjectTest(ServerCase):
         self.assertEqual(status, 400)
         self.assertIn("0, 1", error["error"])
 
+    def test_gui_design(self):
+        _status, meta = self.call("GET", "/api/meta")
+        self.assertTrue(meta["project"]["gui"])
+        self.assertEqual(meta["project"]["gui_applications"], [{"id": "apchat", "section": "relay"}])
+        _status, data = self.call("GET", "/api/gui")
+        self.assertEqual(data["warnings"], [])
+        shared = data["documents"][0]
+        self.assertEqual((shared["title"], shared["exists"]), ("Základ", True))
+        self.assertIn("| accent |", shared["markdown"])
+        app = data["applications"][0]
+        self.assertEqual((app["id"], app["section"], app["mockup"]), ("apchat", "relay", "v2/app.html"))
+        # Chybejici dokument = pripravuje se, ne chyba.
+        self.assertEqual((app["documents"][0]["exists"], app["documents"][0]["markdown"]), (False, ""))
+
     def test_rules(self):
         _status, data = self.call("GET", "/api/rules")
         self.assertIn("## 6. Poznatky", data["markdown"])
@@ -640,6 +659,23 @@ class ScreensParseTest(unittest.TestCase):
         self.assertTrue(mockups.inject_shim("<p>bez hlavicky</p>").startswith("<script"))
         text = mockups.inject_shim('<html><head lang="cs"><script>a()</script>')
         self.assertLess(text.index(mockups.SHIM_MARK), text.index("a()"))
+
+
+class GuiConfigTest(unittest.TestCase):
+    def test_invalid_gui_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "project.json"
+            base = {"title": "T", "sections": ["main", "app"], "default_section": "main"}
+            for gui in ({"applications": [{"id": "x", "section": "neni"}]}, {"applications": [{"id": "x", "section": "app", "mockup": "bez-lomitka"}]},
+                        {"neznamy": 1}, {"documents": [{"title": "t"}]}):
+                config.write_text(json.dumps(dict(base, gui=gui)), encoding="utf-8")
+                with self.assertRaises(project.ProjectError, msg=str(gui)):
+                    project.load_project(config)
+            config.write_text(json.dumps(base), encoding="utf-8")
+            self.assertIsNone(project.load_project(config)["gui"])
+
+    def test_shim_opens_view(self):
+        self.assertIn("ithaca-mockup-open", mockups.SHIM)
 
 
 class LauncherProjectTest(unittest.TestCase):
