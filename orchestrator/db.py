@@ -170,6 +170,7 @@ PROJECT_RESOURCES = {
         "fields": {
             "code": ("text", None),
             "section": ("text", "general"),
+            "module_id": ("text", ""),
             "priority": ("text", "medium"),
             "status": ("text", "open"),
             "title": ("text", None),
@@ -185,7 +186,7 @@ PROJECT_RESOURCES = {
             "priority": ["critical", "high", "medium", "low", "info", "unrated"],
             "status": ["open", "in_progress", "partial", "fixed", "verified", "regressed", "refuted", "wontfix"],
         },
-        "patch": ["section", "priority", "status", "title", "location", "text", "evidence", "remaining", "source"],
+        "patch": ["section", "module_id", "priority", "status", "title", "location", "text", "evidence", "remaining", "source"],
     },
     # Vysledky testu a sestaveni: jeden radek = jeden cil v jednom behu.
     "test-results": {
@@ -193,6 +194,9 @@ PROJECT_RESOURCES = {
         "fields": {
             "run": ("text", None),
             "section": ("text", "general"),
+            "module_id": ("text", ""),
+            "feature_id": ("text", ""),
+            "platform": ("text", ""),
             "target": ("text", None),
             "command": ("text", ""),
             "status": ("text", "pass"),
@@ -205,7 +209,7 @@ PROJECT_RESOURCES = {
             "section": SECTIONS,
             "status": ["pass", "fail", "partial", "skip", "error"],
         },
-        "patch": ["section", "command", "status", "metrics", "text", "source"],
+        "patch": ["section", "module_id", "feature_id", "platform", "command", "status", "metrics", "text", "source"],
     },
     # Kontrakty (rozhrani) mezi vrstvami; zmrazeni a zmenu stavu schvaluje koordinator (viz server).
     "contracts": {
@@ -240,19 +244,23 @@ PROJECT_RESOURCES = {
         },
         "enums": {
             "section": SECTIONS,
-            "target_kind": ["module", "contract", "plan", "other"],
+            # lesson = navrh noveho poznatku do pravidel projektu (zapisuje ho jen koordinator).
+            "target_kind": ["module", "contract", "plan", "other", "lesson"],
             "severity": ["low", "medium", "high", "critical"],
             "decision": ["pending", "accepted", "rejected", "deferred"],
         },
         "patch": ["title", "text", "severity", "decision", "reason"],
     },
-    # Brany kvality: scope = id modulu, nebo "project" pro projektove brany (G1-G9).
+    # Brany kvality: scope "project" (projektove brany G1-G9) nebo "module" (module_id = id modulu).
     # Stav plni generator z vystupu nastroje; source = soubor a cas, ze ktereho stav vznikl.
     "gates": {
         "table": "gates",
         "fields": {
             "section": ("text", "general"),
             "scope": ("text", "project"),
+            "module_id": ("text", ""),
+            "feature_id": ("text", ""),
+            "platform": ("text", ""),
             "gate": ("text", None),
             "status": ("text", "unknown"),
             "text": ("text", ""),
@@ -261,9 +269,10 @@ PROJECT_RESOURCES = {
         },
         "enums": {
             "section": SECTIONS,
+            "scope": ["project", "module"],
             "status": ["pass", "fail", "partial", "not_run", "unknown"],
         },
-        "patch": ["section", "status", "text", "source"],
+        "patch": ["section", "module_id", "feature_id", "platform", "status", "text", "source"],
     },
     # Checklist primarniho invariantu u modulu, ktere ho nesou; odskrtava revizni agent.
     "checks": {
@@ -282,6 +291,25 @@ PROJECT_RESOURCES = {
             "status": ["open", "ok", "fail"],
         },
         "patch": ["status", "reviewer", "text"],
+    },
+    # Revize shody GUI s mockupem (brana gui-conformance): obrazovka x platforma, verdikt revizora.
+    # Odchylka zalozi nalez v useku obrazovky (server). Zaznam se nemeni; nova revize = novy zaznam.
+    "screen-reviews": {
+        "table": "screen_reviews",
+        "fields": {
+            "section": ("text", "general"),
+            "screen_id": ("text", None),
+            "platform": ("text", None),
+            "verdict": ("text", None),
+            "reviewer": ("text", None),
+            "text": ("text", ""),
+            "finding_id": ("int", 0),
+        },
+        "enums": {
+            "section": SECTIONS,
+            "verdict": ["match", "deviation"],
+        },
+        "patch": [],
     },
 }
 

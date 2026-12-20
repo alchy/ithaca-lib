@@ -6,6 +6,7 @@
 """
 
 import json
+import shutil
 import os
 import sys
 import tempfile
@@ -18,6 +19,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import architecture  # noqa: E402
 import db  # noqa: E402
+import features  # noqa: E402
+import mockups  # noqa: E402
+import screens  # noqa: E402
+import sails  # noqa: E402
+import rules  # noqa: E402
+import glossary  # noqa: E402
 import library_usage  # noqa: E402
 import project  # noqa: E402
 import server  # noqa: E402
@@ -82,7 +89,8 @@ class DefaultBehaviorTest(ServerCase):
 
     def test_project_routes_absent(self):
         for path in ("/api/findings", "/api/test-results", "/api/documents", "/api/diagrams", "/api/modules",
-                     "/api/contracts", "/api/feedback", "/api/gates", "/api/checks", "/api/repository", "/api/library"):
+                     "/api/contracts", "/api/feedback", "/api/gates", "/api/checks", "/api/repository", "/api/library",
+                     "/api/glossary", "/api/features"):
             self.assertEqual(self.call("GET", path)[0], 404, path)
 
     def test_codemap_roots_default(self):
@@ -96,6 +104,60 @@ class DefaultBehaviorTest(ServerCase):
     def test_default_section_general(self):
         self.assertEqual(self.call("POST", "/api/backlog", {"title": "t"})[1]["section"], "general")
 
+
+FEATURES_TEXT = """# Cíle
+
+## APCHAT-ONB-01 · Registrace zařízení
+Aplikace: apchat
+Oblast: onboarding
+Verze: v1.0
+Platformy: android, ios
+Moduly: store
+Stav: ios=blocked
+Kritérium: Zařízení je registrované.
+Uživatel si zaregistruje první zařízení.
+
+## APSSH-TERM-01 · Terminál
+Aplikace: apssh
+Verze: v1.1
+Platformy: cli
+Stav: done
+"""
+
+MOCKUP_HTML = "<!DOCTYPE html><html><head><title>M</title><script>localStorage.getItem('x')</script></head><body></body></html>"
+
+SCREENS_TEXT = """## APCHAT-SCR-CHATS · Seznam chatů
+Aplikace: apchat
+Úsek: relay
+Mockup: v2/app.html
+Pohled: Chaty
+Režim: mobil
+Platformy: android, ios
+Funkce: APCHAT-ONB-01
+Moduly: store
+"""
+
+RULES_TEXT = """# Pravidla
+
+## 1. Kód
+| Pravidlo | Proč |
+|---|---|
+| bez diakritiky | lint |
+
+## 6. Poznatky
+
+| Datum | Poznatek | Důsledek |
+|---|---|---|
+| 2026-12-01 | první | a |
+| 2026-12-02 | druhý | b |
+| 2026-12-03 | třetí | c |
+| 2026-12-04 | čtvrtý | d |
+
+## 7. Jiné
+| x | y |
+|---|---|
+| 1 | 2 |
+"""
 
 SAMPLE_ARCHITECTURE = {
     "layers": ["core", "app"],
@@ -119,6 +181,8 @@ class ProjectTest(ServerCase):
         docs = self.root / "docs"
         (docs / "sub").mkdir(parents=True)
         (docs / "index.md").write_text("# Úvod\n\n<script>alert(1)</script>\n", encoding="utf-8")
+        (docs / "page.html").write_text("<html><head><title>Stránka</title></head><body><script>x()</script></body></html>",
+                                        encoding="utf-8")
         (docs / "sub" / "detail.md").write_text("bez nadpisu\n", encoding="utf-8")
         (docs / "secret.txt").write_text("ne", encoding="utf-8")
         (docs / ".hidden").mkdir()
@@ -143,6 +207,10 @@ class ProjectTest(ServerCase):
             "// @component crypto\n// @purpose Sifrovani L1.\nclass Aead {\n  static int seal(int x);\n};\n")
         (library / "docs").mkdir()
         (library / "docs" / "layers.json").write_text('{"core": [], "crypto": ["core"]}')
+        (self.root / "glossary.md").write_text(
+            "# Slovníček\n\nÚvod.\n\n## Enkláva\nOddělený proces s klíči.\nViz: store, Klíč zařízení\nÚsek: core\n\n"
+            "## Klíč zařízení\nPár klíčů zařízení.\n", encoding="utf-8")
+        (self.root / "features.md").write_text(FEATURES_TEXT, encoding="utf-8")
         (self.root / "data" / "architecture").mkdir(parents=True)
         (self.root / "data" / "architecture" / "design.json").write_text(json.dumps(SAMPLE_ARCHITECTURE), encoding="utf-8")
         code = {"modules": [{"id": "store", "layer": "core", "section": "core",
@@ -154,10 +222,24 @@ class ProjectTest(ServerCase):
             "default_section": "main",
             "owners": {"core": "agent-core", "main": "koordinator"},
             "repository_root": "repo",
+            "glossary": "glossary.md",
+            "features": "features.md",
+            "screens": "screens.md",
+            "rules": "pravidla.md",
+            "mockups": [{"section": "relay", "variant": "v2", "file": "mock/v2/app.html", "binding": True},
+                        {"section": "relay", "variant": "v1", "file": "mock/v1/app.html"}],
             "port": 7999,
             "document_roots": {"docs": "docs", "single": "single.md", "missing": "neni"},
             "codemap_roots": {"none": "neni"},
         }
+        for variant in ("v1", "v2"):
+            folder = self.root / "mock" / variant
+            folder.mkdir(parents=True)
+            (folder / "app.html").write_text(MOCKUP_HTML, encoding="utf-8")
+            (folder / "tokens.css").write_text("body{color:red}", encoding="utf-8")
+            (folder / "notes.txt").write_text("neni pro web", encoding="utf-8")
+        (self.root / "screens.md").write_text(SCREENS_TEXT, encoding="utf-8")
+        (self.root / "pravidla.md").write_text(RULES_TEXT, encoding="utf-8")
         (self.root / "project.json").write_text(json.dumps(config), encoding="utf-8")
         self.project_config = project.load_project(self.root / "project.json")
 
@@ -258,6 +340,184 @@ class ProjectTest(ServerCase):
         self.assertEqual(set(data["versions"]), {"design", "code"})
         self.assertEqual(self.call("GET", "/api/modules/neni")[0], 404)
 
+    def test_html_document_only_raw_with_sandbox(self):
+        _status, listing = self.call("GET", "/api/documents")
+        entry = next(d for d in listing if d["path"] == "page.html")
+        self.assertEqual((entry["kind"], entry["title"]), ("html", "Stránka"))
+        status, headers, body = self.raw("/api/documents/docs/raw?path=page.html")
+        self.assertEqual((status, headers["Content-Type"]), (200, "text/html; charset=utf-8"))
+        self.assertIn("sandbox", headers["Content-Security-Policy"])
+        self.assertIn("default-src 'none'", headers["Content-Security-Policy"])
+        self.assertEqual(self.call("GET", "/api/documents/docs?path=page.html")[0], 404)
+        self.assertEqual(self.raw("/api/documents/docs/raw?path=index.md")[0], 404)
+        self.assertEqual(self.raw("/api/documents/docs/raw?path=../outside.md")[0], 404)
+
+    def test_orchestrator_api_document_listed(self):
+        _status, listing = self.call("GET", "/api/documents")
+        self.assertIn(("orchestrator", "orchestrator-api.md"), {(d["root"], d["path"]) for d in listing})
+        self.assertEqual(self.call("GET", "/api/documents/orchestrator?path=orchestrator-api.md")[0], 200)
+
+    def test_architecture_per_section_files(self):
+        folder = self.root / "data" / "architecture" / "design"
+        folder.mkdir()
+        (folder / "relay.json").write_text(json.dumps({"modules": [
+            {"id": "relay-server", "layer": "app", "depends_on": ["store"]}]}), encoding="utf-8")
+        (folder / "core.json").write_text(json.dumps({"modules": [
+            {"id": "intruder", "layer": "core", "section": "relay"}]}), encoding="utf-8")
+        (folder / "dup.json").write_text(json.dumps({"modules": [{"id": "store", "layer": "core"}]}), encoding="utf-8")
+        _status, data = self.call("GET", "/api/modules")
+        modules = {m["id"]: m for m in data["modules"]}
+        self.assertEqual(modules["relay-server"]["section"], "relay")  # usek z jmena souboru
+        self.assertNotIn("intruder", modules)  # cizi usek v souboru useku = chyba
+        self.assertIn("patri do useku 'relay', ne 'core'", data["errors"]["design"])
+        self.assertIn("uz je v", data["errors"]["design"])  # duplicitni modul se preskoci
+        self.assertNotIn("'store'", " ".join(data["warnings"]["design"]))  # store z jineho souboru je znamy
+
+    def test_module_id_fields(self):
+        for resource, body in (("findings", {"code": "X-1", "title": "t"}), ("test-results", {"run": "r", "target": "t"}),
+                               ("gates", {"gate": "lint", "scope": "module"})):
+            status, row = self.call("POST", f"/api/{resource}", dict(body, module_id="store"))
+            self.assertEqual((status, row["module_id"]), (201, "store"), resource)
+            self.assertEqual(len(self.call("GET", f"/api/{resource}?module_id=store")[1]), 1)
+        self.assertEqual(self.call("POST", "/api/gates", {"gate": "x", "scope": "store"})[0], 400)
+
+    def test_client_refuses_foreign_project(self):
+        import subprocess
+        client = str(Path(__file__).resolve().parent.parent / "client.py")
+        base = dict(os.environ, ITHACA_ORCH_URL=self.url)
+        foreign = subprocess.run([sys.executable, client, "post", "posts", "text=x"], capture_output=True, text=True,
+                                 env=dict(base, ITHACA_ORCH_PROJECT="Jiný projekt"), timeout=20)
+        self.assertNotEqual(foreign.returncode, 0)
+        self.assertIn("zapis odmitnut", foreign.stderr)
+        same = subprocess.run([sys.executable, client, "post", "posts", "text=x"], capture_output=True, text=True,
+                              env=dict(base, ITHACA_ORCH_PROJECT="Testovací projekt"), timeout=20)
+        self.assertEqual(same.returncode, 0, same.stderr)
+        without = subprocess.run([sys.executable, client, "post", "posts", "text=y"], capture_output=True, text=True,
+                                 env={k: v for k, v in base.items() if k != "ITHACA_ORCH_PROJECT"}, timeout=20)
+        self.assertEqual(without.returncode, 0, without.stderr)
+
+    def test_glossary(self):
+        status, data = self.call("GET", "/api/glossary")
+        self.assertEqual(status, 200)
+        self.assertEqual([t["term"] for t in data["terms"]], ["Enkláva", "Klíč zařízení"])
+        self.assertEqual(data["terms"][0]["see"], ["store", "Klíč zařízení"])
+        self.assertEqual(data["terms"][0]["section"], "core")
+        self.assertEqual(data["terms"][0]["definition"], "Oddělený proces s klíči.")
+        (self.root / "glossary.md").unlink()
+        status, data = self.call("GET", "/api/glossary")
+        self.assertEqual((status, data["terms"]), (200, []))
+        self.assertIn("nelze precist", data["warnings"][0])
+
+    def test_features_derived_state(self):
+        _status, data = self.call("GET", "/api/features")
+        onboarding = data["features"][0]
+        self.assertEqual(onboarding["cells"]["android"]["state"], "planned")
+        self.assertEqual(onboarding["cells"]["ios"]["state"], "blocked")
+        self.assertIn("rucni stav 'done' neni povolen", " ".join(data["warnings"]))
+        self.call("POST", "/api/test-results", {"run": "r1", "target": "onb", "status": "pass", "feature_id": "APCHAT-ONB-01",
+                                                "platform": "android", "source": "junit.xml @ t"})
+        _status, data = self.call("GET", "/api/features")
+        cell = data["features"][0]["cells"]["android"]
+        self.assertEqual(cell["state"], "done")
+        self.assertIn("junit.xml @ t", cell["sources"][0])
+        self.assertEqual(data["summary"]["apchat"]["v1.0"], {"cells": 2, "done": 1, "percent": 50})
+        self.call("POST", "/api/gates", {"gate": "acceptance", "status": "pass", "feature_id": "APCHAT-ONB-01"})
+        # Obrazovka funkce (screens.md) jeste nema shodu s mockupem -> nejvys done.
+        self.assertEqual(self.call("GET", "/api/features")[1]["features"][0]["cells"]["android"]["state"], "done")
+        self.call("POST", "/api/test-results", {"run": "r2", "target": "onb", "status": "fail", "feature_id": "APCHAT-ONB-01"})
+        cells = self.call("GET", "/api/features")[1]["features"][0]["cells"]
+        self.assertEqual((cells["android"]["state"], cells["ios"]["state"]), ("failing", "failing"))
+
+    def test_mockups_copied_and_served_sandboxed(self):
+        self.assertEqual(self.call("GET", "/api/mockups")[1]["mockups"][0]["copied"], False)
+        index = mockups.copy_mockups(self.project_config["mockups"], self.root / "data")
+        self.assertEqual(sorted(index["variants"]["v2"]["files"]), ["app.html", "tokens.css"])
+        self.assertNotIn(mockups.SHIM_MARK, (self.root / "mock" / "v2" / "app.html").read_text(encoding="utf-8"))
+        _status, data = self.call("GET", "/api/mockups")
+        self.assertEqual([(m["variant"], m["binding"], m["copied"]) for m in data["mockups"]], [("v2", True, True), ("v1", False, True)])
+        self.assertEqual(self.call("GET", "/api/meta")[1]["project"]["mockup_sections"], ["relay"])
+        status, headers, body = self.raw("/api/mockups/v2/app.html")
+        self.assertEqual(status, 200)
+        csp = headers["Content-Security-Policy"]
+        self.assertIn("sandbox allow-scripts", csp)
+        self.assertIn("connect-src 'none'", csp)
+        self.assertNotIn("allow-same-origin", csp)
+        text = body.decode("utf-8")
+        self.assertLess(text.index(mockups.SHIM_MARK), text.index("localStorage.getItem('x')"))
+        self.assertEqual(self.raw("/api/mockups/v2/tokens.css")[1]["Content-Type"], "text/css; charset=utf-8")
+        for path in ("/api/mockups/v2/notes.txt", "/api/mockups/v2/..%2F..%2Forchestrator.db", "/api/mockups/v3/app.html"):
+            self.assertEqual(self.raw(path)[0], 404, path)
+        # Opakovana kopie nevlozi skript dvakrat.
+        mockups.copy_mockups(self.project_config["mockups"], self.root / "data")
+        self.assertEqual(self.raw("/api/mockups/v2/app.html")[2].decode("utf-8").count('id="' + mockups.SHIM_MARK), 1)
+
+    def test_mockup_feedback_rows(self):
+        items = [{"id": 1, "page": "app.html", "view": "Chaty", "mode": "Mobil", "theme": "Tmavý", "text": "větší", "status": "done"},
+                 {"id": 2, "page": "jine.html", "text": "x"}, {"id": 3, "page": "app.html", "text": " "}]
+        rows = mockups.feedback_rows(items, self.project_config["mockups"], "main")
+        self.assertEqual([(r["section"], r["decision"]) for r in rows], [("relay", "accepted"), ("main", "pending")])
+        self.assertEqual(rows[0]["target"], "v2/app.html#Chaty")
+        self.assertTrue(rows[0]["title"].startswith("[mockup 1]"))
+        feedback_file = self.root / "feedback.json"
+        feedback_file.write_text(json.dumps(items), encoding="utf-8")
+        self.assertEqual(mockups.import_feedback(self.url, feedback_file, self.project_config), (2, 0))
+        self.assertEqual(mockups.import_feedback(self.url, feedback_file, self.project_config), (0, 2))
+
+    def test_screens_review_and_feature_cap(self):
+        png = self.root / "shot.png"
+        png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 20)
+        _status, data = self.call("GET", "/api/screens")
+        self.assertEqual(data["screens"][0]["cells"]["android"]["state"], "missing")
+        with self.assertRaises(screens.ScreensError):
+            screens.store_screenshot(self.root / "data", "APCHAT-SCR-CHATS", "android", self.root / "features.md", "x")
+        screens.store_screenshot(self.root / "data", "APCHAT-SCR-CHATS", "android", png, "emulator Pixel 8")
+        cell = self.call("GET", "/api/screens")[1]["screens"][0]["cells"]["android"]
+        self.assertEqual((cell["state"], cell["screenshot"]["source"]), ("pending", "emulator Pixel 8"))
+        status, headers, _body = self.raw("/api/screens/APCHAT-SCR-CHATS/android/image")
+        self.assertEqual((status, headers["Content-Type"]), (200, "image/png"))
+        self.assertEqual(self.raw("/api/screens/APCHAT-SCR-CHATS/ios/image")[0], 404)
+        self.assertEqual(self.raw("/api/screens/..%2F..%2Fx/android/image")[0], 404)
+        # Revize: neznama obrazovka/platforma a odchylka bez popisu se odmitnou.
+        self.assertEqual(self.call("POST", "/api/screen-reviews", {"screen_id": "NE", "platform": "android", "verdict": "match"})[0], 400)
+        self.assertEqual(self.call("POST", "/api/screen-reviews", {"screen_id": "APCHAT-SCR-CHATS", "platform": "cli", "verdict": "match"})[0], 400)
+        self.assertEqual(self.call("POST", "/api/screen-reviews", {"screen_id": "APCHAT-SCR-CHATS", "platform": "android", "verdict": "deviation"})[0], 400)
+        status, review = self.call("POST", "/api/screen-reviews", {"screen_id": "APCHAT-SCR-CHATS", "platform": "android",
+                                                                    "verdict": "deviation", "text": "jiné písmo"})
+        self.assertEqual((status, review["section"], review["reviewer"]), (201, "relay", "agent"))
+        finding = self.call("GET", f"/api/findings/{review['finding_id']}")[1]
+        self.assertEqual((finding["section"], finding["module_id"], finding["code"]), ("relay", "store", "GUI-APCHAT-SCR-CHATS-android-1"))
+        self.assertEqual(self.call("GET", "/api/screens")[1]["screens"][0]["cells"]["android"]["state"], "deviation")
+        # Funkce s testy a branami by byla verified, ale obrazovka nema shodu -> done.
+        self.call("POST", "/api/test-results", {"run": "r", "target": "onb", "status": "pass", "feature_id": "APCHAT-ONB-01"})
+        self.call("POST", "/api/gates", {"gate": "acceptance", "status": "pass", "feature_id": "APCHAT-ONB-01"})
+        cell = self.call("GET", "/api/features")[1]["features"][0]["cells"]["android"]
+        self.assertEqual(cell["state"], "done")
+        self.assertIn("GUI bez shody s mockupem: APCHAT-SCR-CHATS", cell["sources"])
+        self.call("POST", "/api/screen-reviews", {"screen_id": "APCHAT-SCR-CHATS", "platform": "android", "verdict": "match"})
+        self.assertEqual(self.call("GET", "/api/features")[1]["features"][0]["cells"]["android"]["state"], "verified")
+        self.assertEqual(self.call("PATCH", f"/api/screen-reviews/{review['id']}", {"verdict": "match"})[0], 400)
+
+    def test_rules(self):
+        _status, data = self.call("GET", "/api/rules")
+        self.assertIn("## 6. Poznatky", data["markdown"])
+        self.assertEqual([l["lesson"] for l in data["lessons"]], ["první", "druhý", "třetí", "čtvrtý"])
+        self.assertEqual(data["lessons"][-1]["consequence"], "d")
+        self.assertEqual(self.call("POST", "/api/feedback", {"title": "nový poznatek", "target_kind": "lesson"})[0], 201)
+
+    @unittest.skipUnless(shutil.which("dot"), "graphviz dot neni k dispozici")
+    def test_sails_generated(self):
+        self.assertEqual(self.call("GET", "/api/sails")[1]["segments"], [])
+        index = sails.build(self.project_config, self.root / "data", shutil.which("dot"))
+        names = [s["name"] for s in index["segments"]]
+        self.assertEqual(names[0], "00-prehled")
+        self.assertIn("core", names)
+        svg = (self.root / "data" / "diagrams" / "sails" / "00-prehled.svg").read_text(encoding="utf-8")
+        self.assertIn("Legenda", svg)
+        self.assertIn("závisí na →", svg)
+        _status, data = self.call("GET", "/api/sails")
+        self.assertEqual(data["source"], "code")
+        self.assertIn("sails/00-prehled.svg", [d["path"] for d in self.call("GET", "/api/diagrams")[1]])
+
     def test_broken_architecture_reported(self):
         (self.root / "data" / "architecture" / "code.json").write_text("{neni json", encoding="utf-8")
         status, data = self.call("GET", "/api/modules")
@@ -325,6 +585,84 @@ class ProjectTest(ServerCase):
         self.assertEqual(result["reverse"]["crypto"], {"store": ["ithaca/crypto/aead.h"]})
         (self.root / "data" / "library-usage.json").write_text(json.dumps(result), encoding="utf-8")
         self.assertIn("store", self.call("GET", "/api/library")[1]["modules"])
+
+
+class FeaturesParseTest(unittest.TestCase):
+    def test_parse(self):
+        items, warnings = features.parse(FEATURES_TEXT)
+        self.assertEqual([f["id"] for f in items], ["APCHAT-ONB-01", "APSSH-TERM-01"])
+        first = items[0]
+        self.assertEqual((first["application"], first["area"], first["version"]), ("apchat", "onboarding", "v1.0"))
+        self.assertEqual(first["platforms"], ["android", "ios"])
+        self.assertEqual(first["manual"], {"ios": "blocked"})
+        self.assertEqual(first["criterion"], "Zařízení je registrované.")
+        self.assertEqual(first["description"], "Uživatel si zaregistruje první zařízení.")
+        self.assertEqual(items[1]["manual"], {})
+        self.assertEqual(len(warnings), 1)
+
+
+class ScreensParseTest(unittest.TestCase):
+    def test_parse(self):
+        items, warnings = screens.parse(SCREENS_TEXT + "\n## X-1 · Bez údajů\n")
+        self.assertEqual(items[0]["platforms"], ["android", "ios"])
+        self.assertEqual((items[0]["section"], items[0]["mockup"], items[0]["mode"]), ("relay", "v2/app.html", "mobil"))
+        self.assertEqual(len(warnings), 3)
+
+    def test_inject_shim(self):
+        self.assertTrue(mockups.inject_shim("<p>bez hlavicky</p>").startswith("<script"))
+        text = mockups.inject_shim('<html><head lang="cs"><script>a()</script>')
+        self.assertLess(text.index(mockups.SHIM_MARK), text.index("a()"))
+
+
+class LauncherProjectTest(unittest.TestCase):
+    """orchestrator-run.sh: s projektem data, logy a pid z project.json, bez projektu beze zmeny."""
+
+    def test_status_paths(self):
+        import subprocess
+        launcher = Path(__file__).resolve().parent.parent.parent / "orchestrator-run.sh"
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "project.json"
+            config.write_text(json.dumps({"title": "T", "sections": ["main"], "default_section": "main", "port": 7995,
+                                          "data_dir": "web-data"}), encoding="utf-8")
+            result = subprocess.run(["bash", str(launcher), "--project", str(config), "status"], capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            data = str((Path(folder) / "web-data").resolve())
+            self.assertIn("data: " + data, result.stdout)
+            self.assertIn(data + "/logs/orchestrator-run.log", result.stdout)
+            env = dict(os.environ, ORCH_PROJECT=str(config))
+            result = subprocess.run(["bash", str(launcher), "status"], capture_output=True, text=True, timeout=30, env=env)
+            self.assertIn("data: " + data, result.stdout)
+            missing = subprocess.run(["bash", str(launcher), "--project", str(Path(folder) / "neni.json"), "status"],
+                                     capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(missing.returncode, 0)
+        env = {k: v for k, v in os.environ.items() if k != "ORCH_PROJECT"}
+        result = subprocess.run(["bash", str(launcher), "status"], capture_output=True, text=True, timeout=30, env=env)
+        self.assertIn("orchestrator_data", result.stdout)
+        self.assertNotIn("projekt:", result.stdout)
+
+
+class SailsLogicTest(unittest.TestCase):
+    def test_transitive_reduction(self):
+        edges = [("a", "b"), ("b", "c"), ("a", "c"), ("a", "d")]
+        self.assertEqual(sails.transitive_reduction(edges), [("a", "b"), ("a", "d"), ("b", "c")])
+        self.assertIn(("a", "c"), sails.transitive_reduction(edges, keep=frozenset({("a", "c")})))
+
+    def test_cycles(self):
+        graph = {"a": {"b"}, "b": {"c"}, "c": {"a"}, "d": {"a"}}
+        self.assertEqual(sails.cycles(graph), [["a", "b", "c"]])
+        self.assertEqual(sails.cycles({"a": {"b"}}), [])
+
+    def test_rules_lessons(self):
+        self.assertEqual(len(rules.lessons(RULES_TEXT)), 4)
+        self.assertEqual(rules.lessons("# bez poznatku\n| a | b |\n|---|---|\n| 1 | 2 |\n"), [])
+
+
+class GlossaryParseTest(unittest.TestCase):
+    def test_parse(self):
+        terms, warnings = glossary.parse("úvod\n## A\ntext\nUsek: x\n## B\n## a\nZnovu.\n")
+        self.assertEqual([(t["term"], t["section"]) for t in terms], [("A", "x"), ("B", ""), ("a", "")])
+        self.assertIn("pojem 'B' nema definici", warnings)
+        self.assertIn("pojem 'a' je ve slovnicku vickrat", warnings)
 
 
 class ArchitectureParseTest(unittest.TestCase):

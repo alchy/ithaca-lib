@@ -1,7 +1,10 @@
 """Architektura projektu: moduly, typy (tridy) a metody ze souboru JSON.
 
-Soubory lezi v <data-dir>/architecture/<zdroj>.json; zdroj "design" = navrh architektury,
-"code" = stejny tvar vygenerovany z kodu (napr. tools/codemap.py). Obe verze lze porovnat.
+Soubory lezi v <data-dir>/architecture/<zdroj>/<jmeno>.json (a pro zpetnou kompatibilitu
+<data-dir>/architecture/<zdroj>.json); zdroj "design" = navrh architektury, "code" = stejny tvar
+vygenerovany z kodu (tools/codemap.py --emit-architecture). Obe verze lze porovnat.
+Soubory jednoho zdroje se sloucí. Je-li jmeno souboru usek projektu, patri vsechny jeho moduly a
+adresare do tohoto useku: chybejici "section" se doplni, cizi usek je chyba (agent meni jen svuj usek).
 
 Tvar souboru:
   {"layers": ["core", ...]?,                                  # volitelne poradi vrstev
@@ -129,6 +132,8 @@ def parse(raw):
             "responsibility": _text(item.get("responsibility"), where + ".responsibility"),
             "depends_on": list(depends),
             "section": _text(item.get("section"), where + ".section"),
+            # Volitelna hranice (napr. "totp-enclave"): vlastni segment plachet pres useky.
+            "boundary": _text(item.get("boundary"), where + ".boundary"),
             "types": [_type(t, f"{where}.types[{i}]") for i, t in enumerate(types)],
             "tests": [_test(t, f"{where}.tests[{i}]") for i, t in enumerate(tests)],
             "invariant_checks": [_text(c, f"{where}.invariant_checks[{i}]") for i, c in enumerate(checks)],
@@ -156,30 +161,81 @@ def parse(raw):
     return {"layers": layers, "modules": modules, "repo_tree": directories, "warnings": warnings}
 
 
-def load(path):
-    """Nacte a zkontroluje soubor architektury."""
+def read_raw(path):
+    """Nacte JSON souboru architektury (bez kontroly tvaru)."""
     path = Path(path)
     try:
         if path.stat().st_size > MAX_FILE:
             raise ArchitectureError(f"{path}: soubor je prilis velky")
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except OSError as exc:
         raise ArchitectureError(f"{path}: nelze precist: {exc}")
     except json.JSONDecodeError as exc:
         raise ArchitectureError(f"{path}: neplatny JSON: {exc}")
-    return parse(raw)
 
 
-def load_all(data_dir):
-    """Vsechny zdroje v <data-dir>/architecture/: {zdroj: data}, {zdroj: chyba}."""
+def load(path):
+    """Nacte a zkontroluje jeden soubor architektury."""
+    return parse(read_raw(path))
+
+
+def assign_section(raw, section, where):
+    """Moduly a adresare souboru useku: doplni section, cizi usek je chyba."""
+    for key in ("modules", "repo_tree"):
+        for item in raw.get(key, []) if isinstance(raw, dict) else []:
+            if not isinstance(item, dict):
+                continue
+            current = item.get("section") or section
+            if current != section:
+                name = item.get("id") or item.get("path")
+                raise ArchitectureError(f"{where}: '{name}' patri do useku '{current}', ne '{section}'")
+            item["section"] = section
+
+
+def merge_files(files, sections=()):
+    """Slouci soubory jednoho zdroje; vraci (data, chyby). Vadny soubor se preskoci a nahlasi."""
+    merged = {"layers": [], "modules": [], "repo_tree": []}
+    errors, seen = [], {}
+    for target in files:
+        try:
+            raw = read_raw(target)
+            if not isinstance(raw, dict) or not isinstance(raw.get("modules", []), list):
+                raise ArchitectureError(f"{target}: soubor musi byt objekt s polem 'modules'")
+            if target.stem in sections:
+                assign_section(raw, target.stem, str(target))
+            parse(dict(raw, modules=raw.get("modules", [])))  # kontrola tvaru jednoho souboru
+        except ArchitectureError as exc:
+            errors.append(str(exc))
+            continue
+        for module in raw.get("modules", []):
+            if module["id"] in seen:
+                errors.append(f"{target}: modul '{module['id']}' uz je v {seen[module['id']]}; preskocen")
+                continue
+            seen[module["id"]] = target.name
+            merged["modules"].append(module)
+        merged["repo_tree"] += raw.get("repo_tree", [])
+        merged["layers"] += [layer for layer in raw.get("layers", []) if layer not in merged["layers"]]
+    if not files or (errors and not merged["modules"] and not merged["repo_tree"]):
+        return None, errors
+    return parse(merged), errors
+
+
+def load_all(data_dir, sections=()):
+    """Vsechny zdroje v <data-dir>/architecture/: {zdroj: data}, {zdroj: chyby oddelene '; '}."""
     folder = Path(data_dir) / DIRECTORY_NAME
     loaded, errors = {}, {}
     for source in SOURCES:
-        target = folder / f"{source}.json"
-        if not target.is_file():
+        files = [folder / f"{source}.json"] if (folder / f"{source}.json").is_file() else []
+        if (folder / source).is_dir():
+            files += sorted(p for p in (folder / source).glob("*.json") if p.is_file())
+        if not files:
             continue
         try:
-            loaded[source] = load(target)
+            data, problems = merge_files(files, sections)
         except ArchitectureError as exc:
-            errors[source] = str(exc)
+            data, problems = None, [str(exc)]
+        if data is not None:
+            loaded[source] = data
+        if problems:
+            errors[source] = "; ".join(problems)
     return loaded, errors
