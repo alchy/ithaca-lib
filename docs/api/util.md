@@ -84,21 +84,26 @@ Funkce z `ithaca-legacy` jsou nově ve jmenném prostoru `ithaca::util` (`u8path
 ## Pořadí bajtů (`endian.h`)
 
 Zápis a čtení celých čísel bez znaménka do bajtového bufferu v pevném pořadí, nezávisle na
-procesoru: **big-endian** (`Be`, nejvyšší bajt první – síťové pořadí, hlavičky rámců) a
+procesoru: **big-endian** (`Be`, nejvyšší bajt první – síťové pořadí, záhlaví síťových rámců) a
 **little-endian** (`Le`, nejnižší bajt první – WAV, ZIP a většina souborových formátů PC).
 
 | Funkce | Co dělá |
 |---|---|
 | `constexpr void putBe16(uint8_t* out, uint16_t value) noexcept` (a `putBe32` s `uint32_t`, `putBe64` s `uint64_t`) | zapíše 2 / 4 / 8 bajtů od `out[0]`, nejvyšší bajt první |
 | `constexpr uint16_t getBe16(const uint8_t* in) noexcept` (a `getBe32` → `uint32_t`, `getBe64` → `uint64_t`) | přečte 2 / 4 / 8 bajtů od `in[0]`, nejvyšší bajt první |
-| `putLe16`, `putLe32`, `putLe64`, `getLe16`, `getLe32`, `getLe64` | totéž s nejnižším bajtem první |
+| `constexpr void putLe16(uint8_t* out, uint16_t value) noexcept` (a `putLe32` s `uint32_t`, `putLe64` s `uint64_t`) | zapíše 2 / 4 / 8 bajtů od `out[0]`, nejnižší bajt první |
+| `constexpr uint16_t getLe16(const uint8_t* in) noexcept` (a `getLe32` → `uint32_t`, `getLe64` → `uint64_t`) | přečte 2 / 4 / 8 bajtů od `in[0]`, nejnižší bajt první |
 
 - Vše ve jmenném prostoru `ithaca::util`, jen hlavička (bez knihovny navíc; stačí cíl `ithaca::core`).
 - **Délku hlídá volající:** ukazatel musí mít k dispozici aspoň 2 / 4 / 8 bajtů. Funkce nic
   nekontrolují a chybu nevracejí (jako `memcpy`); před čtením přijatých dat ověřte délku sami.
 - Zarovnání se nevyžaduje: pracuje se po bajtech, bez `reinterpret_cast` a bez nedefinovaného
-  chování; funkce jdou volat i za překladu (`constexpr`).
+  chování. Funkce jsou `constexpr`, takže jdou použít i v konstantním výrazu, např.
+  `static_assert(ithaca::util::getBe16(kMagic) == 0x4954);` nad `constexpr uint8_t kMagic[] = {0x49, 0x54};`.
 - Zapisuje se jen do svých 2 / 4 / 8 bajtů, okolní bajty zůstanou.
+- Chyby (krátká data, nesmyslná hodnota) řeší kód volajícího; v knihovně se hlásí typem
+  `ithaca::Status` z `<ithaca/core/result.h>`: `ithaca::okStatus()` = úspěch,
+  `ithaca::makeError(ithaca::ErrorCode::Format, "text")` = chyba (kódy a `Result<T>` viz [`core.md`](core.md)).
 
 **Proč jen C++ (ne C API ani Python).** Jde o vnitřní pomocníky pro C++ kód nad knihovnou (vlastní
 binární formáty, rámce, čítače), ne o funkci protokolu. Volání přes hranici C nebo z Pythonu by
@@ -106,27 +111,36 @@ stálo víc než samotný posun bitů; v C je to pár řádků s posuny a Python
 (`struct.pack(">I", x)` = big-endian, `"<I"` = little-endian). Proto `endian.h` nemá protějšek
 v `ap_c.h` ani v balíčcích Pythonu.
 
+Příklad: rozložení záhlaví je jen ilustrace. Délka v něm počítá **jen data za záhlavím**.
+
 ```cpp
 #include <ithaca/core/result.h>
 #include <ithaca/util/endian.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
-// Ramec: 2 B typ (big-endian), 8 B poradove cislo (big-endian), pak data.
-std::vector<uint8_t> makeFrame(uint16_t type, uint64_t sequence, const std::vector<uint8_t>& payload) {
-    std::vector<uint8_t> frame(10 + payload.size());
+// Zahlavi ramce (14 B): 2 B typ (big-endian), 4 B delka dat (big-endian),
+// 8 B cas v ms (little-endian); za nim `delka` bajtu dat.
+constexpr size_t kFrameHeaderSize = 14;
+
+std::vector<uint8_t> makeFrame(uint16_t type, uint64_t time_ms, const std::vector<uint8_t>& payload) {
+    std::vector<uint8_t> frame(kFrameHeaderSize + payload.size());
     ithaca::util::putBe16(frame.data(), type);
-    ithaca::util::putBe64(frame.data() + 2, sequence);
-    for (size_t index = 0; index < payload.size(); ++index) frame[10 + index] = payload[index];
+    ithaca::util::putBe32(frame.data() + 2, static_cast<uint32_t>(payload.size()));
+    ithaca::util::putLe64(frame.data() + 6, time_ms);
+    for (size_t index = 0; index < payload.size(); ++index) frame[kFrameHeaderSize + index] = payload[index];
     return frame;
 }
 
 // Cteni: delku hlida volajici - funkce get* ji nekontroluji.
-ithaca::Status readFrameHeader(const std::vector<uint8_t>& frame, uint16_t& type, uint64_t& sequence) {
-    if (frame.size() < 10) return ithaca::makeError(ithaca::ErrorCode::Format, "frame shorter than its header");
+ithaca::Status readFrame(const std::vector<uint8_t>& frame, uint16_t& type, uint64_t& time_ms) {
+    if (frame.size() < kFrameHeaderSize) return ithaca::makeError(ithaca::ErrorCode::Format, "frame shorter than its header");
+    const uint32_t length = ithaca::util::getBe32(frame.data() + 2);
+    if (length != frame.size() - kFrameHeaderSize) return ithaca::makeError(ithaca::ErrorCode::Format, "frame length mismatch");
     type = ithaca::util::getBe16(frame.data());
-    sequence = ithaca::util::getBe64(frame.data() + 2);
+    time_ms = ithaca::util::getLe64(frame.data() + 6);
     return ithaca::okStatus();
 }
 ```

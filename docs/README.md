@@ -11,7 +11,7 @@ je v kořenovém [`../README.md`](../README.md).
 | [architecture.md](architecture.md) | závazný návrh: vrstvy, směr závislostí, vlákna, pravidla, pořadí stavby (milníky M0–M9) |
 | [layers.json](layers.json) | strojová podoba povolených závislostí mezi komponentami; hlídá ji test `test_layers` |
 | [api/third_party.md](api/third_party.md) | cizí knihovny: cíle CMake, kde se smí vkládat, známé obezličky |
-| [api/core.md](api/core.md), [api/log.md](api/log.md), [api/util.md](api/util.md) | `ithaca::core`: chyby a verze (`Result<T>`, `Status`), logger (kanály, úrovně, soubor s rotací, odběratelé, real-time fronta, cesta bez ořezu `logFull`), nástroje (adresář konfigurace, zpráva o pádu, i18n), kódování textu Base32 / Crockford / Base45 |
+| [api/core.md](api/core.md), [api/log.md](api/log.md), [api/util.md](api/util.md) | `ithaca::core`: chyby a verze (`Result<T>`, `Status`), logger (kanály, úrovně, soubor s rotací, odběratelé, real-time fronta, cesta bez ořezu `logFull`), nástroje (adresář konfigurace, zpráva o pádu, i18n, CRC-32, pořadí bajtů `endian.h`), kódování textu Base32 / Crockford / Base45 |
 | [api/io.md](api/io.md) | `ithaca::io`: `Vfs` a nativní adaptér, soubory, JSON, předvolby, obrázek v paměti, otisky, soukromý soubor (zápis, fail-closed čtení, skartace) |
 | [api/artifact.md](api/artifact.md) | `ithaca::artifact`: normalizovaný soubor mezi moduly (hlavička + přílohy, atomický zápis, sledování změn) |
 | [api/audio.md](api/audio.md), [api/midi.md](api/midi.md) | `ithaca::audio_port`, `ithaca::audio`, `ithaca::midi_port`, `ithaca::midi`: porty, falešné adaptéry a adaptéry nad miniaudio a RtMidi |

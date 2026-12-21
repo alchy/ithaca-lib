@@ -184,26 +184,59 @@ Kontrola u volajícího: `ap_api_version() >= 10300`. Jen přidává.
 | identita vlastního účtu | `int32_t ap_device_self_user_key(const ap_device* device, ap_buffer* out_key);` – veřejný klíč uživatele (účtu) z profilu, 65 B P-256 nekomprimovaný (`0x04 ‖ X ‖ Y`); `"safety_code"` z `ap_device_status` je jeho otisk. Klíč není tajemství, spojení nepotřebuje. `AP_NOT_FOUND` = profil účet nemá (registrace ani přidání zařízení ještě neskončilo, nebo `ap_device_reset_account`); `out_key` pak zůstane `{NULL, 0}`. Ve stavu `"lost"` klíč vrací. `AP_INVALID_ARGUMENT` = `device` nebo `out_key` je NULL. Buffer uvolní `ap_buffer_free`. |
 | první spuštění | `int32_t ap_device_profile_created(const ap_device* device, int32_t* out_created);` – `*out_created` = 1, když profil založilo toto `ap_device_open` / `ap_device_open_with_keys`, jinak 0. `AP_INVALID_ARGUMENT` = `device` nebo `out_created` je NULL. |
 
-Příklad (C11):
+Souvisí: otisk klíče (kód bezpečnosti účtu) spočítá
+`int32_t ap_fingerprint(const char* role, const uint8_t* key, size_t key_size, ap_buffer* out_fingerprint);`
+s `role = "user"` (výstup 32 B), text k zobrazení
+`int32_t ap_fingerprint_text(const uint8_t* fingerprint, size_t size, const char* form, ap_buffer* out_text);`
+(`form` = `"display"` | `"hex"` | `"short"`, text UTF-8, délku čtěte ze `size`). Týž otisk nese
+`ap_device_status` (`int32_t ap_device_status(const ap_device*, ap_buffer* out_json);`) v klíči
+`"safety_code"` jako 64 hex znaků malými písmeny (a `"safety_code_display"` ve tvaru k zobrazení);
+klíč chybí, když účet není. Tamtéž `"registration"` (`"unregistered"` · `"registered"` · `"lost"`).
+Typ `ap_buffer` je `{uint8_t* data; size_t size;}`. Volby `ap_device_open` jsou JSON: cestu
+v `"profile"` zapište jako řetězec JSON (uvozovku a zpětné lomítko escapujte, `\"` a `\\`).
+
+Příklad (C11, celý tok):
 
 ```c
 #include <ithaca/ap/ap_c.h>
 #include <stdio.h>
+#include <string.h>
 
-/* Klic uctu pro bezpecnostni kod kontaktu; 0 = ok, 1 = ucet jeste neni, -1 = chyba. */
-int show_own_key(const ap_device* device) {
+/* Vypise text posledni chyby vlakna. */
+static void report(const char* what, int32_t code) {
+    ap_buffer text = {NULL, 0};
+    if (ap_last_error(&text) == AP_OK) {
+        fprintf(stderr, "%s: %s %.*s\n", what, ap_error_name(code), (int)text.size, (const char*)text.data);
+        ap_buffer_free(&text);
+    }
+}
+
+/* 0 = ok (i kdyz ucet jeste neni), 1 = chyba. */
+int show_own_key(const char* options_json) {
+    ap_device* device = NULL;
+    int32_t code = ap_device_open((const uint8_t*)options_json, strlen(options_json), &device);
+    if (code != AP_OK) { report("ap_device_open", code); return 1; }
+
+    int result = 1;
     int32_t created = 0;
-    if (ap_device_profile_created(device, &created) != AP_OK) return -1;
-    if (created) printf("prvni spusteni na tomto profilu\n");
+    ap_buffer key = {NULL, 0}, fingerprint = {NULL, 0}, text = {NULL, 0};
+    if ((code = ap_device_profile_created(device, &created)) != AP_OK) { report("profile_created", code); goto done; }
+    if (created) printf("prvni spusteni\n");
 
-    ap_buffer key = {NULL, 0};
-    const int32_t code = ap_device_self_user_key(device, &key);
-    if (code == AP_NOT_FOUND) return 1;            /* nejdriv registrace nebo pridani zarizeni */
-    if (code != AP_OK) return -1;                  /* text chyby: ap_last_error */
-    /* key.data[0] == 0x04, key.size == 65 */
-    printf("klic uctu ma %zu B\n", key.size);
+    code = ap_device_self_user_key(device, &key);
+    if (code == AP_NOT_FOUND) { printf("ucet jeste neni\n"); result = 0; goto done; }
+    if (code != AP_OK) { report("self_user_key", code); goto done; }
+    /* key.size == 65, key.data[0] == 0x04 */
+    if ((code = ap_fingerprint("user", key.data, key.size, &fingerprint)) != AP_OK) { report("fingerprint", code); goto done; }
+    if ((code = ap_fingerprint_text(fingerprint.data, fingerprint.size, "display", &text)) != AP_OK) { report("text", code); goto done; }
+    printf("kod bezpecnosti:\n%.*s\n", (int)text.size, (const char*)text.data);
+    result = 0;
+done:
+    ap_buffer_free(&text);          /* {NULL, 0} je dovolene */
+    ap_buffer_free(&fingerprint);
     ap_buffer_free(&key);
-    return 0;
+    ap_device_free(device);         /* zavre zarizeni a uvolni zamek profilu */
+    return result;
 }
 ```
 

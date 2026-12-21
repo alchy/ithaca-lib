@@ -205,12 +205,27 @@ Dvě metody bez spojení (blokují jen krátce na zámku objektu, smí je volat 
   `ithaca.ap.core.fingerprint("user", key)`. Klíč je veřejný, není to tajemství – smí se zobrazit
   i předat kontaktu. Typ `crypto::P256PublicKey` je `std::array<uint8_t, 65>`
   (`<ithaca/crypto/p256.h>`, vkládá ho už `device.h`).
+- **Pomocné funkce otisku** (`<ithaca/ap/secure/fingerprint.h>`, jmenný prostor `ithaca::ap::secure`):
+  `Result<Fingerprint> userKeyFingerprint(const crypto::P256PublicKey&)` – chyba jen pro klíč, který
+  není bodem křivky (u klíče z `selfUserKey()` nenastane, přesto ji kontrolujte);
+  `std::string fingerprintDisplay(const Fingerprint&)` – 64 hex znaků ve 4 řádcích po 4 skupinách.
+  `Fingerprint` je 32 B pole (`std::array<uint8_t, 32>`). `Result<T>`: `ok()`, `value()` (i na
+  `const Result`), `error()` → `Error` s `code` (`ErrorCode`) a `message`.
 - **Kdy klíč není:** dokud registrace (`RegistrationCompleted`) nebo přidání zařízení
   (`DeviceAddCompleted`) neskončilo, a po `resetAccount()`. Pak metoda vrací chybu `NotFound`,
   nikdy prázdný ani nulový klíč. Ve stavu `lost` (`status().registration`) klíč dál vrací: účet
   je v profilu, jen ho relay už nezná – stav ověří aplikace sama.
-- **`profileCreated()`** rozliší první spuštění (uvítací obrazovka, nabídka registrace) od dalšího.
-  Hodnota se během života objektu nemění; nové otevření téhož profilu vrátí `false`.
+- **`profileCreated()`** rozliší první spuštění (uvítací obrazovka) od dalšího. Hodnota se během
+  života objektu nemění; nové otevření téhož profilu vrátí `false`. Je to **jiná otázka než účet**:
+  profil bez účtu (`status().registration == unregistered`, `selfUserKey()` = `NotFound`) může být
+  i starý, např. po přerušené registraci. Nabídku registrace řiďte stavem účtu, ne tímto příznakem.
+  Příznak se nikam neukládá: když aplikace skončí dřív, než uvítání ukáže, další start už vrátí
+  `false` – chce-li uvítání zaručit, uloží si „uvítáno“ sama.
+- **Python:** `ap.NotFoundError` je podtřída `ap.ApError` (všechny chyby knihovny jsou `ApError`
+  s atributy `name` a `message`). Konstruktor `ap.Device(...)` při chybě profilu vyhodí `ApError`
+  (`name` = `"Busy"`, `"Io"`, `"Format"`, …); `self_user_key()` vyhodí `NotFoundError`, když účet není.
+- **C:** stav `lost` se pozná z `"registration"` v JSON z `ap_device_status`; otisk spočítá
+  `ap_fingerprint("user", key, 65, &out)` – viz [ap_c.md – Obsah verze 10300](ap_c.md#obsah-verze-10300).
 
 ```cpp
 #include <ithaca/ap/device/device.h>
