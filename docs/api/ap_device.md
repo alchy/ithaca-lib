@@ -196,16 +196,18 @@ Dvě metody bez spojení (blokují jen krátce na zámku objektu, smí je volat 
 | C++ (`Device`) | C (od `AP_API_VERSION` 10300) | Python (`ap.Device`) | Vrací | Chyba |
 |---|---|---|---|---|
 | `Result<crypto::P256PublicKey> selfUserKey() const` | `int32_t ap_device_self_user_key(const ap_device*, ap_buffer* out_key)` | `self_user_key() -> bytes` | veřejný klíč uživatele (účtu): 65 B, P-256 nekomprimovaný bod `0x04 ‖ X ‖ Y` | `NotFound` / `AP_NOT_FOUND` / `ap.NotFoundError`: profil účet nemá |
-| `bool profileCreated() const noexcept` | `int32_t ap_device_profile_created(const ap_device*, int32_t* out_created)` | `profile_created() -> bool` | `true` = profil založilo toto otevření (`Device::open`), `false` = profil už existoval | žádná (v C jen `AP_INVALID_ARGUMENT` pro NULL) |
+| `bool profileCreated() const noexcept` | `int32_t ap_device_profile_created(const ap_device*, int32_t* out_created)` | `profile_created() -> bool` | `true` = profil založilo toto otevření (`Device::open`), `false` = profil už existoval (s `Options::create = false` vždy `false`: chybějící profil pak `open` odmítne chybou `NotFound`) | žádná (v C jen `AP_INVALID_ARGUMENT` pro NULL) |
 
 - **`selfUserKey()`** dává klíč, ze kterého aplikace sestaví bezpečnostní kód kontaktu (například
   při ověření kontaktu tváří v tvář). Jak kód kontaktu poskládá, určuje aplikace; knihovna dává jen
-  vstup. Otisk tohoto klíče je `DeviceStatus::safety_code` (kód bezpečnosti účtu, 32 B):
+  vstup. Otisk tohoto klíče je `DeviceStatus::safety_code` (kód bezpečnosti účtu, 32 B – otisk
+  vlastního klíče účtu, ne bezpečnostní kód kontaktu, který porovnávají dvě strany):
   `secure::userKeyFingerprint(key)` z `<ithaca/ap/secure/fingerprint.h>`, v Pythonu
   `ithaca.ap.core.fingerprint("user", key)`. Klíč je veřejný, není to tajemství – smí se zobrazit
   i předat kontaktu. Typ `crypto::P256PublicKey` je `std::array<uint8_t, 65>`
   (`<ithaca/crypto/p256.h>`, vkládá ho už `device.h`); na bajty jde přes `data()` / `size()` nebo
-  `std::vector<uint8_t>(key.begin(), key.end())`. Jak a komu klíč aplikace pošle (zpráva kontaktu,
+  `std::vector<uint8_t>(key.begin(), key.end())`; hex text dá `ithaca::ap::codec::toHexLower(key)`
+  z `<ithaca/ap/codec/text.h>` ([ap_codec](ap_codec.md)), v Pythonu `key.hex()`. Jak a komu klíč aplikace pošle (zpráva kontaktu,
   QR, …), je věc aplikace – knihovna žádnou funkci „odeslat kontaktu“ nemá.
 - **Pole stavu, která s klíčem souvisejí** (`status()` vrací snímek, volá se kdykoli):
 
@@ -222,7 +224,7 @@ Dvě metody bez spojení (blokují jen krátce na zámku objektu, smí je volat 
   Python `core.fingerprint("user", key: bytes) -> bytes` (32 B) a
   `core.fingerprint_text(value: bytes, form: str = "display") -> str` (`form` = `"display"` · `"hex"` · `"short"`).
 - **Složka profilu:** prázdná (C++ `Options::directory`, C `"profile": ""` nebo bez klíče, Python
-  `ap.Device()` bez argumentu) = `ITHACA_CONFIG_DIR`, jinak výchozí složka aplikace.
+  `ap.Device()` bez argumentu nebo `ap.Device("")`; první poziční argument je složka profilu) = `ITHACA_CONFIG_DIR`, jinak výchozí složka aplikace.
   Stav `lost` rozliší C++ `st.registration == profile::RegistrationState::Lost`, Python
   `st.registration == "lost"`.
 - **Pomocné funkce otisku** (`<ithaca/ap/secure/fingerprint.h>`, jmenný prostor `ithaca::ap::secure`):
@@ -231,6 +233,8 @@ Dvě metody bez spojení (blokují jen krátce na zámku objektu, smí je volat 
   `std::string fingerprintDisplay(const Fingerprint&)` – 64 hex znaků ve 4 řádcích po 4 skupinách.
   `Fingerprint` je 32 B pole (`std::array<uint8_t, 32>`). `Result<T>`: `ok()`, `value()` (i na
   `const Result`), `error()` → `Error` s `code` (`ErrorCode`) a `message`.
+- **Kdy klíč je:** po `RegistrationCompleted` (registrace) i po `DeviceAddCompleted` (přidání
+  zařízení do existujícího účtu); v obou případech je pak `registration == registered`.
 - **Kdy klíč není:** dokud registrace (`RegistrationCompleted`) nebo přidání zařízení
   (`DeviceAddCompleted`) neskončilo, a po `resetAccount()`. Pak metoda vrací chybu `NotFound`,
   nikdy prázdný ani nulový klíč. Ve stavu `lost` (`status().registration`) klíč dál vrací: účet
