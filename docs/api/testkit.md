@@ -259,21 +259,44 @@ meze vrátí prázdná data a `closed = false`; `closed = true` přijde až po p
 - Každá relace drží své klíče sama: smí přežít druhou stranu i objekt `SessionPair`. Zavření nebo
   zánik jedné strany dá druhé konec (`Received::closed`; po `close()` i `clean`).
 - Relace vzniká přes `Session::adopt`: není v žádném `Device::sessions()`, `path()` vrací `"relay"`.
-- Klíče testovaného kódu (např. dvě instance aplikace, každá se svým `DeviceKeys`):
+- Klíče testovaného kódu (např. dvě instance aplikace, každá se svým `DeviceKeys`). Potřebné API mimo
+  testkit: `crypto::SoftwareDeviceKeys::generate()` (`ithaca/crypto/software_device_keys.h`) vrací
+  `Result<std::unique_ptr<SoftwareDeviceKeys>>`; `ap::secure::deviceIdOf(const crypto::P256PublicKey&)`
+  (`ithaca/ap/secure/fingerprint.h`) vrací `Result<ap::control::DeviceId>` (16 B, `==` / `!=`), stejný typ
+  vrací `Session::peerDeviceId()`. „Stejné klíče" = stejné `DeviceId` (stejný veřejný podpisový klíč), ne
+  identita objektu. `SessionPairOptions` drží kopii `shared_ptr`, dokud ho nezrušíte; vrácené relace
+  drží vlastní.
 
 ```cpp
+#include <ithaca/ap/secure/fingerprint.h>
 #include <ithaca/crypto/software_device_keys.h>
 #include <ithaca/testkit/session_pair.h>
 
-std::shared_ptr<ithaca::crypto::DeviceKeys> alice(ithaca::crypto::SoftwareDeviceKeys::generate().take());
-std::shared_ptr<ithaca::crypto::DeviceKeys> bob(ithaca::crypto::SoftwareDeviceKeys::generate().take());
-ithaca::testkit::SessionPairOptions options;
-options.application = "chat";
-options.caller_keys = alice;                 // relace z pohledu alice: peerDeviceId() == DeviceId boba
-options.target_keys = bob;
-ithaca::Result<ithaca::testkit::SessionPair> pair = ithaca::testkit::sessionPair(options);
-if (pair.ok()) {
+#include <memory>
+
+// Vrati dvojici relaci s klici "alice" (caller) a "bob" (target); chyby hodnotou.
+ithaca::Result<ithaca::testkit::SessionPair> pairForAliceAndBob(std::shared_ptr<ithaca::crypto::DeviceKeys>& bob_out) {
+    auto alice_gen = ithaca::crypto::SoftwareDeviceKeys::generate();
+    if (!alice_gen.ok()) return alice_gen.error();
+    auto bob_gen = ithaca::crypto::SoftwareDeviceKeys::generate();
+    if (!bob_gen.ok()) return bob_gen.error();
+    std::shared_ptr<ithaca::crypto::DeviceKeys> alice(alice_gen.take());   // unique_ptr -> shared_ptr
+    bob_out = std::shared_ptr<ithaca::crypto::DeviceKeys>(bob_gen.take());
+
+    ithaca::Result<ithaca::ap::control::DeviceId> bob_id = ithaca::ap::secure::deviceIdOf(bob_out->signingPublicKey());
+    if (!bob_id.ok()) return bob_id.error();
+
+    ithaca::testkit::SessionPairOptions options;
+    options.application = "chat";
+    options.caller_keys = alice;   // nullptr = vygenerovat
+    options.target_keys = bob_out;
+    ithaca::Result<ithaca::testkit::SessionPair> pair = ithaca::testkit::sessionPair(options);
+    if (!pair.ok()) return pair.error();   // pair.error().code == ithaca::ErrorCode::InvalidArgument pri stejnych klicich
+    if (pair.value().caller->peerDeviceId() != bob_id.value()) {
+        return ithaca::makeError(ithaca::ErrorCode::Internal, "unexpected peer");
+    }
     // pair.value().target predejte kodu boba (napr. jeho SessionHandler::onIncoming), caller kodu alice.
+    return pair;
 }
 ```
 - **Vlákna:** `sessionPair` smí volat libovolné vlákno; vrácené relace mají pravidla `device::Session`
