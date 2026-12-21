@@ -412,7 +412,16 @@ Tvar architektury (`orchestrator/architecture.py`, další klíče se tolerují)
   `docs/layers.json`; použité třídy a funkce hledá jednoduchým skenem identifikátorů (`Device`, `Device::connect`).
   Výstup: `{generated_at, components, modules: {modul: {files, components: {komponenta: {hlavička: [symboly]}},
   depends_mismatch: [{file, missing, extra}]}}, reverse: {komponenta: {modul: [hlavičky]}}, errors}`.
-  `depends_mismatch` = rozdíl skutečných includů proti ručním `@depends` souboru.
+  `depends_mismatch` = rozdíl skutečných includů proti ručním `@depends` souboru. Jméno v `@depends` s prefixem
+  (`ithaca:core`) se mapuje na komponentu knihovny (část za posledním `:`).
+  Volby (výchozí chování beze změny):
+  - `--exclude <cesta>` (opakovatelně, relativně ke kořeni projektu): adresář se neskenuje, např. `deps`, když
+    projekt má knihovnu jako submodul a skenuje jinou kopii; kořen knihovny a datová složka se vynechávají vždy.
+  - `--depends-mode transitive`: deklarovaná komponenta není „extra“, když ji includované komponenty potřebují
+    tranzitivně podle `docs/layers.json` knihovny (konvence projektů, které v `@depends` uvádějí i tranzitivní
+    části); `direct` (výchozí) = jen přímé includy. „Chybí“ se počítá vždy z přímých includů.
+  - `--extra-separate`: soubory s nadbytečnými `@depends` jdou do `depends_extra: [{file, extra}]` modulu,
+    `depends_mismatch` pak nese jen chybějící (`extra: []`). Výstup má navíc `options`.
 
 ### Dokumentace a plachty
 
@@ -542,7 +551,7 @@ snímek), `match`, `deviation`. GUI ukáže vlevo mockup, vpravo snímek a formu
 |---|---|---|
 | `GET` | `/api/pages/<key>` | `{key, label, path, markdown, journal_task_prefix, journal: [...], warnings}`; seznam karet je v `/api/meta` → `project.pages`. |
 | `GET` | `/api/rules` | `{path, markdown, lessons: [{id, date, lesson, consequence}], lessons_path, lessons_markdown, warnings}` ze souboru `rules` (a `lessons`); poznatky = první tabulka v sekci s nadpisem obsahujícím „Poznat“; `id` ze sloupce ID nebo z tučného `**P-01**` na začátku poznatku. |
-| `GET` | `/api/sails` | Index plachet `{generated_at, source, segments: [{name, title, file, modules}], nodes: [{id, section, layer, boundary, depends_on, used_by, library}], violations: {cycles, forbidden, drift}, reduced_edges}`. |
+| `GET` | `/api/sails` | Index plachet `{generated_at, source, segments: [{name, title, file, modules}], nodes: [{id, section, layer, boundary, depends_on, used_by, library}], violations: {cycles, forbidden, drift, depends_extra}, reduced_edges}`. |
 
 **Pravidla** se zobrazují jako globální záložka hned za Přehledem (stejný bezpečný renderer Markdownu, tabulky
 fungují); přehled ukazuje odkaz „Pravidla a poznatky (N poznatků)“ a poslední 3 poznatky. Nový poznatek agent
@@ -554,7 +563,9 @@ graphviz `dot`): ze sloučené architektury (zdroj `code`, jinak `design`) a `li
 hranici (`boundary` modulu, např. `totp-enclave`): moduly ve clusterech podle vrstev, sousedé mimo segment jen jako
 portové uzly, části ithaca-lib jako komponenty, tranzitivní redukce hran (porušení zůstávají), úplná legenda a
 odkaz zpět na přehled v každém obrázku, písmo 14 px. Porušení: cykly, zakázaný směr vrstev (závislost na vyšší
-vrstvě podle pořadí `layers`) a drift `@depends` (libscan) nebo návrh vs. kód. Záložka Plachty ukazuje standard
+vrstvě podle pořadí `layers`) a drift `@depends` (libscan) nebo návrh vs. kód. Drift návrh vs. kód porovnává jen
+hrany mezi moduly projektu (závislosti na knihovně kód z codemap nenese, hlásí je libscan); soubory jen s
+nadbytečnými `@depends` (`--extra-separate`) jsou zvlášť ve `violations.depends_extra`. Záložka Plachty ukazuje standard
 nahoře a staré plachty jako „Archiv – starý kód“; pod plátnem jsou segmenty, Porušení s odkazy do segmentů a
 prohledávatelná tabulka „závisí na / používají ho“.
 
