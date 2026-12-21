@@ -324,13 +324,21 @@ kterou se překládá. Chyby a `Result` / `Status`: viz [core](core.md) (`ok()`,
 | C++ | C | Python | Co dává |
 |---|---|---|---|
 | `Result<std::vector<uint8_t>> Device::signedDeviceList() const` | `int32_t ap_device_signed_device_list(const ap_device*, ap_buffer* out_list)` | `signed_device_list() -> bytes` | bajty drženého podepsaného seznamu zařízení účtu, přesně jak je uložil profil. Chyba `NotFound` / `AP_NOT_FOUND` / `ap.NotFoundError` = profil účet nemá. |
-| `DeviceStatus::pairing_id` (`std::optional<control::Id16>`) | `"pairing_id"` v `ap_device_status` (hex, nebo `null`) | `status().pairing_id` (`bytes` nebo `None`) | nové zařízení (B): id vlastní rozpracované žádosti o přidání (od `device_add_started` do konce). Po obnovení spojení se vezme z `hello.pending`. Mimo kroky `device_add_waiting_*` je prázdné. |
-| `OperationFailed::id` (`std::vector<uint8_t>`) | `"request_ref"` v události `operation_failed` (hex, `""` = bez id) | `event.request_ref` (`bytes`) | id odmítnutého požadavku, podle kterého aplikace spáruje odmítnutí se svým požadavkem (viz níže). |
+| `DeviceStatus::pairing_id` (`std::optional<control::Id16>`) | `"pairing_id"` v `ap_device_status` (hex, nebo `null`) | `status().pairing_id` (`bytes` nebo `None`) | nové zařízení (B): id vlastní rozpracované žádosti o přidání, od `device_add_started` do konce žádosti (`status().pending` je některé z `device_add_waiting_code` / `_pairing` / `_approval`, viz `PendingOperation`). Po restartu je prázdné do připojení; relay pak v odpovědi na úvodní zprávu spojení (`hello`) pošle rozpracovanou žádost a pole se doplní. Jinak prázdné. |
+| `OperationFailed::id` (`std::vector<uint8_t>`; ostatní pole: `std::string operation`, `std::string error`, `uint32_t retry_after`) | `"request_ref"` v události `operation_failed` (hex, `""` = bez id) | `event.request_ref` (`bytes`) | id odmítnutého požadavku, podle kterého aplikace spáruje odmítnutí se svým požadavkem (viz níže). |
 | nastavení `connection.user_disconnected` (`setSetting(key, value)` → `Status`; čtení `status().settings.user_disconnected`, `bool`) | `ap_device_set_setting(dev, "connection.user_disconnected", "true")`; čtení: klíč v objektu `"settings"` JSON z `ap_device_status` | `set_setting(key, value)`; čtení `status().settings["connection.user_disconnected"]` (`bool`) | volba aplikace „uživatel se ručně odpojil“: `"true"` nebo `"false"` (výchozí), jiná hodnota `InvalidArgument`. Uloží se do profilu, takže přežije restart. Mění se i za běžícího spojení. |
 
 **Jak přečíst seznam:** `identity::decodeSignedDeviceList(bytes)` dá `list_bytes` a podpis.
-`identity::parseDeviceList(list_bytes)` pak dá `DeviceList` se zařízeními (`DeviceEntry`:
-`device_id`, `signing_key`, `key_agreement_key`, `key_agreement_signature`, jméno, třída).
+`identity::parseDeviceList(list_bytes)` pak dá `DeviceList` se zařízeními (`<ithaca/ap/identity/device_list.h>`,
+[ap_identity](ap_identity.md)). `identity::DeviceEntry`: `std::string name`, `uint64_t added_at`,
+`control::DeviceId device_id`, `crypto::P256PublicKey signing_key` (`std::array<uint8_t, 65>`),
+`identity::DeviceClass device_class`, `crypto::P256PublicKey key_agreement_key`,
+`crypto::P256Signature key_agreement_signature`. Python `core.describe_device_list(bytes)` vrací
+záznam s klíči `version`, `list_hash`, `previous_list_hash`, `user_id`, `realm`, `issued_at` a
+`devices` (seznam záznamů `device_id`, `name`, `device_class`, `added_at`, `signing_key`,
+`key_agreement_key`; bajtová pole jako `bytes`). **Jen najít toto zařízení nebo ukázat seznam**
+umí už `devices()` (`DeviceRecord`, pole `this_device`); `signedDeviceList()` je pro klíče a pro
+předání seznamu dál.
 Podpis seznamu klíčem účtu (`selfUserKey()`) knihovna ověřila už při přijetí. Po každé nové verzi
 (událost `devices_changed`) vrací metoda nový obsah. Typické použití: aplikace pošle seznam kontaktu
 (v pozvánce) a z něj bere klíče vlastních zařízení.
@@ -352,8 +360,10 @@ Podpis seznamu klíčem účtu (`selfUserKey()`) knihovna ověřila už při př
 nepřipojí a `connect()` ji nekontroluje. Odpojení a připojení dělají `disconnect()` / `connect()`
 (C++ `void disconnect()`, `Status connect()`; Python `dev.disconnect()`, `dev.connect()`).
 Rozhoduje aplikace: typicky při ručním odpojení nastaví `"true"` a zavolá `disconnect()`, při ručním
-připojení nastaví `"false"` a zavolá `connect()`. Při buzení z pozadí (push) se pak podle volby
-nepřipojí, ani po restartu procesu. Jiná hodnota než `"true"` / `"false"` = `InvalidArgument`
+připojení nastaví `"false"` a zavolá `connect()`. Když `connect()` / `waitConnected()` selže, volbu
+nechte `"false"` (uživatel se připojit chtěl; `connect()` dál zkouší spojení sám, `waitConnected`
+jen přestane čekat). Při buzení z pozadí (push) se pak podle volby nepřipojí, ani po restartu
+procesu. Jiná hodnota než `"true"` / `"false"` = `InvalidArgument`
 (Python `ap.InvalidArgumentError`).
 
 **Párování podle id:** aplikace si při odeslání požadavku zapamatuje jeho id (handle pozvánky,
@@ -362,7 +372,11 @@ s prázdným id (`register`, `device_add_request`, `hello`, `mailbox_fetch`, `pu
 jeden rozpracovaný stejného druhu, takže se párují jménem `operation`. Nové zařízení B si `pairing_id`
 ukládat nemusí: za běhu ho má ve `status().pairing_id` a konec žádosti nese `pairing_id` přímo
 v události (`device_add_ended` i `commitment_lost` hned po restartu, kdy `status().pairing_id` už je
-prázdné). Co znamená který `reason`, popisuje tabulka událostí níže a [pairing.md](../ap/pairing.md).
+prázdné). Po restartu B rozhodne první `connected` (`Connected`): je-li pak `status().pairing_id`
+vyplněné, žádost pokračuje; jinak buď hned za `connected` přijde `device_add_ended` (např.
+`commitment_lost` nebo `rejected` – žádost skončila za výpadku), nebo žádost neběží. Události `device_add_completed` / `device_add_ended` dostává jen nové
+zařízení B (A dostane `device_add_resolved`). Porovnání `OperationFailed::id` s `control::Id16`:
+`std::equal(id.begin(), id.end(), pairing_id.begin(), pairing_id.end())`. Co znamená který `reason`, popisuje tabulka událostí níže a [pairing.md](../ap/pairing.md).
 Strana A zná `pairing_id` z `device_add_requested` / `pendingRequests()` a sama ho předává do
 `claimDeviceAdd(pairing_id)`, `approveDeviceAdd(pairing_id)` atd.
 
