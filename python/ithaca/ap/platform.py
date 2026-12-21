@@ -40,7 +40,11 @@ def is_private_directory(path) -> bool:
 # ---- tajemstvi v ulozisti OS (S19 bod 18) ----
 
 def secret_backend() -> str:
-    """'macos_keychain', 'windows_dpapi' nebo 'unsupported'."""
+    """'macos_keychain', 'windows_dpapi', 'linux_keyring', 'linux_file' nebo 'unsupported'.
+
+    Linux: 'linux_keyring', kdyz je ted dostupny trezor Secret Service (nove tajemstvi pujde do nej),
+    jinak 'linux_file' (soubor 0600 v metadata_dir). Ulozene tajemstvi zustava tam, kde vzniklo.
+    """
     return ffi.string(lib.ap_platform_secret_backend()).decode("ascii")
 
 
@@ -74,13 +78,15 @@ def _key_options(service: str, metadata_dir, account: str | None, create: bool, 
 class PlatformDeviceKeys(DeviceKeys):
     """Klice zarizeni v ulozisti OS (Secure Enclave / Keychain, TPM / CNG). Pouzitelne vsude, kde DeviceKeys.
 
-    store_kind: jmeno uloziste ('macos_secure_enclave', 'macos_keychain', 'windows_tpm', 'windows_cng').
-    storage: skutecne uloziste ('enclave', 'tpm', 'keychain', 'file'); fallback_reason: proc ne cip ('' = nepresel).
+    store_kind: jmeno uloziste ('macos_secure_enclave', 'macos_keychain', 'windows_tpm', 'windows_cng',
+    'linux_keyring', 'linux_file').
+    storage: skutecne uloziste ('enclave', 'tpm', 'keychain', 'file', 'keyring'); fallback_reason: proc ne cip
+    nebo trezor ('' = nepresel).
     created: True, kdyz open() klice prave zalozil.
     """
 
     store_kind: str = ""
-    storage: str = ""            # "enclave" | "tpm" | "keychain" | "file" (skutecne uloziste)
+    storage: str = ""            # "enclave" | "tpm" | "keychain" | "file" | "keyring" (skutecne uloziste)
     fallback_reason: str = ""    # proc ne cip, kdyz open() presel na zalozni uloziste; "" = nepresel
     created: bool = False
 

@@ -5,7 +5,8 @@
 @depends ap-python
 
 Sit se nevola: dotaz DNS jen pro lokalni jmena (skipped_local). Uloziste OS se zkousi jen tam,
-kde je (macOS Keychain, Windows DPAPI); jinde se overuje, ze knihovna vrati Unsupported a nic nezalozi.
+kde je (macOS Keychain, Windows DPAPI); na Linuxu jen bez sbernice D-Bus (souborova zaloha linux_file);
+jinde se overuje, ze knihovna vrati Unsupported a nic nezalozi.
 """
 from __future__ import annotations
 
@@ -21,7 +22,19 @@ from pathlib import Path
 from ithaca import ap
 from ithaca.ap import platform
 
-SUPPORTED = platform.secret_backend() != "unsupported"
+# Linux (doplnek add/linux-keys): uloziste je (Secret Service, jinak soubor "linux_file"), ale testy
+# skutecny trezor nepouzivaji; testy OS uloziste bezi jen na macOS a Windows. Na Linuxu se uloziste
+# zkousi jen bez sbernice D-Bus relace (pak je jiste souborova zaloha a zadny trezor), viz LinuxFileTests.
+LINUX = sys.platform.startswith("linux")
+SUPPORTED = (not LINUX) and platform.secret_backend() != "unsupported"
+UNSUPPORTED_PLATFORM = (not LINUX) and not SUPPORTED
+
+
+def no_session_bus() -> bool:
+    if os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return False
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    return not (runtime and os.path.exists(os.path.join(runtime, "bus")))
 
 
 def unique(tag: str) -> str:
@@ -104,7 +117,7 @@ class SecretStoreTests(unittest.TestCase):
         with self.assertRaises(ap.InvalidArgumentError):
             platform.store_secret(self.service, "acc", self.dir, b"")
 
-    @unittest.skipIf(SUPPORTED, "uloziste OS je k dispozici")
+    @unittest.skipUnless(UNSUPPORTED_PLATFORM, "uloziste OS je k dispozici")
     def test_unsupported_creates_nothing(self):
         with self.assertRaises(ap.ApError) as raised:
             platform.load_or_create_secret(self.service, "acc", self.dir)
@@ -148,7 +161,7 @@ class PlatformDeviceKeysTests(unittest.TestCase):
         with self.assertRaises(ap.InvalidArgumentError):
             platform.PlatformDeviceKeys.open(self.service, "")
 
-    @unittest.skipIf(SUPPORTED, "uloziste OS je k dispozici")
+    @unittest.skipUnless(UNSUPPORTED_PLATFORM, "uloziste OS je k dispozici")
     def test_unsupported_never_falls_back_to_software_keys(self):
         with self.assertRaises(ap.ApError) as raised:
             platform.PlatformDeviceKeys.open(self.service, self.dir)
@@ -181,6 +194,8 @@ class PlatformDeviceKeysTests(unittest.TestCase):
             ap.Device(str(self.dir), key_store="tpm")
         with self.assertRaises(ap.InvalidArgumentError):
             ap.Device(None, key_store="platform")
+        if LINUX:
+            return   # Linux: viz LinuxFileTests (skutecny trezor se v testech nepouziva)
         if not SUPPORTED:
             with self.assertRaises(ap.ApError) as raised:
                 ap.Device(str(self.dir), key_store="platform")
@@ -189,6 +204,54 @@ class PlatformDeviceKeysTests(unittest.TestCase):
         self.addCleanup(platform.PlatformDeviceKeys.delete, "ithaca.ap", self.dir)
         with ap.Device(str(self.dir), key_store="platform", log=False) as device:
             self.assertIn(device.status().key_store, ("macos_secure_enclave", "macos_keychain", "windows_tpm", "windows_cng"))
+
+
+@unittest.skipUnless(LINUX and no_session_bus(), "jen Linux bez sbernice D-Bus relace (zadny trezor)")
+class LinuxFileTests(unittest.TestCase):
+    """Linux bez trezoru: klice a tajemstvi v souboru profilu (linux_file), prava 0600 a 0700."""
+
+    def setUp(self):
+        self.root = tempfile.TemporaryDirectory(prefix="ap-linux-file-")
+        self.addCleanup(self.root.cleanup)
+        self.service = unique("linux")
+        self.dir = Path(self.root.name) / "profile"
+
+    def test_backend_name(self):
+        self.assertEqual(platform.secret_backend(), "linux_file")
+
+    def test_device_keys_fall_back_to_file_with_reason(self):
+        self.addCleanup(platform.PlatformDeviceKeys.delete, self.service, self.dir)
+        with platform.PlatformDeviceKeys.open(self.service, self.dir) as keys:
+            self.assertTrue(keys.created)
+            self.assertEqual(keys.store_kind, "linux_file")
+            self.assertEqual(keys.storage, "file")
+            self.assertIn("linux_keyring", keys.fallback_reason)
+            first = keys.describe()
+        key_files = list(self.dir.glob("*.key"))
+        self.assertEqual(len(key_files), 1)
+        self.assertEqual(stat.S_IMODE(key_files[0].stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(self.dir.stat().st_mode), 0o700)
+        with platform.PlatformDeviceKeys.open(self.service, self.dir, create=False) as again:
+            self.assertEqual(again.describe().signing_key, first.signing_key)
+        platform.PlatformDeviceKeys.delete(self.service, self.dir)
+        self.assertEqual(list(self.dir.glob("*.key")), [])
+
+    def test_secret_in_private_file(self):
+        self.addCleanup(platform.delete_secret, self.service, "acc", self.dir)
+        first = platform.load_or_create_secret(self.service, "acc", self.dir)
+        self.assertEqual(platform.load_secret(self.service, "acc", self.dir), first)
+        files = list(self.dir.glob("*.bin"))
+        self.assertEqual(len(files), 1)
+        self.assertEqual(stat.S_IMODE(files[0].stat().st_mode), 0o600)
+        os.chmod(files[0], 0o644)
+        with self.assertRaises(ap.ApError) as raised:
+            platform.load_secret(self.service, "acc", self.dir)
+        self.assertEqual(raised.exception.name, "VerificationFailed")
+        os.chmod(files[0], 0o600)
+        platform.delete_secret(self.service, "acc", self.dir)
+        with self.assertRaises(ap.ApError) as raised:
+            platform.load_secret(self.service, "acc", self.dir)
+        self.assertEqual(raised.exception.name, "NotFound")
 
 
 class DnsPinTests(unittest.TestCase):

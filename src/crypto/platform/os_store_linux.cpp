@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   Adapter uloziste OS pro Linux: tajemstvi a klice zarizeni v Secret Service ("linux_keyring"), kdyz trezor neni, v souboru profilu ("linux_file"); logika v linux_store.cpp.
-// @depends   core, crypto
+// @depends   -
 // @thread    any
 //
 // Doplnek add/linux-keys (nahrazuje na Linuxu os_store_none.cpp, ktery zustava pro jine systemy).

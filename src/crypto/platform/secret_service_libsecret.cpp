@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   SecretService nad libsecret-1 (Secret Service API pres D-Bus relace): binarni tajemstvi ve vychozi kolekci, rozliseni "trezor neni" (Unsupported) od "trezor odmitl" (Device).
-// @depends   core, crypto
+// @depends   -
 // @thread    any (volani libsecret serializuje vlastni zamek)
 //
 // Doplnek add/linux-keys; preklada se jen na Linuxu, kdyz CMake najde libsecret-1. Bez sbernice D-Bus

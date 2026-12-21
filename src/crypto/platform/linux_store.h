@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   Logika uloziste klicu a tajemstvi na Linuxu nad rozhranim SecretService: trezor Secret Service ("linux_keyring"), jinak soubor v profilu ("linux_file"); zaloha jen pri zakladani, nikdy u ulozenych dat.
-// @depends   core, crypto
+// @depends   -
 // @thread    any
 //
 // Doplnek add/linux-keys. Platformove nezavisly kod (POSIX, testuje se i na macOS s fake SecretService);

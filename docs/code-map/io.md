@@ -77,11 +77,14 @@ flowchart LR
     end
     subgraph n_sg_crypto_platform["crypto_platform"]
         n_src_crypto_platform_device_keys_cpp["device_keys.cpp"]:::c54
+        n_src_crypto_platform_linux_store_cpp["linux_store.cpp"]:::c54
         n_src_crypto_platform_os_store_common_cpp["os_store_common.cpp"]:::c54
         n_src_crypto_platform_os_store_windows_cpp["os_store_windows.cpp"]:::c54
     end
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
         n_tests_crypto_platform_example_crypto_platform_cpp["example_crypto_platform.cpp"]:::c55
+        n_tests_crypto_platform_linux_test_linux_store_cpp["test_linux_store.cpp"]:::c55
+        n_tests_crypto_platform_linux_test_secret_file_cpp["test_secret_file.cpp"]:::c55
         n_tests_crypto_platform_test_device_keys_cpp["test_device_keys.cpp"]:::c55
     end
     subgraph n_sg_examples["examples"]
@@ -225,6 +228,7 @@ flowchart LR
     n_src_artifact_inspect_cpp --> n_include_ithaca_io_hash_h
     n_src_artifact_inspect_cpp --> n_include_ithaca_io_ndarray_h
     n_src_crypto_platform_device_keys_cpp --> n_include_ithaca_io_private_file_h
+    n_src_crypto_platform_linux_store_cpp --> n_include_ithaca_io_private_file_h
     n_src_crypto_platform_os_store_common_cpp --> n_include_ithaca_io_private_file_h
     n_src_crypto_platform_os_store_windows_cpp --> n_include_ithaca_io_private_file_h
     n_src_gui_app_host_cpp --> n_include_ithaca_io_flat_json_h
@@ -291,6 +295,8 @@ flowchart LR
     n_tests_artifact_test_write_cpp --> n_include_ithaca_io_mem_vfs_h
     n_tests_artifact_test_write_cpp --> n_include_ithaca_io_ndarray_h
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_io_private_file_h
+    n_tests_crypto_platform_linux_test_linux_store_cpp --> n_include_ithaca_io_private_file_h
+    n_tests_crypto_platform_linux_test_secret_file_cpp --> n_include_ithaca_io_private_file_h
     n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_io_private_file_h
     n_tests_gui_example_gui_cpp --> n_include_ithaca_io_image_h
     n_tests_gui_gui_test_app_h --> n_include_ithaca_io_image_h

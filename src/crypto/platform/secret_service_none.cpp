@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   SecretService bez trezoru (preklad bez libsecret-1): kazda operace vraci Unsupported, takze Linux pouzije souborovou zalohu "linux_file".
-// @depends   core, crypto
+// @depends   -
 // @thread    any
 #include "secret_service.h"
 

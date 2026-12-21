@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   Varianty openNativeAt / createNativeAt / deleteNativeAt pro adaptery bez souboru klicu v profilu (macOS, Windows, os_store_none): slozku profilu ignoruji a preposilaji na openNative / createNative / deleteNative.
-// @depends   core, crypto
+// @depends   -
 // @thread    any
 //
 // Doplnek add/linux-keys. Linux ma vlastni implementaci v os_store_linux.cpp (druh "linux_file" drzi

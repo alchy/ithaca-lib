@@ -508,7 +508,7 @@ from ithaca.ap import platform
 
 platform.ensure_private_directory(profile)                      # POSIX 0700 / Windows DACL
 with ap.Device(profile, key_store="platform", verify_dns_pin=True) as dev:
-    print(dev.status().key_store)    # "macos_secure_enclave" | "macos_keychain" | "windows_tpm" | "windows_cng"
+    print(dev.status().key_store)    # "macos_secure_enclave" | "macos_keychain" | "windows_tpm" | "windows_cng" | "linux_keyring" | "linux_file"
     dev.set_setting("relay", "relay.example.org")
     dev.connect()                    # pin relay z TXT _ap.relay.example.org; bez záznamu žádné TOFU
     print(dev.status().pin_source)   # "dns_txt" | "dns_txt_dnssec" | "stored"

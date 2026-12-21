@@ -1,6 +1,6 @@
 // @component crypto_platform-tests
 // @purpose   Test PlatformDeviceKeys a PlatformSecretStore s linuxovym adapterem a fake Secret Service: trezor -> linux_keyring, bez trezoru -> linux_file s duvodem, zamceny trezor = Device, nikdy tiche oslabeni u ulozenych dat.
-// @depends   crypto_platform, crypto, io
+// @depends   crypto_platform, io
 //
 // Bezi na Linuxu proti ithaca::crypto_platform a na macOS proti ithaca_crypto_platform_linux_sim (stejne
 // zdroje s linuxovym adapterem). Skutecny trezor se nepouzije: kazdy test podstrci FakeSecretService.

@@ -1,6 +1,6 @@
 // @component crypto_platform
 // @purpose   Implementace secret_file (POSIX): kontrola soukrome slozky a souboru na otevrenem popisovaci, atomicky zapis (temp + fsync + link/rename + fsync slozky), smazani s prepisem nulami.
-// @depends   core, crypto
+// @depends   crypto
 // @thread    any
 //
 // Proc ne io::writePrivateFile / io::readPrivateFile: zapis tam ma pevne jmeno "<cil>.tmp" (dva soubezne

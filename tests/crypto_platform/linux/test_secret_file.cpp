@@ -1,6 +1,6 @@
 // @component crypto_platform-tests
 // @purpose   Test secret_file (POSIX zaklad souborove zalohy linux_file): prava 0600/0700, odmitnuti odkazu a volnych prav, zapis bez prepisu i s prepisem, soubeh, smazani s prepisem; bezi na macOS i Linuxu.
-// @depends   crypto_platform
+// @depends   crypto_platform, io
 #include <doctest.h>
 
 #include "../platform_test_util.h"
