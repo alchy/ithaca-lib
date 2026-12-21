@@ -9,3 +9,19 @@ if(ITHACA_LIB_WITH_AP)
     ithaca_add_test(test_crypto_platform_example "${CMAKE_CURRENT_SOURCE_DIR}/example_crypto_platform.cpp"
                     ithaca::crypto_platform ithaca::io)
 endif()
+
+# Doplnek add/linux-keys: linuxova logika (secret_file, linux_store) s fake Secret Service, bez
+# systemoveho trezoru. Na Linuxu proti ithaca::crypto_platform, na macOS proti linux_sim (stejne zdroje).
+if(ITHACA_LIB_WITH_AP AND NOT WIN32)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        set(_linux_store_target ithaca::crypto_platform)
+    else()
+        set(_linux_store_target ithaca_crypto_platform_linux_sim)
+    endif()
+    if(TARGET ${_linux_store_target})
+        ithaca_add_tests(crypto_platform_linux "${CMAKE_CURRENT_SOURCE_DIR}/linux" ${_linux_store_target} ithaca::crypto ithaca::io)
+        foreach(_test test_crypto_platform_linux_secret_file test_crypto_platform_linux_linux_store)
+            target_include_directories(${_test} PRIVATE "${ITHACA_LIB_SOURCE_DIR}/src/crypto/platform")
+        endforeach()
+    endif()
+endif()

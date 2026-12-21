@@ -1,5 +1,5 @@
 // @component crypto_platform
-// @purpose   PlatformDeviceKeys: adapter portu DeviceKeys nad ulozistem klicu OS (Secure Enclave / Keychain, TPM / CNG); soukrome klice nikdy na disku.
+// @purpose   PlatformDeviceKeys: adapter portu DeviceKeys nad ulozistem klicu OS (Secure Enclave / Keychain, TPM / CNG, Linux Secret Service); na Linuxu bez trezoru softwarove klice v souboru profilu ("linux_file").
 // @depends   core, crypto
 // @thread    any
 //
@@ -11,8 +11,15 @@
 //                           zivota objektu (vynuluji se)
 //   "windows_tpm"           neexportovatelne klice v TPM 2.0 (NCrypt Microsoft Platform Crypto Provider)
 //   "windows_cng"           neexportovatelne klice v softwarovem KSP (NCrypt), kdyz TPM neni
-//   Linux a jine systemy    Unsupported (trvale uloziste OS zatim neni; viz docs/api/crypto_platform.md)
-// Softwarove klice tato trida nikdy nevytvori; ty ma SoftwareDeviceKeys (jen testy).
+//   "linux_keyring"         oba soukrome skalary jako jedna polozka Secret Service (D-Bus, napr. GNOME
+//                           Keyring; libsecret pri prekladu); v pameti procesu jako u macos_keychain
+//   "linux_file"            Linux bez trezoru (server bez grafiky, preklad bez libsecret): oba skalary
+//                           v souboru <metadata_dir>/.ithaca_pdk_<id>.key, prava 0600, slozka 0700.
+//                           SOFTWAROVE uloziste: chrani jen pred jinymi ucty, ne pred spravcem stroje.
+//                           Zakladaji se jen tehdy, kdyz "linux_keyring" vrati Unsupported (trezor neni);
+//                           duvod je ve fallbackReason(). Zamceny trezor je chyba, ne duvod pro soubor.
+//   jine systemy            Unsupported (trvale uloziste OS neni; viz docs/api/crypto_platform.md)
+// Mimo "linux_file" tato trida softwarove klice v souboru nevytvori; testy maji SoftwareDeviceKeys.
 // Android (Keystore) a iOS: klice drzi aplikace a predava je pres ap_device_keys_callbacks (ap_c.h).
 //
 // V `metadata_dir` lezi jen znacka (verejne klice a druh uloziste, soubor jen pro uzivatele). Pravidla:
@@ -35,10 +42,12 @@ namespace ithaca::crypto {
 
 // Skutecne uloziste klicu zarizeni (pro stav a log aplikace; kniha nic neloguje):
 //   Enclave  = macos_secure_enclave, Tpm = windows_tpm, Keychain = macos_keychain,
-//   File     = windows_cng (softwarovy KSP, klice v souboru profilu Windows chranene DPAPI).
-enum class DeviceKeyStorage { Enclave, Tpm, Keychain, File };
+//   File     = windows_cng (softwarovy KSP, klice v souboru profilu Windows chranene DPAPI) a
+//              linux_file (skalary v souboru profilu 0600),
+//   Keyring  = linux_keyring (doplnek add/linux-keys; hodnota pridana na konec vyctu).
+enum class DeviceKeyStorage { Enclave, Tpm, Keychain, File, Keyring };
 
-// "enclave" | "tpm" | "keychain" | "file". Chybu nehlasi.
+// "enclave" | "tpm" | "keychain" | "file" | "keyring". Chybu nehlasi.
 const char* deviceKeyStorageName(DeviceKeyStorage storage) noexcept;
 
 class PlatformDeviceKeys final : public DeviceKeys {
@@ -88,7 +97,8 @@ public:
     // Skutecne uloziste (podle storeKind()). Chybu nehlasi.
     DeviceKeyStorage storage() const;
     // Proc klice nejsou v cipu, kdyz open() pri zalozeni presel na zalozni uloziste (Keychain, File):
-    // texty chyb cipu (napr. -34018 bez entitlementu, errSecParam) nebo "use_hardware=false". Prazdne =
+    // texty chyb cipu (napr. -34018 bez entitlementu, errSecParam) nebo "use_hardware=false"; na Linuxu
+    // proc ne trezor (napr. "linux_keyring: Secret Service unavailable (no D-Bus session bus)"). Prazdne =
     // bez zalozni cesty nebo klice jen otevrene podle znacky. Bez tajemstvi. Chybu nehlasi.
     std::string fallbackReason() const;
 

@@ -12,6 +12,10 @@ option(ITHACA_LIB_WITH_VIEW3D "3D viewport a stereo mockup (vyzaduje GUI)" ON)
 # vrstvy protokolu pribudou pod stejnou volbou. Vychozi OFF - kdo protokol nepouziva, nic nepreklada.
 # Sestaveni pro relay (Linux): WITH_AP=ON a GUI, AUDIO, MIDI, VIEW3D na OFF.
 option(ITHACA_LIB_WITH_AP  "Protokol ap: kryptografie (mbedTLS) a vrstvy protokolu" OFF)
+# Linux (doplnek add/linux-keys): klice a tajemstvi crypto_platform v systemovem trezoru Secret Service
+# pres libsecret-1. Volitelne: kdyz knihovna neni (pkg-config ji nenajde) nebo je volba OFF, preklad
+# projde a zbude jen souborova zaloha "linux_file". Na jinych systemech volba nic nedela.
+option(ITHACA_LIB_WITH_LIBSECRET "Linux: Secret Service pres libsecret-1, kdyz je nainstalovana" ON)
 # Neuro-symbolicke jadro CB11 (docs/cb11/design.md): modularni fragmenty cb11_* (BLAS, vahy,
 # CoNLL-U, graf, site Kg2Net a SearchViewNet, runtime adaptery a plocha sdilena knihovna cb11_c).
 # Vychozi OFF - kdo CB11 nepouziva, nic nepreklada.

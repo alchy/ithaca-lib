@@ -35,8 +35,10 @@ constexpr size_t kMarkerBody = 8 + 1 + kP256PublicKeySize + kP256PublicKeySize;
 constexpr size_t kMarkerSize = kMarkerBody + kSha256Size;
 constexpr size_t kScalarsSize = 2 * kP256PrivateKeySize;   // polozka Keychain: podpisovy || dohodovy skalar
 
-// Druhy uloziste a jejich cislo ve znacce (jmena = KeyStoreKind kanonu).
-constexpr std::array<std::string_view, 4> kKinds = {"macos_secure_enclave", "macos_keychain", "windows_tpm", "windows_cng"};
+// Druhy uloziste a jejich cislo ve znacce (jmena = KeyStoreKind kanonu). Cislo = poradi + 1 a je trvale
+// zapsane ve znackach: nove druhy jen na konec (doplnek add/linux-keys: 5 linux_keyring, 6 linux_file).
+constexpr std::array<std::string_view, 6> kKinds = {"macos_secure_enclave", "macos_keychain", "windows_tpm",
+                                                    "windows_cng",          "linux_keyring",  "linux_file"};
 
 int kindId(std::string_view kind) {
     for (size_t index = 0; index < kKinds.size(); ++index)
@@ -232,7 +234,7 @@ Result<std::unique_ptr<PlatformDeviceKeys>> PlatformDeviceKeys::open(const Optio
             impl->sign_private = std::move(sign_pair.value().private_key);
             impl->agree_private = std::move(agree_pair.value().private_key);
         } else {
-            Result<std::unique_ptr<platform::NativeKeyPair>> native = platform::openNative(marker.value().kind, slot.value().slot_hex);
+            Result<std::unique_ptr<platform::NativeKeyPair>> native = platform::openNativeAt(marker.value().kind, slot.value().slot_hex, options.metadata_dir);
             if (!native.ok()) {
                 // Chybejici klic i nedostupny cip (napr. aplikace bez entitlementu) = Device, ne nova identita.
                 if (native.error().code == ErrorCode::NotFound || native.error().code == ErrorCode::Unsupported) {
@@ -256,7 +258,8 @@ Result<std::unique_ptr<PlatformDeviceKeys>> PlatformDeviceKeys::open(const Optio
     // 2. Znacka chybi: osirely klic v OS (pad mezi zalozenim a zapisem znacky, smazany profil) se
     //    nepouzije ani neprepise - uklidi ho jen deleteKeys.
     for (const platform::NativeKind& kind : platform::nativeKinds()) {
-        const Result<std::unique_ptr<platform::NativeKeyPair>> orphan = platform::openNative(kind.name, slot.value().slot_hex);
+        const Result<std::unique_ptr<platform::NativeKeyPair>> orphan =
+            platform::openNativeAt(kind.name, slot.value().slot_hex, options.metadata_dir);
         if (orphan.ok()) return makeError(ErrorCode::Format, std::string(kind.name) + ": keys exist without a key marker (call deleteKeys)");
         if (orphan.error().code != ErrorCode::NotFound && orphan.error().code != ErrorCode::Unsupported) return orphan.error();
     }
@@ -274,7 +277,8 @@ Result<std::unique_ptr<PlatformDeviceKeys>> PlatformDeviceKeys::open(const Optio
             unsupported_reasons += std::string(kind.name) + ": use_hardware=false; ";
             continue;
         }
-        Result<std::unique_ptr<platform::NativeKeyPair>> native = platform::createNative(kind.name, slot.value().slot_hex);
+        Result<std::unique_ptr<platform::NativeKeyPair>> native =
+            platform::createNativeAt(kind.name, slot.value().slot_hex, options.metadata_dir);
         if (!native.ok()) {
             if (native.error().code != ErrorCode::Unsupported) return native.error();
             unsupported_reasons += native.error().message + "; ";
@@ -289,7 +293,7 @@ Result<std::unique_ptr<PlatformDeviceKeys>> PlatformDeviceKeys::open(const Optio
                         : Result<std::vector<uint8_t>>(status);
         if (marker.ok()) status = io::writePrivateFile(slot.value().marker_path, marker.value());
         else status = marker.error();
-        if (!status.ok()) return withCleanup(status, platform::deleteNative(kind.name, slot.value().slot_hex));
+        if (!status.ok()) return withCleanup(status, platform::deleteNativeAt(kind.name, slot.value().slot_hex, options.metadata_dir));
         impl->kind = kind.name;
         impl->created = true;
         // Napr. Windows bez TPM -> windows_cng: duvod, proc ne TPM, zustane ve stavu objektu.
@@ -367,7 +371,7 @@ Status PlatformDeviceKeys::deleteKeys(const Options& options) {
     }
     bool keep_marker = false;
     for (const platform::NativeKind& kind : platform::nativeKinds()) {
-        const Status status = platform::deleteNative(kind.name, slot.value().slot_hex);
+        const Status status = platform::deleteNativeAt(kind.name, slot.value().slot_hex, options.metadata_dir);
         if (!status.ok() && status.code == ErrorCode::Unsupported && marker_kind != kind.name) continue;
         // Klice druhu ze znacky se smazat nepodarilo: znacka zustane, aby dalsi deleteKeys znovu hlasil
         // chybu (bez ni by druhe volani hlasilo uspech a klic v cipu zustal).
@@ -436,7 +440,8 @@ DeviceKeyStorage PlatformDeviceKeys::storage() const {
     if (impl_->kind == "macos_secure_enclave") return DeviceKeyStorage::Enclave;
     if (impl_->kind == "windows_tpm") return DeviceKeyStorage::Tpm;
     if (impl_->kind == "macos_keychain") return DeviceKeyStorage::Keychain;
-    return DeviceKeyStorage::File;   // windows_cng; jine druhy open() nevytvori (kKinds)
+    if (impl_->kind == "linux_keyring") return DeviceKeyStorage::Keyring;
+    return DeviceKeyStorage::File;   // windows_cng, linux_file; jine druhy open() nevytvori (kKinds)
 }
 
 std::string PlatformDeviceKeys::fallbackReason() const {
@@ -450,6 +455,7 @@ const char* deviceKeyStorageName(DeviceKeyStorage storage) noexcept {
         case DeviceKeyStorage::Tpm:      return "tpm";
         case DeviceKeyStorage::Keychain: return "keychain";
         case DeviceKeyStorage::File:     return "file";
+        case DeviceKeyStorage::Keyring:  return "keyring";
     }
     return "file";
 }

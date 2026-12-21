@@ -128,7 +128,7 @@ Result<std::string> writeTemp(int dir_fd, const std::string& name, ByteView data
     }
     if (!status.ok()) {
         ::unlinkat(dir_fd, temp.c_str(), 0);   // uklid; hlavni chyba ma prednost
-        return status.error();
+        return status;
     }
     return temp;
 }
