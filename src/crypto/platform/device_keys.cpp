@@ -277,6 +277,11 @@ Result<std::unique_ptr<PlatformDeviceKeys>> PlatformDeviceKeys::open(const Optio
             unsupported_reasons += std::string(kind.name) + ": use_hardware=false; ";
             continue;
         }
+        // Souborova zaloha Linuxu (softwarove klice v souboru profilu) jen kdyz ji volajici nezakazal.
+        if (std::string_view(kind.name) == "linux_file" && !options.allow_software_file) {
+            unsupported_reasons += std::string(kind.name) + ": allow_software_file=false; ";
+            continue;
+        }
         Result<std::unique_ptr<platform::NativeKeyPair>> native =
             platform::createNativeAt(kind.name, slot.value().slot_hex, options.metadata_dir);
         if (!native.ok()) {

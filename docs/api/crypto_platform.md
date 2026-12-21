@@ -20,6 +20,8 @@ není (server bez grafiky), soubor v profilu.
 | D-Bus relace | Sběrnice zpráv přihlášeného uživatele (`DBUS_SESSION_BUS_ADDRESS` nebo `$XDG_RUNTIME_DIR/bus`). Když není, trezor se ani nezkouší. |
 | libsecret | Systémová knihovna (`libsecret-1`) pro Secret Service. Při překladu volitelná: bez ní zbude jen souborová záloha. |
 | výchozí kolekce | Sbírka položek v trezoru, kam se ukládá (alias `default`, obvykle „login“). Zamčená kolekce = trezor je, ale nepustí. |
+| `link` bez přepisu | Systémové volání `link()`: vytvoří druhé jméno už zapsaného souboru a selže (`EEXIST`), když cílové jméno existuje. Tak vznikne soubor „jen když ještě není“ bez okna mezi kontrolou a zápisem. |
+| `secret-tool` | Program z balíčku libsecret pro práci s trezorem z příkazové řádky (hledání a mazání položek podle atributů). |
 | záložní cesta | Když první druh úložiště při **zakládání** není k dispozici (`Unsupported`), `open()` použije další druh a důvod dá do `fallbackReason()`. U uložených klíčů se nikdy nepoužije. |
 | `ap` (Python) | Balíček `ithaca.ap` – Python nad C API knihovny ([ap_python](ap_python.md)); chyby jsou výjimky `ap.ApError` s atributy `name` (jméno kódu, např. `"Unsupported"`), `code` a `message`. |
 
@@ -110,7 +112,8 @@ inline constexpr size_t kMaxPlatformSecretSize = 4096;
 class PlatformDeviceKeys final : public DeviceKeys {
 public:
     struct Options { std::string service_name, account_or_profile_id, metadata_dir;
-                     bool create_if_missing = true; bool use_hardware = true; };
+                     bool create_if_missing = true; bool use_hardware = true;
+                     bool allow_software_file = true; };                // add/linux-keys
     static Result<std::unique_ptr<PlatformDeviceKeys>> open(const Options& options);
     static Result<std::string> profileIdFromDirectory(std::string_view profile_dir);
     static Status deleteKeys(const Options& options);
@@ -150,7 +153,7 @@ ho rovnou tam, kde se použije.
 Python (`from ithaca.ap import platform`): `ensure_private_directory(cesta)`, `is_private_directory(cesta) -> bool`,
 `secret_backend() -> str`, `load_or_create_secret(service, account, metadata_dir, size=32) -> bytes`,
 `store_secret(service, account, metadata_dir, secret: bytes)`, `load_secret(...) -> bytes`, `delete_secret(...)`,
-`PlatformDeviceKeys.open(service, metadata_dir, *, account=None, create=True, use_hardware=True)` (objekt
+`PlatformDeviceKeys.open(service, metadata_dir, *, account=None, create=True, use_hardware=True, allow_software_file=True)` (objekt
 `DeviceKeys` s atributy `store_kind`, `storage` (`"enclave"`, `"tpm"`, `"keychain"`, `"file"`, `"keyring"`),
 `fallback_reason` (text, `""` = bez záložní cesty), `created` a metodou `describe()`; `account=None` = id odvozené
 z `metadata_dir` jako `profileIdFromDirectory`), `PlatformDeviceKeys.delete(service, metadata_dir, *, account=None)`.
@@ -168,16 +171,23 @@ jsou výjimky `ap.ApError` (podtřídy `InvalidArgumentError`, `FormatError`, `V
 | `account_or_profile_id` | rozliší profily; obvykle `profileIdFromDirectory(složka_profilu)` (povinné) |
 | `metadata_dir` | složka pro značku a zámek (povinná). `open()` ji sám založí s právy jen pro uživatele (`io::ensurePrivateDirectory`); volat `ensurePrivateDirectory` předem není nutné |
 | `create_if_missing` | `true` (výchozí): když klíče nejsou, založí je; `false`: `NotFound` |
-| `use_hardware` | `true` (výchozí): nejdřív čip (Secure Enclave, TPM). Když čip na stroji není nebo k němu aplikace nemá oprávnění (`Unsupported` od čipu), `open()` **sám pokračuje** dalším druhem (`macos_keychain`, `windows_cng`); `Unsupported` vrátí, až když není žádný druh. Jiná chyba čipu (`Device`) se vrátí hned. `false`: čip se přeskočí. Platí jen pro zakládání: existující značka se otevře v úložišti, které uvádí (identita se nemění) |
+| `allow_software_file` | `true` (výchozí): na Linuxu bez trezoru se při zakládání použije souborová záloha `linux_file`. `false`: místo ní `open()` vrátí `Unsupported` a nic nezaloží (text chyby obsahuje `allow_software_file=false`). Platí jen pro zakládání: existující značka `linux_file` se otevře. Na macOS a Windows nic nemění. C API `"allow_software_file"`, Python `allow_software_file=` |
+| `use_hardware` | Na Linuxu nic nemění (žádný druh není čip). Jinde: `true` (výchozí): nejdřív čip (Secure Enclave, TPM). Když čip na stroji není nebo k němu aplikace nemá oprávnění (`Unsupported` od čipu), `open()` **sám pokračuje** dalším druhem (`macos_keychain`, `windows_cng`); `Unsupported` vrátí, až když není žádný druh. Jiná chyba čipu (`Device`) se vrátí hned. `false`: čip se přeskočí. Platí jen pro zakládání: existující značka se otevře v úložišti, které uvádí (identita se nemění) |
 
 Metody:
 
 - `open(options)` → `Result<std::unique_ptr<PlatformDeviceKeys>>` – otevře, nebo založí. Nové klíče
-  před zápisem značky projdou zkouškou: klíče v čipu / CNG podpis + ověření a ECDH proti dočasnému klíči,
-  u `macos_keychain` zpětné načtení uložených klíčů z klíčenky.
+  před zápisem značky projdou zkouškou: klíče v čipu / CNG a oba linuxové druhy podpis + ověření a ECDH
+  proti dočasnému klíči, u `macos_keychain`, `linux_keyring` a `linux_file` navíc zpětné načtení
+  uložených klíčů z úložiště.
 - `profileIdFromDirectory(cesta)` → 64 hex znaků (SHA-256 normalizované absolutní cesty). Složka nemusí
   existovat (cesta se jen přepočte na absolutní); prázdná cesta → `InvalidArgument`.
-- `deleteKeys(options)` → smaže klíče všech druhů, tajemství i značku (i bez otevření). Nic smazat = OK.
+- `deleteKeys(options)` → smaže klíče všech druhů platformy (u `macos_keychain` položku klíčenky se
+  soukromými klíči, na Linuxu položku trezoru `pdk/v1` i soubor `.ithaca_pdk_<id>.key`) a značku, i bez
+  otevření. Tajemství `PlatformSecretStore` téhož profilu **nemaže** (to je `deleteSecret`). Nic smazat = OK.
+  Na Linuxu: značka `linux_keyring` a trezor nedostupný nebo zamčený → chyba (`Unsupported` / `Device`)
+  a značka zůstane; u značky `linux_file` zamčený trezor vrátí chybu `Device` (položku trezoru nejde
+  ověřit), ale soubor klíčů i značka se smažou.
   Čip, ke kterému proces nemá přístup (macOS bez entitlementu, Windows bez TPM), vrátí `Unsupported`
   jen tehdy, když značka profilu říká, že klíče jsou právě v něm (jinak by smazání hlásilo úspěch a klíč
   v čipu zůstal); značka pak zůstane, takže další `deleteKeys` chybu hlásí znovu. Poškozená nebo cizí
@@ -188,7 +198,8 @@ Metody:
   `P256Signature` = `std::array<uint8_t, 64>` (r‖s, Low-S), bajty jsou přímo prvky pole
   ([crypto](crypto.md)). Python podpis nenabízí: klíče zařízení v Pythonu používá `ap.Device`
   (`key_store="platform"`), ne aplikace přímo.
-- `deleteStoredKeys()` – smaže klíče tohoto objektu; další `sign` / `agree` vrátí `Device`.
+- `deleteStoredKeys()` – smaže klíče tohoto objektu i značku (= `deleteKeys` s volbami objektu); další
+  `sign` / `agree` vrátí `Device`.
 - `storeKind()` – jméno úložiště z tabulky výše; `created()` – `true`, když `open()` klíče právě založil.
 - `storage()` → `DeviceKeyStorage` (`Enclave`, `Tpm`, `Keychain`, `File`, `Keyring`; text přes
   `deviceKeyStorageName()` = `"enclave"`, `"tpm"`, `"keychain"`, `"file"`, `"keyring"`). `File` =
@@ -218,10 +229,12 @@ zapíše přes `ap_events`.
 
 void reportStorage(const ithaca::crypto::PlatformDeviceKeys& keys) {
     const ithaca::crypto::DeviceKeyStorage storage = keys.storage();
-    if (storage == ithaca::crypto::DeviceKeyStorage::Keychain || storage == ithaca::crypto::DeviceKeyStorage::File) {
-        // aplikace: udalost ap_events s duvodem; tady jen ukazka na stderr
-        std::fprintf(stderr, "klice mimo cip (%s): %s\n", ithaca::crypto::deviceKeyStorageName(storage),
-                     keys.fallbackReason().c_str());
+    if (storage == ithaca::crypto::DeviceKeyStorage::Keychain || storage == ithaca::crypto::DeviceKeyStorage::File ||
+        storage == ithaca::crypto::DeviceKeyStorage::Keyring) {
+        // aplikace: udalost ap_events s duvodem; tady jen ukazka na stderr. Druh rozlisi storeKind():
+        // "linux_file" = softwarove klice v souboru profilu (Linux bez trezoru).
+        std::fprintf(stderr, "klice mimo cip (%s, %s): %s\n", ithaca::crypto::deviceKeyStorageName(storage),
+                     keys.storeKind().c_str(), keys.fallbackReason().c_str());
     }
 }
 ```
@@ -257,6 +270,18 @@ Na serveru, kde trezor nemá být, ho stačí nespouštět: pak trezor „není�
 Položky v trezoru mají atributy `ithaca-kind` (`pdk/v1` = klíče zařízení, `pss/v1` = tajemství),
 `ithaca-slot` (64 hex znaků SHA-256 jména) a u tajemství `ithaca-item` (náhodné id). `deleteKeys` maže
 položku podle `ithaca-kind` a `ithaca-slot`; ověřit to jde např. `secret-tool search --all ithaca-kind pdk/v1`.
+
+Které odpovědi trezoru znamenají „není“ (`Unsupported`) a které „odmítl“ (`Device`):
+
+| Situace (libsecret / D-Bus) | Kód |
+|---|---|
+| knihovna přeložená bez libsecret | `Unsupported` |
+| chybí D-Bus relace (`DBUS_SESSION_BUS_ADDRESS` prázdné a není `$XDG_RUNTIME_DIR/bus`) | `Unsupported` (libsecret se vůbec nevolá) |
+| spojení se službou nejde navázat; D-Bus chyby `ServiceUnknown`, `NameHasNoOwner`, `NoServer`, `Spawn*` (služba není nebo se nespustila) | `Unsupported` |
+| trezor nemá výchozí kolekci (alias `default`) | `Unsupported` |
+| výchozí kolekce je zamčená | `Device` |
+| jakákoli jiná chyba trezoru (odmítnutí, chyba D-Bus, timeout) | `Device` |
+| položka s danými atributy není | `NotFound` (u klíčů se značkou a u tajemství s ukazatelem převedeno na `Device`) |
 
 Profil se značkou `linux_file` zůstává v souboru, i když se trezor později objeví (nic se nepřesouvá).
 Značka `linux_file` a chybějící soubor klíčů → `Device` (nikdy nová identita); soubor klíčů bez značky
@@ -297,6 +322,21 @@ tajemství nezaloží a `storeSecret` tajemství z trezoru do souboru nepřesune
 všechny položky slotu v trezoru (i osiřelé) a záznam; když je tajemství v trezoru a trezor není
 dostupný, vrátí `Device` a záznam nechá. Zamčený trezor při zakládání = `Device`.
 
+| Stav záznamu | Trezor | `loadSecret` | `loadOrCreateSecret` | `storeSecret` |
+|---|---|---|---|---|
+| není | je | `NotFound` | nové tajemství v trezoru + ukazatel | totéž |
+| není | není | `NotFound` | nové tajemství v souboru | totéž |
+| není | zamčený | `NotFound` | `Device` | `Device` |
+| ukazatel | je | tajemství z trezoru | totéž (jiná délka = `Format`) | nová položka, nový ukazatel, stará položka se smaže |
+| ukazatel | není / zamčený | `Device` | `Device` | `Device` (do souboru se nepřesune) |
+| soubor | je | tajemství ze souboru | totéž (jiná délka = `Format`) | nové tajemství v trezoru + ukazatel |
+| soubor | není | tajemství ze souboru | totéž | přepis souboru |
+| soubor | zamčený | tajemství ze souboru | totéž | `Device` |
+| poškozený | – | `Format` | `Format` | přepíše se podle trezoru |
+
+Odkaz, cizí vlastník nebo volná práva záznamu či složky = `VerificationFailed` u všech funkcí kromě
+`deleteSecret` (ta odkaz ani cizí soubor nesmaže a vrátí `Io`).
+
 | Funkce | Co dělá |
 |---|---|
 | `loadOrCreateSecret(service, account, dir, size = 32)` | načte, nebo založí náhodné tajemství; jiná uložená délka = `Format` (nepřepíše se) |
@@ -322,7 +362,7 @@ s anglickým textem bez tajemství a loguje ho volající (fasáda, aplikace) sv
 | `Device` | úložiště OS operaci odmítlo nebo klíč, který značka slibuje, chybí; Linux: zamčený trezor, nebo trezor nedostupný u klíčů a tajemství, které v něm jsou |
 | `Format` | osiřelý klíč bez značky; poškozená značka; tajemství jiné délky |
 | `VerificationFailed` | značka s cizími právy; veřejné klíče se neshodují; Linux: soubor klíčů nebo záznam tajemství je odkaz, patří jinému uživateli nebo má práva pro skupinu či ostatní (i jeho složka) |
-| `Unsupported` | systém bez úložiště (mimo macOS, Windows, Linux); čip bez oprávnění, když není náhradní druh |
+| `Unsupported` | systém bez úložiště (mimo macOS, Windows, Linux); čip bez oprávnění, když není náhradní druh; Linux bez trezoru s `allow_software_file = false` |
 | `Io` | složku nebo značku nejde vytvořit či přečíst |
 | `Internal` | nedostatek paměti nebo neočekávaná odpověď systému (např. jiná délka výsledku ECDH); výsledek se nesmí použít |
 

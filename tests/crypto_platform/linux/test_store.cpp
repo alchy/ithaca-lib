@@ -181,6 +181,32 @@ TEST_CASE("linux keys: znacka linux_keyring a nedostupny trezor = Device, nikdy 
     CHECK(filesWith(fixture.options.metadata_dir, ".bin").empty());
 }
 
+TEST_CASE("linux keys: allow_software_file = false - bez trezoru Unsupported a nic, s trezorem linux_keyring") {
+    KeysFixture fixture;
+    fixture.options.allow_software_file = false;
+    fixture.service.fake->setState(FakeSecretService::State::Missing);
+    const auto refused = PlatformDeviceKeys::open(fixture.options);
+    REQUIRE_FALSE(refused.ok());
+    CHECK(refused.error().code == ErrorCode::Unsupported);
+    CHECK(refused.error().message.find("allow_software_file=false") != std::string::npos);
+    CHECK(filesWith(fixture.options.metadata_dir, ".key").empty());
+    CHECK(filesWith(fixture.options.metadata_dir, ".bin").empty());
+    fixture.service.fake->setState(FakeSecretService::State::Available);
+    auto opened = PlatformDeviceKeys::open(fixture.options);
+    REQUIRE(opened.ok());
+    CHECK(opened.value()->storeKind() == "linux_keyring");
+}
+
+TEST_CASE("linux keys: allow_software_file = false otevre existujici znacku linux_file (plati jen pri zakladani)") {
+    KeysFixture fixture;
+    fixture.service.fake->setState(FakeSecretService::State::Missing);
+    { REQUIRE(PlatformDeviceKeys::open(fixture.options).ok()); }
+    fixture.options.allow_software_file = false;
+    auto again = PlatformDeviceKeys::open(fixture.options);
+    REQUIRE(again.ok());
+    CHECK(again.value()->storeKind() == "linux_file");
+}
+
 TEST_CASE("linux keys: zamceny trezor pri zakladani = Device, zadna zaloha do souboru") {
     KeysFixture fixture;
     fixture.service.fake->setState(FakeSecretService::State::Locked);

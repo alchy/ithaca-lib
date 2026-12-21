@@ -70,9 +70,11 @@ def delete_secret(service: str, account: str, metadata_dir) -> None:
 
 # ---- klice zarizeni v ulozisti OS (S19 bod 17) ----
 
-def _key_options(service: str, metadata_dir, account: str | None, create: bool, use_hardware: bool) -> tuple:
+def _key_options(service: str, metadata_dir, account: str | None, create: bool, use_hardware: bool,
+                 allow_software_file: bool = True) -> tuple:
     return json_argument({"service": service, "metadata_dir": os.fspath(metadata_dir), "account": account,
-                          "create": bool(create), "use_hardware": bool(use_hardware)})
+                          "create": bool(create), "use_hardware": bool(use_hardware),
+                          "allow_software_file": bool(allow_software_file)})
 
 
 class PlatformDeviceKeys(DeviceKeys):
@@ -92,11 +94,16 @@ class PlatformDeviceKeys(DeviceKeys):
 
     @classmethod
     def open(cls, service: str, metadata_dir, *, account: str | None = None, create: bool = True,
-             use_hardware: bool = True) -> "PlatformDeviceKeys":
-        """Otevre nebo zalozi klice. account None = odvozeny z metadata_dir. Linux: ApError (Unsupported)."""
+             use_hardware: bool = True, allow_software_file: bool = True) -> "PlatformDeviceKeys":
+        """Otevre nebo zalozi klice. account None = odvozeny z metadata_dir.
+
+        allow_software_file=False: na Linuxu bez trezoru ApError (Unsupported) misto souborove zalohy
+        'linux_file' (plati jen pri zakladani). Systemy bez uloziste OS: ApError (Unsupported).
+        """
         out = ffi.new("ap_device_keys**")
         info = ffi.new("ap_buffer*")
-        check(lib.ap_device_keys_open_platform(*_key_options(service, metadata_dir, account, create, use_hardware),
+        check(lib.ap_device_keys_open_platform(*_key_options(service, metadata_dir, account, create, use_hardware,
+                                                             allow_software_file),
                                                out, info))
         keys = cls(out[0])
         described = decode(json.loads(take(info).decode("utf-8")))

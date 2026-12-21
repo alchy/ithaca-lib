@@ -236,6 +236,12 @@ class LinuxFileTests(unittest.TestCase):
         platform.PlatformDeviceKeys.delete(self.service, self.dir)
         self.assertEqual(list(self.dir.glob("*.key")), [])
 
+    def test_allow_software_file_false_refuses_file_fallback(self):
+        with self.assertRaises(ap.ApError) as raised:
+            platform.PlatformDeviceKeys.open(self.service, self.dir, allow_software_file=False)
+        self.assertEqual(raised.exception.name, "Unsupported")
+        self.assertEqual(list(self.dir.glob("*.key")), [])
+
     def test_secret_in_private_file(self):
         self.addCleanup(platform.delete_secret, self.service, "acc", self.dir)
         first = platform.load_or_create_secret(self.service, "acc", self.dir)

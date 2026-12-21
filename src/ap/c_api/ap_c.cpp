@@ -2020,6 +2020,7 @@ struct PlatformKeyOptions {
     std::string metadata_dir;
     bool        create = true;
     bool        use_hardware = true;
+    bool        allow_software_file = true;   // doplnek add/linux-keys
 };
 
 Result<PlatformKeyOptions> platformKeyOptions(const uint8_t* options_json, size_t options_size) {
@@ -2035,6 +2036,7 @@ Result<PlatformKeyOptions> platformKeyOptions(const uint8_t* options_json, size_
     out.account = reader.textOr("account", "");
     out.create = reader.booleanOr("create", true);
     out.use_hardware = reader.booleanOr("use_hardware", true);
+    out.allow_software_file = reader.booleanOr("allow_software_file", true);
     const Status finished = reader.finish();
     if (!finished.ok()) return finished;
     return out;
@@ -2052,7 +2054,7 @@ int32_t ap_device_keys_open_platform(const uint8_t* options_json, size_t options
         if (!options.ok()) return options.error();
         Result<c_api::PlatformKeysOpened> opened = c_api::openPlatformDeviceKeys(
             options.value().service, options.value().account, options.value().metadata_dir, options.value().create,
-            options.value().use_hardware);
+            options.value().use_hardware, options.value().allow_software_file);
         if (!opened.ok()) return opened.error();
         if (out_info_json != nullptr) {
             const Status info = give(out_info_json, Json{{"store_kind", opened.value().store_kind},

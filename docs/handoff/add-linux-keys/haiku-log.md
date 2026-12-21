@@ -25,3 +25,12 @@ predmet. Kriticka cast: nejvys 4 kola.
   test_crypto_platform_linux_store.
 - Neopraveno: volba knihovny, ktera zalohu linux_file zakaze (rozhodnuti koordinatora, viz report);
   zamek profilu vs ap_profile (mimo rozsah); Python ImportError (obecne ap_python).
+
+## Kolo 3 (zmrazeny commit f0ac197, slovnicek z add/linux-file-keystore 0a0e129)
+- Verdikt: s vyhradami (0 blokujicich, 7 podstatnych, 4 drobne). Vystup: haiku-h2-r3.md.
+- Overeni: ukazka C++ se prelozi, Python py_compile OK.
+- Opraveno: tabulka odpoved trezoru -> ErrorCode; nova volba Options::allow_software_file (C API
+  "allow_software_file", Python allow_software_file=) s testy C++ i Python; deleteKeys na Linuxu;
+  deleteStoredKeys maze i znacku; use_hardware na Linuxu; zkouska novych klicu na Linuxu; tabulka
+  stavu PlatformSecretStore na Linuxu; pojmy link a secret-tool; priklad reportStorage; slovnicek.
+- Neopraveno: odkazy na io/core/crypto mimo vstupy (H2 dava jen dokument komponenty - zamer).

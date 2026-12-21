@@ -58,6 +58,9 @@ public:
         std::string metadata_dir;            // slozka pro znacku; zalozi se jako soukroma (io::ensurePrivateDirectory)
         bool        create_if_missing = true;   // false: kdyz klice nejsou, NotFound
         bool        use_hardware = true;        // jen pri zakladani; false: rovnou macos_keychain / windows_cng. Existujici znacka se otevre v ulozisti, ktere uvadi.
+        // Doplnek add/linux-keys, jen pri zakladani: false = souborova zaloha "linux_file" se nepouzije;
+        // bez trezoru pak open() vrati Unsupported a nic nezalozi. Existujici znacka linux_file se otevre.
+        bool        allow_software_file = true;
     };
 
     // Otevre klice podle znacky, nebo zalozi nove (pravidla vyse). Behem open drzi zamek
