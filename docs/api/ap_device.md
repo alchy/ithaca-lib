@@ -316,7 +316,7 @@ Typy: `control::Id16` = `std::array<uint8_t, 16>`, `control::DeviceId` = `std::a
 (`<ithaca/ap/control/messages.h>`, vkládá ho `device.h`). Události se čtou frontou `waitEvents(timeout_ms)`
 jako `device::Event` (`std::variant`, viz [Události](#události-waitevents)); v Pythonu `dev.wait_events()`
 dává objekty s atributy podle sloupce Pole. Vlastní `device_id` je `status().device_id`. Zda knihovna
-doplňky má, zjistí aplikace v C/Pythonu z `ap_api_version() >= 10400`; v C++ je dává hlavička, se
+doplňky má, zjistí aplikace v C z `ap_api_version() >= 10400`, v Pythonu z `ithaca.ap.core.API_VERSION >= 10400` (tatáž hodnota); v C++ je dává hlavička, se
 kterou se překládá. Chyby a `Result` / `Status`: viz [core](core.md) (`ok()`, `value()`, `error()`,
 `ithaca::makeError(code, text)`, `okStatus()`). Python: `ap.NotFoundError`, `ap.InvalidArgumentError`
 (potomci `ap.ApError`).
@@ -324,7 +324,7 @@ kterou se překládá. Chyby a `Result` / `Status`: viz [core](core.md) (`ok()`,
 | C++ | C | Python | Co dává |
 |---|---|---|---|
 | `Result<std::vector<uint8_t>> Device::signedDeviceList() const` | `int32_t ap_device_signed_device_list(const ap_device*, ap_buffer* out_list)` | `signed_device_list() -> bytes` | bajty drženého podepsaného seznamu zařízení účtu, přesně jak je uložil profil. Chyba `NotFound` / `AP_NOT_FOUND` / `ap.NotFoundError` = profil účet nemá. |
-| `DeviceStatus::pairing_id` (`std::optional<control::Id16>`) | `"pairing_id"` v `ap_device_status` (hex, nebo `null`) | `status().pairing_id` (`bytes` nebo `None`) | nové zařízení (B): id vlastní rozpracované žádosti o přidání, od `device_add_started` do konce žádosti (`status().pending` je některé z `device_add_waiting_code` / `_pairing` / `_approval`, viz `PendingOperation`). Po restartu je prázdné do připojení; relay pak v odpovědi na úvodní zprávu spojení (`hello`) pošle rozpracovanou žádost a pole se doplní. Jinak prázdné. |
+| `DeviceStatus::pairing_id` (`std::optional<control::Id16>`) | `"pairing_id"` v `ap_device_status` (hex, nebo `null`) | `status().pairing_id` (`bytes` nebo `None`) | nové zařízení (B): id vlastní rozpracované žádosti o přidání, od `device_add_started` do konce žádosti (`status().pending` je některé z `device_add_waiting_code` – čeká se na kód TOTP, `device_add_waiting_pairing` – čeká se na porovnání kódu, `device_add_waiting_approval` – čeká se na schválení na A; výčet `device::PendingOperation`). Po restartu je prázdné do připojení; relay pak v odpovědi na úvodní zprávu spojení (`hello`) pošle rozpracovanou žádost a pole se doplní. Jinak prázdné. |
 | `OperationFailed::id` (`std::vector<uint8_t>`; ostatní pole: `std::string operation`, `std::string error`, `uint32_t retry_after`) | `"request_ref"` v události `operation_failed` (hex, `""` = bez id) | `event.request_ref` (`bytes`) | id odmítnutého požadavku, podle kterého aplikace spáruje odmítnutí se svým požadavkem (viz níže). |
 | nastavení `connection.user_disconnected` (`setSetting(key, value)` → `Status`; čtení `status().settings.user_disconnected`, `bool`) | `ap_device_set_setting(dev, "connection.user_disconnected", "true")`; čtení: klíč v objektu `"settings"` JSON z `ap_device_status` | `set_setting(key, value)`; čtení `status().settings["connection.user_disconnected"]` (`bool`) | volba aplikace „uživatel se ručně odpojil“: `"true"` nebo `"false"` (výchozí), jiná hodnota `InvalidArgument`. Uloží se do profilu, takže přežije restart. Mění se i za běžícího spojení. |
 
