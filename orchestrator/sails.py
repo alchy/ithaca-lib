@@ -227,9 +227,15 @@ def render(dot_binary, source, target):
 
 
 def library_usage(data_dir):
+    usage, drift, _extra = library_usage_full(data_dir)
+    return usage, drift
+
+
+def library_usage_full(data_dir):
+    """Jako library_usage, navic soubory jen s nadbytecnymi @depends (library_usage.py --extra-separate)."""
     path = Path(data_dir) / LIBRARY_FILE
     if not path.is_file():
-        return {}, []
+        return {}, [], []
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -237,7 +243,8 @@ def library_usage(data_dir):
     modules = data.get("modules", {})
     usage = {name: info.get("components", {}) for name, info in modules.items()}
     drift = [dict(item, module=name) for name, info in modules.items() for item in info.get("depends_mismatch", [])]
-    return usage, drift
+    extra = [dict(item, module=name) for name, info in modules.items() for item in info.get("depends_extra", [])]
+    return usage, drift, extra
 
 
 def build(config, data_dir, dot_binary):
@@ -262,14 +269,18 @@ def build(config, data_dir, dot_binary):
     # Zakazany smer: zavislost na modulu vyssi vrstvy (vrstvy jsou v poradi zdola nahoru).
     forbidden = [(a, b) for a, b in edges if rank.get(modules_by_id[b]["layer"], 0) > rank.get(modules_by_id[a]["layer"], 0)]
     bad = set(forbidden) | in_cycle
-    usage, drift = library_usage(data_dir)
+    usage, drift, depends_extra = library_usage_full(data_dir)
     if "design" in loaded and "code" in loaded:
-        design = {m["id"]: set(m["depends_on"]) for m in loaded["design"]["modules"]}
+        # Porovnavaji se jen hrany mezi moduly projektu: zavislosti na knihovne (ithaca:core...) code
+        # architektura z codemap nenese a jejich drift hlasi pouziti knihovny (library_usage).
+        project_ids = {m["id"] for m in loaded["design"]["modules"]} | {m["id"] for m in loaded["code"]["modules"]}
+        design = {m["id"]: set(m["depends_on"]) & project_ids for m in loaded["design"]["modules"]}
         for m in loaded["code"]["modules"]:
-            if m["id"] in design and set(m["depends_on"]) != design[m["id"]]:
+            code_deps = set(m["depends_on"]) & project_ids
+            if m["id"] in design and code_deps != design[m["id"]]:
                 drift.append({"module": m["id"], "file": "architektura: navrh vs. kod",
-                              "missing": sorted(set(m["depends_on"]) - design[m["id"]]),
-                              "extra": sorted(design[m["id"]] - set(m["depends_on"]))})
+                              "missing": sorted(code_deps - design[m["id"]]),
+                              "extra": sorted(design[m["id"]] - code_deps)})
     reduced = transitive_reduction(edges, keep=frozenset(bad))
     library_counts = {}
     for module_id, components in usage.items():
@@ -309,6 +320,7 @@ def build(config, data_dir, dot_binary):
             "forbidden": [{"from": a, "to": b, "from_layer": modules_by_id[a]["layer"], "to_layer": modules_by_id[b]["layer"],
                            "segment": section_of[a]} for a, b in forbidden],
             "drift": drift,
+            "depends_extra": depends_extra,
         },
     }
     temporary = Path(data_dir) / (INDEX_FILE + ".tmp")
@@ -332,7 +344,8 @@ def main():
     violations = index["violations"]
     log(f"plachty: {len(index['segments'])} obrazku, {len(index['nodes'])} modulu (zdroj {index['source']}), "
         f"tranzitivne vynechano {index['reduced_edges']} hran; cykly {len(violations['cycles'])}, "
-        f"zakazane hrany {len(violations['forbidden'])}, drift {len(violations['drift'])}")
+        f"zakazane hrany {len(violations['forbidden'])}, drift {len(violations['drift'])}"
+        + (f", jen nadbytecne @depends {len(violations['depends_extra'])}" if violations["depends_extra"] else ""))
     return 0
 
 
