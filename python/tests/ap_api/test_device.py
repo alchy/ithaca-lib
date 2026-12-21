@@ -150,15 +150,23 @@ class DeviceFlow(unittest.TestCase):
         user_key = pc.self_user_key()
         self.assertEqual((len(user_key), user_key[0]), (65, 4))
         self.assertEqual(ap_core.fingerprint("user", user_key), status.safety_code)
+        # Drzeny podepsany seznam (od 10400): neprazdne bajty, po pridani zarizeni nova verze.
+        first_list = pc.signed_device_list()
+        self.assertGreater(len(first_list), 0)
 
         # --- pridani druheho zarizeni se schvalenim ---
         mac.connect()
         mac.wait_connected(20000)
+        self.assertIsNone(mac.status().pairing_id)            # zadna vlastni zadost
         mac.request_device_add(EMAIL)
         mac_seen.wait("device_add_started")
+        own_pairing_id = mac.status().pairing_id              # od 10400: B zna id sve zadosti
+        self.assertEqual(len(own_pairing_id), 16)
         mac.confirm_device_add(DEVICE_ADD_TOTP)
         ready = mac_seen.wait("pairing_code_ready")
         request = pc_seen.wait("device_add_requested")
+        self.assertEqual(request.pairing_id, own_pairing_id)  # A i B mluvi o tez zadosti
+        self.assertEqual(mac.status().pairing_id, own_pairing_id)
         self.assertEqual(request.device_name, "MacBook")
         self.assertEqual(request.new_device_id, mac_id)
         self.assertEqual(request.pairing_code, ready.pairing_code)          # uzivatel porovna oba kody
@@ -169,12 +177,16 @@ class DeviceFlow(unittest.TestCase):
         resolved = pc_seen.wait("device_add_resolved")
         self.assertEqual((resolved.outcome, resolved.by_this_device), ("approved", True))
         added = mac_seen.wait("device_add_completed")
+        self.assertEqual(added.pairing_id, own_pairing_id)     # od 10400: udalost nese id zadosti
         self.assertEqual(added.user_id, completed.user_id)
         self.assertEqual(added.safety_code, completed.safety_code)          # otisk uctu je na obou stejny
         self.assertEqual(mac.self_user_key(), pc.self_user_key())            # klic uctu je na obou stejny
         self.assertTrue(mac_seen.wait("connected").registered)
         self.assertEqual(mac.status().registration, "registered")
+        self.assertIsNone(mac.status().pairing_id)            # pridani skoncilo
         self.assertEqual(pc.pending_requests(), [])
+        wait_until(lambda: mac.signed_device_list() == pc.signed_device_list(), "both hold the same list")
+        self.assertNotEqual(pc.signed_device_list(), first_list)
 
         # --- novy start: vse potrebne je v profilech na disku ---
         self.close(pc)
@@ -384,7 +396,20 @@ class DeviceFlow(unittest.TestCase):
         mac.confirm_device_add(DEVICE_ADD_TOTP)
         failed = mac_seen.wait("operation_failed")
         self.assertEqual((failed.operation, failed.error), ("device_add_confirm", "peer_offline"))
+        own_pairing_id = mac.status().pairing_id
+        self.assertEqual(len(own_pairing_id), 16)
+        self.assertEqual(failed.request_ref, own_pairing_id)   # od 10400: id odmitnuteho pozadavku
         self.assertEqual(mac.status().pending, "device_add_waiting_code")
+        # Restart B (od 10400): id vlastni zadosti se obnovi z `hello.pending` (verze 1).
+        self.close(mac)
+        mac = self.device("mac", create=False)
+        mac_seen = Watch(mac)
+        self.assertIsNone(mac.status().pairing_id)              # bez spojeni ho knihovna nezna
+        mac.connect()
+        mac.wait_connected(20000)
+        mac_seen.wait("connected")
+        self.assertEqual(mac.status().pending, "device_add_waiting_code")
+        self.assertEqual(mac.status().pairing_id, own_pairing_id)
         # Pocitac uctu je zase online: stejne potvrzeni (novy TOTP) projde.
         pc.connect()
         pc.wait_connected(20000)
@@ -394,8 +419,10 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(mac.status().pending, "device_add_waiting_pairing")
         request = pc_seen.wait("device_add_requested")
         pc.reject_device_add(request.pairing_id)
-        self.assertEqual(mac_seen.wait("device_add_ended").reason, "rejected")
+        ended = mac_seen.wait("device_add_ended")
+        self.assertEqual((ended.reason, ended.pairing_id), ("rejected", request.pairing_id))
         self.assertEqual(mac.status().pending, "none")
+        self.assertIsNone(mac.status().pairing_id)
 
     def test_profile_lock_and_missing_profile(self):
         first = self.device("pc", "PC-pracovna")
@@ -436,6 +463,14 @@ class DeviceFlow(unittest.TestCase):
         self.assertTrue(device.profile_created())
         with self.assertRaises(ap.NotFoundError):
             device.self_user_key()                 # profil jeste nema ucet
+        with self.assertRaises(ap.NotFoundError):
+            device.signed_device_list()
+        # Volba aplikace "zustat odpojen" (od 10400): jen true/false, ulozi se do profilu.
+        self.assertFalse(device.status().settings["connection.user_disconnected"])
+        device.set_setting("connection.user_disconnected", "true")
+        self.assertTrue(device.status().settings["connection.user_disconnected"])
+        with self.assertRaises(ap.InvalidArgumentError):
+            device.set_setting("connection.user_disconnected", "yes")
         self.assertEqual(device.gateway_state, "unconfigured")
         self.assertFalse(device.invisible)
         device.set_invisible(True)

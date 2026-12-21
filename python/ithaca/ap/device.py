@@ -214,6 +214,11 @@ class Device(_Handle):
         NotFoundError = profil ucet nema (registrace ani pridani zarizeni jeste neskoncilo)."""
         return call_bytes(lib.ap_device_self_user_key, self.pointer)
 
+    def signed_device_list(self) -> bytes:
+        """Bajty drzeneho podepsaneho seznamu zarizeni uctu (signed_device_list); rozbor v ithaca.ap.core.
+        Bez spojeni. NotFoundError = profil ucet nema."""
+        return call_bytes(lib.ap_device_signed_device_list, self.pointer)
+
     def profile_created(self) -> bool:
         """True = profil zalozilo toto otevreni (prvni spusteni), False = profil uz existoval."""
         created = ffi.new("int32_t*")

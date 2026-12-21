@@ -108,11 +108,13 @@ struct PairingCodeReady {
 struct DeviceAddCompleted {
     std::string         user_id;
     secure::Fingerprint safety_code{};
+    control::Id16       pairing_id{};   // zadost, ktera skoncila (stejne jako status().pairing_id predtim)
 };
 // Pridani tohoto zarizeni skoncilo bez vysledku: "rejected", "expired", "discarded" nebo (verze 2)
 // "commitment_lost" (vypadek spojeni behem parovani se zavazkem - zacit znovu).
 struct DeviceAddEnded {
-    std::string reason;
+    std::string   reason;
+    control::Id16 pairing_id{};   // zadost, ktera skoncila; i u "commitment_lost" hned po restartu
 };
 // Schvalujici pocitac: jine zarizeni zada o pridani do uctu. Parovaci kod ukazat uzivateli; po
 // jeho potvrzeni approveDeviceAdd(pairing_id), jinak rejectDeviceAdd(pairing_id).
@@ -156,6 +158,13 @@ struct OperationFailed {
     uint32_t          retry_after = 0;
     control::DeviceId target_device_id{};   // cil odmitnuteho `connect`; u ostatnich operaci nuly
     std::string       application;          // aplikace odmitnuteho `connect` (z connectTo); jinak ""
+    // Identifikator odmitnuteho pozadavku (control::OperationFailed::id), podle ktereho volajici
+    // spari odmitnuti se svym pozadavkem: registration_id (register_confirm / register_cancel, 16 B),
+    // pairing_id (device_add_* krome device_add_request, 16 B), target_device_id (connect,
+    // mailbox_put; 32 B), zretezena id polozek (mailbox_ack), handle pozvanky (invite_*, 8 B), bajty
+    // textu group_id (group_edges_sync) a peer_user_id (contact_remove). Prazdne, kdyz pozadavek id
+    // nema (register, device_add_request, hello, mailbox_fetch, push_*).
+    std::vector<uint8_t> id;
 };
 // Zmenu se nepodarilo zapsat do profilu nebo ji profil odmitl (napr. rozdvojeny seznam).
 struct StorageFailed {
@@ -265,6 +274,9 @@ struct DeviceStatus {
     transport::RelayRole       active_relay = transport::RelayRole::Primary;
     PendingOperation           pending = PendingOperation::None;
     std::optional<secure::Fingerprint> pairing_code; // u DeviceAddWaitingPairing a WaitingApproval
+    // Nove zarizeni (B): pairing_id vlastni rozpracovane zadosti o pridani (DeviceAddStarted a dal),
+    // i po obnoveni spojeni z `hello.pending`; nullopt mimo DeviceAddWaiting*. Neni tajemstvi.
+    std::optional<control::Id16> pairing_id;
     // Zero-TOFU (doplnek S19 bod 20). Odkud je klic primarniho relay overen pri poslednim connect():
     // "none" (connect jeste nebezel), "manual" (primary_service_key_pin), "dns_txt" / "dns_txt_dnssec"
     // (zaznam _ap.<domena>, s DNSSEC podle DoH), "stored" (pin z profilu), "tofu" (pripnut bez overeni).
@@ -421,6 +433,12 @@ public:
     // true = profil zalozilo toto Device::open() (prvni spusteni na tomto profilu); false = profil
     // uz existoval. Hodnota se behem zivota objektu nemeni. Vlakno libovolne, bez chyby.
     bool profileCreated() const noexcept;
+    // Bajty drzeneho podepsaneho seznamu zarizeni uctu (signed_device_list, jak ho prijal profil;
+    // rozbor: identity::decodeSignedDeviceList -> list_bytes -> identity::parseDeviceList = zarizeni
+    // s signing_key, key_agreement_key a podpisem). Po kazde nove verzi (DevicesChanged) novy obsah.
+    // Aplikace ho posila kontaktum (pozvanka) a z nej bere klice vlastnich zarizeni. Neni tajemstvi.
+    // Bez spojeni, vlakno libovolne. Chyba: NotFound = profil ucet nema.
+    Result<std::vector<uint8_t>> signedDeviceList() const;
     // Logger udalosti protokolu: Options::logger, nebo vlastni logger profilu (log_to_profile);
     // nullptr = zarizeni neloguje. Zije stejne dlouho jako Device.
     log::Logger* logger() const noexcept;

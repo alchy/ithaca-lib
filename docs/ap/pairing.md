@@ -191,9 +191,12 @@ znovu sám; `pairing_commit_mismatch` tedy uvidí jen tehdy, když relay kontrol
 
 ### Odmítnutí od relay
 
-`operation_failed` nenese `pairing_id`. A má proto mít **nejvýš jedno nevyřízené otevření**
-(`claimDeviceAdd`) najednou – výsledek patří poslední otevírané žádosti; druhé `claimDeviceAdd`
-před výsledkem prvního knihovna nezakazuje, ale chyby by nešly přiřadit (hlídá aplikace).
+`operation_failed` nese od `AP_API_VERSION` 10400 `pairing_id` odmítnuté žádosti v poli
+`request_ref` (C++ `OperationFailed::id`, 16 B), takže A chybu přiřadí i při více otevřeních
+(`claimDeviceAdd`) najednou. Starší knihovna pole nemá; tam platí: nejvýš jedno nevyřízené otevření
+najednou – výsledek patří poslední otevírané žádosti. Nové zařízení B zná `pairing_id` vlastní
+žádosti ze `status().pairing_id` (od `device_add_started` do konce žádosti, i po obnovení spojení),
+takže ho po restartu spáruje s událostmi A i s `request_ref`.
 `not_allowed` u `device_add_challenge` = tato žádost je už otevřená tímto zařízením nebo jde
 o žádost verze 1. `already_resolved` u
 `device_add_challenge` = žádost otevřelo jiné zařízení (přijde i `device_add_claimed_elsewhere`

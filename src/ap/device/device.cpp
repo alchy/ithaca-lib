@@ -255,6 +255,7 @@ public:
     std::string          stop_detail;
     PendingOperation     pending = PendingOperation::None;
     std::optional<secure::Fingerprint> pairing_code;
+    std::optional<control::Id16> pairing_id;   // B: vlastni zadost o pridani (status().pairing_id)
     std::string          pairing_qr;         // verze 2 (nove zarizeni)
     std::string          pairing_sas;        // verze 2 (nove zarizeni), az po PairingSasReady
     uint16_t             protocol_version = 0;
@@ -549,6 +550,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 const bool registered = hello.device_state == control::DeviceState::Registered;
                 pending = PendingOperation::None;
                 pairing_code.reset();
+                pairing_id.reset();
                 pairing_qr.clear();
                 pairing_sas.clear();
                 if (!registered && hello.pending.has_value()) {
@@ -558,6 +560,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                         if (held.state == control::PendingState::WaitingCode) pending = PendingOperation::RegistrationWaitingCode;
                     } else if (held.state == control::PendingState::WaitingCode) {
                         pending = PendingOperation::DeviceAddWaitingCode;
+                        pairing_id = held.id;
                     }
                 }
                 const profile::RegistrationState held_state = profile->registrationState();
@@ -623,8 +626,9 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                     default:
                         break;
                 }
+                if (failed.operation == control::MessageType::DeviceAddRequest) pairing_id.reset();
                 push(OperationFailed{control::messageTypeName(failed.operation), control::protocolErrorName(failed.error.code),
-                                     failed.error.retry_after, target, application});
+                                     failed.error.retry_after, target, application, failed.id});
             },
             [&](const control::RegistrationCreated& created) {
                 pending = PendingOperation::RegistrationWaitingEmail;
@@ -656,10 +660,12 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
             },
             [&](const control::DeviceAddCreated& created) {
                 pending = PendingOperation::DeviceAddWaitingCode;
+                pairing_id = created.pairing_id;
                 push(DeviceAddStarted{created.expires_at});
             },
             [&](const control::DeviceAddCodeReady& ready) {
                 pending = PendingOperation::DeviceAddWaitingPairing;
+                pairing_id = ready.pairing_id;
                 pairing_code = ready.pairing_code;
                 pairing_qr = ready.pairing_qr;
                 pairing_sas.clear();
@@ -676,6 +682,7 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 if (!stored) return;
                 DeviceAddCompleted done;
                 done.user_id = completed.user_id;
+                done.pairing_id = completed.pairing_id;
                 if (const auto code = safetyCodeOf(completed.user_public_key)) done.safety_code = *code;
                 push(std::move(done));
                 push(DevicesChanged{profile->highestDeviceListVersion()});
@@ -689,7 +696,8 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 push(DeviceAddEnded{ended.end == control::DeviceAddEnd::Rejected  ? "rejected"
                                     : ended.end == control::DeviceAddEnd::Expired ? "expired"
                                     : ended.discard_reason == "commitment_lost"   ? "commitment_lost"
-                                                                                  : "discarded"});
+                                                                                  : "discarded",
+                                    ended.pairing_id});
             },
             [&](const control::DeviceAddRequested& requested) {
                 DeviceAddRequested request;
@@ -985,6 +993,14 @@ Result<crypto::P256PublicKey> Device::selfUserKey() const {
     return account->user_public_key;
 }
 
+Result<std::vector<uint8_t>> Device::signedDeviceList() const {
+    DeviceCore& core = *core_;
+    const std::lock_guard<std::mutex> lock(core.mutex);
+    const std::optional<control::ClientAccount> account = core.profile->account();
+    if (!account.has_value()) return makeError(ErrorCode::NotFound, "the profile has no account yet");
+    return account->signed_device_list;
+}
+
 bool Device::profileCreated() const noexcept {
     // created() se nastavi jen v Profile::open a pak se nemeni - zamek neni treba.
     return core_->profile->created();
@@ -1035,6 +1051,10 @@ DeviceStatus Device::status() const {
     }
     out.pending = core.pending;
     out.pairing_code = core.pairing_code;
+    const bool adding = core.pending == PendingOperation::DeviceAddWaitingCode ||
+                        core.pending == PendingOperation::DeviceAddWaitingPairing ||
+                        core.pending == PendingOperation::DeviceAddWaitingApproval;
+    if (adding) out.pairing_id = core.pairing_id;
     out.pin_source = core.pin_source;
     out.primary_pin_mismatch =
         core.primary_pin_mismatch || (conn_state.pin_mismatch && conn_state.active_relay == transport::RelayRole::Primary);
@@ -1134,7 +1154,9 @@ Status Device::setSetting(std::string_view key, std::string_view value) {
         const Result<net::ProxyStep> proxy = net::parseProxySetting(value);
         if (!proxy.ok()) return makeError(ErrorCode::InvalidArgument, "setting `proxy`: " + proxy.error().message);
     }
-    if (key != "log.level" && key != "language" && key != "proxy" && key != "direct") {   // proxy a direct plati od pristiho spojeni
+    // proxy a direct plati od pristiho spojeni; connection.user_disconnected je jen ulozena volba aplikace.
+    if (key != "log.level" && key != "language" && key != "proxy" && key != "direct" &&
+        key != "connection.user_disconnected") {
         if (core.connection != nullptr && !core.service_done) {
             return makeError(ErrorCode::InvalidArgument, "setting `" + std::string(key) + "` cannot be changed while connected");
         }

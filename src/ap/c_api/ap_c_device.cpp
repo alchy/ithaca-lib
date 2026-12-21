@@ -124,11 +124,13 @@ Json eventJson(const device::Event& event) {
                 return out;
             },
             [](const device::DeviceAddCompleted& completed) {
-                Json out = {{"user_id", completed.user_id}};
+                Json out = {{"user_id", completed.user_id}, {"pairing_id", hexOf(completed.pairing_id)}};
                 putCode(out, "safety_code", completed.safety_code);
                 return out;
             },
-            [](const device::DeviceAddEnded& ended) { return Json{{"reason", ended.reason}}; },
+            [](const device::DeviceAddEnded& ended) {
+                return Json{{"reason", ended.reason}, {"pairing_id", hexOf(ended.pairing_id)}};
+            },
             [](const device::DeviceAddRequested& requested) { return requestJson(requested); },
             [](const device::DeviceAddResolved& resolved) {
                 return Json{{"pairing_id", hexOf(resolved.pairing_id)},
@@ -143,6 +145,7 @@ Json eventJson(const device::Event& event) {
                     value["target_device_id"] = hexOf(failed.target_device_id);
                     value["application"] = failed.application;
                 }
+                value["request_ref"] = hexOf(failed.id);   // od 10400; "" = pozadavek id nema
                 return value;
             },
             [](const device::StorageFailed& failed) { return Json{{"what", failed.what}, {"detail", failed.detail}}; },
@@ -226,7 +229,8 @@ Json statusJson(const device::DeviceStatus& status) {
                     {"log.level", status.settings.log_level},
                     {"language", status.settings.language},
                     {"proxy", status.settings.proxy},
-                    {"direct", status.settings.direct}}},
+                    {"direct", status.settings.direct},
+                    {"connection.user_disconnected", status.settings.user_disconnected}}},
                   {"proxy", status.proxy},
                   {"registration", profile::registrationStateName(status.registration)},
                   {"user_id", status.user_id},
@@ -249,6 +253,7 @@ Json statusJson(const device::DeviceStatus& status) {
     if (status.pairing_code.has_value()) putCode(value, "pairing_code", *status.pairing_code);
     value["pairing_qr"] = status.pairing_qr;
     value["pairing_sas"] = status.pairing_sas;
+    value["pairing_id"] = status.pairing_id.has_value() ? Json(hexOf(*status.pairing_id)) : Json(nullptr);
     value["protocol_version"] = status.protocol_version;
     if (status.service_pin.has_value()) {
         Json pin = {{"relay", status.service_pin->relay}, {"service_key", hexOf(status.service_pin->service_key)}};
@@ -483,6 +488,16 @@ int32_t ap_device_self_user_key(const ap_device* device, ap_buffer* out_key) {
         const Result<crypto::P256PublicKey> key = target.selfUserKey();
         if (!key.ok()) return key.error();
         return c_api::giveBytes(out_key, crypto::ByteView(key.value()));
+    });
+}
+
+int32_t ap_device_signed_device_list(const ap_device* device, ap_buffer* out_list) {
+    c_api::resetBuffer(out_list);
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_list == nullptr) return invalid("out_list is NULL");
+        const Result<std::vector<uint8_t>> list = target.signedDeviceList();
+        if (!list.ok()) return list.error();
+        return c_api::giveBytes(out_list, crypto::ByteView(list.value()));
     });
 }
 
