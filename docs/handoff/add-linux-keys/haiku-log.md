@@ -12,3 +12,16 @@ predmet. Kriticka cast: nejvys 4 kola.
   priklad aplikace; Python a bytes s tajemstvim; znacka linux_file bez souboru klicu = Device; proc ne
   io::writePrivateFile (2a); veta o ensurePrivateDirectory.
 - Neopraveno: zamek profilu vs ap_profile (2a) - stavajici chovani, mimo rozsah doplnku.
+
+## Kolo 2 (zmrazeny commit 21e67ba)
+- Verdikt: s vyhradami (3 blokujici, 7 podstatnych, 4 drobne). Vystup: haiku-h2-r2.md.
+- Overeni: ukazka C++ se prelozi, Python py_compile OK.
+- Opraveno: Ucel - souborova zaloha jako vedoma vyjimka (windows_cng, linux_file u klicu i tajemstvi);
+  slovnicek aplikacniho repa (uloziste OS na Linuxu, KeyStoreKind) ve vetvi add/linux-file-keystore;
+  vyjasneno pravidlo neviditelneho cipu (profil bez znacky nemel identitu); podpis
+  ensurePrivateDirectory; <id> u tajemstvi; co delat pri zamcenem trezoru; atributy polozek trezoru;
+  omezeni prepisu nulami (SSD, CoW); Busy u loadOrCreateSecret; backendName muze blokovat;
+  metadata_dir; docs/README.md (Linux uz neni Unsupported); test prejmenovan na
+  test_crypto_platform_linux_store.
+- Neopraveno: volba knihovny, ktera zalohu linux_file zakaze (rozhodnuti koordinatora, viz report);
+  zamek profilu vs ap_profile (mimo rozsah); Python ImportError (obecne ap_python).

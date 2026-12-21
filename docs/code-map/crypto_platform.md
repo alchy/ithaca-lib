@@ -42,8 +42,8 @@ flowchart LR
     subgraph n_sg_crypto_platform_tests["crypto_platform-tests"]
         n_tests_crypto_platform_example_crypto_platform_cpp["example_crypto_platform.cpp"]:::c55
         n_tests_crypto_platform_linux_fake_secret_service_h["fake_secret_service.h"]:::c55
-        n_tests_crypto_platform_linux_test_linux_store_cpp["test_linux_store.cpp"]:::c55
         n_tests_crypto_platform_linux_test_secret_file_cpp["test_secret_file.cpp"]:::c55
+        n_tests_crypto_platform_linux_test_store_cpp["test_store.cpp"]:::c55
         n_tests_crypto_platform_test_device_keys_cpp["test_device_keys.cpp"]:::c55
         n_tests_crypto_platform_test_pair_presence_cpp["test_pair_presence.cpp"]:::c55
         n_tests_crypto_platform_test_secret_store_cpp["test_secret_store.cpp"]:::c55
@@ -111,10 +111,10 @@ flowchart LR
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_crypto_platform_device_keys_h
     n_tests_crypto_platform_example_crypto_platform_cpp --> n_include_ithaca_crypto_platform_secret_store_h
     n_tests_crypto_platform_linux_fake_secret_service_h --> n_src_crypto_platform_secret_service_h
-    n_tests_crypto_platform_linux_test_linux_store_cpp --> n_include_ithaca_crypto_platform_device_keys_h
-    n_tests_crypto_platform_linux_test_linux_store_cpp --> n_include_ithaca_crypto_platform_secret_store_h
-    n_tests_crypto_platform_linux_test_linux_store_cpp --> n_src_crypto_platform_linux_store_h
     n_tests_crypto_platform_linux_test_secret_file_cpp --> n_src_crypto_platform_secret_file_posix_h
+    n_tests_crypto_platform_linux_test_store_cpp --> n_include_ithaca_crypto_platform_device_keys_h
+    n_tests_crypto_platform_linux_test_store_cpp --> n_include_ithaca_crypto_platform_secret_store_h
+    n_tests_crypto_platform_linux_test_store_cpp --> n_src_crypto_platform_linux_store_h
     n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_crypto_platform_device_keys_h
     n_tests_crypto_platform_test_device_keys_cpp --> n_include_ithaca_crypto_platform_secret_store_h
     n_tests_crypto_platform_test_pair_presence_cpp --> n_src_crypto_platform_os_store_h
