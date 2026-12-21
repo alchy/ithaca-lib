@@ -20,6 +20,9 @@ flowchart LR
     subgraph n_sg_ap_device["ap_device"]
         n_include_ithaca_ap_device_device_h["device.h"]:::c11
     end
+    subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_device_test_device_cpp["test_device.cpp"]:::c12
+    end
     subgraph n_sg_ap_identity["ap_identity"]
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
     end
@@ -75,6 +78,7 @@ flowchart LR
     n_src_ap_profile_profile_cpp --> n_include_ithaca_util_crc32_h
     n_src_ap_profile_profile_cpp --> n_include_ithaca_util_utf8_path_h
     n_src_ap_profile_system_info_cpp --> n_include_ithaca_ap_profile_profile_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_profile_profile_h
     n_tests_ap_profile_test_profile_cpp --> n_include_ithaca_ap_profile_profile_h
     classDef c0 fill:#dbeafe,stroke:#2563eb,stroke-width:1px,color:#111827;
     classDef c1 fill:#dcfce7,stroke:#16a34a,stroke-width:1px,color:#111827;

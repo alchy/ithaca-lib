@@ -85,6 +85,17 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
   QR této žádosti neprošlo `verifyPairingQr()` (ok), nebo uživatel nepotvrdil shodu krátkého
   kódu `confirmPairingSas(pairing_id)` (vše `InvalidArgument`). Pojistkou tak není jen aplikace.
   `rejectDeviceAdd()` jde vždy (kromě žádosti otevřené jinde).
+- **A – opakování schválení.** `confirmPairingSas()` je idempotentní: dokud rozhodnutí neodešlo,
+  druhé volání vrátí `ok()` a nic nemění. Když relay schválení odmítne dočasně (`operation_failed`
+  s `operation == "device_add_approve"` a chybou `unavailable` nebo `throttled`), rozhodnutí se
+  nepočítá jako odeslané a `approveDeviceAdd()` jde na **stejném spojení** zavolat znovu; potvrzení
+  kódu i ověřené QR platí dál. `Io` z `approveDeviceAdd()` nebo `confirmPairingSas()` znamená, že
+  řídicí spojení neběží. Stav otevření (`claimDeviceAdd`, `nonce_a`, ověřené QR, potvrzený kód) je
+  jen v paměti spojení a s ním **záměrně zaniká**: po novém připojení vrátí `confirmPairingSas()`
+  i `approveDeviceAdd()` pro tuto žádost `InvalidArgument`. Žádost pak A zamítne
+  (`rejectDeviceAdd`) nebo ji nechá vypršet a uživatel na B začne znovu. Důvod: relay žádost se
+  závazkem po konci spojení stejně ukončí a `nonce_a` se pro jedno `pairing_id` nesmí losovat
+  podruhé (relay by získal další pokus o shodu kódu).
 - **A** při neshodě závazku sám pošle `device_add_reject` a vydá `PairingCommitMismatch`.
 - **A** losuje `nonce_a` pro jedno `pairing_id` jen jednou. Po chybě relay u `device_add_challenge`
   (kromě `already_resolved` a `expired` – tehdy žádost skončila a nový claim nemá smysl) jde `claimDeviceAdd()` zavolat znovu, ale pošle **totéž** `nonce_a` –
@@ -133,7 +144,7 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
 
 | Kdo | Stav | Smí volat | Čeká na | Jinak |
 |---|---|---|---|---|
-| B | po `device_add_started` | `confirmDeviceAdd(totp)`, `discardDeviceAdd()` | `pairing_code_ready` | `operation_failed` `bad_code` → zeptat se na TOTP znovu; `throttled` / `unavailable` → `retry_after` s; `peer_offline` → žádný vhodný počítač online, zkusit `confirmDeviceAdd` znovu později (nový TOTP) |
+| B | po `device_add_started` | `confirmDeviceAdd(totp)`, `discardDeviceAdd()` | `pairing_code_ready` | `operation_failed` `bad_code` → zeptat se na TOTP znovu; `throttled` / `unavailable` → `retry_after` s; `peer_offline` → žádný vhodný počítač online, zkusit `confirmDeviceAdd` znovu později (nový TOTP). Po všech čtyřech chybách zůstává `DeviceStatus::pending == DeviceAddWaitingCode` (`"device_add_waiting_code"`) |
 | B (v2) | po `pairing_code_ready` s `pairing_qr` | `discardDeviceAdd()` | `pairing_sas_ready` | `confirmPairingCode()` = `InvalidArgument` |
 | B (v1) | po `pairing_code_ready` bez `pairing_qr` | `confirmPairingCode()`, `discardDeviceAdd()` | `device_add_completed` | – |
 | B (v2) | po `pairing_sas_ready` | `confirmPairingCode()`, `discardDeviceAdd()` | `device_add_completed` | – |
@@ -428,10 +439,10 @@ Chyby metod (C++ `ErrorCode` / Python výjimka):
 | | `InvalidArgument` / `InvalidArgumentError` | QR jiné žádosti, neznámé `pairing_id`, žádost bez závazku |
 | | `Format` / `FormatError`; `Unsupported` / `ApError` | není to QR párování; jiná verze QR |
 | `approveDeviceAdd` / `approve_device_add` | `InvalidArgument` / `InvalidArgumentError` | žádost se závazkem před `pairing_sas_ready`, bez ověřeného QR a bez `confirmPairingSas`, po neshodě QR, otevřená jinde, už rozhodnutá, zamítnutá knihovnou |
-| `confirmPairingSas` / `confirm_pairing_sas` | `InvalidArgument` / `InvalidArgumentError` | neznámé `pairing_id`, žádost bez závazku, před `pairing_sas_ready`, po neshodě QR, už rozhodnutá |
+| `confirmPairingSas` / `confirm_pairing_sas` | `InvalidArgument` / `InvalidArgumentError` | neznámé `pairing_id`, žádost bez závazku, před `pairing_sas_ready`, po neshodě QR, už rozhodnutá, po výpadku spojení (stav otevření zanikl) |
 | `rejectDeviceAdd` / `reject_device_add` | `InvalidArgument` | neznámá nebo už rozhodnutá žádost |
 | `confirmPairingCode` / `confirm_pairing_code` | `InvalidArgument` | žádná žádost; v2 před `pairing_sas_ready` |
-| všechny | `Io` | spojení s relay není otevřené |
+| všechny | `Io` | spojení s relay není otevřené (u `approveDeviceAdd` a `confirmPairingSas` viz „opakování schválení“ v kap. 3) |
 
 Pozor na pořadí argumentů v Pythonu: `Device.verify_pairing_qr(pairing_id, qr_text)` (fasáda zná
 klíče žádosti sama) × `core.verify_pairing_qr(qr_text, pairing_id, signing_key, key_agreement_key,
@@ -675,4 +686,8 @@ Knihovna (`ControlServer`) to na jednom spojení hlídá sama – viz [`../api/a
   `nonce_b`, `device_add_claimed` k vlastnímu otevření.
 - `tests/ap/control/test_client.cpp` – verze z `hello` mimo nabídku klienta.
 - `python/tests/ap_api/test_pairing_mailbox.py` – shoda C++ = Python (QR vytvořené v C++ ověřené
-  nezávislou implementací v Pythonu a naopak, SAS na náhodných vstupech) a tok přes Python.
+  nezávislou implementací v Pythonu a naopak, SAS na náhodných vstupech) a tok přes Python;
+  opakování `confirm_pairing_sas` a `approve_device_add` po `unavailable` a zánik potvrzení po
+  výpadku spojení.
+- `python/tests/ap_api/test_device.py` – `peer_offline` u `confirm_device_add`: fasáda drží
+  `pending == "device_add_waiting_code"` a potvrzení jde zopakovat.

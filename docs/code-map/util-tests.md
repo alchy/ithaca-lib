@@ -10,6 +10,7 @@ flowchart LR
         n_tests_util_test_config_dir_cpp["<b>test_config_dir.cpp</b><br/>blockedPath()<br/>readFile()<br/>file()<br/>writeFile()<br/>endsWith()<br/>entryCount()<br/>temp()<br/>by_parameter()<br/>… +1"]:::c95
         n_tests_util_test_crash_handler_cpp["<b>test_crash_handler.cpp</b><br/>fakeBlackBox()<br/>readFile()<br/>file()<br/>countFiles()<br/>options()<br/>dir()"]:::c95
         n_tests_util_test_crc32_cpp["<b>test_crc32.cpp</b><br/>referenceCrc32()<br/>data()"]:::c95
+        n_tests_util_test_endian_cpp["<b>test_endian.cpp</b><br/>roundTripBe32()<br/>util::getBe32()<br/>roundTripLe64()<br/>util::getLe64()"]:::c95
         n_tests_util_test_i18n_cpp["<b>test_i18n.cpp</b><br/>sampler()"]:::c95
         n_tests_util_test_system_cpp["<b>test_system.cpp</b><br/>hits()"]:::c95
         n_tests_util_test_utf8_path_cpp["<b>test_utf8_path.cpp</b><br/>temp()<br/>in()"]:::c95
@@ -24,6 +25,7 @@ flowchart LR
         n_include_ithaca_util_crash_handler_h["crash_handler.h"]:::c94
         n_include_ithaca_util_crc32_h["crc32.h"]:::c94
         n_include_ithaca_util_denormals_h["denormals.h"]:::c94
+        n_include_ithaca_util_endian_h["endian.h"]:::c94
         n_include_ithaca_util_i18n_h["i18n.h"]:::c94
         n_include_ithaca_util_iso_time_h["iso_time.h"]:::c94
         n_include_ithaca_util_parallel_h["parallel.h"]:::c94
@@ -42,6 +44,7 @@ flowchart LR
     n_tests_util_test_crash_handler_cpp --> n_include_ithaca_util_crash_handler_h
     n_tests_util_test_crash_handler_cpp --> n_tests_util_util_test_dir_h
     n_tests_util_test_crc32_cpp --> n_include_ithaca_util_crc32_h
+    n_tests_util_test_endian_cpp --> n_include_ithaca_util_endian_h
     n_tests_util_test_i18n_cpp --> n_include_ithaca_util_i18n_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_audio_thread_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_denormals_h
@@ -165,6 +168,7 @@ flowchart LR
 | `tests/util/test_config_dir.cpp` | Test slozky konfigurace: hlavni a zalozni umisteni, presmerovani, jmena souboru podle aplikace. | util | – | `blockedPath()`, `readFile()`, `file()`, `writeFile()`, `endsWith()`, `entryCount()`, `temp()`, `by_parameter()`, `by_env()` |
 | `tests/util/test_crash_handler.cpp` | Test obsluhy padu bez skutecneho padu: zprava, cerna skrinka, znacka behu, mazani starych zprav. | util | – | `fakeBlackBox()`, `readFile()`, `file()`, `countFiles()`, `options()`, `dir()` |
 | `tests/util/test_crc32.cpp` | Test CRC-32: zname hodnoty, prubezny vypocet, shoda s bajtovou referencni variantou. | util | – | `referenceCrc32()`, `data()` |
+| `tests/util/test_endian.cpp` | Test pomocniku poradi bajtu: zname vzory big- i little-endian, krajni hodnoty, nezarovnane adresy, zpetne cteni a vypocet za prekladu (constexpr). | util | – | `roundTripBe32()`, `util::getBe32()`, `roundTripLe64()`, `util::getLe64()` |
 | `tests/util/test_i18n.cpp` | Test mechanismu prekladu: jazyk, spolecne preklady, oblasti, chybejici preklad. | util | – | `sampler()` |
 | `tests/util/test_system.cpp` | Test drobnych nastroju: pamet pocitace, cas ISO, parallelFor, denormaly, nastaveni audio vlakna. | util | – | `hits()` |
 | `tests/util/test_utf8_path.cpp` | Test prevodu cest UTF-8: znaky mimo ASCII, zapis a cteni souboru v takove slozce. | util | – | `temp()`, `in()` |

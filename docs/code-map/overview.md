@@ -98,8 +98,8 @@ flowchart LR
     n_third_party_tests["<b>third_party-tests</b><br/>7 souboru"]:::c91
     n_tools["<b>tools</b><br/>12 souboru"]:::c92
     n_tools_tests["<b>tools/tests</b><br/>3 souboru"]:::c93
-    n_util["<b>util</b><br/>20 souboru"]:::c94
-    n_util_tests["<b>util-tests</b><br/>8 souboru"]:::c95
+    n_util["<b>util</b><br/>21 souboru"]:::c94
+    n_util_tests["<b>util-tests</b><br/>9 souboru"]:::c95
     n_view["<b>view</b><br/>15 souboru"]:::c96
     n_view_tests["<b>view-tests</b><br/>12 souboru"]:::c97
     n_view3d["<b>view3d</b><br/>2 souboru"]:::c98
@@ -172,7 +172,9 @@ flowchart LR
     n_ap_device_tests -->|1| n_ap_codec
     n_ap_device_tests -->|2| n_ap_connection_tests
     n_ap_device_tests -->|5| n_ap_device
-    n_ap_device_tests -->|3| n_ap_secure
+    n_ap_device_tests -->|1| n_ap_identity
+    n_ap_device_tests -->|1| n_ap_profile
+    n_ap_device_tests -->|4| n_ap_secure
     n_ap_device_tests -->|1| n_ap_testkit
     n_ap_device_tests -->|1| n_crypto
     n_ap_events -->|1| n_ap_codec
@@ -386,7 +388,7 @@ flowchart LR
     n_tools_tests -->|2| n_tools
     n_util -->|2| n_core
     n_util_tests -->|1| n_core
-    n_util_tests -->|15| n_util
+    n_util_tests -->|16| n_util
     n_view -->|2| n_core
     n_view -->|3| n_hooks
     n_view_tests -->|1| n_core
@@ -624,8 +626,8 @@ flowchart LR
 | `third_party-tests` | 7 | [third_party-tests.md](third_party-tests.md) |
 | `tools` | 12 | [tools.md](tools.md) |
 | `tools/tests` | 3 | [tools-tests.md](tools-tests.md) |
-| `util` | 20 | [util.md](util.md) |
-| `util-tests` | 8 | [util-tests.md](util-tests.md) |
+| `util` | 21 | [util.md](util.md) |
+| `util-tests` | 9 | [util-tests.md](util-tests.md) |
 | `view` | 15 | [view.md](view.md) |
 | `view-tests` | 12 | [view-tests.md](view-tests.md) |
 | `view3d` | 2 | [view3d.md](view3d.md) |

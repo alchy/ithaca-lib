@@ -584,3 +584,33 @@ TEST_CASE("ap_c: c_buffer.h a ap_c.h v jednom prekladu v obou poradich; ap_devic
     CHECK(ap_device_confirm_pairing_sas(nullptr, id, sizeof(id)) == AP_INVALID_ARGUMENT);
     CHECK(ap_connection_confirm_pairing_sas(nullptr, id, sizeof(id)) == AP_INVALID_ARGUMENT);
 }
+
+TEST_CASE("ap_c: ap_device_self_user_key a ap_device_profile_created (od 10300)") {
+    CHECK(ap_api_version() >= 10300u);
+    ap_buffer key{};
+    int32_t   created = 7;
+    CHECK(ap_device_self_user_key(nullptr, &key) == AP_INVALID_ARGUMENT);
+    CHECK(key.data == nullptr);
+    CHECK(ap_device_profile_created(nullptr, &created) == AP_INVALID_ARGUMENT);
+    CHECK(created == 0);
+
+    const std::filesystem::path tmp = std::filesystem::temp_directory_path() / "ithaca_test_ap_c_self_user_key";
+    std::error_code ec;
+    std::filesystem::remove_all(tmp, ec);
+    const std::string opts = std::string(R"({"profile":")") + tmp.generic_string() + R"(","log":false})";
+    for (int run = 0; run < 2; ++run) {
+        ap_device* device = nullptr;
+        REQUIRE_MESSAGE(ap_device_open(bytes(opts), opts.size(), &device) == AP_OK, lastError());
+        created = 7;
+        REQUIRE(ap_device_profile_created(device, &created) == AP_OK);
+        CHECK(created == (run == 0 ? 1 : 0));   // prvni otevreni profil zalozi, druhe ho nacte
+        CHECK(ap_device_profile_created(device, nullptr) == AP_INVALID_ARGUMENT);
+        // Profil bez uctu: chyba, ne prazdny buffer.
+        CHECK(ap_device_self_user_key(device, &key) == AP_NOT_FOUND);
+        CHECK(key.data == nullptr);
+        CHECK(key.size == 0u);
+        CHECK(ap_device_self_user_key(device, nullptr) == AP_INVALID_ARGUMENT);
+        ap_device_free(device);
+    }
+    std::filesystem::remove_all(tmp, ec);
+}

@@ -93,7 +93,7 @@ session.value()->close();
 | Skupina | Metody |
 |---|---|
 | otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `protocol_versions` (výchozí `{1}`; `{1, 2}` zapne párování se závazkem, schránku a push), `require_pairing_commitment` (výchozí `false`; `true` = žádost o přidání bez závazku se odmítne i na spojení verze 1 – nové aplikace bez zařízení verze 1), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
-| stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `logger()` – logger událostí protokolu; `setSetting(key, value)` → `Status` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
+| stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `selfUserKey()` → `Result<crypto::P256PublicKey>` a `profileCreated()` → `bool` (viz [Klíč vlastního účtu a první spuštění](#klíč-vlastního-účtu-a-první-spuštění)); `logger()` – logger událostí protokolu; `setSetting(key, value)` → `Status` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
@@ -189,6 +189,81 @@ podepsaného seznamu, **ověřeno**; `status_known`, `online`, `info`, `recent_a
 
 `application` je jméno aplikace nad relací podle schématu zpráv: `[a-z][a-z0-9]{0,31}`.
 
+### Klíč vlastního účtu a první spuštění
+
+Dvě metody bez spojení (blokují jen krátce na zámku objektu, smí je volat libovolné vlákno):
+
+| C++ (`Device`) | C (od `AP_API_VERSION` 10300) | Python (`ap.Device`) | Vrací | Chyba |
+|---|---|---|---|---|
+| `Result<crypto::P256PublicKey> selfUserKey() const` | `int32_t ap_device_self_user_key(const ap_device*, ap_buffer* out_key)` | `self_user_key() -> bytes` | veřejný klíč uživatele (účtu): 65 B, P-256 nekomprimovaný bod `0x04 ‖ X ‖ Y` | `NotFound` / `AP_NOT_FOUND` / `ap.NotFoundError`: profil účet nemá |
+| `bool profileCreated() const noexcept` | `int32_t ap_device_profile_created(const ap_device*, int32_t* out_created)` | `profile_created() -> bool` | `true` = profil založilo toto otevření (`Device::open`), `false` = profil už existoval | žádná (v C jen `AP_INVALID_ARGUMENT` pro NULL) |
+
+- **`selfUserKey()`** dává klíč, ze kterého aplikace sestaví bezpečnostní kód kontaktu (například
+  při ověření kontaktu tváří v tvář). Jak kód kontaktu poskládá, určuje aplikace; knihovna dává jen
+  vstup. Otisk tohoto klíče je `DeviceStatus::safety_code` (kód bezpečnosti účtu, 32 B):
+  `secure::userKeyFingerprint(key)` z `<ithaca/ap/secure/fingerprint.h>`, v Pythonu
+  `ithaca.ap.core.fingerprint("user", key)`. Klíč je veřejný, není to tajemství – smí se zobrazit
+  i předat kontaktu. Typ `crypto::P256PublicKey` je `std::array<uint8_t, 65>`
+  (`<ithaca/crypto/p256.h>`, vkládá ho už `device.h`).
+- **Kdy klíč není:** dokud registrace (`RegistrationCompleted`) nebo přidání zařízení
+  (`DeviceAddCompleted`) neskončilo, a po `resetAccount()`. Pak metoda vrací chybu `NotFound`,
+  nikdy prázdný ani nulový klíč. Ve stavu `lost` (`status().registration`) klíč dál vrací: účet
+  je v profilu, jen ho relay už nezná – stav ověří aplikace sama.
+- **`profileCreated()`** rozliší první spuštění (uvítací obrazovka, nabídka registrace) od dalšího.
+  Hodnota se během života objektu nemění; nové otevření téhož profilu vrátí `false`.
+
+```cpp
+#include <ithaca/ap/device/device.h>
+#include <ithaca/ap/secure/fingerprint.h>
+
+#include <cstdio>
+#include <memory>
+#include <string>
+
+using namespace ithaca;
+using namespace ithaca::ap;
+
+// Vypise, zda jde o prvni spusteni, a klic uctu s jeho otiskem.
+Status showOwnAccount(const std::string& profile_dir) {
+    device::Device::Options options;
+    options.directory = profile_dir;
+    Result<std::unique_ptr<device::Device>> opened = device::Device::open(std::move(options));
+    if (!opened.ok()) return opened.error();                 // Busy, Io, Format ...
+    device::Device& me = *opened.value();
+
+    if (me.profileCreated()) std::printf("prvni spusteni\n");
+
+    const Result<crypto::P256PublicKey> key = me.selfUserKey();
+    if (!key.ok()) {
+        if (key.error().code == ErrorCode::NotFound) return okStatus();   // ucet jeste neni
+        return key.error();
+    }
+    const Result<secure::Fingerprint> code = secure::userKeyFingerprint(key.value());
+    if (!code.ok()) return code.error();
+    std::printf("klic %zu B, kod bezpecnosti:\n%s\n", key.value().size(),
+                secure::fingerprintDisplay(code.value()).c_str());
+    return okStatus();
+}
+```
+
+```python
+from ithaca import ap
+from ithaca.ap import core
+
+with ap.Device("/tmp/profil") as dev:
+    if dev.profile_created():
+        print("první spuštění")
+    try:
+        key = dev.self_user_key()               # bytes, 65 B, key[0] == 0x04
+    except ap.NotFoundError:
+        key = None                              # účet ještě není (registrace / přidání)
+    if key is not None:
+        safety = core.fingerprint("user", key)  # == dev.status().safety_code
+        print(core.fingerprint_text(safety))
+```
+
+C: viz [ap_c.md – Obsah verze 10300](ap_c.md#obsah-verze-10300) (buffer uvolní `ap_buffer_free`).
+
 ### Verze 2: QR a krátký kód, schránka, push, typovaný `peer_offline`
 
 `Options::protocol_versions = {1, 2}` (výchozí `{1}`); vyjednaná verze je v
@@ -215,6 +290,12 @@ Průvodci s příklady v C++ a Pythonu: [`../ap/pairing.md`](../ap/pairing.md) (
 3. `pairing_sas_ready` s `approver == true` – zobrazit 6 číslic (`secure::pairingSasDisplay`).
 4. Po ověřeném QR rovnou `approveDeviceAdd(pairing_id)`; bez QR až když uživatel potvrdí shodu kódů:
    `confirmPairingSas(pairing_id)` a pak `approveDeviceAdd(pairing_id)`. Neshoda = `rejectDeviceAdd`.
+   **Opakování:** `confirmPairingSas` je idempotentní. Odmítne-li relay schválení dočasně
+   (`operation_failed`, `operation == "device_add_approve"`, `unavailable` / `throttled`),
+   `approveDeviceAdd` jde na stejném spojení zavolat znovu. `Io` znamená, že spojení neběží; stav
+   otevření (otevření, ověřené QR, potvrzený kód) je jen v paměti spojení a **záměrně** s ním zaniká –
+   po novém připojení vrátí `confirmPairingSas` i `approveDeviceAdd` `InvalidArgument` a žádost jde
+   jen zamítnout nebo nechat vypršet ([`../ap/pairing.md`](../ap/pairing.md), kap. 3).
 5. Konec: `device_add_resolved` (nebo `pairing_commit_mismatch` / `device_add_claimed_elsewhere`,
    kdy knihovna žádost ukončila sama).
 

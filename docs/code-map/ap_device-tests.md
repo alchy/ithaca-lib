@@ -24,9 +24,16 @@ flowchart LR
         n_include_ithaca_ap_device_route_share_h["route_share.h"]:::c11
         n_include_ithaca_ap_device_session_h["session.h"]:::c11
     end
+    subgraph n_sg_ap_identity["ap_identity"]
+        n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
+    end
+    subgraph n_sg_ap_profile["ap_profile"]
+        n_include_ithaca_ap_profile_profile_h["profile.h"]:::c19
+    end
     subgraph n_sg_ap_secure["ap_secure"]
         n_include_ithaca_ap_secure_fingerprint_h["fingerprint.h"]:::c21
         n_include_ithaca_ap_secure_seal_h["seal.h"]:::c21
+        n_include_ithaca_ap_secure_secret_wrap_h["secret_wrap.h"]:::c21
         n_include_ithaca_ap_secure_signatures_h["signatures.h"]:::c21
     end
     subgraph n_sg_ap_testkit["ap_testkit"]
@@ -36,8 +43,11 @@ flowchart LR
         n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c52
     end
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_device_device_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_identity_device_list_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_profile_profile_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_seal_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_device_test_route_share_cpp --> n_include_ithaca_ap_codec_cbor_h
@@ -158,7 +168,7 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `tests/ap/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu, chovani operaci bez spojeni a zapeceteni boxu schranky. | ap_device, ap_secure, crypto | – | `openDevice()`, `dir()`, `empty()`, `dir2()`, `own_dir()`, `largest()` |
+| `tests/ap/device/test_device.cpp` | Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu, chovani operaci bez spojeni, zapeceteni boxu schranky a klic uctu se zalozenim profilu. | ap_device, ap_profile, ap_identity, ap_secure, crypto | – | `openDevice()`, `dir()`, `empty()`, `dir2()`, `own_dir()`, `largest()` |
 | `tests/ap/device/test_direct_path.cpp` | Zaznam cesty relace: prvni rozhodnuti plati, duvod relay se zapise do logu jednou a pri nedavnem neuspechu rika, kdy pujde zkusit znovu. | – | – | `path()` |
 | `tests/ap/device/test_route_share.cpp` | Zprava `route`: kodovani tam a zpet a prisne odmitnuti vseho mimo jeji tvar. | ap_device, ap_codec | test | `sample()` |
 | `tests/ap/device/test_session.cpp` | Test samostatne hlavicky session.h, testkit::sessionPair (relace v pameti), Session::adopt a probuzeni Session::wake: preruseni cekani, zapamatovani, zadna ztracena data a soubeh bez zavodu. | ap_device, ap_testkit | – | `pattern()`, `out()`, `readExactly()`, `elapsedMs()` |

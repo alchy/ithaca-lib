@@ -412,6 +412,15 @@ public:
 
     // ---- Stav a nastaveni ----
     DeviceStatus status() const;
+    // Verejny klic uzivatele (uctu) z profilu: P-256 nekomprimovany, 65 B (0x04 || X || Y). Z nej
+    // aplikace sestavi bezpecnostni kod kontaktu; DeviceStatus::safety_code je jeho otisk. Klic je
+    // verejny (neni tajemstvi). Bez spojeni, vlakno libovolne. Ve stavu Lost klic vraci (ucet je
+    // v profilu dal; stav ukazuje status().registration). Chyba: NotFound = profil ucet nema
+    // (registrace ani pridani zarizeni jeste neskoncilo, nebo resetAccount()).
+    Result<crypto::P256PublicKey> selfUserKey() const;
+    // true = profil zalozilo toto Device::open() (prvni spusteni na tomto profilu); false = profil
+    // uz existoval. Hodnota se behem zivota objektu nemeni. Vlakno libovolne, bez chyby.
+    bool profileCreated() const noexcept;
     // Logger udalosti protokolu: Options::logger, nebo vlastni logger profilu (log_to_profile);
     // nullptr = zarizeni neloguje. Zije stejne dlouho jako Device.
     log::Logger* logger() const noexcept;

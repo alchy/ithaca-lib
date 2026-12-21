@@ -18,6 +18,7 @@ import time
 import unittest
 
 from ithaca import ap
+import ithaca.ap.core as ap_core
 import device_relay
 from device_relay import DEVICE_ADD_TOTP, REGISTRATION_TOTP, TEST_ROOT_FILE, tls_test_server
 
@@ -145,6 +146,10 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(status.safety_code, completed.safety_code)
         self.assertEqual((status.device_list_version, status.device_count), (1, 1))
         self.assertTrue(status.connected)
+        # Klic uctu: 65 B nekomprimovany, jeho otisk je safety_code.
+        user_key = pc.self_user_key()
+        self.assertEqual((len(user_key), user_key[0]), (65, 4))
+        self.assertEqual(ap_core.fingerprint("user", user_key), status.safety_code)
 
         # --- pridani druheho zarizeni se schvalenim ---
         mac.connect()
@@ -166,6 +171,7 @@ class DeviceFlow(unittest.TestCase):
         added = mac_seen.wait("device_add_completed")
         self.assertEqual(added.user_id, completed.user_id)
         self.assertEqual(added.safety_code, completed.safety_code)          # otisk uctu je na obou stejny
+        self.assertEqual(mac.self_user_key(), pc.self_user_key())            # klic uctu je na obou stejny
         self.assertTrue(mac_seen.wait("connected").registered)
         self.assertEqual(mac.status().registration, "registered")
         self.assertEqual(pc.pending_requests(), [])
@@ -175,6 +181,8 @@ class DeviceFlow(unittest.TestCase):
         self.close(mac)
         pc = self.device("pc")
         mac = self.device("mac", create=False)
+        self.assertFalse(pc.profile_created())
+        self.assertFalse(mac.profile_created())
         pc_seen, mac_seen = Watch(pc), Watch(mac)
         for device, device_id in ((pc, pc_id), (mac, mac_id)):
             status = device.status()
@@ -358,6 +366,37 @@ class DeviceFlow(unittest.TestCase):
         self.assertEqual(mac.status().registration, "unregistered")
         self.assertEqual(pc.status().device_count, 1)
 
+    def test_peer_offline_keeps_device_add_waiting_for_code(self):
+        # Regrese: po `peer_offline` na device_add_confirm hlasila fasada pending "none", zatimco
+        # automat dal cekal na kod. Podle pairing.md (tabulka stavu B) zadost zustava a jde potvrdit znovu.
+        pc = self.device("pc", "PC-pracovna")
+        pc_seen = Watch(pc)
+        register(pc, pc_seen)
+        pc_id = pc.status().device_id
+        pc.disconnect()
+        wait_until(lambda: pc_id not in RELAY.online, "pc is offline at the relay")
+        mac = self.device("mac", "MacBook")
+        mac_seen = Watch(mac)
+        mac.connect()
+        mac.wait_connected(20000)
+        mac.request_device_add(EMAIL)
+        mac_seen.wait("device_add_started")
+        mac.confirm_device_add(DEVICE_ADD_TOTP)
+        failed = mac_seen.wait("operation_failed")
+        self.assertEqual((failed.operation, failed.error), ("device_add_confirm", "peer_offline"))
+        self.assertEqual(mac.status().pending, "device_add_waiting_code")
+        # Pocitac uctu je zase online: stejne potvrzeni (novy TOTP) projde.
+        pc.connect()
+        pc.wait_connected(20000)
+        pc_seen.wait("connected")
+        mac.confirm_device_add(DEVICE_ADD_TOTP)
+        mac_seen.wait("pairing_code_ready")
+        self.assertEqual(mac.status().pending, "device_add_waiting_pairing")
+        request = pc_seen.wait("device_add_requested")
+        pc.reject_device_add(request.pairing_id)
+        self.assertEqual(mac_seen.wait("device_add_ended").reason, "rejected")
+        self.assertEqual(mac.status().pending, "none")
+
     def test_profile_lock_and_missing_profile(self):
         first = self.device("pc", "PC-pracovna")
         with self.assertRaises(ap.ApError) as raised:
@@ -394,6 +433,9 @@ class DeviceFlow(unittest.TestCase):
 
     def test_settings_and_operations_without_connection(self):
         device = self.device("pc")
+        self.assertTrue(device.profile_created())
+        with self.assertRaises(ap.NotFoundError):
+            device.self_user_key()                 # profil jeste nema ucet
         self.assertEqual(device.gateway_state, "unconfigured")
         self.assertFalse(device.invisible)
         device.set_invisible(True)

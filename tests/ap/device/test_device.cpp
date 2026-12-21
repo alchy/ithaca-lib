@@ -1,6 +1,6 @@
 // @component ap_device-tests
-// @purpose   Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu, chovani operaci bez spojeni a zapeceteni boxu schranky.
-// @depends   ap_device, ap_secure, crypto
+// @purpose   Test fasady Device bez site: otevreni nad profilem, snimek stavu, nastaveni, zamek profilu mezi dvema objekty, log do souboru profilu, chovani operaci bez spojeni, zapeceteni boxu schranky a klic uctu se zalozenim profilu.
+// @depends   ap_device, ap_profile, ap_identity, ap_secure, crypto
 //
 // Cely prubeh dvou zarizeni proti relay (registrace, pridani, relace, odvolani) zkousi test
 // balicku Pythonu python/tests/ap_api/test_device.py nad stejnou fasadou pres C API.
@@ -9,7 +9,10 @@
 #include "../../io/io_test_dir.h"
 
 #include <ithaca/ap/device/device.h>
+#include <ithaca/ap/identity/device_list.h>
+#include <ithaca/ap/profile/profile.h>
 #include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/ap/secure/secret_wrap.h>
 #include <ithaca/ap/secure/seal.h>
 #include <ithaca/ap/secure/signatures.h>
 #include <ithaca/crypto/software_device_keys.h>
@@ -346,4 +349,61 @@ TEST_CASE("device: sealToDevice / openFromDevice - kontakt s dohodovym klicem, v
     const Result<std::vector<uint8_t>> full = me->sealToDevice(peer.device_id, largest, aad);
     REQUIRE(full.ok());
     CHECK(full.value().size() == control::kMailboxBoxMaxBytes);
+}
+
+TEST_CASE("device: selfUserKey a profileCreated - bez uctu NotFound, s uctem klic uctu a jeho otisk") {
+    test_support::TempDir dir("ap-device-self-key");
+    {
+        const std::unique_ptr<device::Device> fresh = openDevice(dir.str());
+        CHECK(fresh->profileCreated());
+        const Result<crypto::P256PublicKey> none = fresh->selfUserKey();
+        REQUIRE_FALSE(none.ok());
+        CHECK(none.error().code == ErrorCode::NotFound);
+    }
+    // Ucet do profilu primo (jako po registraci): prvni seznam s timto zarizenim.
+    crypto::P256PublicKey user_public_key{};
+    {
+        profile::Profile::Options options;
+        options.directory = dir.str();
+        Result<std::unique_ptr<profile::Profile>> opened = profile::Profile::open(options);
+        REQUIRE_MESSAGE(opened.ok(), errorText(opened.error()));
+        profile::Profile& held = *opened.value();
+        CHECK_FALSE(held.created());
+        Result<crypto::P256KeyPair> user = crypto::p256GenerateKeyPair();
+        REQUIRE(user.ok());
+        const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(held.deviceKeys());
+        REQUIRE(signature.ok());
+        identity::NewDevice entry;
+        entry.name = "PC-pracovna";
+        entry.signing_key = held.deviceKeys().signingPublicKey();
+        entry.key_agreement_key = held.deviceKeys().keyAgreementPublicKey();
+        entry.key_agreement_signature = signature.value();
+        const char* const user_id = "u_0123456789abcdef0123456789abcdef";
+        const Result<identity::SignedListResult> list =
+            identity::createFirstDeviceList(user_id, "ap", entry, 1700000000, user.value().private_key.view());
+        REQUIRE_MESSAGE(list.ok(), errorText(list.error()));
+        const Result<std::vector<uint8_t>> wrapped = secure::wrapUserKey(
+            user.value().private_key.view(), user_id, entry.signing_key, entry.key_agreement_key, entry.key_agreement_signature);
+        REQUIRE(wrapped.ok());
+        control::ClientAccount account;
+        account.user_id = user_id;
+        account.user_public_key = user.value().public_key;
+        account.signed_device_list = list.value().signed_device_list;
+        account.wrapped_user_key = wrapped.value();
+        REQUIRE_MESSAGE(held.storeAccount(account, "ap").ok(), "storeAccount");
+        user_public_key = user.value().public_key;
+    }
+    const std::unique_ptr<device::Device> reopened = openDevice(dir.str());
+    CHECK_FALSE(reopened->profileCreated());
+    const Result<crypto::P256PublicKey> key = reopened->selfUserKey();
+    REQUIRE_MESSAGE(key.ok(), errorText(key.error()));
+    CHECK(key.value() == user_public_key);
+    CHECK(key.value()[0] == 0x04);   // nekomprimovany bod
+    const Result<secure::Fingerprint> code = secure::userKeyFingerprint(key.value());
+    REQUIRE(code.ok());
+    REQUIRE(reopened->status().safety_code.has_value());
+    CHECK(*reopened->status().safety_code == code.value());
+    // Po resetAccount (bez spojeni) klic zase neni.
+    REQUIRE(reopened->resetAccount().ok());
+    CHECK(reopened->selfUserKey().error().code == ErrorCode::NotFound);
 }

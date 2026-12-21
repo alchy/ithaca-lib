@@ -280,6 +280,7 @@ flowchart LR
     n_tests_ap_control_test_server_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_fingerprint_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_seal_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_secret_wrap_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_secure_signatures_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_device_channel_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_secure_fingerprint_h

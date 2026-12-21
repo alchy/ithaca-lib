@@ -82,7 +82,9 @@ extern "C" {
 // "require_pairing_commitment" (konfigurace klienta, options ap_device_open); "key_agreement_signature"
 // kontaktu (ap_device_set_contact_peers); *_wake smi bezet soubezne s *_free; funkce, ktere frontu
 // vybiraji (take_* / wait_events), s NULL vystupem nic nevyberou.
-#define AP_API_VERSION 10200
+// 10300 (identita vlastniho uctu a profilu, jen pridava): ap_device_self_user_key,
+// ap_device_profile_created.
+#define AP_API_VERSION 10300
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -844,6 +846,16 @@ AP_API int32_t ap_dns_pin_parse_doh(const uint8_t* body, size_t body_size, const
 // ("transport"); smi byt NULL. Vysledek ve tvaru ap_dns_pin_parse_doh.
 AP_API int32_t ap_dns_pin_lookup(const char* host, const uint8_t* transport_json, size_t transport_size,
                                  ap_buffer* out_json);
+
+// ---- Identita vlastniho uctu a profilu (od 10300) ----
+// Verejny klic uzivatele (uctu) z profilu (Device::selfUserKey): out_key = 65 B P-256 nekomprimovany
+// (0x04 || X || Y), z nej aplikace sestavi bezpecnostni kod kontaktu; "safety_code" v ap_device_status
+// je jeho otisk. Klic neni tajemstvi. Bez spojeni. AP_NOT_FOUND = profil ucet nema (out_key zustane
+// {NULL, 0}); ve stavu "lost" klic vraci. AP_INVALID_ARGUMENT = device nebo out_key je NULL.
+AP_API int32_t ap_device_self_user_key(const ap_device* device, ap_buffer* out_key);
+// *out_created = 1, kdyz profil zalozilo toto ap_device_open / ap_device_open_with_keys (prvni
+// spusteni), jinak 0 (Device::profileCreated). AP_INVALID_ARGUMENT = device nebo out_created je NULL.
+AP_API int32_t ap_device_profile_created(const ap_device* device, int32_t* out_created);
 
 /* AP-CDEF-END */
 

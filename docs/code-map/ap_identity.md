@@ -32,6 +32,9 @@ flowchart LR
     subgraph n_sg_ap_device["ap_device"]
         n_src_ap_device_device_cpp["device.cpp"]:::c11
     end
+    subgraph n_sg_ap_device_tests["ap_device-tests"]
+        n_tests_ap_device_test_device_cpp["test_device.cpp"]:::c12
+    end
     subgraph n_sg_ap_events["ap_events"]
         n_include_ithaca_ap_events_event_h["event.h"]:::c13
     end
@@ -96,6 +99,7 @@ flowchart LR
     n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_control_control_test_relay_h --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_ap_identity_device_list_h
+    n_tests_ap_device_test_device_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_identity_device_list_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_ap_identity_device_list_keeper_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_ap_identity_device_list_h

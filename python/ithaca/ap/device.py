@@ -208,6 +208,18 @@ class Device(_Handle):
         pin_source (none | manual | dns_txt | dns_txt_dnssec | stored | tofu), primary_pin_mismatch, dns_pin."""
         return call_json(lib.ap_device_status, self.pointer)
 
+    def self_user_key(self) -> bytes:
+        """Verejny klic uzivatele (uctu) z profilu: 65 B P-256 nekomprimovany (0x04 || X || Y). Z nej
+        aplikace sestavi bezpecnostni kod kontaktu; status().safety_code je jeho otisk. Bez spojeni.
+        NotFoundError = profil ucet nema (registrace ani pridani zarizeni jeste neskoncilo)."""
+        return call_bytes(lib.ap_device_self_user_key, self.pointer)
+
+    def profile_created(self) -> bool:
+        """True = profil zalozilo toto otevreni (prvni spusteni), False = profil uz existoval."""
+        created = ffi.new("int32_t*")
+        check(lib.ap_device_profile_created(self.pointer, created))
+        return bool(created[0])
+
     def set_setting(self, key: str, value: str) -> None:
         """name | device_class | role | relay | realm | log.level | language | proxy | direct. Krome log.level, language a proxy jen bez spojeni."""
         check(lib.ap_device_set_setting(self.pointer, text(key), text(value)))

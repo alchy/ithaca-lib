@@ -476,6 +476,25 @@ int32_t ap_device_status(const ap_device* device, ap_buffer* out_json) {
     return onDevice(device, [&](device::Device& target) { return c_api::giveJson(out_json, statusJson(target.status())); });
 }
 
+int32_t ap_device_self_user_key(const ap_device* device, ap_buffer* out_key) {
+    c_api::resetBuffer(out_key);
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_key == nullptr) return invalid("out_key is NULL");
+        const Result<crypto::P256PublicKey> key = target.selfUserKey();
+        if (!key.ok()) return key.error();
+        return c_api::giveBytes(out_key, crypto::ByteView(key.value()));
+    });
+}
+
+int32_t ap_device_profile_created(const ap_device* device, int32_t* out_created) {
+    if (out_created != nullptr) *out_created = 0;
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_created == nullptr) return invalid("out_created is NULL");
+        *out_created = target.profileCreated() ? 1 : 0;
+        return okStatus();
+    });
+}
+
 int32_t ap_device_set_setting(ap_device* device, const char* key, const char* value) {
     return onDevice(device, [&](device::Device& target) -> Status {
         if (key == nullptr || value == nullptr) return invalid("key and value are required");

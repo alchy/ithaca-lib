@@ -11,6 +11,7 @@ flowchart LR
         n_include_ithaca_util_crash_handler_h["<b>crash_handler.h</b><br/>Options<br/>PreviousRun<br/>install()<br/>markCleanExit()<br/>writeTestReport()"]:::c94
         n_include_ithaca_util_crc32_h["<b>crc32.h</b><br/>crc32Update()"]:::c94
         n_include_ithaca_util_denormals_h["<b>denormals.h</b><br/>enableFlushDenormals()<br/>volatile()"]:::c94
+        n_include_ithaca_util_endian_h["<b>endian.h</b><br/>putBe16()<br/>putBe32()<br/>putBe64()<br/>getBe16()<br/>getBe32()<br/>getBe64()<br/>putLe16()<br/>putLe32()<br/>… +4"]:::c94
         n_include_ithaca_util_i18n_h["<b>i18n.h</b><br/>setLang()<br/>lang()<br/>langKey()<br/>langFromKey()<br/>add()<br/>addDefault()<br/>addScoped()<br/>tr()<br/>… +3"]:::c94
         n_include_ithaca_util_iso_time_h["<b>iso_time.h</b><br/>nowMicros()<br/>microsToIso()<br/>nowIso()"]:::c94
         n_include_ithaca_util_parallel_h["<b>parallel.h</b><br/>parallelFor()<br/>loaderWorkers()<br/>std::clamp()"]:::c94
@@ -88,6 +89,7 @@ flowchart LR
         n_tests_util_test_config_dir_cpp["test_config_dir.cpp"]:::c95
         n_tests_util_test_crash_handler_cpp["test_crash_handler.cpp"]:::c95
         n_tests_util_test_crc32_cpp["test_crc32.cpp"]:::c95
+        n_tests_util_test_endian_cpp["test_endian.cpp"]:::c95
         n_tests_util_test_i18n_cpp["test_i18n.cpp"]:::c95
         n_tests_util_test_system_cpp["test_system.cpp"]:::c95
         n_tests_util_test_utf8_path_cpp["test_utf8_path.cpp"]:::c95
@@ -152,6 +154,7 @@ flowchart LR
     n_tests_util_test_config_dir_cpp --> n_include_ithaca_util_config_dir_h
     n_tests_util_test_crash_handler_cpp --> n_include_ithaca_util_crash_handler_h
     n_tests_util_test_crc32_cpp --> n_include_ithaca_util_crc32_h
+    n_tests_util_test_endian_cpp --> n_include_ithaca_util_endian_h
     n_tests_util_test_i18n_cpp --> n_include_ithaca_util_i18n_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_audio_thread_h
     n_tests_util_test_system_cpp --> n_include_ithaca_util_denormals_h
@@ -275,6 +278,7 @@ flowchart LR
 | `include/ithaca/util/crash_handler.h` | Obsluha padu aplikace: zprava o padu se zasobnikem a poslednimi zaznamy logu. | core | any | `Options`, `PreviousRun`, `install()`, `markCleanExit()`, `writeTestReport()` |
 | `include/ithaca/util/crc32.h` | Kontrolni soucet CRC-32 (IEEE 802.3, jako zlib a PNG), rychla varianta slicing-by-8. | – | any | `crc32Update()` |
 | `include/ithaca/util/denormals.h` | Vypnuti denormalnich cisel (flush-to-zero) na aktualnim vlakne - pro audio vlakno. | – | audio | `enableFlushDenormals()`, `volatile()` |
+| `include/ithaca/util/endian.h` | Zapis a cteni celych cisel bez znamenka (16, 32, 64 bitu) do bajtoveho bufferu v poradi big-endian a little-endian, nezavisle na poradi bajtu procesoru a na zarovnani. | – | any | `putBe16()`, `putBe32()`, `putBe64()`, `getBe16()`, `getBe32()`, `getBe64()`, `putLe16()`, `putLe32()`, `putLe64()`, `getLe16()`, `getLe32()`, `getLe64()` |
 | `include/ithaca/util/i18n.h` | Mechanismus prekladu textu rozhrani: anglicky text je klic, tr() vrati preklad. | – | gui | `setLang()`, `lang()`, `langKey()`, `langFromKey()`, `add()`, `addDefault()`, `addScoped()`, `tr()`, `clearForTests()`, `Scope`, `Scope()` |
 | `include/ithaca/util/iso_time.h` | Aktualni cas: mikrosekundy od roku 1970 a text ISO 8601 (metadata souboru, logy). | – | any | `nowMicros()`, `microsToIso()`, `nowIso()` |
 | `include/ithaca/util/parallel.h` | Jednoduchy fork-join: rozdeli indexy 0..n-1 mezi nekolik vlaken a pocka na ne. | – | worker | `parallelFor()`, `loaderWorkers()`, `std::clamp()` |

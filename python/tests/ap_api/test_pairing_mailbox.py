@@ -313,6 +313,71 @@ class Version2FlowTests(unittest.TestCase):
         relay.pump()
         self.assertIsNotNone(mac.last("device_add_completed"))
 
+    def test_approve_retry_keeps_sas_confirmation_until_connection_ends(self):
+        """Opakovani schvaleni (pairing.md kap. 3): po odmitnuti relay `unavailable` jde
+        confirm_pairing_sas i approve_device_add zopakovat na stejnem spojeni; po konci spojeni je stav
+        otevreni pryc (jen v pameti) a nove spojeni zadost uz neschvali."""
+        import ithaca.ap.server as server
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_1"))
+        pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
+        mac = relay.open("mac", "mac")
+        mac.client.push_random(b"\xb0" * 32)
+        mac.client.start_device_add(self.world["email"], relay.now_ms)
+        relay.pump()
+        mac.client.confirm_device_add(self.world["device_add_totp"], relay.now_ms)
+        relay.pump()
+        pairing_id = pc.last("device_add_requested").pairing_id
+        pc.client.push_random(b"\xa0" * 32)
+        pc.client.claim_device_add(pairing_id, relay.now_ms)
+        relay.pump()
+        self.assertIsNotNone(pc.last("pairing_sas_ready"))
+        pc.client.confirm_pairing_sas(pairing_id, relay.now_ms)
+        mac.client.confirm_pairing_code(relay.now_ms)
+        # 1) Relay schvaleni docasne odmitne: rozhodnuti neni odeslane, potvrzeni kodu plati dal.
+        relay.override_next["approve_device_add"] = server.result("unavailable")
+        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar"))
+        pc.client.approve_device_add(pairing_id, relay.now_ms)
+        relay.pump()
+        failed = pc.last("operation_failed")
+        self.assertEqual((failed.operation, failed.error_code), ("device_add_approve", "unavailable"))
+        pc.client.confirm_pairing_sas(pairing_id, relay.now_ms)        # opakovane potvrzeni = ok
+        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar"))
+        pc.client.approve_device_add(pairing_id, relay.now_ms)
+        relay.pump()
+        self.assertIsNotNone(mac.last("device_add_completed"))
+        # 2) Po rozhodnuti uz ani potvrzeni kodu nejde.
+        with self.assertRaises(InvalidArgumentError):
+            pc.client.confirm_pairing_sas(pairing_id, relay.now_ms)
+
+    def test_sas_confirmation_does_not_survive_lost_connection(self):
+        """Vypadek spojeni A po confirm_pairing_sas: na zavrenem automatu i na novem spojeni
+        confirm_pairing_sas ani approve_device_add neprojde (stav otevreni je jen v pameti spojeni;
+        fasada Device tu vraci Io, dokud spojeni nebezi). Zadost jde jen zamitnout nebo nechat vyprset."""
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_1"))
+        pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
+        mac = relay.open("mac", "mac")
+        mac.client.push_random(b"\xb0" * 32)
+        mac.client.start_device_add(self.world["email"], relay.now_ms)
+        relay.pump()
+        mac.client.confirm_device_add(self.world["device_add_totp"], relay.now_ms)
+        relay.pump()
+        pairing_id = pc.last("device_add_requested").pairing_id
+        pc.client.push_random(b"\xa0" * 32)
+        pc.client.claim_device_add(pairing_id, relay.now_ms)
+        relay.pump()
+        pc.client.confirm_pairing_sas(pairing_id, relay.now_ms)
+        relay.drop(pc)
+        with self.assertRaises(InvalidArgumentError):
+            pc.client.confirm_pairing_sas(pairing_id, relay.now_ms)    # automat je zavreny
+        again = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
+        relay.pump()
+        with self.assertRaises(InvalidArgumentError):
+            again.client.confirm_pairing_sas(pairing_id, relay.now_ms)
+        with self.assertRaises(InvalidArgumentError):
+            again.client.approve_device_add(pairing_id, relay.now_ms)
+
     def test_require_pairing_commitment_rejects_v1_request(self):
         """GD2-1: volba require_pairing_commitment z JSON konfigurace odmitne zadost bez zavazku i na verzi 1."""
         relay = self.relay

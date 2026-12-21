@@ -144,7 +144,7 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10200`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu – viz [Obsah verze 10100](#obsah-verze-10100) a [Obsah verze 10200](#obsah-verze-10200));
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10300`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu, `10300` klíč vlastního účtu a příznak založení profilu – viz [Obsah verze 10100](#obsah-verze-10100), [Obsah verze 10200](#obsah-verze-10200) a [Obsah verze 10300](#obsah-verze-10300));
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
@@ -175,7 +175,39 @@ Kontrola u volajícího: `ap_api_version() >= 10200`.
 | relace | `ap_device_session_wake` a `ap_session_connection_wake` smí běžet souběžně s `*_free` (uvolněná relace = `AP_INVALID_ARGUMENT`) |
 | chování | schválení žádosti se závazkem bez ověřeného QR a bez `*_confirm_pairing_sas` = `AP_INVALID_ARGUMENT`; vyprazdňující funkce s NULL výstupem vrátí `AP_INVALID_ARGUMENT` a frontu nechají beze změny |
 
-## Funkce (242)
+### Obsah verze 10300
+
+Kontrola u volajícího: `ap_api_version() >= 10300`. Jen přidává.
+
+| Oblast | Co přibylo |
+|---|---|
+| identita vlastního účtu | `int32_t ap_device_self_user_key(const ap_device* device, ap_buffer* out_key);` – veřejný klíč uživatele (účtu) z profilu, 65 B P-256 nekomprimovaný (`0x04 ‖ X ‖ Y`); `"safety_code"` z `ap_device_status` je jeho otisk. Klíč není tajemství, spojení nepotřebuje. `AP_NOT_FOUND` = profil účet nemá (registrace ani přidání zařízení ještě neskončilo, nebo `ap_device_reset_account`); `out_key` pak zůstane `{NULL, 0}`. Ve stavu `"lost"` klíč vrací. `AP_INVALID_ARGUMENT` = `device` nebo `out_key` je NULL. Buffer uvolní `ap_buffer_free`. |
+| první spuštění | `int32_t ap_device_profile_created(const ap_device* device, int32_t* out_created);` – `*out_created` = 1, když profil založilo toto `ap_device_open` / `ap_device_open_with_keys`, jinak 0. `AP_INVALID_ARGUMENT` = `device` nebo `out_created` je NULL. |
+
+Příklad (C11):
+
+```c
+#include <ithaca/ap/ap_c.h>
+#include <stdio.h>
+
+/* Klic uctu pro bezpecnostni kod kontaktu; 0 = ok, 1 = ucet jeste neni, -1 = chyba. */
+int show_own_key(const ap_device* device) {
+    int32_t created = 0;
+    if (ap_device_profile_created(device, &created) != AP_OK) return -1;
+    if (created) printf("prvni spusteni na tomto profilu\n");
+
+    ap_buffer key = {NULL, 0};
+    const int32_t code = ap_device_self_user_key(device, &key);
+    if (code == AP_NOT_FOUND) return 1;            /* nejdriv registrace nebo pridani zarizeni */
+    if (code != AP_OK) return -1;                  /* text chyby: ap_last_error */
+    /* key.data[0] == 0x04, key.size == 65 */
+    printf("klic uctu ma %zu B\n", key.size);
+    ap_buffer_free(&key);
+    return 0;
+}
+```
+
+## Funkce (244)
 
 | Skupina | Funkce |
 |---|---|
@@ -200,7 +232,7 @@ Kontrola u volajícího: `ap_api_version() >= 10200`.
 | nad sítí – řídicí spojení | `ap_connection_open`, `ap_connection_free`, `ap_connection_close`, `ap_connection_wait_events`, `ap_connection_take_log`, `ap_connection_state`, `ap_connection_reconnect_now`, `ap_connection_start_registration`, `ap_connection_confirm_registration`, `ap_connection_cancel_registration`, `ap_connection_start_device_add`, `ap_connection_confirm_device_add`, `ap_connection_confirm_pairing_code`, `ap_connection_discard_device_add`, `ap_connection_approve_device_add`, `ap_connection_reject_device_add`, `ap_connection_connect`, `ap_connection_send_hello`, `ap_connection_accept_peer_device_list`, `ap_connection_open_session` |
 | nad sítí – relace nad nohou | `ap_session_connection_free`, `ap_session_connection_wait` (po probuzení je poslední událost `{"event":"woken"}`), `ap_session_connection_send`, `ap_session_connection_state`, `ap_session_connection_take_log`, `ap_session_connection_close`, `ap_session_connection_wake` (od 10100) |
 
-| **fasáda – zařízení (1.3.0+)** | `ap_device_open`, `ap_device_open_with_keys` (s HW `ap_device_keys_callbacks`), `ap_device_set_primary_pin`, `ap_device_set_secondary_relay`, `ap_device_set_invisible`, `ap_device_set_contact_peers`, `ap_device_delete_hardware_keys`, `ap_device_free`, `ap_device_status`, `ap_device_set_setting`, `ap_device_connect`, `ap_device_wait_connected`, `ap_device_disconnect`, `ap_device_reconnect_now`, `ap_device_wait_events`, `ap_device_register_account`, `ap_device_complete_registration`, `ap_device_cancel_registration`, `ap_device_request_device_add`, `ap_device_confirm_device_add`, `ap_device_confirm_pairing_code`, `ap_device_discard_device_add`, `ap_device_pending_requests`, `ap_device_approve_device_add`, `ap_device_reject_device_add`, `ap_device_devices`, `ap_device_rename`, `ap_device_revoke`, `ap_device_reset_account`, `ap_device_forget_service_key`, `ap_device_invite_create`, `ap_device_invite_cancel`, `ap_device_invite_fetch`, `ap_device_invite_accept`, `ap_device_invite_done`, `ap_device_invite_reject`, `ap_device_invite_status`, `ap_device_contact_remove`, `ap_device_group_edges_sync`, `ap_device_connect_to`, `ap_device_accept_incoming`, `ap_device_reject_incoming`, `ap_device_pending_incoming`, `ap_device_sessions` |
+| **fasáda – zařízení (1.3.0+)** | `ap_device_open`, `ap_device_open_with_keys` (s HW `ap_device_keys_callbacks`), `ap_device_set_primary_pin`, `ap_device_set_secondary_relay`, `ap_device_set_invisible`, `ap_device_set_contact_peers`, `ap_device_delete_hardware_keys`, `ap_device_free`, `ap_device_status`, `ap_device_set_setting`, `ap_device_self_user_key` (od 10300), `ap_device_profile_created` (od 10300), `ap_device_connect`, `ap_device_wait_connected`, `ap_device_disconnect`, `ap_device_reconnect_now`, `ap_device_wait_events`, `ap_device_register_account`, `ap_device_complete_registration`, `ap_device_cancel_registration`, `ap_device_request_device_add`, `ap_device_confirm_device_add`, `ap_device_confirm_pairing_code`, `ap_device_discard_device_add`, `ap_device_pending_requests`, `ap_device_approve_device_add`, `ap_device_reject_device_add`, `ap_device_devices`, `ap_device_rename`, `ap_device_revoke`, `ap_device_reset_account`, `ap_device_forget_service_key`, `ap_device_invite_create`, `ap_device_invite_cancel`, `ap_device_invite_fetch`, `ap_device_invite_accept`, `ap_device_invite_done`, `ap_device_invite_reject`, `ap_device_invite_status`, `ap_device_contact_remove`, `ap_device_group_edges_sync`, `ap_device_connect_to`, `ap_device_accept_incoming`, `ap_device_reject_incoming`, `ap_device_pending_incoming`, `ap_device_sessions` |
 | **úložiště OS a soukromá složka (S19 body 17–19)** | `ap_device_keys_open_platform` (klíče zařízení v čipu / klíčence; `out_info_json` = `{"store_kind","storage","fallback_reason","created"}`), `ap_device_keys_delete_platform`, `ap_platform_secret_backend`, `ap_platform_secret_load_or_create`, `ap_platform_secret_store`, `ap_platform_secret_load`, `ap_platform_secret_delete`, `ap_ensure_private_directory`, `ap_is_private_directory` – [crypto_platform](crypto_platform.md) |
 | **pin relay z DNS TXT (S19 bod 20)** | `ap_dns_pin_parse_txt`, `ap_dns_is_public_hostname`, `ap_dns_pin_parse_doh`, `ap_dns_pin_lookup` – [ap_connection](ap_connection.md#pin-klíče-relay-z-dns-txt-dns_pinh) |
 | **fasáda – relace (1.3.0)** | `ap_device_session_free`, `ap_device_session_wait_open`, `ap_device_session_send`, `ap_device_session_receive`, `ap_device_session_state`, `ap_device_session_close`, `ap_device_session_wake` (od 10100) |

@@ -575,9 +575,13 @@ void DeviceCore::handleClient(const control::ClientEvent& event) {
                 }
             },
             [&](const control::OperationFailed& failed) {
+                // Stejna mnozina jako ControlClient::handleError: automat po techto chybach ceka na
+                // kod dal, snimek musi rict totez. peer_offline = zadny schvalujici pocitac neni
+                // online; zadost zustava a potvrzeni jde zopakovat (pairing.md, tabulka stavu B).
                 const bool retryable = failed.error.code == control::ProtocolError::BadCode ||
                                        failed.error.code == control::ProtocolError::Throttled ||
-                                       failed.error.code == control::ProtocolError::Unavailable;
+                                       failed.error.code == control::ProtocolError::Unavailable ||
+                                       failed.error.code == control::ProtocolError::PeerOffline;
                 control::DeviceId target{};   // jen u `connect`, jinak nuly
                 std::string       application;
                 switch (failed.operation) {
@@ -972,6 +976,19 @@ Result<std::unique_ptr<Device>> Device::open(Options options) {
 }
 
 Device::~Device() { disconnect(); }
+
+Result<crypto::P256PublicKey> Device::selfUserKey() const {
+    DeviceCore& core = *core_;
+    const std::lock_guard<std::mutex> lock(core.mutex);
+    const std::optional<control::ClientAccount> account = core.profile->account();
+    if (!account.has_value()) return makeError(ErrorCode::NotFound, "the profile has no account yet");
+    return account->user_public_key;
+}
+
+bool Device::profileCreated() const noexcept {
+    // created() se nastavi jen v Profile::open a pak se nemeni - zamek neni treba.
+    return core_->profile->created();
+}
 
 DeviceStatus Device::status() const {
     DeviceCore& core = *core_;
