@@ -84,4 +84,14 @@ Result<std::unique_ptr<NativeKeyPair>> createNative(std::string_view kind, std::
 // vrati Unsupported - zda to vadi, rozhoduje PlatformDeviceKeys::deleteKeys podle znacky.
 Status deleteNative(std::string_view kind, std::string_view slot_hex);
 
+// ---- Doplnek add/linux-keys: klice druhu, ktery potrebuje slozku profilu ---------------------------
+// Totez co openNative / createNative / deleteNative, navic se slozkou profilu (metadata_dir), kam druh
+// smi ukladat sve soubory (Linux "linux_file": skalary v souboru profilu). PlatformDeviceKeys vola jen
+// tyto varianty. macOS, Windows a os_store_none slozku nepotrebuji a jen preposilaji na funkce vyse.
+Result<std::unique_ptr<NativeKeyPair>> openNativeAt(std::string_view kind, std::string_view slot_hex,
+                                                    std::string_view metadata_dir);
+Result<std::unique_ptr<NativeKeyPair>> createNativeAt(std::string_view kind, std::string_view slot_hex,
+                                                      std::string_view metadata_dir);
+Status deleteNativeAt(std::string_view kind, std::string_view slot_hex, std::string_view metadata_dir);
+
 }  // namespace ithaca::crypto::platform
