@@ -336,7 +336,10 @@ kterou se překládá. Chyby a `Result` / `Status`: viz [core](core.md) (`ok()`,
 `crypto::P256Signature key_agreement_signature`. Python `core.describe_device_list(bytes)` vrací
 záznam s klíči `version`, `list_hash`, `previous_list_hash`, `user_id`, `realm`, `issued_at` a
 `devices` (seznam záznamů `device_id`, `name`, `device_class`, `added_at`, `signing_key`,
-`key_agreement_key`; bajtová pole jako `bytes`). **Jen najít toto zařízení nebo ukázat seznam**
+`key_agreement_key`; bajtová pole jako `bytes`). `decodeSignedDeviceList`, `parseDeviceList` ani
+`describe_device_list` podpis seznamu neověřují; u `signedDeviceList()` to není potřeba, profil
+přijímá jen seznam ověřený klíčem účtu. Toto zařízení v seznamu najdete porovnáním
+`entry.device_id == status().device_id`. **Jen najít toto zařízení nebo ukázat seznam**
 umí už `devices()` (`DeviceRecord`, pole `this_device`); `signedDeviceList()` je pro klíče a pro
 předání seznamu dál.
 Podpis seznamu klíčem účtu (`selfUserKey()`) knihovna ověřila už při přijetí. Po každé nové verzi
@@ -372,9 +375,13 @@ s prázdným id (`register`, `device_add_request`, `hello`, `mailbox_fetch`, `pu
 jeden rozpracovaný stejného druhu, takže se párují jménem `operation`. Nové zařízení B si `pairing_id`
 ukládat nemusí: za běhu ho má ve `status().pairing_id` a konec žádosti nese `pairing_id` přímo
 v události (`device_add_ended` i `commitment_lost` hned po restartu, kdy `status().pairing_id` už je
-prázdné). Po restartu B rozhodne první `connected` (`Connected`): je-li pak `status().pairing_id`
-vyplněné, žádost pokračuje; jinak buď hned za `connected` přijde `device_add_ended` (např.
-`commitment_lost` nebo `rejected` – žádost skončila za výpadku), nebo žádost neběží. Události `device_add_completed` / `device_add_ended` dostává jen nové
+prázdné). Po restartu B rozhodne první `connected` (`device::Connected`). Pořadí je pevné: `status().pairing_id`
+je doplněné už ve chvíli, kdy je `connected` ve frontě; je-li vyplněné, žádost pokračuje. Skončila-li
+žádost za výpadku (`commitment_lost`, `rejected`), knihovna zařadí `device_add_ended` do fronty
+**hned za** `connected` při zpracování téže odpovědi relay – bez čekání a bez časového limitu. Když
+tedy fronta za `connected` nic takového nenese, žádost neběží. Události jsou typy ve jmenném
+prostoru `ithaca::ap::device` (`device::OperationFailed`, `device::DeviceAddEnded` s polem
+`std::string reason`, `device::DeviceAddCompleted`, `device::Connected`, `device::DeviceStatus`). Události `device_add_completed` / `device_add_ended` dostává jen nové
 zařízení B (A dostane `device_add_resolved`). Porovnání `OperationFailed::id` s `control::Id16`:
 `std::equal(id.begin(), id.end(), pairing_id.begin(), pairing_id.end())`. Co znamená který `reason`, popisuje tabulka událostí níže a [pairing.md](../ap/pairing.md).
 Strana A zná `pairing_id` z `device_add_requested` / `pendingRequests()` a sama ho předává do
