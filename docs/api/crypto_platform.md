@@ -20,7 +20,7 @@ není (server bez grafiky), soubor v profilu.
 | D-Bus relace | Sběrnice zpráv přihlášeného uživatele (`DBUS_SESSION_BUS_ADDRESS` nebo `$XDG_RUNTIME_DIR/bus`). Když není, trezor se ani nezkouší. |
 | libsecret | Systémová knihovna (`libsecret-1`) pro Secret Service. Při překladu volitelná: bez ní zbude jen souborová záloha. |
 | výchozí kolekce | Sbírka položek v trezoru, kam se ukládá (alias `default`, obvykle „login“). Zamčená kolekce = trezor je, ale nepustí. |
-| `link` bez přepisu | Systémové volání `link()`: vytvoří druhé jméno už zapsaného souboru a selže (`EEXIST`), když cílové jméno existuje. Tak vznikne soubor „jen když ještě není“ bez okna mezi kontrolou a zápisem. |
+| `link` bez přepisu | Systémové volání `link()`: vytvoří druhé jméno (pevný odkaz) už zapsaného souboru a selže s chybou `EEXIST` („jméno už existuje“), když cílové jméno existuje. Tak vznikne soubor „jen když ještě není“ bez okna mezi kontrolou a zápisem. |
 | `secret-tool` | Program z balíčku libsecret pro práci s trezorem z příkazové řádky (hledání a mazání položek podle atributů). |
 | záložní cesta | Když první druh úložiště při **zakládání** není k dispozici (`Unsupported`), `open()` použije další druh a důvod dá do `fallbackReason()`. U uložených klíčů se nikdy nepoužije. |
 | `ap` (Python) | Balíček `ithaca.ap` – Python nad C API knihovny ([ap_python](ap_python.md)); chyby jsou výjimky `ap.ApError` s atributy `name` (jméno kódu, např. `"Unsupported"`), `code` a `message`. |
@@ -35,10 +35,13 @@ Dvě věci, obě v úložišti, které spravuje operační systém, ne v souboru
   i tajemství `PlatformSecretStore` leží v souboru profilu chráněném jen právy 0600. Je to vědomá
   výjimka z pravidla „nikdy slabší úložiště“ (rozhodnutí pro server bez grafiky, kde trezor není):
   platí jen při **zakládání**, nikdy u uložených dat, a je vidět ve stavu (`storeKind()`, `storage()`,
-  `fallbackReason()`, `backendName()`). Kdo ji nechce, po `open()` s `created()` = `true` a
-  `storeKind()` = `linux_file` klíče smaže (`deleteKeys`) a skončí chybou.
+  `fallbackReason()`, `backendName()`). Kdo ji nechce, otevírá s `allow_software_file = false`: bez
+  trezoru pak `open()` vrátí `Unsupported` a nic nezaloží, a existující profil `linux_file` také
+  `Unsupported` (nic se nesmaže; přechod do trezoru = `deleteKeys` a nový `open()`).
 
-Aplikace stav pozná ze `storage()` a má ho uživateli ukázat.
+Aplikace stav pozná ze `storage()` a má ho uživateli ukázat. **Pozor:** `DeviceKeyStorage::File`
+znamená dvě různé úrovně ochrany (`windows_cng` chráněný DPAPI, `linux_file` jen práva 0600).
+O bezpečnostní politice proto rozhodujte podle `storeKind()`, ne podle `storage()`.
 
 Aplikace obvykle **nepoužívá `PlatformDeviceKeys` přímo**: C API `ap_device_open` s `"key_store": "platform"`
 (Python `ap.Device(..., key_store="platform")`) klíče otevře v [ap_c](ap_c.md) a předá je fasádě
@@ -171,7 +174,7 @@ jsou výjimky `ap.ApError` (podtřídy `InvalidArgumentError`, `FormatError`, `V
 | `account_or_profile_id` | rozliší profily; obvykle `profileIdFromDirectory(složka_profilu)` (povinné) |
 | `metadata_dir` | složka pro značku a zámek (povinná). `open()` ji sám založí s právy jen pro uživatele (`io::ensurePrivateDirectory`); volat `ensurePrivateDirectory` předem není nutné |
 | `create_if_missing` | `true` (výchozí): když klíče nejsou, založí je; `false`: `NotFound` |
-| `allow_software_file` | `true` (výchozí): na Linuxu bez trezoru se při zakládání použije souborová záloha `linux_file`. `false`: místo ní `open()` vrátí `Unsupported` a nic nezaloží (text chyby obsahuje `allow_software_file=false`). Platí jen pro zakládání: existující značka `linux_file` se otevře. Na macOS a Windows nic nemění. C API `"allow_software_file"`, Python `allow_software_file=` |
+| `allow_software_file` | `true` (výchozí): na Linuxu bez trezoru se při zakládání použije souborová záloha `linux_file`. `false`: místo ní `open()` vrátí `Unsupported` a nic nezaloží (text chyby obsahuje `allow_software_file=false`); existující profil `linux_file` také `Unsupported`, nic se nesmaže. `deleteKeys` volbu ignoruje. Na macOS a Windows nic nemění. C API `"allow_software_file"`, Python `allow_software_file=` |
 | `use_hardware` | Na Linuxu nic nemění (žádný druh není čip). Jinde: `true` (výchozí): nejdřív čip (Secure Enclave, TPM). Když čip na stroji není nebo k němu aplikace nemá oprávnění (`Unsupported` od čipu), `open()` **sám pokračuje** dalším druhem (`macos_keychain`, `windows_cng`); `Unsupported` vrátí, až když není žádný druh. Jiná chyba čipu (`Device`) se vrátí hned. `false`: čip se přeskočí. Platí jen pro zakládání: existující značka se otevře v úložišti, které uvádí (identita se nemění) |
 
 Metody:
@@ -187,7 +190,9 @@ Metody:
   otevření. Tajemství `PlatformSecretStore` téhož profilu **nemaže** (to je `deleteSecret`). Nic smazat = OK.
   Na Linuxu: značka `linux_keyring` a trezor nedostupný nebo zamčený → chyba (`Unsupported` / `Device`)
   a značka zůstane; u značky `linux_file` zamčený trezor vrátí chybu `Device` (položku trezoru nejde
-  ověřit), ale soubor klíčů i značka se smažou.
+  ověřit), ale soubor klíčů i značka se smažou – profil je pryč, `Device` jen hlásí, že v trezoru může
+  zůstat osiřelá položka `pdk/v1`. Ta by při dalším `open()` vedla na `Format`; uklidí ji opakované
+  `deleteKeys` po odemčení trezoru.
   Čip, ke kterému proces nemá přístup (macOS bez entitlementu, Windows bez TPM), vrátí `Unsupported`
   jen tehdy, když značka profilu říká, že klíče jsou právě v něm (jinak by smazání hlásilo úspěch a klíč
   v čipu zůstal); značka pak zůstane, takže další `deleteKeys` chybu hlásí znovu. Poškozená nebo cizí
@@ -301,7 +306,10 @@ SHA-256 vázaný na profil):
 
 - vzniká atomicky: dočasný soubor `<jméno>.tmp.<16 hex>` s právy 0600 → zápis → `fsync` → `link` bez
   přepisu → `fsync` složky. Jakmile je cíl na místě, zápis uspěl (selhání úklidu dočasného jména nebo
-  `fsync` složky už se nehlásí, aby volající nesmazal, na co cíl ukazuje);
+  `fsync` složky už se nehlásí, aby volající nesmazal, na co cíl ukazuje: obsah je zapsaný a `fsync`
+  souboru prošel, riziko je jen ztráta jména po výpadku napájení). `EEXIST` znamená „už existuje“
+  (u klíčů bez značky `Format`, u tajemství vyhraje dřívější zápis); souborový systém bez pevných odkazů
+  (FAT, exFAT, některé síťové svazky) → `Io` – profil musí ležet na běžném linuxovém souborovém systému;
 - čte se jen přes popisovač otevřený bez následování odkazu ve složce otevřené také bez následování odkazu.
   Odkaz (symlink), jiný než běžný soubor, cizí vlastník nebo práva pro skupinu či ostatní (u souboru
   i u složky) → `VerificationFailed`. Poškozený obsah → `Format`;
@@ -345,7 +353,7 @@ dostupný, vrátí `Device` a záznam nechá. Zamčený trezor při zakládání
 | soubor | není | tajemství ze souboru | totéž | přepis souboru |
 | soubor | zamčený | tajemství ze souboru | totéž | `Device` |
 | poškozený | je | `Format` | `Format` | nové tajemství v trezoru + ukazatel |
-| poškozený | není / zamčený | `Format` | `Format` | `Device` (mohl to být ukazatel; nejdřív `deleteSecret`) |
+| poškozený | není / zamčený | `Format` | `Format` | `Device` (mohl to být ukazatel). Cesta ven: odemknout nebo spustit trezor a `storeSecret` zopakovat; na serveru bez trezoru `deleteSecret` (poškozený záznam smaže, protože nejde o čitelný ukazatel) a znovu `loadOrCreateSecret` – původní tajemství je tím ztracené |
 
 Odkaz, cizí vlastník nebo volná práva záznamu či složky = `VerificationFailed` u všech funkcí kromě
 `deleteSecret` (ta odkaz ani cizí soubor nesmaže a vrátí `Io`).
@@ -371,7 +379,7 @@ s anglickým textem bez tajemství a loguje ho volající (fasáda, aplikace) sv
 |---|---|
 | `InvalidArgument` | prázdné jméno služby, účtu nebo složky; délka tajemství mimo 1–4096 |
 | `NotFound` | `create_if_missing = false` a klíče nejsou; tajemství není |
-| `Busy` | jiný proces nebo vlákno právě profil otevírá, zakládá nebo maže (zámek jen po dobu `open()` / `deleteKeys()`); u `loadOrCreateSecret` jen když tajemství během zakládání vzniklo a hned zmizelo (souběžné `deleteSecret`); na Linuxu i zápis a mazání tajemství, když zámek slotu `<metadata_dir>/.ithaca_pss_<id>.lock` drží jiný zápis nebo mazání déle než asi 5 s. Volající smí zkusit znovu po krátké pauze |
+| `Busy` | jiný proces nebo vlákno právě profil otevírá, zakládá nebo maže (zámek jen po dobu `open()` / `deleteKeys()`); u `loadOrCreateSecret` jen když tajemství během zakládání vzniklo a hned zmizelo (souběžné `deleteSecret`); na Linuxu i zápis a mazání tajemství, když zámek slotu `<metadata_dir>/.ithaca_pss_<id>.lock` drží jiný zápis nebo mazání déle než asi 5 s. Zámek se uvolní sám, jakmile druhá operace skončí (i při pádu procesu). Volající smí zkusit znovu: doporučeno 5 pokusů s pauzou 200 ms, pak chybu ukázat |
 | `Device` | úložiště OS operaci odmítlo nebo klíč, který značka slibuje, chybí; Linux: zamčený trezor, nebo trezor nedostupný u klíčů a tajemství, které v něm jsou |
 | `Format` | osiřelý klíč bez značky; poškozená značka; tajemství jiné délky |
 | `VerificationFailed` | značka s cizími právy; veřejné klíče se neshodují; Linux: soubor klíčů nebo záznam tajemství je odkaz, patří jinému uživateli nebo má práva pro skupinu či ostatní (i jeho složka) |

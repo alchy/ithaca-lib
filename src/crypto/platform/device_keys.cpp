@@ -234,6 +234,12 @@ Result<std::unique_ptr<PlatformDeviceKeys>> PlatformDeviceKeys::open(const Optio
             impl->sign_private = std::move(sign_pair.value().private_key);
             impl->agree_private = std::move(agree_pair.value().private_key);
         } else {
+            // Volajici zakazal softwarove klice v souboru: existujici profil linux_file se neotevre ani
+            // nesmaze (politika plati i pro stary profil; smazani je vedomy krok volajiciho - deleteKeys).
+            if (std::string_view(marker.value().kind) == "linux_file" && !options.allow_software_file) {
+                return makeError(ErrorCode::Unsupported,
+                                 "linux_file: allow_software_file=false and the profile keeps software keys in a file");
+            }
             Result<std::unique_ptr<platform::NativeKeyPair>> native = platform::openNativeAt(marker.value().kind, slot.value().slot_hex, options.metadata_dir);
             if (!native.ok()) {
                 // Chybejici klic i nedostupny cip (napr. aplikace bez entitlementu) = Device, ne nova identita.

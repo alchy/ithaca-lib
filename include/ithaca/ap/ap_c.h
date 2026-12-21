@@ -803,7 +803,7 @@ AP_API const char* ap_connect_failure_name(int32_t failure);
 // TPM / CNG, Linux Secret Service ("linux_keyring"), bez trezoru soubor profilu ("linux_file"). options_json: {"service": jmeno sluzby (povinne), "metadata_dir": slozka profilu (povinna;
 // zalozi se jen pro uzivatele), "account": id profilu (prazdne = odvozene z metadata_dir), "create":
 // bool (vychozi true), "use_hardware": bool (vychozi true), "allow_software_file": bool (vychozi true;
-// false = Linux bez trezoru vrati AP_UNSUPPORTED misto souborove zalohy "linux_file")}. out_info_json (smi byt NULL):
+// false = Linux bez trezoru i existujici profil "linux_file" vrati AP_UNSUPPORTED, nic se nesmaze)}. out_info_json (smi byt NULL):
 // {"store_kind": jmeno uloziste, "storage": "enclave"|"tpm"|"keychain"|"file"|"keyring", "fallback_reason":
 // text (proc ne cip nebo trezor, "" = bez zalozni cesty), "created": bool}. Linux bez trezoru: "linux_file"
 // (softwarove klice v souboru 0600, duvod ve fallback_reason). Jine systemy: AP_UNSUPPORTED.

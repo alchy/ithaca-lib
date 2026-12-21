@@ -58,8 +58,9 @@ public:
         std::string metadata_dir;            // slozka pro znacku; zalozi se jako soukroma (io::ensurePrivateDirectory)
         bool        create_if_missing = true;   // false: kdyz klice nejsou, NotFound
         bool        use_hardware = true;        // jen pri zakladani; false: rovnou macos_keychain / windows_cng. Existujici znacka se otevre v ulozisti, ktere uvadi.
-        // Doplnek add/linux-keys, jen pri zakladani: false = souborova zaloha "linux_file" se nepouzije;
-        // bez trezoru pak open() vrati Unsupported a nic nezalozi. Existujici znacka linux_file se otevre.
+        // Doplnek add/linux-keys: false = softwarove klice v souboru ("linux_file") se nepouziji. Bez
+        // trezoru open() vrati Unsupported a nic nezalozi; existujici profil linux_file take Unsupported
+        // (nic se nesmaze, prechod na trezor = deleteKeys + novy open). deleteKeys volbu ignoruje.
         bool        allow_software_file = true;
     };
 

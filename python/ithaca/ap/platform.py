@@ -98,7 +98,8 @@ class PlatformDeviceKeys(DeviceKeys):
         """Otevre nebo zalozi klice. account None = odvozeny z metadata_dir.
 
         allow_software_file=False: na Linuxu bez trezoru ApError (Unsupported) misto souborove zalohy
-        'linux_file' (plati jen pri zakladani). Systemy bez uloziste OS: ApError (Unsupported).
+        'linux_file'; existujici profil 'linux_file' take Unsupported (nic se nesmaze). Systemy bez
+        uloziste OS: ApError (Unsupported).
         """
         out = ffi.new("ap_device_keys**")
         info = ffi.new("ap_buffer*")

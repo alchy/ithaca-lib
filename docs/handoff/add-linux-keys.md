@@ -18,14 +18,20 @@ mazani klicu). Slouceni do main dela koordinator.
 ## Stav (aktualizuj pri kazdem commitu)
 - [x] kod: linux_store.cpp, secret_file_posix.cpp, secret_service_{libsecret,none}.cpp, os_store_linux.cpp,
       os_store_native_at.cpp (forwardery *At pro macOS/Windows/none), device_keys.cpp (kKinds 5/6, *At, Keyring)
-- [x] testy macOS: cely beh 219/219 (tests/crypto_platform/linux proti ithaca_crypto_platform_linux_sim)
-- [ ] Linux kontejner (podman, debian bookworm, libsecret 0.20.5): bezi / viz report
+- [x] volba Options::allow_software_file (C API "allow_software_file", Python allow_software_file=):
+      aplikace muze souborovou zalohu pri zakladani zakazat (bez trezoru pak Unsupported)
+- [x] testy macOS: cely beh 219/219 (b812148; tests/crypto_platform/linux proti ithaca_crypto_platform_linux_sim)
+- [ ] Linux kontejner (podman, debian bookworm, libsecret 0.20.5) nad b812148: viz report
 - [x] docs/api/crypto_platform.md, ap_c.h, python platform.py + test_platform.py (LinuxFileTests), code-map
-- [ ] Haiku H2 kola (max 4) nad docs/api/crypto_platform.md; vystupy v docs/handoff/add-linux-keys/
-- [ ] Opus review souborove zalohy a soubehu
+- [x] Haiku H2 kola 1-3 (+4) - viz add-linux-keys/haiku-log.md
+- [x] Opus review souborove zalohy a soubehu: opraveny nalezy 1 (vypadek trezoru = Device), 2 (libsecret
+      bez odemykani; zbytkove okno zdokumentovano), 3 (uklid .tmp v remove), 4 (zapis plati po link/rename),
+      5 (zamek slotu .ithaca_pss_<id>.lock), 6 (load znovu pri zmene ukazatele), 7 (zamcena polozka = Device),
+      9b, 10b (hardlink), 11 (allow_software_file + doc). Neopraveno: 8 (zdokumentovano), 9a (stary obsah
+      pri replace bez nul, zdokumentovano), 10a (predci slozky), 12 (GDBus pamet - limit libsecret).
 - Nove repo: vetev add/linux-file-keystore (worktree .testenv/wt-new-linux-file): KeyStoreKind
   "linux_file" v contract/schema/account.toml (+ apgen code), device_translate, fallback.used
-  device_keys_file_store v app_runtime.cpp.
+  device_keys_file_store v app_runtime.cpp, slovnicek.
 
 ## Jak overit
 - macOS: `./ithaca-lib-run.sh test -DITHACA_LIB_WITH_AP=ON`

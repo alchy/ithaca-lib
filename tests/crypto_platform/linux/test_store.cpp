@@ -197,14 +197,27 @@ TEST_CASE("linux keys: allow_software_file = false - bez trezoru Unsupported a n
     CHECK(opened.value()->storeKind() == "linux_keyring");
 }
 
-TEST_CASE("linux keys: allow_software_file = false otevre existujici znacku linux_file (plati jen pri zakladani)") {
+TEST_CASE("linux keys: allow_software_file = false odmitne i existujici profil linux_file a nic nesmaze") {
     KeysFixture fixture;
     fixture.service.fake->setState(FakeSecretService::State::Missing);
     { REQUIRE(PlatformDeviceKeys::open(fixture.options).ok()); }
     fixture.options.allow_software_file = false;
+    auto refused = PlatformDeviceKeys::open(fixture.options);
+    REQUIRE_FALSE(refused.ok());
+    CHECK(refused.error().code == ErrorCode::Unsupported);
+    CHECK(filesWith(fixture.options.metadata_dir, ".key").size() == 1);
+    fixture.options.allow_software_file = true;
     auto again = PlatformDeviceKeys::open(fixture.options);
     REQUIRE(again.ok());
     CHECK(again.value()->storeKind() == "linux_file");
+    // Prechod na trezor: vedome smazani a nove zalozeni.
+    again.value().reset();
+    REQUIRE(PlatformDeviceKeys::deleteKeys(fixture.options).ok());
+    fixture.service.fake->setState(FakeSecretService::State::Available);
+    fixture.options.allow_software_file = false;
+    auto moved = PlatformDeviceKeys::open(fixture.options);
+    REQUIRE(moved.ok());
+    CHECK(moved.value()->storeKind() == "linux_keyring");
 }
 
 TEST_CASE("linux keys: zamceny trezor pri zakladani = Device, zadna zaloha do souboru") {

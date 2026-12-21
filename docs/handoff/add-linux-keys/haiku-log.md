@@ -34,3 +34,16 @@ predmet. Kriticka cast: nejvys 4 kola.
   deleteStoredKeys maze i znacku; use_hardware na Linuxu; zkouska novych klicu na Linuxu; tabulka
   stavu PlatformSecretStore na Linuxu; pojmy link a secret-tool; priklad reportStorage; slovnicek.
 - Neopraveno: odkazy na io/core/crypto mimo vstupy (H2 dava jen dokument komponenty - zamer).
+
+## Kolo 4 - posledni (zmrazeny commit b812148)
+- Verdikt: s vyhradami (1 blokujici, 9 podstatnych, 4 drobne). Vystup: haiku-h2-r4.md.
+- Overeni: ukazka C++ se prelozi, Python py_compile OK.
+- Opraveno: blokujici - allow_software_file=false odmitne i existujici profil linux_file (Unsupported,
+  nic nesmaze; test); storage() File vs storeKind() (politika podle storeKind); deleteKeys linux_file pri
+  zamcenem trezoru (co znamena Device, jak uklidit); link/EEXIST a FS bez pevnych odkazu (Io);
+  zduvodneni neohlasovaneho fsync slozky; cesta ven z poskozeneho zaznamu; Busy - doporucene opakovani.
+- Neopraveno (mimo predmet nebo zamer): ErrorCode Timeout/Cancelled a slovnicek "Chyba ap" (obecne core);
+  Status vs Result.error() (popsano v Pojmech); prekryv s io/ap_profile (zduvodneno v dokumentu);
+  drobne: describe(), nazvy create/create_if_missing (stavajici API), kdo loguje fallback.used.
+- Stop pravidlo: 4 kola vycerpana; zbyvajici podstatne body uz kryje cilene Opus review (bezpecnost
+  a soubeh souborove zalohy) - viz add-linux-keys.md.
