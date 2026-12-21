@@ -441,7 +441,7 @@ Odpověď kromě dosavadního `warnings` (tvar beze změny) nese výsledek kontr
 {"kind": "architecture:design", "status": "ok", "count": 52,
  "checked_at": "2026-12-21T00:31:05Z", "evaluated_at": "2026-12-21T09:12:40Z", "stale": false,
  "branch": "main", "commit": "b34b5db", "run_id": 7, "warnings": [],
- "sources": [{"path": "/…/architecture/design/app-apchat.json", "mtime": "2026-12-20T22:10:00Z", "size": 18233}]}
+ "sources": [{"path": "/…/architecture/design/app-example.json", "mtime": "2026-12-20T22:10:00Z", "size": 18233}]}
 ```
 
 | Pole | Význam |
