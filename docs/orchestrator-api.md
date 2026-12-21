@@ -413,15 +413,20 @@ Tvar architektury (`orchestrator/architecture.py`, další klíče se tolerují)
   Výstup: `{generated_at, components, modules: {modul: {files, components: {komponenta: {hlavička: [symboly]}},
   depends_mismatch: [{file, missing, extra}]}}, reverse: {komponenta: {modul: [hlavičky]}}, errors}`.
   `depends_mismatch` = rozdíl skutečných includů proti ručním `@depends` souboru. Jméno v `@depends` s prefixem
-  (`ithaca:core`) se mapuje na komponentu knihovny (část za posledním `:`).
+  (`ithaca:core`) se mapuje na komponentu knihovny (část za posledním `:`); ve výstupu (`missing`, `extra`) jsou
+  vždy jména komponent bez prefixu (`core`). Skript je `orchestrator/library_usage.py` v kořeni ithaca-lib.
   Volby (výchozí chování beze změny):
   - `--exclude <cesta>` (opakovatelně, relativně ke kořeni projektu): adresář se neskenuje, např. `deps`, když
     projekt má knihovnu jako submodul a skenuje jinou kopii; kořen knihovny a datová složka se vynechávají vždy.
   - `--depends-mode transitive`: deklarovaná komponenta není „extra“, když ji includované komponenty potřebují
     tranzitivně podle `docs/layers.json` knihovny (konvence projektů, které v `@depends` uvádějí i tranzitivní
-    části); `direct` (výchozí) = jen přímé includy. „Chybí“ se počítá vždy z přímých includů.
+    části); `direct` (výchozí) = jen přímé includy. „Chybí“ se i v režimu `transitive` počítá jen z přímých
+    includů: tranzitivně potřebná komponenta, která v `@depends` není, se jako chybějící NEhlásí.
   - `--extra-separate`: soubory s nadbytečnými `@depends` jdou do `depends_extra: [{file, extra}]` modulu,
-    `depends_mismatch` pak nese jen chybějící (`extra: []`). Výstup má navíc `options`.
+    `depends_mismatch` pak nese jen chybějící (`extra: []`). Soubor s oběma stavy je v obou polích se stejnou
+    cestou, např. `depends_mismatch: [{"file": "src/b.cpp", "missing": ["log"], "extra": []}]` a
+    `depends_extra: [{"file": "src/b.cpp", "extra": ["io"]}]`. Výstup má navíc
+    `options: {exclude, depends_mode, extra_separate}`.
 
 ### Dokumentace a plachty
 
