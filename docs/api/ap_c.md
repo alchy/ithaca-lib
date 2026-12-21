@@ -192,6 +192,9 @@ s `role = "user"` (výstup 32 B), text k zobrazení
 `ap_device_status` (`int32_t ap_device_status(const ap_device*, ap_buffer* out_json);`) v klíči
 `"safety_code"` jako 64 hex znaků malými písmeny (a `"safety_code_display"` ve tvaru k zobrazení);
 klíč chybí, když účet není. Tamtéž `"registration"` (`"unregistered"` · `"registered"` · `"lost"`).
+JSON z `ap_device_status` je UTF-8 **bez koncové nuly** (délka je `size`) a kompaktní (bez mezer,
+např. `"registration":"registered"`); v produkci ho čtěte parserem JSON. Text `ap_fingerprint_text(…, "hex", …)`
+je přesně hodnota `"safety_code"` (64 malých hex znaků), takže jde porovnat přímo.
 Typ `ap_buffer` je `{uint8_t* data; size_t size;}`. Volby `ap_device_open` jsou JSON: cestu
 v `"profile"` zapište jako řetězec JSON (uvozovku a zpětné lomítko escapujte, `\"` a `\\`).
 

@@ -104,6 +104,11 @@ procesoru: **big-endian** (`Be`, nejvyšší bajt první – síťové pořadí,
 - Chyby (krátká data, nesmyslná hodnota) řeší kód volajícího; v knihovně se hlásí typem
   `ithaca::Status` z `<ithaca/core/result.h>`: `ithaca::okStatus()` = úspěch,
   `ithaca::makeError(ithaca::ErrorCode::Format, "text")` = chyba (kódy a `Result<T>` viz [`core.md`](core.md)).
+  Doporučené kódy: `Format` = data jsou kratší, než formát žádá, nebo hodnota v nich nedává smysl;
+  `InvalidArgument` = volající předal hodnotu, která se do pole nevejde (např. délka nad `UINT32_MAX`
+  pro 4 B pole); chyby souboru (`NotFound`, `Io`) hlásí kód, který soubor otevírá – `endian.h` soubory nečte.
+- Hodnota, která se do pole nevejde, se **tiše ořízne** převodem typu (`static_cast<uint32_t>`);
+  kontrolu rozsahu dělá volající před zápisem (viz `makeFrame` níže).
 
 **Proč jen C++ (ne C API ani Python).** Jde o vnitřní pomocníky pro C++ kód nad knihovnou (vlastní
 binární formáty, rámce, čítače), ne o funkci protokolu. Volání přes hranici C nebo z Pythonu by
@@ -111,27 +116,34 @@ stálo víc než samotný posun bitů; v C je to pár řádků s posuny a Python
 (`struct.pack(">I", x)` = big-endian, `"<I"` = little-endian). Proto `endian.h` nemá protějšek
 v `ap_c.h` ani v balíčcích Pythonu.
 
-Příklad: rozložení záhlaví je jen ilustrace. Délka v něm počítá **jen data za záhlavím**.
+Příklad (obě pořadí v jednom záhlaví): rozložení je jen ilustrace. Délka v něm počítá **jen data za záhlavím**.
 
 ```cpp
 #include <ithaca/core/result.h>
 #include <ithaca/util/endian.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 // Zahlavi ramce (14 B): 2 B typ (big-endian), 4 B delka dat (big-endian),
 // 8 B cas v ms (little-endian); za nim `delka` bajtu dat.
 constexpr size_t kFrameHeaderSize = 14;
 
-std::vector<uint8_t> makeFrame(uint16_t type, uint64_t time_ms, const std::vector<uint8_t>& payload) {
-    std::vector<uint8_t> frame(kFrameHeaderSize + payload.size());
+// Delka dat musi projit 4 B polem; bez kontroly by ji static_cast tise oriznul.
+ithaca::Status makeFrame(uint16_t type, uint64_t time_ms, const std::vector<uint8_t>& payload,
+                         std::vector<uint8_t>& frame) {
+    if (payload.size() > std::numeric_limits<uint32_t>::max()) {
+        return ithaca::makeError(ithaca::ErrorCode::InvalidArgument, "payload longer than 4 GiB");
+    }
+    frame.assign(kFrameHeaderSize + payload.size(), 0);
     ithaca::util::putBe16(frame.data(), type);
     ithaca::util::putBe32(frame.data() + 2, static_cast<uint32_t>(payload.size()));
     ithaca::util::putLe64(frame.data() + 6, time_ms);
-    for (size_t index = 0; index < payload.size(); ++index) frame[kFrameHeaderSize + index] = payload[index];
-    return frame;
+    std::copy(payload.begin(), payload.end(), frame.begin() + kFrameHeaderSize);
+    return ithaca::okStatus();
 }
 
 // Cteni: delku hlida volajici - funkce get* ji nekontroluji.
