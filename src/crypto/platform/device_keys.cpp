@@ -186,7 +186,8 @@ Result<std::string> PlatformDeviceKeys::profileIdFromDirectory(std::string_view 
     const std::string          text = util::u8str(path.lexically_normal());
     const Result<Sha256Digest> digest = sha256(ByteView(reinterpret_cast<const uint8_t*>(text.data()), text.size()));
     if (!digest.ok()) return digest.error();
-    // Vlastni hex: crypto_platform nesmi na ap_codec (toHexLower), viz docs/layers.json.
+    // Vlastni hex: crypto_platform nesmi na ap_codec (toHexLower), viz docs/layers.json; io::hashHex
+    // umi jen CRC-32 (uint32_t), ne obecne bajty.
     static constexpr char kDigits[] = "0123456789abcdef";
     std::string           out;
     for (const uint8_t byte : digest.value()) {

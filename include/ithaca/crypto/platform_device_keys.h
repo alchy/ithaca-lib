@@ -56,7 +56,7 @@ public:
     // Chyba: InvalidArgument (prazdna volba), NotFound (klice nejsou a create_if_missing == false),
     // Busy, Device (uloziste OS selhalo nebo klic ke znacce chybi), VerificationFailed (klic v OS
     // nesedi ke znacce nebo znacka nema prava jen pro uzivatele), Format (poskozena znacka, osirely klic),
-    // Unsupported (platforma bez uloziste), Io.
+    // Unsupported (platforma bez uloziste), Io, Internal (selhani SHA-256, nahody nebo samotestu P-256).
     static Result<std::unique_ptr<PlatformDeviceKeys>> open(const Options& options);
 
     // Id profilu: 64 malych hex znaku SHA-256 absolutni normalizovane cesty slozky (ruzne profily

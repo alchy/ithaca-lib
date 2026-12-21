@@ -26,7 +26,7 @@ namespace ithaca::crypto::platform {
 namespace {
 
 // Vlastnik reference CoreFoundation (CFRelease pri zaniku). Podobny Owned v crypto/system_trust_macos.cpp
-// je lokalni v jinem souboru main (add-only: main se nemeni); sdilena sablona = navrh do backlogu.
+// je lokalni v jinem souboru hlavniho stromu ithaca-lib (add-only: ten se nemeni); sdilena sablona = navrh do backlogu.
 template <typename Ref>
 class CfOwned {
 public:
@@ -113,6 +113,8 @@ Result<bool> addPassword(const SecretSlot& slot, ByteView secret) {
 // -34018 errSecMissingEntitlement: proces bez entitlementu (CLI, test, adhoc podpis) Secure Enclave nesmi.
 // errSecParam a errSecNoSuchAttr vraci SecKeyCreateRandomKey, kdyz stroj nebo SDK atribut
 // kSecAttrTokenIDSecureEnclave nezna (Mac bez cipu T2/Apple Silicon): i to znamena "cip neni".
+// Stejne se cte i vysledek hledani a mazani klice v cipu (dotaz nese tentyz atribut). Existujici znacku
+// to nezrusi: device_keys.cpp z Unsupported u druhu ze znacky dela Device a text nese kod OSStatus.
 bool secureEnclaveUnavailable(long code) noexcept {
     return code == -34018 || code == errSecUnimplemented || code == errSecNotAvailable || code == errSecParam ||
            code == errSecNoSuchAttr;

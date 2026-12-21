@@ -55,7 +55,7 @@ se nevolají ani z GUI vlákna (pravidlo „GUI nikdy nečeká“); volá je pra
 | `ithaca/io/hash.h` | `hashBytes`, `hashText`, `hashFile`, `hashHex`, `crcOfHandle`, `canonicalJson`, `canonicalNumber`, `hashJson` – otisk obsahu a kanonický JSON |
 | `ithaca/io/prefs.h` | `AppPrefs`, `readPrefs`, `writePrefs`, `RecentList`, `prefsFile`, `loadPrefsFile`, `savePrefsFile` – předvolby v `<app>.prefs.json` |
 | `ithaca/io/layered_config.h` | `LayeredConfig`, `ConfigLayer`, `configEnvName` – výchozí hodnoty → uživatelský soubor → prostředí a příkazová řádka |
-| `ithaca/io/private_file.h` | `writePrivateFile` (atomický zápis souboru jen pro uživatele: POSIX `0600`, Windows chráněný ACL), `isPrivateFile`, `readPrivateFile` / `readPrivateFileInto` (fail-closed čtení, viz [níže](#soukromý-soubor-čtení-a-skartace)), `shredFile` (přepis nulami a smazání), `FileLock` (výhradní zámek souborem proti druhému procesu; druhý pokus dostane hned `Busy`, zámek zaniká s objektem i s procesem) |
+| `ithaca/io/private_file.h` | `writePrivateFile` (atomický zápis souboru jen pro uživatele: POSIX `0600`, Windows chráněný ACL), `isPrivateFile` (`true` = jen pro uživatele, `false` = volná práva nebo cizí vlastník; chybí → `NotFound`, práva nejdou přečíst → `Io`), `readPrivateFile` / `readPrivateFileInto` (fail-closed čtení, viz [níže](#soukromý-soubor-čtení-a-skartace)), `shredFile` (přepis nulami a smazání), `FileLock` (výhradní zámek souborem proti druhému procesu; druhý pokus dostane hned `Busy`, zámek zaniká s objektem i s procesem) |
 | `ithaca/io/work_dir.h` | `workDirPath`, `prepareWorkDir`, `isWorkDir`, `clearWorkDir`, `isValidWorkName` – smazatelná pracovní složka nástroje |
 
 **Soukromá složka (`ithaca/io/private_file.h`; doplněk ithaca-lib č. 19 ze seznamu S19).** Složka,

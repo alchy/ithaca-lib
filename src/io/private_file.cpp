@@ -675,6 +675,7 @@ Status ensurePrivateDirectory(const std::string& path) {
         }
     }
     if (owner_descriptor != nullptr) LocalFree(owner_descriptor);
+    // Vysledek zavreni se nehlasi: handle jen cetl a menil ACL, zmena uz je zapsana (SetSecurityInfo).
     CloseHandle(handle);
     return result;
 #else
@@ -701,6 +702,7 @@ Status ensurePrivateDirectory(const std::string& path) {
     } else if ((info.st_mode & 07777) != 0700 && ::fchmod(fd, 0700) != 0) {
         result = ioError("cannot set the mode 0700 on " + path + ": " + std::strerror(errno));
     }
+    // Vysledek zavreni se nehlasi: popisovac je jen pro cteni a fchmod uz probehl, nic se neztrati.
     ::close(fd);
     return result;
 #endif

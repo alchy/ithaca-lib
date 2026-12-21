@@ -140,7 +140,10 @@ Result<HttpResponse> httpGet(const RelayAddress& relay, std::string_view path_an
 `HttpResponse` = `head` (`HttpHead`: `status` jako `int` a `header("jmeno")`) a `body` (`std::string`).
 **Stav jiný než 200 chyba není**: `httpGet` vrátí `ok()` a stav je v `head.status`; jak ho naložit,
 rozhoduje volající (ukázka níže z něj dělá `Io`). `ConnectFailure` (je-li předán) dostane důvod selhání
-spojení (`dns`, `tcp`, `tls`, `certificate`, `timeout`). `RelayAddress{"host", 443}` je přímé složení,
+spojení: výčet `ConnectFailure` (`transport/link.h`) má hodnoty `None` (výchozí, bez selhání spojení,
+např. neplatný argument), `Dns`, `Tcp`, `Tls`, `Certificate`, `WebSocket`, `Timeout`, `Proxy`; text dá
+`connectFailureName`. Jméno nebo jiné hodnoty v `path_and_query` kóduje volající (`httpGet` cestu nemění,
+jen odmítne řídicí znaky); jméno DNS z písmen, číslic, `-` a `.` kódování nepotřebuje. `RelayAddress{"host", 443}` je přímé složení,
 `RelayAddress::parse("host")` přijme i text s portem a bez portu dá 443 (`kDefaultRelayPort`);
 `RelayAddress` má pole `host` (`std::string`) a `port` (`uint16_t`). Meze času jsou v `TransportOptions`:
 `connect_timeout_ms` (TCP, výchozí 10 s) a `open_timeout_ms` (celý požadavek, výchozí 20 s); mez těla

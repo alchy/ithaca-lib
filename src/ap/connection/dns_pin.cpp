@@ -1,7 +1,7 @@
 // @component ap_connection
 // @purpose   Rozbor DNS TXT zaznamu v=ap1, rozliseni verejnych DNS jmen a HTTPS DoH dotaz na `_ap.<host>` (Cloudflare, pri nedostupnosti Google).
 // @depends   crypto, ap_codec, ap_secure, ap_transport
-// @thread    any
+// @thread    worker (lookup blokuje na siti; rozbor sam je bez I/O)
 //
 // Prevzato z WIP (audit-fixes, src/ap/connection/dns_pin.cpp) temer beze zmeny: rozbor a dotaz jsou
 // stejne; dotaz pouziva transport::httpGet s hlavickou Accept: application/dns-json (Cloudflare jinou

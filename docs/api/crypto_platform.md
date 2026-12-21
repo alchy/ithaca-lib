@@ -76,6 +76,7 @@ v OS chybí, **nikdy nezaloží novou identitu potichu**.
 |---|---|
 | `ithaca/crypto/platform_device_keys.h` | `PlatformDeviceKeys`, `PlatformDeviceKeys::Options` |
 | `ithaca/crypto/platform_secret_store.h` | `PlatformSecretStore`, `kDefaultPlatformSecretSize` (32), `kMaxPlatformSecretSize` (4096) |
+| `ithaca/io/private_file.h` | `io::ensurePrivateDirectory` – vkládá volající, který složku profilu zakládá sám (komponenta [io](io.md)) |
 
 ## Signatury
 
@@ -128,7 +129,8 @@ Python (`from ithaca.ap import platform`): `ensure_private_directory(cesta)`, `i
 `DeviceKeys` s atributy `store_kind`, `storage` (`"enclave"`, `"tpm"`, `"keychain"`, `"file"`),
 `fallback_reason` (text, `""` = bez záložní cesty), `created` a metodou `describe()`; `account=None` = id odvozené
 z `metadata_dir` jako `profileIdFromDirectory`), `PlatformDeviceKeys.delete(service, metadata_dir, *, account=None)`.
-Chyby jsou výjimky `ap.ApError` (podtřídy `InvalidArgumentError`, `FormatError`, `VerificationFailedError`,
+Chyby všech funkcí `platform.*` (i `ensure_private_directory` a zakládání složky v `PlatformDeviceKeys.open`)
+jsou výjimky `ap.ApError` (podtřídy `InvalidArgumentError`, `FormatError`, `VerificationFailedError`,
 `InternalError`; ostatní kódy jako `ap.ApError` s `name` = `"NotFound"`, `"Busy"`, `"Device"`, `"Unsupported"`, `"Io"`).
 
 ## `PlatformDeviceKeys`
@@ -148,14 +150,15 @@ Metody:
 - `open(options)` → `Result<std::unique_ptr<PlatformDeviceKeys>>` – otevře, nebo založí. Nové klíče
   před zápisem značky projdou zkouškou: klíče v čipu / CNG podpis + ověření a ECDH proti dočasnému klíči,
   u `macos_keychain` zpětné načtení uložených klíčů z klíčenky.
-- `profileIdFromDirectory(cesta)` → 64 hex znaků (SHA-256 normalizované absolutní cesty).
+- `profileIdFromDirectory(cesta)` → 64 hex znaků (SHA-256 normalizované absolutní cesty). Složka nemusí
+  existovat (cesta se jen přepočte na absolutní); prázdná cesta → `InvalidArgument`.
 - `deleteKeys(options)` → smaže klíče všech druhů, tajemství i značku (i bez otevření). Nic smazat = OK.
   Čip, ke kterému proces nemá přístup (macOS bez entitlementu, Windows bez TPM), vrátí `Unsupported`
   jen tehdy, když značka profilu říká, že klíče jsou právě v něm (jinak by smazání hlásilo úspěch a klíč
   v čipu zůstal); značka pak zůstane, takže další `deleteKeys` chybu hlásí znovu. Poškozená nebo cizí
   značka smazání neblokuje: druh klíčů je pak neznámý, `Unsupported` se nehlásí a klíč v čipu, který
   proces nevidí, může zůstat bez značky (při dalším `open()` s přístupem k čipu → `Format`, osiřelý klíč). Totéž platí pro klíčenku: když selže smazání tajemství druhu ze značky,
-  značka zůstane. `deleteKeys` bere stejný zámek profilu jako `open()` (souběh = `Busy`). Jen půlka páru v čipu (pád mezi založením klíčů) = `Format` při `open()`.
+  značka zůstane. `deleteKeys` bere stejný zámek profilu jako `open()` (souběh = `Busy`); když složka profilu ještě neexistuje, není co zamknout a mazání běží bez zámku (souběh s prvním `open()` téhož profilu tím chráněn není – mazání a první založení profilu nespouštějte zároveň). Jen půlka páru v čipu (pád mezi založením klíčů) = `Format` při `open()`.
 - `sign`, `signingPublicKey`, `agree`, `keyAgreementPublicKey` – port `DeviceKeys`. `sign` vrací
   `P256Signature` = `std::array<uint8_t, 64>` (r‖s, Low-S), bajty jsou přímo prvky pole
   ([crypto](crypto.md)). Python podpis nenabízí: klíče zařízení v Pythonu používá `ap.Device`
