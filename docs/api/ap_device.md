@@ -311,14 +311,22 @@ C: viz [ap_c.md – Obsah verze 10300](ap_c.md#obsah-verze-10300) (buffer uvoln�
 
 ### Seznam zařízení účtu, id vlastní žádosti, id odmítnutého požadavku, volba „zůstat odpojen“ (od 10400)
 
-Doplňky (jen přidávají, `AP_API_VERSION` 10400). Žádný nepotřebuje spojení a žádný nenese tajemství. Navíc události `device_add_completed` a `device_add_ended` nesou `pairing_id` žádosti, která skončila (C++ pole `pairing_id`).
+Doplňky (jen přidávají, `AP_API_VERSION` 10400). Žádný nepotřebuje spojení a žádný nenese tajemství. Navíc události `device_add_completed` a `device_add_ended` nesou `pairing_id` žádosti, která skončila (C++ pole `control::Id16 pairing_id`, vždy vyplněné; Python `bytes`).
+Typy: `control::Id16` = `std::array<uint8_t, 16>`, `control::DeviceId` = `std::array<uint8_t, 32>`
+(`<ithaca/ap/control/messages.h>`, vkládá ho `device.h`). Události se čtou frontou `waitEvents(timeout_ms)`
+jako `device::Event` (`std::variant`, viz [Události](#události-waitevents)); v Pythonu `dev.wait_events()`
+dává objekty s atributy podle sloupce Pole. Vlastní `device_id` je `status().device_id`. Zda knihovna
+doplňky má, zjistí aplikace v C/Pythonu z `ap_api_version() >= 10400`; v C++ je dává hlavička, se
+kterou se překládá. Chyby a `Result` / `Status`: viz [core](core.md) (`ok()`, `value()`, `error()`,
+`ithaca::makeError(code, text)`, `okStatus()`). Python: `ap.NotFoundError`, `ap.InvalidArgumentError`
+(potomci `ap.ApError`).
 
 | C++ | C | Python | Co dává |
 |---|---|---|---|
 | `Result<std::vector<uint8_t>> Device::signedDeviceList() const` | `int32_t ap_device_signed_device_list(const ap_device*, ap_buffer* out_list)` | `signed_device_list() -> bytes` | bajty drženého podepsaného seznamu zařízení účtu, přesně jak je uložil profil. Chyba `NotFound` / `AP_NOT_FOUND` / `ap.NotFoundError` = profil účet nemá. |
 | `DeviceStatus::pairing_id` (`std::optional<control::Id16>`) | `"pairing_id"` v `ap_device_status` (hex, nebo `null`) | `status().pairing_id` (`bytes` nebo `None`) | nové zařízení (B): id vlastní rozpracované žádosti o přidání (od `device_add_started` do konce). Po obnovení spojení se vezme z `hello.pending`. Mimo kroky `device_add_waiting_*` je prázdné. |
 | `OperationFailed::id` (`std::vector<uint8_t>`) | `"request_ref"` v události `operation_failed` (hex, `""` = bez id) | `event.request_ref` (`bytes`) | id odmítnutého požadavku, podle kterého aplikace spáruje odmítnutí se svým požadavkem (viz níže). |
-| nastavení `connection.user_disconnected` (`Settings::user_disconnected`) | `ap_device_set_setting(dev, "connection.user_disconnected", "true")`; ve stavu `"settings"` | `set_setting(...)`, `status().settings["connection.user_disconnected"]` | volba aplikace „uživatel se ručně odpojil“: `"true"` nebo `"false"` (výchozí), jiná hodnota `InvalidArgument`. Uloží se do profilu, takže přežije restart. Mění se i za běžícího spojení. |
+| nastavení `connection.user_disconnected` (`setSetting(key, value)` → `Status`; čtení `status().settings.user_disconnected`, `bool`) | `ap_device_set_setting(dev, "connection.user_disconnected", "true")`; čtení: klíč v objektu `"settings"` JSON z `ap_device_status` | `set_setting(key, value)`; čtení `status().settings["connection.user_disconnected"]` (`bool`) | volba aplikace „uživatel se ručně odpojil“: `"true"` nebo `"false"` (výchozí), jiná hodnota `InvalidArgument`. Uloží se do profilu, takže přežije restart. Mění se i za běžícího spojení. |
 
 **Jak přečíst seznam:** `identity::decodeSignedDeviceList(bytes)` dá `list_bytes` a podpis.
 `identity::parseDeviceList(list_bytes)` pak dá `DeviceList` se zařízeními (`DeviceEntry`:
@@ -340,9 +348,23 @@ Podpis seznamu klíčem účtu (`selfUserKey()`) knihovna ověřila už při př
 | `contact_remove` | bajty textu `peer_user_id` |
 | `register`, `device_add_request`, `hello`, `mailbox_fetch`, `push_*` | prázdné |
 
-**Volba `connection.user_disconnected`:** knihovna ji jen ukládá; `connect()` ji nekontroluje.
-Rozhoduje aplikace: typicky ji nastaví na `"true"` při ručním odpojení a na `"false"` při ručním
-připojení. Při buzení z pozadí (push) se pak podle ní nepřipojí, ani po restartu procesu.
+**Volba `connection.user_disconnected`:** knihovna ji jen ukládá – nastavení spojení **neodpojí** ani
+nepřipojí a `connect()` ji nekontroluje. Odpojení a připojení dělají `disconnect()` / `connect()`
+(C++ `void disconnect()`, `Status connect()`; Python `dev.disconnect()`, `dev.connect()`).
+Rozhoduje aplikace: typicky při ručním odpojení nastaví `"true"` a zavolá `disconnect()`, při ručním
+připojení nastaví `"false"` a zavolá `connect()`. Při buzení z pozadí (push) se pak podle volby
+nepřipojí, ani po restartu procesu. Jiná hodnota než `"true"` / `"false"` = `InvalidArgument`
+(Python `ap.InvalidArgumentError`).
+
+**Párování podle id:** aplikace si při odeslání požadavku zapamatuje jeho id (handle pozvánky,
+`target_device_id`, `pairing_id` …) a `request_ref` z `operation_failed` porovná s ním. Požadavky
+s prázdným id (`register`, `device_add_request`, `hello`, `mailbox_fetch`, `push_*`) jsou vždy nejvýš
+jeden rozpracovaný stejného druhu, takže se párují jménem `operation`. Nové zařízení B si `pairing_id`
+ukládat nemusí: za běhu ho má ve `status().pairing_id` a konec žádosti nese `pairing_id` přímo
+v události (`device_add_ended` i `commitment_lost` hned po restartu, kdy `status().pairing_id` už je
+prázdné). Co znamená který `reason`, popisuje tabulka událostí níže a [pairing.md](../ap/pairing.md).
+Strana A zná `pairing_id` z `device_add_requested` / `pendingRequests()` a sama ho předává do
+`claimDeviceAdd(pairing_id)`, `approveDeviceAdd(pairing_id)` atd.
 
 ```cpp
 #include <ithaca/ap/device/device.h>
@@ -373,14 +395,18 @@ Status listOwnDevices(device::Device& me) {
 ```
 
 ```python
+import sys
 from ithaca import ap
+from ithaca.ap import core
 
-with ap.Device("/tmp/profil") as dev:
+with ap.Device(sys.argv[1] if len(sys.argv) > 1 else "/tmp/profil") as dev:
     try:
-        held = dev.signed_device_list()         # bytes; rozbor: ithaca.ap.core.describe_device_list(held)
+        held = dev.signed_device_list()         # bytes
+        listing = core.describe_device_list(held)   # dict: "version", "user_id", "devices": [...] (podpis neověřuje)
     except ap.NotFoundError:
         held = None                             # účet ještě není
     dev.set_setting("connection.user_disconnected", "true")   # ruční odpojení, přežije restart
+    dev.disconnect()
     stay_offline = dev.status().settings["connection.user_disconnected"]   # True
     pairing_id = dev.status().pairing_id        # None mimo rozpracované přidání tohoto zařízení
 ```
