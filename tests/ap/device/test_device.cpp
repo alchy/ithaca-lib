@@ -67,11 +67,17 @@ TEST_CASE("device: otevreni zalozi profil; stav, nastaveni a nove otevreni") {
         CHECK(opened->setSetting("relay", "not a relay").code == ErrorCode::InvalidArgument);
         CHECK(opened->setSetting("unknown", "x").code == ErrorCode::InvalidArgument);
         CHECK(opened->status().settings.name == "PC-pracovna");
+        // Volba aplikace "zustat odpojen": true/false, i za spojeni (knihovna ji jen uklada).
+        CHECK_FALSE(opened->status().settings.user_disconnected);
+        CHECK(opened->setSetting("connection.user_disconnected", "maybe").code == ErrorCode::InvalidArgument);
+        CHECK(opened->setSetting("connection.user_disconnected", "true").ok());
+        CHECK(opened->status().settings.user_disconnected);
     }
     const std::unique_ptr<device::Device> reopened = openDevice(dir.str());
     CHECK(reopened->status().device_id == device_id);
     CHECK(reopened->status().settings.name == "PC-pracovna");
     CHECK(reopened->status().settings.relay == "relay.example.org");
+    CHECK(reopened->status().settings.user_disconnected);   // prezije restart
 }
 
 TEST_CASE("device: profil smi mit otevreny jediny objekt; create = false profil nezaklada") {
@@ -362,6 +368,7 @@ TEST_CASE("device: selfUserKey a profileCreated - bez uctu NotFound, s uctem kli
     }
     // Ucet do profilu primo (jako po registraci): prvni seznam s timto zarizenim.
     crypto::P256PublicKey user_public_key{};
+    std::vector<uint8_t>  stored_list;
     {
         profile::Profile::Options options;
         options.directory = dir.str();
@@ -392,6 +399,7 @@ TEST_CASE("device: selfUserKey a profileCreated - bez uctu NotFound, s uctem kli
         account.wrapped_user_key = wrapped.value();
         REQUIRE_MESSAGE(held.storeAccount(account, "ap").ok(), "storeAccount");
         user_public_key = user.value().public_key;
+        stored_list = list.value().signed_device_list;
     }
     const std::unique_ptr<device::Device> reopened = openDevice(dir.str());
     CHECK_FALSE(reopened->profileCreated());
@@ -403,7 +411,19 @@ TEST_CASE("device: selfUserKey a profileCreated - bez uctu NotFound, s uctem kli
     REQUIRE(code.ok());
     REQUIRE(reopened->status().safety_code.has_value());
     CHECK(*reopened->status().safety_code == code.value());
-    // Po resetAccount (bez spojeni) klic zase neni.
+    // Drzeny podepsany seznam: presne bajty ulozene profilem; rozbor da toto zarizeni s klici.
+    const Result<std::vector<uint8_t>> list = reopened->signedDeviceList();
+    REQUIRE_MESSAGE(list.ok(), errorText(list.error()));
+    CHECK(list.value() == stored_list);
+    const Result<identity::SignedDeviceList> signed_list = identity::decodeSignedDeviceList(list.value());
+    REQUIRE(signed_list.ok());
+    const Result<identity::DeviceList> parsed = identity::parseDeviceList(signed_list.value().list_bytes);
+    REQUIRE(parsed.ok());
+    REQUIRE(parsed.value().devices.size() == 1);
+    CHECK(parsed.value().devices[0].device_id == reopened->status().device_id);
+    CHECK_FALSE(reopened->status().pairing_id.has_value());   // B bez rozpracovaneho pridani
+    // Po resetAccount (bez spojeni) klic ani seznam zase nejsou.
     REQUIRE(reopened->resetAccount().ok());
     CHECK(reopened->selfUserKey().error().code == ErrorCode::NotFound);
+    CHECK(reopened->signedDeviceList().error().code == ErrorCode::NotFound);
 }

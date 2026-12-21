@@ -93,7 +93,7 @@ session.value()->close();
 | Skupina | Metody |
 |---|---|
 | otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `protocol_versions` (výchozí `{1}`; `{1, 2}` zapne párování se závazkem, schránku a push), `require_pairing_commitment` (výchozí `false`; `true` = žádost o přidání bez závazku se odmítne i na spojení verze 1 – nové aplikace bez zařízení verze 1), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
-| stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `selfUserKey()` → `Result<crypto::P256PublicKey>` a `profileCreated()` → `bool` (viz [Klíč vlastního účtu a první spuštění](#klíč-vlastního-účtu-a-první-spuštění)); `logger()` – logger událostí protokolu; `setSetting(key, value)` → `Status` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
+| stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `selfUserKey()` → `Result<crypto::P256PublicKey>` a `profileCreated()` → `bool` (viz [Klíč vlastního účtu a první spuštění](#klíč-vlastního-účtu-a-první-spuštění)); `logger()` – logger událostí protokolu; `setSetting(key, value)` → `Status` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`, `connection.user_disconnected`); `signedDeviceList()` (od 10400); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
@@ -309,6 +309,129 @@ with ap.Device("/tmp/profil") as dev:
 
 C: viz [ap_c.md – Obsah verze 10300](ap_c.md#obsah-verze-10300) (buffer uvolní `ap_buffer_free`).
 
+### Seznam zařízení účtu, id vlastní žádosti, id odmítnutého požadavku, volba „zůstat odpojen“ (od 10400)
+
+Doplňky (jen přidávají, `AP_API_VERSION` 10400). Žádný nepotřebuje spojení a žádný nenese tajemství. Navíc události `device_add_completed` a `device_add_ended` nesou `pairing_id` žádosti, která skončila (C++ pole `control::Id16 pairing_id`, vždy vyplněné; Python `bytes`).
+Typy: `control::Id16` = `std::array<uint8_t, 16>`, `control::DeviceId` = `std::array<uint8_t, 32>`
+(`<ithaca/ap/control/messages.h>`, vkládá ho `device.h`). Události se čtou frontou `waitEvents(timeout_ms)`
+jako `device::Event` (`std::variant`, viz [Události](#události-waitevents)); v Pythonu `dev.wait_events()`
+dává objekty s atributy podle sloupce Pole. Vlastní `device_id` je `status().device_id`. Zda knihovna
+doplňky má, zjistí aplikace v C z `ap_api_version() >= 10400`, v Pythonu z `ithaca.ap.core.API_VERSION >= 10400` (tatáž hodnota); v C++ je dává hlavička, se
+kterou se překládá. Chyby a `Result` / `Status`: viz [core](core.md) (`ok()`, `value()`, `error()`,
+`ithaca::makeError(code, text)`, `okStatus()`). Python: `ap.NotFoundError`, `ap.InvalidArgumentError`
+(potomci `ap.ApError`).
+
+| C++ | C | Python | Co dává |
+|---|---|---|---|
+| `Result<std::vector<uint8_t>> Device::signedDeviceList() const` | `int32_t ap_device_signed_device_list(const ap_device*, ap_buffer* out_list)` | `signed_device_list() -> bytes` | bajty drženého podepsaného seznamu zařízení účtu, přesně jak je uložil profil. Chyba `NotFound` / `AP_NOT_FOUND` / `ap.NotFoundError` = profil účet nemá. |
+| `DeviceStatus::pairing_id` (`std::optional<control::Id16>`) | `"pairing_id"` v `ap_device_status` (hex, nebo `null`) | `status().pairing_id` (`bytes` nebo `None`) | nové zařízení (B): id vlastní rozpracované žádosti o přidání, od `device_add_started` do konce žádosti (`status().pending` je některé z `device_add_waiting_code` – čeká se na kód TOTP, `device_add_waiting_pairing` – čeká se na porovnání kódu, `device_add_waiting_approval` – čeká se na schválení na A; výčet `device::PendingOperation`). Po restartu je prázdné do připojení; relay pak v odpovědi na úvodní zprávu spojení (`hello`) pošle rozpracovanou žádost a pole se doplní. Jinak prázdné. |
+| `OperationFailed::id` (`std::vector<uint8_t>`; ostatní pole: `std::string operation`, `std::string error`, `uint32_t retry_after`) | `"request_ref"` v události `operation_failed` (hex, `""` = bez id) | `event.request_ref` (`bytes`) | id odmítnutého požadavku, podle kterého aplikace spáruje odmítnutí se svým požadavkem (viz níže). |
+| nastavení `connection.user_disconnected` (`setSetting(key, value)` → `Status`; čtení `status().settings.user_disconnected`, `bool`) | `ap_device_set_setting(dev, "connection.user_disconnected", "true")`; čtení: klíč v objektu `"settings"` JSON z `ap_device_status` | `set_setting(key, value)`; čtení `status().settings["connection.user_disconnected"]` (`bool`) | volba aplikace „uživatel se ručně odpojil“: `"true"` nebo `"false"` (výchozí), jiná hodnota `InvalidArgument`. Uloží se do profilu, takže přežije restart. Mění se i za běžícího spojení. |
+
+**Jak přečíst seznam:** `identity::decodeSignedDeviceList(bytes)` dá `list_bytes` a podpis.
+`identity::parseDeviceList(list_bytes)` pak dá `DeviceList` se zařízeními (`<ithaca/ap/identity/device_list.h>`,
+[ap_identity](ap_identity.md)). `identity::DeviceEntry`: `std::string name`, `uint64_t added_at`,
+`control::DeviceId device_id`, `crypto::P256PublicKey signing_key` (`std::array<uint8_t, 65>`),
+`identity::DeviceClass device_class`, `crypto::P256PublicKey key_agreement_key`,
+`crypto::P256Signature key_agreement_signature`. Python `core.describe_device_list(bytes)` vrací
+záznam s klíči `version`, `list_hash`, `previous_list_hash`, `user_id`, `realm`, `issued_at` a
+`devices` (seznam záznamů `device_id`, `name`, `device_class`, `added_at`, `signing_key`,
+`key_agreement_key`; bajtová pole jako `bytes`). `decodeSignedDeviceList`, `parseDeviceList` ani
+`describe_device_list` podpis seznamu neověřují; u `signedDeviceList()` to není potřeba, profil
+přijímá jen seznam ověřený klíčem účtu. Toto zařízení v seznamu najdete porovnáním
+`entry.device_id == status().device_id`. **Jen najít toto zařízení nebo ukázat seznam**
+umí už `devices()` (`DeviceRecord`, pole `this_device`); `signedDeviceList()` je pro klíče a pro
+předání seznamu dál.
+Podpis seznamu klíčem účtu (`selfUserKey()`) knihovna ověřila už při přijetí. Po každé nové verzi
+(událost `devices_changed`) vrací metoda nový obsah. Typické použití: aplikace pošle seznam kontaktu
+(v pozvánce) a z něj bere klíče vlastních zařízení.
+
+**Co je v `id` odmítnutého požadavku** (stejné jako `control::OperationFailed::id`):
+
+| Operace (`operation`) | `id` |
+|---|---|
+| `register_confirm`, `register_cancel` | `registration_id` (16 B) |
+| `device_add_*` kromě `device_add_request` | `pairing_id` (16 B) |
+| `connect`, `mailbox_put` | `target_device_id` (32 B) |
+| `mailbox_ack` | zřetězená 16B id položek |
+| `invite_*` | handle pozvánky (8 B) |
+| `group_edges_sync` | bajty textu `group_id` |
+| `contact_remove` | bajty textu `peer_user_id` |
+| `register`, `device_add_request`, `hello`, `mailbox_fetch`, `push_*` | prázdné |
+
+**Volba `connection.user_disconnected`:** knihovna ji jen ukládá – nastavení spojení **neodpojí** ani
+nepřipojí a `connect()` ji nekontroluje. Odpojení a připojení dělají `disconnect()` / `connect()`
+(C++ `void disconnect()`, `Status connect()`; Python `dev.disconnect()`, `dev.connect()`).
+Rozhoduje aplikace: typicky při ručním odpojení nastaví `"true"` a zavolá `disconnect()`, při ručním
+připojení nastaví `"false"` a zavolá `connect()`. Když `connect()` / `waitConnected()` selže, volbu
+nechte `"false"` (uživatel se připojit chtěl; `connect()` dál zkouší spojení sám, `waitConnected`
+jen přestane čekat). Při buzení z pozadí (push) se pak podle volby nepřipojí, ani po restartu
+procesu. Jiná hodnota než `"true"` / `"false"` = `InvalidArgument`
+(Python `ap.InvalidArgumentError`).
+
+**Párování podle id:** aplikace si při odeslání požadavku zapamatuje jeho id (handle pozvánky,
+`target_device_id`, `pairing_id` …) a `request_ref` z `operation_failed` porovná s ním. Požadavky
+s prázdným id (`register`, `device_add_request`, `hello`, `mailbox_fetch`, `push_*`) jsou vždy nejvýš
+jeden rozpracovaný stejného druhu, takže se párují jménem `operation`. Nové zařízení B si `pairing_id`
+ukládat nemusí: za běhu ho má ve `status().pairing_id` a konec žádosti nese `pairing_id` přímo
+v události (`device_add_ended` i `commitment_lost` hned po restartu, kdy `status().pairing_id` už je
+prázdné). Po restartu B rozhodne první `connected` (`device::Connected`). Pořadí je pevné: `status().pairing_id`
+je doplněné už ve chvíli, kdy je `connected` ve frontě; je-li vyplněné, žádost pokračuje. Skončila-li
+žádost za výpadku (`commitment_lost`, `rejected`), knihovna zařadí `device_add_ended` do fronty
+**hned za** `connected` při zpracování téže odpovědi relay – bez čekání a bez časového limitu. Když
+tedy fronta za `connected` nic takového nenese, žádost neběží. Události jsou typy ve jmenném
+prostoru `ithaca::ap::device` (`device::OperationFailed`, `device::DeviceAddEnded` s polem
+`std::string reason`, `device::DeviceAddCompleted`, `device::Connected`, `device::DeviceStatus`). Události `device_add_completed` / `device_add_ended` dostává jen nové
+zařízení B (A dostane `device_add_resolved`). Porovnání `OperationFailed::id` s `control::Id16`:
+`std::equal(id.begin(), id.end(), pairing_id.begin(), pairing_id.end())`. Co znamená který `reason`, popisuje tabulka událostí níže a [pairing.md](../ap/pairing.md).
+Strana A zná `pairing_id` z `device_add_requested` / `pendingRequests()` a sama ho předává do
+`claimDeviceAdd(pairing_id)`, `approveDeviceAdd(pairing_id)` atd.
+
+```cpp
+#include <ithaca/ap/device/device.h>
+#include <ithaca/ap/identity/device_list.h>
+
+#include <cstdio>
+
+using namespace ithaca;
+using namespace ithaca::ap;
+
+// Vypise vlastni zarizeni uctu ze drzeneho seznamu a zapamatuje rucni odpojeni.
+Status listOwnDevices(device::Device& me) {
+    const Result<std::vector<uint8_t>> held = me.signedDeviceList();
+    if (!held.ok()) return held.error();                     // NotFound = ucet jeste neni
+    const Result<identity::SignedDeviceList> signed_list = identity::decodeSignedDeviceList(held.value());
+    if (!signed_list.ok()) return signed_list.error();
+    const Result<identity::DeviceList> list = identity::parseDeviceList(signed_list.value().list_bytes);
+    if (!list.ok()) return list.error();
+    for (const identity::DeviceEntry& entry : list.value().devices) {
+        std::printf("%s: klic pro sifrovani %zu B\n", entry.name.c_str(), entry.key_agreement_key.size());
+    }
+    // Uzivatel kliknul "Odpojit": volba prezije restart, aplikace se pak z pozadi nepripoji.
+    const Status stored = me.setSetting("connection.user_disconnected", "true");
+    if (!stored.ok()) return stored;
+    me.disconnect();
+    return okStatus();
+}
+```
+
+```python
+import sys
+from ithaca import ap
+from ithaca.ap import core
+
+with ap.Device(sys.argv[1] if len(sys.argv) > 1 else "/tmp/profil") as dev:
+    try:
+        held = dev.signed_device_list()         # bytes
+        listing = core.describe_device_list(held)   # dict: "version", "user_id", "devices": [...] (podpis neověřuje)
+    except ap.NotFoundError:
+        held = None                             # účet ještě není
+    dev.set_setting("connection.user_disconnected", "true")   # ruční odpojení, přežije restart
+    dev.disconnect()
+    stay_offline = dev.status().settings["connection.user_disconnected"]   # True
+    pairing_id = dev.status().pairing_id        # None mimo rozpracované přidání tohoto zařízení
+```
+
 ### Verze 2: QR a krátký kód, schránka, push, typovaný `peer_offline`
 
 `Options::protocol_versions = {1, 2}` (výchozí `{1}`); vyjednaná verze je v
@@ -388,8 +511,8 @@ začít znovu.
 | `registration_ended` | `RegistrationEnded` | bez účtu | `reason` (`expired`, `cancelled`) |
 | `device_add_started` | `DeviceAddStarted` | žádost je u relay – zeptat se na kód z telefonu | `expires_at` |
 | `pairing_code_ready` | `PairingCodeReady` | verze 1 (`pairing_qr` prázdné): ukázat párovací kód, po porovnání `confirmPairingCode()`; verze 2: ukázat QR a čekat na `pairing_sas_ready` | `pairing_code`, `pairing_qr`, `pairing_sas` (zde prázdné) |
-| `device_add_completed` | `DeviceAddCompleted` | zařízení je v účtu, účet je v profilu | `user_id`, `safety_code` |
-| `device_add_ended` | `DeviceAddEnded` | bez výsledku | `reason` = `rejected` · `expired` · `discarded` · `commitment_lost` (verze 2) |
+| `device_add_completed` | `DeviceAddCompleted` | zařízení je v účtu, účet je v profilu | `user_id`, `safety_code`, `pairing_id` (od 10400) |
+| `device_add_ended` | `DeviceAddEnded` | bez výsledku | `reason` = `rejected` · `expired` · `discarded` · `commitment_lost` (verze 2); `pairing_id` (od 10400) – i u `commitment_lost` hned po restartu, kdy `status().pairing_id` už je prázdné |
 | `device_add_requested` | `DeviceAddRequested` | jiné zařízení žádá o přidání (jen počítač účtu) | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `replaces_device_id`, verze 2: `commitment`, `pairing_sas` |
 | `device_add_resolved` | `DeviceAddResolved` | žádost je vyřízená | `pairing_id`, `outcome`, `by_this_device` |
 | `devices_changed` | `DevicesChanged` | seznam nebo stav zařízení se změnil – přečíst `devices()` | `device_list_version` |
@@ -402,7 +525,7 @@ začít znovu.
 | `mailbox_fetched` | `MailboxFetched` | verze 2: položky schránky | `items` [`item_id`, `from_device_id`, `box`, `stored_at`, `expires_at`], `more` |
 | `mailbox_acked` | `MailboxAcked` | verze 2: položky smazány | `item_ids` |
 | `mailbox_available` | `MailboxAvailable` | verze 2: ve schránce čekají položky – `fetchMailbox()` | `pending_items` |
-| `operation_failed` | `OperationFailed` | relay operaci odmítl | `operation`, `error`, `retry_after`; u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
+| `operation_failed` | `OperationFailed` | relay operaci odmítl | `operation`, `error`, `retry_after`, `request_ref` (C++ `id`, od 10400: id odmítnutého požadavku, viz výše); u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
 | `storage_failed` | `StorageFailed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |
 
 ## `Session` (`session.h`)

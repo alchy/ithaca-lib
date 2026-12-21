@@ -84,7 +84,11 @@ extern "C" {
 // vybiraji (take_* / wait_events), s NULL vystupem nic nevyberou.
 // 10300 (identita vlastniho uctu a profilu, jen pridava): ap_device_self_user_key,
 // ap_device_profile_created.
-#define AP_API_VERSION 10300
+// 10400 (jen pridava): ap_device_signed_device_list; udalost operation_failed nese "request_ref"
+// (hex id odmitnuteho pozadavku); device_add_completed a device_add_ended nesou "pairing_id";
+// ap_device_status nese "pairing_id" (B) a nastaveni
+// "connection.user_disconnected" (true | false, meni se i za spojeni).
+#define AP_API_VERSION 10400
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -856,6 +860,10 @@ AP_API int32_t ap_device_self_user_key(const ap_device* device, ap_buffer* out_k
 // *out_created = 1, kdyz profil zalozilo toto ap_device_open / ap_device_open_with_keys (prvni
 // spusteni), jinak 0 (Device::profileCreated). AP_INVALID_ARGUMENT = device nebo out_created je NULL.
 AP_API int32_t ap_device_profile_created(const ap_device* device, int32_t* out_created);
+// Bajty drzeneho podepsaneho seznamu zarizeni uctu (Device::signedDeviceList, od 10400). Neni
+// tajemstvi. Bez spojeni. AP_NOT_FOUND = profil ucet nema (out_list zustane {NULL, 0}).
+// AP_INVALID_ARGUMENT = device nebo out_list je NULL.
+AP_API int32_t ap_device_signed_device_list(const ap_device* device, ap_buffer* out_list);
 
 /* AP-CDEF-END */
 

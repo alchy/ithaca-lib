@@ -312,6 +312,7 @@ Status Profile::loadSettings() {
     config_->setDefault("language", "en");
     config_->setDefault("proxy", "auto");
     config_->setDefault("direct", "auto");
+    config_->setDefault("connection.user_disconnected", "false");
     const Status loaded = config_->loadUser(io::nativeVfs(), file(kSettingsSuffix));
     if (!loaded.ok()) return fail(ErrorCode::Format, "profile is damaged: " + file(kSettingsSuffix) + " (" + loaded.message + ")");
     config_->applyEnvironment(kEnvPrefix);
@@ -495,6 +496,7 @@ Settings Profile::settings() const {
     out.language = config_->getString("language");
     out.proxy = config_->getString("proxy");
     out.direct = config_->getString("direct");
+    out.user_disconnected = config_->getString("connection.user_disconnected") == "true";
     return out;
 }
 
@@ -521,6 +523,8 @@ Status Profile::setSetting(std::string_view key, std::string_view value) {
         if (!validLanguage(value)) return invalid("must be en or cs");
     } else if (key == "direct") {
         if (value != "auto" && value != "off") return invalid("must be auto or off");
+    } else if (key == "connection.user_disconnected") {
+        if (value != "true" && value != "false") return invalid("must be true or false");
     } else if (key == "proxy") {
         if (value.size() > 300 || std::any_of(value.begin(), value.end(), [](char c) { return static_cast<unsigned char>(c) <= 0x20; }))
             return invalid("must be auto, none or http://[user@]host:port");

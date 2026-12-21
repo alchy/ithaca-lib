@@ -586,7 +586,7 @@ TEST_CASE("ap_c: c_buffer.h a ap_c.h v jednom prekladu v obou poradich; ap_devic
 }
 
 TEST_CASE("ap_c: ap_device_self_user_key a ap_device_profile_created (od 10300)") {
-    CHECK(ap_api_version() >= 10300u);
+    CHECK(ap_api_version() >= 10400u);
     ap_buffer key{};
     int32_t   created = 7;
     CHECK(ap_device_self_user_key(nullptr, &key) == AP_INVALID_ARGUMENT);
@@ -610,6 +610,17 @@ TEST_CASE("ap_c: ap_device_self_user_key a ap_device_profile_created (od 10300)"
         CHECK(key.data == nullptr);
         CHECK(key.size == 0u);
         CHECK(ap_device_self_user_key(device, nullptr) == AP_INVALID_ARGUMENT);
+        // Od 10400: seznam zarizeni jen s uctem; stav nese pairing_id (null) a volbu user_disconnected.
+        ap_buffer list{};
+        CHECK(ap_device_signed_device_list(device, &list) == AP_NOT_FOUND);
+        CHECK(list.data == nullptr);
+        CHECK(ap_device_signed_device_list(device, nullptr) == AP_INVALID_ARGUMENT);
+        CHECK(ap_device_signed_device_list(nullptr, &list) == AP_INVALID_ARGUMENT);
+        ap_buffer status{};
+        REQUIRE(ap_device_status(device, &status) == AP_OK);
+        const std::string status_json = take(status);
+        CHECK(status_json.find("\"pairing_id\":null") != std::string::npos);
+        CHECK(status_json.find("\"connection.user_disconnected\":false") != std::string::npos);
         ap_device_free(device);
     }
     std::filesystem::remove_all(tmp, ec);

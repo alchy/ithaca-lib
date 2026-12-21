@@ -85,6 +85,10 @@ struct Settings {
     std::string          language = "en";                                  // jazyk textu pro uzivatele: "en" | "cs"
     std::string          proxy = "auto";                                   // HTTP proxy k relay: auto | none | http://[uzivatel@]host:port
     std::string          direct = "auto";                                  // prima cesta mezi zarizenimi (UDP): auto | off
+    // Uzivatel se rucne odpojil ("connection.user_disconnected": "true" | "false"). Knihovna ho jen
+    // uklada (connect() ho nekontroluje); aplikace podle nej po restartu nepripojuje sama (napr.
+    // buzeni z pozadi). Meni se i za beziciho spojeni.
+    bool                 user_disconnected = false;
 };
 
 // Pripnuty klic sluzby relay.
