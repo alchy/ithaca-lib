@@ -33,6 +33,11 @@ public:
         for (const auto& [key, value] : items_) out.push_back(value);
         return out;
     }
+    // Probe projde, ale store / lookup vrati Unsupported (simulace restartu demona mezi volanimi).
+    void failAfterProbe(bool on) {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        fail_after_probe_ = on;
+    }
     // Smaze polozky bez ohledu na stav (simulace "klic zmizel z trezoru").
     void wipeAll() {
         const std::lock_guard<std::mutex> lock(mutex_);
@@ -47,12 +52,14 @@ public:
                          ithaca::crypto::ByteView secret) override {
         const std::lock_guard<std::mutex> lock(mutex_);
         if (const ithaca::Status status = stateStatus(); !status.ok()) return status;
+        if (fail_after_probe_) return ithaca::makeError(ithaca::ErrorCode::Unsupported, "fake: service vanished");
         items_[keyOf(attributes)] = std::vector<uint8_t>(secret.begin(), secret.end());
         return ithaca::okStatus();
     }
     ithaca::Result<ithaca::crypto::SecretBytes> lookup(const ithaca::crypto::platform::SecretAttributes& attributes) override {
         const std::lock_guard<std::mutex> lock(mutex_);
         if (const ithaca::Status status = stateStatus(); !status.ok()) return status;
+        if (fail_after_probe_) return ithaca::makeError(ithaca::ErrorCode::Unsupported, "fake: service vanished");
         const auto found = items_.find(keyOf(attributes));
         if (found == items_.end()) return ithaca::makeError(ithaca::ErrorCode::NotFound, "fake: no such item");
         return ithaca::crypto::SecretBytes(ithaca::crypto::ByteView(found->second.data(), found->second.size()));
@@ -94,6 +101,7 @@ private:
 
     mutable std::mutex                          mutex_;
     State                                       state_ = State::Available;
+    bool                                        fail_after_probe_ = false;
     std::map<std::string, std::vector<uint8_t>> items_;
 };
 

@@ -5,7 +5,10 @@
 //
 // Doplnek add/linux-keys; preklada se jen na Linuxu, kdyz CMake najde libsecret-1. Bez sbernice D-Bus
 // relace (server bez grafiky, typicky SSH bez systemd --user) se libsecret vubec nevola, aby se nespoustel
-// dbus-launch: vraci se rovnou Unsupported. Zadne dotazy na odemceni: zamcena vychozi kolekce = Device.
+// dbus-launch: vraci se rovnou Unsupported. Zadne dotazy na odemceni: zamcena vychozi kolekce nebo
+// zamcena polozka = Device. Proto nizkourovnove API (hledani bez SECRET_SEARCH_UNLOCK, zalozeni polozky
+// v overene odemcene kolekci) misto secret_password_*, ktere umi otevrit dialog a cekat na uzivatele.
+// Zbytkove okno: kolekce se zamkne mezi kontrolou a zalozenim polozky - pak dialog muze vzniknout.
 // Tajemstvi jde do libsecret jen jako SecretValue (libsecret ho drzi v zabezpecene pameti a pri uvolneni
 // maze); texty chyb nesou jen zpravu GError, nikdy obsah.
 #include "secret_service.h"
@@ -61,14 +64,16 @@ bool serviceMissing(const GError* error) {
             case G_DBUS_ERROR_NAME_HAS_NO_OWNER:
             case G_DBUS_ERROR_NO_SERVER:
             case G_DBUS_ERROR_SPAWN_SERVICE_NOT_FOUND:
-            case G_DBUS_ERROR_SPAWN_SERVICE_INVALID:
-            case G_DBUS_ERROR_SPAWN_EXEC_FAILED:
-            case G_DBUS_ERROR_SPAWN_CHILD_EXITED:
-            case G_DBUS_ERROR_SPAWN_FAILED:
                 return true;
             default:
+                // Timeout, odepreny pristup, spadly demon (SPAWN_*): trezor je nainstalovany, jen ted
+                // nefunguje - Device, nikdy tichy prechod na soubor.
                 return false;
         }
+    }
+    if (error->domain == G_IO_ERROR) {
+        // Socket sbernice existuje, ale nikdo na nem neposloucha (stara relace).
+        return error->code == G_IO_ERROR_CONNECTION_REFUSED || error->code == G_IO_ERROR_NOT_FOUND;
     }
     return false;
 }
@@ -102,11 +107,7 @@ public:
         const std::lock_guard<std::mutex> lock(libsecretMutex());
         GError*          error = nullptr;
         ::SecretService* service = secret_service_get_sync(SECRET_SERVICE_NONE, nullptr, &error);
-        if (service == nullptr) {
-            Error failed = fromGError(error, "connect");
-            failed.code = ErrorCode::Unsupported;   // bez spojeni se sluzbou trezor pro nas neni
-            return failed;
-        }
+        if (service == nullptr) return fromGError(error, "connect");   // Unsupported jen kdyz sluzba neni
         SecretCollection* collection =
             secret_collection_for_alias_sync(service, SECRET_COLLECTION_DEFAULT, SECRET_COLLECTION_NONE, nullptr, &error);
         g_object_unref(service);
@@ -123,47 +124,106 @@ public:
     Status store(const SecretAttributes& attributes, std::string_view label, ByteView secret) override {
         if (!sessionBusPresent()) return noBus();
         const std::lock_guard<std::mutex> lock(libsecretMutex());
-        const std::string                 label_text(label);
-        GHashTable*                       table = attributeTable(attributes);
+        Result<::SecretService*>          service = connect();
+        if (!service.ok()) return service.error();
+        GError*           error = nullptr;
+        SecretCollection* collection = secret_collection_for_alias_sync(service.value(), SECRET_COLLECTION_DEFAULT,
+                                                                        SECRET_COLLECTION_NONE, nullptr, &error);
+        g_object_unref(service.value());
+        if (error != nullptr) return fromGError(error, "read default collection");
+        if (collection == nullptr) {
+            return makeError(ErrorCode::Unsupported, "linux_keyring: Secret Service unavailable (no default collection)");
+        }
+        if (secret_collection_get_locked(collection) != FALSE) {
+            g_object_unref(collection);
+            return makeError(ErrorCode::Device, "linux_keyring: default collection is locked (unlock the keyring)");
+        }
+        const std::string label_text(label);
+        GHashTable*       table = attributeTable(attributes);
         SecretValue* value = secret_value_new(reinterpret_cast<const gchar*>(secret.data()), static_cast<gssize>(secret.size()),
                                               "application/octet-stream");
-        GError*        error = nullptr;
-        const gboolean stored = secret_password_storev_binary_sync(schema(), table, SECRET_COLLECTION_DEFAULT, label_text.c_str(),
-                                                                   value, nullptr, &error);
+        SecretItem* item = secret_item_create_sync(collection, schema(), table, label_text.c_str(), value,
+                                                   SECRET_ITEM_CREATE_REPLACE, nullptr, &error);
         secret_value_unref(value);
         g_hash_table_unref(table);
-        if (!stored) return fromGError(error, "store");
+        g_object_unref(collection);
+        if (item == nullptr) return fromGError(error, "store");
+        g_object_unref(item);
         return okStatus();
     }
 
     Result<SecretBytes> lookup(const SecretAttributes& attributes) override {
         if (!sessionBusPresent()) return noBus();
         const std::lock_guard<std::mutex> lock(libsecretMutex());
-        GHashTable*  table = attributeTable(attributes);
-        GError*      error = nullptr;
-        SecretValue* value = secret_password_lookupv_binary_sync(schema(), table, nullptr, &error);
-        g_hash_table_unref(table);
-        if (error != nullptr) {
-            if (value != nullptr) secret_value_unref(value);
-            return fromGError(error, "lookup");
+        Result<GList*> found = search(attributes, true);
+        if (!found.ok()) return found.error();
+        Result<SecretBytes> out = makeError(ErrorCode::NotFound, "linux_keyring: no such item");
+        for (GList* entry = found.value(); entry != nullptr; entry = entry->next) {
+            SecretItem* item = SECRET_ITEM(entry->data);
+            if (secret_item_get_locked(item) != FALSE) {
+                // Zamcena polozka (i v jine nez vychozi kolekci): nikdy NotFound, nikdy dialog.
+                out = makeError(ErrorCode::Device, "linux_keyring: the item is locked (unlock the keyring)");
+                break;
+            }
+            if (out.ok()) continue;   // prvni odemcena polozka uz nactena; zbyle se jen kontroluji na zamek
+            SecretValue* value = secret_item_get_secret(item);
+            if (value == nullptr) {
+                out = makeError(ErrorCode::Device, "linux_keyring: the item secret could not be loaded");
+                break;
+            }
+            gsize        length = 0;
+            const gchar* data = secret_value_get(value, &length);
+            out = SecretBytes(ByteView(reinterpret_cast<const uint8_t*>(data), length));
+            secret_value_unref(value);   // libsecret pamet hodnoty vymaze sam
         }
-        if (value == nullptr) return makeError(ErrorCode::NotFound, "linux_keyring: no such item");
-        gsize          length = 0;
-        const gchar*   data = secret_value_get(value, &length);
-        SecretBytes    out(ByteView(reinterpret_cast<const uint8_t*>(data), length));
-        secret_value_unref(value);   // libsecret pamet hodnoty vymaze sam
+        g_list_free_full(found.value(), g_object_unref);
         return out;
     }
 
     Status clear(const SecretAttributes& attributes) override {
         if (!sessionBusPresent()) return noBus();
         const std::lock_guard<std::mutex> lock(libsecretMutex());
+        Result<GList*> found = search(attributes, false);
+        if (!found.ok()) return found.error();
+        Status result = okStatus();
+        for (GList* entry = found.value(); entry != nullptr && result.ok(); entry = entry->next) {
+            if (secret_item_get_locked(SECRET_ITEM(entry->data)) != FALSE) {
+                result = makeError(ErrorCode::Device, "linux_keyring: cannot delete a locked item (unlock the keyring)");
+            }
+        }
+        for (GList* entry = found.value(); entry != nullptr && result.ok(); entry = entry->next) {
+            GError* error = nullptr;
+            if (!secret_item_delete_sync(SECRET_ITEM(entry->data), nullptr, &error)) result = fromGError(error, "clear");
+        }
+        g_list_free_full(found.value(), g_object_unref);
+        return result;
+    }
+
+private:
+    // Spojeni se sluzbou (bez nacteni kolekci). Chyba: Unsupported (sluzba neni), Device.
+    static Result<::SecretService*> connect() {
+        GError*          error = nullptr;
+        ::SecretService* service = secret_service_get_sync(SECRET_SERVICE_NONE, nullptr, &error);
+        if (service == nullptr) return fromGError(error, "connect");
+        return service;
+    }
+
+    // Vsechny polozky schematu s atributy, vcetne zamcenych, BEZ odemykani (zadny dialog). Seznam patri
+    // volajicimu (g_list_free_full + g_object_unref).
+    static Result<GList*> search(const SecretAttributes& attributes, bool load_secrets) {
+        Result<::SecretService*> service = connect();
+        if (!service.ok()) return service.error();
         GHashTable* table = attributeTable(attributes);
         GError*     error = nullptr;
-        secret_password_clearv_sync(schema(), table, nullptr, &error);   // FALSE bez chyby = nic nenalezeno
+        const auto  flags = static_cast<SecretSearchFlags>(SECRET_SEARCH_ALL | (load_secrets ? SECRET_SEARCH_LOAD_SECRETS : 0));
+        GList*      items = secret_service_search_sync(service.value(), schema(), table, flags, nullptr, &error);
         g_hash_table_unref(table);
-        if (error != nullptr) return fromGError(error, "clear");
-        return okStatus();
+        g_object_unref(service.value());
+        if (error != nullptr) {
+            g_list_free_full(items, g_object_unref);
+            return fromGError(error, "search");
+        }
+        return items;
     }
 };
 

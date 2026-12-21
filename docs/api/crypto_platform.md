@@ -277,7 +277,10 @@ Které odpovědi trezoru znamenají „není“ (`Unsupported`) a které „odm�
 |---|---|
 | knihovna přeložená bez libsecret | `Unsupported` |
 | chybí D-Bus relace (`DBUS_SESSION_BUS_ADDRESS` prázdné a není `$XDG_RUNTIME_DIR/bus`) | `Unsupported` (libsecret se vůbec nevolá) |
-| spojení se službou nejde navázat; D-Bus chyby `ServiceUnknown`, `NameHasNoOwner`, `NoServer`, `Spawn*` (služba není nebo se nespustila) | `Unsupported` |
+| služba na sběrnici není: D-Bus chyby `ServiceUnknown`, `NameHasNoOwner`, `NoServer`, `SpawnServiceNotFound`; socket sběrnice bez posluchače | `Unsupported` |
+| služba je nainstalovaná, ale nefunguje: spadlý démon (ostatní `Spawn*`), timeout, odepřený přístup | `Device` (nikdy tichý přechod na soubor) |
+| `probe` prošel a další volání téže operace (zápis, zpětné čtení) vrátí „služba není“ (restart démona) | `Device` |
+| položka je zamčená (i v jiné než výchozí kolekci) | `Device` |
 | trezor nemá výchozí kolekci (alias `default`) | `Unsupported` |
 | výchozí kolekce je zamčená | `Device` |
 | jakákoli jiná chyba trezoru (odmítnutí, chyba D-Bus, timeout) | `Device` |
@@ -286,16 +289,25 @@ Které odpovědi trezoru znamenají „není“ (`Unsupported`) a které „odm�
 Profil se značkou `linux_file` zůstává v souboru, i když se trezor později objeví (nic se nepřesouvá).
 Značka `linux_file` a chybějící soubor klíčů → `Device` (nikdy nová identita); soubor klíčů bez značky
 → `Format` (osiřelý klíč, uklidí `deleteKeys`).
-Trezor se nikdy neptá na heslo (žádné okno odemčení) – zamčený trezor je chyba.
+Trezor se nikdy neptá na heslo: hledá se bez odemykání a zakládá se jen do výchozí kolekce ověřené jako
+odemčená – zamčený trezor nebo položka je chyba `Device`. Zbývá jen úzké okno, kdy se kolekce zamkne
+mezi kontrolou a založením položky; tehdy může okno odemčení vzniknout a volání čeká na uživatele.
+Výběr úložiště závisí na prostředí procesu: první založení z cronu, služby systemd, `sudo` nebo SSH bez
+D-Bus relace zvolí natrvalo `linux_file`, i když uživatel v grafickém sezení trezor má. Aplikace, která
+to nechce, zakládá s `allow_software_file = false`.
 
 Soubor klíčů `linux_file` (`.ithaca_pdk_<id>.key`, 104 B: hlavička, oba soukromé klíče, kontrolní součet
 SHA-256 vázaný na profil):
 
-- vzniká atomicky: dočasný soubor s právy 0600 → zápis → `fsync` → `link` bez přepisu → `fsync` složky;
+- vzniká atomicky: dočasný soubor `<jméno>.tmp.<16 hex>` s právy 0600 → zápis → `fsync` → `link` bez
+  přepisu → `fsync` složky. Jakmile je cíl na místě, zápis uspěl (selhání úklidu dočasného jména nebo
+  `fsync` složky už se nehlásí, aby volající nesmazal, na co cíl ukazuje);
 - čte se jen přes popisovač otevřený bez následování odkazu ve složce otevřené také bez následování odkazu.
   Odkaz (symlink), jiný než běžný soubor, cizí vlastník nebo práva pro skupinu či ostatní (u souboru
   i u složky) → `VerificationFailed`. Poškozený obsah → `Format`;
 - maže se přepisem nulami, `fsync`, smazáním a `fsync` složky; odkaz ani cizí soubor se nemaže (`Io`).
+  Smažou se i dočasné soubory `<jméno>.tmp.<16 hex>`, které po pádu zápisu zůstaly. Soubor s více
+  odkazy (hardlink) se jen odpojí bez přepisu. Starý obsah při přepisu (`storeSecret`) zaniká bez nul.
   Na SSD, v souborových systémech s kopírováním při zápisu (Btrfs, ZFS), v žurnálu a v zálohách může
   starý obsah fyzicky zůstat – přepis je jen pojistka navíc (stejně jako `io::shredFile`).
 
@@ -332,7 +344,8 @@ dostupný, vrátí `Device` a záznam nechá. Zamčený trezor při zakládání
 | soubor | je | tajemství ze souboru | totéž (jiná délka = `Format`) | nové tajemství v trezoru + ukazatel |
 | soubor | není | tajemství ze souboru | totéž | přepis souboru |
 | soubor | zamčený | tajemství ze souboru | totéž | `Device` |
-| poškozený | – | `Format` | `Format` | přepíše se podle trezoru |
+| poškozený | je | `Format` | `Format` | nové tajemství v trezoru + ukazatel |
+| poškozený | není / zamčený | `Format` | `Format` | `Device` (mohl to být ukazatel; nejdřív `deleteSecret`) |
 
 Odkaz, cizí vlastník nebo volná práva záznamu či složky = `VerificationFailed` u všech funkcí kromě
 `deleteSecret` (ta odkaz ani cizí soubor nesmaže a vrátí `Io`).
@@ -358,7 +371,7 @@ s anglickým textem bez tajemství a loguje ho volající (fasáda, aplikace) sv
 |---|---|
 | `InvalidArgument` | prázdné jméno služby, účtu nebo složky; délka tajemství mimo 1–4096 |
 | `NotFound` | `create_if_missing = false` a klíče nejsou; tajemství není |
-| `Busy` | jiný proces nebo vlákno právě profil otevírá, zakládá nebo maže (zámek jen po dobu `open()` / `deleteKeys()`); u `loadOrCreateSecret` jen když tajemství během zakládání vzniklo a hned zmizelo (souběžné `deleteSecret`). Volající smí zkusit znovu po krátké pauze |
+| `Busy` | jiný proces nebo vlákno právě profil otevírá, zakládá nebo maže (zámek jen po dobu `open()` / `deleteKeys()`); u `loadOrCreateSecret` jen když tajemství během zakládání vzniklo a hned zmizelo (souběžné `deleteSecret`); na Linuxu i zápis a mazání tajemství, když zámek slotu `<metadata_dir>/.ithaca_pss_<id>.lock` drží jiný zápis nebo mazání déle než asi 5 s. Volající smí zkusit znovu po krátké pauze |
 | `Device` | úložiště OS operaci odmítlo nebo klíč, který značka slibuje, chybí; Linux: zamčený trezor, nebo trezor nedostupný u klíčů a tajemství, které v něm jsou |
 | `Format` | osiřelý klíč bez značky; poškozená značka; tajemství jiné délky |
 | `VerificationFailed` | značka s cizími právy; veřejné klíče se neshodují; Linux: soubor klíčů nebo záznam tajemství je odkaz, patří jinému uživateli nebo má práva pro skupinu či ostatní (i jeho složka) |

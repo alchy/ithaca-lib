@@ -401,3 +401,49 @@ TEST_CASE("linux secret: soubezne loadOrCreate vrati vsem stejne tajemstvi (trez
         CHECK(filesWith(fixture.profile, ".bin").size() == 1);
     }
 }
+
+TEST_CASE("linux keys: trezor zmizi mezi probe a zapisem = Device, nikdy souborova zaloha (review 1c)") {
+    KeysFixture fixture;
+    fixture.service.fake->failAfterProbe(true);
+    const auto opened = PlatformDeviceKeys::open(fixture.options);
+    REQUIRE_FALSE(opened.ok());
+    CHECK(opened.error().code == ErrorCode::Device);
+    if (std::filesystem::exists(fixture.options.metadata_dir)) {
+        CHECK(filesWith(fixture.options.metadata_dir, ".key").empty());
+        CHECK(filesWith(fixture.options.metadata_dir, ".bin").empty());
+    }
+}
+
+TEST_CASE("linux secret: trezor zmizi mezi probe a zapisem = Device, zadny soubor s tajemstvim (review 1c)") {
+    SecretFixture fixture;
+    fixture.service.fake->failAfterProbe(true);
+    CHECK(PlatformSecretStore::loadOrCreateSecret(fixture.name, "acc", fixture.profile).error().code == ErrorCode::Device);
+    CHECK(PlatformSecretStore::storeSecret(fixture.name, "acc", fixture.profile, std::vector<uint8_t>(32, 7)).code == ErrorCode::Device);
+    CHECK(filesWith(fixture.profile, ".bin").empty());
+}
+
+TEST_CASE("linux secret: poskozeny zaznam a trezor neni = Device (zadny tichy prechod do souboru, review 9b)") {
+    SecretFixture fixture;
+    REQUIRE(PlatformSecretStore::loadOrCreateSecret(fixture.name, "acc", fixture.profile).ok());   // ukazatel do trezoru
+    std::vector<std::filesystem::path> files = filesWith(fixture.profile, ".bin");
+    REQUIRE(files.size() == 1);
+    REQUIRE(io::writePrivateFile(files[0].string(), std::vector<uint8_t>(40, 0xEE)).ok());
+    fixture.service.fake->setState(FakeSecretService::State::Missing);
+    CHECK(PlatformSecretStore::storeSecret(fixture.name, "acc", fixture.profile, std::vector<uint8_t>(32, 3)).code == ErrorCode::Device);
+    fixture.service.fake->setState(FakeSecretService::State::Available);
+    REQUIRE(PlatformSecretStore::storeSecret(fixture.name, "acc", fixture.profile, std::vector<uint8_t>(32, 3)).ok());
+    CHECK(PlatformSecretStore::loadSecret(fixture.name, "acc", fixture.profile).ok());
+}
+
+TEST_CASE("linux secret: soubezne storeSecret a deleteSecret nenechaji visici ukazatel (review 5)") {
+    SecretFixture fixture;
+    for (int round = 0; round < 20; ++round) {
+        std::thread writer([&] { (void)PlatformSecretStore::storeSecret(fixture.name, "acc", fixture.profile, std::vector<uint8_t>(32, 9)); });
+        std::thread remover([&] { (void)PlatformSecretStore::deleteSecret(fixture.name, "acc", fixture.profile); });
+        writer.join();
+        remover.join();
+        // Bud tajemstvi plati, nebo neni; nikdy ukazatel na smazanou polozku (Device).
+        const Result<crypto::SecretBytes> loaded = PlatformSecretStore::loadSecret(fixture.name, "acc", fixture.profile);
+        CHECK((loaded.ok() || loaded.error().code == ErrorCode::NotFound));
+    }
+}

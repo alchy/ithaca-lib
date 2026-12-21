@@ -179,3 +179,24 @@ TEST_CASE("secret_file: soubezny zapis bez prepisu - prave jeden vyhraje, ostatn
     CHECK(textOf(read.value()).rfind("writer-", 0) == 0);
     CHECK(entryCount(fixture.dir) == 1);
 }
+
+TEST_CASE("secret_file: smazani uklidi i docasne soubory po padu zapisu; hardlink se jen odpoji (review 3, 10b)") {
+    PrivateDir fixture;
+    const std::filesystem::path dir(fixture.dir);
+    REQUIRE(secret_file::replace(fixture.dir, "a.bin", bytesOf("secret")).ok());
+    // Zbytek po padu mezi zapisem a rename.
+    { std::ofstream(dir / "a.bin.tmp.0123456789abcdef") << "leftover"; }
+    REQUIRE(::chmod((dir / "a.bin.tmp.0123456789abcdef").c_str(), 0600) == 0);
+    { std::ofstream(dir / "a.bin.tmp.other") << "not ours"; }   // jine jmeno: nesmi se smazat
+    CHECK(secret_file::remove(fixture.dir, "a.bin").ok());
+    CHECK_FALSE(std::filesystem::exists(dir / "a.bin"));
+    CHECK_FALSE(std::filesystem::exists(dir / "a.bin.tmp.0123456789abcdef"));
+    CHECK(std::filesystem::exists(dir / "a.bin.tmp.other"));
+    // Hardlink: obsah pod druhym jmenem se nevynuluje.
+    REQUIRE(secret_file::replace(fixture.dir, "b.bin", bytesOf("keep")).ok());
+    REQUIRE(::link((dir / "b.bin").c_str(), (dir / "b-copy").c_str()) == 0);
+    CHECK(secret_file::remove(fixture.dir, "b.bin").ok());
+    std::ifstream copy(dir / "b-copy");
+    std::string   content((std::istreambuf_iterator<char>(copy)), std::istreambuf_iterator<char>());
+    CHECK(content == "keep");
+}

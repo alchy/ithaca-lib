@@ -17,6 +17,7 @@
 #include <cstring>
 #include <vector>
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -161,10 +162,11 @@ Result<bool> createExclusive(const std::string& dir, const std::string& name, By
         }
         return ioError("cannot link file into place", link_error);
     }
-    // Cil je zapsany; docasne jmeno je jen druhy odkaz na tentyz obsah. Kdyz ho nejde smazat, je to Io
-    // (tajemstvi by zustalo pod druhym jmenem).
-    if (removed != 0) return ioError("cannot remove temporary file", remove_error);
-    if (const Status synced = syncDir(dir_fd.get()); !synced.ok()) return synced;
+    // Cil je zapsany a plati. Selhani uklidu docasneho jmena (druhy odkaz na tentyz obsah; uklidi ho
+    // remove()) ani fsync slozky uz neni neuspech zapisu: volajici by jinak smazal, na co cil ukazuje.
+    (void)removed;
+    (void)remove_error;
+    (void)syncDir(dir_fd.get());
     return true;
 }
 
@@ -180,7 +182,9 @@ Status replace(const std::string& dir, const std::string& name, ByteView data) {
         ::unlinkat(dir_fd.get(), temp.value().c_str(), 0);   // uklid; hlavni chyba ma prednost
         return ioError("cannot rename file into place", code);
     }
-    return syncDir(dir_fd.get());
+    // Po rename novy obsah plati; selhani fsync slozky uz neni neuspech zapisu (viz createExclusive).
+    (void)syncDir(dir_fd.get());
+    return okStatus();
 }
 
 Result<SecretBytes> read(const std::string& dir, const std::string& name, size_t max_bytes) {
@@ -211,15 +215,12 @@ Result<SecretBytes> read(const std::string& dir, const std::string& name, size_t
     return SecretBytes(buffer.view().first(total));   // buffer se pri zaniku vynuluje
 }
 
-Status remove(const std::string& dir, const std::string& name) {
-    if (const Status valid = checkName(name); !valid.ok()) return valid;
-    const Result<int> opened = openPrivateDir(dir);
-    if (!opened.ok()) {
-        if (opened.error().code == ErrorCode::NotFound) return okStatus();   // neni slozka = neni ani soubor
-        return opened.error();
-    }
-    const Fd  dir_fd(opened.value());
-    const int fd = ::openat(dir_fd.get(), name.c_str(), O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+namespace {
+
+// Smaze jmeno `name` ve slozce `dir_fd` s prepisem nulami (jen vlastni bezny soubor s jedinym odkazem;
+// soubor s vice odkazy se jen odpoji, aby se nevynuloval obsah pod jinym jmenem). Neexistuje = OK.
+Status shredAt(int dir_fd, const std::string& name) {
+    const int fd = ::openat(dir_fd, name.c_str(), O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
         const int code = errno;
         if (code == ENOENT) return okStatus();
@@ -227,12 +228,12 @@ Status remove(const std::string& dir, const std::string& name) {
         if (code != EACCES) return ioError("cannot open " + name + " for deletion", code);
         // Soubor bez prava zapisu: bez prepisu, ale jen vlastni bezny soubor (fstatat bez nasledovani odkazu).
         struct stat info {};
-        if (::fstatat(dir_fd.get(), name.c_str(), &info, AT_SYMLINK_NOFOLLOW) != 0) return ioError("cannot stat " + name, errno);
+        if (::fstatat(dir_fd, name.c_str(), &info, AT_SYMLINK_NOFOLLOW) != 0) return ioError("cannot stat " + name, errno);
         if (!S_ISREG(info.st_mode) || info.st_uid != ::geteuid()) {
             return makeError(ErrorCode::Io, "secret file: refusing to delete a foreign or special file: " + name);
         }
-        if (::unlinkat(dir_fd.get(), name.c_str(), 0) != 0) return ioError("cannot delete " + name, errno);
-        if (const Status synced = syncDir(dir_fd.get()); !synced.ok()) return synced;
+        if (::unlinkat(dir_fd, name.c_str(), 0) != 0) return ioError("cannot delete " + name, errno);
+        if (const Status synced = syncDir(dir_fd); !synced.ok()) return synced;
         return makeError(ErrorCode::Io, "secret file: deleted without overwrite (file was read-only): " + name);
     }
     Status overwrite = okStatus();
@@ -245,7 +246,7 @@ Status remove(const std::string& dir, const std::string& name) {
             return makeError(ErrorCode::Io, "secret file: refusing to delete a foreign or special file: " + name);
         }
         const std::vector<uint8_t> zeros(4096, 0);
-        off_t                      left = info.st_size;
+        off_t                      left = info.st_nlink == 1 ? info.st_size : 0;
         while (overwrite.ok() && left > 0) {
             const size_t part = static_cast<size_t>(std::min<off_t>(left, static_cast<off_t>(zeros.size())));
             overwrite = writeAll(fd, ByteView(zeros.data(), part));
@@ -253,13 +254,53 @@ Status remove(const std::string& dir, const std::string& name) {
         }
         if (overwrite.ok() && ::fsync(fd) != 0) overwrite = ioError("cannot sync overwritten file", errno);
     }
-    if (::unlinkat(dir_fd.get(), name.c_str(), 0) != 0) {
+    if (::unlinkat(dir_fd, name.c_str(), 0) != 0) {
         const Error removed = ioError("cannot delete " + name, errno);
         if (!overwrite.ok()) return makeError(ErrorCode::Io, overwrite.message + "; " + removed.message);
         return removed;
     }
-    if (const Status synced = syncDir(dir_fd.get()); !synced.ok()) return synced;
+    if (const Status synced = syncDir(dir_fd); !synced.ok()) return synced;
     return overwrite;
+}
+
+// Docasne soubory "<name>.tmp.*" po padu mezi zapisem a link/rename (mohou nest tajemstvi).
+Status shredStaleTemps(int dir_fd, const std::string& name) {
+    const int listing_fd = ::dup(dir_fd);
+    if (listing_fd < 0) return ioError("cannot list directory", errno);
+    DIR* listing = ::fdopendir(listing_fd);
+    if (listing == nullptr) {
+        const int code = errno;
+        ::close(listing_fd);
+        return ioError("cannot list directory", code);
+    }
+    const std::string        prefix = name + ".tmp.";
+    std::vector<std::string> stale;
+    while (const dirent* entry = ::readdir(listing)) {
+        const std::string entry_name(entry->d_name);
+        if (entry_name.size() == prefix.size() + 16 && entry_name.compare(0, prefix.size(), prefix) == 0) stale.push_back(entry_name);
+    }
+    ::closedir(listing);
+    Status result = okStatus();
+    for (const std::string& temp : stale) {
+        const Status removed = shredAt(dir_fd, temp);
+        if (result.ok() && !removed.ok()) result = removed;
+    }
+    return result;
+}
+
+}  // namespace
+
+Status remove(const std::string& dir, const std::string& name) {
+    if (const Status valid = checkName(name); !valid.ok()) return valid;
+    const Result<int> opened = openPrivateDir(dir);
+    if (!opened.ok()) {
+        if (opened.error().code == ErrorCode::NotFound) return okStatus();   // neni slozka = neni ani soubor
+        return opened.error();
+    }
+    const Fd     dir_fd(opened.value());
+    const Status main = shredAt(dir_fd.get(), name);
+    const Status temps = shredStaleTemps(dir_fd.get(), name);
+    return main.ok() ? temps : main;
 }
 
 }  // namespace ithaca::crypto::platform::secret_file

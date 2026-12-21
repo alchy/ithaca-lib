@@ -19,8 +19,10 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <chrono>
 #include <mutex>
 #include <string>
+#include <thread>
 
 namespace ithaca::crypto::platform::linux_store {
 
@@ -139,6 +141,24 @@ Result<StoredSecret> readSecretRecord(const SecretSlot& slot) {
     return stored;
 }
 
+// Po uspesnem probe() trezor byl: Unsupported z dalsiho volani (restart demona, vypadek D-Bus) je
+// vypadek, ne "trezor neni" - nikdy nesmi vest k souborove zaloze (nalez review 1c).
+Status afterProbe(Status status) {
+    if (!status.ok() && status.code == ErrorCode::Unsupported) status.code = ErrorCode::Device;
+    return status;
+}
+
+// Zamek slotu tajemstvi: <metadata_dir>/.ithaca_pss_<32 hex>.lock po dobu zapisu, cteni a mazani (nalez
+// review 5: souběh deleteSecret se zakladanim). Ceka nejvys ~5 s, pak Busy.
+Result<std::unique_ptr<io::FileLock>> lockSlot(const SecretSlot& slot) {
+    const std::string path = slot.metadata_dir + "/.ithaca_pss_" + slot.slot_hex.substr(0, 32) + ".lock";
+    for (int attempt = 0;; ++attempt) {
+        Result<std::unique_ptr<io::FileLock>> lock = io::FileLock::acquire(path);
+        if (lock.ok() || lock.error().code != ErrorCode::Busy || attempt >= 500) return lock;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+}
+
 // Nachystany zapis: zaznam do souboru a pripadne nova polozka v trezoru (uz ulozena).
 struct PreparedSecret {
     SecretBytes record;
@@ -164,7 +184,8 @@ Result<PreparedSecret> prepareSecret(SecretService& service, const SecretSlot& s
     std::array<uint8_t, kItemIdSize> item{};
     if (const Status random = randomBytes(item); !random.ok()) return random;
     prepared.item_hex = hexOf(item);
-    if (const Status stored = service.store(secretAttributes(slot, prepared.item_hex), "ithaca secret " + slot.slot_hex.substr(0, 16), secret);
+    if (const Status stored = afterProbe(service.store(secretAttributes(slot, prepared.item_hex),
+                                                       "ithaca secret " + slot.slot_hex.substr(0, 16), secret));
         !stored.ok()) {
         return stored;
     }
@@ -246,11 +267,14 @@ const char* backendName(SecretService& service) noexcept {
     }
 }
 
-Result<SecretBytes> loadSecret(SecretService& service, const SecretSlot& slot) {
+namespace {
+
+Result<SecretBytes> loadSecretOnce(SecretService& service, const SecretSlot& slot, std::string& item_hex_out) {
     Result<StoredSecret> stored = readSecretRecord(slot);
     if (!stored.ok()) return stored.error();   // NotFound = neni ulozeno; prava, odkaz, poskozeni: fail-closed
     if (!stored.value().decoded.pointer) return SecretBytes(stored.value().decoded.content);
     const std::string item_hex = hexOf(stored.value().decoded.content);
+    item_hex_out = item_hex;
     if (const Status probe = service.probe(); !probe.ok()) {
         return makeError(ErrorCode::Device, "linux secret: the secret is kept in Secret Service, which is unavailable (" +
                                                 probe.message + ")");
@@ -266,8 +290,26 @@ Result<SecretBytes> loadSecret(SecretService& service, const SecretSlot& slot) {
     return secret;
 }
 
+}  // namespace
+
+Result<SecretBytes> loadSecret(SecretService& service, const SecretSlot& slot) {
+    std::string         item_hex;
+    Result<SecretBytes> loaded = loadSecretOnce(service, slot, item_hex);
+    if (loaded.ok() || item_hex.empty() || loaded.error().code != ErrorCode::Device) return loaded;
+    // Soubezny storeSecret mohl mezi ctenim ukazatele a hledanim polozku nahradit (nalez review 6):
+    // kdyz se ukazatel zmenil, jeste jednou.
+    std::string again_hex;
+    Result<StoredSecret> again = readSecretRecord(slot);
+    if (again.ok() && again.value().decoded.pointer && hexOf(again.value().decoded.content) != item_hex) {
+        return loadSecretOnce(service, slot, again_hex);
+    }
+    return loaded;
+}
+
 Result<bool> storeSecretIfAbsent(SecretService& service, const SecretSlot& slot, ByteView secret) {
     if (const Status dir = io::ensurePrivateDirectory(slot.metadata_dir); !dir.ok()) return dir;
+    const Result<std::unique_ptr<io::FileLock>> locked = lockSlot(slot);
+    if (!locked.ok()) return locked.error();
     Result<PreparedSecret> prepared = prepareSecret(service, slot, secret, false);
     if (!prepared.ok()) return prepared.error();
     const Result<bool> created = secret_file::createExclusive(slot.metadata_dir, secretFileName(slot), prepared.value().record.view());
@@ -282,6 +324,8 @@ Result<bool> storeSecretIfAbsent(SecretService& service, const SecretSlot& slot,
 
 Status storeSecret(SecretService& service, const SecretSlot& slot, ByteView secret) {
     if (const Status dir = io::ensurePrivateDirectory(slot.metadata_dir); !dir.ok()) return dir;
+    const Result<std::unique_ptr<io::FileLock>> locked = lockSlot(slot);
+    if (!locked.ok()) return locked.error();
     // Stavajici zaznam: ukazatel do trezoru se nesmi prepsat souborem; poskozeny zaznam se prepise.
     std::string    old_item;
     Result<StoredSecret> existing = readSecretRecord(slot);
@@ -290,7 +334,9 @@ Status storeSecret(SecretService& service, const SecretSlot& slot, ByteView secr
     } else if (existing.error().code != ErrorCode::NotFound && existing.error().code != ErrorCode::Format) {
         return existing.error();   // odkaz, cizi vlastnik, volna prava, I/O: fail-closed
     }
-    Result<PreparedSecret> prepared = prepareSecret(service, slot, secret, !old_item.empty());
+    // Poskozeny zaznam mohl byt ukazatel do trezoru: soubor by bylo tiche oslabeni (nalez review 9b).
+    const bool corrupted = !existing.ok() && existing.error().code == ErrorCode::Format;
+    Result<PreparedSecret> prepared = prepareSecret(service, slot, secret, !old_item.empty() || corrupted);
     if (!prepared.ok()) return prepared.error();
     const Status replaced = secret_file::replace(slot.metadata_dir, secretFileName(slot), prepared.value().record.view());
     if (!replaced.ok()) {
@@ -304,6 +350,10 @@ Status storeSecret(SecretService& service, const SecretSlot& slot, ByteView secr
 }
 
 Status deleteSecret(SecretService& service, const SecretSlot& slot) {
+    // Zamek jen kdyz slozka je (jinak neni co mazat v souboru; polozky trezoru se smazou i tak).
+    Result<std::unique_ptr<io::FileLock>> locked = std::unique_ptr<io::FileLock>();
+    if (secret_file::checkPrivateDirectory(slot.metadata_dir).ok()) locked = lockSlot(slot);
+    if (!locked.ok()) return locked.error();
     Result<StoredSecret> existing = readSecretRecord(slot);
     const bool           pointer = existing.ok() && existing.value().decoded.pointer;
     // Vsechny polozky slotu v trezoru (i osirele po padu nebo prepisu). Kdyz je tajemstvi v trezoru
@@ -358,15 +408,18 @@ Result<std::unique_ptr<NativeKeyPair>> createKeys(SecretService& service, std::s
     Result<std::unique_ptr<NativeKeyPair>> pair = pairFromScalars(scalars.value().view(), kind);
     if (!pair.ok()) return pair.error();
     if (kind == kKeyringKind) {
-        if (const Status stored = service.store(keysAttributes(slot_hex), "ithaca device keys " + std::string(slot_hex.substr(0, 16)),
-                                                scalars.value().view());
+        // Po uspesnem probe je Unsupported vypadek trezoru (Device), ne duvod pro souborovou zalohu.
+        if (const Status stored = afterProbe(service.store(keysAttributes(slot_hex),
+                                                           "ithaca device keys " + std::string(slot_hex.substr(0, 16)),
+                                                           scalars.value().view()));
             !stored.ok()) {
             return stored;
         }
         // Zpetne cteni: skalary jsou softwarove, riziko je v trezoru (stejne pravidlo jako u macos_keychain).
         const Result<SecretBytes> back = service.lookup(keysAttributes(slot_hex));
         if (!back.ok() || !constantTimeEqual(back.value().view(), scalars.value().view())) {
-            const Error failed = back.ok() ? makeError(ErrorCode::Device, "linux_keyring: stored keys do not read back") : back.error();
+            const Error failed = back.ok() ? makeError(ErrorCode::Device, "linux_keyring: stored keys do not read back")
+                                           : Error(afterProbe(back.error()));
             return withCleanup(failed, service.clear(keysAttributes(slot_hex)));
         }
         return pair;
