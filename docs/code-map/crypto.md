@@ -77,6 +77,7 @@ flowchart LR
     end
     subgraph n_sg_ap_device_tests["ap_device-tests"]
         n_tests_ap_device_test_device_cpp["test_device.cpp"]:::c12
+        n_tests_ap_device_test_session_cpp["test_session.cpp"]:::c12
     end
     subgraph n_sg_ap_identity["ap_identity"]
         n_include_ithaca_ap_identity_device_list_h["device_list.h"]:::c15
@@ -124,6 +125,7 @@ flowchart LR
         n_tests_ap_secure_test_secret_wrap_cpp["test_secret_wrap.cpp"]:::c22
     end
     subgraph n_sg_ap_testkit["ap_testkit"]
+        n_include_ithaca_testkit_session_pair_h["session_pair.h"]:::c23
         n_src_ap_testkit_session_pair_cpp["session_pair.cpp"]:::c23
     end
     subgraph n_sg_ap_transport["ap_transport"]
@@ -243,6 +245,7 @@ flowchart LR
     n_include_ithaca_crypto_tls_h --> n_include_ithaca_crypto_secret_bytes_h
     n_include_ithaca_crypto_x25519_h --> n_include_ithaca_core_result_h
     n_include_ithaca_crypto_x25519_h --> n_include_ithaca_crypto_secret_bytes_h
+    n_include_ithaca_testkit_session_pair_h --> n_include_ithaca_crypto_device_keys_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_p256_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_secret_bytes_h
     n_src_ap_c_api_ap_c_cpp --> n_include_ithaca_crypto_software_device_keys_h
@@ -324,6 +327,7 @@ flowchart LR
     n_tests_ap_control_test_client_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_control_test_device_session_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_device_test_device_cpp --> n_include_ithaca_crypto_software_device_keys_h
+    n_tests_ap_device_test_session_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_p256_h
     n_tests_ap_identity_example_ap_identity_cpp --> n_include_ithaca_crypto_software_device_keys_h
     n_tests_ap_identity_test_device_list_cpp --> n_include_ithaca_crypto_p256_h

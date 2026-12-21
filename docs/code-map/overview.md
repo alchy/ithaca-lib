@@ -174,9 +174,9 @@ flowchart LR
     n_ap_device_tests -->|5| n_ap_device
     n_ap_device_tests -->|1| n_ap_identity
     n_ap_device_tests -->|1| n_ap_profile
-    n_ap_device_tests -->|4| n_ap_secure
+    n_ap_device_tests -->|5| n_ap_secure
     n_ap_device_tests -->|1| n_ap_testkit
-    n_ap_device_tests -->|1| n_crypto
+    n_ap_device_tests -->|2| n_crypto
     n_ap_events -->|1| n_ap_codec
     n_ap_events -->|1| n_core
     n_ap_events -->|1| n_log
@@ -230,7 +230,7 @@ flowchart LR
     n_ap_testkit -->|2| n_ap_secure
     n_ap_testkit -->|3| n_ap_transport
     n_ap_testkit -->|1| n_core
-    n_ap_testkit -->|3| n_crypto
+    n_ap_testkit -->|4| n_crypto
     n_ap_transport -->|13| n_core
     n_ap_transport -->|12| n_crypto
     n_ap_transport -->|12| n_net

@@ -1,5 +1,5 @@
 // @component ap_testkit
-// @purpose   Implementace sessionPair: docasny ucet se dvema softwarovymi zarizenimi, trubka v pameti misto datove nohy (token nohy se zahodi jako u relay) a dve relace Session::adopt.
+// @purpose   Implementace sessionPair: docasny ucet se dvema zarizenimi (nahodne softwarove nebo klice volajiciho), trubka v pameti misto datove nohy (token nohy se zahodi jako u relay) a dve relace Session::adopt.
 // @depends   crypto, ap_secure, ap_identity, ap_control, ap_transport, ap_connection
 // @thread    any
 #include <ithaca/testkit/session_pair.h>
@@ -81,23 +81,24 @@ Result<ap::identity::NewDevice> describe(crypto::DeviceKeys& keys, std::string n
     return device;
 }
 
-// Co musi zit stejne dlouho jako spojeni jedne strany (DeviceSession drzi klice jen ukazatelem).
-struct SideKeys {
-    std::unique_ptr<crypto::SoftwareDeviceKeys> keys;
-};
-
+// Klice strany musi zit stejne dlouho jako jeji spojeni (DeviceSession drzi klice jen ukazatelem):
+// relace dostane sdileneho vlastnika jako keep_alive.
 struct Side {
-    std::shared_ptr<SideKeys> keys;
-    ap::control::DeviceId     device_id{};
+    std::shared_ptr<crypto::DeviceKeys> keys;
+    ap::control::DeviceId               device_id{};
 };
 
-Result<Side> makeSide() {
-    Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> generated = crypto::SoftwareDeviceKeys::generate();
-    if (!generated.ok()) return generated.error();
+// given = klice od volajiciho (SessionPairOptions), jinak nove softwarove klice.
+Result<Side> makeSide(std::shared_ptr<crypto::DeviceKeys> given) {
     Side side;
-    side.keys = std::make_shared<SideKeys>();
-    side.keys->keys = generated.take();
-    Result<ap::control::DeviceId> device_id = ap::secure::deviceIdOf(side.keys->keys->signingPublicKey());
+    if (given) {
+        side.keys = std::move(given);
+    } else {
+        Result<std::unique_ptr<crypto::SoftwareDeviceKeys>> generated = crypto::SoftwareDeviceKeys::generate();
+        if (!generated.ok()) return generated.error();
+        side.keys = std::shared_ptr<crypto::DeviceKeys>(generated.take());
+    }
+    Result<ap::control::DeviceId> device_id = ap::secure::deviceIdOf(side.keys->signingPublicKey());
     if (!device_id.ok()) return device_id.error();
     side.device_id = device_id.value();
     return side;
@@ -109,10 +110,13 @@ Result<SessionPair> sessionPair(const SessionPairOptions& options) {
     if (options.application.empty()) return makeError(ErrorCode::InvalidArgument, "application is empty");
     if (options.open_timeout_ms < 0) return makeError(ErrorCode::InvalidArgument, "open_timeout_ms is negative");
 
-    Result<Side> caller_side = makeSide();
+    Result<Side> caller_side = makeSide(options.caller_keys);
     if (!caller_side.ok()) return caller_side.error();
-    Result<Side> target_side = makeSide();
+    Result<Side> target_side = makeSide(options.target_keys);
     if (!target_side.ok()) return target_side.error();
+    if (caller_side.value().device_id == target_side.value().device_id) {
+        return makeError(ErrorCode::InvalidArgument, "caller_keys and target_keys are the same device");
+    }
 
     // Docasny ucet: uzivatelsky klic a seznam s obema zarizenimi.
     Result<crypto::P256KeyPair> user_key = crypto::p256GenerateKeyPair();
@@ -121,9 +125,9 @@ Result<SessionPair> sessionPair(const SessionPairOptions& options) {
     account.user_public_key = user_key.value().public_key;
     account.user_id = "u_" + std::string(32, '0');
     account.realm = kRealm;
-    Result<ap::identity::NewDevice> caller_device = describe(*caller_side.value().keys->keys, "caller");
+    Result<ap::identity::NewDevice> caller_device = describe(*caller_side.value().keys, "caller");
     if (!caller_device.ok()) return caller_device.error();
-    Result<ap::identity::NewDevice> target_device = describe(*target_side.value().keys->keys, "target");
+    Result<ap::identity::NewDevice> target_device = describe(*target_side.value().keys, "target");
     if (!target_device.ok()) return target_device.error();
     Result<ap::identity::SignedListResult> first = ap::identity::createFirstDeviceList(
         account.user_id, account.realm, caller_device.value(), kIssuedAt, user_key.value().private_key.view());
@@ -147,7 +151,7 @@ Result<SessionPair> sessionPair(const SessionPairOptions& options) {
         config.session.peer_device_id = peer.device_id;
         config.session.application = options.application;
         config.session.leg_node = kLegNode;
-        config.session.device_keys = own.keys->keys.get();
+        config.session.device_keys = own.keys.get();
         config.session.account = account;
         config.session.signed_device_list = list.value().signed_device_list;
         config.opener = onceOpener(std::make_unique<DropFirstLink>(std::move(end)));

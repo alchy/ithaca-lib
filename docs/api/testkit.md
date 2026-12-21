@@ -248,16 +248,34 @@ meze vrátí prázdná data a `closed = false`; `closed = true` přijde až po p
 
 | Prvek | Význam |
 |---|---|
-| `Result<SessionPair> sessionPair(const SessionPairOptions& options = {})` | dvě propojené relace; chyby `InvalidArgument` (prázdná `application`, záporné `open_timeout_ms`), `Internal` (klíče, seznam), `Timeout` / `Io` / `VerificationFailed` (relace se v `open_timeout_ms` neotevřela) |
+| `Result<SessionPair> sessionPair(const SessionPairOptions& options = {})` | dvě propojené relace; chyby `InvalidArgument` (prázdná `application`, záporné `open_timeout_ms`, stejné `caller_keys` a `target_keys`), `Internal` (klíče, seznam), `Timeout` / `Io` / `VerificationFailed` (relace se v `open_timeout_ms` neotevřela) |
 | `SessionPairOptions::application` | jen jmenovka aplikace svázaná do ap obalu (výchozí `"test"`; `Session::application()`); žádná aplikace se neregistruje ani nespouští |
 | `SessionPairOptions::open_timeout_ms` | jak dlouho čekat na otevření obou stran (výchozí 10000); `0` = nečekat, první `waitOpen` / `receive` na to počká |
 | `SessionPairOptions::send_limit`, `receive_limit` | meze zpětného tlaku obou stran (výchozí 4 MiB) |
+| `SessionPairOptions::caller_keys`, `target_keys` | `std::shared_ptr<crypto::DeviceKeys>`, klíče zařízení strany; `nullptr` (výchozí) = vygenerovat náhodné. Zadané klíče určí `DeviceId` strany (`secure::deviceIdOf(signingPublicKey())`), takže `peerDeviceId()` druhé strany je identita zařízení testovaného kódu – použijte, když testovaný kód protějšek ověřuje (adresář zařízení, podpisy obálek). Relace drží sdíleného vlastníka: volající smí svůj `shared_ptr` pustit dřív. Obě strany musí mít různé klíče (`InvalidArgument`) |
 | `SessionPair::caller` | `std::unique_ptr<device::Session>`, volající strana (`incoming() == false`) |
 | `SessionPair::target` | volaná strana (`incoming() == true`); `peerDeviceId()` stran se navzájem shodují s `state().device_id` druhé |
 
 - Každá relace drží své klíče sama: smí přežít druhou stranu i objekt `SessionPair`. Zavření nebo
   zánik jedné strany dá druhé konec (`Received::closed`; po `close()` i `clean`).
 - Relace vzniká přes `Session::adopt`: není v žádném `Device::sessions()`, `path()` vrací `"relay"`.
+- Klíče testovaného kódu (např. dvě instance aplikace, každá se svým `DeviceKeys`):
+
+```cpp
+#include <ithaca/crypto/software_device_keys.h>
+#include <ithaca/testkit/session_pair.h>
+
+std::shared_ptr<ithaca::crypto::DeviceKeys> alice(ithaca::crypto::SoftwareDeviceKeys::generate().take());
+std::shared_ptr<ithaca::crypto::DeviceKeys> bob(ithaca::crypto::SoftwareDeviceKeys::generate().take());
+ithaca::testkit::SessionPairOptions options;
+options.application = "chat";
+options.caller_keys = alice;                 // relace z pohledu alice: peerDeviceId() == DeviceId boba
+options.target_keys = bob;
+ithaca::Result<ithaca::testkit::SessionPair> pair = ithaca::testkit::sessionPair(options);
+if (pair.ok()) {
+    // pair.value().target predejte kodu boba (napr. jeho SessionHandler::onIncoming), caller kodu alice.
+}
+```
 - **Vlákna:** `sessionPair` smí volat libovolné vlákno; vrácené relace mají pravidla `device::Session`
   (`receive` jedno vlákno, `send` a `wake` libovolné). Žádnou z funkcí nevolejte z real-time
   vlákna (audio): alokují a čekají.

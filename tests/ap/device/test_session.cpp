@@ -1,12 +1,14 @@
 // @component ap_device-tests
-// @purpose   Test samostatne hlavicky session.h, testkit::sessionPair (relace v pameti), Session::adopt a probuzeni Session::wake: preruseni cekani, zapamatovani, zadna ztracena data a soubeh bez zavodu.
-// @depends   ap_device, ap_testkit
+// @purpose   Test samostatne hlavicky session.h, testkit::sessionPair (relace v pameti, i s klici volajiciho), Session::adopt a probuzeni Session::wake: preruseni cekani, zapamatovani, zadna ztracena data a soubeh bez zavodu.
+// @depends   ap_device, ap_testkit, ap_secure, crypto
 //
 // Soubor schvalne includuje jen session.h (pres testkit/session_pair.h), ne device.h: overuje, ze
 // hlavicka relace je samostatna. Behy jsou vhodne i pro ThreadSanitizer (-fsanitize=thread).
 #include <doctest.h>
 
 #include <ithaca/ap/device/session.h>
+#include <ithaca/ap/secure/fingerprint.h>
+#include <ithaca/crypto/software_device_keys.h>
 #include <ithaca/testkit/session_pair.h>
 
 #include <atomic>
@@ -104,6 +106,46 @@ TEST_CASE("sessionPair: volby a jedna strana prezije druhou") {
     const Clock::time_point deadline = Clock::now() + std::chrono::milliseconds(kLimitMs);
     while (!last.closed && Clock::now() < deadline) last = pair.target->receive(200);
     CHECK(last.closed);
+}
+
+TEST_CASE("sessionPair: klice volajiciho urci DeviceId stran a relace je drzi i po zaniku u volajiciho") {
+    std::shared_ptr<crypto::DeviceKeys> caller_keys(crypto::SoftwareDeviceKeys::generate().take());
+    std::shared_ptr<crypto::DeviceKeys> target_keys(crypto::SoftwareDeviceKeys::generate().take());
+    const ap::control::DeviceId caller_id = ap::secure::deviceIdOf(caller_keys->signingPublicKey()).value();
+    const ap::control::DeviceId target_id = ap::secure::deviceIdOf(target_keys->signingPublicKey()).value();
+
+    testkit::SessionPairOptions options;
+    options.caller_keys = caller_keys;
+    options.target_keys = target_keys;
+    testkit::SessionPair pair = openPair(options);
+    CHECK(pair.caller->peerDeviceId() == target_id);
+    CHECK(pair.target->peerDeviceId() == caller_id);
+
+    caller_keys.reset();   // volajici klice pustil: relace drzi sdileneho vlastnika
+    target_keys.reset();
+    options = {};
+    const std::vector<uint8_t> hello = {'k', 'e', 'y', 's'};
+    REQUIRE(pair.caller->send(hello).ok());
+    std::vector<uint8_t> got;
+    const Clock::time_point deadline = Clock::now() + std::chrono::milliseconds(kLimitMs);
+    while (got.size() < hello.size() && Clock::now() < deadline) {
+        Session::Received part = pair.target->receive(200);
+        got.insert(got.end(), part.data.begin(), part.data.end());
+    }
+    CHECK(got == hello);
+
+    // Jen jedna strana zadana: druha se vygeneruje.
+    std::shared_ptr<crypto::DeviceKeys> only(crypto::SoftwareDeviceKeys::generate().take());
+    const ap::control::DeviceId only_id = ap::secure::deviceIdOf(only->signingPublicKey()).value();
+    testkit::SessionPair half = openPair({.target_keys = only});
+    CHECK(half.caller->peerDeviceId() == only_id);
+    CHECK(half.target->peerDeviceId() != only_id);
+
+    // Stejne klice obou stran = InvalidArgument.
+    testkit::SessionPairOptions same;
+    same.caller_keys = only;
+    same.target_keys = only;
+    CHECK(testkit::sessionPair(same).error().code == ErrorCode::InvalidArgument);
 }
 
 TEST_CASE("Session::adopt: nullptr je chyba") {

@@ -7,7 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_ap_testkit["ap_testkit"]
         n_include_ithaca_testkit_session_pair_h["<b>session_pair.h</b><br/>SessionPairOptions<br/>SessionPair"]:::c23
-        n_src_ap_testkit_session_pair_cpp["<b>session_pair.cpp</b><br/>DropFirstLink<br/>send()<br/>onceOpener()<br/>describe()<br/>SideKeys<br/>Side<br/>makeSide()<br/>sessionPair()"]:::c23
+        n_src_ap_testkit_session_pair_cpp["<b>session_pair.cpp</b><br/>DropFirstLink<br/>send()<br/>onceOpener()<br/>describe()<br/>Side<br/>makeSide()<br/>sessionPair()"]:::c23
     end
     subgraph n_sg_ap_connection["ap_connection"]
         n_include_ithaca_ap_connection_session_connection_h["session_connection.h"]:::c7
@@ -37,12 +37,14 @@ flowchart LR
         n_include_ithaca_core_result_h["result.h"]:::c50
     end
     subgraph n_sg_crypto["crypto"]
+        n_include_ithaca_crypto_device_keys_h["device_keys.h"]:::c52
         n_include_ithaca_crypto_p256_h["p256.h"]:::c52
         n_include_ithaca_crypto_random_h["random.h"]:::c52
         n_include_ithaca_crypto_software_device_keys_h["software_device_keys.h"]:::c52
     end
     n_include_ithaca_testkit_session_pair_h --> n_include_ithaca_ap_device_session_h
     n_include_ithaca_testkit_session_pair_h --> n_include_ithaca_core_result_h
+    n_include_ithaca_testkit_session_pair_h --> n_include_ithaca_crypto_device_keys_h
     n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_connection_session_connection_h
     n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_control_device_session_h
     n_src_ap_testkit_session_pair_cpp --> n_include_ithaca_ap_identity_device_list_h
@@ -166,5 +168,5 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `include/ithaca/testkit/session_pair.h` | Dvojice propojenych relaci mezi zarizenimi v pameti procesu (bez relay, bez site): pro testy protokolu aplikace nad device::Session. | core, ap_device | any | `SessionPairOptions`, `SessionPair` |
-| `src/ap/testkit/session_pair.cpp` | Implementace sessionPair: docasny ucet se dvema softwarovymi zarizenimi, trubka v pameti misto datove nohy (token nohy se zahodi jako u relay) a dve relace Session::adopt. | crypto, ap_secure, ap_identity, ap_control, ap_transport, ap_connection | any | `DropFirstLink`, `send()`, `onceOpener()`, `describe()`, `SideKeys`, `Side`, `makeSide()`, `sessionPair()` |
+| `include/ithaca/testkit/session_pair.h` | Dvojice propojenych relaci mezi zarizenimi v pameti procesu (bez relay, bez site): pro testy protokolu aplikace nad device::Session. | core, crypto, ap_device | any | `SessionPairOptions`, `SessionPair` |
+| `src/ap/testkit/session_pair.cpp` | Implementace sessionPair: docasny ucet se dvema zarizenimi (nahodne softwarove nebo klice volajiciho), trubka v pameti misto datove nohy (token nohy se zahodi jako u relay) a dve relace Session::adopt. | crypto, ap_secure, ap_identity, ap_control, ap_transport, ap_connection | any | `DropFirstLink`, `send()`, `onceOpener()`, `describe()`, `Side`, `makeSide()`, `sessionPair()` |
