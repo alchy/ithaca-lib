@@ -93,7 +93,7 @@ session.value()->close();
 | Skupina | Metody |
 |---|---|
 | otevření | `Device::open(Options)` – profil se založí nebo načte a **zamkne**; k relay se nepřipojuje. `Options`: `directory`, `create`, `default_realm`, `device_keys` (volitelné injektované HW `crypto::DeviceKeys`, výchozí `nullptr` = softwarový `ap.device_keys`), `external_key_store_name` (volitelné jméno HW úložiště pro `DeviceStatus::key_store`), `logger` / `log_to_profile`, `transport`, `reconnect`, `thread_hook`, `client_role_applications`, `contact_applications` (výchozí prázdné → cizí účty se vždy odmítají), `primary_service_key_pin` (Zero-TOFU 32 B X25519 pin primárního relay), `require_service_key_pin` (`true` = `connect()` odmítne TOFU bez předem nastaveného pinu), `invisible` (potlačí automatické odesílání `route_share` měření už před `connect()`), `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`, výchozí `false`), `protocol_versions` (výchozí `{1}`; `{1, 2}` zapne párování se závazkem, schránku a push), `require_pairing_commitment` (výchozí `false`; `true` = žádost o přidání bez závazku se odmítne i na spojení verze 1 – nové aplikace bez zařízení verze 1), `secondary_relay` + `failover` (volitelný Active-Passive sekundární relay s vlastním nenulovým `service_key` odlišným od primárního klíče i kanonické adresy `host:port`; podporuje i cold-start failover při síťovém výpadku primárního `compat`) |
-| stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `logger()` – logger událostí protokolu; `setSetting(key, value)` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
+| stav a politika | `status()` → `DeviceStatus` (včetně `active_relay`, 6stavového `gateway_state` a `invisible`); `logger()` – logger událostí protokolu; `setSetting(key, value)` → `Status` (`name`, `device_class`, `role`, `relay`, `realm`, `log.level`, `language`, `proxy`, `direct`); `setInvisible(bool)` / `invisible()`; `setRevocationCallback(cb)` (vyvoláno po okamžitém uzavření relací odvolaných zařízení); `setContactPeers(peers)` / `contactPeers()` (thread-safe registr ověřených zařízení cizích kontaktů `ContactPeer`); `setPrimaryServiceKeyPin(pin)` / `primaryServiceKeyPin()`; `setSecondaryRelay(endpoint)` → `Status` / `secondaryRelay()`; `deleteHardwareKeys()` |
 | spojení | `connect()`, `waitConnected(timeout_ms)`, `disconnect()`, `reconnectNow()`, `waitEvents(timeout_ms)` |
 | registrace | `registerAccount(email)`, `completeRegistration(totp_code)`, `cancelRegistration()` |
 | přidání tohoto zařízení | `requestDeviceAdd(email)`, `confirmDeviceAdd(totp_code)`, `confirmPairingCode()`, `discardDeviceAdd()` |
@@ -102,8 +102,15 @@ session.value()->close();
 | pozvánky, kontakty a skupiny | `createInvite(handle, box)`, `cancelInvite(handle)`, `fetchInvite(handle)`, `acceptInvite(handle, box)`, `completeInvite(handle)`, `rejectInvite(handle)`, `queryInviteStatus(handle)`, `removeContact(peer_user_id)`, `syncGroupEdges(group_id, member_user_ids, remove)` (box max. 16 KiB) |
 | relace | `connectTo(device_id, application, timeout_ms)` a `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` (verze 2: typovaný důvod, viz níže), `acceptIncoming(session_id)`, `rejectIncoming(session_id)`, `pendingIncoming()`, `sessions()`, `traffic()` (bajty po zařízeních od otevření, i ze skončených relací), `directPath(device_id)` / `directPaths()` (poslední známý stav přímé cesty P2P vs. relay k zařízením) |
 
+Návratové typy: operace bez hodnoty vracejí `Status` (= `ithaca::Error` z `<ithaca/core/result.h>`:
+`ok()`, `code` typu `ErrorCode`, `message` – anglický text pro log); `Device::open` vrací
+`Result<std::unique_ptr<Device>>` (`ok()`, `value()` / `take()`, při chybě `error()` → `const Error&`).
+Párovací metody `approveDeviceAdd`, `rejectDeviceAdd`, `claimDeviceAdd`, `verifyPairingQr`,
+`confirmPairingSas` i `connect`, `waitConnected` a `setSetting` vracejí `Status`; `waitEvents(timeout_ms)`
+vrací `std::vector<Event>` a `pendingRequests()` `std::vector<PendingRequest>`.
+
 Chyby operací: `Io` = řídicí spojení není otevřené, `InvalidArgument` = stav nebo parametr,
-`NotFound` = neznámé zařízení / žádost / cíl je offline (metody verze 2 – `claimDeviceAdd`, `verifyPairingQr` a `approveDeviceAdd` žádosti se závazkem – hlásí neznámé `pairing_id` jako `InvalidArgument`), `Busy`, `Timeout`. Výsledek, který
+`NotFound` = neznámé zařízení / cíl je offline (žádosti o přidání: neznámé `pairing_id` = `InvalidArgument`; metody verze 2 – `claimDeviceAdd`, `verifyPairingQr`, `confirmPairingSas` a `approveDeviceAdd` žádosti se závazkem – hlásí neznámé `pairing_id` jako `InvalidArgument`), `Busy`, `Timeout`. Výsledek, který
 přijde až od relay, je událost (`OperationFailed` nese jméno operace a chybový kód protokolu,
 např. `bad_code` – uživatel smí kód zadat znovu).
 
@@ -136,6 +143,25 @@ Průvodci s příklady v C++ a Pythonu: [`../ap/pairing.md`](../ap/pairing.md) (
 | zapečetění boxu | `sealToDevice(target, plaintext, aad)` (klíč cíle ze seznamu účtu / kontaktu), `openFromDevice(sealed, aad)` (klíče profilu); bez spojení, `const` | – |
 | relace | `connectTo(device_id, application, timeout_ms, ConnectFailure& failure)` | – |
 
+#### Párování verze 2 – posloupnost na schvalujícím zařízení
+
+1. `device_add_requested` s `commitment == true` – zapamatovat `pairing_id`, nic neotevírat.
+2. Uživatel naskenuje QR nového zařízení → `verifyPairingQr(pairing_id, text)` (shoda = `ok()`),
+   nebo zvolí cestu bez kamery. V obou případech pak `claimDeviceAdd(pairing_id)`. Když
+   `verifyPairingQr` vrátí `VerificationFailed` (podvrh), aplikace sama zavolá `rejectDeviceAdd` –
+   knihovna žádost jen zablokuje pro schválení. Každý vrácený `Status` kontrolujte (`if (!s.ok())`).
+3. `pairing_sas_ready` s `approver == true` – zobrazit 6 číslic (`secure::pairingSasDisplay`).
+4. Po ověřeném QR rovnou `approveDeviceAdd(pairing_id)`; bez QR až když uživatel potvrdí shodu kódů:
+   `confirmPairingSas(pairing_id)` a pak `approveDeviceAdd(pairing_id)`. Neshoda = `rejectDeviceAdd`.
+5. Konec: `device_add_resolved` (nebo `pairing_commit_mismatch` / `device_add_claimed_elsewhere`,
+   kdy knihovna žádost ukončila sama).
+
+**Nejvýš jedna otevřená žádost:** `operation_failed` (např. `operation == "device_add_challenge"`)
+nenese `pairing_id`, takže aplikace otevírá (`claimDeviceAdd`) vždy jen jednu žádost a chybu
+přiřadí jí. Po chybě challenge jde `claimDeviceAdd` pro tutéž žádost zavolat znovu (knihovna pošle
+stejné `nonce_a`) – kromě `already_resolved` a `expired`, kdy žádost skončila. Úplný příklad:
+[`../ap/pairing.md`](../ap/pairing.md), kap. 5.1.
+
 `DeviceStatus` navíc: `pairing_qr`, `pairing_sas`, `protocol_version`. `PendingRequest` navíc:
 `commitment`, `pairing_sas`. Chyby metod jako u ostatních operací (`Io`, `InvalidArgument`,
 `Unsupported`); odmítnutí relay = `operation_failed`. Log: viz `pairing.md` kap. 6 a
@@ -152,33 +178,44 @@ počítače je na místě nový účet.
 
 ### Události (`waitEvents`)
 
-| Událost (`eventName`) | Kdy | Pole |
-|---|---|---|
-| `connection_changed` | stav spojení s relay se změnil | `link`, `connected`, `close_reason`, `detail` |
-| `connected` | `hello` vyřízeno | `registered` |
-| `account_lost` | relay zařízení odvolal nebo účet nezná; profil je `lost` | – |
-| `registration_started` | relay poslal e-mail | `registration_code` (k porovnání se stránkou), `expires_at` |
-| `registration_email_confirmed` | uživatel potvrdil odkaz – zeptat se na kód z telefonu | `expires_at` |
-| `registration_completed` | účet je v profilu | `user_id`, `safety_code` |
-| `registration_ended` | bez účtu | `reason` (`expired`, `cancelled`) |
-| `device_add_started` | žádost je u relay – zeptat se na kód z telefonu | `expires_at` |
-| `pairing_code_ready` | verze 1 (`pairing_qr` prázdné): ukázat párovací kód, po porovnání `confirmPairingCode()`; verze 2: ukázat QR a čekat na `pairing_sas_ready` | `pairing_code`, `pairing_qr`, `pairing_sas` (zde prázdné) |
-| `device_add_completed` | zařízení je v účtu, účet je v profilu | `user_id`, `safety_code` |
-| `device_add_ended` | bez výsledku | `reason` = `rejected` · `expired` · `discarded` · `commitment_lost` (verze 2) |
-| `device_add_requested` | jiné zařízení žádá o přidání (jen počítač účtu) | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `replaces_device_id`, verze 2: `commitment`, `pairing_sas` |
-| `device_add_resolved` | žádost je vyřízená | `pairing_id`, `outcome`, `by_this_device` |
-| `devices_changed` | seznam nebo stav zařízení se změnil – přečíst `devices()` | `device_list_version` |
-| `incoming_session` | jiné zařízení účtu se chce spojit; do 30 s `acceptIncoming` / `rejectIncoming` | `session_id`, `from_device_id`, `from_device_name`, `application` |
-| `pairing_sas_ready` | verze 2: krátký kód je známý (obě strany) | `pairing_id`, `pairing_sas`, `approver` |
-| `pairing_commit_mismatch` | verze 2: závazek nesedí, žádost zamítnuta (A) | `pairing_id`, `new_device_id` |
-| `device_add_claimed_elsewhere` | verze 2: žádost otevřelo jiné zařízení | `pairing_id`, `claimed_by_device_id` |
-| `push_registered` / `push_unregistered` | verze 2: relay přijal / zapomněl token | `platform` / – |
-| `mailbox_stored` | verze 2: box je ve schránce cíle | `item_id`, `target_device_id`, `expires_at` |
-| `mailbox_fetched` | verze 2: položky schránky | `items` [`item_id`, `from_device_id`, `box`, `stored_at`, `expires_at`], `more` |
-| `mailbox_acked` | verze 2: položky smazány | `item_ids` |
-| `mailbox_available` | verze 2: ve schránce čekají položky – `fetchMailbox()` | `pending_items` |
-| `operation_failed` | relay operaci odmítl | `operation`, `error`, `retry_after`; u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
-| `storage_failed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |
+Typ C++ je člen `device::Event` (`std::variant`) z `<ithaca/ap/device/device.h>`; rozlišení
+`std::get_if<device::PairingSasReady>(&event)`, jméno `eventName(event)`. Pole `pairing_id` je
+všude `control::Id16` (`std::array<uint8_t, 16>`, porovnatelné a použitelné jako klíč `std::set` /
+`std::map`), v Pythonu `bytes` (16 B), v C JSON hex (32 znaků). Ostatní id zařízení jsou
+`control::DeviceId` (32 B).
+
+`operation_failed` u `device_add_approve` s chybou `stale_list` (relay mezitím přijal jinou verzi
+seznamu zařízení) aplikace obvykle nevidí: knihovna schválení sama znovu podepíše nad novým
+seznamem a pošle znovu. Když přesto přijde, žádost skončila – stačí to ukázat a nechat uživatele
+začít znovu.
+
+| Událost (`eventName`) | Typ C++ | Kdy | Pole |
+|---|---|---|---|
+| `connection_changed` | `ConnectionChanged` | stav spojení s relay se změnil | `link`, `connected`, `close_reason`, `detail` |
+| `connected` | `Connected` | `hello` vyřízeno | `registered` |
+| `account_lost` | `AccountLost` | relay zařízení odvolal nebo účet nezná; profil je `lost` | – |
+| `registration_started` | `RegistrationStarted` | relay poslal e-mail | `registration_code` (k porovnání se stránkou), `expires_at` |
+| `registration_email_confirmed` | `RegistrationEmailConfirmed` | uživatel potvrdil odkaz – zeptat se na kód z telefonu | `expires_at` |
+| `registration_completed` | `RegistrationCompleted` | účet je v profilu | `user_id`, `safety_code` |
+| `registration_ended` | `RegistrationEnded` | bez účtu | `reason` (`expired`, `cancelled`) |
+| `device_add_started` | `DeviceAddStarted` | žádost je u relay – zeptat se na kód z telefonu | `expires_at` |
+| `pairing_code_ready` | `PairingCodeReady` | verze 1 (`pairing_qr` prázdné): ukázat párovací kód, po porovnání `confirmPairingCode()`; verze 2: ukázat QR a čekat na `pairing_sas_ready` | `pairing_code`, `pairing_qr`, `pairing_sas` (zde prázdné) |
+| `device_add_completed` | `DeviceAddCompleted` | zařízení je v účtu, účet je v profilu | `user_id`, `safety_code` |
+| `device_add_ended` | `DeviceAddEnded` | bez výsledku | `reason` = `rejected` · `expired` · `discarded` · `commitment_lost` (verze 2) |
+| `device_add_requested` | `DeviceAddRequested` | jiné zařízení žádá o přidání (jen počítač účtu) | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `replaces_device_id`, verze 2: `commitment`, `pairing_sas` |
+| `device_add_resolved` | `DeviceAddResolved` | žádost je vyřízená | `pairing_id`, `outcome`, `by_this_device` |
+| `devices_changed` | `DevicesChanged` | seznam nebo stav zařízení se změnil – přečíst `devices()` | `device_list_version` |
+| `incoming_session` | `IncomingSession` | jiné zařízení účtu se chce spojit; do 30 s `acceptIncoming` / `rejectIncoming` | `session_id`, `from_device_id`, `from_device_name`, `application` |
+| `pairing_sas_ready` | `PairingSasReady` | verze 2: krátký kód je známý (obě strany) | `pairing_id`, `pairing_sas`, `approver` |
+| `pairing_commit_mismatch` | `PairingCommitMismatch` | verze 2: závazek nesedí, žádost zamítnuta (A) | `pairing_id`, `new_device_id` |
+| `device_add_claimed_elsewhere` | `DeviceAddClaimedElsewhere` | verze 2: žádost otevřelo jiné zařízení | `pairing_id`, `claimed_by_device_id` |
+| `push_registered` / `push_unregistered` | `PushRegistered` / `PushUnregistered` | verze 2: relay přijal / zapomněl token | `platform` / – |
+| `mailbox_stored` | `MailboxStored` | verze 2: box je ve schránce cíle | `item_id`, `target_device_id`, `expires_at` |
+| `mailbox_fetched` | `MailboxFetched` | verze 2: položky schránky | `items` [`item_id`, `from_device_id`, `box`, `stored_at`, `expires_at`], `more` |
+| `mailbox_acked` | `MailboxAcked` | verze 2: položky smazány | `item_ids` |
+| `mailbox_available` | `MailboxAvailable` | verze 2: ve schránce čekají položky – `fetchMailbox()` | `pending_items` |
+| `operation_failed` | `OperationFailed` | relay operaci odmítl | `operation`, `error`, `retry_after`; u `connect` i `target_device_id` (komu bylo spojení určeno) a `application` (kdo vytáčel) |
+| `storage_failed` | `StorageFailed` | zápis do profilu selhal (disk) – stav v paměti platí dál | `what`, `detail` |
 
 ## `Session` (`session.h`)
 

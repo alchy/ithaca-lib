@@ -251,6 +251,7 @@ AP_API int32_t ap_app_catalog_encode(const ap_app_catalog* catalog, const char* 
 
 // config_json: {"service_key","realm","device_info":{...}, volitelne "account":{"user_id",
 // "user_public_key","signed_device_list","wrapped_user_key"}, "protocol_versions":[..],
+// "allow_phone_user_key":bool, "require_pairing_commitment":bool (vychozi false, od 10200),
 // "timing":{"ping_interval_ms","keepalive_timeout_ms","unregistered_limit_ms","handshake_timeout_ms"},
 // "record_messages":bool, "random":hex (jen testy: pevna fronta nahody)}. `keys` musi prezit automat.
 AP_API int32_t ap_client_create(const uint8_t* config_json, size_t config_size, const ap_device_keys* keys,
@@ -514,7 +515,9 @@ AP_API int32_t ap_connection_rename_device(ap_connection* connection, const uint
 // knihovny; voli aplikace), "client_role_applications":
 // [aplikace] (prichozi relace, ktere zarizeni s roli client prijme; vychozi zadne),
 // "primary_service_key_pin": hex (32 B, volitelny Zero-TOFU pin primarniho relay),
-// "allow_phone_user_key": bool (politika realmu, vychozi false)}. K relay se nepripojuje.
+// "allow_phone_user_key": bool (politika realmu, vychozi false), "protocol_versions": [1, 2] (vychozi [1]),
+// "require_pairing_commitment": bool (vychozi false; od 10200: zadost o pridani bez zavazku odmitnout
+// i na verzi 1)}. Neznamy klic = INVALID_ARGUMENT. K relay se nepripojuje.
 // Chyby: BUSY (profil ma otevreny jiny proces), NOT_FOUND, FORMAT (poskozeny profil - text rika, ktery
 // soubor), UNSUPPORTED (novejsi format), VERIFICATION_FAILED (ulozeny seznam neplati), IO.
 AP_API int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_device** out_device);
@@ -529,7 +532,8 @@ AP_API int32_t ap_device_set_secondary_relay(ap_device* device, const char* rela
                                              size_t size);
 // Zapne nebo vypne invisible rezim zarizeni (potlaceni automatickeho route_share mereni; lze i pred connect).
 AP_API int32_t ap_device_set_invisible(ap_device* device, int32_t invisible);
-// Nastavi overena zarizeni cizich kontaktu: JSON pole [{"device_id":hex,"signing_key":hex,"key_agreement_key":hex,"user_fp":hex}].
+// Nastavi overena zarizeni cizich kontaktu: JSON pole [{"device_id":hex,"signing_key":hex,"key_agreement_key":hex,"user_fp":hex}],
+// volitelne "key_agreement_signature":hex (64 B); bez nej ap_device_seal_to_device kontaktu = NOT_FOUND (od 10200).
 AP_API int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json, size_t peers_size);
 // Smaze klice ulozene ve vnejsim/HW ulozisti zarizeni (vola DeviceKeys::deleteStoredKeys).
 AP_API int32_t ap_device_delete_hardware_keys(ap_device* device);
