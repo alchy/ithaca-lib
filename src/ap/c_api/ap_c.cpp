@@ -40,6 +40,8 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <unordered_set>
+#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
@@ -496,6 +498,7 @@ Status readClientConfig(ObjectReader& reader, const ap_device_keys* keys, contro
     config.logger = &sharedLogger();
     config.realm = reader.text("realm");
     config.allow_phone_user_key = reader.booleanOr("allow_phone_user_key", false);
+    config.require_pairing_commitment = reader.booleanOr("require_pairing_commitment", false);
     if (const Json* info = reader.object("device_info")) {
         Result<control::DeviceInfo> device_info = c_api::deviceInfoFromJson(*info);
         if (!device_info.ok()) return device_info.error();
@@ -520,6 +523,37 @@ Status readClientConfig(ObjectReader& reader, const ap_device_keys* keys, contro
     config.timing = common.timing;
     config.record_messages = common.record_messages;
     return okStatus();
+}
+
+namespace {
+struct WakeTargets {
+    std::mutex                      mutex;
+    std::unordered_set<const void*> live;
+};
+WakeTargets& wakeTargets() {
+    static WakeTargets* targets = new WakeTargets();   // zamerne nikdy neuvolneno (wake po konci main)
+    return *targets;
+}
+}  // namespace
+
+void registerWakeTarget(const void* handle) {
+    WakeTargets& targets = wakeTargets();
+    const std::lock_guard<std::mutex> lock(targets.mutex);
+    targets.live.insert(handle);
+}
+
+void unregisterWakeTarget(const void* handle) {
+    WakeTargets& targets = wakeTargets();
+    const std::lock_guard<std::mutex> lock(targets.mutex);
+    targets.live.erase(handle);
+}
+
+bool wakeIfLive(const void* handle, const std::function<void()>& wake) {
+    WakeTargets& targets = wakeTargets();
+    const std::lock_guard<std::mutex> lock(targets.mutex);
+    if (targets.live.count(handle) == 0) return false;
+    wake();   // jen zamek fronty relace a notify - kratke, neblokuje
+    return true;
 }
 
 }  // namespace ithaca::ap::c_api
@@ -1229,7 +1263,10 @@ int32_t ap_client_receive(ap_client* client, const uint8_t* data, size_t size, u
 
 int32_t ap_client_take_output(ap_client* client, ap_buffer* out_data) {
     reset(out_data);
-    return onClient(client, [&](control::ControlClient& automaton) { return give(out_data, ByteView(automaton.takeOutput())); });
+    return onClient(client, [&](control::ControlClient& automaton) -> Status {
+        if (out_data == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
+        return give(out_data, ByteView(automaton.takeOutput()));
+    });
 }
 
 int32_t ap_client_tick(ap_client* client, uint64_t now_ms) {
@@ -1265,7 +1302,8 @@ int32_t ap_client_close(ap_client* client) {
 
 int32_t ap_client_take_events(ap_client* client, ap_buffer* out_json) {
     reset(out_json);
-    return onClient(client, [&](control::ControlClient& automaton) {
+    return onClient(client, [&](control::ControlClient& automaton) -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         Json events = Json::array();
         for (const control::ClientEvent& event : automaton.takeEvents()) events.push_back(c_api::clientEventJson(event));
         return give(out_json, events);
@@ -1275,6 +1313,7 @@ int32_t ap_client_take_events(ap_client* client, ap_buffer* out_json) {
 int32_t ap_client_take_log(ap_client* client, ap_buffer* out_json) {
     reset(out_json);
     return guarded([&]() -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         if (client == nullptr) return invalid("client is NULL");
         return give(out_json, logJson(client->log));
     });
@@ -1282,7 +1321,8 @@ int32_t ap_client_take_log(ap_client* client, ap_buffer* out_json) {
 
 int32_t ap_client_take_wire_messages(ap_client* client, ap_buffer* out_json) {
     reset(out_json);
-    return onClient(client, [&](control::ControlClient& automaton) {
+    return onClient(client, [&](control::ControlClient& automaton) -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         return give(out_json, c_api::wireMessagesJson(automaton.takeWireMessages(), true));
     });
 }
@@ -1397,6 +1437,14 @@ int32_t ap_client_claim_device_add(ap_client* client, const uint8_t* pairing_id,
         const auto id = fixedArray<16>(pairing_id, size, "pairing_id");
         if (!id.ok()) return id.error();
         return automaton.claimDeviceAdd(id.value(), now_ms);
+    });
+}
+
+int32_t ap_client_confirm_pairing_sas(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms) {
+    return onClientAt(client, now_ms, [&](control::ControlClient& automaton) -> Status {
+        const auto id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return automaton.confirmPairingSas(id.value(), now_ms);
     });
 }
 
@@ -1571,7 +1619,10 @@ int32_t ap_session_receive(ap_session* session, const uint8_t* data, size_t size
 
 int32_t ap_session_take_output(ap_session* session, ap_buffer* out_data) {
     reset(out_data);
-    return onSession(session, [&](control::DeviceSession& automaton) { return give(out_data, ByteView(automaton.takeOutput())); });
+    return onSession(session, [&](control::DeviceSession& automaton) -> Status {
+        if (out_data == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
+        return give(out_data, ByteView(automaton.takeOutput()));
+    });
 }
 
 int32_t ap_session_tick(ap_session* session, uint64_t now_ms) {
@@ -1609,7 +1660,10 @@ int32_t ap_session_send(ap_session* session, const uint8_t* data, size_t size) {
 int32_t ap_session_take_received(ap_session* session, ap_buffer* out_data) {
     reset(out_data);
     return onSession(session,
-                     [&](control::DeviceSession& automaton) { return give(out_data, ByteView(automaton.takeReceived())); });
+                     [&](control::DeviceSession& automaton) -> Status {
+        if (out_data == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
+        return give(out_data, ByteView(automaton.takeReceived()));
+    });
 }
 
 int32_t ap_session_close(ap_session* session) {
@@ -1621,7 +1675,8 @@ int32_t ap_session_close(ap_session* session) {
 
 int32_t ap_session_take_events(ap_session* session, ap_buffer* out_json) {
     reset(out_json);
-    return onSession(session, [&](control::DeviceSession& automaton) {
+    return onSession(session, [&](control::DeviceSession& automaton) -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         Json events = Json::array();
         for (const control::SessionEvent& event : automaton.takeEvents()) events.push_back(c_api::sessionEventJson(event));
         return give(out_json, events);
@@ -1631,6 +1686,7 @@ int32_t ap_session_take_events(ap_session* session, ap_buffer* out_json) {
 int32_t ap_session_take_log(ap_session* session, ap_buffer* out_json) {
     reset(out_json);
     return guarded([&]() -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         if (session == nullptr) return invalid("session is NULL");
         return give(out_json, logJson(session->log));
     });
@@ -1716,7 +1772,10 @@ int32_t ap_server_receive(ap_server* server, const uint8_t* data, size_t size, u
 
 int32_t ap_server_take_output(ap_server* server, ap_buffer* out_data) {
     reset(out_data);
-    return onServer(server, [&](control::ControlServer& automaton) { return give(out_data, ByteView(automaton.takeOutput())); });
+    return onServer(server, [&](control::ControlServer& automaton) -> Status {
+        if (out_data == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
+        return give(out_data, ByteView(automaton.takeOutput()));
+    });
 }
 
 int32_t ap_server_tick(ap_server* server, uint64_t now_ms) {
@@ -1745,7 +1804,8 @@ int32_t ap_server_transport_closed(ap_server* server, const char* reason) {
 
 int32_t ap_server_take_commands(ap_server* server, ap_buffer* out_json) {
     reset(out_json);
-    return onServer(server, [&](control::ControlServer& automaton) {
+    return onServer(server, [&](control::ControlServer& automaton) -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         Json commands = Json::array();
         for (const control::ServerCommand& command : automaton.takeCommands()) commands.push_back(c_api::commandJson(command));
         return give(out_json, commands);
@@ -1807,6 +1867,7 @@ int32_t ap_server_close(ap_server* server, const char* reason) {
 int32_t ap_server_take_log(ap_server* server, ap_buffer* out_json) {
     reset(out_json);
     return guarded([&]() -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         if (server == nullptr) return invalid("server is NULL");
         return give(out_json, logJson(server->log));
     });
@@ -1814,7 +1875,8 @@ int32_t ap_server_take_log(ap_server* server, ap_buffer* out_json) {
 
 int32_t ap_server_take_wire_messages(ap_server* server, ap_buffer* out_json) {
     reset(out_json);
-    return onServer(server, [&](control::ControlServer& automaton) {
+    return onServer(server, [&](control::ControlServer& automaton) -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         return give(out_json, c_api::wireMessagesJson(automaton.takeWireMessages(), false));
     });
 }
@@ -1892,7 +1954,10 @@ int32_t ap_session_close_at(ap_session* session, uint64_t now_ms) {
 
 int32_t ap_session_take_output_limited(ap_session* session, size_t max_bytes, ap_buffer* out_data) {
     reset(out_data);
-    return onSession(session, [&](control::DeviceSession& automaton) { return give(out_data, ByteView(automaton.takeOutput(max_bytes))); });
+    return onSession(session, [&](control::DeviceSession& automaton) -> Status {
+        if (out_data == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
+        return give(out_data, ByteView(automaton.takeOutput(max_bytes)));
+    });
 }
 
 int32_t ap_server_transport_closed_at(ap_server* server, const char* reason, uint64_t now_ms) {

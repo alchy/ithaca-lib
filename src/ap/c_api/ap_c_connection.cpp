@@ -266,7 +266,8 @@ int32_t ap_connection_close(ap_connection* connection) {
 
 int32_t ap_connection_wait_events(ap_connection* connection, int32_t timeout_ms, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
-    return onConnection(connection, [&](connection::ControlConnection& control) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         Json events = Json::array();
         for (const connection::ControlConnectionEvent& event : control.waitEvents(timeout_ms)) {
             events.push_back(connectionEventJson(event));
@@ -278,6 +279,7 @@ int32_t ap_connection_wait_events(ap_connection* connection, int32_t timeout_ms,
 int32_t ap_connection_take_log(ap_connection* connection, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return guardedCall([&]() -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         if (connection == nullptr) return invalid("connection is NULL");
         return c_api::giveJson(out_json, takeThreadLog(connection->log));
     });
@@ -369,6 +371,14 @@ int32_t ap_connection_connect(ap_connection* connection, const uint8_t* target_d
     });
 }
 
+int32_t ap_connection_confirm_pairing_sas(ap_connection* connection, const uint8_t* pairing_id, size_t size) {
+    return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
+        const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return control.confirmPairingSas(id.value());
+    });
+}
+
 int32_t ap_connection_claim_device_add(ap_connection* connection, const uint8_t* pairing_id, size_t size) {
     return onConnection(connection, [&](connection::ControlConnection& control) -> Status {
         const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
@@ -457,6 +467,7 @@ int32_t ap_connection_open_session(ap_connection* connection, const uint8_t* eve
         Result<std::unique_ptr<connection::SessionConnection>> opened = connection::SessionConnection::open(config.take());
         if (!opened.ok()) return opened.error();
         handle->session = opened.take();
+        c_api::registerWakeTarget(handle.get());
         *out_session = handle.release();
         return okStatus();
     });
@@ -464,7 +475,11 @@ int32_t ap_connection_open_session(ap_connection* connection, const uint8_t* eve
 
 // ---- Relace nad datovou nohou ----------------------------------------------------------------------
 
-void ap_session_connection_free(ap_session_connection* session) { delete session; }
+void ap_session_connection_free(ap_session_connection* session) {
+    if (session == nullptr) return;
+    c_api::unregisterWakeTarget(session);   // od ted wake handle nevidi (a rozbehnute dobehlo)
+    delete session;
+}
 
 int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeout_ms, ap_buffer* out_events_json,
                                       ap_buffer* out_data) {
@@ -514,6 +529,7 @@ int32_t ap_session_connection_state(const ap_session_connection* session, ap_buf
 int32_t ap_session_connection_take_log(ap_session_connection* session, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
     return guardedCall([&]() -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         if (session == nullptr) return invalid("session is NULL");
         return c_api::giveJson(out_json, takeThreadLog(session->log));
     });
@@ -522,7 +538,8 @@ int32_t ap_session_connection_take_log(ap_session_connection* session, ap_buffer
 int32_t ap_session_connection_wake(ap_session_connection* session) {
     return guardedCall([&]() -> Status {
         if (session == nullptr) return invalid("session is NULL");
-        session->session->wake();
+        // Soubezne s ap_session_connection_free: handle se cte jen pod zamkem registru zivych relaci.
+        if (!c_api::wakeIfLive(session, [session] { session->session->wake(); })) return invalid("session was freed");
         return okStatus();
     });
 }

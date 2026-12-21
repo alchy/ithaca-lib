@@ -391,7 +391,7 @@ hrozeb: [`../ap/pairing.md`](../ap/pairing.md). Vlákno: libovolné, souběžně
 | `verifyPairingCommit(commit, signing_key, key_agreement_key, nonce_b)` → `Status` | ověří odhalené `nonce_b` | `VerificationFailed` (nesedí – možný podvrh), `Internal` |
 | `pairingSas(pairing_id, signing_key, key_agreement_key, user_public_key, nonce_a, nonce_b)` → `Result<std::string>` | 6 číslic `"042917"` | `Internal` |
 | `pairingSasDigest(...)`, `pairingSasFromDigest(digest)` | mezikroky (pro testy a jiné jazyky) | – |
-| `pairingSasDisplay(sas)` → `"042 917"`; `validPairingSas(text)` | zobrazení, kontrola tvaru | – |
+| `std::string pairingSasDisplay(std::string_view sas)` → `"042 917"` (jiný vstup než 6 číslic beze změny); `validPairingSas(text)` | zobrazení, kontrola tvaru | – |
 | `pairingQrText(pairing_id, signing_key, key_agreement_key, user_public_key, commit)` → `Result<std::string>` | text QR `AP-PAIR:1:<32 hex>:<64 hex>` (107 znaků) | `Internal` |
 | `pairingQrTag(...)`, `pairingQrTextFromTag(pairing_id, tag)` | mezikroky | – |
 | `parsePairingQr(text)` → `Result<PairingQr{version, pairing_id, tag}>` | přísné čtení | `Format`, `Unsupported` (jiná verze) |

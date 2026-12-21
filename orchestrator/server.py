@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import architecture  # noqa: E402
+import checkmeta  # noqa: E402
 import db  # noqa: E402
 import features  # noqa: E402
 import mockups  # noqa: E402
@@ -232,13 +233,13 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         elif name == "diagrams" and method == "GET" and self.project:
             self.route_diagrams(parts[1:], query)
         elif name == "modules" and method == "GET" and self.project:
-            self.route_modules(parts[1:])
+            self.route_modules(parts[1:], conn)
         elif name == "repository" and method == "GET" and self.project:
             self.route_repository()
         elif name == "library" and method == "GET" and self.project:
             self.route_library()
         elif name == "glossary" and method == "GET" and self.project:
-            self.route_glossary()
+            self.route_glossary(conn)
         elif name == "features" and method == "GET" and self.project:
             self.route_features(conn)
         elif name == "mockups" and method == "GET" and self.project:
@@ -253,6 +254,9 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.route_pages(parts[1:], conn)
         elif name == "gui" and method == "GET" and self.project:
             self.route_gui(parts[1:])
+        elif name == "check-runs" and method == "GET":
+            # Historie behu kontrol; /api/checks je checklist invariantu (jiny zdroj).
+            self.send_json(200, {"runs": checkmeta.history(conn, query.get("kind") or None, query.get("limit", 20))})
         elif name in db.RESOURCES:
             self.route_resource(method, name, parts[1:], query, conn)
         else:
@@ -395,7 +399,16 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def route_modules(self, rest):
+    def check_starts(self, *paths):
+        """Kde hledat git pro metadata kontroly: zdrojove soubory, data-dir, soubor projektu."""
+        return [*paths, Path(self.db_path).parent, (self.project or {}).get("path")]
+
+    def record_check(self, conn, kind, warnings, count, source_paths, error=False):
+        """Vysledek kontroly s casem, zdroji a gitem; do historie jen pri zmene."""
+        result = checkmeta.build(kind, warnings, count, source_paths, self.check_starts(*source_paths[:1]), error)
+        return checkmeta.record(conn, result)
+
+    def route_modules(self, rest, conn=None):
         """Moduly z architektury (navrh i kod): seznam, nebo jeden modul ve vsech zdrojich."""
         loaded, errors = architecture.load_all(Path(self.db_path).parent, db.SECTIONS)
         for source, message in errors.items():
@@ -406,7 +419,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 layers += [layer for layer in data["layers"] if layer not in layers]
                 for module in data["modules"]:
                     entry = merged.setdefault(module["id"], {
-                        key: module[key] for key in ("id", "layer", "language", "responsibility", "depends_on")
+                        key: module[key] for key in ("id", "layer", "language", "responsibility", "depends_on",
+                                                     "external_depends_on")
                     } | {"section": self.module_section(module), "sources": {}})
                     entry["sources"][source] = {
                         "types": len(module["types"]),
@@ -420,7 +434,17 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                            for m in data["modules"] if not self.module_section(m)]
                 if data["warnings"] or missing:
                     warnings[source] = data["warnings"] + missing
-            self.send_json(200, {"sources": list(loaded), "errors": errors, "warnings": warnings,
+            # Vysledek kontroly kazdeho zdroje (i ok) s casem, zdroji a gitem.
+            checks = {}
+            for source in architecture.SOURCES:
+                if source not in loaded and source not in errors:
+                    continue
+                problems = [errors[source]] if source in errors else []
+                count = len(loaded[source]["modules"]) if source in loaded else 0
+                checks[source] = self.record_check(conn, "architecture:" + source, problems + warnings.get(source, []),
+                                                   count, architecture.source_files(Path(self.db_path).parent, source),
+                                                   error=bool(problems))
+            self.send_json(200, {"sources": list(loaded), "errors": errors, "warnings": warnings, "checks": checks,
                                  "layers": layers, "modules": list(merged.values())})
             return
         module_id = unquote("/".join(rest))
@@ -467,40 +491,48 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             raise db.ValidationError(f"soubor {LIBRARY_USAGE_FILE} nelze precist: {exc}")
         self.send_json(200, data)
 
-    def route_glossary(self):
+    def route_glossary(self, conn):
         """Slovnicek pojmu ze souboru v repozitari (project.json 'glossary'); jen ke cteni."""
         path = self.project["glossary"]
         if path is None:
-            self.send_json(200, {"path": "", "terms": [], "warnings": ["slovnicek neni nastaven (glossary v project.json)"]})
+            self.send_json(200, {"path": "", "terms": [], "check": None,
+                                 "warnings": ["slovnicek neni nastaven (glossary v project.json)"]})
             return
         try:
             terms, warnings = glossary.load(path)
         except glossary.GlossaryError as exc:
             self.log_message("slovnicek: %s", exc)
-            self.send_json(200, {"path": str(path), "terms": [], "warnings": [str(exc)]})
+            check = self.record_check(conn, "glossary", [str(exc)], 0, [path], error=True)
+            self.send_json(200, {"path": str(path), "terms": [], "warnings": [str(exc)], "check": check})
             return
-        self.send_json(200, {"path": str(path), "terms": terms, "warnings": warnings})
+        check = self.record_check(conn, "glossary", warnings, len(terms), [path])
+        self.send_json(200, {"path": str(path), "terms": terms, "warnings": warnings, "check": check})
 
     def route_features(self, conn):
         """Katalog funkci ze souboru v repozitari; stav done/verified odvozeny z testu a bran s feature_id."""
         path = self.project["features"]
         if path is None:
-            self.send_json(200, {"path": "", "features": [], "summary": {},
+            self.send_json(200, {"path": "", "features": [], "summary": {}, "check": None,
                                  "warnings": ["katalog funkci neni nastaven (features v project.json)"]})
             return
         try:
             items, warnings = features.load(path)
         except features.FeaturesError as exc:
             self.log_message("katalog funkci: %s", exc)
-            self.send_json(200, {"path": str(path), "features": [], "summary": {}, "warnings": [str(exc)]})
+            check = self.record_check(conn, "features", [str(exc)], 0, [path], error=True)
+            self.send_json(200, {"path": str(path), "features": [], "summary": {}, "warnings": [str(exc)], "check": check})
             return
         tests = [dict(r) for r in conn.execute("SELECT * FROM test_results WHERE feature_id != ''").fetchall()]
         gates = [dict(r) for r in conn.execute("SELECT * FROM gates WHERE feature_id != ''").fetchall()]
         # Funkce s obrazovkou bez shody GUI s mockupem nemuze byt "verified".
-        catalog, screen_warnings = self.load_screens(conn)
+        own_warnings = list(warnings)
+        catalog, screen_warnings, screens_check = self.load_screens(conn, record=True)
         warnings += screen_warnings
         summary = features.derive(items, tests, gates, screens.feature_blockers(catalog))
-        self.send_json(200, {"path": str(path), "features": items, "summary": summary, "warnings": warnings})
+        # Varovani obrazovek patri do kontroly obrazovek; tady jen katalog funkci.
+        check = self.record_check(conn, "features", own_warnings, len(items), [path])
+        self.send_json(200, {"path": str(path), "features": items, "summary": summary, "warnings": warnings,
+                             "check": check, "screens_check": screens_check})
 
     def route_sails(self):
         """Index plachet podle standardu (sails.py): segmenty, porušeni, tabulka zavislosti."""
@@ -648,24 +680,33 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         self.send_json(200, {"path": str(path), "markdown": markdown, "lessons": lessons, "lessons_path": lessons_path,
                              "lessons_markdown": lessons_markdown, "warnings": warnings})
 
-    def load_screens(self, conn):
-        """Katalog obrazovek se stavem shody; ([], [varovani]) bez konfigurace nebo pri chybe."""
+    def load_screens(self, conn, record=False):
+        """Katalog obrazovek se stavem shody; ([], [varovani]) bez konfigurace nebo pri chybe.
+
+        record=True: vrati navic vysledek kontroly (zapis do historie jen pri zmene).
+        """
         path = self.project["screens"]
         if path is None:
-            return [], []
+            return ([], [], None) if record else ([], [])
         try:
             catalog, warnings = screens.load(path)
         except screens.ScreensError as exc:
             self.log_message("katalog obrazovek: %s", exc)
+            if record:
+                return [], [str(exc)], self.record_check(conn, "screens", [str(exc)], 0, [path], error=True)
             return [], [str(exc)]
         reviews = [dict(r) for r in conn.execute("SELECT * FROM screen_reviews").fetchall()]
-        return screens.derive(catalog, reviews, Path(self.db_path).parent), warnings
+        catalog = screens.derive(catalog, reviews, Path(self.db_path).parent)
+        if record:
+            return catalog, warnings, self.record_check(conn, "screens", warnings, len(catalog), [path])
+        return catalog, warnings
 
     def route_screens(self, rest, conn):
         """Katalog obrazovek se stavem brany gui-conformance, nebo snimek: /api/screens/<id>/<platforma>/image."""
         if not rest:
-            catalog, warnings = self.load_screens(conn)
-            self.send_json(200, {"path": str(self.project["screens"] or ""), "screens": catalog, "warnings": warnings})
+            catalog, warnings, check = self.load_screens(conn, record=True)
+            self.send_json(200, {"path": str(self.project["screens"] or ""), "screens": catalog, "warnings": warnings,
+                                 "check": check})
             return
         shot = screens.screenshot(Path(self.db_path).parent, rest[0], rest[1]) if len(rest) == 3 and rest[2] == "image" else None
         if shot is None:
@@ -960,6 +1001,12 @@ def make_server(data_dir, port, project_config=None):
     else:
         db.configure()
     db.init_db(db_path)
+    conn = db.connect(db_path)
+    try:
+        checkmeta.init_table(conn)
+        conn.commit()
+    finally:
+        conn.close()
     attributes = {"db_path": db_path}
     if project_config:
         attributes["project"] = project_config

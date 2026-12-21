@@ -7,7 +7,7 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 flowchart LR
     subgraph n_sg_crypto["crypto"]
         n_include_ithaca_crypto_aead_h["<b>aead.h</b><br/>AeadAlgorithm"]:::c52
-        n_include_ithaca_crypto_argon2_h["<b>argon2.h</b><br/>Argon2Params"]:::c52
+        n_include_ithaca_crypto_argon2_h["<b>argon2.h</b><br/>Argon2Params<br/>validateArgon2Params()"]:::c52
         n_include_ithaca_crypto_blake2b_h["<b>blake2b.h</b><br/>blake2b()<br/>blake2bKeyed()"]:::c52
         n_include_ithaca_crypto_device_keys_h["<b>device_keys.h</b><br/>DeviceKeys<br/>sign()<br/>signingPublicKey()<br/>agree()<br/>keyAgreementPublicKey()<br/>deleteStoredKeys()"]:::c52
         n_include_ithaca_crypto_hash_h["<b>hash.h</b><br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()<br/>hmacSha1()<br/>hmacSha512()<br/>Sha256Stream<br/>… +3"]:::c52
@@ -18,7 +18,7 @@ flowchart LR
         n_include_ithaca_crypto_tls_h["<b>tls.h</b><br/>StreamStatus<br/>StreamResult<br/>ByteStream<br/>send()<br/>receive()<br/>TlsTrust<br/>system()<br/>testRoot()<br/>… +16"]:::c52
         n_include_ithaca_crypto_x25519_h["<b>x25519.h</b><br/>X25519KeyPair<br/>x25519GenerateKeyPair()<br/>x25519KeyPairFromPrivateKey()<br/>x25519SharedSecret()"]:::c52
         n_src_crypto_aead_cpp["<b>aead.cpp</b><br/>AeadParameters<br/>parametersOf()<br/>checkSizes()<br/>okStatus()<br/>output()"]:::c52
-        n_src_crypto_argon2_cpp["<b>argon2.cpp</b><br/>writablePointer()<br/>okStatus()<br/>output()<br/>derive()"]:::c52
+        n_src_crypto_argon2_cpp["<b>argon2.cpp</b><br/>writablePointer()<br/>okStatus()<br/>output()<br/>validateArgon2Params()<br/>validate()<br/>derive()"]:::c52
         n_src_crypto_blake2b_cpp["<b>blake2b.cpp</b><br/>blake2b()<br/>blake2bKeyed()<br/>output()"]:::c52
         n_src_crypto_hash_cpp["<b>hash.cpp</b><br/>output()<br/>sha256()<br/>hmacSha256()<br/>hkdfSha256()<br/>deriveBytes()<br/>hkdfSha256Extract()<br/>hkdfSha256Expand()<br/>hmacSha1()<br/>… +7"]:::c52
         n_src_crypto_mbedtls_ithaca_mbedtls_config_h["<b>ithaca_mbedtls_config.h</b>"]:::c52
@@ -475,7 +475,7 @@ flowchart LR
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
 | `include/ithaca/crypto/aead.h` | Overene sifrovani s pridruzenymi daty (AEAD): ChaCha20-Poly1305 (RFC 8439) a AES-256-GCM. | core | any | `AeadAlgorithm` |
-| `include/ithaca/crypto/argon2.h` | Argon2id (RFC 9106, verze 0x13): odvozeni klice z hesla nebo PINu s volitelnym tajemstvim a pridruzenymi daty. | core | worker | `Argon2Params` |
+| `include/ithaca/crypto/argon2.h` | Argon2id (RFC 9106, verze 0x13): odvozeni klice z hesla nebo PINu s volitelnym tajemstvim a pridruzenymi daty. | core | worker | `Argon2Params`, `validateArgon2Params()` |
 | `include/ithaca/crypto/blake2b.h` | BLAKE2b (RFC 7693): hash s volitelnou delkou vystupu 1-64 B, bez klice i s klicem (MAC). | core | any | `blake2b()`, `blake2bKeyed()` |
 | `include/ithaca/crypto/device_keys.h` | Port identity zarizeni DeviceKeys ("cip"): podpisovy a dohodovy klic P-256, soukrome klice nevychazeji. | core | any | `DeviceKeys`, `sign()`, `signingPublicKey()`, `agree()`, `keyAgreementPublicKey()`, `deleteStoredKeys()` |
 | `include/ithaca/crypto/hash.h` | SHA-256 (najednou i po castech), HMAC-SHA1/256/512 a HKDF-SHA256 (RFC 5869: cele, jen extract, jen expand). | core | any | `sha256()`, `hmacSha256()`, `hkdfSha256()`, `hkdfSha256Extract()`, `hkdfSha256Expand()`, `hmacSha1()`, `hmacSha512()`, `Sha256Stream`, `update()`, `finish()`, `reset()` |
@@ -486,7 +486,7 @@ flowchart LR
 | `include/ithaca/crypto/tls.h` | Klient TLS 1.3 / 1.2 nad cizim proudem bajtu: handshake se SNI, overeni certifikatu ulozistem duvery systemu, sifrovane cteni a zapis. | core | any | `StreamStatus`, `StreamResult`, `ByteStream`, `send()`, `receive()`, `TlsTrust`, `system()`, `testRoot()`, `TlsStatus`, `TlsResult`, `TlsFailure`, `TlsClient`, `Config`, `create()`, `handshake()`, `read()`, `write()`, `closeNotify()`, `hasBufferedData()`, `failure()`, `error()`, `protocolVersion()`, `cipherSuite()`, `TlsClient()` |
 | `include/ithaca/crypto/x25519.h` | X25519 (RFC 7748): par klicu a sdilene tajemstvi, s odmitnutim nuloveho vysledku. | core | any | `X25519KeyPair`, `x25519GenerateKeyPair()`, `x25519KeyPairFromPrivateKey()`, `x25519SharedSecret()` |
 | `src/crypto/aead.cpp` | AEAD ChaCha20-Poly1305 a AES-256-GCM nad PSA Crypto (seal / open). | – | any | `AeadParameters`, `parametersOf()`, `checkSizes()`, `okStatus()`, `output()` |
-| `src/crypto/argon2.cpp` | Argon2id (RFC 9106) nad referencni implementaci Argon2 prelozenou bez vlaken. | – | worker | `writablePointer()`, `okStatus()`, `output()`, `derive()` |
+| `src/crypto/argon2.cpp` | Argon2id (RFC 9106) nad referencni implementaci Argon2 prelozenou bez vlaken. | – | worker | `writablePointer()`, `okStatus()`, `output()`, `validateArgon2Params()`, `validate()`, `derive()` |
 | `src/crypto/blake2b.cpp` | BLAKE2b (RFC 7693) nad referencni implementaci z kodu Argon2. | – | any | `blake2b()`, `blake2bKeyed()`, `output()` |
 | `src/crypto/hash.cpp` | SHA-256 (i po castech), HMAC-SHA1/256/512 a HKDF-SHA256 nad PSA Crypto. | – | any | `output()`, `sha256()`, `hmacSha256()`, `hkdfSha256()`, `deriveBytes()`, `hkdfSha256Extract()`, `hkdfSha256Expand()`, `hmacSha1()`, `hmacSha512()`, `Sha256Stream`, `abortLocked()`, `Sha256Stream::update()`, `okStatus()`, `Sha256Stream::finish()`, `Sha256Stream::reset()` |
 | `src/crypto/mbedtls/ithaca_mbedtls_config.h` | Konfigurace mbedTLS 3.6 pro ithaca-lib: jen moduly, ktere potrebuje komponenta crypto (PSA Crypto a klient TLS). | – | – | – |

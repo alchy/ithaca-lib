@@ -8,7 +8,7 @@ adresare do tohoto useku: chybejici "section" se doplni, cizi usek je chyba (age
 
 Tvar souboru:
   {"layers": ["core", ...]?,                                  # volitelne poradi vrstev
-   "modules": [{"id", "layer", "language", "responsibility", "depends_on": [id],
+   "modules": [{"id", "layer", "language", "responsibility", "depends_on": [id],  # id nebo externi "knihovna:modul"
                 "section"?,                                    # usek projektu (nalezy, testy, roadmapa)
                 "types": [{"name", "kind", "file", "responsibility",
                            "methods": [{"signature", "purpose", "errors", "thread"}],
@@ -104,8 +104,18 @@ def _directory(raw, where):
     }
 
 
+def is_external(module_id):
+    """Externi zavislost: '<knihovna>:<modul>' s neprazdnymi obema castmi (napr. 'ithaca:core')."""
+    library, colon, name = module_id.partition(":")
+    return bool(colon and library and name)
+
+
 def parse(raw):
-    """Zkontroluje a znormalizuje obsah souboru; vraci {layers, modules, warnings}."""
+    """Zkontroluje a znormalizuje obsah souboru; vraci {layers, modules, repo_tree, warnings}.
+
+    Kazdy modul dostane navic "external_depends_on": zavislosti "knihovna:modul" mimo projekt
+    (nevaruji se; neznama interni id varuji dal).
+    """
     if not isinstance(raw, dict) or not isinstance(raw.get("modules"), list):
         raise ArchitectureError("soubor musi byt objekt s polem 'modules'")
     modules, seen = [], set()
@@ -138,9 +148,12 @@ def parse(raw):
             "tests": [_test(t, f"{where}.tests[{i}]") for i, t in enumerate(tests)],
             "invariant_checks": [_text(c, f"{where}.invariant_checks[{i}]") for i, c in enumerate(checks)],
         })
+    # Zavislost "<knihovna>:<modul>" (napr. ithaca:core) mimo tento projekt je externi, ne neznama.
+    for m in modules:
+        m["external_depends_on"] = [d for d in m["depends_on"] if d not in seen and is_external(d)]
     warnings = [
         f"modul '{m['id']}' zavisi na neznamem modulu '{d}'"
-        for m in modules for d in m["depends_on"] if d not in seen
+        for m in modules for d in m["depends_on"] if d not in seen and not is_external(d)
     ]
     layers = raw.get("layers")
     if layers is None:
@@ -220,14 +233,20 @@ def merge_files(files, sections=()):
     return parse(merged), errors
 
 
+def source_files(data_dir, source):
+    """Soubory jednoho zdroje: <data-dir>/architecture/<zdroj>.json a <zdroj>/*.json (serazene)."""
+    folder = Path(data_dir) / DIRECTORY_NAME
+    files = [folder / f"{source}.json"] if (folder / f"{source}.json").is_file() else []
+    if (folder / source).is_dir():
+        files += sorted(p for p in (folder / source).glob("*.json") if p.is_file())
+    return files
+
+
 def load_all(data_dir, sections=()):
     """Vsechny zdroje v <data-dir>/architecture/: {zdroj: data}, {zdroj: chyby oddelene '; '}."""
-    folder = Path(data_dir) / DIRECTORY_NAME
     loaded, errors = {}, {}
     for source in SOURCES:
-        files = [folder / f"{source}.json"] if (folder / f"{source}.json").is_file() else []
-        if (folder / source).is_dir():
-            files += sorted(p for p in (folder / source).glob("*.json") if p.is_file())
+        files = source_files(data_dir, source)
         if not files:
             continue
         try:

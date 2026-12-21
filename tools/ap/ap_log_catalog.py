@@ -42,10 +42,12 @@ ENUMS = {
     "list_rejection": ["invalid", "bad_signature", "wrong_account", "older", "fork", "broken_chain"],
     "list_action": ["none", "send", "receive"],
     "registration_step": ["register", "confirm", "account_init"],
-    "device_add_step": ["request", "confirm", "result"],
+    "device_add_step": ["request", "confirm", "result", "challenge", "reveal"],
     "device_add_outcome": ["approved", "rejected", "expired"],
-    "device_add_discard": ["not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost"],
-    "device_add_rejection": ["user_rejected", "device_id_mismatch", "key_agreement_signature_invalid"],
+    "device_add_discard": ["not_confirmed", "list_rejected", "user_key_mismatch", "unwrap_failed", "commitment_lost",
+                           "reveal_failed", "sas_failed"],
+    "device_add_rejection": ["user_rejected", "device_id_mismatch", "key_agreement_signature_invalid",
+                             "pending_conflict", "commitment_missing", "sas_failed"],
     "session_refusal": ["role_client", "unknown_device", "self"],
     "message_rejection": ["invalid", "unknown_type", "too_large", "unexpected_reply"],
     "throttle_limit": ["compat", "realms", "registration_address", "registration_email", "device_add_address", "totp"],
@@ -59,6 +61,7 @@ ENUMS = {
     "push_platform": ["fcm", "apns"],
     "push_wake_reason": ["mailbox", "device_add", "incoming_session"],
     "mailbox_operation": ["push_register", "push_unregister", "mailbox_put", "mailbox_fetch", "mailbox_ack"],
+    "device_add_pending_ignore": ["duplicate", "finished", "limit"],
 }
 
 # Typy poli: text, integer, boolean, seconds (cas, sekundy od epochy), id16 / id32 / fingerprint
@@ -315,19 +318,20 @@ SECTIONS += [
          "žádost otevřelo jiné zařízení účtu"),
     ]),
     ("Offline schránka a push (verze 2)", "Klient. Token push a obsah boxů se nikdy nelogují; `from_device_id` je tvrzení relay.", [
-        ("push_registered", "INFO", "ap.service", [("platform", "enum:push_platform")], "relay přijal token push"),
-        ("push_unregistered", "INFO", "ap.service", [], "relay token push zapomněl"),
+        ("push_registered", "INFO", "ap.service", [("platform", "enum:push_platform"), ("request_id", "integer")], "relay přijal token push"),
+        ("push_unregistered", "INFO", "ap.service", [("request_id", "integer")], "relay token push zapomněl"),
         ("mailbox_put_accepted", "INFO", "ap.service",
-         [("item_id", "id16"), ("target_device_id", "id32"), ("size", "integer")],
+         [("item_id", "id16"), ("target_device_id", "id32"), ("size", "integer"), ("request_id", "integer")],
          "relay uložil box do schránky cílového zařízení"),
-        ("mailbox_fetched", "INFO", "ap.service", [("count", "integer"), ("more", "boolean")],
+        ("mailbox_fetched", "INFO", "ap.service", [("count", "integer"), ("more", "boolean"), ("request_id", "integer")],
          "relay vydal položky schránky tohoto zařízení"),
-        ("mailbox_acked", "INFO", "ap.service", [("count", "integer")], "relay potvrzené položky smazal"),
+        ("mailbox_acked", "INFO", "ap.service", [("count", "integer"), ("request_id", "integer")], "relay potvrzené položky smazal"),
         ("mailbox_available_received", "INFO", "ap.service", [("pending_items", "integer")],
          "přišlo `mailbox_available`"),
         ("mailbox_failed", "WARNING", "ap.service",
-         [("operation", "enum:mailbox_operation"), ("error_code", "enum:error_code"), ("retry_after", "integer")],
-         "operace schránky nebo push skončila chybou (`mailbox_full` = plná schránka cíle)"),
+         [("operation", "enum:mailbox_operation"), ("error_code", "enum:error_code"), ("retry_after", "integer"),
+          ("request_id", "integer")],
+         "operace schránky nebo push skončila chybou (`mailbox_full` = plná schránka cíle; `request_id` = číslo požadavku spojení, korelace s výsledkem)"),
     ]),
     ("Relay – audit schránky a push (verze 2)", "Společná pole jako v auditní stopě realmu. `push_wake` a `mailbox_expired` píše relay sám (koder `ap_events`); `device_id` je u nich cílové zařízení.", [
         ("push_register", "INFO", "ap.audit", AUDIT + [("platform", "enum:push_platform")],
@@ -345,6 +349,20 @@ SECTIONS += [
          "relay smazal položky schránky po uplynutí `expires_at`"),
     ]),
 ]
+# Obrana schvalujiciho zarizeni proti relay (revize gate 0, GD1; doplneno na konec, poradi zustava).
+SECTIONS += [
+    ("Párování se závazkem – obrana proti relay (verze 2)", "Klient, schvalující zařízení A. Relay není důvěryhodný: zprávy, které by přepsaly stav žádosti, se ignorují nebo vedou k zamítnutí.", [
+        ("device_add_pending_ignored", "WARNING", "ap.service",
+         PAIRING + [("new_device_id", "id32"), ("reason", "enum:device_add_pending_ignore")],
+         "`device_add_pending` se nepřijalo: `duplicate` = znovu tatáž žádost (stejné klíče a závazek), "
+         "`finished` = žádost už skončila, `limit` = zařízení si pamatuje 256 žádostí spojení"),
+        ("pairing_sas_confirmed", "INFO", "ap.service", PAIRING,
+         "uživatel na A potvrdil shodu krátkého kódu (`confirmPairingSas`; kód se nezapisuje)"),
+        ("device_add_claimed_ignored", "WARNING", "ap.service", PAIRING + [("claimed_by_device_id", "id32")],
+         "`device_add_claimed` k žádosti, kterou otevřelo toto zařízení, se ignoruje (relay ji nesmí zablokovat)"),
+    ]),
+]
+
 
 LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"]
 CHANNELS = ["ap.transport", "ap.secure", "ap.identity", "ap.service",

@@ -8,6 +8,7 @@
 
 #include <argon2.h>
 
+#include <array>
 #include <limits>
 #include <string>
 
@@ -85,6 +86,26 @@ Result<SecretBytes> derive(ByteView password, ByteView salt, ByteView secret, By
 }
 
 }  // namespace
+
+Status validateArgon2Params(const Argon2Params& params, const Argon2Params& minimum, const Argon2Params& maximum) {
+    const auto within = [](uint32_t value, uint32_t low, uint32_t high) { return low <= value && value <= high; };
+    if (minimum.memory_kib > maximum.memory_kib || minimum.iterations > maximum.iterations ||
+        minimum.parallelism > maximum.parallelism) {
+        return makeError(ErrorCode::InvalidArgument, "argon2id: application minimum is above maximum");
+    }
+    if (!within(params.memory_kib, minimum.memory_kib, maximum.memory_kib)) {
+        return makeError(ErrorCode::InvalidArgument, "argon2id: stored memory_kib is outside application limits");
+    }
+    if (!within(params.iterations, minimum.iterations, maximum.iterations)) {
+        return makeError(ErrorCode::InvalidArgument, "argon2id: stored iterations are outside application limits");
+    }
+    if (!within(params.parallelism, minimum.parallelism, maximum.parallelism)) {
+        return makeError(ErrorCode::InvalidArgument, "argon2id: stored parallelism is outside application limits");
+    }
+    // Meze knihovny (sul a delka vystupu tu nejsou - overi je argon2id samo).
+    const std::array<uint8_t, kArgon2MinSaltSize> salt{};
+    return validate(ByteView(), salt, ByteView(), ByteView(), params, kArgon2MinOutputSize);
+}
 
 Result<SecretBytes> argon2id(const SecretBytes& password, ByteView salt, const Argon2Params& params,
                              size_t output_size) {

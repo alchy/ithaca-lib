@@ -517,6 +517,9 @@ Status ControlConnection::claimDeviceAdd(const control::Id16& pairing_id) {
 Status ControlConnection::verifyPairingQr(const control::Id16& pairing_id, std::string_view qr_text) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.verifyPairingQr(pairing_id, qr_text, now); });
 }
+Status ControlConnection::confirmPairingSas(const control::Id16& pairing_id) {
+    return call([&](control::ControlClient& client, uint64_t now) { return client.confirmPairingSas(pairing_id, now); });
+}
 Status ControlConnection::registerPush(control::PushPlatform platform, std::string_view token) {
     return call([&](control::ControlClient& client, uint64_t now) { return client.registerPush(platform, token, now); });
 }

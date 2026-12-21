@@ -78,7 +78,11 @@ extern "C" {
 //   ap_*_mailbox_put / fetch / ack, ap_device_seal_to_device, ap_device_open_from_device,
 //   ap_device_connect_to_failure;
 // - katalog udalosti aplikace: ap_app_catalog_create / encode / free.
-#define AP_API_VERSION 10100
+// 10200 (revize bezpecnosti parovani v2, jen pridava): ap_*_confirm_pairing_sas; volba
+// "require_pairing_commitment" (konfigurace klienta, options ap_device_open); "key_agreement_signature"
+// kontaktu (ap_device_set_contact_peers); *_wake smi bezet soubezne s *_free; funkce, ktere frontu
+// vybiraji (take_* / wait_events), s NULL vystupem nic nevyberou.
+#define AP_API_VERSION 10200
 
 // Kody chyb (shodne s ithaca::ErrorCode).
 #define AP_OK 0
@@ -247,6 +251,7 @@ AP_API int32_t ap_app_catalog_encode(const ap_app_catalog* catalog, const char* 
 
 // config_json: {"service_key","realm","device_info":{...}, volitelne "account":{"user_id",
 // "user_public_key","signed_device_list","wrapped_user_key"}, "protocol_versions":[..],
+// "allow_phone_user_key":bool, "require_pairing_commitment":bool (vychozi false, od 10200),
 // "timing":{"ping_interval_ms","keepalive_timeout_ms","unregistered_limit_ms","handshake_timeout_ms"},
 // "record_messages":bool, "random":hex (jen testy: pevna fronta nahody)}. `keys` musi prezit automat.
 AP_API int32_t ap_client_create(const uint8_t* config_json, size_t config_size, const ap_device_keys* keys,
@@ -465,6 +470,7 @@ AP_API int32_t ap_session_connection_take_log(ap_session_connection* session, ap
 AP_API int32_t ap_session_connection_close(ap_session_connection* session);
 // Probudi ap_session_connection_wait jineho vlakna: v udalostech prijde {"event":"woken"} (posledni
 // v poli). Kdyz nikdo neceka, probuzeni se zapamatuje pro pristi wait. Smi volat libovolne vlakno. (od 10100)
+// Od 10200 i soubezne s ap_session_connection_free (jako ap_device_session_wake).
 AP_API int32_t ap_session_connection_wake(ap_session_connection* session);
 
 // ---- Varianty s casem volani a zmena seznamu zarizeni (od verze 1.3.0) ----
@@ -509,11 +515,13 @@ AP_API int32_t ap_connection_rename_device(ap_connection* connection, const uint
 // knihovny; voli aplikace), "client_role_applications":
 // [aplikace] (prichozi relace, ktere zarizeni s roli client prijme; vychozi zadne),
 // "primary_service_key_pin": hex (32 B, volitelny Zero-TOFU pin primarniho relay),
-// "allow_phone_user_key": bool (politika realmu, vychozi false), "verify_dns_pin": bool (vychozi false;
+// "allow_phone_user_key": bool (politika realmu, vychozi false), "protocol_versions": [1, 2] (vychozi [1]),
+// "require_pairing_commitment": bool (vychozi false; od 10200: zadost o pridani bez zavazku odmitnout
+// i na verzi 1), "verify_dns_pin": bool (vychozi false;
 // pin primarniho relay z DNS TXT _ap.<domena>, bez zaznamu a bez ulozeneho pinu connect selze - zadne
 // TOFU), "key_store": "software" (vychozi) | "platform" (klice v ulozisti OS jako
 // ap_device_keys_open_platform se sluzbou "ithaca.ap"; vyzaduje "profile", nejde s callbacks)}.
-// K relay se nepripojuje.
+// Neznamy klic = INVALID_ARGUMENT. K relay se nepripojuje.
 // Chyby: BUSY (profil ma otevreny jiny proces), NOT_FOUND, FORMAT (poskozeny profil - text rika, ktery
 // soubor), UNSUPPORTED (novejsi format), VERIFICATION_FAILED (ulozeny seznam neplati), IO.
 AP_API int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_device** out_device);
@@ -528,7 +536,8 @@ AP_API int32_t ap_device_set_secondary_relay(ap_device* device, const char* rela
                                              size_t size);
 // Zapne nebo vypne invisible rezim zarizeni (potlaceni automatickeho route_share mereni; lze i pred connect).
 AP_API int32_t ap_device_set_invisible(ap_device* device, int32_t invisible);
-// Nastavi overena zarizeni cizich kontaktu: JSON pole [{"device_id":hex,"signing_key":hex,"key_agreement_key":hex,"user_fp":hex}].
+// Nastavi overena zarizeni cizich kontaktu: JSON pole [{"device_id":hex,"signing_key":hex,"key_agreement_key":hex,"user_fp":hex}],
+// volitelne "key_agreement_signature":hex (64 B); bez nej ap_device_seal_to_device kontaktu = NOT_FOUND (od 10200).
 AP_API int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json, size_t peers_size);
 // Smaze klice ulozene ve vnejsim/HW ulozisti zarizeni (vola DeviceKeys::deleteStoredKeys).
 AP_API int32_t ap_device_delete_hardware_keys(ap_device* device);
@@ -648,7 +657,9 @@ AP_API int32_t ap_device_session_state(const ap_device_session* session, ap_buff
 AP_API int32_t ap_device_session_close(ap_device_session* session);
 // Probudi ap_device_session_receive jineho vlakna: vrati se hned s "woken":true v out_info_json.
 // Kdyz zrovna nikdo neceka, probuzeni se zapamatuje pro pristi receive. Smi volat libovolne vlakno
-// (i soucasne s receive); po zavreni relace nic nedela. (od 10100)
+// (i soucasne s receive); po zavreni relace nic nedela. (od 10100) Od 10200 smi bezet i soubezne
+// s ap_device_session_free: free pocka na rozbehnute probuzeni a pozdejsi wake vrati
+// AP_INVALID_ARGUMENT (handle se nedereferencuje).
 AP_API int32_t ap_device_session_wake(ap_device_session* session);
 
 // ---- Primitiva pod protokolem (od verze 1.1.0): kodovani, hashe, KDF, zapeceteni, soukrome soubory ----
@@ -723,6 +734,12 @@ AP_API int32_t ap_shred_file(const char* path);
 // platform: "fcm" | "apns". token: 1..4096 tisknutelnych ASCII znaku (tajemstvi, nikam se neloguje).
 // box: 1..32768 B (pro relay nepruhledny). expires_in: 1..604800 s. max_items: 1..64.
 // item_ids: zretezena 16B id (1..64 kusu, bez opakovani).
+// *_confirm_pairing_sas: uzivatel na schvalujicim zarizeni potvrdil shodu kratkeho kodu
+// (zalozni cesta bez QR). Zadost se zavazkem jde schvalit (*_approve_device_add) az po overenem QR
+// (*_verify_pairing_qr == AP_OK) nebo po tomto potvrzeni, jinak AP_INVALID_ARGUMENT.
+AP_API int32_t ap_client_confirm_pairing_sas(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms);
+AP_API int32_t ap_connection_confirm_pairing_sas(ap_connection* connection, const uint8_t* pairing_id, size_t size);
+AP_API int32_t ap_device_confirm_pairing_sas(ap_device* device, const uint8_t* pairing_id, size_t size);
 AP_API int32_t ap_client_claim_device_add(ap_client* client, const uint8_t* pairing_id, size_t size, uint64_t now_ms);
 AP_API int32_t ap_client_verify_pairing_qr(ap_client* client, const uint8_t* pairing_id, size_t size, const char* qr_text,
                                            uint64_t now_ms);

@@ -1,7 +1,8 @@
 # Párování se závazkem: QR a krátký kód (verze 2 řídicích zpráv)
 
-Stav: **hotové v knihovně** (ap_secure, ap_control, ap_connection, ap_device, C API 1.1.0,
-Python). Relay (`ap-relay`) musí doplnit svou část – kap. 8. Zprávy a pole:
+Stav: **hotové v knihovně** (ap_secure, ap_control, ap_connection, ap_device, C API i Python;
+v C API je párování se závazkem od `AP_API_VERSION` 10100, `*_confirm_pairing_sas` a
+`require_pairing_commitment` od 10200). Relay (`ap-relay`) musí doplnit svou část – kap. 8. Zprávy a pole:
 [`../protocols/ap-messages.md`](../protocols/ap-messages.md), kap. 9.1; schéma
 [`ap-messages.cddl`](../protocols/ap-messages.cddl).
 
@@ -60,11 +61,18 @@ Protějšek, který verzi 2 nezná, nikdy nedostane zprávu verze 2 (relay mu ne
  SAS = H(…, nonce_a, nonce_b)                                  ───► device_add_revealed{nonce_b}
  PairingSasReady{approver=false}                                    ověří commit; nesedí → sám zamítne
                                                                     PairingSasReady{approver=true}
- uživatel porovná SAS (na QR cestě stačí, že A ukázal „QR ověřeno“)
+ uživatel porovná SAS (na QR cestě stačí, že A ukázal „QR ověřeno“ – viz pravidlo níže)
  confirmPairingCode()                                               approveDeviceAdd(pairing_id)
  ◄── device_add_result{approved, …}                                 ───► device_add_approve
  DeviceAddCompleted
 ```
+
+**Pravidlo pro QR cestu:** povinné je jen ověřené QR na A (`verifyPairingQr` ok); pak A schválí
+bez porovnání SAS. B dostane `pairing_sas_ready` i na QR cestě a ukáže SAS s otázkou „Ukazuje
+počítač ‚QR ověřeno‘ (nebo stejný kód)?“ – kanálem je uživatel, který vidí obě obrazovky; po jeho
+potvrzení B volá `confirmPairingCode()`. Zobrazit SAS i na QR cestě a po
+dokončení porovnat kód bezpečnosti účtu (`safety_code`) je **doporučení** pro UI (chrání B před
+podstrčeným účtem, kap. 7), knihovna ho nevynucuje.
 
 Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
 
@@ -73,9 +81,34 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
   `confirmPairingCode()`, dokud SAS nezná (`InvalidArgument`). U žádosti **verze 1**
   (`pairing_qr` prázdné) platí dřívější pravidlo: potvrdit po porovnání `pairing_code`.
 - **A** nedovolí `approveDeviceAdd()` u žádosti se závazkem, dokud: nebyl `claimDeviceAdd()`,
-  nepřišlo `PairingSasReady`, QR neskončilo neshodou a žádost neotevřelo jiné zařízení
-  (vše `InvalidArgument`). `rejectDeviceAdd()` jde vždy (kromě žádosti otevřené jinde).
+  nepřišlo `PairingSasReady`, QR neskončilo neshodou, žádost neotevřelo jiné zařízení **a zároveň**
+  QR této žádosti neprošlo `verifyPairingQr()` (ok), nebo uživatel nepotvrdil shodu krátkého
+  kódu `confirmPairingSas(pairing_id)` (vše `InvalidArgument`). Pojistkou tak není jen aplikace.
+  `rejectDeviceAdd()` jde vždy (kromě žádosti otevřené jinde).
 - **A** při neshodě závazku sám pošle `device_add_reject` a vydá `PairingCommitMismatch`.
+- **A** losuje `nonce_a` pro jedno `pairing_id` jen jednou. Po chybě relay u `device_add_challenge`
+  (kromě `already_resolved` a `expired` – tehdy žádost skončila a nový claim nemá smysl) jde `claimDeviceAdd()` zavolat znovu, ale pošle **totéž** `nonce_a` –
+  relay tím nezíská další pokus o shodu kódu.
+- **A** nepřepíše žádost, kterou už zná: druhé `device_add_pending` se stejným `pairing_id`
+  a stejnými klíči i závazkem se ignoruje (log `device_add_pending_ignored`, `duplicate`); s jinými
+  klíči nebo závazkem knihovna žádost sama zamítne a vydá `PairingCommitMismatch` (log
+  `device_add_rejected`, `pending_conflict`). Neshoda QR, `nonce_a` ani stav otevření se tím
+  nevynulují. Pending k žádosti, která už skončila (rozhodnutá, vyřešená jinde), se ignoruje
+  (`finished`); zařízení si na spojení pamatuje 256 žádostí (`limit`).
+- **A** na spojení verze 2 přijme jen žádost se závazkem: pending bez `commit` zamítne sám
+  (`device_add_rejected`, `commitment_missing`) a vydá `operation_failed` s `operation ==
+  "device_add_pending"` a chybou `version_incompatible` (žádost se aplikaci nezobrazí). Volba
+  `require_pairing_commitment` (C++ `Config` / `Device::Options`, C a Python stejné jméno) totéž
+  vynutí i na spojení verze 1 – nové aplikace bez zařízení verze 1 ji nastaví na `true`.
+  **Jen spolu s `protocol_versions = {1, 2}`:** s výchozím `{1}` zařízení vyjedná verzi 1, relay
+  mu pošle jen žádosti bez závazku a ty se všechny odmítnou (knihovna tuto kombinaci nehlídá).
+- **A i B** přijmou z `hello` jen verzi, kterou samy nabídly; jinou relay vnutit nemůže (spojení
+  skončí, `operation_failed` `hello` / `version_incompatible`).
+- `device_add_claimed` k žádosti, kterou otevřelo toto zařízení, se ignoruje (log
+  `device_add_claimed_ignored`); relay jí tak nezablokuje vlastní schválení.
+- **B**: když `device_add_reveal` nejde odeslat (nebo SAS nejde spočítat), knihovna přidání hned
+  ukončí (`device_add_ended`, důvod `reveal_failed` / `sas_failed`) – druhý challenge by B stejně
+  ignorovalo. Neodhalené `nonce_b` se po každém konci žádosti vynuluje.
 - Po výpadku spojení **i po restartu aplikace** B ztratí `nonce_b` (drží se jen v paměti, nikdy na
   disku) – rozpracovanou žádost se závazkem zahodí (`device_add_ended`, důvod `commitment_lost`)
   a uživatel začne znovu (`requestDeviceAdd`). Žádost verze 1 se po restartu naváže jako dřív.
@@ -90,7 +123,11 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
   v `devices()`, nikdy se nepřipojí jako člen účtu; aplikace A ho odvolá (`revoke`) a B začne
   znovu. Zahození na B (`discardDeviceAdd`) po schválení dopadne stejně. Výpadek spojení A uprostřed otevřené
   žádosti: bez spojení nejde nic poslat (`Io`); po novém připojení A žádost zamítne
-  (`rejectDeviceAdd`), nebo ji nechá vypršet (5 min). Uživatel pak na B začne znovu.
+  (`rejectDeviceAdd`), nebo ji nechá vypršet (5 min). Uživatel pak na B začne znovu. **Restart
+  procesu A** je totéž: stav otevření (`claimDeviceAdd`, `nonce_a`) a ověřené QR jsou jen v paměti,
+  takže žádost otevřenou před restartem už A neschválí; v `pendingRequests()` ji po restartu
+  může ještě vidět, ale jen ji zamítne nebo nechá vypršet. Nové párování pak začne skenem QR
+  nové žádosti.
 
 ### Co je dovoleno kdy (matice)
 
@@ -102,7 +139,7 @@ Pravidla, která hlídá knihovna sama (aplikace je nemusí psát):
 | B (v2) | po `pairing_sas_ready` | `confirmPairingCode()`, `discardDeviceAdd()` | `device_add_completed` | – |
 | A | `device_add_requested`, `commitment == false` | `approveDeviceAdd`, `rejectDeviceAdd` (po porovnání `pairing_code`) | `device_add_resolved` | – |
 | A | `device_add_requested`, `commitment == true` | `verifyPairingQr` (při každém skenu, i opakovaně; událost přijde dřív, než B ukáže QR – `pairing_id` si držet), `claimDeviceAdd` (jednou: po shodě QR, nebo tlačítkem bez kamery), `rejectDeviceAdd` | `pairing_sas_ready` | `approveDeviceAdd` = `InvalidArgument` |
-| A | po `pairing_sas_ready` (`approver`) | `approveDeviceAdd` **jen** když QR této žádosti prošlo `verifyPairingQr`, nebo uživatel potvrdil shodu SAS (knihovna to nehlídá – je to povinnost aplikace); `rejectDeviceAdd` | `device_add_resolved` | – |
+| A | po `pairing_sas_ready` (`approver`) | po ověřeném QR rovnou `approveDeviceAdd`; bez QR nejdřív `confirmPairingSas` (uživatel potvrdil shodu kódů), pak `approveDeviceAdd`; `rejectDeviceAdd` | `device_add_resolved` | `approveDeviceAdd` bez QR i bez `confirmPairingSas` = `InvalidArgument` (knihovna to hlídá sama) |
 | A | po `device_add_claimed_elsewhere` | nic (žádost skrýt) | `device_add_resolved` | vše = `InvalidArgument` |
 
 Platnost žádosti: **5 minut** od `device_add_request` (`expires_at` v `device_add_started` a
@@ -115,7 +152,7 @@ Platnost žádosti: **5 minut** od `device_add_request` (`expires_at` v `device_
 | B | Relay | A | Co se stane |
 |---|---|---|---|
 | v2 | v1 | libovolné | vyjedná se verze 1: B ukáže `pairing_code` (bez QR), párování verze 1 |
-| v1 | v2 | v2 | žádost bez závazku: A vidí `commitment == false`, porovná `pairing_code` |
+| v1 | v2 | v2 | žádost bez závazku A **zamítne** (`version_incompatible`, viz pravidla výše); B dostane `device_add_ended` s `rejected`. Starší zařízení verze 1 přidejte přes počítač, který vyjednal jen verzi 1 (bez `require_pairing_commitment`), nebo ho aktualizujte |
 | v2 | v2 | jen v1 | relay žádost se závazkem zařízení verze 1 **nepošle**; je-li online jen schvalující zařízení verze 1, odpoví relay na `device_add_confirm` chybou **`peer_offline`** (B ji dostane hned jako `operation_failed`, `error == "peer_offline"`). UI B: „Žádný počítač, který umí párování QR, není online – aktualizujte schvalující aplikaci.“ Žádost zůstává (do 5 min): až je počítač verze 2 online, B zavolá znovu `confirmDeviceAdd` s novým TOTP; jinak `discardDeviceAdd()`. Totéž platí pro `peer_offline` u verze 1 (žádný počítač účtu online). |
 
 Pravidlo nasazení: verzi 2 zapínejte na nových zařízeních až poté, co ji umí schvalující počítače
@@ -189,6 +226,40 @@ starý kód); `Format` / `Unsupported` = není to QR párování.
 
 ### 5.1 Fasáda `Device` (doporučeno)
 
+**Předpoklady schvalujícího počítače A:** profil je registrovaný v účtu a drží uživatelský klíč
+(počítač, kterým se účet založil, nebo už přidaný počítač), je připojený k relay (`connect()` a
+`waitConnected()` prošly) a vyjednal verzi 2. Jinak mu relay žádost nepošle a ta po 5 minutách
+vyprší (`device_add_ended` / `expired` na B). Když `connect` nebo `waitConnected` selže, A žádné
+žádosti nedostane – aplikace ukáže chybu spojení a zkusí to znovu (spojení se jinak obnovuje samo).
+Otevření a připojení A:
+
+<!-- doc-check
+#include <ithaca/ap/device/device.h>
+using namespace ithaca;
+using namespace ithaca::ap;
+-->
+```cpp
+Status open_approver(std::unique_ptr<device::Device>& out) {
+    device::Device::Options options;
+    options.directory = "/cesta/k/profilu";
+    options.protocol_versions = {1, 2};
+    options.require_pairing_commitment = true;      // žádost bez závazku knihovna sama odmítne
+    auto opened = device::Device::open(std::move(options));
+    if (!opened.ok()) return opened.error();
+    device::Device& me = *opened.value();
+    if (Status s = me.setSetting("relay", "relay.example.org"); !s.ok()) return s;
+    if (Status s = me.connect(); !s.ok()) return s;
+    if (Status s = me.waitConnected(20000); !s.ok()) return s;
+    out = std::move(opened.value());
+    return okStatus();
+}
+```
+
+**Vlákna:** smyčku událostí (`waitEvents`) a obsluhu UI (sken QR, tlačítko) aplikace často volá
+z různých vláken. Metody `Device` smí volat víc vláken, ale vlastní stav aplikace (níže `waiting`,
+`qr_ok`, v Pythonu `cekajici`, `qr_ok`) musí aplikace chránit sama (mutex), nebo obsluhu UI předat
+do vlákna událostí.
+
 **Nové zařízení B (C++):**
 
 <!-- doc-check
@@ -239,7 +310,11 @@ for (bool done = false; !done;) {
 }
 ```
 
-**Schvalující počítač A (C++):**
+**Schvalující počítač A (C++).** `device_add_requested` přijde dřív, než B ukáže QR – A si proto
+`pairing_id` drží a ověřuje až při skenu. Záložní cesta bez kamery (krok 3 ukázky) `verifyPairingQr`
+vynechá: po `claimDeviceAdd` A ukáže SAS, uživatel ho porovná s B a teprve pak A volá
+`confirmPairingSas` a `approveDeviceAdd` (B `confirmPairingCode`). Otevřená (`claimDeviceAdd`) je
+vždy nejvýš jedna žádost, protože `operation_failed` nenese `pairing_id`.
 
 <!-- doc-check
 #include <set>
@@ -255,13 +330,21 @@ void show_sas(const std::string&); void warn_user(const std::string&); std::stri
 // Stav A: žádosti se závazkem čekající na sken / tlačítko a žádosti s ověřeným QR.
 std::set<control::Id16> waiting, qr_ok;           // control::Id16 = 16 B (std::array)
 
+// Každý Status kontrolovat: chybu ukázat uživateli (a zapsat do logu aplikace), nic nezahodit.
+static bool check(const Status& status, const char* what) {
+    if (!status.ok()) warn_user(std::string(what) + ": " + status.message);
+    return status.ok();
+}
+
 // 1) Události (smyčka událostí; volá se opakovaně z vlákna aplikace)
 void on_events(device::Device& me) {
     for (const device::Event& event : me.waitEvents(1000)) {
         if (const auto* requested = std::get_if<device::DeviceAddRequested>(&event)) {
-            if (!requested->commitment) {                    // žádost verze 1: porovnat dlouhý pairing_code
-                if (user_confirms_code(secure::fingerprintDisplay(requested->pairing_code))) me.approveDeviceAdd(requested->pairing_id);
-                else me.rejectDeviceAdd(requested->pairing_id);
+            if (!requested->commitment) {                    // žádost verze 1 (jen bez require_pairing_commitment): porovnat dlouhý pairing_code
+                if (user_confirms_code(secure::fingerprintDisplay(requested->pairing_code)))
+                    check(me.approveDeviceAdd(requested->pairing_id), "approve");
+                else
+                    check(me.rejectDeviceAdd(requested->pairing_id), "reject");
                 continue;
             }
             waiting.insert(requested->pairing_id);           // verze 2: NIC neotevírat, čekat na sken QR nebo tlačítko
@@ -270,8 +353,14 @@ void on_events(device::Device& me) {
             const bool verified = qr_ok.erase(sas->pairing_id) > 0;   // QR ověřené pro TUTO žádost
             show_sas(secure::pairingSasDisplay(sas->pairing_sas));
             // PRAVIDLO: schválit jen po ověřeném QR této žádosti, nebo po potvrzení SAS uživatelem
-            if (verified || user_says_codes_match()) me.approveDeviceAdd(sas->pairing_id);
-            else me.rejectDeviceAdd(sas->pairing_id);
+            // (bez QR knihovna schválení bez confirmPairingSas odmítne)
+            if (verified) {
+                check(me.approveDeviceAdd(sas->pairing_id), "approve");
+            } else if (user_says_codes_match()) {
+                if (check(me.confirmPairingSas(sas->pairing_id), "confirm")) check(me.approveDeviceAdd(sas->pairing_id), "approve");
+            } else {
+                check(me.rejectDeviceAdd(sas->pairing_id), "reject");
+            }
         } else if (const auto* bad = std::get_if<device::PairingCommitMismatch>(&event)) {
             waiting.erase(bad->pairing_id); qr_ok.erase(bad->pairing_id);
             warn_user("Možný podvrh: žádost byla zamítnuta");        // knihovna už poslala reject
@@ -291,37 +380,42 @@ void on_scan(device::Device& me, const std::string& text) {
     for (auto it = waiting.begin(); it != waiting.end(); ++it) {
         const control::Id16 id = *it;
         Status qr = me.verifyPairingQr(id, trim(text));  // jen okrajové bílé znaky
-        if (qr.code == ErrorCode::InvalidArgument) continue;       // QR jiné žádosti -> zkusit další
+        if (qr.code == ErrorCode::InvalidArgument) continue;       // QR jiné žádosti (nebo žádost skončila: není v pendingRequests()) -> zkusit další
         waiting.erase(it);
-        if (qr.code == ErrorCode::VerificationFailed) { me.rejectDeviceAdd(id); return; }   // podvrh
+        if (qr.code == ErrorCode::VerificationFailed) { check(me.rejectDeviceAdd(id), "reject"); return; }   // podvrh: zamítá aplikace
         if (!qr.ok()) { waiting.insert(id); return; }    // Format / Unsupported / Io: skenovat znovu
         qr_ok.insert(id);
-        me.claimDeviceAdd(id);                           // -> PairingSasReady (approver)
+        check(me.claimDeviceAdd(id), "claim");           // -> PairingSasReady (approver)
         return;
     }
 }
 
 // 3) Záloha bez kamery: tlačítko „Porovnat kódem“
 void on_compare_button(device::Device& me, const control::Id16& id) {
-    if (waiting.erase(id)) me.claimDeviceAdd(id);        // pak uživatel porovná 6 číslic s B
+    if (waiting.erase(id)) check(me.claimDeviceAdd(id), "claim");   // pak uživatel porovná 6 číslic s B
 }
 ```
 
-`device_add_requested` přijde dřív, než B ukáže QR – A si proto `pairing_id` drží a ověřuje až
-při skenu. Bez kamery (záložní cesta) A `verifyPairingQr` vynechá: po `claimDeviceAdd` ukáže SAS,
-uživatel ho porovná s B a teprve pak A volá `approveDeviceAdd` a B `confirmPairingCode`. Po
-restartu A obnoví seznam čekajících žádostí z `pendingRequests()` (pole `commitment`).
+Po restartu A obnoví seznam čekajících žádostí z `pendingRequests()` (pole `commitment`). Žádost,
+kterou A otevřel (`claimDeviceAdd`) před restartem, z ní nepozná – stav otevření je jen v paměti.
+Aplikace si proto ukládá `pairing_id` otevřených žádostí sama a po restartu je zamítne
+(`rejectDeviceAdd`); ostatní žádosti nabídne znovu ke skenu.
 
 Hlavičky a typy C++: `<ithaca/ap/device/device.h>` (vkládá `control/messages.h`, `core/result.h`),
-pro `secure::pairingSasDisplay` navíc `<ithaca/ap/secure/pairing.h>` a pro
+pro `std::string secure::pairingSasDisplay(std::string_view sas)` (`"042917"` → `"042 917"`; jiný
+vstup než 6 číslic vrátí beze změny) navíc `<ithaca/ap/secure/pairing.h>` a pro
 `secure::fingerprintDisplay(const secure::Fingerprint&) -> std::string` `<ithaca/ap/secure/fingerprint.h>`. `Device::open` vrací
-`Result<std::unique_ptr<Device>>`; metody `Status` (`ok()`, `code` = `ErrorCode`, `message`).
+`Result<std::unique_ptr<Device>>` (`opened.ok()`; `opened.value()` je `std::unique_ptr<Device>&`,
+tedy `device::Device& me = *opened.value();`; při chybě `opened.error()` → `const Error&` s `code` a
+`message`); metody `Status` (= `ithaca::Error`: `ok()`, `code` = `ErrorCode`, `message`);
+`waitEvents(timeout_ms)` → `std::vector<device::Event>`; `pendingRequests()` → `std::vector<device::PendingRequest>`.
 Události jsou struktury ve `std::variant` `device::Event`: `PairingCodeReady{pairing_code
 (`secure::Fingerprint`, 32 B), pairing_qr, pairing_sas (std::string)}`, `PairingSasReady{pairing_id (16 B),
 pairing_sas (std::string, 6 číslic), approver (bool)}`, `DeviceAddRequested{pairing_id, device_name,
 …, pairing_code, commitment, pairing_sas}`, `PairingCommitMismatch{pairing_id, new_device_id}`,
 `DeviceAddClaimedElsewhere{pairing_id, claimed_by_device_id}`, `DeviceAddEnded{reason}`,
-`OperationFailed{operation, error, retry_after}` (texty, sekundy).
+`OperationFailed{operation, error, retry_after}` (texty, sekundy). Úplná tabulka událostí s typy C++:
+[`../api/ap_device.md`](../api/ap_device.md#události-waitevents).
 
 Chyby metod (C++ `ErrorCode` / Python výjimka):
 
@@ -333,7 +427,8 @@ Chyby metod (C++ `ErrorCode` / Python výjimka):
 | `verifyPairingQr` / `verify_pairing_qr` | `VerificationFailed` / `VerificationFailedError` | podvrh – zamítnout |
 | | `InvalidArgument` / `InvalidArgumentError` | QR jiné žádosti, neznámé `pairing_id`, žádost bez závazku |
 | | `Format` / `FormatError`; `Unsupported` / `ApError` | není to QR párování; jiná verze QR |
-| `approveDeviceAdd` / `approve_device_add` | `InvalidArgument` / `InvalidArgumentError` | žádost se závazkem před `pairing_sas_ready`, po neshodě QR, otevřená jinde, už rozhodnutá |
+| `approveDeviceAdd` / `approve_device_add` | `InvalidArgument` / `InvalidArgumentError` | žádost se závazkem před `pairing_sas_ready`, bez ověřeného QR a bez `confirmPairingSas`, po neshodě QR, otevřená jinde, už rozhodnutá, zamítnutá knihovnou |
+| `confirmPairingSas` / `confirm_pairing_sas` | `InvalidArgument` / `InvalidArgumentError` | neznámé `pairing_id`, žádost bez závazku, před `pairing_sas_ready`, po neshodě QR, už rozhodnutá |
 | `rejectDeviceAdd` / `reject_device_add` | `InvalidArgument` | neznámá nebo už rozhodnutá žádost |
 | `confirmPairingCode` / `confirm_pairing_code` | `InvalidArgument` | žádná žádost; v2 před `pairing_sas_ready` |
 | všechny | `Io` | spojení s relay není otevřené |
@@ -418,7 +513,10 @@ for event in pocitac.wait_events(timeout_ms=1000):
         qr_ok.discard(event.pairing_id)
         print("Kód:", event.pairing_sas)
         # PRAVIDLO: schválit jen po ověřeném QR této žádosti, nebo po potvrzení SAS uživatelem
-        if overeno or input("Souhlasí kód s novým zařízením? [a/n] ") == "a":
+        if overeno:
+            pocitac.approve_device_add(event.pairing_id)
+        elif input("Souhlasí kód s novým zařízením? [a/n] ") == "a":
+            pocitac.confirm_pairing_sas(event.pairing_id)   # bez toho knihovna schválení odmítne
             pocitac.approve_device_add(event.pairing_id)
         else:
             pocitac.reject_device_add(event.pairing_id)
@@ -430,7 +528,7 @@ for event in pocitac.wait_events(timeout_ms=1000):
     elif event.event == "operation_failed" and event.operation == "device_add_challenge":
         print("Žádost nejde otevřít:", event.error)        # already_resolved | expired | peer_offline | not_allowed | unavailable
     elif event.event == "operation_failed" and event.operation in ("device_add_approve", "device_add_reject"):
-        print("Rozhodnutí relay nepřijal:", event.error)   # already_resolved | expired | stale_list
+        print("Rozhodnutí relay nepřijal:", event.error)   # already_resolved | expired | stale_list (viz níže)
 ```
 
 V Pythonu jsou události `Record` (slovník čitelný i atributy), `pairing_id` a další id jsou `bytes`,
@@ -468,7 +566,8 @@ platnost žádosti nemění. Chyby ostatních metod přidání (`requestDeviceAd
   `validPairingSas`, `pairingQrTag`, `pairingQrText`, `pairingQrTextFromTag`, `parsePairingQr`,
   `verifyPairingQr`. Vlákno: libovolné, souběžně. Chyby viz kap. 4 a [`../api/ap_secure.md`](../api/ap_secure.md).
 - **`ControlClient`** (automat bez I/O): `claimDeviceAdd(pairing_id, now_ms)`,
-  `verifyPairingQr(pairing_id, qr, now_ms)`, `protocolVersion()`; nové události viz 5.2
+  `verifyPairingQr(pairing_id, qr, now_ms)`, `confirmPairingSas(pairing_id, now_ms)`, `protocolVersion()`,
+  volba `Config::require_pairing_commitment`; nové události viz 5.2
   (`device_add_code_ready` nese `pairing_qr`). Náhodu (`nonce_a`, `nonce_b`) bere z
   `Config::random` (32 B na nonce).
 - **`ControlServer`** (relay): příkazy `DeviceAddChallengeCmd` (relay sváže žádost s prvním
@@ -519,8 +618,12 @@ Knihovna zapisuje pevně pojmenované události ([`../protocols/ap-log-events.md
 
 **Nikdy se neloguje:** `pairing_sas`, `nonce_a`, `nonce_b`, `commit`, text QR, TOTP kód.
 Neshoda závazku je `pairing_commit_mismatch` (ERROR), neshoda QR `pairing_qr_checked` s
-`outcome == "mismatch"` – v logu je to stopa možného útoku. Odmítnutí od relay (`already_resolved`,
-`expired`) zapisuje knihovna událostí `device_add_approve_failed` (WARNING, pole `error_code`).
+`outcome == "mismatch"` – v logu je to stopa možného útoku, stejně jako `device_add_rejected`
+s důvodem `pending_conflict` / `commitment_missing`, `device_add_pending_ignored` a
+`device_add_claimed_ignored`. Odmítnutí rozhodnutí od relay (`already_resolved`, `expired`) zapisuje
+knihovna událostí `device_add_approve_failed` (WARNING, pole `error_code`); chybu
+`device_add_challenge` a `device_add_reveal` událostí `device_add_failed` s krokem `challenge` /
+`reveal`. Potvrzení shody kódu je `pairing_sas_confirmed` (kód se nezapisuje).
 
 ## 7. Rozbor hrozeb
 
@@ -536,7 +639,9 @@ spojení). Uživatel drží obě zařízení v ruce a vidí obě obrazovky. Úto
 | Relay pošle B víc `nonce_a` a zkouší, které dá vhodný SAS | B přijme `device_add_challenged` **jen jednou** a odhalí `nonce_b` jen jednou. | – |
 | Dvě zařízení účtu otevřou žádost současně | Relay sváže žádost s prvním (`device_add_challenge`), ostatním pošle `device_add_claimed`; A schválí jen žádost, kterou sám otevřel. | Poctivý relay je nutný jen pro pohodlí, ne pro bezpečnost (schválení stejně podepisuje A). |
 | Relay podstrčí B cizí účet (jiný `user_public_key`) | Tag QR i SAS obsahují `user_public_key`, jak ho vidí B; A má jiný → neshoda. | Na čistě QR cestě je ochrana B nepřímá: B má potvrdit až když A ukáže úspěch. Doporučení UI: ukázat SAS i na QR cestě a po dokončení porovnat kód bezpečnosti účtu (`safety_code`). |
-| Downgrade na verzi 1 (relay „neumí“ verzi 2) | Verze 1 dál chrání dlouhým párovacím kódem. UI má zobrazit, kterou cestou se páruje (`commitment`, `pairing_qr` prázdné). | Neopatrný uživatel u verze 1 kód nečte celý. Do budoucna: politika „jen verze 2“ v nastavení. |
+| Downgrade na verzi 1 (relay „neumí“ verzi 2, vnutí verzi mimo nabídku, nebo odstraní `commit` z pending) | Klient přijme jen verzi z vlastní nabídky; na spojení verze 2 je `commit` povinný (pending bez něj = `version_incompatible`, zamítnutí). Volba `require_pairing_commitment` zakáže žádost bez závazku i na spojení verze 1 – týká se **každé** žádosti, ne jen relay bez verze 2. Verze 1 bez volby dál chrání dlouhým párovacím kódem. | Účet se zařízením verze 1 a bez `require_pairing_commitment`: relay smí A předložit „zařízení verze 1“, pokud A vyjednalo jen verzi 1; neopatrný uživatel kód nečte celý. |
+| Relay pošle pending znovu (vynulovat neshodu QR, získat nový `nonce_a`, vyměnit klíče po ověření QR) | Známé `pairing_id` se nepřepíše: stejné klíče = ignorovat, jiné = zamítnutí a `PairingCommitMismatch`; ukončené `pairing_id` se ignoruje; `nonce_a` je pro `pairing_id` jen jedno. | – |
+| Relay opakovaně vrací chybu na `device_add_challenge` (další pokusy o SAS) | Opakovaný `claimDeviceAdd` posílá totéž `nonce_a`. | – |
 | Únik obsahu QR (foto, kamera v místnosti) | QR neobsahuje tajemství; tag platí jen pro tyto klíče a toto `pairing_id`. | – |
 | Ztráta spojení uprostřed | `nonce_b` není na disku; B žádost zahodí (`commitment_lost`) a začne znovu. Starý závazek nejde dokončit. | Uživatel musí párovat znovu. |
 | Útok na B bez potvrzení | B nic nepřijme bez `confirmPairingCode()` a bez kontrol seznamu (registry kap. 6). | – |
@@ -564,6 +669,10 @@ Knihovna (`ControlServer`) to na jednom spojení hlídá sama – viz [`../api/a
 - `tests/ap/secure/test_pairing.cpp` – zlatý vektor, přísné čtení QR, okrajové případy.
 - `tests/ap/control/test_messages_v2.cpp` – kodek zpráv, příklady z `messages.json` (`version_2`).
 - `tests/ap/control/test_flows_v2.cpp` – celý tok, neshoda závazku, neshoda QR, jediné otevření,
-  protějšek verze 1.
+  protějšek verze 1; obrana proti relay (revize gate 0): druhé pending (stejné / jiné klíče /
+  ukončená žádost), stejné `nonce_a` po chybě challenge, pending bez závazku a
+  `require_pairing_commitment`, schválení až po `confirmPairingSas`, `reveal_failed`, nulování
+  `nonce_b`, `device_add_claimed` k vlastnímu otevření.
+- `tests/ap/control/test_client.cpp` – verze z `hello` mimo nabídku klienta.
 - `python/tests/ap_api/test_pairing_mailbox.py` – shoda C++ = Python (QR vytvořené v C++ ověřené
   nezávislou implementací v Pythonu a naopak, SAS na náhodných vstupech) a tok přes Python.

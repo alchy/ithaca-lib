@@ -144,6 +144,11 @@ TEST_CASE("ap_c: handshake and hello between the two automata") {
     CHECK(commands[0].find("\"awaits_result\":true") != std::string::npos);
 
     ap_buffer json{};
+    // GD2-15: NULL vystup frontu nevybere (udalosti se neztrati).
+    CHECK(ap_client_take_events(client, nullptr) == AP_INVALID_ARGUMENT);
+    CHECK(ap_server_take_commands(server, nullptr) == AP_INVALID_ARGUMENT);
+    CHECK(ap_client_take_log(client, nullptr) == AP_INVALID_ARGUMENT);
+    CHECK(ap_client_take_output(client, nullptr) == AP_INVALID_ARGUMENT);
     REQUIRE(ap_client_take_events(client, &json) == AP_OK);
     const std::string events = take(json);
     CHECK(events.find("\"event\":\"hello_completed\"") != std::string::npos);
@@ -572,4 +577,10 @@ TEST_CASE("ap_c: c_buffer.h a ap_c.h v jednom prekladu v obou poradich; ap_devic
     CHECK(ap_api_version() == AP_API_VERSION);
     CHECK(ap_api_version() >= 10100u);
     CHECK(ap_device_session_wake(nullptr) == AP_INVALID_ARGUMENT);
+    CHECK(ap_session_connection_wake(nullptr) == AP_INVALID_ARGUMENT);
+    CHECK(ap_api_version() >= 10200u);
+    const uint8_t id[16] = {};
+    CHECK(ap_client_confirm_pairing_sas(nullptr, id, sizeof(id), 0) == AP_INVALID_ARGUMENT);
+    CHECK(ap_device_confirm_pairing_sas(nullptr, id, sizeof(id)) == AP_INVALID_ARGUMENT);
+    CHECK(ap_connection_confirm_pairing_sas(nullptr, id, sizeof(id)) == AP_INVALID_ARGUMENT);
 }

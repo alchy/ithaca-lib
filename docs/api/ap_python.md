@@ -64,6 +64,9 @@ with ap.Device(profile="/tmp/moje-zarizeni") as dev:
     dev.set_setting("relay", "relay.example.org")
 
     # 3. Ověří kompatibilitu brány, připne její veřejný klíč a naváže řídicí spojení.
+    # Chyby (vše ap.ApError, pole err.name; tabulka v kap. 9): connect() - InvalidArgumentError
+    # (chybí relay), NotFoundError (DNS), VerificationFailedError (jiný klíč brány), Io, Unsupported;
+    # wait_connected() - Timeout (err.name == "Timeout") nebo Io.
     dev.connect()
     dev.wait_connected(timeout_ms=20_000)
 
@@ -202,30 +205,73 @@ Schvalující počítač si `pairing_id` z `device_add_requested` drží a QR ov
 Úplný příklad A (sken, tlačítko bez kamery, všechny události): [`../ap/pairing.md`](../ap/pairing.md), kap. 5.1.
 
 ```python
-cekajici, qr_ok = set(), set()
-def na_sken(text):                                      # volá kamera
-    for pid in list(cekajici):
-        try:
-            pocitac.verify_pairing_qr(pid, text.strip())
-        except ap.InvalidArgumentError:
-            continue                                    # QR jiné žádosti
-        except ap.VerificationFailedError:
-            cekajici.discard(pid); pocitac.reject_device_add(pid); return   # podvrh
-        except ap.ApError as err:                       # Format / Unsupported / Io: skenovat znovu
-            print("QR nejde ověřit:", err.name); return
-        cekajici.discard(pid); qr_ok.add(pid); pocitac.claim_device_add(pid); return
+import threading
 
-for event in pocitac.wait_events(timeout_ms=1000):
-    if event.event == "device_add_requested" and event.commitment:
-        cekajici.add(event.pairing_id)                  # bez kamery: tlačítko -> claim_device_add(pid)
-    elif event.event == "pairing_sas_ready" and event.approver:
-        if event.pairing_id in qr_ok or input(f"Kód {event.pairing_sas} souhlasí? [a/n] ") == "a":
-            pocitac.approve_device_add(event.pairing_id)
-        else:
-            pocitac.reject_device_add(event.pairing_id)
-        qr_ok.discard(event.pairing_id)
+pocitac = ap.Device("/cesta/k/profilu", protocol_versions=[1, 2], require_pairing_commitment=True)
+# v aplikaci: with ap.Device(...) as pocitac: (uvolni profil i pri vyjimce)
+pocitac.set_setting("relay", "relay.example.org")
+pocitac.connect()                                       # chyby: kap. 9; bez spojení žádná žádost nedojde
+pocitac.wait_connected(timeout_ms=20_000)
+cekajici, qr_ok = set(), set()
+zamek = threading.Lock()                                # stav mění smyčka událostí i kamera (jiné vlákno)
+
+def zkus(co, volani, *args):                            # každou chybu ukázat, nic nezahodit
+    try:
+        volani(*args)
+        return True
+    except ap.ApError as err:                           # InvalidArgumentError, Io, ... (kap. 9)
+        print(co, "selhalo:", err.name, err.message)
+        return False
+
+def na_sken(text):                                      # volá kamera
+    with zamek:
+        for pid in list(cekajici):
+            try:
+                pocitac.verify_pairing_qr(pid, text.strip())
+            except ap.InvalidArgumentError:
+                continue                                # QR jiné žádosti (nebo žádost skončila)
+            except ap.VerificationFailedError:
+                cekajici.discard(pid); zkus("reject", pocitac.reject_device_add, pid); return   # podvrh
+            except ap.ApError as err:                   # Format / Unsupported / Io: skenovat znovu
+                print("QR nejde ověřit:", err.name); return
+            cekajici.discard(pid); qr_ok.add(pid)
+            zkus("claim", pocitac.claim_device_add, pid)
+            return
+
+while True:
+    for event in pocitac.wait_events(timeout_ms=1000):
+        if event.event == "device_add_requested" and event.commitment:
+            with zamek:
+                cekajici.add(event.pairing_id)          # bez kamery: tlačítko -> zkus("claim", pocitac.claim_device_add, pid)
+        elif event.event == "pairing_sas_ready" and event.approver:
+            pid = event.pairing_id
+            with zamek:                                 # zámek jen nad stavem, ne nad input()
+                overeno = pid in qr_ok
+                qr_ok.discard(pid)
+            if overeno:
+                zkus("approve", pocitac.approve_device_add, pid)
+            elif input(f"Kód {event.pairing_sas[:3]} {event.pairing_sas[3:]} souhlasí? [a/n] ") == "a":
+                if zkus("confirm", pocitac.confirm_pairing_sas, pid):   # bez toho knihovna schválení odmítne
+                    zkus("approve", pocitac.approve_device_add, pid)
+            else:
+                zkus("reject", pocitac.reject_device_add, pid)
+        elif event.event in ("pairing_commit_mismatch", "device_add_claimed_elsewhere", "device_add_resolved"):
+            with zamek:
+                cekajici.discard(event.pairing_id); qr_ok.discard(event.pairing_id)
+        elif event.event == "operation_failed":
+            print("relay odmítl", event.operation, event.error)
 # nové zařízení: po "pairing_sas_ready" (approver False) a porovnání kódu novy.confirm_pairing_code()
 ```
+
+Chyby metod párování (výjimky podle [kap. 9](#9-tabulka-chyb-a-strukturovaná-diagnostika-last_error_info)):
+`claim_device_add` – `InvalidArgumentError` (neznámé `pairing_id`, žádost bez závazku, už otevřená
+nebo zamítnutá), `ApError` s `err.name == "Unsupported"` (bez verze 2) nebo `"Io"` (bez spojení);
+`confirm_pairing_sas` a `approve_device_add` – `InvalidArgumentError` (stav, viz
+[`../ap/pairing.md`](../ap/pairing.md) kap. 5.1); `verify_pairing_qr` – `InvalidArgumentError` (QR jiné
+žádosti), `FormatError`, `VerificationFailedError` (podvrh). Odmítnutí od relay přijde až událostí
+`operation_failed` (`event.operation`, `event.error`). Otevřenou mějte nejvýš jednu žádost – událost
+nenese `pairing_id`; po chybě `device_add_challenge` jde `claim_device_add` zopakovat (kromě
+`already_resolved` a `expired`).
 
 Funkce bez sítě v `ithaca.ap.core`: `pairing_commit`, `verify_pairing_commit`, `pairing_sas`,
 `pairing_qr_text`, `parse_pairing_qr`, `verify_pairing_qr`, `connect_failure_name`.
@@ -368,6 +414,10 @@ dev.set_contact_peers([
         "device_id": peer_device_id,               # 32 B
         "signing_key": peer_signing_pub,           # 65 B SEC1 P-256
         "key_agreement_key": peer_agreement_pub,   # 65 B SEC1 P-256 (volitelné)
+        "key_agreement_signature": peer_ka_sig,    # 64 B: kontakt podepsal svůj dohodový klíč svým podpisovým klíčem
+                                                   # (u něj DeviceKeys.describe().key_agreement_signature); přichází
+                                                   # s vizitkou kontaktu, ověřit jde primitives.verify_key_agreement_signature;
+                                                   # bez něj seal_to_device kontaktu = NotFoundError
         "user_fp": peer_user_fingerprint,          # 32 B otisk uživatelského klíče kontaktu
     }
 ])
@@ -552,7 +602,7 @@ def on_ws_frame(frame_bytes: bytes, now_ms: int) -> bytes:
 
 | Třída / funkce | Hlavní metody a vlastnosti |
 |---|---|
-| `ap.Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None, contact_applications=None, default_realm=None, primary_service_key_pin=None, secondary_relay=None, require_service_key_pin=False, invisible=False, allow_phone_user_key=False, hardware_keys=None, callbacks=None, protocol_versions=None)` (`protocol_versions=[1, 2]` zapne verzi 2) | Context manager (`with`), `gateway_state`, `invisible`, `status()`, `set_setting(k, v)`, `set_primary_pin(key)`, `set_secondary_relay(relay, key)`, `set_invisible(bool)`, `set_contact_peers(peers)`, `delete_hardware_keys()`, `connect()`, `wait_connected(ms)`, `disconnect()`, `reconnect_now()`, `wait_events(ms)` (+ `_async`), `register_account(email)`, `complete_registration(totp)`, `cancel_registration()`, `request_device_add(email)`, `confirm_device_add(totp)`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add(id)`, `reject_device_add(id)`, `devices()`, `rename(id, name)`, `revoke(id)`, `reset_account()`, `forget_service_key()`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync(group_id, members, remove=False)`, verze 2 (`protocol_versions=[1, 2]`): `claim_device_add(id)`, `verify_pairing_qr(id, qr)`, `register_push(platform, token)`, `unregister_push()`, `mailbox_put(target_device_id, box, expires_in=604800)`, `mailbox_fetch(max_items=64)`, `mailbox_ack(item_ids)`, `seal_to_device(target_device_id, plaintext, aad)`, `open_from_device(sealed, aad)`; `connect_to(device_id, application, timeout_ms=30000, *, typed_failure=True)` (+ `_async`; výchozí `typed_failure=True`: cíl offline = `ap.PeerOfflineError`, každá chyba nese `err.failure`; `False` = dřívější chování), `accept_incoming`, `reject_incoming`, `pending_incoming()`, `sessions()`, `free()` |
+| `ap.Device(profile=None, *, create=True, log=True, transport=None, reconnect=None, client_role_applications=None, contact_applications=None, default_realm=None, primary_service_key_pin=None, secondary_relay=None, require_service_key_pin=False, invisible=False, allow_phone_user_key=False, hardware_keys=None, callbacks=None, protocol_versions=None, require_pairing_commitment=False)` (`protocol_versions=[1, 2]` zapne verzi 2; `require_pairing_commitment=True` odmítne žádost o přidání bez závazku i na verzi 1) | Context manager (`with`), `gateway_state`, `invisible`, `status()`, `set_setting(k, v)`, `set_primary_pin(key)`, `set_secondary_relay(relay, key)`, `set_invisible(bool)`, `set_contact_peers(peers)`, `delete_hardware_keys()`, `connect()`, `wait_connected(timeout_ms=20000)`, `disconnect()`, `reconnect_now()`, `wait_events(timeout_ms=0)` (+ `_async`, výchozí `timeout_ms=1000`), `register_account(email)`, `complete_registration(totp)`, `cancel_registration()`, `request_device_add(email)`, `confirm_device_add(totp)`, `confirm_pairing_code()`, `discard_device_add()`, `pending_requests()`, `approve_device_add(id)`, `reject_device_add(id)`, `devices()`, `rename(id, name)`, `revoke(id)`, `reset_account()`, `forget_service_key()`, `invite_create`, `invite_cancel`, `invite_fetch`, `invite_accept`, `invite_done`, `invite_reject`, `invite_status`, `contact_remove`, `group_edges_sync(group_id, members, remove=False)`, verze 2 (`protocol_versions=[1, 2]`): `claim_device_add(id)`, `verify_pairing_qr(id, qr)`, `confirm_pairing_sas(id)`, `register_push(platform, token)`, `unregister_push()`, `mailbox_put(target_device_id, box, expires_in=604800)`, `mailbox_fetch(max_items=64)`, `mailbox_ack(item_ids)`, `seal_to_device(target_device_id, plaintext, aad)`, `open_from_device(sealed, aad)`; `connect_to(device_id, application, timeout_ms=30000, *, typed_failure=True)` (+ `_async`; výchozí `typed_failure=True`: cíl offline = `ap.PeerOfflineError`, každá chyba nese `err.failure`; `False` = dřívější chování), `accept_incoming`, `reject_incoming`, `pending_incoming()`, `sessions()`, `free()` |
 | `ap.Session` | Context manager (`with`), `wait_open(ms)` (+ `_async`), `send(bytes)` (+ `_async`), `receive(ms)` → `(bytes, Record)` s `closed`, `clean`, `reason`, `failure`, `woken` (+ `_async`), `wake()`, `state()`, `close()`, `free()` |
 | `ap.HardwareKeys` | `HardwareKeys(signing_public_key, agreement_public_key, sign, agree, key_store_name="python_hw", delete_keys=None)` |
 | `ap.p256_der_to_raw64(der)` | Přísný převod ECDSA P-256 podpisu z ASN.1 DER na 64 B Low-S `r \|\| s` |

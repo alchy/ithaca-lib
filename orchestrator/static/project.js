@@ -542,13 +542,83 @@ function sectionTag(section) {
   return el("span", "tag section", section + (owner ? " · " + owner : ""));
 }
 
+// --- Vysledek kontroly (architektura, funkce, slovnicek, obrazovky): cas, git, stav, historie ---
+
+const CHECK_STALE_MS = 24 * 3600 * 1000;
+
+// "2026-12-21T00:31:05Z" -> "2026-12-21 00:31 UTC".
+function checkTime(iso) {
+  return iso ? iso.slice(0, 16).replace("T", " ") + " UTC" : "čas neznámý";
+}
+
+// "<cas>, <vetev> @ <commit>"; bez gitu "bez gitu".
+function checkOrigin(check) {
+  const where = check.commit ? (check.branch || "odpojený HEAD") + " @ " + check.commit : "bez gitu";
+  return checkTime(check.checked_at) + ", " + where;
+}
+
+function checkIsStale(check) {
+  return Boolean(check.stale) || (Date.now() - Date.parse(check.checked_at) > CHECK_STALE_MS);
+}
+
+// Radky vysledku kontroly; varovani mimo kontrolu (extra) se ukazou postaru bez metadat.
+function checkBlock(label, check, noun, extra) {
+  const block = el("div", "check-block");
+  if (check) {
+    const suffix = " — " + checkOrigin(check);
+    const stale = () => (checkIsStale(check) ? el("span", "tag check-stale", "staré") : "");
+    const sourceHint = check.sources.map((s) => s.path + " (" + checkTime(s.mtime) + ")").join("\n");
+    const line = (className, text) => {
+      const row = el("div", className, text + suffix);
+      row.title = "Zdroje:\n" + sourceHint + "\nzjištěno " + checkTime(check.checked_at) + ", ověřeno " + checkTime(check.evaluated_at);
+      row.append(" ", stale());
+      block.append(row);
+    };
+    if (check.status === "ok") line("check-ok", "✓ " + label + ": kontrola OK (" + check.count + " " + noun + ")");
+    else if (check.status === "error") for (const text of check.warnings) line("check-error", "✗ " + label + ": " + text);
+    else for (const text of check.warnings) line("check-warn", "⚠ " + label + ": " + text);
+  }
+  const known = new Set(check ? check.warnings : []);
+  for (const text of extra || []) if (!known.has(text)) block.append(el("div", "source", "⚠ " + text));
+  return block;
+}
+
+// Kratky seznam poslednich behu kontrol (nacita se az po rozbaleni).
+function checkHistory(kinds) {
+  const details = el("details", "check-history");
+  details.append(el("summary", "", "Historie kontrol"));
+  const list = el("div");
+  details.append(list);
+  details.ontoggle = async () => {
+    if (!details.open) return;
+    list.replaceChildren(el("div", "hint", "načítám…"));
+    const rows = [];
+    for (const kind of kinds) rows.push(...(await api("GET", "check-runs?kind=" + encodeURIComponent(kind) + "&limit=10")).runs);
+    rows.sort((a, b) => b.checked_at.localeCompare(a.checked_at) || b.id - a.id);
+    list.replaceChildren();
+    if (!rows.length) { list.append(el("div", "empty", "Zatím žádný běh.")); return; }
+    for (const run of rows.slice(0, 10)) {
+      const mark = run.status === "ok" ? "✓" : (run.status === "error" ? "✗" : "⚠");
+      const text = mark + " " + run.kind + ": " + run.status + " (" + run.count + ", varování " + run.warnings.length + ") — " + checkOrigin(run);
+      const row = el("div", "check-" + (run.status === "ok" ? "ok" : (run.status === "error" ? "error" : "warn")), text);
+      if (run.warnings.length) row.title = run.warnings.join("\n");
+      if (checkIsStale(run)) row.append(" ", el("span", "tag check-stale", "staré"));
+      list.append(row);
+    }
+  };
+  return details;
+}
+
 async function renderModules() {
   const content = $("content");
   content.replaceChildren();
   modules.data = await api("GET", "modules");
   const data = modules.data;
-  for (const [source, message] of Object.entries(data.errors)) content.append(el("div", "tag s-error", source + ": " + message));
-  for (const [source, list] of Object.entries(data.warnings)) for (const text of list) content.append(el("div", "empty", "⚠ " + source + ": " + text));
+  const checks = data.checks || {};
+  for (const [source, message] of Object.entries(data.errors)) if (!checks[source]) content.append(el("div", "tag s-error", source + ": " + message));
+  for (const [source, list] of Object.entries(data.warnings)) if (!checks[source]) for (const text of list) content.append(el("div", "empty", "⚠ " + source + ": " + text));
+  for (const [source, check] of Object.entries(checks)) content.append(checkBlock(source, check, "modulů"));
+  if (Object.keys(checks).length) content.append(checkHistory(Object.keys(checks).map((source) => "architecture:" + source)));
   if (!data.modules.length) {
     content.append(el("div", "empty", "Žádná architektura. Import: tools/project-web/run.sh architecture <soubor.json> [design|code]"));
     return;
@@ -618,16 +688,19 @@ async function renderModule(content) {
   line.append(sourceBadges(present));
   head.append(line);
   if (module.responsibility) head.append(el("div", "text", module.responsibility));
-  head.append(el("div", "source", "Závisí na: " + (module.depends_on.join(", ") || "nic") + " · Používají ho: " + (module.dependents.join(", ") || "nikdo")));
+  const external = module.external_depends_on || [];
+  const internal = module.depends_on.filter((d) => !external.includes(d));
+  head.append(el("div", "source", "Závisí na: " + (internal.join(", ") || "nic") + " · Používají ho: " + (module.dependents.join(", ") || "nikdo")));
+  if (external.length) head.append(el("div", "source", "Externí závislosti: " + external.join(", ")));
   content.append(head);
 
   // Plachta modulu: jeho zavislosti ven a dovnitr, ve vrstvach.
   content.append(el("h2", "", "Topologie modulu"));
   const all = modules.data.modules;
   const ids = new Set([module.id, ...module.depends_on, ...module.dependents]);
-  const nodes = [...ids].map((id) => all.find((m) => m.id === id) || { id, layer: "neznámá" });
+  const nodes = [...ids].map((id) => all.find((m) => m.id === id) || { id, layer: external.includes(id) ? "externí" : "neznámá" });
   const edges = module.depends_on.map((d) => [module.id, d]).concat(module.dependents.map((d) => [d, module.id]));
-  const layers = modules.data.layers.concat(nodes.some((n) => n.layer === "neznámá") ? ["neznámá"] : []);
+  const layers = modules.data.layers.concat(["externí", "neznámá"].filter((layer) => nodes.some((n) => n.layer === layer)));
   const graph = el("div", "md-mermaid module-graph");
   content.append(graph);
   const libraryEdges = usage ? Object.keys(usage.components).map((c) => [module.id, c, (library.components[c] || {}).layer || ""]) : [];
@@ -974,8 +1047,8 @@ async function renderGlossary() {
   input.placeholder = "Hledat pojem nebo text…";
   input.value = glossaryState.filter;
   bar.append(input, el("span", "hint", data.terms.length + " pojmů · zdroj: " + (data.path || "nenastaven") + " (mění se soubor v repu)"));
-  content.append(bar);
-  for (const warning of data.warnings) content.append(el("div", "source", "⚠ " + warning));
+  content.append(bar, checkBlock("slovníček", data.check, "pojmů", data.warnings));
+  if (data.check) content.append(checkHistory(["glossary"]));
   const list = el("div");
   content.append(list);
   const fill = () => {
@@ -1065,8 +1138,12 @@ async function renderFeatures() {
   applicationSelect.onchange = () => { featureState.application = applicationSelect.value; renderFeatures(); };
   versionSelect.onchange = () => { featureState.version = versionSelect.value; renderFeatures(); };
   bar.append(applicationSelect, versionSelect, el("span", "hint", featureSummaryLine(data.summary) + " · zdroj: " + (data.path || "nenastaven")));
-  content.append(bar);
-  for (const warning of data.warnings) content.append(el("div", "source", "⚠ " + warning));
+  // Varovani obrazovek (pripojena k warnings) patri do kontroly obrazovek; bez ni zustanou postaru.
+  const screenWarnings = data.screens_check ? data.screens_check.warnings : [];
+  const ownWarnings = data.warnings.filter((w) => !screenWarnings.includes(w));
+  content.append(bar, checkBlock("funkce", data.check, "funkcí", ownWarnings));
+  if (data.screens_check && data.screens_check.status !== "ok") content.append(checkBlock("obrazovky", data.screens_check, "obrazovek"));
+  if (data.check) content.append(checkHistory(["features"]));
   const items = data.features.filter((f) => (!featureState.application || f.application === featureState.application) &&
     (!featureState.version || f.version === featureState.version));
   if (!items.length) { content.append(el("div", "empty", "Žádné funkce.")); return; }
@@ -1332,7 +1409,8 @@ async function renderScreens() {
   content.replaceChildren();
   const [data, mockupData] = await Promise.all([api("GET", "screens"), api("GET", "mockups")]);
   const binding = new Set(mockupData.mockups.filter((m) => m.binding && m.copied).map((m) => m.variant + "/" + m.page));
-  for (const warning of data.warnings) content.append(el("div", "source", "⚠ " + warning));
+  content.append(checkBlock("obrazovky", data.check, "obrazovek", data.warnings));
+  if (data.check) content.append(checkHistory(["screens"]));
   content.append(guiLink());
   const items = data.screens.filter((s) => !state.pageSection || s.section === state.pageSection);
   if (!items.length) { content.append(el("div", "empty", "Žádné obrazovky v katalogu (screens v project.json).")); return; }

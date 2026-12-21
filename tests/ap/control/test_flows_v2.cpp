@@ -6,12 +6,24 @@
 #include "control_test_relay.h"
 
 #include <ithaca/ap/secure/pairing.h>
+#include <ithaca/ap/secure/signatures.h>
 
 #include <string>
 #include <string_view>
 #include <vector>
 
 using namespace control_test;
+
+namespace ithaca::ap::control {
+// Pristup testu ke stavu parovani (friend ControlClient): neodhalene nonce_b, kanal a obsluha challenge.
+struct ControlClientTestAccess {
+    static const secure::PairingNonce& nonceB(const ControlClient& client) { return client.pairing_nonce_b_; }
+    static void closeChannelOnly(ControlClient& client) { client.channel_->transportClosed(); }
+    static void challenged(ControlClient& client, const DeviceAddChallenged& message, uint64_t now_ms) {
+        client.handleChallenged(message, now_ms);
+    }
+};
+}  // namespace ithaca::ap::control
 
 namespace {
 
@@ -27,6 +39,50 @@ secure::PairingNonce nonceOf(uint8_t seed) {
     secure::PairingNonce nonce{};
     for (size_t index = 0; index < nonce.size(); ++index) nonce[index] = static_cast<uint8_t>(seed + index);
     return nonce;
+}
+
+
+// Zadost, jak ji relay dorucil schvalovateli (klice noveho zarizeni a zavazek k nonce_b).
+DeviceAddPending pendingOf(const Connection& device, const Id16& pairing_id, uint64_t now_s,
+                           std::optional<secure::PairingNonce> nonce_b) {
+    DeviceAddPending pending;
+    pending.pairing_id = pairing_id;
+    pending.device_name = device.peer->info.device_name;
+    pending.device_class = device.peer->info.device_class;
+    pending.signing_key = device.peer->keys->signingPublicKey();
+    pending.key_agreement_key = device.peer->keys->keyAgreementPublicKey();
+    const Result<crypto::P256Signature> signature = secure::signKeyAgreementKey(*device.peer->keys);
+    REQUIRE(signature.ok());
+    pending.key_agreement_signature = signature.value();
+    pending.requested_at = now_s;
+    pending.expires_at = now_s + 300;
+    pending.client_address = device.peer->address;
+    if (nonce_b.has_value()) {
+        const Result<secure::PairingCommit> commit =
+            secure::pairingCommit(pending.signing_key, pending.key_agreement_key, *nonce_b);
+        REQUIRE(commit.ok());
+        pending.commit = commit.value();
+    }
+    return pending;
+}
+
+// nonce_a vsech `device_add_challenge`, ktere klient odeslal (v poradi).
+std::vector<secure::PairingNonce> sentChallenges(const Connection& connection) {
+    std::vector<secure::PairingNonce> nonces;
+    for (const WireMessage& wire : connection.wire) {
+        if (!wire.outgoing) continue;
+        const DecodedMessage message = decodeMessage(wire.plaintext);
+        if (message.failure != DecodeFailure::None || message.kind != MessageKind::Request) continue;
+        if (const auto* challenge = std::get_if<DeviceAddChallenge>(&message.request.body)) nonces.push_back(challenge->nonce_a);
+    }
+    return nonces;
+}
+
+bool allZero(const secure::PairingNonce& nonce) {
+    for (const uint8_t byte : nonce) {
+        if (byte != 0) return false;
+    }
+    return true;
 }
 
 struct Scenario {
@@ -324,4 +380,268 @@ TEST_CASE("ap_control v2: schvalena zadost se zavazkem se po vypadku B nedokonci
     CHECK(ended->discard_reason == "commitment_lost");
     CHECK(again.count<DeviceAddCompleted>() == 0);   // bez potvrzeneho SAS se vysledek neprijme
     (void)pc;
+}
+
+// ---- Revize bezpecnosti parovani v2 (gate 0: GD1, GD2) -------------------------------------------
+
+TEST_CASE("ap_control v2 GD1-1: druhe device_add_pending se stejnym pairing_id nesmaze neshodu QR") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");
+    const Result<std::string> forged =
+        secure::pairingQrText(s.pairing(), pc.peer->keys->signingPublicKey(), pc.peer->keys->keyAgreementPublicKey(),
+                              hexArray<65>(s.relay.world.at("user_public_key")), secure::PairingCommit{});
+    REQUIRE(forged.ok());
+    REQUIRE(pc.client->verifyPairingQr(s.pairing(), forged.value(), s.relay.now_ms).code == ErrorCode::VerificationFailed);
+
+    // Relay posle tutez zadost znovu: zaznam (a neshoda QR) zustane, aplikace nic noveho nedostane.
+    REQUIRE(pc.server->notify(pendingOf(mac, s.pairing(), s.relay.now_ms / 1000, nonceOf(0xB0))).ok());
+    s.relay.pump();
+    CHECK(pc.count<DeviceAddRequested>() == 1);
+    CHECK(logged(pc.peer->log, "\"event\":\"device_add_pending_ignored\""));
+    CHECK(logged(pc.peer->log, "\"reason\":\"duplicate\""));
+
+    pc.random.push(ByteView(nonceOf(0xA0)));
+    REQUIRE(pc.client->claimDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    REQUIRE(pc.last<PairingSasReady>() != nullptr);
+    CHECK(pc.client->confirmPairingSas(s.pairing(), s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    CHECK(pc.client->approveDeviceAdd(s.pairing(), s.relay.now_ms).code == ErrorCode::InvalidArgument);
+}
+
+TEST_CASE("ap_control v2 GD1-1: zadost se stejnym pairing_id a jinymi klici se zamitne a vyda varovani") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_2"));
+    Connection& pc = s.openRegistered("pc", "signed_list_2", "wrapped_for_pc");
+    Connection& mac = s.openRegistered("mac", "signed_list_2", "wrapped_for_mac");
+    Connection& notebook = s.startDeviceAdd("notebook");
+    REQUIRE(pc.count<DeviceAddRequested>() == 1);
+    // Podvrh: stejne pairing_id, klice jineho zarizeni (mac) a jeho zavazek.
+    REQUIRE(pc.server->notify(pendingOf(mac, s.pairing(), s.relay.now_ms / 1000, nonceOf(0x66))).ok());
+    s.relay.pump();
+    const PairingCommitMismatch* alert = pc.last<PairingCommitMismatch>();
+    REQUIRE(alert != nullptr);
+    CHECK(alert->new_device_id == notebook.peer->device_id);   // puvodni klice zustaly
+    CHECK(pc.count<DeviceAddRequested>() == 1);
+    CHECK(logged(pc.peer->log, "\"reason\":\"pending_conflict\""));
+    REQUIRE(pc.last<DeviceAddDecided>() != nullptr);
+    CHECK_FALSE(pc.last<DeviceAddDecided>()->approved);
+    CHECK(pc.client->claimDeviceAdd(s.pairing(), s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    CHECK(pc.client->approveDeviceAdd(s.pairing(), s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    REQUIRE(notebook.last<DeviceAddEnded>() != nullptr);
+    CHECK(notebook.last<DeviceAddEnded>()->end == DeviceAddEnd::Rejected);
+}
+
+TEST_CASE("ap_control v2 GD1-1: po skonceni zadosti relay stejne pairing_id znovu neotevre") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");
+    REQUIRE(pc.client->rejectDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    REQUIRE(pc.last<DeviceAddDecided>() != nullptr);
+    // Relay po rozhodnuti doruci tutez zadost znovu (novy pokus o kod): ignoruje se.
+    REQUIRE(pc.server->notify(pendingOf(mac, s.pairing(), s.relay.now_ms / 1000, nonceOf(0xB0))).ok());
+    s.relay.pump();
+    CHECK(pc.count<DeviceAddRequested>() == 1);
+    CHECK(logged(pc.peer->log, "\"reason\":\"finished\""));
+    pc.random.push(ByteView(nonceOf(0xA0)));
+    CHECK(pc.client->claimDeviceAdd(s.pairing(), s.relay.now_ms).code == ErrorCode::InvalidArgument);
+}
+
+TEST_CASE("ap_control v2 GD1-2: po chybe challenge jde claim znovu, ale se stejnym nonce_a") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");
+    CommandResult refused;
+    refused.status = CommandStatus::PeerOffline;
+    s.relay.override_next[commandName(CommandBody{DeviceAddChallengeCmd{}})] = refused;
+    pc.random.push(ByteView(nonceOf(0xA0)));
+    pc.random.push(ByteView(nonceOf(0xA7)));   // druhe losovani by vzalo toto
+    REQUIRE(pc.client->claimDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    REQUIRE(pc.last<OperationFailed>() != nullptr);
+    CHECK(pc.last<OperationFailed>()->operation == MessageType::DeviceAddChallenge);
+    CHECK(logged(pc.peer->log, "\"event\":\"device_add_failed\""));       // GD2-5: krok challenge, ne approve
+    CHECK(logged(pc.peer->log, "\"step\":\"challenge\""));
+    REQUIRE(pc.client->claimDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    const std::vector<secure::PairingNonce> nonces = sentChallenges(pc);
+    REQUIRE(nonces.size() == 2);
+    CHECK(nonces[0] == nonceOf(0xA0));
+    CHECK(nonces[1] == nonceOf(0xA0));
+    CHECK(pc.random.remaining() == secure::kPairingNonceSize);
+    REQUIRE(mac.last<PairingSasReady>() != nullptr);
+    REQUIRE(pc.last<PairingSasReady>() != nullptr);
+    CHECK(mac.last<PairingSasReady>()->pairing_sas == pc.last<PairingSasReady>()->pairing_sas);
+}
+
+TEST_CASE("ap_control v2 GD1-3: relay vnuti verzi bez zavazku - zadost bez commit se zamitne") {
+    SUBCASE("spojeni verze 2, zadost bez commit") {
+        Scenario s;
+        s.relay.addAccount(s.relay.bytes("signed_list_2"));
+        Connection& pc = s.openRegistered("pc", "signed_list_2", "wrapped_for_pc");
+        Connection& mac = s.openRegistered("mac", "signed_list_2", "wrapped_for_mac");
+        const Id16 forged_id = s.relay.id16("pairing_id");
+        REQUIRE(pc.server->notify(pendingOf(mac, forged_id, s.relay.now_ms / 1000, std::nullopt)).ok());
+        s.relay.pump();
+        CHECK(pc.count<DeviceAddRequested>() == 0);
+        bool incompatible = false;
+        for (const ClientEvent& event : pc.events) {
+            if (const auto* failed = std::get_if<OperationFailed>(&event)) {
+                incompatible = incompatible || (failed->operation == MessageType::DeviceAddPending &&
+                                                failed->error.code == ProtocolError::VersionIncompatible);
+            }
+        }
+        CHECK(incompatible);
+        CHECK(logged(pc.peer->log, "\"reason\":\"commitment_missing\""));
+        CHECK(pc.client->approveDeviceAdd(forged_id, s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    }
+    SUBCASE("GD2-1: require_pairing_commitment odmitne zadost bez zavazku i na spojeni verze 1") {
+        Scenario s(false, false);
+        s.relay.require_pairing_commitment = true;
+        s.relay.addAccount(s.relay.bytes("signed_list_1"));
+        Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+        REQUIRE(pc.client->protocolVersion() == kControlProtocolVersion);
+        s.relay.require_pairing_commitment = false;
+        (void)s.startDeviceAdd("mac");
+        CHECK(pc.count<DeviceAddRequested>() == 0);
+        bool incompatible = false;
+        for (const ClientEvent& event : pc.events) {
+            if (const auto* failed = std::get_if<OperationFailed>(&event)) {
+                incompatible = incompatible || (failed->operation == MessageType::DeviceAddPending &&
+                                                failed->error.code == ProtocolError::VersionIncompatible);
+            }
+        }
+        CHECK(incompatible);
+        CHECK(logged(pc.peer->log, "\"reason\":\"commitment_missing\""));
+    }
+    SUBCASE("bez politiky verze 1 postaru") {
+        Scenario s(false, false);
+        s.relay.addAccount(s.relay.bytes("signed_list_1"));
+        Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+        (void)s.startDeviceAdd("mac");
+        CHECK(pc.count<DeviceAddRequested>() == 1);
+    }
+}
+
+TEST_CASE("ap_control v2 GD1-4: cesta kratkym kodem - schvaleni az po confirmPairingSas") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");
+    CHECK(pc.client->confirmPairingSas(s.pairing(), s.relay.now_ms).code == ErrorCode::InvalidArgument);   // kod jeste neni
+    pc.random.push(ByteView(nonceOf(0xA0)));
+    REQUIRE(pc.client->claimDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    REQUIRE(pc.last<PairingSasReady>() != nullptr);
+    // Bez QR a bez potvrzeni shody kodu knihovna schvaleni nepusti (appcore neni jedina pojistka).
+    CHECK(pc.client->approveDeviceAdd(s.pairing(), s.relay.now_ms).code == ErrorCode::InvalidArgument);
+    REQUIRE(pc.client->confirmPairingSas(s.pairing(), s.relay.now_ms).ok());
+    CHECK(logged(pc.peer->log, "\"event\":\"pairing_sas_confirmed\""));
+    REQUIRE(mac.client->confirmPairingCode(s.relay.now_ms).ok());
+    pc.random.push(s.relay.bytes("wrap_ephemeral_scalar"));
+    REQUIRE(pc.client->approveDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    REQUIRE(mac.last<DeviceAddCompleted>() != nullptr);
+    CHECK(allZero(ControlClientTestAccess::nonceB(*mac.client)));   // GD1-6: po dokonceni
+}
+
+TEST_CASE("ap_control v2 GD1-5: neodeslany reveal se zaloguje a pridani skonci (reveal_failed)") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");
+    (void)mac.client->takeEvents();
+    ControlClientTestAccess::closeChannelOnly(*mac.client);   // kanal odmitne odeslani, automat je Ready
+    ControlClientTestAccess::challenged(*mac.client, DeviceAddChallenged{s.pairing(), nonceOf(0xA0)}, s.relay.now_ms);
+    bool ended = false;
+    for (const ClientEvent& event : mac.client->takeEvents()) {
+        if (const auto* end = std::get_if<DeviceAddEnded>(&event)) {
+            ended = end->end == DeviceAddEnd::Discarded && end->discard_reason == "reveal_failed";
+        }
+    }
+    CHECK(ended);
+    CHECK(logged(mac.peer->log, "\"reason\":\"reveal_failed\""));
+    CHECK(allZero(ControlClientTestAccess::nonceB(*mac.client)));
+    (void)pc;
+}
+
+TEST_CASE("ap_control v2 GD1-6: zamitnuti vynuluje neodhalene nonce_b") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");
+    REQUIRE_FALSE(allZero(ControlClientTestAccess::nonceB(*mac.client)));
+    REQUIRE(pc.client->rejectDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    REQUIRE(mac.last<DeviceAddEnded>() != nullptr);
+    CHECK(allZero(ControlClientTestAccess::nonceB(*mac.client)));
+}
+
+TEST_CASE("ap_control v2 GD2-5: chyba device_add_reveal se loguje jako krok reveal") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_1"));
+    Connection& pc = s.openRegistered("pc", "signed_list_1", "wrapped_for_pc");
+    Connection& mac = s.startDeviceAdd("mac");
+    CommandResult refused;
+    refused.status = CommandStatus::Expired;
+    s.relay.override_next[commandName(CommandBody{DeviceAddRevealCmd{}})] = refused;
+    pc.random.push(ByteView(nonceOf(0xA0)));
+    REQUIRE(pc.client->claimDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    CHECK(logged(mac.peer->log, "\"step\":\"reveal\""));
+    CHECK_FALSE(logged(mac.peer->log, "\"step\":\"confirm\",\"error_code\":\"expired\""));
+}
+
+TEST_CASE("ap_control v2 GD2-7: device_add_claimed k vlastnimu otevreni zadost nezablokuje") {
+    Scenario s;
+    s.relay.addAccount(s.relay.bytes("signed_list_2"));
+    Connection& pc = s.openRegistered("pc", "signed_list_2", "wrapped_for_pc");
+    Connection& mac = s.openRegistered("mac", "signed_list_2", "wrapped_for_mac");
+    Connection& notebook = s.startDeviceAdd("notebook");
+    pc.random.push(ByteView(nonceOf(0xA0)));
+    REQUIRE(pc.client->claimDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+    s.relay.pump();
+    REQUIRE(pc.last<PairingSasReady>() != nullptr);
+    // Zly relay tvrdi, ze zadost otevrel mac.
+    REQUIRE(pc.server->notify(DeviceAddClaimed{s.pairing(), mac.peer->device_id}).ok());
+    s.relay.pump();
+    CHECK(pc.count<DeviceAddClaimedElsewhere>() == 0);
+    CHECK(logged(pc.peer->log, "\"event\":\"device_add_claimed_ignored\""));
+    REQUIRE(pc.client->confirmPairingSas(s.pairing(), s.relay.now_ms).ok());
+    REQUIRE(notebook.client->confirmPairingCode(s.relay.now_ms).ok());
+    pc.random.push(s.relay.bytes("wrap_ephemeral_scalar"));
+    CHECK(pc.client->approveDeviceAdd(s.pairing(), s.relay.now_ms).ok());
+}
+
+TEST_CASE("ap_control v2 GD2-3: mailbox_fetch vrati nejdelsi vejdouci se prefix a GD2-11 request_id v logu") {
+    Scenario s;
+    TestRelay& relay = s.relay;
+    relay.addAccount(relay.bytes("signed_list_2"));
+    Connection& pc = s.openRegistered("pc", "signed_list_2", "wrapped_for_pc");
+    Connection& mac = s.openRegistered("mac", "signed_list_2", "wrapped_for_mac");
+    const std::vector<uint8_t> box(3000, 0x2A);
+    for (int index = 0; index < 64; ++index) {
+        REQUIRE(pc.client->putMailbox(mac.peer->device_id, box, 60, relay.now_ms).ok());
+        relay.pump();
+    }
+    REQUIRE(pc.count<MailboxStored>() == 64);
+    REQUIRE(mac.client->fetchMailbox(64, relay.now_ms).ok());
+    relay.pump();
+    const MailboxFetched* fetched = mac.last<MailboxFetched>();
+    REQUIRE(fetched != nullptr);
+    REQUIRE(fetched->more);
+    REQUIRE(!fetched->items.empty());
+    REQUIRE(fetched->items.size() < 64);
+    // Prefix je nejdelsi mozny: o polozku delsi uz se do zpravy nevejde.
+    MailboxFetchResult longer{fetched->items, true};
+    longer.items.push_back(fetched->items.back());
+    CHECK_FALSE(encodeResult(1, longer).ok());
+    CHECK(encodeResult(1, MailboxFetchResult{fetched->items, true}).ok());
+    CHECK(logged(mac.peer->log, "\"event\":\"mailbox_fetched\""));
+    CHECK(logged(mac.peer->log, "\"request_id\":"));
+    CHECK(logged(pc.peer->log, "\"request_id\":"));
 }

@@ -143,15 +143,16 @@ class Version2Relay(TestRelay):
         self.push_wakes = 0
         self.counter = 0
 
-    def open(self, name, peer_name, account=None, versions=(1, 2)):
+    def open(self, name, peer_name, account=None, versions=(1, 2), extra=None):
         peer = self.peers[peer_name]
         from flow_relay import Connection
         import ithaca.ap.server as server
         connection = Connection(name, peer)
-        connection.client = core.ControlClient(
-            {"service_key": self.bytes("service_key"), "realm": self.world["realm"], "device_info": peer.info,
-             "account": account, "record_messages": True, "random": peer.noise_ephemeral,
-             "protocol_versions": list(versions)}, peer.keys, self.now_ms)
+        config = {"service_key": self.bytes("service_key"), "realm": self.world["realm"], "device_info": peer.info,
+                  "account": account, "record_messages": True, "random": peer.noise_ephemeral,
+                  "protocol_versions": list(versions)}
+        config.update(extra or {})
+        connection.client = core.ControlClient(config, peer.keys, self.now_ms)
         relay_core = server.create_relay_core(self.bytes("service_private_key"), self.world["node"])
         connection.server = relay_core.create_connection(peer.address, self.now_ms, protocol_versions=[1, 2])
         self.order.append(connection)
@@ -286,6 +287,49 @@ class Version2FlowTests(unittest.TestCase):
         self.assertIsNotNone(mac.last("device_add_completed"))
         for entry in pc.peer.log + mac.peer.log:
             self.assertNotIn(sas_new.pairing_sas, entry.message)        # kratky kod se nikdy neloguje
+
+    def test_pairing_short_code_needs_confirm_pairing_sas(self):
+        """Cesta bez QR: schvaleni projde az po confirm_pairing_sas (knihovna neveri jen aplikaci)."""
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_1"))
+        pc = self.open_registered("pc", "signed_list_1", "wrapped_for_pc")
+        mac = relay.open("mac", "mac")
+        mac.client.push_random(b"\xb0" * 32)
+        mac.client.start_device_add(self.world["email"], relay.now_ms)
+        relay.pump()
+        mac.client.confirm_device_add(self.world["device_add_totp"], relay.now_ms)
+        relay.pump()
+        pairing_id = pc.last("device_add_requested").pairing_id
+        pc.client.push_random(b"\xa0" * 32)
+        pc.client.claim_device_add(pairing_id, relay.now_ms)
+        relay.pump()
+        self.assertIsNotNone(pc.last("pairing_sas_ready"))
+        with self.assertRaises(InvalidArgumentError):
+            pc.client.approve_device_add(pairing_id, relay.now_ms)    # kod nikdo nepotvrdil
+        pc.client.confirm_pairing_sas(pairing_id, relay.now_ms)
+        mac.client.confirm_pairing_code(relay.now_ms)
+        pc.client.push_random(relay.bytes("wrap_ephemeral_scalar"))
+        pc.client.approve_device_add(pairing_id, relay.now_ms)
+        relay.pump()
+        self.assertIsNotNone(mac.last("device_add_completed"))
+
+    def test_require_pairing_commitment_rejects_v1_request(self):
+        """GD2-1: volba require_pairing_commitment z JSON konfigurace odmitne zadost bez zavazku i na verzi 1."""
+        relay = self.relay
+        relay.add_account(relay.bytes("signed_list_1"))
+        pc = relay.open("pc", "pc", relay.client_account("signed_list_1", "wrapped_for_pc"), (1,),
+                        {"require_pairing_commitment": True})
+        self.assertTrue(pc.client.state().registered)
+        mac = relay.open("mac", "mac", versions=(1,))
+        mac.client.start_device_add(self.world["email"], relay.now_ms)
+        relay.pump()
+        mac.client.confirm_device_add(self.world["device_add_totp"], relay.now_ms)
+        relay.pump()
+        self.assertIsNone(pc.last("device_add_requested"))
+        failed = [event for event in pc.events if event.event == "operation_failed"
+                  and event.operation == "device_add_pending"]
+        self.assertEqual(len(failed), 1)
+        self.assertEqual(failed[0].error_code, "version_incompatible")
 
     def test_mailbox_and_push(self):
         relay = self.relay

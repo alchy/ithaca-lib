@@ -515,6 +515,11 @@ class ControlClient(_Handle):
         nebo pairing_commit_mismatch."""
         check(lib.ap_client_claim_device_add(self.pointer, *data(pairing_id), now_ms))
 
+    def confirm_pairing_sas(self, pairing_id: bytes, now_ms: int) -> None:
+        """Uzivatel potvrdil shodu kratkeho kodu (cesta bez QR). Zadost se zavazkem jde schvalit az po
+        overenem QR (verify_pairing_qr) nebo po tomto potvrzeni."""
+        check(lib.ap_client_confirm_pairing_sas(self.pointer, *data(pairing_id), now_ms))
+
     def verify_pairing_qr(self, pairing_id: bytes, qr_text: str, now_ms: int) -> None:
         """Overi naskenovany QR noveho zarizeni proti zadosti (VerificationFailedError = podvrh)."""
         check(lib.ap_client_verify_pairing_qr(self.pointer, *data(pairing_id), text(qr_text), now_ms))
@@ -724,6 +729,9 @@ class Connection(_Handle):
 
     def claim_device_add(self, pairing_id: bytes) -> None:
         check(lib.ap_connection_claim_device_add(self.pointer, *data(pairing_id)))
+
+    def confirm_pairing_sas(self, pairing_id: bytes) -> None:
+        check(lib.ap_connection_confirm_pairing_sas(self.pointer, *data(pairing_id)))
 
     def verify_pairing_qr(self, pairing_id: bytes, qr_text: str) -> None:
         check(lib.ap_connection_verify_pairing_qr(self.pointer, *data(pairing_id), text(qr_text)))

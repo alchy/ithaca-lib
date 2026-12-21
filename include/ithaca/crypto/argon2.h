@@ -49,4 +49,11 @@ Result<SecretBytes> argon2id(const SecretBytes& password, ByteView salt, const A
 Result<SecretBytes> argon2idWithSecret(const SecretBytes& password, ByteView salt, const SecretBytes& secret,
                                        ByteView associated_data, const Argon2Params& params, size_t output_size);
 
+// Overi parametry nactene z ulozeneho zaznamu (napr. overovac PINu) proti mezim aplikace PRED
+// volanim argon2id: kazde pole musi lezet v <minimum, maximum> a parametry musi projit i mezemi
+// knihovny. Chrani pred podvrzenym nebo poskozenym zaznamem (4 GiB alokace = DoS; snizene
+// minimum = levnejsi utok hrubou silou na offline kopii).
+// Chyba: InvalidArgument (pole mimo meze aplikace nebo knihovny, minimum > maximum).
+Status validateArgon2Params(const Argon2Params& params, const Argon2Params& minimum, const Argon2Params& maximum);
+
 }  // namespace ithaca::crypto

@@ -278,6 +278,7 @@ Status giveSession(Result<std::unique_ptr<device::Session>> session, ap_device_s
     if (!session.ok()) return session.error();
     auto handle = std::make_unique<ap_device_session>();
     handle->session = session.take();
+    c_api::registerWakeTarget(handle.get());
     *out_session = handle.release();
     return okStatus();
 }
@@ -308,6 +309,7 @@ int32_t ap_device_open_with_keys(const uint8_t* options_json, size_t options_siz
             options.default_realm = reader.textOr("default_realm", "");
             options.log_to_profile = reader.booleanOr("log", true);
             options.allow_phone_user_key = reader.booleanOr("allow_phone_user_key", false);
+            options.require_pairing_commitment = reader.booleanOr("require_pairing_commitment", false);
             options.require_service_key_pin = reader.booleanOr("require_service_key_pin", false);
             options.invisible = reader.booleanOr("invisible", false);
             options.verify_dns_pin = reader.booleanOr("verify_dns_pin", false);
@@ -438,6 +440,8 @@ int32_t ap_device_set_contact_peers(ap_device* device, const uint8_t* peers_json
             peer.signing_public_key = reader.fixed<65>("signing_key");
             crypto::P256PublicKey ka_key{};
             if (reader.optionalFixed("key_agreement_key", ka_key)) peer.key_agreement_public_key = ka_key;
+            crypto::P256Signature ka_signature{};
+            if (reader.optionalFixed("key_agreement_signature", ka_signature)) peer.key_agreement_signature = ka_signature;
             peer.user_fp = reader.fixed<32>("user_fp");
             const Status status = reader.finish();
             if (!status.ok()) return status;
@@ -503,7 +507,8 @@ int32_t ap_device_reconnect_now(ap_device* device) {
 
 int32_t ap_device_wait_events(ap_device* device, int32_t timeout_ms, ap_buffer* out_json) {
     c_api::resetBuffer(out_json);
-    return onDevice(device, [&](device::Device& target) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        if (out_json == nullptr) return invalid("output buffer is NULL");   // nic nevybrat
         Json events = Json::array();
         for (const device::Event& event : target.waitEvents(timeout_ms)) events.push_back(eventJson(event));
         return c_api::giveJson(out_json, events);
@@ -662,6 +667,14 @@ const char* ap_connect_failure_name(int32_t failure) {
     return device::connectFailureName(static_cast<device::ConnectFailure>(failure));
 }
 
+int32_t ap_device_confirm_pairing_sas(ap_device* device, const uint8_t* pairing_id, size_t size) {
+    return onDevice(device, [&](device::Device& target) -> Status {
+        const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
+        if (!id.ok()) return id.error();
+        return target.confirmPairingSas(id.value());
+    });
+}
+
 int32_t ap_device_claim_device_add(ap_device* device, const uint8_t* pairing_id, size_t size) {
     return onDevice(device, [&](device::Device& target) -> Status {
         const Result<control::Id16> id = fixedArray<16>(pairing_id, size, "pairing_id");
@@ -797,7 +810,11 @@ int32_t ap_device_sessions(const ap_device* device, ap_buffer* out_json) {
     });
 }
 
-void ap_device_session_free(ap_device_session* session) { delete session; }
+void ap_device_session_free(ap_device_session* session) {
+    if (session == nullptr) return;
+    c_api::unregisterWakeTarget(session);   // od ted wake handle nevidi (a rozbehnute dobehlo)
+    delete session;
+}
 
 int32_t ap_device_session_wait_open(ap_device_session* session, int32_t timeout_ms) {
     return onSession(session, [&](device::Session& target) { return target.waitOpen(timeout_ms); });
@@ -843,8 +860,10 @@ int32_t ap_device_session_close(ap_device_session* session) {
 }
 
 int32_t ap_device_session_wake(ap_device_session* session) {
-    return onSession(session, [](device::Session& target) {
-        target.wake();
+    return c_api::guardedCall([&]() -> Status {
+        if (session == nullptr) return invalid("session is NULL");
+        // Soubezne s ap_device_session_free: handle se cte jen pod zamkem registru zivych relaci.
+        if (!c_api::wakeIfLive(session, [session] { session->session->wake(); })) return invalid("session was freed");
         return okStatus();
     });
 }

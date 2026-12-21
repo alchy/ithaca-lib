@@ -72,7 +72,7 @@ Referenční pravdou jsou komentáře v hlavičkách; tato stránka signatury ne
 
 | Volání | Význam |
 |---|---|
-| `create(config, now_ms)` | klíč služby, klíče zařízení, realm, `device_info`, případně účet z disku (`ClientAccount`), volitelně `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`) |
+| `create(config, now_ms)` | klíč služby, klíče zařízení, realm, `device_info`, případně účet z disku (`ClientAccount`), volitelně `allow_phone_user_key` (politika realmu pro `DeviceClass::Phone`) a `require_pairing_commitment` (žádost o přidání bez závazku se odmítne i na spojení verze 1; na verzi 2 vždy). Verzi z `hello` mimo `protocol_versions` klient nepřijme (`OperationFailed` `hello` / `version_incompatible`, konec spojení) |
 | `receive` / `takeOutput` | bajty ze sítě a do sítě |
 | `tick(now_ms)`, `nextWakeMs()` | `ping` každých 25 s, 60 s bez zprávy = konec; mez handshaku 30 s (`timing.handshake_timeout_ms`) |
 | `transportClosed(reason)`, `close()` | konec transportu (`Peer`, `Network`, nebo `ProtocolViolation` = transport porušil protokol, např. textová zpráva WebSocketu; v logu `protocol_error`); `close()` pošle `bye` |
@@ -220,9 +220,10 @@ Podrobně: [`../ap/pairing.md`](../ap/pairing.md), [`../ap/mailbox.md`](../ap/ma
 | `ControlClient` | Výsledek (událost) | Chyby hned |
 |---|---|---|
 | `startDeviceAdd` (beze změny) – u verze 2 vylosuje `nonce_b` a pošle `commit` | `DeviceAddCodeReady{pairing_code, pairing_qr}` | jako dřív |
-| `claimDeviceAdd(pairing_id, now_ms)` | `PairingSasReady{approver=true}` · `PairingCommitMismatch` · `OperationFailed` | `InvalidArgument` (stav, neznámá žádost, bez závazku, už otevřená), `Unsupported`, `Internal` (náhoda) |
-| `verifyPairingQr(pairing_id, qr, now_ms)` | – (výsledek je návratová hodnota) | `InvalidArgument`, `Format`, `Unsupported`, `VerificationFailed` |
-| `confirmPairingCode` / `approveDeviceAdd` (beze změny) | – | navíc `InvalidArgument`, dokud není SAS (u žádosti se závazkem) |
+| `claimDeviceAdd(pairing_id, now_ms)` | `PairingSasReady{approver=true}` · `PairingCommitMismatch` · `OperationFailed` | `InvalidArgument` (stav, neznámá žádost, bez závazku, už otevřená, zamítnutá knihovnou), `Unsupported`, `Internal` (náhoda). `nonce_a` se pro `pairing_id` losuje jen jednou; opakování po chybě relay pošle totéž |
+| `verifyPairingQr(pairing_id, qr, now_ms)` | – (výsledek je návratová hodnota; shoda žádost označí jako ověřenou, neshoda natrvalo zablokuje schválení) | `InvalidArgument`, `Format`, `Unsupported`, `VerificationFailed` |
+| `confirmPairingSas(pairing_id, now_ms)` | – (log `pairing_sas_confirmed`) | `InvalidArgument` (neznámá žádost, bez závazku, před `PairingSasReady`, po neshodě QR, už rozhodnutá) |
+| `confirmPairingCode` / `approveDeviceAdd` (beze změny) | – | navíc `InvalidArgument`, dokud není SAS (u žádosti se závazkem); `approveDeviceAdd` u žádosti se závazkem i bez ověřeného QR a bez `confirmPairingSas` |
 | `registerPush(platform, token, now_ms)` / `unregisterPush(now_ms)` | `PushRegistered` / `PushUnregistered` | `InvalidArgument`, `Unsupported` |
 | `putMailbox(target, box, expires_in, now_ms)` | `MailboxStored{item_id, target_device_id, expires_at}` | `InvalidArgument`, `Unsupported` |
 | `fetchMailbox(max_items, now_ms)` | `MailboxFetched{items, more}` | `InvalidArgument`, `Unsupported` |

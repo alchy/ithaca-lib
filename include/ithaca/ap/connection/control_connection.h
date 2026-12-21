@@ -142,6 +142,7 @@ public:
     // Verze 2 ridicich zprav (pruchod do ControlClient; popis tam). Chyby jako ostatni operace.
     Status claimDeviceAdd(const control::Id16& pairing_id);
     Status verifyPairingQr(const control::Id16& pairing_id, std::string_view qr_text);
+    Status confirmPairingSas(const control::Id16& pairing_id);
     Status registerPush(control::PushPlatform platform, std::string_view token);
     Status unregisterPush();
     Status putMailbox(const control::DeviceId& target_device_id, control::ByteView box, uint32_t expires_in);

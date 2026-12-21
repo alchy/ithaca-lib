@@ -178,7 +178,9 @@
     "device_add_step": [
       "request",
       "confirm",
-      "result"
+      "result",
+      "challenge",
+      "reveal"
     ],
     "device_add_outcome": [
       "approved",
@@ -190,12 +192,17 @@
       "list_rejected",
       "user_key_mismatch",
       "unwrap_failed",
-      "commitment_lost"
+      "commitment_lost",
+      "reveal_failed",
+      "sas_failed"
     ],
     "device_add_rejection": [
       "user_rejected",
       "device_id_mismatch",
-      "key_agreement_signature_invalid"
+      "key_agreement_signature_invalid",
+      "pending_conflict",
+      "commitment_missing",
+      "sas_failed"
     ],
     "session_refusal": [
       "role_client",
@@ -272,6 +279,11 @@
       "mailbox_put",
       "mailbox_fetch",
       "mailbox_ack"
+    ],
+    "device_add_pending_ignore": [
+      "duplicate",
+      "finished",
+      "limit"
     ]
   },
   "events": [
@@ -2166,6 +2178,10 @@
         {
           "name": "platform",
           "type": "enum:push_platform"
+        },
+        {
+          "name": "request_id",
+          "type": "integer"
         }
       ]
     },
@@ -2173,7 +2189,12 @@
       "event": "push_unregistered",
       "level": "INFO",
       "channel": "ap.service",
-      "fields": []
+      "fields": [
+        {
+          "name": "request_id",
+          "type": "integer"
+        }
+      ]
     },
     {
       "event": "mailbox_put_accepted",
@@ -2191,6 +2212,10 @@
         {
           "name": "size",
           "type": "integer"
+        },
+        {
+          "name": "request_id",
+          "type": "integer"
         }
       ]
     },
@@ -2206,6 +2231,10 @@
         {
           "name": "more",
           "type": "boolean"
+        },
+        {
+          "name": "request_id",
+          "type": "integer"
         }
       ]
     },
@@ -2216,6 +2245,10 @@
       "fields": [
         {
           "name": "count",
+          "type": "integer"
+        },
+        {
+          "name": "request_id",
           "type": "integer"
         }
       ]
@@ -2246,6 +2279,10 @@
         },
         {
           "name": "retry_after",
+          "type": "integer"
+        },
+        {
+          "name": "request_id",
           "type": "integer"
         }
       ]
@@ -2504,6 +2541,51 @@
         {
           "name": "count",
           "type": "integer"
+        }
+      ]
+    },
+    {
+      "event": "device_add_pending_ignored",
+      "level": "WARNING",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "new_device_id",
+          "type": "id32"
+        },
+        {
+          "name": "reason",
+          "type": "enum:device_add_pending_ignore"
+        }
+      ]
+    },
+    {
+      "event": "pairing_sas_confirmed",
+      "level": "INFO",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        }
+      ]
+    },
+    {
+      "event": "device_add_claimed_ignored",
+      "level": "WARNING",
+      "channel": "ap.service",
+      "fields": [
+        {
+          "name": "pairing_id",
+          "type": "id16"
+        },
+        {
+          "name": "claimed_by_device_id",
+          "type": "id32"
         }
       ]
     }
@@ -3020,27 +3102,27 @@
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"push_registered\",\"platform\":\"fcm\"}"
+      "message": "{\"event\":\"push_registered\",\"platform\":\"fcm\",\"request_id\":7}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"push_unregistered\"}"
+      "message": "{\"event\":\"push_unregistered\",\"request_id\":7}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"mailbox_put_accepted\",\"item_id\":\"20EFB46CCCB746AA2070C927807E47E8\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"size\":812}"
+      "message": "{\"event\":\"mailbox_put_accepted\",\"item_id\":\"20EFB46CCCB746AA2070C927807E47E8\",\"target_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"size\":812,\"request_id\":7}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"mailbox_fetched\",\"count\":3,\"more\":false}"
+      "message": "{\"event\":\"mailbox_fetched\",\"count\":3,\"more\":false,\"request_id\":7}"
     },
     {
       "channel": "ap.service",
       "level": "INFO",
-      "message": "{\"event\":\"mailbox_acked\",\"count\":3}"
+      "message": "{\"event\":\"mailbox_acked\",\"count\":3,\"request_id\":7}"
     },
     {
       "channel": "ap.service",
@@ -3050,7 +3132,7 @@
     {
       "channel": "ap.service",
       "level": "WARNING",
-      "message": "{\"event\":\"mailbox_failed\",\"operation\":\"mailbox_put\",\"error_code\":\"mailbox_full\",\"retry_after\":0}"
+      "message": "{\"event\":\"mailbox_failed\",\"operation\":\"mailbox_put\",\"error_code\":\"mailbox_full\",\"retry_after\":0,\"request_id\":7}"
     },
     {
       "channel": "ap.audit",
@@ -3100,6 +3182,21 @@
       "message": "{\"event\":\"mailbox_expired\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"count\":3}",
       "timestamp_us": 1797120000102000,
       "relay_line": "{\"time\":1797120000102,\"level\":\"info\",\"component\":\"ap.audit\",\"event\":\"mailbox_expired\",\"realm\":\"ap\",\"node\":\"1\",\"device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\",\"user_id\":\"u_2d91a74e3a0580cfd72068479b22e968\",\"client_address\":\"203.0.113.7\",\"outcome\":\"ok\",\"count\":3}\n"
+    },
+    {
+      "channel": "ap.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"device_add_pending_ignored\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"new_device_id\":\"0C33FF65503060D5FAE4DA49754021D342E0799A911254A52DCDA3B94AAD528E\",\"reason\":\"duplicate\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "INFO",
+      "message": "{\"event\":\"pairing_sas_confirmed\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\"}"
+    },
+    {
+      "channel": "ap.service",
+      "level": "WARNING",
+      "message": "{\"event\":\"device_add_claimed_ignored\",\"pairing_id\":\"BCC4B01220C609CBB86150221527CEA4\",\"claimed_by_device_id\":\"25BE6AF8ED0F04F9E0CAD2EA66EDC68D8BA0B1A5AA4C978E919C7B132FE71F80\"}"
     }
   ],
   "encoding_examples": [

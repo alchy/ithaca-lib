@@ -92,6 +92,14 @@ Status readReconnect(const Json& value, transport::ReconnectPolicy& policy);
 const char* linkPhaseName(connection::ControlConnection::LinkPhase phase) noexcept;
 const char* sessionStateName(control::DeviceSession::State state) noexcept;
 
+// Relace, ktere smi budit libovolne vlakno (ap_device_session_wake, ap_session_connection_wake)
+// i soubezne s *_free. Handle se registruje po vytvoreni; *_free ho nejdriv odregistruje (pod
+// zamkem, takze pocka na rozbehnute probuzeni) a teprve pak smaze. Wake na neregistrovany handle
+// nic nedereferencuje a vrati false (relace uz je uvolnena).
+void registerWakeTarget(const void* handle);
+void unregisterWakeTarget(const void* handle);
+bool wakeIfLive(const void* handle, const std::function<void()>& wake);
+
 // ---- Doplnky S19 body 17-20 (implementace v ap_c_platform.cpp) ----
 // Jmeno sluzby v ulozisti OS pro klice zarizeni fasady (ap_device_open s "key_store": "platform").
 inline constexpr const char* kDevicePlatformKeyService = "ithaca.ap";

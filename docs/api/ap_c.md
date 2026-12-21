@@ -25,8 +25,10 @@ událostí logu, otisky a párovací kód, softwarové klíče zařízení, klí
 Volba `default_realm` v `ap_device_open` určuje realm nového profilu (volí aplikace; bez ní vychozí realm knihovny `ap`). Volba `client_role_applications` v `ap_device_open` určuje aplikace, jejichž příchozí relace
 zařízení s rolí `client` přijme (výchozí žádné; knihovna sama žádné jméno aplikace nezná).
 
-**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10100`** (relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
-důvod spojení – [Obsah verze 10100](#obsah-verze-10100)).
+**Verze.** Rozhraní `ap_*` začíná řadou **1.0.0**; dnes `AP_API_VERSION` = **`10200`** (10100: relace s probuzením, primitiva, verze 2 řídicích zpráv a typovaný
+důvod spojení – [Obsah verze 10100](#obsah-verze-10100); 10200: potvrzení krátkého kódu a
+`require_pairing_commitment` – [Obsah verze 10200](#obsah-verze-10200)). Funkci označenou „od N“
+volejte jen po kontrole `ap_api_version() >= N`.
 Funkce konkrétních koncových aplikací (vzdálená správa, chat aj.) v této hlavičce nejsou;
 aplikace je může přidat do vlastní sdílené knihovny jako rozšíření níže. Volající přijme knihovnu
 se stejným hlavním číslem a aspoň svou verzí (Python `ithaca.ap` to kontroluje).
@@ -142,7 +144,7 @@ v libovolném pořadí (stráž `ITHACA_AP_BUFFER_DEFINED`).
   vlastní vlákno knihovny, funkce smí volat víc vláken zároveň (kromě `*_free`) a události se
   čtou s čekáním (`timeout_ms`: 0 = nečeká, < 0 = bez meze). Z vlákna knihovny se do volajícího
   nic nevolá.
-- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10100`: jeden balík doplňků zvedl menší číslo z `10000`, obsah viz [Obsah verze 10100](#obsah-verze-10100));
+- **Verze:** `AP_API_VERSION` = hlavní × 10000 + menší × 100 + oprava (dnes `10200`; `10100` byl první balík doplňků, `10200` přidal potvrzení krátkého kódu – viz [Obsah verze 10100](#obsah-verze-10100) a [Obsah verze 10200](#obsah-verze-10200));
   `ap_api_version()` vrací verzi přeložené knihovny. Hlavní číslo roste při změně, která
   rozbije stávající volání; verze 1.1.0 jen přidává (relace, `…_at`, `offer_notification`),
   verze 1.2.0 jen přidává funkce nad sítí. **Pozor:** štítky „1.1.0“ – „1.3.0“ u skupin funkcí
@@ -163,7 +165,17 @@ stávajícího se nemění, jen přidává. Kontrola u volajícího: `ap_api_ver
 | typovaný důvod spojení | `ap_device_connect_to_failure`, `ap_connect_failure_name` (`peer_offline` aj.) |
 | katalog událostí aplikace | `ap_app_catalog_create`, `ap_app_catalog_encode`, `ap_app_catalog_free` (stejný kodér a formát zprávy jako katalog protokolu) |
 
-## Funkce (239)
+### Obsah verze 10200
+
+Kontrola u volajícího: `ap_api_version() >= 10200`.
+
+| Oblast | Co přibylo |
+|---|---|
+| párování se závazkem | `ap_client_confirm_pairing_sas`, `ap_connection_confirm_pairing_sas`, `ap_device_confirm_pairing_sas`; klíč `"require_pairing_commitment"` v konfiguraci klienta a v options `ap_device_open`; klíč `"key_agreement_signature"` v `ap_device_set_contact_peers` |
+| relace | `ap_device_session_wake` a `ap_session_connection_wake` smí běžet souběžně s `*_free` (uvolněná relace = `AP_INVALID_ARGUMENT`) |
+| chování | schválení žádosti se závazkem bez ověřeného QR a bez `*_confirm_pairing_sas` = `AP_INVALID_ARGUMENT`; vyprazdňující funkce s NULL výstupem vrátí `AP_INVALID_ARGUMENT` a frontu nechají beze změny |
+
+## Funkce (242)
 
 | Skupina | Funkce |
 |---|---|
@@ -181,7 +193,7 @@ stávajícího se nemění, jen přidává. Kontrola u volajícího: `ap_api_ver
 | odvolání a přejmenování (1.3.0) | `ap_client_revoke_device`, `ap_client_rename_device`, `ap_connection_revoke_device`, `ap_connection_rename_device` |
 | primitiva (`10100`) | `ap_base32_*`, `ap_crockford_*`, `ap_base45_*`, `ap_hmac_sha1`, `ap_hmac_sha512`, `ap_blake2b`, `ap_sha256_stream_*`, `ap_argon2id`, `ap_seal_to_device*`, `ap_verify_key_agreement_signature`, `ap_open_from_device`, `ap_read_private_file`, `ap_shred_file` – viz [Primitiva](#primitiva) |
 | párování se závazkem (verze 2) | `ap_pairing_commit`, `ap_pairing_verify_commit`, `ap_pairing_sas`, `ap_pairing_qr_text`, `ap_pairing_qr_parse`, `ap_pairing_qr_verify` – vstupy JSON s bajty v hex (`pairing_id`, `signing_key`, `key_agreement_key`, `user_public_key`, `nonce_a`, `nonce_b`, `commit`); chyby `AP_FORMAT`, `AP_UNSUPPORTED`, `AP_INVALID_ARGUMENT` (QR jiné žádosti), `AP_VERIFICATION_FAILED` (podvrh) |
-| verze 2 – automat, spojení, fasáda | `ap_{client,connection,device}_claim_device_add`, `…_verify_pairing_qr`, `…_register_push`, `…_unregister_push`, `…_mailbox_put`, `…_mailbox_fetch`, `…_mailbox_ack` (`item_ids` = zřetězená 16B id); bez vyjednané verze 2 `AP_UNSUPPORTED` |
+| verze 2 – automat, spojení, fasáda | `ap_{client,connection,device}_claim_device_add`, `…_verify_pairing_qr`, `…_confirm_pairing_sas` (od 10200; schválení žádosti se závazkem bez ověřeného QR jen po něm), volba `"require_pairing_commitment"` (konfigurace klienta / options `ap_device_open`), klíč `"key_agreement_signature"` v `ap_device_set_contact_peers` (bez něj `ap_device_seal_to_device` kontaktu = `AP_NOT_FOUND`), `…_register_push`, `…_unregister_push`, `…_mailbox_put`, `…_mailbox_fetch`, `…_mailbox_ack` (`item_ids` = zřetězená 16B id); bez vyjednané verze 2 `AP_UNSUPPORTED` |
 | zapečetění boxu fasádou | `ap_device_seal_to_device` (klíč cíle ze seznamu účtu / kontaktu), `ap_device_open_from_device` (klíče profilu) – [mailbox.md kap. 3a](../ap/mailbox.md#3a-zapečetění-a-otevření-boxu-fasádou) |
 | typovaný důvod spojení | `ap_device_connect_to_failure` (`*out_failure`: 0 none, 1 not_connected, 2 invalid, 3 in_progress, 4 peer_offline, 5 not_allowed, 6 throttled, 7 unavailable, 8 timeout, 9 other), `ap_connect_failure_name` |
 | nad sítí – compat | `ap_relay_compat` |
@@ -198,8 +210,10 @@ Signatury a komentáře jsou v hlavičce; stránka je neopisuje.
 ### Fasáda
 
 `ap_device_open(options_json)` (a `ap_device_open_with_keys(options_json, callbacks)`) bere
-`{"profile", "create", "log", "transport", "reconnect", "default_realm", "client_role_applications", "contact_applications", "primary_service_key_pin", "secondary_relay": {"relay", "service_key"}, "require_service_key_pin", "invisible", "allow_phone_user_key", "protocol_versions", "verify_dns_pin", "key_store": "software" | "platform"}`
-(vše volitelné; `profile` = složka, jinak `ITHACA_CONFIG_DIR` / výchozí; `log` = log do
+`{"profile", "create" (výchozí `true`; `false` = profil musí existovat), "log" (výchozí `true`), "transport", "reconnect", "default_realm", "client_role_applications", "contact_applications", "primary_service_key_pin", "secondary_relay": {"relay", "service_key"}, "require_service_key_pin", "invisible", "allow_phone_user_key", "protocol_versions", "require_pairing_commitment", "verify_dns_pin", "key_store": "software" | "platform"}`
+(vše volitelné; `"require_pairing_commitment"`: bool, výchozí `false`, od 10200 – `true` = žádost o přidání
+zařízení bez závazku se odmítne i na spojení verze 1; neznámý klíč nebo hodnota špatného typu =
+`AP_INVALID_ARGUMENT` a žádný objekt, takže knihovna starší než 10200 tento klíč odmítne; `profile` = složka, jinak `ITHACA_CONFIG_DIR` / výchozí; `log` = log do
 `<profil>/ap.log`). `ap_device_status` vrací kromě údajů o profilu, účtu a lince také `"gateway_state"` (`"unconfigured"` · `"connecting"` · `"connected_primary"` · `"connected_secondary"` · `"offline_retrying"` · `"pin_mismatch_mitm"`) a `"invisible"`, verze 2 navíc `"pairing_qr"`, `"pairing_sas"` a `"protocol_version"`; dále `"pin_source"`, `"primary_pin_mismatch"` a `"dns_pin"` (null nebo výsledek dotazu DNS). `"key_store": "platform"` vyžaduje `"profile"` a nejde s callbacky. Stav, zařízení, žádosti a události jsou JSON podle
 [`ap_device`](ap_device.md): události `{"event": "<jméno>", …pole}`; id a kódy jako hex,
 kódy k zobrazení mají navíc text ve skupinách pod klíčem `<jméno>_display` (`pairing_code_display`,
@@ -207,19 +221,21 @@ kódy k zobrazení mají navíc text ve skupinách pod klíčem `<jméno>_displa
 knihovna je nikam nezapisuje. `ap_device_session_receive` vrací zvlášť JSON
 `{"closed","clean","reason","failure","woken"}` a zvlášť data. `ap_device_session_wake(session)`
 probudí `receive` jiného vlákna (`"woken":true`; když nikdo nečeká, zapamatuje se pro příští
-receive; po zavření nic nedělá; chyba jen `AP_INVALID_ARGUMENT` pro NULL) – význam viz
+receive; po zavření nic nedělá; chyba jen `AP_INVALID_ARGUMENT` pro NULL a pro už uvolněnou relaci) – význam viz
 [`Session::wake`](ap_device.md#probuzení-relace-wake):
 
 Signatura: `int32_t ap_device_session_wake(ap_device_session* session);` → `AP_OK`, nebo
-`AP_INVALID_ARGUMENT` pro NULL. Smí ji volat libovolné vlákno, i souběžně s receive (receive
-jedné relace smí v jednu chvíli volat jen jedno vlákno, wake a send kterékoli).
+`AP_INVALID_ARGUMENT` pro NULL a pro už uvolněnou relaci. Smí ji volat libovolné vlákno, i souběžně
+s receive (receive jedné relace smí v jednu chvíli volat jen jedno vlákno, wake a send kterékoli)
+a od 10200 i souběžně s `ap_device_session_free`: knihovna drží registr živých relací, free relaci
+nejdřív odregistruje (počká na rozběhnuté probuzení) a pozdější wake handle nedereferencuje.
 `ap_device_session_receive(session, timeout_ms, &info, &data)` vrací `AP_OK` i při konci relace
 (`"closed":true`) a při probuzení (`"woken":true`; data, která přišla zároveň, jsou v témže
 volání a `woken` je přitom `true`; probuzení bez dat má `size` 0); po vypršení meze `AP_OK`, prázdná data a
 všechny příznaky `false`; `ap_device_session_wake` vrací `AP_OK` i po zavření; `timeout_ms`
 v ms, 0 = nečeká, -1 = bez meze. `ap_buffer_free` na `{NULL, 0}` je dovolené. Relaci dá
 `ap_device_connect_to` / `ap_device_accept_incoming`, uvolní `ap_device_session_free` (až po
-skončení vláken, která na ni volají receive/wake). Pořadí výstupů: C `(…, &info, &data)`, Python
+skončení vláken, která na ni volají receive; wake smí běžet souběžně, od 10200). Pořadí výstupů: C `(…, &info, &data)`, Python
 `(data, info)` – Python vrací nejdřív data, protože to je běžný případ. Probuzení
 je jednorázové, ale zapamatované: projeví se právě v jednom receive (`"woken":true`), i když
 přišlo dřív, než receive začal čekat; víc volání před jedním receive = jedno probuzení.
@@ -244,11 +260,12 @@ void send_outgoing_queue(ap_device_session* session);
                                      ap_buffer* out_info_json, ap_buffer* out_data);
    int32_t ap_device_session_send(ap_device_session* session, const uint8_t* data, size_t size);
    int32_t ap_device_session_close(ap_device_session* session);
-   int32_t ap_device_session_wake(ap_device_session* session);   -- vzdy AP_OK, NULL = AP_INVALID_ARGUMENT
+   int32_t ap_device_session_wake(ap_device_session* session);   -- AP_OK; NULL nebo uvolnena relace = AP_INVALID_ARGUMENT
    void    ap_device_session_free(ap_device_session* session);
    Vlakna a mutex v C dodava aplikace (pthread, C11 threads, Win32); knihovna je nema.
    ap_device_session_close z jineho vlakna ukonci cekajici receive (vrati AP_OK a "closed":true)
-   i wait_open. Volani na relaci po ap_device_session_free je chyba (C ji nemuze odhalit).
+   i wait_open. Volani na relaci po ap_device_session_free je chyba (C ji nemuze odhalit);
+   vyjimkou je wake (od 10200 vrati AP_INVALID_ARGUMENT).
    session: ap_device_connect_to(device, device_id, 32, "app", 10000, &session) nebo
    ap_device_accept_incoming(device, session_id, 16, &session); pak
    ap_device_session_wait_open(session, 30000) == AP_OK (send pred otevrenim = AP_INVALID_ARGUMENT) */
@@ -305,10 +322,153 @@ session.wake()                                # z jineho vlakna; vyjimka jen Val
 
 Nízkoúrovňová `ap_session_connection_wake(ap_session_connection*)`
 funguje stejně (`int32_t ap_session_connection_wake(ap_session_connection* session)` → `AP_OK` /
-`AP_INVALID_ARGUMENT` pro NULL); probuzení přijde v `out_events_json` z
+`AP_INVALID_ARGUMENT` pro NULL a uvolněnou relaci; od 10200 i souběžně s `ap_session_connection_free`); probuzení přijde v `out_events_json` z
 `int32_t ap_session_connection_wait(ap_session_connection* session, int32_t timeout_ms, ap_buffer* out_events_json, ap_buffer* out_data)` jako poslední
 prvek `{"event":"woken"}` (Python `ap.core.SessionConnection.wake()`). Objekty fasády smí volat víc vláken;
 `*_free` ne během jiného volání nad stejným objektem.
+
+### Párování verze 2 v C (schvalující zařízení)
+
+Posloupnost je stejná jako ve fasádě C++ ([`ap_device`](ap_device.md#párování-verze-2--posloupnost-na-schvalujícím-zařízení),
+[pairing.md](../ap/pairing.md)): `device_add_requested` (s `"commitment":true`) →
+uživatel naskenuje QR nového zařízení (`ap_device_verify_pairing_qr` == `AP_OK`) nebo zvolí cestu bez
+kamery → `ap_device_claim_device_add` → `pairing_sas_ready` (`"approver":true`) → bez QR uživatel
+potvrdí shodu 6 číslic (`ap_device_confirm_pairing_sas`) → `ap_device_approve_device_add`. Po
+`AP_VERIFICATION_FAILED` z verify zavolá aplikace sama `ap_device_reject_device_add` (knihovna
+žádost po neshodě QR nezamítá, jen ji zablokuje pro schválení). Najednou mějte otevřenou (`claim`) nejvýš jednu žádost:
+`operation_failed` nenese `pairing_id`.
+
+Kódy chyb (makra v `<ithaca/ap/ap_c.h>`): `AP_OK` 0, `AP_INVALID_ARGUMENT` 1, `AP_NOT_FOUND` 2,
+`AP_IO` 3, `AP_FORMAT` 4, `AP_UNSUPPORTED` 5, `AP_BUSY` 6, `AP_CANCELLED` 7, `AP_TIMEOUT` 8,
+`AP_DEVICE` 9, `AP_INTERNAL` 10, `AP_VERIFICATION_FAILED` 11. QR text před
+`ap_device_verify_pairing_qr` ořízne aplikace (jen okrajové bílé znaky; C API trim nemá).
+
+Signatury (vše z `<ithaca/ap/ap_c.h>`; `int32_t` funkce vracejí `AP_OK` nebo kód chyby, text chyby
+dá `ap_last_error`, jméno kódu `ap_error_name`). C API nemá dekodér hex ani parser JSON: `pairing_id`
+přijde v JSON jako 32 hex znaků (malá písmena, 2 znaky = 1 bajt) a aplikace ho převede na 16 B sama
+(JSON parser dle volby aplikace, např. cJSON). Verze „od“ = minimální `ap_api_version()`.
+
+| Funkce | Výstup | Chyby |
+|---|---|---|
+| `uint32_t ap_api_version(void)` | verze sdílené knihovny (např. `10200`) | – |
+| `const char* ap_error_name(int32_t code)` | statický text (`"InvalidArgument"` …), neuvolňovat | – |
+| `int32_t ap_last_error(ap_buffer* out_text)` | text poslední chyby vlákna; uvolnit `ap_buffer_free` | – |
+| `void ap_buffer_free(ap_buffer* buffer)` | uvolní a vynuluje; `{NULL, 0}` je dovolené | – |
+| `int32_t ap_device_open(const uint8_t* options_json, size_t options_size, ap_device** out_device)` | `*out_device`; uvolnit `ap_device_free(device)` | `AP_INVALID_ARGUMENT` (špatný JSON, neznámý klíč, špatný typ hodnoty), `AP_BUSY`, `AP_NOT_FOUND`, `AP_FORMAT`, `AP_UNSUPPORTED`, `AP_VERIFICATION_FAILED`, `AP_IO` |
+| `void ap_device_free(ap_device* device)` | odpojí se, uvolní objekt i zámek profilu | – |
+| `int32_t ap_device_set_setting(ap_device* device, const char* key, const char* value)` | – (např. `"relay"`, `"relay.example.org"`) | `AP_INVALID_ARGUMENT` (neznámý klíč, hodnota, `relay` za běhu spojení) |
+| `int32_t ap_device_connect(ap_device* device)` | – (spojení se pak navazuje a obnovuje samo) | `AP_INVALID_ARGUMENT` (chybí relay, už běží), `AP_UNSUPPORTED`, `AP_VERIFICATION_FAILED`, `AP_NOT_FOUND`, `AP_IO`, `AP_TIMEOUT`, `AP_BUSY` |
+| `int32_t ap_device_wait_connected(ap_device* device, int32_t timeout_ms)` | – (čeká na vyřízené `hello`) | `AP_TIMEOUT`, `AP_IO` |
+| `int32_t ap_device_wait_events(ap_device* device, int32_t timeout_ms, ap_buffer* out_json)` | JSON pole událostí v pořadí vzniku (UTF-8 bez koncové nuly, délka `size`); uvolnit `ap_buffer_free(&out)` | `AP_INVALID_ARGUMENT` (NULL) |
+| `int32_t ap_device_pending_requests(const ap_device* device, ap_buffer* out_json)` | JSON pole čekajících žádostí (tvar `device_add_requested` bez `"event"`, navíc `"pairing_sas"` po `pairing_sas_ready`); uvolnit `ap_buffer_free` | `AP_INVALID_ARGUMENT` |
+| `int32_t ap_device_claim_device_add(ap_device* device, const uint8_t* pairing_id, size_t size)` (od 10100) | – (`size` = 16) | `AP_INVALID_ARGUMENT` (neznámé `pairing_id`, bez závazku, už otevřená, zamítnutá), `AP_UNSUPPORTED` (bez verze 2), `AP_IO` (bez spojení) |
+| `int32_t ap_device_verify_pairing_qr(ap_device* device, const uint8_t* pairing_id, size_t size, const char* qr_text)` (od 10100) | – (`AP_OK` = QR patří této žádosti a klíče sedí); `qr_text` bez okrajových bílých znaků ([pairing.md kap. 4](../ap/pairing.md)) | `AP_INVALID_ARGUMENT` (QR jiné žádosti, nebo žádost už neexistuje – rozliší `ap_device_pending_requests`), `AP_FORMAT`, `AP_UNSUPPORTED`, `AP_VERIFICATION_FAILED` (podvrh: zamítnout) |
+| `int32_t ap_device_confirm_pairing_sas(ap_device* device, const uint8_t* pairing_id, size_t size)` (od 10200) | – | `AP_INVALID_ARGUMENT` (neznámé `pairing_id`, bez závazku, před `pairing_sas_ready`, po neshodě QR, už rozhodnutá) |
+| `int32_t ap_device_approve_device_add(ap_device* device, const uint8_t* pairing_id, size_t size)` | – | `AP_INVALID_ARGUMENT` (u žádosti se závazkem: před `pairing_sas_ready`, bez ověřeného QR i bez `confirm_pairing_sas`), `AP_IO` |
+| `int32_t ap_device_reject_device_add(ap_device* device, const uint8_t* pairing_id, size_t size)` | – | `AP_INVALID_ARGUMENT` (otevřená jiným zařízením, už rozhodnutá), `AP_IO` |
+
+Události párování v JSON z `ap_device_wait_events` (id a bajty jsou hex text):
+
+| Událost | Pole |
+|---|---|
+| `device_add_requested` | `pairing_id`, `device_name`, `device_class`, `new_device_id`, `client_address`, `expires_at`, `pairing_code`, `pairing_code_display`, `commitment` (bool), volitelně `replaces_device_id` |
+| `pairing_sas_ready` | `pairing_id`, `pairing_sas` (6 číslic, text; pole `_display` není – zobrazení „042 917“ složí aplikace, např. `printf("%.3s %.3s", sas, sas + 3)`), `approver` (bool; `true` = toto zařízení schvaluje) |
+| `pairing_commit_mismatch` | `pairing_id`, `new_device_id` (knihovna už žádost zamítla) |
+| `device_add_claimed_elsewhere` | `pairing_id`, `claimed_by_device_id` |
+| `device_add_resolved` | `pairing_id`, `outcome` (`approved` \| `rejected` \| `expired`), `by_this_device` |
+| `operation_failed` | `operation` (např. `device_add_challenge`, `device_add_approve`, `device_add_pending`), `error` (jméno chyby, např. `already_resolved`, `peer_offline`, `version_incompatible`), `retry_after` |
+
+```c
+#include <ithaca/ap/ap_c.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Dodava aplikace (knihovna JSON parser nema; napr. cJSON):
+   next_event - projde pole udalosti z ap_device_wait_events: vrati 1 a vyplni jmeno udalosti,
+     pairing_id (16 B - hodnotu "pairing_id" prevede hex_to_bytes nize), pairing_sas (6 cislic + nula)
+     a priznaky "approver" a "commitment"; 0 = konec pole.
+   show_request - UI: "Naskenujte QR" a tlacitko "Porovnat kodem" (zapamatuje si pairing_id).
+   mark_qr_verified / qr_was_verified - stav aplikace: QR teto zadosti proslo (chranit mutexem,
+     sken bezi ve vlakne UI).
+   user_confirms_sas - ukaze "042 917" a vrati 1, kdyz uzivatel potvrdi shodu s novym zarizenim. */
+int next_event(const ap_buffer* events, size_t* position, char* name, size_t name_size,
+               uint8_t pairing_id[16], char* sas, size_t sas_size, int* approver, int* commitment);
+void show_request(const uint8_t pairing_id[16]);
+void mark_qr_verified(const uint8_t pairing_id[16]);
+int qr_was_verified(const uint8_t pairing_id[16]);
+int user_confirms_sas(const char* sas);
+
+/* Hex z JSON (male pismena, 2 znaky = 1 bajt) na bajty; 1 = ok. */
+int hex_to_bytes(const char* hex, uint8_t* out, size_t size) {
+    if (strlen(hex) != 2 * size) return 0;
+    for (size_t i = 0; i < size; ++i) {
+        unsigned value = 0;
+        for (int half = 0; half < 2; ++half) {
+            const char c = hex[2 * i + (size_t)half];
+            const int digit = (c >= '0' && c <= '9') ? c - '0' : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : -1;
+            if (digit < 0) return 0;
+            value = value * 16 + (unsigned)digit;
+        }
+        out[i] = (uint8_t)value;
+    }
+    return 1;
+}
+
+static void report(const char* what, int32_t code) {
+    ap_buffer text = {0, 0};
+    ap_last_error(&text);
+    fprintf(stderr, "%s: %s %.*s\n", what, ap_error_name(code), (int)text.size, (const char*)text.data);
+    ap_buffer_free(&text);
+}
+
+/* Vlakno UI: sken QR (QR prijde az po device_add_requested). */
+void on_scan(ap_device* device, const uint8_t pairing_id[16], const char* qr_text) {
+    int32_t code = ap_device_verify_pairing_qr(device, pairing_id, 16, qr_text);
+    if (code == AP_INVALID_ARGUMENT) return;                       /* QR jine zadosti: zkusit dalsi */
+    if (code == AP_VERIFICATION_FAILED) {                          /* podvrh: zamita aplikace */
+        if ((code = ap_device_reject_device_add(device, pairing_id, 16)) != AP_OK) report("reject", code);
+        return;
+    }
+    if (code != AP_OK) { report("verify_pairing_qr", code); return; }   /* FORMAT, IO: skenovat znovu */
+    mark_qr_verified(pairing_id);
+    if ((code = ap_device_claim_device_add(device, pairing_id, 16)) != AP_OK) report("claim", code);
+}
+
+/* Vlakno UI: zalozni cesta bez kamery (tlacitko "Porovnat kodem"). */
+void on_compare_button(ap_device* device, const uint8_t pairing_id[16]) {
+    const int32_t code = ap_device_claim_device_add(device, pairing_id, 16);   /* -> pairing_sas_ready */
+    if (code != AP_OK) report("claim", code);
+}
+
+/* Vlakno udalosti: jedno kolo smycky. device: ap_device_open s {"protocol_versions":[1,2],
+   "require_pairing_commitment":true}, pak ap_device_set_setting(device, "relay", ...),
+   ap_device_connect a ap_device_wait_connected (viz tabulka signatur). */
+void approver_events(ap_device* device) {
+    ap_buffer events = {0, 0};
+    int32_t code = ap_device_wait_events(device, 1000, &events);
+    if (code != AP_OK) { report("wait_events", code); return; }
+    size_t position = 0;
+    char name[64], sas[8];
+    uint8_t pairing_id[16];
+    int approver = 0, commitment = 0;
+    while (next_event(&events, &position, name, sizeof name, pairing_id, sas, sizeof sas, &approver, &commitment)) {
+        if (strcmp(name, "device_add_requested") == 0 && commitment) {
+            show_request(pairing_id);                                  /* nic neotevirat: ceka na sken / tlacitko */
+        } else if (strcmp(name, "pairing_sas_ready") == 0 && approver) {
+            if (qr_was_verified(pairing_id)) {                         /* QR proslo: schvalit rovnou */
+                code = ap_device_approve_device_add(device, pairing_id, 16);
+            } else if (user_confirms_sas(sas)) {                       /* bez QR: uzivatel porovnal 6 cislic */
+                code = ap_device_confirm_pairing_sas(device, pairing_id, 16);
+                if (code == AP_OK) code = ap_device_approve_device_add(device, pairing_id, 16);
+            } else {
+                code = ap_device_reject_device_add(device, pairing_id, 16);
+            }
+            if (code != AP_OK) report("decision", code);
+        }
+    }
+    ap_buffer_free(&events);
+}
+```
 
 ## Tvary JSON
 
@@ -316,7 +476,7 @@ Jména polí jsou stejná jako v katalogu zpráv a v typech [`ap_control`](ap_co
 
 | Hodnota | Tvar |
 |---|---|
-| konfigurace zařízení | `{service_key, realm, device_info, account?, protocol_versions?, timing?, record_messages?, random?}` |
+| konfigurace zařízení | `{service_key, realm, device_info, account?, protocol_versions?, allow_phone_user_key?, require_pairing_commitment?, timing?, record_messages?, random?}` – `require_pairing_commitment` bool, výchozí `false` (od 10200); neznámý klíč = `AP_INVALID_ARGUMENT` |
 | `device_info` | `{device_name, device_class, role, os_account, os_version, ap_version}` |
 | `account` (zařízení) | `{user_id, user_public_key, signed_device_list, wrapped_user_key?}` |
 | konfigurace relay | `{service_private_key, node, client_address, allow_phone_user_key?, max_devices?, cross_account_applications?, protocol_versions?, timing?, record_messages?, random?}` |

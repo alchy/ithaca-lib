@@ -6,7 +6,8 @@ Soubory jiných komponent jsou v čárkovaných rámečcích jen jménem.
 ```mermaid
 flowchart LR
     subgraph n_sg_orchestrator["orchestrator"]
-        n_orchestrator_architecture_py["<b>architecture.py</b><br/>ArchitectureError<br/>_text()<br/>_require()<br/>_method()<br/>_type()<br/>_test()<br/>_directory()<br/>parse()<br/>… +5"]:::c78
+        n_orchestrator_architecture_py["<b>architecture.py</b><br/>ArchitectureError<br/>_text()<br/>_require()<br/>_method()<br/>_type()<br/>_test()<br/>_directory()<br/>is_external()<br/>… +7"]:::c78
+        n_orchestrator_checkmeta_py["<b>checkmeta.py</b><br/>utc_now()<br/>iso()<br/>parse_iso()<br/>is_stale()<br/>find_git()<br/>_git_dir()<br/>_read_ref()<br/>git_info()<br/>… +6"]:::c78
         n_orchestrator_client_py["<b>client.py</b><br/>http()<br/>base_url()<br/>parse_pairs()<br/>verify_project()<br/>finish()<br/>command_wait()<br/>main()"]:::c78
         n_orchestrator_db_py["<b>db.py</b><br/>configure()<br/>ValidationError<br/>now_iso()<br/>connect()<br/>init_db()<br/>_coerce()<br/>_add_event()<br/>get_row()<br/>… +7"]:::c78
         n_orchestrator_designtokens_py["<b>designtokens.py</b><br/>TokensError<br/>unique()<br/>read_css()<br/>parse()<br/>safe_inline()<br/>build_page()"]:::c78
@@ -19,7 +20,7 @@ flowchart LR
         n_orchestrator_rules_py["<b>rules.py</b><br/>RulesError<br/>cells()<br/>lessons()<br/>load()"]:::c78
         n_orchestrator_sails_py["<b>sails.py</b><br/>SailsError<br/>log()<br/>quote()<br/>module_section()<br/>reachable()<br/>transitive_reduction()<br/>cycles()<br/>legend()<br/>… +6"]:::c78
         n_orchestrator_screens_py["<b>screens.py</b><br/>ScreensError<br/>parse()<br/>close()<br/>load()<br/>screenshot()<br/>derive()<br/>feature_blockers()<br/>store_screenshot()<br/>… +1"]:::c78
-        n_orchestrator_server_py["<b>server.py</b><br/>OrchestratorHandler<br/>log_message()<br/>send_json()<br/>send_error_json()<br/>read_json_body()<br/>is_local_request()<br/>actor()<br/>do_GET()<br/>… +42"]:::c78
+        n_orchestrator_server_py["<b>server.py</b><br/>OrchestratorHandler<br/>log_message()<br/>send_json()<br/>send_error_json()<br/>read_json_body()<br/>is_local_request()<br/>actor()<br/>do_GET()<br/>… +44"]:::c78
         n_orchestrator_static_color_chips_js["<b>color-chips.js</b>"]:::c78
         n_orchestrator_static_design_showcase_js["<b>design-showcase.js</b>"]:::c78
         n_orchestrator_static_mockup_size_js["<b>mockup-size.js</b>"]:::c78
@@ -35,6 +36,7 @@ flowchart LR
     end
     subgraph n_sg_orchestrator_tests["orchestrator/tests"]
         n_orchestrator_tests_test_api_py["test_api.py"]:::c81
+        n_orchestrator_tests_test_checkmeta_py["test_checkmeta.py"]:::c81
         n_orchestrator_tests_test_project_py["test_project.py"]:::c81
     end
     subgraph n_sg_wrappers["wrappers"]
@@ -47,6 +49,7 @@ flowchart LR
     n_orchestrator_sails_py --> n_orchestrator_architecture_py
     n_orchestrator_sails_py --> n_orchestrator_project_py
     n_orchestrator_server_py --> n_orchestrator_architecture_py
+    n_orchestrator_server_py --> n_orchestrator_checkmeta_py
     n_orchestrator_server_py --> n_orchestrator_db_py
     n_orchestrator_server_py --> n_orchestrator_designtokens_py
     n_orchestrator_server_py --> n_orchestrator_features_py
@@ -58,6 +61,9 @@ flowchart LR
     n_orchestrator_server_py --> n_orchestrator_sails_py
     n_orchestrator_server_py --> n_orchestrator_screens_py
     n_orchestrator_tests_test_api_py --> n_orchestrator_server_py
+    n_orchestrator_tests_test_checkmeta_py --> n_orchestrator_architecture_py
+    n_orchestrator_tests_test_checkmeta_py --> n_orchestrator_checkmeta_py
+    n_orchestrator_tests_test_checkmeta_py --> n_orchestrator_project_py
     n_orchestrator_tests_test_mockup_shim_js_py --> n_orchestrator_mockups_py
     n_orchestrator_tests_test_project_py --> n_orchestrator_architecture_py
     n_orchestrator_tests_test_project_py --> n_orchestrator_db_py
@@ -181,7 +187,8 @@ flowchart LR
 
 | Soubor | Účel | Závisí na | Vlákno | Funkce a typy |
 |---|---|---|---|---|
-| `orchestrator/architecture.py` | Nacteni a kontrola souboru architektury (moduly, typy, metody). | – | – | `ArchitectureError`, `_text()`, `_require()`, `_method()`, `_type()`, `_test()`, `_directory()`, `parse()`, `read_raw()`, `load()`, `assign_section()`, `merge_files()`, `load_all()` |
+| `orchestrator/architecture.py` | Nacteni a kontrola souboru architektury (moduly, typy, metody). | – | – | `ArchitectureError`, `_text()`, `_require()`, `_method()`, `_type()`, `_test()`, `_directory()`, `is_external()`, `parse()`, `read_raw()`, `load()`, `assign_section()`, `merge_files()`, `source_files()`, `load_all()` |
+| `orchestrator/checkmeta.py` | Metadata kontrol (cas, zdroje, git) a zapis historie behu kontrol jen pri zmene. | – | – | `utc_now()`, `iso()`, `parse_iso()`, `is_stale()`, `find_git()`, `_git_dir()`, `_read_ref()`, `git_info()`, `sources()`, `build()`, `fingerprint()`, `init_table()`, `record()`, `history()` |
 | `orchestrator/client.py` | Klient REST API pro prikazovou radku (agenti a koordinator). | – | – | `http()`, `base_url()`, `parse_pairs()`, `verify_project()`, `finish()`, `command_wait()`, `main()` |
 | `orchestrator/db.py` | Datova vrstva: schema SQLite a obecne operace nad zdroji. | – | – | `configure()`, `ValidationError`, `now_iso()`, `connect()`, `init_db()`, `_coerce()`, `_add_event()`, `get_row()`, `create_row()`, `update_row()`, `list_rows()`, `list_events()`, `get_state()`, `set_state()`, `summary()` |
 | `orchestrator/designtokens.py` | Rozbor design-tokens.css zavazneho mockupu a stranka zive ukazky design systemu. | – | – | `TokensError`, `unique()`, `read_css()`, `parse()`, `safe_inline()`, `build_page()` |
@@ -194,7 +201,7 @@ flowchart LR
 | `orchestrator/rules.py` | Nacteni pravidel projektu a tabulky poznatku z Markdownu. | – | – | `RulesError`, `cells()`, `lessons()`, `load()` |
 | `orchestrator/sails.py` | Generator segmentovanych plachet zavislosti s legendou a seznamem porušeni. | – | – | `SailsError`, `log()`, `quote()`, `module_section()`, `reachable()`, `transitive_reduction()`, `cycles()`, `legend()`, `overview_dot()`, `segment_dot()`, `render()`, `library_usage()`, `build()`, `main()` |
 | `orchestrator/screens.py` | Katalog obrazovek GUI, snimky implementace a stav shody s mockupem. | – | – | `ScreensError`, `parse()`, `close()`, `load()`, `screenshot()`, `derive()`, `feature_blockers()`, `store_screenshot()`, `main()` |
-| `orchestrator/server.py` | HTTP server: REST API, staticke webGUI, nahledy. | – | – | `OrchestratorHandler`, `log_message()`, `send_json()`, `send_error_json()`, `read_json_body()`, `is_local_request()`, `actor()`, `do_GET()`, `do_POST()`, `do_PATCH()`, `do_PUT()`, `route()`, `route_api()`, `route_codemaps()`, `document_index()`, `route_documents()`, `diagram_index()`, `route_diagrams()`, `route_modules()`, `route_repository()`, `route_library()`, `route_glossary()`, `route_features()`, `route_sails()`, `gui_tokens_path()`, `gui_design()`, `route_gui_tokens()`, `route_gui()`, `route_pages()`, `route_rules()`, `load_screens()`, `route_screens()`, `send_file_nocache()`, `route_mockups()`, `mockup_csp()`, `create_screen_review()`, `coordinator_check()`, `reference_check()`, `owner_warning()`, `module_section()`, `preview_file()`, `create_preview()`, `send_preview_image()`, `route_resource()`, `send_file()`, `serve_static()`, `markdown_title()`, `html_title()`, `make_server()`, `main()` |
+| `orchestrator/server.py` | HTTP server: REST API, staticke webGUI, nahledy. | – | – | `OrchestratorHandler`, `log_message()`, `send_json()`, `send_error_json()`, `read_json_body()`, `is_local_request()`, `actor()`, `do_GET()`, `do_POST()`, `do_PATCH()`, `do_PUT()`, `route()`, `route_api()`, `route_codemaps()`, `document_index()`, `route_documents()`, `diagram_index()`, `route_diagrams()`, `check_starts()`, `record_check()`, `route_modules()`, `route_repository()`, `route_library()`, `route_glossary()`, `route_features()`, `route_sails()`, `gui_tokens_path()`, `gui_design()`, `route_gui_tokens()`, `route_gui()`, `route_pages()`, `route_rules()`, `load_screens()`, `route_screens()`, `send_file_nocache()`, `route_mockups()`, `mockup_csp()`, `create_screen_review()`, `coordinator_check()`, `reference_check()`, `owner_warning()`, `module_section()`, `preview_file()`, `create_preview()`, `send_preview_image()`, `route_resource()`, `send_file()`, `serve_static()`, `markdown_title()`, `html_title()`, `make_server()`, `main()` |
 | `orchestrator/static/color-chips.js` | Barvy v textu: rozpoznani #RRGGBB a rgb(a)(...), kontrast WCAG a vzorky barev v dokumentech. | – | – | – |
 | `orchestrator/static/design-showcase.js` | Ziva ukazka design systemu mockupu: barvy s kontrastem WCAG, typografie, rohy, mezery, stiny a komponenty. | – | – | – |
 | `orchestrator/static/mockup-size.js` | Vyska ramce mockupu podle obsahu: minimum podle rezimu, strop a ochrana proti cyklu rustu. | – | – | – |

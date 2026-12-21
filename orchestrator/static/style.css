@@ -247,3 +247,13 @@ main.wide-page { max-width: none; padding-left: 16px; padding-right: 16px; }
 .gui-link { display: inline-block; margin: 6px 0; font-weight: 600; }
 .gui-link[hidden] { display: none; }
 .feature.f-later { color: #8e7cc3; font-style: italic; }
+
+/* Vysledek kontroly: zelene OK, varovani, chyba; "stare" = starsi nez 24 h. */
+.check-block { margin: 4px 0; }
+.check-ok, .check-warn, .check-error { font-size: 13px; margin: 2px 0; }
+.check-ok { color: var(--ok); }
+.check-warn { color: var(--warn); }
+.check-error { color: var(--bad); }
+.tag.check-stale { color: var(--warn); border-color: var(--warn); }
+.check-history { margin: 4px 0 10px; font-size: 13px; }
+.check-history summary { cursor: pointer; color: var(--muted); }

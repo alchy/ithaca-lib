@@ -1,5 +1,5 @@
 // @component ap_events-tests
-// @purpose   Test koderu udalosti: vsech 103 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru, chyby a katalog aplikace (EventCatalog).
+// @purpose   Test koderu udalosti: vsech 106 zlatych zprav bajt po bajtu, pravidla serializace, e-mail, radek relay, zapis do loggeru, chyby a katalog aplikace (EventCatalog).
 // @depends   ap_events
 #include <doctest.h>
 
@@ -82,11 +82,11 @@ const std::vector<uint8_t> kId32(32, 0xCD);
 
 }  // namespace
 
-TEST_CASE("zlate zpravy: kazda z 103 udalosti katalogu da bajtove shodnou zpravu, kanal a uroven") {
+TEST_CASE("zlate zpravy: kazda z 106 udalosti katalogu da bajtove shodnou zpravu, kanal a uroven") {
     const io::Json fixture = ap_test::loadFixture("log-events.json");
     const io::Json& examples = fixture.at("examples");
     REQUIRE(examples.size() == events::kEventCount);
-    REQUIRE(examples.size() == 103);
+    REQUIRE(examples.size() == 106);
 
     ap_test::EventLog log;
     for (size_t index = 0; index < examples.size(); ++index) {
@@ -350,7 +350,7 @@ std::vector<Field> fieldsFromObject(const events::EventSpec& spec, const io::Jso
 
 }  // namespace
 
-TEST_CASE("katalog aplikace: zrcadlo katalogu protokolu da bajtove shodne zpravy (103 zlatych zprav)") {
+TEST_CASE("katalog aplikace: zrcadlo katalogu protokolu da bajtove shodne zpravy (106 zlatych zprav)") {
     const io::Json fixture = ap_test::loadFixture("log-events.json");
     OwnedCatalog mirror;
     buildCatalog(mirror, fixture, "mirror.");   // kanal ap.* katalogu aplikace nepatri

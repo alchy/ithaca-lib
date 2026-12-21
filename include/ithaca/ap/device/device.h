@@ -371,6 +371,9 @@ public:
         bool                        invisible = false;
         // Politika realmu: smi zarizeni tridy Phone drzet obaleny uzivatelsky klic a schvalovat pridani?
         bool                        allow_phone_user_key = false;
+        // Zadost o pridani bez zavazku se odmitne i na spojeni verze 1 (ucet bez zarizeni verze 1;
+        // ControlClient::Config::require_pairing_commitment). Nove aplikace nastavi true.
+        bool                        require_pairing_commitment = false;
         // Volitelny sekundarni relay pro Active-Passive failover (vlastni pripnuty klic, nikdy nesdileny).
         std::optional<transport::RelayEndpoint> secondary_relay;
         transport::RelayFailoverPolicy          failover;
@@ -447,7 +450,8 @@ public:
 
     // ---- Schvaleni jineho zarizeni (pocitac uctu) ----
     std::vector<PendingRequest> pendingRequests() const;
-    // Verze 2 (DeviceAddRequested::commitment): az po claimDeviceAdd() a PairingSasReady, jinak InvalidArgument.
+    // Verze 2 (DeviceAddRequested::commitment): az po claimDeviceAdd() a PairingSasReady a zaroven po
+    // overenem QR (verifyPairingQr == ok) nebo potvrzene shode kodu (confirmPairingSas), jinak InvalidArgument.
     Status approveDeviceAdd(const control::Id16& pairing_id); // -> DeviceAddResolved, DevicesChanged
     Status rejectDeviceAdd(const control::Id16& pairing_id);  // -> DeviceAddResolved
     // Verze 2: uzivatel zadost otevrel - posle nahodne nonce_a, relay zadost vaze na toto zarizeni.
@@ -459,6 +463,10 @@ public:
     // DeviceAddRequested). ok = klice sedi; VerificationFailed = nesedi (schvaleni se pak odmitne),
     // InvalidArgument = QR jine zadosti / nezname pairing_id, Format = neni to QR parovani, Unsupported.
     Status verifyPairingQr(const control::Id16& pairing_id, std::string_view qr_text);
+    // Verze 2, zalozni cesta bez QR: uzivatel potvrdil, ze kratky kod z PairingSasReady se shoduje
+    // s kodem na novem zarizeni. Teprve pak projde approveDeviceAdd. Chyba: Io, InvalidArgument
+    // (nezname pairing_id, kod jeste neni, neshoda QR, uz rozhodnuto).
+    Status confirmPairingSas(const control::Id16& pairing_id);
 
     // ---- Push a offline schranka (verze 2; registrovane zarizeni) ----
     // Chyby: Io (spojeni neni otevrene), InvalidArgument (parametr, stav), Unsupported (relay

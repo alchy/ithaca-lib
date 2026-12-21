@@ -1064,7 +1064,7 @@ def log_samples(w):
         "by_peer": False, "messages_sent": 3, "messages_received": 2, "quarantined": False,
         "address": "direct 192.0.2.7:50028", "detail": "no probe was answered within 4000 ms",
         "claimed_by_device_id": upper(w.pc.device_id), "item_id": upper(seed("mailbox item")[:16]), "size": 812,
-        "count": 3, "more": False, "pending_items": 3,
+        "count": 3, "more": False, "pending_items": 3, "request_id": 7,
     }
 
 
