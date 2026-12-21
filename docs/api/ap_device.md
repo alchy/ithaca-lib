@@ -211,11 +211,18 @@ Dvě metody bez spojení (blokují jen krátce na zámku objektu, smí je volat 
 
   | Pole | C++ (`DeviceStatus`) | Python (`dev.status()`) | C (JSON z `ap_device_status`) |
   |---|---|---|---|
-  | stav účtu | `registration` typu `profile::RegistrationState` (výčet `Unregistered` · `Registered` · `Lost`, `<ithaca/ap/profile/profile.h>`); text dá `profile::registrationStateName(st.registration)` | `str`: `"unregistered"` · `"registered"` · `"lost"` | `"registration"`: tytéž texty |
+  | stav účtu | `registration` typu `profile::RegistrationState` (výčet `Unregistered` · `Registered` · `Lost`, `<ithaca/ap/profile/profile.h>`); text dá `const char* ithaca::ap::profile::registrationStateName(RegistrationState) noexcept` (statický text, neuvolňuje se) | `str`: `"unregistered"` · `"registered"` · `"lost"` | `"registration"`: tytéž texty |
   | otisk účtu | `safety_code` typu `std::optional<secure::Fingerprint>`; `std::nullopt` = účet není | `bytes` (32 B), klíč chybí, když účet není (`"safety_code" in st`) | `"safety_code"`: 64 hex znaků malými písmeny; chybí, když účet není |
 
-  Shoda v C++: `st.safety_code.has_value() && *st.safety_code == fingerprint`; v Pythonu
-  `st.get("safety_code") == core.fingerprint("user", key)`.
+  Shoda v C++: `st.safety_code.has_value() && *st.safety_code == fingerprint` (`Fingerprint` je
+  `std::array`, porovnává se `==`); v Pythonu `st.get("safety_code") == core.fingerprint("user", key)`.
+  Python `dev.status()` vrací slovník (`dict`), jehož pole jdou číst i jako atributy:
+  `st.registration` i `st["registration"]` platí; chybějící pole (`safety_code` bez účtu) vyhodí
+  u atributu `AttributeError`, proto je pro ně bezpečné `st.get("safety_code")`.
+  Python `core.fingerprint("user", key: bytes) -> bytes` (32 B) a
+  `core.fingerprint_text(value: bytes, form: str = "display") -> str` (`form` = `"display"` · `"hex"` · `"short"`).
+- **Složka profilu:** prázdná (C++ `Options::directory`, C `"profile": ""` nebo bez klíče, Python
+  `ap.Device()` bez argumentu) = `ITHACA_CONFIG_DIR`, jinak výchozí složka aplikace.
   Stav `lost` rozliší C++ `st.registration == profile::RegistrationState::Lost`, Python
   `st.registration == "lost"`.
 - **Pomocné funkce otisku** (`<ithaca/ap/secure/fingerprint.h>`, jmenný prostor `ithaca::ap::secure`):
@@ -227,14 +234,19 @@ Dvě metody bez spojení (blokují jen krátce na zámku objektu, smí je volat 
 - **Kdy klíč není:** dokud registrace (`RegistrationCompleted`) nebo přidání zařízení
   (`DeviceAddCompleted`) neskončilo, a po `resetAccount()`. Pak metoda vrací chybu `NotFound`,
   nikdy prázdný ani nulový klíč. Ve stavu `lost` (`status().registration`) klíč dál vrací: účet
-  je v profilu, jen ho relay už nezná – stav ověří aplikace sama.
+  je v profilu, jen ho relay už nezná (zařízení bylo odvoláno nebo účet založen znovu). Knihovna
+  předání klíče v `lost` nebrání; aplikace má stav číst z `status()` (tabulka níže), uživatele
+  upozornit a klíč kontaktům nepředávat, dokud zařízení znovu nezaregistruje nebo nepřidá.
 - **`profileCreated()`** rozliší první spuštění (uvítací obrazovka) od dalšího. Hodnota se během
   života objektu nemění; nové otevření téhož profilu vrátí `false`. Je to **jiná otázka než účet**:
   profil bez účtu (`status().registration == unregistered`, `selfUserKey()` = `NotFound`) může být
   i starý, např. po přerušené registraci. Nabídku registrace řiďte stavem účtu, ne tímto příznakem.
   Příznak se nikam neukládá: když aplikace skončí dřív, než uvítání ukáže, další start už vrátí
-  `false` – chce-li uvítání zaručit, uloží si „uvítáno“ sama do vlastního nastavení (např. soubor
-  z `util::configFile`, [util.md](util.md)); knihovna to neřeší a do profilu nic takového nepíše.
+  `false`. Knihovna příznak „uvítáno“ neřeší a do profilu nic takového nepíše; potřebuje-li ho
+  aplikace, uloží si ho do vlastního nastavení (soubor z `util::configFile`, [util.md](util.md)).
+  Pořadí volí aplikace: zápis **před** ukázáním = uvítání nejvýš jednou (po pádu se může
+  nezobrazit), zápis **po** ukázání = aspoň jednou (po pádu se může zopakovat). Na
+  `profileCreated()` se pak spoléhat netřeba; slouží tam, kde stačí „profil je nový“.
 - **Python:** `ap.NotFoundError` je podtřída `ap.ApError` (všechny chyby knihovny jsou `ApError`
   s atributy `name` a `message`). Konstruktor `ap.Device(...)` při chybě profilu vyhodí `ApError`
   (`name` = `"Busy"`, `"Io"`, `"Format"`, …); `self_user_key()` vyhodí `NotFoundError`, když účet není.
