@@ -12,7 +12,9 @@ není (server bez grafiky), soubor v profilu.
 | S19, bod 17–20 | Položky seznamu doplňků ithaca-lib („S19“) z plánu převzetí; tato stránka popisuje body 17 (klíče zařízení) a 18 (tajemství). Audit C-07 = nález, že klíče zařízení ležely v souboru. |
 | profil | Složka s daty jednoho zařízení (`metadata_dir`); u fasády [ap_device](ap_device.md) je to složka profilu. |
 | úložiště OS | Místo pro klíče a tajemství, které spravuje systém: macOS klíčenka (Keychain) a čip Secure Enclave, Windows DPAPI (šifrování vázané na přihlášeného uživatele), CNG/KSP (poskytovatel klíčů Windows) a čip TPM 2.0. |
-| P-256, Low-S, SEC1, RT | Křivka a formáty klíčů a podpisů a „real-time“ vlákna – vysvětluje [crypto](crypto.md) (Pojmy). |
+| P-256, Low-S, SEC1, RT | P-256 je eliptická křivka klíčů. Low-S je kanonický tvar podpisu (složka `s` v dolní polovině rozsahu). SEC1 je nekomprimovaný tvar veřejného klíče, 65 B začínajících bajtem `0x04`. RT jsou „real-time“ vlákna (zvuk), kde se nesmí blokovat. Podrobně [crypto](crypto.md) (Pojmy). |
+| port `DeviceKeys` | Rozhraní (abstraktní třída) `crypto::DeviceKeys` pro klíče zařízení: `sign`, `agree`, veřejné klíče a `deleteStoredKeys`. Kód nad ním neví, kde klíče leží; `PlatformDeviceKeys` je jedna jeho implementace ([crypto](crypto.md)). |
+| `Result`, `Status`, `ErrorCode` | Chyba jako návratová hodnota ([core](core.md)). `Status` je totéž co `Error`: `ok()`, pole `code` (`ErrorCode`) a `message`. `Result<T>` má `ok()`, `value()`, `take()` (přesune hodnotu ven) a `error()` (vrací `Error`). `ErrorCode` je výčet `Ok`, `InvalidArgument`, `NotFound`, `Io`, `Format`, `Unsupported`, `Busy`, `Cancelled`, `Timeout`, `Device`, `Internal`, `VerificationFailed`. |
 | značka | Soubor `.ithaca_pdk_<id>.bin` ve složce profilu s druhem úložiště a **veřejnými** klíči; tajemství v něm není. |
 | Secret Service | Systémový trezor tajemství na Linuxu, dostupný přes D-Bus relace uživatele (např. GNOME Keyring, KWallet). Knihovna k němu mluví přes libsecret. Bez grafického přihlášení (SSH na server) obvykle není. |
 | D-Bus relace | Sběrnice zpráv přihlášeného uživatele (`DBUS_SESSION_BUS_ADDRESS` nebo `$XDG_RUNTIME_DIR/bus`). Když není, trezor se ani nezkouší. |
@@ -87,7 +89,7 @@ v OS chybí, **nikdy nezaloží novou identitu potichu**.
 |---|---|
 | `ithaca/crypto/platform_device_keys.h` | `PlatformDeviceKeys`, `PlatformDeviceKeys::Options` |
 | `ithaca/crypto/platform_secret_store.h` | `PlatformSecretStore`, `kDefaultPlatformSecretSize` (32), `kMaxPlatformSecretSize` (4096) |
-| `ithaca/io/private_file.h` | `io::ensurePrivateDirectory` – vkládá volající, který složku profilu zakládá sám (komponenta [io](io.md)) |
+| `ithaca/io/private_file.h` | `io::ensurePrivateDirectory` – jen pokud volající chce složku profilu založit nebo zkontrolovat sám ještě před `open()` (komponenta [io](io.md)); `open()` ji jinak založí sám |
 
 ## Signatury
 
@@ -132,6 +134,10 @@ public:
 `SecretBytes` a `ByteView` jsou z [crypto](crypto.md): bajty tajemství čte `secret.view()` (nebo
 `data()` a `size()`); `ByteView` vznikne z `std::vector<uint8_t>` i z pole. Chyba ve `Status` i
 `Result` je `error().code` (`ErrorCode`) a `error().message` (u `Status` přímo `code` a `message`).
+
+Python: tajemství (`load_or_create_secret`, `load_secret`) se vrací jako `bytes`, které Python neumí
+spolehlivě vynulovat. Držte ho co nejkratší dobu, nepište ho do logu ani do textu výjimky a předejte
+ho rovnou tam, kde se použije.
 
 Python (`from ithaca.ap import platform`): `ensure_private_directory(cesta)`, `is_private_directory(cesta) -> bool`,
 `secret_backend() -> str`, `load_or_create_secret(service, account, metadata_dir, size=32) -> bytes`,
@@ -189,8 +195,10 @@ Metody:
   Bez tajemství.
 
 **Záložní cesta je vidět jen ve stavu, knihovna ji neloguje.** Na Linuxu je to i přechod na
-`linux_file`: aplikace má po `open()` s `created()` = `true` a `storage()` = `File` zapsat varování
-(např. událost `fallback.used` s důvodem) a uživateli ukázat, že klíče jsou softwarové. macOS mapuje `-34018`, `errSecNotAvailable`,
+`linux_file`: aplikace má po `open()` zapsat varování svým katalogem událostí (jméno události určuje
+aplikace, ne tato knihovna; např. aplikace nad `ap_events` píše `fallback.used` s důvodem) a uživateli
+ukázat, že klíče jsou softwarové. Protože `fallbackReason()` je neprázdný jen při založení, rozhoduje se
+podle `storeKind()` / `storage()` při každém otevření. macOS mapuje `-34018`, `errSecNotAvailable`,
 `errSecUnimplemented`, `errSecParam` i `errSecNoSuchAttr` na `Unsupported` čipu a `open()` pak použije
 klíčenku. Aplikace po `open()` přečte `storage()` a `fallbackReason()` a nestandardní stav (klíče mimo čip)
 zapíše přes `ap_events`.
@@ -227,11 +235,13 @@ vrátí `Unsupported`:
 
 | Stav trezoru | Zakládání (`open()` bez značky) | Otevření podle značky `linux_keyring` |
 |---|---|---|
-| je a výchozí kolekce je odemčená | `linux_keyring` | otevře |
+| je a výchozí kolekce je odemčená | `linux_keyring` | otevře; chybí-li položka v trezoru → `Device` |
 | není: knihovna přeložená bez libsecret, chybí D-Bus relace, službu nikdo neposkytuje, není výchozí kolekce | `linux_file`, důvod ve `fallbackReason()` | `Device` (nikdy soubor ani nová identita) |
 | výchozí kolekce je zamčená, nebo trezor operaci odmítl | `Device` (nic se nezaloží; uživatel trezor odemkne) | `Device` |
 
 Profil se značkou `linux_file` zůstává v souboru, i když se trezor později objeví (nic se nepřesouvá).
+Značka `linux_file` a chybějící soubor klíčů → `Device` (nikdy nová identita); soubor klíčů bez značky
+→ `Format` (osiřelý klíč, uklidí `deleteKeys`).
 Trezor se nikdy neptá na heslo (žádné okno odemčení) – zamčený trezor je chyba.
 
 Soubor klíčů `linux_file` (`.ithaca_pdk_<id>.key`, 104 B: hlavička, oba soukromé klíče, kontrolní součet
@@ -242,6 +252,11 @@ SHA-256 vázaný na profil):
   Odkaz (symlink), jiný než běžný soubor, cizí vlastník nebo práva pro skupinu či ostatní (u souboru
   i u složky) → `VerificationFailed`. Poškozený obsah → `Format`;
 - maže se přepisem nulami, `fsync`, smazáním a `fsync` složky; odkaz ani cizí soubor se nemaže (`Io`).
+
+Proč vlastní zápis a ne `io::writePrivateFile` / `io::readPrivateFile` ([io](io.md)): zápis v `io` má
+pevné jméno dočasného souboru `<cíl>.tmp` (dva souběžné zápisy by si ho smazaly), neumí zápis bez
+přepisu a nedělá `fsync` složky; čtení v `io` vrací u odkazu nebo cizího vlastníka `Io`, kdežto tato
+komponenta slibuje `VerificationFailed`. Kód je vnitřní (není veřejné API).
 
 Soubor chrání jen před jinými účty stroje. Správce stroje (root) i program pod stejným účtem klíče
 přečte. Proto je to záloha, ne rovnocenné úložiště: aplikace ho má hlásit (viz výše).

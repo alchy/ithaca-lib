@@ -15,8 +15,22 @@ mazani klicu). Slouceni do main dela koordinator.
   ukazatel na polozku Secret Service (keyring). Bez souboru = NotFound; ukazatel + nedostupna sluzba = Device.
 - Logika Linuxu je platformove nezavisla (POSIX) a testuje se na macOS s fake Secret Service.
 
-## Stav
-- [ ] kod, [ ] testy macOS, [ ] Linux kontejner, [ ] docs + code-map, [ ] Haiku H2 kola, [ ] Opus review
+## Stav (aktualizuj pri kazdem commitu)
+- [x] kod: linux_store.cpp, secret_file_posix.cpp, secret_service_{libsecret,none}.cpp, os_store_linux.cpp,
+      os_store_native_at.cpp (forwardery *At pro macOS/Windows/none), device_keys.cpp (kKinds 5/6, *At, Keyring)
+- [x] testy macOS: cely beh 219/219 (tests/crypto_platform/linux proti ithaca_crypto_platform_linux_sim)
+- [ ] Linux kontejner (podman, debian bookworm, libsecret 0.20.5): bezi / viz report
+- [x] docs/api/crypto_platform.md, ap_c.h, python platform.py + test_platform.py (LinuxFileTests), code-map
+- [ ] Haiku H2 kola (max 4) nad docs/api/crypto_platform.md; vystupy v docs/handoff/add-linux-keys/
+- [ ] Opus review souborove zalohy a soubehu
+- Nove repo: vetev add/linux-file-keystore (worktree .testenv/wt-new-linux-file): KeyStoreKind
+  "linux_file" v contract/schema/account.toml (+ apgen code), device_translate, fallback.used
+  device_keys_file_store v app_runtime.cpp.
+
+## Jak overit
+- macOS: `./ithaca-lib-run.sh test -DITHACA_LIB_WITH_AP=ON`
+- Linux: podman image z Containerfile (debian:bookworm + build-essential cmake ninja pkg-config
+  python3 python3-cffi libsecret-1-dev gnome-keyring dbus dbus-x11), `ITHACA_JOBS=2`.
 
 ## Dalsi krok
-Viz Stav.
+Viz nezaskrtnute body.
